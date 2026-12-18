@@ -6,14 +6,13 @@
 Результат — release/Turntables-<версия>.zip. Нужны интернет (Python с python.org и библиотеки) и Windows:
 Turntables.exe собирается компилятором C#, который есть в каждой Windows (.NET Framework 4).
 
-Версия — дата сборки, 2026.12.18; второй выпуск за день — 2026.12.18.2 и так далее. Она ложится в архив файлом
+Версия — номер выпуска: 4, 5, 6… (следующий после самого большого тега v<номер>). Она ложится в архив файлом
 VERSION, а выпуск на GitHub получает тег v<версия>. По нему Turntables.exe при запуске узнаёт, что вышло обновление,
 поэтому каждое обновление — новый выпуск: старый архив заменять (gh release upload --clobber) нельзя, его никто не увидит.
 --publish выкладывает выпуск сам (нужен gh с входом); коммит должен быть запушен в main, правок без коммита быть не должно.
 --whats-new — строки раздела «Что нового»: их покажет окно обновления.
 """
 import argparse
-import datetime
 import os
 import pathlib
 import re
@@ -95,18 +94,13 @@ def git(*args):
 
 
 def next_version():
-    """Дата сборки; если выпуск с такой датой уже есть — с номером: 2026.12.18.2, .3…"""
+    """Следующий номер выпуска: 4, 5, 6… Первые выпуски были датами (v2026.12.18.3) — номера идут после них с 4."""
     tags = set(git("tag", "--list").stdout.split())
     remote = git("ls-remote", "--tags", "origin")
     if remote.returncode == 0:
         tags |= {line.split("refs/tags/", 1)[1].removesuffix("^{}") for line in remote.stdout.splitlines() if "refs/tags/" in line}
-    base = f"{datetime.date.today():%Y.%m.%d}"
-    if f"v{base}" not in tags:
-        return base
-    n = 2
-    while f"v{base}.{n}" in tags:
-        n += 1
-    return f"{base}.{n}"
+    numbers = [int(t[1:]) for t in tags if t.startswith("v") and t[1:].isdigit()]
+    return str(max(numbers, default=3) + 1)
 
 
 def github_repo(required):
@@ -167,7 +161,7 @@ def main():
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description="Готовый архив для Windows и выпуск на GitHub")
-    parser.add_argument("--version", help="версия вместо даты сборки, например 2026.12.18.2")
+    parser.add_argument("--version", help="свой номер выпуска вместо следующего, например 7")
     parser.add_argument("--publish", action="store_true", help="выложить выпуск на GitHub (gh release create)")
     parser.add_argument("--whats-new", action="append", default=[], metavar="СТРОКА", help="строка раздела «Что нового»")
     args = parser.parse_args()

@@ -126,10 +126,11 @@ $KeepOnUpdate = 'data', '.update', '.venv', '.git'
 $VersionFile = Join-Path $Root 'VERSION'
 $MyVersion = if (Test-Path -LiteralPath $VersionFile) { (Get-Content -LiteralPath $VersionFile -Raw).Trim() } else { '' }
 
-# 2026.12.18 → «18.12.2026», 2026.12.18.2 → «18.12.2026, выпуск 2»
+# номер выпуска: «4» → «версия 4»; старые выпуски-даты: 2026.12.18.2 → «версия от 18.12.2026, выпуск 2»
 function Format-Version([string]$V) {
+    if ($V -match '^\d+$') { return "версия $V" }
     if ($V -match '^(\d{4})\.(\d{2})\.(\d{2})(?:\.(\d+))?$') {
-        $text = "$($Matches[3]).$($Matches[2]).$($Matches[1])"
+        $text = "версия от $($Matches[3]).$($Matches[2]).$($Matches[1])"
         if ($Matches[4]) { $text += ", выпуск $($Matches[4])" }
         return $text
     }
@@ -137,7 +138,9 @@ function Format-Version([string]$V) {
 }
 
 function ConvertTo-Version([string]$V) {
-    try { return [version]($V.Trim() -replace '^v', '') } catch { return $null }
+    $V = $V.Trim() -replace '^v', ''
+    if ($V -match '^\d+$') { $V = "$V.0" }      # номер выпуска «4» сравнивается как 4.0
+    try { return [version]$V } catch { return $null }
 }
 
 function Get-LatestRelease {
@@ -213,8 +216,8 @@ function Update-Portable {
     if (-not $asset) { return }
 
     $lines = @()
-    if ($MyVersion) { $lines += "У вас версия от $(Format-Version $MyVersion), на GitHub вышла версия от $(Format-Version $new)." }
-    else { $lines += "На GitHub вышла версия от $(Format-Version $new)." }
+    if ($MyVersion) { $lines += "У вас $(Format-Version $MyVersion), на GitHub вышла $(Format-Version $new)." }
+    else { $lines += "На GitHub вышла $(Format-Version $new)." }
     $news = Get-WhatsNew $release.body
     if ($news) { $lines += ''; $lines += 'Что нового:'; $lines += $news }
     $lines += ''
@@ -292,7 +295,7 @@ function Update-Portable {
     }
     # старый Turntables.exe ещё работает и не удалится — его уберёт следующий запуск
     Remove-Item -LiteralPath $UpdateDir -Recurse -Force -ErrorAction SilentlyContinue
-    Say "Готово: сайт обновлён до версии от $(Format-Version $new)." 'Green'
+    Say "Готово: сайт обновлён, теперь у вас $(Format-Version $new)." 'Green'
     Restart-Updated $new
 }
 
@@ -325,7 +328,7 @@ function Update-Git {
 
 Say ''
 Say '   Turntables' 'Yellow'
-if ($MyVersion) { Say "   версия от $(Format-Version $MyVersion)" 'DarkGray' }
+if ($MyVersion) { Say "   $(Format-Version $MyVersion)" 'DarkGray' }
 
 if (Test-Port) {
     Say "Порт $Port уже занят: похоже, сайт уже запущен в другом окне. Открываю $Url" 'Yellow'
