@@ -68,9 +68,16 @@
 
 /* вид действия — плитки со значком над словом, все семь в ряд */
 .action-form .type-seg { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
-.action-form .type-seg span { padding: var(--sp-4) var(--sp-2); gap: var(--sp-2); }
+.action-form .type-seg span { --tile-px: var(--sp-2); padding: var(--sp-4) var(--tile-px); gap: var(--sp-2); }
 .action-form .type-seg span .ic { width: 1.35em; height: 1.35em; }
-.action-form .type-seg span b { font-weight: inherit; overflow-wrap: anywhere; }
+/* подпись — в одну строку: на узкой плитке (телефон, узкое окно) слово мельчает по ширине плитки, а не рвётся («Заклинани / е»).
+   --tile-k — ширина жирного «Заклинание» в кеглях: 6.4 хватает самому широкому шрифту подписей (Literata); стиль с узким шрифтом задаёт своё.
+   Значки не мельчают; меньше трёх четвертей кегля подпись не становится — дальше (экран 320 px, широкий шрифт) переносится по слогам */
+.action-form .type-seg label { container-type: inline-size; }
+.action-form .type-seg span b { font-weight: inherit; overflow-wrap: anywhere; hyphens: auto;
+  font-size: clamp(.75em, (100cqi - 2 * var(--tile-px)) / var(--tile-k, 6.4), 1em); }
+/* форма уже 700 px (окно 1001–1200 px рядом с подсказкой, узкое окно) — плитки в два ряда, как на телефоне: семь в ряд там слишком узкие */
+@container (max-width: 700px) { .action-form .type-seg { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 
 /* ---------- бросок атаки — карточка, главное место окна ---------- */
 .action-form .cw-main > .atk-box { padding: var(--sp-5) var(--sp-6) var(--sp-6); border: var(--border-w) solid color-mix(in srgb, var(--accent) 40%, var(--border)); border-radius: var(--r-xl); background: var(--panel); }
@@ -129,7 +136,7 @@
   .action-form .type-seg { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .action-form .cw-main .row > label.small-f:not(.check) { flex-basis: 6rem; }
   .action-form .econ-seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .action-form .type-seg span { padding: var(--sp-3) var(--sp-1); font-size: var(--fs-xs); }
+  .action-form .type-seg span { --tile-px: var(--sp-1); padding: var(--sp-3) var(--tile-px); font-size: var(--fs-xs); }
   .action-form .cw-main > .atk-box { padding: var(--sp-4) var(--sp-4) var(--sp-5); }
   .action-form .cw-main > fieldset > legend { font-size: var(--fs-lg); }
 }

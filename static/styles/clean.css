@@ -166,6 +166,9 @@
 
 /* Чистый: таблетки, активная — мягкая заливка акцента; сегменты — таблетки */
 :root[data-style="clean"] .seg { border-radius: var(--r-pill); border-color: transparent; } :root[data-style="clean"] .seg :is(button, .seg-thumb) { border-radius: var(--r-pill) !important; }
+/* …кроме плиток окна «Действие» и выбора способа характеристик: таблетка в два ряда раздувается в овал, а выбранная плитка — в круг */
+:root[data-style="clean"] :is(.action-form .seg, .cw2 .seg:has(> .seg-opt)) { border-radius: var(--r-lg); }
+:root[data-style="clean"] .action-form .seg :is(span, .seg-thumb) { border-radius: var(--r-md) !important; }
 
 /* Минимализм: активная вкладка — подчёркнута цветом текста; сегменты — мягкий фон, выбранная — карточка с линией */
 

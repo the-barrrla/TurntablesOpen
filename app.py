@@ -4194,7 +4194,16 @@ def calendar_page(cid):
     clock = world_clock(c)
     today = clock["absday"] if clock else None
     base = wcal.split(clock["t"], cfg) if clock else {"year": 1, "month": 0}
-    year = request.args.get("y", type=int) or base["year"]
+    ey = request.args.get("ey", type=int)            # «Перейти к месяцу»: год внутри выбранной эпохи
+    if ey:
+        last_era = len(cfg["eras"]) - 1
+        era = request.args.get("era", type=int)
+        era = last_era if era is None else max(0, min(last_era, era))
+        if era < last_era:                            # прошедшая эпоха кончается: год не перескакивает в следующую
+            ey = min(ey, cfg["eras"][era]["years"])
+        year = wcal.era_start(cfg, era) + max(1, min(99999, ey)) - 1
+    else:
+        year = max(1, request.args.get("y", type=int) or base["year"])
     month = request.args.get("m", type=int)
     month = base["month"] if month is None else max(0, min(len(cfg["months"]) - 1, month))
     first = wcal.absday_of(cfg, year, month, 1)
@@ -4225,7 +4234,7 @@ def calendar_page(cid):
     return render_template("calendar.html", c=c, cfg=cfg, clock=clock, year=year, month=month, mon=cfg["months"][month],
                            grid=wcal.month_grid(cfg, year, month), today=today, events=events, marks=marks, timeline=timeline,
                            prev=ym[0], next=ym[1], seasons=wcal.season_map(cfg), ylabel=lambda y: wcal.year_label(cfg, y),
-                           year_len=wcal.year_days(cfg), campaigns=all_campaigns())
+                           year_len=wcal.year_days(cfg), campaigns=all_campaigns(), view_era=wcal.era_of(cfg, year))
 
 
 @app.route("/campaign/<int:cid>/calendar/event", methods=["POST"])

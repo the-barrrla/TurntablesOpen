@@ -162,6 +162,9 @@
 :root[data-style="neon"] :is(.ptab:is(.active, [aria-selected="true"], [aria-current="page"]), .party-tabs.has-pill .ptab-pill.ptab-pill),
 :root[data-style="neon"] .seg button[aria-pressed="true"], :root[data-style="neon"] .seg.has-thumb .seg-thumb.seg-thumb { box-shadow: inset 0 0 0 2px var(--accent), 0 0 10px color-mix(in srgb, var(--accent) 45%, transparent); }
 :root[data-style="neon"] .seg { border-radius: var(--r-pill); } :root[data-style="neon"] .seg :is(button, .seg-thumb) { border-radius: var(--r-pill) !important; }
+/* …кроме плиток окна «Действие» и выбора способа характеристик: таблетка в два ряда раздувается в овал, а выбранная плитка — в круг */
+:root[data-style="neon"] :is(.action-form .seg, .cw2 .seg:has(> .seg-opt)) { border-radius: var(--r-lg); }
+:root[data-style="neon"] .action-form .seg :is(span, .seg-thumb) { border-radius: var(--r-md) !important; }
 
 /* Бумага: активная вкладка подчёркнута чернилами; сегменты — ячейки в общей рамке, выбранная залита чернилами */
 

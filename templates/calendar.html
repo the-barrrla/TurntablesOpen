@@ -23,6 +23,33 @@
   <a class="btn btn-ghost btn-small" href="{{ url_for('party', cid=c.id) }}">{{ icon('u-shield') }} К отряду</a>
 </div>
 
+{# ---------- Календарь кампании: какой, сменить, изменить ---------- #}
+{% if is_admin %}
+<section class="cal-which card" aria-labelledby="cal-which-h">
+  <svg class="cal-which-ring" viewBox="0 0 100 100" aria-hidden="true">{% for a in calendar_ring(cfg) %}<path class="sc-{{ a.color }}" d="{{ a.d }}"/>{% endfor %}</svg>
+  <div class="cal-which-body">
+    <h2 id="cal-which-h">{{ cfg.name }}</h2>
+    <p class="cal-which-facts">{{ cfg.months|length }} {{ cfg.months|length|plural('месяц', 'месяца', 'месяцев') }} · {{ year_len }} {{ year_len|plural('день', 'дня', 'дней') }} в году · неделя {{ cfg.week }} {{ cfg.week|plural('день', 'дня', 'дней') }}{% if cfg.eras|length > 1 %} · {{ cfg.eras|length }} {{ cfg.eras|length|plural('эпоха', 'эпохи', 'эпох') }}{% endif %}</p>
+    {% set cals = calendars_list() %}
+    {% if cals|length > 1 %}
+    <form method="post" action="{{ url_for('campaign_calendar_use', cid=c.id) }}" class="cal-which-pick">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ url_for('calendar_page', cid=c.id) }}">
+      <label>Календарь кампании <select name="calendar">{% for k in cals %}<option value="{{ k.id }}" {{ 'selected' if k.id == cfg.id }}>{{ k.name }}{{ ' · основной' if k.default }}</option>{% endfor %}</select></label>
+      <button class="btn btn-ghost btn-small" data-sure="Перевести кампанию на другой календарь? Дни мира останутся теми же, но лягут на его месяцы и эпохи.">Перейти</button>
+    </form>
+    {% endif %}
+  </div>
+  <div class="cal-which-acts">
+    <a class="btn btn-small" href="{{ url_for('calendar_edit', calid=cfg.id, cid=c.id) }}">{{ icon('u-edit') }} Изменить календарь</a>
+    <a class="btn btn-ghost btn-small" href="{{ url_for('calendars_page', cid=c.id) }}">{{ icon('u-hourglass') }} Все календари</a>
+  </div>
+  <form method="post" action="{{ url_for('world_time_set', cid=c.id) }}" class="cal-clear">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="clear"><input type="hidden" name="next" value="{{ here }}">
+    <button class="linkbtn small" data-sure="Убрать время мира у этой кампании? Отметки событий останутся.">Убрать время мира у кампании</button>
+  </form>
+</section>
+{% endif %}
+
 {# ---------- Сейчас в мире ---------- #}
 {% if clock %}
 <section class="cal-now sky-{{ clock.part.key }} sc-{{ clock.season_color }}" aria-label="Сейчас в мире">
@@ -60,8 +87,6 @@
 </section>
 {% endif %}
 
-
-
 {# ---------- Год полосой ---------- #}
 <nav class="cal-year" aria-label="Месяцы года {{ ylabel(year) }}">
   {% for m in cfg.months %}<a class="cal-ym sc-{{ seasons[m.season].color if m.season in seasons else 'none' }}{{ ' on' if loop.index0 == month }}{{ ' now' if clock and clock.year == year and clock.month == loop.index0 }}" href="{{ url_for('calendar_page', cid=c.id, y=year, m=loop.index0) }}" aria-label="{{ m.name }}" style="flex-grow: {{ m.days }}" data-tip="{{ m.name }}|{{ m.days }} {{ m.days|plural('день', 'дня', 'дней') }}{{ ' · ' ~ seasons[m.season].name if m.season in seasons }}"><span>{{ m.name }}</span></a>{% endfor %}
@@ -71,7 +96,18 @@
 <section class="cal-month card sc-{{ seasons[mon.season].color if mon.season in seasons else 'none' }}">
   <div class="cal-mhead">
     <a class="icon-btn" href="{{ url_for('calendar_page', cid=c.id, y=prev[0], m=prev[1]) }}" aria-label="Предыдущий месяц">‹</a>
-    <h2>{{ mon.name }} <span>{{ ylabel(year) }}</span></h2>
+    <details class="menu cal-jump">
+      <summary data-tip="Перейти к месяцу|Выберите месяц, год{{ ' и эпоху' if cfg.eras|length > 1 }}"><h2>{{ mon.name }} <span>{{ ylabel(year) }}</span></h2></summary>
+      <div class="dropdown">
+        <form method="get" action="{{ url_for('calendar_page', cid=c.id) }}" class="cal-jumpform">
+          <label>Месяц <select name="m">{% for m in cfg.months %}<option value="{{ loop.index0 }}" {{ 'selected' if loop.index0 == month }}>{{ m.name }}</option>{% endfor %}</select></label>
+          <label>Год <input type="number" name="ey" min="1" max="99999" value="{{ view_era[1] }}" required></label>
+          {% if cfg.eras|length > 1 %}<label class="cal-era-pick">Эпоха <select name="era">{% for e in cfg.eras %}<option value="{{ loop.index0 }}" {{ 'selected' if loop.index0 == view_era[0] }}>{{ e.name or e.short }}{{ ' · ' ~ e.short if e.name and e.short and e.short != e.name }}{{ ' · ' ~ e.years ~ ' ' ~ e.years|plural('год', 'года', 'лет') if not loop.last }}</option>{% endfor %}</select></label>
+          {% else %}<input type="hidden" name="era" value="0">{% endif %}
+          <button class="btn btn-small">Открыть</button>
+        </form>
+      </div>
+    </details>
     <a class="icon-btn" href="{{ url_for('calendar_page', cid=c.id, y=next[0], m=next[1]) }}" aria-label="Следующий месяц">›</a>
     {% if mon.season in seasons %}<span class="cal-season sc-{{ seasons[mon.season].color }}">{{ seasons[mon.season].name }}</span>{% endif %}
     <span class="muted small cal-mlen">{{ mon.days }} {{ mon.days|plural('день', 'дня', 'дней') }}</span>
@@ -113,30 +149,6 @@
 {% endif %}
 
 {% if is_admin %}
-<section class="cal-which card" aria-labelledby="cal-which-h">
-  <svg class="cal-which-ring" viewBox="0 0 100 100" aria-hidden="true">{% for a in calendar_ring(cfg) %}<path class="sc-{{ a.color }}" d="{{ a.d }}"/>{% endfor %}</svg>
-  <div class="cal-which-body">
-    <h2 id="cal-which-h">{{ cfg.name }}</h2>
-    <p class="cal-which-facts">{{ cfg.months|length }} {{ cfg.months|length|plural('месяц', 'месяца', 'месяцев') }} · {{ year_len }} {{ year_len|plural('день', 'дня', 'дней') }} в году · неделя {{ cfg.week }} {{ cfg.week|plural('день', 'дня', 'дней') }}{% if cfg.eras|length > 1 %} · {{ cfg.eras|length }} {{ cfg.eras|length|plural('эпоха', 'эпохи', 'эпох') }}{% endif %}</p>
-    {% set cals = calendars_list() %}
-    {% if cals|length > 1 %}
-    <form method="post" action="{{ url_for('campaign_calendar_use', cid=c.id) }}" class="cal-which-pick">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ url_for('calendar_page', cid=c.id) }}">
-      <label>Календарь кампании <select name="calendar">{% for k in cals %}<option value="{{ k.id }}" {{ 'selected' if k.id == cfg.id }}>{{ k.name }}{{ ' · основной' if k.default }}</option>{% endfor %}</select></label>
-      <button class="btn btn-ghost btn-small" data-sure="Перевести кампанию на другой календарь? Дни мира останутся теми же, но лягут на его месяцы и эпохи.">Перейти</button>
-    </form>
-    {% endif %}
-  </div>
-  <div class="cal-which-acts">
-    <a class="btn btn-small" href="{{ url_for('calendar_edit', calid=cfg.id, cid=c.id) }}">{{ icon('u-edit') }} Изменить календарь</a>
-    <a class="btn btn-ghost btn-small" href="{{ url_for('calendars_page', cid=c.id) }}">{{ icon('u-hourglass') }} Все календари</a>
-  </div>
-  <form method="post" action="{{ url_for('world_time_set', cid=c.id) }}" class="cal-clear">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="clear"><input type="hidden" name="next" value="{{ here }}">
-    <button class="linkbtn small" data-sure="Убрать время мира у этой кампании? Отметки событий останутся.">Убрать время мира у кампании</button>
-  </form>
-</section>
-
 <dialog class="modal cal-ev-dlg" id="cal-ev" aria-labelledby="cal-ev-t">
   <form method="post" action="{{ url_for('calendar_event', cid=c.id) }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ here }}"><input type="hidden" name="day" value="">
