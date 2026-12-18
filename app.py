@@ -1366,6 +1366,17 @@ def has_users():
     return get_db().execute("SELECT 1 FROM users LIMIT 1").fetchone() is not None
 
 
+# Аккаунты из tools/load_test_data.py: при них сайт всё ещё ждёт настоящего Мастера.
+TEST_ACCOUNTS = ("test_gm", "test_player1", "test_player2")
+
+
+def has_own_users():
+    """Есть ли аккаунты, кроме тестовых и телевизора."""
+    marks = ", ".join("?" * len(TEST_ACCOUNTS))
+    return get_db().execute(f"SELECT 1 FROM users WHERE username NOT IN ({marks}) AND role IS NOT 'spectator' LIMIT 1",
+                            TEST_ACCOUNTS).fetchone() is not None
+
+
 def saved_world_name():
     row = get_db().execute("SELECT name FROM world_settings WHERE id = 1").fetchone()
     return row["name"] if row else None
@@ -1428,7 +1439,7 @@ def register():
     if request.method == "POST":
         # Проверяем право на первый аккаунт под блокировкой записи.
         db.execute("BEGIN IMMEDIATE")
-    first_user = not has_users()
+    first_user = not has_own_users()
     if request.method == "POST":
         if request.form.get("first_user") and not first_user:
             db.rollback()

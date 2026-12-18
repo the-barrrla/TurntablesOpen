@@ -75,3 +75,4 @@ for c in spec["characters"]:
     print(f"  {c['name']}: id {new}, {c['status']}, {c['approval']}")
 db.commit()
 print(f"Готово: {len(spec['characters'])} героев в кампании {cid}. Вход: test_gm / test_player1 / test_player2, пароль {PASSWORD}.")
+print("Свой аккаунт: «Регистрация» на странице входа — первый, кто зарегистрируется сам, станет Мастером.")
