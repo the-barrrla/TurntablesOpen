@@ -47,7 +47,7 @@
 
   /* ---------- контекст рецепта ---------- */
   function Ctx(el, hit, tier) {
-    var rect = el.getBoundingClientRect(), sx = window.pageXOffset || 0, sy = window.pageYOffset || 0;
+    var rect = el.getBoundingClientRect(), pin = pinned(el), sx = pin ? 0 : window.pageXOffset || 0, sy = pin ? 0 : window.pageYOffset || 0;
     this.el = el; this.hit = hit || {}; this.tier = tier; this.len = Math.min(CAP, LEN[tier]); this.w = rect.width; this.h = rect.height;
     this.timers = []; this.anims = []; this.raf = [];
     var box = this.box = doc.createElement('div'), clipL = 0, clipR = 0, anc = el.parentElement;
@@ -67,8 +67,26 @@
       box.style.cssText = 'left:' + rect.left + 'px;top:0;width:' + rect.width + 'px;height:' + rect.height + 'px';
       wide.appendChild(box); doc.body.appendChild(wide);
     }
+    if (pin) this.follow(rect);
     this.proto = this.makeProto(el, rect);
   }
+  // строка внутри «липкого» или закреплённого блока (сцена лаборатории): при прокрутке она стоит на экране, а не едет со страницей
+  function pinned(el) {
+    for (var n = el.parentElement; n && n !== doc.body; n = n.parentElement) if (/^(sticky|fixed)$/.test(getComputedStyle(n).position)) return true;
+    return false;
+  }
+  // такой финал закреплён по экрану и каждый кадр догоняет строку (блок может отлипнуть, страница — сдвинуться)
+  Ctx.prototype.follow = function (r0) {
+    var self = this, root = this.root;
+    root.style.position = 'fixed';
+    (function tick() {
+      if (self.el.isConnected) {
+        var r = self.el.getBoundingClientRect(), dx = r.left - r0.left, dy = r.top - r0.top;
+        root.style.transform = dx || dy ? 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px)' : '';
+      }
+      self._follow = requestAnimationFrame(tick);
+    })();
+  };
   Ctx.prototype.makeProto = function (el, rect) {
     var wrap, cl = scrub(el.cloneNode(true)), i;
     if (el.tagName === 'TR') {
@@ -244,7 +262,7 @@
     };
   };
   Ctx.prototype.destroy = function () {
-    this.timers.forEach(clearTimeout); this.raf.forEach(cancelAnimationFrame); if (this._cvRaf) cancelAnimationFrame(this._cvRaf);
+    this.timers.forEach(clearTimeout); this.raf.forEach(cancelAnimationFrame); if (this._cvRaf) cancelAnimationFrame(this._cvRaf); if (this._follow) cancelAnimationFrame(this._follow);
     (this.extra || []).forEach(function (n) { if (n.parentNode) n.parentNode.removeChild(n); });
     this.anims.forEach(function (a) { try { a.cancel(); } catch (e) { /* уже снято */ } });
     if (this.root.parentNode) this.root.parentNode.removeChild(this.root);

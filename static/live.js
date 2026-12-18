@@ -48,7 +48,11 @@
           document.querySelectorAll('[data-auto-ac="' + j.uid + '"]').forEach(el => el.textContent = j.ac.auto);
           document.querySelectorAll('[data-ac-how="' + j.uid + '"]').forEach(el => el.textContent = j.ac.how);
         }
-        t.replaceWith(tmp.firstElementChild);
+        var nt = tmp.firstElementChild;
+        t.replaceWith(nt);
+        // тот же герой на странице ещё и плиткой «Отряда», а она обновится, только когда окно закроют: снимок для анимаций — по свежему трекеру,
+        // иначе урон, гибель и воскрешение сыграют все разом лишь при закрытии окна
+        if (nt.dataset.fxKey) document.querySelectorAll('[data-fx-key]').forEach(function (el) { if (el !== nt && el.dataset.fxKey === nt.dataset.fxKey) fxCopy(el, nt); });
         if (window.FX) FX.scan();
         poll(true);
       })
@@ -313,7 +317,7 @@
     var roots = liveRoots();
     if (!roots.length || refreshing) return;
     if (window.FX && FX.cardsBusy && FX.cardsBusy()) { pending = true; return; }   // эффект ещё играет — перерисуем после него
-    if (roots.some(busy)) { pending = true; return; }
+    if (roots.some(busy)) { pending = true; peek(); return; }
     refreshing = true;
     fetch(location.href, {credentials: 'same-origin'}).then(function (r) { return r.text(); }).then(function (html) {
       var doc = new DOMParser().parseFromString(html, 'text/html');
@@ -331,6 +335,37 @@
       if (window.FX) { FX.scan(); FX.arrivals(); if (FX.journal) FX.journal(); }    // анимации: урон, лечение, состояния… — по разнице с прошлым снимком; новые записи журнала
       document.dispatchEvent(new CustomEvent('live:refreshed'));
     }).catch(function () { pending = true; }).then(function () { refreshing = false; });
+  }
+  /* открыто окно или человек печатает — страницу не перерисовываем, но снимки для анимаций берём свежие:
+     урон, гибель, воскрешение проиграются сразу, а не все вместе, когда окно закроют. Один раз на каждое изменение кампании */
+  function fxCopy(el, from) {
+    el.dataset.fx = from.dataset.fx;
+    if (from.dataset.fxDay) el.dataset.fxDay = from.dataset.fxDay; else delete el.dataset.fxDay;
+  }
+  var peekV = null, peeking = false;
+  function peek() {
+    var v = versions && CFG.cid ? versions[CFG.cid] : null;
+    if (!window.FX || peeking || v == null || v === peekV) return;
+    peekV = v; peeking = true;
+    fetch(location.href, {credentials: 'same-origin'}).then(function (r) { return r.text(); }).then(function (html) {
+      var fresh = {}, fdoc = new DOMParser().parseFromString(html, 'text/html');
+      fdoc.querySelectorAll('[data-fx-key]').forEach(function (el) {
+        if (!Object.prototype.hasOwnProperty.call(fresh, el.dataset.fxKey)) fresh[el.dataset.fxKey] = el;
+      });
+      // открытое окно героя: героя изменили снаружи («Отменить», ход игрока) — трекер в окне заменяется свежим, иначе кнопки
+      // спасбросков и хитов остаются старыми и отправят старые числа. Не трогаем, пока человек что-то вписывает или открыл внутри
+      document.querySelectorAll('dialog[open] .tracker[id][data-fx-key]').forEach(function (t) {
+        var f = fdoc.getElementById(t.id), a = document.activeElement;
+        if (!f || f.dataset.fx === t.dataset.fx || t.classList.contains('busy') || t.querySelector('dialog[open], details[open]')) return;
+        if (a && t.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !/^(checkbox|radio|button|submit)$/.test(a.type)) return;
+        if ([].some.call(t.querySelectorAll('input[name=n], textarea'), function (i) { return i.value; })) return;
+        t.replaceWith(document.importNode(f, true));
+      });
+      liveRoots().forEach(function (root) {
+        root.querySelectorAll('[data-fx-key]').forEach(function (el) { if (fresh[el.dataset.fxKey]) fxCopy(el, fresh[el.dataset.fxKey]); });
+      });
+      FX.scan();
+    }).catch(function () { peekV = null; }).then(function () { peeking = false; });
   }
   document.addEventListener('focusout', function () { if (pending) setTimeout(refresh, 50); });
   document.addEventListener('close', function () { if (pending) setTimeout(refresh, 50); }, true);

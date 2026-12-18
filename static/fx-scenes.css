@@ -43,8 +43,11 @@
 .nxd-stone::before, .nxd-stone::after { content: ''; position: absolute; inset: 0; pointer-events: none; }
 .nxd-stone::before { background: radial-gradient(ellipse 70% 80% at 50% -8%, rgba(255, 176, 86, .6), rgba(255, 150, 70, .12) 60%, transparent 85%); animation: nxd-glow-out .5s ease-in 2.2s forwards; }
 .nxd-stone::after { opacity: 0; background: linear-gradient(200deg, rgba(160, 184, 240, .34), transparent 58%); animation: fx-fade 1.6s ease-in-out 2.3s both; }
+/* Колонки сетки не шире камня: иначе колонка растягивалась под самое длинное слово («Слушатель»), подгонка шрифта
+   (FX.fitTitles) не видела переполнения, и камень обрезал имя по краю */
+.nxd-stone, .nxd-face { grid-template-columns: minmax(0, 1fr); }
 .nxd-face { position: relative; z-index: 1; width: 100%; display: grid; justify-items: center; }
-.nxd-carve { position: relative; max-width: 100%; }
+.nxd-carve { position: relative; max-width: 100%; min-width: 0; }
 .fxs-nx-death .nxd-name { margin: 0; max-width: 100%; font-size: clamp(calc(var(--fs-3xl) * .95), calc(var(--sw) * .17), 4rem); font-weight: bold; letter-spacing: .08em; color: #24221f;
   text-shadow: 0 1.5px 0 rgba(255, 255, 255, .26), 0 -1px 0 rgba(0, 0, 0, .55); }
 .fxs-nx-death .nxd-name { animation: nxd-carve 1.6s linear 3s both; }

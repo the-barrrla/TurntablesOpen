@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "_macros.html" import conc_pick with context %}
 {% block title %}Действие: {{ actor_name }}{% endblock %}
-{% block head_extra %}<link rel="stylesheet" href="{{ asset('charwin.css') }}">{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('charwin.css') }}"><link rel="stylesheet" href="{{ asset('action-win.css') }}">{% endblock %}
 {% block content %}
 <form method="post" class="charwin cw2 turn-win action-form" id="action-form">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -31,7 +31,7 @@
 
       <div class="seg type-seg" role="group" aria-label="Тип действия">
         {% for k, ic, n in [('attack', 'u-combat', 'Атака'), ('spell', 'u-spell', 'Заклинание'), ('heal', 'u-heart', 'Лечение'), ('item', 'u-potion', 'Предмет'), ('feature', 'u-feature', 'Умение'), ('common', 'u-shield', 'Общее'), ('other', 'u-edit', 'Другое')] %}
-        <label><input type="radio" name="type" value="{{ k }}" {{ 'checked' if loop.first }}><span>{{ icon(ic) }} {{ n }}</span></label>
+        <label><input type="radio" name="type" value="{{ k }}" {{ 'checked' if loop.first }}><span>{{ icon(ic) }}<b>{{ n }}</b></span></label>
         {% endfor %}
       </div>
 
@@ -166,7 +166,6 @@
       </div>
       <div class="act-src" data-for="heal"><p class="muted small">Лечение заклинанием удобнее записать во вкладке «Заклинание»: там спишется ячейка.</p></div>
 
-      <label>Что делает (попадёт в лог) <input name="desc" id="desc" maxlength="120" placeholder="кратко, своими словами"></label>
       <label id="ac-roll-field" hidden>Выпавший бонус КД <input name="ac_roll" id="ac_roll" type="number" min="1" max="30" inputmode="numeric" placeholder="значение кости"></label>
       <p id="ac-auto-hint" class="muted small" hidden>Бонус КД и длительность добавятся цели автоматически. Если цель не выбрана, эффект получит герой.</p>
 
@@ -174,7 +173,7 @@
         <legend>Чем тратится ход</legend>
         <div class="seg econ-seg">
           {% if chain %}<label class="chain-econ"><input type="radio" name="econ" value="attack" checked><span>Атака {{ chain.replace('/', ' из ') }}</span></label>{% endif %}
-          {% for k, letter, n in econ_slots %}<label class="{{ 'spent' if econ.get(k) }}"><input type="radio" name="econ" value="{{ k }}" {{ 'checked' if not chain and (k == 'reaction' if off_turn else loop.first) }}><span>{{ n }}{{ ' (уже потрачено)' if econ.get(k) }}</span></label>{% endfor %}
+          {% for k, letter, n in econ_slots %}<label class="{{ 'spent' if econ.get(k) }}"><input type="radio" name="econ" value="{{ k }}" {{ 'checked' if not chain and (k == 'reaction' if off_turn else loop.first) }}><span>{{ n }}{% if econ.get(k) %}<small>уже потрачено</small>{% endif %}</span></label>{% endfor %}
           <label><input type="radio" name="econ" value="free"><span>Без действия</span></label>
         </div>
         {% if not in_combat %}<p class="muted small">Боя нет, отмечать ход не нужно.</p>{% endif %}
@@ -214,10 +213,12 @@
         <div class="row">
           <label class="small-f">Сколько (всем) <input name="amount" id="amount" type="number" min="0" inputmode="numeric" placeholder="0"></label>
           <label class="dtype-field" data-show="attack spell item feature other">Вид урона <input name="dtype" id="dtype" list="dtypes" placeholder="огонь, рубящий…"></label>
+          <label data-show="attack spell item feature other" title="В режиме «авто» сайт сам учтёт сопротивления, уязвимости и иммунитеты цели (бестиарий, раса, «Ярость»). При ручном выборе число не пересчитывается.">Защита цели <select name="hitmod"><option value="">авто — по цели</option><option value="n">без защит</option><option value="r">сопротивляется</option><option value="v">уязвима</option><option value="i">иммунитет</option></select></label>
+        </div>
+        <div class="act-flags" data-show="attack feature other">
           <label class="check small" data-show="attack"><input type="checkbox" name="thrown" value="1"> метнул</label>
           <label class="check small" data-show="attack feature other"><input type="checkbox" name="crit" value="1"> критический удар</label>
-          <label class="small" data-show="attack spell item feature other" title="В режиме «авто» сайт сам учтёт сопротивления, уязвимости и иммунитеты цели (бестиарий, раса, «Ярость»). При ручном выборе число не пересчитывается.">Защита цели <select name="hitmod"><option value="">авто — по цели</option><option value="n">без защит</option><option value="r">сопротивляется</option><option value="v">уязвима</option><option value="i">иммунитет</option></select></label>
-          <label class="check small" data-show="attack" id="ko-row" title="Рукопашный удар, доводящий цель до 0 хитов, оставляет её без сознания и стабильной. Дальнобойной атакой и заклинанием так нельзя."><input type="checkbox" name="ko" value="1"> оглушить, а не убить<span class="ko-if muted" hidden>, если удар доведёт до 0 хитов</span></label>
+          <label class="check small" data-show="attack" id="ko-row" title="Рукопашный удар, доводящий цель до 0 хитов, оставляет её без сознания и стабильной. Дальнобойной атакой и заклинанием так нельзя."><input type="checkbox" name="ko" value="1"> <span>оглушить, а не убить<span class="ko-if muted" hidden>, если удар доведёт до 0 хитов</span></span></label>
         </div>
         <div class="dmg-parts" data-show="attack spell item feature other"></div>
         <p class="small" data-show="attack spell item feature other"><button type="button" class="linkbtn" id="dmg-part-add" data-tip="Ещё вид урона|например, «8 рубящего» и «13 излучением». Сопротивления цели посчитаются по каждому">+ ещё вид урона</button></p>
@@ -227,18 +228,22 @@
           <div class="trk-label">{{ group }}</div>
           {% for p in items %}
           <div class="target-row">
-            <label class="check"><input type="checkbox" name="target" value="{{ p.key }}"> {{ p.name }}{{ ' (сам)' if p.key == actor_key }}</label>
+            <label class="check"><input type="checkbox" name="target" value="{{ p.key }}"> <span class="t-name">{{ p.name }}{% if p.key == actor_key %} <small>сам</small>{% endif %}</span></label>
             <input class="mini t-amt" name="amt_{{ p.key }}" type="number" min="0" inputmode="numeric" placeholder="—" aria-label="Сколько для {{ p.name }}">
             <label class="check small" data-show="spell item feature other"><input type="checkbox" name="half_{{ p.key }}" value="1"> спасся (½)</label>
           </div>
           {% endfor %}
           {% endfor %}
+          {% if fallen %}<div class="raise-targets" id="raise-targets" hidden>{# только при «Возрождении», «Оживлении», «Воскрешении» #}
+            <div class="trk-label">Павшие</div>
+            {% for p in fallen %}<div class="target-row"><label class="check"><input type="checkbox" name="target" value="{{ p.key }}"> {{ icon('u-skull') }} <span class="t-name">{{ p.name }}</span></label></div>{% endfor %}
+          </div>{% endif %}
         </div>
         <p class="muted small">Число у цели вписывайте, если оно отличается от общего.<span data-show="spell item feature other"> «Спасся» делит его пополам с округлением вниз.</span><span data-show="attack"> При промахе просто не отмечайте цель или не вписывайте число.</span></p>
       </fieldset>
 
       <fieldset class="gs-box" data-show="spell item feature other">
-        <legend>{{ icon('u-dice') }} Спасбросок целей (область, ловушка)</legend>
+        <legend>Спасбросок целей <small>область, ловушка</small></legend>
         <div class="row">
           <label class="switch sw-line"><input type="checkbox" name="gs_on" value="1" id="gs_on"><span class="slider"></span> цели делают спасбросок</label>
           <label>Характеристика <select name="gs_ab" id="gs_ab">{% for a in abilities %}<option value="{{ a.id }}" {{ 'selected' if a.id == 'dex' }}>{{ a.name }}</option>{% endfor %}</select></label>
@@ -249,7 +254,7 @@
       </fieldset>
 
       <fieldset data-show="attack spell item feature other">
-        <legend>Состояние на цели (необязательно)</legend>
+        <legend>Состояние на цели <small>необязательно</small></legend>
         <div class="row">
           <label>Состояние <select name="cond"><option value="">нет</option>{% for c in conditions %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></label>
           <label>Сколько
@@ -279,7 +284,13 @@
       </fieldset>
       {% endif %}
 
-      <label>Заметка <input name="note" maxlength="200" placeholder="необязательно"></label>
+      <fieldset class="log-box">
+        <legend>Запись в лог</legend>
+        <div class="row">
+          <label class="grow">Что делает <input name="desc" id="desc" maxlength="120" placeholder="кратко, своими словами"></label>
+          <label class="grow">Заметка <input name="note" maxlength="200" placeholder="необязательно"></label>
+        </div>
+      </fieldset>
       <div class="rule-warns" id="rule-warns" data-url="{{ url_for('action_warnings', cid=c.id) }}" aria-live="polite"></div>
       <input type="hidden" name="override" id="override" value="">
     </div>
@@ -315,8 +326,19 @@
     if (t === 'attack' || t === 'spell') setRadio('effect', 'damage');
     if (t === 'other' || t === 'feature' || t === 'item') setRadio('effect', 'none');
   }
+  // «Возрождение», «Оживление», «Воскрешение»: среди целей появляются павшие герои (app.py RAISE_SPELLS)
+  var RAISE = {{ raise_spells|tojson }};
+  function raiseTargets() {
+    var box = document.getElementById('raise-targets'), sp = document.getElementById('src-spell'), ty = f.querySelector('input[name=type]:checked');
+    if (!box) return;
+    var on = !!(sp && ty && ty.value === 'spell' && RAISE.indexOf(sp.value) >= 0);
+    if (on && box.hidden) setTimeout(function () { setRadio('effect', 'none'); }, 0);     // воскрешению хиты не нужны: эффект «Без хитов»
+    box.hidden = !on;
+    if (!on) box.querySelectorAll('input[name=target]').forEach(function (i) { i.checked = false; });
+  }
   f.addEventListener('change', function (e) {
     var el = e.target;
+    if (el.id === 'src-spell' || el.name === 'type') raiseTargets();
     if (el.name === 'type') showType();
     if (el.id === 'src-weapon') {
       var o = el.selectedOptions[0];

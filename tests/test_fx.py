@@ -54,11 +54,11 @@ def track(op, **kw):
     gm.post(f"/character/{torin}/track", data=dict(csrf_token=gm.t, op=op, **kw), headers={"X-Requested-With": "fetch"})
 
 
-track("damage", n="999")
+track("set_hp", n="0")
 track("death_roll", roll="20", bonus="0")
 st = cards(pl2)["Торин"][0]
 ok(st[0] == "1" and st[12] == "1.death.20.1", "натуральная 20 — встаёт с 1 хитом, в снимке «бросок от смерти: 20, успех»")
-track("damage", n="999")
+track("set_hp", n="0")
 track("death_roll", roll="1", bonus="0")
 st = cards(pl2)["Торин"][0]
 ok(st[7] == "2" and st[12] == "2.death.1.0", "натуральная 1 — два провала, счётчик бросков вырос")

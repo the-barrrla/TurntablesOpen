@@ -102,14 +102,18 @@ assert 'src="/lab/chrome.js"' in lab_html
 assert examples == lab_html.split('<div class="modal ap-show-modal" inert>', 1)[1].split('</aside>', 1)[0]
 assert len(re.findall(r'class="theme-btn" data-ui="theme"', lab_html)) == len(cur['themes'])
 assert f'data-style="{cur["id"]}"' in lab_html and f'/static/styles/{cur["id"]}.css' in lab_html
-assert 'href="themes.html">Все темы и примеры' in user.get('/lab/chrome.js').get_data(as_text=True)
-ok(True, 'Каталог лаборатории использует её шапку, стиль и те же темы и примеры')
+chrome_js = user.get('/lab/chrome.js').get_data(as_text=True)
+# быстрое меню «Оформление» лаборатория берёт у сайта, своей старой копии (темы списком, 8 шрифтов) нет
+assert "doc.querySelector('details.appearance')" in chrome_js and "setAttribute('href', 'themes.html')" in chrome_js
+assert 'data-lab-ui' not in chrome_js and 'Книжный' not in chrome_js
+ok(True, 'Каталог лаборатории использует её шапку, стиль и те же темы и примеры; меню «Оформление» — с сайта')
 
 for theme_id in (cur['themes'][0]['id'], cur['themes'][1]['id']):
     assert user.post('/appearance', data={'csrf_token': user.t, 'theme': theme_id}).status_code == 204
     assert f'data-theme="{theme_id}"' in user.get('/lab/themes.html').get_data(as_text=True)
     lab_index = user.get('/lab/index.html').get_data(as_text=True)
     assert f'"theme": "{theme_id}"' in lab_index and f'"style": "{cur["id"]}"' in lab_index
+    assert f'"scale": "m"' in lab_index
     assert f'data-theme="{theme_id}"' in user.get('/appearance').get_data(as_text=True)
 ok(True, 'Стиль и тема из общего хранилища действуют на сайт и все страницы лаборатории')
 

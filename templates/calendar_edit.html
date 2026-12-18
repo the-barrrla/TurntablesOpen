@@ -66,7 +66,7 @@
   {{ grip('эпоху') }}
   <span class="ce-idx" data-ce-idx>{{ i }}</span>
   <input name="era_name" value="{{ e.name }}" maxlength="40" placeholder="Эпоха Драконов" aria-label="Название эпохи" data-ce-ename>
-  <input name="era_short" value="{{ e.short }}" maxlength="12" class="ce-short" placeholder="Э.Д." aria-label="Подпись в дате" title="Подпись в дате: «1024 Э.Д.»" data-ce-eshort>
+  <input name="era_short" value="{{ e.short }}" maxlength="12" class="ce-short" placeholder="сокр." aria-label="Подпись в дате" title="Подпись в дате: «1024 Э.Д.»" data-ce-eshort>
   <span class="ce-years" data-ce-years{{ ' hidden' if last }}>{{ stepper('era_years', e.years or 1000, 1, limits.years, 'лет', 'Сколько лет длилась эпоха') }}</span>
   <span class="ce-now" data-ce-now{{ '' if last else ' hidden' }}>идёт сейчас</span>
   {{ del('эпоху') }}

@@ -912,6 +912,8 @@
     el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
     el.innerHTML = b.html + (sc.hold ? '' : '<div class="fxs-skip">нажмите, чтобы пропустить</div>');
     doc.body.appendChild(el);
+    // открытое окно (карточка героя) лежит в верхнем слое браузера — сцена видна поверх него, только если тоже встанет туда
+    if (el.showPopover && doc.querySelector('dialog[open]')) { el.setAttribute('popover', 'manual'); try { el.showPopover(); } catch (e) { /* останется под окном */ } }
     fitTitles(el); fitLines(el);
     if (FX.speed !== 1) el.getAnimations({subtree: true}).forEach(function (a) { a.playbackRate = FX.speed; });
     if (FX.take && sc.sound) FX.take(sc.sound, it[1]);          // у звука несколько записей — какая (static/fx-picks.js); сцена могла выбрать сама
@@ -1162,13 +1164,13 @@
     if (isDead && !wasDead) return {cards: [['dead', {}]], owner: ['death']};
     if (wasDead && !isDead) return {cards: [['resurrect', {}]], owner: ['resurrect']};
     var roll = b.roll && (!a.roll || b.roll.n !== a.roll.n) ? b.roll : null;
-    var deathRoll = roll && roll.k === 'death' ? roll : null;
+    var deathRoll = roll && roll.k === 'death' && !isDead ? roll : null;      // погибший не бросает: ни «успеха», ни стабилизации
     // спасбросок от смерти: свой эффект у 20 и 1
     if (deathRoll) {
       if (deathRoll.r === 20) out.push(['death-crit', {}]);
       else if (deathRoll.r === 1) out.push(['death-crit-fail', {s: b.ds, f: b.df}]);
       else out.push([deathRoll.ok ? 'death-ok' : 'death-fail', {s: b.ds, f: b.df}]);
-    } else if (b.hp === 0 && a.hp === 0) {      // вписали вручную или урон при 0 хитов
+    } else if (b.hp === 0 && a.hp === 0 && !isDead) {      // вписали вручную или урон при 0 хитов
       if (b.ds > a.ds) out.push(['death-ok', {s: b.ds, f: b.df}]);
       if (b.df > a.df) out.push(['death-fail', {s: b.ds, f: b.df, two: b.df - a.df > 1}]);
     }
@@ -1193,7 +1195,7 @@
     }
     if (hit && hit.m === 'i' && !lost && !tempLost) out.push(['blocked', {hit: hit}]);      // иммунитет: хиты те же, но удар был
     if (b.temp > a.temp) out.push(['temp', {amount: b.temp}]);
-    if (b.hp === 0 && b.ds >= 3 && a.ds < 3) { out.push(['stable', {}]); extra.push('stable'); }
+    if (b.hp === 0 && b.ds >= 3 && a.ds < 3 && !isDead) { out.push(['stable', {}]); extra.push('stable'); }
     // концентрация
     var added = b.conds.filter(function (c) { return a.conds.indexOf(c) < 0; }),
         gone = a.conds.filter(function (c) { return b.conds.indexOf(c) < 0 && !(c === 'unconscious' && hpKnown && b.hp > 0); });
@@ -1279,6 +1281,18 @@
     setTimeout(function () { g.remove(); }, life + 60);
   };
 
+  /* «жизнь» героя, уже показанная сценами: погиб, стабилизирован или жив (localStorage — общее для вкладок и страниц) */
+  var LIFE_KEY = 'fx:life';
+  function lifeOf(p) { return p.status === 'dead' || p.df >= 3 ? 'dead' : p.hp === 0 && p.ds >= 3 ? 'stable' : 'alive'; }
+  function lifeMap() { try { return JSON.parse(localStorage.getItem(LIFE_KEY) || '{}') || {}; } catch (e) { return {}; } }
+  function lifeSet(name, v) {
+    if (!name) return;
+    var m = lifeMap();
+    if (m[name] === v) return;
+    m[name] = v;
+    try { localStorage.setItem(LIFE_KEY, JSON.stringify(m)); } catch (e) { /* ничего */ }
+  }
+
   // видно ли сейчас хоть одну карточку своего героя (под шапкой и над нижней панелью — не считается)
   function onScreen(name) {
     return Array.prototype.some.call(doc.querySelectorAll('[data-fx-mine]'), function (el) {
@@ -1288,16 +1302,24 @@
     });
   }
 
+  var scanned = false;
   FX.scan = function (root) {
-    var groups = {}, now = Date.now();
+    var groups = {}, now = Date.now(), first = !scanned;
+    scanned = true;
     (root || doc).querySelectorAll('[data-fx-key]').forEach(function (el) { (groups[el.dataset.fxKey] = groups[el.dataset.fxKey] || []).push(el); });
     Object.keys(groups).forEach(function (key) {
       var els = groups[key], s = els[0].dataset.fx, old = SNAP[key];
       SNAP[key] = {s: s, t: now};
-      if (!old || old.s === s || now - old.t > FRESH) return;
+      if (!old || now - old.t > FRESH) {        // видим впервые: при открытии страницы запомнить, жив ли; новая карточка посреди игры прежнее не сбивает
+        if (first || lifeMap()[els[0].dataset.fxName] === undefined) lifeSet(els[0].dataset.fxName, lifeOf(parse(s)));
+        return;
+      }
+      if (old.s === s) return;
       var po = parse(old.s), pn = parse(s), r = FX.diff(po, pn);
-      // плитки «Отряда» и ТВ прокручивает motion.js после живого обновления — здесь только остальные карточки (герой, лист)
-      if (po.hp != null && pn.hp != null && po.hp !== pn.hp) els.filter(function (el) { return visible(el) && !el.matches('.member-tile, .tv-hero'); }).forEach(function (el) { FX.odometer(el, po.hp, pn.hp); });
+      var was = lifeMap()[els[0].dataset.fxName || ''];      // что из «жизни» героя уже показано сценой (ниже)
+      if (lifeOf(po) !== lifeOf(pn)) lifeSet(els[0].dataset.fxName, lifeOf(pn));
+      // плитки «Отряда» и ТВ прокручивает motion.js после живого обновления, окно героя — своё кольцо (hero-dlg.js); здесь — остальные карточки
+      if (po.hp != null && pn.hp != null && po.hp !== pn.hp) els.filter(function (el) { return visible(el) && !el.matches('.member-tile, .tv-hero') && !el.closest('.hero-dlg'); }).forEach(function (el) { FX.odometer(el, po.hp, pn.hp); });
       if (po.hp != null && pn.hp != null && pn.hp < po.hp) els.filter(visible).forEach(function (el) { FX.hpGhost(el, po, pn); });
       if (!r.cards.length) return;
       var shown = els.filter(visible), mine = els[0].hasAttribute('data-fx-mine'), name = els[0].dataset.fxName || '';
@@ -1322,13 +1344,12 @@
         else if (k === 'heal') FX.edge('heal');
         else if (k === 'warn') FX.edge('warn', 'Следующая степень истощения смертельна');
       });
-      // один герой бывает на странице несколькими карточками с разными ключами (плитка, строка боя) — сцена одна
+      // один герой бывает на странице несколькими карточками с разными ключами (плитка, строка боя), на разных страницах и вкладках —
+      // сцена одна: повтор отсекается по уже показанному состоянию, а не по времени (погиб → «Отменить» → снова погиб — видны обе гибели)
       ['death', 'resurrect', 'stable'].forEach(function (k) {
         if (r.owner.indexOf(k) < 0 || !(mine || ((shown.length || FX.bigScreen) && k !== 'stable'))) return;
-        var tag = k + ':' + name;
-        if (now - (sceneAt[tag] || 0) < 15000) return;
-        sceneAt[tag] = now;
-        if (!seenOnce(k + '-' + name + '-' + Math.floor(now / 120000))) FX.scene(k, {name: name, sub: k === 'death' ? els[0].dataset.fxDay || '' : ''});   // и после перезагрузки — не повторять
+        if (k === 'death' ? was === 'dead' : k === 'resurrect' ? was && was !== 'dead' : was === 'stable') return;
+        FX.scene(k, {name: name, sub: k === 'death' ? els[0].dataset.fxDay || '' : ''});
       });
     });
     try { sessionStorage.setItem(SNAP_KEY, JSON.stringify(SNAP)); } catch (e) { /* ничего */ }

@@ -441,9 +441,25 @@
     q('[data-ce-dirty]').hidden = !d;
     form.classList.toggle('is-dirty', d);
   }
+  /* подпись эпохи в дате по названию: «Эпоха Пепла» → «Э.П.» (не длиннее поля) */
+  function initials(name) {
+    var s = '';
+    name.split(/[\s\-–—]+/).forEach(function (w) {
+      var c = (w.match(/[0-9A-Za-zА-Яа-яЁё]/) || [''])[0].toUpperCase();
+      if (c && (s + c + '.').length <= 12) s += c + '.';
+    });
+    return s;
+  }
+  // подпись идёт за названием, пока её не вписали вручную (стёртую до пустой — тоже не трогаем)
+  rows('era').forEach(function (r) { r.dataset.ceAuto = initials(val(r, '[data-ce-ename]').trim()); });
   form.addEventListener('input', function (e) {
     var t = e.target;
     if (t.matches('[data-ce-sname]')) seasonSig = '';          // название сезона — в подсказках точек
+    if (t.matches('[data-ce-ename]')) {
+      var row = t.closest('[data-ce-row]'), sh = row.querySelector('[data-ce-eshort]'), auto = initials(t.value.trim());
+      if (sh.value.trim() === (row.dataset.ceAuto || '')) sh.value = auto;
+      row.dataset.ceAuto = auto;
+    }
     update();
   });
   form.addEventListener('change', function (e) { if (e.target.matches('[data-ce-num-in]')) { var i = e.target; i.value = int(i.value, +i.min, +i.max, +i.min); } update(); });

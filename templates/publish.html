@@ -115,7 +115,7 @@
     });
     var z = document.getElementById('pub-zip').files; if (z.length) fd.set('archive', z[0]);
     imp.querySelector('button').disabled = true; picked.textContent = 'Загружаю…';
-    fetch(imp.action || location.href, {method: 'POST', body: fd, credentials: 'same-origin'})
+    fetch(imp.getAttribute('action') || location.href, {method: 'POST', body: fd, credentials: 'same-origin'})
       .then(function (r) { location.href = r.url || location.href; })
       .catch(function () { picked.textContent = 'Не удалось загрузить. Попробуйте zip-архив.'; imp.querySelector('button').disabled = false; });
   });

@@ -10,6 +10,7 @@
 .fxs { position: fixed; inset: 0; z-index: 950; display: grid; place-items: center; overflow: hidden; cursor: pointer;
   background: color-mix(in srgb, var(--bg) 78%, transparent); backdrop-filter: blur(3px); animation: fx-fade .4s ease-out both;
   font-family: var(--font-ui); color: var(--text); -webkit-tap-highlight-color: transparent; }
+.fxs[popover] { margin: 0; padding: 0; border: 0; width: auto; height: auto; max-width: none; max-height: none; }   /* поверх открытого окна (fx.js) */
 .fxs.out { animation: fx-fade-out .5s ease-in forwards; }
 .fxs > * { grid-area: 1 / 1; }
 .fxs-bg { position: absolute; inset: 0; pointer-events: none; }

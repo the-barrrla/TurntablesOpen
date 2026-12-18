@@ -25,9 +25,10 @@
       if (form) {
         // быстрые −10…+10: кнопки трекера с data-op и data-n — их отправляет общий обработчик (как отметки и счётчики)
         var q = document.createElement('div'); q.className = 'hp-quick'; q.setAttribute('role', 'group'); q.setAttribute('aria-label', 'Быстро: урон и лечение');
+        var noHeal = !!form.querySelector('.btn-heal[disabled]');      // погибшего не лечат — и быстрые «+» выключены
         q.innerHTML = [-10, -5, -1, 1, 5, 10].map(function (d) {
           var n = Math.abs(d), dmg = d < 0;
-          return '<button type="button" class="chip hp-q ' + (dmg ? 'dmg' : 'heal') + '" data-op="' + (dmg ? 'damage' : 'heal') + '" data-n="' + n + '" aria-label="' + (dmg ? 'Урон ' : 'Лечение ') + n + '">' + (dmg ? '−' : '+') + n + '</button>';
+          return '<button type="button" class="chip hp-q ' + (dmg ? 'dmg' : 'heal') + '" data-op="' + (dmg ? 'damage' : 'heal') + '" data-n="' + n + '" aria-label="' + (dmg ? 'Урон ' : 'Лечение ') + n + '"' + (!dmg && noHeal ? ' disabled' : '') + '>' + (dmg ? '−' : '+') + n + '</button>';
         }).join('') + '<button type="button" class="chip hp-pad-btn" aria-expanded="false" aria-label="Цифровая панель">123</button>';
         form.parentNode.insertBefore(q, form.nextSibling);
         // цифровая панель: любое число — в поле «Количество хитов», дальше «− Урон» / «+ Лечение»

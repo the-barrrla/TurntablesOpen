@@ -47,7 +47,7 @@ ok((row["ui_hpbar"], row["ui_insp"]) == ("chain", "candle"), "неизвестн
 # выбор у каждого свой: Мастер видит тот же трекер по умолчанию, а ответ на его удар — в его виде
 ok('trk-hp hpv-bar' in party(gm) and 'insp-gem' in party(gm), "у Мастера свой выбор — по умолчанию")
 gm.post("/appearance", data={"csrf_token": gm.t, "hpbar": "heart"})
-r = gm.post(f"/character/{hero}/track", data={"csrf_token": gm.t, "op": "damage", "n": "999"}, headers={"X-Requested-With": "fetch"})
+r = gm.post(f"/character/{hero}/track", data={"csrf_token": gm.t, "op": "set_hp", "n": "0"}, headers={"X-Requested-With": "fetch"})
 body = r.get_json()["html"]      # ответ — JSON: разметку смотреть в раскодированном виде
 ok(r.status_code == 200 and "hpv-heart" in body and 'class="hp-heart zero"' in body, "обновлённый трекер приходит в виде Мастера; на нуле сердце треснуло")
 chain = party(pl).split('class="hp-chain"', 1)[1].split("</span>", 1)[0]
@@ -105,7 +105,7 @@ ok("cvv-thread" in page and "--k: 0.8" in page and "осталось 8 раун�
 pub = page.split('class="table combat-table cb-pub tm-glass"', 1)[1].split("</table>", 1)[0]
 ok(pub.count('<td class="turn-mark"><svg class="tm-svg"') >= 1 and "hg-sand" in pub and "▶" not in pub, "маркер хода — песочные часы")
 
-T(op="damage", n="999"); T(op="death", kind="s", value="1"); T(op="death", kind="f", value="2")
+T(op="set_hp", n="0"); T(op="death", kind="s", value="1"); T(op="death", kind="f", value="2")
 page = party(pl2)
 ds = mine(page)
 ok("death-saves dsv-icons" in ds and ds.count("h-body") == 3 and ds.count("k-bone") == 3 and ds.count("pip death-s on ds-ico") == 1

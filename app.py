@@ -18,7 +18,7 @@ from datetime import datetime, timedelta
 from functools import wraps
 
 import markdown
-from flask import (Flask, abort, after_this_request, flash, g, redirect, render_template, request,
+from flask import (Flask, abort, after_this_request, flash, g, has_request_context, redirect, render_template, request,
                    jsonify, send_file, send_from_directory, session, url_for)
 from markupsafe import Markup, escape
 from werkzeug.datastructures import MultiDict
@@ -3195,7 +3195,13 @@ def character_status(cid):
     status = request.form.get("status")
     if status in CHARACTER_STATUSES:
         db = get_db()
+        snap = Snapshot().char(cid) if ch["status"] == "dead" and status == "alive" else None
         db.execute("UPDATE characters SET status = ? WHERE id = ?", (status, cid))
+        if snap:        # погибшего не лечат — статус «Жив» и есть воскрешение: встаёт с 1 хитом; «Отменить» вернёт как было
+            st, notes = load_char_state(cid), []
+            tracker.revive(st, char_ctx(dict(ch, status=status)), notes)
+            save_char_state(cid, st)
+            log_event(ch["campaign_id"], notes or f"{ch['name']} возвращается к жизни.", kind="track", undo=snap.dump())
         if status != ch["status"]:
             notify_owner(ch, f"{ch['name']}: статус «{CHARACTER_STATUSES[status]}»", url_for("character_view", cid=cid))
         db.commit()
@@ -4728,6 +4734,9 @@ class Snapshot:
     def char(self, cid):
         row = get_db().execute("SELECT data FROM character_state WHERE character_id = ?", (cid,)).fetchone()
         self._add(f"char:{cid}", row["data"] if row else None)
+        life = get_db().execute("SELECT status FROM characters WHERE id = ?", (cid,)).fetchone()
+        if life:            # статус «Погиб» ставит сам трекер (save_char_state) — отмена возвращает и его
+            self._add(f"life:{cid}", life["status"])
         return self
 
     def npc(self, nid):
@@ -4817,6 +4826,8 @@ def restore_snapshot(raw):
             db.execute("UPDATE characters SET name = ?, data = ? WHERE id = ?", (v["name"], v["data"], int(key)))
         elif kind == "wtime":
             db.execute("UPDATE campaigns SET world_time = ? WHERE id = ?", (v, int(key)))
+        elif kind == "life" and v in CHARACTER_STATUSES:
+            db.execute("UPDATE characters SET status = ? WHERE id = ?", (v, int(key)))
 
 
 def capture_like(raw):
@@ -4945,6 +4956,14 @@ def load_char_state(cid):
 
 def save_char_state(cid, st):
     row = get_db().execute('SELECT data FROM characters WHERE id=?', (cid,)).fetchone()
+    if st["hp"] == 0 and st["death"]["f"] >= 3:
+        # третий провал или мгновенная смерть: герой погибает сразу, «Отменить» в журнале вернёт статус
+        old = get_db().execute("SELECT data FROM character_state WHERE character_id = ?", (cid,)).fetchone()
+        if (tracker.normalize(json.loads(old["data"]) if old else {})["death"]["f"] < 3
+                and get_db().execute("UPDATE characters SET status = 'dead' WHERE id = ? AND status = 'alive'", (cid,)).rowcount):
+            dead = get_db().execute("SELECT id, name, owner_id FROM characters WHERE id = ?", (cid,)).fetchone()
+            if has_request_context():
+                notify_owner(dead, f"{dead['name']}: статус «Погиб»", url_for("character_view", cid=cid))
     if row and st.get('ac_effects'):
         calc = dnd_data.compute(json.loads(row['data']))
         equipped = [i for i in load_items(cid) if i['qty'] > 0 and i['data'].get('equipped')]
@@ -4983,7 +5002,7 @@ def char_ctx(ch):
     slots, pact = dnd_data.spell_slots((calc["cls"] or {}).get("id"), (calc["subclass"] or {}).get("id"), calc["level"])
     return tracker.Ctx(ch["name"], hp_max=calc["hp"], is_pc=True, level=calc["level"], con_save=calc["con_save_n"],
                        war_caster=conc_advantage(calc), presets=dnd_data.resource_presets(ch["data"], calc),
-                       slots=slots, pact=pact, calc=calc)
+                       slots=slots, pact=pact, calc=calc, dead=ch.get("status") == "dead")
 
 
 def npc_ctx(row):
@@ -5858,6 +5877,29 @@ def action_participants(c):
     return out
 
 
+# заклинания, возвращающие погибшего: с 1 хитом или с полными; «Возрождение» — только в первую минуту после смерти
+RAISE_SPELLS = {"revivify": False, "raise-dead": False, "resurrection": True, "true-resurrection": True}
+
+
+def raise_from_dead(db, cb, t_cb, spell, t_st, t_ctx, tkey, t_pub, label, notes):
+    """Заклинание воскрешения на цель. True — погибший вернулся к жизни (другие эффекты действия к нему не применяются)."""
+    if not (tkey.startswith("pc:") and (t_ctx.dead or (tracker.current_hp(t_st, t_ctx) == 0 and t_st["death"]["f"] >= 3))):
+        notes.append(f"{t_pub}: «{label}» не сработало — цель не погибла.")
+        return False
+    row = db.execute("SELECT extra FROM combatants WHERE id = ?", (t_cb,)).fetchone() if cb and t_cb else None
+    died = json.loads(row["extra"] or "{}").get("died_round") if row else None       # раунд гибели (строка боя)
+    if spell == "revivify" and died is not None and cb["round"] - died >= 10:
+        notes.append(f"{t_pub}: с гибели прошло {cb['round'] - died} р. — «{label}» помогает только в первую минуту "
+                     "после смерти (10 раундов). Нужно «Оживление» или сильнее.")
+        return False
+    tracker.revive(t_st, t_ctx, notes, full=RAISE_SPELLS[spell])
+    db.execute("UPDATE characters SET status = 'alive' WHERE id = ? AND status = 'dead'", (int(tkey[3:]),))
+    if spell in ("raise-dead", "resurrection"):
+        notes.append(f"{t_pub}: возвращение с того света — штраф −4 к броскам атаки, спасброскам и проверкам; "
+                     "после каждого долгого отдыха он уменьшается на 1.")
+    return True
+
+
 def subject_by_key(key, cid, snap):
     """(state, ctx, save, gm_only, public_name, combatant_id) для участника действия."""
     db = get_db()
@@ -6075,6 +6117,8 @@ def action(cid):
     names = {p["key"]: p["name"] for p in parts}
     if actor_key not in names:
         abort(404)
+    fallen = [{"key": f"pc:{ch['id']}", "name": ch["name"]}          # павшие — цели только для заклинаний воскрешения
+              for ch in load_characters("c.campaign_id = ?", (cid,)) if ch["status"] == "dead"]
     opts = actor_options(actor_key, cid)
     if request.method == "GET":
         db = get_db()
@@ -6094,6 +6138,7 @@ def action(cid):
         last = db.execute("SELECT label, data FROM last_actions WHERE campaign_id = ? AND actor = ?",
                           (cid, actor_key)).fetchone()
         return render_template("action.html", c=c, actor_key=actor_key, actor_name=names[actor_key], parts=parts,
+                               fallen=fallen, raise_spells=list(RAISE_SPELLS),
                                last={"label": last["label"], "data": json.loads(last["data"])} if last else None,
                                opts=opts, econ=econ, in_combat=bool(cb), off_turn=off_turn, back=back, effects=EFFECTS, ko_hp=ko_hp,
                                chain=request.args.get("chain", "") if re.fullmatch(r"\d/\d", request.args.get("chain", "")) else "",
@@ -6298,6 +6343,8 @@ def action(cid):
                                            bool(f.get("gs_half")), dmg_parts, dtype_all, cond if cond in dnd_data.CONDITIONS_BY_ID else "",
                                            gs_keys, dmg_magic or kind == "spell", spell=kind == "spell")
             target_keys = []
+    if src_spell in RAISE_SPELLS:
+        names.update({p["key"]: p["name"] for p in fallen})
     for tkey in target_keys:
         if tkey not in names:
             continue
@@ -6311,6 +6358,11 @@ def action(cid):
         t_st, t_ctx, t_save, t_gm, t_pub, t_cb = subj
         if atk and tkey == atk["target"] and not atk["hit"]:
             tparts.append(f"{t_pub}: промах" + (" (натуральная 1)" if atk.get("nat1") else ""))
+            continue
+        if src_spell in RAISE_SPELLS and raise_from_dead(db, cb, t_cb, src_spell, t_st, t_ctx, tkey, t_pub, label or "заклинание",
+                                                         gm_notes if t_gm else pub_notes):
+            t_save()                # «Возрождение» и др.: погибший встаёт (статус «Жив»); «Отменить» вернёт смерть
+            tparts.append(t_pub)
             continue
         half = bool(f.get(f"half_{tkey}"))
         t_mod, t_knocked = hit_mod, False
@@ -6700,7 +6752,8 @@ def rest_start(cid):
     get_campaign(cid)
     db = get_db()
     kind = "long" if request.form.get("kind") == "long" else "short"
-    chars = [ch for ch in load_characters("c.campaign_id = ?", (cid,)) if str(ch["id"]) in request.form.getlist("pc")]
+    chars = [ch for ch in load_characters("c.campaign_id = ?", (cid,))
+             if str(ch["id"]) in request.form.getlist("pc") and ch["status"] != "dead"]     # погибший не отдыхает
     if not chars:
         flash("Отметьте хотя бы одного персонажа.", "error")
         return redirect(url_for("party", cid=cid))
@@ -6810,7 +6863,8 @@ def rest_dice(rid, chid):
         snap = Snapshot().char(chid).row("rest_dice", entry["id"])
         if action == "spend":
             v = request.form.get("value", type=int) or 0
-            error = ("Вы уже закончили отдых." if entry["done"] else "Костей хитов не осталось." if left <= 0 else
+            error = ("Погибший не восстанавливает хиты: кости хитов не тратятся." if ch["status"] == "dead" else
+                     "Вы уже закончили отдых." if entry["done"] else "Костей хитов не осталось." if left <= 0 else
                      "" if 1 <= v <= die else f"На к{die} выпадает число от 1 до {die}.")
             if error:
                 return {"ok": False, "error": error}
@@ -6837,7 +6891,9 @@ def rest_dice(rid, chid):
                 v = int(request.form.get("value", ""))
             except ValueError:
                 v = 0
-            if not dice or dice[-1]["locked"]:
+            if ch["status"] == "dead":
+                flash("Погибший не восстанавливает хиты: кости хитов не тратятся.", "error")
+            elif not dice or dice[-1]["locked"]:
                 flash("Нечего закреплять: сначала добавьте кубик.", "error")
             elif not 1 <= v <= die:
                 flash(f"Значение должно быть от 1 до {die}.", "error")
@@ -10823,7 +10879,7 @@ def animation_lab(name="index.html"):
     prefs = ui_prefs()
     lab_ui = {"theme": prefs["theme"], "theme_base": prefs["theme_base"],
               "custom": prefs["custom"], "custom_on_accent": prefs.get("custom_on_accent"), "custom_scheme": prefs.get("custom_scheme"),
-              "csrf": csrf_token(), "themes": prefs["themes"], "style": prefs["style"], "font": prefs["font"],
+              "csrf": csrf_token(), "themes": prefs["themes"], "style": prefs["style"], "font": prefs["font"], "scale": prefs["scale"],
               "font_roles_css": prefs["font_roles_css"], "font_extra": prefs["font_extra"],
               "style_css": asset("styles/" + prefs["style"] + ".css"), "font_css": asset("fonts/style-" + prefs["style"] + ".css")}
     if name == "themes.html":

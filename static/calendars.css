@@ -225,6 +225,7 @@
 .ce-era { grid-template-columns: auto auto minmax(8rem, 1fr) 7.5rem auto auto; grid-template-areas: "grip idx name short years del"; }
 .ce-era input[data-ce-ename] { grid-area: name; font: 600 var(--fs-base) var(--font-ui); }
 .ce-era .ce-short { grid-area: short; font: 600 var(--fs-sm) var(--font-ui); text-align: center; }
+.ce-era input::placeholder { font-weight: 400; font-style: italic; }  /* подсказка не похожа на вписанное */
 .ce-years { grid-area: years; display: contents; }
 .ce-years[hidden] { display: none; }
 .ce-years .ce-step { grid-area: years; }

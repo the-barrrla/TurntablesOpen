@@ -186,11 +186,15 @@ def _toggle_slot(st, key, idx, used, total):
     return len(order)
 
 
+DEAD_NO_HEAL = "{name}: лечение на мёртвых не действует. Вернуть к жизни может только воскрешение: «Возрождение» и другие такие заклинания в окне «Действие» или статус «Жив» на листе героя."
+
+
 class Ctx:
     """Что трекеру нужно знать о существе."""
     def __init__(self, name, hp_max=None, is_pc=True, level=1, con_save=None, war_caster=False,
-                 presets=None, slots=None, pact=None, calc=None):
+                 presets=None, slots=None, pact=None, calc=None, dead=False):
         self.calc = calc or {}
+        self.dead = dead                  # статус «Погиб»: труп не лечат и не отдыхает — поднять может только воскрешение
         self.name = name
         self.hp_max = hp_max
         self.is_pc = is_pc
@@ -272,6 +276,8 @@ def turn_hints(st, ctx, when):
     "saves": [(ключ состояния, {"ab", "dc", "when"})]} — спасброски, которые нужно сделать сейчас."""
     out = {"hints": [], "private": [], "death": False, "saves": []}
     hp = current_hp(st, ctx)
+    if ctx.is_pc and ctx.dead:          # погибший не ходит: ни спасбросков, ни напоминаний
+        return out
     down = ctx.is_pc and hp == 0
     if when == "start":
         if down and st["death"]["f"] < 3 and st["death"]["s"] < 3:
@@ -354,9 +360,16 @@ def damage(st, ctx, n, notes):
         else:
             new = cur - rest
             if new <= 0:
-                if ctx.hp_max and -new >= ctx.hp_max:
-                    notes.append(f"{ctx.name}: оставшийся урон ({-new}) не меньше максимума хитов. По правилам это мгновенная смерть.")
                 st["hp"] = 0
+                if ctx.hp_max and -new >= ctx.hp_max:
+                    if ctx.is_pc:       # мгновенная смерть: три провала — сайт отметит героя погибшим (app.save_char_state)
+                        _remove_condition(st, "unconscious")
+                        st["death"] = {"s": 0, "f": 3}
+                        notes.append(f"{ctx.name}: оставшийся урон ({-new}) не меньше максимума хитов — мгновенная смерть,"
+                                     " персонаж погибает. Если это ошибка, нажмите «Отменить».")
+                        _end_conc(st, ctx, "персонаж погиб", notes)
+                        return
+                    notes.append(f"{ctx.name}: оставшийся урон ({-new}) не меньше максимума хитов. По правилам это мгновенная смерть.")
                 if ctx.is_pc:
                     _add_condition(st, "unconscious")
                     st["death"] = {"s": 0, "f": 0}
@@ -376,6 +389,9 @@ def damage(st, ctx, n, notes):
 
 def heal(st, ctx, n, notes):
     cur = current_hp(st, ctx)
+    if ctx.dead and n > 0:
+        notes.append(DEAD_NO_HEAL.format(name=ctx.name))
+        return
     if st.get("form") and n > 0:        # лечение в облике — хитам формы
         f = st["form"]
         f["hp"] = min(int(f.get("hp_max") or 0), int(f.get("hp") or 0) + n)
@@ -388,6 +404,17 @@ def heal(st, ctx, n, notes):
         st["death"] = {"s": 0, "f": 0}
         notes.append(f"{ctx.name}: приходит в себя ({new} хитов).")
     st["hp"] = None if ctx.hp_max and new >= ctx.hp_max else new
+
+
+def revive(st, ctx, notes, full=False):
+    """Воскрешение (статус «Жив» от Мастера или заклинание): павший встаёт с 1 хитом — или с полными («Воскрешение»),
+    отметки спасбросков стираются."""
+    down = current_hp(st, ctx) == 0
+    if down or full:
+        _remove_condition(st, "unconscious")
+        st["death"] = {"s": 0, "f": 0}
+        st["hp"] = None if full or ctx.hp_max == 1 else 1
+    notes.append(f"{ctx.name} возвращается к жизни{' с полными хитами' if full else ' с 1 хитом' if down else ''}.")
 
 
 def set_hp(st, ctx, n, notes):
@@ -483,6 +510,9 @@ def short_rest(st, ctx, notes):
 
 
 def long_rest(st, ctx, notes):
+    if ctx.dead:
+        notes.append(f"{ctx.name}: погибшего отдых не восстанавливает.")
+        return
     sync_resources(st, ctx)
     st["hp"] = None
     st['ac_effects'] = [e for e in st.get('ac_effects',[]) if e['key'].startswith('manikin-')]
@@ -539,6 +569,8 @@ def apply(st, ctx, form, notes):
     if op == "damage":
         damage(st, ctx, n, after)
         main.append(f"{name}: получает {n} урона → хиты {hp_str(st, ctx)}")
+    elif op in ("heal", "set_hp") and ctx.dead and (op == "heal" or n > (current_hp(st, ctx) or 0)):
+        main.append(DEAD_NO_HEAL.format(name=name))       # труп не лечат: поднимает только воскрешение
     elif op == "heal":
         heal(st, ctx, n, after)
         main.append(f"{name}: восстанавливает {n} хитов → {hp_str(st, ctx)}")
@@ -548,6 +580,8 @@ def apply(st, ctx, form, notes):
     elif op == "set_hp":
         set_hp(st, ctx, n, after)
         main.append(f"{name}: хиты установлены → {hp_str(st, ctx)}")
+    elif op == "death" and (st["death"]["f"] >= 3 or ctx.dead):
+        pass        # погиб: отметки спасбросков больше не меняются (иначе «три успеха» его стабилизируют); ошибку исправляет «Отменить»
     elif op == "death":
         kind = "s" if form.get("kind") == "s" else "f"
         st["death"][kind] = _int(form.get("value"), 0, 0, 3)
@@ -559,7 +593,7 @@ def apply(st, ctx, form, notes):
     elif op == "death_roll":
         roll = _int(form.get("roll"), None, 1, 20)
         bonus = _int(form.get("bonus"), 0, -20, 20)   # «Алмазная душа», Благословение, аура паладина рядом…
-        if roll is not None and current_hp(st, ctx) == 0:
+        if roll is not None and current_hp(st, ctx) == 0 and st["death"]["f"] < 3 and not ctx.dead:     # погибший не бросает: 20 его не поднимет
             # 1 и 20 — по выпавшему на кубике; остальное — по сумме с бонусом
             got = f"{roll} {'+' if bonus > 0 else '−'} {abs(bonus)} = {roll + bonus}" if bonus else str(roll)
             mark_roll(st, "death", roll, roll == 20 or (roll != 1 and roll + bonus >= 10))

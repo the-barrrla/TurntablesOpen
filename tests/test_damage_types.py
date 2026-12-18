@@ -90,6 +90,9 @@ ok(st["hp"] == 0 and st["death"] == {"s": 3, "f": 0} and any(c["key"] == "uncons
 act(gm, f"en:{E['Скелет']}", f"pc:{torin}", amount="500", dtype="колющий", ko="1", thrown="1")
 st = json.loads(q("SELECT data FROM character_state WHERE character_id=?", (torin,))[0]["data"])
 ok(st["hp"] == 0 and st["death"]["s"] == 0, "метнул — дальнобойная атака: оглушить нельзя, обычные спасброски от смерти")
+ok(st["death"]["f"] == 3 and q("SELECT status FROM characters WHERE id=?", (torin,))[0]["status"] == "dead",
+   "500 урона без «оглушить» — мгновенная смерть, герой погиб")
+x("UPDATE characters SET status='alive' WHERE id=?", (torin,))
 html = gm.get(f"/campaign/{cid}/action?actor=pc:{torin}").get_data(as_text=True)
 ok("оглушить, а не убить" in html and "dmg-part-add" in html and "damage.js" in html, "в форме — «оглушить» и «+ ещё вид урона»")
 

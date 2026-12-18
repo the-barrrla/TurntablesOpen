@@ -52,15 +52,16 @@
         </select>
         <span class="trk-hp-br" aria-hidden="true"></span>{# перенос перед кнопками — на телефоне и в узкой колонке окна героя #}
         <button class="btn btn-small btn-danger" name="op" value="damage" title="Сначала тратятся временные хиты. Если герой концентрируется, появится напоминание о проверке">− Урон</button>
-        <button class="btn btn-small btn-heal" name="op" value="heal">+ Лечение</button>
+        <button class="btn btn-small btn-heal" name="op" value="heal"{% if tv.status == 'dead' %} disabled title="Погибшего не лечат: вернуть может только воскрешение («Возрождение» в окне «Действие» или статус «Жив» на листе героя)"{% endif %}>+ Лечение</button>
         <button class="btn btn-small btn-ghost" name="op" value="temp" title="Временные хиты: тратятся первыми и не складываются — остаётся большее значение">Временные</button>
       </form>
       {% endif %}
-      {% if tv.down %}
-      <div class="death-saves dsv-{{ ui.deathsv }}">
-        <div class="trk-label">Спасброски от смерти <span class="muted small">(Сл 10; на 1 два провала, на 20 встаёт с 1 хитом)</span></div>
-        {{ death_view(ui.deathsv, tv.death, tv.editable) }}
-        {% if tv.death.s >= 3 and tv.death.f < 3 %}<p class="small stable-note">{{ icon('u-heart') }} <b>Стабилизирован.</b> Без сознания, спасброски больше не нужны. Если раньше не вылечат, через <b>1к4 часа</b> придёт в себя с 1 хитом.</p>{% endif %}
+      {% if tv.down %}{% set dead = tv.death.f >= 3 or tv.status == 'dead' %}
+      <div class="death-saves dsv-{{ ui.deathsv }}{{ ' is-dead' if dead }}">
+        <div class="trk-label">Спасброски от смерти{% if not dead %} <span class="muted small">(Сл 10; на 1 два провала, на 20 встаёт с 1 хитом)</span>{% endif %}</div>
+        {{ death_view(ui.deathsv, tv.death, tv.editable and not dead) }}
+        {% if dead %}<p class="small dead-note">{{ icon('u-skull') }} <b>Погиб</b></p>
+        {% elif tv.death.s >= 3 %}<p class="small stable-note">{{ icon('u-heart') }} <b>Стабилизирован.</b> Без сознания, спасброски больше не нужны. Если раньше не вылечат, через <b>1к4 часа</b> придёт в себя с 1 хитом.</p>{% endif %}
       </div>
       {% endif %}
     </div>
