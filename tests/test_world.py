@@ -8,7 +8,7 @@ def html(response):
 gm = A.app.test_client()
 second = A.app.test_client()
 start = gm.get("/", follow_redirects=True)
-ok(start.request.path == "/register" and "Добро пожаловать, Мастер!" in html(start)
+ok(start.request.path == "/register" and "Добро&nbsp;пожаловать, Мастер!" in html(start)
    and "Turntables" in html(start), "пустая база открывает регистрацию Мастера")
 second_token = tok(html(second.get("/register")))
 credentials = {"username": "master", "password": "secret12", "password2": "secret12"}
