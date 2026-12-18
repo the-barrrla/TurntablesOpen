@@ -29,7 +29,7 @@ main p a:not([class]), main dd a:not([class]), main li > a:not([class]):not(:onl
   text-decoration: underline dotted color-mix(in srgb, var(--accent) 60%, transparent); text-underline-offset: .2em; text-decoration-thickness: 1px; }
 @media (hover: hover) { main p a:not([class]):hover, main dd a:not([class]):hover, main .wiki a:hover, main .small a:not([class]):hover, main td > a:not([class]):hover { text-decoration-style: solid; text-decoration-color: currentColor; } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
-h1, h2, h3 { font-family: var(--font-head); color: var(--accent2); line-height: 1.25; hyphens: auto; text-wrap: balance; }
+h1, h2, h3 { font-family: var(--font-head); color: var(--accent2); line-height: 1.25; hyphens: manual; overflow-wrap: break-word; text-wrap: balance; }
 h1 { font-size: var(--fs-3xl); margin: .3em 0 .5em; }
 img { max-width: 100%; }
 code, pre { font-family: var(--font-mono); font-size: .88em; background: var(--input); border-radius: var(--r-xs); }
