@@ -137,7 +137,8 @@ def publish(archive, version, commit, whats_new, repo):
     gh = shutil.which("gh") or r"C:\Program Files\GitHub CLI\gh.exe"
     notes = NOTES.format(zip=archive.name)
     if whats_new:
-        notes = "## Что нового\n\n" + "".join(f"- {line}\n" for line in whats_new) + "\n" + notes
+        # заголовок после списка: по нему окно обновления понимает, где «Что нового» кончается
+        notes = "## Что нового\n\n" + "".join(f"- {line}\n" for line in whats_new) + "\n## Как установить\n\n" + notes
     notes_file = CACHE / "release-notes.md"
     notes_file.write_text(notes, encoding="utf-8")
     say(f"Выкладываю выпуск v{version} на GitHub…")

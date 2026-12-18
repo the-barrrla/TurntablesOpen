@@ -148,14 +148,16 @@ function Get-LatestRelease {
     } catch { return $null }
 }
 
-# строки из раздела «Что нового» в описании выпуска
+# пункты списка из раздела «Что нового» в описании выпуска: до следующего заголовка или до конца списка
 function Get-WhatsNew([string]$Body) {
     $lines = @()
     $inside = $false
     foreach ($line in ("$Body" -split "`r?`n")) {
         if ($line -match '^\s*#+\s*Что нового') { $inside = $true; continue }
-        if ($inside -and $line -match '^\s*#') { break }
-        if ($inside -and $line.Trim()) { $lines += '• ' + ($line.Trim() -replace '^[-*•]\s*', '') }
+        if (-not $inside) { continue }
+        if ($line -match '^\s*#') { break }
+        if ($line -match '^\s*[-*•]\s+(.+)$') { $lines += '• ' + $Matches[1].Trim() }
+        elseif ($line.Trim() -and $lines) { break }
     }
     return @($lines | Select-Object -First 8)
 }
