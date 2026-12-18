@@ -54,7 +54,7 @@ ok(json.loads(q("SELECT data FROM characters WHERE name='Мастерский'")
 def problems(ch_id):
     with A.app.test_request_context():
         A.g.user = None
-        return A.character_problems(A.load_characters('c.id = ?', (ch_id,))[0])
+        return A.character_problems(A.load_characters('c.id = ?', (ch_id,), everyone=True)[0])  # чек готовности видит и тайных героев
 pb = q("SELECT id FROM characters WHERE name='Покупка'")[0]['id']
 x("UPDATE characters SET data=json_set(data, '$.abilities_base', json('{\"str\":15,\"dex\":15,\"con\":15,\"int\":8,\"wis\":8,\"cha\":8}')) WHERE id=?", (pb,))
 txt = ' '.join(p['text'] for p in problems(pb))
