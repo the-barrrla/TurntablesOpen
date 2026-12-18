@@ -80,10 +80,11 @@ def install(a):
                 ex["died_round"] = cb["round"]
             else:
                 ex.pop("died_round", None)
+                ex.pop("repose_round", None)         # «Нетленные останки» — до следующей гибели не действуют
             set_extra(row["id"], ex)
             get_db().commit()
         if dead and ex.get("died_round"):
-            ago = max(0, cb["round"] - ex["died_round"])
+            ago = max(0, (ex.get("repose_round") or cb["round"]) - ex["died_round"])     # «Нетленные останки» останавливают счёт
             item["died"] = {"ago": ago, "left": 10 - ago}          # «Возрождение» — в течение 1 минуты (10 раундов)
         if not a.is_admin() or row["kind"] != "enemy" or not row["monster"]:
             return

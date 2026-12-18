@@ -27,6 +27,7 @@ from werkzeug.utils import secure_filename
 
 from turntables import accounts     # имя и логин: правила и поиск аккаунта при входе
 from turntables import bestiary
+from turntables import spell_effects    # заклинания, которые сайт применяет сам (окно «Действие», начало хода)
 from turntables import class_options
 from turntables import explain
 from turntables import classes_data
@@ -2543,7 +2544,8 @@ def hero_hp(ch):
         return None
     if not ctx.hp_max:
         return None
-    return {"hp": hp, "max": ctx.hp_max, "temp": st["temp"], "pct": max(0, min(100, round(100 * (hp or 0) / ctx.hp_max))),
+    mx = tracker.max_hp(st, ctx)
+    return {"hp": hp, "max": mx, "temp": st["temp"], "pct": max(0, min(100, round(100 * (hp or 0) / mx))),
             "down": hp == 0}
 
 
@@ -5070,9 +5072,9 @@ def tracker_view(ch=None, st=None, editable=False, notes=None, npc=None):
         "ac_effects": st.get('ac_effects', []), "ac_specs": ac_effects.SPECS,
         "owner_id": ch["owner_id"] if npc is None else None, "level": level or "",
         "status": ch.get("status", "") if npc is None else "",
-        "hp": hp, "hp_max": ctx.hp_max, "temp": st["temp"],
-        "pct": max(0, min(100, round(100 * (hp or 0) / ctx.hp_max))) if ctx.hp_max else 100,
-        "down": hp == 0 and npc is None, "death": st["death"],
+        "hp": hp, "hp_max": tracker.max_hp(st, ctx), "temp": st["temp"],
+        "pct": max(0, min(100, round(100 * (hp or 0) / tracker.max_hp(st, ctx)))) if ctx.hp_max else 100,
+        "down": hp == 0 and npc is None, "death": st["death"], "dust": bool(st.get("dust")),
         "conditions": condition_view(st), "active": {c["key"]: c["rounds"] for c in st["conditions"]},
         "form": st.get("form"), "form_end": time.time() - (st.get("form_end") or 0) < 8,
         "form_end_age": round(max(0.0, time.time() - (st.get("form_end") or 0)), 2),
@@ -5878,7 +5880,9 @@ def action_participants(c):
 
 
 # заклинания, возвращающие погибшего: с 1 хитом или с полными; «Возрождение» — только в первую минуту после смерти
-RAISE_SPELLS = {"revivify": False, "raise-dead": False, "resurrection": True, "true-resurrection": True}
+RAISE_SPELLS = {"revivify": False, "raise-dead": False, "resurrection": True, "true-resurrection": True, "reincarnate": True,
+                "wish": True}
+DUST_RAISE = ("true-resurrection", "wish")        # после «Распада» (прах) поднимают только они
 
 
 def raise_from_dead(db, cb, t_cb, spell, t_st, t_ctx, tkey, t_pub, label, notes):
@@ -5886,13 +5890,22 @@ def raise_from_dead(db, cb, t_cb, spell, t_st, t_ctx, tkey, t_pub, label, notes)
     if not (tkey.startswith("pc:") and (t_ctx.dead or (tracker.current_hp(t_st, t_ctx) == 0 and t_st["death"]["f"] >= 3))):
         notes.append(f"{t_pub}: «{label}» не сработало — цель не погибла.")
         return False
+    if t_st.get("dust") and spell not in DUST_RAISE:
+        notes.append(f"{t_pub}: «{label}» не сработало — от героя остался прах («Распад»). Поднять может только "
+                     "«Истинное воскрешение» или «Исполнение желаний».")
+        return False
     row = db.execute("SELECT extra FROM combatants WHERE id = ?", (t_cb,)).fetchone() if cb and t_cb else None
-    died = json.loads(row["extra"] or "{}").get("died_round") if row else None       # раунд гибели (строка боя)
-    if spell == "revivify" and died is not None and cb["round"] - died >= 10:
-        notes.append(f"{t_pub}: с гибели прошло {cb['round'] - died} р. — «{label}» помогает только в первую минуту "
+    extra = json.loads(row["extra"] or "{}") if row else {}
+    died = extra.get("died_round")       # раунд гибели (строка боя); «Нетленные останки» останавливают счёт
+    ago = (extra.get("repose_round") or cb["round"]) - died if died is not None else 0
+    if spell == "revivify" and died is not None and ago >= 10:
+        notes.append(f"{t_pub}: с гибели прошло {ago} р. — «{label}» помогает только в первую минуту "
                      "после смерти (10 раундов). Нужно «Оживление» или сильнее.")
         return False
     tracker.revive(t_st, t_ctx, notes, full=RAISE_SPELLS[spell])
+    if spell == "reincarnate":
+        notes.append(f"{t_pub}: новое тело — раса может измениться. Мастер бросает к100 по таблице «Реинкарнации» "
+                     "или выбирает сам; поправьте расу на листе героя.")
     db.execute("UPDATE characters SET status = 'alive' WHERE id = ? AND status = 'dead'", (int(tkey[3:]),))
     if spell in ("raise-dead", "resurrection"):
         notes.append(f"{t_pub}: возвращение с того света — штраф −4 к броскам атаки, спасброскам и проверкам; "
@@ -6120,6 +6133,8 @@ def action(cid):
     fallen = [{"key": f"pc:{ch['id']}", "name": ch["name"]}          # павшие — цели только для заклинаний воскрешения
               for ch in load_characters("c.campaign_id = ?", (cid,)) if ch["status"] == "dead"]
     opts = actor_options(actor_key, cid)
+    if not opts["is_pc"]:            # у врагов и НПС нет листа заклинаний: заклинания, которые сайт применяет сам
+        opts["spells"] = spell_npc_list()
     if request.method == "GET":
         db = get_db()
         cb = db.execute("SELECT * FROM combats WHERE campaign_id = ?", (cid,)).fetchone()
@@ -6138,7 +6153,8 @@ def action(cid):
         last = db.execute("SELECT label, data FROM last_actions WHERE campaign_id = ? AND actor = ?",
                           (cid, actor_key)).fetchone()
         return render_template("action.html", c=c, actor_key=actor_key, actor_name=names[actor_key], parts=parts,
-                               fallen=fallen, raise_spells=list(RAISE_SPELLS),
+                               fallen=fallen, raise_spells=list(RAISE_SPELLS) + list(spell_fallen_only), spell_auto=spell_hints,
+                               actor_conc=((subject_by_key(actor_key, cid, Snapshot()) or [{}])[0].get("conc") or {}).get("spell", ""),
                                last={"label": last["label"], "data": json.loads(last["data"])} if last else None,
                                opts=opts, econ=econ, in_combat=bool(cb), off_turn=off_turn, back=back, effects=EFFECTS, ko_hp=ko_hp,
                                chain=request.args.get("chain", "") if re.fullmatch(r"\d/\d", request.args.get("chain", "")) else "",
@@ -6341,10 +6357,14 @@ def action(cid):
             dc = toi(f.get("gs_dc"), 0) or ((opts.get("spell_attack") or {}).get("dc") if opts.get("is_pc") else 0) or 10
             _, gs_text = group_save_create(cid, actor_key, a_pub, label or what_of(kind), f.get("gs_ab"), max(1, min(40, dc)),
                                            bool(f.get("gs_half")), dmg_parts, dtype_all, cond if cond in dnd_data.CONDITIONS_BY_ID else "",
-                                           gs_keys, dmg_magic or kind == "spell", spell=kind == "spell")
+                                           gs_keys, dmg_magic or kind == "spell", spell=kind == "spell", sp=src_spell)
             target_keys = []
-    if src_spell in RAISE_SPELLS:
+    if src_spell in RAISE_SPELLS or src_spell in spell_fallen_only:
         names.update({p["key"]: p["name"] for p in fallen})
+    se = spell_cast(cid, f, opts, actor_key, a_pub, a_cb, cur_turn_cb, slot, src_spell, target_keys, names, snap) \
+        if kind == "spell" else None          # заклинание, которое сайт применяет сам (turntables/spell_effects.py)
+    if se and se.get("sp") in spell_force_heal:
+        effect = "heal"
     for tkey in target_keys:
         if tkey not in names:
             continue
@@ -6362,6 +6382,13 @@ def action(cid):
         if src_spell in RAISE_SPELLS and raise_from_dead(db, cb, t_cb, src_spell, t_st, t_ctx, tkey, t_pub, label or "заклинание",
                                                          gm_notes if t_gm else pub_notes):
             t_save()                # «Возрождение» и др.: погибший встаёт (статус «Жив»); «Отменить» вернёт смерть
+            tparts.append(t_pub)
+            continue
+        if spell_instead(se, tkey, t_st, t_ctx, t_pub, t_cb, gm_notes if t_gm else pub_notes,
+                         max(0, toi(f.get(f"amt_{tkey}"), toi(f.get("amount"))))):
+            t_save()                # «Уход за умирающим», «Подмога», «Слово силы»…: своё действие вместо урона и лечения
+            if t_cb and cb is not None:
+                check_defeat(db, cb, t_cb, t_st, t_ctx)
             tparts.append(t_pub)
             continue
         half = bool(f.get(f"half_{tkey}"))
@@ -6382,6 +6409,8 @@ def action(cid):
             if atk.get("reduce"):
                 amount = max(0, amount - atk["reduce"])
         notes = gm_notes if t_gm else pub_notes
+        if effect in ("damage", "heal") and (se or effect == "heal"):     # «Поражение» не ниже 1, «Маяк надежды» — максимум…
+            amount = spell_adjust(se, tkey, t_st, t_ctx, t_pub, effect, amount, notes, gm_notes)
         if effect == "damage" and hit_kind and t_mod == "i" and not amount:      # иммунитет: хитов не убыло, но анимации «удар отражён» нужен след удара
             tracker.mark_hit(t_st, hit_kind, hit_sub, hit_types, hit_crit, "i")
         if effect == "damage" and amount:
@@ -6411,6 +6440,7 @@ def action(cid):
                 save = {"ab": f.get("cond_save_ab"), "dc": max(1, min(40, toi(f.get("cond_save_dc")))),
                         "when": "start" if f.get("cond_save_when") == "start" else "end"}
             tracker.add_condition(t_st, t_ctx, cond, rounds, until, notes, save)
+        spell_after(se, tkey, t_st, t_ctx, t_pub, effect, amount, half, notes)      # «Распад», «Поражение», «Полное исцеление»…
         if ac_key:
             ac_effects.add(t_st,ac_key,value=ac_roll or 0,source=actor_key,
                            who=f'cb:{a_cb}' if a_cb else '')
@@ -6434,6 +6464,7 @@ def action(cid):
             piece += " (спасся)"
         tparts.append(piece)
     give_dice(cid, actor_key, a_pub, kind, f.get("src_sel", ""), [k for k in target_keys if k in names], opts, snap, pub_notes)   # чужие кубики (1.16)
+    spell_finish(se, a_st, a_ctx, a_save, a_gm, a_cb, cb, pub_notes, gm_notes)     # лечение заклинателя, «Исцеляющий дух»
     if kind == "spell" and opts.get("is_pc") and cast_sp:                # чародей дикой магии: «Попросить к20 на волну?»
         wild_on_spell(cid, opts["ch"], int(slot) if slot.isdigit() else (opts["pact"]["level"] if slot == "pact" and opts.get("pact") else cast_sp["level"]))
     kind_word = {"attack": "атакует", "spell": "колдует", "heal": "лечит", "item": "использует", "feature": "использует"}.get(kind, "")
@@ -7763,13 +7794,14 @@ def combatant_subject(r, chars, npc_names, snap=None):
     st = tracker.normalize(json.loads(r["state"] or "{}"))
     if (st.get("form") or {}).get("conc"):     # «Превращение» на враге держится концентрацией заклинателя (1.2)
         shape_prune(st)
-    st["hp"] = None if (r["hp"] is not None and r["hp_max"] is not None and r["hp"] >= r["hp_max"]) else r["hp"]
+    ctx = tracker.Ctx(r["name"], hp_max=r["hp_max"], is_pc=False)
+    mx = tracker.max_hp(st, ctx)             # с «Подмогой» и «Поражением»
+    st["hp"] = None if (r["hp"] is not None and mx is not None and r["hp"] >= mx) else r["hp"]
     if r["hp"] is None and r["hp_max"] is None:
         st["hp"] = None
-    ctx = tracker.Ctx(r["name"], hp_max=r["hp_max"], is_pc=False)
 
     def save():
-        hp = st["hp"] if st["hp"] is not None else r["hp_max"]
+        hp = st["hp"] if st["hp"] is not None else tracker.max_hp(st, ctx)
         keep = {k: v for k, v in st.items() if k != "hp"}
         db.execute("UPDATE combatants SET hp = ?, state = ? WHERE id = ?", (hp, json.dumps(keep, ensure_ascii=False), r["id"]))
     return st, ctx, save, True
@@ -7973,7 +8005,7 @@ def combat_state(cid):
                 item["hints_end"] = he["hints"]
             hp = tracker.current_hp(st, ctx)
             item["marks"] = [{"id": m["id"], "label": marks_mod.label(m), "k": m["k"]} for m in live_marks(st, cid)]
-            item.update(hp=hp, hp_max=ctx.hp_max, temp=st["temp"], conds=condition_view(st), roll=st.get("roll"), hit=st.get("hit"),
+            item.update(hp=hp, hp_max=tracker.max_hp(st, ctx), temp=st["temp"], conds=condition_view(st), roll=st.get("roll"), hit=st.get("hit"),
                         exhaustion=st["exhaustion"], death=st["death"] if (r["kind"] == "pc" and hp == 0) else None)
             if item["details_visible"]:
                 item.update(conc=st["conc"], conc_check=st["conc_check"])
@@ -12718,6 +12750,7 @@ from turntables import calendars as calendars_mod
 calendars_mod.install(sys.modules[__name__])  # календари мира: /calendars, редактор /calendars/<id>, выбор календаря кампании
 from turntables import learn
 learn.install(sys.modules[__name__])         # обучение: главы по механикам и полный туториал — /learn, /tutorial/…
+spell_effects.install(sys.modules[__name__])  # заклинания, которые сайт применяет сам: после боя, облика и часов мира
 init_db()
 
 if __name__ == "__main__":

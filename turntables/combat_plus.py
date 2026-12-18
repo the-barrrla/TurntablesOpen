@@ -95,6 +95,7 @@ def install(a):
             out.update(name=row["name"], st=st, mon=mon, ac=row["ac"] if row["ac"] is not None else (mon or {}).get("ac"), row=row)
             if mon:
                 out["defenses"] = CR.monster_defenses(mon)
+            CR.mark_defenses(out["defenses"], st.get("marks"))       # «Каменная кожа», «Защита от энергии» на враге
         else:
             return None
         st = out["st"]

@@ -153,6 +153,9 @@
 :root[data-style="sukno"] .ptab { font-family: var(--font-head); font-variant: small-caps; font-size: var(--fs-md); }
 :root[data-style="sukno"] :is(.ptab:is(.active, [aria-selected="true"], [aria-current="page"]), .party-tabs.has-pill .ptab-pill.ptab-pill) { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent), 0 0 12px -4px var(--accent); }
 :root[data-style="sukno"] .seg { border-radius: var(--r-pill); } :root[data-style="sukno"] .seg :is(button, .seg-thumb) { border-radius: var(--r-pill) !important; }
+/* …кроме плиток окна «Действие» и выбора способа характеристик: таблетка в два ряда раздувается в овал, а выбранная плитка — в круг */
+:root[data-style="sukno"] :is(.action-form .seg, .cw2 .seg:has(> .seg-opt)) { border-radius: var(--r-lg); }
+:root[data-style="sukno"] .action-form .seg :is(span, .seg-thumb) { border-radius: var(--r-md) !important; }
 
 /* Пульт: «ящики» прописными, активная — подложка зон и полоса акцента сверху; сегменты квадратные */
 

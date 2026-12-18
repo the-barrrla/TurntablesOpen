@@ -153,6 +153,8 @@ form.gs-roll { display: inline-flex; gap: .3em; align-items: center; flex-wrap: 
 .spell-nums-line { font-weight: 600; margin: .2em 0; }
 .spell-nums-form details { margin: .4em 0; }
 .spell-nums-hint.ok { color: var(--green); font-weight: 600; }
+.spell-auto-hint b { color: var(--accent-text); }
+.spell-auto-hint[hidden], .spell-extra[hidden], .spell-extra label[hidden] { display: none; }
 .spell-nums-table tr.ok td:first-child a { color: var(--green); }
 .spell-nums-table tr.none { opacity: .65; }
 .badge.ok { background: color-mix(in srgb, var(--green) 22%, transparent); color: var(--text); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--green) 60%, var(--border)); }

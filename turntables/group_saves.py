@@ -93,7 +93,7 @@ def install(a):
         if r.get("lr_used"):
             r["ok"] = True
 
-    def create(cid, actor_key, actor_name, label, ab, dc, half, parts, dtype_all, cond, target_keys, magical, spell=False, cover=None):
+    def create(cid, actor_key, actor_name, label, ab, dc, half, parts, dtype_all, cond, target_keys, magical, spell=False, cover=None, sp=""):
         """Новая просьба о спасброске для целей; возвращает (id, строка для лога)."""
         db = get_db()
         rows = []
@@ -124,7 +124,8 @@ def install(a):
             judge(r, {"ab": ab, "dc": dc})
             rows.append(r)
         data = {"actor": actor_key, "actor_name": actor_name, "label": label, "ab": ab, "dc": dc, "half": bool(half),
-                "parts": [{"n": p["n"], "dt": p["dt"]} for p in parts], "dtype": dtype_all, "cond": cond, "magical": bool(magical), "rows": rows}
+                "parts": [{"n": p["n"], "dt": p["dt"]} for p in parts], "dtype": dtype_all, "cond": cond, "magical": bool(magical), "rows": rows,
+                "sp": sp or ""}       # заклинание: «Порча», «Поражение», «Распад»… (turntables/spell_effects.py)
         gid = db.execute("INSERT INTO group_saves (campaign_id, data, created_at) VALUES (?, ?, ?)",
                          (cid, json.dumps(data, ensure_ascii=False), a.now())).lastrowid
         a.bump(cid)
@@ -276,12 +277,16 @@ def install(a):
                 amount = d["total"] if d else sum(p["n"] for p in parts)
                 if d and d["changed"]:
                     gm.append("Расчёт урона — " + d["text"])
+                if gs.get("sp") and getattr(a, "spell_on_save_damage", None):
+                    amount = a.spell_on_save_damage(gs, st, ctx, amount, r["ok"])
                 if amount:
                     if types:
                         a.tracker.mark_hit(st, "m", types.split("+")[0], types, False, "h" if r["ok"] and gs.get("half") else (d or {}).get("mod", ""))
                     a.tracker.apply(st, ctx, a._OpForm(op="damage", n=amount), notes)
             if not r["ok"] and gs.get("cond") in a.dnd_data.CONDITIONS_BY_ID:
                 a.tracker.add_condition(st, ctx, gs["cond"], None, None, notes)
+            if gs.get("sp") and getattr(a, "spell_on_save", None):
+                a.spell_on_save(gs, cid, r["key"], r["ok"], st, ctx, pub_name, notes, amount)
             a.tracker.mark_roll(st, "save", r.get("d"), bool(r["ok"]))
             save()
             if t_cb and cb is not None and amount:

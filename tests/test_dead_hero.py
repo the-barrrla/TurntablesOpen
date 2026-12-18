@@ -90,4 +90,4 @@ html = track(op="temp", n="0", mode="set")
 ok("dead-note" in html and 'data-op="death"' not in html, "статус «Погиб» вручную: плашка «Погиб», без кнопок спасбросков")
 x("UPDATE characters SET status = 'alive' WHERE id = ?", (hero,))
 
-print("OK test_dead_hero")
+print("ALL OK")

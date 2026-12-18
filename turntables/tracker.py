@@ -160,7 +160,7 @@ def normalize(raw):
             st[k] = True
     if raw.get("form_end"):
         st["form_end"] = _int(raw.get("form_end"), 0, 0, 10**12)
-    for k in ("died", "luck_log"):
+    for k in ("died", "luck_log", "dust", "repose"):      # dust — «Распад» обратил в прах; repose — «Нетленные останки»
         if raw.get(k):
             st[k] = raw[k]
     return st
@@ -206,8 +206,73 @@ class Ctx:
         self.pact = pact                  # (кол-во, круг) или None
 
 
+# заклинания, меняющие максимум хитов: метка заклинания с add (turntables/spell_effects.py)
+MAXHP_SPELLS = ("aid", "heroes-feast", "harm")
+
+
+def spell_mark(st, sp):
+    return next((m for m in st.get("marks") or [] if m["k"] == "spell" and m.get("sp") == sp), None)
+
+
+def drop_spell_mark(st, sp):
+    m = spell_mark(st, sp)
+    if m:
+        st["marks"] = [x for x in st["marks"] if x is not m]
+    return m
+
+
+def max_hp(st, ctx):
+    """Максимум хитов с «Подмогой», «Пиром героев» и «Поражением» (не меньше 1)."""
+    if not ctx.hp_max:
+        return ctx.hp_max
+    add = sum(m.get("add") or 0 for m in st.get("marks") or [] if m["k"] == "spell" and m.get("sp") in MAXHP_SPELLS)
+    return max(1, ctx.hp_max + add)
+
+
 def current_hp(st, ctx):
-    return st["hp"] if st["hp"] is not None else ctx.hp_max
+    mx = max_hp(st, ctx)
+    if st["hp"] is None:
+        return mx
+    return min(st["hp"], mx) if mx else st["hp"]
+
+
+def heal_block(st):
+    """«Леденящее прикосновение»: цель не может восстанавливать хиты (название метки или '')."""
+    return "Леденящее прикосновение" if spell_mark(st, "chill-touch") else ""
+
+
+def death_ward(st, ctx, notes, instant=False):
+    """«Защита от смерти»: вместо 0 хитов — 1 (или мгновенная смерть без урона не действует); заклинание кончается."""
+    if not drop_spell_mark(st, "death-ward"):
+        return False
+    notes.append(f"{ctx.name}: «Защита от смерти» — " + ("мгновенная смерть не подействовала" if instant else "хиты опускаются только до 1")
+                 + ", заклинание закончилось.")
+    return True
+
+
+def kill(st, ctx, why, notes, dust=False):
+    """Смерть без урона («Слово силы: смерть», «Божественное слово») или «Распад» до праха. Возвращает True, если существо
+    погибло: «Защита от смерти» мгновенную смерть отменяет (кроме праха после урона)."""
+    if not dust and current_hp(st, ctx) and death_ward(st, ctx, notes, instant=True):
+        return False
+    st["hp"] = 0
+    st["form"] = None
+    if dust:
+        st["dust"] = True
+    if ctx.is_pc:            # три провала: сайт отметит героя погибшим (app.save_char_state)
+        _remove_condition(st, "unconscious")
+        st["death"] = {"s": 0, "f": 3}
+    notes.append(f"{ctx.name}: {why}" + (" Если это ошибка, нажмите «Отменить»." if ctx.is_pc else ""))
+    _end_conc(st, ctx, "персонаж погиб" if ctx.is_pc else "хиты упали до 0", notes)
+    return True
+
+
+def wake(st, ctx, notes):
+    """Хиты стали больше 0 у героя без сознания: приходит в себя, отметки спасбросков стираются."""
+    if ctx.is_pc and st["death"] != {"s": 0, "f": 0} or any(c["key"] == "unconscious" for c in st["conditions"]):
+        _remove_condition(st, "unconscious")
+        st["death"] = {"s": 0, "f": 0}
+        notes.append(f"{ctx.name}: приходит в себя ({hp_str(st, ctx)}).")
 
 
 def has_incap(st):
@@ -236,10 +301,20 @@ def save_label(sv):
     return f"спасбросок {SAVE_ABILITIES[sv['ab']]} Сл {sv['dc']} в {'начале' if sv['when'] == 'start' else 'конце'} хода"
 
 
+def immune_by_spell(st, key):
+    """Иммунитет к состоянию от заклинания («Героизм» — к испугу, «Пир героев» — к испугу и отравлению): название или ''."""
+    m = next((x for x in st.get("marks") or [] if x["k"] == "spell" and key in (x.get("ci") or "").split(",")), None)
+    return (m.get("t") or "").split(":")[0] if m else ""
+
+
 def add_condition(st, ctx, key, rounds, until, notes, save=None):
     """Наложить состояние (из окна «Действие»). Недееспособность обрывает концентрацию.
     save = {"ab", "dc", "when"} — повторный спасбросок в начале/конце каждого хода цели, успех снимает состояние."""
     if key not in D.CONDITIONS_BY_ID:
+        return
+    imm = immune_by_spell(st, key)
+    if imm:
+        notes.append(f"{ctx.name}: иммунитет к состоянию «{D.CONDITIONS_BY_ID[key]['name'].lower()}» («{imm}»).")
         return
     _add_condition(st, key, rounds, until, save)
     tail = f" ({rounds} р.)" if rounds else (f" ({until['label']})" if until and until.get("label") else "")
@@ -307,6 +382,9 @@ def turn_hints(st, ctx, when):
             out["hints"].append(f"Истощение {st['exhaustion']}: {eff}.")
         if ctx.is_pc and st["inspiration"] and not down:
             out["private"].append("Есть вдохновение: можно потратить на преимущество в одном броске.")
+        for m in st.get("marks") or []:          # заклинания на существе: «Маяк надежды», «Аура живучести»…
+            if m["k"] == "spell" and m.get("note"):
+                out["hints"].append(f"«{(m.get('t') or '').split(':')[0]}»: {m['note']}")
     for c in st["conditions"]:
         sv = c.get("save")
         if sv and sv["when"] == when:
@@ -334,6 +412,9 @@ def sync_resources(st, ctx):
 def damage(st, ctx, n, notes):
     if n <= 0:
         return
+    if drop_spell_mark(st, "sleep") and any(c["key"] == "unconscious" for c in st["conditions"]) and (current_hp(st, ctx) or 1) > 0:
+        _remove_condition(st, "unconscious")         # «Усыпление»: урон будит
+        notes.append(f"{ctx.name}: урон будит — «Усыпление» закончилось.")
     absorbed = min(st["temp"], n)
     st["temp"] -= absorbed
     rest = n - absorbed
@@ -359,9 +440,11 @@ def damage(st, ctx, n, notes):
                 notes.append(f"{ctx.name}: три провала, персонаж погибает.")
         else:
             new = cur - rest
+            if new <= 0 and cur > 0 and death_ward(st, ctx, notes):
+                new = 1
             if new <= 0:
                 st["hp"] = 0
-                if ctx.hp_max and -new >= ctx.hp_max:
+                if ctx.hp_max and -new >= max_hp(st, ctx):
                     if ctx.is_pc:       # мгновенная смерть: три провала — сайт отметит героя погибшим (app.save_char_state)
                         _remove_condition(st, "unconscious")
                         st["death"] = {"s": 0, "f": 3}
@@ -392,18 +475,22 @@ def heal(st, ctx, n, notes):
     if ctx.dead and n > 0:
         notes.append(DEAD_NO_HEAL.format(name=ctx.name))
         return
+    if n > 0 and heal_block(st):
+        notes.append(f"{ctx.name}: «{heal_block(st)}» — хиты не восстанавливаются до начала следующего хода заклинателя.")
+        return
     if st.get("form") and n > 0:        # лечение в облике — хитам формы
         f = st["form"]
         f["hp"] = min(int(f.get("hp_max") or 0), int(f.get("hp") or 0) + n)
         return
     if n <= 0 or cur is None:
         return
-    new = min(ctx.hp_max, cur + n) if ctx.hp_max else cur + n
+    mx = max_hp(st, ctx)
+    new = min(mx, cur + n) if mx else cur + n
     if cur == 0 and new > 0:
         _remove_condition(st, "unconscious")
         st["death"] = {"s": 0, "f": 0}
         notes.append(f"{ctx.name}: приходит в себя ({new} хитов).")
-    st["hp"] = None if ctx.hp_max and new >= ctx.hp_max else new
+    st["hp"] = None if mx and new >= mx else new
 
 
 def revive(st, ctx, notes, full=False):
@@ -413,7 +500,9 @@ def revive(st, ctx, notes, full=False):
     if down or full:
         _remove_condition(st, "unconscious")
         st["death"] = {"s": 0, "f": 0}
-        st["hp"] = None if full or ctx.hp_max == 1 else 1
+        st["hp"] = None if full or max_hp(st, ctx) == 1 else 1
+    st.pop("dust", None)
+    st.pop("repose", None)
     notes.append(f"{ctx.name} возвращается к жизни{' с полными хитами' if full else ' с 1 хитом' if down else ''}.")
 
 
@@ -467,6 +556,25 @@ def start_concentration(st, ctx, spell, rounds, notes):
     st["conc_check"] = None
 
 
+def restore_suppressed(st, ctx, m, notes, elapsed=None):
+    """«Умиротворение» кончилось: подавленные очарование и испуг возвращаются, если их срок не вышел.
+    m["cs"] — «ключ:раундов» через запятую (пусто — без срока); elapsed — сколько раундов прошло."""
+    if elapsed is None:
+        elapsed = max(0, 10 - (m.get("rounds") or 0))
+    back = []
+    for part in (m.get("cs") or "").split(","):
+        key, _, rounds = part.partition(":")
+        if key not in D.CONDITIONS_BY_ID:
+            continue
+        left = int(rounds) - elapsed if rounds.isdigit() else None
+        if left is not None and left <= 0:
+            continue
+        _add_condition(st, key, left)
+        back.append(D.CONDITIONS_BY_ID[key]["name"].lower())
+    if back:
+        notes.append(f"{ctx.name}: подавленное «Умиротворением» вернулось — {', '.join(back)}.")
+
+
 def tick_round(st, ctx, notes):
     """Новый раунд боя: уменьшаем длительности и снимаем истёкшие эффекты."""
     ac_effects.tick(st)
@@ -474,6 +582,10 @@ def tick_round(st, ctx, notes):
         notes.append(f"{ctx.name}: закончилось «{(m.get('t') or M.KINDS[m['k']]).split(':')[0]}».")
         if m["k"] == "rage":
             st["toggles"].pop("rage", None)
+        if m.get("cs"):
+            restore_suppressed(st, ctx, m, notes, elapsed=10)
+        if m.get("sp") == "sleep" and any(c["key"] == "unconscious" for c in st["conditions"]) and current_hp(st, ctx) != 0:
+            _remove_condition(st, "unconscious")
     keep = []
     for c in st["conditions"]:
         if c["rounds"] is not None:
@@ -504,7 +616,7 @@ def short_rest(st, ctx, notes):
             r["cur"] = 1
     st["pact_used"] = 0
     st["slots_pick"].pop("pact", None)
-    M.end_rest(st)
+    M.end_rest(st, 60)
     notes.append(f"{ctx.name}: короткий отдых. Восстановлены ресурсы короткого отдыха"
                  + (" и ячейки договора" if ctx.pact else "") + ".")
 
@@ -536,7 +648,7 @@ def long_rest(st, ctx, notes):
     st["conc"] = None
     st["conc_check"] = None
     st["prep_open"] = True
-    M.end_rest(st)
+    M.end_rest(st, 8 * 60)
     st["toggles"] = {}
     notes.append(f"{ctx.name}: долгий отдых. Хиты, ячейки и ресурсы восстановлены, "
                  f"возвращено костей хитов: {max(1, ctx.level // 2)}"
@@ -546,7 +658,7 @@ def long_rest(st, ctx, notes):
 
 def hp_str(st, ctx):
     hp = current_hp(st, ctx)
-    out = f"{hp if hp is not None else '?'}/{ctx.hp_max or '?'}"
+    out = f"{hp if hp is not None else '?'}/{max_hp(st, ctx) or '?'}"
     return out + (f" (+{st['temp']} врем.)" if st["temp"] else "")
 
 
@@ -571,6 +683,8 @@ def apply(st, ctx, form, notes):
         main.append(f"{name}: получает {n} урона → хиты {hp_str(st, ctx)}")
     elif op in ("heal", "set_hp") and ctx.dead and (op == "heal" or n > (current_hp(st, ctx) or 0)):
         main.append(DEAD_NO_HEAL.format(name=name))       # труп не лечат: поднимает только воскрешение
+    elif op == "heal" and n > 0 and heal_block(st):
+        heal(st, ctx, n, main)
     elif op == "heal":
         heal(st, ctx, n, after)
         main.append(f"{name}: восстанавливает {n} хитов → {hp_str(st, ctx)}")

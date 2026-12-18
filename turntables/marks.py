@@ -15,7 +15,7 @@ import secrets
 KINDS = {
     "dodge": "Уклонение", "reckless": "Безрассудная атака", "help": "Помощь", "ready": "Подготовка", "dash": "Рывок",
     "disengage": "Отход", "hide": "Прячется", "search": "Поиск", "die": "Кубик", "resist": "Сопротивление",
-    "rage": "Ярость", "other": "Эффект", "mount": "Верхом",
+    "rage": "Ярость", "other": "Эффект", "mount": "Верхом", "spell": "Заклинание",
 }
 SCOPES = ("any", "atk", "save", "check", "atk-save")
 MAX = 40
@@ -38,12 +38,13 @@ def clean(raw):
         if not isinstance(m, dict) or m.get("k") not in KINDS:
             continue
         x = {"id": _s(m.get("id"), 12) or secrets.token_hex(3), "k": m["k"], "t": _s(m.get("t"), 160)}
-        for key, n in (("src", 40), ("src_name", 60), ("vs", 40), ("vs_name", 60), ("die", 8), ("dt", 12), ("note", 200), ("spell", 80)):
+        for key, n in (("src", 40), ("src_name", 60), ("vs", 40), ("vs_name", 60), ("die", 8), ("dt", 40), ("note", 200), ("spell", 80),
+                       ("sp", 40), ("ci", 80), ("cs", 160)):
             if m.get(key):
                 x[key] = _s(m[key], n)
         if m.get("scope") in SCOPES:
             x["scope"] = m["scope"]
-        for key in ("rounds", "ends", "uses", "add"):
+        for key in ("rounds", "ends", "uses", "add", "mins", "nm", "imm", "neg"):
             v = _int(m.get(key))
             if v is not None:
                 x[key] = v
@@ -151,9 +152,18 @@ def prune_conc(st, conc_of):
     return gone
 
 
-def end_rest(st):
-    """Отдых: снять метки боя и кубики (вдохновение барда держится 10 минут — отдых его тоже заканчивает)."""
-    st["marks"] = [m for m in st.get("marks") or [] if m["k"] in ("mount",)]
+def end_rest(st, minutes=0):
+    """Отдых: снять метки боя и кубики (вдохновение барда держится 10 минут — отдых его тоже заканчивает).
+    Долгие заклинания («Подмога», «Защита от смерти», «Пир героев»…) хранят остаток в минутах (mins): отдых
+    в minutes минут его уменьшает, и метка снимается, только когда срок вышел."""
+    keep = []
+    for m in st.get("marks") or []:
+        if m["k"] == "mount":
+            keep.append(m)
+        elif m.get("mins") and m["mins"] > minutes:
+            m["mins"] -= minutes
+            keep.append(m)
+    st["marks"] = keep
 
 
 def label(m):

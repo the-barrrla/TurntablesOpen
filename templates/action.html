@@ -97,6 +97,11 @@
           <select name="cast_way" id="cast_way"></select></label>
         <p class="muted small" id="cast-way-hint" hidden></p>
         <p class="small spell-nums-hint" id="spell-nums-hint"></p>
+        <p class="small spell-auto-hint" id="spell-auto-hint" hidden></p>
+        <div class="row spell-extra" id="spell-extra" hidden>{# поля заклинаний, которые сайт применяет сам (turntables/spell_effects.py) #}
+          <label id="restore-field" hidden>Что снять <select name="restore" id="restore"></select></label>
+          <label id="pe-field" hidden>Вид урона <select name="pe_dt" id="pe_dt"><option value="">— выберите —</option>{% for k in ('acid', 'cold', 'fire', 'lightning', 'thunder') %}<option value="{{ k }}">{{ dtype_ru[k] }}</option>{% endfor %}</select></label>
+        </div>
         <label class="small-f" id="cs-level-field" hidden>Круг заклинания цели <input name="cs_level" type="number" min="1" max="9" inputmode="numeric" placeholder="?"></label>
         {% if opts.spell_attack %}<p class="muted small">Атака заклинанием {{ opts.spell_attack.attack }} · Сл спасброска {{ opts.spell_attack.dc }}</p>{% endif %}
         {% endif %}
@@ -336,8 +341,41 @@
     box.hidden = !on;
     if (!on) box.querySelectorAll('input[name=target]').forEach(function (i) { i.checked = false; });
   }
+  // заклинания, которые сайт применяет сам (turntables/spell_effects.py): что он сделает, нужные поля, эффект
+  var AUTO = {{ spell_auto|tojson }}, ACONC = {{ (actor_conc or '')|lower|tojson }};
+  function autoSpell() {
+    var sp = document.getElementById('src-spell'), ty = f.querySelector('input[name=type]:checked');
+    var h = document.getElementById('spell-auto-hint'), box = document.getElementById('spell-extra');
+    if (!h || !box) return;
+    var on = !!(sp && ty && ty.value === 'spell'), a = on ? AUTO[sp.value] : null, s = on ? spells[sp.value] : null;
+    h.hidden = !a; h.textContent = '';
+    if (a) { var b = document.createElement('b'); b.textContent = 'Сайт сделает сам: '; h.appendChild(b); h.appendChild(document.createTextNode(a.text)); }
+    var rf = document.getElementById('restore-field'), rs = document.getElementById('restore'), pf = document.getElementById('pe-field');
+    rs.innerHTML = '';
+    ((a && a.restore) || []).forEach(function (o) { var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; rs.appendChild(op); });
+    rf.hidden = !(a && a.restore); rs.disabled = rf.hidden;
+    pf.hidden = !(a && a.energy); document.getElementById('pe_dt').disabled = pf.hidden;
+    box.hidden = rf.hidden && pf.hidden;
+    var again = !!(s && s.conc && ACONC && s.name.toLowerCase() === ACONC);      // повтор под своей концентрацией — без ячейки
+    if (a || again) setTimeout(function () {
+      if (a) {
+        setRadio('effect', a.effect); if (a.amount && !f.amount.value) f.amount.value = a.amount;
+        var nh = document.getElementById('spell-nums-hint');        // «числа не заданы, вручную» — не про эти заклинания
+        if (nh && !nh.classList.contains('ok')) nh.textContent = '';
+      }
+      if (again) {
+        var slot = document.getElementById('slot'), cc = document.getElementById('conc');
+        if (slot) slot.value = '';
+        if (cc) cc.checked = false;
+        if (sp.value === 'aura-of-vitality') setRadio('econ', 'bonus');
+        var w = document.createElement('span'); w.className = 'muted'; w.textContent = ' Вы уже концентрируетесь на «' + s.name + '»: повтор без ячейки и без новой концентрации.';
+        h.hidden = false; h.appendChild(w);
+      }
+    }, 0);
+  }
   f.addEventListener('change', function (e) {
     var el = e.target;
+    if (el.id === 'src-spell' || el.name === 'type') autoSpell();
     if (el.id === 'src-spell' || el.name === 'type') raiseTargets();
     if (el.name === 'type') showType();
     if (el.id === 'src-weapon') {

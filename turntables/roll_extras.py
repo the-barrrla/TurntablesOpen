@@ -20,6 +20,7 @@ GIVERS = {
     "spell:bless": ("atk-save", "к4", False, "Благословение (+к4)"),
     "spell:guidance": ("check", "к4", True, "Указание (к4)"),
     "spell:resistance": ("save", "к4", True, "Сопротивление (к4)"),
+    "spell:bane": ("atk-save", "к4", False, "Порча (−к4)"),       # кубик отнимается (метка с neg)
 }
 SCOPE_NAMES = {"any": "атака, проверка или спасбросок", "atk": "атака", "save": "спасбросок", "check": "проверка", "atk-save": "атака или спасбросок"}
 
@@ -76,7 +77,7 @@ def install(a):
         if luck is None and "lucky" in (calc.get("feat_ids") or []):
             luck = {"cur": 3, "max": 3}
         dice = [{"id": m["id"], "name": m.get("t") or "", "die": m["die"], "scope": SCOPE_NAMES.get(m.get("scope") or "any", ""),
-                 "uses": m.get("uses"), "from": m.get("src_name", "")}
+                 "uses": m.get("uses"), "from": m.get("src_name", ""), "neg": bool(m.get("neg"))}
                 for m in live_marks(st, ch["campaign_id"]) if m["k"] == "die" and m.get("die") and applies(m, kind)]
         return {"luck": {"cur": luck["cur"], "max": luck["max"]} if luck else None,
                 "halfling": (calc.get("race") or {}).get("id") == "halfling", "dice": dice, "insp": bool(st.get("inspiration"))}
@@ -122,7 +123,8 @@ def install(a):
             if not 1 <= value <= max(1, die_size(m.get("die"))):
                 return {"ok": False, "error": f"На {m.get('die')} выпадает от 1 до {die_size(m.get('die'))}."}, 400
             M.use(st, m["id"])
-            text = f"{ch['name']}: добавляет {m.get('die')} ({m.get('t')}): +{value}" + (f" · {label}" if label else "")
+            text = (f"{ch['name']}: отнимает {m.get('die')} ({m.get('t')}): −{value}" if m.get("neg") else
+                    f"{ch['name']}: добавляет {m.get('die')} ({m.get('t')}): +{value}") + (f" · {label}" if label else "")
         else:
             abort(400)
         a.save_char_state(chid, st)
@@ -178,6 +180,8 @@ def install(a):
                 continue
             st, ctx, save = subj[0], subj[1], subj[2]
             kw = {"die": die, "scope": scope, "src": actor_key, "src_name": actor_name}
+            if src_sel == "src-spell=bane":
+                kw["neg"] = 1                  # «Порча»: к4 отнимается от атаки и спасброска
             if once:
                 kw["uses"] = 1
             if spell:

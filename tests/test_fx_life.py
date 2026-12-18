@@ -15,4 +15,4 @@ assert "dialog[open] .tracker[id][data-fx-key]" in live, "трекер в отк
 fx = (root / "fx.js").read_text(encoding="utf-8")
 assert "el.showPopover && doc.querySelector('dialog[open]')" in fx, "сцена окажется под открытым окном"
 assert ".fxs[popover]" in (root / "fx.css").read_text(encoding="utf-8"), "у сцены поверх окна нет сброса стилей"
-print("OK test_fx_life")
+print("ALL OK")

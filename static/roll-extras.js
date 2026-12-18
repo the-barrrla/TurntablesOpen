@@ -24,7 +24,7 @@
       var parts = [];
       if (x.luck) parts.push('<button type="button" class="rx-btn rx-luck"' + (x.luck.cur > 0 ? '' : ' disabled') + '>' + window.ic('u-clover') + ' Везунчик (' + x.luck.cur + '/' + x.luck.max + '): второй к20</button>');
       (x.dice || []).forEach(function (d) {
-        parts.push('<button type="button" class="rx-btn rx-die" data-id="' + esc(d.id) + '" data-die="' + esc(d.die) + '" data-name="' + esc(d.name) + '">' + window.ic('u-dice') + ' ' + esc(d.name) + '</button>');
+        parts.push('<button type="button" class="rx-btn rx-die" data-id="' + esc(d.id) + '" data-die="' + esc(d.die) + '" data-name="' + esc(d.name) + '" data-neg="' + (d.neg ? 1 : '') + '">' + window.ic('u-dice') + ' ' + esc(d.name) + '</button>');
       });
       box.innerHTML = (parts.length ? '<span class="rx-title small">Можно добавить:</span> ' + parts.join(' ') : '') +
         '<div class="rx-input" hidden></div><p class="rx-halfling small" hidden>' + window.ic('u-clover') + ' Удачливый: выпала 1, перебросьте к20 и впишите новое: <input class="rx-reroll" type="number" min="1" max="20" inputmode="numeric"> <button type="button" class="btn btn-small rx-take">Взять</button></p>' +
@@ -71,7 +71,8 @@
         var fd = new FormData(); fd.set('what', 'mark:' + b.dataset.id); fd.set('value', v); fd.set('label', o.label || ''); fd.set('kind', o.kind || '');
         post(o.hero, fd).then(function (j) {
           if (!j.ok) { err(j.error); return; }
-          st.sum += v; st.notes.push(b.dataset.name + ': +' + v); applied(b.dataset.name + ': +' + v);
+          var sg = b.dataset.neg ? -1 : 1;           // «Порча»: кубик отнимается
+          st.sum += sg * v; st.notes.push(b.dataset.name + ': ' + (sg < 0 ? '−' : '+') + v); applied(b.dataset.name + ': ' + (sg < 0 ? '−' : '+') + v);
           inp.hidden = true; inp.innerHTML = ''; render(j.extras); sum();
         });
       });

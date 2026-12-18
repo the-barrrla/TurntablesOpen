@@ -267,10 +267,19 @@ def pc_defenses(calc, conds=(), marks=(), raging=False):
         for i in DTYPE_RU:
             d["res"]["all"].add(i)
             d["why"].setdefault(i, "окаменение")
+    return mark_defenses(d, marks)
+
+
+def mark_defenses(d, marks):
+    """Защиты из меток: «Поглощение стихий», «Защита от энергии», «Каменная кожа» (только немагическое), «Защита от яда»,
+    иммунитет к яду от «Пира героев». dt — вид или несколько через «+»."""
     for m in marks or ():
-        if m.get("k") == "resist" and m.get("dt") in DTYPE_RU:
-            d["res"]["all"].add(m["dt"])
-            d["why"].setdefault(m["dt"], m.get("t") or "эффект")
+        if m.get("k") not in ("resist", "spell") or not m.get("dt"):
+            continue
+        for t in str(m["dt"]).split("+"):
+            if t in DTYPE_RU:
+                d["imm" if m.get("imm") else "res"]["nonmagic" if m.get("nm") else "all"].add(t)
+                d["why"].setdefault(t, (m.get("t") or "эффект").split(":")[0])
     return d
 
 
