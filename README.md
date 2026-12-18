@@ -1,9 +1,9 @@
 # ⚔ Turntables
 
 <p align="center">
-  <a href="docs/media/turntables-trailer.mp4"><img src="docs/media/turntables-trailer-preview.webp" width="960" alt="Turntables: заставка «Бой!» сразу на телефоне игрока, ноутбуке Мастера и телевизоре; страница героя в разных оформлениях"></a>
+  <a href="docs/media/turntables-trailer.mp4?raw=true"><img src="docs/media/turntables-trailer-preview.webp" width="960" alt="Turntables: заставка «Бой!» сразу на телефоне игрока, ноутбуке Мастера и телевизоре; страница героя в разных оформлениях"></a>
 </p>
-<p align="center"><a href="docs/media/turntables-trailer.mp4">▶ Ролик целиком, со звуком (24 с)</a> · музыка: Sascha Ende, <a href="https://ende.app/en">ende.app</a> (CC BY 4.0)</p>
+<p align="center"><a href="docs/media/turntables-trailer.mp4?raw=true">▶ Ролик целиком, со звуком (24 с)</a> · музыка: Sascha Ende, <a href="https://ende.app/en">ende.app</a> (CC BY 4.0)</p>
 
 Сайт-компаньон для настольных кампаний по D&D 5e (редакция 2014). Flask + SQLite, работает на своём компьютере: Мастер ведёт игру с ноутбука, игроки заходят с телефонов и планшетов, на телевизоре — общий экран.
 
