@@ -1,4 +1,5 @@
-﻿# Запуск сайта одной кнопкой (его вызывает «Запустить.bat»).
+﻿# Запуск сайта одной кнопкой (его вызывает «Запустить.bat», а в готовом архиве — Turntables.exe).
+# В архиве рядом лежит свой Python с библиотеками (папка python): тогда ничего не ищется и не ставится.
 # Находит Python 3.10+ или предлагает поставить Python 3.13, создаёт окружение .venv, ставит библиотеки
 # из requirements.txt (только когда список поменялся), запускает сайт и открывает его в браузере.
 # Сайт видят и телефоны, планшеты, телевизор из той же сети Wi-Fi; только этот компьютер — DND_HOST=127.0.0.1.
@@ -17,6 +18,8 @@ $Port = if ($env:DND_PORT) { [int]$env:DND_PORT } else { 5000 }
 $Scheme = if ($env:DND_HTTPS -match '^(1|true|yes|on|да)$') { 'https' } else { 'http' }
 $Url = "${Scheme}://127.0.0.1:$Port"
 $VenvPy = Join-Path $Root '.venv\Scripts\python.exe'
+$Portable = Test-Path -LiteralPath (Join-Path $Root 'python\python.exe')
+if ($Portable) { $VenvPy = Join-Path $Root 'python\python.exe' }
 $env:PYTHONUTF8 = '1'
 
 function Say([string]$Text, [string]$Color = 'Gray') { Write-Host $Text -ForegroundColor $Color }
@@ -117,6 +120,7 @@ if (Test-Port) {
     exit 0
 }
 
+if (-not $Portable) {
 # ---------- окружение .venv ----------
 if ((Test-Path -LiteralPath $VenvPy) -and -not (Test-Python $VenvPy)) {
     Say 'Окружение .venv не работает (например, папку перенесли с другого компьютера): создаю заново.' 'Yellow'
@@ -145,6 +149,8 @@ if (-not (Test-Path -LiteralPath $stamp) -or (Get-Content -LiteralPath $stamp -R
     & $VenvPy -m pip install --disable-pip-version-check -r $req
     if ($LASTEXITCODE -ne 0) { Stop-WithError 'Не удалось поставить библиотеки. Проверьте интернет и запустите этот файл ещё раз.' }
     Set-Content -LiteralPath $stamp -Value $hash
+}
+
 }
 
 # ---------- первый запуск: тестовые герои по желанию ----------
