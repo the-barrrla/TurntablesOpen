@@ -1,13 +1,22 @@
 """Собирает готовый архив для Windows: сайт, свой Python с библиотеками и Turntables.exe — без установки и без интернета.
 
-    python tools/build_release.py
+    python tools/build_release.py                       # только архив
+    python tools/build_release.py --publish --whats-new "Новое окно «Действие»" --whats-new "Воскрешение героев"
 
-Результат — release/Turntables-ГГГГ-ММ-ДД.zip. Нужны интернет (Python с python.org и библиотеки) и Windows:
+Результат — release/Turntables-<версия>.zip. Нужны интернет (Python с python.org и библиотеки) и Windows:
 Turntables.exe собирается компилятором C#, который есть в каждой Windows (.NET Framework 4).
+
+Версия — дата сборки, 2026.12.18; второй выпуск за день — 2026.12.18.2 и так далее. Она ложится в архив файлом
+VERSION, а выпуск на GitHub получает тег v<версия>. По нему Turntables.exe при запуске узнаёт, что вышло обновление,
+поэтому каждое обновление — новый выпуск: старый архив заменять (gh release upload --clobber) нельзя, его никто не увидит.
+--publish выкладывает выпуск сам (нужен gh с входом); коммит должен быть запушен в main, правок без коммита быть не должно.
+--whats-new — строки раздела «Что нового»: их покажет окно обновления.
 """
+import argparse
 import datetime
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -20,6 +29,19 @@ OUT = ROOT / "release"
 CACHE = OUT / "cache"
 STAGE = OUT / "Turntables"
 SKIP_TOP = {"tests", "docs", "release", "Запустить.bat", ".gitignore", ".gitattributes"}
+NOTES = """Готовый архив для Windows — ничего ставить не нужно.
+
+1. Скачайте `{zip}` ниже (раздел Assets).
+2. Распакуйте в обычную папку, например на рабочий стол.
+3. Запустите `Turntables.exe` — сайт откроется в браузере, а в окне будет адрес для телефонов и телевизора из той же сети Wi-Fi.
+
+Внутри уже есть Python и все библиотеки, интернет не нужен. Данные игры хранятся в папке `data` рядом с exe.
+
+Обновляться вручную не придётся: при запуске Turntables.exe сам проверит, не вышла ли новая версия, и предложит её скачать. Папка `data` при обновлении остаётся как есть.
+
+Если Windows покажет «Система Windows защитила ваш компьютер» — нажмите «Подробнее» → «Выполнить в любом случае».
+При первом запуске можно загрузить тестовых героев (вход `test_gm`, пароль `test1234`); удалите папку `data`, чтобы начать с чистого листа.
+"""
 
 LAUNCHER = r'''
 using System;
@@ -68,6 +90,62 @@ def tracked_files():
         return [p for p in ROOT.rglob("*") if p.is_file() and not skip & set(p.relative_to(ROOT).parts)]
 
 
+def git(*args):
+    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
+
+
+def next_version():
+    """Дата сборки; если выпуск с такой датой уже есть — с номером: 2026.12.18.2, .3…"""
+    tags = set(git("tag", "--list").stdout.split())
+    remote = git("ls-remote", "--tags", "origin")
+    if remote.returncode == 0:
+        tags |= {line.split("refs/tags/", 1)[1].removesuffix("^{}") for line in remote.stdout.splitlines() if "refs/tags/" in line}
+    base = f"{datetime.date.today():%Y.%m.%d}"
+    if f"v{base}" not in tags:
+        return base
+    n = 2
+    while f"v{base}.{n}" in tags:
+        n += 1
+    return f"{base}.{n}"
+
+
+def github_repo(required):
+    """владелец/репозиторий из адреса origin: туда выкладываются выпуски, оттуда Turntables.exe берёт обновления"""
+    url = git("remote", "get-url", "origin").stdout.strip()
+    m = re.search(r"github\.com[:/]([^/]+/[^/]+?)(?:\.git)?/?$", url)
+    if m:
+        return m.group(1)
+    text = f"origin не похож на репозиторий GitHub ({url or 'нет origin'}): не знаю, откуда архиву брать обновления."
+    if required:
+        sys.exit(text)
+    say(text + " Архив соберу без проверки обновлений.")
+    return None
+
+
+def check_publishable():
+    """Выпуск — только с запушенного коммита без незакоммиченных правок: архив должен совпадать с тем, что на GitHub."""
+    if git("status", "--porcelain", "--untracked-files=no").stdout.strip():
+        sys.exit("Есть незакоммиченные правки: закоммитьте и запушьте их, потом выкладывайте выпуск.")
+    git("fetch", "--quiet", "origin")
+    head, main = git("rev-parse", "HEAD").stdout.strip(), git("rev-parse", "origin/main").stdout.strip()
+    if head != main:
+        sys.exit("Этот коммит не совпадает с origin/main: сначала git push (или переключитесь на main).")
+    return head
+
+
+def publish(archive, version, commit, whats_new, repo):
+    gh = shutil.which("gh") or r"C:\Program Files\GitHub CLI\gh.exe"
+    notes = NOTES.format(zip=archive.name)
+    if whats_new:
+        notes = "## Что нового\n\n" + "".join(f"- {line}\n" for line in whats_new) + "\n" + notes
+    notes_file = CACHE / "release-notes.md"
+    notes_file.write_text(notes, encoding="utf-8")
+    say(f"Выкладываю выпуск v{version} на GitHub…")
+    subprocess.run([gh, "release", "create", f"v{version}", str(archive), "--repo", repo, "--target", commit,
+                    "--title", f"Turntables {version}", "--notes-file", str(notes_file)], check=True)
+    say(f"Выпуск готов: https://github.com/{repo}/releases/tag/v{version}")
+
+
 def fetch(url, dest):
     if not dest.exists():
         say(f"Скачиваю {url}")
@@ -87,6 +165,15 @@ def make_icon():
 def main():
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
+    parser = argparse.ArgumentParser(description="Готовый архив для Windows и выпуск на GitHub")
+    parser.add_argument("--version", help="версия вместо даты сборки, например 2026.12.18.2")
+    parser.add_argument("--publish", action="store_true", help="выложить выпуск на GitHub (gh release create)")
+    parser.add_argument("--whats-new", action="append", default=[], metavar="СТРОКА", help="строка раздела «Что нового»")
+    args = parser.parse_args()
+    commit = check_publishable() if args.publish else None
+    repo = github_repo(required=args.publish)
+    version = args.version or next_version()
+    say(f"Версия {version}")
     CACHE.mkdir(parents=True, exist_ok=True)
     if STAGE.exists():
         shutil.rmtree(STAGE)
@@ -99,6 +186,9 @@ def main():
         dst = STAGE / rel
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(src, dst)
+    (STAGE / "VERSION").write_text(version + "\n", encoding="ascii")     # по нему Turntables.exe узнаёт об обновлениях
+    if repo:
+        (STAGE / "UPDATE_REPO").write_text(repo + "\n", encoding="ascii")    # и где их искать
 
     say("Кладу встроенный Python…")
     emb = fetch(f"https://www.python.org/ftp/python/{PY_VERSION}/python-{PY_VERSION}-embed-amd64.zip",
@@ -124,7 +214,7 @@ def main():
     subprocess.run([str(csc), "/nologo", "/codepage:65001", "/target:exe", f"/win32icon:{make_icon()}",
                     f"/out:{STAGE / 'Turntables.exe'}", str(src)], check=True)
 
-    name = f"Turntables-{datetime.date.today():%Y-%m-%d}.zip"
+    name = f"Turntables-{version}.zip"
     say(f"Упаковываю {name}…")
     archive = OUT / name
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
@@ -133,6 +223,8 @@ def main():
                 z.write(f, pathlib.Path("Turntables") / f.relative_to(STAGE))
     shutil.rmtree(STAGE)
     say(f"Готово: {archive}  ({archive.stat().st_size / 1024 / 1024:.0f} МБ)")
+    if args.publish:
+        publish(archive, version, commit, args.whats_new, repo)
 
 
 if __name__ == "__main__":
