@@ -154,7 +154,9 @@
   .fxs-nx-quest .fxs-sub { margin-top: 1em; }
 }
 /* ---------- воскрешение: тьма раскалывается на 1,46 с; свечение — дешёвыми средствами, без размытых теней на весь экран ---------- */
-.fxn-rs { background: transparent; backdrop-filter: none; --n-hot: #ffe9b0; --n-deep: #e0904a; }
+/* Основа сцены — той же тьмы, что и осколки (не прозрачная): осколки разлетаются на 1,46–2,5 с, а рассвет проявляется 0,5 с — пока он не набрал силу,
+   в щелях между осколками проглядывал сам сайт (Мастер, 18.12.2026: «на доли секунды на заднем плане проявляется задний фон») */
+.fxn-rs { background: #0b080d; backdrop-filter: none; --n-hot: #ffe9b0; --n-deep: #e0904a; }
 .fxn-rs-dawn { opacity: 0; background: radial-gradient(ellipse at 50% 44%, #fffbe8 0%, #ffe3a3 20%, #f0a46a 46%, #7a4a6a 76%, #2a2040 100%); animation: fxn-in .5s ease-out 1.45s both; }
 .fxn-rs-rays { inset: auto; left: calc(50% - 100vmax); top: calc(44% - 100vmax); width: 200vmax; height: 200vmax; opacity: 0;
   background: repeating-conic-gradient(rgba(255, 255, 255, .24) 0 3deg, transparent 3deg 12deg);
