@@ -3,6 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Свитки-приглашения</title>
+<link rel="icon" type="image/png" href="{{ asset('icons/favicon.png') }}">
 <style>
   @page { size: A4 portrait; margin: 8mm; }
   * { box-sizing: border-box; }
@@ -35,11 +36,78 @@
   .scroll footer { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: end; gap: 6mm; font-size: 9pt; color: #3d3222; }
   .scroll footer .addr { font-family: "Consolas", "Courier New", monospace; overflow-wrap: anywhere; }
   .scroll footer .seat { white-space: nowrap; color: #6b5c40; }   /* номер места — не ниже 4.5:1 на пергаменте (было 3.88) */
+  .scroll footer .foot > span { display: block; }
+  /* настройка свитка (static/ritual-scroll-editor.js): скрытое не занимает места, раскладка без рисунка или без входа */
+  .scroll { overflow: hidden; }
+  .scroll header { grid-row: 1; }
+  .sky, .creds { grid-row: 2; }
+  .scroll footer { grid-row: 3; }
+  .scroll [hidden], .tools [hidden], .editor [hidden] { display: none !important; }
+  .scroll.no-pic { grid-template-columns: 1fr; }
+  .scroll.no-creds .sky { grid-column: 1 / -1; }
+  .creds.one { grid-template-columns: auto; justify-content: center; }
+  .sky svg.emblem { padding: 4mm; }
+  .sky svg.emblem path { fill: none; stroke: #1d1812; stroke-width: 14; stroke-linecap: round; stroke-linejoin: round; }
+  .sky svg.emblem circle { fill: #1d1812; }
+  /* свои надписи: стоят где угодно, координаты и ширина — в процентах свитка */
+  .note { position: absolute; z-index: 2; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.3; color: #1d1812; }
+  .note.empty { display: none; }
+  .note .grip { display: none; }
+  body.editing .note { cursor: move; outline: 1px dashed #8d7650; outline-offset: 1mm; touch-action: none; user-select: none; -webkit-user-select: none; }
+  body.editing .note.empty { display: block; min-height: 1.3em; }
+  body.editing .note.empty::before { content: "Пустая надпись"; color: #6b5c40; font-style: italic; }
+  body.editing .note.picked { outline: 2px solid #a5641a; }
+  body.editing .note:focus-visible { outline: 3px solid #a5641a; }
+  body.editing .note.picked .grip { display: block; position: absolute; top: 50%; right: -1.6mm; width: 2.6mm; height: 8mm; transform: translateY(-50%); border-radius: 1mm; background: #a5641a; cursor: ew-resize; }
+  body.editing .note.picked .grip::after { content: ""; position: absolute; inset: -3mm -2.5mm; }
+  .tools button[aria-expanded="true"] { background: #f6e3bb; box-shadow: inset 0 0 0 2px #241e17; }
+  .tools button:focus-visible, .tools a:focus-visible, .tools input:focus-visible { outline: 2px solid #ead09d; outline-offset: 2px; }
+  .edit-bar { display: none; width: 190mm; margin: 6mm auto -4mm; color: #efe6d2; font: 14px/1.5 system-ui, sans-serif; align-items: center; justify-content: space-between; gap: 12px; }
+  body.editing .edit-bar { display: flex; }
+  .edit-bar button, .editor button { font: inherit; min-height: 36px; padding: 5px 12px; border-radius: 6px; border: 1px solid #a68c57; background: none; color: #ead09d; cursor: pointer; }
+  .edit-bar button:disabled, .editor button:disabled { opacity: .45; cursor: default; }
+  .edit-bar button:focus-visible, .editor :is(button, input, textarea, select):focus-visible { outline: 2px solid #ead09d; outline-offset: 2px; }
+  .editor { max-width: 190mm; margin: 10px auto; padding: 14px 16px 18px; background: #1b1813; border: 1px solid #5a4a2f; border-radius: 10px; color: #efe6d2; font: 14px/1.5 system-ui, sans-serif; }
+  .editor h2 { margin: 0; font-size: 17px; font-weight: 600; }
+  .editor h2:focus { outline: none; }
+  .ed-head { display: flex; align-items: center; gap: 10px; }
+  .ed-head h2 { flex: 1; }
+  .ed-status { display: block; min-height: 1.5em; margin: 2px 0 0; color: #c9bfa8; font-size: 13px; }
+  .ed-status.bad { color: #ffb4a2; }
+  .editor fieldset { margin: 14px 0 0; padding: 0; border: 0; display: grid; gap: 8px; }
+  .editor legend { padding: 0; margin-bottom: 6px; font-weight: 600; color: #ead09d; }
+  .editor label { display: flex; align-items: center; gap: 8px; }
+  .editor label.ed-stack { display: grid; gap: 4px; }
+  .editor input[type=text], .editor input[type=number], .editor textarea, .editor select { font: inherit; padding: 6px 8px; border-radius: 6px; border: 1px solid #8d7650; background: #14110d; color: #fff; min-width: 0; }
+  .editor input[type=text] { flex: 1; }
+  .editor input:disabled { opacity: .5; }
+  .editor textarea { width: 100%; resize: vertical; }
+  .editor input[type=checkbox], .editor input[type=radio] { accent-color: #ead09d; width: 18px; height: 18px; margin: 0; flex: none; }
+  .ed-text { display: grid; gap: 4px; }
+  .ed-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .ed-row input[type=number] { width: 4.5em; }
+  .ed-note { margin: 4px 0 0; color: #c9bfa8; font-size: 13px; }
+  .ed-warn { margin: 0 0 0 26px; color: #ffcf8a; font-size: 13px; }
+  .ed-seg { display: inline-flex; }
+  .ed-seg button { border-radius: 0; margin-left: -1px; }
+  .ed-seg button:first-child { border-radius: 6px 0 0 6px; margin-left: 0; }
+  .ed-seg button:last-child { border-radius: 0 6px 6px 0; }
+  .editor button[aria-pressed="true"] { background: #ead09d; color: #241e17; }
+  .ed-box { display: grid; gap: 10px; margin-top: 6px; padding: 12px; border: 1px solid #5a4a2f; border-radius: 8px; background: #221e18; }
+  .editor .ed-danger { border-color: #b4694f; color: #ffb4a2; }
+  .editor .ed-reset-all { margin-top: 18px; }
+  @media (min-width: 1180px) {
+    body.editing { padding-left: 380px; }
+    .editor { position: fixed; top: 12px; left: 12px; bottom: 12px; width: 350px; margin: 0; overflow: auto; z-index: 10; }
+  }
   @media print {
     body { background: none; }
-    .tools { display: none; }
+    body.editing { padding-left: 0; }
+    .tools, .editor, .edit-bar { display: none !important; }
     .scroll { margin: 0 auto 6mm; background: none; }
     .scroll::before, .scroll::after { background: #fff; }
+    .note { outline: none !important; cursor: auto; }
+    .note.empty, .note .grip { display: none !important; }
   }
 </style>
 <div class="tools">
@@ -48,11 +116,58 @@
     <button>Обновить</button>
   </form>
   <button type="button" onclick="print()">Печать</button>
+  <button type="button" data-edit-toggle aria-expanded="false" aria-controls="scroll-editor" hidden>Настроить свиток</button>
   <a href="{{ url_for('ritual_admin') }}">← К ритуалу</a>
-  <p>По два свитка на лист A4. Скрытого имени на свитке нет, только номер места, а чьё это место, видно в списке ритуала. QR-код открывает страницу входа с уже вписанным логином. Перед игрой проверьте один код камерой планшета.</p>
+  <p>По два свитка на лист A4. Скрытого имени на свитке нет, только номер места, а чьё это место, видно в списке ритуала. QR-код открывает страницу входа с уже вписанным логином. Перед игрой проверьте один код камерой планшета. Тексты, рисунок и свои надписи меняются кнопкой «Настроить свиток».</p>
 </div>
+<aside id="scroll-editor" class="editor" aria-labelledby="ed-title" hidden>
+  <div class="ed-head"><h2 id="ed-title" tabindex="-1">Настройка свитка</h2><button type="button" data-close>Готово</button></div>
+  <p class="ed-status" role="status" aria-live="polite"></p>
+  <p class="ed-note">Правки сразу видны на всех свитках. В следующий ритуал свиток перейдёт таким же, кроме надписей отдельных свитков.</p>
+  <fieldset>
+    <legend>Тексты</legend>
+    {% for key, label in (('title', 'Заголовок'), ('lead', 'Строка под заголовком'), ('caption', 'Подпись под рисунком'), ('foot', 'Строка внизу')) %}
+    <div class="ed-text" data-text="{{ key }}">
+      <label><input type="checkbox" data-on> {{ label }}</label>
+      <div class="ed-row"><input type="text" data-value maxlength="240" aria-label="{{ label }}: текст"><button type="button" data-reset aria-label="{{ label }}: вернуть обычный текст" title="Вернуть обычный текст">Как было</button></div>
+    </div>
+    {% endfor %}
+  </fieldset>
+  <fieldset>
+    <legend>Рисунок</legend>
+    <label><input type="radio" name="ed-picture" value="part"> Кусочек знака — у каждого свой</label>
+    <label><input type="radio" name="ed-picture" value="sign"> Знак кампании целиком</label>
+    <label><input type="radio" name="ed-picture" value="none"> Без рисунка</label>
+  </fieldset>
+  <fieldset>
+    <legend>Что ещё на свитке</legend>
+    <label><input type="checkbox" data-show="creds"> Логин и пароль</label>
+    <p class="ed-warn" data-warn="creds" hidden>Без логина и пароля по свитку не войти — дайте их игроку другим путём.</p>
+    <label><input type="checkbox" data-show="qr"> QR-код</label>
+    <label><input type="checkbox" data-show="addr"> Адрес сайта текстом</label>
+    <label><input type="checkbox" data-show="number"> Номер места</label>
+  </fieldset>
+  <fieldset>
+    <legend>Свои надписи</legend>
+    <div class="ed-row"><button type="button" data-add>＋ Надпись на всех свитках</button></div>
+    <p class="ed-note">Надпись только для одного свитка — кнопкой над ним. Надпись двигают мышью или пальцем, ширину меняют за правый край, стрелки на клавиатуре сдвигают выделенную.</p>
+    <div class="ed-box" data-box hidden>
+      <label class="ed-stack">Текст надписи<textarea data-box-text rows="3" maxlength="600"></textarea></label>
+      <div class="ed-row">
+        <label>Размер <input type="number" data-box-size min="6" max="40" step="1"> пт</label>
+        <div class="ed-seg" role="group" aria-label="Выравнивание">
+          <button type="button" data-align="left" aria-pressed="false">Слева</button><button type="button" data-align="center" aria-pressed="false">По центру</button><button type="button" data-align="right" aria-pressed="false">Справа</button>
+        </div>
+      </div>
+      <div class="ed-row"><button type="button" data-bold aria-pressed="false">Жирный</button><button type="button" data-italic aria-pressed="false">Курсив</button></div>
+      <label class="ed-stack">Где<select data-box-seat><option value="">На всех свитках</option></select></label>
+      <div class="ed-row"><button type="button" class="ed-danger" data-box-delete>Удалить надпись</button></div>
+    </div>
+  </fieldset>
+  <button type="button" class="ed-danger ed-reset-all" data-reset-all>Вернуть свиток как был</button>
+</aside>
 {% for c in cards %}
-<article class="scroll" data-seat="{{ c.n - 1 }}">
+<article class="scroll" data-seat="{{ c.n - 1 }}" data-uid="{{ c.uid }}">
   <header><h1>Приглашение</h1><p>Небо ждёт тебя. Войди — и твоя звезда зажжётся.</p></header>
   <div class="sky"><svg viewBox="-330 -330 660 660" aria-label="Фрагмент созвездия"></svg><small>Твоя звезда</small></div>
   <div class="creds">
@@ -62,17 +177,21 @@
     </dl>
     <div class="qrbox">{{ c.qr|safe }}{% if c.qr %}<small>наведи камеру</small>{% endif %}</div>
   </div>
-  <footer><span>Буквы латинские, строчные. Чёрточку в пароле можно не вводить.<br><span class="addr">{{ c.link }}</span></span><span class="seat">№ {{ c.n }}</span></footer>
+  <footer><span class="foot"><span class="foot-text">Буквы латинские, строчные. Чёрточку в пароле можно не вводить.</span><span class="addr">{{ c.link }}</span></span><span class="seat">№ {{ c.n }}</span></footer>
 </article>
 {% endfor %}
+<script id="scroll-setup" type="application/json">{{ {"scroll": scroll, "intro": intro, "sign": r.sign or "", "rid": r.id, "csrf": csrf_token(), "save": url_for("ritual_admin")}|tojson }}</script>
 <script src="{{ asset('ritual-signs.js') }}"></script>
 <script src="{{ asset('ritual-geo.js') }}"></script>
 <script src="{{ asset('ritual-scrolls.js') }}"></script>
+<script src="{{ asset('ritual-scroll-editor.js') }}"></script>
 <script>
-// Рисунок-фрагмент и слова на свитке зависят от заставки сбора (static/ritual-scrolls.js) и от знака кампании.
+// Рисунок-фрагмент и слова на свитке зависят от заставки сбора (static/ritual-scrolls.js) и от знака кампании;
+// поверх — настройка Мастера (static/ritual-scroll-editor.js).
 (function () {
   {% if sign_def %}try { RitualSigns.add({{ sign_def|tojson }}); } catch (e) { /* останется первый знак */ }{% endif %}
   RitualScrolls.fill(document.querySelectorAll('.scroll'), {{ intro|tojson }}, {{ (r.sign or '')|tojson }});
+  RitualScrollEditor.start(JSON.parse(document.getElementById('scroll-setup').textContent));
 })();
 </script>
 </html>

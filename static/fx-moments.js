@@ -131,7 +131,7 @@
   };
 
   /* ---------- «Новая глава»: начало и конец сессии — летопись раскрывается и закрывается ----------
-     d: number — номер сессии, chapter — номер главы (если Мастер поправил), title — название сессии, date — дата в мире,
+     d: number — номер сессии (0 — пролог: «Пролог» вместо «Главы N» и «Конец пролога»), chapter — номер главы (если Мастер поправил), title — название сессии, date — дата в мире,
      epigraph — эпиграф или «Ранее…», resumed — сессию продолжают; в конце: next — когда следующая встреча, teaser — фраза-тизер.
      book — надпись на обложке (одна на кампанию; пусто — только герб). Длинная надпись мельчает и переносится, до трёх строк.
      Прежние данные {number, sub} (пересмотр старых вступлений) тоже понимаются: sub — это название. */
@@ -162,7 +162,9 @@
   function chapterOf(d) {
     var title = String(d.title || '').trim(), sub = String(d.sub || '').trim();
     if (!title && sub && !/^(Начинаем!|Продолжаем)$/.test(sub)) title = sub;
-    return {n: d.chapter || d.number || '', number: d.number || '', title: title, resumed: !!d.resumed || sub === 'Продолжаем'};
+    // нулевая сессия — пролог: глава 0 (поправленная Мастером или сам номер сессии) зовётся «Пролог»
+    var raw = d.chapter != null && d.chapter !== '' ? d.chapter : d.number, zero = raw === 0 || raw === '0';
+    return {n: zero ? 0 : (d.chapter || d.number || ''), prologue: zero, number: d.number || '', title: title, resumed: !!d.resumed || sub === 'Продолжаем'};
   }
   // буквы проступают чернилами по очереди; слова не рвутся посреди
   function ink(text, from, span) {
@@ -186,7 +188,7 @@
     });
   }
   FX.SCENES['session-start'] = {dur: 6400, read: true, sound: 'session', build: function (d) {
-    var c = chapterOf(d), head = c.n ? 'Глава ' + c.n : 'Новая глава';
+    var c = chapterOf(d), head = c.prologue ? 'Пролог' : c.n ? 'Глава ' + c.n : 'Новая глава';
     var epi = String(d.epigraph || '').trim() || (c.resumed ? 'Продолжаем' : '');
     // номер сессии под датой — только если он не совпал с номером главы, который уже стоит наверху страницы
     var foot = [d.date, c.number && String(c.number) !== String(c.n) ? 'сессия ' + c.number : ''].filter(Boolean).map(esc).join(' · ');
@@ -194,7 +196,7 @@
     if (title) { var chars = Array.from(title); cap = '<span class="fxb-cap"><b>' + esc(chars[0]) + '</b></span>'; title = chars.slice(1).join(''); }
     var page = (c.title
       ? '<div class="fxb-eb">' + esc(head) + '</div><div class="fxb-title" style="--fz:' + sizeOf(c.title, [[18, 4.6], [34, 3.7], [60, 3], [999, 2.4]]) + 'em">' + cap + ink(title, 2.75, 1.1) + '</div>'
-      : '<div class="fxb-eb">' + (c.resumed ? 'Продолжение' : 'Новая глава') + '</div><div class="fxb-title solo" style="--fz:5.4em">' + ink(head, 2.5, .8) + '</div>') +
+      : '<div class="fxb-eb">' + (c.resumed ? 'Продолжение' : c.prologue ? 'Начало истории' : 'Новая глава') + '</div><div class="fxb-title solo" style="--fz:5.4em">' + ink(head, 2.5, .8) + '</div>') +
       FLOURISH + (foot ? '<div class="fxb-date">' + foot + '</div>' : '') +
       (epi ? '<div class="fxb-epi" style="--fz:' + sizeOf(epi, [[70, 2.1], [150, 1.8], [999, 1.55]]) + 'em">' + esc(epi) + '</div>' : '<div class="fxb-lines"><i></i><i></i><i></i><i></i></div>');
     return {cls: 'fxs-book fxs-book-open', html: '<div class="fxb-dim"></div><div class="fxb-glow"></div>' + bookMotes(18, 1.3) +
@@ -202,13 +204,14 @@
   }};
   FX.SCENES['session-end'] = {dur: 6200, read: true, sound: 'session-end', build: function (d) {
     var c = chapterOf(d), teaser = String(d.teaser || '').trim();
-    var page = '<div class="fxb-eb">' + esc(c.n ? 'Глава ' + c.n : 'Глава') + '</div>' +
+    var fin = c.prologue ? 'Конец пролога' : 'Конец главы';
+    var page = '<div class="fxb-eb">' + esc(c.prologue ? 'Пролог' : c.n ? 'Глава ' + c.n : 'Глава') + '</div>' +
       (c.title ? '<div class="fxb-title done" style="--fz:' + sizeOf(c.title, [[18, 3.8], [34, 3.1], [999, 2.5]]) + 'em">' + esc(c.title) + '</div>' : '') +
-      '<div class="fxb-lines still"><i></i><i></i><i></i></div><div class="fxb-fin">Конец главы</div><i class="fxb-ribbon"></i>';
+      '<div class="fxb-lines still"><i></i><i></i><i></i></div><div class="fxb-fin">' + fin + '</div><i class="fxb-ribbon"></i>';
     var dust = H.times(10, function (i) { return '<i class="fx-p fxb-dust" style="--dx:' + H.px(H.rnd(-140, 140)) + ';--dy:' + H.px(-H.rnd(10, 60)) + ';--s:' + H.px(H.rnd(14, 30)) + ';--d:' + (2.75 + i * .015).toFixed(2) + 's"></i>'; });
     return {cls: 'fxs-book fxs-book-close', html: '<div class="fxb-dim"></div>' +
       '<div class="fxs-center fxb-col"><div class="fxb-stage">' + bookHTML(page, true, d.book, d.sign) + dust + '<i class="fxb-ring"></i><div class="fxb-seal">' + sealHTML(d.sign) + '</div></div>' +
-      '<div class="fxs-title">' + esc(c.n ? 'Конец главы ' + c.n : 'Конец главы') + '</div>' +
+      '<div class="fxs-title">' + esc(c.n ? 'Конец главы ' + c.n : fin) + '</div>' +
       (teaser ? '<div class="fxb-teaser">' + esc(teaser) + '</div>' : '') +
       '<div class="fxs-sub">Продолжение следует…</div></div>'};          // без дня следующей встречи: его обычно не знают
   }};

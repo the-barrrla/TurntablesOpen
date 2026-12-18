@@ -5,7 +5,7 @@
 {% block content %}
 <p class="muted small"><a href="{{ url_for('party', cid=c.id) }}">← Отряд</a></p>
 <div class="card rate-card">
-  <h1>Как прошла сессия {{ ses.number }}{% if ses.title %}: «{{ ses.title }}»{% endif %}?</h1>
+  <h1>{% if ses.number == 0 %}Как прошёл пролог{% else %}Как прошла сессия {{ ses.number }}{% endif %}{% if ses.title %}: «{{ ses.title }}»{% endif %}?</h1>
   <p class="muted">Нажмите на смайлик, который ближе всего. Мастер увидит вашу оценку и имя.</p>
   <form method="post" class="rate-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

@@ -704,7 +704,7 @@ def install(a, K):
         pin, share = f.get("pin") == "1", f.get("share") == "1"
         who = "Мастер"
         if role != "gm":
-            r = db.execute("SELECT name FROM characters WHERE campaign_id = ? AND owner_id = ? AND status = 'alive' ORDER BY id", (c["id"], u["id"])).fetchone()
+            r = db.execute("SELECT name FROM characters WHERE campaign_id = ? AND owner_id = ? AND status = 'alive' AND veiled = 0 AND joined = 1 ORDER BY id", (c["id"], u["id"])).fetchone()
             who = r["name"] if r else u["username"]
         db.execute("DELETE FROM vtt_rulers WHERE map_id = ? AND (updated_at < ? AND pin = 0 OR user_id IS NULL)", (mid, time.time() - 60))
         if pin:

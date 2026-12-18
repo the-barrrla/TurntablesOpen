@@ -85,7 +85,7 @@
       <div class="cal-day{{ ' today' if cell.absday == today }}{{ ' past' if today is not none and cell.absday < today }}{{ ' has' if evs or ss }}"{% if is_admin %} data-cal-day="{{ cell.absday }}" data-cal-label="{{ cell.day }} {{ mon.name }} {{ year }}" tabindex="0" role="button" aria-label="{{ cell.day }} {{ mon.name }}: добавить событие"{% endif %}>
         <span class="cal-dn">{{ cell.day }}</span>
         {% if cell.absday == today %}<span class="cal-today-tag">сегодня</span>{% endif %}
-        {% for s in ss %}<span class="cal-ses" data-tip="Сессия {{ s.number }}{{ ': ' ~ s.title if s.title }}|началась в этот день">С{{ s.number }}</span>{% endfor %}
+        {% for s in ss %}<span class="cal-ses" data-tip="{{ s.number|ses_name }}{{ ': ' ~ s.title if s.title }}|{{ 'начался' if s.number == 0 else 'началась' }} в этот день">{{ 'П' if s.number == 0 else 'С' ~ s.number }}</span>{% endfor %}
         {% for e in evs %}<span class="cal-ev{{ ' gm' if e.gm_only }}" data-tip="{{ e.title }}{% if e.note %}|{{ e.note }}{% endif %}">{% if e.gm_only %}{{ icon('u-lock') }}{% endif %}{{ e.title }}</span>{% endfor %}
       </div>
       {% else %}<div class="cal-day empty" aria-hidden="true"></div>{% endif %}
@@ -103,7 +103,7 @@
     {% if t.gap %}<li class="cal-gap"><span>между сессиями прошло <b>{{ t.gap }}</b></span></li>{% endif %}
     <li class="cal-s">
       <span class="cal-s-n">{{ t.s.number }}</span>
-      <div><b>Сессия {{ t.s.number }}{% if t.s.title %}: {{ t.s.title }}{% endif %}</b>
+      <div><b>{{ t.s.number|ses_name }}{% if t.s.title %}: {{ t.s.title }}{% endif %}</b>
         <span class="muted small">{{ t.start_text or '—' }}{% if t.end_text %} → {{ t.end_text }}{% endif %}</span></div>
       {% if t.inside %}<span class="cal-s-span" data-tip="Сколько прошло в мире за сессию">{{ t.inside }}</span>{% endif %}
     </li>

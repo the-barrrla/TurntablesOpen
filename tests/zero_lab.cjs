@@ -1,0 +1,200 @@
+// Репетиция нулевой сессии в лаборатории: движок animation-lab/zero-sim.js. Проходит всю сессию на вымышленных
+// игроках и печатает снимки состояния — tests/test_zero_lab.py сверяет их форму с тем, что отдаёт настоящий сервер.
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const Sim = require(path.join(__dirname, '../animation-lab/zero-sim.js'));
+
+let t = 1e9;
+const make = o => new Sim(Object.assign({n: 3, now: () => t, classRepeat: false, raceRepeat: false, mystery: true}, o));
+const ok = r => { assert.equal(r.ok, true, r.error); return r; };
+const no = (r, part) => { assert.equal(r.ok, false); assert.ok(r.error.includes(part), r.error); };
+const reveal = sim => { t += Sim.T.shuffle + sim.people.length * Sim.T.step + 10; };
+const out = {T: Sim.T, STAGES: Sim.STAGES, WORK: Sim.WORK, DIVISIONS: Sim.DIVISIONS, POOL: Sim.POOL,
+             cast: Sim.CAST.map(p => ({cls: p.cls, race: p.race})), rows: Array.from({length: 12}, (_, i) => Sim.rowsFor(i + 1))};
+
+/* ---------- записки: чаша, совпадение, жребий ---------- */
+let sim = make();
+assert.equal(sim.tv(), null);
+assert.equal(sim.cards(), null);
+assert.deepEqual(sim.party(), {heroes: [], mystery: []});
+no(sim.gmAct('shuffle'), 'ещё не начата');
+ok(sim.gmAct('start'));
+assert.deepEqual([sim.tv().phase, sim.tv().thrown, sim.tv().total, sim.tv().round], ['class', 0, 3, 1]);
+no(sim.gmAct('shuffle'), 'нет ни одной записки');
+ok(sim.throwSlip(0));
+no(sim.throwSlip(0), 'уже в чаше');
+out.bowl = sim.tv();
+assert.equal(out.bowl.thrown, 1);
+assert.equal(out.bowl.event.type, 'throw');
+ok(sim.throwAll());
+no(sim.throwAll(), 'уже на месте');
+no(sim.gmAct('accept_all'), 'перемешайте');
+ok(sim.gmAct('shuffle'));
+no(sim.gmAct('accept_all'), 'раскрываются');
+assert.ok(sim.gm().revealLeft > 0);
+reveal(sim);
+out.open = sim.tv();
+assert.equal(out.open.phase, 'class_open');
+assert.equal(out.open.forbid, true);
+assert.deepEqual(out.open.rows, [2, 1]);
+assert.deepEqual(out.open.slips.map(s => s.pos), [0, 1, 2]);
+assert.equal(out.open.groups.length, 1);
+const clash = out.open.slips.filter(s => s.clash);
+assert.deepEqual(clash.map(s => s.label), ['Воин', 'Воин']);
+assert.deepEqual(out.open.groups[0], clash.map(s => s.pos));
+no(sim.gmAct('accept', clash[0].pos), 'совпала');
+no(sim.gmAct('next'), 'примите все');
+ok(sim.gmAct('accept_all'));
+assert.deepEqual(sim.tv().slips.map(s => s.state).sort(), ['accepted', 'thrown', 'thrown']);
+no(sim.gmAct('accept_all'), 'только совпавшие');
+no(sim.gmAct('lot', 'Бард'), 'уже нет');
+ok(sim.gmAct('lot', 'Воин'));
+out.lot = sim.tv();
+assert.equal(out.lot.event.type, 'lot');
+assert.ok(out.lot.event.pos.includes(out.lot.event.win));
+assert.deepEqual(out.lot.slips.map(s => s.state).sort(), ['accepted', 'accepted', 'empty']);
+assert.equal(out.lot.slips.find(s => s.state === 'empty').label, '');
+assert.equal(out.lot.groups.length, 0);
+assert.equal(sim.gm().need.length, 1);
+no(sim.throwAll(), 'жребий');
+t += Sim.T.lot + 10;
+ok(sim.throwAll());
+assert.equal(sim.tv().event.type, 'land');
+assert.equal(sim.tv().slips.filter(s => s.label === 'Воин').length, 1, 'занятое для автора закрыто');
+ok(sim.gmAct('accept_all'));
+ok(sim.gmAct('next'));
+out.race = sim.tv();
+assert.equal(out.race.phase, 'race');
+assert.equal(out.race.strip.length, 3);
+assert.deepEqual(out.race.strip, out.race.strip.slice().sort((a, b) => a.localeCompare(b, 'ru')));
+
+/* ---------- расы: совпадение по основной расе, переброс круга ---------- */
+ok(sim.throwAll());
+ok(sim.gmAct('shuffle'));
+reveal(sim);
+const elves = sim.tv().slips.filter(s => s.clash).map(s => s.label).sort();
+assert.deepEqual(elves, ['Эльф (высший)', 'Эльф (лесной)'], 'лесной и высший эльф — оба эльфы');
+assert.deepEqual(sim.gm().clashes, [{value: 'Эльф', n: 2}]);
+ok(sim.gmAct('reroll'));
+assert.deepEqual([sim.tv().phase, sim.tv().round, sim.tv().thrown], ['race', 2, 0]);
+assert.equal(sim.tv().event.type, 'reroll');
+assert.equal(sim.gm().need.length, 3, 'перебрасывают все игроки, а не только совпавшие');
+ok(sim.throwAll());
+ok(sim.gmAct('shuffle'));
+reveal(sim);
+assert.equal(sim.tv().groups.length, 0);
+ok(sim.gmAct('accept_all'));
+ok(sim.gmAct('next'));
+
+/* ---------- комната: места, этапы, согласование ---------- */
+out.room = sim.tv();
+assert.equal(out.room.phase, 'room');
+assert.deepEqual(out.room.players.map(p => p.id), ['s0', 's1', 's2']);
+assert.deepEqual(out.room.players.map(p => p.name), out.room.players.map(p => p.name).sort((a, b) => a.localeCompare(b, 'ru')), 'места по алфавиту');
+assert.ok(out.room.players.every(p => p.step === 'Собирается с мыслями' && p.done === 0 && !p.ready));
+no(sim.approve(0), 'не отправил');
+ok(sim.work(0));
+assert.equal(sim.seat(0).step, Sim.STAGES[0], 'загадка: экран называет только этап');
+for (let i = 0; i < 4; i++) ok(sim.work(0));
+assert.deepEqual([sim.seat(0).step, sim.seat(0).done], [Sim.STAGES[4], 4]);
+ok(sim.work(0));
+assert.deepEqual([sim.seat(0).step, sim.seat(0).done], ['Перечитывает лист', 5]);
+ok(sim.work(0));
+assert.deepEqual([sim.seat(0).step, sim.seat(0).done, sim.seat(0).ready], ['Ждёт Мастера', 6, false]);
+no(sim.work(0), 'у Мастера');
+ok(sim.rework(0));
+assert.deepEqual([sim.seat(0).step, sim.seat(0).done], ['Переделывает', 5]);
+ok(sim.work(0));
+ok(sim.approve(0));
+assert.deepEqual([sim.seat(0).step, sim.seat(0).done, sim.seat(0).ready], ['', 6, true]);
+assert.equal(sim.phase, 'room', 'остальные ещё создают — комната ждёт');
+assert.equal(sim.cards(), null, 'вошедших представит финал комнаты — все разом');
+const roomText = JSON.stringify(sim.tv());
+for (const word of [sim.heroes[0].name, sim.heroes[0].cls, sim.heroes[0].race]) assert.ok(!roomText.includes(word), 'комната не называет ' + word);
+for (let i = 0; i < 7; i++) sim.workAll();
+no(sim.workAll(), 'у Мастера');
+ok(sim.approveAll());
+
+/* ---------- финал комнаты и колода ---------- */
+out.cardsRoom = sim.tv();
+assert.equal(out.cardsRoom.phase, 'cards');
+assert.equal(out.cardsRoom.out_ms, Sim.T.roomOut);
+assert.ok(out.cardsRoom.players.every(p => p.ready));
+out.deck = sim.cards();
+assert.equal(out.deck.list.length, 3);
+assert.ok(out.deck.list.every(c => c.kind === 'join' && c.hero === null && c.cell === null), 'загадка: карточки с «?»');
+assert.deepEqual(out.deck.list.map(c => c.key), sim.cards().list.map(c => c.key), 'порядок колоды один и тот же при каждом опросе');
+out.partyHidden = sim.party();
+assert.deepEqual(out.partyHidden.heroes, []);
+assert.deepEqual(out.partyHidden.mystery.map(m => m.key).sort(), out.deck.list.map(c => c.veil).sort());
+assert.ok(!JSON.stringify([out.deck, out.partyHidden, out.cardsRoom]).includes(sim.heroes[1].name), 'экран не знает тайных героев');
+t += Sim.T.roomOut + sim.deckMs() - 50;
+assert.equal(sim.tv().phase, 'cards');
+t += 100;
+out.done = sim.tv();
+assert.equal(out.done, null, 'оконченную нулевую сессию экран не получает');
+assert.equal(sim.phase, 'done');
+assert.equal(sim.cards(), null, 'сыгранный финал заново не показываем');
+
+/* ---------- раскрытие, бой, опоздавший ---------- */
+const first = sim.heroes[0];
+ok(sim.reveal(first.id));
+no(sim.reveal(first.id), 'уже известен');
+out.reveal = sim.cards();
+assert.equal(out.reveal.list.length, 1);
+assert.deepEqual([out.reveal.list[0].kind, out.reveal.list[0].cell, out.reveal.list[0].hero.name], ['reveal', 'tv-pc-' + first.id, first.name]);
+out.partyOne = sim.party();
+assert.deepEqual([out.partyOne.heroes.length, out.partyOne.mystery.length], [1, 2]);
+no(sim.fight([first.id]), 'некого');
+ok(sim.fight([sim.heroes[1].id]));
+assert.deepEqual(sim.cards().list.map(c => c.kind), ['reveal', 'fight']);
+no(sim.gmAct('accept_all'), 'уже окончена');
+ok(sim.late());
+no(sim.late(), 'уже в отряде');
+const late = sim.cards().list[2];
+assert.deepEqual([late.kind, late.hero, late.cell], ['join', null, null], 'новый герой после нулевой сессии — тоже загадка');
+assert.equal(sim.party().mystery.length, 2);
+ok(sim.reveal(sim.heroes[3].id));
+assert.equal(sim.cards().list[2].cell, 'tv-pc-' + sim.heroes[3].id, 'ячейки «?» уже нет: карточка сядет на место героя');
+t += Sim.T.ttl + 10;
+assert.equal(sim.cards(), null, 'события устаревают');
+const oldKey = out.deck.list[0].key;
+ok(sim.gmAct('reset'));
+assert.deepEqual([sim.phase, sim.heroes.length, sim.tv().thrown, sim.party().mystery.length], ['class', 0, 0, 0]);
+
+/* ---------- «принять всё равно», возврат записки, открытые герои ---------- */
+sim = make({n: 4, mystery: false});
+ok(sim.gmAct('start')); ok(sim.throwAll()); ok(sim.gmAct('shuffle')); reveal(sim);
+ok(sim.gmAct('force', 'Воин'));
+assert.equal(sim.tv().event.type, 'force');
+assert.equal(sim.tv().slips.filter(s => s.label === 'Воин' && s.state === 'accepted').length, 2);
+const back = sim.tv().slips.find(s => s.state === 'thrown');
+ok(sim.gmAct('accept', back.pos));
+ok(sim.gmAct('return', back.pos));
+assert.equal(sim.tv().event.type, 'return');
+assert.equal(sim.tv().slips.find(s => s.pos === back.pos).state, 'empty');
+ok(sim.throwAll());
+assert.ok(!sim.tv().slips.some(s => s.label === back.label), 'возвращённое автору больше не выбрать');
+ok(sim.gmAct('accept_all')); ok(sim.gmAct('next'));
+ok(sim.throwAll()); ok(sim.gmAct('shuffle')); reveal(sim);
+ok(sim.gmAct('force', 'Эльф')); ok(sim.gmAct('accept_all')); ok(sim.gmAct('next'));
+ok(sim.work(1));
+assert.equal(sim.seat(1).step, Sim.WORK[0], 'герои открыты: подпись называет дело');
+for (let i = 0; i < 7; i++) sim.workAll();
+ok(sim.approveAll());
+out.deckOpen = sim.cards();
+assert.ok(out.deckOpen.list.every(c => c.kind === 'join' && c.hero && c.cell === 'tv-pc-' + sim.heroes.find(h => h.name === c.hero.name).id));
+assert.deepEqual(out.deckOpen.list.map(c => c.hero.name), sim.heroes.map(h => h.name), 'открытые герои — в порядке согласования');
+assert.notEqual(out.deckOpen.list[0].key.split('-')[0], oldKey.split('-')[0], 'у каждого прогона свои ключи карточек');
+out.partyOpen = sim.party();
+assert.equal(out.partyOpen.heroes.length, 4);
+no(sim.reveal(sim.heroes[0].id), 'уже известен');
+
+/* ---------- повторы разрешены: совпадений нет ---------- */
+sim = make({n: 8, classRepeat: true, raceRepeat: true});
+ok(sim.gmAct('start')); ok(sim.throwAll()); ok(sim.gmAct('shuffle')); reveal(sim);
+assert.deepEqual([sim.tv().forbid, sim.tv().groups.length, sim.tv().slips.some(s => s.clash)], [false, 0, false]);
+assert.deepEqual(sim.tv().rows, [3, 3, 2]);
+ok(sim.gmAct('accept_all')); ok(sim.gmAct('next'));
+
+console.log(JSON.stringify(out));

@@ -126,6 +126,7 @@
         <div class="acc">
           {% call sec('race', 'Раса', 'u-flag', 'Нажмите на карточку, чтобы прочитать о расе, затем «Выбрать». Чем реже раса, тем больше нужно подготовить к согласованию.', help='race') %}
             <div class="sec-tools">{{ rnd('race', 'Случайная раса') }}</div>
+            <p class="muted small zero-note" id="zero-race-note" hidden></p>
             <div id="pk-race"></div>
             <div id="sub-wrap" hidden>
               <h4 class="sub-title" id="sub-title">Подраса</h4>
@@ -148,6 +149,7 @@
               <small class="muted" id="lvl-note"></small>
             </div>
             <div class="sec-tools">{{ rnd('class', 'Случайный класс') }}</div>
+            <p class="muted small zero-note" id="zero-class-note" hidden></p>
             <div id="pk-class"></div>
             <div id="subcls-wrap" hidden>
               <h4 class="sub-title" id="subcls-title">Подкласс</h4>
@@ -409,7 +411,7 @@
         return head + `<li><button type="button" data-id="${esc(it.id)}" aria-pressed="${on}" class="${on ? 'chosen' : ''} ${preview === it.id ? 'previewing' : ''} ${bad ? 'has-problem' : ''} ${cfg.itemClass ? cfg.itemClass(it) : ''}">` +
           '<i class="pk-ind" aria-hidden="true"></i>' + (cfg.card ? cfg.card(it) : '') + `<span class="pk-name">${esc(it.name)}</span>` + (cfg.meta ? `<small${cfg.metaTitle ? ` title="${esc(cfg.metaTitle(it))}"` : ''}>${esc(cfg.meta(it))}</small>` : '') +
           (cfg.summary && cfg.summary(it) ? `<small class="pk-summary">${esc(cfg.summary(it))}</small>` : '') +
-          (bad ? `<em class="pk-bad">${esc(bad)}</em>` : on ? '<em>✓ выбрано</em>' : cfg.locked && cfg.locked(it) ? '<em class="pk-lock">недоступно</em>' : '') + '</button></li>';
+          (bad ? `<em class="pk-bad">${esc(bad)}</em>` : on ? '<em>✓ выбрано</em>' : cfg.locked && cfg.locked(it) ? `<em class="pk-lock">${esc(cfg.lockText ? cfg.lockText(it) : 'недоступно')}</em>` : '') + '</button></li>';
       }).join('') + '</ul>';
       if (preview) {
         const it = items.find(i => i.id === preview), on = sel.includes(preview);
@@ -464,7 +466,9 @@
   fetch('/art/map.json').then(r => r.json()).then(j => { ART = j; pickers.forEach(d => d()); }).catch(() => {});
   picker($('#pk-race'), {
     className: 'pk-cards', card: artBox,
-    items: () => D.races, selected: () => [st.race], group: r => D.rarity[r.rarity],
+    items: () => zeroLock().race ? D.races.filter(r => r.id === zeroLock().race) : D.races, selected: () => [st.race], group: r => D.rarity[r.rarity],
+    itemClass: r => zeroTaken('race', r.id) ? 'locked' : '', locked: r => zeroTaken('race', r.id), lockText: () => 'занято',
+    blocked: r => zeroTaken('race', r.id) ? 'Эта раса в отряде уже занята: в кампании расы не повторяются.' : '',
     meta: r => r.en || '',
     summary: r => asiText(r.asi, r.asi_choice) + ' · ' + r.speed + ' фт.',
     render: r => `<div class="pk-hero">${artBox(r)}<div><p>${esc(r.desc)}</p></div></div>` + raceLore(r) + raceVariants(r) +
@@ -479,7 +483,8 @@
     onPick: id => { if (st.race !== id) { st.race = id; st.subrace = ''; st.race_ability_choices = []; } },
   });
   picker($('#pk-subrace'), {
-    items: () => ((race() || {}).subraces || []).concat((race() || {}).locked_subraces || []), selected: () => [st.subrace],
+    items: () => { const all = ((race() || {}).subraces || []).concat((race() || {}).locked_subraces || []), lk = zeroLock();
+      return lk.race && lk.subrace ? all.filter(s => s.id === lk.subrace) : all; }, selected: () => [st.subrace],
     itemClass: s => s.locked ? 'locked' : '', locked: s => !!s.locked,
     meta: s => s.locked ? asiText(s.asi, s.asi_choice) : race() && race().id === 'dragonborn' ? s.desc : asiText(s.asi, s.asi_choice),
     render: s => `<p>${esc(s.desc)}</p>` + (race().id === 'dragonborn' && !s.locked ? '' : dl([['Источник', esc(s.src || '')], ['Характеристики', esc(asiText(s.asi, s.asi_choice))],
@@ -488,7 +493,9 @@
   });
   picker($('#pk-class'), {
     className: 'pk-cards pk-classes', card: c => artBox(c, 'classes'),
-    items: () => D.classes, selected: () => [st.class],
+    items: () => zeroLock().class ? D.classes.filter(c => c.id === zeroLock().class) : D.classes, selected: () => [st.class],
+    itemClass: c => zeroTaken('class', c.id) ? 'locked' : '', locked: c => zeroTaken('class', c.id), lockText: () => 'занято',
+    blocked: c => zeroTaken('class', c.id) ? 'Этот класс в отряде уже занят: в кампании классы не повторяются.' : '',
     meta: c => `к${c.hit_die} · ${c.primary}`,
     summary: c => c.spellcasting ? 'Магия: ' + AB.find(a => a.id === c.spellcasting).name : 'Без заклинаний от класса',
     render: c => `<div class="pk-hero">${artBox(c, 'classes')}<div><p>${esc(c.desc)}</p></div></div>` + dl([
@@ -523,6 +530,28 @@
   const CAMP = {{ camp_rules|tojson }};       // {id кампании: настройки Мастера: выключенные уровни черт, стартовый уровень и золото, способы, бюджет}
   const campRules = () => CAMP[$('#f-campaign').value] || {feats_off: [], start_level: 1, start_gold: 0, methods: ['standard', 'pointbuy', 'manual'], pb_total: 27};
   const IS_ADMIN = {{ 'true' if is_admin else 'false' }}, IS_EDIT = {{ 'true' if ch else 'false' }};
+  // нулевая сессия (turntables/zero_flow.py): lock — класс и раса, вписанные записками (менять их может только Мастер),
+  // taken — занятое в отряде, когда в кампании классы или расы не повторяются. Сервер проверяет то же при сохранении
+  const ZERO = {{ zero|tojson }};
+  const zeroNow = () => ZERO[$('#f-campaign').value] || {};
+  const zeroLock = () => zeroNow().lock || {};
+  const zeroTaken = (kind, id) => !IS_EDIT && !(kind in zeroLock()) && ((zeroNow().taken || {})[kind] || []).includes(id);
+  function applyZero() {
+    const lk = zeroLock();
+    if (lk.race && (st.race !== lk.race || (st.subrace || '') !== (lk.subrace || ''))) {
+      if (st.race !== lk.race) st.race_ability_choices = [];
+      st.race = lk.race; st.subrace = lk.subrace || '';
+    }
+    if (lk.class && st.class !== lk.class) { st.class = lk.class; st.subclass = ''; st.choices = {}; rehomeSpells(); }
+    if (st.race && zeroTaken('race', st.race)) { st.race = ''; st.subrace = ''; st.race_ability_choices = []; }
+    if (st.class && zeroTaken('class', st.class)) { st.class = ''; st.subclass = ''; st.choices = {}; }
+    [['race', 'Раса выбрана запиской нулевой сессии. Изменить её может только Мастер.'],
+     ['class', 'Класс выбран запиской нулевой сессии. Изменить его может только Мастер.']].forEach(([kind, text]) => {
+      const note = $('#zero-' + kind + '-note'), dice = document.querySelector(`#sec-${kind} [data-rnd="${kind}"]`);
+      if (note) { note.hidden = !lk[kind]; note.textContent = lk[kind] ? text : ''; }
+      if (dice) dice.style.display = lk[kind] ? 'none' : '';       // у кнопки свой display — hidden его не скроет
+    });
+  }
   if (FRESH) st.level = campRules().start_level;
   ensureMethod();
   const campOff = () => new Set(campRules().feats_off);
@@ -921,6 +950,24 @@
   }
 
   let curSec = '';
+  // Нулевая сессия: комната на телевизоре ведёт место игрока по разделу, которым он сейчас занят (/zero/stage):
+  // по тому, где он последний раз нажал или печатал, а пока ничего не трогал — по тому, что читает.
+  const stageReport = (function () {
+    let sent = '', timer = 0, touched = '';
+    function send() {
+      timer = 0;
+      const url = zeroNow().stage, sec = touched || curSec;
+      if (!url || !sec || sec === sent) return;
+      sent = sec;
+      const fd = new FormData();
+      fd.append('csrf_token', form.querySelector('[name=csrf_token]').value); fd.append('sec', sec);
+      fetch(url, {method: 'POST', body: fd, credentials: 'same-origin'}).then(r => { if (!r.ok) sent = ''; }, () => { sent = ''; });
+    }
+    const soon = () => { if (!timer) timer = setTimeout(send, 900); };
+    const touch = e => { const it = e.target.closest && e.target.closest('.acc-item'); if (it && it.dataset.sec) { touched = it.dataset.sec; soon(); } };
+    for (const type of ['pointerdown', 'focusin', 'input']) form.addEventListener(type, touch, true);
+    return soon;
+  })();
   function drawRail() {
     let h = '<h2>Путь героя</h2><ol>';
     document.querySelectorAll('.cw-stage').forEach(stg => {
@@ -943,6 +990,7 @@
     const io = new IntersectionObserver(es => es.forEach(e => {
       if (!e.isIntersecting) return;
       curSec = e.target.dataset.sec;
+      stageReport();
       document.querySelectorAll('#cw-rail .rl').forEach(a => a.classList.toggle('cur', a.dataset.go === curSec));
     }), {rootMargin: '-15% 0px -70% 0px'});
     document.querySelectorAll('.acc-item').forEach(it => io.observe(it));
@@ -1235,6 +1283,7 @@
   // ---- портрет ----
 
   function refresh() {
+    applyZero();
     starter.sync();
     $('#f-data').value = JSON.stringify(st);      // для счётчика несохранённых изменений
     const isArt = cls() && cls().id === 'artificer';
@@ -1342,13 +1391,13 @@
   }
   const RND = {
     race() {
-      const r = pick(D.races); st.race = r.id; st.subrace = r.subraces.length ? pick(r.subraces).id : '';
+      const r = pick(D.races.filter(x => !zeroTaken('race', x.id))); st.race = r.id; st.subrace = r.subraces.length ? pick(r.subraces).id : '';
       st.race_ability_choices = [];
       const rule = asiRule();
       if (rule) st.race_ability_choices = prio().filter(a => !rule.exclude.includes(a)).slice(0, asiAmounts(rule).length);
     },
     class() {
-      const c = pick(D.classes); st.class = c.id; st.choices = {};
+      const c = pick(D.classes.filter(x => !zeroTaken('class', x.id))); st.class = c.id; st.choices = {};
       st.subclass = st.level >= c.subclass_level ? pick(c.subclasses.filter(s => !s.only || s.only === st.race)).id : '';
     },
     choices() {

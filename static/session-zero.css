@@ -1,0 +1,192 @@
+/* Нулевая сессия. Цвета — только из тем (tokens.css). */
+
+/* ---------- настройки кампании: выбор комнаты создания героев ---------- */
+.zr-rooms { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 11.5rem), 1fr)); gap: .7em; margin: .2em 0 .6em; }
+.zr-room { position: relative; display: grid; align-content: start; gap: .3em; margin: 0; padding: .4em .4em .65em; border: 1px solid var(--border);
+  border-radius: var(--r-lg); background: var(--bg2); color: var(--text); cursor: pointer; transition: border-color .18s var(--ease-out), box-shadow .18s var(--ease-out); }
+.zr-room input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.zr-shot { display: block; aspect-ratio: 16 / 9; overflow: hidden; border-radius: var(--r-md); background: var(--bg); }
+.zr-shot img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.zr-name { padding: 0 .25em; font: 600 var(--fs-sm)/1.25 var(--font-head); }
+.zr-room small { padding: 0 .25em; color: var(--muted); font: var(--fs-xs)/1.35 var(--font-ui); }
+.zr-room:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent); }
+.zr-room:has(input:focus-visible) { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-off); }
+@media (hover: hover) { .zr-room:hover { border-color: color-mix(in srgb, var(--accent) 60%, var(--border)); } }
+@media (prefers-reduced-motion: reduce) { .zr-room { transition: none; } }
+
+/* Бумага записок: у части тем свой цвет (--slip в tokens.css), остальным — этот. :where() — чтобы тема побеждала. */
+:where(:root) { --slip: #e9dcc0; --slip-text: #2a2116; }
+
+/* ---------- страница игрока (templates/zero_player.html, static/zero-player.js) ---------- */
+body:has(main.zero-page) > :is(.topbar, .tabbar, .site-footer), body:has(main.zero-page) .chat-fab { display: none; }
+body:has(main.zero-page) { padding-bottom: 0; }
+main.zero-page { max-width: none; margin: 0; padding: 0; }
+.zp { display: grid; grid-template-rows: auto 1fr auto; justify-items: center; gap: .8rem; min-height: 100dvh; box-sizing: border-box;
+  padding: clamp(1rem, 3.5vh, 2.4rem) 1rem .7rem; background: radial-gradient(ellipse 72% 52% at 50% 46%, var(--accent-faint), transparent 72%); }
+.zp-head { display: grid; justify-items: center; gap: .2em; text-align: center; }
+.zp-sign { width: 3rem; height: 3rem; color: var(--accent); }
+.zp-sign svg { display: block; width: 100%; height: 100%; }
+.zp-eyebrow { margin: .3em 0 0; font: 600 var(--fs-xs)/1.2 var(--font-ui); letter-spacing: .3em; text-indent: .3em; text-transform: uppercase; color: var(--accent-text); }
+.zp-title { margin: 0; font: var(--head-weight, 600) var(--fs-2xl)/1.15 var(--font-head); text-wrap: balance; }
+.zp-stage { display: grid; align-content: center; justify-items: center; gap: 1rem; width: min(100%, 66rem); }
+.zp-stage.zp-in > * { animation: zp-rise .5s var(--ease-out) both; }
+.zp-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.zp-foot { font-size: var(--fs-xs); }
+.zp-foot a { color: var(--muted); }
+.zp-note { margin: 0; max-width: 30rem; text-align: center; color: var(--muted); text-wrap: balance; }
+@keyframes zp-rise { from { opacity: 0; transform: translateY(.6rem); } }
+
+/* плюс «Создать героя» */
+.zp-plus { display: grid; justify-items: center; gap: 1.2rem; padding: 0; border: 0; background: none; color: var(--text); font: inherit;
+  text-decoration: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.zp-plus-art { width: clamp(11rem, 36vmin, 16rem); height: auto; overflow: visible; fill: none; stroke: var(--accent); stroke-linecap: round;
+  filter: drop-shadow(0 0 1.1rem var(--accent-strong)); transition: transform .35s var(--ease-out), filter .35s var(--ease-out); animation: zp-breathe 5s ease-in-out infinite; }
+.zp-ring-out { stroke-width: 1.2; stroke-dasharray: 2 8; opacity: .6; transform-origin: 120px 120px; animation: zp-turn 90s linear infinite; }
+.zp-ring { stroke-width: 2.2; fill: var(--accent-faint); }
+.zp-ticks path { stroke-width: 2; }
+.zp-ticks circle { fill: var(--accent); stroke: none; }
+.zp-cross { stroke-width: 5; }
+.zp-plus-t { font: var(--head-weight, 600) var(--fs-2xl)/1.1 var(--font-head); letter-spacing: .02em; }
+.zp-plus:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: .7rem; border-radius: var(--r-xl); }
+.zp-plus:active .zp-plus-art { transform: scale(.96); }
+@media (hover: hover) { .zp-plus:hover .zp-plus-art { transform: scale(1.04); filter: drop-shadow(0 0 1.8rem var(--accent)); } }
+@keyframes zp-breathe { 50% { filter: drop-shadow(0 0 1.9rem var(--accent-strong)); } }
+@keyframes zp-turn { to { transform: rotate(360deg); } }
+
+/* выбор записки: сетка и нижняя полоса. Ждёт игрок или выбирает заново — экран один и тот же */
+.zp-pick { display: grid; justify-items: center; gap: .55rem; width: 100%; }
+.zp-step { margin: 0; font: 600 var(--fs-xs)/1.2 var(--font-ui); letter-spacing: .24em; text-indent: .24em; text-transform: uppercase; color: var(--muted); }
+.zp-status { margin: 0 0 .2rem; min-height: 1.25em; font: var(--head-weight, 600) var(--fs-xl)/1.25 var(--font-head); text-align: center; text-wrap: balance; }
+.zp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(7.4rem, 29%), 1fr)); gap: .6rem; width: 100%; }
+.zp-group { grid-column: 1 / -1; margin: .7rem 0 0; font: 600 var(--fs-xs)/1.2 var(--font-ui); letter-spacing: .2em; text-transform: uppercase; color: var(--muted); }
+.zp-tile { position: relative; display: grid; justify-items: center; align-content: start; gap: .2rem; padding: .5rem .4rem .6rem; border: 1px solid var(--border);
+  border-radius: var(--r-lg); background: var(--bg2); color: var(--text); font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  transition: border-color .18s var(--ease-out), box-shadow .18s var(--ease-out), transform .18s var(--ease-out); }
+.zp-tile .pk-art { width: min(100%, 6.4rem); margin: 0; }
+.zp-tile-n { max-width: 100%; font: 600 var(--fs-sm)/1.2 var(--font-head); text-align: center; overflow-wrap: break-word; hyphens: auto; }
+.zp-tile.on { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent), 0 0 1.4rem var(--accent-soft); }
+.zp-tile.off { opacity: .4; filter: grayscale(.75); cursor: not-allowed; }
+.zp-tile:focus-visible, .zp-sub:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-off); }
+.zp-tile:active { transform: scale(.97); }
+.zp-why { position: absolute; top: .4rem; left: .4rem; z-index: 1; padding: .15em .55em; border-radius: var(--r-pill); background: var(--bg); color: var(--text);
+  font: 600 var(--fs-2xs)/1.4 var(--font-ui); letter-spacing: .06em; text-transform: uppercase; }
+@media (hover: hover) { .zp-tile:not(.off):hover { border-color: color-mix(in srgb, var(--accent) 60%, var(--border)); } }
+.zp-bar { position: sticky; bottom: 0; z-index: 2; display: grid; gap: .5rem; width: 100%; box-sizing: border-box; margin-top: .4rem;
+  padding: .75rem .95rem calc(.75rem + env(safe-area-inset-bottom)); border: 1px solid var(--border); border-bottom: 0;
+  border-radius: var(--r-xl) var(--r-xl) 0 0; background: color-mix(in srgb, var(--panel) 95%, transparent); box-shadow: var(--elev-3); backdrop-filter: blur(10px); }
+.zp-about { display: -webkit-box; margin: 0; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--muted); font-size: var(--fs-sm); line-height: 1.4; }
+.zp-about b { color: var(--text); }
+.zp-subs { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
+.zp-subs-t { margin-right: .25rem; font: 600 var(--fs-xs)/1 var(--font-ui); letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
+.zp-sub { padding: .4em .85em; border: 1px solid var(--border); border-radius: var(--r-pill); background: transparent; color: var(--text);
+  font: var(--fs-sm)/1.2 var(--font-ui); cursor: pointer; }
+.zp-sub.on { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent); }
+.zp-bar-row { display: flex; align-items: center; justify-content: space-between; gap: .8rem; }
+.zp-slip, .zp-seal, .zp-mine { background: var(--slip); color: var(--slip-text); border-radius: var(--r-xs); box-shadow: var(--elev-1); font: 600 var(--fs-md)/1.2 var(--font-head); }
+.zp-slip { min-width: min(9rem, 40%); padding: .5em 1em; text-align: center; transform: rotate(-1.5deg); }
+.zp-slip.empty { opacity: .6; font-weight: 400; font-style: italic; }
+.zp-throw { min-width: min(11rem, 52%); }
+.zp-bar .zp-throw[aria-disabled="true"] { opacity: 1; cursor: pointer; }   /* пустая записка и «Записка на столе» выглядят одинаково */
+
+/* принятые записки — с сургучом */
+.zp-seals { display: flex; flex-wrap: wrap; justify-content: center; gap: .9rem; }
+.zp-seal { position: relative; display: grid; gap: .1em; padding: .4em 1.2em .5em; text-align: center; transform: rotate(-1deg); }
+.zp-seal:nth-child(2) { transform: rotate(1.3deg); }
+.zp-seal small { font: 600 var(--fs-2xs)/1.3 var(--font-ui); letter-spacing: .18em; text-transform: uppercase; opacity: .65; }
+.zp-seal::after, .zg-seal { content: ""; position: absolute; top: -.5rem; right: -.5rem; width: 1.25rem; height: 1.25rem; border-radius: var(--r-pill); box-shadow: var(--elev-1);
+  background: radial-gradient(circle at 36% 30%, color-mix(in srgb, var(--red) 70%, var(--text)), var(--red) 55%, color-mix(in srgb, var(--red) 62%, var(--bg))); }
+
+/* записка в чаше */
+.zp-bowl { display: grid; justify-items: center; gap: .45rem; text-align: center; }
+.zp-bowl h2 { margin: 0; font: var(--head-weight, 600) var(--fs-2xl)/1.15 var(--font-head); }
+.zp-bowl-art { width: clamp(11rem, 38vmin, 16rem); height: auto; overflow: visible; fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round;
+  filter: drop-shadow(0 0 1.1rem var(--accent-soft)); }
+.zp-bowl-in { fill: color-mix(in srgb, var(--bg) 78%, var(--accent)); }
+.zp-bowl-body { fill: var(--bg2); }
+.zp-paper { fill: var(--slip); stroke: none; }
+.zp-fold { stroke: var(--slip-text); stroke-width: 1.2; stroke-opacity: .35; }
+.zp-fall { transform: translateY(84px) rotate(9deg); transform-box: fill-box; transform-origin: center; animation: zp-drop 1.2s var(--ease-out) both; }
+.zp-mine { padding: .4em 1.2em; transform: rotate(-1.2deg); }
+.zp-count { margin: .2rem 0 0; color: var(--muted); }
+.zp-count b { color: var(--text); font-family: var(--font-num); }
+.zp-take { color: var(--muted); font-size: var(--fs-sm); }
+@keyframes zp-drop { from { opacity: 0; transform: translateY(-46px) rotate(-16deg); } 25% { opacity: 1; } }
+
+/* герой: собран, на переделке, ждёт Мастера, согласован */
+.zp-hero { display: grid; justify-items: center; gap: .55rem; min-width: min(100%, 21rem); box-sizing: border-box; padding: 1.7rem 2rem; border: 1px solid var(--border);
+  border-radius: var(--r-xl); background: var(--bg2); text-align: center; }
+.zp-hero h2 { margin: 0; font: var(--head-weight, 600) var(--fs-2xl)/1.15 var(--font-head); overflow-wrap: anywhere; }
+.zp-hero-t { margin: 0; font: 600 var(--fs-sm)/1.3 var(--font-ui); letter-spacing: .2em; text-indent: .2em; text-transform: uppercase; color: var(--accent-text); }
+.zp-hero-mark { display: grid; place-items: center; width: 3.4rem; height: 3.4rem; border: 2px solid var(--accent); border-radius: var(--r-pill); color: var(--accent);
+  font: 700 var(--fs-xl)/1 var(--font-head); }
+.zp-hero.is-draft .zp-hero-mark::before { content: ""; width: .7rem; height: .7rem; border-radius: var(--r-pill); background: currentColor; }
+.zp-hero.is-pending .zp-hero-mark { border-style: dashed; animation: zp-turn 14s linear infinite; }
+.zp-hero.is-rework { border-color: color-mix(in srgb, var(--red) 55%, var(--border)); }
+.zp-hero.is-rework .zp-hero-mark { border-color: var(--red); color: var(--red); }
+.zp-hero.is-rework .zp-hero-mark::before { content: "!"; }
+.zp-hero.is-rework .zp-hero-t { color: var(--red); }
+.zp-hero.is-approved { border-color: var(--accent); box-shadow: 0 0 2rem var(--accent-soft); }
+.zp-hero.is-approved .zp-hero-mark { background: var(--accent); color: var(--on-accent); }
+.zp-hero.is-approved .zp-hero-mark::before { content: ""; width: 1.1rem; height: .55rem; margin-top: -.25rem; border: solid currentColor; border-width: 0 0 3px 3px; transform: rotate(-45deg); }
+
+/* ---------- пульт Мастера (templates/zero_gm.html, static/zero-gm.js) ---------- */
+.zg { display: grid; gap: 1rem; max-width: 62rem; }
+.zg-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: .8rem 2rem; }
+.zg-head h1 { margin: 0; }
+.zg-head p { margin: .15em 0 0; }
+.zg-steps { display: flex; flex-wrap: wrap; gap: .35rem; margin: 0; padding: 0; list-style: none; counter-reset: zg; }
+.zg-steps li { display: flex; align-items: center; gap: .45em; padding: .35em .85em .35em .4em; border: 1px solid var(--border); border-radius: var(--r-pill); color: var(--muted);
+  font: 600 var(--fs-sm)/1.2 var(--font-ui); counter-increment: zg; }
+.zg-steps li::before { content: counter(zg); display: grid; place-items: center; width: 1.6em; height: 1.6em; border-radius: var(--r-pill); background: var(--bg2); font-size: var(--fs-xs); }
+.zg-steps li.past { color: var(--text); }
+.zg-steps li.past::before { content: "✓"; color: var(--accent-text); }
+.zg-steps li.on { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
+.zg-steps li.on::before { background: var(--accent); color: var(--on-accent); }
+.zg-card { display: grid; gap: .75rem; padding: 1.2rem 1.3rem; border: 1px solid var(--border); border-radius: var(--r-xl); background: var(--panel); }
+.zg-card p { margin: 0; }
+.zg-eyebrow { font: 600 var(--fs-xs)/1.2 var(--font-ui); letter-spacing: .22em; text-transform: uppercase; color: var(--accent-text); }
+.zg-lead { font-size: var(--fs-md); max-width: 46rem; }
+.zg-count { display: flex; align-items: baseline; gap: .55rem; }
+.zg-count b { color: var(--accent); font: 700 var(--fs-4xl)/1 var(--font-num); }
+.zg-count span { color: var(--muted); font-size: var(--fs-lg); }
+.zg-actions:empty { display: none; }
+.zg-table { display: grid; gap: .8rem; padding: .7rem 0 .4rem; }
+.zg-row { display: flex; flex-wrap: wrap; justify-content: center; gap: .8rem; }
+.zg-slip { position: relative; display: grid; flex: 0 1 15rem; align-content: space-between; justify-items: center; gap: .6rem; min-height: 6.6rem; box-sizing: border-box;
+  padding: 1rem .8rem .75rem; border: 2px solid transparent; border-radius: var(--r-xs); background: var(--slip); color: var(--slip-text); box-shadow: var(--elev-2); }
+.zg-row:nth-child(odd) .zg-slip:nth-child(odd), .zg-row:nth-child(even) .zg-slip:nth-child(even) { transform: rotate(-.7deg); }
+.zg-row:nth-child(odd) .zg-slip:nth-child(even), .zg-row:nth-child(even) .zg-slip:nth-child(odd) { transform: rotate(.6deg); }
+.zg-word { font: 600 var(--fs-xl)/1.15 var(--font-head); text-align: center; overflow-wrap: anywhere; }
+.zg-slip-act { display: flex; flex-wrap: wrap; justify-content: center; gap: .4rem; }
+.zg-slip .btn-ghost { border-color: color-mix(in srgb, var(--slip-text) 40%, transparent); color: var(--slip-text); }
+.zg-slip.is-clash { border-color: var(--red); box-shadow: 0 0 0 3px color-mix(in srgb, var(--red) 28%, transparent), var(--elev-2); }
+.zg-slip.is-clash .zg-word { color: color-mix(in srgb, var(--red) 55%, var(--slip-text)); }
+.zg-slip.is-empty { align-content: center; border: 2px dashed var(--border); background: transparent; box-shadow: none; color: var(--muted); }
+.zg-slip.is-empty .zg-word { font: var(--fs-sm)/1.3 var(--font-ui); }
+.zg-seal { top: -.6rem; right: -.6rem; width: 1.7rem; height: 1.7rem; }
+.zg-group { display: grid; gap: .55rem; padding: .75rem .95rem; border: 1px solid color-mix(in srgb, var(--red) 55%, var(--border)); border-radius: var(--r-lg);
+  background: color-mix(in srgb, var(--red) 8%, transparent); }
+.zg-reveal, .zg-wait { color: var(--accent-text); font-weight: 600; }
+.zg-reveal b { font-family: var(--font-num); }
+.zg-card.is-wait :is(.zg-table, .zg-group, .zg-actions) { opacity: .45; pointer-events: none; }
+.zg-strip { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; color: var(--muted); font-size: var(--fs-sm); }
+.zg-strip b { padding: .2em .75em; border: 1px solid var(--border); border-radius: var(--r-pill); color: var(--text); font-weight: 600; }
+.zg-heroes { display: grid; gap: .4rem; margin: 0; padding: 0; list-style: none; }
+.zg-hero { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .9rem; padding: .55rem .85rem; border: 1px solid var(--border); border-radius: var(--r-md); }
+.zg-hero b { min-width: 8rem; }
+.zg-hero span { flex: 1; color: var(--muted); }
+.zg-hero.st-pending { border-color: var(--accent); background: var(--accent-faint); }
+.zg-hero.st-pending span { color: var(--accent-text); }
+.zg-hero.st-rework span { color: var(--red); }
+.zg-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
+.zg-foot:empty { display: none; }
+
+@media (max-width: 30rem) {
+  .zp-bar-row { flex-wrap: wrap; justify-content: center; }
+  .zp-slip, .zp-throw { flex: 1 1 100%; }
+  .zg-slip { flex-basis: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .zp-stage.zp-in > *, .zp-plus-art, .zp-ring-out, .zp-fall, .zp-hero.is-pending .zp-hero-mark { animation: none; }
+  .zp-plus-art, .zp-tile { transition: none; }
+}

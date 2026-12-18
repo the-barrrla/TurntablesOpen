@@ -33,6 +33,23 @@
 </section>
 
 <div class="tvr-col">
+  {# ---- загадка: герои, которых стол ещё не знает (turntables/hero_cards.py) ---- #}
+  {% set hidden = hero_hidden(scr.campaign_id) %}
+  {% if hidden %}
+  <section class="card tvr-card tvr-veil">
+    <h2>Показать героя столу</h2>
+    <p class="tvr-empty">Карточка вылетит из отряда на экране и откроется у игроков. Когда угодно, в любом порядке.</p>
+    <ul class="tvr-veil-list">
+      {% for h in hidden %}
+      <li><span class="tvr-veil-name"><b>{{ h.name }}</b>{% if h.owner %} <small class="muted">{{ h.owner }}</small>{% endif %}</span>
+        <form method="post" action="{{ url_for('hero_show_table', chid=h.id) }}" class="inline" data-sure="Показать «{{ h.name }}» столу? Спрятать героя обратно не получится." data-sure-yes="Показать столу">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ url_for('tv_remote') }}">
+          <button class="btn btn-small">{{ icon('u-eye') }} Показать столу</button></form></li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
   {# ---- Что показать: две главные страницы и показы на весь экран ---- #}
   <section class="card tvr-card tvr-what">
     <h2>Что показать</h2>
@@ -75,7 +92,7 @@
         <h3 class="tvr-row-h">{{ icon('u-quill') }} Рекап сессии</h3>
         <div class="tvr-row-c">
           {% if sessions %}<div class="tvr-pick"><select name="arg" aria-label="Сессия">
-            {% for s in sessions %}<option value="{{ s.number }}" {{ 'selected' if scr.page == 'recap' and scr.arg == s.number|string }}>Сессия {{ s.number }}{{ ': ' ~ s.title if s.title }}{{ '' if s.has_recap else ' (рекапа нет)' }}</option>{% endfor %}
+            {% for s in sessions %}<option value="{{ s.number }}" {{ 'selected' if scr.page == 'recap' and scr.arg == s.number|string }}>{{ s.number|ses_name }}{{ ': ' ~ s.title if s.title }}{{ '' if s.has_recap else ' (рекапа нет)' }}</option>{% endfor %}
           </select></div><button class="btn btn-ghost">{{ icon('u-tv') }} Показать</button>
           {% else %}<p class="tvr-empty">Сессий пока нет.</p>{% endif %}
         </div>

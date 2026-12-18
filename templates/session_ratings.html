@@ -18,7 +18,7 @@
     {% endfor %}
     {% if pts|length > 1 %}<polyline points="{{ poly }}" class="rc-line" pathLength="1"/>{% endif %}
     {% for p in pts %}
-    <g class="rc-dot" style="--i: {{ loop.index0 }}"><circle cx="{{ p.x }}" cy="{{ p.y }}" r="6"><title>Сессия {{ p.n }}: {{ p.avg }} из 5</title></circle>
+    <g class="rc-dot" style="--i: {{ loop.index0 }}"><circle cx="{{ p.x }}" cy="{{ p.y }}" r="6"><title>{{ p.n|ses_name }}: {{ p.avg }} из 5</title></circle>
       <text x="{{ p.x }}" y="{{ H - 8 }}" text-anchor="middle" class="rc-n">{{ p.n }}</text></g>
     {% endfor %}
   </svg>
@@ -30,7 +30,7 @@
   <header class="row">
     <span class="rate-avg">{{ r.emoji or '—' }}</span>
     <div>
-      <h2>Сессия {{ r.number }}{% if r.title %}: «{{ r.title }}»{% endif %}</h2>
+      <h2>{{ r.number|ses_name }}{% if r.title %}: «{{ r.title }}»{% endif %}</h2>
       <p class="muted small">{{ r.date }} · оценили {{ r.ratings|length }}{% if players %} из {{ players }}{% endif %}{% if r.avg %} · в среднем {{ '%.1f'|format(r.avg) }} из 5{% endif %}</p>
     </div>
   </header>

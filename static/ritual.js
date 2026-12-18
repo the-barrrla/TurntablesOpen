@@ -49,7 +49,10 @@
     heart: '<path d="M32 54 C12 40 7 28 13 19 C19 11 30 13 32 23 C34 13 45 11 51 19 C57 28 52 40 32 54 Z"/>',
     key: '<circle cx="21" cy="23" r="11"/><path d="M29 31 L54 56"/><path d="M43 45 L50 38"/><path d="M49 51 L55 45"/>',
     rest: '<path d="M32 9 C41 21 47 28 43 38 C41 44 37 47 32 47 C27 47 23 44 21 38 C18 30 25 26 27 18 C29 22 32 21 32 9 Z"/><path d="M11 57 L53 49"/><path d="M11 49 L53 57"/>',
-    star: '<path d="M32 8 L38 25 L56 25 L42 36 L47 54 L32 43 L17 54 L22 36 L8 25 L26 25 Z"/>'
+    star: '<path d="M32 8 L38 25 L56 25 L42 36 L47 54 L32 43 L17 54 L22 36 L8 25 L26 25 Z"/>',
+    // комната создания героев (static/zero-room.js): лист у Мастера и лист на переделке
+    scroll: '<path d="M22 20 L13 20 L13 15 Q13 10 18 10 L46 10 L46 46 Q46 54 38 54 L16 54 Q22 52 22 46 L22 14 Q22 10 18 10"/><path d="M29 22 L39 22"/><path d="M29 31 L39 31"/><circle cx="36" cy="43" r="3.6"/>',
+    redo: '<path d="M50 32 A18 18 0 1 1 43 18"/><path d="M45 6 L43 18 L31 17"/>'
   };
   const RX = 500, RY = 330, RADIUS = 265, TAU = Math.PI * 2;
   const SWAY = 7;      // degrees the gathering sky leans to either side
@@ -502,7 +505,9 @@
   // ---- The scene ---------------------------------------------------------------------------------
   class RitualScene {
     constructor(root, options) {
-      const sky = Signs.layout(options.sign, options.players.length);
+      // roomOnly — комната без сбора (создание героев): созвездие не собирается, знак нужен только рисунком,
+      // поэтому мест может быть и меньше четырёх.
+      const sky = Signs.layout(options.sign, options.roomOnly ? Math.min(8, Math.max(4, options.players.length)) : options.players.length);
       if (!sky) throw new Error('Ритуал рассчитан на 4–8 участников');
       this.introId = INTROS[options.intro] ? options.intro : 'stars';
       this.finaleDelay = this.introId === 'stars' ? TIMING.finaleDelay : TIMING.signDelay;      // ms from the last arrival to the finale
@@ -602,7 +607,7 @@
       this.bannerNodes = this.room.nodes;
       this.crest = element('div', 'ritual-crest', root);
       this.crest.innerHTML = Signs.emblem(this.sign);
-      this.finish = element('div', 'ritual-finish', root, 'Отряд собран');
+      this.finish = element('div', 'ritual-finish', root, options.finish || 'Отряд собран');
       this.fx = element('canvas', 'ritual-fx', root);
       this.fx.setAttribute('aria-hidden', 'true');
       this.fxCtx = this.fx.getContext('2d');
@@ -822,6 +827,14 @@
       if (this.phase !== 'gathering') return;
       this.players.forEach((_, i) => this.lightInstantly(i));
       this.connectLit();
+      this.queue = [];
+      this.setPhase('tutorial');
+    }
+
+    // Комната без сбора: сцена сразу встаёт в комнату, все места заняты.
+    openRoom() {
+      if (this.phase !== 'gathering') return;
+      for (const p of this.players) { p.joined = true; this.accepted.add(p.id); this.lit.set(p.id, -1e5); }
       this.queue = [];
       this.setPhase('tutorial');
     }

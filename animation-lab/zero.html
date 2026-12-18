@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Нулевая сессия · Репетиция</title>
+  <link rel="icon" href="data:,">
+  <script src="chrome.js"></script>
+  <link rel="stylesheet" href="../static/tokens.css">
+  <link rel="stylesheet" href="../static/base.css"><link rel="stylesheet" href="../static/components.css"><link rel="stylesheet" href="../static/screens.css">
+  <link rel="stylesheet" href="lab.css">
+  <link rel="stylesheet" href="ritual-lab.css">
+  <link rel="stylesheet" href="zero-lab.css">
+  <script src="zero-sim.js" defer></script>
+  <script src="zero-lab.js" defer></script>
+<link rel="stylesheet" href="tabs.css"></head>
+<body class="lab rl zl">
+  <!-- Значки кнопок: линии 24×24, как у значков сайта. -->
+  <svg class="rl-sprite" aria-hidden="true" focusable="false">
+    <symbol id="zl-next" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></symbol>
+    <symbol id="zl-again" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+    <symbol id="zl-full" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></symbol>
+    <symbol id="rl-done" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  </svg>
+
+  <main class="rl-main">
+    <header class="rl-head">
+      <h1>Нулевая сессия</h1>
+      <p>Репетиция на вымышленных игроках: записки классов и рас, совпадения, комната создания героев, карточки и раскрытие. На сайте при этом ничего не меняется.</p>
+    </header>
+
+    <aside class="rl-side" aria-label="Правила репетиции">
+      <fieldset class="rl-count">
+        <legend>Игроков</legend>
+        <div class="seg seg-radio" id="count"></div>
+      </fieldset>
+      <fieldset class="zl-rule">
+        <legend>Классы в отряде</legend>
+        <div class="seg seg-radio" id="rule-class"></div>
+        <p class="rl-hint">Два игрока напишут «Воин». Если классы только разные, записки совпадут и решать будете вы.</p>
+      </fieldset>
+      <fieldset class="zl-rule">
+        <legend>Расы в отряде</legend>
+        <div class="seg seg-radio" id="rule-race"></div>
+        <p class="rl-hint">Совпадение считается по основной расе: лесной и высший эльф — оба эльфы.</p>
+      </fieldset>
+      <fieldset class="zl-rule">
+        <legend>Новые герои</legend>
+        <div class="seg seg-radio" id="rule-heroes"></div>
+        <p class="rl-hint">Загадка: карточки вылетают с «?», а героя потом раскрываете вы или первый бой.</p>
+      </fieldset>
+      <label class="check zl-sound"><input type="checkbox" id="sound" checked> Звук экрана</label>
+      <p class="rl-hint">Смена правила начинает репетицию заново. Те же правила у настоящей кампании — в её настройках, блок «Нулевая сессия».</p>
+    </aside>
+
+    <section class="rl-stage" aria-label="Экран и пульт">
+      <div class="zl-screen" id="screen-box">
+        <iframe id="screen" src="zero-screen.html" title="Экран телевизора" tabindex="-1"></iframe>
+      </div>
+
+      <div class="rl-toolbar">
+        <div class="rl-actions">
+          <button type="button" class="btn" id="step"><svg class="rl-ic" aria-hidden="true"><use href="#zl-next"/></svg><span id="step-text"></span></button>
+          <span class="zl-choice" id="choice" role="group" aria-label="Совпадение: решение Мастера" hidden></span>
+          <button type="button" class="btn btn-ghost" id="reset"><svg class="rl-ic" aria-hidden="true"><use href="#zl-again"/></svg>Начать заново</button>
+          <button type="button" class="btn btn-ghost" id="full"><svg class="rl-ic" aria-hidden="true"><use href="#zl-full"/></svg>На весь экран</button>
+        </div>
+      </div>
+
+      <ol class="rl-phases zl-phases" id="phases" aria-label="Ход репетиции">
+        <li data-phase="class"><span class="rl-dot"><span>1</span><svg class="rl-ic" aria-hidden="true" focusable="false"><use href="#rl-done"/></svg></span><span>Классы <b data-tally="class"></b></span></li>
+        <li data-phase="race"><span class="rl-dot"><span>2</span><svg class="rl-ic" aria-hidden="true" focusable="false"><use href="#rl-done"/></svg></span><span>Расы <b data-tally="race"></b></span></li>
+        <li data-phase="room"><span class="rl-dot"><span>3</span><svg class="rl-ic" aria-hidden="true" focusable="false"><use href="#rl-done"/></svg></span><span>Комната <b data-tally="room"></b></span></li>
+        <li data-phase="cards"><span class="rl-dot"><span>4</span><svg class="rl-ic" aria-hidden="true" focusable="false"><use href="#rl-done"/></svg></span><span>Карточки</span></li>
+        <li data-phase="done"><span class="rl-dot"><span>5</span><svg class="rl-ic" aria-hidden="true" focusable="false"><use href="#rl-done"/></svg></span><span>Отряд <b data-tally="done"></b></span></li>
+      </ol>
+      <p id="status" class="rl-status" role="status"></p>
+    </section>
+
+    <section class="rl-roster zl-desk" aria-label="Мастер и игроки">
+      <section class="zl-panel" aria-labelledby="gm-title">
+        <div class="rl-roster-head">
+          <h2 id="gm-title">Мастер</h2>
+          <p class="rl-hint">Те же решения, что на странице нулевой сессии.</p>
+        </div>
+        <div id="gm" class="zl-gm"></div>
+      </section>
+      <section class="zl-panel" aria-labelledby="players-title">
+        <div class="rl-roster-head">
+          <h2 id="players-title">Игроки</h2>
+          <p class="rl-hint">Каждый шаг можно сделать за одного игрока.</p>
+        </div>
+        <div id="players" class="zl-players"></div>
+      </section>
+      <p class="rl-note">Время как на настоящем экране: чаша перемешивается 5 секунд, каждая записка раскрывается за 1,7 секунды, жребий тянется 4 секунды, карточка героя лежит лицом 4 секунды. Пока экран занят, главная кнопка ждёт. Звук включается с первым нажатием.</p>
+    </section>
+  </main>
+</body>
+</html>

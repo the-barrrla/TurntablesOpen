@@ -279,6 +279,7 @@
       root.dataset.key = j.key;
       setOlder(olderOpen && !pageChanged, false);
       fitHeroes();
+      if (window.HeroCards) HeroCards.dress();                       // ячейки, чьи карточки ещё не прилетели (static/hero-cards.js)
       document.dispatchEvent(new CustomEvent('live:refreshed'));     // для плавной смены чисел (static/motion.js)
       if (selected && !selected.isConnected) selectControl(root.querySelector('[data-tv-action="' + selectedAction + '"]') || themeTrigger);
       if (selectedTheme && !themeMenu.hidden) selectControl(themeMenu.querySelector('[data-theme-id="' + selectedTheme + '"]'));
@@ -415,6 +416,10 @@
       cur.key = s.key; cur.v = j.v; cur.seq = s.seq; cur.logMinute = j.log_minute;
       if (window.Break) Break.tv(j.brk || null);       // перерыв: экран у костра (static/break.js)
       if (window.PartyVote && PartyVote.tv(j.vote || null)) changed();       // голосование отряда: столбики (static/vote.js)
+      var zeroUp = !!(window.ZeroTV && ZeroTV.update(j.zero || null));       // нулевая сессия: сцена записок (static/zero-tv.js)
+      if (zeroUp) changed();
+      // карточки героев (static/hero-cards.js) — раньше «Бой!»: бой раскрывает своих участников до заставки
+      if (window.HeroCards && HeroCards.tv(j.cards || null, zeroUp)) changed();
       if (window.FX) {
         if (FX.tableSync) FX.tableSync(waiting, j, seen);
         (j.combat_start || []).forEach(function (c) {

@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{# Нулевая сессия, страница игрока (turntables/zero_flow.py, static/zero-player.js): чистая страница вместо «Кампаний» —
+   плюс «Создать героя», записки с классом и расой, потом герой и его согласование. Меню сайта здесь спрятано. #}
+{% block title %}Нулевая сессия{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('session-zero.css') }}">{% endblock %}
+{% block mainclass %}zero-page{% endblock %}
+{% block content %}
+<div class="zp" id="zp" data-state="{{ url_for('zero_state', cid=c.id) }}" data-slip="{{ url_for('zero_slip', cid=c.id) }}" data-home="{{ url_for('index') }}">
+  <header class="zp-head">
+    <span class="zp-sign" aria-hidden="true">{{ camp_sign(c) or icon('u-combat') }}</span>
+    <p class="zp-eyebrow">Кампания {{ c.number }}</p>
+    <h1 class="zp-title">{{ c.name }}</h1>
+  </header>
+  <div class="zp-stage" id="zp-stage"></div>
+  <p class="zp-live" id="zp-live" role="status" aria-live="polite"></p>
+  <footer class="zp-foot"><a href="{{ url_for('index', site=1) }}">Весь сайт</a></footer>
+</div>
+<script>window.ZERO = {state: {{ state|tojson }}, options: {{ options|tojson }}};</script>
+<script src="{{ asset('zero-player.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,75 @@
+/* Карточки героев: представление отряда и раскрытие героя (static/hero-cards.js на телевизоре, static/hero-reveal.js
+   на планшетах; события — turntables/hero_cards.py). Рубашка одна на все кампании: тонкая решётка, кольца и знак
+   кампании в центре — ни цвета игрока, ни номера места. Размеры — в em от высоты карточки (--hc-h). */
+.fxs.fxs-hc { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; animation: none; cursor: default; }
+.hc-dim { position: absolute; inset: 0; background: color-mix(in srgb, var(--bg) 84%, transparent); opacity: 0; transition: opacity .55s ease; }
+.hc-dim.on { opacity: 1; }
+.hc-stage { position: absolute; inset: 0; display: grid; place-items: center; }
+
+.hc-card { --hc-h: min(66vh, 118vw); grid-area: 1 / 1; position: relative; width: calc(var(--hc-h) * 5 / 7); height: var(--hc-h);
+  font-size: calc(var(--hc-h) / 26); perspective: 60em; will-change: transform, opacity; }
+.hc-card::before { content: ""; position: absolute; inset: -22%; z-index: -1; border-radius: 50%; opacity: 0; pointer-events: none; transition: opacity .9s ease .35s;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent2) 34%, transparent), transparent); }
+.hc-card.is-shown:not(.is-veiled)::before { opacity: 1; }
+.hc-flip { position: absolute; inset: 0; transform-style: preserve-3d; }
+.hc-flip.is-open { transform: rotateY(180deg); }
+.hc-side { position: absolute; inset: 0; overflow: hidden; border-radius: 1.1em; -webkit-backface-visibility: hidden; backface-visibility: hidden;
+  box-shadow: 0 0 0 .07em color-mix(in srgb, var(--accent2) 42%, #000), 0 1.4em 3.2em rgba(0, 0, 0, .6); }
+.hc-b { transform: rotateY(180deg); }
+.hc-rim { position: absolute; inset: .7em; z-index: 2; border-radius: .7em; pointer-events: none;
+  border: .06em solid color-mix(in srgb, var(--accent2) 62%, transparent); box-shadow: inset 0 0 0 .22em transparent, inset 0 0 0 .28em color-mix(in srgb, var(--accent2) 26%, transparent); }
+
+/* ---------- рубашка ---------- */
+.hc-back { position: absolute; inset: 0; display: grid; place-items: center; color: var(--accent2);
+  background: radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 58%),
+    linear-gradient(168deg, color-mix(in srgb, var(--panel) 72%, #000), color-mix(in srgb, var(--bg) 78%, #000)); }
+.hc-back::before { content: ""; position: absolute; inset: 1.25em; border-radius: .45em; opacity: .5;      /* решётка: тонкие косые линии, к центру тают */
+  background: repeating-linear-gradient(45deg, transparent 0 1.05em, color-mix(in srgb, var(--accent2) 46%, transparent) 1.05em 1.11em),
+    repeating-linear-gradient(-45deg, transparent 0 1.05em, color-mix(in srgb, var(--accent2) 46%, transparent) 1.05em 1.11em);
+  -webkit-mask: radial-gradient(circle at 50% 50%, transparent 0 27%, #000 62%); mask: radial-gradient(circle at 50% 50%, transparent 0 27%, #000 62%); }
+.hc-rings { position: relative; grid-area: 1 / 1; width: 62%; aspect-ratio: 1; border-radius: 50%;
+  border: .06em solid color-mix(in srgb, var(--accent2) 70%, transparent);
+  box-shadow: 0 0 0 .5em color-mix(in srgb, var(--bg) 70%, transparent), 0 0 0 .56em color-mix(in srgb, var(--accent2) 36%, transparent),
+    0 0 2.6em color-mix(in srgb, var(--accent) 40%, transparent), inset 0 0 2.2em color-mix(in srgb, var(--accent) 26%, transparent); }
+.hc-sign { position: relative; grid-area: 1 / 1; display: grid; place-items: center; width: 38%; aspect-ratio: 1;
+  filter: drop-shadow(0 0 .5em color-mix(in srgb, var(--accent2) 60%, transparent)); }
+.hc-back .hc-sign > svg { display: block; width: 100%; height: 100%; --sign-w: 30; }
+
+/* ---------- лицо ---------- */
+.hc-face { position: absolute; inset: 0; display: flex; flex-direction: column; color: var(--text);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--panel) 86%, #000), color-mix(in srgb, var(--bg) 86%, #000)); }
+.hc-art { position: relative; flex: 1 1 auto; min-height: 0; margin: 1.15em 1.15em 0; border-radius: .5em; overflow: hidden; display: grid; place-items: center;
+  background: radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--accent) 30%, transparent), transparent 70%), color-mix(in srgb, var(--bg) 82%, #000); }
+.hc-art img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 22%; }
+.hc-art b { font-family: var(--font-head); font-size: 9em; font-weight: 400; line-height: 1; color: var(--accent2); }
+.hc-art::after { content: ""; position: absolute; inset: 0; pointer-events: none;       /* портрет тонет в карточке, а не обрезан рамкой */
+  background: linear-gradient(180deg, transparent 62%, color-mix(in srgb, var(--bg) 78%, #000) 100%); }
+.hc-text { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: .18em; min-height: 6.6em; padding: .5em 1.5em 1.7em;
+  text-align: center; justify-content: center; }
+.hc-name { font-family: var(--font-head); font-size: 2.05em; font-weight: 400; line-height: 1.08; color: var(--accent2); text-wrap: balance; overflow-wrap: anywhere; }
+.hc-name.is-long { font-size: 1.6em; }
+.hc-race { font-family: var(--font-ui); font-size: .98em; line-height: 1.25; color: var(--muted); }
+.hc-cls { font-family: var(--font-ui); font-size: .98em; line-height: 1.25; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
+
+/* неизвестный герой: та же карточка без цвета */
+.hc-unknown .hc-rim { border-color: color-mix(in srgb, var(--muted) 55%, transparent); box-shadow: none; }
+.hc-unknown .hc-art { background: radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--muted) 22%, transparent), transparent 68%), color-mix(in srgb, var(--bg) 86%, #000); }
+.hc-unknown .hc-art b, .hc-unknown .hc-name { color: var(--muted); }
+.hc-unknown .hc-name { letter-spacing: .12em; }
+
+/* ---------- ячейки отряда на телевизоре, пока карточка в пути ---------- */
+.tv-hero.hc-await { visibility: hidden; }                    /* вошедший: место в ряду есть, героя ещё нет */
+.tv-hero.hc-masked { border-style: dashed; }                 /* раскрытый: в ряду всё ещё «?», пока карточка не перевернулась */
+.tv-hero.hc-masked > * { visibility: hidden; }
+.tv-hero.hc-masked::before { content: "?"; position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--font-head); font-size: var(--fs-3xl); color: var(--muted); }
+.tv-hero.hc-pop { animation: hc-pop .7s cubic-bezier(.2, 1.3, .4, 1) both; }
+.tv-hero.hc-fill { animation: hc-fill 2.2s ease both; }      /* серая строка наполняется цветом, портрет и имя проступают */
+.tv-hero.hc-fill > * { animation: hc-rise 1.3s ease .35s both; }
+@keyframes hc-pop { from { transform: scale(.84); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes hc-fill { from { filter: grayscale(1) brightness(.72); } to { filter: none; } }
+@keyframes hc-rise { from { opacity: 0; transform: translateY(.35em); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .hc-dim, .hc-card::before { transition: none; }
+  .tv-hero.hc-pop, .tv-hero.hc-fill, .tv-hero.hc-fill > * { animation: none; }
+}

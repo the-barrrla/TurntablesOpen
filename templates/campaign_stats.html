@@ -13,7 +13,7 @@
 <nav class="st-scope" aria-label="За какое время считать">
   <a class="chip{{ ' active' if sel is none }}" href="{{ url_for('campaign_stats', cid=c.id) }}"{% if sel is none %} aria-current="page"{% endif %}>Вся кампания</a>
   {% for n, s in numbers %}<a class="chip{{ ' active' if sel == n }}" href="{{ url_for('campaign_stats', cid=c.id, session=n) }}"{% if sel == n %} aria-current="page"{% endif %}
-     title="{{ s.title or 'Сессия ' ~ n }}">Сессия {{ n }}</a>{% endfor %}
+     title="{{ s.title or n|ses_name }}">{{ n|ses_name }}</a>{% endfor %}
 </nav>
 {% endif %}
 
@@ -137,7 +137,7 @@
 <ol class="st-story">
   {% for it in story %}
   <li class="st-story-it">
-    <h3>{% if it.n is none %}Вне сессий{% elif it.link and sel is none %}<a href="{{ url_for('campaign_stats', cid=c.id, session=it.n) }}">Сессия {{ it.n }}</a>{% else %}Сессия {{ it.n }}{% endif %}{% if it.title %} · «{{ it.title }}»{% endif %}{% if it.date %} <small class="muted">{{ it.date }}</small>{% endif %}{% if it.running %} <span class="st-tag">идёт</span>{% endif %}</h3>
+    <h3>{% if it.n is none %}Вне сессий{% elif it.link and sel is none %}<a href="{{ url_for('campaign_stats', cid=c.id, session=it.n) }}">{{ it.n|ses_name }}</a>{% else %}{{ it.n|ses_name }}{% endif %}{% if it.title %} · «{{ it.title }}»{% endif %}{% if it.date %} <small class="muted">{{ it.date }}</small>{% endif %}{% if it.running %} <span class="st-tag">идёт</span>{% endif %}</h3>
     <dl class="st-facts">
       {% for k, v in it.facts %}<div><dt>{{ k }}</dt><dd>{{ v }}</dd></div>{% endfor %}
     </dl>

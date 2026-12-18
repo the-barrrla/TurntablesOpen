@@ -15,7 +15,7 @@
   var SCALES = [['s', 'Меньше', 0.95], ['m', 'Обычный', 1], ['l', 'Крупнее', 1.1], ['xl', 'Крупный', 1.25], ['xxl', 'Очень крупный', 1.45]];
   var FONTS = [['serif', 'Книжный'], ['sans', 'Простой'], ['ptserif', 'PT Serif'], ['golostext', 'Golos Text'],
     ['spectral', 'Spectral'], ['comfortaa', 'Comfortaa'], ['montserrat', 'Montserrat'], ['rubik', 'Rubik']];
-  var TABS = [['index.html', 'Анимации'], ['next.html', 'Новые анимации'], ['ritual.html', 'Ритуал сбора'], ['sounds.html', 'Звуки'], ['player-sounds.html', 'Звуки плеера'], ['whats-new.html', 'Что нового']];
+  var TABS = [['index.html', 'Анимации'], ['ritual.html', 'Ритуал сбора'], ['zero.html', 'Нулевая сессия'], ['sounds.html', 'Звуки'], ['player-sounds.html', 'Звуки плеера'], ['whats-new.html', 'Что нового']];
   var ICONS = location.protocol !== 'file:';
 
   function cookie(n) { var m = document.cookie.match(new RegExp('(?:^|; )' + n + '=([^;]*)')); return m ? decodeURIComponent(m[1]) : ''; }

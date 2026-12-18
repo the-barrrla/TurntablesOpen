@@ -38,6 +38,7 @@ COLUMNS = (
     ("ritual_run", "sign", "TEXT DEFAULT ''"),           # знак кампании из библиотеки static/ritual-signs.js; пусто — первый
     ("ritual_run", "intro", "TEXT DEFAULT ''"),          # заставка сбора (INTROS); пусто — созвездие
     ("ritual_run", "room", "TEXT DEFAULT ''"),           # комната ожидания (ROOMS); пусто — знамёна
+    ("ritual_run", "scroll", "TEXT DEFAULT ''"),         # настройка свитков-приглашений (scroll_clean); пусто — обычный свиток
     ("ritual_seat", "gender", "TEXT DEFAULT ''"),        # пол участника, m или f: «готов» или «готова»; пусто — по имени
     ("ritual_sign", "mark", "TEXT DEFAULT ''"),          # рисунок своего знака для сайта (turntables/campaign_sign.py); пусто — ещё не прислан
     ("users", "ritual_names", "TEXT DEFAULT ''"),        # свои имена человека для сбора, по строке на имя; пусто — случайные
@@ -79,6 +80,7 @@ ROOMS = {
     "bards": ("Оркестр бардов", "У каждого игрока свой инструмент: чем дальше, тем полнее музыка и ярче сияние в небе"),
     "inn": ("Таверна в разрезе", "У каждого игрока своя комната: с шагами она обживается, а герой занят тем же, чем игрок"),
     "portraits": ("Мастерская портретов", "Кисть мазок за мазком пишет героя каждого игрока, готовый портрет получает золотую раму"),
+    "masks": ("Маски", "В лунном зале маскарада у каждого своя маска на трости: она собирается по частям, у готового над ней вырастает перо"),
 }
 # Значки плиток выбора: линии 64×64, как значки шагов обучения.
 SCENE_ICONS = {
@@ -130,6 +132,8 @@ SCENE_ICONS = {
            '<path d="M17 35 H26 M17 31 V38 M26 33 V38 M39 38 V31 H46 V38 M20 56 V49 A4 4 0 0 1 28 49 V56 M36 49 H48 M39 49 V56 M45 49 V56"/>',
     "portraits": '<path d="M18 8 H46 V40 H18 Z M12 40 H52 M22 40 L14 58 M42 40 L50 58 M32 40 V54"/>'
                  '<path d="M32 16 A5.5 5.5 0 1 1 31.9 16 M23 36 C24 29 28 28 32 28 C36 28 40 29 41 36"/>',
+    "masks": '<path d="M8 22 C16 15 26 17 32 22 C38 17 48 15 56 22 C57 34 49 42 40 39 C37 38 35 34 32 34 C29 34 27 38 24 39 C15 42 7 34 8 22 Z"/>'
+             '<path d="M15 27 Q20 22 26 27 Q20 31 15 27 Z"/><path d="M38 27 Q44 22 49 27 Q44 31 38 27 Z"/><path d="M46 39 L50 58"/>',
 }
 # Фразы планшета про звёзды (их номера в PHRASES) у другой заставки заменяются её собственными — по порядку.
 STAR_PHRASES = (0, 1, 2, 6, 13, 17)
@@ -228,6 +232,7 @@ READY_TEXT = {
     "bards": "Ваша партия готова. Ждём остальных…",
     "inn": "Ваш герой спустился в общий зал. Ждём остальных…",
     "portraits": "Ваш портрет готов. Ждём остальных…",
+    "masks": "Ваша маска готова. Ждём остальных…",
 }
 
 
@@ -344,6 +349,76 @@ def drawn_signs(db, only=None):
     # marked — сайт уже знает рисунок знака; без него страница с библиотекой знаков пришлёт его сама
     return [{"id": f"u{row['id']}", "name": row["name"], "strokes": json.loads(row["strokes"]), "marked": bool(row["mark"])}
             for row in db.execute("SELECT * FROM ritual_sign ORDER BY id")]
+
+
+# Настройка свитков-приглашений: панель «Настроить свиток» на странице свитков (static/ritual-scroll-editor.js).
+# Тексты — {"on": показывать ли, "text": свой текст или None — тогда текст заставки или обычный}. Рисунок: part — кусочек
+# знака по заставке, sign — знак кампании целиком, none — без рисунка. Свои надписи (boxes) стоят где угодно на свитке:
+# x, y — левый верхний угол, w — ширина, всё в процентах свитка, size — кегль в пунктах; seat — место (uid), если надпись
+# только на его свитке. Пустая настройка — свиток как был.
+SCROLL_TEXTS = {"title": 60, "lead": 240, "caption": 60, "foot": 240}
+SCROLL_SHOW = ("creds", "qr", "addr", "number")
+SCROLL_PICTURES = ("part", "sign", "none")
+SCROLL_BOXES = 24
+SCROLL_RAW = 65536
+
+
+def _scroll_number(value, default, low, high):
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or value != value:
+        return default
+    return round(max(low, min(high, float(value))), 2)
+
+
+def scroll_clean(data, seats=()):
+    """Настройка свитков из браузера: только известные поля, длины обрезаны, числа в пределах. seats — места этого сбора;
+    надпись чужого или удалённого места выбрасывается, а не становится общей: личное не должно попасть на чужой свиток."""
+    data = data if isinstance(data, dict) else {}
+    out = {}
+    for key, limit in SCROLL_TEXTS.items():
+        item = data.get(key) if isinstance(data.get(key), dict) else {}
+        text = item.get("text")
+        out[key] = {"on": item.get("on") is not False, "text": " ".join(text.split())[:limit] if isinstance(text, str) else None}
+    for key in SCROLL_SHOW:
+        out[key] = data.get(key) is not False
+    out["picture"] = data.get("picture") if data.get("picture") in SCROLL_PICTURES else "part"
+    boxes, ids, seats = [], set(), {int(s) for s in seats}
+    for box in data.get("boxes") if isinstance(data.get("boxes"), list) else []:
+        if not isinstance(box, dict) or len(boxes) >= SCROLL_BOXES:
+            continue
+        seat = box.get("seat")
+        if seat is not None and (isinstance(seat, bool) or not isinstance(seat, int) or seat not in seats):
+            continue
+        bid = box.get("id") if isinstance(box.get("id"), str) and re.fullmatch(r"[a-z0-9]{1,12}", box["id"]) else ""
+        while not bid or bid in ids:
+            bid = secrets.token_hex(4)
+        ids.add(bid)
+        text = box.get("text") if isinstance(box.get("text"), str) else ""
+        x = _scroll_number(box.get("x"), 10, 0, 95)
+        boxes.append({
+            "id": bid,
+            "text": "\n".join(" ".join(line.split()) for line in text.replace("\r", "").split("\n")[:12])[:600],
+            "x": x, "y": _scroll_number(box.get("y"), 10, 0, 95), "w": _scroll_number(box.get("w"), 40, 5, 100 - x),
+            "size": _scroll_number(box.get("size"), 12, 6, 40),
+            "align": box.get("align") if box.get("align") in ("left", "center", "right") else "left",
+            "bold": box.get("bold") is True, "italic": box.get("italic") is True, "seat": seat,
+        })
+    out["boxes"] = boxes
+    return out
+
+
+def scroll_read(text, seats=()):
+    """Сохранённая настройка свитков сбора (ritual_run.scroll) — всегда полная, с обычными значениями там, где пусто."""
+    try:
+        data = json.loads(text or "{}")
+    except ValueError:
+        data = {}
+    return scroll_clean(data, seats)
+
+
+def scroll_carry(db):
+    """Заготовка свитков для нового сбора — настройка прошлого сбора без надписей его мест (у нового места другие)."""
+    row = db.execute("SELECT scroll FROM ritual_run WHERE scroll!='' ORDER BY id DESC LIMIT 1").fetchone()
+    return json.dumps(scroll_read(row["scroll"]), ensure_ascii=False) if row else ""
 
 
 def typed(password):
@@ -598,6 +673,7 @@ def install(a):
             )
         a.tv_screen_set(campaign_id=r["cid"], page="party", arg="", scroll=0)
         db().execute("UPDATE ritual_run SET phase='done' WHERE id=?", (r["id"],))
+        a.zero_after_ritual(r["cid"])       # кампания с прологом: после сбора игроков ждут записки (turntables/zero_flow.py)
 
     def arrive(r, s):
         used = {p["phrase"] for p in seats(r) if p["joined"]}
@@ -727,9 +803,10 @@ def install(a):
                 rid = (
                     db()
                     .execute(
-                        "INSERT INTO ritual_run(cid,phase,rehearsal,sign,intro,room) VALUES (?,'draft',?,?,?,?)",
+                        "INSERT INTO ritual_run(cid,phase,rehearsal,sign,intro,room,scroll) VALUES (?,'draft',?,?,?,?,?)",
                         (cid, int("rehearsal" in request.form), sign_id(request.form.get("sign")),
-                         scene_id(request.form.get("intro"), INTROS), scene_id(request.form.get("room"), ROOMS)),
+                         scene_id(request.form.get("intro"), INTROS), scene_id(request.form.get("room"), ROOMS),
+                         scroll_carry(db())),      # свитки — как настроены в прошлый раз
                     )
                     .lastrowid
                 )
@@ -753,6 +830,20 @@ def install(a):
                     )
             elif not r or request.form.get("rid", type=int) != r["id"]:
                 abort(409)
+            elif act == "scroll":
+                # настройка свитков сохраняется сразу после правки на странице свитков: ответ — сама настройка, без перехода
+                raw = request.form.get("scroll", "")
+                try:
+                    data = json.loads(raw) if len(raw) <= SCROLL_RAW else None
+                except ValueError:
+                    data = None
+                if not isinstance(data, dict):
+                    db().rollback()
+                    return {"error": "Настройка свитка не сохранена: её не удалось прочитать."}, 400
+                made = scroll_clean(data, [p["uid"] for p in seats(r)])
+                db().execute("UPDATE ritual_run SET scroll=? WHERE id=?", (json.dumps(made, ensure_ascii=False), r["id"]))
+                db().commit()
+                return {"ok": True, "scroll": made}
             elif act == "start" and r["phase"] == "draft":
                 rows = seats(r)
                 names = [
@@ -938,12 +1029,14 @@ def install(a):
         nonces = {row["uid"]: row["nonce"] for row in db().execute(
             "SELECT i.* FROM ritual_invite i JOIN ritual_seat s ON s.uid=i.uid WHERE s.rid=?", (r["id"],))}
         cards = []
-        for i, s in enumerate(seats(r)):
+        rows = seats(r)
+        for i, s in enumerate(rows):
             link = f"{base}/login?u={s['alias']}"
-            cards.append({"n": i + 1, "alias": s["alias"], "name": s["name"], "link": link, "qr": qr.svg(link),
+            cards.append({"n": i + 1, "uid": s["uid"], "alias": s["alias"], "name": s["name"], "link": link, "qr": qr.svg(link),
                           "password": invite_password(nonces[s["uid"]]) if s["uid"] in nonces else ""})
         return render_template("ritual_invites.html", r=r, cards=cards, base=base, sign_def=drawn_signs(db(), r["sign"]),
-                               intro=r["intro"] or next(iter(INTROS)))
+                               intro=r["intro"] or next(iter(INTROS)),
+                               scroll=scroll_read(r["scroll"], [s["uid"] for s in rows]))
 
     @app.route("/ritual", methods=["GET", "POST"])
     @a.login_required

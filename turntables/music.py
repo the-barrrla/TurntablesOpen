@@ -56,6 +56,8 @@ CREATE TABLE IF NOT EXISTS music_state (       -- что звучит сейча
 );
 """
 FILE_MAX_BYTES = 150 * 1024 * 1024
+HOLD_TTL = 8          # секунд без вестей с экрана — считаем, что материал со звуком доиграл
+HOLD_TAIL = 6         # столько секунд после конца состояние ещё несёт «звук смолк»: музыка возвращается плавно
 EXT = {"mp3", "ogg", "oga", "m4a", "wav", "flac", "opus", "aac", "webm"}
 KINDS = {"music": "Музыка", "ambient": "Фон", "sfx": "Разовые звуки"}
 ICONS = [("u-potion", "Таверна"), ("u-home", "Город"), ("u-compass", "Дорога"), ("u-leaf", "Лес"), ("u-torch", "Подземелье"),
@@ -115,7 +117,7 @@ def install(a):
     PACK_FILE = os.path.join(a.BASE_DIR, "static", *PACK_DIR.split("/"), "pack.json")
     synced = set()
     seen = {}                       # когда телевизор последний раз спрашивал звук (/tv/state раз в 1,5 с): открыт ли он
-    a.TV_OPEN_ENDPOINTS.update({"music_file", "music_track_meta", "music_state"})
+    a.TV_OPEN_ENDPOINTS.update({"music_file", "music_track_meta", "music_state", "music_hold"})
 
     # ---------------- данные ----------------
     def seed(db):
@@ -300,6 +302,18 @@ def install(a):
     def gain(r):
         return round(max(0, min(GAIN_MAX, r["gain"])) / 100, 2)
 
+    def hold_state(t):
+        """У материала Мастера на экране идёт свой звук (видео, запись): музыка отходит на задний план на всех устройствах.
+        Экран подтверждает это каждые несколько секунд (/music/hold); замолчал — музыка возвращается сама."""
+        h = seen.get("hold")
+        if not h:
+            return None
+        if not h["end"] and t - h["beat"] >= HOLD_TTL:
+            h["end"] = h["beat"] + HOLD_TTL
+        if not h["end"]:
+            return {"on": True, "at": round(h["at"], 3)}
+        return {"on": False, "at": round(h["end"], 3)} if t - h["end"] < HOLD_TAIL else None
+
     def payload(role, st=None, lib=None, tr=None):
         """Для экрана: role — gm (Мастер: пульт и окно плеера), tv, pl (игроки)."""
         if st is None:
@@ -310,6 +324,9 @@ def install(a):
             seen["tv"] = t
         on = st["out"]["gm" if role == "gm" else role]
         out = {"now": round(t, 3), "on": bool(on), "vol": st["vol"], "sfx_vol": st["sfx_vol"], "duck": st["duck"]}
+        held = hold_state(t)
+        if held:
+            out["hold"] = held
         tid = C.current_track(st, t)
         if st["nowline"] and st["cur"] and tid in tr:
             out["line"] = {"title": tr[tid]["name"], "artist": tr[tid]["artist"]}
@@ -624,6 +641,22 @@ def install(a):
                 pass
         change()                 # играющий трек уйдёт, плейлист продолжится со следующего
         return done(f"«{r['name']}» удалён.")
+
+    @app.route("/music/hold", methods=["POST"])
+    @a.login_required
+    def music_hold():
+        """Экран сообщает: у материала пошёл звук (on=1, повторяет, пока он идёт) или он смолк (on=0)."""
+        if not (a.current_user()["is_admin"] or a.is_spectator()):
+            abort(403)
+        t, h = time.time(), seen.get("hold")
+        if request.form.get("on") == "1":
+            if h and not h["end"] and t - h["beat"] < HOLD_TTL:
+                h["beat"] = t
+            else:
+                seen["hold"] = {"at": t, "beat": t, "end": 0}
+        elif h and not h["end"]:
+            h["end"] = t
+        return {"ok": True}
 
     @app.route("/music/track/<int:tid>/meta", methods=["POST"])
     @a.login_required

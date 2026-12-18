@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ 'Кампания: ' ~ c.name if c else 'Новая кампания' }}{% endblock %}
-{% block head_extra %}<link rel="stylesheet" href="{{ asset('ritual-sign-editor.css') }}"><link rel="stylesheet" href="{{ asset('ritual-sign-picker.css') }}">{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('ritual-sign-editor.css') }}"><link rel="stylesheet" href="{{ asset('ritual-sign-picker.css') }}"><link rel="stylesheet" href="{{ asset('session-zero.css') }}">{% endblock %}
 {% from "_sign_picker.html" import sign_picker, sign_picker_scripts %}
 {% macro feat_tile(lv, name, hint) %}
   <label class="fl" data-lv="{{ lv }}">
@@ -30,7 +30,7 @@
     <h1>{{ c.name if c else 'Новая кампания' }}</h1>
   </header>
 
-  <nav class="cs-toc" aria-label="Разделы настроек"><a href="#main-rules">Основное</a><a href="#sign-rules">Знак</a><a href="#create-rules">Герои</a><a href="#feat-rules">Черты</a><a href="#tce-rules">Tasha</a><a href="#spell-rules">Заклинания</a><a href="#weight-rules">Вес</a><a href="#vis-rules">Бой</a><a href="#vtt-rules">Поле</a><a href="#rulings-rules">«Не по правилам»</a></nav>
+  <nav class="cs-toc" aria-label="Разделы настроек"><a href="#main-rules">Основное</a><a href="#sign-rules">Знак</a><a href="#create-rules">Герои</a><a href="#zero-rules">Пролог</a><a href="#feat-rules">Черты</a><a href="#tce-rules">Tasha</a><a href="#spell-rules">Заклинания</a><a href="#weight-rules">Вес</a><a href="#vis-rules">Бой</a><a href="#vtt-rules">Поле</a><a href="#rulings-rules">«Не по правилам»</a></nav>
 
   <section class="cs-card" id="main-rules">
     <h2>Основное</h2>
@@ -81,6 +81,44 @@
       {{ opt('radio', 'hp_mode', 'roll', rules.hp_mode == 'roll', 'Только бросок', 'Игрок бросает кость хитов и вписывает результат.') }}
       {{ opt('radio', 'hp_mode', 'avg', rules.hp_mode == 'avg', 'Только среднее', 'Кость хитов не бросают, прибавка равна среднему значению.') }}
     </div>
+  </section>
+
+  {# нулевая сессия: пролог, записки, загадка, комната создания героев #}
+  {% set zs = zero_settings(c) %}{% set zposted = request.form.get('zero_form') %}
+  {% set z_prologue = request.form.get('zero_prologue') if zposted else (zs.prologue if c else true) %}
+  {% set z_class = (request.form.get('zero_class') != 'diff') if zposted else zs.class_repeat %}
+  {% set z_race = (request.form.get('zero_race') != 'diff') if zposted else zs.race_repeat %}
+  {% set z_mystery = (request.form.get('zero_heroes') == 'mystery') if zposted else zs.mystery %}
+  {% set z_room = request.form.get('zero_room') if zposted else zs.room %}
+  <section class="cs-card" id="zero-rules">
+    <input type="hidden" name="zero_form" value="1">
+    <h2>Нулевая сессия</h2>
+    <p class="muted small">Знакомство отряда до первой главы: игроки тайно выбирают классы и расы записками, потом создают героев, а телевизор показывает, как идёт дело. Правила записок можно менять, пока записки не раскрыты.</p>
+    {{ sw('zero_prologue', z_prologue, 'Начать с пролога', 'Первая сессия получит номер 0 и будет называться «Пролог»: на заставке, в конце сессии и в списках. После ритуала сбора игроки сразу попадут к запискам. Без ритуала записки откроются, когда вы начнёте пролог.') }}
+    <h3 class="cs-sub">Классы в отряде</h3>
+    <div class="cs-seg">
+      {{ opt('radio', 'zero_class', 'any', z_class, 'Могут повторяться', 'Два воина — значит, два воина. Записки вы всё равно принимаете сами.') }}
+      {{ opt('radio', 'zero_class', 'diff', not z_class, 'Только разные', 'Совпавшие записки загорятся красным, и решать будете вы: перебросить весь круг, бросить жребий или принять как есть.') }}
+    </div>
+    <h3 class="cs-sub">Расы в отряде</h3>
+    <div class="cs-seg">
+      {{ opt('radio', 'zero_race', 'any', z_race, 'Могут повторяться', 'Отряд из одних дварфов тоже отряд.') }}
+      {{ opt('radio', 'zero_race', 'diff', not z_race, 'Только разные', 'Совпадение считается по основной расе: лесной и высший эльф — оба эльфы.') }}
+    </div>
+    <h3 class="cs-sub">Новые герои</h3>
+    <div class="cs-seg">
+      {{ opt('radio', 'zero_heroes', 'open', not z_mystery, 'Открыты', 'Согласованного героя сразу видят все: в «Отряде», на телевизоре и на карточке, которая вылетает к столу.') }}
+      {{ opt('radio', 'zero_heroes', 'mystery', z_mystery, 'Загадка', 'Пока вы не раскроете героя, остальные игроки видят вместо него «?»: ни портрета, ни имени, ни расы, ни класса. Раскрыть можно когда захотите, в любой главе — кнопкой «Показать столу» у героя в «Отряде» и на пульте телевизора. Герой, который вступил в бой, раскрывается сам. Правило действует на всех новых героев кампании.') }}
+    </div>
+    <h3 class="cs-sub">Комната создания героев на телевизоре</h3>
+    <p class="muted small">Пока игроки собирают героев, телевизор показывает комнату. У каждого в ней своё место, и оно меняется с каждым этапом: происхождение, призвание, способности, магия и снаряжение, личность, «ждёт Мастера». Комнат с фигурками людей здесь нет: фигурка не совпала бы с расой героя.</p>
+    <div class="zr-rooms">
+      {% for it in zero_rooms() %}<label class="zr-room"><input type="radio" name="zero_room" value="{{ it.id }}" {{ 'checked' if it.id == z_room }}>
+        <span class="zr-shot"><img src="{{ url_for('animation_lab', name='ritual-previews/room-' ~ it.id ~ '.webp') }}" alt="" width="480" height="270" loading="lazy" decoding="async"></span>
+        <span class="zr-name">{{ it.name }}</span><small>{{ it.note }}</small></label>{% endfor %}
+    </div>
+    <p class="muted small"><a href="{{ url_for('animation_lab', name='ritual.html') }}" target="_blank" rel="noopener">Посмотреть комнаты в движении</a> — в лаборатории, вкладка «Ритуал сбора».</p>
+    <p class="muted small"><a href="{{ url_for('animation_lab', name='zero.html') }}" target="_blank" rel="noopener">Репетиция нулевой сессии</a> — там же, вкладка «Нулевая сессия»: записки, совпадения, комната, карточки и раскрытие на вымышленных игроках.</p>
   </section>
 
   <section class="cs-card" id="feat-rules">

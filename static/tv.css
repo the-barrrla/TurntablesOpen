@@ -56,6 +56,9 @@ html.tv-html { font-size: calc(var(--tvz, 1) * clamp(13px, min(1.2vw, 2.15vh), 4
 .tv-hero.down { border-color: var(--red); }
 .tv-hero.status-dead, .tv-hero.status-missing { opacity: .55; filter: grayscale(.7); }
 .tv-hero.companion { padding: .45rem .7rem; }
+.tv-hero.tv-veiled { border-style: dashed; }       /* загадка: герой в отряде, но столу ещё не показан — серая строка с «?» */
+.tv-hero.tv-veiled .tv-hero-name, .tv-hero.tv-veiled .tv-avatar { color: var(--muted); }
+.tv-hero.tv-veiled .tv-avatar { background: color-mix(in srgb, var(--muted) 14%, transparent); }
 /* «Уклонение» (1.5): щит у портрета героя и у мини-портрета в порядке ходов */
 .tv-av-wrap, .tv-mini-wrap { position: relative; flex: 0 0 auto; display: block; }
 .tv-mini-wrap { width: 2.6rem; height: 2.6rem; }

@@ -32,14 +32,14 @@
 <div class="lp-sessions">
   <div class="seg lp-seg" role="group" aria-label="Сессия">
     <a href="{{ lurl(session='all') }}" aria-pressed="{{ 'true' if sel == 'all' else 'false' }}">Весь лог</a>
-    {% for n in recent %}<a href="{{ lurl(session=n) }}" aria-pressed="{{ 'true' if sel == n|string else 'false' }}">Сессия {{ n }}</a>{% endfor %}
+    {% for n in recent %}<a href="{{ lurl(session=n) }}" aria-pressed="{{ 'true' if sel == n|string else 'false' }}">{{ n|ses_name }}</a>{% endfor %}
   </div>
   {% if older or numbers %}
   {% set older_sel = sel == 'none' or (sel.isdigit() and sel|int in older) %}
   <details class="menu lp-older">
     <summary class="lp-older-btn{{ ' on' if older_sel }}"><span class="muted">Ещё</span> {% if older_sel %}{{ 'Вне сессий' if sel == 'none' else 'Сессия ' ~ sel }}{% else %}{{ older|length }} {{ older|length|plural('сессия', 'сессии', 'сессий') }}{% endif %}<span class="camp-chev" aria-hidden="true"></span></summary>
     <div class="dropdown camp-list">
-      {% for n in older %}<a href="{{ lurl(session=n) }}"{% if sel == n|string %} aria-current="page"{% endif %}><span>Сессия {{ n }}</span>{% if sel == n|string %}<span class="camp-check">✓</span>{% endif %}</a>{% endfor %}
+      {% for n in older %}<a href="{{ lurl(session=n) }}"{% if sel == n|string %} aria-current="page"{% endif %}><span>{{ n|ses_name }}</span>{% if sel == n|string %}<span class="camp-check">✓</span>{% endif %}</a>{% endfor %}
       <a href="{{ lurl(session='none') }}"{% if sel == 'none' %} aria-current="page"{% endif %}><span>Вне сессий</span>{% if sel == 'none' %}<span class="camp-check">✓</span>{% endif %}</a>
     </div>
   </details>
@@ -80,7 +80,7 @@
 {% if rows %}
 <ol class="log-full lp-feed" data-log-feed>
   {% for e in rows %}
-  {% if loop.first or e.ts[:10] != loop.previtem.ts[:10] %}<li class="log-date">{{ (e.ts|human_dt).split(' в ')[0]|capitalize }}{% if sel == 'all' and e.session_number is not none %} <span class="log-ses">Сессия {{ e.session_number }}</span>{% endif %}</li>{% endif %}
+  {% if loop.first or e.ts[:10] != loop.previtem.ts[:10] %}<li class="log-date">{{ (e.ts|human_dt).split(' в ')[0]|capitalize }}{% if sel == 'all' and e.session_number is not none %} <span class="log-ses">{{ e.session_number|ses_name }}</span>{% endif %}</li>{% endif %}
   {% set ki = KIND_ICON.get(e.kind, ('u-scroll', 'muted')) %}
   {% set lr = e.text|log_rich(e.kind) %}
   <li id="e{{ e.id }}" class="lp-ev log-{{ e.kind }}{{ ' undone' if e.undone }}{{ ' inserted' if e.inserted }}{{ ' gm-only' if e.gm_only }}" data-kind="{{ e.kind }}"{{ ' hidden' if e.id not in shown }}>

@@ -29,7 +29,7 @@
 {% macro session_select(sessions, value) -%}
 <label>Раздел сессии
   <select name="session_number">
-    {% for n in sessions %}<option value="{{ n }}" {{ 'selected' if value == n }}>Сессия {{ n }}</option>{% endfor %}
+    {% for n in sessions %}<option value="{{ n }}" {{ 'selected' if value == n }}>{{ n|ses_name }}</option>{% endfor %}
     <option value="" {{ 'selected' if value is none }}>без сессии</option>
   </select></label>
 {%- endmacro %}
@@ -41,7 +41,7 @@
   {% for it in items %}
   <li class="ho-item kind-{{ it.kind }}">
     <span class="ho-ic">{{ icon(it.icon) }}</span>
-    <span class="ho-main"><b>{{ it.title }}</b><br><span class="muted small">{{ it.kind_name }}{% if it.session is not none %} · сессия {{ it.session }}{% endif %}</span></span>
+    <span class="ho-main"><b>{{ it.title }}</b><br><span class="muted small">{{ it.kind_name }}{% if it.session is not none %} · {{ it.session|ses_name('nom', true) }}{% endif %}</span></span>
     <span class="ho-act">
       {% if it.state.can %}
         <button type="button" class="btn btn-small" data-ho-view="{{ url_for('handout_view', hid=it.id) }}">▶ Посмотреть{% if it.state.seconds %} ({{ it.state.seconds }} с){% endif %}</button>

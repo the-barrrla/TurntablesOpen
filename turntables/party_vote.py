@@ -110,11 +110,14 @@ def install(a):
 
     def voters(cid):
         """Игроки кампании: {id игрока: имена его живых героев}. От них ждём голоса."""
-        out = {}
-        for ch in a.load_characters("c.campaign_id = ? AND c.status = 'alive'", (cid,)):
+        out, nick = {}, {}
+        for ch in a.load_characters("c.campaign_id = ? AND c.status = 'alive'", (cid,), everyone=True):
             if ch["owner_id"]:
-                out.setdefault(ch["owner_id"], []).append(ch["name"])
-        return {uid: " и ".join(names) for uid, names in out.items()}
+                nick[ch["owner_id"]] = ch["owner"]
+                names = out.setdefault(ch["owner_id"], [])
+                if not ch["veiled"]:       # тайный герой (загадка) голос не подписывает: имена видят все и они идут в лог
+                    names.append(ch["name"])
+        return {uid: " и ".join(names) or nick[uid] or "игрок" for uid, names in out.items()}
 
     def may_vote(cid, uid):
         """Голосует игрок кампании: у него здесь герой или он приглашён в кампанию."""

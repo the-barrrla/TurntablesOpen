@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import add_card, avatar, npc_avatar, dv_badge, cond_chips, val, npc_input, fx_attrs with context %}
+{% from "_macros.html" import add_card, avatar, npc_avatar, dv_badge, cond_chips, val, npc_input, fx_attrs, silhouette with context %}
 {% from "_checks.html" import chk_compact %}
 {% from "_sign_picker.html" import sign_picker, sign_picker_scripts %}
 {% import "_handouts.html" as ho with context %}
@@ -101,15 +101,20 @@
   </div>
   <div class="party-session">
     {% if not is_admin %}<span class="session-badge {{ 'running' if ses else 'stopped' }}">
-      {% if ses %}<span class="dot"></span> Сессия {{ ses.number }} · идёт с {{ ses.started_at[11:16] }}
-      {% elif last %}Сессия {{ last.number }} · завершена
+      {% if ses %}<span class="dot"></span> {{ ses.number|ses_name }} · идёт с {{ ses.started_at[11:16] }}
+      {% elif last %}{{ last.number|ses_name }} · {{ 'завершён' if last.number == 0 else 'завершена' }}
       {% else %}Сессий ещё не было{% endif %}
     </span>{% endif %}
+    {# нулевая сессия (turntables/zero_flow.py): кнопка на виду, пока она идёт или ждёт начала у кампании с прологом #}
+    {% if is_admin %}{% set zph = zero_phase(c.id) %}{% if (zph and zph != 'done') or (not zph and zero_settings(c).prologue and not last and not ses) %}
+    <a class="btn btn-small {{ '' if zph else 'btn-ghost' }}" href="{{ url_for('zero_page', cid=c.id) }}"
+       data-tip="Нулевая сессия|записки с классами и расами, создание героев">{{ icon('u-scroll') }} Нулевая сессия</a>{% endif %}{% endif %}
     {% if is_admin %}<button type="button" class="btn btn-small btn-ghost gms-open" data-gms-toggle aria-controls="gm-screen" aria-expanded="false"
       data-tip="Ширма|шпаргалки правил и термины, не уходя со страницы">{{ icon('u-book') }} Ширма</button>
     <details class="menu party-more">
       <summary class="icon-btn party-more-btn" aria-label="Ещё" title="Ещё">⋯</summary>
-      <div class="dropdown"><button type="button" class="linkbtn" data-dialog="party-description">{{ icon('u-edit') }} {{ 'Изменить описание' if c.party_description else 'Добавить описание отряда' }}</button></div>
+      <div class="dropdown"><button type="button" class="linkbtn" data-dialog="party-description">{{ icon('u-edit') }} {{ 'Изменить описание' if c.party_description else 'Добавить описание отряда' }}</button>
+        <a href="{{ url_for('zero_page', cid=c.id) }}">{{ icon('u-scroll') }} Нулевая сессия</a></div>
     </details>{% endif %}
   </div>
 </div>
@@ -155,14 +160,14 @@
   <div class="party-command-head">
     <span class="party-eyebrow">{{ icon('u-dice') }} За ширмой Мастера</span>
     <span class="gm-session{{ ' live' if ses }}"{% if not ses %} data-tip="У игроков всё заморожено|ваши правки попадут в лог как «вне сессии»"{% endif %}>
-      {%- if ses %}<span class="dot" aria-hidden="true"></span>Идёт сессия {{ ses.number }} · с {{ ses.started_at[11:16] }}
+      {%- if ses %}<span class="dot" aria-hidden="true"></span>Идёт {{ ses.number|ses_name('nom', true) }} · с {{ ses.started_at[11:16] }}
       {%- else %}{{ icon('u-frozen') }}{{ 'Сессия ' ~ last.number ~ ' завершена' if last else 'Сессий ещё не было' }}{% endif -%}
     </span>
     <div class="gm-row">
     {% if ses %}
-    <button type="button" class="btn btn-danger" data-dialog="stop-dialog">■ Завершить сессию {{ ses.number }}</button>
+    <button type="button" class="btn btn-danger" data-dialog="stop-dialog">■ Завершить {{ ses.number|ses_name('acc', true) }}</button>
     {% else %}
-    {% set prepd0 = session_prepared(c.id) %}<button type="button" class="btn gm-start" data-dialog="ses-dialog">▶ Начать сессию {{ prepd0.row.number if prepd0 else next_number }}</button>
+    {% set prepd0 = session_prepared(c.id) %}<button type="button" class="btn gm-start" data-dialog="ses-dialog">▶ Начать {{ (prepd0.row.number if prepd0 else next_number)|ses_name('acc', true) }}</button>
     <a class="btn btn-ghost" href="{{ prepd0.url if prepd0 else url_for('session_prep_next', cid=c.id) }}">{{ icon('u-scroll') }} Подготовка</a>
     {% endif %}
     {{ undo_redo(undo, redo) }}
@@ -307,7 +312,7 @@
         <span class="muted small" data-chapter-state role="status"></span></p>
       {% if prepd %}
       <div class="ses-prep">
-        <p>Подготовлена: <b>сессия {{ prepd.row.number }}{% if prepd.row.title %} «{{ prepd.row.title }}»{% endif %}</b>{% if not prepd.prep.ready %} <span class="muted">(черновик)</span>{% endif %}.
+        <p>Подготовлена: <b>{{ prepd.row.number|ses_name('nom', true) }}{% if prepd.row.title %} «{{ prepd.row.title }}»{% endif %}</b>{% if not prepd.prep.ready %} <span class="muted">(черновик)</span>{% endif %}.
           {% if prepd.steps %}Вступление: {{ prepd.steps|map(attribute='type')|map('replace', 'splash', 'заставка')|map('replace', 'highlight', 'хайлайт')|map('replace', 'song', 'песня')|join(' → ') }}, {{ (prepd.total // 60)|int }}:{{ '%02d'|format((prepd.total % 60)|int) }}.{% else %}Вступления нет, будет обычная заставка.{% endif %}
           <a href="{{ prepd.url }}">Изменить</a></p>
         {% if prepd.steps %}<label class="switch sw-line"><input type="checkbox" name="no_intro" value="1"><span class="slider"></span> Начать без вступления</label>{% endif %}
@@ -368,6 +373,9 @@
     </div>
     
   </div>
+  {% if hero.veiled and hero.approval == 'approved' and not is_admin %}
+  <p class="frozen-note veil-note">{{ icon('u-lock') }} Ваш герой — тайна для остальных игроков: на его месте у них «?». Раскроет его Мастер или первый бой.</p>
+  {% endif %}
   {% if hero.id in levelups %}
   <p class="flash flash-ok">{{ icon('u-levelup') }} Мастер повысил ваш уровень. <a class="btn btn-small" href="{{ url_for('levelup', lid=levelups[hero.id].id) }}">Открыть повышение уровня</a></p>
   {% endif %}
@@ -407,16 +415,24 @@
 <div class="party-roster">
 <section class="party-section" id="members" data-tab="Отряд и сцена" data-tab-icon="u-shield">
   <div class="section-head party-section-title">
-    <h2>Члены отряда</h2><span class="party-count">{{ members|length }}</span>{{ help_q('members') }}
+    <h2>Члены отряда</h2><span class="party-count">{{ members|length + mystery|length }}</span>{{ help_q('members') }}
   </div>
+  {% set hidden_ids = hero_hidden(c.id)|map(attribute='id')|list %}{# загадка: кого стол ещё не знает — только у Мастера #}
   <div class="member-tiles">
     {% for ch in members %}
       {{ member_tile('m-pc-' ~ ch.id, tvs[ch.id], avatar(ch, 'mini-avatar'), ch.name,
-                     (ch.class_name if ch.class_name else ch.race_name) ~ ' · ' ~ (ch.owner or '—'), ch.status, ch.calc.level, ch.approval, ch.status_name,
+                     (ch.class_name if ch.class_name else ch.race_name) ~ ' · ' ~ (ch.owner or '—') ~ (' · тайна' if ch.id in hidden_ids), ch.status, ch.calc.level, ch.approval, ch.status_name,
                      rulings_pending_chars().get(ch.id, 0)) }}
     {% endfor %}
+    {# загадка (turntables/hero_veil.py): герой в отряде, но столу его ещё не показали — ни имени, ни игрока #}
+    {% for q in mystery %}
+    <div class="member-tile mystery" data-veil="{{ q.key }}">
+      <span class="party-portrait">{{ silhouette('mini-avatar') }}</span>
+      <span class="mt-body"><b class="mt-name">Неизвестный герой</b><span class="mt-sub">Мастер ещё не показал его столу</span></span>
+    </div>
+    {% endfor %}
     {% if is_admin and can_add %}<a class="member-tile add" href="{{ url_for('character_edit', campaign=c.id) }}"><span class="plus">+</span> Персонаж</a>{% endif %}
-    {% if not members and not companions %}<p class="empty-state">{{ icon('u-shield') }} <span>{{ 'Кроме вашего героя, в отряде пока никого.' if hero else 'В отряде пока никого.' }} Героев создают игроки, когда Мастер добавит их в кампанию{{ ' в «Участниках». НПС-спутника можно перевести сюда переключателем «в отряде»' if is_admin }}.</span></p>{% endif %}
+    {% if not members and not companions and not mystery %}<p class="empty-state">{{ icon('u-shield') }} <span>{{ 'Кроме вашего героя, в отряде пока никого.' if hero else 'В отряде пока никого.' }} Героев создают игроки, когда Мастер добавит их в кампанию{{ ' в «Участниках». НПС-спутника можно перевести сюда переключателем «в отряде»' if is_admin }}.</span></p>{% endif %}
   </div>
   {% if companions %}
   <h3 class="trk-label member-sub">НПС-спутники</h3>
@@ -434,12 +450,16 @@
         {% set lw = ((ch.name or '?').split() or ['?'])|map('length')|max %}<h2 id="m-pc-{{ ch.id }}-t"{% if ch.name|length > 12 or lw > 10 %} class="{{ 'nm-long' if ch.name|length > 12 }}{{ ' nm-xlong' if ch.name|length > 18 }}{{ ' nm-word' if lw > 10 }}"{% endif %}><a href="{{ url_for('character_view', cid=ch.id) }}">{{ ch.name }}</a></h2>
         <p class="muted">{{ [ch.race_name, ((ch.class_name ~ ', ') if ch.class_name else '') ~ ch.calc.level ~ ' ур.', 'игрок: ' ~ (ch.owner or '—')]|select|join(' · ') }}
           {% if ch.status != 'alive' %} · <span class="status-badge status-{{ ch.status }}">{{ ch.status_name }}</span>{% endif %}</p>
+        {% if ch.id in hidden_ids %}<p class="veil-note">{{ icon('u-lock') }} Тайна: стол видит вместо него «?».</p>{% endif %}
       </div>
       <button type="button" class="x" data-close-dialog aria-label="Закрыть">×</button>
     </div>
     {% with tv = tvs[ch.id] %}{% include "_tracker.html" if full[ch.id] else "_tracker_public.html" %}{% endwith %}
     {# внизу закреплено: действие и переход на лист #}
     <div class="md-foot">{% if tvs[ch.id].editable %}<a class="btn" href="{{ url_for('action', cid=c.id, actor='pc:' ~ ch.id) }}">{{ icon('u-action') }} Действие</a>{% endif %}
+      {% if ch.id in hidden_ids %}<form method="post" action="{{ url_for('hero_show_table', chid=ch.id) }}" class="inline" data-sure="Показать «{{ ch.name }}» столу? Спрятать героя обратно не получится." data-sure-yes="Показать столу">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ url_for('party', cid=c.id) }}#members">
+        <button class="btn btn-ghost" data-tip="Показать столу|карточка героя на экране и у игроков">{{ icon('u-eye') }} Показать столу</button></form>{% endif %}
       <a class="btn btn-ghost" href="{{ url_for('character_view', cid=ch.id) }}">Открыть лист →</a></div>
   </dialog>
   {% endfor %}

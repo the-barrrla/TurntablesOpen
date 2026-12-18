@@ -371,11 +371,16 @@ def install(a):
     def actors(cid, role):
         """{ключ: {name, img, live, …}} и блок боя глазами роли. Пересчитывается, когда меняется версия кампании."""
         lv = get_db().execute("SELECT live_version FROM campaigns WHERE id = ?", (cid,)).fetchone()[0]
-        hit = _cache.get((cid, role))
+        # Загадка (hero_veil.py): Мастеру — все герои, кто бы ни запросил расчёт; игроку и ТВ — без чужих тайных,
+        # поэтому их кэш у каждого свой: общий показал бы одному игроку тайного героя другого.
+        me = (a.current_user() or {"id": 0})["id"] if role != "gm" else 0
+        hit = _cache.get((cid, role, me))
         if hit and hit["lv"] == lv and time.time() - hit["at"] < 20:
             return hit
         gm, db, info = role == "gm", get_db(), {}
-        for ch in a.load_characters("c.campaign_id = ?", (cid,)):
+        for ch in a.load_characters("c.campaign_id = ?", (cid,), everyone=True):
+            if not gm and ch["veiled"] and ch["owner_id"] != me:
+                continue
             st, ctx, calc = a.load_char_state(ch["id"]), a.char_ctx(ch), ch["calc"]
             hp = tracker.current_hp(st, ctx)
             info[f"pc:{ch['id']}"] = {
@@ -434,7 +439,9 @@ def install(a):
                       "turn": cur["akey"] if cur and cur["initiative"] is not None else None, "next": nxt,
                       "waiting": len(cs["waiting_ini"]),
                       "timer": dict(left=tm["left"], limit=tm["limit"], paused=tm["paused"], at=int(time.time() * 1000)) if tm else None}
-        hit = _cache[(cid, role)] = {"lv": lv, "at": time.time(), "info": info, "combat": combat}
+        if len(_cache) > 400:
+            _cache.clear()
+        hit = _cache[(cid, role, me)] = {"lv": lv, "at": time.time(), "info": info, "combat": combat}
         return hit
 
     def hidden_combatants(cid):
@@ -540,6 +547,8 @@ def install(a):
                 d.update(mine=i["owner"] == uid and role == "pl", char=int(ref))
             elif kind == "en":
                 d["letter"] = t["name"] or i["name"]
+        elif kind == "pc":                      # чужой тайный герой (загадка): безымянная фишка без портрета и хитов
+            d.update(kind="mon", key=f"t:{t['id']}", name=a.hero_veil.NAME, img="", live={}, letter="?")
         else:                                   # существо вне боя (или участник, которого в бою уже нет): свои хиты
             gm = role == "gm"
             live = {"dead": bool(data.get("dead"))}
@@ -1346,7 +1355,7 @@ def install(a):
         _last_ping[u["id"]] = time.time()
         who = "Мастер"
         if role != "gm":
-            r = db.execute("SELECT name FROM characters WHERE campaign_id = ? AND owner_id = ? AND status = 'alive' ORDER BY id", (c["id"], u["id"])).fetchone()
+            r = db.execute("SELECT name FROM characters WHERE campaign_id = ? AND owner_id = ? AND status = 'alive' AND veiled = 0 AND joined = 1 ORDER BY id", (c["id"], u["id"])).fetchone()
             who = r["name"] if r else u["username"]
         db.execute("DELETE FROM vtt_pings WHERE created_at < ?", (time.time() - 60,))
         pid = db.execute("INSERT INTO vtt_pings (map_id, user_id, x, y, kind, who, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",

@@ -1,0 +1,152 @@
+/* Нулевая сессия на телевизоре: сцена записок (static/zero-scene.js).
+   Размеры — в em от основы, которую сцена ставит сама по своему полю (1em = четверть «клетки» экрана 16×9),
+   поэтому она одинаково выглядит и на телевизоре, и в окошке лаборатории. Цвета — токены темы. */
+:where(:root) { --slip: #e9dcc0; --slip-text: #2a2116; }      /* бумага: у части тем свой цвет в tokens.css, остальным — этот */
+
+.zero-tv { position: fixed; inset: 0; z-index: 930; }
+/* комната создания героев (static/zero-room.js): сцена ритуала в том же слое — материалы Мастера ложатся поверх */
+.zero-room { background: #020208; animation: zero-room-in 1.4s ease both; transition: opacity .9s ease; }
+.zero-room.is-gone { opacity: 0; }
+.zero-room-scene { position: absolute; inset: 0; }
+@keyframes zero-room-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .zero-room { animation: none; transition: none; } }          /* выше заставки простоя, ниже материалов Мастера (.ho-overlay) */
+
+.zs { position: absolute; inset: 0; overflow: hidden; color: var(--text); font-family: var(--font-head); line-height: 1.2; user-select: none;
+  background: radial-gradient(ellipse 85% 75% at 50% 48%, var(--glow) 0%, var(--bg) 72%); animation: zs-in 1s ease-out both; }
+.zs.is-gone { animation: zs-out .9s ease-in both; }
+.zs p, .zs h2 { margin: 0; }
+
+/* свет и дымка: пусто, тихо, тепло — без текстур */
+.zs-bg { position: absolute; inset: 0; pointer-events: none; }
+.zs-light { position: absolute; inset: 0; background: radial-gradient(ellipse 46% 42% at 50% 54%, color-mix(in srgb, var(--accent) 15%, transparent), transparent 72%); }
+.zs-haze { position: absolute; inset: -18%; animation: zs-drift 46s ease-in-out infinite alternate;
+  background: radial-gradient(ellipse 38% 24% at 28% 62%, color-mix(in srgb, var(--accent2) 7%, transparent), transparent 72%),
+    radial-gradient(ellipse 34% 22% at 74% 36%, color-mix(in srgb, var(--text) 5%, transparent), transparent 72%); }
+.zs-haze.b { animation-duration: 63s; animation-direction: alternate-reverse; transform: scaleX(-1); opacity: .8; }
+.zs-motes i { position: absolute; left: var(--x); top: var(--y); width: .13em; height: .13em; border-radius: 50%; opacity: 0;
+  background: color-mix(in srgb, var(--accent2) 75%, transparent); animation: zs-mote var(--t) linear var(--w) infinite; }
+
+/* надписи */
+.zs-strip { position: absolute; left: 4%; right: 4%; top: 2.4%; z-index: 9; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .45em .7em; }
+.zs-strip[hidden] { display: none; }
+.zs-strip span { font-family: var(--font-ui); font-size: .7em; letter-spacing: .26em; text-transform: uppercase; color: var(--muted); }
+.zs-strip b { padding: .2em .8em .26em; border-radius: var(--r-xs); background: var(--slip); color: var(--slip-text); font-size: .86em; font-weight: 600;
+  box-shadow: 0 .1em .4em var(--shadow); animation: zs-chip .7s ease-out both; animation-delay: calc(.9s + var(--i) * 90ms); }
+.zs-head { position: absolute; left: 0; right: 0; top: 5%; z-index: 9; display: grid; justify-items: center; gap: .2em; text-align: center; transition: top .9s ease; }
+.zs.has-strip .zs-head { top: 9%; }
+.zs-sign { display: grid; place-items: center; width: 2.6em; height: 2.6em; color: var(--accent2); overflow: hidden; transition: height .9s ease, opacity .6s; }
+.zs-sign svg { width: 100%; height: 100%; }
+.zs-over { font-family: var(--font-ui); font-size: .8em; letter-spacing: .32em; text-transform: uppercase; color: var(--muted); }
+.zs-title { font-size: 2.5em; font-weight: 600; letter-spacing: .04em; color: var(--accent2); transition: font-size .9s ease; }
+.zs.is-table .zs-head { top: 3.4%; }
+.zs.is-table.has-strip .zs-head { top: 8.4%; }
+.zs.is-table .zs-sign { height: 0; opacity: 0; }
+.zs.is-table .zs-title { font-size: 1.7em; }
+.zs-count { position: absolute; left: 0; right: 0; top: calc(57% + 6.6em); z-index: 9; text-align: center; font-family: var(--font-ui); font-size: 1.15em; color: var(--muted); transition: opacity .6s; }
+.zs-count b { margin: 0 .12em; font-family: var(--font-head); font-size: 1.5em; color: var(--text); }
+.zs.is-table .zs-count { opacity: 0; }
+.zs-note { position: absolute; left: 4%; right: 4%; bottom: 3.4%; z-index: 9; text-align: center; font-family: var(--font-ui); font-size: .9em; letter-spacing: .15em;
+  text-transform: uppercase; color: var(--muted); }
+.zs-note.is-new { animation: zs-note .8s ease-out; }
+
+/* чаша: тёмный силуэт с тонким светом по краю; задняя стенка — под записками, передняя — над ними */
+.zs-bowl { position: absolute; left: 50%; top: 57%; width: 21.6em; overflow: visible; transform: translate(-50%, -50%);
+  transition: transform 1.1s cubic-bezier(.5, 0, .7, .4), opacity .9s ease-in; }
+.zs-bowl-back { z-index: 2; }
+.zs-bowl-front { z-index: 4; }
+.zs.bowl-away .zs-bowl { transform: translate(-50%, 30%) scale(.7); opacity: 0; }
+.zs.is-shake .zs-bowl { animation: zs-shake 1.5s ease-in-out; }
+.zs-bowl-in { fill: color-mix(in srgb, var(--bg) 80%, var(--accent)); }
+.zs-bowl-glow { fill: color-mix(in srgb, var(--accent2) 34%, transparent); filter: blur(9px); opacity: .5; }
+.zs-bowl-back.is-pulse .zs-bowl-glow { animation: zs-pulse .9s ease-out; }
+.zs-bowl-body { fill: color-mix(in srgb, var(--bg) 90%, var(--text)); stroke: color-mix(in srgb, var(--accent) 55%, transparent); stroke-width: 2; stroke-linejoin: round; }
+.zs-bowl-rim { fill: none; stroke: color-mix(in srgb, var(--accent2) 85%, transparent); stroke-width: 3; stroke-linecap: round; }
+.zs-bowl-rim.back { stroke: color-mix(in srgb, var(--accent) 45%, transparent); stroke-width: 2; }
+
+/* записка: лист, сложенный пополам; створка откидывается вниз, слово проступает чернилами по буквам */
+.zs-slip { position: absolute; left: 0; top: 0; z-index: 6; width: var(--tw); height: var(--th); will-change: transform; }
+.zs-slip.in-bowl { z-index: 3; }
+.zs-slip-in { position: absolute; inset: 0; perspective: 60em; transform: translateY(25%); transition: transform .65s cubic-bezier(.3, .9, .4, 1), filter .3s; }
+.zs-slip.is-open .zs-slip-in { transform: none; }
+.zs-half, .zs-flap i, .zs-flap b { position: absolute; inset: 0; border-radius: var(--r-xs); }
+.zs-half { bottom: 50%; background: linear-gradient(180deg, var(--slip), color-mix(in srgb, var(--slip) 96%, var(--slip-text))); box-shadow: 0 .3em .9em var(--shadow);
+  clip-path: inset(-3em -3em 0 -3em); }      /* тень половинок не ложится на сгиб */
+.zs-flap { position: absolute; left: 0; right: 0; top: 50%; height: 50%; transform-origin: 50% 0; transform: rotateX(180deg); transform-style: preserve-3d;
+  transition: transform .65s cubic-bezier(.3, .9, .4, 1); }
+.zs-slip.is-open .zs-flap { transform: rotateX(0deg); }
+.zs-flap i, .zs-flap b { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.zs-flap i { background: linear-gradient(180deg, color-mix(in srgb, var(--slip) 94%, var(--slip-text)), var(--slip) 12%); box-shadow: 0 .3em .9em var(--shadow);
+  clip-path: inset(0 -3em -3em -3em); }
+/* кольцо вокруг всей записки: красное у совпавшей, золотое — на кого упал свет жребия */
+.zs-slip-in::before { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: var(--r-xs); opacity: 0; pointer-events: none; transition: opacity .25s; }
+.zs-flap b { transform: rotateX(180deg); box-shadow: 0 .3em .9em var(--shadow);
+  background: linear-gradient(0deg, color-mix(in srgb, var(--slip) 82%, var(--slip-text)), color-mix(in srgb, var(--slip) 92%, var(--slip-text))); }
+.zs-word { position: absolute; inset: 0; z-index: 2; display: grid; place-content: center; justify-items: center; gap: .08em; text-align: center; pointer-events: none;
+  color: var(--slip-text); font-size: calc(var(--th) * .25 * var(--fit, 1)); font-weight: 600; line-height: 1.1; transition: color .5s; }
+.zs-line { display: block; white-space: nowrap; }
+.zs-sub { font-size: .62em; font-weight: 400; font-style: italic; }
+.zs-word i { display: inline-block; font-style: inherit; opacity: 0; filter: blur(.09em); transition: opacity .2s linear, filter .2s linear; }
+.zs-slip.is-open .zs-word i { opacity: 1; filter: blur(0); transition: opacity .3s ease-out calc(.62s + var(--d)), filter .55s ease-out calc(.62s + var(--d)); }
+.zs-slip.is-leaving .zs-seal { opacity: 0; transition: opacity .3s; }
+.zs-hole { position: absolute; left: 0; top: 0; z-index: 1; box-sizing: border-box; width: var(--tw); height: var(--th); border-radius: var(--r-xs); opacity: 0;
+  border: .07em dashed color-mix(in srgb, var(--text) 26%, transparent); transition: opacity .8s; }
+.zs-hole.is-free { opacity: 1; }
+
+/* совпадение: слова краснеют, между записками — красная нить */
+.zs-slip.is-clash .zs-word { color: color-mix(in srgb, var(--red) 62%, var(--slip-text)); animation: zs-clash 2.2s ease-in-out infinite; }
+.zs-slip.is-clash .zs-slip-in::before { opacity: 1; box-shadow: 0 0 0 .1em color-mix(in srgb, var(--red) 80%, transparent), 0 0 1.5em color-mix(in srgb, var(--red) 55%, transparent); }
+.zs-threads { position: absolute; inset: 0; z-index: 8; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.zs-threads g { transition: opacity .45s; }
+.zs-threads g.is-gone { opacity: 0; }
+.zs-threads path { fill: none; stroke: var(--red); stroke-width: .09em; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1;
+  filter: drop-shadow(0 0 .25em color-mix(in srgb, var(--red) 70%, transparent)); animation: zs-thread .9s ease-out forwards; }
+.zs-threads circle { fill: var(--red); opacity: 0; animation: zs-pin .3s ease-out forwards; }
+.zs-threads circle:last-child { animation-delay: .8s; }
+
+/* печать со знаком кампании */
+.zs-seal { position: absolute; right: -.5em; bottom: -.55em; z-index: 3; display: grid; place-items: center; width: 2.3em; height: 2.3em; border-radius: 50%;
+  font-size: calc(var(--th) * .2); color: color-mix(in srgb, var(--red) 28%, var(--slip-text)); transform: rotate(-9deg);
+  background: radial-gradient(circle at 34% 30%, color-mix(in srgb, var(--red) 78%, var(--slip-text)), color-mix(in srgb, var(--red) 60%, var(--slip-text)) 60%, color-mix(in srgb, var(--red) 44%, var(--slip-text)));
+  box-shadow: 0 .12em .35em var(--shadow), inset 0 0 0 .13em color-mix(in srgb, var(--red) 50%, var(--slip-text)); animation: zs-stamp .5s cubic-bezier(.3, 1.5, .5, 1) both; }
+.zs-seal.quiet { animation: none; }
+.zs-seal svg { width: 62%; height: 62%; }
+.zs-sign svg.ic { width: 78%; height: 78%; }
+.zs-slip.is-pressed .zs-slip-in { animation: zs-press .45s ease-out; }
+
+/* жребий: свет перебирает записки; проигравшая сгорает с угла */
+.zs-slip.is-lot { z-index: 7; }
+.zs-slip.is-lot .zs-slip-in { transform: scale(1.03); filter: brightness(.8); transition: transform .12s, filter .12s; }
+.zs-slip.is-lot.is-pick .zs-slip-in { transform: scale(1.1); filter: none; }
+.zs-slip.is-lot.is-pick .zs-slip-in::before { opacity: 1; box-shadow: 0 0 0 .12em var(--accent2), 0 0 2.4em color-mix(in srgb, var(--accent2) 80%, transparent); }
+.zs-slip.is-burn .zs-slip-in { --f: calc(var(--b, 0) * 165%); filter: none;
+  -webkit-mask-image: radial-gradient(circle at 8% 108%, transparent calc(var(--f) - 5%), black var(--f)); mask-image: radial-gradient(circle at 8% 108%, transparent calc(var(--f) - 5%), black var(--f)); }
+.zs-slip.is-burn .zs-slip-in::after { content: ""; position: absolute; inset: 0; z-index: 4; border-radius: var(--r-xs);
+  background: radial-gradient(circle at 8% 108%, transparent calc(var(--f) - 4%), var(--accent2) calc(var(--f) - 1%), color-mix(in srgb, var(--red) 70%, var(--slip-text)) calc(var(--f) + 3%),
+    color-mix(in srgb, var(--slip-text) 80%, transparent) calc(var(--f) + 9%), transparent calc(var(--f) + 28%)); }
+.zs-slip.is-burn .zs-seal { display: none; }
+.zs-ember { position: absolute; left: var(--x); top: var(--y); z-index: 5; width: .13em; height: .13em; border-radius: 50%; font-size: calc(var(--th) * .2); opacity: 0;
+  background: var(--accent2); box-shadow: 0 0 .5em var(--accent2); animation: zs-ember 1.1s ease-out var(--w) forwards; }
+
+/* без движения: записки встают на места сразу, слова и печати появляются без анимации */
+.zs.zs-calm, .zs-calm .zs-haze, .zs-calm .zs-motes i, .zs-calm .zs-bowl, .zs-calm .zs-seal, .zs-calm .zs-threads path, .zs-calm .zs-threads circle,
+.zs-calm .zs-strip b, .zs-calm .zs-note, .zs-calm .zs-slip.is-clash .zs-word, .zs-calm .zs-slip.is-pressed .zs-slip-in, .zs-calm .zs-bowl-glow { animation: none; }
+.zs-calm .zs-threads path { stroke-dashoffset: 0; }
+.zs-calm .zs-threads circle { opacity: 1; }
+.zs-calm .zs-bowl, .zs-calm .zs-head, .zs-calm .zs-title, .zs-calm .zs-sign, .zs-calm .zs-slip .zs-slip-in, .zs-calm .zs-slip .zs-flap,
+.zs-calm .zs-slip.zs-slip .zs-word i, .zs-slip.zs-snap .zs-slip-in, .zs-slip.zs-snap .zs-flap, .zs-slip.zs-snap.zs-snap .zs-word i { transition: none; }
+
+@keyframes zs-in { from { opacity: 0; } }
+@keyframes zs-out { to { opacity: 0; } }
+@keyframes zs-drift { from { transform: translate(-3%, 1%); } to { transform: translate(4%, -2%); } }
+@keyframes zs-mote { 0% { opacity: 0; transform: translate(0, 0); } 18% { opacity: .7; } 100% { opacity: 0; transform: translate(1.6em, -9em); } }
+@keyframes zs-pulse { 30% { opacity: 1; } }
+@keyframes zs-shake { 0%, 100% { transform: translate(-50%, -50%); } 15% { transform: translate(-51.5%, -50%) rotate(-3deg); } 32% { transform: translate(-48.5%, -50.6%) rotate(3deg); }
+  50% { transform: translate(-51%, -49.6%) rotate(-2.4deg); } 68% { transform: translate(-49%, -50.4%) rotate(2deg); } 85% { transform: translate(-50.4%, -50%) rotate(-1deg); } }
+@keyframes zs-chip { from { opacity: 0; transform: translateY(.5em) scale(.9); } }
+@keyframes zs-note { from { opacity: 0; transform: translateY(.4em); } }
+@keyframes zs-clash { 50% { text-shadow: 0 0 .6em color-mix(in srgb, var(--red) 70%, transparent); } }
+@keyframes zs-thread { to { stroke-dashoffset: 0; } }
+@keyframes zs-pin { to { opacity: 1; } }
+@keyframes zs-stamp { from { opacity: 0; transform: rotate(-24deg) scale(2.6); } 60% { opacity: 1; } }
+@keyframes zs-press { 30% { transform: scale(.955); } }
+@keyframes zs-ember { 12% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), -3.2em); } }

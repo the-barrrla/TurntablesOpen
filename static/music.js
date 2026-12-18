@@ -99,6 +99,38 @@
     return d.on ? 1 + (lvl - 1) * k : lvl + (1 - lvl) * k;
   }
   function introMute() { return window.Intro && Intro.active && Intro.active() ? 0 : 1; }
+
+  /* ---------- материал Мастера со своим звуком (видео, запись): пока он идёт, музыка отходит на задний план ----------
+     На этом устройстве — сразу (следим за самим видео); на остальных — через сервер: экран сообщает о звуке
+     (/music/hold), все получают hold в общем состоянии. Звуки комнаты на экране притихают по событию media:hold. */
+  var HOLD_LVL = .18, HOLD_BEAT = 3000;
+  var holdEls = [], holdHere = {on: false, at: 0}, holdTimer = null;
+  function holdK(d, t) {
+    if (!d || !d.at) return 1;
+    var k = clamp((t - d.at) / (d.on ? .6 : 1.6));
+    return d.on ? 1 + (HOLD_LVL - 1) * k : HOLD_LVL + (1 - HOLD_LVL) * k;
+  }
+  function holdCheck() {
+    holdEls = holdEls.filter(function (el) { return el.isConnected && !el.paused && !el.ended && !el.muted && el.volume > 0; });
+    var on = holdEls.length > 0;
+    if (on === holdHere.on) return;
+    holdHere = {on: on, at: now()};
+    try { document.dispatchEvent(new CustomEvent('media:hold', {detail: {on: on}})); } catch (e) { /* старые браузеры */ }
+    if (role !== 'tv') return;                    // остальным устройствам о звуке сообщает экран
+    post('/music/hold', {on: on ? 1 : 0});
+    clearInterval(holdTimer);
+    holdTimer = on ? setInterval(function () { holdCheck(); if (holdHere.on) post('/music/hold', {on: 1}); }, HOLD_BEAT) : null;
+  }
+  ['playing', 'pause', 'ended', 'emptied', 'volumechange'].forEach(function (name) {
+    document.addEventListener(name, function (e) {            // события звука не всплывают — ловим на погружении
+      var el = e.target;
+      if (!el || !el.closest || !/^(VIDEO|AUDIO)$/.test(el.tagName) || !el.closest('.ho-overlay')) return;
+      if (name === 'playing' && holdEls.indexOf(el) < 0) holdEls.push(el);
+      holdCheck();
+    }, true);
+  });
+  setInterval(function () { if (holdHere.on) holdCheck(); }, 500);       // окно с материалом закрыли, не дожидаясь конца
+  function hold(d, t) { return Math.min(holdK(d && d.hold, t), holdK(holdHere, t)); }
   function curve(v) { return v * v; }           // ползунок 0–100 → громкость на слух ровнее
 
   function envelope(v, t) {
@@ -121,7 +153,7 @@
   function tick() {
     var d = data, t = now();
     var on = d && d.on && plays();
-    var mix = on ? curve((d.vol || 0) / 100) * duckK(d.duck, t) * introMute() * myVol() : 0;
+    var mix = on ? curve((d.vol || 0) / 100) * duckK(d.duck, t) * hold(d, t) * introMute() * myVol() : 0;
     if (on && ctx) {
       if (ctx.state === 'suspended') { ctx.resume().catch(function () {}); if (Object.keys(voices).length) setLocked(true); }
       else if (locked && ctx.state === 'running') setLocked(false);
@@ -164,7 +196,7 @@
       Object.keys(spare).forEach(function (s) { kill(spare[s].el); delete spare[s]; });
       spare[d.next] = voiceEl(d.next);
     }
-    tickLayers(on ? d.layers || [] : [], t, on ? duckK(d.duck, t) * introMute() * myVol() : 0);
+    tickLayers(on ? d.layers || [] : [], t, on ? duckK(d.duck, t) * hold(d, t) * introMute() * myVol() : 0);
     if (on) tickSfx(d.sfx || [], t);
     paintFab(t);
     paintProgress(t);

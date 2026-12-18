@@ -920,6 +920,9 @@ def init_db():
     accounts.upgrade(db)         # логин отдельно от имени
     session_prep.upgrade(db)     # подготовка сессии: prep и intro_run у сессий
     chapter.upgrade(db)          # «Новая глава» — сцена начала и конца сессии: chapter у сессий
+    session_zero.upgrade(db)     # нулевая сессия: настройки пролога у кампании
+    zero_flow.upgrade(db)        # нулевая сессия: записки и ход создания героев
+    hero_veil.upgrade(db)        # загадка: герои, которых остальные игроки ещё не знают
     calendars_mod.upgrade(db)    # календари мира: таблица calendars и свой календарь у кампании
     db.executescript(random_tables.SCHEMA)       # таблицы случайностей: свои таблицы и результаты
     db.executescript(party_vote.SCHEMA)          # голосование отряда: вопрос, варианты, голоса
@@ -2551,6 +2554,8 @@ def index():
         return redirect(url_for("world_setup"))
     db = get_db()
     uid = current_user()["id"]
+    if not is_admin() and not request.args.get("site") and zero_home(uid):      # идёт нулевая сессия: игроку — её страница
+        return redirect(url_for("zero_page", cid=zero_home(uid)))
     chars = load_characters()
     members = member_campaign_ids()
     campaigns = []
@@ -2584,7 +2589,8 @@ def gm_panel(c, sessions):
     db, cid, rules = get_db(), c["id"], rules_of(c)
     ses, last = running_session(cid), last_session(cid)
     numbers = [x["number"] for x in sessions]
-    next_number = ((ses or last)["number"] + (0 if ses else 1)) if (ses or last) else ((max(numbers) + 1) if numbers else 1)
+    next_number = ((ses or last)["number"] + (0 if ses else 1)) if (ses or last) else \
+        ((max(numbers) + 1) if numbers else session_zero.first_number(c))       # кампания с прологом начинает с сессии 0
     waiting = db.execute("SELECT COUNT(*) FROM characters WHERE campaign_id = ? AND approval = 'pending'", (cid,)).fetchone()[0]
     levels = db.execute("SELECT COUNT(*) FROM levelups WHERE campaign_id = ? AND status = 'pending'", (cid,)).fetchone()[0]
     hp_words = {"hidden": "скрыты", "bar": "шкала", "numbers": "числа"}
@@ -2642,6 +2648,8 @@ def campaign_edit(cid):
             "break_nudge": 1 if f.get("break_nudge") else 0,
             "break_nudge_min": int_field("break_nudge_min", 90, 15, 300) if f.get("break_nudge_min") else (c["break_nudge_min"] if c else 90),
             "tce_optional": 1 if f.get("tce_optional") else 0,
+            # блок «Нулевая сессия» (turntables/session_zero.py) есть в форме — берём его; нет — не меняем
+            "zero": session_zero.from_form(f) if f.get("zero_form") else (c["zero"] if c else "{}"),
             # знак кампании (turntables/campaign_sign.py): раздел есть в форме — берём выбранный; нет — не меняем
             "sign": sign if f.get("sign_form") else (c["sign"] if c else ""),
             # раздел «Поле» есть в форме — берём его; нет (старая форма) — не меняем
@@ -2875,8 +2883,8 @@ def session_edit(cid, sid):
         db.commit()
         flash("Сессия сохранена.", "ok")
         return redirect(url_for("index"))
-    next_num = (db.execute("SELECT MAX(number) FROM sessions WHERE campaign_id = ?",
-                           (cid,)).fetchone()[0] or 0) + 1
+    top = db.execute("SELECT MAX(number) FROM sessions WHERE campaign_id = ?", (cid,)).fetchone()[0]
+    next_num = session_zero.first_number(c) if top is None else top + 1
     draft = recap_draft(cid, s["number"]) if (s and request.args.get("draft")) else ""
     taken = {r["number"]: r["title"] for r in db.execute(          # для подсказки «запись допишется в сессию N»
         "SELECT number, title FROM sessions WHERE campaign_id = ? AND id != ? ORDER BY id DESC", (cid, s["id"] if s else 0))}
@@ -2989,7 +2997,10 @@ def clean_character_data(raw):
     return proficiencies.clean(out)
 
 
-def character_info(row):
+def character_info(row, everyone=False):
+    unknown = not hero_known(row)       # загадка (turntables/hero_veil.py): чужой тайный герой
+    if unknown and not everyone:        # прочитан мимо load_characters — наружу уходит пустая заглушка
+        return hero_mask(row)
     data = dnd_data.split_prepared(json.loads(row["data"] or "{}"))     # прежние листы: подготовленные — отдельно (R24)
     calc = dnd_data.compute(data)
     if (calc.get("fx") or {}).get("speed_if"):
@@ -3009,23 +3020,28 @@ def character_info(row):
         "portrait_crop": row["portrait_crop"] if "portrait_crop" in keys else "",
         "approval": row["approval"] if "approval" in keys else "approved",
         "approval_note": row["approval_note"] if "approval_note" in keys else "",
+        "veiled": hero_secret(row),       # остальные игроки героя ещё не знают
+        "unknown": unknown,               # и смотрящий тоже (бывает только при everyone): наружу такого не отдавать
     }
 
 
-def load_characters(where="", params=()):
+def load_characters(where="", params=(), everyone=False):
+    """Герои глазами смотрящего. everyone=True — все, включая чужих тайных (ch["unknown"]): только для расчётов,
+    которым нужен весь отряд; показывать таких героев нельзя."""
     # герои чужих учебных кампаний не видны нигде
     hide = "c.campaign_id NOT IN (SELECT id FROM campaigns WHERE sandbox_user IS NOT NULL AND sandbox_user != ?)"
     uid = current_user()["id"] if current_user() else -1
     rows = get_db().execute(
         "SELECT c.*, u.username AS owner FROM characters c LEFT JOIN users u ON u.id = c.owner_id"
-        + " WHERE " + hide + (" AND (" + where + ")" if where else "")
+        # загадка (turntables/hero_veil.py): чужих тайных героев для игрока и телевизора нет ни в одном списке
+        + " WHERE " + hide + " AND " + ("1" if everyone else hero_known_sql("c")) + (" AND (" + where + ")" if where else "")
         + " ORDER BY c.status != 'alive', c.name COLLATE NOCASE", (uid,) + tuple(params)).fetchall()
-    return [character_info(r) for r in rows]
+    return [character_info(r, everyone) for r in rows]
 
 
 def get_character(cid):
     rows = load_characters("c.id = ?", (cid,))
-    if not rows:
+    if not rows:       # и чужого тайного героя по прямому адресу тоже нет
         abort(404)
     return rows[0]
 
@@ -3123,7 +3139,16 @@ def remove_portrait_file(name):
 @app.route("/portraits/<name>")
 @login_required
 def portrait_file(name):
-    return send_from_directory(PORTRAIT_DIR, secure_filename(name))
+    name = secure_filename(name)
+    # Загадка (turntables/hero_veil.py): портрет чужого тайного героя по прямой ссылке не отдаётся — ни кадр, ни исходник.
+    base = name[:-10] + ".webp" if name.endswith(".orig.webp") else name
+    row = get_db().execute("SELECT * FROM characters WHERE portrait = ?", (base,)).fetchone() if base else None
+    if row is not None and not hero_known(row):
+        abort(404)
+    draft = re.fullmatch(r"draft-(\d+)\.orig\.webp", name)        # исходник портрета черновика — только его автору и Мастеру
+    if draft and not is_admin() and int(draft.group(1)) != current_user()["id"]:
+        abort(404)
+    return send_from_directory(PORTRAIT_DIR, name)
 
 
 @app.route("/character/<int:cid>/portrait", methods=["POST"])
@@ -3201,11 +3226,14 @@ def character_approval(cid):
         db.execute("UPDATE characters SET approval = 'pending', approval_note = '' WHERE id = ?", (cid,))
         notify_admins(f"{ch['name']}: персонаж ждёт согласования", url, ch["campaign_id"])
         flash("Отправлено Мастеру на согласование.", "ok")
+        if not is_admin() and zero_active(ch["campaign_id"]) is not None:
+            url = url_for("zero_page", cid=ch["campaign_id"])
     elif action in ("approve", "rework"):
         if not is_admin():
             abort(403)
         if action == "approve":
             db.execute("UPDATE characters SET approval = 'approved', approval_note = '' WHERE id = ?", (cid,))
+            hero_approved(cid)       # в первый раз герой входит в отряд: открыто или под «?»
             notify_owner(ch, f"{ch['name']}: персонаж согласован, он создан!", url)
             flash("Персонаж согласован!", "celebrate")
         else:
@@ -3375,6 +3403,12 @@ def character_edit(cid):
         if not any(c["id"] == campaign_id for c in campaigns):
             campaign_id = ch["campaign_id"] if ch else campaigns[0]["id"]
         rules = campaign_rules(campaign_id)
+        if not is_admin():      # нулевая сессия: пока идут записки, героя не создают; класс и раса из записок — только Мастеру
+            if ch is None and zero_waits(campaign_id, current_user()["id"]):
+                abort(400, "Сначала записки: герой создаётся после них.")
+            refusal = zero_hero_refusal(next(c for c in campaigns if c["id"] == campaign_id), current_user()["id"], data, ch is None)
+            if refusal:
+                abort(400, refusal)
         if ch is None and not is_admin():       # новый герой игрока: стартовый уровень и разрешённые способы — как задал Мастер
             data["level"] = rules["start_level"]
             if (data.get("ability_method") or "standard") not in rules["methods"]:
@@ -3428,10 +3462,13 @@ def character_edit(cid):
             else:
                 sandbox = db.execute("SELECT sandbox_user FROM campaigns WHERE id = ?", (campaign_id,)).fetchone()[0]
                 # герой игрока сначала черновик: его должен согласовать Мастер (учебные и созданные Мастером — сразу согласованы)
+                veiled, joined = hero_fresh(campaign_id, owner_id, is_admin())       # загадка: turntables/hero_veil.py
                 new_id = db.execute(
-                    "INSERT INTO characters (campaign_id, owner_id, name, data, created_at, updated_at, updated_by, approval)"
-                    " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                    (campaign_id, owner_id, name, blob, ts, ts, uid, "approved" if is_admin() or sandbox else "draft")).lastrowid
+                    "INSERT INTO characters (campaign_id, owner_id, name, data, created_at, updated_at, updated_by, approval, veiled, joined)"
+                    " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    (campaign_id, owner_id, name, blob, ts, ts, uid, "approved" if is_admin() or sandbox else "draft", veiled, joined)).lastrowid
+                if is_admin():
+                    hero_created(new_id)
             bg_gold = 0
             if ch is None and starter_counts is not None:
                 starting_equipment.grant(db, new_id, starter_counts, calc, ts)
@@ -3443,6 +3480,8 @@ def character_edit(cid):
                 save_char_state(new_id, st0)
             if status in CHARACTER_STATUSES:
                 db.execute("UPDATE characters SET status = ? WHERE id = ?", (status, new_id))
+            if is_admin():      # нулевая сессия: Мастер сменил класс или расу — записка идёт за листом
+                zero_master_saved(campaign_id, owner_id, data)
             if ch and (data != ch["data"] or name != ch["name"]
                        or (status in CHARACTER_STATUSES and status != ch["status"])):
                 notify_owner({"owner_id": owner_id}, f"{name}: изменён лист персонажа", url_for("character_view", cid=new_id))
@@ -3486,6 +3525,9 @@ def character_edit(cid):
             default_c = campaigns[0]["id"]
         ch_form = {"name": "", "campaign_id": default_c, "owner_id": current_user()["id"], "data": {},
                    "status": "alive"}
+        if not is_admin() and zero_waits(default_c, current_user()["id"]):
+            flash("Сначала записки: героя создают после них.", "ok")
+            return redirect(url_for("zero_page", cid=default_c))
         draft = my_draft()
         if draft:       # игрок не дошёл до конца в прошлый раз — продолжаем с того же места
             p = draft["payload"]
@@ -3511,6 +3553,7 @@ def character_edit(cid):
                            rules_warn=rules_warn, rules_check=bool(ch and rulings_mod.applies(ch)),
                            rules_mode=rulings_mod.mode_for(ch["campaign_id"]) if ch and rulings_mod.applies(ch) else "",
                            fresh=ch is None and request.method == "GET" and not draft,
+                           zero=zero_constructor(campaigns, current_user()["id"], is_admin()),
                            starter_rules=starting_equipment.RULES, starter_catalog=starting_equipment.CATALOG,
                            users=users, dnd=dnd_data.client_data(), spell_count=len(dnd_data.SPELLS),
                            portrait_mb=PORTRAIT_MAX_BYTES // (1024 * 1024))
@@ -4601,14 +4644,14 @@ def break_facts(cid, ses):
     где отряд на опубликованной карте, дата в мире, цитата из журнала."""
     db, facts = get_db(), []
     rows = db.execute("SELECT kind, COUNT(*) AS n FROM log_entries WHERE campaign_id = ? AND session_number = ? AND gm_only = 0 AND undone = 0"
-                      " GROUP BY kind", (cid, ses["number"])).fetchall()
+                      " AND private_to IS NULL GROUP BY kind", (cid, ses["number"])).fetchall()
     total = sum(r["n"] for r in rows)
     if total:
         by = {r["kind"]: r["n"] for r in rows}
         bits = [f"{by[k]} {plural_filter(by[k], *w)}" for k, w in (("combat", ("запись боя", "записи боя", "записей боя")),
                                                                    ("check", ("проверка", "проверки", "проверок")),
                                                                    ("action", ("действие", "действия", "действий"))) if by.get(k)]
-        facts.append({"t": f"Сессия {ses['number']}", "v": f"В журнале уже {total} {plural_filter(total, 'запись', 'записи', 'записей')}"
+        facts.append({"t": session_zero.session_name(ses["number"]), "v": f"В журнале уже {total} {plural_filter(total, 'запись', 'записи', 'записей')}"
                       + (": " + ", ".join(bits) if bits else "")})
     place = db.execute("SELECT p.label FROM map_path p JOIN campaign_maps m ON m.id = p.map_id WHERE m.campaign_id = ? AND m.published = 1"
                        " AND p.label != '' ORDER BY p.id DESC LIMIT 1", (cid,)).fetchone()
@@ -4619,7 +4662,7 @@ def break_facts(cid, ses):
     if wc:
         facts.append({"t": "В мире", "v": f"{wc['date']}, {wc['time']}"})
     quote = db.execute("SELECT text FROM log_entries WHERE campaign_id = ? AND gm_only = 0 AND undone = 0 AND kind IN ('note', 'story')"
-                       " AND length(text) BETWEEN 20 AND 220 ORDER BY RANDOM() LIMIT 1", (cid,)).fetchone()
+                       " AND private_to IS NULL AND length(text) BETWEEN 20 AND 220 ORDER BY RANDOM() LIMIT 1", (cid,)).fetchone()
     if quote:
         facts.append({"t": "Из журнала", "v": "«" + quote["text"] + "»"})
     return facts
@@ -4816,10 +4859,18 @@ def log_event(cid, lines, kind="info", gm_only=False, undo=None, private_to=None
     first = None
     for i, text in enumerate(lines):
         sort += 1
+        only, to = gm_only, private_to
+        hush = set() if gm_only else hero_named(cid, text)       # загадка: turntables/hero_veil.py
+        if hush:       # строку, где назван тайный герой, видят только его владелец и Мастер
+            owners = hush - {None}
+            if len(owners) == 1 and None not in hush and to in (None, next(iter(owners))):
+                to = next(iter(owners))
+            else:       # названы двое тайных или строка уже чья-то личная — остаётся одному Мастеру
+                only = True
         cur = db.execute("INSERT INTO log_entries (campaign_id, session_number, ts, sort, kind, text, user_id, gm_only, undo,"
                          " private_to) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                          (cid, ses["number"] if ses else None, ts, sort, kind if i == 0 else "info", text[:600], uid,
-                          int(gm_only), undo if i == 0 else None, private_to))
+                          int(only), undo if i == 0 else None, to))
         first = first or cur.lastrowid
     if undo and not gm_only:
         notify_changed(undo, lines)
@@ -4982,7 +5033,7 @@ def tracker_view(ch=None, st=None, editable=False, notes=None, npc=None):
         uid, url, name, spells = f"npc-{npc['id']}", url_for("npc_track", nid=npc["id"]), npc["name"], []
         level, die = None, None
     else:
-        st = st or load_char_state(ch["id"])
+        st = st or (tracker.normalize({}) if ch.get("masked") else load_char_state(ch["id"]))      # заглушка тайного героя — без состояния
         ctx = char_ctx(ch)
         calc = ch["calc"]
         uid, url, name, spells = f"pc-{ch['id']}", url_for("character_track", cid=ch["id"]), ch["name"], calc["spells"]
@@ -5116,7 +5167,11 @@ def session_live(cid):
         db.execute("UPDATE sessions SET status = 'running', started_at = ?, finished_at = '' WHERE id = ?", (now(), sid))
         if c_wt is not None:
             db.execute("UPDATE sessions SET world_start = COALESCE(world_start, ?) WHERE id = ?", (c_wt, sid))
-        log_event(cid, f"▶ Сессия {number} {'продолжена' if resumed else 'начата'}", kind="session")
+        log_event(cid, "▶ " + session_zero.session_event(number, "resumed" if resumed else "started"), kind="session")
+        if number == 0 and session_zero.settings(get_campaign(cid))["prologue"]:
+            zero_start(cid)         # пролог открывает записки (если их не открыл ритуал сбора)
+        elif number > 0:
+            zero_finish(cid)        # началась глава — нулевая сессия позади
         # «Новая глава» (turntables/chapter.py): название, номер главы, дата в мире и эпиграф из окна «Начать сессию».
         # Окно заполнено для одной сессии; если Мастер сменил номер на уже существующую — её название не трогаем.
         if row is None or request.form.get("chapter_for") == str(number):
@@ -5128,7 +5183,7 @@ def session_live(cid):
         splash_in_intro = not request.form.get("no_intro") and not resumed and start_intro(cid, sid)
         if not splash_in_intro:
             fx_event(cid, "session-start", **chapter_start(cid, ses_row, resumed))
-        flash(f"Сессия {number} {'продолжена' if resumed else 'начата'}. Игроки видят, что игра идёт.", "ok")
+        flash(session_zero.session_event(number, "resumed" if resumed else "started") + ". Игроки видят, что игра идёт.", "ok")
     elif request.form.get("action") == "stop":
         ses = running_session(cid)
         if ses:
@@ -5140,17 +5195,17 @@ def session_live(cid):
                 finish_combat_report(cid, cb)
                 db.execute("DELETE FROM combats WHERE id = ?", (cb["id"],))
                 log_event(cid, f"⚔ Бой завершён (раундов: {cb['round']})", kind="combat", undo=snap.dump())
-                log_event(cid, f"■ Сессия {ses['number']} завершена концом боя", kind="session")
+                log_event(cid, f"■ {session_zero.session_event(ses['number'], 'finished')} концом боя", kind="session")
                 fx_event(cid, "combat-end", **ended)
             else:
-                log_event(cid, f"■ Сессия {ses['number']} завершена", kind="session")
+                log_event(cid, "■ " + session_zero.session_event(ses["number"], "finished"), kind="session")
             chapter_save(ses["id"], request.form)       # день следующей встречи и фраза-тизер из окна «Завершить сессию»
             fx_event(cid, "session-end", **chapter_end(db.execute("SELECT * FROM sessions WHERE id = ?", (ses["id"],)).fetchone()))
             db.execute("UPDATE sessions SET status = 'finished', finished_at = ? WHERE id = ?", (now(), ses["id"]))
             if c_wt is not None:
                 db.execute("UPDATE sessions SET world_end = ? WHERE id = ?", (c_wt, ses["id"]))
             db.commit()
-            flash(f"Сессия {ses['number']} завершена.", "ok")
+            flash(session_zero.session_event(ses["number"], "finished") + ".", "ok")
             return redirect(url_for("session_edit", cid=cid, sid=ses["id"], draft=1))
     db.commit()
     return redirect(url_for("party", cid=cid))
@@ -5387,7 +5442,7 @@ def log_clear(cid):
         ses_names = []
         for n in nums:
             s = db.execute("SELECT title FROM sessions WHERE campaign_id = ? AND number = ? ORDER BY id LIMIT 1", (cid, n)).fetchone()
-            ses_names.append(f"Сессия {n}" + (f" «{s['title']}»" if s and s["title"] else ""))
+            ses_names.append(session_zero.session_name(n) + (f" «{s['title']}»" if s and s["title"] else ""))
         title = f"{now()[:16].replace('T', ' ')} — " + (", ".join(ses_names) if ses_names else "вне сессий")
         db.execute("INSERT INTO log_archives (campaign_id, title, text, created_at) VALUES (?, ?, ?, ?)",
                    (cid, title, log_text(c, rows, f"{campaign_title(c)} — {title}"), now()))
@@ -5612,6 +5667,7 @@ def fx_event(cid, kind, /, **data):
     только Мастер (turntables/fx_table.py, fx_rows).
     Вид с приставкой «tv-» (tv-level) — только для телевизора: игрокам и Мастеру /live его не отдаёт."""
     db = get_db()
+    data = hero_scrub(cid, data)       # загадка: turntables/hero_veil.py
     if kind == "loot":
         notify_campaign(cid, "В общей добыче новые находки: " + data.get("sub", ""),
                         url_for("party", cid=cid) + "#loot")
@@ -8074,9 +8130,9 @@ def party(cid):
         redo = None
     sessions = db.execute("SELECT number FROM sessions WHERE campaign_id = ? ORDER BY number", (cid,)).fetchall()
     next_number = (ses or last)["number"] + (0 if ses else 1) if (ses or last) else \
-        ((sessions[-1]["number"] + 1) if sessions else 1)
+        ((sessions[-1]["number"] + 1) if sessions else session_zero.first_number(c))
     return render_template(
-        "party.html", c=c, chars=chars, abilities=dnd_data.ABILITIES, tvs=tvs, hero=hero, mine=mine,
+        "party.html", c=c, chars=chars, abilities=dnd_data.ABILITIES, tvs=tvs, hero=hero, mine=mine, mystery=hero_unknown(cid),
         chk=check_payload(hero, campaign=c) if hero else None,
         exs={ch["id"]: explain.char(ch, None, check_sheet(ch)) for ch in chars} if admin else {},
         full={ch["id"]: sees_all(ch) for ch in chars},
@@ -8201,8 +8257,8 @@ def campaign_players(cid):
     out = []
     for u in db.execute("SELECT id, username, is_admin, role FROM users ORDER BY username COLLATE NOCASE"):
         if u["id"] in ids and (not u["is_admin"] or u["id"] == own) and u["role"] != "spectator":
-            chars = [r[0] for r in db.execute("SELECT name FROM characters WHERE campaign_id = ? AND owner_id = ?"
-                                              " AND status != 'dead' ORDER BY id", (cid, u["id"]))]
+            chars = [r[0] for r in db.execute("SELECT name FROM characters ch WHERE campaign_id = ? AND owner_id = ?"
+                                              " AND status != 'dead' AND " + hero_known_sql("ch") + " ORDER BY id", (cid, u["id"]))]
             out.append({"id": u["id"], "username": u["username"], "chars": chars})
     return out
 
@@ -9060,8 +9116,9 @@ def author_name(cid, uid=None):
         return "?"
     if u["is_admin"]:
         return "Мастер"
+    # тайный герой (загадка) автора не называет: подпись хранится и видна всем — тогда остаётся ник
     names = [r[0] for r in get_db().execute("SELECT name FROM characters WHERE campaign_id = ? AND owner_id = ?"
-                                            " AND status != 'dead' ORDER BY id", (cid, u["id"]))]
+                                            " AND status != 'dead' AND veiled = 0 AND joined = 1 ORDER BY id", (cid, u["id"]))]
     return " / ".join(names) or u["username"]
 
 
@@ -9090,7 +9147,9 @@ def notify_campaign(cid, text, url):
     db = get_db()
     if db.execute("SELECT sandbox_user FROM campaigns WHERE id = ?", (cid,)).fetchone()[0]:
         return          # учебная кампания — только у её хозяина
-    ids = {p["id"] for p in campaign_players(cid)} | {r[0] for r in db.execute("SELECT id FROM users WHERE is_admin = 1")}
+    admins = {r[0] for r in db.execute("SELECT id FROM users WHERE is_admin = 1")}
+    hush = hero_named(cid, text)       # загадка: о тайном герое узнают только его владелец и Мастер
+    ids = (admins | (hush - {None})) if hush else ({p["id"] for p in campaign_players(cid)} | admins)
     for u in ids - {current_user()["id"]}:
         db.execute("INSERT INTO toasts (user_id, text, url, created_at) VALUES (?, ?, ?, ?)", (u, text[:400], url, now()))
 
@@ -9325,10 +9384,10 @@ def note_target(kind, tid):
         return (r["title"], url_for("article", title=r["title"]), None) if r else None
     if kind == "session":
         r = db.execute("SELECT * FROM sessions WHERE id = ?", (tid,)).fetchone()
-        return (f"Сессия {r['number']}" + (f": {r['title']}" if r["title"] else ""), url_for("index"), r["campaign_id"]) if r else None
+        return (session_zero.session_name(r["number"]) + (f": {r['title']}" if r["title"] else ""), url_for("index"), r["campaign_id"]) if r else None
     if kind == "character":
-        r = db.execute("SELECT id, name, campaign_id FROM characters WHERE id = ?", (tid,)).fetchone()
-        return (r["name"], url_for("character_view", cid=tid), r["campaign_id"]) if r else None
+        r = db.execute("SELECT * FROM characters WHERE id = ?", (tid,)).fetchone()
+        return (r["name"], url_for("character_view", cid=tid), r["campaign_id"]) if r and hero_known(r) else None      # загадка: hero_veil.py
     if kind == "handout":
         r = db.execute("SELECT * FROM handouts WHERE id = ?", (tid,)).fetchone()
         return (r["title"], url_for("party", cid=r["campaign_id"]) + "#handouts", r["campaign_id"]) \
@@ -9561,7 +9620,7 @@ def deal_open(cid):
     """Начать ведомость или сбросить её после изменения общего сундука."""
     db = get_db()
     row = db.execute("SELECT revision, data FROM loot_deals WHERE campaign_id = ?", (cid,)).fetchone()
-    chars = [ch["id"] for ch in load_characters("c.campaign_id = ?", (cid,))
+    chars = [ch["id"] for ch in load_characters("c.campaign_id = ?", (cid,), everyone=True)
              if ch["status"] == "alive" and ch["owner_id"]]
     pool = deal_pool(cid)
     data = {"id": secrets.token_hex(16), "pool": pool, "coin_pool": dict(pool["coins"]), "exchanged": False,
@@ -9581,9 +9640,9 @@ def deal_payload(cid):
     if not row:
         return None
     data = json.loads(row["data"])
-    chars = [ch for ch in load_characters("c.campaign_id = ?", (cid,)) if ch["status"] == "alive" and ch["owner_id"]]
-    return {"cid": cid, "revision": row["revision"], "data": data,
-            "chars": [{"id": ch["id"], "name": ch["name"], "mine": ch["owner_id"] == current_user()["id"]}
+    chars = [ch for ch in load_characters("c.campaign_id = ?", (cid,), everyone=True) if ch["status"] == "alive" and ch["owner_id"]]
+    return {"cid": cid, "revision": row["revision"], "data": data,     # тайный герой в ведомости есть, но без имени
+            "chars": [{"id": ch["id"], "name": hero_veil.NAME if ch["unknown"] else ch["name"], "mine": ch["owner_id"] == current_user()["id"]}
                       for ch in chars], "admin": is_admin(), "coins": COINS}
 
 
@@ -9626,7 +9685,7 @@ def loot_deal_action(cid):
         return {"ok": False, "error": "Сундук изменился: ведомость и согласия обновлены."}, 409
     if payload.get("revision") != row["revision"] or payload.get("deal_id") != data.get("id"):
         return {"ok": False, "error": "Ведомость изменилась, проверьте новую версию."}, 409
-    chars = {ch["id"]: ch for ch in load_characters("c.campaign_id = ?", (cid,))
+    chars = {ch["id"]: ch for ch in load_characters("c.campaign_id = ?", (cid,), everyone=True)
              if ch["status"] == "alive" and ch["owner_id"]}
     action = payload.get("action")
     if action in ("edit", "equal") and not is_admin() and not any(
@@ -10042,10 +10101,11 @@ def chat_people(cid):
     users = {r["id"]: r for r in db.execute("SELECT id, username, is_admin FROM users WHERE role != 'spectator'")}
     ids = {r[0] for r in db.execute("SELECT user_id FROM campaign_members WHERE campaign_id = ?", (cid,))}
     chars = {}
-    for r in db.execute("SELECT owner_id, name, status FROM characters WHERE campaign_id = ? AND owner_id IS NOT NULL"
+    for r in db.execute("SELECT owner_id, name, status, veiled, joined FROM characters WHERE campaign_id = ? AND owner_id IS NOT NULL"
                         " ORDER BY status != 'alive', id", (cid,)):
         ids.add(r["owner_id"])
-        if r["status"] != "dead":
+        # тайный герой (загадка) в чате игрока не называет: имена собеседников видны всем и остаются в переписке
+        if r["status"] != "dead" and not r["veiled"] and r["joined"]:
             chars.setdefault(r["owner_id"], []).append(r["name"])
     ids |= {u for u, r in users.items() if r["is_admin"]}
     admins = [u for u in ids if u in users and users[u]["is_admin"]]
@@ -10063,8 +10123,10 @@ def chat_people(cid):
 
 def chat_my_chars(cid, uid):
     """От лица каких героев игрок может писать в этой кампании."""
+    # от лица тайного героя (загадка) писать нельзя: подпись сообщения видят все
     return [{"id": r["id"], "name": r["name"]} for r in get_db().execute(
-        "SELECT id, name FROM characters WHERE campaign_id = ? AND owner_id = ? AND status != 'dead' ORDER BY id", (cid, uid))]
+        "SELECT id, name FROM characters WHERE campaign_id = ? AND owner_id = ? AND status != 'dead' AND veiled = 0 AND joined = 1"
+        " ORDER BY id", (cid, uid))]
 
 
 def chat_campaign():
@@ -10699,6 +10761,7 @@ def live():
     out["intro"] = intro_live(seen_cids, "gm" if admin else "pl")      # вступление сессии: static/intro.js
     out["music"] = music_payload("gm" if admin else "pl")             # фоновая музыка: turntables/music.py, static/music.js
     out["handout"] = None if admin else live_handout(uid, sorted({c["id"] for c in camps} | member_campaign_ids(uid)))
+    out["hero_cards"] = hero_cards_live(seen_cids, uid, admin)        # раскрытый герой: карточка на весь экран (static/hero-reveal.js)
     out["message"] = None if admin else live_message(uid, sorted({c["id"] for c in camps} | member_campaign_ids(uid)))
     out["rolls"] = [] if admin else live_rolls(uid)
     if not admin:
@@ -11697,7 +11760,7 @@ def tv_party(cid):
     npc_rows = db.execute("SELECT * FROM npcs WHERE campaign_id = ? AND listed = 1 ORDER BY name COLLATE NOCASE", (cid,)).fetchall()
     loot = loot_items(cid)
     money = loot_coins(cid)
-    return {"heroes": [tv_hero(ch) for ch in chars],
+    return {"heroes": [tv_hero(ch) for ch in chars], "mystery": hero_unknown(cid),
             "companions": [tv_companion(r) for r in npc_rows if r["companion"]],
             "scene": [npc_info(r) for r in npc_rows if r["in_scene"] and not r["companion"]],
             "combat": tv_combat(cid), "log": tv_log(cid),
@@ -11837,6 +11900,8 @@ def tv_state():
     out["brk"] = session_break(cid) if cid else None     # перерыв: экран у костра (static/break.js)
     out["vote"] = party_vote_payload(cid) if cid else None      # голосование отряда: столбики (static/vote.js)
     out["music"] = music_payload("tv")       # фоновая музыка: turntables/music.py, static/music.js
+    out["zero"] = zero_tv(c)                 # нулевая сессия: сцена записок (turntables/zero_flow.py, static/zero-scene.js)
+    out["cards"] = hero_cards_tv(c)          # карточки героев: отряд после нулевой сессии, новый герой, раскрытие (static/hero-cards.js)
     db.commit()
     return out
 
@@ -12560,6 +12625,14 @@ vtt.install(sys.modules[__name__])           # поле (виртуальный 
 travel_mod.install(sys.modules[__name__])    # путешествие по карте мира: /map/<id>/travel, /map/<id>/scale
 from turntables import chapter
 chapter.install(sys.modules[__name__])       # «Новая глава» — сцена начала и конца сессии: /campaign/<id>/session/chapter-preview
+from turntables import session_zero
+from turntables import zero_flow
+from turntables import hero_veil
+session_zero.install(sys.modules[__name__])  # нулевая сессия: пролог, настройки блока «Нулевая сессия»
+zero_flow.install(sys.modules[__name__])     # нулевая сессия: записки, замок класса и расы, страница игрока
+from turntables import hero_cards
+hero_cards.install(sys.modules[__name__])    # карточки героев на телевизоре и раскрытие героя столу
+hero_veil.install(sys.modules[__name__])     # загадка: неизвестный герой вместо нераскрытого, «Показать столу»
 from turntables import loot_cards
 loot_cards.install(sys.modules[__name__])    # сундук с несколькими предметами — раскрытие по картам: /fx/chest
 from turntables import session_prep

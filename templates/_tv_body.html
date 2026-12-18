@@ -16,7 +16,7 @@
 {%- endmacro %}
 
 <header class="tv-top">
-  <span class="tv-where">{% if c %}{{ campaign_title(c) }}{% else %}{{ world_name }}{% endif %}{% if ses %} <span class="tv-where-icon">{{ icon('u-combat') }}</span> Сессия {{ ses.number }}{{ ': ' ~ ses.title if ses.title }}{% endif %}</span>
+  <span class="tv-where">{% if c %}{{ campaign_title(c) }}{% else %}{{ world_name }}{% endif %}{% if ses %} <span class="tv-where-icon">{{ icon('u-combat') }}</span> {{ ses.number|ses_name }}{{ ': ' ~ ses.title if ses.title }}{% endif %}</span>
   <time class="tv-clock"></time>
 </header>
 {% if not c %}
@@ -40,7 +40,18 @@
         {{ chips(h.conditions, h.exhaustion, h.conc) }}
       </div>
     </article>
-    {% else %}<p class="tv-muted">{{ icon('u-shield') }} В отряде пока никого.</p>{% endfor %}
+    {% endfor %}
+    {# загадка (turntables/hero_veil.py): герой в отряде, но столу его ещё не показали — ни имени, ни игрока #}
+    {% for q in mystery %}
+    <article class="tv-hero tv-veiled" data-veil="{{ q.key }}" aria-label="Неизвестный герой">
+      <span class="tv-av-wrap"><span class="tv-avatar" aria-hidden="true">?</span></span>
+      <div class="tv-hero-body">
+        <div class="tv-hero-name">???</div>
+        <div class="tv-hero-sub muted">Ещё не раскрыт</div>{# короткие слова: в узкой ячейке строка не рвётся посреди слова #}
+      </div>
+    </article>
+    {% endfor %}
+    {% if not heroes and not mystery %}<p class="tv-muted">{{ icon('u-shield') }} В отряде пока никого.</p>{% endif %}
     {% for n in companions %}
     <article class="tv-hero companion" {{ fx_attrs('tv-npc-' ~ n.id, n.name, n.hp, n.hp_max, n.temp, n.conditions, n.conc, false, false, none, '', '', false, n.exhaustion, n.roll, n.hit) }}>
       <span class="tv-av-wrap">{{ npc_avatar(n, 'tv-avatar') }}{% if n.dodge %}<span class="tv-dodge" title="Уклоняется">{{ icon('u-shield') }}</span>{% endif %}</span>
@@ -176,7 +187,7 @@
   <section class="tv-campaign">
     <h1>{{ k.title }}{% if k.row.status != 'current' %} <span class="tv-muted">(завершена)</span>{% endif %}</h1>
     {% if k.summary_html %}<div class="wiki">{{ k.summary_html }}</div>{% endif %}
-    {% for s in k.sessions %}<h2>Сессия {{ s.row.number }}{{ ': ' ~ s.row.title if s.row.title }}</h2><div class="wiki">{{ s.html }}</div>{% endfor %}
+    {% for s in k.sessions %}<h2>{{ s.row.number|ses_name }}{{ ': ' ~ s.row.title if s.row.title }}</h2><div class="wiki">{{ s.html }}</div>{% endfor %}
     {% if not k.summary_html and not k.sessions %}<p class="tv-muted">Рекапов пока нет.</p>{% endif %}
   </section>
   {% endfor %}
@@ -186,7 +197,7 @@
 <div class="tv-page tv-read">
   {% if recap %}
   <p class="tv-kicker">{{ campaign_title(c) }}</p>
-  <h1>Сессия {{ recap.row.number }}{{ ': ' ~ recap.row.title if recap.row.title }}</h1>
+  <h1>{{ recap.row.number|ses_name }}{{ ': ' ~ recap.row.title if recap.row.title }}</h1>
   {% if recap.html %}<div class="wiki">{{ recap.html }}</div>{% else %}<p class="tv-muted">Рекапа этой сессии пока нет.</p>{% endif %}
   {% if recap.npcs_html %}<h2>Кого встретили</h2><div class="wiki">{{ recap.npcs_html }}</div>{% endif %}
   {% else %}<p class="tv-muted">Такой сессии нет.</p>{% endif %}

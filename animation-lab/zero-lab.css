@@ -1,0 +1,79 @@
+/* Репетиция нулевой сессии (zero.html). Раскладка, ход репетиции и пульт — общие с «Ритуалом сбора» (ritual-lab.css);
+   здесь — экран в рамке, правила слева и стол Мастера с игроками. Цвета — только из тем (tokens.css). */
+
+/* ---------- правила репетиции ---------- */
+.zl .zl-rule { margin-top: 22px; }
+.zl .zl-rule legend { margin-bottom: 8px; padding: 0; font: 600 var(--fs-sm) var(--font-ui); }
+.zl-rule .seg-radio { margin: 0; }
+.zl-rule .seg-radio label { flex: 1; }
+.zl-rule .seg-radio span { padding: .45em .4em; white-space: nowrap; }
+.zl .rl-side > .rl-hint { margin-top: 14px; }
+.zl .zl-sound { display: inline-flex; margin-top: 20px; }
+
+/* ---------- экран: маленький телевизор 1280×720, уменьшенный до ширины рамки (zero-lab.js) ---------- */
+.zl-screen { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border-radius: var(--r-lg); background: var(--bg2);
+  box-shadow: 0 0 0 1px var(--hairline), 0 26px 50px -30px var(--shadow); }
+.zl-screen iframe { position: absolute; top: 0; left: 0; width: 1280px; height: 720px; border: 0; transform-origin: 0 0; }
+.zl-screen:fullscreen, .zl-screen.is-full { width: 100vw; height: 100vh; aspect-ratio: auto; border-radius: 0; box-shadow: none; }
+.zl-screen:fullscreen iframe, .zl-screen.is-full iframe { width: 100%; height: 100%; }
+
+/* ---------- пульт сразу под экраном: главная кнопка не прыгает, когда меняется подсказка ---------- */
+.zl .rl-toolbar { justify-content: flex-start; }
+
+/* ---------- ход репетиции: пять шагов ---------- */
+.zl-phases b { font-variant-numeric: lining-nums tabular-nums; }
+.zl .rl-actions #step { min-width: 15.5em; justify-content: center; }
+.zl .rl-actions #step:disabled { opacity: .7; cursor: default; }
+/* совпадение: вместо главной кнопки — три решения Мастера, прямо под экраном */
+.zl-choice { display: flex; flex-wrap: wrap; gap: 8px; }
+.zl-choice[hidden], .zl #step[hidden] { display: none; }
+
+/* ---------- стол: Мастер и игроки ---------- */
+.zl-desk { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 14px; }
+.zl-desk .rl-note { grid-column: 1 / -1; margin-top: 6px; }
+.zl-panel { min-width: 0; padding: 14px 16px 16px; border: 1px solid var(--hairline); border-radius: var(--r-lg); background: var(--panel); }
+.zl-panel .rl-roster-head { margin-bottom: 12px; }
+.zl-panel .rl-roster-head h2 { font-size: var(--fs-lg); }
+.zl-eyebrow { margin: 0 0 6px; color: var(--muted); font: 600 var(--fs-2xs)/1.3 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; }
+.zl-lead { margin: 0; font: var(--fs-md)/1.45 var(--font-ui); }
+.zl-lead b, .zl-word, .zl-seat { font-variant-numeric: lining-nums tabular-nums; }
+.zl-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.zl-row:empty { display: none; }
+.zl-panel .rl-hint { margin-top: 10px; }
+
+.zl-slips { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.zl-slips li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; min-height: 2.9em; padding: 6px 8px 6px 12px;
+  border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--bg2); font: var(--fs-sm)/1.3 var(--font-ui);
+  transition: border-color .2s var(--ease-out), background .2s var(--ease-out); }
+.zl-word { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.zl-mark { color: var(--muted); font-size: var(--fs-xs); }
+.zl-slip-act { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.zl-slips .is-accepted { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); background: color-mix(in srgb, var(--accent) 7%, var(--bg2)); }
+.zl-slips .is-accepted .zl-mark { color: var(--accent-text); }
+.zl-slips .is-clash { border-color: color-mix(in srgb, var(--red) 60%, var(--border)); background: color-mix(in srgb, var(--red) 8%, var(--bg2)); }
+.zl-slips .is-clash .zl-mark { color: var(--red); font-weight: 600; }
+.zl-slips .is-empty { border-style: dashed; background: transparent; }
+.zl-slips .is-empty .zl-word { color: var(--muted); font-weight: 400; }
+.zl-seat { flex: none; display: grid; place-items: center; width: 1.9em; height: 1.9em; margin-left: -4px; border-radius: 50%;
+  background: var(--accent-soft); color: var(--accent-text); font: 600 var(--fs-xs) var(--font-ui); }
+.zl-clash { margin-top: 10px; padding: 10px 12px 12px; border: 1px solid color-mix(in srgb, var(--red) 55%, var(--border)); border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--red) 7%, transparent); }
+.zl-clash p { margin: 0; font: var(--fs-sm)/1.4 var(--font-ui); }
+.zl-clash .zl-row { margin-top: 8px; }
+
+/* ---------- узкие экраны ---------- */
+@media (max-width: 900px) {
+  .zl-desk { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  .zl-phases { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .zl-phases b { min-height: 1.3em; }
+  .zl .rl-actions #step { grid-column: 1 / -1; min-width: 0; white-space: normal; }
+  .zl-choice { grid-column: 1 / -1; }
+  .zl-choice .btn { flex: 1 1 auto; justify-content: center; }
+  .zl-rule .seg-radio span { white-space: normal; }
+  .zl-slip-act .btn { min-height: var(--touch); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .zl-slips li { transition: none; }
+}

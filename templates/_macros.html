@@ -99,8 +99,8 @@
     {% if is_admin %}{% set gm = c.gm %}
     <section class="gp" aria-label="Панель Мастера">
       <div class="gp-status">
-        {% if gm.ses %}<span class="gp-badge running"><i class="gp-dot"></i> Сессия {{ gm.ses.number }} идёт с {{ gm.ses.started_at[11:16] }}</span>
-        {% elif gm.last %}<span class="gp-badge">Сессия {{ gm.last.number }} · завершена</span>
+        {% if gm.ses %}<span class="gp-badge running"><i class="gp-dot"></i> {{ gm.ses.number|ses_name }} идёт с {{ gm.ses.started_at[11:16] }}</span>
+        {% elif gm.last %}<span class="gp-badge">{{ gm.last.number|ses_name }} · {{ 'завершён' if gm.last.number == 0 else 'завершена' }}</span>
         {% else %}<span class="gp-badge">Сессий ещё не было</span>{% endif %}
         {% if gm.waiting %}<a class="gp-alert" href="{{ url_for('my_characters') }}" title="Герои, которых игроки отправили на согласование">{{ icon('u-user') }} На согласовании: <b>{{ gm.waiting }}</b></a>{% endif %}
         {% if gm.levels %}<a class="gp-alert" href="{{ url_for('party', cid=c.row.id) }}" title="Повышения уровня, которые игроки ещё не применили">{{ icon('u-levelup') }} Ждут повышения: <b>{{ gm.levels }}</b></a>{% endif %}
@@ -111,9 +111,9 @@
         <a class="gp-tile on" href="{{ url_for('party', cid=c.row.id) }}"><span class="gp-ic">{{ icon('u-action') }}</span><span class="gp-tx"><b>Сессия идёт</b><small>к столу: отряд, бой, НПС, инициатива</small></span></a>
         {% else %}
         {% set prepd = session_prepared(c.row.id) %}{% set start_no = prepd.row.number if prepd else gm.next_number %}
-        <form method="post" action="{{ url_for('session_live', cid=c.row.id) }}" class="gp-form" data-sure="Начать сессию {{ start_no }}?{{ ' Начнётся вступление.' if prepd and prepd.steps }} Игроки увидят, что игра идёт.">
+        <form method="post" action="{{ url_for('session_live', cid=c.row.id) }}" class="gp-form" data-sure="Начать {{ start_no|ses_name('acc', true) }}?{{ ' Начнётся вступление.' if prepd and prepd.steps }} Игроки увидят, что игра идёт.">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="number" value="{{ start_no }}">
-          <button class="gp-tile primary" name="action" value="start"><span class="gp-ic">{{ icon('u-action') }}</span><span class="gp-tx"><b>Начать сессию {{ start_no }}</b><small>{{ 'подготовлена · со вступлением' if prepd and prepd.steps else 'игроки увидят, что игра пошла' }}</small></span></button>
+          <button class="gp-tile primary" name="action" value="start"><span class="gp-ic">{{ icon('u-action') }}</span><span class="gp-tx"><b>Начать {{ start_no|ses_name('acc', true) }}</b><small>{{ 'подготовлена · со вступлением' if prepd and prepd.steps else 'игроки увидят, что игра пошла' }}</small></span></button>
         </form>
         {% endif %}
         {% if not gm.ses %}<a class="gp-tile" href="{{ url_for('party', cid=c.row.id) }}"><span class="gp-ic">{{ icon('u-shield') }}</span><span class="gp-tx"><b>Отряд и бой</b><small>герои, НПС, инициатива</small></span></a>{% endif %}
@@ -180,7 +180,7 @@
             <ol class="song-list">
               {% for so in songs %}<li><button type="button" class="song-item" data-song="{{ so.src }}">
                 {% if so.cover %}<img class="song-cover" src="{{ so.cover }}" alt="" loading="lazy">{% else %}<span class="song-cover song-ph" aria-hidden="true">♪</span>{% endif %}
-                <span class="song-txt"><b>{{ so.title }}</b><small>{{ so.artist ~ ' · ' if so.artist }}Сессия {{ so.number }}{{ ': ' ~ so.session if so.session }}</small></span>
+                <span class="song-txt"><b>{{ so.title }}</b><small>{{ so.artist ~ ' · ' if so.artist }}{{ so.number|ses_name }}{{ ': ' ~ so.session if so.session }}</small></span>
                 <span class="song-state" aria-hidden="true">▶</span></button></li>{% endfor %}
             </ol>
             <audio class="song-audio" preload="none" controls hidden></audio>
@@ -191,7 +191,7 @@
         {% set stat_nums = stats_sessions(c.row.id) if c.member else [] %}
         {% for s in c.sessions %}
         <details class="recap">
-          <summary><h4 class="hsum">Сессия {{ s.row.number }}{% if s.row.title %}: {{ s.row.title }}{% endif %}{% if s.row.date %} <span class="muted small">· {{ s.row.date }}</span>{% endif %}</h4></summary>
+          <summary><h4 class="hsum">{{ s.row.number|ses_name }}{% if s.row.title %}: {{ s.row.title }}{% endif %}{% if s.row.date %} <span class="muted small">· {{ s.row.date }}</span>{% endif %}</h4></summary>
           <div class="recap-body">
             {% set replay = intro_replay_url(s.row) %}
             {% if replay %}<p><button type="button" class="btn btn-small btn-ghost" data-intro-replay="{{ replay }}">▶ Пересмотреть вступление</button></p>{% endif %}

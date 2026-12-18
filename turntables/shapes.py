@@ -117,7 +117,7 @@ def install(a):
         if wt is None:
             return
         notes = []
-        for ch in a.load_characters("c.campaign_id = ?", (cid,)):
+        for ch in a.load_characters("c.campaign_id = ?", (cid,), everyone=True):     # время идёт для всех героев, кто бы его ни сдвинул
             st = a.load_char_state(ch["id"])
             f = st.get("form")
             if f and f.get("ends") is not None and wt >= f["ends"]:

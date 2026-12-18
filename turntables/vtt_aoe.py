@@ -234,8 +234,9 @@ def install(a, K):
                     return K.fail("Сессия не идёт или Мастер не включил «Игроки сами вносят данные», поэтому область ставит Мастер.", 403, "frozen")
                 if not K.vtt_rules(c).get("aoe_players", True):
                     return K.fail("Области ставит Мастер. Скажите ему, куда.", 403, "gm_only")
-                ch = db.execute("SELECT id, name FROM characters WHERE campaign_id = ? AND owner_id = ? AND status = 'alive' ORDER BY id", (c["id"], u["id"])).fetchone()
-                props.update(proposed=True, actor=f"pc:{ch['id']}" if ch else "", who=ch["name"] if ch else u["username"])
+                ch = db.execute("SELECT id, name, veiled, joined FROM characters WHERE campaign_id = ? AND owner_id = ? AND status = 'alive' ORDER BY id", (c["id"], u["id"])).fetchone()
+                secret = bool(ch) and (ch["veiled"] or not ch["joined"])        # тайный герой (загадка) область не подписывает
+                props.update(proposed=True, actor=f"pc:{ch['id']}" if ch else "", who=ch["name"] if ch and not secret else u["username"])
                 for old in rows(mid):          # у игрока одно предложение: новое заменяет прежнее
                     if old["owner_id"] == u["id"] and jload(old["props"]).get("proposed"):
                         db.execute("DELETE FROM vtt_shapes WHERE id = ?", (old["id"],))

@@ -1,0 +1,81 @@
+<!doctype html>
+<!-- Экран телевизора для репетиции нулевой сессии (zero.html открывает его в рамке).
+     Здесь работают настоящие сцены сайта: записки, комната создания героев, карточки героев и экран «Отряд».
+     Состояние вместо сервера даёт zero-sim.js; своей шапки лаборатории у страницы нет. -->
+<html lang="ru" class="tv-html">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Экран репетиции · Нулевая сессия</title>
+  <link rel="icon" href="data:,">
+  <script>
+    // оформление — то же, что выбрано в лаборатории: берём у страницы репетиции и следим за сменой темы
+    (function () {
+      var R = document.documentElement, P = null;
+      try { if (parent !== window) P = parent.document.documentElement; } catch (e) { P = null; }
+      function look() {
+        if (!P) return;
+        ['theme', 'themeBase', 'style', 'font'].forEach(function (k) { if (P.dataset[k]) R.dataset[k] = P.dataset[k]; else delete R.dataset[k]; });
+        R.style.cssText = P.style.cssText;
+        ['lab-font-css', 'lab-style-css', 'ui-font-roles'].forEach(function (id) {
+          var from = parent.document.getElementById(id);
+          if (from && !document.getElementById(id)) document.head.appendChild(document.importNode(from, true));
+        });
+      }
+      look();
+      document.addEventListener('DOMContentLoaded', look);
+      if (P) new MutationObserver(look).observe(P, {attributes: true, attributeFilter: ['data-theme', 'data-theme-base', 'data-font', 'style']});
+      window.ic = function (n) { return '<svg class="ic" aria-hidden="true" focusable="false"><use href="../static/icons.svg#' + n + '"></use></svg>'; };
+    })();
+  </script>
+  <link rel="stylesheet" href="../static/tokens.css">
+  <link rel="stylesheet" href="../static/base.css">
+  <link rel="stylesheet" href="../static/components.css">
+  <link rel="stylesheet" href="../static/screens.css">
+  <link rel="stylesheet" href="../static/fx.css">
+  <link rel="stylesheet" href="../static/fx-moments.css">
+  <link rel="stylesheet" href="../static/fx-scenes.css">
+  <link rel="stylesheet" href="../static/tv.css">
+  <link rel="stylesheet" href="../static/motion.css">
+  <link rel="stylesheet" href="../static/zero-scene.css">
+  <link rel="stylesheet" href="../static/hero-cards.css">
+  <link rel="stylesheet" href="../static/ritual.css">
+  <link rel="stylesheet" href="../static/ritual-rooms.css">
+  <style>
+    /* Рамка репетиции вместо телевизора: указатель виден, прокрутки нет. */
+    .tv-body { cursor: default; }
+    .zl-quiet { margin: 0; color: var(--muted); font: var(--fs-sm)/1.45 var(--font-ui); }
+  </style>
+  <script src="../static/fx.js" defer></script>
+  <script src="../static/fx-moments.js" defer></script>
+  <script src="../static/fx-scenes.js" defer></script>
+  <script src="../static/zero-scene.js" defer></script>
+  <script src="../static/zero-tv.js" defer></script>
+  <script src="../static/hero-cards.js" defer></script>
+  <script src="../static/ritual-signs.js" defer></script>
+  <script src="../static/ritual-geo.js" defer></script>
+  <script src="../static/ritual.js" defer></script>
+  <script src="../static/ritual-room-masks.js" defer></script>
+  <script src="../static/zero-room.js" defer></script>
+  <script src="zero-screen.js" defer></script>
+</head>
+<body class="tv-body layout-party page-party tv-pointer">
+<main id="tv-main" class="tv-main">
+  <h1 class="sr-only">Экран для стола: репетиция нулевой сессии</h1>
+  <div id="tv-root">
+    <header class="tv-top">
+      <span class="tv-where" id="where"></span>
+      <time class="tv-clock" id="clock"></time>
+    </header>
+    <div class="tv-grid">
+      <section class="tv-col tv-heroes" id="heroes" aria-label="Отряд"></section>
+      <section class="tv-col tv-center"></section>
+      <section class="tv-col tv-feed" aria-label="События">
+        <h2 id="feed-title"></h2>
+        <p class="zl-quiet">Это экран «Отряд». На настоящем телевизоре здесь идёт лента событий сессии.</p>
+      </section>
+    </div>
+  </div>
+</main>
+</body>
+</html>

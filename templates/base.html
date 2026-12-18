@@ -41,6 +41,7 @@
   <link rel="stylesheet" href="{{ asset('combat-plus.css') }}">
   <link rel="stylesheet" href="{{ asset('rulings.css') }}">
   <link rel="stylesheet" href="{{ asset('layers.css') }}">
+  {% if current_user and not is_admin %}<link rel="stylesheet" href="{{ asset('hero-cards.css') }}"><link rel="stylesheet" href="{{ asset('hero-reveal.css') }}">{% endif %}
   <script src="{{ asset('layers.js') }}"></script>
   <script>
   /* Смена стиля с перезагрузкой — на странице «Оформление» (_appearance_script.html → styleVeil), вторая половина;
@@ -369,6 +370,7 @@ document.addEventListener('keydown', function (e) { if (e.key === 'Escape') docu
 <script src="{{ asset('turn-panel.js') }}" defer></script>
 <script src="{{ asset('combat-setup.js') }}" defer></script>
 <script src="{{ asset('live.js') }}" defer></script>
+{% if current_user and not is_admin %}<script src="{{ asset('hero-cards.js') }}" defer></script><script src="{{ asset('hero-reveal.js') }}" defer></script>{% endif %}{# раскрытый герой: карточка на весь экран #}
 <script src="{{ asset('break.js') }}" defer></script>
 <script src="{{ asset('vote.js') }}" defer></script>
 <script src="{{ asset('sketchpad.js') }}" defer></script>

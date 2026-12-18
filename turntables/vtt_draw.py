@@ -140,7 +140,7 @@ def install(a, K):
     def who_of(c, u, role):
         if role == "gm":
             return "Мастер"
-        r = get_db().execute("SELECT name FROM characters WHERE campaign_id = ? AND owner_id = ? AND status = 'alive' ORDER BY id", (c["id"], u["id"])).fetchone()
+        r = get_db().execute("SELECT name FROM characters WHERE campaign_id = ? AND owner_id = ? AND status = 'alive' AND veiled = 0 AND joined = 1 ORDER BY id", (c["id"], u["id"])).fetchone()
         return r["name"] if r else u["username"]
 
     def pin_props(f, c, role, old=None):

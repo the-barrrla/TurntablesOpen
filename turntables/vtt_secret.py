@@ -131,7 +131,7 @@ def install(a, K):
     def passive_of(cid, chid):
         cache = g.setdefault("_vtt_passive", {})
         if chid not in cache:
-            chars = a.load_characters("c.id = ? AND c.campaign_id = ?", (chid, cid))
+            chars = a.load_characters("c.id = ? AND c.campaign_id = ?", (chid, cid), everyone=True)      # расчёт: число наружу не идёт
             cache[chid] = int(chars[0]["calc"].get("passive") or 10) if chars else 10
         return cache[chid]
 

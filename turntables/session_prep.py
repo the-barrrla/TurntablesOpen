@@ -13,6 +13,7 @@ from markupsafe import Markup, escape
 from werkzeug.datastructures import FileStorage
 
 from turntables import session_intro as I
+from turntables import session_zero
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS session_files (     -- файлы подготовки сессии: картинки, гифки, видео, звуки, песни
@@ -78,9 +79,11 @@ def install(a):
         return {f["id"]: f for f in files}
 
     def played_next(cid):
-        """Номер, с которого может начаться следующая игра: после идущей или последней сыгранной (иначе 1)."""
+        """Номер, с которого может начаться следующая игра: после идущей или последней сыгранной (иначе 1, с прологом — 0)."""
         ses, last = a.running_session(cid), a.last_session(cid)
-        return (ses or last)["number"] + (0 if ses else 1) if (ses or last) else 1
+        if ses or last:
+            return (ses or last)["number"] + (0 if ses else 1)
+        return session_zero.first_number(get_db().execute("SELECT * FROM campaigns WHERE id = ?", (cid,)).fetchone())
 
     def prepared(cid, number=None):
         """Подготовленная к игре сессия: ближайшая запланированная с номером не меньше следующего."""
@@ -421,7 +424,7 @@ def install(a):
                 [cid, *kinds]):
             g = groups.setdefault(r["session_id"], {"sid": r["session_id"], "number": r["number"], "files": [],
                                                     "current": bool(cur and cur["id"] == r["session_id"]),
-                                                    "title": f"Сессия {r['number']}" + (f" «{r['s_title']}»" if r["s_title"] else "")})
+                                                    "title": session_zero.session_name(r["number"]) + (f" «{r['s_title']}»" if r["s_title"] else "")})
             g["files"].append({"id": r["id"], "name": r["name"], "kind": r["kind"], "kind_name": KIND_NAMES[r["kind"]],
                                "size": r["size"], "url": url_for("session_file", fid=r["id"], v=r["file"][:8])})
         out = sorted(groups.values(), key=lambda g: (not g["current"], -g["number"]))

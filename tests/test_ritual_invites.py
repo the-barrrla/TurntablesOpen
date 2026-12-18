@@ -35,6 +35,44 @@ ok(A.app.test_client().get("/admin/ritual/invites").status_code in (302, 403), "
 pl = client("player")
 ok(pl.get("/admin/ritual/invites").status_code == 403, "игроку свитки недоступны")
 
+# настройка свитков: по умолчанию свиток как был, правки Мастера хранятся у сбора и проверяются сервером
+import json  # noqa: E402
+plain = R.scroll_read("")
+ok(all(plain[k] == {"on": True, "text": None} for k in R.SCROLL_TEXTS) and all(plain[k] for k in R.SCROLL_SHOW)
+   and plain["picture"] == "part" and plain["boxes"] == [], "без настройки свиток обычный: все части на месте, тексты свои")
+ok('data-edit-toggle' in inv and "ritual-scroll-editor.js" in inv and 'id="scroll-setup"' in inv, "на странице свитков есть «Настроить свиток»")
+seat_uids = [row["uid"] for row in q("SELECT uid FROM ritual_seat WHERE rid=? ORDER BY uid", (rid,))]
+ok(all(f'data-uid="{u}"' in inv for u in seat_uids), "свиток знает своё место — для надписи только на нём")
+made = {"title": {"on": True, "text": "  Зов  костра  "}, "lead": {"on": False, "text": None}, "foot": {"text": 5},
+        "qr": False, "creds": "нет", "picture": "sign",
+        "boxes": [{"id": "a1", "text": "Приходи к восьми\r\nс кружкой", "x": 150, "y": -4, "w": 90, "size": 99, "align": "middle", "bold": True},
+                  {"id": "a1", "text": "Только тебе", "seat": seat_uids[1], "italic": "да"},
+                  {"text": "Чужое место", "seat": 999999},
+                  {"text": "Не место", "seat": True}, "мусор"]}
+r = gm.post("/admin/ritual", data=dict(action="scroll", rid=rid, csrf_token=gm.t, scroll=json.dumps(made)))
+saved = r.get_json()["scroll"]
+ok(r.status_code == 200 and saved["title"] == {"on": True, "text": "Зов костра"} and saved["lead"] == {"on": False, "text": None}
+   and saved["foot"] == {"on": True, "text": None}, "тексты: пробелы сжаты, скрытое запомнено, не строка — обычный текст")
+ok(saved["qr"] is False and saved["creds"] is True and saved["picture"] == "sign", "переключатели: только явное «нет» прячет часть свитка")
+b1, b2 = saved["boxes"][0], saved["boxes"][1] if len(saved["boxes"]) > 1 else {}
+ok(len(saved["boxes"]) == 2 and b1["text"] == "Приходи к восьми\nс кружкой" and (b1["x"], b1["y"], b1["size"], b1["align"]) == (95, 0, 40, "left")
+   and b1["w"] == 5 and b1["bold"] is True, "своя надпись: строки сохранены, место, ширина и размер в пределах свитка")
+ok(b2.get("seat") == seat_uids[1] and b2.get("id") != b1["id"] and b2.get("italic") is False,
+   "надпись одного свитка остаётся его; повтор имени получает новое; чужое место и мусор выброшены")
+ok(json.loads(q("SELECT scroll FROM ritual_run WHERE id=?", (rid,))[0]["scroll"]) == saved, "настройка хранится у сбора")
+page2 = gm.get("/admin/ritual/invites").text
+setup = json.loads(re.search(r'<script id="scroll-setup" type="application/json">(.*?)</script>', page2, re.S).group(1))
+ok(setup["scroll"] == saved and setup["rid"] == rid and setup["csrf"], "страница свитков получает настройку и всё для сохранения")
+ok(gm.post("/admin/ritual", data=dict(action="scroll", rid=rid, csrf_token=gm.t, scroll="{не json")).status_code == 400
+   and gm.post("/admin/ritual", data=dict(action="scroll", rid=rid, csrf_token=gm.t, scroll="x" * 70000)).status_code == 400
+   and json.loads(q("SELECT scroll FROM ritual_run WHERE id=?", (rid,))[0]["scroll"]) == saved, "испорченная настройка не затирает сохранённую")
+ok(gm.post("/admin/ritual", data=dict(action="scroll", rid=rid + 1, csrf_token=gm.t, scroll="{}")).status_code == 409, "чужой сбор не правится")
+ok(pl.post("/admin/ritual", data=dict(action="scroll", rid=rid, csrf_token=pl.t, scroll="{}")).status_code == 403, "игроку настройка свитков недоступна")
+many = gm.post("/admin/ritual", data=dict(action="scroll", rid=rid, csrf_token=gm.t,
+                                          scroll=json.dumps({**saved, "boxes": [{"text": str(i)} for i in range(40)]}))).get_json()["scroll"]
+ok(len(many["boxes"]) == R.SCROLL_BOXES and len({b["id"] for b in many["boxes"]}) == R.SCROLL_BOXES, "своих надписей не больше 24, имена разные")
+gm.post("/admin/ritual", data=dict(action="scroll", rid=rid, csrf_token=gm.t, scroll=json.dumps(saved)))
+
 # вход: логин уже вписан по ссылке из QR; чёрточку, пробелы и заглавные буквы в пароле прощаем
 ok(manage("start", rid=rid).status_code == 302, "ритуал начат")
 alias, pw = tickets[0]
@@ -71,4 +109,12 @@ shown = dict(re.findall(r'<code>(r-[a-z0-9]+)</code>.*?<code>([A-Za-z0-9_-]+)</c
 x("UPDATE users SET password_hash=? WHERE id=?", (generate_password_hash(shown), old_uid))
 ok(len(shown) == 12 and login(tickets[3][0], shown) == "/ritual" and login(tickets[3][0], shown.lower() + "!") == "/login",
    "приглашение, выданное до смены формата, входит со своим прежним паролем")
+
+# следующий сбор получает свитки, как их настроили в прошлый раз, но без надписей прежних мест
+manage("cancel", rid=rid)
+manage("prepare", cid=cid, names="Тая\nРома\nВика\nЛёша")
+nxt = q("SELECT id, scroll FROM ritual_run ORDER BY id DESC LIMIT 1")[0]
+kept = json.loads(nxt["scroll"])
+ok(nxt["id"] != rid and kept["title"] == saved["title"] and kept["picture"] == "sign" and kept["qr"] is False
+   and [b["text"] for b in kept["boxes"]] == [b1["text"]], "новый сбор: свиток как в прошлый раз, надписи отдельных мест не переходят")
 print("ALL OK")

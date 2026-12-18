@@ -34,6 +34,8 @@
   <link rel="stylesheet" href="{{ asset('motion.css') }}">
   <link rel="stylesheet" href="{{ asset('intro.css') }}">
   <link rel="stylesheet" href="{{ asset('music.css') }}">
+  <link rel="stylesheet" href="{{ asset('zero-scene.css') }}">
+  <link rel="stylesheet" href="{{ asset('hero-cards.css') }}">
   <link rel="stylesheet" id="tv-font-css" href="{{ asset('fonts/style-' ~ ui.style ~ '.css') }}">
   <link rel="stylesheet" id="tv-style-css" href="{{ asset('styles/' ~ ui.style ~ '.css') }}">
   <link rel="icon" type="image/png" href="{{ asset('icons/favicon.png') }}">
@@ -103,6 +105,9 @@ window.TV = {state: {{ url_for('tv_state')|tojson }}, frame: {{ url_for('tv_fram
 <script>window.MUSIC = {tvOut: {{ 'false' if current_user.is_admin else 'true' }}, csrf: {{ csrf_token()|tojson }}, icons: {{ asset('icons.svg')|tojson }}};</script>
 <script src="{{ asset('music.js') }}" defer></script>
 <script src="{{ asset('tv-scenes.js') }}" defer></script>
+<script src="{{ asset('zero-scene.js') }}" defer></script>
+<script src="{{ asset('zero-tv.js') }}" defer></script>
+<script src="{{ asset('hero-cards.js') }}" defer></script>
 <script src="{{ asset('tv.js') }}" defer></script>
 <script src="{{ asset('break.js') }}" defer></script>
 <script src="{{ asset('vote.js') }}" defer></script>
@@ -127,5 +132,6 @@ window.TV = {state: {{ url_for('tv_state')|tojson }}, frame: {{ url_for('tv_fram
 {% for file in ritual_scene_files() %}<script src="{{ asset(file) }}" defer></script>
 {% endfor %}
 <script src="{{ asset('ritual-tv.js') }}" defer></script>
+<script src="{{ asset('zero-room.js') }}" defer></script>
 </body>
 </html>

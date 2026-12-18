@@ -7,7 +7,7 @@
 <p class="muted">Разбор завершённых боёв: раунды, урон и лечение, критические удары и ходы каждого.</p>
 {% for r in rows %}
 <a class="card cr-link" href="{{ url_for('combat_report', rid=r.id) }}">
-  <b>Бой {{ r.ended_at|human_dt(true) }}{% if r.session_number %} · сессия {{ r.session_number }}{% endif %}</b>
+  <b>Бой {{ r.ended_at|human_dt(true) }}{% if r.session_number %} · {{ r.session_number|ses_name('nom', true) }}{% endif %}</b>
   <span class="muted small">раундов: {{ r.rounds }} · записанных действий: {{ r.n }}</span>
 </a>
 {% else %}

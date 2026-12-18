@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{# Нулевая сессия, пульт Мастера (turntables/zero_flow.py, static/zero-gm.js): чаша, стол записок, совпадения, создание
+   героев. Записки анонимны: здесь нет ни имён, ни номеров мест — только слово на записке и её место на столе. #}
+{% block title %}Нулевая сессия{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('session-zero.css') }}">{% endblock %}
+{% block content %}
+<p class="crumbs muted small"><a href="{{ url_for('party', cid=c.id) }}">← Отряд</a></p>
+<div class="zg" id="zg" data-state="{{ url_for('zero_state', cid=c.id) }}" data-act="{{ url_for('zero_gm', cid=c.id) }}"
+     data-settings="{{ url_for('campaign_edit', cid=c.id) }}#zero-rules">
+  <header class="zg-head">
+    <div>
+      <h1>Нулевая сессия</h1>
+      <p class="muted">{{ campaign_title(c) }}</p>
+    </div>
+    <ol class="zg-steps" id="zg-steps" aria-label="Ход нулевой сессии">
+      <li data-step="class">Классы</li><li data-step="race">Расы</li><li data-step="room">Герои</li><li data-step="cards">Отряд</li>
+    </ol>
+  </header>
+  <div class="zg-body" id="zg-body" aria-live="polite"></div>
+  <footer class="zg-foot" id="zg-foot"></footer>
+</div>
+<dialog class="modal modal-sm" id="zg-confirm" aria-labelledby="zg-confirm-t">
+  <form method="dialog">
+    <h2 id="zg-confirm-t"></h2>
+    <p id="zg-confirm-p"></p>
+    <div class="row"><button class="btn" value="yes" id="zg-confirm-yes"></button><button class="btn btn-ghost" value="no" autofocus>Отмена</button></div>
+  </form>
+</dialog>
+<script>window.ZERO_GM = {state: {{ state|tojson }}, rules: {{ {'class': zero.class_repeat, 'race': zero.race_repeat}|tojson }}, prologue: {{ zero.prologue|tojson }}};</script>
+<script src="{{ asset('zero-gm.js') }}"></script>
+{% endblock %}

@@ -16,7 +16,7 @@
 {% block content %}
 <p class="muted small"><a href="{{ url_for('combat_reports', cid=c.id) }}">← Итоги боёв</a> · <a href="{{ url_for('party', cid=c.id) }}">Отряд</a></p>
 <h1>{{ icon('u-combat') }} Итоги боя</h1>
-<p class="muted">{{ when(rep.ended_at) }}{% if rep.session_number %} · сессия {{ rep.session_number }}{% endif %} · участвовали: {{ parts|map(attribute='name')|join(', ') }}</p>
+<p class="muted">{{ when(rep.ended_at) }}{% if rep.session_number %} · {{ rep.session_number|ses_name('nom', true) }}{% endif %} · участвовали: {{ parts|map(attribute='name')|join(', ') }}</p>
 
 <div class="cr-stats">
   <div><b>{{ totals.rounds }}</b><span>раундов</span></div>

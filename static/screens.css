@@ -765,6 +765,11 @@ tr.kind-enemy .who { color: color-mix(in srgb, var(--red) 70%, var(--text)); }
 .member-tile { display: flex; gap: .7em; align-items: center; text-align: left; width: 100%; padding: .6em .7em; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg2); color: var(--text); cursor: pointer; font: inherit; transition: border-color .15s, transform .15s; }
 @media (hover: hover) { .member-tile:hover { border-color: var(--accent); transform: translateY(-1px); text-decoration: none; } }
 .member-tile.add { justify-content: center; border-style: dashed; color: var(--muted); font-family: var(--font-ui); }
+.member-tile.mystery { cursor: default; border-style: dashed; color: var(--muted); }       /* загадка: герой ещё не показан столу */
+.member-tile.mystery .mt-name { color: var(--muted); }
+.veil-note { display: flex; align-items: flex-start; gap: .4em; margin: .3em 0 0; font-family: var(--font-ui); font-size: var(--fs-sm); color: var(--muted); }   /* тайна: видно Мастеру и владельцу */
+.veil-note .ic { flex: none; width: 1em; height: 1em; margin-top: .25em; }
+.frozen-note.veil-note { margin: .2em 0 .6em; font-size: var(--fs-md); }
 .member-tile.add .plus { font-size: var(--fs-2xl); color: var(--accent-text); }
 .member-tile.status-dead { filter: grayscale(.85); opacity: .7; }
 .member-tile.down .mini-avatar { border-color: var(--red); box-shadow: 0 0 0 2px color-mix(in srgb, var(--red) 40%, transparent); }

@@ -478,8 +478,8 @@
       '<path class="orn" d="M3 50Q3 3 50 3M397 50Q397 3 350 3M3 190Q3 237 50 237M397 190Q397 237 350 237" pathLength="100" style="--len:100;--d:.6s" vector-effect="non-scaling-stroke"/>' +
       '<path class="orn" d="M170 13q30 14 60 0M170 227q30-14 60 0" pathLength="100" style="--len:100;--d:.9s" vector-effect="non-scaling-stroke"/></svg>' +
       '<i class="fxss-seal">' + ICON.star4 + '</i>' +
-      '<div class="fxss-kicker">' + (end ? 'Конец главы' : 'Новая глава') + '</div>' +
-      '<div class="fxs-title fxss-ink">' + esc(d.number ? 'Сессия ' + d.number : 'Сессия') + '</div><div class="fxss-rule"></div>' +
+      '<div class="fxss-kicker">' + (d.number === 0 ? (end ? 'Конец пролога' : 'Начало истории') : end ? 'Конец главы' : 'Новая глава') + '</div>' +
+      '<div class="fxs-title fxss-ink">' + esc(d.number === 0 ? 'Пролог' : d.number ? 'Сессия ' + d.number : 'Сессия') + '</div><div class="fxss-rule"></div>' +
       '<div class="fxs-sub">' + esc(d.sub || (end ? 'Завершена. До встречи за столом!' : 'Начинаем!')) + '</div></div>'};
   }
   FX.SCENES = SCENES;
@@ -816,11 +816,11 @@
 
   // Начало и конец сессии: летопись открывается (обложка, листы, свет со страниц, название сессии проступает от руки) или захлопывается (пыль).
   function nbook(d, end) {
-    var title = d.number ? 'Сессия ' + d.number : 'Сессия';
+    var zero = d.number === 0, title = zero ? 'Пролог' : d.number ? 'Сессия ' + d.number : 'Сессия';
     var leaves = times(3, function (i) { return '<i class="fxn-ss-leaf" style="--d:' + ((end ? .2 : .78) + i * .11).toFixed(2) + 's"></i>'; });
     var lines = function (n) { return times(n, function (i) { return '<i class="ln' + (i === n - 1 ? ' s' : '') + '"></i>'; }); };
     return {cls: 'fxn fxn-ss' + (end ? ' end' : ''), html: '<div class="fxn-layer fxn-ss-glow"></div><div class="fxn-layer fxn-ss-rays"></div>' + stage(end ? 4.1 : 3.9) +
-      '<div class="fxn-stage fxn-ss-col">' + kicker(end ? 'Конец главы' : 'Новая глава', end ? 1.95 : .95) + ntitle(title, end ? 1.8 : 1.05) +
+      '<div class="fxn-stage fxn-ss-col">' + kicker(zero ? (end ? 'Конец пролога' : 'Начало истории') : end ? 'Конец главы' : 'Новая глава', end ? 1.95 : .95) + ntitle(title, end ? 1.8 : 1.05) +
       '<div class="fxn-ss-book"><div class="fxn-ss-spread">' +
       '<div class="fxn-ss-page r"><div class="fxn-ss-hand">' + esc(end ? 'До встречи за столом' : (d.sub || 'Начинаем!')) + '</div>' + lines(5) + '</div>' + leaves +
       '<div class="fxn-ss-cover"><div class="front"><i class="orn"></i><span class="emb">' + ICON.star4 + '</span></div>' +
