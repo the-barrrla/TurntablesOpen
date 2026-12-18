@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ru" data-style="{{ ui.style }}" data-theme="{{ ui.theme }}"{% if ui.theme == "custom" %} data-theme-base="{{ ui.theme_base }}"{% endif %} data-scale="{{ ui.scale }}" data-font="{{ ui.font }}"{% if ui.theme == "custom" %} style="{% for key, color in ui.custom.items() if key != "base" %}--custom-{{ key }}:{{ color }};{% endfor %}--custom-on-accent:{{ ui.custom_on_accent }};color-scheme:{{ ui.custom_scheme }};"{% endif %}>
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="{{ ui.theme_bg }}"><meta name="color-scheme" content="{{ ui.theme_meta.scheme }}">
+  <title>Темы оформления · Лаборатория анимаций</title>
+  <script>window.LAB_UI = {{ lab_ui|tojson }};</script>
+  <script src="{{ url_for('animation_lab', name='chrome.js') }}"></script>
+  <link rel="stylesheet" href="{{ asset('tokens.css') }}">
+  <link rel="stylesheet" href="{{ asset('base.css') }}">
+  <link rel="stylesheet" href="{{ asset('components.css') }}">
+  <link rel="stylesheet" href="{{ asset('screens.css') }}">
+  <link rel="stylesheet" href="{{ asset('hero-parts.css') }}">
+  <link rel="stylesheet" href="{{ asset('appearance-show.css') }}">
+  <link rel="stylesheet" href="{{ url_for('animation_lab', name='tabs.css') }}">
+  <link rel="stylesheet" href="{{ asset('fonts/style-' ~ ui.style ~ '.css') }}">
+  {% include "_font_roles.html" %}
+  <link rel="stylesheet" href="{{ asset('styles/' ~ ui.style ~ '.css') }}">
+</head>
+<body>
+  <main class="container">{% include "_appearance_catalog.html" %}</main>
+  {% include "_appearance_script.html" %}
+</body>
+</html>

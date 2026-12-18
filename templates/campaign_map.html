@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+{% import "_scenes.html" as sc %}
+{% block title %}Карта · {{ c.name or campaign_title(c) }}{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('campmap.css') }}"><link rel="stylesheet" href="{{ asset('vtt.css') }}">{% endblock %}
+{% block content %}
+{% macro upload_form() %}
+<form method="post" action="{{ url_for('map_upload', cid=c.id) }}" enctype="multipart/form-data" class="cm-upload">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label>Название <input name="title" maxlength="80" placeholder="Побережье, Ривервью, катакомбы…"></label>
+  <input type="file" name="file" accept="image/png,image/jpeg,image/webp,image/gif" required data-drop-target="Карта кампании|места, путь отряда, показ на ТВ|u-map">
+  {{ sfile_pick(c.id, 'image') }}
+  <button class="btn">Загрузить</button>
+</form>
+{% endmacro %}
+<div class="cm-head">
+  <div>
+    <div class="cm-eyebrow">{{ ('Кампания · ' ~ c.name) if c.name else campaign_title(c) }}</div>
+    <h1>{{ icon('u-map') }} {{ 'Карта и поля' if is_admin or fields_n else 'Карта' }}</h1>
+  </div>
+  {% if maps|length > 1 %}<nav class="chips cm-maps" aria-label="Карты кампании">
+    {% for x in maps %}<a class="chip{{ ' on' if m and x.id == m.id }}" href="{{ url_for('campaign_map', cid=c.id, m=x.id) }}">{{ x.title }}{% if is_admin and not x.published %} {{ icon('u-lock') }}{% endif %}</a>{% endfor %}
+  </nav>{% endif %}
+  <div class="cm-head-act">
+    {% if is_admin %}
+    <details class="menu cm-new">
+      <summary class="btn btn-small{{ ' btn-ghost' if m }}">{{ icon('u-map') }} {{ 'Ещё карта' if m else 'Загрузить карту' }}</summary>
+      <div class="dropdown">{{ upload_form() }}</div>
+    </details>
+    {% endif %}
+    <a class="btn btn-ghost btn-small" href="{{ url_for('party', cid=c.id) }}">{{ icon('u-shield') }} К отряду</a>
+  </div>
+</div>
+{% if is_admin or fields_n %}
+<nav class="vtt-nav" aria-label="Разделы карты">
+  <a class="on" href="{{ url_for('campaign_map', cid=c.id) }}" aria-current="page">{{ icon('u-map') }} Карта мира</a>
+  <a href="{{ url_for('campaign_map', cid=c.id, tab='fields') }}">{{ icon('u-grid') }} Поля{% if fields_n %} · {{ fields_n }}{% endif %}</a>
+</nav>
+{% endif %}
+
+{% if not m %}
+<div class="empty2">
+  {{ sc.magnifier() }}
+  <h2 class="e2-title">{{ 'Карты пока нет' if is_admin else 'Мастер ещё не открыл карту' }}</h2>
+  <p>{{ 'Загрузите карту мира, региона или города. На ней можно отмечать места со ссылками на статьи вики, вести путь отряда с датами из календаря и показывать всё на телевизоре.' if is_admin else 'Когда Мастер покажет карту, здесь появятся места, которые знает отряд, и пройденный путь.' }}</p>
+  {% if is_admin %}<div class="cm-empty-upload">{{ upload_form() }}</div>{% endif %}
+</div>
+{% else %}
+<div class="cm-wrap" data-cm data-admin="{{ 1 if is_admin else 0 }}" data-csrf="{{ csrf_token() }}"
+     data-urls='{{ {"data": url_for("map_data", mid=m.id), "place": url_for("map_place", mid=m.id), "path": url_for("map_path", mid=m.id), "edit": url_for("map_edit", mid=m.id), "travel": url_for("map_travel", mid=m.id) if is_admin else ""}|tojson }}'>
+  <script type="application/json" data-cm-json>{{ data|tojson }}</script>
+  <div class="cm-stage" tabindex="0" aria-label="Карта «{{ m.title }}»: масштаб колесом или двумя пальцами, сдвиг перетаскиванием">
+    <div class="cm-world" style="width: {{ m.w }}px; height: {{ m.h }}px">
+      <img class="cm-img" src="{{ data.src }}" alt="{{ m.title }}" draggable="false" width="{{ m.w }}" height="{{ m.h }}">
+      <svg class="cm-svg" viewBox="0 0 {{ m.w }} {{ m.h }}" aria-hidden="true"><polyline class="cm-trail-glow"/><polyline class="cm-trail"/></svg>
+      <div class="cm-pins"></div>
+    </div>
+    <div class="cm-zoom">
+      <button type="button" class="icon-btn" data-cm-zoom="in" aria-label="Приблизить">+</button>
+      <button type="button" class="icon-btn" data-cm-zoom="out" aria-label="Отдалить">−</button>
+      <button type="button" class="icon-btn" data-cm-zoom="fit" aria-label="Вся карта" title="Вся карта">⤢</button>
+      <button type="button" class="icon-btn" data-cm-zoom="party" aria-label="К отряду" title="К отряду">{{ icon('u-shield') }}</button>
+    </div>
+    {% if is_admin %}
+    <div class="cm-tools">
+      <div class="seg cm-mode" role="group" aria-label="Что делает нажатие на карту" data-thumb>
+        <button type="button" data-cm-mode="view" aria-pressed="true">{{ icon('u-move') }} Смотреть</button>
+        <button type="button" data-cm-mode="place" aria-pressed="false">{{ icon('u-pin') }} Место</button>
+        <button type="button" data-cm-mode="step" aria-pressed="false">{{ icon('u-shield') }} Отряд сюда</button>
+      </div>
+      <button type="button" class="icon-btn" data-cm-undo data-tip="Отменить последний шаг отряда" aria-label="Отменить последний шаг отряда">{{ icon('u-undo') }}</button>
+    </div>
+    <p class="cm-hint" data-cm-hint hidden></p>
+    {% endif %}
+  </div>
+  <aside class="cm-side">
+    <section class="cm-where card">
+      <h2>{{ icon('u-shield') }} Где отряд</h2>
+      <div data-cm-where></div>
+      {% if clock %}<a class="world-clock sky-{{ clock.part.key }}" href="{{ clock.url }}"><span aria-hidden="true">{{ clock.part.icon }}</span><b>{{ clock.date_short }}</b><span class="wc-time">{{ clock.time }}</span></a>{% endif %}
+    </section>
+    {% if is_admin %}
+    <section class="cm-gm card">
+      <form method="post" action="{{ url_for('map_edit', mid=m.id) }}" class="cm-pub">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="publish"><input type="hidden" name="on" value="{{ 0 if m.published else 1 }}">
+        <label class="switch sw-line"><input type="checkbox" {{ 'checked' if m.published }} onchange="this.form.submit()"><span class="slider"></span> Видна игрокам</label>
+      </form>
+      <form method="post" action="{{ url_for('map_edit', mid=m.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="tv">
+        <button class="btn btn-small{{ '' if not tv_on else ' btn-ghost' }}">{{ icon('u-eye') }} {{ 'Сейчас на телевизоре' if tv_on else 'Показать на ТВ' }}</button>
+      </form>
+      <details class="menu cm-more">
+        <summary class="icon-btn" aria-label="Ещё">⋯</summary>
+        <div class="dropdown">
+          <form method="post" action="{{ url_for('map_edit', mid=m.id) }}" class="cm-rename">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="rename">
+            <label>Название <input name="title" value="{{ m.title }}" maxlength="80"></label><button class="btn btn-small">Сохранить</button>
+          </form>
+          <form method="post" action="{{ url_for('map_scale', mid=m.id) }}" class="cm-rename cm-scale">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label>Масштаб: вся карта в ширину, миль <input name="width" inputmode="decimal" maxlength="9" value="{{ ((data.mpp * m.w)|round(1)|string).rstrip('0').rstrip('.') if data.mpp else '' }}" placeholder="600"></label>
+            <button class="btn btn-small">Задать</button>
+            <span class="muted small">{% if data.mpp %}Сейчас вся карта {{ ((data.mpp * m.w)|round(1)|string).rstrip('0').rstrip('.') }} миль в ширину.{% else %}Нужен, чтобы сайт считал дни пути в «Отряд сюда».{% endif %}</span>
+          </form>
+          {% if data.places|length > 1 %}
+          <form method="post" action="{{ url_for('map_scale', mid=m.id) }}" class="cm-rename cm-scale">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="mode" value="places">
+            <label>…или между двумя местами
+              <select name="a">{% for p in data.places %}<option value="{{ p.id }}">{{ p.title }}</option>{% endfor %}</select>
+              <select name="b">{% for p in data.places %}<option value="{{ p.id }}"{{ ' selected' if loop.index == 2 }}>{{ p.title }}</option>{% endfor %}</select></label>
+            <label>миль <input name="miles" inputmode="decimal" maxlength="9" placeholder="24"></label>
+            <button class="btn btn-small">Задать</button>
+          </form>
+          {% endif %}
+          <form method="post" action="{{ url_for('map_path', mid=m.id) }}" data-cm-clear>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="clear">
+            <button class="linkbtn" data-sure="Стереть весь путь отряда на этой карте?" data-sure-yes="Стереть">{{ icon('u-undo') }} Стереть путь отряда</button>
+          </form>
+          <form method="post" action="{{ url_for('map_edit', mid=m.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="delete">
+            <button class="linkbtn cm-danger" data-sure="Удалить карту «{{ m.title }}» вместе с местами и путём? Это не отменить." data-sure-yes="Удалить">{{ icon('u-trash') }} Удалить карту</button>
+          </form>
+        </div>
+      </details>
+    </section>
+    {% endif %}
+    <section class="cm-places card">
+      <h2>{{ icon('u-pin') }} Места <span class="sec-n" data-cm-pn></span></h2>
+      <input type="search" class="cm-q" placeholder="Найти место…" aria-label="Найти место" data-cm-q>
+      <ul data-cm-plist></ul>
+    </section>
+    <section class="cm-path card">
+      <h2>{{ icon('u-compass') }} Путь отряда</h2>
+      <ol data-cm-trail></ol>
+    </section>
+  </aside>
+</div>
+
+{% if is_admin %}
+<datalist id="cm-articles">{% for t in titles %}<option value="{{ t }}">{% endfor %}</datalist>
+<dialog class="modal cm-dlg" id="cm-place" aria-labelledby="cm-place-t">
+  <form data-cm-place-form>
+    <h2 id="cm-place-t" data-cm-place-h>Новое место</h2>
+    <label>Название <input name="title" maxlength="80" required placeholder="Ривервью, Пьяный якорь, Старая шахта…"></label>
+    <div class="cm-kinds" role="radiogroup" aria-label="Что это">
+      {% for k, v in MAP_KINDS.items() %}<label class="cm-kind"><input type="radio" name="kind" value="{{ k }}" {{ 'checked' if k == 'poi' }}><span>{{ icon(v[1]) }} {{ v[0] }}</span></label>{% endfor %}
+    </div>
+    <label>Статья вики <span class="muted small">необязательно; у места появится «Открыть статью»</span><input name="article" list="cm-articles" maxlength="200" placeholder="Начните вводить название статьи"></label>
+    <label>Заметка <textarea name="note" rows="2" maxlength="500" placeholder="Что здесь было, кто здесь живёт…"></textarea></label>
+    <label class="switch sw-line"><input type="checkbox" name="hidden" value="1"><span class="slider"></span> Скрыто от игроков (пока не нашли)</label>
+    <div class="row cm-dlg-foot"><button type="button" class="linkbtn cm-danger" data-cm-del hidden>{{ icon('u-trash') }} Удалить место</button>
+      <button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button><button class="btn">Сохранить</button></div>
+  </form>
+</dialog>
+<dialog class="modal cm-dlg" id="cm-step" aria-labelledby="cm-step-t">
+  <form data-cm-step-form>
+    <h2 id="cm-step-t">{{ icon('u-shield') }} Отряд сюда</h2>
+    <label>Куда пришёл отряд <span class="muted small">необязательно; попадёт в лог</span><input name="label" maxlength="80" placeholder="Привал у реки, ворота Ривервью…"></label>
+    <p class="muted small">{% if clock %}Сейчас в мире <b>{{ clock.date_short }}, {{ clock.time }}</b>. Если у карты задан масштаб, ниже появится расчёт перехода: шаг отметится временем прибытия, и часы мира дойдут до него. Без масштаба шаг отметится текущим временем (его можно сдвинуть в <a href="{{ clock.url }}">календаре</a>).{% else %}Время мира не задано, поэтому шаг будет без даты. <a href="{{ url_for('calendar_page', cid=c.id) }}">Задать дату</a>.{% endif %}</p>
+    <fieldset class="cm-travel" data-cm-travel hidden>
+      <legend>{{ icon('u-compass') }} Переход</legend>
+      <div class="cm-travel-ctl" data-tr-ctl>
+        <label>Темп <select name="pace"><option value="fast">Быстрый — 4 мили в час</option><option value="normal" selected>Обычный — 3 мили в час</option><option value="slow">Медленный — 2 мили в час</option></select></label>
+        <label>Часов пути в день <input type="number" name="hours" min="1" max="24" value="8"></label>
+        <label class="switch sw-line"><input type="checkbox" name="difficult"><span class="slider"></span> Труднопроходимая местность</label>
+        <label class="switch sw-line"><input type="checkbox" name="high"><span class="slider"></span> Высокогорье</label>
+      </div>
+      <div class="cm-travel-sum" data-tr-sum></div>
+      <label class="switch sw-line" data-tr-go><input type="checkbox" name="travel" value="1" checked><span class="slider"></span> Перевести время мира до прибытия</label>
+    </fieldset>
+    <p class="small"><button type="button" class="btn btn-small btn-ghost" data-rtable="cat:Встречи" data-cid="{{ c.id }}">{{ icon('u-dice') }} Встреча в пути</button>
+      <span class="muted">к20 по таблице местности: лес, горы, город или своя</span></p>
+    <div class="row cm-dlg-foot"><button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button><button class="btn">Отметить</button></div>
+  </form>
+</dialog>
+{% endif %}
+<script src="{{ asset('panzoom.js') }}" defer></script>
+{% if is_admin %}<script src="{{ asset('travel.js') }}" defer></script>{% endif %}
+<script src="{{ asset('campmap.js') }}" defer></script>
+{% endif %}
+{% endblock %}

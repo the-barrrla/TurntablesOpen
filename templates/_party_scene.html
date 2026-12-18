@@ -1,0 +1,56 @@
+{% from "_macros.html" import npc_card, npc_avatar with context %}
+<section class="party-section party-scene" id="scene" data-tab-parent="members">
+  {% if npc_suggest %}<script type="application/json" id="suggest-data">{{ npc_suggest|tojson }}</script>{% endif %}
+  {% if is_admin %}{% include "_scene_secrets.html" %}{% endif %}
+  <div class="section-head party-section-title">
+    <h2>НПС в сцене</h2>
+    <span class="party-count">{{ scene|length }}</span>{{ help_q('scene') }}
+    {% if is_admin %}<a class="btn btn-small btn-ghost scene-new" href="{{ url_for('npc_edit', campaign=c.id, quick=1, next=url_for('party', cid=c.id)) }}" aria-label="Новый НПС" data-tip="Новый НПС">+</a>{% endif %}
+    
+  </div>
+  
+  {# Сцена: круглые портреты НПС под «софитом»; подробности — в подсказке и по нажатию #}
+  <div class="scene-stage">
+    {% for n in scene %}
+    <a class="scene-npc{{ ' unlisted' if not n.listed }}" href="{{ url_for('npc_view', nid=n.id) }}"{% if is_admin %} data-dialog="npc-dlg-{{ n.id }}"{% endif %}
+       data-tip="{{ n.name or '???' }}{% set info = [n.f.race.value, n.f.occupation.value, ('отношение: ' ~ n.f.attitude.value) if n.f.attitude.value]|select|join(' · ') %}{% if info or not n.listed %}|{{ info }}{{ ' · ' if info and not n.listed }}{{ 'скрыт от игроков' if not n.listed }}{% endif %}">
+      <span class="scene-ring">{{ npc_avatar(n, 'scene-ava') }}</span>
+      <b>{{ n.name or '???' }}</b>
+      <small>{{ n.f.occupation.value or n.f.race.value or ('скрыт от игроков' if not n.listed else '') }}</small>
+    </a>
+    {% endfor %}
+    {% if is_admin %}<button type="button" class="scene-npc scene-add" data-scene-add><span class="scene-ring">+</span><b>Вывести</b></button>{% endif %}
+  </div>
+  {% if not scene %}<p class="scene-empty">В сцене никого{{ ', игроки пока никого не видят' if is_admin }}.</p>{% endif %}
+  
+  {% if is_admin %}
+  <details class="all-npcs">
+    <summary>Все НПС кампании ({{ all_npcs|length }}): кто в сцене, кто в отряде</summary>
+    <div class="npc-rows">
+      {% for n in all_npcs %}
+      <div class="npc-row">
+        <a href="{{ url_for('npc_view', nid=n.id) }}" data-dialog="{{ 'm-npc-' if n.companion else 'npc-dlg-' }}{{ n.id }}">{{ n.name }}</a>{% if not n.listed %} <span class="muted small">(скрыт от игроков)</span>{% endif %}
+        <form method="post" action="{{ url_for('npc_scene', nid=n.id) }}" class="seg npc-place">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          {% for key, label in npc_places.items() %}<button name="place" value="{{ key }}" aria-pressed="{{ 'true' if n.place == key else 'false' }}">{{ label }}</button>{% endfor %}
+        </form>
+      </div>
+      {% else %}<p class="muted">НПС ещё нет.</p>{% endfor %}
+    </div>
+  </details>
+  {% for n in all_npcs if not n.companion %}
+  <dialog class="modal member-dialog" id="npc-dlg-{{ n.id }}" aria-labelledby="npc-dlg-{{ n.id }}-t">
+    <div class="md-head">
+      {{ npc_avatar(n, 'portrait md-portrait') }}
+      <div>{% set lw = ((n.name or '?').split() or ['?'])|map('length')|max %}<h2 id="npc-dlg-{{ n.id }}-t"{% if (n.name or '')|length > 12 or lw > 10 %} class="{{ 'nm-long' if n.name|length > 12 }}{{ ' nm-xlong' if n.name|length > 18 }}{{ ' nm-word' if lw > 10 }}"{% endif %}><a href="{{ url_for('npc_view', nid=n.id) }}">{{ n.name or '???' }}</a></h2>
+        <p class="muted">{{ [n.f.race.value, n.f.occupation.value]|select|join(' · ') or 'НПС' }}{{ ' · в сцене' if n.in_scene }}{{ ' · скрыт от игроков' if not n.listed }}</p></div>
+      <button type="button" class="x" data-close-dialog aria-label="Закрыть">×</button>
+    </div>
+    <p class="act-row"><a class="btn btn-small" href="{{ url_for('action', cid=c.id, actor='npc:' ~ n.id) }}">{{ icon('u-action') }} Действие</a></p>
+    {% with tv = npc_tvs[n.id] %}{% include "_tracker.html" %}{% endwith %}
+    {% if not npc_tvs[n.id].hp_max %}<p class="muted small">Чтобы были хиты, укажите их в поле «Хиты» ниже.</p>{% endif %}
+    {% include "_npc_quick.html" %}
+  </dialog>
+  {% endfor %}
+  {% endif %}
+</section>

@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% import "_scenes.html" as sc %}
+{% block title %}Картинки{% endblock %}
+{% block content %}
+<div class="section-head img-head">
+  <h1>Картинки</h1>
+  <span class="muted small">{{ files|length }} {{ files|length|plural('картинка', 'картинки', 'картинок') }} для статей вики</span>
+</div>
+<form method="post" enctype="multipart/form-data" class="card img-up" id="img-up">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="file" name="file" id="img-file" accept="image/*" aria-label="Картинка для вики" required data-drop-target="Картинка в вики|загрузится в «Картинки»|u-book">
+  <div class="row"><button class="btn">Загрузить</button><span class="muted small">до 10 МБ</span></div>
+</form>
+{% if files %}
+<div class="gallery">
+  {% for f in files %}{% set url = url_for('uploaded', name=f) %}
+  <figure class="card {{ 'highlight' if f == new }}">
+    <a href="{{ url }}" target="_blank" rel="noopener"><img src="{{ url }}" alt="" loading="lazy"></a>
+    <figcaption class="img-cap">
+      <code class="img-code" title="Код для статьи вики">![]({{ url }})</code>
+      <span class="img-acts">
+        <button type="button" class="btn btn-small btn-ghost" data-copy="![]({{ url }})">Скопировать код</button>
+        {% if is_admin %}
+        <form method="post" action="{{ url_for('image_delete', name=f) }}" class="inline" data-undo="figure" data-undo-text="Картинка удалена">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="linkbtn danger small" data-hold>{{ icon('u-trash') }} <span class="hold-label">удалить (удерживайте)</span></button>
+        </form>
+        {% endif %}
+      </span>
+    </figcaption>
+  </figure>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty2">
+  {{ sc.frame() }}
+  <h2 class="e2-title">Картинок пока нет</h2>
+  <p>Загрузите карту, портрет или герб и вставьте в статью вики кодом <code>![](…)</code>. Файл можно просто перетащить в окно.</p>
+  <p><label class="btn" for="img-file">{{ icon('u-download') }} Выбрать картинку</label></p>
+</div>
+{% endif %}
+<script>
+/* «Скопировать код» — в буфер, с уведомлением */
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('[data-copy]'); if (!b) return;
+  var t = b.dataset.copy, done = function () { if (window.Toast) Toast.ok('Код скопирован, вставьте его в статью'); };
+  if (navigator.clipboard) navigator.clipboard.writeText(t).then(done, function () { prompt('Скопируйте код:', t); });
+  else prompt('Скопируйте код:', t);
+});
+</script>
+{% endblock %}

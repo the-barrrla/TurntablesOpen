@@ -1,0 +1,20 @@
+{# Волна дикой магии (turntables/resources_plus.py): подсказка Мастеру «Попросить к20 на волну?», итог к100 — показать всем или только себе. #}
+{% for w in wild_surges_open(c.id) %}
+<div class="card gs-card wild-card">
+  <div class="gs-head">{{ icon('u-swirl') }} <b>{{ w.name }}</b> —
+    {% if w.stage == 'ask' %}наложено заклинание 1+ круга. Попросить к20 на волну дикой магии?
+    {% elif w.stage == 'd20' %}ждём к20 на волну…
+    {% elif w.stage == 'd100' %}{{ 'после «Потока хаоса» волна срабатывает сама, ' if w.forced else 'выпала 1, ' }}ждём к100…
+    {% elif w.stage == 'dice' %}к100 = {{ w.d100 }}: <b>{{ w.row }}</b> Ждём {{ w.dice }}…
+    {% else %}к100 = {{ w.d100 }}: <b>{{ w.row }}</b>{% endif %}
+    {% if w.applied %}<span class="small wild-applied">{{ icon('u-magic') }} Применено: {{ w.applied }}.</span>{% endif %}
+    {% if w.stage in ('d100', 'dice', 'shown') %}<button type="button" class="linkbtn small" data-rtable="wild-magic" data-cid="{{ c.id }}">вся таблица</button>{% endif %}</div>
+  <form method="post" action="{{ w.url }}" class="row gs-actions">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% if w.stage == 'ask' %}<button class="btn btn-small" name="action" value="ask">Попросить к20</button><button class="btn btn-small btn-ghost" name="action" value="skip">Не нужно</button>
+    {% elif w.stage in ('d20', 'd100', 'dice') %}<label class="small-f">Вписать за игрока{{ ' (' ~ w.dice ~ ')' if w.stage == 'dice' }} <input name="value" type="number" min="{{ 2 if w.stage == 'dice' else 1 }}" max="{{ 100 if w.stage == 'd100' else 20 }}" inputmode="numeric"></label><button class="btn btn-small" name="action" value="roll">OK</button>
+    {% else %}<button class="btn btn-small" name="action" value="show">Показать всем</button><button class="btn btn-small btn-ghost" name="action" value="hide">Только мне</button>{% endif %}
+  </form>
+</div>
+{% endfor %}
+{% for n in surge_next_of(c.id) %}<p class="small wild-next">{{ icon('u-swirl') }} {{ n }}: после «Потока хаоса» волна сработает в следующий раз.</p>{% endfor %}

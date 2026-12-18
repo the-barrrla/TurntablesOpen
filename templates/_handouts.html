@@ -1,0 +1,148 @@
+{# Раздаточные материалы: списки и окна Мастера. Импортировать with context. #}
+{% from "_notes.html" import note_box with context %}
+
+{% macro replay_fields(r, sid) -%}
+<fieldset class="ho-replay">
+  <legend>Пересмотр в разделе сессии</legend>
+  <label class="switch sw-line"><input type="checkbox" name="replay_allow" value="1" {{ 'checked' if r.allow }} data-toggle="#rp-{{ sid }}"><span class="slider"></span> Игроки могут посмотреть снова</label>
+  <div id="rp-{{ sid }}" class="ho-replay-more" {{ 'hidden' if not r.allow }}>
+    <div class="ho-opt"><span class="ho-opt-label">Сколько раз</span>
+      <div class="seg radio-seg">
+        <label><input type="radio" name="limit_mode" value="none" {{ 'checked' if r.limit_mode == 'none' }}><span>Сколько угодно</span></label>
+        <label><input type="radio" name="limit_mode" value="party" {{ 'checked' if r.limit_mode == 'party' }}><span>Всего на отряд</span></label>
+        <label><input type="radio" name="limit_mode" value="each" {{ 'checked' if r.limit_mode == 'each' }}><span>Каждому игроку</span></label>
+      </div>
+      <label class="small-f ho-limit">Раз <input type="number" name="limit" min="1" max="99" value="{{ r.limit }}" inputmode="numeric"></label>
+    </div>
+    <div class="ho-opt"><span class="ho-opt-label">Сколько длится</span>
+      <div class="seg radio-seg">
+        <label><input type="radio" name="time_mode" value="same" {{ 'checked' if r.time_mode == 'same' }}><span>Как при показе</span></label>
+        <label><input type="radio" name="time_mode" value="custom" {{ 'checked' if r.time_mode == 'custom' }}><span>Своё время</span></label>
+        <label><input type="radio" name="time_mode" value="unlimited" {{ 'checked' if r.time_mode == 'unlimited' }}><span>Без ограничения</span></label>
+      </div>
+      <label class="small-f ho-secs">Секунд <input type="number" name="replay_seconds" min="3" max="3600" value="{{ r.seconds }}" inputmode="numeric"></label>
+    </div>
+  </div>
+</fieldset>
+{%- endmacro %}
+
+{% macro session_select(sessions, value) -%}
+<label>Раздел сессии
+  <select name="session_number">
+    {% for n in sessions %}<option value="{{ n }}" {{ 'selected' if value == n }}>Сессия {{ n }}</option>{% endfor %}
+    <option value="" {{ 'selected' if value is none }}>без сессии</option>
+  </select></label>
+{%- endmacro %}
+
+{# Список для игрока: только показанное ему; кнопка пересмотра — если можно #}
+{% macro player_list(items, empty_text='') -%}
+{% if items %}
+<ul class="ho-list">
+  {% for it in items %}
+  <li class="ho-item kind-{{ it.kind }}">
+    <span class="ho-ic">{{ icon(it.icon) }}</span>
+    <span class="ho-main"><b>{{ it.title }}</b><br><span class="muted small">{{ it.kind_name }}{% if it.session is not none %} · сессия {{ it.session }}{% endif %}</span></span>
+    <span class="ho-act">
+      {% if it.state.can %}
+        <button type="button" class="btn btn-small" data-ho-view="{{ url_for('handout_view', hid=it.id) }}">▶ Посмотреть{% if it.state.seconds %} ({{ it.state.seconds }} с){% endif %}</button>
+        {% if it.state.left is not none %}<span class="muted small">осталось: {{ it.state.left }}</span>{% endif %}
+      {% else %}<span class="muted small">{{ icon('u-lock') }} {{ it.state.why }}</span>{% endif %}
+    </span>
+    <div class="ho-note">{{ note_box('handout', it.id, compact=True) }}</div>
+  </li>
+  {% endfor %}
+</ul>
+{% elif empty_text %}<p class="empty-state">{{ icon('u-portrait') }} <span>{{ empty_text }}</span></p>{% endif %}
+{%- endmacro %}
+
+{# Раздел Мастера: материалы, показ, правка #}
+{% macro gm_section(c, items, players, sessions, active, default_session, next_url, add_button=True) -%}
+{% for s in active %}
+<div class="ho-live" data-ends="{{ s.left if s.left is not none else '' }}">
+  <span class="ho-live-dot"></span>
+  <span>Сейчас показывается <b>«{{ s.title }}»</b>{% if s.left is not none %}, осталось <b class="ho-live-left">{{ s.left }}</b> с{% else %}, пока вы не закроете{% endif %}
+    <span class="muted small">· {{ 'всем' if s.audience|length == players|length else (players|selectattr('id', 'in', s.audience)|map(attribute='username')|join(', ')) }}</span></span>
+  <form method="post" action="{{ url_for('handout_show_end', sid=s.id) }}" class="inline">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ next_url }}">
+    <button class="btn btn-small btn-danger">Закрыть у всех</button></form>
+</div>
+{% endfor %}
+{% if items %}
+<ul class="ho-list">
+  {% for it in items %}
+  <li class="ho-item kind-{{ it.kind }}">
+    {% if it.kind == 'image' and it.src %}<img class="ho-thumb" src="{{ it.src }}" alt="" loading="lazy">{% else %}<span class="ho-ic">{{ icon(it.icon) }}</span>{% endif %}
+    <span class="ho-main"><b>{{ it.title }}</b><br>
+      <span class="muted small">{{ it.kind_name }} · {{ 'сессия ' ~ it.session if it.session is not none else 'без сессии' }} ·
+        {% if it.shown %}показан {{ it.shown }} {{ it.shown|plural('раз', 'раза', 'раз') }}{% if it.views %}, пересмотров {{ it.views }}{% endif %}{% else %}ещё не показан{% endif %} · {{ it.replay_text }}</span></span>
+    <span class="ho-act">
+      <button type="button" class="btn btn-small" data-dialog="ho-show-{{ it.id }}">▶ Показать</button>
+      {% if it.kind == 'image' %}<a class="btn btn-small btn-ghost" href="{{ url_for('handout_map', hid=it.id) }}" title="Карта с метками и заметками">{{ icon('u-pin') }} Метки</a>{% endif %}
+      <button type="button" class="btn btn-small btn-ghost" data-dialog="ho-edit-{{ it.id }}" title="Править">{{ icon('u-edit') }}</button>
+      <form method="post" action="{{ url_for('handout_delete', hid=it.id) }}" class="inline" data-sure="Удалить материал «{{ it.title }}»? Файл тоже удалится." data-sure-yes="Удалить">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ next_url }}">
+        <button class="linkbtn danger" title="Удалить">×</button></form>
+    </span>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="empty-state">{{ icon('u-portrait') }} <span>Материалов пока нет. Загрузите карту, портрет, письмо, видео или звук и в нужный момент нажмите «Показать». У игроков материал откроется поверх экрана на время или пока вы не закроете, а потом останется в разделе своей сессии.</span></p>
+{% endif %}
+{% if add_button %}<p><button type="button" class="btn btn-small" data-dialog="ho-new">+ Материал</button></p>{% endif %}
+
+<dialog class="modal ho-dialog" id="ho-new" aria-labelledby="ho-new-t">
+  <form method="post" action="{{ url_for('handout_new', cid=c.id) }}" enctype="multipart/form-data">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ next_url }}">
+    <h2 id="ho-new-t">{{ icon('u-portrait') }} Новый материал</h2>
+    <label>Название <input name="title" maxlength="120" placeholder="Карта пещер, письмо барона…"></label>
+    <label>Файл: картинка, видео или звук <input type="file" name="file" accept="image/*,video/*,audio/*" data-drop-target="Материал для игроков|откроется «Новый материал»: показать сейчас или позже|u-portrait" data-drop-open="ho-new"></label>
+    {{ sfile_pick(c.id) }}
+    <label>Текст или подпись <span class="muted small">(без файла получится записка)</span><textarea name="body" rows="4" placeholder="Текст письма, надпись на стене… (можно Markdown и [[ссылки]])"></textarea></label>
+    {{ session_select(sessions, default_session) }}
+    {{ replay_fields({'allow': True, 'limit_mode': 'none', 'limit': 1, 'time_mode': 'same', 'seconds': 30}, 'new') }}
+    <div class="row"><button class="btn">Добавить</button><button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button></div>
+  </form>
+</dialog>
+{% for it in items %}
+<dialog class="modal ho-dialog" id="ho-show-{{ it.id }}" aria-labelledby="ho-show-{{ it.id }}-t">
+  <form method="post" action="{{ url_for('handout_show', hid=it.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ next_url }}">
+    <h2 id="ho-show-{{ it.id }}-t">▶ Показать «{{ it.title }}»</h2>
+    <div class="ho-opt"><span class="ho-opt-label">Кому</span>
+      <div class="seg radio-seg">
+        <label><input type="radio" name="audience" value="all" checked data-toggle-off="#ho-who-{{ it.id }}"><span>Всем игрокам</span></label>
+        <label><input type="radio" name="audience" value="some" data-toggle-on="#ho-who-{{ it.id }}"><span>Выбрать</span></label>
+      </div>
+    </div>
+    <div class="pick-list ho-who" id="ho-who-{{ it.id }}" hidden>
+      {% for p in players %}<label class="check"><input type="checkbox" name="uid" value="{{ p.id }}"> <b>{{ p.chars|join(', ') or '—' }}</b> <span class="muted small">{{ p.username }}</span></label>
+      {% else %}<p class="muted small">В кампании пока нет игроков.</p>{% endfor %}
+    </div>
+    <div class="ho-opt"><span class="ho-opt-label">Сколько показывать</span>
+      <div class="row ho-time">
+        <label class="small-f">Секунд <input type="number" name="seconds" min="3" max="3600" value="{{ 15 if it.kind == 'image' else 60 }}" inputmode="numeric"></label>
+        <span class="ho-presets">{% for s in [10, 30, 60, 120] %}<button type="button" class="btn btn-small btn-ghost" data-secs="{{ s }}">{{ s }} с</button>{% endfor %}</span>
+        <label class="switch sw-line"><input type="checkbox" name="until_closed" value="1"><span class="slider"></span> пока не закрою</label>
+      </div>
+    </div>
+    <label class="switch sw-line"><input type="checkbox" name="countdown" value="1" checked><span class="slider"></span> Игроки видят обратный отсчёт</label>
+    <p class="muted small">{{ it.replay_text|capitalize }}. Когда время выйдет, окно у игроков закроется само.</p>
+    <div class="row"><button class="btn">▶ Показать</button><button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button></div>
+  </form>
+</dialog>
+<dialog class="modal ho-dialog" id="ho-edit-{{ it.id }}" aria-labelledby="ho-edit-{{ it.id }}-t">
+  <form method="post" action="{{ url_for('handout_edit', hid=it.id) }}" enctype="multipart/form-data">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ next_url }}">
+    <h2 id="ho-edit-{{ it.id }}-t">{{ icon('u-edit') }} {{ it.title }}</h2>
+    <label>Название <input name="title" maxlength="120" value="{{ it.title }}"></label>
+    <label>Заменить файл <span class="muted small">(сейчас: {{ it.kind_name|lower }})</span><input type="file" name="file" accept="image/*,video/*,audio/*"></label>
+    {{ sfile_pick(c.id) }}
+    <label>Текст или подпись <textarea name="body" rows="4">{{ it.row.body }}</textarea></label>
+    {{ session_select(sessions, it.session) }}
+    {{ replay_fields(it.replay, it.id) }}
+    <div class="row"><button class="btn">Сохранить</button><button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button></div>
+  </form>
+</dialog>
+{% endfor %}
+{%- endmacro %}

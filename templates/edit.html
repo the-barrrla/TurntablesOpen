@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Правка: ' ~ art.title if art else 'Новая статья' }}{% endblock %}
+{% block content %}
+<h1>{{ 'Правка: ' ~ art.title if art else 'Новая статья' }}</h1>
+<div class="layout">
+<section class="content">
+<form method="post" class="editform" data-unsaved="button[value=save]">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="row">
+    <label class="grow">Название <input name="title" required maxlength="120" value="{{ form.title }}"></label>
+    <label>Категория <input name="category" list="cats" value="{{ form.category }}" placeholder="напр. Персонажи"></label>
+    <datalist id="cats">{% for c in categories %}<option value="{{ c }}">{% endfor %}</datalist>
+  </div>
+  <label>Текст (Markdown)
+    <textarea name="content" id="content" rows="24" spellcheck="true" data-mdbar>{{ form.content }}</textarea>
+  </label>
+  <div class="row">
+    <label class="grow">Описание правки <input name="comment" maxlength="200" value="{{ form.comment }}" placeholder="что изменилось (необязательно)"></label>
+  </div>
+  {% if is_admin %}<label class="switch sw-line"><input type="checkbox" name="is_secret" value="1" {{ 'checked' if form.is_secret }}><span class="slider"></span> Секретная статья (видна только Мастерам)</label>{% endif %}
+  {% if art %}<label class="switch sw-line"><input type="checkbox" name="update_links" value="1" checked><span class="slider"></span> При переименовании обновить ссылки в других статьях</label>{% endif %}
+  <div class="row">
+    <button class="btn" name="action" value="save">Сохранить</button>
+    <button class="btn btn-ghost" name="action" value="preview">Предпросмотр</button>
+    <a class="btn btn-ghost" href="{{ (art.title|articleurl) if art else url_for('wiki_home') }}">Отмена</a>
+  </div>
+</form>
+{% if preview is not none %}
+  <h2>Предпросмотр</h2>
+  <article class="wiki card">{{ preview }}</article>
+{% endif %}
+</section>
+<aside class="sidebar">
+  <div class="card help">
+    <h3>Шпаргалка</h3>
+    <p><code>[[Название]]</code> — ссылка на статью<br>
+       <code>[[Название|текст]]</code> — ссылка с другим текстом<br>
+       <span class="muted small">Красная ссылка ведёт на ненаписанную статью, клик создаст её.</span></p>
+    <p><code># Заголовок</code>, <code>## Подзаголовок</code><br>
+       <code>**жирный**</code>, <code>*курсив*</code><br>
+       <code>- пункт списка</code><br>
+       <code>&gt; цитата</code><br>
+       <code>[TOC]</code> — оглавление<br>
+       <code>![подпись](/uploads/файл.png)</code> — картинка (<a href="{{ url_for('images') }}" target="_blank">загрузить</a>)</p>
+    <p>Псевдонимы (для поиска фракций, мест и рас у НПС) пишутся шапкой в самом начале, как в Obsidian:<br><code>---<br>aliases: [Другое имя, Ещё одно]<br>---</code></p>
+    <p>Таблица:<br><code>| Сила | Ловкость |<br>|---|---|<br>| 16 | 12 |</code></p>
+    <p>{{ icon('u-lock') }} Только для Мастера, даже в опубликованной статье:<br><code>%% тайный комментарий %%</code><br><code>&gt; [!secret] Заголовок<br>&gt; тайный абзац</code></p>
+    <h3>Вставить ссылку</h3>
+    <input id="linkpick" list="titles" placeholder="начните вводить название…">
+    <datalist id="titles">{% for t in titles %}<option value="{{ t }}">{% endfor %}</datalist>
+    <button type="button" class="btn btn-small" id="linkins">Вставить [[…]]</button>
+  </div>
+</aside>
+</div>
+<script>
+document.getElementById('linkins').addEventListener('click', function () {
+  var t = document.getElementById('linkpick').value.trim();
+  if (!t) return;
+  var ta = document.getElementById('content');
+  var s = ta.selectionStart, e = ta.selectionEnd, sel = ta.value.slice(s, e);
+  var ins = sel && sel !== t ? '[[' + t + '|' + sel + ']]' : '[[' + t + ']]';
+  ta.setRangeText(ins, s, e, 'end');
+  ta.focus();
+});
+</script>
+<script src="{{ asset('mdbar.js') }}" defer></script>
+{% endblock %}

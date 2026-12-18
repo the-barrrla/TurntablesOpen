@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Изменить врага' if row else 'Свой враг' }}{% endblock %}
+{% block content %}
+<form method="post" class="charwin mon-form" data-unsaved action="{{ url_for('bestiary_edit', mid=row.id) if row else url_for('bestiary_edit') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="base" value="{{ v.base }}">
+  <h1>{{ '✎ ' ~ row.name if row else '+ Свой враг' }}</h1>
+  {% if v.base and not row %}<p class="muted small">Копия существа из SRD: поменяйте что нужно, оригинал останется в бестиарии.</p>{% endif %}
+  <label>Название <input name="name" value="{{ v.name }}" maxlength="80" required autofocus></label>
+  <div class="row">
+    <label>Размер <select name="size">{% for s in sizes %}<option {{ 'selected' if s == v.size }}>{{ s }}</option>{% endfor %}</select></label>
+    <label class="grow">Тип <input name="type" value="{{ v.type }}" maxlength="60" placeholder="гуманоид (гоблиноид)"></label>
+    <label class="grow">Мировоззрение <input name="align" value="{{ v.align }}" maxlength="60"></label>
+  </div>
+  <div class="row">
+    <label class="small-f">КД <input name="ac" type="number" min="0" max="40" value="{{ v.ac }}" inputmode="numeric"></label>
+    <label class="grow">Чем КД <input name="ac_note" value="{{ v.ac_note }}" maxlength="60" placeholder="кожаный доспех, щит"></label>
+    <label class="small-f">Хиты <input name="hp" type="number" min="1" max="9999" value="{{ v.hp }}" inputmode="numeric" required></label>
+    <label class="small-f">Кости хитов <input name="hd" value="{{ v.hd }}" maxlength="30" placeholder="2к6"></label>
+  </div>
+  <label>Скорость <input name="speed" value="{{ v.speed }}" maxlength="120" placeholder="30 фт., летая 60 фт."></label>
+  <div class="mon-abilities">
+    {% for short in ['СИЛ', 'ЛОВ', 'ТЕЛ', 'ИНТ', 'МДР', 'ХАР'] %}
+    <label>{{ short }} <input name="ab{{ loop.index0 }}" type="number" min="1" max="30" value="{{ v.ab[loop.index0] }}" inputmode="numeric"></label>
+    {% endfor %}
+  </div>
+  <div class="row">
+    <label class="grow">Спасброски <input name="saves" value="{{ v.saves }}" maxlength="120" placeholder="ЛОВ +5, ТЕЛ +4"></label>
+    <label class="grow">Навыки <input name="skills" value="{{ v.skills }}" maxlength="200" placeholder="Скрытность +6"></label>
+  </div>
+  <div class="row">
+    <label class="grow">Уязвимость <input name="vuln" value="{{ v.vuln }}" maxlength="200"></label>
+    <label class="grow">Сопротивление <input name="res" value="{{ v.res }}" maxlength="200"></label>
+    <label class="grow">Иммунитет к урону <input name="imm" value="{{ v.imm }}" maxlength="200"></label>
+  </div>
+  <div class="row">
+    <label class="grow">Иммунитет к состояниям <input name="cimm" value="{{ v.cimm }}" maxlength="200"></label>
+    <label class="small-f">Опасность <input name="cr" value="{{ v.cr }}" maxlength="8" placeholder="1/4"></label>
+  </div>
+  <div class="row">
+    <label class="grow">Чувства <input name="senses" value="{{ v.senses }}" maxlength="200" placeholder="тёмное зрение 60 фт., пассивное Восприятие 9"></label>
+    <label class="grow">Языки <input name="langs" value="{{ v.langs }}" maxlength="200"></label>
+  </div>
+  <p class="muted small">В полях ниже по одной строке на пункт, в виде «Название: описание». Например: <code>Скимитар: +4 к попаданию, досягаемость 5 фт., 5 (1к6+2) рубящий</code></p>
+  <label>Особенности <textarea name="traits" rows="3">{{ v.traits }}</textarea></label>
+  <label>Действия <textarea name="actions" rows="4">{{ v.actions }}</textarea></label>
+  <label>Реакции <textarea name="reactions" rows="2">{{ v.reactions }}</textarea></label>
+  <label>Легендарные действия <textarea name="legendary" rows="2">{{ v.legendary }}</textarea></label>
+  <label>Действия логова <textarea name="lair" rows="2" placeholder="Обвал: камни падают с потолка… (по одному в строке)">{{ v.lair }}</textarea></label>
+  <label>Заметки Мастера <textarea name="notes" rows="3" maxlength="3000">{{ v.notes }}</textarea></label>
+  <div class="charwin-actions">
+    <button class="btn">Сохранить</button>
+    <a class="btn btn-ghost" href="{{ url_for('bestiary_view', ref='my:' ~ row.id) if row else url_for('bestiary_list') }}">Отмена</a>
+  </div>
+</form>
+{% endblock %}

@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{# Генератор лавки (turntables/generators.py → gen_shop): товары из справочника снаряжения, магия по броскам к100,
+   цены с поправкой на Убеждение. «Сохранить в материалы» → gen_shop_save (текстовый материал). Видит только Мастер. #}
+{% block title %}Лавка · генератор{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('generators.css') }}">{% endblock %}
+{% block live_cid %}{{ c.id }}{% endblock %}
+{% block content %}
+<p class="small"><a href="{{ url_for('generators', cid=c.id) }}">← Генераторы</a> · <a href="{{ url_for('party', cid=c.id) }}#handouts">Материалы</a></p>
+<h1>{{ icon('u-coins') }} Лавка</h1>
+<p class="muted gn-lead">Обычные товары и цены — из справочника снаряжения сайта. Магические товары — по вашим броскам к100: сайт не бросает.
+  Пока вы не сохранили лавку в материалы и не нажали там «Показать», игроки ничего не видят.</p>
+
+{% for e in errors %}<p class="flash flash-error" role="alert">{{ e }}</p>{% endfor %}
+
+<form method="get" action="{{ url_for('gen_shop', cid=c.id) }}" class="card gn-form">
+  <input type="hidden" name="go" value="1">
+  <div class="gn-fields">
+    <label class="gn-f"><span>Что за лавка</span>
+      <select name="kind">{% for k, name, text in shops %}<option value="{{ k }}"{{ ' selected' if k == kind }}>{{ name }} — {{ text }}</option>{% endfor %}</select></label>
+    <label class="gn-f"><span>Размер</span>
+      <select name="size">{% for k, name, _, text in sizes %}<option value="{{ k }}"{{ ' selected' if k == size }}>{{ name }} — {{ text }}</option>{% endfor %}</select></label>
+    <label class="gn-f"><span>Количество магии</span>
+      <select name="magic">{% for k, name, n in magics %}<option value="{{ k }}"{{ ' selected' if k == magic }}>{{ name }}{% if n %} — {{ n }} {{ n|plural('магический товар', 'магических товара', 'магических товаров') }}{% else %} — даже зелий лечения нет{% endif %}</option>{% endfor %}</select></label>
+  </div>
+  <div class="gn-fields">
+    <label class="gn-f gn-f-wide"><span><b class="rt-die">к100</b> Магические товары</span>
+      <input type="text" name="rolls" value="{{ rolls }}" inputmode="numeric" maxlength="40" placeholder="например: 12 55 91" class="gn-wide">
+      <small class="muted">По одному броску на магический товар, через пробел: «Мало» — 1, «Обычно» — 3, «Много» — 5. Не бросали — товаров не будет.</small></label>
+    <label class="gn-f"><span>Убеждение</span>
+      <input type="number" name="persuasion" value="{{ persuasion }}" min="-5" max="60" inputmode="numeric" placeholder="итог">
+      <small class="muted">Итог проверки героя, если торгуются. Пусто — обычные цены.</small></label>
+    <label class="gn-f gn-f-wide"><span>Название</span>
+      <input type="text" name="title" value="{{ title }}" maxlength="120" placeholder="например: Лавка старой Гретты" class="gn-wide gn-text">
+      <small class="muted">Необязательно: так будет называться материал.</small></label>
+  </div>
+  <p class="gn-go"><button class="btn btn-primary">Показать лавку</button>
+    {% if res or errors %}<a class="btn btn-ghost" href="{{ url_for('gen_shop', cid=c.id) }}">Начать заново</a>{% endif %}</p>
+</form>
+
+{% if res %}
+<section class="card gn-res" aria-label="Что продаётся">
+  <h2>{{ res.title }}</h2>
+  <p class="gn-sum">{% for k, name, _ in shops if k == kind %}{{ name }}{% endfor %} ·
+    {% for k, name, _, text in sizes if k == size %}{{ name|lower }} ({{ text }}){% endfor %} ·
+    {% if res.pct %}Убеждение {{ persuasion }}: цены <b>{{ '+' if res.pct > 0 else '−' }}{{ res.pct|abs }}%</b>{% elif persuasion %}Убеждение {{ persuasion }}: обычные цены{% else %}без торга: обычные цены{% endif %}</p>
+  {% if res.missing and magic != 'none' %}<p class="muted small">Магических товаров может быть ещё {{ res.missing }}: впишите броски к100 выше.</p>{% endif %}
+  {% if res.extra %}<p class="muted small">Лишние броски ({{ res.extra }}) не учтены: при таком количестве магии товаров — {{ want }}.</p>{% endif %}
+  <form method="post" action="{{ url_for('gen_shop_save', cid=c.id) }}" class="gn-loot">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="kind" value="{{ kind }}"><input type="hidden" name="size" value="{{ size }}">
+    <input type="hidden" name="magic" value="{{ magic }}"><input type="hidden" name="persuasion" value="{{ persuasion }}">
+    <input type="hidden" name="title" value="{{ res.title }}">
+    {% if res.magic %}
+    <h3>Магические товары</h3>
+    <p class="muted small">Название, количество и цену можно поправить. Чтобы убрать товар, сотрите название.</p>
+    <ul class="gn-rows">
+      {% for r in res.magic %}
+      <li class="gn-row gn-row-shop">
+        <input type="hidden" name="mrow" value="{{ loop.index0 }}">
+        <label class="gn-row-name"><span class="sr-only">Название</span>
+          {% if r.spells %}
+          <select name="m{{ loop.index0 }}_name">
+            <option value="{{ r.name }}">{{ r.name }} — заклинание выберу позже</option>
+            {% if r.spells.fit %}<optgroup label="Есть в списках классов отряда">{% for s in r.spells.fit %}<option value="Свиток заклинания: {{ s }}">{{ s }}</option>{% endfor %}</optgroup>{% endif %}
+            <optgroup label="{{ 'Остальные' if r.spells.fit else 'Заклинания этого круга' }}">{% for s in r.spells.rest %}<option value="Свиток заклинания: {{ s }}">{{ s }}</option>{% endfor %}</optgroup>
+          </select>
+          {% else %}
+          <input type="text" name="m{{ loop.index0 }}_name" value="{{ r.name }}" maxlength="80"{% if r.own %} data-own{% endif %}>
+          {% endif %}
+        </label>
+        <label class="gn-row-qty"><span aria-hidden="true">×</span><span class="sr-only">Сколько в наличии</span>
+          <input type="number" name="m{{ loop.index0 }}_qty" value="{{ r.qty }}" min="1" max="999" inputmode="numeric"></label>
+        <label class="gn-row-price"><span class="sr-only">Цена</span>
+          <input type="text" name="m{{ loop.index0 }}_price" value="{{ r.price }}" maxlength="40"></label>
+        <small class="gn-row-hint muted">к100: {{ r.roll }} · {{ r.rarity_name }}{% if r.price != r.base %} · обычная цена {{ r.base }}{% endif %}{% if r.own %} · впишите название: списка магических предметов на сайте нет{% endif %}</small>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    <h3>Товары <small class="muted">— {{ res.goods|length }}</small></h3>
+    {% if res.goods %}
+    <div class="gn-goods">
+      <table class="rt-rows gn-table">
+        <thead><tr><th scope="col">Товар</th><th scope="col">Цена</th>{% if res.pct %}<th scope="col" class="gn-col-base">Обычная</th>{% endif %}</tr></thead>
+        <tbody>{% for g in res.goods %}<tr><td>{{ g.name }}</td><td class="gn-price">{{ g.price }}</td>{% if res.pct %}<td class="gn-price gn-col-base muted">{{ g.base }}</td>{% endif %}</tr>{% endfor %}</tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="muted">Обычных товаров при таких условиях нет.</p>
+    {% endif %}
+    <p class="gn-go"><button class="btn btn-primary">{{ icon('u-scroll') }} Сохранить в материалы</button>
+      <span class="muted small">Лавка ляжет в «Отряд → Материалы». Игроки увидят её, когда вы нажмёте там «Показать».</span></p>
+  </form>
+</section>
+{% endif %}
+
+<details class="gn-tables"{% if not res %} open{% endif %}>
+  <summary>Таблицы лавки</summary>
+  <p class="muted small">Магические товары, их цены и поправка за торг — простые правила этого сайта, не из книг. Цены обычных товаров — из справочника снаряжения.</p>
+  <div class="gn-two">
+    <table class="rt-rows gn-table">
+      <thead><tr><th scope="col">к100</th><th scope="col">Магический товар</th></tr></thead>
+      <tbody>{% for r in table %}<tr{% if r.on %} class="on"{% endif %}><td class="rt-n">{{ r.label }}</td><td>{{ r.text }}</td></tr>{% endfor %}</tbody>
+    </table>
+    <table class="rt-rows gn-table">
+      <thead><tr><th scope="col">Убеждение</th><th scope="col">Торг</th></tr></thead>
+      <tbody>{% for r in haggle %}<tr{% if r.on %} class="on"{% endif %}><td class="rt-n gn-n-wide">{{ r.label }}</td><td>{{ r.text }}</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+</details>
+{% endblock %}

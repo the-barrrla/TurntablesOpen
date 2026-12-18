@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{# Генератор клада (turntables/generators.py → gen_hoard): Мастер вписывает броски, сайт собирает клад.
+   «В добычу отряда» отправляет строки в прежнюю форму добычи (loot_action, action=add). Видит только Мастер. #}
+{% block title %}Клад · генератор{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('generators.css') }}">{% endblock %}
+{% block live_cid %}{{ c.id }}{% endblock %}
+{% block content %}
+<p class="small"><a href="{{ url_for('generators', cid=c.id) }}">← Генераторы</a> · <a href="{{ url_for('party', cid=c.id) }}#loot">Добыча отряда</a></p>
+<h1>{{ icon('u-chest') }} Клад</h1>
+<p class="muted gn-lead">Сайт не бросает: бросьте кости и впишите выпавшее. Что не бросали — оставьте пустым.
+  Пока вы не нажали «В добычу отряда», игроки ничего не видят.</p>
+
+<nav class="gn-chips" aria-label="Опасность">
+  <span class="gn-chips-l">Опасность:</span>
+  {% for k, name, _ in tiers %}<a class="chip{{ ' active' if k == tier }}" href="{{ url_for('gen_hoard', cid=c.id, tier=k, heroes=n) }}"{% if k == tier %} aria-current="true"{% endif %}>{{ name }}</a>{% endfor %}
+  <span class="muted small">по уровню отряда подходит «{% for k, name, _ in tiers if k == suggested %}{{ name }}{% endfor %}»</span>
+</nav>
+
+{% for e in errors %}<p class="flash flash-error" role="alert">{{ e }}</p>{% endfor %}
+
+<form method="get" action="{{ url_for('gen_hoard', cid=c.id) }}" class="card gn-form">
+  <input type="hidden" name="tier" value="{{ tier }}">
+  <div class="gn-fields">
+    <label class="gn-f"><span>Героев в отряде</span>
+      <input type="number" name="heroes" min="1" max="12" value="{{ n }}" inputmode="numeric">
+      <small class="muted">{% if party %}в кампании {{ party|length }}: {% for h in party %}{{ h.name }}{% if h.cls_name %} ({{ h.cls_name|lower }} {{ h.level }}){% endif %}{{ ', ' if not loop.last }}{% endfor %}{% else %}героев в кампании пока нет{% endif %}</small></label>
+  </div>
+  <fieldset class="gn-set">
+    <legend>Монеты <small class="muted">— бросьте кости и впишите сумму; таблица рассчитана на {{ base }} героев, сайт пересчитает</small></legend>
+    <div class="gn-fields">
+      {% for f in fields %}
+      <label class="gn-f"><span><b class="rt-die">{{ f.dice }}</b> × {{ f.mul }} {{ f.coin }}</span>
+        <input type="number" name="coin_{{ f.i }}" min="{{ f.lo }}" max="{{ f.hi }}" value="{{ f.value }}" inputmode="numeric" placeholder="{{ f.lo }}–{{ f.hi }}"></label>
+      {% endfor %}
+    </div>
+  </fieldset>
+  <fieldset class="gn-set">
+    <legend>Ценности и предметы <small class="muted">— по броску к100 на каждую таблицу</small></legend>
+    <div class="gn-fields">
+      <label class="gn-f"><span><b class="rt-die">к100</b> Ценности</span>
+        <input type="text" name="vals" value="{{ rolls.vals }}" inputmode="numeric" maxlength="3" placeholder="1–100"></label>
+      <label class="gn-f"><span><b class="rt-die">к100</b> Предметы</span>
+        <input type="text" name="items" value="{{ rolls['items'] }}" inputmode="numeric" maxlength="3" placeholder="1–100"></label>
+    </div>
+  </fieldset>
+  <p class="gn-go"><button class="btn btn-primary">Собрать клад</button>
+    {% if res or errors %}<a class="btn btn-ghost" href="{{ url_for('gen_hoard', cid=c.id, tier=tier, heroes=n) }}">Очистить броски</a>{% endif %}</p>
+</form>
+
+{% if res %}
+<section class="card gn-res" aria-label="Что в кладе">
+  <h2>Что в кладе</h2>
+  <ul class="gn-notes">{% for t in res.notes %}<li>{{ t }}</li>{% endfor %}</ul>
+  {% if res.rows or res.coins %}
+  <form method="post" action="{{ loot_url }}" class="gn-loot">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="add">
+    {% if res.rows %}
+    <p class="muted small">Строки можно поправить. Чтобы убрать строку, сотрите название.</p>
+    <ul class="gn-rows">
+      {% for r in res.rows %}
+      <li class="gn-row">
+        <input type="hidden" name="row" value="{{ loop.index0 }}">
+        <input type="hidden" name="r{{ loop.index0 }}_kind" value="{{ r.kind }}">
+        <input type="hidden" name="r{{ loop.index0 }}_notes" value="{{ r.notes }}">
+        <input type="hidden" name="r{{ loop.index0 }}_rarity" value="{{ r.rarity }}">
+        {% if r.magic %}<input type="hidden" name="r{{ loop.index0 }}_magic" value="1">{% endif %}
+        <label class="gn-row-name"><span class="sr-only">Название</span>
+          {% if r.spells %}
+          <select name="r{{ loop.index0 }}_name">
+            <option value="{{ r.name }}">{{ r.name }} — заклинание выберу позже</option>
+            {% if r.spells.fit %}<optgroup label="Есть в списках классов отряда">{% for s in r.spells.fit %}<option value="Свиток заклинания: {{ s }}">{{ s }}</option>{% endfor %}</optgroup>{% endif %}
+            <optgroup label="{{ 'Остальные' if r.spells.fit else 'Заклинания этого круга' }}">{% for s in r.spells.rest %}<option value="Свиток заклинания: {{ s }}">{{ s }}</option>{% endfor %}</optgroup>
+          </select>
+          {% else %}
+          <input type="text" name="r{{ loop.index0 }}_name" value="{{ r.name }}" maxlength="80"{% if r.own %} data-own{% endif %}>
+          {% endif %}
+        </label>
+        <label class="gn-row-qty"><span aria-hidden="true">×</span><span class="sr-only">Количество</span>
+          <input type="number" name="r{{ loop.index0 }}_qty" value="{{ r.qty }}" min="1" max="9999" inputmode="numeric"></label>
+        <small class="gn-row-hint muted">{{ r.hint }}</small>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    {% if res.coins %}
+    <div class="gn-coins" role="group" aria-label="Монеты">
+      {% for k, name in coin_names if res.coins.get(k) %}
+      <label class="gn-coin"><input type="number" name="c_{{ k }}" value="{{ res.coins[k] }}" min="0" max="9999999" inputmode="numeric"><span>{{ name }}</span></label>
+      {% endfor %}
+    </div>
+    {% endif %}
+    <p class="gn-go"><button class="btn btn-primary">{{ icon('u-chest') }} В добычу отряда</button>
+      <span class="muted small">Игроки увидят сцену «Новая добыча» и строку в логе. Отменить можно в логе.</span></p>
+  </form>
+  {% else %}
+  <p class="muted">По этим броскам клад пуст.</p>
+  {% endif %}
+</section>
+{% endif %}
+
+<details class="gn-tables"{% if not res %} open{% endif %}>
+  <summary>Таблицы клада: опасность {% for k, name, _ in tiers if k == tier %}{{ name }}{% endfor %}</summary>
+  <p class="muted small">Простые правила этого сайта, не из книг. Числа — на {{ base }} героев; для другого отряда сайт пересчитывает монеты, камни и зелья.</p>
+  <div class="gn-two">
+    {% for key, title in (('vals', 'Ценности'), ('items', 'Предметы')) %}
+    <table class="rt-rows gn-table">
+      <thead><tr><th scope="col">к100</th><th scope="col">{{ title }}</th></tr></thead>
+      <tbody>{% for r in tables[key] %}<tr{% if r.on %} class="on"{% endif %}><td class="rt-n">{{ r.label }}</td><td>{{ r.text }}</td></tr>{% endfor %}</tbody>
+    </table>
+    {% endfor %}
+  </div>
+</details>
+{% endblock %}

@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Картинки рас и классов{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('charwin.css') }}"><link rel="stylesheet" href="{{ asset('art-editor.css') }}">{% endblock %}
+{% block content %}
+{% set is_race = kind == 'races' %}
+<h1>Картинки рас и классов</h1>
+<nav class="art-kinds" aria-label="Чьи картинки">{% for k, label in kinds.items() %}<a href="{{ url_for('admin_art', kind=k) }}"{% if k == kind %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>
+<p class="muted small tip-line">Плитки — ровно как в конструкторе героя. Нажмите на плитку, чтобы подвинуть картинку, поменять размер или заменить файл. Всё сохраняется само. <span class="help-wrap"><button type="button" class="help-q" aria-label="Подробнее" aria-expanded="false">?</button><span class="help-pop" role="note" hidden>В окне настройки картинку двигают мышью, пальцем или стрелками, размер меняют ползунком, кнопками «−» и «+», колёсиком мыши или двумя пальцами. Новую картинку можно перетащить прямо на плитку или в окно. Портреты НПС загружаются на странице самого НПС.</span></span></p>
+
+{# плитки — та же разметка и те же стили (.cw2 в charwin.css), что у выбора расы и класса в конструкторе героя (templates/character_edit.html, picker и artBox) #}
+<div class="cw2 art-cw"><div class="picker pk-cards is-single art-picker">
+<ul class="picker-list art-grid">
+{% for it in items %}
+  {% if it.group and (loop.first or it.group != items[loop.index0 - 1].group) %}<li class="pk-group">{{ it.group }}</li>{% endif %}
+  <li class="art-item" data-drop-here data-key="{{ it.id }}" data-url="{{ it.url }}" data-x="{{ it.x }}" data-y="{{ it.y }}" data-s="{{ it.s }}" data-custom="{{ 1 if it.custom else 0 }}">
+    <button type="button" class="art-open" aria-haspopup="dialog" aria-label="{{ it.name }}: настроить картинку">
+      <span class="pk-art {{ it.mask }}" aria-hidden="true"><b>{{ it.name[:1] }}</b>{% if it.url %}<img src="{{ it.url }}" alt="" draggable="false" style="transform: translate({{ it.x }}%, {{ it.y }}%) scale({{ it.s }})">{% endif %}</span>
+      <span class="pk-name">{{ it.name }}</span><small>{{ it.meta }}</small><small class="pk-summary">{{ it.summary }}</small>
+    </button>
+    <span class="art-badge"{% if not it.custom %} hidden{% endif %}>своя</span>
+    <span class="art-edit-tag" aria-hidden="true">{{ icon('u-move') }} Настроить</span>
+  </li>
+{% endfor %}
+</ul>
+</div></div>
+
+<dialog class="modal art-dlg" id="art-dlg" aria-labelledby="art-dlg-title" data-drop-here>
+  <div class="art-dlg-head">
+    <h2 id="art-dlg-title"></h2>
+    <div class="art-nav">
+      <button type="button" class="btn btn-ghost art-ib" data-art-step="-1" aria-label="{{ 'Предыдущая раса' if is_race else 'Предыдущий класс' }}" title="{{ 'Предыдущая раса' if is_race else 'Предыдущий класс' }}">‹</button>
+      <button type="button" class="btn btn-ghost art-ib" data-art-step="1" aria-label="{{ 'Следующая раса' if is_race else 'Следующий класс' }}" title="{{ 'Следующая раса' if is_race else 'Следующий класс' }}">›</button>
+      <button type="button" class="btn btn-ghost art-ib" data-art-close aria-label="Закрыть" title="Закрыть">×</button>
+    </div>
+  </div>
+  <div class="art-dlg-body">
+    <div class="art-main">
+      <div class="art-stage" tabindex="0" role="group" aria-roledescription="рамка картинки" aria-describedby="art-keys">
+        <div class="art-box">
+          <div class="art-ghost" aria-hidden="true"><img alt="" draggable="false" data-art-img></div>
+          <span class="pk-art art-live" aria-hidden="true"><b></b><img alt="" draggable="false" data-art-img></span>
+          <div class="art-thirds" aria-hidden="true"></div>
+          <div class="art-edge" aria-hidden="true"></div>
+        </div>
+        <span class="art-hint" aria-hidden="true"><span class="art-hint-mouse">Тащите мышью, размер — колёсиком</span><span class="art-hint-touch">Палец — двигать, два пальца — размер</span></span>
+        <div class="art-empty" hidden>
+          <p>Картинки пока нет</p>
+          <button type="button" class="btn" data-art-pick>{{ icon('u-download') }} Выбрать картинку…</button>
+          <p class="muted small">или перетащите файл сюда</p>
+        </div>
+      </div>
+      <div class="art-zoom">
+        <button type="button" class="btn btn-ghost art-ib" data-art-zoom="-5" aria-label="Уменьшить на 5 %" title="Уменьшить">−</button>
+        <input type="range" min="20" max="400" step="1" value="100" aria-label="Размер картинки, процентов">
+        <button type="button" class="btn btn-ghost art-ib" data-art-zoom="5" aria-label="Увеличить на 5 %" title="Увеличить">+</button>
+        <output class="art-pct">100%</output>
+      </div>
+      <div class="art-acts">
+        <button type="button" class="btn btn-ghost btn-small" data-art-fit="contain" title="Вся картинка в рамке (клавиша 0)">Вписать целиком</button>
+        <button type="button" class="btn btn-ghost btn-small" data-art-fit="cover" title="Картинка закрывает всю рамку">Заполнить рамку</button>
+        <button type="button" class="btn btn-ghost btn-small" data-art-fit="center" title="Тот же размер, по центру">По центру</button>
+        <button type="button" class="btn btn-ghost btn-small" data-art-undo title="Как было, когда открыли {{ 'эту расу' if is_race else 'этот класс' }}">{{ icon('u-undo') }} Как было</button>
+      </div>
+      <p class="art-keys" id="art-keys"><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> — сдвиг на 1 %, с <kbd>Shift</kbd> — на 10 % · <kbd>+</kbd><kbd>−</kbd> — размер на 5 %, стрелки на ползунке — на 1 % · <kbd>0</kbd> — вписать</p>
+    </div>
+    <aside class="art-side">
+      <h3>Так увидят игроки</h3>
+      <div class="art-prev-row">
+        <div class="cw2 art-prev-tile" aria-hidden="true"><div class="picker pk-cards is-single"><ul class="picker-list"><li><button type="button" tabindex="-1"></button></li></ul></div></div>
+        <div class="art-prev-hero" aria-hidden="true"><span class="pk-art"><b></b><img alt="" draggable="false" data-art-img></span><small>в описании {{ 'расы' if is_race else 'класса' }}</small></div>
+      </div>
+      <div class="art-file">
+        <button type="button" class="btn btn-ghost btn-small" data-art-pick>{{ icon('u-download') }} <span class="art-pick-label">Заменить картинку…</span></button>
+        <input type="file" class="art-file-input" accept="image/*" hidden aria-label="Файл картинки">
+        <button type="button" class="linkbtn danger small art-reset" data-hold hidden>{{ icon('u-undo') }} <span class="hold-label">Вернуть исходную (удерживайте)</span></button>
+      </div>
+    </aside>
+  </div>
+  <div class="art-dlg-foot">
+    <span class="art-status" role="status" aria-live="polite"></span>
+    <button type="button" class="btn" data-art-close>Готово</button>
+  </div>
+</dialog>
+<script>window.ART_EDITOR = {url: {{ url_for('admin_art')|tojson }}, kind: {{ kind|tojson }}, csrf: {{ csrf_token()|tojson }}};</script>
+<script src="{{ asset('art-editor.js') }}"></script>
+{% endblock %}

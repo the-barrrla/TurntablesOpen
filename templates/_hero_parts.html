@@ -1,0 +1,306 @@
+{# Трекер героя и бой — виды на выбор: «Все настройки оформления» → «Трекер и бой»: хиты и вдохновение (ui.hpbar, ui.insp),
+   ячейки заклинаний (ui.slots), кости хитов (ui.hitdice), спасброски от смерти (ui.deathsv), концентрация (ui.concv), маркер хода (ui.turnmark),
+   ресурсы (ui.res), истощение (ui.exh), скрытые хиты врагов (ui.hphide), инициатива (ui.ini); состояния (ui.cond) — cond_view в _macros.html.
+   Первый в каждом списке — вид по умолчанию. Стили хитов и вдохновения — static/screens.css, остальных — static/hero-parts.css.
+   Цвета — от темы (static/screens.css, раздел «Хиты и вдохновение: виды»); уровень хитов — переменная --p у .trk-hp.
+   Штриховку снятого урона (.hp-ghost, .hh-ghost, звенья .lost) рисует static/fx.js (FX.hpGhost); ghost=(было, стало) — неподвижная, для образцов. #}
+
+{% set HP_KINDS = [('bar', 'Полоса', 'как было, со штриховкой снятого урона'), ('gauge', 'Кованая шкала', 'рама, заклёпки, насечки четвертей'),
+                   ('heart', 'Сердце-сосуд', 'налито по хитам, при малых бьётся'), ('chain', 'Цепь', 'десять звеньев, урон рвёт звено')] %}
+{% set INSP_KINDS = [('gem', 'Звезда-самоцвет', 'в оправе с заклёпками, как щит КД'), ('star', 'Звезда', 'как было'),
+                     ('coin', 'Жетон-монета', 'как фишка на настоящем столе'), ('candle', 'Свеча', 'горит, пока вдохновение есть')] %}
+
+{% macro hp_meter(kind, pct, cls='', zero=false, ghost=none) -%}
+{% if kind == 'heart' -%}
+<span class="hp-heart{{ ' zero' if zero }}" aria-hidden="true"><span class="hh-vessel"><span class="hh-liq"></span>{% if ghost %}<i class="hh-ghost still" style="--lo: {{ ghost[1] }}; --hi: {{ ghost[0] }}"></i>{% endif %}</span><svg class="hh-art" viewBox="0 0 100 92" focusable="false"><path class="hh-shine" d="M21 32Q23 19 35 15"/><path class="hh-crack" d="M50 23 43 39 55 51 45 65 50 76"/><path class="hh-rim" d="M50 88C16 64 4 44 10 26 16 8 40 4 50 22 60 4 84 8 90 26 96 44 84 64 50 88Z"/><circle class="hh-rivet" cx="50" cy="23" r="3.2"/><circle class="hh-rivet" cx="50" cy="80" r="3"/></svg></span>
+{%- elif kind == 'chain' -%}
+{% set full = ((pct / 10)|round(0, 'ceil'))|int %}{% set was = ((ghost[0] / 10)|round(0, 'ceil'))|int if ghost else full %}
+<span class="hp-chain" aria-hidden="true">{% for i in range(10) %}<i class="{{ 'on' if i < full else 'off' }}{{ ' lost' if full <= i < was }}"></i>{% endfor %}</span>
+{%- else -%}
+<span class="hpbar big{{ ' hp-gauge' if kind == 'gauge' }}"><span style="width: {{ pct }}%" class="{{ cls }}"></span>{% if kind == 'gauge' %}<i class="hpg-notch" style="left: 25%"></i><i class="hpg-notch" style="left: 50%"></i><i class="hpg-notch" style="left: 75%"></i><i class="hpg-temp"></i>{% endif %}{% if ghost %}<i class="hp-ghost still" style="left: {{ ghost[1] }}%; width: {{ ghost[0] - ghost[1] }}%"></i>{% endif %}</span>
+{%- endif %}
+{%- endmacro %}
+
+{% macro insp_art(kind, on) -%}
+{% if kind == 'star' -%}
+{{ '★' if on else '☆' }}
+{%- elif kind == 'coin' -%}
+{% if on %}<svg class="insp-svg" viewBox="0 0 60 60" aria-hidden="true" focusable="false"><circle class="cn-edge" cx="30" cy="32" r="26"/><circle class="cn-face" cx="30" cy="29" r="26"/><circle class="cn-ring" cx="30" cy="29" r="20.5"/><path class="cn-star" transform="translate(30 30) scale(1.4)" d="M0 -10L2.35 -3.24 9.51 -3.09 3.8 1.24 5.88 8.09 0 4-5.88 8.09-3.8 1.24-9.51 -3.09-2.35 -3.24Z"/><path class="cn-shine" d="M13 23A18 18 0 0 1 28 11"/></svg>
+{%- else %}<svg class="insp-svg" viewBox="0 0 60 60" aria-hidden="true" focusable="false"><circle class="cs-socket" cx="30" cy="30" r="26"/><circle class="cs-in" cx="30" cy="30" r="20"/><path class="cs-star" transform="translate(30 31) scale(1.4)" d="M0 -10L2.35 -3.24 9.51 -3.09 3.8 1.24 5.88 8.09 0 4-5.88 8.09-3.8 1.24-9.51 -3.09-2.35 -3.24Z"/></svg>{% endif %}
+{%- elif kind == 'candle' -%}
+<svg class="insp-svg" viewBox="0 0 60 72" aria-hidden="true" focusable="false">{% if on %}<circle class="cd-halo" cx="30" cy="15" r="16"/>{% else %}<path class="cd-smoke" d="M31 22Q37 16 31 10Q26 5 32 0"/>{% endif %}<rect class="cd-wax" x="21" y="30" width="18" height="32" rx="3"/><path class="cd-drip" d="M21 30H39V34Q37 38 35 34Q33 41 30 34Q27 37 25 34Q23 39 21 34Z"/><line class="cd-wick" x1="30" y1="30" x2="30" y2="23"/><ellipse class="cd-plate" cx="30" cy="64" rx="22" ry="5.5"/>{% if on %}<path class="cd-flame" d="M30 2C37.5 11 37.5 18.5 30 24 22.5 18.5 22.5 11 30 2Z"/><path class="cd-core" d="M30 11C33.2 15 33.2 18.5 30 21.5 26.8 18.5 26.8 15 30 11Z"/>{% endif %}</svg>
+{%- else -%}
+<svg class="insp-svg" viewBox="0 0 70 70" aria-hidden="true" focusable="false"><circle class="gm-set" cx="35" cy="35" r="31"/><circle class="gm-line" cx="35" cy="35" r="25.5"/><circle class="gm-rivet" cx="35" cy="6.5" r="2.4"/><circle class="gm-rivet" cx="10.3" cy="49.3" r="2.4"/><circle class="gm-rivet" cx="59.7" cy="49.3" r="2.4"/><g class="gm-gem" transform="translate(35 36.5)"><path class="gm-star" d="M0 -22L5.88 -8.09 20.92 -6.8 9.51 3.09 12.93 17.8 0 10-12.93 17.8-9.51 3.09-20.92 -6.8-5.88 -8.09Z"/><path class="gm-facet" d="M0 0 0 -22M0 0 20.92 -6.8M0 0 12.93 17.8M0 0-12.93 17.8M0 0-20.92 -6.8M0 0 5.88 -8.09M0 0 9.51 3.09M0 0 0 10M0 0-9.51 3.09M0 0-5.88 -8.09"/><path class="gm-lit" d="M0 0-20.92 -6.8-5.88 -8.09 0 -22Z"/></g>{% if on %}<path class="gm-glint" transform="translate(53 19)" d="M0 -6L1.3 -1.3 6 0 1.3 1.3 0 6-1.3 1.3-6 0-1.3 -1.3Z"/>{% endif %}</svg>
+{%- endif %}
+{%- endmacro %}
+
+{% set SLOT_KINDS = [('pip', 'Кружки', 'как было'), ('crystal', 'Кристаллы', 'потраченный — пустой, с трещиной'),
+                     ('seal', 'Сургучные печати', 'потраченная печать расколота'), ('rune', 'Руны в оправе', 'у каждого круга своя руна')] %}
+{% set HD_KINDS = [('cube', 'Кубики', 'нажмите на кубик — потратить или вернуть'), ('counter', 'Счётчик', 'как было: «−» и «+»'),
+                   ('flask', 'Зелья', 'полная колба — кость есть'), ('face', 'Грань кости', 'крупное число на кости')] %}
+{% set DEATH_KINDS = [('icons', 'Сердца и черепа', 'успехи — сердца, провалы — черепа'), ('pip', 'Кружки', 'как было'),
+                      ('scale', 'Весы', 'перевешивает то, чего больше'), ('ring', 'Кольцо судьбы', 'сверху успехи, снизу провалы')] %}
+{% set CONC_KINDS = [('thread', 'Нить и раунды', 'нить тает с каждым раундом'), ('line', 'Строкой', 'как было'),
+                     ('orb', 'Сфера с кольцом', 'кольцо убывает с раундами'), ('sigil', 'Печать', 'медленно вращается, внутри — раунды')] %}
+{% set TURN_KINDS = [('glass', 'Песочные часы', 'песок сыплется, строка обведена'), ('arrow', 'Треугольник', 'как было'),
+                     ('flag', 'Вымпел', 'колышется, золотая полоса слева'), ('sword', 'Клинок', 'остриём к имени')] %}
+
+{% set COND_KINDS = [('seal', 'Печати', 'сургучная печать со значком, под ней срок'), ('chip', 'Плашки', 'как было'),
+                     ('card', 'Карты', 'чем мешает и сколько ещё длится'), ('ribbon', 'Ленты', 'значок в медальоне, срок на хвосте')] %}
+{% set RES_KINDS = [('token', 'Жетоны', 'нажмите на жетон — потратить или вернуть'), ('counter', 'Счётчик', 'как было: «−» и «+»'),
+                    ('bar', 'Шкала', 'полоса из делений'), ('tile', 'Плитки', 'крупное число на плитке')] %}
+{% set EXH_KINDS = [('steps', 'Шесть ступеней', 'пройденные залиты, на шестой череп'), ('line', 'Строкой', 'как было'),
+                    ('candle', 'Свеча', 'оплывает с каждой ступенью'), ('stone', 'Треснувший камень', 'с каждой ступенью новая трещина')] %}
+{% set HIDE_KINDS = [('veil', 'Под вуалью', 'пустая полоса и перечёркнутый глаз'), ('text', 'Словом', 'как было: «скрыто»'),
+                     ('fog', 'Туман', 'на месте полосы клубится туман'), ('shield', 'Щиток с вопросом', '«?» и подпись «не видно»')] %}
+{% set INI_KINDS = [('d20', 'Кость к20', 'число на грани двадцатигранника'), ('num', 'Число', 'как было'),
+                    ('scroll', 'Свиток', 'число на развёрнутом свитке'), ('medal', 'Медальон', 'число в круге с бусинами')] %}
+
+{# ---------- ячейки заклинаний: рисунок внутри кнопки .pip.slot (кнопку и её данные рисует _tracker.html) ---------- #}
+{% set RUNES = {1: 'M12 7V21M12 7l5 4M12 13l-5 4', 2: 'M9 7v14M15 7v14M9 11l6 4', 3: 'M12 7v14M8 10l8 8M16 10l-8 8',
+                4: 'M9 7v14M9 8l6 4-6 4', 5: 'M9 7v14M9 7l6 4-6 4 6 6', 6: 'M8 7l8 14M16 7l-8 14',
+                7: 'M12 7v14M12 7l-4 4M12 7l4 4M12 13l-4 4M12 13l4 4', 8: 'M8 7v14M16 7v14M8 7l8 7M16 7l-8 7', 9: 'M12 6l5 8-5 8-5-8z'} %}
+{% macro slot_art(kind, level) -%}
+{% if kind == 'crystal' -%}
+<svg class="sv-svg" viewBox="0 0 24 32" aria-hidden="true" focusable="false"><path class="c-body" d="M12 1 23 12 12 31 1 12Z"/><path class="c-lit" d="M12 1 7 12 1 12Z"/><path class="c-face" d="M1 12H23M12 1 7 12 12 31M12 1 17 12 12 31"/><path class="c-crack" d="M9 6 13 13 10 19 14 26"/></svg>
+{%- elif kind == 'seal' -%}
+<svg class="sv-svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="s-wax" d="M23.60 12.00L22.04 14.29L22.45 17.03L20.05 18.42L19.23 21.07L16.47 21.28L14.58 23.31L12.00 22.30L9.42 23.31L7.53 21.28L4.77 21.07L3.95 18.42L1.55 17.03L1.96 14.29L0.40 12.00L1.96 9.71L1.55 6.97L3.95 5.58L4.77 2.93L7.53 2.72L9.42 0.69L12.00 1.70L14.58 0.69L16.47 2.72L19.23 2.93L20.05 5.58L22.45 6.97L22.04 9.71Z"/><circle class="s-in" cx="12" cy="12" r="7.4"/><path class="s-glyph" transform="translate(12 12.4) scale(.5)" d="M0 -10L2.35 -3.24 9.51 -3.09 3.8 1.24 5.88 8.09 0 4-5.88 8.09-3.8 1.24-9.51 -3.09-2.35 -3.24Z"/><path class="s-shine" d="M5.6 9.2Q6.6 6.4 9.4 5.4"/><path class="s-break" d="M13.5 .5 10.8 7.5 13.6 12 10.4 17 12.6 23.5"/></svg>
+{%- elif kind == 'rune' -%}
+<svg class="sv-svg" viewBox="0 0 24 28" aria-hidden="true" focusable="false"><path class="r-frame" d="M5 2h14l3 3v18l-3 3H5l-3-3V5z"/><circle class="r-rivet" cx="5.5" cy="5.5" r="1.2"/><circle class="r-rivet" cx="18.5" cy="5.5" r="1.2"/><circle class="r-rivet" cx="5.5" cy="22.5" r="1.2"/><circle class="r-rivet" cx="18.5" cy="22.5" r="1.2"/><path class="r-glyph" d="{{ RUNES.get(level, RUNES[1]) }}"/></svg>
+{%- endif %}
+{%- endmacro %}
+
+{# ---------- кости хитов: hd = tv.hd (die, max, used); max_html — максимум с пояснением (xv) ---------- #}
+{% macro hd_svg(kind) -%}
+{% if kind == 'flask' -%}
+<svg class="hdk-svg" viewBox="0 0 22 30" aria-hidden="true" focusable="false"><path class="f-liq" d="M2.2 17h17.6c.4 1 .2 1.8.2 2.5 0 4.2-4 7.5-9 7.5s-9-3.3-9-7.5c0-.8-.1-1.6.2-2.5Z"/><path class="f-glass" d="M8 3h6v6c5 2 7 6 7 10.5 0 5-4.5 9-10 9s-10-4-10-9C1 15 3 11 8 9Z"/><rect class="f-cork" x="7" y="0" width="8" height="4" rx="1.2"/><path class="f-shine" d="M4.6 16Q5 12.6 8 11.2"/></svg>
+{%- else -%}
+<svg class="hdk-svg" viewBox="0 0 28 30" aria-hidden="true" focusable="false"><path class="k-top" d="M14 2 26 8 14 14 2 8Z"/><path class="k-left" d="M2 8 14 14 14 28 2 22Z"/><path class="k-right" d="M26 8 14 14 14 28 26 22Z"/><path class="k-edge" d="M14 2 26 8V22L14 28 2 22V8ZM2 8 14 14 26 8M14 14V28"/><circle class="k-pip" cx="14" cy="8" r="1.6"/><circle class="k-pip" cx="5.6" cy="13.6" r="1.4"/><circle class="k-pip" cx="10.4" cy="22.4" r="1.4"/><circle class="k-pip" cx="22.4" cy="13.6" r="1.4"/><circle class="k-pip" cx="20" cy="18" r="1.4"/><circle class="k-pip" cx="17.6" cy="22.4" r="1.4"/></svg>
+{%- endif %}
+{%- endmacro %}
+
+{% macro hd_view(kind, hd, editable, max_html, tag='button') -%}
+{% set left = hd.max - hd.used %}
+{% set minus %}{% if editable %}<button type="button" class="cnt-btn" data-op="hd" data-used="{{ hd.used + 1 }}" {{ 'disabled' if hd.used >= hd.max }} title="Потратить кость (на коротком отдыхе)" aria-label="Потратить кость хитов">−</button>{% endif %}{% endset %}
+{% set plus %}{% if editable %}<button type="button" class="cnt-btn" data-op="hd" data-used="{{ hd.used - 1 }}" {{ 'disabled' if hd.used <= 0 }} aria-label="Вернуть кость хитов">+</button>{% endif %}{% endset %}
+{% if kind == 'counter' -%}
+<div class="counter">
+  {{ minus }}
+  <span><b>{{ left }}</b> / {{ max_html }}</span>
+  {{ plus }}
+</div>
+{%- elif kind == 'face' -%}
+<div class="hdk-face-box"><div class="counter hdk-face-row">
+  {{ minus }}
+  <span class="hdk-face" title="Осталось костей хитов"><svg viewBox="0 0 60 64" aria-hidden="true" focusable="false"><rect class="b-body" x="4" y="4" width="52" height="56" rx="11"/><rect class="b-line" x="9" y="9" width="42" height="46" rx="8"/><rect class="b-rim" x="4" y="4" width="52" height="56" rx="11"/><circle class="b-line" cx="15.5" cy="15.5" r="2.6"/><circle class="b-line" cx="44.5" cy="15.5" r="2.6"/><circle class="b-line" cx="15.5" cy="48.5" r="2.6"/><circle class="b-line" cx="44.5" cy="48.5" r="2.6"/></svg><small>к{{ hd.die }}</small><b>{{ left }}</b></span>
+  {{ plus }}
+</div>
+<div class="stat-sub hdk-of">из {{ max_html }}</div></div>
+{%- elif hd.max > 10 -%}
+{#- больше десяти костей рядами не помещаются: один кубик (колба), сколько осталось, «−» и «+» -#}
+<div class="counter hdk-pack hdk-{{ kind }}">
+  {{ minus }}
+  <span class="hdk-pack-ico{{ ' used' if not left }}">{{ hd_svg(kind) }}</span><span><b>{{ left }}</b> / {{ max_html }}</span>
+  {{ plus }}
+</div>
+{%- else -%}
+<div class="hdk-row hdk-{{ kind }}{{ ' hdk-many' if hd.max > 5 }}">
+  {%- for i in range(hd.max) %}{% set full = i < left %}
+  <{{ tag }}{% if tag == 'button' %} type="button"{% endif %} class="hdk-die{{ ' used' if not full }}" {% if editable %}data-op="hd" data-used="{{ hd.used + 1 if full else hd.used - 1 }}" title="{{ 'Потратить кость (на коротком отдыхе)' if full else 'Вернуть кость' }}"{% elif tag == 'button' %}disabled{% endif %} aria-label="Кость хитов {{ i + 1 }}: {{ 'есть' if full else 'потрачена' }}">{{ hd_svg(kind) }}</{{ tag }}>
+  {%- endfor %}
+  <span class="hdk-left"><b>{{ left }}</b> / {{ max_html }}</span>
+</div>
+{%- endif %}
+{%- endmacro %}
+
+{# ---------- спасброски от смерти: death = tv.death (s, f); кнопки — те же .pip.death-s / .death-f с data-op="death" ---------- #}
+{% macro death_btn(k, label, i, death, editable, cls='', art='', tag='button') -%}
+{% set on = i < death[k] %}<{{ tag }}{% if tag == 'button' %} type="button"{% endif %} class="pip death-{{ k }}{{ ' on' if on }}{{ ' ' ~ cls if cls }}" {% if editable %}data-op="death" data-kind="{{ k }}" data-value="{{ i if on else i + 1 }}"{% elif tag == 'button' %}disabled{% endif %} aria-label="{{ label }} {{ i + 1 }}">{{ art }}</{{ tag }}>
+{%- endmacro %}
+
+{% set DS_HEART = '<svg class="ds-svg" viewBox="0 0 24 22" aria-hidden="true" focusable="false"><path class="h-body" d="M12 21C4 15.5 1 11 2.4 6.5 3.8 2 9.5 1 12 5.3 14.5 1 20.2 2 21.6 6.5 23 11 20 15.5 12 21Z"/><path class="h-shine" d="M5.5 8Q6 5.2 8.6 4.4"/></svg>' %}
+{% set DS_SKULL = '<svg class="ds-svg" viewBox="0 0 24 22" aria-hidden="true" focusable="false"><path class="k-bone" d="M12 1.5C6.5 1.5 3 5 3 9.5c0 3 1.5 5 3.5 6v4.5h11v-4.5c2-1 3.5-3 3.5-6C21 5 17.5 1.5 12 1.5Z"/><circle class="k-hole" cx="8.6" cy="10" r="2.5"/><circle class="k-hole" cx="15.4" cy="10" r="2.5"/><path class="k-hole" d="M12 12.6l-1.4 2.4h2.8Z"/><path class="k-teeth" d="M9.8 20v-2.4M12 20v-2.4M14.2 20v-2.4"/></svg>' %}
+{# весы: конец коромысла при перевесе в 0–3 шарика (наклон 8° на шарик) #}
+{% set DS_TILT = {0: (62, 0), 1: (61.4, 8.63), 2: (59.6, 17.09), 3: (56.64, 25.22)} %}
+{# кольцо: дуги трёх успехов сверху и трёх провалов снизу #}
+{% set DS_ARCS = {'s': ['M7.03 30.69A25 25 0 0 1 18.38 11.03', 'M20.65 9.72A25 25 0 0 1 43.35 9.72', 'M45.62 11.03A25 25 0 0 1 56.97 30.69'],
+                  'f': ['M18.38 52.97A25 25 0 0 1 7.03 33.31', 'M43.35 54.28A25 25 0 0 1 20.65 54.28', 'M56.97 33.31A25 25 0 0 1 45.62 52.97']} %}
+
+{% macro death_view(kind, death, editable, tag='button') -%}
+{% set ROWS = [('s', 'Успехи'), ('f', 'Провалы')] %}
+{% if kind == 'pip' -%}
+{% for k, label in ROWS %}
+<div class="pips-row"><span class="pips-label">{{ label }}</span>
+  {% for i in range(3) %}{{ death_btn(k, label, i, death, editable, tag=tag) }}{% endfor %}
+  <span class="pip-count" title="Отмечено / всего"><b>{{ death[k] }}</b> / 3</span>
+</div>
+{% endfor %}
+{%- elif kind == 'scale' -%}
+{% set d = death.f - death.s %}{% set t = DS_TILT[[d, -d]|max] %}{% set sg = 1 if d > 0 else -1 %}
+{% set ends = [((100 - t[0])|round(2), (16 - sg * t[1])|round(2)), ((100 + t[0])|round(2), (16 + sg * t[1])|round(2))] %}
+<div class="ds-scale">
+  <div class="ds-side ok"><span class="pips-label">Успехи</span><span class="ds-btns">{% for i in range(3) %}{{ death_btn('s', 'Успехи', i, death, editable, 'ds-ball', tag=tag) }}{% endfor %}</span></div>
+  <svg class="ds-scale-art" viewBox="0 0 200 104" aria-hidden="true" focusable="false"><path class="sc-base" d="M74 96h52l-7-7H81Z"/><path class="sc-post" d="M100 16V89"/>
+    <line class="sc-beam" x1="{{ ends[0][0] }}" y1="{{ ends[0][1] }}" x2="{{ ends[1][0] }}" y2="{{ ends[1][1] }}"/><circle class="sc-pivot" cx="100" cy="16" r="5"/>
+    {% for x, y, n, cls in [(ends[0][0], ends[0][1], death.s, 'sc-ok'), (ends[1][0], ends[1][1], death.f, 'sc-bad')] %}
+    <line class="sc-cord" x1="{{ x }}" y1="{{ y }}" x2="{{ (x - 21)|round(2) }}" y2="{{ (y + 32)|round(2) }}"/><line class="sc-cord" x1="{{ x }}" y1="{{ y }}" x2="{{ (x + 21)|round(2) }}" y2="{{ (y + 32)|round(2) }}"/>
+    {% for i in range(n) %}<circle class="{{ cls }}" cx="{{ (x - 9 + i * 9)|round(2) }}" cy="{{ (y + 29 - (3 if i == 1 else 0))|round(2) }}" r="4.6"/>{% endfor %}
+    <path class="sc-pan" d="M{{ (x - 24)|round(2) }} {{ (y + 32)|round(2) }}Q{{ x }} {{ (y + 48)|round(2) }} {{ (x + 24)|round(2) }} {{ (y + 32)|round(2) }}Z"/>
+    {% endfor %}</svg>
+  <div class="ds-side bad"><span class="pips-label">Провалы</span><span class="ds-btns">{% for i in range(3) %}{{ death_btn('f', 'Провалы', i, death, editable, 'ds-ball', tag=tag) }}{% endfor %}</span></div>
+</div>
+{%- elif kind == 'ring' -%}
+<div class="ds-ring">
+  <span class="ds-ring-box">
+    <svg viewBox="0 0 64 64" aria-hidden="true" focusable="false"><circle class="dr-rim" cx="32" cy="32" r="31"/>
+      {% for k in ('s', 'f') %}{% for i in range(3) %}<path class="dr-seg {{ 'ok' if k == 's' else 'bad' }}{{ ' on' if i < death[k] }}" d="{{ DS_ARCS[k][i] }}"/>{% endfor %}{% endfor %}
+      <circle class="dr-core" cx="32" cy="32" r="17"/><text class="dr-n ok" x="25" y="37.5" font-size="15">{{ death.s }}</text><text class="dr-sep" x="32" y="36.5" font-size="13">·</text><text class="dr-n bad" x="39" y="37.5" font-size="15">{{ death.f }}</text></svg>
+    {% for k, label in ROWS %}{% for i in range(3) %}{{ death_btn(k, label, i, death, editable, 'ds-seg ds-' ~ k ~ i, tag=tag) }}{% endfor %}{% endfor %}
+  </span>
+  <span class="ds-legend"><span>Сверху — <b class="ok">успехи {{ death.s }}/3</b></span><span>Снизу — <b class="bad">провалы {{ death.f }}/3</b></span></span>
+</div>
+{%- else -%}
+<div class="ds-icons">
+  {% for k, label in ROWS %}
+  <div class="pips-row"><span class="pips-label">{{ label }}</span>
+    {% for i in range(3) %}{{ death_btn(k, label, i, death, editable, 'ds-ico', (DS_HEART if k == 's' else DS_SKULL)|safe, tag=tag) }}{% endfor %}
+  </div>
+  {% endfor %}
+</div>
+{%- endif %}
+{%- endmacro %}
+
+{# ---------- концентрация (когда она есть): conc = tv.conc (spell, rounds, of — сколько было в начале) ---------- #}
+{% macro conc_view(kind, conc, editable) -%}
+{% set r = conc.rounds %}{% set of = [conc.of or 0, r or 0]|max %}
+{% set k = ((r / of)|round(3)) if r and of else 1 %}
+{% set left %}{% if r %}осталось {{ r|rounds }}{{ ' из %d'|format(of) if of > r and r < 10 }}{% endif %}{% endset %}
+{% set end %}{% if editable %}<button type="button" class="btn btn-small btn-ghost" data-op="conc_end">Завершить</button>{% endif %}{% endset %}
+{% if kind == 'line' -%}
+<div class="conc-now"><b>{{ conc.spell }}</b>{% if r %} <span class="muted small">· осталось {{ r|rounds }}</span>{% endif %}</div>
+{{ end }}
+{%- elif kind == 'thread' -%}
+<div class="conc-now cv-main"><b>{{ conc.spell }}</b>
+  <span class="cv-thread" style="--k: {{ k }}" aria-hidden="true"></span>
+  {% if r %}<span class="cv-meta">{% if of <= 12 %}<span class="cv-ticks" aria-hidden="true">{% for i in range(of) %}<i{% if i >= r %} class="off"{% endif %}></i>{% endfor %}</span>{% endif %}<span class="muted small">{{ left }}</span></span>{% endif %}
+</div>
+{{ end }}
+{%- elif kind == 'orb' -%}
+<div class="conc-now cv-main cv-art"><svg class="cv-orb" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><circle class="o-track" cx="32" cy="32" r="28"/><circle class="o-arc" cx="32" cy="32" r="28" pathLength="100" stroke-dasharray="{{ (k * 100)|round(1) }} 100" transform="rotate(-90 32 32)"/><circle class="o-ball" cx="32" cy="32" r="20"/><circle class="o-glow" cx="32" cy="34" r="12"/><path class="o-eye" d="M20 32Q32 22 44 32Q32 42 20 32Z"/><circle class="o-iris" cx="32" cy="32" r="4.4"/><path class="o-shine" d="M21.5 24Q25.5 18.6 32 17.6"/></svg>
+  <span class="cv-text"><b>{{ conc.spell }}</b>{% if r %}<span class="muted small">{{ left }}</span>{% endif %}</span>
+</div>
+{{ end }}
+{%- else -%}
+<div class="conc-now cv-main cv-art"><svg class="cv-sigil" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><g class="g-spin"><circle class="g-out" cx="32" cy="32" r="29"/><path class="g-tri" d="M32 10 51 43H13ZM32 54 13 21H51Z"/>{% for x, y in [(32, 10), (51, 43), (13, 43), (32, 54), (13, 21), (51, 21)] %}<circle class="g-dot" cx="{{ x }}" cy="{{ y }}" r="1.9"/>{% endfor %}</g><circle class="g-mid" cx="32" cy="32" r="13"/>{% if r %}<text class="g-num" x="32" y="{{ 37 if r < 100 else 35.5 }}" font-size="{{ 14 if r < 100 else 10 }}">{{ r if r < 1000 else '∞' }}</text>{% else %}<circle class="g-dot" cx="32" cy="32" r="2.6"/>{% endif %}</svg>
+  <span class="cv-text"><b>{{ conc.spell }}</b><span class="muted small">{{ 'держится ещё ' ~ (r|rounds) if r else 'без счёта раундов' }}</span></span>
+</div>
+{{ end }}
+{%- endif %}
+{%- endmacro %}
+
+{# ---------- маркер хода в таблице боя (_combat.html): вид — класс tm-… у таблицы ---------- #}
+{% macro turn_art(kind) -%}
+{% if kind == 'glass' -%}
+<svg class="tm-svg" viewBox="0 0 24 24" role="img" aria-label="Сейчас ходит" focusable="false"><path class="hg-bulb" d="M7 3h10c0 4-3 6-4.2 9 1.2 3 4.2 5 4.2 9H7c0-4 3-6 4.2-9C10 9 7 7 7 3Z"/><path class="hg-sand" d="M8.7 5.5h6.6c-.6 2-2 3.2-3.3 4.4-1.3-1.2-2.7-2.4-3.3-4.4Z"/><path class="hg-sand" d="M8.2 20.6c.5-2 2-3 3.8-3.5 1.8.5 3.3 1.5 3.8 3.5Z"/><path class="hg-stream" d="M12 10.5V17"/><path class="hg-frame" d="M4.5 2h15M4.5 22h15"/></svg>
+{%- elif kind == 'flag' -%}
+<svg class="tm-svg" viewBox="0 0 24 24" role="img" aria-label="Сейчас ходит" focusable="false"><path class="fl-cloth" d="M8 4h12l-3.5 4.5L20 13H8Z"/><path class="fl-pole" d="M7 3V22"/><circle class="fl-knob" cx="7" cy="2.6" r="1.7"/></svg>
+{%- elif kind == 'sword' -%}
+<svg class="tm-svg" viewBox="0 0 28 12" role="img" aria-label="Сейчас ходит" focusable="false"><path class="sw-blade" d="M9.5 4.5h14.5l3 1.5-3 1.5H9.5Z"/><path class="sw-fuller" d="M11 6h11"/><rect class="sw-guard" x="7.6" y="1" width="2.2" height="10" rx=".8"/><rect class="sw-grip" x="2.8" y="4.6" width="4.9" height="2.8" rx=".6"/><circle class="sw-pommel" cx="2.2" cy="6" r="1.9"/></svg>
+{%- else -%}
+▶
+{%- endif %}
+{%- endmacro %}
+
+{# ---------- ресурсы: r = строка tv.resources; name_html — название (с карточкой правил), его рисует _tracker.html.
+   Жетонов и точек — до десяти, делений шкалы — до двадцати; больше — один жетон или сплошная полоса и «−» / «+» ---------- #}
+{% set REST_ART = {'long': '<svg class="rest-ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M10.8 1.6A6.6 6.6 0 1 0 14.4 11 5.3 5.3 0 0 1 10.8 1.6Z"/></svg>',
+                   'short': '<svg class="rest-ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 1.5C9.8 4 11.5 5.6 11.5 8.3A3.5 3.5 0 0 1 4.5 8.3C4.5 6.6 5.4 5.6 6.3 4.6 6.4 6 7 6.8 7.8 7 7.6 5 7.4 3.4 8 1.5Z"/><path class="ln" d="M2.5 14.5 13.5 12M2.5 12 13.5 14.5"/></svg>',
+                   'none': '<svg class="rest-ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path class="ln" d="M5 14V7.5M5 7.5V3.2a1.1 1.1 0 0 1 2.2 0V7M7.2 7V2.4a1.1 1.1 0 0 1 2.2 0V7M9.4 7V3.4a1.1 1.1 0 0 1 2.2 0v6.2c0 2.6-1.6 4.4-4 4.4H6.6C5.2 14 4 13 3.4 11.6L2.2 8.8a1 1 0 0 1 1.7-1Z"/></svg>'} %}
+{% macro res_coin() -%}
+<svg class="rs-coin" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle class="o" cx="12" cy="12" r="10.5"/><circle class="i" cx="12" cy="12" r="7.6"/><path class="g" transform="translate(12 12.4) scale(.45)" d="M0 -10L2.35 -3.24 9.51 -3.09 3.8 1.24 5.88 8.09 0 4-5.88 8.09-3.8 1.24-9.51 -3.09-2.35 -3.24Z"/></svg>
+{%- endmacro %}
+{% macro res_row(kind, r, editable, name_html, tag='button') -%}
+{% set inf = r.max >= 99 %}{% set maxt = '∞' if inf else r.max %}{% set pct = (100 * r.cur / (r.max or 1))|round|int %}
+{% set rest = (REST_ART.get(r.reset, ''))|safe %}
+{% set minus %}{% if editable %}<button type="button" class="cnt-btn" data-op="res_set" data-idx="{{ r.idx }}" data-cur="{{ r.cur - 1 }}" {{ 'disabled' if r.cur <= 0 }} aria-label="Потратить: {{ r.name }}">−</button>{% endif %}{% endset %}
+{% set plus %}{% if editable %}<button type="button" class="cnt-btn" data-op="res_set" data-idx="{{ r.idx }}" data-cur="{{ r.cur + 1 }}" {{ 'disabled' if r.cur >= r.max }} aria-label="Вернуть: {{ r.name }}">+</button>{% endif %}{% endset %}
+{% set drop %}{% if editable %}<button type="button" class="chip-x" data-op="res_remove" data-idx="{{ r.idx }}" data-confirm="Убрать ресурс «{{ r.name }}»?" title="Убрать">×</button>{% endif %}{% endset %}
+{% set count %}<span class="cnt-val"><b>{{ r.cur }}</b> / {{ maxt }}</span>{% endset %}
+{% if kind == 'counter' -%}
+<div class="res-row">
+  <span class="res-name">{{ name_html }} <small class="muted">· {{ r.reset_label }}</small></span>
+  <span class="counter">{{ minus }}{{ count }}{{ plus }}{{ drop }}</span>
+</div>
+{%- elif kind == 'bar' -%}
+<div class="res-row rs-brow">
+  <span class="res-name">{{ name_html }} <small class="muted rs-when">{{ rest }}{{ r.reset_label }}</small></span>
+  <span class="counter">{% if inf or r.max > 20 %}{{ minus }}{{ count }}{{ plus }}{% else %}{{ count }}{% endif %}{{ drop }}</span>
+  {% if inf or r.max > 20 %}<span class="rs-bar" aria-hidden="true"><i style="width: {{ pct }}%"></i></span>
+  {% else %}<span class="rs-seg" style="--m: {{ r.max }}">{% for i in range(r.max) %}{% set on = i < r.cur %}<{{ tag }}{% if tag == 'button' %} type="button"{% endif %} class="rs-cell{{ '' if on else ' used' }}" {% if editable %}data-op="res_set" data-idx="{{ r.idx }}" data-cur="{{ r.cur - 1 if on else r.cur + 1 }}" title="{{ 'Потратить' if on else 'Вернуть' }}"{% elif tag == 'button' %}disabled{% endif %} aria-label="{{ r.name }} {{ i + 1 }}: {{ 'есть' if on else 'потрачено' }}"></{{ tag }}>{% endfor %}</span>{% endif %}
+</div>
+{%- elif kind == 'tile' -%}
+<div class="rs-tile{{ ' empty' if not r.cur }}">
+  <span class="rs-badge" title="{{ r.reset_label }}">{{ rest }}</span>
+  <span class="rs-big"><b>{{ r.cur }}</b><small>/ {{ maxt }}</small></span>
+  {% if inf or r.max > 10 %}<span class="rs-bar" aria-hidden="true"><i style="width: {{ pct }}%"></i></span>
+  {% else %}<span class="rs-dots" aria-hidden="true">{% for i in range(r.max) %}<i{{ ' class="on"'|safe if i < r.cur }}></i>{% endfor %}</span>{% endif %}
+  <span class="rs-tn">{{ name_html }}</span><small class="muted">{{ r.reset_label }}</small>
+  {% if editable %}<span class="counter rs-tbtn">{{ minus }}{{ plus }}{{ drop }}</span>{% endif %}
+</div>
+{%- else -%}
+<div class="res-row rs-row">
+  <span class="res-name"><span class="rs-when" title="{{ r.reset_label }}">{{ rest }}</span>{{ name_html }}</span>
+  <span class="rs-right">
+  {% if inf or r.max > 10 %}<span class="counter rs-pack">{{ minus }}<span class="rs-tok{{ ' used' if not r.cur }}">{{ res_coin() }}</span>{{ count }}{{ plus }}</span>
+  {% else %}<span class="rs-coins">{% for i in range(r.max) %}{% set on = i < r.cur %}<{{ tag }}{% if tag == 'button' %} type="button"{% endif %} class="rs-tok{{ '' if on else ' used' }}" {% if editable %}data-op="res_set" data-idx="{{ r.idx }}" data-cur="{{ r.cur - 1 if on else r.cur + 1 }}" title="{{ 'Потратить' if on else 'Вернуть' }}"{% elif tag == 'button' %}disabled{% endif %} aria-label="{{ r.name }} {{ i + 1 }}: {{ 'есть' if on else 'потрачено' }}">{{ res_coin() }}</{{ tag }}>{% endfor %}</span>{{ count }}{% endif %}
+  {{ drop }}</span>
+</div>
+{%- endif %}
+{%- endmacro %}
+
+{# ---------- истощение (когда оно есть): n — ступень 1–6, fx — все действующие эффекты по порядку, text — текущий ---------- #}
+{% macro exh_view(kind, n, fx, text) -%}
+{% if kind == 'line' -%}
+<div class="exh-now" title="Истощение суммируется: действуют все эффекты до текущего уровня">{{ icon('u-exhaustion') }} Истощение <b>{{ n }}</b> / 6: {{ text }}</div>
+{%- else -%}
+<div class="exh-now exv exk-{{ kind }}" title="Истощение суммируется: действуют все эффекты до текущей ступени">
+  {% if kind == 'candle' -%}
+  {% set top = 8 + n * 9 %}
+  <svg class="exv-candle" viewBox="0 0 40 72" aria-hidden="true" focusable="false">{% if n < 6 %}<ellipse class="glow" cx="20" cy="{{ top - 8 }}" rx="9" ry="10"/><path class="flame" d="M20 {{ top - 16 }}C23 {{ top - 11 }} 24 {{ top - 8 }} 20 {{ top - 4 }} 16 {{ top - 8 }} 17 {{ top - 11 }} 20 {{ top - 16 }}Z"/>{% else %}<path class="smoke" d="M20 {{ top - 3 }}Q24 {{ top - 9 }} 20 {{ top - 15 }}Q16 {{ top - 21 }} 21 {{ top - 27 }}"/>{% endif %}<path class="wick" d="M20 {{ top }}v-4"/><path class="body" d="M11 {{ top }}H29V64H11Z"/>{% if n < 6 %}<path class="drip" d="M12 {{ top }}c0 4 2 6 2 9 0 2-2 2-2 0M25 {{ top }}c0 3 1.6 4 1.6 6"/>{% endif %}{% for i in range(n, 6) %}<path class="mk" d="M11 {{ 17 + i * 9 }}h4"/>{% endfor %}<path class="dish" d="M3 64H37L33 69H7Z"/></svg>
+  {%- elif kind == 'stone' -%}
+  <svg class="exv-stone" viewBox="0 0 100 108" aria-hidden="true" focusable="false"><path class="body" d="M50 4 94 28V80L50 104 6 80V28Z"/><path class="face" d="M50 16 84 34V74L50 92 16 74V34Z"/>{% for d in ['M50 6 46 22 52 30', 'M92 30 76 36 74 46', 'M92 78 78 70 70 74', 'M50 102 54 86 48 78', 'M8 78 24 72 28 62', 'M8 30 22 38 24 48'] %}<path class="ck{{ ' on' if loop.index0 < n }}" d="{{ d }}"/>{% endfor %}<text x="50" y="66" font-size="34">{{ n }}</text></svg>
+  {%- else -%}
+  <span class="exv-steps" aria-hidden="true">{% for i in range(6) %}<i class="{{ 'on' if i < n }}{{ ' end' if i == 5 }}" style="--i: {{ i }}">{% if i == 5 %}<svg viewBox="0 0 24 22" aria-hidden="true" focusable="false"><path class="k" d="M12 1.5C6.5 1.5 3 5 3 9.5c0 3 1.5 5 3.5 6v4.5h11v-4.5c2-1 3.5-3 3.5-6C21 5 17.5 1.5 12 1.5Z"/><circle class="h" cx="8.6" cy="10" r="2.5"/><circle class="h" cx="15.4" cy="10" r="2.5"/></svg>{% else %}{{ i + 1 }}{% endif %}</i>{% endfor %}</span>
+  {%- endif %}
+  <span class="exv-text"><span class="exv-head">Истощение <b>{{ n }}</b> из 6</span>
+    <span class="exv-fx">{% for t in fx %}<span{{ ' class="cur"'|safe if loop.last }}>{{ t }}</span>{% if not loop.last %} <i aria-hidden="true">·</i> {% endif %}{% endfor %}</span></span>
+</div>
+{%- endif %}
+{%- endmacro %}
+
+{# ---------- хиты врага, которые Мастер скрыл (таблица боя, _combat.html → hp_view) ---------- #}
+{% macro hp_hidden(kind) -%}
+{% if kind == 'text' -%}
+<span class="unknown">скрыто</span>
+{%- elif kind == 'fog' -%}
+<span class="hph-fog" title="Хиты скрыты Мастером"><i></i><i></i><i></i><b aria-hidden="true">?</b><span class="sr-only">скрыто</span></span>
+{%- elif kind == 'shield' -%}
+<span class="hph-shield" title="Хиты скрыты Мастером"><svg viewBox="0 0 24 28" aria-hidden="true" focusable="false"><path class="b" d="M12 1.5 22 4.5V13c0 7-4.6 11.4-10 13.6C6.6 24.4 2 20 2 13V4.5Z"/><path class="l" d="M12 5 18.6 7v6c0 4.8-3 7.8-6.6 9.4C8.4 20.8 5.4 17.8 5.4 13V7Z"/><text x="12" y="17.4" font-size="12">?</text></svg><span class="muted">не видно</span><span class="sr-only">: скрыто</span></span>
+{%- else -%}
+<span class="hpbar hph-track" aria-hidden="true"></span> <span class="hph-eye" title="Хиты скрыты Мастером"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12C4.6 7.4 8 5 12 5s7.4 2.4 10 7c-2.6 4.6-6 7-10 7s-7.4-2.4-10-7Z"/><circle cx="12" cy="12" r="3.2"/><path class="x" d="M4 20 20 4"/></svg><span class="sr-only">скрыто</span></span>
+{%- endif %}
+{%- endmacro %}
+
+{# ---------- инициатива в таблице боя: cur — сейчас ходит (значок залит) ---------- #}
+{% macro ini_art(kind, n, cur=false) -%}
+{% set fs = 1 if (n|string)|length < 3 else 0.78 %}
+{% if kind == 'num' -%}
+<b>{{ n }}</b>
+{%- elif kind == 'scroll' -%}
+<span class="ini-art ini-scroll{{ ' cur' if cur }}"><svg viewBox="0 0 44 24" role="img" aria-label="Инициатива {{ n }}" focusable="false"><path class="b" d="M7 4H37V20H7Z"/><path class="c" d="M7 4C3 4 3 11 7 11M37 13C41 13 41 20 37 20"/><path class="e" d="M7 4V11M37 13V20"/><text x="22" y="12" dy=".36em" font-size="{{ (11 * fs)|round(1) }}">{{ n }}</text></svg></span>
+{%- elif kind == 'medal' -%}
+<span class="ini-art ini-medal{{ ' cur' if cur }}"><svg viewBox="0 0 32 32" role="img" aria-label="Инициатива {{ n }}" focusable="false"><circle class="b" cx="16" cy="16" r="14.5"/><circle class="d" cx="28.40" cy="16.00" r=".95"/><circle class="d" cx="26.74" cy="22.20" r=".95"/><circle class="d" cx="22.20" cy="26.74" r=".95"/><circle class="d" cx="16.00" cy="28.40" r=".95"/><circle class="d" cx="9.80" cy="26.74" r=".95"/><circle class="d" cx="5.26" cy="22.20" r=".95"/><circle class="d" cx="3.60" cy="16.00" r=".95"/><circle class="d" cx="5.26" cy="9.80" r=".95"/><circle class="d" cx="9.80" cy="5.26" r=".95"/><circle class="d" cx="16.00" cy="3.60" r=".95"/><circle class="d" cx="22.20" cy="5.26" r=".95"/><circle class="d" cx="26.74" cy="9.80" r=".95"/><circle class="l" cx="16" cy="16" r="10.2"/><text x="16" y="16" dy=".36em" font-size="{{ (12 * fs)|round(1) }}">{{ n }}</text></svg></span>
+{%- else -%}
+<span class="ini-art ini-d20{{ ' cur' if cur }}"><svg viewBox="0 0 32 32" role="img" aria-label="Инициатива {{ n }}" focusable="false"><path class="b" d="M16 1 29 8.5V23.5L16 31 3 23.5V8.5Z"/><path class="l" d="M16 3 27.3 22.6H4.7ZM16 3 3 8.5M16 3V1M16 3 29 8.5M27.3 22.6 29 8.5M27.3 22.6 29 23.5M27.3 22.6 16 31M4.7 22.6 16 31M4.7 22.6 3 23.5M4.7 22.6 3 8.5"/><text x="16" y="17.1" dy=".36em" font-size="{{ (12.5 * fs)|round(1) }}">{{ n }}</text></svg></span>
+{%- endif %}
+{%- endmacro %}

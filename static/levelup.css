@@ -1,0 +1,134 @@
+/* Повышение уровня: шапка с эмблемой класса и резюме уровня, блоки «Получите автоматически» и «Нужно выбрать», итоговая карточка, «Последние приобретения» листа героя. Подключается в templates/levelup.html, levelup_done.html и character_view.html
+   после charwin.css. Только токены темы (static/tokens.css): цвета, размеры шрифта, скругления. */
+
+/* ---------- шапка: эмблема класса, имя, «Уровень 6 → 7», резюме «Хиты +7 · новое умение · …» ---------- */
+.cw2.levelup .lu-head { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; justify-content: start; gap: .55em 1.1em; margin-bottom: .5em; }
+.levelup .lu-emblem { grid-row: 1 / span 2; align-self: start; width: 5.4rem; aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%;
+  color: var(--accent2); background: var(--avatar-bg); border: 2px solid var(--accent);
+  box-shadow: 0 0 0 4px var(--bg), 0 0 0 5px color-mix(in srgb, var(--accent) 45%, transparent); }
+.levelup .lu-emblem .ic { width: 3rem; height: 3rem; }
+.cw2.levelup .lu-head h1 { margin: 0; text-wrap: balance; }
+.levelup .lu-step { display: flex; align-items: center; flex-wrap: wrap; gap: .35em .8em; margin: .45em 0 0; }
+.cw2.levelup .lu-step .lu-badge { align-self: center; padding: .15em .7em; font-size: var(--fs-lg); }
+.levelup .lu-step .lu-badge b { font-size: var(--fs-2xl); }
+.levelup .lu-cls { color: var(--muted); font-family: var(--font-ui); }
+.levelup .lu-gist { grid-column: 2; list-style: none; margin: 0; padding: 0; font-family: var(--font-ui); font-size: var(--fs-md); line-height: 1.55; }
+.levelup .lu-gist li { display: inline; }
+.levelup .lu-gist li:not(:last-child)::after { content: "\00a0·"; color: var(--muted); margin-right: .3em; }
+.levelup .lu-gist-hp { font-weight: 700; color: var(--accent2); font-variant-numeric: tabular-nums; }
+.levelup .lu-gist-choose, .levelup .lu-gist-choose a { color: var(--accent2); }
+.levelup .lu-intro { margin: 0 0 1.1em; }
+@media (max-width: 700px) {
+  .cw2.levelup .lu-head { gap: .5em .8em; }
+  .levelup .lu-emblem { grid-row: auto; align-self: center; width: 3.6rem; box-shadow: 0 0 0 3px var(--bg), 0 0 0 4px color-mix(in srgb, var(--accent) 45%, transparent); }
+  .levelup .lu-emblem .ic { width: 2rem; height: 2rem; }
+  .levelup .lu-gist { grid-column: 1 / -1; }
+}
+
+/* ---------- два блока: «Получите автоматически» и «Нужно выбрать» ---------- */
+.levelup .lu-group { display: flex; flex-direction: column; gap: 1.2em; min-width: 0; padding: 1em 1.1em 1.15em; scroll-margin-top: 4.6rem;
+  border: 1px solid var(--border); border-radius: var(--r-xl); background: color-mix(in srgb, var(--bg2) 55%, transparent); }
+.levelup .lu-need { border-color: color-mix(in srgb, var(--accent) 65%, var(--border)); }
+.levelup .lu-group-head h2 { display: flex; align-items: center; flex-wrap: wrap; gap: .35em .6em; margin: 0; font-size: var(--fs-2xl); }
+.levelup .lu-group-t { flex: 1 1 7em; min-width: 0; }
+.levelup .lu-group-head p { margin: .35em 0 0; }
+.levelup .lu-group-ic { flex: none; width: 2.1rem; aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; color: var(--accent2);
+  background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); }
+.levelup .lu-group-ic .ic { width: 1.2rem; height: 1.2rem; }
+.levelup .lu-left { margin-left: auto; padding: .2em .85em; border-radius: var(--r-pill); border: 1px solid var(--accent); background: var(--accent-soft);
+  color: var(--text); font: 600 var(--fs-sm) var(--font-ui); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.levelup .lu-left.done, .levelup .lu-pill.done, .levelup .lu-left-btn.done { border-color: color-mix(in srgb, var(--green) 70%, var(--border)); color: var(--green); background: transparent; }
+.levelup [data-debt] { scroll-margin-top: 4.6rem; }
+
+/* карточки получаемого: название, откуда и почему */
+.levelup .lu-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: .5em; }
+.levelup .lu-cards-spells { grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr)); }
+.levelup .lu-card { min-width: 0; padding: .6em .85em .7em; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--panel); overflow-wrap: anywhere; }
+.levelup .lu-card.sub { border-color: color-mix(in srgb, var(--accent) 50%, var(--border)); background: linear-gradient(135deg, var(--accent-faint), var(--panel) 75%); }
+.levelup .lu-card-name { font-family: var(--font-head); font-size: var(--fs-lg); }
+.levelup .lu-card-src { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25em .6em; margin: .3em 0 0; font-family: var(--font-ui); font-size: var(--fs-sm); color: var(--muted); }
+.levelup .lu-card-src + .rt { margin-top: .45em; }
+.levelup .lu-src { padding: .05em .65em; border-radius: var(--r-pill); background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); color: var(--text); font-weight: 600; }
+.levelup .lu-note { display: flex; gap: .6em; align-items: flex-start; margin: 0; padding: .55em .8em; border: 1px dashed var(--border); border-radius: var(--r-lg); color: var(--muted); font-size: var(--fs-sm); }
+.levelup .lu-note .ic { flex: none; margin-top: .15em; }
+
+/* список решений со счётчиками */
+.levelup .lu-debts { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr)); gap: .4em; }
+.levelup .lu-debt-row { display: flex; flex-wrap: wrap; align-items: center; gap: .15em .65em; min-height: var(--touch); padding: .35em .8em;
+  border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--panel); color: var(--text); text-decoration: none; }
+@media (hover: hover) { .levelup a.lu-debt-row:hover { border-color: var(--accent); } }
+.levelup .lu-debt-mark { flex: none; width: 1.2em; height: 1.2em; display: grid; place-items: center; border-radius: 50%; border: 2px solid var(--muted); font-size: var(--fs-sm); line-height: 1; }
+.levelup .lu-debt-name { flex: 1 1 5em; min-width: 0; overflow-wrap: break-word; }
+.levelup .lu-debt-count { margin-left: auto; text-align: right; font-family: var(--font-ui); font-size: var(--fs-sm); color: var(--accent2); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.levelup .lu-debt.done .lu-debt-row { border-color: color-mix(in srgb, var(--green) 45%, var(--border)); }
+.levelup .lu-debt.done .lu-debt-mark { border-color: var(--green); background: var(--green); color: var(--bg); }
+.levelup .lu-debt.done .lu-debt-mark::after { content: "✓"; font-weight: 700; }
+.levelup .lu-debt.done .lu-debt-count, .levelup .lu-debt.opt .lu-debt-count, .levelup .lu-debt.later .lu-debt-count { color: var(--muted); }
+.levelup .lu-debt.opt .lu-debt-mark, .levelup .lu-debt.later .lu-debt-mark { border-style: dashed; }
+
+/* счётчик в заголовке блока выбора и у кнопки */
+.cw2.levelup .stage-h .lu-pill { order: 6; }
+.levelup .lu-pill { padding: .15em .7em; border-radius: var(--r-pill); border: 1px solid var(--border); color: var(--accent2); font: 600 var(--fs-xs) var(--font-ui); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.levelup .lu-pill:empty { display: none; }
+.levelup .lu-left-btn { margin-left: auto; padding: .25em .9em; border-radius: var(--r-pill); border: 1px solid var(--accent); color: var(--text); font: 600 var(--fs-sm) var(--font-ui); text-decoration: none; white-space: nowrap; }
+.levelup .lu-left-btn[hidden] { display: none; }
+.levelup .lu-opt-h { display: flex; align-items: baseline; gap: .6em; margin: .4em 0 0; padding-top: .9em; border-top: 1px dashed var(--border); font-size: var(--fs-lg); color: var(--muted); }
+.levelup .lu-opt-h small { font: 500 var(--fs-sm) var(--font-ui); }
+/* длинные описания подклассов не раздвигают страницу на телефоне */
+.levelup .lu-option > span { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 1000px) { .cw2.levelup .cw-side > .lu-summary { margin-bottom: .9em; } }
+@media (max-width: 700px) {
+  .levelup .lu-group { padding: .8em .7em .9em; gap: 1em; }
+  .levelup .lu-group-head h2 { font-size: var(--fs-xl); }
+  .cw2.levelup .stage-h { flex-wrap: wrap; }
+  .levelup .lu-pill { white-space: normal; }
+  .levelup .lu-left-btn { margin-left: 0; padding: .25em .6em; }      /* уже — чтобы встать в одну строку с «Позже», а не третьей строкой панели */
+}
+
+/* ---------- итоговая карточка после сохранения (templates/levelup_done.html) ---------- */
+.levelup .lu-done-kicker { display: inline-flex; align-items: center; gap: .45em; margin: 0 0 .2em; color: var(--green); font: 600 var(--fs-sm) var(--font-ui); letter-spacing: .06em; text-transform: uppercase; }
+.levelup .lu-done-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 1.2em; align-items: start; margin-top: .6em; }
+.levelup .lu-done-table { margin: 0; font-size: var(--fs-md); }
+.levelup .lu-done-table th { overflow-wrap: anywhere; }
+.levelup .lu-done-table td { white-space: normal; }
+.levelup .lu-done-table tr + tr > * { border-top: 1px dashed var(--border); }
+.levelup .lu-done-hp b { color: var(--accent2); }
+.levelup .lu-plus { margin-left: .3em; padding: .05em .55em; border-radius: var(--r-pill); background: color-mix(in srgb, var(--green) 18%, transparent); color: var(--green); font: 700 var(--fs-sm) var(--font-ui); white-space: nowrap; }
+.levelup .lu-done-part { display: flex; flex-direction: column; gap: .5em; min-width: 0; }
+.levelup .lu-done-part > h3 { margin: 0; }
+.levelup .lu-done-chosen { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: .25em; overflow-wrap: anywhere; }
+@media (max-width: 860px) { .levelup .lu-done-grid { grid-template-columns: minmax(0, 1fr); } }
+/* мягкое появление карточки; при «меньше движения» — сразу на месте */
+@media (prefers-reduced-motion: no-preference) {
+  .lu-done .lu-done-grid > * { animation: lu-rise var(--dur-4) var(--ease-out) both; }
+  .lu-done .lu-done-grid > * + * { animation-delay: .12s; }
+}
+.fx-reduced .lu-done .lu-done-grid > * { animation: none; }
+@keyframes lu-rise { from { opacity: 0; transform: translateY(12px); } }
+
+/* ---------- «Последние приобретения» на листе героя (templates/_levelup_new.html) ---------- */
+.lu-new { display: flex; flex-direction: column; gap: .5em; margin: 0 0 1em; scroll-margin-top: 4.6rem; }
+.lu-new .lu-new-box { border: 1px solid color-mix(in srgb, var(--accent) 65%, var(--border)); border-radius: var(--r-xl); background: var(--panel); padding: .7em 1em; }
+.lu-new.all-read .lu-new-box { border-color: var(--border); }
+.lu-new .lu-new-box > summary { display: flex; flex-wrap: wrap; align-items: center; gap: .3em .7em; cursor: pointer; min-height: var(--touch); }
+.lu-new .lu-new-h { flex: 1 1 8em; min-width: 0; margin: 0; font-size: var(--fs-xl); }
+.lu-new .lu-left { margin-left: 0; }
+.lu-new .lu-new-list { margin-top: .7em; }
+.lu-new .lu-new-act { display: flex; justify-content: flex-end; margin-top: .5em; }
+.lu-new .lu-seen-form { margin: 0; }
+.lu-new .lu-read-mark { color: var(--green); font: 600 var(--fs-sm) var(--font-ui); white-space: nowrap; }
+.lu-new .lu-unread-mark { color: var(--accent2); }
+.lu-new .lu-card.read { border-style: dashed; background: transparent; }
+.lu-new .lu-card.read .lu-card-name { color: var(--muted); }
+.lu-new .lu-new-sp { margin: .4em 0 0; }
+.lu-new .lu-new-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5em 1em; margin-top: .8em; }
+.lu-new .lu-new-foot > a { margin-left: auto; }
+.lu-new .lu-history { border: 1px solid var(--border); border-radius: var(--r-xl); background: var(--panel); padding: .2em 1em; }
+.lu-new .lu-history > summary { display: flex; align-items: center; gap: .5em; min-height: var(--touch); cursor: pointer; font-family: var(--font-ui); color: var(--muted); }
+.lu-new .lu-history[open] > summary { color: var(--text); }
+.lu-new .lu-hist-list { list-style: none; margin: .3em 0 .7em; padding: 0; display: flex; flex-direction: column; gap: .6em; }
+.lu-new .lu-hist-list > li { display: flex; gap: .8em; align-items: flex-start; }
+.lu-new .lu-hist-body { min-width: 0; overflow-wrap: anywhere; }
+.lu-new .lu-hist-body p { margin: 0 0 .2em; }
+.lu-new .lu-hist-body .trk-label { margin-right: .4em; }
+@media (max-width: 700px) { .lu-new .lu-new-box, .lu-new .lu-history { padding-left: .7em; padding-right: .7em; } .lu-new .lu-new-h { font-size: var(--fs-lg); } }

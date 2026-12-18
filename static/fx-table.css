@@ -1,0 +1,574 @@
+/* Сцены за столом с данными сайта (static/fx-table.js): начало боя и порядок ходов, итоги боя, короткий отдых, материал
+   от Мастера, путь по карте. Подключается после fx-scenes.css, на сайте и на телевизоре. Сцены-картины (бой, привал,
+   карта) держат свою палитру во всех темах; сцены-сводки (порядок ходов, итоги боя) берут цвета темы. Клинки и
+   надпись «Бой!» — .cbx-* в fx.css, лагерь — .fxlr-* там же. */
+@property --nxn { syntax: '<integer>'; inherits: false; initial-value: 0; }
+/* ---------- меч: общий рисунок ---------- */
+.nx-sword { display: block; width: 100%; height: 100%; overflow: visible; }
+.nx-sword .b1 { fill: #eef1f6; stroke: #5d6676; stroke-width: .8; }
+.nx-sword .b2 { fill: #9aa3b3; stroke: #5d6676; stroke-width: .8; }
+.nx-sword .fl { stroke: rgba(62, 72, 92, .6); stroke-width: 2.2; stroke-linecap: round; }
+.nx-sword .gl { stroke: rgba(255, 255, 255, .6); stroke-width: 1.3; stroke-linecap: round; }
+.nx-sword .gd, .nx-sword .gd2, .nx-sword .pm { fill: #d9a94c; stroke: #6b4a18; stroke-width: 1.5; }
+.nx-sword .gr { fill: #7a4a2a; stroke: #2a170c; stroke-width: 1.4; }
+.nx-sword .wr { fill: none; stroke: #d9a94c; stroke-width: 1.6; opacity: .8; }
+.nx-sword .pm2 { fill: #f3d489; stroke: none; }
+/* ---------- начало боя: клинки сшибаются; сцена по тактам джингла — .cbx-long в конце файла ---------- */
+.fxs.fxs-nx-combat { --sz: min(84vw, 58vh, 500px); background: #0b0709; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.nxc-embers { position: absolute; inset: 0; pointer-events: none; }
+.nxc-sparks { position: absolute; left: 50%; top: 41%; width: 0; height: 0; }
+.nxc-spark { position: absolute; left: 0; top: 0; width: var(--w); height: calc(var(--sz) * .1); margin-left: calc(var(--w) / -2); border-radius: var(--r-xs);
+  background: linear-gradient(rgba(255, 140, 50, 0), #ffd27a 55%, #fff); transform-origin: 50% 0; opacity: 0;
+  animation: nxc-spark .75s cubic-bezier(.12, .7, .3, 1) calc(var(--hit, .6s) + var(--d)) both; }
+@keyframes nxc-spark { 0% { opacity: 0; transform: rotate(var(--r)) translateY(0) scaleY(.3); } 6% { opacity: 1; } 55% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(var(--r)) translateY(calc(var(--sz) * var(--k))) scaleY(.7); } }
+/* ---------- порядок ходов ---------- */
+.fxs-nx-order .fxs-bg { background: radial-gradient(ellipse 70% 55% at 50% 45%, color-mix(in srgb, var(--accent2) 16%, transparent), transparent 70%); }
+.nxo-col { width: min(100%, 1000px); box-sizing: border-box; }
+.nxo-kicker { font-family: var(--font-ui); font-size: var(--fs-xs); letter-spacing: .32em; text-transform: uppercase; color: var(--muted); animation: fx-rise .5s ease-out .1s both; }
+.fxs-nx-order .nxo-title { --t: .2s; font-size: clamp(var(--fs-2xl), 6vw, calc(var(--fs-4xl) * 1.2)); }
+.nxo-row { display: flex; flex-wrap: wrap; justify-content: center; align-items: stretch; gap: clamp(12px, 1.8vw, 18px) clamp(8px, 1.4vw, 14px); margin-top: clamp(18px, 4vh, 34px); }
+.nxo-card { --kc: var(--accent2); position: relative; box-sizing: border-box; width: clamp(76px, 20.5vw, 118px); padding: clamp(14px, 2.4vw, 20px) 4px clamp(8px, 1.6vw, 12px);
+  display: grid; justify-items: center; gap: .3em; border-radius: var(--r-lg); border: 1px solid color-mix(in srgb, var(--kc) 50%, var(--border));
+  background: linear-gradient(color-mix(in srgb, var(--kc) 14%, var(--panel)), var(--panel)); box-shadow: 0 8px 22px rgba(0, 0, 0, .4);
+  animation: nxo-deal .5s cubic-bezier(.2, .9, .3, 1.15) calc(.55s + var(--i) * .11s) both; }
+.nxo-card.enemy { --kc: var(--red); }
+.nxo-card.npc { --kc: var(--blue); }
+@keyframes nxo-deal { from { opacity: 0; transform: translateY(-46px) rotate(-7deg) scale(.9); } to { opacity: 1; transform: none; } }
+.nxo-n { position: absolute; left: -6px; top: -9px; width: 1.75em; height: 1.75em; display: grid; place-items: center; border-radius: 50%; background: var(--kc); color: var(--on-accent);
+  font: bold var(--fs-xs) var(--font-ui); box-shadow: 0 2px 6px rgba(0, 0, 0, .45); }
+.nxo-av { width: clamp(34px, 8vw, 54px); aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; font: bold clamp(var(--fs-base), 3.4vw, var(--fs-2xl)) var(--font-head); color: var(--on-accent);
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--kc) 65%, #fff), var(--kc)); box-shadow: 0 0 0 2px var(--panel), 0 0 0 3px color-mix(in srgb, var(--kc) 60%, transparent); }
+.nxo-name { max-width: 100%; box-sizing: border-box; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--fs-sm) var(--font-ui); color: var(--text); }
+.nxo-ini { font: bold clamp(var(--fs-xl), 4vw, var(--fs-2xl))/1.15 var(--font-head); height: 1.15em; color: color-mix(in srgb, var(--kc) 82%, var(--text)); animation: nxo-pop .4s cubic-bezier(.3, 1.5, .5, 1) calc(1.3s + var(--i) * .11s) both; }
+@keyframes nxo-pop { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: none; } }
+.nxo-card.first { animation: nxo-deal .5s cubic-bezier(.2, .9, .3, 1.15) .55s both, nxo-lift .5s cubic-bezier(.3, 1.3, .5, 1) 2.3s forwards; }
+@keyframes nxo-lift { to { transform: translateY(-8px) scale(1.07); } }
+.nxo-card.first::after { content: ''; position: absolute; inset: -4px; border-radius: inherit; border: 2px solid var(--accent2); opacity: 0; pointer-events: none;
+  box-shadow: 0 0 22px color-mix(in srgb, var(--accent2) 70%, transparent), inset 0 0 14px color-mix(in srgb, var(--accent2) 28%, transparent); animation: fx-fade .5s ease-out 2.3s both; }
+.nxo-more { align-self: center; padding: .4em .8em; border-radius: var(--r-pill); border: 1px dashed var(--border); color: var(--muted); font: var(--fs-md) var(--font-ui);
+  animation: fx-rise .5s ease-out calc(.55s + var(--i) * .11s) both; }
+.fxs-nx-order .nxo-sub { --t: 2.55s; margin-top: clamp(16px, 3.5vh, 28px); font-style: italic; }
+.fxs-nx-order .nxo-sub b { color: var(--accent2); font-style: normal; margin-left: .08em; }
+/* ---------- конец боя: клинок в ножны (щелчок — на 1,02 с), плашки итогов ---------- */
+.fxs-nx-end .fxs-bg { background: radial-gradient(ellipse 60% 55% at 50% 50%, color-mix(in srgb, var(--accent2) 14%, transparent), transparent 70%); }
+.nxe-motes { position: absolute; inset: 0; pointer-events: none; }
+.nxe-wrap { box-sizing: border-box; width: min(100%, 760px); grid-template-columns: auto minmax(0, 1fr); align-items: center; justify-items: stretch; gap: clamp(20px, 6vw, 60px); text-align: left; }
+.fxs-nx-end.bare .nxe-wrap { width: min(100%, 620px); }
+.nxe-art { position: relative; height: min(50vh, 390px); aspect-ratio: 80 / 400; margin: 0 clamp(8px, 3vw, 30px) 5% ; filter: drop-shadow(0 10px 12px rgba(0, 0, 0, .5)); }
+.nxe-blade, .nxe-sheath { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.nxe-blade { animation: nxe-in .6s cubic-bezier(.55, 0, .85, .4) .45s both; }
+.nxe-blade .nx-sword { transform: rotate(180deg); }
+@keyframes nxe-in { 0% { opacity: 0; transform: translateY(-52%); } 12% { opacity: 1; transform: translateY(-48%); } 100% { opacity: 1; transform: none; } }
+.nxe-sheath { transform: translateY(4.5%); animation: nxe-knock .4s cubic-bezier(.3, 1.6, .5, 1) 1.02s both; }
+@keyframes nxe-knock { 0% { transform: translateY(4.5%); } 30% { transform: translateY(6.3%); } 100% { transform: translateY(4.5%); } }
+.nxe-sheath .lt { fill: #5a3520; stroke: #2a170c; stroke-width: 1.5; }
+.nxe-sheath .st { fill: none; stroke: #7a4d30; stroke-width: 1.2; stroke-dasharray: 4 5; }
+.nxe-sheath .mt { fill: #d9a94c; stroke: #6b4a18; stroke-width: 1.5; stroke-linejoin: round; }
+.nxe-sheath .rv { fill: #6b4a18; }
+.nxe-click { position: absolute; left: 50%; top: 28.5%; width: 190%; aspect-ratio: 3; margin: -32% 0 0 -95%; border-radius: 50%; opacity: 0; pointer-events: none;
+  background: radial-gradient(ellipse, rgba(255, 240, 200, .95), rgba(255, 200, 110, .35) 40%, transparent 70%); animation: nxe-click .45s ease-out 1.02s both; }
+@keyframes nxe-click { 0% { opacity: 0; transform: scale(.3); } 20% { opacity: 1; } 100% { opacity: 0; transform: scale(1.25); } }
+.nxe-dust { position: absolute; left: 50%; top: 28.5%; width: var(--s); height: var(--s); margin: calc(var(--s) / -2); border-radius: 50%; background: rgba(214, 196, 160, .55); filter: blur(3px); opacity: 0;
+  animation: nxe-dust 1s ease-out var(--d) both; }
+@keyframes nxe-dust { 0% { opacity: 0; transform: none; } 20% { opacity: .9; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(1.8); } }
+.nxe-info { min-width: 0; }
+.fxs-nx-end .nxe-title { --t: 1.15s; font-size: clamp(var(--fs-3xl), 6.4vw, calc(var(--fs-4xl) * 1.3)); margin-top: 0; }
+.nxe-plates { display: grid; gap: .5rem; margin-top: .9rem; }
+.nxe-plate { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .75rem; padding: .5rem .9rem .5rem .6rem; border-radius: var(--r-lg);
+  border: 1px solid var(--border); background: color-mix(in srgb, var(--panel) 90%, transparent); box-shadow: 0 6px 18px rgba(0, 0, 0, .3);
+  animation: nxe-plate .5s cubic-bezier(.2, .9, .3, 1) calc(1.55s + var(--i) * .26s) both; }
+@keyframes nxe-plate { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+.nxe-ic { width: 2.1rem; height: 2.1rem; display: grid; place-items: center; border-radius: var(--r-md); color: var(--accent2); background: color-mix(in srgb, var(--accent2) 14%, transparent); }
+.nxe-ic svg { width: 1.25rem; height: 1.25rem; }
+.nxe-k { display: grid; font: var(--fs-base)/1.25 var(--font-ui); color: var(--text); }
+.nxe-k small { color: var(--muted); font-size: var(--fs-xs); }
+.nxe-v { min-width: 1.6em; text-align: right; font: bold var(--fs-2xl) var(--font-head); color: var(--accent2); font-variant-numeric: tabular-nums; counter-reset: nxn var(--nxn);
+  animation: nxe-count .9s cubic-bezier(.2, .7, .3, 1) calc(1.65s + var(--i) * .26s) both; }
+.nxe-v::after { content: counter(nxn); }
+@keyframes nxe-count { from { --nxn: 0; } }
+.fxs-nx-end .fxs-sub { --t: 3s; margin-top: .9rem; color: var(--muted); font-style: italic; }
+.fxs-nx-end.bare .fxs-sub { --t: 1.5s; }
+@media (max-width: 640px), (max-height: 520px) and (orientation: landscape) {
+  .nxe-wrap { gap: clamp(14px, 4vw, 26px); }
+  .nxe-art { height: min(40vh, 250px); margin-inline: 4px; }
+  .nxe-plate { padding: .4rem .7rem .4rem .5rem; gap: .55rem; }
+  .nxe-ic { width: 1.7rem; height: 1.7rem; }
+  .nxe-k { font-size: var(--fs-sm); }
+  .nxe-v { font-size: var(--fs-xl); }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .nxe-wrap { width: min(100%, 820px); padding-bottom: 28px; }
+  .nxe-art { height: 60vh; }
+  .nxe-plates { grid-template-columns: 1fr 1fr; gap: .35rem .5rem; margin-top: .5rem; }
+  .fxs-nx-end .nxe-title { font-size: clamp(var(--fs-2xl), 9vh, var(--fs-3xl)); }
+}
+/* ---------- короткий отдых «Привал»: лагерь долгого отдыха (та же разметка .fxlr-*), но вечер ----------
+   Солнце садится за дальний хребет, небо темнеет до сумерек, костёр горит всю сцену, часы отсчитывают час. */
+.fxs-nx-rest { background: #1a1c44; }
+.nxr-sky, .nxr-dusk, .nxr-stars { position: absolute; inset: 0; pointer-events: none; }
+.nxr-sky { background: linear-gradient(#2c4384, #5d5ea3 30%, #c57a90 56%, #f2a56e 74%, #ffd391 88%, #ffe5b4); }
+.nxr-dusk { opacity: 0; background: linear-gradient(#0e1640, #292c6a 30%, #6f4a84 56%, #c06a70 76%, #ee9a64 92%); animation: fx-fade 3.2s ease-in-out 1.2s both; }
+.nxr-stars i { position: absolute; width: var(--s); height: var(--s); border-radius: 50%; background: #fff; opacity: 0; animation: nxr-star 1.2s ease-out var(--d) both; }
+@keyframes nxr-star { to { opacity: .85; } }
+.fxs-nx-rest .fxlr-warm { opacity: .9; animation: nxr-warm 3.4s ease-in-out 1.2s both; }
+@keyframes nxr-warm { to { opacity: .45; } }
+.fxs-nx-rest .fxlr-sun { opacity: 1; animation: nxr-sun 4.4s cubic-bezier(.4, 0, .6, 1) .2s both; }
+.fxs-nx-rest .fxlr-sun::after { display: none; }
+@keyframes nxr-sun { from { transform: translateY(-9vh); } to { transform: translateY(11vh); } }
+.fxs-nx-rest .fxlr-ridge.far { animation: nxr-far 3.2s ease-in-out 1.2s both; }
+.fxs-nx-rest .fxlr-ridge.mid { animation: nxr-mid 3.2s ease-in-out 1.2s both; }
+.fxs-nx-rest .fxlr-ridge.pines { animation: nxr-pines 3.2s ease-in-out 1.2s both; }
+.fxs-nx-rest .fxlr-fore { animation: nxr-gnd 3.2s ease-in-out 1.2s both; }
+.fxs-nx-rest .fxlr-gnd { animation: nxr-gnd-f 3.2s ease-in-out 1.2s both; }
+.fxs-nx-rest .fxlr-tent { animation: nxr-te 3.2s ease-in-out 1.2s both; }
+.fxs-nx-rest .fxlr-tent .f { animation: nxr-tf 3.2s ease-in-out 1.2s both; }
+.fxs-nx-rest .fxlr-tent .s { animation: nxr-ts 3.2s ease-in-out 1.2s both; }
+@keyframes nxr-far { from { background-color: #8a6e9e; } to { background-color: #5a4a82; } }
+@keyframes nxr-mid { from { background-color: #5b4372; } to { background-color: #382b58; } }
+@keyframes nxr-pines { from { background-color: #2f2142; } to { background-color: #1b1532; } }
+@keyframes nxr-gnd { from { background-color: #1a1024; } to { background-color: #0f0b1c; } }
+@keyframes nxr-gnd-f { from { fill: #1a1024; } to { fill: #0f0b1c; } }
+@keyframes nxr-te { from { stroke: #7a5268; } to { stroke: #584062; } }
+@keyframes nxr-tf { from { fill: #573a52; } to { fill: #3a2a4a; } }
+@keyframes nxr-ts { from { fill: #3a263f; } to { fill: #261b36; } }
+.fxs-nx-rest .fxlr-mist { opacity: .25; animation: fxlr-drift 5s linear both; }
+/* костёр не гаснет: свет от него крепнет к сумеркам */
+.fxs-nx-rest .fxlr-fire, .fxs-nx-rest .fxlr-coal, .fxs-nx-rest .fxlr-door { animation: none; }
+.fxs-nx-rest .fxlr-light { opacity: .55; animation: nxr-light 3.2s ease-in-out 1.2s both; }
+@keyframes nxr-light { to { opacity: 1; } }
+.fxs-nx-rest .fxlr-fly { animation-delay: calc(2.4s + var(--d)); }
+/* карманные часы: минутная стрелка обходит круг — прошёл час */
+.nxr-watch { position: relative; width: min(24vw, 17vh, 112px); aspect-ratio: 1; margin-bottom: .5em; filter: drop-shadow(0 4px 10px rgba(20, 14, 50, .55)); animation: fx-rise .6s cubic-bezier(.2, .8, .3, 1.2) .35s both; }
+.nxr-watch svg { position: absolute; inset: -12% 0 0; width: 100%; height: 112%; overflow: visible; }
+.nxr-watch .rim { fill: #d9a94c; stroke: #6b4a18; stroke-width: 2; }
+.nxr-watch .face { fill: #fff6df; stroke: #b58a36; stroke-width: 1.5; }
+.nxr-watch .tick { stroke: #5a3e1a; stroke-width: 2; stroke-linecap: round; }
+.nxr-watch .tick.s { stroke-width: 1; opacity: .7; }
+.nxr-watch .arc { fill: none; stroke: #d2622a; stroke-width: 5; stroke-linecap: round; opacity: .55; stroke-dasharray: 100; stroke-dashoffset: 100; transform: rotate(-90deg); transform-origin: 50px 50px;
+  animation: nxr-arc 2.4s cubic-bezier(.45, 0, .4, 1) 1.4s both; }
+@keyframes nxr-arc { to { stroke-dashoffset: 0; } }
+.nxr-watch .hh, .nxr-watch .mh { stroke: #2a1c0c; stroke-linecap: round; transform-origin: 50px 50px; }
+.nxr-watch .hh { stroke-width: 4.5; transform: rotate(var(--h0)); animation: nxr-hh 2.4s cubic-bezier(.45, 0, .4, 1) 1.4s both; }
+.nxr-watch .mh { stroke-width: 2.8; animation: nxr-mh 2.4s cubic-bezier(.45, 0, .4, 1) 1.4s both; }
+@keyframes nxr-hh { from { transform: rotate(var(--h0)); } to { transform: rotate(calc(var(--h0) + 30deg)); } }
+@keyframes nxr-mh { from { transform: none; } to { transform: rotate(360deg); } }
+.nxr-watch .pin { fill: #8a1e1e; }
+.nxr-time { font: bold clamp(var(--fs-md), 3.2vw, var(--fs-xl)) var(--font-ui); letter-spacing: .08em; color: #fff3d6; text-shadow: 0 1px 8px rgba(20, 14, 50, .9); font-variant-numeric: tabular-nums; animation: fx-rise .5s ease-out .6s both; }
+.nxr-time b { display: inline-block; animation: nxr-to .5s cubic-bezier(.3, 1.5, .5, 1) 3.8s both; }
+.nxr-time i { font-style: normal; opacity: .75; padding: 0 .35em; animation: fx-fade .4s ease-out 3.7s both; }
+@keyframes nxr-to { from { opacity: 0; transform: translateX(-8px) scale(.8); } to { opacity: 1; transform: none; } }
+.fxs-nx-rest .fxs-center { margin-top: -12vh; }
+.fxs-nx-rest .fxs-title { --t: .9s; }
+.fxs-nx-rest .fxs-sub { --t: 1.2s; }
+@media (max-height: 520px) and (orientation: landscape) {
+  .nxr-watch { width: 15vh; margin-bottom: .2em; }
+  .fxs-nx-rest .fxs-center { margin-top: -20vh; }
+  .fxs-nx-rest .fxs-title { font-size: clamp(var(--fs-2xl), 9vh, var(--fs-4xl)); }
+}
+/* ---------- раздаточный материал: письмо в конверте с печатью ---------- */
+.fxs-nx-hand { --ew: min(72vw, 360px, 60vh); background: color-mix(in srgb, #0d0906 86%, transparent); }
+.nxh-col { padding: 16px; gap: 0; }
+.nxh-kicker { font: 600 var(--fs-xs) var(--font-ui); letter-spacing: .32em; text-transform: uppercase; color: #cdb27c; margin-bottom: 1.1em; animation: fx-fade .5s ease-out .2s both; }
+.nxh-env { position: relative; width: var(--ew); aspect-ratio: 3 / 2; perspective: 700px; animation: nxh-env-in .75s cubic-bezier(.2, .8, .3, 1.08) both, nxh-env-out .5s ease-in 2.3s forwards; }
+@keyframes nxh-env-in { from { opacity: 0; transform: translate(-46vw, 26vh) rotate(-22deg) scale(.6); } 70% { opacity: 1; } to { opacity: 1; transform: none; } }
+@keyframes nxh-env-out { to { opacity: 0; transform: translateY(26vh) scale(.92); } }
+.nxh-env > * { position: absolute; }
+.nxh-in { inset: 0; border-radius: var(--r-xs); background: linear-gradient(#7d6238, #9a7f4c); box-shadow: 0 20px 46px rgba(0, 0, 0, .6); }
+.nxh-sheet { z-index: 1; left: 7%; right: 7%; top: 9%; height: 84%; border-radius: 2px; box-shadow: 0 1px 3px rgba(0, 0, 0, .35);
+  background: repeating-linear-gradient(transparent 0 10px, rgba(90, 60, 30, .3) 10px 11px) 50% 16% / 76% 46% no-repeat, #f3e6c4; animation: nxh-sheet .55s cubic-bezier(.3, .7, .3, 1) 1.6s both; }
+@keyframes nxh-sheet { to { transform: translateY(-60%); } }
+.nxh-pocket { z-index: 2; inset: 0; border-radius: var(--r-xs); background: linear-gradient(90deg, #c7ac74, #e2ce9d 50%, #c4a86f); clip-path: polygon(0 0, 50% 57%, 100% 0, 100% 100%, 0 100%); }
+.nxh-bottom { z-index: 2; inset: 0; border-radius: var(--r-xs); background: linear-gradient(#e6d3a6, #cfb680); clip-path: polygon(0 100%, 50% 43%, 100% 100%); }
+.nxh-flap { z-index: 3; left: 0; right: 0; top: 0; height: 60%; transform-origin: top; filter: drop-shadow(0 3px 3px rgba(50, 32, 8, .5));
+  background: linear-gradient(to bottom left, #dcc793 49.5%, transparent 50%) left / 50.1% 100% no-repeat, linear-gradient(to bottom right, #d2ba83 49.5%, transparent 50%) right / 50.1% 100% no-repeat;
+  animation: nxh-flap .5s ease-in 1.2s forwards; }
+@keyframes nxh-flap { 0% { transform: none; z-index: 3; } 49% { z-index: 3; } 50% { z-index: 0; } 100% { transform: rotateX(180deg); z-index: 0; filter: brightness(.8); } }
+.nxh-seal { z-index: 4; left: 50%; top: 59%; width: calc(var(--ew) * .19); aspect-ratio: 1; margin: calc(var(--ew) * -.095) 0 0 calc(var(--ew) * -.095); filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .5));
+  animation: nxh-seal-in .35s cubic-bezier(.3, 1.6, .5, 1) .55s both; }
+@keyframes nxh-seal-in { from { opacity: 0; transform: scale(1.7); } to { opacity: 1; transform: none; } }
+.nxh-seal i { position: absolute; inset: 0; border-radius: 47% 53% 50% 50% / 52% 47% 53% 48%; display: grid; place-items: center; font: normal calc(var(--ew) * .085)/1 serif; color: rgba(60, 8, 4, .72); text-shadow: 0 1px 0 rgba(255, 150, 130, .5);
+  background: radial-gradient(circle, transparent 0 46%, rgba(60, 8, 4, .5) 48% 53%, transparent 56%), radial-gradient(circle at 38% 30%, #e2654e, #a52b1c 46%, #6e170e); }
+.nxh-seal i:first-child { clip-path: polygon(0 0, 56% 0, 44% 34%, 58% 62%, 46% 100%, 0 100%); animation: nxh-seal-l .5s ease-in .95s forwards; }
+.nxh-seal i:last-child { clip-path: polygon(56% 0, 100% 0, 100% 100%, 46% 100%, 58% 62%, 44% 34%); animation: nxh-seal-r .5s ease-in .95s forwards; }
+@keyframes nxh-seal-l { 20% { transform: translate(-2px, 0) rotate(-4deg); opacity: 1; } 100% { transform: translate(-22px, 30px) rotate(-38deg); opacity: 0; } }
+@keyframes nxh-seal-r { 20% { transform: translate(2px, 0) rotate(4deg); opacity: 1; } 100% { transform: translate(20px, 36px) rotate(30deg); opacity: 0; } }
+.nxh-crumb { z-index: 4; left: 50%; top: 59%; width: var(--s); height: var(--s); border-radius: 40%; background: #a52b1c; opacity: 0; animation: nxh-crumb .7s cubic-bezier(.2, .6, .6, 1) .95s both; }
+@keyframes nxh-crumb { 0% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(200deg); } }
+/* ---------- раздаточный материал: набросок на булавке ---------- */
+.nxh-board { perspective: 900px; }
+.nxh-sk { position: relative; box-sizing: border-box; width: min(84vw, 460px, 78vh); padding: 5% 5% 3%; border-radius: 2px; background: linear-gradient(160deg, #f4ead0, #e6d7b0); color: #3c2a16;
+  box-shadow: 0 2px 0 rgba(255, 255, 255, .3) inset, 0 22px 44px rgba(0, 0, 0, .6); transform: rotate(-2.5deg); animation: nxh-glide 1s cubic-bezier(.25, .8, .3, 1) .15s both; }
+@keyframes nxh-glide { 0% { opacity: 0; transform: translate(34vw, -58vh) rotate(26deg) rotateX(58deg) scale(.8); } 15% { opacity: 1; } 62% { transform: translate(-1.5vw, 1vh) rotate(-6deg) rotateX(12deg); }
+  82% { transform: translate(.4vw, 0) rotate(-1.4deg); } 100% { opacity: 1; transform: rotate(-2.5deg); } }
+.nxh-img { display: block; width: 100%; height: auto; border-radius: 1px; animation: nxh-develop 1.1s ease-out .7s both; }
+@keyframes nxh-develop { from { opacity: 0; filter: sepia(1) contrast(.4) blur(6px); } 55% { opacity: 1; filter: sepia(1) contrast(.8) blur(1px); } to { opacity: 1; filter: none; } }
+.fxs-nx-hand .nxh-cap { --t: .75s; margin: .9em 0 0; max-width: min(88vw, 30em); font: italic clamp(var(--fs-base), 4.2vw, var(--fs-2xl)) var(--font-body); color: #f1e2bd; text-shadow: none; letter-spacing: 0; }
+.fxs-nx-hand:not(.pic) .nxh-kicker { margin-bottom: calc(var(--ew) * .44); }          /* место под откинутый клапан */
+@media (prefers-reduced-motion: reduce) { .fxs-nx-hand .nxh-env { animation: none; } }
+.fx-reduced .fxs-nx-hand .nxh-env { animation: none; }
+/* сцена уходит, а тёмный фон остаётся: за ним сразу открывается окно материала */
+.fxs-nx-hand.out { animation: none; }
+.fxs-nx-hand.out > * { animation: fx-fade-out .45s ease-in forwards; }
+.ho-overlay.after-fx:not(.out) { animation: none; }
+.fxs-nx-hand.pic .nxh-cap { --t: .9s; margin: .35em 0 0; color: #4a3319; }
+.nxh-pin { position: absolute; left: 50%; top: 0; width: 22px; height: 22px; margin: -8px 0 0 -11px; border-radius: 50%; background: radial-gradient(circle at 36% 30%, #ff8a78, #c0291c 50%, #7a140c);
+  box-shadow: 3px 5px 5px rgba(0, 0, 0, .4); animation: nxh-pin .32s cubic-bezier(.5, 0, .9, .5) 1.05s both; }
+@keyframes nxh-pin { from { opacity: 0; transform: translate(10px, -70px) scale(2.2); } to { opacity: 1; transform: none; } }
+@media (max-height: 520px) and (orientation: landscape) {
+  .fxs-nx-hand { --ew: min(46vw, 50vh); }
+  .nxh-kicker { margin-bottom: .5em; }
+  .nxh-sk { width: min(60vw, 88vh); padding: 2.5% 4% 1.5%; }
+}
+/* ---------- отряд идёт по карте ---------- */
+.fxs-nx-travel { --mw: min(92vw, 660px, 98vh); background: color-mix(in srgb, #0b0805 88%, transparent); }
+.nxt-col { padding: 12px; }
+.nxt-kicker { font: 600 var(--fs-xs) var(--font-ui); letter-spacing: .32em; text-transform: uppercase; color: #cdb27c; margin-bottom: .8em; animation: fx-fade .5s ease-out .15s both; }
+.nxt-map { position: relative; width: var(--mw); aspect-ratio: 400 / 260; overflow: hidden; border-radius: var(--r-sm); color: #5a3d20;
+  background: radial-gradient(ellipse at 28% 24%, rgba(255, 255, 255, .28), transparent 50%), radial-gradient(ellipse at 78% 82%, rgba(120, 80, 30, .22), transparent 55%), linear-gradient(135deg, #ecdcb2, #dcc590 60%, #caa96c);
+  box-shadow: 0 22px 54px rgba(0, 0, 0, .65), inset 0 0 44px rgba(110, 70, 20, .4); animation: nxt-map .7s cubic-bezier(.2, .8, .3, 1) both; }
+@keyframes nxt-map { from { opacity: 0; transform: translateY(18px) scale(.94) rotate(-1.5deg); } to { opacity: 1; transform: none; } }
+.nxt-map svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.nxt-ink { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; opacity: .75; }
+.nxt-ink .thin { stroke-width: .8; opacity: .7; }
+.nxt-ink .solid { fill: currentColor; stroke: none; opacity: .5; }
+.nxt-river { fill: none; stroke: #5c8296; stroke-width: 3.2; stroke-linecap: round; opacity: .55; }
+.nxt-dash { fill: none; stroke: #9a2d1c; stroke-width: 3.4; stroke-linecap: round; stroke-dasharray: .1 4.2; }
+.nxt-dash.under { display: none; }
+.nxt-reveal { fill: none; stroke: #fff; stroke-width: 12; stroke-dasharray: 100; stroke-dashoffset: 100; animation: nxt-reveal 2.9s cubic-bezier(.45, .05, .4, 1) 1.1s both; }
+@keyframes nxt-reveal { to { stroke-dashoffset: 0; } }
+.nxt-place { fill: #f3e6c4; stroke: #5a3d20; stroke-width: 2; }
+.nxt-goal { fill: none; stroke: #9a2d1c; stroke-width: 2.4; stroke-linecap: round; opacity: 0; transform-box: fill-box; transform-origin: 50% 50%; animation: nxt-goal .6s cubic-bezier(.3, 1.6, .5, 1) 4s both; }
+@keyframes nxt-goal { 0% { opacity: 0; transform: scale(2.2); } 100% { opacity: .9; transform: scale(1); } }
+.nxt-token { offset-rotate: 0deg; animation: nxt-go 2.9s cubic-bezier(.45, .05, .4, 1) 1.1s both; }
+@keyframes nxt-go { from { offset-distance: 0%; } to { offset-distance: 100%; } }
+.nxt-token g { animation: fx-fade .4s ease-out .55s both, nxt-bob .36s ease-in-out 1.1s 8 alternate; }
+@keyframes nxt-bob { to { transform: translateY(-2.2px); } }
+.nxt-token .tk { fill: #9a2d1c; stroke: #fff3d0; stroke-width: 2; }
+.nxt-token .pl { stroke: #3a2410; stroke-width: 1.6; stroke-linecap: round; }
+.nxt-token .fl { fill: #d9a94c; stroke: #3a2410; stroke-width: 1; stroke-linejoin: round; }
+.nxt-lbl { position: absolute; transform: translateX(-50%); font: italic bold clamp(var(--fs-2xs), calc(var(--mw) * .03), var(--fs-base)) var(--font-body); color: #3c2712; white-space: nowrap; text-shadow: 0 0 4px #ecdcb2, 0 0 4px #ecdcb2; }
+/* карта кампании: любой рисунок, поэтому путь — со светлой обводкой, подписи — на плашках */
+.nxt-map.real { background: #1b1510; }
+.nxt-map.real::after { content: ''; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 44px rgba(20, 12, 4, .55); }
+.nxt-map.real .nxt-dash { stroke-width: 4.2; stroke-dasharray: .1 7; }
+.nxt-map.real .nxt-dash.under { display: block; stroke: #fff6dc; stroke-width: 7; }
+.nxt-map.real .nxt-goal { stroke-width: 3.2; }
+.nxt-map.real .nxt-lbl { z-index: 1; padding: .1em .5em; border-radius: var(--r-xs); background: rgba(243, 230, 196, .88); text-shadow: none; }
+.nxt-map.real .nxt-day { z-index: 1; background: rgba(243, 230, 196, .94); }
+.nxt-lbl.to { opacity: 0; animation: fx-fade .6s ease-out 3.5s both; }
+.nxt-day { position: absolute; left: 3.5%; top: 5%; display: grid; min-width: 6.5em; padding: .3em .8em; border: 1.5px solid #5a3d20; border-radius: var(--r-xs); background: rgba(243, 230, 196, .85);
+  font: bold clamp(var(--fs-2xs), calc(var(--mw) * .03), var(--fs-base)) var(--font-ui); color: #3c2712; text-align: center; animation: fx-fade .4s ease-out .7s both; }
+.nxt-day span { grid-area: 1 / 1; opacity: 0; animation: nxt-day var(--len) linear var(--d) both; }
+.nxt-day span.last { animation: nxt-day-in .35s ease-out var(--d) both; }
+@keyframes nxt-day { 0% { opacity: 0; transform: translateY(6px); } 14%, 86% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-6px); } }
+@keyframes nxt-day-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.fxs-nx-travel .fxs-title { --t: 4.05s; margin-top: .45em; font-size: clamp(var(--fs-2xl), 6.4vw, var(--fs-4xl)); color: #f3dfae; }
+.fxs-nx-travel .fxs-sub { --t: 4.3s; color: #e6d6b0; }
+@media (max-height: 520px) and (orientation: landscape) {
+  .fxs-nx-travel { --mw: min(70vw, 82vh); }
+  .nxt-col { padding-bottom: 30px; }
+  .nxt-kicker { margin-bottom: .4em; }
+  .fxs-nx-travel .fxs-title { margin-top: .2em; font-size: clamp(var(--fs-xl), 7.5vh, var(--fs-3xl)); }
+}
+/* ---------- начало боя, которое ждёт инициативу (сцена next-combat) ---------- */
+.fxs-nx-combat.hold { --sz: min(74vw, 40vh, 400px); }
+.nxc-drift { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.nxc-ic { position: absolute; font-size: var(--s); opacity: 0; color: #ffb27a; will-change: transform, opacity;
+  animation: nxc-rune var(--rd) ease-in-out calc(.9s + var(--d)) infinite; }
+.nxc-ic .ic, .nxc-ic svg { display: block; width: 1em; height: 1em; }
+@keyframes nxc-rune { 0% { opacity: 0; transform: translateY(26px) rotate(var(--r)) scale(.7); } 22% { opacity: .4; } 70% { opacity: .28; } 100% { opacity: 0; transform: translateY(-70px) rotate(calc(var(--r) * -1)) scale(1.1); } }
+.fx-reduced .nxc-ic { animation: none; opacity: .26; transform: rotate(var(--r)); }
+@media (prefers-reduced-motion: reduce) {
+  .nxc-ic { animation: none; opacity: .26; transform: rotate(var(--r)); }
+}
+/* длинный список врагов прокручивается внутри колонки: лучи шире экрана и растянули бы прокрутку всей сцены */
+.fxs-nx-combat.hold .nxc-col { box-sizing: border-box; width: 100%; max-height: 100vh; max-height: 100dvh; overflow: hidden auto; overscroll-behavior: contain; }
+.nxc-wait { position: relative; z-index: 2; box-sizing: border-box; width: min(100%, 560px); margin-top: clamp(12px, 2.4vh, 22px); padding: 14px 16px 6px; border-radius: var(--r-lg); text-align: center;
+  background: rgba(28, 9, 5, .95); border: 1px solid rgba(255, 170, 110, .3); box-shadow: 0 14px 40px rgba(0, 0, 0, .5);
+  animation: fx-rise .6s ease-out 1.9s both; }
+.nxc-form label { display: block; margin-bottom: 8px; font: var(--fs-base) var(--font-ui); color: #ffe6cf; }
+.nxc-form label b { color: #ffd27a; }
+.nxc-entry { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px; }
+.nxc-entry input { box-sizing: border-box; width: 4.4em; min-height: 48px; padding: 0 .3em; text-align: center; font: 600 var(--fs-2xl) var(--font-ui); color: #fff; background: rgba(0, 0, 0, .38);
+  border: 1.5px solid rgba(255, 190, 130, .55); border-radius: var(--r-md); }
+.nxc-entry input:focus { outline: 2px solid #ffd27a; outline-offset: 2px; }
+.nxc-bonus { font: bold var(--fs-xl) var(--font-head); color: #ffcf9a; }
+.nxc-total { min-width: 3em; text-align: left; font: bold var(--fs-2xl) var(--font-head); color: #fff3c8; font-variant-numeric: tabular-nums; }
+.nxc-go { min-height: 48px; padding: 0 1.2em; border: 0; border-radius: var(--r-lg); cursor: pointer; font: 600 var(--fs-base) var(--font-ui); color: #2a0e04; background: linear-gradient(#ffd27a, #f0a03c); }
+.nxc-go:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.nxc-err { min-height: 1.2em; margin: 6px 0 0; font-size: var(--fs-md); color: #ffb0a0; }
+.nxc-mine { margin: 0 0 4px; font: var(--fs-base) var(--font-ui); color: #ffe6cf; animation: fx-rise .4s ease-out both; }
+.nxc-mine b:not(.nm) { font: bold var(--fs-2xl) var(--font-head); color: #ffd27a; }
+.nxc-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 10px; }
+.nxc-chip { --kc: #ffd27a; display: inline-flex; align-items: center; gap: .45em; padding: 4px 10px 4px 4px; border-radius: var(--r-pill); border: 1px solid color-mix(in srgb, var(--kc) 40%, transparent);
+  background: rgba(0, 0, 0, .32); color: #f3dcc8; font: var(--fs-md) var(--font-ui); opacity: .7; transition: opacity .3s, border-color .3s, background .3s; }
+.nxc-chip.enemy { --kc: #ff8a78; }
+.nxc-chip.npc { --kc: #9cc4f2; }
+.nxc-av { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font: bold var(--fs-sm) var(--font-head); font-style: normal; color: #2a0e04; background: var(--kc); }
+.nxc-av, .nxo-av, .nxq-av { overflow: hidden; }
+.nxc-av img, .nxo-av img, .nxq-av img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.nxc-chip b { font-weight: 600; }
+.nxc-chip em { min-width: 1.2em; text-align: center; font-style: normal; }
+.nxc-chip:not(.done) em::before { content: '…'; display: inline-block; animation: nxc-dots 1.2s ease-in-out infinite; }
+@keyframes nxc-dots { 0%, 100% { opacity: .3; } 50% { opacity: 1; } }
+.nxc-chip.done { opacity: 1; border-color: var(--kc); background: color-mix(in srgb, var(--kc) 18%, rgba(0, 0, 0, .32)); animation: nxc-chip .4s cubic-bezier(.3, 1.6, .5, 1); }
+.nxc-chip.done em { font-weight: bold; color: var(--kc); }
+.nxc-chip.done em:empty::before { content: '✓'; }
+@keyframes nxc-chip { from { transform: scale(.86); } to { transform: none; } }
+.nxc-count { margin-top: 10px; font: var(--fs-md) var(--font-ui); color: #e9c9b0; }
+.nxc-count b { color: #ffd27a; }
+.nxc-hide { min-height: 44px; margin-top: 2px; padding: 0 .6em; border: 0; background: none; cursor: pointer; font: var(--fs-sm) var(--font-ui); color: rgba(255, 225, 200, .62); text-decoration: underline; }
+.nxc-hide:focus-visible { color: #fff; }
+@media (hover: hover) { .nxc-hide:hover { color: #fff; } }
+/* у сайта есть общий класс .hero с отступами — карточкам и плашкам участников он не нужен */
+.nxc-chip, .nxo-card { margin: 0; }
+.nxc-chips { align-items: center; }
+@media (max-width: 480px) {
+  .fxs-nx-combat.hold { --sz: min(60vw, 27vh); }
+  .nxc-wait { padding: 12px 10px 4px; }
+  .nxc-entry .nxc-go { flex: 1 0 100%; }
+  .nxc-total:empty { display: none; }
+  .nxc-chip { font-size: var(--fs-sm); padding: 3px 8px 3px 3px; }
+  .nxc-av { width: 22px; height: 22px; }
+}
+/* все вписали: «Бой!» уходит, на его месте раздаётся порядок ходов */
+.fxs-nx-combat.go { cursor: pointer; }
+.fxs-nx-combat.go .nxc-col, .fxs-nx-combat.go .nxc-drift { animation: fx-fade-out .42s ease-in forwards; pointer-events: none; }
+.nxc-ord { position: relative; display: grid; place-items: center; align-self: stretch; justify-self: stretch; }
+.nxc-ord > * { grid-area: 1 / 1; }
+.nxc-ord .nxo-kicker { color: #f1c9a8; }
+.nxc-ord .fxs-sub { color: #ffe6cf; }
+@media (max-height: 520px) and (orientation: landscape) {
+  .fxs-nx-combat.hold { --sz: min(32vw, 58vh); }
+  .fxs-nx-combat.hold .nxc-col { grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 18px; padding: 8px 16px; }
+  .nxc-wait { margin-top: 0; padding: 10px 12px 2px; }
+  .nxc-form label { margin-bottom: 4px; }
+  .nxc-entry input, .nxc-go { min-height: 44px; }
+  .nxc-err { min-height: 0; margin: 2px 0 0; }
+  .nxc-chips { margin-top: 6px; gap: 6px; }
+  .nxc-count { margin-top: 6px; }
+}
+/* ---------- итог привала: лагерь уже в сумерках, у каждого героя набирается полоса хитов ---------- */
+.fxs-nx-rest.nxr-late .nxr-dusk, .fxs-nx-rest.nxr-late .nxr-stars i, .fxs-nx-rest.nxr-late .fxlr-warm, .fxs-nx-rest.nxr-late .fxlr-sun, .fxs-nx-rest.nxr-late .fxlr-ridge, .fxs-nx-rest.nxr-late .fxlr-fore, .fxs-nx-rest.nxr-late .fxlr-gnd, .fxs-nx-rest.nxr-late .fxlr-tent, .fxs-nx-rest.nxr-late .fxlr-tent .f, .fxs-nx-rest.nxr-late .fxlr-tent .s, .fxs-nx-rest.nxr-late .fxlr-light { animation-delay: -12s; }
+.fxs-nx-rest.nxr-late .fxs-center { margin-top: -13vh; }
+.nxq-col { box-sizing: border-box; width: min(100%, 600px); padding: 0 12px; }
+.nxq-kicker { font: 600 var(--fs-xs) var(--font-ui); letter-spacing: .32em; text-transform: uppercase; color: #ffd9a8; text-shadow: 0 1px 6px rgba(20, 14, 50, .9); animation: fx-fade .5s ease-out .15s both; }
+.fxs-nx-rest.nxr-late .fxs-title { --t: .25s; font-size: clamp(var(--fs-3xl), 6.4vw, calc(var(--fs-4xl) * 1.2)); }
+.fxs-nx-rest.nxr-late .fxs-sub { --t: 3.4s; }
+.nxq-rows { display: grid; gap: 7px; width: 100%; margin: .8rem 0 .6rem; }
+.nxq-row { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.15fr) 3em; grid-template-areas: "av name bar plus" "av dice hp plus"; align-items: center; column-gap: 12px; row-gap: 1px;
+  padding: 7px 12px; border-radius: var(--r-lg); text-align: left; background: rgba(16, 14, 44, .64); border: 1px solid rgba(255, 214, 160, .2); box-shadow: 0 6px 18px rgba(8, 6, 30, .4);
+  -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); animation: fx-rise .5s ease-out calc(.55s + var(--i) * .16s) both; }
+.nxq-av { grid-area: av; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font: bold var(--fs-lg) var(--font-head); color: #2a1a0a;
+  background: radial-gradient(circle at 35% 30%, #ffe6b0, #e0a84c); box-shadow: 0 0 0 2px rgba(255, 220, 160, .35); }
+.nxq-name { grid-area: name; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 var(--fs-base) var(--font-ui); color: #fff3d6; }
+.nxq-dice { grid-area: dice; display: flex; align-items: center; gap: 3px; min-height: 18px; }
+.nxq-dice small { margin-left: 4px; font: var(--fs-xs) var(--font-ui); color: #c9c2e0; }
+.nxq-dice small:first-child { margin-left: 0; }
+.nxq-dice i { width: 16px; height: 16px; animation: nxq-spend .5s ease-in calc(1.25s + var(--i) * .3s + var(--k) * .22s) both; }
+.nxq-dice svg { display: block; width: 100%; height: 100%; fill: currentColor; stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; }
+@keyframes nxq-spend { 0% { color: #ffd27a; transform: none; filter: drop-shadow(0 0 4px rgba(255, 200, 110, .8)); } 45% { color: #fff; transform: rotateY(90deg) scale(1.25); }
+  100% { color: rgba(255, 255, 255, .24); transform: rotateY(180deg); filter: none; } }
+.nxq-bar { grid-area: bar; position: relative; height: 10px; overflow: hidden; border-radius: var(--r-pill); background: rgba(0, 0, 0, .5); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1); }
+.nxq-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: inherit; }
+.nxq-bar .base { width: calc(var(--p0) * 1%); background: #58a862; }
+.nxq-bar .gain { width: calc(var(--p1) * 1%); background: linear-gradient(90deg, #86dd84, #dcffb2); animation: nxq-grow 1s cubic-bezier(.3, .8, .3, 1) calc(1.5s + var(--i) * .3s) both; }
+@keyframes nxq-grow { from { width: calc(var(--p0) * 1%); } }
+.nxq-hp { grid-area: hp; font: var(--fs-sm) var(--font-ui); color: #d9d3ee; font-variant-numeric: tabular-nums; }
+.nxq-v { color: #fff; counter-reset: nxn var(--nxn); animation: nxq-count 1s cubic-bezier(.3, .8, .3, 1) calc(1.5s + var(--i) * .3s) both; }
+.nxq-v::after { content: counter(nxn); }
+@keyframes nxq-count { from { --nxn: var(--n0); } }
+.nxq-plus { grid-area: plus; justify-self: end; font: bold var(--fs-xl) var(--font-head); color: #b8f29c; text-shadow: 0 0 12px rgba(140, 240, 120, .5);
+  animation: nxq-plus .45s cubic-bezier(.3, 1.7, .5, 1) calc(2.35s + var(--i) * .3s) both; }
+@keyframes nxq-plus { from { opacity: 0; transform: scale(.3) translateY(8px); } to { opacity: 1; transform: none; } }
+.nxq-row.idle .nxq-name, .nxq-row.idle .nxq-av { opacity: .8; }
+.nxq-row.idle .nxq-bar .gain { display: none; }
+@media (max-width: 480px) {
+  .nxq-row { grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) 2.6em; column-gap: 8px; padding: 6px 9px; }
+  .nxq-av { width: 32px; height: 32px; font-size: var(--fs-base); }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .nxq-col { width: min(100%, 820px); }
+  .nxq-kicker { display: none; }
+  .nxq-rows { grid-template-columns: 1fr 1fr; gap: 5px 8px; margin: .3rem 0; }
+  .nxq-row { padding: 4px 10px; }
+  .nxq-av { width: 30px; height: 30px; font-size: var(--fs-md); }
+  .fxs-nx-rest.nxr-late .fxs-center { margin-top: -22vh; }
+  .fxs-nx-rest.nxr-late .fxs-title { font-size: clamp(var(--fs-xl), 8vh, var(--fs-3xl)); }
+}
+@keyframes nxl-spin { to { rotate: 360deg; } }
+/* ---------- начало боя легче: без размытия под сценой и под окном, руны без тени-фильтра (их меньше) ---------- */
+/* Мастер: строки врагов, НПС и героев, за которых вписывает он */
+.nxc-gm-head { margin: 0 0 8px; font: var(--fs-md) var(--font-ui); color: #f1d4bd; text-wrap: balance; }
+.nxc-gm-rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 6px 10px; text-align: left; }
+.nxc-form .nxc-gm-row { --kc: #ffd27a; margin: 0; font: inherit; color: inherit; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 4px 4px 4px 6px; border-radius: var(--r-lg);
+  background: rgba(0, 0, 0, .3); border: 1px solid color-mix(in srgb, var(--kc) 35%, transparent); }
+.nxc-form .nxc-gm-row.enemy { --kc: #ff8a78; }
+.nxc-form .nxc-gm-row.npc { --kc: #9cc4f2; }
+.nxc-gm-row > span { display: grid; min-width: 0; }
+.nxc-gm-row b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 var(--fs-md) var(--font-ui); color: #fff1e2; }
+.nxc-gm-row small { font: var(--fs-xs) var(--font-ui); color: #e0bfa6; }
+.nxc-gm-row input { box-sizing: border-box; width: 3.4em; min-height: 44px; text-align: center; font: 600 var(--fs-xl) var(--font-ui); color: #fff; background: rgba(0, 0, 0, .4);
+  border: 1.5px solid rgba(255, 190, 130, .5); border-radius: var(--r-md); }
+.nxc-gm-row input:focus { outline: 2px solid #ffd27a; outline-offset: 2px; }
+.nxc-gm-btns { margin-top: 10px; }
+.nxc-chip.gmrow:not(.done) { display: none; }
+/* у Мастера строка уже в форме — плашка появится, когда он впишет */
+@media (max-height: 520px) and (orientation: landscape) {
+  .nxc-gm-head { display: none; }
+  .nxc-gm-rows { grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); gap: 5px; }
+  .nxc-form .nxc-gm-row { grid-template-columns: minmax(0, 1fr) auto; padding-left: 10px; }
+  .nxc-gm-row .nxc-av, .nxc-gm-row small { display: none; }
+  .nxc-gm-row input { min-height: 40px; }
+  .nxc-form .nxc-gm-row { padding-top: 2px; padding-bottom: 2px; }
+}
+/* ---------- короткий отдых ждёт всех: окно под часами, потом — итог на том же экране ---------- */
+.fxs-nx-rest.nxw-hold { overflow-y: auto; place-items: safe center; }
+.fxs-nx-rest.nxw-hold > .fxs-center { margin-top: 0; padding: 16px 12px; }
+.nxw-hold .nxr-watch { width: min(20vw, 13vh, 92px); }
+.nxw-wait { width: min(100%, 520px); background: rgba(18, 16, 48, .86); border-color: rgba(255, 214, 160, .3); animation-delay: 3.6s; }
+.nxw-wait .nxc-chip { --kc: #ffd27a; }
+.nxw-left { color: #d9d3ee; font-size: var(--fs-md); }
+.nxw-left b { color: #fff3d6; }
+.nxw-spent { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; min-height: 0; }
+.nxw-spent:not(:empty) { margin: 2px 0 6px; }
+.nxw-die { display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px 2px 4px; border-radius: var(--r-pill); background: rgba(140, 240, 120, .14); border: 1px solid rgba(160, 240, 140, .4);
+  animation: nxc-chip .4s cubic-bezier(.3, 1.6, .5, 1); }
+.nxw-die svg { width: 15px; height: 15px; fill: #ffd27a; }
+.nxw-die b { font: bold var(--fs-md) var(--font-head); color: #c6f5a8; }
+.nxw-done, .nxw-end { min-height: 44px; margin-top: 4px; }
+.nxw-done { padding: 0 1em; border: 1px solid rgba(255, 214, 160, .45); border-radius: var(--r-lg); background: rgba(255, 255, 255, .06); cursor: pointer; font: 600 var(--fs-md) var(--font-ui); color: #fff3d6; }
+.nxw-done:focus-visible { background: rgba(255, 255, 255, .14); }
+@media (hover: hover) { .nxw-done:hover { background: rgba(255, 255, 255, .14); } }
+.nxw-end { display: block; margin: 10px auto 0; }
+.nxc-form input:disabled, .nxc-go:disabled { opacity: .45; cursor: default; }
+.fxs-nx-rest.go > .fxs-center:not(.nxw-sum) { animation: fx-fade-out .42s ease-in forwards; pointer-events: none; }
+.fxs-nx-rest.go { cursor: pointer; }
+.nxw-sum { grid-area: 1 / 1; }
+.fxs-nx-rest.nxw-hold > .fxs-center { grid-area: 1 / 1; }
+@media (max-height: 520px) and (orientation: landscape) {
+  .fxs-nx-rest.nxw-hold > .fxs-center:not(.nxw-sum) { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 18px; align-items: center; width: min(100%, 860px); }
+  .fxs-nx-rest.nxw-hold > .fxs-center:not(.nxw-sum) > :not(.nxw-wait) { grid-column: 1; }
+  .fxs-nx-rest.nxw-hold .nxw-wait { grid-column: 2; grid-row: 1 / span 5; margin-top: 0; }
+  .nxw-hold .nxr-watch { width: 12vh; }
+}
+/* ---------- «Бой!» в облике нынешней «киношной» сцены, облегчённый ----------
+   Под сценой нет размытия страницы и canvas с частицами; линий и рун вдвое меньше; лучи встают один раз и не крутятся. */
+.fxs-nx-combat .cbx-rays { animation: cbx-rays-in .5s ease-out var(--hit) both, nxl-spin 90s linear var(--hit) infinite; }
+.fxs-nx-combat .nxc-head { position: relative; z-index: 4; display: grid; justify-items: center; }
+.fxs-nx-combat .cbx-art { width: min(var(--sz), 300px); }
+.fxs-nx-combat.hold .cbx-art { width: min(var(--sz), 22vh, 300px); }
+.fxs-nx-combat.hold .cbx-title { font-size: clamp(var(--fs-4xl), min(11vw, 9vh), calc(var(--fs-4xl) * 1.8)); }
+@media (max-height: 780px) {
+  .fxs-nx-combat.hold .cbx-kicker, .fxs-nx-combat.hold .nxc-gm-head { display: none; }
+}
+.fxs-nx-combat.hold .cbx-sub { font-size: clamp(var(--fs-sm), 3vw, var(--fs-lg)); }
+.fxs-nx-combat.go .cbx-rays, .fxs-nx-combat.go .cbx-dark, .fxs-nx-combat.go .nxc-embers { animation: fx-fade-out .42s ease-in forwards; }
+@media (max-height: 520px) and (orientation: landscape) {
+  .fxs-nx-combat.hold .cbx-title { font-size: clamp(var(--fs-3xl), 13vh, calc(var(--fs-4xl) * 1.2)); }
+  .fxs-nx-combat.hold .cbx-kicker { display: none; }
+}
+/* на телевизоре — крупнее: читают с другого конца комнаты */
+.tv-body .fxs-nx-combat.hold { --sz: min(60vw, 46vh); }
+.tv-body .fxs-nx-combat.hold .cbx-art { width: min(var(--sz), 30vh); }
+.tv-body .fxs-nx-combat.hold .cbx-title { font-size: 13vh; }
+.tv-body .nxc-wait { width: min(88vw, 1000px); padding: 1.2vw 1.6vw; }
+.tv-body .nxc-chip { font-size: clamp(var(--fs-md), 1.7vw, var(--fs-3xl)); }
+.tv-body .nxc-av { width: 1.9em; height: 1.9em; font-size: inherit; }
+.tv-body .nxc-count { font-size: clamp(var(--fs-md), 1.5vw, var(--fs-2xl)); }
+@media (min-width: 1200px) { .tv-body .nxo-col, .tv-body .nxe-wrap { zoom: 1.4; } .tv-body .nxq-col { zoom: 1.25; } }
+.tv-body .fxs-nx-travel { --mw: min(72vw, 108vh); }
+
+/* ---------- «Бой!» под полный джингл (.cbx-long) ----------
+   Такты — по записи, которая звучит (fx-table.js, TAKES): --hit — главный удар, его задаёт сцена. Ниже — такты прежнего джингла
+   (battle.mp3, для прежних версий звука): разгон, барабаны на 1,05 и 1,3 с, главный удар на 1,98 с, вторая фраза на 4,35 с и сильная доля
+   на 5,25 с, последний аккорд на 6,7 с. Пока сцена на весь экран (.stage), мечи и надпись крупно; потом уменьшаются наверх (путь — dock()
+   в fx-table.js, длительность — --up), и к сильной доле под ними встаёт окно инициативы. */
+.cbx-long { --hit: 1.98s; --fly: 112px; }
+.cbx-long:focus { outline: none; }
+.cbx-long .nxc-ic { animation-delay: calc(var(--hit) + .3s + var(--d)); }
+/* колонка — во весь экран: прокрутка внутри неё обрезает всё, что выходит за её края, а у края экрана этого не видно */
+.cbx-long .nxc-col { position: absolute; inset: 0; box-sizing: border-box; width: auto; max-width: none; align-content: safe center; overflow: hidden; }
+.fxs-nx-combat.hold.cbx-long .nxc-col { width: auto; max-height: none; overflow: hidden; }
+.fxs-nx-combat.hold.cbx-long.landed .nxc-col { overflow: hidden auto; }
+/* разгон: зарево разгорается и вздрагивает под барабаны */
+.cbx-beat { position: absolute; inset: 0; pointer-events: none; opacity: 0;
+  background: radial-gradient(ellipse 75% 60% at 50% 50%, color-mix(in srgb, var(--red) 46%, transparent), transparent 72%); animation: cbx-beat var(--hit) linear both; }
+@keyframes cbx-beat { 0% { opacity: 0; transform: scale(.7); } 50% { opacity: .22; transform: scale(.8); } 54% { opacity: .62; transform: scale(.95); } 63% { opacity: .3; transform: scale(.86); }
+  67% { opacity: .78; transform: scale(1.04); } 80% { opacity: .42; transform: scale(.94); } 99% { opacity: 1; transform: scale(1.12); } 100% { opacity: 0; } }
+/* клинки выходят из темноты, замахиваются и сходятся на ударе: идут к нему столько, сколько длится разгон записи (удар — на 79,8 %) */
+.cbx-long .cb-sword.left { animation: cbx-long-l calc(var(--hit) / .798) both; }
+.cbx-long .cb-sword.right { animation: cbx-long-r calc(var(--hit) / .798) both; }
+@keyframes cbx-long-l {
+  0% { transform: translate(calc(var(--fly) * -1.5), 14px) rotate(-12deg) scale(1.3); opacity: 0; animation-timing-function: cubic-bezier(.2, .7, .3, 1); }
+  42% { transform: translate(calc(var(--fly) * -1), 4px) rotate(-26deg) scale(1.25); opacity: 1; animation-timing-function: ease-in-out; }
+  68% { transform: translate(calc(var(--fly) * -1 - 20px), -6px) rotate(-78deg) scale(1.3); filter: none; animation-timing-function: cubic-bezier(.7, 0, .9, .6); }
+  76% { filter: blur(1.5px); }
+  79.8% { transform: rotate(-28deg); filter: none; animation-timing-function: cubic-bezier(.2, .8, .3, 1); }
+  84% { transform: translate(-7px, 3px) rotate(-50deg); animation-timing-function: cubic-bezier(.3, 1.4, .5, 1); }
+  100% { transform: rotate(-38deg); opacity: 1; } }
+@keyframes cbx-long-r {
+  0% { transform: translate(calc(var(--fly) * 1.5), 14px) rotate(12deg) scale(1.3); opacity: 0; animation-timing-function: cubic-bezier(.2, .7, .3, 1); }
+  42% { transform: translate(var(--fly), 4px) rotate(26deg) scale(1.25); opacity: 1; animation-timing-function: ease-in-out; }
+  68% { transform: translate(calc(var(--fly) + 20px), -6px) rotate(78deg) scale(1.3); filter: none; animation-timing-function: cubic-bezier(.7, 0, .9, .6); }
+  76% { filter: blur(1.5px); }
+  79.8% { transform: rotate(28deg); filter: none; animation-timing-function: cubic-bezier(.2, .8, .3, 1); }
+  84% { transform: translate(7px, 3px) rotate(50deg); animation-timing-function: cubic-bezier(.3, 1.4, .5, 1); }
+  100% { transform: rotate(38deg); opacity: 1; } }
+/* вторая фраза: мечи ещё раз налегают друг на друга, по надписи проходит блик */
+.cbx-long .cbx-art { animation: cbx-zoom var(--hit) cubic-bezier(.5, 0, .8, .5) both, cbx-press .8s cubic-bezier(.2, .8, .3, 1) 4.35s, cbx-press .6s cubic-bezier(.2, .8, .3, 1) 5.25s; }
+@keyframes cbx-zoom { from { scale: .88; } to { scale: 1; } }
+@keyframes cbx-press { 0% { scale: 1; } 12% { scale: 1.09; } 100% { scale: 1; } }
+/* надпись во весь экран влетает без размытия: размытие такой величины роняет кадры */
+.cbx-long .cbx-title { animation: cbx-title-big .5s cubic-bezier(.3, 1.5, .5, 1) calc(var(--hit) + .14s) both; }
+@keyframes cbx-title-big { 0% { opacity: 0; transform: scale(2); } 45% { opacity: 1; } 100% { opacity: 1; transform: scale(1); } }
+.cbx-long .cbx-swords { filter: none; }
+.cbx-long .cbx-title span { filter: drop-shadow(0 0 18px color-mix(in srgb, var(--red) 75%, transparent)) drop-shadow(0 4px 0 rgba(0, 0, 0, .6)); animation: cbx-shine 1s ease-in-out calc(var(--hit) + .8s) both, cbx-shine 1s ease-in-out 4.35s; }
+.fxs.fxs-nx-combat.stage { --sz: min(86vw, 58vh, 680px); cursor: pointer; }
+.fxs.fxs-nx-combat.stage .cbx-art { width: var(--sz); margin-bottom: -5%; }
+.fxs.fxs-nx-combat.stage .cbx-title { font-size: clamp(calc(var(--fs-4xl) * 1.5), min(21vw, 19vh), calc(var(--fs-4xl) * 4)); }
+.fxs.fxs-nx-combat.stage .cbx-sub { font-size: clamp(var(--fs-lg), min(4.6vw, 3.4vh), var(--fs-3xl)); }
+.fxs.fxs-nx-combat.stage .cbx-kicker { display: block; }
+.fxs-nx-combat.stage .nxc-wait { display: none; }
+.fxs.fxs-nx-combat.stage .nxc-col { grid-template-columns: minmax(0, 1fr); padding: 12px 16px 38px; }
+.fxs-nx-combat .fxs-skip { color: rgba(244, 237, 227, .5); z-index: 8; }
+.fxs-nx-combat.hold:not(.stage) .fxs-skip { display: none; }
+/* мечи встали наверху: за ними поднимаются и лучи, окно инициативы приходит на последнем аккорде */
+.cbx-long .cbx-rays { transition: translate var(--up, .7s) cubic-bezier(.6, 0, .2, 1); }
+.cbx-long.hold:not(.stage) .cbx-rays { translate: 0 -18vh; }
+.cbx-long .nxc-wait { animation: nxc-panel var(--up, .7s) cubic-bezier(.4, 0, .2, 1) both; }
+@keyframes nxc-panel { 0% { opacity: 0; transform: translateY(16vh) scale(.94); } 45% { opacity: 0; } 100% { opacity: 1; transform: none; } }
+.cbx-long.landed .nxc-wait { animation: nxc-land .9s ease-out; }
+@keyframes nxc-land { 0% { border-color: #ffd9a0; box-shadow: 0 14px 40px rgba(0, 0, 0, .5), 0 0 46px rgba(255, 176, 90, .6); } }
+@media (max-aspect-ratio: 1) { .cbx-long { --fly: 56px; } }
+@media (max-height: 520px) and (orientation: landscape) {
+  .fxs.fxs-nx-combat.stage { --sz: 52vh; }
+  .fxs.fxs-nx-combat.stage .cbx-art { margin-bottom: -2%; }
+  .fxs.fxs-nx-combat.stage .cbx-kicker { display: none; }
+  .cbx-long.hold:not(.stage) .cbx-rays { translate: -24vw 0; }
+}
+/* записи ElevenLabs (.cbx-take, выбор Мастера 17.12.2026): у каждой свои эффекты. Толчки мечей, блик, кольца, искры и росчерки на долях
+   записи сцена ставит сама (fx-table.js, fight). Зарево разгона у всех трёх разгорается ровно: прежние вспышки были под барабаны battle.mp3 */
+.cbx-take .cbx-beat { animation-name: cbx-rise; animation-timing-function: ease-in; }
+@keyframes cbx-rise { 0% { opacity: 0; transform: scale(.7); } 99% { opacity: 1; transform: scale(1.12); } 100% { opacity: 0; } }
+/* «барабаны»: зарево вздрагивает на каждом ударе дроби и на долях, мечи — на ударах дроби, камеру встряхивает на долях */
+.cbx-pulse { position: absolute; inset: 0; pointer-events: none; opacity: 0;
+  background: radial-gradient(ellipse 70% 55% at 50% 46%, color-mix(in srgb, var(--red) 58%, transparent), transparent 70%); }
+@keyframes cbx-thump { 0% { opacity: .8; transform: scale(1.07); } 100% { opacity: 0; transform: scale(.97); } }
+@keyframes cbx-tremble { 0%, 100% { translate: 0 0; } 20% { translate: 0 5px; } 50% { translate: 0 -2px; } 75% { translate: 0 1px; } }
+@keyframes cbx-nudge { 0%, 100% { translate: 0 0; rotate: 0deg; } 14% { translate: -7px 4px; rotate: -.5deg; } 38% { translate: 5px -3px; rotate: .3deg; } 66% { translate: -2px 1px; rotate: 0deg; } }
+/* «сталь»: на долях клинки ещё раз рассекают воздух — тонкий росчерк через экран */
+.cbx-slash.thin { height: 2px; box-shadow: 0 0 10px #fff, 0 0 26px var(--cbx-hot); }
+@media (prefers-reduced-motion: reduce) {
+  .cbx-beat, .cbx-pulse { display: none; }
+  .cbx-long .cb-sword.left, .cbx-long .cb-sword.right, .cbx-long .cbx-art, .cbx-long .cbx-title, .cbx-long .cbx-title span, .cbx-long .cbx-kicker, .cbx-long .cbx-sub, .cbx-long .cbx-cam,
+  .cbx-long .nxc-wait, .cbx-long.landed .nxc-wait { animation: none; }
+  .cbx-long .cb-sword.left { transform: rotate(-38deg); }
+  .cbx-long .cb-sword.right { transform: rotate(38deg); }
+}
+.fx-reduced .cbx-beat, .fx-reduced .cbx-pulse { display: none; }
+.fx-reduced .cbx-long .cb-sword.left, .fx-reduced .cbx-long .cb-sword.right, .fx-reduced .cbx-long .cbx-art, .fx-reduced .cbx-long .cbx-title, .fx-reduced .cbx-long .cbx-title span, .fx-reduced .cbx-long .cbx-kicker,
+.fx-reduced .cbx-long .cbx-sub, .fx-reduced .cbx-long .cbx-cam, .fx-reduced .cbx-long .nxc-wait, .fx-reduced .cbx-long.landed .nxc-wait { animation: none; }
+.fx-reduced .cbx-long .cb-sword.left { transform: rotate(-38deg); }
+.fx-reduced .cbx-long .cb-sword.right { transform: rotate(38deg); }

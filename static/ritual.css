@@ -1,0 +1,163 @@
+/* Ritual scene for the TV. Sizes scale with --ru: pixels per design unit of a 1600×900 frame. */
+.ritual-scene { --ru: 1; position: relative; isolation: isolate; overflow: hidden; width: 100%; height: 100%; background: #02030a; color: #e9efff; font-family: var(--font-body, Georgia, serif); }
+.ritual-scene *, .ritual-scene *::before, .ritual-scene *::after { box-sizing: border-box; }
+.ritual-fog, .ritual-sky, .ritual-fx { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+.ritual-sky { transform-origin: 50% 0; will-change: transform, opacity; }
+/* Other intros paint into their own layer; the sky of the constellation is not used then. */
+.ritual-intro { position: absolute; inset: 0; pointer-events: none; will-change: opacity; }
+.ritual-intro[hidden] { display: none; }
+.ritual-intro canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.ritual-scene:not([data-intro="stars"]) .ritual-sky { display: none; }
+.ritual-scene:not([data-room="banners"]) .ritual-hall { display: none; }
+.ritual-vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 72% 68% at 50% 50%, transparent 52%, rgba(0, 0, 4, .62) 100%); }
+.ritual-hall { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 3s ease; background:
+  radial-gradient(ellipse 42% 80% at 50% -12%, rgba(255, 214, 160, .16), transparent 70%),
+  linear-gradient(transparent 62%, rgba(0, 0, 0, .55)); }
+.ritual-scene[data-phase="tutorial"] .ritual-hall, .ritual-scene[data-phase="departing"] .ritual-hall { opacity: 1; }
+
+/* Square with a silhouette: the same in the sky and on the banners. */
+.ritual-avatar { --size: calc(var(--ru) * 52px); position: relative; display: block; flex: none; width: var(--size); height: var(--size); overflow: hidden;
+  border: 1px solid rgba(200, 220, 255, .6); border-radius: calc(var(--ru) * 7px);
+  background: linear-gradient(160deg, rgba(44, 60, 98, .95), rgba(10, 15, 30, .95));
+  box-shadow: 0 0 calc(var(--ru) * 18px) rgba(130, 170, 255, .28), inset 0 0 calc(var(--ru) * 10px) rgba(140, 180, 255, .16); }
+.ritual-avatar i { position: absolute; display: block; background: linear-gradient(#e1ebff, #a9bde4); }
+.ritual-avatar-head { width: 32%; height: 36%; left: 34%; top: 15%; border-radius: 50%; }
+.ritual-avatar-body { width: 72%; height: 36%; left: 14%; bottom: -1px; border-radius: 50% 50% 0 0 / 100% 100% 0 0; }
+
+/* Names in the sky */
+.ritual-labels { position: absolute; inset: 0; pointer-events: none; }
+.ritual-label { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0; will-change: transform, opacity; }
+.ritual-label .ritual-avatar { position: absolute; left: calc(var(--ru) * -26px); top: calc(var(--ru) * -26px); }
+.ritual-name { position: absolute; left: 0; top: 0; width: max-content; max-width: calc(var(--ru) * 230px); font-size: calc(var(--ru) * 27px); line-height: 1.15;
+  text-align: center; letter-spacing: .04em; color: #f0f4ff; overflow-wrap: break-word; hyphens: auto; white-space: normal;
+  text-shadow: 0 0 calc(var(--ru) * 14px) rgba(120, 160, 255, .6), 0 2px 8px #000;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  transition-property: opacity, filter; /* размер шрифта не «переезжает»: ширину имени меряют сразу после смены размера сцены */ }
+.ritual-label.is-shown .ritual-avatar { animation: ritual-pop .6s cubic-bezier(.2, 1.5, .35, 1) both; }
+.ritual-label.is-shown .ritual-avatar i { animation: ritual-rise .55s .22s cubic-bezier(.2, .8, .3, 1) both; }
+.ritual-label.is-shown .ritual-avatar::after { content: ''; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, .6) 50%, transparent 70%); transform: translateX(-130%); animation: ritual-sweep .9s .4s ease-out both; }
+.ritual-label.is-shown .ritual-name { animation: ritual-name-in .9s .3s ease-out both; }
+.ritual-label.is-instant *, .ritual-label.is-instant *::after { animation: none !important; }
+.ritual-label.is-leaving .ritual-avatar { transform: scale(.15); opacity: 0; transition: transform .6s ease-in, opacity .6s ease-in; }
+.ritual-label.is-leaving .ritual-name { opacity: 0; filter: blur(5px); transition: opacity .5s, filter .5s; }
+
+.ritual-title { position: absolute; left: 0; right: 0; top: calc(50% + var(--ru) * 268px); padding-left: .55em; text-align: center; opacity: 0; pointer-events: none;
+  font-size: calc(var(--ru) * 34px); letter-spacing: .55em; text-transform: uppercase; color: #f7e8c6;
+  text-shadow: 0 0 calc(var(--ru) * 24px) rgba(255, 210, 140, .7); }
+
+/* Banners */
+.ritual-banners { position: absolute; inset: 0; pointer-events: none; }
+.ritual-banners[hidden] { display: none; }
+.ritual-banner { position: absolute; top: 0; height: 0; }
+.ritual-banners.is-arriving .ritual-banner-rod { animation: ritual-appear 1s both; }
+.ritual-banners.is-arriving .ritual-banner-cloth { animation: ritual-unroll 1.6s .25s cubic-bezier(.25, .9, .3, 1) backwards,ritual-sway 7s 2s ease-in-out infinite alternate; }
+.ritual-banner-finial { position: absolute; left: 50%; top: 0; width: calc(var(--ru) * 16px); height: calc(var(--ru) * 16px); transform: translate(-50%, -50%); border-radius: 50%;
+  background: radial-gradient(circle, #fff 0 28%, rgba(200, 222, 255, .6) 45%, rgba(170, 200, 255, 0) 72%); opacity: .12; transition: opacity .4s, box-shadow .8s; }
+.ritual-banner-finial::before, .ritual-banner-finial::after { content: ''; position: absolute; left: 50%; top: 50%; width: 520%; height: 1px; transform: translate(-50%, -50%);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .9), transparent); }
+.ritual-banner-finial::after { transform: translate(-50%, -50%) rotate(90deg); width: 380%; }
+.ritual-banner-finial.is-lit { opacity: 1; box-shadow: 0 0 calc(var(--ru) * 16px) calc(var(--ru) * 5px) rgba(170, 205, 255, .5), 0 0 calc(var(--ru) * 60px) rgba(140, 180, 255, .35); animation: ritual-finial 3.6s ease-in-out infinite; }
+.ritual-banner-rod { position: absolute; left: -5%; right: -5%; top: calc(var(--ru) * 17px); height: calc(var(--ru) * 6px); border-radius: calc(var(--ru) * 3px);
+  background: linear-gradient(#f6e2b0, #b08a46 55%, #6e5427); box-shadow: 0 calc(var(--ru) * 3px) calc(var(--ru) * 6px) rgba(0, 0, 0, .65); }
+.ritual-banner-rod::before, .ritual-banner-rod::after { content: ''; position: absolute; top: 50%; width: calc(var(--ru) * 11px); height: calc(var(--ru) * 11px); border-radius: 50%; transform: translateY(-50%); background: radial-gradient(circle at 35% 35%, #fff2c8, #b48a40 60%, #5d4420); }
+.ritual-banner-rod::before { left: calc(var(--ru) * -6px); }
+.ritual-banner-rod::after { right: calc(var(--ru) * -6px); }
+.ritual-banner-cloth { position: absolute; left: 0; right: 0; top: calc(var(--ru) * 23px); display: flex; flex-direction: column; align-items: center; gap: calc(var(--ru) * 11px);
+  padding: calc(var(--ru) * 26px) calc(var(--ru) * 12px) 0; transform-origin: 50% 0; overflow: hidden; text-align: center;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 100%, 0 100%);
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, .4), transparent 18%, transparent 82%, rgba(0, 0, 0, .4)),
+    linear-gradient(90deg, transparent calc(var(--ru) * 7px), rgba(214, 178, 108, .55) calc(var(--ru) * 7px), rgba(214, 178, 108, .55) calc(var(--ru) * 8px), transparent calc(var(--ru) * 8px), transparent calc(100% - var(--ru) * 8px), rgba(214, 178, 108, .55) calc(100% - var(--ru) * 8px), rgba(214, 178, 108, .55) calc(100% - var(--ru) * 7px), transparent calc(100% - var(--ru) * 7px)),
+    linear-gradient(#232c5c, #151a3d 55%, #0e1230);
+  transition: height 1.6s cubic-bezier(.3, 1.2, .4, 1), clip-path 1.2s .5s ease, filter 1.2s; animation: ritual-sway 7s ease-in-out infinite alternate; }
+.ritual-banner-cloth::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, .07) 50%, transparent 65%); background-size: 300% 100%; animation: ritual-sheen 9s linear infinite; }
+.ritual-banner:nth-child(2n) .ritual-banner-cloth { animation-delay: .25s, -2.5s; }
+.ritual-banner:nth-child(3n) .ritual-banner-cloth { animation-delay: .25s, -4.7s; }
+.ritual-banner-cloth .ritual-avatar { --size: calc(var(--ru) * 48px); }
+.ritual-banner-name { margin: 0; max-width: 100%; font-weight: normal; font-size: min(calc(var(--ru) * 25px), calc(var(--bw, 200px) * .15)); line-height: 1.15; color: #f2f5ff; overflow-wrap: break-word; hyphens: auto; text-shadow: 0 2px 8px #000; }
+.ritual-banner-step { margin: 0; font: min(calc(var(--ru) * 16px), calc(var(--bw, 200px) * .1)) / 1.3 var(--font-ui, system-ui, sans-serif); color: #b9c5e2; }
+.ritual-banner-icon { width: 44%; max-width: calc(var(--ru) * 60px); margin-top: calc(var(--ru) * 8px); color: #f0d08a; animation: ritual-icon-glow 3.4s ease-in-out infinite; }
+.ritual-banner-icon:empty { display: none; }
+.ritual-banner-icon svg { display: block; width: 100%; height: auto; overflow: visible; animation: ritual-icon-in .9s cubic-bezier(.2, 1.4, .4, 1) both; }
+.ritual-banner-icon path, .ritual-banner-icon circle { fill: none; stroke: currentColor; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+.ritual-banner.is-ready .ritual-banner-icon { display: none; }
+@keyframes ritual-icon-glow { 0%, 100% { filter: drop-shadow(0 0 calc(var(--ru) * 3px) rgba(255, 210, 130, .5)); } 50% { filter: drop-shadow(0 0 calc(var(--ru) * 9px) rgba(255, 214, 140, .95)); } }
+@keyframes ritual-icon-in { from { opacity: 0; transform: scale(.55); } to { opacity: 1; transform: scale(1); } }
+.ritual-banner-progress { display: flex; gap: calc(var(--ru) * 5px); }
+.ritual-banner-progress i { display: block; width: calc(var(--ru) * 15px); height: calc(var(--ru) * 4px); border-radius: 2px; background: rgba(255, 255, 255, .16); transition: background .8s; }
+.ritual-banner-progress i.is-done { background: #e8c77e; box-shadow: 0 0 calc(var(--ru) * 6px) rgba(232, 199, 126, .6); }
+.ritual-banner-progress i.is-current { background: rgba(232, 199, 126, .5); animation: ritual-blink 1.8s ease-in-out infinite; }
+.ritual-banner-progress.is-fine { gap: calc(var(--ru) * 3px); max-width: 86%; }
+.ritual-banner-progress.is-fine i { width: calc(var(--ru) * 11px); flex: 0 1 calc(var(--ru) * 11px); }
+/* настроение знамени: что сейчас происходит у игрока */
+.ritual-banner-mood { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .9s; }
+.ritual-banner-name, .ritual-banner-step, .ritual-banner-progress, .ritual-banner-icon { position: relative; z-index: 1; }
+.ritual-banner[data-mood="fight"] .ritual-banner-mood { opacity: 1; box-shadow: inset 0 0 0 calc(var(--ru) * 2px) rgba(255, 110, 90, .75), inset 0 0 calc(var(--ru) * 34px) rgba(255, 60, 40, .42); animation: ritual-fight 1.3s ease-in-out infinite; }
+.ritual-banner[data-mood="fight"] .ritual-banner-icon { color: #ff9d8a; }
+.ritual-banner[data-mood="fight"] .ritual-banner-step { color: #ffc2b5; }
+.ritual-banner[data-mood="loot"] .ritual-banner-mood { opacity: 1;
+  background-image: radial-gradient(circle, #ffe7a3 0 calc(var(--ru) * 2.6px), rgba(255, 210, 120, .35) calc(var(--ru) * 3.4px), transparent calc(var(--ru) * 4.4px)), radial-gradient(circle, #f3c96b 0 calc(var(--ru) * 2px), transparent calc(var(--ru) * 3px)), radial-gradient(circle, #fff1c4 0 calc(var(--ru) * 1.6px), transparent calc(var(--ru) * 2.6px));
+  background-size: calc(var(--ru) * 46px) calc(var(--ru) * 92px), calc(var(--ru) * 34px) calc(var(--ru) * 70px), calc(var(--ru) * 58px) calc(var(--ru) * 118px);
+  background-position: calc(var(--ru) * 9px) 0, calc(var(--ru) * 24px) calc(var(--ru) * 30px), calc(var(--ru) * 40px) calc(var(--ru) * 12px);
+  animation: ritual-coins 2.6s linear infinite; mask-image: linear-gradient(transparent, #000 22%, #000 78%, transparent); -webkit-mask-image: linear-gradient(transparent, #000 22%, #000 78%, transparent); }
+.ritual-banner[data-mood="rest"] .ritual-banner-mood { opacity: 1; background: radial-gradient(ellipse at 50% 100%, rgba(255, 150, 70, .42), transparent 62%); animation: ritual-ember 3.2s ease-in-out infinite; }
+.ritual-banner[data-mood="rest"] .ritual-banner-icon { color: #ffb37a; }
+.ritual-banner.is-ready .ritual-banner-mood { opacity: 0; }
+@keyframes ritual-fight { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+@keyframes ritual-coins { to { background-position: calc(var(--ru) * 9px) calc(var(--ru) * 92px), calc(var(--ru) * 24px) calc(var(--ru) * 100px), calc(var(--ru) * 40px) calc(var(--ru) * 130px); } }
+@keyframes ritual-ember { 0%, 100% { opacity: .6; } 50% { opacity: 1; } }
+.ritual-banner-emblem { width: 62%; margin-top: calc(var(--ru) * 10px); color: #f0d08a; opacity: 0; transform: scale(.5); transition: opacity .9s .8s, transform 1.2s .8s cubic-bezier(.2, 1.4, .4, 1); filter: drop-shadow(0 0 calc(var(--ru) * 8px) rgba(255, 210, 130, .6)); }
+.ritual-banner-emblem svg, .ritual-crest svg { display: block; width: 100%; height: auto; overflow: visible; }
+.ritual-banner-emblem path, .ritual-crest path { fill: none; stroke: currentColor; stroke-width: 22; stroke-linecap: round; }
+.ritual-banner-emblem circle, .ritual-crest circle { fill: currentColor; }
+.ritual-banner-roll { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--ru) * 18px); border-radius: calc(var(--ru) * 9px);
+  background: linear-gradient(#36427c, #1a2048 55%, #0a0d22); box-shadow: 0 calc(var(--ru) * -2px) calc(var(--ru) * 8px) rgba(0, 0, 0, .55); transition: opacity .6s, transform .8s; }
+.ritual-banner.is-ready .ritual-banner-cloth { clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - var(--ru) * 34px), 0 100%);
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, .35), transparent 18%, transparent 82%, rgba(0, 0, 0, .35)),
+    linear-gradient(90deg, transparent calc(var(--ru) * 7px), rgba(240, 206, 130, .8) calc(var(--ru) * 7px), rgba(240, 206, 130, .8) calc(var(--ru) * 9px), transparent calc(var(--ru) * 9px), transparent calc(100% - var(--ru) * 9px), rgba(240, 206, 130, .8) calc(100% - var(--ru) * 9px), rgba(240, 206, 130, .8) calc(100% - var(--ru) * 7px), transparent calc(100% - var(--ru) * 7px)),
+    linear-gradient(#3a2f63, #231c45 55%, #161233); }
+.ritual-banner.is-ready .ritual-banner-roll { opacity: 0; transform: scaleY(.2); }
+.ritual-banner.is-ready .ritual-banner-emblem { opacity: 1; transform: scale(1); }
+.ritual-banner.is-ready .ritual-banner-step { color: #f3dca6; letter-spacing: .12em; }
+.ritual-banner.is-ready .ritual-banner-finial { animation: ritual-finial-ready 3.6s ease-in-out infinite; }
+
+/* Departure: the sign returns above the banners, then darkness opens the party page. */
+.ritual-crest { position: absolute; left: 50%; top: calc(50% - var(--ru) * 432px); width: calc(var(--ru) * 104px); transform: translateX(-50%); color: #f3d48e; opacity: 0; pointer-events: none;
+  filter: drop-shadow(0 0 calc(var(--ru) * 12px) rgba(255, 205, 120, .7)); }
+.ritual-crest path { stroke-dasharray: 1; stroke-dashoffset: 1; }
+.ritual-finish { position: absolute; left: 0; right: 0; top: calc(50% + var(--ru) * 290px); text-align: center; opacity: 0; pointer-events: none;
+  font-size: calc(var(--ru) * 62px); letter-spacing: .14em; color: #f7ead0; text-shadow: 0 0 calc(var(--ru) * 30px) rgba(255, 210, 140, .55), 0 2px 10px #000; }
+.ritual-scene[data-phase="departing"] .ritual-crest { animation: ritual-appear .8s .3s both; }
+.ritual-scene[data-phase="departing"] .ritual-crest path { animation: ritual-draw 1.6s .5s ease-in-out both; }
+.ritual-scene[data-phase="departing"] .ritual-finish { animation: ritual-finish 1.6s 1.2s ease-out both; }
+.ritual-scene[data-phase="departing"] .ritual-banner-finial { animation: ritual-finial-ready 1.2s ease-in-out infinite; }
+.ritual-scene[data-phase="departing"] .ritual-banner-cloth { filter: brightness(1.3); }
+.ritual-curtain { position: absolute; inset: 0; background: #010207; opacity: 0; pointer-events: none; }
+.ritual-scene[data-phase="departing"] .ritual-curtain { animation: ritual-curtain 1.6s 3.9s ease-in both; }
+.ritual-scene[data-phase="complete"] .ritual-curtain { opacity: 1; }
+.ritual-announcement { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.ritual-reduced *, .ritual-reduced *::before, .ritual-reduced *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .3s !important; }
+.ritual-reduced[data-phase="departing"] .ritual-curtain { animation: none !important; }
+
+@keyframes ritual-pop { 0% { transform: scale(.1) rotate(-30deg); opacity: 0; box-shadow: 0 0 calc(var(--ru) * 50px) rgba(225, 238, 255, .95); } 55% { transform: scale(1.15) rotate(3deg); opacity: 1; } 100% { transform: scale(1) rotate(0); opacity: 1; } }
+@keyframes ritual-rise { from { transform: translateY(130%); } to { transform: translateY(0); } }
+@keyframes ritual-sweep { to { transform: translateX(130%); } }
+@keyframes ritual-name-in { from { opacity: 0; filter: blur(6px); letter-spacing: .35em; } to { opacity: 1; filter: blur(0); letter-spacing: .04em; } }
+@keyframes ritual-appear { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ritual-unroll { from { clip-path: polygon(0 0, 100% 0, 100% 0, 50% 0, 0 0); } to { clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 100%, 0 100%); } }
+@keyframes ritual-sway { from { transform: skewX(-.7deg) rotate(.25deg); } to { transform: skewX(.7deg) rotate(-.25deg); } }
+@keyframes ritual-sheen { from { background-position: 150% 0; } to { background-position: -150% 0; } }
+@keyframes ritual-blink { 50% { background: rgba(232, 199, 126, .9); } }
+@keyframes ritual-finial { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.45); } }
+@keyframes ritual-finial-ready { 0%, 100% { filter: brightness(1.3) hue-rotate(-25deg) saturate(1.6); transform: translate(-50%, -50%) scale(1.15); } 50% { filter: brightness(1.8) hue-rotate(-25deg) saturate(1.6); transform: translate(-50%, -50%) scale(1.4); } }
+@keyframes ritual-draw { to { stroke-dashoffset: 0; } }
+@keyframes ritual-finish { from { opacity: 0; letter-spacing: .5em; filter: blur(8px); } to { opacity: 1; letter-spacing: .14em; filter: blur(0); } }
+@keyframes ritual-curtain { to { opacity: 1; } }
+
+/* «уменьшить движение» (аудит, п. 16): бесконечные анимации ритуала — один короткий кадр и в CSS, а не только классом из ritual.js */
+@media (prefers-reduced-motion: reduce) {
+  .ritual-scene *, .ritual-scene *::before, .ritual-scene *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
+}
+.fx-reduced .ritual-scene *, .fx-reduced .ritual-scene *::before, .fx-reduced .ritual-scene *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; }

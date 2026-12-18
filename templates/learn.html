@@ -1,0 +1,53 @@
+{# Страница «Обучение» (turntables/learn.py, /learn): полный туториал и все главы роли. Стили — static/learn.css. #}
+{% extends "base.html" %}
+{% block title %}Обучение{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('learn.css') }}">{% endblock %}
+{% macro start(text, cls='btn', flag='') %}<form method="post" action="{{ url_for('tutorial_start') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% if flag %}<input type="hidden" name="{{ flag }}" value="1">{% endif %}<button class="{{ cls }}">{{ text }}</button></form>{% endmacro %}
+{% block content %}
+<div class="section-head"><h1>{{ icon('u-idea') }} Обучение</h1></div>
+<p class="muted lrn-intro">У каждой главы своя выдуманная кампания. Её видите только вы, испортить в ней ничего нельзя, а после главы она исчезает.</p>
+
+{% if now and not running %}
+<section class="lrn-now" aria-label="Начатая глава">
+  <span class="lrn-sign" aria-hidden="true">{{ now_sign }}</span>
+  <div class="lrn-now-txt"><small>Вы остановились здесь</small><b>{{ now.title }}</b></div>
+  <div class="lrn-acts">
+    {{ start('Продолжить', flag='resume') }}
+    <form method="post" action="{{ url_for('tutorial_leave') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-ghost">Закончить</button></form>
+  </div>
+</section>
+{% endif %}
+
+<section class="lrn-full" aria-labelledby="lrn-full-t">
+  <div class="lrn-full-txt">
+    <h2 id="lrn-full-t">Полный туториал</h2>
+    <p>Все главы подряд, от первой до последней. Прерваться можно на любом шаге.</p>
+    <div class="lrn-bar" role="progressbar" aria-valuemin="0" aria-valuemax="{{ total }}" aria-valuenow="{{ done }}" aria-label="Пройдено глав"><i style="width:{{ (100 * done / total)|round(1) if total else 0 }}%"></i></div>
+    <small class="muted">Пройдено {{ done }} из {{ total }}</small>
+  </div>
+  <div class="lrn-acts">
+    {{ start('Начать' if not done else 'Пройти ещё раз' if done == total else 'Продолжить с главы «' ~ first.title ~ '»') }}
+    {% if done and done != total %}{{ start('С самого начала', 'btn btn-ghost', 'restart') }}{% endif %}
+  </div>
+</section>
+
+{% for name, list in groups %}
+<section class="lrn-group" aria-labelledby="lrn-g{{ loop.index }}">
+  <h2 id="lrn-g{{ loop.index }}">{{ name }}</h2>
+  <ul class="lrn-list" role="list">
+    {% for c in list %}
+    <li><form method="post" action="{{ url_for('tutorial_start') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="ch" value="{{ c.key }}">
+      <button class="lrn-ch{{ ' done' if c.done }}" data-ch="{{ c.key }}">
+        <span class="lrn-ic" aria-hidden="true">{{ icon(c.icon) }}</span>
+        <span class="lrn-txt"><b>{{ c.title }}</b><span>{{ c.about }}</span>
+          <small><span class="lrn-sign" aria-hidden="true">{{ c.mark }}</span>{{ c.camp }}</small></span>
+        {% if c.done %}<span class="lrn-done">пройдено</span>{% endif %}
+      </button>
+    </form></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endfor %}
+{% endblock %}

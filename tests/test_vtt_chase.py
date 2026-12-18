@@ -1,0 +1,93 @@
+"""Поле, фаза 12: погоня — начало с выделенными фишками (беглецы и преследователи, фора), ход и рывок, бесплатные рывки
+(3 + модификатор Телосложения) и подсказка проверки, истощение и выбывание, осложнения по к20 (город и дикая местность),
+раунды, что видят игроки и телевизор (без спрятанных фишек), права."""
+import sys
+
+from vtt_util import *
+import seed  # noqa: F401
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from turntables import vtt_chase as VC  # noqa: E402
+
+ok(len(VC.COMPLICATIONS["city"]) == 10 and len(VC.COMPLICATIONS["wild"]) == 10 and VC.complication("city", 1).startswith("Дорогу перегородила") and VC.complication("wild", 10).startswith("За бегущим")
+   and VC.complication("city", 11) is None and VC.complication("wild", 20) is None, "таблицы осложнений: 1–10 — строка, 11–20 — без осложнений")
+g = VC.gaps([{"id": 1, "pos": 0}, {"id": 2, "pos": 60}, {"id": 3, "pos": 25, "out": True}, {"id": 4, "pos": 40}])
+ok([(r["id"], r["gap"]) for r in g] == [(2, None), (4, 20), (1, 40)], "расстояния считаются до бегущего впереди; выбывшие не в счёт")
+
+gm, pl = client("gm", admin=True, create=False), client("pl", create=False)
+cid = q("SELECT id FROM campaigns WHERE status='current'")[0]["id"]
+torin = q("SELECT id FROM characters WHERE name='Торин'")[0]["id"]
+mid = new_field(gm, cid, "Рынок", w=1400, h=980, name="Рынок 20x14.png", publish=True)
+C = f"/map/{mid}/chase"
+tv = tv_client(gm)
+P(gm, f"/map/{mid}/tv", action="show")
+(hero,) = add(gm, mid, [["pc", torin]], x=175, y=175)
+thief, spy = add(gm, mid, [["mon", "srd:goblin", 2]], x=420, y=175)
+J(gm, f"/map/{mid}/token", action="edit", ids=json.dumps([spy]), hidden="1")
+
+
+def ch(c=None):
+    return state(c or gm, mid).get_json()["field"].get("chase")
+
+
+def R(name):
+    return next(r for r in ch()["runners"] if r["name"].startswith(name))
+
+
+ok(ch() is None and P(gm, C, action="move", id="1").status_code == 409, "погоня не идёт")
+ok(P(gm, C, action="start", ids=json.dumps([hero]), quarry="[]").status_code == 400 and P(gm, C, action="start", ids=json.dumps([hero, thief]), quarry=json.dumps([hero, thief])).status_code == 400,
+   "нужны и беглец, и преследователь")
+ok(P(pl, C, action="start", ids=json.dumps([hero, thief]), quarry=json.dumps([thief])).status_code in (302, 403), "погоню ведёт только Мастер")
+j = J(gm, C, action="start", ids=json.dumps([hero, thief, spy]), quarry=json.dumps([thief, spy]), terrain="city", gap="60")
+c0 = ch()
+ok(j["ok"] and c0["round"] == 1 and c0["terrain"] == "city" and len(c0["runners"]) == 3 and R("Торин")["pos"] == 0 and R("Торин")["side"] == "pursuer" and R("Гоблин 1")["pos"] == 60 and R("Гоблин 1")["side"] == "quarry",
+   "погоня началась: герой преследует, гоблины — беглецы с форой 60 футов")
+hero_free, hero_speed = R("Торин")["free"], R("Торин")["speed"]
+ok(hero_free >= 2 and hero_speed in (25, 30) and R("Гоблин 1")["speed"] == 30 and R("Гоблин 1")["free"] == 3, f"бесплатные рывки — 3 + модификатор Телосложения (у героя {hero_free}); скорость — из листа и бестиария")
+
+# ---------- что видят игроки и телевизор ----------
+cp, ct = ch(pl), ch(tv)
+ok({r["name"] for r in cp["runners"]} == {"Торин", "Гоблин 1"} and {r["name"] for r in ct["runners"]} == {"Торин", "Гоблин 1"} and "Гоблин 2" not in text_of(state(pl, mid)),
+   "игроки и телевизор видят дорожку без спрятанной фишки")
+ok(all(set(r) == {"id", "name", "side", "pos", "out", "tok"} for r in cp["runners"]) and "notes" not in cp and "order" not in cp, "игрокам — только имена, стороны и расстояния")
+
+# ---------- ход и рывок ----------
+J(gm, C, action="move", id=str(R("Торин")["id"]))
+ok(R("Торин")["pos"] == hero_speed and R("Торин")["dashes"] == 0, "«Ход» — на скорость")
+notes = []
+for _ in range(hero_free + 1):
+    notes.append(J(gm, C, action="dash", id=str(R("Торин")["id"])).get("note", ""))
+ok(R("Торин")["pos"] == hero_speed + 2 * hero_speed * (hero_free + 1) and R("Торин")["dashes"] == hero_free + 1 and not any(notes[:-1]) and "Сл 10" in notes[-1],
+   "приёмка ТЗ: бесплатные рывки — без подсказки, следующий — проверка Телосложения Сл 10")
+J(gm, C, action="move", id=str(R("Гоблин 1")["id"]), ft="45")
+ok(R("Гоблин 1")["pos"] == 105 and ch()["order"][0] in (R("Торин")["id"], R("Гоблин 1")["id"]), "ход на своё число футов; порядок — от первого к последнему")
+
+# ---------- истощение ----------
+gid = str(R("Гоблин 1")["id"])
+for _ in range(4):
+    J(gm, C, action="exh", id=gid, d="1")
+ok(R("Гоблин 1")["exh"] == 4 and R("Гоблин 1")["out"] is False, "четыре уровня истощения — ещё бежит")
+j = J(gm, C, action="exh", id=gid, d="1")
+ok(R("Гоблин 1")["out"] is True and "выбывает" in j["note"] and P(gm, C, action="dash", id=gid).status_code == 409, "пятый уровень — скорость 0, выбывает; выбывший не ходит")
+J(gm, C, action="exh", id=gid, d="-1"); J(gm, C, action="out", id=gid, on="0")
+ok(R("Гоблин 1")["out"] is False and R("Гоблин 1")["exh"] == 4, "ошибку можно поправить: вернуть в погоню")
+
+# ---------- осложнения ----------
+tid = str(R("Торин")["id"])
+j = J(gm, C, action="comp", id=tid, roll="5")
+ok("Скользко" in j["note"] and ch()["last"]["who"] == "Торин" and ch()["last"]["roll"] == 5 and ch(pl)["last"]["text"].startswith("Скользко") and ch(tv)["last"]["n"] == 1, "приёмка ТЗ: осложнение по к20 показывается Мастеру, игрокам и на телевизоре")
+ok(J(gm, C, action="comp", id=tid, roll="17")["note"] == "Без осложнений." and ch()["last"]["n"] == 2 and P(gm, C, action="comp", id=tid, roll="21").status_code == 400, "11–20 — без осложнений; к20 — от 1 до 20")
+J(gm, C, action="terrain", terrain="wild")
+ok("кустарник" in J(gm, C, action="comp", id=tid, roll="1")["note"] and ch()["terrain_name"] == "Дикая местность", "в дикой местности — своя таблица")
+sid = str(R("Гоблин 2")["id"])
+J(gm, C, action="comp", id=sid, roll="2")
+ok(ch()["last"]["who"] == "Гоблин 2" and "last" not in ch(pl), "осложнение спрятанного участника игрокам не уходит")
+
+# ---------- раунды, правка, конец ----------
+ok(J(gm, C, action="round")["ok"] and ch()["round"] == 2 and ch(pl)["round"] == 2, "следующий раунд")
+J(gm, C, action="edit", id=tid, pos="10", speed="40", free="5", side="quarry")
+ok((R("Торин")["pos"], R("Торин")["speed"], R("Торин")["free"], R("Торин")["side"]) == (10, 40, 5, "quarry"), "участника можно поправить руками")
+ok(J(gm, C, action="end")["ok"] and ch() is None and ch(pl) is None and P(gm, C, action="round").status_code == 409, "погоня закончена — дорожка убрана у всех")
+h = gm.get(f"/campaign/{cid}/map?f={mid}").get_data(as_text=True)
+ok('data-vtt-menu="chase"' in h and "vtt-chase.js" in h and "vtt-chase.js" in tv.get("/tv").get_data(as_text=True), "«Погоня» — в меню поля; модуль загружается и на телевизоре")
+print("ALL OK")

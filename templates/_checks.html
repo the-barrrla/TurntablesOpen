@@ -1,0 +1,18 @@
+{# Проверки персонажа: кнопки открывают окно с выбором преимущества/помехи и разбором бонусов (static/checks.js).
+   Нужны: chk = check_sheet(...) + {"id", "name", "url", "can_log"} #}
+{% macro chk_data(chk) %}
+<script type="application/json" id="chk-{{ chk.id }}">{{ {"name": chk.name, "url": chk.url, "can_log": chk.can_log,
+  "checks": chk.flat}|tojson }}</script>
+{% endmacro %}
+{% macro chk_btn(chk, r, label=None, cls='') %}<button type="button" class="chk-btn {{ cls }}{{ ' has-dis' if r.dis }}{{ ' has-adv' if r.adv }}{{ ' has-fail' if r.fail }}" data-chk="{{ chk.id }}" data-key="{{ r.key }}" title="{{ r.name }}: {{ r.bonus }}. Нажмите, чтобы бросить">{{ label if label is not none else r.name }}</button>{% endmacro %}
+{% macro chk_compact(chk) %}
+<div class="chk-compact">
+  {% for gname, rows in chk.groups %}
+  <div class="trk-label">{{ gname }}</div>
+  <div class="chk-chips">
+    {% for r in rows %}<button type="button" class="chk-chip{{ ' prof' if r.prof }}{{ ' has-dis' if r.dis }}{{ ' has-adv' if r.adv }}{{ ' has-fail' if r.fail }}" data-chk="{{ chk.id }}" data-key="{{ r.key }}"><b>{{ r.bonus }}</b> {{ r.short }}{% if r.expert %} ★{% endif %}</button>{% endfor %}
+  </div>
+  {% endfor %}
+</div>
+{{ chk_data(chk) }}
+{% endmacro %}

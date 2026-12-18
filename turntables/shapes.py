@@ -1,0 +1,284 @@
+"""«Дикий облик» и «Превращение».
+
+Друид нажимает «Дикий облик» — выбор зверя из бестиария: разрешённые по уровню и подклассу (Круг Луны — свои пределы,
+полёт и плавание — по уровню), остальные серые с причиной. В облике у героя две полосы: «Хиты формы 19/19» и хиты
+друида; КД, скорости и атаки — зверя. Урон сначала снимает хиты формы, излишек переходит на друида («Форма спала —
+4 урона переходят на друида»); на 0 хитов формы, по окончании времени или кнопкой «Выйти из облика» — обратно.
+«Превращение» — то же на любую цель, держится концентрацией заклинателя: концентрация сорвалась — форма снимается.
+
+Форма живёт в состоянии трекера (st["form"]); урон и лечение формы — в turntables/tracker.py.
+Подключение: install(app_module) из turntables/combat_plus.py.
+"""
+import json
+import time
+
+from flask import abort, flash, redirect, render_template, request, url_for
+
+from turntables import bestiary
+
+_GUARD = set()
+
+
+def wild_limit(calc):
+    """(наибольший ПО, без полёта, без плавания) для «Дикого облика» или None, если его нет."""
+    cls, sub, lvl = (calc.get("cls") or {}).get("id"), (calc.get("subclass") or {}).get("id"), calc.get("level", 1)
+    if cls != "druid" or lvl < 2:
+        return None
+    if sub == "moon":
+        cr = 1.0 if lvl < 6 else float(lvl // 3)
+    else:
+        cr = 0.25 if lvl < 4 else 0.5 if lvl < 8 else 1.0
+    return cr, lvl < 8, lvl < 4
+
+
+def cr_text(v):
+    return {0.125: "1/8", 0.25: "1/4", 0.5: "1/2"}.get(v, str(int(v)) if v == int(v) else str(v))
+
+
+def beasts(max_cr, no_fly=False, no_swim=False):
+    """Звери бестиария: [{ref, name, cr, ok, why}] — подходящие первыми."""
+    out = []
+    for m in bestiary.SRD:
+        if m.get("type_key") != "beast":
+            continue
+        cr = bestiary.cr_value(m.get("cr"))
+        sp = (m.get("speed") or "").lower()
+        why = ""
+        if cr > max_cr:
+            why = f"ПО {m.get('cr')} больше {cr_text(max_cr)}"
+        elif no_fly and "лета" in sp:
+            why = "летает (полёт с 8 уровня)"
+        elif no_swim and "плава" in sp:
+            why = "плавает (плавание с 4 уровня)"
+        out.append({"ref": f"srd:{m['id']}", "name": m["name"], "cr": m.get("cr"), "cr_n": cr, "ok": not why, "why": why,
+                    "hp": m.get("hp"), "ac": m.get("ac"), "speed": m.get("speed")})
+    out.sort(key=lambda x: (not x["ok"], -x["cr_n"] if x["ok"] else x["cr_n"], x["name"]))
+    return out
+
+
+# силуэт зверя на телевизоре (1.2): знак-эмодзи, который CSS закрашивает одним цветом (.tv-beast). Порядок важен:
+# «гигантский паук-волк» — паук, «морской конёк» — не конь.
+GLYPHS = [("sea-horse", "🐠"), ("killer-whale", "🐋"), ("spider", "🕷"), ("scorpion", "🦂"), ("crab", "🦀"), ("octopus", "🐙"),
+          ("shark", "🦈"), ("quipper", "🐟"), ("snake", "🐍"), ("crocodile", "🐊"), ("lizard", "🦎"), ("frog", "🐸"), ("toad", "🐸"),
+          ("tyrannosaurus", "🦖"), ("triceratops", "🦕"), ("plesiosaurus", "🦕"), ("wasp", "🐝"), ("insects", "🐝"), ("beetle", "🪲"),
+          ("centipede", "🐛"), ("bat", "🦇"), ("stirge", "🦟"), ("owl", "🦉"), ("eagle", "🦅"), ("hawk", "🦅"), ("vulture", "🦅"),
+          ("raven", "🐦"), ("axe-beak", "🐦"), ("bear", "🐻"), ("wolf", "🐺"), ("mastiff", "🐕"), ("jackal", "🐕"), ("hyena", "🐕"),
+          ("lion", "🦁"), ("tiger", "🐅"), ("panther", "🐆"), ("cat", "🐈"), ("horse", "🐎"), ("pony", "🐎"), ("mule", "🫏"),
+          ("camel", "🐫"), ("elk", "🦌"), ("deer", "🦌"), ("goat", "🐐"), ("boar", "🐗"), ("rhinoceros", "🦏"), ("elephant", "🐘"),
+          ("mammoth", "🦣"), ("ape", "🦍"), ("baboon", "🐒"), ("rat", "🐀"), ("weasel", "🦦"), ("badger", "🦡")]
+
+
+def glyph(ref):
+    """Знак зверя по его ссылке в бестиарии (srd:brown-bear → 🐻), незнакомый — след лапы."""
+    rid = (ref or "").split(":", 1)[-1]
+    return next((g for k, g in GLYPHS if k in rid), "🐾")
+
+
+def make_form(mon, kind, conc=None, ends=None):
+    f = {"kind": kind, "ref": f"srd:{mon['id']}" if not mon.get("my") else mon["id"], "name": mon["name"], "hp": int(mon.get("hp") or 1),
+         "hp_max": int(mon.get("hp") or 1), "ac": int(mon.get("ac") or 10), "speed": mon.get("speed") or "", "at": int(time.time())}
+    if conc:
+        f["conc"] = conc
+    if ends is not None:
+        f["ends"] = ends
+    return f
+
+
+def install(a):
+    app, get_db = a.app, a.get_db
+
+    def prune(st, world_time=None):
+        """Снять форму, если концентрация заклинателя кончилась или вышло время. Возвращает строку для лога или ''."""
+        f = st.get("form")
+        if not f:
+            return ""
+        c = f.get("conc")
+        if c and c.get("src") not in _GUARD:
+            _GUARD.add(c["src"])
+            try:
+                kind, _, ref = c["src"].partition(":")
+                src = a.load_char_state(int(ref)) if kind == "pc" and ref.isdigit() else a.load_npc_state(int(ref)) if kind == "npc" and ref.isdigit() else None
+            finally:
+                _GUARD.discard(c["src"])
+            if src is not None and ((src.get("conc") or {}).get("spell") or "").lower() != c["spell"].lower():
+                st["form"] = None
+                st["form_end"] = int(time.time())
+                return f"облик «{f['name']}» спадает — концентрация на «{c['spell']}» кончилась"
+        if f.get("ends") is not None and world_time is not None and world_time >= f["ends"]:
+            st["form"] = None
+            st["form_end"] = int(time.time())
+            return f"облик «{f['name']}» спадает — время вышло"
+        return ""
+
+    a.shape_prune = prune
+
+    def expire(cid, wt):
+        """Часы мира сдвинулись (календарь, отдых, путешествие): «Дикий облик», у которого вышло время, спадает (1.2)."""
+        if wt is None:
+            return
+        notes = []
+        for ch in a.load_characters("c.campaign_id = ?", (cid,)):
+            st = a.load_char_state(ch["id"])
+            f = st.get("form")
+            if f and f.get("ends") is not None and wt >= f["ends"]:
+                text = prune(st, wt)
+                if text:
+                    a.save_char_state(ch["id"], st)
+                    notes.append(f"{ch['name']}: {text}")
+        if notes:
+            a.log_event(cid, notes, kind="combat")
+            a.bump(cid)
+
+    a.shapes_expire = expire
+    a.shapes_glyph = glyph
+    prev_moved = a.world_time_moved
+
+    def time_moved(cid, old, new):
+        prev_moved(cid, old, new)
+        expire(cid, new)
+
+    a.world_time_moved = time_moved
+
+    def sweep(cid, cb):
+        """«Превращение» на НПС и враге держится концентрацией заклинателя: она кончилась — облик спадает сам (1.2).
+        Зовётся при каждом показе боя; состояние записывается сразу, в лог — строка."""
+        db, notes = get_db(), []
+        for r in db.execute("SELECT * FROM combatants WHERE combat_id = ? AND kind = 'enemy'", (cb["id"],)).fetchall():
+            st = json.loads(r["state"] or "{}")
+            if (st.get("form") or {}).get("conc"):
+                text = prune(st)
+                if text:
+                    db.execute("UPDATE combatants SET state = ? WHERE id = ?", (json.dumps(st, ensure_ascii=False), r["id"]))
+                    notes.append(f"{r['name']}: {text}")
+        for r in db.execute("SELECT s.npc_id, s.data, n.name FROM npc_state s JOIN npcs n ON n.id = s.npc_id WHERE n.campaign_id = ?", (cid,)).fetchall():
+            st = json.loads(r["data"] or "{}")
+            if (st.get("form") or {}).get("conc"):
+                text = prune(st)
+                if text:
+                    db.execute("UPDATE npc_state SET data = ? WHERE npc_id = ?", (json.dumps(st, ensure_ascii=False), r["npc_id"]))
+                    notes.append(f"{r['name']}: {text}")
+        for r in db.execute("SELECT s.character_id, s.data, ch.name FROM character_state s JOIN characters ch ON ch.id = s.character_id"
+                            " WHERE ch.campaign_id = ?", (cid,)).fetchall():
+            st = json.loads(r["data"] or "{}")
+            if (st.get("form") or {}).get("conc"):
+                text = prune(st)
+                if text:
+                    db.execute("UPDATE character_state SET data = ? WHERE character_id = ?", (json.dumps(st, ensure_ascii=False), r["character_id"]))
+                    notes.append(f"{r['name']}: {text}")
+        return notes
+
+    a.shapes_sweep = sweep
+
+    def panel_items(ch, econ):
+        """Панель хода друида (1.2): «Дикий облик» (действием, у Круга Луны — бонусным) или «Выйти из облика»."""
+        lim = wild_limit(ch["calc"])
+        if lim is None or not ch.get("campaign_id"):
+            return {}
+        st = a.load_char_state(ch["id"])
+        moon = (ch["calc"].get("subclass") or {}).get("id") == "moon"
+        slot = "bonus" if moon else "action"
+        if st.get("form"):
+            return {"bonus": [{"name": f"Выйти из облика «{st['form']['name']}»", "sub": "бонусным действием · хиты друида вернутся", "ok": True, "why": "",
+                               "post": {"url": url_for("shape_end", cid=ch["campaign_id"]), "who": f"pc:{ch['id']}"}}]}
+        r = next((x for x in st["resources"] if x.get("key") == "wildshape"), None)
+        left = r["cur"] if r else 2
+        ok, why = (False, "применения кончились — нужен короткий отдых") if left <= 0 else \
+            (False, ("бонусное" if moon else "действие") + " уже потрачено") if econ.get(slot) else (True, "")
+        return {slot: [{"name": "Дикий облик", "sub": f"зверь до ПО {cr_text(lim[0])} · осталось {left}", "ok": ok, "why": why,
+                        "href": url_for("character_shape", chid=ch["id"])}]}
+
+    a.shape_panel_items = panel_items
+    app.jinja_env.globals["wild_shape_ok"] = lambda ch: wild_limit(ch["calc"]) is not None
+    app.jinja_env.globals["load_char_state"] = a.load_char_state
+    app.jinja_env.globals["polymorph_ok"] = lambda ch: any(sp["id"] == "polymorph" and sp.get("castable") for sp in ch["calc"].get("spells") or [])
+    app.jinja_env.globals["combat_running"] = lambda cid: bool(cid and get_db().execute("SELECT 1 FROM combats WHERE campaign_id = ?", (cid,)).fetchone())
+
+    def can_shape(ch):
+        return a.can_act_char(ch)
+
+    @app.route("/character/<int:chid>/shape", methods=["GET", "POST"])
+    @a.login_required
+    def character_shape(chid):
+        """«Дикий облик»: выбор зверя (разрешённые — по уровню и подклассу) или «Превращение» на любую цель."""
+        ch = a.get_character(chid)
+        if not can_shape(ch):
+            abort(403)
+        calc = ch["calc"]
+        cid = ch["campaign_id"]
+        mode = request.values.get("mode", "wild")
+        if mode == "poly":
+            target = request.values.get("target") or f"pc:{chid}"
+            c = a.combat_creature(target, cid) if target else None
+            lvl = (c["calc"].get("level") if c and c.get("calc") else None) or (bestiary.cr_value((c.get("mon") or {}).get("cr")) if c else 1) or 1
+            lim = (float(lvl), False, False)
+        else:
+            lim = wild_limit(calc)
+            if lim is None:
+                abort(404)
+        if request.method == "POST":
+            mon = bestiary.get(request.form.get("ref", ""), get_db())
+            ok = next((b for b in beasts(*lim) if mon and b["ref"] == f"srd:{mon['id']}" and b["ok"]), None)
+            if not ok:
+                flash("Этот зверь не подходит.", "error")
+                return redirect(url_for("character_shape", chid=chid, mode=mode, target=request.values.get("target")))
+            wt = get_db().execute("SELECT world_time FROM campaigns WHERE id = ?", (cid,)).fetchone()["world_time"]
+            snap = a.Snapshot()
+            if mode == "wild":
+                st = a.load_char_state(chid)
+                snap.char(chid)
+                spent, err = a.spend_resource(st, a.char_ctx(ch), "wildshape", 1)
+                if err:
+                    flash(err, "error")
+                    return redirect(url_for("character_view", cid=chid))
+                st["form"] = make_form(mon, "wild", ends=wt + 60 * max(1, calc["level"] // 2) if wt is not None else None)
+                a.save_char_state(chid, st)
+                _, row = a.combat_row_of(cid, f"pc:{chid}")
+                if row:                   # в бою «Дикий облик» тратит действие, у Круга Луны — бонусное
+                    econ = json.loads(row["econ"] or "{}")
+                    econ["bonus" if (calc.get("subclass") or {}).get("id") == "moon" else "action"] = True
+                    get_db().execute("UPDATE combatants SET econ = ? WHERE id = ?", (json.dumps(econ), row["id"]))
+                a.log_event(cid, f"{ch['name']}: Дикий облик «{mon['name']}» ({spent}; хиты формы {st['form']['hp']}, КД {st['form']['ac']})",
+                            kind="action", undo=snap.dump())
+            else:
+                target = request.form.get("target") or f"pc:{chid}"
+                subj = a.subject_by_key(target, cid, snap)
+                if not subj:
+                    abort(404)
+                st, ctx, save = subj[0], subj[1], subj[2]
+                st["form"] = make_form(mon, "poly", conc={"src": f"pc:{chid}", "spell": "Превращение"})
+                save()
+                cst = a.load_char_state(chid)
+                snap.char(chid)
+                notes = []
+                a.tracker.start_concentration(cst, a.char_ctx(ch), "Превращение", 600, notes)
+                a.save_char_state(chid, cst)
+                a.log_event(cid, [f"{ch['name']}: Превращение, {subj[4]} становится: {mon['name']} (хиты формы {st['form']['hp']})"] + notes,
+                            kind="action", undo=snap.dump())
+            get_db().commit()
+            return redirect(url_for("party", cid=cid) + "#combat" if a.combat_state(cid) else url_for("character_view", cid=chid))
+        parts = a.action_participants(a.get_campaign(cid)) if mode == "poly" else []
+        return render_template("shape.html", ch=ch, mode=mode, beasts=beasts(*lim), limit=lim, cr_text=cr_text, parts=parts,
+                               target=request.values.get("target", f"pc:{chid}"))
+
+    @app.route("/campaign/<int:cid>/shape/end", methods=["POST"])
+    @a.login_required
+    def shape_end(cid):
+        """«Выйти из облика»: владелец героя или Мастер."""
+        c = a.get_campaign(cid)
+        key = request.form.get("who", "")
+        if not a.can_act_key(key, c):
+            abort(403)
+        snap = a.Snapshot()
+        subj = a.subject_by_key(key, cid, snap)
+        if not subj or not subj[0].get("form"):
+            return a.combat_back(cid) if request.headers.get("X-Requested-With") == "fetch" else redirect(url_for("party", cid=cid))
+        st, ctx, save = subj[0], subj[1], subj[2]
+        name = st["form"]["name"]
+        st["form"] = None
+        st["form_end"] = int(time.time())
+        save()
+        a.log_event(cid, f"{subj[4]}: выходит из облика «{name}»", kind="action", undo=snap.dump())
+        get_db().commit()
+        if request.headers.get("X-Requested-With") == "fetch":
+            return {"ok": True}
+        return redirect(request.referrer or url_for("party", cid=cid))

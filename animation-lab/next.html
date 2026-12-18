@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Новые анимации — предложение</title>
+  <link rel="icon" href="data:,">
+  <script src="chrome.js"></script>
+  <!-- Витрина предложения: новые сцены играет тот же движок, что и на сайте (static/fx.js).
+       Сами новые сцены — в next-scenes.js и next-scenes.css; одобренные варианты уже перенесены в static/fx-*.js, страница осталась архивом. -->
+  <script>
+    if (location.protocol !== 'file:') window.ic = function (n) { return '<svg class="ic" aria-hidden="true"><use href="../static/icons.svg#' + n + '"></use></svg>'; };
+    window.iconize = function (h) { return h; };
+    window.LIVE = {};
+  </script>
+  <script>
+    (function () {
+      var v = '?v=' + Date.now();
+      ['../static/tokens.css', '../static/base.css', '../static/components.css', '../static/screens.css', '../static/feedback.css', '../static/fx.css', '../static/fx-damage.css', '../static/fx-melee.css', '../static/fx-ranged.css', '../static/fx-magic.css', '../static/fx-spells.css', '../static/fx-env.css', '../static/fx-final.css', '../static/fx-moments.css', '../static/fx-scenes.css', '../static/fx-table.css', '../static/fx-cards.css', '../static/motion.css', '../static/party-layout.css', 'lab.css', 'next-scenes.css', 'next.css'].forEach(function (h) { document.write('<link rel="stylesheet" href="' + h + v + '">'); });
+      ['../static/fx.js', '../static/fx-damage.js', '../static/fx-cards.js', '../static/fx-melee.js', '../static/fx-ranged.js', '../static/fx-magic.js', '../static/fx-spells.js', '../static/fx-env.js', '../static/fx-finish.js', '../static/fx-finales.js', '../static/fx-finales-2.js', '../static/fx-final.js', '../static/fx-moments.js', '../static/fx-scenes.js', '../static/fx-table.js', '../static/fx-picks.js', '../static/live.js', 'next-scenes.js', 'next.js'].forEach(function (s) { document.write('<script defer src="' + s + v + '"><\/script>'); });
+    })();
+  </script>
+  <noscript><link rel="stylesheet" href="../static/tokens.css"><link rel="stylesheet" href="../static/base.css"><link rel="stylesheet" href="lab.css"><link rel="stylesheet" href="next.css"></noscript>
+<link rel="stylesheet" href="tabs.css"></head>
+<body class="lab nx-page">
+  <div class="lab-bar">
+    <div class="lab-ctl"><span class="lab-ctl-name">Скорость</span>
+      <div class="seg" id="speed-seg" role="group" aria-label="Скорость">
+        <button type="button" data-speed="0.25" aria-pressed="false">×¼</button><button type="button" data-speed="0.5" aria-pressed="false">×½</button><button type="button" data-speed="1" aria-pressed="true">×1</button>
+      </div></div>
+    <label class="switch"><input type="checkbox" id="sound"><span class="slider"></span> Звук</label>
+    <label class="switch" title="Как у игрока с системной настройкой «уменьшить движение»"><input type="checkbox" id="reduced"><span class="slider"></span> Без движения</label>
+  </div>
+
+  <main class="nx-main">
+    <header class="nx-head">
+      <h1>Новые анимации</h1>
+      <p><b>Всё, что вы одобрили, уже на сайте.</b> Эта страница — архив предложения: «Сейчас» здесь играет то, что стоит на сайте, «Новая» — первый вариант, с которого сцена переносилась. Посмотреть готовое, с окнами игрока, Мастера и телевизора, удобнее <a href="index.html">в лаборатории</a>.</p>
+      <p class="nx-hint">Нажатие по сцене — пропустить. Скорость и «Без движения» — в полосе сверху.</p>
+    </header>
+    <div id="nx-list"></div>
+    <footer class="nx-foot" id="nx-foot"></footer>
+  </main>
+</body>
+</html>

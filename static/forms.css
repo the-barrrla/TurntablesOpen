@@ -1,0 +1,103 @@
+/* Поля ввода: показ пароля, правила пароля, плавающие подписи, автоподгонка (static/forms.js).
+   Файл подключают и страницы без style.css (ритуал: ritual_player, ritual_login), поэтому у переменных
+   остаются запасные значения — они повторяют значения шкал и темы «Таверна» из style.css. */
+
+/* ---- Показ пароля ---- */
+.pw-wrap { position: relative; display: block; }
+.pw-wrap input { width: 100%; box-sizing: border-box; padding-right: 2.6em; }
+.pw-eye { position: absolute; right: .3em; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 2.2em; height: 2.2em; padding: 0;
+  border: 0; border-radius: 50%; background: transparent; color: var(--muted, #aaa); cursor: pointer; transition: color .2s, background .2s; z-index: 2; }
+.pw-eye:hover { color: var(--accent, #edbd61); background: color-mix(in srgb, var(--accent, #edbd61) 14%, transparent); }
+.pw-eye .pw-slash { stroke-dasharray: 26; stroke-dashoffset: 0; transition: stroke-dashoffset .25s ease; }
+.pw-eye.on .pw-slash { stroke-dashoffset: 26; }
+.pw-eye:focus-visible { outline: 2px solid var(--accent, #edbd61); outline-offset: 1px; }
+
+/* ---- Правила пароля (Strength Meter) ---- */
+.pw-rules { margin: -.2em 0 .8em; font-family: var(--font-ui, inherit); font-size: var(--fs-sm, .85rem); text-align: left; }
+.pw-rules ul { list-style: none; margin: .4em 0 0; padding: 0; display: grid; gap: .2em; }
+.pw-rules li { display: flex; align-items: center; gap: .5em; color: var(--muted, #aaa); transition: color .25s; }
+.pw-rules li b { flex: none; width: .95em; height: .95em; border-radius: 50%; border: 1.5px solid currentColor; display: grid; place-items: center; transition: background .25s, border-color .25s; }
+.pw-rules li b::after { content: ""; width: .28em; height: .5em; border: solid transparent; border-width: 0 2px 2px 0; transform: translateY(-.05em) rotate(45deg) scale(0); transition: transform .25s cubic-bezier(.3, 1.4, .5, 1); }
+.pw-rules li.ok { color: var(--green, #4caf72); }
+.pw-rules li.ok b { background: var(--green, #4caf72); border-color: var(--green, #4caf72); }
+.pw-rules li.ok b::after { border-color: #fff; transform: translateY(-.05em) rotate(45deg) scale(1); }
+.pw-rules li.bad { color: var(--red, #d25a5a); }
+.pw-rules li.pop b { animation: fm-pop .45s cubic-bezier(.3, 1.4, .5, 1); }
+@keyframes fm-pop { 0% { transform: scale(.6); } 60% { transform: scale(1.3); } 100% { transform: scale(1); } }
+.pw-meter { display: grid; grid-template-columns: repeat(4, 1fr); gap: .25em; height: .32em; }
+.pw-meter i { border-radius: var(--r-pill, 999px); background: color-mix(in srgb, var(--muted, #888) 30%, transparent); transform-origin: left; transition: background .3s, transform .3s; }
+.pw-meter.s1 i:nth-child(-n+1) { background: var(--red, #d25a5a); }
+.pw-meter.s2 i:nth-child(-n+2) { background: color-mix(in srgb, var(--red, #d25a5a) 45%, var(--accent, #edbd61)); }
+.pw-meter.s3 i:nth-child(-n+3) { background: var(--accent, #edbd61); }
+.pw-meter.s4 i { background: var(--green, #4caf72); }
+
+/* ---- Плавающие подписи (Floating Label), свет по рамке (Glow Border), линия от точки касания (Underline Grow) ----
+   Пустое поле: подпись внутри, по центру. Фокус или текст: подпись всплывает в разрыв верхней рамки,
+   по рамке один раз пробегает свет, рамка остаётся светиться, снизу от места касания расходится яркая линия. */
+@property --fld-a { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+label.fld { position: relative; display: block; margin: 1.15em 0; padding: 0; color: var(--muted, #aaa); }
+label.fld > input, label.fld .pw-wrap > input, label.fld > textarea { margin: 0; padding: .7em .95em; border-radius: var(--r-md, 8px); font-size: var(--fs-base, 1rem); line-height: var(--ctl-lh, 1.3); background: var(--fld-in, var(--input));
+  border: 1px solid var(--border); outline: none !important; transition: border-color .25s, box-shadow .3s; }
+label.fld .pw-wrap > input { padding-right: 2.8em; }
+label.fld:focus-within > input, label.fld:focus-within .pw-wrap > input, label.fld:focus-within > textarea {
+  border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), var(--ring, 0 0 22px color-mix(in srgb, var(--accent) 30%, transparent)) !important; }
+label.fld .fld-t { position: absolute; left: .75em; top: 50%; z-index: 3; max-width: calc(100% - 3.6em); padding: 0 .3em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  transform: translateY(-50%); transform-origin: left center; border-radius: 4px; pointer-events: none; font-size: 1rem; color: var(--muted, #aaa);
+  background: linear-gradient(to bottom, transparent 50%, transparent 50%); transition: top .26s cubic-bezier(.2, .9, .3, 1.15), transform .26s cubic-bezier(.2, .9, .3, 1.15), color .2s, background 0s .26s; }
+label.fld:has(textarea) .fld-t { top: 1.35em; }
+label.fld.up .fld-t, label.fld:focus-within .fld-t, label.fld:has(input:not(:placeholder-shown)) .fld-t, label.fld:has(textarea:not(:placeholder-shown)) .fld-t {
+  top: 0; transform: translateY(-50%) scale(.8); background: linear-gradient(to bottom, var(--fld-out, var(--panel)) 50%, var(--fld-in, var(--input)) 50%); transition-delay: 0s; }
+label.fld:focus-within .fld-t { color: var(--accent2, var(--accent)); font-weight: 600; }
+/* бегущий свет по рамке при фокусе */
+label.fld .fld-ring { position: absolute; inset: 0; z-index: 2; border-radius: var(--r-md, 8px); padding: 1.5px; pointer-events: none; opacity: 0;
+  background: conic-gradient(from var(--fld-a), transparent 0 62%, color-mix(in srgb, var(--accent2, var(--accent)) 70%, transparent) 76%, #fff 82%, var(--accent) 88%, transparent 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+label.fld.lit .fld-ring { animation: fld-run 1.15s cubic-bezier(.45, .1, .3, 1) both; }
+@keyframes fld-run { 0% { opacity: 0; --fld-a: 0deg; } 12% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; --fld-a: 360deg; } }
+/* линия снизу — расходится от места касания */
+label.fld .fld-line { position: absolute; left: var(--fld-x, 50%); bottom: 0; z-index: 2; width: 0; height: 2px; border-radius: 2px; pointer-events: none;
+  background: linear-gradient(90deg, var(--accent), var(--accent2, var(--accent)), var(--accent)); box-shadow: 0 0 10px var(--accent); opacity: 0;
+  transform: translateX(-50%); transition: width .45s cubic-bezier(.2, .9, .3, 1), left .45s cubic-bezier(.2, .9, .3, 1), opacity .2s; }
+label.fld:focus-within .fld-line, label.fld.bad .fld-line { left: 50%; width: calc(100% - 20px); opacity: 1; }
+/* ошибка: красная рамка, дрожь и «эхо» (Shake Input, Red Echo) */
+label.fld.bad > input, label.fld.bad .pw-wrap > input { border-color: var(--red, #d25a5a) !important; box-shadow: 0 0 0 1px var(--red, #d25a5a), 0 0 18px color-mix(in srgb, var(--red, #d25a5a) 35%, transparent) !important; }
+label.fld.bad .fld-t { color: var(--red, #d25a5a) !important; }
+label.fld.bad .fld-line { background: var(--red, #d25a5a); box-shadow: 0 0 10px var(--red, #d25a5a); }
+label.fld.shake { animation: fld-shake .5s cubic-bezier(.36, .07, .19, .97); }
+@keyframes fld-shake { 10%, 90% { transform: translateX(-2px); } 20%, 80% { transform: translateX(4px); } 30%, 50%, 70% { transform: translateX(-7px); } 40%, 60% { transform: translateX(7px); } }
+label.fld .fld-echo { position: absolute; inset: 0; z-index: 1; border-radius: var(--r-md, 8px); border: 2px solid var(--red, #d25a5a); pointer-events: none; animation: fld-echo .9s ease-out forwards; }
+label.fld .fld-echo + .fld-echo { animation-delay: .22s; }
+@keyframes fld-echo { from { opacity: .8; transform: scale(1); } to { opacity: 0; transform: scale(1.06, 1.35); } }
+.fld-msg { margin: -.6em 0 .9em .3em; color: var(--red, #d25a5a); font: 600 var(--fs-sm, .85rem) var(--font-ui, inherit); transform-origin: top left; animation: fld-drop .5s cubic-bezier(.3, 1.5, .5, 1) both; }
+@keyframes fld-drop { 0% { opacity: 0; transform: translateY(-.9em) rotate(-4deg); } 60% { opacity: 1; transform: translateY(.15em) rotate(2deg); } 100% { transform: none; } }
+/* показ пароля по буквам (Password Reveal) */
+.pw-anim { position: absolute; inset: 0; z-index: 1; display: flex; align-items: center; overflow: hidden; white-space: pre; pointer-events: none; border: 1px solid transparent; color: var(--text); }
+.pw-anim span { display: inline-block; }
+.pw-anim span.flip { animation: pw-flip .22s ease-out; }
+@keyframes pw-flip { 0% { transform: rotateX(90deg) translateY(-.2em); opacity: .2; } 100% { transform: none; opacity: 1; } }
+.pw-wrap.pw-busy > input { color: transparent !important; caret-color: var(--accent); }
+@media (prefers-reduced-motion: reduce) {
+  label.fld .fld-t, label.fld .fld-line, .pw-rules li b, .pw-rules li b::after, .pw-meter i, .pw-eye .pw-slash { transition: none; }
+  .pw-rules li.pop b, label.fld.lit .fld-ring, label.fld.shake, label.fld .fld-echo, .fld-msg { animation: none; }
+}
+.fx-reduced label.fld .fld-t, .fx-reduced label.fld .fld-line { transition: none; }
+.fx-reduced label.fld.lit .fld-ring, .fx-reduced label.fld.shake, .fx-reduced label.fld .fld-echo { animation: none; }
+
+/* ---------- «Из файлов сессий» (static/sfile-pick.js): выбор файла сессии вместо загрузки ---------- */
+.sfile-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 2px 0 6px; }
+.sfile-chosen { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 1px solid var(--accent); border-radius: var(--r-pill, 999px);
+  background: var(--accent-faint, var(--bg2)); font-size: .92em; max-width: 100%; }
+.sfile-chosen[hidden] { display: none; }
+.sfile-chosen b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 22ch; }
+.sfile-dlg { width: min(720px, calc(100vw - 32px)); }
+.sfile-body { max-height: min(62vh, 560px); overflow: auto; display: grid; gap: 14px; margin-bottom: 10px; }
+.sfile-group h3 { margin: 0 0 6px; font-size: 1rem; }
+.sfile-group.current h3 { color: var(--accent-text, var(--accent)); }
+.sfile-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; }
+.sfile-item { display: grid; grid-template-rows: 84px auto auto; gap: 3px; padding: 6px; border: 1px solid var(--border); border-radius: var(--r-md, 8px);
+  background: var(--bg2); color: var(--text); font: inherit; text-align: left; cursor: pointer; min-width: 0; }
+.sfile-item:hover, .sfile-item:focus-visible { border-color: var(--accent); }
+.sfile-item img, .sfile-ic { width: 100%; height: 84px; object-fit: cover; border-radius: var(--r-sm, 6px); display: grid; place-items: center; background: var(--panel); font-size: 1.8rem; }
+.sfile-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.sfile-item small { font-size: var(--fs-xs, .78rem); }
+@media (pointer: coarse) { .pw-eye { width: var(--touch, 44px); height: var(--touch, 44px); right: 0; } }   /* «показать пароль» — 44 px на касании */

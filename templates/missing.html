@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% import "_scenes.html" as sc %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<p class="crumbs muted small"><a href="{{ url_for('wiki_home') }}">← Вики</a></p>
+<div class="empty2">
+  {{ sc.magnifier() }}
+  <span class="eb">Вики</span>
+  <h1 class="e2-title">Статьи «{{ title }}» пока нет</h1>
+  <p>Лупа водит по пергаменту, но страница пуста.{% if is_admin %} Её можно написать прямо сейчас.{% endif %}</p>
+  <div class="e2-acts">{% if is_admin %}<a class="btn btn-small" href="{{ url_for('edit', title=title) }}">{{ icon('u-edit') }} Создать статью «{{ title }}»</a>{% endif %}<a class="btn btn-small btn-ghost" href="{{ url_for('search', q=title) }}">{{ icon('u-search') }} Поискать похожее</a></div>
+</div>
+{% endblock %}

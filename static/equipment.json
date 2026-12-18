@@ -1,0 +1,2941 @@
+{
+  "source": "SRD 5.1 (CC BY 4.0) через 5e-bits/5e-database (MIT); русские названия — наши",
+  "weapons": [
+    {
+      "id": "club",
+      "name": "Дубинка",
+      "en": "Club",
+      "category": "simple",
+      "ranged": false,
+      "damage": "1к4",
+      "dtype": "дробящий",
+      "versatile": "",
+      "props": [
+        "light"
+      ],
+      "range": "",
+      "weight": 2.0,
+      "cost": "1 см",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "dagger",
+      "name": "Кинжал",
+      "en": "Dagger",
+      "category": "simple",
+      "ranged": false,
+      "damage": "1к4",
+      "dtype": "колющий",
+      "versatile": "",
+      "props": [
+        "light",
+        "finesse",
+        "thrown"
+      ],
+      "range": "20/60",
+      "weight": 1.0,
+      "cost": "2 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "greatclub",
+      "name": "Палица",
+      "en": "Greatclub",
+      "category": "simple",
+      "ranged": false,
+      "damage": "1к8",
+      "dtype": "дробящий",
+      "versatile": "",
+      "props": [
+        "two_handed"
+      ],
+      "range": "",
+      "weight": 10.0,
+      "cost": "2 см",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "handaxe",
+      "name": "Ручной топор",
+      "en": "Handaxe",
+      "category": "simple",
+      "ranged": false,
+      "damage": "1к6",
+      "dtype": "рубящий",
+      "versatile": "",
+      "props": [
+        "light",
+        "thrown"
+      ],
+      "range": "20/60",
+      "weight": 2.0,
+      "cost": "5 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "javelin",
+      "name": "Метательное копьё",
+      "en": "Javelin",
+      "category": "simple",
+      "ranged": false,
+      "damage": "1к6",
+      "dtype": "колющий",
+      "versatile": "",
+      "props": [
+        "thrown"
+      ],
+      "range": "30/120",
+      "weight": 2.0,
+      "cost": "5 см",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "light-hammer",
+      "name": "Лёгкий молот",
+      "en": "Light hammer",
+      "category": "simple",
+      "ranged": false,
+      "damage": "1к4",
+      "dtype": "дробящий",
+      "versatile": "",
+      "props": [
+        "light",
+        "thrown"
+      ],
+      "range": "20/60",
+      "weight": 2.0,
+      "cost": "2 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "mace",
+      "name": "Булава",
+      "en": "Mace",
+      "category": "simple",
+      "ranged": false,
+      "damage": "1к6",
+      "dtype": "дробящий",
+      "versatile": "",
+      "props": [],
+      "range": "",
+      "weight": 4.0,
+      "cost": "5 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "quarterstaff",
+      "name": "Боевой посох",
+      "en": "Quarterstaff",
+      "category": "simple",
+      "ranged": false,
+      "damage": "1к6",
+      "dtype": "дробящий",
+      "versatile": "1к8",
+      "props": [
+        "versatile"
+      ],
+      "range": "",
+      "weight": 4.0,
+      "cost": "2 см",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "sickle",
+      "name": "Серп",
+      "en": "Sickle",
+      "category": "simple",
+      "ranged": false,
+      "damage": "1к4",
+      "dtype": "рубящий",
+      "versatile": "",
+      "props": [
+        "light"
+      ],
+      "range": "",
+      "weight": 2.0,
+      "cost": "1 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "spear",
+      "name": "Копьё",
+      "en": "Spear",
+      "category": "simple",
+      "ranged": false,
+      "damage": "1к6",
+      "dtype": "колющий",
+      "versatile": "1к8",
+      "props": [
+        "thrown",
+        "versatile"
+      ],
+      "range": "20/60",
+      "weight": 3.0,
+      "cost": "1 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "crossbow-light",
+      "name": "Лёгкий арбалет",
+      "en": "Crossbow, light",
+      "category": "simple",
+      "ranged": true,
+      "damage": "1к8",
+      "dtype": "колющий",
+      "versatile": "",
+      "props": [
+        "two_handed",
+        "loading",
+        "ammunition"
+      ],
+      "range": "80/320",
+      "weight": 5.0,
+      "cost": "25 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "dart",
+      "name": "Дротик",
+      "en": "Dart",
+      "category": "simple",
+      "ranged": true,
+      "damage": "1к4",
+      "dtype": "колющий",
+      "versatile": "",
+      "props": [
+        "finesse",
+        "thrown"
+      ],
+      "range": "20/60",
+      "weight": 0.25,
+      "cost": "5 мм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "shortbow",
+      "name": "Короткий лук",
+      "en": "Shortbow",
+      "category": "simple",
+      "ranged": true,
+      "damage": "1к6",
+      "dtype": "колющий",
+      "versatile": "",
+      "props": [
+        "two_handed",
+        "ammunition"
+      ],
+      "range": "80/320",
+      "weight": 2.0,
+      "cost": "25 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "sling",
+      "name": "Праща",
+      "en": "Sling",
+      "category": "simple",
+      "ranged": true,
+      "damage": "1к4",
+      "dtype": "дробящий",
+      "versatile": "",
+      "props": [
+        "ammunition"
+      ],
+      "range": "30/120",
+      "weight": 0,
+      "cost": "1 см",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "battleaxe",
+      "name": "Боевой топор",
+      "en": "Battleaxe",
+      "category": "martial",
+      "ranged": false,
+      "damage": "1к8",
+      "dtype": "рубящий",
+      "versatile": "1к10",
+      "props": [
+        "versatile"
+      ],
+      "range": "",
+      "weight": 4.0,
+      "cost": "10 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "flail",
+      "name": "Цеп",
+      "en": "Flail",
+      "category": "martial",
+      "ranged": false,
+      "damage": "1к8",
+      "dtype": "дробящий",
+      "versatile": "",
+      "props": [],
+      "range": "",
+      "weight": 2.0,
+      "cost": "10 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "glaive",
+      "name": "Глефа",
+      "en": "Glaive",
+      "category": "martial",
+      "ranged": false,
+      "damage": "1к10",
+      "dtype": "рубящий",
+      "versatile": "",
+      "props": [
+        "two_handed",
+        "reach",
+        "heavy"
+      ],
+      "range": "",
+      "weight": 6.0,
+      "cost": "20 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "greataxe",
+      "name": "Секира",
+      "en": "Greataxe",
+      "category": "martial",
+      "ranged": false,
+      "damage": "1к12",
+      "dtype": "рубящий",
+      "versatile": "",
+      "props": [
+        "two_handed",
+        "heavy"
+      ],
+      "range": "",
+      "weight": 7.0,
+      "cost": "30 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "greatsword",
+      "name": "Двуручный меч",
+      "en": "Greatsword",
+      "category": "martial",
+      "ranged": false,
+      "damage": "2к6",
+      "dtype": "рубящий",
+      "versatile": "",
+      "props": [
+        "two_handed",
+        "heavy"
+      ],
+      "range": "",
+      "weight": 6.0,
+      "cost": "50 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "halberd",
+      "name": "Алебарда",
+      "en": "Halberd",
+      "category": "martial",
+      "ranged": false,
+      "damage": "1к10",
+      "dtype": "рубящий",
+      "versatile": "",
+      "props": [
+        "two_handed",
+        "reach",
+        "heavy"
+      ],
+      "range": "",
+      "weight": 6.0,
+      "cost": "20 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "lance",
+      "name": "Кавалерийское копьё",
+      "en": "Lance",
+      "category": "martial",
+      "ranged": false,
+      "damage": "1к12",
+      "dtype": "колющий",
+      "versatile": "",
+      "props": [
+        "reach",
+        "special"
+      ],
+      "range": "",
+      "weight": 6.0,
+      "cost": "10 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/",
+      "desc": "Вы совершаете с помехой атаки длинным копьём по существам, находящимся в пределах 5 футов от вас. Кроме того, если вы не находитесь верхом, длинное копьё используется двумя руками"
+    },
+    {
+      "id": "longsword",
+      "name": "Длинный меч",
+      "en": "Longsword",
+      "category": "martial",
+      "ranged": false,
+      "damage": "1к8",
+      "dtype": "рубящий",
+      "versatile": "1к10",
+      "props": [
+        "versatile"
+      ],
+      "range": "",
+      "weight": 3.0,
+      "cost": "15 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "maul",
+      "name": "Молот",
+      "en": "Maul",
+      "category": "martial",
+      "ranged": false,
+      "damage": "2к6",
+      "dtype": "дробящий",
+      "versatile": "",
+      "props": [
+        "two_handed",
+        "heavy"
+      ],
+      "range": "",
+      "weight": 10.0,
+      "cost": "10 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "morningstar",
+      "name": "Моргенштерн",
+      "en": "Morningstar",
+      "category": "martial",
+      "ranged": false,
+      "damage": "1к8",
+      "dtype": "колющий",
+      "versatile": "",
+      "props": [],
+      "range": "",
+      "weight": 4.0,
+      "cost": "15 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "pike",
+      "name": "Пика",
+      "en": "Pike",
+      "category": "martial",
+      "ranged": false,
+      "damage": "1к10",
+      "dtype": "колющий",
+      "versatile": "",
+      "props": [
+        "two_handed",
+        "reach",
+        "heavy"
+      ],
+      "range": "",
+      "weight": 18.0,
+      "cost": "5 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "rapier",
+      "name": "Рапира",
+      "en": "Rapier",
+      "category": "martial",
+      "ranged": false,
+      "damage": "1к8",
+      "dtype": "колющий",
+      "versatile": "",
+      "props": [
+        "finesse"
+      ],
+      "range": "",
+      "weight": 2.0,
+      "cost": "25 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "scimitar",
+      "name": "Скимитар",
+      "en": "Scimitar",
+      "category": "martial",
+      "ranged": false,
+      "damage": "1к6",
+      "dtype": "рубящий",
+      "versatile": "",
+      "props": [
+        "light",
+        "finesse"
+      ],
+      "range": "",
+      "weight": 3.0,
+      "cost": "25 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "shortsword",
+      "name": "Короткий меч",
+      "en": "Shortsword",
+      "category": "martial",
+      "ranged": false,
+      "damage": "1к6",
+      "dtype": "колющий",
+      "versatile": "",
+      "props": [
+        "light",
+        "finesse"
+      ],
+      "range": "",
+      "weight": 2.0,
+      "cost": "10 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "trident",
+      "name": "Трезубец",
+      "en": "Trident",
+      "category": "martial",
+      "ranged": false,
+      "damage": "1к6",
+      "dtype": "колющий",
+      "versatile": "1к8",
+      "props": [
+        "thrown",
+        "versatile"
+      ],
+      "range": "20/60",
+      "weight": 4.0,
+      "cost": "5 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "war-pick",
+      "name": "Боевая кирка",
+      "en": "War pick",
+      "category": "martial",
+      "ranged": false,
+      "damage": "1к8",
+      "dtype": "колющий",
+      "versatile": "",
+      "props": [],
+      "range": "",
+      "weight": 2.0,
+      "cost": "5 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "warhammer",
+      "name": "Боевой молот",
+      "en": "Warhammer",
+      "category": "martial",
+      "ranged": false,
+      "damage": "1к8",
+      "dtype": "дробящий",
+      "versatile": "1к10",
+      "props": [
+        "versatile"
+      ],
+      "range": "",
+      "weight": 2.0,
+      "cost": "15 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "whip",
+      "name": "Кнут",
+      "en": "Whip",
+      "category": "martial",
+      "ranged": false,
+      "damage": "1к4",
+      "dtype": "рубящий",
+      "versatile": "",
+      "props": [
+        "finesse",
+        "reach"
+      ],
+      "range": "",
+      "weight": 3.0,
+      "cost": "2 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "blowgun",
+      "name": "Духовая трубка",
+      "en": "Blowgun",
+      "category": "martial",
+      "ranged": true,
+      "damage": "1",
+      "dtype": "колющий",
+      "versatile": "",
+      "props": [
+        "loading",
+        "ammunition"
+      ],
+      "range": "25/100",
+      "weight": 1.0,
+      "cost": "10 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "crossbow-hand",
+      "name": "Ручной арбалет",
+      "en": "Crossbow, hand",
+      "category": "martial",
+      "ranged": true,
+      "damage": "1к6",
+      "dtype": "колющий",
+      "versatile": "",
+      "props": [
+        "light",
+        "loading",
+        "ammunition"
+      ],
+      "range": "30/120",
+      "weight": 3.0,
+      "cost": "75 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "crossbow-heavy",
+      "name": "Тяжёлый арбалет",
+      "en": "Crossbow, heavy",
+      "category": "martial",
+      "ranged": true,
+      "damage": "1к10",
+      "dtype": "колющий",
+      "versatile": "",
+      "props": [
+        "two_handed",
+        "heavy",
+        "loading",
+        "ammunition"
+      ],
+      "range": "100/400",
+      "weight": 18.0,
+      "cost": "50 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "longbow",
+      "name": "Длинный лук",
+      "en": "Longbow",
+      "category": "martial",
+      "ranged": true,
+      "damage": "1к8",
+      "dtype": "колющий",
+      "versatile": "",
+      "props": [
+        "two_handed",
+        "heavy",
+        "ammunition"
+      ],
+      "range": "150/600",
+      "weight": 2.0,
+      "cost": "50 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "net",
+      "name": "Сеть",
+      "en": "Net",
+      "category": "martial",
+      "ranged": true,
+      "damage": "",
+      "dtype": "",
+      "versatile": "",
+      "props": [
+        "thrown",
+        "special"
+      ],
+      "range": "5/15",
+      "weight": 3.0,
+      "cost": "1 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/",
+      "desc": "Существа Большого и меньшего размеров, по которым попала атака сетью, становятся опутанными, пока не высвободятся. Сеть не оказывает эффекта на бесформенных существ и тех, чей размер Огромный или ещё больше. Существо может действием совершить проверку Силы Сл 10, чтобы высвободиться самому или освободить другое существо, находящееся в пределах его досягаемости. Причинение сети 5 рубящего урона (КД 10) тоже освобождает существо, не причиняя ему вреда, оканчивая эффект и уничтожая сеть\nЕсли вы действием, бонусным действием или реакцией совершаете атаку сетью, вы можете совершить только одну атаку, вне зависимости от количества положенных атак."
+    }
+  ],
+  "armor": [
+    {
+      "id": "padded-armor",
+      "name": "Стёганый доспех",
+      "en": "Padded Armor",
+      "category": "light",
+      "ac": 11,
+      "dex": true,
+      "dex_max": null,
+      "str_min": 0,
+      "stealth_dis": true,
+      "weight": 8.0,
+      "cost": "5 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/",
+      "desc": "Стёганый доспех состоит из прошитых слоёв ткани и ватина"
+    },
+    {
+      "id": "leather-armor",
+      "name": "Кожаный доспех",
+      "en": "Leather Armor",
+      "category": "light",
+      "ac": 11,
+      "dex": true,
+      "dex_max": null,
+      "str_min": 0,
+      "stealth_dis": false,
+      "weight": 10.0,
+      "cost": "10 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/",
+      "desc": "Нагрудник и плечи этого доспеха изготовлены из кожи, вываренной в масле. Остальные части доспеха сделаны из более мягких и гибких материалов"
+    },
+    {
+      "id": "studded-leather-armor",
+      "name": "Проклёпанный кожаный доспех",
+      "en": "Studded Leather Armor",
+      "category": "light",
+      "ac": 12,
+      "dex": true,
+      "dex_max": null,
+      "str_min": 0,
+      "stealth_dis": false,
+      "weight": 13.0,
+      "cost": "45 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/",
+      "desc": "Изготовленный из крепкой, но гибкой кожи проклёпанный доспех усилен тесно расположенными шипами или заклёпками"
+    },
+    {
+      "id": "hide-armor",
+      "name": "Шкурный доспех",
+      "en": "Hide Armor",
+      "category": "medium",
+      "ac": 12,
+      "dex": true,
+      "dex_max": 2,
+      "str_min": 0,
+      "stealth_dis": false,
+      "weight": 12.0,
+      "cost": "10 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/",
+      "desc": "Этот грубый доспех состоит из толстых мехов и шкур. Обычно их носят племена варваров, злые гуманоиды и прочие народы, у которых нет инструментов и материалов для создания более качественных доспехов"
+    },
+    {
+      "id": "chain-shirt",
+      "name": "Кольчужная рубаха",
+      "en": "Chain Shirt",
+      "category": "medium",
+      "ac": 13,
+      "dex": true,
+      "dex_max": 2,
+      "str_min": 0,
+      "stealth_dis": false,
+      "weight": 20.0,
+      "cost": "50 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/",
+      "desc": "Сделанная из переплетённых металлических колец кольчужная рубаха носится между слоями одежды или кожи. Этот доспех предоставляет умеренную защиту торса и заглушает звон колец внешним покрытием"
+    },
+    {
+      "id": "scale-mail",
+      "name": "Чешуйчатый доспех",
+      "en": "Scale Mail",
+      "category": "medium",
+      "ac": 14,
+      "dex": true,
+      "dex_max": 2,
+      "str_min": 0,
+      "stealth_dis": true,
+      "weight": 45.0,
+      "cost": "50 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/",
+      "desc": "Этот доспех состоит из кожаных куртки и поножей (а также, возможно, отдельной юбки), покрытых перекрывающимися кусочками металла, похожими на рыбью чешую. В комплект входят рукавицы"
+    },
+    {
+      "id": "breastplate",
+      "name": "Кираса",
+      "en": "Breastplate",
+      "category": "medium",
+      "ac": 14,
+      "dex": true,
+      "dex_max": 2,
+      "str_min": 0,
+      "stealth_dis": false,
+      "weight": 20.0,
+      "cost": "400 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/",
+      "desc": "Этот доспех состоит из подогнанного металлического панциря, носимого с подкладкой из кожи. Несмотря на то, что руки и ноги остаются практически без защиты, этот доспех хорошо защищает жизненно важные органы, оставляя владельцу относительную подвижность"
+    },
+    {
+      "id": "half-plate-armor",
+      "name": "Полулаты",
+      "en": "Half Plate Armor",
+      "category": "medium",
+      "ac": 15,
+      "dex": true,
+      "dex_max": 2,
+      "str_min": 0,
+      "stealth_dis": true,
+      "weight": 40.0,
+      "cost": "750 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/",
+      "desc": "Полулаты состоят из сформированных металлических пластин, покрывающих большую часть тела владельца. В них не входит защита для ног кроме простых поножей, закреплённых кожаными ремнями"
+    },
+    {
+      "id": "ring-mail",
+      "name": "Колечный доспех",
+      "en": "Ring Mail",
+      "category": "heavy",
+      "ac": 14,
+      "dex": false,
+      "dex_max": null,
+      "str_min": 0,
+      "stealth_dis": true,
+      "weight": 40.0,
+      "cost": "30 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/",
+      "desc": "Это кожаный доспех с нашитыми на него толстыми кольцами. Эти кольца усиливают доспех от ударов мечей и топоров. Колечный доспех хуже кольчуги, и обычно его носят только те, кто не могут позволить себе доспех получше"
+    },
+    {
+      "id": "chain-mail",
+      "name": "Кольчуга",
+      "en": "Chain Mail",
+      "category": "heavy",
+      "ac": 16,
+      "dex": false,
+      "dex_max": null,
+      "str_min": 13,
+      "stealth_dis": true,
+      "weight": 55.0,
+      "cost": "75 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/",
+      "desc": "Изготовленная из переплетающихся металлических колец кольчуга включает также слой стёганой ткани, надеваемой под низ, дабы предотвратить натирание и смягчать удары. В комплект входят рукавицы"
+    },
+    {
+      "id": "splint-armor",
+      "name": "Наборный доспех",
+      "en": "Splint Armor",
+      "category": "heavy",
+      "ac": 17,
+      "dex": false,
+      "dex_max": null,
+      "str_min": 15,
+      "stealth_dis": true,
+      "weight": 60.0,
+      "cost": "200 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/",
+      "desc": "Этот доспех состоит из узких вертикальных металлических пластин, приклёпанных к кожаной подложке, носимой поверх слоя ватина. Соединения защищаются кольчужным полотном"
+    },
+    {
+      "id": "plate-armor",
+      "name": "Латы",
+      "en": "Plate Armor",
+      "category": "heavy",
+      "ac": 18,
+      "dex": false,
+      "dex_max": null,
+      "str_min": 15,
+      "stealth_dis": true,
+      "weight": 65.0,
+      "cost": "1500 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/",
+      "desc": "Латы состоят из сформированных металлических пластин, покрывающих всё тело. В комплект лат входят рукавицы, тяжёлые кожаные сапоги, шлем с забралом, и толстый слой ватина. Ремешки и пряжки распределяют вес по всему телу"
+    },
+    {
+      "id": "shield",
+      "name": "Щит",
+      "en": "Shield",
+      "category": "shield",
+      "ac": 2,
+      "dex": false,
+      "dex_max": null,
+      "str_min": 0,
+      "stealth_dis": false,
+      "weight": 6.0,
+      "cost": "10 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    }
+  ],
+  "gear": [
+    {
+      "id": "potion-healing",
+      "name": "Зелье лечения",
+      "kind": "consumable",
+      "effect": "2к4+2 лечения",
+      "action": "action",
+      "weight": 0.5,
+      "magic": true,
+      "cost": "50 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/",
+      "desc": "Существо, выпившее магическую красную жидкость из этого флакона, восстанавливает 2к4 + 2 хита. Зелье выпивается или заливается в рот другому действием"
+    },
+    {
+      "id": "potion-greater-healing",
+      "name": "Зелье большого лечения",
+      "kind": "consumable",
+      "effect": "4к4+4 лечения",
+      "action": "action",
+      "weight": 0.5,
+      "magic": true,
+      "source_url": "https://5e14.dnd.su/items/61-potion_of_healing/"
+    },
+    {
+      "id": "potion-superior-healing",
+      "name": "Зелье отличного лечения",
+      "kind": "consumable",
+      "effect": "8к4+8 лечения",
+      "action": "action",
+      "weight": 0.5,
+      "magic": true,
+      "source_url": "https://5e14.dnd.su/items/61-potion_of_healing/"
+    },
+    {
+      "id": "potion-supreme-healing",
+      "name": "Зелье превосходного лечения",
+      "kind": "consumable",
+      "effect": "10к4+20 лечения",
+      "action": "action",
+      "weight": 0.5,
+      "magic": true,
+      "source_url": "https://5e14.dnd.su/items/61-potion_of_healing/"
+    },
+    {
+      "id": "potion-animal-friendship",
+      "name": "Зелье дружбы с животными",
+      "en": "Potion of Animal Friendship",
+      "kind": "consumable",
+      "effect": "«дружба с животными» (Сл 13) на 1 час",
+      "action": "action",
+      "weight": 0.5,
+      "magic": true,
+      "rarity": "необычный",
+      "desc": "Выпив это зелье, вы в течение 1 часа можете неограниченно накладывать заклинание «дружба с животными» (Сл спасброска 13). Если взболтать эту мутную жидкость, в ней показываются частички: рыбья чешуйка, язычок колибри, кошачий коготь или беличий волосок."
+    },
+    {
+      "id": "potion-clairvoyance",
+      "name": "Зелье ясновидения",
+      "en": "Potion of Clairvoyance",
+      "kind": "consumable",
+      "effect": "эффект заклинания «подсматривание»",
+      "action": "action",
+      "weight": 0.5,
+      "magic": true,
+      "rarity": "редкий",
+      "desc": "Выпив это зелье, вы получаете эффект заклинания «подсматривание». В желтоватой жидкости плавает глазное яблоко, которое исчезает, когда зелье открывают."
+    },
+    {
+      "id": "potion-climbing",
+      "name": "Зелье лазания",
+      "en": "Potion of Climbing",
+      "kind": "consumable",
+      "effect": "скорость лазания на 1 час",
+      "action": "action",
+      "weight": 0.5,
+      "magic": true,
+      "rarity": "обычный",
+      "desc": "Выпив это зелье, вы на 1 час получаете скорость лазания, равную вашей скорости ходьбы. Всё это время вы совершаете с преимуществом проверки Силы (Атлетика), чтобы лазать. Зелье разделено на коричневый, серебристый и серый слои, похожие на пласты камня; встряхивание не смешивает цвета."
+    },
+    {
+      "id": "potion-diminution",
+      "name": "Зелье уменьшения",
+      "en": "Potion of Diminution",
+      "kind": "consumable",
+      "effect": "уменьшение на 1к4 часа",
+      "action": "action",
+      "weight": 0.5,
+      "magic": true,
+      "rarity": "редкий",
+      "desc": "Выпив это зелье, вы на 1к4 часа получаете эффект «уменьшение» заклинания «увеличение/уменьшение» (концентрация не нужна). Красная капля в прозрачной жидкости непрерывно сжимается в крошечную бусину и снова расплывается, окрашивая жидкость вокруг; встряхивание этого не прерывает."
+    },
+    {
+      "id": "potion-flying",
+      "name": "Зелье полёта",
+      "en": "Potion of Flying",
+      "kind": "consumable",
+      "effect": "скорость полёта на 1 час",
+      "action": "action",
+      "weight": 0.5,
+      "magic": true,
+      "rarity": "очень редкий",
+      "desc": "Выпив это зелье, вы на 1 час получаете скорость полёта, равную вашей скорости ходьбы, и можете парить. Если, когда действие зелья заканчивается, вы в воздухе и вас ничто больше не держит, вы падаете. Прозрачная жидкость держится у верха сосуда, в ней дрейфуют мутные белые примеси."
+    },
+    {
+      "id": "potion-gaseous-form",
+      "name": "Зелье газообразной формы",
+      "en": "Potion of Gaseous Form",
+      "kind": "consumable",
+      "effect": "«газообразная форма» на 1 час",
+      "action": "action",
+      "weight": 0.5,
+      "magic": true,
+      "rarity": "редкий",
+      "desc": "Выпив это зелье, вы получаете эффект заклинания «газообразная форма» на 1 час (концентрация не нужна) или пока не окончите его бонусным действием. Кажется, что в сосуде туман, который движется и льётся, как вода."
+    },
+    {
+      "id": "potion-giant-strength-hill",
+      "name": "Зелье силы холмового великана",
+      "en": "Potion of Hill Giant Strength",
+      "kind": "consumable",
+      "effect": "Сила 21 на 1 час",
+      "action": "action",
+      "weight": 0.5,
+      "magic": true,
+      "rarity": "необычный",
+      "desc": "Выпив это зелье, вы на 1 час получаете значение Силы 21. Если ваша Сила и так не меньше 21, зелье на вас не действует. В прозрачной жидкости плавает обрезок ногтя холмового великана."
+    },
+    {
+      "id": "potion-giant-strength-frost",
+      "name": "Зелье силы ледяного великана",
+      "en": "Potion of Frost Giant Strength",
+      "kind": "consumable",
+      "effect": "Сила 23 на 1 час",
+      "action": "action",
+      "weight": 0.5,
+      "magic": true,
+      "rarity": "редкий",
+      "desc": "Выпив это зелье, вы на 1 час получаете значение Силы 23. Если ваша Сила и так не меньше 23, зелье на вас не действует. В прозрачной жидкости плавает обрезок ногтя ледяного великана."
+    },
+    {
+      "id": "potion-giant-strength-stone",
+      "name": "Зелье силы каменного великана",
+      "en": "Potion of Stone Giant Strength",
+      "kind": "consumable",
+      "effect": "Сила 23 на 1 час",
+      "action": "action",
+      "weight": 0.5,
+      "magic": true,
+      "rarity": "редкий",
+      "desc": "Выпив это зелье, вы на 1 час получаете значение Силы 23. Если ваша Сила и так не меньше 23, зелье на вас не действует. В прозрачной жидкости плавает обрезок ногтя каменного великана."
+    },
+    {
+      "id": "potion-giant-strength-fire",
+      "name": "Зелье силы огненного великана",
+      "en": "Potion of Fire Giant Strength",
+      "kind": "consumable",
+      "effect": "Сила 25 на 1 час",
+      "action": "action",
+      "weight": 0.5,
+      "magic": true,
+      "rarity": "редкий",
+      "desc": "Выпив это зелье, вы на 1 час получаете значение Силы 25. Если ваша Сила и так не меньше 25, зелье на вас не действует. В прозрачной жидкости плавает обрезок ногтя огненного великана."
+    },
+    {
+      "id": "potion-giant-strength-cloud",
+      "name": "Зелье силы облачного великана",
+      "en": "Potion of Cloud Giant Strength",
+      "kind": "consumable",
+      "effect": "Сила 27 на 1 час",
+      "action": "action",
+      "weight": 0.5,
+      "magic": true,
+      "rarity": "очень редкий",
+      "desc": "Выпив это зелье, вы на 1 час получаете значение Силы 27. Если ваша Сила и так не меньше 27, зелье на вас не действует. В прозрачной жидкости плавает обрезок ногтя облачного великана."
+    },
+    {
+      "id": "potion-giant-strength-storm",
+      "name": "Зелье силы штормового великана",
+      "en": "Potion of Storm Giant Strength",
+      "kind": "consumable",
+      "effect": "Сила 29 на 1 час",
+      "action": "action",
+      "weight": 0.5,
+      "magic": true,
+      "rarity": "легендарный",
+      "desc": "Выпив это зелье, вы на 1 час получаете значение Силы 29. Если ваша Сила и так не меньше 29, зелье на вас не действует. В прозрачной жидкости плавает обрезок ногтя штормового великана."
+    },
+    {
+      "id": "potion-growth",
+      "name": "Зелье роста",
+      "en": "Potion of Growth",
+      "kind": "consumable",
+      "effect": "увеличение на 1к4 часа",
+      "action": "action",
+      "weight": 0.5,
+      "magic": true,
+      "rarity": "необычный",
+      "desc": "Выпив это зелье, вы на 1к4 часа получаете эффект «увеличение» заклинания «увеличение/уменьшение» (концентрация не нужна). Красная капля в прозрачной жидкости непрерывно расплывается из крошечной бусины, окрашивая жидкость вокруг, и снова сжимается; встряхивание этого не прерывает."
+    },
+    {
+      "id": "potion-heroism",
+      "name": "Зелье героизма",
+      "en": "Potion of Heroism",
+      "kind": "consumable",
+      "effect": "10 временных хитов и «благословение» на 1 час",
+      "action": "action",
+      "weight": 0.5,
+      "magic": true,
+      "rarity": "редкий",
+      "desc": "Выпив это зелье, вы получаете 10 временных хитов на 1 час. На то же время на вас действует заклинание «благословение» (концентрация не нужна). Синее зелье бурлит и парит, будто кипит."
+    },
+    {
+      "id": "potion-invisibility",
+      "name": "Зелье невидимости",
+      "en": "Potion of Invisibility",
+      "kind": "consumable",
+      "effect": "невидимость на 1 час",
+      "action": "action",
+      "weight": 0.5,
+      "magic": true,
+      "rarity": "очень редкий",
+      "desc": "Сосуд этого зелья выглядит пустым, но на ощупь в нём есть жидкость. Выпив его, вы становитесь невидимым на 1 час. Всё, что вы носите и несёте, невидимо вместе с вами. Эффект заканчивается раньше, если вы атакуете или накладываете заклинание."
+    },
+    {
+      "id": "potion-mind-reading",
+      "name": "Зелье чтения мыслей",
+      "en": "Potion of Mind Reading",
+      "kind": "consumable",
+      "effect": "«обнаружение мыслей» (Сл 13)",
+      "action": "action",
+      "weight": 0.5,
+      "magic": true,
+      "rarity": "редкий",
+      "desc": "Выпив это зелье, вы получаете эффект заклинания «обнаружение мыслей» (Сл спасброска 13). В густой фиолетовой жидкости плавает розовое облачко в форме яйца."
+    },
+    {
+      "id": "potion-poison",
+      "name": "Зелье яда",
+      "en": "Potion of Poison",
+      "kind": "consumable",
+      "effect": "3к6 урона ядом, спасбросок Телосложения Сл 13",
+      "action": "action",
+      "weight": 0.5,
+      "magic": true,
+      "rarity": "необычный",
+      "desc": "Это варево выглядит, пахнет и на вкус как зелье лечения или другое полезное зелье. На самом деле это яд, скрытый магией иллюзии; заклинание «опознание» раскрывает его истинную природу. Выпив его, вы получаете 3к6 урона ядом и должны преуспеть в спасброске Телосложения со Сл 13, иначе станете отравленным. Пока вы так отравлены, в начале каждого своего хода вы получаете 3к6 урона ядом. В конце каждого своего хода вы можете повторить спасбросок; при успехе урон ядом в следующие ходы уменьшается на 1к6. Отравление заканчивается, когда урон уменьшается до 0."
+    },
+    {
+      "id": "potion-resistance-acid",
+      "name": "Зелье сопротивления кислоте",
+      "en": "Potion of Acid Resistance",
+      "kind": "consumable",
+      "effect": "сопротивление урону кислотой на 1 час",
+      "action": "action",
+      "weight": 0.5,
+      "magic": true,
+      "rarity": "необычный",
+      "desc": "Выпив это зелье, вы на 1 час получаете сопротивление урону кислотой. Вид урона, к которому даёт сопротивление найденное зелье сопротивления, выбирает Мастер или определяет случайно."
+    },
+    {
+      "id": "potion-resistance-cold",
+      "name": "Зелье сопротивления холоду",
+      "en": "Potion of Cold Resistance",
+      "kind": "consumable",
+      "effect": "сопротивление урону холодом на 1 час",
+      "action": "action",
+      "weight": 0.5,
+      "magic": true,
+      "rarity": "необычный",
+      "desc": "Выпив это зелье, вы на 1 час получаете сопротивление урону холодом. Вид урона, к которому даёт сопротивление найденное зелье сопротивления, выбирает Мастер или определяет случайно."
+    },
+    {
+      "id": "potion-resistance-fire",
+      "name": "Зелье сопротивления огню",
+      "en": "Potion of Fire Resistance",
+      "kind": "consumable",
+      "effect": "сопротивление урону огнём на 1 час",
+      "action": "action",
+      "weight": 0.5,
+      "magic": true,
+      "rarity": "необычный",
+      "desc": "Выпив это зелье, вы на 1 час получаете сопротивление урону огнём. Вид урона, к которому даёт сопротивление найденное зелье сопротивления, выбирает Мастер или определяет случайно."
+    },
+    {
+      "id": "potion-resistance-force",
+      "name": "Зелье сопротивления силовому полю",
+      "en": "Potion of Force Resistance",
+      "kind": "consumable",
+      "effect": "сопротивление урону силовым полем на 1 час",
+      "action": "action",
+      "weight": 0.5,
+      "magic": true,
+      "rarity": "необычный",
+      "desc": "Выпив это зелье, вы на 1 час получаете сопротивление урону силовым полем. Вид урона, к которому даёт сопротивление найденное зелье сопротивления, выбирает Мастер или определяет случайно."
+    },
+    {
+      "id": "potion-resistance-lightning",
+      "name": "Зелье сопротивления электричеству",
+      "en": "Potion of Lightning Resistance",
+      "kind": "consumable",
+      "effect": "сопротивление урону электричеством на 1 час",
+      "action": "action",
+      "weight": 0.5,
+      "magic": true,
+      "rarity": "необычный",
+      "desc": "Выпив это зелье, вы на 1 час получаете сопротивление урону электричеством. Вид урона, к которому даёт сопротивление найденное зелье сопротивления, выбирает Мастер или определяет случайно."
+    },
+    {
+      "id": "potion-resistance-necrotic",
+      "name": "Зелье сопротивления некротической энергии",
+      "en": "Potion of Necrotic Resistance",
+      "kind": "consumable",
+      "effect": "сопротивление урону некротической энергией на 1 час",
+      "action": "action",
+      "weight": 0.5,
+      "magic": true,
+      "rarity": "необычный",
+      "desc": "Выпив это зелье, вы на 1 час получаете сопротивление урону некротической энергией. Вид урона, к которому даёт сопротивление найденное зелье сопротивления, выбирает Мастер или определяет случайно."
+    },
+    {
+      "id": "potion-resistance-poison",
+      "name": "Зелье сопротивления яду",
+      "en": "Potion of Poison Resistance",
+      "kind": "consumable",
+      "effect": "сопротивление урону ядом на 1 час",
+      "action": "action",
+      "weight": 0.5,
+      "magic": true,
+      "rarity": "необычный",
+      "desc": "Выпив это зелье, вы на 1 час получаете сопротивление урону ядом. Вид урона, к которому даёт сопротивление найденное зелье сопротивления, выбирает Мастер или определяет случайно."
+    },
+    {
+      "id": "potion-resistance-psychic",
+      "name": "Зелье сопротивления психической энергии",
+      "en": "Potion of Psychic Resistance",
+      "kind": "consumable",
+      "effect": "сопротивление урону психической энергией на 1 час",
+      "action": "action",
+      "weight": 0.5,
+      "magic": true,
+      "rarity": "необычный",
+      "desc": "Выпив это зелье, вы на 1 час получаете сопротивление урону психической энергией. Вид урона, к которому даёт сопротивление найденное зелье сопротивления, выбирает Мастер или определяет случайно."
+    },
+    {
+      "id": "potion-resistance-radiant",
+      "name": "Зелье сопротивления излучению",
+      "en": "Potion of Radiant Resistance",
+      "kind": "consumable",
+      "effect": "сопротивление урону излучением на 1 час",
+      "action": "action",
+      "weight": 0.5,
+      "magic": true,
+      "rarity": "необычный",
+      "desc": "Выпив это зелье, вы на 1 час получаете сопротивление урону излучением. Вид урона, к которому даёт сопротивление найденное зелье сопротивления, выбирает Мастер или определяет случайно."
+    },
+    {
+      "id": "potion-resistance-thunder",
+      "name": "Зелье сопротивления звуку",
+      "en": "Potion of Thunder Resistance",
+      "kind": "consumable",
+      "effect": "сопротивление урону звуком на 1 час",
+      "action": "action",
+      "weight": 0.5,
+      "magic": true,
+      "rarity": "необычный",
+      "desc": "Выпив это зелье, вы на 1 час получаете сопротивление урону звуком. Вид урона, к которому даёт сопротивление найденное зелье сопротивления, выбирает Мастер или определяет случайно."
+    },
+    {
+      "id": "potion-speed",
+      "name": "Зелье скорости",
+      "en": "Potion of Speed",
+      "kind": "consumable",
+      "effect": "«ускорение» на 1 минуту",
+      "action": "action",
+      "weight": 0.5,
+      "magic": true,
+      "rarity": "очень редкий",
+      "desc": "Выпив это зелье, вы получаете эффект заклинания «ускорение» на 1 минуту (концентрация не нужна). Жёлтая жидкость зелья пронизана чёрными прожилками и сама собой закручивается."
+    },
+    {
+      "id": "potion-water-breathing",
+      "name": "Зелье подводного дыхания",
+      "en": "Potion of Water Breathing",
+      "kind": "consumable",
+      "effect": "дыхание под водой на 1 час",
+      "action": "action",
+      "weight": 0.5,
+      "magic": true,
+      "rarity": "необычный",
+      "desc": "Выпив это зелье, вы можете дышать под водой в течение 1 часа. Мутная зелёная жидкость пахнет морем, в ней плавает пузырь, похожий на медузу."
+    },
+    {
+      "id": "philter-of-love",
+      "name": "Приворотное зелье",
+      "en": "Philter of Love",
+      "kind": "consumable",
+      "effect": "очарование первым увиденным существом на 1 час",
+      "action": "action",
+      "weight": 0.5,
+      "magic": true,
+      "rarity": "необычный",
+      "desc": "Первое существо, которое вы увидите в течение 10 минут после того, как выпьете это зелье, очаровывает вас на 1 час. Если это существо такого вида и пола, которые вас обычно привлекают, то, пока вы очарованы, вы считаете его своей истинной любовью. В розоватой шипучей жидкости есть один незаметный пузырёк в форме сердца."
+    },
+    {
+      "id": "oil-of-etherealness",
+      "name": "Масло эфирности",
+      "en": "Oil of Etherealness",
+      "kind": "consumable",
+      "effect": "«эфирность» на 1 час",
+      "weight": 0.5,
+      "magic": true,
+      "rarity": "редкий",
+      "desc": "Капли этого мутного серого масла выступают на стенках сосуда и быстро испаряются. Маслом можно покрыть существо Среднего или меньшего размера вместе со снаряжением, которое оно носит и несёт (за каждую категорию размера больше Средней нужен ещё один флакон). Нанесение масла занимает 10 минут. После этого существо получает эффект заклинания «эфирность» на 1 час."
+    },
+    {
+      "id": "oil-of-sharpness",
+      "name": "Масло остроты",
+      "en": "Oil of Sharpness",
+      "kind": "consumable",
+      "effect": "+3 к атаке и урону оружием на 1 час",
+      "weight": 0.5,
+      "magic": true,
+      "rarity": "очень редкий",
+      "desc": "Прозрачное студенистое масло искрится крошечными тончайшими серебряными осколками. Им можно покрыть одно рубящее или колющее оружие или до 5 рубящих или колющих боеприпасов. Нанесение масла занимает 1 минуту. В течение 1 часа покрытый предмет магический и даёт бонус +3 к броскам атаки и урона."
+    },
+    {
+      "id": "oil-of-slipperiness",
+      "name": "Масло скольжения",
+      "en": "Oil of Slipperiness",
+      "kind": "consumable",
+      "effect": "«свобода перемещения» на 8 часов",
+      "weight": 0.5,
+      "magic": true,
+      "rarity": "необычный",
+      "desc": "Липкая чёрная мазь густа и тяжела в сосуде, но быстро течёт, если её лить. Маслом можно покрыть существо Среднего или меньшего размера вместе со снаряжением, которое оно носит и несёт (за каждую категорию размера больше Средней нужен ещё один флакон). Нанесение масла занимает 10 минут. После этого существо получает эффект заклинания «свобода перемещения» на 8 часов. Масло можно и вылить действием на землю: оно покрывает квадрат со стороной 10 футов и на 8 часов создаёт там эффект заклинания «скольжение»."
+    },
+    {
+      "id": "spell-scroll-0",
+      "name": "Свиток заклинания (заговор)",
+      "en": "Spell Scroll (Cantrip)",
+      "kind": "consumable",
+      "effect": "заговор: Сл 13, атака +5",
+      "magic": true,
+      "rarity": "обычный",
+      "desc": "На свитке тайным шифром записан один заговор. Если этот заговор есть в списке заклинаний вашего класса, вы можете прочитать свиток и наложить его без материальных компонентов; иначе свиток непонятен. Заговор со свитка накладывается за обычное для него время. После этого слова на свитке блекнут, а сам он рассыпается в пыль. Если накладывание прервано, свиток не теряется. Сл спасброска от заговора со свитка — 13, бонус атаки заклинанием — +5."
+    },
+    {
+      "id": "spell-scroll-1",
+      "name": "Свиток заклинания (1 круг)",
+      "en": "Spell Scroll (1st)",
+      "kind": "consumable",
+      "effect": "заклинание 1 круга: Сл 13, атака +5",
+      "magic": true,
+      "rarity": "обычный",
+      "desc": "На свитке тайным шифром записано одно заклинание 1 круга. Если это заклинание есть в списке заклинаний вашего класса, вы можете прочитать свиток и наложить его без материальных компонентов; иначе свиток непонятен. Заклинание со свитка накладывается за обычное для него время. После этого слова на свитке блекнут, а сам он рассыпается в пыль. Если накладывание прервано, свиток не теряется. Если заклинание есть в списке вашего класса, но его круг выше тех, что вы обычно можете накладывать, совершите проверку базовой характеристики заклинаний со Сл 11; при провале заклинание исчезает со свитка без какого-либо эффекта. Сл спасброска от заклинания со свитка — 13, бонус атаки заклинанием — +5. Заклинание волшебника со свитка можно переписать в книгу заклинаний: нужна проверка Интеллекта (Магия) со Сл 11. При успехе заклинание переписано; и при успехе, и при провале свиток уничтожается."
+    },
+    {
+      "id": "spell-scroll-2",
+      "name": "Свиток заклинания (2 круг)",
+      "en": "Spell Scroll (2nd)",
+      "kind": "consumable",
+      "effect": "заклинание 2 круга: Сл 13, атака +5",
+      "magic": true,
+      "rarity": "необычный",
+      "desc": "На свитке тайным шифром записано одно заклинание 2 круга. Если это заклинание есть в списке заклинаний вашего класса, вы можете прочитать свиток и наложить его без материальных компонентов; иначе свиток непонятен. Заклинание со свитка накладывается за обычное для него время. После этого слова на свитке блекнут, а сам он рассыпается в пыль. Если накладывание прервано, свиток не теряется. Если заклинание есть в списке вашего класса, но его круг выше тех, что вы обычно можете накладывать, совершите проверку базовой характеристики заклинаний со Сл 12; при провале заклинание исчезает со свитка без какого-либо эффекта. Сл спасброска от заклинания со свитка — 13, бонус атаки заклинанием — +5. Заклинание волшебника со свитка можно переписать в книгу заклинаний: нужна проверка Интеллекта (Магия) со Сл 12. При успехе заклинание переписано; и при успехе, и при провале свиток уничтожается."
+    },
+    {
+      "id": "spell-scroll-3",
+      "name": "Свиток заклинания (3 круг)",
+      "en": "Spell Scroll (3rd)",
+      "kind": "consumable",
+      "effect": "заклинание 3 круга: Сл 15, атака +7",
+      "magic": true,
+      "rarity": "необычный",
+      "desc": "На свитке тайным шифром записано одно заклинание 3 круга. Если это заклинание есть в списке заклинаний вашего класса, вы можете прочитать свиток и наложить его без материальных компонентов; иначе свиток непонятен. Заклинание со свитка накладывается за обычное для него время. После этого слова на свитке блекнут, а сам он рассыпается в пыль. Если накладывание прервано, свиток не теряется. Если заклинание есть в списке вашего класса, но его круг выше тех, что вы обычно можете накладывать, совершите проверку базовой характеристики заклинаний со Сл 13; при провале заклинание исчезает со свитка без какого-либо эффекта. Сл спасброска от заклинания со свитка — 15, бонус атаки заклинанием — +7. Заклинание волшебника со свитка можно переписать в книгу заклинаний: нужна проверка Интеллекта (Магия) со Сл 13. При успехе заклинание переписано; и при успехе, и при провале свиток уничтожается."
+    },
+    {
+      "id": "spell-scroll-4",
+      "name": "Свиток заклинания (4 круг)",
+      "en": "Spell Scroll (4th)",
+      "kind": "consumable",
+      "effect": "заклинание 4 круга: Сл 15, атака +7",
+      "magic": true,
+      "rarity": "редкий",
+      "desc": "На свитке тайным шифром записано одно заклинание 4 круга. Если это заклинание есть в списке заклинаний вашего класса, вы можете прочитать свиток и наложить его без материальных компонентов; иначе свиток непонятен. Заклинание со свитка накладывается за обычное для него время. После этого слова на свитке блекнут, а сам он рассыпается в пыль. Если накладывание прервано, свиток не теряется. Если заклинание есть в списке вашего класса, но его круг выше тех, что вы обычно можете накладывать, совершите проверку базовой характеристики заклинаний со Сл 14; при провале заклинание исчезает со свитка без какого-либо эффекта. Сл спасброска от заклинания со свитка — 15, бонус атаки заклинанием — +7. Заклинание волшебника со свитка можно переписать в книгу заклинаний: нужна проверка Интеллекта (Магия) со Сл 14. При успехе заклинание переписано; и при успехе, и при провале свиток уничтожается."
+    },
+    {
+      "id": "spell-scroll-5",
+      "name": "Свиток заклинания (5 круг)",
+      "en": "Spell Scroll (5th)",
+      "kind": "consumable",
+      "effect": "заклинание 5 круга: Сл 17, атака +9",
+      "magic": true,
+      "rarity": "редкий",
+      "desc": "На свитке тайным шифром записано одно заклинание 5 круга. Если это заклинание есть в списке заклинаний вашего класса, вы можете прочитать свиток и наложить его без материальных компонентов; иначе свиток непонятен. Заклинание со свитка накладывается за обычное для него время. После этого слова на свитке блекнут, а сам он рассыпается в пыль. Если накладывание прервано, свиток не теряется. Если заклинание есть в списке вашего класса, но его круг выше тех, что вы обычно можете накладывать, совершите проверку базовой характеристики заклинаний со Сл 15; при провале заклинание исчезает со свитка без какого-либо эффекта. Сл спасброска от заклинания со свитка — 17, бонус атаки заклинанием — +9. Заклинание волшебника со свитка можно переписать в книгу заклинаний: нужна проверка Интеллекта (Магия) со Сл 15. При успехе заклинание переписано; и при успехе, и при провале свиток уничтожается."
+    },
+    {
+      "id": "spell-scroll-6",
+      "name": "Свиток заклинания (6 круг)",
+      "en": "Spell Scroll (6th)",
+      "kind": "consumable",
+      "effect": "заклинание 6 круга: Сл 17, атака +9",
+      "magic": true,
+      "rarity": "очень редкий",
+      "desc": "На свитке тайным шифром записано одно заклинание 6 круга. Если это заклинание есть в списке заклинаний вашего класса, вы можете прочитать свиток и наложить его без материальных компонентов; иначе свиток непонятен. Заклинание со свитка накладывается за обычное для него время. После этого слова на свитке блекнут, а сам он рассыпается в пыль. Если накладывание прервано, свиток не теряется. Если заклинание есть в списке вашего класса, но его круг выше тех, что вы обычно можете накладывать, совершите проверку базовой характеристики заклинаний со Сл 16; при провале заклинание исчезает со свитка без какого-либо эффекта. Сл спасброска от заклинания со свитка — 17, бонус атаки заклинанием — +9. Заклинание волшебника со свитка можно переписать в книгу заклинаний: нужна проверка Интеллекта (Магия) со Сл 16. При успехе заклинание переписано; и при успехе, и при провале свиток уничтожается."
+    },
+    {
+      "id": "spell-scroll-7",
+      "name": "Свиток заклинания (7 круг)",
+      "en": "Spell Scroll (7th)",
+      "kind": "consumable",
+      "effect": "заклинание 7 круга: Сл 18, атака +10",
+      "magic": true,
+      "rarity": "очень редкий",
+      "desc": "На свитке тайным шифром записано одно заклинание 7 круга. Если это заклинание есть в списке заклинаний вашего класса, вы можете прочитать свиток и наложить его без материальных компонентов; иначе свиток непонятен. Заклинание со свитка накладывается за обычное для него время. После этого слова на свитке блекнут, а сам он рассыпается в пыль. Если накладывание прервано, свиток не теряется. Если заклинание есть в списке вашего класса, но его круг выше тех, что вы обычно можете накладывать, совершите проверку базовой характеристики заклинаний со Сл 17; при провале заклинание исчезает со свитка без какого-либо эффекта. Сл спасброска от заклинания со свитка — 18, бонус атаки заклинанием — +10. Заклинание волшебника со свитка можно переписать в книгу заклинаний: нужна проверка Интеллекта (Магия) со Сл 17. При успехе заклинание переписано; и при успехе, и при провале свиток уничтожается."
+    },
+    {
+      "id": "spell-scroll-8",
+      "name": "Свиток заклинания (8 круг)",
+      "en": "Spell Scroll (8th)",
+      "kind": "consumable",
+      "effect": "заклинание 8 круга: Сл 18, атака +10",
+      "magic": true,
+      "rarity": "очень редкий",
+      "desc": "На свитке тайным шифром записано одно заклинание 8 круга. Если это заклинание есть в списке заклинаний вашего класса, вы можете прочитать свиток и наложить его без материальных компонентов; иначе свиток непонятен. Заклинание со свитка накладывается за обычное для него время. После этого слова на свитке блекнут, а сам он рассыпается в пыль. Если накладывание прервано, свиток не теряется. Если заклинание есть в списке вашего класса, но его круг выше тех, что вы обычно можете накладывать, совершите проверку базовой характеристики заклинаний со Сл 18; при провале заклинание исчезает со свитка без какого-либо эффекта. Сл спасброска от заклинания со свитка — 18, бонус атаки заклинанием — +10. Заклинание волшебника со свитка можно переписать в книгу заклинаний: нужна проверка Интеллекта (Магия) со Сл 18. При успехе заклинание переписано; и при успехе, и при провале свиток уничтожается."
+    },
+    {
+      "id": "spell-scroll-9",
+      "name": "Свиток заклинания (9 круг)",
+      "en": "Spell Scroll (9th)",
+      "kind": "consumable",
+      "effect": "заклинание 9 круга: Сл 19, атака +11",
+      "magic": true,
+      "rarity": "легендарный",
+      "desc": "На свитке тайным шифром записано одно заклинание 9 круга. Если это заклинание есть в списке заклинаний вашего класса, вы можете прочитать свиток и наложить его без материальных компонентов; иначе свиток непонятен. Заклинание со свитка накладывается за обычное для него время. После этого слова на свитке блекнут, а сам он рассыпается в пыль. Если накладывание прервано, свиток не теряется. Если заклинание есть в списке вашего класса, но его круг выше тех, что вы обычно можете накладывать, совершите проверку базовой характеристики заклинаний со Сл 19; при провале заклинание исчезает со свитка без какого-либо эффекта. Сл спасброска от заклинания со свитка — 19, бонус атаки заклинанием — +11. Заклинание волшебника со свитка можно переписать в книгу заклинаний: нужна проверка Интеллекта (Магия) со Сл 19. При успехе заклинание переписано; и при успехе, и при провале свиток уничтожается."
+    },
+    {
+      "id": "wand-of-binding",
+      "name": "Палочка оков",
+      "en": "Wand of Binding",
+      "kind": "magic",
+      "effect": "7 зарядов: «удержание чудовища» (5), «удержание личности» (2), Сл 17",
+      "action": "action",
+      "magic": true,
+      "rarity": "редкий",
+      "attune": "заклинателем",
+      "charges": 7,
+      "recharge": "1к6+1",
+      "charge_risk": "на «1» палочка рассыпается в пепел и уничтожается",
+      "desc": "У этой палочки 7 зарядов. Держа её, вы можете действием потратить часть зарядов, чтобы наложить одно из заклинаний (Сл спасброска 17): «удержание чудовища» (5 зарядов) или «удержание личности» (2 заряда). Кроме того, держа палочку, вы можете реакцией потратить 1 заряд и совершить с преимуществом спасбросок, чтобы не стать парализованным или опутанным, или потратить 1 заряд и совершить с преимуществом любую проверку, чтобы освободиться от захвата. Палочка восстанавливает 1к6 + 1 потраченный заряд ежедневно на рассвете. Если вы тратите последний заряд, бросьте к20: при «1» палочка рассыпается в пепел и уничтожается."
+    },
+    {
+      "id": "wand-of-enemy-detection",
+      "name": "Палочка обнаружения врагов",
+      "en": "Wand of Enemy Detection",
+      "kind": "magic",
+      "effect": "7 зарядов: направление на ближайшего врага",
+      "action": "action",
+      "magic": true,
+      "rarity": "редкий",
+      "attune": true,
+      "charges": 7,
+      "recharge": "1к6+1",
+      "charge_risk": "на «1» палочка рассыпается в пепел и уничтожается",
+      "desc": "У этой палочки 7 зарядов. Держа её, вы можете действием потратить 1 заряд и произнести командное слово. Следующую минуту вы знаете направление на ближайшее враждебное вам существо в пределах 60 футов, но не расстояние до него. Палочка чувствует враждебных существ, даже если они на Эфирном плане, невидимы, замаскированы или спрятались, а также тех, кто на виду. Эффект заканчивается, если вы перестаёте держать палочку. Палочка восстанавливает 1к6 + 1 потраченный заряд ежедневно на рассвете. Если вы тратите последний заряд, бросьте к20: при «1» палочка рассыпается в пепел и уничтожается."
+    },
+    {
+      "id": "wand-of-fear",
+      "name": "Палочка страха",
+      "en": "Wand of Fear",
+      "kind": "magic",
+      "effect": "7 зарядов: «приказ» (1), конус страха (2), Сл 15",
+      "action": "action",
+      "magic": true,
+      "rarity": "редкий",
+      "attune": true,
+      "charges": 7,
+      "recharge": "1к6+1",
+      "charge_risk": "на «1» палочка рассыпается в пепел и уничтожается",
+      "desc": "У этой палочки 7 зарядов. Держа её, вы можете действием потратить 1 заряд и приказать другому существу бежать или пасть ниц, как заклинанием «приказ» (Сл спасброска 15). Или можете действием потратить 2 заряда: из кончика палочки бьёт янтарный свет конусом 60 футов. Каждое существо в конусе должно преуспеть в спасброске Мудрости со Сл 15, иначе станет испуганным вами на 1 минуту. Так испуганное существо тратит свои ходы, чтобы уйти от вас как можно дальше, не может по своей воле войти в пространство в пределах 30 футов от вас и не может совершать реакции. Действием оно может совершать только Рывок или попытку освободиться от того, что мешает ему двигаться; если двигаться некуда, — Уклонение. В конце каждого своего хода существо может повторить спасбросок, оканчивая эффект на себе при успехе. Палочка восстанавливает 1к6 + 1 потраченный заряд ежедневно на рассвете. Если вы тратите последний заряд, бросьте к20: при «1» палочка рассыпается в пепел и уничтожается."
+    },
+    {
+      "id": "wand-of-fireballs",
+      "name": "Палочка огненных шаров",
+      "en": "Wand of Fireballs",
+      "kind": "magic",
+      "effect": "7 зарядов: «огненный шар», Сл 15",
+      "action": "action",
+      "magic": true,
+      "rarity": "редкий",
+      "attune": "заклинателем",
+      "charges": 7,
+      "recharge": "1к6+1",
+      "charge_risk": "на «1» палочка рассыпается в пепел и уничтожается",
+      "desc": "У этой палочки 7 зарядов. Держа её, вы можете действием потратить 1 или больше зарядов, чтобы наложить из неё заклинание «огненный шар» (Сл спасброска 15). За 1 заряд вы накладываете версию заклинания 3 круга; каждый дополнительный потраченный заряд повышает круг заклинания на один. Палочка восстанавливает 1к6 + 1 потраченный заряд ежедневно на рассвете. Если вы тратите последний заряд, бросьте к20: при «1» палочка рассыпается в пепел и уничтожается."
+    },
+    {
+      "id": "wand-of-lightning-bolts",
+      "name": "Палочка молний",
+      "en": "Wand of Lightning Bolts",
+      "kind": "magic",
+      "effect": "7 зарядов: «молния», Сл 15",
+      "action": "action",
+      "magic": true,
+      "rarity": "редкий",
+      "attune": "заклинателем",
+      "charges": 7,
+      "recharge": "1к6+1",
+      "charge_risk": "на «1» палочка рассыпается в пепел и уничтожается",
+      "desc": "У этой палочки 7 зарядов. Держа её, вы можете действием потратить 1 или больше зарядов, чтобы наложить из неё заклинание «молния» (Сл спасброска 15). За 1 заряд вы накладываете версию заклинания 3 круга; каждый дополнительный потраченный заряд повышает круг заклинания на один. Палочка восстанавливает 1к6 + 1 потраченный заряд ежедневно на рассвете. Если вы тратите последний заряд, бросьте к20: при «1» палочка рассыпается в пепел и уничтожается."
+    },
+    {
+      "id": "wand-of-magic-detection",
+      "name": "Палочка обнаружения магии",
+      "en": "Wand of Magic Detection",
+      "kind": "magic",
+      "effect": "3 заряда: «обнаружение магии»",
+      "action": "action",
+      "magic": true,
+      "rarity": "необычный",
+      "charges": 3,
+      "recharge": "1к3",
+      "desc": "У этой палочки 3 заряда. Держа её, вы можете действием потратить 1 заряд, чтобы наложить из неё заклинание «обнаружение магии». Палочка восстанавливает 1к3 потраченных заряда ежедневно на рассвете."
+    },
+    {
+      "id": "wand-of-magic-missiles",
+      "name": "Палочка волшебных стрел",
+      "en": "Wand of Magic Missiles",
+      "kind": "magic",
+      "effect": "7 зарядов: «волшебная стрела»",
+      "action": "action",
+      "magic": true,
+      "rarity": "необычный",
+      "charges": 7,
+      "recharge": "1к6+1",
+      "charge_risk": "на «1» палочка рассыпается в пепел и уничтожается",
+      "desc": "У этой палочки 7 зарядов. Держа её, вы можете действием потратить 1 или больше зарядов, чтобы наложить из неё заклинание «волшебная стрела». За 1 заряд вы накладываете версию заклинания 1 круга; каждый дополнительный потраченный заряд повышает круг заклинания на один. Палочка восстанавливает 1к6 + 1 потраченный заряд ежедневно на рассвете. Если вы тратите последний заряд, бросьте к20: при «1» палочка рассыпается в пепел и уничтожается."
+    },
+    {
+      "id": "wand-of-paralysis",
+      "name": "Палочка паралича",
+      "en": "Wand of Paralysis",
+      "kind": "magic",
+      "effect": "7 зарядов: паралич на 1 минуту, спасбросок Телосложения Сл 15",
+      "action": "action",
+      "magic": true,
+      "rarity": "редкий",
+      "attune": "заклинателем",
+      "charges": 7,
+      "recharge": "1к6+1",
+      "charge_risk": "на «1» палочка рассыпается в пепел и уничтожается",
+      "desc": "У этой палочки 7 зарядов. Держа её, вы можете действием потратить 1 заряд: из кончика палочки к существу, которое вы видите в пределах 60 футов, устремляется тонкий синий луч. Цель должна преуспеть в спасброске Телосложения со Сл 15, иначе станет парализованной на 1 минуту. В конце каждого своего хода цель может повторить спасбросок, оканчивая эффект на себе при успехе. Палочка восстанавливает 1к6 + 1 потраченный заряд ежедневно на рассвете. Если вы тратите последний заряд, бросьте к20: при «1» палочка рассыпается в пепел и уничтожается."
+    },
+    {
+      "id": "wand-of-polymorph",
+      "name": "Палочка превращения",
+      "en": "Wand of Polymorph",
+      "kind": "magic",
+      "effect": "7 зарядов: «превращение», Сл 15",
+      "action": "action",
+      "magic": true,
+      "rarity": "очень редкий",
+      "attune": "заклинателем",
+      "charges": 7,
+      "recharge": "1к6+1",
+      "charge_risk": "на «1» палочка рассыпается в пепел и уничтожается",
+      "desc": "У этой палочки 7 зарядов. Держа её, вы можете действием потратить 1 заряд, чтобы наложить из неё заклинание «превращение» (Сл спасброска 15). Палочка восстанавливает 1к6 + 1 потраченный заряд ежедневно на рассвете. Если вы тратите последний заряд, бросьте к20: при «1» палочка рассыпается в пепел и уничтожается."
+    },
+    {
+      "id": "wand-of-secrets",
+      "name": "Палочка секретов",
+      "en": "Wand of Secrets",
+      "kind": "magic",
+      "effect": "3 заряда: указывает на тайную дверь или ловушку",
+      "action": "action",
+      "magic": true,
+      "rarity": "необычный",
+      "charges": 3,
+      "recharge": "1к3",
+      "desc": "У этой палочки 3 заряда. Держа её, вы можете действием потратить 1 заряд: если в пределах 30 футов от вас есть тайная дверь или ловушка, палочка пульсирует и указывает на ближайшую из них. Палочка восстанавливает 1к3 потраченных заряда ежедневно на рассвете."
+    },
+    {
+      "id": "wand-of-web",
+      "name": "Палочка паутины",
+      "en": "Wand of Web",
+      "kind": "magic",
+      "effect": "7 зарядов: «паутина», Сл 15",
+      "action": "action",
+      "magic": true,
+      "rarity": "необычный",
+      "attune": "заклинателем",
+      "charges": 7,
+      "recharge": "1к6+1",
+      "charge_risk": "на «1» палочка рассыпается в пепел и уничтожается",
+      "desc": "У этой палочки 7 зарядов. Держа её, вы можете действием потратить 1 заряд, чтобы наложить из неё заклинание «паутина» (Сл спасброска 15). Палочка восстанавливает 1к6 + 1 потраченный заряд ежедневно на рассвете. Если вы тратите последний заряд, бросьте к20: при «1» палочка рассыпается в пепел и уничтожается."
+    },
+    {
+      "id": "staff-of-charming",
+      "name": "Посох очарования",
+      "en": "Staff of Charming",
+      "kind": "magic",
+      "effect": "10 зарядов: «очарование личности», «приказ», «понимание языков»",
+      "action": "action",
+      "magic": true,
+      "rarity": "редкий",
+      "attune": "бардом, жрецом, друидом, чародеем, колдуном или волшебником",
+      "charges": 10,
+      "recharge": "1к8+2",
+      "charge_risk": "на «1» посох становится обычным немагическим боевым посохом",
+      "desc": "Держа этот посох, вы можете действием потратить 1 из его 10 зарядов, чтобы наложить из него заклинание «очарование личности», «приказ» или «понимание языков», используя свою Сл спасброска от заклинаний. Посох можно использовать и как магический боевой посох.\nЕсли вы держите посох и проваливаете спасбросок от заклинания школы очарования, нацеленного только на вас, вы можете превратить провал в успех. Снова это свойство можно использовать только со следующего рассвета. Если вы преуспели в спасброске от заклинания школы очарования, нацеленного только на вас, — с помощью посоха или без неё, — вы можете реакцией потратить 1 заряд и обратить заклинание против того, кто его наложил, как если бы его наложили вы.\nПосох восстанавливает 1к8 + 2 потраченных заряда ежедневно на рассвете. Если вы тратите последний заряд, бросьте к20: при «1» посох становится обычным немагическим боевым посохом."
+    },
+    {
+      "id": "staff-of-fire",
+      "name": "Посох огня",
+      "en": "Staff of Fire",
+      "kind": "magic",
+      "effect": "сопротивление огню; 10 зарядов: «огненные ладони» (1), «огненный шар» (3), «огненная стена» (4)",
+      "action": "action",
+      "magic": true,
+      "rarity": "очень редкий",
+      "attune": "друидом, чародеем, колдуном или волшебником",
+      "charges": 10,
+      "recharge": "1к6+4",
+      "charge_risk": "на «1» посох чернеет, рассыпается углями и уничтожается",
+      "desc": "Пока вы держите этот посох, у вас есть сопротивление урону огнём.\nУ посоха 10 зарядов. Держа его, вы можете действием потратить 1 или больше зарядов, чтобы наложить из него одно из заклинаний, используя свою Сл спасброска от заклинаний: «огненные ладони» (1 заряд), «огненный шар» (3 заряда) или «огненная стена» (4 заряда).\nПосох восстанавливает 1к6 + 4 потраченных заряда ежедневно на рассвете. Если вы тратите последний заряд, бросьте к20: при «1» посох чернеет, рассыпается углями и уничтожается."
+    },
+    {
+      "id": "staff-of-frost",
+      "name": "Посох мороза",
+      "en": "Staff of Frost",
+      "kind": "magic",
+      "effect": "сопротивление холоду; 10 зарядов: «туманное облако» (1), «град» (4), «ледяная стена» (4), «конус холода» (5)",
+      "action": "action",
+      "magic": true,
+      "rarity": "очень редкий",
+      "attune": "друидом, чародеем, колдуном или волшебником",
+      "charges": 10,
+      "recharge": "1к6+4",
+      "charge_risk": "на «1» посох превращается в воду и уничтожается",
+      "desc": "Пока вы держите этот посох, у вас есть сопротивление урону холодом.\nУ посоха 10 зарядов. Держа его, вы можете действием потратить 1 или больше зарядов, чтобы наложить из него одно из заклинаний, используя свою Сл спасброска от заклинаний: «конус холода» (5 зарядов), «туманное облако» (1 заряд), «град» (4 заряда) или «ледяная стена» (4 заряда).\nПосох восстанавливает 1к6 + 4 потраченных заряда ежедневно на рассвете. Если вы тратите последний заряд, бросьте к20: при «1» посох превращается в воду и уничтожается."
+    },
+    {
+      "id": "staff-of-healing",
+      "name": "Посох лечения",
+      "en": "Staff of Healing",
+      "kind": "magic",
+      "effect": "10 зарядов: «лечение ран» (1 за круг), «малое восстановление» (2), «множественное лечение ран» (5)",
+      "action": "action",
+      "magic": true,
+      "rarity": "редкий",
+      "attune": "бардом, жрецом или друидом",
+      "charges": 10,
+      "recharge": "1к6+4",
+      "charge_risk": "на «1» посох исчезает во вспышке света и теряется навсегда",
+      "desc": "У этого посоха 10 зарядов. Держа его, вы можете действием потратить 1 или больше зарядов, чтобы наложить из него одно из заклинаний, используя свою Сл спасброска от заклинаний и модификатор базовой характеристики: «лечение ран» (1 заряд за круг заклинания, не выше 4 круга), «малое восстановление» (2 заряда) или «множественное лечение ран» (5 зарядов).\nПосох восстанавливает 1к6 + 4 потраченных заряда ежедневно на рассвете. Если вы тратите последний заряд, бросьте к20: при «1» посох исчезает во вспышке света и теряется навсегда."
+    },
+    {
+      "id": "staff-of-power",
+      "name": "Посох силы",
+      "en": "Staff of Power",
+      "kind": "magic",
+      "effect": "+2 к КД, спасброскам и атакам заклинаниями; 20 зарядов: удар силы, заклинания, карающий удар",
+      "action": "action",
+      "magic": true,
+      "rarity": "очень редкий",
+      "attune": "чародеем, колдуном или волшебником",
+      "charges": 20,
+      "recharge": "2к8+4",
+      "charge_risk": "на «1» посох теряет все свойства, кроме +2 к атаке и урону; на «20» возвращает 1к8 + 2 заряда",
+      "desc": "Этот посох можно использовать как магический боевой посох, дающий бонус +2 к броскам атаки и урона. Пока вы держите его, вы получаете бонус +2 к КД, спасброскам и броскам атаки заклинаниями.\nУ посоха 20 зарядов для следующих свойств. Он восстанавливает 2к8 + 4 потраченных заряда ежедневно на рассвете. Если вы тратите последний заряд, бросьте к20: при «1» посох сохраняет бонус +2 к броскам атаки и урона, но теряет все остальные свойства; при «20» посох восстанавливает 1к8 + 2 заряда.\nУдар силы. Попав рукопашной атакой посохом, вы можете потратить 1 заряд, чтобы нанести цели дополнительно 1к6 урона силовым полем.\nЗаклинания. Держа посох, вы можете действием потратить 1 или больше зарядов, чтобы наложить из него одно из заклинаний, используя свою Сл спасброска и бонус атаки заклинаниями: «конус холода» (5 зарядов), «огненный шар» (версия 5 круга, 5 зарядов), «сфера неуязвимости» (6 зарядов), «удержание чудовища» (5 зарядов), «левитация» (2 заряда), «молния» (версия 5 круга, 5 зарядов), «волшебная стрела» (1 заряд), «луч слабости» (1 заряд) или «силовая стена» (5 зарядов).\nКарающий удар. Вы можете действием сломать посох о колено или о твёрдую поверхность, совершая карающий удар. Посох уничтожается и высвобождает оставшуюся в нём магию взрывом, заполняющим сферу радиусом 30 футов с центром на посохе. С вероятностью 50% вы мгновенно переноситесь на случайный план существования и избегаете взрыва. Если избежать не удалось, вы получаете урон силовым полем, равный 16 × число зарядов в посохе. Все остальные существа в области совершают спасбросок Ловкости со Сл 17. При провале существо получает урон по расстоянию до центра взрыва: до 10 футов — 8 × число зарядов, 11–20 футов — 6 × число зарядов, 21–30 футов — 4 × число зарядов. При успехе — половину этого урона."
+    },
+    {
+      "id": "staff-of-striking",
+      "name": "Посох ударов",
+      "en": "Staff of Striking",
+      "kind": "magic",
+      "effect": "+3 к атаке и урону; до 3 зарядов за попадание: +1к6 силовым полем за заряд",
+      "magic": true,
+      "rarity": "очень редкий",
+      "attune": true,
+      "charges": 10,
+      "recharge": "1к6+4",
+      "charge_risk": "на «1» посох становится обычным немагическим боевым посохом",
+      "desc": "Этот посох можно использовать как магический боевой посох, дающий бонус +3 к броскам атаки и урона.\nУ посоха 10 зарядов. Попав рукопашной атакой посохом, вы можете потратить до 3 его зарядов. За каждый потраченный заряд цель получает дополнительно 1к6 урона силовым полем. Посох восстанавливает 1к6 + 4 потраченных заряда ежедневно на рассвете. Если вы тратите последний заряд, бросьте к20: при «1» посох становится обычным немагическим боевым посохом."
+    },
+    {
+      "id": "staff-of-swarming-insects",
+      "name": "Посох роя насекомых",
+      "en": "Staff of Swarming Insects",
+      "kind": "magic",
+      "effect": "10 зарядов: облако насекомых (1), «гигантское насекомое» (4), «нашествие насекомых» (5)",
+      "action": "action",
+      "magic": true,
+      "rarity": "очень редкий",
+      "attune": "бардом, жрецом, друидом, чародеем, колдуном или волшебником",
+      "charges": 10,
+      "recharge": "1к6+4",
+      "charge_risk": "на «1» рой насекомых пожирает посох",
+      "desc": "У этого посоха 10 зарядов, он восстанавливает 1к6 + 4 потраченных заряда ежедневно на рассвете. Если вы тратите последний заряд, бросьте к20: при «1» рой насекомых пожирает и уничтожает посох, а затем рассеивается.\nЗаклинания. Держа посох, вы можете действием потратить часть зарядов, чтобы наложить из него одно из заклинаний, используя свою Сл спасброска от заклинаний: «гигантское насекомое» (4 заряда) или «нашествие насекомых» (5 зарядов).\nОблако насекомых. Держа посох, вы можете действием потратить 1 заряд: от вас на 30 футов во все стороны разлетается рой безобидных летающих насекомых. Насекомые остаются на 10 минут, и для всех существ, кроме вас, область сильно заслонена. Рой перемещается вместе с вами, оставаясь с центром на вас. Ветер скоростью от 10 миль в час рассеивает рой и оканчивает эффект."
+    },
+    {
+      "id": "staff-of-the-magi",
+      "name": "Посох магов",
+      "en": "Staff of the Magi",
+      "kind": "magic",
+      "effect": "+2 к атакам заклинаниями; 50 зарядов: поглощение заклинаний, заклинания, карающий удар",
+      "action": "action",
+      "magic": true,
+      "rarity": "легендарный",
+      "attune": "чародеем, колдуном или волшебником",
+      "charges": 50,
+      "recharge": "4к6+2",
+      "desc": "Этот посох можно использовать как магический боевой посох, дающий бонус +2 к броскам атаки и урона. Пока вы держите его, вы получаете бонус +2 к броскам атаки заклинаниями.\nУ посоха 50 зарядов для следующих свойств. Он восстанавливает 4к6 + 2 потраченных заряда ежедневно на рассвете. Если вы тратите последний заряд, бросьте к20: при «20» посох восстанавливает 1к12 + 1 заряд.\nПоглощение заклинаний. Пока вы держите посох, вы совершаете с преимуществом спасброски от заклинаний. Кроме того, когда другое существо накладывает заклинание, нацеленное только на вас, вы можете реакцией поглотить его магию: эффект заклинания отменяется, а посох получает столько зарядов, каков круг заклинания. Если зарядов от этого становится больше 50, посох взрывается, как при карающем ударе (см. ниже).\nЗаклинания. Держа посох, вы можете действием потратить часть зарядов, чтобы наложить из него одно из заклинаний, используя свою Сл спасброска и базовую характеристику: «призыв элементаля» (7 зарядов), «рассеивание магии» (3), «огненный шар» (версия 7 круга, 7), «пылающий шар» (2), «град» (4), «невидимость» (2), «открывание» (2), «молния» (версия 7 круга, 7), «создание прохода» (5), «уход в иной мир» (7), «телекинез» (5), «огненная стена» (4) или «паутина» (2). Не тратя зарядов, можно действием наложить из посоха «волшебный замок», «обнаружение магии», «увеличение/уменьшение», «свет», «волшебная рука» или «защита от зла и добра».\nКарающий удар. Вы можете действием сломать посох о колено или о твёрдую поверхность, совершая карающий удар. Посох уничтожается и высвобождает оставшуюся в нём магию взрывом, заполняющим сферу радиусом 30 футов с центром на посохе. С вероятностью 50% вы мгновенно переноситесь на случайный план существования и избегаете взрыва. Если избежать не удалось, вы получаете урон силовым полем, равный 16 × число зарядов в посохе. Все остальные существа в области совершают спасбросок Ловкости со Сл 17. При провале существо получает урон по расстоянию до центра взрыва: до 10 футов — 8 × число зарядов, 11–20 футов — 6 × число зарядов, 21–30 футов — 4 × число зарядов. При успехе — половину этого урона."
+    },
+    {
+      "id": "staff-of-the-python",
+      "name": "Посох питона",
+      "en": "Staff of the Python",
+      "kind": "magic",
+      "effect": "превращается в гигантского удава под вашим контролем",
+      "action": "action",
+      "magic": true,
+      "rarity": "очень редкий",
+      "attune": "жрецом, друидом или колдуном",
+      "desc": "Вы можете действием произнести командное слово посоха и бросить его на землю в пределах 10 футов от себя. Посох становится гигантским удавом под вашим контролем, у которого своя инициатива. Снова произнеся командное слово бонусным действием, вы возвращаете посоху обычный облик на месте, где был удав.\nВ свой ход вы можете мысленно приказывать удаву, если он в пределах 60 футов от вас и вы не недееспособны. Вы решаете, какое действие удав совершит и куда переместится в свой следующий ход, или даёте ему общий приказ — например, атаковать ваших врагов или охранять место.\nЕсли хиты удава опускаются до 0, он умирает и снова становится посохом, а посох раскалывается и уничтожается. Если удав снова становится посохом, не потеряв всех хитов, он восстанавливает их все."
+    },
+    {
+      "id": "staff-of-the-woodlands",
+      "name": "Посох лесов",
+      "en": "Staff of the Woodlands",
+      "kind": "magic",
+      "effect": "+2 к атакам заклинаниями; 10 зарядов: заклинания природы, облик дерева",
+      "action": "action",
+      "magic": true,
+      "rarity": "редкий",
+      "attune": "друидом",
+      "charges": 10,
+      "recharge": "1к6+4",
+      "charge_risk": "на «1» посох становится обычным немагическим боевым посохом",
+      "desc": "Этот посох можно использовать как магический боевой посох, дающий бонус +2 к броскам атаки и урона. Пока вы держите его, вы получаете бонус +2 к броскам атаки заклинаниями.\nУ посоха 10 зарядов для следующих свойств. Он восстанавливает 1к6 + 4 потраченных заряда ежедневно на рассвете. Если вы тратите последний заряд, бросьте к20: при «1» посох теряет свойства и становится обычным немагическим боевым посохом.\nЗаклинания. Вы можете действием потратить 1 или больше зарядов, чтобы наложить из посоха одно из заклинаний, используя свою Сл спасброска от заклинаний: «дружба с животными» (1 заряд), «пробуждение разума» (5 зарядов), «дубовая кора» (2 заряда), «поиск животных или растений» (2 заряда), «разговор с животными» (1 заряд), «разговор с растениями» (3 заряда) или «терновая стена» (6 зарядов). Не тратя зарядов, можно действием наложить из посоха заклинание «бесследное передвижение».\nОблик дерева. Вы можете действием воткнуть конец посоха в плодородную землю и потратить 1 заряд, чтобы посох стал здоровым деревом высотой 60 футов со стволом 5 футов в поперечнике; ветви на вершине раскидываются на 20 футов во все стороны. Дерево выглядит обычным, но заклинание «обнаружение магии» видит на нём слабую ауру преобразования. Касаясь дерева, вы можете другим действием произнести командное слово и вернуть посоху обычный облик. Все существа на дереве при этом падают."
+    },
+    {
+      "id": "staff-of-thunder-and-lightning",
+      "name": "Посох грома и молний",
+      "en": "Staff of Thunder and Lightning",
+      "kind": "magic",
+      "effect": "+2 к атаке и урону; молния, гром, удар молнии, раскат грома — каждое раз до рассвета",
+      "action": "action",
+      "magic": true,
+      "rarity": "очень редкий",
+      "attune": true,
+      "desc": "Этот посох можно использовать как магический боевой посох, дающий бонус +2 к броскам атаки и урона. У него есть и другие свойства; использовав одно из них, его нельзя использовать снова до следующего рассвета.\nМолния. Попав рукопашной атакой посохом, вы можете нанести цели дополнительно 2к6 урона электричеством.\nГром. Попав рукопашной атакой посохом, вы можете заставить его издать раскат грома, слышный на 300 футов. Цель должна преуспеть в спасброске Телосложения со Сл 17, иначе станет ошеломлённой до конца вашего следующего хода.\nУдар молнии. Вы можете действием выпустить из кончика посоха молнию линией шириной 5 футов и длиной 120 футов. Каждое существо на линии совершает спасбросок Ловкости со Сл 17, получая 9к6 урона электричеством при провале или половину этого урона при успехе.\nРаскат грома. Вы можете действием заставить посох издать оглушительный раскат грома, слышный на 600 футов. Каждое существо в пределах 60 футов от вас, кроме вас, совершает спасбросок Телосложения со Сл 17. При провале существо получает 2к6 урона звуком и становится оглохшим на 1 минуту; при успехе — получает половину урона и не глохнет.\nГром и молния. Вы можете действием использовать «Удар молнии» и «Раскат грома» одновременно. Их использования за день при этом не тратятся — только использование этого свойства."
+    },
+    {
+      "id": "staff-of-withering",
+      "name": "Посох увядания",
+      "en": "Staff of Withering",
+      "kind": "magic",
+      "effect": "3 заряда: +2к10 некротической энергией при попадании",
+      "magic": true,
+      "rarity": "редкий",
+      "attune": "жрецом, друидом или колдуном",
+      "charges": 3,
+      "recharge": "1к3",
+      "desc": "У этого посоха 3 заряда, он восстанавливает 1к3 потраченных заряда ежедневно на рассвете.\nПосох можно использовать как магический боевой посох. При попадании он наносит урон как обычный боевой посох, и вы можете потратить 1 заряд, чтобы нанести цели дополнительно 2к10 урона некротической энергией. Кроме того, цель должна преуспеть в спасброске Телосложения со Сл 15, иначе на 1 час совершает с помехой проверки характеристик и спасброски, использующие Силу или Телосложение."
+    },
+    {
+      "id": "antitoxin",
+      "name": "Противоядие",
+      "kind": "consumable",
+      "effect": "Преимущество на спасброски от яда на 1 час",
+      "action": "action",
+      "weight": 0,
+      "cost": "50 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/",
+      "desc": "Существо, выпившее жидкость из этого флакона, в течение часа совершает спасброски от яда с преимуществом. Оно не предоставляет преимущества нежити и конструктам"
+    },
+    {
+      "id": "alchemists-fire",
+      "name": "Алхимический огонь",
+      "kind": "consumable",
+      "effect": "1к4 огнём в начале каждого хода цели",
+      "action": "action",
+      "weight": 1.0,
+      "damage": "1к4",
+      "dtype": "огонь",
+      "cost": "50 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/",
+      "desc": "Эта вязкая и клейкая жидкость воспламеняется при контакте с воздухом. Вы можете действием метнуть фляжку на расстояние до 20 футов, разбив её от удара. Совершите дальнобойную атаку по существу или предмету, считая алхимический огонь импровизированным оружием. При попадании цель получает 1к4 урона огнём в начале каждого своего хода. Существо может окончить этот урон, потратив действие на тушение пламени, и совершив проверку Ловкости Сл 10"
+    },
+    {
+      "id": "acid-vial",
+      "name": "Флакон кислоты",
+      "kind": "consumable",
+      "effect": "2к6 кислотой",
+      "action": "action",
+      "weight": 1.0,
+      "damage": "2к6",
+      "dtype": "кислота",
+      "cost": "25 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "holy-water",
+      "name": "Святая вода",
+      "kind": "consumable",
+      "effect": "2к6 излучением исчадиям и нежити",
+      "action": "action",
+      "weight": 1.0,
+      "damage": "2к6",
+      "dtype": "излучение",
+      "cost": "25 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/",
+      "desc": "Вы можете действием облить содержимым этой фляги существо, находящееся в пределах 5 футов, или кинуть флягу на 20 футов, ломая при ударе. Совершите дальнобойную атаку по целевому существу, считая святую воду импровизированным оружием. Если цель — Исчадие или Нежить, она получает 2к6 урона излучением\nЖрец или паладин может создать святую воду, исполнив особый ритуал. Этот ритуал исполняется 1 час, использует толчёное серебро на 25 зм и требует, чтобы заклинатель потратил ячейку заклинаний 1-го уровня."
+    },
+    {
+      "id": "healers-kit",
+      "name": "Набор целителя",
+      "kind": "consumable",
+      "effect": "Стабилизировать без проверки (10 использований)",
+      "action": "action",
+      "weight": 3.0,
+      "cost": "5 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/",
+      "desc": "Это кожаный кошель с бинтами, мазями и шинами. Набор годится для десяти использований. Вы можете действием потратить одно использование набора для стабилизации существа, у которого 0 хитов, не совершая проверку Мудрости (Медицина)"
+    },
+    {
+      "id": "arrows",
+      "name": "Стрелы",
+      "kind": "ammo",
+      "weight": 0.05,
+      "cost": "1 зм за 20",
+      "desc": "В таблице: Стрелы (20), цена 1 зм за 20 шт., вес 1 фнт. за упаковку. В карточке указан вес одной штуки.",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "bolts",
+      "name": "Арбалетные болты",
+      "kind": "ammo",
+      "weight": 0.075,
+      "cost": "1 зм за 20",
+      "desc": "В таблице: Арбалетные болты (20), цена 1 зм за 20 шт., вес 1,5 фнт. за упаковку. В карточке указан вес одной штуки.",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "sling-bullets",
+      "name": "Снаряды для пращи",
+      "kind": "ammo",
+      "weight": 0.075,
+      "cost": "4 мм за 20",
+      "desc": "В таблице: Снаряды для пращи (20), цена 4 мм за 20 шт., вес 1,5 фнт. за упаковку. В карточке указан вес одной штуки.",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "blowgun-needles",
+      "name": "Иглы для духовой трубки",
+      "kind": "ammo",
+      "weight": 0.02,
+      "cost": "1 зм за 50",
+      "desc": "В таблице: Иглы для трубки (50), цена 1 зм за 50 шт., вес 1 фнт. за упаковку. В карточке указан вес одной штуки.",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "rations",
+      "name": "Рационы (1 день)",
+      "kind": "gear",
+      "weight": 2.0,
+      "cost": "5 см",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "torch",
+      "name": "Факел",
+      "kind": "gear",
+      "weight": 1.0,
+      "cost": "1 мм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/",
+      "desc": "Факел горит 1 час, испуская яркий свет в пределах 20 футов и тусклый свет в пределах ещё 20 футов. Если вы совершаете рукопашную атаку горящим факелом и попадаете, он причиняет урон огнём 1"
+    },
+    {
+      "id": "rope",
+      "name": "Верёвка пеньковая, 50 футов",
+      "kind": "gear",
+      "weight": 10.0,
+      "cost": "1 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "oil",
+      "name": "Масло (флакон)",
+      "kind": "consumable",
+      "effect": "Можно поджечь: 5 урона огнём",
+      "action": "action",
+      "weight": 1.0,
+      "cost": "1 см",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "caltrops",
+      "name": "Колючки",
+      "kind": "gear",
+      "weight": 2.0,
+      "cost": "1 зм за 20",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "thieves-tools",
+      "name": "Воровские инструменты",
+      "kind": "tool",
+      "weight": 1.0,
+      "cost": "25 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/",
+      "desc": "В этот набор инструментов входят небольшой напильник, набор отмычек, небольшое зеркальце на длинной ручке, ножницы и пара щипчиков. Владение этими инструментами позволяет добавлять бонус мастерства ко всем проверкам характеристик, сделанным для отключения ловушек и взлома замков"
+    },
+    {
+      "id": "spellbook",
+      "name": "Книга заклинаний",
+      "kind": "gear",
+      "weight": 3.0,
+      "cost": "50 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/",
+      "desc": "Книги заклинаний очень важны для волшебников. Это переплетённые кожей тома, содержащие 100 пустых пергаментных страниц, на которых можно записывать заклинания"
+    },
+    {
+      "id": "component-pouch",
+      "name": "Мешочек с компонентами",
+      "kind": "gear",
+      "weight": 2.0,
+      "cost": "25 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/",
+      "desc": "Мешочек с компонентами это маленький водонепроницаемый кожаный поясной кошель с отделениями для хранения материальных компонентов и других особых предметов, нужных для накладывания заклинаний, если только у этих компонентов не указана стоимость (смотрите описание заклинания)"
+    },
+    {
+      "id": "arcane-focus",
+      "name": "Магическая фокусировка (любая)",
+      "kind": "gear",
+      "weight": 1,
+      "cost": "5–20 зм",
+      "desc": "Обобщённая запись категории. Конкретные вес и стоимость выбирайте по виду фокусировки или священного символа из таблицы; значения этой заготовки не являются общими для всех видов."
+    },
+    {
+      "id": "holy-symbol",
+      "name": "Священный символ (любой)",
+      "kind": "gear",
+      "weight": 1,
+      "cost": "5 зм",
+      "desc": "Обобщённая запись категории. Конкретные вес и стоимость выбирайте по виду фокусировки или священного символа из таблицы; значения этой заготовки не являются общими для всех видов."
+    },
+    {
+      "id": "abacus",
+      "name": "Счёты",
+      "kind": "gear",
+      "weight": 2.0,
+      "cost": "2 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "backpack",
+      "name": "Рюкзак",
+      "kind": "gear",
+      "weight": 5.0,
+      "cost": "2 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "ball-bearings",
+      "name": "Металлические шарики (мешочек, 1000 шт.)",
+      "kind": "gear",
+      "weight": 2.0,
+      "cost": "1 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "barrel",
+      "name": "Бочка",
+      "kind": "gear",
+      "weight": 70.0,
+      "cost": "2 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "basket",
+      "name": "Корзина",
+      "kind": "gear",
+      "weight": 2.0,
+      "cost": "4 см",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "bedroll",
+      "name": "Спальник",
+      "kind": "gear",
+      "weight": 7.0,
+      "cost": "1 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "bell",
+      "name": "Колокольчик",
+      "kind": "gear",
+      "weight": 0,
+      "cost": "1 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "blanket",
+      "name": "Одеяло",
+      "kind": "gear",
+      "weight": 3.0,
+      "cost": "5 см",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "block-and-tackle",
+      "name": "Блок и лебёдка",
+      "kind": "gear",
+      "weight": 5.0,
+      "cost": "1 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/",
+      "desc": "Набор блоков и тросов с крюками для подвешивания предметов. Блок и лебёдка позволяют вам поднять в четыре раза больше, чем обычно"
+    },
+    {
+      "id": "book",
+      "name": "Книга",
+      "kind": "gear",
+      "weight": 5.0,
+      "cost": "25 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/",
+      "desc": "В книге могут быть стихи, документальные сведения, информация о чём-либо, диаграммы и заметки о гномьих приспособлениях, или что угодно другое, представленное текстом и картинками. Книга с заклинаниями — другое дело (описана ниже)"
+    },
+    {
+      "id": "bottle-glass",
+      "name": "Бутылка, стеклянная",
+      "kind": "gear",
+      "weight": 2.0,
+      "cost": "2 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "bucket",
+      "name": "Ведро",
+      "kind": "gear",
+      "weight": 2.0,
+      "cost": "5 мм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "candle",
+      "name": "Свеча",
+      "kind": "gear",
+      "weight": 0,
+      "cost": "1 мм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/",
+      "desc": "В течение 1 часа свеча испускает яркий свет в пределах 5 футов и тусклый свет в пределах ещё 5 футов"
+    },
+    {
+      "id": "case-bolts",
+      "name": "Футляр для арбалетных болтов",
+      "kind": "gear",
+      "weight": 1.0,
+      "cost": "1 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/",
+      "desc": "В этот деревянный контейнер помещаются 20 арбалетных болтов"
+    },
+    {
+      "id": "case-map",
+      "name": "Футляр для карт и свитков",
+      "kind": "gear",
+      "weight": 1.0,
+      "cost": "1 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/",
+      "desc": "В этом цилиндрическом кожаном тубусе может храниться до десяти скрученных листов бумаги или пять скрученных листов пергамента"
+    },
+    {
+      "id": "chain",
+      "name": "Цепь (10 футов)",
+      "kind": "gear",
+      "weight": 10.0,
+      "cost": "5 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "chalk",
+      "name": "Мел (1 кусочек)",
+      "kind": "gear",
+      "weight": 0,
+      "cost": "1 мм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "chest",
+      "name": "Сундук",
+      "kind": "gear",
+      "weight": 25.0,
+      "cost": "5 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "climbers-kit",
+      "name": "Набор для лазания",
+      "kind": "gear",
+      "weight": 12.0,
+      "cost": "25 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/",
+      "desc": "В набор для лазания входят шлямбуры, накладные подошвы, перчатки и страховочная привязь. Вы можете действием использовать набор для лазания, чтобы закрепиться на высоте; если вы делаете это, вы не можете упасть более чем на 25 футов от того места, где закрепились, но и не можете подняться выше 25 футов от этого места, не открепившись"
+    },
+    {
+      "id": "clothes-common",
+      "name": "Обычная одежда",
+      "kind": "gear",
+      "weight": 3.0,
+      "cost": "5 см",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "clothes-costume",
+      "name": "Костюм",
+      "kind": "gear",
+      "weight": 4.0,
+      "cost": "5 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "clothes-fine",
+      "name": "Отличная одежда",
+      "kind": "gear",
+      "weight": 6.0,
+      "cost": "15 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "clothes-travelers",
+      "name": "Дорожная одежда",
+      "kind": "gear",
+      "weight": 4.0,
+      "cost": "2 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "crowbar",
+      "name": "Ломик",
+      "kind": "gear",
+      "weight": 5.0,
+      "cost": "2 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/",
+      "desc": "Использование ломика позволяет совершать проверки Силы с преимуществом, если рычаг должен помочь"
+    },
+    {
+      "id": "fishing-tackle",
+      "name": "Рыболовные снасти",
+      "kind": "gear",
+      "weight": 4.0,
+      "cost": "1 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/",
+      "desc": "В этот набор входит удилище, шёлковая леска, пробковый поплавок, стальные крючки, свинцовые грузила, приманки из ниток и мелкоячеистая сеть"
+    },
+    {
+      "id": "flask",
+      "name": "Фляга или кружка",
+      "kind": "gear",
+      "weight": 1.0,
+      "cost": "2 мм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "grappling-hook",
+      "name": "Кошка (абордажный крюк)",
+      "kind": "gear",
+      "weight": 4.0,
+      "cost": "2 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "hammer",
+      "name": "Молоток",
+      "kind": "gear",
+      "weight": 3.0,
+      "cost": "1 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "sledgehammer",
+      "name": "Кузнечный молот",
+      "kind": "gear",
+      "weight": 10.0,
+      "cost": "2 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "hourglass",
+      "name": "Песочные часы",
+      "kind": "gear",
+      "weight": 1.0,
+      "cost": "25 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "hunting-trap",
+      "name": "Охотничий капкан",
+      "kind": "gear",
+      "weight": 25.0,
+      "cost": "5 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/",
+      "desc": "Если вы действием установите эту ловушку, она образует стальное кольцо с зазубренными краями, которая захлопывается, когда в её центр наступает существо. Капкан привязывается толстой цепью к неподвижному предмету, такому как дерево или колышек, вбитый в землю. Существо, наступившее в центр, должно преуспеть в спасброске Ловкости Сл 13, иначе оно получает 1к4 колющего урона и прекращает перемещение. Впоследствии, пока существо не высвободится из ловушки, его перемещения ограничены длиной цепи (обычно 1 метр). Любое существо может действием совершить проверку Силы Сл 13, чтобы высвободить себя или другое существо, находящееся в пределах досягаемости. Каждая проваленная проверка причиняет пойманному существу 1 колющего урона"
+    },
+    {
+      "id": "ink",
+      "name": "Чернила (бутылочка, 1 унция)",
+      "kind": "gear",
+      "weight": 0,
+      "cost": "10 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "ink-pen",
+      "name": "Перо для письма",
+      "kind": "gear",
+      "weight": 0,
+      "cost": "2 мм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "jug",
+      "name": "Кувшин",
+      "kind": "gear",
+      "weight": 4.0,
+      "cost": "2 мм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "ladder",
+      "name": "Лестница (10 футов)",
+      "kind": "gear",
+      "weight": 25.0,
+      "cost": "1 см",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "lamp",
+      "name": "Лампа",
+      "kind": "gear",
+      "weight": 1.0,
+      "cost": "5 см",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/",
+      "desc": "Лампа испускает яркий свет в пределах 15 футов и тусклый свет в пределах ещё 30 футов. Зажжённая лампа горит 6 часов от одной пинты (0,5 литра) масла"
+    },
+    {
+      "id": "lantern-bullseye",
+      "name": "Фонарь направленного света",
+      "kind": "gear",
+      "weight": 2.0,
+      "cost": "10 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/",
+      "desc": "Направленный фонарь испускает яркий свет 60-футовым конусом и тусклый свет в пределах ещё 60 футов. Зажжённый фонарь горит 6 часов от одной фляги (1 пинта [0,5 литра]) масла"
+    },
+    {
+      "id": "lantern-hooded",
+      "name": "Фонарь с заслонками",
+      "kind": "gear",
+      "weight": 2.0,
+      "cost": "5 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/",
+      "desc": "Закрытый фонарь испускает яркий свет в пределах 30 футов и тусклый свет в пределах ещё 30 футов. Зажжённый фонарь горит 6 часов от одной фляги (1 пинта [0,5 литра]) масла. Вы можете действием опустить козырёк, уменьшив освещение до тусклого света в пределах 5 футов"
+    },
+    {
+      "id": "lock",
+      "name": "Замок",
+      "kind": "gear",
+      "weight": 1.0,
+      "cost": "10 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/",
+      "desc": "Вместе с замком идёт и ключ. Без ключа существо, владеющее воровскими инструментами, может вскрыть замок успешной проверкой Ловкости Сл 15. Мастер может решить, что есть более качественные замки, стоящие больше"
+    },
+    {
+      "id": "magnifying-glass",
+      "name": "Увеличительное стекло",
+      "kind": "gear",
+      "weight": 0,
+      "cost": "100 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/",
+      "desc": "Эта линза позволяет разглядывать маленькие предметы. Линзу также можно использовать для замены кремня и кресала. Разжигание огня увеличительным стеклом требует света, яркого как свет солнца, трута для розжига и примерно 5 минут. Увеличительное стекло позволяет совершать с преимуществом проверки характеристик, сделанных для оценки или исследования мелких и высокодетализированных предметов"
+    },
+    {
+      "id": "manacles",
+      "name": "Кандалы",
+      "kind": "gear",
+      "weight": 6.0,
+      "cost": "2 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/",
+      "desc": "Эти металлические оковы удерживают существ Маленького и Среднего размера. Для того чтобы сбежать из кандалов, требуется успешная проверка Ловкости Сл 20. Для того чтобы их сломать, требуется проверка Силы Сл 20. Каждый набор кандалов идёт с одним ключом. Без ключа существо, владеющее воровскими инструментами, может вскрыть замок кандалов успешной проверкой Ловкости Сл 15. У кандалов 15 хитов"
+    },
+    {
+      "id": "mess-kit",
+      "name": "Столовый набор",
+      "kind": "gear",
+      "weight": 1.0,
+      "cost": "2 см",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/",
+      "desc": "В этой небольшой коробке находится чашка и простые столовые приборы. Коробка раскрывается, и одна сторона может использоваться как сковорода, а другая — как тарелка или неглубокая миска"
+    },
+    {
+      "id": "mirror",
+      "name": "Стальное зеркало",
+      "kind": "gear",
+      "weight": 0.5,
+      "cost": "5 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "paper",
+      "name": "Бумага (1 лист)",
+      "kind": "gear",
+      "weight": 0,
+      "cost": "2 см",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "parchment",
+      "name": "Пергамент (1 лист)",
+      "kind": "gear",
+      "weight": 0,
+      "cost": "1 см",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "perfume",
+      "name": "Духи (флакон)",
+      "kind": "gear",
+      "weight": 0,
+      "cost": "5 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "miners-pick",
+      "name": "Кирка горняка",
+      "kind": "gear",
+      "weight": 10.0,
+      "cost": "2 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "piton",
+      "name": "Шлямбур",
+      "kind": "gear",
+      "weight": 0.25,
+      "cost": "5 мм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "poison-basic",
+      "name": "Яд, простой (флакон)",
+      "kind": "consumable",
+      "weight": 0,
+      "cost": "100 зм",
+      "effect": "Покрыть оружие или 3 боеприпаса (действие): при попадании — спасбросок ТЕЛ Сл 10, провал — 1к4 урона ядом; яд держится 1 минуту",
+      "action": "action",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "pole",
+      "name": "Шест (10 футов)",
+      "kind": "gear",
+      "weight": 7.0,
+      "cost": "5 мм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "pot-iron",
+      "name": "Железный котелок",
+      "kind": "gear",
+      "weight": 10.0,
+      "cost": "2 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "pouch",
+      "name": "Кошель",
+      "kind": "gear",
+      "weight": 1.0,
+      "cost": "5 см",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/",
+      "desc": "В кожаном или тканевом кошеле поместится 20 снарядов для пращи или 50 иголок для духовой трубки, а также другие вещи. Кошель с отделениями для хранения компонентов заклинаний называется мешочком с компонентами (описывается ниже)"
+    },
+    {
+      "id": "quiver",
+      "name": "Колчан",
+      "kind": "gear",
+      "weight": 1.0,
+      "cost": "1 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/",
+      "desc": "В колчан помещается 20 стрел"
+    },
+    {
+      "id": "ram-portable",
+      "name": "Портативный таран",
+      "kind": "gear",
+      "weight": 35.0,
+      "cost": "4 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/",
+      "desc": "Вы можете вышибать портативным тараном двери. Вы получаете бонус +4 к проверкам Силы. Если другой персонаж помогает вам использовать таран, вы совершаете проверку с преимуществом"
+    },
+    {
+      "id": "robes",
+      "name": "Ряса",
+      "kind": "gear",
+      "weight": 4.0,
+      "cost": "1 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "rope-silk",
+      "name": "Верёвка шёлковая, 50 футов",
+      "kind": "gear",
+      "weight": 5.0,
+      "cost": "10 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "sack",
+      "name": "Мешок",
+      "kind": "gear",
+      "weight": 0.5,
+      "cost": "1 мм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "scale",
+      "name": "Весы торговца",
+      "kind": "gear",
+      "weight": 3.0,
+      "cost": "5 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/",
+      "desc": "В набор входят рычажные весы, чашки и набор грузиков на 2 фунта. С их помощью можно точно измерять вес небольших предметов, таких как драгоценные металлы или товары"
+    },
+    {
+      "id": "sealing-wax",
+      "name": "Сургуч",
+      "kind": "gear",
+      "weight": 0,
+      "cost": "5 см",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "shovel",
+      "name": "Лопата",
+      "kind": "gear",
+      "weight": 5.0,
+      "cost": "2 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "signal-whistle",
+      "name": "Сигнальный свисток",
+      "kind": "gear",
+      "weight": 0,
+      "cost": "5 мм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "signet-ring",
+      "name": "Кольцо-печатка",
+      "kind": "gear",
+      "weight": 0,
+      "cost": "5 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "soap",
+      "name": "Мыло",
+      "kind": "gear",
+      "weight": 0,
+      "cost": "2 мм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "spikes-iron",
+      "name": "Железные шипы (10 шт.)",
+      "kind": "gear",
+      "weight": 5.0,
+      "cost": "1 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "spyglass",
+      "name": "Подзорная труба",
+      "kind": "gear",
+      "weight": 1.0,
+      "cost": "1000 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/",
+      "desc": "Предметы, на которые смотрят в подзорную трубу, увеличиваются в два раза"
+    },
+    {
+      "id": "tent",
+      "name": "Палатка на двоих",
+      "kind": "gear",
+      "weight": 20.0,
+      "cost": "2 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "tinderbox",
+      "name": "Трутница",
+      "kind": "gear",
+      "weight": 1.0,
+      "cost": "5 см",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/",
+      "desc": "В этом небольшом контейнере находится кремень, кресало и трут (обычно это сухая тряпка, вымоченная в масле), используемые для разжигания огня. Использование его для разжигания факела — или чего-нибудь другого, легковоспламеняющегося — требует одного действия. Разжигание другого огня требует 1 минуты"
+    },
+    {
+      "id": "vial",
+      "name": "Флакон",
+      "kind": "gear",
+      "weight": 0,
+      "cost": "1 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "waterskin",
+      "name": "Бурдюк",
+      "kind": "gear",
+      "weight": 5.0,
+      "cost": "2 см",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "whetstone",
+      "name": "Точильный камень",
+      "kind": "gear",
+      "weight": 1.0,
+      "cost": "1 мм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "focus-crystal",
+      "name": "Магическая фокусировка: кристалл",
+      "kind": "gear",
+      "weight": 1.0,
+      "cost": "10 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "focus-orb",
+      "name": "Магическая фокусировка: сфера",
+      "kind": "gear",
+      "weight": 3.0,
+      "cost": "20 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "focus-rod",
+      "name": "Магическая фокусировка: жезл",
+      "kind": "gear",
+      "weight": 2.0,
+      "cost": "10 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "focus-staff",
+      "name": "Магическая фокусировка: посох",
+      "kind": "gear",
+      "weight": 4.0,
+      "cost": "5 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "focus-wand",
+      "name": "Магическая фокусировка: волшебная палочка",
+      "kind": "gear",
+      "weight": 1.0,
+      "cost": "10 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "holy-amulet",
+      "name": "Священный символ: амулет",
+      "kind": "gear",
+      "weight": 1.0,
+      "cost": "5 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "holy-emblem",
+      "name": "Священный символ: эмблема",
+      "kind": "gear",
+      "weight": 0,
+      "cost": "5 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "holy-reliquary",
+      "name": "Священный символ: реликварий",
+      "kind": "gear",
+      "weight": 2.0,
+      "cost": "5 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "druid-mistletoe",
+      "name": "Фокусировка друидов: веточка омелы",
+      "kind": "gear",
+      "weight": 0,
+      "cost": "1 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "druid-totem",
+      "name": "Фокусировка друидов: тотем",
+      "kind": "gear",
+      "weight": 0,
+      "cost": "1 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "druid-staff",
+      "name": "Фокусировка друидов: деревянный посох",
+      "kind": "gear",
+      "weight": 4.0,
+      "cost": "5 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "druid-wand",
+      "name": "Фокусировка друидов: тисовая палочка",
+      "kind": "gear",
+      "weight": 1.0,
+      "cost": "10 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "alchemists-supplies",
+      "name": "Инструменты алхимика",
+      "kind": "tool",
+      "weight": 8.0,
+      "cost": "50 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "brewers-supplies",
+      "name": "Инструменты пивовара",
+      "kind": "tool",
+      "weight": 9.0,
+      "cost": "20 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "calligraphers-supplies",
+      "name": "Инструменты каллиграфа",
+      "kind": "tool",
+      "weight": 5.0,
+      "cost": "10 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "carpenters-tools",
+      "name": "Инструменты плотника",
+      "kind": "tool",
+      "weight": 6.0,
+      "cost": "8 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "cartographers-tools",
+      "name": "Инструменты картографа",
+      "kind": "tool",
+      "weight": 6.0,
+      "cost": "15 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "cobblers-tools",
+      "name": "Инструменты сапожника",
+      "kind": "tool",
+      "weight": 5.0,
+      "cost": "5 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "cooks-utensils",
+      "name": "Инструменты повара",
+      "kind": "tool",
+      "weight": 8.0,
+      "cost": "1 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "glassblowers-tools",
+      "name": "Инструменты стеклодува",
+      "kind": "tool",
+      "weight": 5.0,
+      "cost": "30 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "jewelers-tools",
+      "name": "Инструменты ювелира",
+      "kind": "tool",
+      "weight": 2.0,
+      "cost": "25 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "leatherworkers-tools",
+      "name": "Инструменты кожевника",
+      "kind": "tool",
+      "weight": 5.0,
+      "cost": "5 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "masons-tools",
+      "name": "Инструменты каменщика",
+      "kind": "tool",
+      "weight": 8.0,
+      "cost": "10 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "painters-supplies",
+      "name": "Инструменты художника",
+      "kind": "tool",
+      "weight": 5.0,
+      "cost": "10 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "potters-tools",
+      "name": "Инструменты гончара",
+      "kind": "tool",
+      "weight": 3.0,
+      "cost": "10 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "smiths-tools",
+      "name": "Инструменты кузнеца",
+      "kind": "tool",
+      "weight": 8.0,
+      "cost": "20 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "tinkers-tools",
+      "name": "Инструменты ремонтника",
+      "kind": "tool",
+      "weight": 10.0,
+      "cost": "50 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "weavers-tools",
+      "name": "Инструменты ткача",
+      "kind": "tool",
+      "weight": 5.0,
+      "cost": "1 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "woodcarvers-tools",
+      "name": "Инструменты резчика по дереву",
+      "kind": "tool",
+      "weight": 5.0,
+      "cost": "1 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "disguise-kit",
+      "name": "Набор для грима",
+      "kind": "tool",
+      "weight": 3.0,
+      "cost": "25 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/",
+      "desc": "Этот набор косметики, красителей для волос и бутафории позволяет изменять ваш внешний облик. Владение этим набором позволяет добавлять бонус мастерства к проверкам характеристик, совершённым для визуальной маскировки"
+    },
+    {
+      "id": "forgery-kit",
+      "name": "Набор для фальсификации",
+      "kind": "tool",
+      "weight": 5.0,
+      "cost": "15 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/",
+      "desc": "В этой небольшой коробке лежат разные бумаги и пергаменты, ручки и чернила, печати и куски воска, золотая и серебряная фольга, и прочие припасы, необходимые для создания убедительных подделок документов. Владение этим набором позволяет добавлять бонус мастерства к проверкам характеристик, совершённым при создании поддельных документов"
+    },
+    {
+      "id": "herbalism-kit",
+      "name": "Набор травника",
+      "kind": "tool",
+      "weight": 3.0,
+      "cost": "5 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/",
+      "desc": "В этот набор входят разнообразные инструменты, такие как ножницы, ступка и пестик, а также мешочки и флаконы, используемые травниками при создании снадобий и зелий. Владение этим набором позволяет добавлять бонус мастерства к проверкам характеристик, совершённым при опознании и использовании трав. Кроме того, владение этим набором требуется для создания противоядия и зелья лечения"
+    },
+    {
+      "id": "navigators-tools",
+      "name": "Инструменты навигатора",
+      "kind": "tool",
+      "weight": 2.0,
+      "cost": "25 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/",
+      "desc": "Эти инструменты используются для навигации в море. Владение инструментами навигатора позволяет прокладывать курс корабля и пользоваться морскими картами. Кроме того, эти инструменты позволяют вам добавлять бонус мастерства к проверкам характеристик, совершённым, чтобы не потеряться в море"
+    },
+    {
+      "id": "poisoners-kit",
+      "name": "Набор отравителя",
+      "kind": "tool",
+      "weight": 2.0,
+      "cost": "50 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/",
+      "desc": "В набор отравителя входят флаконы, химикаты и прочее снаряжение, необходимое для создания ядов. Владение этим набором позволяет вам добавлять бонус мастерства к проверкам характеристик, совершённым для создания и использования ядов"
+    },
+    {
+      "id": "dice-set",
+      "name": "Игральные кости",
+      "kind": "tool",
+      "weight": 0,
+      "cost": "1 см",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "dragonchess-set",
+      "name": "Драконьи шахматы",
+      "kind": "tool",
+      "weight": 0.5,
+      "cost": "1 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "playing-cards",
+      "name": "Игральные карты",
+      "kind": "tool",
+      "weight": 0,
+      "cost": "5 см",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "three-dragon-ante",
+      "name": "Ставка трёх драконов",
+      "kind": "tool",
+      "weight": 0,
+      "cost": "1 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "bagpipes",
+      "name": "Волынка",
+      "kind": "tool",
+      "weight": 6.0,
+      "cost": "30 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "drum",
+      "name": "Барабан",
+      "kind": "tool",
+      "weight": 3.0,
+      "cost": "6 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "dulcimer",
+      "name": "Цимбалы",
+      "kind": "tool",
+      "weight": 10.0,
+      "cost": "25 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "flute",
+      "name": "Флейта",
+      "kind": "tool",
+      "weight": 1.0,
+      "cost": "2 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "lute",
+      "name": "Лютня",
+      "kind": "tool",
+      "weight": 2.0,
+      "cost": "35 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "lyre",
+      "name": "Лира",
+      "kind": "tool",
+      "weight": 2.0,
+      "cost": "30 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "horn",
+      "name": "Рожок",
+      "kind": "tool",
+      "weight": 2.0,
+      "cost": "3 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "pan-flute",
+      "name": "Флейта Пана",
+      "kind": "tool",
+      "weight": 2.0,
+      "cost": "12 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "shawm",
+      "name": "Шалмей",
+      "kind": "tool",
+      "weight": 1.0,
+      "cost": "2 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "viol",
+      "name": "Виола",
+      "kind": "tool",
+      "weight": 1.0,
+      "cost": "30 зм",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "pack-burglar",
+      "name": "Набор взломщика",
+      "kind": "gear",
+      "weight": 47.5,
+      "cost": "16 зм",
+      "desc": "Рюкзак, сумку с 1 000 металлических шариков, 10 футов лески, колокольчик, 5 свечек, ломик, молоток, 10 шлямбуров, закрытый фонарь, 2 фляги масла, рационы на 5 дней, трутницу и бурдюк. В набор также входит 50-футовая пеньковая верёвка, закреплённая сбоку.",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "pack-diplomat",
+      "name": "Набор дипломата",
+      "kind": "gear",
+      "weight": 36,
+      "cost": "39 зм",
+      "desc": "Сундук, 2 контейнера для карт и свитков, комплект отличной одежды, бутылочку чернил, писчее перо, лампу, 2 фляги масла, 5 листов бумаги, флакон духов, воск и мыло.",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "pack-dungeoneer",
+      "name": "Набор исследователя подземелий",
+      "kind": "gear",
+      "weight": 61.5,
+      "cost": "12 зм",
+      "desc": "Рюкзак, ломик, молоток, 10 шлямбуров, 10 факелов, трутницу, рационы на 10 дней и бурдюк. В набор также входит 50-футовая пеньковая верёвка, закреплённая сбоку.",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "pack-entertainer",
+      "name": "Набор артиста",
+      "kind": "gear",
+      "weight": 38,
+      "cost": "40 зм",
+      "desc": "Рюкзак, спальник, 2 костюма, 5 свечек, рационы на 5 дней, бурдюк и набор для грима.",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "pack-explorer",
+      "name": "Набор путешественника",
+      "kind": "gear",
+      "weight": 59,
+      "cost": "10 зм",
+      "desc": "Рюкзак, спальник, столовый набор, трутницу, 10 факелов, рационы на 10 дней и бурдюк. В набор также входит 50-футовая пеньковая верёвка, закреплённая сбоку.",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "pack-priest",
+      "name": "Набор священника",
+      "kind": "gear",
+      "weight": 24,
+      "cost": "19 зм",
+      "desc": "Рюкзак, одеяло, 10 свечек, трутницу, коробку для пожертвований, 2 упаковки благовоний, кадило, облачение, рационы на 2 дня и бурдюк.",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "pack-scholar",
+      "name": "Набор учёного",
+      "kind": "gear",
+      "weight": 10,
+      "cost": "40 зм",
+      "desc": "Рюкзак, научную книгу, бутылочку чернил, писчее перо, 10 листов пергамента, небольшую сумочку с песком и небольшой нож.",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    }
+  ]
+}

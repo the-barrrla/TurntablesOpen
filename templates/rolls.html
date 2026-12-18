@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}Мастер просит бросок{% endblock %}
+{% block live_cid %}{{ c.id }}{% endblock %}
+{% block content %}
+<h1>{{ icon('u-dice') }} Мастер просит бросок</h1>
+<p class="muted">{{ campaign_title(c) }} · <a href="{{ url_for('party', cid=c.id) }}">к «Отряду»</a> · <a href="{{ url_for('gm_messages', cid=c.id) }}">тайные послания</a></p>
+{% include "_rolls_panel.html" %}
+{% endblock %}

@@ -1,0 +1,5 @@
+{# «Облик спал»: листья разлетаются от портрета или блока хитов, расходится зелёное кольцо, мелькает надпись.
+   age — сколько секунд назад форма спала: при перерисовке (опрос, телевизор) анимация продолжается с того же места, а не заново. #}
+<span class="shape-fx" style="--age: {{ age }}s" aria-hidden="true"><i class="shape-ring"></i><i class="shape-ring" style="--d: .18s"></i>
+  {%- for i in range(10) %}<i class="shape-leaf" style="--a: {{ i * 36 + (i % 2) * 14 }}deg; --d: {{ '%.2f'|format((i % 4) * 0.05) }}s; --l: {{ 46 + (i * 7) % 22 }}px">{{ icon('u-leaf') }}</i>{% endfor -%}
+  {% if word %}<b class="shape-word">облик спал</b>{% endif %}</span>

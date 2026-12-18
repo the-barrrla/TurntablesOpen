@@ -1,0 +1,48 @@
+{# Спасброски по области (turntables/group_saves.py): таблица целей у Мастера — броски героев приходят сами,
+   броски врагов Мастер вписывает; итог, урон после защит, «Увёртливость», укрытие, «Легендарное сопротивление», «Применить». #}
+{% for g in group_saves_open(c.id) %}
+<div class="card gs-card" id="gs-{{ g.id }}">
+  <div class="gs-head">
+    <div class="gs-title">{{ icon('u-dice') }} <b>{{ g.label }}</b> — спасбросок {{ g.ab_short }} <span class="gs-dc">Сл {{ g.dc }}</span></div>
+    <div class="small gs-meta"><span class="muted">{{ g.actor_name }}{% if g.total %} · {{ g.total }}{% endif %}{% if g.half %} · половина при успехе{% endif %}{% if g.cond_name %} · при провале: {{ g.cond_name|lower }}{% endif %}</span>
+      {% if g.pending %}<span class="gs-pending" aria-live="polite">{{ icon('u-hourglass') }} ждём бросков: {{ g.pending }}</span>{% endif %}</div>
+  </div>
+  <div class="table-wrap">
+  <table class="table gs-table">
+    <tr class="gs-th"><th>Цель</th><th>Бонус</th><th>к20</th><th>Итог</th><th>Урон</th><th></th></tr>
+    {% for r in g.rows %}
+    <tr class="gs-{{ 'ok' if r.ok else 'fail' if r.ok == false else 'wait' }}">
+      <td class="gs-who">{{ r.name }}{% if r.evasion and g.ab == 'dex' %} <span class="mark-chip" title="При успехе урона нет, при провале половина">Увёртливость</span>{% endif %}
+        {% if r.adv %}<br><small class="muted">▲ {{ r.adv }}</small>{% endif %}</td>
+      <td class="gs-bonus" data-label="Бонус">{{ '%+d'|format(r.bonus) if r.bonus is not none else '?' }}{% if r.cover and g.ab == 'dex' %} <small class="muted">+{{ r.cover }} укрытие</small>{% endif %}</td>
+      <td class="gs-d20" data-label="к20">{% if r.auto_fail %}<small>{{ r.auto_fail }}</small>
+        {% elif r.d is not none %}{{ r.d }}{% if r.d2 %} <small class="muted">({{ r.d1 }} и {{ r.d2 }})</small>{% endif %}{% if r.extra %} <small>+{{ r.extra }}</small>{% endif %}
+        {% else %}<form method="post" action="{{ url_for('group_save_roll', gid=g.id) }}" class="inline gs-roll" data-fetch-form>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="row" value="{{ r.key }}">
+          <input class="mini" name="d1" type="number" min="1" max="20" inputmode="numeric" placeholder="{{ 'ждём…' if r.kind == 'pc' else 'к20' }}" aria-label="к20: {{ r.name }}">
+          <button class="btn btn-small">OK</button></form>{% endif %}</td>
+      <td class="gs-total" data-label="Итог">{% if r.total is not none %}{{ r.total }}{% endif %} {% if r.ok %}<b class="gs-mark ok">✓ успех</b>{% elif r.ok == false %}<b class="gs-mark fail">✗ провал</b>{% endif %}
+        {% if r.lr_used %}<br><small class="muted">Легендарное сопротивление</small>{% endif %}</td>
+      <td class="gs-dmg" data-label="Урон">{% if r.dmg is not none %}<b>{{ r.dmg }}</b>{% if r.why %}<br><small class="muted">{{ r.why }}</small>{% endif %}{% if r.dmg_text %}<br><small class="muted">{{ r.dmg_text }}</small>{% endif %}{% endif %}</td>
+      <td class="row-tools">
+        <form method="post" action="{{ url_for('group_save_gm', gid=g.id) }}" class="inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="row" value="{{ r.key }}">
+          {% if g.ab == 'dex' %}<select name="cover" class="mini" aria-label="Укрытие" onchange="this.form.querySelector('[value=cover]').click()">
+            {% for v, n in [(0, 'без укрытия'), (2, '½ (+2)'), (5, '¾ (+5)')] %}<option value="{{ v }}" {{ 'selected' if r.cover == v }}>{{ n }}</option>{% endfor %}</select>
+            <button class="offscreen" tabindex="-1" name="action" value="cover">укрытие</button>{% endif %}
+          {% if r.ok == false and r.lr_max and not r.lr_used and r.lr_left %}<button class="btn btn-small" name="action" value="lr" title="Легендарное сопротивление: провал становится успехом">Превратить в успех ({{ r.lr_left }}/{{ r.lr_max }})</button>{% endif %}
+          {% if not r.auto_fail %}<span class="gs-set" role="group" aria-label="Итог вручную: {{ r.name }}"><button class="gs-ok" name="action" value="ok" aria-label="Отметить успехом: {{ r.name }}" data-tip="Отметить успехом">✓</button><button class="gs-fail" name="action" value="fail" aria-label="Отметить провалом: {{ r.name }}" data-tip="Отметить провалом">✗</button></span>{% endif %}
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+  <form method="post" action="{{ url_for('group_save_gm', gid=g.id) }}" class="row gs-actions">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn btn-small" name="action" value="apply" data-tip="Применить|урон и состояния всем сразу. Кто ещё не бросал, получает провал">{{ icon('u-action') }} Применить</button>
+    <button class="btn btn-small btn-ghost" name="action" value="all_fail" data-tip="Все враги — провал|кому бросок ещё не вписан">Все враги — провал</button>
+    <button class="linkbtn small danger" name="action" value="cancel" data-sure="Отменить спасбросок «{{ g.label }}»? Урон и состояния не применятся." data-sure-yes="Отменить">отменить</button>
+  </form>
+</div>
+{% endfor %}

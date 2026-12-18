@@ -1,0 +1,145 @@
+/* Игровой календарь (templates/calendar.html): небо по времени суток, полоса года, месяц сеткой, хроника сессий. */
+/* Цвета сезонов: ключ — из палитры календаря (turntables/world_calendar.py, PALETTE); --sc берут полоса года, сетка, кольцо года. */
+.sc-frost { --sc: #8fbde6; } .sc-sprout { --sc: #8fd18e; } .sc-sun { --sc: #f0c46a; } .sc-leaf { --sc: #e38d55; } .sc-ember { --sc: #e0675a; }
+.sc-bloom { --sc: #e391c0; } .sc-sea { --sc: #5fbcb0; } .sc-amethyst { --sc: #a98bdb; } .sc-moss { --sc: #a3b35c; } .sc-ash { --sc: #a8a29a; }
+.sc-none { --sc: var(--accent); }
+
+.cal-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 1em; flex-wrap: wrap; margin-bottom: 1em; }
+.cal-head h1 { display: flex; align-items: center; gap: .4em; margin: 0; }
+.cal-head h1 .ic { width: 1em; height: 1em; color: var(--accent2); }
+.cal-eyebrow { font: 600 var(--fs-xs) var(--font-ui); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+
+/* ---------- Сейчас в мире: небо меняется с утра до ночи ---------- */
+.cal-now { position: relative; display: flex; align-items: center; gap: 1.6rem; flex-wrap: wrap; padding: 1.4rem 1.6rem; border-radius: 22px; overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--cal-sky-edge) 50%, var(--border)); color: #fff8ec; background: var(--cal-sky); box-shadow: 0 1.2em 2.4em -1.6em var(--cal-sky-edge); }
+.cal-now::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .55;
+  background: radial-gradient(1.5px 1.5px at 12% 22%, #fff 50%, transparent), radial-gradient(1px 1px at 38% 12%, #fff 50%, transparent), radial-gradient(1.5px 1.5px at 66% 30%, #fff 50%, transparent),
+              radial-gradient(1px 1px at 84% 14%, #fff 50%, transparent), radial-gradient(1px 1px at 52% 40%, #fff 50%, transparent); }
+.sky-night { --cal-sky: linear-gradient(160deg, #10162e, #232048 60%, #3a2a55); --cal-sky-edge: #5a4a9a; }
+.sky-morning { --cal-sky: linear-gradient(160deg, #3a3a6a, #b0607a 55%, #f0b070); --cal-sky-edge: #f0a070; }
+.sky-day { --cal-sky: linear-gradient(160deg, #2d6fa8, #5ea4d6 55%, #a9d6ef); --cal-sky-edge: #7cc0ea; }
+.sky-evening { --cal-sky: linear-gradient(160deg, #2a2050, #8a3f6a 50%, #e07a45); --cal-sky-edge: #e07a45; }
+.sky-morning::after, .sky-day::after, .sky-evening::after { opacity: 0; }
+.cal-arc { width: 11rem; flex: none; overflow: visible; }
+.cal-arc .arc-day { fill: none; stroke: rgba(255, 255, 255, .35); stroke-width: 1.5; stroke-dasharray: 3 5; }
+.cal-arc .arc-sun { fill: #ffe7a0; filter: drop-shadow(0 0 8px #ffd36a); }
+.cal-arc .arc-moon { fill: #eef2ff; filter: drop-shadow(0 0 6px #b9c6ff); }
+.cal-arc .arc-moon-cut { fill: #1d1d42; }
+.sky-morning .cal-arc .arc-moon-cut, .sky-evening .cal-arc .arc-moon-cut { fill: #6a3a68; }
+.cal-now-main { position: relative; z-index: 1; display: grid; gap: .5em; min-width: 0; flex: 1 1 16rem; }
+.cal-now-date b { display: block; font: 700 clamp(2rem, 6vw, 3.1rem)/1.05 var(--font-head); text-shadow: 0 2px 18px rgba(0, 0, 0, .35); }
+.cal-now-date span { font: 600 var(--fs-base) var(--font-ui); opacity: .85; letter-spacing: .04em; }
+.cal-now-time { display: flex; align-items: center; gap: .55em; flex-wrap: wrap; font-family: var(--font-ui); }
+.cal-time { font: 700 var(--fs-2xl) var(--font-ui); font-variant-numeric: tabular-nums; }
+.cal-part, .cal-wd { padding: .2em .7em; border-radius: var(--r-pill); background: rgba(255, 255, 255, .16); font-size: var(--fs-md); }
+.cal-season { display: inline-flex; align-items: center; gap: .4em; padding: .2em .7em; border-radius: var(--r-pill); font: 600 var(--fs-sm) var(--font-ui);
+  background: color-mix(in srgb, var(--sc) 24%, transparent); color: color-mix(in srgb, var(--sc) 55%, #fff); border: 1px solid color-mix(in srgb, var(--sc) 50%, transparent); }
+.cal-season::before { content: ""; width: .5em; height: .5em; border-radius: 50%; background: var(--sc); }
+.cal-month .cal-season { color: color-mix(in srgb, var(--sc) 60%, var(--text)); }
+.cal-now-ctl { position: relative; z-index: 1; display: grid; gap: .6em; justify-items: end; }
+.cal-steps { display: flex; flex-wrap: wrap; gap: .35em; justify-content: flex-end; margin: 0; }
+.cal-step { padding: .45em .8em; border-radius: var(--r-pill); border: 1px solid rgba(255, 255, 255, .3); background: rgba(255, 255, 255, .12); color: #fff8ec;
+  font: 600 var(--fs-sm) var(--font-ui); cursor: pointer; transition: background .15s, transform .15s; }
+@media (hover: hover) { .cal-step:hover { background: rgba(255, 255, 255, .26); transform: translateY(-1px); } }
+.cal-now .cal-setdate > summary { color: #fff8ec; border-color: rgba(255, 255, 255, .35); }
+.cal-setdate .dropdown { right: 0; left: auto; width: min(22rem, calc(100vw - 32px)); color: var(--text); }
+.cal-setform { display: grid; grid-template-columns: 1fr 1fr; gap: .5em .7em; padding: .4em; margin: .6em 0 0; }
+.cal-setform label { margin: 0; color: var(--muted); }
+.cal-setform label:nth-child(4) { grid-column: 1 / -1; }
+.cal-setform .btn { grid-column: 1 / -1; justify-self: start; }
+.cal-unset .cal-setform { grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); max-width: 44rem; background: rgba(0, 0, 0, .2); border-radius: var(--r-xl); padding: .8em; }
+.cal-unset .cal-setform label { color: rgba(255, 248, 236, .8); }
+.cal-unset p { color: rgba(255, 248, 236, .8); margin: 0; }
+
+/* ---------- Год полосой: ширина месяца — по числу дней, цвет — по сезону ---------- */
+.cal-year { display: flex; gap: 3px; margin: 1.2rem 0 1rem; }
+.cal-ym { flex-basis: 0; min-width: 0; display: grid; place-items: center; height: 2.4rem; border-radius: var(--r-md); text-decoration: none; overflow: hidden;
+  background: color-mix(in srgb, var(--sc) 16%, var(--bg2)); border: 1px solid color-mix(in srgb, var(--sc) 25%, var(--border)); color: var(--text); transition: transform .15s, background .15s; }
+.cal-ym span { font: 600 var(--fs-xs) var(--font-ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 .3em; max-width: 100%; }
+@media (hover: hover) { .cal-ym:hover { background: color-mix(in srgb, var(--sc) 30%, var(--bg2)); text-decoration: none; transform: translateY(-2px); } }
+.cal-ym.on { background: color-mix(in srgb, var(--sc) 45%, var(--bg2)); border-color: var(--sc); }
+.cal-ym.now { box-shadow: inset 0 -3px 0 var(--accent2); }
+
+/* ---------- Месяц сеткой ---------- */
+.cal-month { border-top: 3px solid var(--sc); }
+.cal-mhead { display: flex; align-items: center; gap: .6em; flex-wrap: wrap; margin-bottom: .8em; }
+.cal-mhead h2 { margin: 0; font-size: var(--fs-2xl); }
+.cal-mhead h2 span { font: 600 var(--fs-md) var(--font-ui); color: var(--muted); }
+.cal-mhead .icon-btn { font-size: var(--fs-2xl); text-decoration: none; }
+.cal-mlen { margin-left: auto; }
+.cal-today-link { color: var(--accent-text); }
+.cal-grid { display: grid; grid-template-columns: repeat(var(--week, 7), minmax(0, 1fr)); gap: 4px; }
+.cal-wdh { padding: .2em .3em; font: 600 var(--fs-xs) var(--font-ui); color: var(--muted); text-align: center; letter-spacing: .04em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cal-day { position: relative; min-height: 5.6rem; display: flex; flex-direction: column; gap: 3px; padding: .35em .4em; border-radius: var(--r-lg); min-width: 0;
+  background: var(--bg2); border: 1px solid var(--border); transition: border-color .15s, background .15s; }
+.cal-day.empty { background: none; border-style: dashed; border-color: color-mix(in srgb, var(--border) 50%, transparent); }
+.cal-day.past { opacity: .62; }
+.cal-day[data-cal-day] { cursor: pointer; }
+.cal-day[data-cal-day]:hover, .cal-day[data-cal-day]:focus-visible { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, var(--bg2)); outline: none; }
+.cal-dn { font: 700 var(--fs-md) var(--font-ui); color: var(--muted); }
+.cal-day.today { border-color: var(--accent); background: linear-gradient(160deg, var(--accent-soft), var(--bg2)); box-shadow: 0 0 0 1px var(--accent), 0 .5em 1.2em -.8em var(--accent); }
+.cal-day.today .cal-dn { color: var(--accent2); }
+.cal-today-tag { position: absolute; top: .4em; right: .45em; font: 700 var(--fs-2xs) var(--font-ui); letter-spacing: .06em; text-transform: uppercase; color: var(--accent2); }
+.cal-ses { align-self: flex-start; padding: .05em .45em; border-radius: var(--r-sm); background: color-mix(in srgb, var(--blue) 22%, transparent); color: color-mix(in srgb, var(--blue) 70%, var(--text));
+  font: 700 var(--fs-2xs) var(--font-ui); cursor: help; }
+.cal-ev { display: flex; align-items: center; gap: .25em; padding: .1em .4em; border-radius: var(--r-sm); background: color-mix(in srgb, var(--sc) 20%, transparent);
+  border-left: 3px solid var(--sc); font: 600 var(--fs-2xs)/1.25 var(--font-ui); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: help; }
+.cal-ev.gm { background: color-mix(in srgb, var(--secret) 16%, transparent); border-left-color: var(--secret); }
+.cal-ev .ic { width: .9em; height: .9em; flex: none; }
+.cal-hint { margin: .7em 0 0; }
+.cal-hint .ic { width: 1em; height: 1em; vertical-align: -.15em; }
+
+/* ---------- Хроника сессий ---------- */
+.cal-chron ol { list-style: none; margin: 0; padding: 0; display: grid; gap: .35em; }
+.cal-chron h2 { display: flex; align-items: center; gap: .4em; }
+.cal-chron h2 .ic { width: 1em; height: 1em; color: var(--accent2); }
+.cal-s { display: flex; align-items: center; gap: .8em; padding: .6em .8em; border-radius: var(--r-lg); background: var(--bg2); border: 1px solid var(--border); }
+.cal-s > div { display: grid; min-width: 0; flex: 1; }
+.cal-s-n { display: grid; place-items: center; width: 2.2rem; height: 2.2rem; flex: none; border-radius: 50%; background: var(--accent-soft); color: var(--accent2); font: 700 var(--fs-md) var(--font-ui); }
+.cal-s-span { padding: .2em .7em; border-radius: var(--r-pill); background: var(--accent-soft); color: var(--accent2); font: 600 var(--fs-xs) var(--font-ui); white-space: nowrap; cursor: help; }
+.cal-gap { display: flex; justify-content: center; font: var(--fs-sm) var(--font-ui); color: var(--muted); padding: .1em 0; }
+.cal-gap span { padding: .15em .9em; border-left: 2px dotted var(--border); }
+
+/* ---------- Календарь кампании: какой, сменить, изменить ---------- */
+.cal-which { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .4em 1.2em; }
+.cal-which-ring { width: 4.2rem; height: 4.2rem; grid-row: span 2; }
+.cal-which-ring path, .cg-ring path, .ce-ring path { fill: none; stroke: var(--sc); stroke-width: 12; }
+.cal-which-body { min-width: 0; display: grid; gap: .3em; }
+.cal-which h2 { margin: 0; font-size: var(--fs-xl); }
+.cal-which-facts { margin: 0; color: var(--muted); font: var(--fs-sm) var(--font-ui); }
+.cal-which-pick { display: flex; align-items: flex-end; gap: .5em; flex-wrap: wrap; margin: .3em 0 0; }
+.cal-which-pick label { flex: 1 1 12rem; min-width: 0; display: grid; gap: .2em; margin: 0; color: var(--muted); font-size: var(--fs-sm); }
+.cal-which-pick .ps { width: 100%; }   /* длинное название календаря не распирает блок на телефоне */
+.cal-which-acts { display: flex; flex-wrap: wrap; gap: .4em; justify-content: flex-end; }
+.cal-which .cal-clear { grid-column: 2 / -1; margin: 0; }
+.cal-clear .linkbtn { color: var(--red); }
+@media (max-width: 700px) {
+  .cal-which { grid-template-columns: auto minmax(0, 1fr); }
+  .cal-which-ring { grid-row: auto; width: 3.4rem; height: 3.4rem; }
+  .cal-which-acts, .cal-which .cal-clear { grid-column: 1 / -1; justify-content: flex-start; }
+}
+.cal-ev-dlg { width: min(30rem, calc(100vw - 24px)); }
+.cal-ev-list:empty { display: none; }
+.cal-ev-list { display: grid; gap: .3em; margin: .4em 0 .8em; padding-top: .6em; border-top: 1px dashed var(--border); }
+.cal-ev-list form { display: flex; align-items: center; justify-content: space-between; gap: .6em; margin: 0; }
+.cal-ev-list .linkbtn { color: var(--red); }
+
+@media (max-width: 700px) {
+  .cal-now { padding: 1.1rem; gap: 1rem; }
+  .cal-arc { width: 7rem; }
+  .cal-now-ctl { justify-items: start; width: 100%; }
+  .cal-steps { justify-content: flex-start; }
+  .cal-ym span { display: none; }
+  .cal-ym { height: 1.6rem; }
+  .cal-day { min-height: 3.6rem; padding: .25em; }
+  .cal-ev { font-size: 0; padding: 0; height: 5px; border-left-width: 0; }
+  .cal-ses { font-size: var(--fs-2xs); }
+  .cal-today-tag { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { @media (hover: hover) { .cal-step:hover, .cal-ym:hover { transform: none; } } }
+
+.cal-month, .cal-chron, .cal-which { margin-bottom: 1rem; }
+/* сезон в шапке месяца на светлом фоне — не ниже 4.5:1 (было 3.61:1 у «Зимы») */
+.cal-mhead .cal-season { color: color-mix(in srgb, var(--sc) 45%, var(--text)); }
+.cal-ym:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-off); }
+@media (pointer: coarse) { .cal-ym { min-height: var(--touch); } }

@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{# Своя таблица случайностей: название, кость, строки с диапазонами и действием; «Вставить списком» разбивает текст на строки.
+   Поведение — static/rtables.js (добавить и убрать строку, номера по порядку, разбор списка). #}
+{% block title %}{{ t.name or 'Новая таблица' }} · таблица{% endblock %}
+{% block live_cid %}{{ c.id }}{% endblock %}
+{% macro row_html(r) -%}
+<li class="rte-row">
+  <div class="rte-range">
+    <input name="lo" type="number" min="1" max="{{ t.die }}" value="{{ r.lo if r else '' }}" inputmode="numeric" aria-label="от" required>
+    <span aria-hidden="true">–</span>
+    <input name="hi" type="number" min="1" max="{{ t.die }}" value="{{ r.hi if r else '' }}" inputmode="numeric" aria-label="до">
+  </div>
+  <textarea name="text" rows="1" maxlength="600" placeholder="Что выпало" aria-label="Текст строки" required>{{ r.text if r else '' }}</textarea>
+  <div class="rte-act">
+    <select name="act" aria-label="Действие строки">{% for k, n in kinds.items() %}<option value="{{ k }}"{{ ' selected' if r and r.kind == k }}>{{ n }}</option>{% endfor %}</select>
+    <input name="param" maxlength="300" value="{{ r.param if r and r.kind not in ('cond', 'action') else '' }}" aria-label="Что именно" data-for="loot mark combat"
+           placeholder="">
+    <span data-for="cond"><select name="pcond" aria-label="Какое состояние">{% for x in conds %}<option value="{{ x.id }}"{{ ' selected' if r and r.kind == 'cond' and r.param == x.id }}>{{ x.name }}</option>{% endfor %}</select></span>
+    <span data-for="action"><select name="pact" aria-label="Тип действия">{% for k, n in act_types %}<option value="{{ k }}"{{ ' selected' if r and r.kind == 'action' and r.param == k }}>{{ n }}</option>{% endfor %}</select></span>
+  </div>
+  <button type="button" class="linkbtn danger rte-x" title="Убрать строку" aria-label="Убрать строку">×</button>
+</li>
+{%- endmacro %}
+{% block content %}
+<p class="small"><a href="{{ url_for('rtables', cid=c.id) }}">← Все таблицы</a>{% if t.key %} · <a href="{{ url_for('rtable_view', cid=c.id, tkey=t.key) }}">к таблице</a>{% endif %}</p>
+<h1>{{ icon('u-dice') }} {{ t.name or 'Новая таблица' }}</h1>
+<form method="post" class="rte" data-unsaved="button.rte-save" data-parse="{{ url_for('rtable_parse', cid=c.id) }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <section class="card">
+    <div class="row">
+      <label class="grow">Название <input name="name" maxlength="120" value="{{ t.name }}" placeholder="Слухи в таверне «Пьяный гусь»" required></label>
+      <label>Кость <select name="die" class="rte-die">{% for d in dice %}<option value="{{ d }}"{{ ' selected' if d == t.die }}>к{{ d }}</option>{% endfor %}</select></label>
+      <label>Раздел <input name="cat" maxlength="40" value="{{ t.cat }}" list="rte-cats" placeholder="Свои"></label>
+      <datalist id="rte-cats">{% for x in cats %}<option value="{{ x }}">{% endfor %}</datalist>
+    </div>
+    <label>Заметка для себя <span class="muted small">(когда бросать, что учесть)</span>
+      <textarea name="note" rows="2" maxlength="1000">{{ t.note }}</textarea></label>
+  </section>
+
+  <section class="card">
+    <h2>Строки</h2>
+    <p class="muted small tip-line">Диапазон «от – до»; для одного числа оставьте «до» пустым. Для к100 «00» означает 100. <span class="help-wrap"><button type="button" class="help-q" aria-label="Подробнее" aria-expanded="false">?</button><span class="help-pop" role="note" hidden>Действие строки сайт выполнит по кнопке у результата.<br>«В добычу»: например, «Зелье лечения, 2 Факел; 2к6×10 зм». Кости бросаете сами, сайт умножит.<br>«Начать бой»: например, «1к4+1 Волк, Капитан бандитов».<br>«Эффект герою»: текст метки (если пусто, берётся текст строки).<br>«Состояние» и «Форма действия»: выбор из списка.</span></span></p>
+    <ol class="rte-rows">{% for r in rows %}{{ row_html(r) }}{% endfor %}</ol>
+    <template id="rte-row-tpl">{{ row_html(none) }}</template>
+    <div class="row rte-row-tools">
+      <button type="button" class="btn btn-small btn-ghost" data-rte-add>+ Строка</button>
+      <button type="button" class="btn btn-small btn-ghost" data-rte-number title="Поровну по кости, если она делится на число строк; иначе по одному числу на строку">Номера по порядку</button>
+    </div>
+    <details class="rte-paste">
+      <summary>Вставить списком</summary>
+      <p class="muted small">По строке на результат. Если есть номера («01–05: …», «7. …»), диапазоны возьмутся из текста. Без номеров строки сами разложатся по кости.</p>
+      <textarea rows="6" class="rte-paste-text" placeholder="1–2: Сломанное колесо телеги&#10;3–4: Бродячий торговец&#10;5: Ничего"></textarea>
+      <div class="row"><button type="button" class="btn btn-small" data-rte-paste="replace">Заменить строки</button>
+        <button type="button" class="btn btn-small btn-ghost" data-rte-paste="append">Добавить в конец</button></div>
+      <p class="small rte-paste-note" role="status"></p>
+    </details>
+  </section>
+  <div class="row"><button class="btn rte-save">Сохранить</button><a class="btn btn-ghost" href="{{ url_for('rtable_view', cid=c.id, tkey=t.key) if t.key else url_for('rtables', cid=c.id) }}">Отмена</a></div>
+</form>
+{% endblock %}

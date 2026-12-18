@@ -1,0 +1,99 @@
+{# Погоня без поля (turntables/party_chase.py): дорожка у всех и на телевизоре; у Мастера — ход, рывок, осложнение, «скрыться».
+   Дорожка: на фишке номер участника из списка; беглец — круг, преследователь — квадрат (не только цветом);
+   стоящие в одной точке разнесены по высоте. У Мастера в строке — «Ход» и «Рывок», редкое — в меню «⋯». #}
+{% set chv = party_chase(c.id) if c else none %}
+{% if chv %}
+{% set live = chv.runners|rejectattr('out')|list %}
+{% set ns = namespace(cnt={}, at={}, rows=1) %}
+{% for r in live %}{% set k = (r.x / 5)|round|int %}{% set _ = ns.cnt.update({k: ns.cnt.get(k, 0) + 1}) %}{% endfor %}
+{% for k, n in ns.cnt.items() %}{% if n > ns.rows %}{% set ns.rows = n %}{% endif %}{% endfor %}
+<div class="card chase-card{{ ' chase-tv' if tv_mode }}" id="chase">
+  <div class="gs-head chase-head"><div class="gs-title">{{ icon('u-run') }} <b>Погоня</b> — раунд {{ chv.round }} · {{ chv.terrain_name }}</div></div>
+  <div class="chase-lane" role="img" style="--rows: {{ ns.rows }}" aria-label="Дорожка погони, впереди — справа: {% for r in live %}{{ loop.index }} — {{ r.name }}{{ ', ' if not loop.last }}{% endfor %}">
+    {% for r in live %}{% set k = (r.x / 5)|round|int %}{% set i = ns.at.get(k, 0) %}{% set _ = ns.at.update({k: i + 1}) %}
+    <span class="chase-tok {{ r.side }}" style="left: {{ r.x }}%; --dy: {{ i - (ns.cnt[k] - 1) / 2 }}" title="{{ loop.index }}. {{ r.name }}{{ ' — беглец' if r.side == 'quarry' else ' — преследователь' }}">{{ loop.index }}</span>
+    {% endfor %}
+  </div>
+  <p class="chase-legend small"><span class="chase-key quarry" aria-hidden="true"></span> беглецы <span class="chase-key pursuer" aria-hidden="true"></span> преследователи <span class="muted">· впереди — справа</span></p>
+  <ol class="chase-list">
+    {% for r in chv.runners %}
+    <li class="chase-row {{ r.side }}{{ ' out' if r.out }}">
+      <span class="chase-num {{ r.side }}" aria-hidden="true">{{ '—' if r.out else loop.index }}</span>
+      <div class="chase-who"><b>{{ r.name }}</b> <span class="chase-side small">{{ 'беглец' if r.side == 'quarry' else 'преследователь' }}</span>
+        <span class="chase-gap small">{% if r.result == 'escaped' %}ушёл{% elif r.out %}выбыл{% elif r.gap is not none %}{{ r.gap }} фт. до бегущего впереди{% else %}впереди всех{% endif %}</span>
+        {% if r.free is defined and r.free is not none and not r.out %}<span class="small chase-dash{{ ' none' if r.free - r.dashes <= 0 }}">Бесплатных рывков: {{ [r.free - r.dashes, 0]|max }} из {{ r.free }}{% if r.exh %} · истощение {{ r.exh }}{% endif %}</span>{% endif %}
+        {% if r.con_wait and not r.out %}<span class="small chase-con-wait">{{ icon('u-hourglass') }} ждём проверку Телосложения Сл 10 за лишний рывок</span>{% endif %}
+      </div>
+      {% if is_admin and not r.out and not tv_mode %}
+      <form method="post" action="{{ url_for('party_chase', cid=c.id) }}" class="chase-ctl">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="id" value="{{ r.id }}"><input type="hidden" name="d" value="0">
+        {% if r.con_due %}<span class="chase-con" data-tip="Рывок сверх бесплатных|проверка Телосложения Сл 10, провал — уровень истощения">
+          <input class="mini" name="con_roll" type="number" min="1" max="20" inputmode="numeric" placeholder="к20" aria-label="Проверка Телосложения: к20">
+          <button class="btn btn-small btn-warn" name="action" value="con">ТЕЛ Сл 10</button></span>{% endif %}
+        <button class="btn btn-small" name="action" value="move">Ход {{ r.speed }}</button>
+        <button class="btn btn-small btn-ghost" name="action" value="dash">{{ icon('u-dash') }} Рывок</button>
+        <details class="row-more chase-more"><summary aria-label="Ещё: {{ r.name }}" data-tip="Ещё|осложнение{{ ', скрыться' if r.side == 'quarry' }}, истощение, выбыл">⋯</summary><div class="row-more-menu">
+          <div class="chase-opt"><input class="mini" name="roll" type="number" min="1" max="20" inputmode="numeric" placeholder="к20" aria-label="Осложнение: к20">
+            <button class="btn btn-small btn-ghost" name="action" value="comp">Осложнение</button>
+            <label class="check small" data-tip="Окно игроку|если в осложнении спасбросок или проверка героя"><input type="checkbox" name="open" value="1" checked> окно игроку</label></div>
+          {% if r.side == 'quarry' %}<div class="chase-opt"><input class="mini" name="stealth" type="number" inputmode="numeric" placeholder="Скр." aria-label="Скрытность беглеца">
+            <button class="btn btn-small btn-ghost" name="action" value="hide" data-tip="Скрыться|Скрытность против пассивного Восприятия преследователей">{{ icon('u-eye-off') }} Скрыться</button></div>{% endif %}
+          <button class="linkbtn small" name="action" value="exh" onclick="this.form.d.value=1" data-tip="+ истощение|провал проверки Телосложения после лишнего рывка">+ истощение</button>
+          <button class="linkbtn small danger" name="action" value="out">выбыл из погони</button>
+        </div></details>
+      </form>{% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+  {% if chv.ask and is_admin and not tv_mode %}
+  <form method="post" action="{{ url_for('party_chase', cid=c.id) }}" class="chase-ask" aria-live="polite">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="id" value="{{ chv.ask.id }}">
+    <span class="chase-ask-t">{{ icon('u-dice') }} Конец хода: <b>{{ chv.ask.name }}</b>. Осложнение — попросите к20</span>
+    <span class="chase-ask-ctl"><input class="mini" name="roll" type="number" min="1" max="20" inputmode="numeric" placeholder="к20" aria-label="Осложнение: к20">
+      <button class="btn btn-small" name="action" value="comp">Осложнение</button>
+      <label class="check small" data-tip="Окно игроку|если в осложнении спасбросок или проверка героя"><input type="checkbox" name="open" value="1" checked> окно игроку</label>
+      <button class="linkbtn small" name="action" value="noask">без осложнения</button></span>
+  </form>{% endif %}
+  {% if chv.last %}<p class="small chase-last">{{ icon('u-warning') }} <b>Осложнение у {{ chv.last.who }}</b> (к20: {{ chv.last.roll }}): {{ chv.last.text }}{% if chv.last.asked and is_admin %} <span class="muted">У игрока окно: {{ chv.last.asked }}.</span>{% endif %}</p>{% endif %}
+  {% if is_admin and not tv_mode %}
+  <form method="post" action="{{ url_for('party_chase', cid=c.id) }}" class="row gs-actions chase-foot">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="caught" value="0">
+    <button class="btn btn-small" name="action" value="round">Следующий раунд</button>
+    <span class="chase-terrain"><select name="terrain" aria-label="Местность"><option value="city" {{ 'selected' if chv.terrain == 'city' }}>Город</option><option value="wild" {{ 'selected' if chv.terrain == 'wild' }}>Дикая местность</option></select>
+      <button class="btn btn-small btn-ghost" name="action" value="terrain">Сменить местность</button></span>
+    <button class="btn btn-small btn-ghost" name="action" value="end" onclick="this.form.caught.value='1'">Беглецы пойманы</button>
+    <button class="btn btn-small btn-ghost" name="action" value="end" data-sure="Закончить погоню? Итог запишется в лог." data-sure-yes="Закончить">Закончить</button>
+  </form>
+  <details class="chase-rules small"><summary>Правила: рывки и уход</summary><p>{{ chv.notes.dash }}</p><p>{{ chv.notes.escape }}</p></details>{% endif %}
+</div>
+{% elif is_admin and c and not tv_mode %}
+<details class="card chase-start">
+  <summary>{{ icon('u-run') }} Начать погоню</summary>
+  <form method="post" action="{{ url_for('party_chase', cid=c.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="start">
+    <p class="small chase-start-h"><b>Герои</b>: отметьте участников и выберите сторону</p>
+    <div class="pick-list chase-pick">
+      {% for ch in chase_heroes(c.id) %}<div class="chase-pick-row"><label class="pick-row"><input type="checkbox" name="pc" value="{{ ch.id }}"> <b>{{ ch.name }}</b></label>
+        <select name="side_pc_{{ ch.id }}" class="mini" aria-label="{{ ch.name }}: сторона"><option value="pursuer">преследует</option><option value="quarry">убегает</option></select>
+        <label class="cf-n cf-pos"><span class="cf-n-t">Старт</span> <input name="pos_pc_{{ ch.id }}" type="number" min="0" max="2000" inputmode="numeric" placeholder="авто" aria-label="{{ ch.name }}: стартовое расстояние, фт."> <span class="cf-n-t">фт.</span></label></div>{% endfor %}
+    </div>
+    <p class="small chase-start-h"><b>Существа</b>: из бестиария или своё название</p>
+    <div class="chase-foes" data-chase-foes>
+      <label class="lp-search chase-find">{{ icon('u-search') }}<input type="search" placeholder="Найти существо: гоблин, волк…" aria-label="Найти существо в бестиарии" autocomplete="off" data-suggest-src="{{ url_for('bestiary_picker') }}" data-chase-find></label>
+      <div class="chase-foe-list" data-chase-list></div>
+      <template data-chase-row><div class="chase-foe-row">
+        <span class="cf-who"><b class="cf-name"></b> <span class="cf-note muted small"></span></span>
+        <input type="hidden" name="foe_name"><input type="hidden" name="foe_ref">
+        <span class="cf-ctl"><label class="cf-n"><span class="cf-n-t">Сколько</span> <input name="foe_count" aria-label="Сколько" type="number" min="1" max="10" value="1" inputmode="numeric"></label>
+        <select name="foe_side" class="mini" aria-label="Сторона" data-ps-fluid><option value="pursuer">преследует</option><option value="quarry">убегает</option></select>
+        <label class="cf-n cf-pos"><span class="cf-n-t">Старт</span> <input name="foe_pos" type="number" min="0" max="2000" inputmode="numeric" placeholder="авто" aria-label="Стартовое расстояние, фт."> <span class="cf-n-t">фт.</span></label>
+        <button type="button" class="btn btn-small btn-ghost cf-del" data-chase-del aria-label="Убрать">✕</button></span>
+      </div></template>
+    </div>
+    <p class="muted small chase-start-note">«Старт» — где участник стоит в начале, в футах. Пусто — беглецы на форе, преследователи на нуле.</p>
+    <div class="row chase-foe"><label class="small-f">Фора беглецов, фт. <input name="gap" type="number" min="5" value="60" inputmode="numeric"></label>
+      <label class="small-f">Местность <select name="terrain"><option value="city">Город</option><option value="wild">Дикая местность</option></select></label></div>
+    <div class="row"><button class="btn btn-small">{{ icon('u-run') }} Начать погоню</button></div>
+  </form>
+</details>
+{% endif %}

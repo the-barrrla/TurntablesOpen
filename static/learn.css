@@ -1,0 +1,39 @@
+/* Страница «Обучение» (templates/learn.html). Цвета и размеры — только токены темы. */
+.lrn-intro { max-width: 46em; margin: 0 0 var(--sp-5); }
+.lrn-acts { display: flex; flex-wrap: wrap; gap: var(--sp-3); }
+.lrn-acts form { margin: 0; }
+.lrn-sign { display: inline-grid; place-items: center; color: var(--accent-text); }
+
+.lrn-now, .lrn-full { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4) var(--sp-5); margin-bottom: var(--sp-5);
+  padding: var(--sp-4) var(--sp-5); background: var(--panel); border: var(--border-w) solid var(--hairline); border-radius: var(--r-lg); }
+.lrn-now { border-color: var(--accent); }
+.lrn-now .lrn-sign { width: 2.6em; height: 2.6em; }
+.lrn-now .lrn-sign svg { width: 100%; height: 100%; }
+.lrn-now-txt { display: grid; flex: 1 1 14em; }
+.lrn-now-txt small { color: var(--muted); font-size: var(--fs-sm); }
+.lrn-now-txt b { font-family: var(--font-head); font-size: var(--fs-lg); }
+.lrn-full-txt { flex: 1 1 20em; min-width: 0; }
+.lrn-full h2 { margin: 0; font-size: var(--fs-xl); }
+.lrn-full p { margin: var(--sp-1) 0 var(--sp-3); }
+.lrn-bar { height: 6px; margin-bottom: var(--sp-2); border-radius: var(--r-pill); background: var(--accent-soft); overflow: hidden; }
+.lrn-bar i { display: block; height: 100%; background: var(--accent); }
+
+.lrn-group { margin-top: var(--sp-6); }
+.lrn-group h2 { margin: 0 0 var(--sp-3); font-size: var(--fs-xl); }
+.lrn-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-3); grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
+.lrn-list form { margin: 0; height: 100%; }
+.lrn-ch { display: flex; align-items: flex-start; gap: var(--sp-4); width: 100%; height: 100%; padding: var(--sp-4); text-align: left; cursor: pointer;
+  background: var(--panel); border: var(--border-w) solid var(--hairline); border-radius: var(--r-lg); color: var(--text); font: inherit;
+  transition: border-color var(--dur-1), background-color var(--dur-1); }
+@media (hover: hover) { .lrn-ch:hover { border-color: var(--accent); background: var(--hover); } }
+.lrn-ch:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-off); }
+.lrn-ic { display: grid; place-items: center; flex: none; width: 2.4em; height: 2.4em; border-radius: var(--r-md); background: var(--accent-soft); color: var(--accent-text); }
+.lrn-ic .ic { width: 1.3em; height: 1.3em; }
+.lrn-txt { display: grid; gap: var(--sp-1); flex: 1; min-width: 0; }
+.lrn-txt b { font-family: var(--font-head); font-size: var(--fs-lg); line-height: var(--lh-tight); }
+.lrn-txt > span { font-size: var(--fs-md); line-height: var(--lh-snug); }
+.lrn-txt small { display: flex; align-items: center; gap: var(--sp-2); color: var(--muted); font-size: var(--fs-sm); }
+.lrn-txt small svg { width: 1.5em; height: 1.5em; }
+.lrn-done { flex: none; color: var(--muted); font: 500 var(--fs-xs) var(--font-ui); }
+.lrn-ch.done .lrn-ic { background: transparent; box-shadow: inset 0 0 0 var(--border-w) var(--border); }
+@media (max-width: 560px) { .lrn-acts { width: 100%; } .lrn-acts form { flex: 1 1 auto; } .lrn-acts .btn { width: 100%; } }

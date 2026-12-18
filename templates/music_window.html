@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ru" data-style="{{ ui.style }}" data-theme="{{ ui.theme }}"{% if ui.theme == "custom" %} data-theme-base="{{ ui.theme_base }}"{% endif %} data-scale="{{ ui.scale }}" data-font="{{ ui.font }}"{% if ui.theme == "custom" %} style="{% if ui.theme == "custom" %}{% for key, color in ui.custom.items() if key != "base" %}--custom-{{ key }}:{{ color }};{% endfor %}--custom-on-accent:{{ ui.custom_on_accent }};color-scheme:{{ ui.custom_scheme }};{% endif %}"{% endif %}>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="{{ ui.theme_meta.scheme }}">
+  <title>Музыка · {{ world_name }}</title>
+  <link rel="stylesheet" href="{{ asset('tokens.css') }}">
+  <link rel="stylesheet" href="{{ asset('base.css') }}">
+  <link rel="stylesheet" href="{{ asset('components.css') }}">
+  <link rel="stylesheet" href="{{ asset('screens.css') }}">
+  <link rel="stylesheet" href="{{ asset('forms.css') }}">
+  <link rel="stylesheet" href="{{ asset('music.css') }}">
+  <link rel="stylesheet" href="{{ asset('fonts/style-' ~ ui.style ~ '.css') }}">
+  {% include "_font_roles.html" %}
+  <link rel="stylesheet" href="{{ asset('styles/' ~ ui.style ~ '.css') }}">
+  <link rel="icon" type="image/png" href="{{ asset('icons/favicon.png') }}">
+  <style>body { margin: 0; min-height: 100vh; } .mu-win-note { margin: 0 1rem 1rem; font: .78rem var(--font-ui); color: var(--muted); }</style>
+</head>
+<body class="mu-window">
+{# Окно плеера Мастера (turntables/music.py → music_window): то же меню, что у кнопки с нотой, плюс звук «У меня».
+   Оно не закрывается при переходах по сайту, поэтому музыка из колонок ноутбука не обрывается. #}
+<div id="mu-panel" class="mu-panel mu-page" role="region" aria-label="Музыка"></div>
+<p class="mu-win-note">Это окно можно свернуть: пока оно открыто и включено «У меня», музыка звучит из колонок этого компьютера.</p>
+<script>window.MUSIC = {gm: true, window: true, csrf: {{ csrf_token()|tojson }}, icons: {{ asset('icons.svg')|tojson }}};</script>
+<script src="{{ asset('music.js') }}" defer></script>
+</body>
+</html>

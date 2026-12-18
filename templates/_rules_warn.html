@@ -1,0 +1,33 @@
+{# «Не по правилам»: плашка у кнопки сохранения. rules_warn — [{text, sec}], rules_mode — "a" (сохранится
+   сразу с меткой), "b" (подождёт Мастера) или "lvl" (повышение применится сразу); fix_url — адрес редактора для ссылок
+   «исправить →» (пусто — без ссылок). «Отправить Мастеру» отправляет ту же форму с rules_ack=1; «Исправить» прячет
+   плашку и шлёт событие rules-fix (страница сама открывает нужный раздел). Пустую плашку редактор заполняет сам. #}
+<div class="rules-warn" id="rules-warn" role="alert" aria-labelledby="rw-title"{% if not rules_warn %} hidden{% endif %}
+     data-text-a="Сохранится сразу, в листе появится жёлтая метка «на рассмотрении». Если Мастер отклонит, изменение откатится."
+     data-text-b="Правка целиком ждёт решения Мастера. Пока он её не примет, лист не изменится.">
+  <p class="rw-head"><span class="rw-ic" aria-hidden="true">{{ icon('u-warning') }}</span>
+    <span><b id="rw-title">Не по правилам</b><span class="rw-sub">Исправьте сами или отправьте Мастеру: он решит, можно ли так.</span></span></p>
+  <ul class="rw-list">
+    {% for p in rules_warn %}<li><span>{{ p.text }}</span>{% if fix_url %} <a class="rw-go" href="{{ fix_url }}#sec-{{ p.sec }}" data-sec="{{ p.sec }}">исправить →</a>{% endif %}</li>{% endfor %}
+  </ul>
+  <p class="rw-mode">{% if rules_mode == 'b' %}Правка целиком ждёт решения Мастера. Пока он её не примет, лист не изменится.{% elif rules_mode == 'lvl' %}Уровень повысится сразу, а это уйдёт Мастеру: он разрешит или вернёт на исправление.{% else %}Сохранится сразу, в листе появится жёлтая метка «на рассмотрении». Если Мастер отклонит, изменение откатится.{% endif %}</p>
+  <div class="rw-btns">
+    <button class="btn" name="rules_ack" value="1" id="rw-send">{{ icon('u-mail') }} Отправить Мастеру</button>
+    <button type="button" class="btn btn-ghost" id="rw-fix">Исправить</button>
+  </div>
+</div>
+<script>
+(function () {
+  var box = document.getElementById('rules-warn'); if (!box || box.dataset.bound) return; box.dataset.bound = '1';
+  box.addEventListener('click', function (e) {
+    var go = e.target.closest('.rw-go'), fix = e.target.closest('#rw-fix');
+    if (!go && !fix) return;
+    var first = box.querySelector('.rw-go');
+    var sec = go ? go.dataset.sec : (first ? first.dataset.sec : '');
+    if (fix) box.hidden = true;
+    var ev = new CustomEvent('rules-fix', {detail: {sec: sec}, cancelable: true});
+    if (!document.dispatchEvent(ev) || (go && location.pathname === new URL(go.href).pathname)) e.preventDefault();
+  });
+  if (!box.hidden) setTimeout(function () { box.scrollIntoView({behavior: 'smooth', block: 'center'}); }, 120);
+})();
+</script>

@@ -1,0 +1,633 @@
+/* Оформление вкладки «Отряд»: всё под классом страницы .party-page. */
+.party-page {max-width:min(98vw,91rem); --party-edge:color-mix(in srgb,var(--accent) 37%,var(--border));}
+.party-page .party-title {display:flex;align-items:center;justify-content:space-between;gap:.7rem 1.2rem;flex-wrap:wrap;margin:.45rem 0 1.1rem}
+.party-heading {display:flex;align-items:center;gap:.85rem;min-width:0;flex:1 1 22rem}
+.party-heading>div {min-width:0}
+.party-eyebrow {font:600 var(--fs-2xs)/1.45 var(--font-ui);color:var(--accent2);letter-spacing:.08em;text-transform:uppercase;overflow-wrap:anywhere}
+.party-page .party-heading h1 {margin:.08em 0;font-size:clamp(1.9rem,3.5vw,2.65rem)}
+.party-description {margin:.18rem 0 .3rem;max-width:52ch;overflow-wrap:anywhere;white-space:normal}
+.party-crest {display:grid;place-items:center;flex:none;width:3.65rem;aspect-ratio:1;border-radius:50%;border:1px solid var(--party-edge);box-shadow:inset 0 0 0 .25rem var(--bg),0 0 1.2rem -.7rem var(--accent);color:var(--accent2);background:radial-gradient(circle at 30% 22%,var(--accent-soft),var(--bg))}
+.party-crest .ic {width:1.7rem;height:1.7rem}
+/* знак кампании в круге (turntables/campaign_sign.py); у Мастера круг — кнопка окна «Знак кампании» */
+.party-crest .camp-sign {width:2.2rem;height:2.2rem;--sign-w:34}
+button.party-crest {padding:0;font:inherit;cursor:pointer;transition:border-color .2s,box-shadow .2s}
+@media (hover:hover) {button.party-crest:hover {border-color:var(--accent);box-shadow:inset 0 0 0 .25rem var(--bg),0 0 1.2rem -.4rem var(--accent)}}
+button.party-crest:focus-visible {outline:var(--focus-w) solid var(--focus);outline-offset:var(--focus-off)}
+.party-session {display:flex;flex-wrap:wrap;align-items:center;gap:.5em;max-width:100%;min-width:0}
+.party-session select {max-width:100%;min-width:0}
+.party-page .gm-panel {background:radial-gradient(ellipse at 0 0,var(--accent-soft),transparent 72%),var(--panel);border-color:var(--party-edge);border-radius:var(--r-xl);box-shadow:0 .8em 1.8em -1.55em var(--shadow);position:relative}
+.party-page .gm-panel::before {content:"";position:absolute;top:0;left:.85em;right:.85em;height:2px;background:linear-gradient(90deg,var(--accent),transparent 85%);pointer-events:none}
+.party-command-head {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.6em;padding-bottom:.65em;border-bottom:1px dashed var(--border);margin-bottom:.7em}
+.party-command-head .gm-row {margin:0}
+.party-page .party-gm-actions {gap:.45em}
+.party-page .gm-tools>.btn {display:inline-flex;gap:.42em;align-items:center;min-height:2.4em;border-color:var(--border);background:linear-gradient(145deg,var(--accent-faint),var(--bg2));border-radius:.65rem}
+@media (hover: hover) { .party-page .gm-tools>.btn:hover {border-color:var(--accent)} }
+.party-page .gm-tools>.btn .ic {color:var(--tone,var(--accent2));background:color-mix(in srgb,var(--tone,var(--accent)) 11%,transparent);padding:.28em;border-radius:50%;height:1.65em;width:1.65em;flex:none}
+.party-page [data-dialog=rest-dialog] {--tone:var(--green)}
+.party-page [data-dialog=lu-dialog] {--tone:var(--secret)}
+.party-page [data-dialog=msg-dialog] {--tone:var(--blue)}
+.party-page .gm-panel .note-form {padding-top:.6em;border-top:1px dashed var(--border)}
+.party-page .note-form input.grow {min-width:min(13em,100%)}
+.party-page .party-tabs {margin-inline:0;border-radius:.65rem;background:color-mix(in srgb,var(--bg2) 94%,transparent);mask:none;-webkit-mask:none;max-width:100%}
+.party-page .ptab {border-radius:.55rem;min-height:2.25em}
+.party-roster {display:grid;grid-template-columns:minmax(0,2.1fr) minmax(0,1fr);align-items:start;gap:1rem;margin-top:1em}
+.party-roster>.party-section {margin-top:0;min-width:0}
+.party-page .party-section-title {align-items:center;gap:.35em .5em}
+.party-page .party-section-title h2 {line-height:1.25;margin:0}
+.party-page .section-head>.help-wrap {margin-left:0;align-self:center;line-height:0;vertical-align:middle}
+.party-count {box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;flex:none;min-width:1.9em;height:1.9em;border-radius:var(--r-pill);padding:0 .3em;border:1px solid color-mix(in srgb,var(--accent) 60%,transparent);background:color-mix(in srgb,var(--accent) 24%,var(--bg2));color:var(--text);font:700 var(--fs-xs)/1 var(--font-ui);font-variant-numeric:lining-nums tabular-nums}
+.party-page .party-scene {padding:.85em;border:1px solid color-mix(in srgb,var(--blue) 28%,var(--border));border-radius:var(--r-xl);background:radial-gradient(ellipse at 100% 0,color-mix(in srgb,var(--blue) 12%,transparent),transparent 70%),var(--bg2)}
+.party-page .party-scene .cards {display:grid;grid-template-columns:minmax(0,1fr);gap:.45rem}
+.party-page .party-scene .cards .charcard {min-width:0;min-height:0;padding:.35em .65em;overflow-wrap:anywhere}
+.party-page .party-scene .cards .charcard>.charcard-avatar {width:min(5.4rem,29%);min-width:0}
+.party-page .party-scene .npc-row {min-width:0;overflow-wrap:anywhere}
+.party-page .party-scene .npc-place {flex-wrap:wrap}
+.party-page .member-tiles {grid-template-columns:repeat(auto-fit,minmax(min(19.5rem,100%),1fr));grid-auto-rows:auto;align-items:stretch}
+.party-page .member-tile {position:relative;min-width:0;display:flex;align-items:center;overflow-wrap:anywhere;border-radius:.8rem;background:radial-gradient(ellipse at 0 50%,var(--accent-faint),transparent 65%),linear-gradient(155deg,var(--panel),var(--bg2))}
+.party-page .party-portrait {position:relative;display:grid;place-items:center;flex:0 0 min(32%,8.3rem);min-width:0;margin-left:.15em;align-self:center}
+.party-page .party-portrait>.mini-avatar {width:100%;height:auto;min-height:0;aspect-ratio:1;object-fit:cover;object-position:center top;margin:0;border:0!important;border-radius:0;box-shadow:none!important;animation:none!important;font-size:var(--fs-3xl);background:var(--avatar-bg);
+  -webkit-mask:var(--pmask) center/100% 100% no-repeat,linear-gradient(to right,#000 75%,transparent 100%);-webkit-mask-composite:source-in;
+  mask:var(--pmask) center/100% 100% no-repeat,linear-gradient(to right,#000 75%,transparent 100%);mask-composite:intersect}
+.party-page .party-portrait>img.mini-avatar {background:transparent}
+/* кружок уровня (10.2): крупнее; цифра по центру при любом шрифте — цифры одной высоты (lining), строка 1, а где браузер умеет — обрезка выносных элементов (text-box) */
+.party-level {position:absolute;bottom:.12em;left:.45em;display:grid;place-items:center;width:2.1em;height:2.1em;border-radius:50%;padding:0;background:var(--bg2);color:var(--accent2);border:1px solid var(--party-edge);box-shadow:0 0 0 .15em var(--bg2);font:700 var(--fs-sm)/1 var(--font-ui);font-variant-numeric:lining-nums tabular-nums;text-box:trim-both cap alphabetic}
+.party-page .member-tile .mt-body {min-width:0;margin-left:0;padding:.58em .6em .58em .35em}
+.party-page .member-tile .mt-name {font-size:var(--fs-lg);overflow-wrap:anywhere;white-space:normal;display:block;max-height:none;-webkit-line-clamp:unset}
+.party-page .member-tile .mt-sub {font-size:var(--fs-xs);overflow-wrap:anywhere}
+.party-page .member-tile .mt-icons {gap:.2em}
+.party-page .mt-icons .mt-cond {color:var(--status-tone,var(--accent2))}
+.party-page .mt-icons .mt-cond .ic {color:inherit}
+.party-page .mt-icons .mt-conc {color:var(--secret)}
+.party-page .mt-icons .mt-insp {color:var(--accent2)}
+.party-page :is(.mt-cond,.cond-chip,.cond-name):has(use[href$="#c-blinded"]) {--status-tone:var(--cond-blinded)}
+.party-page :is(.mt-cond,.cond-chip,.cond-name):has(use[href$="#c-charmed"]) {--status-tone:var(--cond-charmed)}
+.party-page :is(.mt-cond,.cond-chip,.cond-name):has(use[href$="#c-deafened"]) {--status-tone:var(--cond-deafened)}
+.party-page :is(.mt-cond,.cond-chip,.cond-name):has(use[href$="#c-frightened"]) {--status-tone:var(--cond-frightened)}
+.party-page :is(.mt-cond,.cond-chip,.cond-name):has(use[href$="#c-grappled"]) {--status-tone:var(--cond-grappled)}
+.party-page :is(.mt-cond,.cond-chip,.cond-name):has(use[href$="#c-incapacitated"]) {--status-tone:var(--cond-incapacitated)}
+.party-page :is(.mt-cond,.cond-chip,.cond-name):has(use[href$="#c-invisible"]) {--status-tone:var(--cond-invisible)}
+.party-page :is(.mt-cond,.cond-chip,.cond-name):has(use[href$="#c-paralyzed"]) {--status-tone:var(--cond-paralyzed)}
+.party-page :is(.mt-cond,.cond-chip,.cond-name):has(use[href$="#c-petrified"]) {--status-tone:var(--cond-petrified)}
+.party-page :is(.mt-cond,.cond-chip,.cond-name):has(use[href$="#c-poisoned"]) {--status-tone:var(--cond-poisoned)}
+.party-page :is(.mt-cond,.cond-chip,.cond-name):has(use[href$="#c-prone"]) {--status-tone:var(--cond-prone)}
+.party-page :is(.mt-cond,.cond-chip,.cond-name):has(use[href$="#c-restrained"]) {--status-tone:var(--cond-restrained)}
+.party-page :is(.mt-cond,.cond-chip,.cond-name):has(use[href$="#c-stunned"]) {--status-tone:var(--cond-stunned)}
+.party-page :is(.mt-cond,.cond-chip,.cond-name):has(use[href$="#c-unconscious"]) {--status-tone:var(--cond-unconscious)}
+.party-page :is(.cond-chip,.cond-name)>.ic {color:var(--status-tone,currentColor)}
+.party-page .summary-table .table-wrap,.party-page .combat .table-wrap {max-width:100%;min-width:0}
+.party-page .table :is(td,th).who {overflow-wrap:anywhere}
+.party-page .summary-table .who>a>span {min-width:0}
+.party-page .log-list {overflow-wrap:anywhere}
+.party-page .loot-got .lg-list {grid-template-columns:minmax(0,1fr) minmax(.8em,1fr) auto}
+.party-page .loot-got .lg-name {max-width:none;white-space:normal;overflow-wrap:anywhere}
+.party-page .loot-got .lg-val {white-space:normal;text-align:right}
+.party-page #loot {margin-top:1em}
+.party-page .party-choice-dialog {background:radial-gradient(ellipse at 0 0,var(--accent-soft),transparent 64%),var(--panel);border-color:var(--party-edge);border-radius:1rem}
+.party-page .party-rest-dialog {background:radial-gradient(ellipse at 0 0,color-mix(in srgb,var(--green) 14%,transparent),transparent 64%),var(--panel)}
+.party-page .party-choice-dialog h2 {display:flex;align-items:center;gap:.5em;overflow-wrap:anywhere;border-bottom:1px dashed var(--border);padding-bottom:.55em}
+.party-page .party-choice-dialog h2>.ic {color:var(--accent2);padding:.3em;width:1.8em;height:1.8em;border-radius:50%;background:var(--accent-soft);flex:none}
+.party-page .party-choice-dialog .pick-list {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(13rem,100%),1fr));gap:.45em}
+.party-page .party-choice-dialog .pick-row {border-radius:.65em;min-width:0;overflow-wrap:anywhere;padding:.55em}
+.party-page .party-rest-guide {padding:.65em .8em;background:var(--bg2);border-left:2px solid var(--green);border-radius:0 .45em .45em 0}
+.party-page .party-choice-dialog .rest-kind {flex-wrap:wrap}
+.party-page input[type=checkbox]:not(.switch input),body:has(.party-page) dialog input[type=checkbox]:not(.switch input) {appearance:none;-webkit-appearance:none;display:inline-grid;place-items:center;width:1.1em;height:1.1em;padding:0;margin:.08em .18em;flex:none;vertical-align:-.13em;border:1px solid var(--accent);border-radius:.27em;background:var(--bg2);color:var(--on-accent);cursor:pointer}
+.party-page input[type=checkbox]:checked:not(.switch input),body:has(.party-page) dialog input[type=checkbox]:checked:not(.switch input) {background:var(--accent)}
+.party-page input[type=checkbox]:checked:not(.switch input)::before,body:has(.party-page) dialog input[type=checkbox]:checked:not(.switch input)::before {content:"";width:.46em;height:.28em;transform:translateY(-.07em) rotate(-45deg);border:solid currentColor;border-width:0 0 .11em .11em}
+.party-page input[type=checkbox]:focus-visible {outline:2px solid var(--accent2);outline-offset:2px}
+.party-page input[type=checkbox]:disabled {opacity:.5;cursor:default}
+.party-page dialog,.party-page .combat,.party-page .table-wrap {max-width:100%;min-width:0}
+.party-page .combat .ini-wait,.party-page .combat .pick-row,.party-page .combat .cb-status {overflow-wrap:anywhere}
+/* Поверхности и детали согласованного макета; формы остаются общими с классической версией. */
+.party-page :is(#loot,#journal,#handouts,.combat,.combat-empty) {
+  min-width:0;padding:1.1rem;border:1px solid var(--border);border-radius:.9rem;
+  box-shadow:0 .7rem 1.8rem -1.5rem var(--shadow);background:var(--panel);
+}
+.party-page :is(#loot,#journal,#handouts)>.section-head {gap:.5rem;margin-bottom:.9rem}
+.party-page :is(#loot,#journal,#handouts,.party-combat-caption) h2 {display:flex;align-items:center;gap:.5em;min-width:0;overflow-wrap:anywhere;line-height:1.25}
+.party-page :is(#loot,#journal,#handouts) h2>.ic {width:1em;height:1em;flex:none}
+.party-page .party-section-actions {display:flex;gap:.4rem;flex-wrap:wrap;align-items:center;margin-left:auto;min-width:0;max-width:100%}
+.party-page :is(#loot,#journal,#handouts,.combat,.combat-empty) .btn {display:inline-flex;align-items:center;justify-content:center;gap:.4em;min-height:2.25em;white-space:normal;max-width:100%;overflow-wrap:anywhere}
+.party-page .party-kicker {font:600 var(--fs-2xs)/1.5 var(--font-ui);letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.party-page .party-lower-grid {display:grid;grid-template-columns:minmax(0,1fr);gap:1rem;align-items:start;margin:1.4em 0}
+.party-page .party-lower-grid>:is(#loot,#journal) {margin:0}
+@media(min-width:1250px) {
+  .party-page .party-lower-grid {grid-template-columns:minmax(0,1fr) minmax(16rem,.42fr)}
+}
+.party-page #journal {background:radial-gradient(ellipse at 0 0,color-mix(in srgb,var(--green) 9%,transparent),transparent 65%),var(--panel)}
+.party-page #journal>.section-head>a.btn {margin-top:.2em;flex-basis:100%;justify-content:flex-start;background:var(--accent-faint);border:1px dashed var(--party-edge);color:var(--accent2);box-shadow:none}
+.party-page #journal .jsum {padding:0;list-style:none}
+.party-page #journal .jsum li {padding:.65em .7em;margin:.5em 0;border-left:2px solid var(--accent);border-radius:0 .4rem .4rem 0;background:var(--accent-faint);overflow-wrap:anywhere}
+.party-page #journal .jsum li a {display:inline-flex;gap:.5em;align-items:baseline;max-width:100%}
+.party-page #journal .jsum li a .ic {flex:none}
+.party-page :is(#journal,#handouts,#loot) .empty-state {margin:.6rem 0 0;background:var(--bg2);border:1px dashed var(--border);border-radius:.6rem;overflow-wrap:anywhere}
+/* Бой: тихое состояние до начала, затем общая шапка и явно выделенный текущий ход. */
+.party-page :is(.combat,.combat-empty) {background:radial-gradient(ellipse at 0 30%,color-mix(in srgb,var(--red) 8%,transparent),transparent 70%),var(--panel)}
+.party-page .combat {border-color:color-mix(in srgb,var(--red) 35%,var(--border))}
+.party-page :is(.party-combat-head,.party-combat-idle) {display:flex;align-items:center;gap:.85rem;flex-wrap:wrap}
+.party-page .party-combat-head {padding-bottom:1rem;margin-bottom:.9rem;border-bottom:1px dashed var(--border)}
+.party-page .party-section-medal {display:grid;place-items:center;width:2.8rem;aspect-ratio:1;flex:none;border:1px solid color-mix(in srgb,var(--red) 35%,var(--border));border-radius:50%;background:color-mix(in srgb,var(--red) 8%,var(--bg2));color:var(--red)}
+.party-page .party-section-medal>.ic {width:1.4rem;height:1.4rem}
+.party-page .combat-empty .party-section-medal {color:var(--muted);border-color:var(--border);background:var(--bg2)}
+.party-page .party-combat-caption {flex:1 1 15rem;min-width:0}
+.party-page .party-combat-caption .section-head {margin:0;gap:.4rem .6rem}
+.party-page .party-combat-caption p {margin:.3em 0 0}
+.party-page .party-current-turn { flex:0 1 24rem; min-width:0; padding:.55rem .9rem; border-left:2px solid var(--accent); border-radius:0 .5rem .5rem 0; background:linear-gradient(110deg,var(--accent-soft),transparent); position:relative; }
+.party-page .party-current-turn b {display:block;color:var(--accent2);overflow-wrap:anywhere;font-size:var(--fs-lg)}
+.party-page .turn-more {display:inline-block;margin-top:.1rem;font-size:var(--fs-sm);color:var(--muted);border-bottom:1px dotted currentColor;cursor:help;outline-offset:2px}
+.party-page .turn-more:hover, .party-page .turn-more:focus-visible {color:var(--accent2)}
+.party-page .turn-more-list {display:none;position:absolute;z-index:30;left:.5rem;top:100%;min-width:12rem;max-width:min(22rem,86vw);margin-top:.25rem;padding:.5rem .7rem;border:1px solid var(--border);border-radius:.55rem;background:var(--panel);box-shadow:0 .5rem 1.4rem var(--shadow);color:var(--text);font-size:var(--fs-md);text-align:left}
+.party-page .turn-more:hover .turn-more-list, .party-page .turn-more:focus .turn-more-list, .party-page .turn-more:focus-within .turn-more-list {display:block}
+.party-page .tml-head {display:block;margin-bottom:.25rem;font-size:var(--fs-xs);text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.party-page .tml-row {display:block;padding:.12rem 0;overflow-wrap:anywhere}
+.party-page .tml-row::before {content:"▶ ";color:var(--accent2);font-size:.75em}
+.party-page .combat .table-wrap {border:1px solid var(--border);border-radius:.65rem;background:var(--bg2)}
+.party-page .combat-table {margin:0;font-family:var(--font-ui)}
+.party-page .combat-table th {background:linear-gradient(var(--panel),var(--bg2));color:var(--accent2);font-size:var(--fs-xs);padding:.7em}
+.party-page .combat-table td {padding:.65em .7em;border-bottom-color:color-mix(in srgb,var(--border) 65%,transparent)}
+.party-page .combat-table td.who {min-width:12em;max-width:26em;white-space:normal}
+.party-page .combat-table .who>a:first-child {font-weight:600;font-size:1.05em}
+.party-page .combat-table tr.current {background:linear-gradient(90deg,var(--accent-soft),var(--accent-faint))}
+.party-page .combat-table tr.current td {font-weight:normal}
+.party-page .combat-table tr.current .turn-mark {box-shadow:inset 3px 0 var(--accent);background:var(--accent-faint)}
+.party-page .combat-table .row-tools {white-space:normal;min-width:12em;max-width:22em}
+.party-page .combat-table .row-tools>.btn {margin:.15em 0}
+.party-page .combat-table input.mini {width:4.3em;border-radius:.4rem;padding:.4em}
+.party-page .combat .combat-actions {padding:.65em 0;gap:.45em}
+.party-page .combat .turn-timer-ctl {display:flex;align-items:center;gap:.4em;flex-wrap:wrap;padding:.4em .6em;border:1px solid var(--border);border-radius:.55rem;background:var(--bg2)}
+.party-page .combat .add-combatant {border-top-style:dashed;gap:.5em}
+.party-page .combat .add-combatant select {min-width:0;max-width:min(100%,26em)}
+/* Добыча: сундук с водяным знаком, монеты и цветные карточки находок. */
+.party-page #loot {background:radial-gradient(ellipse at 100% 0,var(--accent-faint),transparent 60%),var(--panel)}
+.party-page .loot-top {grid-template-columns:repeat(auto-fit,minmax(min(19rem,100%),1fr));gap:1rem;margin:.9rem 0 1rem;align-items:start}
+.party-page .loot-chest {isolation:isolate;min-width:0;padding:1rem;gap:.85rem;border-radius:.75rem;border-color:var(--party-edge);background:linear-gradient(150deg,color-mix(in srgb,var(--accent) 20%,var(--panel)),var(--panel) 75%)}
+.party-page .party-chest-watermark {position:absolute;right:.5rem;top:.5rem;width:7rem;height:7rem;max-width:50%;color:var(--accent);opacity:.08;transform:rotate(-12deg);pointer-events:none;z-index:-1}
+.party-page .party-chest-watermark>.ic {width:100%;height:100%}
+.party-page .lc-ic {box-shadow:inset 0 0 0 .2rem color-mix(in srgb,var(--text) 8%,transparent),0 .2rem .6rem color-mix(in srgb,var(--accent) 20%,transparent)}
+.party-page .lc-sum {line-height:1.3;overflow-wrap:anywhere}
+.party-page .lc-total {font-size:var(--fs-3xl)}
+.party-page .lc-label {font-size:var(--fs-2xs)}
+.party-page .lc-eq {font-size:var(--fs-xs)}
+.party-page .lc-coins .coin {border-radius:2rem;background:color-mix(in srgb,var(--cc,var(--accent)) 8%,var(--bg2));border:1px solid color-mix(in srgb,var(--cc,var(--accent)) 40%,var(--border));padding:.3em .65em}
+.party-page .lc-coins .coin-d[open] {flex-basis:100%}
+.party-page .lc-coins .coin-pop {position:static;width:auto;max-width:100%;margin-top:.4em;overflow-wrap:anywhere;box-shadow:none}
+.party-page .loot-got {min-width:0;border-radius:.75rem;padding:1rem;background:var(--bg2)}
+.party-page .lg-head {align-items:center;gap:.35rem .6rem}
+.party-page .lg-title {font-size:var(--fs-2xs)}
+.party-page .loot-got .lg-list {grid-template-columns:minmax(0,1fr);font-size:var(--fs-xs);row-gap:.65rem}
+.party-page .lg-list li {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.3rem .7rem;align-items:center}
+.party-page .lg-list .lg-name {grid-column:1;grid-row:1;font-weight:500}
+.party-page .lg-list .lg-val {grid-column:2;grid-row:1;max-width:9em}
+.party-page .lg-list .lg-bar {grid-column:1/-1;grid-row:2}
+.party-page .lg-bar {height:.35rem}
+.party-page .loot-sub {flex-wrap:wrap;margin:1rem 0 .6rem}
+.party-page .loot-list {grid-template-columns:repeat(auto-fit,minmax(min(17rem,100%),1fr));gap:.65rem}
+.party-page .loot-item {min-width:0;padding:.85rem;gap:.6rem;border-radius:.7rem;background:linear-gradient(135deg,color-mix(in srgb,var(--kind-c) 10%,var(--panel)),var(--bg2) 75%);border-color:color-mix(in srgb,var(--kind-c) 30%,var(--border));grid-template-rows:auto 1fr auto}
+.party-page .li-ic {width:2.25rem;height:2.25rem;border-radius:.5rem}
+.party-page .party-item-kind {display:block;font-size:var(--fs-2xs);margin-bottom:.25em}
+.party-page .li-title {font-size:var(--fs-md)}
+.party-page .li-meta {font-size:var(--fs-2xs)}
+.party-page .li-notes {font-size:var(--fs-xs);font-style:normal}
+.party-page .li-act {align-self:end;border-top:1px dashed var(--border);padding-top:.55rem;margin-top:.2rem;min-width:0}
+.party-page .li-act:empty {display:none}
+.party-page .li-take {min-width:0;flex:1 1 10rem}
+.party-page .li-take select {min-width:0;max-width:100%;flex:1 1 9rem;width:0;font-size:var(--fs-xs)}
+.party-page .li-note {align-self:end;min-width:0}
+.party-page #loot .deal-lobby {margin:.9rem 0 0;padding:.8rem 0 0;border:0;border-top:1px dashed var(--border);border-radius:0;background:none;box-shadow:none}
+.party-page #loot .deal-lobby h3 {font-size:var(--fs-base)}
+.party-page #loot .deal-lobby>.btn {margin-left:auto}
+/* Материалы: карточки с печатью для текста и настоящей миниатюрой для изображения. */
+.party-page #handouts {background:radial-gradient(ellipse at 100% 100%,var(--accent-faint),transparent 60%),var(--panel)}
+.party-page .ho-list {gap:.65rem;margin:0}
+.party-page .ho-item {--ho-tone:var(--blue);display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;padding:.8rem;gap:.6rem .8rem;border-radius:.65rem;background:var(--bg2);border-color:color-mix(in srgb,var(--ho-tone) 22%,var(--border))}
+.party-page .ho-item.kind-text {--ho-tone:var(--red)}
+.party-page .ho-item.kind-audio {--ho-tone:var(--secret)}
+.party-page .ho-item.kind-video {--ho-tone:var(--green)}
+.party-page .ho-ic {width:2.7rem;height:3.2rem;border-radius:.2rem;border:1px solid var(--party-edge);background:linear-gradient(145deg,color-mix(in srgb,var(--accent2) 18%,var(--panel)),var(--bg2));color:var(--ho-tone);box-shadow:inset 0 0 0 .18rem var(--bg2)}
+.party-page .ho-thumb {width:3.2rem;height:3.2rem;object-fit:cover;border-radius:.4rem;border:1px solid var(--border)}
+.party-page .ho-main {overflow-wrap:anywhere;line-height:1.5}
+.party-page .ho-main>b {font-size:var(--fs-base)}
+.party-page .ho-main>.small {font-size:var(--fs-xs)}
+.party-page .ho-act {min-width:0;max-width:100%}
+.party-page .ho-note {grid-column:1/-1;min-width:0}
+@media(max-width:760px) {
+  .party-page :is(#loot,#journal,#handouts,.combat,.combat-empty) {padding:.8rem}
+  .party-page .party-current-turn {flex:1 1 100%}
+  .party-page .ho-item {grid-template-columns:auto minmax(0,1fr)}
+  .party-page .ho-act {grid-column:1/-1;padding-top:.5em;border-top:1px dashed var(--border)}
+  .party-page .party-combat-idle>.btn {margin-left:auto}
+}
+@media(max-width:1100px) {
+  .party-roster {grid-template-columns:minmax(0,1fr)}
+  .party-page .party-scene .cards {grid-template-columns:repeat(auto-fill,minmax(min(17rem,100%),1fr))}
+}
+@media(max-width:600px) {
+  .party-page {max-width:100%}
+  .party-page .party-crest {width:2.6rem}
+  .party-page .party-crest .ic {width:1.25rem;height:1.25rem}
+  .party-page .party-crest .camp-sign {width:1.6rem;height:1.6rem;--sign-w:40}
+  .party-page .party-title {gap:.5rem}
+  .party-page .party-session {flex:1 1 100%}
+  .party-page .gm-panel .note-form input.grow {flex-basis:100%}
+  .party-page .party-command-head .gm-row {width:100%}
+  .party-page .loot-got .lg-list {grid-template-columns:minmax(0,1fr)}
+  .party-page .loot-got .lg-val {max-width:34vw}
+}
+@media(max-width:360px) {.party-page .party-crest {display:none}}
+/* Узкий экран: список кампаний во всю ширину заголовка, сразу под строкой «Кампания · …» — иначе он начинается от названия
+   и уходит за правый край экрана */
+@media(max-width:600px) {
+  .party-page .party-heading {position:relative}
+  .party-page .party-heading .camp-pick {position:static}
+  .party-page .party-heading .camp-pick>.camp-list {left:0;right:0;top:auto;margin-top:6px;width:auto;min-width:0;max-width:none}
+}
+/* Limit only the card label: the full name remains in the title and dialog. */
+.party-page .member-tile .mt-name {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.party-page .loot-top {align-items:start}
+.party-page .deal-lobby {display:flex;align-items:center;gap:.4em .85em;flex-wrap:wrap;padding:.6em .85em}
+.party-page .deal-lobby h3 {margin:0}
+.party-page .deal-lobby-summary {flex:1 1 12em;margin:0;overflow-wrap:anywhere}
+.party-page .deal-lobby :is(.deal-lobby-summary,.deal-lobby-error):empty {display:none}
+.party-page .gm-tools>.btn {white-space:normal;min-width:0;max-width:100%;overflow-wrap:anywhere}
+@media(max-width:600px) {
+  .party-page .th-group {display:block}
+  .party-page .th-group ul {min-width:0;overflow-wrap:anywhere}
+  .party-page .th-label {display:block;white-space:normal}
+  .party-page .loot-item {grid-template-columns:auto minmax(0,1fr)}
+  .party-page .li-meta>span {min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+  .party-page .trk-hp-form .trk-dsrc {min-width:0;max-width:100%;flex:0 1 9em}
+  .party-page .trk-side {min-width:0;max-width:100%;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .party-page .trk-stat {overflow-wrap:anywhere}
+  .party-page .cond-list {min-width:0;max-width:100%}
+  .party-page .cond-chip {max-width:100%;white-space:normal;flex-wrap:wrap;overflow-wrap:anywhere}
+  .party-page .chk-chip {max-width:100%;white-space:normal;overflow-wrap:anywhere}
+  .party-page .hero-head>.hero-pic>.mini-avatar {width:min(14rem,62vw);min-height:0;aspect-ratio:1}
+  /* на телефоне имя встаёт под портрет — ровно по левому краю страницы, без захода на портрет */
+  .party-page .hero-info {margin-left:0}
+  .party-page .hero-info .hero-name {font-size:var(--fs-3xl)}
+  .party-page .hero-info .muted {font-size:var(--fs-lg)}
+}
+@media(max-width:600px) {
+  .party-page #combat :is(.combat-actions,.add-combatant,.turn-timer-ctl) {min-width:0;max-width:100%;overflow-wrap:anywhere}
+  .party-page #combat .add-combatant select {width:min(24em,100%);min-width:0;max-width:100%}
+  .party-page #combat .combat-actions>.check {min-width:0;max-width:100%;white-space:normal}
+  .party-page #combat :is(.combat-actions,.add-combatant)>.btn {max-width:100%;white-space:normal;overflow-wrap:anywhere}
+}
+
+/* Значки на плитке: не больше пяти, остальные — в «+N» с подсказкой-списком (static/tips.js). */
+.party-page .mt-icons .mt-x {display:none}
+.party-page .mt-more {display:inline-grid;place-items:center;min-width:1.9em;height:1.45em;padding:0 .45em;border-radius:var(--r-pill);border:1px solid var(--border);background:var(--bg2);color:var(--text);font:700 var(--fs-2xs)/1 var(--font-ui);cursor:help;vertical-align:middle}
+.party-page .mt-more:hover,.party-page .mt-more:focus-visible {border-color:var(--accent)}
+.party-page .party-level,.party-page .temp-hp,.party-page .mt-icons [data-tip] {cursor:help}
+/* Статус героя словами — маленьким бейджем внизу портрета; рамка плитки остаётся за хитами. */
+.party-badge {--tone:var(--muted);position:absolute;z-index:2;left:2.5rem;bottom:.2em;display:inline-flex;align-items:center;gap:.35em;max-width:calc(100% - 2.6rem);padding:.2em .55em .2em .45em;border-radius:var(--r-pill);
+  background:color-mix(in srgb,var(--tone) 24%,var(--bg2));box-shadow:0 0 0 1px color-mix(in srgb,var(--tone) 45%,transparent),0 2px 6px var(--shadow);
+  color:color-mix(in srgb,var(--tone) 60%,var(--text));font:600 var(--fs-2xs)/1.15 var(--font-ui);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.party-badge::before {content:"";flex:none;width:.5em;height:.5em;border-radius:50%;background:var(--tone)}
+.party-badge.pb-pending {--tone:var(--blue)} .party-badge.pb-rework {--tone:var(--red)} .party-badge.pb-missing {--tone:var(--accent)}
+.party-badge.pb-dead::before {content:"✝";width:auto;height:auto;background:none;color:var(--tone);font-size:var(--fs-xs)}
+@media (max-width: 640px) { .party-badge {left:.1rem;top:.1em;bottom:auto;max-width:none} }
+
+/* Заголовок: «Кампания · Перекрёсток» открывает список кампаний; «⋯» у Мастера. */
+.party-page .camp-pick {position:relative;display:inline-block;max-width:100%}
+.party-page .camp-pick>summary.camp-pick-btn {display:block;position:relative;max-width:100%;padding:.1em 1.3em .1em 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:0;border-radius:var(--r-sm);background:none}
+.party-page .camp-pick>summary.camp-pick-btn .camp-chev {position:absolute;right:.25em;top:.45em}
+@media (hover: hover) { .party-page .camp-pick>summary:hover {text-decoration:underline dotted;text-underline-offset:4px} }
+.party-page .camp-chev {width:.45em;height:.45em;margin-top:-.2em;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .25s cubic-bezier(.3,1.35,.5,1)}
+.party-page .camp-pick[open] .camp-chev {transform:rotate(225deg);margin-top:.2em}
+.party-page .camp-list {left:0;right:auto;width:max-content;min-width:min(16rem,calc(100vw - 1.5rem));max-width:calc(100vw - 1.5rem);padding:.35em}
+.party-page .camp-list a>span:first-child,.party-page .camp-list a>.camp-mark+span {min-width:0;overflow-wrap:anywhere}
+/* знак каждой кампании в списке; у кампании без знака — бледный щит */
+.party-page .camp-list .camp-mark {display:grid;place-items:center;flex:none;width:1.5rem;height:1.5rem;color:var(--accent2)}
+.party-page .camp-list .camp-mark .camp-sign {width:1.4rem;height:1.4rem;--sign-w:44}
+.party-page .camp-list .camp-mark.is-blank {color:var(--muted);opacity:.55}
+.party-page .camp-list a {display:flex;align-items:center;gap:.6em;padding:.5em .7em;border-radius:var(--r-md);color:var(--text);text-decoration:none;font-family:var(--font-ui)}
+@media (hover: hover) { .party-page .camp-list a:hover {background:var(--bg2)} }
+.party-page .camp-list a small {display:block;color:var(--muted);font-size:var(--fs-xs)}
+.party-page .camp-list .camp-check {margin-left:auto;color:var(--accent2)}
+.party-page .party-session {justify-content:flex-end}
+.party-page .party-more {position:relative}
+.party-page .party-more>summary.party-more-btn {display:inline-grid;place-items:center;width:2.2em;height:2.2em;padding:0;border:1px solid transparent;font-size:var(--fs-lg);line-height:1;color:var(--muted)}
+@media (hover: hover) { .party-page .party-more>summary.party-more-btn:hover {color:var(--text);border-color:var(--border)} }
+.party-page .party-more .dropdown {padding:.35em}
+.party-page .party-more .dropdown .linkbtn {display:flex;align-items:center;gap:.5em;width:100%;padding:.5em .7em;border-radius:var(--r-md);text-align:left}
+/* Ширма: статус сессии плашкой, инструменты в одну строку, переключатель справа. */
+.party-page .party-command-head {gap:.6em .8em}
+.party-page .party-command-head>.gm-row {margin-left:auto;align-items:center;gap:.4em}
+.party-page .gm-session {display:inline-flex;align-items:center;gap:.45em;padding:.25em .8em;border-radius:var(--r-pill);font:500 var(--fs-xs)/1.2 var(--font-ui);
+  border:1px solid color-mix(in srgb,var(--blue) 38%,var(--border));background:color-mix(in srgb,var(--blue) 10%,transparent);color:color-mix(in srgb,var(--blue) 55%,var(--text));cursor:help}
+.party-page .gm-session .ic {width:1em;height:1em;color:var(--blue)}
+.party-page .gm-session.live {cursor:default;border-color:color-mix(in srgb,var(--green) 45%,var(--border));background:color-mix(in srgb,var(--green) 12%,transparent);color:color-mix(in srgb,var(--green) 55%,var(--text))}
+.party-page .gm-session .dot {width:.55em;height:.55em;border-radius:50%;background:var(--green);animation:pulse 1.6s infinite}
+.party-page .party-gm-actions {align-items:center}
+.party-page .gm-tools>.btn {position:relative;min-height:2.2em;padding-block:.3em}
+.party-page .party-gm-actions>.switch-form {margin-left:auto}
+.party-page .gm-count {position:absolute;top:-.5em;right:-.45em;display:grid;place-items:center;min-width:1.45em;height:1.45em;padding:0 .35em;border-radius:var(--r-pill);
+  background:var(--secret);color:var(--bg);font:700 var(--fs-2xs)/1 var(--font-ui);box-shadow:0 0 0 2px var(--panel)}
+.party-page .note-form {align-items:center;flex-wrap:wrap}
+.party-page .note-who {flex:none}
+.party-page .note-who button {padding:.4em .8em;white-space:nowrap}
+/* «Ждут повышения» — фиолетовые строки с портретом; отмена — в «⋯», удержанием. */
+.party-page .lu-rows {display:grid;gap:.5em;margin-top:.8em}
+.party-page .lu-row {display:flex;align-items:center;flex-wrap:wrap;gap:.5em .8em;padding:.5em .6em;border-radius:var(--r-lg);
+  border:1px solid color-mix(in srgb,var(--secret) 38%,var(--border));background:linear-gradient(100deg,color-mix(in srgb,var(--secret) 14%,transparent),transparent 75%)}
+.party-page .lu-up {display:grid;place-items:center;color:var(--secret)}
+.party-page .lu-up .ic {width:1.4em;height:1.4em}
+@media (prefers-reduced-motion:no-preference) {.party-page .lu-up .ic {animation:lu-levit 1.8s ease-in-out infinite}}
+@keyframes lu-levit {50% {transform:translateY(-3px)}}
+.party-page .lu-ava {flex:none;width:2.6rem;height:2.6rem;margin:0;border:0;object-fit:cover;object-position:center top;display:grid;place-items:center;font:700 var(--fs-lg)/1 var(--font-head);color:var(--accent2);background:var(--avatar-bg);
+  -webkit-mask:var(--pmask) center/100% 100% no-repeat;mask:var(--pmask) center/100% 100% no-repeat}
+.party-page img.lu-ava {background:transparent}
+.party-page .lu-txt {flex:1 1 14rem;min-width:0;font-family:var(--font-ui);line-height:1.35}
+.party-page .lu-txt b {font-family:var(--font-head);color:var(--accent2)}
+.party-page .lu-txt small {display:block;color:var(--muted);font-size:var(--fs-xs)}
+.party-page .lu-acts {display:flex;align-items:center;gap:.35em;margin-left:auto}
+.party-page .lu-fill {border-color:color-mix(in srgb,var(--secret) 50%,var(--border));background:linear-gradient(145deg,color-mix(in srgb,var(--secret) 18%,transparent),var(--bg2));color:color-mix(in srgb,var(--secret) 55%,var(--text))}
+.party-page .lu-more {position:relative}
+.party-page .lu-more>summary.icon-btn {padding:0;border-color:transparent;font-size:var(--fs-lg);color:var(--muted)}
+.party-page .lu-more .dropdown {padding:.35em;min-width:15rem}
+.party-page .lu-more .dropdown a,.party-page .lu-more .dropdown .linkbtn {display:flex;align-items:center;gap:.5em;width:100%;padding:.5em .7em;border-radius:var(--r-md);text-align:left;font-family:var(--font-ui)}
+.party-page .lu-more .danger-link {color:var(--red)}
+@media(max-width:600px) {
+  .party-page .party-command-head>.gm-row {margin-left:0;width:100%}
+  .party-page .party-command-head>.gm-row>.btn,.party-page .party-command-head>.gm-row>form {flex:1}
+  .party-page .party-command-head>.gm-row>form .btn {width:100%}
+  .party-page .party-gm-actions>.switch-form {margin-left:0;flex-basis:100%}
+}
+.party-page .party-gm-actions {gap:.4em}
+.party-page .gm-tools>.btn {font-size:var(--fs-md);padding-inline:.65em .8em;gap:.4em}
+.party-page .gm-tools>.btn .ic {height:1.55em;width:1.55em}
+.party-page .party-gm-actions>.switch-form .switch {font-size:var(--fs-sm)}
+.party-page .gm-tools {display:contents}
+@media(max-width:600px) {
+  .party-page .gm-tools {display:flex;gap:.35em;flex:1 1 100%;min-width:0;overflow-x:auto;scrollbar-width:none;padding:.5em .1em .1em;margin:-.5em -.1em 0;
+    -webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent)}
+  .party-page .gm-tools::-webkit-scrollbar {display:none}
+  .party-page .gm-tools>.btn {flex:0 0 auto;flex-direction:column;justify-content:center;gap:.3em;min-width:4.1rem;min-height:0;padding:.55em .25em .45em;font-size:var(--fs-2xs);line-height:1.1;text-align:center;white-space:nowrap}
+  .party-page .gm-tools>.btn .ic {width:2.1em;height:2.1em}
+  .party-page .party-gm-actions>.switch-form {flex-basis:100%;padding-top:.2em}
+  .party-page .gm-count {top:-.35em;right:-.2em}
+}
+
+/* НПС в сцене: синяя «сцена» с софитом, внутри круглые портреты. */
+.party-page .party-scene {position:relative;isolation:isolate;overflow:hidden;border-color:color-mix(in srgb,var(--blue) 35%,var(--border));border-radius:var(--r-xl);
+  background:radial-gradient(ellipse 120% 70% at 50% 108%,color-mix(in srgb,var(--blue) 14%,transparent),transparent 60%),radial-gradient(ellipse at 100% 0,color-mix(in srgb,var(--blue) 14%,transparent),transparent 70%),var(--bg2)}
+.party-page .party-scene::before {content:"";position:absolute;z-index:-1;left:50%;top:0;width:80%;height:100%;transform:translateX(-50%);pointer-events:none;opacity:.55;
+  background:linear-gradient(to bottom,color-mix(in srgb,var(--blue) 22%,transparent),transparent 85%);clip-path:polygon(38% 0,62% 0,100% 100%,0 100%)}
+@media (prefers-reduced-motion:no-preference) {.party-page .party-scene::before {animation:scene-spot 6s ease-in-out infinite alternate}}
+@keyframes scene-spot {from {transform:translateX(-56%) rotate(-3deg)} to {transform:translateX(-44%) rotate(3deg)}}
+.party-page .party-scene .section-head h2 {color:color-mix(in srgb,var(--blue) 45%,var(--text))}
+.party-page .party-scene .party-count {border-color:color-mix(in srgb,var(--blue) 60%,transparent);background:color-mix(in srgb,var(--blue) 26%,var(--bg2));color:var(--text)}
+.party-page .party-scene .scene-new {margin-left:auto;display:inline-grid;place-items:center;width:2.1em;height:2.1em;padding:0;font-size:var(--fs-lg);line-height:1;
+  border-color:color-mix(in srgb,var(--blue) 45%,var(--border));color:var(--blue);background:color-mix(in srgb,var(--blue) 10%,var(--bg2))}
+.party-page .scene-stage {display:flex;flex-wrap:wrap;justify-content:center;gap:.8em .6em;padding:.4em 0 .6em}
+.party-page .scene-npc {display:grid;justify-items:center;align-content:start;gap:.3em;width:5.6rem;padding:0;border:0;background:none;color:var(--text);text-align:center;text-decoration:none;cursor:pointer;font:inherit}
+.party-page .scene-ring {display:grid;place-items:center;width:4.4rem;height:4.4rem;border-radius:50%;padding:2px;transition:transform .2s cubic-bezier(.3,1.35,.5,1);
+  background:conic-gradient(from 210deg,var(--blue),transparent 45%,color-mix(in srgb,var(--blue) 60%,transparent) 70%,var(--blue))}
+.party-page .scene-npc:hover .scene-ring,.party-page .scene-npc:focus-visible .scene-ring {transform:translateY(-3px) scale(1.04)}
+.party-page .scene-ava {width:100%;height:100%;margin:0;border:0!important;border-radius:50%;object-fit:cover;object-position:center top;box-shadow:inset 0 0 0 2px var(--bg2);-webkit-mask:none;mask:none;
+  background:radial-gradient(circle at 50% 40%,color-mix(in srgb,var(--blue) 55%,var(--bg2)),color-mix(in srgb,var(--blue) 18%,var(--bg2)) 75%)}
+.party-page .scene-npc b {font:700 var(--fs-sm)/1.15 var(--font-head);overflow-wrap:anywhere}
+.party-page .scene-npc small { color:var(--muted); font:400 var(--fs-2xs)/1.2 var(--font-ui); display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
+.party-page .scene-npc.unlisted .scene-ring {opacity:.6;background:repeating-conic-gradient(var(--muted) 0 8deg,transparent 8deg 16deg)}
+.party-page .scene-add .scene-ring {background:none;border:1.5px dashed color-mix(in srgb,var(--blue) 50%,var(--border));color:var(--blue);font-size:var(--fs-2xl);font-family:var(--font-ui)}
+.party-page .scene-add b {color:var(--blue);font-family:var(--font-ui);font-weight:600}
+.party-page .scene-empty {margin:0 0 .4em;text-align:center;color:color-mix(in srgb,var(--blue) 30%,var(--muted));font:400 var(--fs-md)/1.4 var(--font-ui)}
+.party-page .party-scene .all-npcs {border-color:color-mix(in srgb,var(--blue) 25%,var(--border));background:color-mix(in srgb,var(--bg) 40%,transparent)}
+/* Пустой сундук — одна строка внутри карточки с водяным знаком. */
+.party-page .loot-top.is-empty {grid-template-columns:minmax(0,1fr)}
+.party-page .party-chest-empty {display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:.8em 1em;position:relative}
+.party-page .party-chest-empty .lc-ic {flex:none}
+.party-page .lc-empty-text {flex:1 1 16rem;min-width:0;display:grid;gap:.2em}
+.party-page .lc-empty-text b {font-family:var(--font-head);font-size:var(--fs-lg);color:var(--accent2)}
+.party-page .lc-empty-text span {font-family:var(--font-ui);font-size:var(--fs-sm);color:color-mix(in srgb,var(--text) 78%,var(--muted))}
+.party-page .lc-empty-coins {margin-left:auto}
+
+/* Журнал: карточка закреплённой (или последней) записи вместо большой кнопки; «кто-то закрепил». */
+.party-page #journal {display:grid;gap:.8rem;align-content:start}
+.party-page #journal>.section-head {margin-bottom:0}
+.party-page .j-focus-wrap {position:relative}
+.party-page .j-focus {position:relative;isolation:isolate;overflow:hidden;display:grid;gap:.4em;padding:.9em 3em .85em 1.1em;border-radius:var(--r-lg);text-decoration:none;color:var(--text);
+  border:1px solid var(--party-edge);background:linear-gradient(135deg,var(--accent-soft),var(--bg2) 80%);transition:border-color .2s,transform .15s}
+@media (hover: hover) { .party-page .j-focus:hover {border-color:var(--accent);transform:translateY(-1px);text-decoration:none} }
+.party-page .j-focus::before {content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:linear-gradient(var(--accent2),var(--accent))}
+.party-page .j-wm {position:absolute;z-index:-1;right:-.6rem;bottom:-1.1rem;width:6.5rem;height:6.5rem;color:var(--green);opacity:.1;transform:rotate(10deg)}
+.party-page .j-wm .ic {width:100%;height:100%}
+.party-page .j-k {display:flex;align-items:center;gap:.4em;font:700 var(--fs-2xs)/1.2 var(--font-ui);letter-spacing:.1em;text-transform:uppercase;color:var(--accent2)}
+.party-page .j-k .ic {width:1.1em;height:1.1em}
+.party-page .j-focus.mine .j-k .ic {transform:rotate(25deg)}
+.party-page .j-title {font:700 var(--fs-lg)/1.25 var(--font-head);color:var(--accent2);overflow-wrap:anywhere}
+.party-page .j-ex {font-size:var(--fs-sm);line-height:1.45;color:color-mix(in srgb,var(--text) 82%,var(--muted));overflow-wrap:anywhere}
+.party-page .j-who {font:400 var(--fs-xs)/1.2 var(--font-ui);color:var(--muted)}
+.party-page .j-pin-form {position:absolute;top:.5em;right:.5em;margin:0}
+.party-page .j-pin {color:var(--muted);border-color:transparent;background:none}
+@media (hover: hover) { .party-page .j-pin:hover {color:var(--accent2);border-color:var(--border)} }
+.party-page .j-pin.on {color:var(--accent2)}
+.party-page .j-pin.on .ic {transform:rotate(25deg)}
+.party-page .j-open {display:flex;align-items:center;gap:.5em;min-height:2.5em;padding:0 .9em;border-radius:var(--r-lg);border:1px dashed var(--party-edge);background:var(--accent-faint);
+  color:var(--accent2);font:700 var(--fs-md)/1.2 var(--font-ui);text-decoration:none}
+@media (hover: hover) { .party-page .j-open:hover {border-style:solid;border-color:var(--accent);text-decoration:none} }
+.party-page .j-open .j-n {color:var(--muted);font-weight:400}
+.party-page .j-open .j-arrow {margin-left:auto;transition:transform .2s cubic-bezier(.3,1.35,.5,1)}
+@media (hover: hover) { .party-page .j-open:hover .j-arrow {transform:translateX(4px)} }
+.party-page .j-empty {margin:0;color:var(--muted);font:400 var(--fs-md)/1.45 var(--font-ui)}
+.party-page .j-nudge {display:flex;align-items:center;flex-wrap:wrap;gap:.45em .6em;padding:.55em .6em .55em .75em;border-radius:var(--r-lg);
+  border:1px solid color-mix(in srgb,var(--green) 35%,var(--border));background:color-mix(in srgb,var(--green) 9%,var(--bg2));font:500 var(--fs-sm)/1.35 var(--font-ui)}
+.party-page .j-nudge>.ic {color:var(--green);transform:rotate(25deg);flex:none}
+.party-page .j-nudge>span {flex:1 1 10rem;min-width:0}
+.party-page .j-nudge b {color:var(--accent2);font-weight:600}
+.party-page .j-nudge-x {border-color:transparent;color:var(--muted)}
+@media (prefers-reduced-motion:no-preference) {.party-page .j-nudge {animation:j-nudge-in .5s cubic-bezier(.3,1.35,.5,1)}}
+@keyframes j-nudge-in {from {opacity:0;transform:translateY(-8px) scale(.96)}}
+.party-page #journal .jsum {margin:0}
+.party-page #journal .jsum li {margin:.35em 0}
+.party-page #journal>* {min-width:0}
+.party-page #journal .jsum li a {min-width:0}
+.party-page #journal .jsum li a span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Лог на «Отряде»: «весь лог», переключатель-глаз и «⋯» справа; мини-портрет того, кто сделал запись. */
+.party-page .log-head {align-items:center;gap:.4em .7em}
+.party-page .log-head h2 {display:flex;align-items:center;gap:.45em}
+.party-page .log-all {font-family:var(--font-ui);font-size:var(--fs-sm)}
+.party-page .log-tools-r {margin-left:auto;display:flex;align-items:center;gap:.3em}
+.party-page .log-tools-r .switch {margin:0}
+.party-page .log-more {position:relative}
+.party-page .log-more>summary.icon-btn {padding:0;border-color:transparent;font-size:var(--fs-lg);color:var(--muted)}
+.party-page .log-more .dropdown {padding:.35em;min-width:13rem}
+.party-page .log-more .dropdown a,.party-page .log-more .dropdown .linkbtn {display:flex;align-items:center;gap:.5em;width:100%;padding:.5em .7em;border-radius:var(--r-md);text-align:left;font-family:var(--font-ui)}
+.party-page .log-more .danger-link {color:var(--red)}
+.party-page .log-list-who li {display:flex;align-items:baseline;gap:.5em}
+.party-page .log-who {flex:none;align-self:center;display:inline-grid;place-items:center;width:1.7rem;height:1.7rem;cursor:help}
+.party-page .log-who-ava {width:100%;height:100%;margin:0;border:0;object-fit:cover;object-position:center top;display:grid;place-items:center;font:700 var(--fs-xs)/1 var(--font-head);color:var(--accent2);background:var(--avatar-bg);-webkit-mask:var(--pmask) center/100% 100% no-repeat;mask:var(--pmask) center/100% 100% no-repeat}
+.party-page img.log-who-ava {background:transparent}
+.party-page .log-who.letter {border-radius:50%;background:var(--accent-soft);color:var(--accent2);font:700 var(--fs-xs)/1 var(--font-head)}
+/* Свой герой: одна строка статуса, тихие пилюли вместо пустых рамок, вид «Полный / Компактный». */
+.party-page .hero-side {display:flex;align-items:center;flex-wrap:wrap;gap:.5em;margin-left:auto}
+.party-page .hero-view button {display:inline-flex;align-items:center;gap:.35em;padding:.4em .8em;font-weight:700}
+.party-page .hero-view .ic {width:1em;height:1em}
+.party-page .hero-pick {position:relative}
+.party-page .hero-pick>summary.hero-pick-btn {display:inline-flex;align-items:center;gap:.4em;font-family:var(--font-ui);background:var(--input)}
+.party-page .hero-pick .camp-list {left:auto;right:0}
+.party-page .hero-pick[open] .camp-chev {transform:rotate(225deg);margin-top:.2em}
+.party-page .hero-status {display:flex;align-items:center;flex-wrap:wrap;gap:.45em;padding:.55em .9em;border-radius:var(--r-lg);border:1px solid color-mix(in srgb,var(--blue) 30%,var(--border));background:linear-gradient(100deg,color-mix(in srgb,var(--blue) 12%,transparent),transparent 80%);color:color-mix(in srgb,var(--blue) 35%,var(--text));font-family:var(--font-ui);font-size:var(--fs-md)}
+.party-page .hero-status .ic {color:var(--blue)}
+.party-page .hs-sep {width:1px;align-self:stretch;margin:0 .35em;background:var(--border)}
+.party-page #hero .tracker>.section-head>.muted.small:not(.trk-note) {display:none}
+.party-page .trk-quiet {display:flex;flex-wrap:wrap;gap:.4em;margin:.2em 0 .6em}
+.party-page .trk-quiet span {display:inline-flex;align-items:center;gap:.4em;padding:.25em .8em;border-radius:var(--r-pill);border:1px dashed var(--border);color:var(--muted);font:500 var(--fs-xs)/1.3 var(--font-ui)}
+.party-page .trk-quiet .ic {width:1em;height:1em;color:color-mix(in srgb,var(--accent) 60%,var(--muted))}
+/* «Герой», ячейки заклинаний и ресурсы. Раньше они стояли рядом в одной строке сетки, и коробка ячеек тянулась до высоты списка
+   ресурсов: одна строка квадратиков в огромной пустой рамке. Теперь ячейки — полоса во всю ширину, ресурсы под ней в две колонки.
+   Круги — колонками одной ширины (--slv-col — под самый широкий, 1 круг из четырёх ячеек, свой у каждого вида), «осталось / всего»
+   у правого края группы: у волшебника 20 ур. круги встают ровной таблицей. На узком экране круг — строка во всю ширину, как ресурс.
+   Ячейки договора — своей строкой. Компактный вид — как был. */
+.party-page #hero:not(.compact) .trk-pools {grid-template-columns:1fr}
+.party-page #hero:not(.compact) .trk-slots {--slv-col:11.4rem}
+.party-page #hero:not(.compact) .trk-slots.slv-crystal {--slv-col:12.4rem}
+.party-page #hero:not(.compact) .trk-slots.slv-rune {--slv-col:13.6rem}
+.party-page #hero:not(.compact) .trk-slots.slv-seal {--slv-col:14rem}
+@media (pointer:coarse) {
+  .party-page #hero:not(.compact) .trk-slots {--slv-col:12.4rem} .party-page #hero:not(.compact) .trk-slots.slv-crystal {--slv-col:13rem}
+  .party-page #hero:not(.compact) .trk-slots.slv-rune {--slv-col:14.8rem} .party-page #hero:not(.compact) .trk-slots.slv-seal {--slv-col:14.2rem}
+}
+.party-page #hero:not(.compact) .trk-slots .slots {gap:.55em 2.4em}
+.party-page #hero:not(.compact) .trk-slots .slot-level:not(:has(.pact)) {flex:0 0 auto;min-width:var(--slv-col)}
+.party-page #hero:not(.compact) .trk-slots .slot-level:not(:has(.pact)) > .pip-count {margin-left:auto;padding-left:.6em}
+.party-page #hero:not(.compact) .trk-slots .slot-level:has(.pact) {flex-basis:100%}
+@media (max-width:640px) {
+  .party-page #hero:not(.compact) .trk-slots .slot-level:not(:has(.pact)) {flex-basis:100%;min-width:0}
+  .party-page #hero:not(.compact) .trk-slots .slot-level > .pip-count {padding-left:.3em}
+}
+.party-page #hero:not(.compact) .trk-slots.slv-pip .pip.slot {width:1.15rem;height:1.15rem}
+.party-page #hero:not(.compact) .trk-res:not(.rsv-tile) .resources {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(26rem,100%),1fr));gap:.3em 2.5rem;align-items:start}
+
+/* ---------- Сводная таблица отряда: карточка, как «Бой», с понятной кнопкой «Развернуть / Свернуть» ---------- */
+.party-page .summary-table { margin: 1.2rem 0; border: 1px solid var(--border); border-radius: var(--r-xl); background: var(--panel); overflow: hidden; }
+.party-page .summary-table > summary { display: flex; align-items: center; gap: .9rem; padding: 1rem 1.3rem; font: inherit; color: var(--text); cursor: pointer; transition: background .15s; }
+@media (hover: hover) { .party-page .summary-table > summary:hover { background: color-mix(in srgb, var(--accent) 6%, transparent); } }
+.party-page .summary-table > summary::after { content: none !important; }
+.party-page .summary-table .st-ic { display: grid; place-items: center; width: 2.8rem; aspect-ratio: 1; flex: none; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
+  background: color-mix(in srgb, var(--accent) 10%, var(--bg2)); color: var(--accent2); }
+.party-page .summary-table .st-ic .ic { width: 1.35rem; height: 1.35rem; }
+.party-page .summary-table .st-txt { display: grid; gap: .15em; min-width: 0; flex: 1; }
+.party-page .summary-table .st-txt b { font: 700 var(--fs-xl)/1.2 var(--font-head); color: var(--accent2); }
+.party-page .summary-table .st-txt small { color: var(--muted); font-size: var(--fs-sm); }
+.party-page .summary-table .st-open { display: inline-flex; align-items: center; gap: .5em; flex: none; padding: .45em .9em; border: 1px solid var(--border); border-radius: var(--r-pill);
+  background: var(--bg2); font: 600 var(--fs-sm) var(--font-ui); color: var(--accent-text); transition: border-color .15s; }
+@media (hover: hover) { .party-page .summary-table > summary:hover .st-open { border-color: var(--accent); } }
+.party-page .summary-table .st-open::after { content: ""; width: .45em; height: .45em; margin-top: -.2em; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .3s cubic-bezier(.3, 1.35, .5, 1); }
+.party-page .summary-table[open] .st-open::after { transform: rotate(225deg); margin-top: .2em; }
+.party-page .summary-table .st-o2, .party-page .summary-table[open] .st-o1 { display: none; }
+.party-page .summary-table[open] .st-o2 { display: inline; }
+.party-page .summary-table[open] > summary { border-bottom: 1px dashed var(--border); }
+.party-page .summary-table > .table-wrap { padding: .6rem 1rem 1rem; margin: 0; }
+@media (max-width: 600px) { .party-page .summary-table .st-o1, .party-page .summary-table[open] .st-o2 { display: none; } .party-page .summary-table .st-open { padding: .6em; } .party-page .summary-table > summary { padding: .9rem; } }
+.party-page .party-roster + .summary-table { margin-top: 0; }   /* у состава отряда внизу уже свой отступ — зазоры сверху и снизу карточки одинаковые */
+.party-page form[data-players-act] { display: flex; align-items: center; align-self: center; margin: 0; }   /* «Игроки сами вносят данные» — по центру ряда инструментов */
+
+/* Переход по плитке настроек «Кампании»: нужный переключатель по центру экрана и подсвечен */
+.hash-flash { border-radius: var(--r-pill); outline: 3px solid var(--accent); outline-offset: 6px; animation: hash-flash 1.4s ease-in-out infinite; }
+@keyframes hash-flash { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 50% { box-shadow: 0 0 0 12px color-mix(in srgb, var(--accent) 45%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .hash-flash { animation: none; background: color-mix(in srgb, var(--accent) 22%, transparent); } }
+html.fx-reduced .hash-flash { animation: none; background: color-mix(in srgb, var(--accent) 22%, transparent); }
+
+/* строка текущего хода (аудит, п. 6): приглушённые подписи на подсветке — ярче, чтобы держать 4.5:1 */
+.party-page .combat-table tr.current :is(.muted, .turn-state, .kind-tag, .ac-tag) { color: color-mix(in srgb, var(--muted) 60%, var(--text)); }
+
+/* Окно героя из «Членов отряда»: на компьютере — две половины: слева «паспорт» (хиты, КД, вдохновение,
+   кости хитов), справа состояния, ячейки и ресурсы; внизу закреплены «Действие» и «Открыть лист»; на телефоне — шторка снизу. */
+/* Панель прилипает к самому краю окна, а не к его внутреннему отступу: иначе под ней в полосе отступа просвечивает прокручиваемое содержимое */
+.party-page .hero-dlg { --dlg-py: var(--sp-5); --dlg-px: var(--sp-6); padding: var(--dlg-py) var(--dlg-px); }
+.party-page .hero-dlg .md-foot { position: sticky; bottom: calc(-1 * var(--dlg-py)); z-index: 2; display: flex; flex-wrap: wrap; gap: .5em;
+  margin: .8em calc(-1 * var(--dlg-px)) calc(-1 * var(--dlg-py)); padding: .7em var(--dlg-px) var(--dlg-py);
+  border-top: 1px solid var(--border); background: var(--panel); }
+.party-page .hero-dlg .md-foot .btn:last-child { margin-left: auto; }
+@media (min-width: 900px) {
+  .party-page .hero-dlg { width: min(68rem, calc(100vw - 32px)); }
+  .party-page .hero-dlg .tracker { display: grid; grid-template-columns: minmax(0, 21rem) minmax(0, 1fr); column-gap: 1.6em; align-items: start; }
+  .party-page .hero-dlg .tracker > * { grid-column: 2; min-width: 0; }
+  .party-page .hero-dlg .tracker > :is(.section-head, .trk-notes, .conc-alert) { grid-column: 1 / -1; }
+  .party-page .hero-dlg .tracker > .trk-vitals { grid-column: 1; grid-row: span 8; flex-direction: column; align-items: stretch;
+    padding-right: 1.6em; border-right: 1px solid var(--border); }
+  .party-page .hero-dlg .tracker > .trk-vitals > * { flex: none; }
+}
+@media (max-width: 700px) {
+  .party-page .hero-dlg { --dlg-py: 1em; --dlg-px: 1em; }
+  .party-page .hero-dlg[open] { width: 100vw; max-width: 100vw; max-height: 92vh; margin: auto 0 0; border-radius: var(--r-xl) var(--r-xl) 0 0; }
+  .party-page .hero-dlg::before { content: ""; display: block; width: 2.6rem; height: 4px; margin: 0 auto .6em; border-radius: var(--r-pill); background: var(--border); }
+  .party-page .hero-dlg .md-foot .btn { flex: 1 1 auto; }
+}
+
+/* Окно героя, доделки (10.10а): кольцо хитов с дугой временных, быстрые ±, вид урона чипами, цифровая панель, вкладки, хиты в шапке */
+.party-page .hero-dlg .trk-hp { --hp-c: var(--green); }
+.party-page .hero-dlg .trk-hp[data-hp="mid"] { --hp-c: var(--gold); }
+.party-page .hero-dlg .trk-hp[data-hp="low"] { --hp-c: var(--red); }
+/* Кольцо: шкала из делений с переходом цвета к концу, подсветка по уровню хитов. --hp-p/--hp-t/--hp-col объявлены типами —
+   после правки hero-dlg.js ставит прежние значения, и кольцо перетекает к новым (трекер приходит с сервера заново) */
+@property --hp-p { syntax: "<number>"; inherits: true; initial-value: 0; }
+@property --hp-t { syntax: "<number>"; inherits: true; initial-value: 0; }
+@property --hp-col { syntax: "<color>"; inherits: true; initial-value: transparent; }
+.party-page .hero-dlg .trk-hp > .hp-big { --hp-p: var(--p); --hp-t: var(--t); --hp-col: var(--hp-c);
+  position: relative; isolation: isolate; display: grid; place-content: center; justify-items: center; width: 10rem; height: 10rem; margin: .5em auto .8em; border-radius: 50%; text-align: center;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--hp-col) 18%, var(--panel)), var(--panel) 66%, color-mix(in srgb, var(--hp-col) 22%, var(--panel)) 72%, transparent 73%);
+  box-shadow: 0 0 2.4rem -.9rem color-mix(in srgb, var(--hp-col) 60%, transparent);
+  transition: --hp-p .9s cubic-bezier(.2, .85, .25, 1), --hp-t .9s cubic-bezier(.2, .85, .25, 1), --hp-col .7s ease; }
+.party-page .hero-dlg .trk-hp > .hp-big::after { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(color-mix(in srgb, var(--hp-col) 55%, var(--panel)), var(--hp-col) calc(var(--hp-p) * 1%), color-mix(in srgb, var(--hp-col) 16%, var(--bg2)) 0);
+  -webkit-mask: radial-gradient(closest-side, transparent 77%, #000 78%), repeating-conic-gradient(from -.7deg, transparent 0 1.4deg, #000 1.4deg 9deg);
+  -webkit-mask-composite: source-in;
+  mask: radial-gradient(closest-side, transparent 77%, #000 78%) intersect, repeating-conic-gradient(from -.7deg, transparent 0 1.4deg, #000 1.4deg 9deg); }
+.party-page .hero-dlg .trk-hp > .hp-big::before { content: ""; position: absolute; inset: -7px; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(var(--blue) calc(var(--hp-t) * 1%), transparent 0);
+  -webkit-mask: radial-gradient(closest-side, transparent 92%, #000 93%); mask: radial-gradient(closest-side, transparent 92%, #000 93%); }
+.party-page .hero-dlg .trk-hp > .hp-big .hp-n { font-size: var(--fs-4xl); line-height: 1; color: var(--text);
+  text-shadow: 0 0 .6em color-mix(in srgb, var(--hp-col) 45%, transparent); font-variant-numeric: tabular-nums; }
+/* пока число катится, свечение обрезалось бы окошками цифр в прямоугольник — вспыхивает только цвет */
+.party-page .hero-dlg .trk-hp > .hp-big .hp-n.odo { text-shadow: none; }
+.party-page .hero-dlg .trk-hp > .hp-big .hp-n.odo-down { animation-name: hp-n-hurt; }
+.party-page .hero-dlg .trk-hp > .hp-big .hp-n.odo-up { animation-name: hp-n-heal; }
+@keyframes hp-n-hurt { 0%, 45% { color: var(--red); } }
+@keyframes hp-n-heal { 0%, 45% { color: var(--green); } }
+.party-page .hero-dlg .trk-hp > .hp-big > .muted { font-size: var(--fs-sm); letter-spacing: .04em; }
+.party-page .hero-dlg .trk-hp > .hp-big .temp-hp { display: block; margin-top: .2em; color: var(--blue); }
+/* после правки: на миг «удар» или «вдох» кольца и всплывающее −5 / +5 */
+.party-page .hero-dlg .trk-hp > .hp-big.hp-hit { animation: hp-ring-hit .5s ease-out; }
+.party-page .hero-dlg .trk-hp > .hp-big.hp-heal { animation: hp-ring-heal .8s ease-out; }
+@keyframes hp-ring-hit { 0% { transform: scale(1); } 25% { transform: scale(.94) rotate(-2deg); } 55% { transform: scale(1.02) rotate(1deg); } 100% { transform: none; } }
+@keyframes hp-ring-heal { 0% { transform: scale(1); } 40% { transform: scale(1.05); } 100% { transform: none; } }
+.party-page .hero-dlg .hp-delta { position: absolute; top: 4%; right: -6%; z-index: 1; padding: .05em .45em; border-radius: var(--r-pill); pointer-events: none;
+  font: 700 var(--fs-lg) var(--font-ui); font-variant-numeric: tabular-nums; background: var(--panel);
+  border: var(--border-w, 1px) solid currentColor; animation: hp-delta 1.4s ease-out forwards; }
+.party-page .hero-dlg .hp-delta.dmg { color: var(--red); }
+.party-page .hero-dlg .hp-delta.heal { color: var(--green); }
+@keyframes hp-delta { 0% { opacity: 0; transform: translateY(.5em) scale(.7); } 15% { opacity: 1; transform: translateY(0) scale(1.1); } 30% { transform: scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-1em); } }
+/* мало хитов — кольцо тихо «дышит» красным */
+.party-page .hero-dlg .trk-hp[data-hp="low"] > .hp-big { animation: hp-ring-low 2.2s ease-in-out infinite; }
+.party-page .hero-dlg .trk-hp[data-hp="low"] > .hp-big.hp-hit { animation: hp-ring-hit .5s ease-out, hp-ring-low 2.2s ease-in-out .5s infinite; }
+@keyframes hp-ring-low { 50% { box-shadow: 0 0 2.8rem -.5rem color-mix(in srgb, var(--hp-col) 75%, transparent); } }
+@media (prefers-reduced-motion: reduce) {
+  .party-page .hero-dlg .trk-hp[data-hp] > .hp-big, .party-page .hero-dlg .trk-hp[data-hp] > .hp-big:is(.hp-hit, .hp-heal) { transition: none; animation: none; }
+}
+:root.fx-reduced .party-page .hero-dlg .trk-hp[data-hp] > .hp-big, :root.fx-reduced .party-page .hero-dlg .trk-hp[data-hp] > .hp-big:is(.hp-hit, .hp-heal) { transition: none; animation: none; }
+.party-page .hero-dlg .trk-hp > .hpbar.big { display: none; }
+.party-page .hero-dlg .hp-quick, .party-page .hero-dlg .hp-dtypes { display: flex; flex-wrap: wrap; gap: .35em; margin: .5em 0; }
+.party-page .hero-dlg .hp-q, .party-page .hero-dlg .hp-pad-btn, .party-page .hero-dlg .hp-dt { cursor: pointer; font-variant-numeric: tabular-nums; }
+.party-page .hero-dlg .hp-q.dmg { border-color: color-mix(in srgb, var(--red) 55%, var(--border)); color: color-mix(in srgb, var(--red) 70%, var(--text)); }
+.party-page .hero-dlg .hp-q.heal { border-color: color-mix(in srgb, var(--green) 55%, var(--border)); color: color-mix(in srgb, var(--green) 70%, var(--text)); }
+.party-page .hero-dlg .hp-dt { font-size: var(--fs-xs); }
+.party-page .hero-dlg .hp-dt[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--text); }
+.party-page .hero-dlg .hp-pad { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .3em; max-width: 13rem; margin: .3em 0 .6em; }
+.party-page .hero-dlg .hp-pad[hidden] { display: none; }
+.party-page .hero-dlg .hp-key { min-height: var(--touch); border: var(--border-w) solid var(--border); border-radius: var(--r-md); background: var(--bg2); color: var(--text); font: 600 var(--fs-lg) var(--font-ui); cursor: pointer; }
+@media (hover: hover) { .party-page .hero-dlg .hp-key:hover { border-color: var(--accent); } }
+.party-page .hero-dlg .hero-tabs { margin: 0 0 .7em; overflow-x: auto; scrollbar-width: none; }
+.party-page .hero-dlg .hero-tabs button { flex: none; white-space: nowrap; }
+.party-page .hero-dlg .tracker[data-hero-tab-on] [data-hero-tab] { display: none; }
+.party-page .hero-dlg .tracker[data-hero-tab-on="fight"] [data-hero-tab="fight"], .party-page .hero-dlg .tracker[data-hero-tab-on="magic"] [data-hero-tab="magic"],
+.party-page .hero-dlg .tracker[data-hero-tab-on="powers"] [data-hero-tab="powers"], .party-page .hero-dlg .tracker[data-hero-tab-on="notes"] [data-hero-tab="notes"] { display: revert; }
+.party-page .hero-dlg .tracker[data-hero-tab-on] .trk-pools { display: block; }
+.party-page .hero-dlg .md-hp { display: none; margin-left: auto; padding: .15em .7em; border-radius: var(--r-pill); background: var(--bg2); font: 700 var(--fs-sm) var(--font-ui); font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 700px) {
+  .party-page .hero-dlg .md-head { position: sticky; top: -1px; z-index: 3; background: var(--panel); padding-top: .3em; padding-bottom: .3em; }
+  .party-page .hero-dlg .md-hp { display: inline-block; grid-area: hp; align-self: start; justify-self: start; margin: .45em 0 0; }
+  .party-page .hero-dlg .md-head:has(h2.nm-word) .md-hp { align-self: center; margin: 0; }
+  .party-page .hero-dlg .trk-hp > .hp-big { width: 8rem; height: 8rem; }
+}

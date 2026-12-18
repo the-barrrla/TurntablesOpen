@@ -1,0 +1,73 @@
+/* Менеджер слоёв: единый порядок окон и постоянные зоны. Логика — static/layers.js.
+   Шкала (снизу вверх): поток страницы < значки угла и баннеры (800–870) < тайное послание (880) < материал (940)
+   < заставки (950) < окно броска (960) < системные <dialog> (верхний слой браузера).
+   Важные окна по очереди показывает static/layers.js; шкала нужна, чтобы и в редких совпадениях бросок был сверху. */
+
+:root { --ly-bottom: max(12px, env(safe-area-inset-bottom)); }      /* на телефоне layers.js ставит высоту нижней панели + 8 px */
+
+/* ---------- окна: бросок выше всего, туториал — ниже окон ---------- */
+.check-modal { z-index: 960; }
+.tut-card { z-index: 866; }
+.tut-ring { z-index: 865; }
+body.ly-modal .tut-ring { display: none; }
+.msg-overlay[hidden] { display: none; }                           /* тайное послание уступило место броску и вернётся само */
+
+/* строка «Ещё 2 ждут: тайное послание, итог повышения» внизу открытого окна */
+.ly-wait { flex-basis: 100%; margin: .9em 0 0; padding-top: .55em; border-top: 1px dashed var(--border); color: var(--muted);
+  font: 500 var(--fs-sm)/1.35 var(--font-ui); text-align: center; }
+.ly-wait .ic { width: 1.05em; height: 1.05em; vertical-align: -.18em; color: var(--accent2); }
+.msg-paper .ly-wait { color: inherit; opacity: .75; }
+.ho-bar .ly-wait { margin: .2em 0 0; padding-top: .35em; }
+
+/* ---------- нижняя зона: ничего не прячется под нижней панелью телефона ---------- */
+/* --ly-lift: у нижнего края стоит липкая панель сохранения формы — баннеры встают над ней (layers.js) */
+.turn-banner { bottom: max(var(--ly-bottom), var(--ly-lift, 0px)); }
+.fb-conn { bottom: max(var(--ly-bottom), var(--ly-lift, 0px)); z-index: 870; width: max-content; max-width: calc(100vw - 24px); }   /* одной строкой, а не овалом на полэкрана */
+@media (max-width: 560px) { .fb-conn { font-size: var(--fs-sm); padding: .5em .85em; border-radius: var(--r-lg); } }   /* в две строки — плашка, а не «овал» */
+body:has(#turn-banner:not([hidden])) .fb-conn { bottom: calc(max(var(--ly-bottom), var(--ly-lift, 0px)) + 3.6rem); }   /* «Нет связи» — над «Ваш ход!» */
+.tut-card { bottom: max(16px, var(--ly-bottom), var(--ly-lift, 0px)); }
+/* поле боя: карточка туториала стоит на самом поле, а не на столбце инструментов и нижней строке */
+@media (min-width: 821px) {
+  body:has(.vtt-page.mode-gm) .tut-card:not(.alt) { left: 100px; bottom: 84px; }
+  body:has(.vtt-page.mode-player) .tut-card:not(.alt) { bottom: 132px; }
+}
+/* липкие панели сохранения форм — над нижней панелью телефона, а не под ней */
+@media (max-width: 900px) { body .charwin-actions, body .cw2 .charwin-actions, body .prep-actions { bottom: calc(var(--ly-bar, 0px) + .3rem); } }
+@media (max-width: 560px) { .tut-card { bottom: max(var(--ly-bottom), var(--ly-lift, 0px)); max-height: calc(100dvh - var(--ly-bottom) - 72px); } }
+
+/* значки нижнего левого угла: свёрнутый материал и всё, что «ждёт» — одной колонкой, над карточкой туториала */
+.ly-dock { position: fixed; left: 12px; bottom: var(--ly-bottom); z-index: 868; display: flex; flex-direction: column-reverse; align-items: flex-start; gap: 8px;
+  max-width: calc(100vw - 100px); pointer-events: none; }
+.ly-dock[hidden] { display: none; }
+.ly-dock > * { pointer-events: auto; }
+.ly-dock > .ho-chip { position: static; max-width: 100%; }
+.ho-chip.waiting { border-style: dashed; }
+.ho-chip .ho-wait { color: var(--muted); font-size: .82em; white-space: nowrap; }
+
+/* ---------- тосты: одна колонка, не больше трёх; одинаковые склеены «×3», остальные — «и ещё N» ---------- */
+.toasts > .ly-off { display: none !important; }
+.toasts .ly-n { margin-left: .3em; padding: 0 .45em; border-radius: var(--r-pill); background: var(--accent-soft); color: var(--accent2);
+  font: 700 .8em/1.6 var(--font-ui); white-space: nowrap; }
+.toasts > .ly-more { order: -1; align-self: center; pointer-events: auto; padding: .3em .9em; border-radius: var(--r-pill); border: var(--border-w) solid var(--border);
+  background: var(--panel); color: var(--muted); font: 600 var(--fs-sm) var(--font-ui); cursor: pointer; box-shadow: var(--elev-2); }
+@media (hover: hover) { .toasts > .ly-more:hover { color: var(--accent2); border-color: var(--accent); } }
+.toasts.ly-all { max-height: calc(100dvh - var(--toast-top, 56px) - 24px); overflow-y: auto; pointer-events: auto; }
+
+/* ---------- туториал сворачивается в значок «🎓 Шаг 3/12»; пока открыто важное окно — сам ---------- */
+.tut-card .tut-mini { display: none; font: 600 var(--fs-sm) var(--font-ui); color: var(--text); white-space: nowrap; }
+.tut-card:is(.min, .hush) { width: auto; max-width: calc(100vw - 32px); padding: .4em .55em .4em .85em; border-radius: var(--r-pill); border-width: 1px; cursor: pointer; overflow: visible; }
+.tut-card:is(.min, .hush) .tut-mini { display: inline; }
+.tut-card:is(.min, .hush) :is(.tut-badge, .tut-bar, .tut-camp, h3, .tut-text, .tut-btns, .tut-foot, .tut-skip-ask) { display: none; }
+.tut-card:is(.min, .hush) .tut-top { gap: .5em; }
+.tut-card.hush { box-shadow: none; opacity: .85; }
+.tut-card.hush .tut-x { display: none; }
+@media (max-width: 560px) { .tut-card:is(.min, .hush) { right: auto; width: auto; } .tut-card.alt:is(.min, .hush) { right: auto; } }
+
+/* ---------- плашка «не сохранено» — у кнопки сохранения формы, а не поверх шапки ---------- */
+.unsaved-pill.docked { position: static; transform: none; order: -1; max-width: 100%; box-shadow: none; padding: .35em .8em; background: color-mix(in srgb, var(--accent) 10%, var(--panel)); }
+.unsaved-pill.docked .up-save { display: none; }
+.unsaved-pill.float { top: auto; bottom: var(--ly-bottom); z-index: 845; }
+body:has(#turn-banner:not([hidden])) .unsaved-pill.float { bottom: calc(var(--ly-bottom) + 3.6rem); }
+@media (max-width: 560px) { .unsaved-pill.docked { flex-basis: 100%; justify-content: center; } }
+.toasts > .ly-more:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-off); }
+@media (pointer: coarse) { .toasts > .ly-more { min-height: var(--touch); } }

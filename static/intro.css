@@ -1,0 +1,112 @@
+/* Вступление перед сессией (static/intro.js): песня на весь экран, хайлайт, пульт Мастера.
+   Сцена всегда тёмная, как в кино, — тексты и акценты берут шрифты и акцент темы сайта. */
+.intro {
+  position: fixed; inset: 0; z-index: 9400; overflow: hidden; color: #f4efe6; background: #07070a;
+  opacity: 0; transition: opacity .7s ease; font-family: var(--font-body);
+  --ia: var(--accent);
+}
+.intro.in { opacity: 1; }
+.intro[hidden] { display: none; }
+.intro.paused * { animation-play-state: paused !important; }
+
+/* ---------- песня ---------- */
+.intro-song { position: absolute; inset: 0; display: grid; grid-template-rows: 1fr auto; padding: clamp(18px, 5vh, 64px) clamp(16px, 6vw, 96px) clamp(18px, 6vh, 72px); gap: clamp(16px, 4vh, 48px); }
+.is-bg { position: absolute; inset: -8%; background: center / cover no-repeat; filter: blur(60px) saturate(1.4) brightness(.45); transform: scale(1.1); }
+.is-bg.none { background: radial-gradient(circle at 25% 35%, color-mix(in srgb, var(--ia) 45%, transparent), transparent 60%), radial-gradient(circle at 80% 80%, #2b2346, transparent 55%); filter: none; }
+.intro-song::before { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.15), rgba(0,0,0,.55)); }
+.is-main { position: relative; display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); align-items: center; gap: clamp(20px, 5vw, 80px); min-height: 0; }
+.is-left { display: grid; gap: 18px; justify-items: center; }
+.is-cover { width: min(42vh, 36vw); aspect-ratio: 1; border-radius: var(--r-lg); overflow: hidden; box-shadow: 0 30px 80px rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.08); background: #1a1a22;
+  animation: is-rise .9s cubic-bezier(.2,.8,.2,1) both; }
+.is-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.is-nocover { width: 100%; height: 100%; display: grid; place-items: center; background: linear-gradient(135deg, color-mix(in srgb, var(--ia) 70%, #000), #1d1830); }
+.is-nocover svg { width: 38%; height: 38%; fill: none; stroke: rgba(255,255,255,.85); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.is-live { display: flex; align-items: flex-end; justify-content: center; gap: 4px; height: 44px; width: min(42vh, 36vw); }
+.is-live i { flex: 1; max-width: 9px; min-height: 4px; height: 20%; border-radius: 3px; background: color-mix(in srgb, var(--ia) 80%, #fff); opacity: .85; transition: height .09s linear; }
+.is-info { display: grid; gap: .35em; align-content: center; min-width: 0; animation: is-rise .9s .15s cubic-bezier(.2,.8,.2,1) both; }
+.is-kicker { text-transform: uppercase; letter-spacing: .22em; font-size: clamp(.75rem, 1.4vw, 1rem); color: color-mix(in srgb, var(--ia) 70%, #fff); font-family: var(--font-ui); }
+.is-title { font-family: var(--font-head); font-weight: bold; font-size: clamp(2rem, 6vw, 5.4rem); line-height: 1.05; overflow-wrap: anywhere; text-wrap: balance; }
+.is-artist { font-size: clamp(1.1rem, 2.6vw, 2.1rem); color: rgba(244,239,230,.75); }
+.is-track { position: relative; display: grid; gap: 10px; animation: is-rise .9s .3s cubic-bezier(.2,.8,.2,1) both; }
+.is-wave { position: relative; height: clamp(54px, 11vh, 120px); }
+.is-bars { position: absolute; inset: 0; display: flex; align-items: center; gap: 2px; }
+.is-bars i { flex: 1; height: var(--h); min-height: 3px; border-radius: 2px; background: rgba(255,255,255,.22); }
+.is-bars.on i { background: color-mix(in srgb, var(--ia) 85%, #fff); }
+.is-bars.on { clip-path: inset(0 100% 0 0); transition: clip-path .12s linear; }
+.is-times { display: flex; justify-content: space-between; font-family: var(--font-ui); font-variant-numeric: tabular-nums; color: rgba(244,239,230,.7); font-size: clamp(.85rem, 1.5vw, 1.1rem); }
+@keyframes is-rise { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+
+@media (max-width: 700px), (max-aspect-ratio: 4/5) {
+  .is-main { grid-template-columns: 1fr; justify-items: center; text-align: center; align-content: center; gap: 22px; }
+  .is-cover, .is-live { width: min(64vw, 38vh); }
+  .is-info { justify-items: center; }
+}
+
+/* ---------- хайлайт ---------- */
+.intro-hl { position: absolute; inset: 0; background: #000; }
+.intro-hl.bars::before, .intro-hl.bars::after { content: ''; position: absolute; left: 0; right: 0; height: 11vh; background: #000; z-index: 3; }
+.intro-hl.bars::before { top: 0; }
+.intro-hl.bars::after { bottom: 0; }
+.ih-frame { position: absolute; inset: 0; opacity: 0; transition: opacity .9s ease; overflow: hidden; }
+.ih-frame.on { opacity: 1; z-index: 1; }
+.ih-media { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ih-frame.on .ih-media.kb0 { animation: ih-kb0 var(--dur) linear var(--late, 0s) both; }
+.ih-frame.on .ih-media.kb1 { animation: ih-kb1 var(--dur) linear var(--late, 0s) both; }
+@keyframes ih-kb0 { from { transform: scale(1.02) translate(0, 0); } to { transform: scale(1.12) translate(-1.5%, -1%); } }
+@keyframes ih-kb1 { from { transform: scale(1.12) translate(1.5%, 1%); } to { transform: scale(1.02) translate(0, 0); } }
+.ih-frame:not(.textonly)::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 45%, rgba(0,0,0,.7)); pointer-events: none; }
+.ih-text { position: absolute; left: 8%; right: 8%; bottom: 16vh; z-index: 2; display: grid; gap: .4em; text-align: center;
+  font-family: var(--font-head); font-size: clamp(1.2rem, 3.2vw, 2.6rem); line-height: 1.3; text-shadow: 0 2px 18px rgba(0,0,0,.9); }
+.ih-frame.textonly .ih-text { bottom: auto; top: 50%; transform: translateY(-50%); font-size: clamp(1.4rem, 4.2vw, 3.4rem); }
+.ih-text span { opacity: 0; }
+.ih-frame.on .ih-text span { animation: ih-line 1.1s ease calc(var(--late, 0s) + .5s + var(--k) * 1.1s) both; }
+@keyframes ih-line { from { opacity: 0; transform: translateY(12px); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .intro, .ih-frame { transition: none; }
+  .ih-frame.on .ih-media, .is-cover, .is-info, .is-track { animation: none !important; }
+  .ih-frame.on .ih-text span { animation: none; opacity: 1; }
+}
+.fx-reduced .ih-frame.on .ih-media { animation: none !important; }
+
+/* ---------- пульт Мастера и звук ---------- */
+.intro-bar { position: fixed; left: 12px; right: 12px; bottom: 14px; width: fit-content; margin: 0 auto; z-index: 9600; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 8px; padding: 8px 10px; border-radius: var(--r-lg); background: var(--panel); color: var(--text); border: var(--border-w) solid var(--border);
+  box-shadow: var(--elev-3); font-family: var(--font-ui); font-size: var(--fs-md); }
+.intro-bar.top { bottom: auto; top: 14px; }          /* поверх показа — сверху, чтобы не закрывать волну песни и титры */
+.intro-bar .ib-title { font-weight: bold; }
+@media (max-width: 600px) {
+  .intro-bar { font-size: var(--fs-sm); gap: 4px; padding: 6px; }
+  .intro-bar .ib-title { display: none; }
+  .intro-bar button { padding: 3px 7px; }
+}
+.intro-bar .ib-steps { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; color: var(--muted); }
+.intro-bar .ib-steps i { font-style: normal; padding: 1px 6px; border-radius: var(--r-sm); }
+.intro-bar .ib-steps i.now { background: var(--btn-fill); color: var(--on-accent); }
+.intro-bar .ib-steps i.done { text-decoration: line-through; opacity: .7; }
+.intro-bar .ib-time { font-variant-numeric: tabular-nums; color: var(--muted); }
+.intro-bar button { font: inherit; padding: 4px 10px; border-radius: var(--r-md); border: var(--border-w) solid var(--border); background: var(--input); color: inherit; cursor: pointer; }
+.intro-bar button[aria-pressed="true"] { background: var(--btn-fill); color: var(--on-accent); }
+.intro-bar button:disabled { opacity: .5; }
+.intro-unlock { position: fixed; left: 16px; right: 16px; bottom: 24px; width: fit-content; max-width: calc(100vw - 32px); margin-inline: auto; z-index: 9700; font: inherit; font-family: var(--font-ui); padding: 10px 16px; border-radius: var(--r-pill);
+  border: 0; background: var(--btn-fill); color: var(--on-accent); font-size: var(--fs-md); box-shadow: var(--elev-3); cursor: pointer; }
+
+/* ---------- «Песни кампании» в «Сюжете» (templates/_macros.html, скрипт — templates/home.html) ---------- */
+.song-list { list-style: none; margin: 0 0 .6em; padding: 0; display: grid; gap: 6px; }
+.song-item { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%;
+  padding: 6px 10px 6px 6px; border: var(--border-w) solid var(--border); border-radius: var(--r-md); background: var(--bg2);
+  color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+@media (hover: hover) { .song-item:hover { background: var(--hover, var(--bg2)); } }
+.song-item.playing { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.song-cover { width: 44px; height: 44px; border-radius: var(--r-sm); object-fit: cover; display: block; }
+.song-ph { display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-text); font-size: var(--fs-xl); }
+.song-txt { display: grid; min-width: 0; }
+.song-txt b, .song-txt small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.song-txt small { color: var(--muted); }
+.song-state { color: var(--accent-text); font-size: var(--fs-md); min-width: 1.4em; text-align: center; }
+.song-audio { width: 100%; margin-bottom: .4em; }
+
+/* ---- фокус и касание: пульт вступления, «включить звук», песни кампании ---- */
+:is(.intro-bar button, .intro-unlock, .song-item):focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-off); }
+@media (hover: hover) { .intro-bar button:hover:not(:disabled) { border-color: var(--accent); } }
+@media (pointer: coarse) { .intro-bar button, .intro-unlock { min-height: var(--touch); } }
+@media (max-width: 600px) and (pointer: coarse) { .intro-bar button { padding: 3px 10px; } }

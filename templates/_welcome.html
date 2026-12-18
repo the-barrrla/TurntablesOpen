@@ -1,0 +1,24 @@
+{# Первый вход без ритуала: полный туториал, обучение по главам или самому. После Ритуала сбора туториал начинается сам. #}
+<dialog class="modal welcome-dlg" id="welcome-dlg" aria-labelledby="welcome-t">
+  <div class="wl-head">{{ icon('u-combat') }}<h2 id="welcome-t">Добро пожаловать в «{{ world_name }}»!</h2></div>
+  <p>{{ 'Здесь вы ведёте кампанию: герои, бой, карты, добыча, рекапы.' if is_admin else 'Здесь живёт ваш герой: лист, бой, добыча, журнал, мир кампании.' }} С чего начнём?</p>
+  <div class="wl-choices">
+    <form method="post" action="{{ url_for('tutorial_start') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="wl-choice main">{{ icon('u-dice') }}<b>Полный туториал</b><span>Весь сайт по порядку, глав: {{ learn_count() }}. Всё нажимаете сами, в учебных кампаниях.</span></button>
+    </form>
+    <a class="wl-choice" href="{{ url_for('learn_page') }}">{{ icon('u-idea') }}<b>Выбрать главу</b><span>Бой, заклинания, добыча, карта: пройти только нужное.</span></a>
+    <form method="post" action="{{ url_for('tutorial_done') }}" class="wl-skip-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="wl-choice ghost">{{ icon('u-flag') }}<b>Разберусь сам</b><span>Вернуться можно в любой момент: «Обучение» в меню под вашим именем.</span></button>
+    </form>
+  </div>
+</dialog>
+<script>
+(function () {
+  var d = document.getElementById('welcome-dlg'); d.showModal();
+  d.querySelector('.wl-skip-form').addEventListener('submit', function (e) {
+    e.preventDefault(); fetch(this.action, {method: 'POST', body: new FormData(this), credentials: 'same-origin'}); d.close();
+  });
+})();
+</script>

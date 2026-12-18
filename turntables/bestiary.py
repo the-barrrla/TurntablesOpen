@@ -1,0 +1,223 @@
+"""Бестиарий: монстры SRD (static/monsters.json) и свои враги Мастера.
+
+Ничего не бросает — только показывает статблок, чтобы было что бросать за столом.
+"""
+import json
+import os
+import re
+
+_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "static", "monsters.json")
+with open(_PATH, encoding="utf-8") as _f:
+    _DATA = json.load(_f)
+SRD = _DATA["monsters"]
+SRD_BY_ID = {m["id"]: m for m in SRD}
+SRD_BY_EN = {m["en"].lower(): m for m in SRD if m.get("en")}      # ссылки из описаний заклинаний: «[bearded devil]»
+SOURCE = _DATA["source"]
+
+ABIL_SHORT = ["СИЛ", "ЛОВ", "ТЕЛ", "ИНТ", "МДР", "ХАР"]
+TYPE_FILTER = [("", "Все типы"), ("aberration", "Аберрации"), ("beast", "Звери"), ("celestial", "Небожители"),
+               ("construct", "Конструкты"), ("dragon", "Драконы"), ("elemental", "Элементали"), ("fey", "Феи"),
+               ("fiend", "Исчадия"), ("giant", "Великаны"), ("humanoid", "Гуманоиды"), ("monstrosity", "Чудовища"),
+               ("ooze", "Слизи"), ("plant", "Растения"), ("undead", "Нежить")]
+SIZES = ["Крошечный", "Маленький", "Средний", "Большой", "Огромный", "Громадный"]
+CR_STEPS = ["0", "1/8", "1/4", "1/2"] + [str(i) for i in range(1, 31)]
+
+
+def mod(score):
+    return (int(score) - 10) // 2
+
+
+def fmt(n):
+    return f"+{n}" if n >= 0 else f"−{abs(n)}"
+
+
+def cr_value(cr):
+    s = str(cr or "0").strip()
+    if "/" in s:
+        a, _, b = s.partition("/")
+        try:
+            return int(a) / int(b)
+        except (ValueError, ZeroDivisionError):
+            return 0.0
+    try:
+        return float(s.replace(",", "."))
+    except ValueError:
+        return 0.0
+
+
+def _int(v, default=0, lo=-99, hi=9999):
+    try:
+        return max(lo, min(hi, int(str(v).strip())))
+    except (TypeError, ValueError):
+        return default
+
+
+def _txt(v, n=200):
+    return " ".join((v or "").split())[:n]
+
+
+# --------------------------------------------------------------------------
+# Свои враги
+# --------------------------------------------------------------------------
+def custom_from_row(row):
+    d = json.loads(row["data"] or "{}")
+    d.update(id=f"my:{row['id']}", row_id=row["id"], name=row["name"], en="", my=True)
+    d.setdefault("ab", [10] * 6)
+    d["cr_n"] = cr_value(d.get("cr"))
+    return d
+
+
+def parse_lines(text):
+    """«Название: строка» на каждой строке → список действий/особенностей."""
+    out = []
+    for line in (text or "").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        name, sep, rest = line.partition(":")
+        if not sep or len(name) > 60:
+            name, rest = "", line
+        out.append({"n": name.strip(), "l": rest.strip()})
+    return out[:40]
+
+
+def lines_text(items):
+    return "\n".join((f"{i['n']}: " if i.get("n") else "") + (i.get("l") or i.get("d") or "") for i in items or [])
+
+
+def clean_custom(form):
+    """Данные своего врага из формы. Возвращает (name, data)."""
+    name = _txt(form.get("name"), 80)
+    data = {
+        "size": form.get("size") if form.get("size") in SIZES else "Средний",
+        "type": _txt(form.get("type"), 60), "align": _txt(form.get("align"), 60),
+        "ac": _int(form.get("ac"), 10, 0, 40), "ac_note": _txt(form.get("ac_note"), 60),
+        "hp": _int(form.get("hp"), 1, 1, 9999), "hd": _txt(form.get("hd"), 30).replace("d", "к"),
+        "speed": _txt(form.get("speed"), 120),
+        "ab": [_int(form.get(f"ab{i}"), 10, 1, 30) for i in range(6)],
+        "saves": _txt(form.get("saves"), 120), "skills": _txt(form.get("skills"), 200),
+        "vuln": _txt(form.get("vuln"), 200), "res": _txt(form.get("res"), 200), "imm": _txt(form.get("imm"), 200),
+        "cimm": _txt(form.get("cimm"), 200), "senses": _txt(form.get("senses"), 200), "langs": _txt(form.get("langs"), 200),
+        "cr": _txt(form.get("cr"), 8) or "0",
+        "traits": parse_lines(form.get("traits")), "actions": parse_lines(form.get("actions")),
+        "reactions": parse_lines(form.get("reactions")), "legendary": parse_lines(form.get("legendary")),
+        "lair": parse_lines(form.get("lair")),
+        "notes": (form.get("notes") or "")[:3000], "base": _txt(form.get("base"), 60),
+    }
+    return name, data
+
+
+def form_values(m):
+    """Значения формы редактирования из монстра (своего или SRD для копии)."""
+    j = lambda v: v if isinstance(v, str) else ", ".join(  # noqa: E731
+        (f"{x[0]} {fmt(x[1])}" if isinstance(x, list) else str(x)) for x in (v or []))
+    return {
+        "name": m.get("name", ""), "size": m.get("size", "Средний"), "type": m.get("type", ""), "align": m.get("align", ""),
+        "ac": m.get("ac", 10), "ac_note": m.get("ac_note", ""), "hp": m.get("hp", 1), "hd": m.get("hd", ""),
+        "speed": m.get("speed", ""), "ab": m.get("ab", [10] * 6), "saves": j(m.get("saves")), "skills": j(m.get("skills")),
+        "vuln": j(m.get("vuln")), "res": j(m.get("res")), "imm": j(m.get("imm")), "cimm": j(m.get("cimm")),
+        "senses": m.get("senses", ""), "langs": m.get("langs", ""), "cr": m.get("cr", "0"),
+        "traits": lines_text(m.get("traits")), "actions": lines_text(m.get("actions")),
+        "reactions": lines_text(m.get("reactions")), "legendary": lines_text(m.get("legendary")),
+        "lair": lines_text(m.get("lair")),
+        "notes": m.get("notes", ""), "base": m.get("base") or (m["id"] if not m.get("my") and m.get("id") else ""),
+    }
+
+
+# --------------------------------------------------------------------------
+# Поиск и показ
+# --------------------------------------------------------------------------
+def get(ref, db):
+    kind, _, key = (ref or "").partition(":")
+    if kind == "srd":
+        return SRD_BY_ID.get(key)
+    if kind == "my" and key.isdigit():
+        row = db.execute("SELECT * FROM monsters WHERE id = ?", (int(key),)).fetchone()
+        return custom_from_row(row) if row else None
+    return None
+
+
+def ref_of(m):
+    return m["id"] if m.get("my") else f"srd:{m['id']}"
+
+
+def all_monsters(db):
+    customs = [custom_from_row(r) for r in db.execute("SELECT * FROM monsters ORDER BY name COLLATE NOCASE")]
+    return customs, SRD
+
+
+def search(db, q="", typ="", cr_min="", cr_max=""):
+    customs, srd = all_monsters(db)
+    q = (q or "").strip().lower()
+    lo = cr_value(cr_min) if cr_min not in ("", None) else None
+    hi = cr_value(cr_max) if cr_max not in ("", None) else None
+
+    def ok(m):
+        if q and q not in (m["name"] + " " + m.get("en", "")).lower():
+            return False
+        if typ and not m.get("my") and m.get("type_key") != typ:
+            return False
+        if typ and m.get("my") and typ not in (m.get("type") or "").lower():
+            return False
+        if lo is not None and m["cr_n"] < lo:
+            return False
+        return hi is None or m["cr_n"] <= hi
+    return [m for m in customs if ok(m)], [m for m in srd if ok(m)]
+
+
+SAVE_SHORT = {"str": "СИЛ", "dex": "ЛОВ", "con": "ТЕЛ", "int": "ИНТ", "wis": "МДР", "cha": "ХАР"}
+
+
+def save_bonus(m, ab):
+    """Бонус спасброска существа по характеристике ("str" … "cha"): из статблока или по модификатору."""
+    short = SAVE_SHORT.get(ab)
+    saves = m.get("saves")
+    if isinstance(saves, list):
+        for name, v in saves:
+            if name == short:
+                return v
+    elif isinstance(saves, str) and short:
+        mm = re.search(short + r"\s*([+−-]\s*\d+)", saves)
+        if mm:
+            return int(mm.group(1).replace("−", "-").replace(" ", ""))
+    return mod((m.get("ab") or [10] * 6)[list(SAVE_SHORT).index(ab)] if ab in SAVE_SHORT else 10)
+
+
+def con_save(m):
+    """Бонус спасброска Телосложения (для окна проверки концентрации у врага)."""
+    return save_bonus(m, "con")
+
+
+def _join(v):
+    if isinstance(v, str):
+        return v
+    return ", ".join((f"{x[0]} {fmt(x[1])}" if isinstance(x, list) else str(x)) for x in (v or []))
+
+
+def statblock(m):
+    """Статблок в едином виде для шаблона."""
+    ab = m.get("ab") or [10] * 6
+    return {
+        "ref": ref_of(m), "name": m["name"], "en": m.get("en", ""), "my": m.get("my", False), "row_id": m.get("row_id"),
+        "meta": ", ".join(x for x in [" ".join(x for x in [m.get("size", ""), m.get("type", "")] if x), m.get("align", "")] if x),
+        "ac": m.get("ac"), "ac_note": m.get("ac_note", ""), "hp": m.get("hp"), "hd": m.get("hd", ""),
+        "speed": m.get("speed", ""),
+        "abilities": [(ABIL_SHORT[i], ab[i], fmt(mod(ab[i]))) for i in range(6)],
+        "props": [(k, v) for k, v in [
+            ("Спасброски", _join(m.get("saves"))), ("Навыки", _join(m.get("skills"))),
+            ("Уязвимость к урону", _join(m.get("vuln"))), ("Сопротивление урону", _join(m.get("res"))),
+            ("Иммунитет к урону", _join(m.get("imm"))), ("Иммунитет к состояниям", _join(m.get("cimm"))),
+            ("Чувства", m.get("senses", "")), ("Языки", m.get("langs", "")),
+        ] if v],
+        "cr": m.get("cr", "0"), "xp": m.get("xp"), "pb": m.get("pb"),
+        "traits": m.get("traits") or [], "actions": m.get("actions") or [],
+        "reactions": m.get("reactions") or [], "legendary": m.get("legendary") or [],
+        "notes": m.get("notes", ""), "con_save": fmt(con_save(m)),
+    }
+
+
+def picker(db):
+    """Компактный список для выбора врага в бою: [{ref, name, en, hp, hd, ac, cr}]."""
+    customs, srd = all_monsters(db)
+    return [{"ref": ref_of(m), "name": m["name"] + (" ★" if m.get("my") else ""), "en": m.get("en", ""), "hp": m.get("hp"), "hd": m.get("hd", ""),
+             "ac": m.get("ac"), "cr": m.get("cr", "")} for m in customs + srd]

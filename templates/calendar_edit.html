@@ -1,0 +1,217 @@
+{% extends "base.html" %}
+{% block title %}{{ cfg.name or 'Новый календарь' }} · Календари мира{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('calendar.css') }}"><link rel="stylesheet" href="{{ asset('calendars.css') }}">{% endblock %}
+{% block content %}
+{% set q = {'cid': cid} if cid else {} %}
+
+{% macro dots(sel) %}
+  {%- for s in cfg.seasons %}<button type="button" class="ce-dot sc-{{ s.color }}" data-key="{{ s.key }}" aria-pressed="{{ 'true' if s.key == sel else 'false' }}" aria-label="Сезон: {{ s.name }}" title="{{ s.name }}"></button>{% endfor -%}
+  <button type="button" class="ce-dot ce-dot-none" data-key="" aria-pressed="{{ 'false' if sel in smap else 'true' }}" aria-label="Без сезона" title="Без сезона"></button>
+  <span class="ce-dots-name" data-ce-sname-out>{{ smap[sel].name if sel in smap else 'без сезона' }}</span>
+{%- endmacro %}
+
+{% macro grip(what) %}<button type="button" class="ce-grip" data-ce-grip aria-label="Переставить {{ what }}: тяните или нажимайте стрелки вверх и вниз">{{ icon('u-grip') }}</button>{% endmacro %}
+{% macro del(what) %}<button type="button" class="icon-btn ce-del" data-ce-del aria-label="Убрать {{ what }}" title="Убрать {{ what }}">{{ icon('u-trash') }}</button>{% endmacro %}
+{% macro stepper(name, value, lo, hi, unit, label) %}
+  <span class="ce-step" data-ce-step>
+    <button type="button" class="ce-step-b" data-ce-dec aria-label="Меньше">{{ icon('u-minus') }}</button>
+    <input type="number" name="{{ name }}" value="{{ value }}" min="{{ lo }}" max="{{ hi }}" inputmode="numeric" aria-label="{{ label }}" data-ce-num-in>
+    <button type="button" class="ce-step-b" data-ce-inc aria-label="Больше">{{ icon('u-plus') }}</button>
+    <span class="ce-step-u" data-ce-unit="{{ unit }}">{{ unit }}</span>
+  </span>
+{%- endmacro %}
+
+{% macro month_row(m, i) %}
+<li class="ce-row ce-month sc-{{ smap[m.season].color if m.season in smap else 'none' }}" data-ce-row="month">
+  {{ grip('месяц') }}
+  <span class="ce-idx" data-ce-idx>{{ i }}</span>
+  <span class="ce-mname">
+    <input name="month_name" value="{{ m.name }}" maxlength="30" required placeholder="Название месяца" aria-label="Название месяца" data-ce-mname>
+    <label class="ce-gen"><span>в дате: 14</span><input name="month_gen" value="{{ m.gen or '' }}" maxlength="30" placeholder="{{ gen(m.name) if m.name else '…' }}" aria-label="Как месяц звучит в дате" data-ce-gen></label>
+  </span>
+  {{ stepper('month_days', m.days, 1, limits.days, 'дн.', 'Дней в месяце') }}
+  <input type="hidden" name="month_season" value="{{ m.season if m.season in smap else '' }}" data-ce-season>
+  <span class="ce-dots" role="group" aria-label="Сезон месяца" data-ce-dots>{{ dots(m.season) }}</span>
+  {{ del('месяц') }}
+</li>
+{%- endmacro %}
+
+{% macro season_row(s) %}
+<li class="ce-row ce-season sc-{{ s.color }}" data-ce-row="season">
+  {{ grip('сезон') }}
+  <details class="ce-swatch" data-ce-swatch>
+    <summary aria-label="Цвет сезона" title="Цвет сезона"><span class="ce-sw"></span></summary>
+    <span class="ce-palette" role="group" aria-label="Цвет сезона">
+      {%- for k, nm in palette.items() %}<button type="button" class="ce-dot sc-{{ k }}" data-color="{{ k }}" aria-pressed="{{ 'true' if k == s.color else 'false' }}" aria-label="{{ nm }}" title="{{ nm }}"></button>{% endfor -%}
+    </span>
+  </details>
+  <input type="hidden" name="season_key" value="{{ s.key }}" data-ce-skey>
+  <input type="hidden" name="season_color" value="{{ s.color }}" data-ce-color>
+  <input name="season_name" value="{{ s.name }}" maxlength="24" required placeholder="Название сезона" aria-label="Название сезона" data-ce-sname>
+  <span class="ce-sdays" data-ce-sdays>{% set n = sdays.get(s.key, 0) %}{{ n }} {{ n|plural('день', 'дня', 'дней') }}</span>
+  {{ del('сезон') }}
+</li>
+{%- endmacro %}
+
+{% macro weekday(w, i) %}
+<li class="ce-wd" data-ce-row="weekday">
+  {{ grip('день недели') }}
+  <input name="weekday" value="{{ w }}" maxlength="20" placeholder="{{ i }}-й" aria-label="День недели {{ i }}" data-ce-wd>
+  <button type="button" class="ce-wd-x" data-ce-del aria-label="Убрать день недели" title="Убрать день">{{ icon('u-close') }}</button>
+</li>
+{%- endmacro %}
+
+{% macro era_row(e, i, last) %}
+<li class="ce-row ce-era" data-ce-row="era">
+  {{ grip('эпоху') }}
+  <span class="ce-idx" data-ce-idx>{{ i }}</span>
+  <input name="era_name" value="{{ e.name }}" maxlength="40" placeholder="Эпоха Драконов" aria-label="Название эпохи" data-ce-ename>
+  <input name="era_short" value="{{ e.short }}" maxlength="12" class="ce-short" placeholder="Э.Д." aria-label="Подпись в дате" title="Подпись в дате: «1024 Э.Д.»" data-ce-eshort>
+  <span class="ce-years" data-ce-years{{ ' hidden' if last }}>{{ stepper('era_years', e.years or 1000, 1, limits.years, 'лет', 'Сколько лет длилась эпоха') }}</span>
+  <span class="ce-now" data-ce-now{{ '' if last else ' hidden' }}>идёт сейчас</span>
+  {{ del('эпоху') }}
+</li>
+{%- endmacro %}
+
+<nav class="ce-crumbs" aria-label="Где вы">
+  <a href="{{ url_for('calendars_page', **q) }}">{{ icon('u-hourglass') }} Календари мира</a>
+  {% if cid %}<a href="{{ url_for('calendar_page', cid=cid) }}">к календарю кампании</a>{% endif %}
+</nav>
+
+{% if errors %}
+<div class="ce-errors" role="alert">
+  <b>{{ icon('u-warning') }} Календарь не сохранён — поправьте:</b>
+  <ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+
+<form method="post" action="{{ url_for('calendar_save') }}" class="ce" id="ce" data-ce>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% if calid %}<input type="hidden" name="id" value="{{ calid }}">{% endif %}
+  {% if cid %}<input type="hidden" name="cid" value="{{ cid }}">{% endif %}
+
+  <header class="ce-head">
+    <input class="ce-title" name="name" value="{{ cfg.name }}" maxlength="40" required placeholder="Название календаря" aria-label="Название календаря">
+    <p class="ce-sub">
+      {% if is_default %}<span class="ce-badge" title="По нему живут кампании, которым свой календарь не выбран">{{ icon('u-crown') }} основной</span>{% endif %}
+      {% if not calid %}<span class="ce-badge ce-badge-new">новый</span>{% endif %}
+      <span data-ce-summary>{{ cfg.months|length }} {{ cfg.months|length|plural('месяц', 'месяца', 'месяцев') }}</span>
+    </p>
+  </header>
+
+  <div class="ce-layout">
+    <aside class="ce-aside" aria-label="Как выглядит год">
+      <figure class="ce-ringbox">
+        <svg class="ce-ring" viewBox="0 0 100 100" data-ce-ring role="img" aria-label="Кольцо года: дуга месяца — по числу дней, цвет — по сезону">
+          {% for a in calendar_ring(cfg) %}<path class="sc-{{ a.color }}" d="{{ a.d }}"/>{% endfor %}
+        </svg>
+        <figcaption class="ce-ring-c" aria-live="polite"><b data-ce-total>{{ cfg.months|sum(attribute='days') }}</b><span data-ce-total-w>{{ (cfg.months|sum(attribute='days'))|plural('день', 'дня', 'дней') }} в году</span></figcaption>
+        <span class="ce-ring-tip" data-ce-ring-tip hidden></span>
+      </figure>
+      <div class="ce-sample" data-ce-sample></div>
+      <ul class="ce-legend" data-ce-legend></ul>
+      <div class="ce-warn" data-ce-warn hidden></div>
+    </aside>
+
+    <div class="ce-main">
+      <section class="ce-sec" aria-labelledby="ce-h-months">
+        <header class="ce-sec-h">
+          <h2 id="ce-h-months">Месяцы</h2>
+          <span class="ce-meta" data-ce-mcount></span>
+        </header>
+        <p class="ce-hint">Порядок — как идут в году. Справа — сезон месяца; «в дате» — как месяц звучит в числе, если сайт склонил его неверно.</p>
+        <ol class="ce-list" data-ce-list="month">
+          {% for m in cfg.months %}{{ month_row(m, loop.index) }}{% endfor %}
+        </ol>
+        <button type="button" class="ce-add" data-ce-add="month">{{ icon('u-plus') }} Месяц</button>
+      </section>
+
+      <section class="ce-sec" aria-labelledby="ce-h-seasons">
+        <header class="ce-sec-h">
+          <h2 id="ce-h-seasons">Сезоны</h2>
+          <span class="ce-meta" data-ce-scount></span>
+        </header>
+        <p class="ce-hint">Свои названия и цвета: «Время дождей», «Долгая ночь». Цвет сезона красит месяцы в полосе года и в сетке.</p>
+        <ol class="ce-list" data-ce-list="season">
+          {% for s in cfg.seasons %}{{ season_row(s) }}{% endfor %}
+        </ol>
+        <p class="ce-empty" data-ce-empty="season"{{ ' hidden' if cfg.seasons }}>Сезонов нет — месяцы будут одного цвета.</p>
+        <button type="button" class="ce-add" data-ce-add="season">{{ icon('u-plus') }} Сезон</button>
+      </section>
+
+      <section class="ce-sec" aria-labelledby="ce-h-week">
+        <header class="ce-sec-h">
+          <h2 id="ce-h-week">Неделя</h2>
+          <span class="ce-meta" data-ce-wcount></span>
+        </header>
+        <p class="ce-hint">Сколько дней — столько и полей. Пустое поле станет «1-й», «2-й»…</p>
+        <ol class="ce-week" data-ce-list="weekday">
+          {% for i in range(cfg.week) %}{{ weekday(cfg.weekdays[i] if i < cfg.weekdays|length else '', i + 1) }}{% endfor %}
+          <li class="ce-wd-add"><button type="button" class="ce-add ce-add-chip" data-ce-add="weekday">{{ icon('u-plus') }} День</button></li>
+        </ol>
+      </section>
+
+      <section class="ce-sec" aria-labelledby="ce-h-eras">
+        <header class="ce-sec-h">
+          <h2 id="ce-h-eras">Эпохи</h2>
+          <span class="ce-meta" data-ce-ecount></span>
+        </header>
+        <p class="ce-hint">Счёт лет идёт внутри эпохи: прошла эпоха — следующая начинается с 1 года. Последняя идёт до сих пор.</p>
+        <div class="ce-eraline" data-ce-eraline aria-hidden="true"></div>
+        <ol class="ce-list" data-ce-list="era">
+          {% for e in cfg.eras %}{{ era_row(e, loop.index, loop.last) }}{% endfor %}
+        </ol>
+        <button type="button" class="ce-add" data-ce-add="era">{{ icon('u-plus') }} Эпоха</button>
+      </section>
+
+      {% if camps %}
+      <section class="ce-sec" aria-labelledby="ce-h-camps">
+        <header class="ce-sec-h"><h2 id="ce-h-camps">Кампании</h2></header>
+        <p class="ce-hint">Отмеченные живут по этому календарю. Время мира не теряется: дни считаются от начала первой эпохи и ложатся на новые месяцы.</p>
+        <ul class="ce-camps">
+          {% for c in camps %}
+          <li><label class="ce-camp" {% if c.locked %}title="Календарь кампании не выбран — она живёт по основному"{% endif %}>
+            <input type="checkbox" name="use" value="{{ c.id }}" {{ 'checked' if c.on }} {{ 'disabled' if c.locked }} data-ce-camp data-name="{{ c.name }}" data-t="{{ c.t if c.t is not none else '' }}" data-day="{{ c.day if c.on else '' }}">
+            <span class="ce-camp-b"><b>{{ c.name }}</b><span class="ce-camp-d" data-ce-cdate>{% if c.t is none %}время мира не задано{% elif c.on %}{{ c.date }}{% endif %}</span></span>
+            {% if c.locked %}<span class="ce-camp-tag">по основному</span>{% elif c.sandbox %}<span class="ce-camp-tag">учебная</span>{% elif c.status == 'finished' %}<span class="ce-camp-tag">завершена</span>{% endif %}
+          </label></li>
+          {% endfor %}
+        </ul>
+      </section>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="ce-bar" data-ce-bar>
+    <span class="ce-dirty" data-ce-dirty hidden>{{ icon('u-edit') }} Есть несохранённые правки</span>
+    <a class="btn btn-ghost" href="{{ url_for('calendar_edit', calid=calid, **q) if calid else url_for('calendars_page', **q) }}" data-ce-revert>{{ 'Отменить правки' if calid else 'Отмена' }}</a>
+    <button class="btn" data-ce-save>{{ 'Сохранить календарь' if calid else 'Создать календарь' }}</button>
+  </div>
+</form>
+
+{% if calid %}
+<section class="ce-more" aria-label="Ещё с календарём">
+  <form method="post" action="{{ url_for('calendar_copy', calid=calid, **q) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn btn-ghost btn-small">{{ icon('u-copy') }} Сделать копию</button>
+  </form>
+  {% if not is_default %}
+  <form method="post" action="{{ url_for('calendar_default', calid=calid, **q) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn btn-ghost btn-small" data-sure="Сделать «{{ cfg.name }}» основным? По нему будут жить новые кампании; у нынешних календарь не поменяется.">{{ icon('u-crown') }} Сделать основным</button>
+  </form>
+  {% endif %}
+  <form method="post" action="{{ url_for('calendar_delete', calid=calid, **q) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn btn-danger-ghost btn-small" {{ 'disabled title="Это единственный календарь"' if total <= 1 }} data-sure="Удалить календарь «{{ cfg.name }}»? Его кампании перейдут на основной календарь, их время мира останется.">{{ icon('u-trash') }} Удалить календарь</button>
+  </form>
+</section>
+{% endif %}
+
+<template id="ce-tpl-month">{{ month_row({'name': '', 'days': 30, 'season': ''}, 0) }}</template>
+<template id="ce-tpl-season">{{ season_row({'key': '', 'name': '', 'color': 'ash'}) }}</template>
+<template id="ce-tpl-weekday">{{ weekday('', 0) }}</template>
+<template id="ce-tpl-era">{{ era_row({'name': '', 'short': '', 'years': 1000}, 0, false) }}</template>
+<script>window.CE_PALETTE = {{ palette|tojson_u }};</script>
+<script src="{{ asset('calendar-editor.js') }}" defer></script>
+{% endblock %}

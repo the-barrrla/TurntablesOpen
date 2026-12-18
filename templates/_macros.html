@@ -1,0 +1,293 @@
+{% from "_notes.html" import note_box with context %}
+{% from "_handouts.html" import player_list with context %}
+{% macro avatar(ch, cls='charcard-avatar') -%}
+{% set pm = ch.portrait_mask if ch.portrait_mask is defined and ch.portrait_mask is not none and ch.portrait_mask >= 0 else (ch.id or 0)|int % 40 %}{% set mk = ' pm-' ~ pm %}
+{% if ch.portrait %}<img class="{{ cls }}{{ mk }}" src="{{ url_for('portrait_file', name=ch.portrait) }}" alt="" loading="lazy">{% else %}<div class="{{ cls }}{{ mk }}">{{ ch.name[:1]|upper }}</div>{% endif %}
+{%- endmacro %}
+
+{% macro silhouette(cls) -%}
+<div class="{{ cls }} silhouette"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="23" r="12"/><path d="M8 64c1-15 11-23 24-23s23 8 24 23z"/></svg><span>?</span></div>
+{%- endmacro %}
+
+{% macro npc_avatar(n, cls='charcard-avatar') -%}
+{% set mk = ' pm-' ~ ((n.id or 0)|int % 40) %}
+{% if n.portrait %}<img class="{{ cls }}{{ mk }}{{ ' gm-hidden' if not n.portrait_shown }}" src="{{ url_for('portrait_file', name=n.portrait) }}" alt="" loading="lazy">{% else %}{{ silhouette(cls ~ mk) }}{% endif %}
+{%- endmacro %}
+
+{% macro val(f) -%}
+{% if f.value is none %}<span class="unknown">???</span>{% elif not f.value %}<span class="muted">—</span>{% else %}<span class="{{ 'gm-hidden' if not f.shown }}">{{ f.value }}</span>{% endif %}
+{%- endmacro %}
+
+{% macro npc_card(n, dialog=None, data=None, hidden=False) -%}
+{% set a = ((n.f.attitude or '') if 'attitude' in (n.revealed or []) else '')|lower %}
+{% set att = 'hostile' if ('враж' in a or 'недруж' in a) else ('wary' if 'насторож' in a else ('ally' if ('союз' in a or 'предан' in a) else ('friendly' if ('друж' in a or 'полож' in a or 'довер' in a) else ('neutral' if a else '')))) %}
+<a class="charcard npc {{ 'unlisted' if not n.listed }}{{ ' att-' ~ att if att }}" href="{{ url_for('npc_view', nid=n.id) }}"{% if dialog %} data-dialog="{{ dialog }}"{% endif %}{% for k, v in (data or {}).items() %} data-{{ k }}="{{ v }}"{% endfor %}{{ ' hidden' if hidden }}>
+  {{ npc_avatar(n) }}
+  <div class="charcard-body">
+    <div class="charcard-name{{ ' nm-long' if (n.name or '')|length > 20 }}{{ ' nm-xlong' if (n.name or '')|length > 30 }}">{% if n.name %}<span class="{{ 'gm-hidden' if 'name' not in n.revealed }}">{{ n.name }}</span>{% else %}???{% endif %}</div>
+    {% if not n.listed %}<span class="status-badge status-left">скрыт от игроков</span>{% endif %}
+    <div class="charcard-line">{{ val(n.f.race) }} · {{ val(n.f.occupation) }}</div>
+    <div class="charcard-line muted">Отношение: {{ val(n.f.attitude) }}</div>
+  </div>
+</a>
+{%- endmacro %}
+
+{% macro dv_badge(ch) -%}
+{% if ch.calc.darkvision %}<span class="dv-badge" title="Тёмное зрение {{ ch.calc.darkvision }} фт."><span class="dv-eye">{{ icon('u-eye') }}</span>{{ ch.calc.darkvision }}</span>{% endif %}
+{%- endmacro %}
+
+{% macro char_card(ch, show_campaign=None) -%}
+{% set np = nav_problems().get(ch.id) %}
+<a class="charcard status-{{ ch.status }}{{ ' has-dv' if ch.calc.darkvision }}{{ ' has-problem' if np }}" href="{{ url_for('character_view', cid=ch.id) }}"{% if np %} title="{{ np|map(attribute='text')|join('; ') }}"{% endif %}>
+  {{ avatar(ch) }}
+  {{ dv_badge(ch) }}
+  <div class="charcard-body">
+    <div class="charcard-name{{ ' nm-long' if ch.name|length > 20 }}{{ ' nm-xlong' if ch.name|length > 30 }}">{{ ch.name }}</div>
+    {% if ch.status != 'alive' %}<span class="status-badge status-{{ ch.status }}">{{ ch.status_name }}</span>{% endif %}
+    {% if ch.approval != 'approved' %}<span class="appr-badge ap-{{ ch.approval }}">{{ approval_names[ch.approval] }}</span>{% endif %}
+    <div class="charcard-line">{{ ch.race_name or 'Раса не выбрана' }}</div>
+    <div class="charcard-line">{% if ch.class_name %}{{ icon('k-' ~ ch.calc.cls.id) }} {{ ch.class_name }}, {{ ch.calc.level }} ур.{% if ch.calc.subclass %} · {{ ch.calc.subclass.name }}{% endif %}{% else %}Класс не выбран{% endif %}</div>
+    {% if ch.data.age %}<div class="charcard-line muted">Возраст: {{ ch.data.age }}</div>{% endif %}
+    <div class="charcard-player">Игрок: {{ ch.owner or '—' }}{% if show_campaign %} · {{ show_campaign }}{% endif %}</div>
+    {% if np %}<span class="cc-problem">⚠ Не готов: {{ np|length }}</span>{% endif %}
+  </div>
+</a>
+{%- endmacro %}
+
+{# Плитка своего героя на главной — тот же вид, что в новой версии «Отряда»: портрет с маской, уровень, статус, хиты. #}
+{% macro hero_tile(ch) -%}
+{% set np = nav_problems().get(ch.id) %}
+{% set kind = ch.approval if ch.approval in ('draft', 'pending', 'rework') else (ch.status if ch.status != 'alive' else '') %}
+{% set short = {'draft': 'Черновик', 'pending': 'На проверке', 'rework': 'Переделка', 'missing': 'Пропал', 'left': 'Покинул', 'dead': 'Погиб'} %}
+{% set hp = ch.hp if ch.status not in ('dead', 'left') else none %}
+<a class="ht status-{{ ch.status }}{{ ' down' if hp and hp.down }}{{ ' bloodied' if hp and not hp.down and hp.pct <= 50 }}" href="{{ url_for('character_view', cid=ch.id) }}">
+  <span class="ht-portrait">
+    {{ avatar(ch, 'ht-ava') }}
+    {% if ch.calc.level %}<span class="ht-level" data-tip="{{ ch.calc.level }} уровень">{{ ch.calc.level }}</span>{% endif %}
+    {% if kind %}<span class="ht-badge hb-{{ kind }}" data-tip="{{ approval_names[kind] if kind in ('draft', 'pending', 'rework') else ch.status_name }}">{{ short.get(kind) }}</span>{% endif %}
+  </span>
+  <span class="ht-body">
+    <b class="ht-name">{{ ch.name }}</b>
+    <span class="ht-sub">{% if ch.class_name %}{{ icon('k-' ~ ch.calc.cls.id) }}{% endif %}{{ ch.race_name or 'Раса не выбрана' }} · {{ ch.class_name or 'класс не выбран' }}{% if ch.calc.subclass %} <span class="muted">·&nbsp;{{ ch.calc.subclass.name }}</span>{% endif %}</span>
+    {% if hp %}<span class="ht-hp"><span class="hpbar"><span style="width: {{ hp.pct }}%" class="{{ 'low' if hp.pct <= 30 }}"></span></span>{{ hp.hp }}/{{ hp.max }}{% if hp.temp %} <span class="temp-hp" data-tip="Временные хиты: {{ hp.temp }}|сгорают первыми">+{{ hp.temp }}</span>{% endif %}</span>{% endif %}
+    {% if np %}<span class="ht-problem" data-tip="{{ np|map(attribute='text')|join('; ') }}">{{ icon('u-warning') }} Не готов: {{ np|length }}</span>{% endif %}
+  </span>
+</a>
+{%- endmacro %}
+
+{% macro hero_add(campaign_id) -%}
+<a class="ht ht-add" href="{{ url_for('character_edit', campaign=campaign_id) }}">
+  <span class="ht-plus" aria-hidden="true">+</span>
+  <span class="ht-body"><b class="ht-name">Создать героя</b><span class="ht-sub">с нуля или «Случайный персонаж»</span></span>
+</a>
+{%- endmacro %}
+
+{% macro add_card(campaign_id) -%}
+<a class="charcard add" href="{{ url_for('character_edit', campaign=campaign_id) }}" title="Создать персонажа">
+  <span class="plus">+</span>
+  <span>Создать персонажа</span>
+</a>
+{%- endmacro %}
+
+{% macro campaign_block(c, open=False) -%}
+<details class="campaign {{ c.row.status }}{{ ' sandbox' if c.row.sandbox_user }}" {{ 'open' if open or c.row.sandbox_user }}{% if c.row.sandbox_user %} id="sandbox"{% endif %}>
+  <summary><h2 class="camp-head hsum">{% if c.row.sandbox_user %}<span class="camp-label">Обучение</span>{% elif c.row.status == 'current' %}<span class="camp-label">Текущая кампания</span>{% endif %} <span class="campaign-title">{{ c.title }}</span>{% if c.row.status == 'finished' %} <span class="status">(завершена)</span>{% endif %}</h2></summary>
+  <div class="campaign-body">
+    {% if c.row.sandbox_user and not current_user.tutorial_on %}<div class="row lrn-left"><span class="muted">Учебная кампания. Её видите только вы.</span>
+      <a class="btn btn-small" href="{{ url_for('learn_page') }}">Обучение</a>
+      <form method="post" action="{{ url_for('tutorial_leave') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-small btn-ghost">Убрать</button></form></div>{% endif %}
+    {% if is_admin %}{% set gm = c.gm %}
+    <section class="gp" aria-label="Панель Мастера">
+      <div class="gp-status">
+        {% if gm.ses %}<span class="gp-badge running"><i class="gp-dot"></i> Сессия {{ gm.ses.number }} идёт с {{ gm.ses.started_at[11:16] }}</span>
+        {% elif gm.last %}<span class="gp-badge">Сессия {{ gm.last.number }} · завершена</span>
+        {% else %}<span class="gp-badge">Сессий ещё не было</span>{% endif %}
+        {% if gm.waiting %}<a class="gp-alert" href="{{ url_for('my_characters') }}" title="Герои, которых игроки отправили на согласование">{{ icon('u-user') }} На согласовании: <b>{{ gm.waiting }}</b></a>{% endif %}
+        {% if gm.levels %}<a class="gp-alert" href="{{ url_for('party', cid=c.row.id) }}" title="Повышения уровня, которые игроки ещё не применили">{{ icon('u-levelup') }} Ждут повышения: <b>{{ gm.levels }}</b></a>{% endif %}
+      </div>
+      <div class="gp-tiles">
+        {% if c.row.status == 'current' %}
+        {% if gm.ses %}
+        <a class="gp-tile on" href="{{ url_for('party', cid=c.row.id) }}"><span class="gp-ic">{{ icon('u-action') }}</span><span class="gp-tx"><b>Сессия идёт</b><small>к столу: отряд, бой, НПС, инициатива</small></span></a>
+        {% else %}
+        {% set prepd = session_prepared(c.row.id) %}{% set start_no = prepd.row.number if prepd else gm.next_number %}
+        <form method="post" action="{{ url_for('session_live', cid=c.row.id) }}" class="gp-form" data-sure="Начать сессию {{ start_no }}?{{ ' Начнётся вступление.' if prepd and prepd.steps }} Игроки увидят, что игра идёт.">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="number" value="{{ start_no }}">
+          <button class="gp-tile primary" name="action" value="start"><span class="gp-ic">{{ icon('u-action') }}</span><span class="gp-tx"><b>Начать сессию {{ start_no }}</b><small>{{ 'подготовлена · со вступлением' if prepd and prepd.steps else 'игроки увидят, что игра пошла' }}</small></span></button>
+        </form>
+        {% endif %}
+        {% if not gm.ses %}<a class="gp-tile" href="{{ url_for('party', cid=c.row.id) }}"><span class="gp-ic">{{ icon('u-shield') }}</span><span class="gp-tx"><b>Отряд и бой</b><small>герои, НПС, инициатива</small></span></a>{% endif %}
+        <a class="gp-tile" href="{{ url_for('party', cid=c.row.id) }}#loot"><span class="gp-ic">{{ icon('u-chest') }}</span><span class="gp-tx"><b>Добыча</b><small>сундук, раздача, выдать герою</small></span></a>
+        <a class="gp-tile" href="{{ url_for('session_prep_next', cid=c.row.id) }}"><span class="gp-ic">{{ icon('u-scroll') }}</span><span class="gp-tx"><b>Подготовка сессии</b><small>файлы, хайлайт, песня, порядок вступления</small></span></a>
+        <a class="gp-tile" href="{{ url_for('rtables', cid=c.row.id) }}"><span class="gp-ic">{{ icon('u-dice') }}</span><span class="gp-tx"><b>Таблицы случайностей</b><small>встречи, сокровища, безумие, травмы, свои таблицы</small></span></a>
+        <a class="gp-tile" href="{{ url_for('generators', cid=c.row.id) }}"><span class="gp-ic">{{ icon('u-chest') }}</span><span class="gp-tx"><b>Генераторы</b><small>клад, лавка и встреча по вашим броскам</small></span></a>
+        <a class="gp-tile" href="{{ url_for('journal', cid=c.row.id) }}"><span class="gp-ic">{{ icon('u-flag') }}</span><span class="gp-tx"><b>Журнал отряда</b><small>задания и зацепки</small></span></a>
+        <a class="gp-tile" href="{{ url_for('campaign_map', cid=c.row.id) }}"><span class="gp-ic">{{ icon('u-map') }}</span><span class="gp-tx"><b>Карта и поля</b><small>места и путь отряда, поля боя с фишками, показ на ТВ</small></span></a>
+        <a class="gp-tile" href="{{ url_for('calendar_page', cid=c.row.id) }}"><span class="gp-ic">{{ icon('u-hourglass') }}</span><span class="gp-tx"><b>Календарь</b><small>{% set wc = world_clock(c.row) %}{{ (wc.date_short ~ ', ' ~ wc.time) if wc else 'дата и время в мире' }}</small></span></a>
+        <a class="gp-tile" href="{{ url_for('tv_remote') }}"><span class="gp-ic">{{ icon('u-eye') }}</span><span class="gp-tx"><b>Пульт ТВ</b><small>показ и сцена на экране</small></span></a>
+        <a class="gp-tile" href="{{ url_for('session_ratings', cid=c.row.id) }}"><span class="gp-ic">{{ icon('u-celebrate') }}</span><span class="gp-tx"><b>Оценки сессий</b><small>как игралось: настроение и отзывы</small></span></a>
+        <a class="gp-tile" href="{{ url_for('combat_reports', cid=c.row.id) }}"><span class="gp-ic">{{ icon('u-combat') }}</span><span class="gp-tx"><b>Итоги боёв</b><small>раунды, урон, лечение, разбор по ходам</small></span></a>
+        <a class="gp-tile" href="{{ url_for('campaign_stats', cid=c.row.id) }}"><span class="gp-ic">{{ icon('u-dice') }}</span><span class="gp-tx"><b>Статистика кампании</b><small>урон, криты, броски к20, звания — для рекапа</small></span></a>
+        {% endif %}
+        <a class="gp-tile" href="{{ url_for('campaign_edit', cid=c.row.id) }}"><span class="gp-ic">{{ icon('u-gear') }}</span><span class="gp-tx"><b>Настройки</b><small>старт героев, черты, заклинания, бой, поле</small></span></a>
+      </div>
+      <div class="gp-foot">
+        <div class="gp-chips">{% for text, on, target in gm.chips %}<a class="gp-chip{{ ' on' if on }}" href="{{ url_for('campaign_edit', cid=c.row.id) if on is none else url_for('party', cid=c.row.id) ~ '#' ~ target }}" title="{{ 'Изменить в настройках кампании' if on is none else 'Переключается на вкладке «Отряд»' }}">{{ text }}</a>{% endfor %}</div>
+        <details class="gp-more">
+          <summary title="Ещё" aria-label="Ещё: запись о сессии, завершение кампании">⋯</summary>
+          <div class="gp-menu">
+            {% if c.row.status == 'current' %}<a class="linkbtn" href="{{ url_for('session_edit', cid=c.row.id) }}">{{ icon('u-scroll') }} Запись о сессии без игры</a>{% endif %}
+            <form method="post" action="{{ url_for('campaign_status', cid=c.row.id) }}"
+                  data-sure="{{ 'Завершить кампанию? Её можно будет вернуть в текущие.' if c.row.status == 'current' else 'Вернуть кампанию в текущие?' }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="linkbtn{{ ' danger' if c.row.status == 'current' }}">{% if c.row.status == 'current' %}{{ icon('u-flag') }} Завершить кампанию{% else %}↺ Отменить завершение{% endif %}</button>
+            </form>
+          </div>
+        </details>
+      </div>
+    </section>
+    {% endif %}
+    {% if not c.member %}<p class="muted small camp-guest">Вы не участвовали в этой кампании, поэтому здесь только её сюжет.</p>{% else %}
+    <details class="section" {{ 'open' if c.row.status == 'current' }}>
+      <summary><h3 class="hsum">Мои персонажи <span class="sec-n">{{ c.characters|length }}</span></h3></summary>
+      <div class="ht-grid">
+        {% for ch in c.characters %}{{ hero_tile(ch) }}{% endfor %}
+        {% if c.can_add %}{{ hero_add(c.row.id) }}{% endif %}
+        {% if not c.characters and not c.can_add %}<p class="muted">Ваших персонажей в этой кампании нет.</p>{% endif %}
+      </div>
+      {% if not (is_admin and c.row.status == 'current') %}<p class="ht-links"><a href="{{ url_for('party', cid=c.row.id) }}">{{ icon('u-shield') }} Весь отряд, бой и НПС <span aria-hidden="true">→</span></a>
+        <a href="{{ url_for('journal', cid=c.row.id) }}">{{ icon('u-flag') }} Журнал отряда <span aria-hidden="true">→</span></a>
+        <a href="{{ url_for('campaign_stats', cid=c.row.id) }}">{{ icon('u-dice') }} Статистика кампании <span aria-hidden="true">→</span></a></p>{% endif %}
+    </details>
+    {% endif %}
+    <details class="section">
+      <summary><h3 class="hsum">Сюжет <span class="muted">({{ c.sessions|length }} {{ c.sessions|length|plural('сессия', 'сессии', 'сессий') }})</span></h3></summary>
+      <div class="plot">
+        {% if c.summary_html or is_admin or c.row.status == 'finished' %}
+        <details class="recap overall">
+          <summary><h4 class="hsum">{{ 'Итоги кампании' if c.row.status == 'finished' else 'Кратко о кампании' }}</h4></summary>
+          <div class="recap-body">
+            {% if c.summary_html %}<div class="wiki">{{ c.summary_html }}</div>{% else %}<p class="muted placeholder">{{ 'Итоги кампании пока не написаны.' if c.row.status == 'finished' else 'Краткое описание кампании пока не написано.' }}</p>{% endif %}
+            {% if is_admin %}<a class="small rc-edit" href="{{ url_for('campaign_edit', cid=c.row.id) }}">✎ Редактировать</a>{% endif %}
+          </div>
+        </details>
+        {% endif %}
+        {% set songs = campaign_songs(c.row.id) %}
+        {% if songs %}
+        <details class="recap songs-pl">
+          <summary><h4 class="hsum">{{ icon('u-sound') }} Песни кампании <span class="muted small">· {{ songs|length }}</span></h4></summary>
+          <div class="recap-body">
+            <ol class="song-list">
+              {% for so in songs %}<li><button type="button" class="song-item" data-song="{{ so.src }}">
+                {% if so.cover %}<img class="song-cover" src="{{ so.cover }}" alt="" loading="lazy">{% else %}<span class="song-cover song-ph" aria-hidden="true">♪</span>{% endif %}
+                <span class="song-txt"><b>{{ so.title }}</b><small>{{ so.artist ~ ' · ' if so.artist }}Сессия {{ so.number }}{{ ': ' ~ so.session if so.session }}</small></span>
+                <span class="song-state" aria-hidden="true">▶</span></button></li>{% endfor %}
+            </ol>
+            <audio class="song-audio" preload="none" controls hidden></audio>
+            <p class="muted small">Песни вступлений по порядку сессий: следующая включится сама.</p>
+          </div>
+        </details>
+        {% endif %}
+        {% set stat_nums = stats_sessions(c.row.id) if c.member else [] %}
+        {% for s in c.sessions %}
+        <details class="recap">
+          <summary><h4 class="hsum">Сессия {{ s.row.number }}{% if s.row.title %}: {{ s.row.title }}{% endif %}{% if s.row.date %} <span class="muted small">· {{ s.row.date }}</span>{% endif %}</h4></summary>
+          <div class="recap-body">
+            {% set replay = intro_replay_url(s.row) %}
+            {% if replay %}<p><button type="button" class="btn btn-small btn-ghost" data-intro-replay="{{ replay }}">▶ Пересмотреть вступление</button></p>{% endif %}
+            {% if s.recap_html %}<div class="wiki">{{ s.recap_html }}</div>{% else %}<p class="muted">Рекап ещё не написан.</p>{% endif %}
+            {% if s.npcs_html %}<h5>Встреченные НПС</h5><div class="wiki">{{ s.npcs_html }}</div>{% endif %}
+            {% set hs = c.handouts.get(s.row.number, []) %}
+            {% if hs %}<h5>{{ icon('u-portrait') }} Раздаточные материалы</h5>
+              {% if is_admin %}<ul class="ho-list compact">{% for it in hs %}<li class="ho-item"><span class="ho-ic">{{ icon(it.icon) }}</span><span class="ho-main"><b>{{ it.title }}</b> <span class="muted small">· {{ it.kind_name }} · {{ 'показан ' ~ it.shown ~ ' ' ~ it.shown|plural('раз', 'раза', 'раз') if it.shown else 'ещё не показан' }}</span></span></li>{% endfor %}</ul>
+              <a class="small" href="{{ url_for('party', cid=c.row.id) }}#handouts">показать или изменить во вкладке «Отряд» →</a>
+              {% else %}{{ player_list(hs) }}{% endif %}
+            {% endif %}
+            {% if s.row.number in stat_nums %}<p class="small"><a href="{{ url_for('campaign_stats', cid=c.row.id, session=s.row.number) }}">{{ icon('u-dice') }} Статистика сессии {{ s.row.number }}: урон, криты, броски <span aria-hidden="true">→</span></a></p>{% endif %}
+            {% if is_admin %}<a class="small rc-edit" href="{{ url_for('session_edit', cid=c.row.id, sid=s.row.id) }}">✎ Редактировать</a>{% endif %}
+            {{ note_box('session', s.row.id, compact=True) }}
+          </div>
+        </details>
+        {% else %}<p class="muted">Сессий пока нет.</p>
+        {% endfor %}
+      </div>
+    </details>
+  </div>
+</details>
+{%- endmacro %}
+
+{% macro conc_pick(groups, name_field, rounds_field) -%}
+{% if groups %}<select class="conc-pick" data-name-field="{{ name_field }}" data-rounds-field="{{ rounds_field }}" aria-label="Выбрать из листа">
+  <option value="">— выбрать из листа —</option>
+  {% for g, lst in groups %}<optgroup label="{{ g }}">{% for x in lst %}<option value="{{ x.name }}" data-rounds="{{ x.rounds or '' }}">{{ x.name }}{{ ' (' ~ x.rounds ~ ' р.)' if x.rounds }}</option>{% endfor %}</optgroup>{% endfor %}
+</select>{% endif %}
+{%- endmacro %}
+
+{# «?» у состояния: по нажатию — полные правила (по сути как на dnd.su) #}
+{% macro rules_q(title, lines) -%}
+<span class="help-wrap cond-q"><button type="button" class="help-q" aria-label="Правила: {{ title }}" aria-expanded="false">?</button><span class="help-pop" role="note" hidden><b>{{ title }}</b><ul class="rules-list">{% for l in lines %}<li>{{ l }}</li>{% endfor %}</ul><a class="small" href="https://dnd.su/articles/mechanics/27-conditions/" target="_blank" rel="noopener">Состояния на dnd.su ↗</a></span></span>
+{%- endmacro %}
+
+{% set EXHAUSTION_RULES = ["Шесть степеней; эффекты складываются: на 2-й степени действует и 1-я, и 2-я.",
+  "1 — помеха на проверки характеристик; 2 — скорость вдвое меньше; 3 — помеха на атаки и спасброски; 4 — максимум хитов вдвое меньше; 5 — скорость 0; 6 — смерть.",
+  "Новое истощение прибавляет столько степеней, сколько сказано в эффекте.",
+  "Продолжительный отдых снимает 1 степень, если существо поело и попило; воскрешение из мёртвых — тоже 1 степень."] %}
+
+{# снимок состояния существа для анимаций (static/fx.js): что изменилось с прошлого обновления — то и проигрывается #}
+{% macro fx_attrs(key, name, hp, hp_max, temp, conds, conc, check, insp, death, status='', level='', mine=False, exh=0, roll=none, hit=none) -%}
+data-fx-key="{{ key }}" data-fx-name="{{ name }}" data-fx="{{ hp if hp is not none else '' }};{{ hp_max or '' }};{{ temp or 0 }};{{ (conds or [])|map(attribute='id')|sort|join(',') }};{{ 1 if conc else '' }};{{ 1 if check else 0 }};{{ 1 if insp else 0 }};{{ death.f if death else 0 }};{{ death.s if death else 0 }};{{ status }};{{ level }};{{ exh or 0 }};{{ (roll.n ~ '.' ~ roll.k ~ '.' ~ (roll.r or '') ~ '.' ~ (1 if roll.ok else 0)) if roll else '' }};{{ (hit.n ~ '.' ~ hit.k ~ '.' ~ hit.s ~ '.' ~ hit.t ~ '.' ~ (1 if hit.c else 0) ~ '.' ~ hit.m) if hit else '' }}"{% if mine %} data-fx-mine{% endif %}{% if status == 'dead' or (death and death.f >= 3) %}{% set day = hero_day(key) %}{% if day %} data-fx-day="{{ day }}"{% endif %}{% endif %}
+{%- endmacro %}
+
+{% macro cond_chips(conds, removable=False, conc=None) -%}
+{% for c in conds %}<span class="cond-chip{{ ' incap' if c.incap }}{{ ' last' if c.last }}" title="{{ c.name }}: {{ c.desc }}{{ ' · ' ~ c.until if c.until }}{{ ' · повторный ' ~ c.save if c.save }}{{ ' · последний раунд' if c.last }}">{{ icon('c-' ~ c.id) }} {{ c.name }}{% if c.rounds %} <small>{{ 'последний раунд' if c.last else c.rounds ~ ' р.' }}</small>{% elif c.until %} <small>{{ 'до начала хода' if 'начала' in c.until else 'до конца хода' }}</small>{% endif %}{% if c.save %} <small class="chip-save">{{ icon('u-dice') }}{{ c.save.split(' ')[1] }}</small>{% endif %}{% if c.full %}{{ rules_q(c.name, c.full) }}{% endif %}{% if removable %}<button type="button" class="chip-x" data-op="cond_remove" data-key="{{ c.id }}" title="Снять">×</button>{% endif %}</span>{% endfor %}
+{%- endmacro %}
+
+{# Состояния в трекере героя — вид на выбор (ui.cond, «Все настройки оформления» → «Трекер и бой»): печати, карты, ленты;
+   прежние плашки — cond_chips. Цвет состояния — --cond-… из tokens.css, стили — static/hero-parts.css. #}
+{% set COND_WAX = '<svg class="cw-art" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="w" d="M23.60 12L22.04 14.29 22.45 17.03 20.05 18.42 19.23 21.07 16.47 21.28 14.58 23.31 12 22.30 9.42 23.31 7.53 21.28 4.77 21.07 3.95 18.42 1.55 17.03 1.96 14.29 0.40 12 1.96 9.71 1.55 6.97 3.95 5.58 4.77 2.93 7.53 2.72 9.42 0.69 12 1.70 14.58 0.69 16.47 2.72 19.23 2.93 20.05 5.58 22.45 6.97 22.04 9.71Z"/><circle class="r" cx="12" cy="12" r="7.6"/><path class="s" d="M6.6 9.6Q7.6 6.8 10.4 5.9"/></svg>' %}
+{% macro cond_view(conds, kind, removable=False) -%}
+<div class="cond-{{ kind }}s">
+{%- for c in conds %}
+{% set left = ('последний раунд' if c.last else c.rounds ~ ' р.') if c.rounds else (('до начала хода' if 'начала' in c.until else 'до конца хода') if c.until else '') %}
+<span class="cv-{{ kind }}{{ ' incap' if c.incap }}{{ ' last' if c.last }}" style="--h: var(--cond-{{ c.id }})" title="{{ c.name }}: {{ c.desc }}{{ ' · ' ~ c.until if c.until }}{{ ' · повторный ' ~ c.save if c.save }}{{ ' · последний раунд' if c.last }}">
+  {%- if kind == 'card' %}{% if c.incap %}<span class="cc-flag">недееспособен</span>{% endif %}<span class="cc-ic">{{ icon('c-' ~ c.id) }}</span><b>{{ c.name }}</b><small>{{ c.brief }}</small><span class="cc-left">{{ ('ещё ' ~ left) if c.rounds and not c.last else (left or 'пока не снимут') }}</span>
+  {%- elif kind == 'ribbon' %}<span class="cr-medal">{{ icon('c-' ~ c.id) }}</span><b>{{ c.name }}</b>{% if left %}<span class="cr-tail">{{ left }}</span>{% endif %}
+  {%- else %}<span class="cs-wax">{{ COND_WAX|safe }}{{ icon('c-' ~ c.id) }}</span><b>{{ c.name }}</b><small>{{ left or 'пока не снимут' }}</small>
+  {%- endif %}
+  {%- if c.save %}<small class="chip-save">{{ icon('u-dice') }}{{ c.save.split(' ')[1] }}</small>{% endif %}
+  {%- if c.full or removable %}<span class="cv-acts">{% if c.full %}{{ rules_q(c.name, c.full) }}{% endif %}{% if removable %}<button type="button" class="chip-x" data-op="cond_remove" data-key="{{ c.id }}" title="Снять" aria-label="Снять: {{ c.name }}">×</button>{% endif %}</span>{% endif %}
+</span>
+{%- endfor %}
+</div>
+{%- endmacro %}
+
+{% macro cond_fields(conditions, active={}, exhaustion=0, exhaustion_levels=[]) -%}
+<div class="cond-grid">
+  {% for c in conditions %}
+  <label class="cond-opt{{ ' incap' if c.incap }}" title="{{ c.desc }}">
+    <input type="checkbox" name="cond" value="{{ c.id }}" {{ 'checked' if c.id in active }}>
+    <span class="cond-name">{{ icon('c-' ~ c.id) }} {{ c.name }} {{ rules_q(c.name, c.full) }}</span>
+    <input class="cond-rounds" type="number" min="1" name="cond_rounds_{{ c.id }}" value="{{ active[c.id] if active.get(c.id) }}" placeholder="раунды" inputmode="numeric" aria-label="Длительность в раундах">
+    <small class="cond-desc">{{ c.desc }}</small>
+  </label>
+  {% endfor %}
+</div>
+<p class="muted small">Раунды указывать необязательно. В бою длительность уменьшается с каждым раундом, а когда она кончится, состояние снимется само. Красным отмечены состояния, которые делают недееспособным и обрывают концентрацию.</p>
+<label class="exh-field">Истощение {{ rules_q('Истощённый', EXHAUSTION_RULES) }}
+  <select name="exhaustion">
+    {% for t in exhaustion_levels %}<option value="{{ loop.index0 }}" {{ 'selected' if loop.index0 == exhaustion }}>{{ loop.index0 }} — {{ t }}</option>{% endfor %}
+  </select>
+</label>
+{%- endmacro %}
+
+{# Строковое поле НПС: пол — только из двух, раса/фракция/место/отношение — с подсказками (suggest.js) #}
+{% macro npc_input(key, value, genders) -%}
+{% if key == 'gender' %}<select name="gender"><option value="">—</option>{% for g in genders %}<option {{ 'selected' if value == g }}>{{ g }}</option>{% endfor %}{% if value and value not in genders %}<option selected>{{ value }}</option>{% endif %}</select>
+{%- else %}<input name="{{ key }}" value="{{ value or '' }}" maxlength="{{ 80 if key == 'name' else 120 }}"{% if key in ('race', 'faction', 'location', 'attitude') %} data-suggest="{{ key }}" autocomplete="off"{% endif %}{{ ' required' if key == 'name' }}>{% endif %}
+{%- endmacro %}
+
+{# Текст правил (умение, черта расы, выбор): абзацы, таблицы и выделенные значения;
+   длиннее четырёх строк — сворачивается с кнопкой «Показать полностью». #}
+{% macro rules_block(text, name=None, cls='', clamp_label=None) -%}
+<div class="rt clamp{{ ' ' ~ cls if cls }}"{% if clamp_label %} data-clamp-label="{{ clamp_label }}"{% endif %}>{{ ((('**' ~ name ~ '.** ') if name else '') ~ (text or ''))|rules }}</div>
+{%- endmacro %}

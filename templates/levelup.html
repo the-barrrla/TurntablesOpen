@@ -1,0 +1,527 @@
+{% extends "base.html" %}
+{% from "_macros.html" import rules_block %}
+{% block title %}Новый уровень: {{ ch.name }}{% endblock %}
+{% macro pick_block(pk) %}
+  <section class="lu-block slot-pick" data-pick="{{ pk.set }}"{% if pk.class_from %} data-class-from="{{ pk.class_from }}"{% endif %}{% if pk.need %} data-debt="count" data-debt-name="{{ pk.name }}" data-need="{{ pk.need }}"{{ ' data-debt-optional' if pk.optional }}{% endif %}>
+    <h3 class="stage-h">✦ {{ pk.name }}{% if pk.need %} — выберите {{ pk.need }}{% elif pk.optional %} — по желанию{% endif %}{% if pk.need %}<span class="lu-pill" data-pill>0 из {{ pk.need }}</span>{% endif %}</h3>
+    <p class="muted small">{{ pk.from|join(', ') }}{% if pk.known %} · уже выбрано: {{ pk.known|map(attribute='name')|join(', ') }}{% endif %}{% if pk.optional and pk.need %} · можно пропустить{% endif %}</p>
+    {% if pk.need or pk.optional %}
+    {% if pk.options|length > 10 %}<input type="search" class="lu-search lu-pick-q" placeholder="Поиск">{% endif %}
+    <div class="lu-pick-list" data-max="{{ pk.need if pk.need else 0 }}">
+      {% for o in pk.options %}{% if o.group and (loop.first or o.group != pk.options[loop.index0 - 1].group) %}<div class="trk-label" style="grid-column: 1 / -1">{{ o.group }}</div>{% endif %}
+      <label class="check" data-name="{{ (o.name ~ ' ' ~ o.desc)|lower }}"{% if o.classes %} data-classes="{{ o.classes|join(' ') }}"{% endif %}><input type="checkbox" name="pick:{{ pk.set }}" value="{{ o.id }}" {{ 'checked' if o.id in form.getlist('pick:' ~ pk.set) }}>
+        <span><b>{{ o.name }}</b>{% if o.src and o.src != 'PHB' %} <span class="src-tag" title="{{ sources[o.src] }}">{{ o.src }}</span>{% endif %}{% if o.req %} <span class="muted small">({{ o.req }})</span>{% endif %}<span class="opt-desc">{{ o.desc }}</span></span></label>
+      {% else %}<p class="muted small">Подходящих вариантов нет.</p>{% endfor %}
+    </div>
+    {% endif %}
+    {% if pk.swap %}
+    <div class="row lu-swap"><span>Заменить</span>
+      <select name="swap_from:{{ pk.set }}"><option value="">— ничего —</option>{% for o in pk.swap %}<option value="{{ o.id }}" {{ 'selected' if form.get('swap_from:' ~ pk.set) == o.id }}>{{ o.name }}</option>{% endfor %}</select>
+      <span>на</span>
+      <select name="swap_to:{{ pk.set }}"><option value="">—</option>{% for o in pk.options %}<option value="{{ o.id }}" {{ 'selected' if form.get('swap_to:' ~ pk.set) == o.id }}>{{ o.name }}</option>{% endfor %}</select>
+    </div>
+    <p class="muted small">По правилам при этом повышении можно заменить один известный вариант.</p>
+    {% endif %}
+  </section>
+{% endmacro %}
+{% macro spell_block(m, is_wizard) %}
+  <section class="lu-block lu-magic" data-debt="spells" data-need-c="{{ m.new_cantrips }}" data-need-s="{{ m.new_spells }}" data-name-s="{{ 'Заклинания в книгу' if is_wizard else 'Заклинания' }}" data-defer>
+    <h3 class="stage-h">{{ icon('u-spell') }} Новые заклинания<span class="lu-pill" data-pill></span></h3>
+    <p>{% if m.new_cantrips %}Можно выучить заговоров: <b>{{ m.new_cantrips }}</b>. {% endif %}{% if m.new_spells %}{{ 'В книгу можно записать' if is_wizard else 'Можно выучить заклинаний' }}: <b>{{ m.new_spells }}</b> (до {{ m.max_spell_level }} круга).{% endif %}
+      <span class="muted small">Выбрано: <b class="sp-count">0</b></span></p>
+    {% if m.school %}<p class="muted small">Заклинания 1+ круга берутся из школ: {{ m.school.schools|join(', ')|lower }}. Из любой школы {{ 'ещё можно взять ' ~ m.school.left if m.school.left else 'больше брать нельзя' }} (такое право даётся на 3, 8, 14 и 20 уровнях; заговоры не ограничены).</p>{% endif %}
+    <input type="search" placeholder="Поиск по названию" class="lu-search lu-sp-q">
+    <div class="lu-spells">
+      {% for lvl, group in m.spells|groupby('level') %}
+      <div class="lu-sp-group"><div class="trk-label">{{ 'Заговоры' if lvl == 0 else lvl ~ ' круг' }}</div>
+        {% for sp in group %}<label class="check lu-sp" data-name="{{ (sp.name ~ ' ' ~ sp.en)|lower }}" title="{{ sp.school }} · {{ sp.time }} · {{ sp.duration }}"><input type="checkbox" name="spell" value="{{ sp.id }}"{{ ' data-c' if sp.level == 0 }}{{ ' checked' if sp.id in form.getlist('spell') }}> {{ sp.name }} <span class="muted small">{{ sp.en }} · {{ sp|spell_book }}</span>{% if sp.exception %} <span class="muted small">· исключение из школ</span>{% endif %}</label>{% endfor %}
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+{% endmacro %}
+{% macro hp_block(debt) %}
+  <section class="lu-block"{% if debt %} data-debt="hp" data-debt-name="Хиты" data-die="{{ plan.die }}"{% endif %}>
+    <h3 class="stage-h">{{ icon('u-heart') }} Хиты{% if debt %}<span class="lu-pill" data-pill></span>{% endif %}</h3>
+    <p>Кость хитов <b>к{{ plan.die }}</b> + модификатор Телосложения <b>{{ '%+d'|format(plan.con) }}</b>{% if plan.per_level %} + {{ plan.per_level }} (раса, черты, подкласс){% endif %}.</p>
+    <div class="row lu-hp">
+      {% if plan.hp_policy == 'roll' %}
+      <input type="hidden" name="hp_mode" value="roll"><span>Бросьте к{{ plan.die }} и впишите, что выпало:</span>
+      <input type="number" name="hp_roll" min="1" max="{{ plan.die }}" inputmode="numeric" class="mini" value="{{ form.get('hp_roll', '') }}" aria-label="Выпало на кости хитов">
+      {% elif plan.hp_policy == 'avg' %}
+      <input type="hidden" name="hp_mode" value="avg"><span>Кость хитов не бросают, берётся среднее: <b>{{ plan.avg }}</b>.</span>
+      {% else %}
+      <label class="check"><input type="radio" name="hp_mode" value="roll" {{ 'checked' if form.get('hp_mode', 'roll') == 'roll' }}> Бросил к{{ plan.die }}, выпало:</label>
+      <input type="number" name="hp_roll" min="1" max="{{ plan.die }}" inputmode="numeric" class="mini" value="{{ form.get('hp_roll', '') }}" aria-label="Выпало на кости хитов">
+      <label class="check"><input type="radio" name="hp_mode" value="avg" {{ 'checked' if form.get('hp_mode') == 'avg' }}> Взять среднее ({{ plan.avg }})</label>
+      {% endif %}
+    </div>
+    <p class="muted small">Прибавка = {{ 'выпавшее' if plan.hp_policy == 'roll' else 'среднее' if plan.hp_policy == 'avg' else 'выпавшее (или среднее)' }} + ТЕЛ, минимум 1{% if plan.per_level %}, плюс {{ plan.per_level }}{% endif %}.{% if plan.hp_policy != 'choice' %} Так в этой кампании решил Мастер.{% endif %}</p>
+    {% if plan.hp_manual %}
+    <p>Максимум хитов вписан вручную: <b>{{ plan.hp_manual }}</b> (по расчёту сейчас было бы {{ plan.hp_auto }}).</p>
+    <div class="row lu-hp">
+      <label class="check"><input type="radio" name="hp_manual" value="add" {{ 'checked' if form.get('hp_manual', 'add') == 'add' }}> Прибавить прибавку к вписанному</label>
+      <label class="check"><input type="radio" name="hp_manual" value="auto" {{ 'checked' if form.get('hp_manual') == 'auto' }}> Перейти на расчёт сайта</label>
+    </div>
+    {% endif %}
+  </section>
+{% endmacro %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('charwin.css') }}"><link rel="stylesheet" href="{{ asset('levelup.css') }}">{% endblock %}
+{% block content %}
+<form method="post" class="charwin cw2 turn-win levelup" data-unsaved>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {# шапка: эмблема класса, имя, «Уровень 6 → 7» и короткое резюме получаемого #}
+  <header class="cw-head lu-head">
+    <span class="lu-emblem" role="img" aria-label="Класс: {{ ch.calc.cls.name }}" title="{{ ch.calc.cls.name }}">{{ icon('k-' ~ ch.calc.cls.id) }}</span>
+    <div class="cw-headline">
+      <h1>{{ ch.name }}</h1>
+      <p class="lu-step"><span class="lu-badge">Уровень {{ plan.old }} → <b>{{ plan.new }}</b></span>
+        <span class="lu-cls">{{ ch.calc.cls.name }}{% if ch.calc.subclass %} · {{ ch.calc.subclass.name }}{% endif %}</span></p>
+    </div>
+    <ul class="lu-gist" id="lu-gist" aria-label="Коротко: что даёт {{ plan.new }} уровень">
+      {% for g in gist %}<li class="lu-gist-{{ g.key }}"{% if g.key == 'hp' %} data-gist="hp" data-wait="{{ g.text }}"{% endif %}>{% if g.key == 'choose' %}<a href="#lu-need" data-gist="choose">{{ g.text }}</a>{% else %}{{ g.text }}{% endif %}</li>{% endfor %}
+    </ul>
+  </header>
+  <p class="muted small lu-intro">Всё, что даёт новый уровень, собрано ниже. Бросайте настоящие кубики и вписывайте результат.</p>
+
+  <div class="cw-layout">
+    <aside class="cw-side" aria-label="Сводка уровня">
+      <details class="lu-summary" id="lu-summary" open>
+        <summary><b>Было → стало</b> <span class="muted small">сводка {{ plan.new }} уровня</span></summary>
+        <table class="lu-sum-table">
+          {% for r in summary.rows %}
+          <tr{% if r.key %} data-sum="{{ r.key }}"{% endif %}><th>{{ r.name }}</th><td class="muted">{{ r.old }}</td><td class="arr">→</td><td><b>{{ r.new }}</b></td></tr>
+          {% endfor %}
+          {% for a in abilities %}<tr data-sum="ab-{{ a.id }}" hidden><th>{{ a.name }}</th><td class="muted">{{ summary.abilities[a.id] }}</td><td class="arr">→</td><td><b></b></td></tr>{% endfor %}
+        </table>
+        {% if summary.features %}<p class="small"><span class="trk-label">Новые умения</span> {{ summary.features|join(', ') }}</p>{% endif %}
+        {% if summary.auto %}<p class="small"><span class="trk-label">Заклинания сами</span> {{ summary.auto|join(', ') }}</p>{% endif %}
+        {% if summary.choose %}<p class="small"><span class="trk-label">Нужно выбрать</span> {{ summary.choose|join('; ') }}</p>{% endif %}
+        <p class="small" id="lu-sum-picked" hidden><span class="trk-label">Выбрано</span> <span></span></p>
+        {% if summary.note %}<p class="muted small">{{ summary.note }}</p>{% endif %}
+      </details>
+    </aside>
+    <div class="cw-main">
+      {# ---------- блок 1: «Получите автоматически» — то, что придёт само, с источником и причиной ---------- #}
+      {% set hp_auto = plan.hp_policy == 'avg' and not plan.hp_manual %}
+      {% set slots_grew = plan.slots_new != plan.slots_old or plan.pact %}
+      <section class="lu-group lu-get" id="lu-get" aria-labelledby="lu-get-h">
+        <header class="lu-group-head">
+          <h2 id="lu-get-h"><span class="lu-group-ic" aria-hidden="true">{{ icon('u-magic') }}</span><span class="lu-group-t">Получите автоматически</span></h2>
+          <p class="muted small">Здесь ничего делать не нужно: всё это появится в листе само, когда уровень будет применён.</p>
+        </header>
+        {% if hp_auto %}{{ hp_block(false) }}{% endif %}
+        {% if auto.features %}
+        <section class="lu-block">
+          <h3 class="stage-h">★ Новые умения</h3>
+          <ul class="lu-cards">
+            {% for f in auto.features %}
+            <li class="lu-card{{ ' sub' if f.is_sub }}">
+              <b class="lu-card-name">{{ f.name }}</b>
+              <p class="lu-card-src"><span class="lu-src">{{ f.src }}</span> <span class="lu-why">{{ f.why }}</span></p>
+              {{ rules_block(f.desc, cls='small') }}
+            </li>
+            {% endfor %}
+          </ul>
+        </section>
+        {% endif %}
+        {% if auto.spells %}
+        <section class="lu-block">
+          <h3 class="stage-h">{{ icon('u-spell') }} Заклинания без выбора</h3>
+          <ul class="lu-cards lu-cards-spells">
+            {% for c in auto.spells %}
+            <li class="lu-card{{ ' sub' if c.kind == 'sub' }}">
+              <b class="lu-card-name">{{ c.sp.name }}</b> <span class="muted small">{{ c.sp.en }} · {{ c.sp|spell_book }} · {{ 'заговор' if c.sp.level == 0 else c.sp.level ~ ' круг' }}</span>
+              <p class="lu-card-src"><span class="lu-src">{{ c.src }}</span> <span class="lu-why">{{ c.why }}</span></p>
+            </li>
+            {% endfor %}
+          </ul>
+          <p class="muted small">Эти заклинания добавятся в лист сами и не входят в число известных или подготовленных.</p>
+        </section>
+        {% endif %}
+        {% if plan.scaling %}
+        <section class="lu-block">
+          <h3 class="stage-h">↗ Что выросло</h3>
+          <table class="table lu-table">
+            {% for name, before, after in plan.scaling %}<tr><td>{{ name }}</td><td class="muted">{{ before }}</td><td>→</td><td><b>{{ after }}</b></td></tr>{% endfor %}
+          </table>
+        </section>
+        {% endif %}
+        {% if slots_grew %}
+        <section class="lu-block">
+          <h3 class="stage-h">✧ Ячейки заклинаний</h3>
+          <div class="slot-max">
+            {% for n in plan.slots_new %}{% set before = plan.slots_old[loop.index0] if loop.index0 < plan.slots_old|length else 0 %}
+            <span class="slot-chip{{ ' grew' if n != before }}"><b>{{ loop.index }}</b> круг × {{ n }}{% if n != before %} <small>(было {{ before }})</small>{% endif %}</span>
+            {% endfor %}
+            {% if plan.pact %}<span class="slot-chip pact">Договор: {{ plan.pact[0] }} × {{ plan.pact[1] }} круг</span>{% endif %}
+          </div>
+          <p class="muted small">Доступны заклинания до {{ plan.max_spell_level }} круга.{% if plan.prepared %} Вы готовите заклинания из всего списка класса, поэтому новых выбирать не нужно. После повышения загляните в «Подготовить» на листе: число подготовленных могло вырасти.{% endif %}</p>
+        </section>
+        {% endif %}
+        {% if plan.needs_sub %}
+        <p class="lu-note">{{ icon('u-info') }} <span>Умения и заклинания подкласса зависят от вашего выбора — они перечислены в карточке каждого варианта в блоке «Нужно выбрать».</span></p>
+        {% elif not (hp_auto or auto.features or auto.spells or plan.scaling or slots_grew) %}
+        <p class="lu-note">{{ icon('u-info') }} <span>Кроме чисел из сводки «Было → стало», на этом уровне само ничего не добавляется.</span></p>
+        {% endif %}
+      </section>
+
+      {# ---------- блок 2: «Нужно выбрать» — решения игрока со счётчиками; список собирает сценарий внизу ---------- #}
+      {% set opt_picks = plan.picks|rejectattr('need')|list %}
+      {% set req_sets = plan.picks|selectattr('need')|map(attribute='set')|list %}
+      {% set must = debts|rejectattr('optional')|list %}
+      <section class="lu-group lu-need" id="lu-need" aria-labelledby="lu-need-h">
+        <header class="lu-group-head">
+          <h2 id="lu-need-h"><span class="lu-group-ic" aria-hidden="true">{{ icon('u-edit') }}</span><span class="lu-group-t">Нужно выбрать</span>{% if debts %}
+            <span class="lu-left" data-left aria-live="polite">{{ 'решений: ' ~ must|length if must else 'по желанию' }}</span>{% endif %}</h2>
+          <p class="muted small">{% if debts %}Список отмечает сделанное; строка ведёт к своему блоку.{% else %}На этом уровне выбирать нечего — уровень можно сразу применять.{% endif %}</p>
+        </header>
+        {% if debts %}
+        <ol class="lu-debts" id="lu-debts">
+          {% for d in debts %}<li class="lu-debt{{ ' opt' if d.optional }}"><span class="lu-debt-row"><span class="lu-debt-mark" aria-hidden="true"></span><span class="lu-debt-name">{{ d.name }}</span><span class="lu-debt-count">{{ ('0 из ' ~ d.need) if d.need else d.hint }}{{ ' · можно пропустить' if d.optional }}</span></span></li>{% endfor %}
+        </ol>
+        {% endif %}
+        {% if not hp_auto %}{{ hp_block(true) }}{% endif %}
+
+        {% if plan.needs_sub %}
+        <section class="lu-block" data-debt="sub" data-debt-name="{{ plan.sub_label }}">
+          <h3 class="stage-h">{{ icon('u-magic') }} {{ plan.sub_label }}<span class="lu-pill" data-pill></span></h3>
+          <div class="lu-options">
+            {% for x in plan.sub_options %}
+            <label class="lu-option">
+              <input type="radio" name="subclass" value="{{ x.id }}" {{ 'checked' if form.get('subclass') == x.id }} required>
+              <span><b>{{ x.name }}</b>{% if x.src and x.src != 'PHB' %} <span class="src-tag" title="{{ sources[x.src] }}">{{ x.src }}</span>{% endif %} — {{ x.desc }}
+                {% if x.features %}<ul class="traits">{% for f in x.features %}<li>{{ rules_block(f[2], f[1] ~ ' (' ~ f[0] ~ ' ур.)') }}</li>{% endfor %}</ul>{% endif %}
+                {% if x.magic.auto %}<span class="muted small">Сразу получите заклинания: {{ x.magic.auto|map(attribute='name')|join(', ') }}.</span>{% endif %}
+                {% if x.magic.new_cantrips or x.magic.new_spells %}<span class="muted small">Выбор заклинаний откроется ниже: заговоров {{ x.magic.new_cantrips }}, заклинаний {{ x.magic.new_spells }}.</span>{% endif %}</span>
+            </label>
+            {% endfor %}
+          </div>
+        </section>
+        {% for x in plan.sub_options if x.picks or x.magic.new_cantrips or x.magic.new_spells %}
+        <div class="lu-sub-picks" data-sub="{{ x.id }}" {{ 'hidden' if form.get('subclass') != x.id }}>
+          {% for pk in x.picks %}{{ pick_block(pk) }}{% endfor %}
+          {% if x.magic.new_cantrips or x.magic.new_spells %}{{ spell_block(x.magic, ch.calc.cls.id == 'wizard') }}{% endif %}
+        </div>
+        {% endfor %}
+        {% endif %}
+        {% for pk in plan.picks if pk.need %}{{ pick_block(pk) }}{% endfor %}
+        {% for n in nested if n.parent.startswith('pick:') and n.parent[5:].split('=')[0] in req_sets %}
+        <div class="lu-nested" data-parent="{{ n.parent }}" hidden>{% for pk in n.picks %}{{ pick_block(pk) }}{% endfor %}</div>
+        {% endfor %}
+
+        {% if plan.asi %}
+        {# варианта по умолчанию нет: без явного выбора игрока сервер не сохранит уровень (раньше молча уходило «+2 к Силе») #}
+        <section class="lu-block" data-debt="asi" data-debt-name="Увеличение характеристик{{ ' или черта' if plan.feat_ok }}">
+          <h3 class="stage-h">⇧ Увеличение характеристик<span class="lu-pill" data-pill></span></h3>
+          <div class="lu-options">
+            <label class="lu-option"><input type="radio" name="asi_mode" value="plus2" {{ 'checked' if form.get('asi_mode') == 'plus2' }}>
+              <span>+2 к одной: <select name="a1" aria-label="+2 к одной характеристике">{% for a in abilities %}{% set sc = ch.calc.abilities[loop.index0].score %}<option value="{{ a.id }}" {{ 'selected' if form.get('a1') == a.id }}{{ ' disabled' if sc >= 20 and not rules_soft }}>{{ a.name }} ({{ sc }}{{ ', сверх 20 по решению Мастера' if sc >= 19 and rules_soft }})</option>{% endfor %}</select></span></label>
+            <label class="lu-option"><input type="radio" name="asi_mode" value="plus11" {{ 'checked' if form.get('asi_mode') == 'plus11' }}>
+              <span>+1 к двум: <select name="a2" aria-label="+1 ко второй характеристике">{% for a in abilities %}{% set sc = ch.calc.abilities[loop.index0].score %}<option value="{{ a.id }}" {{ 'selected' if form.get('a2') == a.id }}{{ ' disabled' if sc >= 20 and not rules_soft }}>{{ a.name }} ({{ sc }}{{ ', сверх 20 по решению Мастера' if sc >= 20 and rules_soft }})</option>{% endfor %}</select>
+              и выбранной выше</span></label>
+            {% if plan.feat_ok %}
+            <label class="lu-option"><input type="radio" name="asi_mode" value="feat" {{ 'checked' if form.get('asi_mode') == 'feat' }}>
+              <span>Черта: <select name="feat" id="lu-feat" aria-label="Черта">{% for f in feats %}<option value="{{ f.id }}" title="{{ f.desc }}" data-asi="{{ (feat_asi.get(f.id) or [])|join(',') }}" {{ 'selected' if form.get('feat') == f.id }}{{ ' disabled' if not f.req_ok and not rules_soft }}>{{ f.name }}{{ ' (' ~ f.pre ~ ')' if f.pre }}{{ (' — требование не выполнено' ~ (', решит Мастер' if rules_soft else '')) if not f.req_ok }}</option>{% endfor %}</select>
+                <span id="lu-feat-asi" hidden>и +1 к <select name="feat_asi" aria-label="+1 к характеристике от черты">{% for a in abilities %}{% set sc = ch.calc.abilities[loop.index0].score %}<option value="{{ a.id }}" data-full="{{ 1 if sc >= 20 else '' }}" {{ 'selected' if form.get('feat_asi') == a.id }}>{{ a.name }} ({{ sc }})</option>{% endfor %}</select></span>
+                <span id="lu-feat-elem" hidden>вид урона: <select name="feat_elem" aria-label="Вид урона черты">{% for o in elements %}<option value="{{ o.id }}" {{ 'selected' if form.get('feat_elem') == o.id }}>{{ o.name }}</option>{% endfor %}</select></span>
+                <span class="opt-desc" id="lu-feat-desc"></span></span></label>
+            {% endif %}
+          </div>
+          {% if not plan.feat_ok %}<p class="muted small">Мастер выключил черты на {{ plan.new }} уровне в настройках кампании, поэтому здесь только повышение характеристик.</p>{% endif %}
+          <p class="muted small">Характеристика не может стать больше 20: при 20 её не выбрать, при 19 подойдёт только +1.</p>
+        </section>
+        {% for n in nested if n.parent.startswith('feat=') %}
+        <div class="lu-nested" data-parent="{{ n.parent }}" hidden>{% for pk in n.picks %}{{ pick_block(pk) }}{% endfor %}</div>
+        {% endfor %}
+        {% endif %}
+
+        {% if plan.expertise_n %}
+        <section class="lu-block" data-debt="count" data-debt-name="Компетентность" data-need="{{ plan.expertise_n }}" data-defer>
+          <h3 class="stage-h">★ Компетентность — выберите {{ plan.expertise_n }}<span class="lu-pill" data-pill>0 из {{ plan.expertise_n }}</span></h3>
+          <div class="lu-checks">{% for s in plan.prof_skills %}<label class="check"><input type="checkbox" name="expertise" value="{{ s.id }}" {{ 'checked' if s.id in form.getlist('expertise') }}> {{ s.name }} ({{ s.bonus }})</label>{% endfor %}</div>
+        </section>
+        {% endif %}
+
+        {% if plan.new_inf %}
+        <section class="lu-block" data-debt="count" data-debt-name="Инфузии" data-need="{{ plan.new_inf }}" data-defer>
+          <h3 class="stage-h">{{ icon('u-gear') }} Новые инфузии — можно выучить {{ plan.new_inf }}<span class="lu-pill" data-pill>0 из {{ plan.new_inf }}</span></h3>
+          <div class="lu-checks">{% for i in plan.infusions %}<label class="check" title="{{ i.desc }}"><input type="checkbox" name="infusion" value="{{ i.id }}" {{ 'checked' if i.id in form.getlist('infusion') }}> {{ i.name }} <span class="muted small">(с {{ i.level }} ур.)</span></label>{% endfor %}</div>
+          <p class="muted small">«Копию магического предмета» можно выучить несколько раз, для разных предметов.</p>
+        </section>
+        {% endif %}
+
+        {% if not plan.needs_sub and (plan.new_cantrips or plan.new_spells) %}{{ spell_block(plan, ch.calc.cls.id == 'wizard') }}{% endif %}
+
+        {% if plan.text_choices %}
+        <section class="lu-block" data-debt="text" data-debt-name="Ваш выбор" data-debt-optional>
+          <h3 class="stage-h">✎ Ваш выбор<span class="lu-pill" data-pill>по желанию</span></h3>
+          {% for feat in plan.text_choices %}
+          <label>{{ feat[1] }}: {{ feat[3].hint }}<input name="choice_{{ loop.index0 }}" maxlength="300" value="{{ form.get('choice_' ~ loop.index0, '') }}"></label>
+          {% endfor %}
+          <p class="muted small">Запишется в «Выбранные умения» на листе.</p>
+        </section>
+        {% endif %}
+
+        {% if plan.new_cantrips or plan.new_spells or plan.new_inf or plan.expertise_n or plan.sub_options|selectattr('magic.new_spells')|list or plan.sub_options|selectattr('magic.new_cantrips')|list %}
+        <label class="check lu-defer"><input type="checkbox" name="defer_choices" value="1" {{ 'checked' if form.get('defer_choices') }}>
+          Часть заклинаний, инфузий или компетентности выберу позже — недобор останется в «Нужно выбрать» на листе и в следующем повышении</label>
+        {% endif %}
+
+        {# необязательное: замены и выборы «по желанию» — после всего, что решить нужно #}
+        {% if opt_picks or plan.inf_swap_from or (plan.swap_from and plan.swap_to) or (plan.sub_swap_from and plan.sub_swap_to) %}
+        <h3 class="lu-opt-h">По желанию <small>можно пропустить</small></h3>
+        {% for pk in opt_picks %}{{ pick_block(pk) }}{% endfor %}
+        {% for n in nested if n.parent.startswith('pick:') and n.parent[5:].split('=')[0] not in req_sets %}
+        <div class="lu-nested" data-parent="{{ n.parent }}" hidden>{% for pk in n.picks %}{{ pick_block(pk) }}{% endfor %}</div>
+        {% endfor %}
+        {% if plan.inf_swap_from %}
+        <section class="lu-block">
+          <h3 class="stage-h">⇄ Замена инфузии — по желанию</h3>
+          <div class="row lu-swap"><span>Заменить</span>
+            <select name="swap_inf_from"><option value="">— ничего —</option>{% for i in plan.inf_swap_from %}<option value="{{ i.id }}" {{ 'selected' if form.get('swap_inf_from') == i.id }}>{{ i.name }}</option>{% endfor %}</select>
+            <span>на</span>
+            <select name="swap_inf_to"><option value="">—</option>{% for i in plan.infusions %}<option value="{{ i.id }}" {{ 'selected' if form.get('swap_inf_to') == i.id }}>{{ i.name }} (с {{ i.level }} ур.)</option>{% endfor %}</select>
+          </div>
+          <p class="muted small">При каждом повышении изобретателя можно заменить одну известную инфузию другой; предмет со старой инфузией её теряет.</p>
+        </section>
+        {% endif %}
+        {% if plan.swap_from and plan.swap_to %}
+        <section class="lu-block">
+          <h3 class="stage-h">⇄ Замена заклинания — по желанию</h3>
+          <div class="row lu-swap"><span>Заменить</span>
+            <select name="swap_spell_from"><option value="">— ничего —</option>{% for s in plan.swap_from %}<option value="{{ s.id }}" title="{{ s.en }} · {{ spell_book_names.get(s.book_id, '') }}" {{ 'selected' if form.get('swap_spell_from') == s.id }}>{{ s.name }} ({{ (s.book_id or '')|upper }}, {{ s.level }} круг)</option>{% endfor %}</select>
+            <span>на</span>
+            <select name="swap_spell_to"><option value="">—</option>{% for s in plan.swap_to %}<option value="{{ s.id }}" title="{{ s.en }} · {{ spell_book_names.get(s.book_id, '') }}" {{ 'selected' if form.get('swap_spell_to') == s.id }}>{{ s.name }} ({{ (s.book_id or '')|upper }}, {{ s.level }} круг{{ ', вне школ' if s.exception }})</option>{% endfor %}</select>
+          </div>
+          <p class="muted small">По правилам класса при каждом повышении можно заменить одно известное заклинание другим из своего списка, того круга, для которого у вас есть ячейки.{% if plan.school %} У рыцаря и ловкача новое берётся из школ {{ plan.school.schools|join(', ')|lower }}, если заменяемое не было «свободным».{% endif %}</p>
+        </section>
+        {% endif %}
+        {% if plan.sub_swap_from and plan.sub_swap_to %}
+        <section class="lu-block">
+          <h3 class="stage-h">⇄ Замена заклинания подкласса — по желанию</h3>
+          <div class="row lu-swap"><span>Заменить</span>
+            <select name="swap_sub_from" id="lu-sub-from"><option value="">— ничего —</option>{% for s in plan.sub_swap_from %}<option value="{{ s.id }}" title="{{ s.en }} · {{ spell_book_names.get(s.book_id, '') }}" data-level="{{ s.level }}" {{ 'selected' if form.get('swap_sub_from') == s.id }}>{{ s.name }} ({{ (s.book_id or '')|upper }}, {{ s.level }} круг)</option>{% endfor %}</select>
+            <span>на</span>
+            <select name="swap_sub_to" id="lu-sub-to"><option value="">—</option>{% for s in plan.sub_swap_to %}<option value="{{ s.id }}" title="{{ s.en }} · {{ spell_book_names.get(s.book_id, '') }}" data-level="{{ s.level }}" {{ 'selected' if form.get('swap_sub_to') == s.id }}>{{ s.name }} ({{ (s.book_id or '')|upper }}, {{ s.level }} круг, {{ s.school|lower }})</option>{% endfor %}</select>
+          </div>
+          <p class="muted small">Заклинание подкласса можно заменить другим того же круга из школ {{ plan.sub_swap_schools|join(', ')|lower }} (из списков чародея, колдуна или волшебника).</p>
+        </section>
+        {% endif %}
+        {% endif %}
+      </section>
+    </div>
+  </div>
+  {% set fix_url = '' %}{% set rules_mode = 'lvl' %}{% include "_rules_warn.html" %}
+  <div class="charwin-actions">
+    <button class="btn">{{ icon('u-levelup') }} Применить {{ plan.new }} уровень</button>
+    <a class="btn btn-ghost" href="{{ url_for('character_view', cid=ch.id) }}">Позже</a>
+    <a class="lu-left-btn" href="#lu-need" data-left-btn hidden></a>
+  </div>
+</form>
+<script>
+(function () {
+  document.querySelectorAll('.lu-sp-q').forEach(function (q) {   // поиск — в своём блоке заклинаний
+    q.addEventListener('input', function () {
+      var v = q.value.trim().toLowerCase();
+      q.closest('.lu-magic').querySelectorAll('.lu-sp').forEach(function (l) { l.hidden = v && l.dataset.name.indexOf(v) < 0; });
+    });
+  });
+  document.addEventListener('change', function (e) {
+    var t = e.target;
+    if (t.name === 'subclass') {   // выборы подкласса видны только у выбранного подкласса
+      document.querySelectorAll('.lu-sub-picks').forEach(function (d) {
+        d.hidden = d.dataset.sub !== t.value;
+        if (d.hidden) d.querySelectorAll('input[type=checkbox]').forEach(function (c) { c.checked = false; });
+      });
+    }
+    var list = t.closest && t.closest('.lu-pick-list');
+    if (list && t.checked && +list.dataset.max) {   // не больше, чем положено
+      var on = list.querySelectorAll('input:checked');
+      if (on.length > +list.dataset.max) { t.checked = false; alert('Можно выбрать не больше ' + list.dataset.max + '.'); }
+    }
+    syncNested();
+    if (t.name && t.name.indexOf('pick:') === 0) {   // класс черты («Посвящённый в магию»): её заклинания — из его списка
+      var setId = t.name.slice(5), box = t.closest('.lu-nested') || document;
+      box.querySelectorAll('[data-class-from="' + setId + '"] label[data-classes]').forEach(function (l) {
+        var cls = t.checked ? t.value : '', off = cls && (' ' + l.dataset.classes + ' ').indexOf(' ' + cls + ' ') < 0;
+        l.hidden = !!off;
+        if (off) l.querySelector('input').checked = false;
+      });
+    }
+    spCount();    // после того, как скрытые блоки подкласса сняли свои отметки
+  });
+  function spCount() {   // счётчик выбранных заклинаний
+    var n = document.querySelectorAll('input[name=spell]:checked').length;
+    document.querySelectorAll('.sp-count').forEach(function (c) { c.textContent = n; });
+  }
+  // после ошибки сервера выбор возвращается отмеченным: у невыбранных подклассов (те же заклинания в их блоках) отметки снять
+  document.querySelectorAll('.lu-sub-picks[hidden] input[type=checkbox]').forEach(function (c) { c.checked = false; });
+  // вложенные выборы (договор, черта): блок виден, пока выбран вариант или черта, которые его открывают
+  function syncNested() {
+    document.querySelectorAll('.lu-nested').forEach(function (d) {
+      var p = d.dataset.parent, on;
+      if (p.indexOf('feat=') === 0) {
+        var mode = document.querySelector('input[name=asi_mode]:checked'), sel = document.getElementById('lu-feat');
+        on = !!(mode && mode.value === 'feat' && sel && sel.value === p.slice(5));
+      } else {
+        var m = p.slice(5).split('=');
+        on = !!document.querySelector('input[name="pick:' + m[0] + '"][value="' + m[1] + '"]:checked');
+      }
+      d.hidden = !on;
+      if (!on) d.querySelectorAll('input[type=checkbox]').forEach(function (c) { c.checked = false; });
+    });
+  }
+  syncNested();
+  spCount();
+  var subFrom = document.getElementById('lu-sub-from'), subTo = document.getElementById('lu-sub-to');
+  if (subFrom) subFrom.addEventListener('change', function () {   // замена заклинания подкласса — того же круга
+    var lv = (subFrom.options[subFrom.selectedIndex] || {}).dataset || {};
+    [].forEach.call(subTo.options, function (o) { o.hidden = !!(o.value && lv.level && o.dataset.level !== lv.level); });
+    if (subTo.selectedOptions[0] && subTo.selectedOptions[0].hidden) subTo.value = '';
+  });
+  if (subFrom && subFrom.value) subFrom.dispatchEvent(new Event('change'));
+  // сводка «было → стало»: хиты, характеристики и выбранное пересчитываются по мере заполнения формы
+  var SUM = {{ summary.hp|tojson }}, AB = {{ summary.abilities|tojson }}, form = document.querySelector('form.levelup');
+  var sumBox = document.getElementById('lu-summary');
+  if (window.matchMedia && window.matchMedia('(max-width: 760px)').matches) sumBox.open = false;
+  function sumRow(key) { return sumBox.querySelector('tr[data-sum="' + key + '"]'); }
+  function val(name) { var el = form.elements[name]; return el ? el.value : ''; }
+  function syncSummary() {
+    var mode = val('hp_mode') || 'roll', roll = +val('hp_roll'), asi = val('asi_mode'), plus = {};
+    if (form.elements.asi_mode) {
+      if (asi === 'plus2') plus[val('a1')] = 2;
+      else if (asi === 'plus11') { plus[val('a1')] = (plus[val('a1')] || 0) + 1; plus[val('a2')] = (plus[val('a2')] || 0) + 1; }
+      else if (asi === 'feat' && !document.getElementById('lu-feat-asi').hidden) plus[val('feat_asi')] = 1;
+    }
+    Object.keys(AB).forEach(function (a) {
+      var r = sumRow('ab-' + a), to = Math.min(20, AB[a] + (plus[a] || 0));
+      r.hidden = to === AB[a]; r.querySelector('b').textContent = to;
+    });
+    // рост Телосложения поднимает модификатор — тогда хиты прибавляются и за все прежние уровни
+    var conNew = Math.floor((Math.min(20, AB.con + (plus.con || 0)) - 10) / 2), conOld = Math.floor((AB.con - 10) / 2);
+    var die = mode === 'avg' ? SUM.avg : roll, hp = sumRow('hp').querySelector('b');
+    var gistHp = document.querySelector('[data-gist=hp]');     // «Хиты +7» в шапке: до броска — формула (к8+2)
+    if (!die) { hp.textContent = 'впишите бросок'; if (gistHp) gistHp.textContent = gistHp.dataset.wait; }
+    else {
+      var gain = Math.max(1, die + conNew) + SUM.per + (conNew - conOld) * (SUM.level - 1);
+      hp.textContent = (SUM.now + gain) + ' (+' + gain + ')';
+      if (gistHp) gistHp.textContent = 'Хиты +' + gain;
+    }
+    var picked = [];
+    form.querySelectorAll('input[type=checkbox]:checked, input[name=subclass]:checked').forEach(function (c) {
+      if (c.name === 'defer_choices' || c.closest('[hidden]')) return;
+      var b = c.closest('label').querySelector('b'), t = (b ? b.textContent : c.closest('label').textContent).trim();
+      picked.push(t.replace(/\s+/g, ' ').replace(/ [A-Za-z].*$/, ''));
+    });
+    if (asi === 'feat' && form.elements.feat) picked.push('черта «' + form.elements.feat.options[form.elements.feat.selectedIndex].text.replace(/ \(.*/, '') + '»');
+    var pk = document.getElementById('lu-sum-picked'); pk.hidden = !picked.length; pk.querySelector('span:last-child').textContent = picked.join(', ');
+    syncDebts();
+  }
+  // «Нужно выбрать»: список решений со счётчиками собирается из блоков страницы (data-debt) и
+  // обновляется по мере заполнения; сохранение проверяет сервер — список только подсказывает, что ещё не сделано
+  var debtBox = document.getElementById('lu-debts'), debtSig = '';
+  function asiText() {   // что выбрано в «Увеличении характеристик» — словами
+    var asi = val('asi_mode');
+    function nm(n) { var el = form.elements[n]; return el && el.selectedIndex >= 0 ? el.options[el.selectedIndex].text.replace(/ \(.*/, '').replace(/ — .*/, '') : ''; }
+    if (asi === 'plus2') return '+2 ' + nm('a1');
+    if (asi === 'plus11') return val('a1') !== val('a2') ? '+1 ' + nm('a1') + ', +1 ' + nm('a2') : '';
+    if (asi === 'feat' && form.elements.feat) return 'черта «' + nm('feat') + '»';
+    return '';
+  }
+  function debtRows() {
+    var rows = [], later = !!(form.elements.defer_choices && form.elements.defer_choices.checked);
+    form.querySelectorAll('[data-debt]').forEach(function (b, i) {
+      if (b.closest('[hidden]')) return;
+      if (!b.id) b.id = 'lu-d-' + i;
+      var d = b.dataset, opt = 'debtOptional' in d, mine = [];
+      function row(name, done, text) {
+        var r = { id: b.id, name: name, done: !!done, text: text, opt: opt, later: !done && later && 'defer' in d };
+        rows.push(r); mine.push(r);
+      }
+      function count(name, need, sel) {
+        var got = b.querySelectorAll(sel + ':checked').length;
+        need = Math.min(+need, b.querySelectorAll(sel).length);
+        row(name, got >= need, need ? got + ' из ' + need : 'нечего выбрать');
+      }
+      if (d.debt === 'hp') {
+        var roll = +val('hp_roll'), ok = roll >= 1 && roll <= +d.die;
+        if ((val('hp_mode') || 'roll') === 'avg') row(d.debtName, true, 'среднее ' + SUM.avg);
+        else row(d.debtName, ok, ok ? 'выпало ' + roll : 'впишите бросок');
+      } else if (d.debt === 'sub') {
+        var c = b.querySelector('input[name=subclass]:checked');
+        row(d.debtName, c, c ? c.closest('label').querySelector('b').textContent : 'не выбрано');
+      } else if (d.debt === 'count') count(d.debtName, d.need, 'input[type=checkbox]');
+      else if (d.debt === 'spells') {
+        if (+d.needC) count('Заговоры', d.needC, 'input[data-c]');
+        if (+d.needS) count(d.nameS, d.needS, 'input[name=spell]:not([data-c])');
+      } else if (d.debt === 'asi') {
+        var t = asiText();
+        row(d.debtName, t, t || (val('asi_mode') === 'plus11' ? 'нужны две разные' : 'не выбрано'));
+      } else if (d.debt === 'text') {
+        var inputs = b.querySelectorAll('input'), n = [].filter.call(inputs, function (x) { return x.value.trim(); }).length;
+        row(d.debtName, n >= inputs.length, n ? 'вписано ' + n + ' из ' + inputs.length : 'по желанию');
+      }
+      var pill = b.querySelector('[data-pill]');
+      if (pill && mine.length) {
+        pill.textContent = mine.length > 1 ? mine.map(function (r) { return r.name.toLowerCase() + ' ' + r.text; }).join(' · ') : mine[0].text;
+        pill.classList.toggle('done', mine.every(function (r) { return r.done; }));
+      }
+    });
+    return rows;
+  }
+  function syncDebts() {
+    if (!debtBox) return;
+    var rows = debtRows(), sig = JSON.stringify(rows);
+    var left = rows.filter(function (r) { return !r.done && !r.opt && !r.later; }).length;
+    if (sig === debtSig) return;
+    debtSig = sig; debtBox.textContent = '';
+    rows.forEach(function (r) {
+      var li = document.createElement('li'), a = document.createElement('a');
+      li.className = 'lu-debt' + (r.done ? ' done' : r.later ? ' later' : r.opt ? ' opt' : '');
+      a.className = 'lu-debt-row'; a.href = '#' + r.id;
+      [['lu-debt-mark', ''], ['lu-debt-name', r.name],
+       ['lu-debt-count', r.text + (r.later ? ' · позже' : r.opt && !r.done && r.text !== 'по желанию' ? ' · можно пропустить' : '')]].forEach(function (p, i) {
+        var sp = document.createElement('span'); sp.className = p[0]; sp.textContent = p[1];
+        if (!i) sp.setAttribute('aria-hidden', 'true');
+        a.appendChild(sp);
+      });
+      li.appendChild(a); debtBox.appendChild(li);
+    });
+    var head = document.querySelector('[data-left]'), btn = document.querySelector('[data-left-btn]'), chip = document.querySelector('[data-gist=choose]');
+    if (head) { head.textContent = left ? 'осталось: ' + left : 'всё выбрано'; head.classList.toggle('done', !left); }
+    if (btn) { btn.hidden = false; btn.textContent = left ? 'Осталось выбрать: ' + left : 'Всё выбрано'; btn.classList.toggle('done', !left); }
+    if (chip) chip.textContent = left ? 'нужно выбрать: ' + left : 'всё выбрано';
+  }
+  function pickAsi(e) {   // характеристики: список выбран, а вариант ещё нет — отмечается вариант, где этот список
+    var o = e.target.tagName === 'SELECT' && e.target.closest('[data-debt=asi] .lu-option');
+    if (o && !form.querySelector('input[name=asi_mode]:checked')) o.querySelector('input[name=asi_mode]').checked = true;
+  }
+  form.addEventListener('click', function () { setTimeout(syncSummary, 0); });
+  form.addEventListener('input', function () { syncSummary(); });
+  form.addEventListener('change', function (e) { pickAsi(e); setTimeout(syncSummary, 0); });
+  var feat = document.getElementById('lu-feat');
+  function featInfo() {   // описание черты и выбор +1, если черта его даёт
+    if (!feat) return;
+    var o = feat.options[feat.selectedIndex], asi = (o.dataset.asi || '').split(',').filter(Boolean);
+    document.getElementById('lu-feat-desc').textContent = o.title;
+    document.getElementById('lu-feat-asi').hidden = !asi.length;
+    document.getElementById('lu-feat-elem').hidden = o.value !== 'elemental_adept';
+    var sel = document.querySelector('select[name=feat_asi]');
+    var ok = asi.filter(function (v) { return !sel.querySelector('option[value=' + v + ']').dataset.full; });
+    [].forEach.call(sel.options, function (x) {
+      x.hidden = asi.indexOf(x.value) < 0;
+      x.disabled = x.hidden || (ok.length > 0 && !!x.dataset.full);   // при 20 — другую, если есть из чего
+    });
+    if (asi.length && (asi.indexOf(sel.value) < 0 || sel.options[sel.selectedIndex].disabled)) sel.value = (ok[0] || asi[0]);
+  }
+  if (feat) { feat.addEventListener('change', featInfo); featInfo(); }
+  syncSummary();
+  document.addEventListener('input', function (e) {
+    if (!e.target.classList.contains('lu-pick-q')) return;
+    var v = e.target.value.trim().toLowerCase();
+    e.target.nextElementSibling.querySelectorAll('label').forEach(function (l) { l.hidden = v && l.dataset.name.indexOf(v) < 0; });
+  });
+})();
+</script>
+{% endblock %}

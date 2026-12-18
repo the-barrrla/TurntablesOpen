@@ -1,0 +1,252 @@
+{% extends "base.html" %}
+{% block title %}Админка{% endblock %}
+{% block content %}
+{# Админка: разделы слева, на телефоне — строкой сверху; без скрипта видны все разделы подряд.
+   Первый раздел, «Игра», — всё, что раньше лежало в меню под именем: вопросы «На решение», заметки игроков, послания, таблицы, пульт ТВ, картинки рас. #}
+{% set rul_n = rulings_count() %}
+<h1>Админка</h1>
+<div class="adm">
+<nav class="adm-nav" aria-label="Разделы админки">
+  <a href="#adm-game">{{ icon('u-dice') }} Игра<span class="adm-n bad" data-rulings-badge role="img" aria-label="На решение: {{ rul_n }}"{% if not rul_n %} hidden{% endif %}><b>{{ rul_n }}</b></span></a>
+  <a href="#adm-overview">{{ icon('u-home') }} Обзор</a>
+  <a href="#adm-users">{{ icon('u-users') }} Участники <span class="adm-n">{{ users|length }}</span></a>
+  <a href="#adm-camps">{{ icon('u-flag') }} Кампании <span class="adm-n">{{ campaigns|length }}</span></a>
+  <a href="#adm-invite">{{ icon('u-user') }} Приглашения</a>
+  <a href="#adm-tv">{{ icon('u-tv') }} Телевизор</a>
+  <a href="#adm-backup">{{ icon('u-download') }} Резервные копии <span class="adm-n">{{ backups|length }}</span></a>
+  <a href="#adm-world">{{ icon('u-map') }} Мир</a>
+  <a href="#adm-system">{{ icon('u-gear') }} Система{% if not invite %} <span class="adm-n bad" aria-label="есть предупреждение">!</span>{% endif %}</a>
+</nav>
+<div class="adm-main">
+<section class="adm-panel" id="adm-game" aria-labelledby="adm-game-t">
+  <h2 id="adm-game-t">Для игры</h2>
+  <div class="gp-tiles">
+    <a class="gp-tile{{ ' need' if rul_n }}" href="{{ url_for('rulings_page') }}"><span class="gp-ic">{{ icon('u-warning') }}</span><span class="gp-tx"><b>На решение{% if rul_n %} · {{ rul_n }}{% endif %}</b><small>{{ 'игроки ждут ответа: можно ли «не по правилам»' if rul_n else 'вопросы «не по правилам» и все хоумрулы' }}</small></span></a>
+    <a class="gp-tile" href="{{ url_for('notes_page') }}"><span class="gp-ic">{{ icon('u-quill') }}</span><span class="gp-tx"><b>Заметки игроков</b><small>что игроки записали для себя</small></span></a>
+    <a class="gp-tile" href="{{ url_for('my_messages') }}"><span class="gp-ic">{{ icon('u-mail') }}</span><span class="gp-tx"><b>Тайные послания</b><small>написать игроку и архив отправленных</small></span></a>
+    <a class="gp-tile" href="{{ url_for('rtables_home') }}"><span class="gp-ic">{{ icon('u-dice') }}</span><span class="gp-tx"><b>Таблицы случайностей</b><small>встречи, сокровища, безумие, свои таблицы</small></span></a>
+    <a class="gp-tile" href="{{ url_for('tv_remote') }}"><span class="gp-ic">{{ icon('u-eye') }}</span><span class="gp-tx"><b>Пульт телевизора</b><small>что показать на экране</small></span></a>
+    <a class="gp-tile" href="{{ url_for('admin_art') }}"><span class="gp-ic">{{ icon('u-portrait') }}</span><span class="gp-tx"><b>Картинки рас и классов</b><small>плитки выбора в конструкторе героя</small></span></a>
+  </div>
+</section>
+<section class="adm-panel" id="adm-overview" aria-labelledby="adm-overview-t">
+  <h2 id="adm-overview-t">Обзор</h2>
+  {% if not invite %}<div class="adm-warn">{{ icon('u-warning') }} <span>Регистрация открыта для всех, кто может открыть сайт.</span> <a class="btn btn-small btn-ghost" href="#adm-system">Как закрыть</a></div>{% endif %}
+  {% set players = users|rejectattr('is_admin')|rejectattr('role', 'equalto', 'spectator')|list %}
+  {% set specs = users|selectattr('role', 'equalto', 'spectator')|list %}
+  <div class="adm-stats">
+    <a class="adm-stat" href="#adm-users"><b>{{ players|length }}</b><span>игроков</span><small>{{ users|selectattr('is_admin')|list|length }} Мастер · {{ specs|length }} ТВ</small></a>
+    <a class="adm-stat" href="#adm-users"><b>{{ console.online|length }}</b><span>сейчас на сайте</span><small>{% for u in users if u.id in console.online %}{{ u.username }}{{ ', ' if not loop.last }}{% else %}никого{% endfor %}</small></a>
+    <a class="adm-stat" href="#adm-backup"><b>{{ backups|length }}</b><span>копий базы</span><small>{{ 'последняя ' ~ backups[0].when if backups else 'копий ещё нет' }}</small></a>
+    <a class="adm-stat" href="#adm-tv"><b>{{ icon('u-tv') }}</b><span>телевизор</span><small>{{ ('подключён · ' if console.tv_online else 'не подключён · ') ~ console.tv_page }}</small></a>
+    <a class="adm-stat" href="#adm-camps"><b>{{ campaigns|length }}</b><span>кампаний</span><small>{{ campaigns|map(attribute='name')|join(', ') if campaigns else 'пока нет' }}</small></a>
+  </div>
+</section>
+<section class="adm-panel" id="adm-users" aria-label="Участники">
+<h2 id="all-users">Все участники</h2>
+<form id="bulk-delete" method="post">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="action" value="delete_selected">
+  <button class="btn btn-small btn-danger" disabled>Удалить выбранных</button>
+</form>
+{% if not invite %}<p class="flash flash-info">Регистрация открыта для всех, кто может открыть сайт. Как её закрыть, написано в разделе «Система».</p>{% endif %}
+<div class="adm-cards">
+  {% for u in users %}
+  {% set kind = 'masters' if u.is_admin else ('tv' if u.role == 'spectator' else 'players') %}
+  <article class="adm-card kind-{{ kind }}">
+    <div class="adm-card-h">
+      {% if u.id != current_user.id %}<input class="admin-check" type="checkbox" form="bulk-delete" name="selected_uid" value="{{ u.id }}" aria-label="Выбрать {{ u.username }}" data-name="{{ u.username }}">{% endif %}
+      <span class="adm-ava" aria-hidden="true">{{ u.username[:1]|upper }}</span>
+      <div class="adm-who"><b>{{ u.username }}</b><small class="muted">логин: <code>{{ u.login }}</code></small>
+        <small class="muted">{% if u.id in console.online %}<span class="adm-online">на сайте</span>{% elif u.last_seen %}был {{ u.last_seen|ago }}{% else %}ещё не заходил{% endif %} · с нами с {{ u.created_at[:10] }}</small></div>
+      <span class="chip adm-role">{{ 'Мастер' if u.is_admin else ('ТВ' if u.role == 'spectator' else 'Игрок') }}</span>
+      {% if u.id != current_user.id %}
+      <details class="menu adm-more">
+        <summary class="icon-btn" aria-label="Ещё: {{ u.username }}" title="Ещё">⋯</summary>
+        <div class="dropdown">
+          <form method="post">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="uid" value="{{ u.id }}">
+            {% if u.role == 'spectator' and not u.is_admin %}
+            <button class="linkbtn" name="action" value="tv_code" title="Одноразовый код: войти на телевизоре без пароля">{{ icon('u-eye') }} Код для ТВ</button>
+            {% else %}
+            <button class="linkbtn" name="action" value="toggle_admin" data-sure="{{ ('Снять права Мастера с ' if u.is_admin else 'Сделать Мастером ') ~ u.username }}? Мастер видит и правит всё, включая тайное.">{{ 'Снять права Мастера' if u.is_admin else 'Сделать Мастером' }}</button>
+            {% endif %}
+            <button class="linkbtn" name="action" value="reset_password" data-sure="Сбросить пароль для {{ u.username }}?">Сбросить пароль</button>
+          </form>
+        </div>
+      </details>
+      {% else %}<span class="muted small">это вы</span>{% endif %}
+    </div>
+    {% set hs = console.heroes.get(u.id, []) %}
+    {% if hs %}<div class="adm-heroes">{% for h in hs[:6] %}<span class="adm-hero" title="{{ h.name }}">{% if h.portrait %}<img src="{{ url_for('portrait_file', name=h.portrait) }}" alt="">{% else %}{{ h.name[:1] }}{% endif %}</span>{% endfor %}<small class="muted">{{ hs|map(attribute='name')|join(', ') }}</small></div>{% endif %}
+    {% if campaigns and u.role != 'spectator' %}
+    <div class="adm-camps" role="group" aria-label="Кампании {{ u.username }}">
+      {% for c in campaigns %}<button type="button" class="chip adm-camp" data-uid="{{ u.id }}" data-cid="{{ c.id }}" aria-pressed="{{ 'true' if (c.id, u.id) in members else 'false' }}" title="{{ 'Мастер видит все кампании' if u.is_admin else 'Нажмите, чтобы включить или выключить' }}">{{ c.name }}</button>{% endfor %}
+    </div>
+    {% endif %}
+    {% if u.id != current_user.id %}
+    <form method="post" class="adm-del" data-undo=".adm-card" data-undo-text="Участник {{ u.username }} удалён">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="uid" value="{{ u.id }}">
+      <button class="btn btn-small btn-danger" name="action" value="delete" data-hold title="Удерживайте кнопку, чтобы удалить {{ u.username }}">Удалить (удерживайте)</button>
+    </form>
+    {% endif %}
+  </article>
+  {% endfor %}
+</div>
+
+<script>
+(() => {
+  const form = document.getElementById('bulk-delete');
+  const boxes = Array.from(document.querySelectorAll('[form="bulk-delete"]'));
+  const button = form.querySelector('button');
+  const selected = () => boxes.filter(box => box.checked);
+  function update() {
+    const count = selected().length;
+    button.disabled = !count;
+    button.textContent = count ? 'Удалить выбранных (' + count + ')' : 'Удалить выбранных';
+  }
+  boxes.forEach(box => box.addEventListener('change', update));
+  window.addEventListener('pageshow', update);
+  form.addEventListener('submit', event => {
+    const names = selected().map(box => box.dataset.name);
+    if (!names.length || !confirm('Удалить выбранные аккаунты?\n' + names.join(', '))) event.preventDefault();
+  });
+})();
+</script>
+</section>
+<section class="adm-panel" id="adm-camps" aria-label="Кампании">
+<h2 id="members">Кто в какой кампании</h2>
+<p class="muted small">Игрок может создать персонажа только в отмеченных кампаниях. Мастера могут создавать персонажей везде.</p>
+{% if campaigns %}
+<form method="post" class="card" data-adm-autosave>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="action" value="members">
+  <div class="table-wrap">
+  <table class="table members">
+    <tr><th>Участник</th>{% for c in campaigns %}<th>{{ campaign_title(c) }}<br><span class="muted small">{{ 'текущая' if c.status == 'current' else 'завершена' }}</span></th>{% endfor %}</tr>
+    {% for u in users if u.role != 'spectator' %}
+    <tr>
+      <td>{{ u.username }}{% if u.is_admin %} <span class="badge">Мастер</span>{% endif %}</td>
+      {% for c in campaigns %}<td class="center"><input class="admin-check" type="checkbox" name="m" value="{{ c.id }}:{{ u.id }}" aria-label="{{ u.username }} — {{ campaign_title(c) }}" {{ 'checked' if (c.id, u.id) in members }}></td>{% endfor %}
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+  <div class="row"><button class="btn">Сохранить состав</button><span class="muted small">Галочки сохраняются сразу.</span></div>
+</form>
+{% else %}<p class="muted">Кампаний пока нет.</p>{% endif %}
+</section>
+<section class="adm-panel" id="adm-invite" aria-labelledby="adm-invite-t">
+<h2 id="adm-invite-t">Приглашения</h2>
+{% if invite_card %}
+{# карточка-приглашение: логин, пароль и QR со ссылкой входа (в QR — только адрес и логин, пароль — текстом на карточке) #}
+<div class="inv-card" id="inv-card" data-url="{{ invite_card.url }}">
+  <div class="inv-qr" aria-hidden="true"></div>
+  <div class="inv-text">
+    <p class="inv-eyebrow">Приглашение в {{ world_name }}</p>
+    <dl class="inv-kv"><dt>Кому</dt><dd>{{ invite_card.username }}</dd><dt>Сайт</dt><dd>{{ invite_card.site }}</dd><dt>Логин</dt><dd><b>{{ invite_card.login }}</b></dd><dt>Пароль</dt><dd><b class="inv-pw">{{ invite_card.password }}</b></dd>
+      <dt>Роль</dt><dd>{{ invite_card.role }}</dd>{% if invite_card.campaigns %}<dt>Кампании</dt><dd>{{ invite_card.campaigns|join(', ') }}</dd>{% endif %}</dl>
+    <p class="muted small">Наведите камеру телефона на код, и откроется вход с уже вписанным логином. Логин и пароль можно сменить в «Аккаунте».</p>
+  </div>
+  <div class="inv-acts"><button type="button" class="btn" onclick="window.print()">Распечатать</button><button type="button" class="btn btn-ghost" data-inv-big>Показать крупно</button></div>
+</div>
+{% endif %}
+<form method="post" class="card create-user inv-steps" data-step="1">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="action" value="create"><input type="hidden" name="step" value="invite">
+  <ol class="inv-rail" aria-label="Шаги"><li data-s="1">Имя</li><li data-s="2">Пароль и роль</li><li data-s="3">Кампании</li></ol>
+  <fieldset class="inv-step" data-s="1"><legend>Имя и логин</legend>
+    <label>Имя <input name="username" required minlength="2" maxlength="32" value="{{ new_user.username or '' }}" autocomplete="off"></label>
+    <div class="row">
+      <label class="grow">Логин <input name="login" minlength="2" maxlength="32" value="{{ new_user.login or '' }}" placeholder="Как имя" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+      <button type="button" class="btn btn-small btn-ghost" id="gen-login">Придумать</button>
+    </div>
+    <p class="muted small">Имя видят все. Логин нужен только для входа, его знаете вы и сам игрок. Если логин не вписать, им станет имя, а когда такой логин уже есть — имя с цифрой: «Саша 1». Потом игрок сменит и то и другое в «Аккаунте».</p>
+  </fieldset>
+  <fieldset class="inv-step" data-s="2"><legend>Пароль и роль</legend>
+    <div class="row">
+      <label class="grow">Пароль <input name="password" id="new-pw" required minlength="6" autocomplete="new-password"></label>
+      <button type="button" class="btn btn-small btn-ghost" id="gen-pw">Сгенерировать</button>
+    </div>
+    <div class="seg seg-radio" role="radiogroup" aria-label="Роль">
+      <label><input type="radio" name="role" value="player" {{ 'checked' if new_user.role not in ('admin', 'spectator') }}><span>Игрок</span></label>
+      <label><input type="radio" name="role" value="admin" {{ 'checked' if new_user.role == 'admin' }}><span>Мастер</span></label>
+      <label><input type="radio" name="role" value="spectator" {{ 'checked' if new_user.role == 'spectator' }}><span>Наблюдатель (ТВ)</span></label>
+    </div>
+    <p class="muted small">Наблюдатель (ТВ) нужен для экрана на телевизоре. Он ничего не меняет и видит только то, что известно всем игрокам сразу.</p>
+  </fieldset>
+  <fieldset class="inv-step" data-s="3"><legend>Кампании</legend>
+    {% if campaigns %}<div class="inv-camps">{% for c in campaigns %}<label class="check"><input type="checkbox" name="camp" value="{{ c.id }}" {{ 'checked' if c.status == 'current' }}> {{ campaign_title(c) }}</label>{% endfor %}</div>
+    <p class="muted small">В отмеченных кампаниях игрок сможет создать героя. Для наблюдателя не нужно.</p>{% else %}<p class="muted">Кампаний пока нет, участника можно добавить в них позже.</p>{% endif %}
+  </fieldset>
+  <div class="row inv-nav">
+    <button type="button" class="btn btn-ghost" data-inv-back>Назад</button>
+    <button type="button" class="btn" data-inv-next>Дальше</button>
+    <button class="btn" data-inv-done>Создать и показать приглашение</button>
+  </div>
+</form>
+<script src="{{ asset('vendor/qrcode.js') }}" defer></script>
+</section>
+<section class="adm-panel" id="adm-tv" aria-labelledby="adm-tv-t">
+<h2 id="adm-tv-t">{{ icon('u-tv') }} Телевизор</h2>
+<p class="muted small">{{ 'Сейчас подключён' if console.tv_online else 'Сейчас не подключён' }} · на экране: {{ console.tv_page }}. Наблюдатели: {% for u in users if u.role == 'spectator' %}<b>{{ u.username }}</b>{{ ', ' if not loop.last }}{% else %}нет. Создайте аккаунт с ролью «Наблюдатель (ТВ)» в «Приглашениях»{% endfor %}.</p>
+<p><a class="btn btn-ghost" href="{{ url_for('tv_remote') }}">{{ icon('u-eye') }} Пульт телевизора</a></p>
+</section>
+<section class="adm-panel" id="adm-backup" aria-label="Резервные копии">
+<h2 id="backup">{{ icon('u-download') }} Резервные копии</h2>
+<div class="card backup-card">
+  <p class="muted small tip-line">Перед каждым началом сессии сайт сам сохраняет копию базы. <span class="help-wrap"><button type="button" class="help-q" aria-label="Подробнее" aria-expanded="false">?</button><span class="help-pop" role="note" hidden>Хранятся последние {{ backup_keep }} автоматических копий, ручные хранятся, пока вы их не удалите. Копии лежат в папке <code>data/backups</code>. Полный архив содержит базу вместе с картинками вики, портретами и раздаточными материалами. Его стоит иногда скачивать и хранить на другом диске или в облаке.</span></span></p>
+  <div class="row">
+    <a class="btn" href="{{ url_for('backup_zip') }}">{{ icon('u-download') }} Скачать полный архив (.zip)</a>
+    <form method="post" action="{{ url_for('backup_action') }}" class="row inline-row">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input name="reason" maxlength="40" placeholder="подпись, например «до финала»" aria-label="Подпись копии">
+      <button class="btn btn-ghost" name="action" value="make">Сделать копию базы сейчас</button>
+    </form>
+  </div>
+  {% if backups %}
+  {# лента времени: свежие сверху; восстановление — удержанием, удаление — с подтверждением #}
+  <ol class="bk-line">
+    {% for b in backups %}
+    <li class="bk-item{{ ' auto' if b.auto }}">
+      <span class="bk-dot" aria-hidden="true"></span>
+      <div class="bk-body">
+        <b>{{ b.when_text }}</b> <span class="muted small">{{ b.reason or ('перед началом сессии' if b.auto else 'вручную') }} · {{ b.size_text }}</span>
+        <div class="bk-acts">
+          <a class="btn btn-small btn-ghost" href="{{ url_for('backup_download', name=b.name) }}" title="Скачать файл базы">{{ icon('u-download') }} Скачать</a>
+          <form method="post" action="{{ url_for('backup_action') }}" class="inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="name" value="{{ b.name }}">
+            <button class="btn btn-small" name="action" value="restore" data-hold title="Удерживайте, чтобы вернуть базу к {{ b.when }}. Всё, что изменилось после (герои, лог, бой, вики), пропадёт. Перед этим сайт сам сохранит копию текущего состояния.">Восстановить (удерживайте)</button>
+            <button class="btn btn-small btn-ghost btn-danger" name="action" value="delete" data-sure="Удалить копию от {{ b.when }}?" data-sure-yes="Удалить копию" aria-label="Удалить копию от {{ b.when }}">{{ icon('u-trash') }}</button>
+          </form>
+        </div>
+      </div>
+    </li>
+    {% endfor %}
+  </ol>
+  <p class="muted small">Чтобы вернуть базу к выбранной копии, удерживайте «Восстановить». Всё, что изменилось позже, пропадёт, но перед этим сайт сохранит копию текущего состояния, и её тоже можно будет вернуть.</p>
+  {% else %}<p class="muted">Копий пока нет. Первая появится, когда начнётся сессия.</p>{% endif %}
+</div>
+</section>
+<section class="adm-panel" id="adm-world" aria-label="Мир">
+<form method="post" class="card create-user" id="world-name">
+  <h2 class="card-title">Поменять имя мира</h2>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="action" value="world_name">
+  <div class="row">
+    <label class="grow">Название мира <input name="world_name" required maxlength="{{ world_name_max }}" value="{{ world_name }}"></label>
+    <button class="btn" style="margin-bottom:.6em">Сохранить</button>
+  </div>
+</form>
+</section>
+<section class="adm-panel" id="adm-system" aria-labelledby="adm-system-t">
+<h2 id="adm-system-t">{{ icon('u-gear') }} Система</h2>
+{% if not invite %}<p class="flash flash-info">Регистрация открыта для всех, кто может открыть сайт. Чтобы закрыть её, задайте код приглашения в переменной окружения <code>DND_INVITE_CODE</code> при запуске сайта.</p>{% endif %}
+<p><a class="btn" href="{{ url_for('ritual_admin') }}">Ритуал сбора</a> <span class="muted small">Сбор отряда перед первой сессией.</span></p>
+<p><a class="btn btn-ghost" href="{{ url_for('animation_lab') }}">{{ icon('u-magic') }} Лаборатория анимаций</a>
+  <span class="muted small">Все анимации событий на вымышленных данных: как и когда их видят игроки.</span></p>
+</section>
+</div>
+</div>
+<script src="{{ asset('admin.js') }}" defer></script>
+{% endblock %}

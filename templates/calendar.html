@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+{% block title %}Календарь · {{ c.name or campaign_title(c) }}{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('calendar.css') }}">{% endblock %}
+{% block content %}
+{% set here = url_for('calendar_page', cid=c.id, y=year, m=month) %}
+{% macro set_form(clock) %}
+<form method="post" action="{{ url_for('world_time_set', cid=c.id) }}" class="cal-setform">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="set"><input type="hidden" name="next" value="{{ url_for('calendar_page', cid=c.id) }}">
+  <label>День <input type="number" name="day" min="1" max="100" value="{{ clock.day if clock else 1 }}" required></label>
+  <label>Месяц <select name="month">{% for m in cfg.months %}<option value="{{ loop.index0 }}" {{ 'selected' if clock and clock.month == loop.index0 }}>{{ m.name }} · {{ m.days }} дн.</option>{% endfor %}</select></label>
+  <label>Год <input type="number" name="year" min="1" max="99999" value="{{ clock.era_year if clock else 1 }}" required></label>
+  {% if cfg.eras|length > 1 %}<label class="cal-era-pick">Эпоха <select name="era">{% for e in cfg.eras %}<option value="{{ loop.index0 }}" {{ 'selected' if (clock and clock.era_index == loop.index0) or (not clock and loop.last) }}>{{ e.name or e.short }}{{ ' · ' ~ e.short if e.name and e.short and e.short != e.name }}</option>{% endfor %}</select></label>
+  {% else %}<input type="hidden" name="era" value="0">{% endif %}
+  <label>Время <input type="time" name="time" value="{{ clock.time if clock else '09:00' }}"></label>
+  <button class="btn">Сохранить</button>
+</form>
+{% endmacro %}
+<div class="cal-head">
+  <div>
+    <div class="cal-eyebrow">{{ ('Кампания · ' ~ c.name) if c.name else campaign_title(c) }}</div>
+    <h1>{{ icon('u-hourglass') }} Календарь</h1>
+  </div>
+  <a class="btn btn-ghost btn-small" href="{{ url_for('party', cid=c.id) }}">{{ icon('u-shield') }} К отряду</a>
+</div>
+
+{# ---------- Сейчас в мире ---------- #}
+{% if clock %}
+<section class="cal-now sky-{{ clock.part.key }} sc-{{ clock.season_color }}" aria-label="Сейчас в мире">
+  <svg class="cal-arc" viewBox="0 0 200 110" aria-hidden="true">
+    <path d="M10 100 A90 90 0 0 1 190 100" class="arc-day"/>
+    {% if clock.arc.sun %}<circle class="arc-sun" cx="{{ clock.arc.x }}" cy="{{ clock.arc.y }}" r="9"/>
+    {% else %}<circle class="arc-moon" cx="{{ clock.arc.x }}" cy="{{ clock.arc.y }}" r="8"/><circle class="arc-moon-cut" cx="{{ clock.arc.x + 4 }}" cy="{{ clock.arc.y - 3 }}" r="7"/>{% endif %}
+  </svg>
+  <div class="cal-now-main">
+    <div class="cal-now-date"><b>{{ clock.day }} {{ clock.month_gen }}</b><span>{{ clock.era_year }} {{ clock.era }}{% if cfg.eras|length > 1 and clock.era_name and clock.era_name != clock.era %} · {{ clock.era_name }}{% endif %}</span></div>
+    <div class="cal-now-time"><span class="cal-time">{{ clock.time }}</span><span class="cal-part">{{ clock.part.icon }} {{ clock.part.name }}</span>
+      {% if clock.season_name %}<span class="cal-season sc-{{ clock.season_color }}">{{ clock.season_name }}</span>{% endif %}
+      {% if clock.weekday_name %}<span class="cal-wd">{{ clock.weekday_name }}</span>{% endif %}</div>
+  </div>
+  {% if is_admin %}
+  <div class="cal-now-ctl">
+    <form method="post" action="{{ url_for('world_time_set', cid=c.id) }}" class="cal-steps" data-cal-steps>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="add"><input type="hidden" name="next" value="{{ url_for('calendar_page', cid=c.id) }}">
+      {% for m, label in clock_steps %}<button class="cal-step" name="minutes" value="{{ m }}">{{ label }}</button>{% endfor %}
+    </form>
+    <details class="menu cal-setdate">
+      <summary class="btn btn-ghost btn-small">{{ icon('u-edit') }} Задать дату</summary>
+      <div class="dropdown">{{ set_form(clock) }}</div>
+    </details>
+  </div>
+  {% endif %}
+</section>
+{% else %}
+<section class="cal-now cal-unset sky-night">
+  <div class="cal-now-main">
+    <div class="cal-now-date"><b>Время в мире ещё не задано</b></div>
+    <p class="muted">{{ 'Задайте, какой сейчас день и час в мире кампании. Дальше время пойдёт само: короткий отдых прибавит час, долгий 8 часов, остальное прибавляется кнопками «+1 ч», «+1 день».' if is_admin else 'Мастер ещё не задал, какой сейчас день в мире.' }}</p>
+    {% if is_admin %}{{ set_form(none) }}{% endif %}
+  </div>
+</section>
+{% endif %}
+
+
+
+{# ---------- Год полосой ---------- #}
+<nav class="cal-year" aria-label="Месяцы года {{ ylabel(year) }}">
+  {% for m in cfg.months %}<a class="cal-ym sc-{{ seasons[m.season].color if m.season in seasons else 'none' }}{{ ' on' if loop.index0 == month }}{{ ' now' if clock and clock.year == year and clock.month == loop.index0 }}" href="{{ url_for('calendar_page', cid=c.id, y=year, m=loop.index0) }}" aria-label="{{ m.name }}" style="flex-grow: {{ m.days }}" data-tip="{{ m.name }}|{{ m.days }} {{ m.days|plural('день', 'дня', 'дней') }}{{ ' · ' ~ seasons[m.season].name if m.season in seasons }}"><span>{{ m.name }}</span></a>{% endfor %}
+</nav>
+
+{# ---------- Месяц сеткой ---------- #}
+<section class="cal-month card sc-{{ seasons[mon.season].color if mon.season in seasons else 'none' }}">
+  <div class="cal-mhead">
+    <a class="icon-btn" href="{{ url_for('calendar_page', cid=c.id, y=prev[0], m=prev[1]) }}" aria-label="Предыдущий месяц">‹</a>
+    <h2>{{ mon.name }} <span>{{ ylabel(year) }}</span></h2>
+    <a class="icon-btn" href="{{ url_for('calendar_page', cid=c.id, y=next[0], m=next[1]) }}" aria-label="Следующий месяц">›</a>
+    {% if mon.season in seasons %}<span class="cal-season sc-{{ seasons[mon.season].color }}">{{ seasons[mon.season].name }}</span>{% endif %}
+    <span class="muted small cal-mlen">{{ mon.days }} {{ mon.days|plural('день', 'дня', 'дней') }}</span>
+    {% if clock and (clock.year != year or clock.month != month) %}<a class="small cal-today-link" href="{{ url_for('calendar_page', cid=c.id) }}">к сегодняшнему дню</a>{% endif %}
+  </div>
+  <div class="cal-grid" style="--week: {{ cfg.week }}">
+    {% for i in range(cfg.week) %}<div class="cal-wdh">{{ (cfg.weekdays[i] if i < cfg.weekdays|length else '') or (i + 1) ~ '-й' }}</div>{% endfor %}
+    {% for week in grid %}{% for cell in week %}
+      {% if cell %}
+      {% set evs = events.get(cell.absday, []) %}{% set ss = marks.get(cell.absday, []) %}
+      <div class="cal-day{{ ' today' if cell.absday == today }}{{ ' past' if today is not none and cell.absday < today }}{{ ' has' if evs or ss }}"{% if is_admin %} data-cal-day="{{ cell.absday }}" data-cal-label="{{ cell.day }} {{ mon.name }} {{ year }}" tabindex="0" role="button" aria-label="{{ cell.day }} {{ mon.name }}: добавить событие"{% endif %}>
+        <span class="cal-dn">{{ cell.day }}</span>
+        {% if cell.absday == today %}<span class="cal-today-tag">сегодня</span>{% endif %}
+        {% for s in ss %}<span class="cal-ses" data-tip="Сессия {{ s.number }}{{ ': ' ~ s.title if s.title }}|началась в этот день">С{{ s.number }}</span>{% endfor %}
+        {% for e in evs %}<span class="cal-ev{{ ' gm' if e.gm_only }}" data-tip="{{ e.title }}{% if e.note %}|{{ e.note }}{% endif %}">{% if e.gm_only %}{{ icon('u-lock') }}{% endif %}{{ e.title }}</span>{% endfor %}
+      </div>
+      {% else %}<div class="cal-day empty" aria-hidden="true"></div>{% endif %}
+    {% endfor %}{% endfor %}
+  </div>
+  {% if is_admin %}<p class="muted small cal-hint">Нажмите на день, чтобы отметить событие: праздник, срок, встречу. События с {{ icon('u-lock') }} видны только вам.</p>{% endif %}
+</section>
+
+{# ---------- Хроника сессий ---------- #}
+{% if timeline %}
+<section class="cal-chron card">
+  <h2>{{ icon('u-scroll') }} Сессии во времени мира</h2>
+  <ol>
+    {% for t in timeline %}
+    {% if t.gap %}<li class="cal-gap"><span>между сессиями прошло <b>{{ t.gap }}</b></span></li>{% endif %}
+    <li class="cal-s">
+      <span class="cal-s-n">{{ t.s.number }}</span>
+      <div><b>Сессия {{ t.s.number }}{% if t.s.title %}: {{ t.s.title }}{% endif %}</b>
+        <span class="muted small">{{ t.start_text or '—' }}{% if t.end_text %} → {{ t.end_text }}{% endif %}</span></div>
+      {% if t.inside %}<span class="cal-s-span" data-tip="Сколько прошло в мире за сессию">{{ t.inside }}</span>{% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+</section>
+{% endif %}
+
+{% if is_admin %}
+<section class="cal-which card" aria-labelledby="cal-which-h">
+  <svg class="cal-which-ring" viewBox="0 0 100 100" aria-hidden="true">{% for a in calendar_ring(cfg) %}<path class="sc-{{ a.color }}" d="{{ a.d }}"/>{% endfor %}</svg>
+  <div class="cal-which-body">
+    <h2 id="cal-which-h">{{ cfg.name }}</h2>
+    <p class="cal-which-facts">{{ cfg.months|length }} {{ cfg.months|length|plural('месяц', 'месяца', 'месяцев') }} · {{ year_len }} {{ year_len|plural('день', 'дня', 'дней') }} в году · неделя {{ cfg.week }} {{ cfg.week|plural('день', 'дня', 'дней') }}{% if cfg.eras|length > 1 %} · {{ cfg.eras|length }} {{ cfg.eras|length|plural('эпоха', 'эпохи', 'эпох') }}{% endif %}</p>
+    {% set cals = calendars_list() %}
+    {% if cals|length > 1 %}
+    <form method="post" action="{{ url_for('campaign_calendar_use', cid=c.id) }}" class="cal-which-pick">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ url_for('calendar_page', cid=c.id) }}">
+      <label>Календарь кампании <select name="calendar">{% for k in cals %}<option value="{{ k.id }}" {{ 'selected' if k.id == cfg.id }}>{{ k.name }}{{ ' · основной' if k.default }}</option>{% endfor %}</select></label>
+      <button class="btn btn-ghost btn-small" data-sure="Перевести кампанию на другой календарь? Дни мира останутся теми же, но лягут на его месяцы и эпохи.">Перейти</button>
+    </form>
+    {% endif %}
+  </div>
+  <div class="cal-which-acts">
+    <a class="btn btn-small" href="{{ url_for('calendar_edit', calid=cfg.id, cid=c.id) }}">{{ icon('u-edit') }} Изменить календарь</a>
+    <a class="btn btn-ghost btn-small" href="{{ url_for('calendars_page', cid=c.id) }}">{{ icon('u-hourglass') }} Все календари</a>
+  </div>
+  <form method="post" action="{{ url_for('world_time_set', cid=c.id) }}" class="cal-clear">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="clear"><input type="hidden" name="next" value="{{ here }}">
+    <button class="linkbtn small" data-sure="Убрать время мира у этой кампании? Отметки событий останутся.">Убрать время мира у кампании</button>
+  </form>
+</section>
+
+<dialog class="modal cal-ev-dlg" id="cal-ev" aria-labelledby="cal-ev-t">
+  <form method="post" action="{{ url_for('calendar_event', cid=c.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ here }}"><input type="hidden" name="day" value="">
+    <h2 id="cal-ev-t">Событие · <span data-cal-ev-label></span></h2>
+    <label>Что <input name="title" maxlength="80" required placeholder="Праздник Урожая, срок долга барону…"></label>
+    <label>Подробнее <textarea name="note" rows="3" maxlength="500"></textarea></label>
+    <label class="switch sw-line"><input type="checkbox" name="gm_only" value="1"><span class="slider"></span> Видно только Мастеру</label>
+    <div class="cal-ev-list" data-cal-ev-list></div>
+    <div class="row"><button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button><button class="btn">Добавить</button></div>
+  </form>
+</dialog>
+{# события дня — для удаления в окне #}
+{% for day, evs in events.items() %}{% for e in evs %}
+<form method="post" action="{{ url_for('calendar_event', cid=c.id) }}" class="cal-ev-del" data-ev-day="{{ day }}" hidden>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ here }}"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="{{ e.id }}">
+  <span>{% if e.gm_only %}{{ icon('u-lock') }} {% endif %}{{ e.title }}</span><button class="linkbtn small" aria-label="Удалить «{{ e.title }}»">Удалить</button>
+</form>
+{% endfor %}{% endfor %}
+<script>
+(function () {
+  var dlg = document.getElementById('cal-ev');
+  function open(day) {
+    var d = day.dataset;
+    dlg.querySelector('[name=day]').value = d.calDay;
+    dlg.querySelector('[data-cal-ev-label]').textContent = d.calLabel;
+    var list = dlg.querySelector('[data-cal-ev-list]'); list.innerHTML = '';
+    document.querySelectorAll('.cal-ev-del[data-ev-day="' + d.calDay + '"]').forEach(function (f) { var c = f.cloneNode(true); c.hidden = false; list.appendChild(c); });
+    dlg.showModal(); dlg.querySelector('[name=title]').focus();
+  }
+  document.addEventListener('click', function (e) { var d = e.target.closest('[data-cal-day]'); if (d && !e.target.closest('a')) open(d); });
+  document.addEventListener('keydown', function (e) { var d = e.target.closest && e.target.closest('[data-cal-day]'); if (d && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(d); } });
+})();
+</script>
+{% endif %}
+{% endblock %}

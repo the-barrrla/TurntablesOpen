@@ -1,0 +1,246 @@
+{% extends "base.html" %}
+{# Страница поля (виртуальный стол): во весь экран поверх шапки сайта. Мастер — инструменты и панель (static/vtt-tools.js),
+   игрок — только смотрит. Данные и опрос — static/vtt.js, сервер — turntables/vtt.py. Областей data-live здесь нет:
+   live.js нужен ради окон «Ваш ход!» и «Бросок», но страницу поля он перезагружать не должен. #}
+{% block title %}{{ m.title }} · Поле{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('vtt.css') }}">{% endblock %}
+{% block live_cid %}{{ c.id }}{% endblock %}
+{% block content %}
+{% set gm = mode == 'gm' %}
+<div class="vtt-page mode-{{ mode }}" data-vtt data-mode="{{ mode }}"{% if view_as %} data-as="tv"{% endif %} data-csrf="{{ csrf_token() }}" data-urls='{{ urls|tojson }}'
+     data-cid="{{ c.id }}" data-mid="{{ m.id }}">
+  <script type="application/json" data-vtt-json>{{ data|tojson }}</script>
+  {% if gm %}<script type="application/json" data-vtt-meta>{{ {"sizes": sizes, "sides": sides, "limits": turn_limits, "fields": fields}|tojson }}</script>{% endif %}
+
+  <h1 class="sr-only">Поле «{{ m.title }}»</h1>
+  <header class="vtt-top">
+    <a class="icon-btn" href="{{ urls.library if (gm or view_as) else urls.party }}" aria-label="Назад" data-tip="{{ 'К библиотеке полей' if (gm or view_as) else 'К отряду' }}">←</a>
+    {% if fields|length > 1 %}
+    <details class="menu vtt-title">
+      <summary><span data-vtt-title>{{ m.title }}</span> ▾</summary>
+      <div class="dropdown">
+        {% for x in fields[:12] %}<a href="{{ x.url }}"{% if x.id == m.id %} class="on"{% endif %}>{{ x.title }}{% if x.tv %} · ТВ{% endif %}{% if x.combat %} · бой{% endif %}</a>{% endfor %}
+        <a href="{{ urls.library }}">Все поля…</a>
+      </div>
+    </details>
+    {% else %}<span class="vtt-title"><span data-vtt-title>{{ m.title }}</span></span>{% endif %}
+    {% if gm %}
+    <button type="button" class="vtt-live" data-vtt-live data-vtt-tab="tv" hidden data-tip="Это поле сейчас на телевизоре">LIVE · ТВ</button>
+    <span class="spacer"></span>
+    <label class="switch hide-s" data-tip="Показанное поле игроки могут открыть у себя"><input type="checkbox" data-vtt-publish {{ 'checked' if m.published }}><span class="slider"></span> Видят игроки</label>
+    <a class="btn btn-ghost btn-small hide-s" href="{{ urls.page }}&as=tv" data-tip="Поле так, как его видят телевизор и игроки">{{ icon('u-eye') }} Глазами игрока</a>
+    <button type="button" class="btn btn-small btn-ghost hide-s" data-vtt-pause aria-pressed="false" data-tip="Пауза движения: фишки игроков замирают, пока вы описываете сцену">{{ icon('u-pause') }} Пауза</button>
+    <button type="button" class="icon-btn" data-vtt-undo aria-label="Отменить последнее действие на поле" data-tip="Отменить (Ctrl+Z)">{{ icon('u-undo') }}</button>
+    <button type="button" class="icon-btn" data-vtt-redo aria-label="Повторить" data-tip="Повторить (Ctrl+Shift+Z)" style="transform: scaleX(-1)">{{ icon('u-undo') }}</button>
+    <details class="menu vtt-more">
+      <summary class="icon-btn" aria-label="Ещё">⋯</summary>
+      <div class="dropdown">
+        <button type="button" class="linkbtn only-s" data-vtt-menu="pause">{{ icon('u-pause') }} Пауза движения</button>
+        <button type="button" class="linkbtn only-s" data-vtt-menu="publish">{{ icon('u-eye') }} <span data-vtt-publabel>{{ 'Скрыть от игроков' if m.published else 'Показать игрокам' }}</span></button>
+        <a class="only-s" href="{{ urls.page }}&as=tv">Глазами игрока</a>
+        <button type="button" class="linkbtn" data-vtt-menu="rename">{{ icon('u-edit') }} Название и папка</button>
+        <button type="button" class="linkbtn" data-vtt-menu="wizard">{{ icon('u-grid') }} Выровнять сетку</button>
+        <button type="button" class="linkbtn" data-vtt-menu="grid">{{ icon('u-gear') }} Сетка вручную</button>
+        <button type="button" class="linkbtn" data-vtt-menu="weather" data-tip="Дождь, снег, туман, ветер: частицы на поле и подсказки правил">{{ icon('u-sun') }} Погода</button>
+        <button type="button" class="linkbtn" data-vtt-menu="chase" data-tip="Дорожка с расстояниями, Рывки, осложнения по к20">{{ icon('u-flag') }} Погоня</button>
+        <button type="button" class="linkbtn" data-vtt-menu="check" data-tip="Что стоит поправить перед игрой: сетка, двери, туман, фишки">{{ icon('u-search') }} Проверить поле</button>
+        <button type="button" class="linkbtn" data-vtt-menu="duplicate">{{ icon('u-layers') }} Дублировать поле</button>
+        <a href="{{ urls.uvtt }}" download data-tip="Картинка, сетка, стены и двери одним файлом, который откроют другие виртуальные столы">{{ icon('u-download') }} Выгрузить в Universal VTT</a>
+        <button type="button" class="linkbtn" data-vtt-menu="reset">{{ icon('u-eraser') }} Убрать все фишки</button>
+        <button type="button" class="linkbtn" data-vtt-menu="keys">{{ icon('u-question') }} Жесты и клавиши</button>
+        <button type="button" class="linkbtn vtt-danger" data-vtt-menu="delete">{{ icon('u-trash') }} Удалить поле</button>
+      </div>
+    </details>
+    {% else %}
+    <span class="spacer"></span>
+    {% if view_as %}<a class="btn btn-small" href="{{ urls.page }}">Выйти из вида ТВ</a>{% endif %}
+    {% endif %}
+  </header>
+
+  {% if gm %}
+  <nav class="vtt-tools" aria-label="Инструменты">
+    <button type="button" class="vtt-tool" data-vtt-tool="select" aria-pressed="true" data-tip="Выбор и перетаскивание фишек (V)">{{ icon('u-pointer') }} Выбор</button>
+    <button type="button" class="vtt-tool" data-vtt-act="ruler" aria-pressed="false" data-tip="Линейка: расстояние в футах. Задержите палец, чтобы сделать изгиб (R)">{{ icon('u-ruler') }} Линейка</button>
+    <button type="button" class="vtt-tool" data-vtt-tool="ping" aria-pressed="false" data-tip="Указка: касание показывает точку всем (P)">{{ icon('u-ping') }} Указка</button>
+    <button type="button" class="vtt-tool" data-vtt-tool="draw" aria-pressed="false" data-tip="Рисунок: перо, стрелка, круг, надпись, метка со статьёй вики (D)">{{ icon('u-brush') }} Рисунок</button>
+    <button type="button" class="vtt-tool" data-vtt-tool="aoe" aria-pressed="false" data-tip="Область заклинания (сфера, конус, куб, линия): кто задет и кнопка «Открыть действие» (O)">{{ icon('u-aoe') }} Область</button>
+    <button type="button" class="vtt-tool" data-vtt-tool="aim" aria-pressed="false" data-tip="Прицел: расстояние до цели, линии укрытия и подсказки атаки (A)">{{ icon('u-aoe-line') }} Прицел</button>
+    <button type="button" class="vtt-tool" data-vtt-tool="fog" aria-pressed="false" data-tip="Туман войны: комнаты, фигуры, кисть и кнопка «Открыть игрокам» (F)">{{ icon('u-fog') }} Туман</button>
+    <button type="button" class="vtt-tool" data-vtt-tool="light" aria-pressed="false" data-tip="Свет: общий свет поля, факелы и лампы, магическая тьма, предел обзора (L)">{{ icon('u-torch') }} Свет</button>
+    <button type="button" class="vtt-tool" data-vtt-tool="walls" aria-pressed="false" data-tip="Стены и двери: ломаная, комната, коридор, «Дверь здесь» (W)">{{ icon('u-wall') }} Стены</button>
+    <button type="button" class="vtt-tool" data-vtt-tool="secret" aria-pressed="false" data-tip="Тайное: ловушки, тайники, улики, рычаги, кто их заметил, засада (X)">{{ icon('u-trap') }} Тайное</button>
+    <button type="button" class="vtt-tool" data-vtt-tool="terrain" aria-pressed="false" data-tip="Местность: труднопроходимая, вода, лёд, обрыв, переход, стартовая зона (T)">{{ icon('u-terrain') }} Местность</button>
+    <button type="button" class="vtt-tool" data-vtt-tab="tokens" data-tip="Поставить фишки: отряд, НПС, бестиарий (N)">{{ icon('u-users') }} Фишки</button>
+    <button type="button" class="vtt-tool" data-vtt-tab="tv" data-tip="Телевизор: показать, камера, затемнить">{{ icon('u-tv') }} ТВ</button>
+    <button type="button" class="vtt-tool only-s" data-vtt-tab="inspector">{{ icon('u-layers') }} Панель</button>
+  </nav>
+  {% endif %}
+
+  <div class="vtt-stage{{ ' picking' if false }}" tabindex="0" aria-label="Поле «{{ m.title }}». Масштаб колесом или двумя пальцами, сдвиг перетаскиванием">
+    <div class="vtt-ui vtt-zoom">
+      <button type="button" class="icon-btn" data-vtt-act="in" aria-label="Приблизить">+</button>
+      <button type="button" class="icon-btn" data-vtt-act="out" aria-label="Отдалить">−</button>
+      <button type="button" class="icon-btn" data-vtt-act="fit" aria-label="Всё поле" data-tip="Всё поле">⤢</button>
+      <button type="button" class="icon-btn only-fight" data-vtt-act="turn" aria-label="К ходу" data-tip="К тому, чей ход">{{ icon('u-flag') }}</button>
+    </div>
+    <p class="vtt-ui vtt-bar b-off">Нет связи с сервером{{ ', фишки не двигаются' if gm }}. Пробуем снова…</p>
+    <p class="vtt-ui vtt-bar b-closed">Мастер убрал это поле. <a href="{{ urls.party }}">К отряду</a></p>
+    {% if not gm %}<p class="vtt-ui vtt-bar b-pause">Мастер поставил паузу. Фишки пока не двигаются.</p>{% endif %}
+    <div class="vtt-ui vtt-rulerbar" data-vtt-rulerbar hidden></div>
+    {% if gm %}
+    <div class="vtt-ui vtt-sub" data-vtt-sub></div>
+    <p class="vtt-ui vtt-notice n-grid">Сетка не выровнена <button type="button" class="btn btn-small" data-vtt-menu="wizard">Выровнять</button></p>
+    <p class="vtt-ui vtt-hint" data-vtt-hint hidden></p>
+    <div class="vtt-ui vtt-fogbar" data-vtt-fogbar hidden></div>
+    <div class="vtt-ui vtt-wizbar" data-vtt-wizbar><p data-vtt-wiztext></p><button type="button" class="btn btn-ghost" data-vtt-wiz="cancel">Отмена</button><button type="button" class="btn btn-ghost" data-vtt-wiz="back">Назад</button><button type="button" class="btn" data-vtt-wiz="next">Готово</button></div>
+    <div class="vtt-loupe" data-vtt-loupe></div>
+    {% else %}
+    <div class="vtt-ui vtt-pl-btns">
+      {% if view_as %}<span class="vtt-chipbtn" style="cursor: default">{{ icon('u-tv') }} Вы видите как ТВ</span>
+      {% else %}
+      <button type="button" class="vtt-chipbtn" data-vtt-act="follow" data-vtt-follow aria-pressed="true" hidden data-tip="Вид идёт за телевизором и за «Смотрите сюда» Мастера">{{ icon('u-tv') }} Как на ТВ</button>
+      <button type="button" class="vtt-chipbtn" data-vtt-act="me">{{ icon('u-pin') }} К моей фишке</button>
+      <button type="button" class="vtt-chipbtn" data-vtt-act="ruler" aria-pressed="false">{{ icon('u-ruler') }} Линейка</button>
+      {% if not gm and not view_as %}<button type="button" class="vtt-chipbtn" data-vtt-act="aoe" aria-pressed="false">{{ icon('u-aoe') }} Область</button>
+      <button type="button" class="vtt-chipbtn" data-vtt-act="draw" aria-pressed="false">{{ icon('u-brush') }} Метки и рисунки</button>{% endif %}
+      {% endif %}
+    </div>
+    <button type="button" class="vtt-ui vtt-chipbtn vtt-lookbtn" data-vtt-act="look" data-vtt-look hidden>{{ icon('u-ping') }} Мастер показывает сюда</button>
+    {% endif %}
+    <div class="vtt-black">ПАУЗА</div>
+  </div>
+
+  {% if gm %}
+  <aside class="vtt-side closed" data-vtt-side aria-label="Панель поля">
+    <div class="vtt-tabs" role="tablist">
+      <button type="button" role="tab" data-vtt-tab="inspector" aria-selected="true">Инспектор</button>
+      <button type="button" role="tab" data-vtt-tab="tokens" aria-selected="false">Фишки</button>
+      <button type="button" role="tab" data-vtt-tab="fields" aria-selected="false">Поля</button>
+      <button type="button" role="tab" data-vtt-tab="tv" aria-selected="false">ТВ</button>
+      <button type="button" role="tab" data-vtt-tab="history" aria-selected="false">История</button>
+      <button type="button" class="x" data-vtt-side-x aria-label="Закрыть панель">×</button>
+    </div>
+    <div class="vtt-pane on" data-vtt-pane="inspector"></div>
+    <div class="vtt-pane" data-vtt-pane="tokens"></div>
+    <div class="vtt-pane" data-vtt-pane="fields"></div>
+    <div class="vtt-pane" data-vtt-pane="tv"></div>
+    <div class="vtt-pane" data-vtt-pane="history"></div>
+  </aside>
+  {% endif %}
+
+  <footer class="vtt-strip">
+    <div data-vtt-strip></div>
+    {% if gm %}
+    <button type="button" class="btn only-idle" data-vtt-fight="start">{{ icon('u-combat') }} Начать бой</button>
+    <button type="button" class="btn btn-ghost only-idle" data-vtt-fight="place" hidden>{{ icon('u-combat') }} Поставить бой на поле</button>
+    <span class="vtt-muted only-idle hide-s" data-vtt-idle>Выделите фишки участников или начните бой со всеми на поле.</span>
+    <button type="button" class="btn btn-ghost btn-small only-fight" data-vtt-fight="prev" aria-label="Предыдущий ход">◀</button>
+    <button type="button" class="btn only-fight vtt-next" data-vtt-fight="next" aria-label="Следующий ход"><span class="hide-s">Следующий ход</span><span class="only-s">След</span> ▶</button>
+    {% else %}
+    <span class="vtt-muted only-idle">{{ 'Так поле видят телевизор и игроки.' if view_as else 'Тяните свою фишку, и сайт посчитает футы. Долгое нажатие на поле ставит указку.' }}</span>
+    <a class="btn btn-ghost btn-small only-fight" href="{{ urls.party }}#combat" style="margin-left: auto">{{ icon('u-combat') }} Бой</a>
+    {% endif %}
+  </footer>
+</div>
+
+{% if gm %}
+<dialog class="modal vtt-dlg" id="vtt-fight" aria-labelledby="vtt-fight-t">
+  <form method="dialog">
+    <h2 id="vtt-fight-t">{{ icon('u-combat') }} Начать бой на поле</h2>
+    <p class="muted small">Участники — фишки на поле. Инициативу бросают настоящими кубиками: игроки впишут свою, а вы впишете врагам, каждому свою.</p>
+    <ul class="vtt-list" data-vtt-fight-list></ul>
+    <label>Таймер хода
+      <select name="turn_limit"><option value="0">Без таймера</option>{% for s in turn_limits %}<option value="{{ s }}">{{ s }} с</option>{% endfor %}</select></label>
+    <div class="foot"><button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button><button type="button" class="btn" data-vtt-fight-go>Начать бой</button></div>
+  </form>
+</dialog>
+<dialog class="modal vtt-dlg" id="vtt-rename" aria-labelledby="vtt-rename-t">
+  <form method="dialog">
+    <h2 id="vtt-rename-t">Поле</h2>
+    <label>Название <input name="title" maxlength="80" required></label>
+    <label>Папка <span class="muted small">например «Глава 2» или «Логово культа»</span><input name="folder" maxlength="60" list="vtt-folders"></label>
+    <datalist id="vtt-folders">{% for x in fields|map(attribute='folder')|unique if x %}<option value="{{ x }}">{% endfor %}</datalist>
+    <div class="foot"><button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button><button type="button" class="btn" data-vtt-rename-go>Сохранить</button></div>
+  </form>
+</dialog>
+<dialog class="modal vtt-dlg" id="vtt-grid" aria-labelledby="vtt-grid-t">
+  <form method="dialog">
+    <h2 id="vtt-grid-t">{{ icon('u-grid') }} Сетка</h2>
+    <label>Вид <select name="type"><option value="square">Квадратная</option><option value="hex_pointy">Шестиугольная — острый верх</option><option value="hex_flat">Шестиугольная — плоский верх</option><option value="none">Без сетки</option></select></label>
+    <div class="row">
+      <label>Клетка, px картинки <input name="px" type="number" min="4" max="2000" step="0.1" inputmode="decimal"></label>
+      <label>Сдвиг вправо <input name="ox" type="number" step="0.1" inputmode="decimal"></label>
+      <label>Сдвиг вниз <input name="oy" type="number" step="0.1" inputmode="decimal"></label>
+    </div>
+    <label>Карта шириной в <span class="row"><input name="cols" type="number" min="2" max="400" inputmode="numeric" style="width: 6rem"> клеток <button type="button" class="btn btn-ghost btn-small" data-vtt-grid-cols>Посчитать клетку</button></span></label>
+    <label>В клетке <select name="ft"><option value="5">5 футов</option><option value="10">10 футов</option></select></label>
+    <p class="muted small">Показывать сетку (если она уже нарисована на карте, её можно спрятать):</p>
+    <div class="row">
+      <label class="switch"><input type="checkbox" name="show_gm"><span class="slider"></span> мне</label>
+      <label class="switch"><input type="checkbox" name="show_pl"><span class="slider"></span> игрокам</label>
+      <label class="switch"><input type="checkbox" name="show_tv"><span class="slider"></span> на ТВ</label>
+    </div>
+    <div class="foot"><button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button><button type="button" class="btn" data-vtt-grid-go>Сохранить</button></div>
+  </form>
+</dialog>
+<dialog class="modal vtt-dlg" id="vtt-room" aria-labelledby="vtt-room-t">
+  <form method="dialog">
+    <h2 id="vtt-room-t">{{ icon('u-fog') }} Комната тумана</h2>
+    <label>Название <span class="muted small">видите только вы</span><input name="name" maxlength="60" required placeholder="Склеп, Коридор, Караульная…"></label>
+    <p class="muted small">Комнату потом открывают и закрывают одним касанием (инструмент «Туман» → «Комнаты»).</p>
+    <div class="foot"><button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button><button type="button" class="btn" data-vtt-room-go>Сохранить</button></div>
+  </form>
+</dialog>
+<dialog class="modal vtt-dlg" id="vtt-check" aria-labelledby="vtt-check-t">
+  <h2 id="vtt-check-t">Проверить поле</h2>
+  <div data-vtt-check></div>
+  <form method="dialog" class="row"><a class="btn btn-ghost" href="{{ urls.page }}&as=tv">{{ icon('u-eye') }} Глазами игрока</a><button class="btn">Понятно</button></form>
+</dialog>
+<dialog class="modal vtt-dlg" id="vtt-keys" aria-labelledby="vtt-keys-t">
+  <h2 id="vtt-keys-t">Жесты и клавиши</h2>
+  <div class="vtt-keys">
+    <kbd>Касание фишки</kbd><span>выбрать и открыть панель с хитами и действиями</span>
+    <kbd>Тянуть фишку</kbd><span>переставить (несколько выбранных едут строем); с Shift без привязки к клеткам</span>
+    <kbd>Тянуть поле</kbd><span>сдвиг; масштаб двумя пальцами или колесом</span>
+    <kbd>«Рамка» или Shift + тянуть</kbd><span>выделить несколько фишек</span>
+    <kbd>Долгое нажатие</kbd><span>на поле ставит указку для всех, на фишке открывает её меню</span>
+    <kbd>Двойное касание поля</kbd><span>«Смотрите сюда»: камера ТВ и игроков летит к точке</span>
+    <kbd>V · P · N</kbd><span>Выбор · Указка · Фишки</span>
+    <kbd>R · T</kbd><span>Линейка (изгиб: задержать палец) · кисть труднопроходимой местности</span>
+    <kbd>F · Ctrl+S</kbd><span>Туман · открыть черновик тумана игрокам</span>
+    <kbd>W</kbd><span>Стены: касание ставит точку, двойное касание или Enter заканчивает, Backspace убирает последнюю точку</span>
+    <kbd>L</kbd><span>Свет: касание поля ставит источник, Del убирает выбранный</span>
+    <kbd>X</kbd><span>Тайное: проведите по клеткам, чтобы поставить ловушку, тайник, улику или рычаг</span>
+    <kbd>A</kbd><span>Прицел: коснитесь атакующего, затем цели, и появятся расстояние, укрытие и подсказки</span>
+    <kbd>O</kbd><span>Область заклинания: тяните по полю от точки начала в нужную сторону</span>
+    <kbd>D</kbd><span>Рисунок: перо, стрелка, круг, надпись, метка</span>
+    <kbd>Alt + тянуть</kbd><span>переставить без счёта движения (расстановка, телепорт, толчок)</span>
+    <kbd>H · Del</kbd><span>спрятать или показать · удалить выбранное</span>
+    <kbd>Стрелки</kbd><span>сдвинуть выбранное на клетку (с Shift — на 5)</span>
+    <kbd>Tab</kbd><span>следующая фишка</span>
+    <kbd>G</kbd><span>сетка у себя</span>
+    <kbd>Ctrl+Z · Ctrl+Shift+Z</kbd><span>отмена и повтор поля</span>
+    <kbd>Ctrl+Enter</kbd><span>следующий ход</span>
+    <kbd>Esc</kbd><span>снять выбор, выйти из инструмента</span>
+  </div>
+  <div class="foot" style="display: flex; justify-content: flex-end; margin-top: 1em"><button type="button" class="btn" data-close-dialog>Понятно</button></div>
+</dialog>
+{% endif %}
+<script src="{{ asset('panzoom.js') }}" defer></script>
+<script src="{{ asset('vtt-geom.js') }}" defer></script>
+<script src="{{ asset('vtt-play.js') }}" defer></script>
+<script src="{{ asset('vtt-fog.js') }}" defer></script>
+<script src="{{ asset('vtt-walls.js') }}" defer></script>
+<script src="{{ asset('vtt-light.js') }}" defer></script>
+<script src="{{ asset('vtt-secret.js') }}" defer></script>
+<script src="{{ asset('vtt-aoe.js') }}" defer></script>
+<script src="{{ asset('sketch.js') }}" defer></script>
+<script src="{{ asset('vtt-draw.js') }}" defer></script>
+<script src="{{ asset('vtt-table.js') }}" defer></script>
+<script src="{{ asset('vtt-weather.js') }}" defer></script>
+<script src="{{ asset('vtt-floors.js') }}" defer></script>
+<script src="{{ asset('vtt-chase.js') }}" defer></script>
+<script src="{{ asset('vtt-tactic.js') }}" defer></script>
+{% if gm %}<script src="{{ asset('vtt-tools.js') }}" defer></script>{% endif %}
+<script src="{{ asset('vtt.js') }}" defer></script>
+{% endblock %}

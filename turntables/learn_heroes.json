@@ -1,0 +1,526 @@
+{
+ "fighter": {
+  "class": "fighter",
+  "ability_method": "standard",
+  "alignment": "ng",
+  "choices": {
+   "fstyle": [
+    "dueling"
+   ],
+   "dwarf_tool": [
+    "smith"
+   ]
+  },
+  "race": "dwarf",
+  "subrace": "mountain",
+  "background": "soldier",
+  "level": 3,
+  "subclass": "champion",
+  "feats": [
+   "tough"
+  ],
+  "abilities_base": {
+   "str": 15,
+   "dex": 13,
+   "con": 14,
+   "int": 8,
+   "wis": 12,
+   "cha": 10
+  },
+  "skills": [
+   "perception",
+   "survival"
+  ],
+  "abilities_extra": {
+   "str": 0,
+   "dex": 0,
+   "con": 0,
+   "int": 0,
+   "wis": 0,
+   "cha": 0
+  },
+  "proficiency_ids": [],
+  "proficiency_choices": {
+   "class:fighter:skills": [
+    "skill:perception",
+    "skill:survival"
+   ],
+   "race:dwarf:tools": [
+    "tool:smiths-tools"
+   ],
+   "bg:soldier:tools": [
+    "tool:dice-set"
+   ]
+  },
+  "proficiency_version": 1,
+  "proficiency_skills_snapshot": [
+   "perception",
+   "survival"
+  ]
+ },
+ "rogue": {
+  "class": "rogue",
+  "ability_method": "standard",
+  "alignment": "ng",
+  "choices": {},
+  "race": "halfling",
+  "subrace": "lightfoot",
+  "background": "urchin",
+  "level": 2,
+  "feats": [
+   "lucky"
+  ],
+  "abilities_base": {
+   "str": 8,
+   "dex": 15,
+   "con": 13,
+   "int": 12,
+   "wis": 14,
+   "cha": 10
+  },
+  "skills": [
+   "acrobatics",
+   "perception",
+   "investigation",
+   "deception"
+  ],
+  "expertise": [
+   "stealth",
+   "perception"
+  ],
+  "abilities_extra": {
+   "str": 0,
+   "dex": 0,
+   "con": 0,
+   "int": 0,
+   "wis": 0,
+   "cha": 0
+  },
+  "proficiency_ids": [],
+  "proficiency_choices": {
+   "class:rogue:skills": [
+    "skill:acrobatics",
+    "skill:perception",
+    "skill:investigation",
+    "skill:deception"
+   ],
+   "replace:bg:urchin:tool:thieves-tools": [
+    "tool:dice-set"
+   ]
+  },
+  "proficiency_version": 1,
+  "proficiency_skills_snapshot": [
+   "acrobatics",
+   "perception",
+   "investigation",
+   "deception"
+  ]
+ },
+ "wizard": {
+  "class": "wizard",
+  "ability_method": "standard",
+  "alignment": "ng",
+  "choices": {
+   "race_cantrip": [
+    "light"
+   ]
+  },
+  "race": "elf",
+  "subrace": "high",
+  "background": "sage",
+  "level": 3,
+  "subclass": "evocation",
+  "feats": [
+   "war_caster"
+  ],
+  "abilities_base": {
+   "str": 8,
+   "dex": 14,
+   "con": 13,
+   "int": 15,
+   "wis": 12,
+   "cha": 10
+  },
+  "skills": [
+   "insight",
+   "investigation"
+  ],
+  "spell_ids": [
+   "fire-bolt",
+   "mage-hand",
+   "prestidigitation",
+   "magic-missile",
+   "shield",
+   "burning-hands",
+   "detect-magic",
+   "find-familiar",
+   "sleep",
+   "mage-armor",
+   "identify",
+   "web",
+   "misty-step",
+   "scorching-ray"
+  ],
+  "prepared_ids": [
+   "magic-missile",
+   "shield",
+   "burning-hands",
+   "sleep",
+   "web",
+   "misty-step"
+  ],
+  "abilities_extra": {
+   "str": 0,
+   "dex": 0,
+   "con": 0,
+   "int": 0,
+   "wis": 0,
+   "cha": 0
+  },
+  "proficiency_ids": [],
+  "proficiency_choices": {
+   "class:wizard:skills": [
+    "skill:insight",
+    "skill:investigation"
+   ],
+   "sub:elf:high:languages": [
+    "language:dwarvish"
+   ],
+   "bg:sage:languages": [
+    "language:goblin",
+    "language:draconic"
+   ]
+  },
+  "proficiency_version": 1,
+  "proficiency_skills_snapshot": [
+   "insight",
+   "investigation"
+  ]
+ },
+ "cleric": {
+  "class": "cleric",
+  "ability_method": "standard",
+  "alignment": "ng",
+  "choices": {
+   "dwarf_tool": [
+    "smith"
+   ]
+  },
+  "race": "dwarf",
+  "subrace": "hill",
+  "background": "acolyte",
+  "level": 3,
+  "subclass": "life",
+  "feats": [
+   "healer"
+  ],
+  "abilities_base": {
+   "str": 14,
+   "dex": 10,
+   "con": 13,
+   "int": 8,
+   "wis": 15,
+   "cha": 12
+  },
+  "skills": [
+   "medicine",
+   "history"
+  ],
+  "spell_ids": [
+   "guidance",
+   "sacred-flame",
+   "light"
+  ],
+  "prepared_ids": [
+   "healing-word",
+   "guiding-bolt",
+   "shield-of-faith",
+   "command",
+   "aid",
+   "hold-person"
+  ],
+  "abilities_extra": {
+   "str": 0,
+   "dex": 0,
+   "con": 0,
+   "int": 0,
+   "wis": 0,
+   "cha": 0
+  },
+  "proficiency_ids": [],
+  "proficiency_choices": {
+   "class:cleric:skills": [
+    "skill:medicine",
+    "skill:history"
+   ],
+   "race:dwarf:tools": [
+    "tool:smiths-tools"
+   ],
+   "bg:acolyte:languages": [
+    "language:elvish",
+    "language:goblin"
+   ]
+  },
+  "proficiency_version": 1,
+  "proficiency_skills_snapshot": [
+   "medicine",
+   "history"
+  ]
+ },
+ "barbarian": {
+  "class": "barbarian",
+  "ability_method": "standard",
+  "alignment": "ng",
+  "choices": {},
+  "race": "half-orc",
+  "background": "outlander",
+  "level": 2,
+  "feats": [
+   "gwm"
+  ],
+  "abilities_base": {
+   "str": 15,
+   "dex": 13,
+   "con": 14,
+   "int": 8,
+   "wis": 12,
+   "cha": 10
+  },
+  "skills": [
+   "perception",
+   "nature"
+  ],
+  "abilities_extra": {
+   "str": 0,
+   "dex": 0,
+   "con": 0,
+   "int": 0,
+   "wis": 0,
+   "cha": 0
+  },
+  "proficiency_ids": [],
+  "proficiency_choices": {
+   "class:barbarian:skills": [
+    "skill:perception",
+    "skill:nature"
+   ],
+   "bg:outlander:tools": [
+    "tool:lute"
+   ],
+   "bg:outlander:languages": [
+    "language:dwarvish"
+   ]
+  },
+  "proficiency_version": 1,
+  "proficiency_skills_snapshot": [
+   "perception",
+   "nature"
+  ]
+ },
+ "druid": {
+  "class": "druid",
+  "ability_method": "standard",
+  "alignment": "ng",
+  "choices": {},
+  "race": "elf",
+  "subrace": "wood",
+  "background": "hermit",
+  "level": 2,
+  "subclass": "moon",
+  "feats": [
+   "observant"
+  ],
+  "abilities_base": {
+   "str": 10,
+   "dex": 14,
+   "con": 13,
+   "int": 12,
+   "wis": 15,
+   "cha": 8
+  },
+  "skills": [
+   "nature",
+   "arcana"
+  ],
+  "spell_ids": [
+   "druidcraft",
+   "shillelagh"
+  ],
+  "prepared_ids": [
+   "healing-word",
+   "entangle",
+   "faerie-fire",
+   "goodberry",
+   "thunderwave"
+  ],
+  "abilities_extra": {
+   "str": 0,
+   "dex": 0,
+   "con": 0,
+   "int": 0,
+   "wis": 0,
+   "cha": 0
+  },
+  "proficiency_ids": [],
+  "proficiency_choices": {
+   "class:druid:skills": [
+    "skill:nature",
+    "skill:arcana"
+   ],
+   "replace:bg:hermit:tool:herbalism-kit": [
+    "tool:dice-set"
+   ],
+   "bg:hermit:languages": [
+    "language:dwarvish"
+   ]
+  },
+  "proficiency_version": 1,
+  "proficiency_skills_snapshot": [
+   "nature",
+   "arcana"
+  ]
+ },
+ "ranger": {
+  "class": "ranger",
+  "ability_method": "standard",
+  "alignment": "ng",
+  "choices": {
+   "favored_enemy": [
+    "beasts"
+   ],
+   "favored_terrain": [
+    "forest"
+   ]
+  },
+  "race": "elf",
+  "subrace": "wood",
+  "background": "outlander",
+  "level": 1,
+  "feats": [
+   "alert"
+  ],
+  "abilities_base": {
+   "str": 12,
+   "dex": 15,
+   "con": 13,
+   "int": 10,
+   "wis": 14,
+   "cha": 8
+  },
+  "skills": [
+   "stealth",
+   "nature",
+   "animal"
+  ],
+  "abilities_extra": {
+   "str": 0,
+   "dex": 0,
+   "con": 0,
+   "int": 0,
+   "wis": 0,
+   "cha": 0
+  },
+  "proficiency_ids": [],
+  "proficiency_choices": {
+   "class:ranger:skills": [
+    "skill:stealth",
+    "skill:nature",
+    "skill:animal"
+   ],
+   "bg:outlander:tools": [
+    "tool:lute"
+   ],
+   "bg:outlander:languages": [
+    "language:dwarvish"
+   ],
+   "feature:ranger:enemy-language:1:language": [
+    "language:goblin"
+   ]
+  },
+  "proficiency_version": 1,
+  "proficiency_skills_snapshot": [
+   "stealth",
+   "nature",
+   "animal"
+  ]
+ },
+ "bard": {
+  "class": "bard",
+  "ability_method": "standard",
+  "alignment": "ng",
+  "choices": {},
+  "race": "half-elf",
+  "background": "entertainer",
+  "level": 2,
+  "feats": [
+   "actor"
+  ],
+  "abilities_base": {
+   "str": 8,
+   "dex": 14,
+   "con": 13,
+   "int": 10,
+   "wis": 12,
+   "cha": 15
+  },
+  "race_ability_choices": [
+   "dex",
+   "con"
+  ],
+  "skills": [
+   "persuasion",
+   "deception",
+   "insight",
+   "investigation",
+   "athletics"
+  ],
+  "spell_ids": [
+   "vicious-mockery",
+   "minor-illusion",
+   "healing-word",
+   "faerie-fire",
+   "charm-person",
+   "heroism",
+   "dissonant-whispers"
+  ],
+  "abilities_extra": {
+   "str": 0,
+   "dex": 0,
+   "con": 0,
+   "int": 0,
+   "wis": 0,
+   "cha": 0
+  },
+  "proficiency_ids": [],
+  "proficiency_choices": {
+   "class:bard:skills": [
+    "skill:persuasion",
+    "skill:deception",
+    "skill:insight"
+   ],
+   "class:bard:tools": [
+    "tool:lute",
+    "tool:flute",
+    "tool:drum"
+   ],
+   "race:half-elf:languages": [
+    "language:dwarvish"
+   ],
+   "race:half-elf:skills": [
+    "skill:investigation",
+    "skill:athletics"
+   ],
+   "bg:entertainer:tools": [
+    "tool:horn"
+   ]
+  },
+  "proficiency_version": 1,
+  "proficiency_skills_snapshot": [
+   "persuasion",
+   "deception",
+   "insight",
+   "investigation",
+   "athletics"
+  ]
+ }
+}

@@ -1,0 +1,4 @@
+{# Шрифты отдельных ролей поверх набора стиля (turntables/fonts.py): файлы «чужих» семейств и правило с переменными.
+   Правило переписывает templates/_appearance_script.html, когда человек меняет шрифт на странице «Оформление». #}
+{% for href in ui.font_extra %}<link rel="stylesheet" href="{{ href }}">
+{% endfor %}<style id="ui-font-roles">{{ ui.font_roles_css|safe }}</style>

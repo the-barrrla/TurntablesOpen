@@ -1,0 +1,247 @@
+/* Микроанимации сайта. Идеи — из каталога ui-motion-prompts.pages.dev, код свой.
+   Только transform / opacity / лёгкие тени. Выключаются при «уменьшении движения» и в режиме .fx-reduced. */
+
+/* ---- Ползунок активной вкладки «Отряда» (Sliding Pill) ---- */
+.party-tabs .ptab-pill { position: absolute; top: 0; bottom: 0; z-index: 2; pointer-events: none; border-radius: var(--r-pill);
+  background: var(--accent); box-shadow: 0 2px 10px color-mix(in srgb, var(--accent) 35%, transparent);
+  transition: left var(--pl, .42s) cubic-bezier(.3, 1.3, .4, 1), right var(--pr, .3s) cubic-bezier(.3, 1.3, .4, 1), opacity .2s; }
+.party-tabs .ptab-pill.snap { transition: none; }
+.party-tabs .ptab-pill[hidden] { display: none; }
+.party-tabs.has-pill .ptab.active, .party-page .party-tabs.has-pill .ptab.active { background: transparent; border-color: transparent; }
+.party-tabs.has-pill .ptab > * { position: relative; z-index: 3; }
+.party-tabs.has-pill .ptab { transition: color .25s, border-color .15s; }
+
+/* ---- Прыжок значка вкладки, когда число выросло (Badge Hop) ---- */
+@keyframes mo-hop { 0% { transform: translateY(0); } 28% { transform: translateY(-.5em) scale(1.18); } 52% { transform: translateY(0); } 72% { transform: translateY(-.18em); } 100% { transform: translateY(0); } }
+.ptab-badge.hop { animation: mo-hop .7s cubic-bezier(.3, 1.2, .5, 1); }
+
+/* ---- Нажатие (Soft Press) и «свет» под курсором (Spotlight) ---- */
+.member-tile, .ptab, .btn { -webkit-tap-highlight-color: transparent; }
+.member-tile:active { transform: scale(.985); transition-duration: .08s; }
+.btn:not(:disabled):active, .icon-btn:not(:disabled):active, .ptab:active { transform: scale(var(--press-scale, .98)); }
+.btn, .ptab { transition: transform .12s ease, background var(--dur-1, .15s), border-color var(--dur-1, .15s), color var(--dur-1, .15s), box-shadow var(--dur-1, .15s); }
+/* чипы и сегменты: лёгкое сжатие при нажатии и пружинистый возврат (кривая с перелётом);
+   при «уменьшить движение» — только смена цвета */
+:is(button, a, label).chip, .seg button, .seg label > span { transition: transform .34s cubic-bezier(.3, 1.6, .5, 1), background var(--dur-1, .15s), border-color var(--dur-1, .15s), color var(--dur-1, .15s), box-shadow var(--dur-1, .15s); }
+:is(button, a, label).chip:active, .seg button:not(:disabled):active, .seg label:active > span { transform: scale(.94); transition-duration: .08s; }
+.member-tile { position: relative; }
+.member-tile::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; opacity: 0; transition: opacity .3s;
+  background: radial-gradient(13rem circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--accent) 18%, transparent), transparent 70%); }
+@media (hover: hover) { .member-tile:hover::after { opacity: 1; } }
+
+/* ---- Дыхание (Glow Pulse): концентрация и «Мастер ждёт бросок» ---- */
+/* Дыхание не гаснет до нуля: тень всегда есть, форма одна и та же (меняются только размытие и сила), а кривая — синусная,
+   без «залипания» на краях. Поэтому свечение вдыхается и выдыхается плавно, а не включается-выключается. */
+@keyframes mo-glow { 0%, 100% { box-shadow: inset 4px 0 0 color-mix(in srgb, var(--secret) 66%, transparent), 0 0 .3rem 0 color-mix(in srgb, var(--secret) 14%, transparent); }
+  50% { box-shadow: inset 4px 0 0 color-mix(in srgb, var(--secret) 88%, transparent), 0 0 1.1rem .1rem color-mix(in srgb, var(--secret) 46%, transparent); } }
+.member-tile.concentrating:not(.down):not(.bloodied) { animation: mo-glow 4.6s cubic-bezier(.37, 0, .63, 1) infinite; }
+/* концентрация началась — кромка проявляется и переходит в дыхание (с того же состояния, без скачка); закончилась — мягко гаснет */
+@keyframes mo-conc-in { from { box-shadow: inset 0 0 0 color-mix(in srgb, var(--secret) 0%, transparent), 0 0 0 0 color-mix(in srgb, var(--secret) 0%, transparent); }
+  to { box-shadow: inset 4px 0 0 color-mix(in srgb, var(--secret) 66%, transparent), 0 0 .3rem 0 color-mix(in srgb, var(--secret) 14%, transparent); } }
+@keyframes mo-conc-out { from { box-shadow: inset 4px 0 0 color-mix(in srgb, var(--secret) 77%, transparent), 0 0 .7rem 0 color-mix(in srgb, var(--secret) 30%, transparent); } }
+.member-tile.concentrating.conc-in:not(.down):not(.bloodied) { animation: mo-conc-in 1.2s ease-out, mo-glow 4.6s cubic-bezier(.37, 0, .63, 1) 1.2s infinite; }
+.member-tile.conc-out { animation: mo-conc-out 1.3s ease-in-out; }
+@keyframes mo-breathe { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 0%, transparent); } 50% { box-shadow: 0 0 .7rem 0 color-mix(in srgb, var(--accent) 55%, transparent); } }
+.roll-mark.wait { animation: mo-breathe 2.2s ease-in-out infinite; }
+
+/* ---- Прокрутка числа (Odometer Roll): хиты, раунд ---- */
+.mroll { display: inline-block; overflow: hidden; height: 1.25em; line-height: 1.25em; vertical-align: bottom; }
+.mroll-in { display: flex; flex-direction: column; will-change: transform; }
+.mroll-in i { font-style: normal; height: 1.25em; text-align: right; }
+.round-badge .mroll { vertical-align: top; }
+
+/* ---- Ползунок переключателя (Sliding Thumb) ---- */
+.seg.has-thumb { position: relative; background: var(--bg2); }
+.seg.has-thumb button { position: relative; z-index: 1; background: transparent; transition: color .25s, transform .34s cubic-bezier(.3, 1.6, .5, 1); }
+@media (hover: hover) { .seg.has-thumb button:hover { background: transparent; } }
+.seg.has-thumb button[aria-pressed="true"] { background: transparent; }
+.seg .seg-thumb { position: absolute; top: 0; bottom: 0; left: 0; z-index: 0; border-radius: inherit; background: var(--accent); pointer-events: none;
+  transition: transform .34s cubic-bezier(.3, 1.3, .4, 1), width .34s cubic-bezier(.3, 1.3, .4, 1); }
+.seg .seg-thumb.snap { transition: none; }
+
+/* ---- Удержание для подтверждения (Hold to Confirm) ---- */
+[data-hold] { position: relative; overflow: hidden; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+/* заливка в цвет кнопки, по ней бежит блик, значок дрожит — «заряжается, как заклинание» (макет редизайна) */
+[data-hold] .hold-fill { position: absolute; inset: 0; transform: scaleX(0); transform-origin: left; pointer-events: none; overflow: hidden;
+  background: linear-gradient(90deg, color-mix(in srgb, currentColor 14%, transparent), color-mix(in srgb, currentColor 40%, transparent)); }
+[data-hold] .hold-fill::after { content: ""; position: absolute; inset: 0; animation: hold-shimmer 1s linear infinite;
+  background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--text) 30%, transparent) 50%, transparent 70%) 0 0 / 200% 100%; }
+@keyframes hold-shimmer { to { background-position: -200% 0; } }
+[data-hold].holding { transform: scale(.97); }
+[data-hold].holding > svg, [data-hold].holding .ic { animation: hold-shake .12s linear infinite; }
+@keyframes hold-shake { 25% { transform: translate(1px, -1px) rotate(-6deg); } 75% { transform: translate(-1px, 1px) rotate(6deg); } }
+@media (prefers-reduced-motion: reduce) { [data-hold].holding { transform: none; } [data-hold] .hold-fill::after, [data-hold].holding > svg, [data-hold].holding .ic { animation: none; } }
+.fx-reduced [data-hold].holding { transform: none; } .fx-reduced [data-hold] .hold-fill::after, .fx-reduced [data-hold].holding > svg, .fx-reduced [data-hold].holding .ic { animation: none; }
+[data-hold] > :not(.hold-fill) { position: relative; }
+
+/* ---- Потянуть, чтобы обновить (Pull to Refresh) ---- */
+html.mo-ptr { overscroll-behavior-y: contain; }
+.mo-ptr-ind { position: fixed; top: 0; left: 50%; z-index: 60; width: 2.4rem; height: 2.4rem; margin-left: -1.2rem; border-radius: 50%; display: grid; place-items: center;
+  background: var(--panel); border: 1px solid var(--accent); color: var(--accent2); box-shadow: 0 4px 14px var(--shadow); opacity: 0; transform: translateY(-3rem); pointer-events: none; }
+.mo-ptr-ind svg { width: 1.2rem; height: 1.2rem; }
+.mo-ptr-ind.spin svg { animation: mo-spin .8s linear infinite; }
+@keyframes mo-spin { to { transform: rotate(360deg); } }
+
+/* ---- Скелет загрузки (Skeleton Shimmer) ---- */
+.skel { display: block; height: .9em; margin: .35em 0; border-radius: var(--r-sm); background: linear-gradient(90deg, var(--bg2) 25%, color-mix(in srgb, var(--accent) 22%, var(--bg2)) 50%, var(--bg2) 75%); background-size: 200% 100%; animation: mo-shimmer 1.2s linear infinite; }
+@keyframes mo-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+/* ---- Окна: мягкое появление (Scale Pop) ---- */
+@keyframes mo-pop { from { opacity: 0; transform: translateY(.35rem) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes mo-fade { from { opacity: 0; } to { opacity: 1; } }
+.modal:not(.sure-dlg)[open] { animation: mo-pop .22s cubic-bezier(.23, 1, .32, 1); }
+.modal[open]::backdrop { animation: mo-fade .25s ease-out; }
+/* закрытие: короткое затухание (уход короче появления); браузер без allow-discrete закрывает сразу, как раньше */
+@media (prefers-reduced-motion: no-preference) {
+  .modal:not(.sure-dlg), .modal:not(.sure-dlg)::backdrop { transition: opacity .15s ease-out, display .15s allow-discrete, overlay .15s allow-discrete; }
+  .modal:not(.sure-dlg):not([open]) { opacity: 0; pointer-events: none; }
+  .modal:not(.sure-dlg):not([open])::backdrop { opacity: 0; }
+}
+.fx-reduced .modal, .fx-reduced .modal::backdrop { transition: none; }
+
+/* ---- Чек пройден: галочка «вспыхивает» кольцом (Ripple Ring) ---- */
+@keyframes mo-ring { from { transform: scale(.6); opacity: .8; } to { transform: scale(2.2); opacity: 0; } }
+@keyframes mo-tick { 0% { transform: scale(.4); } 60% { transform: scale(1.18); } 100% { transform: scale(1); } }
+.rd-ok .rd-ic { position: relative; animation: mo-tick .5s cubic-bezier(.3, 1.3, .5, 1); }
+.rd-ok .rd-ic::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--green); animation: mo-ring .8s ease-out; pointer-events: none; }
+
+/* ---- Поля: свечение рамки при фокусе (Glow Border) ---- */
+input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]), textarea, select { transition: border-color .2s, box-shadow .25s; }
+input:not([type=checkbox]):not([type=radio]):not([type=range]):focus, textarea:focus, select:focus {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 26%, transparent); }
+
+/* ---- Плавное раскрытие блоков <details> (там, где браузер умеет) ---- */
+@supports (interpolate-size: allow-keywords) {
+  :root { interpolate-size: allow-keywords; }
+  :is(main, dialog) details::details-content { block-size: 0; overflow: clip; transition: block-size .28s ease, content-visibility .28s allow-discrete; }
+  :is(main, dialog) details[open]::details-content { block-size: auto; }
+}
+
+/* ---- Плавный переход между страницами (Fade Through) ---- */
+@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }
+
+/* ---- Раздача карточек при открытии страницы (Card Deal) ---- */
+@keyframes mo-deal { from { opacity: 0; transform: translateY(1.1rem) scale(.96) rotate(-1.2deg); } to { opacity: 1; transform: none; } }
+.mo-dealing .member-tile { animation: mo-deal .45s cubic-bezier(.2, 1.1, .4, 1) both; animation-delay: calc(var(--i, 0) * 70ms); }
+
+/* ---- Покачивание (Shake Input), подпрыгивание числа, вспышка готового раздела ---- */
+@keyframes mo-shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-5px); } 40% { transform: translateX(5px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(3px); } }
+.mo-shake { animation: mo-shake .45s ease; }
+@keyframes mo-bump { 0% { transform: scale(1); } 40% { transform: scale(1.25); } 100% { transform: scale(1); } }
+.stepper input.bump { animation: mo-bump .35s ease; }
+.cw2 .acc-item.mo-ok .acc-state, .cw-rail .rl.mo-ok i { animation: mo-tick .6s cubic-bezier(.3, 1.3, .5, 1); }
+.cw2 .acc-item.mo-ok { animation: mo-okglow .9s ease-out; }
+@keyframes mo-okglow { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--green) 55%, transparent); } 100% { box-shadow: 0 0 0 .9rem color-mix(in srgb, var(--green) 0%, transparent); } }
+
+/* ---- Окна-шторки на телефоне (Bottom Sheet) ---- */
+@keyframes mo-sheet { from { transform: translateY(100%); } to { transform: none; } }
+@media (max-width: 560px) {
+  .modal:not(.sure-dlg) { margin: auto auto 0; width: 100%; max-width: 100%; border-radius: var(--r-xl) var(--r-xl) 0 0; max-height: 92dvh; padding-top: 1.5em; }
+  .modal:not(.sure-dlg)[open] { animation: mo-sheet .34s cubic-bezier(.2, .9, .3, 1); }
+  .modal:not(.sure-dlg)::before { content: ""; display: block; width: 2.8rem; height: .3rem; border-radius: var(--r-pill); background: var(--border); margin: -.75em auto .7em; }
+}
+
+/* ---- Волна от нажатия (Ripple) ---- */
+.mo-ripple-clip { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; z-index: 0; }
+.mo-ripple { position: absolute; border-radius: 50%; pointer-events: none; background: currentColor; opacity: .22; transform: scale(0); animation: mo-rip .6s ease-out forwards; z-index: 0; }
+@keyframes mo-rip { to { transform: scale(1); opacity: 0; } }
+
+/* ---- Пузырёк значения у ползунка (Value Bubble) ---- */
+.mo-bubble { position: fixed; z-index: 80; transform: translate(-50%, -100%) scale(.8); padding: .15em .6em; border-radius: var(--r-pill); background: var(--accent); color: var(--on-accent);
+  font: 600 var(--fs-xs) var(--font-ui); pointer-events: none; opacity: 0; transition: opacity .15s, transform .15s; }
+.mo-bubble.on { opacity: 1; transform: translate(-50%, -100%) scale(1); }
+
+/* ---- Живой фон ---- */
+.mo-bg { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.mo-bg[data-kind="aurora"]::before, .mo-bg[data-kind="aurora"]::after { content: ""; position: absolute; width: 70vmax; height: 70vmax; border-radius: 50%; opacity: .28; will-change: transform;
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 70%, transparent), transparent 65%); animation: mo-aurora 20.8s ease-in-out infinite alternate; }
+.mo-bg[data-kind="aurora"]::before { left: -20vmax; top: -25vmax; }
+.mo-bg[data-kind="aurora"]::after { right: -25vmax; bottom: -30vmax; animation-duration: 27.2s; animation-direction: alternate-reverse;
+  background: radial-gradient(circle, color-mix(in srgb, var(--secret, var(--accent2)) 65%, transparent), transparent 65%); }
+@keyframes mo-aurora { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(14vmax, 10vmax, 0) scale(1.25); } }
+.mo-bg[data-kind="dots"] { background-image: radial-gradient(color-mix(in srgb, var(--accent) 45%, transparent) 1px, transparent 1.6px); background-size: 24px 24px;
+  -webkit-mask-image: radial-gradient(22rem circle at var(--mx, 50%) var(--my, 30%), #000, transparent 75%); mask-image: radial-gradient(22rem circle at var(--mx, 50%) var(--my, 30%), #000, transparent 75%); }
+.mo-bg[data-kind="light"] { background: radial-gradient(26rem circle at var(--mx, 50%) var(--my, 30%), color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%); }
+
+@media (hover: hover) { /* ---- Переключатели меню «Оформление»: ползунок и подсветка при наведении ---- */
+.seg.has-thumb button:hover:not([aria-pressed="true"]) { background: var(--hover); } }
+
+/* ---- Ползунок у переключателей на радиокнопках ---- */
+.seg.has-thumb label { position: relative; z-index: 1; }
+.seg.has-thumb input[type=radio] + span { background: transparent; transition: color .25s, transform .34s cubic-bezier(.3, 1.6, .5, 1); }
+.seg.has-thumb input[type=radio]:checked + span { background: transparent; color: var(--accent-text); }
+.seg.has-thumb.radio-seg, .seg.has-thumb.seg-radio { position: relative; }
+
+/* ---- Уменьшение движения ---- */
+@media (prefers-reduced-motion: reduce) {
+  .party-tabs .ptab-pill, .seg .seg-thumb { transition: none; }
+  .mo-ripple, .mo-bg::before, .mo-bg::after { animation: none; }
+  .mo-bubble { transition: none; }
+  .mo-dealing .member-tile, .mo-shake, .stepper input.bump, .cw2 .acc-item.mo-ok, .cw2 .acc-item.mo-ok .acc-state, .cw-rail .rl.mo-ok i { animation: none; }
+  .ptab-badge.hop, .member-tile.concentrating, .roll-mark.wait, .skel, .modal[open], .modal[open]::backdrop, .rd-ok .rd-ic, .rd-ok .rd-ic::after { animation: none; }
+  .member-tile:active, .btn:active, .icon-btn:active, .ptab:active { transform: none; }
+  :is(button, a, label).chip:active, .seg button:active, .seg label:active > span { transform: none; }
+  :is(main, dialog) details::details-content { transition: none; }
+}
+.fx-reduced :is(button, a, label).chip:active, .fx-reduced .seg button:active, .fx-reduced .seg label:active > span { transform: none; }
+.fx-reduced .party-tabs .ptab-pill, .fx-reduced .seg .seg-thumb { transition: none; }
+.fx-reduced :is(main, dialog) details::details-content { transition: none; }
+.fx-reduced .ptab-badge.hop, .fx-reduced .member-tile.concentrating, .fx-reduced .roll-mark.wait, .fx-reduced .skel, .fx-reduced .modal[open],
+.fx-reduced .modal[open]::backdrop, .fx-reduced .rd-ok .rd-ic, .fx-reduced .rd-ok .rd-ic::after { animation: none; }
+.fx-reduced .mo-dealing .member-tile, .fx-reduced .mo-shake, .fx-reduced .stepper input.bump, .fx-reduced .cw2 .acc-item.mo-ok, .fx-reduced .cw2 .acc-item.mo-ok .acc-state, .fx-reduced .cw-rail .rl.mo-ok i { animation: none; }
+.fx-reduced .mo-ripple, .fx-reduced .mo-bg::before, .fx-reduced .mo-bg::after { animation: none; }
+
+/* ---------- Меню: списки выбора разворачиваются свитком (Fold Down), остальные вырастают из кнопки (Anchor Pop) ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  details.menu > .dropdown { transform-origin: top right; }
+  details.menu > .dropdown:is(.camp-list, .um-list) { transform-origin: top; }
+  details.menu[open] > .dropdown { animation: mo-anchor-pop .16s cubic-bezier(.23, 1, .32, 1); }
+  details.menu[open] > .dropdown:is(.camp-list, .um-list) { animation: mo-fold-in .26s cubic-bezier(.2, .8, .3, 1); }
+  details.menu[open] > .dropdown:is(.camp-list, .um-list) > * { transform-origin: top center; animation: mo-fold-row .32s cubic-bezier(.2, .8, .3, 1) both; }
+  details.menu[open] > .dropdown:is(.camp-list, .um-list) > :nth-child(2) { animation-delay: .03s; }
+  details.menu[open] > .dropdown:is(.camp-list, .um-list) > :nth-child(3) { animation-delay: .06s; }
+  details.menu[open] > .dropdown:is(.camp-list, .um-list) > :nth-child(4) { animation-delay: .09s; }
+  details.menu[open] > .dropdown:is(.camp-list, .um-list) > :nth-child(5) { animation-delay: .12s; }
+  details.menu[open] > .dropdown:is(.camp-list, .um-list) > :nth-child(6) { animation-delay: .15s; }
+  details.menu[open] > .dropdown:is(.camp-list, .um-list) > :nth-child(n+7) { animation-delay: .18s; }
+}
+@keyframes mo-anchor-pop { from { opacity: 0; transform: scale(.95); } }
+@keyframes mo-fold-in { from { clip-path: inset(0 0 100% 0 round 12px); } to { clip-path: inset(0 0 0 0 round 12px); } }
+@keyframes mo-fold-row { from { opacity: 0; transform: perspective(500px) rotateX(-75deg); } }
+/* Закрытие — то же движение обратно и быстрее открытия. Браузер прячет содержимое закрытого details сразу,
+   поэтому ::details-content придерживает его на время анимации; где ::details-content нет — меню закрывается мгновенно, как раньше.
+   Отрицательные отступы clip-path оставляют тень списка до конца сворачивания. */
+@supports selector(::details-content) {
+  @media (prefers-reduced-motion: no-preference) {
+    details.menu::details-content { transition: content-visibility .2s allow-discrete; }
+    details.menu:not([open]) > .dropdown { pointer-events: none; animation: mo-anchor-out .12s cubic-bezier(.4, 0, 1, 1) both; }
+    details.menu:not([open]) > .dropdown:is(.camp-list, .um-list) { animation: mo-fold-out .18s cubic-bezier(.5, 0, .8, .4) both; }
+  }
+}
+@keyframes mo-anchor-out { to { opacity: 0; transform: scale(.96); } }
+@keyframes mo-fold-out { from { clip-path: inset(-2rem -2rem -2rem -2rem round 12px); } 60% { opacity: 1; } to { opacity: 0; clip-path: inset(-2rem -2rem 100% -2rem round 12px); } }
+.fx-reduced details.menu::details-content { transition: none; }
+.fx-reduced details.menu > .dropdown, .fx-reduced details.menu > .dropdown > * { animation: none !important; }
+
+/* ---------- Открытие «Отряда» и «Персонажей»: скелет → раздача карточек; ниже по странице блоки появляются при прокрутке ---------- */
+@keyframes mo-skel-breathe { 0%, 100% { opacity: .38; } 50% { opacity: .62; } }
+@media (prefers-reduced-motion: no-preference) {
+  .mo-pre :is(.member-tiles > .member-tile, [data-deal] > .charcard):not(.add) {
+    --sk: color-mix(in srgb, var(--text) 13%, transparent);
+    background: radial-gradient(circle at 3.6rem 50%, var(--sk) 2.4rem, transparent 2.45rem),
+                linear-gradient(var(--sk), var(--sk)) 7.6rem 32% / 42% .95rem no-repeat,
+                linear-gradient(var(--sk), var(--sk)) 7.6rem 52% / 28% .6rem no-repeat,
+                linear-gradient(var(--sk), var(--sk)) 7.6rem 70% / 46% .55rem no-repeat,
+                var(--bg2) !important;
+    border-color: color-mix(in srgb, var(--border) 70%, transparent) !important; box-shadow: none !important; filter: none !important;
+    animation: mo-skel-breathe 1.4s ease-in-out infinite !important; }
+  .mo-pre :is(.member-tiles > .member-tile, [data-deal] > .charcard):not(.add) > * { visibility: hidden; }
+  .mo-pre :is(.member-tiles > .member-tile, [data-deal] > .charcard):not(.add)::before, .mo-pre :is(.member-tiles > .member-tile, [data-deal] > .charcard):not(.add)::after { visibility: hidden; }
+  .mo-dealing > .charcard { animation: mo-deal .45s cubic-bezier(.2, 1.1, .4, 1) both; animation-delay: calc(var(--i, 0) * 60ms); }
+  .rv-wait { opacity: 0; transform: translateY(1.6rem); }
+  .rv-in { animation: mo-rv .75s cubic-bezier(.2, .8, .3, 1) both; }
+}
+@keyframes mo-rv { from { opacity: 0; transform: translateY(1.6rem); } to { opacity: 1; transform: none; } }
+.fx-reduced .rv-wait { opacity: 1; transform: none; }
+.fx-reduced .rv-in, .fx-reduced .mo-dealing > .charcard { animation: none; }
+@media print { .rv-wait { opacity: 1 !important; transform: none !important; } }

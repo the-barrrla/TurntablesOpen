@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}История: {{ ch.name }}{% endblock %}
+{% block content %}
+<h1>История изменений: <a href="{{ url_for('character_view', cid=ch.id) }}">{{ ch.name }}</a></h1>
+<p class="muted">Хранятся последние {{ limit }} версий. Откройте версию, чтобы посмотреть её или откатить лист к ней.</p>
+<div class="table-wrap">
+{% if revs %}
+<table class="table">
+  <tr><th>Когда</th><th>Кто менял</th><th>Имя в этой версии</th><th>Примечание</th><th></th></tr>
+  {% for r in revs %}
+  <tr>
+    <td>{{ when(r.edited_at) }}</td><td>{{ r.username or '—' }}</td><td>{{ r.name }}</td><td class="muted small">{{ r.note }}</td>
+    <td><a href="{{ url_for('character_revision', rid=r.id) }}">{{ 'текущая' if loop.first else 'открыть' }}</a></td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}
+{% import "_scenes.html" as sc %}
+<div class="empty2">
+  {{ sc.quill() }}
+  <h2 class="e2-title">Изменений пока нет</h2>
+  <p>Перо ждёт в чернильнице. Когда лист отредактируют, здесь появятся его версии. Любую можно открыть и вернуть.</p>
+</div>
+{% endif %}
+</div>
+{% endblock %}

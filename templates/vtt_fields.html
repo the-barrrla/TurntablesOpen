@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% import "_scenes.html" as sc %}
+{# Библиотека полей кампании (вкладка «Поля» раздела «Карта»): карточки с миниатюрами, папки, новое поле. Данные — turntables/vtt.py. #}
+{% block title %}Поля · {{ c.name or campaign_title(c) }}{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('campmap.css') }}"><link rel="stylesheet" href="{{ asset('vtt.css') }}">{% endblock %}
+{% block content %}
+<div class="vtt-lib">
+<div class="cm-head">
+  <div>
+    <div class="cm-eyebrow">{{ ('Кампания · ' ~ c.name) if c.name else campaign_title(c) }}</div>
+    <h1>{{ icon('u-map') }} Карта и поля</h1>
+  </div>
+  <div class="cm-head-act">
+    {% if is_admin %}<button type="button" class="btn btn-small" data-dialog="vtt-new">{{ icon('u-grid') }} Новое поле</button>{% endif %}
+    <a class="btn btn-ghost btn-small" href="{{ url_for('party', cid=c.id) }}">{{ icon('u-shield') }} К отряду</a>
+  </div>
+</div>
+<nav class="vtt-nav" aria-label="Разделы карты">
+  <a href="{{ url_for('campaign_map', cid=c.id) }}">{{ icon('u-map') }} Карта мира</a>
+  <a class="on" href="{{ url_for('campaign_map', cid=c.id, tab='fields') }}" aria-current="page">{{ icon('u-grid') }} Поля{% if fields %} · {{ fields|length }}{% endif %}</a>
+</nav>
+
+{% if not fields %}
+<div class="empty2">
+  {{ sc.magnifier() }}
+  <h2 class="e2-title">{{ 'Полей пока нет' if is_admin else 'Мастер пока не показал поле' }}</h2>
+  <p>{{ 'Поле — карта боя или подземелья в клетках по 5 футов. На ней стоят фишки героев и врагов: вы двигаете их с телефона, а телевизор показывает стол. Загрузите картинку карты или начните с пустого поля.' if is_admin else 'Когда Мастер покажет поле боя или подземелья, оно появится здесь.' }}</p>
+  {% if is_admin %}<div class="row" style="justify-content: center"><button type="button" class="btn" data-dialog="vtt-new">{{ icon('u-grid') }} Новое поле</button></div>{% endif %}
+</div>
+{% else %}
+<div class="vtt-lib-head">
+  <input type="search" placeholder="Найти поле…" aria-label="Найти поле" data-vtt-q>
+  <span class="muted small">{{ 'Новое поле скрыто, пока вы не включите «Видят игроки».' if is_admin else 'Поля, которые показал Мастер.' }}</span>
+</div>
+{% for folder, group in fields|groupby('folder') %}
+{% if folder %}<h2 class="vtt-folder">{{ icon('u-book') }} {{ folder }}</h2>{% endif %}
+<div class="vtt-cards">
+  {% for x in group %}
+  <article class="vtt-fcard" data-vtt-card="{{ (x.title ~ ' ' ~ x.folder)|lower }}">
+    <a href="{{ x.url }}">
+      {% if x.thumb %}<img src="{{ x.thumb }}" alt="" loading="lazy">{% else %}<span class="vtt-nothumb">{{ icon('u-fog') }} Под туманом</span>{% endif %}
+      <span class="t"><b>{{ x.title }}</b><small>{{ x.tokens }} {{ 'фишка' if x.tokens % 10 == 1 and x.tokens % 100 != 11 else 'фишки' if 2 <= x.tokens % 10 <= 4 and not 12 <= x.tokens % 100 <= 14 else 'фишек' }}{% if is_admin and not x.published %} · скрыто от игроков{% endif %}</small></span>
+    </a>
+    <div class="vtt-badges">
+      {% if x.tv %}<span class="live">{{ icon('u-tv') }} LIVE · ТВ</span>{% endif %}
+      {% if x.combat %}<span>{{ icon('u-combat') }} идёт бой</span>{% endif %}
+      {% if is_admin and x.published %}<span>{{ icon('u-eye') }} видят игроки</span>{% endif %}
+      {% if is_admin and x.prepared %}<span>заготовка</span>{% endif %}
+      {% if is_admin and x.fog %}<span>{{ icon('u-fog') }} туман</span>{% endif %}
+    </div>
+    {% if is_admin %}
+    <div class="act">
+      <form method="post" action="{{ url_for('map_edit', mid=x.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="back" value="lib"><input type="hidden" name="action" value="publish"><input type="hidden" name="on" value="{{ 0 if x.published else 1 }}">
+        <button class="linkbtn">{{ 'Скрыть от игроков' if x.published else 'Показать игрокам' }}</button></form>
+      <form method="post" action="{{ url_for('map_edit', mid=x.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="back" value="lib"><input type="hidden" name="action" value="tv">
+        <button class="linkbtn">На ТВ</button></form>
+      <form method="post" action="{{ url_for('map_edit', mid=x.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="back" value="lib"><input type="hidden" name="action" value="duplicate"><input type="hidden" name="tokens" value="1">
+        <button class="linkbtn">Дублировать</button></form>
+      <form method="post" action="{{ url_for('map_edit', mid=x.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="back" value="lib"><input type="hidden" name="action" value="delete">
+        <button class="linkbtn danger" data-sure="Удалить поле «{{ x.title }}»? Фишки и история поля пропадут. Это не отменить." data-sure-yes="Удалить">Удалить</button></form>
+    </div>
+    {% endif %}
+  </article>
+  {% endfor %}
+</div>
+{% endfor %}
+{% endif %}
+</div>
+
+{% if is_admin %}
+<dialog class="modal" id="vtt-new" aria-labelledby="vtt-new-t">
+  <h2 id="vtt-new-t">{{ icon('u-grid') }} Новое поле</h2>
+  <div class="vtt-new">
+    <form method="post" action="{{ url_for('vtt_fields', cid=c.id) }}" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="mode" value="image">
+      <fieldset>
+        <legend>Из картинки</legend>
+        <label>Название <input name="title" maxlength="80" placeholder="Логово культа, 1 этаж"></label>
+        <input type="file" name="file" accept="image/png,image/jpeg,image/webp,image/gif" required data-drop-target="Карта боя или подземелья|png, jpg, webp, gif, до 40 МБ|u-map">
+        {{ sfile_pick(c.id, 'image') }}
+        <p class="muted small">Сетку выровняете на поле за три касания. Если в названии файла есть размер в клетках («Склеп 30x20.png»), сетка ляжет сама.</p>
+        <div><button class="btn">Загрузить</button></div>
+      </fieldset>
+    </form>
+    <form method="post" action="{{ url_for('vtt_fields', cid=c.id) }}" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="mode" value="uvtt">
+      <fieldset>
+        <legend>Файл Universal VTT со стенами и дверями</legend>
+        <label>Название <input name="title" maxlength="80" placeholder="Как в файле"></label>
+        <input type="file" name="file" accept=".dd2vtt,.uvtt,.df2vtt" required>
+        <p class="muted small">Файлы <b>.dd2vtt</b>, <b>.uvtt</b>, <b>.df2vtt</b> из Dungeondraft, Dungeon Alchemist, DungeonFog: картинка, сетка, стены и двери встанут сами. До 80 МБ.</p>
+        <div><button class="btn">Импортировать</button></div>
+      </fieldset>
+    </form>
+    <form method="post" action="{{ url_for('vtt_fields', cid=c.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="mode" value="empty">
+      <fieldset>
+        <legend>Пустое поле для внезапного боя</legend>
+        <div class="vtt-pats" role="radiogroup" aria-label="Фон">
+          {% for k, v in patterns.items() %}<label><input type="radio" name="pattern" value="{{ k }}" {{ 'checked' if loop.first }}><span style="background: rgb({{ v[1]|join(',') }})">{{ v[0] }}</span></label>{% endfor %}
+        </div>
+        <div class="row">
+          <label>Название <input name="title" maxlength="80" placeholder="Засада на дороге"></label>
+          <label>Клеток в ширину <input name="cols" type="number" min="5" max="100" value="30" inputmode="numeric"></label>
+          <label>в высоту <input name="rows" type="number" min="5" max="100" value="20" inputmode="numeric"></label>
+        </div>
+        <div><button class="btn">Создать</button></div>
+      </fieldset>
+    </form>
+    {% if fields %}
+    <form method="post" action="{{ url_for('vtt_fields', cid=c.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="mode" value="copy">
+      <fieldset>
+        <legend>Копия другого поля</legend>
+        <div class="row">
+          <label>Поле <select name="src">{% for x in fields %}<option value="{{ x.id }}">{{ x.title }}</option>{% endfor %}</select></label>
+          <label class="switch sw-line"><input type="checkbox" name="tokens" value="1" checked><span class="slider"></span> с фишками существ</label>
+        </div>
+        <div><button class="btn">Скопировать</button></div>
+      </fieldset>
+    </form>
+    {% endif %}
+  </div>
+  <div class="row" style="justify-content: flex-end; margin-top: .8em"><button type="button" class="btn btn-ghost" data-close-dialog>Закрыть</button></div>
+</dialog>
+{% endif %}
+<script>
+(function () {
+  'use strict';
+  var q = document.querySelector('[data-vtt-q]'); if (!q) return;
+  q.addEventListener('input', function () {
+    var s = q.value.trim().toLowerCase();
+    document.querySelectorAll('[data-vtt-card]').forEach(function (c) { c.hidden = !!s && c.dataset.vttCard.indexOf(s) < 0; });
+  });
+})();
+</script>
+{% endblock %}

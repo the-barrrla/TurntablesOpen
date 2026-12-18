@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Аккаунт{% endblock %}
+{% block content %}
+<h1>Аккаунт: {{ current_user.username }}</h1>
+<div class="acc-layout">
+<nav class="acc-nav" aria-label="Разделы аккаунта">
+  <a href="#acc-name">{{ icon('u-user') }} Имя</a>
+  <a href="#acc-login">{{ icon('u-door') }} Логин</a>
+  <a href="#acc-pass">{{ icon('u-lock') }} Пароль</a>
+  {% if https or ca_ready %}<a href="#acc-https">{{ icon('u-lock') }} Подключение</a>{% endif %}
+  <a href="{{ url_for('appearance') }}">{{ icon('u-palette') }} Оформление</a>
+</nav>
+<div class="acc-main">
+<section class="card" id="acc-name" aria-labelledby="acc-name-t">
+  <h2 id="acc-name-t">Сменить имя</h2>
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="rename">
+    <label>Новое имя <input name="username" value="{{ request.form.get('username', current_user.username) }}" required minlength="2" maxlength="32" autocomplete="nickname"></label>
+    <p class="muted small">Имя видят все: в чате, в логе, на телевизоре. Персонажи, записи в логе и всё остальное останутся вашими.</p>
+    <button class="btn">Сохранить имя</button>
+  </form>
+</section>
+<section class="card" id="acc-login" aria-labelledby="acc-login-t">
+  <h2 id="acc-login-t">Сменить логин</h2>
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="login">
+    <label>Новый логин <input name="login" value="{{ request.form.get('login', current_user.login) }}" required minlength="2" maxlength="32" autocomplete="username" autocapitalize="none" spellcheck="false"></label>
+    <p class="muted small">Логин нужен только для входа на сайт{{ '' if is_admin else ', его видите вы и Мастер' }}. Большие и маленькие буквы не различаются.</p>
+    <button class="btn">Сохранить логин</button>
+  </form>
+</section>
+<section class="card" id="acc-pass" aria-labelledby="acc-pass-t">
+  <h2 id="acc-pass-t">Сменить пароль</h2>
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Текущий пароль <input type="password" name="old" required autocomplete="current-password"></label>
+    <label>Новый пароль <input type="password" name="new" required minlength="6" autocomplete="new-password"></label>
+    <button class="btn">Сохранить</button>
+  </form>
+</section>
+{% if https or ca_ready %}
+<section class="card" id="acc-https" aria-labelledby="acc-https-t">
+  <h2 id="acc-https-t">{{ icon('u-lock') }} Защищённое подключение (HTTPS)</h2>
+  {% if request.is_secure %}<p class="flash flash-ok">Сейчас вы подключены по HTTPS.</p>{% endif %}
+  <p class="small">Если браузер пишет «Подключение не защищено», один раз установите на телефон сертификат нашего сайта. После этого заработают «Не гасить экран», установка на главный экран и офлайн-страница.</p>
+  <p><a class="btn btn-small" href="{{ url_for('tls_ca') }}">{{ icon('u-download') }} Скачать сертификат</a></p>
+  <details class="small"><summary>Как установить</summary>
+    <p><b>Android:</b> скачайте файл → Настройки → Безопасность → Шифрование и учётные данные → Установить сертификат → «Сертификат ЦС» → выберите файл.</p>
+    <p><b>iPhone / iPad:</b> откройте ссылку в Safari → «Разрешить» → Настройки → «Профиль загружен» → Установить. Затем Настройки → Основные → Об этом устройстве → Доверие сертификатам → включите доверие к установленному сертификату.</p>
+    <p><b>Компьютер (Windows):</b> откройте файл → «Установить сертификат» → «Поместить все сертификаты в следующее хранилище» → «Доверенные корневые центры сертификации».</p>
+  </details>
+</section>
+{% endif %}
+</div>
+</div>
+{% endblock %}

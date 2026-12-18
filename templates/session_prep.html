@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block title %}Подготовка сессии {{ s.number }}{% endblock %}
+{% block live_cid %}{{ c.id }}{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('session-prep.css') }}">{% endblock %}
+{% block content %}
+{% set status_names = {'planned': 'готова к игре' if prep.ready else 'черновик', 'running': 'идёт', 'finished': 'завершена'} %}
+<div class="prep-head">
+  <h1>{{ campaign_title(c) }} — подготовка сессии {{ s.number }}</h1>
+  <span class="prep-status st-{{ s.status }}{{ ' ready' if prep.ready }}">{{ status_names.get(s.status, s.status) }}</span>
+</div>
+<p class="muted small tip-line"><span>До показа всё здесь видно только вам. Рекап и НПС пишутся в <a href="{{ url_for('session_edit', cid=c.id, sid=s.id) }}">записи сессии</a>.</span> <span class="help-wrap"><button type="button" class="help-q" aria-label="Подробнее" aria-expanded="false">?</button><span class="help-pop" role="note" hidden>Кнопка «Начать сессию» предложит эту сессию и покажет вступление в выбранном порядке.</span></span></p>
+
+<form method="post" id="prep-form" class="prep" data-unsaved="button[value=save]"
+      data-preview="{{ url_for('session_prep_preview', cid=c.id, sid=s.id) }}" data-upload="{{ url_for('session_files_upload', cid=c.id, sid=s.id) }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <section class="card">
+    <h2>Сессия</h2>
+    <div class="row">
+      <label style="width:110px">Номер <input type="number" name="number" min="0" value="{{ s.number }}" {{ 'readonly' if s.status != 'planned' }}></label>
+      <label class="grow">Название <input name="title" maxlength="200" value="{{ s.title }}" placeholder="напр. Засада у моста"></label>
+      <label>Дата игры <input name="date" maxlength="40" value="{{ s.date }}" placeholder="12.10.2026"></label>
+    </div>
+    <label>Эпиграф или «Ранее…» (необязательно; на заставке — под названием и датой)
+      <input name="epigraph" maxlength="300" value="{{ prep.epigraph }}" placeholder="Ранее: отряд нашёл карту маяка…"></label>
+    {# заставка «Новая глава» (turntables/chapter.py) #}
+    {% set chf = chapter_form(c.id, s) %}
+    <div class="row">
+      <label style="width:110px">Глава <input type="number" name="chapter" min="0" max="9999" value="{{ chf.n }}" placeholder="{{ s.number }}" inputmode="numeric"></label>
+      <label class="grow">Дата в мире <input name="world_date" maxlength="80" value="{{ chf.date }}" placeholder="{{ chf.date_auto or 'календарь мира не задан' }}"></label>
+    </div>
+    <label>Надпись на обложке летописи (необязательно, одна на всю кампанию) <input name="book_title" maxlength="60" value="{{ chf.book }}" placeholder="напр. {{ c.name }}"></label>
+    <p class="muted small">Для заставки «Новая глава»: летопись раскрывается, на странице — глава, название, дата в мире и эпиграф. Главу и дату можно не заполнять: сайт подставит номер сессии и день из календаря мира на момент начала игры. Без надписи на обложке — только герб. Поправить всё это можно и в окне «Начать сессию».</p>
+    <div class="row">
+      <label class="grow">Фраза-тизер в конце сессии (необязательно) <input name="teaser" maxlength="200" value="{{ chf.teaser }}" placeholder="Кто-то стучит в дверь таверны…"></label>
+    </div>
+    <p class="muted small">Для заставки конца сессии: летопись закрывается, под ней — ваша фраза и «Продолжение следует…». Поправить можно и в окне «Завершить сессию».</p>
+  </section>
+
+  <section class="card">
+    <h2>Файлы сессии</h2>
+    <p class="muted small">Картинки, гифки, видео и звуки до {{ max_mb }} МБ. Из них собираются хайлайт и песня, а при выборе файла для материалов и карт они будут стоять первыми.</p>
+    <div class="prep-drop">
+      <input type="file" name="file" multiple accept="{{ accept }}" id="prep-file" aria-label="Загрузить файлы сессии"
+             data-drop-target="В файлы сессии|для хайлайта, песни и материалов|u-download">
+      <small class="muted" id="prep-upload-state" aria-live="polite"></small>
+    </div>
+    <ul class="prep-files" id="prep-files" aria-label="Файлы сессии"></ul>
+  </section>
+
+  <section class="card">
+    <h2>Вступление</h2>
+    <p class="muted small">Порядок меняется стрелками. Выключенный блок не показывается. Песня «фоном» звучит под следующими блоками.</p>
+    <input type="hidden" name="order" value="{{ prep.order|join(',') }}">
+    <ol class="prep-blocks" id="prep-blocks">
+      {% for b in blocks %}
+      <li class="ib-block" data-block="{{ b.type }}">
+        <div class="ibk-head">
+          <span class="ibk-move"><button type="button" class="btn btn-small btn-ghost" data-move="-1" aria-label="Выше">↑</button><button type="button" class="btn btn-small btn-ghost" data-move="1" aria-label="Ниже">↓</button></span>
+          <label class="switch"><input type="checkbox" name="on_{{ b.type }}" value="1" {{ 'checked' if b.on }}><span class="slider"></span></label>
+          <b class="ibk-name">{{ b.name }}</b>
+          <span class="ibk-sum muted small" data-sum="{{ b.type }}">{% if not b.usable %}{{ b.why }} — пропустится{% elif b.dur %}{{ (b.dur // 60)|int }}:{{ '%02d'|format((b.dur % 60)|int) }}{% else %}фоном{% endif %}</span>
+        </div>
+        <div class="ibk-body">
+          {% if b.type == 'splash' %}
+          <label>Где показывать <select name="splash_screen">{% for k, n in where.items() %}<option value="{{ k }}" {{ 'selected' if prep.splash.screen == k }}>{{ n }}</option>{% endfor %}</select></label>
+          <p class="muted small">Заставка «Новая глава»: летопись раскрывается, на странице — глава, название сессии, дата в мире и эпиграф.</p>
+          {% elif b.type == 'song' %}
+          <div class="row">
+            <label class="grow">Файл песни <select name="song_file" data-files="audio" data-value="{{ prep.song.file or '' }}"><option value="">— не выбран —</option></select></label>
+            <label class="grow">Обложка <select name="song_cover" data-files="image" data-value="{{ prep.song.cover or '' }}"><option value="">из файла песни</option></select></label>
+          </div>
+          <div class="row">
+            <label class="grow">Название <input name="song_title" maxlength="120" value="{{ prep.song.title }}" data-meta="title"></label>
+            <label class="grow">Исполнитель <input name="song_artist" maxlength="120" value="{{ prep.song.artist }}" data-meta="artist"></label>
+          </div>
+          <div class="row">
+            <label>Начать с секунды <input type="number" name="song_start" min="0" step="0.5" value="{{ prep.song.start }}" style="width:90px"></label>
+            <label>Нарастание, с <input type="number" name="song_fade_in" min="0" max="30" step="0.5" value="{{ prep.song.fade_in }}" style="width:80px"></label>
+            <label>Затухание, с <input type="number" name="song_fade_out" min="0" max="30" step="0.5" value="{{ prep.song.fade_out }}" style="width:80px"></label>
+          </div>
+          <div class="row">
+            <label>Как играть <select name="song_mode"><option value="full" {{ 'selected' if prep.song.mode == 'full' }}>Плеер на весь экран</option><option value="under" {{ 'selected' if prep.song.mode == 'under' }}>Фоном под следующими блоками</option></select></label>
+            <label>Где плеер <select name="song_screen">{% for k, n in where.items() %}<option value="{{ k }}" {{ 'selected' if prep.song.screen == k }}>{{ n }}</option>{% endfor %}</select></label>
+            <label>Откуда звук <select name="song_sound">{% for k, n in where.items() %}<option value="{{ k }}" {{ 'selected' if prep.song.sound == k }}>{{ n }}</option>{% endfor %}</select></label>
+          </div>
+          <p class="muted small">Звук сразу с телевизора и планшетов может отдавать эхом, обычно лучше один источник.</p>
+          {% else %}
+          <input type="hidden" name="frames" value="{{ prep.highlight.frames|tojson|forceescape }}">
+          <ol class="hl-frames" id="hl-frames"></ol>
+          <div class="row">
+            <button type="button" class="btn btn-small" id="hl-add">＋ Кадр</button>
+            <button type="button" class="btn btn-small btn-ghost" id="hl-all" data-tip="По кадру на каждую картинку и видео сессии, которых ещё нет в хайлайте">＋ Кадры из всех картинок</button>
+          </div>
+          <div class="row">
+            <label>Где показывать <select name="hl_screen">{% for k, n in where.items() %}<option value="{{ k }}" {{ 'selected' if prep.highlight.screen == k }}>{{ n }}</option>{% endfor %}</select></label>
+            <label>Откуда звук <select name="hl_sound">{% for k, n in where.items() %}<option value="{{ k }}" {{ 'selected' if prep.highlight.sound == k }}>{{ n }}</option>{% endfor %}</select></label>
+            <label class="switch sw-line"><input type="checkbox" name="hl_bars" value="1" {{ 'checked' if prep.highlight.bars }}><span class="slider"></span> Чёрные полосы, как в кино</label>
+          </div>
+          {% endif %}
+        </div>
+      </li>
+      {% endfor %}
+    </ol>
+    <p class="prep-total">Длительность вступления: <b id="prep-total">{{ (total // 60)|int }}:{{ '%02d'|format((total % 60)|int) }}</b></p>
+  </section>
+
+  <div class="prep-actions">
+    {% if s.status == 'planned' %}<label class="switch sw-line"><input type="checkbox" name="ready" value="1" {{ 'checked' if prep.ready }}><span class="slider"></span> Готова к игре</label>{% else %}<input type="hidden" name="ready" value="{{ '1' if prep.ready }}">{% endif %}
+    <button class="btn" name="action" value="save">Сохранить</button>
+    <button type="button" class="btn btn-ghost" data-preview-where="here">▶ Предпросмотр здесь</button>
+    {% if s.status == 'planned' %}<button type="button" class="btn btn-ghost" data-preview-where="tv">▶ На телевизоре</button>{% endif %}
+    {% if shown %}<button type="button" class="btn btn-ghost" data-replay="{{ url_for('session_intro_replay', cid=c.id, sid=s.id) }}">↺ Пересмотреть показанное</button>{% endif %}
+    <a class="btn btn-ghost" href="{{ url_for('party', cid=c.id) }}">К отряду</a>
+  </div>
+</form>
+<script>window.PREP = {files: {{ files|tojson }}, kinds: {{ kinds|tojson }},
+  meta: {{ url_for('session_file_meta', fid=0)|tojson }}, edit: {{ url_for('session_file_edit', fid=0)|tojson }}, del: {{ url_for('session_file_delete', fid=0)|tojson }}};</script>
+<script src="{{ asset('session-prep.js') }}" defer></script>
+{% endblock %}

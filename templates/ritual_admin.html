@@ -1,0 +1,167 @@
+{% extends "base.html" %}{% block head_extra %}<link rel="stylesheet" href="{{ asset('ritual-sign-editor.css') }}"><link rel="stylesheet" href="{{ asset('ritual-sign-picker.css') }}">{% endblock %}{% block content %}
+<h1>Ритуал сбора</h1>
+{% from "_sign_picker.html" import sign_picker, sign_picker_scripts %}
+{% macro fields(action) %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="{{ action }}">{% if r %}<input type="hidden" name="rid" value="{{r.id}}">{% endif %}{% endmacro %}
+{# Заставка сбора и комната ожидания: плитки-переключатели. Выбираются отдельно — любая заставка идёт с любой комнатой. #}
+{% macro scene_picker(field, legend, items, value, note) %}<fieldset class="ritual-scenes"><legend>{{ legend }}</legend>
+<div class="lb-picker">{% for it in items %}<label class="lb-tile ritual-scene-tile"><input type="radio" name="{{ field }}" value="{{ it.id }}" {% if it.id == value or (not value and loop.first) %}checked{% endif %}><span class="lb-prev ritual-scene-prev"><svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">{{ it.icon|safe }}</svg></span><span class="lb-name">{{ it.name }}</span><span class="ritual-scene-note">{{ it.note }}</span></label>{% endfor %}</div>
+<p class="muted small">{{ note }}</p></fieldset>{% endmacro %}
+{% macro scene_pickers(intro, room) %}{{ scene_picker('intro', 'Заставка сбора', intros, intro, 'Что происходит на телевизоре, пока игроки входят по одному, и как в финале появляется знак. От заставки зависит рисунок на свитках — её тоже выбирают до печати.') }}
+{{ scene_picker('room', 'Комната ожидания', rooms, room, 'Что показывает телевизор, пока игроки проходят обучение: у каждого — имя, чем он занят и сколько пройдено.') }}{% endmacro %}
+{# Имя участника: подсказки из базы имён с первых букв (suggest.js) и переключатель пола, который ставится по имени (ritual-names.js). #}
+{% macro name_hints() %}data-person-name data-suggest="names" data-suggest-list="ritual-names" data-suggest-start autocomplete="off"{% endmacro %}
+{% macro gender_switch(name, value, form='') %}<span class="seg seg-radio ritual-gender" role="radiogroup" aria-label="Пол">{% for v, short, full in [('m', 'М', 'Мужской'), ('f', 'Ж', 'Женский')] %}<label title="{{ full }}"><input type="radio" name="{{ name }}" value="{{ v }}" aria-label="{{ full }}" {% if form %}form="{{ form }}"{% endif %} {{ 'checked' if value == v }}><span>{{ short }}</span></label>{% endfor %}</span>{% endmacro %}
+<style>
+.ritual-people{border:0;padding:0;margin:0 0 1rem;min-width:0}
+.ritual-people legend{padding:0;margin-bottom:.45rem}
+.ritual-people ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,19rem),1fr));gap:.55rem 1.5rem}
+.ritual-people li{display:flex;align-items:center;gap:.5rem}
+.ritual-people li input:not([type=radio]){flex:1;min-width:0;margin:0}
+.ritual-no{min-width:1.6em;text-align:center;color:var(--muted)}
+.ritual-gender{flex:none}
+.ritual-gender span{min-width:1.2em}
+.ritual-gender.has-thumb input:checked+span{box-shadow:none}
+@media(pointer:coarse){.ritual-gender span{display:grid;place-items:center;min-width:var(--touch);min-height:var(--touch);padding:0}}
+.ritual-scenes{border:0;padding:0;margin:0 0 1rem;min-width:0}
+.ritual-scenes legend{padding:0;margin-bottom:.45rem}
+.ritual-scenes .lb-picker{grid-template-columns:repeat(auto-fill,minmax(min(100%,9.5rem),1fr))}
+.ritual-scene-tile{position:relative}
+.ritual-scene-tile input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.ritual-scene-tile:has(input:checked){border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);background:var(--accent-soft)}
+.ritual-scene-tile:has(input:focus-visible){outline:var(--focus-w) solid var(--focus);outline-offset:var(--focus-off)}
+.ritual-scene-prev{display:grid;place-items:center;aspect-ratio:16/9;color:var(--accent)}
+.ritual-scene-prev svg{width:38%;height:auto;overflow:visible}
+.ritual-scene-prev svg *{fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.ritual-scene-note{font-size:var(--fs-xs);color:var(--muted)}
+.ritual-scene-now{margin:0 0 .8rem}
+@media(max-width:600px){.ritual-scenes .lb-picker{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+{% if name_base %}<script src="{{ asset('people-names.js') }}"></script>{% endif %}
+<script src="{{ asset('ritual-names.js') }}"></script>
+{% if not r %}{% if leftovers %}<section class="card"><h2>Со стартовым паролем</h2><p class="muted small">Эти игроки ушли в кампанию, не выбрав свой пароль: вы отпустили их или завершили сбор раньше. Передайте им логин и пароль, свои они зададут в «Аккаунте». Строка исчезнет, когда игрок сменит пароль.</p><ul>{% for u in leftovers %}<li><b>{{ u.username }}</b> — логин <code>{{ u.login }}</code>, пароль <code>{{ u.password }}</code></li>{% endfor %}</ul></section>{% endif %}<form class="card" method="post">{{ fields('prepare') }}{% if errors %}<div role="alert">{% for error in errors %}<p>{{error}}</p>{% endfor %}</div>{% endif %}<label>Кампания<select name="cid">{% for c in camps %}<option value="{{c.id}}" data-sign="{{ c.sign }}" {% if selected_cid==c.id %}selected{% endif %}>{{c.name}}</option>{% endfor %}</select></label><fieldset class="ritual-people" data-person-list><legend>Скрытые имена (4–8)</legend><ol>{% for i in range([8, people|length]|max) %}{% set p = people[i] if i < people|length else ('', 'm') %}<li data-person><b class="ritual-no">{{ i + 1 }}</b><input name="names" value="{{ p[0] }}" maxlength="32" aria-label="Имя участника {{ i + 1 }}" placeholder="{{ 'Имя' if i < 4 else 'Ещё участник' }}" {{ name_hints() }}>{{ gender_switch('gender%d' % i, p[1]) }}</li>{% endfor %}</ol>
+<p class="muted small">Начните вводить имя — сайт подскажет его и сам отметит пол, его можно поменять. Подойдёт и любое имя не из подсказок. От пола зависит, что напишет телевизор: «Готов» или «Готова». Пустые строки не считаются.</p></fieldset>{% set prep_camp = (camps|selectattr('id', 'equalto', selected_cid)|first) or (camps|first) %}{{ sign_picker(request.form.get('sign') or (prep_camp.sign if prep_camp else ''), 0, false) }}{{ scene_pickers(request.form.get('intro', ''), request.form.get('room', '')) }}<p><a data-ritual-preview data-base="{{ url_for('animation_lab', name='ritual.html') }}" href="{{ url_for('animation_lab', name='ritual.html') }}" target="_blank" rel="noopener">Посмотреть выбранное в репетиции</a> <span class="muted small">— откроется в новой вкладке, на вымышленных участниках.</span></p><label class="check"><input type="checkbox" name="rehearsal" {{ 'checked' if request.form.get('rehearsal') }}> Репетиция — кампания не меняется, в конце все аккаунты сбора удаляются</label><button class="btn">Подготовить приглашения</button></form>{% else %}
+{% set draft = r.phase == 'draft' %}
+<style>
+.ritual-roster{padding:clamp(.7rem,2vw,1.5rem)}
+.ritual-grid{display:grid;grid-template-columns:minmax(13rem,1.4fr) minmax(7rem,.85fr) minmax(8rem,.95fr) minmax(10rem,1.5fr);gap:.8rem;align-items:center}
+.ritual-entry{padding:.8rem 0;border-top:1px solid var(--border,#76684655)}
+.ritual-entry input{width:100%;min-width:0;margin:0;box-sizing:border-box}
+.ritual-entry label{margin:0;display:block}
+.ritual-entry .ritual-gender input{width:1px}
+.ritual-entry code{font-size:.94rem;user-select:all;overflow-wrap:anywhere}
+.ritual-head,.ritual-caption{font-size:.8rem;color:var(--muted)}
+.ritual-head{padding-bottom:.55rem}
+.ritual-actions{display:flex;align-items:center;gap:.65rem;flex-wrap:wrap;margin-top:.55rem}
+.ritual-actions button{font-size:.82rem}
+.ritual-caption{display:none}
+.ritual-hints{margin-top:1rem;padding-top:.8rem;border-top:1px solid var(--border,#76684655)}.ritual-hints textarea{width:100%}
+.ritual-entry .ritual-name{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}.ritual-name .ritual-caption{flex-basis:100%}
+.ritual-name input:not([type=radio]){flex:1}
+@media(max-width:740px){.ritual-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ritual-grid>.ritual-name{grid-column:1/-1}.ritual-head{display:none}.ritual-caption{display:block;margin-bottom:.2rem}}
+@media print{.ritual-actions,.ritual-controls,.ritual-status{display:none!important}}
+</style>
+{% if r.rehearsal %}<p class="hint"><b>Репетиция.</b> Всё идёт как в настоящем сборе, но в кампанию никто не попадёт: после «Отряд собран» аккаунты этого сбора удалятся. Чтобы пройти сбор в одиночку, нажмите «Впустить вручную» у каждого места, а после финала «Продолжить без игрока».</p>{% endif %}
+{% if draft %}<section class="card"><h2>Знак кампании</h2><form method="post">{{ fields('sign') }}{{ sign_picker(r.sign, rows|length, true) }}</form></section>
+<section class="card"><h2>Заставка и комната ожидания</h2><form method="post" data-scenes-submit>{{ fields('scenes') }}{{ scene_pickers(r.intro, r.room) }}<noscript><button>Сохранить выбор</button></noscript>
+<p><a data-ritual-preview data-base="{{ url_for('animation_lab', name='ritual.html') }}" data-sign="{{ r.sign }}" data-count="{{ rows|length }}" href="{{ url_for('animation_lab', name='ritual.html') }}" target="_blank" rel="noopener">Посмотреть выбранное в репетиции</a> <span class="muted small">— откроется в новой вкладке, на вымышленных участниках. После «Начать ритуал» выбор уже не сменить.</span></p></form></section>{% endif %}
+<section class="card ritual-roster">
+<h2>Приглашения</h2>
+{% if not draft %}<p class="ritual-sign-now" data-sign-now="{{ r.sign }}"><span class="ritual-sign-prev"></span><span>Знак кампании: <b></b></span></p>
+<p class="ritual-scene-now">Заставка: <b>{{ (intros|selectattr('id', 'equalto', r.intro or 'stars')|first or intros[0]).name }}</b> · комната ожидания: <b>{{ (rooms|selectattr('id', 'equalto', r.room or 'banners')|first or rooms[0]).name }}</b></p>{% endif %}
+{% if draft %}<form id="ritual-start" method="post">{{ fields('start') }}</form>{% endif %}
+<div class="ritual-grid ritual-head"><span>№ · Имя и пол</span><span>Логин приглашения</span><span>Стартовый пароль</span><span>Подсказка</span></div>
+{% if draft %}<div data-person-list>{% endif %}{% for s in rows %}
+<form method="post" class="ritual-entry" data-uid="{{s.uid}}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="rid" value="{{r.id}}"><input type="hidden" name="uid" value="{{s.uid}}">
+<div class="ritual-grid">
+<div class="ritual-name" data-person><span class="ritual-caption">№ {{ loop.index }} · Имя и пол</span><b class="ritual-no" title="Номер места — он же на свитке">{{ loop.index }}</b><input aria-label="Имя" {% if draft %}form="ritual-start" name="name{{s.uid}}"{% else %}name="name"{% endif %} value="{{s.name}}" minlength="2" maxlength="32" required {% if r.phase not in ('draft','gather') %}readonly{% else %}{{ name_hints() }}{% endif %}>{{ gender_switch('gender%d' % s.uid, genders[s.uid], 'ritual-start') if draft else gender_switch('gender', genders[s.uid]) }}</div>
+<div><span class="ritual-caption">Логин приглашения</span><code>{{s.alias}}</code></div>
+<div><span class="ritual-caption">Стартовый пароль</span>{% if s.stage == 'ready' %}<small>Игрок придумал свои логин и пароль</small>{% elif s.uid in passwords %}<code>{{passwords[s.uid]}}</code>{% else %}<small>Выдайте новый пароль</small>{% endif %}</div>
+<label><span class="ritual-caption">Подсказка</span><input aria-label="Подсказка" {% if draft %}form="ritual-start" name="hint{{s.uid}}"{% else %}name="hint"{% endif %} value="{{s.hint}}" placeholder="Без подсказки" {% if r.phase not in ('draft','gather') %}readonly{% endif %}></label>
+</div>
+<div class="ritual-actions">
+{% if not draft %}<span class="ritual-status" aria-live="polite"></span>
+<button name="action" value="rename" {% if r.phase!='gather' %}hidden{% endif %}>Сохранить строку</button>
+<button name="action" value="admit" hidden>Впустить вручную</button><button name="action" value="absent" hidden>Продолжить без игрока</button><button name="action" value="skip" hidden>Пропустить обучение</button>{% endif %}
+{% if (not draft or s.uid not in passwords) and s.stage != 'ready' %}<button name="action" value="reset" formnovalidate>Новый пароль</button>{% endif %}
+</div></form>{% endfor %}{% if draft %}</div>{% endif %}
+<form method="post" class="ritual-hints" {% if draft %}onsubmit="return false"{% endif %}>{% if not draft %}{{ fields('hints') }}{% endif %}
+<label>Подсказки по порядку входа, каждая с новой строки <span class="help-wrap"><button type="button" class="help-q" aria-label="Подробнее о подсказках" aria-expanded="false">?</button><span class="help-pop" role="note" hidden>Первый вошедший увидит внизу экрана первую строку, второй увидит вторую, и так далее: новая подсказка появляется после каждого входа. Подсказка в строке места (справа от пароля) личная, её видит только тот, кто вошёл по этому свитку. Игрок видит обе.</span></span>
+<textarea name="hints" rows="4" {% if draft %}form="ritual-start"{% endif %} {% if r.phase not in ('draft','gather') %}readonly{% endif %} placeholder="Первому вошедшему — первая строка, второму — вторая…">{{ r.hints or '' }}</textarea></label>
+{% if r.phase == 'gather' %}<button>Сохранить подсказки</button>{% endif %}</form>
+<div class="ritual-actions ritual-controls"><a class="btn" href="{{ url_for('ritual_invites') }}">Свитки-приглашения с QR-кодом</a><button type="button" onclick="print()" title="Список с именами, только для вас">Распечатать список</button>
+{% if draft %}<label><input type="checkbox" form="ritual-start" name="hold"> Придержать переход</label>
+<label title="Ноты звёзд, вход и финал на планшетах беззвучны, звук идёт только с телевизора"><input type="checkbox" form="ritual-start" name="quiet" {{ 'checked' if r.quiet or sound_only }}> Тихие планшеты</label><button form="ritual-start" class="btn">Начать ритуал</button>
+{% else %}<form method="post">{{fields('hold')}}<button>{{'Разрешить переход' if r.hold else 'Придержать переход'}}</button></form>
+<form method="post">{{fields('quiet')}}<button title="Звук на планшетах участников">{{'Планшеты: звук выключен — включить' if r.quiet else 'Планшеты: звук включён — выключить'}}</button></form>{% endif %}
+{% if sound_only %}<span class="muted small">На пульте ТВ общие звуки идут «Только на телевизоре», поэтому планшеты молчат в любом случае.</span>{% endif %}
+</div></section>
+{% if not draft %}<script>
+// пол сохраняется сразу — его меняют и тогда, когда имя уже не правится
+const genderAt=new Map();
+document.querySelectorAll('.ritual-entry').forEach(row=>row.addEventListener('change',async e=>{
+  if(e.target.name!=='gender')return;
+  const body=new FormData(row);body.set('action','gender');
+  genderAt.set(row,Infinity);
+  let saved=false;
+  try{saved=(await fetch(location.pathname,{method:'POST',body,redirect:'manual'})).type==='opaqueredirect'}catch{}
+  genderAt.set(row,Date.now());
+  if(!saved)row.querySelector('.ritual-status').textContent='Пол не сохранён, попробуйте ещё раз';
+}));
+async function poll(){
+  const asked=Date.now();
+  try {
+    const response=await fetch('/ritual/state');
+    if(!response.ok)return;
+    const state=await response.json();
+    if(state.phase==='done')return location.reload();
+    for(const p of state.players){
+      const row=document.querySelector('[data-uid="'+p.id+'"]');
+      if(!row)continue;
+      const input=row.elements.name, editable=state.phase==='gather';
+      if(input.value===input.defaultValue && document.activeElement!==input){
+        input.value=p.name;input.defaultValue=p.name;
+        if(!(genderAt.get(row)>=asked))RitualNames.set(row,p.gender);      // ответ мог уйти раньше, чем сохранился новый пол
+      }
+      input.readOnly=row.elements.hint.readOnly=!editable;
+      const she=p.gender==='f',status=!p.joined?'В пути':({learning:'Туториал · шаг '+(p.step+1),password:'Выбирает пароль',absent:'Отсутствует',away:she?'Отпущена Мастером':'Отпущен Мастером',ready:she?'Готова':'Готов',wait:she?'Вошла':'Вошёл'})[p.stage];
+      row.querySelector('.ritual-status').textContent=status+(p.joined&&!p.online?' · нет связи':'');
+      row.querySelector('[value=rename]').hidden=!editable;
+      row.querySelector('[value=admit]').hidden=!!p.joined||state.phase!=='gather';
+      row.querySelector('[value=absent]').hidden=!(state.phase==='gather'&&!p.joined||state.phase==='learn'&&!p.ready);
+      row.querySelector('[value=skip]').hidden=state.phase!=='learn'||!['wait','learning'].includes(p.stage);
+    }
+  } finally {setTimeout(poll,2500)}
+}
+poll();
+</script>{% endif %}
+<section class="card ritual-end">
+<h2>Завершение</h2>
+{% if not draft %}<form method="post" onsubmit="return confirm('Завершить сбор сейчас? Все, кто вошёл, попадут в кампанию и сохранят аккаунты, даже если не закончили обучение. Аккаунты тех, кто так и не вошёл, будут удалены.')">{{fields('finish')}}<button class="btn">Завершить сбор и перевести отряд в кампанию</button>
+<p class="muted small">{% if r.rehearsal %}Это репетиция: отряд «уйдёт», но аккаунты сбора удалятся и кампания не изменится.{% else %}Никого не ждём: вошедшие остаются с аккаунтами и попадают в кампанию. Обучение они смогут закончить позже.{% endif %}</p></form>
+<form method="post" onsubmit="return confirm('Вернуть сбор к началу? Все места снова станут «в пути», пройденное обучение, свои логины и пароли сбросятся, планшеты выйдут из аккаунтов. Логины и пароли приглашений останутся прежними.')">{{fields('rewind')}}<button class="btn btn-ghost">Вернуть к началу, сохранив приглашения</button>
+<p class="muted small">Для репетиции: сбор возвращается в черновик с теми же логинами и паролями, свитки перепечатывать не нужно.</p></form>{% endif %}
+<form method="post" onsubmit="return confirm('Отменить сбор и удалить все его аккаунты ({{ rows|length }})? В кампанию никто не попадёт, приглашения перестанут работать. Это нельзя вернуть.')">{{fields('cancel')}}<button class="btn btn-danger">{{ 'Удалить приглашения' if draft else 'Отменить сбор и удалить все аккаунты' }}</button>
+<p class="muted small">Только если сбор нужно начать с нуля: удаляются все аккаунты этого сбора, включая тех, кто уже прошёл обучение.</p></form>
+</section>{% endif %}
+{{ sign_picker_scripts(drawn) }}
+<script>
+// Заставка и комната ожидания: в черновике выбор сохраняется сразу; «Посмотреть» открывает репетицию с выбранным.
+(function () {
+  var link = document.querySelector('[data-ritual-preview]');
+  if (!link) return;
+  var form = link.closest('form');
+  function sync() {
+    var q = new URLSearchParams();
+    ['intro', 'room', 'sign'].forEach(function (k) { var el = form.elements[k], v = el ? el.value : link.dataset[k]; if (v) q.set(k, v); });
+    var count = link.dataset.count || Array.prototype.filter.call(form.querySelectorAll('[data-person-name]'), function (x) { return x.value.trim(); }).length;
+    if (count >= 4 && count <= 8) q.set('count', count);
+    link.href = link.dataset.base + '?' + q;
+  }
+  form.addEventListener('change', function (e) {
+    sync();
+    if (form.hasAttribute('data-scenes-submit') && (e.target.name === 'intro' || e.target.name === 'room')) form.requestSubmit ? form.requestSubmit() : form.submit();
+  });
+  sync();
+})();
+</script>{% endblock %}

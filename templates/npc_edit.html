@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% block title %}{{ 'НПС: ' ~ form.name if row else 'Новый НПС' }}{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('charwin.css') }}">{% endblock %}
+{% from "_macros.html" import npc_input %}
+{% block content %}
+{# Окно НПС: режимы «Быстрый» (в сцене во время игры) и «Полный»; справа — «Так увидят игроки»:
+   нажатие на строку открывает или прячет её (вместо «глазков» у полей). Имена полей для сервера прежние: show_<поле>. #}
+{% set quick = not row and request.args.get('quick') %}
+{% set labels = {} %}{% for key, label, kind in fields %}{% set _ = labels.update({key: label}) %}{% endfor %}
+<script type="application/json" id="suggest-data">{{ npc_suggest|tojson }}</script>
+<form method="post" class="charwin cw2 turn-win npcform npc-win{{ ' is-quick' if quick }}" enctype="multipart/form-data" data-unsaved>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <header class="cw-head">
+    <div class="cw-headline">
+      <h1>{{ 'НПС: ' ~ form.name if row else 'Новый НПС' }}</h1>
+      <p class="cw-meta muted small">В карточке «Так увидят игроки» нажатие на строку открывает её игрокам или прячет. Сначала скрыто всё.</p>
+    </div>
+    <div class="cw-head-acts">
+      <div class="seg npc-mode" role="group" aria-label="Подробность">
+        <button type="button" data-mode="quick" aria-pressed="{{ 'true' if quick else 'false' }}">Быстрый</button>
+        <button type="button" data-mode="full" aria-pressed="{{ 'false' if quick else 'true' }}">Полный</button>
+      </div>
+      <button type="button" class="btn btn-ghost btn-small" id="npc-random">{{ icon('u-dice') }} Случайный НПС</button>
+    </div>
+  </header>
+
+  <div class="cw-layout">
+    <aside class="cw-side" aria-label="Так увидят игроки">
+      <details class="cw-sheet" open>
+        <summary><span>Так увидят игроки</span><small>нажмите строку</small></summary>
+        <div class="cw-sheet-body">
+          <div class="npc-prev" role="group" aria-label="Что показать игрокам">
+            <button type="button" class="np-row np-portrait" data-key="portrait" aria-pressed="{{ 'true' if 'portrait' in form.revealed else 'false' }}">
+              <span class="np-img" id="np-img">{% if form.portrait %}<img src="{{ url_for('portrait_file', name=form.portrait) }}" alt="">{% else %}{{ icon('u-portrait') }}{% endif %}</span>
+              <span class="np-l">Портрет</span><span class="np-eye" aria-hidden="true">{{ icon('u-eye') }}{{ icon('u-eye-off') }}</span>
+            </button>
+            <input type="checkbox" name="show_portrait" value="1" hidden {{ 'checked' if 'portrait' in form.revealed }}>
+            {% for key, label, kind in fields %}
+            <button type="button" class="np-row{{ ' np-long' if kind == 'text' }}" data-key="{{ key }}" aria-pressed="{{ 'true' if key in form.revealed else 'false' }}">
+              <span class="np-l">{{ label }}</span><span class="np-v" data-for="{{ key }}">{{ form[key] or '—' }}</span><span class="np-eye" aria-hidden="true">{{ icon('u-eye') }}{{ icon('u-eye-off') }}</span>
+            </button>
+            <input type="checkbox" name="show_{{ key }}" value="1" hidden {{ 'checked' if key in form.revealed }}>
+            {% endfor %}
+          </div>
+          <p class="small np-all"><button type="button" class="linkbtn" data-all="1">открыть всё</button> · <button type="button" class="linkbtn" data-all="0">скрыть всё</button></p>
+        </div>
+      </details>
+    </aside>
+
+    <div class="cw-main">
+      <section class="turn-stage" aria-labelledby="npc-s-main">
+        <h2 class="stage-h" id="npc-s-main">Главное</h2>
+        <div class="npc-hero">
+          <label class="portrait-pick" title="Портрет: JPG, PNG, WebP или GIF до {{ portrait_mb }} МБ">
+            {% if form.portrait %}<img id="portrait-preview" src="{{ url_for('portrait_file', name=form.portrait) }}" alt="">{% else %}<span id="portrait-preview" class="portrait-empty">{{ icon('u-portrait') }}<small>Портрет</small></span>{% endif %}
+            <input type="file" name="portrait" data-drop-target="Портрет НПС|откроется кадрирование|u-user" id="f-portrait" accept="image/*" hidden data-crop data-crop-preview="#portrait-preview" data-max-mb="{{ portrait_mb }}">
+          </label>
+          <div class="npc-hero-f">
+            {% for key, label, kind in fields if key in ('name', 'occupation') %}
+            <label>{{ label }}{% if key == 'name' %} <span class="muted small">(обязательно)</span>{% endif %}{{ npc_input(key, form[key], genders) }}</label>
+            {% endfor %}
+            {% if form.portrait %}<p class="small"><button type="button" class="linkbtn small" data-recrop="{{ url_for('portrait_file', name=portrait_orig(form.portrait)) }}" data-recrop-fallback="{{ url_for('portrait_file', name=form.portrait) }}" data-crop-preview="#portrait-preview">✂ изменить кадр</button>
+              · <label class="check small"><input type="checkbox" name="portrait_delete" value="1"> удалить портрет</label></p>{% endif %}
+          </div>
+        </div>
+
+        <div class="npc-att">
+          <span class="small muted" id="npc-att-l">{{ labels.attitude }}</span>
+          <div class="npc-att-chips" role="group" aria-labelledby="npc-att-l">
+            {% for tone, word in [('hostile', 'Враждебно'), ('wary', 'Настороженно'), ('neutral', 'Нейтрально'), ('friendly', 'Дружелюбно'), ('ally', 'Союзник')] %}
+            <button type="button" class="chip att-chip att-{{ tone }}" data-att="{{ word }}" aria-pressed="{{ 'true' if (form.attitude or '') == word else 'false' }}">{{ word }}</button>
+            {% endfor %}
+          </div>
+          <label class="npc-att-own">или своё {{ npc_input('attitude', form.attitude, genders) }}</label>
+        </div>
+
+        {% if quick %}<label class="switch sw-line npc-quick-only"><input type="checkbox" id="npc-to-scene" checked><span class="slider"></span> Сразу вывести в сцену и открыть игрокам имя, портрет, занятие и отношение</label>{% endif %}
+
+        <div class="row npc-full">
+          {% for key, label, kind in fields if key in ('race', 'gender', 'age') %}
+          <label>{{ label }}{{ npc_input(key, form[key], genders) }}</label>
+          {% endfor %}
+        </div>
+        <div class="row npc-full">
+          <label>Кампания
+            <select name="campaign_id">{% for c in campaigns %}<option value="{{ c.id }}" {{ 'selected' if c.id == form.campaign_id }}>{{ campaign_title(c) }}</option>{% endfor %}</select>
+          </label>
+          <label class="switch sw-line"><input type="checkbox" name="listed" value="1" {{ 'checked' if form.listed }}><span class="slider"></span> Показывать игрокам</label>
+          <div title="В сцене: карточка в разделе «НПС в сцене». В отряде: спутник рядом с героями, со своими хитами и состояниями.">
+            <span class="small muted">Где сейчас</span>
+            <div class="seg seg-radio">{% for key, label in places.items() %}<label><input type="radio" name="place" value="{{ key }}" {{ 'checked' if form.place == key }}><span>{{ label }}</span></label>{% endfor %}</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="turn-stage npc-full" aria-labelledby="npc-s-fight">
+        <h2 class="stage-h" id="npc-s-fight">Бой</h2>
+        <div class="row">
+          {% for key, label, kind in fields if key in ('hp', 'ac') %}
+          <label>{{ label }}{{ npc_input(key, form[key], genders) }}</label>
+          {% endfor %}
+          <label class="grow">Взять из бестиария <input id="npc-beast" list="npc-beasts" placeholder="начните вводить: гоблин, волк…" autocomplete="off"></label>
+          <datalist id="npc-beasts"></datalist>
+        </div>
+        <p class="muted small">Из бестиария берутся хиты и КД. Атаки будут в бою, у врага того же вида.</p>
+      </section>
+
+      <section class="turn-stage npc-full" aria-labelledby="npc-s-look">
+        <h2 class="stage-h" id="npc-s-look">Облик и характер</h2>
+        {% for key, label, kind in fields if key in ('appearance', 'personality') %}
+        <label>{{ label }}<textarea name="{{ key }}" rows="3">{{ form[key] or '' }}</textarea></label>
+        {% endfor %}
+      </section>
+
+      <section class="turn-stage npc-full" aria-labelledby="npc-s-known">
+        <h2 class="stage-h" id="npc-s-known">Что знают игроки</h2>
+        <div class="row">
+          {% for key, label, kind in fields if key in ('location', 'faction') %}
+          <label class="grow">{{ label }}{{ npc_input(key, form[key], genders) }}</label>
+          {% endfor %}
+        </div>
+        <label>{{ labels.description }}<textarea name="description" rows="5" data-mdbar>{{ form.description or '' }}</textarea></label>
+      </section>
+
+      <section class="turn-stage npc-full" aria-labelledby="npc-s-gm">
+        <h2 class="stage-h" id="npc-s-gm">{{ icon('u-lock') }} Тайное Мастера</h2>
+        <label>Заметки Мастера <span class="muted small">(игроки их никогда не видят)</span>
+          <textarea name="gm_notes" rows="5" data-mdbar>{{ form.gm_notes or '' }}</textarea></label>
+      </section>
+    </div>
+  </div>
+
+  <div class="charwin-actions">
+    <button class="btn">Сохранить НПС</button>
+    <a class="btn btn-ghost" href="{{ request.args.get('next') if (request.args.get('next') or '').startswith('/') and not (request.args.get('next') or '').startswith('//') else (url_for('npc_view', nid=row.id) if row else url_for('npc_list')) }}">Отмена</a>
+  </div>
+</form>
+<script src="{{ asset('mdbar.js') }}" defer></script>
+<script src="{{ asset('npc-edit.js') }}" defer data-names="{{ asset('names.json') }}" data-beasts="{{ url_for('bestiary_picker') }}"></script>
+{% endblock %}

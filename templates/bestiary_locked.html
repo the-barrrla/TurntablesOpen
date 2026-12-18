@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Бестиарий — только для Мастера{% endblock %}
+{% block content %}
+<section class="card locked-page">
+  <h1>{% if m %}{{ m.name }} <span class="muted small">[{{ m.en }}]</span>{% else %}Бестиарий{% endif %}</h1>
+  <p>Бестиарий открыт только Мастеру: в нём характеристики, хиты и способности, которые игрокам знать не положено.</p>
+  <p class="muted">Если существо нужно вашему герою (например, его призывает заклинание), спросите Мастера. Он покажет то, что положено знать.</p>
+  <p><a class="btn btn-ghost" href="javascript:history.back()">← Назад</a></p>
+</section>
+{% endblock %}

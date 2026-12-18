@@ -1,0 +1,31 @@
+/* Страница «Оформление», раздел «Стиль»: стили слева, справа окошки-образцы выбранного стиля (templates/_appearance_catalog.html);
+   остальные разделы страницы — ниже. Образцы — настоящие .modal, .card, .seg, .chip, поле и кнопки сайта, поэтому декор
+   каждого стиля (скрепка и жалюзи «Нуара», уголки «Сукна», заклёпки «Латуни»…) приходит из static/styles/<стиль>.css сам.
+   Правая колонка прилипает к верху экрана, пока листается список стилей; на узком экране она уходит под список. */
+.ap-styles { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(17rem, 1fr); gap: var(--sp-5) var(--sp-7); align-items: start; }
+.ap-styles-pick { min-width: 0; }
+.ap-styles .style-catalog { grid-template-columns: repeat(auto-fill, minmax(min(100%, 10.5rem), 1fr)); margin-bottom: 0; }
+.ap-show { position: sticky; top: calc(var(--toast-top, 56px) + var(--sp-5)); display: grid; gap: var(--sp-4); min-width: 0; }
+.ap-show-t { margin: .45em 0 0; font-family: var(--font-head); font-size: var(--fs-lg); line-height: 1.25; }
+.ap-show-t .muted { font-family: var(--font-ui); font-size: var(--fs-sm); }
+/* окно-образец: как настоящее, но стоит в потоке страницы; закрытые окна прозрачны (motion.css) — образец всегда виден */
+.ap-show .ap-show-modal { position: relative; width: auto; max-width: none; max-height: none; margin: 0; overflow: hidden; }
+:root .ap-show .modal.ap-show-modal { opacity: 1; }
+.ap-show-modal h2 { display: flex; align-items: center; gap: .4em; margin: 0 0 .35em; }
+.ap-show-modal p { margin: 0 0 .75em; }
+.ap-show-modal .seg { margin: 0 0 .85em; }
+.ap-show-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5em; }
+.ap-show .card { margin: 0; min-width: 0; }
+.ap-show-hero h3 { display: flex; flex-wrap: wrap; align-items: center; gap: .2em .5em; margin: 0; }
+.ap-show-hero p { margin: .35em 0 0; }
+.ap-show-hp { display: flex; align-items: center; gap: .3em; }
+.ap-show-hp .hpbar { flex: 1; max-width: 16rem; }
+.ap-show-chips { display: flex; flex-wrap: wrap; align-items: center; gap: .4em; }
+.ap-show-form label { display: grid; gap: .25em; margin: 0; }
+.ap-show-form input { width: 100%; margin: 0; }
+.ap-show-form p { margin: .65em 0 0; }
+.ap-show-all { justify-self: start; }
+@media (max-width: 900px) {
+  .ap-styles { grid-template-columns: minmax(0, 1fr); }
+  .ap-show { position: static; }
+}

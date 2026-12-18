@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Числа заклинаний{% endblock %}
+{% block content %}
+<div class="card spell-nums-page">
+  <h1>{{ icon('u-dice') }} Числа заклинаний</h1>
+  <p class="muted tip-line"><span>Проверено: <b>{{ counts.ok }}</b> из {{ counts.all }}, ждут проверки: <b>{{ counts.todo }}</b>.</span> <span class="help-wrap"><button type="button" class="help-q" aria-label="Подробнее" aria-expanded="false">?</button><span class="help-pop" role="note" hidden>Сайт разобрал числа из текста карточек: атака или спасбросок, кости и вид урона, лечение, прибавка за круг выше, область, состояние. Сверьте их с текстом и нажмите «✓ Проверено». Форму «{{ icon('u-action') }} Действие» сами заполняют только проверенные числа.</span></span></p>
+  <form method="get" class="row spell-nums-filter">
+    <div class="seg radio-seg">
+      {% for k, n in [('todo', 'Числа не проверены'), ('ok', 'Проверены'), ('none', 'Без чисел'), ('all', 'Все')] %}<label><input type="radio" name="f" value="{{ k }}" {{ 'checked' if flt == k }} onchange="this.form.submit()"><span>{{ n }}</span></label>{% endfor %}
+    </div>
+    <label class="grow">Поиск <input name="q" value="{{ q }}" placeholder="название"></label>
+    <button class="btn btn-small btn-ghost">Найти</button>
+  </form>
+  <div class="table-wrap">
+  <table class="table spell-nums-table">
+    <tr><th>Заклинание</th><th>Числа</th><th></th></tr>
+    {% for r in rows %}
+    <tr class="{{ r.state }}">
+      <td><a href="{{ url_for('spell_view', sid=r.sp.id) }}">{{ r.sp.name }}</a><br><span class="muted small">{{ 'заговор' if r.sp.level == 0 else r.sp.level ~ ' круг' }}</span></td>
+      <td>{{ r.line or '—' }}</td>
+      <td>{% if r.checked %}<span class="badge ok">✓</span>{% elif r.state == 'todo' %}
+        <form method="post" action="{{ url_for('spell_numbers_save', sid=r.sp.id) }}" class="inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ request.full_path }}">
+          <button class="btn btn-small" name="action" value="check" title="Числа совпадают с текстом карточки">✓ Проверено</button></form>
+        <a class="small" href="{{ url_for('spell_view', sid=r.sp.id) }}#nums">исправить</a>{% endif %}</td>
+    </tr>
+    {% else %}<tr><td colspan="3" class="muted">Ничего не найдено.</td></tr>{% endfor %}
+  </table>
+  </div>
+</div>
+{% endblock %}

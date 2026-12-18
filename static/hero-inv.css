@@ -1,0 +1,162 @@
+/* «Отряд → Герой → Инвентарь» (templates/_hero_inventory.html, static/hero-inv.js).
+   Тот же короб, что «Проверки, спасброски, навыки» под ним; внутри — кошелёк и счётчики, затем предметы по смыслу игры:
+   «Под рукой» (тратится), «Надето», «В сумке». Цвета — только переменные темы; цвет вида предмета — как в «Снаряжении» листа. */
+
+.hero-inv { margin: .6em 0 0; border: 1px solid var(--border); border-radius: var(--r-md); padding: .3em .7em .75em; background: var(--bg2); }
+.hero-inv:not([open]) { padding-bottom: .3em; }
+.hero-inv > summary { display: flex; align-items: center; gap: .5em; cursor: pointer; padding: .2em 0; font-family: var(--font-ui); color: var(--accent2); list-style: none; }
+.hero-inv > summary::-webkit-details-marker { display: none; }
+.hero-inv > summary::before { content: none; }
+/* шеврон справа — как у раскрывающихся разделов (screens.css) */
+.hero-inv > summary::after { content: ""; flex: none; margin-left: auto; width: .5em; height: .5em; margin-top: -.25em;
+  border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform var(--dur-3) var(--ease-out); }
+.hero-inv[open] > summary::after { transform: rotate(225deg); margin-top: .25em; }
+.hero-inv > summary .ic { width: 1.15em; height: 1.15em; }
+.hi-count { color: var(--muted); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+
+/* ---------- верхняя строка: кошелёк, настройка, вес, действия ---------- */
+.hi-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .45em .55em; margin: .45em 0 .15em; }
+.hi-bar-end { display: flex; gap: .4em; margin-left: auto; }
+.hi-coins { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .3em; }
+.hi-coins .coin { cursor: inherit; }
+.hi-nomoney { display: inline-flex; align-items: center; gap: .35em; color: var(--muted); font: var(--fs-sm) var(--font-ui); }
+.hi-nomoney .ic { width: 1em; height: 1em; }
+.hi-purse > summary.hi-coins { padding: .2em .3em; margin: -.2em -.3em; border: 1px solid transparent; border-radius: var(--r-pill); white-space: normal; }
+.hi-purse[open] > summary.hi-coins { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+.hi-coins-ed { display: inline-grid; place-items: center; width: 1.7em; height: 1.7em; border-radius: 50%; color: var(--muted); }
+.hi-coins-ed .ic { width: .95em; height: .95em; }
+@media (hover: hover) { .hi-purse > summary:hover .hi-coins-ed { color: var(--accent2); background: color-mix(in srgb, var(--accent) 14%, transparent); } }
+.hi-purse-pop { left: 0; right: auto; width: min(22rem, calc(100vw - 2rem)); padding: .7em .8em .8em; }
+.hi-purse-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4em; margin: .1em 0 .65em; }
+.hi-purse-grid .la-coin input { font-size: var(--fs-md); min-width: 2.2em; }
+.hi-pop-h { display: flex; align-items: center; gap: .4em; margin: 0 0 .45em; font: var(--fs-xs) var(--font-ui); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.hi-pop-h .ic { width: 1.05em; height: 1.05em; }
+
+.hi-stat { display: inline-flex; align-items: center; gap: .35em; padding: .25em .7em; border: 1px solid var(--border); border-radius: var(--r-pill);
+  font: var(--fs-sm) var(--font-ui); color: var(--muted); white-space: nowrap; }
+.hi-stat b { color: var(--text); font-variant-numeric: tabular-nums; }
+.hi-stat .ic { width: 1em; height: 1em; }
+.hi-stat.is-over { color: var(--red); border-color: color-mix(in srgb, var(--red) 55%, var(--border)); background: color-mix(in srgb, var(--red) 9%, transparent); }
+.hi-stat.is-over b { color: inherit; }
+
+/* ---------- группы и предметы ---------- */
+.hi-h { display: flex; align-items: center; gap: .45em; margin: .95em 0 .45em; }
+.hi-h-n { min-width: 1.6em; padding: 0 .45em; border: 1px solid var(--border); border-radius: var(--r-pill); background: var(--panel);
+  text-align: center; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.hi-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(27rem, 100%), 1fr)); gap: .45em; }
+
+.hi-item { --kind-c: var(--accent); position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-areas: "ic main act more"; align-items: center; gap: .25em .7em; margin: 0; padding: .55em .35em .55em .6em;
+  border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--panel); transition: border-color var(--dur-1) var(--ease-out), opacity var(--dur-2) var(--ease-out); }
+.hi-item.kind-weapon, .hi-item.kind-ammo { --kind-c: var(--red); }
+.hi-item.kind-armor, .hi-item.kind-shield { --kind-c: var(--blue); }
+.hi-item.kind-magic, .hi-item.is-magic { --kind-c: var(--secret); }
+.hi-item.kind-consumable { --kind-c: var(--green); }
+@media (hover: hover) { .hi-item:hover { border-color: color-mix(in srgb, var(--kind-c) 45%, var(--border)); } }
+.hi-item.equipped { border-color: color-mix(in srgb, var(--kind-c) 55%, var(--border)); box-shadow: inset 3px 0 0 var(--kind-c); }
+.hi-item.is-out { background: transparent; border-style: dashed; }
+.hi-item.is-out :is(.hi-ic, .hi-main) { opacity: .55; }
+.hi-item.is-busy .hi-act { pointer-events: none; }
+.hi-item.is-busy .hi-step { opacity: .7; }
+
+.hi-ic { grid-area: ic; align-self: start; display: grid; place-items: center; width: 2.3em; height: 2.3em; border-radius: var(--r-md); color: var(--kind-c);
+  background: color-mix(in srgb, var(--kind-c) 13%, transparent); border: 1px solid color-mix(in srgb, var(--kind-c) 30%, transparent); }
+.hi-ic .ic { width: 1.25em; height: 1.25em; }
+.hi-item.is-magic .hi-ic { box-shadow: 0 0 12px color-mix(in srgb, var(--kind-c) 32%, transparent); }
+
+.hi-main { grid-area: main; min-width: 0; }
+.hi-name { display: flex; flex-wrap: wrap; align-items: center; gap: .2em .45em; font-family: var(--font-ui); line-height: 1.3; }
+.hi-term { font-weight: 600; color: var(--text); overflow-wrap: anywhere; text-align: left; }
+.hi-x { color: var(--accent2); font-weight: 700; font-variant-numeric: tabular-nums; }
+.hi-tag { display: inline-flex; align-items: center; gap: .25em; padding: .05em .55em; border: 1px solid var(--border); border-radius: var(--r-pill);
+  font: var(--fs-2xs) var(--font-ui); letter-spacing: .02em; color: var(--muted); white-space: nowrap; }
+.hi-tag .ic { width: 1em; height: 1em; }
+.hi-tag:is(.on, .att, .lit) { color: var(--text); border-color: color-mix(in srgb, var(--kind-c) 50%, var(--border)); background: color-mix(in srgb, var(--kind-c) 14%, transparent); }
+.hi-tag.lit { --kind-c: var(--accent); }
+.hi-tag.lit .ic { color: var(--accent2); }
+.hi-tag.unid { border-style: dashed; }
+.hi-sub { margin-top: .1em; font: var(--fs-sm) var(--font-ui); color: var(--muted); overflow-wrap: anywhere; }
+.hi-sub b { color: var(--accent2); font-variant-numeric: tabular-nums; }
+.hi-dim { opacity: .8; }
+
+/* заряды: бусины — сколько осталось из скольких, рядом — когда восстанавливаются */
+.hi-charges { display: flex; flex-wrap: wrap; align-items: center; gap: .25em .55em; margin-top: .35em; font: var(--fs-xs) var(--font-ui); color: var(--muted); }
+.hi-pips { display: inline-flex; flex-wrap: wrap; gap: .22em; }
+.hi-pips i { width: .62em; height: .62em; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--kind-c) 65%, var(--border)); background: transparent;
+  transition: background var(--dur-2) var(--ease-out), box-shadow var(--dur-2) var(--ease-out); }
+.hi-pips i.on { background: var(--kind-c); box-shadow: 0 0 6px color-mix(in srgb, var(--kind-c) 50%, transparent); }
+.hi-ch-t { font-variant-numeric: tabular-nums; }
+
+/* ---------- действия: свет, надеть/снять, счётчики ---------- */
+.hi-act { grid-area: act; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .35em; margin: 0; }
+.hi-act .btn-small { padding: .3em .7em; }
+.hi-act .ic { width: 1em; height: 1em; }
+.hi-light.is-on { color: var(--accent2); border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
+.hi-step { display: inline-flex; align-items: center; border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border)); border-radius: var(--r-pill);
+  background: var(--bg2); transition: opacity var(--dur-2); }
+.hi-step.is-charge { border-color: color-mix(in srgb, var(--kind-c) 50%, var(--border)); }
+.hi-sb { display: grid; place-items: center; width: 1.85rem; height: 1.85rem; margin: 0; padding: 0; border: 0; border-radius: 50%; background: none;
+  color: var(--accent2); font: 600 var(--fs-md) var(--font-ui); line-height: 1; cursor: pointer; touch-action: manipulation; }
+.hi-step.is-charge .hi-sb { color: var(--kind-c); }
+.hi-sb:disabled { opacity: .3; cursor: default; }
+@media (hover: hover) { .hi-sb:not(:disabled):hover { background: color-mix(in srgb, var(--accent) 15%, transparent); } }
+.hi-sb:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: -2px; }
+.hi-n { min-width: 1.6em; text-align: center; font: 700 var(--fs-sm) var(--font-ui); font-variant-numeric: tabular-nums; color: var(--text); }
+
+/* «⋯»: правка, настройка, опознание, в общую добычу, удалить */
+.hi-more { grid-area: more; }
+.hi-more > summary.hi-more-btn { display: grid; place-items: center; width: 1.85rem; height: 1.85rem; padding: 0; border: 0; border-radius: var(--r-md);
+  color: var(--muted); font-size: var(--fs-lg); line-height: 1; }
+.hi-more[open] > summary.hi-more-btn { color: var(--text); background: var(--bg2); }
+@media (hover: hover) { .hi-more > summary.hi-more-btn:hover { color: var(--text); background: var(--bg2); } }
+.hi-menu { min-width: 15.5rem; padding: .35em 0; }
+.hi-menu .linkbtn { display: flex; align-items: center; gap: .55em; }
+.hi-menu .linkbtn .ic { width: 1em; height: 1em; color: var(--muted); }
+.hi-menu .linkbtn:disabled { opacity: .5; cursor: not-allowed; }
+.hi-menu .hi-pop-h { margin: .55em 1em .2em; }
+.hi-dep { display: flex; flex-wrap: wrap; align-items: center; gap: .4em; margin: .3em 0; padding: .45em 1em; border-block: 1px solid var(--border); }
+.hi-dep-t { display: inline-flex; align-items: center; gap: .55em; flex: 1 1 auto; font-family: var(--font-ui); }
+.hi-dep-t .ic { width: 1em; height: 1em; color: var(--muted); }
+.hi-dep input[type=number] { width: 4.2em; padding: .25em .4em; }
+.hi-menu .hi-del, .hi-menu .hi-del .ic { color: var(--red); }
+
+/* пусто */
+.hi-empty { display: flex; align-items: center; gap: .8em; margin-top: .55em; padding: .8em .9em; border: 1px dashed var(--border); border-radius: var(--r-lg); color: var(--muted); font-family: var(--font-ui); }
+.hi-empty p { margin: 0; }
+.hi-empty b { color: var(--text); }
+.hi-empty-ic { display: grid; place-items: center; flex: none; width: 2.4em; height: 2.4em; border-radius: 50%; background: var(--panel); color: var(--accent2); }
+
+/* карточка предмета (glossary.js): описание с переносами строк */
+.gl-pop .hi-pop-notes { white-space: pre-line; }
+
+/* ---------- телефон: счётчики под названием, «⋯» справа сверху ---------- */
+@media (max-width: 600px) {
+  .hi-item { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "ic main more" "ic act act"; }
+  .hi-act { justify-content: flex-start; }
+  .hi-more { align-self: start; }
+  .hi-act:not(:has(> :not(input))) { display: none; }      /* без кнопок — без пустой строки */
+  .hi-bar-end { margin-left: 0; width: 100%; }
+  .hi-bar-end > * { flex: 1 1 0; justify-content: center; }
+}
+@media (pointer: coarse) {
+  .hi-sb, .hi-more > summary.hi-more-btn { width: var(--touch); height: var(--touch); }
+  .hi-coins-ed { width: 2.2em; height: 2.2em; }
+}
+
+/* компактный вид героя: только то, что тратится в бою */
+.hero.compact .hero-inv:not(:has(.hi-use)) { display: none; }
+.hero.compact .hero-inv :is(.hi-bar, .hi-group:not(.hi-use), .hi-sub, .hi-charges .hi-ch-t) { display: none; }
+.hero.compact .hero-inv .hi-h { margin-top: .4em; }
+
+/* отклик: нажатая кнопка чуть сжимается, число — один короткий пульс; при «уменьшении движения» — без движения */
+@media (prefers-reduced-motion: no-preference) {
+  .hi-sb { transition: transform var(--dur-1) var(--ease-out), background var(--dur-1); }
+  .hi-sb:active:not(:disabled) { transform: scale(.88); }
+  .hi-n.hi-bump { animation: hi-bump .22s var(--ease-out); }
+  @keyframes hi-bump { 40% { transform: scale(1.22); color: var(--accent2); } }
+  .hi-item.is-busy .hi-step { animation: hi-wait 1s ease-in-out infinite alternate .25s; }
+  @keyframes hi-wait { to { opacity: .45; } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-inv > summary::after, .hi-item, .hi-pips i, .hi-step { transition: none; }
+}

@@ -1,0 +1,270 @@
+<div class="ap-page appearance-panel">
+<header class="ap-head">
+  <div>
+    <h1>Оформление</h1>
+    <p class="muted">Всё сразу применяется ко всему сайту{% if not current_user %} и запоминается на этом устройстве{% endif %}. Четыре стиля, их тёмная и светлая темы, своя тема и размер текста есть и в быстром меню {{ icon('u-palette') }}.</p>
+  </div>
+  {% if ap_full and is_admin %}<a class="btn btn-ghost" href="{{ url_for('animation_lab') }}">{{ icon('u-magic') }} Лаборатория анимаций</a>{% endif %}
+</header>
+{% if ap_full %}
+<nav class="ap-jump" aria-label="Разделы оформления">
+  <a href="#ap-styles">Стиль</a><a href="#ap-themes">Темы</a><a href="#ap-fonts">Шрифты</a><a href="#ap-size">Размер текста</a><a href="#ap-motion">Движение</a><a href="#ap-livebg">Живой фон</a>{% if current_user %}<a href="#ap-signals">Сигналы</a>{% endif %}<a href="#ap-parts">Трекер и бой</a>
+</nav>
+{% endif %}
+
+{# стили слева, справа — окошки-образцы выбранного стиля (static/appearance-show.css); остальные разделы — ниже #}
+<section id="ap-styles" class="ap-styles" aria-labelledby="ap-styles-title">
+  <div class="ap-styles-pick">
+  <h2 id="ap-styles-title">Стиль</h2>
+  <p class="muted">Стиль меняет вид всего сайта: шрифты, углы, рамки, тени и подписи. У каждого стиля свои темы и шрифты, а возможности сайта во всех стилях одинаковы.</p>
+  <div class="style-catalog" role="group" aria-label="Стиль">
+    {% for st in ui_styles %}{% set T = st.themes[0] %}
+    <button type="button" class="style-card" data-ui="style" data-value="{{ st.id }}" aria-pressed="{{ 'true' if ui.style == st.id else 'false' }}">
+      <span class="swatch" style="background: {{ T.c[0] }}"><i class="sw-panel" style="background: {{ T.c[1] }}"></i><i class="sw-text" style="background: {{ T.c[3] }}"></i><i class="sw-accent" style="background: {{ T.c[2] }}"></i></span>
+      <span class="sc-txt"><b>{{ st.name }}</b><span class="muted small">{{ st.themes|length }} {{ 'тема' if st.themes|length == 1 else ('темы' if st.themes|length < 5 else 'тем') }} · {{ st.fonts[0][1].split(' + ')[0] }}</span></span>
+    </button>
+    {% endfor %}
+  </div>
+  </div>
+  <aside class="ap-show" aria-labelledby="ap-show-t">
+    <p class="ap-show-t" id="ap-show-t">Так выглядит «{{ ui.style_meta.name }}»<span class="muted"> · {{ 'своя тема' if ui.theme == 'custom' else ui.theme_meta.name }}</span></p>
+    {# образцы — настоящие окна, карточки и поля сайта в выбранном стиле; inert: на них нельзя нажать, данные никуда не уходят #}
+    <div class="modal ap-show-modal" inert>
+      <h2>{{ icon('u-break') }} Перерыв</h2>
+      <p class="muted small">Так открываются окна сайта: перерыв, отдых, броски.</p>
+      <div class="seg" role="group" aria-label="Длительность"><button type="button" aria-pressed="false">5 мин</button><button type="button" aria-pressed="true">15 мин</button><button type="button" aria-pressed="false">30 мин</button></div>
+      <div class="ap-show-acts"><button type="button" class="btn">Начать</button><button type="button" class="btn btn-ghost">Отмена</button></div>
+    </div>
+    <article class="card ap-show-hero" inert>
+      <h3>Элара <span class="badge">Следопыт</span></h3>
+      <p class="muted small">Полуэльф · 5 уровень</p>
+      <p class="ap-show-hp"><span class="hpbar"><span style="width: 78%"></span></span> <span>28 / 36 хитов</span></p>
+      <p class="ap-show-chips"><span class="chip on">Концентрация</span> <span class="chip">Отравлен</span> <span class="theme-example-success small">в отряде</span></p>
+    </article>
+    <div class="card ap-show-form" inert>
+      <label>Заметка <input type="text" value="Дорога к башне" readonly></label>
+      <p class="small">Обычный текст и <a href="#ap-styles">ссылка</a>. <span class="theme-example-danger">Осталось 2 факела.</span> <span class="theme-example-secret">Тайная заметка.</span></p>
+    </div>
+    <a class="linkbtn small ap-show-all" href="{{ url_for('components_showcase') }}">{{ icon('u-magic') }} Витрина всех компонентов →</a>
+  </aside>
+</section>
+
+<section id="ap-themes" aria-labelledby="ap-themes-title">
+  <h2 id="ap-themes-title">Темы стиля «{{ ui.style_meta.name }}»</h2>
+  {% for scheme, label in [('dark', 'Тёмные'), ('light', 'Светлые')] if themes|selectattr('scheme', 'equalto', scheme)|list %}
+  <h3 class="ap-sub">{{ label }}</h3>
+  <div class="theme-catalog">
+    {% for t in themes if t.scheme == scheme %}
+    <button type="button" class="theme-btn" data-ui="theme" data-value="{{ t.id }}" data-bg="{{ t.c[0] }}" data-scheme="{{ t.scheme }}" aria-pressed="{{ 'true' if ui.theme == t.id else 'false' }}">
+      <span class="swatch" style="background: {{ t.c[0] }}"><i class="sw-panel" style="background: {{ t.c[1] }}"></i><i class="sw-text" style="background: {{ t.c[3] }}"></i><i class="sw-accent" style="background: {{ t.c[2] }}"></i></span>
+      <span>{{ t.name }}{% if t.note %}<br><span class="muted small">{{ t.note }}</span>{% endif %}</span>
+    </button>
+    {% endfor %}
+  </div>
+  {% endfor %}
+  <div class="card theme-custom" aria-labelledby="custom-theme-title">
+    <h3 id="custom-theme-title">Своя тема</h3>
+    <p class="muted">Возьмите тему стиля выше как основу и выберите три цвета: фон, текст и акцент. Карточки, рамки и второй акцент подберутся сами. Для каждого стиля своя тема настраивается отдельно.</p>
+    <div class="custom-theme-fields">
+      {% for key, label in [('bg', 'Фон'), ('text', 'Текст'), ('accent', 'Акцент')] %}
+      <label>{{ label }} <input type="color" data-custom-color="{{ key }}"></label>
+      {% endfor %}
+    </div>
+    <p class="small" id="custom-contrast" role="status" hidden></p>
+    <p><button class="btn btn-ghost" type="button" data-ui="theme" data-value="custom" aria-pressed="{{ 'true' if ui.theme == 'custom' else 'false' }}" {{ 'hidden' if not ui.custom }}>Применить мою палитру</button></p>
+  </div>
+</section>
+
+<section id="ap-fonts" aria-labelledby="ap-fonts-title">
+  <h2 id="ap-fonts-title">Шрифты стиля «{{ ui.style_meta.name }}»</h2>
+  <p class="muted">Набор задаёт шрифты сразу для всего: заголовков, текста, кнопок и цифр. Ниже любой из них можно поменять отдельно. Шрифты запоминаются у каждого стиля свои.</p>
+  <div class="font-cards" role="group" aria-label="Набор шрифтов">
+    {% for k, name in ui.style_fonts %}{% set fc = ui.style_meta.font_css.get(k, {}) %}
+    <button type="button" class="font-card" data-ui="font" data-value="{{ k }}" aria-pressed="{{ 'true' if ui.font == k else 'false' }}">
+      <b{% if fc.head %} style="font-family: {{ fc.head }}"{% endif %}>Отряд героев</b>
+      <span class="fc-text"{% if fc.body or fc.ui %} style="font-family: {{ fc.body or fc.ui }}"{% endif %}>Тёплый свет, запах эля и скрип половиц.</span>
+      <span class="fc-row"><i class="fc-btn"{% if fc.ui %} style="font-family: {{ fc.ui }}"{% endif %}>Начать</i><i class="fc-num"{% if fc.num or fc.ui %} style="font-family: {{ fc.num or fc.ui }}"{% endif %}>28 / 36</i></span>
+      <span class="fc-name">{{ name }}</span>
+    </button>
+    {% endfor %}
+  </div>
+
+  {% set roles = ui.font_roles %}
+  {% set set_fams = ui.style_meta.set_families.get(ui.font, {}) %}
+  {% set own_ids = ui.style_meta.families_own|map(attribute='id')|list %}
+  {% macro fam_btn(f, own) %}
+  <button type="button" class="fam-btn" data-font-family="{{ f.id }}" data-name="{{ f.name }}" data-css="{{ f.css }}"{% if f.file and not own %} data-href="{{ asset('fonts/fam-' ~ f.id ~ '.css') }}"{% endif %} aria-pressed="{{ 'true' if roles.get('head') == f.id else 'false' }}"><b style="font-family: {{ f.css }}">Отряд героев 128</b><span>{{ f.name }}</span></button>
+  {% endmacro %}
+  <details class="font-roles" data-font-roles data-sets='{{ ui.style_meta.set_families|tojson }}'{{ ' open' if roles }}>
+    <summary>Настроить по отдельности <span class="badge" data-font-roles-count {{ '' if roles else 'hidden' }}>изменено: {{ roles|length }}</span></summary>
+    <p class="muted small">Выберите, что менять, а потом шрифт. Сначала идут шрифты этого стиля, ниже — все остальные.</p>
+    <div class="fr-tabs" role="group" aria-label="Что менять">
+      {% for r, label in font_roles_list %}{% set cur = roles.get(r) %}
+      <button type="button" data-font-role="{{ r }}" aria-pressed="{{ 'true' if loop.first else 'false' }}"{% if cur %} class="is-changed"{% endif %}><span>{{ label }}</span><b data-role-current>{{ font_family_by_id[cur].name if cur else (font_family_by_id[set_fams[r]].name if set_fams.get(r) else 'как в стиле') }}</b></button>
+      {% endfor %}
+    </div>
+    <div class="fs-preview">
+      <span class="muted small">Так это выглядит</span>
+      <h3>Таверна «Пьяный якорь»</h3>
+      <p>Тёплый свет, запах эля и скрип половиц. Бром кивает на дальний стол: там вас уже ждут.</p>
+      <div class="fs-acts"><button type="button" class="btn">Начать сессию</button><button type="button" class="btn btn-ghost">Отдых</button><span class="badge">Концентрация</span><span class="muted small">обновлено сегодня</span></div>
+      <p class="fs-num">Хиты 28 / 36 · КД 15 · Инициатива +3 · 1 250 зм</p>
+    </div>
+    <div class="fam-pick" role="group" aria-label="Шрифт">
+      <button type="button" class="fam-btn fam-reset" data-font-family="" aria-pressed="{{ 'false' if roles.get('head') else 'true' }}"><b>Как в наборе</b><span>шрифт выбранного набора</span></button>
+      <h3 class="ap-sub">Шрифты стиля «{{ ui.style_meta.name }}»</h3>
+      <div class="fam-grid">{% for f in ui.style_meta.families_own %}{{ fam_btn(f, true) }}{% endfor %}</div>
+      {% set other_used = roles.values()|reject('in', own_ids)|list %}
+      <details class="fam-other" data-font-all="{{ asset('fonts/all.css') }}"{{ ' open' if other_used }}>
+        <summary>Другие шрифты</summary>
+        {% for label, fams in ui.style_meta.family_groups %}
+        <h3 class="ap-sub">{{ label }}</h3>
+        <div class="fam-grid">{% for f in fams %}{{ fam_btn(f, false) }}{% endfor %}</div>
+        {% endfor %}
+      </details>
+    </div>
+    <p><button type="button" class="btn btn-ghost btn-small" data-font-roles-reset {{ '' if roles else 'hidden' }}>Вернуть шрифты набора</button></p>
+  </details>
+</section>
+
+<div class="ap-grid">
+  <section id="ap-size" class="card ap-card" aria-labelledby="ap-size-title">
+    <h2 id="ap-size-title">Размер текста</h2>
+    <div class="seg" role="group" aria-label="Размер текста">
+      {% for k, name, factor in text_scales %}
+      <button type="button" data-ui="scale" data-value="{{ k }}" title="{{ name }}" aria-pressed="{{ 'true' if ui.scale == k else 'false' }}" style="font-size: calc(.95rem * {{ factor }})">А<span class="scale-pct" aria-hidden="true">{{ (factor|float * 100)|round|int }}%</span><span class="offscreen"> {{ name }}</span></button>
+      {% endfor %}
+    </div>
+  </section>
+  {% if ap_full %}
+  <section id="ap-motion" class="card ap-card" aria-labelledby="ap-motion-title">
+    <h2 id="ap-motion-title">Движение</h2>
+    <div class="ap-title">Как меняется тема</div>
+    <div class="seg" role="group" aria-label="Анимация смены темы">
+      <button type="button" data-themefx="circle" aria-pressed="true">Круг</button>
+      <button type="button" data-themefx="curtain" aria-pressed="false">Шторка</button>
+      <button type="button" data-themefx="wipe" aria-pressed="false">Волна</button>
+      <button type="button" data-themefx="iris" aria-pressed="false">Из центра</button>
+    </div>
+    <p class="ap-note">Смена темы запоминается на этом устройстве. Живой фон настраивается в разделе ниже.</p>
+  </section>
+  {% endif %}
+  {% if ap_full and current_user %}
+  <section id="ap-signals" class="card ap-card" aria-labelledby="ap-signals-title">
+    <h2 id="ap-signals-title">Сигналы на этом устройстве</h2>
+    <div class="seg sig-seg" role="group" aria-label="Сигналы">
+      <button type="button" data-sig="sound" aria-pressed="true" title="Короткая мелодия на «Ваш ход!», начало боя и броски">{{ icon('u-bell') }} Звук</button>
+      {% if is_admin %}<button type="button" data-sig="tvonly" aria-pressed="false" title="Здесь звук отключён, он играет только на телевизоре. Вибрация и окна остаются.">📺 Звук только на ТВ</button>{% endif %}
+      <button type="button" data-sig="vibrate" aria-pressed="true" title="Вибрация телефона (на iPhone браузер её не поддерживает)">{{ icon('u-phone') }} Вибрация</button>
+      <button type="button" data-sig="wake" aria-pressed="false" title="Экран не гаснет на вкладке «Отряд». Работает только при защищённом подключении (HTTPS).">Не гасить экран</button>
+    </div>
+    <label class="sig-vol">Громкость <input type="range" min="0" max="100" step="5" value="70" data-sig-volume aria-label="Громкость звуков на этом устройстве"> <output>70%</output></label>
+    <button type="button" class="linkbtn small sig-test" data-sig-test>▶ Проверить сигнал «Ваш ход!»</button>
+    <div class="push-box">
+      <label class="switch sw-line"><input type="checkbox" data-push-toggle><span class="slider"></span> Уведомление «Ваш ход!», даже когда вкладка закрыта или экран погас</label>
+      <p class="muted small" data-push-status></p>
+      <button type="button" class="linkbtn small" data-push-test hidden>{{ icon('u-bell') }} Прислать пробное уведомление</button>
+    </div>
+  </section>
+  {% endif %}
+</div>
+
+{% if ap_full %}
+<section id="ap-livebg" class="card ap-card" aria-labelledby="ap-livebg-title">
+  <h2 id="ap-livebg-title">Живой фон</h2>
+  <p class="muted">Тихая анимация позади страниц в цветах темы. Откликается на мышь, касания и прокрутку, а к центру экрана приглушается, чтобы не мешать читать. При «уменьшении движения» фон стоит на месте.</p>
+  <div class="lb-picker" role="group" aria-label="Живой фон">
+    {% for bg_id, bg_name, bg_hint in [
+      ('off', 'Нет', 'Без живого фона'),
+      ('dots', 'Точки', 'Сетка точек; от касания расходится кольцо'),
+      ('aurora', 'Аврора', 'Ленты северного сияния; от касания вспыхивают'),
+      ('light', 'Свет', 'Пятно света плывёт за указателем'),
+      ('flux', 'Силовые линии', 'Линии в магнитной жидкости; указатель проявляет и закручивает их'),
+      ('halftone', 'Полутон', 'Точки на колышущемся шёлке; свет идёт за указателем'),
+      ('slats', 'Чешуя', 'Море крошечных пластинок, на гребнях вспыхивают блики'),
+      ('shards', 'Осколки', 'Ленты стеклянных осколков, грани ловят свет'),
+      ('fibers', 'Волокна', 'Ленты тонких светящихся волокон, перед указателем распушаются'),
+      ('satin', 'Атлас', 'Атласные волны у дымки горизонта; от касания вздымаются'),
+      ('tunnel', 'Тоннель', 'Кометы света уходят в глубину; касание даёт рывок'),
+      ('molten', 'Расплав', 'Раскалённые жилы; под указателем ярче, от касания вспыхивают'),
+      ('scanner', 'Сканер', 'Муар и проходящий луч; под указателем появляется линза'),
+      ('ferro', 'Ферро­жидкость', 'Глянцевые шипы магнитной жидкости; указатель поднимает корону'),
+      ('lightfall', 'Светопад', 'Полосы света падают вниз; если удерживать палец, растягиваются'),
+      ('snow', 'Снег', 'Пиксельный снег; рука и палец разметают снежинки'),
+      ('ether', 'Эфир', 'Светящаяся жидкость; пальцем или мышью её можно закрутить'),
+      ('galaxy', 'Галактика', 'Медленный полёт сквозь звёзды; касание даёт прыжок'),
+      ('threads', 'Нити', 'Пучок нитей расступается перед указателем'),
+      ('particles', 'Частицы', 'Облако огоньков с линиями-созвездиями'),
+      ('glyphs', 'Письмена', 'Руны тихо мерцают; касание сбивает строки')
+    ] %}
+    <button type="button" class="lb-tile" data-motion-bg="{{ bg_id }}" aria-pressed="false" title="{{ bg_hint }}">
+      {% if bg_id == 'off' %}<span class="lb-prev lb-none" aria-hidden="true"></span>{% else %}<canvas class="lb-prev" data-lb-thumb="{{ bg_id }}" aria-hidden="true"></canvas>{% endif %}
+      <span class="lb-name">{{ bg_name }}</span>
+    </button>
+    {% endfor %}
+  </div>
+  {# ползунки выбранного фона: рисует static/livebg.js по описанию из livebg-more.js; у «Нет» и встроенных фонов их нет #}
+  <div class="lb-opts" data-lb-opts hidden></div>
+  <div class="ap-title">Сила фона</div>
+  <div class="seg lb-level" role="group" aria-label="Сила живого фона">
+    <button type="button" data-motion-bg-k="quiet" aria-pressed="false">Тише</button>
+    <button type="button" data-motion-bg-k="normal" aria-pressed="true">Обычно</button>
+    <button type="button" data-motion-bg-k="vivid" aria-pressed="false">Заметнее</button>
+  </div>
+  <p class="ap-note">Фон, его сила и настройки каждого фона запоминаются на этом устройстве. Если планшет или телефон греется, выберите «Точки», «Снег» или «Нити»: они самые лёгкие.</p>
+</section>
+{% endif %}
+
+<p id="appearance-status" class="muted small" role="status"></p>
+
+{% if ap_full %}
+{% from "_hero_parts.html" import hp_meter, insp_art, slot_art, hd_view, death_view, conc_view, turn_art, res_row, exh_view, hp_hidden, ini_art, HP_KINDS, INSP_KINDS, SLOT_KINDS, HD_KINDS, DEATH_KINDS, CONC_KINDS, TURN_KINDS, COND_KINDS, RES_KINDS, EXH_KINDS, HIDE_KINDS, INI_KINDS %}
+{% from "_macros.html" import cond_chips, cond_view with context %}
+{# вид частей трекера героя и маркера хода: образцы — те же заготовки, что в трекере и таблице боя, только без кнопок (кнопка в кнопке ломает страницу) #}
+<section id="ap-parts" class="card ap-card" aria-labelledby="ap-parts-title">
+  <h2 id="ap-parts-title">Трекер и бой</h2>
+  <p class="muted">Как выглядят хиты, вдохновение, ячейки, кости хитов, спасброски, концентрация, состояния, ресурсы и истощение в трекере героя — у вашего героя, спутников и НПС, — а в таблице боя маркер хода, инициатива и скрытые хиты врагов. Выбор только ваш, другие игроки видят своё. Красная штриховка у хитов появляется на миг после удара и показывает, сколько хитов он снял.</p>
+  <div class="ap-title" id="ap-hp-title">Хиты</div>
+  <div class="hv-pick" role="group" aria-labelledby="ap-hp-title">
+    {% for k, name, hint in HP_KINDS %}
+    <button type="button" class="hv-tile" data-ui="hpbar" data-value="{{ k }}" aria-pressed="{{ 'true' if ui.hpbar == k else 'false' }}">
+      <span class="hv-prev" aria-hidden="true"><span class="trk-hp hpv-{{ k }}" data-hp="ok" style="--p: 61; --t: 18"><span class="hp-big"><b>17</b> <span class="muted">/ 28</span></span>{{ hp_meter(k, 61, ghost=(82, 61)) }}</span></span>
+      <span class="hv-name">{{ name }}{% if loop.first %} · по умолчанию{% endif %}<small>{{ hint }}</small></span>
+    </button>
+    {% endfor %}
+  </div>
+  <div class="ap-title" id="ap-insp-title">Вдохновение</div>
+  <div class="hv-pick" role="group" aria-labelledby="ap-insp-title">
+    {% for k, name, hint in INSP_KINDS %}
+    <button type="button" class="hv-tile" data-ui="insp" data-value="{{ k }}" aria-pressed="{{ 'true' if ui.insp == k else 'false' }}">
+      <span class="hv-prev hv-insp" aria-hidden="true">{% for on in (false, true) %}<span><span class="inspo-star insp-{{ k }}{{ ' insp-art' if k != 'star' }}{{ ' on' if on }}">{{ insp_art(k, on) }}</span>{{ 'есть' if on else 'нет' }}</span>{% endfor %}</span>
+      <span class="hv-name">{{ name }}{% if loop.first %} · по умолчанию{% endif %}<small>{{ hint }}</small></span>
+    </button>
+    {% endfor %}
+  </div>
+  {% macro pick(key, title, kinds) -%}
+  <div class="ap-title" id="ap-{{ key }}-title">{{ title }}</div>
+  <div class="hv-pick" role="group" aria-labelledby="ap-{{ key }}-title">
+    {% for k, name, hint in kinds %}
+    <button type="button" class="hv-tile" data-ui="{{ key }}" data-value="{{ k }}" aria-pressed="{{ 'true' if ui[key] == k else 'false' }}">
+      <span class="hv-prev hv-{{ key }}" aria-hidden="true">{{ caller(k) }}</span>
+      <span class="hv-name">{{ name }}{% if loop.first %} · по умолчанию{% endif %}<small>{{ hint }}</small></span>
+    </button>
+    {% endfor %}
+  </div>
+  {%- endmacro %}
+  {% call(k) pick('slots', 'Ячейки заклинаний', SLOT_KINDS) %}<span class="trk-slots slv-{{ k }}"><span class="slot-level"><span class="slot-name">1 круг</span>{% for used in (false, false, false, true) %}<span class="pip slot{{ ' sv-art' if k != 'pip' }}{{ ' used' if used }}">{{ slot_art(k, 1) }}</span>{% endfor %}<span class="pip-count"><b>3</b> / 4</span></span></span>{% endcall %}
+  {% call(k) pick('hitdice', 'Кости хитов', HD_KINDS) %}<span class="trk-stat trk-hd hdv-{{ k }}"><span class="trk-label">Кости хитов <span class="muted">к6</span></span>{{ hd_view(k, {'die': 6, 'max': 3, 'used': 1}, false, '3', 'span') }}</span>{% endcall %}
+  {% call(k) pick('deathsv', 'Спасброски от смерти', DEATH_KINDS) %}<span class="death-saves dsv-{{ k }}">{{ death_view(k, {'s': 1, 'f': 2}, false, 'span') }}</span>{% endcall %}
+  {% call(k) pick('concv', 'Концентрация', CONC_KINDS) %}<span class="trk-conc cvv-{{ k }} on"><span class="trk-line">{{ conc_view(k, {'spell': 'Огненный щит', 'rounds': 8, 'of': 10}, false) }}</span></span>{% endcall %}
+  {% call(k) pick('turnmark', 'Маркер хода в бою', TURN_KINDS) %}<table class="combat-table tm-demo tm-{{ k }}"><tr class="current"><td class="turn-mark">{{ turn_art(k) }}</td><td>Торин</td></tr><tr><td class="turn-mark"></td><td>Гоблин</td></tr></table>{% endcall %}
+{% set CX = [{'id': 'poisoned', 'name': 'Отравленный', 'desc': 'Помеха на броски атаки и проверки характеристик.', 'brief': 'помеха на атаки и проверки', 'rounds': 3, 'last': false, 'until': '', 'save': '', 'incap': false},
+               {'id': 'stunned', 'name': 'Ошеломлённый', 'desc': 'Недееспособен.', 'brief': 'без действий', 'rounds': 1, 'last': true, 'until': '', 'save': '', 'incap': true}] %}
+  {% call(k) pick('cond', 'Состояния', COND_KINDS) %}<span class="trk-cond">{% if k == 'chip' %}<span class="cond-list">{{ cond_chips(CX) }}</span>{% else %}{{ cond_view(CX, k) }}{% endif %}</span>{% endcall %}
+  {% call(k) pick('res', 'Ресурсы', RES_KINDS) %}<span class="trk-res rsv-{{ k }}"><span class="resources">{{ res_row(k, {'name': 'Зелье лечения', 'cur': 2, 'max': 3, 'idx': 0, 'reset': 'none', 'reset_label': 'вручную'}, false, 'Зелье лечения', 'span') }}</span></span>{% endcall %}
+  {% call(k) pick('exh', 'Истощение', EXH_KINDS) %}<span class="trk-cond">{{ exh_view(k, 2, ['Помеха на проверки характеристик', 'Скорость уменьшена вдвое'], 'Скорость уменьшена вдвое') }}</span>{% endcall %}
+  {% call(k) pick('hphide', 'Скрытые хиты врагов в бою', HIDE_KINDS) %}<span class="hv-cbrow"><span class="hv-cbname">Гоблин</span><span class="cb-hp">{{ hp_hidden(k) }}</span></span>{% endcall %}
+  {% call(k) pick('ini', 'Инициатива в бою', INI_KINDS) %}<span class="hv-inis"><span>{{ ini_art(k, 17, true) }}<small>ходит</small></span><span>{{ ini_art(k, 14) }}</span><span>{{ ini_art(k, 6) }}</span></span>{% endcall %}
+</section>
+{% endif %}
+</div>

@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}{{ rec_title ~ ' — ' if rec_title }}{{ meta.title }} · Справочник{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('reference.css') }}">{% endblock %}
+{% block mainclass %}container ref-page{% endblock %}
+{% block content %}
+{# Справочник-каталог (turntables/reference.py): слева список с поиском и фильтрами, справа запись; static/reference.js #}
+<div class="ref-head">
+  <h1><a class="ref-home" href="{{ url_for('ref_home') }}">Справочник</a> <span class="ref-sep" aria-hidden="true">/</span> {{ meta.title }}</h1>
+  <nav class="ref-secnav" aria-label="Разделы справочника">
+    {% for s in sections %}<a class="chip{{ ' active' if s.id == sec }}" href="{{ url_for('ref_section', sec=s.id) }}"{% if s.id == sec %} aria-current="page"{% endif %}>{{ s.title }}</a>{% endfor %}
+    {% if is_admin %}<a class="chip" href="{{ url_for('bestiary_list') }}">Бестиарий</a>{% endif %}
+  </nav>
+</div>
+
+<div class="ref-layout{{ ' has-rec' if rec }}" data-ref data-sec="{{ sec }}" data-base="{{ url_for('ref_section', sec=sec) }}"
+     data-word="{{ meta.word|join('|') }}">
+  <aside class="ref-list-col" aria-label="Список: {{ meta.title|lower }}">
+    <form class="ref-filter" role="search" data-ref-form onsubmit="return false">
+      <label class="wk-search ref-q">{{ icon('u-search') }}<input type="search" name="q" value="{{ request.args.get('q', '') }}"
+        placeholder="Название (рус. или англ.)" aria-label="Поиск: {{ meta.title|lower }}" autocomplete="off" data-ref-q></label>
+      <div class="ref-frow">
+        {% if groups %}<button type="button" class="btn btn-small btn-ghost ref-fbtn" aria-expanded="false" aria-controls="ref-fpanel" data-ref-fbtn>
+          {{ icon('u-layers') }} Фильтр <span class="ref-fn" data-ref-fn hidden></span></button>{% endif %}
+        <span class="ref-count" aria-live="polite"><b data-ref-n>{{ items|length }}</b> <span data-ref-w>{{ word(items|length, meta.word) }}</span></span>
+      </div>
+      <div class="ref-active" data-ref-active hidden></div>
+      {% if groups or n_off %}
+      <div class="ref-fpanel" id="ref-fpanel" data-ref-panel hidden>
+        {% if n_off %}
+        <label class="ref-only"><input type="checkbox" data-ref-only> <span>Только разрешённое в кампании{% if camp %} «{{ camp.name }}»{% endif %}
+          <small class="muted">скрыть {{ n_off }} {{ word(n_off, meta.word) }}, выключенных Мастером</small></span></label>
+        {% endif %}
+        {% for g in groups %}
+        <fieldset class="ref-fg">
+          <legend>{{ g.title }}</legend>
+          <div class="chips">{% for v, l in g.opts %}<label class="chip"><input type="checkbox" value="{{ g.key }}:{{ v }}" data-label="{{ l ~ ' круг' if g.key == 'lvl' and v != '0' else l }}"{% if g.key == 'lvl' and v != '0' %} aria-label="{{ v }} круг"{% endif %}>{{ l }}</label>{% endfor %}</div>
+        </fieldset>
+        {% endfor %}
+        <p class="ref-fpanel-foot"><button type="button" class="btn btn-small btn-ghost" data-ref-reset>Сбросить</button>
+          <button type="button" class="btn btn-small" data-ref-fclose>Готово</button></p>
+      </div>
+      {% endif %}
+    </form>
+    <ul class="ref-list" role="list" data-ref-list>
+      {%- for it in items %}
+      {%- if it.grp and (loop.first or it.grp != items[loop.index0 - 1].grp) %}
+      <li class="ref-grp" data-ref-grp>{{ it.grp }}</li>
+      {%- endif %}
+      <li class="ref-li" data-n="{{ it.n }}" data-f="{{ it.f }}"{% if it.off %} data-off{% endif %}>
+        <a href="{{ url_for('ref_section', sec=sec, rid=it.id) }}" data-id="{{ it.id }}"{% if it.id == rid %} aria-current="true"{% endif %}>
+          <span class="ref-li-main"><span class="ref-li-name"><b>{{ it.name }}</b>{% if it.en %} <span class="ref-en">{{ it.en }}</span>{% endif %}</span>
+            {%- if it.sub %}<small>{{ it.sub }}</small>{% endif %}
+            {%- if it.off %}<small class="ref-off-tag">выключено в кампании</small>{% endif %}</span>
+          {%- if it.cols %}<span class="ref-li-cols">{% for c in it.cols %}<span>{{ c }}</span>{% endfor %}</span>{% endif %}
+        </a>
+      </li>
+      {%- endfor %}
+    </ul>
+    <div class="ref-empty" data-ref-empty hidden>
+      <p><b>Ничего не нашлось.</b><br><span class="muted">Попробуйте другое название или снимите часть фильтров.</span></p>
+      <button type="button" class="btn btn-small btn-ghost" data-ref-reset>Сбросить фильтры</button>
+    </div>
+  </aside>
+  <section class="ref-rec-col" data-ref-rec tabindex="-1" aria-label="Запись">
+    {% if rec %}{% include "_ref_record.html" %}{% else %}
+    <div class="ref-placeholder">
+      <span class="ref-placeholder-ic" aria-hidden="true">{{ icon(meta.icon) }}</span>
+      <p>Выберите запись в списке{% if groups %}. Сузить его помогут поиск и «Фильтр»{% endif %}.</p>
+    </div>
+    {% endif %}
+  </section>
+</div>
+<script src="{{ asset('reference.js') }}" defer></script>
+{% endblock %}

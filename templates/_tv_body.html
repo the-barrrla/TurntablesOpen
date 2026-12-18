@@ -1,0 +1,212 @@
+{# Содержимое экрана телевизора (режим наблюдателя). Только то, что известно всем игрокам сразу.
+   Перерисовывается целиком при каждом изменении в кампании (static/tv.js). #}
+{% from "_macros.html" import avatar, npc_avatar, fx_attrs with context %}
+{% macro chips(conds, exhaustion=0, conc=None) -%}
+{% if conds or exhaustion or conc %}<div class="tv-chips">
+  {% for x in conds %}<span class="cond-chip{{ ' incap' if x.incap }}{{ ' last' if x.last }}">{{ icon('c-' ~ x.id) }} {{ x.name }}{% if x.rounds %} <small>{{ 'последний раунд' if x.last else x.rounds ~ ' р.' }}</small>{% endif %}</span>{% endfor %}
+  {% if exhaustion %}<span class="cond-chip">{{ icon('u-exhaustion') }} Истощение {{ exhaustion }}</span>{% endif %}
+  {% if conc %}<span class="conc-chip">{{ icon('u-concentration') }} {{ conc.spell }}{% if conc.rounds %} <small>{{ conc.rounds }} р.</small>{% endif %}</span>{% endif %}
+</div>{% endif %}
+{%- endmacro %}
+{% macro hpbar(x) -%}
+{% if x.hp is not none and x.hp_max %}
+<div class="tv-hp"><span class="hpbar"><span style="width: {{ x.pct }}%" class="{{ 'low' if x.pct <= 30 else ('mid' if x.pct <= 60) }}"></span></span>
+  <b>{{ x.hp }}</b><span class="muted">/{{ x.hp_max }}</span>{% if x.temp %} <span class="temp-hp">+{{ x.temp }}</span>{% endif %}</div>
+{% else %}<div class="tv-hp unknown">{{ icon('u-lock') }} хиты неизвестны</div>{% endif %}
+{%- endmacro %}
+
+<header class="tv-top">
+  <span class="tv-where">{% if c %}{{ campaign_title(c) }}{% else %}{{ world_name }}{% endif %}{% if ses %} <span class="tv-where-icon">{{ icon('u-combat') }}</span> Сессия {{ ses.number }}{{ ': ' ~ ses.title if ses.title }}{% endif %}</span>
+  <time class="tv-clock"></time>
+</header>
+{% if not c %}
+<div class="tv-empty"><p>{{ icon('u-shield') }} Кампаний пока нет.</p></div>
+
+{% elif page == 'party' %}
+<div class="tv-grid{{ ' has-combat' if combat }}{{ ' has-scene' if scene }}">
+  {# ---------- герои ---------- #}
+  <section class="tv-col tv-heroes" aria-label="Отряд">
+    {% for h in heroes %}
+    <article class="tv-hero status-{{ h.status }}{{ ' down' if h.down }}{{ ' turn' if combat and combat.acting and combat.acting|selectattr('char_id', 'equalto', h.id)|list }}"
+             {{ fx_attrs('tv-pc-' ~ h.id, h.name, h.hp, h.hp_max, h.temp, h.conditions, h.conc, false, false, h.death, h.status, h.level, false, h.exhaustion, h.roll, h.hit) }}>
+      <span class="tv-av-wrap">{% if h.form %}<span class="tv-avatar tv-beast" role="img" aria-label="Силуэт: {{ h.form|lower }}"><span class="tv-beast-g">{{ h.form_glyph }}</span></span>{% else %}{{ avatar(h, 'tv-avatar') }}{% endif %}
+        {%- if h.form_end %}{% with age = h.form_end_age, word = false %}{% include "_shape_fx.html" %}{% endwith %}{% endif %}{% if h.dodge %}<span class="tv-dodge" title="Уклоняется">{{ icon('u-shield') }}</span>{% endif %}</span>
+      <div class="tv-hero-body">
+        <div class="tv-hero-name">{{ h.name }}{% if h.status != 'alive' %} <span class="status-badge status-{{ h.status }}">{{ h.status_name }}</span>{% endif %}</div>
+        <div class="tv-hero-sub muted">{{ [h.race_name, ((h.class_name ~ ' ') if h.class_name else '') ~ h.level ~ ' ур.']|select|join(' · ') }}</div>
+        {% if h.form %}<div class="tv-hero-shape">{{ icon('u-leaf') }} {{ h.name }} в облике: {{ h.form|lower }}</div>{% endif %}
+        {{ hpbar(h) }}
+        {% if h.down %}<div class="tv-down">{{ icon('u-skull') }} Без сознания{% if h.death %} · ✓{{ h.death.s }} ✗{{ h.death.f }}{% endif %}</div>{% endif %}
+        {{ chips(h.conditions, h.exhaustion, h.conc) }}
+      </div>
+    </article>
+    {% else %}<p class="tv-muted">{{ icon('u-shield') }} В отряде пока никого.</p>{% endfor %}
+    {% for n in companions %}
+    <article class="tv-hero companion" {{ fx_attrs('tv-npc-' ~ n.id, n.name, n.hp, n.hp_max, n.temp, n.conditions, n.conc, false, false, none, '', '', false, n.exhaustion, n.roll, n.hit) }}>
+      <span class="tv-av-wrap">{{ npc_avatar(n, 'tv-avatar') }}{% if n.dodge %}<span class="tv-dodge" title="Уклоняется">{{ icon('u-shield') }}</span>{% endif %}</span>
+      <div class="tv-hero-body">
+        <div class="tv-hero-name">{{ n.name }}</div>
+        <div class="tv-hero-sub muted">НПС-спутник</div>
+        {{ hpbar(n) }}
+        {{ chips(n.conditions, n.exhaustion, n.conc) }}
+      </div>
+    </article>
+    {% endfor %}
+  </section>
+
+  {# ---------- центр: бой или сцена ---------- #}
+  <section class="tv-col tv-center">
+    {% with tv_mode = true %}{% include "_party_chase.html" %}{% endwith %}
+    {% if combat %}
+    <div class="tv-combat">
+      <header class="tv-combat-head">
+        <h2>{{ icon('u-combat') }} Бой</h2>
+        <span class="tv-pill">Раунд <b>{{ combat.round }}</b></span>
+        <span class="tv-pill">в игре <b>{{ combat.game_time }}</b></span>
+      </header>
+      {% if combat.waiting %}<p class="tv-wait">{{ icon('u-dice') }} Бросаем инициативу: {{ combat.waiting|join(', ') }}</p>{% endif %}
+      <ol class="tv-order">
+        {% for r in combat.rows %}
+        <li class="tv-cb-row kind-{{ r.kind }}{{ ' current' if r.current and r.initiative is not none and not r.fallen }}{{ ' fallen' if r.fallen and not r.final }}{{ ' dying' if r.final }}" data-cb="{{ r.id }}"{% if r.final %} data-fx-final="{{ r.final }}"{% endif %}
+            {{ fx_attrs('tv-cb-' ~ r.id, r.name, r.hp, r.hp_max, r.temp, r.conds, r.conc, false, false, r.death, '', '', false, r.exhaustion, r.roll, r.hit) }}>
+          <span class="tv-ini">{{ r.initiative if r.initiative is not none else '—' }}</span>
+          <span class="tv-mini-wrap">{% if r.portrait %}<img class="tv-mini" src="{{ url_for('portrait_file', name=r.portrait) }}" alt="">{% else %}<span class="tv-mini letter">{{ (r.name or '?')[:1]|upper }}</span>{% endif %}{% if r.dodge %}<span class="tv-dodge" title="Уклоняется">{{ icon('u-shield') }}</span>{% endif %}</span>
+          <div class="tv-cb-main">
+            <div class="tv-cb-name">{{ r.name }}{% if r.kind != 'pc' %} <span class="kind-tag">{{ 'НПС' if r.kind == 'npc' else 'враг' }}</span>{% endif %}{% if r.ac_pub %} <span class="ac-tag" title="Класс доспеха">{{ icon('u-shield') }} {{ r.ac_pub }}</span>{% endif %}</div>
+            {{ chips(r.conds, r.exhaustion, r.conc) }}
+            {% if r.death %}<div class="tv-down">{{ icon('u-skull') }} спасброски: ✓{{ r.death.s }} ✗{{ r.death.f }}</div>{% endif %}
+          </div>
+          <div class="tv-cb-hp">{% if r.fallen %}<span class="fallen-skull">{{ icon('u-skull') }}</span>{% elif r.hp_visible and r.hp is not none and r.hp_max %}
+            {% set pct = [[(r.hp / r.hp_max * 100)|round|int, 0]|max, 100]|min %}
+            <span class="hpbar"><span style="width: {{ pct }}%" class="{{ 'low' if pct <= 30 else ('mid' if pct <= 60) }}"></span></span>
+            <b>{{ r.hp }}</b><span class="muted">/{{ r.hp_max }}</span>{% if r.temp %} <span class="temp-hp">+{{ r.temp }}</span>{% endif %}
+          {% elif r.hp_visible %}—
+          {% elif r.hp_pct is not none %}<span class="hpbar"><span style="width: {{ r.hp_pct }}%" class="{{ 'low' if r.hp_pct <= 30 else ('mid' if r.hp_pct <= 60) }}"></span></span> <span class="hp-word">{{ r.hp_word }}</span>
+          {% else %}<span class="unknown">{{ icon('u-lock') }}</span>{% endif %}</div>
+        </li>
+        {% endfor %}
+      </ol>
+    </div>
+    {% endif %}
+    {% if scene %}
+    <div class="tv-scene">
+      <h2>{{ icon('u-eye') }} В сцене</h2>
+      <div class="tv-npcs">
+        {% for n in scene %}
+        <article class="tv-npc">
+          {{ npc_avatar(n, 'tv-npc-portrait') }}
+          <div class="tv-npc-body">
+            <div class="tv-npc-name">{{ n.name or '???' }}</div>
+            <dl class="tv-kv">
+              {% for f in n.fields if f.kind == 'line' and f.key not in ('name', 'hp', 'ac') and f.value %}<dt>{{ f.label }}</dt><dd>{{ f.value }}</dd>{% endfor %}
+            </dl>
+            {% for f in n.fields if f.kind == 'text' and f.value %}<div class="wiki tv-npc-text">{{ f.html }}</div>{% endfor %}
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+    {% if not combat and not scene %}
+    <div class="tv-calm">
+      {% if journal %}
+      <div class="tv-journal">
+        <h2>{{ icon('u-scroll') }} Журнал отряда</h2>
+        <ul>{% for t in journal %}<li>{{ icon(t.icon) }} {{ t.title }}</li>{% endfor %}</ul>
+      </div>
+      {% endif %}
+      {% if loot or loot_money %}
+      <div class="tv-loot">
+        <h2>{{ icon('u-chest') }} Общая добыча</h2>
+        <p>{% for it in loot %}<span class="tv-loot-item">{{ it.name }}{{ ' ×' ~ it.qty if it.qty > 1 }}</span>{% endfor %}{% if loot_more %}<span class="tv-muted"> и ещё {{ loot_more }}</span>{% endif %}</p>
+        {% if loot_money %}<p class="tv-muted">Монеты: {{ loot_money }}</p>{% endif %}
+      </div>
+      {% endif %}
+    </div>
+    {% endif %}
+  </section>
+
+  {# ---------- лента событий ---------- #}
+  <section class="tv-col tv-feed" aria-label="События">
+    <h2>{{ icon('u-scroll') }} События</h2>
+    {% if log.older %}<button type="button" class="tv-old-toggle" data-tv-action="older" aria-expanded="false">Показать старые события этой сессии <span aria-hidden="true">⌄</span></button>{% endif %}
+    <div class="tv-log-wrap">
+      <ul class="tv-log tv-log-recent" aria-label="Последние события">
+        {% for e in log.recent %}<li class="log-{{ e.kind }}{{ ' undone' if e.undone }}" data-id="{{ e.id }}"><time>{{ e.ts[11:16] }}</time> {{ e.text|iconize }}</li>{% else %}<li class="tv-muted">За последние 15 минут событий нет.</li>{% endfor %}
+      </ul>
+      <ul class="tv-log tv-log-old" aria-label="Старые события текущей сессии" hidden>
+        {% for e in log.older %}<li class="log-{{ e.kind }}{{ ' undone' if e.undone }}" data-id="{{ e.id }}"><time>{{ e.ts[11:16] }}</time> {{ e.text|iconize }}</li>{% endfor %}
+      </ul>
+    </div>
+  </section>
+</div>
+{% if combat and combat.current %}
+<div class="tv-turn" data-turn="{{ combat.id }}-{{ combat.round }}-{{ combat.current.id }}"{% if combat.timer %} data-left="{{ combat.timer.left }}" data-limit="{{ combat.timer.limit }}" data-paused="{{ 1 if combat.timer.paused else 0 }}"{% endif %}>{{ icon('u-combat') }} Ход: <b>{{ combat.current.name }}</b>{% if combat.acting|length > 1 %} <span class="tv-turn-more">и ещё {{ combat.acting|length - 1 }}</span>{% endif %}{% if combat.timer %} <span class="tv-timer" aria-live="off"><span class="tv-timer-bar"><i></i></span><span class="tv-timer-text"></span></span>{% endif %}</div>
+{% endif %}
+
+{% elif page == 'map' and vfield %}
+{# Поле: глазами отряда. Контейнер живёт сам (static/vtt.js опрашивает /map/<id>/state) — экран при изменениях кампании не перерисовывается #}
+<div class="tv-field" data-vtt data-mode="tv" data-as="tv" data-keep data-urls='{{ vfield.urls|tojson }}'>{# data-as: и в предпросмотре у Мастера опрос идёт «глазами ТВ» #}
+  <script type="application/json" data-vtt-json>{{ vfield.data|tojson }}</script>
+  <div class="vtt-stage"><div class="vtt-black">ПАУЗА</div></div>
+  <div class="vtt-tvstrip" data-vtt-strip></div>
+  <div class="vtt-plate" data-vtt-plate hidden></div>
+  {% if clock %}<div class="vtt-tvdate"><span aria-hidden="true">{{ clock.part.icon }}</span> {{ clock.date_short }}</div>{% endif %}
+</div>
+{% elif page == 'map' %}
+{% if cmap %}
+{% set last = cmap.path[-1] if cmap.path else none %}
+{% set pts = cmap.path|map(attribute='x')|list %}
+<div class="tv-map">
+  <div class="tv-map-box" style="--ar: {{ cmap.w }} / {{ cmap.h }}; --pz-z: 1">
+    <img src="{{ cmap.src }}" alt="">
+    {% if cmap.path|length > 1 %}{% set poly %}{% for s in cmap.path %}{{ '%.1f'|format(s.x * cmap.w) }},{{ '%.1f'|format(s.y * cmap.h) }} {% endfor %}{% endset %}
+    <svg viewBox="0 0 {{ cmap.w }} {{ cmap.h }}" preserveAspectRatio="none" aria-hidden="true"><polyline class="tvm-draw" pathLength="1" points="{{ poly }}"/><polyline class="tvm-trail" points="{{ poly }}"/></svg>{% endif %}
+    {% for p in cmap.places %}<span class="cm-pin k-{{ p.kind }}" style="left: {{ p.x * 100 }}%; top: {{ p.y * 100 }}%"><span class="cm-pin-ic">{{ icon(p.icon) }}</span><span class="cm-pin-t">{{ p.title }}</span></span>{% endfor %}
+    {% if last %}<span class="cm-party" style="left: {{ last.x * 100 }}%; top: {{ last.y * 100 }}%"><span class="cm-party-ring"></span><span class="cm-party-ic">{{ icon('u-shield') }}</span></span>{% endif %}
+  </div>
+  <div class="tv-map-cap"><b>{{ cmap.title }}</b>{% if last %}<span>Отряд: {{ last.label or 'в пути' }}{{ ' · ' ~ last.short if last.short }}</span>{% elif clock %}<span>{{ clock.date }}</span>{% endif %}</div>
+</div>
+{% else %}<div class="tv-empty"><p>Карта не найдена</p></div>{% endif %}
+{% elif page == 'show' %}
+<div class="tv-empty"><p>Показ раздаточного материала</p></div>
+{% elif page == 'campaigns' %}
+<div class="tv-page tv-read">
+  {% for k in camps %}
+  <section class="tv-campaign">
+    <h1>{{ k.title }}{% if k.row.status != 'current' %} <span class="tv-muted">(завершена)</span>{% endif %}</h1>
+    {% if k.summary_html %}<div class="wiki">{{ k.summary_html }}</div>{% endif %}
+    {% for s in k.sessions %}<h2>Сессия {{ s.row.number }}{{ ': ' ~ s.row.title if s.row.title }}</h2><div class="wiki">{{ s.html }}</div>{% endfor %}
+    {% if not k.summary_html and not k.sessions %}<p class="tv-muted">Рекапов пока нет.</p>{% endif %}
+  </section>
+  {% endfor %}
+</div>
+
+{% elif page == 'recap' %}
+<div class="tv-page tv-read">
+  {% if recap %}
+  <p class="tv-kicker">{{ campaign_title(c) }}</p>
+  <h1>Сессия {{ recap.row.number }}{{ ': ' ~ recap.row.title if recap.row.title }}</h1>
+  {% if recap.html %}<div class="wiki">{{ recap.html }}</div>{% else %}<p class="tv-muted">Рекапа этой сессии пока нет.</p>{% endif %}
+  {% if recap.npcs_html %}<h2>Кого встретили</h2><div class="wiki">{{ recap.npcs_html }}</div>{% endif %}
+  {% else %}<p class="tv-muted">Такой сессии нет.</p>{% endif %}
+</div>
+
+{% elif page == 'wiki' %}
+<div class="tv-page tv-read">
+  {% if art %}
+  {% if art.category %}<p class="tv-kicker">{{ art.category }}</p>{% endif %}
+  <h1>{{ art.title }}</h1>
+  <article class="wiki">{{ art.html }}</article>
+  {% else %}<p class="tv-muted">Статья не найдена.</p>{% endif %}
+</div>
+
+{% elif page == 'ref' %}
+<div class="tv-page tv-read tv-ref">
+  {% if ref %}<p class="tv-kicker">Справочник · {{ ref.kicker }}</p>{{ ref.html }}
+  {% else %}<p class="tv-muted">Запись справочника не найдена.</p>{% endif %}
+</div>
+{% endif %}
+{% if heroes_fx %}{# те же ключи, что у плиток «Отряда»: сцены гибели и воскрешения не зависят от открытой страницы #}
+<div hidden>{% for h in heroes_fx %}<i {{ fx_attrs('tv-pc-' ~ h.id, h.name, h.hp, h.hp_max, h.temp, h.conditions, h.conc, false, false, h.death, h.status, h.level, false, h.exhaustion, h.roll, h.hit) }}></i>{% endfor %}</div>
+{% endif %}

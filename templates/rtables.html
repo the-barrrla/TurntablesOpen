@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{# Таблицы случайностей (turntables/random_tables.py → rtables): встроенные, заготовки и свои таблицы Мастера. #}
+{% block title %}Таблицы случайностей{% endblock %}
+{% block live_cid %}{{ c.id }}{% endblock %}
+{% block content %}
+<div class="rt-head">
+  <h1>{{ icon('u-dice') }} Таблицы случайностей</h1>
+  <a class="btn" href="{{ url_for('rtable_edit', cid=c.id) }}">+ Новая таблица</a>
+</div>
+<p class="muted small tip-line">{{ campaign_title(c) }}. Сайт сам не бросает: бросьте кость и впишите выпавшее, строка подсветится. <span class="help-wrap"><button type="button" class="help-q" aria-label="Подробнее" aria-expanded="false">?</button><span class="help-pop" role="note" hidden>Результат можно показать всем (карточка у игроков и на телевизоре) или оставить себе. Встроенные таблицы не удаляются, но их можно скопировать и изменить.</span></span></p>
+<p class="small"><a href="{{ url_for('generators', cid=c.id) }}">{{ icon('u-chest') }} Генераторы Мастера: клад, лавка, встреча</a> — несколько таблиц сразу, результат одной кнопкой в добычу, в материалы или в бой.</p>
+<label class="rt-search-l"><span class="sr-only">Найти таблицу</span>
+  <input type="search" class="rt-search" placeholder="Найти таблицу…" data-rt-search></label>
+
+{% for cat, ts in groups %}
+<section class="rt-cat" data-rt-cat>
+  <h2>{{ cat }}</h2>
+  <div class="rt-grid">
+    {% for t in ts %}
+    <a class="rt-card" href="{{ url_for('rtable_view', cid=c.id, tkey=t.key) }}" data-name="{{ t.name|lower }}">
+      <span class="rt-die" aria-label="кость">к{{ t.die }}</span>
+      <span class="rt-card-main"><b>{{ t.name }}</b>
+        <small class="muted">{{ t.rows|length }} {{ t.rows|length|plural('строка', 'строки', 'строк') }} · {{ 'встроенная' if t.builtin else ('копия' if t.src else 'своя') }}</small></span>
+    </a>
+    {% endfor %}
+  </div>
+</section>
+{% endfor %}
+<p class="muted small rt-none" hidden>Ничего не нашлось.</p>
+
+{% if recent %}
+<section class="card rt-recent">
+  <h2>Недавние результаты</h2>
+  <ul class="rt-history">
+    {% for r in recent %}<li><a href="{{ url_for('rtable_view', cid=c.id, tkey=r.tkey) }}">{{ r.name }}</a> · <b>{{ r.roll }}</b> — {{ r.text }}
+      <span class="muted small">· {{ 'всем' if r.shown else 'только мне' }} · {{ r.created_at[11:16] }}</span></li>{% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,144 @@
+
+/* шапка лаборатории: те же .topbar, .menu и .dropdown, что и на сайте */
+.lab-topbar { z-index: 12; }
+.lab-topbar .dropdown { text-align: left; }
+.lab-intro { max-width: 1500px; margin: 14px auto 0; padding: 0 28px; color: var(--muted); font-family: var(--font-ui); font-size: .92rem; }
+.lab-bar .switch, .controls .switch { padding: .2em 0; }
+
+/* страница «Звуки» */
+.sounds-main { max-width: 1200px; margin: auto; padding: 22px clamp(16px, 3vw, 32px) 48px; }
+.sounds-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 14px 24px; margin-bottom: 18px; }
+.sounds-head h2 { margin: 0 0 6px; }
+.sounds-head p { margin: 0; max-width: 62ch; font-family: var(--font-ui); font-size: .92rem; }
+/* набор звуков: «Новые» / «Старые» (static/fx-picks.js) */
+.sound-set { display: grid; gap: 6px; margin-top: 14px; max-width: 62ch; }
+.sound-set-t { font: 600 .9rem var(--font-ui); }
+.sound-set .seg { justify-self: start; }
+.sound-set .seg button { flex: 1 0 auto; min-width: 7.5em; white-space: nowrap; }
+.sound-card.sound-off { opacity: .55; }
+.sound-card.sound-off .sound-play { cursor: default; }
+.sounds-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.sound-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.sound-card { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); overflow: hidden; transition: border-color .15s, box-shadow .15s; }
+.sound-card:hover { border-color: var(--accent); }
+.sound-card.playing { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.sound-play { display: flex; align-items: center; gap: .7em; flex: 1; width: 100%; padding: .85em 1em; border: 0; border-radius: 0; background: none; color: var(--text); text-align: left; font: .95rem/1.3 var(--font-ui); cursor: pointer; }
+.sound-play:hover { background: var(--hover, var(--bg2)); }
+.sound-play:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.sound-ico { display: grid; place-items: center; flex: none; width: 1.9em; height: 1.9em; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: .7rem; padding-left: .1em; }
+.sound-card.playing .sound-ico { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 30%, transparent); }
+.sound-name { min-width: 0; overflow-wrap: anywhere; }
+.sound-seg { border-width: 1px 0 0; border-radius: 0; }
+.sound-seg button { padding: .4em .3em; font-size: .8rem; }
+.sound-group { margin-bottom: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg2); }
+.sound-group > summary { display: flex; align-items: center; gap: .6em; padding: .7em 1em; cursor: pointer; list-style: none; font: 600 1rem var(--font-ui); }
+.sound-group > summary::-webkit-details-marker { display: none; }
+.sound-group > summary::before { content: "▸"; color: var(--accent); transition: transform .15s; }
+.sound-group[open] > summary::before { transform: rotate(90deg); }
+.sound-group > summary small { margin-left: auto; padding: .1em .6em; border: 1px solid var(--border); border-radius: 999px; font-weight: 400; }
+.sound-group > .sound-grid { padding: 0 12px 12px; }
+/* версии списком: то же углубление, что и у кнопок, но с выпадающим списком */
+.sound-card.has-dropdown { overflow: visible; position: relative; }
+.sound-card.has-dropdown .sound-play { border-radius: 10px 10px 0 0; }
+.sound-card.dd-open { z-index: 5; }
+.sound-dd { position: relative; border-top: 1px solid var(--border); }
+.sound-dd-head { display: flex; align-items: center; gap: .4em; width: 100%; padding: .45em .8em; border: 0; border-radius: 0 0 10px 10px; background: var(--bg2); color: var(--text); font: .8rem var(--font-ui); text-align: left; cursor: pointer; }
+.sound-dd-head:hover { background: var(--hover, var(--bg)); }
+.sound-dd-head:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.sound-dd-head b { color: var(--accent2); font-weight: 600; }
+.sound-dd-arrow { margin-left: auto; color: var(--accent); transition: transform .15s; }
+.sound-card.dd-open .sound-dd-arrow { transform: rotate(180deg); }
+.sound-dd-list { position: absolute; left: -1px; right: -1px; top: calc(100% + 4px); z-index: 6; margin: 0; padding: .3em; list-style: none; max-height: 14em; overflow-y: auto;
+  background: var(--panel); border: 1px solid var(--accent); border-radius: 10px; box-shadow: 0 10px 28px var(--shadow, rgba(0,0,0,.45)); }
+.sound-dd-list li { padding: .45em .7em; border-radius: 6px; font: .85rem var(--font-ui); cursor: pointer; }
+.sound-dd-list li:hover, .sound-dd-list li:focus { background: var(--bg2); outline: none; }
+.sound-dd-list li[aria-selected="true"] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.sound-group { overflow: visible; }
+/* motion.css обрезает содержимое <details> ради плавного раскрытия — у нижнего ряда список уходил под край группы */
+.sound-group:has(.sound-card.dd-open)::details-content { overflow: visible; }
+/* стрелки к соседней версии по бокам списка */
+.sound-dd-bar { display: flex; align-items: stretch; }
+.sound-dd-bar .sound-dd-head { flex: 1; min-width: 0; border-radius: 0; }
+.sound-step { flex: none; width: 2.4em; padding: 0; border: 0; background: var(--bg2); color: var(--accent); font: 600 1.15rem/1 var(--font-ui); cursor: pointer; }
+.sound-step:first-child { border-right: 1px solid var(--border); border-radius: 0 0 0 10px; }
+.sound-step:last-child { border-left: 1px solid var(--border); border-radius: 0 0 10px 0; }
+.sound-step:hover { background: var(--hover, var(--bg)); }
+.sound-step:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.sound-step:active { background: var(--accent); color: var(--on-accent); }
+/* узкая карточка: со стрелками «Версия: Stable Audio 1» не влезает в строку — приставку прячем */
+.sound-card.has-dropdown { container-type: inline-size; }
+@container (max-width: 340px) { .sound-dd-bar .sound-dd-head > .muted { display: none; } }
+/* режим «Звук и анимация»: звук без анимации помечен, сцена — в правом нижнем углу */
+.sound-tag { margin-left: auto; flex: none; padding: .1em .5em; border: 1px solid var(--border); border-radius: 999px; color: var(--muted); font-size: .72rem; white-space: nowrap; }
+.sounds-stage { position: fixed; right: 14px; bottom: 14px; z-index: 40; width: min(380px, calc(100vw - 28px)); padding: 10px 12px 12px;
+  border: 1px solid var(--accent); border-radius: 12px; background: var(--panel); box-shadow: 0 10px 28px var(--shadow, rgba(0,0,0,.45)); }
+.sounds-stage[hidden] { display: none; }
+.sounds-stage-t { display: flex; align-items: baseline; gap: .6em; margin-bottom: 8px; font: .85rem var(--font-ui); }
+.sounds-stage-body { display: grid; gap: 8px; }
+.sounds-stage-body > * { min-width: 0; }
+.sounds-stage .member-tiles { display: block; }
+.sounds-stage .member-tile { width: 100%; box-sizing: border-box; }
+.sounds-stage .party-page .party-portrait { flex-basis: 5.5rem; }      /* портрет поменьше: сцена в углу не закрывает полэкрана */
+.sounds-stage .table-wrap { margin: 0; overflow: visible; }
+.sounds-stage .combat-table { width: 100%; margin: 0; }
+body:has(.sounds-stage:not([hidden])) .sounds-main { padding-bottom: 260px; }
+@media (max-width: 600px) {
+  .sounds-stage { right: 8px; bottom: 8px; width: calc(100vw - 16px); padding: 8px 10px 10px; }
+}
+/* на сайте меню справа прижимает поиск; в лаборатории поиска нет — прижимаем само меню */
+.lab-topbar .topright { margin-left: auto; }
+
+/* ---------- вкладка «Что нового»: пояснения на карточках звуков и блоки с ответами ---------- */
+.sound-note { margin: 0; padding: 0 1em .8em 3.35em; color: var(--muted); font: .82rem/1.4 var(--font-ui); }
+.sound-intro { margin: 0; padding: 0 1em .9em; max-width: 78ch; color: var(--muted); font: .9rem/1.45 var(--font-ui); }
+.wn-todo { margin-bottom: 18px; padding: 14px 18px; border: 1px solid var(--accent); border-radius: 12px; background: var(--panel); }
+.wn-todo h3, .wn-block h3 { margin: 0 0 8px; font: 600 1.05rem var(--font-ui); }
+.wn-todo ol { margin: 0; padding-left: 1.3em; display: grid; gap: 6px; max-width: 86ch; font: .92rem/1.45 var(--font-ui); }
+.wn-block { margin-top: 12px; padding: 14px 16px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg2); }
+.wn-lead { margin: 0 0 12px; font: .9rem/1.45 var(--font-ui); }
+.wn-demos { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.wn-qa { margin: 0; display: grid; gap: 4px; max-width: 86ch; font: .92rem/1.5 var(--font-ui); }
+.wn-qa dt { margin-top: 8px; font-weight: 600; }
+.wn-qa dt:first-child { margin-top: 0; }
+.wn-qa dd { margin: 0; color: var(--muted); }
+.wn-left { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; max-width: 86ch; font: .92rem/1.5 var(--font-ui); }
+@media (max-width: 520px) { .sound-note { padding-left: 1em; } }
+
+/* ---------- вкладка «Звуки плеера»: варианты из ElevenLabs и выбор лучшего (player-sounds.js) ---------- */
+.psn-grid { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+.psn-head { display: grid; gap: 2px; padding: .75em 1em .5em; font-family: var(--font-ui); }
+.psn-name { font-size: .98rem; font-weight: 600; }
+.psn-use { color: var(--muted); font-size: .8rem; line-height: 1.35; }
+.psn-verdict { color: var(--green); font-size: .8rem; font-weight: 600; line-height: 1.35; }
+.psn-verdict.redo { color: var(--red); }
+.psn-verdict.new { color: var(--accent2); }
+.psn-vol { display: inline-flex; align-items: center; gap: 8px; font-size: .9rem; }
+.psn-vol input[type=range] { width: 9rem; accent-color: var(--accent2); }
+.psn-vol output { min-width: 3.6em; font-variant-numeric: tabular-nums; color: var(--muted); }
+.psn-takes { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 1em .75em; }
+.psn-take { display: inline-flex; align-items: center; gap: .4em; padding: .25em .75em .25em .3em; border: 1px solid var(--border); border-radius: 999px; background: var(--bg2); color: var(--text); font: 600 .9rem var(--font-ui); cursor: pointer; }
+.psn-take .sound-ico { width: 1.7em; height: 1.7em; }
+@media (hover: hover) { .psn-take:hover { border-color: var(--accent); } }
+.psn-take:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.psn-take[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.psn-take[aria-pressed="true"] .sound-ico { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 30%, transparent); }
+.psn-pick { margin-top: auto; align-items: center; border-width: 1px 0 0; border-radius: 0; }
+.psn-pick-t { flex: none; padding: 0 .3em 0 .7em; color: var(--muted); font: .8rem var(--font-ui); }
+.psn-pick button { flex: 1 1 auto; padding: .45em .3em; font-size: .82rem; white-space: nowrap; }
+.psn-pick button[data-v="redo"] { flex: 1.6; }
+.psn-card.picked { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
+@media (pointer: coarse) { .psn-take { min-height: var(--touch); } }
+/* несколько версий в выбор (sounds.js, MULTI): кнопка «В выбор», выбранные — ярлыки с ×, в списке и кнопках — ★ */
+.sound-multi { display: flex; flex-wrap: wrap; align-items: center; gap: .35em; padding: .45em .6em; border-top: 1px solid var(--border); }
+.sound-multi-add { padding: .3em .65em; border: 1px dashed var(--accent); border-radius: 999px; background: transparent; color: var(--accent); font: 600 .78rem var(--font-ui); cursor: pointer; }
+.sound-multi-add:hover { background: var(--bg2); }
+.sound-multi-add[aria-pressed="true"] { border-style: solid; background: var(--accent); color: var(--on-accent); }
+.sound-multi-add:focus-visible, .sound-chip button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sound-multi-chips { display: contents; }
+.sound-chip { display: inline-flex; align-items: stretch; border: 1px solid var(--accent2); border-radius: 999px; overflow: hidden; font: .78rem var(--font-ui); }
+.sound-chip button { padding: .25em .55em; border: 0; background: transparent; color: var(--text); font: inherit; cursor: pointer; }
+.sound-chip button:hover { background: var(--bg2); }
+.sound-chip-x { border-left: 1px solid var(--accent2) !important; color: var(--accent2) !important; font-weight: 700 !important; }
+.sound-card .in-multi::after { content: " ★"; color: var(--accent2); }
+.sound-dd-list li.in-multi[aria-selected="true"]::after, .sound-seg button.in-multi[aria-pressed="true"]::after { color: inherit; }
+.sound-dd-head b::after { content: none; }

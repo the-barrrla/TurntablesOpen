@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ритуал сбора · Репетиция</title>
+  <link rel="icon" href="data:,">
+  <script src="chrome.js"></script>
+  <link rel="stylesheet" href="../static/tokens.css">
+  <link rel="stylesheet" href="../static/base.css"><link rel="stylesheet" href="../static/components.css"><link rel="stylesheet" href="../static/screens.css">
+  <link rel="stylesheet" href="../static/ritual.css">
+  <link rel="stylesheet" href="../static/ritual-rooms.css">
+  <link rel="stylesheet" href="lab.css">
+  <link rel="stylesheet" href="ritual-lab.css">
+  <link rel="stylesheet" href="../static/ritual-sign-editor.css">
+  <script src="../static/ritual-signs.js" defer></script>
+  <script src="../static/people-names.js" defer></script>
+  <script src="../static/ritual-names.js" defer></script>
+  <script src="../static/ritual-geo.js" defer></script>
+  <script src="../static/ritual.js" defer></script>
+  <script src="../static/ritual-intro-glass.js" defer></script>
+  <script src="../static/ritual-intro-map.js" defer></script>
+  <script src="../static/ritual-intro-circle.js" defer></script>
+  <script src="../static/ritual-intro-tavern.js" defer></script>
+  <script src="../static/ritual-intro-beacons.js" defer></script>
+  <script src="../static/ritual-intro-loom.js" defer></script>
+  <script src="../static/ritual-intro-gate.js" defer></script>
+  <script src="../static/ritual-intro-lake.js" defer></script>
+  <script src="../static/ritual-intro-forest.js" defer></script>
+  <script src="../static/ritual-intro-forge.js" defer></script>
+  <script src="../static/ritual-intro-cauldron.js" defer></script>
+  <script src="../static/ritual-intro-dragon.js" defer></script>
+  <script src="../static/ritual-intro-ship.js" defer></script>
+  <script src="../static/ritual-room-windows.js" defer></script>
+  <script src="../static/ritual-room-road.js" defer></script>
+  <script src="../static/ritual-room-shadows.js" defer></script>
+  <script src="../static/ritual-room-table.js" defer></script>
+  <script src="../static/ritual-room-pass.js" defer></script>
+  <script src="../static/ritual-room-frieze.js" defer></script>
+  <script src="../static/ritual-room-garden.js" defer></script>
+  <script src="../static/ritual-room-castle.js" defer></script>
+  <script src="../static/ritual-room-cards.js" defer></script>
+  <script src="../static/ritual-room-bards.js" defer></script>
+  <script src="../static/ritual-room-inn.js" defer></script>
+  <script src="../static/ritual-room-portraits.js" defer></script>
+  <script src="ritual-previews/scenes.js" defer></script>
+  <script src="../static/ritual-sign-editor.js" defer></script>
+  <script src="../static/ritual-sign-svg.js" defer></script>
+  <script src="ritual-lab.js" defer></script>
+<link rel="stylesheet" href="tabs.css"></head>
+<body class="lab rl">
+  <!-- Значки кнопок: линии 24×24, как у значков сайта. -->
+  <svg class="rl-sprite" aria-hidden="true" focusable="false">
+    <symbol id="rl-enter" viewBox="0 0 24 24"><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/></symbol>
+    <symbol id="rl-ready" viewBox="0 0 24 24"><path d="M18 6 7 17l-5-5"/><path d="m22 10-7.5 7.5L13 16"/></symbol>
+    <symbol id="rl-again" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+    <symbol id="rl-full" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></symbol>
+    <symbol id="rl-pen" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+    <symbol id="rl-done" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  </svg>
+
+  <main class="rl-main">
+    <header class="rl-head">
+      <h1>Ритуал сбора</h1>
+      <p>Репетиция на вымышленных участниках: выберите заставку, комнату ожидания и знак, затем впускайте игроков и меняйте их этапы обучения.</p>
+    </header>
+
+    <aside class="rl-side" aria-label="Шаблоны сбора">
+      <fieldset class="rl-count">
+        <legend>Участников</legend>
+        <div class="seg seg-radio" id="count"></div>
+        <p class="rl-hint" id="sky-name"></p>
+      </fieldset>
+
+      <div class="rl-tabs" role="tablist" aria-label="Шаблоны сбора">
+        <button type="button" role="tab" id="tab-intro" aria-controls="panel-intro">Заставка<small data-pick="intro"></small></button>
+        <button type="button" role="tab" id="tab-room" aria-controls="panel-room">Комната<small data-pick="room"></small></button>
+        <button type="button" role="tab" id="tab-sign" aria-controls="panel-sign">Знак<small data-pick="sign"></small></button>
+      </div>
+
+      <section class="rl-panel" role="tabpanel" id="panel-intro" aria-labelledby="tab-intro">
+        <p class="rl-hint">Что идёт на телевизоре, пока игроки входят по одному, и как в финале появляется знак. От заставки зависит рисунок на свитках-приглашениях.</p>
+        <fieldset class="rl-gallery" id="intro"><legend class="offscreen">Заставка сбора</legend></fieldset>
+        <p class="rl-desc" id="intro-desc"></p>
+      </section>
+
+      <section class="rl-panel" role="tabpanel" id="panel-room" aria-labelledby="tab-room" hidden>
+        <p class="rl-hint">Что показывает телевизор, пока игроки проходят обучение: у каждого — имя, чем он занят и сколько пройдено. Любая комната работает с любой заставкой.</p>
+        <fieldset class="rl-gallery" id="room"><legend class="offscreen">Комната ожидания</legend></fieldset>
+        <p class="rl-desc" id="room-desc"></p>
+      </section>
+
+      <section class="rl-panel" role="tabpanel" id="panel-sign" aria-labelledby="tab-sign" hidden>
+        <p class="rl-hint">В финале звёзды участников складываются в знак кампании, он же встаёт в комнате ожидания. У каждого знака своё небо на 4–8 участников.</p>
+        <fieldset class="rl-signs" id="sign"><legend class="offscreen">Знак кампании</legend></fieldset>
+        <p class="rl-hint" id="sign-note" role="status" hidden></p>
+        <div class="rl-sky" id="sky">
+          <figure><svg viewBox="-300 -300 600 600" role="img" aria-label="Небо сбора"></svg><figcaption>Небо сбора</figcaption></figure>
+          <svg class="rl-ic rl-sky-arrow" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+          <figure><svg viewBox="-300 -300 600 600" role="img" aria-label="Знак в финале"></svg><figcaption>Знак в финале</figcaption></figure>
+        </div>
+        <div class="rl-own" id="own" hidden>
+          <button type="button" class="btn btn-ghost btn-small" id="own-edit"></button>
+          <button type="button" class="btn btn-danger-ghost btn-small" id="own-delete">Удалить</button>
+        </div>
+      </section>
+    </aside>
+
+    <section class="rl-stage" aria-label="Сцена и пульт">
+      <div class="ritual-preview" id="preview">
+        <section id="scene"></section>
+        <section id="party" hidden>
+          <p class="party-eyebrow">ШТРИХ</p>
+          <h2>Отряд</h2>
+          <p>Все пути привели вас сюда.</p>
+          <div id="party-players"></div>
+          <small>Предпросмотр перехода. На телевизоре здесь откроется настоящий «Отряд».</small>
+        </section>
+      </div>
+
+      <ol class="rl-phases" id="phases" aria-label="Ход репетиции">
+        <li data-phase="gathering"><span class="rl-dot"><span>1</span><svg class="rl-ic" aria-hidden="true" focusable="false"><use href="#rl-done"/></svg></span><span>Сбор <b data-tally="joined"></b></span></li>
+        <li data-phase="finale"><span class="rl-dot"><span>2</span><svg class="rl-ic" aria-hidden="true" focusable="false"><use href="#rl-done"/></svg></span><span>Финал</span></li>
+        <li data-phase="tutorial"><span class="rl-dot"><span>3</span><svg class="rl-ic" aria-hidden="true" focusable="false"><use href="#rl-done"/></svg></span><span>Обучение <b data-tally="ready"></b></span></li>
+        <li data-phase="complete"><span class="rl-dot"><span>4</span><svg class="rl-ic" aria-hidden="true" focusable="false"><use href="#rl-done"/></svg></span><span>Отряд</span></li>
+      </ol>
+      <p id="status" class="rl-status" role="status"></p>
+
+      <div class="rl-toolbar">
+        <div class="rl-actions">
+          <button type="button" class="btn" id="join-all"><svg class="rl-ic" aria-hidden="true"><use href="#rl-enter"/></svg>Впустить остальных</button>
+          <button type="button" class="btn" id="all-ready"><svg class="rl-ic" aria-hidden="true"><use href="#rl-ready"/></svg>Все готовы</button>
+          <button type="button" class="btn btn-ghost" id="reset"><svg class="rl-ic" aria-hidden="true"><use href="#rl-again"/></svg>Начать заново</button>
+          <button type="button" class="btn btn-ghost" id="full"><svg class="rl-ic" aria-hidden="true"><use href="#rl-full"/></svg>На весь экран</button>
+        </div>
+        <div class="rl-toggles">
+          <label class="rl-speed">Скорость <input type="range" id="speed" min="0" max="6" step="1" value="2"> <output id="speed-out" for="speed">1×</output></label>
+          <label class="check"><input type="checkbox" id="sound" checked> Звук</label>
+          <label class="check"><input type="checkbox" id="music" checked> Музыка ожидания</label>
+          <label class="check"><input type="checkbox" id="reduced"> Уменьшить движение</label>
+        </div>
+      </div>
+    </section>
+
+    <section class="rl-roster" aria-labelledby="roster-title">
+      <div class="rl-roster-head">
+        <h2 id="roster-title">Участники</h2>
+        <p class="rl-hint">Имя, вход и этап обучения у каждого. Цвет — тот же, что у его места на сцене.</p>
+      </div>
+      <div id="players" class="rl-players"></div>
+      <p class="rl-note">Несколько входов подряд идут с интервалом 3,2 секунды, финал длится 10 секунд, уход к «Отряду» — 5,6 секунды. На экране сбора нет счётчика. Звук включается сразу; если браузер его придержал, он начнётся с первого нажатия на странице. Музыка ожидания играет по кругу, пока не соберутся все. Репетиция сохраняется в этом браузере.</p>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,92 @@
+/* «Не по правилам» — решает Мастер: плашка у кнопки сохранения, метки в листе, счётчик ⚠ в шапке,
+   панель «На решение». Цвета — из темы: --warn (золото), --green, --red, --accent. */
+
+/* ---------- плашка у кнопки сохранения ---------- */
+.rules-warn { margin: 1em 0 .6em; padding: .8em 1em; border: 1px solid var(--warn-line); border-left: 4px solid var(--warn);
+  border-radius: var(--r-lg); background: linear-gradient(180deg, var(--warn-soft), transparent 140%), var(--panel); font-family: var(--font-ui); }
+.rules-warn[hidden] { display: none; }
+.rules-warn.rw-in { animation: rw-in .45s cubic-bezier(.2, .9, .3, 1.2); }
+@keyframes rw-in { from { transform: translateY(.4em); opacity: .2; } to { transform: none; opacity: 1; } }
+.rw-head { display: flex; gap: .7em; align-items: flex-start; margin: 0 0 .5em; }
+.rw-ic { flex: none; width: 2.2rem; height: 2.2rem; border-radius: 50%; display: grid; place-items: center; background: var(--warn-soft); color: var(--gold-text, var(--warn)); }
+.rw-ic .ic { width: 1.25em; height: 1.25em; }
+.rw-head b { display: block; font-size: var(--fs-lg); }
+.rw-sub { display: block; color: var(--muted); font-size: var(--fs-sm); }
+.rw-list { margin: 0 0 .5em; padding: 0; list-style: none; display: flex; flex-direction: column; gap: .3em; }
+.rw-list li { display: flex; flex-wrap: wrap; gap: .2em .6em; align-items: baseline; padding: .35em .65em; border-radius: var(--r-md); background: var(--bg2); font-size: var(--fs-md); }
+.rw-list li > span { flex: 1 1 16em; min-width: 0; }
+.rw-go { white-space: nowrap; font-size: var(--fs-sm); }
+.rw-mode { margin: 0 0 .7em; color: var(--muted); font-size: var(--fs-sm); }
+.rw-btns { display: flex; flex-wrap: wrap; gap: .5em; }
+.rw-btns .btn { min-height: 44px; }
+@media (max-width: 600px) { .rw-btns .btn { flex: 1 1 100%; justify-content: center; } }
+.prep-soft { margin: .2em 0 .6em; color: var(--gold-text, var(--warn)); }
+.prep-soft .ic { width: 1em; height: 1em; vertical-align: -.12em; }
+
+/* ---------- метки ---------- */
+.rul-chip { display: inline-flex; align-items: center; gap: .3em; padding: .05em .6em; border: 1px solid var(--border); border-radius: var(--r-pill);
+  font: 600 var(--fs-xs)/1.6 var(--font-ui); color: var(--muted); background: var(--bg2); white-space: nowrap; vertical-align: .08em; }
+.rul-chip.rc-a, .rul-chip.rs-pending { color: var(--gold-text, var(--warn)); border-color: var(--warn-line); background: var(--warn-soft); }
+.rul-chip.rc-b { color: var(--muted); border-style: dashed; background: transparent; }
+.rul-chip.rs-accepted { color: var(--green); border-color: color-mix(in srgb, var(--green) 55%, var(--border)); background: color-mix(in srgb, var(--green) 12%, transparent); }
+.rul-chip.rs-returned { color: var(--accent2); border-color: color-mix(in srgb, var(--accent) 50%, var(--border)); }
+.rul-chip.rs-rejected { color: var(--red); border-color: color-mix(in srgb, var(--red) 55%, var(--border)); background: color-mix(in srgb, var(--red) 10%, transparent); }
+.rul-chip.rs-withdrawn { text-decoration: line-through; }
+li.rd-pend { background: var(--warn-soft); }
+li.rd-pend .rd-dot { background: var(--warn); box-shadow: 0 0 0 2px color-mix(in srgb, var(--warn) 35%, transparent); }
+.rul-mark { display: inline-block; margin-left: .15em; padding: 0 .35em; border-radius: var(--r-pill); font: 700 var(--fs-2xs)/1.5 var(--font-ui);
+  color: var(--on-gold); background: var(--warn); vertical-align: .12em; }
+
+/* ---------- лист героя: «Решения Мастера» ---------- */
+.rul-sheet { margin: 0 0 1em; padding: .7em 1em .8em; border: 1px solid var(--border); border-radius: var(--r-xl); background: var(--panel); }
+.rul-sheet-h { display: flex; align-items: center; gap: .45em; margin: 0 0 .5em; font-size: var(--fs-lg); }
+.rul-sheet-h .ic { width: 1.1em; height: 1.1em; color: var(--accent2); }
+.rul-ask { display: flex; flex-wrap: wrap; align-items: center; gap: .4em .9em; margin: 0 0 .6em; padding: .5em .7em; border-radius: var(--r-lg);
+  border: 1px dashed var(--warn-line); background: var(--warn-soft); }
+.rul-ask p { flex: 1 1 18em; margin: 0; }
+.rul-qs, .rul-allow { list-style: none; margin: 0 0 .5em; padding: 0; display: flex; flex-direction: column; gap: .3em; }
+.rul-qs li, .rul-allow li { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3em .6em; padding: .35em .6em; border-radius: var(--r-md);
+  background: var(--bg2); font-family: var(--font-ui); font-size: var(--fs-md); }
+.rq-txt { flex: 1 1 16em; min-width: 0; }
+.rq-com { display: block; margin-top: .15em; color: var(--text); font-style: italic; }
+
+/* ---------- число вопросов у Мастера: на кружке с именем и у «Админки» в меню (стили — static/screens.css, .um-alert / .um-n) ---------- */
+@keyframes rul-bump { 30% { transform: scale(1.18); } 100% { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .rules-warn.rw-in { animation: none; } }
+
+/* ---------- панель «На решение» ---------- */
+.rul-page { max-width: 62rem; margin: 0 auto; }
+.rul-head h1 { display: flex; align-items: center; gap: .4em; margin: .1em 0 .3em; }
+.rul-head h1 .ic { color: var(--gold-text, var(--warn)); }
+.rul-head p { max-width: 50em; }
+.rul-tabs { display: flex; flex-wrap: wrap; gap: .4em; margin: .8em 0 1em; }
+.rul-tabs .chip { text-decoration: none; min-height: 2.2rem; display: inline-flex; align-items: center; gap: .4em; }
+.rul-tabs .chip b { font-variant-numeric: tabular-nums; }
+.rul-fresh { margin: 0 0 .8em; }
+.rul-group { margin: 0 0 1.2em; border: 1px solid var(--border); border-radius: var(--r-xl); background: var(--panel); overflow: hidden; }
+.rg-head { display: flex; flex-wrap: wrap; align-items: center; gap: .4em .8em; padding: .6em 1em; background: var(--bg2); border-bottom: 1px solid var(--border); }
+.rg-who { flex: 1 1 auto; min-width: 0; }
+.rg-who a { text-decoration: none; }
+.rg-n { font: 600 var(--fs-sm) var(--font-ui); color: var(--gold-text, var(--warn)); }
+.rul-q { padding: .75em 1em .85em; border-top: 1px solid var(--border); }
+.rg-head + .rul-q { border-top: 0; }
+.rq-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .4em; margin-bottom: .45em; }
+.rq-items { list-style: none; margin: 0 0 .45em; padding: 0; display: flex; flex-direction: column; gap: .25em; }
+.rq-items li { display: flex; gap: .45em; align-items: baseline; font-family: var(--font-ui); }
+.rq-items .ic { flex: none; width: 1em; height: 1em; color: var(--gold-text, var(--warn)); transform: translateY(.12em); }
+.rq-diff { margin: 0 0 .55em; font-family: var(--font-ui); font-size: var(--fs-md); }
+.rq-diff summary { cursor: pointer; color: var(--muted); }
+.rq-diff ul { margin: .3em 0 0; padding-left: 1.2em; }
+.rq-form { display: flex; flex-wrap: wrap; gap: .5em; align-items: center; }
+.rq-form input[name=comment] { flex: 1 1 18em; min-width: 0; min-height: 44px; }
+.rq-btns { display: flex; flex-wrap: wrap; gap: .4em; }
+.rq-btns .btn { min-height: 44px; }
+.rul-done .rul-qs { padding: .6em 1em .3em; }
+.rul-rules td { vertical-align: top; }
+@media (max-width: 600px) {
+  .rq-btns { width: 100%; }
+  .rq-btns .btn { flex: 1 1 100%; justify-content: center; }
+  .rul-rules thead { display: none; }
+  .rul-rules tr { display: block; padding: .5em 0; border-bottom: 1px solid var(--border); }
+  .rul-rules td { display: block; border: 0; padding: .1em 0; }
+}

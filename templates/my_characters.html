@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% from "_macros.html" import char_card, add_card with context %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('charwin.css') }}">{% include "_deal_pre.html" %}{% endblock %}
+{% block title %}{{ 'Все персонажи' if is_admin else 'Мои персонажи' }}{% endblock %}
+{% block content %}
+{% if is_admin %}
+<div class="section-head">
+  <h1>Все персонажи</h1>
+  <form class="inline" action="{{ url_for('my_characters') }}">
+    <select name="owner" onchange="this.form.submit()" aria-label="Чьи персонажи">
+      <option value="">все игроки</option>
+      <option value="none" {{ 'selected' if owner == 'none' }}>без игрока</option>
+      {% for u in users %}<option value="{{ u.id }}" {{ 'selected' if owner == u.id|string }}>{{ u.username }}</option>{% endfor %}
+    </select>
+  </form>
+</div>
+<p class="muted small tip-line">Герои всех кампаний, включая тех, у кого нет игрока. <span class="help-wrap"><button type="button" class="help-q" aria-label="Подробнее" aria-expanded="false">?</button><span class="help-pop" role="note" hidden>Героя, его статус и игрока меняют на листе героя кнопкой «Редактировать». Хиты, ячейки и действия ведутся во вкладке «Отряд».</span></span></p>
+{% else %}
+<h1>Мои персонажи</h1>
+{% endif %}
+{% for g in groups %}
+  <h2 class="group-title">{{ g.title }}<span class="muted small"> ({{ 'текущая' if g.campaign.status == 'current' else 'завершена' }})</span></h2>
+  <div class="cards character-list" data-deal>{% for ch in g.characters %}{{ char_card(ch) }}{% endfor %}{% if is_admin and not owner %}{{ add_card(g.campaign.id) }}{% endif %}</div>
+{% endfor %}
+{% if not groups %}<p class="muted">{{ 'Ничего не найдено.' if is_admin else 'У вас пока нет персонажей.' }}</p>{% endif %}
+{% if not is_admin %}
+{% if can_create %}
+<h2 class="group-title">Новый персонаж</h2>
+{% if draft %}
+<div class="draft-card">
+  <span class="dc-ic" aria-hidden="true">{{ icon('u-edit') }}</span>
+  <div class="dc-body">
+    <b>Черновик: {{ draft.name or 'герой без имени' }}</b>
+    <small class="muted">Создание не закончено, сохранено {{ when(draft.updated_at) }}. Герой появится в списке, когда вы нажмёте «Сохранить персонажа».</small>
+  </div>
+  <a class="btn" href="{{ url_for('character_edit') }}">Продолжить</a>
+  <form method="post" action="{{ url_for('character_draft_delete') }}" data-sure="Удалить черновик «{{ draft.name or 'герой без имени' }}»? Всё введённое пропадёт." data-sure-yes="Да, удалить"
+        onsubmit="try{localStorage.removeItem('cw-draft-{{ current_user.id }}')}catch(e){}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn btn-ghost btn-danger" type="submit">Удалить</button>
+  </form>
+</div>
+{% endif %}
+<div class="cards character-list">{{ add_card(None) }}</div>
+{% else %}
+<p class="muted">Мастер ещё не добавил вас ни в одну кампанию. Когда добавит, здесь можно будет создать персонажа.</p>
+{% endif %}
+{% endif %}
+{% endblock %}

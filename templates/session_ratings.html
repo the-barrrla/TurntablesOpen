@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Оценки сессий · {{ c.name }}{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('rating.css') }}">{% endblock %}
+{% block live_cid %}{{ c.id }}{% endblock %}
+{% block content %}
+<p class="muted small"><a href="{{ url_for('index') }}">← Кампании</a> · <a href="{{ url_for('party', cid=c.id) }}">Отряд</a></p>
+<h1>{{ icon('u-celebrate') }} Оценки сессий</h1>
+<p class="muted">Игроки оценивают сессию после её завершения. Их имена и отзывы видны только вам.</p>
+
+{% if pts %}
+<div class="card rate-chart" aria-label="Настроение по сессиям">
+  <h2>Настроение по сессиям</h2>
+  <svg viewBox="0 0 {{ W }} {{ H }}" role="img" aria-label="График среднего настроения по сессиям">
+    {% for v, e, w in moods %}
+    {% set gy = P + (H - 2 * P) * (5 - v) / 4 %}
+    <line x1="{{ P }}" x2="{{ W - P }}" y1="{{ gy }}" y2="{{ gy }}" class="rc-grid"/>
+    <text x="6" y="{{ gy + 6 }}" class="rc-emoji">{{ e }}</text>
+    {% endfor %}
+    {% if pts|length > 1 %}<polyline points="{{ poly }}" class="rc-line" pathLength="1"/>{% endif %}
+    {% for p in pts %}
+    <g class="rc-dot" style="--i: {{ loop.index0 }}"><circle cx="{{ p.x }}" cy="{{ p.y }}" r="6"><title>Сессия {{ p.n }}: {{ p.avg }} из 5</title></circle>
+      <text x="{{ p.x }}" y="{{ H - 8 }}" text-anchor="middle" class="rc-n">{{ p.n }}</text></g>
+    {% endfor %}
+  </svg>
+</div>
+{% endif %}
+
+{% for r in rows %}
+<article class="card rate-session">
+  <header class="row">
+    <span class="rate-avg">{{ r.emoji or '—' }}</span>
+    <div>
+      <h2>Сессия {{ r.number }}{% if r.title %}: «{{ r.title }}»{% endif %}</h2>
+      <p class="muted small">{{ r.date }} · оценили {{ r.ratings|length }}{% if players %} из {{ players }}{% endif %}{% if r.avg %} · в среднем {{ '%.1f'|format(r.avg) }} из 5{% endif %}</p>
+    </div>
+  </header>
+  {% for x in r.ratings %}
+  <div class="rate-line"><span class="rate-face small" title="{{ x.word }}">{{ x.emoji }}</span>
+    <div><b>{{ x.who }}</b>{% if x.comment %}<p class="pre">{{ x.comment }}</p>{% else %}<p class="muted small">{{ x.word }}</p>{% endif %}</div></div>
+  {% else %}<p class="muted small">Пока никто не оценил.</p>{% endfor %}
+</article>
+{% else %}
+<p class="empty-state">{{ icon('u-celebrate') }} <span>Сессий ещё не было. Когда вы завершите первую, игрокам предложат её оценить.</span></p>
+{% endfor %}
+{% endblock %}

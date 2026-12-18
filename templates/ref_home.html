@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Справочник{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('reference.css') }}">{% endblock %}
+{% block content %}
+<div class="section-head">
+  <h1>{{ icon('u-book') }} Справочник</h1>
+</div>
+<p class="muted ref-intro">Заклинания, классы, расы, снаряжение и правила с поиском и фильтрами. Ссылкой на любую запись можно поделиться.</p>
+<ul class="ref-tiles" role="list">
+  {% for s in sections %}
+  <li><a class="ref-tile" href="{{ url_for('ref_section', sec=s.id) }}">
+    <span class="ref-tile-ic" aria-hidden="true">{{ icon(s.icon) }}</span>
+    <span class="ref-tile-txt"><b>{{ s.title }}</b>
+      <small>{{ s.lead or (counts[s.id] ~ ' ' ~ word(counts[s.id], s.word)) }}</small></span>
+    <span class="ref-tile-n" aria-label="{{ counts[s.id] }} {{ word(counts[s.id], s.word) }}">{{ counts[s.id] }}</span>
+  </a></li>
+  {% endfor %}
+  {% if is_admin %}
+  <li><a class="ref-tile" href="{{ url_for('bestiary_list') }}">
+    <span class="ref-tile-ic" aria-hidden="true">{{ icon('u-skull') }}</span>
+    <span class="ref-tile-txt"><b>Бестиарий</b><small>Существа и ваши враги</small></span>
+  </a></li>
+  {% endif %}
+</ul>
+{% endblock %}

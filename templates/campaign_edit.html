@@ -1,0 +1,373 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Кампания: ' ~ c.name if c else 'Новая кампания' }}{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('ritual-sign-editor.css') }}"><link rel="stylesheet" href="{{ asset('ritual-sign-picker.css') }}">{% endblock %}
+{% from "_sign_picker.html" import sign_picker, sign_picker_scripts %}
+{% macro feat_tile(lv, name, hint) %}
+  <label class="fl" data-lv="{{ lv }}">
+    <input type="checkbox" name="feat_on" value="{{ lv }}" {{ 'checked' if lv not in feats_off }}>
+    <span class="fl-card">
+      <span class="fl-top"><span class="fl-lv">{{ lv }}<small>ур.</small></span><span class="switch"><span class="slider"></span></span></span>
+      <b>{{ name }}</b>
+      <small>{{ hint }}</small>
+      <span class="fl-state" aria-hidden="true"></span>
+    </span>
+  </label>
+{% endmacro %}
+{# плитка-переключатель: флажок или один из вариантов #}
+{% macro opt(kind, name, value, checked, title, hint) %}
+  <label class="cs-opt"><input type="{{ kind }}" name="{{ name }}" value="{{ value }}" {{ 'checked' if checked }}>
+    <span class="cs-opt-card"><b>{{ title }}</b><small>{{ hint }}</small></span></label>
+{% endmacro %}
+{% macro sw(name, checked, title, hint) %}
+  <label class="cs-sw"><input type="checkbox" name="{{ name }}" value="1" {{ 'checked' if checked }}><span class="slider"></span>
+    <span><b>{{ title }}</b><small>{{ hint }}</small></span></label>
+{% endmacro %}
+{% block content %}
+<form method="post" class="camp-set" data-unsaved>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <header class="cs-head">
+    <span class="cw-kicker">{{ 'Настройки кампании' if c else 'Новая кампания' }}</span>
+    <h1>{{ c.name if c else 'Новая кампания' }}</h1>
+  </header>
+
+  <nav class="cs-toc" aria-label="Разделы настроек"><a href="#main-rules">Основное</a><a href="#sign-rules">Знак</a><a href="#create-rules">Герои</a><a href="#feat-rules">Черты</a><a href="#tce-rules">Tasha</a><a href="#spell-rules">Заклинания</a><a href="#weight-rules">Вес</a><a href="#vis-rules">Бой</a><a href="#vtt-rules">Поле</a><a href="#rulings-rules">«Не по правилам»</a></nav>
+
+  <section class="cs-card" id="main-rules">
+    <h2>Основное</h2>
+    <div class="cs-fields cs-main">
+      <label>Номер <input type="number" name="number" min="0" inputmode="numeric" value="{{ c.number if c else next_num }}"></label>
+      <label>Название <input name="name" required maxlength="120" value="{{ c.name if c else '' }}"></label>
+      <label>Статус
+        <select name="status">
+          <option value="current" {{ 'selected' if c and c.status == 'current' }}>Текущая</option>
+          <option value="finished" {{ 'selected' if c and c.status == 'finished' }}>Завершена</option>
+        </select>
+      </label>
+    </div>
+    <label class="cs-summary">Описание и рекап кампании
+      <small class="muted">Игроки видят его в «Сюжете» под заголовком «Кратко о кампании», а у завершённой кампании под заголовком «Итоги кампании». Можно Markdown и [[ссылки]] на статьи.</small>
+      <textarea name="summary" rows="8">{{ c.summary if c else '' }}</textarea>
+    </label>
+  </section>
+
+  {# знак кампании (turntables/campaign_sign.py): тот же, что в ритуале сбора; свои знаки сохраняются там же — /admin/ritual #}
+  <section class="cs-card" id="sign-rules">
+    <h2>Знак кампании</h2>
+    <input type="hidden" name="sign_form" value="1">
+    {{ sign_picker(request.form.get('sign', c.sign if c else ''), legend='', blank=true, shelf=url_for('ritual_admin'), local_drop=true,
+                   note='Знак встанет у заголовка «Отряда», в списке кампаний, на телевизоре, на обложке и печати летописи и в шапке сайта, а в ритуале сбора в него сложатся звёзды игроков. Можно выбрать позже — нажав на круг у «Отряда». Пока знака нет, на этих местах щит.') }}
+  </section>
+
+  <section class="cs-card" id="create-rules">
+    <h2>Создание героев</h2>
+    <p class="muted small">Что видят и могут выбирать игроки при создании героя и при повышении уровня.</p>
+    <div class="cs-fields">
+      <label>Стартовый уровень <input type="number" name="start_level" min="1" max="20" inputmode="numeric" value="{{ rules.start_level }}"><small class="muted">Новые герои игроков начинают с него.</small></label>
+      <label>Стартовое золото, зм <input type="number" name="start_gold" min="0" inputmode="numeric" value="{{ rules.start_gold }}"><small class="muted">Выдаётся один раз, при создании героя.</small></label>
+      <label>Бюджет покупки очков
+        <span class="cs-inline"><input type="number" name="pb_total" id="pb-total" min="1" max="54" inputmode="numeric" value="{{ rules.pb_total }}"><button type="button" class="btn btn-small btn-ghost" id="pb-std">Стандарт: 27</button></span>
+        <small class="muted">По правилам 27 очков.</small></label>
+    </div>
+    <h3 class="cs-sub">Как можно распределять характеристики</h3>
+    <div class="cs-seg">
+      {{ opt('checkbox', 'method', 'standard', 'standard' in rules.methods, 'Стандартный набор', '15, 14, 13, 12, 10, 8: по одному значению на характеристику.') }}
+      {{ opt('checkbox', 'method', 'pointbuy', 'pointbuy' in rules.methods, 'Покупка очков', 'Значения от 8 до 15 в пределах бюджета.') }}
+      {{ opt('checkbox', 'method', 'manual', 'manual' in rules.methods, 'Вручную', 'Броски 4к6 или любые числа: кубики игроки бросают сами.') }}
+    </div>
+    <p class="muted small" id="method-warn" hidden>Нужен хотя бы один способ, иначе включатся все три.</p>
+    <h3 class="cs-sub">Хиты при повышении уровня</h3>
+    <div class="cs-seg">
+      {{ opt('radio', 'hp_mode', 'choice', rules.hp_mode == 'choice', 'Игрок выбирает', 'Бросок кости хитов или среднее, как игроку удобнее.') }}
+      {{ opt('radio', 'hp_mode', 'roll', rules.hp_mode == 'roll', 'Только бросок', 'Игрок бросает кость хитов и вписывает результат.') }}
+      {{ opt('radio', 'hp_mode', 'avg', rules.hp_mode == 'avg', 'Только среднее', 'Кость хитов не бросают, прибавка равна среднему значению.') }}
+    </div>
+  </section>
+
+  <section class="cs-card" id="feat-rules">
+    <div class="cs-title">
+      <div>
+        <h2>Черты</h2>
+        <p class="muted small">Черту можно разрешить или запретить на каждом уровне отдельно. Подробнее о правиле в вики:
+          <a href="{{ url_for('article', title='Черта на 1 уровне (хоумрул)') }}">«Черта на 1 уровне (хоумрул)»</a>.</p>
+      </div>
+      <div class="cs-bulk">
+        <button type="button" class="btn btn-small btn-ghost" data-all="1">Включить все</button>
+        <button type="button" class="btn btn-small btn-ghost" data-all="0">Выключить все</button>
+      </div>
+    </div>
+
+    <h3 class="cs-sub">При создании героя</h3>
+    <div class="fl-grid">
+      {{ feat_tile(1, 'Бесплатная черта', 'Каждый герой начинает с одной чертой, ничем не жертвуя (хоумрул по мотивам правил 2024 года).') }}
+    </div>
+
+    <h3 class="cs-sub">Вместо повышения характеристик — все классы</h3>
+    <div class="fl-grid">
+      {% for lv in [4, 8, 12, 16, 19] %}
+      {{ feat_tile(lv, 'Черта вместо +2', 'Игрок выбирает: повысить характеристики или взять черту.') }}
+      {% endfor %}
+    </div>
+
+    <h3 class="cs-sub">Дополнительные повышения — только у некоторых классов</h3>
+    <div class="fl-grid">
+      {{ feat_tile(6, 'Воин', 'Дополнительное повышение воина.') }}
+      {{ feat_tile(10, 'Плут', 'Дополнительное повышение плута.') }}
+      {{ feat_tile(14, 'Воин', 'Дополнительное повышение воина.') }}
+    </div>
+
+    <p class="cs-sum" id="feat-sum" role="status"></p>
+    <p class="muted small">Черта «варианта человека» от этих переключателей не зависит: она часть расы. Уже выбранные черты у героев не удаляются. Если уровень выключен, чек готовности пометит их как лишние.</p>
+  </section>
+
+  <section class="cs-card" id="tce-rules">
+    <h2>Опциональные правила Tasha</h2>
+    <p class="muted small">Опциональные умения классов и дополнительные списки заклинаний из Tasha's Cauldron of Everything. Подклассы и новые заклинания этой книги от настройки не зависят.</p>
+    {{ sw('tce_optional', rules.tce, 'Разрешить опциональные умения и дополнительные списки', 'Опциональные умения классов («Предпочтительный противник», «Универсальность заговоров», «Первичный спутник» и другие) и заклинания, которые книга добавила классам. Если выключить, их не будет в конструкторе и при повышении уровня, а уже выбранное лист пометит «не по правилам кампании».') }}
+  </section>
+
+  <section class="cs-card" id="spell-rules">
+    <input type="hidden" name="spell_rules" value="1">
+    <h2>Заклинания</h2>
+    <p class="muted small tip-line">Какие книги и заклинания можно выбирать в этой кампании. <span class="help-wrap"><button type="button" class="help-q" aria-label="Подробнее" aria-expanded="false">?</button><span class="help-pop" role="note" hidden>Запрет действует в конструкторе, при повышении уровня, замене и подготовке заклинаний, в выборах черт и умений. Уже выбранное у героев не удаляется: чек готовности пометит его «не по правилам кампании». Заклинания, которые выдают подкласс, раса, черта или вариант умения, остаются в листе с пометкой о запрете.</span></span></p>
+    <h3 class="cs-sub">Книги</h3>
+    <div class="cs-books">
+      {% for b in spell_books if b.total %}
+      <label class="cs-sw sb-book" data-book="{{ b.id }}" data-forced="{{ b.forced }}">
+        <input type="checkbox" name="book_on" value="{{ b.id }}" {{ 'checked' if b.id not in rules.spell_books_off }}><span class="slider"></span>
+        <span><b>{{ b.name }}</b><small>{{ b.total }} {{ b.total|plural('заклинание', 'заклинания', 'заклинаний') }}{% if b.forced %}, из них {{ b.forced }} выдают умения{% endif %}</small>
+          <small class="sb-warn" hidden>{{ b.forced }} {{ b.forced|plural('заклинание', 'заклинания', 'заклинаний') }} этой книги всё равно будут выданы умениями.</small></span>
+      </label>
+      {% endfor %}
+    </div>
+    {% set ns = namespace(gone=[]) %}
+    {% for b in spell_books if not b.total %}{% set ns.gone = ns.gone + [b.name] %}{% endfor %}
+    {% if ns.gone %}<p class="muted small">Без своих заклинаний в справочнике: {{ ns.gone|join(', ') }}. Заклинания оттуда отнесены к другим книгам.</p>{% endif %}
+    <h3 class="cs-sub">Отдельные заклинания</h3>
+    <div class="sb-tools">
+      <input type="search" id="sb-q" placeholder="Поиск по названию" aria-label="Поиск заклинания">
+      <select id="sb-book" aria-label="Книга"><option value="">Все книги</option>{% for b in spell_books if b.total %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}</select>
+      <select id="sb-lvl" aria-label="Круг"><option value="">Все круги</option><option value="0">Заговоры</option>{% for l in range(1, 10) %}<option value="{{ l }}">{{ l }} круг</option>{% endfor %}</select>
+      <select id="sb-show" aria-label="Показать"><option value="">Все</option><option value="off">Только выключенные</option><option value="forced">Только выдаваемые умениями</option></select>
+      <button type="button" class="btn btn-small btn-ghost" data-sb-all="1">Включить показанные</button>
+      <button type="button" class="btn btn-small btn-ghost" data-sb-all="0">Выключить показанные</button>
+    </div>
+    <p class="cs-sum" id="sb-sum" role="status"></p>
+    <div class="sb-list" id="sb-list">
+      {% for sp in spell_list %}{% set by = spell_forced.get(sp.id) %}
+      <label class="sb-row" data-book="{{ sp.book_id }}" data-lvl="{{ sp.level }}" data-name="{{ (sp.name ~ ' ' ~ sp.en)|lower }}"{% if by %} data-forced="1"{% endif %}>
+        <input type="checkbox" name="spell_on" value="{{ sp.id }}" {{ 'checked' if sp.id not in rules.spells_off }}>
+        <span class="sb-main"><b>{{ sp.name }}</b> <small class="muted">{{ sp.en }} · {{ sp|spell_book }} · {{ 'заговор' if sp.level == 0 else sp.level ~ ' круг' }}</small>
+          {% if by %}<small class="sb-forced" title="Выдаётся автоматически: {{ by|join(', ') }}">выдаётся автоматически: {{ by[:3]|join(', ') }}{% if by|length > 3 %} и ещё {{ by|length - 3 }}{% endif %}</small>{% endif %}</span>
+      </label>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="cs-card" id="weight-rules">
+    <h2>Вес предметов</h2>
+    <p class="muted small">Насколько важен вес снаряжения. Мастер всегда видит вес у всех героев.</p>
+    {{ sw('weight_show', rules.weight_show, 'Показывать игрокам вес', 'На листе героя видны вес снаряжения и сколько можно нести (Сила × 15), в окне предмета есть поле веса. Выключено: игроки веса не видят.') }}
+    {{ sw('weight_warn', rules.weight_warn, 'Предупреждать о перегрузе', 'Если герой несёт слишком много, на листе появится красное предупреждение. Если вес скрыт, игрок увидит только слово «перегруз», без чисел.') }}
+  </section>
+
+  <section class="cs-card" id="break-rules">
+    <h2>Перерывы</h2>
+    <p class="muted small">Перерыв объявляется за ширмой «Отряда» или с пульта ТВ. У игроков пойдёт отсчёт, на телевизоре загорится костёр.</p>
+    {{ sw('break_nudge', rules.break_nudge, 'Напоминать «Перерыв?»', 'После долгой игры без перерыва у вас в шапке появится неброская кнопка «Перерыв?». Нажмёте — сразу откроется окно перерыва.') }}
+    <div class="cs-fields cs-brk-min">
+      <label>Напоминать через, минут <input type="number" name="break_nudge_min" min="15" max="300" step="5" inputmode="numeric" value="{{ rules.break_nudge_min }}"><small class="muted">Сколько минут игры без перерыва ждать: от начала сессии или от конца прошлого перерыва. От 15 до 300.</small></label>
+    </div>
+  </section>
+
+  <section class="cs-card" id="vis-rules">
+    <h2>Бой: что видят игроки</h2>
+    <p class="muted small">Касается врагов в таблице боя у игроков и на телевизоре. Свои хиты и хиты героев видны всегда.</p>
+    <h3 class="cs-sub">Хиты врагов</h3>
+    <div class="cs-seg">
+      {{ opt('radio', 'enemy_hp', 'hidden', rules.enemy_hp == 'hidden', 'Скрыты', 'Игрокам показано «скрыто».') }}
+      {{ opt('radio', 'enemy_hp', 'bar', rules.enemy_hp == 'bar', 'Шкала', 'Видно только шкалу и состояние: «ранен», «при смерти». Чисел нет.') }}
+      {{ opt('radio', 'enemy_hp', 'numbers', rules.enemy_hp == 'numbers', 'Числа', 'Видны точные хиты и максимум.') }}
+    </div>
+    <h3 class="cs-sub">Класс доспеха врагов</h3>
+    {{ sw('enemy_ac', rules.enemy_ac, 'Показывать КД врагов игрокам', 'В таблице боя рядом с именем врага появится значок щита с числом. Выключено: КД знает только Мастер.') }}
+  </section>
+
+  <section class="cs-card" id="combat-rules">
+    <input type="hidden" name="combat_rules_form" value="1">
+    <h2>Бой: ходы, реакции, опыт</h2>
+    <p class="muted small">Кости всегда настоящие: сайт только складывает, сравнивает и подсказывает.</p>
+    {{ sw('cb_group_turns', rules.combat.group_turns, 'Общий ход героев, идущих подряд', 'Если несколько героев идут по инициативе подряд, «Ваш ход!» появляется у всех сразу, и они ходят в любом порядке (как в BG3). Ход переходит дальше, когда все нажали «Закончить ход» или вы нажали «Следующий ход».') }}
+    {{ sw('cb_ask_reactions', rules.combat.ask_reactions, 'Спрашивать игроков о реакциях', 'Когда атакуют героя с «Щитом», «Невероятным уклонением» и т. п., игрок видит окно «Использовать реакцию?», а вы видите «Ждём ответа…» и кнопку «Не ждать». Каждый игрок может выключить эти окна для своих реакций в листе.') }}
+    {{ sw('cb_potion_bonus', rules.combat.potion_bonus, 'Хоумрул BG3: зелье — бонусным действием', 'Выпить зелье самому можно бонусным действием, а чтобы напоить союзника, нужно действие. На панели хода зелья окажутся в «Бонусном».') }}
+    <h3 class="cs-sub">Опыт</h3>
+    <div class="cs-seg">
+      {{ opt('radio', 'cb_xp', 'off', rules.combat.xp == 'off', 'Выключено', 'Уровни повышает Мастер, без подсчёта опыта.') }}
+      {{ opt('radio', 'cb_xp', 'hint', rules.combat.xp == 'hint', 'Подсказка', 'В окне «Начать бой» только вам видны сложность встречи и пороги отряда (Руководство Мастера).') }}
+      {{ opt('radio', 'cb_xp', 'award', rules.combat.xp == 'award', 'Начисление', 'Всё из «Подсказки», а ещё «Раздать опыт» после боя и «Дать опыт» на «Отряде». В листе появятся полоса опыта и «Готов к повышению».') }}
+    </div>
+    {{ sw('cb_xp_strict', rules.combat.xp_strict, 'Строгий режим опыта', 'Повысить уровень можно, только когда опыта хватает.') }}
+  </section>
+
+  <section class="cs-card" id="vtt-rules">
+    <input type="hidden" name="vtt_rules" value="1">
+    <h2>Поле</h2>
+    <p class="muted small">Правила для полей с фишками («Карта и поля»). Сайт подсказывает и считает футы, но Мастер может поставить любую фишку куда угодно.</p>
+    <h3 class="cs-sub">Диагонали</h3>
+    <div class="cs-seg">
+      {{ opt('radio', 'vtt_diag', '555', rules.vtt.diag == '555', '5 / 5 / 5', 'Каждая клетка стоит 5 футов, и по диагонали тоже (Книга игрока).') }}
+      {{ opt('radio', 'vtt_diag', '5105', rules.vtt.diag == '5105', '5 / 10 / 5', 'Диагонали чередуются: 5 футов, 10 футов, снова 5 (Руководство Мастера).') }}
+      {{ opt('radio', 'vtt_diag', 'euclid', rules.vtt.diag == 'euclid', 'По линейке', 'Расстояние по прямой с округлением до 5 футов. В правилах 2014 года такого варианта нет.') }}
+    </div>
+    <h3 class="cs-sub">Труднопроходимая диагональ при 5 / 10 / 5</h3>
+    <div class="cs-seg">
+      {{ opt('radio', 'vtt_dd', 'x2', rules.vtt.dd == 'x2', '×2', 'Диагональ за 10 футов по труднопроходимой местности стоит 20 футов: «каждый фут стоит ещё фут».') }}
+      {{ opt('radio', 'vtt_dd', '+5', rules.vtt.dd == '+5', '+5 футов', 'Труднопроходимая клетка прибавляет 5 футов: та же диагональ стоит 15 футов.') }}
+    </div>
+    <h3 class="cs-sub">Области заклинаний: какая клетка задета</h3>
+    <div class="cs-seg">
+      {{ opt('radio', 'vtt_aoe_rule', 'half', rules.vtt.aoe_rule == 'half', 'Половина клетки', 'Клетка задета, если область накрывает не меньше её половины (Руководство Мастера). «Огненный шар» радиусом 20 футов задевает 52 клетки.') }}
+      {{ opt('radio', 'vtt_aoe_rule', 'any', rules.vtt.aoe_rule == 'any', 'Любая часть', 'Задета клетка, которой область хотя бы касается (метод шаблона из «Руководства Занатара»). Задетых клеток выходит больше.') }}
+      {{ opt('radio', 'vtt_aoe_rule', 'center', rules.vtt.aoe_rule == 'center', 'Центр клетки', 'Задета клетка, чей центр внутри области.') }}
+    </div>
+    <h3 class="cs-sub">Как ходят игроки</h3>
+    <div class="cs-seg">
+      {{ opt('radio', 'vtt_moves', 'self', rules.vtt.player_moves == 'self', 'Сами', 'Игрок тянет фишку своего героя, и она сразу встаёт на место. В бою только в свой ход. Работает, если на «Отряде» включено «Игроки сами вносят данные».') }}
+      {{ opt('radio', 'vtt_moves', 'request', rules.vtt.player_moves == 'request', 'По заявке', 'Игрок показывает, куда хочет встать; фишка двигается, когда вы примете заявку.') }}
+      {{ opt('radio', 'vtt_moves', 'gm', rules.vtt.player_moves == 'gm', 'Только Мастер', 'Игроки говорят вслух, фишки переставляете вы.') }}
+    </div>
+    {{ sw('vtt_ruler_pl_share', rules.vtt.ruler_pl_share, 'Линейки игроков видны всем', 'Когда игрок меряет путь, линейку видят все и телевизор. Игрок может переключить её на «Только мне».') }}
+    {{ sw('vtt_ruler_gm_share', rules.vtt.ruler_gm_share, 'Линейка Мастера видна всем', 'Выключено: вашу линейку видите только вы, пока не включите «Всем» на самой линейке.') }}
+    {{ sw('vtt_doors_players', rules.vtt.doors_players, 'Игроки открывают двери', 'Игрок касается значка двери рядом со своей фишкой (в бою только в свой ход). Запертую дверь открываете вы: на поле появится «пробует дверь».') }}
+    {{ sw('vtt_aoe_players', rules.vtt.aoe_players, 'Игроки предлагают области заклинаний', 'Игрок ставит шаблон своего заклинания на поле, его видят все. Применяете область вы, кнопкой «Открыть действие».') }}
+    {{ sw('vtt_quiet', rules.vtt.quiet, 'Тихая сессия', 'Погода на поле без частиц, только лёгкая тонировка. Для слабых устройств и когда движение на экране отвлекает.') }}
+    {{ sw('vtt_encounter', rules.vtt.encounter, 'Подсказка сложности встречи', 'У выбранных врагов на поле и в «Проверить поле» видно, например, «Сложный: 1 200 × 2 = 2 400 опыта» и пороги отряда (Руководство Мастера). Видна только вам и ничего не запрещает.') }}
+    {{ sw('vtt_draw_players', rules.vtt.draw_players, 'Игроки рисуют на поле', 'Перо, стрелки и надписи у игроков. Выключено: рисуете только вы (за живым столом общая карта быстро превращается в кашу). Метки игроки ставят всегда.') }}
+    {{ sw('vtt_aoo', rules.vtt.aoo, 'Подсказывать атаки по возможности', 'Если фишка в бою уходит из досягаемости врага без «Отхода», сайт напомнит вам и игроку: «атака по возможности: Гоблин 2».') }}
+    {{ sw('vtt_flank', rules.vtt.flank, 'Фланг (Руководство Мастера, с. 251)', 'Дополнительное правило: если два союзника стоят на противоположных сторонах или углах врага, у них преимущество на рукопашные атаки. «Прицел» покажет это сам.') }}
+    {{ sw('vtt_pause_off_on_combat', rules.vtt.pause_off_on_combat, 'Начало боя снимает паузу движения', 'Если вы поставили «Паузу» и начали бой на поле, пауза снимется сама.') }}
+    {{ sw('vtt_number_on_reveal', rules.vtt.number_on_reveal, 'Спрятанные враги получают номер, когда показались', 'Иначе по номерам «Гоблин 1» и «Гоблин 4» игроки поймут, что 2 и 3 где-то прячутся.') }}
+    {{ sw('vtt_tv_on_combat', rules.vtt.tv_on_combat, 'Бой начат с поля — поле на телевизоре', 'Телевизор сам переходит на поле, с которого начат бой.') }}
+  </section>
+
+  <section class="cs-card" id="rulings-rules">
+    <input type="hidden" name="rulings_form" value="1">
+    <h2>«Не по правилам» — решаете вы</h2>
+    <p class="muted small tip-line">Что делать с изменением не по правилам, пока вы не решили. <span class="help-wrap"><button type="button" class="help-q" aria-label="Подробнее" aria-expanded="false">?</button><span class="help-pop" role="note" hidden>Если игрок сохранил лист, повышение или подготовку не по правилам (лишнее заклинание, черта без требования, навык без источника), сайт сначала показывает это ему. Отправленный вопрос приходит вам «На решение» (⚠ у вашего имени). Принятое становится хоумрулом и больше не всплывает.</span></span></p>
+    <h3 class="cs-sub">Во время сессии</h3>
+    <div class="cs-seg">
+      {{ opt('radio', 'rul_live', 'a', rules.rulings.live == 'a', 'Применять сразу', 'В листе появится жёлтая метка «на рассмотрении». Если отклоните, изменение откатится. Игра не стоит.') }}
+      {{ opt('radio', 'rul_live', 'b', rules.rulings.live == 'b', 'Ждать решения', 'Изменение не применяется, пока вы не примете. Строже, но игрок ждёт.') }}
+    </div>
+    <h3 class="cs-sub">Между сессиями</h3>
+    <div class="cs-seg">
+      {{ opt('radio', 'rul_idle', 'a', rules.rulings.idle == 'a', 'Применять сразу', 'В листе появится метка «на рассмотрении», при отклонении изменение откатится.') }}
+      {{ opt('radio', 'rul_idle', 'b', rules.rulings.idle == 'b', 'Ждать решения', 'Лист меняется, только когда вы приняли.') }}
+    </div>
+    <p class="muted small">Повышение уровня всегда применяется сразу, но такой вопрос можно вернуть игроку на исправление. В бою всплывающих уведомлений нет, только счётчик, а после боя приходит одно уведомление.</p>
+  </section>
+
+  <div class="row cs-actions">
+    <button class="btn">Сохранить</button>
+    <a class="btn btn-ghost" href="{{ url_for('index') }}">Отмена</a>
+  </div>
+</form>
+{% if c %}
+<section class="camp-del" aria-labelledby="camp-del-h">
+  <h2 id="camp-del-h">Удаление кампании</h2>
+  {% if n_chars %}
+  <p class="muted small">В кампании {{ n_chars }} {{ n_chars|plural('персонаж', 'персонажа', 'персонажей') }}: сначала перенесите их в другую кампанию или удалите. Завершить кампанию можно и без этого, статусом «Завершена» выше.</p>
+  <button type="button" class="btn btn-small btn-danger" disabled>Удалить кампанию</button>
+  {% else %}
+  <p class="muted small">Вместе с кампанией удалятся {{ n_sessions }} {{ n_sessions|plural('сессия', 'сессии', 'сессий') }} и всё, что к ним привязано. Отменить нельзя.</p>
+  <form method="post" action="{{ url_for('campaign_delete', cid=c.id) }}" data-sure="Удалить кампанию «{{ c.name }}» вместе с {{ n_sessions }} {{ n_sessions|plural('сессией', 'сессиями', 'сессиями') }}? Отменить нельзя." data-sure-yes="Удалить кампанию">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn btn-small btn-danger">Удалить кампанию</button>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
+<script>
+(function () {
+  var boxes = Array.prototype.slice.call(document.querySelectorAll('.fl input'));
+  function sum() {
+    var on = boxes.filter(function (b) { return b.checked; }).map(function (b) { return +b.value; }).sort(function (a, b) { return a - b; });
+    var off = boxes.length - on.length;
+    boxes.forEach(function (b) { b.closest('.fl').classList.toggle('is-off', !b.checked); });
+    document.getElementById('feat-sum').textContent = !on.length ? 'Черты выключены на всех уровнях.'
+      : off === 0 ? 'Черты разрешены на всех уровнях.'
+      : 'Черты разрешены на уровнях: ' + on.join(', ') + '. Выключены: ' + (boxes.length - on.length) + '.';
+  }
+  boxes.forEach(function (b) { b.addEventListener('change', sum); });
+  document.getElementById('pb-std').addEventListener('click', function () { document.getElementById('pb-total').value = 27; });
+  var methods = Array.prototype.slice.call(document.querySelectorAll('input[name=method]'));
+  methods.forEach(function (m) {
+    m.addEventListener('change', function () {
+      var none = !methods.some(function (x) { return x.checked; });
+      document.getElementById('method-warn').hidden = !none;
+    });
+  });
+  document.querySelectorAll('[data-all]').forEach(function (btn) {
+    btn.addEventListener('click', function () { boxes.forEach(function (b) { b.checked = btn.dataset.all === '1'; }); sum(); });
+  });
+  sum();
+  // заклинания: книги, поиск и фильтры списка, сводка запретов
+  var books = Array.prototype.slice.call(document.querySelectorAll('.sb-book input'));
+  var rows = Array.prototype.slice.call(document.querySelectorAll('.sb-row'));
+  var q = document.getElementById('sb-q'), fBook = document.getElementById('sb-book'), fLvl = document.getElementById('sb-lvl'), fShow = document.getElementById('sb-show');
+  function bookOff() { var o = {}; books.forEach(function (b) { if (!b.checked) o[b.value] = 1; }); return o; }
+  function visible(r) {
+    var t = q.value.trim().toLowerCase(), off = !r.querySelector('input').checked || bookOff()[r.dataset.book];
+    return (!t || r.dataset.name.indexOf(t) >= 0) && (!fBook.value || r.dataset.book === fBook.value) &&
+      (fLvl.value === '' || r.dataset.lvl === fLvl.value) && (fShow.value !== 'off' || off) && (fShow.value !== 'forced' || r.dataset.forced);
+  }
+  function spells() {
+    var off = bookOff(), banned = 0, forced = 0, shown = 0;
+    books.forEach(function (b) {
+      var card = b.closest('.sb-book');
+      card.querySelector('.sb-warn').hidden = b.checked || !+card.dataset.forced;
+    });
+    rows.forEach(function (r) {
+      var no = !r.querySelector('input').checked || !!off[r.dataset.book];
+      r.classList.toggle('is-off', no);
+      r.classList.toggle('by-book', !!off[r.dataset.book]);
+      if (no) { banned++; if (r.dataset.forced) forced++; }
+      var v = visible(r); r.hidden = !v; if (v) shown++;
+    });
+    document.getElementById('sb-sum').textContent = (banned ? 'Под запретом заклинаний: ' + banned + ' из ' + rows.length +
+      (forced ? '. Из них ' + forced + ' всё равно выдают умения: у таких героев они останутся в листе с пометкой о запрете.' : '.')
+      : 'Разрешены все ' + rows.length + ' заклинаний.') + ' Показано: ' + shown + '.';
+  }
+  [q, fBook, fLvl, fShow].forEach(function (el) { el.addEventListener('input', spells); });
+  books.concat(rows.map(function (r) { return r.querySelector('input'); })).forEach(function (b) { b.addEventListener('change', spells); });
+  document.querySelectorAll('[data-sb-all]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var on = btn.dataset.sbAll === '1', shown = rows.filter(function (r) { return !r.hidden; });
+      function apply() { shown.forEach(function (r) { r.querySelector('input').checked = on; }); spells(); }
+      if (on || shown.length < rows.length || !window.sure) return apply();
+      window.sure('Выключить все ' + rows.length + ' заклинаний? Поиск и фильтры пусты, поэтому под запрет попадёт весь справочник. До сохранения всё можно вернуть кнопкой «Включить показанные».', 'Выключить все')
+        .then(function (ok) { if (ok) apply(); });
+    });
+  });
+  // оглавление: подсвечивается раздел, который сейчас на экране
+  var bar = document.querySelector('.topbar');      // оглавление прилипает ровно под шапкой
+  function barH() { if (bar) document.documentElement.style.setProperty('--topbar-h', bar.getBoundingClientRect().height + 'px'); }
+  barH(); window.addEventListener('resize', barH);
+  var toc = Array.prototype.slice.call(document.querySelectorAll('.cs-toc a'));
+  if ('IntersectionObserver' in window && toc.length) {
+    var seen = {};
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (e) { seen[e.target.id] = e.isIntersecting; });
+      var cur = null;
+      toc.some(function (a) { var id = a.getAttribute('href').slice(1); if (seen[id]) { cur = a; return true; } return false; });
+      if (!cur || cur.classList.contains('on')) return;
+      toc.forEach(function (a) { var on = a === cur; a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
+      var nav = cur.parentElement;       // на телефоне оглавление прокручивается вбок — текущий пункт держим на виду
+      nav.scrollTo({left: cur.offsetLeft - (nav.clientWidth - cur.offsetWidth) / 2, behavior: 'smooth'});
+    }, {rootMargin: '-35% 0px -55% 0px'});
+    toc.forEach(function (a) { var el = document.getElementById(a.getAttribute('href').slice(1)); if (el) io.observe(el); });
+  }
+  spells();
+})();
+</script>
+{{ sign_picker_scripts(ritual_drawn(), defer=true) }}
+{% endblock %}

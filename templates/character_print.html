@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="ru" data-style="parchment" data-orn="vine" data-font="chronicle" data-pencil="0" data-paper="a4">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ ch.name }} — лист героя</title>
+<script src="{{ asset('app-bridge.js') }}"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,700;1,500&family=Cormorant+SC:wght@600;700&family=Marck+Script&display=swap">
+<link rel="stylesheet" href="{{ asset('fonts/fonts.css') }}">
+<link rel="stylesheet" href="{{ asset('sheet-print.css') }}">
+<style id="pagesize">@page { size: A4; margin: 0; }</style>
+<script>(function () { try { var s = JSON.parse(localStorage.getItem('sheetprint') || '{}'); for (var k in s) document.documentElement.setAttribute('data-' + k, s[k]); } catch (e) {} })();</script>
+</head>
+<body>
+{% set k = ch.calc %}{% set d = ch.data %}
+{% macro orn_corner(cls) %}<svg class="corner {{ cls }}" viewBox="0 0 140 140" aria-hidden="true"><use href="#orn-corner"/></svg>{% endmacro %}
+{% macro divider() %}<svg class="divider" viewBox="0 0 400 16" preserveAspectRatio="none" aria-hidden="true"><use href="#orn-divider"/></svg>{% endmacro %}
+{% macro box(title, cls='') %}<section class="box {{ cls }}"><h3><span>{{ title }}</span></h3>{{ caller() }}</section>{% endmacro %}
+{% macro dots(n, cls='') %}{% for i in range(n) %}<i class="dot {{ cls }}"></i>{% endfor %}{% endmacro %}
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    {# Угол «Лоза»: двойная рамка, завиток и листья #}
+    <symbol id="orn-vine" viewBox="0 0 140 140">
+      <path d="M8 136V52Q8 8 52 8h84" fill="none" stroke="currentColor" stroke-width="2.4"/>
+      <path d="M17 136V58Q17 17 58 17h78" fill="none" stroke="currentColor" stroke-width=".9"/>
+      <path d="M8 52c18 0 30 8 34 22s-2 26-14 26-16-12-8-18 18 0 16 12" fill="none" stroke="currentColor" stroke-width="1.6"/>
+      <path d="M52 8c0 18 8 30 22 34s26-2 26-14-12-16-18-8 0 18 12 16" fill="none" stroke="currentColor" stroke-width="1.6"/>
+      <path d="M30 30c8-10 20-10 26-2-8 8-18 8-26 2zM30 30c-10 8-10 20-2 26 8-8 8-18 2-26z" fill="currentColor" opacity=".85"/>
+      <circle cx="30" cy="30" r="3.4" fill="currentColor"/>
+      <path d="M96 8c4 6 10 8 16 6-2 6-10 8-16 4zM8 96c6 4 8 10 6 16-6-2-8-10-4-16z" fill="currentColor" opacity=".7"/>
+    </symbol>
+    {# Угол «Кельтский»: переплетённые петли #}
+    <symbol id="orn-celtic" viewBox="0 0 140 140">
+      <path d="M8 136V8h128" fill="none" stroke="currentColor" stroke-width="2.4"/>
+      <path d="M16 136V16h120" fill="none" stroke="currentColor" stroke-width=".9"/>
+      <g fill="none" stroke="currentColor" stroke-width="2.2">
+        <path d="M24 24c20 0 32 12 32 32S44 88 24 88"/><path d="M24 24c0 20 12 32 32 32s32-12 32-32"/>
+        <circle cx="40" cy="40" r="14"/><path d="M56 56c14 14 14 30 0 44M56 56c14-14 30-14 44 0"/>
+      </g>
+      <g fill="none" stroke="var(--paper, #fff)" stroke-width="4"><path d="M45 26l4 3M26 45l3 4"/></g>
+      <circle cx="40" cy="40" r="4" fill="currentColor"/>
+    </symbol>
+    {# Угол «Руны»: рамка с рунами по краю #}
+    <symbol id="orn-runes" viewBox="0 0 140 140">
+      <path d="M8 136V8h128" fill="none" stroke="currentColor" stroke-width="2"/>
+      <path d="M20 136V20h116" fill="none" stroke="currentColor" stroke-width=".8"/>
+      <g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+        <path d="M14 34v10M11 37l6 4M14 56v10l3-4M14 78v10M11 81h6M14 100v10l-3-3 6-4"/>
+        <path d="M34 14h10M37 11l4 6M56 14h10l-4 3M78 14h10M81 11v6M100 14h10l-3-3-4 6"/>
+      </g>
+      <path d="M28 28l8 0 0 8M28 28l10 10" fill="none" stroke="currentColor" stroke-width="1.8"/>
+      <rect x="25" y="25" width="6" height="6" transform="rotate(45 28 28)" fill="currentColor"/>
+    </symbol>
+    <symbol id="orn-none" viewBox="0 0 140 140"><path d="M8 136V8h128" fill="none" stroke="currentColor" stroke-width="1.4"/></symbol>
+    <symbol id="orn-divider" viewBox="0 0 400 16"><path d="M0 8h184M216 8h184" stroke="currentColor" stroke-width="1"/><path d="M200 1l7 7-7 7-7-7z" fill="currentColor"/><circle cx="182" cy="8" r="2" fill="currentColor"/><circle cx="218" cy="8" r="2" fill="currentColor"/></symbol>
+    <symbol id="shield" viewBox="0 0 100 116"><path d="M50 3 93 15v38c0 30-20 50-43 60C27 103 7 83 7 53V15z"/></symbol>
+  </defs>
+</svg>
+
+{# ---------- Панель оформления (только на экране) ---------- #}
+<aside class="pp-panel" aria-label="Оформление листа">
+  <a class="pp-back" href="{{ url_for('character_view', cid=ch.id) }}">← К листу</a>
+  <h1>Лист для печати</h1>
+  <p class="pp-note">Нажмите «Печать / PDF» и выберите «Сохранить как PDF». В настройках печати поставьте поля «нет» или «по умолчанию» и включите фон.</p>
+  <div class="pp-group" data-opt="style"><b>Бумага</b>
+    <button data-v="parchment">Пергамент</button><button data-v="royal">Королевский</button><button data-v="grimoire">Гримуар</button><button data-v="clean">Чистый лист</button></div>
+  <div class="pp-group" data-opt="orn"><b>Орнамент</b>
+    <button data-v="vine">Лоза</button><button data-v="celtic">Кельтский</button><button data-v="runes">Руны</button><button data-v="none">Без</button></div>
+  <div class="pp-group" data-opt="font"><b>Шрифт</b>
+    <button data-v="chronicle">Летопись</button><button data-v="book">Книга</button><button data-v="script">Каллиграфия</button><button data-v="clear">Ясность</button></div>
+  <div class="pp-group" data-opt="paper"><b>Формат</b><button data-v="a4">A4</button><button data-v="letter">Letter</button></div>
+  <div class="pp-group pp-checks"><b>Что печатать</b>
+    <label><input type="checkbox" data-sec="portrait" checked> Портрет</label>
+    <label><input type="checkbox" data-sec="spells" checked> Заклинания</label>
+    <label><input type="checkbox" data-sec="features" checked> Умения класса</label>
+    <label><input type="checkbox" data-sec="gear" checked> Снаряжение</label>
+    <label><input type="checkbox" data-sec="story" checked> Личность и предыстория</label>
+    <label><input type="checkbox" data-pencil> Поля для карандаша (хиты и ячейки пустые)</label>
+  </div>
+  <button class="pp-print" type="button" onclick="window.print()">🖨 Печать / PDF</button>
+</aside>
+
+{# ================= Страница 1 ================= #}
+<main class="sheet" id="sheet">
+<article class="page p1">
+  {{ orn_corner('tl') }}{{ orn_corner('tr') }}{{ orn_corner('bl') }}{{ orn_corner('br') }}
+  <header class="hero">
+    <div class="hero-txt">
+      <div class="kicker">{{ campaign_title(campaign) if campaign else '' }}</div>
+      <h1 class="name">{{ ch.name }}</h1>
+      {{ divider() }}
+      <div class="facts">
+        <span><small>Класс</small>{{ ch.class_name or '—' }}{% if k.level %} · {{ k.level }} ур.{% endif %}{% if k.subclass %}<em>{{ k.subclass.name }}</em>{% endif %}</span>
+        <span><small>Раса</small>{{ ch.race_name or '—' }}</span>
+        <span><small>Предыстория</small>{{ k.background.name if k.background else '—' }}</span>
+        <span><small>Мировоззрение</small>{{ (k.alignment.name if k.alignment and k.alignment.name is defined else k.alignment) or '—' }}</span>
+        <span><small>Игрок</small>{{ ch.owner or '—' }}</span>
+      </div>
+    </div>
+    <div class="medal" data-sec="portrait">
+      {% if ch.portrait %}<img src="{{ url_for('portrait_file', name=ch.portrait) }}" alt="">{% else %}<span class="medal-l">{{ ch.name[:1]|upper }}</span>{% endif %}
+      <span class="medal-lvl">{{ k.level or '—' }}</span>
+    </div>
+  </header>
+
+  <div class="band">
+    {% for a in k.abilities %}
+    <div class="abil"><svg class="sh" viewBox="0 0 100 116" aria-hidden="true"><use href="#shield"/></svg>
+      <small title="{{ a.name }}">{{ a.short }}</small><b>{{ a.mod }}</b><span class="score">{{ a.score }}</span></div>
+    {% endfor %}
+    <div class="band-side">
+      <span class="pill"><b>{{ k.prof }}</b><small>Бонус<br>мастерства</small></span>
+      <span class="pill"><i class="tick"></i><small>Вдохно&shy;вение</small></span>
+      <span class="pill"><b>{{ k.passive }}</b><small>Пассивное<br>восприятие</small></span>
+    </div>
+  </div>
+
+  <div class="cols">
+    <div class="col col-a">
+      {% call box('Спасброски') %}
+        <ul class="rows">{% for s in k.saves %}<li><i class="pr{{ ' on' if s.prof }}"></i><b>{{ s.bonus }}</b><span>{{ s.name }}</span></li>{% endfor %}</ul>
+      {% endcall %}
+      {% call box('Навыки', 'grow') %}
+        <ul class="rows skills">{% for s in k.skills %}<li><i class="pr{{ ' on' if s.prof }}{{ ' ex' if s.expert }}"></i><b>{{ s.bonus }}</b><span>{{ s.name }} <small>{{ s.ability }}</small></span></li>{% endfor %}</ul>
+      {% endcall %}
+    </div>
+
+    <div class="col col-b">
+      <div class="trio">
+        <div class="stat ac"><svg class="sh" viewBox="0 0 100 116" aria-hidden="true"><use href="#shield"/></svg><b>{{ ac.value if ac else '—' }}</b><small>КД</small></div>
+        <div class="stat"><b>{{ k.initiative }}</b><small>Инициатива</small></div>
+        <div class="stat"><b>{{ k.speed }}</b><small>Скорость</small></div>
+      </div>
+      {% call box('Хиты', 'hp') %}
+        <div class="hp-row"><div><small>Максимум</small><b>{{ k.hp or '—' }}</b></div>
+          <div class="pen"><small>Сейчас</small><b>{{ tv.hp if tv and tv.hp is not none else '' }}</b></div>
+          <div class="pen"><small>Временные</small><b>{{ tv.temp if tv and tv.temp else '' }}</b></div></div>
+        <div class="hp-sub"><span><small>Кости хитов</small><b>{{ k.level }}{{ ('к' ~ k.cls.hit_die) if k.cls else '' }}</b></span>
+          <span class="ds"><small>Спасброски от смерти</small><span>✓ {{ dots(3) }}</span><span>✗ {{ dots(3, 'bad') }}</span></span></div>
+      {% endcall %}
+      {% call box('Атаки и оружие') %}
+        <table class="atk"><thead><tr><th>Оружие</th><th>Атака</th><th>Урон</th></tr></thead><tbody>
+          {% for a in inv.attacks %}<tr><td>{{ a.name }}</td><td>{{ a.to_hit }}</td><td>{{ a.damage }}{% if a.versatile %} <small>/ {{ a.versatile }}</small>{% endif %}</td></tr>{% endfor %}
+          {% for i in range([0, 3 - inv.attacks|length]|max) %}<tr class="blank"><td></td><td></td><td></td></tr>{% endfor %}
+        </tbody></table>
+        {% if k.spell %}<p class="spellline">Заклинания: <b>{{ k.spell.ability }}</b> · Сл <b>{{ k.spell.dc }}</b> · атака <b>{{ k.spell.attack }}</b></p>{% endif %}
+      {% endcall %}
+      {% if passport and passport.uses %}
+      {% call box('Особые силы', 'grow') %}
+        <ul class="uses">{% for u in passport.uses %}<li><span>{{ u.name }} <small>{{ u.reset }}</small></span><span class="boxes">{{ dots(u.max if u.max < 10 else 10, 'sq') }}</span></li>{% endfor %}</ul>
+      {% endcall %}
+      {% endif %}
+    </div>
+
+    <div class="col col-c">
+      <div class="grow" data-sec="features">
+      {% call box('Умения и черты', 'fill') %}
+        <ul class="feat">
+          {% if passport %}{% for f in passport.features if f[0] <= k.level %}<li><b>{{ f[1] }}</b> <small>{{ f[0] }} ур.</small></li>{% endfor %}{% endif %}
+          {% for f in k.feats %}<li><b>{{ f.name }}</b> <small>черта</small></li>{% endfor %}
+          {% set skip = ['Увеличение характеристик', 'Возраст', 'Размер', 'Скорость', 'Языки', 'Мировоззрение', 'Подрасы', 'Разновидности'] %}
+          {% for src in [k.race, k.subrace] if src and src.traits %}{% for t in src.traits if t[0] not in skip %}<li><b>{{ t[0] }}</b> <small>раса</small></li>{% endfor %}{% endfor %}
+        </ul>
+      {% endcall %}
+      </div>
+      {% call box('Владения и языки') %}
+        <dl class="prof">{% for group in k.proficiencies.groups if group['items'] %}<dt>{{ group.name }}</dt><dd>{{ group['items']|map(attribute='name')|join(', ') }}</dd>{% endfor %}
+          {% if d.languages %}<dt>Ещё языки</dt><dd>{{ d.languages }}</dd>{% endif %}{% if k.darkvision %}<dt>Чувства</dt><dd>Тёмное зрение {{ k.darkvision }} фт.</dd>{% endif %}</dl>
+      {% endcall %}
+    </div>
+  </div>
+  <footer class="foot">{{ world_name }} · лист героя · {{ today }}</footer>
+</article>
+</main>
+
+{# ================= Страница 2 и дальше — складываются сами (static: скрипт ниже) ================= #}
+<template id="flow-page">
+  <article class="page flow">
+    {{ orn_corner('tl') }}{{ orn_corner('tr') }}{{ orn_corner('bl') }}{{ orn_corner('br') }}
+    <header class="hero small"><h2 class="name">{{ ch.name }}</h2>{{ divider() }}</header>
+    <div class="flow-body"></div>
+    <footer class="foot">{{ world_name }} · лист героя · {{ today }} · <span class="pg"></span></footer>
+  </article>
+</template>
+<div id="flow-src" hidden>
+  {% if k.spells and k.spell %}
+  <div class="fl spell-head" data-sec="spells"><span>Базовая характеристика <b>{{ k.spell.ability }}</b></span><span>Сл спасброска <b>{{ k.spell.dc }}</b></span><span>Бонус атаки <b>{{ k.spell.attack }}</b></span>
+    <span class="muted">К — концентрация · Р — ритуал{% if k.prep %} · ✓ — подготовлено{% endif %}</span></div>
+  {% set by = {} %}{% for s in k.spells %}{% set _ = by.setdefault(s.level, []).append(s) %}{% endfor %}
+  <div class="fl-cols spells" data-sec="spells">
+    {% for lvl in by|sort %}
+    <h4 class="sl-h" data-head="{{ 'Заговоры' if lvl == 0 else lvl ~ ' круг' }}">{% if lvl == 0 %}Заговоры{% else %}{{ lvl }} круг{% endif %}
+      {% if lvl > 0 and passport and passport.slots and passport.slots|length >= lvl and passport.slots[lvl - 1] %}<span class="slots">{{ dots(passport.slots[lvl - 1], 'sq') }}</span>{% endif %}</h4>
+    {% for s in by[lvl]|sort(attribute='name') %}<div class="sp"><b>{{ s.name }}</b>{% if s.mode in ('prepared', 'always') %}<i class="tag">✓</i>{% endif %}{% if s.concentration %}<i class="tag">К</i>{% endif %}{% if s.ritual %}<i class="tag">Р</i>{% endif %}
+      <small>{{ s.time.split(',')[0]|replace('1 бонусное действие', 'бонус')|replace('1 действие', 'действие')|replace('1 реакция', 'реакция') }} · {{ s.range.split('(')[0]|trim }}</small></div>{% endfor %}
+    {% endfor %}
+  </div>
+  {% endif %}
+  <div class="fl cols two">
+    <div data-sec="gear">
+    {% call box('Снаряжение') %}
+      <ul class="gear">{% for it in inv['items'] %}<li><span>{{ it.name }}{% if it.qty and it.qty > 1 %} ×{{ it.qty }}{% endif %}</span><small>{{ (it.weight * (it.qty or 1))|round(1) if it.weight else '' }}</small></li>{% else %}<li class="muted">—</li>{% endfor %}</ul>
+      <div class="coins">{% for c in inv.coins %}<span class="coin c-{{ c[0] }}"><b>{{ c[2] }}</b><small>{{ c[1] }}</small></span>{% endfor %}</div>
+    {% endcall %}
+    </div>
+    <div data-sec="story">
+    {% call box('Личность') %}
+      {% set pers = d.personality or {} %}
+      <dl class="pers"><dt>Черты</dt><dd>{{ pers.traits or '' }}</dd><dt>Идеалы</dt><dd>{{ pers.ideals or '' }}</dd><dt>Привязанности</dt><dd>{{ pers.bonds or '' }}</dd><dt>Слабости</dt><dd>{{ pers.flaws or '' }}</dd></dl>
+    {% endcall %}
+    </div>
+  </div>
+  {% if backstory_html or (d.appearance and (d.appearance is not mapping or d.appearance.values()|select|list)) %}
+  <div class="fl" data-sec="story">{% call box('Предыстория', 'story') %}<div class="story-txt">{{ backstory_html or '' }}</div>{% set ap = d.appearance %}{% if ap is mapping %}{% set bits = [] %}{% for key, lab in [('gender', 'пол'), ('height', 'рост'), ('weight', 'вес'), ('eyes', 'глаза'), ('hair', 'волосы'), ('skin', 'кожа')] if ap[key] %}{% set _ = bits.append(lab ~ ': ' ~ ap[key]) %}{% endfor %}{% if bits or ap.description %}<p><b>Внешность.</b> {{ bits|join(', ') }}{{ '. ' if bits and ap.description }}{{ ap.description or '' }}</p>{% endif %}{% elif ap %}<p><b>Внешность.</b> {{ ap }}</p>{% endif %}{% endcall %}</div>
+  {% endif %}
+  <div class="fl notes-fl">{% call box('Заметки', 'notes') %}<div class="lines"></div>{% endcall %}</div>
+</div>
+<script>
+(function () {
+  var root = document.documentElement, KEY = 'sheetprint';
+  function load() { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } }
+  function save(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} }
+  var st = load();
+  function paint() {
+    document.querySelectorAll('.pp-group[data-opt]').forEach(function (g) {
+      var v = root.getAttribute('data-' + g.dataset.opt);
+      g.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.v === v ? 'true' : 'false'); });
+    });
+    var hide = (st.hide || '').split(',');
+    document.querySelectorAll('[data-sec]').forEach(function (el) { if (el.tagName !== 'INPUT') el.hidden = hide.indexOf(el.dataset.sec) >= 0; });
+    document.querySelectorAll('input[data-sec]').forEach(function (i) { i.checked = hide.indexOf(i.dataset.sec) < 0; });
+    document.querySelector('input[data-pencil]').checked = root.getAttribute('data-pencil') === '1';
+    document.querySelectorAll('.corner').forEach(function (c) { c.querySelector('use').setAttribute('href', '#orn-' + root.getAttribute('data-orn')); });
+    document.getElementById('pagesize').textContent = '@page { size: ' + (root.getAttribute('data-paper') === 'letter' ? 'letter' : 'A4') + '; margin: 0; }';
+    paginate();
+  }
+  /* Страницы 2, 3…: блоки (заклинания, снаряжение, личность, предыстория, заметки) раскладываются по страницам сами.
+     Список заклинаний — колонками; не поместился — продолжается на новой странице с тем же заголовком круга. */
+  function paginate() {
+    var sheet = document.getElementById('sheet'), tpl = document.getElementById('flow-page'), src = document.getElementById('flow-src');
+    sheet.querySelectorAll('.page.flow').forEach(function (p) { p.remove(); });
+    var hide = (st.hide || '').split(','), page, body;
+    function newPage() {
+      var frag = tpl.content.cloneNode(true); page = frag.querySelector('.page'); body = page.querySelector('.flow-body');
+      page.querySelectorAll('.corner use').forEach(function (u) { u.setAttribute('href', '#orn-' + root.getAttribute('data-orn')); });
+      sheet.appendChild(page);
+    }
+    function over() { return body.scrollHeight > body.clientHeight + 1; }
+    function fit(cols) { cols.style.height = Math.max(40, body.clientHeight - (cols.offsetTop - body.offsetTop)) + 'px'; }
+    function colsOver(cols) { return cols.scrollWidth > cols.clientWidth + 2; }
+    function settle(cols) { cols.style.height = ''; cols.classList.add('done'); }
+    newPage();
+    [].forEach.call(src.children, function (blk) {
+      if (blk.dataset.sec && hide.indexOf(blk.dataset.sec) >= 0) return;
+      if (blk.classList.contains('fl-cols')) {
+        var cols = blk.cloneNode(false), head = null; body.appendChild(cols); fit(cols);
+        [].forEach.call(blk.children, function (it) {
+          var c = it.cloneNode(true);
+          if (c.classList.contains('sl-h')) head = c;
+          cols.appendChild(c);
+          if (!colsOver(cols)) return;
+          cols.removeChild(c);
+          if (cols.lastElementChild && cols.lastElementChild.classList.contains('sl-h')) cols.removeChild(cols.lastElementChild);
+          newPage(); cols = blk.cloneNode(false); body.appendChild(cols); fit(cols);
+          if (!c.classList.contains('sl-h') && head) { var h = head.cloneNode(true); h.classList.add('cont'); cols.appendChild(h); }
+          cols.appendChild(c);
+        });
+        settle(cols);
+        return;
+      }
+      var b = blk.cloneNode(true); b.hidden = false; body.appendChild(b);
+      if (over() && body.children.length > 1) { body.removeChild(b); newPage(); body.appendChild(b); }
+    });
+    var all = sheet.querySelectorAll('.page');
+    sheet.querySelectorAll('.page.flow .pg').forEach(function (el, i) { el.textContent = 'стр. ' + (i + 2) + ' из ' + all.length; });
+  }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { paginate(); });
+  window.addEventListener('beforeprint', paginate);
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('.pp-group[data-opt] button'); if (!b) return;
+    var k = b.closest('.pp-group').dataset.opt; root.setAttribute('data-' + k, b.dataset.v); st[k] = b.dataset.v; save(st); paint();
+  });
+  document.addEventListener('change', function (e) {
+    if (e.target.matches('input[data-sec]')) {
+      var hide = []; document.querySelectorAll('input[data-sec]').forEach(function (i) { if (!i.checked) hide.push(i.dataset.sec); });
+      st.hide = hide.join(','); save(st); paint();
+    } else if (e.target.matches('input[data-pencil]')) {
+      root.setAttribute('data-pencil', e.target.checked ? '1' : '0'); st.pencil = e.target.checked ? '1' : '0'; save(st);
+    }
+  });
+  paint();
+})();
+</script>
+</body>
+</html>

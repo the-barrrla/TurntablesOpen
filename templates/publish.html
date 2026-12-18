@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block title %}Импорт и публикация{% endblock %}
+{% block content %}
+<p class="muted small"><a href="{{ url_for('wiki_home') }}">← Вики</a></p>
+<h1>{{ icon('u-download') }} Импорт и публикация {{ help_q('publish') }}</h1>
+<p class="muted">Загрузите хранилище Obsidian, проверьте статьи и опубликуйте то, что игрокам можно знать. <b>Всё импортированное сначала скрыто</b>: игроки не увидят ни статей, ни ссылок на них.</p>
+
+<div class="pub-grid">
+  <form method="post" enctype="multipart/form-data" class="card pub-import" id="pub-import">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="import">
+    <h2>Импорт из Obsidian</h2>
+    <div class="pub-src">
+      <label class="pub-drop">{{ icon('u-download') }} <b>Папка хранилища</b><span class="muted small">выберите папку целиком</span>
+        <input type="file" name="files" webkitdirectory directory multiple id="pub-folder"></label>
+      <span class="muted">или</span>
+      <label class="pub-drop">{{ icon('u-chest') }} <b>Zip-архив</b><span class="muted small">папка, сжатая в .zip</span>
+        <input type="file" name="archive" accept=".zip,application/zip" id="pub-zip"></label>
+    </div>
+    <p class="pub-picked muted small" aria-live="polite"></p>
+    <label class="switch sw-line"><input type="checkbox" name="overwrite" value="1" checked><span class="slider"></span> Обновлять статьи, которые уже есть (старая версия останется в истории; видимость не меняется)</label>
+    <label>Пропускать папки <input name="skip" value="{{ skip_default }}"></label>
+    <p class="muted small">Название статьи берётся из имени файла, раздел из папок (например, «География / Поселения»). Картинки из <code>![[…]]</code> загрузятся сами, <code>[[ссылки]]</code> и <code>aliases</code> сохранятся. Перед импортом сайт сделает копию базы.</p>
+    <button class="btn">Импортировать</button>
+  </form>
+  <div class="card pub-help">
+    <h2>{{ icon('u-lock') }} Тайное внутри статьи</h2>
+    <p class="small">Статью можно опубликовать, оставив в ней куски только для себя. Игроки не увидят их ни в статье, ни в поиске:</p>
+    <pre class="small">%% тайный комментарий %%
+
+&gt; [!secret] Что на самом деле
+&gt; Барон — оборотень.</pre>
+    <p class="small muted">Подходят и <code>[!gm]</code>, <code>[!мастер]</code>, <code>[!тайна]</code>. Обычные выноски Obsidian (<code>[!note]</code> и др.) показываются всем как цитата с заголовком. Проверить можно кнопкой «{{ icon('u-eye') }} Как видят игроки» на странице статьи.</p>
+  </div>
+</div>
+
+<form class="row pub-filter">
+  <div class="seg">
+    {% for k, n in [('hidden', 'Скрытые'), ('published', 'Опубликованные'), ('all', 'Все')] %}
+    <button name="status" value="{{ k }}" aria-pressed="{{ 'true' if status == k else 'false' }}">{{ n }} <span class="muted small">{{ counts[k] }}</span></button>{% endfor %}
+  </div>
+  <input type="hidden" name="status" value="{{ status }}">
+  <label>Раздел <select name="category" onchange="this.form.submit()"><option value="">все</option>{% for x in categories %}<option value="{{ x }}" {{ 'selected' if x == cat }}>{{ x }}</option>{% endfor %}</select></label>
+  <label class="switch sw-line"><input type="checkbox" name="source" value="obsidian" {{ 'checked' if source }} onchange="this.form.submit()"><span class="slider"></span> только из Obsidian</label>
+  <label class="grow">Поиск <input type="search" name="q" value="{{ q }}" placeholder="название или текст"></label>
+</form>
+
+<form method="post" id="pub-list">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="back" value="{{ request.full_path }}">
+  <div class="pub-bulk">
+    <label class="check"><input type="checkbox" id="pub-all"> выбрать все <span class="muted small pub-count"></span></label>
+    <button class="btn btn-small" name="action" value="publish" data-sure="Опубликовать отмеченные статьи? Игроки сразу увидят их и ссылки на них (тайные куски внутри останутся скрыты)." data-sure-yes="Опубликовать">{{ icon('u-eye') }} Опубликовать</button>
+    <button class="btn btn-small btn-ghost" name="action" value="hide">{{ icon('u-lock') }} Скрыть</button>
+    <span class="pub-move"><select name="category" aria-label="Раздел"><option value="">— без раздела —</option>{% for x in categories %}<option value="{{ x }}">{{ x }}</option>{% endfor %}</select>
+      <button class="btn btn-small btn-ghost" name="action" value="category">В раздел</button></span>
+    <button class="btn btn-small btn-danger" name="action" value="delete" data-sure="Удалить отмеченные статьи вместе с историей? Это не отменить, но копия базы есть в «Участниках»." data-sure-yes="Удалить">Удалить</button>
+  </div>
+  {% if items %}
+  <div class="table-wrap">
+  <table class="table pub-table">
+    <tr><th></th><th>Статья</th><th>Раздел</th><th>Видят игроки</th><th>Обновлена</th><th></th></tr>
+    {% for a in items %}
+    <tr class="{{ 'is-hidden' if a.is_secret else 'is-published' }}">
+      <td><input type="checkbox" name="aid" value="{{ a.id }}" aria-label="Выбрать {{ a.title }}"></td>
+      <td><a href="{{ url_for('article', title=a.title) }}">{{ a.title }}</a>
+        {% if a.secret_blocks %}<span class="tag" title="Есть тайные куски, игроки их не видят">{{ icon('u-lock') }} тайное</span>{% endif %}
+        {% if a.source %}<br><span class="muted small" title="Файл в Obsidian">{{ a.source }}</span>{% endif %}</td>
+      <td class="small">{{ a.category or '—' }}</td>
+      <td>{% if a.is_secret %}<span class="pub-state hidden">{{ icon('u-lock') }} скрыта</span>{% else %}<span class="pub-state shown">{{ icon('u-eye') }} опубликована</span>{% endif %}</td>
+      <td class="muted small">{{ when(a.updated_at) }}</td>
+      <td class="pub-row-act">
+        <a class="btn btn-small btn-ghost" href="{{ url_for('article', title=a.title, **{'as': 'player'}) }}" title="Как видят игроки">{{ icon('u-eye') }}</a>
+        <a class="btn btn-small btn-ghost" href="{{ url_for('edit', title=a.title) }}" title="Править">{{ icon('u-edit') }}</a>
+        <button class="btn btn-small{{ '' if a.is_secret else ' btn-ghost' }}" name="one" value="{{ a.id }}" formaction="{{ url_for('publish') }}" data-act="{{ 'publish' if a.is_secret else 'hide' }}">{{ 'Опубликовать' if a.is_secret else 'Скрыть' }}</button>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+  {% else %}
+  <p class="empty-state">{{ icon('u-download') }} <span>{{ 'Скрытых статей нет, всё опубликовано. Новые статьи из Obsidian появятся здесь скрытыми.' if status == 'hidden' else 'Ничего не нашлось.' }}</span></p>
+  {% endif %}
+  <input type="hidden" name="action" value="" id="pub-act" disabled>
+</form>
+<script>
+(function () {
+  var list = document.getElementById('pub-list'), all = document.getElementById('pub-all'), cnt = list.querySelector('.pub-count');
+  function count() { var n = list.querySelectorAll('input[name=aid]:checked').length; cnt.textContent = n ? '· отмечено: ' + n : ''; }
+  all.addEventListener('change', function () { list.querySelectorAll('input[name=aid]').forEach(function (c) { c.checked = all.checked; }); count(); });
+  list.addEventListener('change', count);
+  // кнопка в строке: одна статья, без отметок
+  list.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-act]'); if (!b) return;
+    list.querySelectorAll('input[name=aid]').forEach(function (c) { c.checked = false; });
+    var act = document.getElementById('pub-act'); act.value = b.dataset.act; act.disabled = false;
+  });
+  // выбранная папка или архив
+  var imp = document.getElementById('pub-import'), picked = imp.querySelector('.pub-picked');
+  imp.addEventListener('change', function () {
+    var fs = document.getElementById('pub-folder').files, z = document.getElementById('pub-zip').files;
+    var md = Array.prototype.filter.call(fs, function (f) { return /\.md$/i.test(f.name); }).length;
+    picked.textContent = z.length ? 'Архив: ' + z[0].name : fs.length ? 'Папка: ' + md + ' заметок, ' + (fs.length - md) + ' других файлов' : '';
+  });
+  // папку отправляем сами — чтобы у каждого файла был путь внутри хранилища (по нему — разделы)
+  imp.addEventListener('submit', function (e) {
+    var fs = document.getElementById('pub-folder').files;
+    if (!fs.length) return;
+    e.preventDefault();
+    var fd = new FormData();
+    ['csrf_token', 'action', 'skip'].forEach(function (k) { fd.set(k, imp.elements[k].value); });
+    if (imp.elements.overwrite.checked) fd.set('overwrite', '1');
+    Array.prototype.forEach.call(fs, function (f) {
+      if (/\.(md|png|jpe?g|gif|webp)$/i.test(f.name)) fd.append('files', f, f.webkitRelativePath || f.name);
+    });
+    var z = document.getElementById('pub-zip').files; if (z.length) fd.set('archive', z[0]);
+    imp.querySelector('button').disabled = true; picked.textContent = 'Загружаю…';
+    fetch(imp.action || location.href, {method: 'POST', body: fd, credentials: 'same-origin'})
+      .then(function (r) { location.href = r.url || location.href; })
+      .catch(function () { picked.textContent = 'Не удалось загрузить. Попробуйте zip-архив.'; imp.querySelector('button').disabled = false; });
+  });
+})();
+</script>
+{% endblock %}

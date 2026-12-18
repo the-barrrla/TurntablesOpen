@@ -1,0 +1,44 @@
+{# Статблок существа. sb = bestiary.statblock(...) #}
+{% macro feat_list(title, items) %}
+{% if items %}
+<h3 class="sb-h">{{ title }}</h3>
+{% for f in items %}
+<div class="sb-feat">
+  {% if f.n %}<b class="sb-fn">{{ f.n }}{% if f.u %} <span class="sb-use">({{ f.u }})</span>{% endif %}.</b>{% endif %}
+  {% if f.l %}<span class="sb-line">{{ f.l }}</span>{% endif %}
+  {% if f.sp %}<ul class="sb-spells">{% for line in f.sp %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}
+  {% if f.d %}
+    {% if f.l or f.sp %}<details class="sb-en"><summary>текст SRD (англ.)</summary><p lang="en">{{ f.d }}</p></details>
+    {% else %}<span class="sb-d" lang="en">{{ f.d }}</span>{% endif %}
+  {% endif %}
+</div>
+{% endfor %}
+{% endif %}
+{% endmacro %}
+<article class="statblock">
+  <header class="sb-head">
+    <h2 class="sb-name">{{ sb.name }}{% if sb.my %} <span class="sb-badge">свой</span>{% endif %}</h2>
+    {% if sb.en %}<div class="muted small">{{ sb.en }}</div>{% endif %}
+    {% if sb.meta %}<div class="sb-meta">{{ sb.meta }}</div>{% endif %}
+  </header>
+  <dl class="sb-core">
+    <div><dt>Класс доспеха</dt><dd><b>{{ sb.ac }}</b>{% if sb.ac_note %} <span class="muted">({{ sb.ac_note }})</span>{% endif %}</dd></div>
+    <div><dt>Хиты</dt><dd><b>{{ sb.hp }}</b>{% if sb.hd %} <span class="muted">({{ sb.hd }})</span>{% endif %}</dd></div>
+    {% if sb.speed %}<div><dt>Скорость</dt><dd>{{ sb.speed }}</dd></div>{% endif %}
+  </dl>
+  <div class="sb-abilities">
+    {% for short, score, m in sb.abilities %}<div><span>{{ short }}</span><b>{{ score }}</b><small>{{ m }}</small></div>{% endfor %}
+  </div>
+  <dl class="sb-props">
+    {% for k, v in sb.props %}<div><dt>{{ k }}</dt><dd>{{ v }}</dd></div>{% endfor %}
+    {% if sb.cr is not none %}<div><dt>Опасность</dt><dd>{{ sb.cr }}{% if sb.xp %} ({{ sb.xp }} опыта){% endif %}{% if sb.pb %} · бонус мастерства +{{ sb.pb }}{% endif %}</dd></div>{% endif %}
+    <div><dt>Спасбросок ТЕЛ</dt><dd>{{ sb.con_save }} <span class="muted small">(для концентрации)</span></dd></div>
+  </dl>
+  {{ feat_list('Особенности', sb.traits) }}
+  {{ feat_list('Действия', sb.actions) }}
+  {{ feat_list('Бонусные действия', sb.bonus) }}
+  {{ feat_list('Реакции', sb.reactions) }}
+  {{ feat_list('Легендарные действия', sb.legendary) }}
+  {% if sb.notes %}<h3 class="sb-h">Заметки</h3><div class="sb-notes">{{ sb.notes }}</div>{% endif %}
+  {% if frag and sb.ref %}<p class="sb-links"><a class="small" href="{{ url_for('bestiary_view', ref=sb.ref) }}" target="_blank" rel="noopener">Открыть отдельно ↗</a></p>{% endif %}
+</article>

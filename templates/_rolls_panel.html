@@ -1,0 +1,60 @@
+<section class="card rq-panel">
+  <h2 class="rq-panel-title">Новая просьба</h2>
+  {% if not heroes and not npcs %}
+  <p class="muted">В кампании нет героев с игроками и НПС, просить некого.</p>
+  {% else %}
+  <form method="post" action="{{ url_for('gm_rolls', cid=c.id) }}" class="roll-ask">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="rq-field">Что бросают <span class="muted small">(можно несколько)</span>
+      {% for group, items in choices %}
+      <details class="rq-checks" {{ 'open' if loop.first }}>
+        <summary>{{ group }} <span class="rq-count" hidden></span></summary>
+        <div class="rq-pills">{% for v, n in items %}<label class="check rq-pill"><input type="checkbox" name="check" value="{{ v }}" data-name="{{ n }}" {{ 'checked' if v == 'skill:perception' }}> {{ n }}</label>{% endfor %}</div>
+      </details>
+      {% endfor %}
+    </div>
+    <div class="rq-picks" hidden>
+      <div class="rq-picks-head"><span>Выбрано</span><span class="rq-secret" title="Игроки Сл не увидят">{{ icon('u-eye') }} Сл скрыта от игроков</span></div>
+      <ul class="rq-picks-list"></ul>
+    </div>
+    <div class="rq-field">Как бросают
+      <div class="seg radio-seg rq-modes">
+        {% for k, n in adv_names.items() %}<label><input type="radio" name="adv" value="{{ k }}" {{ 'checked' if not k }}><span>{{ {'': 'Обычный', 'adv': '▲ Преимущество', 'dis': '▼ Помеха'}[k] }}</span></label>{% endfor %}
+      </div>
+    </div>
+    <label class="rq-field">Подсказка игроку <span class="muted small">(необязательно)</span><input name="note" maxlength="200" placeholder="Вы прислушиваетесь к шорохам за дверью"></label>
+    <div class="rq-more">
+    <label class="check rq-pill" data-tip="Групповая проверка|успех, если справилась хотя бы половина"><input type="checkbox" name="group" value="1"> {{ icon('u-users') }} Групповая проверка</label>
+    <details class="roll-vs"><summary>{{ icon('u-eye') }} Скрытность отряда против… <span class="muted small">(кто из врагов заметит)</span></summary>
+      <p class="muted small">Отметьте «Скрытность» и врагов: в итогах будет видно, кто замечен.</p>
+      {% for v in roll_vs_choices(c.id) %}<label class="check rq-pill"><input type="checkbox" name="vs" value="{{ v.id }}"> {{ v.name }} <span class="muted small">пассивное Восприятие {{ v.pp }}</span></label>{% endfor %}
+      <label class="rq-field">Враги <span class="muted small">из бестиария или с числом: «Гоблин ×3, Часовой 14»</span><input name="vs_names" maxlength="200" list="monster-names"></label>
+      <datalist id="monster-names">{% for m in monster_names() %}<option value="{{ m }}">{% endfor %}</datalist>
+    </details>
+    {% set sreq = scene_requests(c.id) %}
+    {% if sreq %}<details class="roll-npc-dc"><summary>{{ icon('u-chat') }} Сл просьб у НПС в сцене <span class="muted small">(Убеждение, Обман, Запугивание)</span></summary>
+      <ul class="small npc-dc-list">{% for n in sreq %}<li><b>{{ n.name }}</b> — {{ n.att_name|lower }}{% if n.per %} <span class="muted">({% for nm, an in n.per %}{{ nm }}: {{ an|lower }}{{ ', ' if not loop.last }}{% endfor %})</span>{% endif %}
+        <span class="npc-dcs">{% for t, dc in n.rows %}<span class="npc-dc{{ ' no' if dc is none }}">{{ t }} — <b>{{ 'Сл ' ~ dc if dc is not none else 'не согласится' }}</b></span>{% endfor %}</span></li>{% endfor %}</ul>
+    </details>{% endif %}
+    </div>
+    {% if heroes %}
+    <fieldset class="roll-heroes">
+      <legend>Кто бросает <button type="button" class="linkbtn" data-pick-all="hero" data-v="1">все</button> · <button type="button" class="linkbtn" data-pick-all="hero" data-v="0">никого</button></legend>
+      {% for ch in heroes %}<label class="check rq-pill"><input type="checkbox" name="hero" value="{{ ch.id }}" checked> <b>{{ ch.name }}</b> <span class="muted small">{{ ch.owner }}</span></label>{% endfor %}
+    </fieldset>
+    {% endif %}
+    {% if npcs %}
+    <fieldset class="roll-heroes roll-npcs">
+      <legend>НПС (бросаете вы) <button type="button" class="linkbtn" data-pick-all="npc" data-v="1">все</button> · <button type="button" class="linkbtn" data-pick-all="npc" data-v="0">никого</button></legend>
+      {% for n in npcs %}<label class="check rq-pill"><input type="checkbox" name="npc" value="{{ n.id }}"> <b>{{ n.name }}</b></label>{% endfor %}
+    </fieldset>
+    {% endif %}
+    <button class="btn rq-ask-btn">{{ icon('u-dice') }} Попросить бросок</button>
+    <p class="muted small rq-hint">У игроков откроется окно с бонусом героя и полем для выпавшего на d20. Сл и итог видите только вы. Форма не сбрасывается, можно сразу просить ещё.</p>
+  </form>
+  {% endif %}
+</section>
+
+<div id="{{ 'roll-results' if dialog|default(false) else 'live-root' }}"{% if not dialog|default(false) %} data-live{% endif %}>
+  {% include "_rolls_live.html" %}
+</div>

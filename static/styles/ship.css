@@ -1,0 +1,290 @@
+/* Подписи стиля «Звёздный борт» (data-style="ship"): особенности общих компонентов в характере стиля.
+   Подключается последним и только для выбранного стиля (templates/base.html → styles/<стиль>.css); бывший общий styles.css. */
+/* ==========================================================================
+   Особенности стилей (data-style на <html>) для базовых компонентов.
+   Подключается последним, после стилей страниц. Правила начинаются с
+   :root[data-style="…"], чтобы перебивать стили страниц без !important.
+   Пока стиль на сайте не выбирается, эти правила не действуют.
+   ========================================================================== */
+
+/* =============================== КНОПКИ ===============================
+   .btn — главная, .btn-ghost — вторичная, .btn-danger / -danger-ghost / -heal / -warn, .icon-btn, загрузка — .fb-sending::after */
+
+/* Сукно и свечи: золотая заливка с бликом и тёплой тенью, нажатие — вдавливание, загрузка — вращающийся ромб */
+
+@keyframes st-diamond { from { transform: rotate(45deg); } to { transform: rotate(405deg); } }
+
+/* Консоль: плоские, радиус 4 px, жирность 600, нажатие — инверсия цвета */
+
+/* Звёздный борт: срезанные углы; контур рисует фон кнопки, заливку — ::before; фокус внутри; прописные */
+:root[data-style="ship"] :is(.btn, .icon-btn) { --b-line: var(--border); --b-fill: color-mix(in srgb, var(--text) 8%, var(--panel)); position: relative; isolation: isolate; border: 0; border-radius: 0; background: var(--b-line);
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); }
+:root[data-style="ship"] :is(.btn, .icon-btn)::before { content: ""; position: absolute; inset: 1.5px; z-index: -1; background: var(--b-fill); width: auto; transform: none !important; transition: none;
+  clip-path: polygon(9.1px 0, 100% 0, 100% calc(100% - 9.1px), calc(100% - 9.1px) 100%, 0 100%, 0 9.1px); }
+/* срез углов обрезает всё, что выступает за кнопку: счётчик «ждут повышения» ставим внутрь */
+:root[data-style="ship"] .party-page .gm-tools > .btn:has(.gm-count) { padding-right: 2.3em; }
+:root[data-style="ship"] .party-page .gm-tools > .btn .gm-count { top: 50%; right: .75em; transform: translateY(-50%); box-shadow: none; }
+:root[data-style="ship"] .btn { text-transform: uppercase; letter-spacing: .08em; font-size: var(--fs-sm); color: var(--text); }
+:root[data-style="ship"] .btn:not(.btn-ghost):not(.btn-danger):not(.btn-danger-ghost):not(.btn-heal):not(.btn-warn) { --b-line: var(--accent); --b-fill: var(--accent); color: var(--on-accent); }
+:root[data-style="ship"] :is(.btn-ghost, .icon-btn) { --b-line: var(--frame); --b-fill: var(--panel); }
+:root[data-style="ship"] :is(.btn-danger, .btn-danger-ghost) { --b-line: var(--red); --b-fill: var(--panel); color: var(--red); }
+:root[data-style="ship"] .btn-heal { --b-line: var(--green); --b-fill: var(--panel); color: var(--green); }
+:root[data-style="ship"] :is(.btn, .icon-btn):not(:disabled):active { --b-fill: color-mix(in srgb, var(--accent) 28%, var(--panel)); transform: none; }
+:root[data-style="ship"] :is(.btn, .icon-btn):focus-visible { outline: 2px solid currentColor; outline-offset: -6px; }
+@media (hover: hover) { :root[data-style="ship"] :is(.btn, .icon-btn):hover { --b-line: var(--accent); background: var(--b-line); } }
+:root[data-style="ship"] .fb-sending::after { border: 0; border-radius: 0; background: currentColor; clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); }
+
+/* Неоновый город: трубки с круглыми концами и свечением; вторичная — второй неон */
+
+/* Бумага: главная — чернилами, остальные — контур текущим цветом без заливки, нажатие — сдвиг на 1 px */
+
+@keyframes st-dots { 0% { clip-path: inset(0 100% 0 0); } 100% { clip-path: inset(0 0 0 0); } }
+
+/* Чистый: скругление 12 px, вторичная — мягкая заливка без рамки, нажатие — лёгкое сжатие */
+
+/* Минимализм: «чернильная» главная, вторичная — линия 1 px, опасная и «лечить» — бледная подложка без рамки */
+
+/* Летопись: главная — киноварь, остальные — двойная обводка */
+
+/* Картограф: радиус 3 px, вторичные — рамка цветом текста */
+
+/* Латунь и заклёпки: латунные клавиши с нижним бортиком; нажатие — клавиша уходит вглубь */
+
+/* Нуар: машинопись прописными, главная — «чернила», вторичная — рамка цветом текста */
+
+@keyframes st-caret { 50% { opacity: 0; } }
+
+/* Витраж: стекло в свинцовой раме, блик сверху; главная — перелив акцента; нажатие — «солнце сквозь стекло» */
+
+/* Аркада: контур 3 px и жёсткая тень, прописные; нажатие — кнопка уходит на место тени */
+
+@keyframes st-blocks { 0% { clip-path: inset(0 66% 0 0); } 100% { clip-path: inset(0 0 0 0); } }
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-style] :is(.btn, .icon-btn):active { transform: none !important; } }
+
+/* =============================== ПОЛЯ И ФОРМЫ ===============================
+   input / textarea / select, свой список .ps-btn, поле с плавающей подписью label.fld */
+:root[data-style] :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]), textarea, select, .ps-btn) { border-radius: var(--r-sm); }
+
+/* Сукно: фон поля темнее карточки, фокус — золотое кольцо (основа) */
+/* Пульт: прямые углы 2 px, числа в полях — моноширинные */
+
+/* Звёздный борт: прямые углы, рамка цветом контура борта */
+:root[data-style="ship"] :is(input, textarea, select, .ps-btn) { border-radius: 0; border-color: var(--frame); }
+
+/* Неоновый город: рамка 2 px, скругление 12 px, фокус — свечение второго неона */
+
+/* Бумага: поле — строка на линейке (только нижняя черта чернилами) */
+
+/* Чистый: скругление 10 px */
+
+/* Минимализм: фон — карточка, фокус — рамка 2 px акцентом и мягкое кольцо */
+
+/* Летопись: фокус — кольцо киноварью */
+
+/* Картограф: поле — пунктирная строка, ошибка — сплошная красная */
+
+/* Латунь: утопленное поле в латунной рамке */
+
+/* Нуар: строка с нижней чертой, ввод машинописью */
+
+/* Витраж: свинцовая рамка 2 px, скругление 8 px */
+
+/* Аркада: контур 3 px, острые углы */
+
+/* =============================== КАРТОЧКИ ===============================
+   .card и заголовок-первый ребёнок (.card > h2 / h3). Без position и clip-path: внутри карточек бывают меню и подсказки. */
+:root[data-style] .card { border-radius: var(--r-lg); }
+
+/* Сукно и свечи: рама — золотая кромка сверху, тонкая внутренняя линия, мягкая тень; заголовок капителью с орнаментом */
+
+/* Консоль: уголки-скобы акцентом, заголовок — прописные с лампочкой */
+
+/* Звёздный борт: срезанные углы — контур и срез рисует фон карточки (без clip-path) */
+:root[data-style="ship"] .card { border-color: transparent; border-radius: 0; background-origin: border-box;
+  background: linear-gradient(135deg, var(--bg) 0 calc(25% - 1px), var(--frame) calc(25% - 1px) 25%, transparent 25%) top left / calc(2 * var(--cut)) calc(2 * var(--cut)) no-repeat border-box,
+    linear-gradient(-45deg, var(--bg) 0 calc(25% - 1px), var(--frame) calc(25% - 1px) 25%, transparent 25%) bottom right / calc(2 * var(--cut)) calc(2 * var(--cut)) no-repeat border-box,
+    linear-gradient(var(--frame), var(--frame)) var(--cut) 0 / calc(100% - var(--cut)) 1px no-repeat border-box,
+    linear-gradient(var(--frame), var(--frame)) 0 100% / calc(100% - var(--cut)) 1px no-repeat border-box,
+    linear-gradient(var(--frame), var(--frame)) 0 var(--cut) / 1px calc(100% - var(--cut)) no-repeat border-box,
+    linear-gradient(var(--frame), var(--frame)) 100% 0 / 1px calc(100% - var(--cut)) no-repeat border-box,
+    var(--panel); }
+:root[data-style="ship"] .card > :is(h2, h3):first-child { color: var(--accent); text-transform: uppercase; letter-spacing: .1em; font-size: var(--fs-md); padding-bottom: .45em; border-bottom: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); }
+:root[data-style="ship"] .card > :is(h2, h3):first-child::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 10px; background: var(--accent); vertical-align: 2px; }
+
+/* Неоновый город: рамка — светящаяся трубка, заголовок светится цветом трубки */
+
+/* Бумага: рамка чернилами, теней нет, заголовок с двойной чертой */
+
+/* Чистый: без заметной рамки, мягкая глубина, скругление 18 px */
+
+/* Минимализм: линия 1 px, без тени (при наведении на карточку-ссылку — едва заметная), большие поля, книжный заголовок */
+
+/* Летопись: полоса плетёного орнамента по верху, первая буква заголовка — киноварью */
+
+/* Картограф: двойная рамка карты и градусная шкала сверху; заголовок подчёркнут пунктиром маршрута */
+
+/* Латунь и заклёпки: панель с заклёпками по углам, фаска, заголовок — латунная табличка */
+
+/* Нуар: папка-досье — левый верхний угол прямой, заголовок машинописью прописными */
+
+/* Витраж: стекло в свинцовой раме с аркой сверху, заголовок по центру за свинцовой перемычкой */
+
+/* Аркада: контур 3 px, жёсткая тень, острые углы; заголовок — цветная плашка окна */
+
+/* =============================== ТАБЛИЦЫ ===============================
+   .table, .table-wrap; текущая строка — tr[aria-current="true"] / tr.current */
+
+/* Сукно: таблица на сукне, строки разделены пунктиром, текущая — золотая полоса и светящийся ромб */
+
+/* Пульт: сжатые строки, полосатые, шапка прописными мелко, цифры моноширинные */
+
+/* Звёздный борт: рамка контуром борта, шапка акцентом прописными, текущая строка — уголки прицела */
+:root[data-style="ship"] .table-wrap { border-color: var(--frame); border-radius: 0; }
+:root[data-style="ship"] .table th { text-transform: uppercase; letter-spacing: .08em; font-size: var(--fs-2xs); color: var(--accent); }
+:root[data-style="ship"] .table tr:is([aria-current="true"], .current) > :first-child { box-shadow: none; background: linear-gradient(var(--accent), var(--accent)) left 3px top 3px / 11px 2px no-repeat, linear-gradient(var(--accent), var(--accent)) left 3px top 3px / 2px 11px no-repeat, linear-gradient(var(--accent), var(--accent)) left 3px bottom 3px / 11px 2px no-repeat, linear-gradient(var(--accent), var(--accent)) left 3px bottom 3px / 2px 11px no-repeat; }
+:root[data-style="ship"] .table :is(.n, .num) { font-family: var(--font-num); }
+
+/* Неон: шапка вторым неоном прописными, строки без свечения */
+
+/* Бумага: книга учёта — без фона и рамки, шапка с двойной чертой, текущая строка — выделена маркером */
+
+/* Чистый: воздух, без рамки у обёртки, текущая строка — таблетка */
+
+/* Минимализм: линии 1 px, шапка моноширинным прописными, текущая строка — бледно-жёлтая */
+
+/* Летопись: шапка книжным шрифтом киноварью, двойная черта; текущая строка — киноварью */
+
+/* Картограф: без фона, шапка курсивом с чертой, строки разделены пунктиром */
+
+/* Латунь: латунная рамка, шапка капителью латунью, текущая строка — тёплый свет лампы */
+
+/* Нуар: без фона, шапка машинописью прописными, текущая строка — луч прожектора и красная черта */
+
+/* Витраж: свинцовая рама, строки и шапка разделены свинцом, текущая — стекло, освещённое солнцем */
+
+/* Аркада: толстые линии, тень у обёртки, шапка прописными, текущая строка — инверсия */
+
+/* =============================== ВКЛАДКИ И СЕГМЕНТЫ ===============================
+   .ptab (активная — .active / aria-selected / aria-current), ползунок .ptab-pill; .seg и .seg-radio, ползунок .seg-thumb.
+   Ползунки повторяют вид активной вкладки / нажатой ячейки. */
+
+/* Сукно: вкладки книжным шрифтом капителью, активная — золотая плашка с мягким свечением; сегменты — таблетка */
+
+ 
+
+/* Пульт: «ящики» прописными, активная — подложка зон и полоса акцента сверху; сегменты квадратные */
+
+/* Звёздный борт: прописные с разрядкой, без скруглений; активная — подсветка акцентом и линия снизу */
+:root[data-style="ship"] .ptab { border-radius: 0; text-transform: uppercase; letter-spacing: .08em; font-size: var(--fs-xs); }
+:root[data-style="ship"] :is(.ptab:is(.active, [aria-selected="true"], [aria-current="page"]), .party-tabs.has-pill .ptab-pill.ptab-pill) { background: color-mix(in srgb, var(--accent) 12%, transparent); border-color: transparent; box-shadow: inset 0 -2px 0 var(--accent); color: var(--accent); }
+:root[data-style="ship"] .seg, :root[data-style="ship"] .seg :is(button, .seg-thumb) { border-radius: 0 !important; }
+:root[data-style="ship"] .seg button[aria-pressed="true"], :root[data-style="ship"] .seg.has-thumb .seg-thumb.seg-thumb { box-shadow: inset 0 -2px 0 var(--accent); }
+
+/* Неон: таблетки, активная — светящееся кольцо акцента */
+
+ 
+
+/* Бумага: активная вкладка подчёркнута чернилами; сегменты — ячейки в общей рамке, выбранная залита чернилами */
+
+ 
+
+/* Чистый: таблетки, активная — мягкая заливка акцента; сегменты — таблетки */
+ 
+
+/* Минимализм: активная вкладка — подчёркнута цветом текста; сегменты — мягкий фон, выбранная — карточка с линией */
+
+/* Летопись: активная — двойная черта киноварью; сегменты в двойной рамке */
+
+/* Картограф: активная — пунктир маршрута; сегменты в рамке цветом текста */
+
+/* Латунь: активная вкладка и нажатая ячейка — латунная клавиша */
+
+/* Нуар: машинопись прописными, активная — подчёркнута красным */
+
+/* Витраж: стекло в свинце — активная вкладка и ячейка — стекло акцента */
+
+/* Аркада: прописные, контур; активная вкладка и ячейка — заливка акцентом с контуром */
+
+/* =============================== ОКНА ===============================
+   dialog.modal и заголовок-первый ребёнок (.modal > h2 / h3). Без clip-path и смены цвета текста: внутри окон формы и кнопки. */
+
+/* Сукно: рамка в тон золота и золотые уголки в четырёх углах */
+
+/* Пульт: рамка акцентом, прямые углы, заголовок прописными с чертой — как системное сообщение */
+
+/* Звёздный борт: срезанные углы (рисует фон) и полоса статуса — косые штрихи внизу */
+:root[data-style="ship"] .modal { --cut: 20px; border-color: transparent; border-radius: 0; padding-bottom: calc(var(--sp-5) + 10px);
+  background: linear-gradient(135deg, var(--bg) 0 calc(25% - 1px), var(--frame) calc(25% - 1px) 25%, transparent 25%) top left / calc(2 * var(--cut)) calc(2 * var(--cut)) no-repeat border-box,
+    linear-gradient(-45deg, var(--bg) 0 calc(25% - 1px), var(--frame) calc(25% - 1px) 25%, transparent 25%) bottom right / calc(2 * var(--cut)) calc(2 * var(--cut)) no-repeat border-box,
+    linear-gradient(var(--frame), var(--frame)) var(--cut) 0 / calc(100% - var(--cut)) 1px no-repeat border-box,
+    linear-gradient(var(--frame), var(--frame)) 0 100% / calc(100% - var(--cut)) 1px no-repeat border-box,
+    linear-gradient(var(--frame), var(--frame)) 0 var(--cut) / 1px calc(100% - var(--cut)) no-repeat border-box,
+    linear-gradient(var(--frame), var(--frame)) 100% 0 / 1px calc(100% - var(--cut)) no-repeat border-box,
+    repeating-linear-gradient(135deg, color-mix(in srgb, var(--accent) 75%, transparent) 0 8px, transparent 8px 16px) left var(--cut) bottom 3px / calc(100% - 2 * var(--cut)) 6px no-repeat border-box,
+    var(--panel); }
+:root[data-style="ship"] .modal > :is(h2, h3):first-child { color: var(--accent); text-transform: uppercase; letter-spacing: .1em; padding-bottom: .4em; border-bottom: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); }
+
+/* Неон: рамка — трубка второго неона, заголовок светится */
+
+/* Бумага: стопка листов, заголовок с двойной чертой */
+
+/* Чистый: без рамки, большое скругление и мягкая глубина */
+
+/* Минимализм: линия 1 px, радиус 10 px, едва заметная тень */
+
+/* Летопись: двойная рамка и плетёнка по верху */
+
+/* Картограф: свиток — валики сверху и снизу */
+
+/* Латунь: панель с заклёпками, заголовок — латунная табличка */
+
+/* Нуар: лист из дела — в правом верхнем углу свет сквозь жалюзи, сверху скрепка, заголовок машинописью */
+
+/* Витраж: свинцовая рама с аркой, стекло, заголовок по центру за перемычкой */
+
+/* Аркада: диалог ретро-игры — двойной контур, жёсткая тень, заголовок-плашка */
+
+/* Сегменты-радио (.seg-radio, .seg с input) и ползунок под ними — текст выбранной ячейки в тон заливки стиля */
+
+:root[data-style] :is(.seg.has-thumb, .seg-radio.has-thumb) input[type=radio]:checked + span { background: transparent; }
+/* ссылки и мелкие кнопки внутри заголовка-плашки (латунь, аркада) — цветом текста плашки */
+
+/* =============================== ПЛАШКИ, БЕЙДЖИ, ЧИПЫ ===============================
+   .badge, .cat — только форма и шрифт; .chip — свой вид в каждом стиле. Выбранный чип — .active, отмеченный — .on. */
+
+/* Сукно: таблетка с рамкой в тон золота, выбранный — с золотым свечением */
+
+/* Пульт: тег с полосой слева, прописные мелко */
+
+/* Звёздный борт: срезанные углы, прописные */
+:root[data-style="ship"] .chip { border: 0; border-radius: 0; background: color-mix(in srgb, var(--accent) 12%, var(--panel)); text-transform: uppercase; letter-spacing: .06em; font-size: var(--fs-xs); clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px); }
+:root[data-style="ship"] .chip:is(.active, .on) { background: color-mix(in srgb, var(--accent) 30%, var(--panel)); color: var(--text); }
+:root[data-style="ship"] :is(.badge, .cat) { border-radius: 0; }
+
+/* Неон: скошенные ценники; выбранный — светится */
+
+/* Бумага: штампы — контур, прописные книжным шрифтом, без заливки */
+
+/* Чистый: таблетки без рамки с мягкой заливкой */
+
+/* Минимализм: пастельные метки мелким капсом */
+
+/* Летопись: бирки с острым краем */
+
+/* Картограф: подпись на карте — пунктирная рамка и курсив, выбранный — сплошная рамка акцентом */
+
+/* Латунь: латунная оправа, выбранный — светится, как зажжённая лампа */
+
+/* Нуар: штампы машинописью, чуть наискосок */
+
+/* Витраж: осколки цветного стекла в свинце */
+
+/* Аркада: плашка с контуром 2 px, выбранная — заливка акцентом */
+
+/* =============================== ШАПКА И НИЖНЯЯ ПАНЕЛЬ ===============================
+   .topbar (линия снизу и активный раздел), .tabbar (линия сверху) — в характере стиля */
+
+:root[data-style="ship"] .topbar, :root[data-style="ship"] .tabbar { border-color: var(--frame); }
+:root[data-style="ship"] .mainnav a { text-transform: uppercase; letter-spacing: .08em; font-size: var(--fs-xs); border-radius: 0; }

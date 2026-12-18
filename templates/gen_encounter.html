@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{# Генератор случайной встречи (turntables/generators.py → gen_encounter): таблица к20 из бестиария по местности,
+   отряду и сложности. «Начать бой» — прежнее окно начала боя с врагами в очереди (static/live.js, ?enemies=…);
+   «На поле» → gen_encounter_group (группа врагов vtt_groups). Видит только Мастер. #}
+{% block title %}Случайная встреча · генератор{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('generators.css') }}">{% endblock %}
+{% block live_cid %}{{ c.id }}{% endblock %}
+{% block content %}
+<p class="small"><a href="{{ url_for('generators', cid=c.id) }}">← Генераторы</a> · <a href="{{ url_for('bestiary_list') }}">Бестиарий</a></p>
+<h1>{{ icon('u-combat') }} Случайная встреча</h1>
+<p class="muted gn-lead">Сайт собирает таблицу к{{ die }} из бестиария: кто водится в этой местности и сколько их нужно, чтобы бой вышел нужной сложности для отряда.
+  Бросок — ваш: впишите, что выпало, или выберите строку сами. Игроки ничего не видят, пока вы не начали бой или не поставили врагов на поле.</p>
+
+{% for e in errors %}<p class="flash flash-error" role="alert">{{ e }}</p>{% endfor %}
+
+<form method="get" action="{{ url_for('gen_encounter', cid=c.id) }}" class="card gn-form">
+  <div class="gn-fields">
+    <label class="gn-f"><span>Местность</span>
+      <select name="terrain">{% for k, name in terrains %}<option value="{{ k }}"{{ ' selected' if k == terrain }}>{{ name }}</option>{% endfor %}</select></label>
+    <label class="gn-f"><span>Сложность боя</span>
+      <select name="diff">{% for k, name, _ in diffs %}<option value="{{ k }}"{{ ' selected' if k == diff }}>{{ name }}</option>{% endfor %}</select></label>
+    <label class="gn-f"><span>Героев</span>
+      <input type="number" name="heroes" value="{{ n }}" min="1" max="12" inputmode="numeric"></label>
+    <label class="gn-f"><span>Уровень</span>
+      <input type="number" name="level" value="{{ lvl }}" min="1" max="20" inputmode="numeric"></label>
+    <label class="gn-f"><span><b class="rt-die">к{{ die }}</b> Бросок</span>
+      <input type="number" name="roll" value="{{ roll }}" min="1" max="{{ die }}" inputmode="numeric" placeholder="1–{{ die }}">
+      <small class="muted">Можно не вписывать и выбрать строку в таблице.</small></label>
+  </div>
+  <p class="muted small gn-party">
+    {% if party %}В отряде кампании: {% for h in party %}{{ h.name }} ({{ h.level }}){{ ', ' if not loop.last }}{% endfor %}.
+    {% else %}В кампании пока нет героев — считаю на {{ n }} {{ n|plural('героя', 'героев', 'героев') }} {{ lvl }} уровня.{% endif %}
+    Пороги опыта отряда: лёгкий — {{ thresholds[0] }}, средний — {{ thresholds[1] }}, сложный — {{ thresholds[2] }}, смертельный — {{ thresholds[3] }}.</p>
+  <p class="gn-go"><button class="btn btn-primary">Показать таблицу</button>
+    {% if picked or roll %}<a class="btn btn-ghost" href="{{ url_for('gen_encounter', cid=c.id, **args) }}">Сбросить выбор</a>{% endif %}</p>
+</form>
+
+{% if picked %}
+<section class="card gn-res" aria-label="Встреча">
+  <h2>{{ picked.text }}</h2>
+  <p class="gn-sum">{{ terrain_name }} · опасность {{ picked.cr }} · {{ picked.calc }} — <b>{{ picked.word|lower }}</b> бой для отряда ·
+    <a href="{{ url_for('bestiary_view', ref=picked.ref) }}">карточка существа</a></p>
+  {% if saved %}<p class="muted small">Группа уже сохранена: <a href="{{ url_for('campaign_map', cid=c.id, tab='fields') }}">откройте поле</a> — она в списке «Группы врагов», ставится одним касанием.</p>{% endif %}
+  <div class="gn-acts">
+    <a class="btn btn-primary" href="{{ fight.url }}">{{ icon('u-combat') }} {{ 'Добавить в идущий бой' if fight.combat else 'Начать бой' }}</a>
+    <form method="post" action="{{ url_for('gen_encounter_group', cid=c.id) }}" class="gn-act-field">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="ref" value="{{ picked.ref }}"><input type="hidden" name="n" value="{{ picked.n }}">
+      {% for k, v in args.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+      <input type="hidden" name="pick" value="{{ picked.i }}">
+      <button class="btn btn-ghost">{{ icon('u-map') }} На поле</button>
+      <label class="check small"><input type="checkbox" name="hidden" value="1" checked> спрятанными от игроков</label>
+    </form>
+  </div>
+  <p class="muted small">«{{ 'Добавить в идущий бой' if fight.combat else 'Начать бой' }}» открывает «Отряд» с этими врагами в окне боя — там можно поправить число и хиты.
+    «На поле» сохраняет встречу группой врагов: на любом поле кампании она ставится одним касанием.</p>
+</section>
+{% endif %}
+
+<section class="card gn-enc" aria-label="Таблица встреч">
+  <h2>{{ terrain_name }}: {% for k, name, _ in diffs if k == diff %}{{ name|lower }}{% endfor %} бой</h2>
+  {% if table %}
+  <table class="rt-rows gn-table gn-enc-table">
+    <thead><tr><th scope="col">к{{ die }}</th><th scope="col">Кто встретился</th><th scope="col" class="gn-col-cr">Опасность</th><th scope="col" class="gn-col-base">Опыт с поправкой</th><th scope="col"><span class="sr-only">Выбрать</span></th></tr></thead>
+    <tbody>
+      {% for r in table %}
+      <tr{% if r.on %} class="on"{% endif %}>
+        <td class="rt-n">{{ r.label }}</td>
+        <td><a href="{{ url_for('bestiary_view', ref=r.ref) }}">{{ r.name }}</a>{% if r.n > 1 %} <b class="gn-times">× {{ r.n }}</b>{% endif %} <small class="muted gn-cr-in">оп. {{ r.cr }}</small></td>
+        <td class="gn-col-cr">{{ r.cr }}</td>
+        <td class="gn-col-base muted">{{ r.calc }}</td>
+        <td class="gn-pick">{% if r.on %}<b>выбрано</b>{% else %}<a href="{{ url_for('gen_encounter', cid=c.id, pick=r.i, **args) }}">выбрать</a>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">Для такого отряда подходящих существ здесь нет. Попробуйте другую сложность или местность.</p>
+  {% endif %}
+</section>
+
+<details class="gn-tables">
+  <summary>Как сайт собирает таблицу</summary>
+  <ul class="muted small gn-how">
+    <li>Кто где водится — списки этого сайта: в бестиарии мест обитания нет. Существа и их опыт — из бестиария.</li>
+    <li>Сколько существ — прежний расчёт «Сложность встречи», что и на поле: опыт врагов × множитель за их число против порогов отряда.</li>
+    <li>В одной строке — существа одного вида, не больше {{ max_count }}. Смешанную встречу соберите сами: в окне боя и на поле врагов можно добавлять.</li>
+    <li>Подходящих существ больше {{ die }} — в таблицу попадают {{ die }}, поровну от сильных одиночек до стай.</li>
+    <li>Число героев и уровень можно поменять — например, если часть отряда ушла.</li>
+  </ul>
+</details>
+{% endblock %}

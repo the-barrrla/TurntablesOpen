@@ -1,0 +1,14 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Вход</title><link rel="manifest" href="{{ url_for('manifest') }}"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#080c18"><script src="{{asset('app-bridge.js')}}"></script><link rel="stylesheet" href="{{asset('ritual-player.css')}}"><link rel="stylesheet" href="{{asset('forms.css')}}"><script src="{{asset('forms.js')}}" defer></script><main><h1 class="rp-sr">Вход в ритуал</h1><form method="post" data-float><input type="hidden" name="csrf_token" value="{{csrf_token()}}">{% set u = request.args.get('u', '') %}<label>Логин<input name="username" required {{ 'autofocus' if not u }} autocomplete="username" autocapitalize="none" spellcheck="false" value="{{ u }}"></label><label>Пароль<input name="password" type="password" required {{ 'autofocus' if u }} autocomplete="current-password" autocapitalize="none"></label>{% for m in get_flashed_messages() %}<p>{{m}}</p>{% endfor %}<button>Войти</button></form></main><script>
+document.querySelector('form').addEventListener('submit',async event=>{
+  event.preventDefault();
+  try{window.ritualAudio ||= new AudioContext();window.ritualAudio.resume()}catch{}
+  // планшет или телефон — на весь экран, без адресной строки: «волшебная табличка» (на компьютере окно не трогаем)
+  try{if(matchMedia('(pointer: coarse)').matches&&!document.fullscreenElement)document.documentElement.requestFullscreen({navigationUI:'hide'}).catch(()=>{})}catch{}
+  const response=await fetch(location.href,{method:'POST',body:new FormData(event.target)});
+  if(new URL(response.url).pathname==='/login'){event.target.password.setCustomValidity('Неверный логин или пароль');event.target.password.reportValidity();event.target.password.setCustomValidity('');return}
+  if(new URL(response.url).pathname!=='/ritual'){location.replace(response.url);return}
+  const page=new DOMParser().parseFromString(await response.text(),'text/html');
+  const script=page.body.querySelector('script');script.remove();
+  document.body.replaceWith(page.body);history.replaceState(null,'',response.url);
+  const js=document.createElement('script');js.src=script.src;document.body.appendChild(js);
+});</script></html>

@@ -1,0 +1,131 @@
+<!doctype html>
+{# Экран на телевизоре (режим наблюдателя). Отдельная страница без меню и окон игрока: управляется пультом Мастера. #}
+<html lang="ru" data-style="{{ ui.style }}" data-theme="{{ ui.theme }}"{% if ui.theme == "custom" %} data-theme-base="{{ ui.theme_base }}"{% endif %} data-font="{{ ui.font }}" class="tv-html" style="{% if ui.theme == "custom" %}{% for key, color in ui.custom.items() if key != "base" %}--custom-{{ key }}:{{ color }};{% endfor %}--custom-on-accent:{{ ui.custom_on_accent }};color-scheme:{{ ui.custom_scheme }};{% endif %}--tvz: {{ screen.zoom / 100 }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="{{ ui.theme_bg }}">
+  <meta name="color-scheme" content="{{ ui.theme_meta.scheme }}">
+  <title>Телевизор · {{ world_name }}</title>
+  <link rel="stylesheet" href="{{ asset('tokens.css') }}">
+  <link rel="stylesheet" href="{{ asset('base.css') }}">
+  <link rel="stylesheet" href="{{ asset('components.css') }}">
+  <link rel="stylesheet" href="{{ asset('screens.css') }}">
+  <link rel="stylesheet" href="{{ asset('fx.css') }}">
+  <link rel="stylesheet" href="{{ asset('campmap.css') }}">
+  <link rel="stylesheet" href="{{ asset('reference.css') }}">
+  <link rel="stylesheet" href="{{ asset('vtt.css') }}">
+  <link rel="stylesheet" href="{{ asset('fx-damage.css') }}">
+  <link rel="stylesheet" href="{{ asset('fx-melee.css') }}">
+  <link rel="stylesheet" href="{{ asset('fx-ranged.css') }}">
+  <link rel="stylesheet" href="{{ asset('fx-magic.css') }}">
+  <link rel="stylesheet" href="{{ asset('fx-spells.css') }}">
+  <link rel="stylesheet" href="{{ asset('fx-env.css') }}">
+  <link rel="stylesheet" href="{{ asset('fx-final.css') }}">
+  <link rel="stylesheet" href="{{ asset('fx-moments.css') }}">
+  <link rel="stylesheet" href="{{ asset('fx-scenes.css') }}">
+  <link rel="stylesheet" href="{{ asset('fx-table.css') }}">
+  <link rel="stylesheet" href="{{ asset('fx-cards.css') }}">
+  <link rel="stylesheet" href="{{ asset('break.css') }}">
+  <link rel="stylesheet" href="{{ asset('vote.css') }}">
+  <link rel="stylesheet" href="{{ asset('combat-plus.css') }}">
+  <link rel="stylesheet" href="{{ asset('tv.css') }}">
+  <link rel="stylesheet" href="{{ asset('tv-scenes.css') }}">
+  <link rel="stylesheet" href="{{ asset('motion.css') }}">
+  <link rel="stylesheet" href="{{ asset('intro.css') }}">
+  <link rel="stylesheet" href="{{ asset('music.css') }}">
+  <link rel="stylesheet" id="tv-font-css" href="{{ asset('fonts/style-' ~ ui.style ~ '.css') }}">
+  <link rel="stylesheet" id="tv-style-css" href="{{ asset('styles/' ~ ui.style ~ '.css') }}">
+  <link rel="icon" type="image/png" href="{{ asset('icons/favicon.png') }}">
+</head>
+<body class="tv-body layout-{{ screen.layout }} page-{{ screen.page }}">
+<main id="tv-main" class="tv-main">
+  <h1 class="sr-only">{{ world_name }} — экран для стола</h1>
+  <div id="tv-root" data-key="{{ screen.key }}">{% include "_tv_body.html" %}</div>
+</main>
+
+<div class="tv-theme-control" id="tv-theme-control">
+  <button type="button" class="tv-theme-trigger" id="tv-theme-trigger" data-tv-action="theme" aria-expanded="false" aria-controls="tv-theme-menu">{{ icon('u-palette') }} Тема</button>
+  <div class="tv-theme-menu" id="tv-theme-menu" hidden>
+    <div class="tv-theme-title">Тема экрана</div>
+    {% for t in themes %}<button type="button" class="tv-theme-option" data-tv-action="theme-option" data-theme-id="{{ t.id }}" data-scheme="{{ t.scheme }}" data-bg="{{ t.c[0] }}" aria-pressed="{{ 'true' if ui.theme == t.id else 'false' }}"><span class="tv-theme-swatch" style="background: {{ t.c[0] }}; border-color: {{ t.c[2] }}"></span>{{ t.name }}</button>{% endfor %}
+  </div>
+</div>
+
+<div id="tv-start" class="tv-start" role="dialog" aria-label="Начать показ">
+  <div class="tv-start-box">
+    <div class="tv-crest">{{ camp_sign(c) or icon('u-combat') }}</div>{# знак кампании; пока его нет — мечи #}
+    <h2>{{ world_name }}</h2>
+    <p>Экран для телевизора: здесь будет видно то, что знают все игроки.</p>
+    <button type="button" class="btn tv-start-btn" id="tv-start-btn" autofocus>▶ Начать показ</button>
+    <p class="tv-muted small">Нажмите OK на пульте телевизора или кликните. Страница развернётся во весь экран, включится звук, и экран не будет гаснуть.</p>
+    {% if current_user.is_admin %}<p class="tv-muted small">Это предпросмотр: всё показано так, как видят игроки. Управлять экраном можно с <a href="{{ url_for('tv_remote') }}">пульта</a>.</p>{% endif %}
+  </div>
+</div>
+
+<div id="tv-idle" class="tv-idle" hidden aria-hidden="true">
+  <div class="tv-dust"></div>
+  <div class="tv-idle-box">
+    <div class="tv-crest big">{{ camp_sign(c) or icon('u-combat') }}</div>
+    <div class="tv-idle-title">{{ campaign_title(c) if c else world_name }}</div>
+  </div>
+</div>
+
+<form method="post" action="{{ url_for('logout') }}" class="tv-logout" id="tv-logout">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <button class="btn btn-small btn-ghost">Выйти</button>
+</form>
+
+<script>
+window.TV = {state: {{ url_for('tv_state')|tojson }}, frame: {{ url_for('tv_frame')|tojson }}, theme: {{ url_for('tv_theme')|tojson }}, csrf: {{ csrf_token()|tojson }}, navId: {{ nav_id }}, screen: {{ screen|tojson }}};
+(function () {
+  var url = {{ asset('icons.svg')|tojson }};
+  window.ic = function (name) { return '<svg class="ic" aria-hidden="true" focusable="false"><use href="' + url + '#' + name + '"></use></svg>'; };
+})();
+</script>
+<script src="{{ asset('fx.js') }}" defer></script>
+<script src="{{ asset('fx-damage.js') }}" defer></script>
+<script src="{{ asset('fx-cards.js') }}" defer></script>
+<script src="{{ asset('fx-melee.js') }}" defer></script>
+<script src="{{ asset('fx-ranged.js') }}" defer></script>
+<script src="{{ asset('fx-magic.js') }}" defer></script>
+<script src="{{ asset('fx-spells.js') }}" defer></script>
+<script src="{{ asset('fx-env.js') }}" defer></script>
+<script src="{{ asset('fx-finish.js') }}" defer></script>
+<script src="{{ asset('fx-finales.js') }}" defer></script>
+<script src="{{ asset('fx-finales-2.js') }}" defer></script>
+<script src="{{ asset('fx-final.js') }}" defer></script>
+<script src="{{ asset('fx-moments.js') }}" defer></script>
+<script src="{{ asset('fx-scenes.js') }}" defer></script>
+<script src="{{ asset('fx-table.js') }}" defer></script>
+<script src="{{ asset('fx-picks.js') }}" defer></script>
+<script src="{{ asset('intro.js') }}" defer></script>
+<script>window.MUSIC = {tvOut: {{ 'false' if current_user.is_admin else 'true' }}, csrf: {{ csrf_token()|tojson }}, icons: {{ asset('icons.svg')|tojson }}};</script>
+<script src="{{ asset('music.js') }}" defer></script>
+<script src="{{ asset('tv-scenes.js') }}" defer></script>
+<script src="{{ asset('tv.js') }}" defer></script>
+<script src="{{ asset('break.js') }}" defer></script>
+<script src="{{ asset('vote.js') }}" defer></script>
+<script src="{{ asset('panzoom.js') }}" defer></script>
+<script src="{{ asset('vtt-geom.js') }}" defer></script>
+<script src="{{ asset('vtt-play.js') }}" defer></script>
+<script src="{{ asset('vtt-fog.js') }}" defer></script>
+<script src="{{ asset('vtt-secret.js') }}" defer></script>
+<script src="{{ asset('vtt-aoe.js') }}" defer></script>
+<script src="{{ asset('sketch.js') }}" defer></script>
+<script src="{{ asset('vtt-draw.js') }}" defer></script>
+<script src="{{ asset('vtt-table.js') }}" defer></script>
+<script src="{{ asset('vtt-weather.js') }}" defer></script>
+<script src="{{ asset('vtt-chase.js') }}" defer></script>
+<script src="{{ asset('vtt.js') }}" defer></script>
+<script src="{{ asset('motion.js') }}" defer></script>
+<link rel="stylesheet" href="{{ asset('ritual.css') }}">
+<link rel="stylesheet" href="{{ asset('ritual-rooms.css') }}">
+<script src="{{ asset('ritual-signs.js') }}" defer></script>
+<script src="{{ asset('ritual-geo.js') }}" defer></script>
+<script src="{{ asset('ritual.js') }}" defer></script>
+{% for file in ritual_scene_files() %}<script src="{{ asset(file) }}" defer></script>
+{% endfor %}
+<script src="{{ asset('ritual-tv.js') }}" defer></script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+/* Кости в текстах (static/dice-text.js): запись «1к6 + 2» — кнопка, окно броска — в общем виде окон бросков (.rq-card). */
+.dice-tap { display: inline; margin: 0; padding: 0 .12em; border: 0; border-bottom: 1px dashed color-mix(in srgb, var(--accent) 75%, transparent);
+  border-radius: var(--r-xs) var(--r-xs) 0 0; background: color-mix(in srgb, var(--accent) 12%, transparent); color: inherit;
+  font: inherit; line-height: inherit; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  transition: background-color .15s; }
+@media (hover: hover) { .dice-tap:hover { background: color-mix(in srgb, var(--accent) 26%, transparent); border-bottom-style: solid; } }
+.dice-tap:active { background: color-mix(in srgb, var(--accent) 34%, transparent); }
+.dice-tap:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: 1px; }
+
+.dice-dlg { margin: auto; padding: 0; border: 0; background: transparent; color: var(--text); max-width: calc(100vw - 16px); max-height: calc(100dvh - 16px); overflow: visible; }
+.dice-dlg::backdrop { background: var(--dim); }
+.dice-dlg .dice-card { width: min(480px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); margin: 0; }
+.dice-card h2 { overflow-wrap: anywhere; }
+.dice-card .rq-form { display: block; }        /* rulings.css делает .rq-form строкой — здесь поля идут столбиком */
+.dice-card .dice-f { white-space: nowrap; }
+.dice-card .dice-l { color: var(--muted); }
+.dice-card .dice-crit { display: flex; align-items: center; justify-content: center; gap: .5em; margin: 0 0 .8em; text-align: left; }
+.dice-card .dice-crit span { flex: 0 1 auto; }
+.dice-card .dice-crit input { flex: none; margin: 0; }
+.dice-card .rq-sum { min-height: 1.6em; margin: .7em 0; }
+.dice-unit { display: inline-block; margin-left: .6em; color: var(--muted); font-family: var(--font-ui); font-size: var(--fs-sm); }
+.dice-card .dice-add { margin: .6em 0 0; text-align: center; }
+.dice-card .dice-add[hidden] { display: none; }
+.dice-card .roll-msg { margin: .7em 0 0; text-align: center; }
+@media (prefers-reduced-motion: reduce) { .dice-tap { transition: none; } }
+.fx-reduced .dice-tap { transition: none; }

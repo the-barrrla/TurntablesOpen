@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Вики{% endblock %}
+{% block content %}
+<section class="wk-hero">
+  <div class="wk-top">
+    <div>
+      <h1>Вики мира {{ world_name }}</h1>
+      <p class="muted">Места, фракции, НПС, артефакты, боги и события · {{ total }} {{ total|plural('статья', 'статьи', 'статей') }}</p>
+    </div>
+    <div class="wk-acts">
+      {% if is_admin %}<a class="btn" href="{{ url_for('edit') }}">+ Новая статья</a>{% endif %}
+      <details class="menu wk-more">
+        <summary class="btn btn-ghost">Ещё<span class="camp-chev" aria-hidden="true"></span></summary>
+        <div class="dropdown">
+          <a href="{{ url_for('article_list') }}">{{ icon('u-book') }} Все статьи</a>
+          <a href="{{ url_for('random_article') }}">{{ icon('u-dice') }} Случайная статья</a>
+          {% if is_admin %}
+          <a href="{{ url_for('wanted') }}">{{ icon('u-question') }} Ненаписанные статьи</a>
+          <a href="{{ url_for('publish') }}">{{ icon('u-download') }} Импорт и публикация</a>
+          <a href="{{ url_for('images') }}">{{ icon('u-portrait') }} Картинки</a>
+          {% endif %}
+        </div>
+      </details>
+      {{ help_q('wiki') }}
+    </div>
+  </div>
+  <form class="wk-search" action="{{ url_for('search') }}">
+    {{ icon('u-search') }}<input type="search" name="q" placeholder="Найти в вики: город, бог, заклинание…" aria-label="Поиск по вики"><input type="hidden" name="go" value="1">
+  </form>
+</section>
+
+{# Разделы — цветными плитками; пустые — одной строкой; больше восьми — «Все разделы» #}
+{% set filled = categories|selectattr('n')|list %}
+{% set empty = categories|rejectattr('n')|list %}
+{% if filled %}
+<div class="wk-cats">
+  {% for c in (filled[:7] if filled|length > 8 else filled) %}{% set tone = wiki_tone(c.name) %}
+  <a class="wk-cat" href="{{ url_for('article_list', category=c.name) }}" style="--tone: {{ tone[1] }}">
+    <span class="wk-wm" aria-hidden="true">{{ icon(tone[0]) }}</span>
+    <span class="wk-ic" aria-hidden="true">{{ icon(tone[0]) }}</span>
+    <b>{{ c.name }}</b><span>{{ c.n }} {{ c.n|plural('статья', 'статьи', 'статей') }}</span>
+  </a>
+  {% endfor %}
+  {% if filled|length > 8 %}
+  <a class="wk-cat wk-all" href="{{ url_for('article_list') }}"><span class="wk-ic" aria-hidden="true">{{ icon('u-grid') }}</span><b>Все разделы</b><span>ещё {{ filled|length - 7 }}: {{ filled[7:]|map(attribute='name')|join(', ') }}</span></a>
+  {% endif %}
+</div>
+{% endif %}
+{% if empty %}<p class="wk-empty muted small">Пока без статей: {% for c in empty %}<a href="{{ url_for('article_list', category=c.name) }}">{{ c.name }}</a>{{ ' · ' if not loop.last }}{% endfor %}</p>{% endif %}
+
+<div class="wk-cols">
+  <section class="wk-recent">
+    <div class="wk-sub"><h2>Недавние правки</h2><a class="small" href="{{ url_for('article_list') }}">все статьи →</a></div>
+    {% if recent %}
+    <ul class="wk-rc">
+      {% for r in recent %}{% set tone = wiki_tone(r.category) %}
+      <li style="--tone: {{ tone[1] }}"><a href="{{ r.title|articleurl }}"><i class="wk-dot" aria-hidden="true"></i><span><b>{{ r.title }}</b>{% if r.is_secret %} <span class="badge secret">секрет</span>{% endif %}<small>{{ r.category or 'без раздела' }}</small></span></a>
+        <span class="wk-when"><time data-tip="{{ r.updated_at|full_dt }}">{{ r.updated_at|human_dt }}</time>{% if r.editor %}<i class="wk-ed" data-tip="Правил: {{ r.editor }}">{{ r.editor[:1]|upper }}</i>{% endif %}</span></li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="empty-state">{{ icon('u-book') }} <span>Пока пусто.{% if is_admin %} <a href="{{ url_for('edit') }}">Напишите первую статью</a>.{% endif %}</span></p>{% endif %}
+  </section>
+  <aside class="wk-side">
+    {% if home_html %}
+    <article class="card wiki wk-homepage">{{ home_html }}
+      {% if is_admin %}<p class="muted small"><a href="{{ url_for('edit', title='Главная') }}">{{ icon('u-edit') }} Редактировать</a></p>{% endif %}</article>
+    {% elif is_admin %}
+    <div class="card wk-homecard">
+      <h3>Главная страница</h3>
+      <p class="muted small">Создайте статью «Главная», и её текст появится здесь.</p>
+      <a class="btn btn-small btn-ghost" href="{{ url_for('edit', title='Главная') }}">{{ icon('u-edit') }} Создать «Главную»</a>
+    </div>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

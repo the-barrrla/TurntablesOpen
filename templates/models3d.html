@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% from "_model3d.html" import mv_assets, stage with context %}
+{% block title %}3D-галерея{% endblock %}
+{% block head_extra %}{{ mv_assets() }}{% endblock %}
+{% block content %}
+<div class="m3-hero">
+  <div>
+    <h1>3D-галерея</h1>
+    <p class="muted">{% if models %}{{ models|length }} {{ 'модель' if models|length % 10 == 1 and models|length % 100 != 11 else ('модели' if models|length % 10 in (2, 3, 4) and models|length % 100 not in (12, 13, 14) else 'моделей') }}. Наведите, чтобы закрутить быстрее, или откройте, чтобы покрутить самому.{% else %}Миниатюры, артефакты и чудовища мира в объёме.{% endif %}</p>
+  </div>
+  {% if is_admin %}<a class="btn" href="{{ url_for('models3d_edit') }}">+ Модель</a>{% endif %}
+</div>
+
+{% if models %}
+<div class="m3-grid">
+  {% for m in models %}
+  <a class="m3-card{{ ' m3-hidden' if not m.visible }}" href="{{ url_for('models3d_view', mid=m.id) }}" style="--i: {{ loop.index0 }}">
+    {{ stage(m) }}
+    <span class="m3-cap">
+      <b>{{ m.title }}</b>
+      <span class="m3-meta">
+        {% if m.link %}<span class="m3-chip">{{ m.link.label }} · {{ m.link.title }}</span>{% endif %}
+        {% if not m.visible %}<span class="status-badge status-left">скрыта от игроков</span>{% endif %}
+      </span>
+    </span>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card m3-empty">
+  <div class="m3-empty-art" aria-hidden="true"><i></i></div>
+  <h2 class="card-title">Пока на полках пусто</h2>
+  {% if is_admin %}
+  <p>Сделайте модель в Blender и выгрузите её: <b>Файл → Экспорт → glTF 2.0</b>, формат <b>glTF Binary (.glb)</b>. Текстуры и материалы попадут в один файл.</p>
+  <p><a class="btn" href="{{ url_for('models3d_edit') }}">+ Добавить первую модель</a></p>
+  {% else %}
+  <p class="muted">Мастер ещё не выставил ни одной модели.</p>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

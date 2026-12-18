@@ -1,0 +1,56 @@
+/* Метки на картах (static/mappins.js). */
+.mp-layer { position: absolute; z-index: 5; }
+.mp-layer.adding { cursor: crosshair; outline: 2px dashed var(--accent); outline-offset: -2px; background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.mp-bar { position: absolute; z-index: 6; top: .6rem; right: .6rem; }
+.mp-add { display: inline-flex; align-items: center; gap: .4em; padding: .4em .8em; border-radius: var(--r-pill); border: 1px solid var(--border); background: color-mix(in srgb, var(--panel) 92%, transparent);
+  color: var(--text); font: 600 var(--fs-sm) var(--font-ui, inherit); cursor: pointer; backdrop-filter: blur(6px); transition: background .2s, border-color .2s, transform .15s; }
+.mp-add svg { width: .9em; height: 1.2em; fill: var(--accent); }
+@media (hover: hover) { .mp-add:hover { border-color: var(--accent); } }
+.mp-add[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+.mp-add[aria-pressed="true"] svg { fill: currentColor; }
+
+.mp-pin { position: absolute; width: 1.9rem; height: 2.5rem; margin: 0; padding: 0; border: 0; background: none; transform: translate(-50%, -100%); cursor: pointer; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .55));
+  animation: mp-drop .55s cubic-bezier(.3, 1.4, .5, 1) both; animation-delay: calc(var(--i, 0) * .06s); transform-origin: 50% 100%; }
+.mp-pin svg { width: 100%; height: 100%; fill: var(--accent); stroke: var(--bg); stroke-width: 1.2; }
+.mp-pin.me svg { fill: #5fa8ff; }
+.mp-pin.mine svg { stroke: #fff; }
+.mp-pin i { position: absolute; left: 0; right: 0; top: .32rem; text-align: center; font: 700 var(--fs-xs) var(--font-ui, inherit); font-style: normal; color: var(--on-accent); pointer-events: none; }
+.mp-pin:hover, .mp-pin:focus-visible { transform: translate(-50%, -100%) scale(1.18); outline: none; }
+.mp-pin:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-off); }
+.mp-pin.ghost { pointer-events: none; animation: mp-ghost 1s ease-in-out infinite; opacity: .8; }
+@keyframes mp-drop { 0% { opacity: 0; transform: translate(-50%, -320%) scale(.6); } 55% { opacity: 1; transform: translate(-50%, -88%) scale(1.05, .92); } 75% { transform: translate(-50%, -104%); } 100% { transform: translate(-50%, -100%); } }
+@keyframes mp-ghost { 0%, 100% { transform: translate(-50%, -100%); } 50% { transform: translate(-50%, -112%); } }
+
+/* шторка заметки (Map Peek) */
+.mp-sheet { position: fixed; z-index: 130; left: 50%; bottom: 0; transform: translateX(-50%); width: min(520px, 100vw); max-height: 70vh; overflow-y: auto; padding: .6rem 1.1rem 1.1rem;
+  border: var(--border-w) solid var(--accent); border-bottom: 0; border-radius: var(--r-xl) var(--r-xl) 0 0; background: var(--panel); color: var(--text); box-shadow: 0 -12px 32px color-mix(in srgb, var(--shadow) 55%, transparent);
+  animation: mp-up .32s cubic-bezier(.2, .9, .3, 1); font-family: var(--font-ui); }
+.mp-sheet.out { animation: mp-down .22s ease-in forwards; }
+@keyframes mp-up { from { transform: translate(-50%, 100%); } to { transform: translate(-50%, 0); } }
+@keyframes mp-down { to { transform: translate(-50%, 100%); } }
+.mp-grip { width: 2.8rem; height: .3rem; border-radius: var(--r-pill); background: var(--border); margin: 0 auto .5rem; }
+.mp-sheet h3 { margin: 0 0 .2em; }
+.mp-meta { margin: 0 0 .6em; color: var(--muted); font-size: var(--fs-sm); }
+.mp-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--fs-lg); margin: .4em 0 .8em; }
+.mp-sheet textarea { width: 100%; box-sizing: border-box; resize: vertical; }
+.mp-scope { display: flex; gap: .4rem; margin: .6rem 0; }
+.mp-scope label { flex: 1; margin: 0; cursor: pointer; }
+.mp-scope input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.mp-scope span { display: block; text-align: center; padding: .45em .6em; border: var(--border-w) solid var(--border); border-radius: var(--r-md); background: var(--bg2); transition: background .2s, border-color .2s, color .2s; }
+.mp-scope input:checked + span { background: var(--btn-fill); color: var(--on-accent); border-color: transparent; font-weight: 700; }
+.mp-err { color: var(--red); font-size: var(--fs-sm); margin: .3em 0; }
+.mp-acts { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .6rem; }
+
+/* страница карты */
+.mp-page { position: relative; display: inline-block; max-width: 100%; border: 1px solid var(--border); border-radius: var(--r-lg); overflow: hidden; }
+.mp-page img.mp-img { display: block; max-width: 100%; height: auto; }
+.mp-list { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .4rem; }
+.mp-list li button { width: 100%; display: flex; gap: .7em; align-items: flex-start; text-align: left; padding: .5em .7em; border-radius: var(--r-md); border: 1px solid var(--border); background: var(--panel); color: var(--text); cursor: pointer; font: inherit; }
+@media (hover: hover) { .mp-list li button:hover { border-color: var(--accent); } }
+.mp-list b { flex: none; width: 1.7em; height: 1.7em; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); font-size: var(--fs-sm); }
+.mp-list em { display: block; font-style: normal; color: var(--muted); font-size: var(--fs-xs); }
+@media (prefers-reduced-motion: reduce) { .mp-pin, .mp-pin.ghost, .mp-sheet, .mp-sheet.out { animation: none; } .mp-add, .mp-scope span { transition: none; } .mp-sheet.out { display: none; } }
+.fx-reduced .mp-pin, .fx-reduced .mp-sheet { animation: none; }
+/* фокус у выбора «Для всех / Только мне» (сама радиокнопка скрыта) и у списка меток; касание 44 px */
+.mp-scope input:focus-visible + span, .mp-list li button:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-off); }
+@media (pointer: coarse) { .mp-scope span { min-height: var(--touch); display: grid; place-items: center; } .mp-list li button { min-height: var(--touch); } }

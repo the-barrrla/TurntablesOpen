@@ -1,0 +1,121 @@
+/* Масштаб и сдвиг «мира» внутри «сцены»: колесо, перетаскивание, щипок двумя пальцами, клавиши, перелёт к точке.
+   Общий код карты кампании (static/campmap.js) и поля (static/vtt.js).
+
+   var pz = PanZoom(stage, world, {
+     w, h,            — размер мира в его собственных пикселях (картинка карты)
+     maxZ: 4,         — предел приближения
+     minF: 1,         — насколько можно отдалить относительно «весь мир на экране» (0.5 — вдвое дальше)
+     loose: false,    — true: мир можно увести за край сцены (до половины экрана) — нужно полю, чтобы ставить камеру на крайние клетки
+     ignore: '…',     — селектор: нажатия на таких элементах сцену не двигают
+     canDrag(e),      — можно ли одним пальцем сдвигать (false — палец занят инструментом; два пальца двигают всегда)
+     onApply(pz),     — после каждой смены вида
+     onTap(e),        — короткое нажатие без сдвига
+     onUser(),        — вид сменил человек (а не программа): колесо, палец, клавиши
+     keys: true       — false: клавиши + − и стрелки не слушать
+   });
+   pz.z, pz.tx, pz.ty — текущий вид; pz.apply(anim), pz.zoomAt(f, clientX, clientY, anim), pz.fit(anim),
+   pz.flyTo(x, y, z) — центр сцены на точку мира; pz.set(z, tx, ty, anim); pz.toWorld(clientX, clientY) → {x, y} в пикселях мира;
+   pz.size(w, h) — мир сменил размер; pz.busy() — идёт жест. */
+(function () {
+  'use strict';
+  function reduced() { return matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('fx-reduced'); }
+
+  window.PanZoom = function (stage, world, o) {
+    o = o || {};
+    var pz = {z: 1, tx: 0, ty: 0}, W = o.w || 1, H = o.h || 1, maxZ = o.maxZ || 4;
+    var pts = {}, drag = null, pinch = null, moved = false;
+
+    pz.minZ = function () { return Math.min(stage.clientWidth / W, stage.clientHeight / H) * (o.minF || 1); };
+    function clamp() {
+      if (pz.locked) return;            // точный масштаб «ТВ на столе» (static/vtt-table.js): вид задаётся снаружи
+      var sw = stage.clientWidth, sh = stage.clientHeight, ww = W * pz.z, wh = H * pz.z;
+      if (o.loose) {
+        pz.tx = Math.min(sw / 2, Math.max(sw / 2 - ww, pz.tx));
+        pz.ty = Math.min(sh / 2, Math.max(sh / 2 - wh, pz.ty));
+      } else {
+        pz.tx = ww <= sw ? (sw - ww) / 2 : Math.min(0, Math.max(sw - ww, pz.tx));
+        pz.ty = wh <= sh ? (sh - wh) / 2 : Math.min(0, Math.max(sh - wh, pz.ty));
+      }
+    }
+    pz.apply = function (anim) {
+      clamp();
+      var ms = typeof anim === 'number' ? anim : 450;
+      world.style.transition = anim && !reduced() ? 'transform ' + ms + 'ms cubic-bezier(.2, .8, .3, 1)' : 'none';
+      world.style.transform = 'translate(' + pz.tx + 'px,' + pz.ty + 'px) scale(' + pz.z + ')';
+      world.style.setProperty('--pz-z', pz.z);
+      if (o.onApply) o.onApply(pz);
+    };
+    pz.zoomAt = function (f, cx, cy, anim) {
+      var nz = Math.max(pz.minZ(), Math.min(maxZ, pz.z * f)); if (nz === pz.z) return;
+      var r = stage.getBoundingClientRect(); cx = cx == null ? r.width / 2 : cx - r.left; cy = cy == null ? r.height / 2 : cy - r.top;
+      pz.tx = cx - (cx - pz.tx) * nz / pz.z; pz.ty = cy - (cy - pz.ty) * nz / pz.z; pz.z = nz; pz.apply(anim);
+    };
+    pz.fit = function (anim) {
+      pz.z = Math.min(stage.clientWidth / W, stage.clientHeight / H);
+      pz.tx = (stage.clientWidth - W * pz.z) / 2; pz.ty = (stage.clientHeight - H * pz.z) / 2; pz.apply(anim);
+    };
+    pz.flyTo = function (x, y, nz, anim) {
+      pz.z = Math.max(pz.minZ(), Math.min(maxZ, nz || Math.max(pz.z, pz.minZ() * 2.2)));
+      pz.tx = stage.clientWidth / 2 - x * pz.z; pz.ty = stage.clientHeight / 2 - y * pz.z; pz.apply(anim == null ? true : anim);
+    };
+    pz.set = function (z, tx, ty, anim) { pz.z = Math.max(pz.minZ(), Math.min(maxZ, z)); pz.tx = tx; pz.ty = ty; pz.apply(anim); };
+    pz.toWorld = function (cx, cy) { var r = stage.getBoundingClientRect(); return {x: (cx - r.left - pz.tx) / pz.z, y: (cy - r.top - pz.ty) / pz.z}; };
+    pz.center = function () { return {x: (stage.clientWidth / 2 - pz.tx) / pz.z, y: (stage.clientHeight / 2 - pz.ty) / pz.z}; };
+    pz.size = function (w, h) { W = w; H = h; };
+    pz.busy = function () { return !!(drag && moved) || !!pinch; };
+    function user() { if (o.onUser) o.onUser(); }
+
+    stage.addEventListener('wheel', function (e) { e.preventDefault(); pz.zoomAt(e.deltaY < 0 ? 1.18 : 1 / 1.18, e.clientX, e.clientY); user(); }, {passive: false});
+    stage.addEventListener('pointerdown', function (e) {
+      if (o.ignore && e.target.closest(o.ignore)) return;
+      pts[e.pointerId] = {x: e.clientX, y: e.clientY};
+      try { stage.setPointerCapture(e.pointerId); } catch (_) {}
+      var ids = Object.keys(pts);
+      if (ids.length === 1) {
+        moved = false;
+        drag = !o.canDrag || o.canDrag(e) ? {x: e.clientX, y: e.clientY, tx: pz.tx, ty: pz.ty} : null;
+      } else if (ids.length === 2) {
+        var a = pts[ids[0]], b = pts[ids[1]];
+        pinch = {d: Math.hypot(a.x - b.x, a.y - b.y) || 1, z: pz.z, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2}; drag = null; moved = true;
+      }
+    });
+    stage.addEventListener('pointermove', function (e) {
+      if (!pts[e.pointerId]) return;
+      pts[e.pointerId] = {x: e.clientX, y: e.clientY};
+      var ids = Object.keys(pts);
+      if (pinch && ids.length === 2) {
+        var a = pts[ids[0]], b = pts[ids[1]], d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+        pz.tx += mx - pinch.mx; pz.ty += my - pinch.my; pinch.mx = mx; pinch.my = my;      // два пальца ещё и сдвигают
+        var f = pinch.z * d / pinch.d / pz.z;
+        if (Math.abs(f - 1) > .001) pz.zoomAt(f, mx, my); else pz.apply();
+        user();
+      } else if (drag) {
+        var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+        if (Math.abs(dx) + Math.abs(dy) > 5) moved = true;
+        if (moved) { pz.tx = drag.tx + dx; pz.ty = drag.ty + dy; pz.apply(); stage.classList.add('dragging'); user(); }
+      }
+    });
+    function up(e) {
+      if (!pts[e.pointerId]) return;
+      delete pts[e.pointerId];
+      if (Object.keys(pts).length < 2) pinch = null;
+      stage.classList.remove('dragging');
+      if (drag && !moved && e.type === 'pointerup' && o.onTap) o.onTap(e);
+      drag = null;
+    }
+    stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+    stage.addEventListener('keydown', function (e) {
+      if (o.keys === false || e.ctrlKey || e.metaKey || e.altKey) return;
+      var step = 60;
+      if (e.key === '+' || e.key === '=') pz.zoomAt(1.25, null, null, true);
+      else if (e.key === '-') pz.zoomAt(1 / 1.25, null, null, true);
+      else if (e.key === 'ArrowLeft') { pz.tx += step; pz.apply(); } else if (e.key === 'ArrowRight') { pz.tx -= step; pz.apply(); }
+      else if (e.key === 'ArrowUp') { pz.ty += step; pz.apply(); } else if (e.key === 'ArrowDown') { pz.ty -= step; pz.apply(); }
+      else return;
+      e.preventDefault(); user();
+    });
+    window.addEventListener('resize', function () { pz.apply(); });
+    return pz;
+  };
+  window.PanZoom.reduced = reduced;
+})();

@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% from "_model3d.html" import model_embed with context %}
+{% block title %}{{ sb.name }} — бестиарий{% endblock %}
+{% block content %}
+<p class="crumbs muted small"><a href="{{ url_for('bestiary_list') }}">← Бестиарий</a></p>
+{# слева статблок, справа (на телефоне — сверху) быстрые цифры и «Добавить в бой» — макет «Бестиарий», план 10.18 #}
+<div class="mon-page">
+  <aside class="mon-side">
+    <section class="card mon-quick" aria-label="Коротко">
+      <dl class="mq-nums">
+        <div><dt>КД</dt><dd><b>{{ sb.ac }}</b></dd></div>
+        <div><dt>Хиты</dt><dd><b>{{ sb.hp }}</b>{% if sb.hd %}<small>{{ sb.hd }}</small>{% endif %}</dd></div>
+        <div class="mq-cr"><dt>Опасность</dt><dd><b>{{ sb.cr }}</b>{% if sb.xp %}<small>{{ '{:,}'.format(sb.xp)|replace(',', ' ') if sb.xp is number else sb.xp }} опыта</small>{% endif %}</dd></div>
+        {% if pp %}<div><dt>Пасс. восп.</dt><dd><b>{{ pp }}</b></dd></div>{% endif %}
+        {% if sb.pb %}<div><dt>Мастерство</dt><dd><b>+{{ sb.pb }}</b></dd></div>{% endif %}
+        <div><dt>Спас ТЕЛ</dt><dd><b>{{ sb.con_save }}</b></dd></div>
+        {% if sb.speed %}<div class="mq-wide"><dt>Скорость</dt><dd>{{ sb.speed }}</dd></div>{% endif %}
+      </dl>
+      {% if fight %}
+      {% set first = [{'enemy_pick': fight.pick, 'enemy_count': '1'}]|tojson %}
+      <div class="mq-fight" data-mq-fight data-pick="{{ fight.pick }}" data-base="{{ fight.party }}?{{ 'add_enemies' if fight.combat else 'enemies' }}=">
+        <label class="mq-count"><span>Сколько</span>
+          <span class="stepper"><button type="button" data-mq-step="-1" aria-label="Меньше">−</button><input type="number" min="1" max="20" value="1" inputmode="numeric" aria-label="Сколько врагов" data-mq-n><button type="button" data-mq-step="1" aria-label="Больше">+</button></span></label>
+        <a class="btn mq-go" data-mq-go href="{{ fight.party }}?{{ 'add_enemies' if fight.combat else 'enemies' }}={{ first|urlencode }}#combat">{{ icon('u-combat') }} {{ 'Добавить в бой' if fight.combat else 'Начать бой с ним' }}</a>
+        <p class="muted small mq-where">{{ fight.name }} · {{ 'бой идёт, откроется окно «+ Враги»' if fight.combat else 'откроется окно начала боя, враг уже в очереди' }}</p>
+      </div>
+      {% endif %}
+    </section>
+    <div class="row sb-actions">
+      {% if sb.my %}<a class="btn btn-small" href="{{ url_for('bestiary_edit', mid=sb.row_id) }}">✎ Изменить</a>{% endif %}
+      <a class="btn btn-small btn-ghost" href="{{ url_for('bestiary_edit', **{'from': sb.ref}) }}">⧉ Сделать своего на основе</a>
+      {% if sb.my %}
+      <details class="menu sheet-more">
+        <summary class="icon-btn" aria-label="Ещё" title="Ещё">⋯</summary>
+        <div class="dropdown">
+          <form method="post" action="{{ url_for('bestiary_delete', mid=sb.row_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="linkbtn danger-link" data-hold>{{ icon('u-trash') }} <span class="hold-label">Удалить «{{ sb.name }}» (удерживайте)</span></button></form>
+        </div>
+      </details>
+      {% endif %}
+    </div>
+  </aside>
+  <div class="mon-main">
+    {% include "_statblock.html" %}
+    {{ model_embed('monster', sb.ref, sb.name) }}
+    <p class="muted small">Броски делаются за столом. Урон в атаках записан как «5 (1к6+2)»: среднее значение и кубики, которые нужно бросить.</p>
+  </div>
+</div>
+<script>
+/* «Сколько» → в ссылку «Добавить в бой» */
+(function () {
+  var box = document.querySelector('[data-mq-fight]'); if (!box) return;
+  var n = box.querySelector('[data-mq-n]'), go = box.querySelector('[data-mq-go]');
+  function upd() {
+    var v = Math.max(1, Math.min(20, parseInt(n.value, 10) || 1));
+    go.href = box.dataset.base + encodeURIComponent(JSON.stringify([{enemy_pick: box.dataset.pick, enemy_count: String(v)}])) + '#combat';
+  }
+  box.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-mq-step]'); if (!b) return;
+    n.value = Math.max(1, Math.min(20, (parseInt(n.value, 10) || 1) + +b.dataset.mqStep)); upd();
+  });
+  n.addEventListener('input', upd);
+})();
+</script>
+{% endblock %}

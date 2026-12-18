@@ -1,0 +1,23 @@
+from common import *
+gm = client("gm", admin=True)
+ok(q("PRAGMA journal_mode")[0]["journal_mode"] == "wal", "база работает в режиме WAL")
+ok(q("PRAGMA busy_timeout")[0]["timeout"] == 5000, "занятую базу ждём, а не падаем")
+cid = q("SELECT id FROM campaigns WHERE status='current'")[0]["id"]
+r = gm.post(f"/campaign/{cid}/session/live", data={"csrf_token": gm.t, "action": "start", "number": "1"})
+b = A.list_backups(); ok(len(b) == 1 and b[0]["auto"], "автокопия при начале сессии")
+r = gm.post("/admin/backup", data={"csrf_token": gm.t, "action": "make", "reason": "до финала"}); ok(r.status_code == 302, "ручная копия")
+b = A.list_backups(); ok(any(not x["auto"] and x["reason"] == "до финала" for x in b), "подпись ручной копии")
+h = gm.get("/admin").get_data(as_text=True); ok("Резервные копии" in h and "до финала" in h, "раздел в «Участниках»")
+r = gm.get("/admin/backup.zip"); ok(r.status_code == 200 and r.data[:2] == b"PK", "полный архив zip")
+import zipfile, io; z = zipfile.ZipFile(io.BytesIO(r.data)); ok("wiki.db" in z.namelist(), "в архиве есть база")
+x("INSERT INTO articles (title, title_key, content, created_at, updated_at) VALUES ('Тест','тест','x',?,?)", (A.now(), A.now()))
+auto = [x_ for x_ in A.list_backups() if x_["auto"]][0]["name"]
+r = gm.post("/admin/backup", data={"csrf_token": gm.t, "action": "restore", "name": auto}); ok(r.status_code == 302, "восстановление")
+ok(not q("SELECT 1 FROM articles WHERE title='Тест'"), "статья после копии откатилась")
+ok(any("перед-восстановлением" in x_["name"] for x_ in A.list_backups()), "перед восстановлением сохранено текущее")
+pl = client("pl")
+ok(pl.get("/admin/backup.zip").status_code == 403, "игроку архив недоступен")
+ok(gm.get("/admin/backup/..%2fwiki.db").status_code == 404, "чужие пути не отдаются")
+for i in range(A.BACKUP_KEEP + 3): A.backup_db(f"n{i}")
+ok(len([x_ for x_ in A.list_backups() if x_["auto"]]) == A.BACKUP_KEEP, "старые автокопии удаляются")
+print("ALL OK")

@@ -1,0 +1,38 @@
+/* Оформление самой витрины «Новые анимации» (next.html). Сцены — в next-scenes.css. */
+.nx-main { max-width: 1180px; margin: 0 auto; padding: clamp(18px, 3vw, 34px) clamp(14px, 3vw, 32px) 64px; }
+.nx-head h1 { margin: 0 0 .35em; font-family: var(--font-head); font-size: clamp(1.7rem, 4.5vw, 2.4rem); color: var(--accent2); }
+.nx-head p { margin: 0 0 .6em; max-width: 68ch; line-height: 1.55; }
+.nx-head .nx-hint { color: var(--muted); font-size: .92rem; }
+.nx-group { margin-top: clamp(22px, 4vw, 38px); }
+.nx-group h2 { margin: 0 0 .7em; font-family: var(--font-head); font-size: 1.3rem; color: var(--text); }
+.nx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 14px; }
+.nx-card { display: flex; flex-direction: column; padding: 16px 18px 14px; border: 1px solid var(--border); border-left: 4px solid var(--nx-c, var(--accent)); border-radius: var(--r-lg, 12px);
+  background: var(--panel); box-shadow: var(--elev-1, 0 2px 8px rgba(0, 0, 0, .15)); }
+.nx-card.old { --nx-c: var(--red, #cd5046); }
+.nx-card.fix { --nx-c: var(--accent); }
+.nx-card.new { --nx-c: var(--green, #60aa6e); }
+.nx-card.more { --nx-c: var(--accent2); }
+.nx-card.small { --nx-c: var(--blue, #6fa8e6); }
+.nx-card h3 { margin: 0 0 .5em; font-family: var(--font-head); font-size: 1.15rem; color: var(--accent2); }
+.nx-card dl { margin: 0 0 .9em; display: grid; grid-template-columns: auto 1fr; gap: .4em .9em; font-size: .93rem; line-height: 1.45; }
+.nx-card dt { color: var(--muted); font-family: var(--font-ui); font-size: .8rem; letter-spacing: .04em; text-transform: uppercase; padding-top: .18em; }
+.nx-card dd { margin: 0; }
+.nx-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
+.nx-page .nx-btns .btn { padding: .5em 1em; }
+.nx-tilebox { margin: 0 0 .9em; }
+.nx-tilebox .member-tiles { display: block; }
+.nx-tilebox .member-tile { width: min(100%, 320px); }
+.nx-foot { margin-top: 34px; padding-top: 16px; border-top: 1px solid var(--border); color: var(--muted); font-size: .92rem; max-width: 72ch; line-height: 1.5; }
+.nx-card.keep { --nx-c: var(--muted); }
+.nx-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 .7em; font-size: .92rem; color: var(--muted); }
+.nx-pick select { min-height: 40px; max-width: 100%; }
+/* финалы добивания: маленькая таблица боя в карточке */
+.nx-finbox { margin: 0 0 .9em; }
+.nx-finbox .table { width: 100%; margin: 0; }
+.nx-finbox .table td { padding-top: .45em; padding-bottom: .45em; }
+.nx-card { min-width: 0; }
+.nx-finbox .table-wrap { max-width: 100%; }
+.nx-finbox .combat-table td.who { min-width: 0; }      /* таблица в ширину карточки: у настоящей таблицы боя имя не уже 12em */
+.nx-jbox { margin: 0 0 .9em; }
+.nx-jbox .jt { margin: 0; }
+.nx-jbox .jt-title h2 { font-size: var(--fs-lg); overflow-wrap: normal; word-break: normal; }

@@ -1,0 +1,618 @@
+{
+ "kinds": [
+  [
+   "serif",
+   "С засечками"
+  ],
+  [
+   "sans",
+   "Без засечек"
+  ],
+  [
+   "display",
+   "Заголовочные"
+  ],
+  [
+   "hand",
+   "Рукописные"
+  ],
+  [
+   "mono",
+   "Моноширинные"
+  ]
+ ],
+ "families": [
+  {
+   "id": "alegreya",
+   "name": "Alegreya",
+   "kind": "serif",
+   "css": "'Alegreya', Georgia, serif",
+   "styles": [
+    "sukno"
+   ],
+   "file": true
+  },
+  {
+   "id": "alegreyasans",
+   "name": "Alegreya Sans",
+   "kind": "sans",
+   "css": "'Alegreya Sans', system-ui, sans-serif",
+   "styles": [
+    "sukno",
+    "vitrazh"
+   ],
+   "file": true
+  },
+  {
+   "id": "amaticsc",
+   "name": "Amatic SC",
+   "kind": "hand",
+   "css": "'Amatic SC', cursive",
+   "styles": [
+    "karta"
+   ],
+   "file": true
+  },
+  {
+   "id": "caveat",
+   "name": "Caveat",
+   "kind": "hand",
+   "css": "'Caveat', cursive",
+   "styles": [
+    "karta",
+    "paper"
+   ],
+   "file": true
+  },
+  {
+   "id": "comfortaa",
+   "name": "Comfortaa",
+   "kind": "sans",
+   "css": "'Comfortaa', system-ui, sans-serif",
+   "styles": [
+    "arcade",
+    "neon"
+   ],
+   "file": true
+  },
+  {
+   "id": "cormorantsc",
+   "name": "Cormorant SC",
+   "kind": "display",
+   "css": "'Cormorant SC', Georgia, serif",
+   "styles": [
+    "skazka",
+    "sukno",
+    "vitrazh"
+   ],
+   "file": true
+  },
+  {
+   "id": "cormorantunicase",
+   "name": "Cormorant Unicase",
+   "kind": "display",
+   "css": "'Cormorant Unicase', Georgia, serif",
+   "styles": [
+    "vitrazh"
+   ],
+   "file": true
+  },
+  {
+   "id": "exo2",
+   "name": "Exo 2",
+   "kind": "sans",
+   "css": "'Exo 2', system-ui, sans-serif",
+   "styles": [
+    "neon",
+    "pult",
+    "ship"
+   ],
+   "file": true
+  },
+  {
+   "id": "firacode",
+   "name": "Fira Code",
+   "kind": "mono",
+   "css": "'Fira Code', ui-monospace, monospace",
+   "styles": [
+    "pult",
+    "ship"
+   ],
+   "file": true
+  },
+  {
+   "id": "firasans",
+   "name": "Fira Sans",
+   "kind": "sans",
+   "css": "'Fira Sans', system-ui, sans-serif",
+   "styles": [
+    "pult",
+    "ship"
+   ],
+   "file": true
+  },
+  {
+   "id": "forum",
+   "name": "Forum",
+   "kind": "display",
+   "css": "'Forum', Georgia, serif",
+   "styles": [
+    "brass",
+    "noir",
+    "skazka",
+    "vitrazh"
+   ],
+   "file": true
+  },
+  {
+   "id": "geist",
+   "name": "Geist",
+   "kind": "sans",
+   "css": "'Geist', system-ui, sans-serif",
+   "styles": [
+    "clean",
+    "minimal"
+   ],
+   "file": true
+  },
+  {
+   "id": "geistmono",
+   "name": "Geist Mono",
+   "kind": "mono",
+   "css": "'Geist Mono', ui-monospace, monospace",
+   "styles": [
+    "minimal"
+   ],
+   "file": true
+  },
+  {
+   "id": "golostext",
+   "name": "Golos Text",
+   "kind": "sans",
+   "css": "'Golos Text', system-ui, sans-serif",
+   "styles": [
+    "clean"
+   ],
+   "file": true
+  },
+  {
+   "id": "ibmplexmono",
+   "name": "IBM Plex Mono",
+   "kind": "mono",
+   "css": "'IBM Plex Mono', ui-monospace, monospace",
+   "styles": [
+    "minimal",
+    "pult",
+    "ship"
+   ],
+   "file": true
+  },
+  {
+   "id": "ibmplexsans",
+   "name": "IBM Plex Sans",
+   "kind": "sans",
+   "css": "'IBM Plex Sans', system-ui, sans-serif",
+   "styles": [
+    "minimal",
+    "pult",
+    "ship"
+   ],
+   "file": true
+  },
+  {
+   "id": "ibmplexserif",
+   "name": "IBM Plex Serif",
+   "kind": "serif",
+   "css": "'IBM Plex Serif', Georgia, serif",
+   "styles": [
+    "minimal"
+   ],
+   "file": true
+  },
+  {
+   "id": "inter",
+   "name": "Inter",
+   "kind": "sans",
+   "css": "'Inter', system-ui, sans-serif",
+   "styles": [
+    "clean",
+    "minimal",
+    "pult"
+   ],
+   "file": true
+  },
+  {
+   "id": "jetbrainsmono",
+   "name": "JetBrains Mono",
+   "kind": "mono",
+   "css": "'JetBrains Mono', ui-monospace, monospace",
+   "styles": [
+    "minimal",
+    "pult"
+   ],
+   "file": true
+  },
+  {
+   "id": "jura",
+   "name": "Jura",
+   "kind": "sans",
+   "css": "'Jura', system-ui, sans-serif",
+   "styles": [
+    "neon",
+    "ship"
+   ],
+   "file": true
+  },
+  {
+   "id": "kurale",
+   "name": "Kurale",
+   "kind": "serif",
+   "css": "'Kurale', Georgia, serif",
+   "styles": [
+    "karta",
+    "letopis",
+    "sukno"
+   ],
+   "file": true
+  },
+  {
+   "id": "ledger",
+   "name": "Ledger",
+   "kind": "serif",
+   "css": "'Ledger', Georgia, serif",
+   "styles": [
+    "karta",
+    "letopis"
+   ],
+   "file": true
+  },
+  {
+   "id": "literata",
+   "name": "Literata",
+   "kind": "serif",
+   "css": "'Literata', Georgia, serif",
+   "styles": [
+    "minimal",
+    "paper",
+    "skazka",
+    "sukno"
+   ],
+   "file": true
+  },
+  {
+   "id": "lora",
+   "name": "Lora",
+   "kind": "serif",
+   "css": "'Lora', Georgia, serif",
+   "styles": [
+    "paper",
+    "skazka",
+    "sukno",
+    "vitrazh"
+   ],
+   "file": true
+  },
+  {
+   "id": "manrope",
+   "name": "Manrope",
+   "kind": "sans",
+   "css": "'Manrope', system-ui, sans-serif",
+   "styles": [
+    "arcade",
+    "clean",
+    "neon",
+    "ship"
+   ],
+   "file": true
+  },
+  {
+   "id": "montserrat",
+   "name": "Montserrat",
+   "kind": "sans",
+   "css": "'Montserrat', system-ui, sans-serif",
+   "styles": [
+    "clean"
+   ],
+   "file": true
+  },
+  {
+   "id": "nunito",
+   "name": "Nunito",
+   "kind": "sans",
+   "css": "'Nunito', system-ui, sans-serif",
+   "styles": [
+    "arcade",
+    "neon",
+    "paper"
+   ],
+   "file": true
+  },
+  {
+   "id": "nunitosans",
+   "name": "Nunito Sans",
+   "kind": "sans",
+   "css": "'Nunito Sans', system-ui, sans-serif",
+   "styles": [
+    "clean",
+    "paper",
+    "skazka",
+    "sukno"
+   ],
+   "file": true
+  },
+  {
+   "id": "oldstandardtt",
+   "name": "Old Standard TT",
+   "kind": "serif",
+   "css": "'Old Standard TT', Georgia, serif",
+   "styles": [
+    "brass",
+    "karta",
+    "letopis",
+    "noir",
+    "paper"
+   ],
+   "file": true
+  },
+  {
+   "id": "onest",
+   "name": "Onest",
+   "kind": "sans",
+   "css": "'Onest', system-ui, sans-serif",
+   "styles": [
+    "clean",
+    "minimal"
+   ],
+   "file": true
+  },
+  {
+   "id": "oranienbaum",
+   "name": "Oranienbaum",
+   "kind": "serif",
+   "css": "'Oranienbaum', Georgia, serif",
+   "styles": [
+    "letopis",
+    "skazka",
+    "sukno"
+   ],
+   "file": true
+  },
+  {
+   "id": "philosopher",
+   "name": "Philosopher",
+   "kind": "sans",
+   "css": "'Philosopher', system-ui, sans-serif",
+   "styles": [
+    "brass",
+    "letopis",
+    "vitrazh"
+   ],
+   "file": true
+  },
+  {
+   "id": "playfairdisplay",
+   "name": "Playfair Display",
+   "kind": "serif",
+   "css": "'Playfair Display', Georgia, serif",
+   "styles": [
+    "brass",
+    "clean",
+    "noir"
+   ],
+   "file": true
+  },
+  {
+   "id": "podkova",
+   "name": "Podkova",
+   "kind": "serif",
+   "css": "'Podkova', Georgia, serif",
+   "styles": [
+    "brass",
+    "karta"
+   ],
+   "file": true
+  },
+  {
+   "id": "prata",
+   "name": "Prata",
+   "kind": "serif",
+   "css": "'Prata', Georgia, serif",
+   "styles": [
+    "brass",
+    "noir",
+    "skazka",
+    "sukno",
+    "vitrazh"
+   ],
+   "file": true
+  },
+  {
+   "id": "ptmono",
+   "name": "PT Mono",
+   "kind": "mono",
+   "css": "'PT Mono', ui-monospace, monospace",
+   "styles": [
+    "brass",
+    "noir"
+   ],
+   "file": true
+  },
+  {
+   "id": "ptsans",
+   "name": "PT Sans",
+   "kind": "sans",
+   "css": "'PT Sans', system-ui, sans-serif",
+   "styles": [
+    "brass",
+    "karta",
+    "letopis",
+    "noir",
+    "paper",
+    "skazka",
+    "sukno"
+   ],
+   "file": true
+  },
+  {
+   "id": "ptserif",
+   "name": "PT Serif",
+   "kind": "serif",
+   "css": "'PT Serif', Georgia, serif",
+   "styles": [
+    "karta",
+    "letopis",
+    "noir",
+    "paper"
+   ],
+   "file": true
+  },
+  {
+   "id": "robotocondensed",
+   "name": "Roboto Condensed",
+   "kind": "sans",
+   "css": "'Roboto Condensed', system-ui, sans-serif",
+   "styles": [
+    "neon",
+    "pult"
+   ],
+   "file": true
+  },
+  {
+   "id": "rubik",
+   "name": "Rubik",
+   "kind": "sans",
+   "css": "'Rubik', system-ui, sans-serif",
+   "styles": [
+    "arcade"
+   ],
+   "file": true
+  },
+  {
+   "id": "rubikmonoone",
+   "name": "Rubik Mono One",
+   "kind": "display",
+   "css": "'Rubik Mono One', system-ui, sans-serif",
+   "styles": [
+    "arcade"
+   ],
+   "file": true
+  },
+  {
+   "id": "ruslandisplay",
+   "name": "Ruslan Display",
+   "kind": "display",
+   "css": "'Ruslan Display', Georgia, serif",
+   "styles": [
+    "letopis"
+   ],
+   "file": true
+  },
+  {
+   "id": "russoone",
+   "name": "Russo One",
+   "kind": "display",
+   "css": "'Russo One', system-ui, sans-serif",
+   "styles": [
+    "arcade",
+    "neon",
+    "pult",
+    "ship"
+   ],
+   "file": true
+  },
+  {
+   "id": "sourceserif4",
+   "name": "Source Serif 4",
+   "kind": "serif",
+   "css": "'Source Serif 4', Georgia, serif",
+   "styles": [
+    "minimal",
+    "paper"
+   ],
+   "file": true
+  },
+  {
+   "id": "spectral",
+   "name": "Spectral",
+   "kind": "serif",
+   "css": "'Spectral', Georgia, serif",
+   "styles": [
+    "minimal"
+   ],
+   "file": true
+  },
+  {
+   "id": "tektur",
+   "name": "Tektur",
+   "kind": "display",
+   "css": "'Tektur', system-ui, sans-serif",
+   "styles": [
+    "arcade",
+    "neon",
+    "pult",
+    "ship"
+   ],
+   "file": true
+  },
+  {
+   "id": "tiny5",
+   "name": "Tiny5",
+   "kind": "display",
+   "css": "'Tiny5', system-ui, sans-serif",
+   "styles": [
+    "arcade"
+   ],
+   "file": true
+  },
+  {
+   "id": "unbounded",
+   "name": "Unbounded",
+   "kind": "display",
+   "css": "'Unbounded', system-ui, sans-serif",
+   "styles": [
+    "arcade",
+    "neon",
+    "ship"
+   ],
+   "file": true
+  },
+  {
+   "id": "underdog",
+   "name": "Underdog",
+   "kind": "display",
+   "css": "'Underdog', system-ui, sans-serif",
+   "styles": [
+    "noir"
+   ],
+   "file": true
+  },
+  {
+   "id": "yesevaone",
+   "name": "Yeseva One",
+   "kind": "display",
+   "css": "'Yeseva One', Georgia, serif",
+   "styles": [
+    "noir",
+    "skazka",
+    "vitrazh"
+   ],
+   "file": true
+  },
+  {
+   "id": "sysserif",
+   "name": "Системный с засечками",
+   "kind": "serif",
+   "css": "var(--font-serif)",
+   "styles": [],
+   "file": false
+  },
+  {
+   "id": "syssans",
+   "name": "Системный без засечек",
+   "kind": "sans",
+   "css": "var(--font-sans)",
+   "styles": [],
+   "file": false
+  }
+ ]
+}

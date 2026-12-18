@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{# Статистика кампании (turntables/campaign_stats.py): вся кампания или одна сессия, по каждому герою. Видят все участники. #}
+{% block title %}Статистика {{ 'сессии ' ~ sel if sel is not none else 'кампании' }} · {{ c.name }}{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('stats.css') }}">{% endblock %}
+{% block live_cid %}{{ c.id }}{% endblock %}
+{% block content %}
+<p class="muted small"><a href="{{ url_for('party', cid=c.id) }}">← Отряд</a> · <a href="{{ url_for('combat_reports', cid=c.id) }}">Итоги боёв</a></p>
+<h1>{{ icon('u-dice') }} Статистика {{ 'сессии ' ~ sel if sel is not none else 'кампании' }}</h1>
+<p class="muted">{{ campaign_title(c) }}{% if ses and ses.title %} · «{{ ses.title }}»{% endif %}{% if ses and ses.date %} · {{ ses.date }}{% endif %}.
+  Кто сколько нанёс и получил, кто метче, чьи кости были добрее, какие заклинания звучали чаще, что нашли и как росли. Только просмотр.</p>
+
+{% if numbers %}
+<nav class="st-scope" aria-label="За какое время считать">
+  <a class="chip{{ ' active' if sel is none }}" href="{{ url_for('campaign_stats', cid=c.id) }}"{% if sel is none %} aria-current="page"{% endif %}>Вся кампания</a>
+  {% for n, s in numbers %}<a class="chip{{ ' active' if sel == n }}" href="{{ url_for('campaign_stats', cid=c.id, session=n) }}"{% if sel == n %} aria-current="page"{% endif %}
+     title="{{ s.title or 'Сессия ' ~ n }}">Сессия {{ n }}</a>{% endfor %}
+</nav>
+{% endif %}
+
+{% if not cards and not story %}
+<p class="empty-state">{{ icon('u-dice') }} <span>Считать пока нечего. Статистика собирается сама: из действий в бою (окно «Действие») и из бросков,
+  которые игроки вписывают в окнах сайта.</span></p>
+{% else %}
+{% if cards %}
+<div class="st-kpi">
+  <div><b>{{ party.fights }}</b><span>{{ party.fights|plural('бой', 'боя', 'боёв') }}{% if party.rounds %} · {{ party.rounds }} {{ party.rounds|plural('раунд', 'раунда', 'раундов') }}{% endif %}</span></div>
+  <div>{% if show_dealt %}<b>{{ party.dealt }}</b>{% else %}<b class="st-hid" title="Мастер не показывает хиты врагов числами">—</b>{% endif %}<span>урона врагам</span></div>
+  <div><b>{{ party.taken }}</b><span>урона получено</span></div>
+  <div><b>{{ party.healed }}</b><span>хитов вылечено в бою</span></div>
+  <div><b>{{ party.crits }}</b><span>{{ party.crits|plural('крит', 'крита', 'критов') }} · повержено: {{ party.kills }}</span></div>
+  <div><b>{{ party.rolls }}</b><span>{{ party.rolls|plural('бросок', 'броска', 'бросков') }} к20 · «20»: {{ party.nat20 }} · «1»: {{ party.nat1 }}</span></div>
+  {% if party.atk %}<div><b>{{ party.atk_pct }}%</b><span>атак в цель · {{ party.atk_hit }} из {{ party.atk }}</span></div>{% endif %}
+  {% if party.slots %}<div><b>{{ party.slots }}</b><span>{{ party.slots|plural('ячейка заклинаний потрачена', 'ячейки заклинаний потрачено', 'ячеек заклинаний потрачено') }}</span></div>{% endif %}
+  {% if party.found or party.found_cp %}<div><b>{{ party.found }}</b><span>{{ party.found|plural('вещь', 'вещи', 'вещей') }} в добыче{% if party.found_cp %} · монет на {{ party.found_cp }}{% endif %}</span></div>{% endif %}
+</div>
+{% if not show_dealt %}<p class="st-note">Числа урона по врагам скрыты: в этой кампании Мастер не показывает хиты врагов числами. Доли и звания видны.</p>{% endif %}
+
+{% if titles %}
+<h2>Звания {{ word }}</h2>
+<ul class="st-titles">
+  {% for t in titles %}
+  <li class="st-title"><span class="st-title-ic">{{ icon(t.icon) }}</span>
+    <span class="st-title-tx"><small>{{ t.name }}</small><b>{{ t.who }}</b><span>{{ t.text }}</span></span></li>
+  {% endfor %}
+</ul>
+{% endif %}
+
+<h2>Герои</h2>
+<div class="st-heroes">
+  {% for card in cards %}{% set h = card.hero %}{% set s = card.s %}
+  <section class="card st-hero" aria-label="{{ h.name }}">
+    <header class="st-hero-head">
+      {% if h.portrait %}<img class="st-face" src="{{ h.portrait }}" alt="" loading="lazy">{% else %}<span class="st-face st-face-ph" aria-hidden="true">{{ h.name[:1] }}</span>{% endif %}
+      <span class="st-hero-name"><a href="{{ h.url }}">{{ h.name }}</a><small class="muted">{{ h.cls }}{% if h.level %} · {{ h.level }} ур.{% endif %}{% if h.status == 'dead' %} · погиб{% endif %}</small></span>
+    </header>
+    <dl class="st-meters">
+      <div class="st-meter"><dt>Нанёс урона</dt>
+        <dd>{% if show_dealt %}<b>{{ s.dealt }}</b>{% else %}<b>{{ card.pct }}%</b> <small class="muted">от урона отряда</small>{% endif %}</dd>
+        <span class="st-bar" aria-hidden="true"><i style="--w: {{ card.share.dealt }}%"></i></span></div>
+      <div class="st-meter"><dt>Получил урона</dt><dd><b>{{ s.taken }}</b></dd>
+        <span class="st-bar" aria-hidden="true"><i style="--w: {{ card.share.taken }}%"></i></span></div>
+      <div class="st-meter"><dt>Вылечил в бою</dt><dd><b>{{ s.healed }}</b></dd>
+        <span class="st-bar" aria-hidden="true"><i style="--w: {{ card.share.healed }}%"></i></span></div>
+    </dl>
+    <dl class="st-facts">
+      {% if s.best %}<div><dt>Лучший удар</dt><dd>{% if s.best.amount is not none %}<b>{{ s.best.amount }}</b> — {% endif %}{{ s.best.label or 'удар' }}{% if s.best.target %} по {{ s.best.target }}{% endif %}{% if s.best.crit %} <span class="st-tag">крит</span>{% endif %}</dd></div>{% endif %}
+      {% if s.hits %}<div><dt>В бою</dt><dd>попаданий с уроном: <b>{{ s.hits }}</b> · критов: <b>{{ s.crits }}</b> · повержено: <b>{{ s.kills }}</b></dd></div>{% endif %}
+      {% if s.atk %}<div><dt>Меткость</dt><dd>в цель <b>{{ s.atk_hit }}</b> из <b>{{ s.atk }}</b> · <b>{{ s.atk_pct }}%</b></dd></div>{% endif %}
+      {% if s.rolls %}<div><dt>Кость к20</dt><dd>бросков: <b>{{ s.rolls }}</b> · в среднем <b>{{ s.avg_text }}</b> · «20»: <b>{{ s.nat20 }}</b> · «1»: <b>{{ s.nat1 }}</b></dd></div>{% endif %}
+      {% if s.death.n %}<div><dt>Спасброски от смерти</dt><dd><b>{{ s.death.n }}</b>: успехов {{ s.death.ok }}, провалов {{ s.death.fail }}{% if s.death.nat20 %} · «20»: {{ s.death.nat20 }}{% endif %}{% if s.death.nat1 %} · «1»: {{ s.death.nat1 }}{% endif %}</dd></div>{% endif %}
+      {% if s.downs %}<div><dt>Падал до 0 хитов</dt><dd><b>{{ s.downs }}</b> {{ s.downs|plural('раз', 'раза', 'раз') }}</dd></div>{% endif %}
+      {% if s.friendly %}<div><dt>По своим</dt><dd><b>{{ s.friendly }}</b> урона союзникам</dd></div>{% endif %}
+      {% if s.slot_n %}<div><dt>Ячейки</dt><dd><b>{{ s.slot_n }}</b>: {{ s.slot_text }}</dd></div>{% endif %}
+      {% if s.loot %}<div><dt>Из добычи</dt><dd><b>{{ s.loot }}</b> {{ s.loot|plural('вещь', 'вещи', 'вещей') }}</dd></div>{% endif %}
+      {% if s.xp or s.levels %}<div><dt>Рост</dt><dd>{% if s.xp %}<b>+{{ s.xp_text }}</b> опыта{% endif %}{% if s.xp and s.levels %} · {% endif %}{% if s.levels %}{{ 'новый уровень' if s.levels|length == 1 else 'новые уровни' }}: <b>{{ s.levels|join(', ') }}</b>{% endif %}</dd></div>{% endif %}
+      {% if s.spells %}<div><dt>Заклинания</dt><dd>{% for sp in s.spells %}<a href="{{ url_for('spell_view', sid=sp.id) }}">{{ sp.name }}</a>{% if sp.n > 1 %} × {{ sp.n }}{% endif %}{{ ', ' if not loop.last }}{% endfor %}{% if s.spell_n > s.spells|sum(attribute='n') %} и другие — всего {{ s.spell_n }}{% endif %}</dd></div>{% endif %}
+    </dl>
+  </section>
+  {% endfor %}
+</div>
+{% if idle %}<p class="muted small">Пока без записей: {{ idle|join(', ') }}.</p>{% endif %}
+{% endif %}
+
+{% if spells %}
+<h2>Частые заклинания</h2>
+<ol class="st-spells">
+  {% for sp in spells %}
+  <li><span class="st-sp-n">{{ sp.n }}</span><span class="st-sp-main"><a href="{{ url_for('spell_view', sid=sp.id) }}">{{ sp.name }}</a><small class="muted">{{ sp.by }}</small></span>
+    <span class="st-bar" aria-hidden="true"><i style="--w: {{ (100 * sp.n / spells[0].n)|round|int }}%"></i></span></li>
+  {% endfor %}
+</ol>
+{% endif %}
+
+{% if table %}
+<h2>Сессии рядом</h2>
+{% if bests %}
+<ul class="st-bests">
+  {% for b in bests %}<li><small>{{ b.name }}</small><b>{{ b.who }}</b><span>{{ b.text }}</span></li>{% endfor %}
+</ul>
+{% endif %}
+<div class="table-wrap st-cmp-wrap" role="region" aria-label="Сессии рядом" tabindex="0">
+  <table class="table st-cmp">
+    <thead><tr><th scope="col">Сессия</th><th scope="col" class="n">За столом</th><th scope="col">Бои</th>
+      {% if show_dealt %}<th scope="col" class="n">Урон врагам</th>{% endif %}<th scope="col" class="st-cmp-wide">Урон получен</th><th scope="col" class="n">Криты</th>
+      <th scope="col" class="n">Падений до 0</th><th scope="col" class="n">Меткость</th><th scope="col" class="n">Среднее к20</th><th scope="col" class="n">Ячеек</th></tr></thead>
+    <tbody>
+      {% for it in table %}
+      <tr>
+        <th scope="row"><a href="{{ url_for('campaign_stats', cid=c.id, session=it.n) }}">{{ it.n }}</a>{% if it.title %}<small>{{ it.title }}</small>{% endif %}</th>
+        <td class="n">{{ it.time or '—' }}</td>
+        <td>{% if it.fights %}{{ it.fights }}<small>{{ it.rounds }} {{ it.rounds|plural('раунд', 'раунда', 'раундов') }}</small>{% else %}—{% endif %}</td>
+        {% if show_dealt %}<td class="n">{{ it.dealt }}</td>{% endif %}
+        <td class="st-cmp-wide">{{ it.taken }}<span class="st-bar" aria-hidden="true"><i style="--w: {{ it.share }}%"></i></span></td>
+        <td class="n">{{ it.crits }}</td>
+        <td class="n">{{ it.downs }}</td>
+        <td class="n">{{ it.atk_pct ~ '%' if it.atk_pct is not none else '—' }}</td>
+        <td class="n">{{ it.avg_text or '—' }}</td>
+        <td class="n">{{ it.slots }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+{% if story %}
+<h2>Летопись {{ 'сессии' if sel is not none else 'отряда' }}</h2>
+{% if sel is none %}
+<div class="st-kpi">
+  <div><b>{{ summary.sessions }}</b><span>{{ summary.sessions|plural('сессия сыграна', 'сессии сыграно', 'сессий сыграно') }}</span></div>
+  {% if summary.time %}<div><b class="st-kpi-tx">{{ summary.time }}</b><span>за столом</span></div>{% endif %}
+  {% if summary.world %}<div><b class="st-kpi-tx">{{ summary.world }}</b><span>прошло в мире</span></div>{% endif %}
+  {% if summary.levels %}<div><b>{{ summary.levels }}</b><span>{{ summary.levels|plural('новый уровень', 'новых уровня', 'новых уровней') }} у героев</span></div>{% endif %}
+  {% if summary.short or summary.long %}<div><b>{{ summary.short + summary.long }}</b><span>{{ (summary.short + summary.long)|plural('отдых', 'отдыха', 'отдыхов') }} · коротких {{ summary.short }}, долгих {{ summary.long }}</span></div>{% endif %}
+</div>
+{% endif %}
+<ol class="st-story">
+  {% for it in story %}
+  <li class="st-story-it">
+    <h3>{% if it.n is none %}Вне сессий{% elif it.link and sel is none %}<a href="{{ url_for('campaign_stats', cid=c.id, session=it.n) }}">Сессия {{ it.n }}</a>{% else %}Сессия {{ it.n }}{% endif %}{% if it.title %} · «{{ it.title }}»{% endif %}{% if it.date %} <small class="muted">{{ it.date }}</small>{% endif %}{% if it.running %} <span class="st-tag">идёт</span>{% endif %}</h3>
+    <dl class="st-facts">
+      {% for k, v in it.facts %}<div><dt>{{ k }}</dt><dd>{{ v }}</dd></div>{% endfor %}
+    </dl>
+  </li>
+  {% endfor %}
+</ol>
+{% endif %}
+{% endif %}
+
+<details class="st-src">
+  <summary>Откуда эти числа и чего в них нет</summary>
+  <ul>
+    <li><b>Сайт ничего не бросает и не додумывает</b> — считается только то, что записано в окнах сайта.</li>
+    <li><b>Нанесённый урон, лечение, криты, поверженные враги, лучший удар</b> — действия в бою, записанные через окно «Действие». Удар без окна «Действие» и всё вне боя сюда не попадает.</li>
+    <li><b>Полученный урон и падения до 0 хитов</b> — все записи об уроне по герою, в том числе кнопками «−» на его плитке.</li>
+    <li><b>Кость к20</b> — число, вписанное в окнах бросков: проверка с листа героя, бросок атаки, инициатива, концентрация, повторный спасбросок и спасбросок от смерти.
+      Броски по просьбе Мастера и спасброски по области сюда не входят: их итог знает только Мастер. Среднее сравнивается у тех, у кого бросков не меньше {{ min_rolls }}.</li>
+    <li><b>Заклинания</b> — действия героев, названные как заклинание из справочника.</li>
+    <li><b>Меткость</b> — броски в окне броска атаки: попал или промахнулся; защита цели здесь не показывается. Звания «Снайпер» и «Мимо цели» по доле попаданий —
+      когда хотя бы у двоих бросков атаки не меньше {{ min_attacks }}.</li>
+    <li><b>Ячейки</b> — потраченные в окне «Действие», в реакции («Щит») и на «Источник магии». Ячейки, отмеченные вручную на листе,
+      видит только хозяин героя — они не считаются.</li>
+    <li><b>Добыча</b> — «В общую добычу» и выданное Мастером прямо герою; у героя — сколько вещей он взял из общей добычи или получил по ведомости.
+      Монеты считаются только на весь отряд: при дележе поровну лог не пишет, кому что досталось.</li>
+    <li><b>Опыт, новые уровни, отдых</b> — записи «Опыт», завершённые повышения уровня и отдых отряда, начатый Мастером.</li>
+    <li><b>Время за столом</b> — от «Начать сессию» до «Закончить», вместе с перерывами; у сессий без этих отметок и у сессий дольше суток (их забыли закончить) не показывается.
+      <b>Время в мире</b> — по игровому календарю, если Мастер его ведёт.</li>
+    <li><b>Отменённые действия</b> не считаются.</li>
+    <li><b>Старые сессии.</b> Значения к20 в бросках атаки записываются с тех пор, как появилось окно броска атаки; сцены «Натуральные 20 и 1» и «Критическое попадание!» сами нигде не хранятся — двадцатки и единицы берутся из вписанных бросков.
+      Если лог сессии очищен, от неё остаются только действия в бою.</li>
+  </ul>
+</details>
+{% endblock %}

@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{# Итоговая карточка повышения: рост чисел и полученное, ссылка «Перейти к герою».
+   Заставка «Новый уровень!» играет только здесь — после подтверждённого сохранения, один раз (см. сценарий внизу). #}
+{% block title %}{{ ch.name }} — {{ done.to }} уровень{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('charwin.css') }}"><link rel="stylesheet" href="{{ asset('levelup.css') }}">{% endblock %}
+{% block content %}
+<article class="charwin cw2 turn-win levelup lu-done" id="lu-done" data-lid="{{ lid }}" data-name="{{ ch.name }}" data-from="{{ done.from }}" data-to="{{ done.to }}" data-cls="{{ ch.class_name or '' }}"{{ ' data-fresh' if fresh }}>
+  <header class="cw-head lu-head">
+    <span class="lu-emblem" role="img" aria-label="Класс: {{ ch.calc.cls.name }}" title="{{ ch.calc.cls.name }}">{{ icon('k-' ~ ch.calc.cls.id) }}</span>
+    <div class="cw-headline">
+      <p class="lu-done-kicker">{{ icon('u-celebrate') }} Уровень применён</p>
+      <h1>{{ ch.name }}</h1>
+      <p class="lu-step"><span class="lu-badge">Уровень {{ done.from }} → <b>{{ done.to }}</b></span>
+        <span class="lu-cls">{{ ch.calc.cls.name }}{% if ch.calc.subclass %} · {{ ch.calc.subclass.name }}{% endif %}</span></p>
+    </div>
+  </header>
+
+  <div class="lu-done-grid">
+    <section class="lu-group lu-done-grow" aria-labelledby="lu-grow-h">
+      <header class="lu-group-head"><h2 id="lu-grow-h"><span class="lu-group-ic" aria-hidden="true">{{ icon('u-levelup') }}</span><span class="lu-group-t">Что выросло</span></h2></header>
+      <table class="lu-sum-table lu-done-table">
+        {% for r in done.rows %}
+        <tr{% if r.key == 'hp' %} class="lu-done-hp"{% endif %}><th>{{ r.name }}</th><td class="muted">{{ r.old }}</td><td class="arr">→</td><td><b>{{ r.new }}</b>{% if r.key == 'hp' and done.hp.gain %} <span class="lu-plus">+{{ done.hp.gain }}</span>{% endif %}</td></tr>
+        {% endfor %}
+      </table>
+      {% if done.hp.roll %}<p class="muted small">Хиты: на кости {{ 'взято среднее' if done.hp.avg else 'выпало' }} {{ done.hp.roll }}.</p>{% endif %}
+    </section>
+
+    <section class="lu-group lu-done-got" aria-labelledby="lu-got-h">
+      <header class="lu-group-head"><h2 id="lu-got-h"><span class="lu-group-ic" aria-hidden="true">{{ icon('u-magic') }}</span><span class="lu-group-t">Что получено</span></h2></header>
+      {% if done.features %}
+      <div class="lu-done-part"><h3 class="trk-label">Умения</h3>
+        <ul class="lu-cards">{% for f in done.features %}<li class="lu-card{{ ' sub' if f.is_sub }}"><b class="lu-card-name">{{ f.name }}</b>
+          <p class="lu-card-src"><span class="lu-src">{{ f.src }}</span> <span class="lu-why">{{ f.why }}</span></p></li>{% endfor %}</ul>
+      </div>
+      {% endif %}
+      {% if done.spells %}
+      <div class="lu-done-part"><h3 class="trk-label">Заклинания</h3>
+        <ul class="lu-cards lu-cards-spells">{% for c in done.spells %}<li class="lu-card{{ ' sub' if c.auto }}"><b class="lu-card-name">{{ c.sp.name }}</b> <span class="muted small">{{ 'заговор' if c.sp.level == 0 else c.sp.level ~ ' круг' }}</span>
+          <p class="lu-card-src"><span class="lu-src">{{ c.src }}</span>{% if c.why %} <span class="lu-why">{{ c.why }}</span>{% endif %}</p></li>{% endfor %}</ul>
+      </div>
+      {% endif %}
+      {% if done.chosen %}
+      <div class="lu-done-part"><h3 class="trk-label">Ваш выбор</h3>
+        <ul class="lu-done-chosen">{% for c in done.chosen %}<li>{{ c }}</li>{% endfor %}</ul>
+      </div>
+      {% endif %}
+      {% if not (done.features or done.spells or done.chosen) %}
+      <p class="lu-note">{{ icon('u-info') }} <span>Новых умений и заклинаний на этом уровне нет — выросли числа слева.</span></p>
+      {% endif %}
+    </section>
+  </div>
+
+  <div class="charwin-actions lu-done-actions">
+    {# если уровень принёс умения или заклинания — сразу к блоку «Новое с N-го уровня» на листе #}
+    <a class="btn" href="{{ url_for('character_view', cid=ch.id) }}{{ '#lu-new' if done.features or done.spells }}">{{ icon('u-user') }} Перейти к герою</a>
+    {% if is_admin %}<a class="btn btn-ghost" href="{{ url_for('party', cid=ch.campaign_id) }}">К отряду</a>{% endif %}
+  </div>
+</article>
+<script>
+// заставка «Новый уровень!» — только на свежем итоге и один раз на этом устройстве (static/fx.js: FX.scene, FX.seenOnce)
+window.addEventListener('load', function () {
+  var el = document.getElementById('lu-done');
+  if (!el || !('fresh' in el.dataset) || !window.FX || !FX.scene || !FX.seenOnce) return;
+  if (!FX.seenOnce('lu-done-' + el.dataset.lid)) FX.scene('level', {name: el.dataset.name, from: +el.dataset.from, to: +el.dataset.to, cls: el.dataset.cls || ''});
+});
+</script>
+{% endblock %}

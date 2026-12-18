@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "books": [
+    {
+      "id": "phb",
+      "name": "Player's Handbook (2014)",
+      "file": "phb.json",
+      "count": 361
+    },
+    {
+      "id": "ai",
+      "name": "Acquisitions Incorporated",
+      "file": "ai.json",
+      "count": 7
+    },
+    {
+      "id": "egw",
+      "name": "Explorer's Guide to Wildemount",
+      "file": "egw.json",
+      "count": 15
+    },
+    {
+      "id": "ftd",
+      "name": "Fizban's Treasury of Dragons",
+      "file": "ftd.json",
+      "count": 7
+    },
+    {
+      "id": "ggr",
+      "name": "Guildmasters' Guide to Ravnica",
+      "file": "ggr.json",
+      "count": 1
+    },
+    {
+      "id": "pam",
+      "name": "Planescape - Adventures in the Multiverse",
+      "file": "pam.json",
+      "count": 2
+    },
+    {
+      "id": "sais",
+      "name": "Spelljammer - Adventures in Space",
+      "file": "sais.json",
+      "count": 2
+    },
+    {
+      "id": "scag",
+      "name": "Sword Coast Adventurer's Guide",
+      "file": "scag.json",
+      "count": 0
+    },
+    {
+      "id": "tce",
+      "name": "Tasha's Cauldron of Everything",
+      "file": "tce.json",
+      "count": 21
+    },
+    {
+      "id": "bmt",
+      "name": "The Book of Many Things",
+      "file": "bmt.json",
+      "count": 3
+    },
+    {
+      "id": "xge",
+      "name": "Xanathar's Guide to Everything",
+      "file": "xge.json",
+      "count": 95
+    }
+  ]
+}

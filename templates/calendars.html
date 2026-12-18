@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Календари мира{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('calendar.css') }}"><link rel="stylesheet" href="{{ asset('calendars.css') }}">{% endblock %}
+{% block content %}
+{% set q = {'cid': cid} if cid else {} %}
+{% macro ring(arcs, cls='') %}<svg class="cg-ring {{ cls }}" viewBox="0 0 100 100" aria-hidden="true">{% for a in arcs %}<path class="sc-{{ a.color }}" d="{{ a.d }}"/>{% endfor %}</svg>{% endmacro %}
+
+<header class="cg-head">
+  <div>
+    <h1>{{ icon('u-hourglass') }} Календари мира</h1>
+    <p class="cg-lead">Месяцы, сезоны, недели и эпохи. У каждой кампании может быть свой календарь: в одном мире — Земной, в другом — тринадцать лун.</p>
+  </div>
+  {% if cid %}<a class="btn btn-ghost btn-small" href="{{ url_for('calendar_page', cid=cid) }}">К календарю кампании</a>{% endif %}
+</header>
+
+<ul class="cg-list">
+  {% for it in items %}
+  <li class="cg-card{{ ' is-default' if it.default }}">
+    <a class="cg-link" href="{{ url_for('calendar_edit', calid=it.id, **q) }}">
+      <span class="cg-ringbox">{{ ring(it.sum.ring) }}<span class="cg-ring-n"><b>{{ it.sum.days }}</b><small>{{ it.sum.days_word }}</small></span></span>
+      <span class="cg-body">
+        <span class="cg-name">{{ it.cfg.name }}{% if it.default %} <span class="ce-badge" title="По нему живут кампании, которым свой календарь не выбран">{{ icon('u-crown') }} основной</span>{% endif %}</span>
+        <span class="cg-facts">{{ it.sum.months }} {{ it.sum.months_word }} · неделя {{ it.sum.week }} {{ it.sum.week_word }}</span>
+        <span class="cg-months">{% for m in it.cfg.months[:6] %}{{ m.name }}{{ ', ' if not loop.last }}{% endfor %}{% if it.cfg.months|length > 6 %} и ещё {{ it.cfg.months|length - 6 }}{% endif %}</span>
+        <span class="cg-eras">{{ icon('u-scroll') }} {{ it.sum.eras or 'без эпохи' }}</span>
+      </span>
+    </a>
+    <div class="cg-foot">
+      {% if it.camps %}
+      <span class="cg-camps">{% for c in it.camps[:4] %}<span class="cg-camp" title="{{ c.date or 'время мира не задано' }}">{{ c.name }}</span>{% endfor %}{% if it.camps|length > 4 %}<span class="cg-camp">ещё {{ it.camps|length - 4 }}</span>{% endif %}</span>
+      {% else %}<span class="cg-none">Пока ни одна кампания</span>{% endif %}
+      <span class="cg-acts">
+        <form method="post" action="{{ url_for('calendar_copy', calid=it.id, **q) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="icon-btn" aria-label="Копия «{{ it.cfg.name }}»" title="Сделать копию">{{ icon('u-copy') }}</button></form>
+        {% if items|length > 1 %}
+        <form method="post" action="{{ url_for('calendar_delete', calid=it.id, **q) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="icon-btn cg-del" aria-label="Удалить «{{ it.cfg.name }}»" title="Удалить" data-sure="Удалить календарь «{{ it.cfg.name }}»? Его кампании перейдут на основной календарь, их время мира останется.">{{ icon('u-trash') }}</button></form>
+        {% endif %}
+      </span>
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+
+<section class="cg-new" aria-labelledby="cg-new-h">
+  <h2 id="cg-new-h">{{ icon('u-plus') }} Новый календарь</h2>
+  <p class="cg-lead">Возьмите заготовку и поменяйте в ней всё, что нужно. Или скопируйте свой календарь кнопкой {{ icon('u-copy') }} на его карточке.</p>
+  <ul class="cg-tpls">
+    {% for t in tpls %}
+    <li><a class="cg-tpl" href="{{ url_for('calendar_new', tpl=t.key, **q) }}">
+      {{ ring(t.ring, 'cg-ring-s') }}
+      <span><b>{{ t.title }}</b><small>{{ t.about }}</small></span>
+    </a></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endblock %}

@@ -1,0 +1,20 @@
+{# Быстрая правка НПС в «Отряде» (только Мастер). n — npc_info(), npc_fields — поля. #}
+<details class="npc-quick">
+  <summary>{{ icon('u-edit') }} Править и что знают игроки</summary>
+  <form method="post" action="{{ url_for('npc_quick', nid=n.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="switch sw-line"><input type="checkbox" name="listed" value="1" {{ 'checked' if n.listed }}><span class="slider"></span> Игроки знают об этом НПС (видят карточку)</label>
+    <p class="muted small">Поля с отметкой {{ icon('u-eye') }} видны игрокам, без отметки они видят «???».</p>
+    <div class="nq-row"><label class="eye" title="Показывать игрокам"><input type="checkbox" name="show_portrait" value="1" {{ 'checked' if 'portrait' in n.revealed }}>{{ icon('u-eye') }}</label><span>Портрет</span></div>
+    {% for key, label, kind in npc_fields %}
+    <div class="nq-row">
+      <label class="eye" title="Показывать игрокам"><input type="checkbox" name="show_{{ key }}" value="1" {{ 'checked' if key in n.revealed }}>{{ icon('u-eye') }}</label>
+      <label class="grow">{{ label }}
+        {% if kind == 'text' %}<textarea name="{{ key }}" rows="2">{{ n.f[key].value or '' }}</textarea>
+        {% else %}{{ npc_input(key, n.f[key].value, genders) }}{% endif %}</label>
+    </div>
+    {% endfor %}
+    <div class="row"><button class="btn btn-small">Сохранить</button>
+      <a class="small" href="{{ url_for('npc_edit', nid=n.id, next=url_for('party', cid=c.id)) }}">полная правка (портрет, заметки Мастера) →</a></div>
+  </form>
+</details>

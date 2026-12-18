@@ -1,0 +1,1432 @@
+{
+ "campaign": "Тестовая кампания",
+ "users": [
+  "test_gm",
+  "test_player1",
+  "test_player2"
+ ],
+ "characters": [
+  {
+   "key": "borin",
+   "owner": "test_player1",
+   "name": "Борин Новичок",
+   "status": "alive",
+   "approval": "draft",
+   "approval_note": "",
+   "portrait": "borin",
+   "portrait_mask": 100,
+   "portrait_crop": "",
+   "levelup": "cancelled",
+   "data": {
+    "race": "dwarf",
+    "subrace": "hill",
+    "class": "fighter",
+    "subclass": "",
+    "background": "soldier",
+    "alignment": "n",
+    "ability_method": "standard",
+    "ac": "",
+    "hp_max": "",
+    "level": 1,
+    "abilities_base": {
+     "str": 15,
+     "dex": 12,
+     "con": 14,
+     "int": 8,
+     "wis": 13,
+     "cha": 10
+    },
+    "abilities_extra": {
+     "str": 0,
+     "dex": 0,
+     "con": 0,
+     "int": 0,
+     "wis": 0,
+     "cha": 0
+    },
+    "race_ability_choices": [],
+    "skills": [
+     "athletics",
+     "intimidation"
+    ],
+    "feats": [],
+    "expertise": [],
+    "infusions": [],
+    "hp_rolls": {},
+    "spell_ids": [],
+    "choices": {},
+    "languages": "Общий, дварфийский",
+    "proficiencies": "",
+    "equipment": "",
+    "spells": "",
+    "features": "",
+    "notes": "",
+    "backstory": "Только что создан, ещё не отправлен Мастеру.",
+    "age": "",
+    "appearance": {
+     "gender": "",
+     "height": "",
+     "weight": "",
+     "eyes": "",
+     "hair": "",
+     "skin": "",
+     "description": ""
+    },
+    "personality": {
+     "traits": "Немногословен.",
+     "ideals": "",
+     "bonds": "",
+     "flaws": ""
+    }
+   },
+   "state": null,
+   "items": [
+    {
+     "name": "Кольчуга",
+     "kind": "armor",
+     "qty": 1,
+     "weight": 55,
+     "data": {
+      "srd": "",
+      "damage": "",
+      "dtype": "",
+      "versatile": "",
+      "props": [],
+      "range": "",
+      "ranged": false,
+      "ability": "auto",
+      "proficient": false,
+      "ac": 16,
+      "armor_cat": "heavy",
+      "dex_max": -1,
+      "str_min": 13,
+      "stealth_dis": true,
+      "magic": false,
+      "magic_bonus": 0,
+      "attack_bonus": 0,
+      "damage_bonus": 0,
+      "extra_damage": "",
+      "ac_bonus": 0,
+      "attunement": false,
+      "effect": "",
+      "action": "action",
+      "notes": "",
+      "equipped": true,
+      "attuned": false
+     }
+    },
+    {
+     "name": "Боевой топор",
+     "kind": "weapon",
+     "qty": 1,
+     "weight": 4,
+     "data": {
+      "srd": "battleaxe",
+      "damage": "1к8",
+      "dtype": "рубящий",
+      "versatile": "1к10",
+      "props": [],
+      "range": "",
+      "ranged": false,
+      "ability": "auto",
+      "proficient": true,
+      "ac": 0,
+      "armor_cat": "",
+      "dex_max": -1,
+      "str_min": 0,
+      "stealth_dis": false,
+      "magic": false,
+      "magic_bonus": 0,
+      "attack_bonus": 0,
+      "damage_bonus": 0,
+      "extra_damage": "",
+      "ac_bonus": 0,
+      "attunement": false,
+      "effect": "",
+      "action": "action",
+      "notes": "",
+      "equipped": true,
+      "attuned": false
+     }
+    },
+    {
+     "name": "Мешок камней",
+     "kind": "gear",
+     "qty": 1,
+     "weight": 90,
+     "data": {
+      "srd": "",
+      "damage": "",
+      "dtype": "",
+      "versatile": "",
+      "props": [],
+      "range": "",
+      "ranged": false,
+      "ability": "auto",
+      "proficient": false,
+      "ac": 0,
+      "armor_cat": "",
+      "dex_max": -1,
+      "str_min": 0,
+      "stealth_dis": false,
+      "magic": false,
+      "magic_bonus": 0,
+      "attack_bonus": 0,
+      "damage_bonus": 0,
+      "extra_damage": "",
+      "ac_bonus": 0,
+      "attunement": false,
+      "effect": "",
+      "action": "action",
+      "notes": "",
+      "equipped": false,
+      "attuned": false
+     }
+    },
+    {
+     "name": "Бочонок эля",
+     "kind": "gear",
+     "qty": 2,
+     "weight": 35,
+     "data": {
+      "srd": "",
+      "damage": "",
+      "dtype": "",
+      "versatile": "",
+      "props": [],
+      "range": "",
+      "ranged": false,
+      "ability": "auto",
+      "proficient": false,
+      "ac": 0,
+      "armor_cat": "",
+      "dex_max": -1,
+      "str_min": 0,
+      "stealth_dis": false,
+      "magic": false,
+      "magic_bonus": 0,
+      "attack_bonus": 0,
+      "damage_bonus": 0,
+      "extra_damage": "",
+      "ac_bonus": 0,
+      "attunement": false,
+      "effect": "",
+      "action": "action",
+      "notes": "",
+      "equipped": false,
+      "attuned": false
+     }
+    }
+   ]
+  },
+  {
+   "key": "mirra",
+   "owner": "test_player2",
+   "name": "Мирра Лунная",
+   "status": "alive",
+   "approval": "pending",
+   "approval_note": "",
+   "portrait": "mirra",
+   "portrait_mask": 12,
+   "portrait_crop": "0.12000,0.05000,0.70000",
+   "levelup": "pending",
+   "data": {
+    "race": "human",
+    "subrace": "variant",
+    "class": "cleric",
+    "subclass": "light",
+    "background": "acolyte",
+    "alignment": "lg",
+    "ability_method": "standard",
+    "ac": "",
+    "hp_max": "",
+    "level": 3,
+    "abilities_base": {
+     "str": 10,
+     "dex": 12,
+     "con": 14,
+     "int": 11,
+     "wis": 16,
+     "cha": 13
+    },
+    "abilities_extra": {
+     "str": 0,
+     "dex": 0,
+     "con": 0,
+     "int": 0,
+     "wis": 0,
+     "cha": 0
+    },
+    "race_ability_choices": [],
+    "skills": [
+     "medicine",
+     "religion"
+    ],
+    "feats": [
+     "alert"
+    ],
+    "expertise": [],
+    "infusions": [],
+    "hp_rolls": {},
+    "spell_ids": [
+     "mending",
+     "light",
+     "sacred-flame",
+     "bless",
+     "protection-from-evil-and-good",
+     "healing-word",
+     "cure-wounds",
+     "inflict-wounds",
+     "guiding-bolt"
+    ],
+    "choices": {},
+    "languages": "Общий",
+    "proficiencies": "",
+    "equipment": "",
+    "spells": "",
+    "features": "",
+    "notes": "",
+    "backstory": "Ждёт повышения уровня и согласования.",
+    "age": "",
+    "appearance": {
+     "gender": "",
+     "height": "",
+     "weight": "",
+     "eyes": "",
+     "hair": "",
+     "skin": "",
+     "description": ""
+    },
+    "personality": {
+     "traits": "Говорит тихо.",
+     "ideals": "Милосердие.",
+     "bonds": "",
+     "flaws": ""
+    }
+   },
+   "state": {
+    "hp": 14,
+    "temp": 0,
+    "death": {
+     "s": 0,
+     "f": 0
+    },
+    "conditions": [
+     {
+      "key": "blinded",
+      "rounds": 5
+     },
+     {
+      "key": "charmed",
+      "rounds": null
+     },
+     {
+      "key": "deafened",
+      "rounds": 2
+     }
+    ],
+    "exhaustion": 1,
+    "conc": {
+     "spell": "Благословение",
+     "rounds": 8
+    },
+    "conc_check": null,
+    "conc_check_id": 0,
+    "inspiration": true,
+    "slots_used": {
+     "1": 2,
+     "2": 1
+    },
+    "pact_used": 0,
+    "slots_pick": {},
+    "hd_used": 1,
+    "resources": [
+     {
+      "key": "channel_divinity",
+      "name": "Божественный канал",
+      "max": 1,
+      "cur": 0,
+      "reset": "short"
+     }
+    ],
+    "coins": {
+     "pp": 0,
+     "gp": 23,
+     "ep": 0,
+     "sp": 14,
+     "cp": 3
+    },
+    "roll": null,
+    "hit": null,
+    "ac_effects": []
+   },
+   "items": [
+    {
+     "name": "Булава",
+     "kind": "weapon",
+     "qty": 1,
+     "weight": 4,
+     "data": {
+      "srd": "mace",
+      "damage": "1к6",
+      "dtype": "дробящий",
+      "versatile": "",
+      "props": [],
+      "range": "",
+      "ranged": false,
+      "ability": "auto",
+      "proficient": true,
+      "ac": 0,
+      "armor_cat": "",
+      "dex_max": -1,
+      "str_min": 0,
+      "stealth_dis": false,
+      "magic": false,
+      "magic_bonus": 0,
+      "attack_bonus": 0,
+      "damage_bonus": 0,
+      "extra_damage": "",
+      "ac_bonus": 0,
+      "attunement": false,
+      "effect": "",
+      "action": "action",
+      "notes": "",
+      "equipped": true,
+      "attuned": false
+     }
+    },
+    {
+     "name": "Щит со священным символом",
+     "kind": "armor",
+     "qty": 1,
+     "weight": 6,
+     "data": {
+      "srd": "",
+      "damage": "",
+      "dtype": "",
+      "versatile": "",
+      "props": [],
+      "range": "",
+      "ranged": false,
+      "ability": "auto",
+      "proficient": false,
+      "ac": 2,
+      "armor_cat": "shield",
+      "dex_max": -1,
+      "str_min": 0,
+      "stealth_dis": false,
+      "magic": false,
+      "magic_bonus": 0,
+      "attack_bonus": 0,
+      "damage_bonus": 0,
+      "extra_damage": "",
+      "ac_bonus": 0,
+      "attunement": false,
+      "effect": "",
+      "action": "action",
+      "notes": "",
+      "equipped": true,
+      "attuned": false
+     }
+    },
+    {
+     "name": "Зелье лечения",
+     "kind": "consumable",
+     "qty": 2,
+     "weight": 0.5,
+     "data": {
+      "srd": "potion-healing",
+      "damage": "",
+      "dtype": "",
+      "versatile": "",
+      "props": [],
+      "range": "",
+      "ranged": false,
+      "ability": "auto",
+      "proficient": false,
+      "ac": 0,
+      "armor_cat": "",
+      "dex_max": -1,
+      "str_min": 0,
+      "stealth_dis": false,
+      "magic": true,
+      "magic_bonus": 0,
+      "attack_bonus": 0,
+      "damage_bonus": 0,
+      "extra_damage": "",
+      "ac_bonus": 0,
+      "attunement": false,
+      "effect": "2к4+2 лечения",
+      "action": "action",
+      "notes": "",
+      "equipped": false,
+      "attuned": false
+     }
+    }
+   ]
+  },
+  {
+   "key": "grommash",
+   "owner": null,
+   "name": "Громмаш Разрушитель",
+   "status": "missing",
+   "approval": "rework",
+   "approval_note": "Слишком много золота на старте и не указана предыстория — переделай.",
+   "portrait": "grommash",
+   "portrait_mask": -1,
+   "portrait_crop": "0.14000,0.08000,0.72000",
+   "levelup": null,
+   "data": {
+    "race": "half-orc",
+    "subrace": "",
+    "class": "barbarian",
+    "subclass": "berserker",
+    "background": "outlander",
+    "alignment": "cn",
+    "ability_method": "standard",
+    "ac": "",
+    "hp_max": "",
+    "level": 5,
+    "abilities_base": {
+     "str": 17,
+     "dex": 13,
+     "con": 16,
+     "int": 8,
+     "wis": 10,
+     "cha": 9
+    },
+    "abilities_extra": {
+     "str": 0,
+     "dex": 0,
+     "con": 0,
+     "int": 0,
+     "wis": 0,
+     "cha": 0
+    },
+    "race_ability_choices": [],
+    "skills": [
+     "athletics",
+     "survival"
+    ],
+    "feats": [],
+    "expertise": [],
+    "infusions": [],
+    "hp_rolls": {},
+    "spell_ids": [],
+    "choices": {},
+    "languages": "Общий, орочий",
+    "proficiencies": "",
+    "equipment": "",
+    "spells": "",
+    "features": "",
+    "notes": "",
+    "backstory": "",
+    "age": "",
+    "appearance": {
+     "gender": "",
+     "height": "",
+     "weight": "",
+     "eyes": "",
+     "hair": "",
+     "skin": "",
+     "description": ""
+    },
+    "personality": {
+     "traits": "",
+     "ideals": "",
+     "bonds": "",
+     "flaws": ""
+    }
+   },
+   "state": {
+    "hp": 0,
+    "temp": 0,
+    "death": {
+     "s": 2,
+     "f": 1
+    },
+    "conditions": [
+     {
+      "key": "unconscious",
+      "rounds": null
+     },
+     {
+      "key": "prone",
+      "rounds": null
+     },
+     {
+      "key": "paralyzed",
+      "rounds": 3
+     }
+    ],
+    "exhaustion": 4,
+    "conc": null,
+    "conc_check": null,
+    "conc_check_id": 0,
+    "inspiration": false,
+    "slots_used": {},
+    "pact_used": 0,
+    "slots_pick": {},
+    "hd_used": 4,
+    "resources": [
+     {
+      "key": "rage",
+      "name": "Ярость",
+      "max": 3,
+      "cur": 0,
+      "reset": "long"
+     }
+    ],
+    "coins": {
+     "pp": 0,
+     "gp": 0,
+     "ep": 0,
+     "sp": 0,
+     "cp": 7
+    },
+    "roll": null,
+    "hit": null,
+    "ac_effects": []
+   },
+   "items": [
+    {
+     "name": "Двуручный топор",
+     "kind": "weapon",
+     "qty": 1,
+     "weight": 7,
+     "data": {
+      "srd": "greataxe",
+      "damage": "1к12",
+      "dtype": "рубящий",
+      "versatile": "",
+      "props": [
+       "heavy",
+       "two-handed"
+      ],
+      "range": "",
+      "ranged": false,
+      "ability": "auto",
+      "proficient": true,
+      "ac": 0,
+      "armor_cat": "",
+      "dex_max": -1,
+      "str_min": 0,
+      "stealth_dis": false,
+      "magic": false,
+      "magic_bonus": 0,
+      "attack_bonus": 0,
+      "damage_bonus": 0,
+      "extra_damage": "",
+      "ac_bonus": 0,
+      "attunement": false,
+      "effect": "",
+      "action": "action",
+      "notes": "",
+      "equipped": true,
+      "attuned": false
+     }
+    }
+   ]
+  },
+  {
+   "key": "thane",
+   "owner": "test_player1",
+   "name": "Тэйн Безымянный",
+   "status": "dead",
+   "approval": "approved",
+   "approval_note": "",
+   "portrait": "thane",
+   "portrait_mask": -1,
+   "portrait_crop": "0.00000,0.00000,1.00000",
+   "levelup": null,
+   "data": {
+    "race": "tiefling",
+    "subrace": "",
+    "class": "warlock",
+    "subclass": "fiend",
+    "background": "charlatan",
+    "alignment": "ce",
+    "ability_method": "standard",
+    "ac": "",
+    "hp_max": "",
+    "level": 11,
+    "abilities_base": {
+     "str": 8,
+     "dex": 14,
+     "con": 14,
+     "int": 12,
+     "wis": 10,
+     "cha": 17
+    },
+    "abilities_extra": {
+     "str": 0,
+     "dex": 0,
+     "con": 0,
+     "int": 0,
+     "wis": 0,
+     "cha": 0
+    },
+    "race_ability_choices": [],
+    "skills": [
+     "deception",
+     "arcana"
+    ],
+    "feats": [],
+    "expertise": [],
+    "infusions": [],
+    "hp_rolls": {},
+    "spell_ids": [
+     "mage-hand",
+     "chill-touch",
+     "minor-illusion",
+     "hellish-rebuke",
+     "protection-from-evil-and-good",
+     "illusory-script",
+     "unseen-servant",
+     "charm-person",
+     "comprehend-languages",
+     "expeditious-retreat",
+     "suggestion"
+    ],
+    "choices": {},
+    "languages": "Общий, инфернальный",
+    "proficiencies": "",
+    "equipment": "",
+    "spells": "",
+    "features": "",
+    "notes": "",
+    "backstory": "Погиб, расплатившись по договору.",
+    "age": "",
+    "appearance": {
+     "gender": "",
+     "height": "",
+     "weight": "",
+     "eyes": "",
+     "hair": "",
+     "skin": "",
+     "description": ""
+    },
+    "personality": {
+     "traits": "",
+     "ideals": "",
+     "bonds": "",
+     "flaws": "Заключает сделки не глядя."
+    }
+   },
+   "state": {
+    "hp": 0,
+    "temp": 0,
+    "death": {
+     "s": 0,
+     "f": 3
+    },
+    "conditions": [
+     {
+      "key": "petrified",
+      "rounds": null
+     },
+     {
+      "key": "stunned",
+      "rounds": 1
+     },
+     {
+      "key": "incapacitated",
+      "rounds": null
+     }
+    ],
+    "exhaustion": 6,
+    "conc": null,
+    "conc_check": null,
+    "conc_check_id": 0,
+    "inspiration": false,
+    "slots_used": {},
+    "pact_used": 3,
+    "slots_pick": {},
+    "hd_used": 11,
+    "resources": [],
+    "coins": {
+     "pp": 5,
+     "gp": 4200,
+     "ep": 0,
+     "sp": 0,
+     "cp": 0
+    },
+    "roll": null,
+    "hit": null,
+    "ac_effects": []
+   },
+   "items": [
+    {
+     "name": "Рапира",
+     "kind": "weapon",
+     "qty": 1,
+     "weight": 2,
+     "data": {
+      "srd": "rapier",
+      "damage": "1к8",
+      "dtype": "колющий",
+      "versatile": "",
+      "props": [
+       "finesse"
+      ],
+      "range": "",
+      "ranged": false,
+      "ability": "auto",
+      "proficient": true,
+      "ac": 0,
+      "armor_cat": "",
+      "dex_max": -1,
+      "str_min": 0,
+      "stealth_dis": false,
+      "magic": false,
+      "magic_bonus": 0,
+      "attack_bonus": 0,
+      "damage_bonus": 0,
+      "extra_damage": "",
+      "ac_bonus": 0,
+      "attunement": false,
+      "effect": "",
+      "action": "action",
+      "notes": "",
+      "equipped": true,
+      "attuned": false
+     }
+    },
+    {
+     "name": "Договор (пергамент)",
+     "kind": "magic",
+     "qty": 1,
+     "weight": 0,
+     "data": {
+      "srd": "",
+      "damage": "",
+      "dtype": "",
+      "versatile": "",
+      "props": [],
+      "range": "",
+      "ranged": false,
+      "ability": "auto",
+      "proficient": false,
+      "ac": 0,
+      "armor_cat": "",
+      "dex_max": -1,
+      "str_min": 0,
+      "stealth_dis": false,
+      "magic": true,
+      "magic_bonus": 0,
+      "attack_bonus": 0,
+      "damage_bonus": 0,
+      "extra_damage": "",
+      "ac_bonus": 0,
+      "attunement": false,
+      "effect": "Подпись кровью",
+      "action": "action",
+      "notes": "",
+      "equipped": false,
+      "attuned": false
+     }
+    }
+   ]
+  },
+  {
+   "key": "arris",
+   "owner": "test_player2",
+   "name": "Аррис Вечный",
+   "status": "left",
+   "approval": "approved",
+   "approval_note": "",
+   "portrait": "arris",
+   "portrait_mask": 25,
+   "portrait_crop": "",
+   "levelup": "done",
+   "data": {
+    "race": "elf",
+    "subrace": "high",
+    "class": "wizard",
+    "subclass": "divination",
+    "background": "sage",
+    "alignment": "ng",
+    "ability_method": "standard",
+    "ac": "",
+    "hp_max": "",
+    "level": 20,
+    "abilities_base": {
+     "str": 8,
+     "dex": 14,
+     "con": 14,
+     "int": 18,
+     "wis": 12,
+     "cha": 10
+    },
+    "abilities_extra": {
+     "str": 0,
+     "dex": 0,
+     "con": 0,
+     "int": 0,
+     "wis": 0,
+     "cha": 0
+    },
+    "race_ability_choices": [],
+    "skills": [
+     "arcana",
+     "history"
+    ],
+    "feats": [
+     "war_caster",
+     "lucky",
+     "tough"
+    ],
+    "expertise": [],
+    "infusions": [],
+    "hp_rolls": {},
+    "spell_ids": [
+     "acid-splash",
+     "mage-hand",
+     "chill-touch",
+     "ray-of-frost",
+     "minor-illusion",
+     "silent-image",
+     "thunderwave",
+     "magic-missile",
+     "mage-armor",
+     "hideous-laughter",
+     "protection-from-evil-and-good",
+     "illusory-script",
+     "disguise-self",
+     "unseen-servant",
+     "detect-magic",
+     "burning-hands",
+     "identify",
+     "charm-person",
+     "feather-fall",
+     "floating-disk",
+     "find-familiar",
+     "comprehend-languages",
+     "expeditious-retreat",
+     "jump",
+     "false-life",
+     "grease",
+     "alarm",
+     "fog-cloud",
+     "sleep",
+     "color-spray",
+     "longstrider",
+     "shield",
+     "rope-trick",
+     "continual-flame",
+     "see-invisibility",
+     "suggestion",
+     "magic-mouth",
+     "arcane-lock",
+     "augury",
+     "shatter",
+     "mirror-image",
+     "acid-arrow",
+     "levitate",
+     "ray-of-enfeeblement",
+     "arcanists-magic-aura"
+    ],
+    "choices": {},
+    "languages": "Общий, эльфийский, драконий",
+    "proficiencies": "",
+    "equipment": "",
+    "spells": "",
+    "features": "",
+    "notes": "",
+    "backstory": "Ушёл на покой в башню.",
+    "age": "412",
+    "appearance": {
+     "gender": "",
+     "height": "",
+     "weight": "",
+     "eyes": "",
+     "hair": "",
+     "skin": "",
+     "description": ""
+    },
+    "personality": {
+     "traits": "Проверяет всё дважды.",
+     "ideals": "Знание.",
+     "bonds": "Библиотека.",
+     "flaws": "Не умеет отдыхать."
+    }
+   },
+   "state": {
+    "hp": 40,
+    "temp": 20,
+    "death": {
+     "s": 0,
+     "f": 0
+    },
+    "conditions": [
+     {
+      "key": "frightened",
+      "rounds": 3
+     },
+     {
+      "key": "grappled",
+      "rounds": null
+     },
+     {
+      "key": "invisible",
+      "rounds": 10
+     },
+     {
+      "key": "poisoned",
+      "rounds": 4
+     },
+     {
+      "key": "restrained",
+      "rounds": null
+     }
+    ],
+    "exhaustion": 3,
+    "conc": {
+     "spell": "Ускорение",
+     "rounds": 10
+    },
+    "conc_check": null,
+    "conc_check_id": 0,
+    "inspiration": true,
+    "slots_used": {
+     "1": 4,
+     "2": 4,
+     "3": 4,
+     "4": 4,
+     "5": 4,
+     "6": 4,
+     "7": 4,
+     "8": 4,
+     "9": 4
+    },
+    "pact_used": 0,
+    "slots_pick": {},
+    "hd_used": 20,
+    "resources": [
+     {
+      "key": "arcane_recovery",
+      "name": "Магическое восстановление",
+      "max": 10,
+      "cur": 0,
+      "reset": "long"
+     },
+     {
+      "key": null,
+      "name": "Заряды посоха силы",
+      "max": 20,
+      "cur": 14,
+      "reset": "long"
+     }
+    ],
+    "coins": {
+     "pp": 120,
+     "gp": 15340,
+     "ep": 7,
+     "sp": 88,
+     "cp": 230
+    },
+    "roll": null,
+    "hit": null,
+    "ac_effects": []
+   },
+   "items": [
+    {
+     "name": "Посох силы",
+     "kind": "weapon",
+     "qty": 1,
+     "weight": 5,
+     "data": {
+      "srd": "quarterstaff",
+      "damage": "1к6",
+      "dtype": "дробящий",
+      "versatile": "",
+      "props": [
+       "versatile"
+      ],
+      "range": "",
+      "ranged": false,
+      "ability": "auto",
+      "proficient": true,
+      "ac": 0,
+      "armor_cat": "",
+      "dex_max": -1,
+      "str_min": 0,
+      "stealth_dis": false,
+      "magic": true,
+      "magic_bonus": 2,
+      "attack_bonus": 0,
+      "damage_bonus": 0,
+      "extra_damage": "",
+      "ac_bonus": 2,
+      "attunement": true,
+      "effect": "",
+      "action": "action",
+      "notes": "",
+      "equipped": true,
+      "attuned": true
+     }
+    },
+    {
+     "name": "Плащ защиты",
+     "kind": "magic",
+     "qty": 1,
+     "weight": 1,
+     "data": {
+      "srd": "",
+      "damage": "",
+      "dtype": "",
+      "versatile": "",
+      "props": [],
+      "range": "",
+      "ranged": false,
+      "ability": "auto",
+      "proficient": false,
+      "ac": 0,
+      "armor_cat": "",
+      "dex_max": -1,
+      "str_min": 0,
+      "stealth_dis": false,
+      "magic": true,
+      "magic_bonus": 0,
+      "attack_bonus": 0,
+      "damage_bonus": 0,
+      "extra_damage": "",
+      "ac_bonus": 1,
+      "attunement": true,
+      "effect": "",
+      "action": "action",
+      "notes": "",
+      "equipped": true,
+      "attuned": true
+     }
+    },
+    {
+     "name": "Кольцо защиты",
+     "kind": "magic",
+     "qty": 1,
+     "weight": 0,
+     "data": {
+      "srd": "",
+      "damage": "",
+      "dtype": "",
+      "versatile": "",
+      "props": [],
+      "range": "",
+      "ranged": false,
+      "ability": "auto",
+      "proficient": false,
+      "ac": 0,
+      "armor_cat": "",
+      "dex_max": -1,
+      "str_min": 0,
+      "stealth_dis": false,
+      "magic": true,
+      "magic_bonus": 0,
+      "attack_bonus": 0,
+      "damage_bonus": 0,
+      "extra_damage": "",
+      "ac_bonus": 1,
+      "attunement": true,
+      "effect": "",
+      "action": "action",
+      "notes": "",
+      "equipped": true,
+      "attuned": true
+     }
+    },
+    {
+     "name": "Книга заклинаний",
+     "kind": "gear",
+     "qty": 1,
+     "weight": 3,
+     "data": {
+      "srd": "",
+      "damage": "",
+      "dtype": "",
+      "versatile": "",
+      "props": [],
+      "range": "",
+      "ranged": false,
+      "ability": "auto",
+      "proficient": false,
+      "ac": 0,
+      "armor_cat": "",
+      "dex_max": -1,
+      "str_min": 0,
+      "stealth_dis": false,
+      "magic": false,
+      "magic_bonus": 0,
+      "attack_bonus": 0,
+      "damage_bonus": 0,
+      "extra_damage": "",
+      "ac_bonus": 0,
+      "attunement": false,
+      "effect": "",
+      "action": "action",
+      "notes": "",
+      "equipped": false,
+      "attuned": false
+     }
+    },
+    {
+     "name": "Алмаз (300 зм)",
+     "kind": "treasure",
+     "qty": 3,
+     "weight": 0,
+     "data": {
+      "srd": "",
+      "damage": "",
+      "dtype": "",
+      "versatile": "",
+      "props": [],
+      "range": "",
+      "ranged": false,
+      "ability": "auto",
+      "proficient": false,
+      "ac": 0,
+      "armor_cat": "",
+      "dex_max": -1,
+      "str_min": 0,
+      "stealth_dis": false,
+      "magic": false,
+      "magic_bonus": 0,
+      "attack_bonus": 0,
+      "damage_bonus": 0,
+      "extra_damage": "",
+      "ac_bonus": 0,
+      "attunement": false,
+      "effect": "",
+      "action": "action",
+      "notes": "",
+      "equipped": false,
+      "attuned": false
+     }
+    }
+   ]
+  },
+  {
+   "key": "finn",
+   "owner": "test_player1",
+   "name": "Финн Быстрый",
+   "status": "alive",
+   "approval": "approved",
+   "approval_note": "",
+   "portrait": "finn",
+   "portrait_mask": -1,
+   "portrait_crop": "",
+   "levelup": "done",
+   "data": {
+    "race": "halfling",
+    "subrace": "lightfoot",
+    "class": "rogue",
+    "subclass": "arcane_trickster",
+    "background": "urchin",
+    "alignment": "cg",
+    "ability_method": "standard",
+    "ac": "",
+    "hp_max": "",
+    "level": 8,
+    "abilities_base": {
+     "str": 8,
+     "dex": 17,
+     "con": 13,
+     "int": 14,
+     "wis": 12,
+     "cha": 10
+    },
+    "abilities_extra": {
+     "str": 0,
+     "dex": 0,
+     "con": 0,
+     "int": 0,
+     "wis": 0,
+     "cha": 0
+    },
+    "race_ability_choices": [],
+    "skills": [
+     "stealth",
+     "sleight_of_hand",
+     "perception",
+     "acrobatics"
+    ],
+    "feats": [],
+    "expertise": [
+     "stealth",
+     "sleight_of_hand"
+    ],
+    "infusions": [],
+    "hp_rolls": {},
+    "spell_ids": [
+     "acid-splash",
+     "mage-hand",
+     "chill-touch",
+     "silent-image",
+     "thunderwave",
+     "magic-missile",
+     "mage-armor",
+     "hideous-laughter"
+    ],
+    "choices": {},
+    "languages": "Общий",
+    "proficiencies": "",
+    "equipment": "",
+    "spells": "",
+    "features": "",
+    "notes": "",
+    "backstory": "",
+    "age": "",
+    "appearance": {
+     "gender": "",
+     "height": "",
+     "weight": "",
+     "eyes": "",
+     "hair": "",
+     "skin": "",
+     "description": ""
+    },
+    "personality": {
+     "traits": "Всегда ухмыляется.",
+     "ideals": "",
+     "bonds": "",
+     "flaws": ""
+    }
+   },
+   "state": {
+    "hp": "full",
+    "temp": 5,
+    "death": {
+     "s": 0,
+     "f": 0
+    },
+    "conditions": [],
+    "exhaustion": 0,
+    "conc": null,
+    "conc_check": null,
+    "conc_check_id": 0,
+    "inspiration": false,
+    "slots_used": {},
+    "pact_used": 0,
+    "slots_pick": {},
+    "hd_used": 0,
+    "resources": [],
+    "coins": {
+     "pp": 0,
+     "gp": 2,
+     "ep": 0,
+     "sp": 5,
+     "cp": 12
+    },
+    "roll": null,
+    "hit": null,
+    "ac_effects": []
+   },
+   "items": [
+    {
+     "name": "Короткий меч",
+     "kind": "weapon",
+     "qty": 1,
+     "weight": 2,
+     "data": {
+      "srd": "shortsword",
+      "damage": "1к6",
+      "dtype": "колющий",
+      "versatile": "",
+      "props": [
+       "finesse",
+       "light"
+      ],
+      "range": "",
+      "ranged": false,
+      "ability": "auto",
+      "proficient": true,
+      "ac": 0,
+      "armor_cat": "",
+      "dex_max": -1,
+      "str_min": 0,
+      "stealth_dis": false,
+      "magic": false,
+      "magic_bonus": 0,
+      "attack_bonus": 0,
+      "damage_bonus": 0,
+      "extra_damage": "",
+      "ac_bonus": 0,
+      "attunement": false,
+      "effect": "",
+      "action": "action",
+      "notes": "",
+      "equipped": true,
+      "attuned": false
+     }
+    },
+    {
+     "name": "Воровские инструменты",
+     "kind": "gear",
+     "qty": 1,
+     "weight": 1,
+     "data": {
+      "srd": "",
+      "damage": "",
+      "dtype": "",
+      "versatile": "",
+      "props": [],
+      "range": "",
+      "ranged": false,
+      "ability": "auto",
+      "proficient": false,
+      "ac": 0,
+      "armor_cat": "",
+      "dex_max": -1,
+      "str_min": 0,
+      "stealth_dis": false,
+      "magic": false,
+      "magic_bonus": 0,
+      "attack_bonus": 0,
+      "damage_bonus": 0,
+      "extra_damage": "",
+      "ac_bonus": 0,
+      "attunement": false,
+      "effect": "",
+      "action": "action",
+      "notes": "",
+      "equipped": true,
+      "attuned": false
+     }
+    },
+    {
+     "name": "Кожаный доспех",
+     "kind": "armor",
+     "qty": 1,
+     "weight": 10,
+     "data": {
+      "srd": "",
+      "damage": "",
+      "dtype": "",
+      "versatile": "",
+      "props": [],
+      "range": "",
+      "ranged": false,
+      "ability": "auto",
+      "proficient": false,
+      "ac": 11,
+      "armor_cat": "light",
+      "dex_max": -1,
+      "str_min": 0,
+      "stealth_dis": false,
+      "magic": false,
+      "magic_bonus": 0,
+      "attack_bonus": 0,
+      "damage_bonus": 0,
+      "extra_damage": "",
+      "ac_bonus": 0,
+      "attunement": false,
+      "effect": "",
+      "action": "action",
+      "notes": "",
+      "equipped": true,
+      "attuned": false
+     }
+    }
+   ]
+  }
+ ]
+}

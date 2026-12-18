@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ h.title }} · карта{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('mappins.css') }}">{% endblock %}
+{% block live_cid %}{{ c.id }}{% endblock %}
+{% block content %}
+<p class="muted small"><a href="{{ url_for('party', cid=c.id) }}#handouts">← Материалы</a></p>
+<h1>{{ icon('u-pin') }} {{ h.title }}</h1>
+<p class="muted">Нажмите «Метки», затем нужное место на карте и напишите заметку. Метку можно сделать общей или личной.</p>
+<div class="mp-page"><img class="mp-img" src="{{ url_for('handout_file', hid=h.id, v=h.file) }}" alt="{{ h.title }}" data-hid="{{ h.id }}"></div>
+<ul class="mp-list" data-mp-list aria-label="Метки на карте"></ul>
+{% endblock %}

@@ -1,0 +1,829 @@
+{% extends "base.html" %}
+{% from "_macros.html" import add_card, avatar, npc_avatar, dv_badge, cond_chips, val, npc_input, fx_attrs with context %}
+{% from "_checks.html" import chk_compact %}
+{% from "_sign_picker.html" import sign_picker, sign_picker_scripts %}
+{% import "_handouts.html" as ho with context %}
+{% from "_notes.html" import note_box with context %}
+{% block title %}Отряд{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('party-layout.css') }}">{% if hero_inv %}<link rel="stylesheet" href="{{ asset('hero-inv.css') }}">{% endif %}{% if is_admin %}<link rel="stylesheet" href="{{ asset('reference.css') }}"><link rel="stylesheet" href="{{ asset('ritual-sign-editor.css') }}"><link rel="stylesheet" href="{{ asset('ritual-sign-picker.css') }}">{% endif %}{% include "_deal_pre.html" %}{% endblock %}
+{% block mainclass %}container party-page{% endblock %}
+{% block live_cid %}{{ c.id }}{% endblock %}
+
+{% macro member_tile(dialog_id, tv, portrait_html, title, sub, status='alive', level='', approval='', status_label='', rul=0) -%}
+{% set badge_kind = approval if approval in ('draft', 'pending', 'rework') else (status if status != 'alive' else '') %}
+{% set badge_text = approval_names[approval] if approval in ('draft', 'pending', 'rework') else status_label %}
+<button type="button" class="member-tile status-{{ status }}{{ ' down' if tv.down }}{{ ' bloodied' if not tv.down and tv.hp is not none and tv.pct <= 50 }}{{ ' concentrating' if tv.conc }}" data-dialog="{{ dialog_id }}"{% if not tv.down and tv.hp is not none and tv.pct <= 50 %} style="--sev: {{ ([[(50 - tv.pct) / 50, 0]|max, 1]|min)|round(2) }}"{% endif %}
+  {{ fx_attrs(tv.uid, title, tv.hp, tv.hp_max, tv.temp, tv.conditions, tv.conc, tv.conc_check, tv.inspiration, tv.death, status, level,
+              current_user and tv.owner_id and tv.owner_id == current_user.id, tv.exhaustion, tv.roll, tv.hit) }}>
+  <span class="party-portrait">
+    {{ portrait_html }}
+    {% if level %}<span class="party-level" role="img" aria-label="{{ level }} уровень" data-tip="{{ level }} уровень">{{ level }}</span>{% endif %}
+    {% if badge_kind %}{% set short = {'draft': 'Черновик', 'pending': 'На проверке', 'rework': 'Переделка', 'missing': 'Пропал', 'left': 'Покинул', 'dead': 'Погиб'} %}<span class="party-badge pb-{{ badge_kind }}" data-tip="{{ badge_text }}">{{ short.get(badge_kind, badge_text) }}</span>{% endif %}
+  </span>
+  <span class="mt-body">
+    <b class="mt-name{{ ' nm-long' if title|length > 12 }}{{ ' nm-xlong' if title|length > 18 }}" title="{{ title }}">{{ title }}{% if rul %} <span class="rul-mark" role="img" aria-label="На решение Мастеру: {{ rul }}" data-tip="На решение: {{ rul }}|не по правилам, ждёт вашего решения">⚠{{ rul if rul > 1 }}</span>{% endif %}</b>
+    <span class="mt-sub">{{ sub }}</span>
+    {% if tv.hp_max %}
+    <span class="mt-hp"><span class="hpbar"><span style="width: {{ tv.pct }}%" class="{{ 'low' if tv.pct <= 30 }}"></span></span> <span class="hp-v"><span class="hp-n">{{ tv.hp }}</span>/{{ tv.hp_max }}</span>{% if tv.temp %} <span class="temp-hp" role="img" aria-label="Временные хиты: {{ tv.temp }}" data-tip="Временные хиты: {{ tv.temp }}|сгорают первыми">+{{ tv.temp }}</span>{% endif %}</span>
+    {% endif %}
+    {# Значки: сначала то, что требует внимания; в новой версии видно не больше пяти, остальные — в «+N» с подсказкой-списком. #}
+    {% set mk = namespace(n=0) %}{% set cap = 5 %}
+    <span class="mt-icons">
+      {% if tv.roll_mark %}{% set mk.n = mk.n + 1 %}<span class="roll-mark {{ tv.roll_mark }}" role="img" aria-label="{{ 'Мастер ждёт бросок' if tv.roll_mark == 'wait' else 'Ответ на просьбу о броске отправлен' }}" data-tip="{{ 'Мастер ждёт бросок' if tv.roll_mark == 'wait' else 'Ответ на просьбу о броске отправлен' }}">{{ icon('u-dice') }}{{ '…' if tv.roll_mark == 'wait' else '✓' }}</span>{% endif %}
+      {% if tv.conc_check %}{% set mk.n = mk.n + 1 %}<span class="mt-alert" role="img" aria-label="Нужна проверка концентрации" data-tip="Нужна проверка концентрации|после урона">{{ icon('u-warning') }}</span>{% endif %}
+      {% for x in tv.conditions %}{% set mk.n = mk.n + 1 %}<span class="mt-cond{{ ' last' if x.last }}{{ ' mt-x' if mk.n > cap }}" role="img" aria-label="{{ x.name }}" data-tip="{{ x.name }}{% if x.rounds or x.until %}|{{ 'ещё ' ~ x.rounds ~ ' р.' if x.rounds }}{{ ' · ' if x.rounds and x.until }}{{ x.until if x.until }}{% endif %}">{{ icon('c-' ~ x.id) }}{% if x.rounds %}<sup>{{ x.rounds }}</sup>{% endif %}</span>{% endfor %}
+      {% if tv.conc %}{% set mk.n = mk.n + 1 %}<span class="mt-conc{{ ' mt-x' if mk.n > cap }}" role="img" aria-label="Концентрация: {{ tv.conc.spell }}" data-tip="Концентрация|{{ tv.conc.spell }}">{{ icon('u-concentration') }}</span>{% endif %}
+      {% if tv.exhaustion %}{% set mk.n = mk.n + 1 %}<span class="mt-exhaustion level-{{ [tv.exhaustion, 6]|min }}{{ ' mt-x' if mk.n > cap }}" role="img" aria-label="Истощение {{ tv.exhaustion }}" data-tip="Истощение|{{ tv.exhaustion }} степень">{{ icon('u-exhaustion') }}<sup>{{ tv.exhaustion }}</sup></span>{% endif %}
+      {% if tv.inspiration %}{% set mk.n = mk.n + 1 %}<span class="mt-insp{{ ' mt-x' if mk.n > cap }}" role="img" aria-label="Вдохновение" data-tip="Вдохновение">★</span>{% endif %}
+      {% if mk.n > cap %}<span class="mt-more" tabindex="0" data-tip-hidden aria-label="Ещё {{ mk.n - cap }}">+{{ mk.n - cap }}</span>{% endif %}
+    </span>
+  </span>
+</button>
+{%- endmacro %}
+
+{# Время в мире (календарь): плашка с датой; у Мастера — быстрые «+10 мин … +1 день» #}
+{% macro clock_pill() -%}
+{% set wc = world_clock(c) %}
+{% if wc or is_admin %}<div class="world-clock-row">
+  {% if wc %}<a class="world-clock sky-{{ wc.part.key }}" href="{{ wc.url }}" data-tip="{{ wc.date }}{{ ' · ' ~ wc.weekday_name if wc.weekday_name }}|{{ wc.season_name ~ ' · ' if wc.season_name }}{{ wc.part.name }} · открыть календарь"><span class="wc-ic" aria-hidden="true">{{ wc.part.icon }}</span><b>{{ wc.date_short }}</b><span class="wc-time">{{ wc.time }}</span></a>
+  {% if is_admin %}<details class="menu clock-more">
+    <summary class="icon-btn wc-plus" aria-label="Сдвинуть время в мире" title="Сдвинуть время в мире">+</summary>
+    <div class="dropdown">
+      <form method="post" action="{{ url_for('world_time_set', cid=c.id) }}" class="wc-steps">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="add"><input type="hidden" name="next" value="{{ url_for('party', cid=c.id) }}">
+        {% for m, label in clock_steps %}<button class="linkbtn" name="minutes" value="{{ m }}">{{ label }}</button>{% endfor %}
+      </form>
+      <a href="{{ wc.url }}">{{ icon('u-hourglass') }} Календарь…</a>
+    </div>
+  </details>{% endif %}
+  {% else %}<a class="world-clock unset" href="{{ url_for('calendar_page', cid=c.id) }}"><span class="wc-ic" aria-hidden="true">🕯</span> Задать дату в мире</a>{% endif %}
+  {% set fld = field_for_user(c.id) %}
+  {% if campaign_has_map(c.id) %}<a class="map-chip" href="{{ url_for('campaign_map', cid=c.id) }}">{{ icon('u-map') }} Карта</a>{% endif %}
+  {% if fld %}<a class="map-chip field-chip" href="{{ url_for('campaign_map', cid=c.id, f=fld) }}">{{ icon('u-grid') }} Поле</a>{% endif %}
+</div>{% elif campaign_has_map(c.id) %}{% set fld = field_for_user(c.id) %}<div class="world-clock-row"><a class="map-chip" href="{{ url_for('campaign_map', cid=c.id) }}">{{ icon('u-map') }} Карта</a>{% if fld %}<a class="map-chip field-chip" href="{{ url_for('campaign_map', cid=c.id, f=fld) }}">{{ icon('u-grid') }} Поле</a>{% endif %}</div>{% endif %}
+{%- endmacro %}
+
+{% macro undo_redo(undo, redo) -%}
+<span class="undo-redo">
+  <form method="post" action="{{ url_for('undo_last', cid=c.id) }}" class="inline">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ url_for('party', cid=c.id, char=hero.id if hero else none) }}">
+    <button class="icon-btn undo-btn" {% if undo %}title="Отменить: {{ undo.text|striptags }}" aria-label="Отменить: {{ undo.text|striptags }}"{% else %}disabled title="Отменять нечего" aria-label="Отменять нечего"{% endif %}>{{ icon('u-undo') }}</button>
+  </form>
+  <form method="post" action="{{ url_for('redo_last', cid=c.id) }}" class="inline">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ url_for('party', cid=c.id, char=hero.id if hero else none) }}">
+    <button class="icon-btn redo-btn" {% if redo %}title="Повторить: {{ redo.text|striptags }}" aria-label="Повторить: {{ redo.text|striptags }}"{% else %}disabled title="Повторять нечего" aria-label="Повторять нечего"{% endif %}>{{ icon('u-undo') }}</button>
+  </form>
+</span>
+{%- endmacro %}
+
+{% block content %}
+
+<div class="party-head party-title" id="party-title" data-live>
+  <div class="party-heading">
+    {# знак кампании (turntables/campaign_sign.py); пока его нет — щит. Мастер меняет знак, нажав на круг #}
+    {% if is_admin %}<button type="button" class="party-crest party-crest-btn" data-dialog="sign-dialog" title="Знак кампании — сменить" aria-label="Знак кампании: сменить">{{ camp_sign(c) or icon('u-shield') }}</button>
+    {% else %}<span class="party-crest">{{ camp_sign(c) or icon('u-shield') }}</span>{% endif %}
+    <div>
+      {% set camp_label = ('Кампания · ' ~ c.name) if c.name else campaign_title(c) %}
+      {% if campaigns|length > 1 %}
+      {# «Кампания · Перекрёсток» сама открывает список кампаний — вместо системного списка под заголовком #}
+      <details class="menu camp-pick">
+        <summary class="party-eyebrow camp-pick-btn" title="Другая кампания">{{ camp_label }}<span class="camp-chev" aria-hidden="true"></span></summary>
+        <div class="dropdown camp-list">
+          {% for x in campaigns %}<a href="{{ url_for('party', cid=x.id) }}"{% if x.id == c.id %} aria-current="page"{% endif %}>{% set xs = camp_sign(x) %}<span class="camp-mark{{ '' if xs else ' is-blank' }}" aria-hidden="true">{{ xs or icon('u-shield') }}</span><span>{{ campaign_title(x) }}<small>{{ 'текущая' if x.status == 'current' else 'завершена' }}</small></span>{% if x.id == c.id %}<span class="camp-check" aria-hidden="true">✓</span>{% endif %}</a>{% endfor %}
+        </div>
+      </details>
+      {% else %}<div class="party-eyebrow">{{ camp_label }}</div>{% endif %}
+      <h1>Отряд</h1>
+      {{ clock_pill() }}
+      {% if c.party_description %}<p class="party-description">{{ c.party_description }}</p>{% endif %}
+    </div>
+  </div>
+  <div class="party-session">
+    {% if not is_admin %}<span class="session-badge {{ 'running' if ses else 'stopped' }}">
+      {% if ses %}<span class="dot"></span> Сессия {{ ses.number }} · идёт с {{ ses.started_at[11:16] }}
+      {% elif last %}Сессия {{ last.number }} · завершена
+      {% else %}Сессий ещё не было{% endif %}
+    </span>{% endif %}
+    {% if is_admin %}<button type="button" class="btn btn-small btn-ghost gms-open" data-gms-toggle aria-controls="gm-screen" aria-expanded="false"
+      data-tip="Ширма|шпаргалки правил и термины, не уходя со страницы">{{ icon('u-book') }} Ширма</button>
+    <details class="menu party-more">
+      <summary class="icon-btn party-more-btn" aria-label="Ещё" title="Ещё">⋯</summary>
+      <div class="dropdown"><button type="button" class="linkbtn" data-dialog="party-description">{{ icon('u-edit') }} {{ 'Изменить описание' if c.party_description else 'Добавить описание отряда' }}</button></div>
+    </details>{% endif %}
+  </div>
+</div>
+
+<nav class="party-tabs" id="party-tabs" aria-label="Разделы страницы" hidden></nav>
+<div id="live-root">
+
+
+{% if is_admin %}
+
+{# окно «Знак кампании»: те же плитки, что в ритуале сбора; нажатая плитка сразу становится знаком (/campaign/<id>/sign) #}
+<dialog class="modal sign-dialog" id="sign-dialog" aria-labelledby="sign-dialog-t">
+  <form method="post" action="{{ url_for('campaign_sign', cid=c.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <h2 id="sign-dialog-t">Знак кампании</h2>
+    {{ sign_picker(c.sign, submit=true, blank=true, shelf=url_for('ritual_admin'), lazy=true, local_drop=true,
+                   note='Знак стоит у заголовка «Отряда», в списке кампаний, на телевизоре, на обложке и печати летописи и в шапке сайта. В ритуале сбора звёзды игроков сложатся в него. Пока знак не выбран, на этих местах щит.') }}
+    <div class="row"><button type="button" class="btn btn-ghost" data-close-dialog>Закрыть</button></div>
+  </form>
+</dialog>
+
+<dialog class="modal" id="party-description" aria-labelledby="party-description-t">
+  <form method="post" action="{{ url_for('party_description', cid=c.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <h2 id="party-description-t">{{ icon('u-edit') }} Описание отряда</h2>
+    <label>Строка под заголовком<input name="description" value="{{ c.party_description }}" maxlength="200" autofocus></label>
+    <p class="muted small">Пустая строка скрывает описание у игроков.</p>
+    <div class="row"><button class="btn">Сохранить</button><button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button></div>
+  </form>
+</dialog>
+
+<!-- ======================= Панель Мастера ======================= -->
+{# Переключатель «Игроки сами вносят данные»: обработчик — в static/party.js (переживает живое обновление страницы) #}
+{% set players_switch %}<form method="post" action="{{ url_for('players_act_toggle', cid=c.id) }}" class="inline switch-form" data-players-act>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="switch" id="players-act-switch" data-flash data-morph="u-lock,u-edit" title="Выключено: всё вносит только Мастер. Включено: пока идёт сессия, игроки сами вносят данные своих героев, а Мастер видит всё в логе.">
+        <input type="checkbox" {{ 'checked' if players_act }}><span class="slider"></span>
+        Игроки сами вносят данные
+      </label>
+    </form>{% endset %}
+<section class="card gm-panel">
+  
+  <div class="party-command-head">
+    <span class="party-eyebrow">{{ icon('u-dice') }} За ширмой Мастера</span>
+    <span class="gm-session{{ ' live' if ses }}"{% if not ses %} data-tip="У игроков всё заморожено|ваши правки попадут в лог как «вне сессии»"{% endif %}>
+      {%- if ses %}<span class="dot" aria-hidden="true"></span>Идёт сессия {{ ses.number }} · с {{ ses.started_at[11:16] }}
+      {%- else %}{{ icon('u-frozen') }}{{ 'Сессия ' ~ last.number ~ ' завершена' if last else 'Сессий ещё не было' }}{% endif -%}
+    </span>
+    <div class="gm-row">
+    {% if ses %}
+    <button type="button" class="btn btn-danger" data-dialog="stop-dialog">■ Завершить сессию {{ ses.number }}</button>
+    {% else %}
+    {% set prepd0 = session_prepared(c.id) %}<button type="button" class="btn gm-start" data-dialog="ses-dialog">▶ Начать сессию {{ prepd0.row.number if prepd0 else next_number }}</button>
+    <a class="btn btn-ghost" href="{{ prepd0.url if prepd0 else url_for('session_prep_next', cid=c.id) }}">{{ icon('u-scroll') }} Подготовка</a>
+    {% endif %}
+    {{ undo_redo(undo, redo) }}
+    </div>
+  </div>
+  <div class="gm-row party-gm-actions">
+    <div class="gm-tools" role="toolbar" aria-label="Инструменты Мастера">
+    <button type="button" class="btn btn-ghost" data-dialog="lu-dialog">{{ icon('u-levelup') }} Повышение{% if levelups %}<span class="gm-count" aria-label=", ждут: {{ levelups|length }}">{{ levelups|length }}</span>{% endif %}</button>
+    <button type="button" class="btn btn-ghost" data-dialog="rest-dialog">{{ icon('u-rest-short') }} Отдых</button>
+    <button type="button" class="btn btn-ghost" data-brk-start="{{ c.id }}"{% if not ses %} disabled data-tip="Перерыв|только во время сессии"{% endif %}>{{ icon('u-break') }} Перерыв</button>
+    <button type="button" class="btn btn-ghost" data-vote-new="{{ c.id }}" data-tip="Голосование отряда|вопрос и варианты: у игроков окно, на телевизоре столбики">{{ icon('u-users') }} Голосование</button>
+    <button type="button" class="btn btn-ghost" data-dialog="roll-dialog" data-tip="Попросить бросок у героев|сложность скрыта, итоги видите только вы">{{ icon('u-dice') }} Бросок</button>
+    <button type="button" class="btn btn-ghost" data-dialog="msg-dialog" data-tip="Тайное послание|отдельным игрокам, разным разный текст">{{ icon('u-mail') }} Послание</button>
+    <button type="button" class="btn btn-ghost" data-rtable="" data-cid="{{ c.id }}" data-tip="Таблицы случайностей|впишите выпавшее, и сайт найдёт строку. Её можно применить или показать всем">{{ icon('u-dice') }} Таблица</button>
+    <a class="btn btn-ghost" href="{{ url_for('log_view', cid=c.id) }}">{{ icon('u-scroll') }} Весь лог</a>
+    </div>
+    {{ players_switch }}
+  </div>
+  <form method="post" action="{{ url_for('log_note', cid=c.id) }}" class="row note-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input name="text" class="grow" maxlength="500" aria-label="Заметка в лог" placeholder="Заметка или своё действие" required>
+    <input type="hidden" name="gm_only" value="">
+    <div class="seg note-who" role="group" aria-label="Кому видна заметка"><button type="button" data-note-who="" aria-pressed="true">Всем</button><button type="button" data-note-who="1" aria-pressed="false">Только мне</button></div>
+    <button class="btn btn-small">✎ В лог</button>
+  </form>
+  
+  {% if rest %}
+  <div class="rest-progress">
+    <span>{{ icon('u-rest-short') }} Идёт короткий отдых:</span>
+    {% for ch in chars if ch.id in rest_rows %}{% set rr = rest_rows[ch.id] %}{% set rd = rr.dice|fromjson %}
+    <a class="rest-chip {{ 'done' if rr.done }}" href="{{ url_for('rest_dice', rid=rest.id, chid=ch.id) }}" title="Открыть окно костей хитов">
+      {{ ch.name }}: {{ rd|selectattr('locked')|list|length }} к.{{ ' ✓' if rr.done else ' …' }}</a>
+    {% endfor %}
+    <form method="post" action="{{ url_for('rest_close', rid=rest.id) }}" class="inline" data-sure="Завершить короткий отдых? Кто не успел потратить кости хитов, уже не сможет." data-sure-yes="Завершить отдых">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-small">Завершить отдых</button>
+    </form>
+  </div>
+  {% endif %}
+  {% if levelups %}
+  <div class="lu-rows">
+    {% for ch in chars if ch.id in levelups %}{% set lu = levelups[ch.id] %}
+    <div class="lu-row">
+      <span class="lu-up" aria-hidden="true">{{ icon('u-levelup') }}</span>
+      {{ avatar(ch, 'lu-ava') }}
+      <span class="lu-txt"><b>{{ ch.name }}</b> ждёт повышения<small>{{ ch.class_name ~ ' ' if ch.class_name }}{{ ch.calc.level }} → {{ ch.calc.level + 1 }} · игрок ещё не заполнил</small></span>
+      <span class="lu-acts">
+        <a class="btn btn-small lu-fill" href="{{ url_for('levelup', lid=lu.id) }}">Заполнить за игрока</a>
+        <details class="menu lu-more">
+          <summary class="icon-btn" aria-label="Ещё" title="Ещё">⋯</summary>
+          <div class="dropdown">
+            <a href="{{ url_for('character_view', cid=ch.id) }}">{{ icon('u-portrait') }} Открыть лист героя</a>
+            <form method="post" action="{{ url_for('levelup_cancel', lid=lu.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="linkbtn danger-link" data-hold>{{ icon('u-undo') }} <span class="hold-label">Отменить повышение (удерживайте)</span></button></form>
+          </div>
+        </details>
+      </span>
+    </div>
+    {% endfor %}
+  </div>
+  {% elif levelups %}
+  <div class="lu-pending">
+    <div class="small lu-pending-title">{{ icon('u-levelup') }} Ждут повышения уровня</div>
+    <ul class="lu-pending-list">
+    {% for ch in chars if ch.id in levelups %}
+      <li><b>{{ ch.name }}</b>
+        <span class="lu-pending-actions">
+          <form method="post" action="{{ url_for('levelup_cancel', lid=levelups[ch.id].id) }}" class="inline" data-sure="Отменить повышение уровня для {{ ch.name }}?" data-sure-yes="Отменить повышение"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="linkbtn small" title="Отменить">отменить</button></form>
+          <a class="small" href="{{ url_for('levelup', lid=levelups[ch.id].id) }}">заполнить за игрока</a>
+        </span>
+      </li>
+    {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+  <dialog class="modal msg-dialog" id="msg-dialog" aria-labelledby="msg-dialog-t">
+    <h2 id="msg-dialog-t">{{ icon('u-mail') }} Тайное послание <a class="small" href="{{ url_for('gm_messages', cid=c.id) }}">архив отправленных →</a></h2>
+    {% with players=handout_players, styles=msg_styles, groups=msg_groups, msg_dialog=True,
+             msg_next=url_for('party', cid=c.id), npc_names=all_npcs|map(attribute='name')|list %}
+    {% include "_message_form.html" %}
+    {% endwith %}
+  </dialog>
+  <dialog class="modal roll-dialog" id="roll-dialog" data-url="{{ url_for('gm_rolls', cid=c.id) }}" aria-labelledby="roll-dialog-t">
+    <header class="rq-dlg-head">
+      <span class="rq-dlg-ic">{{ icon('u-dice') }}</span>
+      <div><h2 id="roll-dialog-t">Мастер просит бросок</h2><p class="muted small">Сложность скрыта, итоги видите только вы</p></div>
+      <button type="button" class="rq-dlg-x" data-close-dialog aria-label="Закрыть" title="Закрыть">×</button>
+    </header>
+    <div class="roll-dialog-body"><p class="muted">Загрузка…</p></div>
+  </dialog>
+  <dialog class="modal party-choice-dialog" id="lu-dialog" aria-labelledby="lu-dialog-t">
+    <form method="post" action="{{ url_for('levelup_start', cid=c.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <h2 id="lu-dialog-t">{{ icon('u-levelup') }} Повышение уровня</h2>
+      <p class="muted small">Отмеченные игроки увидят окно с тем, что даёт новый уровень, и внесут свои броски и выборы.</p>
+      <div class="pick-list">
+        {% for ch in chars if ch.status == 'alive' and ch.calc.cls %}
+        <label class="pick-row"><input type="checkbox" name="pc" value="{{ ch.id }}" {{ 'disabled' if ch.id in levelups or ch.calc.level >= 20 }}>
+          {{ avatar(ch, 'mini-avatar') }} <span><b>{{ ch.name }}</b><br><span class="muted small">{{ ch.class_name }} {{ ch.calc.level }} → {{ ch.calc.level + 1 }}{{ ' · уже ждёт' if ch.id in levelups }}</span></span></label>
+        {% else %}<p class="muted">Нет персонажей с классом.</p>{% endfor %}
+      </div>
+      <div class="row"><button class="btn">Повысить</button><button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button></div>
+    </form>
+  </dialog>
+  <dialog class="modal party-choice-dialog party-rest-dialog" id="rest-dialog" aria-labelledby="rest-dialog-t">
+    <form method="post" action="{{ url_for('rest_start', cid=c.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <h2 id="rest-dialog-t">{{ icon('u-rest-short') }} Отдых</h2>
+      <div class="seg radio-seg rest-kind">
+        <label><input type="radio" name="kind" value="short" checked {{ 'disabled' if rest }}><span>{{ icon('u-rest-short') }} Короткий (1 час)</span></label>
+        <label><input type="radio" name="kind" value="long" {{ 'checked' if rest }}><span>{{ icon('u-rest-long') }} Долгий (8 часов)</span></label>
+      </div>
+      <p class="muted small party-rest-guide"><b>Короткий:</b> восстанавливаются ресурсы короткого отдыха и ячейки договора. У игроков откроется окно, где они бросают кости хитов и вносят значения.{% if rest %} Сейчас уже идёт короткий отдых, сначала завершите его.{% endif %}<br>
+        <b>Долгий:</b> полные хиты, все ячейки и ресурсы, вернётся половина костей хитов, истощение −1, концентрация снимается.</p>
+      <div class="pick-list">
+        {% for ch in chars if ch.status == 'alive' %}
+        <label class="pick-row"><input type="checkbox" name="pc" value="{{ ch.id }}" checked>
+          {{ avatar(ch, 'mini-avatar') }} <span><b>{{ ch.name }}</b><br><span class="muted small">{{ tvs[ch.id].hp if tvs[ch.id].hp is not none else '?' }}/{{ tvs[ch.id].hp_max or '?' }} хитов{% if tvs[ch.id].hd.die %} · костей {{ tvs[ch.id].hd.max - tvs[ch.id].hd.used }}/{{ tvs[ch.id].hd.max }}{% endif %}</span></span></label>
+        {% else %}<p class="muted">Нет живых персонажей.</p>{% endfor %}
+      </div>
+      <div class="row"><button class="btn">Начать отдых</button><button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button></div>
+    </form>
+  </dialog>
+  <dialog class="modal" id="ses-dialog" aria-labelledby="ses-dialog-t">
+    <form method="post" action="{{ url_for('session_live', cid=c.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <h2 id="ses-dialog-t">▶ Начать сессию</h2>
+      {% set prepd = session_prepared(c.id) %}
+      <label>Номер сессии <input type="number" name="number" min="0" value="{{ prepd.row.number if prepd else next_number }}" inputmode="numeric"></label>
+      <p class="muted small">Если сессия с таким номером уже была, она продолжится: новые строки допишутся в её лог.</p>
+      {# заставка «Новая глава» (turntables/chapter.py): название, глава, дата в мире, эпиграф #}
+      {% set chf = chapter_form(c.id, prepd.row if prepd else none) %}
+      <input type="hidden" name="chapter_for" value="{{ prepd.row.number if prepd else next_number }}">
+      <label>Название сессии <input name="title" maxlength="200" value="{{ chf.title }}" placeholder="напр. Тропа под корнями"></label>
+      <div class="row">
+        <label style="width:110px">Глава <input type="number" name="chapter" min="0" max="9999" value="{{ chf.n }}" placeholder="{{ prepd.row.number if prepd else next_number }}" inputmode="numeric"></label>
+        <label class="grow">Дата в мире <input name="world_date" maxlength="80" value="{{ chf.date }}" placeholder="{{ chf.date_auto or 'календарь мира не задан' }}"></label>
+      </div>
+      <label>Эпиграф или «Ранее…» (необязательно) <input name="epigraph" maxlength="300" value="{{ chf.epigraph }}" placeholder="Ранее: отряд нашёл карту маяка…"></label>
+      <label>Надпись на обложке летописи (необязательно, одна на всю кампанию) <input name="book_title" maxlength="60" value="{{ chf.book }}" placeholder="напр. {{ c.name }}"></label>
+      <p class="muted small">Это покажет заставка «Новая глава» — летопись раскрывается у всех и на телевизоре. Без надписи на обложке — только герб. Главу и дату можно не трогать: сайт подставит номер сессии и день из календаря мира. Без названия на странице будет только «Глава».</p>
+      <p class="row"><button type="button" class="btn btn-small btn-ghost" data-chapter-preview="{{ url_for('chapter_preview', cid=c.id) }}">▶ Показать на телевизоре</button>
+        <span class="muted small" data-chapter-state role="status"></span></p>
+      {% if prepd %}
+      <div class="ses-prep">
+        <p>Подготовлена: <b>сессия {{ prepd.row.number }}{% if prepd.row.title %} «{{ prepd.row.title }}»{% endif %}</b>{% if not prepd.prep.ready %} <span class="muted">(черновик)</span>{% endif %}.
+          {% if prepd.steps %}Вступление: {{ prepd.steps|map(attribute='type')|map('replace', 'splash', 'заставка')|map('replace', 'highlight', 'хайлайт')|map('replace', 'song', 'песня')|join(' → ') }}, {{ (prepd.total // 60)|int }}:{{ '%02d'|format((prepd.total % 60)|int) }}.{% else %}Вступления нет, будет обычная заставка.{% endif %}
+          <a href="{{ prepd.url }}">Изменить</a></p>
+        {% if prepd.steps %}<label class="switch sw-line"><input type="checkbox" name="no_intro" value="1"><span class="slider"></span> Начать без вступления</label>{% endif %}
+      </div>
+      {% else %}
+      <p class="muted small">Хайлайт, песню и порядок вступления можно задать заранее в <a href="{{ url_for('session_prep_next', cid=c.id) }}">подготовке сессии</a>.</p>
+      {% endif %}
+      <div class="row"><button class="btn" name="action" value="start">Начать</button>
+        <button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button></div>
+    </form>
+  </dialog>
+  {% if ses %}
+  <dialog class="modal" id="stop-dialog" aria-labelledby="stop-dialog-t">
+    <form method="post" action="{{ url_for('session_live', cid=c.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <h2 id="stop-dialog-t">■ Завершить сессию {{ ses.number }}</h2>
+      <p class="muted small">Игроки увидят, что игра остановлена, и состояния замёрзнут.</p>
+      {% if combat %}
+      <label class="switch sw-line"><input type="checkbox" name="end_combat" value="1" checked><span class="slider"></span> Завершить и бой (идёт раунд {{ combat.round }})</label>
+      <p class="muted small">Если выключить, бой останется открытым и продолжится в следующей сессии.</p>
+      {% endif %}
+      {# заставка конца сессии — книга закрывается (turntables/chapter.py) #}
+      <label>Фраза-тизер (необязательно) <input name="teaser" maxlength="200" value="{{ chapter_form(c.id, ses).teaser }}" placeholder="Кто-то стучит в дверь таверны…"></label>
+      <p class="muted small">Её покажет заставка конца сессии: летопись закрывается, под ней — ваша фраза и «Продолжение следует…».</p>
+      <div class="row"><button class="btn btn-danger" name="action" value="stop">Завершить</button>
+        <button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button></div>
+    </form>
+  </dialog>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if hero %}
+<!-- ======================= Мой персонаж ======================= -->
+<section class="hero" id="hero" data-tab="Герой" data-tab-icon="u-user">
+  <div class="hero-head">
+    <div class="hero-pic pframe">
+      {{ avatar(hero, 'mini-avatar') }}
+      {% if hero.id in tvs and tvs[hero.id].inspiration %}<span class="hero-insp" title="Есть вдохновение" aria-label="Есть вдохновение">★</span>{% endif %}
+    </div>
+    <div class="hero-info">
+      <div class="hero-label">Мой персонаж</div>
+      <a class="hero-name" href="{{ url_for('character_view', cid=hero.id) }}">{{ hero.name }}</a>
+      <span class="muted small">{{ [hero.race_name, (hero.class_name ~ ' ' ~ hero.calc.level) if hero.class_name else '']|select|join(' · ') }}</span>
+    </div>
+    
+    <div class="hero-side">
+      <div class="seg hero-view" role="group" aria-label="Вид героя"><button type="button" data-compact-set="0" aria-pressed="true">{{ icon('u-book') }} Полный</button><button type="button" data-compact-set="1" aria-pressed="false">{{ icon('u-move') }} Компактный</button></div>
+      {{ help_q('hero') }}
+      {% if mine|length > 1 %}
+      <details class="menu hero-pick">
+        <summary class="hero-pick-btn"><span class="muted">Герой</span> {{ hero.name }}<span class="camp-chev" aria-hidden="true"></span></summary>
+        <div class="dropdown camp-list">
+          {% for m in mine %}<a href="{{ url_for('party', cid=c.id, char=m.id) }}"{% if m.id == hero.id %} aria-current="page"{% endif %}><span>{{ m.name }}<small>{{ m.class_name or m.race_name }}</small></span>{% if m.id == hero.id %}<span class="camp-check" aria-hidden="true">✓</span>{% endif %}</a>{% endfor %}
+        </div>
+      </details>
+      {% endif %}
+    </div>
+    
+  </div>
+  {% if hero.id in levelups %}
+  <p class="flash flash-ok">{{ icon('u-levelup') }} Мастер повысил ваш уровень. <a class="btn btn-small" href="{{ url_for('levelup', lid=levelups[hero.id].id) }}">Открыть повышение уровня</a></p>
+  {% endif %}
+  {% if rest and hero.id in rest_rows and not rest_rows[hero.id].done %}
+  <p class="flash flash-ok">{{ icon('u-rest-short') }} Идёт короткий отдых. <a class="btn btn-small" href="{{ url_for('rest_dice', rid=rest.id, chid=hero.id) }}">Потратить кости хитов</a></p>
+  {% endif %}
+  {% if not tvs[hero.id].editable %}
+  
+  <p class="frozen-note hero-status">{% if not ses %}{{ icon('u-frozen') }} Сессия не идёт, состояние заморожено<span class="hs-sep" aria-hidden="true"></span>{{ icon('u-lock') }} данные вносит Мастер{% else %}{{ icon('u-dice') }} Бросайте кубики за столом<span class="hs-sep" aria-hidden="true"></span>{{ icon('u-lock') }} результаты вносит Мастер{% endif %}</p>
+  
+  {% endif %}
+  {% if tvs[hero.id].editable or (not is_admin and (undo or redo)) %}
+  <div class="act-row hero-acts">
+    {% if tvs[hero.id].editable %}<a class="btn" href="{{ url_for('action', cid=c.id, actor='pc:' ~ hero.id) }}">{{ icon('u-action') }} Действие<span class="act-more">: атака, заклинание, предмет…</span></a>{% endif %}
+    {% if not is_admin %}{{ undo_redo(undo, redo) }}{% endif %}
+  </div>
+  {% endif %}
+  {% with tv = tvs[hero.id] %}{% include "_tracker.html" %}{% endwith %}
+  {% include "_hero_inventory.html" %}
+  {% if chk %}
+  <details class="hero-checks" id="hero-checks" open>
+    <summary>{{ icon('u-dice') }} Проверки, спасброски, навыки</summary>
+    {{ chk_compact(chk) }}
+  </details>
+  {% endif %}
+</section>
+{% elif not is_admin %}
+<section class="hero empty" id="hero" data-tab="Герой" data-tab-icon="u-user">
+  <p class="empty-state">{{ icon('u-user') }} <span>У вас нет персонажа в этой кампании.{% if can_add %} Создайте его карточкой ниже, и он появится здесь со своими хитами, ячейками и кнопкой «Действие».{% else %} Когда Мастер добавит вас в кампанию, здесь можно будет создать героя.{% endif %}</span></p>
+  {% if can_add %}<div class="cards">{{ add_card(c.id) }}</div>{% endif %}
+</section>
+{% endif %}
+
+
+
+<!-- ======================= Члены отряда ======================= -->
+<div class="party-roster">
+<section class="party-section" id="members" data-tab="Отряд и сцена" data-tab-icon="u-shield">
+  <div class="section-head party-section-title">
+    <h2>Члены отряда</h2><span class="party-count">{{ members|length }}</span>{{ help_q('members') }}
+  </div>
+  <div class="member-tiles">
+    {% for ch in members %}
+      {{ member_tile('m-pc-' ~ ch.id, tvs[ch.id], avatar(ch, 'mini-avatar'), ch.name,
+                     (ch.class_name if ch.class_name else ch.race_name) ~ ' · ' ~ (ch.owner or '—'), ch.status, ch.calc.level, ch.approval, ch.status_name,
+                     rulings_pending_chars().get(ch.id, 0)) }}
+    {% endfor %}
+    {% if is_admin and can_add %}<a class="member-tile add" href="{{ url_for('character_edit', campaign=c.id) }}"><span class="plus">+</span> Персонаж</a>{% endif %}
+    {% if not members and not companions %}<p class="empty-state">{{ icon('u-shield') }} <span>{{ 'Кроме вашего героя, в отряде пока никого.' if hero else 'В отряде пока никого.' }} Героев создают игроки, когда Мастер добавит их в кампанию{{ ' в «Участниках». НПС-спутника можно перевести сюда переключателем «в отряде»' if is_admin }}.</span></p>{% endif %}
+  </div>
+  {% if companions %}
+  <h3 class="trk-label member-sub">НПС-спутники</h3>
+  <div class="member-tiles">
+    {% for n, ntv in companions %}
+      {{ member_tile('m-npc-' ~ n.id, ntv, npc_avatar(n, 'mini-avatar'), n.name or '???', 'НПС-спутник') }}
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% for ch in members %}
+  <dialog class="modal member-dialog hero-dlg" id="m-pc-{{ ch.id }}" aria-labelledby="m-pc-{{ ch.id }}-t">
+    <div class="md-head">
+      {{ avatar(ch, 'portrait md-portrait') }}
+      <div>
+        {% set lw = ((ch.name or '?').split() or ['?'])|map('length')|max %}<h2 id="m-pc-{{ ch.id }}-t"{% if ch.name|length > 12 or lw > 10 %} class="{{ 'nm-long' if ch.name|length > 12 }}{{ ' nm-xlong' if ch.name|length > 18 }}{{ ' nm-word' if lw > 10 }}"{% endif %}><a href="{{ url_for('character_view', cid=ch.id) }}">{{ ch.name }}</a></h2>
+        <p class="muted">{{ [ch.race_name, ((ch.class_name ~ ', ') if ch.class_name else '') ~ ch.calc.level ~ ' ур.', 'игрок: ' ~ (ch.owner or '—')]|select|join(' · ') }}
+          {% if ch.status != 'alive' %} · <span class="status-badge status-{{ ch.status }}">{{ ch.status_name }}</span>{% endif %}</p>
+      </div>
+      <button type="button" class="x" data-close-dialog aria-label="Закрыть">×</button>
+    </div>
+    {% with tv = tvs[ch.id] %}{% include "_tracker.html" if full[ch.id] else "_tracker_public.html" %}{% endwith %}
+    {# внизу закреплено: действие и переход на лист #}
+    <div class="md-foot">{% if tvs[ch.id].editable %}<a class="btn" href="{{ url_for('action', cid=c.id, actor='pc:' ~ ch.id) }}">{{ icon('u-action') }} Действие</a>{% endif %}
+      <a class="btn btn-ghost" href="{{ url_for('character_view', cid=ch.id) }}">Открыть лист →</a></div>
+  </dialog>
+  {% endfor %}
+  {% for n, ntv in companions %}
+  <dialog class="modal member-dialog" id="m-npc-{{ n.id }}" aria-labelledby="m-npc-{{ n.id }}-t">
+    <div class="md-head">
+      {{ npc_avatar(n, 'portrait md-portrait') }}
+      <div>{% set lw = ((n.name or '?').split() or ['?'])|map('length')|max %}<h2 id="m-npc-{{ n.id }}-t"{% if (n.name or '')|length > 12 or lw > 10 %} class="{{ 'nm-long' if n.name|length > 12 }}{{ ' nm-xlong' if n.name|length > 18 }}{{ ' nm-word' if lw > 10 }}"{% endif %}><a href="{{ url_for('npc_view', nid=n.id) }}">{{ n.name or '???' }}</a></h2><p class="muted">НПС-спутник</p></div>
+      <button type="button" class="x" data-close-dialog aria-label="Закрыть">×</button>
+    </div>
+    {% if is_admin %}<p class="act-row"><a class="btn btn-small" href="{{ url_for('action', cid=c.id, actor='npc:' ~ n.id) }}">{{ icon('u-action') }} Действие</a></p>{% endif %}
+    {% with tv = ntv %}{% include "_tracker.html" if is_admin else "_tracker_public.html" %}{% endwith %}
+    {% if is_admin %}{% include "_npc_quick.html" %}{% else %}
+    <dl class="kv npc-known">
+      {% for f in n.fields if f.kind == 'line' and f.visible and f.key not in ('name', 'hp') %}<dt>{{ f.label }}</dt><dd>{{ val(f) }}</dd>{% endfor %}
+    </dl>
+    {% for f in n.fields if f.kind == 'text' and f.visible %}
+    <h4 class="trk-label">{{ f.label }}</h4>
+    {% if f.value is none %}<p class="unknown">???</p>{% elif not f.value %}<p class="muted">—</p>{% else %}<div class="wiki">{{ f.html }}</div>{% endif %}
+    {% endfor %}
+    {% endif %}
+  </dialog>
+  {% endfor %}
+</section>
+
+
+  {% include "_party_scene.html" %}
+</div>
+
+
+<!-- ======================= Сводная таблица ======================= -->
+{% if chars %}
+<details class="party-section summary-table" id="summary" data-tab="Таблица" data-tab-icon="u-book">
+  <summary><span class="st-ic">{{ icon('u-book') }}</span><span class="st-txt"><b>Сводная таблица отряда</b><small>{{ chars|length }} {{ chars|length|plural('герой', 'героя', 'героев') }} в одной таблице: раса, класс, хиты, состояния{{ ', характеристики, КД и инициатива' if is_admin }}</small></span><span class="st-open" aria-hidden="true"><span class="st-o1">Развернуть</span><span class="st-o2">Свернуть</span></span></summary>
+  
+  <div class="table-wrap">
+  <table class="table party">
+    <thead>
+      <tr>
+        <th>Персонаж</th><th>Раса</th><th>Класс</th><th>Хиты</th><th>Состояние</th>
+        {% if is_admin %}<th>Скорость</th>
+        {% for a in abilities %}<th title="{{ a.name }}">{{ a.short }}</th>{% endfor %}<th>КД</th><th>Иниц.</th>{% endif %}
+      </tr>
+    </thead>
+    <tbody>
+    {% for ch in chars %}{% set k = ch.calc %}{% set tv = tvs[ch.id] %}
+      <tr class="status-{{ ch.status }}">
+        <td class="who"><a href="{{ url_for('character_view', cid=ch.id) }}">{{ avatar(ch, 'mini-avatar') }}<span><b>{{ ch.name }}</b>{% set rul = rulings_pending_chars().get(ch.id) %}{% if rul %} <span class="rul-mark" role="img" aria-label="На решение Мастеру: {{ rul }}" data-tip="На решение: {{ rul }}|не по правилам, ждёт вашего решения">⚠{{ rul if rul > 1 }}</span>{% endif %} {{ dv_badge(ch) }}<br><span class="muted small">{{ ch.owner or '—' }}</span></span></a></td>
+        <td class="small">{{ ch.race_name or '—' }}</td>
+        <td class="small">{% if k.cls %}{{ k.cls.name }} {{ k.level }}{% else %}{{ k.level }} ур.{% endif %}</td>
+        <td class="hp-td">{% if tv.hp is not none %}<b>{{ tv.hp }}</b><span class="muted">/{{ xv(tv.hp_max, tv.x_hp if full[ch.id]) }}</span>{% else %}—{% endif %}</td>
+        <td class="state-td">{{ cond_chips(tv.conditions) }}{% if tv.conc %}<span class="conc-chip">{{ icon('u-concentration') }} {{ tv.conc.spell }}</span>{% endif %}{% if not (tv.conditions or tv.conc) %}<span class="muted">—</span>{% endif %}</td>
+        {% if is_admin %}{% set ex = exs[ch.id] %}
+        <td>{{ xv(k.speed ~ ' фт.' if k.speed else '—', ex.speed) }}</td>
+        {% for a in k.abilities %}<td class="abil-cell"><b>{{ xv(a.score, ex['ab:' ~ a.id]) }}</b><br><span class="muted small">{{ xv(a.mod, ex['mod:' ~ a.id]) }}</span></td>{% endfor %}
+        <td><b>{{ xv(ch.data.ac or '—', ex.ac) }}</b></td><td>{{ xv(k.initiative, ex.init) }}</td>
+        
+        {% endif %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</details>
+{% endif %}
+
+<!-- ======================= НПС в сцене ======================= -->
+{% include "_party_combat.html" %}
+
+<!-- ======================= Журнал ======================= -->
+{% set journal_section %}
+<section class="party-section" id="journal" data-tab="Журнал" data-tab-icon="u-flag"{% if journal.open %} data-tab-badge="{{ journal.open|length }}"{% endif %}>
+  
+  <div class="section-head">
+    <h2>{{ icon('u-flag') }} Журнал отряда</h2>
+    {{ help_q('journal') }}
+  </div>
+  {% if is_admin and journal.pending %}<p class="flash flash-info">{{ icon('u-warning') }} Ждут вашего решения об удалении: {{ journal.pending }}. <a href="{{ url_for('journal', cid=c.id, status='all') }}">Посмотреть</a></p>{% endif %}
+  {% set jnext = url_for('party', cid=c.id) ~ '#journal' %}
+  {% if journal.nudge %}{% set nd = journal.nudge %}
+  <div class="j-nudge" data-nudge-key="{{ nd.thread_id }}-{{ nd.created_at }}">
+    {{ icon('u-pin') }}<span><b>{{ nd.who }}</b> закрепил «{{ nd.title }}»</span>
+    <form method="post" action="{{ url_for('journal_thread', tid=nd.thread_id) }}" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ jnext }}"><button class="btn btn-small" name="action" value="track">Закрепить и мне</button></form>
+    <button type="button" class="icon-btn j-nudge-x" data-nudge-x aria-label="Скрыть" title="Скрыть">×</button>
+  </div>
+  {% endif %}
+  {% if journal.focus %}{% set f = journal.focus %}
+  <div class="j-focus-wrap">
+    <a class="j-focus kind-{{ f.kind }}{{ ' mine' if journal.focus_mine }}" href="{{ url_for('journal', cid=c.id) }}#t{{ f.id }}" data-arrive="t{{ f.id }}" data-arrive-at="{{ f.created_at }}">
+      <span class="j-wm" aria-hidden="true">{{ icon('u-flag') }}</span>
+      <span class="j-k">{{ icon('u-pin' if journal.focus_mine else f.icon) }} {{ 'Закреплено у вас' if journal.focus_mine else 'Последняя запись' }} · {{ f.kind_name }}</span>
+      <b class="j-title">{{ f.title }}</b>
+      {% if f.excerpt %}<span class="j-ex">{{ f.excerpt }}</span>{% endif %}
+      <span class="j-who">{{ f.as_name ~ ' · ' if f.as_name }}<span data-tip="{{ f.updated_at|full_dt }}">{{ f.updated_at|human_dt }}</span></span>
+    </a>
+    <form method="post" action="{{ url_for('journal_thread', tid=f.id) }}" class="j-pin-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ jnext }}">
+      {% if journal.focus_mine %}<button class="icon-btn j-pin on" name="action" value="untrack" aria-label="Открепить у себя" data-tip="Открепить у себя">{{ icon('u-pin') }}</button>
+      {% else %}<button class="icon-btn j-pin" name="action" value="track" aria-label="Закрепить у себя" data-tip="Закрепить у себя|она будет здесь, пока не выполнена">{{ icon('u-pin') }}</button>{% endif %}
+    </form>
+  </div>
+  {% set rest_open = journal.open|rejectattr('id', 'equalto', f.id)|list %}
+  {% if rest_open %}
+  <ul class="jsum">
+    {% for t in rest_open[:4] %}<li class="kind-{{ t.kind }}" data-arrive="t{{ t.id }}"><a href="{{ url_for('journal', cid=c.id) }}#t{{ t.id }}">{{ icon(t.icon) }} <span>{{ t.title }}</span></a></li>{% endfor %}
+  </ul>
+  {% endif %}
+  {% else %}
+  <p class="j-empty">{{ 'Открытых записей нет.' if journal.total else 'Журнал пуст.' }} Задания, вопросы и зацепки пишут все.</p>
+  {% endif %}
+  <a class="j-open" href="{{ url_for('journal', cid=c.id) }}">{{ icon('u-book') }} Открыть журнал{% if journal.open %} <span class="j-n">· {{ journal.open|length }} {{ journal.open|length|plural('открытая', 'открытые', 'открытых') }}</span>{% endif %}<span class="j-arrow" aria-hidden="true">→</span></a>
+  <button type="button" class="j-open j-sketch" data-sketch-open="{{ c.id }}">{{ icon('u-brush') }} Листок для рисования <span class="j-n">· нарисовать для себя</span></button>
+  
+</section>
+{% endset %}
+<div class="party-lower-grid">
+
+<!-- ======================= Общая добыча ======================= -->
+{% set takers = chars|selectattr('status', 'equalto', 'alive')|list if is_admin else mine %}
+{% set coin_full = {'pp': 'платиновые', 'gp': 'золотые', 'ep': 'электрумовые', 'sp': 'серебряные', 'cp': 'медные'} %}
+{% set coin_rel = {'pp': '= 10 зм', 'gp': '= 2 эм = 10 см', 'ep': '= ½ зм = 5 см', 'sp': '= 1/10 зм', 'cp': '= 1/100 зм'} %}
+{% set ns = namespace(pool=0, got_max=0, w=0) %}
+{% for k, _ in coin_names %}{% set ns.pool = ns.pool + loot_money[k] * coin_value[k] %}{% endfor %}
+{% for it in loot %}{% set ns.w = ns.w + it.weight * it.qty %}{% endfor %}
+{% set got_rows = [] %}
+{% for ch in chars if ch.status == 'alive' or loot_got.get(ch.id) %}{% set _ = got_rows.append((ch, loot_got.get(ch.id, 0))) %}{% if loot_got.get(ch.id, 0) > ns.got_max %}{% set ns.got_max = loot_got.get(ch.id, 0) %}{% endif %}{% endfor %}
+{% macro mm(v) %}{{ '{:,}'.format(v)|replace(',', ' ') }}{% endmacro %}
+<section class="party-section loot-sec" id="loot" data-tab="Добыча" data-tab-icon="u-chest"{% if loot %} data-tab-badge="{{ loot|length }}"{% endif %}>
+  {% set loot_idle = '' %}
+  {% set deal_lobby %}
+  <div class="deal-lobby" data-loot-cid="{{ c.id }}" data-loot-idle="{{ loot_idle }}">
+    <h3>Раздел добычи</h3>
+    <p class="deal-lobby-summary">{{ loot_idle }}</p>
+    {% if can_loot %}<button type="button" class="btn" data-loot-start="{{ c.id }}">Начать раздел добычи</button>{% endif %}
+    <p class="deal-lobby-error" role="status"></p>
+  </div>
+  {% endset %}
+  
+  <div class="section-head">
+    <h2>{{ icon('u-chest') }} Общая добыча</h2>
+    {{ help_q('loot') }}<span class="party-section-actions">
+    {% if is_admin %}<button type="button" class="btn btn-small" data-dialog="loot-add" data-loot-mode="add">+ В добычу</button>
+    <button type="button" class="btn btn-small btn-ghost" data-dialog="loot-add" data-loot-mode="gift" title="Выдать предметы и деньги сразу одному герою, минуя общий сундук">Выдать герою</button>{% endif %}
+    </span>
+  </div>
+  {% if not can_loot and (loot or ns.pool) %}<p class="muted small">{{ icon('u-lock') }} Разбирать добычу сами вы сможете, когда Мастер разрешит игрокам вносить данные и пойдёт сессия. Пока делит Мастер.</p>{% endif %}
+
+  {% set chest_empty = not ns.pool and not loot %}
+  <div class="loot-top{{ ' is-empty' if chest_empty }}">
+    {% if chest_empty %}
+    <div class="loot-chest empty party-chest-empty">
+      <span class="party-chest-watermark" aria-hidden="true">{{ icon('u-chest') }}</span>
+      <span class="lc-ic">{{ icon('u-coins') }}</span>
+      <div class="lc-empty-text">
+        <b>Сундук пока пуст</b>
+        <span>{{ 'Нашли сокровища? Через «+ В добычу» можно добавить сразу несколько предметов и деньги.' if is_admin else 'Когда отряд что-то найдёт, Мастер положит это сюда.' }}</span>
+      </div>
+      {% if is_admin %}<button type="button" class="btn btn-small btn-ghost lc-empty-coins" data-dialog="loot-coins">± Деньги</button>{% endif %}
+    </div>
+    {% else %}
+    <div class="loot-chest{{ ' empty' if not ns.pool }}">
+      <span class="party-chest-watermark" aria-hidden="true">{{ icon('u-chest') }}</span>
+      <div class="lc-head">
+        <span class="lc-ic">{{ icon('u-coins') }}</span>
+        <div class="lc-sum">
+          <span class="lc-label">Деньги в сундуке</span>
+          <b class="lc-total">{{ mm(ns.pool) }} <small>мм</small></b>
+          <span class="lc-eq">{{ '≈ ' ~ cp_text(ns.pool) if ns.pool >= 10 else ('пусто' if not ns.pool else 'мелочь') }}</span>
+        </div>
+      </div>
+      <div class="lc-coins">
+        {% for k, label in coin_names %}
+        <details class="coin-d">
+          <summary class="coin coin-{{ k }}{{ ' zero' if not loot_money[k] }}" title="{{ coin_full[k] }} (нажмите, чтобы узнать курс)"><i class="coin-dot"></i><b>{{ loot_money[k] }}</b> {{ label }}</summary>
+          <div class="coin-pop">
+            <b>1 {{ label }}</b> {{ coin_rel[k] }} = {{ coin_value[k] }} мм
+            {% if loot_money[k] %}<br>{{ loot_money[k] }} {{ label }} = <b>{{ mm(loot_money[k] * coin_value[k]) }} мм</b>{% if coin_value[k] > 10 %} = {{ cp_text(loot_money[k] * coin_value[k]) }}{% endif %}{% endif %}
+          </div>
+        </details>
+        {% endfor %}
+      </div>
+      <div class="lc-act">
+        {% if can_loot and ns.pool and not loot_deal %}<button type="button" class="btn btn-small" data-dialog="loot-split">Разделить поровну</button>{% endif %}
+        {% if is_admin %}<button type="button" class="btn btn-small btn-ghost" data-dialog="loot-coins">± Деньги</button>{% endif %}
+      </div>
+    </div>
+    {% endif %}
+
+    {% if got_rows and ns.got_max %}
+    {# свёрнуто — строка-сводка «кто сколько получил»; полный список с полосками — по нажатию #}
+    <details class="loot-got">
+      <summary class="lg-head">
+        <span class="lg-title">Получено из добычи</span>
+        <span class="lg-brief">{% for ch, v in got_rows if v %}<span>{{ ch.name }} <b>{{ cp_text(v) if v >= coin_value.gp else mm(v) ~ ' мм' }}</b></span>{% endfor %}</span>
+      </summary>
+      <p class="lg-note muted small"><span title="Суммы от 100 мм показаны в золотых с остатком в серебряных и медных; 1 пм = 10 зм, 1 эм = 5 см.">Суммы в эквиваленте.</span>
+        {% if is_admin and ns.got_max %}<form method="post" action="{{ url_for('loot_action', cid=c.id) }}" class="inline lg-reset" data-sure="Обнулить счёт «кто сколько получил»? Деньги у героев останутся." data-sure-yes="Обнулить">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="linkbtn small" name="action" value="got-reset">обнулить</button></form>{% endif %}</p>
+      <ul class="lg-list">
+        {% for ch, v in got_rows %}
+        <li class="{{ 'lg-zero' if not v }}">
+          <span class="lg-name">{{ ch.name }}</span>
+          <span class="lg-bar"><i style="width: {{ (v * 100 / ns.got_max)|round(1) if ns.got_max else 0 }}%"></i></span>
+          <span class="lg-val" title="{{ mm(v) }} мм"><b>{{ cp_text(v) if v >= coin_value.gp else mm(v) ~ ' мм' }}</b></span>
+        </li>
+        {% endfor %}
+      </ul>
+    </details>
+    {% endif %}
+  </div>
+
+  {% if loot %}
+  <h3 class="loot-sub">Предметы <span class="muted small">{{ loot|length }} · {{ loot|sum(attribute='qty') }} шт.{% if ns.w and (is_admin or c.weight_show) %} · {{ ns.w|round(1) }} фнт.{% endif %}</span></h3>
+  <ul class="loot-list">
+    {% for it in loot %}
+    <li class="loot-item kind-{{ it.kind }}{{ ' is-magic' if it.data.magic }}">
+      <span class="li-ic">{{ icon({'weapon': 'u-combat', 'armor': 'u-shield', 'shield': 'u-shield', 'consumable': 'u-potion', 'magic': 'u-magic', 'treasure': 'u-coins', 'ammo': 'u-combat', 'tool': 'u-gear', 'gear': 'u-backpack'}.get(it.kind, 'u-chest')) }}</span>
+      <div class="li-main">
+        <span class="li-kind party-item-kind">{{ it.kind_name }}</span>
+        <div class="li-title"><b>{{ it.name }}</b>{% if it.qty > 1 %} <span class="li-qty">×{{ it.qty }}</span>{% endif %}{% if it.data.magic %} <span class="li-magic" title="Магический">{{ icon('u-magic') }}</span>{% endif %}</div>
+        <div class="li-meta">{% if it.summary %}<span>{{ it.summary }}</span>{% endif %}{% if it.weight and (is_admin or c.weight_show) %}<span>{{ (it.weight * it.qty)|round(1) }} фнт.{% if it.qty > 1 %} ({{ it.weight }} за шт.){% endif %}</span>{% endif %}</div>
+        {% if it.data.notes %}<p class="li-notes">{{ it.data.notes }}</p>{% endif %}
+      </div>
+      <div class="li-act">
+        {% if can_loot and takers and not loot_deal %}
+        <form method="post" action="{{ url_for('loot_action', cid=c.id) }}" class="li-take">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="lid" value="{{ it.id }}">
+          {% if takers|length > 1 %}<select name="chid" aria-label="Кому">{% for ch in takers %}<option value="{{ ch.id }}">{{ ch.name }}</option>{% endfor %}</select>
+          {% else %}<input type="hidden" name="chid" value="{{ takers[0].id }}">{% endif %}
+          {% if it.qty > 1 %}<input class="mini" name="qty" type="number" min="1" max="{{ it.qty }}" value="1" inputmode="numeric" aria-label="Сколько">{% endif %}
+          <button class="btn btn-small" name="action" value="{{ 'give' if is_admin else 'take' }}">{{ 'Отдать' if is_admin else 'Забрать' }}</button>
+        </form>
+        {% endif %}
+        {% if is_admin %}<form method="post" action="{{ url_for('loot_action', cid=c.id) }}" class="inline" data-sure="Убрать «{{ it.name }}» из добычи?" data-sure-yes="Убрать">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="lid" value="{{ it.id }}">
+          <button class="li-del" name="action" value="remove" title="Убрать из добычи" aria-label="Убрать">{{ icon('u-trash') }}</button></form>{% endif %}
+      </div>
+      <div class="li-note">{{ note_box('loot', it.id, compact=True) }}</div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+
+  {% if loot or ns.pool or loot_deal %}{{ deal_lobby }}{% endif %}
+
+  {% if is_admin %}
+  <dialog class="modal loot-add-dlg" id="loot-add" aria-labelledby="loot-add-t">
+    <form method="post" action="{{ url_for('loot_action', cid=c.id) }}" class="loot-add-form" data-mode="add">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <h2 id="loot-add-t"><span class="la-only-add">{{ icon('u-chest') }} В общую добычу</span><span class="la-only-gift" hidden>{{ icon('u-backpack') }} Выдать герою</span></h2>
+      <p class="muted small la-only-add">Впишите всё, что нашли. Если название есть в справочнике, урон, КД и вес подставятся сами.</p>
+      <div class="la-who la-only-gift" hidden>
+        <label>Кому <select name="chid" disabled>{% for ch in takers %}<option value="{{ ch.id }}">{{ ch.name }}{% if ch.owner %} — {{ ch.owner }}{% endif %}</option>{% endfor %}</select></label>
+        <p class="muted small">Предметы и деньги сразу попадут в инвентарь героя, игрок получит уведомление. Если название есть в справочнике, урон, КД и вес подставятся сами.</p>
+      </div>
+      <script type="application/json" class="la-cat-data">{{ eq_items|tojson }}</script>
+      <div class="la-rows"></div>
+      <button type="button" class="la-more">+ Ещё предмет</button>
+      <template class="la-tpl">
+        <fieldset class="la-row">
+          <input type="hidden" name="row" value="__">
+          <div class="la-line">
+            <span class="la-num">__</span>
+            <input class="la-name" name="r___name" autocomplete="off" maxlength="80" placeholder="Что нашли: длинный меч, рубин…" aria-label="Название">
+            <label class="la-qty" title="Сколько"><span>×</span><input name="r___qty" type="number" min="1" value="1" inputmode="numeric" aria-label="Сколько"></label>
+            <button type="button" class="la-del" title="Убрать строку" aria-label="Убрать строку">{{ icon('u-trash') }}</button>
+          </div>
+          <div class="la-line la-sub">
+            <select name="r___kind" aria-label="Вид">{% for k, n in item_kinds %}<option value="{{ k }}" {{ 'selected' if k == 'treasure' }}>{{ n }}</option>{% endfor %}</select>
+            <label class="la-w"><input name="r___weight" inputmode="decimal" placeholder="0" aria-label="Вес за штуку"><span>фнт./шт.</span></label>
+            <span class="la-rar"><select name="r___rarity" aria-label="Редкость" title="От редкости зависит, как откроется сундук и какой будет карта предмета. «Сама»: магический предмет — необычный, остальное — обычное"><option value="">редкость: сама</option>{% for k, n in loot_rarities %}<option value="{{ k }}">{{ n|lower }}</option>{% endfor %}</select></span>
+            <label class="la-chip"><input type="checkbox" name="r___magic" value="1"><span>{{ icon('u-magic') }} магический</span></label>
+            <label class="la-chip" title="Игроки увидят название из соседнего поля и пометку «вы не знаете его свойств»"><input type="checkbox" name="r___unid" value="1"><span>неопознан</span></label>
+            <input name="r___unid_name" maxlength="80" placeholder="видимое: «Странный меч»" aria-label="Видимое название неопознанного предмета" class="la-unid">
+            <label class="la-chip" title="Скрыто от игроков и после опознания"><input type="checkbox" name="r___cursed" value="1"><span>проклят</span></label>
+            <span class="la-cat" hidden>✓ из справочника</span>
+          </div>
+          <textarea class="la-notes" name="r___notes" maxlength="1000" rows="1" placeholder="Описание (необязательно): светится в темноте, гравировка «Для М.»…"></textarea>
+        </fieldset>
+      </template>
+      <div class="la-coins">
+        <div class="la-coins-h">{{ icon('u-coins') }} <b>Деньги</b> <span class="la-coins-sum"></span></div>
+        <div class="la-coins-row">{% for k, label in coin_names %}<label class="la-coin coin-{{ k }}" title="{{ coin_full[k] }} · 1 {{ label }} = {{ coin_value[k] }} мм"><i class="coin-dot"></i><input name="c_{{ k }}" type="number" min="0" inputmode="numeric" placeholder="0" data-cp="{{ coin_value[k] }}"><span>{{ label }}</span></label>{% endfor %}</div>
+      </div>
+      <label class="la-cards la-only-add" title="Два предмета и больше — сундук раскрывается по картам у всех и на телевизоре. Один предмет или только деньги — обычная «Новая добыча!»">{{ icon('u-chest') }} Карты открывает
+        <select name="cards_by"><option value="gm">Мастер</option>{% for ch in takers if ch.owner %}<option value="pc:{{ ch.id }}">{{ ch.name }} — {{ ch.owner }}</option>{% endfor %}<option value="auto">никто — раскроются сами</option></select>
+        <span>если предметов два и больше</span></label>
+      <div class="la-foot">
+        <span class="la-summary"></span>
+        <button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button>
+        <button class="btn la-only-add" name="action" value="add">Положить в добычу</button>
+        <button class="btn la-only-gift" name="action" value="gift" hidden>Выдать</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog class="modal" id="loot-coins" aria-labelledby="loot-coins-t">
+    <form method="post" action="{{ url_for('loot_action', cid=c.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <h2 id="loot-coins-t">{{ icon('u-coins') }} Деньги в добыче</h2>
+      <p class="muted small">Впишите, сколько добавить (или «−5», чтобы убрать). Сейчас: {% for k, label in coin_names if loot_money[k] %}{{ loot_money[k] }} {{ label }} {% else %}пусто{% endfor %}{% if ns.pool %}(всего {{ mm(ns.pool) }} мм){% endif %}</p>
+      <div class="la-coins-row">{% for k, label in coin_names %}<label class="la-coin coin-{{ k }}" title="{{ coin_full[k] }}"><i class="coin-dot"></i><input name="c_{{ k }}" type="number" inputmode="numeric" placeholder="0"><span>{{ label }}</span></label>{% endfor %}</div>
+      <div class="row"><button class="btn" name="action" value="coins">Сохранить</button><button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button></div>
+    </form>
+  </dialog>
+  {% endif %}
+  {% if can_loot %}
+  <dialog class="modal" id="loot-split" aria-labelledby="loot-split-t">
+    <form method="post" action="{{ url_for('loot_action', cid=c.id) }}" class="split-form" data-preview="{{ url_for('loot_split_preview', cid=c.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <h2 id="loot-split-t">{{ icon('u-coins') }} Разделить поровну</h2>
+      <div class="pick-list">
+        {% for ch in chars if ch.status == 'alive' %}<label class="check"><input type="checkbox" name="chid" value="{{ ch.id }}" checked> {{ ch.name }} <span class="muted small">{{ ch.owner or '—' }}</span></label>{% endfor %}
+      </div>
+      <label class="switch sw-line"><input type="checkbox" name="exchange" value="1"><span class="slider"></span> Разменять остаток мелкими монетами (если рядом есть торговец, меняла или банк)</label>
+      <p class="split-preview"></p>
+      <p class="muted small">Что не делится поровну, остаётся в общей добыче. <span class="help-wrap"><button type="button" class="help-q" aria-label="Подробнее" aria-expanded="false">?</button><span class="help-pop" role="note" hidden>Без размена делятся только монеты, которые лежат в добыче. Если их можно разложить так, чтобы всем досталось поровну по стоимости (пусть и разными монетами), так и будет. Иначе каждый получит поровну то, что делится. Остаток можно отдать кому-то одному или поделить потом.</span></span></p>
+      <div class="row"><button class="btn" name="action" value="split">Разделить</button><button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button></div>
+    </form>
+  </dialog>
+  {% endif %}
+</section>
+
+{{ journal_section }}</div>
+
+<!-- ======================= Раздаточные материалы ======================= -->
+<section class="party-section" id="handouts" data-tab="Материалы" data-tab-icon="u-portrait"{% if handout_active %} data-tab-badge="•" data-tab-hot="1"{% elif handouts and not is_admin %} data-tab-badge="{{ handouts|length }}"{% endif %}>
+  <div class="section-head"><h2>{{ icon('u-portrait') }} Материалы</h2>{{ help_q('handouts') }}
+    {% if is_admin %}<span class="party-section-actions"><button type="button" class="btn btn-small" data-dialog="ho-new">+ Материал</button></span>{% endif %}
+  </div>
+  {% if is_admin %}{{ ho.gm_section(c, handouts, handout_players, handout_sessions, handout_active, handout_default, url_for('party', cid=c.id) ~ '#handouts', add_button=False) }}
+  {% else %}{{ ho.player_list(handouts, 'Пока Мастер ничего не показывал. Когда он покажет карту, письмо или картинку, она откроется у вас поверх экрана, а потом останется здесь и в разделе своей сессии на главной.') }}{% endif %}
+</section>
+
+<!-- ======================= Лог ======================= -->
+{% if is_admin or c.log_public %}
+{% macro log_who(e) -%}
+{%- if e.user_admin -%}<span class="log-who letter" data-tip="Мастер|{{ e.username }}">М</span>
+{%- elif e.user_id -%}{% set wch = chars|selectattr('owner_id', 'equalto', e.user_id)|first %}
+{%- if wch %}<span class="log-who" data-tip="{{ wch.name }}|{{ e.username }}">{{ avatar(wch, 'log-who-ava') }}</span>{% else %}<span class="log-who letter" data-tip="{{ e.username }}">{{ (e.username or '?')[:1]|upper }}</span>{% endif %}
+{%- endif -%}
+{%- endmacro %}
+<section class="party-section" id="log" data-tab="Лог" data-tab-icon="u-scroll">
+  
+  <div class="section-head log-head">
+    <h2>{{ icon('u-scroll') }} Лог{% if ses %} сессии {{ ses.number }}{% endif %}</h2>
+    {% if is_admin %}<a class="log-all" href="{{ url_for('log_view', cid=c.id) }}">весь лог →</a>{% endif %}
+    {{ help_q('log') }}
+    {% if is_admin %}
+    <span class="log-tools-r">
+      <form method="post" action="{{ url_for('log_public_toggle', cid=c.id) }}" class="inline switch-form" data-log-public>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label class="switch" id="log-public-switch" data-flash data-morph="u-lock,u-eye" data-tip="{{ 'Игроки видят лог' if c.log_public else 'Лог видите только вы' }}|кроме строк «только Мастеру»">
+          <input type="checkbox" {{ 'checked' if c.log_public }} aria-label="Игроки видят лог"><span class="slider"></span>
+        </label>
+      </form>
+      <details class="menu log-more">
+        <summary class="icon-btn" aria-label="Ещё" title="Ещё">⋯</summary>
+        <div class="dropdown">
+          <a href="{{ url_for('log_export', cid=c.id) }}">{{ icon('u-download') }} Скачать .txt</a>
+          <button type="button" class="linkbtn danger-link" data-dialog="log-clear-dlg">{{ icon('u-blocked') }} Очистить лог…</button>
+        </div>
+      </details>
+    </span>
+    {% with log_next = url_for('party', cid=c.id) ~ '#log', log_clear_no_button = True %}{% include "_log_clear.html" %}{% endwith %}
+    {% endif %}
+  </div>
+  {% if log_tail %}
+  <ul class="log-list log-list-who">
+    {% for e in log_tail %}
+    <li class="log-{{ e.kind }}{{ ' undone' if e.undone }}{{ ' gm-only' if e.gm_only }}">{{ log_who(e) }}<time>{{ e.ts[5:16]|replace('-', '.') }}</time> {{ e.text|iconize }}{% if e.gm_only %} <span class="muted small">(только Мастеру)</span>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="empty-state">{{ icon('u-scroll') }} <span>Лог пуст. Здесь будут действия, урон и лечение, отдых, бой и заметки.</span></p>{% endif %}
+  
+</section>
+{% endif %}
+</div>
+{% if is_admin %}{% include "_gm_screen.html" %}{% endif %}
+{% if hero_inv and hero_inv.editable %}{# окно «+ Предмет» для «Героя → Инвентарь»: вне #live-root, его не перерисовывает живое обновление #}
+{% with ch = hero, inv = hero_inv %}{% include "_item_dialog.html" %}{% endwith %}
+<script src="{{ asset('hero-inv.js') }}" defer></script>
+{% endif %}
+<script type="application/json" id="res-suggest-data">{{ res_suggest()|tojson }}</script>{# «Свой ресурс» трекера: зелья, расходники, боеприпасы (suggest.js) #}
+<script src="{{ asset('party.js') }}" defer></script>
+<script src="{{ asset('chapter.js') }}" defer></script>
+<script src="{{ asset('hero-dlg.js') }}" defer></script>
+{% if is_admin %}{{ sign_picker_scripts(ritual_drawn(), defer=true) }}{% endif %}
+{% endblock %}

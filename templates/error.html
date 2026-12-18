@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% import "_scenes.html" as sc %}
+{% block title %}Ошибка {{ code }}{% endblock %}
+{% block content %}
+<div class="empty2 err-page">
+  {% if code == 404 %}
+  {{ sc.d20() }}
+  <span class="crit">Критический провал</span>
+  <span class="eb">Ошибка 404</span>
+  <h1 class="e2-title">Такой страницы нет</h1>
+  <p>{{ message }}</p>
+  {% if current_user %}
+  <form class="e2-search" action="{{ url_for('search') }}">{{ icon('u-search') }}<input type="search" name="q" placeholder="Найти героя, статью или монстра" aria-label="Поиск"><input type="hidden" name="go" value="1"></form>
+  <div class="e2-acts"><a class="btn btn-small" href="{{ url_for('party_tab') }}">{{ icon('u-shield') }} В отряд</a><a class="btn btn-small btn-ghost" href="{{ url_for('wiki_home') }}">{{ icon('u-book') }} Вики</a>{% if is_admin %}<a class="btn btn-small btn-ghost" href="{{ url_for('bestiary_list') }}">{{ icon('u-skull') }} Бестиарий</a>{% endif %}</div>
+  {% else %}<div class="e2-acts"><a class="btn btn-small" href="{{ url_for('index') }}">На главную</a></div>{% endif %}
+  {% else %}
+  <div class="err-art"><svg class="fb-ic fb-cross" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5" pathLength="1"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7" pathLength="1"/></svg></div>
+  <span class="eb">Ошибка</span>
+  <h1><span class="err-code" data-t="{{ code }}">{{ code }}</span></h1>
+  <p>{{ message }}</p>
+  <div class="e2-acts"><a class="btn btn-small btn-ghost" href="{{ url_for('index') }}">← На главную</a></div>
+  {% endif %}
+</div>
+{% endblock %}

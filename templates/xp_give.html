@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Раздать опыт' if award else 'Дать опыт' }}{% endblock %}
+{% block content %}
+<form method="post" class="card xp-give">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <h1>{{ icon('u-levelup') }} {{ 'Раздать опыт за бой' if award else 'Дать опыт' }}</h1>
+  {% if award %}
+  <p>Побеждённые враги: {% for n, xp in foes %}{{ n }} ({{ xp }}){{ ', ' if not loop.last }}{% endfor %}. Всего <b>{{ award.total }}</b> опыта.</p>
+  {% else %}<p class="muted small">Опыт за задание, отыгрыш или находку делится поровну между отмеченными героями.</p>{% endif %}
+  <div class="row">
+    <label class="small-f">Сколько всего <input name="total" type="number" min="0" inputmode="numeric" value="{{ award.total if award else '' }}" id="xp-total"></label>
+    {% if not award %}<label class="grow">За что <input name="why" maxlength="80" placeholder="например, спасли караван"></label>{% endif %}
+  </div>
+  <div class="pick-list">
+    {% for ch in heroes %}{% set nx = xp_next(ch.calc.level) %}
+    <label class="pick-row"><input type="checkbox" name="pc" value="{{ ch.id }}" checked class="xp-pc">
+      <span><b>{{ ch.name }}</b> <span class="muted small">{{ ch.calc.level }} ур. · опыт {{ ch.data.xp or 0 }}{% if nx %} / {{ nx }}{% endif %}</span></span></label>
+    {% endfor %}
+  </div>
+  <p>Каждому: <b id="xp-each">—</b></p>
+  <div class="row">
+    <button class="btn">{{ icon('u-levelup') }} Раздать</button>
+    {% if award %}<button class="btn btn-ghost" name="action" value="skip">Пропустить</button>{% endif %}
+    <a class="btn btn-ghost" href="{{ url_for('party', cid=c.id) }}">Отмена</a>
+  </div>
+</form>
+<script>
+(function () {
+  function upd() {
+    var n = document.querySelectorAll('.xp-pc:checked').length, t = +document.getElementById('xp-total').value || 0;
+    document.getElementById('xp-each').textContent = n && t ? Math.floor(t / n) : '—';
+  }
+  document.addEventListener('input', upd); document.addEventListener('change', upd); upd();
+})();
+</script>
+{% endblock %}

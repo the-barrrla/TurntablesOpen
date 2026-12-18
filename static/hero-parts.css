@@ -1,0 +1,460 @@
+/* Трекер героя и бой — виды на выбор («Все настройки оформления» → «Трекер и бой», разметка — templates/_hero_parts.html):
+   ячейки заклинаний (.slv-…), кости хитов (.hdv-…), спасброски от смерти (.dsv-…), концентрация (.cvv-…), маркер хода (.tm-… у таблицы боя),
+   состояния (.cond-seals / -cards / -ribbons), ресурсы (.rsv-…), истощение (.exv-…), скрытые хиты (.hph-…), инициатива (.ini-…).
+   Хиты и вдохновение — в static/screens.css. Цвета только от темы; при «меньше движения» ничего не движется. */
+.tracker, .hv-prev, .combat-table {
+  --hp-ink: light-dark(var(--text), var(--bg));
+  --hp-paper: light-dark(var(--panel), var(--text));
+  --hp-gold: light-dark(var(--gold), var(--accent2));
+  --hp-arc: color-mix(in srgb, var(--blue) 75%, var(--accent2));
+}
+:is(.sv-svg, .hdk-svg, .ds-svg, .tm-svg, .cv-orb, .cv-sigil, .ds-scale-art) { display: block; overflow: visible; }
+
+/* ---------- Ячейки заклинаний: кристаллы, печати, руны ---------- */
+.trk-slots .pip.slot.sv-art { --sv-c: var(--hp-arc); width: auto; height: auto; border: 0; border-radius: var(--r-xs); background: none; opacity: 1; line-height: 0; display: inline-grid; place-items: center; }
+.trk-slots.slv-seal .pip.slot.sv-art { --sv-c: var(--red); }
+.trk-slots.slv-rune .pip.slot.sv-art { --sv-c: var(--hp-gold); }
+.trk-slots .pip.slot.pact.sv-art { --sv-c: var(--secret); }
+.trk-slots .pip.sv-art .sv-svg { transition: transform .15s; }
+@media (hover: hover) { .trk-slots .pip.sv-art:not(:disabled):hover .sv-svg { transform: translateY(-2px); } }
+.slv-crystal .sv-svg { width: 1.45rem; height: 1.95rem; }
+.slv-seal .sv-svg { width: 1.85rem; height: 1.85rem; }
+@media (max-width: 420px) { .slv-seal .sv-svg { width: 1.6rem; height: 1.6rem; } .slv-crystal .sv-svg { width: 1.3rem; height: 1.75rem; } .slv-rune .sv-svg { width: 1.55rem; height: 1.8rem; } }
+.slv-rune .sv-svg { width: 1.75rem; height: 2.05rem; }
+.hero.compact .trk-slots .sv-svg { height: 1.45rem; width: 1.35rem; }
+/* кристалл */
+.sv-svg .c-body { fill: color-mix(in srgb, var(--sv-c) 78%, var(--hp-paper)); stroke: color-mix(in srgb, var(--sv-c) 60%, var(--hp-ink)); stroke-width: 1.2; stroke-linejoin: round; }
+.sv-svg .c-face { fill: none; stroke: color-mix(in srgb, var(--hp-paper) 55%, transparent); stroke-width: .9; stroke-linejoin: round; }
+.sv-svg .c-lit { fill: var(--hp-paper); opacity: .35; }
+.sv-svg .c-crack { display: none; fill: none; stroke: color-mix(in srgb, var(--muted) 70%, transparent); stroke-width: 1.1; stroke-linecap: round; }
+.slv-crystal .pip.sv-art:not(.used) .sv-svg { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--sv-c) 65%, transparent)); }
+.pip.sv-art.used .c-body { fill: color-mix(in srgb, var(--muted) 10%, transparent); stroke: color-mix(in srgb, var(--muted) 55%, transparent); stroke-dasharray: 2.5 2; }
+.pip.sv-art.used :is(.c-face, .c-lit) { display: none; }
+.pip.sv-art.used .c-crack { display: inline; }
+/* печать */
+.sv-svg .s-wax { fill: color-mix(in srgb, var(--sv-c) 80%, var(--hp-ink)); }
+.sv-svg .s-in { fill: none; stroke: color-mix(in srgb, var(--hp-paper) 35%, transparent); stroke-width: 1.2; }
+.sv-svg .s-glyph { fill: color-mix(in srgb, var(--sv-c) 45%, var(--hp-paper)); }
+.sv-svg .s-shine { fill: none; stroke: var(--hp-paper); stroke-opacity: .4; stroke-width: 1.6; stroke-linecap: round; }
+.sv-svg .s-break { display: none; fill: none; stroke: var(--panel); stroke-width: 2.4; stroke-linecap: round; }
+.slv-seal .pip.sv-art:not(.used) .sv-svg { filter: drop-shadow(0 2px 2px var(--shadow)); }
+.pip.sv-art.used .s-wax { fill: color-mix(in srgb, var(--muted) 30%, transparent); }
+.pip.sv-art.used :is(.s-glyph, .s-shine) { opacity: .35; }
+.pip.sv-art.used .s-break { display: inline; }
+/* руна в оправе */
+.sv-svg .r-frame { fill: color-mix(in srgb, var(--accent) 16%, var(--panel)); stroke: var(--accent); stroke-width: 2.2; stroke-linejoin: round; }
+.sv-svg .r-rivet { fill: var(--accent2); }
+.sv-svg .r-glyph { fill: none; stroke: var(--sv-c); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 2px var(--sv-c)); }
+.pip.sv-art.used .r-frame { fill: color-mix(in srgb, var(--bg) 85%, var(--panel)); stroke: color-mix(in srgb, var(--accent) 40%, transparent); }
+.pip.sv-art.used .r-glyph { stroke: color-mix(in srgb, var(--muted) 45%, transparent); filter: none; }
+.pip.sv-art.used .r-rivet { fill: color-mix(in srgb, var(--muted) 50%, transparent); }
+
+/* ---------- Кости хитов: кубики, зелья, грань кости ---------- */
+.hdk-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .3rem .35rem; margin-top: .3rem; }
+.hdk-die { display: inline-grid; place-items: center; padding: 0; border: 0; background: none; line-height: 0; cursor: pointer; border-radius: var(--r-xs); color: inherit; }
+.hdk-die:disabled { cursor: default; }
+.hdk-die .hdk-svg { transition: transform .15s; }
+@media (hover: hover) { .hdk-die:not(:disabled):hover .hdk-svg { transform: translateY(-2px); } }
+.hdk-cube .hdk-svg { width: 1.9rem; height: 2.05rem; }
+.hdk-flask .hdk-svg { width: 1.6rem; height: 2.2rem; }
+.hdk-many .hdk-svg { width: 1.45rem; height: 1.6rem; }
+.hero.compact .hdk-row .hdk-svg { width: 1.2rem; height: 1.35rem; }
+.hdk-left { font-family: var(--font-ui); font-variant-numeric: tabular-nums; color: var(--muted); margin-left: .2rem; }
+.hdk-left b { color: var(--accent2); font-size: var(--fs-lg); }
+/* кубик */
+.hdk-svg .k-top { fill: color-mix(in srgb, var(--accent2) 55%, var(--hp-paper)); }
+.hdk-svg .k-left { fill: color-mix(in srgb, var(--accent) 70%, var(--panel)); }
+.hdk-svg .k-right { fill: color-mix(in srgb, var(--accent) 45%, var(--hp-ink)); }
+.hdk-svg .k-edge { fill: none; stroke: color-mix(in srgb, var(--accent) 50%, var(--hp-ink)); stroke-width: 1; stroke-linejoin: round; }
+.hdk-svg .k-pip { fill: color-mix(in srgb, var(--hp-ink) 75%, transparent); }
+.hdk-die.used .hdk-svg :is(.k-top, .k-left, .k-right) { fill: none; }
+.hdk-die.used .hdk-svg .k-edge { stroke: color-mix(in srgb, var(--muted) 55%, transparent); stroke-dasharray: 2.5 2; }
+.hdk-die.used .hdk-svg .k-pip { fill: color-mix(in srgb, var(--muted) 35%, transparent); }
+/* зелье */
+.hdk-svg .f-glass { fill: color-mix(in srgb, var(--hp-paper) 8%, transparent); stroke: color-mix(in srgb, var(--text) 55%, transparent); stroke-width: 1.4; stroke-linejoin: round; }
+.hdk-svg .f-liq { fill: var(--red); }
+.hdk-svg .f-shine { fill: none; stroke: var(--hp-paper); stroke-opacity: .5; stroke-width: 1.4; stroke-linecap: round; }
+.hdk-svg .f-cork { fill: color-mix(in srgb, var(--accent) 55%, var(--hp-ink)); }
+.hdk-flask .hdk-die:not(.used) .hdk-svg { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--red) 45%, transparent)); }
+.hdk-die.used .hdk-svg .f-liq { display: none; }
+.hdk-die.used .hdk-svg .f-glass { stroke: color-mix(in srgb, var(--muted) 45%, transparent); }
+/* грань кости: крупное число между «−» и «+» */
+.hdk-face-box { display: grid; justify-items: center; gap: .1rem; }
+.hdk-face-row { align-items: center; }
+.hdk-face { position: relative; display: grid; place-items: center; width: 3.6rem; height: 3.85rem; isolation: isolate; }
+.hdk-face svg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; filter: drop-shadow(0 2px 3px var(--shadow)); }
+.hdk-face .b-body { fill: color-mix(in srgb, var(--accent) 22%, var(--panel)); }
+.hdk-face .b-rim { fill: none; stroke: var(--accent); stroke-width: 3.2; stroke-linejoin: round; }
+.hdk-face .b-line { fill: none; stroke: color-mix(in srgb, var(--accent2) 45%, transparent); stroke-width: 1.2; }
+.hdk-face b { font-family: var(--font-ui); font-size: var(--fs-2xl); color: var(--accent2); line-height: 1; margin-top: .55rem; font-variant-numeric: tabular-nums; }
+.hdk-face small { position: absolute; top: .45rem; font-family: var(--font-ui); font-size: var(--fs-2xs); color: var(--muted); }
+.hdk-of { margin-top: .1rem; }
+.hero.compact .hdk-face { width: 2.7rem; height: 2.9rem; }
+.hero.compact .hdk-face b { font-size: var(--fs-lg); margin-top: .4rem; }
+.hero.compact .hdk-face small { top: .25rem; }
+
+/* ---------- Спасброски от смерти: сердца и черепа, весы, кольцо ---------- */
+.death-saves .pip.ds-ico, .death-saves .pip.ds-ico.on, .death-saves .pip.ds-seg, .death-saves .pip.ds-seg.on { display: inline-grid; place-items: center; width: auto; height: auto; border: 0; border-radius: var(--r-xs); background: none; line-height: 0; }
+.ds-icons { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem 1.6rem; }
+.ds-icons .pips-row { gap: .25rem; }
+.ds-svg { width: 1.9rem; height: 1.75rem; transition: transform .15s; }
+.hero.compact .ds-svg { width: 1.45rem; height: 1.35rem; }
+@media (hover: hover) { .pip.ds-ico:not(:disabled):hover .ds-svg { transform: translateY(-2px); } }
+.ds-svg .h-body { fill: var(--green); stroke: color-mix(in srgb, var(--green) 55%, var(--hp-ink)); stroke-width: 1.4; }
+.ds-svg .h-shine { fill: none; stroke: var(--hp-paper); stroke-opacity: .45; stroke-width: 1.6; stroke-linecap: round; }
+.ds-svg .k-bone { fill: color-mix(in srgb, var(--red) 70%, var(--hp-paper)); stroke: color-mix(in srgb, var(--red) 55%, var(--hp-ink)); stroke-width: 1.3; stroke-linejoin: round; }
+.ds-svg .k-hole { fill: color-mix(in srgb, var(--hp-ink) 85%, var(--red)); }
+.ds-svg .k-teeth { fill: none; stroke: color-mix(in srgb, var(--hp-ink) 85%, var(--red)); stroke-width: 1.2; }
+.pip.death-s.ds-ico.on .ds-svg { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--green) 55%, transparent)); }
+.pip.death-f.ds-ico.on .ds-svg { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--red) 55%, transparent)); }
+.pip.ds-ico:not(.on) :is(.h-body, .k-bone) { fill: none; stroke: color-mix(in srgb, var(--muted) 55%, transparent); stroke-dasharray: 2.5 2; }
+.pip.ds-ico:not(.on) .h-shine { display: none; }
+.pip.ds-ico:not(.on) .k-hole { fill: color-mix(in srgb, var(--muted) 35%, transparent); }
+.pip.ds-ico:not(.on) .k-teeth { stroke: color-mix(in srgb, var(--muted) 35%, transparent); }
+/* весы: слева успехи, справа провалы, перевешивает то, чего больше */
+.ds-scale { display: grid; grid-template-columns: auto minmax(0, 12rem) auto; grid-template-areas: "ok art bad"; justify-content: start; align-items: center; gap: .4rem .8rem; margin-top: .3rem; }
+.ds-side { display: grid; justify-items: center; gap: .3rem; }
+.ds-side.ok { grid-area: ok; } .ds-side.bad { grid-area: bad; }
+.ds-btns { display: flex; gap: .25rem; }
+.ds-scale-art { grid-area: art; width: 100%; height: auto; }
+.ds-scale-art .sc-post { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; }
+.ds-scale-art .sc-base { fill: color-mix(in srgb, var(--accent) 45%, var(--panel)); stroke: var(--accent); stroke-width: 2; }
+.ds-scale-art .sc-beam { stroke: var(--accent); stroke-width: 3.2; stroke-linecap: round; }
+.ds-scale-art .sc-pivot { fill: var(--accent2); stroke: color-mix(in srgb, var(--accent) 55%, var(--bg)); stroke-width: 1; }
+.ds-scale-art .sc-cord { stroke: color-mix(in srgb, var(--accent) 70%, transparent); stroke-width: 1.2; }
+.ds-scale-art .sc-pan { fill: color-mix(in srgb, var(--accent) 22%, var(--panel)); stroke: var(--accent); stroke-width: 2; }
+.ds-scale-art .sc-ok { fill: var(--green); stroke: color-mix(in srgb, var(--green) 55%, var(--hp-ink)); stroke-width: 1; }
+.ds-scale-art .sc-bad { fill: var(--red); stroke: color-mix(in srgb, var(--red) 55%, var(--hp-ink)); stroke-width: 1; }
+@media (max-width: 520px) { .ds-scale { grid-template-columns: 1fr 1fr; grid-template-areas: "art art" "ok bad"; } .ds-scale-art { max-width: 13rem; justify-self: center; } }
+/* кольцо судьбы: дуги рисует SVG, нажимают прозрачные кнопки поверх дуг */
+.ds-ring { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.1rem; margin-top: .3rem; }
+.ds-ring-box { position: relative; width: 7rem; height: 7rem; flex: none; }
+.ds-ring-box svg { width: 100%; height: 100%; display: block; }
+.hero.compact .ds-ring-box { width: 5rem; height: 5rem; }
+.death-saves .pip.ds-seg { position: absolute; width: 30%; height: 30%; translate: -50% -50%; border-radius: 50%; }
+@media (hover: hover) { .death-saves .pip.ds-seg:not(:disabled):hover { background: color-mix(in srgb, var(--text) 10%, transparent); } }
+.ds-s0 { left: 16.2%; top: 30.5%; } .ds-s1 { left: 50%; top: 11%; } .ds-s2 { left: 83.8%; top: 30.5%; }
+.ds-f0 { left: 16.2%; top: 69.5%; } .ds-f1 { left: 50%; top: 89%; } .ds-f2 { left: 83.8%; top: 69.5%; }
+.ds-ring-box .dr-seg { fill: none; stroke-width: 9; }
+.ds-ring-box .dr-seg.ok { stroke: color-mix(in srgb, var(--green) 22%, transparent); }
+.ds-ring-box .dr-seg.bad { stroke: color-mix(in srgb, var(--red) 22%, transparent); }
+.ds-ring-box .dr-seg.ok.on { stroke: var(--green); filter: drop-shadow(0 0 3px var(--green)); }
+.ds-ring-box .dr-seg.bad.on { stroke: var(--red); filter: drop-shadow(0 0 3px var(--red)); }
+.ds-ring-box .dr-rim { fill: none; stroke: var(--accent); stroke-width: 2; }
+.ds-ring-box .dr-core { fill: color-mix(in srgb, var(--accent) 14%, var(--panel)); stroke: color-mix(in srgb, var(--accent) 60%, transparent); stroke-width: 1.4; }
+.ds-ring-box text { font-family: var(--font-ui); font-weight: bold; text-anchor: middle; }
+.ds-ring-box .dr-n.ok { fill: var(--green); } .ds-ring-box .dr-n.bad { fill: var(--red); }
+.ds-ring-box .dr-sep { fill: var(--muted); font-weight: normal; }
+.ds-legend { display: grid; gap: .3rem; font-family: var(--font-ui); font-size: var(--fs-sm); color: var(--muted); }
+.ds-legend b.ok { color: var(--green); } .ds-legend b.bad { color: var(--red); }
+
+/* ---------- Концентрация: нить и раунды, сфера, печать ---------- */
+.trk-conc .cv-main { display: grid; gap: .3rem; flex: 1 1 14rem; min-width: 0; }
+.trk-conc .cv-main > b, .trk-conc .cv-text > b { font-size: var(--fs-lg); }
+.cv-thread { position: relative; display: block; height: 4px; margin: .2rem 0 .1rem; border-radius: var(--r-pill); background: color-mix(in srgb, var(--hp-arc) 22%, transparent); }
+.cv-thread::before { content: ""; position: absolute; inset: 0 auto 0 0; width: calc(var(--k) * 100%); border-radius: inherit;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--hp-arc) 55%, transparent), var(--hp-arc)); box-shadow: 0 0 8px var(--hp-arc); }
+.cv-thread::after { content: ""; position: absolute; top: -3px; left: calc(var(--k) * 100% - 5px); width: 10px; height: 10px; border-radius: 50%;
+  background: var(--hp-paper); box-shadow: 0 0 8px 2px var(--hp-arc); animation: cv-spark 2.6s ease-in-out infinite; }
+@keyframes cv-spark { 50% { box-shadow: 0 0 3px 1px var(--hp-arc); } }
+.cv-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .6rem; }
+.cv-ticks { display: flex; gap: 3px; }
+.cv-ticks i { width: 8px; height: 8px; border-radius: var(--r-xs); background: var(--hp-arc); box-shadow: 0 0 4px color-mix(in srgb, var(--hp-arc) 60%, transparent); }
+.cv-ticks i.off { background: color-mix(in srgb, var(--muted) 25%, transparent); box-shadow: none; }
+.trk-conc .cv-art { display: flex; align-items: center; gap: .8rem; }
+.cv-text { display: grid; gap: .15rem; min-width: 0; }
+.cv-orb, .cv-sigil { width: 3.8rem; height: 3.8rem; flex: none; }
+.hero.compact :is(.cv-orb, .cv-sigil) { width: 2.6rem; height: 2.6rem; }
+.cv-orb .o-track { fill: none; stroke: color-mix(in srgb, var(--hp-arc) 20%, transparent); stroke-width: 4; }
+.cv-orb .o-arc { fill: none; stroke: var(--hp-arc); stroke-width: 4; stroke-linecap: round; filter: drop-shadow(0 0 3px var(--hp-arc)); }
+.cv-orb .o-ball { fill: color-mix(in srgb, var(--hp-arc) 30%, var(--panel)); stroke: color-mix(in srgb, var(--hp-arc) 70%, transparent); stroke-width: 1.2; }
+.cv-orb .o-glow { fill: var(--hp-arc); opacity: .35; }
+.cv-orb .o-eye { fill: none; stroke: var(--hp-paper); stroke-width: 1.8; stroke-linejoin: round; }
+.cv-orb .o-iris { fill: var(--hp-paper); }
+.cv-orb .o-shine { fill: none; stroke: var(--hp-paper); stroke-opacity: .5; stroke-width: 1.6; stroke-linecap: round; }
+.cv-sigil .g-out { fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-dasharray: 3 3; }
+.cv-sigil .g-mid { fill: none; stroke: var(--hp-arc); stroke-width: 1.6; filter: drop-shadow(0 0 3px var(--hp-arc)); }
+.cv-sigil .g-tri { fill: none; stroke: color-mix(in srgb, var(--hp-arc) 70%, transparent); stroke-width: 1.2; stroke-linejoin: round; }
+.cv-sigil .g-dot { fill: var(--hp-gold); }
+.cv-sigil .g-spin { transform-origin: 32px 32px; animation: cv-spin 24s linear infinite; }
+.cv-sigil .g-num { font-family: var(--font-ui); font-weight: bold; fill: var(--text); text-anchor: middle; }
+@keyframes cv-spin { to { transform: rotate(360deg); } }
+
+/* ---------- Маркер хода в таблице боя: песочные часы, вымпел, клинок ---------- */
+.combat-table:is(.tm-glass, .tm-flag, .tm-sword) td.turn-mark { width: 2.2em; padding-inline: .2em; text-align: center; }
+/* свой знак текущей строки у стиля (ромбик «Сукна») в ячейке маркера не нужен — значок уже есть; полосы слева у стилей остаются */
+:root .combat-table:is(.tm-glass, .tm-flag, .tm-sword) tr.current > td.turn-mark::before { content: none; }
+.combat-table .tm-svg { width: 1.6rem; height: 1.6rem; margin: auto; }
+.combat-table.tm-sword .tm-svg { width: 2.1rem; height: .95rem; filter: drop-shadow(0 0 3px color-mix(in srgb, var(--accent2) 50%, transparent)); }
+/* песочные часы: песок сыплется, строка обведена сверху и снизу */
+.tm-svg .hg-frame { fill: none; stroke: var(--accent); stroke-width: 2.2; stroke-linecap: round; }
+.tm-svg .hg-bulb { fill: color-mix(in srgb, var(--hp-paper) 10%, transparent); stroke: color-mix(in srgb, var(--text) 50%, transparent); stroke-width: 1.2; }
+.tm-svg .hg-sand { fill: var(--hp-gold); }
+.tm-svg .hg-stream { stroke: var(--hp-gold); stroke-width: 1.2; stroke-dasharray: 2 2; animation: tm-sand .6s linear infinite; }
+@keyframes tm-sand { to { stroke-dashoffset: -4; } }
+.combat-table.tm-glass tr.current > td, .combat-table.tm-glass tr.current > td.turn-mark {
+  --tm-line: color-mix(in srgb, var(--hp-gold) 60%, transparent);
+  background-image: linear-gradient(var(--tm-line), var(--tm-line)), linear-gradient(var(--tm-line), var(--tm-line));
+  background-size: 100% 1px; background-position: top, bottom; background-repeat: no-repeat; }
+.combat-table.tm-glass tr.current > td.turn-mark { box-shadow: inset 3px 0 var(--hp-gold); }
+/* вымпел: колышется, золотая полоса слева */
+.tm-svg .fl-pole { stroke: color-mix(in srgb, var(--accent) 80%, var(--hp-ink)); stroke-width: 2.2; stroke-linecap: round; }
+.tm-svg .fl-cloth { fill: var(--hp-gold); stroke: color-mix(in srgb, var(--hp-gold) 55%, var(--hp-ink)); stroke-width: 1; transform-origin: 8px 8px; animation: tm-wave 2.4s ease-in-out infinite; }
+.tm-svg .fl-knob { fill: var(--accent2); }
+@keyframes tm-wave { 50% { transform: skewY(-6deg) scaleX(.94); } }
+.combat-table.tm-flag tr.current > td.turn-mark { box-shadow: inset 4px 0 var(--hp-gold); }
+/* клинок: остриём к имени, строка подсвечена */
+.tm-svg .sw-blade { fill: color-mix(in srgb, var(--hp-paper) 75%, var(--accent)); stroke: color-mix(in srgb, var(--text) 45%, transparent); stroke-width: .8; }
+.tm-svg .sw-fuller { stroke: color-mix(in srgb, var(--hp-ink) 35%, transparent); stroke-width: .8; }
+.tm-svg .sw-guard { fill: var(--accent); }
+.tm-svg .sw-grip { fill: color-mix(in srgb, var(--accent) 50%, var(--hp-ink)); }
+.tm-svg .sw-pommel { fill: var(--accent2); }
+.combat-table.tm-sword tr.current > td, .combat-table.tm-sword tr.current > td.turn-mark { background-image: linear-gradient(90deg, color-mix(in srgb, var(--accent) 18%, transparent), transparent 70%); }
+.combat-table.tm-sword tr.current > td.turn-mark { box-shadow: inset 3px 0 var(--accent); }
+/* на телефоне строка таблицы боя — карточка (combat-plus.css): значку шире место, рамка и подсветка — у всей строки, а не у ячеек */
+@media (max-width: 640px) {
+  .combat-table:not(.tm-demo):is(.tm-glass, .tm-flag, .tm-sword) tr { grid-template-columns: 2em repeat(3, minmax(0, 1fr)); }
+  .combat-table.cb-pub:is(.tm-glass, .tm-flag, .tm-sword) tr { grid-template-columns: 2em repeat(2, minmax(0, 1fr)); }
+  .combat-table:not(.tm-demo):is(.tm-glass, .tm-flag, .tm-sword) td.turn-mark { width: auto; padding: 0; align-self: center; }
+  .combat-table:not(.tm-demo):is(.tm-glass, .tm-sword) tr.current > td, .combat-table:not(.tm-demo):is(.tm-glass, .tm-sword) tr.current > td.turn-mark { background-image: none; box-shadow: none; }
+  .combat-table:not(.tm-demo).tm-glass tr.current { --tm-line: color-mix(in srgb, var(--hp-gold) 60%, transparent);
+    box-shadow: inset 3px 0 var(--hp-gold), inset 0 1px var(--tm-line), inset 0 -1px var(--tm-line); }
+  .combat-table:not(.tm-demo).tm-flag tr.current > td.turn-mark { box-shadow: none; }
+  .combat-table:not(.tm-demo).tm-flag tr.current { box-shadow: inset 4px 0 var(--hp-gold); }
+  .combat-table:not(.tm-demo).tm-sword tr.current { box-shadow: inset 3px 0 var(--accent);
+    background-image: linear-gradient(90deg, color-mix(in srgb, var(--accent) 18%, transparent), transparent 70%); }
+}
+
+/* ---------- Состояния в трекере: печати, карты, ленты (cond_view в _macros.html). --h — цвет состояния из tokens.css ---------- */
+.cond-list:has(> :is(.cond-seals, .cond-cards, .cond-ribbons)) { flex: 1 1 100%; }
+.cond-list > :is(.cond-seals, .cond-cards, .cond-ribbons) { flex: 1 1 100%; min-width: 0; }
+:is(.cv-seal, .cv-card, .cv-ribbon) { --hd: color-mix(in srgb, var(--h) 78%, var(--hp-ink)); font-family: var(--font-ui); }
+:is(.cv-seal, .cv-card, .cv-ribbon) .chip-save { display: inline-flex; align-items: center; gap: .1em; font-size: var(--fs-2xs); color: var(--muted); }
+.cv-acts { display: inline-flex; align-items: center; gap: .1rem; }
+.cv-acts .chip-x { color: var(--muted); }
+.cv-acts .chip-x:is(:hover, :focus-visible) { color: var(--red); }
+/* печать: сургуч со значком, рядом название и срок */
+.cond-seals { display: flex; flex-wrap: wrap; gap: .55rem 1.1rem; }
+.cv-seal { display: inline-grid; grid-template-columns: auto auto auto; grid-template-areas: "wax name acts" "wax left acts" "wax save acts"; align-items: center; column-gap: .45rem; line-height: 1.2; }
+.cs-wax { grid-area: wax; position: relative; display: grid; place-items: center; width: 2.5rem; height: 2.5rem; }
+.cs-wax .cw-art { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 2px 2px var(--shadow)); }
+.cs-wax .cw-art .w { fill: var(--hd); }
+.cs-wax .cw-art .r { fill: none; stroke: color-mix(in srgb, var(--hp-paper) 35%, transparent); stroke-width: 1; }
+.cs-wax .cw-art .s { fill: none; stroke: var(--hp-paper); stroke-opacity: .4; stroke-width: 1.3; stroke-linecap: round; }
+.cs-wax > .ic { position: relative; width: 1.15rem; height: 1.15rem; color: var(--hp-paper); }
+.cv-seal > b { grid-area: name; font-size: var(--fs-sm); align-self: end; }
+.cv-seal > small:not(.chip-save) { grid-area: left; font-size: var(--fs-xs); color: var(--muted); align-self: start; }
+.cv-seal > .chip-save { grid-area: save; }
+.cv-seal > .cv-acts { grid-area: acts; }
+.cv-seal.incap > b { color: var(--red); }
+.cv-seal.last > small:not(.chip-save) { color: var(--accent2); font-weight: bold; }
+/* карта: чем мешает и сколько ещё длится */
+.cond-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(8.6rem, 100%), 1fr)); gap: .5rem; }
+.cv-card { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: .15rem; padding: .5rem .6rem .45rem; min-width: 0;
+  border: 1px solid color-mix(in srgb, var(--h) 40%, var(--border)); border-top: 3px solid var(--h); border-radius: var(--r-sm);
+  background: color-mix(in srgb, var(--h) 10%, var(--panel)); }
+.cv-card.incap { border-top-color: var(--red); }
+.cc-ic > .ic { width: 1.3rem; height: 1.3rem; color: var(--h); }
+.cv-card > b { font-size: var(--fs-sm); }
+.cv-card > small:not(.chip-save) { font-size: var(--fs-xs); color: var(--muted); line-height: 1.25; }
+.cc-left { margin-top: auto; padding-top: .2rem; font-size: var(--fs-2xs); letter-spacing: .04em; text-transform: uppercase; color: color-mix(in srgb, var(--h) 60%, var(--text)); }
+.cv-card.last .cc-left { color: var(--accent2); font-weight: bold; }
+.cc-flag { order: 9; font-size: var(--fs-2xs); color: var(--red); border: 1px solid currentColor; border-radius: var(--r-pill); padding: 0 .45em; }
+.cv-card > .cv-acts { position: absolute; top: .3rem; right: .35rem; }
+/* лента: значок в медальоне, срок на хвосте */
+.cond-ribbons { display: flex; flex-wrap: wrap; gap: .45rem .7rem; }
+.cv-ribbon { display: inline-flex; align-items: center; gap: .4rem; min-height: 1.9rem; max-width: 100%; font-size: var(--fs-sm);
+  border-radius: var(--r-pill) var(--r-xs) var(--r-xs) var(--r-pill); background: linear-gradient(90deg, color-mix(in srgb, var(--h) 26%, var(--panel)), color-mix(in srgb, var(--h) 8%, var(--panel))); }
+.cr-medal { display: grid; place-items: center; width: 1.9rem; height: 1.9rem; flex: none; border-radius: 50%; background: var(--hd); box-shadow: 0 0 0 2px color-mix(in srgb, var(--h) 55%, var(--hp-paper)), 0 1px 3px var(--shadow); }
+.cr-medal > .ic { width: 1.05rem; height: 1.05rem; color: var(--hp-paper); }
+.cv-ribbon.incap .cr-medal { box-shadow: 0 0 0 2px var(--red), 0 1px 3px var(--shadow); }
+.cr-tail { align-self: stretch; display: inline-flex; align-items: center; padding: 0 .85rem 0 .5rem; font-size: var(--fs-xs); color: var(--hp-paper); background: var(--hd);
+  min-width: 0; clip-path: polygon(0 0, 100% 0, calc(100% - .45rem) 50%, 100% 100%, 0 100%); }
+.cv-ribbon > b { overflow-wrap: normal; }
+.cv-ribbon:not(:has(.cr-tail)) > b { margin-right: .5rem; }
+.cv-ribbon.last .cr-tail { background: color-mix(in srgb, var(--red) 80%, var(--hp-ink)); font-weight: bold; }
+.cv-ribbon > :is(.chip-save, .cv-acts) { margin-right: .35rem; }
+.hero.compact .cs-wax { width: 2rem; height: 2rem; }
+.hero.compact .cs-wax > .ic { width: .95rem; height: .95rem; }
+
+/* ---------- Ресурсы: жетоны, шкала, плитки (res_row в _hero_parts.html) ---------- */
+.rest-ico { display: inline-block; width: .95rem; height: .95rem; vertical-align: -.15em; fill: currentColor; }
+.rest-ico .ln { fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+.rs-when { color: var(--muted); }
+.res-name > .rs-when { margin-right: .35rem; }
+.rs-when .rest-ico { margin-right: .2rem; }
+/* жетоны: по одному на заряд, нажатие тратит или возвращает; больше десяти — один жетон и «−» / «+» */
+.rs-row { justify-content: flex-start; }
+.rs-row > .res-name { margin-right: auto; }
+.rs-right { display: inline-flex; align-items: center; gap: .6em; margin-left: auto; }
+.rs-coins { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .2rem; }
+.rs-tok { display: inline-grid; place-items: center; padding: 0; border: 0; background: none; line-height: 0; color: inherit; border-radius: 50%; cursor: pointer; }
+button.rs-tok:disabled { cursor: default; }
+.rs-coin { display: block; width: 1.6rem; height: 1.6rem; overflow: visible; transition: transform .15s; }
+@media (hover: hover) { button.rs-tok:not(:disabled):hover .rs-coin { transform: translateY(-2px); } }
+.rs-coin .o { fill: color-mix(in srgb, var(--hp-gold) 82%, var(--hp-ink)); stroke: color-mix(in srgb, var(--hp-gold) 50%, var(--hp-ink)); stroke-width: 1.2; }
+.rs-coin .i { fill: none; stroke: color-mix(in srgb, var(--hp-paper) 45%, transparent); stroke-width: 1; }
+.rs-coin .g { fill: color-mix(in srgb, var(--hp-gold) 35%, var(--hp-paper)); }
+.rs-tok:not(.used) .rs-coin { filter: drop-shadow(0 1px 2px var(--shadow)); }
+.rs-tok.used .rs-coin .o { fill: none; stroke: color-mix(in srgb, var(--muted) 55%, transparent); stroke-dasharray: 2.5 2; }
+.rs-tok.used .rs-coin .i { stroke: none; }
+.rs-tok.used .rs-coin .g { fill: color-mix(in srgb, var(--muted) 22%, transparent); }
+.rs-right > .cnt-val, .rs-brow .cnt-val { font-family: var(--font-ui); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rs-right > .cnt-val { min-width: 3.4em; text-align: right; }
+.rs-right > .cnt-val b, .rs-brow .cnt-val b { color: var(--accent2); }
+.rs-pack .rs-coin { width: 1.8rem; height: 1.8rem; }
+/* шкала: деления (до двадцати) или сплошная полоса */
+.rs-brow > .res-name { flex: 1 1 auto; }
+.rs-brow > .counter { margin-left: auto; }
+.rs-seg { flex: 1 1 100%; display: grid; grid-template-columns: repeat(var(--m), minmax(0, 1fr)); gap: 3px; margin: .1rem 0 .15rem; }
+.rs-cell { position: relative; height: .75rem; padding: 0; border: 0; border-radius: var(--r-xs); cursor: pointer;
+  background: linear-gradient(color-mix(in srgb, var(--accent2) 70%, var(--hp-paper)), var(--accent)); box-shadow: 0 0 5px color-mix(in srgb, var(--accent) 35%, transparent); }
+.rs-cell::after { content: ""; position: absolute; inset: -.55rem -1px; }   /* пальцу — место побольше самой полоски */
+button.rs-cell:disabled { cursor: default; }
+.rs-cell.used { background: color-mix(in srgb, var(--muted) 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--muted) 35%, transparent); }
+@media (hover: hover) { button.rs-cell:not(:disabled):hover { filter: brightness(1.15); } }
+.rs-bar { display: block; height: .6rem; border-radius: var(--r-pill); overflow: hidden; background: color-mix(in srgb, var(--muted) 16%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--muted) 30%, transparent); }
+.rs-brow > .rs-bar { flex: 1 1 100%; margin: .1rem 0 .15rem; }
+.rs-bar > i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent2) 75%, var(--hp-paper))); }
+/* плитки: крупное число, под ним точки (до десяти) или полоса */
+.rsv-tile .resources { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(9rem, 100%), 1fr)); gap: .5rem; }
+.rs-tile { position: relative; display: grid; justify-items: center; align-content: start; gap: .25rem; padding: .55rem .5rem .5rem; min-width: 0; text-align: center;
+  font-family: var(--font-ui); background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); }
+.rs-badge { position: absolute; top: .4rem; left: .45rem; color: var(--muted); line-height: 0; }
+.rs-big { line-height: 1; font-variant-numeric: tabular-nums; }
+.rs-big b { font-size: var(--fs-3xl); color: var(--accent2); }
+.rs-big small { margin-left: .15rem; color: var(--muted); font-size: var(--fs-sm); }
+.rs-tile.empty .rs-big b { color: var(--muted); }
+.rs-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; }
+.rs-dots i { width: .45rem; height: .45rem; border-radius: 50%; background: color-mix(in srgb, var(--muted) 28%, transparent); }
+.rs-dots i.on { background: var(--accent2); box-shadow: 0 0 4px color-mix(in srgb, var(--accent2) 55%, transparent); }
+.rs-tile > .rs-bar { width: 100%; height: .4rem; }
+.rs-tn { font-size: var(--fs-sm); font-weight: bold; overflow-wrap: anywhere; }
+.rs-tn .res-help { text-align: center; }
+.rs-tile > small { font-size: var(--fs-2xs); }
+.rs-tbtn { gap: .3rem; margin-top: .15rem; }
+.rs-tile .chip-x { color: var(--muted); margin-left: .1rem; }
+.rs-tile .chip-x:is(:hover, :focus-visible) { color: var(--red); }
+@media (hover: hover) { .rs-tile:not(:hover, :focus-within) .chip-x { opacity: 0; } }
+
+/* ---------- Истощение: шесть ступеней, свеча, треснувший камень (exh_view) ---------- */
+.exv { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin: .75rem 0 .3rem; }
+.exv-text { flex: 1 1 10rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: .15rem; min-width: 0; }
+.exv-head b { color: var(--red); }
+.exv-fx { color: var(--muted); font-size: var(--fs-xs); line-height: 1.35; }
+.exv-fx .cur { color: var(--text); font-weight: bold; }
+.exv-fx i { font-style: normal; }
+.exv-steps { display: flex; align-items: flex-end; gap: 3px; flex: none; }
+.exv-steps i { display: grid; place-items: center; width: 1.1rem; height: calc(1.1rem + var(--i) * .28rem); font-style: normal; font-size: var(--fs-2xs); line-height: 1; color: var(--muted);
+  border: 1px solid color-mix(in srgb, var(--muted) 45%, transparent); border-radius: var(--r-xs) var(--r-xs) 0 0; background: color-mix(in srgb, var(--muted) 8%, transparent); }
+.exv-steps i.on { color: var(--hp-paper); border-color: color-mix(in srgb, var(--red) 60%, var(--hp-ink)); background: color-mix(in srgb, var(--red) 80%, var(--hp-ink)); }
+.exv-steps i.end.on { box-shadow: 0 0 6px color-mix(in srgb, var(--red) 60%, transparent); }
+.exv-steps svg { width: .8rem; height: .75rem; }
+.exv-steps svg .k { fill: currentColor; }
+.exv-steps svg .h { fill: var(--panel); }
+.exv-steps i.on svg .h { fill: color-mix(in srgb, var(--red) 80%, var(--hp-ink)); }
+.exv-candle { width: 1.7rem; height: 3rem; flex: none; overflow: visible; }
+.exv-candle .body { fill: light-dark(color-mix(in srgb, var(--gold) 10%, var(--panel)), color-mix(in srgb, var(--hp-gold) 20%, var(--text))); stroke: color-mix(in srgb, var(--text) 22%, transparent); stroke-width: 1; }
+.exv-candle .drip { fill: none; stroke: light-dark(color-mix(in srgb, var(--gold) 16%, var(--panel)), color-mix(in srgb, var(--hp-gold) 26%, var(--text))); stroke-width: 2.2; stroke-linecap: round; }
+.exv-candle .wick { stroke: var(--hp-ink); stroke-width: 2; stroke-linecap: round; }
+.exv-candle .mk { stroke: color-mix(in srgb, var(--hp-ink) 30%, transparent); stroke-width: 1.2; }
+.exv-candle .dish { fill: color-mix(in srgb, var(--accent) 35%, var(--bg)); stroke: var(--accent); stroke-width: 1.6; stroke-linejoin: round; }
+.exv-candle .glow { fill: var(--hp-gold); opacity: .18; }
+.exv-candle .flame { fill: var(--hp-gold); filter: drop-shadow(0 0 4px var(--hp-gold)); transform-box: fill-box; transform-origin: 50% 100%; animation: insp-flicker 2.6s ease-in-out infinite; }
+.exv-candle .smoke { fill: none; stroke: var(--muted); stroke-opacity: .6; stroke-width: 1.6; stroke-linecap: round; }
+.exv-stone { width: 2.7rem; height: 2.9rem; flex: none; }
+.exv-stone .body { fill: color-mix(in srgb, var(--muted) 35%, var(--panel)); stroke: color-mix(in srgb, var(--muted) 55%, var(--hp-ink)); stroke-width: 3; stroke-linejoin: round; }
+.exv-stone .face { fill: color-mix(in srgb, var(--muted) 16%, var(--panel)); stroke: color-mix(in srgb, var(--hp-paper) 22%, transparent); stroke-width: 2; stroke-linejoin: round; }
+.exv-stone .ck { fill: none; stroke: none; }
+.exv-stone .ck.on { stroke: color-mix(in srgb, var(--red) 75%, var(--hp-ink)); stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
+.exv-stone text { fill: var(--text); font-family: var(--font-ui); font-weight: bold; text-anchor: middle; }
+@media (max-width: 420px) { .cv-ribbon { gap: .3rem; font-size: var(--fs-xs); } .cr-medal { width: 1.7rem; height: 1.7rem; } .cr-tail { padding-right: .7rem; } .exv { gap: .55rem; } .exv-steps i { width: .95rem; height: calc(.95rem + var(--i) * .22rem); } }
+.hero.compact .exv { margin: 0; gap: .5rem; }
+.hero.compact .exv-steps i { width: .9rem; height: calc(.85rem + var(--i) * .2rem); }
+.hero.compact :is(.exv-candle, .exv-stone) { width: 1.5rem; height: 2.2rem; }
+
+/* ---------- Скрытые хиты врага в таблице боя: вуаль, туман, щиток (hp_hidden) ---------- */
+.hpbar.hph-track { background: none; border: 1.5px dashed color-mix(in srgb, var(--mystery) 65%, transparent); box-sizing: border-box; }
+.hph-eye { display: inline-flex; vertical-align: middle; color: var(--mystery); }
+.hph-eye svg { width: 1.2rem; height: 1.2rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.hph-fog { position: relative; display: inline-grid; place-items: center; width: 90px; height: 1.15rem; margin-right: .4em; vertical-align: middle; }
+.hph-fog > i { position: absolute; top: 0; width: 48%; height: 100%; border-radius: 50%; filter: blur(2px);
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--mystery) 55%, transparent), transparent); animation: hph-drift 6s ease-in-out infinite alternate; }
+.hph-fog > i:nth-child(1) { left: 0; }
+.hph-fog > i:nth-child(2) { left: 26%; animation-delay: -2s; }
+.hph-fog > i:nth-child(3) { right: 0; animation-delay: -4s; }
+.hph-fog > b { position: relative; font-family: var(--font-ui); color: var(--text); }
+@keyframes hph-drift { to { transform: translateX(.4rem) scale(1.08, .92); } }
+.hph-shield { display: inline-flex; align-items: center; gap: .3rem; vertical-align: middle; font-family: var(--font-ui); }
+.hph-shield svg { width: 1.25rem; height: 1.45rem; overflow: visible; }
+.hph-shield .b { fill: color-mix(in srgb, var(--mystery) 22%, var(--panel)); stroke: var(--mystery); stroke-width: 1.6; stroke-linejoin: round; }
+.hph-shield .l { fill: none; stroke: color-mix(in srgb, var(--mystery) 45%, transparent); stroke-width: 1; }
+.hph-shield text { fill: var(--text); font-weight: bold; text-anchor: middle; }
+.hph-shield .muted { font-size: var(--fs-xs); }
+
+/* ---------- Инициатива в таблице боя: кость к20, свиток, медальон (ini_art). Текущий ход — залит ---------- */
+.ini-art { display: inline-grid; place-items: center; vertical-align: middle; line-height: 0; }
+.ini-art svg { display: block; overflow: visible; }
+.ini-art text { font-family: var(--font-ui); font-weight: bold; text-anchor: middle; fill: var(--text); }
+.ini-art.cur svg { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--accent) 60%, transparent)); }
+.ini-d20 svg { width: 2.3rem; height: 2.3rem; }
+.ini-d20 .b { fill: color-mix(in srgb, var(--accent) 14%, var(--panel)); stroke: var(--accent); stroke-width: 1.4; stroke-linejoin: round; }
+.ini-d20 .l { fill: none; stroke: color-mix(in srgb, var(--accent) 55%, transparent); stroke-width: .8; stroke-linejoin: round; }
+.ini-d20.cur .b { fill: color-mix(in srgb, var(--accent) 38%, var(--panel)); stroke: var(--accent2); stroke-width: 2; }
+.ini-d20.cur .l { stroke: color-mix(in srgb, var(--accent2) 70%, transparent); }
+.ini-scroll svg { width: 3.2rem; height: 1.75rem; }
+.ini-scroll .b { fill: color-mix(in srgb, var(--hp-gold) 16%, var(--hp-paper)); stroke: color-mix(in srgb, var(--hp-gold) 55%, var(--hp-ink)); stroke-width: 1; }
+.ini-scroll :is(.c, .e) { fill: none; stroke: color-mix(in srgb, var(--hp-gold) 55%, var(--hp-ink)); stroke-width: 1.1; stroke-linecap: round; }
+.ini-scroll text { fill: var(--hp-ink); }
+.ini-scroll.cur .b { fill: color-mix(in srgb, var(--accent) 40%, var(--hp-paper)); }
+.ini-medal svg { width: 2.3rem; height: 2.3rem; }
+.ini-medal .b { fill: color-mix(in srgb, var(--hp-gold) 28%, var(--panel)); stroke: var(--hp-gold); stroke-width: 1.3; }
+.ini-medal .d { fill: var(--hp-gold); }
+.ini-medal .l { fill: var(--panel); stroke: color-mix(in srgb, var(--hp-gold) 55%, transparent); stroke-width: 1; }
+.ini-medal.cur .b { stroke: var(--accent2); stroke-width: 2; }
+.ini-medal.cur .l { fill: color-mix(in srgb, var(--hp-gold) 38%, var(--panel)); }
+
+/* ---------- Кости хитов: больше десяти — один кубик (колба) и «−» / «+» ---------- */
+.hdk-pack { justify-content: center; margin-top: .3rem; }
+.hdk-pack-ico { display: inline-grid; line-height: 0; }
+.hdk-pack-ico.used .hdk-svg :is(.k-top, .k-left, .k-right) { fill: none; }
+.hdk-pack-ico.used .hdk-svg .k-edge { stroke: color-mix(in srgb, var(--muted) 55%, transparent); stroke-dasharray: 2.5 2; }
+.hdk-pack-ico.used .hdk-svg .f-liq { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cv-thread::after, .cv-sigil .g-spin, .tm-svg .hg-stream, .tm-svg .fl-cloth, .exv-candle .flame, .hph-fog > i { animation: none; }
+  :is(.sv-svg, .hdk-svg, .ds-svg, .rs-coin) { transition: none; }
+}
+:root.fx-reduced .cv-thread::after, :root.fx-reduced :is(.cv-sigil .g-spin, .tm-svg .hg-stream, .tm-svg .fl-cloth, .exv-candle .flame, .hph-fog > i) { animation: none; }
+
+/* ---------- Образцы в «Все настройки оформления» → «Трекер и бой» (без кнопок: внутри плитки-кнопки) ---------- */
+.hv-prev span.pip { display: inline-block; vertical-align: middle; cursor: inherit; }
+.hv-prev span.pip.sv-art, .hv-prev .death-saves span.pip:is(.ds-ico, .ds-seg) { display: inline-grid; }
+.hv-prev :is(.trk-slots, .trk-hd, .death-saves, .trk-conc, .trk-cond, .trk-res) { display: block; padding: 0; border: 0; background: none; margin: 0; }
+.hv-prev .slot-level { display: flex; align-items: center; flex-wrap: wrap; gap: .3rem; }
+.hv-prev .slot-name { margin-right: .3rem; }
+.hv-prev .trk-hd { text-align: center; }
+.hv-prev .trk-conc .trk-line { display: flex; align-items: center; }
+.hv-prev .ds-scale { grid-template-columns: auto auto; grid-template-areas: "art art" "ok bad"; justify-content: center; justify-items: center; gap: .2rem 1.2rem; }
+.hv-prev .ds-scale-art { width: 9rem; }
+/* в узкой плитке образца ячейки поменьше, чтобы «3 / 4» оставалось в строке */
+.hv-prev .slot-level { flex-wrap: nowrap; gap: .2rem; }
+.hv-prev .slv-crystal .sv-svg { width: 1.15rem; height: 1.55rem; }
+.hv-prev .slv-seal .sv-svg { width: 1.45rem; height: 1.45rem; }
+.hv-prev .slv-rune .sv-svg { width: 1.3rem; height: 1.55rem; }
+.hv-prev .ds-ring-box { width: 5.2rem; height: 5.2rem; }
+.hv-prev .combat-table { display: table; width: 100%; border-collapse: collapse; font-family: var(--font-ui); }
+.hv-prev .combat-table > tbody { display: table-row-group; }
+.hv-prev .combat-table tr { display: table-row; padding: 0; border: 0; }   /* образец (.tm-demo) — обычная таблица и на телефоне */
+.hv-prev .combat-table td { display: table-cell; }
+.hv-prev .pip-count { white-space: nowrap; }
+.hv-prev .combat-table td { padding: .3em .4em; }
+.hv-prev .combat-table tr.current { background: var(--accent-strong); }
+.hv-prev .cond-seals { gap: .5rem .8rem; }
+.hv-prev .cond-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.hv-prev .res-row { border-bottom: 0; }
+.hv-cbrow { display: flex; align-items: center; justify-content: space-between; gap: .6rem; font-family: var(--font-ui); }
+.hv-cbrow .cb-hp { white-space: nowrap; }
+.hv-inis { display: flex; align-items: flex-start; gap: 1rem; }
+.hv-inis > span { display: grid; justify-items: center; gap: .15rem; font-family: var(--font-ui); }
+.hv-inis small { font-size: var(--fs-2xs); color: var(--muted); }

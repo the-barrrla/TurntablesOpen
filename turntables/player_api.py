@@ -1,0 +1,194 @@
+"""Native player screens. Shared game handlers remain the source of rules and permissions."""
+import json
+import re
+from types import SimpleNamespace
+from flask import Blueprint, abort, request, session, make_response
+from werkzeug.exceptions import HTTPException
+
+
+def register(app, core):
+    A = SimpleNamespace(**core)
+    bp = Blueprint('native_player', __name__, url_prefix='/api/player')
+
+    @bp.before_request
+    def require_player():
+        if not A.player_api_user():
+            return {'error': 'Войдите как игрок.'}, 401
+
+    @bp.errorhandler(HTTPException)
+    def error(exc):
+        return {'error': exc.description}, exc.code
+
+    def campaign(cid, member=False):
+        c = A.get_campaign(cid)
+        if member and not A.can_see_campaign(cid):
+            abort(403)
+        return c
+
+    def native(value):
+        if isinstance(value, dict):
+            return {k: native(v) for k, v in value.items()}
+        if isinstance(value, (list, tuple, set)):
+            return [native(v) for v in value]
+        return value
+
+    @bp.get('/characters/<int:chid>')
+    def character(chid):
+        ch = A.get_character(chid)
+        campaign(ch['campaign_id'])
+        if not A.sees_all(ch):
+            abort(403)
+        inv = A.inventory_view(ch, A.can_edit(ch))
+        inv['effective_ac'] = A.character_ac(ch)['value']
+        return native({'id': chid, 'name': ch['name'], 'data': ch['data'], 'calc': ch['calc'],
+                'inventory': inv, 'checks': A.check_payload(ch), 'passport': A.class_passport(ch),
+                'editable': A.can_edit(ch), 'can_act': A.can_act_char(ch)})
+
+    @bp.get('/characters/<int:chid>/actions')
+    def actions(chid):
+        ch = A.get_character(chid)
+        c = campaign(ch['campaign_id'])
+        if not A.can_act_char(ch, c):
+            abort(403)
+        options = A.actor_options(f'pc:{chid}', c['id'])
+        options.pop('ch', None)
+        return native({'options': options, 'targets': A.action_participants(c),
+                       'conditions': A.dnd_data.CONDITIONS, 'effects': A.EFFECTS})
+
+    def track(chid):
+        allowed = {'conc_start', 'conc_end', 'conc_ok', 'conc_fail', 'death_roll', 'exhaustion',
+                   'cond_remove', 'pact', 'res_add', 'res_presets', 'res_remove', 'ac_add', 'ac_remove'}
+        op = request.form.get('op')
+        if op not in allowed:
+            abort(400, 'Неизвестное действие.')
+        if op == 'death_roll':
+            roll = request.form.get('roll', type=int)
+            if roll is None or not 1 <= roll <= 20:
+                abort(400, 'Введите число от 1 до 20.')
+        return A.character_track(chid)
+
+    @bp.get('/campaigns/<int:cid>/combat')
+    def combat(cid):
+        campaign(cid)
+        state = A.combat_state(cid)
+        if not state:
+            return {'combat': None}
+        entries = []
+        for row in state['entries']:
+            # combat_state also holds GM-only values for HTML templates. Never serialize it wholesale.
+            item = {k: row.get(k) for k in ('id', 'name', 'kind', 'initiative', 'mine', 'char_id',
+                    'can_act', 'can_ini', 'econ', 'ini_bonus')}
+            if not row.get('mine'):
+                item.pop('ini_bonus', None)
+            if row['hp_visible']:
+                item.update({k: row.get(k) for k in ('hp', 'hp_max', 'temp', 'death')})
+            if row['details_visible']:
+                item.update({k: row.get(k) for k in ('conds', 'conc', 'exhaustion')})
+            entries.append(item)
+        return {'combat': {'entries': entries, 'round': state['round'], 'turn': state['turn'],
+                           'timer': state['timer'], 'game_time': state['game_time']}}
+
+    @bp.get('/campaigns/<int:cid>/journal')
+    def journal(cid):
+        campaign(cid, True)
+        return {'threads': [{k: v for k, v in t.items() if k != 'html'} for t in A.journal_data(cid)],
+                'kinds': A.JOURNAL_KINDS, 'statuses': A.JOURNAL_STATUSES, 'note_kinds': A.JOURNAL_NOTE_KINDS}
+
+    @bp.get('/campaigns/<int:cid>/loot')
+    def loot(cid):
+        c = campaign(cid, True)
+        return {'items': A.loot_items(cid), 'coins': A.loot_coins(cid), 'deal': A.deal_payload(cid),
+                'can_take': A.can_take_loot(c), 'coin_names': A.COINS}
+
+    @bp.get('/campaigns/<int:cid>/handouts')
+    def handouts(cid):
+        campaign(cid)
+        return {'items': [{k: v for k, v in h.items() if k != 'row'}
+                          for h in A.handout_items(cid, A.current_user()['id'], False)]}
+
+    @bp.get('/messages')
+    def messages():
+        rows = A.get_db().execute("SELECT m.*, t.read_at FROM gm_messages m JOIN gm_message_to t ON t.message_id=m.id "
+                                  "WHERE t.user_id=? AND (m.vanish=0 OR t.read_at='') ORDER BY m.id DESC",
+                                  (A.current_user()['id'],))
+        return {'messages': [A.message_view(m, {'read_at': m['read_at']}) for m in rows
+                             if A.sandbox_visible(A.get_campaign(m['campaign_id']))]}
+
+    @bp.get('/rests/<int:rid>/<int:chid>')
+    def rest(rid, chid):
+        r, entry, ch = A.rest_entry(rid, chid)
+        die, con, left, durable = A.hit_dice_info(ch, A.load_char_state(chid))
+        return {'name': ch['name'], 'status': r['status'], 'done': bool(entry['done']),
+                'dice': json.loads(entry['dice'] or '[]'), 'die': die, 'con': con, 'left': left, 'durable': durable}
+
+    @bp.get('/live')
+    def live():
+        return A.live()
+
+    @bp.route('/chat', methods=['GET', 'POST'])
+    def chat():
+        return A.chat_api()
+
+    @bp.get('/wiki')
+    def wiki():
+        needle = request.args.get('q', '').casefold().strip()
+        articles = A.get_db().execute('SELECT title, category FROM articles WHERE is_secret=0 ORDER BY title').fetchall()
+        return {'articles': [{'title': a['title'], 'category': a['category']} for a in articles
+                             if not needle or needle in a['title'].casefold()][:200]}
+
+    @bp.get('/wiki/<path:title>')
+    def article(title):
+        a = A.get_article(title)
+        if a is None:
+            abort(404)
+        return {'title': a['title'], 'html': str(A.render_content(A.player_text(a['content'])))}
+
+    # Exact allowlist: never dispatch arbitrary URLs or admin handlers from a mobile command.
+    commands = [
+        (r'/chat/api', A.chat_api),
+        (r'/character/(\d+)/track', track),
+        (r'/campaign/(\d+)/action', A.action),
+        (r'/character/(\d+)/check', A.character_check),
+        (r'/character/(\d+)/items', A.item_add),
+        (r'/character/(\d+)/coins', A.coins_edit),
+        (r'/item/(\d+)', A.item_edit),
+        (r'/item/(\d+)/deposit', A.item_deposit),
+        (r'/campaign/(\d+)/journal/new', A.journal_new),
+        (r'/journal/(\d+)', A.journal_thread),
+        (r'/journal/(\d+)/note', A.journal_note_new),
+        (r'/journal/note/(\d+)', A.journal_note),
+        (r'/campaign/(\d+)/combat/initiative', A.combat_initiative),
+        (r'/campaign/(\d+)/combat/econ', A.combat_econ),
+        (r'/campaign/(\d+)/combat/prompt', A.combat_prompt),
+        (r'/roll/(\d+)/(\d+)', A.roll_answer),
+        (r'/message/(\d+)/read', A.message_read),
+        (r'/handout/(\d+)/view', A.handout_view),
+        (r'/handout/view/(\d+)/end', A.handout_view_end),
+        (r'/rest/(\d+)/(\d+)', A.rest_dice),
+        (r'/campaign/(\d+)/loot', A.loot_action),
+        (r'/campaign/(\d+)/loot/deal', A.loot_deal_action),
+        (r'/toast/(\d+)/dismiss', A.toast_dismiss),
+    ]
+
+    @bp.post('/command')
+    def command():
+        target = request.form.get('target', '')
+        for pattern, handler in commands:
+            match = re.fullmatch(pattern, target)
+            if match:
+                session.pop('_flashes', None)
+                response = make_response(handler(*(int(x) for x in match.groups())))
+                flashes = session.pop('_flashes', [])
+                errors = [text for category, text in flashes if category == 'error']
+                if errors:
+                    return {'error': '\n'.join(errors)}, 400
+                if response.is_json:
+                    return response
+                if 300 <= response.status_code < 400:
+                    return {'ok': True, 'messages': [text for _, text in flashes]}
+                if response.status_code >= 400:
+                    return {'error': 'Действие отклонено.'}, response.status_code
+                return {'ok': True}
+        abort(404)
+
+    app.register_blueprint(bp)

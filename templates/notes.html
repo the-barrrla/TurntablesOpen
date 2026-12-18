@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Заметки игроков' if is_admin else 'Мои заметки' }}{% endblock %}
+{% block content %}
+<h1>{{ icon('u-quill') }} {{ 'Заметки игроков' if is_admin else 'Мои заметки' }} {{ help_q('notes') }}</h1>
+<p class="muted">{% if is_admin %}Личные заметки игроков к НПС, статьям, сессиям, героям, материалам и записям журнала. Игроки знают, что вы их видите.{% else %}Всё, что вы записали для себя к НПС, статьям вики, сессиям, героям, материалам, добыче и журналу. Заметки видите вы и Мастер.{% endif %}</p>
+{% if is_admin and users %}
+<form class="row">
+  <label>Игрок
+    <select name="user" onchange="this.form.submit()">
+      <option value="">все</option>
+      {% for u in users %}<option value="{{ u.id }}" {{ 'selected' if who == u.id }}>{{ u.username }}</option>{% endfor %}
+    </select></label>
+</form>
+{% endif %}
+{% for group, items in groups.items() %}
+<h2>{{ group }}</h2>
+<div class="notes-grid">
+  {% for n in items %}
+  <article class="card note-card">
+    <h3><a href="{{ n.url }}">{{ n.title }}</a></h3>
+    <p class="pre">{{ n.text }}</p>
+    <p class="muted small">{% if is_admin %}<b>{{ n.username }}</b> · {% endif %}{{ when(n.updated_at) }}</p>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<p class="empty-state">{{ icon('u-quill') }} <span>{{ 'Игроки пока ничего не записали.' if is_admin else 'Заметок пока нет. Откройте НПС, статью вики, лист героя или сессию на главной: внизу есть блок «Мои заметки».' }}</span></p>
+{% endfor %}
+{% endblock %}

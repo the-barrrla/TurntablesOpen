@@ -1,0 +1,16 @@
+{# Кнопка «Очистить лог» с выбором: сохранить и очистить / просто очистить. Нужны c и log_next. #}
+{% if not log_clear_no_button %}<button type="button" class="btn btn-small btn-ghost btn-danger-ghost" data-dialog="log-clear-dlg">{{ icon('u-blocked') }} Очистить лог</button>{% endif %}
+<dialog class="modal" id="log-clear-dlg" aria-labelledby="log-clear-dlg-t">
+  <form method="post" action="{{ url_for('log_clear', cid=c.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="next" value="{{ log_next }}">
+    <h2 id="log-clear-dlg-t">Очистить лог?</h2>
+    <p>Все строки лога кампании «{{ campaign_title(c) }}» будут удалены, отменить их действия будет уже нельзя.</p>
+    <p class="muted small">При «Сохранить и очистить» копия попадёт в «Сохранённые логи» на странице лога (в названии будут дата, время и сессии). Её можно скачать в .txt.</p>
+    <div class="row">
+      <button class="btn" name="mode" value="save">{{ icon('u-download') }} Сохранить и очистить</button>
+      <button class="btn btn-danger" name="mode" value="plain" data-hold title="Удерживайте кнопку: строки и возможность отмены пропадут навсегда."><span class="hold-label">Просто очистить</span></button>
+      <button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button>
+    </div>
+  </form>
+</dialog>

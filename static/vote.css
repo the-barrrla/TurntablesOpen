@@ -1,0 +1,76 @@
+/* Голосование отряда (static/vote.js, turntables/party_vote.py): окно у игрока и Мастера, значок в шапке, столбики на ТВ.
+   Все цвета — из темы стиля. Столбики растут плавно; при «уменьшить движение» — меняют размер сразу. */
+.vote-win { text-align: left; }
+.vote-eyebrow { display: flex; align-items: center; gap: .4em; margin: 0 0 .3em; font: 600 var(--fs-xs) var(--font-ui); letter-spacing: .06em; text-transform: uppercase; color: var(--accent-text); }
+.vote-win h2 { margin: 0 0 .25em; overflow-wrap: anywhere; }
+.vote-sub { margin: 0 0 .8em; color: var(--muted); font-size: var(--fs-sm); }
+.vote-sub.vote-verdict { color: var(--text); font-weight: 600; font-size: var(--fs-base); }
+.vote-opts { list-style: none; margin: 0; padding: 0; display: grid; gap: .5em; }
+.vote-opt { position: relative; isolation: isolate; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .1em .8em;
+  width: 100%; min-height: var(--touch, 44px); margin: 0; padding: .55em .8em; text-align: left; font: inherit; color: var(--text);
+  border: var(--border-w) solid var(--border); border-radius: var(--r-md); background: var(--bg2); }
+button.vote-opt { cursor: pointer; }
+@media (hover: hover) { button.vote-opt:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); } }
+button.vote-opt:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.vote-bar { position: absolute; z-index: -1; inset: 0 auto 0 0; width: calc(var(--p, 0) * 1%); background: var(--accent-soft); transition: width .5s cubic-bezier(.23, 1, .32, 1); }
+.vote-t { overflow-wrap: anywhere; font-weight: 600; }
+.vote-n { grid-column: 2; grid-row: 1 / span 3; align-self: center; min-width: 1.4em; text-align: right; font: 700 var(--fs-xl)/1 var(--font-ui); font-variant-numeric: tabular-nums; }
+.vote-mine, .vote-who { grid-column: 1; font-size: var(--fs-xs); color: var(--muted); overflow-wrap: anywhere; }
+.vote-mine { color: var(--accent-text); font-weight: 600; }
+.vote-opt.mine { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.vote-opt.win { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
+.vote-opt.win .vote-bar { background: color-mix(in srgb, var(--gold) 28%, transparent); }
+.vote-opt.lose { opacity: .6; }
+.vote-count { margin: .8em 0 0; font-size: var(--fs-sm); color: var(--muted); }
+.vote-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5em; margin-top: .9em; }
+.vote-err { margin: .5em 0 0; min-height: 1.2em; font-size: var(--fs-sm); color: var(--red); }
+.vote-err:empty { display: none; }
+
+/* значок в шапке: голосование идёт, окно свёрнуто или ждёт своей очереди */
+.vote-pill { display: inline-flex; align-items: center; gap: .35em; min-height: 2.2em; padding: 0 .8em; margin: 0 .4em; border: var(--border-w) solid var(--border);
+  border-radius: var(--r-pill); background: var(--bg2); color: var(--text); font: 600 var(--fs-sm) var(--font-ui); font-variant-numeric: tabular-nums; cursor: pointer; white-space: nowrap; }
+.vote-pill.need { border-color: color-mix(in srgb, var(--accent) 50%, var(--border)); background: var(--accent-soft); }
+.vote-pill[hidden] { display: none; }
+@media (pointer: coarse) { .vote-pill { min-height: var(--touch); } }
+@media (max-width: 520px) { .vote-pill { margin: 0 .2em; padding: 0 .6em; } .vote-pill-w { display: none; } }   /* в узкой шапке — только значок и счёт */
+
+/* Мастер: форма нового голосования */
+.vote-form { display: grid; gap: .6em; }
+.vote-form h2 { display: flex; align-items: center; gap: .4em; margin: 0; }
+.vote-form p { margin: 0; }
+.vote-form label { display: grid; gap: .25em; margin: 0; }
+.vote-form label.check { display: flex; align-items: center; gap: .5em; }
+.vote-form input:not([type=checkbox]) { width: 100%; margin: 0; }
+.vote-new-opts { display: grid; gap: .5em; }
+.vote-new-in { display: flex; align-items: center; gap: .3em; }
+.vote-new-in .linkbtn { flex: none; min-width: var(--touch, 44px); min-height: var(--touch, 44px); font-size: var(--fs-xl); }
+.vote-form [data-vote-add] { justify-self: start; }
+.vote-form [data-vote-add][hidden] { display: none; }
+
+/* ---------- ТВ: вопрос и растущие столбики ---------- */
+.vote-tv { position: fixed; inset: 0; z-index: 945;   /* над заставкой простоя (900), под перерывом и сценами (950) */ display: grid; place-items: center; overflow: hidden; color: var(--text);
+  background: radial-gradient(ellipse at 50% 100%, color-mix(in srgb, var(--accent) 20%, var(--bg)) 0%, var(--bg) 65%); }
+.vote-tv[hidden] { display: none; }
+.vote-tv-box { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; justify-items: center; gap: 1.2vh; width: min(94vw, 180vh); height: 92vh; text-align: center; }
+.vote-tv-eyebrow { display: flex; align-items: center; gap: .4em; margin: 0; font: 600 clamp(1rem, 2vw, 2rem) var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--accent-text); }
+.vote-tv-q { margin: 0; font-size: clamp(2rem, 5.2vw, 5rem); line-height: 1.1; overflow-wrap: break-word; text-wrap: balance; }
+.vote-tv-q.long { font-size: clamp(1.5rem, 3.4vw, 3.3rem); }
+/* одна сетка на все варианты: ряд столбиков (общая линия пола) и ряд подписей — столбики не скачут от длины подписи */
+.vote-tv-cols { width: 100%; min-height: 0; display: grid; grid-template-columns: repeat(var(--k, 2), minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr) auto; gap: 1vh 2.5vw; }
+.vote-col { min-width: 0; transition: opacity .5s ease; }
+.vote-col-track { --vn: clamp(1.8rem, 4.4vw, 4.4rem);   /* размер числа над столбиком: под него оставлено место */ display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-height: 0; }
+.vote-col-label { display: grid; align-content: start; gap: .4vh; }
+.vote-col-n { flex: none; font: 700 var(--vn)/1.2 var(--font-ui); font-variant-numeric: tabular-nums; }
+.vote-col-bar { flex: none; display: block; width: min(100%, 22vh); height: calc((100% - var(--vn) * 1.2) * var(--p, 0) / 100); min-height: .8vh; border-radius: var(--r-md) var(--r-md) 0 0;
+  background: linear-gradient(to top, color-mix(in srgb, var(--accent) 70%, var(--bg)), var(--accent)); transition: height .9s cubic-bezier(.23, 1, .32, 1), background-color .5s ease; }
+.vote-col-t { font-size: clamp(1rem, calc(9.6vw / var(--k, 2)), 2.4rem); font-weight: 600; line-height: 1.15; overflow-wrap: break-word; hyphens: auto; text-wrap: balance; }
+.vote-col-who { min-height: 1.2em; font-size: clamp(.8rem, 1.4vw, 1.4rem); color: var(--muted); overflow-wrap: anywhere; }
+.vote-col-who:empty { display: none; }
+.vote-tv-foot { margin: 0; font: 600 clamp(1.1rem, 2.4vw, 2.4rem) var(--font-ui); color: var(--muted); font-variant-numeric: tabular-nums; }
+.vote-tv.closed .vote-tv-foot { color: var(--text); font-size: clamp(1.4rem, 3.2vw, 3.2rem); }
+.vote-col.win .vote-col-bar { background: linear-gradient(to top, color-mix(in srgb, var(--gold) 65%, var(--bg)), var(--gold)); box-shadow: 0 0 4vh color-mix(in srgb, var(--gold) 45%, transparent); }
+.vote-col.win .vote-col-t, .vote-col.win .vote-col-n { color: var(--gold); }
+.vote-col.lose { opacity: .45; }
+
+@media (prefers-reduced-motion: reduce) { .vote-bar, .vote-col-bar, .vote-col { transition: none; } }
+.fx-reduced .vote-bar, .fx-reduced .vote-col-bar, .fx-reduced .vote-col { transition: none; }

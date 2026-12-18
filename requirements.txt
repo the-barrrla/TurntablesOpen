@@ -1,0 +1,4 @@
+Flask>=3.0
+Markdown>=3.5
+Pillow>=10.0
+cryptography>=42   # только для HTTPS (DND_HTTPS=1)

@@ -1,0 +1,441 @@
+"""Правила боя 5e (Книга игрока 2014) для окон бросков.
+
+Кости всегда настоящие: игрок вписывает выпавшее, здесь — только сложение, сравнение и последствия.
+Модуль не знает о базе и Flask: на вход — числа, состояния и метки трекера, на выход — словари для окон и лога.
+
+- атака: бонус и урон из строки атаки, причины преимущества и помехи (у каждой — галочка), итог броска против КД,
+  критическое попадание (20, расширенный диапазон «Чемпиона», автоматический крит по парализованному в 5 фт.);
+- урон: удвоение костей при крите, урон из нескольких видов, сопротивления, уязвимости и иммунитеты цели.
+"""
+import re
+
+from turntables import fx_hits
+
+DTYPE_RU = {"slash": "рубящий", "pierce": "колющий", "bludg": "дробящий", "fire": "огонь", "cold": "холод",
+            "lightning": "электричество", "thunder": "звук", "acid": "кислота", "poison": "яд", "necrotic": "некротический",
+            "radiant": "излучение", "force": "силовое поле", "psychic": "психический"}
+DTYPE_IN = {"slash": "рубящего", "pierce": "колющего", "bludg": "дробящего", "fire": "огнём", "cold": "холодом",
+            "lightning": "электричеством", "thunder": "звуком", "acid": "кислотой", "poison": "ядом",
+            "necrotic": "некротической энергией", "radiant": "излучением", "force": "силовым полем", "psychic": "психической энергией"}
+PHYS = {"slash", "pierce", "bludg"}
+INCAP_AUTO_CRIT = ("paralyzed", "unconscious")
+
+
+def to_int(v, default=None):
+    """«+7», «−2», «7» → 7, -2, 7."""
+    try:
+        return int(str(v).strip().replace("−", "-").replace("+", ""))
+    except (TypeError, ValueError):
+        return default
+
+
+def fmt(n):
+    return f"+{n}" if n >= 0 else f"−{abs(n)}"
+
+
+def types_all(text):
+    """Все виды урона в тексте по порядку: «огонь, яд; дробящий» → ['fire', 'poison', 'bludg']."""
+    out = []
+    for part in re.split(r"[,;/+&]|\s+и\s+|\s+плюс\s+", (text or "").lower()):
+        for stem, tid in fx_hits.DTYPE_STEMS:
+            if stem in part and not (tid == "force" and "сила" in part and "силов" not in part):
+                if tid not in out:
+                    out.append(tid)
+                break
+    return out
+
+
+def dtype_id(text):
+    t = types_all(text)
+    return t[0] if t else ""
+
+
+# --------------------------------------------------------------------------
+# Строка атаки: бонус, урон, рукопашная или дальнобойная
+# --------------------------------------------------------------------------
+DICE_RX = re.compile(r"(\d*)\s*[кdК]\s*(\d+)")
+
+
+def parse_monster_attack(line):
+    """«Рукопашная атака оружием: +4 к попаданию, досягаемость 5 фт. … Попадание: 5 (1к6 + 2) рубящего урона.»
+    → {"bonus": 4, "melee": True, "ranged": False, "reach": 5, "dmg": "1к6+2", "dtype": "рубящий", "extra": [...]} или None."""
+    line = line or ""
+    m = re.search(r"([+−-]\s?\d+)\s*к попаданию", line)
+    if not m:
+        return None
+    head = line.lower()[:m.start()]
+    melee, ranged = "рукопашн" in head, "дальнобойн" in head
+    reach = re.search(r"досягаемость\s*(\d+)", line.lower())
+    out = {"bonus": to_int(m.group(1).replace(" ", ""), 0), "melee": melee or not ranged, "ranged": ranged,
+           "both": melee and ranged, "reach": int(reach.group(1)) if reach else 5, "dmg": "", "dtype": "", "extra": []}
+    hit = line.split("Попадание:", 1)[1] if "Попадание:" in line else line
+    prev = 0
+    for i, mm in enumerate(re.finditer(r"\d+\s*\((\d+к\d+(?:\s*[+−-]\s*\d+)?)\)", hit)):
+        pre = " ".join(hit[prev:mm.start()].split()[-3:])
+        post = re.split(r"плюс|,|\.|;", hit[mm.end():], maxsplit=1)[0]
+        prev = mm.end()
+        t = dtype_id(pre) if re.search(r"урон\w*(\s+[а-яё]+)?$", pre.lower()) and not pre.lower().endswith("плюс") else ""
+        t = t or dtype_id(post) or dtype_id(pre)
+        dice = mm.group(1).replace(" ", "").replace("−", "-")
+        if i == 0:
+            out["dmg"], out["dtype"] = dice, DTYPE_RU.get(t, "")
+        else:
+            out["extra"].append({"dice": dice, "dtype": DTYPE_RU.get(t, "")})
+    if not out["dmg"]:
+        flat = re.search(r"Попадание:\s*(\d+)\s+([а-яё]+)", line)
+        if flat:
+            out["dmg"], out["dtype"] = flat.group(1), DTYPE_RU.get(dtype_id(flat.group(2)), "")
+    return out
+
+
+def crit_dice(expr):
+    """Крит: удвоить кости, модификатор не трогать. «1к8+4» → «2к8+4», «2к6 + 1к8 + 3» → «4к6 + 2к8 + 3»."""
+    return DICE_RX.sub(lambda m: f"{2 * int(m.group(1) or 1)}к{m.group(2)}", expr or "")
+
+
+def dice_max(expr):
+    """Наибольшее значение выражения костей (для подсказок): «2к6+3» → 15."""
+    total = sum(int(n or 1) * int(s) for n, s in DICE_RX.findall(expr or ""))
+    rest = DICE_RX.sub("", expr or "")
+    total += sum(to_int(x, 0) for x in re.findall(r"[+−-]\s*\d+", rest))
+    return total
+
+
+# --------------------------------------------------------------------------
+# Причины преимущества и помехи
+# --------------------------------------------------------------------------
+def R(rid, side, text, on=True, src=""):
+    return {"id": rid, "side": side, "text": text, "on": bool(on), "src": src}
+
+
+def attack_reasons(att_conds, att_exh, tgt_conds, melee, ranged, marks_att=(), marks_tgt=(), target_key="", field=None,
+                   toggles=None, surprised_target=False, assassin=False):
+    """Причины ▲ и ▼ атаки. att_conds / tgt_conds — множества ключей состояний; marks_* — метки трекера (см. marks);
+    field — подсказки поля {"ft", "hints": [{k, sign, text, ranged?, melee?}]} или None; toggles — переключатели атакующего."""
+    out = []
+    a, t = set(att_conds or ()), set(tgt_conds or ())
+    if "blinded" in a:
+        out.append(R("a-blinded", "dis", "вы ослеплены"))
+    if "invisible" in a:
+        out.append(R("a-invisible", "adv", "вы невидимы"))
+    if "poisoned" in a:
+        out.append(R("a-poisoned", "dis", "вы отравлены"))
+    if "prone" in a:
+        out.append(R("a-prone", "dis", "вы лежите ничком"))
+    if "restrained" in a:
+        out.append(R("a-restrained", "dis", "вы опутаны"))
+    if "frightened" in a:
+        out.append(R("a-frightened", "dis", "вы испуганы (пока источник страха виден)"))
+    if att_exh and att_exh >= 3:
+        out.append(R("a-exh", "dis", f"истощение {att_exh}"))
+    if "blinded" in t:
+        out.append(R("t-blinded", "adv", "цель ослеплена"))
+    if "invisible" in t:
+        out.append(R("t-invisible", "dis", "цель невидима"))
+    if "restrained" in t:
+        out.append(R("t-restrained", "adv", "цель опутана"))
+    for k, word in (("paralyzed", "парализована"), ("stunned", "ошеломлена"), ("unconscious", "без сознания"), ("petrified", "окаменела")):
+        if k in t:
+            out.append(R(f"t-{k}", "adv", f"цель {word}"))
+    ft = (field or {}).get("ft")
+    if "prone" in t:
+        near = ft <= 5 if ft is not None else melee and not ranged
+        out.append(R("t-prone", "adv" if near else "dis",
+                     "цель сбита с ног: " + ("рукопашная в 5 фт." if near else "дальше 5 фт.")))
+    if surprised_target and assassin:
+        out.append(R("assassinate", "adv", "Убийство: цель застигнута врасплох и ещё не ходила"))
+    for m in marks_tgt or ():
+        if m.get("k") == "dodge":
+            out.append(R("t-dodge", "dis", f"цель уклоняется ({m.get('t') or 'Уклонение'})"))
+        elif m.get("k") == "reckless":
+            out.append(R("t-reckless", "adv", "цель атакует безрассудно — атаки по ней с преимуществом"))
+    for m in marks_att or ():
+        if m.get("k") == "help" and (not m.get("vs") or m.get("vs") == target_key):
+            out.append(R(f"help-{m.get('id')}", "adv", f"Помощь от {m.get('src_name') or 'союзника'}", src=m.get("id", "")))
+    tg = toggles or {}
+    if tg.get("reckless") and melee and not ranged:
+        out.append(R("reckless", "adv", "Безрассудная атака"))
+    for h in (field or {}).get("hints") or []:
+        if h.get("ranged") and not ranged:
+            continue
+        if h.get("melee") and not melee:
+            continue
+        if h.get("k") == "prone":
+            continue                          # уже учтено выше по расстоянию
+        out.append(R(f"f-{h.get('k')}", h.get("sign", "dis"), "поле: " + h.get("text", "")))
+    if ranged:
+        if not any(r["id"] == "f-close" for r in out):
+            out.append(R("close", "dis", "враг в 5 фт. от вас (дальнобойная атака)", on=False))
+        out.append(R("long", "dis", "дальняя дистанция", on=False))
+    return out
+
+
+def mode_of(reasons, on_ids=None):
+    """('adv' | 'dis' | 'normal', текст) по включённым причинам; ▲ и ▼ вместе — обычный бросок."""
+    on = [r for r in reasons if (r["on"] if on_ids is None else r["id"] in on_ids)]
+    adv, dis = any(r["side"] == "adv" for r in on), any(r["side"] == "dis" for r in on)
+    if adv and dis:
+        return "normal", "Обычный бросок: есть и преимущество, и помеха"
+    if adv:
+        return "adv", "▲ Преимущество: " + ", ".join(r["text"] for r in on if r["side"] == "adv")
+    if dis:
+        return "dis", "▼ Помеха: " + ", ".join(r["text"] for r in on if r["side"] == "dis")
+    return "normal", ""
+
+
+def auto_crit(tgt_conds, melee, ft=None):
+    """Попадание с 5 фт. по парализованной или бессознательной цели — критическое: (да/нет, пояснение)."""
+    hit = [k for k in INCAP_AUTO_CRIT if k in set(tgt_conds or ())]
+    if not hit or not melee:
+        return False, ""
+    if ft is not None and ft > 5:
+        return False, ""
+    why = "парализована" if hit[0] == "paralyzed" else "без сознания"
+    return True, f"цель {why} и в 5 фт. — попадание становится критическим"
+
+
+def roll_attack(d1, d2, mode, bonus, ac, crit_from=20, auto=False):
+    """Итог броска атаки. d2 нужен при преимуществе и помехе. Натуральная 1 — промах, натуральная 20 (или диапазон
+    крита) — попадание и крит. Возвращает {"d", "total", "hit", "crit", "nat1", "nat20", "dice"}."""
+    d = d1 if mode == "normal" or d2 is None else (max(d1, d2) if mode == "adv" else min(d1, d2))
+    total = d + bonus
+    nat1, nat20 = d == 1, d >= crit_from
+    hit = False if nat1 else (True if nat20 else (ac is None or total >= ac))
+    crit = hit and (nat20 or auto)
+    dice = f"{d1}" if mode == "normal" or d2 is None else f"{d1} и {d2} → {d}"
+    return {"d": d, "total": total, "hit": hit, "crit": crit, "nat1": nat1, "nat20": d == 20 or (nat20 and not nat1), "dice": dice}
+
+
+# --------------------------------------------------------------------------
+# Защиты цели: сопротивления, уязвимости, иммунитеты
+# --------------------------------------------------------------------------
+def parse_defense(lines):
+    """Строки бестиария («огонь, яд; дробящий, колющий, рубящий от немагических атак, кроме нанесённых посеребрённым
+    оружием») → {"all": {виды}, "nonmagic": {физические виды — только от немагических атак}, "except": "silver"|"adamant"|""}."""
+    out = {"all": set(), "nonmagic": set(), "except": ""}
+    if isinstance(lines, str):          # свой враг Мастера: защиты — одной строкой
+        lines = [lines]
+    for line in lines or []:
+        for seg in str(line).split(";"):
+            ids = set(types_all(seg))
+            if "немагическ" in seg:
+                out["nonmagic"] |= ids & PHYS
+                if "посеребр" in seg:
+                    out["except"] = "silver"
+                elif "адамантин" in seg:
+                    out["except"] = "adamant"
+            else:
+                out["all"] |= ids
+    return out
+
+
+def empty_defenses():
+    return {"res": parse_defense([]), "vuln": parse_defense([]), "imm": parse_defense([]), "why": {}}
+
+
+def monster_defenses(mon):
+    d = {"res": parse_defense(mon.get("res")), "vuln": parse_defense(mon.get("vuln")), "imm": parse_defense(mon.get("imm")), "why": {}}
+    return d
+
+
+def pc_defenses(calc, conds=(), marks=(), raging=False):
+    """Сопротивления героя: из расы, умений и выбранных вариантов (calc.fx.resist), «Ярости», окаменения, меток эффектов."""
+    d = empty_defenses()
+    fx = calc.get("fx") or {}
+    for line in fx.get("resist") or []:
+        low = str(line).lower()
+        if "ярост" in low and not raging:
+            continue
+        if any(x in low for x in ("по выбору", "ловушек", "−3", "-3")):
+            continue
+        if "всё, кроме психического" in low or "всему урону, кроме психического" in low:
+            ids = set(DTYPE_RU) - {"psychic"}
+        else:
+            ids = set(types_all(low.split("(")[0]))
+        for i in ids:
+            d["res"]["all"].add(i)
+            d["why"].setdefault(i, line)
+    for line in fx.get("immune") or []:
+        for i in types_all(str(line).split("(")[0]):
+            d["imm"]["all"].add(i)
+            d["why"].setdefault(i, line)
+    if raging:
+        for i in PHYS:
+            d["res"]["all"].add(i)
+            d["why"].setdefault(i, "Ярость")
+    if "petrified" in set(conds or ()):
+        for i in DTYPE_RU:
+            d["res"]["all"].add(i)
+            d["why"].setdefault(i, "окаменение")
+    for m in marks or ():
+        if m.get("k") == "resist" and m.get("dt") in DTYPE_RU:
+            d["res"]["all"].add(m["dt"])
+            d["why"].setdefault(m["dt"], m.get("t") or "эффект")
+    return d
+
+
+def _applies(df, tid, magical, special=""):
+    if tid in df["all"]:
+        return True
+    if tid in df["nonmagic"] and not magical:
+        return not (special and df["except"] == special)
+    return False
+
+
+def apply_damage(parts, defenses, magical=False, special="", halve=False):
+    """parts: [{"n": число, "dt": id вида}] → {"total", "rows": [{"n", "dt", "mod", "out", "text"}], "text"}.
+    Иммунитет → 0, сопротивление → ½ (вниз), уязвимость → ×2; «спасся» (halve) делит вдвое до защит."""
+    rows, total = [], 0
+    for p in parts:
+        n = max(0, int(p.get("n") or 0))
+        if halve:
+            n //= 2
+        tid = p.get("dt") or ""
+        mod, out = "", n
+        if tid and _applies(defenses["imm"], tid, magical, special):
+            mod, out = "иммунитет", 0
+        else:
+            res = tid and _applies(defenses["res"], tid, magical, special)
+            vul = tid and _applies(defenses["vuln"], tid, magical, special)
+            if res and not vul:
+                mod, out = "½", n // 2
+            elif vul and not res:
+                mod, out = "×2", n * 2
+        word = DTYPE_IN.get(tid, "")
+        txt = f"{n}{' ' + word if word else ''}" + (f" {mod} = {out}" if mod else "")
+        rows.append({"n": n, "dt": tid, "mod": mod, "out": out, "text": txt})
+        total += out
+    text = " + ".join(r["text"] for r in rows) + (f" = {total}" if len(rows) > 1 else "")
+    return {"total": total, "rows": rows, "text": text}
+
+
+def hit_mod_of(rows):
+    """Для анимации удара: r — было сопротивление, v — уязвимость, i — всё в иммунитет."""
+    mods = {r["mod"] for r in rows if r["n"]}
+    if mods == {"иммунитет"}:
+        return "i"
+    if "×2" in mods:
+        return "v"
+    if "½" in mods or "иммунитет" in mods:
+        return "r"
+    return ""
+
+
+# --------------------------------------------------------------------------
+# Переключатели атак, «После попадания», несколько атак за действие (1.27, 1.28, 1.17)
+# --------------------------------------------------------------------------
+def chosen(calc, opt_id):
+    return any(opt_id in (ids or []) for ids in (calc.get("chosen") or {}).values())
+
+
+def cls_of(calc):
+    return (calc.get("cls") or {}).get("id"), (calc.get("subclass") or {}).get("id"), calc.get("level", 1)
+
+
+def attacks_per_action(calc):
+    """Сколько атак даёт действие «Атака»: «Дополнительная атака» (воину — до четырёх), «Жаждущий клинок» колдуна."""
+    cid, sid, L = cls_of(calc)
+    n = 1
+    if cid in ("barbarian", "fighter", "monk", "paladin", "ranger") or (cid == "bard" and sid in ("valor", "swords")) or \
+            (cid == "artificer" and sid in ("armorer", "battlesmith")) or (cid == "wizard" and sid == "bladesinging"):
+        start = 6 if cid in ("bard", "wizard") else 5
+        n = 1 + (L >= start) + (cid == "fighter" and L >= 11) + (cid == "fighter" and L >= 20)
+    if cid == "warlock" and chosen(calc, "thirsting_blade"):
+        n = max(n, 2)
+    return n
+
+
+def rage_damage(level):
+    return 2 if level < 9 else 3 if level < 16 else 4
+
+
+def toggles_for(calc, src, state):
+    """Тумблеры над атакой: [{key, name, on, ok, why}] — только те, что есть у героя."""
+    cid, sid, L = cls_of(calc)
+    feats = set(calc.get("feat_ids") or [])
+    on = state or {}
+    out = []
+    if "gwm" in feats:
+        ok = bool(src.get("melee") and src.get("heavy") and src.get("proficient", True))
+        out.append({"key": "gwm", "name": "Мастер большого оружия (−5 / +10)", "on": bool(on.get("gwm")), "ok": ok,
+                    "why": "" if ok else "только рукопашное тяжёлое оружие, которым вы владеете"})
+    if "sharpshooter" in feats:
+        ok = bool(src.get("ranged") and src.get("weapon"))
+        out.append({"key": "ss", "name": "Меткий стрелок (−5 / +10)", "on": bool(on.get("ss")), "ok": ok,
+                    "why": "" if ok else "только дальнобойное оружие"})
+    if cid == "barbarian":
+        out.append({"key": "rage", "name": f"Ярость (+{rage_damage(L)} к урону)", "on": bool(on.get("rage")), "ok": True, "why": ""})
+        if L >= 2:
+            ok = bool(src.get("melee") and src.get("ability", "str") == "str")
+            out.append({"key": "reckless", "name": "Безрассудная атака", "on": bool(on.get("reckless")), "ok": ok,
+                        "why": "" if ok else "только рукопашные атаки Силой"})
+    return out
+
+
+def apply_toggles(src, toggles, calc):
+    """Бонус и урон атаки с включёнными тумблерами: (бонус, добавка к урону, [пояснения])."""
+    bonus, dmg, notes = src.get("bonus", 0), 0, []
+    for t in toggles_for(calc, src, toggles):
+        if not (t["on"] and t["ok"]):
+            continue
+        if t["key"] in ("gwm", "ss"):
+            bonus -= 5
+            dmg += 10
+            notes.append(t["name"].split(" (")[0] + ": −5 к попаданию, +10 к урону")
+        elif t["key"] == "rage" and src.get("melee") and src.get("ability", "str") == "str":
+            dmg += rage_damage(calc.get("level", 1))
+            notes.append(f"Ярость: +{rage_damage(calc.get('level', 1))} к урону")
+    return bonus, dmg, notes
+
+
+def addons_for(calc, src, conc_spell="", slots=(), res=None, target_type="", target_hurt=None, used=()):
+    """«После попадания можно»: [{id, name, dice, dtype, cost, ok, why}]. used — что уже было в этот ход (sneak, colossus)."""
+    cid, sid, L = cls_of(calc)
+    res = res or {}
+    used = set(used or ())
+    out = []
+    finesse_or_ranged = src.get("ranged") or src.get("finesse")
+    if cid == "rogue":
+        ok = bool(src.get("weapon") and finesse_or_ranged) and "sneak" not in used
+        out.append({"id": "sneak", "name": "Скрытая атака", "dice": f"{(L + 1) // 2}к6", "dtype": src.get("dtype", ""), "cost": "раз в ход",
+                    "ok": ok, "why": "уже была в этот ход" if "sneak" in used else "" if ok else "нужно фехтовальное или дальнобойное оружие"})
+    if cid == "paladin" and L >= 2:
+        for lvl in sorted(set(slots)):
+            n = min(5, 1 + lvl) + (1 if target_type in ("undead", "fiend") else 0)
+            out.append({"id": f"smite:{lvl}", "name": f"Божественная кара ({lvl} круг)", "dice": f"{n}к8", "dtype": "излучение",
+                        "cost": f"ячейка {lvl} круга", "ok": bool(src.get("melee") and src.get("weapon")),
+                        "why": "" if src.get("melee") else "только рукопашная атака оружием"})
+        if not slots:
+            out.append({"id": "smite:0", "name": "Божественная кара", "dice": "2к8", "dtype": "излучение", "cost": "ячейка", "ok": False,
+                        "why": "нет свободных ячеек"})
+    if cid == "monk" and L >= 5:
+        ki = res.get("ki", 0)
+        out.append({"id": "stun", "name": "Ошеломляющий удар", "dice": "", "dtype": "", "cost": "1 ци",
+                    "ok": bool(src.get("melee")) and ki > 0, "why": "нет ци" if ki <= 0 else "" if src.get("melee") else "только рукопашная атака"})
+    conc = (conc_spell or "").lower()
+    if conc in ("метка охотника", "hunter's mark"):
+        out.append({"id": "hm", "name": "Метка охотника", "dice": "1к6", "dtype": src.get("dtype", ""), "cost": "по помеченной цели",
+                    "ok": bool(src.get("weapon")), "why": "" if src.get("weapon") else "только атака оружием"})
+    if conc in ("сглаз", "hex"):
+        out.append({"id": "hex", "name": "Сглаз", "dice": "1к6", "dtype": "некротический", "cost": "по проклятой цели", "ok": True, "why": ""})
+    if cid == "ranger" and chosen(calc, "colossus"):
+        ok = src.get("weapon") and "colossus" not in used and target_hurt is not False
+        out.append({"id": "colossus", "name": "Убийца колоссов", "dice": "1к8", "dtype": src.get("dtype", ""), "cost": "раз в ход",
+                    "ok": bool(ok), "why": "уже был в этот ход" if "colossus" in used else "у цели полные хиты" if target_hurt is False else ""})
+    if "superiority" in res:
+        die = "к12" if cid == "fighter" and L >= 18 else "к10" if cid == "fighter" and L >= 10 else "к8"
+        out.append({"id": "maneuver", "name": "Приём мастера боевых искусств", "dice": "1" + die, "dtype": src.get("dtype", ""),
+                    "cost": "кость превосходства", "ok": res["superiority"] > 0 and bool(src.get("weapon")),
+                    "why": "" if res["superiority"] > 0 else "кости превосходства кончились"})
+    return out
+
+
+def add_mod(expr, n):
+    """«1к12+2» и +10 → «1к12+12»; «1к8» и +2 → «1к8+2»."""
+    if not n or not expr:
+        return expr
+    m = re.search(r"([+−-])\s*(\d+)\s*$", expr)
+    if m and DICE_RX.search(expr[:m.start()]):
+        v = (int(m.group(2)) if m.group(1) == "+" else -int(m.group(2))) + n
+        return expr[:m.start()].rstrip() + (fmt(v) if v else "")
+    return expr + fmt(n)

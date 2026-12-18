@@ -1,0 +1,159 @@
+/* Обратная связь интерфейса (static/feedback.js): сообщения, ошибки, связь, «отправляю…», смена иконки у переключателей. */
+/* ---- Уведомления: основа (перенесено из screens.css, шаг 5.2 плана — у тостов один «дом»); ниже — их вид «островом» сверху по центру ---- */
+.toasts { position: fixed; top: calc(max(10px, env(safe-area-inset-top)) + 48px); right: 16px; z-index: 860; width: min(340px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: .5em; pointer-events: none; }
+.toast { pointer-events: auto; display: grid; grid-template-columns: 1fr auto; gap: .2em .6em; align-items: start; background: var(--panel); color: var(--text); border: 1px solid var(--accent); border-left-width: 4px; border-radius: var(--r-md); padding: .6em .7em .6em .8em; box-shadow: var(--elev-3); font-family: var(--font-ui); font-size: var(--fs-md); line-height: 1.35; animation: toast-in .25s ease-out; }
+.toast-text { overflow-wrap: anywhere; }
+.toast-link { grid-column: 1; font-size: var(--fs-sm); }
+.toast-x { grid-column: 2; grid-row: 1; border: 0; background: none; color: var(--muted, inherit); font-size: var(--fs-xl); line-height: 1; padding: 0 .15em; cursor: pointer; }
+@media (hover: hover) { .toast-x:hover { color: var(--accent2); } }
+@keyframes toast-in { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (max-width: 560px) { .toasts { right: 8px; left: 8px; width: auto; } }
+
+/* ---- Значки с «рисующимся» контуром ---- */
+.fb-ic { width: 1.4em; height: 1.4em; flex: none; }
+.fb-ic circle, .fb-ic path { stroke-dasharray: 1; stroke-dashoffset: 1; }
+.fb-check circle { animation: fb-draw .5s ease-out forwards; }
+.fb-check path { animation: fb-draw .35s .35s ease-out forwards; }
+.fb-cross circle { animation: fb-draw .45s ease-out forwards; }
+.fb-cross path { animation: fb-draw .3s .3s ease-out forwards; }
+.fb-tri path:first-child { animation: fb-draw .5s ease-out forwards; }
+.fb-tri path:last-child { animation: fb-draw .3s .4s ease-out forwards; }
+@keyframes fb-draw { to { stroke-dashoffset: 0; } }
+.fb-wifi path { stroke-dasharray: none; stroke-dashoffset: 0; }
+.fb-wifi .fb-slash { stroke-dasharray: 26; animation: fb-slash .6s ease-out both; }
+@keyframes fb-slash { from { stroke-dashoffset: 26; } to { stroke-dashoffset: 0; } }
+
+/* ---- Всплывающие сообщения (Message Drop / Alert Pop) ---- */
+.fb-toasts { position: fixed; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 90; display: grid; gap: .5rem; width: min(30rem, calc(100vw - 20px)); pointer-events: none; }
+.fb-toast { pointer-events: auto; display: flex; align-items: center; gap: .6em; padding: .65em .8em .65em .9em; border-radius: var(--r-lg); border: var(--border-w) solid var(--border);
+  background: var(--panel); color: var(--text); font-family: var(--font-ui); font-size: var(--fs-md); box-shadow: var(--elev-3);
+  animation: fb-drop .45s cubic-bezier(.2, 1.3, .4, 1); }
+.fb-toast .fb-msg { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.fb-toast .fb-x { border: 0; background: transparent; color: var(--muted); font-size: var(--fs-xl); min-width: 2rem; min-height: 2rem; border-radius: var(--r-sm); line-height: 1; cursor: pointer; padding: 0 .2em; }
+.fb-toast.out { animation: fb-lift .3s ease-in forwards; }
+.fb-ok { border-color: var(--green); } .fb-ok .fb-ic { color: var(--green); }
+.fb-error { border-color: var(--red); background: color-mix(in srgb, var(--red) 12%, var(--panel)); animation: fb-drop .45s cubic-bezier(.2, 1.3, .4, 1), fb-shake .5s .3s ease; }
+.fb-error .fb-ic { color: var(--red); }
+.fb-warn.fb-toast { border-color: var(--accent); } .fb-toast .fb-tri { color: var(--accent); }
+@keyframes fb-drop { from { opacity: 0; transform: translateY(-1.6rem) scale(.9); } to { opacity: 1; transform: none; } }
+@keyframes fb-lift { to { opacity: 0; transform: translateY(-1rem) scale(.95); } }
+@keyframes fb-shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-6px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(4px); } }
+
+/* ---- Сообщения сервера (flash) ---- */
+.flash.fb-flash { display: flex; align-items: center; gap: .6em; }
+.fb-flash-ok .fb-ic { color: var(--green); }
+.fb-flash-error .fb-ic { color: var(--red); }
+.fb-flash-ok { animation: fb-drop .45s cubic-bezier(.2, 1.3, .4, 1); }
+.fb-flash-error { position: relative; animation: fb-pop .5s cubic-bezier(.2, 1.4, .4, 1), fb-shake .5s .25s ease; }
+.fb-flash-error::after { content: ""; position: absolute; inset: -2px; border-radius: inherit; border: 2px solid var(--red); pointer-events: none; animation: fb-echo 1s .1s ease-out both; }
+.fb-flash-out { opacity: 0; transform: translateY(-.6rem); transition: opacity .5s, transform .5s; }
+@keyframes fb-pop { from { opacity: 0; transform: scale(.85); } to { opacity: 1; transform: none; } }
+@keyframes fb-echo { from { opacity: .9; transform: scale(1); } to { opacity: 0; transform: scale(1.08, 1.5); } }
+
+/* ---- Ошибка у поля: красное эхо и зигзаг (Red Echo / Zigzag Underline) ---- */
+.fb-bad { border-color: var(--red) !important; animation: fb-echo-box 1.2s ease-out;
+  background-image: repeating-linear-gradient(135deg, var(--red) 0 3px, transparent 3px 6px); background-size: 100% 3px; background-repeat: no-repeat; background-position: left bottom; }
+@keyframes fb-echo-box { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--red) 70%, transparent); } 100% { box-shadow: 0 0 0 .8rem color-mix(in srgb, var(--red) 0%, transparent); } }
+
+/* ---- Баннер потери связи (Offline) ---- */
+.fb-conn { position: fixed; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: .6em;
+  padding: .55em 1em; border-radius: var(--r-pill); font-family: var(--font-ui); font-size: var(--fs-md); box-shadow: var(--elev-3); animation: fb-rise .4s cubic-bezier(.2, 1.3, .4, 1); }
+.fb-conn[hidden] { display: none; }
+.fb-conn.bad { background: color-mix(in srgb, var(--red) 20%, var(--panel)); border: 1px solid var(--red); color: var(--text); }
+.fb-conn.bad .fb-wifi { color: var(--red); animation: fb-blink 1.4s ease-in-out infinite; }
+.fb-conn.good { background: color-mix(in srgb, var(--green) 20%, var(--panel)); border: 1px solid var(--green); color: var(--text); }
+.fb-conn.good .fb-ic { color: var(--green); }
+.fb-conn.out { opacity: 0; transition: opacity .4s; }
+@keyframes fb-rise { from { opacity: 0; transform: translate(-50%, 1.4rem); } to { opacity: 1; transform: translate(-50%, 0); } }
+@keyframes fb-blink { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+
+/* ---- Точки ожидания (Thinking: Bouncing Dots) ---- */
+.fb-dots { display: inline-flex; gap: .18em; align-items: flex-end; height: 1em; margin: 0 .15em; vertical-align: baseline; }
+.fb-dots i { width: .28em; height: .28em; border-radius: 50%; background: currentColor; animation: fb-bounce 1s ease-in-out infinite; }
+.fb-dots i:nth-child(2) { animation-delay: .15s; } .fb-dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes fb-bounce { 0%, 60%, 100% { transform: translateY(0); opacity: .45; } 30% { transform: translateY(-.35em); opacity: 1; } }
+
+/* ---- Кнопка «отправляю…» ---- */
+.fb-sending { position: relative; pointer-events: none; color: transparent !important; }
+.fb-sending::after { content: ""; position: absolute; left: 50%; top: 50%; width: 1.1em; height: 1.1em; margin: -.55em 0 0 -.55em; border: 2px solid var(--fb-ink, currentColor); border-right-color: transparent; border-radius: 50%; animation: fb-spin .7s linear infinite; }
+@keyframes fb-spin { to { transform: rotate(360deg); } }
+
+/* ---- Смена иконки у переключателя (Icon Morph) ---- */
+.switch .slider .sw-morph { position: absolute; top: .18em; left: .18em; width: 1.1em; height: 1.1em; display: grid; place-items: center; pointer-events: none; transition: transform .2s; color: var(--bg); z-index: 1; }
+.switch input:checked + .slider .sw-morph { transform: translateX(1.15em); color: var(--accent); }
+.sw-morph > span { grid-area: 1 / 1; display: grid; place-items: center; transition: opacity .2s, transform .3s cubic-bezier(.3, 1.4, .5, 1); }
+.sw-morph .ic { width: .74em; height: .74em; }
+.sw-morph .b { opacity: 0; transform: rotate(-90deg) scale(.4); }
+.switch input:checked + .slider .sw-morph .a { opacity: 0; transform: rotate(90deg) scale(.4); }
+.switch input:checked + .slider .sw-morph .b { opacity: 1; transform: none; }
+
+/* ---- Страницы ошибок ---- */
+.err-art { display: grid; place-items: center; margin: .6em 0; }
+.err-art .fb-ic { width: 5rem; height: 5rem; color: var(--red); }
+.err-code { font-size: 3.4rem; line-height: 1; position: relative; display: inline-block; }
+.err-code::before, .err-code::after { content: attr(data-t); position: absolute; left: 0; top: 0; width: 100%; overflow: hidden; opacity: .55; }
+.err-code::before { color: var(--red); transform: translateX(-2px); animation: fb-glitch 3s infinite steps(1); clip-path: inset(0 0 55% 0); }
+.err-code::after { color: var(--accent2); transform: translateX(2px); animation: fb-glitch 3s .4s infinite steps(1); clip-path: inset(55% 0 0 0); }
+@keyframes fb-glitch { 0%, 88%, 100% { transform: translateX(0); opacity: 0; } 90% { transform: translateX(-4px); opacity: .7; } 94% { transform: translateX(3px); opacity: .7; } }
+
+/* ---- Уменьшение движения ---- */
+@media (prefers-reduced-motion: reduce) {
+  .fb-ic circle, .fb-ic path { animation: none !important; stroke-dashoffset: 0; }
+  .fb-toast, .fb-toast.out, .fb-flash-ok, .fb-flash-error, .fb-flash-error::after, .fb-bad, .fb-conn, .fb-conn.bad .fb-wifi, .fb-dots i, .fb-sending::after, .err-code::before, .err-code::after { animation: none !important; }
+  .sw-morph > span, .switch .slider .sw-morph { transition: none; }
+}
+.fx-reduced .fb-ic circle, .fx-reduced .fb-ic path { animation: none !important; stroke-dashoffset: 0; }
+.fx-reduced .fb-toast, .fx-reduced .fb-flash-error, .fx-reduced .fb-flash-error::after, .fx-reduced .fb-bad, .fx-reduced .fb-conn, .fx-reduced .err-code::before, .fx-reduced .err-code::after { animation: none !important; }
+
+/* Уведомления сверху по центру: выезжают из-под шапки «островом» (Island Expand), новое — сверху.
+   Общая стопка #toasts: сообщения интерфейса (.fb-toast) и уведомления от других игроков (.toast). */
+.toasts { top: calc(var(--toast-top, 56px) + 8px); left: 50%; right: auto; transform: translateX(-50%); width: min(30rem, calc(100vw - 20px));
+  flex-direction: column; gap: .45rem; }   /* очередь: сверху самое старое (10.1) */
+@media (max-width: 560px) { .toasts { left: 50%; right: auto; width: calc(100vw - 16px); } }
+.toasts > .toast, .toasts > .fb-toast { position: relative; overflow: hidden; border-radius: var(--r-lg); transform-origin: top center;
+  box-shadow: var(--elev-3), 0 0 0 1px color-mix(in srgb, var(--shadow) 25%, transparent); }
+@media (prefers-reduced-motion: no-preference) {
+  .toasts > .toast, .toasts > .fb-toast { animation: fb-island .62s cubic-bezier(.3, 1.35, .5, 1); }
+  .toasts > .fb-error { animation: fb-island .62s cubic-bezier(.3, 1.35, .5, 1), fb-shake .5s .45s ease; }
+  .toasts > .fb-toast.out { animation: fb-island-out .32s cubic-bezier(.5, 0, .75, 0) forwards; }
+  .toasts > .fb-warn .fb-ic, .toasts > .fb-error .fb-ic { animation: fb-pulse 1.8s ease-in-out infinite; }
+}
+@keyframes fb-island { 0% { clip-path: inset(0 calc(50% - 26px) calc(100% - 10px) calc(50% - 26px) round 20px); transform: translateY(-16px); opacity: .4; }
+  55% { clip-path: inset(0 0 0 0 round 14px); } 100% { clip-path: inset(0 0 0 0 round 14px); transform: none; opacity: 1; } }
+@keyframes fb-island-out { to { clip-path: inset(0 calc(50% - 26px) calc(100% - 10px) calc(50% - 26px) round 20px); transform: translateY(-18px); opacity: 0; } }
+@keyframes fb-pulse { 50% { transform: scale(1.12); filter: drop-shadow(0 0 6px currentColor); } }
+.fb-toast .fb-life { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: currentColor; opacity: .55; transform-origin: left; animation-name: fb-life; animation-timing-function: linear; animation-fill-mode: forwards; }
+.fb-ok .fb-life { color: var(--green); }
+/* полоска стоит, пока сообщение ждёт своей очереди или на нём указатель */
+.fb-toast[data-life]:not(.fb-running) .fb-life, .fb-toast.fb-paused .fb-life { animation-play-state: paused; }
+.fb-toast[data-life]:not(.fb-running) { opacity: .88; }
+@keyframes fb-life { to { transform: scaleX(0); } }
+.fx-reduced .toasts > .toast, .fx-reduced .toasts > .fb-toast { animation: none !important; }
+
+.flash-celebrate { border-color: var(--green); color: color-mix(in srgb, var(--green) 50%, var(--text)); }
+.fb-confetti { position: fixed; z-index: 95; width: 8px; height: 12px; border-radius: 2px; pointer-events: none; }
+
+/* фокус и касание у «×» уведомлений; наведение только мышью */
+.fb-toast .fb-x:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: 0; }
+@media (hover: hover) { .fb-toast .fb-x:hover { color: var(--text); background: var(--hover); } }
+@media (pointer: coarse) { .fb-toast .fb-x { min-width: var(--touch); min-height: var(--touch); margin: -.4em -.4em -.4em 0; } }
+
+/* ---- Удалённое рассыпается пылью, в уведомлении «Вернуть» ---- */
+.fb-toast .fb-undo { flex: none; }
+/* стирание слева направо (маска едет вместе с волной крупинок), строка выцветает и уплывает в дымку; потом соседи съезжают на её место */
+.fb-dusting { pointer-events: none; animation: fb-dust-out 1.1s cubic-bezier(.45, 0, .55, 1) forwards;
+  -webkit-mask: linear-gradient(90deg, transparent 40%, #000 60%) 100% 0 / 250% 100% no-repeat; mask: linear-gradient(90deg, transparent 40%, #000 60%) 100% 0 / 250% 100% no-repeat; }
+@keyframes fb-dust-out {
+  0%   { -webkit-mask-position: 100% 0; mask-position: 100% 0; filter: none; transform: none; }
+  12%  { filter: grayscale(.7) brightness(1.15); transform: scale(.99); }
+  100% { -webkit-mask-position: 0 0; mask-position: 0 0; filter: grayscale(1) blur(6px); transform: translateX(22px) scale(.97); opacity: 0; }
+}
+.fb-dust { position: fixed; z-index: 95; width: 4px; height: 4px; border-radius: 2px; pointer-events: none; translate: -50% -50%; }
+/* вернувшаяся строка вспыхивает рамкой акцента, и та тает */
+.fb-undusted { animation: fb-undust-glow 1.8s ease-out; }
+@keyframes fb-undust-glow {
+  0%, 15% { box-shadow: 0 0 0 2px var(--accent), 0 0 22px color-mix(in srgb, var(--accent) 45%, transparent); }
+  100% { box-shadow: 0 0 0 2px transparent, 0 0 22px transparent; }
+}
+@media (prefers-reduced-motion: reduce) { .fb-dusting, .fb-undusted { animation: none; -webkit-mask: none; mask: none; } }
+.fx-reduced .fb-dusting, .fx-reduced .fb-undusted { animation: none; -webkit-mask: none; mask: none; }

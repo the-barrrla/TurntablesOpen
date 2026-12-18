@@ -1,0 +1,52 @@
+{# Форма плейлиста в медиатеке (templates/music.html): p — плейлист из library(), новый — с id None. #}
+{% set music_tracks = lib.tracks|selectattr('kind', 'equalto', 'music')|list %}
+{% set amb_tracks = lib.tracks|selectattr('kind', 'equalto', 'ambient')|list %}
+<form method="post" action="{{ url_for('music_playlist_edit', pid=p.id) if p.id else url_for('music_playlist_edit') }}" class="ml-pl-body" data-ml-plform>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="next" value="{{ url_for('music_page') }}{{ '#pl-' ~ p.id if p.id }}">
+  <label class="ml-l">Название <input name="name" value="{{ p.name }}" maxlength="60" required placeholder="напр. Ночь в порту"></label>
+  <div class="ml-l"><span class="muted small">Значок</span>
+    <div class="ml-icons">{% for i, n in icons %}<label title="{{ n }}"><input type="radio" name="icon" value="{{ i }}"{{ ' checked' if i == p.icon }}><span>{{ icon(i) }}</span></label>{% endfor %}</div>
+  </div>
+  <div class="ml-l"><span class="muted small">Метки: треки с любой из них входят сами</span>
+    <input type="hidden" name="tags_sent" value="1">
+    {% if lib.tags %}<div class="ml-checks">{% for t in lib.tags %}<label><input type="checkbox" name="tags" value="{{ t }}"{{ ' checked' if t in p.tags }}> {{ t }}</label>{% endfor %}</div>{% endif %}
+    <input name="tags" list="ml-tags" placeholder="новая метка" aria-label="Новая метка плейлиста">
+  </div>
+  <div class="ml-l"><span class="muted small">Треки: сначала добавленные вручную (порядок меняют стрелки), за ними пунктиром вошедшие по меткам</span>
+    <input type="hidden" name="tracks" value="{{ p.tracks|tojson }}" data-ml-tracks>
+    <ol class="ml-order" data-ml-order>
+      {% for id in p.tracks if id in by_id %}<li data-id="{{ id }}"><span>{{ by_id[id].name }}</span><button type="button" data-ml-up aria-label="Выше">↑</button><button type="button" data-ml-down aria-label="Ниже">↓</button><button type="button" data-ml-rm aria-label="Убрать">✕</button></li>{% endfor %}
+      {% for id in p.ids if id not in p.tracks %}<li class="auto" title="Вошёл по метке"><span>{{ by_id[id].name }}</span><small>{{ by_id[id].tags|select('in', p.tags)|join(', ') }}</small></li>{% endfor %}
+    </ol>
+    {% if music_tracks %}<div class="ml-drop-row">
+      <select data-ml-add aria-label="Трек, который добавить"><option value="">Добавить трек…</option>
+        {% for t in music_tracks %}<option value="{{ t.id }}">{{ t.name }}{{ ' — ' ~ t.artist if t.artist }}</option>{% endfor %}</select>
+    </div>{% endif %}
+  </div>
+  <div class="row" style="display:flex;flex-wrap:wrap;gap:.8rem;align-items:center">
+    <label class="ml-l" style="flex:1;min-width:11rem"><span>Переход между треками: <output>{{ p.xfade|round(1) }}</output> с</span>
+      <input type="range" name="xfade" min="0" max="12" step="0.5" value="{{ p.xfade }}" oninput="this.parentNode.querySelector('output').value = this.value"></label>
+    <label class="ml-l">Повтор <select name="repeat">
+      {% for k, n in (('all', 'плейлиста по кругу'), ('one', 'одного трека'), ('none', 'без повтора')) %}<option value="{{ k }}"{{ ' selected' if p.repeat == k }}>{{ n }}</option>{% endfor %}</select></label>
+    <input type="hidden" name="shuffle_sent" value="1">
+    <label class="switch sw-line"><input type="checkbox" name="shuffle" value="1"{{ ' checked' if p.shuffle }}><span class="slider"></span> Перемешивать</label>
+  </div>
+  <div class="ml-l"><span class="muted small">Свой фон: включится вместе с плейлистом, до четырёх слоёв</span>
+    <input type="hidden" name="ambient" value="{{ p.ambient|tojson }}" data-ml-amb>
+    {% if amb_tracks %}<div class="ml-amb">{% for t in amb_tracks %}{% set w = p.ambient|selectattr('t', 'equalto', t.id)|first %}
+      <label><input type="checkbox" data-ml-amb-on="{{ t.id }}"{{ ' checked' if w }}> <span style="min-width:7rem">{{ t.name }}</span>
+        <input type="range" min="0" max="100" value="{{ w.v if w else 60 }}" data-ml-amb-v="{{ t.id }}" aria-label="Громкость: {{ t.name }}"></label>{% endfor %}</div>
+    {% else %}<p class="muted small" style="margin:0">Загрузите фон (вид «Фон»), чтобы добавить его сюда.</p>{% endif %}
+  </div>
+  {% if maps %}<div class="ml-l"><span class="muted small">Предложить плейлист, когда на телевизоре открыта карта</span>
+    <input type="hidden" name="maps_sent" value="1">
+    <div class="ml-checks">{% for m in maps %}<label><input type="checkbox" name="maps" value="{{ m.id }}"{{ ' checked' if m.id in p.maps }}> {{ m.title }} <span class="muted">· {{ m.camp }}</span></label>{% endfor %}</div>
+  </div>{% endif %}
+  <div class="ml-actions">
+    <button class="btn btn-small">{{ 'Сохранить' if p.id else 'Создать плейлист' }}</button>
+    {% if p.id %}<span class="mu-sp"></span>
+    <button class="btn btn-small btn-danger" form="pldel-{{ p.id }}" data-confirm="Удалить плейлист «{{ p.name }}»? Треки останутся в медиатеке.">Удалить</button>{% endif %}
+  </div>
+</form>
+{% if p.id %}<form method="post" action="{{ url_for('music_playlist_delete', pid=p.id) }}" id="pldel-{{ p.id }}" hidden><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"></form>{% endif %}

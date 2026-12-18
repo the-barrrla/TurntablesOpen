@@ -1,0 +1,85 @@
+"""Путешествие по карте мира: расчёт перехода (темп, дни, форсированный марш, труднопроходимая местность, высокогорье),
+масштаб карты (ширина или расстояние между местами), расчёт от места отряда, «Отряд сюда» с переводом времени мира, права."""
+import sys
+
+from vtt_util import *
+import seed  # noqa: F401
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from turntables import travel as T  # noqa: E402
+
+# ---------- сам расчёт ----------
+p = T.plan(72)
+ok(p["days"] == 3 and p["time"] == 24 and p["minutes"] == 2 * 1440 + 480 and p["nights"] == 2 and p["saves"] == [] and "72 мили, обычный темп: 3 дня" in T.summary(p),
+   "приёмка ТЗ: 72 мили обычным темпом — 3 дня; прибытие — через двое суток и 8 часов")
+p = T.plan(60, hours=10)
+ok(p["days"] == 2 and p["saves"] == [{"hour": 9, "dc": 11}, {"hour": 10, "dc": 12}] and any("Сл 11 после 9-го часа, Сл 12 после 10-го часа" in s for s in T.notes(p)),
+   "приёмка ТЗ: 10 часов марша в день — два спасброска: Сл 11 после 9-го часа и Сл 12 после 10-го")
+ok(T.plan(30, "fast")["time"] == 7.5 and T.plan(30, "fast")["days"] == 1 and T.plan(18, "slow")["time"] == 9 and T.plan(18, "slow")["days"] == 2, "быстрый темп — 4 мили в час, медленный — 2")
+ok(T.plan(24, difficult=True)["days"] == 2 and T.plan(24, high=True)["days"] == 2 and T.plan(24, difficult=True, high=True)["days"] == 4, "труднопроходимая местность и высокогорье — вдвое дольше каждое")
+ok(T.plan(0)["days"] == 0 and T.summary(T.plan(0)) == "Отряд уже здесь." and "2 ч 30 мин" in T.summary(T.plan(7.5)) and T.plan(7.5)["minutes"] == 150, "ноль миль и короткий переход — в часах и минутах")
+ok(T.plan(27, hours=9)["days"] == 1 and any("после 9-го часа" in s for s in T.notes(T.plan(27, hours=9))) and not any("марш" in s for s in T.notes(T.plan(12, hours=12))),
+   "форсированный марш подсказывается, только когда в день и правда идут больше восьми часов")
+ok(T.miles_text(1) == "1 миля" and T.miles_text(72) == "72 мили" and T.miles_text(100) == "100 миль" and T.miles_text(7.5) == "7,5 мили", "мили по-русски")
+ok(any("−5 к пассивному Восприятию" in s for s in T.notes(T.plan(30, "fast"))) and any("скрытно" in s for s in T.notes(T.plan(30, "slow"))) and any("2 ночи" in s for s in T.notes(T.plan(72))),
+   "подсказки: темп, ночёвки, навигация")
+
+# ---------- на карте ----------
+gm, pl = client("gm", admin=True, create=False), client("pl", create=False)
+cid = q("SELECT id FROM campaigns WHERE status='current'")[0]["id"]
+gm.post(f"/campaign/{cid}/map/upload", data={"csrf_token": gm.t, "title": "Побережье", "file": (png(), "m.png")}, content_type="multipart/form-data")
+mid = q("SELECT id FROM campaign_maps WHERE kind = 'world'")[0]["id"]
+START = 100 * 1440 + 8 * 60                       # восемь утра
+x("UPDATE campaigns SET world_time = ? WHERE id = ?", (START, cid))
+
+
+def tr(c=None, **kw):
+    return (c or gm).get(f"/map/{mid}/travel", query_string=kw)
+
+
+def step(**kw):
+    return gm.post(f"/map/{mid}/path", data=dict(kw, csrf_token=gm.t), headers=FETCH).get_json()
+
+
+j = tr(x="0.5", y="0.5").get_json()
+ok(j["ok"] and j["scale"] is False and "Масштаб карты не задан" in j["text"], "без масштаба сайт просит его задать")
+ok(tr(pl, x="0.5", y="0.5").status_code in (302, 403) and pl.post(f"/map/{mid}/scale", data={"csrf_token": pl.t, "width": "700"}).status_code in (302, 403), "расчёт и масштаб — только Мастеру")
+r = gm.post(f"/map/{mid}/scale", data={"csrf_token": gm.t, "width": "700"}, headers=FETCH).get_json()
+ok(r["ok"] and abs(r["mpp"] - 1) < 1e-9 and "700 миль" in r["text"], "масштаб по ширине карты: 700 миль на 700 пикселей")
+ok(gm.post(f"/map/{mid}/scale", data={"csrf_token": gm.t, "width": "ноль"}, headers=FETCH).status_code == 400, "нелепая ширина не принимается")
+j = tr(x="0.5", y="0.5").get_json()
+ok(j["scale"] is True and j.get("first") is True, "отряда на карте ещё нет — считать не от чего")
+ok(step(x="0.1", y="0.5", label="Ривервью")["ok"] and q("SELECT world_time FROM campaigns WHERE id = ?", (cid,))[0]["world_time"] == START, "первый шаг пути время мира не трогает")
+x1 = 0.1 + 72 / 700
+j = tr(x=str(x1), y="0.5").get_json()
+ok(abs(j["miles"] - 72) < .05 and j["days"] == 3 and j["minutes"] == 2 * 1440 + 480 and "3 дня" in j["text"] and "прибытие" in j["text"] and ", к 16:00" in j["arrival"],
+   f"72 мили от Ривервью: {j['text']}")
+j = tr(x=str(x1), y="0.5", pace="fast", hours="10", difficult="1").get_json()
+ok(j["time"] == 36 and j["days"] == 4 and len(j["saves"]) == 2 and any("Труднопроходимая" in s for s in j["notes"]), "быстрый темп по труднопроходимой местности, 10 часов в день")
+
+# ---------- «Отряд сюда» с переводом времени ----------
+r = step(x=str(x1), y="0.5", label="Старая шахта", travel="1", pace="normal", hours="8")
+wt = q("SELECT world_time FROM campaigns WHERE id = ?", (cid,))[0]["world_time"]
+last = q("SELECT * FROM map_path WHERE map_id = ? ORDER BY id DESC LIMIT 1", (mid,))[0]
+ok(r["ok"] and wt == START + 2 * 1440 + 480 and last["world_time"] == wt and last["label"] == "Старая шахта", "«В путь»: время мира ушло на двое суток и 8 часов, шаг пути отмечен временем прибытия")
+ok("16:00" in r["data"]["path"][-1]["when"], "в пути отряда — дата и время прибытия")
+log = q("SELECT text FROM log_entries WHERE campaign_id = ? ORDER BY id DESC LIMIT 4", (cid,))
+ok(any("Старая шахта" in e["text"] and "72 мили" in e["text"] and "3 дня" in e["text"] for e in log), "переход записан в лог")
+r = step(x="0.9", y="0.5", label="Маяк")
+ok(r["ok"] and q("SELECT world_time FROM campaigns WHERE id = ?", (cid,))[0]["world_time"] == wt, "шаг без отметки «перевести время» часы мира не двигает")
+
+# ---------- масштаб по двум местам ----------
+for title, px in (("Порт", 0.2), ("Форт", 0.4)):
+    gm.post(f"/map/{mid}/place", data={"csrf_token": gm.t, "action": "add", "x": str(px), "y": "0.5", "title": title}, headers=FETCH)
+ids = [r["id"] for r in q("SELECT id FROM map_places WHERE map_id = ? ORDER BY id", (mid,))]
+r = gm.post(f"/map/{mid}/scale", data={"csrf_token": gm.t, "mode": "places", "a": ids[0], "b": ids[1], "miles": "28"}, headers=FETCH).get_json() if len(ids) == 2 else {"ok": False}
+ok(r["ok"] and abs(r["mpp"] - 28 / 140) < 1e-9, "масштаб по двум местам: 140 пикселей — 28 миль")
+ok(gm.post(f"/map/{mid}/scale", data={"csrf_token": gm.t, "mode": "places", "a": ids[0], "b": ids[0], "miles": "5"}, headers=FETCH).status_code == 400, "одно и то же место дважды — не масштаб")
+h = gm.get(f"/campaign/{cid}/map?m={mid}").get_data(as_text=True)
+ok("travel.js" in h and "Масштаб" in h and "data-cm-travel" in h and "140 миль" in h, "на странице карты — масштаб (140 миль в ширину) и блок перехода")
+gm.post(f"/map/{mid}/edit", data={"csrf_token": gm.t, "action": "publish", "on": "1"})
+hp = pl.get(f"/campaign/{cid}/map?m={mid}").get_data(as_text=True)
+ok("Побережье" in hp and "data-cm-travel" not in hp and "travel.js" not in hp and "/scale" not in hp and '"mpp": null' in hp, "игрок видит карту без масштаба и расчёта перехода")
+gm.post(f"/map/{mid}/scale", data={"csrf_token": gm.t, "clear": "1"}, headers=FETCH)
+ok(tr(x="0.5", y="0.5").get_json()["scale"] is False, "масштаб можно убрать")
+print("ALL OK")

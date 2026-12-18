@@ -1,0 +1,47 @@
+{# Ширма Мастера: боковая панель на «Отряде» — разделы-шпаргалки и глоссарий, не уходя со страницы.
+   Разделы — turntables/rules_screen.py, содержимое подгружается из справочника (/ref/rules/<id>?frag=1); static/gm-screen.js.
+   Нужна c (кампания). #}
+{% set gms_home = gm_screen_summary(c.id) %}
+<dialog class="gms" id="gm-screen" aria-labelledby="gms-t" data-gms
+        data-rules="{{ url_for('ref_section', sec='rules') }}" data-gloss-url="{{ url_for('ref_section', sec='glossary') }}">
+  <div class="gms-head">
+    {{ icon('u-book') }}<h2 id="gms-t">Ширма</h2>
+    <a class="btn btn-small btn-ghost" href="{{ url_for('ref_home') }}">Справочник</a>
+    <button type="button" class="icon-btn" data-gms-close aria-label="Закрыть ширму">×</button>
+  </div>
+  <div class="gms-search">
+    <label class="wk-search">{{ icon('u-search') }}<input type="search" placeholder="Раздел или термин: укрытие, схвачен…" aria-label="Поиск по ширме" autocomplete="off" data-gms-q></label>
+  </div>
+  <div class="gms-body">
+    <div class="gms-index" data-gms-index>
+      {% if gms_home %}
+      <div class="ref-camp gms-camp">
+        <p class="ref-camp-h">{{ icon('u-flag') }} Хоумрулы кампании</p>
+        <ul>{% for text, sid in gms_home %}<li>{{ text }}</li>{% endfor %}</ul>
+      </div>
+      {% endif %}
+      <p class="gms-grp" data-gms-pinned-h hidden>Закреплено</p>
+      <ul class="gms-list gms-pinned" data-gms-pinned></ul>
+      {% set ns = namespace(g='') %}
+      <ul class="gms-list" data-gms-list>
+        {% for s in gm_screen_sections() %}
+        {% if s.group != ns.g %}{% set ns.g = s.group %}<li class="gms-grp" data-gms-grp>{{ s.group }}</li>{% endif %}
+        <li data-n="{{ (s.title ~ ' ' ~ s.lead)|lower }}" data-gms-sec="{{ s.id }}">
+          <button type="button" class="gms-item" data-gms-open="rules/{{ s.id }}">{{ icon(s.icon) }}<span><b>{{ s.title }}</b><small>{{ s.lead }}</small></span><i class="gms-pin-ic" aria-label="закреплено" hidden>★</i></button>
+        </li>
+        {% endfor %}
+      </ul>
+      <p class="gms-grp" data-gms-terms-h hidden>Термины</p>
+      <ul class="gms-list" data-gms-terms></ul>
+      <p class="muted small" data-gms-empty hidden>Ничего не нашлось.</p>
+    </div>
+    <div class="gms-view" data-gms-view hidden>
+      <div class="gms-view-bar">
+        <button type="button" class="btn btn-small btn-ghost" data-gms-back>← Все разделы</button>
+        <button type="button" class="btn btn-small btn-ghost gms-pin" aria-pressed="false" data-gms-pin>Закрепить раздел</button>
+      </div>
+      <div data-gms-content aria-live="polite"></div>
+    </div>
+  </div>
+</dialog>
+<script src="{{ asset('gm-screen.js') }}" data-gloss-json="{{ url_for('ref_glossary_json') }}" defer></script>

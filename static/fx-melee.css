@@ -1,0 +1,40 @@
+/* Ролики урона: оружие вблизи, рукопашные атаки, природное оружие (static/fx-melee.js). */
+.fxd > * { position: absolute; }
+.fxd-svg { inset: 0; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 3px rgba(255, 255, 255, .65)); }
+.fxd-svg * { transform-box: view-box; }
+/* штрих: прочерчивается и гаснет (клинок, копьё, плеть, трещины) */
+.fxd-st { fill: none; stroke: var(--fx-c, var(--fx-steel)); stroke-width: var(--w, 3px); stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1 1; stroke-dashoffset: 1;
+  opacity: 0; animation: fxd-st var(--tot, .7s) ease-out var(--d, 0s) both; }
+@keyframes fxd-st { 0% { stroke-dashoffset: 1; opacity: 0; } 1% { stroke-dashoffset: 1; opacity: 1; } 30% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+/* вспышка и волна в точке удара */
+.fxd-flash { width: var(--s, 40px); height: var(--s, 40px); border-radius: 50%; opacity: 0; transform: translate(-50%, -50%);
+  background: radial-gradient(circle, #fff 0 16%, var(--fx-c, #fff) 32%, transparent 70%); animation: fxd-flash .5s ease-out var(--d, 0s) both; }
+.fxd-flash.soft { background: radial-gradient(circle, var(--fx-c, #fff) 0, color-mix(in srgb, var(--fx-c, #fff) 45%, transparent) 40%, transparent 68%); animation-duration: .6s; }
+@keyframes fxd-flash { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.2); } 22% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 100% { opacity: 0; transform: translate(-50%, -50%) scale(1.4); } }
+.fxd-ring { width: var(--s, 60px); height: var(--s, 60px); border-radius: 50%; border: var(--b, 2px) solid var(--fx-c, #fff); opacity: 0; transform: translate(-50%, -50%);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--fx-c, #fff) 60%, transparent); animation: fxd-ring .6s ease-out var(--d, 0s) both; }
+@keyframes fxd-ring { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.15); } 1% { opacity: .9; transform: translate(-50%, -50%) scale(.15); } 100% { opacity: 0; transform: translate(-50%, -50%) scale(1); } }
+/* удар щитом: широкая плоская плита */
+.fxd-bar { left: 50%; top: 50%; width: var(--s, 60%); height: 80%; opacity: 0; transform: translate(-50%, -50%); border-radius: var(--r-sm);
+  background: linear-gradient(90deg, transparent, rgba(235, 240, 250, .8) 20%, rgba(255, 255, 255, .95) 50%, rgba(235, 240, 250, .8) 80%, transparent); animation: fxd-bar .5s ease-out var(--d, 0s) both; }
+@keyframes fxd-bar { 0% { opacity: 0; transform: translate(-50%, -50%) scaleX(.15); } 25% { opacity: 1; transform: translate(-50%, -50%) scaleX(1); } 100% { opacity: 0; transform: translate(-50%, -50%) scaleX(1.15); } }
+/* сдавливание: края стягиваются к центру и отпускают */
+.fxd-squeeze { --e: 18px; border-radius: inherit; opacity: 0; animation: fxd-squeeze 1.3s ease-in-out var(--d, 0s) both; }
+.fxd-squeeze.t1 { --e: 30px; } .fxd-squeeze.t2 { --e: 46px; }
+@keyframes fxd-squeeze { 0% { opacity: 0; box-shadow: inset 0 0 0 0 rgba(30, 0, 0, .85); } 15% { opacity: 1; }
+  45%, 70% { opacity: 1; box-shadow: inset 0 0 var(--e) calc(var(--e) * .7) rgba(30, 0, 0, .85); } 100% { opacity: 0; box-shadow: inset 0 0 0 0 rgba(30, 0, 0, .85); } }
+/* укус: две челюсти смыкаются */
+.fxd-jaw { left: 0; right: 0; height: var(--h, 28%); opacity: 0; }
+.fxd-jaw svg { width: 100%; height: 100%; fill: #e6dcc2; filter: drop-shadow(0 0 3px rgba(0, 0, 0, .6)); }
+.fxd-jaw.top { top: 0; animation: fxd-jaw-t 1s cubic-bezier(.5, 0, .3, 1) var(--d, 0s) both; }
+.fxd-jaw.bottom { bottom: 0; animation: fxd-jaw-b 1s cubic-bezier(.5, 0, .3, 1) var(--d, 0s) both; }
+.fxd-jaw.bottom svg { transform: scaleY(-1); }
+@keyframes fxd-jaw-t { 0% { opacity: 0; transform: translateY(-100%); } 5% { opacity: 1; } 24% { transform: translateY(8%); } 32% { transform: translateY(0); } 70% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; transform: translateY(-60%); } }
+@keyframes fxd-jaw-b { 0% { opacity: 0; transform: translateY(100%); } 5% { opacity: 1; } 24% { transform: translateY(-8%); } 32% { transform: translateY(0); } 70% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; transform: translateY(60%); } }
+
+/* движения карточки */
+.fx-push { animation: fx-push .5s cubic-bezier(.3, 1.4, .5, 1) both; }
+@keyframes fx-push { 0% { transform: none; } 25% { transform: translateX(10px); } 60% { transform: translateX(-2px); } 100% { transform: none; } }
+.fx-hop { animation: fx-hop .55s cubic-bezier(.3, 1.2, .5, 1) both; }
+@keyframes fx-hop { 0% { transform: none; } 30% { transform: translateY(-7px) rotate(-.8deg); } 70% { transform: translateY(1px); } 100% { transform: none; } }
+.fx-reduced .fx-push, .fx-reduced .fx-hop { animation: none; }

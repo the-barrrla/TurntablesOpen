@@ -1,0 +1,105 @@
+/* Перерыв: окно поверх страницы, пилюля в шапке, экран у костра на ТВ.
+   Все цвета — из темы стиля; при «уменьшить движение» огонь и пульс не двигаются. */
+.brk-win { position: fixed; z-index: var(--z-modal); left: 50%; top: calc(var(--toast-top, 56px) + 16px); transform: translateX(-50%);
+  width: min(26rem, calc(100vw - 24px)); display: grid; justify-items: center; gap: .55em; padding: 1.2em 1.2em 1em; text-align: center;
+  border: var(--border-w) solid color-mix(in srgb, var(--accent) 45%, var(--border)); border-radius: var(--r-xl); background: var(--panel); color: var(--text);
+  box-shadow: var(--elev-3); }
+.brk-win[hidden] { display: none; }
+.brk-cup { font-size: var(--fs-3xl); line-height: 1; color: var(--accent-text); }
+.brk-cup .ic { width: 1em; height: 1em; vertical-align: top; stroke-width: 1.75; }
+.brk-win h2 { margin: 0; font-size: var(--fs-2xl); }
+.brk-note { margin: 0; color: var(--accent-text); font-weight: 600; }
+.brk-clock { display: grid; gap: .1em; margin: .2em 0; }
+.brk-left { font: 700 var(--fs-4xl)/1 var(--font-ui); font-variant-numeric: tabular-nums; }
+.brk-clock span { color: var(--muted); font-size: var(--fs-sm); }
+.brk-win.soon .brk-left { color: var(--accent-text); }
+/* цифры отсчёта «как на счётчике» (break.js clockPaint): при скачке времени катятся вверх (+) или вниз (−) */
+.brk-d { display: inline-block; position: relative; overflow: hidden; vertical-align: top; padding: .08em 0; margin: -.08em 0; }
+.brk-d > i { display: block; font-style: normal; }
+.brk-d > .in-up { animation: brk-in-up .16s cubic-bezier(.2, .8, .3, 1) both; }
+.brk-d > .in-down { animation: brk-in-down .16s cubic-bezier(.2, .8, .3, 1) both; }
+.brk-d > .out-up, .brk-d > .out-down { position: absolute; inset: .08em 0 auto; }
+.brk-d > .out-up { animation: brk-out-up .16s ease-in both; }
+.brk-d > .out-down { animation: brk-out-down .16s ease-in both; }
+@keyframes brk-in-up { from { transform: translateY(70%); opacity: 0; } }
+@keyframes brk-in-down { from { transform: translateY(-70%); opacity: 0; } }
+@keyframes brk-out-up { to { transform: translateY(-70%); opacity: 0; } }
+@keyframes brk-out-down { to { transform: translateY(70%); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .brk-d > i[class] { animation: none; } .brk-d > .out-up, .brk-d > .out-down { display: none; } }
+.fx-reduced .brk-d > i { animation: none; }
+.fx-reduced .brk-d > .out-up, .fx-reduced .brk-d > .out-down { display: none; }
+.brk-heroes { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: .4em; }
+.brk-hero { display: inline-flex; align-items: center; gap: .35em; padding: .15em .6em .15em .15em; border: var(--border-w) solid var(--border); border-radius: var(--r-pill);
+  font: var(--fs-xs) var(--font-ui); color: var(--muted); }
+.brk-hero img, .brk-hero .brk-ini { width: 1.6em; height: 1.6em; border-radius: 50%; object-fit: cover; display: grid; place-items: center; background: var(--bg2); filter: grayscale(.8); opacity: .7; }
+.brk-hero.ready { color: var(--text); border-color: color-mix(in srgb, var(--green) 55%, var(--border)); }
+.brk-hero.ready img, .brk-hero.ready .brk-ini { filter: none; opacity: 1; box-shadow: 0 0 0 2px var(--green); }
+.brk-gm { display: flex; flex-wrap: wrap; justify-content: center; gap: .35em; }
+.brk-gm .chip { cursor: pointer; font-variant-numeric: tabular-nums; }
+.brk-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: .5em; margin-top: .2em; }
+.brk-pill { display: inline-flex; align-items: center; gap: .3em; min-height: 2.2em; padding: 0 .8em; margin: 0 .4em; border: var(--border-w) solid color-mix(in srgb, var(--accent) 50%, var(--border));
+  border-radius: var(--r-pill); background: var(--accent-soft); color: var(--text); font: 600 var(--fs-sm) var(--font-ui); font-variant-numeric: tabular-nums; cursor: pointer; white-space: nowrap; }
+.brk-pill[hidden] { display: none; }
+@media (pointer: coarse) { .brk-pill { min-height: var(--touch); } }
+
+/* ---------- ТВ: сцена у костра ---------- */
+.brk-tv { position: fixed; inset: 0; z-index: 950;   /* над заставкой простоя (900), под «Начать показ» (990) */ display: grid; place-items: center; overflow: hidden; color: var(--text);
+  background: radial-gradient(ellipse at 50% 70%, color-mix(in srgb, var(--accent) 22%, var(--bg)) 0%, var(--bg) 60%); }
+.brk-tv[hidden] { display: none; }
+.brk-tv-text { position: relative; z-index: 2; text-align: center; display: grid; gap: .2em; margin-top: -18vh; }
+.brk-tv-eyebrow { margin: 0; font: 600 clamp(1.2rem, 2.4vw, 2.2rem) var(--font-ui); color: var(--accent-text); letter-spacing: .06em; }
+.brk-tv-title { margin: 0; font-size: clamp(2.4rem, 6vw, 5.5rem); }
+.brk-tv-left { margin: 0; font: 700 clamp(2rem, 5vw, 4.5rem)/1 var(--font-ui); font-variant-numeric: tabular-nums; color: var(--muted); }
+.brk-tv-note { margin: .2em 0 0; font-size: clamp(1.2rem, 2.4vw, 2rem); color: var(--accent-text); }
+.brk-tv.soon .brk-tv-left { color: var(--accent-text); }
+.brk-tv.brk-back .brk-tv-left, .brk-tv.brk-back .brk-tv-note, .brk-tv.brk-back .brk-tv-eyebrow { visibility: hidden; }
+.brk-fire { position: absolute; left: 50%; bottom: 14vh; width: 16vh; height: 22vh; transform: translateX(-50%); z-index: 1; }
+.brk-fire i { position: absolute; left: 50%; bottom: 0; width: 60%; height: 80%; transform: translateX(-50%); border-radius: 50% 50% 35% 35% / 65% 65% 35% 35%;
+  background: radial-gradient(ellipse at 50% 85%, var(--gold) 0%, color-mix(in srgb, var(--red) 80%, var(--gold)) 45%, transparent 75%); filter: blur(2px); opacity: .85;
+  transform-origin: 50% 100%; animation: brk-flame 1.6s ease-in-out infinite alternate; }
+.brk-fire i:nth-child(2) { width: 42%; height: 62%; left: 36%; animation-duration: 1.2s; animation-delay: -.4s; }
+.brk-fire i:nth-child(3) { width: 38%; height: 56%; left: 64%; animation-duration: 1.4s; animation-delay: -.8s; }
+.brk-tv.soon .brk-fire { transform: translateX(-50%) scale(1.35); transition: transform 2s ease; }
+@keyframes brk-flame { from { transform: translateX(-50%) scaleY(.92) skewX(-3deg); } to { transform: translateX(-50%) scaleY(1.08) skewX(3deg); } }
+.brk-ring { position: absolute; left: 50%; bottom: 12vh; width: 0; height: 0; margin: 0; padding: 0; list-style: none; z-index: 1; }
+.brk-ring .brk-hero { position: absolute; left: 0; top: 0; flex-direction: column; gap: .3em; padding: 0; border: 0; border-radius: 0; font-size: clamp(.9rem, 1.4vw, 1.3rem);
+  transform: translate(calc(-50% + var(--x)), calc(-100% - var(--y))); }
+.brk-ring .brk-hero img, .brk-ring .brk-hero .brk-ini { width: clamp(3.5rem, 7vw, 6.5rem); height: clamp(3.5rem, 7vw, 6.5rem); font-size: 2em; }
+.brk-ring .brk-hero.ready img, .brk-ring .brk-hero.ready .brk-ini { box-shadow: 0 0 0 4px var(--gold), 0 0 2em color-mix(in srgb, var(--gold) 60%, transparent); }
+@media (prefers-reduced-motion: reduce) { .brk-fire i { animation: none; } .brk-tv.soon .brk-fire { transition: none; } }
+.fx-reduced .brk-fire i { animation: none; }
+
+/* доделки (10.13а): своё время конца, «Перерыв?», «Пока вы отдыхаете» на ТВ */
+.brk-until { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .4em; margin: 0; font: var(--fs-sm) var(--font-ui); }
+.brk-until input { width: auto; margin: 0 0 0 .3em; }
+.brk-nudge { gap: .2em; padding-right: .2em; background: var(--bg2); border-color: var(--border); font-weight: 500; }
+.brk-nudge a { color: var(--text); text-decoration: none; }
+.brk-nudge button { border: 0; background: none; color: var(--muted); font-size: var(--fs-lg); cursor: pointer; padding: 0 .4em; }
+.brk-tv-facts { position: relative; min-height: 5.5em; margin-top: 1.2em; }
+.brk-tv-fh { margin: 0 0 .3em; font: 600 clamp(.9rem, 1.4vw, 1.3rem) var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.brk-fact { position: absolute; left: 0; right: 0; margin: 0; font-size: clamp(1.1rem, 2.2vw, 1.9rem); opacity: 0; transform: translateY(.4em); transition: opacity .6s, transform .6s; }
+.brk-fact.on { opacity: 1; transform: none; }
+.brk-fact b { color: var(--accent-text); }
+@media (prefers-reduced-motion: reduce) { .brk-fact { transition: none; } }
+
+/* окно «Начать перерыв» (break.js startForm): чашка в кружке у заголовка, как у «Отдыха» и «Повышения»; длительность и подпись —
+   на своих подложках, чтобы линованная карточка «Нуара» и узоры других стилей не резали текст и поля */
+.brk-dlg { width: min(30rem, calc(100vw - 24px)); background: radial-gradient(ellipse at 0 0, var(--accent-soft), transparent 64%), var(--panel); }
+.brk-dlg .brk-form { display: grid; gap: .8em; }
+.brk-dlg h2 { display: flex; align-items: center; gap: .5em; margin: 0; padding-bottom: .55em; border-bottom: 1px dashed var(--border); }
+.brk-badge { display: grid; place-items: center; flex: none; width: 1.8em; height: 1.8em; border-radius: 50%; background: var(--accent-soft); color: var(--accent2, var(--accent-text)); }
+.brk-badge .ic { width: 1.1em; height: 1.1em; vertical-align: 0; }
+.brk-dlg p.muted { margin: 0; }
+.brk-box { display: grid; gap: .6em; min-width: 0; margin: 0; padding: .75em .85em; border: var(--border-w) solid var(--border); border-radius: var(--r-lg); background: var(--bg2); }
+.brk-box-t { font-weight: 600; font-size: var(--fs-sm); }
+.brk-box .seg { margin: 0; }
+.brk-note-f input { width: 100%; margin: 0; }
+.brk-own { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4em 1em; font-size: var(--fs-sm); }
+.brk-own label { display: flex; align-items: center; gap: .45em; margin: 0; }
+.brk-own input { width: 4.5em; margin: 0; text-align: center; }
+.brk-end-at { color: var(--accent-text); font-variant-numeric: tabular-nums; }
+.brk-dlg .check { margin: 0; }
+.brk-err { margin: 0; color: var(--red); font-size: var(--fs-sm); }
+.brk-err:empty { display: none; }
+.brk-dlg-acts { margin: 0; }
+.brk-pill .ic, .brk-tv-eyebrow .ic { width: 1.1em; height: 1.1em; }

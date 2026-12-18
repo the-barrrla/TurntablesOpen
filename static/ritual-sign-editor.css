@@ -1,0 +1,138 @@
+/* Редактор знаков кампании (ritual-sign-editor.js): окно на странице «Ритуал сбора» и в репетиции лаборатории.
+   Основа окна — .modal, цвета — только из тем (tokens.css). */
+.sgn-dlg { width: min(1120px, calc(100vw - 20px)); padding: 0; font-family: var(--font-ui); overscroll-behavior: contain; font-variant-numeric: lining-nums tabular-nums; }
+.sgn-dlg[open] { display: flex; flex-direction: column; }
+.sgn-dlg [hidden] { display: none; }
+.sgn-ic { flex: none; width: 1.35em; height: 1.35em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+.sgn-head { display: flex; align-items: center; justify-content: space-between; gap: .6em 1em; padding: .8em 1.2em .5em; }
+.sgn-head h2 { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.sgn-history { display: flex; gap: .4em; flex: none; }
+.sgn-history .btn { display: inline-flex; align-items: center; gap: .4em; }
+@media (min-width: 861px) { .sgn-history .sgn-x { display: none; } }
+
+/* ---------- инструменты ---------- */
+.sgn-tools { display: flex; flex-wrap: wrap; align-items: stretch; gap: 2px; padding: .25em 1.1em .5em; border-bottom: 1px solid var(--hairline); }
+.sgn-tool { display: grid; justify-items: center; align-content: center; gap: .25em; min-width: 3.7rem; padding: .45em .45em .4em; border: 1px solid transparent; border-radius: var(--r-md);
+  background: transparent; color: var(--muted); font: var(--fs-2xs)/1.1 var(--font-ui); cursor: pointer;
+  transition: background-color var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out); }
+.sgn-tool .sgn-ic { width: 1.45rem; height: 1.45rem; }
+@media (hover: hover) { .sgn-tool:hover { background: var(--hover); color: var(--text); } }
+.sgn-tool[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
+.sgn-tool:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: 1px; }
+.sgn-gap { width: 1px; margin: .5em .35em; background: var(--border); }
+
+/* ---------- поле и боковая колонка ---------- */
+.sgn-body { display: grid; grid-template-columns: minmax(0, 1fr) 18.5rem; gap: 0 1.3em; align-items: start; padding: .6em 1.2em .8em; }
+.sgn-main { display: flex; flex-direction: column; min-width: 0; --pad: min(100%, max(19rem, calc(100dvh - 23rem))); }
+.sgn-hint { min-height: 2.6em; margin: 0 auto .4em; width: var(--pad); color: var(--muted); font-size: var(--fs-sm); line-height: 1.3; }
+.sgn-hint b { color: var(--text); }
+.sgn-extra { display: flex; flex-wrap: wrap; align-items: center; gap: .4em .5em; min-height: 2.3rem; width: var(--pad); margin: 0 auto .4em; }
+.sgn-extra label.check { margin: 0 0 0 .4em; font-size: var(--fs-sm); }
+.sgn-step { display: inline-flex; align-items: center; gap: .4em; font-size: var(--fs-sm); }
+.sgn-step output { min-width: 1.4em; text-align: center; font-weight: 600; font-variant-numeric: lining-nums tabular-nums; }
+.sgn-stage { position: relative; width: var(--pad); margin: 0 auto; outline: none; }
+.sgn-pad { display: block; width: 100%; aspect-ratio: 1; height: auto; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--bg);
+  touch-action: none; user-select: none; -webkit-user-select: none; cursor: crosshair; }
+.sgn-pad[data-tool="select"], .sgn-pad[data-tool="points"], .sgn-pad[data-tool="erase"] { cursor: default; }
+.sgn-dlg.is-drop .sgn-pad { outline: 2px dashed var(--accent); outline-offset: -6px; }
+.sgn-keys { display: none; margin: .5em auto 0; width: var(--pad); color: var(--muted); font-size: var(--fs-xs); }
+@media (hover: hover) and (pointer: fine) { .sgn-keys { display: block; } }
+
+.sgn-side { display: grid; gap: .9em; min-width: 0; }
+.sgn-side fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.sgn-side legend { padding: 0; margin-bottom: .4em; font-size: var(--fs-sm); font-weight: 600; }
+.sgn-side .seg button { display: grid; place-items: center; }
+.sgn-side label.check { margin: .45em 0 0; font-size: var(--fs-sm); line-height: 1.25; }
+.sgn-round { display: flex; flex-wrap: wrap; align-items: center; gap: .3em .9em; margin-top: .5em; }
+.sgn-round label.check { margin: 0; }
+.sgn-sym-note { margin: .45em 0 0; color: var(--muted); font-size: var(--fs-xs); line-height: 1.35; }
+.sgn-figures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4em; margin-top: .5em; padding: .5em; border: 1px solid var(--hairline); border-radius: var(--r-lg); background: var(--bg); }
+.sgn-figures figure { min-width: 0; margin: 0; text-align: center; }
+.sgn-figures svg { display: block; width: 100%; aspect-ratio: 1; height: auto; }
+.sgn-figures figcaption { color: var(--muted); font-size: var(--fs-xs); }
+.sgn-dlg .rs-edge { stroke: var(--muted); stroke-width: 5; stroke-linecap: round; }
+.sgn-dlg .rs-thread { stroke-dasharray: 3 15; }
+.sgn-dlg .rs-star { fill: var(--text); }
+.sgn-dlg .rs-line { fill: none; stroke: var(--accent); stroke-width: 12; stroke-linecap: round; stroke-linejoin: round; }
+
+.sgn-foot { position: sticky; bottom: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: flex-end; gap: .5em 1em; padding: .7em 1.2em .9em; border-top: 1px solid var(--hairline); background: var(--panel); }
+.sgn-foot label { flex: 1 1 14rem; max-width: 24rem; margin: 0; font-size: var(--fs-sm); }
+.sgn-foot input { width: 100%; margin: .2em 0 0; box-sizing: border-box; }
+.sgn-total { align-self: center; color: var(--muted); font-size: var(--fs-xs); font-variant-numeric: lining-nums tabular-nums; }
+.sgn-note { order: -1; flex: 1 0 100%; margin: 0; color: var(--red); font-size: var(--fs-sm); }
+.sgn-note:empty { display: none; }
+.sgn-foot [data-save] { display: inline-flex; align-items: center; justify-content: center; gap: .28em; }
+.sgn-foot .row { margin: 0 0 0 auto; display: flex; gap: .5em; }
+
+/* ---------- широкий экран: инструменты столбцами слева, поле во всю высоту окна; прокручивается только середина ---------- */
+@media (min-width: 861px) {
+  .sgn-dlg { width: min(1270px, calc(100vw - 20px)); height: min(60rem, calc(100dvh - 16px)); }
+  .sgn-dlg[open] { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; max-height: calc(100dvh - 16px); overflow: hidden; }
+  .sgn-head, .sgn-foot { grid-column: 1 / -1; }
+  .sgn-head { padding: .6em 1.2em .5em; border-bottom: 1px solid var(--hairline); }
+  .sgn-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; padding: .6em .7em; border: 0; border-right: 1px solid var(--hairline); overflow-y: auto; }
+  .sgn-tool { min-height: 3.4rem; }
+  .sgn-gap { grid-column: 1 / -1; width: auto; height: 1px; margin: .35em .4em; }
+  .sgn-body { overflow-y: auto; }
+  .sgn-main { --pad: min(100%, max(17rem, calc(min(60rem, 100dvh - 16px) - 15.6rem))); }
+  .sgn-foot { position: static; align-items: center; padding: .6em 1.2em .7em; }
+  .sgn-foot label { display: flex; align-items: center; gap: .7em; white-space: nowrap; max-width: 28rem; }
+  .sgn-foot input { margin: 0; }
+}
+@media (min-width: 861px) and (max-width: 1100px) {      /* планшет: настройки под полем, в два столбца */
+  .sgn-body { grid-template-columns: minmax(0, 1fr); gap: 1em; align-content: start; }
+  .sgn-side { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}
+@media (min-width: 861px) and (max-height: 780px) {      /* невысокий экран ноутбука: место отдаём полю */
+  .sgn-tool { min-height: 2.9rem; }
+  .sgn-keys { display: none; }
+  .sgn-main { --pad: min(100%, max(17rem, calc(100dvh - 16px - 13.6rem))); }
+}
+
+/* ---------- чертёж ----------
+   Рисунок поля обновляется на каждое движение. Линии не ловят указатель: иначе палец остался бы на уже убранной линии
+   и следующее нажатие мимо поля пропало бы. */
+.sgn-pad * { pointer-events: none; }
+.sgn-grid { fill: none; stroke: var(--text); stroke-opacity: .07; stroke-width: .8; }
+.sgn-grid.is-main { stroke-opacity: .15; }
+.sgn-axis { fill: none; stroke: var(--blue); stroke-opacity: .75; stroke-width: 1.5; stroke-dasharray: 7 6; vector-effect: non-scaling-stroke; }
+.sgn-heart { fill: var(--blue); }
+.sgn-line, .sgn-live, .sgn-twin { fill: none; stroke: var(--accent); stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
+.sgn-line.is-twin { stroke-opacity: .62; }
+.sgn-line.is-on { stroke: var(--accent2); filter: drop-shadow(0 0 4px color-mix(in srgb, var(--accent2) 70%, transparent)); }
+.sgn-live { stroke-opacity: .85; }
+.sgn-twin { stroke-opacity: .35; }
+.sgn-dot { fill: var(--text); }
+.sgn-guide { fill: none; stroke: var(--green); stroke-width: 1.3; stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; }
+.sgn-lock { fill: none; stroke: var(--green); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.sgn-angle { fill: none; stroke: var(--text); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.sgn-text, .sgn-deg { fill: var(--text); font-family: var(--font-ui); font-variant-numeric: lining-nums tabular-nums; paint-order: stroke; stroke: var(--bg); stroke-width: 3.5px; stroke-linejoin: round; pointer-events: none; }
+.sgn-text { font-weight: 600; }
+.sgn-lasso { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.2; stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; }
+.sgn-frame { fill: none; stroke: var(--text); stroke-opacity: .6; stroke-width: 1.2; vector-effect: non-scaling-stroke; pointer-events: none; }
+.sgn-grip, .sgn-node, .sgn-bend { fill: var(--panel); stroke: var(--text); stroke-width: 1.6; vector-effect: non-scaling-stroke; }
+.sgn-node.is-on, .sgn-bend.is-on { fill: var(--accent); }
+
+/* ---------- планшет и телефон: всё в одну колонку, окно во весь экран ---------- */
+@media (max-width: 860px) {
+  dialog.modal.sgn-dlg { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; padding: 0; border: 0; border-radius: 0; }
+  dialog.modal.sgn-dlg::before, .sgn-foot .row [data-close], .sgn-foot label span, .sgn-foot [data-save] span, .sgn-total { display: none; }
+  .sgn-head { padding: .6em .8em .4em; }
+  .sgn-head h2 { font-size: var(--fs-lg); }
+  .sgn-history .btn { min-width: var(--touch); min-height: var(--touch); justify-content: center; }
+  .sgn-history span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .sgn-tools { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); padding: .2em .6em .4em; }
+  .sgn-gap { display: none; }
+  .sgn-tool { min-width: 0; min-height: var(--touch); padding: .2em; }
+  .sgn-tool span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .sgn-body { grid-template-columns: minmax(0, 1fr); gap: 1em; padding: .6em .8em 1em; }
+  .sgn-main { --pad: min(100%, max(17rem, calc(100dvh - 19rem))); }
+  .sgn-extra { order: 1; margin: .5em auto 0; }      /* кнопки под полем: поле не прыгает, когда их становится больше */
+  .sgn-extra .btn, .sgn-round .btn { min-height: var(--touch); min-width: var(--touch); }
+  .sgn-figures { max-width: 24rem; }
+  .sgn-foot { flex-wrap: wrap; align-items: center; padding: .55em .8em .6em; }
+  .sgn-foot label { max-width: none; flex-basis: 9rem; }
+  .sgn-foot input { margin: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .sgn-tool { transition: none; } }

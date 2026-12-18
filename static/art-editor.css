@@ -1,0 +1,128 @@
+/* Редактор картинок рас и классов (templates/admin_art.html, static/art-editor.js). Плитки — разметка и стили выбора расы
+   из конструктора героя (.picker.pk-cards, .pk-art с кляксой mk-N в screens.css); здесь — только своё. Цвета — из тем. */
+
+/* ---------- «Расы · Классы» — ссылки, по виду как переключатель .seg (base.css) ---------- */
+.art-kinds { display: inline-flex; gap: 2px; margin: 0 0 var(--sp-3); padding: 3px; background: var(--bg2); border: var(--border-w) solid var(--hairline); border-radius: var(--r-pill); }
+.art-kinds a { padding: var(--sp-2) var(--sp-4); border-radius: var(--r-pill); color: var(--muted); font: var(--fs-sm)/var(--lh-snug) var(--font-ui); text-decoration: none;
+  transition: background-color var(--dur-1), color var(--dur-1); }
+@media (hover: hover) { .art-kinds a:not([aria-current]):hover { background: var(--hover); color: var(--text); } }
+.art-kinds a[aria-current] { background: var(--panel); color: var(--accent-text); font-weight: 600; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, var(--border)); }
+.art-kinds a:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-off); }
+@media (pointer: coarse) { .art-kinds a { display: inline-flex; align-items: center; min-height: var(--touch); } }
+
+/* ---------- плитки ---------- */
+.art-cw { margin-top: var(--sp-4); }
+/* на телефоне — две колонки вместо одной: 42 расы не растягиваются в длинную ленту; плитка та же, только меньше */
+.cw2 .art-picker .picker-list { grid-template-columns: repeat(auto-fill, minmax(min(8.6em, calc(50% - .3em)), 1fr)); }
+.art-grid .art-item { position: relative; min-width: 0; }
+.art-grid .art-open { cursor: pointer; }
+.art-grid .art-open:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-off); }
+.art-badge, .art-edit-tag { position: absolute; top: .45em; z-index: 2; pointer-events: none; border-radius: var(--r-pill); font: 600 var(--fs-2xs)/1.5 var(--font-ui); }
+.art-badge { left: .45em; padding: .05em .55em; background: color-mix(in srgb, var(--panel) 82%, transparent);
+  color: var(--accent-text); border: 1px solid color-mix(in srgb, var(--accent) 50%, var(--border)); }
+.art-badge[hidden] { display: none; }
+.art-edit-tag { right: .45em; display: inline-flex; align-items: center; gap: .3em; padding: .3em .65em; background: var(--accent); color: var(--on-accent, var(--bg));
+  font-size: var(--fs-xs); box-shadow: var(--elev-1, 0 2px 6px rgba(0, 0, 0, .3)); }
+.art-edit-tag .ic { width: 1em; height: 1em; }
+/* «Настроить» — при наведении (на касании плитку и так нажимают); «своя» на это время уступает место */
+@media (hover: hover) {
+  .art-edit-tag, .art-badge { transition: opacity var(--dur-1, .15s) var(--ease-out, ease-out), transform var(--dur-1, .15s) var(--ease-out, ease-out); }
+  .art-edit-tag { opacity: 0; transform: translateY(-3px); }
+  .art-item:hover .art-edit-tag, .art-item:focus-within .art-edit-tag { opacity: 1; transform: none; }
+  .art-item:hover .art-badge, .art-item:focus-within .art-badge { opacity: 0; }
+}
+@media (hover: none) { .art-edit-tag { display: none; } }
+
+/* ---------- окно ---------- */
+.art-dlg { width: min(960px, calc(100vw - 24px)); padding: 0; overflow: hidden; font-family: var(--font-ui); overscroll-behavior: contain; }
+.art-dlg[open] { display: flex; flex-direction: column; }
+.art-dlg [hidden] { display: none; }
+.art-dlg-head { display: flex; align-items: center; gap: .6em; padding: .75em 1.1em .6em; border-bottom: 1px solid var(--hairline); }
+.art-dlg-head h2 { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.art-nav { display: flex; gap: .35em; flex: none; }
+.art-ib { min-width: var(--touch); min-height: var(--touch); padding: 0; display: inline-grid; place-items: center; font-size: var(--fs-lg); line-height: 1; }
+.art-dlg-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: minmax(0, 1fr) 15.5rem; gap: 1.3em; padding: 1em 1.1em; }
+.art-dlg-foot { display: flex; align-items: center; gap: .8em; padding: .65em 1.1em .75em; border-top: 1px solid var(--hairline); }
+.art-status { margin-right: auto; min-height: 1.3em; color: var(--muted); font-size: var(--fs-sm); }
+.art-status.ok { color: var(--green); }
+.art-status.bad { color: var(--red); }
+
+/* сцена: картинка целиком; что за рамкой — притушено, в рамке — ровно как на плитке конструктора */
+.art-stage { position: relative; height: clamp(18rem, calc(100dvh - 24rem), 31rem); overflow: hidden; border-radius: var(--r-lg); border: 1px solid var(--hairline);
+  background: color-mix(in srgb, var(--bg) 85%, #000); touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; outline: none; }
+.art-stage::before { content: ""; position: absolute; inset: 0; opacity: .55; pointer-events: none;
+  background-image: linear-gradient(45deg, var(--checker) 25%, transparent 25%, transparent 75%, var(--checker) 75%),
+    linear-gradient(45deg, var(--checker) 25%, transparent 25%, transparent 75%, var(--checker) 75%);
+  background-size: 22px 22px; background-position: 0 0, 11px 11px; --checker: color-mix(in srgb, var(--text) 7%, transparent); }
+.art-stage.moving { cursor: grabbing; }
+.art-stage.is-empty { cursor: default; }
+.art-stage:focus-visible { box-shadow: 0 0 0 var(--focus-w) var(--focus); }
+.art-box { position: absolute; left: 50%; top: 50%; height: 86%; aspect-ratio: 3 / 4; transform: translate(-50%, -50%); }
+.art-ghost { position: absolute; inset: 0; opacity: .32; filter: saturate(.6); pointer-events: none; }
+.art-ghost img, .art-live img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: contain; object-position: center; pointer-events: none; }
+.art-stage .art-live.pk-art { position: absolute; inset: 0; width: auto; margin: 0; aspect-ratio: auto; pointer-events: none; }
+.art-edge { position: absolute; inset: -1px; border: 1.5px dashed color-mix(in srgb, var(--accent2) 80%, transparent); pointer-events: none; }
+.art-thirds { position: absolute; inset: 0; pointer-events: none; opacity: .3; transition: opacity var(--dur-1, .15s);
+  --l: color-mix(in srgb, #fff 45%, transparent);
+  background: linear-gradient(to right, transparent calc(33.333% - .5px), var(--l) calc(33.333% - .5px), var(--l) calc(33.333% + .5px), transparent calc(33.333% + .5px),
+      transparent calc(66.666% - .5px), var(--l) calc(66.666% - .5px), var(--l) calc(66.666% + .5px), transparent calc(66.666% + .5px)),
+    linear-gradient(to bottom, transparent calc(33.333% - .5px), var(--l) calc(33.333% - .5px), var(--l) calc(33.333% + .5px), transparent calc(33.333% + .5px),
+      transparent calc(66.666% - .5px), var(--l) calc(66.666% - .5px), var(--l) calc(66.666% + .5px), transparent calc(66.666% + .5px)); }
+.art-stage.moving .art-thirds { opacity: 1; }
+.art-stage.is-empty .art-thirds, .art-stage.is-empty .art-hint { display: none; }
+.art-hint { position: absolute; left: .6em; right: .6em; bottom: .6em; width: fit-content; margin-inline: auto; padding: .25em .8em; border-radius: var(--r-pill);
+  background: color-mix(in srgb, #000 62%, transparent); color: #fff; font: 500 var(--fs-xs)/1.3 var(--font-ui); text-align: center; pointer-events: none; transition: opacity .3s; }
+.art-stage.touched .art-hint { opacity: 0; }
+.art-hint-touch { display: none; }
+@media (hover: none) { .art-hint-mouse { display: none; } .art-hint-touch { display: inline; } }
+.art-empty { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: .5em; padding: 1em; text-align: center; }
+.art-empty p { margin: 0; }
+.art-empty p:first-child { font-weight: 600; font-size: var(--fs-md); }
+.art-dlg.over .art-stage { outline: 2px dashed var(--accent); outline-offset: -6px; }
+.art-dlg.busy .art-stage { opacity: .6; cursor: progress; }
+
+/* «Вписать», «Заполнить», «Как было» — картинка доезжает до места */
+.art-dlg.glide [data-art-img] { transition: transform .24s cubic-bezier(.23, 1, .32, 1); }
+
+.art-zoom { display: flex; align-items: center; gap: .5em; margin: .75em 0 .2em; }
+.art-zoom input[type=range] { flex: 1; min-width: 0; margin: 0; accent-color: var(--accent); }
+.art-zoom .art-ib { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+.art-pct { min-width: 3.4em; text-align: right; font-weight: 600; font-size: var(--fs-sm); font-variant-numeric: lining-nums tabular-nums; }
+.art-acts { display: flex; flex-wrap: wrap; gap: .4em; margin-top: .45em; }
+.art-acts .btn { min-height: 2.5rem; gap: .35em; }
+.art-acts .ic { width: 1.05em; height: 1.05em; }
+.art-keys { margin: .65em 0 0; color: var(--muted); font-size: var(--fs-xs); line-height: 1.7; }
+.art-keys kbd { display: inline-block; min-width: 1.4em; margin: 0 .1em; padding: .05em .35em; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: var(--r-xs);
+  background: var(--bg2); color: var(--text); font: 600 var(--fs-2xs)/1.3 var(--font-ui); text-align: center; }
+@media (hover: none) { .art-keys { display: none; } }
+
+/* превью: плитка конструктора и картинка из описания расы или класса */
+.art-side h3 { margin: 0 0 .55em; color: var(--muted); font: 600 var(--fs-xs)/1.2 var(--font-ui); text-transform: uppercase; letter-spacing: .06em; }
+.art-prev-row { display: flex; gap: .9em; align-items: flex-start; }
+.art-prev-tile { flex: none; }
+.art-prev-tile .picker { display: block; margin: 0; }
+.art-prev-tile .picker-list { display: block; }
+.art-prev-tile li { width: 148px; }
+.art-prev-tile button { pointer-events: none; }
+.art-prev-hero { flex: none; width: 96px; }
+.art-prev-hero .pk-art { width: 96px; margin: 0 0 .35em; }
+.art-prev-hero .pk-art b { font-size: var(--fs-3xl); }
+.art-prev-hero small { display: block; color: var(--muted); font-size: var(--fs-2xs); line-height: 1.3; }
+.art-file { display: grid; gap: .6em; justify-items: start; margin-top: 1em; padding-top: .9em; border-top: 1px solid var(--hairline); }
+.art-file .btn { gap: .4em; }
+.art-file .ic { width: 1.05em; height: 1.05em; }
+
+/* телефон и узкое окно: окно во весь экран, всё в одну колонку */
+@media (max-width: 700px) {
+  dialog.modal.art-dlg { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border: 0; border-radius: 0; }
+  .art-dlg-head { padding: .45em .7em; }
+  .art-dlg-head h2 { font-size: var(--fs-lg); }
+  .art-dlg-body { grid-template-columns: minmax(0, 1fr); gap: 1.1em; padding: .7em .8em 1em; }
+  .art-dlg-foot { padding: .5em .8em calc(.55em + env(safe-area-inset-bottom, 0px)); }
+  .art-stage { height: min(21rem, calc(100dvh - 22rem)); min-height: 15rem; }
+  .art-acts .btn { flex: 1 1 calc(50% - .4em); justify-content: center; min-height: var(--touch); }
+  .art-prev-tile li { width: 128px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .art-dlg.glide [data-art-img], .art-edit-tag, .art-badge, .art-hint, .art-thirds { transition: none; }
+}

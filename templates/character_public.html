@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% from "_notes.html" import note_box with context %}
+{% from "_macros.html" import avatar %}
+{% set d = ch.data %}{% set k = ch.calc %}
+{% block title %}{{ ch.name }}{% endblock %}
+{% block content %}
+<div class="articlehead">
+  <div class="sheet-head">
+    <div class="portrait-box">{{ avatar(ch, 'portrait') }}</div>
+    <div>
+      <span class="cat">{{ campaign_title(campaign) if campaign else '—' }}</span>
+      <h1>{{ ch.name }}{% if ch.status != 'alive' %} <span class="status-badge status-{{ ch.status }}">{{ ch.status_name }}</span>{% endif %}</h1>
+      <p class="sheet-sub">{{ k.race_name or 'Раса не указана' }} · {% if k.cls %}{{ icon('k-' ~ k.cls.id) }} {{ k.cls.name }}, {% endif %}{{ k.level }} уровень
+        <br><span class="muted small">Игрок: {{ ch.owner or '—' }}</span></p>
+    </div>
+  </div>
+</div>
+<p class="live-link"><a class="btn btn-small btn-ghost" href="{{ url_for('party', cid=ch.campaign_id) }}">{{ icon('u-shield') }} Отряд: хиты и состояния →</a></p>
+{% set ap = d.appearance or {} %}
+{% if ap.values()|select|list or d.age %}
+<div class="card narrow">
+  <h3>Внешность</h3>
+  <dl class="kv">
+    {% if d.age %}<dt>Возраст</dt><dd>{{ d.age }}</dd>{% endif %}
+    {% for key, label in [('gender','Пол'),('height','Рост'),('weight','Вес'),('eyes','Глаза'),('hair','Волосы'),('skin','Кожа')] %}
+      {% if ap[key] %}<dt>{{ label }}</dt><dd>{{ ap[key] }}</dd>{% endif %}
+    {% endfor %}
+  </dl>
+  {% if ap.description %}<p class="pre">{{ ap.description }}</p>{% endif %}
+</div>
+{% endif %}
+{{ note_box('character', ch.id, label='Мои заметки о герое') }}
+<p class="muted small">{{ icon('u-lock') }} Характеристики, заклинания, ячейки, ресурсы, снаряжение и историю видят только игрок этого героя и Мастер. Что ваш герой знает о товарище, он узнаёт в игре.</p>
+{% endblock %}

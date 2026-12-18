@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Итоги боя · {{ c.name }}{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('combatstats.css') }}">{% endblock %}
+{% block live_cid %}{{ c.id }}{% endblock %}
+{% macro ev(e) -%}
+<li class="cr-ev {{ e.effect }}{{ ' crit' if e.crit }}{{ ' dead' if e.defeated }}">
+  <span class="cr-ic" aria-hidden="true">{{ '⚔' if e.effect == 'damage' else ('✚' if e.effect == 'heal' else '◈') }}</span>
+  <span class="cr-txt"><b>{{ e.actor or '—' }}</b> → <b>{{ e.target }}</b>:
+    {% if e.amount is not none %}<span class="cr-n">{{ e.amount }}</span> {{ 'урона' if e.effect == 'damage' else ('лечения' if e.effect == 'heal' else 'врем. хитов') }}
+    {% elif e.effect == 'damage' %}<span class="cr-n hid">попадание</span>{% else %}<span class="cr-n hid">лечение</span>{% endif %}
+    {% if e.dtype %}<span class="muted">({{ e.dtype }})</span>{% endif %}{% if e.label %}<span class="muted"> · {{ e.label }}</span>{% endif %}
+    {% if e.crit %}<em class="cr-tag crit">крит</em>{% endif %}{% if e.defeated %}<em class="cr-tag dead">повержен</em>{% endif %}</span>
+  {% if e.after is not none %}<span class="cr-hp {{ e.side }}" title="Хиты после: {{ e.after }}%"><i style="width: {{ e.after }}%"></i></span>{% endif %}
+</li>
+{%- endmacro %}
+{% block content %}
+<p class="muted small"><a href="{{ url_for('combat_reports', cid=c.id) }}">← Итоги боёв</a> · <a href="{{ url_for('party', cid=c.id) }}">Отряд</a></p>
+<h1>{{ icon('u-combat') }} Итоги боя</h1>
+<p class="muted">{{ when(rep.ended_at) }}{% if rep.session_number %} · сессия {{ rep.session_number }}{% endif %} · участвовали: {{ parts|map(attribute='name')|join(', ') }}</p>
+
+<div class="cr-stats">
+  <div><b>{{ totals.rounds }}</b><span>раундов</span></div>
+  {% if not hide %}<div><b>{{ rounds|sum(attribute='dealt_party') }}</b><span>урона нанёс отряд</span></div>{% endif %}
+  <div><b>{{ totals.taken }}</b><span>урона получил отряд</span></div>
+  <div><b>{{ totals.crits }}</b><span>критических</span></div>
+  <div><b>{{ totals.kills }}</b><span>поверженных</span></div>
+</div>
+
+{% if hide %}<p class="cr-note">{{ icon('u-lock') }} Хиты врагов скрыты: на графике видно только, как быстро они падали, без точных чисел.</p>{% endif %}
+{% if not totals.events %}<p class="empty-state">{{ icon('u-combat') }} <span>В этом бою не было записанных ударов и лечения. Итоги собираются из окна «Действие». Урон и лечение, вписанные прямо в хиты, сюда не попадают.</span></p>{% endif %}
+
+<section class="card cr-chart">
+  <h2>По раундам</h2>
+  <p class="muted small">Столбики: урон каждой стороны за раунд. Линии: как менялись хиты. Нажмите на раунд, чтобы увидеть разбор по ходам.</p>
+  <svg viewBox="0 0 {{ chart.W }} {{ chart.H }}" role="img" aria-label="График боя по раундам">
+    {% for v in (100, 50, 0) %}{% set gy = chart.P + (chart.H - 2 * chart.P) * (1 - v / 100) %}
+    <line x1="{{ chart.P }}" x2="{{ chart.W - chart.P }}" y1="{{ gy }}" y2="{{ gy }}" class="cr-grid"/><text x="{{ chart.P - 6 }}" y="{{ gy + 4 }}" text-anchor="end" class="cr-axis">{{ v }}%</text>{% endfor %}
+    {% for col in chart.cols %}
+    <g class="cr-col" data-round="{{ col.n }}" tabindex="0" role="button" aria-label="Раунд {{ col.n }}">
+      <rect class="cr-hit" x="{{ col.x }}" y="{{ chart.P - 8 }}" width="{{ col.w }}" height="{{ chart.H - chart.P * 2 + 24 }}"/>
+      <rect class="cr-bar party" x="{{ col.cx - col.bw - 1 }}" y="{{ chart.base - col.bp }}" width="{{ col.bw }}" height="{{ col.bp }}" style="--i: {{ loop.index0 }}"/>
+      <rect class="cr-bar enemy" x="{{ col.cx + 1 }}" y="{{ chart.base - col.be }}" width="{{ col.bw }}" height="{{ col.be }}" style="--i: {{ loop.index0 }}"/>
+      <text x="{{ col.cx }}" y="{{ chart.H - 14 }}" text-anchor="middle" class="cr-axis n">{{ col.n }}</text>
+    </g>
+    {% endfor %}
+    <polyline points="{{ chart.party }}" class="cr-line party" pathLength="1"/>
+    {% if chart.has_enemy %}<polyline points="{{ chart.enemy }}" class="cr-line enemy" pathLength="1"/>{% endif %}
+    {% for col in chart.cols %}<circle cx="{{ col.cx }}" cy="{{ col.yp }}" r="4" class="cr-pt party"/>{% if chart.has_enemy %}<circle cx="{{ col.cx }}" cy="{{ col.ye }}" r="4" class="cr-pt enemy"/>{% endif %}{% endfor %}
+  </svg>
+  <p class="cr-legend"><span class="party">▇ урон отряда</span><span class="enemy">▇ урон врагов</span><span class="party line">━ хиты отряда</span>{% if chart.has_enemy %}<span class="enemy line">━ хиты врагов</span>{% endif %}</p>
+</section>
+
+<div class="cr-rounds" role="group" aria-label="Раунды">
+  {% for r in rounds %}
+  <button type="button" class="cr-round" data-round="{{ r.n }}">
+    <b>Раунд {{ r.n }}</b>
+    <span class="cr-meter"><i class="party" style="width: {{ (r.rel_party * 100)|round }}%"></i></span>
+    <span class="cr-meter"><i class="enemy" style="width: {{ (r.rel_enemy * 100)|round }}%"></i></span>
+    <small>{% if r.dealt_party is not none %}отряд {{ r.dealt_party }} · {% endif %}враги {{ r.dealt_enemy }}{% if r.crits %} · крит ×{{ r.crits }}{% endif %}{% if r.kills %} · повержено {{ r.kills }}{% endif %}</small>
+  </button>
+  {% endfor %}
+</div>
+
+{% for r in rounds %}
+<section class="card cr-panel" id="cr-round-{{ r.n }}" data-panel="{{ r.n }}" hidden>
+  <h2>Раунд {{ r.n }}</h2>
+  {% for t in r.turns %}
+  <div class="cr-turn {{ t.side }}">
+    <h3><span class="cr-side">{{ 'Ход героя' if t.side == 'party' else ('Ход врага' if t.side == 'enemy' else 'Вне очереди') }}</span> {{ t.who }}</h3>
+    <ul>{% for e in t.events %}{{ ev(e) }}{% endfor %}</ul>
+  </div>
+  {% else %}<p class="muted">В этом раунде не записано ни ударов, ни лечения.</p>{% endfor %}
+</section>
+{% endfor %}
+<script src="{{ asset('combatstats.js') }}" defer></script>
+{% endblock %}

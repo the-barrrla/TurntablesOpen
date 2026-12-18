@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Тайные послания{% endblock %}
+{% block content %}
+<h1>{{ icon('u-mail') }} Тайные послания</h1>
+<p class="muted">Послания, которые Мастер прислал вам. Исчезающие после прочтения здесь не хранятся.</p>
+{% for m in rows %}
+<article class="card msg-kept style-{{ m.style }}">
+  <header class="row">
+    <span class="badge">{{ styles[m.style] }}</span>
+    <span class="muted small">{{ m.campaign }} · {{ when(m.at) }}</span>
+    {% if not m.read_at %}<span class="badge msg-new">новое</span>{% endif %}
+    <button type="button" class="btn btn-small btn-ghost msg-replay" data-msg="{{ m|tojson|forceescape }}">Открыть как в первый раз</button>
+  </header>
+  <p class="pre">{{ m.body }}</p>
+  {% if m.sign %}<p class="msg-sign-line">{{ m.sign }}</p>{% endif %}
+</article>
+{% else %}
+<p class="empty-state">{{ icon('u-mail') }} <span>Посланий пока нет. Когда Мастер пришлёт вам тайное послание, оно откроется посреди экрана.</span></p>
+{% endfor %}
+{% endblock %}

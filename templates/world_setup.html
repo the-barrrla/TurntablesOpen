@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Имя мира{% endblock %}
+{% block mainclass %}authwrap{% endblock %}
+{% block content %}
+<div class="card auth">
+  <h1>{{ icon('u-book') }} Как называется ваш мир?</h1>
+  <p>Дайте имя миру, в котором начнутся приключения вашего отряда.</p>
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Название мира
+      <input name="world_name" required autofocus maxlength="{{ world_name_max }}"
+             aria-describedby="world-name-hint" value="{{ request.form.get('world_name', '') }}">
+    </label>
+    <p class="muted small" id="world-name-hint">Имя можно изменить в настройках.</p>
+    <button class="btn">Открыть летопись</button>
+  </form>
+</div>
+{% endblock %}

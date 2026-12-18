@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Вход{% endblock %}
+{% block mainclass %}authwrap{% endblock %}
+{% block content %}
+<div class="card auth">
+  <h1>{{ icon('u-combat') }} {{ world_name }}</h1>
+  <p class="muted">Войдите, чтобы открыть летописи</p>
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Логин <input name="username" required autofocus autocomplete="username" autocapitalize="none" spellcheck="false" value="{{ request.form.get('username', '') or request.args.get('u', '') }}"></label>
+    <label>Пароль <input type="password" name="password" required autocomplete="current-password"></label>
+    <label class="switch sw-line"><input type="checkbox" name="remember" value="1"><span class="slider"></span> Запомнить меня</label>
+    <button class="btn">Войти</button>
+  </form>
+  <p class="muted">Нет аккаунта? <a href="{{ url_for('register') }}">Регистрация</a></p>
+  <p class="muted small">{{ icon('u-eye') }} <a href="{{ url_for('tv_key') }}">Вход для телевизора по коду</a></p>
+</div>
+{% endblock %}

@@ -1,0 +1,62 @@
+/* Итоги боя: график по раундам, плитки раундов, разбор по ходам (static/combatstats.js). */
+.cr-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: .6rem; margin: 1rem 0; }
+.cr-stats div { padding: .7em .9em; border: 1px solid var(--border); border-radius: var(--r-xl); background: var(--panel); animation: cr-up .4s ease both; }
+.cr-stats div:nth-child(2) { animation-delay: .05s; } .cr-stats div:nth-child(3) { animation-delay: .1s; } .cr-stats div:nth-child(4) { animation-delay: .15s; } .cr-stats div:nth-child(5) { animation-delay: .2s; }
+.cr-stats b { display: block; font: 700 var(--fs-3xl) var(--font-head, inherit); color: var(--accent2, var(--accent)); line-height: 1.1; }
+.cr-stats span { color: var(--muted); font-size: var(--fs-sm); }
+@keyframes cr-up { from { opacity: 0; transform: translateY(.6rem); } to { opacity: 1; transform: none; } }
+.cr-note { padding: .6em .9em; border: 1px dashed var(--border); border-radius: var(--r-lg); color: var(--muted); font-size: var(--fs-md); }
+.cr-chart svg { width: 100%; height: auto; max-height: 300px; }
+.cr-grid { stroke: color-mix(in srgb, var(--muted) 28%, transparent); stroke-dasharray: 3 5; }
+.cr-axis { font-size: var(--fs-2xs); fill: var(--muted); } .cr-axis.n { font-size: var(--fs-xs); }
+.cr-hit { fill: transparent; }
+.cr-col { cursor: pointer; outline: none; }
+.cr-col:hover .cr-hit, .cr-col:focus-visible .cr-hit, .cr-col.on .cr-hit { fill: color-mix(in srgb, var(--accent) 12%, transparent); }
+.cr-col:focus-visible .cr-hit { stroke: var(--focus); stroke-width: 2px; }
+.cr-col.on .cr-axis.n { fill: var(--accent2, var(--accent)); font-weight: 700; }
+.cr-bar { transform-box: fill-box; transform-origin: bottom; animation: cr-grow .6s cubic-bezier(.2, .9, .3, 1) both; animation-delay: calc(var(--i) * .07s); }
+.cr-bar.party { fill: color-mix(in srgb, var(--accent) 80%, transparent); }
+.cr-bar.enemy { fill: color-mix(in srgb, var(--red) 75%, transparent); }
+@keyframes cr-grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+.cr-line { fill: none; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: cr-draw 1.4s .2s ease-out forwards; }
+.cr-line.party { stroke: var(--green); } .cr-line.enemy { stroke: var(--red); stroke-dasharray: 1; }
+@keyframes cr-draw { to { stroke-dashoffset: 0; } }
+.cr-pt { stroke: var(--panel); stroke-width: 2; animation: cr-pop .4s .9s cubic-bezier(.3, 1.5, .5, 1) both; transform-box: fill-box; transform-origin: center; }
+.cr-pt.party { fill: var(--green); } .cr-pt.enemy { fill: var(--red); }
+@keyframes cr-pop { from { transform: scale(0); } to { transform: scale(1); } }
+.cr-legend { display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; font-size: var(--fs-sm); color: var(--muted); margin: .4rem 0 0; }
+.cr-legend .party { color: var(--accent); } .cr-legend .enemy { color: var(--red); }
+.cr-legend .party.line { color: var(--green); }
+
+.cr-rounds { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: .6rem; margin: 1rem 0; }
+.cr-round { text-align: left; display: grid; gap: .3em; padding: .7em .8em; border-radius: var(--r-xl); border: 1px solid var(--border); background: var(--panel); color: var(--text); cursor: pointer; font-family: var(--font-ui, inherit); transition: border-color .2s, transform .15s, background .2s; }
+@media (hover: hover) { .cr-round:hover { border-color: var(--accent); transform: translateY(-2px); } }
+.cr-round.on { border-color: var(--accent); background: var(--accent-faint, color-mix(in srgb, var(--accent) 10%, var(--panel))); }
+.cr-round small { color: var(--muted); }
+.cr-meter { display: block; height: .4rem; border-radius: var(--r-pill); background: color-mix(in srgb, var(--muted) 22%, transparent); overflow: hidden; }
+.cr-meter i { display: block; height: 100%; border-radius: inherit; transform-origin: left; animation: cr-meter .7s ease-out both; }
+.cr-meter i.party { background: var(--accent); } .cr-meter i.enemy { background: var(--red); }
+@keyframes cr-meter { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+.cr-panel { animation: cr-up .3s ease both; }
+.cr-turn { padding: .6em 0; border-top: 1px solid var(--border); }
+.cr-turn h3 { margin: 0 0 .3em; font-size: var(--fs-base); }
+.cr-side { display: inline-block; font: 600 var(--fs-2xs) var(--font-ui, inherit); text-transform: uppercase; letter-spacing: .06em; padding: .1em .55em; margin-right: .4em; border-radius: var(--r-pill); border: 1px solid var(--border); color: var(--muted); vertical-align: middle; }
+.cr-turn.party .cr-side { color: var(--accent2, var(--accent)); border-color: var(--accent); } .cr-turn.enemy .cr-side { color: var(--red); border-color: var(--red); }
+.cr-turn ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .3em; }
+.cr-ev { display: flex; align-items: center; gap: .6em; padding: .35em .5em; border-radius: var(--r-lg); background: var(--bg2); animation: cr-up .3s ease both; }
+.cr-ev .cr-ic { flex: none; width: 1.4em; text-align: center; color: var(--red); }
+.cr-ev.heal .cr-ic { color: var(--green); } .cr-ev.temp .cr-ic { color: var(--accent2, var(--accent)); }
+.cr-txt { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.cr-n { font-weight: 700; font-variant-numeric: tabular-nums; } .cr-n.hid { font-weight: 600; color: var(--muted); }
+.cr-tag { font-style: normal; font-size: var(--fs-2xs); padding: .05em .5em; margin-left: .35em; border-radius: var(--r-pill); text-transform: uppercase; letter-spacing: .05em; }
+.cr-tag.crit { background: color-mix(in srgb, var(--accent) 28%, transparent); } .cr-tag.dead { background: color-mix(in srgb, var(--red) 35%, transparent); }
+.cr-ev.dead { box-shadow: inset 3px 0 0 var(--red); }
+.cr-hp { flex: none; width: 3.6rem; height: .4rem; border-radius: var(--r-pill); background: color-mix(in srgb, var(--muted) 25%, transparent); overflow: hidden; }
+.cr-hp i { display: block; height: 100%; background: var(--green); border-radius: inherit; } .cr-hp.enemy i { background: var(--red); }
+.cr-link { display: grid; gap: .2em; text-decoration: none !important; color: var(--text); transition: transform .15s, border-color .2s; }
+@media (hover: hover) { .cr-link:hover { transform: translateY(-2px); border-color: var(--accent); } }
+@media (prefers-reduced-motion: reduce) {
+  .cr-stats div, .cr-bar, .cr-line, .cr-pt, .cr-meter i, .cr-panel, .cr-ev { animation: none !important; }
+  .cr-line { stroke-dashoffset: 0; } .cr-round, .cr-link { transition: none; }
+}

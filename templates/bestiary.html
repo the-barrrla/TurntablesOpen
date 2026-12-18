@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+{% block title %}Бестиарий{% endblock %}
+{% block content %}
+<div class="section-head">
+  <h1>{{ icon('u-book') }} Бестиарий</h1>
+  <a class="btn btn-small" href="{{ url_for('bestiary_edit') }}">+ Свой враг</a>
+</div>
+<p class="muted small tip-line">{{ total }} существ из SRD 5.1 и ваши собственные враги. <span class="help-wrap"><button type="button" class="help-q" aria-label="Подробнее" aria-expanded="false">?</button><span class="help-pop" role="note" hidden>Названия, характеристики и атаки переведены на русский, длинные описания способностей оставлены на английском, как в SRD. В бой враги добавляются в блоке «Бой» на вкладке «Отряд», со стандартными или своими хитами.</span></span></p>
+{% set cr_lo, cr_hi = args.get('cr_min', ''), args.get('cr_max', '') %}
+{% set i_lo = cr_steps.index(cr_lo) if cr_lo in cr_steps else 0 %}
+{% set i_hi = cr_steps.index(cr_hi) if cr_hi in cr_steps else cr_steps|length - 1 %}
+{% set SORTS = [('name', 'Имя'), ('cr', 'Опасность'), ('hp', 'Хиты')] %}
+{% set sort = (args.get('sort', '') or 'name').split('-') %}
+{% set n_found = n_customs + n_srd %}
+<form class="bestiary-filter bf" action="{{ url_for('bestiary_list') }}" data-bf>
+  <label class="wk-search bf-q">{{ icon('u-search') }}<input type="search" name="q" value="{{ args.get('q', '') }}" placeholder="Название (рус. или англ.)" aria-label="Поиск по названию" autocomplete="off"></label>
+  <div class="bf-row">
+    <span class="bf-lbl">Опасность</span>
+    <input type="hidden" name="cr_min" value="{{ cr_lo }}"><input type="hidden" name="cr_max" value="{{ cr_hi }}">
+    {# опасность «от–до» ползунком; дорожка окрашена по уровням угрозы (0–1 · 2–4 · 5–10 · 11–16 · 17+) #}
+    <div class="bf-range" data-bf-range data-steps="{{ cr_steps|join(' ') }}" style="--a: {{ i_lo }}; --b: {{ i_hi }}; --n: {{ cr_steps|length - 1 }}">
+      <input type="range" min="0" max="{{ cr_steps|length - 1 }}" step="1" value="{{ i_lo }}" aria-label="Опасность от" aria-valuetext="{{ cr_steps[i_lo] }}" data-bf-lo>
+      <input type="range" min="0" max="{{ cr_steps|length - 1 }}" step="1" value="{{ i_hi }}" aria-label="Опасность до" aria-valuetext="{{ cr_steps[i_hi] }}" data-bf-hi>
+    </div>
+    <output class="bf-cr-out" data-bf-cr-out>{{ 'любая' if not (cr_lo or cr_hi) else cr_steps[i_lo] ~ '–' ~ cr_steps[i_hi] }}</output>
+    <span class="bf-count" aria-live="polite"><b data-bf-n>{{ n_found }}</b> <span data-bf-word>существ</span></span>
+  </div>
+  <div class="bf-row">
+    <span class="bf-lbl">Порядок</span>
+    <input type="hidden" name="sort" value="{{ args.get('sort', '') }}">
+    <div class="seg bf-sort" role="group" aria-label="Сортировка">
+      {% for k, n in SORTS %}<button type="button" data-sort="{{ k }}" aria-pressed="{{ 'true' if sort[0] == k else 'false' }}">{{ n }} <span class="bf-dir" aria-hidden="true">{{ '↓' if sort[0] == k and sort|length > 1 else '↑' }}</span></button>{% endfor %}
+    </div>
+  </div>
+  <div class="chips bf-types" role="radiogroup" aria-label="Тип">
+    {% for k, n in types %}<label class="chip"><input type="radio" name="type" value="{{ k }}" {{ 'checked' if args.get('type', '') == k }}>{{ n }} <span class="n" data-bf-t="{{ k }}"></span></label>{% endfor %}
+  </div>
+  <noscript><button class="btn btn-small btn-ghost">Найти</button></noscript>
+</form>
+
+{% macro mrow(m) %}
+{% set key = ('my', m.id) if m.my else ('srd', m.id) %}
+{% set t = 1 if m.cr_n <= 1 else 2 if m.cr_n <= 4 else 3 if m.cr_n <= 10 else 4 if m.cr_n <= 16 else 5 %}
+<a class="mon-row" href="{{ url_for('bestiary_view', ref=m.id if m.my else 'srd:' ~ m.id) }}" data-n="{{ (m.name ~ ' ' ~ (m.en or ''))|lower }}" data-cr="{{ m.cr_n }}" data-hp="{{ m.hp or 0 }}"
+   data-t="{% if m.my %}{% for k, n in types if k and k in (m.type or '')|lower %}{{ k }} {% endfor %}{% else %}{{ m.type_key }}{% endif %}"{{ ' hidden' if key not in shown }}>
+  <span class="mon-cr cr-t{{ t }}" data-tip="Опасность {{ m.cr }}">{{ m.cr }}</span>
+  <span class="mon-name"><b>{{ m.name }}</b>{% if m.en %} <span class="muted small">{{ m.en }}</span>{% endif %}<br>
+    <span class="muted small">{{ m.size }} {{ m.type }}</span></span>
+  <span class="mon-stats"><span data-tip="Класс доспеха">{{ icon('u-shield') }} {{ m.ac }}</span> <span data-tip="Хиты">{{ icon('u-heart') }} {{ m.hp }}</span></span>
+</a>
+{% endmacro %}
+
+{% if customs %}
+<section class="bf-sec" data-bf-sec{{ ' hidden' if not n_customs }}>
+<h2>Мои враги <span class="muted small" data-bf-sn>{{ n_customs }}</span></h2>
+<div class="mon-list">{% for m in customs %}{{ mrow(m) }}{% endfor %}</div>
+</section>
+{% endif %}
+<section class="bf-sec" data-bf-sec{{ ' hidden' if not n_srd }}>
+<h2>SRD <span class="muted small" data-bf-sn>{{ n_srd }}</span></h2>
+<div class="mon-list">{% for m in srd %}{{ mrow(m) }}{% endfor %}</div>
+</section>
+{% import "_scenes.html" as sc %}
+<div class="empty2 bf-empty" data-bf-empty{{ ' hidden' if n_found }}>
+  {{ sc.magnifier() }}
+  <h2 class="e2-title">Таких существ нет</h2>
+  <p>Попробуйте другое название или снимите часть фильтров.</p>
+  <p><button type="button" class="btn btn-ghost" data-bf-reset>Сбросить фильтры</button> <a class="btn" href="{{ url_for('bestiary_edit') }}">+ Свой враг</a></p>
+</div>
+<p class="muted small">{{ source }}</p>
+<script>
+(function () {
+  var f = document.querySelector('[data-bf]'); if (!f) return;
+  var rows = Array.prototype.slice.call(document.querySelectorAll('.mon-row'));
+  var q = f.elements.q, lo = f.elements.cr_min, hi = f.elements.cr_max, srt = f.elements.sort;
+  var rng = f.querySelector('[data-bf-range]'), rLo = rng.querySelector('[data-bf-lo]'), rHi = rng.querySelector('[data-bf-hi]');
+  var steps = rng.dataset.steps.split(' '), last = steps.length - 1, out = f.querySelector('[data-bf-cr-out]');
+  var lists = Array.prototype.slice.call(document.querySelectorAll('.mon-list')), sortSeg = f.querySelector('.bf-sort');
+  // ползунок «от–до»: ручки не заходят друг за друга; крайние положения — «любая»
+  function slide(e) {
+    var a = +rLo.value, b = +rHi.value;
+    if (a > b) { if (e && e.target === rLo) rHi.value = b = a; else rLo.value = a = b; }
+    rng.style.setProperty('--a', a); rng.style.setProperty('--b', b);
+    rLo.setAttribute('aria-valuetext', steps[a]); rHi.setAttribute('aria-valuetext', steps[b]);
+    lo.value = a > 0 ? steps[a] : ''; hi.value = b < last ? steps[b] : '';
+    out.textContent = a === 0 && b === last ? 'любая' : steps[a] === steps[b] ? steps[a] : steps[a] + '–' + steps[b];
+  }
+  // поверх: какую ручку двигать, решает ближайшая к нажатию (иначе верхняя перекрывает нижнюю)
+  rng.addEventListener('pointerdown', function (e) {
+    var r = rng.getBoundingClientRect(), pad = 10, v = (e.clientX - r.left - pad) / (r.width - 2 * pad) * last;
+    var near = Math.abs(v - rLo.value) <= Math.abs(v - rHi.value) ? rLo : rHi;
+    if (+rLo.value === +rHi.value) near = v < +rLo.value ? rLo : rHi;
+    rLo.style.zIndex = near === rLo ? 3 : 2; rHi.style.zIndex = near === rHi ? 3 : 2;
+  });
+  [rLo, rHi].forEach(function (r) { r.addEventListener('input', function (e) { slide(e); apply(); }); });
+  // сортировка: по имени, опасности, хитам; повторное нажатие — в обратную сторону
+  function sortRows() {
+    var p = (srt.value || 'name').split('-'), key = p[0], dir = p[1] ? -1 : 1;
+    lists.forEach(function (l) {
+      var rs = Array.prototype.slice.call(l.children);
+      rs.sort(function (x, y) {
+        var d = key === 'name' ? 0 : (+x.dataset[key] - +y.dataset[key]);
+        return dir * (d || x.dataset.n.localeCompare(y.dataset.n, 'ru'));
+      });
+      rs.forEach(function (r) { l.appendChild(r); });
+    });
+    sortSeg.querySelectorAll('button').forEach(function (b) {
+      var on = b.dataset.sort === key; b.setAttribute('aria-pressed', String(on));
+      b.querySelector('.bf-dir').textContent = on && dir < 0 ? '↓' : '↑';
+    });
+  }
+  sortSeg.addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    var cur = srt.value || 'name';
+    srt.value = cur === b.dataset.sort ? b.dataset.sort + '-desc' : b.dataset.sort;
+    if (srt.value === 'name') srt.value = '';
+    sortRows(); apply();
+  });
+  function crv(s) { if (s === '') return null; if (s.indexOf('/') > 0) { var p = s.split('/'); return p[0] / p[1]; } return +s; }
+  function word(n) { var a = n % 10, b = n % 100; return a === 1 && b !== 11 ? 'существо' : a >= 2 && a <= 4 && (b < 12 || b > 14) ? 'существа' : 'существ'; }
+  function apply(push) {
+    var s = q.value.trim().toLowerCase(), t = (f.querySelector('input[name=type]:checked') || {}).value || '';
+    var l = crv(lo.value), h = crv(hi.value), per = {}, total = 0;
+    rows.forEach(function (r) {
+      var cr = +r.dataset.cr, base = (!s || r.dataset.n.indexOf(s) >= 0) && (l === null || cr >= l) && (h === null || cr <= h);
+      if (base) { per[''] = (per[''] || 0) + 1; r.dataset.t.split(' ').forEach(function (k) { if (k) per[k] = (per[k] || 0) + 1; }); }
+      var ok = base && (!t || (' ' + r.dataset.t + ' ').indexOf(' ' + t + ' ') >= 0);
+      r.hidden = !ok; if (ok) total++;
+    });
+    document.querySelectorAll('[data-bf-sec]').forEach(function (sec) {
+      var n = sec.querySelectorAll('.mon-row:not([hidden])').length; sec.hidden = !n; sec.querySelector('[data-bf-sn]').textContent = n;
+    });
+    f.querySelectorAll('[data-bf-t]').forEach(function (el) { var n = per[el.dataset.bfT] || 0; el.textContent = n; el.closest('.chip').classList.toggle('zero', !n); });
+    f.querySelector('[data-bf-n]').textContent = total; f.querySelector('[data-bf-word]').textContent = word(total);
+    document.querySelector('[data-bf-empty]').hidden = total > 0;
+    if (push !== false) {
+      var u = new URLSearchParams();
+      if (q.value.trim()) u.set('q', q.value.trim()); if (t) u.set('type', t); if (lo.value) u.set('cr_min', lo.value); if (hi.value) u.set('cr_max', hi.value);
+      if (srt.value) u.set('sort', srt.value);
+      history.replaceState(history.state, '', location.pathname + (u.toString() ? '?' + u : ''));
+    }
+  }
+  q.addEventListener('input', apply);
+  f.addEventListener('change', function (e) { if (e.target.name === 'type') apply(); });
+  f.addEventListener('submit', function (e) { e.preventDefault(); apply(); });
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest('[data-bf-reset]')) return;
+    q.value = ''; f.querySelector('input[name=type][value=""]').checked = true;
+    rLo.value = 0; rHi.value = last; slide();
+    apply(); q.focus();
+  });
+  slide(); if (srt.value) sortRows();
+  apply(false);
+  // на телефоне ряды листаются вбок — показать выбранное
+  var chk = f.querySelector('input[name=type]:checked');
+  [chk && chk.closest('.chip')].forEach(function (el) {
+    var p = el && el.parentNode; if (!p || p.scrollWidth <= p.clientWidth) return;
+    p.scrollLeft += el.getBoundingClientRect().left - p.getBoundingClientRect().left - 12;
+  });
+})();
+</script>
+{% endblock %}

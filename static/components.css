@@ -1,0 +1,114 @@
+/* Общие компоненты (часть 2 из 3 бывшего style.css): раскладка, карточки, плашки и чипы, таблицы, сообщения.
+   Подключается после base.css и перед screens.css. */
+/* ==========================================================================
+   Раскладка, карточки, сообщения
+   ========================================================================== */
+.container { width: 100%; max-width: min(96vw, 80em); margin: 0 auto; padding: 1.2em 1.4em 4em; }
+.authwrap { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; min-height: 100dvh; padding: 1em; }
+/* ---- Карточка — одна основа:
+   панель темы, тонкая линия, радиус --r-lg, щедрые поля, без тени. Карточка-ссылка (a.card) — целиком нажимается:
+   наведение — мягкая тень, фокус — кольцо. Особенности стилей — static/styles.css. ---- */
+.card { background: var(--panel); border: var(--border-w) solid var(--hairline); border-radius: var(--r-lg); padding: var(--sp-5) var(--sp-6); }
+:where(a.card) { display: block; color: inherit; text-decoration: none; transition: border-color var(--dur-1), box-shadow var(--dur-1); }
+@media (hover: hover) { :where(a.card):hover { border-color: var(--border); box-shadow: var(--elev-1); } }
+a.card:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-off); }
+.card[aria-disabled="true"] { opacity: .55; pointer-events: none; }
+.card[aria-busy="true"] { cursor: progress; opacity: .7; }
+.card h3:first-child, .card h2:first-child { margin-top: 0; }
+.auth { width: 100%; max-width: 520px; padding: 1.6em 2em; text-align: center; overflow-wrap: anywhere; }
+.auth form { text-align: left; }
+.auth .btn { width: 100%; margin-top: .6em; }
+.narrow { max-width: 420px; }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 2em; }
+.sidebar .card { position: sticky; top: 80px; }
+@media (max-width: 860px) { .layout { grid-template-columns: 1fr; } .sidebar .card { position: static; } }
+
+.flash { padding: .6em 1em; border-radius: var(--r-sm); margin-bottom: 1em; border: var(--border-w) solid; font-family: var(--font-ui); font-size: var(--fs-md); }
+.flash-ok { border-color: var(--green); background: color-mix(in srgb, var(--green) 13%, var(--panel)); }
+.flash-error { border-color: var(--red); background: color-mix(in srgb, var(--red) 13%, var(--panel)); }
+.flash-info { border-color: var(--blue); background: color-mix(in srgb, var(--blue) 13%, var(--panel)); }
+.warn { border: 1px solid var(--red); background: color-mix(in srgb, var(--red) 13%, var(--panel)); color: color-mix(in srgb, var(--red) 45%, var(--text)); border-radius: var(--r-sm); padding: .5em .8em; margin: .6em auto; font-family: var(--font-ui); font-size: var(--fs-md); max-width: 640px; }
+
+/* ---- Плашки, бейджи, чипы — одна основа:
+   .badge — статус или счётчик: бледная акцентная плашка, мелкий капс с разрядкой; .cat — раздел, тихая плашка;
+   .chip — фильтр или выбор: тонкая линия, выбранный (.active) — бледная акцентная плашка, отмеченный (.on) — с рамкой акцентом.
+   Смысл — словом, не только цветом. Нажимаемый чип (a, button, label): наведение — только мышью, фокус — кольцо,
+   недоступный — бледнее, на касании не ниже 44 px. Особенности стилей — static/styles.css. ---- */
+.badge { display: inline-block; font-size: var(--fs-2xs); line-height: 1.45; padding: .1em .6em; border-radius: var(--r-pill); background: var(--accent-strong); color: color-mix(in srgb, var(--accent-text) 75%, var(--text)); font-family: var(--font-ui); vertical-align: middle; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; font-variant-numeric: tabular-nums; }
+.badge.secret { background: color-mix(in srgb, var(--secret) 20%, transparent); color: color-mix(in srgb, var(--secret) 65%, var(--text)); }
+.cat { display: inline-block; font-size: var(--fs-2xs); line-height: 1.45; padding: .1em .6em; border: 0; border-radius: var(--r-pill); background: var(--hover); color: var(--muted); font-family: var(--font-ui); letter-spacing: .05em; text-transform: uppercase; margin-left: var(--sp-2); }
+@media (hover: hover) { a.cat:hover { color: var(--accent2); text-decoration: none; } }
+a.cat:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-off); }
+ul.plain { list-style: none; padding: 0; margin: 0; }
+ul.plain li { padding: .15em 0; }
+ul.recent { padding-left: 1.1em; }
+ul.recent li { margin: .25em 0; }
+.inline-list { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: .4em 1.2em; }
+.chips { display: flex; flex-wrap: wrap; gap: .4em; margin-bottom: 1em; }
+.chip { display: inline-flex; align-items: center; gap: var(--sp-2); padding: .2em .8em; background: transparent; border: var(--border-w) solid var(--hairline); border-radius: var(--r-pill); color: var(--text); font-family: var(--font-ui); font-size: var(--fs-sm);
+  transition: background-color var(--dur-1), border-color var(--dur-1), color var(--dur-1); }
+.chip.active { background: var(--accent-strong); color: color-mix(in srgb, var(--accent-text) 75%, var(--text)); border-color: color-mix(in srgb, var(--accent) 50%, transparent); font-weight: 600; }
+.chip.on { background: var(--accent-strong); border-color: var(--accent); color: var(--text); }
+@media (hover: hover) { :is(a, button, label).chip:hover { border-color: var(--border); background: var(--hover); text-decoration: none; } }
+:is(a, button).chip:focus-visible, label.chip:focus-within:has(:focus-visible) { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-off); }
+:is(a, button, label).chip:is([aria-disabled="true"], :disabled, :has(input:disabled)) { opacity: .45; cursor: not-allowed; }
+@media (pointer: coarse) { :is(a, button, label).chip { min-height: var(--touch); } }
+.toolbar { display: flex; flex-wrap: wrap; gap: .4em; margin-bottom: 1em; }
+.row { display: flex; gap: 1em; align-items: flex-end; flex-wrap: wrap; }
+.row .grow, .row label.grow { flex: 1; min-width: min(200px, 100%); }
+.section-head { display: flex; align-items: center; gap: .6em 1em; flex-wrap: wrap; margin-bottom: .5em; }
+.section-head h2 { margin: 0; }
+/* «?» — у правого края шапки секции, на одной линии с краем рамки */
+.section-head > .help-wrap { margin-left: auto; vertical-align: baseline; display: inline-flex; }
+.section-head > .help-wrap .help-q { margin: 0; }
+.group-title { font-size: var(--fs-xl); margin-top: 1.4em; }
+
+/* Таблицы */
+/* ---- Таблица — одна основа: шапка мельче и жирнее, строки разделены тонкой линией,
+   числа (td.n, .num) — справа и табличными цифрами. Широкая таблица листается внутри .table-wrap, страница вбок не едет.
+   Состояния строк: наведение — только мышью; текущая (aria-current, .current) — бледная акцентная подложка и полоса слева;
+   строка с фокусом внутри — тоже подсвечена; недоступная (.is-off, .status-dead) — бледнее. Пусто — .table-empty в одной ячейке на всю ширину.
+   Особенности стилей — static/styles.css. ---- */
+.table { width: 100%; border-collapse: collapse; font-family: var(--font-ui); font-size: var(--fs-md); font-variant-numeric: tabular-nums; }
+.table th, .table td { text-align: left; padding: var(--sp-3) var(--sp-4); border-bottom: var(--border-w) solid var(--hairline); vertical-align: middle; }
+.table th { color: var(--accent2); font-size: var(--fs-sm); font-weight: 600; line-height: var(--lh-snug); border-bottom-color: var(--border); }
+.table :is(td, th).n, .table .num { text-align: right; }
+.table tbody tr { transition: background-color var(--dur-1); }
+@media (hover: hover) { .table tbody tr:hover { background: var(--hover); } }
+.table tbody tr:focus-within { background: var(--accent-faint); }
+.table tr:is([aria-current="true"], .current) > :first-child { box-shadow: inset 3px 0 0 var(--accent); }
+.table tr:is([aria-current="true"], .current) { background: var(--accent-soft); }
+.table tr.is-off { opacity: .55; }
+.table .table-empty { padding: var(--sp-6); text-align: center; color: var(--muted); }
+.table-wrap { overflow-x: auto; border: var(--border-w) solid var(--hairline); border-radius: var(--radius); -webkit-overflow-scrolling: touch; }
+.table-wrap > .table { margin: 0; }
+.table-wrap > .table tr:last-child > td { border-bottom: 0; }
+.table-wrap:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-off); }
+
+/* Панель форматирования над полем Markdown */
+.mdbar { display: flex; flex-wrap: wrap; gap: 2px; margin-top: var(--sp-1, .3em); padding: 3px; background: var(--bg2); border: var(--border-w) solid var(--border); border-bottom: 0; border-radius: var(--r-md) var(--r-md) 0 0; }
+.mdb { min-width: 2.4em; min-height: 2.2em; padding: 0 .6em; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--muted); font: 600 var(--fs-sm) var(--font-ui); cursor: pointer; }
+.mdb-bold { font-weight: 800; } .mdb-italic { font-style: italic; }
+@media (hover: hover) { .mdb:hover { background: var(--hover); color: var(--text); } }
+.mdb:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: -2px; }
+@media (pointer: coarse) { .mdb { min-width: var(--touch); min-height: var(--touch); } }
+textarea.has-mdbar { margin-top: 0; border-top-left-radius: 0; border-top-right-radius: 0; }
+
+/* Аккаунт (10.9): разделы слева, формы справа; на телефоне разделы — строкой чипов сверху */
+.acc-layout { display: grid; grid-template-columns: 13rem minmax(0, 40rem); gap: var(--sp-4, 1.2em); align-items: start; }
+.acc-nav { position: sticky; top: 4.6rem; display: grid; gap: 2px; }
+.acc-nav a { display: flex; align-items: center; gap: .55em; min-height: 2.6em; padding: 0 .8em; border-radius: var(--r-md); color: var(--text); text-decoration: none; font-family: var(--font-ui); }
+@media (hover: hover) { .acc-nav a:hover { background: var(--hover); text-decoration: none; } }
+.acc-main { display: grid; gap: var(--sp-4, 1.2em); min-width: 0; }
+.acc-main > .card { margin: 0; scroll-margin-top: 5rem; }
+@media (max-width: 700px) {
+  .acc-layout { grid-template-columns: minmax(0, 1fr); }
+  .acc-nav { position: static; display: flex; flex-wrap: wrap; gap: .4em; }
+  .acc-nav a { min-height: var(--touch); border: var(--border-w) solid var(--border); border-radius: var(--r-pill); }
+}
+
+/* Знак кампании (turntables/campaign_sign.py): линии и звёзды цветом текста. Толщина линии — --sign-w в единицах рисунка
+   (рамка 524×500): чем мельче знак, тем толще линия, чтобы он не терялся рядом со значками сайта. */
+.camp-sign { display: block; width: 1.15em; height: 1.15em; flex: none; overflow: visible; }
+.camp-sign path { fill: none; stroke: currentColor; stroke-width: var(--sign-w, 36); stroke-linecap: round; stroke-linejoin: round; }
+.camp-sign circle { fill: currentColor; }

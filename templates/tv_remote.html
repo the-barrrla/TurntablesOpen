@@ -1,0 +1,286 @@
+{% extends "base.html" %}
+{% block title %}Пульт телевизора{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('tv-remote.css') }}">{% endblock %}
+{% block content %}
+<h1>{{ icon('u-eye') }} Пульт телевизора</h1>
+<p class="muted tip-line">Что показывать на экране наблюдателя. <span class="help-wrap"><button type="button" class="help-q" aria-label="Подробнее" aria-expanded="false">?</button><span class="help-pop" role="note" hidden>Телевизор видит только то, что известно всем игрокам сразу: без секретов, хитов врагов, тайных заметок и показов части отряда.
+  С другой страницы он сам возвращается на «Отряд» через {{ back_after }} мин, если пультом ничего не трогали, а когда начинается бой, возвращается сразу.</span></span></p>
+
+<div class="tvr">
+
+{# ---- Что сейчас на экране: страница, раскладка, масштаб; кампания; открыть экран ---- #}
+<section class="card tvr-hero" aria-label="Сейчас на экране">
+  <div class="tvr-now" aria-live="polite">
+    <span class="tvr-screen" aria-hidden="true">{{ icon('u-tv') }}</span>
+    <span class="tvr-now-text">
+      <span class="tvr-now-k">Сейчас на экране</span>
+      <b class="tvr-now-v" id="tvr-status">{{ pages[scr.page] }}{% if scr.page == 'recap' %} {{ scr.arg }}{% elif scr.page in ('wiki', 'ref') %}: {{ scr.arg }}{% endif %}</b>
+      <span class="tvr-now-meta"><span class="tvr-tag">{{ icon('u-layers') }} <span id="tvr-layout">{{ layouts[scr.layout] }}</span></span><span class="tvr-tag"><span id="tvr-zoom">{{ scr.zoom }}</span>%</span></span>
+    </span>
+    <span class="tvr-msg small" id="tvr-msg"></span>
+  </div>
+  {% if camps|length > 1 %}
+  <form method="post" class="tvr-camp" data-remote>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="campaign">
+    <label>Кампания на экране
+      <select name="campaign_id" onchange="this.form.requestSubmit ? this.form.requestSubmit() : this.form.submit()">
+        {% for k in camps %}<option value="{{ k.id }}" {{ 'selected' if k.id == scr.campaign_id }}>{{ campaign_title(k) }}{{ ' (завершена)' if k.status != 'current' }}</option>{% endfor %}
+      </select></label>
+    <noscript><button class="btn btn-small">Показать</button></noscript>
+  </form>
+  {% endif %}
+  <a class="btn btn-ghost tvr-open" href="{{ url_for('tv') }}" target="_blank" rel="noopener">{{ icon('u-eye') }} Открыть экран</a>
+</section>
+
+<div class="tvr-col">
+  {# ---- Что показать: две главные страницы и показы на весь экран ---- #}
+  <section class="card tvr-card tvr-what">
+    <h2>Что показать</h2>
+    <form method="post" class="tvr-pages" data-remote>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="page">
+      <button class="btn tvr-big{{ ' btn-ghost' if scr.page != 'party' }}" name="page" value="party" data-page="party" aria-pressed="{{ 'true' if scr.page == 'party' else 'false' }}">{{ icon('u-shield') }} Отряд</button>
+      <button class="btn tvr-big{{ ' btn-ghost' if scr.page != 'campaigns' }}" name="page" value="campaigns" data-page="campaigns" aria-pressed="{{ 'true' if scr.page == 'campaigns' else 'false' }}">{{ icon('u-book') }} Кампании и рекапы</button>
+    </form>
+
+    <div class="tvr-rows">
+      <form method="post" class="tvr-row" data-remote>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="page"><input type="hidden" name="page" value="show">
+        <h3 class="tvr-row-h">{{ icon('u-scroll') }} Показ <span class="help-wrap"><button type="button" class="help-q" aria-label="Подробнее о показе" aria-expanded="false">?</button><span class="help-pop" role="note" hidden>Любой материал этой кампании на весь телевизор: изображение, текст, видео или звук. Показ виден всем за столом; на телефоны не отправляется.
+  Без таймера. Чтобы закончить показ, нажмите «Отряд» или выберите другую страницу.</span></span></h3>
+        <div class="tvr-row-c">
+          {% if handouts %}<div class="tvr-pick"><select name="arg" aria-label="Раздаточный материал">{% for h in handouts %}<option value="{{ h.id }}" {{ 'selected' if scr.page == 'show' and scr.arg == h.id|string }}>{{ h.title }}</option>{% endfor %}</select></div><button class="btn btn-ghost">{{ icon('u-tv') }} Показать</button>
+          {% else %}<p class="tvr-empty">В этой кампании пока нет раздаточных материалов.</p>{% endif %}
+        </div>
+      </form>
+
+      <div class="tvr-row">
+        <h3 class="tvr-row-h">{{ icon('u-map') }} Карта и поле{% if maps %} <span class="help-wrap"><button type="button" class="help-q" aria-label="Подробнее о поле на ТВ" aria-expanded="false">?</button><span class="help-pop" role="note" hidden>Поле на телевизоре видно глазами отряда: спрятанные фишки не показываются. Камерой вы управляете со страницы поля, вкладка «ТВ». «Затемнить ТВ» закрывает экран чёрной заставкой «Пауза», пока вы меняете поле.</span></span>{% endif %}</h3>
+        <div class="tvr-row-c">
+          {% if maps %}
+          <form method="post" class="tvr-ctl" data-remote>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="page"><input type="hidden" name="page" value="map">
+            <div class="tvr-pick"><select name="arg" aria-label="Карта или поле">{% for x in maps %}<option value="{{ x.id }}" {{ 'selected' if scr.page == 'map' and scr.arg == x.id|string }}>{{ 'Поле: ' if x.kind == 'field' else 'Карта: ' }}{{ x.title }}</option>{% endfor %}</select></div><button class="btn btn-ghost">{{ icon('u-tv') }} Поле на ТВ</button>
+          </form>
+          <form method="post" class="tvr-keys" data-remote role="group" aria-label="Затемнение телевизора">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="blackout">
+            <button class="btn btn-ghost btn-small" name="on" value="1">{{ icon('u-eye-off') }} Затемнить ТВ</button>
+            <button class="btn btn-ghost btn-small" name="on" value="0">{{ icon('u-eye') }} Снять затемнение</button>
+          </form>
+          {% else %}<p class="tvr-empty">Карт и полей в этой кампании пока нет.</p>{% endif %}
+        </div>
+      </div>
+
+      <form method="post" class="tvr-row" data-remote>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="page"><input type="hidden" name="page" value="recap">
+        <h3 class="tvr-row-h">{{ icon('u-quill') }} Рекап сессии</h3>
+        <div class="tvr-row-c">
+          {% if sessions %}<div class="tvr-pick"><select name="arg" aria-label="Сессия">
+            {% for s in sessions %}<option value="{{ s.number }}" {{ 'selected' if scr.page == 'recap' and scr.arg == s.number|string }}>Сессия {{ s.number }}{{ ': ' ~ s.title if s.title }}{{ '' if s.has_recap else ' (рекапа нет)' }}</option>{% endfor %}
+          </select></div><button class="btn btn-ghost">{{ icon('u-tv') }} Показать</button>
+          {% else %}<p class="tvr-empty">Сессий пока нет.</p>{% endif %}
+        </div>
+      </form>
+
+      <form method="post" class="tvr-row" data-remote>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="page"><input type="hidden" name="page" value="wiki">
+        <h3 class="tvr-row-h">{{ icon('u-book') }} Статья вики <span class="help-wrap"><button type="button" class="help-q" aria-label="Подробнее о статьях на ТВ" aria-expanded="false">?</button><span class="help-pop" role="note" hidden>Только опубликованные статьи; тайные куски (%%…%% и выноски [!secret]) на экране не видны. На странице статьи есть кнопка «Показать на ТВ».</span></span></h3>
+        <div class="tvr-row-c">
+          <div class="tvr-pick"><input name="arg" list="tvr-articles" placeholder="Название статьи…" aria-label="Статья" autocomplete="off" value="{{ scr.arg if scr.page == 'wiki' }}"></div>
+          <button class="btn btn-ghost">{{ icon('u-tv') }} Показать на ТВ</button>
+          <datalist id="tvr-articles">{% for t in articles %}<option value="{{ t }}">{% endfor %}</datalist>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  {# ---- Звук и перерыв ---- #}
+  <section class="card tvr-card">
+    <h2>Звук и перерыв</h2>
+    <div class="tvr-line">
+      <span class="tvr-k" id="tvr-k-sound">{{ icon('u-sound') }} Общие звуки <span class="help-wrap"><button type="button" class="help-q" aria-label="Подробнее об общих звуках" aria-expanded="false">?</button><span class="help-pop" role="note" hidden>Общие заставки, урон, лечение и другие публичные эффекты звучат только на ТВ. Личные сигналы, «Ваш ход», сообщения и звук видео/аудиоматериалов сохраняются. На телевизоре нужно нажать «Начать показ».</span></span></span>
+      <form method="post" class="seg tvr-seg" data-remote data-thumb role="group" aria-labelledby="tvr-k-sound">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="sound">
+        <button name="enabled" value="1" data-common-sound="1" aria-pressed="{{ 'true' if scr.common_sound_only else 'false' }}">Только на телевизоре</button>
+        <button name="enabled" value="0" data-common-sound="0" aria-pressed="{{ 'false' if scr.common_sound_only else 'true' }}">На всех устройствах</button>
+      </form>
+    </div>
+    {% if scr.campaign_id %}
+    <div class="tvr-line">
+      <span class="tvr-k" id="tvr-k-break">{{ icon('u-flame') }} Перерыв <span class="help-wrap"><button type="button" class="help-q" aria-label="Подробнее о перерыве" aria-expanded="false">?</button><span class="help-pop" role="note" hidden>Телевизор сам покажет костёр с отсчётом. Работает только во время сессии.</span></span></span>
+      <div class="tvr-break">
+        <form method="post" action="{{ url_for('break_action', cid=scr.campaign_id) }}" class="tvr-keys" role="group" aria-labelledby="tvr-k-break">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ url_for('tv_remote') }}">
+          <input type="hidden" name="action" value="start"><input type="hidden" name="stop_timer" value="1">
+          {% for m in [10, 15, 20] %}<button class="btn btn-ghost" name="minutes" value="{{ m }}">{{ m }} мин</button>{% endfor %}
+        </form>
+        <form method="post" action="{{ url_for('break_action', cid=scr.campaign_id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ url_for('tv_remote') }}">
+          <button class="btn btn-ghost" name="action" value="end">Закончить перерыв</button>
+        </form>
+      </div>
+    </div>
+    {% endif %}
+  </section>
+</div>
+
+<div class="tvr-col">
+  {# ---- Управление экраном: кнопки на ТВ, масштаб, прокрутка, раскладка ---- #}
+  <section class="card tvr-card">
+    <h2>Управление экраном</h2>
+    <div class="tvr-remote">
+      <div class="tvr-dpad">
+        <span class="tvr-k" id="tvr-k-nav">Кнопки на экране ТВ <span class="help-wrap"><button type="button" class="help-q" aria-label="Подробнее о кнопках на экране" aria-expanded="false">?</button><span class="help-pop" role="note" hidden>Стрелки перемещают выделение между кнопками на телевизоре. «Нажать» включает выбранную кнопку.</span></span></span>
+        <form method="post" class="tvr-nav" data-remote role="group" aria-labelledby="tvr-k-nav">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="nav">
+          <button class="btn btn-ghost" name="dir" value="up" aria-label="Выше">↑</button>
+          <button class="btn btn-ghost" name="dir" value="left" aria-label="Левее">←</button>
+          <button class="btn" name="dir" value="press">Нажать</button>
+          <button class="btn btn-ghost" name="dir" value="right" aria-label="Правее">→</button>
+          <button class="btn btn-ghost" name="dir" value="down" aria-label="Ниже">↓</button>
+        </form>
+      </div>
+      <div class="tvr-side">
+        <div class="tvr-line">
+          <span class="tvr-k" id="tvr-k-zoom">Масштаб: <b><span id="tvr-zoom-control">{{ scr.zoom }}</span>%</b></span>
+          <form method="post" class="tvr-keys" data-remote role="group" aria-labelledby="tvr-k-zoom">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="zoom">
+            <button class="btn btn-ghost tvr-sq" name="dir" value="out" aria-label="Мельче">−</button>
+            <button class="btn btn-ghost" name="dir" value="reset">100%</button>
+            <button class="btn btn-ghost tvr-sq" name="dir" value="in" aria-label="Крупнее">+</button>
+          </form>
+        </div>
+        <div class="tvr-line">
+          <span class="tvr-k" id="tvr-k-scroll">Прокрутка</span>
+          <form method="post" class="tvr-keys" data-remote role="group" aria-labelledby="tvr-k-scroll">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="scroll">
+            <button class="btn btn-ghost tvr-sq" name="dir" value="up" aria-label="Выше">↑</button>
+            <button class="btn btn-ghost tvr-sq" name="dir" value="down" aria-label="Ниже">↓</button>
+            <button class="btn btn-ghost" name="dir" value="top">В начало</button>
+          </form>
+        </div>
+        <div class="tvr-line">
+          <span class="tvr-k" id="tvr-k-layout">Раскладка <span class="help-wrap"><button type="button" class="help-q" aria-label="Подробнее о раскладке" aria-expanded="false">?</button><span class="help-pop" role="note" hidden>«Стол»: герои слева, бой или сцена в центре, лента справа. «Сцена»: НПС крупно, герои полосой внизу.</span></span></span>
+          <form method="post" class="seg tvr-seg" data-remote data-thumb role="group" aria-labelledby="tvr-k-layout">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="layout">
+            {% for k, name in layouts.items() %}<button name="layout" value="{{ k }}" aria-pressed="{{ 'true' if scr.layout == k else 'false' }}" data-layout="{{ k }}">{{ name }}</button>{% endfor %}
+          </form>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  {# ---- Оформление телевизора: тема и стиль (стиль — по раскрытию, их много) ---- #}
+  {% set cur_style = ui_styles|selectattr('id', 'equalto', look.style)|first %}
+  <section class="card tvr-card tvr-look">
+    <h2>Оформление телевизора <span class="help-wrap"><button type="button" class="help-q" aria-label="Подробнее об оформлении телевизора" aria-expanded="false">?</button><span class="help-pop" role="note" hidden>Стиль и тема общие для всех экранов ТВ и не зависят от оформления у игроков и у вас.</span></span></h2>
+    <div class="tvr-line">
+      <span class="tvr-k" id="tvr-k-style">Стиль</span>
+      <details class="tvr-fold">
+        <summary aria-describedby="tvr-k-style">
+          {% if cur_style %}{% set T = cur_style.themes[0] %}<span class="swatch" aria-hidden="true" style="background: {{ T.c[0] }}"><i class="sw-panel" style="background: {{ T.c[1] }}"></i><i class="sw-text" style="background: {{ T.c[3] }}"></i><i class="sw-accent" style="background: {{ T.c[2] }}"></i></span>
+          <b class="tvr-fold-v">{{ cur_style.name }}</b>{% endif %}
+          <span class="tvr-fold-more">Сменить</span>
+        </summary>
+        <form method="post" class="tvr-styles" data-remote role="group" aria-labelledby="tvr-k-style">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="look">
+          {% for st in ui_styles %}{% set T = st.themes[0] %}<button class="btn btn-ghost tvr-opt" name="style" value="{{ st.id }}" aria-pressed="{{ 'true' if look.style == st.id else 'false' }}" data-look-style="{{ st.id }}"><span class="swatch" aria-hidden="true" style="background: {{ T.c[0] }}"><i class="sw-panel" style="background: {{ T.c[1] }}"></i><i class="sw-text" style="background: {{ T.c[3] }}"></i><i class="sw-accent" style="background: {{ T.c[2] }}"></i></span>{{ st.name }}</button>{% endfor %}
+        </form>
+      </details>
+    </div>
+    <div class="tvr-line">
+      <span class="tvr-k" id="tvr-k-theme">Тема</span>
+      <form method="post" class="tvr-themes" data-remote role="group" aria-labelledby="tvr-k-theme">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="look">
+        {% for t in look.themes %}<button class="btn btn-ghost tvr-opt" name="theme" value="{{ t.id }}" aria-pressed="{{ 'true' if look.theme == t.id else 'false' }}" data-look-theme="{{ t.id }}"><span class="tvr-dot" aria-hidden="true" style="background: {{ t.bg }}; border-color: {{ t.accent }}"></span>{{ t.name }}</button>{% endfor %}
+      </form>
+    </div>
+    <div class="tvr-line">
+      <span class="tvr-k" id="tvr-k-saver">Заставка <span class="help-wrap"><button type="button" class="help-q" aria-label="Подробнее о заставке" aria-expanded="false">?</button><span class="help-pop" role="note" hidden>Что телевизор показывает на перерыве и когда 10 минут ничего не происходит. «Костёр» — как раньше. «Ночные сцены» — рыцарь у реки, деревня под луной и лодочник с фонарём сменяют друг друга; «Зимние» — те же сцены в снегу.</span></span></span>
+      <form method="post" class="seg tvr-seg" data-remote data-thumb role="group" aria-labelledby="tvr-k-saver">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="saver">
+        {% for sid, sname in savers %}<button name="saver" value="{{ sid }}" data-look-saver="{{ sid }}" aria-pressed="{{ 'true' if look.saver == sid else 'false' }}">{{ sname }}</button>
+        {% endfor %}
+      </form>
+    </div>
+  </section>
+</div>
+
+{# ---- Как открыть на телевизоре: нужно один раз, поэтому свёрнуто (раскрыто, пока нет наблюдателя) ---- #}
+<details class="card tvr-setup"{{ ' open' if not spectators }}>
+  <summary><span class="tvr-setup-ic" aria-hidden="true">{{ icon('u-info') }}</span><h2>Как открыть на телевизоре</h2></summary>
+  <div class="tvr-setup-body">
+    {% if spectators %}
+    <p>Наблюдатели: {% for u in spectators %}<b>{{ u.username }}</b>{% if u.login != u.username %} (логин {{ u.login }}){% endif %}{{ ', ' if not loop.last }}{% endfor %}. На телевизоре откройте сайт и войдите под наблюдателем. Или нажмите «Код для ТВ» в <a href="{{ url_for('admin') }}">«Участниках»</a> и введите код на странице <code>{{ request.host_url }}tv/k</code>.</p>
+    {% else %}
+    <p>Сначала создайте аккаунт с ролью «Наблюдатель (ТВ)» в <a href="{{ url_for('admin') }}">«Участниках»</a>.</p>
+    {% endif %}
+    <p class="muted small">Лучше всего работает Chrome на мини-ПК, ноутбуке или приставке по HDMI, но подойдёт и встроенный браузер телевизора. На экране нажмите «Начать показ»: он развернётся во весь экран и включит звук.</p>
+  </div>
+</details>
+
+</div>
+
+<script>
+(function () {
+  var PAGES = {{ pages|tojson }}, LAYOUTS = {{ layouts|tojson }};
+  var msg = document.getElementById('tvr-msg'), msgT;
+  var lastSeq = {{ scr.seq|tojson }}, campaignId = {{ scr.campaign_id|tojson }}, pending = 0;
+  function say(text, bad) {
+    msg.textContent = text; msg.className = 'tvr-msg small ' + (bad ? 'bad' : 'good');
+    clearTimeout(msgT); msgT = setTimeout(function () { msg.textContent = ''; }, 3500);
+  }
+  function show(s) {
+    if (s.seq < lastSeq) return;
+    lastSeq = s.seq;
+    if (s.campaign_id !== campaignId) { location.reload(); return; }
+    document.querySelectorAll('[data-common-sound]').forEach(function (b) { b.setAttribute('aria-pressed', (b.dataset.commonSound === '1') === !!s.common_sound_only ? 'true' : 'false'); });
+    document.getElementById('tvr-status').textContent = PAGES[s.page] + (s.page === 'recap' ? ' ' + s.arg : (s.page === 'wiki' || s.page === 'ref') ? ': ' + s.arg : '');
+    document.getElementById('tvr-layout').textContent = LAYOUTS[s.layout] || s.layout;
+    document.getElementById('tvr-zoom').textContent = s.zoom;
+    document.getElementById('tvr-zoom-control').textContent = s.zoom;
+    document.querySelectorAll('[data-page]').forEach(function (b) {
+      var active = b.dataset.page === s.page;
+      b.setAttribute('aria-pressed', active ? 'true' : 'false');
+      b.classList.toggle('btn-ghost', !active);
+    });
+    document.querySelectorAll('[data-layout]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.layout === s.layout ? 'true' : 'false'); });
+    if (s.look) {
+      document.querySelectorAll('[data-look-style]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.lookStyle === s.look.style ? 'true' : 'false'); });
+      document.querySelectorAll('[data-look-theme]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.lookTheme === s.look.theme ? 'true' : 'false'); });
+      document.querySelectorAll('[data-look-saver]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.lookSaver === s.look.saver ? 'true' : 'false'); });
+    }
+  }
+  function poll() {
+    if (pending || document.hidden) return;
+    fetch({{ url_for('tv_state')|tojson }}, {credentials: 'same-origin', cache: 'no-store'})
+      .then(function (r) { if (!r.ok || r.redirected) throw new Error(); return r.json(); })
+      .then(function (j) { if (!pending && j.screen) show(j.screen); })
+      .catch(function () { /* ошибка команды покажет подробности; опрос повторится */ });
+  }
+  setInterval(poll, 2000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) poll(); });
+  document.addEventListener('submit', function (e) {
+    var f = e.target;
+    if (!f.matches('[data-remote]')) return;
+    e.preventDefault();
+    var fd = new FormData(f), b = e.submitter;
+    if (b && b.name) fd.set(b.name, b.value);
+    pending++;
+    fetch(f.getAttribute('action') || location.href, {method: 'POST', body: fd, credentials: 'same-origin', headers: {'X-Requested-With': 'fetch'}})
+      .then(function (r) {
+        if (r.redirected) { say('Похоже, вы вышли из аккаунта. Обновите страницу и войдите как Мастер.', true); return null; }
+        if ((r.headers.get('content-type') || '').indexOf('application/json') === -1) {
+          say(r.status === 400 ? 'Страница устарела. Обновите её и попробуйте снова.' :
+              r.status === 403 ? 'Нет доступа к пульту. Войдите как Мастер.' : 'Ошибка сайта (' + r.status + ').', true);
+          return null;
+        }
+        return r.json();
+      }, function () { say('Нет связи с сайтом', true); return null; })
+      .then(function (j) { if (!j) return; if (j.ok) { show(j.screen);
+      if (fd.get('action') === 'campaign' || fd.get('style')) location.reload(); say('✓ На экране'); } else say(j.error || 'Не получилось', true); })
+      .catch(function () { say('Не удалось обработать ответ сайта.', true); })
+      .then(function () { pending--; if (!pending) poll(); });
+  });
+})();
+</script>
+{% endblock %}

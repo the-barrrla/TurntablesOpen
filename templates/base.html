@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="ru" data-style="{{ ui.style }}" data-theme="{{ ui.theme }}"{% if ui.theme == "custom" %} data-theme-base="{{ ui.theme_base }}"{% endif %} data-scale="{{ ui.scale }}" data-font="{{ ui.font }}"{% if ui.theme == "custom" %} style="{% if ui.theme == "custom" %}{% for key, color in ui.custom.items() if key != "base" %}--custom-{{ key }}:{{ color }};{% endfor %}--custom-on-accent:{{ ui.custom_on_accent }};color-scheme:{{ ui.custom_scheme }};{% endif %}"{% endif %}>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="{{ ui.theme_bg }}">
+  <meta name="color-scheme" content="{{ ui.theme_meta.scheme }}">
+  <script src="{{ asset('app-bridge.js') }}"></script>
+  <title>{% block title %}{{ world_name }}{% endblock %} · {{ world_name }}</title>
+  <link rel="stylesheet" href="{{ asset('tokens.css') }}">
+  <link rel="stylesheet" href="{{ asset('base.css') }}">
+  <link rel="stylesheet" href="{{ asset('components.css') }}">
+  <link rel="stylesheet" href="{{ asset('screens.css') }}">
+  <link rel="stylesheet" href="{{ asset('hero-parts.css') }}">
+  <link rel="stylesheet" href="{{ asset('fx.css') }}">
+  <link rel="stylesheet" href="{{ asset('fx-damage.css') }}">
+  <link rel="stylesheet" href="{{ asset('fx-melee.css') }}">
+  <link rel="stylesheet" href="{{ asset('fx-ranged.css') }}">
+  <link rel="stylesheet" href="{{ asset('fx-magic.css') }}">
+  <link rel="stylesheet" href="{{ asset('fx-spells.css') }}">
+  <link rel="stylesheet" href="{{ asset('fx-env.css') }}">
+  <link rel="stylesheet" href="{{ asset('fx-final.css') }}">
+  <link rel="stylesheet" href="{{ asset('fx-moments.css') }}">
+  <link rel="stylesheet" href="{{ asset('fx-scenes.css') }}">
+  <link rel="stylesheet" href="{{ asset('fx-table.css') }}">
+  <link rel="stylesheet" href="{{ asset('fx-cards.css') }}">
+  <link rel="stylesheet" href="{{ asset('motion.css') }}">
+  <link rel="stylesheet" href="{{ asset('forms.css') }}">
+  <link rel="stylesheet" href="{{ asset('feedback.css') }}">
+  <link rel="stylesheet" href="{{ asset('break.css') }}">
+  <link rel="stylesheet" href="{{ asset('vote.css') }}">
+  <link rel="stylesheet" href="{{ asset('sketchpad.css') }}">
+  <link rel="stylesheet" href="{{ asset('dice-text.css') }}">
+  <link rel="stylesheet" href="{{ asset('audioplayer.css') }}">
+  <link rel="stylesheet" href="{{ asset('intro.css') }}">
+  {% if is_admin %}<link rel="stylesheet" href="{{ asset('rtables.css') }}">{% endif %}
+  {% if current_user %}<link rel="stylesheet" href="{{ asset('music.css') }}">{% endif %}
+  <link rel="stylesheet" href="{{ asset('search.css') }}">
+  <link rel="stylesheet" href="{{ asset('chat-ui.css') }}">
+  <link rel="stylesheet" href="{{ asset('mappins.css') }}">
+  <link rel="stylesheet" href="{{ asset('combat-plus.css') }}">
+  <link rel="stylesheet" href="{{ asset('rulings.css') }}">
+  <link rel="stylesheet" href="{{ asset('layers.css') }}">
+  <script src="{{ asset('layers.js') }}"></script>
+  <script>
+  /* Смена стиля с перезагрузкой — на странице «Оформление» (_appearance_script.html → styleVeil), вторая половина;
+     на остальных страницах стиль меняется на лету, без перезагрузки. Стоит в <head>: pagereveal и занавес
+     должны успеть до первой отрисовки.
+     mode 'vt' (Chrome, Edge, Safari): браузер делает переход между страницами, новая страница раскрывается кругом поверх старой.
+     mode 'veil' (Firefox): старая страница закрылась занавесом цвета нового стиля; здесь в нём тем же кругом открывается новая. */
+  (function () {
+    var s; try { s = JSON.parse(sessionStorage.getItem('ui:stylefx') || 'null'); sessionStorage.removeItem('ui:stylefx'); } catch (x) { return; }
+    var ok = /^[#\w(),.%\s-]+$/;
+    if (!s || Date.now() - s.t > 15000 || !ok.test(s.bg) || !ok.test(s.accent)) return;
+    window.uiStyleFx = s;   // _appearance_script.html снова открывает меню оформления, где был сделан выбор
+    var root = document.documentElement, ease = 'cubic-bezier(.65, 0, .25, 1)';
+    // окно могло поменять размер, пока грузилась страница: точка клика — в той же доле экрана
+    function point() {
+      var w = innerWidth, h = innerHeight, x = s.x * w / (s.w || w), y = s.y * h / (s.h || h);
+      return {x: x, y: y, r: Math.hypot(Math.max(x, w - x), Math.max(y, h - y))};
+    }
+
+    if (s.mode === 'vt') {
+      if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+      var back = function () {
+        if (s.hash) history.replaceState(history.state, '', location.pathname + location.search + s.hash);
+        scrollTo(0, s.scroll || 0);
+      };
+      addEventListener('pagereveal', function (e) {
+        back();
+        var vt = e.viewTransition; if (!vt) return;
+        var p = point(), at = ' at ' + p.x + 'px ' + p.y + 'px)';
+        var frames = {curtain: ['inset(0 0 100% 0)', 'inset(0 0 0 0)'], wipe: ['inset(0 100% 0 0)', 'inset(0 0 0 0)']}[s.fx]
+          || ['circle(0px' + at, 'circle(' + p.r + 'px' + at];
+        vt.ready.then(function () {
+          root.animate({clipPath: frames}, {duration: 900, easing: ease, pseudoElement: '::view-transition-new(root)'});
+        }).catch(function () {});
+      }, {once: true});
+      addEventListener('DOMContentLoaded', back, {once: true});
+      return;
+    }
+
+    // занавес: в нём растёт «окно» (круг от клика, шторка или волна), сквозь которое видна новая страница
+    var p = point(), hole;
+    if (s.fx === 'curtain') hole = 'linear-gradient(to bottom,transparent var(--sv),#000 calc(var(--sv) + 1px))';
+    else if (s.fx === 'wipe') hole = 'linear-gradient(to right,transparent var(--sv),#000 calc(var(--sv) + 1px))';
+    else hole = 'radial-gradient(circle at ' + p.x + 'px ' + p.y + 'px,transparent var(--sv),#000 calc(var(--sv) + 1px))';
+    var full = s.fx === 'curtain' || s.fx === 'wipe' ? '100%' : Math.ceil(p.r) + 'px';
+    var css = document.createElement('style');
+    css.textContent = '@property --sv{syntax:"<length-percentage>";inherits:false;initial-value:0px}'
+      + 'html::after{content:"";position:fixed;inset:0;z-index:2147483647;pointer-events:none;--sv:0px;'
+      + 'background:radial-gradient(circle at ' + p.x + 'px ' + p.y + 'px,color-mix(in srgb,' + s.accent + ' 18%,' + s.bg + '),' + s.bg + ' 70%);'
+      + '-webkit-mask-image:' + hole + ';mask-image:' + hole + ';'
+      + 'transition:--sv .9s ' + ease + ',opacity .35s ease .7s}'
+      + 'html.style-veil-out::after{--sv:' + full + ';opacity:0}';
+    document.head.appendChild(css);
+    var done = false;
+    function out() {
+      if (done) return; done = true;
+      requestAnimationFrame(function () { requestAnimationFrame(function () {
+        root.classList.add('style-veil-out');
+        setTimeout(function () { css.remove(); root.classList.remove('style-veil-out'); }, 1200);
+      }); });
+    }
+    addEventListener('DOMContentLoaded', function () {
+      // ждём шрифты нового стиля, чтобы в окне не мелькнул текст чужим шрифтом
+      Promise.race([document.fonts ? document.fonts.ready : null, new Promise(function (r) { setTimeout(r, 1200); })]).then(out, out);
+    }, {once: true});
+    setTimeout(out, 3000);   // занавес не останется, даже если страница что-то не догрузила
+  })();
+  </script>
+  {% if current_user %}<link rel="stylesheet" href="{{ asset('glossary.css') }}">
+  <script src="{{ asset('glossary.js') }}" data-url="{{ url_for('ref_glossary_json') }}" defer></script>{% endif %}
+  {% block head_extra %}{% endblock %}
+  <link rel="stylesheet" href="{{ asset('fonts/style-' ~ ui.style ~ '.css') }}">
+  {% include "_font_roles.html" %}
+  <link rel="stylesheet" href="{{ asset('styles/' ~ ui.style ~ '.css') }}">
+  <link rel="manifest" href="{{ url_for('manifest') }}">
+  <link rel="icon" type="image/png" href="{{ asset('icons/favicon.png') }}">
+  <link rel="apple-touch-icon" href="{{ asset('icons/apple-touch-icon.png') }}">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="{{ world_name }}">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+</head>
+<body>
+<a class="skip-link" href="#main">К содержимому</a>
+{% if current_user and request.endpoint != 'world_setup' %}
+<header class="topbar">
+  <a class="brand" href="{{ url_for('index') }}" title="{{ world_name }}">{{ brand_sign() or icon('u-combat') }} <span class="brand-name">{{ world_name }}</span></a>
+  <nav class="mainnav" aria-label="Главное меню">
+    <a href="{{ url_for('index') }}" class="{{ 'active' if request.endpoint in ('index', 'campaign_edit', 'session_edit') }}"{% if request.endpoint in ('index', 'campaign_edit', 'session_edit') %} aria-current="page"{% endif %}>Кампании</a>
+    <a href="{{ url_for('party_tab') }}" class="{{ 'active' if request.endpoint in ('party', 'party_tab') or (request.endpoint == 'npc_view' and not is_admin) }}"{% if request.endpoint in ('party', 'party_tab') or (request.endpoint == 'npc_view' and not is_admin) %} aria-current="page"{% endif %}>Отряд</a>
+    {% set np = nav_problems() %}
+    <a href="{{ url_for('my_characters') }}" class="{{ 'active' if request.endpoint == 'my_characters' }}{{ ' has-problems' if np }}"{% if np %} data-n="{{ np|length }}" title="Не готовы персонажи: {{ np|length }}. На вкладке они подсвечены."{% endif %}{% if request.endpoint == 'my_characters' %} aria-current="page"{% endif %}><span class="nav-pre">{{ 'Все' if is_admin else 'Мои' }}&nbsp;</span><span class="nav-pre-cap">П</span><span class="nav-pre-low">п</span>ерсонажи</a>
+    {% if is_admin %}<a href="{{ url_for('npc_list') }}" class="{{ 'active' if request.endpoint in ('npc_list', 'npc_view', 'npc_edit') }}"{% if request.endpoint in ('npc_list', 'npc_view', 'npc_edit') %} aria-current="page"{% endif %}>НПС</a>{% endif %}
+    {% if is_admin %}<a href="{{ url_for('bestiary_list') }}" class="{{ 'active' if request.endpoint and request.endpoint.startswith('bestiary') }}"{% if request.endpoint and request.endpoint.startswith('bestiary') %} aria-current="page"{% endif %}>Бестиарий</a>{% endif %}
+    <a href="{{ url_for('wiki_home') }}" class="{{ 'active' if request.endpoint in ('wiki_home', 'article', 'article_list', 'edit', 'history', 'revision', 'wanted', 'images') }}"{% if request.endpoint in ('wiki_home', 'article', 'article_list', 'edit', 'history', 'revision', 'wanted', 'images') %} aria-current="page"{% endif %}>Вики</a>
+    <a href="{{ url_for('ref_home') }}" class="{{ 'active' if request.endpoint in ('ref_home', 'ref_section') }}"{% if request.endpoint in ('ref_home', 'ref_section') %} aria-current="page"{% endif %}>Справочник</a>
+    <a href="{{ url_for('models3d_gallery') }}" class="{{ 'active' if request.endpoint and request.endpoint.startswith('models3d') }}"{% if request.endpoint and request.endpoint.startswith('models3d') %} aria-current="page"{% endif %}>3D</a>
+    {# не поместившиеся пункты (широкий шрифт, крупный текст) переносит сюда static/topnav.js #}
+    <details class="menu nav-more" hidden><summary>Ещё</summary><div class="dropdown nav-more-list"></div></details>
+  </nav>
+  <form class="searchbox" action="{{ url_for('search') }}">
+    <input type="search" name="q" aria-label="Поиск по сайту" placeholder="Поиск по сайту" title="Поиск: герои, статьи, НПС" value="{{ request.args.get('q', '') if request.endpoint == 'search' else '' }}" data-suggest-url="{{ url_for('search_suggest') }}" autocomplete="off">
+    <input type="hidden" name="go" value="1">
+    <kbd class="sb-kbd" aria-hidden="true">Ctrl K</kbd>
+  </form>
+  <div class="topright">
+  {% include "_appearance.html" %}
+  <span class="chat-slot" aria-hidden="true"></span>
+  {# меню под именем — только личное; всё для игры у Мастера — в «Админке» (admin.html, раздел «Игра»).
+     Вопросы «На решение»: мерцающая отметка на кружке с буквой и число у «Админки»; живое число — static/rulings.js ([data-rulings-badge]) #}
+  {% if is_admin %}{% set rul_n = rulings_count() %}{% endif %}
+  <details class="menu usermenu">
+    <summary><span class="um-ava"><span aria-hidden="true">{{ current_user.username[:1]|upper }}</span>{% if is_admin %}<i class="um-alert" data-rulings-badge role="img" aria-label="На решение: {{ rul_n }}"{% if not rul_n %} hidden{% endif %}><b>{{ rul_n }}</b></i>{% endif %}</span><span class="um-name">{{ current_user.username }}</span>{% if is_admin %} <span class="badge">Мастер</span>{% endif %}</summary>
+    <div class="dropdown um-list">
+      <a href="{{ url_for('account') }}">Аккаунт</a>
+      {% if is_admin %}<a href="{{ url_for('admin') }}">Админка<span class="um-n" data-rulings-badge role="img" aria-label="На решение: {{ rul_n }}" title="Вопросы «На решение»"{% if not rul_n %} hidden{% endif %}><b>{{ rul_n }}</b></span></a>
+      {% else %}<a href="{{ url_for('notes_page') }}">Мои заметки</a>
+      <a href="{{ url_for('my_messages') }}">Тайные послания</a>{% endif %}
+      <a href="{{ url_for('learn_page') }}">Обучение</a>
+      <form method="post" action="{{ url_for('logout') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="linkbtn">Выйти</button>
+      </form>
+    </div>
+  </details>
+  </div>
+</header>
+<script src="{{ asset('topnav.js') }}"></script>
+{# Телефон: нижняя панель разделов — там, куда дотягивается большой палец #}
+{% set tb_np = nav_problems() %}
+<nav class="tabbar" aria-label="Разделы">
+  <a href="{{ url_for('index') }}" class="{{ 'active' if request.endpoint in ('index', 'campaign_edit', 'session_edit') }}"{% if request.endpoint in ('index', 'campaign_edit', 'session_edit') %} aria-current="page"{% endif %}>{{ icon('u-home') }}<span>Кампании</span></a>
+  <a href="{{ url_for('party_tab') }}" class="{{ 'active' if request.endpoint in ('party', 'party_tab') or (request.endpoint == 'npc_view' and not is_admin) }}"{% if request.endpoint in ('party', 'party_tab') or (request.endpoint == 'npc_view' and not is_admin) %} aria-current="page"{% endif %}>{{ icon('u-shield') }}<span>Отряд</span></a>
+  <a href="{{ url_for('my_characters') }}" class="{{ 'active' if request.endpoint == 'my_characters' }}"{% if request.endpoint == 'my_characters' %} aria-current="page"{% endif %}>{{ icon('u-portrait') }}<span>Персонажи</span>{% if tb_np %}<i class="tb-badge">{{ tb_np|length }}</i>{% endif %}</a>
+  <a href="{{ url_for('wiki_home') }}" class="{{ 'active' if request.endpoint in ('wiki_home', 'article', 'article_list', 'edit', 'history', 'revision', 'wanted', 'images') }}"{% if request.endpoint in ('wiki_home', 'article', 'article_list', 'edit', 'history', 'revision', 'wanted', 'images') %} aria-current="page"{% endif %}>{{ icon('u-book') }}<span>Вики</span></a>
+  {% if is_admin %}
+  <details class="menu tb-more">
+    <summary class="{{ 'active' if request.endpoint in ('npc_list', 'npc_view', 'npc_edit', 'ref_home', 'ref_section') or (request.endpoint and request.endpoint.startswith(('bestiary', 'models3d'))) }}">{{ icon('u-grid') }}<span>Ещё</span></summary>
+    <div class="dropdown">
+      <a href="{{ url_for('npc_list') }}">{{ icon('u-user') }} НПС</a>
+      <a href="{{ url_for('ref_home') }}">{{ icon('u-book') }} Справочник</a>
+      <a href="{{ url_for('bestiary_list') }}">{{ icon('u-skull') }} Бестиарий</a>
+      <a href="{{ url_for('spell_numbers_list') }}">{{ icon('u-dice') }} Числа заклинаний</a>
+      <a href="{{ url_for('rtables_home') }}">{{ icon('u-dice') }} Таблицы случайностей</a>
+      <a href="{{ url_for('models3d_gallery') }}">{{ icon('u-gem') }} 3D-галерея</a>
+      <a href="{{ url_for('music_page') }}">{{ icon('u-bell') }} Музыка</a>
+    </div>
+  </details>
+  {% else %}{# у игрока: справочник (в меню под именем его больше нет) и 3D #}
+  <details class="menu tb-more">
+    <summary class="{{ 'active' if request.endpoint in ('ref_home', 'ref_section') or (request.endpoint and request.endpoint.startswith('models3d')) }}">{{ icon('u-grid') }}<span>Ещё</span></summary>
+    <div class="dropdown">
+      <a href="{{ url_for('ref_home') }}">{{ icon('u-book') }} Справочник</a>
+      <a href="{{ url_for('models3d_gallery') }}">{{ icon('u-gem') }} 3D-галерея</a>
+    </div>
+  </details>
+  {% endif %}
+</nav>
+{% else %}
+<div class="auth-corner">{% include "_appearance.html" %}</div>
+{% endif %}
+<main id="main" tabindex="-1" class="{% block mainclass %}container{% endblock %}">
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {# «error|поле» — ошибка у конкретного поля (flash_field в app.py): feedback.js покажет её под полем #}
+    {% for cat, msg in messages %}{% set c = cat.split('|') %}<div class="flash flash-{{ c[0] }}" data-server-flash{% if c|length > 1 %} data-field="{{ c[1] }}"{% endif %} role="{{ 'alert' if c[0] == 'error' else 'status' }}">{{ msg }}</div>{% endfor %}
+  {% endwith %}
+  {% block content %}{% endblock %}
+</main>
+<footer class="site-footer">{{ world_name }} · летопись нашей партии</footer>
+<script>
+// иконки из спрайта для скриптов: ic('u-dice'); iconize(экранированный текст) заменяет эмодзи иконками
+(function () {
+  var url = {{ asset('icons.svg')|tojson }}, map = {{ emoji_icons|tojson }};
+  var re = new RegExp('(' + Object.keys(map).join('|') + ')️?', 'gu');
+  window.ic = function (name) { return '<svg class="ic" aria-hidden="true" focusable="false"><use href="' + url + '#' + name + '"></use></svg>'; };
+  window.iconize = function (html) { return String(html).replace(re, function (_, e) { return window.ic(map[e]); }); };
+})();
+// выпадающие меню закрываются кликом мимо них и клавишей Esc
+document.addEventListener('click', function (e) {
+  if (e.target === document.documentElement) return;   // клик пришёлся на анимацию смены темы, а не мимо меню
+  document.querySelectorAll('details.menu[open]').forEach(function (d) { if (!d.contains(e.target)) d.open = false; });
+});
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape') document.querySelectorAll('details.menu[open]').forEach(function (d) { d.open = false; });
+});
+// подсказки «?»: по нажатию — карточка с тем, что здесь можно сделать; закрывается кликом мимо и Esc
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('.help-q');
+  document.querySelectorAll('.help-pop:not([hidden])').forEach(function (p) {
+    if (!b || p.previousElementSibling !== b) { p.hidden = true; p.previousElementSibling.setAttribute('aria-expanded', 'false'); }
+  });
+  if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  var pop = b.nextElementSibling; pop.hidden = !pop.hidden; b.setAttribute('aria-expanded', pop.hidden ? 'false' : 'true');
+  if (!pop.hidden) {            // не вылезать за край экрана
+    var dlg = b.closest('dialog'), box = dlg ? dlg.getBoundingClientRect() : {left: 0, right: document.documentElement.clientWidth};
+    var bl = Math.max(0, box.left) + 8, br = Math.min(document.documentElement.clientWidth, box.right) - 8, w = Math.min(320, br - bl), wrap = b.getBoundingClientRect();
+    var left = Math.max(bl, Math.min(wrap.left - 8, br - w));
+    var par = (pop.offsetParent || document.body).getBoundingClientRect();         // координаты считаем от того, к чему «приклеена» подсказка (в окне это не строка)
+    pop.style.width = w + 'px'; pop.style.right = 'auto'; pop.style.left = (left - par.left) + 'px';
+  }
+}, true);
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') document.querySelectorAll('.help-pop').forEach(function (p) { p.hidden = true; }); });
+// длинные тексты правил (.clamp) — показываются первыми четырьмя строками, остальное по кнопке
+(function () {
+  var LINES = 4, defaultLabel = 'Показать полностью';
+  var animations = new WeakMap();
+  var ro = window.ResizeObserver ? new ResizeObserver(function (es) { es.forEach(function (e) { fit(e.target); }); }) : null;
+  function fit(el) {
+    if (el.classList.contains('open') || !el.offsetParent) return;
+    var lh = parseFloat(getComputedStyle(el).lineHeight) || 20, long = el.scrollHeight > lh * (LINES + 0.5);
+    el.classList.toggle('is-clamped', long);
+    el.style.maxHeight = long ? (lh * LINES) + 'px' : '';
+    var btn = el.nextElementSibling && el.nextElementSibling.classList.contains('clamp-toggle') ? el.nextElementSibling : null;
+    if (long && !btn) {
+      btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'clamp-toggle'; btn.textContent = el.dataset.clampLabel || defaultLabel;
+      btn.setAttribute('aria-expanded', 'false');
+      el.after(btn);
+    }
+    if (btn) btn.hidden = !long;
+  }
+  function init(root) {
+    (root || document).querySelectorAll('.clamp:not([data-clamp])').forEach(function (el) {
+      el.dataset.clamp = '1'; fit(el); if (ro) ro.observe(el);
+    });
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('.clamp-toggle');
+    if (!b) return;
+    e.preventDefault();
+    var el = b.previousElementSibling, open = !el.classList.contains('open');
+    var animate = el.closest('.sheet-features') && el.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var from = animate ? el.getBoundingClientRect().height : 0;
+    var previous = animations.get(el);
+    if (previous) {
+      previous.cancel();
+      animations.delete(el);
+    }
+    el.classList.toggle('open', open);
+    el.style.maxHeight = open ? '' : (parseFloat(getComputedStyle(el).lineHeight) * LINES) + 'px';
+    b.textContent = open ? 'Свернуть' : (el.dataset.clampLabel || defaultLabel);
+    b.setAttribute('aria-expanded', open ? 'true' : 'false');
+    function keepPreviewInView() {
+      if (!open && el.getBoundingClientRect().top < 0) el.scrollIntoView({block: 'nearest'});
+    }
+    if (!animate) {
+      keepPreviewInView();
+      return;
+    }
+    var to = el.getBoundingClientRect().height;
+    var animation = el.animate([{maxHeight: from + 'px'}, {maxHeight: to + 'px'}], {
+      duration: 240, easing: 'cubic-bezier(.2, .7, .3, 1)'
+    });
+    animations.set(el, animation);
+    animation.onfinish = function () {
+      animations.delete(el);
+      keepPreviewInView();
+    };
+  });
+  window.clampInit = init;
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { init(); }); else init();
+})();
+// «Вы уверены?» — окно подтверждения опасных действий: data-sure="вопрос" на форме или кнопке
+// (data-sure-yes — надпись кнопки согласия). sure(вопрос, надпись) → Promise<bool> — для скриптов.
+(function () {
+  var dlg, yes, txt, done;
+  function build() {
+    dlg = document.createElement('dialog');
+    dlg.className = 'modal sure-dlg'; dlg.setAttribute('role', 'alertdialog'); dlg.setAttribute('aria-labelledby', 'sure-text');
+    dlg.innerHTML = '<p class="sure-icon" aria-hidden="true">' + ic('u-warning') + '</p><p class="sure-text" id="sure-text"></p>' +
+      '<div class="row sure-btns"><button type="button" class="btn btn-ghost sure-no">Отмена</button>' +
+      '<button type="button" class="btn btn-danger sure-yes">Да</button></div>';
+    document.body.appendChild(dlg);
+    txt = dlg.querySelector('.sure-text'); yes = dlg.querySelector('.sure-yes');
+    yes.onclick = function () { dlg.close('yes'); };
+    dlg.querySelector('.sure-no').onclick = function () { dlg.close('no'); };
+    dlg.addEventListener('close', function () { if (done) { var d = done; done = null; d(dlg.returnValue === 'yes'); } });
+  }
+  window.sure = function (msg, yesLabel) {
+    if (!dlg) build();
+    return new Promise(function (resolve) {
+      txt.textContent = msg; yes.textContent = yesLabel || 'Да, продолжить';
+      dlg.returnValue = ''; done = resolve; dlg.showModal(); setTimeout(function () { yes.focus(); }, 30);
+    });
+  };
+  document.addEventListener('submit', function (e) {
+    var f = e.target, b = e.submitter, src = b && b.dataset.sure ? b : (f.dataset.sure ? f : null);
+    if (!src || f.dataset.sured === '1') { delete f.dataset.sured; return; }
+    e.preventDefault(); e.stopPropagation();
+    window.sure(src.dataset.sure, src.dataset.sureYes).then(function (ok) {
+      if (!ok) return;
+      f.dataset.sured = '1';
+      if (f.requestSubmit) f.requestSubmit(b || undefined); else f.submit();
+    });
+  }, true);
+})();
+</script>
+{% if current_user %}
+<div id="check-modal" class="check-modal" hidden role="dialog" aria-modal="true" aria-live="assertive"></div>
+<dialog id="death-save-dialog" aria-labelledby="death-save-title"></dialog>
+<div id="turn-banner" class="turn-banner" hidden aria-live="polite"></div>
+<div id="toasts" class="toasts" aria-live="polite"></div>
+<script>window.LIVE = {common_sound_only: {{ tv_common_sound_only|tojson }}, url: {{ url_for('live')|tojson }}, cid: {% block live_cid %}null{% endblock %}, csrf: {{ csrf_token()|tojson }}, admin: {{ 'true' if is_admin else 'false' }}};</script>
+<script src="{{ asset('fx.js') }}" defer></script>
+<script src="{{ asset('fx-damage.js') }}" defer></script>
+<script src="{{ asset('fx-cards.js') }}" defer></script>
+<script src="{{ asset('fx-melee.js') }}" defer></script>
+<script src="{{ asset('fx-ranged.js') }}" defer></script>
+<script src="{{ asset('fx-magic.js') }}" defer></script>
+<script src="{{ asset('fx-spells.js') }}" defer></script>
+<script src="{{ asset('fx-env.js') }}" defer></script>
+<script src="{{ asset('fx-finish.js') }}" defer></script>
+<script src="{{ asset('fx-finales.js') }}" defer></script>
+<script src="{{ asset('fx-finales-2.js') }}" defer></script>
+<script src="{{ asset('fx-final.js') }}" defer></script>
+<script src="{{ asset('fx-moments.js') }}" defer></script>
+<script src="{{ asset('fx-scenes.js') }}" defer></script>
+<script src="{{ asset('fx-table.js') }}" defer></script>
+<script src="{{ asset('fx-picks.js') }}" defer></script>
+<script src="{{ asset('intro.js') }}" defer></script>
+{% if is_admin %}<script src="{{ asset('sfile-pick.js') }}" defer></script><script src="{{ asset('rtables.js') }}" defer></script>{% endif %}
+<script>window.MUSIC = {gm: {{ 'true' if is_admin else 'false' }}, icons: {{ asset('icons.svg')|tojson }}};</script>
+<script src="{{ asset('music.js') }}" defer></script>
+<script src="{{ asset('roll-extras.js') }}" defer></script>
+<script src="{{ asset('turn-panel.js') }}" defer></script>
+<script src="{{ asset('combat-setup.js') }}" defer></script>
+<script src="{{ asset('live.js') }}" defer></script>
+<script src="{{ asset('break.js') }}" defer></script>
+<script src="{{ asset('vote.js') }}" defer></script>
+<script src="{{ asset('sketchpad.js') }}" defer></script>
+<script src="{{ asset('dice-text.js') }}" defer></script>
+{% if is_admin %}<script src="{{ asset('rulings.js') }}" defer></script>{% endif %}
+<script src="{{ asset('push.js') }}" defer></script>
+<script src="{{ asset('motion.js') }}" defer></script>
+<script src="{{ asset('livebg.js') }}" data-more="{{ asset('livebg-more.js') }}" defer></script>
+<script src="{{ asset('forms.js') }}" defer></script>
+<script src="{{ asset('feedback.js') }}" defer></script>
+<script src="{{ asset('tips.js') }}" defer></script>
+<script src="{{ asset('selects.js') }}" defer></script>
+<script src="{{ asset('files.js') }}" defer></script>
+<script src="{{ asset('audioplayer.js') }}" defer></script>
+<script src="{{ asset('search.js') }}" defer></script>
+<script src="{{ asset('mappins.js') }}" defer></script>
+<script src="{{ asset('loot-deal.js') }}" defer></script>
+<script src="{{ asset('checks.js') }}" defer></script>
+<script src="{{ asset('cropper.js') }}" defer></script>
+<script src="{{ asset('suggest.js') }}" defer></script>
+<script src="{{ asset('chase-start.js') }}" defer></script>
+<script src="{{ asset('unsaved.js') }}" defer></script>
+<script src="{{ asset('anchors.js') }}" defer></script>
+{% if current_user %}<script>window.CHAT = {api: {{ url_for('chat_api')|tojson }}, icons: {{ asset('icons.svg')|tojson }}, messages: {{ url_for('my_messages')|tojson }}};</script>
+<script src="{{ asset('chat.js') }}" defer></script>{% endif %}
+<script>if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('/sw.js').catch(function () {});</script>
+{% endif %}
+{% if not current_user %}{# вход и регистрация: живые поля, понятные ошибки, живой фон #}
+<script src="{{ asset('motion.js') }}" defer></script>
+<script src="{{ asset('livebg.js') }}" data-more="{{ asset('livebg-more.js') }}" defer></script>
+<script src="{{ asset('forms.js') }}" defer></script>
+<script src="{{ asset('feedback.js') }}" defer></script>
+<script src="{{ asset('tips.js') }}" defer></script>
+<script src="{{ asset('selects.js') }}" defer></script>
+<script src="{{ asset('files.js') }}" defer></script>{% endif %}
+{% if current_user and request.endpoint == 'index' and not current_user.tutorial_seen and not current_user.tutorial_on %}{% include "_welcome.html" %}{% endif %}
+{% if current_user and current_user.tutorial_on %}
+<script>window.TUT = {ritual: {{ (ritual_member() is not none)|tojson }}, state: {{ url_for('tutorial_state_view')|tojson }}, step: {{ url_for('tutorial_step')|tojson }}, csrf: {{ csrf_token()|tojson }}, skipAfter: {{ LEARN_SKIP_AFTER }}};</script>
+<script src="{{ asset('tutorial.js') }}" defer></script>
+{% endif %}
+</body>
+</html>

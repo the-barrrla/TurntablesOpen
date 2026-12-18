@@ -1,0 +1,268 @@
+{% from "_macros.html" import cond_chips, cond_view, cond_fields, conc_pick, fx_attrs with context %}
+{% from "_hero_parts.html" import hp_meter, insp_art, slot_art, hd_view, death_view, conc_view, res_row, exh_view %}
+{% set url = tv.url %}
+<section class="card tracker{{ ' npc-tracker' if tv.is_npc }}" id="trk-{{ tv.uid }}" data-url="{{ url }}"
+  {{ fx_attrs(tv.uid, tv.name, tv.hp, tv.hp_max, tv.temp, tv.conditions, tv.conc, tv.conc_check, tv.inspiration, tv.death, tv.status, tv.level,
+              current_user and tv.owner_id and tv.owner_id == current_user.id, tv.exhaustion, tv.roll, tv.hit) }}>
+  <div class="section-head">
+    <h2>{{ tv.name }}</h2>
+    {% if tv.roll_mark %}<span class="roll-mark {{ tv.roll_mark }}" title="{{ 'Мастер ждёт бросок' if tv.roll_mark == 'wait' else 'Ответ на просьбу о броске отправлен Мастеру' }}">{{ icon('u-dice') }} {{ 'ждём бросок' if tv.roll_mark == 'wait' else 'ответ отправлен' }}</span>{% endif %}
+    {% if tv.editable %}<span class="muted small trk-note">Изменения сохраняются сразу и пишутся в лог.</span>
+    {% else %}<span class="muted small">Только просмотр{{ ': сейчас данные вносит Мастер' if not tv.is_npc }}.</span>{% endif %}
+  </div>
+
+  {% if tv.notes %}
+  <ul class="trk-notes">{% for n in tv.notes %}<li>{{ n }}</li>{% endfor %}</ul>
+  {% endif %}
+
+  {% if tv.conc_check %}
+  <div class="warn conc-alert">
+    {{ icon('u-concentration') }} <b>Нужна проверка концентрации.</b> Спасбросок Телосложения <b>Сл {{ tv.conc_check }}</b>
+    (ваш бонус {{ tv.con_save }}{% if tv.war_caster %}, с преимуществом: {{ tv.war_caster }}{% endif %}),
+    чтобы удержать «{{ tv.conc.spell }}».
+    {% if tv.editable %}
+    <span class="trk-btns">
+      <button type="button" class="btn btn-small" data-op="conc_ok">✓ Выдержал</button>
+      <button type="button" class="btn btn-small btn-danger" data-op="conc_fail">✗ Провалил</button>
+    </span>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <!-- Главное: хиты слева, КД / вдохновение / кости хитов — компактно справа -->
+  <div class="trk-vitals">
+    <!-- Хиты -->
+    <div class="trk-block trk-hp hpv-{{ ui.hpbar }}{{ ' shape-revert' if tv.form_end }}" data-fx-anchor data-fx-zone="hp" data-hp="{{ 'low' if tv.pct <= 30 else ('mid' if tv.pct <= 60 else 'ok') }}" style="--p: {{ tv.pct }}; --t: {{ [100, (100 * tv.temp / tv.hp_max)|round|int]|min if tv.temp and tv.hp_max else 0 }}{{ '; --age: ' ~ tv.form_end_age ~ 's' if tv.form_end }}">
+      {% if tv.form %}<div class="trk-form"><div class="trk-label">{{ icon('u-leaf') }} {{ 'Дикий облик' if tv.form.kind == 'wild' else 'Превращение' }}: <b>{{ tv.form.name }}</b> · КД {{ tv.form.ac }}</div>
+        <div class="hp-big"><b class="hp-n">{{ tv.form.hp }}</b> <span class="muted">/ {{ tv.form.hp_max }}</span> <span class="muted small">хиты формы</span></div>
+        <span class="hpbar big"><span style="width: {{ (100 * tv.form.hp / (tv.form.hp_max or 1))|round|int }}%"></span></span>
+        {% if tv.editable %}<form method="post" action="{{ url_for('shape_end', cid=tv.cid) }}" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="who" value="{{ tv.uid|replace('-', ':') }}"><button class="btn btn-small btn-ghost">Выйти из облика</button></form>{% endif %}
+      </div>{% endif %}
+      <div class="trk-label">Хиты{{ ' героя (под формой)' if tv.form }}</div>
+      <div class="hp-big">{% if tv.form_end %}{% with age = tv.form_end_age, word = true %}{% include "_shape_fx.html" %}{% endwith %}{% endif %}<b class="hp-n">{{ tv.hp if tv.hp is not none else '—' }}</b> <span class="muted">/ {{ xv(tv.hp_max or '—', tv.x_hp) }}</span>
+        {% if tv.temp %}<span class="temp-hp" title="Временные хиты: тратятся первыми">+{{ tv.temp }} врем.</span>{% endif %}</div>
+      {{ hp_meter(ui.hpbar, tv.pct, 'low' if tv.pct <= 30 else ('mid' if tv.pct <= 60 else ''), tv.hp == 0) }}
+      {% if tv.editable %}
+      <form class="trk-hp-form" method="post" action="{{ url }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="number" name="n" min="0" max="999" inputmode="numeric" placeholder="0" aria-label="Количество хитов" required>
+        <select name="dsrc" class="trk-dsrc" aria-label="Вид урона (для анимации)" title="Необязательно: от вида урона зависит анимация на карточках">
+          <option value="">вид урона</option>
+          {% for group, lst in fx_damage_options %}<optgroup label="{{ group }}">{% for v, n in lst %}<option value="{{ v }}">{{ n }}</option>{% endfor %}</optgroup>{% endfor %}
+        </select>
+        <span class="trk-hp-br" aria-hidden="true"></span>{# перенос перед кнопками — на телефоне и в узкой колонке окна героя #}
+        <button class="btn btn-small btn-danger" name="op" value="damage" title="Сначала тратятся временные хиты. Если герой концентрируется, появится напоминание о проверке">− Урон</button>
+        <button class="btn btn-small btn-heal" name="op" value="heal">+ Лечение</button>
+        <button class="btn btn-small btn-ghost" name="op" value="temp" title="Временные хиты: тратятся первыми и не складываются — остаётся большее значение">Временные</button>
+      </form>
+      {% endif %}
+      {% if tv.down %}
+      <div class="death-saves dsv-{{ ui.deathsv }}">
+        <div class="trk-label">Спасброски от смерти <span class="muted small">(Сл 10; на 1 два провала, на 20 встаёт с 1 хитом)</span></div>
+        {{ death_view(ui.deathsv, tv.death, tv.editable) }}
+        {% if tv.death.s >= 3 and tv.death.f < 3 %}<p class="small stable-note">{{ icon('u-heart') }} <b>Стабилизирован.</b> Без сознания, спасброски больше не нужны. Если раньше не вылечат, через <b>1к4 часа</b> придёт в себя с 1 хитом.</p>{% endif %}
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="trk-side">
+      {% if tv.ac_result %}
+      <!-- КД -->
+      <div class="trk-stat trk-ac">
+        <div class="trk-label">КД</div>
+        <div class="stat-big"><svg class="ac-shield" viewBox="0 0 100 116" aria-hidden="true" focusable="false"><path class="acs-body" d="M50 3 93 15v38c0 30-20 50-43 60C27 103 7 83 7 53V15z"/><path class="acs-sheen" d="M50 3 7 15v38c0 30 20 50 43 60z"/><path class="acs-line" d="M50 12.5 84 22v31c0 24-15.5 40.5-34 50.5C31.5 93.5 16 77 16 53V22z"/><path class="acs-rim" d="M50 3 93 15v38c0 30-20 50-43 60C27 103 7 83 7 53V15z"/><circle class="acs-rivet" cx="12.5" cy="19" r="2.8"/><circle class="acs-rivet" cx="87.5" cy="19" r="2.8"/><circle class="acs-rivet" cx="50" cy="107.5" r="2.6"/></svg><span data-character-ac="{{ tv.uid }}">{{ xv(tv.ac_result.value, tv.ac_x) }}</span></div>
+        {% if tv.ac_effects %}<div class="stat-sub" title="{{ tv.ac_effects|map(attribute='label')|join(', ') }}">{{ icon('u-shield') }} {{ tv.ac_effects|length }} эфф.</div>{% endif %}
+        {% if tv.editable %}<button type="button" class="stat-link trk-extra" data-dialog="ac-dialog-{{ tv.uid }}">бонусы КД</button>{% endif %}
+      </div>
+      {% endif %}
+
+      <!-- Вдохновение -->
+      <div class="trk-stat trk-insp{{ ' on' if tv.inspiration }}" data-fx-insp data-fx-zone="insp">
+        <div class="trk-label">Вдохновение</div>
+        <button type="button" class="inspo-star insp-{{ ui.insp }}{{ ' insp-art' if ui.insp != 'star' }}{{ ' on' if tv.inspiration }}" {% if tv.editable %}data-op="inspiration"{% else %}disabled{% endif %}
+          title="Вдохновение от Мастера: преимущество на один бросок{{ '. Нажмите, чтобы потратить' if tv.inspiration and tv.editable }}"
+          aria-label="Вдохновение: {{ 'есть' if tv.inspiration else 'нет' }}">{{ insp_art(ui.insp, tv.inspiration) }}</button>
+        <div class="stat-sub">{{ 'есть' if tv.inspiration else 'нет' }}</div>
+      </div>
+
+      {% if tv.hd.die %}
+      <!-- Кости хитов -->
+      <div class="trk-stat trk-hd hdv-{{ ui.hitdice }}">
+        <div class="trk-label">Кости хитов <span class="muted">к{{ tv.hd.die }}</span></div>
+        {{ hd_view(ui.hitdice, tv.hd, tv.editable, xv(tv.hd.max, tv.x_hd)) }}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  {# Новая версия «Отряда»: пустые концентрация, состояния и ресурсы (когда править нельзя) — одной строкой тихих пилюль #}
+  {% set quiet_status = not tv.editable and not tv.conc and not tv.conditions and not tv.exhaustion %}
+  {% set quiet_res = not tv.editable and not tv.resources %}
+  {% if quiet_status or quiet_res %}
+  <div class="trk-quiet">{% if quiet_status %}<span>{{ icon('u-concentration') }} Концентрации нет</span><span>{{ icon('u-warning') }} Состояний нет</span>{% endif %}{% if quiet_res %}<span>{{ icon('u-potion') }} Ресурсов нет</span>{% endif %}</div>
+  {% endif %}
+  <!-- Концентрация и состояния -->
+  {% if not quiet_status %}
+  <div class="trk-status">
+    <div class="trk-block trk-conc cvv-{{ ui.concv }}{{ ' on' if tv.conc }}" data-fx-zone="conc">
+      <div class="trk-label">{{ icon('u-concentration') }} Концентрация <span class="help-wrap trk-hint"><button type="button" class="help-q" aria-label="Как работает концентрация" aria-expanded="false">?</button><span class="help-pop" role="note" hidden>Урон → спасбросок Телосложения: Сл 10 или половина урона, если она больше. При 0 хитов или недееспособности концентрация обрывается сама.</span></span></div>
+      {#- пусто и занято — одна строка: слева что сейчас, справа кнопка; как у состояний -#}
+      <div class="trk-line">
+        {% if tv.conc %}
+          {{ conc_view(ui.concv, tv.conc, tv.editable) }}
+        {% else %}
+          <span class="trk-empty">Не концентрируется</span>
+          {% if tv.editable %}<button type="button" class="btn btn-small btn-ghost" data-dialog="conc-dialog-{{ tv.uid }}">Начать концентрацию</button>{% endif %}
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Состояния -->
+    <div class="trk-block trk-cond" data-fx-zone="cond">
+      <div class="trk-label">{{ icon('u-warning') }} Состояния</div>
+      <div class="trk-line">
+        <div class="cond-list">
+          {% if ui.cond == 'chip' %}{{ cond_chips(tv.conditions, removable=tv.editable) }}{% elif tv.conditions %}{{ cond_view(tv.conditions, ui.cond, tv.editable) }}{% endif %}
+          {% if not tv.conditions and not tv.exhaustion %}<span class="trk-empty">Без состояний</span>{% endif %}
+        </div>
+        {% if tv.marks %}<div class="mark-list">{% for m in tv.marks %}<span class="mark-chip">{{ m.label }}</span>{% endfor %}</div>{% endif %}
+        {% if tv.editable %}<button type="button" class="btn btn-small btn-ghost" data-dialog="cond-dialog-{{ tv.uid }}">Изменить состояния</button>{% endif %}
+      </div>
+      {% if tv.exhaustion %}{{ exh_view(ui.exh, tv.exhaustion, tv.exhaustion_fx, tv.exhaustion_text) }}{% endif %}
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="trk-pools">
+  {% if tv.slots or tv.pact %}
+  <div class="trk-block trk-slots slv-{{ ui.slots }}">
+    <div class="trk-label">{{ icon('u-spell') }} Ячейки заклинаний <span class="help-wrap trk-hint"><button type="button" class="help-q" aria-label="Как отмечать ячейки" aria-expanded="false">?</button><span class="help-pop" role="note" hidden>Нажмите на ячейку, чтобы потратить её, и ещё раз — чтобы вернуть. Число справа — сколько ячеек осталось из всех. Все ячейки возвращаются на долгом отдыхе.</span></span></div>
+    <div class="slots">
+      {% for sl in tv.slots %}
+      <div class="slot-level"><span class="slot-name">{{ sl.level }} круг</span>
+        {% for used in sl.mask %}{% set i = loop.index0 %}
+        <button type="button" class="pip slot{{ ' sv-art' if ui.slots != 'pip' }}{{ ' used' if used }}" {% if tv.editable %}data-op="slot" data-level="{{ sl.level }}" data-idx="{{ i }}"{% else %}disabled{% endif %} aria-label="Ячейка {{ sl.level }} круга {{ i + 1 }}{{ ' (потрачена)' if used }}">{{ slot_art(ui.slots, sl.level) }}</button>
+        {% endfor %}
+        <span class="pip-count" title="Осталось / всего"><b>{{ sl.mask|reject|list|length }}</b> / {{ sl.mask|length }}</span>
+      </div>
+      {% endfor %}
+      {% if tv.pact %}
+      <div class="slot-level"><span class="slot-name">Договор ({{ tv.pact.level }} круг)</span>
+        {% for used in tv.pact.mask %}{% set i = loop.index0 %}
+        <button type="button" class="pip slot pact{{ ' sv-art' if ui.slots != 'pip' }}{{ ' used' if used }}" {% if tv.editable %}data-op="pact" data-idx="{{ i }}"{% else %}disabled{% endif %} aria-label="Ячейка договора {{ i + 1 }}">{{ slot_art(ui.slots, tv.pact.level) }}</button>
+        {% endfor %}
+        <span class="pip-count" title="Осталось / всего"><b>{{ tv.pact.mask|reject|list|length }}</b> / {{ tv.pact.mask|length }}</span>
+        <span class="muted small">восстанавливаются на коротком отдыхе</span>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+
+  {% if not quiet_res %}
+  <div class="trk-block trk-res rsv-{{ ui.res }}">
+    <div class="trk-label">{{ icon('u-potion') }} Ресурсы</div>
+    {% if tv.resources %}
+    <div class="resources">
+      {% for r in tv.resources %}
+      {% set name_html %}{% if r.help %}<button type="button" class="gl-term res-help" data-gl-card aria-haspopup="dialog" aria-expanded="false">{{ r.name }}</button>
+          {#- карточка с текстом правил: её показывает static/glossary.js по нажатию на название (turntables/resource_help.py) -#}
+          <template class="gl-card"><p class="gl-pop-k">{{ r.help.kind }}</p><p class="gl-pop-h">{{ r.name }}</p>
+            {%- if r.help.source %}<p class="gl-pop-from">{{ r.help.source }}</p>{% endif %}
+            {%- if r.help.brief %}<p class="gl-pop-t">{{ r.help.brief }}</p><details class="gl-pop-more"><summary>Полный текст правил</summary><div class="rt">{{ r.help.html }}</div></details>
+            {%- else %}<div class="rt gl-pop-t">{{ r.help.html }}</div>{% endif -%}
+            <p class="gl-pop-a">{% if r.help.ref %}<a href="{{ url_for('ref_section', sec=r.help.ref[0], rid=r.help.ref[1]) }}">В справочнике →</a>{% else %}<span></span>{% endif %}<button type="button" class="gl-pop-x" aria-label="Закрыть">×</button></p></template>
+        {%- else %}{{ r.name }}{% endif %}{% endset %}
+      {{ res_row(ui.res, r, tv.editable, name_html) }}
+      {% endfor %}
+    </div>
+    {% else %}<p class="muted small">Ресурсов пока нет.</p>{% endif %}
+    {% if tv.editable %}
+    <div class="row res-actions trk-extra">
+      {% if tv.presets_missing %}<button type="button" class="btn btn-small btn-ghost" data-op="res_presets" title="{{ tv.presets_missing|join(', ') }}">+ Ресурсы класса: {{ tv.presets_missing|join(', ') }}</button>{% endif %}
+      <details class="trk-more">
+        <summary class="btn btn-small btn-ghost">+ Свой ресурс</summary>
+        <form method="post" action="{{ url }}" class="row res-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="op" value="res_add">
+          <input name="name" placeholder="Название, напр. Зелье лечения" maxlength="60" required class="grow" aria-label="Название ресурса"
+                 data-suggest="res" data-suggest-list="res-suggest-data" autocomplete="off">{# список — в party.html (resource_help.suggestions) #}
+          <input name="max" type="number" min="1" max="999" value="1" inputmode="numeric" aria-label="Максимум" class="mini">
+          <select name="reset" aria-label="Когда восстанавливается">
+            <option value="long">долгий отдых</option><option value="short">короткий отдых</option><option value="none">вручную</option>
+          </select>
+          <button class="btn btn-small">Добавить</button>
+        </form>
+      </details>
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
+  </div>
+
+  {% if tv.editable and is_admin and not tv.is_npc %}
+  <p class="muted small rest-hint">Отдых для всего отряда: кнопка «{{ icon('u-rest-short') }} Отдых» в панели Мастера. Здесь отдыхает только этот персонаж, без окна костей хитов.</p>
+  <div class="row rest-row">
+    <button type="button" class="btn btn-ghost" data-op="short_rest" data-confirm="Короткий отдых: восстановить ресурсы короткого отдыха{{ ' и ячейки договора' if tv.pact }}?">{{ icon('u-rest-short') }} Короткий отдых</button>
+    <button type="button" class="btn btn-ghost" data-op="long_rest" data-confirm="Долгий отдых: полные хиты, все ячейки и ресурсы, половина костей хитов, истощение −1, концентрация снимается. Продолжить?">{{ icon('u-rest-long') }} Долгий отдых</button>
+  </div>
+  {% endif %}
+  {% if tv.editable %}
+  {% if tv.ac_result %}
+  <dialog class="modal ac-dialog" id="ac-dialog-{{ tv.uid }}" aria-labelledby="ac-dialog-{{ tv.uid }}-t">
+    <h2 id="ac-dialog-{{ tv.uid }}-t">Бонусы КД: {{ tv.name }}</h2>
+    <p class="muted small">Включайте эффект, когда он уже применён. <span class="help-wrap"><button type="button" class="help-q" aria-label="Подробнее" aria-expanded="false">?</button><span class="help-pop" role="note" hidden>Для броска впишите выпавшее, для чужого умения впишите бонус союзника. Эффект против одной атаки, укрытие и бонус до конца перемещения снимите, когда событие прошло. В бою раунды отсчитываются сами, вне боя окончание отмечайте вручную.</span></span></p>
+    {% if tv.ac_effects %}
+    <div class="ac-effects">
+      {% for effect in tv.ac_effects %}<form method="post" action="{{ url }}" class="row">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="op" value="ac_remove"><input type="hidden" name="idx" value="{{ loop.index0 }}">
+        <span class="grow">{{ effect.label }}{% if effect.rounds %} · {{ effect.rounds }} р.{% elif effect.until %} · до {{ 'начала' if effect.until.when == 'start' else 'конца' }} следующего хода{% endif %}</span><button class="btn btn-small btn-ghost">Завершить</button>
+      </form>{% endfor %}
+    </div>
+    {% endif %}
+    <form method="post" action="{{ url }}" class="ac-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="op" value="ac_add">
+      <label>Эффект<select name="ac_key">{% for key, spec in tv.ac_specs.items() %}<option value="{{ key }}">{{ spec[0] }}</option>{% endfor %}</select></label>
+      <label>Выпавший или иной бонус<input type="number" name="value" min="-20" max="30" value="0"></label>
+      <label>Источник другого бонуса<input name="label" maxlength="120" placeholder="Название умения или предмета"></label>
+      <label>Раунды (пусто = по правилу, 0 = вручную)<input type="number" name="rounds" min="0" max="99999"></label>
+      <div class="row">
+        <button class="btn">Включить</button>
+        <button type="button" class="btn btn-ghost" data-close-dialog>Закрыть</button>
+      </div>
+    </form>
+  </dialog>
+  {% endif %}
+
+  {% if not tv.conc %}
+  <dialog class="modal conc-dialog" id="conc-dialog-{{ tv.uid }}" aria-labelledby="conc-dialog-{{ tv.uid }}-t">
+    <h2 id="conc-dialog-{{ tv.uid }}-t">Концентрация: {{ tv.name }}</h2>
+    <form method="post" action="{{ url }}" class="conc-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="op" value="conc_start">
+      {% if tv.conc_choices %}<label class="conc-f-wide">Из листа {{ conc_pick(tv.conc_choices, 'spell', 'rounds') }}</label>{% endif %}
+      <label>На чём<input name="spell" placeholder="{{ 'или впишите своё' if tv.conc_choices else 'Заклинание или умение' }}" required maxlength="80"></label>
+      <label>Раунды<input name="rounds" type="number" min="1" placeholder="—" inputmode="numeric"></label>
+      {% if tv.conc_choices %}<p class="muted small conc-f-wide">Заклинания, умения и предметы — из листа; длительность заклинаний подставится сама (1 минута = 10 раундов).</p>{% endif %}
+      <div class="row conc-f-wide">
+        <button class="btn">Начать</button>
+        <button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button>
+      </div>
+    </form>
+  </dialog>
+  {% endif %}
+
+  <dialog class="modal cond-dialog" id="cond-dialog-{{ tv.uid }}" aria-labelledby="cond-dialog-{{ tv.uid }}-t">
+    <form method="post" action="{{ url }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="op" value="effects">
+      <h2 id="cond-dialog-{{ tv.uid }}-t">Состояния: {{ tv.name }}</h2>
+      {{ cond_fields(conditions, tv.active, tv.exhaustion, exhaustion_levels) }}
+      <div class="row">
+        <button class="btn">Сохранить</button>
+        <button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button>
+      </div>
+    </form>
+  </dialog>
+  {% endif %}
+</section>

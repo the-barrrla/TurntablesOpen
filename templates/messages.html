@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Тайные послания{% endblock %}
+{% block live_cid %}{{ c.id }}{% endblock %}
+{% block content %}
+<p class="crumbs muted small"><a href="{{ url_for('party', cid=c.id) }}">← Отряд</a></p>
+<div class="section-head msg-page-head">
+  <h1>{{ icon('u-mail') }} Тайные послания</h1>
+  <span class="muted small">{{ campaign_title(c) }}</span>
+  <a class="btn btn-small btn-ghost msg-sent-link" href="#sent">Отправленные <span class="badge">{{ rows|length }}</span></a>
+</div>
+<section class="card msg-compose">
+  <h2 class="sr-only">Новое послание</h2>
+  {% include "_message_form.html" %}
+</section>
+
+<section class="card" id="live-root" data-live>
+  <h2 id="sent">Отправленные</h2>
+  {% for m in rows %}
+  <article class="msg-sent style-{{ m.style }}">
+    <header class="row">
+      <span class="badge">{{ m.style_name }}</span>
+      <span class="muted small">{{ when(m.created_at) }}{% if m.sign %} · {{ m.sign }}{% endif %}{% if m.vanish %} · исчезает через {{ m.vanish }} с{% endif %}{% if m.typewriter %} · по буквам{% endif %}</span>
+      <form method="post" action="{{ url_for('message_delete', mid=m.id) }}" class="inline msg-del" data-sure="Удалить послание? Игроки его больше не увидят, даже непрочитанное.">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="linkbtn danger" title="Удалить">×</button>
+      </form>
+    </header>
+    <p class="pre">{{ m.body }}</p>
+    <ul class="msg-status">
+      {% for t in m.to %}
+      <li><b>{{ t.who }}</b>
+        {% if t.read %}<span class="msg-st read">✓ прочитано {{ t.read[11:16] }}{{ ' (' ~ t.read[8:10] ~ '.' ~ t.read[5:7] ~ ')' if t.read[:10] != m.created_at[:10] }}</span>
+        {% elif t.delivered %}<span class="msg-st delivered">доставлено {{ t.delivered[11:16] }}, ещё не прочитано</span>
+        {% else %}<span class="msg-st waiting">ждёт: игрока нет на сайте</span>{% endif %}</li>
+      {% endfor %}
+    </ul>
+  </article>
+  {% else %}
+  <p class="empty-state">{{ icon('u-mail') }} <span>Пока ничего не отправлено.</span></p>
+  {% endfor %}
+</section>
+{% endblock %}

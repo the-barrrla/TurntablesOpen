@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% from "_notes.html" import note_box with context %}
+{% from "_macros.html" import npc_avatar, val with context %}
+{% from "_model3d.html" import model_embed with context %}
+{% block title %}{{ npc.name or 'НПС' }}{% endblock %}
+{% block live_cid %}{{ c.id }}{% endblock %}
+{% block content %}
+<div id="live-root">
+<p class="muted small">{% if is_admin %}<a href="{{ url_for('npc_list') }}">← Все НПС</a> · {% endif %}<a href="{{ url_for('party', cid=c.id) }}">Отряд · {{ campaign_title(c) }}</a></p>
+<div class="articlehead">
+  <div class="sheet-head">
+    <div class="portrait-box">{{ npc_avatar(npc, 'portrait') }}</div>
+    <div>
+      <span class="cat">НПС</span>
+      <h1>{% if npc.name %}<span class="{{ 'gm-hidden' if 'name' not in npc.revealed }}">{{ npc.name }}</span>{% else %}???{% endif %}
+        {% if not npc.listed %}<span class="status-badge status-left">скрыт от игроков</span>{% endif %}</h1>
+      <p class="sheet-sub">{{ val(npc.f.race) }} · {{ val(npc.f.occupation) }}</p>
+      {% if is_admin %}<p class="muted small">Поля с {{ icon('u-lock') }} игроки не видят.</p>{% endif %}
+    </div>
+  </div>
+  {% if is_admin %}
+  <div class="actions">
+    <a class="btn btn-small" href="{{ url_for('npc_edit', nid=npc.id) }}">✎ Редактировать / что показывать</a>
+    <form method="post" action="{{ url_for('npc_delete', nid=npc.id) }}" class="inline" data-sure="Удалить НПС?">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-small btn-danger">Удалить</button>
+    </form>
+  </div>
+  {% endif %}
+</div>
+
+{% if is_admin %}{% set nd = npc_data_of(npc.id) %}
+<section class="card npc-attitudes" id="attitudes">
+  <h2 class="card-title">Отношение к героям</h2>
+  <table class="table npc-att-table">
+    <tr class="npc-att-th"><th>Кому</th><th>Сейчас</th><th>Изменить</th></tr>
+    {% for who, wname in attitude_targets(c.id) %}
+    {% set cur = npc_attitude_of(nd, who if who != 'all' else none) %}
+    <tr><td class="npc-att-who">{{ wname }}</td><td class="npc-att-now">{{ attitude_names.get(cur, '—') }}{% if who != 'all' and not nd.get('attitudes', {}).get(who) %} <span class="muted small">(как к отряду)</span>{% endif %}</td>
+      <td><form method="post" action="{{ url_for('npc_attitude', nid=npc.id) }}" class="row">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="who" value="{{ who }}">
+        <select name="to" aria-label="{{ wname }}: новое отношение">{% for k, n in attitude_names.items() %}<option value="{{ k }}" {{ 'selected' if k == cur }}>{{ n }}</option>{% endfor %}</select>
+        <input name="why" maxlength="160" placeholder="почему (в историю)" aria-label="{{ wname }}: почему"><button class="btn btn-small">OK</button></form></td></tr>
+    {% endfor %}
+  </table>
+  <details><summary class="small">Сл просьб по отношению (Руководство Мастера)</summary>
+    <div class="table-wrap"><table class="table small">{% for k, rows in request_dc.items() %}<tr><th>{{ attitude_names[k] }}</th>{% for t, dc in rows %}<td>{{ t }}: <b>{{ 'Сл ' ~ dc if dc is not none else 'не согласится' }}</b></td>{% endfor %}</tr>{% endfor %}</table></div>
+    <p class="muted small">Сл подставляйте в «Бросок»: проверка Харизмы (Убеждение, Обман или Запугивание).</p></details>
+  {% if nd.get('attitude_log') %}<details><summary class="small">История изменений ({{ nd.attitude_log|length }})</summary><ul class="small">
+    {% for e in nd.attitude_log|reverse %}<li>{% if e.session %}Сессия {{ e.session }} · {% endif %}{{ e.name }}: {{ attitude_names.get(e['from'], '—') }} → {{ attitude_names.get(e.to) }}{% if e.why %} — {{ e.why }}{% endif %}</li>{% endfor %}</ul></details>{% endif %}
+</section>
+{% endif %}
+
+<div class="sheet-grid">
+  <div class="card">
+    <h2 class="card-title">Сведения</h2>
+    <dl class="kv">
+      {% for f in npc.fields if f.kind == 'line' and f.visible and f.key not in ('name',) %}
+        <dt>{{ f.label }}</dt><dd>{{ val(f) }}</dd>
+      {% endfor %}
+    </dl>
+  </div>
+  <div>
+    {% for f in npc.fields if f.kind == 'text' and f.visible %}
+    <div class="card">
+      <h2 class="card-title">{{ f.label }}{% if is_admin and not f.shown and f.value %} <span class="muted small">{{ icon('u-lock') }} скрыто</span>{% endif %}</h2>
+      {% if f.value is none %}<p class="unknown">???</p>
+      {% elif not f.value %}<p class="muted">—</p>
+      {% else %}<div class="wiki {{ 'gm-hidden' if not f.shown }}">{{ f.html }}</div>{% endif %}
+    </div>
+    {% endfor %}
+    {{ model_embed('npc', npc.id, npc.name) }}
+    {% if is_admin and npc.gm_notes %}<div class="card gm-notes"><h2 class="card-title">Заметки Мастера</h2><p class="pre">{{ npc.gm_notes }}</p></div>{% endif %}
+    {{ note_box('npc', npc.id) }}
+  </div>
+</div>
+</div>
+{% endblock %}

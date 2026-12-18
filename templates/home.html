@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% from "_macros.html" import campaign_block with context %}
+{% block title %}Кампании{% endblock %}
+{% block content %}
+<h1 class="sr-only">Кампании</h1>
+
+{% for c in current %}{{ campaign_block(c, open=True) }}{% endfor %}
+
+{% if finished %}
+<details class="campaign previous">
+  <summary><span class="campaign-title">Предыдущие кампании</span> <span class="muted">({{ finished|length }})</span></summary>
+  <div class="campaign-body">
+    {% for c in finished %}{{ campaign_block(c) }}{% endfor %}
+  </div>
+</details>
+{% endif %}
+
+{% if is_admin %}<p><a class="btn btn-small btn-ghost" id="new-campaign" href="{{ url_for('campaign_edit') }}">+ Новая кампания</a></p>{% endif %}
+
+<a class="wiki-teaser" href="{{ url_for('wiki_home') }}">
+  <span class="wiki-teaser-icon">{{ icon('u-book') }}</span>
+  <span><strong>Вики мира {{ world_name }}</strong><br>
+  <span class="muted">Лор, места, фракции, НПС и всё остальное · статей: {{ articles_total }}</span></span>
+  <span class="arrow">→</span>
+</a>
+<script>
+/* «Сюжет»: пересмотр вступления сессии (static/intro.js) и «Песни кампании» — по порядку, следующая включается сама. */
+(function () {
+  'use strict';
+  document.addEventListener('click', function (e) {
+    var r = e.target.closest('[data-intro-replay]');
+    if (r) {
+      r.disabled = true;
+      fetch(r.dataset.introReplay, {credentials: 'same-origin'}).then(function (x) { return x.json(); })
+        .then(function (j) { if (j.ok && window.Intro) Intro.play(j.run, {replay: true}); })
+        .catch(function () {}).then(function () { r.disabled = false; });
+      return;
+    }
+    var b = e.target.closest('[data-song]'); if (!b) return;
+    var box = b.closest('.songs-pl'), au = box.querySelector('.song-audio');
+    if (b.classList.contains('playing')) { if (au.paused) au.play().catch(function () {}); else au.pause(); return; }
+    play(box, b);
+  });
+  function play(box, b) {
+    var au = box.querySelector('.song-audio');
+    box.querySelectorAll('.song-item.playing').forEach(function (x) { x.classList.remove('playing'); x.querySelector('.song-state').textContent = '▶'; });
+    b.classList.add('playing');
+    au.hidden = false; au.src = b.dataset.song; au.play().catch(function () {});
+    if (!au.dataset.bound) {
+      au.dataset.bound = '1';
+      au.addEventListener('play', function () { var p = box.querySelector('.song-item.playing .song-state'); if (p) p.textContent = '❚❚'; });
+      au.addEventListener('pause', function () { var p = box.querySelector('.song-item.playing .song-state'); if (p) p.textContent = '▶'; });
+      au.addEventListener('ended', function () {
+        var cur = box.querySelector('.song-item.playing'), li = cur && cur.closest('li').nextElementSibling;
+        if (li) play(box, li.querySelector('.song-item'));
+      });
+    }
+  }
+})();
+</script>
+{% endblock %}

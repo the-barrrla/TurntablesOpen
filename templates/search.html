@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% import "_scenes.html" as sc %}
+{% block title %}Поиск{% endblock %}
+{% block content %}
+<h1>Поиск</h1>
+<form action="{{ url_for('search') }}" class="row">
+  <input class="grow" type="search" name="q" value="{{ q }}" aria-label="Что искать" autofocus>
+  <button class="btn">Искать</button>
+</form>
+{% if q and not characters and not npcs and not results %}
+<div class="empty2">
+  {{ sc.magnifier() }}
+  <h2 class="e2-title">По «{{ q }}» ничего не нашлось</h2>
+  <p>Ни героев, ни НПС, ни статей. Проверьте написание или попробуйте часть слова.</p>
+  {% if is_admin and not exists %}<div class="e2-acts"><a class="btn btn-small btn-ghost" href="{{ url_for('edit', title=q) }}">{{ icon('u-edit') }} Создать статью «{{ q }}»</a></div>{% endif %}
+</div>
+{% elif q %}
+  {% if characters %}
+  <h2>Персонажи <span class="muted">({{ characters|length }})</span></h2>
+  {% if characters %}
+  <ul class="results">
+    {% for ch in characters %}
+    <li><a href="{{ url_for('character_view', cid=ch.id) }}">{{ ch.name|highlight(q) }}</a>
+      <span class="muted small">— {{ ch.race_name or 'раса не выбрана' }}{% if ch.class_name %}, {{ ch.class_name }} {{ ch.calc.level }} ур.{% endif %} · игрок: {{ ch.owner or '—' }}</span></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% endif %}
+
+  {% if npcs %}
+  <h2>НПС <span class="muted">({{ npcs|length }})</span></h2>
+  <ul class="results">
+    {% for n in npcs %}<li><a href="{{ url_for('npc_view', nid=n.id) }}">{{ n.name|highlight(q) }}</a></li>{% endfor %}
+  </ul>
+  {% endif %}
+
+  <h2>Статьи вики <span class="muted">({{ results|length }})</span></h2>
+  {% if not exists and is_admin %}<p>Статьи «{{ q }}» нет. <a class="wikilink new" href="{{ url_for('edit', title=q) }}">Создать её?</a></p>{% endif %}
+  <ul class="results">
+    {% for r in results %}
+    <li>
+      <a href="{{ r.title|articleurl }}">{{ r.title|highlight(q) }}</a>{% if r.is_secret %} <span class="badge secret">секрет</span>{% endif %}
+      {% if r.category %}<span class="cat">{{ r.category }}</span>{% endif %}
+      {% if r.snippet %}<div class="snippet">{{ r.snippet|highlight(q) }}</div>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+{% endif %}
+{% endblock %}

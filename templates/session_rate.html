@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Оценка сессии {{ ses.number }}{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('rating.css') }}">{% endblock %}
+{% block live_cid %}{{ c.id }}{% endblock %}
+{% block content %}
+<p class="muted small"><a href="{{ url_for('party', cid=c.id) }}">← Отряд</a></p>
+<div class="card rate-card">
+  <h1>Как прошла сессия {{ ses.number }}{% if ses.title %}: «{{ ses.title }}»{% endif %}?</h1>
+  <p class="muted">Нажмите на смайлик, который ближе всего. Мастер увидит вашу оценку и имя.</p>
+  <form method="post" class="rate-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="rate-scale" role="radiogroup" aria-label="Оценка сессии">
+      {% for v, e, w in moods %}
+      <label class="rate-opt"><input type="radio" name="mood" value="{{ v }}" {{ 'checked' if picked == v }} required><span class="rate-face">{{ e }}</span><span class="rate-word">{{ w }}</span></label>
+      {% endfor %}
+    </div>
+    <label>Что запомнилось? <span class="muted small">(необязательно)</span><textarea name="comment" rows="3" maxlength="500" placeholder="Любимый момент, что поправить в следующий раз…">{{ comment or '' }}</textarea></label>
+    <button class="btn">{{ 'Обновить оценку' if mine else 'Отправить Мастеру' }}</button>
+  </form>
+</div>
+{% endblock %}

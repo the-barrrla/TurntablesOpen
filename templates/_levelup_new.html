@@ -1,0 +1,88 @@
+{# «Последние приобретения» листа героя. Подключается из character_view.html, данные — levelup_view.gains.
+   «Новое с N-го уровня»: умения и заклинания последнего повышения с отметками «прочитано»; когда прочитано всё,
+   блок свёрнут. Ниже — история приобретений по уровням (всегда доступна). #}
+{% set nw = gains.new %}
+{% set can_mark = is_admin or ch.owner_id == current_user.id %}
+{% macro seen_mark(it) %}
+  {% if it.read %}<span class="lu-read-mark">✓ прочитано</span>
+  {% elif can_mark %}<form method="post" action="{{ url_for('levelup_seen', lid=nw.lid) }}" class="lu-seen-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="key" value="{{ it.key }}">
+    <button class="btn btn-small btn-ghost">Прочитано</button></form>
+  {% else %}<span class="lu-read-mark lu-unread-mark">не прочитано</span>{% endif %}
+{% endmacro %}
+<section class="levelup lu-new{{ ' all-read' if not nw or not nw.unread }}" id="lu-new" aria-label="Последние приобретения">
+  {% if nw %}
+  <details class="lu-new-box"{{ ' open' if nw.unread }}>
+    <summary><span class="lu-group-ic" aria-hidden="true">{{ icon('u-levelup') }}</span><h2 class="lu-new-h">Новое с {{ nw.to }}-го уровня</h2>
+      <span class="lu-left{{ ' done' if not nw.unread }}" data-new-left>{{ ('не прочитано: ' ~ nw.unread) if nw.unread else 'всё прочитано' }}</span></summary>
+    <ul class="lu-cards lu-new-list">
+      {% for f in nw.features %}
+      <li class="lu-card{{ ' sub' if f.is_sub }}{{ ' read' if f.read }}">
+        <b class="lu-card-name">{{ f.name }}</b>
+        <p class="lu-card-src"><span class="lu-src">{{ f.src }}</span> <span class="lu-why">{{ f.why }}</span></p>
+        {% if f.desc %}{{ rules_block(f.desc, cls='small') }}{% endif %}
+        <div class="lu-new-act">{{ seen_mark(f) }}</div>
+      </li>
+      {% endfor %}
+      {% for c in nw.spells %}
+      <li class="lu-card{{ ' sub' if c.auto }}{{ ' read' if c.read }}">
+        <b class="lu-card-name">{{ c.sp.name }}</b> <span class="muted small">{{ 'заговор' if c.sp.level == 0 else c.sp.level ~ ' круг' }} · {{ c.sp.school|lower }}</span>
+        <p class="lu-card-src"><span class="lu-src">{{ c.src }}</span>{% if c.why %} <span class="lu-why">{{ c.why }}</span>{% endif %}</p>
+        <p class="muted small lu-new-sp">{{ c.sp.time }} · {{ c.sp.range }} · {{ c.sp.duration }} — подробности в разделе <a href="#spells">«Заклинания»</a> ниже.</p>
+        <div class="lu-new-act">{{ seen_mark(c) }}</div>
+      </li>
+      {% endfor %}
+    </ul>
+    <div class="lu-new-foot">
+      {% if can_mark and nw.unread %}<form method="post" action="{{ url_for('levelup_seen', lid=nw.lid) }}" class="lu-seen-form" data-all>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="all" value="1">
+        <button class="btn btn-small">Отметить всё прочитанным</button></form>{% endif %}
+      <a class="small" href="{{ url_for('levelup_done', lid=nw.lid) }}">Итог {{ nw.to }} уровня →</a>
+    </div>
+  </details>
+  {% endif %}
+  <details class="lu-history">
+    <summary>{{ icon('u-scroll') }} История приобретений по уровням</summary>
+    <ol class="lu-hist-list">
+      {% for h in gains.history %}
+      <li>
+        <span class="lvl-badge"><small>ур.</small><b>{{ h.level }}</b></span>
+        <div class="lu-hist-body">
+          {% if h.features %}<p><span class="trk-label">Умения</span> {{ h.features|join(', ') }}</p>{% endif %}
+          {% if h.spells %}<p><span class="trk-label">Заклинания</span> {{ h.spells|join(', ') }}</p>{% endif %}
+          {% if h.chosen %}<p><span class="trk-label">Выбор</span> {{ h.chosen|join('; ') }}</p>{% endif %}
+          {% if h.saved %}<p class="muted small">{% if h.hp %}Хиты +{{ h.hp }} · {% endif %}<a href="{{ url_for('levelup_done', lid=h.lid) }}">итог уровня →</a></p>
+          {% else %}<p class="muted small">По таблице класса: выбор и заклинания этого уровня сайт тогда не записывал.</p>{% endif %}
+        </div>
+      </li>
+      {% endfor %}
+    </ol>
+  </details>
+</section>
+<script>
+// «Прочитано» без перезагрузки листа; когда прочитано всё — блок сворачивается. Без сценария работает обычной отправкой формы.
+(function () {
+  var box = document.getElementById('lu-new');
+  if (!box || !window.fetch) return;
+  box.addEventListener('submit', function (e) {
+    var f = e.target.closest('.lu-seen-form');
+    if (!f) return;
+    e.preventDefault();
+    fetch(f.action, {method: 'POST', body: new FormData(f), credentials: 'same-origin', headers: {'X-Requested-With': 'fetch'}})
+      .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
+      .then(function (j) {
+        var cards = 'all' in f.dataset ? box.querySelectorAll('.lu-new-list .lu-card') : [f.closest('.lu-card')];
+        [].forEach.call(cards, function (c) {
+          var own = c.querySelector('.lu-seen-form');
+          c.classList.add('read');
+          if (own) { var m = document.createElement('span'); m.className = 'lu-read-mark'; m.textContent = '✓ прочитано'; own.replaceWith(m); }
+        });
+        var left = box.querySelector('[data-new-left]'), all = box.querySelector('.lu-seen-form[data-all]');
+        left.textContent = j.left ? 'не прочитано: ' + j.left : 'всё прочитано';
+        left.classList.toggle('done', !j.left);
+        if (!j.left) { box.classList.add('all-read'); box.querySelector('.lu-new-box').open = false; if (all) all.remove(); }
+      })
+      .catch(function () { f.submit(); });
+  });
+})();
+</script>

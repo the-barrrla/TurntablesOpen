@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="ru" data-theme="tavern" data-scale="m" data-font="serif">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Лаборатория анимаций</title>
+  <link rel="icon" href="data:,">
+  <script src="chrome.js"></script>
+  <!-- те же файлы, что и на сайте: здесь видно ровно то, что увидят игроки -->
+  <script>
+    // иконки сайта; при открытии файла двойным щелчком браузер их не подгрузит — тогда сцены обходятся без них
+    if (location.protocol !== 'file:') window.ic = function (n) { return '<svg class="ic" aria-hidden="true"><use href="../static/icons.svg#' + n + '"></use></svg>'; };
+    window.iconize = function (h) { return h; };
+    window.LIVE = {};          // live.js без сервера: опрос выключен, остаются тайные послания
+  </script>
+  <script>
+    // всегда свежие файлы сайта: лаборатория нужна как раз чтобы смотреть правки, а браузер любит кэш
+    (function () {
+      var v = '?v=' + Date.now();
+      ['../static/tokens.css', '../static/base.css', '../static/components.css', '../static/screens.css', '../static/fx.css', '../static/fx-damage.css', '../static/fx-melee.css', '../static/fx-ranged.css', '../static/fx-magic.css', '../static/fx-spells.css', '../static/fx-env.css', '../static/fx-final.css', '../static/fx-moments.css', '../static/fx-scenes.css', '../static/fx-table.css', '../static/fx-cards.css', '../static/feedback.css', '../static/motion.css', '../static/party-layout.css', 'lab.css'].forEach(function (h) { document.write('<link rel="stylesheet" href="' + h + v + '">'); });
+      ['../static/fx.js', '../static/fx-damage.js', '../static/fx-cards.js', '../static/fx-melee.js', '../static/fx-ranged.js', '../static/fx-magic.js', '../static/fx-spells.js', '../static/fx-env.js', '../static/fx-finish.js', '../static/fx-finales.js', '../static/fx-finales-2.js', '../static/fx-final.js', '../static/fx-moments.js', '../static/fx-scenes.js', '../static/fx-table.js', '../static/fx-picks.js', 'fin-candidates.js', 'ai-candidates.js', '../static/live.js', 'lab.js'].forEach(function (s) { document.write('<script defer src="' + s + v + '"><\/script>'); });
+    })();
+  </script>
+  <noscript><link rel="stylesheet" href="../static/tokens.css"><link rel="stylesheet" href="../static/base.css"><link rel="stylesheet" href="../static/components.css"><link rel="stylesheet" href="../static/screens.css"><link rel="stylesheet" href="../static/fx.css"><link rel="stylesheet" href="lab.css"></noscript>
+<link rel="stylesheet" href="tabs.css"></head>
+<body class="lab">
+  <main class="lab-main">
+    <!-- «экран» лаборатории: что выбрано и где оно играет; прилипает к верху, пока листаете список -->
+    <section class="lab-stage" id="stage" data-stage="screen" data-tab="fx" aria-label="Выбранная анимация">
+      <div class="lab-now">
+        <h2 id="fx-title">Выберите анимацию</h2>
+        <div class="lab-ctls">
+          <div class="lab-player" role="group" aria-label="Просмотр">
+            <button type="button" class="lab-step" id="prev" title="Предыдущая (стрелка вверх)" aria-label="Предыдущая"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+            <button type="button" class="btn lab-replay" id="play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg><span>Показать</span></button>
+            <button type="button" class="lab-step" id="next" title="Следующая (стрелка вниз)" aria-label="Следующая"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+          </div>
+          <div class="seg lab-ver" id="ver-seg" role="group" aria-label="Версия" hidden><button type="button" data-ver="new">Новая</button><button type="button" data-ver="old">Прежняя</button></div>
+        </div>
+        <p class="lab-about" id="fx-about"></p>
+      </div>
+      <div class="lab-screen">
+        <!-- карточки отряда — та же разметка, что на «Отряде»; эффекты играют на второй -->
+        <div class="lab-target t-tiles party-page"><div class="member-tiles" id="tiles"></div></div>
+        <!-- строка боя для финалов добивания -->
+        <div class="lab-target t-fin">
+          <div class="table-wrap"><table class="table combat-table" id="fin-table">
+            <tr class="kind-enemy"><td class="turn-mark"></td><td class="who" data-fx-anchor>Гоблин 1 <span class="kind-tag">враг</span></td><td><b>12</b></td><td><span class="unknown">скрыто</span></td></tr>
+            <tr class="kind-enemy" id="fin-row"><td class="turn-mark"></td><td class="who" data-fx-anchor>Гоблин 2 <span class="kind-tag">враг</span></td><td><b>9</b></td><td><span class="unknown">скрыто</span></td></tr>
+            <tr class="kind-enemy"><td class="turn-mark"></td><td class="who" data-fx-anchor>Волк <span class="kind-tag">враг</span></td><td><b>7</b></td><td><span class="unknown">скрыто</span></td></tr>
+          </table></div>
+          <button type="button" class="linkbtn" id="fin-reset">Вернуть строку</button>
+        </div>
+        <!-- запись журнала отряда -->
+        <div class="lab-target t-journal" id="lab-journal">
+          <article class="jt kind-quest status-open"><header class="jt-head"><div class="jt-title"><h2>Узнать, кто подослал гоблина</h2>
+            <span class="jt-meta">Задание · Эйр · только что</span></div><span class="jt-status st-open">Открыто</span></header>
+            <div class="wiki jt-body"><p>У гоблина была записка с печатью барона.</p></div></article>
+        </div>
+      </div>
+    </section>
+
+    <!-- что смотреть: вкладки, поиск и список; один щелчок — анимация играет -->
+    <section class="lab-deck">
+      <div class="lab-deck-head">
+        <div class="lab-tabs" role="tablist" aria-label="Что смотреть">
+          <button type="button" role="tab" id="tab-fx" data-tab="fx" aria-controls="panel-fx" aria-selected="true">Сцены и эффекты <small data-count="fx"></small></button>
+          <button type="button" role="tab" id="tab-dmg" data-tab="dmg" aria-controls="panel-dmg" aria-selected="false" tabindex="-1">Урон по виду удара <small data-count="dmg"></small></button>
+          <button type="button" role="tab" id="tab-fin" data-tab="fin" aria-controls="panel-fin" aria-selected="false" tabindex="-1">Финалы добивания <small data-count="fin"></small></button>
+          <button type="button" role="tab" id="tab-sim" data-tab="sim" aria-controls="panel-sim" aria-selected="false" tabindex="-1">Как на сайте</button>
+        </div>
+      </div>
+
+      <div class="lab-tools" data-tab="fx">
+        <label class="lab-search"><svg class="ic" aria-hidden="true"><use href="../static/icons.svg#u-search"></use></svg><input type="search" id="q" placeholder="Найти: огонь, лук, сундук…" aria-label="Найти анимацию" autocomplete="off"></label>
+        <div class="lab-opts">
+          <label class="check"><input type="checkbox" id="dmg-shield"> Временные хиты приняли часть</label>
+          <label class="check"><input type="checkbox" id="dmg-crit"> Критический</label>
+        </div>
+        <div class="lab-bar">
+          <div class="lab-ctl"><span class="lab-ctl-name">Скорость</span>
+            <div class="seg" id="speed-seg" role="group" aria-label="Скорость"></div>
+            <select id="speed" hidden><option value="0.25">×¼</option><option value="0.5">×½</option><option value="1" selected>×1</option></select></div>
+          <label class="switch"><input type="checkbox" id="sound"><span class="slider"></span> Звук</label>
+          <label class="switch" title="Как у игрока с системной настройкой «уменьшить движение»"><input type="checkbox" id="reduced"><span class="slider"></span> Без движения</label>
+        </div>
+      </div>
+
+      <div class="lab-panel" role="tabpanel" id="panel-fx" aria-labelledby="tab-fx"></div>
+      <div class="lab-panel" role="tabpanel" id="panel-dmg" aria-labelledby="tab-dmg" hidden></div>
+      <div class="lab-panel" role="tabpanel" id="panel-fin" aria-labelledby="tab-fin" hidden></div>
+      <div class="lab-panel" role="tabpanel" id="panel-sim" aria-labelledby="tab-sim" hidden>
+        <form id="sim">
+          <div class="lab-sim-grid">
+            <label>Карточка <select name="who"></select></label>
+            <label>Хиты <input name="hp" type="number" min="0" max="999"></label>
+            <label>Макс. <input name="max" type="number" min="1" max="999"></label>
+            <label>Временные <input name="temp" type="number" min="0" max="999"></label>
+            <label>Уровень <input name="level" type="number" min="1" max="20"></label>
+            <label>Провалы спасбросков <input name="df" type="number" min="0" max="3"></label>
+            <label>Успехи спасбросков <input name="ds" type="number" min="0" max="3"></label>
+            <label>Истощение <input name="exh" type="number" min="0" max="6"></label>
+            <label>Записан бросок <select name="roll"><option value="">— нет —</option>
+              <option value="death:ok">от смерти: успех</option><option value="death:fail">от смерти: провал</option>
+              <option value="death:20">от смерти: 20</option><option value="death:1">от смерти: 1</option>
+              <option value="conc:ok">концентрация: удержал</option><option value="conc:fail">концентрация: провал</option>
+              <option value="save:ok">спасбросок: выдержан</option><option value="save:fail">спасбросок: провален</option></select></label>
+          </div>
+          <h3 class="lab-sub">Удар</h3>
+          <div class="lab-sim-grid">
+            <label>Вид урона <select name="htype"><option value="">— без типа (когти) —</option>
+              <option value="slash">рубящий</option><option value="pierce">колющий</option><option value="bludg">дробящий</option>
+              <option value="fire">огонь</option><option value="cold">холод</option><option value="lightning">электричество</option><option value="thunder">звук</option>
+              <option value="acid">кислота</option><option value="poison">яд</option><option value="necrotic">некротический</option>
+              <option value="radiant">излучение</option><option value="force">силовое поле</option><option value="psychic">психический</option></select></label>
+            <label>Цель <select name="hmod"><option value="">обычная</option><option value="r">сопротивляется</option><option value="v">уязвима</option><option value="i">иммунитет</option></select></label>
+            <div class="lab-field lab-field-check"><label class="check"><input type="checkbox" name="hcrit"> Критический удар</label></div>
+          </div>
+          <h3 class="lab-sub">Состояние героя</h3>
+          <div class="lab-sim-checks">
+            <label class="check"><input type="checkbox" name="insp"> Вдохновение</label>
+            <label class="check"><input type="checkbox" name="conc"> Концентрация</label>
+            <label class="check"><input type="checkbox" name="check"> Ждёт проверки концентрации</label>
+            <label class="check"><input type="checkbox" name="dead"> Погиб (статус)</label>
+          </div>
+          <h3 class="lab-sub">Наложенные состояния</h3>
+          <div class="lab-sim-checks" id="sim-conds"></div>
+          <div class="lab-sim-go"><button class="btn">Применить, как пришло с сервера</button><output class="lab-sim-out" id="sim-out" for="sim"></output></div>
+        </form>
+      </div>
+      <p class="lab-empty" id="empty" hidden>Ничего не нашлось. Попробуйте другое слово: «огонь», «лук», «щит».</p>
+    </section>
+  </main>
+</body>
+</html>

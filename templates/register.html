@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Регистрация Мастера' if first_user else 'Регистрация' }}{% endblock %}
+{% block mainclass %}authwrap{% endblock %}
+{% block content %}
+<div class="card auth">
+  {% if first_user %}
+  <p class="muted small">{{ site_name }} · {{ site_tagline }}</p>
+  <h1>{{ icon('u-combat') }} Добро пожаловать, Мастер!</h1>
+  <p>На столе ждут кости, за ширмой лежит чистая карта. Прежде чем отряд отправится в путь, создайте аккаунт Мастера.</p>
+  {% else %}
+  <h1>Вступить в отряд</h1>
+  {% endif %}
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% if first_user %}<input type="hidden" name="first_user" value="1">{% endif %}
+    <label>Имя <input name="username" required autofocus autocomplete="nickname" minlength="2" maxlength="32" value="{{ request.form.get('username', '') }}"></label>
+    <label>Логин <input name="login" required autocomplete="username" autocapitalize="none" spellcheck="false" minlength="2" maxlength="32" value="{{ request.form.get('login', '') }}"></label>
+    <p class="muted small">Имя видят все. Логин нужен только для входа{{ '' if first_user else ', его знаете вы и Мастер' }}.</p>
+    <label>Пароль <input type="password" name="password" required minlength="6" autocomplete="new-password"></label>
+    <label>Повторите пароль <input type="password" name="password2" required minlength="6" autocomplete="new-password"></label>
+    {% if need_invite %}<label>Код приглашения (спросите у Мастера) <input name="invite" required></label>{% endif %}
+    <button class="btn">{{ 'Создать аккаунт Мастера' if first_user else 'Зарегистрироваться' }}</button>
+  </form>
+  {% if not first_user %}<p class="muted">Уже есть аккаунт? <a href="{{ url_for('login') }}">Войти</a></p>{% endif %}
+</div>
+{% endblock %}

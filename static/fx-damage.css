@@ -1,0 +1,32 @@
+/* Анимации урона по виду удара (static/fx-damage.js). Цвета типов урона не зависят от темы: огонь остаётся огнём. */
+:root {
+  --fx-steel: #e8eef5; --fx-blood: #c0262d; --fx-fire: #ff7a1a; --fx-cold: #9fe3ff; --fx-lightning: #cfe9ff; --fx-thunder: #b9c4d8;
+  --fx-acid: #b6e63a; --fx-poison: #7bc96f; --fx-necrotic: #7a3fa8; --fx-radiant: #ffe48a; --fx-force: #c58bff; --fx-psychic: #ff7ad9;
+}
+
+/* критический удар: золотая звезда в точке удара */
+.fxc-crit { left: 50%; top: 50%; width: 44px; height: 44px; margin: -26px 0 0 -22px; z-index: 2; color: var(--accent2);
+  filter: drop-shadow(0 0 10px var(--accent2)); opacity: 0; animation: fxc-crit .8s cubic-bezier(.2, .8, .3, 1) .1s both; }
+.fxc-crit svg { width: 100%; height: 100%; }
+@keyframes fxc-crit { 0% { opacity: 0; transform: scale(.2) rotate(-90deg); } 30% { opacity: 1; transform: scale(1.3) rotate(0); } 55% { transform: scale(1); } 100% { opacity: 0; transform: scale(1.5); } }
+
+/* иммунитет: рамка цветом типа урона, от неё отскакивают искры */
+.fxc-block { inset: 5px; border-radius: inherit; border: 2px solid var(--fxt, var(--fx-steel)); opacity: 0;
+  box-shadow: inset 0 0 14px color-mix(in srgb, var(--fxt, var(--fx-steel)) 55%, transparent), 0 0 12px color-mix(in srgb, var(--fxt, var(--fx-steel)) 55%, transparent);
+  animation: fxc-shield-hit .7s ease-out both; }
+
+/* движения карточки для разных типов удара */
+.fx-jitter { animation: fx-jitter .4s steps(2, end) both; }
+@keyframes fx-jitter { 0%, 100% { transform: none; filter: none; } 20% { transform: translate(-2px, 1px) skewX(-2deg); filter: brightness(1.4); }
+  40% { transform: translate(3px, -1px) skewX(2deg); } 60% { transform: translate(-3px, 0) skewX(-1deg); filter: brightness(1.3); } 80% { transform: translate(2px, 1px) skewX(1deg); } }
+.fx-dent { animation: fx-dent .5s cubic-bezier(.3, 1.4, .5, 1) both; }
+@keyframes fx-dent { 0% { transform: none; } 25% { transform: scale(.96, .94) perspective(300px) rotateX(3deg); } 60% { transform: scale(1.01); } 100% { transform: none; } }
+.fx-shiver { animation: fx-shiver .06s linear 14 alternate; }
+@keyframes fx-shiver { from { transform: translateX(-1px); } to { transform: translateX(1px); } }
+.fx-sway { animation: fx-sway 1s ease-in-out both; }
+@keyframes fx-sway { 0%, 100% { transform: none; } 25% { transform: rotate(-1.2deg) translateY(1px); } 60% { transform: rotate(1deg) translateY(2px); } }
+.fx-drop { animation: fx-drop .7s cubic-bezier(.3, 0, .6, 1) both; }
+@keyframes fx-drop { 0% { transform: translateY(-26px); } 55% { transform: translateY(0); } 70% { transform: translateY(-5px); } 100% { transform: none; } }
+
+/* уменьшение движения: оставляем только вспышки */
+.fx-reduced .fx-jitter, .fx-reduced .fx-dent, .fx-reduced .fx-shiver, .fx-reduced .fx-sway, .fx-reduced .fx-drop { animation: none; }

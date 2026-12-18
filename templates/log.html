@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+{% from "_macros.html" import avatar %}
+{% block title %}Лог · {{ c.name }}{% endblock %}
+{% block content %}
+{% set KIND_ICON = {'combat': ('u-combat', 'red'), 'action': ('u-action', 'accent'), 'track': ('u-heart', 'green'), 'check': ('u-dice', 'accent2'),
+                    'item': ('u-backpack', 'accent'), 'rest': ('u-rest-long', 'green'), 'levelup': ('u-levelup', 'secret'), 'scene': ('u-eye', 'blue'),
+                    'session': ('u-flag', 'accent2'), 'note': ('u-quill', 'secret'), 'undo': ('u-undo', 'muted'), 'setting': ('u-gear', 'muted'),
+                    'pc': ('u-user', 'blue'), 'info': ('u-scroll', 'muted')} %}
+{% macro lurl(session=sel, who=flt.who, kind=flt.kind, q=flt.q) -%}
+{{ url_for('log_view', cid=c.id, session=session, who=who or None, kind=kind or None, q=q or None) }}
+{%- endmacro %}
+<p class="crumbs muted small"><a href="{{ url_for('party', cid=c.id) }}">← Отряд</a></p>
+<div class="section-head log-page-head">
+  <h1>Лог</h1>
+  <span class="muted small">{{ campaign_title(c) }} · {{ total }} {{ total|plural('запись', 'записи', 'записей') }}</span>
+  <span class="lp-acts">
+    <a class="btn btn-small btn-ghost" data-log-export href="{{ url_for('log_export', cid=c.id, session=sel, who=flt.who, kind=flt.kind, q=flt.q) }}">{{ icon('u-download') }} Скачать .txt</a>
+    <details class="menu lp-more">
+      <summary class="icon-btn" aria-label="Ещё" title="Ещё">⋯</summary>
+      <div class="dropdown">
+        {% if sel.isdigit() %}<a href="{{ url_for('log_recap', cid=c.id, number=sel) }}">{{ icon('u-quill') }} Черновик рекапа сессии {{ sel }}</a>{% endif %}
+        <button type="button" class="linkbtn danger-link" data-dialog="log-clear-dlg">{{ icon('u-blocked') }} Очистить лог…</button>
+      </div>
+    </details>
+  </span>
+  {% with log_next = url_for('log_view', cid=c.id), log_clear_no_button = True %}{% include "_log_clear.html" %}{% endwith %}
+</div>
+
+{# Сессии: «Весь лог», три последние, остальные — в «Ещё» #}
+{% set recent = numbers[-3:]|reverse|list %}
+{% set older = numbers[:-3]|reverse|list %}
+<div class="lp-sessions">
+  <div class="seg lp-seg" role="group" aria-label="Сессия">
+    <a href="{{ lurl(session='all') }}" aria-pressed="{{ 'true' if sel == 'all' else 'false' }}">Весь лог</a>
+    {% for n in recent %}<a href="{{ lurl(session=n) }}" aria-pressed="{{ 'true' if sel == n|string else 'false' }}">Сессия {{ n }}</a>{% endfor %}
+  </div>
+  {% if older or numbers %}
+  {% set older_sel = sel == 'none' or (sel.isdigit() and sel|int in older) %}
+  <details class="menu lp-older">
+    <summary class="lp-older-btn{{ ' on' if older_sel }}"><span class="muted">Ещё</span> {% if older_sel %}{{ 'Вне сессий' if sel == 'none' else 'Сессия ' ~ sel }}{% else %}{{ older|length }} {{ older|length|plural('сессия', 'сессии', 'сессий') }}{% endif %}<span class="camp-chev" aria-hidden="true"></span></summary>
+    <div class="dropdown camp-list">
+      {% for n in older %}<a href="{{ lurl(session=n) }}"{% if sel == n|string %} aria-current="page"{% endif %}><span>Сессия {{ n }}</span>{% if sel == n|string %}<span class="camp-check">✓</span>{% endif %}</a>{% endfor %}
+      <a href="{{ lurl(session='none') }}"{% if sel == 'none' %} aria-current="page"{% endif %}><span>Вне сессий</span>{% if sel == 'none' %}<span class="camp-check">✓</span>{% endif %}</a>
+    </div>
+  </details>
+  {% endif %}
+</div>
+
+{# Поиск, «Кто» и вид записи — сразу, без перезагрузки (скрипт ниже); без скрипта — обычные ссылки и поиск по Enter #}
+<form class="lp-bar" method="get" action="{{ url_for('log_view', cid=c.id) }}" data-log-bar>
+  <input type="hidden" name="session" value="{{ sel }}"><input type="hidden" name="who" value="{{ flt.who }}" {{ 'disabled' if not flt.who }}><input type="hidden" name="kind" value="{{ flt.kind }}" {{ 'disabled' if not flt.kind }}>
+  <label class="lp-search">{{ icon('u-search') }}<input type="search" name="q" value="{{ flt.q }}" placeholder="Урон, огненный шар, сундук…" autocomplete="off" data-log-q aria-label="Поиск по логу"></label>
+  <details class="menu lp-who">
+    <summary class="lp-older-btn{{ ' on' if flt.who }}"><span class="muted">Кто</span> <span data-log-who-label>{{ flt.who or 'все' }}</span><span class="camp-chev" aria-hidden="true"></span></summary>
+    <div class="dropdown camp-list">
+      <a href="{{ lurl(who='') }}" data-log-who=""{% if not flt.who %} aria-current="page"{% endif %}><span>все</span><span class="camp-check"{{ ' hidden' if flt.who }}>✓</span></a>
+      {% for n in who_options %}{% set wch = chars|selectattr('name', 'equalto', n)|first %}
+      <a href="{{ lurl(who=n) }}" data-log-who="{{ n }}"{% if flt.who == n %} aria-current="page"{% endif %}>{% if wch %}{{ avatar(wch, 'lp-ava') }}{% endif %}<span>{{ n }}</span><span class="camp-check"{{ ' hidden' if flt.who != n }}>✓</span></a>
+      {% endfor %}
+    </div>
+  </details>
+</form>
+<div class="chips lp-kinds" role="group" aria-label="Вид записи">
+  <a class="chip" href="{{ lurl(kind='') }}" data-log-kind="" aria-pressed="{{ 'false' if flt.kind else 'true' }}">Всё <span class="n">{{ total }}</span></a>
+  {% for k, n, cnt in kinds if cnt or flt.kind == k %}<a class="chip" href="{{ lurl(kind=k) }}" data-log-kind="{{ k }}" aria-pressed="{{ 'true' if flt.kind == k else 'false' }}" style="--tone: var(--{{ KIND_ICON[k][1] }})"><i class="sw" aria-hidden="true"></i>{{ n }} <span class="n">{{ cnt }}</span></a>{% endfor %}
+</div>
+
+{% if archives %}
+<details class="log-archives">
+  <summary>Сохранённые логи ({{ archives|length }})</summary>
+  <ul class="plain">
+    {% for a in archives %}
+    <li><a href="{{ url_for('log_archive', aid=a.id) }}">{{ icon('u-download') }} {{ a.title }}</a>
+      <form method="post" action="{{ url_for('log_archive', aid=a.id) }}" class="inline" data-undo="li" data-undo-text="Сохранённый лог удалён"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="linkbtn small danger" data-hold><span class="hold-label">удалить (удерживайте)</span></button></form></li>
+    {% endfor %}
+  </ul>
+</details>
+{% endif %}
+<p class="small log-found" data-log-found{% if not (flt.who or flt.kind or flt.q) %} hidden{% endif %}>Найдено строк: <b>{{ shown|length }}</b> из {{ total }}. <a href="{{ url_for('log_view', cid=c.id, session=sel) }}" data-log-reset>Сбросить фильтр</a></p>
+{% if rows %}
+<ol class="log-full lp-feed" data-log-feed>
+  {% for e in rows %}
+  {% if loop.first or e.ts[:10] != loop.previtem.ts[:10] %}<li class="log-date">{{ (e.ts|human_dt).split(' в ')[0]|capitalize }}{% if sel == 'all' and e.session_number is not none %} <span class="log-ses">Сессия {{ e.session_number }}</span>{% endif %}</li>{% endif %}
+  {% set ki = KIND_ICON.get(e.kind, ('u-scroll', 'muted')) %}
+  {% set lr = e.text|log_rich(e.kind) %}
+  <li id="e{{ e.id }}" class="lp-ev log-{{ e.kind }}{{ ' undone' if e.undone }}{{ ' inserted' if e.inserted }}{{ ' gm-only' if e.gm_only }}" data-kind="{{ e.kind }}"{{ ' hidden' if e.id not in shown }}>
+    <time data-tip="{{ e.ts|full_dt }}">{{ e.ts[11:16] }}</time>
+    <span class="lp-ic" style="--tone: var(--{{ ki[1] }})" aria-hidden="true">{{ icon(ki[0]) }}</span>
+    <span class="log-text">{{ lr[0] }}
+      {% if e.inserted %}<span class="tag">добавлено позже</span>{% endif %}
+      {% if e.undone %}<span class="tag">отменено</span>{% endif %}
+      {% if e.gm_only %}<span class="tag">только Мастеру</span>{% endif %}
+      {% if lr[1] %}<span class="lp-sub">{{ lr[1] }}</span>{% endif %}</span>
+    {% if e.user_admin %}<span class="lp-who letter" data-tip="Мастер|{{ e.username }}">М</span>
+    {% elif e.user_id %}{% set wch = chars|selectattr('owner_id', 'equalto', e.user_id)|first %}{% if wch %}<span class="lp-who" data-tip="{{ wch.name }}|{{ e.username }}">{{ avatar(wch, 'lp-ava') }}</span>{% else %}<span class="lp-who letter" data-tip="{{ e.username }}">{{ (e.username or '?')[:1]|upper }}</span>{% endif %}{% endif %}
+    {% if e.inserted %}
+    <form method="post" action="{{ url_for('log_delete', cid=c.id, eid=e.id) }}" class="inline" data-undo="li" data-undo-text="Заметка удалена">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="session" value="{{ sel }}">
+      <button class="linkbtn danger small" data-hold><span class="hold-label">удалить</span></button>
+    </form>
+    {% endif %}
+    <details class="log-insert">
+      <summary aria-label="Вставить заметку над этой строкой" data-tip="Вставить заметку над этой строкой|она будет помечена «добавлено позже»">＋</summary>
+      <form method="post" action="{{ url_for('log_insert', cid=c.id) }}" class="row">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="after" value="{{ e.id }}"><input type="hidden" name="session" value="{{ sel }}">
+        <input name="time" class="mini" value="{{ e.ts[11:19] }}" pattern="\d{1,2}:\d{2}(:\d{2})?" title="чч:мм:сс" aria-label="Время">
+        <input name="text" class="grow" maxlength="500" placeholder="Заметка, чтобы не забыть…" required>
+        <label class="switch sw-line small"><input type="checkbox" name="gm_only" value="1"><span class="slider"></span> только мне</label>
+        <button class="btn btn-small">Вставить</button>
+      </form>
+    </details>
+  </li>
+  {% endfor %}
+</ol>
+<p class="empty-state" data-log-none{{ ' hidden' if shown }}>{{ icon('u-scroll') }} <span>Ничего не нашлось. Попробуйте другое слово или снимите фильтр.</span></p>
+{% else %}<p class="empty-state">{{ icon('u-scroll') }} <span>{{ 'По этому фильтру ничего не нашлось. Попробуйте другое имя или вид записей.' if (flt.who or flt.kind or flt.q) else 'Записей нет.' }}</span></p>{% endif %}
+<script>
+/* Фильтры лога — сразу, без перезагрузки: поиск, «Кто» (имя в тексте строки) и вид записи; адрес и «Скачать .txt» меняются вместе с ними.
+   Enter в поиске ищет на сервере — с тем же результатом. */
+(function () {
+  var feed = document.querySelector('[data-log-feed]'); if (!feed) return;
+  var q = document.querySelector('[data-log-q]'), bar = document.querySelector('[data-log-bar]');
+  var found = document.querySelector('[data-log-found]'), none = document.querySelector('[data-log-none]'), exp = document.querySelector('[data-log-export]');
+  var rows = Array.prototype.slice.call(feed.children);
+  var url = new URL(location.href), st = {who: url.searchParams.get('who') || '', kind: url.searchParams.get('kind') || ''};
+  rows.forEach(function (li) { if (!li.classList.contains('log-date')) li._t = li.querySelector('.log-text').textContent.toLowerCase(); });
+  function apply() {
+    var needle = q.value.trim().toLowerCase(), who = st.who.toLowerCase(), shown = 0, lastDate = null, dateHas = false;
+    rows.forEach(function (li) {
+      if (li.classList.contains('log-date')) { if (lastDate) lastDate.hidden = !dateHas; lastDate = li; dateHas = false; return; }
+      var ok = (!st.kind || li.dataset.kind === st.kind) && (!who || li._t.indexOf(who) >= 0) && (!needle || li._t.indexOf(needle) >= 0);
+      li.hidden = !ok; if (ok) { shown++; dateHas = true; }
+    });
+    if (lastDate) lastDate.hidden = !dateHas;
+    if (none) none.hidden = shown > 0;
+    if (found) { found.hidden = !(needle || st.who || st.kind); found.querySelector('b').textContent = shown; }
+    // чипы, «Кто», скрытые поля формы, адрес и выгрузка
+    document.querySelectorAll('[data-log-kind]').forEach(function (a) { a.setAttribute('aria-pressed', String(a.dataset.logKind === st.kind)); });
+    document.querySelectorAll('[data-log-who]').forEach(function (a) {
+      var on = a.dataset.logWho === st.who;
+      if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+      a.querySelector('.camp-check').hidden = !on;
+    });
+    var lbl = document.querySelector('[data-log-who-label]'); if (lbl) { lbl.textContent = st.who || 'все'; lbl.closest('summary').classList.toggle('on', !!st.who); }
+    ['who', 'kind'].forEach(function (k) { var f = bar.elements[k]; f.value = st[k]; f.disabled = !st[k]; });
+    var u = new URL(location.href);
+    [['who', st.who], ['kind', st.kind], ['q', q.value.trim()]].forEach(function (p) { if (p[1]) u.searchParams.set(p[0], p[1]); else u.searchParams.delete(p[0]); });
+    history.replaceState(history.state, '', u);
+    if (exp) { var e = new URL(exp.href); ['who', 'kind', 'q'].forEach(function (k) { if (u.searchParams.get(k)) e.searchParams.set(k, u.searchParams.get(k)); else e.searchParams.delete(k); }); exp.href = e; }
+  }
+  q.addEventListener('input', apply);
+  document.addEventListener('click', function (e) {
+    var k = e.target.closest('[data-log-kind]'), w = e.target.closest('[data-log-who]'), r = e.target.closest('[data-log-reset]');
+    if (!k && !w && !r) return;
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;      // в новой вкладке — как ссылка
+    e.preventDefault();
+    if (k) st.kind = k.dataset.logKind;
+    if (w) { st.who = w.dataset.logWho; var d = w.closest('details'); if (d) d.open = false; }
+    if (r) { st.who = st.kind = ''; q.value = ''; }
+    apply();
+  });
+  apply();
+  // заголовки дней прилипают под шапкой сайта (на телефоне шапка уезжает — тогда к самому верху)
+  var top = document.querySelector('.topbar');
+  function measure() { document.documentElement.style.setProperty('--topbar-h', (top && getComputedStyle(top).position === 'sticky' ? top.offsetHeight : 0) + 'px'); }
+  measure(); window.addEventListener('resize', measure);
+})();
+</script>
+{% endblock %}

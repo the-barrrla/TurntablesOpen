@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Ненаписанные статьи{% endblock %}
+{% block content %}
+<h1>Ненаписанные статьи</h1>
+<p class="muted">На эти статьи уже есть ссылки, но сами статьи ещё не созданы.</p>
+{% if not items %}<p>Все ссылки ведут на существующие статьи. {{ icon('u-celebrate') }}</p>{% endif %}
+<ul class="results">
+  {% for it in items %}
+  <li><a class="wikilink new" href="{{ url_for('edit', title=it.name) }}">{{ it.name }}</a>
+    <span class="muted small">· упоминается в: {% for s in it.sources %}<a href="{{ s|articleurl }}">{{ s }}</a>{{ ', ' if not loop.last }}{% endfor %}</span></li>
+  {% endfor %}
+</ul>
+{% endblock %}

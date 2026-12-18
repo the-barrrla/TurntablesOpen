@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}На решение{% endblock %}
+{% macro when(ts) %}{{ ts[8:10] }}.{{ ts[5:7] }} {{ ts[11:16] }}{% endmacro %}
+{% block content %}
+<div class="rul-page" id="rulings-page" data-ids="{{ ids|join(',') }}">
+  <header class="rul-head">
+    <span class="cw-kicker">«Не по правилам» — решаете вы</span>
+    <h1>{{ icon('u-warning') }} На решение</h1>
+    <p class="muted tip-line">Игроки сохранили что-то не по правилам и спрашивают, можно ли так. <span class="help-wrap"><button type="button" class="help-q" aria-label="Подробнее" aria-expanded="false">?</button><span class="help-pop" role="note" hidden>«Принять навсегда»: это хоумрул, пункт больше не всплывёт, даже если после повышения лишнего останется столько же.<br>«Разово»: разрешён только ровно этот пункт. Если он изменится, игрок спросит снова.<br>«Вернуть на исправление»: лист не меняется, игрок поправит сам.<br>«Отклонить и откатить»: изменение отменится.<br>Игрок получит одно уведомление с вашим комментарием.</span></span></p>
+  </header>
+
+  <nav class="rul-tabs" aria-label="Разделы">
+    <a href="{{ url_for('rulings_page') }}" class="chip{{ ' active' if tab == 'open' }}"{% if tab == 'open' %} aria-current="page"{% endif %}>Вопросы <b>{{ n_open }}</b></a>
+    <a href="{{ url_for('rulings_page', tab='rules') }}" class="chip{{ ' active' if tab == 'rules' }}"{% if tab == 'rules' %} aria-current="page"{% endif %}>Все хоумрулы <b>{{ n_rules }}</b></a>
+    <a href="{{ url_for('rulings_page', tab='done') }}" class="chip{{ ' active' if tab == 'done' }}"{% if tab == 'done' %} aria-current="page"{% endif %}>Решённые</a>
+  </nav>
+
+  <p class="rul-fresh" id="rul-fresh" hidden><button type="button" class="btn btn-small" id="rul-fresh-btn">Новые вопросы — показать</button></p>
+
+  <div id="rul-list">
+  {% if tab == 'open' %}
+    {% for gr in groups %}
+    <section class="rul-group" aria-label="{{ gr.hero_name }} ({{ gr.player }})">
+      <header class="rg-head">
+        <span class="rg-who">{% if gr.hero %}<a href="{{ url_for('character_view', cid=gr.hero.id) }}#rulings"><b>{{ gr.hero_name }}</b></a>{% else %}<b>{{ gr.hero_name }}</b>{% endif %}
+          <span class="muted">({{ gr.player }}){% if many_camps %} · {{ gr.campaign.name }}{% endif %}</span></span>
+        <span class="rg-n">{{ gr.qs|length }} {{ gr.qs|length|plural('вопрос', 'вопроса', 'вопросов') }}</span>
+        {% if gr.player_id and gr.qs|length > 1 %}
+        <form method="post" action="{{ url_for('rulings_accept_all') }}" class="inline" data-sure="Принять все вопросы игрока {{ gr.player }} в этой кампании? Всё станет хоумрулами." data-sure-yes="Принять всё">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="user_id" value="{{ gr.player_id }}"><input type="hidden" name="campaign_id" value="{{ gr.campaign.id }}">
+          <button class="btn btn-small btn-ghost">✓ Принять всё от {{ gr.player }}</button>
+        </form>
+        {% endif %}
+      </header>
+      {% for qn in gr.qs %}
+      <article class="rul-q" id="q-{{ qn.id }}">
+        <div class="rq-meta">
+          <span class="rul-chip">{{ qn.place or qn.kind_name }}</span>
+          {% if qn.mode %}<span class="rul-chip rc-{{ qn.mode }}">{{ qn.mode_name }}</span>{% endif %}
+          <span class="muted small">{{ when(qn.created_at) }}</span>
+        </div>
+        <ul class="rq-items">
+          {% for p in qn.pts %}<li>{{ icon('u-warning') }}<span>{{ p.text }}{% if gr.hero and p.sec %} <a class="small" href="{{ url_for('character_edit', cid=gr.hero.id) }}#sec-{{ p.sec }}">к разделу листа →</a>{% endif %}</span></li>{% endfor %}
+        </ul>
+        {% if qn.changes %}
+        <details class="rq-diff"{% if qn.changes|length <= 4 %} open{% endif %}><summary>Было → стало</summary>
+          <ul>{% for c in qn.changes %}<li>{{ c }}</li>{% endfor %}</ul></details>
+        {% endif %}
+        {% if qn.kind == 'action' %}<p class="muted small">Действие уже записано в лог. Если не разрешаете, отмените его там (↶), и игрок получит ваш комментарий.</p>{% endif %}
+        <form method="post" action="{{ url_for('ruling_decide', rid=qn.id) }}" class="rq-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input name="comment" maxlength="400" placeholder="Комментарий игроку (необязательно)" aria-label="Комментарий игроку">
+          <div class="rq-btns">
+            <button class="btn" name="action" value="accept" data-tip="Навсегда|больше не всплывёт, даже если после повышения лишнего останется столько же">✓ {{ 'Принять и применить' if qn.held else 'Принять' }}{{ ' навсегда' if qn.allows }}</button>
+            {% if qn.allows %}<button class="btn btn-ghost" name="action" value="accept_once" data-tip="Разово|только ровно этот пункт; если он изменится (новое число, новое имя), игрок спросит снова">Разово</button>{% endif %}
+            {% if qn.held %}<button class="btn btn-danger" name="action" value="reject">Отклонить</button>
+            {% else %}<button class="btn btn-ghost" name="action" value="return">{{ 'Не разрешаю' if qn.kind == 'action' else 'Вернуть на исправление' }}</button>
+            {% if qn.can_rollback %}<button class="btn btn-danger btn-ghost" name="action" value="reject">Отклонить и откатить</button>{% endif %}{% endif %}
+          </div>
+        </form>
+      </article>
+      {% endfor %}
+    </section>
+    {% else %}
+    <p class="empty-state">{{ icon('u-celebrate') }} <span>Вопросов нет: всё по правилам или уже решено. Когда игрок отправит вопрос, у вашего имени появится ⚠ с числом.</span></p>
+    {% endfor %}
+
+  {% elif tab == 'rules' %}
+    {% if rules %}
+    <p class="muted small">Всё, что вы разрешили героям. Если отозвать разрешение, пункт снова станет «не по правилам» в чеке листа, а игрок получит уведомление.</p>
+    <div class="table-wrap"><table class="rul-rules">
+      <thead><tr><th>Герой</th><th>Что разрешено</th><th>Когда</th><th></th></tr></thead>
+      <tbody>
+      {% for r in rules %}
+        <tr>
+          <td data-label="Герой"><a href="{{ url_for('character_view', cid=r.hero.id) }}#rulings"><b>{{ r.hero.name }}</b></a> <span class="muted small">{{ r.hero.owner or '—' }}</span></td>
+          <td data-label="Разрешено">{{ r.text }} <span class="rul-chip{{ '' if r.once else ' rs-accepted' }}">{{ 'разово' if r.once else 'навсегда' }}</span></td>
+          <td data-label="Когда" class="small">{{ r.created_at[:10] }}{% if r.by %} · {{ r.by }}{% endif %}</td>
+          <td><form method="post" action="{{ url_for('rule_allow_revoke', aid=r.id) }}" class="inline" data-sure="Отозвать разрешение «{{ r.text }}» у {{ r.hero.name }}?" data-sure-yes="Отозвать">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ url_for('rulings_page', tab='rules') }}">
+            <button class="btn btn-small btn-ghost">Отозвать</button></form></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}
+    <p class="empty-state">{{ icon('u-scroll') }} <span>Хоумрулов пока нет. Принятые вопросы появятся здесь с героем и датой, чтобы через полгода было видно, почему у Борина четыре заговора.</span></p>
+    {% endif %}
+
+  {% else %}
+    {% for gr in done %}
+    <section class="rul-group rul-done">
+      <header class="rg-head"><span class="rg-who"><b>{{ gr.hero_name }}</b> <span class="muted">({{ gr.player }}){% if many_camps %} · {{ gr.campaign.name }}{% endif %}</span></span></header>
+      <ul class="rul-qs">
+        {% for qn in gr.qs %}
+        <li class="rq-{{ qn.status }}"><span class="rul-chip rs-{{ qn.status }}">{{ qn.status_name }}</span>
+          <span class="rq-txt">{{ qn.texts|join('; ') }} <small class="muted">· {{ qn.place or qn.kind_name }}, {{ when(qn.created_at) }}{% if qn.decided_at %} → {{ when(qn.decided_at) }}{% endif %}</small>
+            {% if qn.comment %}<small class="rq-com">«{{ qn.comment }}»</small>{% endif %}</span></li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% else %}
+    <p class="empty-state">{{ icon('u-scroll') }} <span>Решённых вопросов пока нет.</span></p>
+    {% endfor %}
+  {% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}Подготовка заклинаний: {{ ch.name }}{% endblock %}
+{% macro row(sp, locked) %}
+  <label class="check lu-sp prep-sp{{ ' on' if sp.id in chosen }}" data-name="{{ (sp.name ~ ' ' ~ sp.en)|lower }}" title="{{ sp.school }} · {{ sp.time }} · {{ sp.duration }}">
+    <input type="checkbox" name="spell" value="{{ sp.id }}" {{ 'checked' if sp.id in chosen }}{{ ' data-locked' if locked and sp.id in cur }}>
+    <span><b>{{ sp.name }}</b> <span class="muted small">{{ sp.en }} · {{ sp|spell_book }} · {{ sp.school }}{% if sp.concentration %} · концентрация{% endif %}{% if sp.ritual %} · ритуал{% endif %}</span>
+      {% if sp.summary %}<span class="opt-desc">{{ sp.summary }}</span>{% endif %}</span>
+  </label>
+{% endmacro %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('charwin.css') }}">{% endblock %}
+{% block content %}
+<form method="post" class="charwin cw2 turn-win levelup prepare" data-unsaved id="prep-form" data-limit="{{ limit }}"{% if soft %} data-soft="1"{% endif %}>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <header class="cw-head"><div class="cw-headline">
+    <h1>{{ icon('u-spell') }} {{ ch.name }}: подготовка заклинаний</h1>
+    <p class="cw-meta muted small">{{ ch.calc.cls.name }}{% if ch.calc.subclass %} · {{ ch.calc.subclass.name }}{% endif %}</p>
+  </div></header>
+
+  <div class="cw-layout">
+    <aside class="cw-side" aria-label="Сколько подготовлено">
+      <details class="cw-sheet" open>
+        <summary><span>Подготовлено</span><small>на день</small></summary>
+        <div class="cw-sheet-body">
+          <div class="lu-badge"><b id="prep-n">{{ chosen|length }}</b> / {{ limit }}</div>
+          <p class="muted small">На день можно подготовить <b>{{ limit }}</b>: {{ prep.ability }} {{ mod }} + {{ 'половина уровня' if prep.half else 'уровень' }} ({{ level // 2 if prep.half else level }}), не меньше одного.
+        {% if prep.book %}Готовите из своей книги заклинаний.{% else %}Готовите из всего списка класса, до {{ ch.calc.max_spell_level }} круга.{% endif %}</p>
+          {% if is_admin %}
+          <p class="small">{{ icon('u-book') }} Мастер меняет подготовку в любое время.
+            {% if not can_swap_owner %}Игрок сейчас может только заполнять свободные места.{% endif %}</p>
+          {% elif can_swap %}
+          <p class="small">{{ icon('u-rest-long') }} Список можно сменить: после долгого отдыха ячейки ещё не тратились{{ ' (смену разрешил Мастер)' if prep_open == 'gm' }}. После сохранения он закрепится до следующего долгого отдыха, но свободные места можно будет заполнить и позже.</p>
+          {% else %}
+          <p class="small warn-text">{{ icon('u-warning') }} {% if spent and prep_open %}После долгого отдыха уже потрачены ячейки{% else %}Подготовка на сегодня выбрана{% endif %}. Убрать или заменить подготовленное можно после следующего долгого отдыха, а свободные места заполнять можно и сейчас. Мастер может открыть смену.</p>
+          {% endif %}
+          {% if fixed %}<p class="muted small">Всегда подготовлены и в счёт не входят: {{ fixed|map(attribute='name')|join(', ') }}.</p>{% endif %}
+          {% if rituals %}<p class="muted small">Ритуалы из книги ({{ rituals|map(attribute='name')|join(', ') }}) можно накладывать и без подготовки, но только ритуалом, без ячейки.</p>{% endif %}
+        </div>
+      </details>
+    </aside>
+    <div class="cw-main">
+      <section class="lu-block lu-magic turn-stage">
+        <h2 class="stage-h">{{ 'Книга заклинаний' if prep.book else 'Список класса' }}</h2>
+        {% if pool or off %}
+        <input type="search" placeholder="Поиск по названию" class="lu-search" id="prep-q">
+        <label class="check small"><input type="checkbox" id="prep-only"> Только подготовленные</label>
+        <div class="lu-spells prep-list">
+          {% if off %}
+          <div class="lu-sp-group"><div class="trk-label">Не из списка класса или выше доступного круга</div>
+            {% for sp in off %}{{ row(sp, not can_swap) }}{% endfor %}
+          </div>
+          {% endif %}
+          {% for lvl, group in pool|groupby('level') %}
+          <div class="lu-sp-group"><div class="trk-label">{{ lvl }} круг</div>
+            {% for sp in group %}{{ row(sp, not can_swap) }}{% endfor %}
+          </div>
+          {% endfor %}
+        </div>
+        {% elif prep.book %}
+        <p class="muted">В книге пока нет заклинаний 1 круга и выше. Запишите их в разделе «Заклинания» редактора героя.</p>
+        {% else %}
+        <p class="muted">На этом уровне готовить ещё нечего: ячеек заклинаний нет.</p>
+        {% endif %}
+      </section>
+
+      {% set fix_url = '' %}{% include "_rules_warn.html" %}
+      {% if soft %}<p class="prep-soft muted small" id="prep-soft" hidden>{{ icon('u-warning') }} Это больше положенного, не по правилам. При сохранении сайт спросит, отправить ли выбор Мастеру на решение.</p>{% endif %}
+    </div>
+  </div>
+  <div class="charwin-actions">
+    <button class="btn" {{ 'disabled' if not (pool or off) }}>{{ icon('u-spell') }} Сохранить подготовку</button>
+    <a class="btn btn-ghost" href="{{ url_for('character_view', cid=ch.id) }}#spells">Назад к листу</a>
+  </div>
+</form>
+{% if is_admin and not can_swap_owner %}
+<form method="post" class="prep-reopen">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="op" value="reopen">
+  <button class="btn btn-ghost btn-small">Разрешить игроку сменить подготовку</button>
+  <span class="muted small">Обычно смена открывается сама после долгого отдыха.</span>
+</form>
+{% endif %}
+<script>
+(function () {
+  var f = document.getElementById('prep-form'), limit = +f.dataset.limit, n = document.getElementById('prep-n'), soft = !!f.dataset.soft;
+  var boxes = [].slice.call(f.querySelectorAll('input[name=spell]'));
+  // подготовленное, которое сейчас нельзя убрать (не после отдыха): галочка остаётся и уходит на сервер как есть
+  boxes.forEach(function (b) { if (b.hasAttribute('data-locked')) b.addEventListener('click', function (e) { e.preventDefault(); }); });
+  function sync() {
+    var have = boxes.filter(function (b) { return b.checked; }).length;
+    n.textContent = have;
+    n.parentNode.classList.toggle('over', have > limit);
+    boxes.forEach(function (b) {
+      b.closest('label').classList.toggle('on', b.checked);
+      b.disabled = !soft && !b.checked && have >= limit;     // игроку — не запрет: лишнее уйдёт Мастеру
+    });
+    var hint = document.getElementById('prep-soft'); if (hint) hint.hidden = have <= limit;
+    filter();
+  }
+  function filter() {
+    var q = (document.getElementById('prep-q') || {}).value, only = (document.getElementById('prep-only') || {}).checked;
+    q = (q || '').trim().toLowerCase();
+    f.querySelectorAll('.prep-sp').forEach(function (l) {
+      l.hidden = !!(q && l.dataset.name.indexOf(q) < 0) || (only && !l.querySelector('input').checked);
+    });
+    f.querySelectorAll('.lu-sp-group').forEach(function (g) { g.hidden = !g.querySelector('.prep-sp:not([hidden])'); });
+  }
+  f.addEventListener('change', sync);
+  f.addEventListener('input', function (e) { if (e.target.id === 'prep-q') filter(); });
+  sync();
+})();
+</script>
+{% endblock %}

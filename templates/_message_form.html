@@ -1,0 +1,68 @@
+{# Составление тайного послания: группы получателей (у каждой свой текст) и общий вид. Нужны c, players, styles, npc_names, groups.
+   Рядом — живой предпросмотр «Так увидит …» (static/live.js, msgPv): та же «бумага», что откроется у игрока. #}
+<form method="post" action="{{ url_for('gm_messages', cid=c.id) }}" class="msg-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% if msg_next %}<input type="hidden" name="next" value="{{ msg_next }}">{% endif %}
+  {% if not players %}
+  <p class="empty-state">{{ icon('u-users') }} <span>В кампании пока нет игроков, посылать некому.</span></p>
+  {% else %}
+  <div class="msg-layout">
+  <div class="msg-main">
+  {% for i in range(groups) %}
+  <fieldset class="msg-group" data-group="{{ i }}" {{ 'hidden' if i }}>
+    <legend>Кому{% if i %} · другая группа <button type="button" class="linkbtn danger msg-group-x" aria-label="Убрать группу" title="Убрать группу">×</button>{% endif %}</legend>
+    {# адресаты — чипами с буквой героя; нажатый чип подсвечен #}
+    <div class="msg-to">
+      {% for p in players %}
+      <label class="msg-chip" data-name="{{ ((p.chars[0] if p.chars else p.username) or '').split(' ')[0] }}"><input type="checkbox" name="to_{{ i }}" value="{{ p.id }}">
+        <span class="mc-ava" aria-hidden="true">{{ ((p.chars[0] if p.chars else p.username) or '?')[:1]|upper }}</span>
+        <span class="mc-txt"><b>{{ p.chars|join(' / ') or p.username }}</b>{% if p.chars %}<small>{{ p.username }}</small>{% endif %}</span>
+        <span class="mc-check" aria-hidden="true">✓</span></label>
+      {% endfor %}
+    </div>
+    <textarea name="body_{{ i }}" rows="4" maxlength="4000" placeholder="{{ 'Вы слышите шёпот за стеной…' if not i else 'Другим — другой текст' }}" aria-label="Текст для группы {{ i + 1 }}"></textarea>
+  </fieldset>
+  {% endfor %}
+  <button type="button" class="btn btn-small btn-ghost msg-group-add">+ Другим игрокам — другой текст</button>
+
+  <h3 class="msg-sub" id="msg-sty-t">Как выглядит</h3>
+  {# вид послания — карточками: значок, название и что будет у игрока #}
+  <div class="msg-styles" role="radiogroup" aria-labelledby="msg-sty-t">
+    {% for s in styles %}<label class="msg-sty"><input type="radio" name="style" value="{{ s[0] }}" {{ 'checked' if loop.first }}>{{ icon(s[3]) }}<b>{{ s[1] }}</b><small>{{ s[2] }}</small></label>{% endfor %}
+  </div>
+  <div class="msg-sign">
+    <span class="msg-k">Подпись</span>
+    <div class="seg radio-seg msg-signseg">
+      <label><input type="radio" name="sign_mode" value="gm" checked><span>«Мастер»</span></label>
+      <label><input type="radio" name="sign_mode" value="none"><span>Без подписи</span></label>
+      <label><input type="radio" name="sign_mode" value="npc"><span>От лица…</span></label>
+    </div>
+    <input name="sign" list="msg-npcs" maxlength="80" placeholder="— Трактирщик Бром" aria-label="От чьего лица">
+    <datalist id="msg-npcs">{% for n in npc_names %}<option value="— {{ n }}">{% endfor %}</datalist>
+  </div>
+  <div class="msg-opts">
+    <span class="msg-vanish"><label class="switch"><input type="checkbox" name="vanish" value="1"><span class="slider"></span> Исчезает после прочтения</label>
+      <span class="msg-sec stepper"><button type="button" data-msg-sec="-5" aria-label="На 5 секунд меньше">−</button><input name="vanish_sec" type="number" min="3" max="600" value="20" inputmode="numeric" aria-label="Секунд до исчезновения"><span class="msg-sec-u" aria-hidden="true">с</span><button type="button" data-msg-sec="5" aria-label="На 5 секунд больше">+</button></span></span>
+    <label class="switch"><input type="checkbox" name="typewriter" value="1"><span class="slider"></span> Текст проявляется по буквам</label>
+    <label class="switch"><input type="checkbox" name="sound" value="1" checked><span class="slider"></span> Звук при получении</label>
+  </div>
+  </div>
+
+  <aside class="msg-pv" aria-label="Предпросмотр">
+    <p class="msg-k" data-msg-pv-cap>Так увидит игрок</p>
+    <div class="msg-overlay msg-pv-stage style-letter shown ready" data-msg-pv aria-hidden="true">
+      <div class="msg-paper"><div class="msg-text">Здесь будет ваш текст.</div><p class="msg-sign-line">Мастер</p><div class="msg-bar"><span class="msg-keep">Письмо останется у вас в инвентаре</span></div></div>
+    </div>
+  </aside>
+
+  <div class="msg-foot">
+    <p class="muted small msg-note">Каждый увидит только своё, в окне посреди экрана.
+      <span class="help-wrap"><button type="button" class="help-q" aria-label="Подробнее" aria-expanded="false">?</button><span class="help-pop" role="note" hidden>Письмо и записка, если они не исчезают, после прочтения лягут в инвентарь героя. Шёпот, видение и голос остаются только в «Посланиях». Другие игроки ничего не заметят. Отметки «доставлено» и «прочитано» видны в архиве, а в лог попадёт строка только для вас.</span></span></p>
+    <div class="row">
+      <button class="btn msg-send">{{ icon('u-mail') }} <span data-msg-send>Отправить</span></button>
+      {% if msg_dialog %}<button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button>{% endif %}
+    </div>
+  </div>
+  </div>
+  {% endif %}
+</form>

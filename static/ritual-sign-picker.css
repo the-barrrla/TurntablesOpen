@@ -1,0 +1,24 @@
+/* Выбор знака кампании плитками (шаблон templates/_sign_picker.html, скрипт static/ritual-sign-picker.js):
+   страница «Ритуал сбора», настройки кампании и окно «Знак кампании» у «Отряда». */
+.ritual-signs{border:0;padding:0;margin:0 0 1rem;min-width:0}
+.ritual-signs legend{padding:0;margin-bottom:.45rem}
+.ritual-signs .lb-picker{grid-template-columns:repeat(auto-fill,minmax(min(100%,5.6rem),1fr))}
+.ritual-sign-prev{display:grid;place-items:center;aspect-ratio:1/1;color:var(--accent)}
+.ritual-sign-prev svg{width:78%;height:78%;overflow:visible}
+.ritual-sign-prev path{fill:none;stroke:currentColor;stroke-width:22;stroke-linecap:round;stroke-linejoin:round}
+.ritual-sign-prev circle{fill:currentColor}
+.ritual-sign-view{display:flex;align-items:center;justify-content:center;gap:.5rem 1.2rem;margin-top:.8rem;padding:.8rem;border:1px solid var(--border);border-radius:var(--r-lg);background:var(--bg)}
+.ritual-sign-view[hidden]{display:none}
+.ritual-sign-view figure{margin:0;flex:0 1 13rem;min-width:0;text-align:center}
+.ritual-sign-view figcaption{font-size:var(--fs-sm);color:var(--muted)}
+.ritual-sign-view svg{display:block;width:100%;height:auto}
+.ritual-sign-arrow{color:var(--muted);font-size:var(--fs-2xl)}
+.rs-edge{stroke:var(--muted);stroke-width:5;stroke-linecap:round}.rs-thread{stroke-dasharray:3 15}
+.rs-star{fill:var(--text)}.rs-line{fill:none;stroke:var(--accent);stroke-width:12;stroke-linecap:round;stroke-linejoin:round}
+@media(max-width:600px){.ritual-signs .lb-picker{grid-template-columns:repeat(3,minmax(0,1fr))}.ritual-sign-view{padding:.5rem}}
+.ritual-signs .ritual-actions{display:flex;align-items:center;gap:.65rem;flex-wrap:wrap;margin-top:.7rem}.ritual-signs .ritual-actions[hidden]{display:none}
+.ritual-sign-add{border-style:dashed;border-color:color-mix(in srgb,var(--accent) 55%,var(--border));background:transparent}.ritual-sign-add .lb-prev{background:transparent;box-shadow:none}.ritual-sign-add .lb-name{color:var(--accent-text)}
+.ritual-signs .lb-picker.is-drop{outline:2px dashed var(--accent);outline-offset:4px;border-radius:var(--r-md)}
+.ritual-sign-now{display:flex;align-items:center;gap:.6rem;margin:0 0 .8rem}.ritual-sign-now .ritual-sign-prev{flex:0 0 2.4rem}
+/* «Без знака» (data-blank): бледный щит — та же заглушка, что на сайте */
+.ritual-sign-none .ritual-sign-prev{color:var(--muted)}

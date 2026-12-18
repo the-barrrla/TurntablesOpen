@@ -1,0 +1,24 @@
+{# Выбор знака кампании: плитки (последние — «Добавить свой знак» и «Загрузить SVG») и образец рисует static/ritual-sign-picker.js
+   по библиотеке static/ritual-signs.js; свои знаки чертят в окне static/ritual-sign-editor.js. Стили — static/ritual-sign-picker.css
+   и static/ritual-sign-editor.css, скрипты — sign_picker_scripts() внизу страницы. Один набор плиток на странице.
+   Страницы: «Ритуал сбора», настройки кампании, окно «Знак кампании» у «Отряда».
+   submit — нажатая плитка сразу отправляет форму; blank — знака может не быть (на сайте тогда заглушка);
+   shelf — адрес, куда сохраняются свои знаки (по умолчанию — адрес формы); lazy — плитки строятся, когда окно открыто;
+   local_drop — файлы SVG принимает только сам список; note — своё пояснение под плитками. #}
+{% macro sign_picker(value, count=0, submit=false, legend=none, note=none, blank=false, shelf=none, lazy=false, local_drop=false) -%}
+{%- set legend = legend if legend is not none else ('' if submit else 'Знак кампании') -%}
+<fieldset class="ritual-signs" data-sign-picker {% if count %}data-count="{{ count }}"{% endif %} {% if submit %}data-submit{% endif %} {% if blank %}data-blank{% endif %} {% if shelf %}data-shelf="{{ shelf }}"{% endif %} {% if lazy %}data-lazy{% endif %} {% if local_drop %}data-local-drop{% endif %} {% if not legend %}aria-label="Знак кампании"{% endif %}>{% if legend %}<legend>{{ legend }}</legend>{% endif %}
+<input type="hidden" name="sign" value="{{ value }}">
+<div class="lb-picker"></div>
+<div class="ritual-sign-view" hidden><figure><svg viewBox="-300 -300 600 600" role="img" aria-label="Небо сбора"></svg><figcaption>Небо сбора</figcaption></figure><span class="ritual-sign-arrow" aria-hidden="true">→</span><figure><svg viewBox="-300 -300 600 600" role="img" aria-label="Знак в финале"></svg><figcaption>Знак в финале</figcaption></figure></div>
+<div class="ritual-actions" data-sign-own hidden><button type="button" class="btn btn-ghost btn-small" data-sign-edit></button><button type="button" class="btn btn-danger-ghost btn-small" data-sign-delete></button></div>
+<p class="muted small">{% if note is not none %}{{ note }}{% else %}В финале звёзды участников сложатся в этот знак, он же встанет на знамёнах и станет знаком кампании на сайте. У каждого знака своё небо сбора, и его части печатаются на свитках — поэтому знак выбирают до печати свитков{% if submit %}; после «Начать ритуал» его уже не сменить{% endif %}.{% endif %}</p>
+<noscript><p class="muted small">Выбор знака работает только с включённым JavaScript.{% if not blank %} Без него останется первый знак — «Овен».{% endif %}</p></noscript></fieldset>
+{%- endmacro %}
+
+{# Скрипты выбора знака; drawn — свои знаки Мастера (ritual_live.drawn_signs), defer — не задерживать показ страницы. #}
+{% macro sign_picker_scripts(drawn, defer=false) -%}
+<script>window.RITUAL_DRAWN = {{ (drawn or [])|tojson }};</script>
+{% for name in ('ritual-signs.js', 'ritual-sign-editor.js', 'ritual-sign-svg.js', 'ritual-sign-picker.js') %}<script src="{{ asset(name) }}"{{ ' defer' if defer }}></script>
+{% endfor %}
+{%- endmacro %}

@@ -1,0 +1,128 @@
+/* Пульт телевизора (templates/tv_remote.html). Подключается только на этой странице.
+   Раскладка: сверху «Сейчас на экране», ниже две колонки — «Что показать» + «Звук и перерыв» и «Управление экраном» +
+   «Оформление телевизора» (стили — по раскрытию), внизу «Как открыть на телевизоре» (свёрнуто). На телефоне — одна колонка.
+   Цвета — только токены темы; форма (радиусы, рамки, заголовки карточек) — от стиля. */
+
+.tvr { display: grid; gap: var(--sp-5); align-items: start; }
+.tvr > .card, .tvr-col > .card { margin: 0; min-width: 0; }
+.tvr-col { display: grid; gap: var(--sp-5); min-width: 0; }
+@media (min-width: 1100px) {
+  .tvr { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+  .tvr-hero, .tvr-setup { grid-column: 1 / -1; }
+}
+.tvr-card > h2:first-child { font-size: var(--fs-lg); margin: 0 0 var(--sp-5); }
+
+/* ---- Подписи групп и пустые места ---- */
+.tvr-k { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); font: 500 var(--fs-sm)/1.3 var(--font-ui); color: var(--muted); }
+.tvr-k b { color: var(--text); font-variant-numeric: tabular-nums; }
+.tvr-k > .ic { color: var(--accent-text); }
+.tvr-k .help-wrap, .tvr-row-h .help-wrap { vertical-align: middle; }
+.tvr-empty { margin: 0; color: var(--muted); font: var(--fs-md)/1.4 var(--font-ui); }
+
+/* ---- «Сейчас на экране» ---- */
+.tvr-hero { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4) var(--sp-6); }
+.tvr-now { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3) var(--sp-5); flex: 1 1 20rem; min-width: 0; }
+.tvr-screen { flex: none; display: grid; place-items: center; width: 3.25rem; height: 3.25rem; border-radius: var(--r-lg); color: var(--accent-text);
+  background: var(--accent-soft); border: var(--border-w) solid color-mix(in srgb, var(--accent) 35%, var(--hairline)); }
+.tvr-screen .ic { width: 1.6rem; height: 1.6rem; vertical-align: 0; }
+.tvr-now-text { display: grid; gap: var(--sp-1); flex: 1 1 11rem; min-width: 0; }
+.tvr-now-k { font: 500 var(--fs-sm)/1.2 var(--font-ui); color: var(--muted); }
+.tvr-now-v { font-family: var(--font-head); font-size: var(--fs-2xl); font-weight: var(--head-weight); line-height: var(--lh-tight); color: var(--text); overflow-wrap: anywhere; }
+.tvr-now-meta { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-1); }
+.tvr-tag { display: inline-flex; align-items: center; gap: .35em; padding: .15em .7em; border-radius: var(--r-pill); background: var(--bg2); border: var(--border-w) solid var(--hairline);
+  font: 500 var(--fs-xs)/1.45 var(--font-ui); color: var(--muted); font-variant-numeric: tabular-nums; }
+.tvr-tag .ic { width: 1em; height: 1em; vertical-align: 0; }
+.tvr-msg { font-family: var(--font-ui); padding: .3em .8em; border-radius: var(--r-pill); }
+.tvr-msg:empty { display: none; }
+.tvr-msg.good { color: var(--green); background: color-mix(in srgb, var(--green) 12%, transparent); }
+.tvr-msg.bad { color: var(--red); background: color-mix(in srgb, var(--red) 12%, transparent); }
+.tvr-camp { flex: 0 1 17rem; min-width: min(100%, 13rem); }
+.tvr-camp label { display: grid; gap: var(--sp-2); margin: 0; font-size: var(--fs-sm); }
+.tvr-camp select { width: 100%; margin: 0; }
+.tvr-open { flex: none; min-height: var(--touch); }
+@media (max-width: 699px) { .tvr-camp, .tvr-open { flex: 1 1 100%; } }
+
+/* ---- «Что показать»: две главные страницы и строки показов ---- */
+.tvr-pages { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: var(--sp-3); }
+.tvr-big { font-size: var(--fs-lg); padding: .75em 1.2em; min-height: 3.25rem; }
+.tvr-big .ic { width: 1.2em; height: 1.2em; }
+.tvr-rows { margin-top: var(--sp-5); }
+.tvr-row { display: grid; gap: var(--sp-3) var(--sp-5); padding: var(--sp-5) 0; border-top: var(--border-w) solid var(--hairline); }
+.tvr-row:last-child { padding-bottom: 0; }
+@media (min-width: 600px) { .tvr-row { grid-template-columns: 10.5rem minmax(0, 1fr); align-items: center; } }
+.tvr-row-h { display: flex; align-items: center; gap: var(--sp-3); margin: 0; font: 600 var(--fs-md)/1.3 var(--font-ui); color: var(--text); }
+.tvr-row-h > .ic { width: 1.2em; height: 1.2em; color: var(--accent-text); }
+.tvr-row-c, .tvr-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); min-width: 0; }
+.tvr-ctl { flex: 1 1 100%; }
+/* список забирает всё место; кнопка, перенесённая под него на узком экране, растягивается во всю ширину */
+.tvr-pick { flex: 999 1 12rem; min-width: 0; }
+.tvr-pick > :is(select, input) { width: 100%; margin: 0; }
+:is(.tvr-row-c, .tvr-ctl) > .btn { flex: 1 0 auto; min-height: var(--touch); }
+@media (max-width: 599px) { .tvr-row .tvr-keys { flex: 1 1 100%; } .tvr-row .tvr-keys .btn { flex: 1 0 auto; } }
+
+/* ---- Кнопки-клавиши (масштаб, прокрутка, затемнение, минуты перерыва) ---- */
+.tvr-keys { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.tvr-keys .btn { min-height: var(--touch); }
+.tvr-keys .btn-small { min-height: 2.25rem; }
+@media (pointer: coarse) { .tvr-keys .btn-small { min-height: var(--touch); } }
+.tvr-sq { min-width: var(--touch); padding-inline: 0; font-size: var(--fs-xl); line-height: 1; }
+
+/* ---- Строки с подписью сверху: масштаб, прокрутка, раскладка, звук, перерыв ---- */
+.tvr-line { display: grid; gap: var(--sp-2); min-width: 0; }
+.tvr-card > .tvr-line + .tvr-line { margin-top: var(--sp-5); }
+.tvr-seg { max-width: 30rem; }
+.tvr-seg button { min-height: var(--touch); font-size: var(--fs-md); }
+.tvr-break { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-4); }
+.tvr-break form { margin: 0; }
+.tvr-break > form:last-child .btn { min-height: var(--touch); }
+
+/* ---- «Управление экраном»: крестовина как на пульте и клавиши рядом ---- */
+.tvr-remote { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--sp-5) var(--sp-7); }
+.tvr-dpad { display: grid; justify-items: center; gap: var(--sp-3); flex: none; margin-inline: auto; }
+.tvr-side { display: grid; gap: var(--sp-5); flex: 1 1 13rem; min-width: 0; }
+.tvr-nav { display: grid; grid-template-columns: 3rem 4.5rem 3rem; grid-template-rows: 3rem 4.5rem 3rem; gap: .3rem; padding: .55rem;
+  border-radius: calc(var(--r-lg) * 3.5); background: var(--bg2); border: var(--border-w) solid var(--hairline); box-shadow: var(--elev-1); }
+.tvr-nav .btn { min-width: 0; padding: 0; justify-content: center; font-size: var(--fs-xl); line-height: 1; border-radius: calc(var(--r-lg) * 1.5); }
+.tvr-nav .btn-ghost { border-color: transparent; background: transparent; color: var(--muted); }
+@media (hover: hover) { .tvr-nav .btn-ghost:hover { color: var(--text); background: var(--hover); border-color: var(--hairline); } }
+.tvr-nav [value="up"] { grid-area: 1 / 2; }
+.tvr-nav [value="left"] { grid-area: 2 / 1; }
+.tvr-nav [value="press"] { grid-area: 2 / 2; font-size: var(--fs-sm); border-radius: calc(var(--r-lg) * 2.5); }
+.tvr-nav [value="right"] { grid-area: 2 / 3; }
+.tvr-nav [value="down"] { grid-area: 3 / 2; }
+
+/* ---- «Оформление телевизора»: стиль — раскрывающаяся строка с образцами, тема — образцы рядом ---- */
+.tvr-fold { border: var(--border-w) solid var(--hairline); border-radius: var(--r-md); background: var(--bg2); }
+.tvr-fold > summary { display: flex; align-items: center; gap: var(--sp-3); min-height: var(--touch); padding: var(--sp-2) var(--sp-4); border-radius: inherit; }
+.tvr-fold-v { font: 600 var(--fs-md)/1.3 var(--font-ui); color: var(--text); min-width: 0; overflow-wrap: anywhere; }
+.tvr-fold-more { margin-left: auto; color: var(--muted); font: var(--fs-sm)/1.3 var(--font-ui); text-align: right; }
+.tvr-fold .swatch, .tvr-opt .swatch { width: 1.5rem; height: 1.5rem; }
+.tvr-styles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr)); gap: var(--sp-2); padding: var(--sp-2) var(--sp-4) var(--sp-4); }
+.tvr-themes { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.tvr-themes .tvr-opt { flex: 1 1 auto; }
+.tvr-opt { justify-content: flex-start; gap: var(--sp-3); min-height: var(--touch); padding-inline: .7em 1em; text-align: left; }
+.tvr-opt[aria-pressed="true"] { color: var(--text); border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); font-weight: 600; }
+/* выбранный — ещё и галочкой, не только цветом */
+.tvr-opt[aria-pressed="true"]::after { content: ""; flex: none; width: .35em; height: .7em; margin: -.15em 0 0 auto; border: solid var(--accent-text); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.tvr-dot { flex: none; width: 1.1em; height: 1.1em; border-radius: 50%; border: 3px solid; box-shadow: 0 0 0 1px var(--hairline); }
+
+/* ---- «Как открыть на телевизоре» ---- */
+.tvr-setup { padding-block: var(--sp-3); }
+.tvr-setup > summary { display: flex; align-items: center; gap: var(--sp-3); min-height: var(--touch); }
+.tvr-setup > summary h2 { margin: 0; font-size: var(--fs-md); }
+.tvr-setup-ic { display: inline-flex; color: var(--accent-text); }
+.tvr-setup-body { padding: var(--sp-3) 0 var(--sp-3); }
+.tvr-setup-body > p:first-child { margin-top: 0; }
+.tvr-setup-body > p:last-child { margin-bottom: 0; }
+
+/* ---- Раскрывающиеся строки: вся строка нажимается, шеврон справа поворачивается ---- */
+:is(.tvr-fold, .tvr-setup) > summary { cursor: pointer; list-style: none; }
+:is(.tvr-fold, .tvr-setup) > summary::before { content: none; }
+:is(.tvr-fold, .tvr-setup) > summary::after { content: ""; flex: none; width: .5em; height: .5em; margin: -.25em .3em 0 var(--sp-2); border: solid var(--muted); border-width: 0 2px 2px 0;
+  transform: rotate(45deg); transition: transform var(--dur-3) var(--ease-out); }
+.tvr-setup > summary::after { margin-left: auto; }
+:is(.tvr-fold, .tvr-setup)[open] > summary::after { transform: rotate(225deg); margin-top: .25em; }
+:is(.tvr-fold, .tvr-setup) > summary:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-off); }
+@media (hover: hover) { .tvr-fold > summary:hover { background: var(--hover); } .tvr-setup > summary:hover h2 { color: var(--text); } }
+@media (prefers-reduced-motion: reduce) { :is(.tvr-fold, .tvr-setup) > summary::after { transition: none; } }
+.fx-reduced :is(.tvr-fold, .tvr-setup) > summary::after { transition: none; }

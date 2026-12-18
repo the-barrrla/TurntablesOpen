@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% import "_scenes.html" as sc %}
+{% from "_macros.html" import npc_card with context %}
+{% block title %}НПС{% endblock %}
+{% block content %}
+<div class="section-head">
+  <h1>НПС</h1>
+  <a class="btn btn-small" href="{{ url_for('npc_edit', campaign=only) if only else url_for('npc_edit') }}">+ Новый НПС</a>
+</div>
+<p class="muted small tip-line">Игроки видят НПС во вкладке «Отряд», и только открытые вами поля.</p>
+<form class="npc-filter bf" action="{{ url_for('npc_list') }}" data-nf>
+  <label class="wk-search bf-q">{{ icon('u-search') }}<input type="search" name="q" value="{{ q }}" placeholder="Имя, раса или занятие" aria-label="Поиск НПС" autocomplete="off"></label>
+  <div class="bf-row">
+    <div class="seg nf-vis" role="group" aria-label="Видимость" data-thumb>
+      <button type="button" data-v="" aria-pressed="true">Все</button>
+      <button type="button" data-v="1" aria-pressed="false">{{ icon('u-eye') }} <span>Видны<span class="nf-long"> игрокам</span></span></button>
+      <button type="button" data-v="0" aria-pressed="false">{{ icon('u-lock') }} Скрытые</button>
+    </div>
+    <span class="bf-count" aria-live="polite"><b data-nf-n>{{ shown|length }}</b> НПС</span>
+  </div>
+  {% if campaigns|length > 1 %}
+  <div class="chips bf-types" role="radiogroup" aria-label="Кампания">
+    <label class="chip"><input type="radio" name="campaign" value="" {{ 'checked' if not only }}>Все кампании <span class="n" data-nf-c=""></span></label>
+    {% for c in campaigns %}<label class="chip{{ ' cur' if c.status == 'current' }}"><input type="radio" name="campaign" value="{{ c.id }}" {{ 'checked' if c.id == only }}>{% if c.status == 'current' %}<i class="sw" aria-hidden="true"></i>{% endif %}{{ c.name }} <span class="n" data-nf-c="{{ c.id }}"></span></label>{% endfor %}
+  </div>
+  {% endif %}
+  <noscript><button class="btn btn-small btn-ghost">Найти</button></noscript>
+</form>
+{% for g in groups %}
+<section class="nf-group" data-nf-g="{{ g.campaign.id }}">
+  <div class="section-head group-title">
+    <h2>{{ campaign_title(g.campaign) }} <span class="muted small">· <span data-nf-gn>{{ g.npcs|length }}</span> НПС · {{ 'текущая' if g.campaign.status == 'current' else 'завершена' }}</span></h2>
+    <a class="small" href="{{ url_for('npc_edit', campaign=g.campaign.id) }}">+ НПС сюда</a>
+  </div>
+  <div class="cards character-list">
+    {% for n in g.npcs %}{{ npc_card(n, data={'n': ((n.name or '') ~ ' ' ~ (n.f.race.value or '') ~ ' ' ~ (n.f.occupation.value or ''))|lower, 'l': 1 if n.listed else 0}, hidden=n.id not in shown) }}{% else %}<div class="empty2 e2-small" data-nf-none>{{ sc.stool() }}<h3 class="e2-title">Здесь ещё нет НПС</h3><p>Табурет у стойки пустует. Добавьте трактирщика, капитана стражи или загадочную старуху.</p></div>{% endfor %}
+  </div>
+</section>
+{% else %}
+  <p class="muted">Кампаний пока нет.</p>
+{% endfor %}
+{% if groups %}
+<div class="empty2 bf-empty" data-nf-empty{{ ' hidden' if shown }}>
+  {{ sc.magnifier() }}
+  <h2 class="e2-title">Таких НПС нет</h2>
+  <p>Попробуйте другое имя или снимите часть фильтров.</p>
+  <p><button type="button" class="btn btn-ghost" data-nf-reset>Сбросить фильтры</button></p>
+</div>
+{% endif %}
+<script>
+(function () {
+  var f = document.querySelector('[data-nf]'); if (!f) return;
+  var q = f.elements.q, seg = f.querySelector('.nf-vis'), vis = '';
+  var filtering = {{ 'true' if q or only else 'false' }};
+  function apply(push) {
+    var s = q.value.trim().toLowerCase(), cr = f.querySelector('input[name=campaign]:checked'), camp = cr ? cr.value : '', per = {}, total = 0;
+    document.querySelectorAll('[data-nf-g]').forEach(function (g) {
+      var id = g.dataset.nfG, n = 0;
+      g.querySelectorAll('.charcard.npc').forEach(function (c) {
+        var base = (!s || c.dataset.n.indexOf(s) >= 0) && (vis === '' || c.dataset.l === vis);
+        if (base) per[id] = (per[id] || 0) + 1;
+        var ok = base && (!camp || camp === id); c.hidden = !ok; if (ok) n++;
+      });
+      total += n;
+      // пустая кампания показывается, только пока ничего не ищут
+      var empty = g.querySelector('[data-nf-none]');
+      filtering = !!(s || vis || camp);
+      g.hidden = camp ? camp !== id : (n === 0 && (filtering || !empty));
+      if (empty) empty.hidden = filtering;
+      g.querySelector('[data-nf-gn]').textContent = n;
+    });
+    var all = 0; Object.keys(per).forEach(function (k) { all += per[k]; });
+    f.querySelectorAll('[data-nf-c]').forEach(function (el) { var n = el.dataset.nfC ? (per[el.dataset.nfC] || 0) : all; el.textContent = n; el.closest('.chip').classList.toggle('zero', !n); });
+    f.querySelector('[data-nf-n]').textContent = total;
+    var e = document.querySelector('[data-nf-empty]'); if (e) e.hidden = total > 0 || !filtering;
+    if (push !== false) {
+      var u = new URLSearchParams(); if (q.value.trim()) u.set('q', q.value.trim()); if (camp) u.set('campaign', camp);
+      history.replaceState(history.state, '', location.pathname + (u.toString() ? '?' + u : ''));
+    }
+  }
+  q.addEventListener('input', apply);
+  f.addEventListener('change', function (e) { if (e.target.name === 'campaign') apply(); });
+  f.addEventListener('submit', function (e) { e.preventDefault(); apply(); });
+  seg.addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    seg.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+    vis = b.dataset.v; apply();
+  });
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest('[data-nf-reset]')) return;
+    q.value = ''; vis = ''; var a = f.querySelector('input[name=campaign][value=""]'); if (a) a.checked = true;
+    seg.querySelectorAll('button').forEach(function (x, i) { x.setAttribute('aria-pressed', i === 0 ? 'true' : 'false'); });
+    apply(); q.focus();
+  });
+  apply(false);
+})();
+</script>
+{% endblock %}

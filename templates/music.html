@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{# Медиатека плеера (turntables/music.py → music_page): треки трёх видов, метки, плейлисты. Поведение — static/music-lib.js. #}
+{% block title %}Музыка и звуки{% endblock %}
+{% block content %}
+{% set kind_now = request.args.get('kind') if request.args.get('kind') in kinds else 'music' %}
+{% set counts = {} %}
+{% for k in kinds %}{% set _ = counts.update({k: lib.tracks|selectattr('kind', 'equalto', k)|list|length}) %}{% endfor %}
+{% set by_id = {} %}{% for t in lib.tracks %}{% set _ = by_id.update({t.id: t}) %}{% endfor %}
+<div class="prep-head">
+  <h1>Музыка и звуки</h1>
+  <button type="button" class="btn" data-ml-window>⧉ Плеер в окне</button>
+</div>
+<p class="muted small tip-line">Поставьте трекам метки, и они сами попадут в плейлисты с такими же метками. <span class="help-wrap"><button type="button" class="help-q" aria-label="Подробнее" aria-expanded="false">?</button><span class="help-pop" role="note" hidden>Один трек может входить в несколько плейлистов. Музыку включает кнопка с нотой у края экрана, она есть на каждой странице. Куда идёт звук (на телевизор, к вам из окна плеера или к игрокам), выбирается в самом плеере.</span></span></p>
+
+<div class="ml-grid">
+<section>
+  <form method="post" action="{{ url_for('music_upload') }}" enctype="multipart/form-data" class="ml-drop" data-ml-drop>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="ml-drop-row">
+      <b>Загрузить</b>
+      <select name="kind" aria-label="Что загружаете">
+        {% for k, n in kinds.items() %}<option value="{{ k }}"{{ ' selected' if k == kind_now }}>{{ n }}</option>{% endfor %}
+      </select>
+      <input name="tags" list="ml-tags" placeholder="метки через запятую: бой, эпичное" class="ml-search" aria-label="Метки для загружаемых треков">
+    </div>
+    <div class="ml-drop-row">
+      <input type="file" name="file" multiple accept="{{ accept }}" aria-label="Файлы для медиатеки" required>
+      <button class="btn" data-busy="Загружаю…">Загрузить</button>
+    </div>
+    <p class="muted small tip-line" style="margin:0">MP3, OGG, M4A, WAV, FLAC или OPUS, до {{ max_mb }} МБ каждый. <span class="help-wrap"><button type="button" class="help-q" aria-label="Подробнее" aria-expanded="false">?</button><span class="help-pop" role="note" hidden>Фон (дождь, костёр, толпа) звучит поверх музыки и сам идёт по кругу. Разовые звуки (гром, дверь, рык) играют один раз по нажатию. Где брать звуки: Kenney, Pixabay, Freesound (с лицензией CC0 или CC BY), Tabletop Audio.</span></span></p>
+    {% if session_files %}
+    <details>
+      <summary class="small">Добавить из файлов сессий ({{ session_files|length }})</summary>
+      <div class="ml-checks" style="margin:.5rem 0">
+        {% for f in session_files %}<label><input type="checkbox" name="fid" value="{{ f.id }}" form="ml-import"> {{ f.name }} <span class="muted">· {{ f.camp }}, сессия {{ f.number }}</span></label>{% endfor %}
+      </div>
+      <button class="btn btn-small" form="ml-import">Добавить выбранные</button>
+    </details>
+    {% endif %}
+  </form>
+  <form method="post" action="{{ url_for('music_import') }}" id="ml-import" hidden>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="kind" value="{{ kind_now }}">
+  </form>
+  <datalist id="ml-tags">{% for t in lib.tags %}<option value="{{ t }}">{% endfor %}</datalist>
+
+  <div class="ml-tabs" role="tablist">
+    {% for k, n in kinds.items() %}
+    <button type="button" class="chip{{ ' active' if k == kind_now }}" role="tab" aria-selected="{{ 'true' if k == kind_now else 'false' }}" data-ml-tab="{{ k }}">{{ n }} · {{ counts[k] }}</button>
+    {% endfor %}
+    <input type="search" class="ml-search" placeholder="Найти по названию или метке" data-ml-search aria-label="Поиск по медиатеке">
+  </div>
+
+  <div class="ml-list">
+    {% for t in lib.tracks %}
+    <details class="ml-track" data-kind="{{ t.kind }}" data-find="{{ (t.name ~ ' ' ~ t.artist ~ ' ' ~ t.tags|join(' '))|lower }}"{{ ' hidden' if t.kind != kind_now }} id="tr-{{ t.id }}">
+      <summary>
+        <button type="button" class="ml-play" data-ml-play="{{ t.src }}" aria-label="Послушать: {{ t.name }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg></button>
+        <span class="ml-name"><b>{{ t.name }}</b>{% if t.artist %}<small>{{ t.artist }}</small>{% endif %}
+          {% if t.tags %}<span class="ml-tags">{% for g in t.tags %}<span class="ml-tag">{{ g }}</span>{% endfor %}</span>{% endif %}</span>
+        <span class="ml-dur" data-ml-dur="{{ t.id }}" data-src="{{ t.src }}" data-known="{{ '1' if t.dur else '' }}">{{ (t.dur|int // 60) ~ ':' ~ '%02d'|format(t.dur|int % 60) if t.dur else '…' }}</span>
+      </summary>
+      <form method="post" action="{{ url_for('music_track_edit', tid=t.id) }}" class="ml-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ url_for('music_page', kind=t.kind) }}#tr-{{ t.id }}">
+        <label>Название <input name="name" value="{{ t.name }}" maxlength="120" required></label>
+        <label>Исполнитель <input name="artist" value="{{ t.artist }}" maxlength="120"></label>
+        <label>Вид <select name="kind">{% for k, n in kinds.items() %}<option value="{{ k }}"{{ ' selected' if k == t.kind }}>{{ n }}</option>{% endfor %}</select></label>
+        <label class="wide">Метки (по ним трек попадает в плейлисты) <input name="tags" list="ml-tags" value="{{ t.tags|join(', ') }}" placeholder="таверна, спокойное"></label>
+        <label><span>Громкость трека: <output>{{ t.gain }}</output>%</span>
+          <input type="range" name="gain" min="0" max="{{ [200, t.gain]|max }}" step="5" value="{{ t.gain }}" oninput="this.parentNode.querySelector('output').value = this.value"></label>
+        {% if t.vers > 1 %}<label>Версия (у каждой своя громкость) <select name="take">{% for i in range(t.vers) %}<option value="{{ i }}"{{ ' selected' if i == t.take }}>{{ i + 1 }}</option>{% endfor %}</select></label>{% endif %}
+        <label>Играть с, секунды <input type="number" name="tin" min="0" step="0.1" value="{{ t.tin|round(1) }}"></label>
+        <label>Играть до, секунды (0 — до конца) <input type="number" name="tout" min="0" step="0.1" value="{{ t.tout|round(1) }}"></label>
+        <div class="ml-actions">
+          <button class="btn btn-small">Сохранить</button>
+          <button class="btn btn-small btn-ghost" type="button" data-ml-now="{{ t.id }}" data-kind="{{ t.kind }}">{{ {'music': '▶ Включить сейчас', 'ambient': '▶ Включить фоном', 'sfx': '▶ Сыграть всем'}[t.kind] }}</button>
+          <span class="muted small">{{ 'встроенный звук сайта' if t.builtin else ((t.size / 1048576)|round(1) ~ ' МБ') }}</span>
+          <span class="mu-sp"></span>
+          <button class="btn btn-small btn-danger" form="del-{{ t.id }}" data-confirm="Удалить «{{ t.name }}» из медиатеки?">Удалить</button>
+        </div>
+      </form>
+      <form method="post" action="{{ url_for('music_track_delete', tid=t.id) }}" id="del-{{ t.id }}" hidden><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"></form>
+    </details>
+    {% endfor %}
+    {% for k, n in kinds.items() %}{% if not counts[k] %}
+    <p class="ml-empty" data-kind="{{ k }}"{{ ' hidden' if k != kind_now }}>{{ {'music': 'Музыки пока нет. Загрузите треки для таверны, дороги, боя…', 'ambient': 'Фона пока нет: дождь, ветер, костёр, шум толпы.', 'sfx': 'Разовых звуков пока нет: гром, скрип двери, рык, колокол.'}[k] }}</p>
+    {% endif %}{% endfor %}
+  </div>
+</section>
+
+<section>
+  <h2>Плейлисты</h2>
+  <p class="muted small">В плейлист входят треки, добавленные вручную (по порядку), и все треки с его метками. Можно задать свой фон и карты, на которых плеер его предложит.</p>
+  <div class="ml-pls">
+    {% for p in lib.playlists %}{% set pl_form = 'pl-' ~ p.id %}
+    <details class="ml-pl" id="pl-{{ p.id }}">
+      <summary>{{ icon(p.icon) }} <b class="ml-name">{{ p.name }}</b>
+        <span class="ml-dur">{{ p.ids|length }} {{ 'трек' if p.ids|length % 10 == 1 and p.ids|length % 100 != 11 else 'трека' if p.ids|length % 10 in (2, 3, 4) and p.ids|length % 100 not in (12, 13, 14) else 'треков' }}{% if p.length >= 60 %} · {{ p.length // 60 }} мин{% elif p.length %} · {{ p.length }} с{% endif %}</span>
+        <button type="button" class="ml-play" data-ml-pl="{{ p.id }}" aria-label="Включить «{{ p.name }}»"{{ ' disabled' if not p.ids }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg></button>
+      </summary>
+      {% include "_music_playlist_form.html" %}
+    </details>
+    {% endfor %}
+    <details class="ml-pl">
+      <summary>{{ icon('u-edit') }} <b class="ml-name">Новый плейлист</b></summary>
+      {% set p = {'id': None, 'name': '', 'icon': 'u-bell', 'tags': [], 'tracks': [], 'ids': [], 'xfade': 4, 'shuffle': False, 'repeat': 'all', 'ambient': [], 'maps': []} %}
+      {% include "_music_playlist_form.html" %}
+    </details>
+  </div>
+</section>
+</div>
+<script>window.ML = {tracks: {{ lib.tracks|tojson }}, csrf: {{ csrf_token()|tojson }}};</script>
+<script src="{{ asset('music-lib.js') }}" defer></script>
+{% endblock %}

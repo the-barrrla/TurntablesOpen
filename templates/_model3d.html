@@ -1,0 +1,40 @@
+{# 3D-модели (turntables/models3d.py): подключение просмотрщика и блок «3D-модель» для страниц НПС, бестиария и статей. #}
+{% macro mv_assets() -%}
+<link rel="stylesheet" href="{{ asset('models3d.css') }}">
+<script type="module" src="{{ asset('vendor/model-viewer.min.js') }}"></script>
+<script src="{{ asset('models3d.js') }}" defer></script>
+{%- endmacro %}
+
+{% macro stage(m, cls='', lazy=True, controls=False) -%}
+<div class="m3-stage m3-{{ m.stage }} {{ cls }}">
+  <i class="m3-glow" aria-hidden="true"></i>
+  <model-viewer src="{{ m.url }}" alt="{{ m.title }}"{% if m.spin %} auto-rotate rotation-per-second="{{ m.spin }}deg" auto-rotate-delay="1800"{% endif %}
+    {% if controls %}camera-controls touch-action="pan-y"{% else %}disable-zoom{% endif %} interaction-prompt="none"
+    camera-orbit="25deg 72deg 150%" max-camera-orbit="auto auto 400%" field-of-view="26deg" shadow-intensity="1.1" shadow-softness=".85" exposure="1.05"
+    environment-image="neutral" {% if lazy %}loading="lazy"{% else %}loading="eager"{% endif %} data-spin="{{ m.spin }}">
+    <div class="m3-progress" slot="progress-bar"><span></span></div>
+  </model-viewer>
+  <i class="m3-floor" aria-hidden="true"></i>
+</div>
+{%- endmacro %}
+
+{% macro model_embed(kind, ref, title='') -%}
+{% set ms = models3d_for(kind, ref) %}
+{% if ms %}
+{{ mv_assets() }}
+<section class="card m3-embed">
+  <div class="m3-embed-head">
+    <h3>{{ icon('u-gem') }} {{ '3D-модель' if ms|length == 1 else '3D-модели' }}</h3>
+    {% if is_admin %}<a class="btn btn-small btn-ghost" href="{{ url_for('models3d_edit', link=kind ~ ':' ~ ref, title=title) }}">+ Ещё</a>{% endif %}
+  </div>
+  {% for m in ms %}
+  <a class="m3-embed-item" href="{{ url_for('models3d_view', mid=m.id) }}" title="Открыть на сцене">
+    {{ stage(m, 'm3-embed-stage') }}
+    <span class="m3-embed-cap">{{ m.title }}{% if not m.visible %} <span class="status-badge status-left">скрыта от игроков</span>{% endif %}<span class="m3-open">На сцену →</span></span>
+  </a>
+  {% endfor %}
+</section>
+{% elif is_admin %}
+<p class="m3-add muted small"><a href="{{ url_for('models3d_edit', link=kind ~ ':' ~ ref, title=title) }}">{{ icon('u-gem') }} Привязать 3D-модель</a></p>
+{% endif %}
+{%- endmacro %}

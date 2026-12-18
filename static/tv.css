@@ -1,0 +1,282 @@
+/* Экран на телевизоре (режим наблюдателя): templates/tv.html, static/tv.js.
+   Всё в rem от размера экрана: на 1920×1080 базовый шрифт ≈ 23 px, читается с дивана. Масштаб — с пульта (--tvz). */
+html.tv-html { font-size: calc(var(--tvz, 1) * clamp(13px, min(1.2vw, 2.15vh), 46px)); height: 100%; }
+.tv-body { margin: 0; height: 100%; overflow: hidden; background: radial-gradient(ellipse at 50% 0%, var(--glow), var(--bg) 70%); color: var(--text);
+  font-family: var(--font-body); cursor: none; }
+.tv-body.tv-pointer { cursor: default; }
+.tv-main { height: 100vh; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
+.tv-main::-webkit-scrollbar { display: none; }
+#tv-root { min-height: 100%; display: flex; flex-direction: column; }
+.page-party #tv-root { height: 100%; min-height: 0; overflow: hidden; }
+#tv-root.tv-swap { animation: tv-swap .6s ease-out; }
+@keyframes tv-swap { from { opacity: 0; transform: translateY(1.2rem); } to { opacity: 1; transform: none; } }
+.tv-muted { color: var(--muted); }
+.tv-body .ic { width: 1em; height: 1em; vertical-align: -.12em; }
+
+/* ---------- шапка ---------- */
+.tv-top { display: flex; align-items: center; gap: 1.2rem; padding: .55rem 1.4rem; font-family: var(--font-ui); font-size: var(--fs-sm);
+  color: var(--muted); border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent); flex: 0 0 auto; }
+.tv-brand { font-family: var(--font-head); color: var(--accent2); font-weight: bold; font-size: var(--fs-lg); }
+.tv-where { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; font-family: var(--font-head); font-size: var(--fs-lg); color: var(--text); }
+.tv-where-icon { display: inline-grid; place-items: center; width: 1.65em; height: 1.65em; margin: 0 .45em; border: 1px solid var(--accent2); border-radius: 50%; color: var(--accent2); background: var(--accent-soft); vertical-align: middle; }
+.tv-clock { font-variant-numeric: tabular-nums; font-size: var(--fs-lg); color: var(--text); }
+
+/* ---------- «Стол»: герои | бой или сцена | лента ---------- */
+.tv-grid { flex: 1; display: grid; grid-template-columns: minmax(0, 27fr) minmax(0, 49fr) minmax(0, 24fr); grid-template-rows: minmax(0, 1fr); gap: 1.1rem; padding: 1rem 1.4rem 4.2rem; min-height: 0; height: 0; box-sizing: border-box; overflow: hidden; }
+.tv-col { min-width: 0; display: flex; flex-direction: column; gap: .7rem; }
+.tv-heroes { display: grid; grid-template-columns: repeat(var(--party-cols, 1), minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); align-content: stretch; gap: .45rem; min-height: 0; max-height: 100%; overflow: hidden; }
+.tv-heroes .tv-hero { min-width: 0; min-height: 0; overflow: hidden; align-items: center; padding: calc(.6rem * var(--hero-factor, 1)); gap: calc(.7rem * var(--hero-factor, 1)); }
+.tv-heroes .tv-avatar { width: calc(3.6rem * var(--hero-factor, 1)); height: calc(3.6rem * var(--hero-factor, 1)); font-size: calc(1.7rem * var(--hero-factor, 1)); }
+.tv-heroes .tv-hero-name { font-size: calc(1.2rem * var(--hero-factor, 1)); overflow-wrap: anywhere; }
+.tv-heroes .tv-hero-sub { font-size: calc(.78rem * var(--hero-factor, 1)); }
+.tv-heroes .tv-hp { font-size: calc(1rem * var(--hero-factor, 1)); }
+/* состояния — ровно два целых ряда: третий скрыт целиком, а не срезан посередине букв */
+.tv-heroes .tv-chips { gap: calc(.25rem * var(--hero-factor, 1)); max-height: calc(2.65rem * var(--hero-factor, 1)); overflow: hidden; }
+.tv-heroes .tv-chips > * { display: inline-flex; align-items: center; box-sizing: border-box; height: calc(1.2rem * var(--hero-factor, 1)); white-space: nowrap; }
+.tv-heroes .status-badge { font-size: calc(var(--fs-2xs) * var(--hero-factor, 1)); }
+.tv-heroes .tv-chips .cond-chip, .tv-heroes .tv-chips .conc-chip { font-size: calc(.72rem * var(--hero-factor, 1)); }
+.tv-heroes .tv-hero .tv-down { font-size: calc(.85rem * var(--hero-factor, 1)); }
+.tv-heroes .tv-hero.companion { padding: calc(.45rem * var(--hero-factor, 1)); }
+.tv-heroes .tv-hero.companion .tv-avatar { width: calc(3rem * var(--hero-factor, 1)); height: calc(3rem * var(--hero-factor, 1)); }
+.tv-grid:not(.has-combat):not(.has-scene) { grid-template-columns: minmax(0, 27fr) minmax(0, 49fr) minmax(0, 24fr); grid-template-rows: minmax(0, 1fr) auto; padding-bottom: 1rem; }
+.tv-grid:not(.has-combat):not(.has-scene) .tv-heroes { grid-column: 1 / 3; grid-row: 1; }
+.tv-grid:not(.has-combat):not(.has-scene) .tv-center { grid-column: 1 / 3; grid-row: 2; max-height: 22vh; overflow: auto; }
+.tv-grid:not(.has-combat):not(.has-scene) .tv-feed { grid-column: 3; grid-row: 1 / 3; }
+.tv-grid:not(.has-combat):not(.has-scene) .tv-hero { border-radius: var(--r-xl); }
+.tv-grid:not(.has-combat):not(.has-scene) .tv-hero .tv-avatar { width: calc(6rem * var(--hero-factor, 1)); height: calc(6rem * var(--hero-factor, 1)); }
+.tv-grid:not(.has-combat):not(.has-scene) .tv-hero-name { font-size: calc(1.5rem * var(--hero-factor, 1)); }
+.tv-grid .tv-heroes, .tv-grid .tv-center { transition: transform .7s cubic-bezier(.2,.8,.2,1), opacity .7s, width .7s; }
+.tv-grid.tv-arrange .tv-heroes, .tv-grid.tv-arrange .tv-center { transition-duration: .7s; }
+.tv-col h2 { margin: 0 0 .2rem; font-size: var(--fs-lg); display: flex; align-items: center; gap: .4rem; }
+
+.tv-hero { position: relative; display: flex; gap: .8rem; align-items: flex-start; padding: .65rem .8rem; border-radius: var(--r-xl);
+  background: color-mix(in srgb, var(--panel) 88%, transparent); border: 1px solid var(--border); box-shadow: 0 .3rem 1rem var(--shadow);
+  transition: border-color .4s, box-shadow .4s, opacity .4s; }
+.tv-hero.turn { border-color: var(--accent2); box-shadow: 0 0 0 2px var(--accent2), 0 0 1.4rem color-mix(in srgb, var(--accent2) 45%, transparent); }
+.tv-hero.down { border-color: var(--red); }
+.tv-hero.status-dead, .tv-hero.status-missing { opacity: .55; filter: grayscale(.7); }
+.tv-hero.companion { padding: .45rem .7rem; }
+/* «Уклонение» (1.5): щит у портрета героя и у мини-портрета в порядке ходов */
+.tv-av-wrap, .tv-mini-wrap { position: relative; flex: 0 0 auto; display: block; }
+.tv-mini-wrap { width: 2.6rem; height: 2.6rem; }
+.tv-dodge { position: absolute; right: -.35rem; top: -.35rem; width: 1.5rem; height: 1.5rem; display: grid; place-items: center; border-radius: 50%;
+  background: var(--panel); color: var(--blue); box-shadow: 0 0 0 2px var(--blue), 0 0 .8rem color-mix(in srgb, var(--blue) 60%, transparent);
+  animation: tv-dodge-in .5s cubic-bezier(.3, 1.6, .5, 1); z-index: 1; }
+.tv-dodge .ic { width: 62%; height: 62%; }
+.tv-heroes .tv-dodge { width: max(.85rem, calc(1.5rem * var(--hero-factor, 1))); height: max(.85rem, calc(1.5rem * var(--hero-factor, 1)));
+  right: calc(-.4rem * var(--hero-factor, 1)); top: calc(-.4rem * var(--hero-factor, 1)); box-shadow: 0 0 0 1.5px var(--blue), 0 0 .6rem color-mix(in srgb, var(--blue) 60%, transparent); }
+.tv-mini-wrap .tv-dodge { width: 1.25rem; height: 1.25rem; right: -.4rem; top: -.4rem; }
+@keyframes tv-dodge-in { from { transform: scale(0) rotate(-40deg); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .tv-dodge { animation: none; } }
+.tv-avatar { width: 3.6rem; height: 3.6rem; border-radius: var(--r-lg); object-fit: cover; flex: 0 0 auto; display: grid; place-items: center;
+  background: var(--accent-soft); color: var(--accent2); font-family: var(--font-head); font-size: var(--fs-2xl); border: 1px solid var(--border); }
+.tv-avatar.silhouette svg { width: 70%; height: 70%; fill: var(--muted); }
+.tv-avatar.silhouette span { display: none; }
+.companion .tv-avatar { width: 2.6rem; height: 2.6rem; font-size: var(--fs-xl); }
+.tv-hero-body { flex: 1; min-width: 0; }
+.tv-hero-name { font-family: var(--font-head); font-size: var(--fs-xl); color: var(--accent2); line-height: 1.15; text-wrap: balance; }
+.tv-hero-sub { font-family: var(--font-ui); font-size: var(--fs-xs); margin: .1rem 0 .3rem; }
+.tv-hp { display: flex; align-items: center; gap: .35rem; font-family: var(--font-ui); font-size: var(--fs-base); font-variant-numeric: tabular-nums; }
+.tv-hp .hpbar, .tv-cb-hp .hpbar { flex: 1; width: auto; height: .55rem; border-radius: var(--r-pill); margin: 0 .2rem 0 0; }
+.tv-hp .hpbar span, .tv-cb-hp .hpbar span { transition: width .8s cubic-bezier(.3, .8, .3, 1); }
+.hpbar span.mid { background: color-mix(in srgb, var(--accent) 70%, var(--green)); }
+.tv-hp.unknown { color: var(--muted); font-size: var(--fs-xs); }
+.tv-down { font-family: var(--font-ui); font-size: var(--fs-sm); color: var(--red); margin-top: .2rem; font-weight: 600; }
+.tv-chips { display: flex; flex-wrap: wrap; gap: .25rem; margin-top: .35rem; }
+.tv-chips .cond-chip, .tv-chips .conc-chip { font-size: var(--fs-2xs); }
+
+/* бой */
+.tv-combat { display: flex; flex-direction: column; gap: .5rem; }
+.tv-combat-head { display: flex; align-items: center; gap: .6rem; }
+.tv-combat-head h2 { flex: 1; margin: 0; font-size: var(--fs-2xl); }
+.tv-pill { font-family: var(--font-ui); font-size: var(--fs-sm); padding: .2rem .7rem; border-radius: var(--r-pill); border: 1px solid var(--border); background: var(--panel); }
+.tv-wait { font-family: var(--font-ui); color: var(--accent2); margin: 0; animation: tv-breathe 2.4s ease-in-out infinite; }
+.tv-order { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .4rem; }
+.tv-cb-row { position: relative; display: grid; grid-template-columns: 2.4rem 2.6rem minmax(0, 1fr) minmax(7rem, 30%); align-items: center; gap: .7rem;
+  padding: .5rem .8rem; border-radius: var(--r-lg); background: color-mix(in srgb, var(--panel) 85%, transparent); border: 1px solid var(--border);
+  transition: background .5s, border-color .5s, transform .5s; }
+.tv-cb-row.current { border-color: var(--accent2); background: color-mix(in srgb, var(--accent2) 14%, var(--panel)); transform: scale(1.02);
+  box-shadow: 0 0 1.2rem color-mix(in srgb, var(--accent2) 35%, transparent); }
+.tv-cb-row.kind-enemy .tv-cb-name { color: color-mix(in srgb, var(--red) 55%, var(--text)); }
+.tv-ini { font-family: var(--font-ui); font-size: var(--fs-xl); font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; color: var(--accent2); }
+.tv-mini { width: 2.6rem; height: 2.6rem; border-radius: var(--r-md); object-fit: cover; display: grid; place-items: center; background: var(--accent-soft);
+  color: var(--accent2); font-family: var(--font-head); font-size: var(--fs-xl); }
+.tv-cb-name { font-size: var(--fs-lg); font-family: var(--font-head); line-height: 1.15; text-wrap: balance; }
+.tv-cb-name .kind-tag { font-size: var(--fs-2xs); }
+.tv-cb-hp { display: flex; align-items: center; gap: .3rem; font-family: var(--font-ui); font-variant-numeric: tabular-nums; justify-content: flex-end; }
+.tv-cb-hp .unknown { color: var(--muted); }
+.tv-glide { position: fixed; z-index: 30; pointer-events: none; border-radius: var(--r-lg); border: 2px solid var(--accent2);
+  box-shadow: 0 0 1.6rem color-mix(in srgb, var(--accent2) 55%, transparent); transition: left .6s cubic-bezier(.5, 0, .2, 1), top .6s cubic-bezier(.5, 0, .2, 1), width .6s, height .6s, opacity .4s; }
+.tv-glide.out { opacity: 0; }
+.tv-cb-row.tv-arriving { border-color: transparent; box-shadow: none; }
+
+/* сцена */
+.tv-scene h2 { font-size: var(--fs-xl); }
+.tv-npcs { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: .8rem; }
+.tv-npc { display: flex; gap: .8rem; padding: .7rem; border-radius: var(--r-xl); background: color-mix(in srgb, var(--panel) 88%, transparent); border: 1px solid var(--border);
+  animation: tv-swap .6s ease-out; }
+.tv-npc-portrait { width: 5rem; height: 5rem; border-radius: var(--r-lg); object-fit: cover; flex: 0 0 auto; display: grid; place-items: center; background: var(--accent-soft); }
+.tv-npc-portrait.silhouette svg { width: 70%; height: 70%; fill: var(--muted); }
+.tv-npc-portrait.silhouette span { display: none; }
+.tv-npc-body { min-width: 0; }
+.tv-npc-name { font-family: var(--font-head); font-size: var(--fs-xl); color: var(--accent2); text-wrap: balance; }
+.tv-kv { display: grid; grid-template-columns: auto 1fr; gap: .1rem .6rem; margin: .3rem 0 0; font-family: var(--font-ui); font-size: var(--fs-xs); }
+.tv-kv dt { color: var(--muted); }
+.tv-kv dd { margin: 0; }
+.tv-npc-text { font-size: var(--fs-sm); margin-top: .3rem; max-height: 8.5em; overflow: hidden; }
+.tv-npc-text p { margin: .2em 0; }
+
+/* спокойный экран: ни боя, ни сцены */
+.tv-calm { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: .3rem; }
+.tv-calm h1 { margin: .2rem 0 0; font-size: var(--fs-3xl); }
+.tv-crest { display: grid; place-items: center; width: 4.5rem; height: 4.5rem; border-radius: 50%; color: var(--accent2); margin: 0 auto;
+  background: radial-gradient(circle, var(--accent-soft), transparent 70%); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  animation: tv-breathe 5s ease-in-out infinite; }
+.tv-crest .ic { width: 55%; height: 55%; }
+.tv-crest .camp-sign { width: 62%; height: 62%; --sign-w: 32; }      /* знак кампании (turntables/campaign_sign.py) */
+.tv-crest.big { width: 9rem; height: 9rem; }
+.tv-crest.big .camp-sign { --sign-w: 24; }
+.tv-journal, .tv-loot { width: min(100%, 30rem); text-align: left; margin-top: .9rem; padding: .7rem 1rem; border-radius: var(--r-xl); border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--panel) 80%, transparent); }
+.tv-journal h2, .tv-loot h2 { margin: 0 0 .3rem; font-size: var(--fs-base); }
+.tv-journal ul { margin: 0; padding: 0; list-style: none; font-size: var(--fs-md); }
+.tv-journal li { padding: .15rem 0; }
+.tv-loot p { margin: .2rem 0; font-size: var(--fs-md); }
+.tv-loot-item { display: inline-block; margin: .1rem .3rem .1rem 0; padding: .05rem .5rem; border-radius: var(--r-pill); background: var(--accent-soft); font-family: var(--font-ui); font-size: var(--fs-xs); }
+
+/* лента событий: новые строки «выплывают» снизу */
+.tv-feed { min-height: 0; }
+.tv-log-wrap { min-height: 0; max-height: calc(100vh - 11rem); overflow-y: auto; display: flex; flex-direction: column; gap: .4rem; scrollbar-width: thin; }
+.tv-log-wrap .tv-log { max-height: none; overflow: visible; mask-image: none; -webkit-mask-image: none; flex: 0 0 auto; }
+.tv-log-old[hidden] { display: none; }
+.tv-log-old.tv-opening { animation: tv-old-in .55s cubic-bezier(.2,.8,.2,1) both; transform-origin: top; }
+.tv-log-old.tv-closing { animation: tv-old-out .4s ease-in both; transform-origin: top; }
+@keyframes tv-old-in { from { opacity: 0; transform: translateY(-.8rem) scaleY(.88); max-height: 0; } to { opacity: 1; transform: none; max-height: 60vh; } }
+@keyframes tv-old-out { to { opacity: 0; transform: translateY(-.8rem) scaleY(.88); max-height: 0; } }
+.tv-old-toggle { border: 1px solid var(--border); border-radius: var(--r-lg); padding: .4rem .6rem; color: var(--accent2); background: var(--panel); font: var(--fs-xs) var(--font-ui); text-align: left; cursor: pointer; }
+.tv-old-toggle span { float: right; transition: transform .35s; }
+.tv-old-toggle[aria-expanded="true"] span { transform: rotate(180deg); }
+.tv-old-toggle:focus-visible, .tv-theme-control button:focus-visible, .tv-active { outline: 3px solid var(--accent2) !important; outline-offset: 3px; box-shadow: 0 0 1rem var(--accent2); }
+.tv-log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .35rem; font-family: var(--font-ui); font-size: var(--fs-sm);
+  max-height: calc(100vh - 9rem); overflow: hidden; mask-image: linear-gradient(to bottom, transparent, #000 3rem); -webkit-mask-image: linear-gradient(to bottom, transparent, #000 3rem); }
+.tv-log li { padding: .35rem .55rem; border-radius: var(--r-md); background: color-mix(in srgb, var(--panel) 75%, transparent); border-left: 3px solid var(--border); line-height: 1.3; }
+.tv-log li time { color: var(--muted); font-variant-numeric: tabular-nums; margin-right: .2rem; }
+.tv-log li.undone { opacity: .5; text-decoration: line-through; }
+.tv-log li.log-combat { border-left-color: var(--red); }
+.tv-log li.log-heal { border-left-color: var(--green); }
+.tv-log li.log-scene, .tv-log li.log-session { border-left-color: var(--accent2); }
+.tv-log li.tv-new { animation: tv-rise .9s cubic-bezier(.2, .8, .3, 1); background: color-mix(in srgb, var(--accent2) 16%, var(--panel)); }
+@keyframes tv-rise { from { opacity: 0; transform: translateY(1.6rem) scale(.97); } to { opacity: 1; transform: none; } }
+
+/* плашка «Ход: …» */
+.tv-turn { position: fixed; left: 50%; bottom: 1rem; transform: translateX(-50%); z-index: 20; padding: .5rem 1.8rem; border-radius: var(--r-pill);
+  font-family: var(--font-head); font-size: var(--fs-2xl); background: color-mix(in srgb, var(--panel) 92%, transparent); border: 2px solid var(--accent2);
+  box-shadow: 0 .4rem 1.6rem var(--shadow), 0 0 1.2rem color-mix(in srgb, var(--accent2) 35%, transparent); white-space: nowrap; }
+.tv-turn b { color: var(--accent2); }
+.tv-turn .tv-turn-more { font-size: .75em; opacity: .85; }
+.tv-timer { display: inline-flex; align-items: center; gap: .6rem; margin-left: 1rem; font-variant-numeric: tabular-nums; }
+.tv-timer-bar { width: 9rem; height: .55rem; border-radius: var(--r-pill); background: color-mix(in srgb, var(--text) 18%, transparent); overflow: hidden; }
+.tv-timer-bar i { display: block; height: 100%; width: 100%; background: var(--accent2); }
+.tv-turn.low .tv-timer-bar i, .tv-turn.late .tv-timer-bar i { background: var(--red); }
+.tv-turn.low { border-color: var(--red); }
+.tv-turn.late { border-color: var(--red); animation: tv-late 1s steps(2, jump-none) infinite; }
+@keyframes tv-late { 50% { opacity: .6; } }
+@media (prefers-reduced-motion: reduce) { .tv-turn.late { animation: none; } }
+.tv-turn.pulse { animation: tv-turn-in .9s cubic-bezier(.2, .9, .3, 1.3); }
+@keyframes tv-turn-in { from { transform: translateX(-50%) translateY(150%) scale(.8); opacity: 0; } to { transform: translateX(-50%); opacity: 1; } }
+@keyframes tv-breathe { 0%, 100% { opacity: .85; } 50% { opacity: 1; filter: brightness(1.15); } }
+
+/* ---------- «Сцена»: НПС крупно, герои — полосой внизу ---------- */
+.layout-scene .tv-grid { grid-template-columns: minmax(0, 76fr) minmax(0, 24fr); grid-template-rows: minmax(0, 1fr) minmax(8rem, 30vh); }
+.layout-scene .tv-center { grid-column: 1; grid-row: 1; }
+.layout-scene .tv-feed { grid-column: 2; grid-row: 1 / span 2; }
+.layout-scene .tv-heroes { grid-column: 1; grid-row: 2; }
+.layout-scene .tv-hero { flex: 1 1 13rem; padding: .45rem .6rem; }
+.layout-scene .tv-hero .tv-avatar { width: 2.6rem; height: 2.6rem; font-size: var(--fs-xl); }
+.layout-scene .tv-hero .tv-hero-name { font-size: var(--fs-base); }
+.layout-scene .tv-npcs { grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr)); }
+.layout-scene .tv-npc-portrait { width: 8rem; height: 8rem; }
+.layout-scene .tv-npc-name { font-size: var(--fs-2xl); }
+.layout-scene .tv-kv { font-size: var(--fs-md); }
+.layout-scene .tv-npc-text { font-size: var(--fs-base); max-height: 12em; }
+.layout-scene .tv-heroes .tv-hero .tv-avatar { width: calc(3.6rem * var(--hero-factor, 1)); height: calc(3.6rem * var(--hero-factor, 1)); font-size: calc(1.7rem * var(--hero-factor, 1)); }
+.layout-scene .tv-heroes .tv-hero .tv-hero-name { font-size: calc(1.2rem * var(--hero-factor, 1)); }
+
+/* ---------- чтение: кампании, рекап, статья ---------- */
+.tv-page { flex: 1; padding: 1.4rem 2rem 3rem; }
+.tv-read { max-width: 52rem; margin: 0 auto; width: 100%; box-sizing: border-box; }
+.tv-read h1 { font-size: var(--fs-3xl); margin: .2rem 0 .7rem; }
+.tv-read .wiki { font-size: var(--fs-lg); line-height: 1.55; }
+.tv-read .wiki img { max-height: 70vh; }
+.tv-kicker { font-family: var(--font-ui); text-transform: uppercase; letter-spacing: .12em; font-size: var(--fs-xs); color: var(--muted); margin: 0; }
+.tv-campaign + .tv-campaign { margin-top: 2.4rem; padding-top: 1.2rem; border-top: 1px solid var(--border); }
+.tv-read .wikilink, .tv-read .wikilink-hidden, .tv-read .wikilink.missing { color: var(--link); text-decoration: none; }
+.tv-empty { flex: 1; display: grid; place-items: center; font-size: var(--fs-2xl); color: var(--muted); }
+
+/* ---------- материал для всех: поверх всего, крупно ---------- */
+.tv-ho .ho-stage { max-width: 96vw; }
+.tv-ho .ho-frame, .tv-ho .ho-media { max-height: calc(100vh - 6rem); }
+.tv-ho .ho-media img, .tv-ho .ho-media video { max-width: 94vw; max-height: calc(100vh - 7rem); }
+.tv-ho .ho-text { font-size: var(--fs-xl); padding: 1rem 1.6rem; max-width: 50rem; }
+.tv-ho .ho-title { font-size: var(--fs-xl); text-wrap: balance; }
+
+/* ---------- начало показа и заставка ---------- */
+.tv-start { position: fixed; inset: 0; z-index: 990; display: grid; place-items: center; background: color-mix(in srgb, var(--bg) 92%, transparent); cursor: default; }
+.tv-start[hidden] { display: none; }
+.tv-start-box { text-align: center; max-width: 34rem; padding: 1.5rem; }
+.tv-start-box h2 { font-size: var(--fs-3xl); margin: .6rem 0 .3rem; }
+.tv-start-btn { font-size: var(--fs-2xl); padding: .6rem 2rem; margin: 1rem 0; }
+.tv-start-btn:focus-visible { outline: 3px solid var(--accent2); outline-offset: 4px; }
+
+.tv-idle { position: fixed; inset: 0; z-index: 900; display: grid; place-items: center; background: radial-gradient(ellipse at 50% 30%, var(--glow), var(--bg) 75%);
+  animation: tv-fade-in 2.5s ease; overflow: hidden; }
+.tv-idle[hidden] { display: none; }
+.tv-idle.out { animation: tv-fade-out .9s ease forwards; }
+.tv-idle-box { position: relative; z-index: 2; text-align: center; }
+.tv-idle-title { font-family: var(--font-head); color: var(--accent2); font-size: var(--fs-3xl); margin-top: 1.2rem; opacity: .85; }
+.tv-dust { position: absolute; inset: -50%; background-image:
+    radial-gradient(1.5px 1.5px at 12% 22%, var(--accent2), transparent), radial-gradient(1px 1px at 33% 71%, var(--text), transparent),
+    radial-gradient(2px 2px at 58% 38%, var(--accent), transparent), radial-gradient(1px 1px at 76% 84%, var(--accent2), transparent),
+    radial-gradient(1.5px 1.5px at 88% 15%, var(--text), transparent), radial-gradient(1px 1px at 45% 52%, var(--accent2), transparent);
+  background-size: 22rem 22rem; opacity: .35; animation: tv-dust 90s linear infinite; }
+@keyframes tv-dust { from { transform: translate(0, 0) rotate(0deg); } to { transform: translate(-11rem, -22rem) rotate(8deg); } }
+@keyframes tv-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes tv-fade-out { to { opacity: 0; } }
+
+.tv-logout { position: fixed; right: .8rem; bottom: .8rem; z-index: 995; opacity: 0; pointer-events: none; transition: opacity .3s; }
+.tv-pointer .tv-logout { opacity: 1; pointer-events: auto; }
+.tv-theme-control { position: fixed; top: .4rem; left: .7rem; z-index: 100; font-family: var(--font-ui); }
+.tv-theme-trigger { border: 1px solid var(--border); border-radius: var(--r-lg); padding: .3rem .6rem; color: var(--accent2); background: var(--panel); cursor: pointer; font: var(--fs-xs) var(--font-ui); opacity: .8; }
+.tv-theme-menu { position: absolute; top: calc(100% + .4rem); left: 0; width: min(25rem, 75vw); max-height: 78vh; overflow: auto; padding: .7rem; border: 1px solid var(--border); border-radius: var(--r-xl); background: var(--panel); box-shadow: 0 .6rem 2rem var(--shadow); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .3rem; }
+.tv-theme-menu[hidden] { display: none; }
+.tv-theme-title { grid-column: 1 / -1; color: var(--muted); font-size: var(--fs-sm); }
+.tv-theme-option { display: flex; align-items: center; gap: .4rem; min-width: 0; border: 1px solid transparent; border-radius: var(--r-md); padding: .3rem; color: var(--text); background: transparent; font: var(--fs-2xs) var(--font-ui); text-align: left; cursor: pointer; }
+.tv-theme-option[aria-pressed="true"] { border-color: var(--accent2); background: var(--accent-soft); }
+.tv-theme-swatch { width: 1.3rem; height: 1.3rem; flex: 0 0 auto; border: 2px solid; border-radius: 50%; }
+.tv-offline .tv-top::after { content: "нет связи с сайтом…"; color: var(--red); font-weight: 600; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tv-dust, .tv-crest, .tv-wait { animation: none; }
+  .tv-log li.tv-new, #tv-root.tv-swap, .tv-turn.pulse, .tv-npc { animation: none; }
+}
+/* узкий экран (предпросмотр на телефоне): колонки друг под другом */
+@media (max-aspect-ratio: 1/1) {
+  .tv-grid, .layout-scene .tv-grid { grid-template-columns: 1fr; grid-template-rows: none; }
+  .layout-scene .tv-center, .layout-scene .tv-feed, .layout-scene .tv-heroes { grid-column: auto; grid-row: auto; }
+  .tv-log { max-height: none; }
+  .tv-grid:not(.has-combat):not(.has-scene) .tv-heroes, .tv-grid:not(.has-combat):not(.has-scene) .tv-center, .tv-grid:not(.has-combat):not(.has-scene) .tv-feed { grid-column: auto; grid-row: auto; }
+}
+
+/* бой на ТВ (аудит, п. 12): место под плашкой «Ход: …» внизу — последняя строка боя не закрыта */
+.tv-grid.has-combat { padding-bottom: 5rem; }
+/* в бою колонка героев узкая: имя, хиты и один ряд состояний; текст не мельче шкалы, сколько бы героев ни было */
+.tv-grid.has-combat .tv-heroes .tv-hero-name { font-size: max(calc(1.2rem * var(--hero-factor, 1)), var(--fs-sm)); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
+.tv-grid.has-combat .tv-heroes .tv-hero-sub { display: none; }
+.tv-grid.has-combat .tv-heroes .tv-hp { font-size: max(calc(1rem * var(--hero-factor, 1)), var(--fs-xs)); }
+.tv-grid.has-combat .tv-heroes .tv-avatar { width: max(calc(3.6rem * var(--hero-factor, 1)), 2rem); height: max(calc(3.6rem * var(--hero-factor, 1)), 2rem); font-size: max(calc(1.7rem * var(--hero-factor, 1)), var(--fs-base)); }
+.tv-grid.has-combat .tv-heroes .tv-hero { padding-block: calc(.3rem * var(--hero-factor, 1)); }
+.tv-grid.has-combat .tv-heroes .tv-hero .tv-down, .tv-grid.has-combat .tv-heroes .tv-chips { margin-top: .1rem; }
+.tv-grid.has-combat .tv-heroes .tv-chips { flex-wrap: nowrap; max-height: none; -webkit-mask-image: linear-gradient(to right, #000 82%, transparent); mask-image: linear-gradient(to right, #000 82%, transparent); }
+.tv-grid.has-combat .tv-heroes .tv-chips > * { flex: none; height: auto; }
+.tv-grid.has-combat .tv-heroes .tv-chips .cond-chip, .tv-grid.has-combat .tv-heroes .tv-chips .conc-chip { font-size: max(calc(.72rem * var(--hero-factor, 1)), var(--fs-2xs)); }
+.tv-grid.has-combat .tv-heroes .status-badge, .tv-grid.has-combat .tv-heroes .tv-hero .tv-down { font-size: max(calc(.85rem * var(--hero-factor, 1)), var(--fs-2xs)); }

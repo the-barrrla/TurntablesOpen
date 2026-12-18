@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "_model3d.html" import mv_assets, stage with context %}
+{% block title %}{{ m.title }} — 3D-галерея{% endblock %}
+{% block head_extra %}{{ mv_assets() }}{% endblock %}
+{% block content %}
+<p class="muted small"><a href="{{ url_for('models3d_gallery') }}">← 3D-галерея</a>{% if nav.total > 1 %} · {{ nav.pos }} из {{ nav.total }}{% endif %}</p>
+
+<div class="m3-show" data-m3-show>
+  {{ stage(m, 'm3-big', lazy=False, controls=True) }}
+  <div class="m3-tools" role="toolbar" aria-label="Сцена">
+    <button type="button" class="m3-tool" data-act="spin" aria-pressed="{{ 'true' if m.spin else 'false' }}" data-tip="Вращение|пауза и продолжить · пробел">{{ '❚❚' if m.spin else '▶' }}</button>
+    <button type="button" class="m3-tool" data-act="reset" data-tip="Вернуть вид">⟲</button>
+    <button type="button" class="m3-tool" data-act="anim" hidden data-tip="Анимация модели">✦ <span>Анимация</span></button>
+    <button type="button" class="m3-tool" data-act="full" data-tip="Во весь экран|F">⛶</button>
+  </div>
+  {% if nav.prev %}<a class="m3-nav m3-prev" href="{{ url_for('models3d_view', mid=nav.prev) }}" aria-label="Предыдущая модель" data-key="ArrowLeft">‹</a>{% endif %}
+  {% if nav.next %}<a class="m3-nav m3-next" href="{{ url_for('models3d_view', mid=nav.next) }}" aria-label="Следующая модель" data-key="ArrowRight">›</a>{% endif %}
+  <p class="m3-hint" aria-hidden="true">Тяните, чтобы повернуть · колесо или щипок приближают</p>
+  <p class="m3-error" hidden>Модель не загрузилась. Проверьте файл: нужен .glb из Blender (glTF Binary).</p>
+</div>
+
+<div class="m3-about">
+  <div>
+    <h1>{{ m.title }}{% if not m.visible %} <span class="status-badge status-left">скрыта от игроков</span>{% endif %}</h1>
+    {% if m.link %}<p class="m3-link">{{ m.link.label }}: {% if m.link.url %}<a href="{{ m.link.url }}">{{ m.link.title }}</a>{% else %}{{ m.link.title }}{% endif %}</p>{% endif %}
+    {% if m.desc_html %}<div class="wiki">{{ m.desc_html }}</div>{% endif %}
+  </div>
+  {% if is_admin %}
+  <div class="actions">
+    <a class="btn btn-small" href="{{ url_for('models3d_edit', mid=m.id) }}">{{ icon('u-edit') }} Изменить</a>
+    <form method="post" action="{{ url_for('models3d_delete', mid=m.id) }}" class="inline" data-sure="Удалить модель «{{ m.title }}»?">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-small btn-danger">Удалить</button></form>
+    <p class="muted small">{{ m.size_h }} · {{ MODEL3D_STAGES.get(m.stage, '') }}</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

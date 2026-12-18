@@ -1,0 +1,80 @@
+/* Сюжетная заставка телевизора: ночные сцены позади экрана перерыва и заставки простоя.
+   Подключается только в templates/tv.html. Цвета сцен — свои переменные у каждой сцены (ниже): сцена — нарисованная картинка,
+   она не перекрашивается темой экрана. Поверх сцен надписи перерыва и простоя получают ночные цвета — иначе в светлой теме
+   тёмный текст лёг бы на тёмное небо. */
+
+.tvs { position: fixed; inset: 0; z-index: 890;   /* под заставкой простоя (900) и экраном перерыва (950) */ overflow: hidden; background: var(--tvs-night);
+  --tvs-night: #01030a; --star: #dfe8ff; --ember: #ff7a3c; --green: #8be86a; --fade: 4s; }
+.tvs[hidden] { display: none; }
+.tvs.out { animation: tv-fade-out .9s ease forwards; }
+
+.tvs-scene { position: absolute; inset: 0; opacity: 0; z-index: 0; background: var(--sky); }
+.tvs-scene.on { opacity: 1; z-index: 2; transition: opacity var(--fade) ease-in-out; }
+.tvs-scene.prev { opacity: 1; z-index: 1; }
+.tvs-cam { position: absolute; inset: 0; transform-origin: var(--ox, 50%) var(--oy, 60%); }
+.tvs-scene.push > .tvs-cam { animation: tvs-push var(--push, 32s) linear forwards; }       /* камера медленно наезжает */
+@keyframes tvs-push { from { transform: scale(1); } to { transform: scale(1.07); } }
+.tvs-scene svg, .tvs-scene canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.tvs-scene canvas { object-fit: cover; }
+
+/* цвета сцен */
+.tvs .s-knight { --sky: linear-gradient(180deg, #040920 0%, #121a55 40%, #2f3ea6 74%, #6272cc 100%);
+  --far: #1b2568; --mid: #0c123c; --sil: #03051a; --ground: #121a4a; --water1: #4a5cc4; --water2: #090e36; --rimc: #a7c1f0; --shim: #dfe8ff; --tvs-hot: #ffb04a; --snow: #e3ecff; --ox: 30%; --oy: 55%; }
+.tvs .s-village { --sky: linear-gradient(180deg, #080d22 0%, #22123c 45%, #4a2a6c 80%, #7d4189 100%);
+  --far: #2c1c4e; --mid: #1c1236; --wall: #1a1330; --sil: #090514; --ground: #0c0919; --road: #3b2d5e; --rimc: #d9c2ff; --tvs-hot: #ffa23c; --tvs-hot2: #ffe08a; --mooncol: #f3ecff; --snow: #e3ecff; --smoke: #b9a9d6; --ox: 62%; --oy: 60%; }
+.tvs .s-ferry { --sky: linear-gradient(180deg, #02070f 0%, #0a1826 45%, #18394a 80%, #2c5a62 100%);
+  --far: #17363f; --mid: #0c222b; --sil: #02080c; --water1: #1f4a56; --water2: #030a10; --rimc: #b9e6d0; --shim: #b9e6d0; --lantern: #7cc0ff; --lantern2: #e8f6ff; --mooncol: #cfe9dc; --mist: #9fc9c0; --snow: #e3ecff; --ox: 66%; --oy: 58%; }
+/* зимний вариант: ультрамарин и снег */
+.tvs.winter .s-knight { --sky: linear-gradient(180deg, #080c3e 0%, #232a8a 42%, #4a55c0 76%, #94a6e0 100%); --far: #5560b8; --mid: #2a3186; --ground: #8fa0d2; --water1: #7d8fdc; --water2: #272e86; }
+.tvs.winter .s-village { --sky: linear-gradient(180deg, #0a0c3c 0%, #2a2684 45%, #42368b 78%, #7a86d6 100%); --far: #5a62b8; --mid: #353a96; --wall: #1c1a52; --ground: #8fa0d2; --road: #c3d2f6; --smoke: #dfe8ff; }
+.tvs.winter .s-ferry { --sky: linear-gradient(180deg, #050a2c 0%, #18206a 45%, #33409c 80%, #6a7ac8 100%); --far: #3b4aa6; --mid: #232c7a; --water1: #4c5cb8; --water2: #0a0f3a; --mist: #c3d2f6; --shim: #e3ecff; }
+
+.tvs .f-far { fill: var(--far); } .tvs .f-mid { fill: var(--mid); } .tvs .f-sil { fill: var(--sil); } .tvs .f-ground { fill: var(--ground); } .tvs .f-wall { fill: var(--wall); } .tvs .f-road { fill: var(--road); }
+.tvs .rim { fill: none; stroke: var(--rimc); stroke-linecap: round; stroke-linejoin: round; }
+.tvs .s-sil { fill: none; stroke: var(--sil); stroke-linecap: round; stroke-linejoin: round; }
+.tvs .snowline { fill: none; stroke: var(--snow); stroke-linecap: round; stroke-linejoin: round; }
+.tvs .f-snow { fill: var(--snow); }
+.tvs .winter-only { display: none; } .tvs.winter .winter-only { display: inline; } .tvs.winter .summer-only { display: none; }
+.tvs .win { fill: var(--tvs-hot); animation: tvs-flick 5s ease-in-out infinite; }
+.tvs .win.b { animation-duration: 7s; animation-delay: -2s; } .tvs .win.c { animation-duration: 3.6s; animation-delay: -1s; }
+.tvs .wins { filter: drop-shadow(0 0 7px var(--tvs-hot)); }
+@keyframes tvs-flick { 0%, 100% { opacity: 1; } 42% { opacity: .78; } 50% { opacity: .55; } 58% { opacity: .9; } }
+.tvs .shim rect { fill: var(--shim); animation: tvs-shim 4s ease-in-out infinite; }
+@keyframes tvs-shim { 0%, 100% { opacity: .08; } 50% { opacity: .5; } }
+.tvs .halo { animation: tvs-pulse 4.5s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes tvs-pulse { 0%, 100% { opacity: .75; transform: scale(.94); } 50% { opacity: 1; transform: scale(1.06); } }
+.tvs .refl { animation: tvs-wob 3.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes tvs-wob { 0%, 100% { transform: scaleX(.7); opacity: .3; } 50% { transform: scaleX(1.5); opacity: .5; } }
+.tvs .bob { animation: tvs-bob 7s ease-in-out infinite; }
+@keyframes tvs-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(5px); } }
+.tvs .garland circle { animation: tvs-flick 2.4s ease-in-out infinite; }
+.tvs .garland circle:nth-child(3n) { fill: var(--ember); animation-delay: -.8s; } .tvs .garland circle:nth-child(3n+1) { fill: var(--tvs-hot2); } .tvs .garland circle:nth-child(3n+2) { fill: var(--green); animation-delay: -1.6s; }
+
+/* затемнение под надписями: перерыв — вокруг отсчёта и внизу под портретами, простой — только внизу */
+.tvs-veil { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.tvs.for-brk .tvs-veil { background: radial-gradient(58% 46% at 50% 36%, color-mix(in srgb, var(--tvs-night) 72%, transparent), transparent 100%), linear-gradient(0deg, color-mix(in srgb, var(--tvs-night) 60%, transparent), transparent 30%); }
+.tvs.for-idle .tvs-veil { background: linear-gradient(0deg, color-mix(in srgb, var(--tvs-night) 80%, transparent), transparent 36%); }
+
+/* ---------- экран перерыва и заставка простоя поверх сцен ---------- */
+/* ночные цвета надписей — одни в любой теме экрана: сцена всегда тёмная */
+.tvs-on :is(.brk-tv, .tv-idle) { --bg: #070b1a; --bg2: #0d1226; --panel: #151936; --border: #353b70; --text: #e8eeff; --muted: #a2aed6; --accent: #ffb04a; --accent2: #ffd58a;
+  background: transparent; color: var(--text); color-scheme: dark; text-shadow: 0 .1em .5em #01030a, 0 0 .15em #01030a; }
+.tvs-on .brk-fire, .tvs-on .tv-dust { display: none; }
+.tvs-on .brk-tv-title, .tvs-on .tv-idle-title { color: var(--accent2); }
+.tvs-on .brk-tv-left { color: var(--text); }
+.tvs-on .brk-tv.soon .brk-tv-left { color: var(--accent2); }
+.tvs-on .brk-ring { bottom: 6vh; }
+/* перерыв поверх простоя: у перерыва теперь прозрачный фон, поэтому знак простоя под ним прячем */
+.tvs-brk .tv-idle { visibility: hidden; }
+/* простой: знак и название — внизу, сцена остаётся открытой */
+.tvs-on .tv-idle { place-items: end center; padding-bottom: 6vh; }
+.tvs-on .tv-idle .tv-crest.big { width: 6rem; height: 6rem; animation: none; }
+.tvs-on .tv-idle-title { margin-top: .6rem; opacity: .95; }
+
+/* «меньше движения»: одна неподвижная сцена, ничего не мерцает и не плывёт */
+.tvs.rm .tvs-scene, .tvs.rm .tvs-scene.on { transition: none; } .tvs.rm .tvs-scene.push > .tvs-cam { animation: none; } .tvs.rm.out { animation: none; }
+.tvs.rm :is(.win, .shim rect, .halo, .refl, .bob, .garland circle) { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .tvs-scene, .tvs-scene.on { transition: none; } .tvs-scene.push > .tvs-cam { animation: none; } .tvs.out { animation: none; }
+  .tvs :is(.win, .shim rect, .halo, .refl, .bob, .garland circle) { animation: none; }
+}

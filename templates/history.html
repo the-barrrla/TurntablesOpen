@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}История: {{ art.title }}{% endblock %}
+{% block content %}
+<h1>История: <a href="{{ art.title|articleurl }}">{{ art.title }}</a></h1>
+<div class="table-wrap">
+{% if revs %}
+<table class="table">
+  <tr><th>Когда</th><th>Описание</th><th>Размер</th><th></th></tr>
+  {% for r in revs %}
+  <tr>
+    <td>{{ when(r.edited_at) }}</td>
+    <td>{{ r.comment }}{% if r.title != art.title %} <span class="muted small">(называлась «{{ r.title }}»)</span>{% endif %}</td>
+    <td class="muted">{{ r.size }} симв.</td>
+    <td><a href="{{ url_for('revision', rev_id=r.id) }}">{{ 'текущая' if loop.first else 'открыть' }}</a></td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}
+{% import "_scenes.html" as sc %}
+<div class="empty2">
+  {{ sc.quill() }}
+  <h2 class="e2-title">Изменений пока нет</h2>
+  <p>Перо ждёт в чернильнице. Когда статью отредактируют, здесь появится версия. Любую версию можно открыть и вернуть.</p>
+</div>
+{% endif %}
+</div>
+{% endblock %}

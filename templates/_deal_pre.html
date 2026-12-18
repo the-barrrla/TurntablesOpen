@@ -1,0 +1,4 @@
+{# До первой отрисовки: плитки и карточки показываются полупрозрачным «скелетом», пока не начнётся раздача (static/motion.js).
+   Без скрипта или при «меньше движения» — сразу как есть; страховка — через 3 секунды скелет снимается сам. #}
+<script>(function () { try { if (matchMedia('(prefers-reduced-motion: reduce)').matches) return; var r = document.documentElement; r.classList.add('mo-pre');
+  setTimeout(function () { r.classList.remove('mo-pre'); }, 3000); } catch (e) {} })();</script>

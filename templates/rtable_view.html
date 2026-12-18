@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{# Таблица случайностей: вписать выпавшее, показать всем или себе, действие строки (turntables/random_tables.py → rtable_view).
+   Бросок и действия — static/rtables.js (тот же блок, что в окне «Бросок по таблице»); ниже — строки и для чтения без скриптов. #}
+{% block title %}{{ t.name }} · таблица{% endblock %}
+{% block live_cid %}{{ c.id }}{% endblock %}
+{% block content %}
+<p class="small"><a href="{{ url_for('rtables', cid=c.id) }}">← Все таблицы</a></p>
+<div class="rt-head">
+  <h1>{{ t.name }} <span class="rt-die">к{{ t.die }}</span></h1>
+  <div class="rt-tools">
+    {% if not t.builtin %}<a class="btn btn-small btn-ghost" href="{{ url_for('rtable_edit', cid=c.id, tid=t.id) }}">{{ icon('u-edit') }} Изменить</a>{% endif %}
+    <form method="post" action="{{ url_for('rtable_copy', cid=c.id, tkey=t.key) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-small btn-ghost">⧉ {{ 'Скопировать и изменить' if t.builtin else 'Копия' }}</button></form>
+    {% if not t.builtin %}<form method="post" action="{{ url_for('rtable_delete', cid=c.id, tid=t.id) }}" data-sure="Удалить таблицу «{{ t.name }}»?">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-small btn-danger-ghost">{{ icon('u-trash') }} Удалить</button></form>{% endif %}
+  </div>
+</div>
+{% if t.note %}<p class="muted rt-note">{{ t.note }}</p>{% endif %}
+{% for p in problems %}<p class="flash flash-info">{{ p }}</p>{% endfor %}
+
+<div class="rt-widget card" data-table='{{ data|tojson }}' data-ctx='{{ ctx|tojson }}'>
+  <table class="rt-rows">
+    <thead><tr><th scope="col">к{{ t.die }}</th><th scope="col">Результат</th></tr></thead>
+    <tbody>{% for r in data.rows %}<tr><td class="rt-n">{{ r.label }}</td><td>{{ r.text }}{% if r.act_text %} <small class="muted">· {{ r.act_text }}</small>{% endif %}</td></tr>{% endfor %}</tbody>
+  </table>
+</div>
+
+{% if recent %}
+<section class="card rt-recent">
+  <h2>Недавно по этой таблице</h2>
+  <ul class="rt-history">{% for r in recent %}<li><b>{{ r.roll }}</b> — {{ r.text }} <span class="muted small">· {{ 'всем' if r.shown else 'только мне' }} · {{ r.created_at[5:16] }}</span></li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,515 @@
+"""Инвентарь: типы предметов, справочник снаряжения SRD, атаки оружием и КД по снаряжению.
+
+Броски делаются за столом — здесь только показываются бонусы и кости, чтобы было что бросать.
+"""
+import json
+import os
+
+from turntables import dnd_data as D
+
+_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "static", "equipment.json")
+with open(_PATH, encoding="utf-8") as _f:
+    EQUIPMENT = json.load(_f)
+WEAPONS = {w["id"]: w for w in EQUIPMENT["weapons"]}
+ARMOR = {a["id"]: a for a in EQUIPMENT["armor"]}
+GEAR = {g["id"]: g for g in EQUIPMENT["gear"]}
+
+KINDS = [
+    ("weapon", "Оружие"), ("armor", "Доспех"), ("shield", "Щит"), ("consumable", "Расходник"),
+    ("ammo", "Боеприпасы"), ("magic", "Магический предмет"), ("tool", "Инструменты"),
+    ("gear", "Снаряжение"), ("treasure", "Ценности"), ("other", "Другое"),
+]
+KIND_NAMES = dict(KINDS)
+DAMAGE_TYPES = ["рубящий", "колющий", "дробящий", "огонь", "холод", "электричество", "звук", "кислота", "яд",
+                "некротический", "излучение", "силовое поле", "психический"]
+PROPS = [("light", "лёгкое"), ("finesse", "фехтовальное"), ("thrown", "метательное"), ("two_handed", "двуручное"),
+         ("versatile", "универсальное"), ("reach", "досягаемость"), ("heavy", "тяжёлое"), ("loading", "перезарядка"),
+         ("ammunition", "боеприпасы"), ("special", "особое")]
+PROP_NAMES = dict(PROPS)
+ACTIONS = [("action", "действие"), ("bonus", "бонусное действие"), ("reaction", "реакция"), ("free", "без действия")]
+ACTION_NAMES = dict(ACTIONS)
+ABILITY_CHOICES = [("auto", "авто"), ("str", "СИЛ"), ("dex", "ЛОВ"), ("int", "ИНТ"), ("wis", "МДР"), ("cha", "ХАР")]
+
+# Владение оружием: класс (простое, воинское, отдельные виды) и раса
+CLASS_WEAPONS = {
+    "barbarian": (True, True, []), "fighter": (True, True, []), "paladin": (True, True, []), "ranger": (True, True, []),
+    "bard": (True, False, ["crossbow-hand", "longsword", "rapier", "shortsword"]),
+    "rogue": (True, False, ["crossbow-hand", "longsword", "rapier", "shortsword"]),
+    "cleric": (True, False, []), "warlock": (True, False, []), "artificer": (True, False, []),
+    "druid": (False, False, ["club", "dagger", "dart", "javelin", "mace", "quarterstaff", "scimitar", "sickle", "sling", "spear"]),
+    "monk": (True, False, ["shortsword"]),
+    "sorcerer": (False, False, ["dagger", "dart", "sling", "quarterstaff", "crossbow-light"]),
+    "wizard": (False, False, ["dagger", "dart", "sling", "quarterstaff", "crossbow-light"]),
+}
+MONK_DIE = lambda lvl: 4 if lvl < 5 else 6 if lvl < 11 else 8 if lvl < 17 else 10   # noqa: E731
+RACE_WEAPONS = {"dwarf": ["battleaxe", "handaxe", "light-hammer", "warhammer"],
+                "high": ["longsword", "shortsword", "shortbow", "longbow"],
+                "wood": ["longsword", "shortsword", "shortbow", "longbow"],
+                "drow": ["rapier", "shortsword", "crossbow-hand"]}
+
+
+def _int(v, default=0, lo=-99, hi=9999):
+    try:
+        return max(lo, min(hi, int(str(v).strip())))
+    except (TypeError, ValueError):
+        return default
+
+
+def _float(v, default=0.0):
+    try:
+        return max(0.0, min(9999.0, float(str(v).replace(",", ".").strip())))
+    except (TypeError, ValueError):
+        return default
+
+
+def proficient_with(srd_id, calc):
+    """Владеет ли персонаж оружием из справочника (по классу, подклассу, выбранным вариантам и расе)."""
+    w = WEAPONS.get(srd_id)
+    if not w:
+        return False
+    owned = (calc.get("proficiencies") or {}).get("owned", {})
+    if 'weapon:' + srd_id in owned or 'weapon:' + w['category'] in owned:
+        return True
+    if not calc.get("cls"):
+        return False
+    simple, martial, ids = CLASS_WEAPONS.get(calc["cls"]["id"], (False, False, []))
+    fx = calc.get("fx") or {}
+    if fx.get("martial"):
+        martial = True
+    race_ids = RACE_WEAPONS.get((calc.get("race") or {}).get("id"), []) + RACE_WEAPONS.get((calc.get("subrace") or {}).get("id"), [])
+    return (w["category"] == "simple" and simple) or (w["category"] == "martial" and martial) or \
+        srd_id in ids + race_ids + fx.get("weapons", [])
+
+
+def monk_weapon(d, calc):
+    """Оружие монаха: короткий меч, простое рукопашное без «двуручного» и «тяжёлого», оружие кэнсэя."""
+    if (calc.get("cls") or {}).get("id") != "monk":
+        return False
+    srd = d.get("srd")
+    if srd and srd in (calc.get("fx") or {}).get("kensei", []):
+        return True
+    w = WEAPONS.get(srd)
+    props = d.get("props", [])
+    if srd == "shortsword":
+        return True
+    return bool(w and w["category"] == "simple" and not d.get("ranged") and "two_handed" not in props and "heavy" not in props)
+
+
+def _die_size(dice):
+    try:
+        return int(str(dice).split("к")[1].split("+")[0])
+    except (IndexError, ValueError):
+        return 0
+
+
+EXTRA_COND = {
+    "weapon": lambda d, ab: True, "any": lambda d, ab: True,
+    "melee": lambda d, ab: not d.get("ranged"),
+    "ranged": lambda d, ab: bool(d.get("ranged")),
+    "str_melee": lambda d, ab: not d.get("ranged") and ab == "str",
+    "finesse_ranged": lambda d, ab: bool(d.get("ranged")) or "finesse" in d.get("props", []),
+    "pact": lambda d, ab: not d.get("ranged"),
+    "unarmed": lambda d, ab: False,
+    "crossbow": lambda d, ab: (d.get("srd") or "").startswith("crossbow"),
+    "heavy": lambda d, ab: not d.get("ranged") and "heavy" in d.get("props", []),
+    "polearm": lambda d, ab: d.get("srd") in ("glaive", "halberd", "quarterstaff", "spear"),
+}
+
+
+def clean_item(form, existing=None):
+    """Данные предмета из формы. Возвращает (name, kind, qty, weight, data)."""
+    data = dict(existing or {})
+    name = " ".join((form.get("name") or "").split())[:80]
+    kind = form.get("kind") if form.get("kind") in KIND_NAMES else "other"
+    qty = _int(form.get("qty"), 1, 0, 9999)
+    weight = _float(form.get("weight"))
+    txt = lambda k, n=40: " ".join((form.get(k) or "").split())[:n]  # noqa: E731
+    data.update({
+        "srd": txt("srd", 40),
+        "damage": txt("damage", 20), "dtype": txt("dtype", 20), "versatile": txt("versatile", 20),
+        "props": [p for p in form.getlist("props") if p in PROP_NAMES],
+        "range": txt("range", 20), "ranged": bool(form.get("ranged")),
+        "ability": form.get("ability") if form.get("ability") in dict(ABILITY_CHOICES) else "auto",
+        "proficient": bool(form.get("proficient")),
+        "ac": _int(form.get("ac"), 0, 0, 30), "armor_cat": form.get("armor_cat") if form.get("armor_cat") in ("light", "medium", "heavy") else "",
+        "dex_max": _int(form.get("dex_max"), -1, -1, 10), "str_min": _int(form.get("str_min"), 0, 0, 30),
+        "stealth_dis": bool(form.get("stealth_dis")),
+        "magic": bool(form.get("magic")), "magic_bonus": _int(form.get("magic_bonus"), 0, 0, 5),
+        "attack_bonus": _int(form.get("attack_bonus"), 0, -10, 20), "damage_bonus": _int(form.get("damage_bonus"), 0, -10, 50),
+        "extra_damage": txt("extra_damage", 40), "ac_bonus": _int(form.get("ac_bonus"), 0, 0, 10),
+        "save_bonus": _int(form.get("save_bonus"), 0, 0, 5),
+        "ac_infusion": form.get("ac_infusion") if form.get("ac_infusion") in ("enhanced_defense", "repulsion_shield") else "",
+        "ac_condition": form.get("ac_condition") if form.get("ac_condition") in ("always", "unarmored", "unarmored-no-shield", "armor") else data.get("ac_condition", "always"),
+        "attunement": bool(form.get("attunement")), "effect": txt("effect", 120),
+        "action": form.get("use_action") if form.get("use_action") in ACTION_NAMES else data.get("action", "action"),
+        "notes": (form.get("notes") or "")[:1000],
+    })
+    data.setdefault("equipped", False)
+    data.setdefault("attuned", False)
+    if not data["attunement"]:
+        data["attuned"] = False
+    if "charges_max" in form:            # заряды: поля есть в окне предмета
+        from turntables.items_plus import clean_charges
+        clean_charges(form, data)
+    return name, kind, qty, weight, data
+
+
+def attune_text(d):
+    """Настройка предмета справочника: «требует настройки» / «… заклинателем»; "" — не требует."""
+    a = d.get("attune")
+    return "" if not a else "требует настройки" + (f" {a}" if isinstance(a, str) else "")
+
+
+def catalog_form(name):
+    """Поля формы предмета из справочника по точному названию (как при выборе в окне «+ Предмет») или None."""
+    name = " ".join((name or "").split()).casefold()
+    for kind, src in (("weapon", WEAPONS), ("armor", ARMOR), ("gear", GEAR)):
+        d = next((x for x in src.values() if x["name"].casefold() == name), None)
+        if not d:
+            continue
+        k = "shield" if kind == "armor" and d.get("category") == "shield" else d.get("kind", kind) if kind == "gear" else kind
+        out = {"name": d["name"], "kind": k, "weight": str(d.get("weight") or 0), "srd": d["id"], "qty": "20" if k == "ammo" else "1"}
+        if k == "weapon":
+            out.update(damage=d["damage"], dtype=d["dtype"], versatile=d.get("versatile", ""), range=d.get("range", ""),
+                       props=d.get("props", []), ranged="1" if d.get("ranged") else "")
+        elif k == "armor":
+            out.update(ac=str(d["ac"]), armor_cat=d["category"], str_min=str(d.get("str_min") or 0),
+                       stealth_dis="1" if d.get("stealth_dis") else "")
+        elif k == "shield":
+            out.update(ac=str(d["ac"]))
+        if d.get("effect"):
+            out.update(effect=d["effect"], use_action=d.get("action", "action"), magic="1" if d.get("magic") else "")
+        if d.get("attune"):
+            out.update(attunement="1")
+        if d.get("charges"):       # палочки: заряды, сколько возвращается на рассвете, риск на последнем заряде
+            out.update(charges_max=str(d["charges"]), charges=str(d["charges"]), recharge=d.get("recharge", ""),
+                       recharge_when="dawn", charge_risk="1" if d.get("charge_risk") else "")
+        if d.get("desc") and len(d["desc"]) <= 1000:   # состав набора, описание; длинное (посох магов) — в справочнике
+            out.update(notes=d["desc"])
+        return out
+    return None
+
+
+def save_bonuses(items):
+    """Прибавки к спасброскам от надетых предметов: [(название, +N)]. Предмет с настройкой работает, только пока на
+    него настроены; одинаковые предметы не складываются (берётся больший), разные — складываются."""
+    best = {}
+    for i in items:
+        d = i["data"]
+        if i.get("qty", 1) > 0 and d.get("save_bonus") and d.get("equipped") and (not d.get("attunement") or d.get("attuned")):
+            ident = d.get("srd") or i["name"].strip().casefold()
+            if d["save_bonus"] > best.get(ident, ("", 0))[1]:
+                best[ident] = (i["name"], d["save_bonus"])
+    return list(best.values())
+
+
+def attunement_limit(calc):
+    if (calc.get("cls") or {}).get("id") == "artificer":
+        lvl = calc["level"]
+        return 3 if lvl < 10 else 4 if lvl < 14 else 5 if lvl < 18 else 6
+    return 3
+
+
+SHORT = {"str": "СИЛ", "dex": "ЛОВ", "int": "ИНТ", "wis": "МДР", "cha": "ХАР", "con": "ТЕЛ"}
+
+
+def weapon_attack(item, calc, other_weapons=0):
+    """Бонус попадания и урон оружия — то, что нужно бросать. other_weapons — сколько ещё оружия в руках
+    (экипировано): для стиля «Дуэлянт». Учитываются боевые стили, боевые искусства монаха, умения подклассов."""
+    d = item["data"]
+    proficient = bool(d.get("proficient") or proficient_with(d.get("srd"), calc))
+    mods = {a["id"]: D.mod(a["score"]) for a in calc["abilities"]}
+    prof = calc.get("prof_n", 2)
+    props = d.get("props", [])
+    fx = calc.get("fx") or {}
+    atk = fx.get("atk") or {}
+    lvl = calc.get("level", 1)
+    is_monk = monk_weapon(d, calc)
+    ab = d.get("ability", "auto")
+    why = ""
+    if ab == "auto":
+        if d.get("ranged"):
+            ab, why = "dex", "дальнобойное"
+        elif "finesse" in props or is_monk:
+            ab = "dex" if mods["dex"] > mods["str"] else "str"
+            why = "оружие монаха, берётся лучшая" if is_monk and "finesse" not in props else "фехтовальное, берётся лучшая"
+        else:
+            ab, why = "str", "рукопашное"
+        for alt, cond in atk.get("alt", []):
+            if cond == "magic" and d.get("magic") and mods[alt] > mods[ab]:
+                ab, why = alt, "магическое оружие, Боевая готовность"
+    magic = d.get("magic_bonus", 0) if d.get("magic") else 0
+    hit_extra, dmg_extra, notes = [], [], []
+    if d.get("ranged"):
+        hit_extra += [(f"Боевой стиль «{label}»", v) for label, v in atk.get("ranged_hit", [])]
+    two_handed = "two_handed" in props
+    if not d.get("ranged") and not two_handed and not other_weapons:
+        dmg_extra += [(f"Боевой стиль «{label}» (оружие в одной руке)", v) for label, v in atk.get("duel_dmg", [])]
+    elif not d.get("ranged") and not two_handed and atk.get("duel_dmg"):
+        notes.append("Дуэлянт: +2 к урону, только если в руках нет другого оружия")
+    base_die = d.get("damage") or "—"
+    die = base_die
+    if is_monk:
+        md = MONK_DIE(lvl)
+        if _die_size(base_die) < md:
+            die = f"1к{md}"
+    to_hit = mods[ab] + (prof if proficient else 0) + magic + d.get("attack_bonus", 0) + sum(v for _, v in hit_extra)
+    dmg_mod = mods[ab] + magic + d.get("damage_bonus", 0) + sum(v for _, v in dmg_extra)
+    tail = (D.fmt_mod(dmg_mod) if dmg_mod else "")
+    damage = die + tail
+    vers_mod = dmg_mod - sum(v for _, v in dmg_extra)   # двумя руками «Дуэлянт» не действует
+    vers = (d.get("versatile") + (D.fmt_mod(vers_mod) if vers_mod else "")) if d.get("versatile") else ""
+    if d.get("ability", "auto") == "auto":
+        hit_how = [[f"Модификатор {SHORT[ab]} ({why})", D.fmt_mod(mods[ab])]]
+    else:
+        hit_how = [[f"Модификатор {SHORT[ab]} (выбран вручную)", D.fmt_mod(mods[ab])]]
+    hit_how.append(["Бонус мастерства (владеете)", D.fmt_mod(prof)] if proficient else ["Бонус мастерства (нет владения)", "+0"])
+    if magic:
+        hit_how.append(["Магический бонус", D.fmt_mod(magic)])
+    if d.get("attack_bonus"):
+        hit_how.append(["Свой бонус к попаданию", D.fmt_mod(d["attack_bonus"])])
+    hit_how += [[label, D.fmt_mod(v)] for label, v in hit_extra]
+    if atk.get("crit", 20) < 20:
+        hit_how.append(["Критическое попадание", f"{atk['crit']}–20"])
+    dmg_how = [["Кость оружия", base_die]]
+    if die != base_die:
+        dmg_how.append(["Боевые искусства: кость монаха больше", die])
+    dmg_how.append([f"Модификатор {SHORT[ab]}", D.fmt_mod(mods[ab])])
+    if magic:
+        dmg_how.append(["Магический бонус", D.fmt_mod(magic)])
+    if d.get("damage_bonus"):
+        dmg_how.append(["Свой бонус к урону", D.fmt_mod(d["damage_bonus"])])
+    dmg_how += [[label, D.fmt_mod(v)] for label, v in dmg_extra]
+    if d.get("extra_damage"):
+        dmg_how.append(["Дополнительно", d["extra_damage"]])
+    # подсказки, которые зависят от ситуации — в сумму не входят
+    if "thrown" in props and atk.get("thrown_dmg"):
+        notes.append("Если метнуть: +2 к урону (Сражение метательным оружием)")
+    if atk.get("gwf") and not d.get("ranged") and (two_handed or "versatile" in props):
+        notes.append("Двумя руками: 1 и 2 на костях урона можно перебросить (Сражение большим оружием)")
+    if atk.get("twf") and not d.get("ranged") and "light" in props:
+        notes.append("Вторая атака лёгким оружием тоже с модификатором (Сражение двумя оружиями)")
+    if (calc.get("cls") or {}).get("id") == "rogue" and (d.get("ranged") or "finesse" in props):
+        notes.append(f"Скрытая атака: раз в ход +{(lvl + 1) // 2}к6 при преимуществе или союзнике рядом с целью")
+    for cond, text in atk.get("extra", []):
+        if cond == "kensei_ranged":
+            if d.get("ranged") and d.get("srd") in fx.get("kensei", []):
+                notes.append(text)
+        elif EXTRA_COND.get(cond, EXTRA_COND["weapon"])(d, ab):
+            notes.append(text)
+    for alt, cond in atk.get("alt", []):
+        if cond == "hex":
+            notes.append("Проклятый воитель: для оружия, связанного с проклятием, можно атаковать с ХАР. Выберите ХАР в предмете")
+    return {"id": item["id"], "name": item["name"], "to_hit": D.fmt_mod(to_hit), "damage": damage, "versatile": vers,
+            "hit_how": hit_how, "dmg_how": dmg_how, "notes": notes,
+            "dtype": d.get("dtype", ""), "extra": d.get("extra_damage", ""), "range": d.get("range", ""),
+            "props": ", ".join(PROP_NAMES[p] for p in props if p in PROP_NAMES), "ability": ab,
+            "proficient": proficient, "magic": d.get("magic"), "equipped": d.get("equipped"), "srd": d.get("srd") or "",
+            "ranged": bool(d.get("ranged"))}
+
+
+def special_attacks(calc):
+    """Атаки без предмета: безоружный удар (монах, «Сражение голыми руками») и особые атаки умений
+    (психические клинки, природное оружие зверя, громовые перчатки…)."""
+    fx = calc.get("fx") or {}
+    atk = fx.get("atk") or {}
+    mods = {a["id"]: D.mod(a["score"]) for a in calc["abilities"]}
+    prof = calc.get("prof_n", 2)
+    lvl = calc.get("level", 1)
+    is_monk = (calc.get("cls") or {}).get("id") == "monk"
+    out = []
+    defs = list(fx.get("attacks", []))
+    if is_monk or atk.get("unarmed") or atk.get("brawler"):
+        size = max(MONK_DIE(lvl) if is_monk else 0, 6 if atk.get("unarmed") else 0, 4 if atk.get("brawler") else 0)
+        note = "Сражение голыми руками: 1к8, если руки свободны; 1к4 схваченному в начале хода" if atk.get("unarmed") and not is_monk else \
+            "после атаки бонусным действием можно нанести ещё один безоружный удар (Боевые искусства)" if is_monk else \
+            "Драчун: после попадания бонусным действием можно схватить цель"
+        defs.insert(0, {"name": "Безоружный удар", "damage": f"1к{size}", "dtype": "дробящий",
+                        "ability": "finesse" if is_monk else "str", "note": note})
+    for i, a in enumerate(defs):
+        ab = a.get("ability", "str")
+        if ab == "finesse":
+            ab = "dex" if mods["dex"] > mods["str"] else "str"
+        damage = a["damage"]
+        if damage == "ma":
+            damage = f"1к{MONK_DIE(lvl)}"
+        dmg_mod = mods[ab]
+        to_hit = mods[ab] + prof
+        notes = [a["note"]] if a.get("note") else []
+        if a["name"] == "Безоружный удар":
+            notes += [text for cond, text in atk.get("extra", []) if cond in ("unarmed", "weapon", "melee", "any")]
+        out.append({"id": f"x{i}", "name": a["name"], "to_hit": D.fmt_mod(to_hit),
+                    "damage": damage + (D.fmt_mod(dmg_mod) if dmg_mod else ""), "versatile": "",
+                    "hit_how": [[f"Модификатор {SHORT[ab]}", D.fmt_mod(mods[ab])], ["Бонус мастерства", D.fmt_mod(prof)]],
+                    "dmg_how": [["Кость", damage], [f"Модификатор {SHORT[ab]}", D.fmt_mod(mods[ab])]],
+                    "notes": notes, "dtype": a.get("dtype", ""), "extra": "", "range": a.get("range", ""),
+                    "props": "", "ability": ab, "proficient": True, "magic": False, "equipped": True, "special": True,
+                    "srd": "unarmed" if a["name"] == "Безоружный удар" else ""})
+    breath = (calc.get("subrace") or {}).get("breath")
+    if breath and (calc.get("race") or {}).get("id") == "dragonborn":
+        dtype, area, save = breath
+        con = mods["con"]
+        dc = 8 + con + prof
+        dice = 2 if lvl < 6 else 3 if lvl < 11 else 4 if lvl < 16 else 5
+        out.append({"id": "breath", "name": "Оружие дыхания", "to_hit": f"Сл {dc} {SHORT[save]}",
+                    "damage": f"{dice}к6", "versatile": "",
+                    "hit_how": [["База", "8"], ["Модификатор ТЕЛ", D.fmt_mod(con)], ["Бонус мастерства", D.fmt_mod(prof)],
+                                ["Спасбросок цели", SHORT[save]]],
+                    "dmg_how": [["Кость по уровню (2к6, 3к6 с 6, 4к6 с 11, 5к6 с 16)", f"{dice}к6"]],
+                    "notes": [f"{area}; при успешном спасброске половина урона; снова можно после короткого или долгого отдыха"],
+                    "dtype": dtype, "extra": "", "range": "", "props": "", "ability": "con", "proficient": True,
+                    "magic": False, "equipped": True, "special": True, "srd": "breath"})
+    return out
+
+
+SPEED_IF = {"no_armor_shield": "в доспехе или со щитом", "no_heavy": "в тяжёлом доспехе"}
+
+
+def apply_speed(calc, items):
+    """Скорость по надетому снаряжению (R27): бонусы «без доспехов» монаха и «Быстрое передвижение» варвара
+    пропадают в доспехе. Меняет calc["speed"]; что не действует — в calc["speed_lost"] [(умение, фт., почему)]."""
+    eq = [i for i in items if i.get("qty", 1) > 0 and i["data"].get("equipped")]
+    armor = next((i for i in eq if i["kind"] == "armor" and i["data"].get("ac")), None)
+    shield = any(i["kind"] == "shield" for i in eq)
+    heavy = bool(armor and armor["data"].get("armor_cat") == "heavy")
+    lost = [(label, v, SPEED_IF[cond]) for label, v, cond in (calc.get("fx") or {}).get("speed_if", [])
+            if v and (cond == "no_armor_shield" and (armor or shield) or cond == "no_heavy" and heavy)]
+    if calc.get("speed") and lost:
+        calc["speed"] -= sum(v for _, v, _w in lost)
+    calc["speed_lost"] = lost
+    return calc
+
+
+def armor_class(items, calc, state=None):
+    """КД по надетому снаряжению (подсказка; на листе можно указать своё значение)."""
+    from turntables import ac_effects
+    state = state or {}
+    mods = {a["id"]: D.mod(a["score"]) for a in calc["abilities"]}
+    eq = [i for i in items if i.get("qty", 1) > 0 and i["data"].get("equipped") and (not i["data"].get("attunement") or i["data"].get("attuned"))]
+    armor = next((i for i in eq if i["kind"] == "armor" and i["data"].get("ac")), None)
+    shield = next((i for i in eq if i["kind"] == "shield"), None)
+    if (calc.get('race') or {}).get('id') in ('tortle','manikin'):
+        armor = None  # These races receive no AC benefit from worn armor.
+    weapons = [i for i in eq if i['kind']=='weapon']
+    effects = [e for e in ac_effects.clean(state.get('ac_effects',[])) if ac_effects.applies(e['key'],calc,armor,shield,weapons,state)]
+    cls = (calc.get("cls") or {}).get("id")
+    feats = set(calc.get("feat_ids", []))
+    fx = calc.get("fx") or {}
+    parts = []
+    if armor:
+        d = armor["data"]
+        cat = d.get("armor_cat") or "light"
+        dex = mods["dex"]
+        if cat == "medium":
+            dex = min(dex, 3 if "medium_armor_master" in feats else 2)
+        elif cat == "heavy":
+            dex = 0
+        if d.get("dex_max", -1) >= 0:
+            dex = min(dex, d["dex_max"])
+        ac = d["ac"] + dex + (d.get("magic_bonus", 0) if d.get("magic") else 0)
+        parts.append(f"{armor['name']} {d['ac']}" + (f" + ЛОВ {dex}" if dex else ""))
+        for label, v in fx.get("ac_armor", []):
+            ac += v
+            parts.append(f"{label} +{v}")
+        if cat == "heavy":
+            for label, v in fx.get("ac_heavy", []):
+                ac += v
+                parts.append(f"{label} +{v}")
+    else:
+        # без доспеха: лучший из вариантов (обычный, защита без доспехов, драконья чешуя, «Доспехи мага» от воззвания…)
+        options = [(10 + mods["dex"], [f"10 + ЛОВ {mods['dex']}"])]
+        if cls == "barbarian":
+            options.append((10 + mods["dex"] + mods["con"], [f"10 + ЛОВ {mods['dex']}", f"ТЕЛ {mods['con']} (защита без доспехов)"]))
+        if cls == "monk" and not shield:
+            options.append((10 + mods["dex"] + mods["wis"], [f"10 + ЛОВ {mods['dex']}", f"МДР {mods['wis']} (защита без доспехов)"]))
+        # природный доспех расы: [база, [характеристики], можно ли щит, подпись]
+        race_ac = [x for src in (calc.get("race"), calc.get("subrace")) for x in (src or {}).get("ac_unarmored", [])]
+        for base, abs_, shield_ok, *label in fx.get("ac_unarmored", []) + race_ac:
+            if shield and not shield_ok:
+                continue
+            options.append((base + sum(mods[a] for a in abs_),
+                            [" + ".join([str(base)] + [f"{dict(dex='ЛОВ', con='ТЕЛ', wis='МДР', int='ИНТ', cha='ХАР').get(a, a)} {mods[a]}" for a in abs_])
+                             + (f" ({label[0]})" if label else " (драконья чешуя)" if base == 13 and cls == "sorcerer" else " (без доспеха)")]))
+        coating = next((e['key'] for e in reversed(effects) if e['key'].startswith('manikin-')), None)
+        if coating:
+            value = 16 + min(2, mods['str']) if coating=='manikin-heavy' else 13 + min(3,mods['str']) if coating=='manikin-medium-str' else 13 + min(2,mods['dex'])
+            options = [(value, ['Модульное золочение'])] + [o for o in options if 'модульное золочение' not in ' '.join(o[1])]
+        if any(e['key']=='mage-armor' for e in effects):
+            options.append((13 + mods['dex'], [f"13 + ЛОВ {mods['dex']} (Доспехи мага)"]))
+        ac, parts = max(options, key=lambda o: o[0])
+        parts = list(parts)
+    if shield:
+        bonus = (shield["data"].get("ac") or 2) + (shield["data"].get("magic_bonus", 0) if shield["data"].get("magic") else 0)
+        ac += bonus
+        parts.append(f"щит +{bonus}")
+    bonuses = {}
+    for i in eq:
+        condition = i['data'].get('ac_condition','always')
+        if condition == 'unarmored' and armor: continue
+        if condition == 'unarmored-no-shield' and (armor or shield): continue
+        if condition == 'armor' and not armor: continue
+        identity = i['data'].get('srd') or i['name'].strip().casefold()
+        bonuses[identity] = max(bonuses.get(identity,0), i['data'].get('ac_bonus',0))
+    for i in eq:
+        infusion = i['data'].get('ac_infusion')
+        if not infusion or i['kind'] not in ('armor','shield') or i['data'].get('magic'): continue
+        if cls != 'artificer': continue
+        if infusion == 'enhanced_defense' and calc.get('level',1)>=2:
+            bonuses['infusion:defense'] = 2 if calc['level']>=10 else 1
+        if infusion == 'repulsion_shield' and i['kind']=='shield' and calc.get('level',1)>=6 and i['data'].get('attuned'):
+            bonuses['infusion:repulsion'] = 1
+    extra = sum(bonuses.values())
+    if extra:
+        ac += extra
+        parts.append(f"предметы +{extra}")
+    melee = [i for i in eq if i["kind"] == "weapon" and not i["data"].get("ranged")]
+    if len(melee) >= 2 and not shield and not any("two_handed" in i["data"].get("props", []) for i in melee):      # «Использование двух оружий»: по рукопашному оружию в каждой руке
+        for label, v in fx.get("ac_dual", []):
+            ac += v
+            parts.append(f"{label} +{v}")
+    for src in (calc.get("race"), calc.get("subrace")):
+        for label, v in (src or {}).get("ac_bonus", []):   # бонус расы к КД в любом случае: [[подпись, +N]]
+            ac += v
+            parts.append(f"{label} +{v}")
+    if cls == 'wizard' and (calc.get('subclass') or {}).get('id') == 'war_magic' and calc.get('level',1) >= 10 and state.get('conc'):
+        ac += 2; parts.append('Стойкая магия +2')
+    cover = 0
+    for e in effects:
+        key=e['key']; value=e['value']
+        if key.startswith('cover-'): cover=max(cover,value); continue
+        if key=='bladesong': value=max(1,mods['int'])
+        if key=='defensive-duelist': value=2+(calc.get('level',1)-1)//4
+        if value: ac+=value; parts.append(f"{e['label']} {value:+}")
+    if cover: ac+=cover; parts.append(f'укрытие +{cover}')
+    if any(e['key']=='barkskin' for e in effects) and ac<16:
+        ac=16; parts.append('Дубовая кора: минимум 16')
+    return ac, " + ".join(parts)
+
+
+def summary(item):
+    """Короткая строка характеристик предмета для списка."""
+    d, k = item["data"], item["kind"]
+    out = []
+    if k == "weapon":
+        out.append(f"{d.get('damage') or '—'} {d.get('dtype', '')}".strip())
+        if d.get("versatile"):
+            out.append(f"двумя руками {d['versatile']}")
+        if d.get("range"):
+            out.append(f"{d['range']} фт.")
+    elif k == "armor":
+        out.append(f"КД {d.get('ac')}" + ({"light": " + ЛОВ", "medium": " + ЛОВ (макс. 2)", "heavy": ""}.get(d.get("armor_cat"), "")))
+        if d.get("stealth_dis"):
+            out.append("помеха Скрытности")
+    elif k == "shield":
+        out.append(f"+{d.get('ac') or 2} КД")
+    if d.get("magic") and d.get("magic_bonus"):
+        out.append(f"+{d['magic_bonus']}")
+    if d.get("ac_bonus"):
+        out.append(f"+{d['ac_bonus']} КД")
+    if d.get("save_bonus"):
+        out.append(f"+{d['save_bonus']} к спасброскам")
+    if d.get("extra_damage"):
+        out.append(d["extra_damage"])
+    if d.get("effect"):
+        out.append(d["effect"])
+    return " · ".join(x for x in out if x)

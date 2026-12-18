@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1f1a16">
+  <title>Нет связи · {{ site_name }}</title>
+  <style>
+    body { margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; background: #1f1a16; color: #e9dcc4; font: 17px/1.5 Georgia, serif; text-align: center; padding: 16px; box-sizing: border-box; }
+    img { width: 96px; height: 96px; }
+    h1 { color: #d6a854; margin: .4em 0 .2em; }
+    button { margin-top: 1em; font: inherit; padding: .5em 1.4em; border-radius: 8px; border: 0; background: #d6a854; color: #1f1a16; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div>
+    <img src="{{ url_for('static', filename='icons/icon-192.png') }}" alt="">
+    <h1>Нет связи с сервером</h1>
+    <p>Сайт работает с компьютера Мастера. Проверьте, что он включён и телефон в той же сети.</p>
+    <button onclick="location.reload()">Попробовать снова</button>
+  </div>
+</body>
+</html>

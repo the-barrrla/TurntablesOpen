@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Свитки-приглашения</title>
+<style>
+  @page { size: A4 portrait; margin: 8mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #2a2620; color: #1d1812; font: 12pt/1.4 Georgia, "Times New Roman", serif; }
+  .tools { max-width: 190mm; margin: 0 auto; padding: 14px 0 4px; color: #efe6d2; font: 14px/1.5 system-ui, sans-serif; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: end; }
+  .tools form { display: flex; gap: 8px; align-items: end; flex: 1 1 24em; }
+  .tools label { flex: 1; display: grid; gap: 2px; }
+  .tools input { font: inherit; padding: 6px 8px; border-radius: 6px; border: 1px solid #8d7650; background: #14110d; color: #fff; width: 100%; }
+  .tools button, .tools a { font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid #a68c57; background: #ead09d; color: #241e17; cursor: pointer; text-decoration: none; }
+  .tools a { background: none; color: #ead09d; }
+  .tools p { flex-basis: 100%; margin: 0; color: #c9bfa8; }
+  .scroll { position: relative; width: 190mm; height: 134mm; margin: 6mm auto; padding: 9mm 11mm; background: #fbf6e8; break-inside: avoid; page-break-inside: avoid;
+            border: .5mm solid #5a4a2f; outline: .25mm solid #5a4a2f; outline-offset: -2.2mm; display: grid; grid-template-columns: 56mm 1fr; grid-template-rows: auto 1fr auto; gap: 3mm 8mm; }
+  .scroll::before, .scroll::after { content: "✦"; position: absolute; top: 3.2mm; font-size: 11pt; color: #5a4a2f; background: #fbf6e8; padding: 0 1.5mm; }
+  .scroll::before { left: 50%; transform: translateX(-50%); }
+  .scroll::after { top: auto; bottom: 3.2mm; left: 50%; transform: translateX(-50%); }
+  .scroll header { grid-column: 1 / -1; text-align: center; }
+  .scroll h1 { margin: 0; font-size: 21pt; letter-spacing: .32em; text-transform: uppercase; font-weight: 400; }
+  .scroll header p { margin: 1mm 0 0; font-style: italic; }
+  .sky { align-self: center; text-align: center; }
+  .sky svg { width: 54mm; height: 54mm; display: block; margin: 0 auto; }
+  .sky small { display: block; margin-top: 1mm; font-style: italic; }
+  .creds { align-self: center; display: grid; grid-template-columns: 1fr 40mm; gap: 2mm 6mm; align-items: center; }
+  .creds dl { margin: 0; display: grid; gap: 3mm; }
+  .creds dt { font-size: 9pt; letter-spacing: .18em; text-transform: uppercase; color: #5a4a2f; }
+  .creds dd { margin: 0; font: 700 21pt/1.15 "Consolas", "Courier New", monospace; letter-spacing: .06em; white-space: nowrap; }
+  .creds .qrbox { text-align: center; }
+  .creds .qr { width: 40mm; height: 40mm; display: block; }
+  .creds .qrbox small { display: block; font-size: 8pt; margin-top: .5mm; }
+  .scroll footer { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: end; gap: 6mm; font-size: 9pt; color: #3d3222; }
+  .scroll footer .addr { font-family: "Consolas", "Courier New", monospace; overflow-wrap: anywhere; }
+  .scroll footer .seat { white-space: nowrap; color: #6b5c40; }   /* номер места — не ниже 4.5:1 на пергаменте (было 3.88) */
+  @media print {
+    body { background: none; }
+    .tools { display: none; }
+    .scroll { margin: 0 auto 6mm; background: none; }
+    .scroll::before, .scroll::after { background: #fff; }
+  }
+</style>
+<div class="tools">
+  <form method="get">
+    <label>Адрес сайта, как его открывают планшеты (для QR-кода)<input name="base" value="{{ base }}" placeholder="https://…"></label>
+    <button>Обновить</button>
+  </form>
+  <button type="button" onclick="print()">Печать</button>
+  <a href="{{ url_for('ritual_admin') }}">← К ритуалу</a>
+  <p>По два свитка на лист A4. Скрытого имени на свитке нет, только номер места, а чьё это место, видно в списке ритуала. QR-код открывает страницу входа с уже вписанным логином. Перед игрой проверьте один код камерой планшета.</p>
+</div>
+{% for c in cards %}
+<article class="scroll" data-seat="{{ c.n - 1 }}">
+  <header><h1>Приглашение</h1><p>Небо ждёт тебя. Войди — и твоя звезда зажжётся.</p></header>
+  <div class="sky"><svg viewBox="-330 -330 660 660" aria-label="Фрагмент созвездия"></svg><small>Твоя звезда</small></div>
+  <div class="creds">
+    <dl>
+      <div><dt>Логин</dt><dd>{{ c.alias }}</dd></div>
+      <div><dt>Пароль</dt><dd>{{ c.password or '— спросите у Мастера —' }}</dd></div>
+    </dl>
+    <div class="qrbox">{{ c.qr|safe }}{% if c.qr %}<small>наведи камеру</small>{% endif %}</div>
+  </div>
+  <footer><span>Буквы латинские, строчные. Чёрточку в пароле можно не вводить.<br><span class="addr">{{ c.link }}</span></span><span class="seat">№ {{ c.n }}</span></footer>
+</article>
+{% endfor %}
+<script src="{{ asset('ritual-signs.js') }}"></script>
+<script src="{{ asset('ritual-geo.js') }}"></script>
+<script src="{{ asset('ritual-scrolls.js') }}"></script>
+<script>
+// Рисунок-фрагмент и слова на свитке зависят от заставки сбора (static/ritual-scrolls.js) и от знака кампании.
+(function () {
+  {% if sign_def %}try { RitualSigns.add({{ sign_def|tojson }}); } catch (e) { /* останется первый знак */ }{% endif %}
+  RitualScrolls.fill(document.querySelectorAll('.scroll'), {{ intro|tojson }}, {{ (r.sign or '')|tojson }});
+})();
+</script>
+</html>

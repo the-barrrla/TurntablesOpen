@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{# Генераторы Мастера (turntables/generators.py → generators): плитки генераторов. Видит только Мастер. #}
+{% block title %}Генераторы Мастера{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('generators.css') }}">{% endblock %}
+{% block live_cid %}{{ c.id }}{% endblock %}
+{% block content %}
+<p class="small"><a href="{{ url_for('rtables', cid=c.id) }}">← Таблицы случайностей</a></p>
+<h1>{{ icon('u-dice') }} Генераторы Мастера</h1>
+<p class="muted gn-lead">Сайт не бросает: бросьте настоящие кости и впишите выпавшее — сайт соберёт результат по своим таблицам.
+  Результат видите только вы; игроки узнают о нём, когда вы нажмёте кнопку выдачи. Кампания — {{ campaign_title(c) }}.</p>
+<div class="gn-grid">
+  {% for g in gens %}
+  <a class="gn-card" href="{{ url_for(g.route, cid=c.id) }}">
+    <span class="gn-card-ic">{{ icon(g.icon) }}</span>
+    <span class="gn-card-tx"><b>{{ g.name }}</b><small>{{ g.text }}</small></span>
+  </a>
+  {% endfor %}
+</div>
+{% endblock %}

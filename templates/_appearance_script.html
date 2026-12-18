@@ -1,0 +1,393 @@
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var pending = Promise.resolve();
+  var root = document.documentElement;
+  var fields = Array.from(document.querySelectorAll('[data-custom-color]'));
+  var customButton = document.querySelector('[data-ui="theme"][data-value="custom"]');
+  var custom = {{ ui.custom|tojson }};
+  var contrast = document.getElementById('custom-contrast');
+
+  function luminance(color) {
+    return [1, 3, 5].reduce(function (sum, offset, index) {
+      var v = parseInt(color.slice(offset, offset + 2), 16) / 255;
+      var linear = v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+      return sum + linear * [0.2126, 0.7152, 0.0722][index];
+    }, 0);
+  }
+
+  function syncColors() {
+    var style = getComputedStyle(root);
+    fields.forEach(function (field) {
+      field.value = style.getPropertyValue('--' + field.dataset.customColor).trim();
+    });
+    if (contrast) contrast.hidden = true;
+  }
+
+  function markSelected(key, value) {
+    document.querySelectorAll('[data-ui="' + key + '"]').forEach(function (button) {
+      button.setAttribute('aria-pressed', button.dataset.value === value ? 'true' : 'false');
+    });
+  }
+
+  function setThemeMetadata(bg, scheme) {
+    document.querySelector('meta[name=theme-color]').content = bg;
+    document.querySelector('meta[name=color-scheme]').content = scheme;
+  }
+
+  // своя тема на 3 цвета: карточки и второй акцент выводятся из фона, текста и акцента
+  function mix(a, b, t) {
+    var x = [1, 3, 5].map(function (o) { return parseInt(a.slice(o, o + 2), 16); }), y = [1, 3, 5].map(function (o) { return parseInt(b.slice(o, o + 2), 16); });
+    return '#' + x.map(function (v, i) { return ('0' + Math.round(v + (y[i] - v) * t).toString(16)).slice(-2); }).join('');
+  }
+  function complete(palette) {
+    palette.panel = mix(palette.bg, palette.text, luminance(palette.bg) > 0.4 ? 0.04 : 0.07);
+    palette.accent2 = mix(palette.accent, palette.text, 0.25);
+    return palette;
+  }
+
+  function applyCustom(palette) {
+    // цвета берутся из самой палитры: «Моя тема» в быстром меню работает и там, где нет полей выбора цвета
+    Object.keys(palette).forEach(function (key) {
+      if (key !== 'base') root.style.setProperty('--custom-' + key, palette[key]);
+    });
+    fields.forEach(function (field) { field.value = palette[field.dataset.customColor]; });
+    root.style.setProperty('--custom-on-accent', luminance(palette.accent) > 0.179 ? '#000000' : '#ffffff');
+    root.dataset.themeBase = palette.base;
+    root.dataset.theme = 'custom';
+    // схема — по яркости своего фона, как на сервере (ui_prefs → custom_scheme)
+    var scheme = luminance(palette.bg) > 0.179 ? 'light' : 'dark';
+    root.style.colorScheme = scheme;
+    setThemeMetadata(palette.bg, scheme);
+    markSelected('theme', 'custom');
+    if (!contrast) return;
+    // проверка контраста: текст на фоне и карточках ≥ 4.5:1, акцент на фоне ≥ 3:1 (кнопки и рамки)
+    function ratio(a, b) { var x = luminance(a), y = luminance(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+    var weak = [];
+    if (ratio(palette.text, palette.bg) < 4.5 || ratio(palette.text, palette.panel) < 4.5) weak.push('текст плохо читается на фоне (нужно не меньше 4.5 : 1, сейчас ' + ratio(palette.text, palette.bg).toFixed(1) + ')');
+    if (ratio(palette.accent, palette.bg) < 3) weak.push('акцент сливается с фоном (нужно не меньше 3 : 1, сейчас ' + ratio(palette.accent, palette.bg).toFixed(1) + ')');
+    contrast.hidden = !weak.length;
+    contrast.textContent = weak.length ? 'Проверка контраста: ' + weak.join('; ') + '.' : '';
+  }
+
+  if (fields.length) {
+    if (root.dataset.theme === 'custom') applyCustom(custom);
+    else syncColors();
+    fields.forEach(function (field) {
+      function preview() {
+        var palette = {base: root.dataset.themeBase || root.dataset.theme};
+        fields.forEach(function (input) { palette[input.dataset.customColor] = input.value; });
+        applyCustom(complete(palette));
+        return palette;
+      }
+      field.addEventListener('input', preview);
+      field.addEventListener('change', function () {
+        custom = preview();
+        customButton.hidden = false;
+        save('theme', 'custom', custom);
+      });
+    });
+  }
+
+  // Шрифты отдельных ролей поверх набора стиля (страница «Оформление»): заголовки, текст, кнопки и подписи, цифры.
+  // Правило с переменными лежит в <style id="ui-font-roles">; файл «чужого» семейства подключается при выборе.
+  var fontRoles = {{ ui.font_roles|tojson }};
+  var ROLE_IDS = ['head', 'body', 'ui', 'num'];
+  var roleBox = document.querySelector('[data-font-roles]');
+  var roleStyle = document.getElementById('ui-font-roles');
+  var roleSets = {};
+  var activeRole = 'head';
+  if (roleBox) { try { roleSets = JSON.parse(roleBox.dataset.sets || '{}'); } catch (err) { /* ничего */ } }
+  function famButton(id) { return id && roleBox ? roleBox.querySelector('[data-font-family="' + id + '"]') : null; }
+  function addSheet(href) {
+    if (!href || document.querySelector('link[href="' + href + '"]')) return;
+    var link = document.createElement('link'); link.rel = 'stylesheet'; link.href = href; document.head.appendChild(link);
+  }
+  function applyRoles() {
+    if (!roleBox || !roleStyle) return;
+    var decl = '';
+    ROLE_IDS.forEach(function (r) {
+      var b = famButton(fontRoles[r]); if (!b) return;
+      decl += '--font-' + r + ':' + b.dataset.css + ';';
+      addSheet(b.dataset.href);
+    });
+    roleStyle.textContent = decl ? 'html:root[data-style][data-font]{' + decl + '}' : '';
+  }
+  function markRoles() {
+    if (!roleBox) return;
+    var set = roleSets[root.dataset.font] || {};
+    var changed = 0;
+    roleBox.querySelectorAll('[data-font-role]').forEach(function (tab) {
+      var r = tab.dataset.fontRole, own = famButton(fontRoles[r]), base = famButton(set[r]);
+      if (own) changed++;
+      tab.setAttribute('aria-pressed', r === activeRole ? 'true' : 'false');
+      tab.classList.toggle('is-changed', !!own);
+      tab.querySelector('[data-role-current]').textContent = own ? own.dataset.name : (base ? base.dataset.name : 'как в стиле');
+    });
+    roleBox.querySelectorAll('[data-font-family]').forEach(function (b) {
+      b.setAttribute('aria-pressed', b.dataset.fontFamily === (fontRoles[activeRole] || '') ? 'true' : 'false');
+    });
+    var count = roleBox.querySelector('[data-font-roles-count]');
+    if (count) { count.hidden = !changed; count.textContent = 'изменено: ' + changed; }
+    var reset = roleBox.querySelector('[data-font-roles-reset]');
+    if (reset) reset.hidden = !changed;
+  }
+  if (roleBox) {
+    var other = roleBox.querySelector('[data-font-all]');
+    // образцы «других» шрифтов: описания всех семейств подключаются, только когда список раскрыт
+    var showAll = function () { if (other.open) addSheet(other.dataset.fontAll); };
+    if (other) { other.addEventListener('toggle', showAll); showAll(); }
+    markRoles();
+    roleBox.addEventListener('click', function (e) {
+      var tab = e.target.closest('[data-font-role]');
+      if (tab) { activeRole = tab.dataset.fontRole; markRoles(); return; }
+      var fam = e.target.closest('[data-font-family]'), reset = e.target.closest('[data-font-roles-reset]');
+      if (!fam && !reset) return;
+      if (reset) fontRoles = {};
+      else if (fam.dataset.fontFamily) fontRoles[activeRole] = fam.dataset.fontFamily;
+      else delete fontRoles[activeRole];
+      applyRoles(); markRoles();
+      save('font_roles', JSON.stringify(fontRoles));
+    });
+  }
+
+  // Вид анимации смены темы запоминается на этом устройстве (круг от клика, шторка, волна слева направо, из центра).
+  function themeFx() { try { return localStorage.getItem('ui:themefx') || 'circle'; } catch (err) { return 'circle'; } }
+  function markThemeFx() {
+    var cur = themeFx();
+    document.querySelectorAll('[data-themefx]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.themefx === cur ? 'true' : 'false'); });
+  }
+  markThemeFx();
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-themefx]'); if (!b) return;
+    try { localStorage.setItem('ui:themefx', b.dataset.themefx); } catch (err) { /* ничего */ }
+    markThemeFx();
+  });
+
+  // Круговое «проявление» новой темы от места клика.
+  function reveal(change, e) {
+    var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!document.startViewTransition || reduce) { change(); return; }
+    var rect = e.target.getBoundingClientRect();
+    var x = e.clientX || rect.left + rect.width / 2;
+    var y = e.clientY || rect.top + rect.height / 2;
+    var fx = themeFx();
+    if (fx === 'iris') { x = innerWidth / 2; y = innerHeight / 2; }
+    var radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+    var frames = {
+      circle: ['circle(0px at ' + x + 'px ' + y + 'px)', 'circle(' + radius + 'px at ' + x + 'px ' + y + 'px)'],
+      iris: ['circle(0px at ' + x + 'px ' + y + 'px)', 'circle(' + radius + 'px at ' + x + 'px ' + y + 'px)'],
+      curtain: ['inset(0 0 100% 0)', 'inset(0 0 0 0)'],
+      wipe: ['inset(0 100% 0 0)', 'inset(0 0 0 0)']
+    }[fx] || [];
+    var transition = document.startViewTransition(change);
+    transition.ready.then(function () {
+      root.animate(
+        {clipPath: frames},
+        {duration: 650, easing: 'cubic-bezier(.4, 0, .2, 1)', pseudoElement: '::view-transition-new(root)'}
+      );
+    }).catch(function () {});
+  }
+
+  // Смена стиля на лету, без перезагрузки. От стиля зависят только оформление и меню: атрибуты <html>, файлы шрифтов
+  // и подписей стиля, шрифты ролей и темы стиля в меню. После сохранения забираем эту же страницу заново и переносим
+  // из неё эти части; новый вид раскрывается одним кругом поверх старого, как смена темы. Меню при этом не закрывается.
+  // Файлы нового стиля загружаются заранее, пока на экране ещё старый вид, поэтому без вспышки «голой» страницы.
+  var wantStyle = root.dataset.style, styleSeq = 0;
+  var STYLE_SHEETS = [/\/fonts\/style-[\w-]+\.css/, /\/styles\/[\w-]+\.css/];
+  function sheetOf(d, re) {
+    return Array.prototype.filter.call(d.querySelectorAll('link[rel="stylesheet"]'), function (l) { return re.test(l.getAttribute('href') || ''); })[0];
+  }
+  function sheet(href) {
+    var link = document.createElement('link'); link.rel = 'stylesheet'; link.href = href;
+    link.loaded = new Promise(function (ok) { link.addEventListener('load', ok, {once: true}); link.addEventListener('error', ok, {once: true}); });
+    return link;
+  }
+  function wait(ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); }
+
+  // Готовит вид из страницы nd: сразу начинает грузить её файлы стиля; apply() переключает вид (внутри перехода).
+  function prepareStyle(nd) {
+    var nh = nd.documentElement, added = [], old = [];
+    STYLE_SHEETS.forEach(function (re) {
+      var cur = sheetOf(document, re), next = sheetOf(nd, re);
+      if (!cur || !next || cur.getAttribute('href') === next.getAttribute('href')) return;
+      var link = sheet(next.getAttribute('href'));
+      cur.after(link); added.push(link); old.push(cur);   // на месте прежнего: порядок файлов важен
+    });
+    var have = {}, roles = document.getElementById('ui-font-roles');
+    Array.prototype.forEach.call(document.querySelectorAll('link[rel="stylesheet"]'), function (l) { have[l.getAttribute('href')] = 1; });
+    Array.prototype.forEach.call(nd.querySelectorAll('head link[rel="stylesheet"]'), function (l) {
+      var href = l.getAttribute('href');
+      if (!href || have[href] || STYLE_SHEETS.some(function (re) { return re.test(href); })) return;
+      var link = sheet(href);   // семейства шрифтов ролей, выбранные в этом стиле
+      if (roles) roles.before(link); else document.head.appendChild(link);
+      added.push(link);
+    });
+    return {
+      ready: Promise.race([Promise.all(added.map(function (l) { return l.loaded; })), wait(2500)]),
+      cancel: function () { added.forEach(function (l) { l.remove(); }); },
+      apply: function () {
+        // прокрутка меню: пока шрифты нового стиля не загрузились, список может стать короче и сбросить её
+        var scrolls = Array.prototype.map.call(document.querySelectorAll('details.appearance .style-pick, details.appearance .appearance-panel'),
+          function (el) { return [el, el.scrollTop]; });
+        function keepScroll() { scrolls.forEach(function (s) { s[0].scrollTop = s[1]; }); }
+        ['data-style', 'data-theme', 'data-theme-base', 'data-font'].forEach(function (a) {
+          var v = nh.getAttribute(a); if (v === null) root.removeAttribute(a); else root.setAttribute(a, v);
+        });
+        root.style.cssText = root.style.cssText.replace(/--custom-[\w-]+:[^;]+;?/g, '').replace(/color-scheme:[^;]+;?/g, '') + (nh.getAttribute('style') || '');
+        var nroles = nd.getElementById('ui-font-roles');
+        if (roles && nroles) roles.textContent = nroles.textContent;
+        ['theme-color', 'color-scheme'].forEach(function (n) {
+          var m = document.querySelector('meta[name="' + n + '"]'), nm = nd.querySelector('meta[name="' + n + '"]');
+          if (m && nm) m.content = nm.content;
+        });
+        var themes = document.querySelectorAll('details.appearance .themes'), nthemes = nd.querySelectorAll('details.appearance .themes');
+        Array.prototype.forEach.call(themes, function (t, i) { if (nthemes[i]) t.innerHTML = nthemes[i].innerHTML; });
+        markSelected('style', nh.dataset.style);
+        old.forEach(function (l) { l.remove(); });
+        void document.body.offsetWidth;   // разметка с новыми шрифтами: браузер начинает их грузить
+        keepScroll();
+        // ждём шрифты нового стиля, чтобы круг не раскрыл текст чужим шрифтом (переход ждёт не дольше 4 с)
+        return Promise.race([document.fonts ? document.fonts.ready : null, wait(1000)]).then(keepScroll);
+      }
+    };
+  }
+
+  // Круг (шторка, волна, из центра — как выбрано для тем) раскрывает новый вид поверх старого — как смена темы.
+  function styleReveal(change, p) {
+    var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!document.startViewTransition || reduce) { change(); return; }
+    var x = p.x, y = p.y;
+    if (p.fx === 'iris') { x = innerWidth / 2; y = innerHeight / 2; }
+    var r = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)), at = ' at ' + x + 'px ' + y + 'px)';
+    var frames = {curtain: ['inset(0 0 100% 0)', 'inset(0 0 0 0)'], wipe: ['inset(0 100% 0 0)', 'inset(0 0 0 0)']}[p.fx]
+      || ['circle(0px' + at, 'circle(' + r + 'px' + at];
+    var ease = 'cubic-bezier(.65, 0, .25, 1)';
+    var t = document.startViewTransition(change);
+    t.ready.then(function () {
+      root.animate({clipPath: frames}, {duration: 900, easing: ease, pseudoElement: '::view-transition-new(root)'});
+    }).catch(function () {});
+  }
+
+  function switchStyle(e, b, value) {
+    var seq = ++styleSeq;
+    wantStyle = value;
+    markSelected('style', value);
+    var saved = save('style', value);
+    // страница «Оформление» показывает шрифты и темы выбранного стиля во многих местах — там по-прежнему перезагрузка
+    if (document.querySelector('[data-font-roles], .style-card') || !window.DOMParser || !window.fetch) { styleVeil(e, b, saved); return; }
+    var rect = b.getBoundingClientRect();
+    var p = {x: e.clientX || rect.left + rect.width / 2, y: e.clientY || rect.top + rect.height / 2, fx: themeFx()};
+    document.body.style.cursor = 'progress';
+    saved.then(function (ok) {
+      if (!ok) throw 'save';
+      return fetch(location.href, {credentials: 'same-origin'});
+    }).then(function (r) {
+      if (!r.ok || r.redirected) throw 'page';
+      return r.text();
+    }).then(function (html) {
+      if (seq !== styleSeq) return;   // за это время выбран другой стиль — его смена и покажет итог
+      var nd = new DOMParser().parseFromString(html, 'text/html');
+      if (nd.documentElement.dataset.style !== value) throw 'page';
+      var prep = prepareStyle(nd);
+      return prep.ready.then(function () {
+        if (seq !== styleSeq) { prep.cancel(); return; }
+        styleReveal(prep.apply, p);
+      });
+    }).catch(function (err) {
+      if (seq !== styleSeq) return;
+      if (err === 'save') { wantStyle = root.dataset.style; markSelected('style', root.dataset.style); return; }
+      location.reload();   // страницу не удалось забрать — по-старому, перезагрузкой
+    }).then(function () { if (seq === styleSeq) document.body.style.cursor = ''; });
+  }
+
+  // Смена стиля с перезагрузкой (страница «Оформление»). Новый стиль раскрывается тем же движением,
+  // что и смена темы (круг от клика, шторка, волна, из центра). Где браузер умеет переходы между страницами
+  // (Chrome, Edge, Safari), кругом раскрывается сама новая страница поверх старой. Где нет (Firefox), экран закрывает
+  // занавес цвета нового стиля, а после загрузки в нём тем же кругом открывается новая страница.
+  // Вторая половина — скрипт в <head> base.html.
+  function styleVeil(e, b, saved) {
+    var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce || !document.body.animate) { saved.then(function () { location.reload(); }); return; }
+    var sw = b.querySelector('.swatch'), ac = b.querySelector('.sw-accent');
+    var bg = sw ? getComputedStyle(sw).backgroundColor : getComputedStyle(document.body).backgroundColor;
+    var accent = ac ? getComputedStyle(ac).backgroundColor : bg;
+    var rect = b.getBoundingClientRect();
+    var x = e.clientX || rect.left + rect.width / 2, y = e.clientY || rect.top + rect.height / 2;
+    var fx = themeFx();
+    if (fx === 'iris') { x = innerWidth / 2; y = innerHeight / 2; }
+    var cross = 'PageRevealEvent' in window;
+    var menu = b.closest('details.appearance'), pick = b.closest('.style-pick');
+    try {
+      sessionStorage.setItem('ui:stylefx', JSON.stringify({mode: cross ? 'vt' : 'veil', x: x, y: y, fx: fx, bg: bg, accent: accent,
+        t: Date.now(), w: innerWidth, h: innerHeight, scroll: scrollY, hash: location.hash,
+        menu: menu && menu.open ? Array.prototype.indexOf.call(document.querySelectorAll('details.appearance'), menu) : -1,
+        pick: pick ? pick.scrollTop : 0, panel: menu ? menu.querySelector('.appearance-panel').scrollTop : 0}));
+    } catch (err) { saved.then(function () { location.reload(); }); return; }
+    if (cross) {
+      // переход браузера срабатывает при переходе по адресу, а не при перезагрузке; адрес без #якоря,
+      // иначе браузер только прокрутит к якорю (якорь и прокрутку вернёт новая страница)
+      saved.then(function () { location.replace(location.pathname + location.search); });
+      return;
+    }
+    var r = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)), at = ' at ' + x + 'px ' + y + 'px)';
+    var frames = {curtain: ['inset(0 0 100% 0)', 'inset(0 0 0 0)'], wipe: ['inset(0 100% 0 0)', 'inset(0 0 0 0)']}[fx]
+      || ['circle(0px' + at, 'circle(' + r + 'px' + at];
+    var veil = document.createElement('div');
+    veil.setAttribute('aria-hidden', 'true');
+    veil.style.cssText = 'position:fixed;inset:0;z-index:2147483647;pointer-events:none;'
+      + 'background:radial-gradient(circle at ' + x + 'px ' + y + 'px,color-mix(in srgb,' + accent + ' 18%,' + bg + '),' + bg + ' 70%)';
+    document.body.appendChild(veil);
+    var shut = veil.animate({clipPath: frames}, {duration: 650, easing: 'cubic-bezier(.65, 0, .35, 1)', fill: 'forwards'});
+    Promise.all([shut.finished.catch(function () {}), saved]).then(function () { location.reload(); });
+  }
+
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-ui]'); if (!b) return;
+    var key = b.dataset.ui, value = b.dataset.value;
+    if (key === 'style') {
+      // новый стиль — свои темы, шрифты и файл подписей: сохраняем и меняем вид на лету
+      if (wantStyle === value) return;
+      switchStyle(e, b, value);
+      return;
+    }
+    if (key === 'theme' && value === 'custom') {
+      if (custom) {
+        reveal(function () { applyCustom(custom); }, e);
+        save(key, value, custom);
+      }
+      return;
+    }
+    function change() {
+      root.setAttribute('data-' + key, value);
+      if (key === 'theme') {
+        delete root.dataset.themeBase;
+        root.style.colorScheme = '';   // схема своей темы больше не нужна — её задаёт тема стиля
+        setThemeMetadata(b.dataset.bg, b.dataset.scheme);
+        syncColors();
+      }
+      markSelected(key, value);
+      if (key === 'font') { fontRoles = {}; applyRoles(); markRoles(); }   // набор заменяет шрифты всех ролей
+    }
+    if (key === 'theme') reveal(change, e); else change();
+    save(key, value);
+  });
+
+  function save(key, value, palette) {
+    var body = new URLSearchParams({csrf_token: {{ csrf_token()|tojson }}});
+    body.append(key, value);
+    if (palette) body.append('custom_theme', JSON.stringify(palette));
+    var status = document.getElementById('appearance-status');
+    if (status) status.textContent = 'Сохраняем…';
+    return pending = pending.catch(function () {}).then(function () {
+      return fetch({{ url_for('appearance')|tojson }}, {method: 'POST', body: body, credentials: 'same-origin'});
+    }).then(function (response) {
+      if (!response.ok) throw new Error('save');
+      if (status) status.textContent = 'Оформление сохранено.';
+      return true;
+    }).catch(function () {
+      if (status) status.textContent = 'Не удалось сохранить. Проверьте соединение и выберите тему ещё раз.';
+      return false;
+    });
+  }
+});
+</script>

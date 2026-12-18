@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}Оформление{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('appearance-show.css') }}">{% endblock %}
+{% block content %}
+{% set ap_full = true %}
+{% include "_appearance_catalog.html" %}
+{% endblock %}

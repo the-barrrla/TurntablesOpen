@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Дикий облик' if mode == 'wild' else 'Превращение' }}: {{ ch.name }}{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('charwin.css') }}">{% endblock %}
+{% block content %}
+<div class="charwin cw2 turn-win shape-page">
+  <header class="cw-head"><div class="cw-headline">
+    <h1>{{ icon('u-leaf') }} {{ 'Дикий облик' if mode == 'wild' else 'Превращение' }}: {{ ch.name }}</h1>
+  </div></header>
+  <div class="cw-layout">
+    <aside class="cw-side" aria-label="Правила облика">
+      <details class="cw-sheet" open>
+        <summary><span>Правила</span><small>{{ 'дикий облик' if mode == 'wild' else 'превращение' }}</small></summary>
+        <div class="cw-sheet-body">
+        {% if mode == 'wild' %}
+        <p class="muted">Звери с показателем опасности до <b>{{ cr_text(limit[0]) }}</b>{% if limit[1] %}, без полёта{% endif %}{% if limit[2] %} и плавания{% endif %}. Хиты, КД, скорости и атаки берутся у зверя, а Интеллект, Мудрость и Харизма остаются свои. Урон сначала снимает хиты формы, излишек переходит на друида. Тратится одно использование «Дикого облика».</p>
+        {% else %}
+        <form method="get" class="row"><input type="hidden" name="mode" value="poly">
+          <label>Кого превращаете <select name="target" onchange="this.form.submit()">{% for p in parts %}<option value="{{ p.key }}" {{ 'selected' if p.key == target }}>{{ p.name }}</option>{% endfor %}</select></label></form>
+        <p class="muted">Зверь с показателем опасности не выше уровня (или ПО) цели, то есть до <b>{{ cr_text(limit[0]) }}</b>. Превращение держится на концентрации: если она сорвётся, форма снимется сама. Несогласная цель сначала проходит спасбросок Мудрости.</p>
+        {% endif %}
+        </div>
+      </details>
+    </aside>
+    <div class="cw-main">
+      <input type="search" class="shape-filter" placeholder="Найти зверя…" aria-label="Найти зверя" oninput="var v=this.value.toLowerCase();document.querySelectorAll('.shape-list li').forEach(function(li){li.hidden=v&&li.dataset.n.indexOf(v)<0;})">
+      <ul class="shape-list">
+        {% for b in beasts %}
+        <li data-n="{{ b.name|lower }}" class="{{ 'off' if not b.ok }}">
+          {% if b.ok %}<form method="post" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="ref" value="{{ b.ref }}"><input type="hidden" name="mode" value="{{ mode }}"><input type="hidden" name="target" value="{{ target }}">
+            <button class="shape-pick"><b>{{ b.name }}</b> <span class="muted small">ПО {{ b.cr }} · хиты {{ b.hp }} · КД {{ b.ac }} · {{ b.speed }}</span></button></form>
+          {% else %}<span class="shape-pick off" title="{{ b.why }}"><b>{{ b.name }}</b> <span class="muted small">{{ b.why }}</span></span>{% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+  <div class="charwin-actions"><a class="btn btn-ghost" href="{{ url_for('character_view', cid=ch.id) }}">Отмена</a></div>
+</div>
+{% endblock %}

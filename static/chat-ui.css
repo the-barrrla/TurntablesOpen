@@ -1,0 +1,89 @@
+/* Тайный чат: свайп по строке (закрепить / удалить у себя), отметки «прочитано», всплытие сообщений, стрелка отправки. */
+
+/* ---- Строки списка ---- */
+.chat-item { position: relative; overflow: hidden; max-height: 14rem; --sx: 0px; transition: max-height .22s ease, opacity .22s ease; }
+.chat-item.gone { max-height: 0 !important; opacity: 0; }
+.chat-item .chat-row { position: relative; z-index: 1; transform: translateX(var(--sx)); transition: transform .28s cubic-bezier(.2, .9, .3, 1); touch-action: pan-y; }
+.chat-item.dragging .chat-row { transition: none; }
+.chat-item.open { --sx: -150px; }
+.chat-actions { position: absolute; top: 0; bottom: 0; right: 0; width: 150px; display: flex; z-index: 0; visibility: hidden; }
+.chat-item.open .chat-actions, .chat-item.dragging .chat-actions, .chat-item.peek .chat-actions { visibility: visible; }
+.chat-actions button { flex: 1; display: grid; place-content: center; justify-items: center; gap: .15em; border: 0; color: #fff; font: var(--fs-2xs) var(--font-ui, inherit); cursor: pointer; padding: 0; }
+.chat-actions button .ic { width: 1.3em; height: 1.3em; }
+.chat-actions .ca-pin { background: color-mix(in srgb, var(--accent) 80%, #000); color: var(--on-accent); }
+.chat-actions .ca-del { background: var(--red); }
+/* закреплённые: свой раздел сверху, золотая кромка, тёплый фон, булавка у названия */
+.chat-sec { display: flex; align-items: center; gap: .4em; margin: .35em .25em .05em; font: 700 var(--fs-2xs) var(--font-ui); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.chat-sec.pin { color: var(--accent2, var(--accent)); }
+.chat-sec .ic { width: 1em; height: 1em; transform: rotate(35deg); }
+.chat-sec + .chat-item { margin-top: .1em; }
+.chat-item.pinned .chat-row { border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  background: linear-gradient(100deg, color-mix(in srgb, var(--accent) 17%, var(--bg2)), var(--bg2) 78%);
+  box-shadow: inset 3px 0 0 var(--accent), 0 4px 16px color-mix(in srgb, var(--accent) 14%, transparent); }
+.chat-row-top b { margin-right: auto; }
+.chat-pin { flex: none; display: inline-grid; place-items: center; width: 1.35em; height: 1.35em; margin-right: .4em; border-radius: 50%;
+  background: var(--accent); color: var(--on-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+.chat-pin .ic { width: .78em; height: .78em; transform: rotate(35deg); }
+/* только что закреплена: булавка вонзается с пружинкой, по строке пробегает блик */
+.chat-item.just-pinned .chat-pin { animation: ch-pin-pop .6s cubic-bezier(.3, 1.6, .5, 1) .3s both; }
+@keyframes ch-pin-pop { 0% { transform: translateY(-.9em) scale(.2) rotate(-50deg); opacity: 0; } 60% { transform: scale(1.35) rotate(8deg); opacity: 1; } 100% { transform: none; } }
+.chat-item.just-pinned .chat-row::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(100deg, transparent 35%, color-mix(in srgb, var(--accent2, var(--accent)) 38%, transparent) 50%, transparent 65%); background-size: 260% 100%;
+  animation: ch-sweep .95s ease .25s both; }
+@keyframes ch-sweep { from { background-position: 115% 0; } to { background-position: -15% 0; } }
+/* смахивание вправо — золотая полоса с булавкой (Swipe to Pin) */
+.chat-pinzone { position: absolute; top: 0; bottom: 0; left: 0; width: 140px; z-index: 0; display: flex; align-items: center; gap: .45em; padding-left: 1em; visibility: hidden;
+  background: color-mix(in srgb, var(--accent) 82%, #000); color: var(--on-accent); font: 600 var(--fs-xs) var(--font-ui, inherit); }
+.chat-pinzone .ic { width: 1.3em; height: 1.3em; transition: transform .25s cubic-bezier(.3, 1.6, .5, 1); }
+.chat-pinzone span { opacity: .55; transition: opacity .2s; }
+.chat-item.dragging.right .chat-pinzone { visibility: visible; }
+.chat-item.dragging.right .chat-actions { visibility: hidden; }
+.chat-item.arm-pin .chat-pinzone .ic { transform: scale(1.35) rotate(35deg); }
+.chat-item.arm-pin .chat-pinzone span { opacity: 1; }
+/* смахивание далеко влево — «Удалить» на всю полосу, корзина подпрыгивает (Swipe to Delete) */
+.chat-actions button { transition: flex-grow .25s cubic-bezier(.2, .9, .3, 1), opacity .2s; }
+.chat-item.arm .ca-pin { flex-grow: .0001; opacity: 0; }
+.chat-item.arm .ca-del { flex-grow: 6; }
+.chat-item.arm .ca-del .ic { animation: ch-bin .45s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes ch-bin { 0% { transform: scale(1); } 45% { transform: scale(1.45) rotate(-12deg); } 100% { transform: scale(1.2); } }
+.chat-item.crumbling .chat-actions, .chat-item.crumbling .chat-pinzone { visibility: hidden !important; }
+.chat-quick { position: absolute; top: .35em; right: .4em; z-index: 2; display: none; gap: .25em; }
+.chat-quick button { display: grid; place-items: center; width: 1.9em; height: 1.9em; padding: 0; border-radius: 50%; border: 1px solid var(--border); background: var(--panel); color: var(--muted); cursor: pointer; }
+@media (hover: hover) { .chat-quick button:hover { color: var(--accent); border-color: var(--accent); } }
+@media (hover: hover) { .chat-quick .cq-del:hover { color: var(--red); border-color: var(--red); } }
+.chat-quick .ic { width: .95em; height: .95em; }
+@media (hover: hover) { .chat-item:hover .chat-quick, .chat-item:focus-within .chat-quick { display: flex; } .chat-item:hover .chat-row-top > .muted { visibility: hidden; } }
+.chat-item.peek .chat-row { animation: ch-peek 1.6s ease; }
+@keyframes ch-peek { 0%, 100% { transform: translateX(0); } 35%, 65% { transform: translateX(-56px); } }
+
+/* ---- «Удалено — вернуть» ---- */
+.chat-undo { position: absolute; left: .6rem; right: .6rem; bottom: .6rem; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding: .55em .8em; border-radius: var(--r-lg); background: var(--panel); border: 1px solid var(--accent); box-shadow: 0 8px 24px rgba(0, 0, 0, .5); font: var(--fs-sm) var(--font-ui, inherit); animation: ch-rise .3s cubic-bezier(.2, 1.2, .4, 1); overflow: hidden; }
+.chat-undo button { border: 0; background: transparent; color: var(--accent2, var(--accent)); font: 600 var(--fs-md) var(--font-ui, inherit); cursor: pointer; padding: .2em .4em; }
+.chat-undo.out { opacity: 0; transition: opacity .3s; }
+.chat-undo-time { position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; background: var(--accent); transform-origin: left; animation: ch-time 6s linear forwards; }
+@keyframes ch-time { to { transform: scaleX(0); } }
+
+/* ---- Сообщения ---- */
+.chat-msg.rise { animation: ch-rise .38s cubic-bezier(.2, 1.2, .4, 1); transform-origin: bottom left; }
+.chat-msg.mine.rise { transform-origin: bottom right; }
+@keyframes ch-rise { from { opacity: 0; transform: translateY(.9rem) scale(.92); } to { opacity: 1; transform: none; } }
+.chat-ticks { margin-left: .35em; letter-spacing: -.15em; color: var(--muted); font-size: .8em; transition: color .3s; }
+.chat-ticks.some { color: var(--accent2, var(--accent)); }
+.chat-ticks.all { color: var(--green); }
+
+/* ---- Отправка: стрелка взлетает ---- */
+.chat-send { display: inline-flex; align-items: center; gap: .3em; overflow: hidden; }
+.chat-send .chat-arrow { width: 1.05em; height: 1.05em; }
+.chat-send.launch .chat-arrow { animation: ch-launch .55s ease; }
+@keyframes ch-launch { 0% { transform: none; opacity: 1; } 45% { transform: translate(1.2em, -1.2em); opacity: 0; } 46% { transform: translate(-1.2em, 1.2em); opacity: 0; } 100% { transform: none; opacity: 1; } }
+
+/* ---- Значок на кнопке чата ---- */
+.chat-badge.hop { animation: mo-hop .7s cubic-bezier(.3, 1.2, .5, 1); }
+.chat-fab.ping::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--accent); pointer-events: none; animation: ch-ping .9s ease-out; }
+@keyframes ch-ping { from { transform: scale(1); opacity: .8; } to { transform: scale(1.8); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-item, .chat-item .chat-row, .chat-ticks { transition: none; }
+  .chat-item.peek .chat-row, .chat-undo, .chat-undo-time, .chat-item.just-pinned .chat-pin, .chat-item.just-pinned .chat-row::after, .chat-item.arm .ca-del .ic, .chat-msg.rise, .chat-send.launch .chat-arrow, .chat-badge.hop, .chat-fab.ping::after { animation: none; }
+}
+.fx-reduced .chat-item.peek .chat-row, .fx-reduced .chat-msg.rise, .fx-reduced .chat-send.launch .chat-arrow, .fx-reduced .chat-badge.hop, .fx-reduced .chat-fab.ping::after { animation: none; }

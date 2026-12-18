@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{# Витрина компонентов дизайн-системы:
+   все общие компоненты в текущей теме, стиле и размере текста. Данные выдуманные, формы ничего не отправляют.
+   Пополняется по мере появления общих компонентов; это же главный экран для снимков проверки стилей и тем (9.6). #}
+{% block title %}Витрина компонентов{% endblock %}
+{% block content %}
+<div class="cs-page">
+<header class="section-head">
+  <div>
+    <h1>{{ icon('u-magic') }} Витрина компонентов</h1>
+    <p class="muted">Все общие элементы сайта в вашей теме, шрифте и размере текста. Ничего не сохраняется, можно нажимать.</p>
+  </div>
+  <a class="btn btn-ghost" href="{{ url_for('appearance') }}">{{ icon('u-palette') }} Оформление</a>
+</header>
+<nav class="ap-jump" aria-label="Разделы витрины">
+  <a href="#cs-buttons">Кнопки</a><a href="#cs-forms">Поля</a><a href="#cs-seg">Сегменты и вкладки</a><a href="#cs-cards">Карточки</a>
+  <a href="#cs-chips">Плашки и чипы</a><a href="#cs-table">Таблица</a><a href="#cs-states">Состояния</a><a href="#cs-overlays">Окна и уведомления</a>
+</nav>
+
+<section id="cs-buttons" class="card" aria-labelledby="cs-buttons-h">
+  <h2 id="cs-buttons-h" class="card-title">Кнопки</h2>
+  <p class="muted small">Одна главная на область; вторичные тише; опасные — красные. На касании — не ниже 44 px, у кнопки-значка всегда подпись.</p>
+  <div class="row cs-row">
+    <button type="button" class="btn">Главная</button>
+    <button type="button" class="btn btn-ghost">Вторичная</button>
+    <button type="button" class="btn btn-danger">Удалить</button>
+    <button type="button" class="btn btn-danger-ghost">Отменить бой</button>
+    <button type="button" class="btn btn-heal">Лечение</button>
+    <button type="button" class="btn btn-warn">Предупредить</button>
+  </div>
+  <div class="row cs-row">
+    <button type="button" class="btn btn-small">Маленькая</button>
+    <button type="button" class="btn btn-small btn-ghost">Маленькая вторичная</button>
+    <button type="button" class="btn" disabled>Недоступна</button>
+    <button type="button" class="btn" aria-busy="true">Сохраняю…</button>
+    <button type="button" class="icon-btn" aria-label="Отменить последнее" data-tip="Отменить последнее">{{ icon('u-undo') }}</button>
+    <button type="button" class="linkbtn">Кнопка-ссылка</button>
+    <a href="#cs-buttons">Обычная ссылка</a>
+  </div>
+</section>
+
+<section id="cs-forms" class="card" aria-labelledby="cs-forms-h">
+  <h2 id="cs-forms-h" class="card-title">Поля и формы</h2>
+  <form class="cs-form" onsubmit="return false" novalidate>
+    <label>Имя героя <input type="text" value="Элара"></label>
+    <label>Заметка <textarea rows="2">Дорога к башне идёт вдоль реки.</textarea></label>
+    <label>Класс
+      <select><option>Воин</option><option selected>Следопыт</option><option>Волшебник</option></select>
+    </label>
+    <label>Хиты <input type="number" value="28" min="0" aria-describedby="cs-hp-err" aria-invalid="true"></label>
+    <p class="field-err" id="cs-hp-err">Не больше максимума — 36.</p>
+    <label class="check"><input type="checkbox" checked> Видно игрокам</label>
+    <label class="switch"><input type="checkbox" checked><span class="slider"></span> Игроки сами вносят данные</label>
+    <label>Недоступное поле <input type="text" value="Только Мастер" disabled></label>
+  </form>
+</section>
+
+<section id="cs-seg" class="card" aria-labelledby="cs-seg-h">
+  <h2 id="cs-seg-h" class="card-title">Сегменты и вкладки</h2>
+  <div class="seg" role="group" aria-label="Пример сегментов"><button type="button" aria-pressed="true">Всем</button><button type="button" aria-pressed="false">Только мне</button><button type="button" aria-pressed="false" disabled>Скрыто</button></div>
+  <div class="party-tabs cs-tabs" role="tablist" aria-label="Пример вкладок">
+    <button type="button" class="ptab active" role="tab" aria-selected="true">{{ icon('u-shield') }} <span>Отряд</span></button>
+    <button type="button" class="ptab" role="tab" aria-selected="false">{{ icon('u-flag') }} <span>Журнал</span></button>
+    <button type="button" class="ptab" role="tab" aria-selected="false">{{ icon('u-chest') }} <span>Добыча</span></button>
+  </div>
+</section>
+
+<section id="cs-cards" aria-labelledby="cs-cards-h">
+  <h2 id="cs-cards-h">Карточки</h2>
+  <div class="cs-grid">
+    <article class="card"><h3 class="card-title">Обычная карточка</h3><p class="muted">Панель темы, рамка и радиус --radius.</p><button type="button" class="btn btn-small">Действие</button></article>
+    <article class="card wiki"><h3 class="card-title">Карточка вики</h3><p>На перевале зажёгся маяк.</p><blockquote>Тропа вдоль реки.</blockquote></article>
+  </div>
+</section>
+
+<section id="cs-chips" class="card" aria-labelledby="cs-chips-h">
+  <h2 id="cs-chips-h" class="card-title">Плашки и чипы</h2>
+  <p class="row cs-row"><span class="badge">Мастер</span><span class="badge secret">Тайное</span><span class="cat">Раздел</span><span class="cond-chip">Отравлен</span><span class="conc-chip">Концентрация</span></p>
+  <div class="chips"><button type="button" class="chip active">Все</button><button type="button" class="chip">Задания</button><button type="button" class="chip on">Отмечено</button><a class="chip" href="#cs-chips">Ссылка-чип</a></div>
+</section>
+
+<section id="cs-table" class="card" aria-labelledby="cs-table-h">
+  <h2 id="cs-table-h" class="card-title">Таблица</h2>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Участник</th><th class="n">Иниц.</th><th class="n">Хиты</th></tr></thead>
+    <tbody>
+      <tr class="cur" aria-current="true"><td>Торин <span class="badge">ходит</span></td><td class="n">20</td><td class="n">28</td></tr>
+      <tr><td>Элара</td><td class="n">19</td><td class="n">17</td></tr>
+      <tr><td>Гоблин</td><td class="n">12</td><td class="n">7</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="cs-states" class="card" aria-labelledby="cs-states-h">
+  <h2 id="cs-states-h" class="card-title">Состояния</h2>
+  <p><span class="hpbar"><span style="width: 62%"></span></span> 28 / 45 хитов</p>
+  <details class="cs-fold"><summary>Раскрывающийся блок · 3 записи</summary><ul><li>Первая запись</li><li>Вторая запись</li><li>Третья запись</li></ul></details>
+  <p class="empty-state">{{ icon('u-book') }} <span>Здесь пока пусто — так выглядит пустое состояние: одна-две фразы и, если нужно, одно действие.</span></p>
+  <div class="flash flash-ok" role="status">Сохранено.</div>
+  <div class="flash flash-error" role="alert">Не удалось сохранить: нет связи с сервером.</div>
+  <div class="flash flash-info" role="status">Сессия начнётся, когда Мастер её откроет.</div>
+</section>
+
+<section id="cs-overlays" class="card" aria-labelledby="cs-overlays-h">
+  <h2 id="cs-overlays-h" class="card-title">Окна и уведомления</h2>
+  <div class="row cs-row">
+    <button type="button" class="btn btn-ghost" data-dialog="cs-dialog">Открыть окно</button>
+    <button type="button" class="btn btn-ghost" data-cs-sure>«Вы уверены?»</button>
+    <button type="button" class="btn btn-ghost" data-cs-toast="ok">Уведомление «Сохранено»</button>
+    <button type="button" class="btn btn-ghost" data-cs-toast="warn">Предупреждение</button>
+    <button type="button" class="btn btn-ghost" data-cs-toast="error">Ошибка</button>
+    <span class="muted small" data-tip="Подсказка|появляется при наведении, касании или фокусе">Подсказка — наведите</span>
+  </div>
+</section>
+
+<dialog class="modal" id="cs-dialog" aria-labelledby="cs-dialog-t">
+  <h2 id="cs-dialog-t">Пример окна</h2>
+  <p>Заголовок, текст и действия справа; главная кнопка — последней. Esc закрывает.</p>
+  <div class="row cs-dlg-btns"><button type="button" class="btn btn-ghost" data-close>Отмена</button><button type="button" class="btn" data-close>Готово</button></div>
+</dialog>
+</div>
+<script>
+(function () {
+  'use strict';
+  var page = document.querySelector('.cs-page');
+  page.addEventListener('click', function (e) {
+    var t = e.target.closest('[data-cs-toast]');
+    if (t && window.Toast) { window.Toast[t.dataset.csToast]({ok: 'Сохранено', warn: 'Сначала выберите героя', error: 'Не удалось сохранить: нет связи'}[t.dataset.csToast]); return; }
+    if (e.target.closest('[data-cs-sure]') && window.sure) { window.sure('Удалить запись «Дорога к башне»? Её нельзя будет вернуть.', 'Удалить'); return; }
+    var close = e.target.closest('[data-close]'); if (close) { close.closest('dialog').close(); return; }
+    var seg = e.target.closest('.seg button'); if (seg && !seg.disabled) { seg.parentNode.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', b === seg); }); return; }
+    var tab = e.target.closest('.cs-tabs .ptab'); if (tab) { tab.parentNode.querySelectorAll('.ptab').forEach(function (b) { b.classList.toggle('active', b === tab); b.setAttribute('aria-selected', b === tab); }); return; }
+    var chip = e.target.closest('.chips button.chip'); if (chip) { chip.parentNode.querySelectorAll('button.chip').forEach(function (b) { b.classList.toggle('active', b === chip); }); }
+  });
+})();
+</script>
+{% endblock %}

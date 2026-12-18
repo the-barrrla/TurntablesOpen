@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% from "_notes.html" import note_box with context %}
+{% block title %}Журнал · {{ c.name }}{% endblock %}
+{% block live_cid %}{{ c.id }}{% endblock %}
+{% macro kind_seg(name, options, value) -%}
+<div class="seg radio-seg jk-seg" role="group">
+  {% for k, n, ic in options %}<label><input type="radio" name="{{ name }}" value="{{ k }}" {{ 'checked' if k == value }}><span>{{ icon(ic) }} {{ n }}</span></label>{% endfor %}
+</div>
+{%- endmacro %}
+{% block content %}
+<p class="muted small"><a href="{{ url_for('party', cid=c.id) }}#journal">← Отряд</a></p>
+<div class="journal-head">
+  <h1>{{ icon('u-flag') }} Журнал отряда {{ help_q('journal') }}</h1>
+  <p class="muted">{{ campaign_title(c) }}. Задания, вопросы и зацепки пишут и правят все, в любое время.</p>
+  <p class="journal-sketch"><button type="button" class="btn btn-small btn-ghost" data-sketch-open="{{ c.id }}">{{ icon('u-brush') }} Листок для рисования</button></p>
+</div>
+<div id="live-root">
+{% set shown = threads|selectattr('status', 'in', [f_status] if f_status != 'all' else ['open', 'done', 'failed', 'dropped'])|list %}
+{# только что сменила статус и ушла из этого списка: карточка показывает печать и сворачивается (FX.journal в static/fx-cards.js) #}
+{% set leaving = threads|selectattr('id', 'in', just)|rejectattr('status', 'equalto', f_status)|list if f_status != 'all' else [] %}
+{% if f_kind %}{% set shown = shown|selectattr('kind', 'equalto', f_kind)|list %}{% set leaving = leaving|selectattr('kind', 'equalto', f_kind)|list %}{% endif %}
+<div class="journal-layout">
+  <div class="journal-main">
+    <nav class="journal-filters" aria-label="Фильтр">
+      <div class="jf-row">
+        {% for k, n in statuses + [('all', 'Все')] %}{% set cnt = threads|length if k == 'all' else threads|selectattr('status', 'equalto', k)|list|length %}
+        <a class="jf{{ ' on' if f_status == k }}" href="{{ url_for('journal', cid=c.id, status=k, kind=f_kind or None) }}">{{ n }} <i>{{ cnt }}</i></a>{% endfor %}
+      </div>
+      <div class="jf-row">
+        <a class="jf small-jf{{ ' on' if not f_kind }}" href="{{ url_for('journal', cid=c.id, status=f_status) }}">все виды</a>
+        {% for k, n, ic in kinds %}<a class="jf small-jf kind-{{ k }}{{ ' on' if f_kind == k }}" href="{{ url_for('journal', cid=c.id, status=f_status, kind=k) }}">{{ icon(ic) }} {{ n }}</a>{% endfor %}
+      </div>
+    </nav>
+
+    <details class="card journal-new" {{ 'open' if not threads }}>
+      <summary>{{ icon('u-edit') }} Новая запись</summary>
+      <form method="post" action="{{ url_for('journal_new', cid=c.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {{ kind_seg('kind', kinds, 'quest') }}
+        <label>Что это <input name="title" maxlength="160" required placeholder="Найти пропавшего барона, кто подбросил записку…"></label>
+        <label>Подробности <span class="muted small">(необязательно; можно Markdown и [[ссылки на вики]])</span><textarea name="body" rows="3"></textarea></label>
+        <div class="row"><button class="btn">Добавить</button><span class="muted small">Подпишется как: {{ me }}</span></div>
+      </form>
+    </details>
+
+    {% for t in leaving + shown %}{% set gone = loop.index <= leaving|length %}
+    <article class="jt kind-{{ t.kind }} status-{{ t.status }}{{ ' pinned' if t.pinned }}" id="t{{ t.id }}" data-jt="{{ t.status }}"{% if gone %} data-jt-gone{% else %} data-arrive="t{{ t.id }}" data-arrive-at="{{ t.created_at }}"{% endif %}>
+      <header class="jt-head">
+        <span class="jt-ic" title="{{ t.kind_name }}">{{ icon(t.icon) }}</span>
+        <div class="jt-title">
+          <h2><span class="jt-tt">{{ t.title }}</span>{% if t.pinned %} <span class="jt-pin" title="Закреплено">{{ icon('u-pin') }}</span>{% endif %}</h2>
+          <span class="jt-meta">{{ t.kind_name }} · {{ t.as_name }} · {{ when(t.created_at) }}{% if t.updated_at != t.created_at %} · обновлено {{ when(t.updated_at) }}{% endif %}</span>
+        </div>
+        <span class="jt-status st-{{ t.status }}">{{ t.status_name }}</span>
+        {% if t.status != 'open' %}<span class="jt-stamp jts-{{ t.status }}" aria-hidden="true">{{ t.status_name }}</span>{% endif %}
+      </header>
+      {% if t.delete_req %}
+      <div class="jt-delreq">{{ icon('u-warning') }} <span>Просят удалить эту запись.</span>
+        <form method="post" action="{{ url_for('journal_thread', tid=t.id) }}" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="f_status" value="{{ f_status }}">
+        {% if is_admin %}<button class="btn btn-small btn-danger" name="action" value="delete" data-sure="Удалить «{{ t.title }}» вместе со всеми заметками?" data-sure-yes="Удалить">Удалить</button>
+          <button class="btn btn-small btn-ghost" name="action" value="keep">Оставить</button>
+        {% elif t.delete_req == current_user.id %}<span class="muted small">Ждёт решения Мастера.</span> <button class="linkbtn small" name="action" value="unrequest">передумал</button>
+        {% else %}<span class="muted small">Ждёт решения Мастера.</span>{% endif %}</form>
+      </div>
+      {% endif %}
+      {% if t.html %}<div class="wiki jt-body">{{ t.html }}</div>{% endif %}
+
+      {% if t.notes %}
+      <ol class="jt-notes">
+        {% for n in t.notes %}
+        <li class="jn jn-{{ n.kind }}{{ ' del-req' if n.delete_req }}{{ ' private' if n.private }}" id="n{{ n.id }}" data-arrive="n{{ n.id }}" data-arrive-at="{{ n.created_at }}">
+          <span class="jn-tag">{{ icon(n.icon) }} {{ n.kind_name }}</span>
+          <div class="jn-body">
+            <div class="jn-who"><b>{{ n.as_name }}</b> {{ when(n.created_at) }}{% if n.updated_at != n.created_at %} <span class="muted small">· изменено</span>{% endif %}
+              {% if n.private %}<span class="jn-secret" title="Эту запись видят только {{ 'её автор и вы' if is_admin and not n.mine else 'вы и Мастер' }}">{{ icon('u-lock') }} {{ 'тайно: автор и вы' if is_admin and not n.mine else 'видите вы и Мастер' }}</span>{% endif %}</div>
+            <div class="wiki">{{ n.html }}</div>
+            {% if n.delete_req %}<div class="small jn-delreq">{{ icon('u-warning') }} Просят удалить.
+              <form method="post" action="{{ url_for('journal_note', nid=n.id) }}" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="f_status" value="{{ f_status }}">
+              {% if is_admin %}<button class="linkbtn small danger" name="action" value="delete">удалить</button> · <button class="linkbtn small" name="action" value="keep">оставить</button>
+              {% elif n.delete_req == current_user.id %}<button class="linkbtn small" name="action" value="unrequest">передумал</button>{% else %}<span class="muted">ждёт Мастера</span>{% endif %}</form></div>{% endif %}
+            <div class="jn-tools">
+              {% if n.mine or is_admin %}<form method="post" action="{{ url_for('journal_note', nid=n.id) }}" class="inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="f_status" value="{{ f_status }}">
+                <button class="linkbtn small" name="action" value="visibility" title="{{ 'Показать эту запись всему отряду' if n.private else 'Скрыть: видеть будете только вы и Мастер' }}">{{ icon('u-eye') if n.private else icon('u-lock') }}</button></form>{% endif %}
+              <details class="jn-edit"><summary title="Править">{{ icon('u-edit') }}</summary>
+                <form method="post" action="{{ url_for('journal_note', nid=n.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="f_status" value="{{ f_status }}">
+                  {{ kind_seg('kind', note_kinds, n.kind) }}
+                  <textarea name="text" rows="3" required>{{ n.text }}</textarea>
+                  <button class="btn btn-small" name="action" value="edit">Сохранить</button>
+                </form></details>
+              {% if not n.delete_req %}<form method="post" action="{{ url_for('journal_note', nid=n.id) }}" class="inline"
+                    data-sure="{{ 'Удалить эту запись?' if is_admin or (n.private and n.mine) else 'Попросить Мастера удалить эту запись? Пока он не решит, она останется.' }}" data-sure-yes="{{ 'Удалить' if is_admin or (n.private and n.mine) else 'Попросить' }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="f_status" value="{{ f_status }}">
+                <button class="linkbtn danger" name="action" value="delete" title="Удалить">×</button></form>{% endif %}
+            </div>
+          </div>
+        </li>
+        {% endfor %}
+      </ol>
+      {% endif %}
+
+      <form method="post" action="{{ url_for('journal_note_new', tid=t.id) }}" class="jt-add">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="f_status" value="{{ f_status }}">
+        {{ kind_seg('kind', note_kinds, 'note') }}
+        <div class="jt-add-row"><textarea name="text" rows="1" required placeholder="Заметка, идея, теория, предложение…"></textarea><button class="btn btn-small">Добавить</button></div>
+        <label class="switch sw-line small jt-public"><input type="checkbox" name="public" value="1"><span class="slider"></span> Показать всему отряду <span class="muted">(иначе видите только вы{{ '' if is_admin else ' и Мастер' }})</span></label>
+      </form>
+
+      <footer class="jt-tools">
+        <form method="post" action="{{ url_for('journal_thread', tid=t.id) }}" class="seg jt-status-seg">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="status"><input type="hidden" name="f_status" value="{{ f_status }}">
+          {% for k, n in statuses %}<button name="status" value="{{ k }}" aria-pressed="{{ 'true' if t.status == k else 'false' }}">{{ n }}</button>{% endfor %}
+        </form>
+        <form method="post" action="{{ url_for('journal_thread', tid=t.id) }}" class="inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="f_status" value="{{ f_status }}">
+          <button class="btn btn-small btn-ghost" name="action" value="pin" title="{{ 'Открепить' if t.pinned else 'Закрепить наверху' }}">{{ icon('u-pin') }}</button></form>
+        <details class="jt-edit"><summary class="btn btn-small btn-ghost" title="Править">{{ icon('u-edit') }}</summary>
+          <form method="post" action="{{ url_for('journal_thread', tid=t.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="f_status" value="{{ f_status }}">
+            {{ kind_seg('kind', kinds, t.kind) }}
+            <label>Что это <input name="title" maxlength="160" value="{{ t.title }}" required></label>
+            <label>Подробности <textarea name="body" rows="3">{{ t.body }}</textarea></label>
+            <button class="btn btn-small" name="action" value="edit">Сохранить</button>
+          </form></details>
+        {% if not t.delete_req %}
+        <form method="post" action="{{ url_for('journal_thread', tid=t.id) }}" class="inline"
+              data-sure="{{ 'Удалить «' ~ t.title ~ '» вместе со всеми заметками?' if is_admin else 'Попросить Мастера удалить «' ~ t.title ~ '»? Пока он не решит, запись останется.' }}" data-sure-yes="{{ 'Удалить' if is_admin else 'Попросить' }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="f_status" value="{{ f_status }}">
+          <button class="btn btn-small btn-ghost btn-danger-ghost" name="action" value="delete" title="Удалить">×</button></form>
+        {% endif %}
+        {{ note_box('quest', t.id, compact=True) }}
+      </footer>
+    </article>
+    {% else %}
+    <p class="empty-state">{{ icon('u-flag') }} <span>{% if threads %}Здесь пусто. Выберите другой фильтр выше.{% else %}Журнал пуст. Записывайте сюда задания («найти барона»), вопросы («кто подбросил записку?») и зацепки, а под записями делитесь заметками, идеями и теориями. Мастер тоже может писать сюда.{% endif %}</span></p>
+    {% endfor %}
+  </div>
+
+  <aside class="journal-feed card">
+    <h2>{{ icon('u-scroll') }} Что менялось</h2>
+    {% if events %}
+    <ul>
+      {% for e in events %}<li>{% if e.thread_id %}<a href="#t{{ e.thread_id }}" class="jfe-link">{% endif %}<b>{{ e.as_name }}</b> {{ e.text }}{% if e.thread_id %}</a>{% endif %} {{ when(e.created_at) }}</li>{% endfor %}
+    </ul>
+    {% else %}<p class="muted small">Пока ничего.</p>{% endif %}
+  </aside>
+</div>
+</div>
+{% endblock %}

@@ -1,0 +1,92 @@
+/* Подписи стиля «Ночная сказка» (data-style="skazka"): особенности общих компонентов в характере стиля.
+   Подключается последним и только для выбранного стиля (templates/base.html → styles/<стиль>.css).
+   Правила начинаются с :root[data-style="skazka"], чтобы перебивать стили страниц без !important.
+   Образ — ночь из тёмной сказки: звёздное небо, холодный лунный свет по верхней кромке и тёплый свет из окон.
+   Свои цвета стиля (tokens.css): --moon — лунный свет, --ember — жар, --star — звёзды; --rim — лунная кромка, --hot — свет из окна. */
+
+/* =============================== ФОН СТРАНИЦЫ ===============================
+   Ночное небо: редкие звёзды точками, лунное зарево сверху справа, отсвет темы снизу слева. Неподвижно. */
+:root[data-style="skazka"] body {
+  background-image:
+    radial-gradient(1px 1px at 12% 18%, var(--star) 50%, transparent 51%),
+    radial-gradient(1px 1px at 37% 62%, var(--star) 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 71% 33%, var(--star) 50%, transparent 51%),
+    radial-gradient(1px 1px at 88% 81%, var(--star) 50%, transparent 51%),
+    radial-gradient(1px 1px at 55% 9%, var(--star) 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 23% 88%, var(--star) 50%, transparent 51%),
+    radial-gradient(60vw 50vh at 88% -8%, color-mix(in srgb, var(--moon) 20%, transparent), transparent 70%),
+    radial-gradient(70vw 40vh at 10% 110%, var(--glow), transparent 70%);
+  background-size: 420px 380px, 420px 380px, 420px 380px, 420px 380px, 420px 380px, 420px 380px, auto, auto;
+  background-repeat: repeat, repeat, repeat, repeat, repeat, repeat, no-repeat, no-repeat;
+}
+
+/* =============================== КНОПКИ ===============================
+   Главная — горящее окно: арка сверху, тёплый свет наружу; вторичная — лунный контур; нажатие — свет гаснет */
+:root[data-style="skazka"] .btn { border-radius: var(--arch) var(--arch) var(--r-sm) var(--r-sm); }
+:root[data-style="skazka"] .btn-small { border-radius: .7em .7em var(--r-sm) var(--r-sm); }
+:root[data-style="skazka"] .btn:not(.btn-ghost):not(.btn-danger):not(.btn-danger-ghost):not(.btn-heal):not(.btn-warn) {
+  background: linear-gradient(180deg, var(--accent2), var(--accent) 70%); border-color: color-mix(in srgb, var(--accent) 70%, var(--on-accent)); box-shadow: var(--hot); }
+:root[data-style="skazka"] :is(.btn-ghost, .icon-btn) { border-color: color-mix(in srgb, var(--moon) 55%, var(--border)); box-shadow: var(--rim); }
+:root[data-style="skazka"] .btn:not(:disabled):active { transform: translateY(1px); box-shadow: none; }
+@media (hover: hover) {
+  :root[data-style="skazka"] .btn:not(.btn-ghost):not(.btn-danger):not(.btn-danger-ghost):not(.btn-heal):not(.btn-warn):hover {
+    background: linear-gradient(180deg, var(--accent2), var(--accent) 70%); border-color: var(--accent2); box-shadow: 0 0 26px color-mix(in srgb, var(--accent) 65%, transparent); }
+  :root[data-style="skazka"] :is(.btn-ghost, .icon-btn):hover { box-shadow: var(--rim), 0 0 14px color-mix(in srgb, var(--moon) 30%, transparent); }
+}
+:root[data-style="skazka"] .btn:disabled { box-shadow: none; }
+@media (prefers-reduced-motion: reduce) {
+  :root[data-style] :is(.btn, .icon-btn):active { transform: none !important; } }
+
+/* =============================== ПОЛЯ И ФОРМЫ ===============================
+   Тёмный колодец: фон темнее карточки, фокус — лунное кольцо */
+:root[data-style] :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]), textarea, select, .ps-btn) { border-radius: var(--r-sm); }
+:root[data-style="skazka"] :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]), textarea, select, .ps-btn):focus-visible { border-color: var(--moon); }
+
+/* =============================== КАРТОЧКИ ===============================
+   Каменная плита под луной: холодная кромка сверху, низ уходит в тень; заголовок — с полумесяцем.
+   Без position и clip-path: внутри карточек бывают меню и подсказки. */
+:root[data-style] .card { border-radius: var(--r-lg); }
+:root[data-style="skazka"] .card { border-color: var(--border); border-top-color: color-mix(in srgb, var(--moon) 45%, var(--border));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--moon) 7%, var(--panel)) 0, var(--panel) 3.2rem); box-shadow: var(--elev-2); }
+:root[data-style="skazka"] .card > :is(h2, h3):first-child { color: var(--accent2); }
+:root[data-style="skazka"] .card > :is(h2, h3):first-child::before { content: "" / ""; display: inline-block; width: .62em; height: .62em; margin-right: .45em; border-radius: 50%;
+  box-shadow: inset -.2em -.05em 0 0 var(--moon); transform: rotate(-20deg); }
+
+/* =============================== ТАБЛИЦЫ ===============================
+   Строки на тёмном сукне ночи; текущая строка — окно, в котором горит свет */
+:root[data-style="skazka"] .table-wrap { background: var(--felt); border-color: var(--border); box-shadow: var(--rim); }
+:root[data-style="skazka"] .table th { color: var(--muted); letter-spacing: .06em; }
+:root[data-style="skazka"] .table tr:is([aria-current="true"], .current) { background: linear-gradient(90deg, var(--accent-strong), transparent 60%); }
+:root[data-style="skazka"] .table tr:is([aria-current="true"], .current) > :first-child { box-shadow: inset 3px 0 0 var(--accent); }
+
+/* =============================== ВКЛАДКИ И СЕГМЕНТЫ ===============================
+   Активная вкладка и нажатая ячейка — светящееся окно с аркой */
+:root[data-style="skazka"] .ptab { border-radius: .7em .7em var(--r-sm) var(--r-sm); }
+:root[data-style="skazka"] :is(.ptab:is(.active, [aria-selected="true"], [aria-current="page"]), .party-tabs.has-pill .ptab-pill.ptab-pill) {
+  border-radius: .7em .7em var(--r-sm) var(--r-sm); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent), 0 0 14px -4px var(--accent); }
+:root[data-style="skazka"] .seg { border-color: color-mix(in srgb, var(--moon) 35%, var(--border)); }
+:root[data-style] :is(.seg.has-thumb, .seg-radio.has-thumb) input[type=radio]:checked + span { background: transparent; }
+
+/* =============================== ОКНА ===============================
+   Плита с лунной кромкой и тонким лунным ободом; заголовок — цветом света. Без clip-path и смены цвета текста. */
+:root[data-style="skazka"] .modal { border-color: var(--border); border-top-color: color-mix(in srgb, var(--moon) 55%, var(--border));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--moon) 8%, var(--panel)) 0, var(--panel) 4rem); box-shadow: var(--elev-3); }
+:root[data-style="skazka"] .modal > :is(h2, h3):first-child { color: var(--accent2); }
+
+/* =============================== ПЛАШКИ, БЕЙДЖИ, ЧИПЫ ===============================
+   Чип — камешек с лунной кромкой; выбранный — светится, как окно */
+:root[data-style="skazka"] .chip { border-color: var(--border); background: var(--bg2); box-shadow: var(--rim); }
+:root[data-style="skazka"] .chip:is(.active, .on) { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); box-shadow: 0 0 10px -3px var(--accent); }
+
+/* =============================== ПОЛОСА ХИТОВ ===============================
+   Зелье в склянке: заливка светится своим цветом */
+:root[data-style="skazka"] .hpbar { border-radius: var(--r-pill); }
+:root[data-style="skazka"] .hpbar span { border-radius: inherit; box-shadow: 0 0 8px color-mix(in srgb, var(--green) 55%, transparent); }
+:root[data-style="skazka"] .hpbar span.mid { box-shadow: 0 0 8px color-mix(in srgb, var(--gold) 55%, transparent); }
+:root[data-style="skazka"] .hpbar span.low { box-shadow: 0 0 8px color-mix(in srgb, var(--red) 55%, transparent); }
+
+/* =============================== ШАПКА И НИЖНЯЯ ПАНЕЛЬ ===============================
+   .topbar (линия снизу и активный раздел), .tabbar (линия сверху) — лунная черта */
+:root[data-style="skazka"] .topbar { border-bottom-color: var(--border); box-shadow: 0 1px 0 color-mix(in srgb, var(--moon) 14%, transparent); }
+:root[data-style="skazka"] .tabbar { border-top-color: color-mix(in srgb, var(--moon) 40%, var(--border)); }
+:root[data-style="skazka"] .brand { color: var(--accent2); }

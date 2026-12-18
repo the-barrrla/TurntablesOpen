@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Вход для телевизора{% endblock %}
+{% block mainclass %}authwrap{% endblock %}
+{% block content %}
+<div class="card auth">
+  <h1>{{ icon('u-eye') }} Вход для телевизора</h1>
+  <p class="muted">Введите код для ТВ. Мастер берёт его в «Участниках», кнопка «Код для ТВ». Код одноразовый и действует 15 минут.</p>
+  <form method="get" action="{{ url_for('tv_key') }}">
+    <label>Код <input name="code" required autofocus autocomplete="off" autocapitalize="characters" maxlength="12"
+                      inputmode="text" value="{{ code }}" style="font-size: 1.6rem; letter-spacing: .25em; text-transform: uppercase"></label>
+    <button class="btn">Войти</button>
+  </form>
+  <p class="muted small">Можно и без кода: войдите под логином и паролем наблюдателя на <a href="{{ url_for('login') }}">обычной странице входа</a>.</p>
+</div>
+{% endblock %}

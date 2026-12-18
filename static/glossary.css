@@ -1,0 +1,47 @@
+/* Термины глоссария в текстах правил (static/glossary.js): пунктирное подчёркивание, мини-карточка по нажатию. */
+.gl-term { display: inline; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; line-height: inherit;
+  letter-spacing: inherit; text-align: inherit; cursor: help; text-decoration: underline dotted color-mix(in srgb, var(--accent) 70%, transparent);
+  text-decoration-thickness: 1.5px; text-underline-offset: .2em; border-radius: 2px; }
+@media (hover: hover) { .gl-term:hover { color: var(--accent-text); text-decoration-style: solid; } }
+.gl-term:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: 1px; }
+.gl-term[aria-expanded="true"] { background: var(--accent-soft); }
+
+.gl-pop { position: fixed; z-index: 1000; max-width: calc(100vw - 16px); padding: var(--sp-3) var(--sp-4); border-radius: var(--r-lg);
+  background: var(--panel); color: var(--text); border: var(--border-w) solid var(--border); box-shadow: var(--elev-3);
+  font-family: var(--font-body); font-size: var(--fs-md); line-height: var(--lh-snug, 1.4); text-align: left; }
+.gl-pop p { margin: 0; }
+.gl-pop-k { color: var(--muted); font: 500 var(--fs-2xs) var(--font-ui); text-transform: uppercase; letter-spacing: .04em; }
+.gl-pop p.gl-pop-h { font-family: var(--font-head); font-weight: 700; font-size: var(--fs-lg); margin: .1em 0 .3em; }
+.gl-pop p.gl-pop-a { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); margin-top: var(--sp-2);
+  font-family: var(--font-ui); font-size: var(--fs-sm); }
+.gl-pop-x { display: grid; place-items: center; width: 2em; height: 2em; border: 0; border-radius: 50%; background: var(--bg2); color: var(--muted);
+  font-size: 1.1em; cursor: pointer; }
+@media (hover: hover) { .gl-pop-x:hover { color: var(--text); } }
+.gl-pop-x:focus-visible, .gl-pop a:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-off); }
+@media (prefers-reduced-motion: no-preference) {
+  .gl-pop { animation: gl-pop-in var(--dur-2, .18s) var(--ease-out, ease-out); }
+  @keyframes gl-pop-in { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+}
+
+/* Ресурсы трекера (templates/_tracker.html): название — кнопка с пунктиром, по нажатию — карточка с текстом правил
+   (turntables/resource_help.py). Текст бывает длинным: карточка прокручивается, строка «В справочнике / ×» — всегда видна. */
+.res-help { display: inline-block; max-width: 100%; text-align: left; vertical-align: baseline; }
+.hero.compact .res-name .res-help { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+@media (pointer: coarse) {
+  .res-help { position: relative; }
+  .res-help::after { content: ""; position: absolute; inset: -8px -4px; }   /* зона касания выше самой строки */
+}
+.gl-pop.gl-pop-card { max-height: min(75vh, 34rem); overflow-y: auto; overscroll-behavior: contain; padding-bottom: 0; }
+.gl-pop p.gl-pop-from { margin: -.2em 0 .35em; color: var(--muted); font: var(--fs-sm) var(--font-ui); }
+.gl-pop-card .rt { font-size: var(--fs-sm); line-height: 1.45; }
+.gl-pop-card .rt p { margin: 0 0 .5em; }
+.gl-pop-card .rt .rt-h { margin: .7em 0 .2em; }
+.gl-pop-card .rt > :last-child { margin-bottom: 0; }
+.gl-pop-more { margin-top: var(--sp-3); }
+.gl-pop-more > summary { width: fit-content; cursor: pointer; font: 600 var(--fs-sm) var(--font-ui); color: var(--accent-text); }
+@media (hover: hover) { .gl-pop-more > summary:hover { text-decoration: underline; text-underline-offset: .2em; } }
+.gl-pop-more > summary:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-off); border-radius: 2px; }
+.gl-pop-more[open] > summary { margin-bottom: var(--sp-2); }
+@media (pointer: coarse) { .gl-pop-more > summary { display: flex; align-items: center; min-height: var(--touch); } }
+.gl-pop-card p.gl-pop-a { position: sticky; bottom: 0; margin: var(--sp-3) calc(-1 * var(--sp-4)) 0; padding: var(--sp-2) var(--sp-4) var(--sp-3);
+  background: var(--panel); border-top: var(--border-w) solid color-mix(in srgb, var(--border) 70%, transparent); }

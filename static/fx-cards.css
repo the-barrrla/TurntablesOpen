@@ -1,0 +1,270 @@
+/* Новые эффекты у карточки героя и у края экрана (static/fx-cards.js). Подключается после fx.css.
+   Слой .nxf лежит внутри эффекта .fxc на всю его площадь; по его высоте печать и кружки ужимаются в низкой строке. */
+.nxf { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; container: nxf / size; }
+.nxf > * { position: absolute; }
+/* соты щита */
+.nxf-hex { inset: 0; width: 100%; height: 100%; }
+/* цвет заливки не анимируем (браузер путает переходы между color-mix), меняем только её плотность */
+.nxf-hex polygon { fill: var(--blue); fill-opacity: .18; stroke: color-mix(in srgb, var(--blue) 85%, #fff); stroke-width: 1; opacity: 0; }
+.nxf-hex.hit polygon { fill: color-mix(in srgb, var(--blue) 30%, #fff); }
+.nxf-hex.gain polygon { animation: nxf-cell 1.5s ease-out calc(.1s + var(--d)) both; }
+@keyframes nxf-cell { 0% { opacity: 0; transform: scale(.5); fill-opacity: .18; } 16% { opacity: 1; transform: none; fill-opacity: .75; } 45% { opacity: .8; fill-opacity: .2; } 100% { opacity: 0; fill-opacity: .2; } }
+.nxf-hex.hit polygon { animation: nxf-cell-hit .95s ease-out calc(.06s + var(--d) * .7) both; }
+@keyframes nxf-cell-hit { 0% { opacity: 0; fill-opacity: .95; } 14% { opacity: 1; fill-opacity: .95; } 40% { opacity: .75; fill-opacity: .2; } 100% { opacity: 0; fill-opacity: .2; } }
+.nxf-hex.broke polygon { animation: nxf-cell-break 1.5s cubic-bezier(.5, 0, .8, .5) calc(.06s + var(--d) * .7) both; }
+@keyframes nxf-cell-break { 0% { opacity: 0; fill-opacity: .95; } 9% { opacity: 1; fill-opacity: .95; } 32% { opacity: .9; transform: none; fill-opacity: .25; } 100% { opacity: 0; fill-opacity: .25; transform: translate(var(--fx), 46px) rotate(var(--fr)) scale(.7); } }
+.nxf-impact { left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px; border-radius: 50%; border: 2px solid #fff; opacity: 0; animation: nxf-impact .6s ease-out .04s forwards; }
+@keyframes nxf-impact { 0% { opacity: 1; transform: scale(.3); } 100% { opacity: 0; transform: scale(7); } }
+/* пульс */
+.nxf-ecg { left: 0; top: 50%; width: 100%; height: 44px; margin-top: -24px; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+/* Линия открывается слева направо обрезкой всего рисунка, а не штрихом: рисунок растянут на ширину карточки, и штрих на широкой
+   карточке кончался раньше края — линия «обрывалась» посередине. Обрезка идёт по ширине, поэтому доходит до края всегда. */
+.nxf-ecg path { stroke: var(--ec); stroke-width: 2; vector-effect: non-scaling-stroke; }
+@keyframes nxf-wipe { from { clip-path: inset(-24px 100% -24px 0); } to { clip-path: inset(-24px -8px -24px 0); } }
+.nxf-ecg .g { stroke-width: 7; opacity: .35; filter: blur(3px); }
+/* падение до 0 хитов — под звук falling.mp3: линия идёт равномерно, зубцы стоят на ударах сердца (fx-cards.js, C.down) */
+.nxf-ecg.fall { --ec: var(--red); animation: nxf-wipe 2.9s linear both, nxf-out .5s ease-in 3.1s both; }
+.nxf-cold.long { animation-duration: 3.7s; }
+.nxf-ecg.rise { --ec: color-mix(in srgb, var(--green) 70%, #fff); animation: nxf-wipe 1.4s cubic-bezier(.4, 0, .5, 1) .05s both, nxf-out .45s ease-in 1.85s both; }
+@keyframes nxf-trace { to { stroke-dashoffset: 0; } }
+@keyframes nxf-out { to { opacity: 0; } }
+.nxf-cold { inset: 0; background: radial-gradient(ellipse at 50% 50%, color-mix(in srgb, var(--red) 12%, transparent), color-mix(in srgb, var(--red) 55%, #000) 130%); -webkit-backdrop-filter: saturate(.35); backdrop-filter: saturate(.35);
+  animation: nxf-veil 2.5s ease-out both; }
+.nxf-warm { inset: 0; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent2) 38%, transparent) 50%, transparent); transform: translateX(-100%); animation: nxf-pass 1.3s ease-out .5s both; }
+@keyframes nxf-pass { to { transform: translateX(100%); } }
+@keyframes nxf-veil { 0% { opacity: 0; } 18%, 80% { opacity: 1; } 100% { opacity: 0; } }
+/* гибель: цвет уходит, трещина */
+.nxf-grey { inset: 0; background: rgba(40, 48, 66, .22); -webkit-backdrop-filter: grayscale(1) brightness(.72); backdrop-filter: grayscale(1) brightness(.72); animation: nxf-veil 2.9s ease-out both; }
+.nxf-crack { inset: 0; width: 100%; height: 100%; fill: none; stroke-linecap: round; stroke-linejoin: round; animation: nxf-out .45s ease-in 2.4s both; }
+.nxf-crack path { vector-effect: non-scaling-stroke; stroke-dasharray: 1 1.3; stroke-dashoffset: 1.15; animation: nxf-trace .42s cubic-bezier(.3, 0, .2, 1) calc(.22s + var(--d, 0s)) both; }
+/* состояния: сургучная печать своего цвета со значком (поверх нынешнего рисунка) */
+.nxf-seal { right: 12px; top: 9px; width: 46px; height: 46px; display: grid; place-items: center; border-radius: 47% 53% 50% 50% / 52% 47% 53% 48%; color: var(--panel);
+  background: radial-gradient(circle, transparent 0 56%, color-mix(in srgb, var(--ic) 60%, #000) 58% 64%, transparent 67%),
+    radial-gradient(circle at 38% 30%, color-mix(in srgb, var(--ic) 70%, #fff), var(--ic) 55%, color-mix(in srgb, var(--ic) 68%, #000));
+  box-shadow: 0 3px 7px rgba(0, 0, 0, .45); animation: nxf-stamp 2.4s linear both; }
+.nxf-seal .ic { width: 22px; height: 22px; }
+@keyframes nxf-stamp { 0% { opacity: 0; transform: scale(2.6) rotate(-24deg); animation-timing-function: cubic-bezier(.55, 0, .9, .4); } 13% { opacity: 1; transform: rotate(-7deg); } 86% { opacity: 1; transform: rotate(-7deg); } 100% { opacity: 0; transform: rotate(-7deg) scale(.9); } }
+.nxf-ring { right: 12px; top: 9px; width: 46px; height: 46px; border-radius: 50%; border: 2px solid var(--ic); opacity: 0; animation: nxf-ring .6s ease-out .31s forwards; }
+@keyframes nxf-ring { 0% { opacity: .9; transform: scale(1); } 100% { opacity: 0; transform: scale(2.6); } }
+.nxf-seal.half { animation: none; transform: rotate(-7deg); }
+.nxf-seal.half.a { clip-path: polygon(0 0, 56% 0, 44% 100%, 0 100%); animation: nxf-half-a 1.5s cubic-bezier(.5, 0, .8, .5) .35s both; }
+.nxf-seal.half.b { clip-path: polygon(56% 0, 100% 0, 100% 100%, 44% 100%); animation: nxf-half-b 1.5s cubic-bezier(.5, 0, .8, .5) .35s both; }
+@keyframes nxf-half-a { 0% { transform: rotate(-7deg); opacity: 1; } 12% { transform: rotate(-7deg) translateX(-3px); opacity: 1; } 100% { transform: translate(-16px, 52px) rotate(-52deg); opacity: 0; } }
+@keyframes nxf-half-b { 0% { transform: rotate(-7deg); opacity: 1; } 12% { transform: rotate(-7deg) translateX(3px); opacity: 1; } 100% { transform: translate(14px, 56px) rotate(38deg); opacity: 0; } }
+/* без движения: остаётся итог — печать, линия пульса, трещина */
+.fx-reduced .nxf-seal:not(.half), .fx-reduced .nxf-ecg, .fx-reduced .nxf-crack, .fx-reduced .nxf-grey, .fx-reduced .nxf-cold { animation: none !important; }
+.fx-reduced .nxf-seal:not(.half) { transform: rotate(-7deg); }
+.fx-reduced .nxf-hex.broke polygon, .fx-reduced .nxf-warm { display: none; }
+.fx-reduced .nxf-hex polygon { animation: none !important; opacity: .55; }
+@media (prefers-reduced-motion: reduce) {
+  .nxf-seal:not(.half), .nxf-ecg, .nxf-crack, .nxf-grey, .nxf-cold { animation: none !important; }
+  .nxf-seal:not(.half) { transform: rotate(-7deg); }
+  .nxf-hex.broke polygon, .nxf-warm { display: none; }
+  .nxf-hex polygon { animation: none !important; opacity: .55; }
+}
+
+/* трещина гибели видна и на сером: тёмная сердцевина, светлый скол, мягкая светлая кромка */
+.nxf-crack .sh path { stroke: rgba(226, 232, 250, .3); stroke-width: 6; }
+.nxf-crack .sh path:first-child { stroke-width: 8; }
+.nxf-crack .core path { stroke: #060609; stroke-width: 2.4; }
+.nxf-crack .core path:first-child { stroke-width: 4; }
+.nxf-crack .hl path { stroke: rgba(255, 255, 255, .78); stroke-width: 1.1; }
+.nxf-crack .hl path:first-child { stroke-width: 1.4; }
+/* воскрешение на карточке: трещина заливается золотом, цвет возвращается */
+.nxf-grey.back { animation: nxf-unveil 2.6s ease-in-out both; }
+@keyframes nxf-unveil { 0%, 35% { opacity: 1; } 100% { opacity: 0; } }
+.nxf-crack.gold { animation: nxf-out .7s ease-in 2.1s both; }
+.nxf-crack.gold path { animation: none; stroke-dashoffset: 0; }
+.nxf-crack.gold .core path { animation: nxf-gild .9s ease-out .3s both; }
+.nxf-crack.gold .sh path { animation: nxf-gild-sh .9s ease-out .3s both; }
+@keyframes nxf-gild { from { stroke: #060609; } to { stroke: #ffd27a; } }
+@keyframes nxf-gild-sh { from { stroke: rgba(226, 232, 250, .3); } to { stroke: rgba(255, 196, 100, .55); } }
+.nxf-warm.late { animation-delay: 1.15s; }
+.nxf-mote { width: 4px; height: 4px; border-radius: 50%; background: #ffe6a0; box-shadow: 0 0 6px 1px #ffc861; opacity: 0; animation: nxf-mote 1.2s ease-out var(--d) both; }
+@keyframes nxf-mote { 0% { opacity: 0; transform: none; } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), -26px); } }
+.fx-reduced .nxf-grey.back, .fx-reduced .nxf-crack.gold, .fx-reduced .nxf-mote { display: none; }
+@media (prefers-reduced-motion: reduce) { .nxf-grey.back, .nxf-crack.gold, .nxf-mote { display: none; } }
+
+/* ---------- спасброски от смерти, «Стабилен»: линия пульса и кружки в углу ---------- */
+.nxf-ecg.save { --ec: color-mix(in srgb, var(--green) 70%, #fff); animation: nxf-wipe 1.3s cubic-bezier(.4, 0, .5, 1) .05s both, nxf-out .45s ease-in 1.8s both; }
+.nxf-ecg.jolt { --ec: var(--red); animation: nxf-wipe 1.1s cubic-bezier(.3, 0, .6, 1) .05s both, nxf-out .45s ease-in 1.8s both; }
+.nxf-ecg.jolt.two { animation-delay: .05s, 2.1s; }
+/* 20 на спасброске от смерти — под звук second-wind.mp3 (3,5 с): линия идёт равномерно 2,4 с, первый зубец — на главной ноте (0,55 с) */
+.nxf-ecg.rise.gold { --ec: color-mix(in srgb, var(--accent2) 75%, #fff); animation: nxf-wipe 2.4s linear both, nxf-out .5s ease-in 3s both; }
+.nxf-ecg.calm { --ec: color-mix(in srgb, var(--blue) 75%, #fff); animation: nxf-wipe 2s linear .05s both, nxf-out .5s ease-in 2.25s both; }
+.nxf-cold.soft { opacity: .55; }
+.nxf-pips { right: 10px; top: 8px; display: flex; align-items: center; gap: 4px; padding: 3px 6px; border-radius: var(--r-pill, 999px); background: rgba(0, 0, 0, .55); }
+.nxf-pips i { position: relative; width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, .45); box-sizing: border-box; }
+.nxf-pips i.ok.on { background: var(--green); border-color: var(--green); }
+.nxf-pips i.no.on { background: var(--red); border-color: var(--red); }
+.nxf-pips b { width: 1px; height: 10px; margin: 0 2px; background: rgba(255, 255, 255, .3); }
+.nxf-pips i.new { animation: nxf-pip .45s cubic-bezier(.3, 1.6, .5, 1) var(--d) both; }
+.nxf-pips i.new::after { content: ""; position: absolute; inset: -2px; border-radius: 50%; border: 2px solid currentColor; opacity: 0; animation: nxf-ring .6s ease-out calc(var(--d) + .1s) forwards; }
+.nxf-pips i.ok.new::after { color: var(--green); } .nxf-pips i.no.new::after { color: var(--red); }
+@keyframes nxf-pip { from { background: transparent; border-color: rgba(255, 255, 255, .45); transform: scale(.4); } }
+/* ---------- печати: спасбросок, крит, сопротивление, иммунитет, удержанная концентрация ---------- */
+.nxf-seal .nxf-word { font: bold var(--fs-2xs)/1 var(--font-ui); letter-spacing: .04em; text-transform: uppercase; color: inherit; }
+.nxf-seal .nxf-word.big { font-size: calc(var(--fs-2xs) * 2); text-transform: none; }
+.nxf-seal.gold { color: #3a2408; box-shadow: 0 3px 7px rgba(0, 0, 0, .45), 0 0 18px color-mix(in srgb, #ffd27a 70%, transparent); }
+.nxf-seal.hit { animation: nxf-stamp-hit .5s cubic-bezier(.55, 0, .9, .4) both; }
+@keyframes nxf-stamp-hit { 0% { opacity: 0; transform: scale(2.6) rotate(-24deg); } 70% { opacity: 1; transform: rotate(-7deg); } 99% { opacity: 1; } 100% { opacity: 0; transform: rotate(-7deg); } }
+.nxf-seal.half { animation-delay: .5s; }
+.nxf-seal.hold { animation: nxf-stamp 2.4s linear both, nxf-hold .55s ease-in-out .55s both; }
+@keyframes nxf-hold { 0%, 100% { translate: 0 0; } 20% { translate: -4px 1px; } 40% { translate: 3px -1px; } 60% { translate: -2px 0; } 80% { translate: 1px 0; } }
+.nxf-ring.two { animation-delay: .62s; }
+.fx-reduced .nxf-seal.hit { display: none; }
+.fx-reduced .nxf-pips i.new, .fx-reduced .nxf-seal.hold { animation: none; }
+@media (prefers-reduced-motion: reduce) { .nxf-seal.hit { display: none; } .nxf-pips i.new, .nxf-seal.hold { animation: none; } }
+.nxf-seal.side, .nxf-ring.side { right: auto; left: 22px; top: 20px; }
+/* на блоке хитов слева сами хиты — их печать не закрывает, встаёт между ними и числом урона */
+[data-fx-zone="hp"] .nxf-seal.side, [data-fx-zone="hp"] .nxf-ring.side { left: 50%; top: 12px; }
+/* число на сотах щита: ближе к цвету текста и с ореолом цвета страницы — видно и на горящей ячейке, и на пустой */
+.nxf-num { inset: 0; }
+.nxf-num .fxc-num { position: absolute; color: color-mix(in srgb, var(--blue) 45%, var(--text)); text-shadow: 0 0 3px var(--bg), 0 0 3px var(--bg), 0 0 8px var(--bg), 0 0 14px var(--bg); }
+
+/* ---------- натуральные 20 и 1 на карточке: кость по центру, видна лучше ---------- */
+.nxf-scrim { left: 50%; top: 50%; width: 150px; height: 120px; margin: -64px 0 0 -75px; border-radius: 50%; z-index: 1; opacity: 0;
+  background: radial-gradient(ellipse, color-mix(in srgb, var(--panel) 92%, transparent) 30%, color-mix(in srgb, var(--panel) 60%, transparent) 55%, transparent 72%);
+  animation: nxf-scrim 2.4s ease-out both; }
+@keyframes nxf-scrim { 0% { opacity: 0; } 12%, 80% { opacity: 1; } 100% { opacity: 0; } }
+.fxc-d20.nxf-d20 { width: 74px; height: 74px; margin: -41px 0 0 -37px; }
+.nxf-d20 svg { overflow: visible; }
+.nxf-d20 polygon:first-child { fill: var(--panel); stroke-width: 2.6; }
+.nxf-d20 text { font-size: 26px; paint-order: stroke; stroke: var(--panel); stroke-width: 4px; }
+/* натуральная 20 — под звук fortune.mp3 (выбор Мастера 17.12.2026): главная нота на 0,48 с — кость встаёт на ней, лучи вспыхивают тогда же */
+@keyframes nxf-crit { 0% { opacity: 0; transform: scale(.2) rotate(-200deg); animation-timing-function: cubic-bezier(.55, 0, .85, .45); } 7% { opacity: 1; } 18% { opacity: 1; transform: scale(1.25) rotate(0); animation-timing-function: ease-out; } 28% { transform: none; } 86% { opacity: 1; } 100% { opacity: 0; transform: scale(1.1); } }
+.nxf-scrim.long { animation-duration: 2.7s; }
+.nxf-d20.crit { animation-name: nxf-crit; animation-duration: 2.7s; filter: drop-shadow(0 0 10px var(--accent2)) drop-shadow(0 0 2px var(--accent2)); }
+.nxf-d20.fumble { animation-duration: 2.4s; color: color-mix(in srgb, var(--text) 70%, var(--muted)); filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .6)); }
+.nxf-d20 .crack { stroke-width: 2.4; }
+.nxf-d20rays { width: 230px; height: 230px; margin: -115px; animation-duration: 1.8s; }
+.fxc-glint.nxf-glint { animation-delay: var(--d); }      /* искры — на главной ноте и на колокольчике (fx-cards.js, C.nat20) */
+
+/* высокая плитка (телевизор): печать и кружки крупнее — их видно с дивана */
+@container nxf (min-height: 240px) {
+  .nxf-seal, .nxf-ring { width: 72px; height: 72px; }
+  .nxf-seal .ic { width: 38px; height: 38px; }
+  .nxf-seal .nxf-word { font-size: calc(var(--fs-2xs) * 1.6); }
+  .nxf-seal .nxf-word.big { font-size: calc(var(--fs-2xs) * 3); }
+  .nxf-pips { transform: scale(1.8); transform-origin: 100% 0; }
+}
+/* низкая строка (таблица боя, компактный трекер): печать, кружки и кость — меньше и по центру высоты */
+@container nxf (max-height: 70px) {
+  .nxf-seal, .nxf-ring { width: 30px; height: 30px; right: 8px; top: 50%; margin-top: -15px; }
+  .nxf-seal .ic { width: 15px; height: 15px; }
+  .nxf-seal .nxf-word { font-size: calc(var(--fs-2xs) * .72); }
+  .nxf-seal .nxf-word.big { font-size: calc(var(--fs-2xs) * 1.35); }
+  .nxf-seal.side, .nxf-ring.side, [data-fx-zone="hp"] .nxf-seal.side, [data-fx-zone="hp"] .nxf-ring.side { left: auto; right: 24%; top: 50%; }
+  .nxf-pips { right: 5px; top: 3px; padding: 2px 5px; gap: 3px; }
+  .nxf-pips i { width: 8px; height: 8px; }
+  .fxc-d20.nxf-d20 { width: 46px; height: 46px; margin: -23px 0 0 -23px; }
+  .nxf-scrim { width: 96px; height: 64px; margin: -32px 0 0 -48px; }
+  .nxf-d20rays { width: 150px; height: 150px; margin: -75px; }
+}
+
+/* ---------- кромка экрана у владельца героя (FX.edge) ---------- */
+.nxg { position: fixed; inset: 0; z-index: 940; pointer-events: none; display: grid; place-items: center; overflow: hidden; }
+.nxg > i { position: absolute; inset: 0; }
+.nxg b { position: relative; padding: 1.1em 1.5em; text-align: center; text-wrap: balance; background: radial-gradient(ellipse at 50% 50%, rgba(8, 4, 2, .86) 0, rgba(8, 4, 2, .6) 46%, transparent 72%); font: bold clamp(var(--fs-2xl), 6vw, 2.5rem) var(--font-head); color: #f6e7dc; text-shadow: 0 2px 14px #000, 0 0 30px rgba(0, 0, 0, .8); animation: nxg-text 4.4s ease-in-out both; }
+@keyframes nxg-text { 0%, 16% { opacity: 0; filter: blur(8px); } 32%, 78% { opacity: 1; filter: none; } 100% { opacity: 0; } }
+/* удар: края на миг размываются и краснеют, два толчка */
+.nxg-hurt .nxg-blur { -webkit-backdrop-filter: blur(5px) saturate(1.5); backdrop-filter: blur(5px) saturate(1.5);
+  -webkit-mask: radial-gradient(ellipse 75% 70% at 50% 50%, transparent 50%, #000 100%); mask: radial-gradient(ellipse 75% 70% at 50% 50%, transparent 50%, #000 100%); animation: nxg-thump 1.45s ease-out both; }
+.nxg-hurt .nxg-tint { background: radial-gradient(ellipse 80% 75% at 50% 50%, transparent 48%, color-mix(in srgb, var(--nxg, var(--red)) 64%, transparent) 106%); animation: nxg-thump 1.45s ease-out both; }
+@keyframes nxg-thump { 0% { opacity: 0; transform: scale(1.14); } 8% { opacity: 1; transform: scale(1); } 27% { opacity: .45; transform: scale(1.06); } 39% { opacity: .9; transform: scale(1.01); } 100% { opacity: 0; transform: scale(1.12); } }
+/* без сознания: темнеет в глазах, поле зрения сужается в такт пульсу */
+.nxg-down .nxg-blur { -webkit-backdrop-filter: grayscale(1) blur(2px); backdrop-filter: grayscale(1) blur(2px);
+  -webkit-mask: radial-gradient(ellipse 70% 65% at 50% 50%, transparent 16%, #000 78%); mask: radial-gradient(ellipse 70% 65% at 50% 50%, transparent 16%, #000 78%); animation: nxg-tunnel 4.6s ease-in-out both; }
+.nxg-down .nxg-tint { background: radial-gradient(ellipse 76% 70% at 50% 50%, rgba(10, 2, 4, .12) 0, rgba(10, 2, 4, .5) 42%, rgba(10, 2, 4, .96) 86%); animation: nxg-tunnel 4.6s ease-in-out both; }
+@keyframes nxg-tunnel { 0% { opacity: 0; transform: scale(1.7); } 14% { opacity: 1; transform: scale(1.16); } 25% { transform: scale(1.26); } 37% { transform: scale(1.04); } 50% { transform: scale(1.13); } 68% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.35); } }
+/* лечение: края светлеют все разом и гаснут, искры мерцают на месте */
+/* зелёное, а не жёлтое: светлая кромка — зеленоватая, к самому краю — цвет лечения */
+.nxg-heal .nxg-tint { transform-origin: 50% 50%; background: radial-gradient(ellipse 86% 80% at 50% 50%, transparent 48%, color-mix(in srgb, color-mix(in srgb, var(--green) 55%, #e6ffd8) 44%, transparent) 82%, color-mix(in srgb, var(--green) 70%, transparent) 110%);
+  animation: nxg-glow 2.6s ease-in-out both; }
+@keyframes nxg-glow { 0% { opacity: 0; transform: scale(1.05); } 28% { opacity: 1; transform: none; } 62% { opacity: .85; } 100% { opacity: 0; } }
+.nxg > i.nxg-mote { inset: auto; width: var(--s); height: var(--s); margin: calc(var(--s) / -2); border-radius: 50%; opacity: 0; animation: nxg-twinkle 1.5s ease-in-out var(--d) both; }
+.nxg-heal > i.nxg-mote { background: color-mix(in srgb, var(--green) 35%, #f0ffe8); box-shadow: 0 0 8px 2px color-mix(in srgb, var(--green) 85%, #fff); }
+@keyframes nxg-twinkle { 0% { opacity: 0; transform: scale(.3); } 35% { opacity: 1; transform: scale(1.15); } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(.6); } }
+/* предупреждение: янтарная кромка пульсирует дважды */
+.nxg-warn .nxg-tint { background: radial-gradient(ellipse 80% 75% at 50% 50%, rgba(20, 12, 2, .5) 0, color-mix(in srgb, #e0a020 62%, transparent) 108%); animation: nxg-warn 4.2s ease-in-out both; }
+@keyframes nxg-warn { 0% { opacity: 0; } 14% { opacity: 1; } 34% { opacity: .55; } 54% { opacity: 1; } 78% { opacity: .8; } 100% { opacity: 0; } }
+.nxg-warn b { animation-duration: 4.2s; }
+.fx-reduced .nxg > i:not(.nxg-mote), .fx-reduced .nxg b { animation: none !important; }
+.fx-reduced .nxg-mote { display: none; }
+.fx-reduced .nxg-hurt > i { opacity: .7; }
+@media (prefers-reduced-motion: reduce) { .nxg > i:not(.nxg-mote), .nxg b { animation: none !important; } .nxg-mote { display: none; } .nxg-hurt > i { opacity: .7; } }
+
+/* ---------- «остров» с героем: мини-карточка события в общей стопке уведомлений сверху ---------- */
+.nxi { --ic: var(--accent); pointer-events: auto; position: relative; overflow: hidden; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .75em;
+  padding: .5em 1em .5em .6em; border-radius: var(--r-lg); background: var(--panel); color: var(--text); border: 1px solid color-mix(in srgb, var(--ic) 60%, var(--border));
+  box-shadow: var(--elev-3); font-family: var(--font-ui); transform-origin: top center; animation: fb-island .62s cubic-bezier(.3, 1.35, .5, 1); }
+.nxi.out { animation: fb-island-out .32s cubic-bezier(.5, 0, .75, 0) forwards; }
+.nxi.damage { --ic: var(--red); } .nxi.heal { --ic: var(--green); }
+.nxi::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--ic) 32%, transparent) 50%, transparent 70%);
+  transform: translateX(-100%); animation: nxi-sweep .9s ease-out .35s both; }
+@keyframes nxi-sweep { to { transform: translateX(100%); } }
+.nxi-av { position: relative; display: grid; border-radius: 50%; box-shadow: 0 0 0 2px var(--ic); }
+.nxi-av .mini-avatar, .nxi-av img { width: 42px; height: 42px; border-radius: 50%; }
+.nxi.damage .nxi-av { animation: nxi-hit .45s ease-out .32s; }
+@keyframes nxi-hit { 20% { transform: translateX(-5px) rotate(-6deg); } 45% { transform: translateX(4px) rotate(4deg); } 70% { transform: translateX(-2px); } }
+.nxi.heal .nxi-av { animation: nxi-glow 1s ease-out .32s; }
+@keyframes nxi-glow { 30% { box-shadow: 0 0 0 2px var(--ic), 0 0 0 9px color-mix(in srgb, var(--ic) 35%, transparent); } }
+.nxi-body { display: grid; min-width: 0; line-height: 1.25; text-align: left; }
+.nxi-body b { font-family: var(--font-head); font-size: var(--fs-lg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxi-body span { color: var(--muted); font-size: var(--fs-md); }
+.nxi-num { font: bold calc(var(--fs-2xl) * 1.13)/1 var(--font-head); color: var(--ic); font-variant-numeric: tabular-nums; animation: nxi-num .5s cubic-bezier(.3, 1.6, .5, 1) .35s both; }
+@keyframes nxi-num { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: none; } }
+.nxi-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--ic); box-shadow: 0 0 0 4px color-mix(in srgb, var(--ic) 25%, transparent); }
+.fx-reduced .nxi, .fx-reduced .nxi *, .fx-reduced .nxi::before { animation: none; }
+.fx-reduced .nxi::before { display: none; }
+@media (prefers-reduced-motion: reduce) { .nxi, .nxi *, .nxi::before { animation: none; } .nxi::before { display: none; } }
+
+/* ---------- «остров»: у состояния свой цвет и сургучная печать со значком ---------- */
+.nxi.cond .nxi-body span { color: var(--ic); font-weight: 600; }
+.nxi-seal { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 47% 53% 50% 50% / 52% 47% 53% 48%; color: var(--panel);
+  background: radial-gradient(circle, transparent 0 56%, color-mix(in srgb, var(--ic) 62%, #000) 58% 64%, transparent 67%),
+    radial-gradient(circle at 38% 30%, color-mix(in srgb, var(--ic) 72%, #fff), var(--ic) 55%, color-mix(in srgb, var(--ic) 70%, #000));
+  box-shadow: 0 2px 5px rgba(0, 0, 0, .4); animation: nxi-stamp .4s cubic-bezier(.5, 0, .9, .45) .3s both; }
+.nxi-seal .ic { width: 20px; height: 20px; }
+/* под накопившимися уведомлениями её не увидеть — событие с героем всегда сверху стопки */
+.toasts > .nxi { order: -2; }
+@keyframes nxi-stamp { from { opacity: 0; transform: scale(2.4) rotate(-18deg); } to { opacity: 1; transform: rotate(-6deg); } }
+.nxi.off .nxi-seal { animation: nxi-unseal .7s ease-in .5s both; }
+@keyframes nxi-unseal { from { opacity: 1; transform: rotate(-6deg); filter: none; } to { opacity: .4; transform: rotate(-6deg) scale(.86); filter: grayscale(1); } }
+.fx-reduced .nxi-seal { transform: rotate(-6deg); }
+
+/* ---------- журнал отряда: смена статуса на карточке ---------- */
+.jt.jts-go.jts-done .jt-tt, .jt.jts-go.jts-failed .jt-tt { animation: jts-strike .55s cubic-bezier(.6, 0, .3, 1) .5s both; }
+.jt.jts-go.jts-dropped .jt-tt { animation: jts-strike .8s ease-in-out .35s both; }
+.jt.jts-go.jts-open .jt-tt { animation: jts-unstrike .45s ease-in both; background-position: 100% 58%; }
+@keyframes jts-strike { from { background-size: 0% .09em; } to { background-size: 100% .09em; } }
+@keyframes jts-unstrike { from { background-size: 100% .09em; } to { background-size: 0% .09em; } }
+/* штамп: опускается сверху, ударяет, от удара — оттиск-кольцо; карточка проседает на миг */
+.jt.jts-go.jts-done .jt-stamp.jts-done:not(.jts-lift), .jt.jts-go.jts-failed .jt-stamp.jts-failed:not(.jts-lift) { animation: jts-stamp .5s cubic-bezier(.55, 0, .75, .4) both; }
+@keyframes jts-stamp { 0% { opacity: 0; transform: translateY(-.6em) rotate(-22deg) scale(2.4); } 70% { opacity: .95; transform: rotate(-8deg) scale(.92); } 85% { transform: rotate(-8deg) scale(1.04); } 100% { opacity: .75; transform: rotate(-8deg); } }
+.jt.jts-go.jts-done .jt-stamp.jts-done:not(.jts-lift)::after, .jt.jts-go.jts-failed .jt-stamp.jts-failed:not(.jts-lift)::after { content: ''; position: absolute; inset: -.5em -.6em; border-radius: var(--r-md); border: 2px solid currentColor; opacity: 0;
+  animation: jts-ink .55s ease-out .36s both; }
+@keyframes jts-ink { 0% { opacity: .7; transform: scale(.8); } 100% { opacity: 0; transform: scale(1.5); } }
+.jt.jts-go.jts-done { animation: jts-hit .45s ease-out .34s both, jts-dim 1.4s ease-out .8s both; }
+.jt.jts-go.jts-failed { animation: jts-shake .5s ease-out .34s both, jts-dim 1.4s ease-out .9s both; }
+@keyframes jts-hit { 0% { transform: none; } 30% { transform: translateY(2px) scale(.994); } 100% { transform: none; } }
+@keyframes jts-shake { 0%, 100% { transform: none; } 18% { transform: translateX(-5px) rotate(-.3deg); } 36% { transform: translateX(4px) rotate(.2deg); } 54% { transform: translateX(-3px); } 72% { transform: translateX(2px); } }
+@keyframes jts-dim { from { opacity: 1; } to { opacity: .82; } }
+/* отложено: карточка отодвигается вглубь и тускнеет, штамп проступает без удара */
+.jt.jts-go.jts-dropped { animation: jts-aside 1.2s cubic-bezier(.4, 0, .2, 1) both; }
+@keyframes jts-aside { 0% { opacity: 1; transform: none; } 40% { transform: scale(.985) translateX(6px); } 100% { opacity: .82; transform: none; } }
+.jt.jts-go.jts-dropped .jt-stamp.jts-dropped:not(.jts-lift) { animation: jts-fade-stamp 1s ease-out .45s both; }
+@keyframes jts-fade-stamp { from { opacity: 0; transform: rotate(-8deg) scale(1.08); } to { opacity: .75; transform: rotate(-8deg); } }
+/* снова открыто: штамп отрывается и улетает, карточка проясняется */
+.jt .jt-stamp.jts-lift { animation: jts-lift .6s cubic-bezier(.3, 0, .6, 1) both; }
+@keyframes jts-lift { 0% { opacity: .75; transform: rotate(-8deg); } 30% { opacity: .9; transform: rotate(-4deg) translateY(-2px) scale(1.06); } 100% { opacity: 0; transform: rotate(14deg) translate(1.2em, -1.6em) scale(1.25); } }
+.jt.jts-go.jts-open { animation: jts-wake 1.2s ease-out both; }
+@keyframes jts-wake { 0% { opacity: .82; box-shadow: 0 0 0 0 transparent; } 35% { opacity: 1; box-shadow: 0 0 0 2px color-mix(in srgb, var(--jk) 50%, transparent), 0 0 22px color-mix(in srgb, var(--jk) 30%, transparent); } 100% { opacity: 1; box-shadow: 0 0 0 0 transparent; } }
+/* ушла из отфильтрованного списка: после печати карточка сворачивается */
+.jt.jts-fold { overflow: hidden; transition: height .45s cubic-bezier(.5, 0, .2, 1), opacity .35s ease-in, margin .45s, padding .45s; }
+/* ярлык статуса переворачивается */
+.jt-status.jts-flip { animation: jts-flip .84s ease-in-out both; }
+@keyframes jts-flip { 0% { transform: none; } 50% { transform: rotateX(90deg); } 100% { transform: none; } }
+.jt.jts-go.jts-open .jt-status.jts-flip { animation-duration: .36s; }
+@media (prefers-reduced-motion: reduce) { .jt.jts-go, .jt.jts-go *, .jt-stamp.jts-lift { animation: none !important; } }
+.fx-reduced .jt.jts-go, .fx-reduced .jt.jts-go *, .fx-reduced .jt-stamp.jts-lift { animation: none !important; }

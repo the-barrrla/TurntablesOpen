@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Сессия{% endblock %}
+{% block content %}
+{% set ref = request.referrer or '' %}
+{% set back = ref if ref.startswith(request.host_url) and request.path not in ref else url_for('index') %}
+<h1>{{ campaign_title(c) }} — {{ 'сессия ' ~ s.number if s else 'новая сессия' }}</h1>
+<form method="post" class="card" data-unsaved="button[value=save]">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="row">
+    <label class="ses-num">Номер <input type="number" name="number" min="0" inputmode="numeric" value="{{ s.number if s else next_num }}" id="ses-number" aria-describedby="ses-num-hint"></label>
+    <label class="grow">Название (необязательно) <input name="title" maxlength="200" value="{{ s.title if s else '' }}" placeholder="напр. Засада у моста"></label>
+    {% set legacy = s and s.date and not date_iso %}
+    <label>Дата игры {% if legacy %}<input name="date" maxlength="40" value="{{ s.date }}">{% else %}<input type="date" name="date" value="{{ date_iso or '' }}">{% endif %}</label>
+  </div>
+  <p class="ses-num-hint" id="ses-num-hint" role="status" hidden></p>
+  {% if draft %}
+  <div class="flash flash-info">В конец рекапа добавлен черновик из лога сессии с ключевыми событиями. Отредактируйте его и сохраните.</div>
+  {% endif %}
+  {% if s and s.number in stats_sessions(c.id) %}<p class="small">{{ icon('u-dice') }} Для рекапа: <a href="{{ url_for('campaign_stats', cid=c.id, session=s.number) }}" target="_blank" rel="noopener">статистика сессии {{ s.number }}</a> — кто сколько нанёс и получил, криты, «самый невезучий кубик» (откроется в новой вкладке).</p>{% endif %}
+  <label>Рекап: что произошло, что сделали (Markdown, [[ссылки]] на статьи)
+    <textarea name="recap" rows="16" data-mdbar>{{ s.recap if s else '' }}{% if draft %}{{ '
+
+' if s and s.recap }}### События сессии (из лога)
+{{ draft }}{% endif %}</textarea>
+  </label>
+  <label>Встреченные НПС, по строке на каждого, например <code>- [[Трактирщик Боб]] — дал задание</code>
+    <textarea name="npcs" rows="6" data-mdbar>{{ s.npcs if s else '' }}</textarea>
+  </label>
+  <div class="row">
+    <button class="btn" name="action" value="save">Сохранить</button>
+    <a class="btn btn-ghost" href="{{ back }}">Отмена</a>
+    {% if s %}<button type="button" class="btn btn-danger" data-dialog="ses-del-dlg" style="margin-left:auto">Удалить сессию</button>{% endif %}
+  </div>
+</form>
+<script>
+/* Один номер — одна сессия: занятый номер подсказывает, что запись допишется в существующую сессию. */
+(function () {
+  var taken = {{ taken|tojson }}, inp = document.getElementById('ses-number'), hint = document.getElementById('ses-num-hint');
+  function upd() {
+    var n = inp.value.trim(), t = Object.prototype.hasOwnProperty.call(taken, n) ? taken[n] : null;
+    hint.hidden = t === null;
+    if (t !== null) hint.textContent = 'Сессия ' + n + (t ? ' «' + t + '»' : '') + ' уже есть. Эта запись допишется в неё через разделительную черту.';
+  }
+  inp.addEventListener('input', upd); upd();
+})();
+</script>
+{% if s %}
+<dialog class="modal" id="ses-del-dlg" aria-labelledby="ses-del-dlg-t">
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <h2 id="ses-del-dlg-t">Удалить сессию {{ s.number }}{% if s.title %} «{{ s.title }}»{% endif %}?</h2>
+    <p class="muted small">Подходит, чтобы бесследно убрать тестовую игру. Отменить удаление нельзя, но перед каждой сессией сохраняется копия базы: «Участники» → «Резервные копии».</p>
+    <label class="switch sw-line"><input type="checkbox" name="rollback" value="1" checked><span class="slider"></span> Откатить всё, что изменилось за сессию: хиты, ячейки, ресурсы, состояния, предметы, деньги, повышения уровня, бой, отдых</label>
+    <label class="switch sw-line"><input type="checkbox" name="wipe_log" value="1" checked><span class="slider"></span> Удалить строки лога этой сессии</label>
+    <label class="switch sw-line"><input type="checkbox" name="wipe_chat" value="1" checked><span class="slider"></span> Удалить сообщения чата, отправленные во время сессии</label>
+    <p class="muted small">Откат идёт по записям лога, которые можно отменить, от последней к первой. Созданные за сессию персонажи и НПС, правки листа через «✎ Редактировать» и статьи вики не откатываются.</p>
+    <label>Для подтверждения впишите номер сессии ({{ s.number }}) <input name="confirm_number" inputmode="numeric" required autocomplete="off" pattern="{{ s.number }}" title="Номер сессии: {{ s.number }}"></label>
+    <div class="row"><button class="btn btn-danger" name="action" value="delete">Удалить навсегда</button>
+      <button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button></div>
+  </form>
+</dialog>
+{% endif %}
+<script src="{{ asset('mdbar.js') }}" defer></script>
+{% endblock %}

@@ -1,0 +1,98 @@
+/* Генераторы Мастера (turntables/generators.py; templates/generators.html, gen_*.html): формы бросков и результат.
+   Таблицы и значок кости — из rtables.css. Цвета — только переменные темы. Анимаций нет. */
+.gn-lead { max-width: 70ch; }
+.gn-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: .7rem; margin: 1rem 0; }
+.gn-card { display: flex; gap: .8rem; align-items: flex-start; padding: .9em 1em; border: 1px solid var(--border); border-radius: var(--r-xl);
+  background: var(--panel); color: var(--text); text-decoration: none; min-width: 0; }
+.gn-card:hover, .gn-card:focus-visible { border-color: var(--accent); }
+.gn-card-ic { flex: none; display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent2, var(--accent)); }
+.gn-card-ic .ic { width: 1.4rem; height: 1.4rem; }
+.gn-card-tx { display: grid; gap: .2rem; min-width: 0; }
+.gn-card-tx b { font: 700 var(--fs-lg) var(--font-head, inherit); }
+.gn-card-tx small { color: var(--muted); font-size: var(--fs-sm); line-height: 1.4; }
+
+.gn-chips { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .5rem; margin: .8rem 0 1rem; }
+.gn-chips-l { font-weight: 600; }
+.gn-form { display: grid; gap: .9rem; }
+.gn-set { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; gap: .5rem; }
+.gn-set legend { padding: 0; font-weight: 600; }
+.gn-set legend small { font-weight: 400; }
+.gn-fields { display: flex; flex-wrap: wrap; gap: .7rem 1.2rem; align-items: flex-start; }
+.gn-f { display: grid; gap: .3rem; min-width: 0; }
+.gn-f > span { display: flex; align-items: center; gap: .4rem; font-weight: 600; }
+.gn-f input[type=number], .gn-f input[type=text] { width: 7.5rem; font-size: var(--fs-xl); font-weight: 700; text-align: center;
+  font-variant-numeric: tabular-nums; }
+.gn-f select { max-width: 100%; }
+.gn-f small { max-width: 46ch; }
+.gn-go { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .9rem; margin: 0; }
+
+.gn-res { margin-top: 1rem; border-color: var(--accent); }
+.gn-res h2 { margin: 0 0 .5rem; }
+.gn-notes { margin: 0 0 .8rem; padding-left: 1.1em; display: grid; gap: .25rem; color: var(--muted); }
+.gn-loot { display: grid; gap: .7rem; }
+.gn-loot > p { margin: 0; }
+.gn-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.gn-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .3rem .6rem; align-items: center; padding: .5em .7em;
+  border: 1px solid var(--hairline, var(--border)); border-radius: var(--r-lg); background: color-mix(in srgb, var(--accent) 5%, var(--panel)); }
+.gn-row-name input, .gn-row-name select { width: 100%; min-width: 0; }
+.gn-row-qty { display: flex; align-items: center; gap: .3rem; }
+.gn-row-qty input { width: 4.6rem; text-align: center; font-variant-numeric: tabular-nums; }
+.gn-row-hint { grid-column: 1 / -1; }
+.gn-coins { display: flex; flex-wrap: wrap; gap: .5rem 1rem; }
+.gn-coin { display: flex; align-items: center; gap: .35rem; font-weight: 600; }
+.gn-coin input { width: 7.5rem; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* лавка */
+.gn-f-wide { flex: 1 1 16rem; }
+.gn-f input.gn-wide { width: 100%; max-width: 26rem; text-align: left; }
+.gn-f input.gn-text { font-size: inherit; font-weight: inherit; }
+.gn-sum { margin: 0 0 .6rem; }
+.gn-loot h3 { margin: .3rem 0 0; font-size: var(--fs-lg); }
+.gn-row-shop { grid-template-columns: minmax(0, 1fr) auto minmax(6rem, 9rem); }
+.gn-row-price input { width: 100%; min-width: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.gn-goods { max-width: 46rem; max-height: min(60vh, 34rem); overflow: auto; border: 1px solid var(--border); border-radius: var(--r-lg); }
+.gn-price { white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
+.gn-table th:not(:first-child):last-child, .gn-goods th:nth-child(n+2) { text-align: right; }
+.gn-two .gn-table th:last-child { text-align: left; }
+.gn-n-wide { width: 7.5em; }
+
+/* встреча */
+.gn-party { margin: 0; max-width: 80ch; }
+.gn-acts { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; margin: .2rem 0 .7rem; }
+.gn-act-field { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .8rem; margin: 0; }
+.gn-enc { margin-top: 1rem; }
+.gn-enc h2 { margin: 0 0 .6rem; }
+.gn-enc-table { width: 100%; max-width: 60rem; }
+.gn-enc-table th { text-align: left; }
+.gn-enc-table td { vertical-align: middle; }
+.gn-col-cr { white-space: nowrap; }
+.gn-cr-in { display: none; white-space: nowrap; }
+.gn-times { white-space: nowrap; }
+.gn-pick { white-space: nowrap; text-align: right; }
+.gn-pick a { display: inline-block; padding: .35em .2em; }
+.gn-how { margin: .5rem 0 0; padding-left: 1.1em; display: grid; gap: .25rem; }
+
+.gn-tables { margin-top: 1rem; padding: .6em .9em; border: 1px dashed var(--border); border-radius: var(--r-lg); }
+.gn-tables > summary { cursor: pointer; font-weight: 600; }
+.gn-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: .8rem 1.2rem; align-items: start; }
+.gn-table { min-width: 0; }
+
+@media (max-width: 30rem) {
+  .gn-fields { gap: .6rem .8rem; }
+  .gn-f input[type=number], .gn-f input[type=text] { width: 6.4rem; }
+  .gn-go .btn { flex: 1 1 auto; }
+  .gn-row { grid-template-columns: auto minmax(0, 1fr); }
+  .gn-row-name { grid-column: 1 / -1; }
+  .gn-row-hint { grid-column: auto; }
+  .gn-row-shop { grid-template-columns: auto minmax(0, 1fr); }
+  .gn-row-shop .gn-row-hint { grid-column: 1 / -1; }
+  .gn-f-wide { flex-basis: 100%; }
+  .gn-f input.gn-wide { width: 100%; max-width: none; }
+  .gn-col-base { display: none; }
+  .gn-acts .btn, .gn-act-field .btn { flex: 1 1 auto; }
+  .gn-act-field { flex: 1 1 100%; }
+  .gn-col-cr { display: none; }
+  .gn-cr-in { display: inline; }
+  .gn-enc-table td, .gn-enc-table th { padding-left: .35em; padding-right: .35em; }
+}

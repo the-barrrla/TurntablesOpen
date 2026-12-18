@@ -1,0 +1,1032 @@
+{
+ "about": "Встроенные звуки плеера: их читает turntables/music.py",
+ "sounds": [
+  {
+   "key": "tavern",
+   "kind": "ambient",
+   "name": "Таверна: гомон",
+   "tags": "таверна",
+   "takes": [
+    {
+     "f": "tavern-1.mp3",
+     "gain": 45,
+     "dur": 30.0
+    },
+    {
+     "f": "tavern-2.mp3",
+     "gain": 41,
+     "dur": 30.0
+    }
+   ]
+  },
+  {
+   "key": "town-street",
+   "kind": "ambient",
+   "name": "Город: улица",
+   "tags": "город",
+   "takes": [
+    {
+     "f": "town-street-1.mp3",
+     "gain": 86,
+     "dur": 30.0
+    },
+    {
+     "f": "town-street-2.mp3",
+     "gain": 327,
+     "dur": 30.0
+    }
+   ]
+  },
+  {
+   "key": "meadow",
+   "kind": "ambient",
+   "name": "Поле",
+   "tags": "дорога",
+   "takes": [
+    {
+     "f": "meadow-1.mp3",
+     "gain": 554,
+     "dur": 30.0
+    },
+    {
+     "f": "meadow-2.mp3",
+     "gain": 554,
+     "dur": 30.0
+    },
+    {
+     "f": "meadow-3.mp3",
+     "gain": 554,
+     "dur": 30.0
+    },
+    {
+     "f": "meadow-4.mp3",
+     "gain": 554,
+     "dur": 30.0
+    }
+   ]
+  },
+  {
+   "key": "forest-day",
+   "kind": "ambient",
+   "name": "Лес днём",
+   "tags": "лес",
+   "takes": [
+    {
+     "f": "forest-day-1.mp3",
+     "gain": 554,
+     "dur": 30.0
+    },
+    {
+     "f": "forest-day-2.mp3",
+     "gain": 554,
+     "dur": 30.0
+    },
+    {
+     "f": "forest-day-3.mp3",
+     "gain": 240,
+     "dur": 30.0
+    },
+    {
+     "f": "forest-day-4.mp3",
+     "gain": 355,
+     "dur": 30.0
+    }
+   ]
+  },
+  {
+   "key": "night-crickets",
+   "kind": "ambient",
+   "name": "Ночь: сверчки",
+   "tags": "ночь, лагерь",
+   "takes": [
+    {
+     "f": "night-crickets-1.mp3",
+     "gain": 264,
+     "dur": 30.0
+    },
+    {
+     "f": "night-crickets-2.mp3",
+     "gain": 269,
+     "dur": 30.0
+    }
+   ]
+  },
+  {
+   "key": "dungeon",
+   "kind": "ambient",
+   "name": "Подземелье",
+   "tags": "подземелье",
+   "takes": [
+    {
+     "f": "dungeon-1.mp3",
+     "gain": 513,
+     "dur": 30.0
+    },
+    {
+     "f": "dungeon-2.mp3",
+     "gain": 294,
+     "dur": 30.0
+    }
+   ]
+  },
+  {
+   "key": "beast-lair",
+   "kind": "ambient",
+   "name": "Логово зверя",
+   "tags": "босс",
+   "takes": [
+    {
+     "f": "beast-lair-1.mp3",
+     "gain": 70,
+     "dur": 30.0
+    },
+    {
+     "f": "beast-lair-2.mp3",
+     "gain": 145,
+     "dur": 30.0
+    }
+   ]
+  },
+  {
+   "key": "clock-ticking",
+   "kind": "ambient",
+   "name": "Тиканье часов",
+   "tags": "напряжение",
+   "takes": [
+    {
+     "f": "clock-ticking-1.mp3",
+     "gain": 554,
+     "dur": 30.0
+    },
+    {
+     "f": "clock-ticking-2.mp3",
+     "gain": 554,
+     "dur": 30.0
+    },
+    {
+     "f": "clock-ticking-3.mp3",
+     "gain": 554,
+     "dur": 30.0
+    },
+    {
+     "f": "clock-ticking-4.mp3",
+     "gain": 554,
+     "dur": 30.0
+    }
+   ]
+  },
+  {
+   "key": "rain",
+   "kind": "ambient",
+   "name": "Дождь",
+   "tags": "грусть, погода",
+   "takes": [
+    {
+     "f": "rain-1.mp3",
+     "gain": 446,
+     "dur": 30.0
+    },
+    {
+     "f": "rain-2.mp3",
+     "gain": 554,
+     "dur": 30.0
+    }
+   ]
+  },
+  {
+   "key": "downpour",
+   "kind": "ambient",
+   "name": "Ливень",
+   "tags": "погода",
+   "takes": [
+    {
+     "f": "downpour-1.mp3",
+     "gain": 47,
+     "dur": 30.0
+    },
+    {
+     "f": "downpour-2.mp3",
+     "gain": 418,
+     "dur": 30.0
+    }
+   ]
+  },
+  {
+   "key": "wind-howl",
+   "kind": "ambient",
+   "name": "Вой ветра",
+   "tags": "сильный ветер, горы",
+   "takes": [
+    {
+     "f": "wind-howl-1.mp3",
+     "gain": 110,
+     "dur": 30.0
+    },
+    {
+     "f": "wind-howl-2.mp3",
+     "gain": 159,
+     "dur": 30.0
+    }
+   ]
+  },
+  {
+   "key": "tavern-quiet",
+   "kind": "ambient",
+   "name": "Таверна: тихий вечер",
+   "tags": "таверна, разговоры",
+   "takes": [
+    {
+     "f": "tavern-quiet-1.mp3",
+     "gain": 554,
+     "dur": 30.0
+    },
+    {
+     "f": "tavern-quiet-2.mp3",
+     "gain": 554,
+     "dur": 30.0
+    },
+    {
+     "f": "tavern-quiet-3.mp3",
+     "gain": 554,
+     "dur": 30.0
+    }
+   ]
+  },
+  {
+   "key": "rain-window",
+   "kind": "ambient",
+   "name": "Дождь за окном",
+   "tags": "любой дом, таверна",
+   "takes": [
+    {
+     "f": "rain-window-1.mp3",
+     "gain": 554,
+     "dur": 30.0
+    },
+    {
+     "f": "rain-window-2.mp3",
+     "gain": 478,
+     "dur": 30.0
+    },
+    {
+     "f": "rain-window-3.mp3",
+     "gain": 554,
+     "dur": 30.0
+    }
+   ]
+  },
+  {
+   "key": "throne-hall",
+   "kind": "ambient",
+   "name": "Тронный зал",
+   "tags": "дворец, приём у знати",
+   "takes": [
+    {
+     "f": "throne-hall-1.mp3",
+     "gain": 287,
+     "dur": 30.0
+    },
+    {
+     "f": "throne-hall-2.mp3",
+     "gain": 394,
+     "dur": 30.0
+    },
+    {
+     "f": "throne-hall-3.mp3",
+     "gain": 530,
+     "dur": 30.0
+    }
+   ]
+  },
+  {
+   "key": "crowd-murmur",
+   "kind": "ambient",
+   "name": "Ропот толпы",
+   "tags": "суд, казнь, площадь",
+   "takes": [
+    {
+     "f": "crowd-murmur-1.mp3",
+     "gain": 366,
+     "dur": 30.0
+    },
+    {
+     "f": "crowd-murmur-2.mp3",
+     "gain": 486,
+     "dur": 30.0
+    },
+    {
+     "f": "crowd-murmur-3.mp3",
+     "gain": 455,
+     "dur": 30.0
+    }
+   ]
+  },
+  {
+   "key": "sewer",
+   "kind": "ambient",
+   "name": "Канализация",
+   "tags": "городское подземелье",
+   "takes": [
+    {
+     "f": "sewer-1.mp3",
+     "gain": 397,
+     "dur": 30.0
+    },
+    {
+     "f": "sewer-2.mp3",
+     "gain": 554,
+     "dur": 30.0
+    },
+    {
+     "f": "sewer-3.mp3",
+     "gain": 394,
+     "dur": 30.0
+    }
+   ]
+  },
+  {
+   "key": "river-boat",
+   "kind": "ambient",
+   "name": "Лодка на реке",
+   "tags": "дорога",
+   "takes": [
+    {
+     "f": "river-boat-1.mp3",
+     "gain": 526,
+     "dur": 30.0
+    },
+    {
+     "f": "river-boat-2.mp3",
+     "gain": 554,
+     "dur": 30.0
+    },
+    {
+     "f": "river-boat-3.mp3",
+     "gain": 553,
+     "dur": 30.0
+    }
+   ]
+  },
+  {
+   "key": "forest-night",
+   "kind": "ambient",
+   "name": "Лес ночью",
+   "tags": "лес, напряжение",
+   "takes": [
+    {
+     "f": "forest-night-1.mp3",
+     "gain": 554,
+     "dur": 30.0
+    },
+    {
+     "f": "forest-night-2.mp3",
+     "gain": 554,
+     "dur": 30.0
+    },
+    {
+     "f": "forest-night-3.mp3",
+     "gain": 72,
+     "dur": 30.0
+    }
+   ]
+  },
+  {
+   "key": "ship-calm",
+   "kind": "ambient",
+   "name": "Корабль: штиль",
+   "tags": "море, ночь",
+   "takes": [
+    {
+     "f": "ship-calm-1.mp3",
+     "gain": 554,
+     "dur": 30.0
+    },
+    {
+     "f": "ship-calm-2.mp3",
+     "gain": 554,
+     "dur": 30.0
+    },
+    {
+     "f": "ship-calm-3.mp3",
+     "gain": 554,
+     "dur": 30.0
+    }
+   ]
+  },
+  {
+   "key": "graveyard",
+   "kind": "ambient",
+   "name": "Кладбище",
+   "tags": "грусть, напряжение",
+   "takes": [
+    {
+     "f": "graveyard-1.mp3",
+     "gain": 554,
+     "dur": 30.0
+    },
+    {
+     "f": "graveyard-2.mp3",
+     "gain": 554,
+     "dur": 30.0
+    },
+    {
+     "f": "graveyard-3.mp3",
+     "gain": 554,
+     "dur": 30.0
+    }
+   ]
+  },
+  {
+   "key": "ice-cave",
+   "kind": "ambient",
+   "name": "Ледяная пещера",
+   "tags": "подземелье, горы",
+   "takes": [
+    {
+     "f": "ice-cave-1.mp3",
+     "gain": 554,
+     "dur": 30.0
+    },
+    {
+     "f": "ice-cave-2.mp3",
+     "gain": 554,
+     "dur": 30.0
+    },
+    {
+     "f": "ice-cave-3.mp3",
+     "gain": 554,
+     "dur": 30.0
+    }
+   ]
+  },
+  {
+   "key": "lava",
+   "kind": "ambient",
+   "name": "Лава",
+   "tags": "подземелье, босс",
+   "takes": [
+    {
+     "f": "lava-1.mp3",
+     "gain": 98,
+     "dur": 30.0
+    },
+    {
+     "f": "lava-2.mp3",
+     "gain": 108,
+     "dur": 30.0
+    },
+    {
+     "f": "lava-3.mp3",
+     "gain": 99,
+     "dur": 30.0
+    }
+   ]
+  },
+  {
+   "key": "door-creak",
+   "kind": "sfx",
+   "name": "Скрип двери",
+   "tags": "дверь",
+   "takes": [
+    {
+     "f": "door-creak-1.mp3",
+     "gain": 77,
+     "dur": 2.9
+    },
+    {
+     "f": "door-creak-2.mp3",
+     "gain": 49,
+     "dur": 2.8
+    }
+   ]
+  },
+  {
+   "key": "door-slam",
+   "kind": "sfx",
+   "name": "Дверь хлопнула",
+   "tags": "дверь",
+   "takes": [
+    {
+     "f": "door-slam-1.mp3",
+     "gain": 123,
+     "dur": 1.9
+    },
+    {
+     "f": "door-slam-2.mp3",
+     "gain": 80,
+     "dur": 2.0
+    },
+    {
+     "f": "door-slam-3.mp3",
+     "gain": 99,
+     "dur": 1.9
+    }
+   ]
+  },
+  {
+   "key": "door-knock",
+   "kind": "sfx",
+   "name": "Стук в дверь",
+   "tags": "дверь",
+   "takes": [
+    {
+     "f": "door-knock-1.mp3",
+     "gain": 61,
+     "dur": 1.4
+    },
+    {
+     "f": "door-knock-2.mp3",
+     "gain": 64,
+     "dur": 1.3
+    },
+    {
+     "f": "door-knock-3.mp3",
+     "gain": 67,
+     "dur": 1.4
+    }
+   ]
+  },
+  {
+   "key": "lock-picked",
+   "kind": "sfx",
+   "name": "Замок поддался",
+   "tags": "замок, взлом",
+   "takes": [
+    {
+     "f": "lock-picked-1.mp3",
+     "gain": 135,
+     "dur": 2.2
+    },
+    {
+     "f": "lock-picked-2.mp3",
+     "gain": 206,
+     "dur": 2.1
+    }
+   ]
+  },
+  {
+   "key": "thunder-close",
+   "kind": "sfx",
+   "name": "Гром рядом",
+   "tags": "гроза",
+   "takes": [
+    {
+     "f": "thunder-close-1.mp3",
+     "gain": 54,
+     "dur": 5.0
+    },
+    {
+     "f": "thunder-close-2.mp3",
+     "gain": 55,
+     "dur": 5.0
+    },
+    {
+     "f": "thunder-close-3.mp3",
+     "gain": 54,
+     "dur": 4.9
+    }
+   ]
+  },
+  {
+   "key": "thunder-far",
+   "kind": "sfx",
+   "name": "Раскат вдали",
+   "tags": "гроза",
+   "takes": [
+    {
+     "f": "thunder-far-1.mp3",
+     "gain": 55,
+     "dur": 5.4
+    },
+    {
+     "f": "thunder-far-2.mp3",
+     "gain": 51,
+     "dur": 6.0
+    },
+    {
+     "f": "thunder-far-3.mp3",
+     "gain": 59,
+     "dur": 6.0
+    }
+   ]
+  },
+  {
+   "key": "monster-roar",
+   "kind": "sfx",
+   "name": "Рык чудовища",
+   "tags": "существа",
+   "takes": [
+    {
+     "f": "monster-roar-1.mp3",
+     "gain": 49,
+     "dur": 2.5
+    },
+    {
+     "f": "monster-roar-2.mp3",
+     "gain": 49,
+     "dur": 2.7
+    },
+    {
+     "f": "monster-roar-3.mp3",
+     "gain": 49,
+     "dur": 2.8
+    }
+   ]
+  },
+  {
+   "key": "growl-dark",
+   "kind": "sfx",
+   "name": "Рычание из тьмы",
+   "tags": "существа",
+   "takes": [
+    {
+     "f": "growl-dark-1.mp3",
+     "gain": 49,
+     "dur": 2.8
+    },
+    {
+     "f": "growl-dark-2.mp3",
+     "gain": 49,
+     "dur": 2.9
+    },
+    {
+     "f": "growl-dark-3.mp3",
+     "gain": 49,
+     "dur": 2.9
+    }
+   ]
+  },
+  {
+   "key": "wolf-howl",
+   "kind": "sfx",
+   "name": "Вой волка",
+   "tags": "существа",
+   "takes": [
+    {
+     "f": "wolf-howl-1.mp3",
+     "gain": 49,
+     "dur": 3.9
+    },
+    {
+     "f": "wolf-howl-2.mp3",
+     "gain": 49,
+     "dur": 4.0
+    },
+    {
+     "f": "wolf-howl-3.mp3",
+     "gain": 49,
+     "dur": 4.0
+    }
+   ]
+  },
+  {
+   "key": "fireball",
+   "kind": "sfx",
+   "name": "Огненный шар",
+   "tags": "магия",
+   "takes": [
+    {
+     "f": "fireball-1.mp3",
+     "gain": 51,
+     "dur": 3.1
+    },
+    {
+     "f": "fireball-2.mp3",
+     "gain": 49,
+     "dur": 3.1
+    },
+    {
+     "f": "fireball-3.mp3",
+     "gain": 49,
+     "dur": 3.6
+    }
+   ]
+  },
+  {
+   "key": "rockfall",
+   "kind": "sfx",
+   "name": "Обвал",
+   "tags": "обвал, подземелье",
+   "takes": [
+    {
+     "f": "rockfall-1.mp3",
+     "gain": 52,
+     "dur": 3.9
+    },
+    {
+     "f": "rockfall-2.mp3",
+     "gain": 49,
+     "dur": 3.9
+    },
+    {
+     "f": "rockfall-3.mp3",
+     "gain": 51,
+     "dur": 3.9
+    }
+   ]
+  },
+  {
+   "key": "alarm-bell",
+   "kind": "sfx",
+   "name": "Тревожный колокол",
+   "tags": "колокол, тревога",
+   "takes": [
+    {
+     "f": "alarm-bell-1.mp3",
+     "gain": 49,
+     "dur": 5.4
+    },
+    {
+     "f": "alarm-bell-2.mp3",
+     "gain": 49,
+     "dur": 5.2
+    },
+    {
+     "f": "alarm-bell-3.mp3",
+     "gain": 49,
+     "dur": 5.0
+    },
+    {
+     "f": "alarm-bell-4.mp3",
+     "gain": 49,
+     "dur": 5.2
+    }
+   ]
+  },
+  {
+   "key": "bell-toll",
+   "kind": "sfx",
+   "name": "Удар колокола",
+   "tags": "колокол",
+   "takes": [
+    {
+     "f": "bell-toll-1.mp3",
+     "gain": 49,
+     "dur": 4.4
+    },
+    {
+     "f": "bell-toll-2.mp3",
+     "gain": 50,
+     "dur": 4.5
+    },
+    {
+     "f": "bell-toll-3.mp3",
+     "gain": 49,
+     "dur": 4.5
+    }
+   ]
+  },
+  {
+   "key": "music-tavern-jig",
+   "kind": "music",
+   "name": "Таверна: джига",
+   "tags": "таверна, праздник",
+   "about": "скрипка и цимбалы, весёлая джига, бойран",
+   "takes": [
+    {
+     "f": "music/tavern-jig.mp3",
+     "gain": 79,
+     "dur": 150.0
+    }
+   ]
+  },
+  {
+   "key": "music-tavern-evening",
+   "kind": "music",
+   "name": "Таверна: тихий вечер",
+   "tags": "таверна, отдых",
+   "about": "лютня и блокфлейта, медленный вальс",
+   "takes": [
+    {
+     "f": "music/tavern-evening.mp3",
+     "gain": 83,
+     "dur": 120.0
+    }
+   ]
+  },
+  {
+   "key": "music-town-fair",
+   "kind": "music",
+   "name": "Город: ярмарка",
+   "tags": "город, праздник",
+   "about": "шалмей, волынка, колёсная лира, бубен",
+   "takes": [
+    {
+     "f": "music/town-fair.mp3",
+     "gain": 91,
+     "dur": 120.0
+    }
+   ]
+  },
+  {
+   "key": "music-road",
+   "kind": "music",
+   "name": "В путь",
+   "tags": "дорога, путешествие",
+   "about": "струнные, валторна, гитара: начало долгой дороги",
+   "takes": [
+    {
+     "f": "music/road.mp3",
+     "gain": 81,
+     "dur": 120.0
+    }
+   ]
+  },
+  {
+   "key": "music-forest",
+   "kind": "music",
+   "name": "Зачарованный лес",
+   "tags": "лес, магия",
+   "about": "кельтская арфа, деревянная флейта, колокольчики",
+   "takes": [
+    {
+     "f": "music/forest.mp3",
+     "gain": 128,
+     "dur": 120.0
+    }
+   ]
+  },
+  {
+   "key": "music-dungeon",
+   "kind": "music",
+   "name": "Тьма подземелья",
+   "tags": "подземелье, пещера",
+   "about": "низкие виолончели, далёкие литавры, гулкое эхо",
+   "takes": [
+    {
+     "f": "music/dungeon.mp3",
+     "gain": 100,
+     "dur": 120.0
+    }
+   ]
+  },
+  {
+   "key": "music-battle",
+   "kind": "music",
+   "name": "В бой",
+   "tags": "бой",
+   "about": "оркестр, тайко, медь: быстрый и напористый",
+   "takes": [
+    {
+     "f": "music/battle.mp3",
+     "gain": 99,
+     "dur": 120.0
+    }
+   ]
+  },
+  {
+   "key": "music-boss",
+   "kind": "music",
+   "name": "Древнее зло",
+   "tags": "босс, бой",
+   "about": "тяжёлая медь, орган, тремоло струнных",
+   "takes": [
+    {
+     "f": "music/boss.mp3",
+     "gain": 78,
+     "dur": 120.0
+    }
+   ]
+  },
+  {
+   "key": "music-tension",
+   "kind": "music",
+   "name": "Крадёмся",
+   "tags": "напряжение, скрытность",
+   "about": "пиццикато, деревянная коробочка, тихая виолончель",
+   "takes": [
+    {
+     "f": "music/tension.mp3",
+     "gain": 134,
+     "dur": 120.0
+    }
+   ]
+  },
+  {
+   "key": "music-sad",
+   "kind": "music",
+   "name": "Утрата",
+   "tags": "грусть",
+   "about": "виолончель, арфа, одинокая флейта",
+   "takes": [
+    {
+     "f": "music/sad.mp3",
+     "gain": 106,
+     "dur": 120.0
+    }
+   ]
+  },
+  {
+   "key": "music-victory",
+   "kind": "music",
+   "name": "Победа",
+   "tags": "победа, праздник",
+   "about": "фанфары, струнные, литавры: торжество",
+   "takes": [
+    {
+     "f": "music/victory.mp3",
+     "gain": 80,
+     "dur": 120.0
+    }
+   ]
+  },
+  {
+   "key": "music-horror",
+   "kind": "music",
+   "name": "Ужас",
+   "tags": "ужас, напряжение",
+   "about": "скрежет скрипок, расстроенная шкатулка, стук сердца",
+   "takes": [
+    {
+     "f": "music/horror.mp3",
+     "gain": 100,
+     "dur": 120.0
+    }
+   ]
+  },
+  {
+   "key": "music-magic",
+   "kind": "music",
+   "name": "Магия",
+   "tags": "магия",
+   "about": "челеста, колокольчики, арфа: волшебное открытие",
+   "takes": [
+    {
+     "f": "music/magic.mp3",
+     "gain": 78,
+     "dur": 120.0
+    }
+   ]
+  },
+  {
+   "key": "music-desert",
+   "kind": "music",
+   "name": "Пустыня",
+   "tags": "пустыня, дорога, путешествие",
+   "about": "уд, ней, дарбука: караван в дюнах",
+   "takes": [
+    {
+     "f": "music/desert.mp3",
+     "gain": 100,
+     "dur": 120.0
+    }
+   ]
+  },
+  {
+   "key": "music-north",
+   "kind": "music",
+   "name": "Северные снега",
+   "tags": "снега, горы, дорога, путешествие",
+   "about": "хардангерская скрипка, рамочные барабаны, рог",
+   "takes": [
+    {
+     "f": "music/north.mp3",
+     "gain": 94,
+     "dur": 120.0
+    }
+   ]
+  },
+  {
+   "key": "music-sea",
+   "kind": "music",
+   "name": "Море",
+   "tags": "море, корабль, дорога, путешествие",
+   "about": "аккордеон, скрипка, концертина: под парусом",
+   "takes": [
+    {
+     "f": "music/sea.mp3",
+     "gain": 90,
+     "dur": 120.0
+    }
+   ]
+  },
+  {
+   "key": "music-camp",
+   "kind": "music",
+   "name": "Ночь у костра",
+   "tags": "лагерь, отдых, ночь",
+   "about": "гитара и лютня, флейта: отдых под звёздами",
+   "takes": [
+    {
+     "f": "music/camp.mp3",
+     "gain": 107,
+     "dur": 120.0
+    }
+   ]
+  },
+  {
+   "key": "music-castle",
+   "kind": "music",
+   "name": "Замок",
+   "tags": "замок, город",
+   "about": "клавесин, виолы, блокфлейты, труба: королевский зал",
+   "takes": [
+    {
+     "f": "music/castle.mp3",
+     "gain": 106,
+     "dur": 120.0
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,62 @@
+<details class="menu appearance">
+  <summary title="Оформление: стиль, тема, размер текста" aria-label="Оформление">{{ icon('u-palette') }}</summary>
+  <div class="dropdown appearance-panel">
+    {# Быстрое меню: стиль, темы выбранного стиля и «Своя…», размер текста. Шрифты и остальное — на странице «Все настройки оформления». #}
+    <div class="ap-title" id="ap-t-style">Стиль</div>
+    <div class="style-pick" role="group" aria-labelledby="ap-t-style">
+      {% set quick = quick_styles if ui.style_meta in quick_styles else quick_styles + [ui.style_meta] %}
+      {% for st in quick %}{% set T = st.themes[0] %}
+      <button type="button" class="style-btn{{ ' style-extra' if st not in quick_styles }}" data-ui="style" data-value="{{ st.id }}" aria-pressed="{{ 'true' if ui.style == st.id else 'false' }}" title="{{ st.name }}">
+        <span class="swatch" style="background: {{ T.c[0] }}"><i class="sw-panel" style="background: {{ T.c[1] }}"></i><i class="sw-text" style="background: {{ T.c[3] }}"></i><i class="sw-accent" style="background: {{ T.c[2] }}"></i></span><span>{{ st.name }}</span>
+      </button>
+      {% endfor %}
+    </div>
+    <div class="ap-title" id="ap-t-theme">Тема</div>
+    <div class="themes" role="group" aria-labelledby="ap-t-theme">
+      {% set chosen = themes|selectattr('id', 'equalto', ui.theme)|list %}
+      {% for scheme in ['dark', 'light'] %}
+      {% set pick = chosen if chosen and chosen[0].scheme == scheme else themes|selectattr('scheme', 'equalto', scheme)|list %}
+      {% for t in pick[:1] %}{% set T = t %}
+      <button type="button" class="theme-btn" data-ui="theme" data-value="{{ t.id }}" data-bg="{{ t.c[0] }}" data-scheme="{{ t.scheme }}" aria-pressed="{{ 'true' if ui.theme == t.id else 'false' }}">
+        <span class="swatch" style="background: {{ T.c[0] }}"><i class="sw-panel" style="background: {{ T.c[1] }}"></i><i class="sw-text" style="background: {{ T.c[3] }}"></i><i class="sw-accent" style="background: {{ T.c[2] }}"></i></span>
+        <span>{{ t.name }}<br><span class="muted small">{{ 'светлая' if t.scheme == 'light' else 'тёмная' }}</span></span>
+      </button>
+      {% endfor %}
+      {% endfor %}
+      {% if ui.custom %}
+      <button type="button" class="theme-btn theme-extra theme-own" data-ui="theme" data-value="custom" data-bg="{{ ui.custom.bg }}" data-scheme="{{ ui.theme_meta.scheme }}" aria-pressed="{{ 'true' if ui.theme == 'custom' else 'false' }}">
+        <span class="swatch" style="background: {{ ui.custom.bg }}"><i class="sw-panel" style="background: {{ ui.custom.panel }}"></i><i class="sw-text" style="background: {{ ui.custom.text }}"></i><i class="sw-accent" style="background: {{ ui.custom.accent }}"></i></span>
+        <span>Своя<br><span class="muted small">ваши три цвета</span></span>
+      </button>
+      {% else %}
+      <a class="theme-btn theme-extra theme-own theme-new" href="{{ url_for('appearance') }}#custom-theme-title"><span class="swatch swatch-new" aria-hidden="true">+</span><span>Своя<br><span class="muted small">выбрать три цвета</span></span></a>
+      {% endif %}
+    </div>
+    <div class="ap-title">Размер текста</div>
+    <div class="seg scale-seg" role="group" aria-label="Размер текста">
+      {% for k, name, factor in text_scales %}
+      <button type="button" data-ui="scale" data-value="{{ k }}" title="{{ name }} · {{ (factor|float * 100)|round|int }}%" aria-pressed="{{ 'true' if ui.scale == k else 'false' }}" style="font-size: calc(.9rem * {{ factor }})">А<span class="offscreen"> {{ name }}</span><span class="scale-pct" aria-hidden="true">{{ (factor|float * 100)|round|int }}%</span></button>
+      {% endfor %}
+    </div>
+    <div class="ap-links">
+      {% if is_admin %}<a class="linkbtn small" href="{{ url_for('animation_lab') }}">{{ icon('u-magic') }} Лаборатория анимаций</a>{% endif %}
+      <a class="btn theme-catalog-link" href="{{ url_for('appearance') }}">Все настройки оформления →</a>
+    </div>
+  </div>
+</details>
+<script>
+/* После смены стиля с перезагрузкой (страница «Оформление»): меню снова открыто там же — сразу за разметкой меню,
+   до первой отрисовки, чтобы новая страница появилась уже с открытым меню. Флаг ставит скрипт в <head> base.html. */
+(function () {
+  var fx = window.uiStyleFx; if (!fx || !(fx.menu >= 0)) return;
+  var all = document.querySelectorAll('details.appearance'), menu = all[all.length - 1];
+  if (all.length - 1 !== fx.menu) return;
+  menu.open = true;
+  var pick = menu.querySelector('.style-pick'), panel = menu.querySelector('.appearance-panel');
+  if (pick) pick.scrollTop = fx.pick || 0;
+  if (panel) panel.scrollTop = fx.panel || 0;
+  var cur = menu.querySelector('.style-btn[aria-pressed="true"]');
+  if (cur) cur.focus({preventScroll: true});
+})();
+</script>
+{% include "_appearance_script.html" %}
