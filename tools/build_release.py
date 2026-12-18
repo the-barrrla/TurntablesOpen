@@ -19,7 +19,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / "release"
 CACHE = OUT / "cache"
 STAGE = OUT / "Turntables"
-SKIP_TOP = {"tests", "release", "Запустить.bat", ".gitignore", ".gitattributes"}
+SKIP_TOP = {"tests", "docs", "release", "Запустить.bat", ".gitignore", ".gitattributes"}
 
 LAUNCHER = r'''
 using System;
