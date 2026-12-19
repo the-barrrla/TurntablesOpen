@@ -212,8 +212,8 @@ function Update-Portable {
     if (-not $release -or -not $release.tag_name) { return }
     $new = ("$($release.tag_name)" -replace '^v', '').Trim()
     $newVersion = ConvertTo-Version $new
-    $myVersion = ConvertTo-Version $MyVersion
-    if (-not $newVersion -or ($myVersion -and $newVersion -le $myVersion)) { return }
+    $haveVersion = ConvertTo-Version $MyVersion      # не $myVersion: в PowerShell это та же переменная, что $MyVersion
+    if (-not $newVersion -or ($haveVersion -and $newVersion -le $haveVersion)) { return }
     $asset = @($release.assets | Where-Object { $_.name -like '*.zip' }) | Select-Object -First 1
     if (-not $asset) { return }
 
