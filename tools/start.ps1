@@ -123,7 +123,7 @@ $RepoFile = Join-Path $Root 'UPDATE_REPO'
 $Repo = if (Test-Path -LiteralPath $RepoFile) { (Get-Content -LiteralPath $RepoFile -Raw).Trim() } else { '' }
 $ReleaseApi = if ($env:DND_UPDATE_API) { $env:DND_UPDATE_API } elseif ($Repo) { "https://api.github.com/repos/$Repo/releases/latest" } else { '' }
 $UpdateDir = Join-Path $Root '.update'
-$UpdateBroken = Join-Path $UpdateDir 'ПРОЧТИТЕ.txt'     # пометка: обновление сорвалось, старые файлы лежат в .update\old
+$UpdateBroken = Join-Path $UpdateDir 'ПРОЧТИТЕ.txt'     # пометка: обновление сорвалось, старые файлы лежат в .update\<дата>\old
 $KeepOnUpdate = 'data', '.update', '.venv', '.git'
 $VersionFile = Join-Path $Root 'VERSION'
 $MyVersion = if (Test-Path -LiteralPath $VersionFile) { (Get-Content -LiteralPath $VersionFile -Raw).Trim() } else { '' }
@@ -231,14 +231,18 @@ function Update-Portable {
         return
     }
 
-    $old = Join-Path $UpdateDir 'old'
-    $moved = @()      # что из старой версии уже убрано в .update\old
+    # У каждого обновления своя папка в .update. После прошлого обновления там лежит старый Turntables.exe, а он
+    # работает, пока открыто это окно (оно и есть он), и не удаляется: при обновлении кнопкой «Перезапустить сайт»
+    # стирать .update целиком нельзя — «Отказано в доступе». Что удаётся, стираем, остальное уберёт следующий запуск.
+    try { Remove-Item -LiteralPath $UpdateDir -Recurse -Force -ErrorAction SilentlyContinue } catch {}
+    $work = Join-Path $UpdateDir (Get-Date -Format 'yyyyMMdd-HHmmss')
+    $old = Join-Path $work 'old'
+    $moved = @()      # что из старой версии уже убрано в .update\…\old
     $placed = @()     # что из новой уже стоит на месте
     $swapping = $false
     try {
-        if (Test-Path -LiteralPath $UpdateDir) { Remove-Item -LiteralPath $UpdateDir -Recurse -Force }
-        New-Item -ItemType Directory -Path $UpdateDir -Force | Out-Null
-        $zip = Join-Path $UpdateDir $asset.name
+        New-Item -ItemType Directory -Path $work -Force | Out-Null
+        $zip = Join-Path $work $asset.name
         Say "Скачиваю $($asset.name)…" 'Cyan'
         Save-Download $asset.browser_download_url $zip $asset.size
         if ((Get-Item -LiteralPath $zip).Length -ne $asset.size) { throw 'архив скачался не целиком' }
@@ -249,7 +253,7 @@ function Update-Portable {
 
         Say 'Распаковываю…' 'Cyan'
         Add-Type -AssemblyName System.IO.Compression.FileSystem
-        $unpacked = Join-Path $UpdateDir 'new'
+        $unpacked = Join-Path $work 'new'
         [IO.Compression.ZipFile]::ExtractToDirectory($zip, $unpacked)
         Remove-Item -LiteralPath $zip -Force
         $top = @(Get-ChildItem -LiteralPath $unpacked -Force)
@@ -258,7 +262,7 @@ function Update-Portable {
             if (-not (Test-Path -LiteralPath (Join-Path $source $need))) { throw "в архиве нет $need" }
         }
 
-        # старое — в .update\old, новое — на его место; работающий Turntables.exe Windows переносить разрешает
+        # старое — в .update\<дата>\old, новое — на его место; работающий Turntables.exe Windows переносить разрешает
         Say 'Заменяю файлы программы…' 'Cyan'
         $swapping = $true
         New-Item -ItemType Directory -Path $old -Force | Out-Null
@@ -283,7 +287,7 @@ function Update-Portable {
         Say "Обновить не вышло: $why" 'Red'
         if ($swapping) { Say 'Похоже, какой-то файл сайта открыт в другой программе. Закройте окна с папкой сайта и запустите его снова.' 'Yellow' }
         if (-not $restored) {
-            # без старых файлов сайт не запустится: оставляем их в .update\old с пометкой, чтобы следующий запуск их не стёр
+            # без старых файлов сайт не запустится: оставляем их в .update\<дата>\old с пометкой, чтобы следующий запуск их не стёр
             $help = "Не все старые файлы удалось вернуть на место: они лежат в папке $old.`r`n" +
                     "Перенесите их оттуда обратно в $Root (папку data не трогайте), потом удалите папку $UpdateDir.`r`n" +
                     "Или скачайте архив заново: https://github.com/$Repo/releases/latest"
@@ -348,7 +352,7 @@ if (Test-Port) {
 
 $updateStuck = Test-Path -LiteralPath $UpdateBroken
 if ($updateStuck) {
-    Say "Прошлое обновление сорвалось: старые файлы сайта лежат в $UpdateDir\old — что делать, написано в $UpdateBroken" 'Red'
+    Say "Прошлое обновление сорвалось: старые файлы сайта лежат в папке $UpdateDir — что делать, написано в $UpdateBroken" 'Red'
 } elseif (Test-Path -LiteralPath $UpdateDir) {
     Remove-Item -LiteralPath $UpdateDir -Recurse -Force -ErrorAction SilentlyContinue      # остатки прошлого обновления (старый Turntables.exe)
 }
