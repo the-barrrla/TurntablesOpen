@@ -12766,6 +12766,21 @@ def player_api_tracker(cid):
 from turntables import player_api
 player_api.register(app, globals())
 
+RESTART_EXIT_CODE = 75       # с этим кодом сайт выходит по кнопке «Перезапустить сайт»; tools/start.ps1 запускает его снова
+app.jinja_env.globals["RESTART_BY_BUTTON"] = os.environ.get("DND_ALLOW_RESTART") == "1"   # кнопка видна, только когда сайт запущен окном запуска
+
+
+@app.route("/admin/restart", methods=["POST"])
+@admin_required
+def admin_restart():
+    """Перезапуск сайта кнопкой Мастера: сайт выходит с кодом RESTART_EXIT_CODE, а окно запуска (tools/start.ps1)
+    проверяет обновления и запускает его снова. Без окна запуска (python app.py) кнопки нет."""
+    if os.environ.get("DND_ALLOW_RESTART") != "1":
+        return {"ok": False, "error": "Перезапуск кнопкой работает, когда сайт запущен через Turntables.exe или «Запустить.bat»."}, 400
+    threading.Timer(1.0, os._exit, args=(RESTART_EXIT_CODE,)).start()
+    return {"ok": True}
+
+
 import sys
 from turntables import ritual_live
 ritual_seat, ritual_login_arrival = ritual_live.install(sys.modules[__name__])

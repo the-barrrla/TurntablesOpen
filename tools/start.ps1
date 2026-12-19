@@ -5,7 +5,8 @@
 # Сайт видят и телефоны, планшеты, телевизор из той же сети Wi-Fi; только этот компьютер — DND_HOST=127.0.0.1.
 # При запуске, если есть интернет, смотрит на GitHub, не вышла ли новая версия, и предлагает обновиться;
 # DND_NO_UPDATE_CHECK=1 — не проверять.
-# Окно — это и есть сайт: закроете окно — сайт остановится.
+# Окно — это и есть сайт: закроете окно — сайт остановится. Кнопка «Перезапустить сайт» у Мастера выключает сайт,
+# а окно снова проверяет обновления и запускает его.
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -23,6 +24,7 @@ $VenvPy = Join-Path $Root '.venv\Scripts\python.exe'
 $Portable = Test-Path -LiteralPath (Join-Path $Root 'python\python.exe')
 if ($Portable) { $VenvPy = Join-Path $Root 'python\python.exe' }
 $env:PYTHONUTF8 = '1'
+$RestartCode = 75                 # с этим кодом сайт выходит по кнопке «Перезапустить сайт» (RESTART_EXIT_CODE в app.py)
 
 function Say([string]$Text, [string]$Color = 'Gray') { Write-Host $Text -ForegroundColor $Color }
 
@@ -326,6 +328,13 @@ function Update-Git {
     Restart-Updated ''
 }
 
+# при запуске и при перезапуске кнопкой Мастера
+function Invoke-UpdateCheck {
+    if (Test-Path -LiteralPath $UpdateBroken) { return }
+    if ($env:DND_JUST_UPDATED -or $env:DND_NO_UPDATE_CHECK -match '^(1|true|yes|on|да)$') { return }
+    if ($Portable) { Update-Portable } else { Update-Git }
+}
+
 Say ''
 Say '   Turntables' 'Yellow'
 if ($MyVersion) { Say "   $(Format-Version $MyVersion)" 'DarkGray' }
@@ -343,9 +352,7 @@ if ($updateStuck) {
 } elseif (Test-Path -LiteralPath $UpdateDir) {
     Remove-Item -LiteralPath $UpdateDir -Recurse -Force -ErrorAction SilentlyContinue      # остатки прошлого обновления (старый Turntables.exe)
 }
-if (-not $updateStuck -and -not $env:DND_JUST_UPDATED -and $env:DND_NO_UPDATE_CHECK -notmatch '^(1|true|yes|on|да)$') {
-    if ($Portable) { Update-Portable } else { Update-Git }
-}
+Invoke-UpdateCheck
 
 if (-not $Portable) {
 # ---------- окружение .venv ----------
@@ -439,7 +446,19 @@ if (-not $env:DND_NO_BROWSER) {
     } | Out-Null
 }
 
-& $VenvPy (Join-Path $Root 'app.py')
+# Кнопка «Перезапустить сайт» у Мастера (маршрут /admin/restart в app.py) видна, только когда сайт запущен отсюда:
+# сайт выходит с кодом $RestartCode, окно проверяет обновления и запускает его снова, открытые страницы обновятся сами.
+$env:DND_ALLOW_RESTART = '1'
+while ($true) {
+    & $VenvPy (Join-Path $Root 'app.py')
+    if ($LASTEXITCODE -ne $RestartCode) { break }
+    Say ''
+    Say 'Мастер перезапускает сайт…' 'Cyan'
+    $env:DND_NO_BROWSER = '1'          # страница уже открыта и обновится сама
+    $env:DND_JUST_UPDATED = $null      # после перезапуска обновления проверяются снова
+    Invoke-UpdateCheck
+    Say "Запускаю сайт снова: $Url" 'Green'
+}
 Say ''
 Say 'Сайт остановлен.' 'Yellow'
 Read-Host 'Нажмите Enter, чтобы закрыть окно' | Out-Null

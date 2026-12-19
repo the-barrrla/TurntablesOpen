@@ -148,6 +148,8 @@
     <kbd class="sb-kbd" aria-hidden="true">Ctrl K</kbd>
   </form>
   <div class="topright">
+  {# перезапуск сайта кнопкой Мастера (маршрут admin_restart): сайт снова запускает окно запуска, tools/start.ps1 #}
+  {% if is_admin and RESTART_BY_BUTTON %}<button type="button" class="icon-btn topbar-ic" id="restart-site" aria-label="Перезапустить сайт" data-tip="Перезапустить сайт|если что-то зависло; заодно проверит обновления"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></button>{% endif %}
   {% include "_appearance.html" %}
   <span class="chat-slot" aria-hidden="true"></span>
   {# меню под именем — только личное; всё для игры у Мастера — в «Админке» (admin.html, раздел «Игра»).
@@ -398,6 +400,43 @@ document.addEventListener('keydown', function (e) { if (e.key === 'Escape') docu
 <script src="{{ asset('anchors.js') }}" defer></script>
 {% if current_user %}<script>window.CHAT = {api: {{ url_for('chat_api')|tojson }}, icons: {{ asset('icons.svg')|tojson }}, messages: {{ url_for('my_messages')|tojson }}};</script>
 <script src="{{ asset('chat.js') }}" defer></script>{% endif %}
+{% if is_admin and RESTART_BY_BUTTON %}<script>
+/* Кнопка «Перезапустить сайт»: сайт выключается, окно запуска проверяет обновления и запускает его снова,
+   а страница ждёт и обновляется сама. */
+(function () {
+  var btn = document.getElementById('restart-site');
+  if (!btn) return;
+  function note(kind, text, ms) { if (window.Toast && Toast[kind]) Toast[kind](text, ms); }
+  btn.addEventListener('click', function () {
+    if (!confirm('Перезапустить сайт? Все на несколько секунд потеряют связь, данные сохранятся.')) return;
+    var ico = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<span class="fb-dots"><i></i><i></i><i></i></span>';
+    function back() { btn.disabled = false; btn.innerHTML = ico; }
+    fetch({{ url_for('admin_restart')|tojson }}, {
+      method: 'POST', credentials: 'same-origin',
+      headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+      body: 'csrf_token=' + encodeURIComponent({{ csrf_token()|tojson }})
+    }).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j.ok) { note('error', j.error || 'Не удалось перезапустить сайт.'); back(); return; }
+      var start = Date.now(), hinted = false;
+      function again() {
+        var waited = Date.now() - start;
+        if (!hinted && waited > 15000) {
+          hinted = true;
+          note('warn', 'Сайт ещё запускается. Загляните в окно Turntables: может быть, оно спрашивает про обновление. Страница обновится сама.', 0);
+        }
+        if (waited > 20 * 60000) { note('error', 'Сайт так и не ответил. Посмотрите, что пишет окно Turntables.'); back(); return; }
+        setTimeout(wait, 1500);
+      }
+      function wait() {
+        fetch('/', {cache: 'no-store', credentials: 'same-origin'}).then(function (r) {
+          if (r.status < 500) location.reload(); else again();
+        }).catch(again);
+      }
+      setTimeout(wait, 3000);
+    }).catch(function () { note('error', 'Не удалось перезапустить сайт.'); back(); });
+  });
+})();
+</script>{% endif %}
 <script>if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('/sw.js').catch(function () {});</script>
 {% endif %}
 {% if not current_user %}{# вход и регистрация: живые поля, понятные ошибки, живой фон #}
