@@ -335,35 +335,15 @@ def sheet(data, fx=None):
 
 
 def seed_catalog(db, now):
-    """Идемпотентное наполнение. Редактируемые статьи Мастера не перезаписываются."""
+    """Идемпотентное наполнение справочника. Статей в вики не заводит; прежние, которые никто не правил, убирает."""
     db.execute('CREATE TABLE IF NOT EXISTS proficiency_catalog (id TEXT PRIMARY KEY, kind TEXT NOT NULL, name TEXT NOT NULL, data TEXT NOT NULL, article_id INTEGER REFERENCES articles(id) ON DELETE SET NULL)')
     for row in catalog():
+        data = json.dumps(row, ensure_ascii=False)
         old = db.execute('SELECT article_id FROM proficiency_catalog WHERE id = ?', (row['id'],)).fetchone()
-        if old:
-            db.execute('UPDATE proficiency_catalog SET kind=?, name=?, data=? WHERE id=?',
-                       (row['kind'], row['name'], json.dumps(row, ensure_ascii=False), row['id']))
-            if row['kind'] == 'language' and old[0] is not None:
-                article = db.execute('SELECT title, content FROM articles WHERE id=?', (old[0],)).fetchone()
-                if article:
-                    title = row['wiki'] if article[0] == f"{row['name']} — владение" else article[0]
-                    content = '\n\n'.join(part for part in article[1].split('\n\n')
-                        if part not in (
-                            f"Источник: {row['source']}.",
-                            'Владение выбирается в редакторе персонажа, раздел «Владения и языки».',
-                            '[Правила языков (2014)](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/personality-and-background)',
-                        ))
-                    if title != article[0] or content != article[1]:
-                        db.execute('UPDATE articles SET title=?, title_key=?, content=? WHERE id=?',
-                                   (title, ' '.join(title.split()).casefold(), content, old[0]))
+        if old is None:
+            db.execute('INSERT INTO proficiency_catalog VALUES (?, ?, ?, ?, NULL)', (row['id'], row['kind'], row['name'], data))
             continue
-        title = row['wiki']
-        key = ' '.join(title.split()).casefold()
-        content = row['description'] if row['kind'] == 'language' else f"{row['description']}\n\nИсточник: {row['source']}.\n\nВладение выбирается в редакторе персонажа, раздел «Владения и языки»."
-        if row['kind'] != 'language':
-            content += '\n\n[Правила снаряжения (2014)](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/equipment)'
-        category = 'Народы / Языки' if row['kind'] == 'language' else 'Ресурсы / Правила / Владения'
-        db.execute('INSERT OR IGNORE INTO articles (title, title_key, category, content, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
-                   (title, key, category, content, now, now))
-        aid = db.execute('SELECT id FROM articles WHERE title_key=?', (key,)).fetchone()[0]
-        db.execute('INSERT INTO proficiency_catalog VALUES (?, ?, ?, ?, ?)',
-                   (row['id'], row['kind'], row['name'], json.dumps(row, ensure_ascii=False), aid))
+        db.execute('UPDATE proficiency_catalog SET kind=?, name=?, data=? WHERE id=?', (row['kind'], row['name'], data, row['id']))
+        if old[0] is not None and not db.execute('SELECT 1 FROM revisions WHERE article_id=? LIMIT 1', (old[0],)).fetchone():
+            db.execute('DELETE FROM articles WHERE id=?', (old[0],))
+            db.execute('UPDATE proficiency_catalog SET article_id=NULL WHERE id=?', (row['id'],))

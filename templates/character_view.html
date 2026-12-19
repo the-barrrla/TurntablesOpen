@@ -517,7 +517,7 @@
     <h3>Владения и языки</h3>
     <dl class="kv block">
       {% for group in k.proficiencies.groups if group['items'] %}
-      <dt>{{ group.name }}</dt><dd>{% for p in group['items'] %}<a href="{{ p.wiki|articleurl }}" title="{{ p.sources|join('; ') }}">{{ p.name }}</a>{{ ', ' if not loop.last }}{% endfor %}</dd>
+      <dt>{{ group.name }}</dt><dd>{% for p in group['items'] %}<span title="{{ p.sources|join('; ') }}">{{ p.name }}</span>{{ ', ' if not loop.last }}{% endfor %}</dd>
       {% endfor %}
       {% if d.proficiencies %}<dt>Дополнительные записи о владениях</dt><dd class="pre">{{ d.proficiencies }}</dd>{% endif %}
       {% if d.languages %}<dt>Дополнительные записи о языках</dt><dd class="pre">{{ d.languages }}</dd>{% endif %}

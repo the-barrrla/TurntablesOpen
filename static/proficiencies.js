@@ -57,7 +57,7 @@
       });
       return sync();
     }
-    const link = id => `<a href="/wiki/${encodeURIComponent(byId[id].wiki)}" target="_blank" rel="noopener" title="${esc(byId[id].description)}">${esc(byId[id].name)}</a>`;
+    const link = id => `<span title="${esc(byId[id].description)}">${esc(byId[id].name)}</span>`;
     function choiceHtml(c, p) {
       let h = `<fieldset class="prof-choice"><legend>${esc(c.label)}</legend><p class="muted small">Выбрано ${c.selected.length} из ${c.n}${c.optional ? ' (необязательно)' : ''}</p>`;
       for (let n = 0; n < c.n; n++) {

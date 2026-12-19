@@ -15,10 +15,11 @@ known = P.index()
 counts = Counter(r['kind'] for r in P.catalog())
 ok(counts == {'language': 30, 'tool': 39, 'armor': 4, 'weapon': 40, 'skill': 18, 'save': 6}, 'полный каталог базовых владений и языков имеющихся рас')
 ok(len(q('SELECT * FROM proficiency_catalog')) == len(known), 'каталог сохранён в SQLite')
-langs = q("SELECT a.title, a.content FROM articles a JOIN proficiency_catalog p ON p.article_id=a.id WHERE p.kind='language'")
-ok(len(langs) == 30 and all(a['title'] in {r['name'] for r in P.catalog() if r['kind'] == 'language'}
-    and 'Источник:' not in a['content'] and 'Правила языков (2014)' not in a['content']
-    and 'Владение выбирается' not in a['content'] for a in langs), 'страницы языков без служебных вставок')
+ok(not q('SELECT 1 FROM proficiency_catalog WHERE article_id IS NOT NULL') and
+   not q("SELECT 1 FROM articles WHERE category IN ('Народы / Языки', 'Ресурсы / Правила / Владения')"),
+   'справочник владений не заводит статей в вики')
+ok(not q("SELECT 1 FROM articles WHERE title_key='стабилизация'") and q("SELECT 1 FROM articles WHERE title_key='черта на 1 уровне (хоумрул)'"),
+   'в вики только статья, на которую ссылается сайт')
 for key, spec in P.rules().items():
     assert all(i in known for i in spec['fixed']), key
     for c in spec['choices']:
@@ -58,30 +59,20 @@ for background in D.BACKGROUNDS:
     assert all('skill:' + s in p['fixed'] for s in background['skills'])
 ok(True, 'навыки всех 18 предысторий автоматические')
 
-# Старые страницы языков обновляются с сохранением добавленного Мастером текста и дат.
-common_id = q("SELECT article_id FROM proficiency_catalog WHERE id='language:common'")[0]['article_id']
-before = q('SELECT created_at, updated_at FROM articles WHERE id=?', (common_id,))[0]
-x('UPDATE articles SET title=?, title_key=?, content=? WHERE id=?',
-  ('Общий — владение', 'общий — владение',
-   'Язык: Общий. Категория: обычный.\n\nИсточник: Правила языков D&D 5e 2014.\n\n'
-   'Владение выбирается в редакторе персонажа, раздел «Владения и языки».\n\n'
-   '[Правила языков (2014)](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/personality-and-background)\n\nЗаметка Мастера.', common_id))
+# Прежние статьи справочника: нетронутая стирается при запуске, правленная Мастером остаётся.
+def old_article(pid, title):
+    ts = A.now()
+    aid = x("INSERT INTO articles (title, title_key, category, content, created_at, updated_at) VALUES (?, ?, 'Народы / Языки', 'Язык.', ?, ?)",
+            (title, title.casefold(), ts, ts))
+    x('UPDATE proficiency_catalog SET article_id=? WHERE id=?', (aid, pid))
+    return aid
+untouched = old_article('language:common', 'Общий')
+edited = old_article('language:elvish', 'Эльфийский')
+x("INSERT INTO revisions (article_id, title, category, content, edited_at) VALUES (?, 'Эльфийский', 'Народы / Языки', 'Заметка Мастера', ?)", (edited, A.now()))
 A.init_db()
-after = q('SELECT title, content, created_at, updated_at FROM articles WHERE id=?', (common_id,))[0]
-ok(after == dict(title='Общий', content='Язык: Общий. Категория: обычный.\n\nЗаметка Мастера.', **before),
-   'старый язык обновлён без потери текста и дат')
-
-# Вики наполняется один раз; ручные тексты, секретность и удаления не отменяются при запуске.
-row = q("SELECT article_id FROM proficiency_catalog WHERE id='tool:flute'")[0]
-aid = row['article_id']
-x('UPDATE articles SET content=?, is_secret=1 WHERE id=?', ('Авторский текст Мастера', aid))
-A.init_db()
-ok(q('SELECT content, is_secret FROM articles WHERE id=?', (aid,))[0] == {'content':'Авторский текст Мастера','is_secret':1}, 'повторное наполнение не затирает статьи Мастера')
-url = '/wiki/' + known['tool:flute']['wiki']
-ok(pl.get(url).status_code == 404 and gm.get(url).status_code == 200, 'секретность статей вики сохранена')
-x('DELETE FROM articles WHERE id=?', (aid,))
-A.init_db()
-ok(q("SELECT article_id FROM proficiency_catalog WHERE id='tool:flute'")[0]['article_id'] is None, 'удалённая Мастером статья не воскрешается')
+ok(not q('SELECT 1 FROM articles WHERE id=?', (untouched,)) and q('SELECT 1 FROM articles WHERE id=?', (edited,)),
+   'нетронутая статья языка убрана, правленная Мастером осталась')
+ok(q("SELECT article_id FROM proficiency_catalog WHERE id='language:common'")[0]['article_id'] is None, 'справочник больше не ссылается на убранную статью')
 
 r = pl.post('/character/new', data={'csrf_token':pl.t, 'name':'Проверка владений', 'campaign_id':seed.cid, 'data':json.dumps(base)})
 ok(r.status_code == 302, 'сохранение структурированных выборов через настоящий обработчик')

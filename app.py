@@ -962,9 +962,13 @@ def init_db():
     merge_duplicate_sessions(db)     # один номер — одна сессия
     db.row_factory = None
     proficiencies.seed_catalog(db, now())
-    # статьи раздела «Правила», которые кладутся в вики один раз (потом их можно править как обычные статьи)
-    for seed_id, title, filename in (("stabilization-2014", "Стабилизация", "stabilization.md"),
-                                      ("feat-first-level-homerule", "Черта на 1 уровне (хоумрул)", "feat_first_level.md")):
+    # «Стабилизацию» вики больше не получает; прежнюю, если её никто не правил, убираем один раз
+    if db.execute("SELECT 1 FROM wiki_seeds WHERE id = 'stabilization-2014'").fetchone() and \
+            db.execute("INSERT OR IGNORE INTO wiki_seeds (id) VALUES ('stabilization-2014-removed')").rowcount:
+        db.execute("DELETE FROM articles WHERE title_key = ? AND category = 'Правила'"
+                   " AND NOT EXISTS (SELECT 1 FROM revisions r WHERE r.article_id = articles.id)", (key_of("Стабилизация"),))
+    # статья раздела «Правила», которая кладётся в вики один раз (на неё ссылаются настройки кампании)
+    for seed_id, title, filename in (("feat-first-level-homerule", "Черта на 1 уровне (хоумрул)", "feat_first_level.md"),):
         if db.execute("INSERT OR IGNORE INTO wiki_seeds (id) VALUES (?)", (seed_id,)).rowcount:
             with open(os.path.join(BASE_DIR, "wiki_rules", filename), encoding="utf-8") as source:
                 content = source.read().strip()
