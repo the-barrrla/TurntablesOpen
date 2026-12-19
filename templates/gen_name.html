@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{# Генератор имени (turntables/generators.py → gen_name): десять вариантов из базы имён сайта (static/names.json) —
+   таблица к10. Бросок вписывает Мастер или выбирает строку; имя можно поправить, скопировать или сделать НПС
+   (gen_name_npc — НПС спрятан от игроков). Видит только Мастер. #}
+{% block title %}Имя · генератор{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('generators.css') }}">{% endblock %}
+{% block live_cid %}{{ c.id }}{% endblock %}
+{% block content %}
+<p class="small"><a href="{{ url_for('generators', cid=c.id) }}">← Генераторы</a>&emsp;<a href="{{ url_for('npc_list', campaign=c.id) }}">НПС кампании</a></p>
+<h1>{{ icon('u-quill') }} Имя</h1>
+<p class="muted gn-lead">Сайт подбирает десять имён из своей базы имён — той же, что в конструкторе героя и у «Случайного НПС».
+  Бросьте к{{ die }} («0» — это 10) или выберите строку сами. Выбранное имя можно поправить, скопировать или сразу сделать НПС — игроки его не увидят, пока вы не покажете.</p>
+
+{% for e in errors %}<p class="flash flash-error" role="alert">{{ e }}</p>{% endfor %}
+
+<form method="get" action="{{ url_for('gen_name', cid=c.id) }}" class="card gn-form">
+  <input type="hidden" name="seed" value="{{ args.seed }}">
+  <div class="gn-fields">
+    <label class="gn-f"><span>Раса</span>
+      <select name="race">{% for k, name in races %}<option value="{{ k }}"{{ ' selected' if k == args.race }}>{{ name }}</option>{% endfor %}</select></label>
+    <label class="gn-f"><span>Пол</span>
+      <select name="sex">{% for k, name in sexes %}<option value="{{ k }}"{{ ' selected' if k == args.sex }}>{{ name }}</option>{% endfor %}</select></label>
+    <label class="gn-f"><span>Состав</span>
+      <select name="comp">{% for k, name in comps %}<option value="{{ k }}"{{ ' selected' if k == args.comp }}>{{ name }}</option>{% endfor %}</select></label>
+    <label class="gn-f"><span>Имена</span>
+      <select name="style">
+        <option value="">по расе — {{ own_styles }}</option>
+        {% for k, name in styles %}<option value="{{ k }}"{{ ' selected' if k == args.get('style') }}>{{ name }}</option>{% endfor %}
+      </select></label>
+    <label class="gn-f"><span><b class="rt-die">к{{ die }}</b> Бросок</span>
+      <input type="number" name="roll" value="{{ roll }}" min="0" max="{{ die }}" inputmode="numeric" placeholder="1–{{ die }}">
+      <small class="muted">Можно не вписывать и выбрать строку в таблице.</small></label>
+  </div>
+  <p class="gn-go"><button class="btn btn-primary">Показать имена</button>
+    <a class="btn btn-ghost" href="{{ url_for('gen_name', cid=c.id, **more) }}">{{ icon('u-dice') }} Другие имена</a>
+    {% if picked or roll %}<a class="btn btn-ghost" href="{{ url_for('gen_name', cid=c.id, **args) }}">Сбросить выбор</a>{% endif %}</p>
+</form>
+
+{% if made %}
+<p class="card gn-made" role="status">{{ icon('u-user') }} НПС «{{ made.name }}» создан и спрятан от игроков:
+  <a href="{{ url_for('npc_view', nid=made.id) }}">открыть</a> · <a href="{{ url_for('npc_edit', nid=made.id) }}">дописать</a></p>
+{% endif %}
+
+{% if picked %}
+<section class="card gn-res" aria-label="Выбранное имя">
+  <h2>{{ picked.text }}</h2>
+  <p class="gn-sum muted">{{ picked.style }} имена · {{ 'женское' if picked.sex == 'f' else 'мужское' }}{% for k, name in races if k == args.race %} · {{ name|lower }}{% endfor %}</p>
+  <form method="post" action="{{ url_for('gen_name_npc', cid=c.id) }}" class="gn-name-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% for k, v in args.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+    <input type="hidden" name="pick" value="{{ picked.i }}"><input type="hidden" name="npc_sex" value="{{ picked.sex }}">
+    <label class="gn-f gn-f-wide"><span>Имя</span>
+      <input type="text" name="name" value="{{ picked.text }}" maxlength="80" class="gn-wide gn-text" id="gn-name-pick" autocomplete="off">
+      <small class="muted">Можно поправить: так и скопируется, и попадёт в НПС.</small></label>
+    <div class="gn-acts">
+      <button type="button" class="btn btn-ghost" data-gn-copy="gn-name-pick">{{ icon('u-copy') }} Скопировать</button>
+      <button class="btn btn-primary">{{ icon('u-user') }} Создать НПС</button>
+    </div>
+    <p class="muted small">НПС ляжет в эту кампанию с именем, расой и полом, спрятанный от игроков. Остальное допишете в его карточке.</p>
+  </form>
+</section>
+{% endif %}
+
+<section class="card gn-enc" aria-label="Варианты имён">
+  <h2>{% for k, name in races if k == args.race %}{{ name }}{% endfor %}: {% for k, name in comps if k == args.comp %}{{ name|lower }}{% endfor %}</h2>
+  {% if table %}
+  <table class="rt-rows gn-table gn-enc-table gn-name-table">
+    <thead><tr><th scope="col">к{{ die }}</th><th scope="col">Имя</th><th scope="col" class="gn-col-base">Имена</th><th scope="col"><span class="sr-only">Выбрать</span></th></tr></thead>
+    <tbody>
+      {% for r in table %}
+      <tr{% if r.on %} class="on"{% endif %}>
+        <td class="rt-n">{{ r.label }}</td>
+        <td>{{ r.text }}{% if args.sex == 'any' %} <small class="muted">{{ 'ж' if r.sex == 'f' else 'м' }}</small>{% endif %}</td>
+        <td class="gn-col-base muted">{{ r.style }}</td>
+        <td class="gn-pick">{% if r.on %}<b>выбрано</b>{% else %}<a href="{{ url_for('gen_name', cid=c.id, pick=r.i, **args) }}">выбрать</a>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">Для такого сочетания имён в базе нет. Выберите другие имена или состав.</p>
+  {% endif %}
+</section>
+
+<details class="gn-tables">
+  <summary>Откуда имена</summary>
+  <ul class="muted small gn-how">
+    <li>Имена, фамилии и родовые имена — из базы имён сайта: те же стили, что в конструкторе героя. «По расе» — все стили этой расы вперемешку.</li>
+    <li>Прозвища — свой список сайта, в мужском и женском роде.</li>
+    <li>Фамилия-прилагательное встаёт в род имени («Пепельный» — «Пепельная»), славянская — тоже («Волков» — «Волкова»). Родовые имена из двух слов («Боевой Молот») не меняются.</li>
+    <li>«Другие имена» — новый десяток с теми же условиями.</li>
+  </ul>
+</details>
+
+<script>
+/* «Скопировать»: имя из поля — в буфер; если буфер недоступен (адрес без https), выделить и скопировать по-старому */
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('[data-gn-copy]'); if (!b) return;
+  var f = document.getElementById(b.dataset.gnCopy), t = f ? f.value.trim() : ''; if (!t) return;
+  var done = function () { if (window.Toast) Toast.ok('Скопировано: ' + t); };
+  var old = function () { f.focus(); f.select(); try { document.execCommand('copy'); done(); } catch (err) { prompt('Скопируйте имя:', t); } };
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(done, old); else old();
+});
+</script>
+{% endblock %}

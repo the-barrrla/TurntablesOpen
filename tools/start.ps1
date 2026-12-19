@@ -3,10 +3,10 @@
 # Находит Python 3.10+ или предлагает поставить Python 3.13, создаёт окружение .venv, ставит библиотеки
 # из requirements.txt (только когда список поменялся), запускает сайт и открывает его в браузере.
 # Сайт видят и телефоны, планшеты, телевизор из той же сети Wi-Fi; только этот компьютер — DND_HOST=127.0.0.1.
-# При запуске, если есть интернет, смотрит на GitHub, не вышла ли новая версия, и предлагает обновиться;
+# Новую версию ищет сам сайт и предлагает Мастеру окошком на сайте; по «Обновить» это окно меняет файлы программы.
 # DND_NO_UPDATE_CHECK=1 — не проверять.
 # Окно — это и есть сайт: закроете окно — сайт остановится. Кнопка «Перезапустить сайт» у Мастера выключает сайт,
-# а окно снова проверяет обновления и запускает его.
+# а окно запускает его снова.
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -115,18 +115,21 @@ function Test-Port {
 }
 
 # ---------- обновления ----------
-# Готовый архив (Turntables.exe) сверяет свой файл VERSION с последним выпуском на GitHub и по согласию сам скачивает
-# новый архив и заменяет файлы программы. Папку data (герои, карты, картинки) не трогает.
-# Копия из git (Запустить.bat в клоне) обновляется через git pull. Без интернета проверка молча пропускается.
+# Новую версию ищет сам сайт (turntables/site_update.py): раз в час смотрит последний выпуск на GitHub (архив) или делает
+# git fetch (копия из git) и предлагает Мастеру обновиться окошком на сайте. Когда Мастер нажал «Обновить», сайт скачивает
+# в .update только изменённые файлы (или, если изменилось почти всё, архив целиком), кладёт рядом .update\ready.json и выходит
+# с кодом $RestartCode. Это окно без вопросов меняет файлы программы, удаляет пропавшие в новой версии
+# (папку data не трогает) и запускает уже новую версию. Не вышло — пишет data\update_result.json, и сайт покажет Мастеру ошибку.
 # Откуда брать выпуски (владелец/репозиторий на GitHub), архиву при сборке пишет tools/build_release.py в файл UPDATE_REPO.
 $RepoFile = Join-Path $Root 'UPDATE_REPO'
 $Repo = if (Test-Path -LiteralPath $RepoFile) { (Get-Content -LiteralPath $RepoFile -Raw).Trim() } else { '' }
-$ReleaseApi = if ($env:DND_UPDATE_API) { $env:DND_UPDATE_API } elseif ($Repo) { "https://api.github.com/repos/$Repo/releases/latest" } else { '' }
 $UpdateDir = Join-Path $Root '.update'
+$ReadyFile = Join-Path $UpdateDir 'ready.json'          # согласие Мастера с сайта: что ставить
 $UpdateBroken = Join-Path $UpdateDir 'ПРОЧТИТЕ.txt'     # пометка: обновление сорвалось, старые файлы лежат в .update\<дата>\old
 $KeepOnUpdate = 'data', '.update', '.venv', '.git'
 $VersionFile = Join-Path $Root 'VERSION'
 $MyVersion = if (Test-Path -LiteralPath $VersionFile) { (Get-Content -LiteralPath $VersionFile -Raw).Trim() } else { '' }
+$data = if ($env:DND_DATA_DIR) { $env:DND_DATA_DIR } else { Join-Path $Root 'data' }
 
 # номер выпуска: «4» → «версия 4»; старые выпуски-даты: 2026.12.18.2 → «версия от 18.12.2026, выпуск 2»
 function Format-Version([string]$V) {
@@ -139,58 +142,13 @@ function Format-Version([string]$V) {
     return $V
 }
 
-function ConvertTo-Version([string]$V) {
-    $V = $V.Trim() -replace '^v', ''
-    if ($V -match '^\d+$') { $V = "$V.0" }      # номер выпуска «4» сравнивается как 4.0
-    try { return [version]$V } catch { return $null }
-}
-
-function Get-LatestRelease {
-    if (-not $ReleaseApi) { return $null }
+# ошибку замены файлов сайт покажет Мастеру окошком (turntables/site_update.py читает и удаляет этот файл)
+function Write-UpdateResult([string]$Version, [string]$Why) {
     try {
-        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-        return Invoke-RestMethod -Uri $ReleaseApi -TimeoutSec 6 -UseBasicParsing -UserAgent 'Turntables' -Headers @{ Accept = 'application/vnd.github+json' }
-    } catch { return $null }
-}
-
-# пункты списка из раздела «Что нового» в описании выпуска: до следующего заголовка или до конца списка
-function Get-WhatsNew([string]$Body) {
-    $lines = @()
-    $inside = $false
-    foreach ($line in ("$Body" -split "`r?`n")) {
-        if ($line -match '^\s*#+\s*Что нового') { $inside = $true; continue }
-        if (-not $inside) { continue }
-        if ($line -match '^\s*#') { break }
-        if ($line -match '^\s*[-*•]\s+(.+)$') { $lines += '• ' + $Matches[1].Trim() }
-        elseif ($line.Trim() -and $lines) { break }
-    }
-    return @($lines | Select-Object -First 8)
-}
-
-function Save-Download([string]$Link, [string]$File, [long]$Size) {
-    $request = [Net.HttpWebRequest]::Create($Link)
-    $request.UserAgent = 'Turntables'
-    $request.Timeout = 30000
-    $request.ReadWriteTimeout = 60000
-    $response = $request.GetResponse()
-    $total = if ($response.ContentLength -gt 0) { $response.ContentLength } else { $Size }
-    $in = $response.GetResponseStream()
-    $out = [IO.File]::Create($File)
-    $buffer = New-Object byte[] (1MB)
-    $done = 0
-    $shown = -1
-    try {
-        while (($n = $in.Read($buffer, 0, $buffer.Length)) -gt 0) {
-            $out.Write($buffer, 0, $n)
-            $done += $n
-            $percent = if ($total -gt 0) { [int][math]::Floor(100 * $done / $total) } else { 0 }
-            if ($percent -ne $shown) {
-                Write-Host ("`r   Скачано {0}% — {1} из {2} МБ   " -f $percent, [int]($done / 1MB), [int]($total / 1MB)) -NoNewline -ForegroundColor Cyan
-                $shown = $percent
-            }
-        }
-    } finally { $out.Close(); $in.Close(); $response.Close() }
-    Write-Host ''
+        New-Item -ItemType Directory -Force -Path $data | Out-Null
+        $json = [ordered]@{ ok = $false; version = $Version; why = $Why } | ConvertTo-Json -Compress
+        [IO.File]::WriteAllText((Join-Path $data 'update_result.json'), $json, (New-Object Text.UTF8Encoding $false))
+    } catch {}
 }
 
 # перенос целиком или никак: Move-Item, когда папку не переименовать (в ней открыт файл), переносит её по файлам
@@ -207,49 +165,32 @@ function Restart-Updated([string]$Version) {
     exit $LASTEXITCODE
 }
 
-function Update-Portable {
-    $release = Get-LatestRelease
-    if (-not $release -or -not $release.tag_name) { return }
-    $new = ("$($release.tag_name)" -replace '^v', '').Trim()
-    $newVersion = ConvertTo-Version $new
-    $haveVersion = ConvertTo-Version $MyVersion      # не $myVersion: в PowerShell это та же переменная, что $MyVersion
-    if (-not $newVersion -or ($haveVersion -and $newVersion -le $haveVersion)) { return }
-    $asset = @($release.assets | Where-Object { $_.name -like '*.zip' }) | Select-Object -First 1
-    if (-not $asset) { return }
-
-    $lines = @()
-    if ($MyVersion) { $lines += "У вас $(Format-Version $MyVersion), на GitHub вышла $(Format-Version $new)." }
-    else { $lines += "На GitHub вышла $(Format-Version $new)." }
-    $news = Get-WhatsNew $release.body
-    if ($news) { $lines += ''; $lines += 'Что нового:'; $lines += $news }
-    $lines += ''
-    $lines += "Могу сам скачать её (около $([math]::Ceiling($asset.size / 1MB)) МБ) и обновить сайт."
-    $lines += 'Герои, карты, картинки и всё остальное в папке data останутся как есть.'
-    $answer = Ask 'ЕСТЬ ОБНОВЛЕНИЕ' $lines 'Enter — обновить,   Н и Enter — не сейчас:'
-    if ($answer -match '^\s*[nNнН]') {
-        Say 'Хорошо, запускаю эту версию. Спрошу снова при следующем запуске.'
-        return
-    }
+# архив уже скачан сайтом и сверен с GitHub (размер, контрольная сумма): распаковать и заменить файлы программы
+function Install-Portable($Ready) {
+    $new = "$($Ready.version)".Trim()
+    $zipName = Split-Path -Leaf "$($Ready.zip)"
+    $zipFrom = Join-Path $UpdateDir $zipName
+    Say ''
+    Say "Ставлю обновление: $(Format-Version $new)…" 'Cyan'
 
     # У каждого обновления своя папка в .update. После прошлого обновления там лежит старый Turntables.exe, а он
-    # работает, пока открыто это окно (оно и есть он), и не удаляется: при обновлении кнопкой «Перезапустить сайт»
-    # стирать .update целиком нельзя — «Отказано в доступе». Что удаётся, стираем, остальное уберёт следующий запуск.
-    try { Remove-Item -LiteralPath $UpdateDir -Recurse -Force -ErrorAction SilentlyContinue } catch {}
+    # работает, пока открыто это окно (оно и есть он), и не удаляется: стирать .update целиком нельзя — «Отказано в доступе».
+    # Что удаётся, стираем (и ready.json — чтобы сорвавшееся обновление не повторялось по кругу), остальное уберёт следующий запуск.
+    foreach ($item in @(Get-ChildItem -LiteralPath $UpdateDir -Force)) {
+        if ($item.Name -eq $zipName) { continue }
+        try { Remove-Item -LiteralPath $item.FullName -Recurse -Force -ErrorAction SilentlyContinue } catch {}
+    }
     $work = Join-Path $UpdateDir (Get-Date -Format 'yyyyMMdd-HHmmss')
     $old = Join-Path $work 'old'
     $moved = @()      # что из старой версии уже убрано в .update\…\old
     $placed = @()     # что из новой уже стоит на месте
     $swapping = $false
     try {
+        if (-not $new -or -not $zipName -or -not (Test-Path -LiteralPath $zipFrom)) { throw 'скачанный архив не найден' }
+        if ($Ready.size -and (Get-Item -LiteralPath $zipFrom).Length -ne [long]$Ready.size) { throw 'архив скачался не целиком' }
         New-Item -ItemType Directory -Path $work -Force | Out-Null
-        $zip = Join-Path $work $asset.name
-        Say "Скачиваю $($asset.name)…" 'Cyan'
-        Save-Download $asset.browser_download_url $zip $asset.size
-        if ((Get-Item -LiteralPath $zip).Length -ne $asset.size) { throw 'архив скачался не целиком' }
-        if ("$($asset.digest)" -match '^sha256:([0-9a-fA-F]{64})$') {
-            $expected = $Matches[1].ToUpper()
-            if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected) { throw 'архив повреждён: контрольная сумма не совпала с GitHub' }
-        }
+        $zip = Join-Path $work $zipName
+        Move-Item -LiteralPath $zipFrom -Destination $zip
 
         Say 'Распаковываю…' 'Cyan'
         Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -285,7 +226,11 @@ function Update-Portable {
         }
         Write-Host ''
         Say "Обновить не вышло: $why" 'Red'
-        if ($swapping) { Say 'Похоже, какой-то файл сайта открыт в другой программе. Закройте окна с папкой сайта и запустите его снова.' 'Yellow' }
+        if ($swapping) {
+            Say 'Похоже, какой-то файл сайта открыт в другой программе. Закройте окна с папкой сайта и попробуйте снова.' 'Yellow'
+            $why += ' (похоже, какой-то файл сайта открыт в другой программе: закройте окна с папкой сайта и попробуйте снова)'
+        }
+        Write-UpdateResult $new $why
         if (-not $restored) {
             # без старых файлов сайт не запустится: оставляем их в .update\<дата>\old с пометкой, чтобы следующий запуск их не стёр
             $help = "Не все старые файлы удалось вернуть на место: они лежат в папке $old.`r`n" +
@@ -305,38 +250,103 @@ function Update-Portable {
     Restart-Updated $new
 }
 
-function Update-Git {
-    if (-not (Test-Path -LiteralPath (Join-Path $Root '.git'))) { return }
-    if (-not (Get-Command git -ErrorAction SilentlyContinue)) { return }
-    $ErrorActionPreference = 'Continue'          # git пишет ошибки в stderr — это не повод останавливать запуск
-    & git -C $Root -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=10 fetch --quiet 2>$null
-    if ($LASTEXITCODE -ne 0) { return }
-    $behind = "$(& git -C $Root rev-list --count 'HEAD..@{u}' 2>$null)".Trim()
-    if ($LASTEXITCODE -ne 0 -or $behind -notmatch '^\d+$' -or [int]$behind -eq 0) { return }
-    $last = "$(& git -C $Root log -1 --format=%s '@{u}' 2>$null)".Trim()
-    $answer = Ask 'ЕСТЬ ОБНОВЛЕНИЕ' @(
-        "На GitHub есть новые изменения сайта: $behind.",
-        "Последнее: $last",
-        '',
-        'Могу скачать их сам (git pull). Папка data останется как есть.') 'Enter — обновить,   Н и Enter — не сейчас:'
-    if ($answer -match '^\s*[nNнН]') {
-        Say 'Хорошо, запускаю эту версию. Спрошу снова при следующем запуске.'
+# Обновление по файлам: сайт скачал в .update\delta только новые и изменённые файлы (каждый сверен по CRC32), а в ready.json
+# перечислил их и файлы, которых в новой версии нет. Старые копии — в .update\<дата>\old, при ошибке всё возвращается.
+function Install-Delta($Ready) {
+    $new = "$($Ready.version)".Trim()
+    $stage = Join-Path $UpdateDir 'delta'
+    Say ''
+    Say "Ставлю обновление: $(Format-Version $new) (только изменённые файлы)…" 'Cyan'
+    foreach ($item in @(Get-ChildItem -LiteralPath $UpdateDir -Force)) {
+        if ($item.Name -eq 'delta') { continue }
+        try { Remove-Item -LiteralPath $item.FullName -Recurse -Force -ErrorAction SilentlyContinue } catch {}
+    }
+    $work = Join-Path $UpdateDir (Get-Date -Format 'yyyyMMdd-HHmmss')
+    $old = Join-Path $work 'old'
+    $moved = @()      # что из старой версии убрано в .update\…\old (заменённое и удалённое)
+    $placed = @()     # что из новой уже стоит на месте
+    try {
+        $files = @($Ready.files | ForEach-Object { "$_" -replace '/', '\' })
+        $gone = @($Ready.delete | ForEach-Object { "$_" -replace '/', '\' })
+        if (-not $new -or -not $files) { throw 'список файлов обновления пуст' }
+        foreach ($rel in $files + $gone) {
+            if ([IO.Path]::IsPathRooted($rel) -or $rel -match '(^|\\)\.\.(\\|$)' -or $rel -match '^(data|\.update|\.venv|\.git)(\\|$)') { throw "странный путь в обновлении: $rel" }
+        }
+        foreach ($rel in $files) {
+            if (-not (Test-Path -LiteralPath (Join-Path $stage $rel) -PathType Leaf)) { throw "в скачанном нет $rel" }
+        }
+        Say "Заменяю файлы программы: $($files.Count), удаляю: $($gone.Count)…" 'Cyan'
+        foreach ($rel in $gone + $files) {
+            $target = Join-Path $Root $rel
+            if (Test-Path -LiteralPath $target -PathType Leaf) {
+                $keep = Join-Path $old $rel
+                [void][IO.Directory]::CreateDirectory((Split-Path -Parent $keep))
+                [IO.File]::Move($target, $keep)
+                $moved += $rel
+            }
+        }
+        foreach ($rel in $files) {
+            $target = Join-Path $Root $rel
+            [void][IO.Directory]::CreateDirectory((Split-Path -Parent $target))
+            [IO.File]::Move((Join-Path $stage $rel), $target)
+            $placed += $rel
+        }
+    } catch {
+        $why = if ($_.Exception.InnerException) { $_.Exception.InnerException.Message } else { $_.Exception.Message }
+        $restored = $true
+        foreach ($rel in $placed) { Remove-Item -LiteralPath (Join-Path $Root $rel) -Force -ErrorAction SilentlyContinue }
+        foreach ($rel in $moved) {
+            try { [IO.File]::Move((Join-Path $old $rel), (Join-Path $Root $rel)) } catch { $restored = $false }
+        }
+        Write-Host ''
+        Say "Обновить не вышло: $why" 'Red'
+        if ($moved) {
+            Say 'Похоже, какой-то файл сайта открыт в другой программе. Закройте окна с папкой сайта и попробуйте снова.' 'Yellow'
+            $why += ' (похоже, какой-то файл сайта открыт в другой программе: закройте окна с папкой сайта и попробуйте снова)'
+        }
+        Write-UpdateResult $new $why
+        if (-not $restored) {
+            $help = "Не все старые файлы удалось вернуть на место: они лежат в папке $old (с теми же вложенными папками).`r`n" +
+                    "Перенесите их оттуда обратно в $Root, потом удалите папку $UpdateDir.`r`n" +
+                    "Или скачайте архив заново: https://github.com/$Repo/releases/latest"
+            Set-Content -LiteralPath $UpdateBroken -Value $help -Encoding UTF8 -ErrorAction SilentlyContinue
+            Stop-WithError $help
+        }
+        Remove-Item -LiteralPath $UpdateDir -Recurse -Force -ErrorAction SilentlyContinue
+        Say 'Сайт запустится в прежней версии.' 'Yellow'
         return
     }
+    Remove-Item -LiteralPath $UpdateDir -Recurse -Force -ErrorAction SilentlyContinue
+    Say "Готово: сайт обновлён, теперь у вас $(Format-Version $new)." 'Green'
+    Restart-Updated $new
+}
+
+function Install-Git {
+    Remove-Item -LiteralPath $UpdateDir -Recurse -Force -ErrorAction SilentlyContinue
+    $ErrorActionPreference = 'Continue'          # git пишет ошибки в stderr — это не повод останавливать запуск
+    if (-not (Get-Command git -ErrorAction SilentlyContinue)) { Write-UpdateResult '' 'не найден git'; return }
+    Say ''
+    Say 'Скачиваю изменения сайта (git pull)…' 'Cyan'
     & git -C $Root pull --ff-only --quiet
     if ($LASTEXITCODE -ne 0) {
-        Say 'Обновить не вышло: в папке есть свои правки или ветка разошлась с GitHub. Сайт запустится как есть.' 'Yellow'
+        $why = 'в папке есть свои правки или ветка разошлась с GitHub'
+        Say "Обновить не вышло: $why. Сайт запустится как есть." 'Yellow'
+        Write-UpdateResult '' $why
         return
     }
     Say 'Готово: сайт обновлён.' 'Green'
     Restart-Updated ''
 }
 
-# при запуске и при перезапуске кнопкой Мастера
-function Invoke-UpdateCheck {
-    if (Test-Path -LiteralPath $UpdateBroken) { return }
-    if ($env:DND_JUST_UPDATED -or $env:DND_NO_UPDATE_CHECK -match '^(1|true|yes|on|да)$') { return }
-    if ($Portable) { Update-Portable } else { Update-Git }
+# Мастер нажал на сайте «Обновить»: при перезапуске (и при запуске, если окно тогда закрыли) ставим без вопросов
+function Install-Ready {
+    if (-not (Test-Path -LiteralPath $ReadyFile)) { return }
+    $ready = $null
+    try { $ready = Get-Content -LiteralPath $ReadyFile -Raw -Encoding UTF8 | ConvertFrom-Json } catch {}
+    if ($ready -and $ready.kind -eq 'git' -and -not $Portable) { Install-Git; return }
+    if ($ready -and $ready.kind -eq 'portable' -and $Portable) { Install-Portable $ready; return }
+    if ($ready -and $ready.kind -eq 'delta' -and $Portable) { Install-Delta $ready; return }
+    Remove-Item -LiteralPath $ReadyFile -Force -ErrorAction SilentlyContinue
 }
 
 Say ''
@@ -350,13 +360,13 @@ if (Test-Port) {
     exit 0
 }
 
-$updateStuck = Test-Path -LiteralPath $UpdateBroken
-if ($updateStuck) {
+if (Test-Path -LiteralPath $UpdateBroken) {
     Say "Прошлое обновление сорвалось: старые файлы сайта лежат в папке $UpdateDir — что делать, написано в $UpdateBroken" 'Red'
+} elseif (Test-Path -LiteralPath $ReadyFile) {
+    Install-Ready      # Мастер нажал «Обновить», а окно закрыли раньше, чем новая версия встала
 } elseif (Test-Path -LiteralPath $UpdateDir) {
     Remove-Item -LiteralPath $UpdateDir -Recurse -Force -ErrorAction SilentlyContinue      # остатки прошлого обновления (старый Turntables.exe)
 }
-Invoke-UpdateCheck
 
 if (-not $Portable) {
 # ---------- окружение .venv ----------
@@ -392,7 +402,6 @@ if (-not (Test-Path -LiteralPath $stamp) -or (Get-Content -LiteralPath $stamp -R
 }
 
 # ---------- первый запуск: тестовые герои по желанию ----------
-$data = if ($env:DND_DATA_DIR) { $env:DND_DATA_DIR } else { Join-Path $Root 'data' }
 $firstRun = -not (Test-Path -LiteralPath (Join-Path $data 'wiki.db'))
 if ($firstRun) {
     # свежая установка: окно «Что нового» не нужно, пока сайт не обновится (turntables/updates.py)
@@ -454,7 +463,8 @@ if (-not $env:DND_NO_BROWSER) {
 }
 
 # Кнопка «Перезапустить сайт» у Мастера (маршрут /admin/restart в app.py) видна, только когда сайт запущен отсюда:
-# сайт выходит с кодом $RestartCode, окно проверяет обновления и запускает его снова, открытые страницы обновятся сами.
+# сайт выходит с кодом $RestartCode, окно запускает его снова (сперва ставит новую версию, если Мастер нажал «Обновить»),
+# открытые страницы обновятся сами.
 $env:DND_ALLOW_RESTART = '1'
 while ($true) {
     & $VenvPy (Join-Path $Root 'app.py')
@@ -462,8 +472,7 @@ while ($true) {
     Say ''
     Say 'Мастер перезапускает сайт…' 'Cyan'
     $env:DND_NO_BROWSER = '1'          # страница уже открыта и обновится сама
-    $env:DND_JUST_UPDATED = $null      # после перезапуска обновления проверяются снова
-    Invoke-UpdateCheck
+    Install-Ready                      # «Обновить» на сайте: новая версия уже скачана в .update
     Say "Запускаю сайт снова: $Url" 'Green'
 }
 Say ''

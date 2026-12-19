@@ -30,10 +30,23 @@
 открывает прежнее окно начала боя с этими врагами; «На поле» сохраняет группу врагов (таблица vtt_groups) —
 её ставят одним касанием на любом поле кампании.
 
+Имя: имена берутся из базы имён сайта (static/names.json) — той же, что у «Случайного имени» в конструкторе героя
+и «Случайного НПС»: стили имён по расе, мужские и женские имена, фамилии и родовые имена. Прозвища — свой список
+(NICKNAMES). Сайт подбирает десять вариантов (таблица к10); Мастер вписывает бросок или выбирает строку сам. Выбранное
+можно поправить, скопировать или сразу создать НПС кампании — он спрятан от игроков, пока Мастер его не покажет.
+Список static/people-names.js (имена участников для Ритуала) здесь не годится: там настоящие имена людей, без рас.
+
+Таверна: название, хозяин (имя, раса, черта), что подают и почём, кто в зале, слух или зацепка — свои таблицы (TAVERN_*).
+Бросок Мастера главнее: то, что он вписал, сайт берёт как есть, пустые поля заполняет сам. «Сохранить в вики» создаёт
+секретную статью (видна только Мастерам), «Сохранить в материалы» — текстовый материал, как у лавки: игроки видят его
+только после «Показать», а слух в материал попадает, только если Мастер так отметил. Цены — простые правила сайта.
+
 Подключение: install(app_module) в конце app.py.
 """
 import json
 import math
+import os
+import random
 import re
 
 from flask import flash, redirect, render_template, request, url_for
@@ -51,6 +64,10 @@ GENERATORS = [
      "text": "Товары из справочника, магия по вашим броскам, цены с поправкой на Убеждение — сохраняется в материалы."},
     {"key": "encounter", "name": "Случайная встреча", "icon": "u-combat", "route": "gen_encounter",
      "text": "Существа из бестиария по местности, уровню отряда и сложности — одной кнопкой в бой или группой на поле."},
+    {"key": "name", "name": "Имя", "icon": "u-quill", "route": "gen_name",
+     "text": "Десять имён по расе и полу — с фамилией и прозвищем или без. Скопировать или сразу создать НПС."},
+    {"key": "tavern", "name": "Таверна", "icon": "u-home", "route": "gen_tavern",
+     "text": "Название, хозяин, что подают и почём, кто в зале и какой ходит слух — статьёй в вики или материалом."},
 ]
 
 RARITY = {"common": "обычный", "uncommon": "необычный", "rare": "редкий", "veryrare": "очень редкий", "legendary": "легендарный"}
@@ -476,6 +493,263 @@ def encounter_table(monsters, levels, rank, limit=TABLE_DIE):
     return cands
 
 
+# ---------------------------------------------------------------------------
+# Имя
+# ---------------------------------------------------------------------------
+with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "static", "names.json"), encoding="utf-8") as _f:
+    NAMES = json.load(_f)                  # база имён сайта: стили (m, f, last) и какие стили у какой расы
+STYLES = {s["id"]: s for s in NAMES["styles"]}
+# расы, у которых в базе имён есть свои стили; названия — как в справочнике рас сайта (так их получит и НПС)
+NAME_RACES = [(k, next((r["name"] for r in D.RACES if r["id"] == k), k))
+              for k in ("human", "elf", "dwarf", "halfling", "gnome", "half-elf", "half-orc", "tiefling", "dragonborn")]
+NAME_RACE = dict(NAME_RACES)
+SEXES = [("any", "Любой"), ("m", "Мужской"), ("f", "Женский")]
+SEX_WORD = {"m": "мужской", "f": "женский"}          # как поле «Пол» у НПС
+COMPS = [("first", "Только имя"), ("full", "Имя и фамилия"), ("nick", "Имя и прозвище"), ("all", "Имя, фамилия и прозвище")]
+COMP_NAMES = dict(COMPS)
+NAME_DIE = 10
+SEED_MAX = 10 ** 9
+# прозвища — свой список сайта: (мужское, женское)
+NICKNAMES = [("Рыжий", "Рыжая"), ("Хромой", "Хромая"), ("Тихоня", "Тихоня"), ("Весельчак", "Хохотушка"), ("Лис", "Лиса"),
+             ("Молчун", "Молчунья"), ("Счастливчик", "Счастливица"), ("Кривой", "Кривая"), ("Сова", "Сова"), ("Медведь", "Медведица"),
+             ("Колючка", "Колючка"), ("Щербатый", "Щербатая"), ("Одноглазый", "Одноглазая"), ("Ворон", "Галка"), ("Шустрый", "Шустрая"),
+             ("Седой", "Седая"), ("Гвоздь", "Заноза"), ("Пройдоха", "Пройдоха"), ("Сорока", "Сорока"), ("Бочонок", "Пышка")]
+
+
+def new_seed():
+    """Какие варианты предложит сайт: число в адресе страницы, чтобы выбор строки и сохранение не меняли таблицу."""
+    return random.randint(1, SEED_MAX)
+
+
+def gendered(last, female, slavic=False):
+    """Фамилия в нужном роде. Одно слово-прилагательное меняется («Пепельный» → «Пепельная», «Горецкий» → «Горецкая»),
+    славянская фамилия получает «-а» («Волков» → «Волкова»), «Сын …» ↔ «Дочь …», «ибн …» → «бинт …». Родовое имя из
+    нескольких слов («Боевой Молот», «Чайный Лист») — имя рода, его не меняем."""
+    if not last:
+        return ""
+    if not female:
+        return re.sub(r"^(Дочь|Мать) ", lambda m: {"Дочь": "Сын ", "Мать": "Отец "}[m.group(1)], last)
+    if re.match(r"^(Сын|ибн|Отец) ", last):
+        return re.sub(r"^(Сын|ибн|Отец) ", lambda m: {"Сын": "Дочь ", "ибн": "бинт ", "Отец": "Мать "}[m.group(1)], last)
+    if " " in last or len(last) <= 3:
+        return last
+    if re.search(r"(ый|ой|[гкхчшщсц]ий)$", last):
+        return last[:-2] + "ая"
+    if last.endswith("ний"):
+        return last[:-2] + "яя"
+    if last.endswith("янин"):
+        return last[:-2] + "ка"
+    if slavic and re.search(r"(ов|ев|ёв|ин)$", last):
+        return last + "а"
+    return last
+
+
+def name_styles(race, style=""):
+    """Стили имён: выбранный Мастером или все стили этой расы из базы имён."""
+    if style in STYLES:
+        return [STYLES[style]]
+    ids = NAMES["race_styles"].get(race) or NAMES["race_styles"]["human"]
+    return [STYLES[i] for i in ids if i in STYLES]
+
+
+def compose(first, last, nick, comp):
+    """Имя по составу: «Тибо», «Тибо Лефевр», «Тибо по прозвищу Лис», «Тибо Лефевр по прозвищу Лис»."""
+    text = first
+    if comp in ("full", "all") and last:
+        text += " " + last
+    if comp in ("nick", "all") and nick:
+        text += " по прозвищу " + nick
+    return text
+
+
+def name_variants(race, sex, style, comp, seed, n=NAME_DIE):
+    """Варианты имён — таблица к10: [{lo, hi, label, text, sex, style}]. Одинаковых имён в таблице нет, и пока хватает
+    базы — не повторяется даже первое имя. sex — «m», «f» или «any» (тогда пол у каждого варианта свой)."""
+    rng, styles, out, seen, firsts = random.Random(seed), name_styles(race, style), [], set(), set()
+    for attempt in range(n * 40):
+        if len(out) == n:
+            break
+        st = rng.choice(styles)
+        sx = sex if sex in ("m", "f") else rng.choice("mf")
+        first = rng.choice(st[sx])
+        last = gendered(rng.choice(st["last"]), sx == "f", st["id"] == "slavic")
+        nick = NICKNAMES[rng.randrange(len(NICKNAMES))][sx == "f"]
+        text = compose(first, last, nick, comp)
+        if text in seen or (first in firsts and attempt < n * 20):
+            continue
+        seen.add(text)
+        firsts.add(first)
+        i = len(out) + 1
+        out.append({"lo": i, "hi": i, "label": RT.label(i, i, n), "text": text, "sex": sx, "style": st["name"], "style_id": st["id"]})
+    return out
+
+
+def d10(v):
+    """Вписанное на к10: 1–10, «0» — это 10. Пусто — None, не число или вне диапазона — False."""
+    v = str(v or "").strip()
+    if not v:
+        return None
+    if not v.isdigit() or int(v) > 10:
+        return False
+    return int(v) or 10
+
+
+# ---------------------------------------------------------------------------
+# Таверна
+# ---------------------------------------------------------------------------
+# заведение: ключ, слово в названии, поправка к ценам в %, что это значит
+TAVERN_LEVELS = [("poor", "Харчевня", -50, "вдвое дешевле, отдельных комнат нет"), ("normal", "Таверна", 0, "обычные цены"),
+                 ("rich", "Гостиница", 200, "втрое дороже")]
+TAVERN_LEVEL = {k: (name, pct, text) for k, name, pct, text in TAVERN_LEVELS}
+TAVERN_SEXES = [("any", "Любой"), ("m", "Хозяин"), ("f", "Хозяйка")]
+TAVERN_CATEGORY = "Фракции и NPC / Места"        # раздел вики для сохранённой таверны
+# название — к20 на первое слово (мужской, женский, средний род) и к20 на второе (слово, род)
+TAVERN_ADJ = [("Пьяный", "Пьяная", "Пьяное"), ("Хромой", "Хромая", "Хромое"), ("Золотой", "Золотая", "Золотое"),
+              ("Ржавый", "Ржавая", "Ржавое"), ("Сонный", "Сонная", "Сонное"), ("Весёлый", "Весёлая", "Весёлое"),
+              ("Старый", "Старая", "Старое"), ("Рыжий", "Рыжая", "Рыжее"), ("Чёрный", "Чёрная", "Чёрное"),
+              ("Серебряный", "Серебряная", "Серебряное"), ("Кривой", "Кривая", "Кривое"), ("Толстый", "Толстая", "Толстое"),
+              ("Одноглазый", "Одноглазая", "Одноглазое"), ("Поющий", "Поющая", "Поющее"), ("Бородатый", "Бородатая", "Бородатое"),
+              ("Ленивый", "Ленивая", "Ленивое"), ("Счастливый", "Счастливая", "Счастливое"), ("Дубовый", "Дубовая", "Дубовое"),
+              ("Хмельной", "Хмельная", "Хмельное"), ("Последний", "Последняя", "Последнее")]
+TAVERN_NOUN = [("дракон", 0), ("гусь", 0), ("котёл", 0), ("кабан", 0), ("тролль", 0), ("рог", 0), ("якорь", 0), ("бочонок", 0),
+               ("петух", 0), ("грифон", 0), ("кружка", 1), ("утка", 1), ("подкова", 1), ("сова", 1), ("корона", 1), ("лиса", 1),
+               ("ложка", 1), ("копыто", 2), ("колесо", 2), ("перо", 2)]
+# раса хозяина, к20: (от, до, раса)
+TAVERN_RACES = [(1, 8, "human"), (9, 10, "dwarf"), (11, 12, "halfling"), (13, 14, "elf"), (15, 15, "gnome"), (16, 17, "half-elf"),
+                (18, 18, "half-orc"), (19, 19, "tiefling"), (20, 20, "dragonborn")]
+# черта хозяина, к20 — без рода: подходит и хозяину, и хозяйке
+TAVERN_TRAITS = [
+    "Говорит шёпотом и слышит всё, о чём шепчутся в зале.", "Под стойкой держит топор — память о годах наёмничества.",
+    "Помнит каждого гостя по имени — и каждый долг.", "Любит торговаться и всегда уступает медяк.",
+    "Верит в приметы: подкова над дверью, соль в углах, кошка — главная в доме.", "Ворчит на всех, но голодным втихую подкладывает лишний кусок.",
+    "Мечтает о дальних дорогах и расспрашивает героев о каждом шраме.", "Берёт деньги даже за кружку воды.",
+    "Поёт, пока моет кружки, — громко и мимо нот.", "Таверна досталась в наследство месяц назад, и дела пока идут как попало.",
+    "За плечами двадцать лет в городской страже: ложь и драку чует издалека.", "Буянов выносит за дверь одной рукой.",
+    "Собирает истории и платит за хорошую ужином.", "Ведёт дела с контрабандистами: подвал всегда на замке.",
+    "Пишет стихи и развешивает их по стенам.", "Никогда не улыбается, но готовит лучше всех в округе.",
+    "В долгах у опасных людей и вздрагивает от каждого стука в дверь.", "Знает всех в округе и за пару монет сведёт с кем угодно.",
+    "Не доверяет магам и просит не колдовать в зале.", "Держит ручного ворона, который повторяет подслушанное."]
+# блюдо дня и напиток дома, к12: (что, обычная цена в медных)
+TAVERN_DISHES = [("Похлёбка из речной рыбы с луком", 20), ("Жаркое из кабана с репой", 40), ("Пирог с бараниной и грибами", 30),
+                 ("Каша с салом и чесноком", 10), ("Курица на вертеле с мёдом", 40), ("Тушёная капуста с колбасками", 20),
+                 ("Сырная лепёшка и копчёный окорок", 30), ("Бобовая похлёбка по рецепту бабушки хозяина", 15),
+                 ("Жареные лесные грибы — каких, лучше не спрашивать", 20), ("Запечённая щука с травами", 50),
+                 ("Кровяная колбаса с кислой капустой", 20), ("Пряное рагу, рецепт которого держат в тайне", 30)]
+TAVERN_DRINKS = [("Тёмный ячменный эль своей варки", 5), ("Кислый яблочный сидр", 4), ("Медовуха с можжевельником", 8),
+                 ("Горячее вино с пряностями", 20), ("Ржаной квас", 2), ("Дварфийский стаут, густой как смола", 10),
+                 ("Ягодная настойка, от которой краснеют уши", 15), ("Светлое пиво, разбавленное водой", 3),
+                 ("Эльфийское вино из-за гор", 30), ("Козье молоко с мёдом — тем, кому в дорогу", 3),
+                 ("Перцовая настойка «Драконье дыхание»", 20), ("Травяной чай по рецепту хозяйки дома", 2)]
+# что подают всегда: (что, обычная цена в медных, есть ли в харчевне)
+TAVERN_MENU = [("Кружка эля", 5, True), ("Кувшин простого вина", 20, True), ("Ночлег в общей комнате", 40, True),
+               ("Отдельная комната на ночь", 100, False), ("Стойло и овёс для коня", 5, True)]
+# кто в зале, к20 (бросков — до трёх)
+TAVERN_HALL = [
+    "Трое дварфов-рудокопов спорят, чья жила богаче.", "Путник в капюшоне сидит спиной к стене и не снимает перчаток.",
+    "Шумная свадьба: молодые, родня и пьяный волынщик.", "Караванщики пересчитывают выручку и косятся на каждого, кто подходит.",
+    "Старый бард настраивает лютню и берёт заказы на песни.", "Двое стражников не на службе играют в кости по медяку.",
+    "Полурослики третий день подряд празднуют чей-то день рождения.", "Жрец местного храма собирает пожертвования за каждым столом.",
+    "Наёмники с разбитыми щитами отмечают, что вернулись живыми.", "Купец в дорогом плаще ищет охрану в дорогу и платит вперёд.",
+    "Охотники хвастаются шкурой огромного волка.", "Юный маг-недоучка показывает фокусы за выпивку.",
+    "Местные крестьяне ругают налоги и сборщика податей.", "Гадалка раскладывает карты в углу и зовёт героев по именам.",
+    "Двое влюблённых шепчутся и вздрагивают, когда открывается дверь.", "Пьяный рыцарь вызывает на поединок каждого, кто на него посмотрит.",
+    "Паломники молча едят хлеб и пьют только воду.", "Моряки поют непристойные песни и стучат кружками.",
+    "Ребёнок разносит кружки и подслушивает разговоры.", "Кот хозяина спит на стойке, и будить его не советуют."]
+# слух или зацепка, к20
+TAVERN_RUMORS = [
+    "В старом колодце за деревней по ночам кто-то поёт.", "Мельник заплатит золотом тому, кто вернёт его пропавшую дочь.",
+    "На тракте грабят караваны, но лошадей разбойники никогда не трогают.", "В горах нашли вход в забытую дварфийскую крепость.",
+    "Местный лорд тяжело болен, и наследники уже точат ножи.", "В лесу видели белого оленя — к беде или к удаче, спорят до сих пор.",
+    "На кладбище кто-то раскапывает свежие могилы.", "Торговец в синем плаще скупает старые карты по любой цене.",
+    "Озеро за холмом за одну ночь стало красным.", "В подвале этой самой таверны есть дверь, которую никто не открывал.",
+    "Храмовый колокол уже неделю сам звонит в полночь.", "Искатели приключений ушли в болота и не вернулись; за их снаряжение обещана награда.",
+    "Королевский гонец ночевал здесь вчера и уехал без своей сумки.", "В соседней деревне всем жителям снится один и тот же сон.",
+    "Кузнец купил у странника меч, который светится по ночам.", "Гоблины с холмов предлагают мир и просят прислать переговорщиков.",
+    "Знахарку с опушки винят в падеже скота, хотя она лечит всю округу.", "Под мостом поселился тролль и берёт плату загадками.",
+    "В городе ищут фальшивые монеты — вчера одна такая была в этой таверне.", "Кто-то из гостей в зале — не тот, за кого себя выдаёт."]
+HALL_N = 3                                 # сколько посетителей в зале
+# броски таверны: ключ, что бросают, кость (кто в зале — отдельно, до HALL_N бросков к20)
+TAVERN_ROLLS = [("adj", "Название, слово 1", 20), ("noun", "Название, слово 2", 20), ("race", "Раса хозяина", 20),
+                ("trait", "Черта хозяина", 20), ("dish", "Блюдо дня", 12), ("drink", "Напиток дома", 12), ("rumor", "Слух или зацепка", 20)]
+TAVERN_DIE = {k: die for k, _, die in TAVERN_ROLLS}
+TITLE_BAD = re.compile(r"[\[\]|#/\\]")       # чего не бывает в названии статьи вики
+
+
+def _rows(texts, die):
+    return [{"lo": i, "hi": i, "label": RT.label(i, i, die), "text": t} for i, t in enumerate(texts, 1)]
+
+
+def tavern_tables(level="normal"):
+    """Таблицы таверны в виде таблиц случайностей: {ключ: [{lo, hi, label, text}]}; у еды и питья — цены заведения."""
+    pct = TAVERN_LEVEL[level][1]
+    return {"adj": _rows([f"{m} / {f} / {n}" for m, f, n in TAVERN_ADJ], 20),
+            "noun": _rows([w for w, _ in TAVERN_NOUN], 20),
+            "race": [{"lo": lo, "hi": hi, "label": RT.label(lo, hi, 20), "text": NAME_RACE[r], "race": r} for lo, hi, r in TAVERN_RACES],
+            "trait": _rows(TAVERN_TRAITS, 20),
+            "dish": _rows([f"{t} — {price_text(adjust(cp, pct))}" for t, cp in TAVERN_DISHES], 12),
+            "drink": _rows([f"{t} — {price_text(adjust(cp, pct))}" for t, cp in TAVERN_DRINKS], 12),
+            "hall": _rows(TAVERN_HALL, 20),
+            "rumor": _rows(TAVERN_RUMORS, 20)}
+
+
+def tavern_name(adj_roll, noun_roll):
+    """«Пьяный дракон», «Хромая утка», «Золотое копыто»: первое слово — в роде второго."""
+    noun, g = TAVERN_NOUN[noun_roll - 1]
+    return f"{TAVERN_ADJ[adj_roll - 1][g]} {noun}"
+
+
+def lower1(text):
+    return text[:1].lower() + text[1:]
+
+
+def tavern_menu(level, dish_roll, drink_roll):
+    """Что подают и почём: [(что, цена)] — блюдо дня, напиток дома и то, что есть всегда; цены — по заведению."""
+    pct = TAVERN_LEVEL[level][1]
+    dish, drink = TAVERN_DISHES[dish_roll - 1], TAVERN_DRINKS[drink_roll - 1]
+    out = [(f"Блюдо дня: {lower1(dish[0])}", price_text(adjust(dish[1], pct))),
+           (f"Напиток дома: {lower1(drink[0])}", price_text(adjust(drink[1], pct)))]
+    return out + [(what, price_text(adjust(cp, pct))) for what, cp, poor in TAVERN_MENU if poor or level != "poor"]
+
+
+def tavern(level, sex, rolls, seed):
+    """Таверна по броскам Мастера; чего он не вписал — бросает сайт (seed — чтобы страница не менялась от выбора и сохранения).
+    rolls — {ключ: число или None}, rolls["hall"] — список до трёх бросков к20. Возвращает части таверны и чьи броски."""
+    rng = random.Random(seed)
+    site = {k: rng.randint(1, die) for k, _, die in TAVERN_ROLLS}          # бросаем всё и всегда в одном порядке:
+    site_hall = rng.sample(range(1, 21), 20)                               # вписанный бросок не меняет остальное
+    site_sex, name_seed = rng.choice("mf"), rng.randint(1, SEED_MAX)
+    got = {k: (rolls.get(k) or site[k], rolls.get(k) is not None) for k, _, _ in TAVERN_ROLLS}
+    mine_hall = list(rolls.get("hall") or [])[:HALL_N]
+    hall = [(v, True) for v in mine_hall]
+    hall += [(v, False) for v in site_hall if v not in mine_hall][:HALL_N - len(hall)]
+    race = RT.row_for([{"lo": lo, "hi": hi, "race": r} for lo, hi, r in TAVERN_RACES], got["race"][0])["race"]
+    sx = sex if sex in ("m", "f") else site_sex
+    owner = name_variants(race, sx, "", "full", name_seed, 1)[0]["text"]
+    name = tavern_name(got["adj"][0], got["noun"][0])
+    return {"level": level, "name": name, "title": f"{TAVERN_LEVEL[level][0]} «{name}»",
+            "owner": {"name": owner, "race": race, "race_name": NAME_RACE[race], "sex": sx, "trait": TAVERN_TRAITS[got["trait"][0] - 1]},
+            "menu": tavern_menu(level, got["dish"][0], got["drink"][0]),
+            "hall": [TAVERN_HALL[v - 1] for v, _ in hall], "rumor": TAVERN_RUMORS[got["rumor"][0] - 1],
+            "rolls": got, "hall_rolls": hall}
+
+
+def tavern_body(owner, menu, hall, rumor=""):
+    """Текст статьи или материала (Markdown). owner — {name, race_name, sex, trait}; menu — [(что, цена)];
+    hall — строки «кто в зале»; rumor — слух (пусто — без слуха)."""
+    who = "Хозяйка" if owner.get("sex") == "f" else "Хозяин"
+    head = ", ".join(x for x in (owner.get("name"), (owner.get("race_name") or "").lower()) if x)
+    lines = []
+    if head or owner.get("trait"):
+        lines.append(f"**{who}**" + (f" — {head}." if head else ".") + (f" {owner['trait']}" if owner.get("trait") else ""))
+    if menu:
+        lines += ["", "**Что подают**", ""] + [f"- {what}" + (f" — {price}" if price else "") for what, price in menu]
+    if hall:
+        lines += ["", "**Кто в зале**", ""] + [f"- {h}" for h in hall]
+    if rumor:
+        lines += ["", f"**Слух или зацепка.** {rumor}"]
+    return "\n".join(lines).strip() or "Таверна пока пустая."
+
+
 def install(a):
     app = a.app
 
@@ -672,3 +946,166 @@ def install(a):
         db.commit()
         flash(f"Группа «{title}» сохранена. Откройте поле и поставьте её одним касанием — в списке групп врагов.", "ok")
         return redirect(url_for("gen_encounter", cid=cid, saved=1, **back))
+
+    # ---------- имя ----------
+    def make_npc(cid, name, race, sx, extra=None):
+        """НПС кампании, спрятанный от игроков (listed = 0, ничего не открыто): имя, раса, пол и что ещё передано."""
+        db = a.get_db()
+        data = {"race": NAME_RACE.get(race, ""), "gender": SEX_WORD.get(sx, "")}
+        data.update(extra or {})
+        nid = db.execute("INSERT INTO npcs (campaign_id, name, data, revealed, listed, companion, in_scene, created_at, updated_at)"
+                         " VALUES (?, ?, ?, '[]', 0, 0, 0, ?, ?)", (cid, name[:80], json.dumps(data, ensure_ascii=False), a.now(), a.now())).lastrowid
+        a.bump(cid)
+        return nid
+
+    def name_params(f):
+        """Раса, пол, состав, стиль имён и номер подбора — из адреса или формы."""
+        race = f.get("race") if f.get("race") in NAME_RACE else "human"
+        sex = f.get("sex") if f.get("sex") in ("m", "f") else "any"
+        comp = f.get("comp") if f.get("comp") in COMP_NAMES else "full"
+        style = f.get("style") if f.get("style") in STYLES else ""
+        seed = RT._int(f.get("seed"), None, 1, SEED_MAX) or new_seed()
+        return {k: v for k, v in (("race", race), ("sex", sex), ("comp", comp), ("style", style), ("seed", seed)) if v}
+
+    @app.route("/campaign/<int:cid>/generators/name")
+    @a.admin_required
+    def gen_name(cid):
+        """Имя: десять вариантов из базы имён сайта; бросок к10 вписывает Мастер или выбирает строку сам. Только читает."""
+        c, q, db = a.get_campaign(cid), request.args, a.get_db()
+        args = name_params(q)
+        table = name_variants(args["race"], args["sex"], args.get("style", ""), args["comp"], args["seed"])
+        errors, picked = [], None
+        raw = (q.get("roll") or "").strip()
+        if raw:
+            roll = d10(raw)
+            if not roll or roll > len(table):
+                errors.append(f"На к{NAME_DIE} выпадает от 1 до {NAME_DIE} («0» — это 10) — проверьте «{raw}».")
+            else:
+                picked = RT.row_for(table, roll)
+        pick = RT._int(q.get("pick"), None, 0, NAME_DIE - 1)
+        if picked is None and pick is not None and pick < len(table):
+            picked = table[pick]
+        for i, r in enumerate(table):
+            r["i"], r["on"] = i, r is picked
+        mid = RT._int(q.get("made"), None, 1, 10 ** 12)
+        made = db.execute("SELECT id, name FROM npcs WHERE id = ? AND campaign_id = ?", (mid, cid)).fetchone() if mid else None
+        own = name_styles(args["race"])
+        return render_template("gen_name.html", c=c, races=NAME_RACES, sexes=SEXES, comps=COMPS,
+                               styles=[(s["id"], s["name"]) for s in NAMES["styles"]], own_styles=", ".join(s["name"].lower() for s in own),
+                               args=args, table=table, picked=picked, roll=raw, errors=errors, die=NAME_DIE, made=made,
+                               more=dict(args, seed=new_seed()))
+
+    @app.route("/campaign/<int:cid>/generators/name/npc", methods=["POST"])
+    @a.admin_required
+    def gen_name_npc(cid):
+        """«Создать НПС»: имя (как его поправил Мастер), раса и пол; НПС спрятан от игроков, пока Мастер его не покажет."""
+        a.get_campaign(cid)
+        f, db = request.form, a.get_db()
+        back = name_params(f)
+        if RT._int(f.get("pick"), None, 0, NAME_DIE - 1) is not None:
+            back["pick"] = f.get("pick")
+        name = " ".join((f.get("name") or "").split())[:80]
+        if not name:
+            flash("Впишите имя — НПС без имени не создаётся.", "error")
+            return redirect(url_for("gen_name", cid=cid, **back))
+        sx = f.get("npc_sex") if f.get("npc_sex") in SEX_WORD else (back["sex"] if back["sex"] in SEX_WORD else "")
+        nid = make_npc(cid, name, back["race"], sx)
+        db.commit()
+        flash(f"НПС «{name}» создан и спрятан от игроков. Допишите его, когда понадобится.", "ok")
+        return redirect(url_for("gen_name", cid=cid, made=nid, **back))
+
+    # ---------- таверна ----------
+    def tavern_params(f):
+        """Заведение, хозяин или хозяйка, номер подбора и броски Мастера из адреса или формы; ошибки — текстами."""
+        level = f.get("level") if f.get("level") in TAVERN_LEVEL else "normal"
+        sex = f.get("sex") if f.get("sex") in ("m", "f") else "any"
+        seed = RT._int(f.get("seed"), None, 1, SEED_MAX) or new_seed()
+        errors, rolls, raw = [], {}, {}
+        for k, title, die in TAVERN_ROLLS:
+            v = (f.get(k) or "").strip()
+            n = RT._int(v, None, 1, die) if v else None
+            if v and n is None:
+                errors.append(f"{title}: на к{die} выпадает от 1 до {die} — проверьте «{v}».")
+            rolls[k], raw[k] = n, v
+        hall_raw = " ".join((f.get("hall") or "").replace(",", " ").split())[:40]
+        hall = []
+        for part in hall_raw.split():
+            n = RT._int(part, None, 1, 20)
+            if n is None:
+                errors.append(f"Кто в зале: на к20 выпадает от 1 до 20 — проверьте «{part}».")
+            else:
+                hall.append(n)
+        rolls["hall"], raw["hall"] = hall[:HALL_N], hall_raw
+        return level, sex, seed, rolls, raw, errors, max(0, len(hall) - HALL_N)
+
+    @app.route("/campaign/<int:cid>/generators/tavern")
+    @a.admin_required
+    def gen_tavern(cid):
+        """Таверна: броски Мастера и то, что дополнил сайт. Только читает — сохраняет gen_tavern_save."""
+        c, q = a.get_campaign(cid), request.args
+        level, sex, seed, rolls, raw, errors, extra = tavern_params(q)
+        res = tavern(level, sex, rolls, seed) if not errors else None
+        tables = tavern_tables(level)
+        if res:
+            for k, (v, _) in res["rolls"].items():
+                for r in tables[k]:
+                    r["on"] = r["lo"] <= v <= r["hi"]
+            for r in tables["hall"]:
+                r["on"] = any(v == r["lo"] for v, _ in res["hall_rolls"])
+        args = dict({k: v for k, v in raw.items() if v}, level=level, sex=sex)
+        tdefs = TAVERN_ROLLS[:6] + [("hall", "Кто в зале", 20)] + TAVERN_ROLLS[6:]
+        return render_template("gen_tavern.html", c=c, levels=TAVERN_LEVELS, sexes=TAVERN_SEXES, races=NAME_RACES, tdefs=tdefs,
+                               level=level, sex=sex, seed=seed, raw=raw, errors=errors, extra=extra, res=res, tables=tables,
+                               level_name=TAVERN_LEVEL[level][0], level_text=TAVERN_LEVEL[level][2], hall_n=HALL_N, category=TAVERN_CATEGORY,
+                               menu_base=[(w, price_text(adjust(cp, TAVERN_LEVEL[level][1])), poor) for w, cp, poor in TAVERN_MENU],
+                               more=dict(args, seed=new_seed()), fresh={"level": level, "sex": sex, "seed": new_seed()})
+
+    def free_title(db, title):
+        """Название статьи, ещё не занятое в вики: «Таверна «Пьяный дракон»», затем «… (2)», «… (3)»."""
+        t, i = title, 2
+        while db.execute("SELECT 1 FROM articles WHERE title_key = ?", (a.key_of(t),)).fetchone():
+            t, i = f"{title[:112]} ({i})", i + 1
+        return t
+
+    @app.route("/campaign/<int:cid>/generators/tavern/save", methods=["POST"])
+    @a.admin_required
+    def gen_tavern_save(cid):
+        """Сохранить таверну: секретной статьёй вики (to=wiki) или текстовым материалом (to=handout); по желанию — и хозяина НПС."""
+        a.get_campaign(cid)
+        f, db = request.form, a.get_db()
+
+        def line(k, n):
+            return " ".join((f.get(k) or "").split())[:n]
+
+        level = f.get("level") if f.get("level") in TAVERN_LEVEL else "normal"
+        title = " ".join(TITLE_BAD.sub(" ", line("title", 120)).split()) or TAVERN_LEVEL[level][0]
+        race = f.get("owner_race") if f.get("owner_race") in NAME_RACE else ""
+        sx = f.get("owner_sex") if f.get("owner_sex") in SEX_WORD else "m"
+        owner = {"name": line("owner_name", 80), "race_name": NAME_RACE.get(race, ""), "sex": sx, "trait": line("owner_trait", 300)}
+        menu = [(line(f"m{i}_name", 120), line(f"m{i}_price", 40)) for i in f.getlist("mrow")[:12]]
+        menu = [(what, price) for what, price in menu if what]
+        hall = [h for h in (line(f"hall{i}", 300) for i in range(HALL_N)) if h]
+        rumor = line("rumor", 400)
+        to = "wiki" if f.get("to") == "wiki" else "handout"
+        note = ""
+        if f.get("owner_npc") and owner["name"]:
+            job = ("хозяйка" if sx == "f" else "хозяин") + f" — {title}"
+            make_npc(cid, owner["name"], race, sx, {"occupation": job[:120], "location": title[:120], "personality": owner["trait"]})
+            note = f" {'Хозяйка' if sx == 'f' else 'Хозяин'} — НПС «{owner['name']}», тоже спрятан от игроков."
+        if to == "wiki":
+            t, body, uid, ts = free_title(db, title), tavern_body(owner, menu, hall, rumor), a.current_user()["id"], a.now()
+            aid = db.execute("INSERT INTO articles (title, title_key, category, content, is_secret, created_by, created_at, updated_by, updated_at)"
+                             " VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?)", (t, a.key_of(t), TAVERN_CATEGORY, body, uid, ts, uid, ts)).lastrowid
+            a.add_revision(db, aid, t, TAVERN_CATEGORY, body, 1, "Генератор таверны (секретная)")
+            a.save_links(db, aid, body)
+            db.commit()
+            flash(f"Таверна «{t}» сохранена в вики секретной статьёй: её видят только Мастера.{note}", "ok")
+            return redirect(url_for("article", title=t))
+        body = tavern_body(owner, menu, hall, rumor if f.get("with_rumor") else "")
+        db.execute("INSERT INTO handouts (campaign_id, session_number, title, kind, file, body, replay, created_at)"
+                   " VALUES (?, ?, ?, 'text', '', ?, ?, ?)",
+                   (cid, a.handout_session_default(cid), title, body[:20000], json.dumps(a.handout_replay({"allow": True})), a.now()))
+        a.bump(cid)
+        db.commit()
+        flash(f"Таверна «{title}» сохранена в материалы. Игроки увидят её, когда вы нажмёте «Показать».{note}", "ok")
+        return redirect(url_for("party", cid=cid) + "#handouts")

@@ -38,7 +38,7 @@ NOTES = """Готовый архив для Windows — ничего стави�
 
 Внутри уже есть Python и все библиотеки, интернет не нужен. Данные игры хранятся в папке `data` рядом с exe.
 
-Обновляться вручную не придётся: при запуске Turntables.exe сам проверит, не вышла ли новая версия, и предложит её скачать. Папка `data` при обновлении остаётся как есть.
+Обновляться вручную не придётся: сайт сам находит новую версию и предлагает её Мастеру, скачиваются только изменённые файлы. Папка `data` при обновлении остаётся как есть.
 
 Если Windows покажет «Система Windows защитила ваш компьютер» — нажмите «Подробнее» → «Выполнить в любом случае».
 При первом запуске можно загрузить тестовых героев (вход `test_gm`, пароль `test1234`); удалите папку `data`, чтобы начать с чистого листа.
@@ -129,12 +129,20 @@ def check_publishable():
     return head
 
 
+def note_item(it):
+    """Пункт «Что нового» для описания выпуска: общий пункт ({"text", "more"}) — с подробностями вложенным списком
+    (сайт показывает их подсказкой при наведении)."""
+    if isinstance(it, dict):
+        return f"- {it.get('text', '')}\n" + "".join(f"  - {m}\n" for m in it.get("more") or [])
+    return f"- {it}\n"
+
+
 def publish(archive, version, commit, whats_new, repo):
     gh = shutil.which("gh") or r"C:\Program Files\GitHub CLI\gh.exe"
     notes = NOTES.format(zip=archive.name)
     if whats_new:
         # заголовок после списка: по нему окно обновления понимает, где «Что нового» кончается
-        notes = "## Что нового\n\n" + "".join(f"- {line}\n" for line in whats_new) + "\n## Как установить\n\n" + notes
+        notes = "## Что нового\n\n" + "".join(note_item(i) for i in whats_new) + "\n## Как установить\n\n" + notes
     notes_file = CACHE / "release-notes.md"
     notes_file.write_text(notes, encoding="utf-8")
     say(f"Выкладываю выпуск v{version} на GitHub…")

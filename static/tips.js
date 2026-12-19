@@ -33,8 +33,9 @@
     cur = el; pop = document.createElement('div'); pop.className = 'tip-pop' + (el.hasAttribute('data-tip-card') ? ' tip-card' : ''); pop.setAttribute('role', 'tooltip');
     if (el.hasAttribute('data-tip-card')) pop.style.cssText = el.getAttribute('style') || '';
     pop.innerHTML = content(el); document.body.appendChild(pop);
-    // пункт меню, поднятого в верхний слой (static/menu-float.js): подсказка — тоже туда, иначе меню её накроет
-    if (pop.showPopover && el.closest(':popover-open')) {
+    // пункт меню, поднятого в верхний слой (static/menu-float.js), или элемент в окне поверх страницы (showModal):
+    // подсказка — тоже в верхний слой, иначе меню или окно её накроет
+    if (pop.showPopover && inTopLayer(el)) {
       pop.classList.add('dd-float'); pop.setAttribute('popover', 'manual');
       try { pop.showPopover(); } catch (e) { pop.removeAttribute('popover'); }
     }
@@ -46,6 +47,10 @@
     } else { y = r.top - h - 8; if (y < 8) y = r.bottom + 8; }
     pop.style.setProperty('--tx', x + 'px'); pop.style.setProperty('--ty', y + 'px');
     pop.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+  }
+  function inTopLayer(el) {
+    if (el.closest(':popover-open')) return true;
+    try { return !!el.closest('dialog:modal'); } catch (e) { return false; }   // старые браузеры не знают :modal
   }
   function hide() { clearTimeout(timer); if (pop) pop.remove(); pop = null; cur = null; }
   function insideControl(el) { return !!el.closest('a, button, summary, label'); }   // сам элемент или его родитель нажимается — подсказка по долгому нажатию

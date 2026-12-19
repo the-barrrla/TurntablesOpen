@@ -13380,7 +13380,8 @@ app.jinja_env.globals["RESTART_BY_BUTTON"] = os.environ.get("DND_ALLOW_RESTART")
 @admin_required
 def admin_restart():
     """Перезапуск сайта кнопкой Мастера: сайт выходит с кодом RESTART_EXIT_CODE, а окно запуска (tools/start.ps1)
-    проверяет обновления и запускает его снова. Без окна запуска (python app.py) кнопки нет."""
+    запускает его снова, а если Мастер нажал «Обновить» (turntables/site_update.py) — сперва ставит новую версию.
+    Без окна запуска (python app.py) кнопки нет."""
     if os.environ.get("DND_ALLOW_RESTART") != "1":
         return {"ok": False, "error": "Перезапуск кнопкой работает, когда сайт запущен через Turntables.exe или «Запустить.bat»."}, 400
     threading.Timer(1.0, os._exit, args=(RESTART_EXIT_CODE,)).start()
@@ -13417,6 +13418,8 @@ from turntables import random_tables
 random_tables.install(sys.modules[__name__])  # таблицы случайностей: /tables, /campaign/<id>/tables
 from turntables import updates as updates_mod
 updates_mod.install(sys.modules[__name__])   # обновления: /updates и окно «Что нового» после обновления
+from turntables import site_update
+site_update.install(sys.modules[__name__])   # обновление с сайта: проверка раз в час, «!» на кнопке перезапуска, /admin/update/*
 from turntables import combat_plus
 combat_plus.install(sys.modules[__name__])   # бой и правила: окно броска атаки, крит, причины ▲/▼
 from turntables import fx_moments

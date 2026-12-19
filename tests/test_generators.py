@@ -1,11 +1,13 @@
-"""Генераторы Мастера: клад, лавка и встреча. Таблицы без дыр, расчёт по вписанным броскам, доступ только
-Мастеру, игроки не видят результат, пока Мастер не выдал; «В добычу отряда» кладёт через прежнюю форму добычи,
+"""Генераторы Мастера: клад, лавка, встреча, имя и таверна. Таблицы без дыр, расчёт по вписанным броскам, доступ
+только Мастеру, игроки не видят результат, пока Мастер не выдал; «В добычу отряда» кладёт через прежнюю форму добычи,
 лавка сохраняется текстовым материалом и видна игрокам только после «Показать»; встреча собирается из бестиария
-по расчёту сложности поля, уходит в окно начала боя или группой врагов на поле."""
+по расчёту сложности поля, уходит в окно начала боя или группой врагов на поле. Имя — десять вариантов из базы имён
+сайта, создаёт спрятанного НПС; таверна — броски Мастера главнее, сохраняется секретной статьёй вики или материалом."""
 import html as H
 import json
 import re
 from urllib.parse import parse_qs, urlsplit
+from werkzeug.datastructures import MultiDict
 from vtt_util import *
 import seed  # noqa: F401  (Мастер gm, игроки pl и pl2 с героями Торин и Элара)
 from turntables import bestiary as B
@@ -21,6 +23,33 @@ def fields(page, cls):
     out = []
     for m in re.finditer(r'<input[^>]*\bname="([^"]+)"[^>]*\bvalue="([^"]*)"|<select[^>]*\bname="([^"]+)"[^>]*>\s*<option value="([^"]*)"', form):
         out.append((m.group(1) or m.group(3), H.unescape(m.group(2) if m.group(1) else m.group(4))))
+    return out
+
+
+def post_form(c, url, pairs, **over):
+    """Отправить поля формы как браузер (одинаковые имена — все), заменив поля из over; с CSRF."""
+    md = MultiDict([(k, v) for k, v in pairs if k not in over])
+    for k, v in over.items():
+        md.add(k, v)
+    md.add("csrf_token", c.t)
+    return c.post(url, data=md)
+
+
+def sent(page, cls):
+    """Как fields(), но точнее: флажки — только отмеченные, у списка — выбранный вариант, текст из многострочных полей."""
+    form = re.search(r'<form[^>]*class="[^"]*\b' + cls + r'\b[^"]*"[^>]*>(.*?)</form>', page, re.S).group(1)
+    out = []
+    for m in re.finditer(r'<input([^>]*)>|<select[^>]*\bname="([^"]+)"[^>]*>(.*?)</select>|<textarea[^>]*\bname="([^"]+)"[^>]*>(.*?)</textarea>', form, re.S):
+        if m.group(1) is not None:
+            a = m.group(1)
+            name, val = re.search(r'\bname="([^"]+)"', a), re.search(r'\bvalue="([^"]*)"', a)
+            if name and (not re.search(r'type="checkbox"', a) or " checked" in a):
+                out.append((name.group(1), H.unescape(val.group(1) if val else "")))
+        elif m.group(2):
+            opts = re.findall(r'<option value="([^"]*)"( selected)?', m.group(3))
+            out.append((m.group(2), H.unescape(next((v for v, s in opts if s), opts[0][0]))))
+        else:
+            out.append((m.group(4), H.unescape(m.group(5))))
     return out
 
 
@@ -93,6 +122,71 @@ for lv, rank in (([3, 3], 2), ([1] * 4, 1), ([12] * 5, 4), ([5] * 4, 3)):
 t = G.encounter_table(forest[:1], [3, 3], 2)
 ok(len(t) == 1 and (t[0]["lo"], t[0]["hi"]) == (1, 20) and t[0]["text"] == f"Волк × {t[0]['n']}" and "опыта" in t[0]["calc"], "одно подходящее существо — вся к20 его")
 ok(G.encounter_table([], [3, 3], 2) == [] and G.encounter_table(forest, [], 2) == [], "нет существ или отряда — таблицы нет")
+
+# ---------- без базы: имя ----------
+from turntables import dnd_data as D
+race_names = {r["id"]: r["name"] for r in D.RACES}
+ok(all(k in G.NAMES["race_styles"] and name == race_names[k] for k, name in G.NAME_RACES), "расы имён — те, у которых в базе имён свои стили; названия из справочника рас")
+ok(all(i in G.STYLES for ids in G.NAMES["race_styles"].values() for i in ids), "все стили рас есть в базе имён")
+bad = []
+for k, _ in G.NAME_RACES:
+    for comp, _ in G.COMPS:
+        for sex in ("any", "m", "f"):
+            t = G.name_variants(k, sex, "", comp, 11)
+            if len(t) != G.NAME_DIE or RT.check_rows(t, G.NAME_DIE) or len({r["text"] for r in t}) != len(t) \
+                    or (sex != "any" and any(r["sex"] != sex for r in t)):
+                bad.append((k, comp, sex))
+ok(not bad, "имя: у каждой расы, состава и пола — десять разных вариантов, таблица к10 без дыр")
+t = G.name_variants("dwarf", "f", "", "first", 5)
+ok(all(r["text"] in G.STYLES["dwarf"]["f"] for r in t) and len({r["text"] for r in t}) == 10, "только имя: женские имена дварфов из базы, без повторов")
+t = G.name_variants("human", "m", "nordic", "full", 5)
+lasts = {G.gendered(x, False) for x in G.STYLES["nordic"]["last"]}
+ok(all(r["style_id"] == "nordic" and r["text"].split(" ", 1)[0] in G.STYLES["nordic"]["m"] and r["text"].split(" ", 1)[1] in lasts for r in t),
+   "имя и фамилия: выбранный стиль имён, фамилия из базы")
+t = G.name_variants("elf", "f", "", "all", 5)
+nick_f = {f for _, f in G.NICKNAMES}
+ok(all(" по прозвищу " in r["text"] and r["text"].rsplit(" по прозвищу ", 1)[1] in nick_f for r in t), "с прозвищем: прозвище в женском роде")
+ok(all(r["text"].split(" по прозвищу ")[0] in G.STYLES["elf"]["m"] + G.STYLES["elf"]["f"] for r in G.name_variants("elf", "any", "", "nick", 5)),
+   "имя и прозвище — без фамилии")
+ok(G.name_variants("gnome", "any", "", "full", 77) == G.name_variants("gnome", "any", "", "full", 77)
+   and G.name_variants("gnome", "any", "", "full", 77) != G.name_variants("gnome", "any", "", "full", 78), "тот же номер подбора — та же таблица; другой — другая")
+ok([G.gendered(x, True, s) for x, s in (("Пепельный", 0), ("Горецкий", 1), ("Волков", 1), ("Сын Ульфа", 0), ("ибн Халид", 0), ("Широкоплечий", 0))]
+   == ["Пепельная", "Горецкая", "Волкова", "Дочь Ульфа", "бинт Халид", "Широкоплечая"], "фамилия в женском роде")
+ok([G.gendered(x, True) for x in ("Боевой Молот", "Чайный Лист", "Блэквуд", "Волков")] == ["Боевой Молот", "Чайный Лист", "Блэквуд", "Волков"]
+   and G.gendered("Дочь Торы", False) == "Сын Торы", "родовые имена из двух слов и чужие фамилии не меняются; «Дочь» у мужчины — «Сын»")
+ok(G.d10("0") == 10 and G.d10("7") == 7 and G.d10("") is None and G.d10("11") is False and G.d10("сто") is False, "к10: «0» — это 10")
+
+# ---------- без базы: таверна ----------
+tt = G.tavern_tables()
+ok(all(not RT.check_rows(rows, G.TAVERN_DIE.get(k, 20)) for k, rows in tt.items()) and set(tt) == set(G.TAVERN_DIE) | {"hall"},
+   "таверна: все таблицы покрывают свою кость без дыр и повторов")
+ok(all(len(x) == 3 for x in G.TAVERN_ADJ) and all(g in (0, 1, 2) for _, g in G.TAVERN_NOUN) and len(G.TAVERN_ADJ) == len(G.TAVERN_NOUN) == 20,
+   "название: у первого слова три рода, у второго — свой")
+ok(G.tavern_name(1, 1) == "Пьяный дракон" and G.tavern_name(1, 11) == "Пьяная кружка" and G.tavern_name(3, 18) == "Золотое копыто", "название в роде второго слова")
+base = G.tavern("normal", "any", {"hall": []}, 5)
+ok(base["title"].startswith("Таверна «") and base["owner"]["name"] and base["owner"]["race"] in G.NAME_RACE and len(base["hall"]) == 3
+   and len(set(base["hall"])) == 3 and base["rumor"] in G.TAVERN_RUMORS and not any(m for _, m in base["rolls"].values()),
+   "без бросков Мастера сайт собирает всю таверну сам; посетители разные")
+ok(G.tavern("normal", "any", {"hall": []}, 5) == base, "тот же номер подбора — та же таверна")
+mine = G.tavern("normal", "f", {"adj": 1, "noun": 11, "race": 9, "trait": 2, "dish": 1, "drink": 3, "rumor": 20, "hall": [5]}, 5)
+ok(mine["title"] == "Таверна «Пьяная кружка»" and mine["owner"]["race"] == "dwarf" and mine["owner"]["sex"] == "f"
+   and mine["owner"]["trait"] == G.TAVERN_TRAITS[1] and mine["rumor"] == G.TAVERN_RUMORS[19]
+   and mine["menu"][0][0] == "Блюдо дня: похлёбка из речной рыбы с луком" and mine["menu"][1][0] == "Напиток дома: медовуха с можжевельником",
+   "броски Мастера — как вписаны")
+ok(mine["hall"][0] == G.TAVERN_HALL[4] and mine["hall_rolls"][0] == (5, True) and all(not m and v != 5 for v, m in mine["hall_rolls"][1:]),
+   "в зале: бросок Мастера первым, остальных добавил сайт, без повтора")
+ok(all(m for k, (v, m) in mine["rolls"].items()), "все броски отмечены как броски Мастера")
+one = G.tavern("normal", "any", {"rumor": 1, "hall": []}, 5)
+ok(one["rumor"] == G.TAVERN_RUMORS[0] and one["title"] == base["title"] and one["owner"] == base["owner"] and one["hall"] == base["hall"],
+   "вписанный бросок меняет только свою часть таверны")
+ok(G.tavern("normal", "any", {"hall": [7, 7, 7, 9]}, 5)["hall"] == [G.TAVERN_HALL[6]] * 3, "три броска в зал — три посетителя, как выпало")
+poor, rich = dict(G.tavern("poor", "m", {"hall": []}, 5)["menu"]), dict(G.tavern("rich", "m", {"hall": []}, 5)["menu"])
+ok("Отдельная комната на ночь" not in poor and poor["Кружка эля"] == "3 мм" and rich["Кружка эля"] == "1 см 5 мм" and rich["Отдельная комната на ночь"] == "3 зм",
+   "цены: харчевня вдвое дешевле и без отдельных комнат, гостиница втрое дороже")
+body = G.tavern_body({"name": "Гретта", "race_name": "Дварф", "sex": "f", "trait": "Поёт."}, [("Кружка эля", "5 мм")], ["Бард."], "Слух!")
+ok(body.startswith("**Хозяйка** — Гретта, дварф. Поёт.") and "- Кружка эля — 5 мм" in body and "- Бард." in body and "**Слух или зацепка.** Слух!" in body,
+   "текст таверны: хозяйка, меню, зал, слух")
+ok("Слух" not in G.tavern_body({"name": "Гретта"}, [], [], ""), "без слуха — без слуха")
 
 # ---------- с базой ----------
 gm, pl = client("gm", admin=True, create=False), client("pl", create=False)
@@ -239,4 +333,98 @@ ok("Добавить в идущий бой" in page and "add_enemies=" in page,
 x("INSERT INTO monsters (name, data, created_at, updated_at) VALUES ('Болотный страж', ?, '', '')", (json.dumps({"cr": "1", "xp": 200, "hp": 30}),))
 page = gm.get(enc + "?terrain=own&diff=medium").get_data(as_text=True)
 ok("Свои существа" in page and "Болотный страж" in page, "свои существа Мастера — отдельной «местностью»")
+
+# ---------- имя ----------
+nm = f"/campaign/{cid}/generators/name"
+npcs = lambda: q("SELECT * FROM npcs WHERE campaign_id = ?", (cid,))  # noqa: E731
+was_npcs = len(npcs())
+ok(pl.get(nm).status_code == 403 and pl.post(nm + "/npc", data={"csrf_token": pl.t, "name": "Гость", "race": "elf"}).status_code == 403
+   and len(npcs()) == was_npcs, "игрок имя не открывает и НПС не создаёт")
+idx = gm.get(f"/campaign/{cid}/generators").get_data(as_text=True)
+ok(nm in idx and f"/campaign/{cid}/generators/tavern" in idx and ">Имя<" in idx and ">Таверна<" in idx, "плитки «Имя» и «Таверна»")
+page = gm.get(nm).get_data(as_text=True)
+seed_v = re.search(r'name="seed" value="(\d+)"', page).group(1)
+ok(page.count(">выбрать</a>") == 10 and 'class="card gn-res"' not in page and "Другие имена" in page, "без броска — десять вариантов, ничего не выбрано")
+table = G.name_variants("dwarf", "f", "", "all", int(seed_v))
+page = gm.get(nm + f"?race=dwarf&sex=f&comp=all&seed={seed_v}&roll=3").get_data(as_text=True)
+ok(f"<h2>{H.escape(table[2]['text'])}</h2>" in page and "<b>выбрано</b>" in page and "Скопировать" in page and "Создать НПС" in page,
+   "бросок к10 = 3 — третья строка; имя можно скопировать или сделать НПС")
+ok(f"<h2>{H.escape(table[9]['text'])}</h2>" in gm.get(nm + f"?race=dwarf&sex=f&comp=all&seed={seed_v}&roll=0").get_data(as_text=True),
+   "«0» на к10 — десятая строка")
+ok(f"<h2>{H.escape(table[4]['text'])}</h2>" in gm.get(nm + f"?race=dwarf&sex=f&comp=all&seed={seed_v}&pick=4").get_data(as_text=True),
+   "строку можно выбрать без броска")
+ok("от 1 до 10" in gm.get(nm + "?roll=12").get_data(as_text=True), "бросок мимо к10 — подсказка")
+ok(len(npcs()) == was_npcs, "показ и выбор имени ничего не записывают")
+f = sent(page, "gn-name-form")
+d = dict(f)
+ok(d.get("name") == table[2]["text"] and d.get("race") == "dwarf" and d.get("npc_sex") == "f", "форма НПС: выбранное имя, раса и пол")
+r = post_form(gm, nm + "/npc", f, name="  Гуннлода   Боевой Молот ")
+new = q("SELECT * FROM npcs WHERE campaign_id = ? ORDER BY id DESC LIMIT 1", (cid,))[0]
+ndata = json.loads(new["data"])
+ok(r.status_code == 302 and f"made={new['id']}" in r.headers["Location"] and new["name"] == "Гуннлода Боевой Молот"
+   and ndata.get("race") == "Дварф" and ndata.get("gender") == "женский" and new["listed"] == 0 and json.loads(new["revealed"]) == [],
+   "«Создать НПС»: имя как поправил Мастер, раса и пол; НПС спрятан от игроков")
+page = gm.get(r.headers["Location"]).get_data(as_text=True)
+ok("НПС «Гуннлода Боевой Молот» создан" in page and f"/npc/{new['id']}/edit" in page and f"<h2>{H.escape(table[2]['text'])}</h2>" in page,
+   "после создания — ссылки на НПС, выбранная строка та же")
+ok(pl.get(f"/npc/{new['id']}").status_code == 404 and "Гуннлода" not in pl.get(f"/campaign/{cid}/party").get_data(as_text=True),
+   "игрок созданного НПС не видит")
+post_form(gm, nm + "/npc", f, name="   ")
+ok(len(npcs()) == was_npcs + 1, "без имени НПС не создаётся")
+
+# ---------- таверна ----------
+tv = f"/campaign/{cid}/generators/tavern"
+arts = lambda: q("SELECT * FROM articles")  # noqa: E731
+was_arts, was_h = len(arts()), len(q("SELECT 1 FROM handouts"))
+ok(pl.get(tv).status_code == 403 and pl.post(tv + "/save", data={"csrf_token": pl.t, "title": "Притон", "to": "wiki"}).status_code == 403
+   and len(arts()) == was_arts, "игрок таверну не открывает и не сохраняет")
+page = gm.get(tv).get_data(as_text=True)
+ok('class="card gn-res"' in page and "Сохранить в вики" in page and "Сохранить в материалы" in page and "бросил сайт" in page and "ваш бросок" not in page,
+   "без бросков — таверну собрал сайт")
+url = tv + "?seed=5&level=normal&sex=f&adj=1&noun=11&race=9&rumor=20&hall=5"
+page = gm.get(url).get_data(as_text=True)
+ok("<h2>Таверна «Пьяная кружка»</h2>" in page and "ваши броски" in page and G.TAVERN_RUMORS[19] in page and G.TAVERN_HALL[4] in page
+   and '<option value="dwarf" selected>' in page and "Хозяйка" in page, "броски Мастера: название, раса хозяйки, слух и посетитель — как вписаны")
+ok('class="on"' in page, "выпавшие строки таблиц подсвечены")
+ok("от 1 до 20" in gm.get(tv + "?adj=25").get_data(as_text=True) and "проверьте «сто»" in gm.get(tv + "?hall=сто").get_data(as_text=True),
+   "бросок мимо кости — подсказка")
+ok("Лишние броски" in gm.get(tv + "?hall=1+2+3+4").get_data(as_text=True), "четвёртый посетитель не учтён, об этом сказано")
+ok("Отдельная комната" not in re.search(r'class="gn-rows">(.*?)</ul>', gm.get(tv + "?seed=5&level=poor").get_data(as_text=True), re.S).group(1),
+   "в харчевне отдельных комнат нет")
+ok(len(arts()) == was_arts and len(q("SELECT 1 FROM handouts")) == was_h and len(npcs()) == was_npcs + 1, "показ таверны ничего не записывает")
+f = sent(page, "gn-tavern")
+d = dict(f)
+ok(d.get("title") == "Таверна «Пьяная кружка»" and d.get("owner_race") == "dwarf" and d.get("owner_sex") == "f" and d.get("rumor") == G.TAVERN_RUMORS[19]
+   and "owner_npc" not in d and "with_rumor" not in d and len([1 for k, _ in f if k == "mrow"]) == 7, "форма сохранения: всё, что на экране")
+# в вики — секретной статьёй
+r = post_form(gm, tv + "/save", f, to="wiki")
+art = q("SELECT * FROM articles WHERE title = 'Таверна «Пьяная кружка»'")
+ok(r.status_code == 302 and art and art[0]["is_secret"] == 1 and art[0]["category"] == G.TAVERN_CATEGORY, "«Сохранить в вики» — секретная статья в разделе мест")
+ok(urlsplit(r.headers["Location"]).path.startswith("/wiki/") and "Пьяная кружка" in gm.get(r.headers["Location"], follow_redirects=True).get_data(as_text=True),
+   "после сохранения — страница статьи")
+c0 = art[0]["content"]
+ok("**Хозяйка** —" in c0 and ", дварф." in c0 and "**Что подают**" in c0 and "- Кружка эля — 5 мм" in c0 and G.TAVERN_HALL[4] in c0 and G.TAVERN_RUMORS[19] in c0,
+   "в статье — хозяйка, меню с ценами, зал и слух")
+ok(q("SELECT 1 FROM revisions WHERE article_id = ?", (art[0]["id"],)), "у статьи есть первая правка в истории")
+seen = pl.get(r.headers["Location"]).status_code, pl.get("/wiki").get_data(as_text=True)
+ok(seen[0] == 404 and "Пьяная кружка" not in seen[1], "игрок секретную статью не видит")
+post_form(gm, tv + "/save", f, to="wiki")
+ok(q("SELECT 1 FROM articles WHERE title = 'Таверна «Пьяная кружка» (2)'"), "то же название ещё раз — «(2)», старая статья не тронута")
+# в материалы: слух — только если отмечено; хозяйку — в НПС
+r = post_form(gm, tv + "/save", f, to="handout", owner_npc="1", m0_name="", hall1="", title="Корчма у моста")
+h = q("SELECT * FROM handouts WHERE title = 'Корчма у моста'")
+ok(r.status_code == 302 and r.headers["Location"].endswith("#handouts") and h and h[0]["kind"] == "text", "«Сохранить в материалы» — текстовый материал")
+ok("Блюдо дня" not in h[0]["body"] and "Кружка эля" in h[0]["body"] and G.TAVERN_HALL[4] in h[0]["body"] and G.TAVERN_RUMORS[19] not in h[0]["body"],
+   "стёртые строки убраны; слуха в материале нет, если не отмечено")
+owner = q("SELECT * FROM npcs WHERE campaign_id = ? ORDER BY id DESC LIMIT 1", (cid,))[0]
+odata = json.loads(owner["data"])
+ok(owner["name"] == d["owner_name"] and owner["listed"] == 0 and odata.get("occupation") == "хозяйка — Корчма у моста" and odata.get("race") == "Дварф"
+   and odata.get("personality") == d["owner_trait"], "хозяйка — НПС кампании с занятием и чертой, спрятана от игроков")
+seen = pl.get(f"/campaign/{cid}/party").get_data(as_text=True) + json.dumps(pl.get("/live?cid=%d" % cid).get_json(), ensure_ascii=False)
+ok("Корчма у моста" not in seen and pl.get(f"/handout/{h[0]['id']}/content").status_code == 403, "игрок таверну в материалах не видит до «Показать»")
+gm.post(f"/handout/{h[0]['id']}/show", data={"csrf_token": gm.t, "audience": "all", "until_closed": "1"})
+ok("Кружка эля" in pl.get(f"/handout/{h[0]['id']}/content").get_json()["html"], "после «Показать» игрок читает таверну")
+post_form(gm, tv + "/save", f, to="handout", with_rumor="1", title="С#луха [нет]")
+h = q("SELECT * FROM handouts ORDER BY id DESC LIMIT 1")[0]
+ok(G.TAVERN_RUMORS[19] in h["body"] and "#" not in h["title"] and "[" not in h["title"], "слух в материале — если отмечено; лишние знаки из названия убраны")
 print("ALL OK")

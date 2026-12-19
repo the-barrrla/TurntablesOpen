@@ -1,0 +1,45 @@
+/* Обновление сайта с сайта (static/site-update.js, turntables/site_update.py) — только у Мастера.
+   Зелёный «!» на кнопке «Перезапустить сайт» мягко «дышит», пока есть обновление; окошко «Обновление доступно» —
+   в стопке сообщений сверху, того же вида, что сообщения об ошибках, но зелёное. */
+#restart-site { position: relative; }
+.upd-alert { position: absolute; top: .05em; right: 0; display: grid; place-items: center; width: 1.05em; height: 1.05em; box-sizing: border-box;
+  border-radius: var(--r-pill); background: var(--green); color: var(--bg); font: normal 800 var(--fs-2xs)/1 var(--font-ui);
+  box-shadow: 0 0 0 2px var(--bg); pointer-events: none; animation: upd-breathe 3.2s ease-in-out infinite; }
+@keyframes upd-breathe {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 0 2px var(--bg), 0 0 0 0 color-mix(in srgb, var(--green) 0%, transparent); }
+  50% { transform: scale(1.14); box-shadow: 0 0 0 2px var(--bg), 0 0 .55em .2em color-mix(in srgb, var(--green) 50%, transparent); } }
+
+.upd-offer { pointer-events: auto; position: relative; overflow: hidden; display: grid; gap: .55em; padding: .8em .9em .9em 1em;
+  border-radius: var(--r-lg); border: var(--border-w) solid var(--green); background: color-mix(in srgb, var(--green) 9%, var(--panel));
+  color: var(--text); font-family: var(--font-ui); font-size: var(--fs-md); transform-origin: top center;
+  box-shadow: var(--elev-3), 0 0 0 1px color-mix(in srgb, var(--shadow) 25%, transparent); }
+.upd-offer-head { display: flex; align-items: center; gap: .55em; }
+.upd-offer-ic { flex: none; display: grid; place-items: center; width: 2em; height: 2em; border-radius: var(--r-pill);
+  color: var(--green); background: color-mix(in srgb, var(--green) 16%, transparent); }
+.upd-offer-ic .ic { width: 1.15em; height: 1.15em; }
+.upd-offer-title { margin: 0; font: 700 var(--fs-md)/var(--lh-snug) var(--font-ui); color: var(--text); }
+.upd-offer-ver { color: var(--muted); font-size: var(--fs-sm); white-space: nowrap; }
+.upd-offer-x { margin-left: auto; border: 0; background: transparent; color: var(--muted); font-size: var(--fs-xl); min-width: 2rem; min-height: 2rem;
+  border-radius: var(--r-sm); line-height: 1; cursor: pointer; padding: 0 .2em; }
+@media (hover: hover) { .upd-offer-x:hover { color: var(--text); } }
+.upd-offer-items { margin: 0; padding: 0; list-style: none; display: grid; gap: .3em; font-size: var(--fs-sm); line-height: var(--lh-snug); }
+.upd-offer-items li { position: relative; padding-left: 1.05em; }
+.upd-offer-items li::before { content: ""; position: absolute; left: .15em; top: .5em; width: .42em; height: .42em; border-radius: var(--r-pill); background: var(--green); }
+.upd-offer-more, .upd-offer-note { margin: 0; color: var(--muted); font-size: var(--fs-xs); line-height: var(--lh-snug); }
+.upd-offer-status { margin: 0; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.upd-offer-status:empty { display: none; }
+.upd-offer-bar { height: .45em; border-radius: var(--r-pill); background: color-mix(in srgb, var(--green) 18%, var(--panel)); overflow: hidden; }
+.upd-offer-bar[hidden] { display: none; }
+.upd-offer-bar > i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--green); transition: width .5s ease-out; }
+.upd-offer-btns { gap: .5em; justify-content: flex-end; flex-wrap: wrap; }
+.upd-offer.upd-busy .upd-offer-btns, .upd-offer.upd-busy .upd-offer-x, .upd-offer.upd-busy .upd-offer-note { display: none; }
+@media (max-width: 560px) { .upd-offer-btns { justify-content: stretch; } .upd-offer-btns .btn { flex: 1; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .toasts > .upd-offer { animation: fb-island .62s cubic-bezier(.3, 1.35, .5, 1); }
+  .toasts > .upd-offer.upd-nudge { animation: fb-pulse .5s ease-in-out; }
+  .toasts > .upd-offer.out { animation: fb-island-out .32s cubic-bezier(.5, 0, .75, 0) forwards; }
+}
+/* меньше движения: значок не «дышит», окошко появляется без выезда */
+@media (prefers-reduced-motion: reduce) { #restart-site .upd-alert, .upd-offer-bar > i { animation: none; transition: none; } }
+.fx-reduced #restart-site .upd-alert, .fx-reduced .toasts > .upd-offer, .fx-reduced .upd-offer-bar > i { animation: none; transition: none; }

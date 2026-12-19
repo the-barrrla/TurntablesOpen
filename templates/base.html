@@ -44,6 +44,7 @@
   <link rel="stylesheet" href="{{ asset('rulings.css') }}">
   <link rel="stylesheet" href="{{ asset('layers.css') }}">
   {% if current_user %}<link rel="stylesheet" href="{{ asset('updates.css') }}">{% endif %}
+  {% if site_upd %}<link rel="stylesheet" href="{{ asset('site-update.css') }}">{% endif %}
   {% if current_user and not is_admin %}<link rel="stylesheet" href="{{ asset('hero-cards.css') }}"><link rel="stylesheet" href="{{ asset('hero-reveal.css') }}">{% endif %}
   <script src="{{ asset('layers.js') }}"></script>
   <script>
@@ -152,7 +153,7 @@
   </form>
   <div class="topright">
   {# перезапуск сайта кнопкой Мастера (маршрут admin_restart): сайт снова запускает окно запуска, tools/start.ps1 #}
-  {% if is_admin and RESTART_BY_BUTTON %}<button type="button" class="icon-btn topbar-ic" id="restart-site" aria-label="Перезапустить сайт" data-tip="Перезапустить сайт|если что-то зависло; заодно проверит обновления"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></button>{% endif %}
+  {% if is_admin and RESTART_BY_BUTTON %}<button type="button" class="icon-btn topbar-ic" id="restart-site" {% if site_upd and site_upd.available %}aria-label="Обновление доступно: {{ site_upd.title }}" data-tip="Обновление доступно|{{ site_upd.title }}: нажмите, чтобы посмотреть и обновить" data-update="{{ site_upd.version }}"{% else %}aria-label="Перезапустить сайт" data-tip="Перезапустить сайт|если что-то зависло"{% endif %}>{{ icon('u-restart') }}{% if site_upd and site_upd.available %}<i class="upd-alert" aria-hidden="true">!</i>{% endif %}</button>{% endif %}
   {% include "_appearance.html" %}
   <span class="chat-slot" aria-hidden="true"></span>
   {# меню под именем — только личное; всё для игры у Мастера — в «Админке» (admin.html, раздел «Игра»).
@@ -408,13 +409,14 @@ document.addEventListener('keydown', function (e) { if (e.key === 'Escape') docu
 {% if current_user %}<script>window.CHAT = {api: {{ url_for('chat_api')|tojson }}, icons: {{ asset('icons.svg')|tojson }}, messages: {{ url_for('my_messages')|tojson }}};</script>
 <script src="{{ asset('chat.js') }}" defer></script>{% endif %}
 {% if is_admin and RESTART_BY_BUTTON %}<script>
-/* Кнопка «Перезапустить сайт»: сайт выключается, окно запуска проверяет обновления и запускает его снова,
+/* Кнопка «Перезапустить сайт»: сайт выключается, окно запуска запускает его снова,
    а страница ждёт и обновляется сама. */
 (function () {
   var btn = document.getElementById('restart-site');
   if (!btn) return;
   function note(kind, text, ms) { if (window.Toast && Toast[kind]) Toast[kind](text, ms); }
   btn.addEventListener('click', function () {
+    if (window.SiteUpdate && SiteUpdate.offer()) return;     // вышло обновление — вместо перезапуска окошко «Обновление доступно»
     if (!confirm('Перезапустить сайт? Все на несколько секунд потеряют связь, данные сохранятся.')) return;
     var ico = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<span class="fb-dots"><i></i><i></i><i></i></span>';
     function back() { btn.disabled = false; btn.innerHTML = ico; }
@@ -429,7 +431,7 @@ document.addEventListener('keydown', function (e) { if (e.key === 'Escape') docu
         var waited = Date.now() - start;
         if (!hinted && waited > 15000) {
           hinted = true;
-          note('warn', 'Сайт ещё запускается. Загляните в окно Turntables: может быть, оно спрашивает про обновление. Страница обновится сама.', 0);
+          note('warn', 'Сайт ещё запускается. Если это надолго, загляните в окно Turntables. Страница обновится сама.', 0);
         }
         if (waited > 20 * 60000) { note('error', 'Сайт так и не ответил. Посмотрите, что пишет окно Turntables.'); back(); return; }
         setTimeout(wait, 1500);
@@ -463,5 +465,8 @@ document.addEventListener('keydown', function (e) { if (e.key === 'Escape') docu
 {% if current_user %}{# обновления: окно «Что нового» после обновления сайта, переключатель версий — turntables/updates.py #}
 {% from "_updates.html" import updates_dialog with context %}{% if updates_popup and request.endpoint != 'updates_page' %}{{ updates_dialog(updates_list, updates_current) }}{% endif %}
 <script src="{{ asset('updates.js') }}" defer></script>{% endif %}
+{% if site_upd %}{# обновление с сайта: «!» на кнопке перезапуска и окошко «Обновление доступно» — turntables/site_update.py #}
+<script>window.SITE_UPDATE = {state: {{ site_upd|tojson }}, status: {{ url_for('site_update_status')|tojson }}, start: {{ url_for('site_update_start')|tojson }}, csrf: {{ csrf_token()|tojson }}};</script>
+<script src="{{ asset('site-update.js') }}" defer></script>{% endif %}
 </body>
 </html>

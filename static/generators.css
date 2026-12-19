@@ -73,6 +73,24 @@
 .gn-pick a { display: inline-block; padding: .35em .2em; }
 .gn-how { margin: .5rem 0 0; padding-left: 1.1em; display: grid; gap: .25rem; }
 
+/* имя */
+.gn-made { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .5rem; margin: 1rem 0 0; border-color: var(--green, var(--accent)); }
+.gn-made .ic { color: var(--green, var(--accent)); }
+.gn-name-form { display: grid; gap: .6rem; }
+.gn-name-form .gn-acts { margin: 0; }
+.gn-name-form > p { margin: 0; }
+
+/* таверна */
+.gn-rolls { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr)); }
+.gn-tavern > .gn-f, .gn-tavern .gn-fields { max-width: 46rem; }
+/* поле растёт по тексту, где браузер это умеет; иначе — обычная высота и прокрутка */
+.gn-area { width: 100%; min-width: 0; resize: vertical; font: inherit; line-height: 1.4; field-sizing: content; }
+.gn-row-menu { grid-template-columns: minmax(0, 1fr) minmax(6rem, 9rem); max-width: 46rem; }
+.gn-row-menu .gn-area { resize: none; }
+.gn-checks { display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; }
+.gn-tavern .gn-acts { margin: 0; }
+.gn-tavern > p { margin: 0; }
+
 .gn-tables { margin-top: 1rem; padding: .6em .9em; border: 1px dashed var(--border); border-radius: var(--r-lg); }
 .gn-tables > summary { cursor: pointer; font-weight: 600; }
 .gn-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: .8rem 1.2rem; align-items: start; }
@@ -95,4 +113,11 @@
   .gn-col-cr { display: none; }
   .gn-cr-in { display: inline; }
   .gn-enc-table td, .gn-enc-table th { padding-left: .35em; padding-right: .35em; }
+  .gn-rolls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gn-rolls .gn-f input[type=number], .gn-rolls .gn-f input[type=text] { width: 100%; }
+  .gn-row-menu { grid-template-columns: minmax(0, 1fr) 5.2rem; padding: .4em .5em; }
+  .gn-row-menu .gn-row-price input { padding-left: .4em; padding-right: .4em; }
+  .gn-row-menu .gn-row-name { grid-column: auto; }
+  .gn-name-table .rt-n { width: 2em; }
+  .gn-name-form .gn-acts .btn, .gn-tavern .gn-acts .btn { flex: 1 1 auto; }
 }

@@ -32,11 +32,19 @@ def _date_text(iso):
     return f"{d.day} {MONTHS[d.month - 1]} {d.year}"
 
 
+def item(it):
+    """Пункт «Что нового»: строка или {"text": общий пункт, "more": [подробности]} — подробности видны при наведении
+    («Исправление анимаций», «Косметические изменения»). Всегда отдаёт {"text", "more"}."""
+    if isinstance(it, dict):
+        return {"text": str(it.get("text") or ""), "more": [str(m) for m in it.get("more") or [] if m]}
+    return {"text": str(it), "more": []}
+
+
 def load(path):
     with open(path, encoding="utf-8") as f:
         raw = json.load(f)
     out = [{"version": str(e["version"]), "n": _num(e["version"]), "date": _date_text(e.get("date")),
-            "items": list(e.get("items") or [])} for e in raw]
+            "items": [item(i) for i in e.get("items") or []]} for e in raw]
     out.sort(key=lambda e: e["n"], reverse=True)
     return out
 

@@ -219,6 +219,21 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):focus, textarea:f
   }
 }
 @keyframes mo-anchor-out { to { opacity: 0; transform: scale(.96); } }
+/* Меню «⋯» панели Мастера: вырастает из своей кнопки (раскрывается вверх-влево) так же, как остальные меню.
+   Общее плавное раскрытие разделов ему не подходит: высоты у висящего меню нет, и оно появлялось рывком, а закрываясь — замирало */
+@media (prefers-reduced-motion: no-preference) {
+  .gp-more > .gp-menu { transform-origin: bottom right; }
+  .gp-more[open] > .gp-menu { animation: mo-anchor-pop .16s cubic-bezier(.23, 1, .32, 1); }
+}
+@supports selector(::details-content) {
+  :is(main, dialog) details.gp-more::details-content { block-size: auto; overflow: visible; transition: none; }
+  @media (prefers-reduced-motion: no-preference) {
+    :is(main, dialog) details.gp-more::details-content { transition: content-visibility .2s allow-discrete; }
+    .gp-more:not([open]) > .gp-menu { pointer-events: none; animation: mo-anchor-out .12s cubic-bezier(.4, 0, 1, 1) both; }
+  }
+}
+.fx-reduced :is(main, dialog) details.gp-more::details-content { transition: none; }
+.fx-reduced .gp-more[open] > .gp-menu, .fx-reduced .gp-more:not([open]) > .gp-menu { animation: none; }
 @keyframes mo-fold-out { from { clip-path: inset(-2rem -2rem -2rem -2rem round 12px); } 60% { opacity: 1; } to { opacity: 0; clip-path: inset(-2rem -2rem 100% -2rem round 12px); } }
 .fx-reduced details.menu::details-content { transition: none; }
 .fx-reduced details.menu > .dropdown, .fx-reduced details.menu > .dropdown > * { animation: none !important; }

@@ -3241,6 +3241,10 @@ h1 .appr-badge { font-size: var(--fs-2xs); }
 .topright { margin-left: 0; gap: .3em; flex: none; }
 .topbar-ic { font-size: var(--fs-lg); color: var(--muted); border-color: transparent; background: none; }
 @media (hover: hover) { .topbar-ic:hover { color: var(--text); border-color: var(--border); } }
+/* «Перезапустить сайт» — тихий значок шапки, как палитра рядом: цвет текста, без рамки, тени и подложки, которые стили
+   (Аркада, Латунь, Чистый, Неон, Бумага…) дают кнопкам .icon-btn; рамка — только при наведении, как у палитры */
+.topright > #restart-site { color: var(--text); background: none; border: var(--border-w) solid transparent; border-radius: var(--r-sm); box-shadow: none; margin-bottom: 0; }
+@media (hover: hover) { .topright > #restart-site:hover { border-color: var(--border); } }
 .topright > .appearance > summary { border-color: transparent; }
 .topright > .appearance > summary:hover, .topright > .appearance[open] > summary { border-color: var(--border); }
 .usermenu > summary { display: inline-flex; align-items: center; gap: .45em; padding: .2em .65em .2em .2em; border-radius: var(--r-pill); }

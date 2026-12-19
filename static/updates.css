@@ -47,3 +47,10 @@
 /* без анимации: те же селекторы, что у анимации, — стоят ниже и перебивают её без !important */
 @media (prefers-reduced-motion: reduce) { .upd-dialog[open] .upd-cur, .upd-page .upd-cur { animation: none; } }
 .fx-reduced .upd-dialog[open] .upd-cur, .fx-reduced .upd-page .upd-cur { animation: none; }
+/* общий пункт («Исправление анимаций», «Косметические изменения»): подробности — подсказкой при наведении или касании (static/tips.js) */
+.upd-more { cursor: help; text-decoration: underline dotted color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: .25em; }
+.upd-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r-sm); }
+.tip-pop .upd-tip { display: block; padding: .6em .85em; }
+.tip-pop .upd-tip ul { gap: .35em; }
+.tip-pop .upd-tip li { position: relative; display: block; padding-left: 1em; color: var(--text); line-height: var(--lh-snug, 1.35); }
+.tip-pop .upd-tip li::before { content: ""; position: absolute; left: .1em; top: .55em; width: .4em; height: .4em; border-radius: 50%; background: var(--accent); }

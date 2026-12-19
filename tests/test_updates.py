@@ -42,4 +42,15 @@ ok('href="/updates"' in c.get("/").get_data(as_text=True), "«Обновлени
 ok(A.app.test_client().get("/updates").status_code == 302, "без входа — на страницу входа")
 ok(f'data-upd-ver="{rel[1]["version"]}"' in c.get(f"/updates?v={rel[1]['version']}").get_data(as_text=True),
    "ссылка ?v= открывает нужную версию")
+
+# общий пункт: подробности — подсказкой при наведении
+ok(U.item("Генераторы") == {"text": "Генераторы", "more": []} and
+   U.item({"text": "Исправление анимаций", "more": ["Меню «⋯»", ""]}) == {"text": "Исправление анимаций", "more": ["Меню «⋯»"]},
+   "пункт — строка или общий пункт с подробностями")
+with A.app.test_request_context():
+    view = A.app.jinja_env.get_template("_updates.html").module.updates_view
+    html = str(view([{"version": "11", "n": 11, "date": "", "items": [U.item("Генераторы"),
+                     U.item({"text": "Исправление анимаций", "more": ["Меню «⋯» <плавное>"]})]}], "11", 11))
+ok('<li>Генераторы</li>' in html and 'class="upd-more" tabindex="0" data-tip-card>Исправление анимаций<span class="tip-card-src" hidden>' in html
+   and "<li>Меню «⋯» &lt;плавное&gt;</li>" in html, "у общего пункта — подсказка со списком подробностей, текст экранирован")
 print("ALL OK")

@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{# Генератор таверны (turntables/generators.py → gen_tavern): название, хозяин, что подают и почём, кто в зале, слух —
+   по таблицам сайта. Броски Мастера главнее, пустые сайт дополняет сам. «Сохранить в вики» / «в материалы» →
+   gen_tavern_save (секретная статья или текстовый материал). Видит только Мастер. #}
+{% block title %}Таверна · генератор{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('generators.css') }}">{% endblock %}
+{% block live_cid %}{{ c.id }}{% endblock %}
+{% macro who(mine) %}{{ 'ваш бросок' if mine else 'бросил сайт' }}{% endmacro %}
+{% macro who2(a, b) %}{{ 'ваши броски' if a and b else 'ваш бросок и бросок сайта' if a or b else 'бросил сайт' }}{% endmacro %}
+{% block content %}
+<p class="small"><a href="{{ url_for('generators', cid=c.id) }}">← Генераторы</a>&emsp;<a href="{{ url_for('party', cid=c.id) }}#handouts">Материалы</a></p>
+<h1>{{ icon('u-home') }} Таверна</h1>
+<p class="muted gn-lead">Название, хозяин, что подают и почём, кто сидит в зале и какой ходит слух — по таблицам сайта. Ваш бросок главнее:
+  что вписали — так и будет, пустое сайт бросит сам. Любую строку можно поправить. Пока вы не сохранили таверну и не показали её, игроки ничего не видят.</p>
+
+{% for e in errors %}<p class="flash flash-error" role="alert">{{ e }}</p>{% endfor %}
+
+<form method="get" action="{{ url_for('gen_tavern', cid=c.id) }}" class="card gn-form">
+  <input type="hidden" name="seed" value="{{ seed }}">
+  <div class="gn-fields">
+    <label class="gn-f"><span>Заведение</span>
+      <select name="level">{% for k, name, _, text in levels %}<option value="{{ k }}"{{ ' selected' if k == level }}>{{ name }} — {{ text }}</option>{% endfor %}</select></label>
+    <label class="gn-f"><span>Кто держит</span>
+      <select name="sex">{% for k, name in sexes %}<option value="{{ k }}"{{ ' selected' if k == sex }}>{{ name }}</option>{% endfor %}</select></label>
+  </div>
+  <fieldset class="gn-set">
+    <legend>Ваши броски <small class="muted">— необязательно: пустые сайт бросит сам</small></legend>
+    <div class="gn-fields gn-rolls">
+      {% for k, title, die in tdefs %}
+      <label class="gn-f"><span><b class="rt-die">к{{ die }}</b> {{ title }}</span>
+        {% if k == 'hall' %}<input type="text" name="hall" value="{{ raw.hall }}" inputmode="numeric" maxlength="40" placeholder="до {{ hall_n }} через пробел" class="gn-n-wide">
+        {% else %}<input type="number" name="{{ k }}" value="{{ raw[k] }}" min="1" max="{{ die }}" inputmode="numeric" placeholder="1–{{ die }}">{% endif %}</label>
+      {% endfor %}
+    </div>
+  </fieldset>
+  <p class="gn-go"><button class="btn btn-primary">Собрать таверну</button>
+    <a class="btn btn-ghost" href="{{ url_for('gen_tavern', cid=c.id, **more) }}">{{ icon('u-dice') }} Другая таверна</a>
+    <a class="btn btn-ghost" href="{{ url_for('gen_tavern', cid=c.id, **fresh) }}">Без моих бросков</a></p>
+</form>
+
+{% if res %}
+<section class="card gn-res" aria-label="Таверна">
+  <h2>{{ res.title }}</h2>
+  {% if extra %}<p class="muted small">Лишние броски «Кто в зале» ({{ extra }}) не учтены: посетителей — {{ hall_n }}.</p>{% endif %}
+  <form method="post" action="{{ url_for('gen_tavern_save', cid=c.id) }}" class="gn-loot gn-tavern">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="level" value="{{ level }}">
+    <label class="gn-f gn-f-wide"><span>Название</span>
+      <input type="text" name="title" value="{{ res.title }}" maxlength="120" class="gn-wide gn-text">
+      <small class="muted">к20: {{ res.rolls.adj[0] }} и {{ res.rolls.noun[0] }} · {{ who2(res.rolls.adj[1], res.rolls.noun[1]) }}</small></label>
+
+    <h3>{{ 'Хозяйка' if res.owner.sex == 'f' else 'Хозяин' }}</h3>
+    <div class="gn-fields">
+      <label class="gn-f gn-f-wide"><span>Имя</span>
+        <input type="text" name="owner_name" value="{{ res.owner.name }}" maxlength="80" class="gn-wide gn-text"></label>
+      <label class="gn-f"><span>Раса</span>
+        <select name="owner_race">{% for k, name in races %}<option value="{{ k }}"{{ ' selected' if k == res.owner.race }}>{{ name }}</option>{% endfor %}</select>
+        <small class="muted">к20: {{ res.rolls.race[0] }} · {{ who(res.rolls.race[1]) }}</small></label>
+      <label class="gn-f"><span>Пол</span>
+        <select name="owner_sex"><option value="m"{{ ' selected' if res.owner.sex == 'm' }}>хозяин</option><option value="f"{{ ' selected' if res.owner.sex == 'f' }}>хозяйка</option></select></label>
+    </div>
+    <label class="gn-f"><span>Черта</span>
+      <textarea name="owner_trait" rows="2" maxlength="300" class="gn-area">{{ res.owner.trait }}</textarea>
+      <small class="muted">к20: {{ res.rolls.trait[0] }} · {{ who(res.rolls.trait[1]) }}</small></label>
+
+    <h3>Что подают <small class="muted">— {{ level_name|lower }}: {{ level_text }}</small></h3>
+    <p class="muted small">Блюдо дня — к12: {{ res.rolls.dish[0] }} ({{ who(res.rolls.dish[1]) }}), напиток дома — к12: {{ res.rolls.drink[0] }} ({{ who(res.rolls.drink[1]) }}).
+      Название и цену можно поправить; чтобы убрать строку, сотрите название.</p>
+    <ul class="gn-rows">
+      {% for what, price in res.menu %}
+      <li class="gn-row gn-row-menu">
+        <input type="hidden" name="mrow" value="{{ loop.index0 }}">
+        <label class="gn-row-name"><span class="sr-only">Что подают</span>
+          <textarea name="m{{ loop.index0 }}_name" rows="1" maxlength="120" class="gn-area">{{ what }}</textarea></label>
+        <label class="gn-row-price"><span class="sr-only">Цена</span>
+          <input type="text" name="m{{ loop.index0 }}_price" value="{{ price }}" maxlength="40"></label>
+      </li>
+      {% endfor %}
+    </ul>
+
+    <h3>Кто в зале</h3>
+    <p class="muted small">к20: {% for v, mine in res.hall_rolls %}{{ v }} ({{ who(mine) }}){{ ', ' if not loop.last }}{% endfor %}. Чтобы убрать посетителя, сотрите строку.</p>
+    {% for h in res.hall %}
+    <label class="gn-f"><span class="sr-only">Посетитель {{ loop.index }}</span>
+      <textarea name="hall{{ loop.index0 }}" rows="2" maxlength="300" class="gn-area">{{ h }}</textarea></label>
+    {% endfor %}
+
+    <h3>Слух или зацепка</h3>
+    <label class="gn-f"><span class="sr-only">Слух</span>
+      <textarea name="rumor" rows="2" maxlength="400" class="gn-area">{{ res.rumor }}</textarea>
+      <small class="muted">к20: {{ res.rolls.rumor[0] }} · {{ who(res.rolls.rumor[1]) }}</small></label>
+
+    <div class="gn-checks">
+      <label class="check small"><input type="checkbox" name="owner_npc" value="1"> {{ 'Хозяйку' if res.owner.sex == 'f' else 'Хозяина' }} — ещё и НПС кампании (спрятанным от игроков)</label>
+      <label class="check small"><input type="checkbox" name="with_rumor" value="1"> слух — и в материал для игроков</label>
+    </div>
+    <div class="gn-acts">
+      <button class="btn btn-primary" name="to" value="wiki">{{ icon('u-book') }} Сохранить в вики</button>
+      <button class="btn btn-ghost" name="to" value="handout">{{ icon('u-scroll') }} Сохранить в материалы</button>
+    </div>
+    <p class="muted small">В вики — секретной статьёй в разделе «{{ category }}»: её видят только Мастера, слух в ней есть всегда.
+      В материалы — на «Отряд → Материалы»: игроки увидят таверну, когда вы нажмёте там «Показать»; слух — только если отмечено.</p>
+  </form>
+</section>
+{% endif %}
+
+<details class="gn-tables">
+  <summary>Таблицы таверны</summary>
+  <p class="muted small">Все таблицы и цены — простые правила этого сайта, не из книг. Цены еды и питья — для выбранного заведения: харчевня вдвое дешевле таверны, гостиница втрое дороже.</p>
+  <div class="gn-two">
+    {% for key, title, die in tdefs %}
+    <table class="rt-rows gn-table">
+      <thead><tr><th scope="col">к{{ die }}</th><th scope="col">{{ title }}</th></tr></thead>
+      <tbody>{% for r in tables[key] %}<tr{% if r.on %} class="on"{% endif %}><td class="rt-n">{{ r.label }}</td><td>{{ r.text }}</td></tr>{% endfor %}</tbody>
+    </table>
+    {% endfor %}
+    <table class="rt-rows gn-table">
+      <thead><tr><th scope="col">Всегда</th><th scope="col">Таверна</th></tr></thead>
+      <tbody>{% for what, price, poor in menu_base %}<tr><td>{{ what }}{% if not poor %} <small class="muted">(в харчевне нет)</small>{% endif %}</td><td class="gn-price">{{ price }}</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+</details>
+{% endblock %}
