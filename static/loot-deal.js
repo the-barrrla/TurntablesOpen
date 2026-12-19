@@ -6,7 +6,7 @@
   function mine(d) { return d.chars.filter(function (c) { return c.mine; }); }
   function joined(d) { return mine(d).some(function (c) { return d.data.participants.includes(c.id); }); }
   function summary(d) {
-    return d.data.pool.items.map(function (i) { return i.name + ' ×' + i.qty; }).concat(d.coins.filter(function (c) { return d.data.coin_pool[c[0]]; }).map(function (c) { return d.data.coin_pool[c[0]] + ' ' + c[1]; })).join(' · ');
+    return d.data.pool.items.map(function (i) { return i.name + ' ×' + i.qty; }).concat(d.coins.filter(function (c) { return d.data.coin_pool[c[0]]; }).map(function (c) { return d.data.coin_pool[c[0]] + ' ' + c[1]; })).join(', ');
   }
   function button(action, label) { return '<button type="button" class="btn btn-ghost" data-action="' + action + '">' + label + '</button>'; }
   var LY = window.Layers || {may: function () { return true; }, show: function () {}, hide: function () {}, dialog: function () { return null; }};

@@ -42,7 +42,7 @@
             <input type="checkbox" name="show_{{ key }}" value="1" hidden {{ 'checked' if key in form.revealed }}>
             {% endfor %}
           </div>
-          <p class="small np-all"><button type="button" class="linkbtn" data-all="1">открыть всё</button> · <button type="button" class="linkbtn" data-all="0">скрыть всё</button></p>
+          <p class="small np-all"><button type="button" class="linkbtn" data-all="1">открыть всё</button> / <button type="button" class="linkbtn" data-all="0">скрыть всё</button></p>
         </div>
       </details>
     </aside>
@@ -60,7 +60,7 @@
             <label>{{ label }}{% if key == 'name' %} <span class="muted small">(обязательно)</span>{% endif %}{{ npc_input(key, form[key], genders) }}</label>
             {% endfor %}
             {% if form.portrait %}<p class="small"><button type="button" class="linkbtn small" data-recrop="{{ url_for('portrait_file', name=portrait_orig(form.portrait)) }}" data-recrop-fallback="{{ url_for('portrait_file', name=form.portrait) }}" data-crop-preview="#portrait-preview">✂ изменить кадр</button>
-              · <label class="check small"><input type="checkbox" name="portrait_delete" value="1"> удалить портрет</label></p>{% endif %}
+              &emsp;<label class="check small"><input type="checkbox" name="portrait_delete" value="1"> удалить портрет</label></p>{% endif %}
           </div>
         </div>
 

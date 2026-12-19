@@ -5,7 +5,7 @@
   <div class="wk-top">
     <div>
       <h1>Вики мира {{ world_name }}</h1>
-      <p class="muted">Места, фракции, НПС, артефакты, боги и события · {{ total }} {{ total|plural('статья', 'статьи', 'статей') }}</p>
+      <p class="muted">Места, фракции, НПС, артефакты, боги и события ({{ total }} {{ total|plural('статья', 'статьи', 'статей') }})</p>
     </div>
     <div class="wk-acts">
       {% if is_admin %}<a class="btn" href="{{ url_for('edit') }}">+ Новая статья</a>{% endif %}
@@ -46,7 +46,7 @@
   {% endif %}
 </div>
 {% endif %}
-{% if empty %}<p class="wk-empty muted small">Пока без статей: {% for c in empty %}<a href="{{ url_for('article_list', category=c.name) }}">{{ c.name }}</a>{{ ' · ' if not loop.last }}{% endfor %}</p>{% endif %}
+{% if empty %}<p class="wk-empty muted small">Пока без статей: {% for c in empty %}<a href="{{ url_for('article_list', category=c.name) }}">{{ c.name }}</a>{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
 
 <div class="wk-cols">
   <section class="wk-recent">

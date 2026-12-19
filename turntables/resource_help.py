@@ -99,7 +99,7 @@ def _item_kind(g):
     kind = ("Магический расходник" if g["kind"] == "consumable" else "Магический предмет") if g.get("magic") \
         else ITEM_KIND.get(g["kind"], "Снаряжение")
     more = ", ".join(x for x in (g.get("rarity") or "", inventory.attune_text(g)) if x)
-    return kind + (f" · {more}" if more else "") + (f" · {g['cost']}" if g.get("cost") else "")
+    return kind + (f" ({more})" if more else "") + (f" · {g['cost']}" if g.get("cost") else "")
 
 
 @functools.lru_cache(maxsize=1)
@@ -178,7 +178,7 @@ def _catalog(calc):
         ref = ("races", race["id"]) if race else None
         traits = src.get("traits") or []
         for name, text in traits:
-            put(_entry(name, f"Особенность расы · {label}", text, ref=ref, of="особенности"))
+            put(_entry(name, f"Особенность расы: {label}", text, ref=ref, of="особенности"))
         for key, rname, *_rest in src.get("res") or []:
             by_key.setdefault(key, _race_trait(key, rname, traits + ((race.get("traits") or []) if src is subrace else [])))
 

@@ -43,7 +43,7 @@
       }
       if (opts.list) {
         opts.list.innerHTML = list.length ? list.map(function (p, i) {
-          return '<li><button type="button" data-i="' + i + '"><b>' + (i + 1) + '</b><span><em>' + esc(p.author) + (p.scope === 'me' ? ' · только мне' : '') + '</em>' + esc(p.text) + '</span></button></li>';
+          return '<li><button type="button" data-i="' + i + '"><b>' + (i + 1) + '</b><span><em>' + esc(p.author) + (p.scope === 'me' ? ' (только мне)' : '') + '</em>' + esc(p.text) + '</span></button></li>';
         }).join('') : '<li class="muted">Меток пока нет.</li>';
         opts.list.querySelectorAll('button[data-i]').forEach(function (b) { b.onclick = function () { var p = pins[+b.dataset.i]; open(p, +b.dataset.i); }; });
       }
@@ -62,7 +62,7 @@
       sheet = document.createElement('div'); sheet.className = 'mp-sheet';
       sheet.innerHTML = '<div class="mp-grip"></div>' +
         '<h3>' + (isNew ? 'Новая метка' : 'Метка ' + (i + 1)) + '</h3>' +
-        (isNew ? '' : '<p class="mp-meta">' + esc(p.author) + ' · ' + esc(p.at) + (p.scope === 'me' ? ' · только автору и Мастеру' : '') + '</p>') +
+        (isNew ? '' : '<p class="mp-meta">' + esc(p.author) + ', ' + esc(p.at) + (p.scope === 'me' ? ' (только автору и Мастеру)' : '') + '</p>') +
         (p.can_edit || isNew ? '<textarea maxlength="300" rows="3" placeholder="Что здесь…">' + esc(p.text || '') + '</textarea>' : '<p class="mp-text">' + esc(p.text) + '</p>') +
         ((isNew || p.can_scope) ? '<div class="mp-scope" role="group"><label><input type="radio" name="mpscope" value="all"' + (p.scope !== 'me' ? ' checked' : '') + '><span>Для всех</span></label>' +
           '<label><input type="radio" name="mpscope" value="me"' + (p.scope === 'me' ? ' checked' : '') + '><span>Только мне</span></label></div>' : '') +

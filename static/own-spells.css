@@ -1,0 +1,83 @@
+/* Свои заклинания (turntables/own_spells.py): окно создания, список «Мои заклинания», панель Мастера на странице заклинания */
+.own-spell-form .card-title { margin: 1.4em 0 .4em; }
+.own-spell-form .card-title:first-of-type { margin-top: .6em; }
+.own-spell-form .small-f { width: 8em; }
+.own-spell-form label > select { display: block; width: 100%; margin-top: .25em; }   /* как поля ввода: подпись сверху */
+.own-spell-form .row > label:not(.check):not(.grow):not(.small-f) { min-width: 9em; }
+.own-spell-form .row { align-items: flex-end; }
+.own-spell-form label.check { margin-bottom: .55em; white-space: nowrap; }
+.own-lbl { align-self: center; color: var(--muted); font-family: var(--font-ui); font-size: var(--fs-sm); margin-bottom: .55em; }
+.own-errors { list-style: none; }
+.own-errors li + li { margin-top: .25em; }
+
+/* подсказка баланса: ориентир Руководства Мастера и похожие справочные заклинания того же круга */
+.own-guide { margin: .2em 0 .6em; padding: .55em .8em; border-left: 3px solid var(--accent); background: var(--bg2); border-radius: 0 var(--r-sm) var(--r-sm) 0; }
+.own-guide p { margin: 0; }
+.own-guide ul { margin: .35em 0 0; padding-left: 1.2em; }
+.own-guide:empty { display: none; }
+
+/* вид: фигура, свой цвет и образец карточки для «▶ Показать» */
+.own-look input[type=color] { width: 2.6em; height: 2.2em; padding: 2px; margin-bottom: .45em; cursor: pointer; }
+.own-look .btn { margin-bottom: .5em; }
+.own-fx-stage { display: flex; flex-direction: column; justify-content: center; gap: .2em; width: min(100%, 18em); min-height: 6.5em; margin: .3em 0 .4em;
+  padding: .8em 1em; border: var(--border-w) solid var(--hairline); border-radius: var(--r-md); background: var(--bg2); overflow: hidden; }
+.own-access { max-width: 28em; }
+.own-classes { margin: .2em 0 .3em; }
+.own-classes .chip input { width: auto; margin: 0; }
+.own-classes .chip:has(input:checked) { border-color: var(--accent); color: var(--accent-text); }
+.own-classes[hidden] { display: none; }
+
+/* список Мастера */
+.own-spells-table tr.own-draft td:first-child a, .own-spells-table tr.own-archived td:first-child a { color: var(--muted); }
+.own-spells-table td:first-child { width: 45%; }
+.own-spells-table td:nth-child(2) { font-size: var(--fs-sm); }
+.own-who { color: var(--text); }
+
+/* панель на странице заклинания */
+.own-panel { margin: .8em 0 1em; padding: .7em .9em; border: var(--border-w) solid var(--hairline); border-radius: var(--r-md); background: var(--bg2); }
+.own-panel > p:last-child { margin-bottom: 0; }
+.own-state { margin: 0 0 .5em; font-family: var(--font-ui); }
+.own-btns { display: flex; flex-wrap: wrap; gap: .4em; align-items: center; }
+.own-gift { margin-top: .7em; }
+.own-gift summary { cursor: pointer; font-family: var(--font-ui); }
+.own-gift-list { list-style: none; padding: 0; margin: .4em 0 0; }
+.own-gift-list li { display: flex; justify-content: space-between; align-items: center; gap: .6em; padding: .3em 0; border-top: 1px solid var(--hairline); }
+
+/* особые правила (turntables/own_spell_rules.py): карточка на правило, «Добавить правило» */
+.own-fs { border: 0; margin: 0; padding: 0; min-width: 0; }
+.own-fs[disabled] { opacity: .75; }
+.own-rules { display: flex; flex-direction: column; gap: .5em; }
+.own-rules:empty { display: none; }
+.own-rule { padding: .5em .8em .2em; border: var(--border-w) solid var(--hairline); border-left: 3px solid var(--accent); border-radius: var(--r-md); background: var(--bg2); }
+.own-rule-head { display: flex; justify-content: space-between; align-items: baseline; gap: .6em; font-family: var(--font-ui); }
+.own-rule-head .linkbtn { font-size: var(--fs-sm); white-space: nowrap; }
+.own-rule .row { margin: .1em 0 0; }
+.own-rule-help { margin: .1em 0 .4em; }
+.own-rule-add { display: block; max-width: 22em; margin-top: .5em; }
+.own-rule-add[hidden] { display: none; }
+.own-dt2-note { align-self: center; margin-bottom: .55em; }
+.own-for { display: block; max-width: 22em; margin-top: .6em; }
+.own-rules-line { margin: .6em 0; padding: .45em .8em; border-left: 3px solid var(--accent); background: var(--bg2); border-radius: 0 var(--r-sm) var(--r-sm) 0; }
+
+/* предложения игроков: у игрока — список и что решил Мастер; у Мастера — сверху списка и над окном */
+.own-offers { list-style: none; padding: 0; margin: .4em 0 1.2em; display: flex; flex-direction: column; gap: .5em; }
+.own-offer { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3em .7em; padding: .6em .9em; }
+.own-offer p { flex-basis: 100%; margin: 0; }
+.own-offer-pending .badge { border-color: var(--accent); color: var(--accent-text); }
+.own-offer-rejected { opacity: .8; }
+.own-ask { max-width: 1040px; margin: 0 auto 1em; padding: .7em .9em; border-left: 3px solid var(--accent); }   /* по ширине окна (.charwin) */
+.own-ask p { margin: 0 0 .4em; }
+.own-ask-form { display: flex; flex-wrap: wrap; gap: .4em .6em; align-items: flex-end; }
+.own-ask-form label { flex: 1 1 16em; }
+.own-offer-note { margin: .2em 0 .6em; }
+.own-offer-link { margin: .8em 0 1em; }
+
+@media (max-width: 600px) {
+  .own-spell-form .row { flex-wrap: wrap; }
+  .own-spell-form .row > label.grow { flex: 1 1 100%; }
+  .own-spell-form .small-f { width: calc(50% - .3em); }
+  .own-lbl { flex-basis: 100%; margin-bottom: -.6em; }
+  .own-dt2-note { flex-basis: 100%; margin-top: -.4em; }
+  .own-rule .row > label, .own-rule .row > label.small-f { flex: 1 1 100%; width: auto; }   /* в карточке правила — поле под полем */
+  .own-ask-form .btn { flex: 1 1 auto; }
+}

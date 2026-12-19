@@ -162,7 +162,7 @@ def line(n, spell_level=0, dc=None, attack=None, slot=None, char_level=1):
     if n.get("atk"):
         parts.append(("Дальнобойная" if n["atk"] == "ranged" else "Рукопашная") + " атака заклинанием" + (f" {attack}" if attack else ""))
     if n.get("save"):
-        parts.append(f"Спасбросок {SHORT[n['save']]}" + (f" · Сл {dc}" if dc else ""))
+        parts.append(f"Спасбросок {SHORT[n['save']]}" + (f" | Сл {dc}" if dc else ""))
     if d["dmg"]:
         parts.append(f"{d['dmg']} {CR.DTYPE_IN.get(n.get('dt'), 'урона')}".strip())
     if d["heal"]:
@@ -177,7 +177,7 @@ def line(n, spell_level=0, dc=None, attack=None, slot=None, char_level=1):
         parts.append(f"+{n['up']} за круг выше")
     if n.get("cantrip"):
         parts.append("растёт на 5, 11 и 17 уровнях")
-    return " · ".join(parts)
+    return " | ".join(parts)
 
 
 AUTO = {sp["id"]: parse(sp) for sp in D.SPELLS}

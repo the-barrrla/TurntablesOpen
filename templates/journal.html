@@ -71,12 +71,12 @@
         <li class="jn jn-{{ n.kind }}{{ ' del-req' if n.delete_req }}{{ ' private' if n.private }}" id="n{{ n.id }}" data-arrive="n{{ n.id }}" data-arrive-at="{{ n.created_at }}">
           <span class="jn-tag">{{ icon(n.icon) }} {{ n.kind_name }}</span>
           <div class="jn-body">
-            <div class="jn-who"><b>{{ n.as_name }}</b> {{ when(n.created_at) }}{% if n.updated_at != n.created_at %} <span class="muted small">· изменено</span>{% endif %}
+            <div class="jn-who"><b>{{ n.as_name }}</b> {{ when(n.created_at) }}{% if n.updated_at != n.created_at %} <span class="muted small">(изменено)</span>{% endif %}
               {% if n.private %}<span class="jn-secret" title="Эту запись видят только {{ 'её автор и вы' if is_admin and not n.mine else 'вы и Мастер' }}">{{ icon('u-lock') }} {{ 'тайно: автор и вы' if is_admin and not n.mine else 'видите вы и Мастер' }}</span>{% endif %}</div>
             <div class="wiki">{{ n.html }}</div>
             {% if n.delete_req %}<div class="small jn-delreq">{{ icon('u-warning') }} Просят удалить.
               <form method="post" action="{{ url_for('journal_note', nid=n.id) }}" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="f_status" value="{{ f_status }}">
-              {% if is_admin %}<button class="linkbtn small danger" name="action" value="delete">удалить</button> · <button class="linkbtn small" name="action" value="keep">оставить</button>
+              {% if is_admin %}<button class="linkbtn small danger" name="action" value="delete">удалить</button>&emsp;<button class="linkbtn small" name="action" value="keep">оставить</button>
               {% elif n.delete_req == current_user.id %}<button class="linkbtn small" name="action" value="unrequest">передумал</button>{% else %}<span class="muted">ждёт Мастера</span>{% endif %}</form></div>{% endif %}
             <div class="jn-tools">
               {% if n.mine or is_admin %}<form method="post" action="{{ url_for('journal_note', nid=n.id) }}" class="inline">

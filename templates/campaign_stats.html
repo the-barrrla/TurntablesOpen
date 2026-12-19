@@ -4,9 +4,9 @@
 {% block head_extra %}<link rel="stylesheet" href="{{ asset('stats.css') }}">{% endblock %}
 {% block live_cid %}{{ c.id }}{% endblock %}
 {% block content %}
-<p class="muted small"><a href="{{ url_for('party', cid=c.id) }}">← Отряд</a> · <a href="{{ url_for('combat_reports', cid=c.id) }}">Итоги боёв</a></p>
+<p class="muted small"><a href="{{ url_for('party', cid=c.id) }}">← Отряд</a>&emsp;<a href="{{ url_for('combat_reports', cid=c.id) }}">Итоги боёв</a></p>
 <h1>{{ icon('u-dice') }} Статистика {{ 'сессии ' ~ sel if sel is not none else 'кампании' }}</h1>
-<p class="muted">{{ campaign_title(c) }}{% if ses and ses.title %} · «{{ ses.title }}»{% endif %}{% if ses and ses.date %} · {{ ses.date }}{% endif %}.
+<p class="muted">{{ campaign_title(c) }}{% if ses and ses.title %}, «{{ ses.title }}»{% endif %}{% if ses and ses.date %}, {{ ses.date }}{% endif %}.
   Кто сколько нанёс и получил, кто метче, чьи кости были добрее, какие заклинания звучали чаще, что нашли и как росли. Только просмотр.</p>
 
 {% if numbers %}
@@ -28,8 +28,8 @@
   <div><b>{{ party.taken }}</b><span>урона получено</span></div>
   <div><b>{{ party.healed }}</b><span>хитов вылечено в бою</span></div>
   <div><b>{{ party.crits }}</b><span>{{ party.crits|plural('крит', 'крита', 'критов') }} · повержено: {{ party.kills }}</span></div>
-  <div><b>{{ party.rolls }}</b><span>{{ party.rolls|plural('бросок', 'броска', 'бросков') }} к20 · «20»: {{ party.nat20 }} · «1»: {{ party.nat1 }}</span></div>
-  {% if party.atk %}<div><b>{{ party.atk_pct }}%</b><span>атак в цель · {{ party.atk_hit }} из {{ party.atk }}</span></div>{% endif %}
+  <div><b>{{ party.rolls }}</b><span>{{ party.rolls|plural('бросок', 'броска', 'бросков') }} к20: «20» — {{ party.nat20 }} {{ party.nat20|plural('раз', 'раза', 'раз') }}, «1» — {{ party.nat1 }} {{ party.nat1|plural('раз', 'раза', 'раз') }}</span></div>
+  {% if party.atk %}<div><b>{{ party.atk_pct }}%</b><span>атак в цель ({{ party.atk_hit }} из {{ party.atk }})</span></div>{% endif %}
   {% if party.slots %}<div><b>{{ party.slots }}</b><span>{{ party.slots|plural('ячейка заклинаний потрачена', 'ячейки заклинаний потрачено', 'ячеек заклинаний потрачено') }}</span></div>{% endif %}
   {% if party.found or party.found_cp %}<div><b>{{ party.found }}</b><span>{{ party.found|plural('вещь', 'вещи', 'вещей') }} в добыче{% if party.found_cp %} · монет на {{ party.found_cp }}{% endif %}</span></div>{% endif %}
 </div>
@@ -64,15 +64,15 @@
     </dl>
     <dl class="st-facts">
       {% if s.best %}<div><dt>Лучший удар</dt><dd>{% if s.best.amount is not none %}<b>{{ s.best.amount }}</b> — {% endif %}{{ s.best.label or 'удар' }}{% if s.best.target %} по {{ s.best.target }}{% endif %}{% if s.best.crit %} <span class="st-tag">крит</span>{% endif %}</dd></div>{% endif %}
-      {% if s.hits %}<div><dt>В бою</dt><dd>попаданий с уроном: <b>{{ s.hits }}</b> · критов: <b>{{ s.crits }}</b> · повержено: <b>{{ s.kills }}</b></dd></div>{% endif %}
-      {% if s.atk %}<div><dt>Меткость</dt><dd>в цель <b>{{ s.atk_hit }}</b> из <b>{{ s.atk }}</b> · <b>{{ s.atk_pct }}%</b></dd></div>{% endif %}
-      {% if s.rolls %}<div><dt>Кость к20</dt><dd>бросков: <b>{{ s.rolls }}</b> · в среднем <b>{{ s.avg_text }}</b> · «20»: <b>{{ s.nat20 }}</b> · «1»: <b>{{ s.nat1 }}</b></dd></div>{% endif %}
-      {% if s.death.n %}<div><dt>Спасброски от смерти</dt><dd><b>{{ s.death.n }}</b>: успехов {{ s.death.ok }}, провалов {{ s.death.fail }}{% if s.death.nat20 %} · «20»: {{ s.death.nat20 }}{% endif %}{% if s.death.nat1 %} · «1»: {{ s.death.nat1 }}{% endif %}</dd></div>{% endif %}
+      {% if s.hits %}<div><dt>В бою</dt><dd>попаданий с уроном: <b>{{ s.hits }}</b>, критов: <b>{{ s.crits }}</b>, повержено: <b>{{ s.kills }}</b></dd></div>{% endif %}
+      {% if s.atk %}<div><dt>Меткость</dt><dd>в цель <b>{{ s.atk_hit }}</b> из <b>{{ s.atk }}</b> (<b>{{ s.atk_pct }}%</b>)</dd></div>{% endif %}
+      {% if s.rolls %}<div><dt>Кость к20</dt><dd>бросков: <b>{{ s.rolls }}</b>, в среднем <b>{{ s.avg_text }}</b>, «20»: <b>{{ s.nat20 }}</b>, «1»: <b>{{ s.nat1 }}</b></dd></div>{% endif %}
+      {% if s.death.n %}<div><dt>Спасброски от смерти</dt><dd><b>{{ s.death.n }}</b>: успехов {{ s.death.ok }}, провалов {{ s.death.fail }}{% if s.death.nat20 %}, «20»: {{ s.death.nat20 }}{% endif %}{% if s.death.nat1 %}, «1»: {{ s.death.nat1 }}{% endif %}</dd></div>{% endif %}
       {% if s.downs %}<div><dt>Падал до 0 хитов</dt><dd><b>{{ s.downs }}</b> {{ s.downs|plural('раз', 'раза', 'раз') }}</dd></div>{% endif %}
       {% if s.friendly %}<div><dt>По своим</dt><dd><b>{{ s.friendly }}</b> урона союзникам</dd></div>{% endif %}
       {% if s.slot_n %}<div><dt>Ячейки</dt><dd><b>{{ s.slot_n }}</b>: {{ s.slot_text }}</dd></div>{% endif %}
       {% if s.loot %}<div><dt>Из добычи</dt><dd><b>{{ s.loot }}</b> {{ s.loot|plural('вещь', 'вещи', 'вещей') }}</dd></div>{% endif %}
-      {% if s.xp or s.levels %}<div><dt>Рост</dt><dd>{% if s.xp %}<b>+{{ s.xp_text }}</b> опыта{% endif %}{% if s.xp and s.levels %} · {% endif %}{% if s.levels %}{{ 'новый уровень' if s.levels|length == 1 else 'новые уровни' }}: <b>{{ s.levels|join(', ') }}</b>{% endif %}</dd></div>{% endif %}
+      {% if s.xp or s.levels %}<div><dt>Рост</dt><dd>{% if s.xp %}<b>+{{ s.xp_text }}</b> опыта{% endif %}{% if s.xp and s.levels %}, {% endif %}{% if s.levels %}{{ 'новый уровень' if s.levels|length == 1 else 'новые уровни' }}: <b>{{ s.levels|join(', ') }}</b>{% endif %}</dd></div>{% endif %}
       {% if s.spells %}<div><dt>Заклинания</dt><dd>{% for sp in s.spells %}<a href="{{ url_for('spell_view', sid=sp.id) }}">{{ sp.name }}</a>{% if sp.n > 1 %} × {{ sp.n }}{% endif %}{{ ', ' if not loop.last }}{% endfor %}{% if s.spell_n > s.spells|sum(attribute='n') %} и другие — всего {{ s.spell_n }}{% endif %}</dd></div>{% endif %}
     </dl>
   </section>
@@ -131,13 +131,13 @@
   {% if summary.time %}<div><b class="st-kpi-tx">{{ summary.time }}</b><span>за столом</span></div>{% endif %}
   {% if summary.world %}<div><b class="st-kpi-tx">{{ summary.world }}</b><span>прошло в мире</span></div>{% endif %}
   {% if summary.levels %}<div><b>{{ summary.levels }}</b><span>{{ summary.levels|plural('новый уровень', 'новых уровня', 'новых уровней') }} у героев</span></div>{% endif %}
-  {% if summary.short or summary.long %}<div><b>{{ summary.short + summary.long }}</b><span>{{ (summary.short + summary.long)|plural('отдых', 'отдыха', 'отдыхов') }} · коротких {{ summary.short }}, долгих {{ summary.long }}</span></div>{% endif %}
+  {% if summary.short or summary.long %}<div><b>{{ summary.short + summary.long }}</b><span>{{ (summary.short + summary.long)|plural('отдых', 'отдыха', 'отдыхов') }} (коротких {{ summary.short }}, долгих {{ summary.long }})</span></div>{% endif %}
 </div>
 {% endif %}
 <ol class="st-story">
   {% for it in story %}
   <li class="st-story-it">
-    <h3>{% if it.n is none %}Вне сессий{% elif it.link and sel is none %}<a href="{{ url_for('campaign_stats', cid=c.id, session=it.n) }}">{{ it.n|ses_name }}</a>{% else %}{{ it.n|ses_name }}{% endif %}{% if it.title %} · «{{ it.title }}»{% endif %}{% if it.date %} <small class="muted">{{ it.date }}</small>{% endif %}{% if it.running %} <span class="st-tag">идёт</span>{% endif %}</h3>
+    <h3>{% if it.n is none %}Вне сессий{% elif it.link and sel is none %}<a href="{{ url_for('campaign_stats', cid=c.id, session=it.n) }}">{{ it.n|ses_name }}</a>{% else %}{{ it.n|ses_name }}{% endif %}{% if it.title %} «{{ it.title }}»{% endif %}{% if it.date %} <small class="muted">{{ it.date }}</small>{% endif %}{% if it.running %} <span class="st-tag">идёт</span>{% endif %}</h3>
     <dl class="st-facts">
       {% for k, v in it.facts %}<div><dt>{{ k }}</dt><dd>{{ v }}</dd></div>{% endfor %}
     </dl>

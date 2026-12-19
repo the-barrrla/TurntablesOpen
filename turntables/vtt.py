@@ -1292,7 +1292,7 @@ def install(a):
             if role != "pl" or not K.player_can_undo(m, a.current_user()["id"]):
                 return fail("Отменить можно только свой последний шаг, пока после него на поле ничего не менялось.", 403, "foreign")
             o = undo_one(m)
-            return done(m, c, request.form.get("since", type=int), label=o["label"].split(" · ⚠")[0], count=1)
+            return done(m, c, request.form.get("since", type=int), label=o["label"].split("⚠")[0].rstrip(" ·"), count=1)
         to = request.form.get("to", type=int)
         last, n = None, 0
         while n < HISTORY:

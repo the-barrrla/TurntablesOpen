@@ -98,7 +98,7 @@ for _ in range(len(order)):
     gm.post(f"/campaign/{cid}/combat", data={"csrf_token": gm.t, "action": "next"})
 html = pl.get(f"/campaign/{cid}/combat").get_data(as_text=True)
 ago = q("SELECT round FROM combats")[0]["round"] - r0
-ok(ago >= 1 and f"Погиб {ago} р. назад · «Возрождение» поможет ещё {10 - ago} р." in html, f"через {ago} р.: «Погиб {ago} р. назад · «Возрождение» поможет ещё {10 - ago} р.»")
+ok(ago >= 1 and f"Погиб {ago} р. назад. «Возрождение» поможет ещё {10 - ago} р." in html, f"через {ago} р.: «Погиб {ago} р. назад · «Возрождение» поможет ещё {10 - ago} р.»")
 r = gm.post(f"/campaign/{cid}/combat", data={"csrf_token": gm.t, "action": "end"})
 ok(r.status_code == 302 and r.headers["Location"].endswith(f"/campaign/{cid}/xp"), "«Завершить бой» — «Раздать опыт»")
 aw = q("SELECT * FROM xp_awards")[0]

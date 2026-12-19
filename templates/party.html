@@ -45,7 +45,7 @@
 {% macro clock_pill() -%}
 {% set wc = world_clock(c) %}
 {% if wc or is_admin %}<div class="world-clock-row">
-  {% if wc %}<a class="world-clock sky-{{ wc.part.key }}" href="{{ wc.url }}" data-tip="{{ wc.date }}{{ ' · ' ~ wc.weekday_name if wc.weekday_name }}|{{ wc.season_name ~ ' · ' if wc.season_name }}{{ wc.part.name }} · открыть календарь"><span class="wc-ic" aria-hidden="true">{{ wc.part.icon }}</span><b>{{ wc.date_short }}</b><span class="wc-time">{{ wc.time }}</span></a>
+  {% if wc %}<a class="world-clock sky-{{ wc.part.key }}" href="{{ wc.url }}" data-tip="{{ wc.date }}{{ ', ' ~ wc.weekday_name if wc.weekday_name }}|{{ (wc.season_name ~ ', ' ~ wc.part.name|lower) if wc.season_name else wc.part.name }}. Нажмите, чтобы открыть календарь"><span class="wc-ic" aria-hidden="true">{{ wc.part.icon }}</span><b>{{ wc.date_short }}</b><span class="wc-time">{{ wc.time }}</span></a>
   {% if is_admin %}<details class="menu clock-more">
     <summary class="icon-btn wc-plus" aria-label="Сдвинуть время в мире" title="Сдвинуть время в мире">+</summary>
     <div class="dropdown">
@@ -102,7 +102,7 @@
   <div class="party-session">
     {% if not is_admin %}<span class="session-badge {{ 'running' if ses else 'stopped' }}">
       {% if ses %}<span class="dot"></span> {{ ses.number|ses_name }} · идёт с {{ ses.started_at[11:16] }}
-      {% elif last %}{{ last.number|ses_name }} · {{ 'завершён' if last.number == 0 else 'завершена' }}
+      {% elif last %}{{ last.number|ses_name }} ({{ 'завершён' if last.number == 0 else 'завершена' }})
       {% else %}Сессий ещё не было{% endif %}
     </span>{% endif %}
     {# нулевая сессия (turntables/zero_flow.py): кнопка на виду, пока она идёт или ждёт начала у кампании с прологом #}
@@ -213,7 +213,7 @@
     <div class="lu-row">
       <span class="lu-up" aria-hidden="true">{{ icon('u-levelup') }}</span>
       {{ avatar(ch, 'lu-ava') }}
-      <span class="lu-txt"><b>{{ ch.name }}</b> ждёт повышения<small>{{ ch.class_name ~ ' ' if ch.class_name }}{{ ch.calc.level }} → {{ ch.calc.level + 1 }} · игрок ещё не заполнил</small></span>
+      <span class="lu-txt"><b>{{ ch.name }}</b> ждёт повышения<small>{{ ch.class_name ~ ' ' if ch.class_name }}{{ ch.calc.level }} → {{ ch.calc.level + 1 }} (игрок ещё не заполнил)</small></span>
       <span class="lu-acts">
         <a class="btn btn-small lu-fill" href="{{ url_for('levelup', lid=lu.id) }}">Заполнить за игрока</a>
         <details class="menu lu-more">
@@ -265,7 +265,7 @@
       <div class="pick-list">
         {% for ch in chars if ch.status == 'alive' and ch.calc.cls %}
         <label class="pick-row"><input type="checkbox" name="pc" value="{{ ch.id }}" {{ 'disabled' if ch.id in levelups or ch.calc.level >= 20 }}>
-          {{ avatar(ch, 'mini-avatar') }} <span><b>{{ ch.name }}</b><br><span class="muted small">{{ ch.class_name }} {{ ch.calc.level }} → {{ ch.calc.level + 1 }}{{ ' · уже ждёт' if ch.id in levelups }}</span></span></label>
+          {{ avatar(ch, 'mini-avatar') }} <span><b>{{ ch.name }}</b><br><span class="muted small">{{ ch.class_name }} {{ ch.calc.level }} → {{ ch.calc.level + 1 }}{{ ' (уже ждёт)' if ch.id in levelups }}</span></span></label>
         {% else %}<p class="muted">Нет персонажей с классом.</p>{% endfor %}
       </div>
       <div class="row"><button class="btn">Повысить</button><button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button></div>
@@ -356,7 +356,7 @@
     <div class="hero-info">
       <div class="hero-label">Мой персонаж</div>
       <a class="hero-name" href="{{ url_for('character_view', cid=hero.id) }}">{{ hero.name }}</a>
-      <span class="muted small">{{ [hero.race_name, (hero.class_name ~ ' ' ~ hero.calc.level) if hero.class_name else '']|select|join(' · ') }}</span>
+      <span class="muted small">{{ [hero.race_name, (hero.class_name ~ ' ' ~ hero.calc.level) if hero.class_name else '']|select|join(', ') }}</span>
     </div>
     
     <div class="hero-side">
@@ -550,7 +550,7 @@
   <div class="j-focus-wrap">
     <a class="j-focus kind-{{ f.kind }}{{ ' mine' if journal.focus_mine }}" href="{{ url_for('journal', cid=c.id) }}#t{{ f.id }}" data-arrive="t{{ f.id }}" data-arrive-at="{{ f.created_at }}">
       <span class="j-wm" aria-hidden="true">{{ icon('u-flag') }}</span>
-      <span class="j-k">{{ icon('u-pin' if journal.focus_mine else f.icon) }} {{ 'Закреплено у вас' if journal.focus_mine else 'Последняя запись' }} · {{ f.kind_name }}</span>
+      <span class="j-k">{{ icon('u-pin' if journal.focus_mine else f.icon) }} {{ 'Закреплено у вас' if journal.focus_mine else 'Последняя запись' }}: {{ f.kind_name|lower }}</span>
       <b class="j-title">{{ f.title }}</b>
       {% if f.excerpt %}<span class="j-ex">{{ f.excerpt }}</span>{% endif %}
       <span class="j-who">{{ f.as_name ~ ' · ' if f.as_name }}<span data-tip="{{ f.updated_at|full_dt }}">{{ f.updated_at|human_dt }}</span></span>
@@ -569,8 +569,8 @@
   {% else %}
   <p class="j-empty">{{ 'Открытых записей нет.' if journal.total else 'Журнал пуст.' }} Задания, вопросы и зацепки пишут все.</p>
   {% endif %}
-  <a class="j-open" href="{{ url_for('journal', cid=c.id) }}">{{ icon('u-book') }} Открыть журнал{% if journal.open %} <span class="j-n">· {{ journal.open|length }} {{ journal.open|length|plural('открытая', 'открытые', 'открытых') }}</span>{% endif %}<span class="j-arrow" aria-hidden="true">→</span></a>
-  <button type="button" class="j-open j-sketch" data-sketch-open="{{ c.id }}">{{ icon('u-brush') }} Листок для рисования <span class="j-n">· нарисовать для себя</span></button>
+  <a class="j-open" href="{{ url_for('journal', cid=c.id) }}">{{ icon('u-book') }} Открыть журнал{% if journal.open %} <span class="j-n">({{ journal.open|length }} {{ journal.open|length|plural('открытая', 'открытые', 'открытых') }})</span>{% endif %}<span class="j-arrow" aria-hidden="true">→</span></a>
+  <button type="button" class="j-open j-sketch" data-sketch-open="{{ c.id }}">{{ icon('u-brush') }} Листок для рисования <span class="j-n">(нарисовать для себя)</span></button>
   
 </section>
 {% endset %}
@@ -671,7 +671,7 @@
   </div>
 
   {% if loot %}
-  <h3 class="loot-sub">Предметы <span class="muted small">{{ loot|length }} · {{ loot|sum(attribute='qty') }} шт.{% if ns.w and (is_admin or c.weight_show) %} · {{ ns.w|round(1) }} фнт.{% endif %}</span></h3>
+  <h3 class="loot-sub">Предметы <span class="muted small">{{ loot|length }} {{ loot|length|plural('вид', 'вида', 'видов') }}, {{ loot|sum(attribute='qty') }} шт.{% if ns.w and (is_admin or c.weight_show) %}, {{ ns.w|round(1) }} фнт.{% endif %}</span></h3>
   <ul class="loot-list">
     {% for it in loot %}
     <li class="loot-item kind-{{ it.kind }}{{ ' is-magic' if it.data.magic }}">
@@ -741,7 +741,7 @@
       </template>
       <div class="la-coins">
         <div class="la-coins-h">{{ icon('u-coins') }} <b>Деньги</b> <span class="la-coins-sum"></span></div>
-        <div class="la-coins-row">{% for k, label in coin_names %}<label class="la-coin coin-{{ k }}" title="{{ coin_full[k] }} · 1 {{ label }} = {{ coin_value[k] }} мм"><i class="coin-dot"></i><input name="c_{{ k }}" type="number" min="0" inputmode="numeric" placeholder="0" data-cp="{{ coin_value[k] }}"><span>{{ label }}</span></label>{% endfor %}</div>
+        <div class="la-coins-row">{% for k, label in coin_names %}<label class="la-coin coin-{{ k }}" title="{{ coin_full[k] }}: 1 {{ label }} = {{ coin_value[k] }} мм"><i class="coin-dot"></i><input name="c_{{ k }}" type="number" min="0" inputmode="numeric" placeholder="0" data-cp="{{ coin_value[k] }}"><span>{{ label }}</span></label>{% endfor %}</div>
       </div>
       <label class="la-cards la-only-add" title="Два предмета и больше — сундук раскрывается по картам у всех и на телевизоре. Один предмет или только деньги — обычная «Новая добыча!»">{{ icon('u-chest') }} Карты открывает
         <select name="cards_by"><option value="gm">Мастер</option>{% for ch in takers if ch.owner %}<option value="pc:{{ ch.id }}">{{ ch.name }} — {{ ch.owner }}</option>{% endfor %}<option value="auto">никто — раскроются сами</option></select>

@@ -5,7 +5,7 @@
 {% block head_extra %}<link rel="stylesheet" href="{{ asset('generators.css') }}">{% endblock %}
 {% block live_cid %}{{ c.id }}{% endblock %}
 {% block content %}
-<p class="small"><a href="{{ url_for('generators', cid=c.id) }}">← Генераторы</a> · <a href="{{ url_for('party', cid=c.id) }}#loot">Добыча отряда</a></p>
+<p class="small"><a href="{{ url_for('generators', cid=c.id) }}">← Генераторы</a>&emsp;<a href="{{ url_for('party', cid=c.id) }}#loot">Добыча отряда</a></p>
 <h1>{{ icon('u-chest') }} Клад</h1>
 <p class="muted gn-lead">Сайт не бросает: бросьте кости и впишите выпавшее. Что не бросали — оставьте пустым.
   Пока вы не нажали «В добычу отряда», игроки ничего не видят.</p>

@@ -6,7 +6,7 @@
 {% block head_extra %}<link rel="stylesheet" href="{{ asset('generators.css') }}">{% endblock %}
 {% block live_cid %}{{ c.id }}{% endblock %}
 {% block content %}
-<p class="small"><a href="{{ url_for('generators', cid=c.id) }}">← Генераторы</a> · <a href="{{ url_for('bestiary_list') }}">Бестиарий</a></p>
+<p class="small"><a href="{{ url_for('generators', cid=c.id) }}">← Генераторы</a>&emsp;<a href="{{ url_for('bestiary_list') }}">Бестиарий</a></p>
 <h1>{{ icon('u-combat') }} Случайная встреча</h1>
 <p class="muted gn-lead">Сайт собирает таблицу к{{ die }} из бестиария: кто водится в этой местности и сколько их нужно, чтобы бой вышел нужной сложности для отряда.
   Бросок — ваш: впишите, что выпало, или выберите строку сами. Игроки ничего не видят, пока вы не начали бой или не поставили врагов на поле.</p>
@@ -38,7 +38,7 @@
 {% if picked %}
 <section class="card gn-res" aria-label="Встреча">
   <h2>{{ picked.text }}</h2>
-  <p class="gn-sum">{{ terrain_name }} · опасность {{ picked.cr }} · {{ picked.calc }} — <b>{{ picked.word|lower }}</b> бой для отряда ·
+  <p class="gn-sum">{{ terrain_name }}, опасность {{ picked.cr }}, {{ picked.calc }} — <b>{{ picked.word|lower }}</b> бой для отряда.&emsp;
     <a href="{{ url_for('bestiary_view', ref=picked.ref) }}">карточка существа</a></p>
   {% if saved %}<p class="muted small">Группа уже сохранена: <a href="{{ url_for('campaign_map', cid=c.id, tab='fields') }}">откройте поле</a> — она в списке «Группы врагов», ставится одним касанием.</p>{% endif %}
   <div class="gn-acts">

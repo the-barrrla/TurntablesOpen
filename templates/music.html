@@ -32,7 +32,7 @@
     <details>
       <summary class="small">Добавить из файлов сессий ({{ session_files|length }})</summary>
       <div class="ml-checks" style="margin:.5rem 0">
-        {% for f in session_files %}<label><input type="checkbox" name="fid" value="{{ f.id }}" form="ml-import"> {{ f.name }} <span class="muted">· {{ f.camp }}, {{ f.number|ses_name('nom', true) }}</span></label>{% endfor %}
+        {% for f in session_files %}<label><input type="checkbox" name="fid" value="{{ f.id }}" form="ml-import"> {{ f.name }} <span class="muted">({{ f.camp }}, {{ f.number|ses_name('nom', true) }})</span></label>{% endfor %}
       </div>
       <button class="btn btn-small" form="ml-import">Добавить выбранные</button>
     </details>
@@ -45,7 +45,7 @@
 
   <div class="ml-tabs" role="tablist">
     {% for k, n in kinds.items() %}
-    <button type="button" class="chip{{ ' active' if k == kind_now }}" role="tab" aria-selected="{{ 'true' if k == kind_now else 'false' }}" data-ml-tab="{{ k }}">{{ n }} · {{ counts[k] }}</button>
+    <button type="button" class="chip{{ ' active' if k == kind_now }}" role="tab" aria-selected="{{ 'true' if k == kind_now else 'false' }}" data-ml-tab="{{ k }}">{{ n }} ({{ counts[k] }})</button>
     {% endfor %}
     <input type="search" class="ml-search" placeholder="Найти по названию или метке" data-ml-search aria-label="Поиск по медиатеке">
   </div>
@@ -94,7 +94,7 @@
     {% for p in lib.playlists %}{% set pl_form = 'pl-' ~ p.id %}
     <details class="ml-pl" id="pl-{{ p.id }}">
       <summary>{{ icon(p.icon) }} <b class="ml-name">{{ p.name }}</b>
-        <span class="ml-dur">{{ p.ids|length }} {{ 'трек' if p.ids|length % 10 == 1 and p.ids|length % 100 != 11 else 'трека' if p.ids|length % 10 in (2, 3, 4) and p.ids|length % 100 not in (12, 13, 14) else 'треков' }}{% if p.length >= 60 %} · {{ p.length // 60 }} мин{% elif p.length %} · {{ p.length }} с{% endif %}</span>
+        <span class="ml-dur">{{ p.ids|length }} {{ 'трек' if p.ids|length % 10 == 1 and p.ids|length % 100 != 11 else 'трека' if p.ids|length % 10 in (2, 3, 4) and p.ids|length % 100 not in (12, 13, 14) else 'треков' }}{% if p.length >= 60 %}, {{ p.length // 60 }} мин{% elif p.length %}, {{ p.length }} с{% endif %}</span>
         <button type="button" class="ml-play" data-ml-pl="{{ p.id }}" aria-label="Включить «{{ p.name }}»"{{ ' disabled' if not p.ids }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg></button>
       </summary>
       {% include "_music_playlist_form.html" %}

@@ -49,7 +49,7 @@ ok(len(re.findall(r'data-rulings-badge[^>]*aria-label="На решение: 2"[^
 a = gm.get("/admin").get_data(as_text=True)
 ok("<h1>Админка</h1>" in a and 'href="#adm-game"' in a, "страница называется «Админка», первый раздел — «Игра»")
 game = a.split('id="adm-game"')[1].split("</section>")[0]
-for path, word in (("/rulings", "На решение · 2"), ("/notes", "Заметки игроков"), ("/messages", "Тайные послания"),
+for path, word in (("/rulings", "На решение (2)"), ("/notes", "Заметки игроков"), ("/messages", "Тайные послания"),
                    ("/tables", "Таблицы случайностей"), ("/tv/remote", "Пульт телевизора"), ("/admin/art", "Картинки рас и классов")):
     ok(word in game and f'href="{path}"' in game, f"в разделе «Игра» есть «{word}» ({path})")
 ok('class="gp-tile need"' in game, "плитка «На решение» выделена, пока есть вопросы")

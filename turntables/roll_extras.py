@@ -115,7 +115,7 @@ def install(a):
             spent, err = a.spend_resource(st, a.char_ctx(ch), "luck", 1)
             if err:
                 return {"ok": False, "error": err}, 409
-            text = f"{ch['name']}: Везунчик ({spent}), второй к20: {value}" + (f" · {label}" if label else "")
+            text = f"{ch['name']}: Везунчик ({spent}), второй к20: {value}" + (f", {label}" if label else "")
         elif what.startswith("mark:"):
             m = next((x for x in live_marks(st, cid) if x["id"] == what[5:] and x["k"] == "die"), None)
             if m is None:
@@ -124,7 +124,7 @@ def install(a):
                 return {"ok": False, "error": f"На {m.get('die')} выпадает от 1 до {die_size(m.get('die'))}."}, 400
             M.use(st, m["id"])
             text = (f"{ch['name']}: отнимает {m.get('die')} ({m.get('t')}): −{value}" if m.get("neg") else
-                    f"{ch['name']}: добавляет {m.get('die')} ({m.get('t')}): +{value}") + (f" · {label}" if label else "")
+                    f"{ch['name']}: добавляет {m.get('die')} ({m.get('t')}): +{value}") + (f", {label}" if label else "")
         else:
             abort(400)
         a.save_char_state(chid, st)

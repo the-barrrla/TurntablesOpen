@@ -228,7 +228,7 @@
 {% set count %}<span class="cnt-val"><b>{{ r.cur }}</b> / {{ maxt }}</span>{% endset %}
 {% if kind == 'counter' -%}
 <div class="res-row">
-  <span class="res-name">{{ name_html }} <small class="muted">· {{ r.reset_label }}</small></span>
+  <span class="res-name">{{ name_html }} <small class="muted">({{ r.reset_label }})</small></span>
   <span class="counter">{{ minus }}{{ count }}{{ plus }}{{ drop }}</span>
 </div>
 {%- elif kind == 'bar' -%}
@@ -273,7 +273,7 @@
   <span class="exv-steps" aria-hidden="true">{% for i in range(6) %}<i class="{{ 'on' if i < n }}{{ ' end' if i == 5 }}" style="--i: {{ i }}">{% if i == 5 %}<svg viewBox="0 0 24 22" aria-hidden="true" focusable="false"><path class="k" d="M12 1.5C6.5 1.5 3 5 3 9.5c0 3 1.5 5 3.5 6v4.5h11v-4.5c2-1 3.5-3 3.5-6C21 5 17.5 1.5 12 1.5Z"/><circle class="h" cx="8.6" cy="10" r="2.5"/><circle class="h" cx="15.4" cy="10" r="2.5"/></svg>{% else %}{{ i + 1 }}{% endif %}</i>{% endfor %}</span>
   {%- endif %}
   <span class="exv-text"><span class="exv-head">Истощение <b>{{ n }}</b> из 6</span>
-    <span class="exv-fx">{% for t in fx %}<span{{ ' class="cur"'|safe if loop.last }}>{{ t }}</span>{% if not loop.last %} <i aria-hidden="true">·</i> {% endif %}{% endfor %}</span></span>
+    <span class="exv-fx">{% for t in fx %}<span{{ ' class="cur"'|safe if loop.last }}>{{ t if loop.first else t[:1]|lower ~ t[1:] }}</span>{% if not loop.last %}<i aria-hidden="true">,</i> {% endif %}{% endfor %}</span></span>
 </div>
 {%- endif %}
 {%- endmacro %}

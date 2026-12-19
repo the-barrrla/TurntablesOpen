@@ -69,8 +69,8 @@ window.VTTPlay = function (api) {
     var bad = info.counting && info.left < 0;
     pathEl.classList.toggle('over', bad || info.wall); pathLabel.classList.toggle('over', bad || info.wall);
     pathLabel.style.left = end[0] + 'px'; pathLabel.style.top = (end[1] - (t.cells || 1) * g.px / 2) + 'px';
-    pathLabel.textContent = g.type === 'none' ? '' : !info.counting ? info.ft + ' фт.' + (free ? ' · без счёта' : '') : bad ? 'нужно ' + info.ft + ', есть ' + info.has : info.ft + ' фт. · осталось ' + info.left;
-    if (info.wall && pathLabel.textContent) pathLabel.textContent += ' · сквозь стену';
+    pathLabel.textContent = g.type === 'none' ? '' : !info.counting ? info.ft + ' фт.' + (free ? ' (без счёта)' : '') : bad ? 'нужно ' + info.ft + ', есть ' + info.has : info.ft + ' фт. (осталось ' + info.left + ')';
+    if (info.wall && pathLabel.textContent) pathLabel.textContent += ', сквозь стену';
     pathLabel.hidden = !pathLabel.textContent;
     return info;
   };
@@ -245,7 +245,7 @@ window.VTTPlay = function (api) {
         ghosts.appendChild(el); return;
       }
       el.className = 'vtt-ghost s-' + t.side; el.style.left = r.x + 'px'; el.style.top = r.y + 'px'; el.style.width = d + 'px'; el.style.height = d + 'px';
-      el.innerHTML = '<span class="vg-label"><b>' + esc(r.who || t.name) + '</b> хочет сюда' + (r.ft ? ' · ' + r.ft + ' фт.' : '') +
+      el.innerHTML = '<span class="vg-label"><b>' + esc(r.who || t.name) + '</b> хочет сюда' + (r.ft ? ' (' + r.ft + ' фт.)' : '') +
         (GM && !VIEW ? ' <button type="button" class="vtt-ui-btn ok" data-req-ok="' + r.id + '" aria-label="Принять">✓</button><button type="button" class="vtt-ui-btn no" data-req-no="' + r.id + '" aria-label="Отклонить">✗</button>' :
           r.mine ? ' <button type="button" class="vtt-ui-btn no" data-req-cancel="' + r.id + '" aria-label="Отозвать заявку">×</button>' : '') + '</span>';
       ghosts.appendChild(el);
@@ -287,14 +287,14 @@ window.VTTPlay = function (api) {
   api.moveText = function (t) {
     var m = t.mv; if (!m) return '';
     var how = m.mode && m.mode !== 'walk' ? ' ' + MODE[m.mode] : '';
-    if (m.fight && m.turn) return 'Движение' + how + ': ' + m.used + ' / ' + m.max + ' фт. · осталось ' + m.left + (m.reason ? ' (' + m.reason + ')' : '');
+    if (m.fight && m.turn) return 'Движение' + how + ': ' + m.used + ' из ' + m.max + ' фт. (осталось ' + m.left + (m.reason ? ', ' + m.reason : '') + ')';
     return 'Скорость' + how + ': ' + m.speed + ' фт.' + (m.reason ? ' (' + m.reason + ')' : '');
   };
   api.cardExtra = function (t) {
     if (!t.mine || !t.mv || VIEW) return '';
     var m = t.mv, turn = m.fight && m.turn, h = '<span class="vc-move">' + esc(api.moveText(t)) + '</span><span class="vc-btns">';
     if (turn) h += '<button type="button" class="btn btn-small" data-mv="dash">' + ic('u-dash') + ' Рывок</button>' + (m.dis ? '<span class="chip on">Отход</span>' : '<button type="button" class="btn btn-small btn-ghost" data-mv="disengage">Отход</button>');
-    h += m.prone ? '<button type="button" class="btn btn-small" data-mv="stand">Встать' + (turn ? ' · ' + Math.floor(m.speed / 2) + ' фт.' : '') + '</button>' : '<button type="button" class="btn btn-small btn-ghost" data-mv="prone">Упасть ничком</button>';
+    h += m.prone ? '<button type="button" class="btn btn-small" data-mv="stand">Встать' + (turn ? ' (' + Math.floor(m.speed / 2) + ' фт.)' : '') + '</button>' : '<button type="button" class="btn btn-small btn-ghost" data-mv="prone">Упасть ничком</button>';
     if (m.modes && m.modes.length > 1) h += m.modes.map(function (k) { return '<button type="button" class="chip' + (k === m.mode ? ' on' : '') + '" data-mv-mode="' + k + '">' + MODE[k] + '</button>'; }).join('');
     h += '<button type="button" class="btn btn-small btn-ghost" data-mv="undo">' + ic('u-undo') + ' Отменить шаг</button></span>';
     h += '<span class="vc-move">Дальность, фт.: ' + ringChips(t) + '</span>';

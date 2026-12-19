@@ -252,7 +252,7 @@
       bar = doc.createElement('div');
       bar.className = 'intro-bar' + (who === 'local' ? ' local' : '');
       bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', 'Управление вступлением');
-      bar.innerHTML = '<span class="ib-title">' + (who === 'local' ? (r.replay ? 'Пересмотр' : 'Предпросмотр') : (r.preview ? 'На телевизоре · предпросмотр' : 'Вступление')) + '</span>' +
+      bar.innerHTML = '<span class="ib-title">' + (who === 'local' ? (r.replay ? 'Пересмотр' : 'Предпросмотр') : (r.preview ? 'На телевизоре (предпросмотр)' : 'Вступление')) + '</span>' +
         '<span class="ib-steps"></span><span class="ib-time"></span>' +
         '<button type="button" data-ia="toggle"></button><button type="button" data-ia="skip">⏭ Пропустить</button>' +
         (who === 'gm' ? '<button type="button" data-ia="music_off">Без музыки</button><button type="button" data-ia="watch" aria-pressed="false">Смотреть здесь</button>' : '') +

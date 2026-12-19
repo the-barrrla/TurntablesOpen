@@ -31,7 +31,7 @@ hid_f = new_field(gm, cid, "Тайный зал")
 g_vis, g_hid = add(gm, mid, [["mon", "srd:goblin", 2]], x=420, y=280)
 J(gm, f"/map/{mid}/token", action="edit", ids=json.dumps([g_hid]), hidden="1", note="главарь с ключом")
 h = G(gm, f"/campaign/{cid}/map")
-ok("Карты пока нет" in h and "Поля · 2" in h and "Логово культа" not in h, "поле — не карта мира: во вкладке «Карта мира» его нет, счётчик полей — на вкладке")
+ok("Карты пока нет" in h and "Поля (2)" in h and "Логово культа" not in h, "поле — не карта мира: во вкладке «Карта мира» его нет, счётчик полей — на вкладке")
 gm.post(f"/campaign/{cid}/map/upload", data={"csrf_token": gm.t, "title": "Побережье", "file": (png(), "m.png")}, content_type="multipart/form-data")
 world = q("SELECT id FROM campaign_maps WHERE kind = 'world'")[0]["id"]
 ok(state(gm, world).status_code == 404 and P(gm, f"/map/{world}/token", action="add").status_code == 404, "у карты мира нет состояния поля и фишек")

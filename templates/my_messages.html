@@ -7,7 +7,7 @@
 <article class="card msg-kept style-{{ m.style }}">
   <header class="row">
     <span class="badge">{{ styles[m.style] }}</span>
-    <span class="muted small">{{ m.campaign }} · {{ when(m.at) }}</span>
+    <span class="muted small">{{ m.campaign }}, {{ when(m.at) }}</span>
     {% if not m.read_at %}<span class="badge msg-new">новое</span>{% endif %}
     <button type="button" class="btn btn-small btn-ghost msg-replay" data-msg="{{ m|tojson|forceescape }}">Открыть как в первый раз</button>
   </header>

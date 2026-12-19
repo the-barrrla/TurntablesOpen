@@ -213,7 +213,7 @@ def install(a):
             econ = json.loads(row["econ"] or "{}")
             econ["bonus"] = True
             get_db().execute("UPDATE combatants SET econ = ? WHERE id = ?", (json.dumps(econ), row["id"]))
-            text += " · бонусным действием"
+            text += ", бонусным действием"
         a.save_char_state(chid, st)
         a.log_event(cid, text, kind="action", undo=snap.dump())
         get_db().commit()

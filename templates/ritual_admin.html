@@ -67,14 +67,14 @@
 <section class="card ritual-roster">
 <h2>Приглашения</h2>
 {% if not draft %}<p class="ritual-sign-now" data-sign-now="{{ r.sign }}"><span class="ritual-sign-prev"></span><span>Знак кампании: <b></b></span></p>
-<p class="ritual-scene-now">Заставка: <b>{{ (intros|selectattr('id', 'equalto', r.intro or 'stars')|first or intros[0]).name }}</b> · комната ожидания: <b>{{ (rooms|selectattr('id', 'equalto', r.room or 'banners')|first or rooms[0]).name }}</b></p>{% endif %}
+<p class="ritual-scene-now">Заставка: <b>{{ (intros|selectattr('id', 'equalto', r.intro or 'stars')|first or intros[0]).name }}</b>; комната ожидания: <b>{{ (rooms|selectattr('id', 'equalto', r.room or 'banners')|first or rooms[0]).name }}</b></p>{% endif %}
 {% if draft %}<form id="ritual-start" method="post">{{ fields('start') }}</form>{% endif %}
-<div class="ritual-grid ritual-head"><span>№ · Имя и пол</span><span>Логин приглашения</span><span>Стартовый пароль</span><span>Подсказка</span></div>
+<div class="ritual-grid ritual-head"><span>№, имя и пол</span><span>Логин приглашения</span><span>Стартовый пароль</span><span>Подсказка</span></div>
 {% if draft %}<div data-person-list>{% endif %}{% for s in rows %}
 <form method="post" class="ritual-entry" data-uid="{{s.uid}}">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="rid" value="{{r.id}}"><input type="hidden" name="uid" value="{{s.uid}}">
 <div class="ritual-grid">
-<div class="ritual-name" data-person><span class="ritual-caption">№ {{ loop.index }} · Имя и пол</span><b class="ritual-no" title="Номер места — он же на свитке">{{ loop.index }}</b><input aria-label="Имя" {% if draft %}form="ritual-start" name="name{{s.uid}}"{% else %}name="name"{% endif %} value="{{s.name}}" minlength="2" maxlength="32" required {% if r.phase not in ('draft','gather') %}readonly{% else %}{{ name_hints() }}{% endif %}>{{ gender_switch('gender%d' % s.uid, genders[s.uid], 'ritual-start') if draft else gender_switch('gender', genders[s.uid]) }}</div>
+<div class="ritual-name" data-person><span class="ritual-caption">№ {{ loop.index }}, имя и пол</span><b class="ritual-no" title="Номер места — он же на свитке">{{ loop.index }}</b><input aria-label="Имя" {% if draft %}form="ritual-start" name="name{{s.uid}}"{% else %}name="name"{% endif %} value="{{s.name}}" minlength="2" maxlength="32" required {% if r.phase not in ('draft','gather') %}readonly{% else %}{{ name_hints() }}{% endif %}>{{ gender_switch('gender%d' % s.uid, genders[s.uid], 'ritual-start') if draft else gender_switch('gender', genders[s.uid]) }}</div>
 <div><span class="ritual-caption">Логин приглашения</span><code>{{s.alias}}</code></div>
 <div><span class="ritual-caption">Стартовый пароль</span>{% if s.stage == 'ready' %}<small>Игрок придумал свои логин и пароль</small>{% elif s.uid in passwords %}<code>{{passwords[s.uid]}}</code>{% else %}<small>Выдайте новый пароль</small>{% endif %}</div>
 <label><span class="ritual-caption">Подсказка</span><input aria-label="Подсказка" {% if draft %}form="ritual-start" name="hint{{s.uid}}"{% else %}name="hint"{% endif %} value="{{s.hint}}" placeholder="Без подсказки" {% if r.phase not in ('draft','gather') %}readonly{% endif %}></label>
@@ -124,8 +124,8 @@ async function poll(){
         if(!(genderAt.get(row)>=asked))RitualNames.set(row,p.gender);      // ответ мог уйти раньше, чем сохранился новый пол
       }
       input.readOnly=row.elements.hint.readOnly=!editable;
-      const she=p.gender==='f',status=!p.joined?'В пути':({learning:'Туториал · шаг '+(p.step+1),password:'Выбирает пароль',absent:'Отсутствует',away:she?'Отпущена Мастером':'Отпущен Мастером',ready:she?'Готова':'Готов',wait:she?'Вошла':'Вошёл'})[p.stage];
-      row.querySelector('.ritual-status').textContent=status+(p.joined&&!p.online?' · нет связи':'');
+      const she=p.gender==='f',status=!p.joined?'В пути':({learning:'Туториал, шаг '+(p.step+1),password:'Выбирает пароль',absent:'Отсутствует',away:she?'Отпущена Мастером':'Отпущен Мастером',ready:she?'Готова':'Готов',wait:she?'Вошла':'Вошёл'})[p.stage];
+      row.querySelector('.ritual-status').textContent=status+(p.joined&&!p.online?' (нет связи)':'');
       row.querySelector('[value=rename]').hidden=!editable;
       row.querySelector('[value=admit]').hidden=!!p.joined||state.phase!=='gather';
       row.querySelector('[value=absent]').hidden=!(state.phase==='gather'&&!p.joined||state.phase==='learn'&&!p.ready);

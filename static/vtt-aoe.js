@@ -49,7 +49,7 @@ window.VTTAoe = function (api) {
     list().forEach(function (o) {
       if (prev && prev.id === o.id) return;                     // её сейчас тянут — рисуем предпросмотр
       drawOne(o, (o.proposed ? 'proposed' : '') + (cur === o.id ? ' sel' : '') + (o.zone ? ' zone' : ''));
-      var name = (o.name || SHAPE[o.s.t] + ' ' + o.s.size + ' фт.') + (o.proposed ? ' · предлагает ' + (o.who || 'игрок') : '') + (o.zone ? ' · зона' : '');
+      var name = (o.name || SHAPE[o.s.t] + ' ' + o.s.size + ' фт.') + (function (x) { x = x.filter(Boolean); return x.length ? ' (' + x.join(', ') + ')' : ''; })([o.proposed ? 'предлагает ' + (o.who || 'игрок') : '', o.zone ? 'зона' : '']);
       h += '<button type="button" class="vaoe-label c-' + (o.color || 'fire') + (cur === o.id ? ' sel' : '') + '" style="left:' + o.s.x + 'px;top:' + o.s.y + 'px" data-aoe="' + o.id + '"' + (VIEW ? ' disabled' : '') + '>' + esc(name) + '</button>';
     });
     if (prev) drawOne(prev, 'prev');
@@ -75,7 +75,7 @@ window.VTTAoe = function (api) {
     var s = o ? o.s : draft, h = '';
     if (o) {
       var own = EDIT || o.mine;
-      h += '<div class="va-head"><b>' + esc(o.name || SHAPE[s.t] + ' ' + s.size + ' фт.') + '</b>' + (o.proposed ? ' · предлагает ' + esc(o.who || 'игрок') : '') + (o.zone ? ' · зона' : '') +
+      h += '<div class="va-head"><b>' + esc(o.name || SHAPE[s.t] + ' ' + s.size + ' фт.') + '</b>' + (function (x) { x = x.filter(Boolean); return x.length ? ' (' + x.join(', ') + ')' : ''; })([o.proposed ? 'предлагает ' + esc(o.who || 'игрок') : '', o.zone ? 'зона' : '']) +
         '<button type="button" class="icon-btn" data-ab="none" aria-label="Снять выбор">×</button></div>';
       h += '<p class="va-hits">' + (hitsOf !== o.id ? 'Считаю, кто задет…' : hits.length ? 'Задеты: ' + hits.map(function (x) {
         return '<span class="' + (x.ally ? 'ally' : '') + (x.hidden ? ' hid' : '') + '">' + esc(x.name) + (x.self ? ' (сам)' : x.ally ? ' (союзник!)' : '') + (x.cover ? ' · укрытие ' + x.cover.name + (x.cover.ac ? ' (+' + x.cover.ac + ' к спасброску ЛОВ)' : '') : '') + (x.hidden ? ' · спрятан' : '') + '</span>'; }).join(', ') : 'Никто не задет.') + '</p>';

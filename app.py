@@ -1599,6 +1599,62 @@ class _NoRawHtml(markdown.Extension):
         md.inlinePatterns.deregister("html")
 
 
+MD_QUOTE_RE = re.compile(r"(?: {0,3}>[ ]?)*")
+MD_ITEM_RE = re.compile(r"( *)([-*+]|(\d{1,9})\.)( +)(?=\S)")
+MD_HR_RE = re.compile(r" {0,3}(?:(?:-[ \t]*){3,}|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,})$")
+MD_BREAK_RE = re.compile(r"#{1,6}(?:\s|$)|\|")      # заголовок или строка таблицы заканчивают список
+MD_TAG_RE = re.compile(r"#{1,6}[^#\s]")
+
+
+class _ObsidianLists(markdown.Extension):
+    """Списки и заголовки, как их пишут в Obsidian. Python-Markdown строже: «- пункт» сразу под строкой текста
+    остаётся текстом, вложенный пункт требует отступа в 4 пробела, а «#тег» в начале строки становится заголовком."""
+
+    def extendMarkdown(self, md):
+        md.preprocessors.register(_ObsidianListsPre(md), "obsidian_lists", 22)   # после fenced_code (25): код уже убран
+
+
+class _ObsidianListsPre(markdown.preprocessors.Preprocessor):
+    def run(self, lines):
+        out, depth, prev_blank, stack = [], 0, True, []    # stack — отступы маркеров открытых пунктов (пусто — не в списке)
+        for line in lines:
+            pre = MD_QUOTE_RE.match(line).group(0)       # «> » цитаты и выноски: внутри них то же самое
+            rest = line[len(pre):]
+            if pre.count(">") != depth:
+                depth, prev_blank, stack = pre.count(">"), True, []
+            if not rest.strip():
+                out.append(line)
+                prev_blank = True
+                continue
+            m = None if MD_HR_RE.match(rest) else MD_ITEM_RE.match(rest)
+            if m and not stack and (len(m.group(1)) > 3 or (not prev_blank and m.group(3) and int(m.group(3)) != 1)):
+                m = None                                  # код с отступом; «2. …» посреди абзаца — не список (как в CommonMark)
+            if m:
+                ind = len(m.group(1))
+                if not stack:
+                    if not prev_blank:
+                        out.append(pre.rstrip())          # пустая строка перед списком, иначе он склеится с абзацем
+                    stack = [ind]
+                else:
+                    while len(stack) > 1 and stack[-1] > ind:
+                        stack.pop()
+                    if ind > stack[-1]:
+                        stack.append(ind)
+                line = pre + "    " * (len(stack) - 1) + rest[ind:]   # вложенность любым отступом — по 4 пробела
+            elif stack and rest[:1] == " ":               # продолжение пункта: к тому, чей маркер левее
+                body = rest.lstrip()
+                level = sum(1 for s in stack if s < len(rest) - len(body))
+                line = pre + "    " * level + ("\\" if MD_TAG_RE.match(body) else "") + body
+            else:
+                if stack and (prev_blank or MD_HR_RE.match(rest) or MD_BREAK_RE.match(rest)):
+                    stack = []
+                if MD_TAG_RE.match(rest):
+                    line = pre + "\\" + rest
+            out.append(line)
+            prev_blank = False
+        return out
+
+
 def plain_links(content):
     """[[Цель|текст]] -> текст, [[Цель]] -> Цель (для поиска и сниппетов)."""
     return WIKILINK_RE.sub(lambda m: (m.group(2) or m.group(1)).strip(), content)
@@ -1704,7 +1760,7 @@ def render_content(content):
 
     text = WIKILINK_RE.sub(repl, content)
     md = markdown.Markdown(extensions=[
-        "tables", "fenced_code", "sane_lists", "nl2br", "toc", _NoRawHtml()],
+        "tables", "fenced_code", "sane_lists", "nl2br", "toc", _NoRawHtml(), _ObsidianLists()],
         extension_configs={"toc": {"title": "Содержание"}})
     html = md.convert(text)
     html = re.sub(r"WIKILINKPH(\d+)X", lambda m: placeholders[int(m.group(1))], html)
@@ -4514,7 +4570,7 @@ def map_path(mid):
                    (mid, x, y, label, wt, now()))
         travel_event(m, prev, label, x, y, c["world_time"], trip)         # сцена «Отряд в пути» (turntables/fx_table.py)
         if label or trip:
-            log_event(m["campaign_id"], "🗺 Отряд: " + (label or "в пути") + (f" · {trip['text']}" if trip else ""), kind="note")
+            log_event(m["campaign_id"], "🗺 Отряд: " + (label or "в пути") + (f", {trip['text']}" if trip else ""), kind="note")
     bump(m["campaign_id"])
     db.commit()
     return {"ok": True, "data": map_payload(m)}
@@ -6039,7 +6095,7 @@ def spell_ways(ch, st=None):
             else:
                 w["text"] = w["label"]
             if w.get("note"):
-                w["text"] += f" · {w['note']}"
+                w["text"] += f" ({w['note']})"
             ways.append(w)
         out[sp["id"]] = ways
     return out
@@ -6482,7 +6538,7 @@ def action(cid):
     if spends:
         line += f" ({', '.join(spends)})"
     if ECON_TEXT.get(econ_slot) and a_cb:
-        line += f" · {ECON_TEXT[econ_slot]}"
+        line += f", {ECON_TEXT[econ_slot]}"
     if tparts:
         eff = {"damage": " урона" + (f" ({dtype_all})" if dtype_all else ""), "heal": " лечения", "temp": " временных хитов"}.get(effect, "")
         line += " → " + ", ".join(tparts) + (eff if any("—" in t for t in tparts) else "")
@@ -6769,7 +6825,7 @@ def character_check(chid):
     total = d + chk["bonus_n"] + plus
     extra = " ".join((request.form.get("note") or "").split())[:120]
     text = f"🎲 {ch['name']}: {chk['name']}{mode_txt} — {dice} {chk['bonus']}" + (f" {dnd_data.fmt_mod(plus)} (добавки)" if plus else "") + f" = {total}" + \
-        (" (натуральная 20!)" if d == 20 else " (натуральная 1)" if d == 1 else "") + (f" · {extra}" if extra else "")
+        (" (натуральная 20!)" if d == 20 else " (натуральная 1)" if d == 1 else "") + (f"; {extra}" if extra else "")
     log_event(ch["campaign_id"], text, kind="check")
     get_db().commit()
     if request.headers.get("X-Requested-With") == "fetch":
@@ -7048,7 +7104,7 @@ def pick_options(set_id, slot, calc, data, exclude=(), banned=()):
                 continue
             if spec.get("ritual") and not sp["ritual"]:
                 continue
-            out.append({"id": sp["id"], "name": sp["name"], "desc": f"{sp['en']} · {sp['school']}", "src": "",
+            out.append({"id": sp["id"], "name": sp["name"], "desc": f"{sp['en']} ({sp['school'].lower()})", "src": "",
                         "group": "Заговоры" if sp["level"] == 0 else f"{sp['level']} круг", "req": "", "level": sp["level"],
                         "classes": sp["classes"]})
         out.sort(key=lambda x: (x["level"], x["name"]))
@@ -10579,7 +10635,7 @@ def session_ratings(cid):
     rows = []
     for s in db.execute("SELECT * FROM sessions WHERE campaign_id = ? AND status != 'planned' ORDER BY number, id", (cid,)):
         rs = [{"mood": r["mood"], "emoji": MOODS[r["mood"] - 1][1], "word": MOODS[r["mood"] - 1][2], "comment": r["comment"], "at": r["created_at"],
-               "who": (owners.get(r["user_id"]) + " · " if owners.get(r["user_id"]) else "") + r["username"]}
+               "who": r["username"] + (f" ({owners[r['user_id']]})" if owners.get(r["user_id"]) else "")}
               for r in db.execute("SELECT r.*, u.username FROM session_ratings r JOIN users u ON u.id = r.user_id WHERE r.session_id = ? ORDER BY r.id", (s["id"],))]
         avg = sum(r["mood"] for r in rs) / len(rs) if rs else None
         rows.append({"id": s["id"], "number": s["number"], "title": s["title"], "date": s["date"] or (s["started_at"] or "")[:10], "ratings": rs,
@@ -12760,6 +12816,8 @@ calendars_mod.install(sys.modules[__name__])  # календари мира: /ca
 from turntables import learn
 learn.install(sys.modules[__name__])         # обучение: главы по механикам и полный туториал — /learn, /tutorial/…
 spell_effects.install(sys.modules[__name__])  # заклинания, которые сайт применяет сам: после боя, облика и часов мира
+from turntables import own_spells
+own_spells.install(sys.modules[__name__])     # свои заклинания Мастера (/spells/my): в общем списке заклинаний
 init_db()
 
 if __name__ == "__main__":

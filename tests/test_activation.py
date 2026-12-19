@@ -46,7 +46,7 @@ gm = client("gm", admin=True, create=False)
 cid = q("SELECT campaign_id FROM characters WHERE id = ?", (hero,))[0]["campaign_id"]
 x("UPDATE characters SET data = ? WHERE id = ?", (json.dumps({"race": "human", "class": "barbarian", "level": 5}), hero))
 html = gm.get(f"/campaign/{cid}/action?actor=pc:{hero}").get_data(as_text=True)
-ok("Ярость · бонусное действие" in html and ">Защита без доспехов<" not in html, "в окне действия: «Ярость · бонусное действие»")
+ok("Ярость (бонусное действие)" in html and ">Защита без доспехов<" not in html, "в окне действия: «Ярость (бонусное действие»")
 
 # сводка: у всех 766 умений определён тип; пассивных — больше половины, активные есть у каждого класса
 kinds = {C.activation(f[1], f[2], f[3] if len(f) > 3 else None) for fs in C.FEATURES.values() for f in fs}

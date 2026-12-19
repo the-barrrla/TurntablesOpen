@@ -523,7 +523,7 @@
       '<button type="button" class="mu-ib" data-act="sug-no" data-k="' + sg.map + ':' + sg.pl + '" aria-label="Не надо">✕</button></div>' : '');
     sec('now', JSON.stringify([tr && [tr.t, tr.title, tr.artist, tr.pl_name, tr.pl_icon, tr.playing], d.battle && d.battle.active]), tr
       ? '<div class="mu-now' + (tr.playing ? ' on' : '') + '"><div class="mu-cover" aria-hidden="true">' + ic(tr.pl_icon || 'u-bell') + '<span class="mu-cover-eq"><i></i><i></i><i></i><i></i><i></i></span></div>' +
-        '<div class="mu-now-txt"><div class="mu-now-pl">' + esc(tr.pl_name) + (d.battle && d.battle.active ? ' · <b class="mu-battle">бой</b>' : '') + '</div>' +
+        '<div class="mu-now-txt"><div class="mu-now-pl">' + esc(tr.pl_name) + (d.battle && d.battle.active ? ' (<b class="mu-battle">бой</b>)' : '') + '</div>' +
         '<div class="mu-now-t" title="' + esc(tr.title) + '">' + esc(tr.title) + '</div>' + (tr.artist ? '<div class="mu-now-a">' + esc(tr.artist) + '</div>' : '') + '</div></div>'
       : '<div class="mu-now mu-empty"><div class="mu-cover" aria-hidden="true">' + ic('u-bell') + '</div><div class="mu-now-txt"><div class="mu-now-t">Тишина</div>' +
         '<div class="mu-now-a">Выберите плейлист ниже' + (lib && !lib.all.length ? ', но сначала <a href="/music">загрузите музыку</a>' : '') + '.</div></div></div>');
@@ -625,7 +625,7 @@
     var box = panel.querySelector('.mu-find-tr');
     box.innerHTML = tracks.length ? '<ol class="mu-tracks">' + tracks.slice(0, 12).map(function (x) {
       return '<li><button type="button" class="mu-tr" data-act="find-play" data-t="' + x.id + '" title="Включить: «Вся музыка» с этого трека"><span>' + esc(x.name) +
-        (x.artist ? ' · ' + esc(x.artist) : '') + '</span><small>' + (x.dur ? fmt(x.dur) : '') + '</small></button></li>';
+        (x.artist ? ', ' + esc(x.artist) : '') + '</span><small>' + (x.dur ? fmt(x.dur) : '') + '</small></button></li>';
     }).join('') + '</ol>' : '';
     n += tracks.length;
     panel.querySelectorAll('details[data-box]').forEach(function (d) {

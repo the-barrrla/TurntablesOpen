@@ -35,7 +35,7 @@ page = gm.get('/').get_data(as_text=True)
 ok('Сессия 1 идёт с' in page and 'Сессия идёт' in page and 'Начать сессию 1' not in page, 'идёт сессия: бейдж и плитка «Сессия идёт»')
 gm.post(f'/campaign/{cid}/session/live', data={'csrf_token': gm.t, 'action': 'stop'})
 page = gm.get('/').get_data(as_text=True)
-ok('Сессия 1 · завершена' in page and 'Начать сессию 2' in page, 'после завершения — «Начать сессию 2»')
+ok('Сессия 1 (завершена)' in page and 'Начать сессию 2' in page, 'после завершения — «Начать сессию 2»')
 
 # завершённая кампания: без плиток ведения, но с меню
 x("INSERT INTO campaigns (number, name, status, created_at) VALUES (0, 'Прошлая кампания', 'finished', ?)", (A.now(),))

@@ -67,7 +67,7 @@
         if (i < 0) { mv.pause(); bAnim.classList.remove('on'); bAnim.querySelector('span').textContent = 'Анимация'; return; }
         mv.animationName = list[i]; mv.play({repetitions: Infinity});
         bAnim.classList.add('on');
-        bAnim.querySelector('span').textContent = list.length > 1 ? (list[i] + ' · ' + (i + 1) + '/' + list.length) : 'Стоп';
+        bAnim.querySelector('span').textContent = list.length > 1 ? (list[i] + ' (' + (i + 1) + '/' + list.length + ')') : 'Стоп';
       });
     }
     mv.addEventListener('load', anims);

@@ -2,7 +2,7 @@
 {% block title %}{{ entry.name }} — справочник снаряжения{% endblock %}
 {% block content %}
 <article class="card">
-  <p class="muted small">Справочник снаряжения · {{ kind }} · D&amp;D 5e (2014)</p>
+  <p class="muted small">Справочник снаряжения: {{ kind|lower }} (D&amp;D 5e, 2014)</p>
   <h1>{{ entry.name }}</h1>
   <p>{{ summary }}</p>
   {% if entry.props %}<p><b>Свойства:</b> {% for key in entry.props %}{{ props.get(key, key) }}{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}

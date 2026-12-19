@@ -110,7 +110,7 @@
       H.label('Натуральная 20: встаёт с 1 хитом', 'var(--accent2)', 3.5)), host: 'fx-lift', sound: 'death-crit'};
   }};
   C.stable = {dur: 2800, build: function () {
-    return {html: lay('', ecg('calm', 'M0 22h46' + SOFT + 'h64' + SOFT + 'h64' + SOFT + 'h36') + H.label('Стабилен · 1 хит через 1к4 ч', 'var(--blue)', 2.8)) + stamp('var(--blue)', icon('u-heart')), sound: 'conc-held'};
+    return {html: lay('', ecg('calm', 'M0 22h46' + SOFT + 'h64' + SOFT + 'h64' + SOFT + 'h36') + H.label('Стабилен: 1 хит через 1к4 ч', 'var(--blue)', 2.8)) + stamp('var(--blue)', icon('u-heart')), sound: 'conc-held'};
   }};
   C['save-ok'] = {dur: 2200, build: function (d) {
     return {html: stamp('var(--green)', mark('ok')) + H.label(d.r === 20 ? 'Спасбросок: натуральная 20!' : 'Спасбросок выдержан', 'var(--green)', 2.2), sound: 'save-ok'};
@@ -219,7 +219,7 @@
   var TOI = {
     damage: function (d) {
       var h = d.hit, t = ((h && h.t) || []).map(function (x) { return TYPE[x]; }).filter(Boolean).join(', ');
-      return {kind: 'damage', num: '−' + d.amount, text: (h && h.c ? 'Критический удар' : 'Урон') + (t ? ': ' + t : '') + (h && h.m === 'r' ? ' · сопротивление' : h && h.m === 'v' ? ' · уязвимость' : ''), sound: h && h.c ? 'dmg-crit' : d.heavy ? 'heavy' : d.light ? 'light-hit' : 'hit'};
+      return {kind: 'damage', num: '−' + d.amount, text: (h && h.c ? 'Критический удар' : 'Урон') + (t ? ': ' + t : '') + (h && h.m === 'r' ? ' (сопротивление)' : h && h.m === 'v' ? ' (уязвимость)' : ''), sound: h && h.c ? 'dmg-crit' : d.heavy ? 'heavy' : d.light ? 'light-hit' : 'hit'};
     },
     heal: function (d) { return {kind: 'heal', num: '+' + d.amount, text: 'Лечение'}; },
     shield: function (d) { return d.broke ? {kind: 'temp', off: true} : {kind: 'temp', text: 'Удар принял щит: −' + d.amount, sound: d.soft ? 'shield-soft' : 'shield'}; },

@@ -169,7 +169,7 @@
     f.querySelectorAll('.la-coins input').forEach(function (i) { cp += Math.max(0, +i.value || 0) * +i.dataset.cp; });
     f.querySelector('.la-coins-sum').textContent = cp ? '= ' + laFmt(cp) + ' мм' + (cp >= 10 ? ' ≈ ' + laGp(cp) : '') : '';
     var parts = [];
-    if (items) parts.push(items + ' ' + (items % 10 === 1 && items % 100 !== 11 ? 'предмет' : items % 10 >= 2 && items % 10 <= 4 && (items % 100 < 10 || items % 100 >= 20) ? 'предмета' : 'предметов') + (pcs > items ? ' (' + pcs + ' шт.)' : '') + (w ? ' · ' + (Math.round(w * 10) / 10) + ' фнт.' : ''));
+    if (items) parts.push(items + ' ' + (items % 10 === 1 && items % 100 !== 11 ? 'предмет' : items % 10 >= 2 && items % 10 <= 4 && (items % 100 < 10 || items % 100 >= 20) ? 'предмета' : 'предметов') + (pcs > items ? ' (' + pcs + ' шт.)' : '') + (w ? ', ' + (Math.round(w * 10) / 10) + ' фнт.' : ''));
     if (cp) parts.push(laFmt(cp) + ' мм');
     f.querySelector('.la-summary').textContent = parts.join(' + ') || 'Пока пусто';
     f.querySelectorAll('button[value=add], button[value=gift]').forEach(function (b) { b.disabled = !parts.length; });
@@ -242,7 +242,7 @@
       html += '<div class="la-pop-h">' + LA_GROUPS[grp][0] + '</div>';
       part.forEach(function (o) {
         html += '<div class="la-pop-i" role="option" data-k="' + (k++) + '" data-n="' + esc(o.n) + '"><span class="la-pop-dot g-' + grp + '"></span><span class="la-pop-n">' + laHi(o.n, q) + '</span>' +
-          '<span class="la-pop-m">' + esc(o.i || '') + (o.w ? (o.i ? ' · ' : '') + o.w + ' фнт.' : '') + '</span></div>';
+          '<span class="la-pop-m">' + esc(o.i || '') + (o.w ? (o.i ? ', ' : '') + o.w + ' фнт.' : '') + '</span></div>';
       });
     });
     laPop.innerHTML = html;

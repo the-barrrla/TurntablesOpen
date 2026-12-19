@@ -20,7 +20,7 @@
       <span class="cg-ringbox">{{ ring(it.sum.ring) }}<span class="cg-ring-n"><b>{{ it.sum.days }}</b><small>{{ it.sum.days_word }}</small></span></span>
       <span class="cg-body">
         <span class="cg-name">{{ it.cfg.name }}{% if it.default %} <span class="ce-badge" title="По нему живут кампании, которым свой календарь не выбран">{{ icon('u-crown') }} основной</span>{% endif %}</span>
-        <span class="cg-facts">{{ it.sum.months }} {{ it.sum.months_word }} · неделя {{ it.sum.week }} {{ it.sum.week_word }}</span>
+        <span class="cg-facts">{{ it.sum.months }} {{ it.sum.months_word }} | неделя {{ it.sum.week }} {{ it.sum.week_word }}</span>
         <span class="cg-months">{% for m in it.cfg.months[:6] %}{{ m.name }}{{ ', ' if not loop.last }}{% endfor %}{% if it.cfg.months|length > 6 %} и ещё {{ it.cfg.months|length - 6 }}{% endif %}</span>
         <span class="cg-eras">{{ icon('u-scroll') }} {{ it.sum.eras or 'без эпохи' }}</span>
       </span>

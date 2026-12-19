@@ -6,8 +6,8 @@ window.VTTLight = function (api) {
   'use strict';
   var G = window.VTTGeom, S = api.S, root = api.root, stage = api.stage, U = api.urls, ic = api.ic, esc = api.esc, toast = api.toast, over = api.over;
   var GM = api.mode === 'gm', VIEW = api.mode === 'tv' || root.dataset.as === 'tv', EDIT = GM && !VIEW;
-  var PRESETS = [['torch', 'Факел · 20 + 20'], ['candle', 'Свеча · 5 + 5'], ['lamp', 'Лампа · 15 + 30'], ['lantern', 'Фонарь · 30 + 30'], ['light', '«Свет» · 20 + 20'],
-    ['flame', '«Сотворение пламени» · 10 + 10'], ['dancing', '«Пляшущие огоньки» · тусклый 10'], ['daylight', '«Дневной свет» · 60 + 60'], ['eternal', '«Вечный огонь» · 20 + 20'], ['darkness', '«Тьма» · магическая, 15']];
+  var PRESETS = [['torch', 'Факел (20 + 20 фт.)'], ['candle', 'Свеча (5 + 5 фт.)'], ['lamp', 'Лампа (15 + 30 фт.)'], ['lantern', 'Фонарь (30 + 30 фт.)'], ['light', '«Свет» (20 + 20 фт.)'],
+    ['flame', '«Сотворение пламени» (10 + 10 фт.)'], ['dancing', '«Пляшущие огоньки» (тусклый 10 фт.)'], ['daylight', '«Дневной свет» (60 + 60 фт.)'], ['eternal', '«Вечный огонь» (20 + 20 фт.)'], ['darkness', '«Тьма» (магическая, 15 фт.)']];
   function post(f) { return api.post(U.light, f); }
   function fog() { return S.fog || {}; }
   function ids(list) { return JSON.stringify(list); }
@@ -66,7 +66,7 @@ window.VTTLight = function (api) {
     var L = fog().light || {ambient: 'bright', now: 'bright', limit: 0}, l = sel != null ? byId(sel) : null;
     var h = seg([['bright', 'Ярко'], ['dim', 'Сумрак'], ['dark', 'Темно'], ['calendar', 'По календарю']], L.ambient, 'data-la');
     if (L.ambient === 'calendar') h += note('сейчас: ' + ({bright: 'ярко', dim: 'сумрак', dark: 'темно'})[L.now]);
-    if (l) h += note(esc(l.name || 'Свет') + (l.dark ? ' · ' + l.b + ' фт.' : ' · ' + l.b + ' + ' + l.d)) + '<button type="button" class="btn btn-small" data-l="toggle">' + (l.lit ? 'Погасить' : 'Зажечь') + '</button>' +
+    if (l) h += note(esc(l.name || 'Свет') + (l.dark ? ' (' + l.b + ' фт.)' : ' (' + l.b + ' + ' + l.d + ' фт.)')) + '<button type="button" class="btn btn-small" data-l="toggle">' + (l.lit ? 'Погасить' : 'Зажечь') + '</button>' +
       '<button type="button" class="btn btn-small btn-ghost" data-l="del">' + ic('u-trash') + ' Убрать</button>';
     else h += '<label class="vtt-sel">Источник <select data-lpreset>' + options(preset) + '</select></label>' + note('Коснитесь поля, чтобы поставить источник; его можно перетащить');
     h += '<label class="vtt-sel">Предел обзора, фт. <input type="number" min="0" max="2000" step="5" inputmode="numeric" data-llimit placeholder="нет" value="' + (L.limit || '') + '"></label>';
@@ -138,9 +138,9 @@ window.VTTLight = function (api) {
   api.inspectExtra = function (t) {
     var s = t.sense || {}, lum = {dim: 'Сейчас в сумраке: помеха на Восприятие по зрению.', dark: 'Сейчас во тьме: без тёмного зрения фактически ослеплён.'}[t.lum] || '';
     var num = function (k, label) { return '<label>' + label + ' <input type="number" min="0" max="1000" step="5" inputmode="numeric" data-vs="' + k + '" value="' + (s[k] || '') + '" placeholder="нет"> фт.</label>'; };
-    return '<details class="vi-light"' + (viOpen ? ' open' : '') + ' data-vi-light><summary class="vtt-muted">' + ic('u-torch') + ' Свет и зрение' + (t.light ? ' · ' + esc(t.light.name) : '') + (s.darkvision ? ' · тёмное зрение ' + s.darkvision : '') + '</summary>' +
+    return '<details class="vi-light"' + (viOpen ? ' open' : '') + ' data-vi-light><summary class="vtt-muted">' + ic('u-torch') + ' Свет и зрение' + (function (x) { x = x.filter(Boolean); return x.length ? ' (' + x.join(', ') + ')' : ''; })([t.light ? esc(t.light.name) : '', s.darkvision ? 'тёмное зрение ' + s.darkvision : '']) + '</summary>' +
       (lum ? '<p class="vtt-muted">' + lum + '</p>' : '') +
-      (t.light ? '<div class="row"><span class="chip on">' + ic('u-torch') + ' ' + esc(t.light.name) + ' · ' + (t.light.dark ? 'тьма ' + t.light.b : t.light.b + ' + ' + t.light.d) + ' фт.</span><button type="button" class="btn btn-small btn-ghost" data-vl="off">Погасить</button></div>'
+      (t.light ? '<div class="row"><span class="chip on">' + ic('u-torch') + ' ' + esc(t.light.name) + ' (' + (t.light.dark ? 'тьма ' + t.light.b : t.light.b + ' + ' + t.light.d) + ' фт.)</span><button type="button" class="btn btn-small btn-ghost" data-vl="off">Погасить</button></div>'
         : '<div class="row"><select data-vl-preset aria-label="Источник света">' + options(viPreset) + '</select><button type="button" class="btn btn-small" data-vl="on">' + ic('u-torch') + ' Зажечь</button></div>') +
       '<div class="vi-senses">' + num('darkvision', 'Тёмное зрение') + num('blindsight', 'Слепое зрение') + num('truesight', 'Истинное зрение') +
       '<label><input type="checkbox" data-vs-devil' + (s.devil ? ' checked' : '') + '> «Дьявольское зрение» (120 фт., и в магической тьме)</label>' +

@@ -30,7 +30,7 @@
       '<div class="rt-list"><table class="rt-rows"><thead><tr><th scope="col">к' + t.die + '</th><th scope="col">Результат</th></tr></thead><tbody>' +
       t.rows.map(function (r, i) {
         return '<tr data-i="' + i + '" tabindex="0"><td class="rt-n">' + esc(r.label) + '</td><td>' + esc(r.text) +
-          (r.act_text ? ' <small class="muted rt-act-hint">· ' + esc(r.act_text) + '</small>' : '') + '</td></tr>';
+          (r.act_text ? ' <small class="muted rt-act-hint">(' + esc(r.act_text) + ')</small>' : '') + '</td></tr>';
       }).join('') + '</tbody></table></div>';
     var inp = host.querySelector('.rt-in'), res = host.querySelector('.rt-res'), list = host.querySelector('.rt-list');
     function rowOf(n) {
@@ -97,7 +97,7 @@
         }).join('') + '<button type="button" class="btn btn-small" data-rt="combat">' + (ctx.combat ? '+ Враги' : 'Начать бой') + '</button></div></div>';
     } else if (a && a.t === 'action') {
       h += '<div class="rt-act"><b class="small">Форма действия</b><div class="row"><label class="small-f">Кто <select name="actor">' +
-        ctx.parts.map(function (p) { return '<option value="' + esc(p.key) + '">' + esc(p.name) + (p.group ? ' · ' + esc(p.group) : '') + '</option>'; }).join('') +
+        ctx.parts.map(function (p) { return '<option value="' + esc(p.key) + '">' + esc(p.name) + (p.group ? ' (' + esc(p.group) + ')' : '') + '</option>'; }).join('') +
         '</select></label><button type="button" class="btn btn-small" data-rt="action"' + (ctx.parts.length ? '' : ' disabled') + '>Открыть форму</button></div></div>';
     }
     h += '<div class="rt-res-btns"><button type="button" class="btn" data-rt="all">Показать всем</button>' +

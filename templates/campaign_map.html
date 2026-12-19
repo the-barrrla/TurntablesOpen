@@ -33,7 +33,7 @@
 {% if is_admin or fields_n %}
 <nav class="vtt-nav" aria-label="Разделы карты">
   <a class="on" href="{{ url_for('campaign_map', cid=c.id) }}" aria-current="page">{{ icon('u-map') }} Карта мира</a>
-  <a href="{{ url_for('campaign_map', cid=c.id, tab='fields') }}">{{ icon('u-grid') }} Поля{% if fields_n %} · {{ fields_n }}{% endif %}</a>
+  <a href="{{ url_for('campaign_map', cid=c.id, tab='fields') }}">{{ icon('u-grid') }} Поля{% if fields_n %} ({{ fields_n }}){% endif %}</a>
 </nav>
 {% endif %}
 

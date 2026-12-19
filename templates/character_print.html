@@ -92,7 +92,7 @@
       <h1 class="name">{{ ch.name }}</h1>
       {{ divider() }}
       <div class="facts">
-        <span><small>Класс</small>{{ ch.class_name or '—' }}{% if k.level %} · {{ k.level }} ур.{% endif %}{% if k.subclass %}<em>{{ k.subclass.name }}</em>{% endif %}</span>
+        <span><small>Класс</small>{{ ch.class_name or '—' }}{% if k.level %}, {{ k.level }} ур.{% endif %}{% if k.subclass %}<em>{{ k.subclass.name }}</em>{% endif %}</span>
         <span><small>Раса</small>{{ ch.race_name or '—' }}</span>
         <span><small>Предыстория</small>{{ k.background.name if k.background else '—' }}</span>
         <span><small>Мировоззрение</small>{{ (k.alignment.name if k.alignment and k.alignment.name is defined else k.alignment) or '—' }}</span>
@@ -145,7 +145,7 @@
           {% for a in inv.attacks %}<tr><td>{{ a.name }}</td><td>{{ a.to_hit }}</td><td>{{ a.damage }}{% if a.versatile %} <small>/ {{ a.versatile }}</small>{% endif %}</td></tr>{% endfor %}
           {% for i in range([0, 3 - inv.attacks|length]|max) %}<tr class="blank"><td></td><td></td><td></td></tr>{% endfor %}
         </tbody></table>
-        {% if k.spell %}<p class="spellline">Заклинания: <b>{{ k.spell.ability }}</b> · Сл <b>{{ k.spell.dc }}</b> · атака <b>{{ k.spell.attack }}</b></p>{% endif %}
+        {% if k.spell %}<p class="spellline">Заклинания: <b>{{ k.spell.ability }}</b> | Сл <b>{{ k.spell.dc }}</b> | атака <b>{{ k.spell.attack }}</b></p>{% endif %}
       {% endcall %}
       {% if passport and passport.uses %}
       {% call box('Особые силы', 'grow') %}
@@ -187,7 +187,7 @@
 <div id="flow-src" hidden>
   {% if k.spells and k.spell %}
   <div class="fl spell-head" data-sec="spells"><span>Базовая характеристика <b>{{ k.spell.ability }}</b></span><span>Сл спасброска <b>{{ k.spell.dc }}</b></span><span>Бонус атаки <b>{{ k.spell.attack }}</b></span>
-    <span class="muted">К — концентрация · Р — ритуал{% if k.prep %} · ✓ — подготовлено{% endif %}</span></div>
+    <span class="muted">К — концентрация, Р — ритуал{% if k.prep %}, ✓ — подготовлено{% endif %}</span></div>
   {% set by = {} %}{% for s in k.spells %}{% set _ = by.setdefault(s.level, []).append(s) %}{% endfor %}
   <div class="fl-cols spells" data-sec="spells">
     {% for lvl in by|sort %}

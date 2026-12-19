@@ -17,7 +17,7 @@
 </div>
 <nav class="vtt-nav" aria-label="Разделы карты">
   <a href="{{ url_for('campaign_map', cid=c.id) }}">{{ icon('u-map') }} Карта мира</a>
-  <a class="on" href="{{ url_for('campaign_map', cid=c.id, tab='fields') }}" aria-current="page">{{ icon('u-grid') }} Поля{% if fields %} · {{ fields|length }}{% endif %}</a>
+  <a class="on" href="{{ url_for('campaign_map', cid=c.id, tab='fields') }}" aria-current="page">{{ icon('u-grid') }} Поля{% if fields %} ({{ fields|length }}){% endif %}</a>
 </nav>
 
 {% if not fields %}

@@ -13,7 +13,7 @@
   <div class="scene-stage">
     {% for n in scene %}
     <a class="scene-npc{{ ' unlisted' if not n.listed }}" href="{{ url_for('npc_view', nid=n.id) }}"{% if is_admin %} data-dialog="npc-dlg-{{ n.id }}"{% endif %}
-       data-tip="{{ n.name or '???' }}{% set info = [n.f.race.value, n.f.occupation.value, ('отношение: ' ~ n.f.attitude.value) if n.f.attitude.value]|select|join(' · ') %}{% if info or not n.listed %}|{{ info }}{{ ' · ' if info and not n.listed }}{{ 'скрыт от игроков' if not n.listed }}{% endif %}">
+       data-tip="{{ n.name or '???' }}{% set info = [n.f.race.value, n.f.occupation.value, ('отношение: ' ~ n.f.attitude.value) if n.f.attitude.value]|select|join(', ') %}{% if info or not n.listed %}|{{ info }}{{ ' · ' if info and not n.listed }}{{ 'скрыт от игроков' if not n.listed }}{% endif %}">
       <span class="scene-ring">{{ npc_avatar(n, 'scene-ava') }}</span>
       <b>{{ n.name or '???' }}</b>
       <small>{{ n.f.occupation.value or n.f.race.value or ('скрыт от игроков' if not n.listed else '') }}</small>
@@ -43,7 +43,7 @@
     <div class="md-head">
       {{ npc_avatar(n, 'portrait md-portrait') }}
       <div>{% set lw = ((n.name or '?').split() or ['?'])|map('length')|max %}<h2 id="npc-dlg-{{ n.id }}-t"{% if (n.name or '')|length > 12 or lw > 10 %} class="{{ 'nm-long' if n.name|length > 12 }}{{ ' nm-xlong' if n.name|length > 18 }}{{ ' nm-word' if lw > 10 }}"{% endif %}><a href="{{ url_for('npc_view', nid=n.id) }}">{{ n.name or '???' }}</a></h2>
-        <p class="muted">{{ [n.f.race.value, n.f.occupation.value]|select|join(' · ') or 'НПС' }}{{ ' · в сцене' if n.in_scene }}{{ ' · скрыт от игроков' if not n.listed }}</p></div>
+        <p class="muted">{{ [n.f.race.value, n.f.occupation.value]|select|join(', ') or 'НПС' }}{{ ' · в сцене' if n.in_scene }}{{ ' · скрыт от игроков' if not n.listed }}</p></div>
       <button type="button" class="x" data-close-dialog aria-label="Закрыть">×</button>
     </div>
     <p class="act-row"><a class="btn btn-small" href="{{ url_for('action', cid=c.id, actor='npc:' ~ n.id) }}">{{ icon('u-action') }} Действие</a></p>

@@ -19,7 +19,7 @@
   <article class="msg-sent style-{{ m.style }}">
     <header class="row">
       <span class="badge">{{ m.style_name }}</span>
-      <span class="muted small">{{ when(m.created_at) }}{% if m.sign %} · {{ m.sign }}{% endif %}{% if m.vanish %} · исчезает через {{ m.vanish }} с{% endif %}{% if m.typewriter %} · по буквам{% endif %}</span>
+      <span class="muted small">{{ when(m.created_at) }}{% if m.sign %}, {{ m.sign }}{% endif %}{% if m.vanish or m.typewriter %}; {{ [('исчезает через ' ~ m.vanish ~ ' с') if m.vanish, 'по буквам' if m.typewriter]|select|join(', ') }}{% endif %}</span>
       <form method="post" action="{{ url_for('message_delete', mid=m.id) }}" class="inline msg-del" data-sure="Удалить послание? Игроки его больше не увидят, даже непрочитанное.">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <button class="linkbtn danger" title="Удалить">×</button>

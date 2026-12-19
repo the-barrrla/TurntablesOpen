@@ -288,6 +288,6 @@ def install(a):
             econ = json.loads(row["econ"] or "{}")
             econ["reaction"] = True
             get_db().execute("UPDATE combatants SET econ = ? WHERE id = ?", (json.dumps(econ), row["id"]))
-        a.log_event(cid, f"{pub}: сработало — {m['t'].replace('Подготовил: ', '')} · реакцией", kind="action", undo=snap.dump())
+        a.log_event(cid, f"{pub}: сработало — {m['t'].replace('Подготовил: ', '')}, реакцией", kind="action", undo=snap.dump())
         get_db().commit()
         return a.combat_back(cid)

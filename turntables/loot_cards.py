@@ -66,7 +66,7 @@ def sub_of(kind, data):
     if data.get("effect"):
         return _short(data["effect"])
     if kind == "weapon" and data.get("damage"):
-        return _short(f"{data['damage']} {data.get('dtype') or ''}".strip() + (f" · +{data['magic_bonus']}" if data.get("magic_bonus") else ""))
+        return _short(f"{data['damage']} {data.get('dtype') or ''}".strip() + (f" (+{data['magic_bonus']})" if data.get("magic_bonus") else ""))
     if kind == "armor" and data.get("ac"):
         return f"КД {data['ac']}"
     if kind == "shield" and data.get("ac"):
@@ -104,7 +104,7 @@ def coin_card(coins):
         return None
     total = sum(COIN_GP[k] * v for k, v in got.items())
     rank, name = next((r, n) for least, r, n in COIN_TIERS if total >= least)
-    return {"n": name, "q": 1, "k": "coins", "r": rank, "s": " · ".join(f"{got[k]} {label}" for k, label in COIN_LABELS if k in got)}
+    return {"n": name, "q": 1, "k": "coins", "r": rank, "s": ", ".join(f"{got[k]} {label}" for k, label in COIN_LABELS if k in got)}
 
 
 def one(rows, coins=None):

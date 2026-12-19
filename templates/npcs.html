@@ -29,7 +29,7 @@
 {% for g in groups %}
 <section class="nf-group" data-nf-g="{{ g.campaign.id }}">
   <div class="section-head group-title">
-    <h2>{{ campaign_title(g.campaign) }} <span class="muted small">· <span data-nf-gn>{{ g.npcs|length }}</span> НПС · {{ 'текущая' if g.campaign.status == 'current' else 'завершена' }}</span></h2>
+    <h2>{{ campaign_title(g.campaign) }} <span class="muted small">· <span data-nf-gn>{{ g.npcs|length }}</span> НПС ({{ 'текущая' if g.campaign.status == 'current' else 'завершена' }})</span></h2>
     <a class="small" href="{{ url_for('npc_edit', campaign=g.campaign.id) }}">+ НПС сюда</a>
   </div>
   <div class="cards character-list">

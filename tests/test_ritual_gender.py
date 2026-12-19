@@ -29,7 +29,7 @@ out = json.loads(out.stdout)
 ok(out["sex"] == "".join(map(P.gender, probe)), "ritual-names.js и people_names.py дают один ответ")
 hints = [(P.fold(h["v"]), h["note"]) for h in out["hints"]]
 ok(len(hints) == len(set(hints)) == len({P.fold(n) for names in words.values() for n in names}), "каждое имя — в подсказках, и по одному разу")
-ok(all(note == {"m": "м", "f": "ж", "mf": "м · ж"}[P.known(name)] for name, note in hints), "пометка в подсказке — пол имени")
+ok(all(note == {"m": "м", "f": "ж", "mf": "м/ж"}[P.known(name)] for name, note in hints), "пометка в подсказке — пол имени")
 
 # --- сбор
 gm = client("master", admin=True)

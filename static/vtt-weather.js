@@ -82,7 +82,7 @@
     function drawChip(w) {
       if (!chip) { chip = document.createElement('button'); chip.type = 'button'; chip.className = 'vtt-ui vtt-wxchip'; chip.addEventListener('click', openDlg); stage.appendChild(chip); }
       chip.hidden = !(w && (w.k || w.wind));
-      if (!chip.hidden) { chip.innerHTML = '<span aria-hidden="true">' + esc(w.icon || '') + '</span> ' + esc(w.title || '') + (w.quiet ? ' · тихо' : ''); chip.setAttribute('data-tip', (w.rules || []).join(' ') || 'Погода для атмосферы, правил не меняет'); }
+      if (!chip.hidden) { chip.innerHTML = '<span aria-hidden="true">' + esc(w.icon || '') + '</span> ' + esc(w.title || '') + (w.quiet ? ' (тихо)' : ''); chip.setAttribute('data-tip', (w.rules || []).join(' ') || 'Погода для атмосферы, правил не меняет'); }
     }
     var dlg = null;
     function openDlg() {

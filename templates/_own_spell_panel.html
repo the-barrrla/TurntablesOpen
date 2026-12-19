@@ -1,0 +1,46 @@
+{# Страница заклинания (turntables/own_spells.py): у своего — что сайт сделает сам (особые правила, всем); Мастеру —
+   правка, готово/черновик/архив, «Выдать герою», удаление; у справочного — «Сделать своё на основе» (игроку —
+   «Предложить своё на его основе»). Нужен sp. #}
+{% if sp.own and (sp.rules or sp.part2) %}<p class="own-rules-line small"><b>Сайт сделает сам:</b> {{ own_spell_rules_text(sp) }}</p>{% endif %}
+{% if is_admin %}
+<div class="own-panel">
+{% if sp.own %}
+  <p class="own-state">★ Своё заклинание · <b>{{ own_spell_status[sp.status] }}</b>
+    {% if sp.status == 'draft' %}<span class="muted small">— видите только вы</span>{% elif sp.status == 'archived' %}<span class="muted small">— у кого есть, остаётся; новым не предлагается</span>{% endif %}</p>
+  <div class="row own-btns">
+    <a class="btn btn-small" href="{{ url_for('own_spell_edit', oid=sp.own_id) }}">{{ icon('u-edit') }} Изменить</a>
+    <a class="btn btn-small btn-ghost" href="{{ url_for('own_spell_edit', **{'from': sp.id}) }}">{{ icon('u-copy') }} Копия</a>
+    {% for to, label in ([('ready', 'Готово — показать игрокам'), ('archived', 'В архив')] if sp.status == 'draft' else
+                         [('archived', 'В архив')] if sp.status == 'ready' else [('ready', 'Вернуть из архива')]) %}
+    <form method="post" action="{{ url_for('own_spell_status', oid=sp.own_id) }}" class="inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="to" value="{{ to }}">
+      <button class="btn btn-small btn-ghost">{{ label }}</button></form>
+    {% endfor %}
+    <form method="post" action="{{ url_for('own_spell_delete', oid=sp.own_id) }}" class="inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="linkbtn danger-link" data-hold>{{ icon('u-trash') }} <span class="hold-label">Удалить (удерживайте)</span></button></form>
+  </div>
+  {% if sp.status != 'draft' %}{% set g = own_spell_gifts(sp.id) %}
+  {% if g.heroes %}
+  <details class="own-gift" {{ 'open' if sp.access == 'gift' }}>
+    <summary>Выдать герою{% if g.camp %} <span class="muted small">({{ g.camp }})</span>{% endif %}</summary>
+    <p class="muted small">Выданное заклинание появится в листе с пометкой «дар Мастера» и не займёт места известных или подготовленных.</p>
+    <ul class="own-gift-list">
+      {% for h in g.heroes %}
+      <li><span>{{ h.name }}</span>
+        <form method="post" action="{{ url_for('own_spell_gift', oid=sp.own_id) }}" class="inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="hero" value="{{ h.id }}">
+          {% if h.has %}<span class="badge ok">✓ выдано</span> <button class="btn btn-small btn-ghost" name="act" value="take">Забрать</button>
+          {% elif sp.status == 'ready' %}<button class="btn btn-small" name="act" value="give">Выдать</button>{% endif %}
+        </form></li>
+      {% endfor %}
+    </ul>
+  </details>
+  {% endif %}{% endif %}
+{% else %}
+  <p><a class="btn btn-small btn-ghost" href="{{ url_for('own_spell_edit', **{'from': sp.id}) }}">{{ icon('u-magic') }} Сделать своё на основе</a></p>
+{% endif %}
+</div>
+{% elif current_user and not sp.own %}
+<p class="own-offer-link"><a class="btn btn-small btn-ghost" href="{{ url_for('own_spell_offer', **{'from': sp.id}) }}">{{ icon('u-magic') }} Предложить своё на его основе</a></p>
+{% endif %}

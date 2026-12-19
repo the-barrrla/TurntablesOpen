@@ -114,7 +114,7 @@
           '<span class="chat-row-top">' + (c.pinned ? '<span class="chat-pin" title="Закреплено">' + ic('u-pin') + '</span>' : '') + '<b>' + esc(c.title) + '</b>' +
           '<span class="muted small">' + esc(c.at) + '</span></span>' +
           '<span class="chat-row-last">' + esc(c.last || '—') + '</span>' +
-          (c.member ? '' : '<span class="chat-spy">' + ic('u-eye') + ' переписка игроков · ' + esc(c.members) + '</span>') +
+          (c.member ? '' : '<span class="chat-spy">' + ic('u-eye') + ' переписка игроков: ' + esc(c.members) + '</span>') +
           (c.unread ? '<span class="chat-unread">' + c.unread + '</span>' : '') + '</button></li>';
       }).join('') + '</ul>' : '<p class="muted small chat-empty">Переписок пока нет. Нажмите <b>+</b>, чтобы написать.</p>';
       body.querySelectorAll('.chat-row').forEach(function (b) { b.onclick = function () { if (swiped) { swiped = false; return; } chatId = +b.dataset.id; view = 'chat'; data.messages = []; delete knownMsgs[chatId]; load(); }; });

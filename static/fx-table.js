@@ -146,7 +146,7 @@
   var KIND = {enemy: 'враг', npc: 'НПС', pc: 'персонаж'};
   function gmRow(r) {
     return '<label class="nxc-gm-row ' + side(r.kind) + '" data-id="' + esc(r.id) + '">' + face(r, 'nxc-av') + '<span><b>' + esc(r.name) + '</b><small>' + KIND[side(r.kind)] +
-      (r.bonus ? ' · к20 ' + esc(r.bonus) : '') + '</small></span><input type="text" inputmode="numeric" autocomplete="off" aria-label="Инициатива: ' + esc(r.name) + '"></label>';
+      (r.bonus ? ', к20 ' + esc(r.bonus) : '') + '</small></span><input type="text" inputmode="numeric" autocomplete="off" aria-label="Инициатива: ' + esc(r.name) + '"></label>';
   }
 
   N['combat-hold'] = {hold: true, sound: 'combat', soundAt: function (d) { return beat(d).late || 0; }, build: function (d) {
@@ -353,7 +353,7 @@
     if (d.damage) rows.push(['damage', 'Урона нанесено', +d.damage, '']);
     else if (d.kills) rows.push(['damage', 'Врагов повержено', +d.kills, '']);
     if (d.healed) rows.push(['heal', 'Вылечено', +d.healed, '']);
-    if (best.who) rows.push(best.n ? ['best', 'Лучший удар', +best.n, best.who + (best.crit ? ' · крит' : '')] : ['best', best.crit ? 'Лучший удар — крит' : 'Лучший удар', '', best.who]);
+    if (best.who) rows.push(best.n ? ['best', 'Лучший удар', +best.n, best.who + (best.crit ? ' (крит)' : '')] : ['best', best.crit ? 'Лучший удар — крит' : 'Лучший удар', '', best.who]);
     if (d.standing != null && d.total) rows.push(['stand', 'Устояли', +d.standing, 'из ' + d.total]);
     var plates = rows.map(function (r, i) {
       return '<div class="nxe-plate" style="--i:' + i + '"><span class="nxe-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + EIC[r[0]] + '</svg></span>' +
@@ -586,7 +586,7 @@
     function label(p, text, cls) {        // подпись под точкой, у нижнего края — над ней; к боковым краям не липнет
       return text ? '<span class="nxt-lbl ' + cls + '" style="left:' + Math.max(15, Math.min(85, p[0] / MW * 100)).toFixed(1) + '%;top:' + ((p[1] > MH * .8 ? p[1] - 34 : p[1] + 9) / MH * 100).toFixed(1) + '%">' + esc(text) + '</span>' : '';
     }
-    var A = m.a, B = m.b, way = [days ? days + ' ' + plural(days, 'день', 'дня', 'дней') + ' пути' : '', from && from !== to ? 'из места «' + from + '»' : ''].filter(Boolean).join(' · ');
+    var A = m.a, B = m.b, way = [days ? days + ' ' + plural(days, 'день', 'дня', 'дней') + ' пути' : '', from && from !== to ? 'из места «' + from + '»' : ''].filter(Boolean).join(', ');
     return {cls: 'fxs-nx-travel', html: '<div class="fxs-center nxt-col"><div class="nxt-kicker">Отряд в пути</div><div class="nxt-map' + (d.src ? ' real' : '') + '"><svg viewBox="0 0 400 260" aria-hidden="true">' + m.art +
       '<mask id="' + id + '" maskUnits="userSpaceOnUse" x="0" y="0" width="400" height="260"><path class="nxt-reveal" pathLength="100" d="' + m.path + '"/></mask>' +
       '<g mask="url(#' + id + ')"><path class="nxt-dash under" d="' + m.path + '"/><path class="nxt-dash" d="' + m.path + '"/></g>' +

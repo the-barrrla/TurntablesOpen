@@ -21,13 +21,13 @@
     {% for st in ui_styles %}{% set T = st.themes[0] %}
     <button type="button" class="style-card" data-ui="style" data-value="{{ st.id }}" aria-pressed="{{ 'true' if ui.style == st.id else 'false' }}">
       <span class="swatch" style="background: {{ T.c[0] }}"><i class="sw-panel" style="background: {{ T.c[1] }}"></i><i class="sw-text" style="background: {{ T.c[3] }}"></i><i class="sw-accent" style="background: {{ T.c[2] }}"></i></span>
-      <span class="sc-txt"><b>{{ st.name }}</b><span class="muted small">{{ st.themes|length }} {{ 'тема' if st.themes|length == 1 else ('темы' if st.themes|length < 5 else 'тем') }} · {{ st.fonts[0][1].split(' + ')[0] }}</span></span>
+      <span class="sc-txt"><b>{{ st.name }}</b><span class="muted small">{{ st.themes|length }} {{ 'тема' if st.themes|length == 1 else ('темы' if st.themes|length < 5 else 'тем') }}, {{ st.fonts[0][1].split(' + ')[0] }}</span></span>
     </button>
     {% endfor %}
   </div>
   </div>
   <aside class="ap-show" aria-labelledby="ap-show-t">
-    <p class="ap-show-t" id="ap-show-t">Так выглядит «{{ ui.style_meta.name }}»<span class="muted"> · {{ 'своя тема' if ui.theme == 'custom' else ui.theme_meta.name }}</span></p>
+    <p class="ap-show-t" id="ap-show-t">Так выглядит «{{ ui.style_meta.name }}»<span class="muted"> ({{ 'своя тема' if ui.theme == 'custom' else ui.theme_meta.name }})</span></p>
     {# образцы — настоящие окна, карточки и поля сайта в выбранном стиле; inert: на них нельзя нажать, данные никуда не уходят #}
     <div class="modal ap-show-modal" inert>
       <h2>{{ icon('u-break') }} Перерыв</h2>
@@ -229,7 +229,7 @@
     {% for k, name, hint in HP_KINDS %}
     <button type="button" class="hv-tile" data-ui="hpbar" data-value="{{ k }}" aria-pressed="{{ 'true' if ui.hpbar == k else 'false' }}">
       <span class="hv-prev" aria-hidden="true"><span class="trk-hp hpv-{{ k }}" data-hp="ok" style="--p: 61; --t: 18"><span class="hp-big"><b>17</b> <span class="muted">/ 28</span></span>{{ hp_meter(k, 61, ghost=(82, 61)) }}</span></span>
-      <span class="hv-name">{{ name }}{% if loop.first %} · по умолчанию{% endif %}<small>{{ hint }}</small></span>
+      <span class="hv-name">{{ name }}{% if loop.first %} (по умолчанию){% endif %}<small>{{ hint }}</small></span>
     </button>
     {% endfor %}
   </div>
@@ -238,7 +238,7 @@
     {% for k, name, hint in INSP_KINDS %}
     <button type="button" class="hv-tile" data-ui="insp" data-value="{{ k }}" aria-pressed="{{ 'true' if ui.insp == k else 'false' }}">
       <span class="hv-prev hv-insp" aria-hidden="true">{% for on in (false, true) %}<span><span class="inspo-star insp-{{ k }}{{ ' insp-art' if k != 'star' }}{{ ' on' if on }}">{{ insp_art(k, on) }}</span>{{ 'есть' if on else 'нет' }}</span>{% endfor %}</span>
-      <span class="hv-name">{{ name }}{% if loop.first %} · по умолчанию{% endif %}<small>{{ hint }}</small></span>
+      <span class="hv-name">{{ name }}{% if loop.first %} (по умолчанию){% endif %}<small>{{ hint }}</small></span>
     </button>
     {% endfor %}
   </div>
@@ -248,7 +248,7 @@
     {% for k, name, hint in kinds %}
     <button type="button" class="hv-tile" data-ui="{{ key }}" data-value="{{ k }}" aria-pressed="{{ 'true' if ui[key] == k else 'false' }}">
       <span class="hv-prev hv-{{ key }}" aria-hidden="true">{{ caller(k) }}</span>
-      <span class="hv-name">{{ name }}{% if loop.first %} · по умолчанию{% endif %}<small>{{ hint }}</small></span>
+      <span class="hv-name">{{ name }}{% if loop.first %} (по умолчанию){% endif %}<small>{{ hint }}</small></span>
     </button>
     {% endfor %}
   </div>

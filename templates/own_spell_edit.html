@@ -1,0 +1,229 @@
+{# Своё заклинание: карточка, числа, особые правила (own_spell_rules.py), вид,
+   кому доступно, готово или черновик. offer — то же окно у игрока: предложение Мастеру; ask — Мастеру: это предложил игрок. #}
+{% extends "base.html" %}
+{% block title %}{{ 'Предложить заклинание' if offer and not row else 'Изменить заклинание' if row else 'Своё заклинание' }}{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('own-spells.css') }}">{% endblock %}
+{% macro rule_box(i, r) %}{% set k = r.k %}{% set p = 'rules-' ~ i ~ '-' %}
+<div class="own-rule" data-rule="{{ k }}">
+  <input type="hidden" name="{{ p }}k" value="{{ k }}">
+  <div class="own-rule-head"><b>{{ rule_names[k] }}</b>
+    <button type="button" class="linkbtn danger own-rule-x" aria-label="Убрать правило «{{ rule_names[k] }}»">× убрать</button></div>
+  <div class="row">
+  {% if k == 'ac' %}
+    <label class="small-f">К КД <input type="number" name="{{ p }}n" min="-10" max="10" value="{{ r.n if r.n is defined else 2 }}" inputmode="numeric"></label>
+  {% elif k == 'die' %}
+    <label class="small-f">Знак <select name="{{ p }}sign"><option value="+">+ прибавить</option><option value="-" {{ 'selected' if r.neg }}>− отнять</option></select></label>
+    <label class="small-f">Кость <select name="{{ p }}die">{% for d in rule_dice %}<option {{ 'selected' if r.die == d }}>{{ d }}</option>{% endfor %}</select></label>
+    <label class="grow">К чему <select name="{{ p }}scope">{% for s, t in rule_scopes.items() %}<option value="{{ s }}" {{ 'selected' if r.scope == s }}>{{ t }}</option>{% endfor %}</select></label>
+  {% elif k == 'defense' %}
+    <label>Защита <select name="{{ p }}mode"><option value="res">сопротивление</option><option value="imm" {{ 'selected' if r.imm }}>иммунитет</option></select></label>
+    <label class="grow">Вид урона <select name="{{ p }}dt">{% for d, t in dtypes.items() %}<option value="{{ d }}" {{ 'selected' if r.dt == d }}>{{ t }}</option>{% endfor %}</select></label>
+  {% elif k in ('condimm', 'condcure', 'pool') %}
+    <label class="grow">Состояние <select name="{{ p }}cond">{% for c in conditions %}<option value="{{ c.id }}" {{ 'selected' if (r.cond or ('unconscious' if k == 'pool' else '')) == c.id }}>{{ c.name }}</option>{% endfor %}</select></label>
+  {% elif k == 'threshold' %}
+    <label class="small-f">Хитов или меньше <input type="number" name="{{ p }}n" min="1" max="5000" value="{{ r.n or 100 }}" inputmode="numeric"></label>
+    <label class="grow">Тогда <select name="{{ p }}then"><option value="kill">смерть</option>{% for c in conditions %}<option value="{{ c.id }}" {{ 'selected' if r.then == c.id }}>{{ c.name }}</option>{% endfor %}</select></label>
+  {% elif k == 'drain' %}
+    <label class="grow">Лечится на <select name="{{ p }}part"><option value="half">половину урона</option><option value="full" {{ 'selected' if r.part == 'full' }}>весь урон</option></select></label>
+  {% elif k == 'turn' %}
+    <label>Что <select name="{{ p }}mode"><option value="temp">временные хиты</option><option value="heal" {{ 'selected' if r.mode == 'heal' }}>+хиты</option></select></label>
+    <label class="small-f">Сколько <input type="number" name="{{ p }}n" min="1" max="100" value="{{ r.n or 5 }}" inputmode="numeric"></label>
+  {% elif k == 'maxhp' %}
+    <label class="small-f">К максимуму <input type="number" name="{{ p }}n" min="-100" max="100" value="{{ r.n if r.n is defined else 5 }}" inputmode="numeric"></label>
+    <label class="small-f">За круг выше <input type="number" name="{{ p }}up" min="0" max="50" value="{{ r.up or 0 }}" inputmode="numeric"></label>
+  {% endif %}
+    <label class="grow">Только на <select name="{{ p }}only"><option value="">всех</option>{% for t, n in rule_types.items() %}<option value="{{ t }}" {{ 'selected' if r.only == t }}>{{ n }}</option>{% endfor %}</select></label>
+  </div>
+  <p class="muted small own-rule-help">{{ rule_help[k] }}</p>
+</div>
+{% endmacro %}
+{% block content %}
+{% set n = v.nums %}
+{% set closed = offer and not offer.open %}
+
+{% if ask %}
+<div class="own-ask card" role="note">
+  <p class="own-state">Предложил <b>{{ ask.by }}</b>{% if ask.hero %} для героя <b>{{ ask.hero }}</b>{% endif %}
+    {% if ask.state == 'returned' %} · <span class="badge">возвращено на доработку</span>{% endif %}</p>
+  <p class="muted small">Поправьте что нужно и сохраните с «Готово» — заклинание принято, игрок получит уведомление{% if ask.hero %}, а при «Только выдать» оно сразу будет у героя{% endif %}.</p>
+  {% if ask.note %}<p class="small">Ваше замечание: «{{ ask.note }}»</p>{% endif %}
+  <form method="post" action="{{ url_for('own_spell_offer_decide', oid=row.id) }}" class="own-ask-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="grow">Замечание игроку <input name="note" maxlength="300" placeholder="Урон великоват для 2 круга"></label>
+    <button class="btn btn-small btn-ghost" name="act" value="return">Вернуть на доработку</button>
+    <button class="btn btn-small btn-ghost danger" name="act" value="reject">Отклонить</button>
+  </form>
+</div>
+{% endif %}
+
+<form method="post" class="charwin own-spell-form" data-unsaved
+      action="{{ (url_for('own_spell_offer', oid=row.id) if row else url_for('own_spell_offer')) if offer else (url_for('own_spell_edit', oid=row.id) if row else url_for('own_spell_edit')) }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="base" value="{{ v.base }}">
+  <h1>{{ '✎ ' ~ v.name if row else ('+ Предложить заклинание' if offer else '+ Своё заклинание') }}</h1>
+  {% if offer %}
+    {% if offer.state == 'returned' %}<p class="flash own-offer-note" role="status">Мастер вернул на доработку{% if offer.note %}: «{{ offer.note }}»{% endif %}. Поправьте и отправьте снова.</p>
+    {% elif offer.state == 'rejected' %}<p class="flash flash-error own-offer-note" role="status">Мастер отклонил это заклинание{% if offer.note %}: «{{ offer.note }}»{% endif %}.</p>
+    {% elif offer.state == 'pending' %}<p class="muted small">Ждёт решения Мастера. Пока он не решил, заклинание можно поправить.</p>
+    {% else %}<p class="muted small">Соберите заклинание как справочное. Мастер посмотрит, может поправить и решит: принять, вернуть на доработку или отклонить.</p>{% endif %}
+  {% endif %}
+  {% if base_sp and not row %}<p class="muted small">Копия заклинания «{{ base_sp.name }}»: поменяйте что нужно, оригинал останется в справочнике.</p>{% endif %}
+  {% if errors %}<ul class="flash flash-error own-errors" role="alert">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+  <fieldset class="own-fs" {{ 'disabled' if closed }}>
+
+  <h2 class="card-title">Карточка</h2>
+  <label>Название <input name="name" value="{{ v.name }}" maxlength="80" required {{ 'autofocus' if not row }}></label>
+  <div class="row">
+    <label class="small-f">Круг <select name="level" id="os-level">
+      {% for i in range(10) %}<option value="{{ i }}" {{ 'selected' if v.level == i }}>{{ 'Заговор' if i == 0 else i ~ ' круг' }}</option>{% endfor %}</select></label>
+    <label class="grow">Школа <select name="school">{% for s in schools %}<option {{ 'selected' if s == v.school }}>{{ s }}</option>{% endfor %}</select></label>
+    <label class="check small"><input type="checkbox" name="concentration" value="1" {{ 'checked' if v.concentration }}> концентрация</label>
+    <label class="check small"><input type="checkbox" name="ritual" value="1" {{ 'checked' if v.ritual }}> ритуал</label>
+  </div>
+  <div class="row">
+    <label class="grow">Время накладывания <input name="time" value="{{ v.time }}" maxlength="120" list="os-time"></label>
+    <label class="grow">Дистанция <input name="range" value="{{ v.range }}" maxlength="80" list="os-range" placeholder="60 фт."></label>
+    <label class="grow">Длительность <input name="duration" value="{{ v.duration }}" maxlength="80" list="os-duration"></label>
+  </div>
+  <datalist id="os-time">{% for t in hints.time %}<option value="{{ t }}">{% endfor %}</datalist>
+  <datalist id="os-range">{% for t in hints.range %}<option value="{{ t }}">{% endfor %}</datalist>
+  <datalist id="os-duration">{% for t in hints.duration %}<option value="{{ t }}">{% endfor %}</datalist>
+  <div class="row">
+    <span class="own-lbl">Компоненты</span>
+    <label class="check small"><input type="checkbox" name="v" value="1" {{ 'checked' if v.v }}> вербальный</label>
+    <label class="check small"><input type="checkbox" name="s" value="1" {{ 'checked' if v.s }}> соматический</label>
+    <label class="check small"><input type="checkbox" name="m" value="1" {{ 'checked' if v.m }}> материальный</label>
+    <label class="grow">Материал <input name="material" value="{{ v.material }}" maxlength="300" placeholder="щепотка инея"></label>
+  </div>
+  <label>Коротко, одной строкой <input name="summary" value="{{ v.summary }}" maxlength="200" placeholder="Ледяной взрыв поражает область и замедляет врагов."></label>
+  <label>Описание <textarea name="desc" rows="6" required maxlength="6000">{{ v.desc }}</textarea></label>
+  <label>На больших уровнях <textarea name="higher" rows="2" maxlength="2000">{{ v.higher }}</textarea></label>
+
+  <h2 class="card-title">Числа</h2>
+  <p class="muted small">Их подставит окно «Действие»: кости с учётом ячейки, вид урона, спасбросок, область и состояние.</p>
+  <div class="row">
+    <label>Атака <select name="atk"><option value="">нет</option>
+      <option value="ranged" {{ 'selected' if n.atk == 'ranged' }}>дальнобойная</option><option value="melee" {{ 'selected' if n.atk == 'melee' }}>рукопашная</option></select></label>
+    <label>Спасбросок <select name="save"><option value="">нет</option>
+      {% for k, t in [('str', 'Сила'), ('dex', 'Ловкость'), ('con', 'Телосложение'), ('int', 'Интеллект'), ('wis', 'Мудрость'), ('cha', 'Харизма')] %}<option value="{{ k }}" {{ 'selected' if n.save == k }}>{{ t }}</option>{% endfor %}</select></label>
+    <label class="check small"><input type="checkbox" name="half" value="1" {{ 'checked' if n.half }}> половина при успехе</label>
+  </div>
+  <div class="row">
+    <label class="small-f">Урон <input name="dmg" value="{{ n.dmg }}" placeholder="8к6" id="os-dmg"></label>
+    <label>Вид урона <select name="dt"><option value="">—</option>{% for k, t in dtypes.items() %}<option value="{{ k }}" {{ 'selected' if n.dt == k }}>{{ t }}</option>{% endfor %}</select></label>
+    <label class="small-f">Лечение <input name="heal" value="{{ n.heal }}" placeholder="1к8+мод"></label>
+    <label class="small-f">За круг выше <input name="up" value="{{ n.up }}" placeholder="1к6"></label>
+    <label class="check small" id="os-cantrip"><input type="checkbox" name="cantrip" value="1" {{ 'checked' if n.cantrip }}> заговор растёт на 5/11/17</label>
+  </div>
+  <div class="row">
+    <label class="small-f">И ещё урон <input name="dmg2" value="{{ v.part2.dmg }}" placeholder="4к6"></label>
+    <label>Второй вид <select name="dt2"><option value="">—</option>{% for k, t in dtypes.items() %}<option value="{{ k }}" {{ 'selected' if v.part2.dt == k }}>{{ t }}</option>{% endfor %}</select></label>
+    <span class="muted small own-dt2-note">как у «Небесного огня»: огонь и излучение</span>
+  </div>
+  <div class="own-guide" id="os-guide" aria-live="polite"></div>
+  <div class="row">
+    <label>Область <select name="shape"><option value="">нет</option>{% for k, t in shapes.items() %}<option value="{{ k }}" {{ 'selected' if n.shape == k }}>{{ t }}</option>{% endfor %}</select></label>
+    <label class="small-f">Футов <input name="ft" type="number" min="0" max="500" value="{{ n.ft or '' }}" inputmode="numeric"></label>
+    <label class="grow">Состояние при провале <select name="cond"><option value="">нет</option>{% for c in conditions %}<option value="{{ c.id }}" {{ 'selected' if n.cond == c.id }}>{{ c.name }}</option>{% endfor %}</select></label>
+  </div>
+
+  <h2 class="card-title">Особые правила</h2>
+  <p class="muted small">Что сайт сделает сам в окне «Действие» — сверх урона и лечения. Срок — по длительности заклинания.</p>
+  <div class="own-rules" id="os-rules" data-next="{{ v.rules|length }}" data-max="{{ max_rules }}">
+    {% for r in v.rules %}{{ rule_box(loop.index0, r) }}{% endfor %}
+  </div>
+  <label class="own-rule-add" id="os-rule-add-wrap">Добавить правило <select id="os-rule-add">
+    <option value="">+ выбрать…</option>
+    {% for k, name, help in rule_kinds %}<option value="{{ k }}">{{ name }}</option>{% endfor %}</select></label>
+  {% for k, name, help in rule_kinds %}<template id="os-rule-tpl-{{ k }}">{{ rule_box('__i__', {'k': k}) }}</template>{% endfor %}
+
+  <h2 class="card-title">Вид</h2>
+  <p class="muted small">Как заклинание выглядит в бою, когда бьёт по карточке. Без своей фигуры играет ролик вида урона.</p>
+  <div class="row own-look">
+    <label class="grow">Фигура <select name="look_m" id="os-look-m">
+      <option value="">По виду урона</option>
+      {% for m, name, ex in motifs %}<option value="{{ m }}" {{ 'selected' if v.look.m == m }}>{{ name }}{% if ex %} — как «{{ ex }}»{% endif %}</option>{% endfor %}</select></label>
+    <label class="check small"><input type="checkbox" name="look_own" value="1" id="os-look-own" {{ 'checked' if v.look.color }}> свой цвет</label>
+    <input type="color" name="look_color" id="os-look-color" value="{{ v.look.color or '#7fb8ff' }}" aria-label="Цвет ролика">
+    <button type="button" class="btn btn-small btn-ghost" id="os-look-play">▶ Показать</button>
+  </div>
+  <div class="own-fx-stage" id="os-look-stage" aria-hidden="true"><b>Цель</b><span class="muted small">так ролик сыграет на карточке</span></div>
+
+  <h2 class="card-title">Кому доступно</h2>
+  <div class="seg radio-seg own-access">
+    <label><input type="radio" name="access" value="classes" {{ 'checked' if v.access != 'gift' }}><span>По классам</span></label>
+    <label><input type="radio" name="access" value="gift" {{ 'checked' if v.access == 'gift' }}><span>Только выдать</span></label>
+  </div>
+  <div class="chips own-classes" id="os-classes">
+    {% for c in casters %}<label class="chip"><input type="checkbox" name="classes" value="{{ c.id }}" {{ 'checked' if c.id in v.classes }}>{{ c.name }}</label>{% endfor %}
+  </div>
+  <p class="muted small" id="os-classes-note">Отмеченные классы увидят заклинание при создании героя, повышении уровня и подготовке.</p>
+  <p class="muted small" id="os-gift-note" hidden>{% if offer %}В списках классов его нет: Мастер вручит его герою, если примет.{% else %}В списках классов его нет. Вручите его герою на странице заклинания — в листе оно будет с пометкой «дар Мастера» и не займёт места известных или подготовленных.{% endif %}</p>
+  {% if offer %}
+  <label class="own-for">Для героя <select name="for"><option value="0">для любого</option>
+    {% for h in offer.heroes %}<option value="{{ h.id }}" {{ 'selected' if offer.for == h.id }}>{{ h.name }}</option>{% endfor %}</select></label>
+  {% elif not row or row.status != 'archived' %}
+  <h2 class="card-title">Готово?</h2>
+  <div class="seg radio-seg">
+    <label><input type="radio" name="status" value="ready" {{ 'checked' if not row or row.status == 'ready' or ask }}><span>Готово — видят игроки</span></label>
+    <label><input type="radio" name="status" value="draft" {{ 'checked' if row and row.status == 'draft' and not ask }}><span>Черновик — только вам</span></label>
+  </div>
+  {% else %}<p class="muted small">Заклинание в архиве: правка сохранится, а вернуть его можно на странице заклинания.</p>{% endif %}
+  </fieldset>
+
+  <div class="charwin-actions">
+    {% if not closed %}<button class="btn">{{ 'Отправить Мастеру' if offer else ('Принять' if ask else 'Сохранить') }}</button>{% endif %}
+    <a class="btn btn-ghost" href="{{ url_for('own_spell_offers') if offer else url_for('spell_view', sid='own-' ~ row.id) if row else url_for('own_spells_list') }}">{{ 'К предложениям' if closed else 'Отмена' }}</a>
+  </div>
+</form>
+<script>
+(function () {
+  var GUIDE = {{ guide|tojson }}, SIM = {{ similar|tojson }}, f = document.querySelector('.own-spell-form');
+  var lvl = document.getElementById('os-level'), box = document.getElementById('os-guide'), cant = document.getElementById('os-cantrip');
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); }
+  function guide() {
+    var l = +lvl.value, g = GUIDE[l], sim = SIM[l] || [];
+    box.innerHTML = '<p class="small"><b>Ориентир Руководства Мастера, ' + (l ? l + ' круг' : 'заговор') + ':</b> одна цель — около ' + g[0] +
+      ', несколько целей — около ' + g[1] + '. Если у заклинания есть ещё и эффект, урон обычно ниже.</p>' +
+      (sim.length ? '<ul class="small muted">' + sim.map(function (s) { return '<li><b>' + esc(s.name) + '</b> — ' + esc(s.line) + '</li>'; }).join('') + '</ul>' : '');
+    cant.hidden = l !== 0;
+  }
+  function access() {
+    var gift = f.querySelector('input[name=access]:checked').value === 'gift';
+    document.getElementById('os-classes').hidden = gift;
+    document.getElementById('os-classes-note').hidden = gift;
+    document.getElementById('os-gift-note').hidden = !gift;
+  }
+  var stage = document.getElementById('os-look-stage'), own = document.getElementById('os-look-own'), color = document.getElementById('os-look-color');
+  document.getElementById('os-look-play').addEventListener('click', function () {
+    var D = window.FX && FX.DMG, m = f.elements.look_m.value, dt = f.elements.dt.value || 'force';
+    if (!D || !FX.card) return;
+    var hit = {k: 'm', s: '', t: [dt]};
+    if (m && D.addSpell && D.addSpell('own-preview', {m: m, t: dt, color: own.checked ? color.value : ''})) hit = {k: 's', s: 'own-preview', t: [dt]};
+    FX.card(stage, 'damage', {amount: 12, hit: hit});
+  });
+  color.addEventListener('input', function () { own.checked = true; });
+  // особые правила: «Добавить правило» — строка из шаблона, «× убрать»; номера полей только растут (rules-<n>-…)
+  var rules = document.getElementById('os-rules'), add = document.getElementById('os-rule-add'), wrap = document.getElementById('os-rule-add-wrap');
+  var next = +rules.dataset.next, max = +rules.dataset.max;
+  function count() { wrap.hidden = rules.querySelectorAll('.own-rule').length >= max; }
+  add.addEventListener('change', function () {
+    var tpl = document.getElementById('os-rule-tpl-' + add.value);
+    if (!tpl) return;
+    rules.insertAdjacentHTML('beforeend', tpl.innerHTML.replace(/__i__/g, String(next++)));
+    add.value = ''; add.dispatchEvent(new Event('input'));
+    count();
+    var el = rules.lastElementChild.querySelector('.ps-btn, input:not([type=hidden]), select');
+    if (el) setTimeout(function () { (rules.lastElementChild.querySelector('.ps-btn') || el).focus(); }, 0);
+  });
+  rules.addEventListener('click', function (e) {
+    var x = e.target.closest('.own-rule-x');
+    if (!x) return;
+    x.closest('.own-rule').remove(); count(); add.focus();
+  });
+  lvl.addEventListener('change', guide);
+  f.querySelectorAll('input[name=access]').forEach(function (r) { r.addEventListener('change', access); });
+  guide(); access(); count();
+})();
+</script>
+{% endblock %}

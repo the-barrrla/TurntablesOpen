@@ -22,7 +22,7 @@
         <label class="mq-count"><span>Сколько</span>
           <span class="stepper"><button type="button" data-mq-step="-1" aria-label="Меньше">−</button><input type="number" min="1" max="20" value="1" inputmode="numeric" aria-label="Сколько врагов" data-mq-n><button type="button" data-mq-step="1" aria-label="Больше">+</button></span></label>
         <a class="btn mq-go" data-mq-go href="{{ fight.party }}?{{ 'add_enemies' if fight.combat else 'enemies' }}={{ first|urlencode }}#combat">{{ icon('u-combat') }} {{ 'Добавить в бой' if fight.combat else 'Начать бой с ним' }}</a>
-        <p class="muted small mq-where">{{ fight.name }} · {{ 'бой идёт, откроется окно «+ Враги»' if fight.combat else 'откроется окно начала боя, враг уже в очереди' }}</p>
+        <p class="muted small mq-where">{{ fight.name }}: {{ 'бой идёт, откроется окно «+ Враги»' if fight.combat else 'откроется окно начала боя, враг уже в очереди' }}</p>
       </div>
       {% endif %}
     </section>

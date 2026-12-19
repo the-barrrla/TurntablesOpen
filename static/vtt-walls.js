@@ -164,13 +164,13 @@ window.VTTWalls = function (api) {
     var h = seg([['line', 'Ломаная'], ['room', 'Комната'], ['corr', 'Коридор'], ['door', 'Дверь здесь'], ['pick', 'Правка']], mode, 'data-wm');
     if (mode === 'line' || mode === 'room' || mode === 'corr') h += kindSelect('data-wkind', kind, ['wall', 'window', 'grate', 'invisible', 'curtain', 'low', 'door', 'secret']);
     if (mode === 'corr') h += seg([[1, '5 фт.'], [2, '10 фт.']], corr, 'data-wcorr');
-    if (mode === 'line') h += pts ? '<button type="button" class="btn btn-small" data-w="done">Готово · ' + pts.length + '</button>' + (pts.length >= 3 ? '<button type="button" class="btn btn-small btn-ghost" data-w="close">Замкнуть</button>' : '') +
+    if (mode === 'line') h += pts ? '<button type="button" class="btn btn-small" data-w="done">Готово (' + pts.length + ')</button>' + (pts.length >= 3 ? '<button type="button" class="btn btn-small btn-ghost" data-w="close">Замкнуть</button>' : '') +
       '<button type="button" class="btn btn-small btn-ghost" data-w="back">Точка назад</button><button type="button" class="btn btn-small btn-ghost" data-w="cancel">Отмена</button>' : note('Касание ставит точку, двойное касание заканчивает');
     if (mode === 'room') h += note('Проведите по диагонали, и встанут четыре стены');
     if (mode === 'corr') h += note('Проведите вдоль коридора, и встанут две стены');
     if (mode === 'door') h += seg([['door', 'Дверь'], ['secret', 'Тайная'], ['window', 'Окно']], doorKind, 'data-wdoor') + note('Коснитесь стены, чтобы сделать проём в клетку');
     if (mode === 'pick') { var w = sel != null ? byId(sel) : null; h += w ? card(w) : note(walls().length ? 'Коснитесь стены или двери' : 'Стен пока нет'); }
-    if (mode !== 'pick' || !byId(sel)) h += '<button type="button" class="btn btn-small btn-ghost" data-w="rooms">Из комнат тумана</button>' + (walls().length ? '<button type="button" class="btn btn-small btn-ghost" data-w="clear">Убрать все · ' + walls().length + '</button>' : '');
+    if (mode !== 'pick' || !byId(sel)) h += '<button type="button" class="btn btn-small btn-ghost" data-w="rooms">Из комнат тумана</button>' + (walls().length ? '<button type="button" class="btn btn-small btn-ghost" data-w="clear">Убрать все (' + walls().length + ')</button>' : '');
     return h;
   };
   api.toolBlocksPan = function (tool) { return tool === 'walls' ? (mode === 'room' || mode === 'corr') : (prevPan ? prevPan(tool) : false); };

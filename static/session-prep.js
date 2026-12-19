@@ -36,7 +36,7 @@
       if (m.artist || m.title) info.push([m.artist, m.title].filter(Boolean).join(' — '));
       return '<li class="pf pf-' + f.kind + '" data-id="' + f.id + '"><div class="pf-thumb">' + thumb(f) + '</div>' +
         '<input class="pf-name" value="' + esc(f.name) + '" aria-label="Название файла" maxlength="120">' +
-        '<span class="muted small">' + esc(info.join(' · ')) + '</span>' +
+        '<span class="muted small">' + esc(info.join(', ')) + '</span>' +
         (f.kind !== 'image' ? '<audio class="pf-play" src="' + esc(f.url) + '" preload="none" controls></audio>' : '') +
         '<button type="button" class="btn btn-small btn-ghost pf-del" aria-label="Удалить файл">✕</button></li>';
     }).join('') : '<li class="muted small">Файлов пока нет.</li>';
@@ -248,7 +248,7 @@
       } else {
         var used = frames.filter(function (fr) { return byId(fr.file) || (fr.text || '').trim(); });
         dur = used.reduce(function (a, fr) { return a + (+fr.dur || 6); }, 0);
-        label = used.length ? used.length + ' кадр. · ' + fmt(dur) : 'нет кадров, блок пропустится';
+        label = used.length ? used.length + ' кадр., ' + fmt(dur) : 'нет кадров, блок пропустится';
       }
       li.classList.toggle('off', !on);
       li.querySelector('[data-sum]').textContent = label;

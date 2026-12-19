@@ -4,7 +4,7 @@
 {% if not tv %}<a class="ref-back" href="{{ url_for('ref_section', sec=sec) }}" data-ref-back>← {{ meta.title }}</a>{% endif %}
 
 {% if sec == 'spells' %}{% set sp = rec.sp %}
-  <p class="ref-kicker">{{ sp|spell_book }} · {{ 'Заговор' if sp.level == 0 else sp.level ~ ' круг' }} · {{ sp.school }}{% if sp.ritual %} · ритуал{% endif %}{% if sp.concentration %} · концентрация{% endif %}</p>
+  <p class="ref-kicker">{{ sp|spell_book }}, {{ 'заговор' if sp.level == 0 else sp.level ~ ' круг' }}, {{ sp.school|lower }}{% if sp.ritual or sp.concentration %}; {{ ['ритуал' if sp.ritual, 'концентрация' if sp.concentration]|select|join(', ') }}{% endif %}</p>
   <h2 class="ref-title">{{ sp.name }}{% if sp.en %} <span class="ref-en">{{ sp.en }}</span>{% endif %}</h2>
   {% if rec.banned %}<p class="ref-note ref-note-warn">{{ icon('u-blocked') }} Мастер выключил это заклинание в кампании.</p>{% endif %}
   {% if sp.summary %}<p class="ref-lead">{{ sp.summary }}</p>{% endif %}
@@ -18,7 +18,7 @@
   {% if rec.checked or is_admin %}{% set ln = spell_nums_line(rec.nums, sp.level) %}{% if ln %}<p class="spell-nums-line ref-nums">{{ icon('u-dice') }} {{ ln }}</p>{% endif %}{% endif %}
   <div class="en-desc pre ref-text" data-gloss>{{ sp.desc|spell_desc }}</div>
   {% if sp.higher %}<h3 class="ref-h">На больших уровнях</h3><div class="en-desc pre ref-text" data-gloss>{{ sp.higher|spell_desc }}</div>{% endif %}
-  {% if not tv %}<p class="ref-actions"><a class="btn btn-small btn-ghost" href="{{ url_for('spell_view', sid=sp.id) }}">Отдельной страницей{{ ' · числа' if is_admin }}</a></p>{% endif %}
+  {% if not tv %}<p class="ref-actions"><a class="btn btn-small btn-ghost" href="{{ url_for('spell_view', sid=sp.id) }}">Отдельной страницей{{ ' (числа)' if is_admin }}</a></p>{% endif %}
 
 {% elif sec == 'classes' %}{% set c = rec.c %}
   <p class="ref-kicker">Кость хитов к{{ c.hit_die }} · {{ c.primary }}</p>
@@ -60,7 +60,7 @@
       <div class="rt ref-text" data-gloss>{{ f.html }}</div></details>{% endfor %}
   </details>
   {% endfor %}{% endif %}
-  {% if rec.spells_n and not tv %}<p class="ref-actions"><a class="btn btn-small btn-ghost" href="{{ url_for('ref_section', sec='spells', f='cls:' ~ c.id) }}">{{ icon('u-spell') }} Список заклинаний класса · {{ rec.spells_n }}</a></p>{% endif %}
+  {% if rec.spells_n and not tv %}<p class="ref-actions"><a class="btn btn-small btn-ghost" href="{{ url_for('ref_section', sec='spells', f='cls:' ~ c.id) }}">{{ icon('u-spell') }} Список заклинаний класса ({{ rec.spells_n }})</a></p>{% endif %}
 
 {% elif sec == 'races' %}{% set r = rec.r %}
   <p class="ref-kicker">{{ r.size }} · скорость {{ r.speed }} фт.{% if r.darkvision %} · тёмное зрение {{ r.darkvision }} фт.{% endif %}</p>
@@ -100,7 +100,7 @@
   {% if b.desc %}<details class="ref-sub"><summary><b>Описание</b></summary><div class="rt ref-text">{{ rec.html }}</div></details>{% endif %}
 
 {% elif sec == 'options' %}{% set it = rec.it %}
-  <p class="ref-kicker">{{ rec.set }} · {{ rec.src }}{% if rec.classes %} · {{ rec.classes|join(', ') }}{% endif %}</p>
+  <p class="ref-kicker">{{ rec.set }} ({{ rec.src }}{% if rec.classes %}; {{ rec.classes|join(', ') }}{% endif %})</p>
   <h2 class="ref-title">{{ it.name }}</h2>
   {% if rec.brief %}<p class="ref-lead">{{ rec.brief }}</p>{% endif %}
   <div class="rt ref-text" data-gloss>{{ rec.html }}</div>
@@ -128,7 +128,7 @@
   {% if e.desc %}<p class="ref-text" data-gloss>{{ e.desc }}</p>{% endif %}
 
 {% elif sec == 'gear' %}{% set e = rec.e %}
-  <p class="ref-kicker">{{ rec.cat }}{% if e.magic and e.kind != 'magic' %} · магический предмет{% endif %}{% if e.rarity %} · {{ e.rarity }}{% endif %}{% if rec.attune %} · {{ rec.attune }}{% endif %}</p>
+  <p class="ref-kicker">{{ rec.cat }}{% if e.magic and e.kind != 'magic' %}, магический предмет{% endif %}{% if e.rarity or rec.attune %} ({{ [e.rarity, rec.attune]|select|join(', ') }}){% endif %}</p>
   <h2 class="ref-title">{{ e.name }}{% if e.en %} <span class="ref-en">{{ e.en }}</span>{% endif %}</h2>
   <dl class="kv ref-kv">
     {% if e.effect %}<dt>Эффект</dt><dd>{{ e.effect }}</dd>{% endif %}
@@ -160,7 +160,7 @@
   <div class="rt ref-text ref-rules" data-gloss>{{ rec.html }}</div>
   {% if rec.traps %}<h3 class="ref-h">Готовые ловушки</h3>
   <div class="ref-cards">{% for t in rec.traps %}
-    <div class="ref-card"><p class="ref-card-h"><b>{{ t.name }}</b> <small class="muted">{{ t.kind }} · {{ t.level }}</small></p>
+    <div class="ref-card"><p class="ref-card-h"><b>{{ t.name }}</b> <small class="muted">{{ t.kind }}, {{ t.level }}</small></p>
       <dl class="ref-mini"><dt>Заметить</dt><dd>{{ t.find }}</dd>{% if t.save %}<dt>Спасбросок</dt><dd>{{ t.save }}</dd>{% endif %}<dt>Урон</dt><dd>{{ t.damage }}</dd></dl>
       <p class="small" data-gloss>{{ t.text }}</p></div>{% endfor %}</div>
   <h3 class="ref-h">Опасности</h3>
@@ -168,7 +168,7 @@
   {% endif %}
 
 {% elif sec == 'glossary' %}{% set t = rec.t %}
-  <p class="ref-kicker">Глоссарий · {{ rec.group }}</p>
+  <p class="ref-kicker">Глоссарий: {{ rec.group }}</p>
   <h2 class="ref-title">{{ t.term }}</h2>
   <p class="ref-lead">{{ t.text }}</p>
   {% if not tv %}<p class="ref-actions">

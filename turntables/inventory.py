@@ -512,4 +512,4 @@ def summary(item):
         out.append(d["extra_damage"])
     if d.get("effect"):
         out.append(d["effect"])
-    return " · ".join(x for x in out if x)
+    return ", ".join(x for x in out if x)

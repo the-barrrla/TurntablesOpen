@@ -264,7 +264,7 @@ def install(a):
         bspell, aspell = econ.get("bspell"), econ.get("aspell")
         calc = opts["ch"]["calc"] if opts.get("is_pc") else {}
         for w in opts.get("weapons") or []:
-            sub = f"{w['to_hit']} · {w['damage']}" + (f" {w['dtype']}" if w.get("dtype") else "")
+            sub = f"{w['to_hit']} | {w['damage']}" + (f" {w['dtype']}" if w.get("dtype") else "")
             groups["action"].append({"name": ("Атака " + chain_kw["chain"].replace("/", " из ") + ": " if in_chain else "Атака: ") + w["name"],
                                      "sub": sub, "ok": True, "why": "", "href": href(ty="attack", pick=f"src-weapon={w['id']}", **chain_kw)})
             groups["reaction"].append({"name": "Атака по возможности: " + w["name"], "sub": sub, "ok": True, "why": "",
@@ -308,7 +308,7 @@ def install(a):
             slot = "bonus" if (potion and rules["potion_bonus"]) else (it["data"].get("action") if it["data"].get("action") in ("action", "bonus", "reaction") else "action")
             if it["data"].get("action") == "free":
                 continue
-            groups[slot].append({"name": it["name"], "sub": f"×{it['qty']}" + (" · хоумрул BG3: выпить бонусным действием" if potion and rules["potion_bonus"] else ""),
+            groups[slot].append({"name": it["name"], "sub": f"×{it['qty']}" + (" (хоумрул BG3: выпить бонусным действием)" if potion and rules["potion_bonus"] else ""),
                                  "ok": True, "why": "", "href": href(ty="item", pick=f"src-item={it['id']}", econ=slot)})
             if potion and rules["potion_bonus"]:
                 groups["action"].append({"name": "Напоить союзника: " + it["name"], "sub": "действием", "ok": True, "why": "",
@@ -393,7 +393,7 @@ def install(a):
             out.append({"name": "Боевые искусства: безоружный удар", "sub": "бонусным действием", "ok": ok, "why": why,
                         "href": url_for("action", cid=opts["ch"]["campaign_id"], actor=f"pc:{opts['ch']['id']}", ty="attack", pick="src-melee=punch", econ="bonus")})
             if lvl >= 2:
-                out.append({"name": "Шквал ударов", "sub": "1 ци · два безоружных удара", "ok": ok, "why": why,
+                out.append({"name": "Шквал ударов", "sub": "1 ци: два безоружных удара", "ok": ok, "why": why,
                             "href": url_for("action", cid=opts["ch"]["campaign_id"], actor=f"pc:{opts['ch']['id']}", ty="attack", pick="src-melee=flurry", econ="bonus")})
         for fid, name, sub_text in (("polearm_master", "Мастер древкового оружия: удар древком", "к4 дробящего, после атаки глефой, алебардой, боевым посохом или копьём"),
                                     ("crossbow_expert", "Арбалетчик: выстрел из ручного арбалета", "после атаки одноручным оружием"),

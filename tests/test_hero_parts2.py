@@ -49,7 +49,7 @@ ok('class="cond-seals"' in trk and trk.count('class="cv-seal') == 3 and 'style="
    "состояния — сургучные печати своего цвета")
 ok("последний раунд" in trk and "3 р." in trk and "пока не снимут" in trk, "под печатью — сколько ещё длится")
 ok('class="exh-now exv exk-steps"' in trk and trk.count("<i class=\"on\"") == 2 and "Истощение <b>2</b> из 6" in trk
-   and "Помеха на проверки характеристик" in trk and '<span class="cur">Скорость уменьшена вдвое</span>' in trk,
+   and "Помеха на проверки характеристик" in trk and '<span class="cur">скорость уменьшена вдвое</span>' in trk,
    "истощение — шесть ступеней, две пройдены; видны оба действующих эффекта, текущий выделен")
 ok("trk-res rsv-token" in trk and trk.count('class="rs-tok') >= 4 and "rs-pack" in trk, "ресурсы — жетоны; у «Ки» на 14 — один жетон и счётчик")
 gm_trk = mine(party(gm))

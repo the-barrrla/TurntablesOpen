@@ -84,7 +84,7 @@ with sync_playwright() as p:
     drag(gm, (0, 0), (7 * 70, 6 * 70))
     gm.wait_for_selector("[data-fog=send]")
     shot(gm, "p3-gm-draft")
-    ok("Открыть игрокам · 1" in gm.inner_text("[data-vtt-fogbar]") and alpha(gm, (5, 3)) == 0 and alpha(gm, (5, 3), "canvas.vtt-fogd") > 0, "Мастер открыл зал: у него открыто, черновик отмечен штриховкой")
+    ok("Открыть игрокам (1)" in gm.inner_text("[data-vtt-fogbar]") and alpha(gm, (5, 3)) == 0 and alpha(gm, (5, 3), "canvas.vtt-fogd") > 0, "Мастер открыл зал: у него открыто, черновик отмечен штриховкой")
     pl.wait_for_timeout(1300)
     ok(pl.locator(".vt").count() == 1 and alpha(pl, (5, 3)) == 255, "игрок черновика не видит")
     gm.click("[data-fog=look]"); gm.wait_for_timeout(200)

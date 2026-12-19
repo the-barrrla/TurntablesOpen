@@ -83,7 +83,7 @@
       '<polygon points="46,140 154,140 100,194" fill="' + c[3] + '"/><polygon points="100,48 154,140 46,140" fill="' + c[0] + '"/></g>' +
       blips + '<text class="fxnd-num fin" ' + d20Num(n, fam, true) + '>' + n + '</text></svg>';
   }
-  function natSub(d) { return [d.who, d.what].filter(Boolean).map(esc).join(' · '); }
+  function natSub(d) { return [d.who, d.what].filter(Boolean).map(esc).join(', '); }
   function sparksAt(n, len, delay) {
     return H.times(n, function (i) {
       return '<i class="fx-p fx-spark" style="--r:' + (i * 360 / n + H.rnd(-8, 8)).toFixed(0) + 'deg;--l:' + H.px(H.rnd(len * .5, len)) + ';--d:' + (delay + H.rnd(0, .12)).toFixed(2) + 's"></i>';
@@ -191,7 +191,7 @@
     var c = chapterOf(d), head = c.prologue ? 'Пролог' : c.n ? 'Глава ' + c.n : 'Новая глава';
     var epi = String(d.epigraph || '').trim() || (c.resumed ? 'Продолжаем' : '');
     // номер сессии под датой — только если он не совпал с номером главы, который уже стоит наверху страницы
-    var foot = [d.date, c.number && String(c.number) !== String(c.n) ? 'сессия ' + c.number : ''].filter(Boolean).map(esc).join(' · ');
+    var foot = [d.date, c.number && String(c.number) !== String(c.n) ? 'сессия ' + c.number : ''].filter(Boolean).map(esc).join(', ');
     var title = c.title, cap = '';
     if (title) { var chars = Array.from(title); cap = '<span class="fxb-cap"><b>' + esc(chars[0]) + '</b></span>'; title = chars.slice(1).join(''); }
     var page = (c.title
@@ -338,7 +338,7 @@
     var items = chestItems(d), n = items.length, top = n ? rk(items[n - 1]) : 0, tier = chestTier(top);
     return {cls: 'fxs-chest', html: '<div class="fxg-dim"></div>' +
       '<div class="fxg-stage tier-' + tier + ' top' + top + '" style="--o:' + (OPEN_AT[tier] / 1000) + 's">' +
-      '<div class="fxg-eb">' + (d.note ? 'Опознано' : 'Добыча · ' + headOf(items, n + (+d.more || 0))) + '</div>' +
+      '<div class="fxg-eb">' + (d.note ? 'Опознано' : 'Добыча: ' + headOf(items, n + (+d.more || 0))) + '</div>' +
       '<div class="fxg-cards">' + chestHTML(top, tier) + '<i class="fxg-spot"></i><div class="fxg-grid">' + items.map(function (it, i) { return cardHTML(it, i, n); }).join('') + '</div></div>' +
       '<div class="fxg-foot"><div class="fxg-hint" role="status"></div><button type="button" class="fxg-all" hidden>Раскрыть все</button></div>' +
       '<div class="fxg-final top' + top + '"></div></div><div class="fxs-skip">нажмите мимо карт, чтобы пропустить</div>'};
@@ -387,7 +387,7 @@
       var best = big ? items[n - 1] : null, extra = [];
       if (+d.more) extra.push('Ещё ' + things(+d.more) + ' без карт');
       if (d.coins) extra.push(esc(d.coins));                       // старые события: деньги пришли строкой, а не картой
-      var sum = d.note ? esc(d.note) : (extra.length ? extra.join(' · ') + '. ' : '') + (total > 1 || d.coins ? 'Всё теперь в общей добыче отряда' : 'Теперь в общей добыче отряда');
+      var sum = d.note ? esc(d.note) : (extra.length ? extra.join(', ') + '. ' : '') + (total > 1 || d.coins ? 'Всё теперь в общей добыче отряда' : 'Теперь в общей добыче отряда');
       fin.innerHTML = big ? '<div class="fxg-name">' + esc(best.n) + '</div><div class="fxg-sum">' + sum + '</div>' : '<div class="fxg-sum solo">' + sum + '</div>';
       if (big && st.finalTop) { fin.style.top = Math.round(st.finalTop + 10) + 'px'; fin.style.bottom = 'auto'; }
       fin.classList.add('on');

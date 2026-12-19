@@ -495,8 +495,8 @@ GLOSSARY = [
 for c in D.CONDITIONS:
     GLOSSARY.append(_t("cond-" + c["id"], c["name"], "condition", c["desc"], _COND_FORMS.get(c["id"], ()), "conditions"))
 GLOSSARY.append(_t("cond-exhaustion", "Истощение", "condition",
-                   "Шесть уровней, эффекты накапливаются: 1 — помеха на проверки, 2 — скорость вдвое, 3 — помеха на атаки и спасброски, "
-                   "4 — максимум хитов вдвое, 5 — скорость 0, 6 — смерть.", ("истощени",), "conditions"))
+                   "Шесть уровней, эффекты накапливаются: 1 — помеха на проверки, 2 — скорость вдвое меньше, 3 — помеха на атаки и спасброски, "
+                   "4 — максимум хитов вдвое меньше, 5 — скорость 0, 6 — смерть.", ("истощени",), "conditions"))
 for k, name in inventory.PROP_NAMES.items():
     if k in PROP_TEXT and k != "special":
         GLOSSARY.append(_t("prop-" + k, name.capitalize(), "weapon", PROP_TEXT[k], PROP_FORMS.get(k, ()), "equipment"))

@@ -74,7 +74,7 @@ d = json.loads(sw["data"])
 ok(sw["name"] == "Меч-молния" and "1к6 электричеством" in d["notes"] and not d.get("unid") and d["cursed"], "«Открыть свойства»: настоящее имя и описание, проклятие осталось тайным")
 ok("проклят" not in pl.get(f"/character/{torin}").get_data(as_text=True), "игрок о проклятии не знает")
 ev = json.loads(q("SELECT data FROM fx_events WHERE kind = 'loot' ORDER BY id DESC LIMIT 1")[0]["data"])
-ok(ev["item"]["n"] == "Меч-молния" and ev["note"] == "Опознано · Торин" and ev["sub"] == "Опознано: Меч-молния" and "прокл" not in json.dumps(ev, ensure_ascii=False) and "cursed" not in json.dumps(ev),
+ok(ev["item"]["n"] == "Меч-молния" and ev["note"] == "Опознано (Торин)" and ev["sub"] == "Опознано: Меч-молния" and "прокл" not in json.dumps(ev, ensure_ascii=False) and "cursed" not in json.dumps(ev),
    "опознанный предмет показывается картой с подписью «Опознано»; проклятие сцена не выдаёт")
 d.update(attunement=True, attuned=True)
 x("UPDATE items SET data=? WHERE id=?", (json.dumps(d, ensure_ascii=False), sw["id"]))

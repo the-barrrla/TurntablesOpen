@@ -250,7 +250,7 @@ def install(a):
             a.log_event(ch["campaign_id"], f"✨ {ch['name']}: «{row['name']}» опознан, это «{name}»", kind="info", undo=snap.dump())
             a.notify_owner(ch, f"✨ Опознано: «{name}»", url_for("character_view", cid=ch["id"]) + "#inventory")
             # опознанный предмет — картой, как находка; подпись под картой говорит, что это опознание
-            a.fx_event(ch["campaign_id"], "loot", sub=f"Опознано: {name}", note=f"Опознано · {ch['name']}",
+            a.fx_event(ch["campaign_id"], "loot", sub=f"Опознано: {name}", note=f"Опознано ({ch['name']})",
                        **a.loot_card_one([(name, row["kind"], row["qty"] or 1, 0, d)]))
         get_db().commit()
         return redirect(request.referrer or url_for("character_view", cid=ch["id"]) + "#inventory")

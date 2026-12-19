@@ -642,7 +642,7 @@
       } else { at.size = `радиус ${cells(r)}`; made = SHAPES[tool](c, r, upright(a), prefs); }
     };
     return {
-      draw: () => (at ? made.map(x => ghost({...x, s: mode()})).join('') + label(at, [at.size, at.note].filter(Boolean).join(' · ')) + guides(at) + dot(c) : dot(c)),
+      draw: () => (at ? made.map(x => ghost({...x, s: mode()})).join('') + label(at, [at.size, at.note].filter(Boolean).join(', ')) + guides(at) + dot(c) : dot(c)),
       angles: () => made,
       move(q) { if (at || dist(q, c) > reach * .6) build(snap(q, {from: [c]})); },
       up() {
@@ -945,7 +945,7 @@
     let h = beside(a, way);
     if (!h) h = `<line class="sgn-guide" x1="${a.x}" y1="${a.y}" x2="${r1(a.x + (Math.cos(way) < 0 ? -1 : 1) * 44 * unit)}" y2="${a.y}"/>` + wedge(a, way, Math.cos(way) < 0 ? Math.PI : 0);
     h += beside(b, way + Math.PI);
-    return h + label(b, `${cells(length)}${b.note && b.note !== '-' ? ' · ' + b.note : ''}`);
+    return h + label(b, `${cells(length)}${b.note && b.note !== '-' ? ', ' + b.note : ''}`);
   }
   function field() {
     let h = '';

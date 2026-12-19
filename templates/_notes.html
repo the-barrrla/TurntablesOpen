@@ -2,7 +2,7 @@
 {% macro note_box(kind, id, compact=False, label='Мои заметки') -%}
 {% set n = my_note(kind, id) %}
 <details class="my-note{{ ' compact' if compact }}" {{ 'open' if n.text and not compact }}>
-  <summary>{{ icon('u-quill') }} {{ label }}{% if n.text %}<i class="mn-dot" title="Есть заметка"></i>{% endif %}{% if n.others %} <span class="muted small">· у игроков: {{ n.others|length }}</span>{% endif %}</summary>
+  <summary>{{ icon('u-quill') }} {{ label }}{% if n.text %}<i class="mn-dot" title="Есть заметка"></i>{% endif %}{% if n.others %} <span class="muted small">(у игроков: {{ n.others|length }})</span>{% endif %}</summary>
   <textarea class="mn-text" data-note-kind="{{ kind }}" data-note-id="{{ id }}" rows="3" maxlength="8000" aria-label="{{ label }}"
             placeholder="{{ 'Ваши пометки для себя' if is_admin else 'Что важно не забыть, догадки, вопросы' }}">{{ n.text }}</textarea>
   <p class="mn-foot small"><span class="muted">{{ icon('u-eye') }} {{ 'Видите только вы.' if is_admin else 'Видите только вы и Мастер.' }}</span> <span class="mn-status" aria-live="polite"></span></p>

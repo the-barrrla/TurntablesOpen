@@ -91,7 +91,7 @@ ok(q("SELECT world_time FROM campaigns WHERE id = ?", (cid,))[0]["world_time"] =
    "дату задают годом внутри выбранной эпохи")
 jump = gm.get(f"/campaign/{cid}/calendar?m=1&ey=37&era=0").get_data(as_text=True)
 ok("<h2>Второй <span>37 С.Э.</span></h2>" in jump and 'name="ey" min="1" max="99999" value="37"' in jump
-   and '<option value="0" selected>Старая эпоха · С.Э. · 100 лет</option>' in jump,
+   and '<option value="0" selected>Старая эпоха (С.Э., 100 лет)</option>' in jump,
    "«Перейти к месяцу»: месяц, год и эпоха открывают нужный месяц, в окне перехода выбрано то же")
 ok("<h2>Второй <span>100 С.Э.</span></h2>" in gm.get(f"/campaign/{cid}/calendar?m=1&ey=500&era=0").get_data(as_text=True),
    "год больше длины прошедшей эпохи — последний год этой эпохи, а не следующая эпоха")

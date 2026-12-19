@@ -263,7 +263,7 @@
         hp = 'хиты ' + hs.join(', ');
       } else hp = 'стандартные хиты';
       return '<li><span><b>' + esc(e.enemy_name || e.enemy_pick) + '</b>' + (n > 1 ? ' ×' + n : '') +
-        ' <span class="muted small">· ' + esc(hp) + '</span></span>' +
+        ' <span class="muted small">(' + esc(hp) + ')</span></span>' +
         '<button type="button" class="linkbtn danger setup-enemy-x" data-i="' + i + '" title="Убрать">×</button></li>';
     }).join('');
   }
@@ -666,7 +666,7 @@
       if (c.adv) cw.push('▲ ' + esc(c.adv));
       if (bonus === '') cw.push('бонус Телосложения возьмите из листа существа');
       h = rollWin({cls: 'save-card', icon: 'u-concentration', eyebrow: 'Проверка концентрации', title: 'Спасбросок Телосложения', dc: c.dc, bonus: bonus,
-        who: '<b>' + esc(c.name) + '</b>', what: cw.join(' · '), enter: c.can_enter, modes: true, adv: c.adv ? 'adv' : '', btns: c.can_enter ? OKFAIL : later(c),
+        who: '<b>' + esc(c.name) + '</b>', what: cw.join('; '), enter: c.can_enter, modes: true, adv: c.adv ? 'adv' : '', btns: c.can_enter ? OKFAIL : later(c),
         away: 'Бросьте к20 за столом и назовите результат Мастеру, он его внесёт.', note: 'Кубик бросают за столом, здесь только записывают результат.'});
       after = function (f) {
         bindRoll(box, f, c.dc, function (r, ok) {
@@ -690,7 +690,7 @@
     } else if (c.type === 'gsave') {
       // спасбросок по области (turntables/group_saves.py): итог считает сайт, урон применяет Мастер
       h = rollWin({cls: 'save-card gs-prompt', icon: 'u-dice', eyebrow: 'Спасбросок по области', title: 'Спасбросок ' + c.ab, dc: c.dc, bonus: +c.bonus || 0,
-        who: '<b>' + esc(c.name) + '</b>', what: esc(c.label) + (c.adv ? ' · ▲ ' + esc(c.adv) : '') + (c.evasion && c.ab_short === 'ЛОВ' ? ' · Увёртливость: при успехе урона нет' : ''),
+        who: '<b>' + esc(c.name) + '</b>', what: esc(c.label) + (c.adv ? ' (▲ ' + esc(c.adv) + ')' : '') + (c.evasion && c.ab_short === 'ЛОВ' ? ' · Увёртливость: при успехе урона нет' : ''),
         enter: true, modes: true, adv: c.adv ? 'adv' : '', btns: '<button class="btn">Записать</button>' + later(c),
         note: 'Урон и состояние Мастер применит ко всем целям сразу.'});
       after = function (f) {
@@ -831,7 +831,7 @@
         '<p class="muted small">Впишите итог (к20 + бонус). Игроки, которым разрешено вносить данные, впишут сами, и их строки исчезнут отсюда.</p>' +
         '<form class="check-form ini-gm-form">' + c.rows.map(function (r) {
           return '<label class="ini-row"><span><b>' + esc(r.name) + '</b> <span class="muted small">' + ({pc: 'персонаж', npc: 'НПС', enemy: 'враг'}[r.kind] || '') +
-            (r.bonus ? ' · к20 ' + esc(r.bonus) : '') + '</span></span><input class="mini" name="ini_' + r.id + '" inputmode="numeric" aria-label="Инициатива: ' + esc(r.name) + '"></label>';
+            (r.bonus ? ', к20 ' + esc(r.bonus) : '') + '</span></span><input class="mini" name="ini_' + r.id + '" inputmode="numeric" aria-label="Инициатива: ' + esc(r.name) + '"></label>';
         }).join('') + '<div class="row check-btns"><button class="btn">Записать</button>' + later({}) + '</div></form></div>';
       after = function (f) {
         f.addEventListener('submit', function (e) {
@@ -995,7 +995,7 @@
   function rollSent(box, r) {
     rollOpen = null; rollDone = true; handled[r.key] = 1;
     box.innerHTML = '<div class="check-card roll-card rq-card roll-done"><div class="rq-eyebrow">' + ic('u-dice') + '<span>Мастер просит бросок</span></div><div class="rq-seal">✓</div><h2>Ответ отправлен</h2>' +
-      '<p class="muted">' + esc(r.hero) + ' · ' + esc(r.label) + '</p><p>Результат узнает только Мастер.</p>' +
+      '<p class="muted">' + esc(r.hero) + ': ' + esc(r.label) + '</p><p>Результат узнает только Мастер.</p>' +
       '<div class="row check-btns"><button type="button" class="btn">Хорошо</button></div></div>';
     function end() {
       if (!rollDone) return;
@@ -1300,7 +1300,7 @@
     if (!problems.length) { if (box) box.remove(); return; }
     e.preventDefault();
     if (!box) { box = document.createElement('p'); box.className = 'flash flash-error msg-error'; f.querySelector('.msg-send').closest('.row').before(box); }
-    box.textContent = problems.join(' · ') + '. Ничего не отправлено, текст остался в форме.';
+    box.textContent = problems.join('; ') + '. Ничего не отправлено, текст остался в форме.';
     var bad = f.querySelector('.msg-bad'); if (bad) bad.scrollIntoView({block: 'center', behavior: 'smooth'});
   });
   document.addEventListener('change', function (e) {

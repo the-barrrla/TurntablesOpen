@@ -10,7 +10,7 @@
   <div class="msg-main">
   {% for i in range(groups) %}
   <fieldset class="msg-group" data-group="{{ i }}" {{ 'hidden' if i }}>
-    <legend>Кому{% if i %} · другая группа <button type="button" class="linkbtn danger msg-group-x" aria-label="Убрать группу" title="Убрать группу">×</button>{% endif %}</legend>
+    <legend>Кому{% if i %} (другая группа) <button type="button" class="linkbtn danger msg-group-x" aria-label="Убрать группу" title="Убрать группу">×</button>{% endif %}</legend>
     {# адресаты — чипами с буквой героя; нажатый чип подсвечен #}
     <div class="msg-to">
       {% for p in players %}

@@ -8,7 +8,7 @@
 <div class="articlehead ar-head">
   <div>
     <h1>{{ art.title }}{% if art.is_secret %} <span class="badge secret" data-tip="Видна только Мастерам">секрет</span>{% endif %}</h1>
-    <p class="muted small ar-meta">обновлено <time data-tip="{{ art.updated_at|full_dt }}">{{ art.updated_at|human_dt }}</time> · создано <time data-tip="{{ art.created_at|full_dt }}">{{ art.created_at|human_dt }}</time></p>
+    <p class="muted small ar-meta">обновлено <time data-tip="{{ art.updated_at|full_dt }}">{{ art.updated_at|human_dt }}</time>, создано <time data-tip="{{ art.created_at|full_dt }}">{{ art.created_at|human_dt }}</time></p>
   </div>
   <div class="actions ar-acts">
     {% if is_admin %}<a class="btn btn-small" href="{{ url_for('edit', title=art.title) }}">{{ icon('u-edit') }} Править</a>{% endif %}

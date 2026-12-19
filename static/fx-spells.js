@@ -89,7 +89,7 @@
         P.flash(x, 60, by(tier, 60, 96, 140), '#fff', sh + .08, true) + P.ring(x, 62, by(tier, 70, 110, 160), c, sh + .1, 2) + P.bits(x, 60, by(tier, 4, 8, 12), 44, c, sh + .08, 'fxc-glint'), imp: .1};
     },
     chain: function (d, tier, sh, s) {
-      var c = col('lightning'), pts = [[8, 30], [88, 24], [20, 74], [82, 78]], n = by(tier, 1, 2, 3), paths = '', h = '', i;
+      var c = s.color || col('lightning'), pts = [[8, 30], [88, 24], [20, 74], [82, 78]], n = by(tier, 1, 2, 3), paths = '', h = '', i;
       for (i = 0; i < n; i++) {
         var a = pts[i], b = pts[i + 1], t = sh + i * .16;
         paths += glowLine(M.pathOf(M.zigPts(a[0], a[1], b[0], b[1], 6, 4, 6)), c, by(tier, 2.6, 3.4, 4.4), t, .5);
@@ -143,7 +143,7 @@
       return {html: h + P.flash(50, 50, by(tier, 60, 100, 150), c, sh + .5, true) + P.bits(50, 50, by(tier, 6, 10, 16), 50, c, sh + .5, 'fxc-glint'), imp: .5};       // удар света — пока духи ещё кружат
     },
     explosion: function (d, tier, sh, s) {
-      var c = col('fire'), h = P.flash(50, 50, by(tier, 100, 150, 220), '#fff4d0', sh, true) + P.flash(50, 50, by(tier, 140, 210, 300), c, sh + .02, true) + P.ring(50, 50, by(tier, 140, 220, 320), c, sh + .04, 4) + P.ring(50, 50, by(tier, 90, 150, 220), '#fff4d0', sh + .1, 2) +
+      var c = s.color || col('fire'), h = P.flash(50, 50, by(tier, 100, 150, 220), '#fff4d0', sh, true) + P.flash(50, 50, by(tier, 140, 210, 300), c, sh + .02, true) + P.ring(50, 50, by(tier, 140, 220, 320), c, sh + .04, 4) + P.ring(50, 50, by(tier, 90, 150, 220), '#fff4d0', sh + .1, 2) +
         P.bits(50, 50, by(tier, 10, 18, 28), by(tier, 50, 74, 100), c, sh + .03) + P.bits(50, 50, by(tier, 6, 12, 18), by(tier, 40, 60, 84), '#ffd27a', sh + .05, 'fxc-glint');
       return {html: h, imp: .05, host: by(tier, 'fx-shake', 'fx-swell', 'fx-swell')};
     },
@@ -154,7 +154,7 @@
       return {html: P.svg(paths) + M.risers(by(tier, 3, 6, 9), 'rgba(235,235,235,.6)', sh + .4, 12, 1.4, 60), imp: .25};
     },
     hail: function (d, tier, sh, s) {
-      var n = by(tier, 6, 12, 20), c = col('cold'), h = fall(n, 'hail', c, sh, 8, null), i;
+      var n = by(tier, 6, 12, 20), c = s.color || col('cold'), h = fall(n, 'hail', c, sh, 8, null), i;
       for (i = 0; i < Math.min(n, 6); i++) h += P.bits(rnd(10, 90), rnd(40, 90), 3, 18, '#eaf8ff', sh + .38 + i * .07);
       return {html: h, imp: .4};
     },
@@ -202,7 +202,7 @@
     wall: function (d, tier, sh, s) {
       var h = DMG.flames(by(tier, 12, 20, 28), sh, 50), i;
       for (i = 0; i < 20; i++) h += M.flame(rnd(2, 98), '-4px', Math.round(rnd(24, 40)), sh + rnd(0, .5));
-      return {html: M.edge(col('fire'), sh, 1.6, 26) + M.wash(col('fire'), sh, .5, 1.2) + h, imp: .2, host: 'fx-tremble'};
+      return {html: M.edge(s.color || col('fire'), sh, 1.6, 26) + M.wash(s.color || col('fire'), sh, .5, 1.2) + h, imp: .2, host: 'fx-tremble'};
     },
     fear: function (d, tier, sh, s) {
       return {html: '<i class="fxd-face" style="--d:' + f2(sh + .1) + 's">' + FACE + '</i>', imp: .15, host: 'fx-none'};
@@ -312,6 +312,14 @@
     var spec = SPELLS[id];
     TUNES['dmg-sp-' + id] = function (a, t) { (LAUNCH[spec.m] || function () {})(a, t); typeTune(a, spec, t, IMP[spec.m] || 0); };
   });
+  /* ---------- свои заклинания Мастера (turntables/own_spells.py): фигура из MOTIF, цвет — свой или вида урона ---------- */
+  DMG.addSpell = function (id, s) {
+    if (!MOTIF[s.m] || s.m === 'rune') return false;
+    var spec = SPELLS[id] = {m: s.m, t: s.t || 'force', color: s.color || '', sound: 'dmg-sp-' + id};
+    DMG.add('s:' + id, build(spec));
+    TUNES['dmg-sp-' + id] = function (a, t) { (LAUNCH[spec.m] || function () {})(a, t); typeTune(a, spec, t, IMP[spec.m] || 0); };
+    return true;
+  };
   TUNES['dmg-sp-divine-smite'] = function (a, t) { LAUNCH.smite(a, t); typeTune(a, {t0: 'radiant'}, t, .15); };
   TUNES['dmg-sneak'] = function (a, t) { noise(a, 0, .03, .25, 4500); tn(a, 900, .04, .08, 'triangle', .07, 500); tn(a, 110, .12, .25, 'sine', .35, 55); noise(a, .12, .08, .25, 1200); };
   ['fire', 'cold', 'lightning', 'thunder', 'acid', 'poison', 'necrotic', 'radiant', 'force', 'psychic'].forEach(function (ty) {

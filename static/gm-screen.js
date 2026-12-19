@@ -98,7 +98,7 @@
         var li = document.createElement('li'), b = document.createElement('button');
         b.type = 'button'; b.className = 'gms-item'; b.dataset.gmsOpen = 'glossary/' + t.id;
         var sp = document.createElement('span'), bb = document.createElement('b'), sm = document.createElement('small');
-        bb.textContent = t.term; sm.textContent = t.group + ' · ' + t.text;
+        bb.textContent = t.term; sm.textContent = t.group + ': ' + t.text;
         sp.appendChild(bb); sp.appendChild(sm); b.appendChild(sp); li.appendChild(b); termsUl.appendChild(li);
       });
       termsH.hidden = !hits.length;

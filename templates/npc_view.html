@@ -6,7 +6,7 @@
 {% block live_cid %}{{ c.id }}{% endblock %}
 {% block content %}
 <div id="live-root">
-<p class="muted small">{% if is_admin %}<a href="{{ url_for('npc_list') }}">← Все НПС</a> · {% endif %}<a href="{{ url_for('party', cid=c.id) }}">Отряд · {{ campaign_title(c) }}</a></p>
+<p class="muted small">{% if is_admin %}<a href="{{ url_for('npc_list') }}">← Все НПС</a>&emsp;{% endif %}<a href="{{ url_for('party', cid=c.id) }}">Отряд · {{ campaign_title(c) }}</a></p>
 <div class="articlehead">
   <div class="sheet-head">
     <div class="portrait-box">{{ npc_avatar(npc, 'portrait') }}</div>
@@ -14,7 +14,7 @@
       <span class="cat">НПС</span>
       <h1>{% if npc.name %}<span class="{{ 'gm-hidden' if 'name' not in npc.revealed }}">{{ npc.name }}</span>{% else %}???{% endif %}
         {% if not npc.listed %}<span class="status-badge status-left">скрыт от игроков</span>{% endif %}</h1>
-      <p class="sheet-sub">{{ val(npc.f.race) }} · {{ val(npc.f.occupation) }}</p>
+      <p class="sheet-sub">{{ val(npc.f.race) }}, {{ val(npc.f.occupation) }}</p>
       {% if is_admin %}<p class="muted small">Поля с {{ icon('u-lock') }} игроки не видят.</p>{% endif %}
     </div>
   </div>
@@ -47,7 +47,7 @@
     <div class="table-wrap"><table class="table small">{% for k, rows in request_dc.items() %}<tr><th>{{ attitude_names[k] }}</th>{% for t, dc in rows %}<td>{{ t }}: <b>{{ 'Сл ' ~ dc if dc is not none else 'не согласится' }}</b></td>{% endfor %}</tr>{% endfor %}</table></div>
     <p class="muted small">Сл подставляйте в «Бросок»: проверка Харизмы (Убеждение, Обман или Запугивание).</p></details>
   {% if nd.get('attitude_log') %}<details><summary class="small">История изменений ({{ nd.attitude_log|length }})</summary><ul class="small">
-    {% for e in nd.attitude_log|reverse %}<li>{% if e.session %}{{ e.session|ses_name }} · {% endif %}{{ e.name }}: {{ attitude_names.get(e['from'], '—') }} → {{ attitude_names.get(e.to) }}{% if e.why %} — {{ e.why }}{% endif %}</li>{% endfor %}</ul></details>{% endif %}
+    {% for e in nd.attitude_log|reverse %}<li>{% if e.session %}{{ e.session|ses_name }}, {% endif %}{{ e.name }}: {{ attitude_names.get(e['from'], '—') }} → {{ attitude_names.get(e.to) }}{% if e.why %} — {{ e.why }}{% endif %}</li>{% endfor %}</ul></details>{% endif %}
 </section>
 {% endif %}
 

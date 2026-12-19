@@ -1,9 +1,10 @@
 {% extends "base.html" %}
 {% block title %}{{ sp.name }} — заклинание{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('own-spells.css') }}">{% endblock %}
 {% block content %}
 <article class="card spell-page">
-  <h1>{{ sp.name }} <span class="muted small">[{{ sp.en }}]</span></h1>
-  <p class="muted">{{ sp|spell_book }} · {{ 'Заговор' if sp.level == 0 else sp.level ~ ' круг' }} · {{ sp.school }}{% if sp.ritual %} · ритуал{% endif %}{% if sp.concentration %} · концентрация{% endif %}</p>
+  <h1>{{ '★ ' if sp.own }}{{ sp.name }}{% if sp.en %} <span class="muted small">[{{ sp.en }}]</span>{% endif %}</h1>
+  <p class="muted">{{ sp|spell_book }}, {{ 'заговор' if sp.level == 0 else sp.level ~ ' круг' }}, {{ sp.school|lower }}{% if sp.ritual or sp.concentration %}; {{ ['ритуал' if sp.ritual, 'концентрация' if sp.concentration]|select|join(', ') }}{% endif %}</p>
   <p><i>{{ sp.summary }}</i></p>
   <dl class="kv">
     <dt>Время</dt><dd>{{ sp.time }}</dd><dt>Дистанция</dt><dd>{{ sp.range }}</dd>
@@ -14,6 +15,7 @@
   </dl>
   <div id="nums">{% set nums = spell_nums(sp.id) %}{% include "_spell_numbers_form.html" %}</div>
   {% if is_admin %}<p class="small"><a href="{{ url_for('spell_numbers_list') }}">Все числа заклинаний →</a></p>{% endif %}
+  {% include "_own_spell_panel.html" %}
   <div class="en-desc pre" data-gloss>{{ sp.desc|spell_desc }}</div>
   {% if sp.higher %}<h2 class="card-title">На больших уровнях</h2><div class="en-desc pre" data-gloss>{{ sp.higher|spell_desc }}</div>{% endif %}
 </article>

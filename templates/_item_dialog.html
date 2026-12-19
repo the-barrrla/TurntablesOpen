@@ -133,7 +133,7 @@
   }
   function sum() {
     var q = Math.max(0, +f.elements.qty.value || 0), w = parseFloat(String(f.elements.weight.value || '0').replace(',', '.')) || 0, n = f.elements.name.value.trim();
-    dlg.querySelector('.id-summary').textContent = n ? n + (q !== 1 ? ' ×' + q : '') + (w ? ' · ' + (Math.round(w * q * 10) / 10) + ' фнт.' : '') : 'Введите название';
+    dlg.querySelector('.id-summary').textContent = n ? n + (q !== 1 ? ' ×' + q : '') + (w ? ' (' + (Math.round(w * q * 10) / 10) + ' фнт.)' : '') : 'Введите название';
     f.querySelector('button[value=save]').disabled = !n;
   }
   function setVal(name, v) {

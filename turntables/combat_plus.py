@@ -399,7 +399,7 @@ def install(a):
                 econ = jload(row["econ"])
                 econ["bonus"] = True
                 get_db().execute("UPDATE combatants SET econ = ? WHERE id = ?", (json.dumps(econ), row["id"]))
-            lines.append(f"{ch['name']}: впадает в ярость ({spent}) · бонусным действием")
+            lines.append(f"{ch['name']}: впадает в ярость ({spent}), бонусным действием")
         elif key == "rage" and not on and st["toggles"].get("rage"):
             st["marks"] = [m for m in st["marks"] if m["k"] != "rage"]
             lines.append(f"{ch['name']}: ярость окончена")

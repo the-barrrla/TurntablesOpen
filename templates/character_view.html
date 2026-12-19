@@ -9,7 +9,7 @@
 {% block content %}
 {% if revision %}
 <div class="flash flash-info">Версия от {{ when(revision.edited_at) }} (правил: {{ revision.editor or '—' }}).
-  <a href="{{ url_for('character_history', cid=ch.id) }}">← к истории</a> · <a href="{{ url_for('character_view', cid=ch.id) }}">текущая версия</a>
+  <a href="{{ url_for('character_history', cid=ch.id) }}">← к истории</a>&emsp;<a href="{{ url_for('character_view', cid=ch.id) }}">текущая версия</a>
   <form method="post" class="inline" data-sure="Откатить персонажа к этой версии? Текущая версия останется в истории.">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <button class="btn btn-small">↺ Откатить к этой версии</button>
@@ -102,7 +102,7 @@
     </div>{% endif %}
     <dl class="hero-facts">
       <div><dt>Раса</dt><dd>{% if k.race_name %}{{ k.race_name }}{% else %}<span class="muted">не выбрана</span>{% endif %}</dd></div>
-      <div><dt>Класс</dt><dd>{% if k.cls %}{{ icon('k-' ~ k.cls.id) }} <b>{{ k.cls.name }}</b>, {{ k.level }} уровень{% if k.subclass %} <span class="muted">· {{ k.subclass.name }}</span>{% endif %}{% else %}<span class="muted">не выбран</span>{% endif %}</dd></div>
+      <div><dt>Класс</dt><dd>{% if k.cls %}{{ icon('k-' ~ k.cls.id) }} <b>{{ k.cls.name }}</b>, {{ k.level }} уровень{% if k.subclass %} <span class="muted">({{ k.subclass.name }})</span>{% endif %}{% else %}<span class="muted">не выбран</span>{% endif %}</dd></div>
       <div><dt>Предыстория</dt><dd>{% if k.background %}{{ k.background.name }}{% else %}<span class="muted">не выбрана</span>{% endif %}</dd></div>
       <div><dt>Мировоз&shy;зрение</dt><dd>{% if k.alignment %}{{ k.alignment.name }}{% else %}<span class="muted">не выбрано</span>{% endif %}</dd></div>
       {% if d.age %}<div><dt>Возраст</dt><dd>{{ d.age }}</dd></div>{% endif %}
@@ -220,7 +220,7 @@
     <li class="rq-{{ qn.status }}">
       <span class="rul-chip rs-{{ qn.status }}{{ ' rc-b' if qn.held and qn.status == 'pending' }}">{{ qn.status_name }}</span>
       <span class="rq-txt">{{ qn.texts|join('; ') }}
-        <small class="muted">· {{ qn.kind_name }}, {{ qn.created_at[8:10] }}.{{ qn.created_at[5:7] }} {{ qn.created_at[11:16] }}{% if qn.held and qn.status == 'pending' %} · изменения ещё не в листе{% endif %}</small>
+        <small class="muted">({{ qn.kind_name }}, {{ qn.created_at[8:10] }}.{{ qn.created_at[5:7] }} {{ qn.created_at[11:16] }}{% if qn.held and qn.status == 'pending' %}; изменения ещё не в листе{% endif %})</small>
         {% if qn.comment and qn.status != 'withdrawn' %}<small class="rq-com">Мастер: «{{ qn.comment }}»</small>{% endif %}</span>
       {% if qn.status == 'pending' and ch.owner_id == current_user.id %}
       <form method="post" action="{{ url_for('ruling_withdraw', rid=qn.id) }}" class="inline" data-sure="Отозвать вопрос Мастеру?{{ ' Отложенные изменения не применятся.' if qn.held }}" data-sure-yes="Отозвать"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="linkbtn small">отозвать</button></form>
@@ -233,7 +233,7 @@
   <h3 class="trk-label">Разрешено Мастером</h3>
   <ul class="rul-allow">
     {% for al in rul.allow %}
-    <li><span class="rul-chip{{ '' if al.once else ' rs-accepted' }}" data-tip="{{ 'Разово|если пункт изменится, Мастера спросят снова' if al.once else 'Навсегда|не всплывёт и после повышения' }}">✓ {{ 'разово' if al.once else 'навсегда' }}</span><span class="rq-txt">{{ al.text }} <small class="muted">· {{ al.created_at[8:10] }}.{{ al.created_at[5:7] }}</small></span>
+    <li><span class="rul-chip{{ '' if al.once else ' rs-accepted' }}" data-tip="{{ 'Разово|если пункт изменится, Мастера спросят снова' if al.once else 'Навсегда|не всплывёт и после повышения' }}">✓ {{ 'разово' if al.once else 'навсегда' }}</span><span class="rq-txt">{{ al.text }} <small class="muted">({{ al.created_at[8:10] }}.{{ al.created_at[5:7] }})</small></span>
       {% if is_admin %}<form method="post" action="{{ url_for('rule_allow_revoke', aid=al.id) }}" class="inline" data-sure="Отозвать разрешение? Пункт снова будет «не по правилам» в чеке листа." data-sure-yes="Отозвать"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ url_for('character_view', cid=ch.id) }}#rulings"><button class="linkbtn small">отозвать</button></form>{% endif %}</li>
     {% endfor %}
   </ul>
@@ -277,7 +277,7 @@
 {% if passport %}
 <section class="card passport">
   <div class="section-head">
-    <h2>{{ icon('k-' ~ k.cls.id, 'ic-lg') }} {{ k.cls.name }}, {{ k.level }} уровень{% if k.subclass %} · {{ k.subclass.name }}{% endif %}</h2>
+    <h2>{{ icon('k-' ~ k.cls.id, 'ic-lg') }} {{ k.cls.name }}, {{ k.level }} уровень{% if k.subclass %} ({{ k.subclass.name }}){% endif %}</h2>
     <span class="muted small">Кость хитов {{ xv('к' ~ k.cls.hit_die, ex.hd) }}{% if passport.next_asi %} · следующее увеличение характеристик на {{ xv(passport.next_asi, ex.asi) }} ур.{% endif %}{% if not k.subclass and k.level < passport.subclass_level %} · {{ passport.subclass_label|lower }} на {{ passport.subclass_level }} ур.{% endif %}</span>
   </div>
   <div class="pp-grid">
@@ -326,7 +326,7 @@
     <li class="{{ 'sub' if f.is_sub }}">
       <span class="lvl-badge" title="Умение открывается на {{ f.lvl }} уровне"><small>ур.</small><b>{{ f.lvl }}</b></span>
       <div class="sheet-feature-title">
-        <b>{{ f.name }}</b>{% if f.is_sub %} <span class="muted small">· {{ k.subclass.name }}</span>{% endif %}
+        <b>{{ f.name }}</b>{% if f.is_sub %} <span class="muted small">({{ k.subclass.name }})</span>{% endif %}
         <span class="src-tag" title="{{ sources[f.src] }}">{{ f.src }}</span>{% if f.act %} <span class="act-tag act-{{ 'passive' if f.act == 'пассивное' else 'active' }}">{{ f.act }}</span>{% endif %}
       </div>
       {% if f.brief %}
@@ -544,9 +544,9 @@
       <h4>{{ 'Заговоры' if lvl == 0 else lvl ~ ' круг' }}</h4>
       {% for sp in group %}
       <details class="spell{{ ' unprepared' if sp.mode == 'book' }}">
-        <summary><b>{{ sp.name }}</b> <span class="muted small">{{ sp.en }} · {{ sp|spell_book }} · {{ sp.school }}{% if sp.concentration %} · концентрация{% endif %}{% if sp.ritual %} · ритуал{% endif %}</span>{% if sp.tag %} <span class="badge">{{ sp.tag }}</span>{% elif sp.mode == 'prepared' %} <span class="badge prep-on">подготовлено</span>{% elif sp.mode == 'book' %} <span class="badge prep-off">в книге{{ ' · можно ритуалом' if sp.ritual_only }}</span>{% endif %}{% if (spell_bans or {}).get(sp.id) %} <span class="badge spell-banned" title="Мастер запретил это заклинание в кампании">{{ spell_bans[sp.id] }}</span>{% endif %}{% for w in (spell_ways or {}).get(sp.id, []) if w.res and w.res_name and w.max is not none and w.max < 99 and w.n == 1 and w.max <= 6 %} <span class="badge use-count{{ ' spent' if not w.cur }}" title="{{ w.res_name }}: осталось {{ w.cur }} из {{ w.max }}">{{ w.cur }}/{{ w.max }}</span>{% endfor %}</summary>
+        <summary><b>{{ sp.name }}</b> <span class="muted small">{{ sp.en }} ({{ sp|spell_book }}, {{ sp.school|lower }}{% if sp.concentration or sp.ritual %}; {{ ['концентрация' if sp.concentration, 'ритуал' if sp.ritual]|select|join(', ') }}{% endif %})</span>{% if sp.tag %} <span class="badge">{{ sp.tag }}</span>{% elif sp.mode == 'prepared' %} <span class="badge prep-on">подготовлено</span>{% elif sp.mode == 'book' %} <span class="badge prep-off">в книге{{ ' (можно ритуалом)' if sp.ritual_only }}</span>{% endif %}{% if (spell_bans or {}).get(sp.id) %} <span class="badge spell-banned" title="Мастер запретил это заклинание в кампании">{{ spell_bans[sp.id] }}</span>{% endif %}{% for w in (spell_ways or {}).get(sp.id, []) if w.res and w.res_name and w.max is not none and w.max < 99 and w.n == 1 and w.max <= 6 %} <span class="badge use-count{{ ' spent' if not w.cur }}" title="{{ w.res_name }}: осталось {{ w.cur }} из {{ w.max }}">{{ w.cur }}/{{ w.max }}</span>{% endfor %}</summary>
         {% set sw = (spell_ways or {}).get(sp.id, []) %}
-        <p class="small spell-source">{% if sp.source %}<span class="muted">Источник:</span> {{ sp.source }}{% endif %}{% if sw %}{{ ' · ' if sp.source }}<span class="muted">накладывается:</span> {% for w in sw %}{{ w.text }}{{ '; ' if not loop.last }}{% endfor %}{% elif sp.mode == 'book' %}{{ ' · ' if sp.source }}<span class="muted">в книге, не подготовлено</span>{% endif %}</p>
+        <p class="small spell-source">{% if sp.source %}<span class="muted">Источник:</span> {{ sp.source }}{% endif %}{% if sw %}{{ '; ' if sp.source }}<span class="muted">накладывается:</span> {% for w in sw %}{{ w.text }}{{ '; ' if not loop.last }}{% endfor %}{% elif sp.mode == 'book' %}{{ '; ' if sp.source }}<span class="muted">в книге, не подготовлено</span>{% endif %}</p>
         <dl class="kv">
           <dt>Время</dt><dd>{{ sp.time }}</dd><dt>Дистанция</dt><dd>{{ sp.range }}</dd>
           <dt>Компоненты</dt><dd>{{ sp.components }}{% if sp.material %} ({{ sp.material }}){% endif %}</dd>

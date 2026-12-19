@@ -86,7 +86,7 @@
 <script>
 (function () {
   var list = document.getElementById('pub-list'), all = document.getElementById('pub-all'), cnt = list.querySelector('.pub-count');
-  function count() { var n = list.querySelectorAll('input[name=aid]:checked').length; cnt.textContent = n ? '· отмечено: ' + n : ''; }
+  function count() { var n = list.querySelectorAll('input[name=aid]:checked').length; cnt.textContent = n ? '(отмечено: ' + n + ')' : ''; }
   all.addEventListener('change', function () { list.querySelectorAll('input[name=aid]').forEach(function (c) { c.checked = all.checked; }); count(); });
   list.addEventListener('change', count);
   // кнопка в строке: одна статья, без отметок

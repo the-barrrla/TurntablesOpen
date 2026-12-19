@@ -91,8 +91,8 @@ end = fx(pl, "session-end")
 ok(len(end) == 1 and end[0]["number"] == 0, "сцена конца тоже получает номер 0 — «Конец пролога»")
 ok(any(r["text"] == "■ Пролог завершён" for r in q("SELECT text FROM log_entries WHERE campaign_id = ?", (cid,))), "в журнале — «Пролог завершён»")
 party = gm.get(f"/campaign/{cid}/party").get_data(as_text=True)
-ok("▶ Начать сессию 1" in party and "Пролог · завершён" in pl.get(f"/campaign/{cid}/party").get_data(as_text=True),
-   "после пролога идёт сессия 1, у игрока — «Пролог · завершён»")
+ok("▶ Начать сессию 1" in party and "Пролог (завершён)" in pl.get(f"/campaign/{cid}/party").get_data(as_text=True),
+   "после пролога идёт сессия 1, у игрока — «Пролог (завершён)»")
 ok("Пролог" in gm.get(f"/campaign/{cid}/log").get_data(as_text=True), "в журнале кампании сессия 0 в списке — «Пролог»")
 
 # ---------- сцены ----------

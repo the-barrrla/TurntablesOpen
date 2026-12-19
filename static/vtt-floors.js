@@ -18,7 +18,7 @@
     }
     function draw() {
       var ids = standing(), z = portal();
-      var h = ids.length ? '<button type="button" class="btn btn-small" data-floor-go>⇅ Перевести на поле «' + esc(z.title || '') + '»' + (ids.length > 1 ? ' · ' + ids.length : '') + '</button>' : '';
+      var h = ids.length ? '<button type="button" class="btn btn-small" data-floor-go>⇅ Перевести на поле «' + esc(z.title || '') + '»' + (ids.length > 1 ? ' (' + ids.length + ')' : '') + '</button>' : '';
       if (link) h += '<a class="btn btn-small btn-ghost" href="' + esc(link.url) + '">Открыть «' + esc(link.to) + '»</a>';
       bar.innerHTML = h; bar.hidden = !h;
     }

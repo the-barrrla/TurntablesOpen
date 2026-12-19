@@ -60,7 +60,7 @@
       <div class="death-saves dsv-{{ ui.deathsv }}{{ ' is-dead' if dead }}">
         <div class="trk-label">Спасброски от смерти{% if not dead %} <span class="muted small">(Сл 10; на 1 два провала, на 20 встаёт с 1 хитом)</span>{% endif %}</div>
         {{ death_view(ui.deathsv, tv.death, tv.editable and not dead) }}
-        {% if dead %}<p class="small dead-note">{{ icon('u-skull') }} <b>Погиб</b>{% if tv.dust %} · прах{% endif %}</p>
+        {% if dead %}<p class="small dead-note">{{ icon('u-skull') }} <b>Погиб</b>{% if tv.dust %} (обращён в прах){% endif %}</p>
         {% elif tv.death.s >= 3 %}<p class="small stable-note">{{ icon('u-heart') }} <b>Стабилизирован.</b> Без сознания, спасброски больше не нужны. Если раньше не вылечат, через <b>1к4 часа</b> придёт в себя с 1 хитом.</p>{% endif %}
       </div>
       {% endif %}

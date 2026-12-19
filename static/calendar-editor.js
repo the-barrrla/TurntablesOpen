@@ -106,7 +106,7 @@
     var m = st.months[i];
     if (fromRing && m) {
       var s = seasonOf(st, m.season);
-      tip.textContent = (m.name || 'Без названия') + ' · ' + m.days + ' ' + plural(m.days, 'день', 'дня', 'дней') + (s ? ' · ' + s.name : '');
+      tip.textContent = (m.name || 'Без названия') + ' (' + m.days + ' ' + plural(m.days, 'день', 'дня', 'дней') + ')' + (s ? ' · ' + s.name : '');
       tip.className = 'ce-ring-tip sc-' + (s ? s.color : 'none');
       tip.hidden = false;
     } else tip.hidden = true;
@@ -285,13 +285,15 @@
     return true;
   }
   form.addEventListener('pointerdown', function (e) {
-    var g = e.target.closest('[data-ce-grip]'); if (!g || e.button) return;
-    var row = g.closest('[data-ce-row]'), list = row.parentNode, kind = list.dataset.ceList, flat = kind === 'weekday';
+    var g = e.target.closest('[data-ce-grip]'); if (!g || e.button || dragging) return;
+    var row = g.closest('[data-ce-row]'), list = row.parentNode, kind = list.dataset.ceList, flat = kind === 'weekday', id = e.pointerId;
     e.preventDefault();
-    g.setPointerCapture(e.pointerId);
+    try { g.setPointerCapture(id); } catch (er) { /* ничего */ }
     var ox = e.clientX, oy = e.clientY;
     dragging = row; row.classList.add('is-drag'); list.classList.add('is-sorting');
     function onMove(ev) {
+      if (ev.pointerId !== id) return;
+      if (ev.pointerType === 'mouse' && !(ev.buttons & 1)) { onUp(); return; }   // кнопку отпустили за окном — строка не тянется дальше
       var px = ev.clientX, py = ev.clientY, sibs = rows(kind).filter(function (r) { return r !== row; }), before = null;
       for (var i = 0; i < sibs.length; i++) {
         var r = sibs[i].getBoundingClientRect();
@@ -303,14 +305,20 @@
       row.style.transform = 'translate(' + (flat ? px - ox : 0) + 'px,' + (py - oy) + 'px)';
       if (py < 70) window.scrollBy(0, -12); else if (py > window.innerHeight - 90) window.scrollBy(0, 12);
     }
-    function onUp() {
-      g.removeEventListener('pointermove', onMove); g.removeEventListener('pointerup', onUp); g.removeEventListener('pointercancel', onUp);
+    function onUp(ev) {
+      if (ev && ev.pointerId !== undefined && ev.pointerId !== id) return;
+      document.removeEventListener('pointermove', onMove); document.removeEventListener('pointerup', onUp);
+      document.removeEventListener('pointercancel', onUp); window.removeEventListener('blur', onUp);
       row.style.transform = '';
       row.classList.remove('is-drag'); list.classList.remove('is-sorting');
       dragging = null;
       update();
     }
-    g.addEventListener('pointermove', onMove); g.addEventListener('pointerup', onUp); g.addEventListener('pointercancel', onUp);
+    // Строка переезжает в списке (insertBefore), и браузер при этом отпускает захват указателя: дальше события идут
+    // тому, что под курсором. Слушая только ручку, отпускание мимо неё терялось — строка оставалась сдвинутой
+    // и прыгала за мышью. Поэтому движение и отпускание ловим на всём документе.
+    document.addEventListener('pointermove', onMove); document.addEventListener('pointerup', onUp);
+    document.addEventListener('pointercancel', onUp); window.addEventListener('blur', onUp);
   });
   form.addEventListener('keydown', function (e) {
     var g = e.target.closest && e.target.closest('[data-ce-grip]'); if (!g) return;
@@ -363,12 +371,12 @@
       if (u && u.dataset.ceUnit === 'лет') u.textContent = plural(v, 'год', 'года', 'лет');
     });
     // счётчики
-    q('[data-ce-mcount]').textContent = n + ' ' + plural(n, 'месяц', 'месяца', 'месяцев') + ' · ' + yd + ' ' + plural(yd, 'день', 'дня', 'дней');
+    q('[data-ce-mcount]').textContent = n + ' ' + plural(n, 'месяц', 'месяца', 'месяцев') + ' | ' + yd + ' ' + plural(yd, 'день', 'дня', 'дней');
     q('[data-ce-scount]').textContent = st.seasons.length ? st.seasons.length + ' ' + plural(st.seasons.length, 'сезон', 'сезона', 'сезонов') : '';
     q('[data-ce-wcount]').textContent = wk + ' ' + plural(wk, 'день', 'дня', 'дней');
     q('[data-ce-ecount]').textContent = st.eras.length + ' ' + plural(st.eras.length, 'эпоха', 'эпохи', 'эпох');
-    q('[data-ce-summary]').textContent = n + ' ' + plural(n, 'месяц', 'месяца', 'месяцев') + ' · ' + yd + ' ' + plural(yd, 'день', 'дня', 'дней') +
-      ' в году · неделя ' + wk + ' ' + plural(wk, 'день', 'дня', 'дней');
+    q('[data-ce-summary]').textContent = n + ' ' + plural(n, 'месяц', 'месяца', 'месяцев') + ' | ' + yd + ' ' + plural(yd, 'день', 'дня', 'дней') +
+      ' в году | неделя ' + wk + ' ' + plural(wk, 'день', 'дня', 'дней');
     q('[data-ce-total]').textContent = yd;
     q('[data-ce-total-w]').textContent = plural(yd, 'день', 'дня', 'дней') + ' в году';
     drawRing(st);

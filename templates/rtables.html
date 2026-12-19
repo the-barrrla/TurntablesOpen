@@ -20,7 +20,7 @@
     <a class="rt-card" href="{{ url_for('rtable_view', cid=c.id, tkey=t.key) }}" data-name="{{ t.name|lower }}">
       <span class="rt-die" aria-label="кость">к{{ t.die }}</span>
       <span class="rt-card-main"><b>{{ t.name }}</b>
-        <small class="muted">{{ t.rows|length }} {{ t.rows|length|plural('строка', 'строки', 'строк') }} · {{ 'встроенная' if t.builtin else ('копия' if t.src else 'своя') }}</small></span>
+        <small class="muted">{{ t.rows|length }} {{ t.rows|length|plural('строка', 'строки', 'строк') }}, {{ 'встроенная' if t.builtin else ('копия' if t.src else 'своя') }}</small></span>
     </a>
     {% endfor %}
   </div>
@@ -32,8 +32,8 @@
 <section class="card rt-recent">
   <h2>Недавние результаты</h2>
   <ul class="rt-history">
-    {% for r in recent %}<li><a href="{{ url_for('rtable_view', cid=c.id, tkey=r.tkey) }}">{{ r.name }}</a> · <b>{{ r.roll }}</b> — {{ r.text }}
-      <span class="muted small">· {{ 'всем' if r.shown else 'только мне' }} · {{ r.created_at[11:16] }}</span></li>{% endfor %}
+    {% for r in recent %}<li><a href="{{ url_for('rtable_view', cid=c.id, tkey=r.tkey) }}">{{ r.name }}</a>: <b>{{ r.roll }}</b> — {{ r.text }}
+      <span class="muted small">({{ 'всем' if r.shown else 'только мне' }}, {{ r.created_at[11:16] }})</span></li>{% endfor %}
   </ul>
 </section>
 {% endif %}

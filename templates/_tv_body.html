@@ -33,10 +33,10 @@
         {%- if h.form_end %}{% with age = h.form_end_age, word = false %}{% include "_shape_fx.html" %}{% endwith %}{% endif %}{% if h.dodge %}<span class="tv-dodge" title="Уклоняется">{{ icon('u-shield') }}</span>{% endif %}</span>
       <div class="tv-hero-body">
         <div class="tv-hero-name">{{ h.name }}{% if h.status != 'alive' %} <span class="status-badge status-{{ h.status }}">{{ h.status_name }}</span>{% endif %}</div>
-        <div class="tv-hero-sub muted">{{ [h.race_name, ((h.class_name ~ ' ') if h.class_name else '') ~ h.level ~ ' ур.']|select|join(' · ') }}</div>
+        <div class="tv-hero-sub muted">{{ [h.race_name, ((h.class_name ~ ' ') if h.class_name else '') ~ h.level ~ ' ур.']|select|join(', ') }}</div>
         {% if h.form %}<div class="tv-hero-shape">{{ icon('u-leaf') }} {{ h.name }} в облике: {{ h.form|lower }}</div>{% endif %}
         {{ hpbar(h) }}
-        {% if h.down %}<div class="tv-down">{{ icon('u-skull') }} Без сознания{% if h.death %} · ✓{{ h.death.s }} ✗{{ h.death.f }}{% endif %}</div>{% endif %}
+        {% if h.down %}<div class="tv-down">{{ icon('u-skull') }} Без сознания{% if h.death %}: ✓{{ h.death.s }} ✗{{ h.death.f }}{% endif %}</div>{% endif %}
         {{ chips(h.conditions, h.exhaustion, h.conc) }}
       </div>
     </article>
@@ -176,7 +176,7 @@
     {% for p in cmap.places %}<span class="cm-pin k-{{ p.kind }}" style="left: {{ p.x * 100 }}%; top: {{ p.y * 100 }}%"><span class="cm-pin-ic">{{ icon(p.icon) }}</span><span class="cm-pin-t">{{ p.title }}</span></span>{% endfor %}
     {% if last %}<span class="cm-party" style="left: {{ last.x * 100 }}%; top: {{ last.y * 100 }}%"><span class="cm-party-ring"></span><span class="cm-party-ic">{{ icon('u-shield') }}</span></span>{% endif %}
   </div>
-  <div class="tv-map-cap"><b>{{ cmap.title }}</b>{% if last %}<span>Отряд: {{ last.label or 'в пути' }}{{ ' · ' ~ last.short if last.short }}</span>{% elif clock %}<span>{{ clock.date }}</span>{% endif %}</div>
+  <div class="tv-map-cap"><b>{{ cmap.title }}</b>{% if last %}<span>Отряд: {{ last.label or 'в пути' }}{{ ', ' ~ last.short if last.short }}</span>{% elif clock %}<span>{{ clock.date }}</span>{% endif %}</div>
 </div>
 {% else %}<div class="tv-empty"><p>Карта не найдена</p></div>{% endif %}
 {% elif page == 'show' %}
@@ -214,7 +214,7 @@
 
 {% elif page == 'ref' %}
 <div class="tv-page tv-read tv-ref">
-  {% if ref %}<p class="tv-kicker">Справочник · {{ ref.kicker }}</p>{{ ref.html }}
+  {% if ref %}<p class="tv-kicker">Справочник: {{ ref.kicker }}</p>{{ ref.html }}
   {% else %}<p class="tv-muted">Запись справочника не найдена.</p>{% endif %}
 </div>
 {% endif %}

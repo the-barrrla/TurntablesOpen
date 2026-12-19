@@ -39,7 +39,7 @@
         {% if opts.weapons %}
         <label>Чем бьёт
           <select id="src-weapon"><option value="">— своё —</option>
-            {% for w in opts.weapons %}<option value="{{ w.id }}" data-name="{{ w.name }}" data-dtype="{{ w.dtype }}" data-ranged="{{ '1' if w.ranged }}" data-hint="{{ w.to_hit }} к попаданию · {{ w.damage }} {{ w.dtype }}{{ ' + ' ~ w.extra if w.extra }}">{{ w.name }} ({{ w.to_hit }}, {{ w.damage }})</option>{% endfor %}
+            {% for w in opts.weapons %}<option value="{{ w.id }}" data-name="{{ w.name }}" data-dtype="{{ w.dtype }}" data-ranged="{{ '1' if w.ranged }}" data-hint="{{ w.to_hit }} к попаданию | {{ w.damage }} {{ w.dtype }}{{ ' + ' ~ w.extra if w.extra }}">{{ w.name }} ({{ w.to_hit }}, {{ w.damage }})</option>{% endfor %}
           </select></label>
         <p class="muted small src-hint" id="weapon-hint"></p>
         {% endif %}
@@ -103,7 +103,7 @@
           <label id="pe-field" hidden>Вид урона <select name="pe_dt" id="pe_dt"><option value="">— выберите —</option>{% for k in ('acid', 'cold', 'fire', 'lightning', 'thunder') %}<option value="{{ k }}">{{ dtype_ru[k] }}</option>{% endfor %}</select></label>
         </div>
         <label class="small-f" id="cs-level-field" hidden>Круг заклинания цели <input name="cs_level" type="number" min="1" max="9" inputmode="numeric" placeholder="?"></label>
-        {% if opts.spell_attack %}<p class="muted small">Атака заклинанием {{ opts.spell_attack.attack }} · Сл спасброска {{ opts.spell_attack.dc }}</p>{% endif %}
+        {% if opts.spell_attack %}<p class="muted small">Атака заклинанием {{ opts.spell_attack.attack }} | Сл спасброска {{ opts.spell_attack.dc }}</p>{% endif %}
         {% endif %}
         {% if opts.prep %}
         <p class="muted small" id="prep-hint">{% if opts.prep.limit and not opts.prep.have %}{{ icon('u-warning') }} Заклинания на день не подготовлены: <a href="{{ opts.prep_url }}">подготовить</a>. {% endif %}В списке заговоры и подготовленные заклинания ({{ opts.prep.have }} из {{ opts.prep.limit or 0 }}).{% if opts.prep.book %} Ритуалы из книги можно накладывать и без подготовки, но только ритуалом, без ячейки.{% endif %}</p>
@@ -125,7 +125,7 @@
         {% if opts.abilities %}
         <label>Умение
           <select id="src-feature"><option value="">— своё —</option>
-            {% for group, lst in opts.abilities|groupby('group') %}<optgroup label="{{ group }}">{% for a in lst %}<option value="{{ a.name }}" data-desc="{{ a.desc }}" data-econ="{{ a.econ }}" data-ac-key="{{ ac_features.get(a.name, '') }}">{{ a.name }}{% if a.econ != 'special' %} · {{ a.econ_name }}{% endif %}</option>{% endfor %}</optgroup>{% endfor %}
+            {% for group, lst in opts.abilities|groupby('group') %}<optgroup label="{{ group }}">{% for a in lst %}<option value="{{ a.name }}" data-desc="{{ a.desc }}" data-econ="{{ a.econ }}" data-ac-key="{{ ac_features.get(a.name, '') }}">{{ a.name }}{% if a.econ != 'special' %} ({{ a.econ_name }}){% endif %}</option>{% endfor %}</optgroup>{% endfor %}
           </select></label>
         <p class="muted small src-hint" id="feature-hint"></p>
         {% endif %}
@@ -356,6 +356,7 @@
     rf.hidden = !(a && a.restore); rs.disabled = rf.hidden;
     pf.hidden = !(a && a.energy); document.getElementById('pe_dt').disabled = pf.hidden;
     box.hidden = rf.hidden && pf.hidden;
+    if (window.DamageParts) { DamageParts.drop('own-part'); if (a && a.part) DamageParts.add(a.part.dt, a.part.dice, 'own-part'); }    // второй вид урона своего заклинания
     var again = !!(s && s.conc && ACONC && s.name.toLowerCase() === ACONC);      // повтор под своей концентрацией — без ячейки
     if (a || again) setTimeout(function () {
       if (a) {
@@ -480,7 +481,7 @@
     if (dmg) parts.push(dmg + ' ' + (DTIN[n.dt] || 'урона'));
     if (heal) parts.push('лечение ' + heal + ((n.heal || '').indexOf('+мод') >= 0 ? ' + модификатор' : ''));
     if (n.cond) { var cs = f.querySelector('select[name=cond]'); if (cs) cs.value = n.cond; parts.push('состояние на цели (выбрано ниже)'); }
-    h.className = 'small spell-nums-hint ok'; h.textContent = 'Бросайте: ' + parts.join(' · ');
+    h.className = 'small spell-nums-hint ok'; h.textContent = 'Бросайте: ' + parts.join(' | ');
     if (dmg) { setRadio('effect', 'damage'); if (n.dt && f.dtype) f.dtype.value = DT[n.dt]; }
     else if (heal) setRadio('effect', 'heal');
     document.dispatchEvent(new CustomEvent('spell-nums', {detail: {spell: s, nums: n, dmg: dmg, heal: heal}}));

@@ -140,7 +140,7 @@ with sync_playwright() as p:
     for pt in ((10 * 70 + 4, 2 * 70 - 5), (13 * 70 - 3, 2 * 70 + 4), (13 * 70 + 2, 5 * 70 - 2)):
         tap(gm, pt)
         gm.wait_for_timeout(380)
-    ok("Готово · 3" in gm.inner_text("[data-vtt-sub]"), "ломаная: три касания — три точки")
+    ok("Готово (3)" in gm.inner_text("[data-vtt-sub]"), "ломаная: три касания — три точки")
     gm.keyboard.press("Enter")
     gm.wait_for_function(f"{API}.S.walls.length === {n + 2}")
     ok(gm.evaluate(f"{API}.S.walls.slice(-2).map(function (w) {{ return w.s; }})") == [[700, 140, 910, 140], [910, 140, 910, 350]], "Enter — две стены по трём точкам, точки притянулись к углам клеток")

@@ -97,7 +97,7 @@
   }
   function render() {
     var here = onPage(st), pct = Math.round(100 * st.i / Math.max(1, st.total - 1)), all = st.run === 'all';
-    var h = '<div class="tut-top"><span class="tut-badge">' + (all ? 'Глава ' + st.n + ' из ' + st.chapters + ' · ' : 'Обучение · ') + esc(st.chapter) + '</span>' +
+    var h = '<div class="tut-top"><span class="tut-badge">' + (all ? 'Глава ' + st.n + ' из ' + st.chapters + ' · ' : 'Обучение: ') + esc(st.chapter) + '</span>' +
       '<span class="tut-mini" title="Развернуть туториал">🎓 Шаг ' + (st.i + 1) + '/' + st.total + '</span>' +
       '<button type="button" class="tut-x" data-tut="min" title="Свернуть / развернуть" aria-label="Свернуть или развернуть окошко туториала">▾</button></div>' +
       '<div class="tut-bar"><i style="width:' + pct + '%"></i></div>';

@@ -12,7 +12,7 @@
 <p class="crumbs muted small"><a href="{{ url_for('party', cid=c.id) }}">← Отряд</a></p>
 <div class="section-head log-page-head">
   <h1>Лог</h1>
-  <span class="muted small">{{ campaign_title(c) }} · {{ total }} {{ total|plural('запись', 'записи', 'записей') }}</span>
+  <span class="muted small">{{ campaign_title(c) }} ({{ total }} {{ total|plural('запись', 'записи', 'записей') }})</span>
   <span class="lp-acts">
     <a class="btn btn-small btn-ghost" data-log-export href="{{ url_for('log_export', cid=c.id, session=sel, who=flt.who, kind=flt.kind, q=flt.q) }}">{{ icon('u-download') }} Скачать .txt</a>
     <details class="menu lp-more">

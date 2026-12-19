@@ -85,7 +85,7 @@ ok(m["link_kind"] == "npc" and m["link_ref"] == str(nid) and m["stage"] == "embe
 ok(os.path.isfile(os.path.join(A.DATA_DIR, "models", m["file"])), "файл лежит в data/models")
 
 g = pl.get("/models").get_data(as_text=True)
-ok("Кубик судьбы" in g and "НПС · Барон Грей" in g and "model-viewer.min.js" in g, "игрок видит модель и привязку в галерее")
+ok("Кубик судьбы" in g and "НПС: Барон Грей" in g and "model-viewer.min.js" in g, "игрок видит модель и привязку в галерее")
 v = pl.get(f"/models/{m['id']}").get_data(as_text=True)
 ok("<strong>всегда</strong>" in v and "Проклят" not in v, "описание — разметкой вики, тайное скрыто от игрока")
 ok("Проклят" in gm.get(f"/models/{m['id']}").get_data(as_text=True), "Мастер видит тайное")

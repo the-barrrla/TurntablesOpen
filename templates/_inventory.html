@@ -59,7 +59,7 @@
         {% if it.data.attuned %}<span class="tag-on att">настроено</span>{% elif it.data.attunement %}<span class="muted small">требует настройки</span>{% endif %}
         {% if it.data.charges_max %}<span class="tag-on charges" title="{{ ('Восстановление ' ~ it.data.recharge ~ ' ' ~ recharge_when_names.get(it.data.recharge_when, '')) if it.data.recharge }}">Заряды {{ it.data.charges }}/{{ it.data.charges_max }}</span>{% endif %}
         {% if it.data.lit %}<span class="tag-on lit">{{ icon('u-flame') }} горит</span>{% endif %}
-        {% if it.data.unid %}<span class="muted small">неопознан{% if is_admin %}, на самом деле «{{ it.data.true_name }}»{% endif %}{% if it.data.id_request %} · запрос: {{ it.data.id_request }}{% endif %}</span>{% endif %}
+        {% if it.data.unid %}<span class="muted small">неопознан{% if is_admin %}, на самом деле «{{ it.data.true_name }}»{% endif %}{% if it.data.id_request %} (запрос: {{ it.data.id_request }}){% endif %}</span>{% endif %}
         {% if is_admin and it.data.cursed %}<span class="badge secret" title="Игроки не видят">проклят</span>{% endif %}
         {% if it.summary %}<div class="small muted">{{ it.summary }}</div>{% endif %}
         {% if it.data.notes %}<div class="small pre">{{ it.data.notes }}</div>{% endif %}

@@ -9,6 +9,7 @@
   <nav class="ref-secnav" aria-label="Разделы справочника">
     {% for s in sections %}<a class="chip{{ ' active' if s.id == sec }}" href="{{ url_for('ref_section', sec=s.id) }}"{% if s.id == sec %} aria-current="page"{% endif %}>{{ s.title }}</a>{% endfor %}
     {% if is_admin %}<a class="chip" href="{{ url_for('bestiary_list') }}">Бестиарий</a>{% endif %}
+    {% if sec == 'spells' and current_user %}<a class="chip" href="{{ url_for('own_spells_list') if is_admin else url_for('own_spell_offers') }}">★ {{ 'Мои заклинания' if is_admin else 'Предложить своё' }}</a>{% endif %}
   </nav>
 </div>
 

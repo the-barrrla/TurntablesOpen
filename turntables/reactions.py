@@ -297,7 +297,7 @@ def install(a):
             db.execute("UPDATE attack_rolls SET data = ? WHERE id = ?", (json.dumps(rd, ensure_ascii=False), roll_row["id"]))
         d.update(answer=choice, note=note)
         db.execute("UPDATE reaction_asks SET status = 'answered', data = ? WHERE id = ?", (json.dumps(d, ensure_ascii=False), rid))
-        a.log_event(cid, f"{c['name']}: реакция «{NAMES[choice]}»" + (f" ({spent})" if spent else "") + (f" · {note}" if note else ""),
+        a.log_event(cid, f"{c['name']}: реакция «{NAMES[choice]}»" + (f" ({spent})" if spent else "") + (f", {note}" if note else ""),
                     kind="action", undo=snap.dump())
         db.commit()
         return {"ok": True, "note": note, "href": href}

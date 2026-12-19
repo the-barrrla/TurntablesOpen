@@ -1,0 +1,46 @@
+{# Мои заклинания (turntables/own_spells.py): готовые, черновики и архив. Только Мастеру. #}
+{% extends "base.html" %}
+{% block title %}Мои заклинания{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('own-spells.css') }}">{% endblock %}
+{% block content %}
+<div class="section-head">
+  <h1>{{ icon('u-magic') }} Мои заклинания</h1>
+  <a class="btn btn-small" href="{{ url_for('own_spell_edit') }}">+ Своё заклинание</a>
+</div>
+<p class="muted small tip-line">Своё заклинание работает как справочное: его видят справочник, лист героя и окно «Действие». Сделать копию справочного — кнопка «Сделать своё на основе» на его странице.</p>
+{% if asks %}
+<h2 class="card-title">Предложения игроков</h2>
+<ul class="own-offers">
+  {% for it in asks %}{% set sp = it.sp %}
+  <li class="card own-offer own-offer-{{ sp.offer }}">
+    <a href="{{ url_for('own_spell_edit', oid=sp.own_id) }}"><b>{{ sp.name }}</b></a>
+    <span class="muted small">{{ 'заговор' if sp.level == 0 else sp.level ~ ' круг' }}, {{ sp.school|lower }} (от {{ sp.by_name or 'игрока' }})</span>
+    <span class="badge">{{ offer[sp.offer] }}</span>
+    {% if it.line %}<p class="small muted">{{ it.line }}</p>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% if items %}
+<div class="table-wrap">
+<table class="table own-spells-table">
+  <tr><th>Заклинание</th><th>Числа</th></tr>
+  {% for it in items %}{% set sp = it.sp %}
+  <tr class="own-{{ sp.status }}">
+    <td><a href="{{ url_for('spell_view', sid=sp.id) }}">★ {{ sp.name }}</a>
+      {% if sp.status != 'ready' %} <span class="badge">{{ status[sp.status] }}</span>{% endif %}
+      <br><span class="muted small">{{ 'заговор' if sp.level == 0 else sp.level ~ ' круг' }}, {{ sp.school|lower }}</span>
+      <br><span class="small own-who">{{ it.classes|join(', ') if sp.access == 'classes' else 'только выдать' }}</span></td>
+    <td>{{ it.line or '—' }}</td>
+  </tr>
+  {% endfor %}
+</table>
+</div>
+{% elif not asks %}
+<div class="card empty-state">
+  <p>Своих заклинаний пока нет.</p>
+  <p class="muted small">Придумайте с нуля или возьмите справочное за основу: «Огненный шар», который бьёт холодом, или заговор для одного героя.</p>
+  <p><a class="btn" href="{{ url_for('own_spell_edit') }}">+ Своё заклинание</a> <a class="btn btn-ghost" href="{{ url_for('ref_section', sec='spells') }}">Справочник заклинаний</a></p>
+</div>
+{% endif %}
+{% endblock %}

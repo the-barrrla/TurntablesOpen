@@ -41,7 +41,7 @@
   </div>
   {% if maps %}<div class="ml-l"><span class="muted small">Предложить плейлист, когда на телевизоре открыта карта</span>
     <input type="hidden" name="maps_sent" value="1">
-    <div class="ml-checks">{% for m in maps %}<label><input type="checkbox" name="maps" value="{{ m.id }}"{{ ' checked' if m.id in p.maps }}> {{ m.title }} <span class="muted">· {{ m.camp }}</span></label>{% endfor %}</div>
+    <div class="ml-checks">{% for m in maps %}<label><input type="checkbox" name="maps" value="{{ m.id }}"{{ ' checked' if m.id in p.maps }}> {{ m.title }} <span class="muted">({{ m.camp }})</span></label>{% endfor %}</div>
   </div>{% endif %}
   <div class="ml-actions">
     <button class="btn btn-small">{{ 'Сохранить' if p.id else 'Создать плейлист' }}</button>

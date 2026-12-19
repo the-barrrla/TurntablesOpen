@@ -22,7 +22,7 @@
 </li>
 {%- endmacro %}
 {% block content %}
-<p class="small"><a href="{{ url_for('rtables', cid=c.id) }}">← Все таблицы</a>{% if t.key %} · <a href="{{ url_for('rtable_view', cid=c.id, tkey=t.key) }}">к таблице</a>{% endif %}</p>
+<p class="small"><a href="{{ url_for('rtables', cid=c.id) }}">← Все таблицы</a>{% if t.key %}&emsp;<a href="{{ url_for('rtable_view', cid=c.id, tkey=t.key) }}">к таблице</a>{% endif %}</p>
 <h1>{{ icon('u-dice') }} {{ t.name or 'Новая таблица' }}</h1>
 <form method="post" class="rte" data-unsaved="button.rte-save" data-parse="{{ url_for('rtable_parse', cid=c.id) }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

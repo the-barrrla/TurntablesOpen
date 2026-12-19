@@ -1,0 +1,29 @@
+{# Игроку: его заклинания, предложенные Мастеру. #}
+{% extends "base.html" %}
+{% block title %}Мои предложения заклинаний{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('own-spells.css') }}">{% endblock %}
+{% block content %}
+<div class="section-head">
+  <h1>{{ icon('u-magic') }} Предложить заклинание</h1>
+  <a class="btn btn-small" href="{{ url_for('own_spell_offer') }}">+ Новое</a>
+</div>
+<p class="muted small tip-line">Придумайте заклинание для своего героя: Мастер посмотрит, может поправить и решит. Взять справочное за основу — кнопка «Предложить на его основе» на странице заклинания.</p>
+{% if items %}
+<ul class="own-offers">
+  {% for sp in items %}
+  <li class="card own-offer own-offer-{{ sp.offer }}">
+    <a href="{{ url_for('spell_view', sid=sp.id) if sp.offer == 'accepted' else url_for('own_spell_offer', oid=sp.own_id) }}"><b>{{ sp.name }}</b></a>
+    <span class="muted small">{{ 'заговор' if sp.level == 0 else sp.level ~ ' круг' }} · {{ sp.school }}</span>
+    <span class="badge">{{ offer[sp.offer] }}</span>
+    {% if sp.offer_note and sp.offer in ('returned', 'rejected') %}<p class="small">Мастер: «{{ sp.offer_note }}»</p>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<div class="card empty-state">
+  <p>Вы пока ничего не предлагали.</p>
+  <p class="muted small">Например, «Ледяной шар» вместо «Огненного» или заговор, который знает только ваш герой.</p>
+  <p><a class="btn" href="{{ url_for('own_spell_offer') }}">+ Предложить заклинание</a> <a class="btn btn-ghost" href="{{ url_for('ref_section', sec='spells') }}">Справочник заклинаний</a></p>
+</div>
+{% endif %}
+{% endblock %}

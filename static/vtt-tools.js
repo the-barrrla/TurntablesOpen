@@ -245,7 +245,7 @@ window.VTTTools = function (api) {
     var pts = path.map(function (c) { return G.cellCenter(g, c); }), end = api.snap(pt.x, pt.y, t.size), to = {};
     to[t.id] = [end.x, end.y];
     api.post(U.token, {action: 'move', ids: ids([t.id]), to: JSON.stringify(to), path: JSON.stringify(pts.slice(1, -1)), free: free ? '1' : '0'}).then(function (j) {
-      if (j && j.ok && j.move) { toast('info', t.name + ': ' + j.move.ft + ' фт.' + (j.move.over ? ' · сверх скорости +' + j.move.over : j.move.left != null ? ' · осталось ' + j.move.left : '')); (j.move.hints || []).forEach(function (h) { toast('info', 'На пути: ' + h + '.'); }); }
+      if (j && j.ok && j.move) { toast('info', t.name + ': ' + j.move.ft + ' фт.' + (j.move.over ? ' (сверх скорости +' + j.move.over + ')' : j.move.left != null ? ' (осталось ' + j.move.left + ')' : '')); (j.move.hints || []).forEach(function (h) { toast('info', 'На пути: ' + h + '.'); }); }
     });
   }
 
@@ -378,7 +378,7 @@ window.VTTTools = function (api) {
     var m = t.mv; if (!m) return '';
     var turn = m.fight && m.turn, h = '<div class="vi-move"><b>' + ic('u-footprints') + ' ' + esc(api.moveText(t)) + '</b><div class="row">';
     if (turn) h += '<button type="button" class="btn btn-small" data-mv="dash">' + ic('u-dash') + ' Рывок</button>' + (m.dis ? '<span class="chip on">Отход</span>' : '<button type="button" class="btn btn-small btn-ghost" data-mv="disengage">Отход</button>');
-    if (t.kind !== 'mon') h += m.prone ? '<button type="button" class="btn btn-small" data-mv="stand">Встать' + (turn ? ' · ' + Math.floor(m.speed / 2) + ' фт.' : '') + '</button>' : '<button type="button" class="btn btn-small btn-ghost" data-mv="prone">Упасть ничком</button>';
+    if (t.kind !== 'mon') h += m.prone ? '<button type="button" class="btn btn-small" data-mv="stand">Встать' + (turn ? ' (' + Math.floor(m.speed / 2) + ' фт.)' : '') + '</button>' : '<button type="button" class="btn btn-small btn-ghost" data-mv="prone">Упасть ничком</button>';
     h += '<button type="button" class="btn btn-small btn-ghost" data-mv="goto" data-tip="Умный путь: кратчайший в обход труднопроходимого и занятого">' + ic('u-compass') + ' Идти сюда…</button>';
     if (m.fight && !m.turn && t.kind === 'pc') h += '<button type="button" class="btn btn-small btn-ghost" data-mv="allow" aria-pressed="' + !!m.allow + '">' + (m.allow ? 'Ход вне очереди разрешён' : 'Разрешить ход сейчас') + '</button>';
     h += '</div>';
@@ -433,11 +433,11 @@ window.VTTTools = function (api) {
   function where(o) { return o.here ? 'уже на этом поле, можно переставить' : o.else ? 'сейчас на другом поле, можно перевести сюда' : 'ещё не на поле'; }
   function drawPalette() {
     var p = palette, box = panes.tokens; if (!p) return;
-    var tabs = [['party', 'Отряд'], ['npc', 'НПС'], ['mon', 'Бестиарий'], ['grp', 'Группы'], ['fight', 'Бой' + (p.combat.length ? ' · ' + p.combat.length : '')]];
+    var tabs = [['party', 'Отряд'], ['npc', 'НПС'], ['mon', 'Бестиарий'], ['grp', 'Группы'], ['fight', 'Бой' + (p.combat.length ? ' (' + p.combat.length + ')' : '')]];
     var h = '<div class="seg">' + tabs.map(function (t) { return '<button type="button" data-pal-tab="' + t[0] + '" aria-pressed="' + (palTab === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div>';
     if (palTab === 'party') {
       var away = p.heroes.filter(function (x) { return !x.here; });
-      h += (p.heroes.length ? '<div class="row"><button type="button" class="btn btn-small" data-pal="party">' + ic('u-users') + ' Поставить отряд строем' + (away.length && away.length < p.heroes.length ? ' · ' + away.length : '') + '</button></div>' : '') +
+      h += (p.heroes.length ? '<div class="row"><button type="button" class="btn btn-small" data-pal="party">' + ic('u-users') + ' Поставить отряд строем' + (away.length && away.length < p.heroes.length ? ' (' + away.length + ')' : '') + '</button></div>' : '') +
         '<ul class="vtt-list">' + (p.heroes.map(function (x) { return '<li>' + mini(x) + '<span class="nm"><b>' + esc(x.name) + '</b><small>' + where(x) + '</small></span><button type="button" class="btn btn-small btn-ghost" data-pal-one="pc:' + x.id + '">Поставить</button></li>'; }).join('') ||
         '<li class="vtt-muted">В кампании пока нет героев.</li>') + '</ul>';
     } else if (palTab === 'npc') {
@@ -454,13 +454,13 @@ window.VTTTools = function (api) {
         '<label class="switch sw-line"><input type="checkbox" data-pal-hidden' + (drawPalette.hidden ? ' checked' : '') + '><span class="slider"></span> Поставить спрятанными (засада)</label>' +
         '<label class="switch sw-line"><input type="checkbox" data-pal-wait' + (drawPalette.wait === false ? '' : ' checked') + '><span class="slider"></span> Номер при появлении</label>';
     } else if (palTab === 'fight') {
-      h += (p.combat.length ? '<div class="row"><button type="button" class="btn btn-small" data-pal="fight">' + ic('u-combat') + ' Поставить всех · ' + p.combat.length + '</button></div>' : '') +
+      h += (p.combat.length ? '<div class="row"><button type="button" class="btn btn-small" data-pal="fight">' + ic('u-combat') + ' Поставить всех (' + p.combat.length + ')</button></div>' : '') +
         '<ul class="vtt-list">' + (p.combat.map(function (x) { return '<li><span class="nm"><b>' + esc(x.name) + '</b><small>участник боя без фишки</small></span><button type="button" class="btn btn-small btn-ghost" data-pal-one="cb:' + x.id + '">Поставить</button></li>'; }).join('') ||
         '<li class="vtt-muted">' + (S.combat ? 'У всех участников боя есть фишки.' : 'Бой не идёт.') + '</li>') + '</ul>';
     }
     if (palTab === 'grp') {            // группы врагов: сохранённый состав ставится одним касанием на любом поле кампании
       var nsel = api.selected().length;
-      h += '<div class="row"><input type="text" maxlength="60" class="grow" data-grp-title placeholder="Название: «Засада у моста»"><button type="button" class="btn btn-small" data-grp="save"' + (nsel ? '' : ' disabled') + ' data-tip="Существа из выделенных фишек; герои и НПС в группу не входят">Сохранить выделенные' + (nsel ? ' · ' + nsel : '') + '</button></div>' +
+      h += '<div class="row"><input type="text" maxlength="60" class="grow" data-grp-title placeholder="Название: «Засада у моста»"><button type="button" class="btn btn-small" data-grp="save"' + (nsel ? '' : ' disabled') + ' data-tip="Существа из выделенных фишек; герои и НПС в группу не входят">Сохранить выделенные' + (nsel ? ' (' + nsel + ')' : '') + '</button></div>' +
         '<ul class="vtt-list">' + ((p.groups || []).map(function (x) { return '<li><span class="nm"><b>' + esc(x.title) + '</b><small>' + esc(x.text) + (x.hidden ? ' · спрятанными' : '') + '</small></span>' +
           '<button type="button" class="btn btn-small btn-ghost" data-grp="place" data-id="' + x.id + '"' + (x.n ? '' : ' disabled') + '>Поставить</button><button type="button" class="icon-btn" data-grp="del" data-id="' + x.id + '" aria-label="Удалить группу">×</button></li>'; }).join('') ||
         '<li class="vtt-muted">Групп пока нет. Выделите на поле фишки существ и нажмите «Сохранить выделенные». Потом эту группу можно поставить одним касанием на любом поле.</li>') + '</ul>';
@@ -597,8 +597,8 @@ window.VTTTools = function (api) {
   function encHtml(j) {
     if (!j || !j.ok || j.off || !j.text) return '';
     var who = (j.enemies || []).map(function (e) { return esc(e.name) + (e.n > 1 ? ' × ' + e.n : '') + ' (' + e.xp + ')'; }).join(', ');
-    return '<b>' + ic('u-combat') + ' ' + esc(j.text) + '</b>' + (j.count ? '<small>' + who + (j.skipped ? ' · без опыта: ' + j.skipped : '') + (j.heroes ? ' · герои' + (j.on_field ? ' на поле' : ' кампании') + ': ' + j.heroes + ' (ур. ' + j.levels.join(', ') + ')' : '') +
-      (j.heroes ? ' · пороги: ' + j.thresholds.join(' / ') : '') + '</small>' : '');
+    return '<b>' + ic('u-combat') + ' ' + esc(j.text) + '</b>' + (j.count ? '<small>' + who + (j.skipped ? '; без опыта: ' + j.skipped : '') + (j.heroes ? '; герои' + (j.on_field ? ' на поле' : ' кампании') + ': ' + j.heroes + ' (ур. ' + j.levels.join(', ') + ')' : '') +
+      (j.heroes ? '; пороги: ' + j.thresholds.join(' / ') : '') + '</small>' : '');
   }
   function encounterLine(ids) {
     if (!ids.some(function (i) { var t = S.tokens[i]; return t && t.side === 'enemy'; })) return;
@@ -755,7 +755,7 @@ window.VTTTools = function (api) {
     list.sort(function (a, b) { return (order[a.kind] != null ? order[a.kind] : 2) - (order[b.kind] != null ? order[b.kind] : 2) || a.id - b.id; });
     $('[data-vtt-fight-list]', fightDlg).innerHTML = list.map(function (t) {
       return '<li><label class="switch" style="flex: 1"><input type="checkbox" value="' + t.id + '" checked><span class="slider"></span> <span class="nm"><b>' + esc(t.name) + '</b><small>' + KIND[t.kind] +
-        (t.live && t.live.max ? ' · хиты ' + t.live.hp + ' / ' + t.live.max : '') + (t.hidden ? ' · спрятан: игроки не увидят его в порядке ходов' : '') + '</small></span></label></li>';
+        (t.live && t.live.max ? ' · хиты ' + t.live.hp + ' / ' + t.live.max : '') + (t.hidden ? ' (спрятан: игроки не увидят его в порядке ходов)' : '') + '</small></span></label></li>';
     }).join('');
     fightDlg.showModal();
   }
@@ -777,7 +777,7 @@ window.VTTTools = function (api) {
     var here = c && c.map === S.field.id;
     $('[data-vtt-fight=start]').hidden = !!c && !here; $('[data-vtt-fight=place]').hidden = !c || here;
     var idle = $('[data-vtt-idle]'); if (idle) idle.textContent = c && !here ? 'Бой идёт без этого поля.' : 'Выделите фишки участников или начните бой со всеми на поле.';
-    if (c && c.waiting && here) { var s = $('[data-vtt-strip] .vs-round'); if (s) s.insertAdjacentHTML('beforeend', '<span class="hide-s"> · </span><a href="' + esc(U.party) + '#combat">ждём инициативу: ' + c.waiting + '</a>'); }
+    if (c && c.waiting && here) { var s = $('[data-vtt-strip] .vs-round'); if (s) s.insertAdjacentHTML('beforeend', '<span class="hide-s">&emsp;</span><a href="' + esc(U.party) + '#combat">ждём инициативу: ' + c.waiting + '</a>'); }
     drawFrame();
   });
   api.on('refused', function (j) { if (j && j.code === 'gone') api.poll('full'); });

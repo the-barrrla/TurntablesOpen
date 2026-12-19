@@ -120,7 +120,7 @@ window.VTTFog = function (api) {
     if (!bar) return;
     bar.hidden = !(n && f.mode !== 'none');
     if (!n) bar.innerHTML = '';
-    if (n) bar.innerHTML = '<button type="button" class="btn" data-fog="send">' + ic('u-eye') + ' Открыть игрокам · ' + n + '</button>' +
+    if (n) bar.innerHTML = '<button type="button" class="btn" data-fog="send">' + ic('u-eye') + ' Открыть игрокам (' + n + ')</button>' +
       '<button type="button" class="btn btn-ghost" data-fog="look" aria-pressed="' + preview + '">' + (preview ? 'Так увидят игроки' : 'Как увидят') + '</button>' +
       '<button type="button" class="btn btn-ghost" data-fog="discard">Отменить черновик</button>';
   }
@@ -139,7 +139,7 @@ window.VTTFog = function (api) {
     if (shape !== 'rooms') h += seg([['show', 'Открывать'], ['hide', 'Закрывать']], act, 'data-fog-act');
     if (shape === 'brush') h += '<span class="vtt-step"><button type="button" data-fog="smaller" aria-label="Кисть меньше">−</button><output>' + size + '</output><button type="button" data-fog="bigger" aria-label="Кисть больше">+</button></span>';
     if (shape === 'rect' || shape === 'poly') h += '<label class="switch"><input type="checkbox" data-fog-room' + (asRoom ? ' checked' : '') + '><span class="slider"></span> Как комнату</label>';
-    if (poly) h += '<button type="button" class="btn btn-small" data-fog="polydone">Готово · ' + poly.length + '</button><button type="button" class="btn btn-small btn-ghost" data-fog="polyno">Отмена</button>';
+    if (poly) h += '<button type="button" class="btn btn-small" data-fog="polydone">Готово (' + poly.length + ')</button><button type="button" class="btn btn-small btn-ghost" data-fog="polyno">Отмена</button>';
     h += '<button type="button" class="btn btn-small btn-ghost" data-fog="all">Открыть всё</button><button type="button" class="btn btn-small btn-ghost" data-fog="none">Закрыть всё</button>' +
       '<label class="switch"><input type="checkbox" data-fog-instant' + (f.instant ? ' checked' : '') + '><span class="slider"></span> Открывать сразу</label>' + (f.mode === 'both' ? memory : '');
     if (shape === 'rooms') h += '<span class="btn btn-small btn-ghost" style="cursor: default">' + ((f.rooms || []).length ? 'Коснитесь комнаты, чтобы открыть или закрыть её' : 'Комнат пока нет: обведите «Прямоуг.» или «Многоуг.» с галочкой «Как комнату»') + '</span>';

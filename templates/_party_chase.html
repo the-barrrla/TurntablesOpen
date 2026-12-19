@@ -14,7 +14,7 @@
     <span class="chase-tok {{ r.side }}" style="left: {{ r.x }}%; --dy: {{ i - (ns.cnt[k] - 1) / 2 }}" title="{{ loop.index }}. {{ r.name }}{{ ' — беглец' if r.side == 'quarry' else ' — преследователь' }}">{{ loop.index }}</span>
     {% endfor %}
   </div>
-  <p class="chase-legend small"><span class="chase-key quarry" aria-hidden="true"></span> беглецы <span class="chase-key pursuer" aria-hidden="true"></span> преследователи <span class="muted">· впереди — справа</span></p>
+  <p class="chase-legend small"><span class="chase-key quarry" aria-hidden="true"></span> беглецы <span class="chase-key pursuer" aria-hidden="true"></span> преследователи <span class="muted">(впереди — справа)</span></p>
   <ol class="chase-list">
     {% for r in chv.runners %}
     <li class="chase-row {{ r.side }}{{ ' out' if r.out }}">

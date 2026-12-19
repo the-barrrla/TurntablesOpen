@@ -21,7 +21,7 @@
 <section class="adm-panel" id="adm-game" aria-labelledby="adm-game-t">
   <h2 id="adm-game-t">Для игры</h2>
   <div class="gp-tiles">
-    <a class="gp-tile{{ ' need' if rul_n }}" href="{{ url_for('rulings_page') }}"><span class="gp-ic">{{ icon('u-warning') }}</span><span class="gp-tx"><b>На решение{% if rul_n %} · {{ rul_n }}{% endif %}</b><small>{{ 'игроки ждут ответа: можно ли «не по правилам»' if rul_n else 'вопросы «не по правилам» и все хоумрулы' }}</small></span></a>
+    <a class="gp-tile{{ ' need' if rul_n }}" href="{{ url_for('rulings_page') }}"><span class="gp-ic">{{ icon('u-warning') }}</span><span class="gp-tx"><b>На решение{% if rul_n %} ({{ rul_n }}){% endif %}</b><small>{{ 'игроки ждут ответа: можно ли «не по правилам»' if rul_n else 'вопросы «не по правилам» и все хоумрулы' }}</small></span></a>
     <a class="gp-tile" href="{{ url_for('notes_page') }}"><span class="gp-ic">{{ icon('u-quill') }}</span><span class="gp-tx"><b>Заметки игроков</b><small>что игроки записали для себя</small></span></a>
     <a class="gp-tile" href="{{ url_for('my_messages') }}"><span class="gp-ic">{{ icon('u-mail') }}</span><span class="gp-tx"><b>Тайные послания</b><small>написать игроку и архив отправленных</small></span></a>
     <a class="gp-tile" href="{{ url_for('rtables_home') }}"><span class="gp-ic">{{ icon('u-dice') }}</span><span class="gp-tx"><b>Таблицы случайностей</b><small>встречи, сокровища, безумие, свои таблицы</small></span></a>
@@ -58,7 +58,7 @@
       {% if u.id != current_user.id %}<input class="admin-check" type="checkbox" form="bulk-delete" name="selected_uid" value="{{ u.id }}" aria-label="Выбрать {{ u.username }}" data-name="{{ u.username }}">{% endif %}
       <span class="adm-ava" aria-hidden="true">{{ u.username[:1]|upper }}</span>
       <div class="adm-who"><b>{{ u.username }}</b><small class="muted">логин: <code>{{ u.login }}</code></small>
-        <small class="muted">{% if u.id in console.online %}<span class="adm-online">на сайте</span>{% elif u.last_seen %}был {{ u.last_seen|ago }}{% else %}ещё не заходил{% endif %} · с нами с {{ u.created_at[:10] }}</small></div>
+        <small class="muted">{% if u.id in console.online %}<span class="adm-online">на сайте</span>{% elif u.last_seen %}был {{ u.last_seen|ago }}{% else %}ещё не заходил{% endif %}, с нами с {{ u.created_at[:10] }}</small></div>
       <span class="chip adm-role">{{ 'Мастер' if u.is_admin else ('ТВ' if u.role == 'spectator' else 'Игрок') }}</span>
       {% if u.id != current_user.id %}
       <details class="menu adm-more">
@@ -211,7 +211,7 @@
     <li class="bk-item{{ ' auto' if b.auto }}">
       <span class="bk-dot" aria-hidden="true"></span>
       <div class="bk-body">
-        <b>{{ b.when_text }}</b> <span class="muted small">{{ b.reason or ('перед началом сессии' if b.auto else 'вручную') }} · {{ b.size_text }}</span>
+        <b>{{ b.when_text }}</b> <span class="muted small">{{ b.reason or ('перед началом сессии' if b.auto else 'вручную') }}, {{ b.size_text }}</span>
         <div class="bk-acts">
           <a class="btn btn-small btn-ghost" href="{{ url_for('backup_download', name=b.name) }}" title="Скачать файл базы">{{ icon('u-download') }} Скачать</a>
           <form method="post" action="{{ url_for('backup_action') }}" class="inline">

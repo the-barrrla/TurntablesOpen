@@ -163,6 +163,6 @@ ok(d["spell_ids"] == spells("druid", 0, 2) and d["prepared_ids"] == spells("drui
 # --- лист героя: счётчик и пометки
 put(**{"class": "wizard", "level": 3, "abilities_base": {"int": 16}, "spell_ids": cantrips + book[:6], "prepared_ids": book[:2]})
 html = pl.get(f"/character/{hero}").get_data(as_text=True)
-ok("Подготовлено" in html and "prep-on" in html and "в книге · можно ритуалом" in html and f"/character/{hero}/prepare" in html,
+ok("Подготовлено" in html and "prep-on" in html and "в книге (можно ритуалом)" in html and f"/character/{hero}/prepare" in html,
    "лист героя: счётчик подготовки, пометки «подготовлено» и «в книге», кнопка «Подготовить»")
 print("ALL OK")

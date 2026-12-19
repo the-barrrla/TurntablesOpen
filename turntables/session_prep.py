@@ -430,7 +430,7 @@ def install(a):
         out = sorted(groups.values(), key=lambda g: (not g["current"], -g["number"]))
         for g in out:
             if g["current"]:
-                g["title"] = "Файлы этой сессии · " + g["title"]
+                g["title"] = "Файлы этой сессии: " + g["title"]
         return {"ok": True, "groups": out, "prep": url_for("session_prep", cid=cid, sid=cur["id"]) if cur else ""}
 
     def picked_session_file(form, cid, kinds=("image", "video", "audio")):

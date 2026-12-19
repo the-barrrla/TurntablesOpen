@@ -448,20 +448,20 @@ def install(a, K):
                 counted = ft
                 over = ms["used"] - b0["max"]
                 result = {"ft": ft, "left": max(0, b0["max"] - ms["used"]), "over": max(0, over)}
-                note = f" · {ft} фт."
+                note = f" ({ft} фт.)"
             elif len(to) == 1:
                 result = {"ft": ft}
             if aoo and (role == "gm" or rules_full(c)["player_moves"] != "request"):
                 shown = [n for n, vis in aoo if vis or role == "gm"]
                 if shown:
                     result["aoo"] = shown
-                note += " · ⚠ уходит из досягаемости: " + ", ".join(n for n, _ in aoo) + " — атака по возможности (реакция)"
+                note += " ⚠ уходит из досягаемости: " + ", ".join(n for n, _ in aoo) + " — атака по возможности (реакция)"
             if role == "gm" and p["wall"] is not None and not free:
                 result["wall"] = "дверь" if p["wall"][1]["kind"] in ("door", "secret") else "стену"
             if p["hints"]:                 # подсказки — Мастеру: игроку о скрытой яме знать незачем
                 if role == "gm":
                     result["hints"] = p["hints"]
-                note += " · ⚠ " + "; ".join(p["hints"])
+                note += " ⚠ " + "; ".join(p["hints"])
             if role != "gm" and jload(t["data"]).get("allow_once"):
                 data = jload(t["data"])
                 data.pop("allow_once", None)
@@ -477,7 +477,7 @@ def install(a, K):
             tb, ta, text = K.trap_spring(m, sprung, names)
             before.update(tb)
             after.update(ta)
-            note += " · ⚠ " + text
+            note += " ⚠ " + text
             result["trap"] = jload(sprung["props"]).get("name") or "Ловушка"
         K.write_op(m, "move", list(to), before, after, f"{names}: перемещение{note}")
         return K.done(m, c, since, move=result)
@@ -577,7 +577,7 @@ def install(a, K):
                 save_move(t, ctx["stamp"], ms)
             if not set_prone(t, m, False):
                 return K.fail("У этого существа нет трекера состояний.", 409, "state")
-            label = f"{name}: встаёт" + (f" · {cost} фт." if my_turn else "")
+            label = f"{name}: встаёт" + (f" ({cost} фт.)" if my_turn else "")
         elif what == "prone":
             if b["prone"]:
                 return K.fail("Существо уже сбито с ног.", 409, "state")
@@ -667,7 +667,7 @@ def install(a, K):
                 ms = p["ms"]
                 ms["used"], ms["diag"], ms["mode"] = ms["used"] + p["cost"]["ft"], p["cost"]["diag"], b0["mode"]
                 save_move(t, ctx["stamp"], ms)
-                note = f" · {p['cost']['ft']} фт."
+                note = f" ({p['cost']['ft']} фт.)"
             db.execute("UPDATE vtt_tokens SET x = ?, y = ? WHERE id = ?", (d["x"], d["y"], t["id"]))
             db.execute("UPDATE vtt_requests SET status = 'ok' WHERE id = ?", (r["id"],))
             K.write_op(m, "move", [t["id"]], {t["id"]: t}, K.token_rows(mid, [t["id"]]), f"{K.token_name(t)}: перемещение по заявке{note}")

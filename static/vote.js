@@ -72,7 +72,7 @@
     var wait = admin && !closed ? (v.all_in ? 'Проголосовали все.' : v.waiting.length ? 'Ещё думают: ' + esc(v.waiting.join(', ')) + '.' : '') : '';
     dlg.innerHTML = '<p class="vote-eyebrow">' + ic('u-users') + ' Голосование отряда</p><h2 id="vote-t">' + esc(v.q) + '</h2>' +
       '<p class="vote-sub' + (closed ? ' vote-verdict' : '') + '">' + esc(sub) + '</p><ul class="vote-opts">' + rows + '</ul>' +
-      '<p class="vote-count">' + countText(v) + (wait ? ' · ' + wait : '') + '</p>' +
+      '<p class="vote-count">' + countText(v) + (wait ? '; ' + wait : '') + '</p>' +
       '<div class="vote-acts">' +
         (closed ? '<button type="button" class="btn" data-vote-min>Понятно</button>'
           : (admin ? '<button type="button" class="btn" data-vote-close>' + (v.all_in ? 'Все проголосовали — закрыть' : 'Закрыть голосование') + '</button>' +

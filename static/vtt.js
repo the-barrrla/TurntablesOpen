@@ -442,7 +442,7 @@
       if (plate) {
         var who = here && c.turn ? c.order.filter(function (o) { return o.key === c.turn; })[0] : null;
         plate.hidden = !who;
-        if (who) plate.innerHTML = '<span>Ход:</span> <b>' + esc(who.name) + '</b>' + (c.timer ? ' · <span data-vtt-timer>' + timerText() + '</span>' : '') + ' · Р' + c.round;
+        if (who) plate.innerHTML = '<span>Ход:</span> <b>' + esc(who.name) + '</b>, раунд ' + c.round + (c.timer ? ', <span data-vtt-timer>' + timerText() + '</span>' : '');
       }
       if (here && c.timer && !c.timer.paused) tick = setInterval(function () { root.querySelectorAll('[data-vtt-timer]').forEach(function (el) { el.textContent = timerText(); }); }, 1000);
       emit('combat', c);

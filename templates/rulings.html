@@ -23,7 +23,7 @@
     <section class="rul-group" aria-label="{{ gr.hero_name }} ({{ gr.player }})">
       <header class="rg-head">
         <span class="rg-who">{% if gr.hero %}<a href="{{ url_for('character_view', cid=gr.hero.id) }}#rulings"><b>{{ gr.hero_name }}</b></a>{% else %}<b>{{ gr.hero_name }}</b>{% endif %}
-          <span class="muted">({{ gr.player }}){% if many_camps %} · {{ gr.campaign.name }}{% endif %}</span></span>
+          <span class="muted">({{ gr.player }}{% if many_camps %}, {{ gr.campaign.name }}{% endif %})</span></span>
         <span class="rg-n">{{ gr.qs|length }} {{ gr.qs|length|plural('вопрос', 'вопроса', 'вопросов') }}</span>
         {% if gr.player_id and gr.qs|length > 1 %}
         <form method="post" action="{{ url_for('rulings_accept_all') }}" class="inline" data-sure="Принять все вопросы игрока {{ gr.player }} в этой кампании? Всё станет хоумрулами." data-sure-yes="Принять всё">
@@ -75,7 +75,7 @@
         <tr>
           <td data-label="Герой"><a href="{{ url_for('character_view', cid=r.hero.id) }}#rulings"><b>{{ r.hero.name }}</b></a> <span class="muted small">{{ r.hero.owner or '—' }}</span></td>
           <td data-label="Разрешено">{{ r.text }} <span class="rul-chip{{ '' if r.once else ' rs-accepted' }}">{{ 'разово' if r.once else 'навсегда' }}</span></td>
-          <td data-label="Когда" class="small">{{ r.created_at[:10] }}{% if r.by %} · {{ r.by }}{% endif %}</td>
+          <td data-label="Когда" class="small">{{ r.created_at[:10] }}{% if r.by %}, {{ r.by }}{% endif %}</td>
           <td><form method="post" action="{{ url_for('rule_allow_revoke', aid=r.id) }}" class="inline" data-sure="Отозвать разрешение «{{ r.text }}» у {{ r.hero.name }}?" data-sure-yes="Отозвать">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ url_for('rulings_page', tab='rules') }}">
             <button class="btn btn-small btn-ghost">Отозвать</button></form></td>
@@ -90,11 +90,11 @@
   {% else %}
     {% for gr in done %}
     <section class="rul-group rul-done">
-      <header class="rg-head"><span class="rg-who"><b>{{ gr.hero_name }}</b> <span class="muted">({{ gr.player }}){% if many_camps %} · {{ gr.campaign.name }}{% endif %}</span></span></header>
+      <header class="rg-head"><span class="rg-who"><b>{{ gr.hero_name }}</b> <span class="muted">({{ gr.player }}{% if many_camps %}, {{ gr.campaign.name }}{% endif %})</span></span></header>
       <ul class="rul-qs">
         {% for qn in gr.qs %}
         <li class="rq-{{ qn.status }}"><span class="rul-chip rs-{{ qn.status }}">{{ qn.status_name }}</span>
-          <span class="rq-txt">{{ qn.texts|join('; ') }} <small class="muted">· {{ qn.place or qn.kind_name }}, {{ when(qn.created_at) }}{% if qn.decided_at %} → {{ when(qn.decided_at) }}{% endif %}</small>
+          <span class="rq-txt">{{ qn.texts|join('; ') }} <small class="muted">({{ qn.place or qn.kind_name }}, {{ when(qn.created_at) }}{% if qn.decided_at %} → {{ when(qn.decided_at) }}{% endif %})</small>
             {% if qn.comment %}<small class="rq-com">«{{ qn.comment }}»</small>{% endif %}</span></li>
         {% endfor %}
       </ul>

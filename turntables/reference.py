@@ -206,7 +206,8 @@ def spells_items(ctx):
     banned = ctx["banned"]
     out = []
     for sp in sorted(D.SPELLS, key=lambda s: (s["level"], s["name"])):
-        sub = sp["school"] + (" · ритуал" if sp.get("ritual") else "") + (" · концентрация" if sp.get("concentration") else "")
+        flags = [w for w, on in (("ритуал", sp.get("ritual")), ("концентрация", sp.get("concentration"))) if on]
+        sub = sp["school"] + ("; " + ", ".join(flags) if flags else "")
         out.append(_item(sp["id"], sp["name"], spell_facets(sp, nums.get(sp["id"])), sp.get("en"), sub,
                          [sp["book_id"].upper()], LEVEL_NAME[sp["level"]], sp["id"] in banned, sp.get("aliases") or ()))
     return out
@@ -322,7 +323,7 @@ def armor_items(ctx):
         f = ["cat:" + a["category"]] + (["stealth:dis"] if a.get("stealth_dis") else ["stealth:ok"])
         sub = "помеха Скрытности" if a.get("stealth_dis") else ""
         if a.get("str_min"):
-            sub = (sub + " · " if sub else "") + f"Сила {a['str_min']}"
+            sub = (sub + ", " if sub else "") + f"Сила {a['str_min']}"
         out.append(_item(a["id"], a["name"], f, a.get("en"), sub, ["КД " + armor_ac(a), a.get("cost") or "—"],
                          ARMOR_CAT.get(a["category"], "Другое")))
     return out

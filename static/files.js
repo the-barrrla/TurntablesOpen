@@ -34,7 +34,7 @@
     var zone = document.createElement('span'); zone.className = 'dz';
     var folder = input.hasAttribute('webkitdirectory');
     zone.innerHTML = '<span class="dz-ic">' + ic(folder ? 'u-book' : 'u-download') + '</span><span class="dz-txt"><b>' + (folder ? 'Перетащите папку сюда' : input.multiple ? 'Перетащите файлы сюда' : 'Перетащите файл сюда') +
-      '</b><small>или нажмите, чтобы выбрать · ' + hint(input) + '</small></span>';
+      '</b><small>или нажмите, чтобы выбрать' + (hint(input) ? ' (' + hint(input) + ')' : '') + '</small></span>';
     input.parentNode.insertBefore(zone, input); zone.appendChild(input);
     // выбранные файлы — нейтральный список под зоной; цвет — только у неподходящего файла
     var list = document.createElement('ul'); list.className = 'dz-list'; list.hidden = true;
@@ -97,7 +97,7 @@
     if (!dlg) { dlg = document.createElement('dialog'); dlg.className = 'modal drop-dlg'; document.body.appendChild(dlg); }
     var ts = targets(file), img = /^image\//.test(file.type) ? URL.createObjectURL(file) : '';
     var head = '<div class="dd-head">' + (img ? '<img class="dd-thumb" src="' + img + '" alt="">' : '<span class="dd-thumb">' + ic(/^audio/.test(file.type) ? 'u-bell' : 'u-download') + '</span>') +
-      '<div><b>Что сделать с файлом?</b><small>' + esc(file.name) + ' · ' + size(file.size) + '</small></div><button type="button" class="dd-x" data-dd-close aria-label="Закрыть">×</button></div>';
+      '<div><b>Что сделать с файлом?</b><small>' + esc(file.name) + ' (' + size(file.size) + ')' + '</small></div><button type="button" class="dd-x" data-dd-close aria-label="Закрыть">×</button></div>';
     var body;
     if (ts.length) {
       body = '<div class="dd-opts">' + ts.map(function (t, i) {

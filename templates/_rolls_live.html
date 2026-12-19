@@ -16,7 +16,7 @@
     {% if r.note %}<p class="muted small rq-note-line">{{ r.note }}</p>{% endif %}
     {# итоги — плашками: «ждём» — в тон темы, успех — зелёная, провал и «замечены» — красная полоса #}
     {% if r.group %}{% set gdone = r.group.done >= r.group.total %}<p class="rq-group-res {{ ('ok' if r.group.success else 'bad') if gdone else 'wait' }}" aria-live="polite">{{ icon('u-users') }} <span>Групповая: {% if not gdone %}ответили {{ r.group.done }} из {{ r.group.total }}, справились {{ r.group.ok }}{% else %}<b>{{ 'Успех' if r.group.success else 'Провал' }}: справились {{ r.group.ok }} из {{ r.group.total }}</b>{% endif %}</span></p>{% endif %}
-    {% if r.spotted is defined %}<p class="rq-group-res {{ 'bad' if r.spotted else 'ok' }}" aria-live="polite">{{ icon('u-eye') }} <span>{% if r.spotted %}Замечены: {{ r.spotted|join('; ') }}{% else %}Пока никто не замечен{% endif %}{% if r.party_min is not none %} · наименьший итог {{ r.party_min }} подставится в «Скрытность отряда» в окне начала боя{% endif %}</span></p>{% endif %}
+    {% if r.spotted is defined %}<p class="rq-group-res {{ 'bad' if r.spotted else 'ok' }}" aria-live="polite">{{ icon('u-eye') }} <span>{% if r.spotted %}Замечены: {{ r.spotted|join('; ') }}{% else %}Пока никто не замечен{% endif %}{% if r.party_min is not none %}. Наименьший итог {{ r.party_min }} подставится в «Скрытность отряда» в окне начала боя{% endif %}</span></p>{% endif %}
     <ul class="rq-rows">
       {% for t in r.to %}
       <li class="rq-row{{ ' npc' if t.npc }}">

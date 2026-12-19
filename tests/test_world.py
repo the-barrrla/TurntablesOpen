@@ -33,8 +33,8 @@ for name in ("   ", "А" * 81, "123", "Два\nмира"):
        f"некорректное название {name!r} отклонено")
 done = gm.post("/setup/world", data={**data, "world_name": "  Лунные берега  "}, follow_redirects=True)
 ok(done.request.path == "/" and '<span class="brand-name">Лунные берега</span>' in html(done)
-   and html(done).count("Лунные берега · летопись нашей партии") == 1,
-   "главная показывает имя мира в логотипе и подпись только в подвале")
+   and html(done).count('<footer class="site-footer">Лунные берега</footer>') == 1,
+   "главная показывает имя мира в логотипе и в подвале")
 ok("Вики мира Лунные берега" in html(gm.get("/wiki"))
    and gm.get("/manifest.webmanifest").get_json()["name"] == "Лунные берега",
    "новое имя сразу видно в вики и манифесте")

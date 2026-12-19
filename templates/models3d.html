@@ -19,7 +19,7 @@
     <span class="m3-cap">
       <b>{{ m.title }}</b>
       <span class="m3-meta">
-        {% if m.link %}<span class="m3-chip">{{ m.link.label }} · {{ m.link.title }}</span>{% endif %}
+        {% if m.link %}<span class="m3-chip">{{ m.link.label }}: {{ m.link.title }}</span>{% endif %}
         {% if not m.visible %}<span class="status-badge status-left">скрыта от игроков</span>{% endif %}
       </span>
     </span>

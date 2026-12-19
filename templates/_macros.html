@@ -26,7 +26,7 @@
   <div class="charcard-body">
     <div class="charcard-name{{ ' nm-long' if (n.name or '')|length > 20 }}{{ ' nm-xlong' if (n.name or '')|length > 30 }}">{% if n.name %}<span class="{{ 'gm-hidden' if 'name' not in n.revealed }}">{{ n.name }}</span>{% else %}???{% endif %}</div>
     {% if not n.listed %}<span class="status-badge status-left">скрыт от игроков</span>{% endif %}
-    <div class="charcard-line">{{ val(n.f.race) }} · {{ val(n.f.occupation) }}</div>
+    <div class="charcard-line">{{ val(n.f.race) }}, {{ val(n.f.occupation) }}</div>
     <div class="charcard-line muted">Отношение: {{ val(n.f.attitude) }}</div>
   </div>
 </a>
@@ -46,9 +46,9 @@
     {% if ch.status != 'alive' %}<span class="status-badge status-{{ ch.status }}">{{ ch.status_name }}</span>{% endif %}
     {% if ch.approval != 'approved' %}<span class="appr-badge ap-{{ ch.approval }}">{{ approval_names[ch.approval] }}</span>{% endif %}
     <div class="charcard-line">{{ ch.race_name or 'Раса не выбрана' }}</div>
-    <div class="charcard-line">{% if ch.class_name %}{{ icon('k-' ~ ch.calc.cls.id) }} {{ ch.class_name }}, {{ ch.calc.level }} ур.{% if ch.calc.subclass %} · {{ ch.calc.subclass.name }}{% endif %}{% else %}Класс не выбран{% endif %}</div>
+    <div class="charcard-line">{% if ch.class_name %}{{ icon('k-' ~ ch.calc.cls.id) }} {{ ch.class_name }}, {{ ch.calc.level }} ур.{% if ch.calc.subclass %} ({{ ch.calc.subclass.name }}){% endif %}{% else %}Класс не выбран{% endif %}</div>
     {% if ch.data.age %}<div class="charcard-line muted">Возраст: {{ ch.data.age }}</div>{% endif %}
-    <div class="charcard-player">Игрок: {{ ch.owner or '—' }}{% if show_campaign %} · {{ show_campaign }}{% endif %}</div>
+    <div class="charcard-player">Игрок: {{ ch.owner or '—' }}{% if show_campaign %} ({{ show_campaign }}){% endif %}</div>
     {% if np %}<span class="cc-problem">⚠ Не готов: {{ np|length }}</span>{% endif %}
   </div>
 </a>
@@ -68,7 +68,7 @@
   </span>
   <span class="ht-body">
     <b class="ht-name">{{ ch.name }}</b>
-    <span class="ht-sub">{% if ch.class_name %}{{ icon('k-' ~ ch.calc.cls.id) }}{% endif %}{{ ch.race_name or 'Раса не выбрана' }} · {{ ch.class_name or 'класс не выбран' }}{% if ch.calc.subclass %} <span class="muted">·&nbsp;{{ ch.calc.subclass.name }}</span>{% endif %}</span>
+    <span class="ht-sub">{% if ch.class_name %}{{ icon('k-' ~ ch.calc.cls.id) }}{% endif %}{{ ch.race_name or 'Раса не выбрана' }}, {{ ch.class_name or 'класс не выбран' }}{% if ch.calc.subclass %} <span class="muted">({{ ch.calc.subclass.name }})</span>{% endif %}</span>
     {% if hp %}<span class="ht-hp"><span class="hpbar"><span style="width: {{ hp.pct }}%" class="{{ 'low' if hp.pct <= 30 }}"></span></span>{{ hp.hp }}/{{ hp.max }}{% if hp.temp %} <span class="temp-hp" data-tip="Временные хиты: {{ hp.temp }}|сгорают первыми">+{{ hp.temp }}</span>{% endif %}</span>{% endif %}
     {% if np %}<span class="ht-problem" data-tip="{{ np|map(attribute='text')|join('; ') }}">{{ icon('u-warning') }} Не готов: {{ np|length }}</span>{% endif %}
   </span>
@@ -100,7 +100,7 @@
     <section class="gp" aria-label="Панель Мастера">
       <div class="gp-status">
         {% if gm.ses %}<span class="gp-badge running"><i class="gp-dot"></i> {{ gm.ses.number|ses_name }} идёт с {{ gm.ses.started_at[11:16] }}</span>
-        {% elif gm.last %}<span class="gp-badge">{{ gm.last.number|ses_name }} · {{ 'завершён' if gm.last.number == 0 else 'завершена' }}</span>
+        {% elif gm.last %}<span class="gp-badge">{{ gm.last.number|ses_name }} ({{ 'завершён' if gm.last.number == 0 else 'завершена' }})</span>
         {% else %}<span class="gp-badge">Сессий ещё не было</span>{% endif %}
         {% if gm.waiting %}<a class="gp-alert" href="{{ url_for('my_characters') }}" title="Герои, которых игроки отправили на согласование">{{ icon('u-user') }} На согласовании: <b>{{ gm.waiting }}</b></a>{% endif %}
         {% if gm.levels %}<a class="gp-alert" href="{{ url_for('party', cid=c.row.id) }}" title="Повышения уровня, которые игроки ещё не применили">{{ icon('u-levelup') }} Ждут повышения: <b>{{ gm.levels }}</b></a>{% endif %}
@@ -113,7 +113,7 @@
         {% set prepd = session_prepared(c.row.id) %}{% set start_no = prepd.row.number if prepd else gm.next_number %}
         <form method="post" action="{{ url_for('session_live', cid=c.row.id) }}" class="gp-form" data-sure="Начать {{ start_no|ses_name('acc', true) }}?{{ ' Начнётся вступление.' if prepd and prepd.steps }} Игроки увидят, что игра идёт.">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="number" value="{{ start_no }}">
-          <button class="gp-tile primary" name="action" value="start"><span class="gp-ic">{{ icon('u-action') }}</span><span class="gp-tx"><b>Начать {{ start_no|ses_name('acc', true) }}</b><small>{{ 'подготовлена · со вступлением' if prepd and prepd.steps else 'игроки увидят, что игра пошла' }}</small></span></button>
+          <button class="gp-tile primary" name="action" value="start"><span class="gp-ic">{{ icon('u-action') }}</span><span class="gp-tx"><b>Начать {{ start_no|ses_name('acc', true) }}</b><small>{{ 'подготовлена, со вступлением' if prepd and prepd.steps else 'игроки увидят, что игра пошла' }}</small></span></button>
         </form>
         {% endif %}
         {% if not gm.ses %}<a class="gp-tile" href="{{ url_for('party', cid=c.row.id) }}"><span class="gp-ic">{{ icon('u-shield') }}</span><span class="gp-tx"><b>Отряд и бой</b><small>герои, НПС, инициатива</small></span></a>{% endif %}
@@ -175,12 +175,12 @@
         {% set songs = campaign_songs(c.row.id) %}
         {% if songs %}
         <details class="recap songs-pl">
-          <summary><h4 class="hsum">{{ icon('u-sound') }} Песни кампании <span class="muted small">· {{ songs|length }}</span></h4></summary>
+          <summary><h4 class="hsum">{{ icon('u-sound') }} Песни кампании <span class="muted small">({{ songs|length }})</span></h4></summary>
           <div class="recap-body">
             <ol class="song-list">
               {% for so in songs %}<li><button type="button" class="song-item" data-song="{{ so.src }}">
                 {% if so.cover %}<img class="song-cover" src="{{ so.cover }}" alt="" loading="lazy">{% else %}<span class="song-cover song-ph" aria-hidden="true">♪</span>{% endif %}
-                <span class="song-txt"><b>{{ so.title }}</b><small>{{ so.artist ~ ' · ' if so.artist }}{{ so.number|ses_name }}{{ ': ' ~ so.session if so.session }}</small></span>
+                <span class="song-txt"><b>{{ so.title }}</b><small>{{ so.artist ~ ', ' if so.artist }}{{ so.number|ses_name }}{{ ': ' ~ so.session if so.session }}</small></span>
                 <span class="song-state" aria-hidden="true">▶</span></button></li>{% endfor %}
             </ol>
             <audio class="song-audio" preload="none" controls hidden></audio>
@@ -191,7 +191,7 @@
         {% set stat_nums = stats_sessions(c.row.id) if c.member else [] %}
         {% for s in c.sessions %}
         <details class="recap">
-          <summary><h4 class="hsum">{{ s.row.number|ses_name }}{% if s.row.title %}: {{ s.row.title }}{% endif %}{% if s.row.date %} <span class="muted small">· {{ s.row.date }}</span>{% endif %}</h4></summary>
+          <summary><h4 class="hsum">{{ s.row.number|ses_name }}{% if s.row.title %}: {{ s.row.title }}{% endif %}{% if s.row.date %} <span class="muted small">({{ s.row.date }})</span>{% endif %}</h4></summary>
           <div class="recap-body">
             {% set replay = intro_replay_url(s.row) %}
             {% if replay %}<p><button type="button" class="btn btn-small btn-ghost" data-intro-replay="{{ replay }}">▶ Пересмотреть вступление</button></p>{% endif %}
@@ -199,7 +199,7 @@
             {% if s.npcs_html %}<h5>Встреченные НПС</h5><div class="wiki">{{ s.npcs_html }}</div>{% endif %}
             {% set hs = c.handouts.get(s.row.number, []) %}
             {% if hs %}<h5>{{ icon('u-portrait') }} Раздаточные материалы</h5>
-              {% if is_admin %}<ul class="ho-list compact">{% for it in hs %}<li class="ho-item"><span class="ho-ic">{{ icon(it.icon) }}</span><span class="ho-main"><b>{{ it.title }}</b> <span class="muted small">· {{ it.kind_name }} · {{ 'показан ' ~ it.shown ~ ' ' ~ it.shown|plural('раз', 'раза', 'раз') if it.shown else 'ещё не показан' }}</span></span></li>{% endfor %}</ul>
+              {% if is_admin %}<ul class="ho-list compact">{% for it in hs %}<li class="ho-item"><span class="ho-ic">{{ icon(it.icon) }}</span><span class="ho-main"><b>{{ it.title }}</b> <span class="muted small">({{ it.kind_name }}, {{ 'показан ' ~ it.shown ~ ' ' ~ it.shown|plural('раз', 'раза', 'раз') if it.shown else 'ещё не показан' }})</span></span></li>{% endfor %}</ul>
               <a class="small" href="{{ url_for('party', cid=c.row.id) }}#handouts">показать или изменить во вкладке «Отряд» →</a>
               {% else %}{{ player_list(hs) }}{% endif %}
             {% endif %}

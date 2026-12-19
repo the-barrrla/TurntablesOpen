@@ -20,7 +20,7 @@
 <a class="wiki-teaser" href="{{ url_for('wiki_home') }}">
   <span class="wiki-teaser-icon">{{ icon('u-book') }}</span>
   <span><strong>Вики мира {{ world_name }}</strong><br>
-  <span class="muted">Лор, места, фракции, НПС и всё остальное · статей: {{ articles_total }}</span></span>
+  <span class="muted">Лор, места, фракции, НПС и всё остальное ({{ articles_total }} {{ articles_total|plural('статья', 'статьи', 'статей') }})</span></span>
   <span class="arrow">→</span>
 </a>
 <script>

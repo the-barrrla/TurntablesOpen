@@ -39,13 +39,13 @@
     </div>
     {% if heroes %}
     <fieldset class="roll-heroes">
-      <legend>Кто бросает <button type="button" class="linkbtn" data-pick-all="hero" data-v="1">все</button> · <button type="button" class="linkbtn" data-pick-all="hero" data-v="0">никого</button></legend>
+      <legend>Кто бросает <button type="button" class="linkbtn" data-pick-all="hero" data-v="1">все</button> / <button type="button" class="linkbtn" data-pick-all="hero" data-v="0">никого</button></legend>
       {% for ch in heroes %}<label class="check rq-pill"><input type="checkbox" name="hero" value="{{ ch.id }}" checked> <b>{{ ch.name }}</b> <span class="muted small">{{ ch.owner }}</span></label>{% endfor %}
     </fieldset>
     {% endif %}
     {% if npcs %}
     <fieldset class="roll-heroes roll-npcs">
-      <legend>НПС (бросаете вы) <button type="button" class="linkbtn" data-pick-all="npc" data-v="1">все</button> · <button type="button" class="linkbtn" data-pick-all="npc" data-v="0">никого</button></legend>
+      <legend>НПС (бросаете вы) <button type="button" class="linkbtn" data-pick-all="npc" data-v="1">все</button> / <button type="button" class="linkbtn" data-pick-all="npc" data-v="0">никого</button></legend>
       {% for n in npcs %}<label class="check rq-pill"><input type="checkbox" name="npc" value="{{ n.id }}"> <b>{{ n.name }}</b></label>{% endfor %}
     </fieldset>
     {% endif %}

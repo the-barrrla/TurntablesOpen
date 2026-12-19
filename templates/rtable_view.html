@@ -23,14 +23,14 @@
 <div class="rt-widget card" data-table='{{ data|tojson }}' data-ctx='{{ ctx|tojson }}'>
   <table class="rt-rows">
     <thead><tr><th scope="col">к{{ t.die }}</th><th scope="col">Результат</th></tr></thead>
-    <tbody>{% for r in data.rows %}<tr><td class="rt-n">{{ r.label }}</td><td>{{ r.text }}{% if r.act_text %} <small class="muted">· {{ r.act_text }}</small>{% endif %}</td></tr>{% endfor %}</tbody>
+    <tbody>{% for r in data.rows %}<tr><td class="rt-n">{{ r.label }}</td><td>{{ r.text }}{% if r.act_text %} <small class="muted">({{ r.act_text }})</small>{% endif %}</td></tr>{% endfor %}</tbody>
   </table>
 </div>
 
 {% if recent %}
 <section class="card rt-recent">
   <h2>Недавно по этой таблице</h2>
-  <ul class="rt-history">{% for r in recent %}<li><b>{{ r.roll }}</b> — {{ r.text }} <span class="muted small">· {{ 'всем' if r.shown else 'только мне' }} · {{ r.created_at[5:16] }}</span></li>{% endfor %}</ul>
+  <ul class="rt-history">{% for r in recent %}<li><b>{{ r.roll }}</b> — {{ r.text }} <span class="muted small">({{ 'всем' if r.shown else 'только мне' }}, {{ r.created_at[5:16] }})</span></li>{% endfor %}</ul>
 </section>
 {% endif %}
 {% endblock %}

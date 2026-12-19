@@ -8,15 +8,15 @@
   <span class="cr-txt"><b>{{ e.actor or '—' }}</b> → <b>{{ e.target }}</b>:
     {% if e.amount is not none %}<span class="cr-n">{{ e.amount }}</span> {{ 'урона' if e.effect == 'damage' else ('лечения' if e.effect == 'heal' else 'врем. хитов') }}
     {% elif e.effect == 'damage' %}<span class="cr-n hid">попадание</span>{% else %}<span class="cr-n hid">лечение</span>{% endif %}
-    {% if e.dtype %}<span class="muted">({{ e.dtype }})</span>{% endif %}{% if e.label %}<span class="muted"> · {{ e.label }}</span>{% endif %}
+    {% if e.dtype %}<span class="muted">({{ e.dtype }})</span>{% endif %}{% if e.label %}<span class="muted">, {{ e.label }}</span>{% endif %}
     {% if e.crit %}<em class="cr-tag crit">крит</em>{% endif %}{% if e.defeated %}<em class="cr-tag dead">повержен</em>{% endif %}</span>
   {% if e.after is not none %}<span class="cr-hp {{ e.side }}" title="Хиты после: {{ e.after }}%"><i style="width: {{ e.after }}%"></i></span>{% endif %}
 </li>
 {%- endmacro %}
 {% block content %}
-<p class="muted small"><a href="{{ url_for('combat_reports', cid=c.id) }}">← Итоги боёв</a> · <a href="{{ url_for('party', cid=c.id) }}">Отряд</a></p>
+<p class="muted small"><a href="{{ url_for('combat_reports', cid=c.id) }}">← Итоги боёв</a>&emsp;<a href="{{ url_for('party', cid=c.id) }}">Отряд</a></p>
 <h1>{{ icon('u-combat') }} Итоги боя</h1>
-<p class="muted">{{ when(rep.ended_at) }}{% if rep.session_number %} · {{ rep.session_number|ses_name('nom', true) }}{% endif %} · участвовали: {{ parts|map(attribute='name')|join(', ') }}</p>
+<p class="muted">{{ when(rep.ended_at) }}{% if rep.session_number %}, {{ rep.session_number|ses_name('nom', true) }}{% endif %}. Участвовали: {{ parts|map(attribute='name')|join(', ') }}</p>
 
 <div class="cr-stats">
   <div><b>{{ totals.rounds }}</b><span>раундов</span></div>

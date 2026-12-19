@@ -28,7 +28,7 @@ window.VTTSecret = function (api) {
     if (g.type !== 'none') list().forEach(function (o) {
       var hid = EDIT && o.vis === 'gm', cls = 'k-' + o.k + (hid ? ' hid' : '') + (o.mine ? ' mine' : '') + (o.state ? ' st-' + o.state : '');
       var el = document.createElementNS(NS, 'path'); el.setAttribute('d', o.cells.map(function (c) { return cellPath(g, c); }).join('')); el.setAttribute('class', 'vsz ' + cls); zones.appendChild(el);
-      var p = center(o), tip = esc((o.name || KIND[o.k]) + (WORD[o.state] ? ' · ' + WORD[o.state] : '') + (hid ? ' · игроки не видят' : '') + (o.mine ? ' · видите только вы' : ''));
+      var p = center(o), tip = esc((o.name || KIND[o.k]) + (function (x) { x = x.filter(Boolean); return x.length ? ' (' + x.join(', ') + ')' : ''; })([WORD[o.state] || '', hid ? 'игроки не видят' : '', o.mine ? 'видите только вы' : '']));
       h += '<button type="button" class="vsec ' + cls + '" style="left:' + p[0] + 'px;top:' + p[1] + 'px" data-sec="' + o.id + '" aria-label="' + tip + '" data-tip="' + tip + '"' + (VIEW ? ' disabled' : '') + '>' + ic(ICON[o.k]) + '</button>';
     });
     if (paint && paint.cells.length) { var pe = document.createElementNS(NS, 'path'); pe.setAttribute('d', paint.cells.map(function (c) { return cellPath(g, c); }).join('')); pe.setAttribute('class', 'vsz prev'); zones.appendChild(pe); }
@@ -40,7 +40,7 @@ window.VTTSecret = function (api) {
     var b = e.target.closest('[data-sec]'), o = b && byId(+b.dataset.sec); if (!o) return;
     if (o.k === 'lever') post({action: 'pull', id: o.id}).then(function (j) { if (j && j.ok) toast('ok', 'Рычаг «' + o.name + '»: ' + ((j.words || []).join(', ') || 'ничего не произошло') + '.'); });
     else if (o.k === 'cache' && o.state !== 'open') post({action: 'open', id: o.id}).then(function (j) { if (j && j.ok) toast(j.locked ? 'info' : 'ok', j.locked ? 'Заперто. Мастер видит, что вы пробуете открыть.' : 'Открыто. Найденное лежит в общей добыче отряда.'); });
-    else toast('info', (o.name || KIND[o.k]) + (WORD[o.state] ? ' · ' + WORD[o.state] : '') + (o.text ? ': ' + o.text : '') + '.');
+    else toast('info', (o.name || KIND[o.k]) + (WORD[o.state] ? ' (' + WORD[o.state] + ')' : '') + (o.text ? ': ' + o.text : '') + '.');
   });
   if (!EDIT) { api.on('state', function () { draw(); }); api.on('field', function () { draw(true); }); draw(true); return; }
 

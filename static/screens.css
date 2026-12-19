@@ -14,6 +14,11 @@
 .articlefoot { margin-top: 3em; border-top: 1px solid var(--border); padding-top: .5em; }
 .wiki { font-size: var(--fs-lg); }
 .wiki h1, .wiki h2 { border-bottom: 1px solid var(--border); padding-bottom: .15em; }
+/* ####–###### — тоже заголовки, а не мелкий жирный текст браузера: тот же шрифт и цвет, что у #–###, чуть меньше */
+.wiki h4, .wiki h5, .wiki h6 { font-family: var(--font-head); color: var(--accent2); line-height: 1.25; margin: 1.1em 0 .35em; overflow-wrap: break-word; text-wrap: balance; }
+.wiki h4 { font-size: 1.1em; }
+.wiki h5 { font-size: 1.04em; }
+.wiki h6 { font-size: 1em; }
 .wiki img { max-width: 100%; border-radius: var(--r-sm); border: 1px solid var(--border); }
 .wiki blockquote { margin: 1em 0; padding: .5em 1.2em; border-left: 3px solid var(--accent); background: var(--accent-faint); font-style: italic; }
 .wiki table { border-collapse: collapse; margin: 1em 0; display: block; max-width: 100%; overflow-x: auto; }

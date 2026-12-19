@@ -78,7 +78,7 @@
   function bar(kind, active) {
     const it = item(kind, sel.value), subs = it ? it.subs || [] : [];
     const ready = it && (!subs.length || subs.some(s => s.id === sel.sub));
-    const about = it ? `<p class="zp-about"><b>${esc(it.name)}</b>${it.meta ? ' · ' + esc(it.meta) : ''} — ${esc(it.desc)}</p>` : `<p class="zp-about zp-about-empty">${KIND[kind].pick}: нажмите на плитку.</p>`;
+    const about = it ? `<p class="zp-about"><b>${esc(it.name)}</b>${it.meta ? ' (' + esc(it.meta) + ')' : ''} — ${esc(it.desc)}</p>` : `<p class="zp-about zp-about-empty">${KIND[kind].pick}: нажмите на плитку.</p>`;
     const chips = subs.length ? `<div class="zp-subs" role="radiogroup" aria-label="${esc(it.sub_title)}"><span class="zp-subs-t">${esc(it.sub_title)}</span>` +
       subs.map(s => `<button type="button" class="zp-sub${s.id === sel.sub ? ' on' : ''}" role="radio" aria-checked="${s.id === sel.sub}" data-sub="${esc(s.id)}"${active ? '' : ' aria-disabled="true"'}>${esc(s.name)}</button>`).join('') + '</div>' : '';
     const slip = `<span class="zp-slip${ready ? '' : ' empty'}">${ready ? esc(labelOf(kind, sel.value, sel.sub)) : 'Записка пуста'}</span>`;
@@ -88,7 +88,7 @@
   }
 
   function picker(kind, active) {
-    return `<section class="zp-pick"><p class="zp-step">Записка ${KIND[kind].n} · ${KIND[kind].word}</p>` +
+    return `<section class="zp-pick"><p class="zp-step">Записка ${KIND[kind].n}: ${KIND[kind].word}</p>` +
       `<p class="zp-status">${esc(statusLine())}</p>${seals()}${grid(kind, active)}${bar(kind, active)}</section>`;
   }
 

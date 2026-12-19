@@ -19,7 +19,7 @@
   <article class="card note-card">
     <h3><a href="{{ n.url }}">{{ n.title }}</a></h3>
     <p class="pre">{{ n.text }}</p>
-    <p class="muted small">{% if is_admin %}<b>{{ n.username }}</b> · {% endif %}{{ when(n.updated_at) }}</p>
+    <p class="muted small">{% if is_admin %}<b>{{ n.username }}</b>, {% endif %}{{ when(n.updated_at) }}</p>
   </article>
   {% endfor %}
 </div>

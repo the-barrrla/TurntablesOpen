@@ -248,7 +248,7 @@ def install(a):
         d = VP.difficulty(xps, levels)
         if not xps:
             return {"ok": True, "text": ""}
-        th = " · ".join(f"{VP.LEVELS[i + 1].lower()} {VP.spaced(t)}" for i, t in enumerate(d["thresholds"])) if levels else ""
+        th = ", ".join(f"{VP.LEVELS[i + 1].lower()} {VP.spaced(t)}" for i, t in enumerate(d["thresholds"])) if levels else ""
         return {"ok": True, "text": f"{d['word'] or 'Опыт'}: {VP.spaced(d['total'])} × {VP.fmt_mult(d['mult'])} = {VP.spaced(d['adjusted'])} опыта",
                 "thresholds": ("Пороги отряда: " + th) if th else "", "rank": d["rank"]}
 

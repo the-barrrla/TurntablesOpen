@@ -150,7 +150,7 @@
       '<path class="trim" d="M6 5H94V137.5L50 119L6 137.5Z"/></svg>' +
       '<span class="nxl-num old">' + from + '</span><span class="nxl-num new">' + to + '</span><span class="nxl-cap">уровень</span><i class="nxl-shine"></i></div>' +
       '<i class="nxl-ring"></i><i class="nxl-ring b"></i></div>' +
-      '<div class="fxs-title">Новый уровень!</div><div class="fxs-sub">' + esc([d.name, d.cls].filter(Boolean).join(' · ') || 'Уровень ' + to) + '</div></div>'};
+      '<div class="fxs-title">Новый уровень!</div><div class="fxs-sub">' + esc([d.name, d.cls].filter(Boolean).join(', ') || 'Уровень ' + to) + '</div></div>'};
   }};
 
   /* ---------- задание выполнено: страница журнала, галочка чернилами, сургучная печать ---------- */

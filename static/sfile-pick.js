@@ -33,7 +33,7 @@
         g.files.map(function (f) {
           var thumb = f.kind === 'image' ? '<img src="' + esc(f.url) + '" alt="" loading="lazy">' : '<span class="sfile-ic" aria-hidden="true">' + (KIND_IC[f.kind] || '') + '</span>';
           return '<button type="button" class="sfile-item" data-sfile-id="' + f.id + '" data-name="' + esc(f.name) + '" data-kind="' + esc(f.kind_name) + '">' +
-            thumb + '<span class="sfile-name">' + esc(f.name) + '</span><small class="muted">' + esc(f.kind_name) + ' · ' + mb(f.size) + '</small></button>';
+            thumb + '<span class="sfile-name">' + esc(f.name) + '</span><small class="muted">' + esc(f.kind_name) + ', ' + mb(f.size) + '</small></button>';
         }).join('') + '</div></section>';
     }).join('');
   }
@@ -46,7 +46,7 @@
     var p = target; if (!p) return;
     p.querySelector('input[name=session_file]').value = b.dataset.sfileId;
     var chip = p.querySelector('.sfile-chosen');
-    chip.innerHTML = 'Выбран: <b>' + esc(b.dataset.name) + '</b> <span class="muted small">· ' + esc(b.dataset.kind) + '</span> ' +
+    chip.innerHTML = 'Выбран: <b>' + esc(b.dataset.name) + '</b> <span class="muted small">(' + esc(b.dataset.kind) + ')</span> ' +
       '<button type="button" class="linkbtn danger" data-sfile-clear title="Не брать файл сессии">×</button>';
     chip.hidden = false;
     var inp = fileInput(p);

@@ -194,7 +194,7 @@
       {% for sp in spell_list %}{% set by = spell_forced.get(sp.id) %}
       <label class="sb-row" data-book="{{ sp.book_id }}" data-lvl="{{ sp.level }}" data-name="{{ (sp.name ~ ' ' ~ sp.en)|lower }}"{% if by %} data-forced="1"{% endif %}>
         <input type="checkbox" name="spell_on" value="{{ sp.id }}" {{ 'checked' if sp.id not in rules.spells_off }}>
-        <span class="sb-main"><b>{{ sp.name }}</b> <small class="muted">{{ sp.en }} · {{ sp|spell_book }} · {{ 'заговор' if sp.level == 0 else sp.level ~ ' круг' }}</small>
+        <span class="sb-main"><b>{{ sp.name }}</b> <small class="muted">{{ sp.en }} ({{ sp|spell_book }}, {{ 'заговор' if sp.level == 0 else sp.level ~ ' круг' }})</small>
           {% if by %}<small class="sb-forced" title="Выдаётся автоматически: {{ by|join(', ') }}">выдаётся автоматически: {{ by[:3]|join(', ') }}{% if by|length > 3 %} и ещё {{ by|length - 3 }}{% endif %}</small>{% endif %}</span>
       </label>
       {% endfor %}

@@ -61,8 +61,8 @@
           <div class="hi-name">
             {%- if it.summary or d.notes or d.srd %}<button type="button" class="gl-term hi-term" data-gl-card aria-haspopup="dialog" aria-expanded="false">{{ it.name }}</button>
             {#- карточка предмета (static/glossary.js): что он делает и описание; справочник — ссылкой -#}
-            <template class="gl-card"><p class="gl-pop-k">{{ it.kind_name }}{{ ' · магический' if d.magic and it.kind != 'magic' }}</p><p class="gl-pop-h">{{ it.name }}</p>
-              {%- if it.atk %}<p class="gl-pop-from">{{ it.atk.to_hit }} к попаданию · урон {{ it.atk.damage }} {{ it.atk.dtype }}</p>{% elif it.summary %}<p class="gl-pop-from">{{ it.summary }}</p>{% endif %}
+            <template class="gl-card"><p class="gl-pop-k">{{ it.kind_name }}{{ ' (магический предмет)' if d.magic and it.kind != 'magic' }}</p><p class="gl-pop-h">{{ it.name }}</p>
+              {%- if it.atk %}<p class="gl-pop-from">{{ it.atk.to_hit }} к попаданию | урон {{ it.atk.damage }} {{ it.atk.dtype }}</p>{% elif it.summary %}<p class="gl-pop-from">{{ it.summary }}</p>{% endif %}
               {%- if d.notes %}<p class="gl-pop-t hi-pop-notes">{{ d.notes }}</p>{% endif %}
               <p class="gl-pop-a">{% if d.srd %}<a href="{{ url_for('equipment_detail', ident=d.srd) }}" target="_blank" rel="noopener">В справочнике →</a>{% else %}<span></span>{% endif %}<button type="button" class="gl-pop-x" aria-label="Закрыть">×</button></p></template>
             {%- else %}<span class="hi-term">{{ it.name }}</span>{% endif %}
@@ -70,10 +70,10 @@
             {% if d.equipped %}<span class="hi-tag on">надето</span>{% endif %}
             {% if d.attuned %}<span class="hi-tag att">настроено</span>{% elif d.attunement %}<span class="hi-tag">нужна настройка</span>{% endif %}
             {% if d.lit %}<span class="hi-tag lit">{{ icon('u-flame') }} горит</span>{% endif %}
-            {% if d.unid %}<span class="hi-tag unid" title="{{ ('Запрос Мастеру: ' ~ d.id_request) if d.id_request else 'Свойства откроет Мастер, когда предмет опознают' }}">неопознан{{ ' · ждём Мастера' if d.id_request }}</span>{% endif %}
+            {% if d.unid %}<span class="hi-tag unid" title="{{ ('Запрос Мастеру: ' ~ d.id_request) if d.id_request else 'Свойства откроет Мастер, когда предмет опознают' }}">неопознан{{ ' (ждём Мастера)' if d.id_request }}</span>{% endif %}
             {% if qty_kind and it.qty <= 0 %}<span class="hi-tag out">закончилось</span>{% endif %}
           </div>
-          {% if it.atk %}<div class="hi-sub"><b>{{ it.atk.to_hit }}</b> к попаданию · {{ it.atk.damage }} {{ it.atk.dtype }}{% if it.atk.versatile %} <span class="hi-dim">(двумя руками {{ it.atk.versatile }})</span>{% endif %}</div>
+          {% if it.atk %}<div class="hi-sub"><b>{{ it.atk.to_hit }}</b> к попаданию | {{ it.atk.damage }} {{ it.atk.dtype }}{% if it.atk.versatile %} <span class="hi-dim">(двумя руками {{ it.atk.versatile }})</span>{% endif %}</div>
           {% elif it.summary %}<div class="hi-sub">{{ it.summary }}</div>{% endif %}
           {% if d.charges_max %}
           <div class="hi-charges">

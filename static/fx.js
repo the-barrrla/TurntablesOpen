@@ -340,7 +340,7 @@
       return {cls: 'fxs-combat-end', html: '<div class="fxs-bg"></div>' + embers(18, {y: 30, delay: 2}) + motes(14) +
         '<div class="fxs-center"><div class="fxs-art" style="width:min(42vw,210px)"><i class="fxe-wreath"></i>' +
         '<svg viewBox="0 0 120 120" aria-hidden="true">' + sword('left') + sword('right') + '</svg></div>' +
-        '<div class="fxs-title">Бой окончен</div><div class="fxs-sub">' + esc(d.rounds ? 'Раундов: ' + d.rounds + ' · можно перевести дух' : 'Можно перевести дух') + '</div></div>'};
+        '<div class="fxs-title">Бой окончен</div><div class="fxs-sub">' + esc(d.rounds ? 'Раундов: ' + d.rounds + '. Можно перевести дух' : 'Можно перевести дух') + '</div></div>'};
     }},
     'level': {dur: 3600, sound: 'level', build: function (d) {
       var to = +d.to || 2, from = d.from != null ? +d.from : to - 1;
@@ -348,7 +348,7 @@
         '<i class="fxl-ring"></i><i class="fxl-ring" style="--d:1.25s"></i><i class="fxl-ring" style="--d:1.45s"></i><div class="fxl-flash"></div>' +
         '<div class="fxl-medal"><span class="fxl-num old">' + from + '</span><span class="fxl-num new">' + to + '</span></div>' +
         '<div style="position:absolute;inset:0">' + embers(24, {x: 50, spread: 40, y: 70, up: 280, delay: 2}) + '</div></div>' +
-        '<div class="fxs-title">Новый уровень!</div><div class="fxs-sub">' + esc((d.name ? d.name + ' · ' : '') + 'Уровень ' + to) + '</div></div>'};
+        '<div class="fxs-title">Новый уровень!</div><div class="fxs-sub">' + esc((d.name ? d.name + ', уровень ' : 'Уровень ') + to) + '</div></div>'};
     }},
     'short-rest': {dur: 3800, sound: 'rest-short', build: function (d) {
       var stars = times(26, function () {

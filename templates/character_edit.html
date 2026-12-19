@@ -34,7 +34,7 @@
 
   <header class="cw-head">
     <div class="cw-headline">
-      <span class="cw-kicker">{{ 'Лист персонажа · редактирование' if ch else 'Создание героя' }}</span>
+      <span class="cw-kicker">{{ 'Редактирование листа персонажа' if ch else 'Создание героя' }}</span>
       <h1>{% if ch %}{{ ch.name }}{% else %}Новый персонаж{% endif %}</h1>
       {% if ch %}<p class="cw-meta">
         <span class="appr-badge ap-{{ ch.approval }}">{{ appr_names.get(ch.approval, ch.approval) }}</span>
@@ -623,7 +623,7 @@
       const f = F[st.feats[i]];
       const bad = f && featReq(f) === false;
       h += `<div class="ft-slot ${t.cls} ${f ? 'filled' : 'empty'}${bad ? ' bad' : ''}"><span class="ft-lab">${esc(t.lab)}</span>` +
-        `<b>${f ? esc(f.name) : (t.cls === 'free' ? 'нужно выбрать' : 'по желанию')}</b><small>${esc(t.sub)}${bad ? ' · требование не выполнено' : ''}</small>` +
+        `<b>${f ? esc(f.name) : (t.cls === 'free' ? 'нужно выбрать' : 'по желанию')}</b><small>${esc(t.sub)}${bad ? ' (требование не выполнено)' : ''}</small>` +
         (f ? `<button type="button" class="ft-x" data-unfeat="${i}" title="Убрать черту «${esc(f.name)}»" aria-label="Убрать черту ${esc(f.name)}">×</button>` : '') + '</div>';
     }
     h += '</div>';
@@ -656,7 +656,7 @@
     const m = st.ability_method, rc = racial(), rule = asiRule(), fa = featAsi(), c = cls();
     const okMethods = campRules().methods, budget = campRules().pb_total;
     let h = '<div class="seg methods" role="radiogroup" aria-label="Способ распределения характеристик">' +
-      [['standard', 'Стандартный набор', '15 · 14 · 13 · 12 · 10 · 8'], ['pointbuy', 'Покупка очков', budget + ' очков, от 8 до 15'], ['manual', 'Вручную', 'броски или свои числа']]
+      [['standard', 'Стандартный набор', '15, 14, 13, 12, 10, 8'], ['pointbuy', 'Покупка очков', budget + ' очков, от 8 до 15'], ['manual', 'Вручную', 'броски или свои числа']]
       .filter(([v]) => okMethods.includes(v) || v === m).map(([v, l, d]) => `<label class="seg-opt${m === v ? ' on' : ''}"><input type="radio" name="abm" value="${v}" ${m === v ? 'checked' : ''}><span><b>${l}</b><small>${d}</small></span></label>`).join('') + '</div>';
     if (!okMethods.includes(m)) h += '<p class="warn-text small">Этот способ Мастер в кампании не разрешил. Выберите другой, числа при этом сбросятся.</p>';
     if (m === 'standard') h += '<p class="muted small">Распределите значения 15, 14, 13, 12, 10 и 8 по характеристикам. Если выбрать уже занятое значение, характеристики поменяются местами.</p>';
@@ -895,8 +895,8 @@
       item.dataset.state = need ? 'need' : filled ? 'ok' : 'opt';
     };
     const r = race(), s = sub(), c = cls(), sc = scores();
-    set('race', r ? r.name + (s ? ` · ${s.name}` : (r.subraces.length ? ` · ${r.subraces_label.toLowerCase()} не выбран(а)` : '')) : 'не выбрана', !!r && (!r.subraces.length || !!s));
-    set('class', c ? `${c.name}, ${st.level} ур.` + (subcls() ? ` · ${subcls().name}` : (st.level >= c.subclass_level ? ' · подкласс не выбран' : '')) : 'не выбран', !!c && (st.level < c.subclass_level || !!subcls()));
+    set('race', r ? r.name + (s ? ` (${s.name})` : (r.subraces.length ? ` (${r.subraces_label.toLowerCase()} не выбран(а)` : '')) : 'не выбрана', !!r && (!r.subraces.length || !!s));
+    set('class', c ? `${c.name}, ${st.level} ур.` + (subcls() ? ` (${subcls().name})` : (st.level >= c.subclass_level ? ' (подкласс не выбран)' : '')) : 'не выбран', !!c && (st.level < c.subclass_level || !!subcls()));
     set('background', bg() ? bg().name : 'не выбрана', !!bg());
     set('feats', st.feats.length ? st.feats.map(f => F[f].name).join(', ') : (fs.total ? 'не выбрана' : 'не используются'), st.feats.length >= fs.free && (st.feats.length > 0 || !fs.free));
     set('alignment', AL[st.alignment] ? AL[st.alignment].name : 'не выбрано', !!AL[st.alignment]);
@@ -934,14 +934,14 @@
 
   function drawSummary() {
     const r = race(), s = sub(), c = cls(), sc = scores(), p = prof(), plan = profPicker.resolve(), name = $('#f-name').value.trim();
-    $('#sh-sub').textContent = [r && r.name, c && `${c.name} ${st.level} ур.`].filter(Boolean).join(' · ') || 'собирается по ходу';
+    $('#sh-sub').textContent = [r && r.name, c && `${c.name} ${st.level} ур.`].filter(Boolean).join(', ') || 'собирается по ходу';
     const hp = nz(st.hp_max) || hpAuto(), speed = (s && s.speed) || (r && r.speed), dv = (s && s.darkvision) || (r && r.darkvision);
     const per = 10 + mod(sc.wis) + (plan.owned['skill:perception'] ? p * (st.expertise.includes('perception') ? 2 : 1) : 0);
     const fs = featSlots();
     const abil = AB.map(a => `<div class="sh-ab"><small>${a.short}</small><b>${sc[a.id]}</b><span>${fmt(mod(sc[a.id]))}</span></div>`).join('');
     const stat = (lab, val, hint) => `<div><dt${hint ? ` title="${esc(hint)}"` : ''}>${lab}</dt><dd>${val}</dd></div>`;
     const saves = AB.map(a => { const on = c && c.saves.includes(a.id); return `<span class="sh-sv${on ? ' on' : ''}" title="Спасбросок: ${esc(a.name)}${on ? ' (владение от класса)' : ''}">${a.short} <b>${fmt(mod(sc[a.id]) + (on ? p : 0))}</b></span>`; }).join('');
-    $('#sheet-box').innerHTML = `<div class="sh-who"><b>${esc(name || 'Без имени')}</b><span>${esc([bg() && bg().name, AL[st.alignment] && AL[st.alignment].name].filter(Boolean).join(' · ') || 'предыстория и мировоззрение не выбраны')}</span></div>` +
+    $('#sheet-box').innerHTML = `<div class="sh-who"><b>${esc(name || 'Без имени')}</b><span>${esc([bg() && bg().name, AL[st.alignment] && AL[st.alignment].name].filter(Boolean).join(', ') || 'предыстория и мировоззрение не выбраны')}</span></div>` +
       `<div class="sh-abs">${abil}</div><dl class="sh-stats">` +
       stat('Хиты', hp || '—', 'Если поле «Максимум хитов» пусто, считается по среднему значению кости хитов') + stat('Мастерство', '+' + p) + stat('Инициатива', fmt(mod(sc.dex)), 'Модификатор Ловкости') +
       stat('Скорость', speed ? speed + ' фт.' : '—') + stat('Зрение', dv ? 'тёмное ' + dv + ' фт.' : 'обычное') + stat('Пасс. внимание', per, '10 + Мудрость + мастерство при владении Восприятием') + '</dl>' +
@@ -1052,8 +1052,8 @@
   }
   const paras = t => t ? t.split('\n\n').map(p => `<p>${spellLinks(p)}</p>`).join('') : '';
   function spellDetail(s) {
-    return `<p class="muted">${esc(s.en)} · <abbr class="spell-book" title="${esc(bookName(s))}">${esc(bookAbbr(s))}</abbr> · ${lvlName(s.level)} · ${esc(s.school)}` +
-      (s.ritual ? ' · ритуал' : '') + '</p>' + dl([
+    return `<p class="muted">${esc(s.en)} (<abbr class="spell-book" title="${esc(bookName(s))}">${esc(bookAbbr(s))}</abbr>, ${lvlName(s.level).toLowerCase()}, ${esc(s.school.toLowerCase())}` +
+      (s.ritual ? '; ритуал' : '') + ')</p>' + dl([
         ['Время накладывания', esc(s.time)], ['Дистанция', esc(s.range)],
         ['Компоненты', esc(s.components + (s.material ? ` (${s.material})` : ''))],
         ['Длительность', esc(s.duration)], ['Классы', esc(s.classes.map(c => CLN[c] || c).join(', '))],
@@ -1106,7 +1106,7 @@
       items: spellItems, selected: () => pickedSpells(), multi: true,
       className: 'spell-picker',
       metaTitle: s => bookName(s),
-      meta: s => `${s.en} · ${bookAbbr(s)} · ${lvlName(s.level)} · ${s.school}` + (isOffSchool(s) ? ' · исключение из школ' : '') + (s.concentration ? ' · концентрация' : '') + (s.ritual ? ' · ритуал' : ''),
+      meta: s => `${s.en} (${bookAbbr(s)}, ${lvlName(s.level).toLowerCase()}, ${s.school.toLowerCase()}` + (x => x.length ? '; ' + x.join(', ') : '')([isOffSchool(s) && 'исключение из школ', s.concentration && 'концентрация', s.ritual && 'ритуал'].filter(Boolean)) + ')',
       summary: s => s.summary,
       render: spellDetail,
       onPick: toggleSpell,
@@ -1229,7 +1229,7 @@
           : spec.classes.some(c => sp.classes.includes(c)) || (spec.classes.includes(spellClass()) && ex.expanded.has(sp.id)))) &&
         (!spec.school || spec.school.includes(sp.school)) && (!spec.ritual || sp.ritual)))
         .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name))
-        .map(sp => ({id: sp.id, name: sp.name, desc: `${lvlName(sp.level)} · ${sp.school} · ${sp.en} · ${bookAbbr(sp)}`}));
+        .map(sp => ({id: sp.id, name: sp.name, lvl: lvlName(sp.level), desc: `${sp.en} (${bookAbbr(sp)}, ${lvlName(sp.level).toLowerCase()}, ${sp.school.toLowerCase()})`}));
     }
     if (spec.type === 'ability') return AB.filter(a => spec.from.includes(a.id)).map(a => ({id: a.id, name: a.name, desc: 'сейчас ' + scores()[a.id]}));
     if (spec.type === 'weapon') return D.weapons.filter(w => chosen.includes(w.id) || spec.filter === 'any' ||
@@ -1247,8 +1247,8 @@
       const spec = OPT[set], slot = slots[set], chosen = st.choices[set] || [], opts = slotOptions(set, slot);
       if (slot.n == null && !opts.length) return '';   // опциональные умения ещё не открылись на этом уровне
       const head = `<div class="slot-head"><h4>${esc(spec.name)}</h4><small>${slot.n == null ? 'по желанию' : `выбрано ${chosen.length} из ${slot.n}`}` +
-        (spec.optional ? ' · можно пропустить' : '') + ` · ${esc(slot.from.join(', '))}</small></div>`;
-      const list = opts.map((o, i) => (spec.type === 'spell' && (i === 0 || o.desc.split(' · ')[0] !== opts[i - 1].desc.split(' · ')[0]) ? `<div class="trk-label" style="grid-column:1/-1">${esc(o.desc.split(' · ')[0])}</div>` : '') +
+        (spec.optional ? ' (можно пропустить)' : '') + `; ${esc(slot.from.join(', '))}</small></div>`;
+      const list = opts.map((o, i) => (spec.type === 'spell' && (i === 0 || o.lvl !== opts[i - 1].lvl) ? `<div class="trk-label" style="grid-column:1/-1">${esc(o.lvl)}</div>` : '') +
         `<label class="check" data-name="${esc((o.name + ' ' + o.desc).toLowerCase())}"><input type="checkbox" data-set="${set}" data-id="${esc(o.id)}" ${chosen.includes(o.id) ? 'checked' : ''}>` +
         `<span><b>${esc(o.name)}</b>${srcTag(o.src)}${o.req ? ` <span class="muted small">(${esc(o.req)})</span>` : ''}${o.bad ? ' <span class="warn-text small">не подходит по требованиям</span>' : ''}` +
         `<span class="opt-desc">${esc(o.desc)}</span></span></label>`).join('');

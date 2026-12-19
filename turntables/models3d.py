@@ -99,7 +99,7 @@ def install(a):
         customs, srd = a.bestiary.all_monsters(db)
         arts = db.execute("SELECT id, title FROM articles ORDER BY title COLLATE NOCASE").fetchall()
         return [
-            ("НПС", [(f"npc:{r['id']}", f"{r['name']} · {r['cname']}") for r in npcs]),
+            ("НПС", [(f"npc:{r['id']}", f"{r['name']} ({r['cname']})") for r in npcs]),
             ("Бестиарий: свои", [(f"monster:{m['id']}", m["name"]) for m in customs]),
             ("Бестиарий: SRD", [(f"monster:srd:{m['id']}", m["name"]) for m in srd]),
             ("Статьи вики", [(f"article:{r['id']}", r["title"]) for r in arts]),

@@ -1558,6 +1558,9 @@ def class_spells(data, g, level, cls_id=None):
         if lv <= level:
             sp = spell_by_en(name)
             add(sp, f"{label} — {note}" if note else label, from_fx(sp, ["special"]))
+    for i in data.get("gift_spells") or []:        # своё заклинание, выданное Мастером (turntables/own_spells.py)
+        sp = SPELLS_BY_ID.get(i)
+        add(sp, "дар Мастера", [cast_way("free" if sp["level"] == 0 else "slot", sp)] if sp else [])
     for i in list(d["spell_ids"] or []) + d["prepared_ids"]:
         add(SPELLS_BY_ID.get(i))
     regular = set(d["spell_ids"] or []) | prepared

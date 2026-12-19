@@ -4,7 +4,7 @@
 {% macro pick_block(pk) %}
   <section class="lu-block slot-pick" data-pick="{{ pk.set }}"{% if pk.class_from %} data-class-from="{{ pk.class_from }}"{% endif %}{% if pk.need %} data-debt="count" data-debt-name="{{ pk.name }}" data-need="{{ pk.need }}"{{ ' data-debt-optional' if pk.optional }}{% endif %}>
     <h3 class="stage-h">✦ {{ pk.name }}{% if pk.need %} — выберите {{ pk.need }}{% elif pk.optional %} — по желанию{% endif %}{% if pk.need %}<span class="lu-pill" data-pill>0 из {{ pk.need }}</span>{% endif %}</h3>
-    <p class="muted small">{{ pk.from|join(', ') }}{% if pk.known %} · уже выбрано: {{ pk.known|map(attribute='name')|join(', ') }}{% endif %}{% if pk.optional and pk.need %} · можно пропустить{% endif %}</p>
+    <p class="muted small">{{ pk.from|join(', ') }}{% if pk.known %}; уже выбрано: {{ pk.known|map(attribute='name')|join(', ') }}{% endif %}{% if pk.optional and pk.need %} (можно пропустить){% endif %}</p>
     {% if pk.need or pk.optional %}
     {% if pk.options|length > 10 %}<input type="search" class="lu-search lu-pick-q" placeholder="Поиск">{% endif %}
     <div class="lu-pick-list" data-max="{{ pk.need if pk.need else 0 }}">
@@ -34,7 +34,7 @@
     <div class="lu-spells">
       {% for lvl, group in m.spells|groupby('level') %}
       <div class="lu-sp-group"><div class="trk-label">{{ 'Заговоры' if lvl == 0 else lvl ~ ' круг' }}</div>
-        {% for sp in group %}<label class="check lu-sp" data-name="{{ (sp.name ~ ' ' ~ sp.en)|lower }}" title="{{ sp.school }} · {{ sp.time }} · {{ sp.duration }}"><input type="checkbox" name="spell" value="{{ sp.id }}"{{ ' data-c' if sp.level == 0 }}{{ ' checked' if sp.id in form.getlist('spell') }}> {{ sp.name }} <span class="muted small">{{ sp.en }} · {{ sp|spell_book }}</span>{% if sp.exception %} <span class="muted small">· исключение из школ</span>{% endif %}</label>{% endfor %}
+        {% for sp in group %}<label class="check lu-sp" data-name="{{ (sp.name ~ ' ' ~ sp.en)|lower }}" title="{{ sp.school }} · {{ sp.time }} · {{ sp.duration }}"><input type="checkbox" name="spell" value="{{ sp.id }}"{{ ' data-c' if sp.level == 0 }}{{ ' checked' if sp.id in form.getlist('spell') }}> {{ sp.name }} <span class="muted small">{{ sp.en }} ({{ sp|spell_book }}{% if sp.exception %}; исключение из школ{% endif %})</span></label>{% endfor %}
       </div>
       {% endfor %}
     </div>
@@ -76,7 +76,7 @@
     <div class="cw-headline">
       <h1>{{ ch.name }}</h1>
       <p class="lu-step"><span class="lu-badge">Уровень {{ plan.old }} → <b>{{ plan.new }}</b></span>
-        <span class="lu-cls">{{ ch.calc.cls.name }}{% if ch.calc.subclass %} · {{ ch.calc.subclass.name }}{% endif %}</span></p>
+        <span class="lu-cls">{{ ch.calc.cls.name }}{% if ch.calc.subclass %} ({{ ch.calc.subclass.name }}){% endif %}</span></p>
     </div>
     <ul class="lu-gist" id="lu-gist" aria-label="Коротко: что даёт {{ plan.new }} уровень">
       {% for g in gist %}<li class="lu-gist-{{ g.key }}"{% if g.key == 'hp' %} data-gist="hp" data-wait="{{ g.text }}"{% endif %}>{% if g.key == 'choose' %}<a href="#lu-need" data-gist="choose">{{ g.text }}</a>{% else %}{{ g.text }}{% endif %}</li>{% endfor %}
@@ -131,7 +131,7 @@
           <ul class="lu-cards lu-cards-spells">
             {% for c in auto.spells %}
             <li class="lu-card{{ ' sub' if c.kind == 'sub' }}">
-              <b class="lu-card-name">{{ c.sp.name }}</b> <span class="muted small">{{ c.sp.en }} · {{ c.sp|spell_book }} · {{ 'заговор' if c.sp.level == 0 else c.sp.level ~ ' круг' }}</span>
+              <b class="lu-card-name">{{ c.sp.name }}</b> <span class="muted small">{{ c.sp.en }} ({{ c.sp|spell_book }}, {{ 'заговор' if c.sp.level == 0 else c.sp.level ~ ' круг' }})</span>
               <p class="lu-card-src"><span class="lu-src">{{ c.src }}</span> <span class="lu-why">{{ c.why }}</span></p>
             </li>
             {% endfor %}
@@ -178,7 +178,7 @@
         </header>
         {% if debts %}
         <ol class="lu-debts" id="lu-debts">
-          {% for d in debts %}<li class="lu-debt{{ ' opt' if d.optional }}"><span class="lu-debt-row"><span class="lu-debt-mark" aria-hidden="true"></span><span class="lu-debt-name">{{ d.name }}</span><span class="lu-debt-count">{{ ('0 из ' ~ d.need) if d.need else d.hint }}{{ ' · можно пропустить' if d.optional }}</span></span></li>{% endfor %}
+          {% for d in debts %}<li class="lu-debt{{ ' opt' if d.optional }}"><span class="lu-debt-row"><span class="lu-debt-mark" aria-hidden="true"></span><span class="lu-debt-name">{{ d.name }}</span><span class="lu-debt-count">{{ ('0 из ' ~ d.need) if d.need else d.hint }}{{ ' (можно пропустить)' if d.optional }}</span></span></li>{% endfor %}
         </ol>
         {% endif %}
         {% if not hp_auto %}{{ hp_block(true) }}{% endif %}
@@ -290,9 +290,9 @@
         <section class="lu-block">
           <h3 class="stage-h">⇄ Замена заклинания — по желанию</h3>
           <div class="row lu-swap"><span>Заменить</span>
-            <select name="swap_spell_from"><option value="">— ничего —</option>{% for s in plan.swap_from %}<option value="{{ s.id }}" title="{{ s.en }} · {{ spell_book_names.get(s.book_id, '') }}" {{ 'selected' if form.get('swap_spell_from') == s.id }}>{{ s.name }} ({{ (s.book_id or '')|upper }}, {{ s.level }} круг)</option>{% endfor %}</select>
+            <select name="swap_spell_from"><option value="">— ничего —</option>{% for s in plan.swap_from %}<option value="{{ s.id }}" title="{{ s.en }} ({{ spell_book_names.get(s.book_id, '') }})" {{ 'selected' if form.get('swap_spell_from') == s.id }}>{{ s.name }} ({{ (s.book_id or '')|upper }}, {{ s.level }} круг)</option>{% endfor %}</select>
             <span>на</span>
-            <select name="swap_spell_to"><option value="">—</option>{% for s in plan.swap_to %}<option value="{{ s.id }}" title="{{ s.en }} · {{ spell_book_names.get(s.book_id, '') }}" {{ 'selected' if form.get('swap_spell_to') == s.id }}>{{ s.name }} ({{ (s.book_id or '')|upper }}, {{ s.level }} круг{{ ', вне школ' if s.exception }})</option>{% endfor %}</select>
+            <select name="swap_spell_to"><option value="">—</option>{% for s in plan.swap_to %}<option value="{{ s.id }}" title="{{ s.en }} ({{ spell_book_names.get(s.book_id, '') }})" {{ 'selected' if form.get('swap_spell_to') == s.id }}>{{ s.name }} ({{ (s.book_id or '')|upper }}, {{ s.level }} круг{{ ', вне школ' if s.exception }})</option>{% endfor %}</select>
           </div>
           <p class="muted small">По правилам класса при каждом повышении можно заменить одно известное заклинание другим из своего списка, того круга, для которого у вас есть ячейки.{% if plan.school %} У рыцаря и ловкача новое берётся из школ {{ plan.school.schools|join(', ')|lower }}, если заменяемое не было «свободным».{% endif %}</p>
         </section>
@@ -301,9 +301,9 @@
         <section class="lu-block">
           <h3 class="stage-h">⇄ Замена заклинания подкласса — по желанию</h3>
           <div class="row lu-swap"><span>Заменить</span>
-            <select name="swap_sub_from" id="lu-sub-from"><option value="">— ничего —</option>{% for s in plan.sub_swap_from %}<option value="{{ s.id }}" title="{{ s.en }} · {{ spell_book_names.get(s.book_id, '') }}" data-level="{{ s.level }}" {{ 'selected' if form.get('swap_sub_from') == s.id }}>{{ s.name }} ({{ (s.book_id or '')|upper }}, {{ s.level }} круг)</option>{% endfor %}</select>
+            <select name="swap_sub_from" id="lu-sub-from"><option value="">— ничего —</option>{% for s in plan.sub_swap_from %}<option value="{{ s.id }}" title="{{ s.en }} ({{ spell_book_names.get(s.book_id, '') }})" data-level="{{ s.level }}" {{ 'selected' if form.get('swap_sub_from') == s.id }}>{{ s.name }} ({{ (s.book_id or '')|upper }}, {{ s.level }} круг)</option>{% endfor %}</select>
             <span>на</span>
-            <select name="swap_sub_to" id="lu-sub-to"><option value="">—</option>{% for s in plan.sub_swap_to %}<option value="{{ s.id }}" title="{{ s.en }} · {{ spell_book_names.get(s.book_id, '') }}" data-level="{{ s.level }}" {{ 'selected' if form.get('swap_sub_to') == s.id }}>{{ s.name }} ({{ (s.book_id or '')|upper }}, {{ s.level }} круг, {{ s.school|lower }})</option>{% endfor %}</select>
+            <select name="swap_sub_to" id="lu-sub-to"><option value="">—</option>{% for s in plan.sub_swap_to %}<option value="{{ s.id }}" title="{{ s.en }} ({{ spell_book_names.get(s.book_id, '') }})" data-level="{{ s.level }}" {{ 'selected' if form.get('swap_sub_to') == s.id }}>{{ s.name }} ({{ (s.book_id or '')|upper }}, {{ s.level }} круг, {{ s.school|lower }})</option>{% endfor %}</select>
           </div>
           <p class="muted small">Заклинание подкласса можно заменить другим того же круга из школ {{ plan.sub_swap_schools|join(', ')|lower }} (из списков чародея, колдуна или волшебника).</p>
         </section>
@@ -464,7 +464,7 @@
       }
       var pill = b.querySelector('[data-pill]');
       if (pill && mine.length) {
-        pill.textContent = mine.length > 1 ? mine.map(function (r) { return r.name.toLowerCase() + ' ' + r.text; }).join(' · ') : mine[0].text;
+        pill.textContent = mine.length > 1 ? mine.map(function (r) { return r.name.toLowerCase() + ' ' + r.text; }).join(', ') : mine[0].text;
         pill.classList.toggle('done', mine.every(function (r) { return r.done; }));
       }
     });
@@ -481,7 +481,7 @@
       li.className = 'lu-debt' + (r.done ? ' done' : r.later ? ' later' : r.opt ? ' opt' : '');
       a.className = 'lu-debt-row'; a.href = '#' + r.id;
       [['lu-debt-mark', ''], ['lu-debt-name', r.name],
-       ['lu-debt-count', r.text + (r.later ? ' · позже' : r.opt && !r.done && r.text !== 'по желанию' ? ' · можно пропустить' : '')]].forEach(function (p, i) {
+       ['lu-debt-count', r.text + (r.later ? ' (позже)' : r.opt && !r.done && r.text !== 'по желанию' ? ' (можно пропустить)' : '')]].forEach(function (p, i) {
         var sp = document.createElement('span'); sp.className = p[0]; sp.textContent = p[1];
         if (!i) sp.setAttribute('aria-hidden', 'true');
         a.appendChild(sp);

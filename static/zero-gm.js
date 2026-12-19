@@ -39,7 +39,7 @@
 
   function collect() {
     const k = state.kind, all = state.total > 0 && state.thrown >= state.total;
-    return strip() + `<section class="zg-card zg-bowl"><p class="zg-eyebrow">${WORD[k].many}${state.round > 1 ? ' · круг ' + state.round : ''}</p>` +
+    return strip() + `<section class="zg-card zg-bowl"><p class="zg-eyebrow">${WORD[k].many}${state.round > 1 ? ' (круг ' + state.round + ')' : ''}</p>` +
       `<p class="zg-count"><b>${state.thrown}</b><span>из ${state.total}</span></p>` +
       `<p class="zg-lead">${all ? 'Все записки в чаше.' : state.thrown ? 'Записки падают в чашу. Что на них — не видно никому.' : 'Чаша пуста: игроки выбирают.'}</p>` +
       `<div class="row zg-actions">${btn('shuffle', 'Перемешать и раскрыть', '', state.thrown ? '' : ' disabled')}</div>` +
@@ -72,7 +72,7 @@
 
   function room() {
     const list = (state.heroes || []).map(h => `<li class="zg-hero st-${h.state}"><b>${esc(h.player)}</b><span>${esc(HERO[h.state] || h.state)}` +
-      `${h.name ? ' · ' + esc(h.name) : ''}</span>${h.url ? `<a class="btn btn-small btn-ghost" href="${esc(h.url)}">Открыть</a>` : ''}</li>`).join('');
+      `${h.name ? ' (' + esc(h.name) + ')' : ''}</span>${h.url ? `<a class="btn btn-small btn-ghost" href="${esc(h.url)}">Открыть</a>` : ''}</li>`).join('');
     return strip() + `<section class="zg-card"><p class="zg-eyebrow">${state.phase === 'cards' ? 'Отряд представляется' : 'Игроки создают героев'}</p>` +
       '<p class="zg-lead">Класс и раса вписаны из записок: изменить их в листе можете только вы.</p>' +
       (list ? `<ul class="zg-heroes">${list}</ul>` : '<p class="muted">Записок не было — героев создают обычным путём.</p>') +

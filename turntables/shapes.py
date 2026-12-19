@@ -178,7 +178,7 @@ def install(a):
         moon = (ch["calc"].get("subclass") or {}).get("id") == "moon"
         slot = "bonus" if moon else "action"
         if st.get("form"):
-            return {"bonus": [{"name": f"Выйти из облика «{st['form']['name']}»", "sub": "бонусным действием · хиты друида вернутся", "ok": True, "why": "",
+            return {"bonus": [{"name": f"Выйти из облика «{st['form']['name']}»", "sub": "бонусным действием, хиты друида вернутся", "ok": True, "why": "",
                                "post": {"url": url_for("shape_end", cid=ch["campaign_id"]), "who": f"pc:{ch['id']}"}}]}
         r = next((x for x in st["resources"] if x.get("key") == "wildshape"), None)
         left = r["cur"] if r else 2

@@ -26,7 +26,7 @@
       {% endfor %}
       {% for c in nw.spells %}
       <li class="lu-card{{ ' sub' if c.auto }}{{ ' read' if c.read }}">
-        <b class="lu-card-name">{{ c.sp.name }}</b> <span class="muted small">{{ 'заговор' if c.sp.level == 0 else c.sp.level ~ ' круг' }} · {{ c.sp.school|lower }}</span>
+        <b class="lu-card-name">{{ c.sp.name }}</b> <span class="muted small">{{ 'заговор' if c.sp.level == 0 else c.sp.level ~ ' круг' }}, {{ c.sp.school|lower }}</span>
         <p class="lu-card-src"><span class="lu-src">{{ c.src }}</span>{% if c.why %} <span class="lu-why">{{ c.why }}</span>{% endif %}</p>
         <p class="muted small lu-new-sp">{{ c.sp.time }} · {{ c.sp.range }} · {{ c.sp.duration }} — подробности в разделе <a href="#spells">«Заклинания»</a> ниже.</p>
         <div class="lu-new-act">{{ seen_mark(c) }}</div>
@@ -51,7 +51,7 @@
           {% if h.features %}<p><span class="trk-label">Умения</span> {{ h.features|join(', ') }}</p>{% endif %}
           {% if h.spells %}<p><span class="trk-label">Заклинания</span> {{ h.spells|join(', ') }}</p>{% endif %}
           {% if h.chosen %}<p><span class="trk-label">Выбор</span> {{ h.chosen|join('; ') }}</p>{% endif %}
-          {% if h.saved %}<p class="muted small">{% if h.hp %}Хиты +{{ h.hp }} · {% endif %}<a href="{{ url_for('levelup_done', lid=h.lid) }}">итог уровня →</a></p>
+          {% if h.saved %}<p class="muted small">{% if h.hp %}Хиты +{{ h.hp }}&emsp;{% endif %}<a href="{{ url_for('levelup_done', lid=h.lid) }}">итог уровня →</a></p>
           {% else %}<p class="muted small">По таблице класса: выбор и заклинания этого уровня сайт тогда не записывал.</p>{% endif %}
         </div>
       </li>

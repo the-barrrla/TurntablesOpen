@@ -5,7 +5,7 @@
 {% block head_extra %}<link rel="stylesheet" href="{{ asset('generators.css') }}">{% endblock %}
 {% block live_cid %}{{ c.id }}{% endblock %}
 {% block content %}
-<p class="small"><a href="{{ url_for('generators', cid=c.id) }}">← Генераторы</a> · <a href="{{ url_for('party', cid=c.id) }}#handouts">Материалы</a></p>
+<p class="small"><a href="{{ url_for('generators', cid=c.id) }}">← Генераторы</a>&emsp;<a href="{{ url_for('party', cid=c.id) }}#handouts">Материалы</a></p>
 <h1>{{ icon('u-coins') }} Лавка</h1>
 <p class="muted gn-lead">Обычные товары и цены — из справочника снаряжения сайта. Магические товары — по вашим броскам к100: сайт не бросает.
   Пока вы не сохранили лавку в материалы и не нажали там «Показать», игроки ничего не видят.</p>
@@ -40,8 +40,8 @@
 {% if res %}
 <section class="card gn-res" aria-label="Что продаётся">
   <h2>{{ res.title }}</h2>
-  <p class="gn-sum">{% for k, name, _ in shops if k == kind %}{{ name }}{% endfor %} ·
-    {% for k, name, _, text in sizes if k == size %}{{ name|lower }} ({{ text }}){% endfor %} ·
+  <p class="gn-sum">{% for k, name, _ in shops if k == kind %}{{ name }}{% endfor %},
+    {% for k, name, _, text in sizes if k == size %}{{ name|lower }} ({{ text }}){% endfor %}.
     {% if res.pct %}Убеждение {{ persuasion }}: цены <b>{{ '+' if res.pct > 0 else '−' }}{{ res.pct|abs }}%</b>{% elif persuasion %}Убеждение {{ persuasion }}: обычные цены{% else %}без торга: обычные цены{% endif %}</p>
   {% if res.missing and magic != 'none' %}<p class="muted small">Магических товаров может быть ещё {{ res.missing }}: впишите броски к100 выше.</p>{% endif %}
   {% if res.extra %}<p class="muted small">Лишние броски ({{ res.extra }}) не учтены: при таком количестве магии товаров — {{ want }}.</p>{% endif %}
@@ -72,7 +72,7 @@
           <input type="number" name="m{{ loop.index0 }}_qty" value="{{ r.qty }}" min="1" max="999" inputmode="numeric"></label>
         <label class="gn-row-price"><span class="sr-only">Цена</span>
           <input type="text" name="m{{ loop.index0 }}_price" value="{{ r.price }}" maxlength="40"></label>
-        <small class="gn-row-hint muted">к100: {{ r.roll }} · {{ r.rarity_name }}{% if r.price != r.base %} · обычная цена {{ r.base }}{% endif %}{% if r.own %} · впишите название: списка магических предметов на сайте нет{% endif %}</small>
+        <small class="gn-row-hint muted">к100: {{ r.roll }}, {{ r.rarity_name }}{% if r.price != r.base %}, обычная цена {{ r.base }}{% endif %}{% if r.own %} · впишите название: списка магических предметов на сайте нет{% endif %}</small>
       </li>
       {% endfor %}
     </ul>

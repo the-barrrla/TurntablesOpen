@@ -185,6 +185,7 @@
       <a href="{{ url_for('ref_home') }}">{{ icon('u-book') }} Справочник</a>
       <a href="{{ url_for('bestiary_list') }}">{{ icon('u-skull') }} Бестиарий</a>
       <a href="{{ url_for('spell_numbers_list') }}">{{ icon('u-dice') }} Числа заклинаний</a>
+      <a href="{{ url_for('own_spells_list') }}">{{ icon('u-magic') }} Мои заклинания</a>
       <a href="{{ url_for('rtables_home') }}">{{ icon('u-dice') }} Таблицы случайностей</a>
       <a href="{{ url_for('models3d_gallery') }}">{{ icon('u-gem') }} 3D-галерея</a>
       <a href="{{ url_for('music_page') }}">{{ icon('u-bell') }} Музыка</a>
@@ -210,7 +211,7 @@
   {% endwith %}
   {% block content %}{% endblock %}
 </main>
-<footer class="site-footer">{{ world_name }} · летопись нашей партии</footer>
+<footer class="site-footer">{{ world_name }}</footer>
 <script>
 // иконки из спрайта для скриптов: ic('u-dice'); iconize(экранированный текст) заменяет эмодзи иконками
 (function () {
@@ -353,6 +354,7 @@ document.addEventListener('keydown', function (e) { if (e.key === 'Escape') docu
 <script src="{{ asset('fx-ranged.js') }}" defer></script>
 <script src="{{ asset('fx-magic.js') }}" defer></script>
 <script src="{{ asset('fx-spells.js') }}" defer></script>
+<script src="{{ asset('own-spells-fx.js') }}" defer></script>
 <script src="{{ asset('fx-env.js') }}" defer></script>
 <script src="{{ asset('fx-finish.js') }}" defer></script>
 <script src="{{ asset('fx-finales.js') }}" defer></script>

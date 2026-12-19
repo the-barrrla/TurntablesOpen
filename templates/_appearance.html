@@ -35,7 +35,7 @@
     <div class="ap-title">Размер текста</div>
     <div class="seg scale-seg" role="group" aria-label="Размер текста">
       {% for k, name, factor in text_scales %}
-      <button type="button" data-ui="scale" data-value="{{ k }}" title="{{ name }} · {{ (factor|float * 100)|round|int }}%" aria-pressed="{{ 'true' if ui.scale == k else 'false' }}" style="font-size: calc(.9rem * {{ factor }})">А<span class="offscreen"> {{ name }}</span><span class="scale-pct" aria-hidden="true">{{ (factor|float * 100)|round|int }}%</span></button>
+      <button type="button" data-ui="scale" data-value="{{ k }}" title="{{ name }} ({{ (factor|float * 100)|round|int }}%)" aria-pressed="{{ 'true' if ui.scale == k else 'false' }}" style="font-size: calc(.9rem * {{ factor }})">А<span class="offscreen"> {{ name }}</span><span class="scale-pct" aria-hidden="true">{{ (factor|float * 100)|round|int }}%</span></button>
       {% endfor %}
     </div>
     <div class="ap-links">

@@ -3,7 +3,7 @@
 {% macro row(sp, locked) %}
   <label class="check lu-sp prep-sp{{ ' on' if sp.id in chosen }}" data-name="{{ (sp.name ~ ' ' ~ sp.en)|lower }}" title="{{ sp.school }} · {{ sp.time }} · {{ sp.duration }}">
     <input type="checkbox" name="spell" value="{{ sp.id }}" {{ 'checked' if sp.id in chosen }}{{ ' data-locked' if locked and sp.id in cur }}>
-    <span><b>{{ sp.name }}</b> <span class="muted small">{{ sp.en }} · {{ sp|spell_book }} · {{ sp.school }}{% if sp.concentration %} · концентрация{% endif %}{% if sp.ritual %} · ритуал{% endif %}</span>
+    <span><b>{{ sp.name }}</b> <span class="muted small">{{ sp.en }} ({{ sp|spell_book }}, {{ sp.school|lower }}{% if sp.concentration or sp.ritual %}; {{ ['концентрация' if sp.concentration, 'ритуал' if sp.ritual]|select|join(', ') }}{% endif %})</span>
       {% if sp.summary %}<span class="opt-desc">{{ sp.summary }}</span>{% endif %}</span>
   </label>
 {% endmacro %}
@@ -13,7 +13,7 @@
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <header class="cw-head"><div class="cw-headline">
     <h1>{{ icon('u-spell') }} {{ ch.name }}: подготовка заклинаний</h1>
-    <p class="cw-meta muted small">{{ ch.calc.cls.name }}{% if ch.calc.subclass %} · {{ ch.calc.subclass.name }}{% endif %}</p>
+    <p class="cw-meta muted small">{{ ch.calc.cls.name }}{% if ch.calc.subclass %} ({{ ch.calc.subclass.name }}){% endif %}</p>
   </div></header>
 
   <div class="cw-layout">

@@ -15,7 +15,7 @@ window.RitualNames = (function () {
       names.forEach(function (n) { var key = fold(n); base.set(key, base.has(key) ? 'mf' : 'mf'[i]); });
     });
     // списки чередуются, чтобы в подсказках на одну букву были и мужские, и женские имена
-    var seen = new Set(), note = {m: 'м', f: 'ж', mf: 'м · ж'};
+    var seen = new Set(), note = {m: 'м', f: 'ж', mf: 'м/ж'};
     for (var i = 0; i < Math.max(lists[0].length, lists[1].length); i++) lists.forEach(function (names) {
       var key = fold(names[i]);
       if (!key || seen.has(key)) return;

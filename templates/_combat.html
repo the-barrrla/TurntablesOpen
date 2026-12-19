@@ -113,7 +113,7 @@
     <span class="party-section-medal" aria-hidden="true">{{ icon('u-combat') }}</span>
     <div class="party-combat-caption">
       <div class="section-head"><h2>Бой</h2>{{ help_q('combat') }}<span class="round-badge" title="Раунд длится около 6 секунд игрового времени">Раунд {{ combat.round }}</span></div>
-      {% if combat.entries %}<span class="muted small">Ход {{ combat.turn + 1 }} из {{ combat.entries|length }} · ≈ {{ combat.game_time }} в игре</span>{% endif %}
+      {% if combat.entries %}<span class="muted small">Ход {{ combat.turn + 1 }} из {{ combat.entries|length }} (≈ {{ combat.game_time }} в игре)</span>{% endif %}
     </div>
     {% set acting = combat.acting or ([combat.current] if combat.current else []) %}
     {% if acting %}<div class="party-current-turn"><span class="party-kicker">Сейчас ходит</span><b>{{ acting[0].name }}</b>
@@ -140,7 +140,7 @@
           {{ econ_pips(it, True) }}
           {% if it.in_group %}<span class="turn-state {{ 'done' if it.turn_done }}">{% if it.turn_done %}✓ закончил{% else %}{{ icon('u-hourglass') }} ходит{% endif %}</span>{% endif %}
           {% if it.surprised %}<span class="turn-state surprised">Застигнут, пропускает ход</span>{% endif %}
-          {% if it.died %}<span class="turn-state died" title="«Возрождение» помогает в течение 1 минуты после смерти">Погиб {{ it.died.ago }} р. назад{% if it.died.left > 0 %} · «Возрождение» поможет ещё {{ it.died.left }} р.{% else %} · «Возрождение» уже не поможет{% endif %}</span>{% endif %}
+          {% if it.died %}<span class="turn-state died" title="«Возрождение» помогает в течение 1 минуты после смерти">Погиб {{ it.died.ago }} р. назад{% if it.died.left > 0 %}. «Возрождение» поможет ещё {{ it.died.left }} р.{% else %}. «Возрождение» уже не поможет{% endif %}</span>{% endif %}
           {% if it.legend %}<span class="legend-ctl{{ ' hint' if it.legend.hint }}">
             {% if it.legend.la_max %}<span class="legend-cnt" title="Легендарные действия: тратятся в конце чужих ходов, восстанавливаются в начале его хода">ЛД {{ it.legend.la }}/{{ it.legend.la_max }}
               <button type="button" class="linkbtn small" data-legend="la" data-cb="{{ it.id }}" data-d="1" title="Потратить">−</button><button type="button" class="linkbtn small" data-legend="la" data-cb="{{ it.id }}" data-d="-1" title="Вернуть">+</button></span>{% endif %}
@@ -244,7 +244,7 @@
         {{ econ_pips(it) }}
         {% if it.in_group %}<span class="turn-state {{ 'done' if it.turn_done }}">{% if it.turn_done %}✓ закончил{% else %}{{ icon('u-hourglass') }} ходит{% endif %}</span>{% endif %}
         {% if it.surprised %}<span class="turn-state surprised">Застигнут, пропускает ход</span>{% endif %}
-        {% if it.died %}<span class="turn-state died">Погиб {{ it.died.ago }} р. назад{% if it.died.left > 0 %} · «Возрождение» поможет ещё {{ it.died.left }} р.{% endif %}</span>{% endif %}
+        {% if it.died %}<span class="turn-state died">Погиб {{ it.died.ago }} р. назад{% if it.died.left > 0 %}. «Возрождение» поможет ещё {{ it.died.left }} р.{% endif %}</span>{% endif %}
         {% if it.can_act and not it.death and not it.fallen %}<a class="btn btn-small" href="{{ url_for('action', cid=c.id, actor=it.akey) }}">{{ icon('u-action') }} Действие</a>{% endif %}
         {% if it.can_act and not is_admin and (loop.index0 == combat.turn or it.in_group) and not it.turn_done and combat.players_act and not it.fallen %}<form method="post" action="{{ url_for('turn_end', cid=c.id) }}" class="inline">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="cb" value="{{ it.id }}">
@@ -284,7 +284,7 @@
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <h2 id="combat-setup-t">{{ icon('u-combat') }} Кто участвует в бою</h2>
     <div class="pick-head"><h3>Персонажи</h3>
-      <span class="small"><button type="button" class="linkbtn" data-pick-all="pc" data-v="1">все</button> · <button type="button" class="linkbtn" data-pick-all="pc" data-v="0">никого</button></span></div>
+      <span class="small"><button type="button" class="linkbtn" data-pick-all="pc" data-v="1">все</button> / <button type="button" class="linkbtn" data-pick-all="pc" data-v="0">никого</button></span></div>
     <div class="pick-list">
       {% for ch in chars %}
       <label class="pick-row {{ 'status-' ~ ch.status }}">
@@ -300,7 +300,7 @@
     <details class="npc-pick" {{ 'open' if not chars }}>
       <summary>НПС <span class="muted">({{ npcs|length }})</span></summary>
       {% if npcs %}
-      <p class="small"><button type="button" class="linkbtn" data-pick-all="npc" data-v="1">все</button> · <button type="button" class="linkbtn" data-pick-all="npc" data-v="0">никого</button></p>
+      <p class="small"><button type="button" class="linkbtn" data-pick-all="npc" data-v="1">все</button> / <button type="button" class="linkbtn" data-pick-all="npc" data-v="0">никого</button></p>
       <div class="pick-list">
         {% for n in npcs %}
         <label class="pick-row">

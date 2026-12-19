@@ -102,7 +102,7 @@ pl2.post(f"/roll/{rid}/{elara}", data={"csrf_token": pl2.t, "die1": "20", "mode"
 b = {r["character_id"]: r["bonus"] for r in q("SELECT * FROM roll_request_to WHERE request_id=?", (rid,))}
 low = min(2 + b[torin], 20 + b[elara])
 live = gm.get(f"/campaign/{cid}/rolls?part=live").get_data(as_text=True)
-ok(f"наименьший итог {low}" in live, f"наименьший итог {low} — во «Внезапность»")
+ok(f"Наименьший итог {low}" in live, f"наименьший итог {low} — во «Внезапность»")
 ok(f'name="party_stealth" inputmode="numeric" placeholder="наименьший итог" value="{low}"' in gm.get(f"/campaign/{cid}/party").get_data(as_text=True),
    "в окне «Начать бой» Скрытность отряда уже вписана")
 

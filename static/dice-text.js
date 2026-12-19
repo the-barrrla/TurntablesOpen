@@ -268,7 +268,7 @@
       : dest.mode === 'go' ? '<button class="btn" data-dice-do="go">' + icon('u-action') + ' Открыть «Действие» с этим числом</button>' : '';
     dlg.innerHTML = '<div class="check-card roll-card rq-card dice-card">' +
       '<button type="button" class="roll-x" aria-label="Закрыть">×</button>' +
-      '<div class="rq-eyebrow">' + icon('u-dice') + '<span>' + KIND[kind] + (kind === 'damage' && ctx.dtype ? ' · ' + esc(ctx.dtype) : '') + '</span></div>' +
+      '<div class="rq-eyebrow">' + icon('u-dice') + '<span>' + KIND[kind] + (kind === 'damage' && ctx.dtype ? ' (' + esc(ctx.dtype) + ')' : '') + '</span></div>' +
       '<h2 id="dice-h">' + esc(src.title || KIND[kind]) + '</h2>' +
       '<div class="rq-who">' + (src.sub ? '<span class="rq-hero"><b>' + esc(src.sub) + '</b></span>' : '') +
       '<span class="rq-bonus"><small>кости</small><b class="dice-f"></b></span></div>' +
@@ -310,7 +310,7 @@
       var t = total(d, v, kind);
       sumEl.classList.add('ready');
       sumEl.innerHTML = '<span class="rq-eq">' + v + (d.mod ? ' <i>' + (d.mod > 0 ? '+' : '−') + Math.abs(d.mod) + '</i>' : '') + '</span> = <b>' + t + '</b>' +
-        (kind === 'damage' ? '<span class="dice-unit">' + (ctx.dtype ? esc(ctx.dtype) + ' · ' : '') + 'урон</span>' : kind === 'heal' ? '<span class="dice-unit">лечение</span>' :
+        (kind === 'damage' ? '<span class="dice-unit">урон' + (ctx.dtype ? ' (' + esc(ctx.dtype) + ')' : '') + '</span>' : kind === 'heal' ? '<span class="dice-unit">лечение</span>' :
           kind === 'temp' ? '<span class="dice-unit">временные хиты</span>' : '');
     }
     function act(how) {

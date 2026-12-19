@@ -3,7 +3,7 @@
 {% block head_extra %}<link rel="stylesheet" href="{{ asset('rating.css') }}">{% endblock %}
 {% block live_cid %}{{ c.id }}{% endblock %}
 {% block content %}
-<p class="muted small"><a href="{{ url_for('index') }}">← Кампании</a> · <a href="{{ url_for('party', cid=c.id) }}">Отряд</a></p>
+<p class="muted small"><a href="{{ url_for('index') }}">← Кампании</a>&emsp;<a href="{{ url_for('party', cid=c.id) }}">Отряд</a></p>
 <h1>{{ icon('u-celebrate') }} Оценки сессий</h1>
 <p class="muted">Игроки оценивают сессию после её завершения. Их имена и отзывы видны только вам.</p>
 
@@ -31,7 +31,7 @@
     <span class="rate-avg">{{ r.emoji or '—' }}</span>
     <div>
       <h2>{{ r.number|ses_name }}{% if r.title %}: «{{ r.title }}»{% endif %}</h2>
-      <p class="muted small">{{ r.date }} · оценили {{ r.ratings|length }}{% if players %} из {{ players }}{% endif %}{% if r.avg %} · в среднем {{ '%.1f'|format(r.avg) }} из 5{% endif %}</p>
+      <p class="muted small">{{ r.date }}: оценили {{ r.ratings|length }}{% if players %} из {{ players }}{% endif %}{% if r.avg %}, в среднем {{ '%.1f'|format(r.avg) }} из 5{% endif %}</p>
     </div>
   </header>
   {% for x in r.ratings %}
