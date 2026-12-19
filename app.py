@@ -18,6 +18,10 @@ from datetime import datetime, timedelta
 from functools import wraps
 
 import markdown
+import xml.etree.ElementTree as etree
+from markdown.extensions.toc import slugify_unicode
+from markdown.inlinepatterns import InlineProcessor, SimpleTagInlineProcessor
+from markdown.util import AtomicString
 from flask import (Flask, abort, after_this_request, flash, g, has_request_context, redirect, render_template, request,
                    jsonify, send_file, send_from_directory, session, url_for)
 from markupsafe import Markup, escape
@@ -1588,7 +1592,7 @@ def account():
 # --------------------------------------------------------------------------
 # Рендеринг статей: Markdown + [[вики-ссылки]]
 # --------------------------------------------------------------------------
-WIKILINK_RE = re.compile(r"\[\[([^\[\]|]+?)(?:\|([^\[\]]+?))?\]\]")
+WIKILINK_RE = re.compile(r"\[\[([^\[\]|]+?)(?:\\?\|([^\[\]]+?))?\]\]")     # \| — так Obsidian пишет «|» в таблице
 
 
 class _NoRawHtml(markdown.Extension):
@@ -1604,20 +1608,62 @@ MD_ITEM_RE = re.compile(r"( *)([-*+]|(\d{1,9})\.)( +)(?=\S)")
 MD_HR_RE = re.compile(r" {0,3}(?:(?:-[ \t]*){3,}|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,})$")
 MD_BREAK_RE = re.compile(r"#{1,6}(?:\s|$)|\|")      # заголовок или строка таблицы заканчивают список
 MD_TAG_RE = re.compile(r"#{1,6}[^#\s]")
+MD_TABLE_SEP_RE = re.compile(r" {0,3}\|?[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)+\|?[ \t]*$|[ \t]*\|[ \t]*:?-+:?[ \t]*\|[ \t]*$")
+MD_INLINE_NOTE_RE = re.compile(r"(`+).+?\1|\^\[([^\[\]]+)\]")     # ^[сноска прямо в строке]; внутри `кода` — нет
+MD_URL_RE = r"(?<![\w/@:=\"'])https?://[^\s<>\"«»]+"
+MD_SAFE_TAG_RE = r"(?i)<(/?)(br|u|sub|sup|mark|kbd|s|ins|del|small|b|i|em|strong)[ \t]*/?>"
+MD_TASK_RE = re.compile(r"<li>(\s*<p>)?\[([ xX])\][ \t]+")
+MD_NOTE_ID_RE = re.compile(r'((?:id|href)="#?)(fn|fnref\d*):')
 
 
-class _ObsidianLists(markdown.Extension):
-    """Списки и заголовки, как их пишут в Obsidian. Python-Markdown строже: «- пункт» сразу под строкой текста
-    остаётся текстом, вложенный пункт требует отступа в 4 пробела, а «#тег» в начале строки становится заголовком."""
+class _ObsidianSyntax(markdown.Extension):
+    """Разметка, как её пишут в Obsidian. Python-Markdown строже и беднее: «- пункт» и таблица сразу под строкой
+    текста остаются текстом, вложенный пункт требует отступа в 4 пробела, «#тег» в начале строки становится
+    заголовком; нет ~~зачёркнутого~~, ==выделения==, голых адресов-ссылок и сносок ^[в строке]. Сырой HTML
+    в статьях запрещён (_NoRawHtml) — кроме простых тегов без атрибутов: <br>, <u>, <sub>, <sup>, <mark>…"""
 
     def extendMarkdown(self, md):
-        md.preprocessors.register(_ObsidianListsPre(md), "obsidian_lists", 22)   # после fenced_code (25): код уже убран
+        md.preprocessors.register(_ObsidianPre(md), "obsidian_blocks", 22)   # после fenced_code (25): код уже убран
+        md.inlinePatterns.register(_BareUrl(MD_URL_RE, md), "obsidian_url", 115)
+        md.inlinePatterns.register(_SafeTag(MD_SAFE_TAG_RE, md), "obsidian_html", 90)
+        md.inlinePatterns.register(SimpleTagInlineProcessor(r"(~~)(?=\S)(.+?)(?<=\S)~~", "del"), "obsidian_del", 68)
+        md.inlinePatterns.register(SimpleTagInlineProcessor(r"(==)(?=\S)(.+?)(?<=\S)==", "mark"), "obsidian_mark", 67)
 
 
-class _ObsidianListsPre(markdown.preprocessors.Preprocessor):
+class _BareUrl(InlineProcessor):
+    """https://… прямо в тексте — ссылка; точка, кавычка или скобка в конце предложения в адрес не входят."""
+    ANCESTOR_EXCLUDES = ("a",)
+
+    def handleMatch(self, m, data):
+        url = m.group(0)
+        while url[-1] in ".,;:!?…»\"'*_~=" or (url[-1] == ")" and url.count("(") < url.count(")")):
+            url = url[:-1]
+        el = etree.Element("a", href=url)
+        el.text = AtomicString(url)
+        return el, m.start(0), m.start(0) + len(url)
+
+
+class _SafeTag(InlineProcessor):
+    """Простые теги без атрибутов (в них нечему исполняться) — как есть, остальной HTML — текстом."""
+
+    def handleMatch(self, m, data):
+        tag = m.group(2).lower()
+        return self.md.htmlStash.store("<br>" if tag == "br" else f"<{m.group(1)}{tag}>"), m.start(0), m.end(0)
+
+
+class _ObsidianPre(markdown.preprocessors.Preprocessor):
     def run(self, lines):
-        out, depth, prev_blank, stack = [], 0, True, []    # stack — отступы маркеров открытых пунктов (пусто — не в списке)
-        for line in lines:
+        out, notes, depth, prev_blank, stack = [], [], 0, True, []   # stack — отступы маркеров открытых пунктов
+
+        def inline_note(m):
+            if not m.group(2):
+                return m.group(0)
+            notes.append(m.group(2))
+            return f"[^obsidian-{len(notes)}]"
+
+        for i, line in enumerate(lines):
+            if "^[" in line:
+                line = MD_INLINE_NOTE_RE.sub(inline_note, line)
             pre = MD_QUOTE_RE.match(line).group(0)       # «> » цитаты и выноски: внутри них то же самое
             rest = line[len(pre):]
             if pre.count(">") != depth:
@@ -1650,8 +1696,15 @@ class _ObsidianListsPre(markdown.preprocessors.Preprocessor):
                     stack = []
                 if MD_TAG_RE.match(rest):
                     line = pre + "\\" + rest
+                elif not stack and not prev_blank and "|" in rest and i + 1 < len(lines):
+                    nxt = lines[i + 1]
+                    npre = MD_QUOTE_RE.match(nxt).group(0)
+                    if npre.count(">") == depth and MD_TABLE_SEP_RE.match(nxt[len(npre):]):
+                        out.append(pre.rstrip())          # таблица сразу под строкой текста — тоже таблица
             out.append(line)
             prev_blank = False
+        if notes:
+            out += [""] + [f"[^obsidian-{n}]: {text}" for n, text in enumerate(notes, 1)]
         return out
 
 
@@ -1661,8 +1714,8 @@ def plain_links(content):
 
 
 def extract_link_keys(content):
-    return {key_of(m.group(1)) for m in WIKILINK_RE.finditer(content)
-            if m.group(1).strip()}
+    return {key_of(m.group(1).split("#")[0]) for m in WIKILINK_RE.finditer(content)      # [[Статья#Раздел]] — ссылка на статью
+            if m.group(1).split("#")[0].strip()}
 
 
 def visible_articles_by_key():
@@ -1740,14 +1793,21 @@ def render_content(content):
     content = EMBED_RE.sub(embed, content)
 
     def repl(m):
-        target = " ".join(m.group(1).split("#")[0].split()) or " ".join(m.group(1).split())
-        label = (m.group(2) or target).strip()
+        page, _, section = m.group(1).partition("#")
+        target = " ".join(page.split())
+        section = " ".join(section.split("#")[-1].split())          # [[Статья#Раздел#Подраздел]] — последний
+        anchor = "#" + slugify_unicode(section, "-") if section and not section.startswith("^") else ""   # #^блок — без якоря
+        if not target:                                               # [[#Раздел]] — раздел этой же статьи
+            label = (m.group(2) or section or m.group(1)).strip()
+            placeholders.append(f'<a class="wikilink" href="{escape(anchor)}">{escape(label)}</a>' if anchor else str(escape(label)))
+            return f"WIKILINKPH{len(placeholders) - 1}X"
+        label = (m.group(2) or (f"{target} › {section}" if anchor else target)).strip()
         art = known.get(key_of(target))
         if art and art["is_secret"] and not admin:
             html = f'<span class="wikilink-hidden">{escape(label)}</span>'
         elif art:
             cls = "wikilink secret" if art["is_secret"] else "wikilink"
-            html = (f'<a class="{cls}" href="{url_for("article", title=art["title"])}">'
+            html = (f'<a class="{cls}" href="{url_for("article", title=art["title"])}{escape(anchor)}">'
                     f'{escape(label)}</a>')
         elif admin:
             html = (f'<a class="wikilink new" title="Статья ещё не создана" '
@@ -1760,9 +1820,15 @@ def render_content(content):
 
     text = WIKILINK_RE.sub(repl, content)
     md = markdown.Markdown(extensions=[
-        "tables", "fenced_code", "sane_lists", "nl2br", "toc", _NoRawHtml(), _ObsidianLists()],
-        extension_configs={"toc": {"title": "Содержание"}})
+        "tables", "fenced_code", "sane_lists", "nl2br", "toc", "footnotes", _NoRawHtml(), _ObsidianSyntax()],
+        extension_configs={"toc": {"title": "Содержание", "slugify": slugify_unicode},     # id заголовков по-русски: для [[Статья#Раздел]]
+                           "footnotes": {"BACKLINK_TITLE": "Назад к тексту", "BACKLINK_TEXT": "&#8617;&#xFE0E;"}})
     html = md.convert(text)
+    html = MD_TASK_RE.sub(lambda m: f'<li class="task">{m.group(1) or ""}<input type="checkbox" disabled'
+                                    f'{"" if m.group(2) == " " else " checked"}> ', html)          # - [ ] / - [x]
+    if 'class="footnote' in html:                     # у сносок разных текстов на одной странице — разные id
+        n = g.md_notes = g.get("md_notes", 0) + 1
+        html = MD_NOTE_ID_RE.sub(lambda m: f"{m.group(1)}{m.group(2)}-{n}-", html)
     html = re.sub(r"WIKILINKPH(\d+)X", lambda m: placeholders[int(m.group(1))], html)
 
     def secret_html(m):
@@ -2292,7 +2358,7 @@ def wanted():
 # Импорт из Obsidian и публикация: всё импортированное скрыто от игроков, пока Мастер не опубликует.
 # --------------------------------------------------------------------------
 OBSIDIAN_SKIP = ".obsidian, .trash, Templates, Шаблоны"
-EMBED_RE = re.compile(r"!\[\[([^\[\]|]+?)(?:\|([^\[\]]*))?\]\]")
+EMBED_RE = re.compile(r"!\[\[([^\[\]|]+?)(?:\\?\|([^\[\]]*))?\]\]")
 TITLE_BAD_RE = re.compile(r"[\[\]|#/\\]+")
 
 

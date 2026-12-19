@@ -19,6 +19,14 @@
 .wiki h4 { font-size: 1.1em; }
 .wiki h5 { font-size: 1.04em; }
 .wiki h6 { font-size: 1em; }
+/* задачи «- [ ] / - [x]» и сноски «[^1]» из Obsidian */
+.wiki li.task { list-style: none; }
+.wiki li.task > input, .wiki li.task > p:first-child > input { width: auto; padding: 0; margin: 0 .45em 0 -1.35em; vertical-align: -.1em; }
+.wiki li.task input:disabled { opacity: 1; cursor: default; }
+.wiki sup[id^="fnref"] { line-height: 0; }
+.wiki .footnote-ref, .wiki .footnote-backref { text-decoration: none; }
+.wiki .footnote { margin-top: 2em; font-size: var(--fs-md); color: var(--muted); }
+.wiki .footnote hr { margin: 0 0 .6em; }
 .wiki img { max-width: 100%; border-radius: var(--r-sm); border: 1px solid var(--border); }
 .wiki blockquote { margin: 1em 0; padding: .5em 1.2em; border-left: 3px solid var(--accent); background: var(--accent-faint); font-style: italic; }
 .wiki table { border-collapse: collapse; margin: 1em 0; display: block; max-width: 100%; overflow-x: auto; }
