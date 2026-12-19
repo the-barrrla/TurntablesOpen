@@ -28,6 +28,8 @@
   function stack() {
     measureTop();
     if (box && box.isConnected) return box;
+    // стопку унесли со страницы вместе с окном, внутри которого она стояла (static/layers.js), — вернуть, а не заводить вторую
+    if (box && box.id === 'toasts' && !document.getElementById('toasts')) { document.body.appendChild(box); return box; }
     box = document.getElementById('toasts');
     if (!box) { box = document.createElement('div'); box.className = 'toasts fb-toasts'; box.setAttribute('aria-live', 'polite'); document.body.appendChild(box); }
     return box;

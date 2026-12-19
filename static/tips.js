@@ -33,6 +33,11 @@
     cur = el; pop = document.createElement('div'); pop.className = 'tip-pop' + (el.hasAttribute('data-tip-card') ? ' tip-card' : ''); pop.setAttribute('role', 'tooltip');
     if (el.hasAttribute('data-tip-card')) pop.style.cssText = el.getAttribute('style') || '';
     pop.innerHTML = content(el); document.body.appendChild(pop);
+    // пункт меню, поднятого в верхний слой (static/menu-float.js): подсказка — тоже туда, иначе меню её накроет
+    if (pop.showPopover && el.closest(':popover-open')) {
+      pop.classList.add('dd-float'); pop.setAttribute('popover', 'manual');
+      try { pop.showPopover(); } catch (e) { pop.removeAttribute('popover'); }
+    }
     var r = el.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
     var x = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2));
     var y;

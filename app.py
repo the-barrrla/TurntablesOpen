@@ -15,6 +15,7 @@ import time
 import uuid
 import zipfile
 from datetime import datetime, timedelta
+import functools
 from functools import wraps
 
 import markdown
@@ -72,6 +73,13 @@ UPLOAD_MAX_BYTES = 20 * 1024 * 1024        # картинки вики
 HTTPS = os.environ.get("DND_HTTPS", "").strip().lower() in ("1", "true", "yes", "on", "да")
 BACKUP_KEEP = 20                           # сколько автоматических копий базы хранить (старые удаляются)
 ALLOWED_IMAGE_EXT = {"png", "jpg", "jpeg", "gif", "webp"}
+# PDF, звук и видео в статьях вики: ![[карта.pdf]], ![[тема.mp3]], ![[ролик.mp4]] (render_content, media_html)
+MEDIA_EXT = {"pdf": "pdf", "mp3": "audio", "ogg": "audio", "oga": "audio", "opus": "audio", "m4a": "audio", "wav": "audio",
+             "flac": "audio", "mp4": "video", "webm": "video", "m4v": "video", "mov": "video", "ogv": "video"}
+MEDIA_MIME = {"pdf": "application/pdf", "mp3": "audio/mpeg", "ogg": "audio/ogg", "oga": "audio/ogg", "opus": "audio/ogg",
+              "m4a": "audio/mp4", "wav": "audio/wav", "flac": "audio/flac", "mp4": "video/mp4", "webm": "video/webm",
+              "m4v": "video/mp4", "mov": "video/quicktime", "ogv": "video/ogg"}
+MEDIA_MAX_BYTES = 150 * 1024 * 1024       # PDF, звук и видео вики
 
 SITE_NAME = "Turntables"
 SITE_TAGLINE = "A companion for tabletop campaigns"
@@ -176,8 +184,13 @@ def wiki_tone(category):
 
 
 def plain_excerpt(text, n=170):
-    """Начало статьи без разметки — для карточки-превью."""
-    t = re.sub(r"\[\[([^\]|]*\|)?([^\]]*)\]\]", r"\2", text or "")
+    """Начало статьи без разметки — для карточки-превью. Превью видят и игроки (список статей, метки на карте и поле),
+    поэтому без шапки Obsidian и без тайного: %%…%%, > [!secret] и %% без пары (тайное, обрезанное на середине)."""
+    t = player_text(bases.BLOCK_RE.sub(" ", MERMAID_FENCE_RE.sub(" ", FRONTMATTER_RE.sub("", text or "", count=1))))
+    t = t.split("%%", 1)[0]
+    t = re.sub(r"\[![^\]\s]+\][-+]?", "", t)                 # > [!note] Заголовок — без пометки вида
+    t = re.sub(r"!\[\[[^\]]*\]\]", " ", t)                    # вставки ![[картинка.png]], ![[Книги.base#Вид]] — не текст
+    t = re.sub(r"\[\[([^\]|]*\|)?([^\]]*)\]\]", r"\2", t)
     t = re.sub(r"^\s*#+\s.*$", "", t, flags=re.M)
     t = " ".join(re.sub(r"[*_>`#|\[\]]", "", t).split())
     return (t[:n].rsplit(" ", 1)[0] + "…") if len(t) > n else t
@@ -1615,6 +1628,192 @@ MD_URL_RE = r"(?<![\w/@:=\"'])https?://[^\s<>\"«»]+"
 MD_SAFE_TAG_RE = r"(?i)<(/?)(br|u|sub|sup|mark|kbd|s|ins|del|small|b|i|em|strong)[ \t]*/?>"
 MD_TASK_RE = re.compile(r"<li>(\s*<p>)?\[([ xX])\][ \t]+")
 MD_NOTE_ID_RE = re.compile(r'((?:id|href)="#?)(fn|fnref\d*):')
+MD_CALLOUT_RE = re.compile(r"\[!([^\]\s]+)\]([-+]?)[ \t]*(.*)$")
+CALLOUT_HEAD_RE = re.compile(r"\s*<p>CALLOUTMK(\d+)X[ \t]*(.*?)(?:<br />)?\s*</p>\s*", re.S)
+# Выноски Obsidian: вид → (цвет и значок, заголовок по умолчанию). Свои виды ([!слухи]) — как заметка, заголовок — имя вида.
+CALLOUT_KINDS = {
+    "note": ("note", "Заметка"), "заметка": ("note", "Заметка"),
+    "abstract": ("abstract", "Кратко"), "summary": ("abstract", "Итог"), "tldr": ("abstract", "Коротко"),
+    "кратко": ("abstract", "Кратко"), "итог": ("abstract", "Итог"),
+    "info": ("info", "Инфо"), "инфо": ("info", "Инфо"),
+    "todo": ("todo", "Сделать"), "сделать": ("todo", "Сделать"),
+    "tip": ("tip", "Совет"), "hint": ("tip", "Подсказка"), "important": ("tip", "Важно"),
+    "совет": ("tip", "Совет"), "подсказка": ("tip", "Подсказка"), "важно": ("tip", "Важно"),
+    "success": ("success", "Успех"), "check": ("success", "Готово"), "done": ("success", "Сделано"),
+    "успех": ("success", "Успех"), "готово": ("success", "Готово"),
+    "question": ("question", "Вопрос"), "help": ("question", "Помощь"), "faq": ("question", "Вопросы"),
+    "вопрос": ("question", "Вопрос"),
+    "warning": ("warning", "Внимание"), "caution": ("warning", "Осторожно"), "attention": ("warning", "Внимание"),
+    "внимание": ("warning", "Внимание"), "осторожно": ("warning", "Осторожно"),
+    "failure": ("failure", "Неудача"), "fail": ("failure", "Неудача"), "missing": ("failure", "Не хватает"),
+    "неудача": ("failure", "Неудача"),
+    "danger": ("danger", "Опасность"), "error": ("danger", "Ошибка"), "опасность": ("danger", "Опасность"),
+    "ошибка": ("danger", "Ошибка"),
+    "bug": ("bug", "Баг"), "баг": ("bug", "Баг"),
+    "example": ("example", "Пример"), "пример": ("example", "Пример"),
+    "quote": ("quote", "Цитата"), "cite": ("quote", "Цитата"), "цитата": ("quote", "Цитата"),
+}
+CALLOUT_ICONS = {"note": "u-quill", "abstract": "u-scroll", "info": "u-info", "todo": "u-flag", "tip": "u-idea",
+                 "success": "u-celebrate", "question": "u-question", "warning": "u-warning", "failure": "u-blocked",
+                 "danger": "u-flame", "bug": "u-wrench", "example": "u-book", "quote": "u-chat"}
+
+
+MD_MEDIA_RE = re.compile(r'(<p>)?<img alt="([^"]*)" src="((?:/uploads/|https?://)[^"#?]+\.(\w+)(?:[?#][^"]*)?)"'
+                         r'(?: title="[^"]*")? />(</p>)?')
+
+
+def media_html(m):
+    """![подпись](/uploads/файл.mp3) — плеер; .mp4 — видео; .pdf — просмотр PDF (на телефоне — кнопка «Открыть»)."""
+    alt, src, ext = m.group(2), m.group(3), m.group(4).lower()
+    kind = MEDIA_EXT.get(ext)
+    if not kind:
+        return m.group(0)
+    file = src.split("#")[0].split("?")[0]
+    name = alt or file.rsplit("/", 1)[-1]
+    if kind == "audio":
+        el = f'<audio controls preload="metadata" src="{src}" aria-label="{name}"></audio>'
+    elif kind == "video":
+        el = f'<video controls preload="metadata" playsinline src="{src}" aria-label="{name}"></video>'
+    else:
+        el = (f'<object class="md-pdf-view" data="{src}" type="application/pdf" aria-label="{name}">'
+              f'<a href="{file}" target="_blank" rel="noopener">Открыть PDF</a></object>')
+    link = f'<a class="md-pdf-open" href="{file}" target="_blank" rel="noopener">{icon("u-scroll")}{name}.pdf</a>'
+    if not (m.group(1) and m.group(5)):                 # в строке текста: PDF — ссылкой, звук и видео — плеером
+        return (m.group(1) or "") + (link if kind == "pdf" else el) + (m.group(5) or "")
+    cap = (f'<figcaption>{link}<span class="muted"> открыть целиком</span></figcaption>' if kind == "pdf"
+           else f"<figcaption>{name}</figcaption>" if alt else "")
+    return f'<figure class="md-media md-{kind}">{el}{cap}</figure>'
+
+
+def callouts_html(html, found):
+    """Цитаты, помеченные в _ObsidianPre (CALLOUTMKnX — первая строка), становятся выносками:
+    <div class="callout"> или сворачиваемой <details>. Вложенные цитаты разбираются по парам тегов."""
+    out, stack, pos = [], [], 0
+    for m in re.finditer(r"<blockquote>|</blockquote>", html):
+        out.append(html[pos:m.start()])
+        pos = m.end()
+        if m.group(0) == "</blockquote>":
+            out.append(stack.pop() if stack else m.group(0))
+            continue
+        head = CALLOUT_HEAD_RE.match(html, pos)
+        if not head:
+            out.append(m.group(0))
+            stack.append("</blockquote>")
+            continue
+        pos = head.end()
+        kind, fold = found[int(head.group(1))]
+        group, title = CALLOUT_KINDS.get(kind.lower(), ("note", kind[:1].upper() + kind[1:]))
+        title = head.group(2).strip() or str(escape(title))
+        tag, summary = ("details", "summary") if fold else ("div", "div")
+        out.append(f'<{tag} class="callout" data-callout="{group}"{" open" if fold == "+" else ""}>'
+                   f'<{summary} class="callout-title">{icon(CALLOUT_ICONS[group])}<span>{title}</span></{summary}>'
+                   f'<div class="callout-content">')
+        stack.append(f"</div></{tag}>")
+    out.append(html[pos:])
+    html = re.sub(r'<div class="callout-content">\s*</div>', "", "".join(out))
+    return re.sub(r"CALLOUTMK\d+X ?", "", html)
+
+
+# Формулы LaTeX ($x^2$, $$…$$) → MathML через latex2mathml. Библиотека не экранирует текст (\text{<img …>} — сырой
+# HTML, \href{javascript:…} — ссылка), поэтому вывод разбирается как XML и собирается заново: только теги и атрибуты MathML.
+MATH_TAGS = {"math", "mrow", "mi", "mn", "mo", "ms", "mtext", "mspace", "msub", "msup", "msubsup", "mfrac", "msqrt", "mroot",
+             "mover", "munder", "munderover", "mtable", "mtr", "mtd", "mstyle", "mpadded", "mphantom", "menclose", "merror",
+             "mmultiscripts", "mprescripts", "none", "semantics"}
+MATH_ATTRS = {"display", "mathvariant", "stretchy", "fence", "form", "separator", "lspace", "rspace", "columnalign",
+              "columnspacing", "rowspacing", "rowalign", "linebreak", "width", "height", "depth", "accent", "accentunder",
+              "movablelimits", "displaystyle", "scriptlevel", "notation", "minsize", "maxsize", "symmetric", "largeop",
+              "mathsize", "columnlines", "rowlines", "frame", "framespacing", "equalrows", "equalcolumns", "linethickness",
+              "columnspan", "rowspan", "mathcolor", "mathbackground"}
+MATH_VALUE_RE = re.compile(r"[\w#.%+\- ]{0,80}")
+MATH_MAX = 3000
+MD_MATH_INLINE_RE = r"(?<![\\$])\$(?=[^\s$])((?:\\.|[^$\\\n]){1,%d}?)(?<=[^\s\\])\$(?![\d$])" % MATH_MAX
+MD_MATH_BLOCK_RE = re.compile(r"(`+)[^\n]*?\1|(^[ \t]*)?\$\$(.+?)\$\$([ \t]*$)?", re.S | re.M)
+
+
+def _math_xml(el):
+    tag = el.tag.rsplit("}", 1)[-1]
+    if tag not in MATH_TAGS:                                     # чужой тег — только его текст
+        return str(escape("".join(el.itertext())))
+    attrs = "".join(f' {k}="{escape(v)}"' for k, v in el.attrib.items() if k in MATH_ATTRS and MATH_VALUE_RE.fullmatch(v))
+    inner = str(escape(el.text or "")) + "".join(_math_xml(c) + str(escape(c.tail or "")) for c in el)
+    return f"<{tag}{attrs}>{inner}</{tag}>"
+
+
+def math_html(tex, block):
+    """LaTeX → MathML; не разобралась — None."""
+    tex = tex.strip()
+    if not tex or len(tex) > MATH_MAX:
+        return None
+    tex = re.sub(r"\\(begin|end)\{(aligned|alignedat|split)\}", r"\\\1{align*}", tex)   # latex2mathml их не знает
+    try:
+        from latex2mathml.converter import convert
+        root = etree.fromstring(convert(tex, display="block" if block else "inline"))
+        out = _math_xml(root)
+    except Exception:                    # ImportError, ошибки разбора LaTeX и XML, RecursionError
+        return None
+    return out if out.startswith("<math") else None
+
+
+def math_stash(md, tex, block, own_line=False):
+    """Формула в тайник Markdown: блоком — <div>, в строке — <span>; ошибка — код с пометкой."""
+    html = math_html(tex, block)
+    if html is None:
+        mark = "$$" if block else "$"
+        html = f'<code class="md-math-err" title="Формула не разобрана">{escape(mark + tex + mark)}</code>'
+        return md.htmlStash.store(f"<p>{html}</p>" if own_line else html)
+    if own_line:
+        return md.htmlStash.store(f'<div class="md-math">{html}</div>')
+    return md.htmlStash.store(f'<span class="md-math{" md-math-block" if block else ""}">{html}</span>')
+
+
+class _MathBlock(markdown.preprocessors.Preprocessor):
+    """$$…$$ — формула блоком (в том числе на нескольких строках); в `коде` и блоках кода — нет."""
+
+    def run(self, lines):
+        text = "\n".join(lines)
+        if "$$" not in text:
+            return lines
+
+        def repl(m):
+            if m.group(1):
+                return m.group(0)
+            tex, ends = m.group(3), m.group(4) is not None
+            prefix = text[text.rfind("\n", 0, m.start()) + 1:m.start()]
+            if m.group(2) is None and re.fullmatch(r"[ \t]*(?:>[ \t]?)+", prefix):     # в цитате и выноске: > $$ … > $$
+                tex = re.sub(r"\n[ \t]*(?:>[ \t]?)*", "\n", tex)
+                if not ends:
+                    return math_stash(self.md, tex, True)
+                q = prefix.rstrip()
+                after = text[m.end():].split("\n", 2)
+                more = len(after) > 1 and after[1].lstrip().startswith(">") and after[1].strip(" \t>")   # дальше текст цитаты
+                return f"\n{q}\n{prefix}{math_stash(self.md, tex, True, True)}" + (f"\n{q}" if more else "")
+            own = m.group(2) is not None and ends
+            ph = math_stash(self.md, tex, True, own)
+            return f"{m.group(2)}\n\n{ph}\n\n" if own else ph
+        return MD_MATH_BLOCK_RE.sub(repl, text).split("\n")
+
+
+class _MathInline(InlineProcessor):
+    def handleMatch(self, m, data):
+        return math_stash(self.md, m.group(1), False), m.start(0), m.end(0)
+
+
+def tag_escape(line):
+    """Строка с «#» в начале — не заголовок (в Obsidian заголовку нужен пробел). «#метка» помечаем для _TagInline,
+    остальное («#1», «##…») экранируем."""
+    return (wtags.MARK if wtags.TAG_RE.match(line) else "\\") + line
+
+
+class _TagInline(InlineProcessor):
+    """#метка в тексте — кнопка на список статей с ней, как в Obsidian. Внутри ссылок — просто текст."""
+    ANCESTOR_EXCLUDES = ("a",)
+
+    def handleMatch(self, m, data):
+        el = etree.Element("a")
+        el.set("class", "tag")
+        el.set("href", wtags.url(m.group(1)))
+        el.text = "#" + m.group(1)
+        return el, m.start(0), m.end(0)
 
 
 class _ObsidianSyntax(markdown.Extension):
@@ -1625,7 +1824,11 @@ class _ObsidianSyntax(markdown.Extension):
 
     def extendMarkdown(self, md):
         md.preprocessors.register(_ObsidianPre(md), "obsidian_blocks", 22)   # после fenced_code (25): код уже убран
+        md.preprocessors.register(_MathBlock(md), "obsidian_math_block", 23)
+        md.inlinePatterns.register(_MathInline(MD_MATH_INLINE_RE, md), "obsidian_math", 185)   # после `кода` (190)
+        md.ESCAPED_CHARS.append("$")                                       # \$ — просто знак доллара
         md.inlinePatterns.register(_BareUrl(MD_URL_RE, md), "obsidian_url", 115)
+        md.inlinePatterns.register(_TagInline(wtags.INLINE_RE, md), "obsidian_tag", 150)   # после ссылок (160) и \\# (180)
         md.inlinePatterns.register(_SafeTag(MD_SAFE_TAG_RE, md), "obsidian_html", 90)
         md.inlinePatterns.register(SimpleTagInlineProcessor(r"(~~)(?=\S)(.+?)(?<=\S)~~", "del"), "obsidian_del", 68)
         md.inlinePatterns.register(SimpleTagInlineProcessor(r"(==)(?=\S)(.+?)(?<=\S)==", "mark"), "obsidian_mark", 67)
@@ -1655,6 +1858,7 @@ class _SafeTag(InlineProcessor):
 class _ObsidianPre(markdown.preprocessors.Preprocessor):
     def run(self, lines):
         out, notes, depth, prev_blank, stack = [], [], 0, True, []   # stack — отступы маркеров открытых пунктов
+        gap = quoted = False             # предыдущая строка пустая; последняя непустая — в цитате
 
         def inline_note(m):
             if not m.group(2):
@@ -1667,8 +1871,18 @@ class _ObsidianPre(markdown.preprocessors.Preprocessor):
                 line = MD_INLINE_NOTE_RE.sub(inline_note, line)
             pre = MD_QUOTE_RE.match(line).group(0)       # «> » цитаты и выноски: внутри них то же самое
             rest = line[len(pre):]
+            if ">" in pre and gap and quoted:             # «> а», пустая строка, «> б» — две цитаты (выноски), как в Obsidian
+                out += ["QUOTESEPMK", ""]
+            gap = not line.strip()
+            quoted = ">" in pre if line.strip() else quoted
             if pre.count(">") != depth:
                 depth, prev_blank, stack = pre.count(">"), True, []
+            co = MD_CALLOUT_RE.match(rest) if depth and prev_blank else None
+            if co:                                        # > [!note] Заголовок — первая строка выноски (callouts_html)
+                found = self.md.__dict__.setdefault("obs_callouts", [])
+                found.append((co.group(1), co.group(2)))
+                out += [f"{pre}CALLOUTMK{len(found) - 1}X {co.group(3)}".rstrip(), pre.rstrip()]
+                continue
             if not rest.strip():
                 out.append(line)
                 prev_blank = True
@@ -1691,12 +1905,12 @@ class _ObsidianPre(markdown.preprocessors.Preprocessor):
             elif stack and rest[:1] == " ":               # продолжение пункта: к тому, чей маркер левее
                 body = rest.lstrip()
                 level = sum(1 for s in stack if s < len(rest) - len(body))
-                line = pre + "    " * level + ("\\" if MD_TAG_RE.match(body) else "") + body
+                line = pre + "    " * level + (tag_escape(body) if MD_TAG_RE.match(body) else body)
             else:
                 if stack and (prev_blank or MD_HR_RE.match(rest) or MD_BREAK_RE.match(rest)):
                     stack = []
                 if MD_TAG_RE.match(rest):
-                    line = pre + "\\" + rest
+                    line = pre + tag_escape(rest)
                 elif not stack and not prev_blank and "|" in rest and i + 1 < len(lines):
                     nxt = lines[i + 1]
                     npre = MD_QUOTE_RE.match(nxt).group(0)
@@ -1719,6 +1933,8 @@ def link_name(name):
     name = name.strip()
     if name.lower().endswith(".canvas"):
         return name[:-7]
+    if name.lower().endswith(".base"):                       # [[Книги.base]] — база (turntables/bases.py)
+        return name[:-5]
     ext = sheets.file_ext(name)
     return name[:-len(ext)] if ext else name
 
@@ -1737,28 +1953,241 @@ def link_target(target, known):
     """Название статьи по ссылке: доска и таблица, у которых есть заметка с тем же именем, — «Имя (доска)», «Имя (таблица)»."""
     if target.lower().endswith(".canvas"):
         return boards.board_title(target[:-7], known)
+    if target.lower().endswith(".base"):
+        return bases.base_title(target[:-5], known)
     ext = sheets.file_ext(target)
     return sheets.sheet_title(target[:-len(ext)], known) if ext else target
 
 
+def wikilink_html(link, label, known, admin):
+    """[[Статья#Раздел|текст]] → ссылка; скрытая статья — у игрока только название, ненаписанная — пометка."""
+    page, _, section = link.partition("#")
+    target = link_target(" ".join(page.split()), known)          # [[Карта.canvas]] — доска, [[Цены.xlsx]] — таблица
+    section = " ".join(section.split("#")[-1].split())          # [[Статья#Раздел#Подраздел]] — последний
+    anchor = "#" + slugify_unicode(section, "-") if section and not section.startswith("^") else ""   # #^блок — без якоря
+    if not target:                                               # [[#Раздел]] — раздел этой же статьи
+        label = (label or section or link).strip()
+        return f'<a class="wikilink" href="{escape(anchor)}">{escape(label)}</a>' if anchor else str(escape(label))
+    label = (label or (f"{target} › {section}" if anchor else target)).strip()
+    art = known.get(key_of(target))
+    if art and art["is_secret"] and not admin:
+        return f'<span class="wikilink-hidden">{escape(label)}</span>'
+    if art:
+        cls = "wikilink secret" if art["is_secret"] else "wikilink"
+        return f'<a class="{cls}" href="{url_for("article", title=art["title"])}{escape(anchor)}">{escape(label)}</a>'
+    if admin:
+        return f'<a class="wikilink new" title="Статья ещё не создана" href="{url_for("edit", title=target)}">{escape(label)}</a>'
+    return f'<span class="wikilink missing" title="Статья ещё не написана">{escape(label)}</span>'
+
+
 def special(kind):
-    """Статья особого вида — доска (turntables/boards.py) или таблица (turntables/sheets.py); обычная статья — None."""
-    return {boards.KIND: boards, sheets.KIND: sheets}.get(kind)
+    """Статья особого вида — доска (turntables/boards.py), таблица (turntables/sheets.py) или база (turntables/bases.py);
+    обычная статья — None."""
+    return {boards.KIND: boards, sheets.KIND: sheets, bases.KIND: bases}.get(kind)
 
 
-FRONTMATTER_RE = re.compile(r"\A---[ \t]*\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n|\Z)", re.S)
+FRONTMATTER_RE = re.compile(r"\A---[ \t]*\r?\n(.*?)(?<=\n)---[ \t]*(?:\r?\n|\Z)", re.S)    # пустая шапка — тоже шапка
 # Тайное внутри статьи (видит только Мастер, даже если статья опубликована): комментарии Obsidian %%…%%
-# и выноски > [!secret] / [!gm] / [!мастер] / [!тайна]. Обычные выноски > [!note] Заголовок — как цитата с заголовком.
+# и выноски > [!secret] / [!gm] / [!мастер] / [!тайна]. Обычные выноски > [!note] — callouts_html.
 SECRET_COMMENT_RE = re.compile(r"%%.*?%%", re.S)
 SECRET_CALLOUT_RE = re.compile(r"^>[ \t]*\[!(?:secret|gm|dm|master|мастер|тайна|тайное|секрет)\][-+]?[^\n]*\n?(?:>[^\n]*\n?)*",
                                re.M | re.I)
 SECRET_HEAD_RE = re.compile(r">[ \t]*\[![^\]]+\][-+]?[ \t]*(.*)")
-CALLOUT_RE = re.compile(r"^(>[ \t]*)\[!(\w+)\][-+]?[ \t]*(.*)$", re.M)
+# Схема ```mermaid … ``` (рисует static/mermaid.js): строки «%% …» в ней — комментарии Mermaid, как и в Obsidian,
+# а не тайное %%…%% — иначе пара таких строк съела бы схему между ними.
+MERMAID_FENCE_RE = re.compile(r"^(`{3,}|~{3,})[ \t]*mermaid[ \t]*\r?\n.*?^[ \t]*\1[ \t]*$", re.S | re.M | re.I)
+
+
+def strip_mermaid_comments(content):
+    if "%%" not in content or "mermaid" not in content.lower():
+        return content
+    return MERMAID_FENCE_RE.sub(lambda m: re.sub(r"(?m)^[ \t]*%%.*(?:\r?\n)?", "", m.group(0)), content)
+
+
+# Свойства заметки — шапка Obsidian (YAML между ---). Тайные свойства (gm, мастер, тайна, секрет…) видит только Мастер.
+PROP_SECRET_RE = re.compile(r"(?:secret|gm|dm|master|мастер|тайн\w*|секрет\w*)(?:[\s_.-].*)?", re.I | re.S)
+PROP_HIDDEN = {"cssclasses", "cssclass", "publish", "permalink", "position", "obsidianuimode", "kanban-plugin",
+               "excalidraw-plugin"}
+PROP_LABELS = {"tags": "Теги", "tag": "Теги", "aliases": "Псевдонимы", "alias": "Псевдонимы"}
+PROP_DT_RE = re.compile(r"(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?)?(?:Z|[+-]\d{2}:?\d{2})?")
+PROP_KEY_RE = re.compile(r"""(["']?)([^\s#"'-][^:]*?)\1[ \t]*:(?:[ \t]|$)""")
+PROPS_MAX = 64 * 1024
+_META_LOADER = []
+
+
+def _meta_loader():
+    """YAML как в Obsidian: «yes», «no», «on» — текст, а не «да/нет»; ссылки *имя запрещены (ими раздувают память)."""
+    if not _META_LOADER:
+        import yaml
+
+        class MetaLoader(yaml.SafeLoader):
+            def compose_node(self, parent, index):
+                if self.check_event(yaml.AliasEvent):
+                    raise yaml.YAMLError("ссылки *имя не поддерживаются")
+                return super().compose_node(parent, index)
+
+        MetaLoader.yaml_implicit_resolvers = {k: [(t, rx) for t, rx in v if t != "tag:yaml.org,2002:bool"]
+                                              for k, v in yaml.SafeLoader.yaml_implicit_resolvers.items()}
+        MetaLoader.add_implicit_resolver("tag:yaml.org,2002:bool", re.compile(r"^(?:true|True|TRUE|false|False|FALSE)$"),
+                                         list("tTfF"))
+        _META_LOADER.append((yaml, MetaLoader))
+    return _META_LOADER[0]
+
+
+@functools.lru_cache(maxsize=4096)
+def _parse_meta(raw):
+    if len(raw) > PROPS_MAX:
+        return {}, "шапка больше 64 КБ"
+    try:
+        yaml, loader = _meta_loader()
+    except ImportError:
+        return {}, "на сайте не установлена библиотека PyYAML (pip install PyYAML)"
+    try:
+        data = yaml.load(raw, Loader=loader)
+    except Exception as e:                      # yaml.YAMLError, RecursionError от глубокой вложенности
+        mark = getattr(e, "problem_mark", None)
+        return {}, "ошибка в шапке (YAML)" + (f", строка {mark.line + 1} шапки" if mark else "")
+    if data is None:
+        return {}, None
+    if not isinstance(data, dict):
+        return {}, "шапка — не список «свойство: значение»"
+    return {str(k): v for k, v in data.items()}, None
+
+
+def parse_meta(content):
+    """Шапка заметки → ({свойство: значение}, ошибка или None). Словарь общий (кэш) — не менять."""
+    m = FRONTMATTER_RE.match(content or "")
+    return _parse_meta(m.group(1)) if m else ({}, None)
+
+
+def prop_secret(key):
+    return bool(PROP_SECRET_RE.fullmatch(str(key).strip()))
+
+
+def visible_props(meta, admin):
+    """[(свойство, значение, тайное)] для показа: без служебных (cssclasses…) и, у игрока, без тайных."""
+    out = []
+    for k, v in meta.items():
+        low = k.strip().lower()
+        if low in PROP_HIDDEN or low.startswith(("excalidraw-", "kanban-")):
+            continue
+        sec = prop_secret(k)
+        if not sec or admin:
+            out.append((k, v, sec))
+    return out
+
+
+def strip_secret_props(content):
+    """Шапка без тайных свойств (строка свойства и её продолжение с отступом или «- пунктами»)."""
+    m = FRONTMATTER_RE.match(content or "")
+    if not m or not any(prop_secret(k) for k in parse_meta(content)[0]):
+        return content
+    keep, drop = [], False
+    for ln in m.group(1).split("\n"):
+        key = PROP_KEY_RE.match(ln)
+        if key:
+            drop = prop_secret(key.group(2))
+        if not drop:
+            keep.append(ln)
+    return content[:m.start(1)] + "\n".join(keep) + content[m.end(1):]
 
 
 def player_text(content):
     """Текст статьи без тайных кусков — для поиска у игроков."""
-    return SECRET_COMMENT_RE.sub("", SECRET_CALLOUT_RE.sub("", content or ""))
+    return SECRET_COMMENT_RE.sub("", SECRET_CALLOUT_RE.sub("", strip_mermaid_comments(strip_secret_props(content or ""))))
+
+
+def num_ru(v):
+    """Число по-русски: 1,5 и 12 000."""
+    if isinstance(v, float) and not v.is_integer():
+        return f"{v:,.6g}".replace(",", "\u00a0").replace(".", ",") if abs(v) < 1e15 else str(v)
+    return f"{int(v):,}".replace(",", "\u00a0") if abs(v) < 1e18 else str(v)
+
+
+def prop_date(v):
+    """Дата свойства: «1 мая 2024», «1 мая 2024, 14:30»; не дата — None."""
+    import datetime as dt
+    if isinstance(v, dt.datetime):
+        return f"{v.day} {MONTHS_FULL[v.month - 1]} {v.year}, {v:%H:%M}"
+    if isinstance(v, dt.date):
+        return f"{v.day} {MONTHS_FULL[v.month - 1]} {v.year}"
+    m = PROP_DT_RE.fullmatch(str(v).strip()) if isinstance(v, str) else None
+    if m and 1 <= int(m.group(2)) <= 12:
+        day = f"{int(m.group(3))} {MONTHS_FULL[int(m.group(2)) - 1]} {m.group(1)}"
+        return day + (f", {m.group(4)}:{m.group(5)}" if m.group(4) else "")
+    return None
+
+
+def prop_text_html(s, known, admin):
+    """Текст свойства: [[ссылки]], адреса https://… и тайное %%…%% (Мастеру — бледным, игроку — ничего)."""
+    s = str(s)[:4000]
+    if not admin:
+        s = SECRET_COMMENT_RE.sub("", s).split("%%", 1)[0]
+    out, pos = [], 0
+    for m in re.finditer(r"\[\[([^\[\]|]+?)(?:\\?\|([^\[\]]+?))?\]\]|%%(.*?)%%|" + MD_URL_RE, s, re.S):
+        out.append(str(escape(s[pos:m.start()])))
+        end = m.end()
+        if m.group(1):
+            out.append(wikilink_html(m.group(1), m.group(2), known, admin))
+        elif m.group(3) is not None:
+            out.append(f'<span class="gm-secret-inline" title="Видит только Мастер">{escape(m.group(3).strip())}</span>')
+        else:
+            url = m.group(0)
+            while url[-1] in ".,;:!?…»\"'*_~=" or (url[-1] == ")" and url.count("(") < url.count(")")):
+                url = url[:-1]
+            end = m.start() + len(url)
+            out.append(f'<a href="{escape(url)}" rel="noopener">{escape(url)}</a>')
+        pos = end
+    out.append(str(escape(s[pos:])))
+    return "".join(out)
+
+
+def prop_value_html(v, known, admin, tags=False):
+    if isinstance(v, bool):
+        return f'<input type="checkbox" disabled{" checked" if v else ""} aria-label="{"да" if v else "нет"}">'
+    if v is None or v == "" or v == []:
+        return '<span class="prop-empty">—</span>'
+    if tags:
+        items = v if isinstance(v, list) else re.split(r"[,\s]+", str(v))
+        out = []
+        for t in items[:100]:
+            if isinstance(t, (list, dict)) or not str(t).strip().lstrip("#"):
+                continue
+            name = str(t).strip().lstrip("#")
+            out.append(f'<a class="prop-tag" href="{escape(wtags.url(name))}">#{escape(name)}</a>' if wtags.clean(name)
+                       else f'<span class="prop-tag">#{escape(name)}</span>')
+        return "".join(out)
+    if isinstance(v, (int, float)):
+        return num_ru(v)
+    if isinstance(v, list):
+        if len(v) == 1 and isinstance(v[0], list) and len(v[0]) == 1 and isinstance(v[0][0], str):
+            return prop_text_html(f"[[{v[0][0]}]]", known, admin)          # [[Ссылка]] без кавычек — так её читает YAML
+        return '<span class="prop-list">' + "".join(f'<span class="prop-item">{prop_value_html(i, known, admin)}</span>'
+                                                    for i in v[:200]) + "</span>"
+    if isinstance(v, dict):
+        return str(escape(", ".join(f"{k}: {val}" for k, val in list(v.items())[:50])))
+    day = prop_date(v)
+    return str(escape(day)) if day else prop_text_html(v, known, admin)
+
+
+def props_html(content, known, admin):
+    """Карточка свойств над статьёй, как панель «Свойства» в Obsidian."""
+    meta, err = parse_meta(content)
+    if err:
+        return (f'<div class="props props-bad">{icon("u-warning")} Свойства не прочитаны: {escape(err)}. '
+                f'Игроки их не видят.</div>') if admin else ""
+    rows = visible_props(meta, admin)
+    if not rows:
+        return ""
+    out = ['<dl class="props">']
+    for k, v, sec in rows:
+        low = k.strip().lower()
+        tip = ' title="Видит только Мастер"' if sec else ""
+        out.append(f'<div class="prop{" prop-secret" if sec else ""}"><dt{tip}>{icon("u-lock") if sec else ""}'
+                   f'{escape(PROP_LABELS.get(low, k))}</dt><dd{tip}>{prop_value_html(v, known, admin, low in ("tags", "tag"))}'
+                   f'</dd></div>')
+    out.append("</dl>")
+    return "".join(out)
 
 
 def article_aliases(content):
@@ -1783,9 +2212,10 @@ def article_aliases(content):
 
 
 def render_content(content):
-    content = FRONTMATTER_RE.sub("", content or "", count=1)     # шапку Obsidian (aliases и пр.) не показываем
     known = visible_articles_by_key()
     admin = is_admin() and not g.get("as_player")      # «как видят игроки» — предпросмотр для Мастера
+    props = props_html(content, known, admin) if FRONTMATTER_RE.match(content or "") else ""   # шапка Obsidian — карточкой
+    content = FRONTMATTER_RE.sub("", content or "", count=1)
     placeholders = []
     secret_parts = []
 
@@ -1806,45 +2236,33 @@ def render_content(content):
 
     sheet_parts = []
 
-    def embed(m):          # ![[картинка.png]] из Obsidian, ![[Таблица#Лист|A1:C5]] — кусок таблицы (turntables/sheets.py)
-        name = m.group(1).strip().split("/")[-1]
-        if name.rsplit(".", 1)[-1].lower() in ALLOWED_IMAGE_EXT and os.path.isfile(os.path.join(UPLOAD_DIR, secure_filename(name))):
-            return f"![{name.rsplit('.', 1)[0]}]({url_for('uploaded', name=secure_filename(name))})"
+    def embed(m):          # ![[картинка.png]], ![[карта.pdf#page=3]], ![[тема.mp3]]; ![[Таблица#Лист|A1:C5]] — кусок таблицы
+        name, _, frag = m.group(1).strip().split("/")[-1].partition("#")
+        ext = name.rsplit(".", 1)[-1].lower()
+        if ext == "base":                              # ![[Книги.base]], ![[Книги.base#Вид]] — база (turntables/bases.py)
+            sheet_parts.append((bases.embed_html(" ".join(name.split()), frag.strip(), known, admin),))
+            return f"\n\nSHEETPH{len(sheet_parts) - 1}X\n\n"
+        if (ext in ALLOWED_IMAGE_EXT or ext in MEDIA_EXT) and os.path.isfile(os.path.join(UPLOAD_DIR, secure_filename(name))):
+            page = "#" + frag if ext == "pdf" and re.fullmatch(r"page=\d{1,5}", frag) else ""
+            return f"![{name.rsplit('.', 1)[0]}]({url_for('uploaded', name=secure_filename(name))}{page})"
         got = sheets.embed_html(m.group(1).strip().split("/")[-1], m.group(2) or "", known, admin)
         if got:
             sheet_parts.append(got)
             return f"SHEETPH{len(sheet_parts) - 1}X"
         return f"[[{m.group(1).split('#')[0].strip()}]]"
 
-    content = SECRET_CALLOUT_RE.sub(secret_block, content)
+    content = SECRET_CALLOUT_RE.sub(secret_block, strip_mermaid_comments(content))
     content = SECRET_COMMENT_RE.sub(secret_comment, content)
-    content = CALLOUT_RE.sub(lambda m: m.group(1) + "**" + (m.group(3).strip() or m.group(2).capitalize()) + "**", content)
     content = EMBED_RE.sub(embed, content)
 
+    def base_block(m):                                 # ```base … ``` — база прямо в статье
+        sheet_parts.append((bases.block_html(m.group(2), admin),))
+        return f"\n\nSHEETPH{len(sheet_parts) - 1}X\n\n"
+    if "base" in content:
+        content = bases.BLOCK_RE.sub(base_block, content)
+
     def repl(m):
-        page, _, section = m.group(1).partition("#")
-        target = link_target(" ".join(page.split()), known)          # [[Карта.canvas]] — доска, [[Цены.xlsx]] — таблица
-        section = " ".join(section.split("#")[-1].split())          # [[Статья#Раздел#Подраздел]] — последний
-        anchor = "#" + slugify_unicode(section, "-") if section and not section.startswith("^") else ""   # #^блок — без якоря
-        if not target:                                               # [[#Раздел]] — раздел этой же статьи
-            label = (m.group(2) or section or m.group(1)).strip()
-            placeholders.append(f'<a class="wikilink" href="{escape(anchor)}">{escape(label)}</a>' if anchor else str(escape(label)))
-            return f"WIKILINKPH{len(placeholders) - 1}X"
-        label = (m.group(2) or (f"{target} › {section}" if anchor else target)).strip()
-        art = known.get(key_of(target))
-        if art and art["is_secret"] and not admin:
-            html = f'<span class="wikilink-hidden">{escape(label)}</span>'
-        elif art:
-            cls = "wikilink secret" if art["is_secret"] else "wikilink"
-            html = (f'<a class="{cls}" href="{url_for("article", title=art["title"])}{escape(anchor)}">'
-                    f'{escape(label)}</a>')
-        elif admin:
-            html = (f'<a class="wikilink new" title="Статья ещё не создана" '
-                    f'href="{url_for("edit", title=target)}">{escape(label)}</a>')
-        else:
-            html = (f'<span class="wikilink missing" title="Статья ещё не написана">'
-                    f'{escape(label)}</span>')
-        placeholders.append(html)
+        placeholders.append(wikilink_html(m.group(1), m.group(2), known, admin))
         return f"WIKILINKPH{len(placeholders) - 1}X"
 
     text = WIKILINK_RE.sub(repl, content)
@@ -1853,6 +2271,13 @@ def render_content(content):
         extension_configs={"toc": {"title": "Содержание", "slugify": slugify_unicode},     # id заголовков по-русски: для [[Статья#Раздел]]
                            "footnotes": {"BACKLINK_TITLE": "Назад к тексту", "BACKLINK_TEXT": "&#8617;&#xFE0E;"}})
     html = md.convert(text)
+    if md.__dict__.get("obs_callouts"):
+        html = callouts_html(html, md.obs_callouts)
+    if "QUOTESEPMK" in html:
+        html = re.sub(r"\s*<p>QUOTESEPMK</p>", "", html)
+    html = html.replace(wtags.MARK, "")
+    if "<img" in html:
+        html = MD_MEDIA_RE.sub(media_html, html)
     html = MD_TASK_RE.sub(lambda m: f'<li class="task">{m.group(1) or ""}<input type="checkbox" disabled'
                                     f'{"" if m.group(2) == " " else " checked"}> ', html)          # - [ ] / - [x]
     if 'class="footnote' in html:                     # у сносок разных текстов на одной странице — разные id
@@ -1870,7 +2295,7 @@ def render_content(content):
     if sheet_parts:                                   # таблица одна в абзаце — блоком, одна ячейка или в тексте — в строку
         html = re.sub(r"<p>SHEETPH(\d+)X</p>", lambda m: sheet_parts[int(m.group(1))][0], html)
         html = re.sub(r"SHEETPH(\d+)X", lambda m: sheet_parts[int(m.group(1))][0], html)
-    return Markup(html)
+    return Markup(props + html)
 
 
 MONTHS_SHORT = ["янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"]
@@ -2049,7 +2474,7 @@ def wiki_home():
     recent = db.execute(
         "SELECT a.title, a.category, a.updated_at, a.is_secret, a.kind, u.username AS editor"
         " FROM articles a LEFT JOIN users u ON u.id = a.updated_by WHERE 1=1"
-        + visible_filter() + " ORDER BY a.updated_at DESC LIMIT 15").fetchall()
+        + visible_filter() + " ORDER BY a.updated_at DESC LIMIT 6").fetchall()       # под графом статей — коротко
     total = db.execute("SELECT COUNT(*) FROM articles a WHERE 1=1"
                        + visible_filter()).fetchone()[0]
     home = get_article("Главная")
@@ -2062,6 +2487,7 @@ def wiki_home():
 @login_required
 def article_list():
     category = request.args.get("category")
+    tag = wtags.clean(request.args.get("tag", "")) or None
     sql = ("SELECT a.title, a.category, a.updated_at, a.is_secret, a.kind,"
            " CASE WHEN a.kind != '' THEN a.content ELSE substr(a.content, 1, 600) END AS head FROM articles a"
            " WHERE 1=1" + visible_filter())
@@ -2071,13 +2497,19 @@ def article_list():
         like = re.sub(r"([!%_])", r"!\1", category)
         params += [category, category, like + CATEGORY_SEP + "%"]
     rows = get_db().execute(sql, params).fetchall()
+    if tag:
+        admin = is_admin() and not g.get("as_player")
+        tag = wtags.display(tag, admin)
+        with_tag = wtags.titles_with(tag, admin)
+        rows = [r for r in rows if r["title"] in with_tag]
     rows = sorted(rows, key=lambda r: r["title"].casefold())
     groups = {}
     for r in rows:
         letter = r["title"][:1].upper() or "#"
         mod = special(r["kind"])
         groups.setdefault(letter, []).append(dict(r, excerpt=mod.summary_of(r["head"]) if mod else plain_excerpt(r["head"])))
-    return render_template("list.html", groups=groups, category=category,
+    return render_template("list.html", groups=groups, category=category, tag=tag,
+                           subtags=wtags.children(tag, is_admin() and not g.get("as_player")) if tag else [],
                            categories=all_categories(), count=len(rows))
 
 
@@ -2092,6 +2524,7 @@ def article(title):
     if special(art["kind"]):
         return special(art["kind"]).page(art)       # доска (turntables/boards.py) или таблица (turntables/sheets.py)
     g.as_player = is_admin() and request.args.get("as") == "player"
+    g.base_this = art["title"]                        # this в базах, вставленных в статью (turntables/bases.py)
     backlinks = get_db().execute(
         "SELECT a.title, a.is_secret FROM links l JOIN articles a ON a.id = l.from_id"
         " WHERE l.to_key = ?" + visible_filter() + " ORDER BY a.title",
@@ -2286,6 +2719,8 @@ def revision(rev_id):
 def search():
     q = request.args.get("q", "").strip()
     results = []
+    if wtags.query_tag(q):                                   # «#нпс», «tag:нпс» — статьи с меткой, как поиск меток в Obsidian
+        return redirect(url_for("article_list", tag=wtags.query_tag(q)))
     if q:
         exact = get_article(q)
         if exact and request.args.get("go"):
@@ -2347,6 +2782,9 @@ def search_suggest():
         if name and i >= 0:
             found.append(((0 if i == 0 else 1), name.casefold(), {"title": name, "kind": kind, "href": href}))
 
+    if q.startswith("#"):
+        return jsonify([{"title": "#" + t["tag"], "kind": f"метка · {t['n']}", "href": wtags.url(t["tag"])}
+                        for t in wtags.find(q, is_admin() and not g.get("as_player"))])
     for r in get_db().execute("SELECT title FROM articles a WHERE 1=1" + visible_filter()).fetchall():
         add(r["title"], "статья", url_for("article", title=r["title"]))
     for ch in load_characters():
@@ -2442,32 +2880,39 @@ def import_vault(files, overwrite=True, skip=OBSIDIAN_SKIP):
     if len(tops) == 1 and all("/" in p for p, _ in files):
         top = tops.pop()
         files = [(p[len(top) + 1:], b) for p, b in files]
-    report = {"created": [], "updated": [], "same": 0, "skipped": [], "images": 0, "boards": 0, "sheets": 0, "errors": []}
-    images = {}
+    report = {"created": [], "updated": [], "same": 0, "skipped": [], "images": 0, "media": 0, "boards": 0, "sheets": 0,
+              "bases": 0, "errors": []}
+    images, media = {}, {}               # {имя файла (casefold): имя на сайте}: картинки; PDF, звук и видео
     for p, b in files:
         name = p.split("/")[-1]
         ext = name.rsplit(".", 1)[-1].lower() if "." in name else ""
-        if ext in ALLOWED_IMAGE_EXT:
-            if len(b) > UPLOAD_MAX_BYTES:
-                report["errors"].append(f"{p}: картинка больше {UPLOAD_MAX_BYTES // (1024 * 1024)} МБ")
+        if ext in ALLOWED_IMAGE_EXT or ext in MEDIA_EXT:
+            limit = UPLOAD_MAX_BYTES if ext in ALLOWED_IMAGE_EXT else MEDIA_MAX_BYTES
+            if len(b) > limit:
+                report["errors"].append(f"{p}: {'картинка' if ext in ALLOWED_IMAGE_EXT else 'файл'} больше {limit // (1024 * 1024)} МБ")
                 continue
-            saved = f"obs-{hashlib.sha1(b).hexdigest()[:10]}-{(secure_filename(name.rsplit('.', 1)[0]) or 'img')[:40]}.{ext}"
+            saved = f"obs-{hashlib.sha1(b).hexdigest()[:10]}-{(secure_filename(name.rsplit('.', 1)[0]) or 'file')[:40]}.{ext}"
             path = os.path.join(UPLOAD_DIR, saved)
             if not os.path.exists(path):
                 with open(path, "wb") as fh:
                     fh.write(b)
-                report["images"] += 1
-            images[name.casefold()] = saved
+                report["images" if ext in ALLOWED_IMAGE_EXT else "media"] += 1
+            (images if ext in ALLOWED_IMAGE_EXT else media)[name.casefold()] = saved
 
     sheet_files = {key_of(sheets.file_title(p)) for p, b in files if sheets.claims(p, b)}
     sheet_known = {r["title_key"] for r in db.execute("SELECT title_key FROM articles WHERE kind = ?", (sheets.KIND,))}
 
     def embed(m):
         target = m.group(1).strip()
-        base = target.split("/")[-1].casefold()
-        if base in images:
-            return f"![{m.group(1).split('/')[-1].rsplit('.', 1)[0]}]({url_for('uploaded', name=images[base])})"
+        file, _, frag = target.partition("#")
+        base = file.split("/")[-1].casefold()
+        saved = images.get(base) or media.get(base)
+        if saved:
+            page = "#" + frag if base.endswith(".pdf") and re.fullmatch(r"page=\d{1,5}", frag) else ""
+            return f"![{file.split('/')[-1].rsplit('.', 1)[0]}]({url_for('uploaded', name=saved)}{page})"
         page = link_name(target.split("#")[0].split("/")[-1])
+        if target.split("#")[0].strip().lower().endswith(".base"):
+            return m.group(0)                          # ![[Книги.base#Вид]] — вставка базы: её покажет render_content
         if sheets.file_ext(target.split("#")[0]) or key_of(page) in sheet_files | sheet_known:
             return m.group(0)                          # ![[Таблица#Лист|A1:C5]] — вставка таблицы: её покажет render_content
         return f"[[{target.split('#')[0]}]]"
@@ -2509,11 +2954,14 @@ def import_vault(files, overwrite=True, skip=OBSIDIAN_SKIP):
             report["skipped"].append(row["title"])
     boards.import_canvas(files, images, report, overwrite)      # доски .canvas — после заметок (turntables/boards.py)
     sheets.import_sheets(files, report, overwrite)              # таблицы: Excel, CSV, Sheet Plus (turntables/sheets.py)
+    bases.import_bases(files, report, overwrite)                # базы .base (turntables/bases.py)
     return report
 
 
 def has_secret_blocks(content):
-    return bool(SECRET_COMMENT_RE.search(content or "") or SECRET_CALLOUT_RE.search(content or ""))
+    content = strip_mermaid_comments(content or "")
+    return bool(SECRET_COMMENT_RE.search(content) or SECRET_CALLOUT_RE.search(content)
+                or any(prop_secret(k) for k in parse_meta(content)[0]))
 
 
 @app.route("/wiki/publish", methods=["GET", "POST"])
@@ -2533,7 +2981,9 @@ def publish():
                             low = info.filename.lower()
                             if info.is_dir() or (low.endswith(sheets.IMPORT_EXTS) and info.file_size > sheets.MAX_FILE):
                                 continue
-                            if low.endswith((".md", ".canvas") + sheets.IMPORT_EXTS) or low.rsplit(".", 1)[-1] in ALLOWED_IMAGE_EXT:
+                            ext = low.rsplit(".", 1)[-1]
+                            if low.endswith((".md", ".canvas") + sheets.IMPORT_EXTS + bases.IMPORT_EXTS) or ext in ALLOWED_IMAGE_EXT \
+                                    or ext in MEDIA_EXT:
                                 files.append((info.filename, z.read(info)))
                 except zipfile.BadZipFile:
                     flash("Это не zip-архив. Заархивируйте папку хранилища Obsidian или выберите папку целиком.", "error")
@@ -2549,8 +2999,10 @@ def publish():
             db.commit()
             msg = (f"Импорт готов: новых статей {len(rep['created'])} (скрыты от игроков), обновлено {len(rep['updated'])}, "
                    f"без изменений {rep['same']}, картинок {rep['images']}"
+                   + (f", PDF, звуков и видео {rep['media']}" if rep["media"] else "")
                    + (f", досок {rep['boards']}" if rep["boards"] else "")
                    + (f", таблиц {rep['sheets']}" if rep["sheets"] else "")
+                   + (f", баз {rep['bases']}" if rep["bases"] else "")
                    + (f", пропущено (уже есть) {len(rep['skipped'])}" if rep["skipped"] else "")
                    + (". Ошибки: " + "; ".join(rep["errors"][:5]) if rep["errors"] else "") + ".")
             flash(msg, "ok" if not rep["errors"] else "error")
@@ -10358,6 +10810,7 @@ HELP = {
                    "Статьи из Obsidian загружаются через «Импорт и публикация», доски (.canvas) — вместе с ними.\n"
                    "Новую доску делает кнопка «+ Доска». Тайное в её карточках игроки тоже не видят.\n"
                    "Таблицы Excel (.xlsx), CSV и таблицы Sheet Plus тоже приходят с импортом, а по одной — кнопкой «+ Таблица». "
+                   "Базы Obsidian (.base) — таблицы статей по их свойствам — тоже, а новую делает «+ База». "
                    "Скрытые в Excel листы, строки и столбцы видите только вы. Кусок таблицы вставляют в статью так: ![[Цены#Лист1|A1:C5]]."},
     "publish": {"gm": "Загрузите папку или zip хранилища Obsidian: все статьи, доски и таблицы придут скрытыми.\n"
                       "Отметьте нужные и нажмите «Опубликовать».\n"
@@ -11788,20 +12241,29 @@ def images():
             f.stream.seek(0, os.SEEK_END)
             too_big = f.stream.tell() > UPLOAD_MAX_BYTES
             f.stream.seek(0)
-            if ext not in ALLOWED_IMAGE_EXT:
-                flash("Можно загружать только картинки: " + ", ".join(sorted(ALLOWED_IMAGE_EXT)), "error")
+            if ext in MEDIA_EXT:
+                f.stream.seek(0, os.SEEK_END)
+                too_big = f.stream.tell() > MEDIA_MAX_BYTES
+                f.stream.seek(0)
+            if ext not in ALLOWED_IMAGE_EXT and ext not in MEDIA_EXT:
+                flash("Можно загружать картинки (" + ", ".join(sorted(ALLOWED_IMAGE_EXT)) + "), PDF, звук и видео ("
+                      + ", ".join(e for e in MEDIA_EXT if e != "pdf") + ").", "error")
             elif too_big:
-                flash(f"Картинка слишком большая: максимум {UPLOAD_MAX_BYTES // (1024 * 1024)} МБ.", "error")
+                limit = MEDIA_MAX_BYTES if ext in MEDIA_EXT else UPLOAD_MAX_BYTES
+                flash(f"Файл слишком большой: максимум {limit // (1024 * 1024)} МБ.", "error")
             else:
-                base = secure_filename(f.filename.rsplit(".", 1)[0]) or "image"
+                base = secure_filename(f.filename.rsplit(".", 1)[0]) or "file"
                 name = f"{uuid.uuid4().hex[:8]}-{base[:40]}.{ext}"
                 f.save(os.path.join(UPLOAD_DIR, name))
-                flash("Картинка загружена. Скопируйте код и вставьте в статью.", "ok")
+                flash(f"{'Файл' if ext in MEDIA_EXT else 'Картинка'} загружен{'' if ext in MEDIA_EXT else 'а'}. "
+                      "Скопируйте код и вставьте в статью.", "ok")
                 return redirect(url_for("images", new=name))
     files = sorted(os.listdir(UPLOAD_DIR),
                    key=lambda n: os.path.getmtime(os.path.join(UPLOAD_DIR, n)), reverse=True)
-    files = [n for n in files if n.rsplit(".", 1)[-1].lower() in ALLOWED_IMAGE_EXT]
-    return render_template("images.html", files=files, new=request.args.get("new"))
+    files = [{"name": n, "kind": MEDIA_EXT.get(n.rsplit(".", 1)[-1].lower(), "image")} for n in files
+             if n.rsplit(".", 1)[-1].lower() in ALLOWED_IMAGE_EXT or n.rsplit(".", 1)[-1].lower() in MEDIA_EXT]
+    return render_template("images.html", files=files, new=request.args.get("new"), image_mb=UPLOAD_MAX_BYTES // 2 ** 20,
+                           media_mb=MEDIA_MAX_BYTES // 2 ** 20)
 
 
 @app.route("/images/delete/<name>", methods=["POST"])
@@ -11810,14 +12272,15 @@ def image_delete(name):
     path = os.path.join(UPLOAD_DIR, secure_filename(name))
     if os.path.isfile(path):
         os.remove(path)
-        flash("Картинка удалена.", "ok")
+        flash("Файл удалён.", "ok")
     return redirect(url_for("images"))
 
 
 @app.route("/uploads/<path:name>")
 @login_required
 def uploaded(name):
-    return send_from_directory(UPLOAD_DIR, name)
+    mime = MEDIA_MIME.get(name.rsplit(".", 1)[-1].lower())       # звук и видео — с перемоткой (Range), PDF — в окне
+    return send_from_directory(UPLOAD_DIR, name, mimetype=mime) if mime else send_from_directory(UPLOAD_DIR, name)
 
 
 # --------------------------------------------------------------------------
@@ -12092,6 +12555,8 @@ def tv_context(scr):
             ctx["art"] = {"title": art["title"], "category": art["category"], "html": "", "board": boards.tv_payload(art)}
         elif art and art["kind"] == sheets.KIND:        # таблица — глазами игроков: без скрытых листов, строк и столбцов
             ctx["art"] = sheets.tv_ctx(art)
+        elif art and art["kind"] == bases.KIND:         # база — глазами игроков: только открытые статьи
+            ctx["art"] = bases.tv_ctx(art)
         else:
             ctx["art"] = {"title": art["title"], "category": art["category"], "html": tv_article_html(art["content"])} if art else None
     elif scr["page"] == "map":
@@ -12950,6 +13415,8 @@ from turntables import music
 music.install(sys.modules[__name__])         # плеер фоновой музыки Мастера: /music, /music/control, /music/state
 from turntables import random_tables
 random_tables.install(sys.modules[__name__])  # таблицы случайностей: /tables, /campaign/<id>/tables
+from turntables import updates as updates_mod
+updates_mod.install(sys.modules[__name__])   # обновления: /updates и окно «Что нового» после обновления
 from turntables import combat_plus
 combat_plus.install(sys.modules[__name__])   # бой и правила: окно броска атаки, крит, причины ▲/▼
 from turntables import fx_moments
@@ -12978,6 +13445,12 @@ from turntables import boards
 boards.install(sys.modules[__name__])         # доски вики — холсты Obsidian: показ в /wiki/<название>, /board/new, /board/edit/…
 from turntables import sheets
 sheets.install(sys.modules[__name__])         # таблицы вики — Excel, CSV, Sheet Plus: показ в /wiki/<название>, /sheet/new, /sheet/edit/…
+from turntables import bases
+bases.install(sys.modules[__name__])
+from turntables import tags as wtags
+wtags.install(sys.modules[__name__])          # метки вики: #метка в тексте и tags: в шапке — /articles?tag=…, /tags, облако          # базы вики — «Базы» Obsidian (.base): показ в /wiki/<название>, /base/new, /base/edit/…
+from turntables import graph as wgraph
+wgraph.install(sys.modules[__name__])          # граф статей вики на главной вики: /wiki-graph.json + static/wiki-graph.js
 init_db()
 
 if __name__ == "__main__":

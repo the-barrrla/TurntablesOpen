@@ -1,0 +1,115 @@
+"""Обновления сайта: страница /updates и окно «Что нового» после обновления.
+
+Что было в каждой версии — turntables/updates.json (новые сверху; пункты согласуются перед каждым выпуском).
+Номер стоящей версии — файл VERSION рядом с app.py (его кладёт в архив tools/build_release.py); без него
+(сайт запущен из папки с кодом) версией считается самая новая из списка.
+
+Окно показывается только тем, у кого сайт обновлялся: при запуске сайт записывает в data/updates_state.json,
+с какой версии он обновился («from»). Свежая установка («from» = своя версия) окна не показывает. Какую версию
+человек уже видел, браузер помнит сам (localStorage, static/updates.js).
+"""
+import datetime
+import json
+import os
+import sqlite3
+
+MONTHS = ("января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря")
+PRE_WINDOW = 9          # последняя версия без окна: базу, заведённую до неё, считаем обновлённой с 9
+
+
+def _num(v):
+    try:
+        return int(str(v).strip())
+    except (TypeError, ValueError):
+        return 0
+
+
+def _date_text(iso):
+    try:
+        d = datetime.date.fromisoformat(iso)
+    except (TypeError, ValueError):
+        return ""
+    return f"{d.day} {MONTHS[d.month - 1]} {d.year}"
+
+
+def load(path):
+    with open(path, encoding="utf-8") as f:
+        raw = json.load(f)
+    out = [{"version": str(e["version"]), "n": _num(e["version"]), "date": _date_text(e.get("date")),
+            "items": list(e.get("items") or [])} for e in raw]
+    out.sort(key=lambda e: e["n"], reverse=True)
+    return out
+
+
+def installed_version(base_dir, releases):
+    try:
+        with open(os.path.join(base_dir, "VERSION"), encoding="ascii") as f:
+            v = _num(f.read())
+    except OSError:
+        v = 0
+    return v or (releases[0]["n"] if releases else 0)
+
+
+def _had_users(db_path):
+    """Были ли на сайте люди до этого запуска (база, заведённая версией без окна)."""
+    if not os.path.exists(db_path):
+        return False
+    try:
+        con = sqlite3.connect(db_path)
+        try:
+            return con.execute("SELECT 1 FROM users LIMIT 1").fetchone() is not None
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return False
+
+
+def remember(data_dir, current, db_path):
+    """Запоминает в data/updates_state.json, с какой версии сайт обновился («from»), и возвращает её.
+
+    Окно запуска на свежей установке кладёт туда {"fresh": true}: окна не будет, пока сайт не обновится.
+    Файла нет, а люди в базе есть — база заведена версией без окна: обновились с PRE_WINDOW."""
+    path = os.path.join(data_dir, "updates_state.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            state = json.load(f)
+    except (OSError, ValueError):
+        state = None
+    if not isinstance(state, dict):
+        state = None
+    version, frm = (_num(state.get("version")), _num(state.get("from"))) if state else (0, 0)
+    if state is None:
+        frm = min(PRE_WINDOW, current) if _had_users(db_path) else current
+    elif not version:                    # {"fresh": true} или испорченный файл
+        frm = current
+    elif version != current:             # с прошлого запуска поставили другую версию
+        frm = version
+    if version != current:
+        try:
+            os.makedirs(data_dir, exist_ok=True)
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump({"version": current, "from": frm}, f)
+        except OSError:
+            pass
+    return frm
+
+
+def install(a):
+    app = a.app
+    releases = load(os.path.join(os.path.dirname(os.path.abspath(__file__)), "updates.json"))
+    current = installed_version(a.BASE_DIR, releases)
+    shown = [r for r in releases if r["n"] <= current] or releases
+    updated_from = remember(a.DATA_DIR, current, a.DB_PATH)
+
+    @app.context_processor
+    def _updates_ctx():
+        return {"updates_list": shown, "updates_current": current,
+                "updates_popup": updated_from < current and bool(a.current_user()) and not a.g.get("tv_view")}
+
+    @app.route("/updates")
+    @a.login_required
+    def updates_page():
+        """Обновления: что нового в каждой версии; переключатель — наверху, по умолчанию самая новая."""
+        want = a.request.args.get("v", "")
+        pick = next((r["version"] for r in shown if r["version"] == want), shown[0]["version"] if shown else "")
+        return a.render_template("updates.html", pick=pick)

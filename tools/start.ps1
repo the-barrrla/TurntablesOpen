@@ -395,6 +395,9 @@ if (-not (Test-Path -LiteralPath $stamp) -or (Get-Content -LiteralPath $stamp -R
 $data = if ($env:DND_DATA_DIR) { $env:DND_DATA_DIR } else { Join-Path $Root 'data' }
 $firstRun = -not (Test-Path -LiteralPath (Join-Path $data 'wiki.db'))
 if ($firstRun) {
+    # свежая установка: окно «Что нового» не нужно, пока сайт не обновится (turntables/updates.py)
+    New-Item -ItemType Directory -Force -Path $data | Out-Null
+    Set-Content -LiteralPath (Join-Path $data 'updates_state.json') -Value '{"fresh": true}' -Encoding ascii
     # DND_TEST_DATA=1 — загрузить без вопроса, 0 — не спрашивать
     $answer = if ($env:DND_TEST_DATA) { $env:DND_TEST_DATA } else {
         Ask 'ВОПРОС: загрузить тестовых героев?' @(

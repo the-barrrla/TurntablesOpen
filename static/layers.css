@@ -1,6 +1,7 @@
 /* Менеджер слоёв: единый порядок окон и постоянные зоны. Логика — static/layers.js.
    Шкала (снизу вверх): поток страницы < значки угла и баннеры (800–870) < тайное послание (880) < материал (940)
-   < заставки (950) < окно броска (960) < системные <dialog> (верхний слой браузера).
+   < заставки (950) < окно броска (960) < системные <dialog> (верхний слой браузера) < тосты (тоже верхний слой:
+   static/layers.js поднимает их над всем; под заставками и вступлением сессии их не видно).
    Важные окна по очереди показывает static/layers.js; шкала нужна, чтобы и в редких совпадениях бросок был сверху. */
 
 :root { --ly-bottom: max(12px, env(safe-area-inset-bottom)); }      /* на телефоне layers.js ставит высоту нижней панели + 8 px */
@@ -46,6 +47,10 @@ body:has(#turn-banner:not([hidden])) .fb-conn { bottom: calc(max(var(--ly-bottom
 
 /* ---------- тосты: одна колонка, не больше трёх; одинаковые склеены «×3», остальные — «и ещё N» ---------- */
 .toasts > .ly-off { display: none !important; }
+/* стопка в верхнем слое браузера (popover, static/layers.js) — без оформления popover по умолчанию */
+:where(.toasts[popover]) { inset: auto; margin: 0; border: 0; padding: 0; background: none; color: inherit; overflow: visible; height: auto; }
+/* заставка и вступление сессии — на весь экран: тосты ждут под ними, как раньше */
+body:has(> .fxs, > .intro:not([hidden])) .toasts { visibility: hidden; }
 .toasts .ly-n { margin-left: .3em; padding: 0 .45em; border-radius: var(--r-pill); background: var(--accent-soft); color: var(--accent2);
   font: 700 .8em/1.6 var(--font-ui); white-space: nowrap; }
 .toasts > .ly-more { order: -1; align-self: center; pointer-events: auto; padding: .3em .9em; border-radius: var(--r-pill); border: var(--border-w) solid var(--border);

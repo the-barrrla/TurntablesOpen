@@ -1,0 +1,195 @@
+/* Виды данных Obsidian в статьях вики (app.py, render_content): выноски > [!note], свойства из шапки,
+   PDF, звук и видео (media_html), формулы $…$ (math_html), схемы Mermaid, базы .base (turntables/bases.py). */
+
+/* ---------- выноски: > [!note] Заголовок, [!tip]- — свёрнутая, [!tip]+ — развёрнутая (callouts_html) ---------- */
+.callout { --co: var(--blue); margin: .8em 0; padding: .5em .9em .55em; border-left: 3px solid var(--co);
+  border-radius: var(--r-md); background: color-mix(in srgb, var(--co) 9%, transparent); }
+.callout-title { display: flex; align-items: center; gap: .45em; font-family: var(--font-ui); font-weight: 600;
+  line-height: var(--lh-snug); color: color-mix(in srgb, var(--co) 70%, var(--text)); }
+.callout-title .ic { flex: none; width: 1.05em; height: 1.05em; color: var(--co); }
+.callout-title > span { min-width: 0; }
+.callout-content { margin-top: .35em; }
+.callout-content > :first-child { margin-top: 0; }
+.callout-content > :last-child { margin-bottom: 0; }
+details.callout > summary { cursor: pointer; list-style: none; border-radius: var(--r-md); }
+details.callout > summary::-webkit-details-marker { display: none; }
+details.callout > summary::before { content: none; }       /* общий треугольник details (screens.css) — у выноски свой, справа */
+details.callout > summary::after { content: ""; flex: none; margin: 0 .2em 0 auto; width: .45em; height: .45em;
+  border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; opacity: .7;
+  transform: rotate(-45deg); transition: transform var(--dur-1) ease; }
+details.callout[open] > summary::after { transform: rotate(45deg); }
+details.callout > summary:focus-visible { outline: 2px solid var(--co); outline-offset: 2px; }
+.callout[data-callout="abstract"], .callout[data-callout="tip"] { --co: color-mix(in srgb, var(--blue) 50%, var(--green)); }
+.callout[data-callout="success"] { --co: var(--green); }
+.callout[data-callout="question"] { --co: var(--warn); }
+.callout[data-callout="warning"] { --co: color-mix(in srgb, var(--warn) 62%, var(--red)); }
+.callout[data-callout="failure"], .callout[data-callout="danger"], .callout[data-callout="bug"] { --co: var(--red); }
+.callout[data-callout="example"] { --co: var(--accent2); }
+.callout[data-callout="quote"] { --co: var(--muted); }
+.callout[data-callout="quote"] .callout-content { font-style: italic; }
+
+/* ---------- свойства из шапки заметки (props_html): «город: [[Брод]]», теги, флажки, даты ---------- */
+.props { display: grid; grid-template-columns: minmax(6em, max-content) minmax(0, 1fr); gap: .3em 1.1em; margin: 0 0 1.1em;
+  padding: .6em .9em; border: 1px solid var(--border); border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--panel) 55%, transparent); font-family: var(--font-ui); font-size: var(--fs-sm);
+  line-height: var(--lh-snug); }
+.prop { display: contents; }
+.prop dt { display: flex; align-items: baseline; gap: .3em; max-width: 16em; color: var(--muted); overflow-wrap: anywhere; }
+.prop dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.prop dt .ic { flex: none; width: .9em; height: .9em; align-self: center; }
+.prop-secret dt, .prop-secret dd { color: var(--secret); }
+.prop dd input[type="checkbox"] { width: auto; height: auto; margin: 0; vertical-align: middle; }
+.prop-tag { display: inline-block; margin: 0 .3em .15em 0; padding: 0 .55em; border-radius: var(--r-pill);
+  background: var(--accent-soft); color: var(--accent-text); }
+.prop-item:not(:last-child)::after { content: ", "; color: var(--muted); }
+
+/* ---- метки: #метка в тексте, в свойствах, облако на главной вики и /tags ---- */
+.tag, main .wiki a.tag, main a.prop-tag, main dd a.prop-tag { display: inline-block; padding: 0 .4em; border-radius: var(--r-pill);
+  background: var(--accent-soft); color: var(--accent-text); font-family: var(--font-ui); font-size: .92em; line-height: 1.55;
+  text-decoration: none; overflow-wrap: anywhere; transition: background .15s, color .15s; }
+@media (hover: hover) {
+  main a.tag:hover, main .wiki a.tag:hover, main a.prop-tag:hover, main dd a.prop-tag:hover {
+    background: var(--accent-strong); color: var(--text); text-decoration: none; }
+}
+main a.tag:focus-visible, main a.prop-tag:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-off); }
+.tag .n { color: var(--muted); font-size: .85em; }
+.tag-cloud { display: flex; flex-wrap: wrap; align-items: baseline; gap: .35em .4em; margin: 0; }
+.tag-cloud .tag { font-size: var(--fs-sm); }
+.tag-cloud .tag[hidden] { display: none; }
+.tag-cloud-all { margin-top: var(--sp-5); }
+.tag-h { color: var(--accent-text); overflow-wrap: anywhere; }
+.tag-lead { max-width: 70ch; margin: 0 0 .8em; }
+.tag-subs { margin-bottom: 1em; }
+.wk-tags { margin-top: var(--sp-5); }
+.wk-tags .wk-sub { margin-bottom: .6em; }
+.prop-empty { color: var(--muted); }
+.props-bad { display: flex; align-items: center; gap: .45em; margin: 0 0 1.1em; padding: .5em .9em; border-radius: var(--r-md);
+  border: 1px dashed var(--warn); background: var(--warn-soft); font-family: var(--font-ui); font-size: var(--fs-sm); }
+.props-bad .ic { flex: none; color: var(--warn); }
+@media (max-width: 480px) {
+  .props { grid-template-columns: minmax(0, 38%) minmax(0, 1fr); gap: .3em .8em; }
+}
+
+/* ---------- PDF, звук и видео: ![[карта.pdf]], ![[тема.mp3]], ![[ролик.mp4]] (media_html) ---------- */
+.md-media { margin: 1em 0; }
+.md-media figcaption { margin-top: .35em; font-family: var(--font-ui); font-size: var(--fs-sm); color: var(--muted); }
+.md-audio audio { display: block; width: 100%; max-width: 34rem; }
+audio { max-width: 100%; vertical-align: middle; }
+.md-video video { display: block; width: 100%; max-height: 75vh; border-radius: var(--r-md); background: var(--bg); }
+.md-pdf-view { display: block; width: 100%; height: min(78vh, 56rem); border: 1px solid var(--border); border-radius: var(--r-md);
+  background: var(--panel); }
+.md-pdf-view > a { display: inline-block; margin: 1em; }
+.md-pdf-open { display: inline-flex; align-items: baseline; gap: .3em; font-weight: 600; }
+.md-pdf-open .ic { width: 1em; height: 1em; align-self: center; }
+@media (hover: none) and (pointer: coarse) {          /* телефоны и планшеты не показывают PDF внутри страницы — кнопка */
+  .md-pdf-view { display: none; }
+  .md-pdf figcaption { margin: 0; }
+  .md-pdf .md-pdf-open { padding: .55em .9em; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--panel); }
+}
+/* страница «Картинки и файлы»: PDF, звук и видео в галерее */
+.gallery .img-file { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .4em; height: 160px;
+  padding: .6em; border-radius: var(--r-xs); background: color-mix(in srgb, var(--accent) 7%, var(--panel)); color: var(--text);
+  text-align: center; font-size: var(--fs-xs); overflow-wrap: anywhere; text-decoration: none; }
+.gallery .img-file > .ic { width: 2.2em; height: 2.2em; color: var(--accent-text); }
+.gallery .img-file > span { max-height: 3.6em; overflow: hidden; }
+.gallery .img-file audio { width: 100%; }
+.gallery .img-video { width: 100%; height: 160px; border-radius: var(--r-xs); background: var(--bg); }
+
+/* ---------- формулы LaTeX: $x^2$ в строке, $$…$$ блоком (MathML, рисует браузер) ---------- */
+.md-math math { font-family: "Cambria Math", "STIX Two Math", "Latin Modern Math", math; font-size: 1.08em; color: var(--text); }
+div.md-math { margin: .9em 0; overflow-x: auto; overflow-y: hidden; padding: .2em 0; text-align: center; }
+div.md-math math, .md-math-block math { font-size: 1.15em; }
+.md-math-block { display: block; overflow-x: auto; }
+/* Chrome не читает columnalign (aligned ровняется по «=»), а у ячеек формул понимает только -webkit-выравнивание */
+.md-math mtd[columnalign="left"] { text-align: left; text-align: -webkit-left; }
+.md-math mtd[columnalign="right"] { text-align: right; text-align: -webkit-right; }
+
+/* ---------- схемы ```mermaid (static/mermaid.js) ---------- */
+.md-mermaid { margin: 1em 0; overflow-x: auto; text-align: center; }
+.md-mermaid[aria-busy="true"] { min-height: 4em; }
+.md-mermaid svg { max-width: 100%; height: auto; }
+.md-mermaid.is-bad { text-align: start; }
+.md-mermaid-err { margin: 0 0 .3em; font-family: var(--font-ui); font-size: var(--fs-sm); color: var(--warn); }
+pre.md-mermaid-src { display: none; }
+
+/* ---------- базы Obsidian (.base): таблица, карточки, список статей (turntables/bases.py) ---------- */
+.bs-wrap { overflow-x: auto; margin: .5em 0 1em; }
+.wiki table.bs-table, .bs-table { display: table; width: 100%; margin: 0; border-collapse: collapse;
+  font-family: var(--font-ui); font-size: var(--fs-sm); line-height: var(--lh-snug); }
+.bs-table th, .bs-table td { border: 1px solid var(--border); padding: .45em .7em; text-align: start; vertical-align: top;
+  overflow-wrap: break-word; }            /* не anywhere: слова целиком, узкая таблица прокручивается вбок */
+.bs-table thead th { background: var(--bg2); color: var(--accent2); white-space: nowrap; }
+@media (hover: hover) { .bs-table tbody tr:not(.bs-group):hover td { background: color-mix(in srgb, var(--accent) 6%, transparent); } }
+.bs-table .bs-group th { background: color-mix(in srgb, var(--accent) 10%, var(--panel)); color: var(--text); font-weight: 600; }
+.bs-table tfoot td { background: var(--bg2); font-weight: 600; }
+.bs-table td input[type="checkbox"], .bs-card-props input[type="checkbox"] { width: auto; height: auto; margin: 0; vertical-align: middle; }
+.bs-sum-label { font-weight: 400; color: var(--muted); font-size: var(--fs-xs); }
+.bs-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr)); gap: 1rem; margin: .6em 0 1em; }
+.bs-card { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--border); border-radius: var(--r-md);
+  background: var(--panel); overflow: hidden; }
+.bs-card-img { display: block; }
+.bs-card-img img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; margin: 0; border-radius: 0; }
+.wiki .bs-card-title, .bs-card-title { margin: .65em .85em .25em; font-size: var(--fs-md); line-height: var(--lh-snug); }
+.bs-card-props { display: grid; gap: .3em; margin: 0 .85em .85em; font-family: var(--font-ui); font-size: var(--fs-sm); }
+.bs-card-props > div { display: flex; flex-wrap: wrap; gap: 0 .5em; min-width: 0; }
+.bs-card-props dt { color: var(--muted); }
+.bs-card-props dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.bs-list { margin: .4em 0 1em; padding-inline-start: 1.2em; }
+.bs-list li { margin: .3em 0; }
+.bs-list-props { color: var(--muted); font-family: var(--font-ui); font-size: var(--fs-sm); }
+.wiki .bs-group-title, .bs-group-title { margin: 1.1em 0 .35em; font-size: var(--fs-md); }
+.bs-book .xs-tab .muted { font-size: var(--fs-xs); }
+.bs-embed { margin: 1.2em 0; }
+.bs-embed > figcaption { display: flex; align-items: center; gap: .35em; font-family: var(--font-ui); font-size: var(--fs-sm); color: var(--muted); }
+.bs-embed > figcaption .ic { width: 1em; height: 1em; }
+.bse-text { width: 100%; min-height: 18rem; font-family: var(--font-mono); font-size: var(--fs-sm); line-height: 1.5; tab-size: 2;
+  white-space: pre; overflow-wrap: normal; overflow-x: auto; }
+.bse-help { font-size: var(--fs-sm); }
+.bse-help p { margin: .45em 0; }
+
+.md-math-err { color: var(--warn); }
+
+@media (prefers-reduced-motion: reduce) {
+  details.callout > summary::after { transition: none; }
+}
+
+/* ---- граф статей на главной вики (static/wiki-graph.js, turntables/graph.py) ---- */
+.wk-graph { min-width: 0; }
+.wg { position: relative; }
+.wg-stage { position: relative; height: clamp(20rem, 58vh, 34rem); border: 1px solid var(--border); border-radius: var(--r-xl); overflow: hidden;
+  background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--accent) 7%, var(--panel)), var(--panel) 72%); }
+.wg canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; }   /* вертикально — прокрутка страницы */
+.wg-full canvas { touch-action: none; }
+.wg-status { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; pointer-events: none; }
+.wg-hint { position: absolute; left: 50%; bottom: .8em; transform: translateX(-50%); max-width: calc(100% - 2em); margin: 0; padding: .3em .8em;
+  border: 1px solid var(--border); border-radius: var(--r-pill); background: color-mix(in srgb, var(--panel) 92%, transparent);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+.wg-hint[hidden], .wg-status[hidden] { display: none; }
+.wg-tools { position: absolute; top: .6em; left: .6em; right: .6em; display: flex; flex-wrap: wrap; align-items: center; gap: .35em; pointer-events: none; }
+.wg-tools > * { pointer-events: auto; }
+.wg-tools .btn { background: color-mix(in srgb, var(--panel) 88%, transparent); }
+.wg-search { display: flex; align-items: center; gap: .35em; flex: 1 1 9rem; max-width: 16rem; margin-right: auto; padding: 0 .7em;
+  border: 1px solid var(--border); border-radius: var(--r-pill); background: color-mix(in srgb, var(--panel) 90%, transparent); }
+.wg-search .ic { flex: none; color: var(--muted); }
+.wg-search input { width: 100%; min-width: 0; margin: 0; padding: .35em 0; border: 0; background: transparent; box-shadow: none; }
+.wg-search:focus-within { border-color: var(--accent); }
+:root[data-style="paper"] .wg-search { border-color: transparent; border-radius: 0; }   /* «Лист»: поле — подчёркиванием, как везде в теме */
+.wg-off { display: none; }
+.wg-full .wg-on { display: none; }
+.wg-full .wg-off { display: inline; }
+.wg-legend { display: flex; flex-wrap: wrap; gap: .3em .5em; margin-top: .6em; }
+.wg-cat { display: inline-flex; align-items: center; gap: .4em; padding: .15em .6em; border: 1px solid transparent; border-radius: var(--r-pill);
+  background: none; color: var(--muted); font-family: var(--font-ui); font-size: var(--fs-xs); cursor: pointer; }
+.wg-cat i { flex: none; width: .65em; height: .65em; border-radius: 50%; }
+.wg-cat[aria-pressed="true"] { border-color: var(--accent); color: var(--text); }
+@media (hover: hover) { .wg-cat:hover { color: var(--text); } }
+.wg-cat:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-off); }
+.wg-full { position: fixed; inset: 0; z-index: var(--z-modal); display: flex; flex-direction: column; padding: .8em; background: var(--bg); }
+.wg-full .wg-stage { flex: 1; height: auto; }
+html.wg-lock { overflow: hidden; }
+.wk-recent-below { margin-top: var(--sp-6); }
+@media (min-width: 900px) {
+  .wk-recent-below .wk-rc { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wk-recent-below .wk-rc li:nth-child(2) { border-top: 0; }
+  .wk-recent-below .wk-rc li:nth-child(odd) { border-right: 1px solid color-mix(in srgb, var(--border) 70%, transparent); }
+}

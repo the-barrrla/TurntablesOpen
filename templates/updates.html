@@ -1,0 +1,11 @@
+{# Страница «Обновления» (turntables/updates.py, /updates): что нового в каждой версии сайта. Стили — static/updates.css. #}
+{% extends "base.html" %}
+{% from "_updates.html" import updates_view with context %}
+{% block title %}Обновления{% endblock %}
+{% block content %}
+<div class="upd-page">
+  <div class="section-head"><h1>{{ icon('u-celebrate') }} Обновления</h1></div>
+  <p class="muted">Что менялось в сайте от версии к версии.</p>
+  {{ updates_view(updates_list, pick, updates_current) }}
+</div>
+{% endblock %}

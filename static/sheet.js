@@ -27,7 +27,7 @@
     var find = el.querySelector('.xs-find'), input = el.querySelector('[data-xs-find]'), found = el.querySelector('[data-xs-found]');
     function active() { return panels.filter(function (p) { return !p.hidden; })[0] || panels[0]; }
     function rowsOf(panel) {
-      var t = panel && panel.querySelector('table.xs');
+      var t = panel && panel.querySelector('table.xs, table.bs-table');
       return t ? Array.prototype.slice.call(t.tBodies[0].rows).filter(function (tr) { return !tr.hasAttribute('data-fr'); }) : [];
     }
     function filter() {
@@ -48,6 +48,7 @@
       if (focus) tabs[i].focus();
       pinAll(panels[i]);
       filter();
+      if (el.getAttribute('data-xs-book') === 'inline') return;   // база внутри статьи — адрес не трогаем
       var u = new URL(location.href);
       u.searchParams.set('sheet', tabs[i].dataset.sheet);
       history.replaceState(history.state, '', u.pathname + u.search + u.hash);

@@ -1153,7 +1153,25 @@ form.econ-pips { display: inline-flex; gap: inherit; margin: 0; }
 .sb-en summary { cursor: pointer; font-family: var(--font-ui); font-size: var(--fs-xs); }
 .sb-en p { margin: .2em 0; }
 .sb-spells { margin: .2em 0; padding-left: 1.2em; font-size: var(--fs-md); }
-.sb-notes { white-space: pre-wrap; }
+.sb-notes { overflow-wrap: anywhere; }
+.sb-notes p { margin: .35em 0; }
+.sb-notes .sb-items { margin: .3em 0 .5em; padding-left: 1.3em; }
+.sb-notes .sb-items li { margin: .25em 0; }
+.sb-notes .sb-items li::marker { color: var(--accent2); }
+.sb-pre { white-space: pre-wrap; }
+.sb-intro { margin-bottom: .5em; color: var(--muted); font-style: italic; }
+.sb-intro p { margin: .2em 0; }
+.sb-src { margin: -.1em 0 .3em; font-family: var(--font-ui); font-size: var(--fs-xs); color: var(--muted); }
+/* необязательные правила (Опционально, Вариант…) — свёрнуты под заголовком */
+.sb-opt { margin: .6em 0 0; border-top: 1px solid var(--accent-soft); }
+.sb-opt > summary { display: flex; align-items: baseline; gap: .5em; padding: .45em 0 .3em; cursor: pointer; color: var(--accent2); list-style: none; }
+.sb-opt-h { min-width: 0; }
+.sb-opt > summary::-webkit-details-marker { display: none; }
+.sb-opt > summary::before { content: "▸"; display: inline-block; color: var(--muted); transition: transform .15s; }
+.sb-opt[open] > summary::before { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) { .sb-opt > summary::before { transition: none; } }
+.sb-opt > summary .sb-src { margin: 0 0 0 .3em; white-space: nowrap; }
+.sb-opt[open] > summary { border-bottom: 1px solid var(--accent); }
 .sb-actions { margin: .8em 0; }
 /* страница монстра (10.18): статблок слева, справа быстрые цифры и «Добавить в бой»; на телефоне — цифры сверху */
 .mon-page { display: grid; gap: var(--sp-4) var(--sp-6); grid-template-columns: minmax(0, 1fr); grid-template-areas: "side" "main"; align-items: start; }
@@ -3438,7 +3456,8 @@ img.lp-ava { background: transparent; }
 .wk-top { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .6em 1.2em; }
 .wk-top h1 { margin: 0 0 .15em; }
 .wk-top p { margin: 0; }
-.wk-acts { margin-left: auto; display: flex; align-items: center; gap: .4em; }
+.wk-acts { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: .4em; min-width: 0; }
+.wk-acts > .btn { white-space: nowrap; }          /* на телефоне кнопки переносятся рядом, а не ломают подпись */
 .wk-more { position: relative; }
 .wk-more > summary.btn { display: inline-flex; align-items: center; gap: .45em; }
 .wk-more .camp-chev { width: .42em; height: .42em; margin-top: -.2em; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .25s cubic-bezier(.3, 1.35, .5, 1); }

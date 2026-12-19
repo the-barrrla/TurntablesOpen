@@ -1,21 +1,26 @@
 {% extends "base.html" %}
-{% block title %}{{ category if category is not none else 'Все статьи' }}{% endblock %}
+{% block title %}{% if tag %}#{{ tag }}{% else %}{{ category if category is not none else 'Все статьи' }}{% endif %}{% endblock %}
 {% block content %}
-<p class="crumbs muted small"><a href="{{ url_for('wiki_home') }}">← Вики</a></p>
+<p class="crumbs muted small"><a href="{{ url_for('wiki_home') }}">← Вики</a>{% if tag %} / <a href="{{ url_for('tags_page') }}">Метки</a>{% if '/' in tag %}{% set parts = tag.split('/') %}{% for i in range(1, parts|length) %} / <a href="{{ tag_url(parts[:i]|join('/')) }}">#{{ parts[:i]|join('/') }}</a>{% endfor %}{% endif %}{% endif %}</p>
 <div class="section-head al-head">
-  <h1>{% if category is not none %}{{ category or 'Без раздела' }}{% else %}Все статьи{% endif %}</h1><span class="muted">{{ count }}</span>
+  <h1>{% if tag %}<span class="tag-h">#{{ tag }}</span>{% elif category is not none %}{{ category or 'Без раздела' }}{% else %}Все статьи{% endif %}</h1><span class="muted">{{ count }}</span>
   {% if category and is_admin %}<a class="btn btn-small" href="{{ url_for('edit', category=category) }}" style="margin-left:auto">+ Статья в «{{ category }}»</a>
   <a class="btn btn-small btn-ghost" href="{{ url_for('board_new', category=category) }}">+ Доска</a>
-  <a class="btn btn-small btn-ghost" href="{{ url_for('sheet_new', category=category) }}">+ Таблица</a>{% endif %}
+  <a class="btn btn-small btn-ghost" href="{{ url_for('sheet_new', category=category) }}">+ Таблица</a>
+  <a class="btn btn-small btn-ghost" href="{{ url_for('base_new', category=category) }}">+ База</a>{% endif %}
 </div>
 <div class="al-bar">
   <label class="lp-search">{{ icon('u-search') }}<input type="search" placeholder="Фильтр по названию" autocomplete="off" data-al-q aria-label="Фильтр по названию"></label>
 </div>
+{% if tag %}<p class="muted small tag-lead">Статьи с меткой #{{ tag }}{% if subtags %} и вложенными{% endif %} — в тексте или в свойствах.{% if category is not none %} Только раздел «{{ category or 'Без раздела' }}» — <a href="{{ tag_url(tag) }}">все разделы</a>.{% endif %}</p>
+{% if subtags %}<div class="chips tag-subs" aria-label="Вложенные метки">{% for t in subtags %}<a class="chip" href="{{ tag_url(t.tag) }}">#{{ t.tag }} <span class="n">{{ t.n }}</span></a>{% endfor %}</div>{% endif %}
+{% else %}
 <div class="chips al-chips">
   <a class="chip {{ 'active' if category is none }}" href="{{ url_for('article_list') }}">Все</a>
   {% for c in categories %}<a class="chip {{ 'active' if c.category == category }}" href="{{ url_for('article_list', category=c.category) }}" style="--tone: {{ wiki_tone(c.category)[1] }}"><i class="wk-dot" aria-hidden="true"></i>{{ c.category }} <span class="n">{{ c.n }}</span></a>{% endfor %}
   <a class="chip {{ 'active' if category == '' }}" href="{{ url_for('article_list', category='') }}">Без раздела</a>
 </div>
+{% endif %}
 {% if groups|length > 6 %}<nav class="al-letters" aria-label="Буквы">{% for letter in groups %}<a href="#al-{{ loop.index }}">{{ letter }}</a>{% endfor %}</nav>{% endif %}
 {% if not groups %}<p class="empty-state">{{ icon('u-book') }} <span>Здесь пока ничего нет.</span></p>{% endif %}
 <p class="empty-state" data-al-none hidden>{{ icon('u-search') }} <span>Ничего не нашлось.</span></p>
@@ -24,7 +29,7 @@
   <div class="azgroup" id="al-{{ loop.index }}">
     <h2>{{ letter }}</h2>
     <ul class="plain">
-      {% for r in items %}{% set tone = wiki_tone(r.category) %}<li class="az-item" data-tip-card style="--tone: {{ tone[1] }}"><i class="wk-dot" aria-hidden="true"></i><a href="{{ r.title|articleurl }}">{{ r.title }}</a>{% if r.kind %} <span class="badge bd-badge">{{ {'board': 'доска', 'sheet': 'таблица'}.get(r.kind, r.kind) }}</span>{% endif %}{% if r.is_secret %} <span class="badge secret">секрет</span>{% endif %}{% if category is none and r.category %}<small class="az-cat">{{ r.category }}</small>{% endif %}
+      {% for r in items %}{% set tone = wiki_tone(r.category) %}<li class="az-item" data-tip-card style="--tone: {{ tone[1] }}"><i class="wk-dot" aria-hidden="true"></i><a href="{{ r.title|articleurl }}">{{ r.title }}</a>{% if r.kind %} <span class="badge bd-badge">{{ {'board': 'доска', 'sheet': 'таблица', 'base': 'база'}.get(r.kind, r.kind) }}</span>{% endif %}{% if r.is_secret %} <span class="badge secret">секрет</span>{% endif %}{% if category is none and r.category %}<small class="az-cat">{{ r.category }}</small>{% endif %}
         <span class="tip-card-src" hidden><span class="tc-band">{{ icon(tone[0]) }}</span><span class="tc-body"><span class="tc-cat">{{ r.category or 'без раздела' }}</span><b>{{ r.title }}</b>{% if r.excerpt %}<span class="tc-ex">{{ r.excerpt }}</span>{% endif %}<small>обновлено {{ r.updated_at|human_dt }}</small></span></span></li>{% endfor %}
     </ul>
   </div>

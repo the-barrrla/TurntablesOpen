@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{# База вики: новая и правка — текст файла .base (YAML), как в Obsidian. Сервер: turntables/bases.py (base_new, base_edit). #}
+{% block title %}{{ 'Правка: ' ~ art.title if art else 'Новая база' }}{% endblock %}
+{% block content %}
+<p class="crumbs muted small"><a href="{{ url_for('article', title=art.title) if art else url_for('wiki_home') }}">← {{ art.title if art else 'Вики' }}</a></p>
+<h1>{{ icon('u-grid') }} {{ 'Правка базы' if art else 'Новая база' }}</h1>
+{% if not art %}<p class="muted">База — как «Базы» в Obsidian: таблица, карточки или список статей вики, отобранных по свойствам из шапки, меткам и разделам. Подойдёт для списка НПС с расой и фракцией, предметов с ценой или городов по регионам.</p>{% endif %}
+<form method="post" enctype="multipart/form-data" class="card bse-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% if art %}<input type="hidden" name="base" value="{{ art.updated_at }}">{% endif %}
+  <div class="row">
+    <label class="grow">Название <input name="title" maxlength="120" value="{{ form.title }}"{{ ' autofocus' if not art }}></label>
+    <label>Раздел <input name="category" list="bse-cats" value="{{ form.category }}" placeholder="напр. Фракции и NPC"></label>
+    <datalist id="bse-cats">{% for c in categories %}<option value="{{ c }}">{% endfor %}</datalist>
+  </div>
+  <label class="switch sw-line"><input type="checkbox" name="is_secret" value="1" {{ 'checked' if form.is_secret }}><span class="slider"></span> Скрыта от игроков</label>
+  {% if not art %}<label>База из Obsidian, если есть <span class="muted small">— файл .base. Без названия база возьмёт имя файла.</span>
+    <input type="file" name="file" accept=".base,.yaml,.yml,text/yaml"></label>{% endif %}
+  <label>Текст базы <span class="muted small">— YAML, как в файле .base</span>
+    <textarea name="content" class="bse-text" rows="22" spellcheck="false" autocapitalize="off">{{ form.content }}</textarea></label>
+  <details class="bse-help">
+    <summary>Как писать условия</summary>
+    <p><code>filters</code> — какие статьи попадут в базу: <code>and</code> — все условия сразу, <code>or</code> — любое, <code>not</code> — ни одно.</p>
+    <p><code>file.hasTag("нпс")</code> — с меткой, <code>file.inFolder("Лор")</code> — из раздела, <code>file.hasLink("Мельница")</code> — со ссылкой на статью,
+       <code>раса == "эльф"</code> — по свойству из шапки, <code>уровень &gt;= 5</code>, <code>!file.hasTag("мёртв")</code>.</p>
+    <p><code>views</code> — виды: <code>type: table</code> (таблица), <code>cards</code> (карточки, обложка — <code>image: note.портрет</code>), <code>list</code> (список).
+       Столбцы — <code>order</code>, порядок — <code>sort: [{property: note.уровень, direction: DESC}]</code>, группы — <code>groupBy: {property: note.фракция}</code>,
+       итоги — <code>summaries: {note.цена: Sum}</code>, не больше — <code>limit: 20</code>.</p>
+    <p><code>formulas</code> — свои столбцы: <code>цена_в_зм: "цена / 100"</code>, в видах — <code>formula.цена_в_зм</code>. Подписи столбцов — <code>properties: {note.раса: {displayName: Раса}}</code>.</p>
+    <p>Свойства статьи пишутся шапкой в её начале: <code>---</code>, строки <code>раса: эльф</code>, снова <code>---</code>.</p>
+  </details>
+  {% if art %}<label>Что поменяли <span class="muted small">— для истории, можно пусто</span><input name="comment" maxlength="200"></label>{% endif %}
+  <div class="row">
+    <button class="btn">{{ 'Сохранить' if art else 'Создать базу' }}</button>
+    <a class="btn btn-ghost" href="{{ url_for('article', title=art.title) if art else url_for('wiki_home') }}">Отмена</a>
+  </div>
+</form>
+{% endblock %}

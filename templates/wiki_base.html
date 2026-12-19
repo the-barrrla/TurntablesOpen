@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{# База вики («Базы» Obsidian, файл .base) — показ. Сервер: turntables/bases.py (HTML видов готов), вкладки и поиск — static/sheet.js. #}
+{% block title %}{{ art.title }}{% endblock %}
+{% block content %}
+{% set tone = wiki_tone(art.category) %}
+<p class="crumbs muted small ar-crumbs"><a href="{{ url_for('wiki_home') }}">Вики</a>{% if art.category %} / <a href="{{ url_for('article_list', category=art.category) }}" style="--tone: {{ tone[1] }}"><i class="wk-dot" aria-hidden="true"></i> {{ art.category }}</a>{% endif %}</p>
+<div class="articlehead ar-head">
+  <div>
+    <h1>{{ art.title }} <span class="badge bd-badge">база</span>{% if art.is_secret %} <span class="badge secret" data-tip="Видна только Мастерам">секрет</span>{% endif %}</h1>
+    <p class="muted small ar-meta">обновлено <time data-tip="{{ art.updated_at|full_dt }}">{{ art.updated_at|human_dt }}</time>, создано <time data-tip="{{ art.created_at|full_dt }}">{{ art.created_at|human_dt }}</time></p>
+  </div>
+  <div class="actions ar-acts">
+    {% if is_admin %}<a class="btn btn-small" href="{{ url_for('base_edit', title=art.title) }}">{{ icon('u-edit') }} Править</a>{% endif %}
+    <details class="menu ar-more">
+      <summary class="icon-btn" aria-label="Ещё" title="Ещё">⋯</summary>
+      <div class="dropdown">
+        {% if is_admin %}<a href="{{ url_for('article', title=art.title) if as_player else url_for('article', title=art.title, **{'as': 'player'}) }}">{{ icon('u-eye') }} {{ 'Как видит Мастер' if as_player else 'Как видят игроки' }}</a>{% endif %}
+        <a href="{{ url_for('history', title=art.title) }}">{{ icon('u-undo') }} История изменений</a>
+        {% if is_admin and not art.is_secret %}
+        <form method="post" action="{{ url_for('tv_remote') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="page">
+          <input type="hidden" name="page" value="wiki"><input type="hidden" name="arg" value="{{ art.title }}">
+          <input type="hidden" name="next" value="{{ url_for('article', title=art.title) }}">
+          <button class="linkbtn" title="Показать базу на телевизоре — только открытые статьи">{{ icon('u-tv') }} Показать на ТВ</button>
+        </form>
+        {% endif %}
+        {% if is_admin %}
+        <a href="{{ url_for('base_file', aid=art.id) }}" title="Файл .base — открыть в Obsidian">{{ icon('u-download') }} Скачать для Obsidian</a>
+        <form method="post" action="{{ url_for('delete', title=art.title) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="linkbtn danger-link" data-hold>{{ icon('u-trash') }} <span class="hold-label">Удалить базу (удерживайте)</span></button>
+        </form>
+        {% endif %}
+      </div>
+    </details>
+  </div>
+</div>
+{% if as_player %}<p class="flash flash-info">{{ icon('u-eye') }} Так базу видят игроки{{ '. Сейчас она скрыта, и игроки её не видят совсем' if art.is_secret }}: только открытые статьи, без тайных свойств.</p>
+{% elif is_admin %}<p class="muted small">{{ icon('u-lock') }} Игроки видят в базе только открытые статьи и без тайных свойств — проверьте «Как видят игроки».</p>{% endif %}
+<div class="wiki bs-page">{{ html }}</div>
+<footer class="articlefoot">
+  {% if backlinks %}
+  <div class="card">
+    <h3>Ссылаются на эту базу</h3>
+    <ul class="inline-list">{% for b in backlinks %}<li><a href="{{ b.title|articleurl }}">{{ b.title }}</a></li>{% endfor %}</ul>
+  </div>
+  {% endif %}
+  {% if is_admin and not as_player %}<p class="muted small">Базу можно вставить в статью: <code>![[{{ art.title }}.base]]</code>, один вид — <code>![[{{ art.title }}.base#Название вида]]</code>.</p>{% endif %}
+</footer>
+{% endblock %}

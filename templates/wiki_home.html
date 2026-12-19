@@ -10,7 +10,8 @@
     <div class="wk-acts">
       {% if is_admin %}<a class="btn" href="{{ url_for('edit') }}">+ Новая статья</a>
       <a class="btn btn-ghost" href="{{ url_for('board_new') }}" title="Холст, как в Obsidian: карточки, рамки и стрелки">+ Доска</a>
-      <a class="btn btn-ghost" href="{{ url_for('sheet_new') }}" title="Таблица, как в Excel: из файла .xlsx, CSV или с нуля">+ Таблица</a>{% endif %}
+      <a class="btn btn-ghost" href="{{ url_for('sheet_new') }}" title="Таблица, как в Excel: из файла .xlsx, CSV или с нуля">+ Таблица</a>
+      <a class="btn btn-ghost" href="{{ url_for('base_new') }}" title="База, как в Obsidian: таблица или карточки статей, отобранных по свойствам и меткам">+ База</a>{% endif %}
       <details class="menu wk-more">
         <summary class="btn btn-ghost">Ещё<span class="camp-chev" aria-hidden="true"></span></summary>
         <div class="dropdown">
@@ -19,7 +20,7 @@
           {% if is_admin %}
           <a href="{{ url_for('wanted') }}">{{ icon('u-question') }} Ненаписанные статьи</a>
           <a href="{{ url_for('publish') }}">{{ icon('u-download') }} Импорт и публикация</a>
-          <a href="{{ url_for('images') }}">{{ icon('u-portrait') }} Картинки</a>
+          <a href="{{ url_for('images') }}">{{ icon('u-portrait') }} Картинки и файлы</a>
           {% endif %}
         </div>
       </details>
@@ -51,17 +52,40 @@
 {% if empty %}<p class="wk-empty muted small">Пока без статей: {% for c in empty %}<a href="{{ url_for('article_list', category=c.name) }}">{{ c.name }}</a>{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
 
 <div class="wk-cols">
-  <section class="wk-recent">
+  {% set gs = wiki_graph_size() %}
+  {% if gs[0] >= 2 %}
+  <section class="wk-graph" aria-labelledby="wk-graph-h">
+    <div class="wk-sub"><h2 id="wk-graph-h">Связи статей</h2><span class="muted small">{{ gs[0] }} {{ gs[0]|plural('статья', 'статьи', 'статей') }} · {{ gs[1] }} {{ gs[1]|plural('связь', 'связи', 'связей') }}</span></div>
+    <div class="wg" data-wiki-graph data-src="{{ url_for('wiki_graph') }}" data-article="{{ url_for('wiki_home') }}/">
+      <div class="wg-stage">
+        <canvas role="img" aria-label="Граф статей: точки — статьи, линии — ссылки между ними. Полный список — «все статьи»."></canvas>
+        <p class="wg-status muted small">Раскладываю статьи…</p>
+        <p class="wg-hint small" role="status" hidden></p>
+        <div class="wg-tools">
+          <label class="wg-search">{{ icon('u-search') }}<input class="wg-find" type="search" placeholder="Найти на графе" autocomplete="off" aria-label="Найти статью на графе"></label>
+          <button type="button" class="btn btn-small btn-ghost" data-wg="in" aria-label="Приблизить">{{ icon('u-plus') }}</button>
+          <button type="button" class="btn btn-small btn-ghost" data-wg="out" aria-label="Отдалить">{{ icon('u-minus') }}</button>
+          <button type="button" class="btn btn-small btn-ghost" data-wg="fit">Весь граф</button>
+          <button type="button" class="btn btn-small btn-ghost wg-full-btn" data-wg="full"><span class="wg-on">На весь экран</span><span class="wg-off">Свернуть</span></button>
+        </div>
+      </div>
+      <div class="wg-legend" aria-label="Разделы: нажмите, чтобы выделить"></div>
+    </div>
+  </section>
+  <script src="{{ asset('wiki-graph.js') }}" defer></script>
+  {% else %}
+  <section class="wk-recent wk-recent-only">
     <div class="wk-sub"><h2>Недавние правки</h2><a class="small" href="{{ url_for('article_list') }}">все статьи →</a></div>
     {% if recent %}
     <ul class="wk-rc">
       {% for r in recent %}{% set tone = wiki_tone(r.category) %}
-      <li style="--tone: {{ tone[1] }}"><a href="{{ r.title|articleurl }}"><i class="wk-dot" aria-hidden="true"></i><span><b>{{ r.title }}</b>{% if r.kind %} <span class="badge bd-badge">{{ {'board': 'доска', 'sheet': 'таблица'}.get(r.kind, r.kind) }}</span>{% endif %}{% if r.is_secret %} <span class="badge secret">секрет</span>{% endif %}<small>{{ r.category or 'без раздела' }}</small></span></a>
+      <li style="--tone: {{ tone[1] }}"><a href="{{ r.title|articleurl }}"><i class="wk-dot" aria-hidden="true"></i><span><b>{{ r.title }}</b>{% if r.kind %} <span class="badge bd-badge">{{ {'board': 'доска', 'sheet': 'таблица', 'base': 'база'}.get(r.kind, r.kind) }}</span>{% endif %}{% if r.is_secret %} <span class="badge secret">секрет</span>{% endif %}<small>{{ r.category or 'без раздела' }}</small></span></a>
         <span class="wk-when"><time data-tip="{{ r.updated_at|full_dt }}">{{ r.updated_at|human_dt }}</time>{% if r.editor %}<i class="wk-ed" data-tip="Правил: {{ r.editor }}">{{ r.editor[:1]|upper }}</i>{% endif %}</span></li>
       {% endfor %}
     </ul>
     {% else %}<p class="empty-state">{{ icon('u-book') }} <span>Пока пусто.{% if is_admin %} <a href="{{ url_for('edit') }}">Напишите первую статью</a>.{% endif %}</span></p>{% endif %}
   </section>
+  {% endif %}
   <aside class="wk-side">
     {% if home_html %}
     <article class="card wiki wk-homepage">{{ home_html }}
@@ -73,6 +97,26 @@
       <a class="btn btn-small btn-ghost" href="{{ url_for('edit', title='Главная') }}">{{ icon('u-edit') }} Создать «Главную»</a>
     </div>
     {% endif %}
+    {% set cloud = tag_cloud(30) %}
+    {% if cloud %}
+    <section class="card wk-tags" aria-labelledby="wk-tags-h">
+      <div class="wk-sub"><h2 id="wk-tags-h">Метки</h2><a class="small" href="{{ url_for('tags_page') }}">все метки →</a></div>
+      <p class="tag-cloud">{% for t in cloud %}<a class="tag" href="{{ tag_url(t.tag) }}" aria-label="#{{ t.tag }}: {{ t.n }} {{ t.n|plural('статья', 'статьи', 'статей') }}">#{{ t.tag }} <span class="n">{{ t.n }}</span></a>{% endfor %}</p>
+    </section>
+    {% endif %}
   </aside>
 </div>
+{% if gs[0] >= 2 %}
+  <section class="wk-recent wk-recent-below">
+    <div class="wk-sub"><h2>Недавние правки</h2><a class="small" href="{{ url_for('article_list') }}">все статьи →</a></div>
+    {% if recent %}
+    <ul class="wk-rc">
+      {% for r in recent %}{% set tone = wiki_tone(r.category) %}
+      <li style="--tone: {{ tone[1] }}"><a href="{{ r.title|articleurl }}"><i class="wk-dot" aria-hidden="true"></i><span><b>{{ r.title }}</b>{% if r.kind %} <span class="badge bd-badge">{{ {'board': 'доска', 'sheet': 'таблица', 'base': 'база'}.get(r.kind, r.kind) }}</span>{% endif %}{% if r.is_secret %} <span class="badge secret">секрет</span>{% endif %}<small>{{ r.category or 'без раздела' }}</small></span></a>
+        <span class="wk-when"><time data-tip="{{ r.updated_at|full_dt }}">{{ r.updated_at|human_dt }}</time>{% if r.editor %}<i class="wk-ed" data-tip="Правил: {{ r.editor }}">{{ r.editor[:1]|upper }}</i>{% endif %}</span></li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="empty-state">{{ icon('u-book') }} <span>Пока пусто.{% if is_admin %} <a href="{{ url_for('edit') }}">Напишите первую статью</a>.{% endif %}</span></p>{% endif %}
+  </section>
+{% endif %}
 {% endblock %}

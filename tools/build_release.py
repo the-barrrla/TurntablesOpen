@@ -1,7 +1,7 @@
 """Собирает готовый архив для Windows: сайт, свой Python с библиотеками и Turntables.exe — без установки и без интернета.
 
     python tools/build_release.py                       # только архив
-    python tools/build_release.py --publish --whats-new "Новое окно «Действие»" --whats-new "Воскрешение героев"
+    python tools/build_release.py --publish             # архив и выпуск; «Что нового» — из turntables/updates.json
 
 Результат — release/Turntables-<версия>.zip. Нужны интернет (Python с python.org и библиотеки) и Windows:
 Turntables.exe собирается компилятором C#, который есть в каждой Windows (.NET Framework 4).
@@ -10,9 +10,11 @@ Turntables.exe собирается компилятором C#, который 
 VERSION, а выпуск на GitHub получает тег v<версия>. По нему Turntables.exe при запуске узнаёт, что вышло обновление,
 поэтому каждое обновление — новый выпуск: старый архив заменять (gh release upload --clobber) нельзя, его никто не увидит.
 --publish выкладывает выпуск сам (нужен gh с входом); коммит должен быть запушен в main, правок без коммита быть не должно.
---whats-new — строки раздела «Что нового»: их покажет окно обновления.
+«Что нового» берётся из turntables/updates.json (его же показывает окно «Обновления» на сайте): перед выпуском
+впишите туда версию и её пункты. --whats-new — свои строки вместо них (только для описания выпуска на GitHub).
 """
 import argparse
+import json
 import os
 import pathlib
 import re
@@ -157,6 +159,15 @@ def make_icon():
     return ico
 
 
+def listed_items(version):
+    """Пункты «Что нового» этой версии из turntables/updates.json — того же списка, что на странице «Обновления»."""
+    try:
+        listed = json.loads((ROOT / "turntables" / "updates.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    return next((list(e.get("items") or []) for e in listed if str(e.get("version")) == str(version)), [])
+
+
 def main():
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -169,6 +180,9 @@ def main():
     repo = github_repo(required=args.publish)
     version = args.version or next_version()
     say(f"Версия {version}")
+    whats_new = args.whats_new or listed_items(version)
+    if args.publish and not whats_new:
+        sys.exit(f"В turntables/updates.json нет версии {version}: впишите, что в ней нового, закоммитьте и запушьте.")
     CACHE.mkdir(parents=True, exist_ok=True)
     if STAGE.exists():
         shutil.rmtree(STAGE)
@@ -219,7 +233,7 @@ def main():
     shutil.rmtree(STAGE)
     say(f"Готово: {archive}  ({archive.stat().st_size / 1024 / 1024:.0f} МБ)")
     if args.publish:
-        publish(archive, version, commit, args.whats_new, repo)
+        publish(archive, version, commit, whats_new, repo)
 
 
 if __name__ == "__main__":

@@ -79,8 +79,9 @@ def parse_monster_attack(line):
         dice = mm.group(1).replace(" ", "").replace("−", "-")
         if i == 0:
             out["dmg"], out["dtype"] = dice, DTYPE_RU.get(t, "")
-        else:
+        elif t or "урон" in (pre + post).lower():
             out["extra"].append({"dice": dice, "dtype": DTYPE_RU.get(t, "")})
+        # иначе это не урон удара: «максимум хитов уменьшается на 10 (3к6)», «теряет 5 (1к10) хитов» — по тексту, не к урону
     if not out["dmg"]:
         flat = re.search(r"Попадание:\s*(\d+)\s+([а-яё]+)", line)
         if flat:

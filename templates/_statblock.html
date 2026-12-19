@@ -1,15 +1,17 @@
 {# Статблок существа. sb = bestiary.statblock(...) #}
-{% macro feat_list(title, items) %}
+{% macro note_body(body) %}{% for kind, v in body %}{% if kind == 'ul' %}<ul class="sb-items">{% for li in v %}<li>{{ li }}</li>{% endfor %}</ul>{% else %}<p>{{ v }}</p>{% endif %}{% endfor %}{% endmacro %}
+{% macro feat_list(title, items, intro=none) %}
 {% if items %}
 <h3 class="sb-h">{{ title }}</h3>
+{% if intro %}<div class="sb-notes sb-intro">{{ note_body(intro) }}</div>{% endif %}
 {% for f in items %}
 <div class="sb-feat">
   {% if f.n %}<b class="sb-fn">{{ f.n }}{% if f.u %} <span class="sb-use">({{ f.u }})</span>{% endif %}.</b>{% endif %}
   {% if f.l %}<span class="sb-line">{{ f.l }}</span>{% endif %}
   {% if f.sp %}<ul class="sb-spells">{% for line in f.sp %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}
-  {% if f.d %}
-    {% if f.l or f.sp %}<details class="sb-en"><summary>текст SRD (англ.)</summary><p lang="en">{{ f.d }}</p></details>
-    {% else %}<span class="sb-d" lang="en">{{ f.d }}</span>{% endif %}
+  {% if f.d and f.d != f.l %}
+    {% if f.l or f.sp %}<details class="sb-en"><summary>полный текст</summary><p>{{ f.d }}</p></details>
+    {% else %}<span class="sb-d">{{ f.d }}</span>{% endif %}
   {% endif %}
 </div>
 {% endfor %}
@@ -38,7 +40,14 @@
   {{ feat_list('Действия', sb.actions) }}
   {{ feat_list('Бонусные действия', sb.bonus) }}
   {{ feat_list('Реакции', sb.reactions) }}
-  {{ feat_list('Легендарные действия', sb.legendary) }}
-  {% if sb.notes %}<h3 class="sb-h">Заметки</h3><div class="sb-notes">{{ sb.notes }}</div>{% endif %}
+  {{ feat_list('Легендарные действия', sb.legendary, sb.leg_intro) }}
+  {{ feat_list('Действия логова', sb.lair) }}
+  {% if sb.notes_secs is defined %}
+  {# заметки по разделам: логово, местные эффекты…; необязательные правила свёрнуты #}
+  {% for s in sb.notes_secs %}
+  {% if s.fold %}<details class="sb-opt"><summary><span class="sb-opt-h"><b class="sb-opt-t">{{ s.title }}</b>{% if s.src %} <span class="sb-src">{{ s.src }}</span>{% endif %}</span></summary><div class="sb-notes">{{ note_body(s.body) }}</div></details>
+  {% else %}<h3 class="sb-h">{{ s.title or 'Заметки' }}</h3>{% if s.src %}<p class="sb-src">{{ s.src }}</p>{% endif %}<div class="sb-notes">{{ note_body(s.body) }}</div>{% endif %}
+  {% endfor %}
+  {% elif sb.notes %}<h3 class="sb-h">Заметки</h3><div class="sb-notes sb-pre">{{ sb.notes }}</div>{% endif %}
   {% if frag and sb.ref %}<p class="sb-links"><a class="small" href="{{ url_for('bestiary_view', ref=sb.ref) }}" target="_blank" rel="noopener">Открыть отдельно ↗</a></p>{% endif %}
 </article>

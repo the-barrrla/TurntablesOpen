@@ -41,7 +41,7 @@
 .xs-tab { display: inline-flex; align-items: center; gap: .35em; min-height: 2.2rem; padding: .3em .85em; border: 1px solid var(--border);
   border-radius: var(--r-pill); background: var(--panel); color: var(--muted); font: inherit; font-size: var(--fs-sm); cursor: pointer;
   transition: color .15s, border-color .15s, background-color .15s; }
-.xs-tab:hover { color: var(--text); background: var(--hover); }
+@media (hover: hover) { .xs-tab:hover { color: var(--text); background: var(--hover); } }
 .xs-tab[aria-selected="true"] { color: var(--text); border-color: var(--accent); background: var(--accent-soft); }
 .xs-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .xs-tab.is-secret { color: color-mix(in srgb, var(--secret) 60%, var(--text)); border-style: dashed; }
@@ -79,7 +79,7 @@
 .xse-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .9rem; margin: .5rem 0; padding: .45rem .55rem;
   border: 1px solid var(--border); border-radius: var(--r-md); background: var(--bg2); }
 .xse-group { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .3rem; }
-.xse-tools [hidden] { display: none !important; }          /* .btn задаёт display и перебивает hidden */
+.xse-tools .btn[hidden], .xse-tools [hidden] { display: none; }          /* .btn задаёт display и перебивает hidden */
 .xse-tools .btn .ic, .xse-tools .icon-btn .ic { width: 1em; height: 1em; }
 .xse-tools button:disabled { opacity: .45; cursor: default; }
 .xse-tools [aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }

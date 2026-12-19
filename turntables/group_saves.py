@@ -294,6 +294,8 @@ def install(a):
                     pub.append(f"{pub_name} повержен")
             pieces.append(f"{pub_name} — {'успех' if r['ok'] else 'провал'}" + (f", {amount}" if gs.get("parts") else "")
                           + (" (Легендарное сопротивление)" if r.get("lr_used") else ""))
+        if gs.get("sp") and getattr(a, "spell_saves_done", None):
+            a.spell_saves_done(gs, cid, snap, pub, gm)      # после всех целей: лечение заклинателя за вампиризм
         db.execute("UPDATE group_saves SET status = 'applied', data = ? WHERE id = ?", (json.dumps(gs, ensure_ascii=False), gid))
         a.pass_turn_if_defeated(cid, snap, pub, gm)
         line = f"{gs['label']} — спасбросок {AB_SHORT[gs['ab']]} Сл {gs['dc']}: " + "; ".join(pieces) + \

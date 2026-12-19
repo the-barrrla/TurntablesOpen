@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="{{ asset('components.css') }}">
   <link rel="stylesheet" href="{{ asset('screens.css') }}">
   <link rel="stylesheet" href="{{ asset('sheet.css') }}">
+  <link rel="stylesheet" href="{{ asset('obsidian.css') }}">
   <link rel="stylesheet" href="{{ asset('hero-parts.css') }}">
   <link rel="stylesheet" href="{{ asset('fx.css') }}">
   <link rel="stylesheet" href="{{ asset('fx-damage.css') }}">
@@ -42,6 +43,7 @@
   <link rel="stylesheet" href="{{ asset('combat-plus.css') }}">
   <link rel="stylesheet" href="{{ asset('rulings.css') }}">
   <link rel="stylesheet" href="{{ asset('layers.css') }}">
+  {% if current_user %}<link rel="stylesheet" href="{{ asset('updates.css') }}">{% endif %}
   {% if current_user and not is_admin %}<link rel="stylesheet" href="{{ asset('hero-cards.css') }}"><link rel="stylesheet" href="{{ asset('hero-reveal.css') }}">{% endif %}
   <script src="{{ asset('layers.js') }}"></script>
   <script>
@@ -164,6 +166,7 @@
       {% else %}<a href="{{ url_for('notes_page') }}">Мои заметки</a>
       <a href="{{ url_for('my_messages') }}">Тайные послания</a>{% endif %}
       <a href="{{ url_for('learn_page') }}">Обучение</a>
+      <a href="{{ url_for('updates_page') }}">Обновления</a>
       <form method="post" action="{{ url_for('logout') }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <button class="linkbtn">Выйти</button>
@@ -386,9 +389,11 @@ document.addEventListener('keydown', function (e) { if (e.key === 'Escape') docu
 <script src="{{ asset('livebg.js') }}" data-more="{{ asset('livebg-more.js') }}" defer></script>
 <script src="{{ asset('forms.js') }}" defer></script>
 <script src="{{ asset('sheet.js') }}" defer></script>{# таблицы вики: вкладки листов, закреплённые строки (turntables/sheets.py) #}
+<script src="{{ asset('mermaid.js') }}" data-lib="{{ asset('vendor/mermaid.min.js') }}" defer></script>{# схемы ```mermaid #}
 <script src="{{ asset('feedback.js') }}" defer></script>
 <script src="{{ asset('tips.js') }}" defer></script>
 <script src="{{ asset('selects.js') }}" defer></script>
+<script src="{{ asset('menu-float.js') }}" defer></script>{# выпадающие меню не прячутся под краем карточки и экрана #}
 <script src="{{ asset('files.js') }}" defer></script>
 <script src="{{ asset('audioplayer.js') }}" defer></script>
 <script src="{{ asset('search.js') }}" defer></script>
@@ -448,11 +453,15 @@ document.addEventListener('keydown', function (e) { if (e.key === 'Escape') docu
 <script src="{{ asset('feedback.js') }}" defer></script>
 <script src="{{ asset('tips.js') }}" defer></script>
 <script src="{{ asset('selects.js') }}" defer></script>
+<script src="{{ asset('menu-float.js') }}" defer></script>
 <script src="{{ asset('files.js') }}" defer></script>{% endif %}
 {% if current_user and request.endpoint == 'index' and not current_user.tutorial_seen and not current_user.tutorial_on %}{% include "_welcome.html" %}{% endif %}
 {% if current_user and current_user.tutorial_on %}
 <script>window.TUT = {ritual: {{ (ritual_member() is not none)|tojson }}, state: {{ url_for('tutorial_state_view')|tojson }}, step: {{ url_for('tutorial_step')|tojson }}, csrf: {{ csrf_token()|tojson }}, skipAfter: {{ LEARN_SKIP_AFTER }}};</script>
 <script src="{{ asset('tutorial.js') }}" defer></script>
 {% endif %}
+{% if current_user %}{# обновления: окно «Что нового» после обновления сайта, переключатель версий — turntables/updates.py #}
+{% from "_updates.html" import updates_dialog with context %}{% if updates_popup %}{{ updates_dialog(updates_list, updates_current) }}{% endif %}
+<script src="{{ asset('updates.js') }}" defer></script>{% endif %}
 </body>
 </html>

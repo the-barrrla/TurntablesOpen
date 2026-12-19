@@ -8,7 +8,7 @@ import seed  # noqa: F401
 gm = client("gm", admin=True, create=False)
 
 h = gm.get("/images").get_data(as_text=True)
-ok("Картинок пока нет" in h and 'for="img-file"' in h and "Картинок пока нет.</p>" not in h, "пусто — сцена и «Выбрать картинку»")
+ok("Картинок и файлов пока нет" in h and 'for="img-file"' in h and "пока нет.</p>" not in h, "пусто — сцена и «Выбрать файл»")
 png = io.BytesIO(bytes.fromhex("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082"))
 r = gm.post("/images", data={"csrf_token": gm.t, "file": (png, "map.png")}, content_type="multipart/form-data")
 ok(r.status_code == 302, "картинка загружена")

@@ -36,7 +36,7 @@ gm.post("/wiki/publish", data={"csrf_token": gm.t, "action": "publish", "aid": [
 ok(not q("SELECT is_secret FROM articles WHERE id=?", (ids[0],))[0]["is_secret"], "опубликовано")
 hp = pl.get("/wiki/Каменный Брод").get_data(as_text=True)
 ok("Городок у реки" in hp and "оборотень" not in hp and "логово культа" not in hp, "игрок не видит тайных кусков")
-ok("<strong>Слухи</strong>" in hp and "[!note]" not in hp, "обычная выноска — с заголовком")
+ok('class="callout-title"' in hp and "<span>Слухи</span>" in hp and "[!note]" not in hp, "обычная выноска — с заголовком")
 ok('href="/wiki/' in hp and "барона" in hp, "ссылка с #заголовком ведёт на статью")
 ok("Каменный Брод" not in pl.get("/search?q=оборотень").get_data(as_text=True).split("<main")[1], "поиск игрока не находит тайное")
 hg = gm.get("/wiki/Каменный Брод").get_data(as_text=True)

@@ -45,7 +45,11 @@
        <code>- [ ] задача</code>, <code>- [x] сделано</code><br>
        <code>текст[^1]</code> и ниже <code>[^1]: сноска</code><br>
        <code>[TOC]</code> — оглавление<br>
-       <code>![подпись](/uploads/файл.png)</code> — картинка (<a href="{{ url_for('images') }}" target="_blank">загрузить</a>)</p>
+       <code>$x^2$</code> — формула в строке, <code>$$\frac{a}{b}$$</code> — формула блоком (LaTeX)<br>
+       <code>```mermaid</code> … <code>```</code> — схема: <code>graph LR; A--&gt;B</code>, родословная, хронология<br>
+       <code>#травы</code>, <code>#нпс/маги</code> или <code>tags: [нпс]</code> в шапке — метка: по нажатию — все статьи с ней<br>
+       <code>![подпись](/uploads/файл.png)</code> — картинка (<a href="{{ url_for('images') }}" target="_blank">загрузить</a>)<br>
+       <code>![подпись](/uploads/файл.pdf)</code> — так же PDF, звук (.mp3) и видео (.mp4): просмотр и плеер прямо в статье</p>
     <p>Псевдонимы (для поиска фракций, мест и рас у НПС) пишутся шапкой в самом начале, как в Obsidian:<br><code>---<br>aliases: [Другое имя, Ещё одно]<br>---</code></p>
     <p>Таблица:<br><code>| Сила | Ловкость |<br>|---|---|<br>| 16 | 12 |</code></p>
     <p>{{ icon('u-lock') }} Только для Мастера, даже в опубликованной статье:<br><code>%% тайный комментарий %%</code><br><code>&gt; [!secret] Заголовок<br>&gt; тайный абзац</code></p>

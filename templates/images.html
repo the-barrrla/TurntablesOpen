@@ -1,27 +1,30 @@
 {% extends "base.html" %}
 {% import "_scenes.html" as sc %}
-{% block title %}Картинки{% endblock %}
+{% block title %}Картинки и файлы{% endblock %}
 {% block content %}
 <div class="section-head img-head">
-  <h1>Картинки</h1>
-  <span class="muted small">{{ files|length }} {{ files|length|plural('картинка', 'картинки', 'картинок') }} для статей вики</span>
+  <h1>Картинки и файлы</h1>
+  <span class="muted small">{{ files|length }} {{ files|length|plural('файл', 'файла', 'файлов') }} для статей вики</span>
 </div>
 <form method="post" enctype="multipart/form-data" class="card img-up" id="img-up">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <input type="file" name="file" id="img-file" accept="image/*" aria-label="Картинка для вики" required data-drop-target="Картинка в вики|загрузится в «Картинки»|u-book">
-  <div class="row"><button class="btn">Загрузить</button><span class="muted small">до 10 МБ</span></div>
+  <input type="file" name="file" id="img-file" accept="image/*,.pdf,audio/*,video/*,.mp3,.ogg,.m4a,.wav,.flac,.opus,.mp4,.webm,.mov,.m4v" aria-label="Картинка или файл для вики" required data-drop-target="Картинка или файл в вики|загрузится в «Картинки и файлы»|u-book">
+  <div class="row"><button class="btn">Загрузить</button><span class="muted small">картинки до {{ image_mb }} МБ, PDF, звук и видео до {{ media_mb }} МБ</span></div>
 </form>
 {% if files %}
 <div class="gallery">
-  {% for f in files %}{% set url = url_for('uploaded', name=f) %}
-  <figure class="card {{ 'highlight' if f == new }}">
-    <a href="{{ url }}" target="_blank" rel="noopener"><img src="{{ url }}" alt="" loading="lazy"></a>
+  {% for f in files %}{% set url = url_for('uploaded', name=f.name) %}{% set code = '![' ~ (f.name.split('-', 1)[-1].rsplit('.', 1)[0] if f.kind != 'image' else '') ~ '](' ~ url ~ ')' %}
+  <figure class="card {{ 'highlight' if f.name == new }}">
+    {% if f.kind == 'image' %}<a href="{{ url }}" target="_blank" rel="noopener"><img src="{{ url }}" alt="" loading="lazy"></a>
+    {% elif f.kind == 'audio' %}<div class="img-file">{{ icon('u-sound') }}<span>{{ f.name }}</span><audio controls preload="none" src="{{ url }}"></audio></div>
+    {% elif f.kind == 'video' %}<video class="img-video" controls preload="metadata" playsinline src="{{ url }}"></video>
+    {% else %}<a class="img-file" href="{{ url }}" target="_blank" rel="noopener">{{ icon('u-scroll') }}<span>{{ f.name }}</span></a>{% endif %}
     <figcaption class="img-cap">
-      <code class="img-code" title="Код для статьи вики">![]({{ url }})</code>
+      <code class="img-code" title="Код для статьи вики">{{ code }}</code>
       <span class="img-acts">
-        <button type="button" class="btn btn-small btn-ghost" data-copy="![]({{ url }})">Скопировать код</button>
+        <button type="button" class="btn btn-small btn-ghost" data-copy="{{ code }}">Скопировать код</button>
         {% if is_admin %}
-        <form method="post" action="{{ url_for('image_delete', name=f) }}" class="inline" data-undo="figure" data-undo-text="Картинка удалена">
+        <form method="post" action="{{ url_for('image_delete', name=f.name) }}" class="inline" data-undo="figure" data-undo-text="Файл удалён">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <button class="linkbtn danger small" data-hold>{{ icon('u-trash') }} <span class="hold-label">удалить (удерживайте)</span></button>
         </form>
@@ -34,9 +37,9 @@
 {% else %}
 <div class="empty2">
   {{ sc.frame() }}
-  <h2 class="e2-title">Картинок пока нет</h2>
-  <p>Загрузите карту, портрет или герб и вставьте в статью вики кодом <code>![](…)</code>. Файл можно просто перетащить в окно.</p>
-  <p><label class="btn" for="img-file">{{ icon('u-download') }} Выбрать картинку</label></p>
+  <h2 class="e2-title">Картинок и файлов пока нет</h2>
+  <p>Загрузите карту, портрет, герб, PDF, музыку или видео и вставьте в статью вики кодом <code>![](…)</code>. Файл можно просто перетащить в окно.</p>
+  <p><label class="btn" for="img-file">{{ icon('u-download') }} Выбрать файл</label></p>
 </div>
 {% endif %}
 <script>

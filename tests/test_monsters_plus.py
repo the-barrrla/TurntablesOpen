@@ -42,7 +42,9 @@ ok(json.loads(rows["Гоблин 1"]["extra"])["surprised"] and not json.loads(r
 ok(json.loads(rows["Торин"]["econ"]).get("reaction"), "у застигнутого реакция недоступна")
 ok("Застигнуты врасплох: Торин" in q("SELECT text FROM log_entries WHERE text LIKE 'Застигнуты%'")[0]["text"], "в логе — кто застигнут")
 lair = rows["Логово"]
-ok(lair["initiative"] == 20 and json.loads(lair["extra"])["lair"] == ["Обвал: камни с потолка", "Туман заполняет зал"], "строка «Логово (20)» с действиями")
+lair_acts = json.loads(lair["extra"])["lair"]
+ok(lair["initiative"] == 20 and lair_acts[:2] == ["Обвал: камни с потолка", "Туман заполняет зал"] and len(lair_acts) == 5
+   and lair_acts[2].startswith("Магма вырывается"), "строка «Логово (20)»: свои действия и три действия логова красного дракона из бестиария")
 ini = {"Торин": 22, "Элара": 18, "Гоблин 1": 12, "Гоблин 2": 11, "Взрослый красный дракон": 15}
 gm.post(f"/campaign/{cid}/combat/initiative", data=dict({f"ini_{rows[n]['id']}": str(v) for n, v in ini.items()}, csrf_token=gm.t))
 ok(not pl.get("/live").get_json()["turns"][0]["mine"], "застигнутому Торину «Ваш ход!» не приходит")

@@ -2,9 +2,12 @@
 
 Ничего не бросает — только показывает статблок, чтобы было что бросать за столом.
 """
+import html
 import json
 import os
 import re
+
+from markupsafe import Markup, escape
 
 _PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "static", "monsters.json")
 with open(_PATH, encoding="utf-8") as _f:
@@ -102,7 +105,7 @@ def clean_custom(form):
         "traits": parse_lines(form.get("traits")), "actions": parse_lines(form.get("actions")),
         "reactions": parse_lines(form.get("reactions")), "legendary": parse_lines(form.get("legendary")),
         "lair": parse_lines(form.get("lair")),
-        "notes": (form.get("notes") or "")[:3000], "base": _txt(form.get("base"), 60),
+        "notes": (form.get("notes") or "").replace("\r\n", "\n").strip(), "base": _txt(form.get("base"), 60),
     }
     return name, data
 
@@ -194,9 +197,79 @@ def _join(v):
     return ", ".join((f"{x[0]} {fmt(x[1])}" if isinstance(x, list) else str(x)) for x in (v or []))
 
 
+# --------------------------------------------------------------------------
+# Заметки: разделы и пункты
+# --------------------------------------------------------------------------
+NOTE_FOLD = ("опционально", "вариант", "разновидность", "персонализация", "новые опции", "альтернативн")
+_BOLD = re.compile(r"\*\*(.+?)\*\*")
+_ITEM = re.compile(r"^(?:•|-)\s+")
+
+
+def _inline(text):
+    """Строка заметки → безопасный HTML: **жирное** — <b>."""
+    return Markup(_BOLD.sub(r"<b>\1</b>", str(escape(text))))   # внутри уже экранированный текст
+
+
+def note_sections(text):
+    """Заметки → [{"title", "src", "fold", "body": [("p", html) | ("ul", [html…])]}].
+
+    «## Название» начинает раздел, строка «• …» или «- …» — пункт списка, **жирное** — заголовок внутри текста.
+    Первая строка раздела «Источник: …» уходит под заголовок. Необязательные правила (Опционально, Вариант…) свёрнуты.
+    """
+    secs, cur, items = [], None, None
+    for line in (text or "").replace("\r\n", "\n").split("\n"):
+        line = line.strip()
+        if line.startswith("## "):
+            cur, items = {"title": line[3:].strip(), "src": "", "body": []}, None
+            secs.append(cur)
+            continue
+        if not line:
+            items = None
+            continue
+        if cur is None:
+            cur = {"title": "", "src": "", "body": []}
+            secs.append(cur)
+        if not cur["body"] and not cur["src"] and cur["title"] and line.startswith("Источник:"):
+            cur["src"] = line
+            continue
+        mm = _ITEM.match(line)
+        if mm:
+            if items is None:
+                items = []
+                cur["body"].append(("ul", items))
+            items.append(_inline(line[mm.end():]))
+        else:
+            items = None
+            cur["body"].append(("p", _inline(line)))
+    for sec in secs:
+        sec["fold"] = sec["title"].lower().startswith(NOTE_FOLD)
+    return [sec for sec in secs if sec["body"] or sec["title"]]
+
+
+def _plain(markup):
+    return html.unescape(re.sub(r"<[^>]+>", "", str(markup)))
+
+
+def lair_actions(m):
+    """Действия логова для строки «Логово» в бою: из поля «Действия логова» своего врага и из раздела заметок."""
+    acts = [x if isinstance(x, str) else (x.get("n", "") + ": " + (x.get("l") or x.get("d") or "")).strip(": ") for x in m.get("lair") or []]
+    for sec in note_sections(m.get("notes")):
+        if sec["title"].lower() == "действия логова":
+            acts += [_plain(li) for kind, v in sec["body"] if kind == "ul" for li in v]
+    return [a for a in acts if a]
+
+
 def statblock(m):
     """Статблок в едином виде для шаблона."""
     ab = m.get("ab") or [10] * 6
+    secs = note_sections(m.get("notes"))
+    leg_intro = []
+    if m.get("legendary"):          # «Дракон может совершить 3 легендарных действия…» — над списком, а не в заметках
+        for sec in secs:
+            if sec["title"].lower() == "легендарные действия":
+                leg_intro = sec["body"]
+                secs.remove(sec)
+                break
     return {
         "ref": ref_of(m), "name": m["name"], "en": m.get("en", ""), "my": m.get("my", False), "row_id": m.get("row_id"),
         "meta": ", ".join(x for x in [" ".join(x for x in [m.get("size", ""), m.get("type", "")] if x), m.get("align", "")] if x),
@@ -212,7 +285,9 @@ def statblock(m):
         "cr": m.get("cr", "0"), "xp": m.get("xp"), "pb": m.get("pb"),
         "traits": m.get("traits") or [], "actions": m.get("actions") or [],
         "reactions": m.get("reactions") or [], "legendary": m.get("legendary") or [],
-        "notes": m.get("notes", ""), "con_save": fmt(con_save(m)),
+        "notes": m.get("notes", ""), "notes_secs": secs, "leg_intro": leg_intro,
+        "lair": [x if isinstance(x, dict) else {"n": "", "l": x} for x in m.get("lair") or []],
+        "con_save": fmt(con_save(m)),
     }
 
 

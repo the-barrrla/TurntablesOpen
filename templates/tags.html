@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Метки{% endblock %}
+{% block content %}
+<p class="crumbs muted small"><a href="{{ url_for('wiki_home') }}">← Вики</a></p>
+<div class="section-head al-head"><h1>Метки</h1><span class="muted">{{ tags|length }}</span></div>
+<p class="muted small tag-lead">Метки берутся из текста статей («#травы») и из свойства «tags» в шапке, как в Obsidian.
+  Нажмите на метку — откроются все статьи с ней. В поиске можно набрать «#метка».</p>
+{% if tags %}
+<div class="al-bar">
+  <label class="lp-search">{{ icon('u-search') }}<input type="search" placeholder="Найти метку" autocomplete="off" data-tg-q aria-label="Найти метку"></label>
+</div>
+<p class="tag-cloud tag-cloud-all">{% for t in tags %}<a class="tag" href="{{ tag_url(t.tag) }}">#{{ t.tag }} <span class="n">{{ t.n }}</span></a>{% endfor %}</p>
+<p class="empty-state" data-tg-none hidden>{{ icon('u-search') }} <span>Такой метки нет.</span></p>
+<script>
+/* Отбор меток при вводе */
+(function () {
+  var q = document.querySelector('[data-tg-q]'), none = document.querySelector('[data-tg-none]'); if (!q) return;
+  q.addEventListener('input', function () {
+    var n = q.value.trim().replace(/^#/, '').toLowerCase(), any = false;
+    document.querySelectorAll('.tag-cloud-all .tag').forEach(function (a) {
+      var ok = !n || a.textContent.toLowerCase().indexOf(n) >= 0; a.hidden = !ok; if (ok) any = true;
+    });
+    none.hidden = any;
+  });
+})();
+</script>
+{% else %}
+<p class="empty-state">{{ icon('u-book') }} <span>Меток пока нет. Напишите в статье «#метка» или добавьте в шапку <code>tags: [нпс, город]</code>.</span></p>
+{% endif %}
+{% endblock %}

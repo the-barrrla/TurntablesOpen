@@ -201,10 +201,11 @@ def install(a):
                 names.append(chars[r["ref_id"]]["name"] if r["kind"] == "pc" and r["ref_id"] in chars else r["name"])
         if form.get("lair"):
             acts = [x.strip() for x in (form.get("lair_text") or "").splitlines() if x.strip()]
-            for e in enemies:
-                mon = a.bestiary.get(e.get("enemy_ref") or "", db)
+            # враги уже в бою (и выбранные из списка, и пришедшие из бестиария по названию): их действия логова
+            for ref in dict.fromkeys(r["monster"] for r in rows if r["kind"] == "enemy" and r["monster"]):
+                mon = a.bestiary.get(ref, db)
                 if mon:
-                    acts += [x if isinstance(x, str) else (x.get("n", "") + ": " + x.get("l", "")).strip(": ") for x in mon.get("lair") or []]
+                    acts += a.bestiary.lair_actions(mon)
             pos = (db.execute("SELECT MAX(position) FROM combatants WHERE combat_id = ?", (cb_id,)).fetchone()[0] or 0) + 1000
             db.execute("INSERT INTO combatants (combat_id, kind, name, initiative, position, extra) VALUES (?, 'enemy', 'Логово', 20, ?, ?)",
                        (cb_id, pos, json.dumps({"lair": list(dict.fromkeys(acts))[:12], "last": None}, ensure_ascii=False)))

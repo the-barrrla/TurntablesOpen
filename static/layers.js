@@ -13,7 +13,7 @@
      Layers.wait(вид, подпись)  — показать нельзя: окно ждёт и попадает в строку «Ещё N ждут».
    Заставка (hold) короткая — её не обрывают: остальные ждут, пока она доиграет.
 
-   Здесь же — постоянные зоны: тосты одной колонкой (не больше трёх, одинаковые склеиваются «×3», остальные — «и ещё N»),
+   Здесь же — постоянные зоны: тосты одной колонкой поверх всего (не больше трёх, одинаковые склеиваются «×3», остальные — «и ещё N»),
    нижний левый угол для значков (свёрнутый материал) и высота нижней панели телефона (--ly-bottom), над которой
    стоят «Ваш ход!», «Нет связи» и карточка туториала. Стили — static/layers.css. */
 (function () {
@@ -269,10 +269,63 @@
   function watchToasts() {
     doc.querySelectorAll('.toasts').forEach(function (s) {
       if (s._ly) return;
-      s._ly = new MutationObserver(function () { arrange(s); });
+      s._ly = new MutationObserver(function (recs) {
+        arrange(s);
+        if (recs.some(function (r) { return Array.prototype.some.call(r.addedNodes, isToast); })) home(s);
+      });
       s._ly.observe(s, {childList: true});
-      arrange(s);
+      stacks.push(s);
+      arrange(s); home(s);
     });
+  }
+
+  /* ---------- тосты — поверх всего ----------
+     Стопка тостов стоит в верхнем слое браузера (popover): над окнами <dialog>, материалом Мастера, окном броска,
+     поднятыми меню (static/menu-float.js) и всем остальным. Новый тост поднимает стопку ещё раз — над тем, что
+     открылось после неё; полоска отсчёта и анимации при этом не сбрасываются.
+     Пока открыто модальное окно, страница вне его «неживая»: тост был бы виден, но крестик не нажимался бы, а чтец
+     экрана его бы не прочёл. Поэтому на это время стопка переезжает внутрь самого верхнего окна, потом — обратно.
+     Под заставками и вступлением сессии тостов не видно, как и раньше (static/layers.css). */
+  var stacks = [], modals = [], strayMo = null;      // modals — открытые модальные окна в порядке открытия, последнее сверху
+  function isToast(n) { return n.nodeType === 1 && (n.classList.contains('toast') || n.classList.contains('fb-toast')); }
+  function isModal(d) { try { return d.matches(':modal'); } catch (e) { return false; } }
+  function topModal() {
+    modals = modals.filter(function (d) { return d.isConnected && d.open && isModal(d); });
+    return modals[modals.length - 1] || null;
+  }
+  function raise(s) {
+    if (!s.showPopover || !s.isConnected) return;
+    if (!s.hasAttribute('popover')) s.setAttribute('popover', 'manual');
+    var on = s.matches(':popover-open'), a = doc.activeElement;
+    if (on && a && s.contains(a)) return;            // человек стоит на крестике (Tab) — фокус не дёргать
+    try { if (on) s.hidePopover(); s.showPopover(); } catch (e) { /* останется в обычном слое */ }
+  }
+  function home(s) {
+    var want = topModal() || doc.body;
+    if (s.parentNode !== want) {
+      try { if (want.moveBefore && s.isConnected) want.moveBefore(s, null); else want.appendChild(s); }
+      catch (e) { want.appendChild(s); }
+    }
+    raise(s);
+    // окно с тостами внутри убрали со страницы, не закрыв, — стопку вернуть сразу, пока никто не завёл новую
+    var away = stacks.some(function (x) { return x.parentNode !== doc.body; });
+    if (away && !strayMo) {
+      strayMo = new MutationObserver(function () { stacks.forEach(function (x) { if (!x.isConnected) home(x); }); });
+      strayMo.observe(doc.body, {childList: true, subtree: true});
+    } else if (!away && strayMo) { strayMo.disconnect(); strayMo = null; }
+  }
+  function watchModals() {
+    Array.prototype.forEach.call(doc.querySelectorAll('dialog[open]'), function (d) { if (isModal(d)) modals.push(d); });
+    new MutationObserver(function (recs) {
+      var hit = false;
+      recs.forEach(function (r) {
+        var d = r.target;
+        if (d.tagName !== 'DIALOG') return;
+        hit = true;
+        if (d.open && isModal(d)) { modals = modals.filter(function (x) { return x !== d; }); modals.push(d); }
+      });
+      if (hit) stacks.forEach(home);
+    }).observe(doc.documentElement, {attributes: true, attributeFilter: ['open'], subtree: true});
   }
 
   /* ---------- нижняя зона: высота нижней панели телефона и значки в нижнем левом углу ---------- */
@@ -314,6 +367,7 @@
 
   function tick() { sweep(); paint(); watchToasts(); layout(); }
   function start() {
+    watchModals();
     changed(); tick();
     setInterval(function () { if (!doc.hidden) tick(); }, 700);
     window.addEventListener('resize', layout);

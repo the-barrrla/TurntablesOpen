@@ -137,6 +137,8 @@ mark { background: color-mix(in srgb, var(--accent2) 38%, transparent); color: v
 .menu > summary::before { content: none; }
 .menu[open] > summary { border-color: var(--accent); }
 .dropdown { position: absolute; right: 0; top: calc(100% + 6px); background: var(--panel); border: var(--border-w) solid var(--border); border-radius: var(--radius); min-width: 220px; padding: .4em 0; box-shadow: var(--elev-3); z-index: 20; }
+/* окошко, которое static/menu-float.js поднял в верхний слой (карточка его обрезала): без оформления popover по умолчанию */
+:where(.dd-float) { inset: auto; margin: 0; color: inherit; overflow: visible; }
 .dropdown a, .dropdown .linkbtn { display: block; width: 100%; text-align: left; padding: .45em 1em; color: var(--text); }
 @media (hover: hover) { .dropdown a:not(.theme-catalog-link):hover, .dropdown .linkbtn:hover { background: var(--bg2); text-decoration: none; } }
 

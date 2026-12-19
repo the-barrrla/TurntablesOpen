@@ -248,6 +248,16 @@ st = en(g1)[1]
 ok(any(m["k"] == "die" and m.get("neg") and m["die"] == "к6" for m in st["marks"]) and any(c["key"] == "prone" for c in st["conditions"]),
    "групповой спасбросок: провал — −к6 к атакам и порог с состоянием")
 en_reset(g1)
+wave = make("Волна голода", [{"k": "drain", "part": "half"}], dmg="2к6", dt="necrotic", save="con")
+fresh(elara, hp=3)
+cast(wave, [f"en:{g1}", f"en:{g2}"], "damage", 8, dtype="некротический", gs_on="1", gs_ab="con", gs_dc="30")
+gsave_apply()
+ok(hp(elara) == 11, f"групповой спасбросок: вампиризм лечит заклинателя сам — половина 8 + 8 урона (3 → {hp(elara)})")
+ok(log().count("вампиризм, восстанавливает 8 хитов") == 1 and "впишите" not in log(), "лечение одним разом, без «впишите сами»")
+gm.post(f"/campaign/{cid}/undo", data={"csrf_token": gm.t})
+ok(hp(elara) == 3 and en(g1)[0] == en(g1)[2], f"отмена возвращает и хиты заклинателя ({hp(elara)})")
+en_reset(g1, g2)
+fresh(elara)
 
 # ---------------------------------------------------------------- второй вид урона
 flame = make("Пламя неба", [], dmg="4к6", dt="fire", dmg2="4к6", dt2="radiant", level="5", save="dex", half="1")

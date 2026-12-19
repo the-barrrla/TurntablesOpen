@@ -1,0 +1,48 @@
+/* Обновления: страница /updates и окно «Что нового» (templates/_updates.html, static/updates.js).
+   Переключатель версий наверху по центру: стрелки по краям, список версий посередине. Пункты — список с акцентной
+   точкой. Цвета — только переменные темы. */
+.upd-switch { display: flex; align-items: stretch; justify-content: center; gap: var(--sp-3); margin: 0 0 var(--sp-4); }
+.upd-switch .upd-step { flex: none; width: auto; height: auto; aspect-ratio: 1; min-width: 44px; color: var(--accent-text); background: var(--bg2); border: var(--border-w) solid var(--hairline); }
+.upd-switch .upd-step:disabled { opacity: .35; cursor: default; }
+@media (hover: hover) { .upd-switch .upd-step:hover:not(:disabled) { background: var(--hover); border-color: var(--border); } }
+.upd-switch .upd-select, .upd-switch .ps { min-width: 9.5em; }
+.upd-switch .ps-btn, .upd-switch .upd-select { font-family: var(--font-head, var(--font-ui)); font-size: var(--fs-lg); font-weight: 600; text-align: center; justify-content: center; }
+
+.upd-ver + .upd-ver { margin-top: var(--sp-6); padding-top: var(--sp-5); border-top: var(--border-w) solid var(--hairline); }
+.upd.upd-on .upd-ver + .upd-ver { margin-top: 0; padding-top: 0; border-top: 0; }
+.upd.upd-on .upd-ver:not(.upd-cur) { display: none; }
+.upd-head { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: var(--sp-2) var(--sp-3); margin: 0 0 var(--sp-4); }
+.upd-head h3 { margin: 0; font-size: var(--fs-lg); }
+.upd.upd-on .upd-head h3 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.upd-date { color: var(--muted); font-family: var(--font-ui); font-size: var(--fs-sm); }
+
+.upd-items { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-4); }
+.upd-items li { position: relative; padding-left: 1.4em; line-height: var(--lh-body, 1.5); }
+.upd-items li::before { content: ""; position: absolute; left: .3em; top: .62em; width: .45em; height: .45em; border-radius: 50%;
+  background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+/* окно */
+.upd-dialog { width: min(560px, calc(100vw - 20px)); }
+.upd-top { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); margin-bottom: var(--sp-4); }
+.upd-top h2 { margin: 0; display: flex; align-items: center; gap: var(--sp-3); }
+.upd-top h2 .ic { color: var(--accent-text); width: 1.1em; height: 1.1em; }
+.upd-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); margin-top: var(--sp-6); padding-top: var(--sp-5);
+  border-top: var(--border-w) solid var(--hairline); }
+.upd-all { font-family: var(--font-ui); font-size: var(--fs-sm); }
+/* длинный список прокручивается внутри окна, а «Понятно» всегда внизу на виду */
+.upd-dialog .upd-foot { position: sticky; bottom: calc(-1 * var(--sp-5)); z-index: 1; background: var(--panel);
+  margin-bottom: calc(-1 * var(--sp-5)); padding-bottom: var(--sp-5); }
+.upd-dialog[open] .upd-cur { animation: upd-in var(--dur-2, .22s) ease-out; }
+@keyframes upd-in { from { opacity: 0; transform: translateY(4px); } }
+
+/* страница */
+.upd-page { max-width: 44rem; margin: 0 auto; }
+.upd-page .upd { background: var(--panel); border: var(--border-w) solid var(--hairline); border-radius: var(--r-xl); padding: var(--sp-6); }
+.upd-page .upd-cur { animation: upd-in var(--dur-2, .22s) ease-out; }
+
+@media (max-width: 560px) {
+  .upd-page .upd { padding: var(--sp-5) var(--sp-4); }
+  .upd-foot .btn { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) { .upd-cur { animation: none !important; } }
+.fx-reduced .upd-cur { animation: none !important; }

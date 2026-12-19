@@ -7,7 +7,8 @@
 Правила работают через те же крючки окна «Действие», что и справочные заклинания с автоматикой
 (turntables/spell_effects.py): spell_cast → spell_instead (порог и запас хитов — вместо урона) → урон или лечение →
 spell_after (метки, КД, кости, прах, запрет лечения, вампиризм) → spell_finish (лечение заклинателя); групповой
-спасбросок — spell_on_save; начало хода — fire_turn_event («Каждый ход»). Справочные заклинания этот модуль не
+спасбросок — spell_on_save по каждой цели и spell_saves_done после всех (вампиризм: лечение заклинателя одним разом);
+начало хода — fire_turn_event («Каждый ход»). Справочные заклинания этот модуль не
 трогает: их крючки зовутся как раньше.
 
 Метки своих заклинаний — k="spell", sp="own-<n>:<что>": :res и :imm — защита (dt), :ci — иммунитет к состояниям,
@@ -483,11 +484,33 @@ def install(a):
         if th and fits(th, key) and not ok:
             threshold(c, th, key, st, ctx, pub, notes)
         apply(c, key, st, ctx, pub, "damage" if amount else "none", amount, bool(ok), notes)
-        hp = c["drain_full"] + c["drain_half"] // 2
-        if hp:
-            notes.append(f"{c['a_pub']}: «{c['name']}» — вампиризм: впишите себе лечение, {hp_word(hp)}.")
+        if c["drain_full"] or c["drain_half"]:                  # вампиризм копится по целям, лечение — в spell_saves_done
+            d = gs.setdefault("_drain", {"full": 0, "half": 0})
+            d["full"] += c["drain_full"]
+            d["half"] += c["drain_half"]
 
-    a.spell_on_save = spell_on_save
+    prev_done = getattr(a, "spell_saves_done", None)
+
+    def spell_saves_done(gs, cid, snap, pub, gm):
+        """После «Применить»: вампиризм — заклинатель лечится один раз на сумму со всех целей, как в окне «Действие»."""
+        if prev_done:
+            prev_done(gs, cid, snap, pub, gm)
+        d = gs.pop("_drain", None)
+        hp = (d["full"] + d["half"] // 2) if d else 0
+        if not hp:
+            return
+        name = D.SPELLS_BY_ID[gs["sp"]]["name"]
+        subj = a.subject_by_key(gs.get("actor") or "", cid, snap)       # свежее состояние: заклинатель мог быть и целью
+        if not subj:
+            gm.append(f"{gs.get('actor_name') or 'Заклинатель'}: «{name}» — вампиризм: впишите лечение, {hp_word(hp)}.")
+            return
+        st, ctx, save, is_gm, a_pub = subj[:5]
+        notes = gm if is_gm else pub
+        notes.append(f"{a_pub}: «{name}» — вампиризм, восстанавливает {hp_word(hp)}.")
+        T.apply(st, ctx, a._OpForm(op="heal", n=hp), notes)
+        save()
+
+    a.spell_on_save, a.spell_saves_done = spell_on_save, spell_saves_done
 
     # ------------------------------------------------------------------ начало хода: «Каждый ход»
     prev_fire = a.fire_turn_event

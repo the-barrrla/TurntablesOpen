@@ -5,7 +5,7 @@
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <input type="hidden" name="base" value="{{ v.base }}">
   <h1>{{ '✎ ' ~ row.name if row else '+ Свой враг' }}</h1>
-  {% if v.base and not row %}<p class="muted small">Копия существа из SRD: поменяйте что нужно, оригинал останется в бестиарии.</p>{% endif %}
+  {% if v.base and not row %}<p class="muted small">Копия готового существа: поменяйте что нужно, оригинал останется в бестиарии.</p>{% endif %}
   <label>Название <input name="name" value="{{ v.name }}" maxlength="80" required autofocus></label>
   <div class="row">
     <label>Размер <select name="size">{% for s in sizes %}<option {{ 'selected' if s == v.size }}>{{ s }}</option>{% endfor %}</select></label>
@@ -47,7 +47,8 @@
   <label>Реакции <textarea name="reactions" rows="2">{{ v.reactions }}</textarea></label>
   <label>Легендарные действия <textarea name="legendary" rows="2">{{ v.legendary }}</textarea></label>
   <label>Действия логова <textarea name="lair" rows="2" placeholder="Обвал: камни падают с потолка… (по одному в строке)">{{ v.lair }}</textarea></label>
-  <label>Заметки Мастера <textarea name="notes" rows="3" maxlength="3000">{{ v.notes }}</textarea></label>
+  <label>Заметки Мастера <textarea name="notes" rows="{{ 10 if v.notes|length > 400 else 3 }}">{{ v.notes }}</textarea></label>
+  <p class="muted small">«## Название» на отдельной строке — раздел, «- » в начале строки — пункт списка, **текст** — жирный.</p>
   <div class="charwin-actions">
     <button class="btn">Сохранить</button>
     <a class="btn btn-ghost" href="{{ url_for('bestiary_view', ref='my:' ~ row.id) if row else url_for('bestiary_list') }}">Отмена</a>

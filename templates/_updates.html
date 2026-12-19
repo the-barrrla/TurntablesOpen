@@ -1,0 +1,38 @@
+{# Обновления: что нового в каждой версии (turntables/updates.py, список — turntables/updates.json). Один вид — и на странице
+   /updates, и в окне «Что нового» после обновления. Переключатель наверху: стрелки и список версий, по умолчанию самая
+   новая. Без скриптов видны все версии подряд. Стили — static/updates.css, переключение — static/updates.js. #}
+{% macro updates_view(list, pick, current) %}
+<div class="upd" data-updates>
+  <div class="upd-switch" role="group" aria-label="Версия">
+    <button type="button" class="icon-btn upd-step" data-upd-step="1" aria-label="Версия раньше"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <select class="upd-select" data-upd-select aria-label="Версия" data-ps-fluid>
+      {% for r in list %}<option value="{{ r.version }}"{% if r.version == pick %} selected{% endif %}>Версия {{ r.version }}</option>{% endfor %}
+    </select>
+    <button type="button" class="icon-btn upd-step" data-upd-step="-1" aria-label="Версия новее"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  </div>
+  {% for r in list %}
+  <section class="upd-ver" data-upd-ver="{{ r.version }}" aria-labelledby="upd-h-{{ r.version }}">
+    <header class="upd-head">
+      <h3 id="upd-h-{{ r.version }}">Версия {{ r.version }}</h3>
+      {% if r.date %}<span class="upd-date">{{ r.date }}</span>{% endif %}
+      {% if r.n == current %}<span class="badge">у вас</span>{% endif %}
+    </header>
+    <ul class="upd-items">{% for it in r['items'] %}<li>{{ it }}</li>{% endfor %}</ul>
+  </section>
+  {% endfor %}
+</div>
+{% endmacro %}
+
+{% macro updates_dialog(list, current) %}
+<dialog class="modal upd-dialog" id="updates-dialog" aria-labelledby="updates-dialog-t" data-upd-version="{{ current }}">
+  <div class="upd-top">
+    <h2 id="updates-dialog-t">{{ icon('u-celebrate') }} Что нового</h2>
+    <button type="button" class="icon-btn upd-x" data-close-dialog aria-label="Закрыть">{{ icon('u-close') }}</button>
+  </div>
+  {{ updates_view(list, list[0].version if list else '', current) }}
+  <div class="upd-foot">
+    <a href="{{ url_for('updates_page') }}" class="upd-all">Все обновления</a>
+    <button type="button" class="btn" data-close-dialog>Понятно</button>
+  </div>
+</dialog>
+{% endmacro %}
