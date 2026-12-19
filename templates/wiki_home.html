@@ -8,7 +8,8 @@
       <p class="muted">Места, фракции, НПС, артефакты, боги и события ({{ total }} {{ total|plural('статья', 'статьи', 'статей') }})</p>
     </div>
     <div class="wk-acts">
-      {% if is_admin %}<a class="btn" href="{{ url_for('edit') }}">+ Новая статья</a>{% endif %}
+      {% if is_admin %}<a class="btn" href="{{ url_for('edit') }}">+ Новая статья</a>
+      <a class="btn btn-ghost" href="{{ url_for('board_new') }}" title="Холст, как в Obsidian: карточки, рамки и стрелки">+ Доска</a>{% endif %}
       <details class="menu wk-more">
         <summary class="btn btn-ghost">Ещё<span class="camp-chev" aria-hidden="true"></span></summary>
         <div class="dropdown">
@@ -54,7 +55,7 @@
     {% if recent %}
     <ul class="wk-rc">
       {% for r in recent %}{% set tone = wiki_tone(r.category) %}
-      <li style="--tone: {{ tone[1] }}"><a href="{{ r.title|articleurl }}"><i class="wk-dot" aria-hidden="true"></i><span><b>{{ r.title }}</b>{% if r.is_secret %} <span class="badge secret">секрет</span>{% endif %}<small>{{ r.category or 'без раздела' }}</small></span></a>
+      <li style="--tone: {{ tone[1] }}"><a href="{{ r.title|articleurl }}"><i class="wk-dot" aria-hidden="true"></i><span><b>{{ r.title }}</b>{% if r.kind == 'board' %} <span class="badge bd-badge">доска</span>{% endif %}{% if r.is_secret %} <span class="badge secret">секрет</span>{% endif %}<small>{{ r.category or 'без раздела' }}</small></span></a>
         <span class="wk-when"><time data-tip="{{ r.updated_at|full_dt }}">{{ r.updated_at|human_dt }}</time>{% if r.editor %}<i class="wk-ed" data-tip="Правил: {{ r.editor }}">{{ r.editor[:1]|upper }}</i>{% endif %}</span></li>
       {% endfor %}
     </ul>

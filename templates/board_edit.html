@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{# Редактор доски (холста Obsidian). Сервер: turntables/boards.py (board_save, board_render), логика — static/board.js. #}
+{% from "_board.html" import board_view %}
+{% block title %}Правка доски: {{ art.title }}{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('board.css') }}">{% endblock %}
+{% block content %}
+<p class="crumbs muted small"><a href="{{ url_for('wiki_home') }}">Вики</a> / <a href="{{ urls.view }}" data-bde-view>{{ art.title }}</a></p>
+<form class="bde-head" data-bde-form>
+  <label class="grow">Название доски <input name="title" required maxlength="120" value="{{ art.title }}"></label>
+  <label>Раздел <input name="category" list="bde-cats" value="{{ art.category }}" placeholder="напр. Фракции и NPC"></label>
+  <datalist id="bde-cats">{% for c in categories %}<option value="{{ c }}">{% endfor %}</datalist>
+  <label class="switch sw-line"><input type="checkbox" name="is_secret" value="1" {{ 'checked' if art.is_secret }}><span class="slider"></span> Скрыта от игроков</label>
+  <div class="bde-acts">
+    <span class="bde-status muted small" role="status" data-bde-status>Всё сохранено</span>
+    <button class="btn" type="submit" data-bde-save>Сохранить</button>
+    <a class="btn btn-ghost" href="{{ urls.view }}" data-bde-view>Готово</a>
+  </div>
+</form>
+<div class="bde-tools" role="toolbar" aria-label="Карточки и стрелки">
+  <span class="bde-group">
+    <button type="button" class="btn btn-small btn-ghost" data-add="text" title="Карточка с текстом (или двойной щелчок по пустому месту)">{{ icon('u-plus') }} Текст</button>
+    <button type="button" class="btn btn-small btn-ghost" data-add="file" title="Карточка со статьёй вики">{{ icon('u-book') }} Статья</button>
+    <button type="button" class="btn btn-small btn-ghost" data-add="link" title="Карточка со ссылкой на сайт">{{ icon('u-pin') }} Ссылка</button>
+    <button type="button" class="btn btn-small btn-ghost" data-add="group" title="Рамка: объединить карточки. Карточки внутри двигаются вместе с ней">{{ icon('u-grid') }} Рамка</button>
+  </span>
+  <span class="bde-group bde-colors" role="group" aria-label="Цвет выбранного">
+    {% for c, name in [('', 'Без цвета'), ('1', 'Красный'), ('2', 'Оранжевый'), ('3', 'Жёлтый'), ('4', 'Зелёный'), ('5', 'Голубой'), ('6', 'Фиолетовый')] %}
+    <button type="button" class="bde-color c{{ c or 0 }}" data-color="{{ c }}" aria-label="{{ name }}" title="{{ name }}" aria-pressed="false"></button>{% endfor %}
+  </span>
+  <span class="bde-group">
+    <button type="button" class="btn btn-small btn-ghost" data-act="edit" title="Править текст выбранного (Enter или двойной щелчок)">{{ icon('u-edit') }} Править</button>
+    <button type="button" class="btn btn-small btn-ghost" data-act="ends" title="Стрелка: в одну сторону, в обе или просто линия" hidden>→ Стрелка</button>
+    <button type="button" class="btn btn-small btn-ghost" data-act="delete" title="Удалить выбранное (Delete)">{{ icon('u-trash') }} Удалить</button>
+  </span>
+  <span class="bde-group">
+    <button type="button" class="icon-btn" data-act="undo" aria-label="Отменить" title="Отменить (Ctrl+Z)">{{ icon('u-undo') }}</button>
+    <button type="button" class="icon-btn bde-redo" data-act="redo" aria-label="Вернуть" title="Вернуть (Ctrl+Y)">{{ icon('u-undo') }}</button>
+  </span>
+</div>
+{{ board_view(board, 'edit', 'Доска «' ~ art.title ~ '»: редактор') }}
+<p class="muted small bde-help">Двойной щелчок по пустому месту — новая карточка, по карточке — править её. Карточку можно перетащить; уголок справа внизу меняет размер, кружок на краю тянет стрелку к другой карточке. Ctrl+Z — отменить, Ctrl+S — сохранить, Delete — удалить выбранное.</p>
+<datalist id="bde-titles">{% for t in titles %}<option value="{{ t.t }}">{{ 'доска' if t.b }}</option>{% endfor %}</datalist>
+<script type="application/json" data-bde-cfg>{{ {'urls': urls, 'titles': titles, 'base': art.updated_at, 'csrf': csrf_token()}|tojson }}</script>
+<script src="{{ asset('panzoom.js') }}" defer></script>
+<script src="{{ asset('board.js') }}" defer></script>
+{% endblock %}

@@ -1,0 +1,10 @@
+{# Доска (холст Obsidian): показ, редактор и телевизор. Рисует static/board.js (вместе с кнопками и видом «Списком»),
+   данные — turntables/boards.py (payload: узлы формата JSON Canvas и v — что показать в карточке). #}
+{% macro board_view(board, mode='view', label='Доска') %}
+<div class="bd mode-{{ mode }}" data-board data-mode="{{ mode }}">
+  <script type="application/json" data-board-json>{{ board|tojson }}</script>
+  <div class="bd-stage" tabindex="0" role="region" aria-label="{{ label }}">
+    <div class="bd-world"></div>
+  </div>
+</div>
+{% endmacro %}

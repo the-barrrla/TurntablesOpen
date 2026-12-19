@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{# Новая доска: пустая или из файла .canvas (turntables/boards.py, board_new). #}
+{% block title %}Новая доска{% endblock %}
+{% block content %}
+<p class="crumbs muted small"><a href="{{ url_for('wiki_home') }}">← Вики</a></p>
+<h1>{{ icon('u-map') }} Новая доска</h1>
+<p class="muted">Доска — как холст в Obsidian: карточки с текстом и статьями, картинки, рамки и стрелки между ними. Подойдёт для схемы связей НПС, расклада фракций или плана приключения.</p>
+<form method="post" enctype="multipart/form-data" class="card bdn-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="row">
+    <label class="grow">Название <input name="title" maxlength="120" value="{{ form.title }}" autofocus></label>
+    <label>Раздел <input name="category" list="bdn-cats" value="{{ form.category }}" placeholder="напр. Фракции и NPC"></label>
+    <datalist id="bdn-cats">{% for c in categories %}<option value="{{ c }}">{% endfor %}</datalist>
+  </div>
+  <label class="switch sw-line"><input type="checkbox" name="is_secret" value="1" {{ 'checked' if form.is_secret }}><span class="slider"></span> Пока скрыта от игроков</label>
+  <label>Доска из Obsidian, если есть <span class="muted small">— файл .canvas. Карточки и стрелки перенесутся, а статьи и картинки найдутся, если они уже есть в вики. Без названия доска возьмёт имя файла.</span>
+    <input type="file" name="canvas" accept=".canvas,application/json"></label>
+  <p class="muted small">Хранилище целиком, с досками, заметками и картинками, удобнее загрузить через <a href="{{ url_for('publish') }}">«Импорт и публикация»</a>.</p>
+  <div class="row">
+    <button class="btn">Создать доску</button>
+    <a class="btn btn-ghost" href="{{ url_for('wiki_home') }}">Отмена</a>
+  </div>
+</form>
+{% endblock %}

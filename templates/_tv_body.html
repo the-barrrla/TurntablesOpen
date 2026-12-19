@@ -208,7 +208,8 @@
   {% if art %}
   {% if art.category %}<p class="tv-kicker">{{ art.category }}</p>{% endif %}
   <h1>{{ art.title }}</h1>
-  <article class="wiki">{{ art.html }}</article>
+  {% if art.board %}{% from "_board.html" import board_view %}{{ board_view(art.board, 'tv', 'Доска «' ~ art.title ~ '»') }}
+  {% else %}<article class="wiki">{{ art.html }}</article>{% endif %}
   {% else %}<p class="tv-muted">Статья не найдена.</p>{% endif %}
 </div>
 

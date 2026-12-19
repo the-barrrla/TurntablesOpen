@@ -1,8 +1,10 @@
 {% extends "base.html" %}
+{% from "_board.html" import board_view %}
 {% block title %}Версия: {{ rev.title }}{% endblock %}
+{% block head_extra %}{% if board %}<link rel="stylesheet" href="{{ asset('board.css') }}">{% endif %}{% endblock %}
 {% block content %}
 <div class="flash flash-info">
-  Версия статьи <a href="{{ rev.current_title|articleurl }}">{{ rev.current_title }}</a> от {{ when(rev.edited_at) }}.
+  Версия {{ 'доски' if board else 'статьи' }} <a href="{{ rev.current_title|articleurl }}">{{ rev.current_title }}</a> от {{ when(rev.edited_at) }}.
   <a href="{{ url_for('history', title=rev.current_title) }}">← к истории</a>
   {% if is_admin %}<form method="post" class="inline" data-sure="Восстановить статью из этой версии?">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -10,5 +12,8 @@
   </form>{% endif %}
 </div>
 <h1>{{ rev.title }}</h1>
-<article class="wiki">{{ html }}</article>
+{% if board %}{{ board_view(board, 'view', 'Версия доски') }}
+<script src="{{ asset('panzoom.js') }}" defer></script>
+<script src="{{ asset('board.js') }}" defer></script>
+{% else %}<article class="wiki">{{ html }}</article>{% endif %}
 {% endblock %}

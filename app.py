@@ -932,6 +932,7 @@ def init_db():
     db.executescript(random_tables.SCHEMA)       # таблицы случайностей: свои таблицы и результаты
     db.executescript(party_vote.SCHEMA)          # голосование отряда: вопрос, варианты, голоса
     sketchpad.upgrade(db, DATA_DIR)              # листок для рисования: таблицы и уборка файлов без строк
+    boards.upgrade(db)                           # доски вики (холсты Obsidian): kind у статей
     vtt.upgrade(db)          # поле: новые колонки карт, боя и телевизора
     combat_plus.upgrade(db)  # бой по разделу 23: extra у участников и боя
     rulings_mod.upgrade(db)  # «Не по правилам»: режим очереди в настройках кампании
@@ -1714,8 +1715,8 @@ def plain_links(content):
 
 
 def extract_link_keys(content):
-    return {key_of(m.group(1).split("#")[0]) for m in WIKILINK_RE.finditer(content)      # [[Статья#Раздел]] — ссылка на статью
-            if m.group(1).split("#")[0].strip()}
+    return {key_of(re.sub(r"(?i)\.canvas$", "", m.group(1).split("#")[0].strip()))      # [[Статья#Раздел]] — ссылка на статью,
+            for m in WIKILINK_RE.finditer(content) if m.group(1).split("#")[0].strip()}  # [[Карта.canvas]] — на доску
 
 
 def visible_articles_by_key():
@@ -1795,6 +1796,8 @@ def render_content(content):
     def repl(m):
         page, _, section = m.group(1).partition("#")
         target = " ".join(page.split())
+        if target.lower().endswith(".canvas"):                       # [[Карта.canvas]] — доска (turntables/boards.py)
+            target = boards.board_title(target[:-7], known)
         section = " ".join(section.split("#")[-1].split())          # [[Статья#Раздел#Подраздел]] — последний
         anchor = "#" + slugify_unicode(section, "-") if section and not section.startswith("^") else ""   # #^блок — без якоря
         if not target:                                               # [[#Раздел]] — раздел этой же статьи
@@ -2015,7 +2018,7 @@ def category_tree():
 def wiki_home():
     db = get_db()
     recent = db.execute(
-        "SELECT a.title, a.category, a.updated_at, a.is_secret, u.username AS editor"
+        "SELECT a.title, a.category, a.updated_at, a.is_secret, a.kind, u.username AS editor"
         " FROM articles a LEFT JOIN users u ON u.id = a.updated_by WHERE 1=1"
         + visible_filter() + " ORDER BY a.updated_at DESC LIMIT 15").fetchall()
     total = db.execute("SELECT COUNT(*) FROM articles a WHERE 1=1"
@@ -2023,14 +2026,15 @@ def wiki_home():
     home = get_article("Главная")
     return render_template("wiki_home.html", recent=recent, total=total,
                            categories=category_tree(),
-                           home_html=render_content(home["content"]) if home else None)
+                           home_html=render_content(home["content"]) if home and home["kind"] != boards.KIND else None)
 
 
 @app.route("/articles")
 @login_required
 def article_list():
     category = request.args.get("category")
-    sql = ("SELECT a.title, a.category, a.updated_at, a.is_secret, substr(a.content, 1, 600) AS head FROM articles a"
+    sql = ("SELECT a.title, a.category, a.updated_at, a.is_secret, a.kind,"
+           " CASE WHEN a.kind = 'board' THEN a.content ELSE substr(a.content, 1, 600) END AS head FROM articles a"
            " WHERE 1=1" + visible_filter())
     params = []
     if category is not None:
@@ -2042,7 +2046,8 @@ def article_list():
     groups = {}
     for r in rows:
         letter = r["title"][:1].upper() or "#"
-        groups.setdefault(letter, []).append(dict(r, excerpt=plain_excerpt(r["head"])))
+        groups.setdefault(letter, []).append(dict(r, excerpt=boards.summary(boards.loads(r["head"])) if r["kind"] == boards.KIND
+                                                  else plain_excerpt(r["head"])))
     return render_template("list.html", groups=groups, category=category,
                            categories=all_categories(), count=len(rows))
 
@@ -2055,6 +2060,8 @@ def article(title):
         return render_template("missing.html", title=title), 404
     if art["title"] != title:
         return redirect(url_for("article", title=art["title"]))
+    if art["kind"] == boards.KIND:
+        return boards.page(art)                     # доска: turntables/boards.py
     g.as_player = is_admin() and request.args.get("as") == "player"
     backlinks = get_db().execute(
         "SELECT a.title, a.is_secret FROM links l JOIN articles a ON a.id = l.from_id"
@@ -2094,14 +2101,15 @@ def rename_links(db, old_title, new_title):
         return f"[[{new_title}|{label}]]"
 
     for r in rows:
-        content = WIKILINK_RE.sub(repl, r["content"])
+        board = r["kind"] == boards.KIND
+        content = boards.rename_in(r["content"], old_title, new_title, repl) if board else WIKILINK_RE.sub(repl, r["content"])
         if content == r["content"]:
             continue
         db.execute("UPDATE articles SET content = ?, updated_at = ?, updated_by = ?"
                    " WHERE id = ?", (content, now(), current_user()["id"], r["id"]))
         add_revision(db, r["id"], r["title"], r["category"], content, r["is_secret"],
                      f"Автообновление ссылок: «{old_title}» → «{new_title}»")
-        save_links(db, r["id"], content)
+        save_links(db, r["id"], boards.link_text(boards.loads(content)) if board else content)
 
 
 @app.route("/edit/", defaults={"title": ""}, methods=["GET", "POST"])
@@ -2113,6 +2121,8 @@ def edit(title):
     if title and art is None and db.execute(
             "SELECT 1 FROM articles WHERE title_key = ?", (key_of(title),)).fetchone():
         abort(403)  # секретная статья, а пользователь не мастер
+    if art is not None and art["kind"] == boards.KIND:
+        return redirect(url_for("board_edit", title=art["title"]))
     form = {
         "title": art["title"] if art else title,
         "category": art["category"] if art else request.args.get("category", ""),
@@ -2211,7 +2221,7 @@ def history(title):
 def revision(rev_id):
     db = get_db()
     rev = db.execute(
-        "SELECT r.*, u.username, a.title AS current_title, a.is_secret AS art_secret"
+        "SELECT r.*, u.username, a.title AS current_title, a.is_secret AS art_secret, a.kind AS art_kind"
         " FROM revisions r JOIN articles a ON a.id = r.article_id"
         " LEFT JOIN users u ON u.id = r.edited_by WHERE r.id = ?", (rev_id,)).fetchone()
     if rev is None or (rev["art_secret"] and not is_admin()):
@@ -2220,7 +2230,7 @@ def revision(rev_id):
         if not is_admin():
             abort(403)
         art = get_article(rev["current_title"])
-        save_links(db, art["id"], rev["content"])
+        save_links(db, art["id"], boards.link_text(boards.loads(rev["content"])) if art["kind"] == boards.KIND else rev["content"])
         db.execute("UPDATE articles SET content = ?, category = ?, updated_by = ?,"
                    " updated_at = ? WHERE id = ?",
                    (rev["content"], rev["category"], current_user()["id"], now(), art["id"]))
@@ -2229,6 +2239,8 @@ def revision(rev_id):
         db.commit()
         flash("Статья восстановлена из выбранной версии.", "ok")
         return redirect(url_for("article", title=art["title"]))
+    if rev["art_kind"] == boards.KIND:
+        return boards.revision_page(rev)
     return render_template("revision.html", rev=rev, html=render_content(rev["content"]))
 
 
@@ -2243,11 +2255,12 @@ def search():
             return redirect(url_for("article", title=exact["title"]))
         needle = q.casefold()
         rows = get_db().execute(
-            "SELECT a.title, a.category, a.content, a.is_secret FROM articles a WHERE 1=1"
+            "SELECT a.title, a.category, a.content, a.is_secret, a.kind FROM articles a WHERE 1=1"
             + visible_filter()).fetchall()
         for r in rows:
             in_title = needle in r["title"].casefold()
-            content = plain_links(r["content"] if is_admin() else player_text(r["content"]))
+            content = (boards.plain_text(boards.loads(r["content"]), is_admin()) if r["kind"] == boards.KIND
+                       else plain_links(r["content"] if is_admin() else player_text(r["content"])))
             pos = content.casefold().find(needle)
             if not in_title and pos < 0:
                 continue
@@ -2391,7 +2404,7 @@ def import_vault(files, overwrite=True, skip=OBSIDIAN_SKIP):
     if len(tops) == 1 and all("/" in p for p, _ in files):
         top = tops.pop()
         files = [(p[len(top) + 1:], b) for p, b in files]
-    report = {"created": [], "updated": [], "same": 0, "skipped": [], "images": 0, "errors": []}
+    report = {"created": [], "updated": [], "same": 0, "skipped": [], "images": 0, "boards": 0, "errors": []}
     images = {}
     for p, b in files:
         name = p.split("/")[-1]
@@ -2450,6 +2463,7 @@ def import_vault(files, overwrite=True, skip=OBSIDIAN_SKIP):
             report["updated"].append(row["title"])
         else:
             report["skipped"].append(row["title"])
+    boards.import_canvas(files, images, report, overwrite)      # доски .canvas — после заметок (turntables/boards.py)
     return report
 
 
@@ -2471,7 +2485,7 @@ def publish():
                 try:
                     with zipfile.ZipFile(up.stream) as z:
                         for info in z.infolist():
-                            if not info.is_dir() and (info.filename.lower().endswith(".md")
+                            if not info.is_dir() and (info.filename.lower().endswith((".md", ".canvas"))
                                                       or info.filename.rsplit(".", 1)[-1].lower() in ALLOWED_IMAGE_EXT):
                                 files.append((info.filename, z.read(info)))
                 except zipfile.BadZipFile:
@@ -2488,6 +2502,7 @@ def publish():
             db.commit()
             msg = (f"Импорт готов: новых статей {len(rep['created'])} (скрыты от игроков), обновлено {len(rep['updated'])}, "
                    f"без изменений {rep['same']}, картинок {rep['images']}"
+                   + (f", досок {rep['boards']}" if rep["boards"] else "")
                    + (f", пропущено (уже есть) {len(rep['skipped'])}" if rep["skipped"] else "")
                    + (". Ошибки: " + "; ".join(rep["errors"][:5]) if rep["errors"] else "") + ".")
             flash(msg, "ok" if not rep["errors"] else "error")
@@ -2519,7 +2534,7 @@ def publish():
             flash(f"Удалено статей: {len(ids)}.", "ok")
         return redirect(request.form.get("back") or url_for("publish"))
     status = request.args.get("status", "hidden")
-    sql = "SELECT id, title, category, is_secret, updated_at, source, content FROM articles WHERE 1=1"
+    sql = "SELECT id, title, category, is_secret, updated_at, source, content, kind FROM articles WHERE 1=1"
     args = []
     if status == "hidden":
         sql += " AND is_secret = 1"
@@ -2535,7 +2550,8 @@ def publish():
     rows = db.execute(sql + " ORDER BY category COLLATE NOCASE, title COLLATE NOCASE", args).fetchall()
     if qtext:
         rows = [r for r in rows if qtext.casefold() in (r["title"] + " " + r["content"]).casefold()]
-    items = [dict(r, secret_blocks=has_secret_blocks(r["content"])) for r in rows]
+    items = [dict(r, board=r["kind"] == boards.KIND, secret_blocks=boards.has_secrets(boards.loads(r["content"]))
+                  if r["kind"] == boards.KIND else has_secret_blocks(r["content"])) for r in rows]
     counts = {k: db.execute(f"SELECT COUNT(*) FROM articles WHERE {w}").fetchone()[0]
               for k, w in (("hidden", "is_secret = 1"), ("published", "is_secret = 0"), ("all", "1=1"))}
     cats = sorted({r["category"] for r in all_categories()} | set(DEFAULT_CATEGORIES))
@@ -10285,11 +10301,13 @@ HELP = {
                    "сильные и слабые стороны, полное погружение в отыгрыш, личность и портрет. Возможно, понадобится отдельный разговор с вами.\n"
                    "Героя согласуете вы."},
     "wiki": {"pl": "Статьи о мире по разделам. Серые ссылки ведут на статьи, которые ещё не написаны или скрыты. "
-                   "Искать можно через поиск в верхней строке.",
+                   "Искать можно через поиск в верхней строке.\n"
+                   "Доски — схемы из карточек и стрелок: их двигают и приближают, а можно читать «Списком».",
              "gm": "Скрытые статьи видны только вам.\n"
                    "Внутри статьи только вам видны куски в %%…%% и блоки > [!secret].\n"
-                   "Статьи из Obsidian загружаются через «Импорт и публикация»."},
-    "publish": {"gm": "Загрузите папку или zip хранилища Obsidian: все статьи придут скрытыми.\n"
+                   "Статьи из Obsidian загружаются через «Импорт и публикация», доски (.canvas) — вместе с ними.\n"
+                   "Новую доску делает кнопка «+ Доска». Тайное в её карточках игроки тоже не видят."},
+    "publish": {"gm": "Загрузите папку или zip хранилища Obsidian: все статьи и доски придут скрытыми.\n"
                       "Отметьте нужные и нажмите «Опубликовать».\n"
                       "Кнопка с глазом у статьи показывает, как её видят игроки: так можно проверить, что тайное скрыто."},
     "notes": {"pl": "Ваши заметки ко всему на сайте. Их пишут в блоке «Мои заметки» на страницах НПС, статей, сессий, героев и других. "
@@ -12018,7 +12036,10 @@ def tv_context(scr):
         ctx["ref"] = ref_tv_card(scr["arg"])
     elif scr["page"] == "wiki":
         art = get_article(scr["arg"]) if scr["arg"] else None
-        ctx["art"] = {"title": art["title"], "category": art["category"], "html": tv_article_html(art["content"])} if art else None
+        if art and art["kind"] == boards.KIND:          # доска — глазами игроков, во весь экран (static/board.js)
+            ctx["art"] = {"title": art["title"], "category": art["category"], "html": "", "board": boards.tv_payload(art)}
+        else:
+            ctx["art"] = {"title": art["title"], "category": art["category"], "html": tv_article_html(art["content"])} if art else None
     elif scr["page"] == "map":
         m = db.execute("SELECT * FROM campaign_maps WHERE id = ?", (int(scr["arg"]) if scr["arg"].isdigit() else -1,)).fetchone()
         if m is not None and m["kind"] == "field":
@@ -12899,6 +12920,8 @@ learn.install(sys.modules[__name__])         # обучение: главы по
 spell_effects.install(sys.modules[__name__])  # заклинания, которые сайт применяет сам: после боя, облика и часов мира
 from turntables import own_spells
 own_spells.install(sys.modules[__name__])     # свои заклинания Мастера (/spells/my): в общем списке заклинаний
+from turntables import boards
+boards.install(sys.modules[__name__])         # доски вики — холсты Obsidian: показ в /wiki/<название>, /board/new, /board/edit/…
 init_db()
 
 if __name__ == "__main__":
