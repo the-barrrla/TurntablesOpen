@@ -461,7 +461,7 @@ document.addEventListener('keydown', function (e) { if (e.key === 'Escape') docu
 <script src="{{ asset('tutorial.js') }}" defer></script>
 {% endif %}
 {% if current_user %}{# обновления: окно «Что нового» после обновления сайта, переключатель версий — turntables/updates.py #}
-{% from "_updates.html" import updates_dialog with context %}{% if updates_popup %}{{ updates_dialog(updates_list, updates_current) }}{% endif %}
+{% from "_updates.html" import updates_dialog with context %}{% if updates_popup and request.endpoint != 'updates_page' %}{{ updates_dialog(updates_list, updates_current) }}{% endif %}
 <script src="{{ asset('updates.js') }}" defer></script>{% endif %}
 </body>
 </html>

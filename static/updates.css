@@ -44,5 +44,6 @@
   .upd-page .upd { padding: var(--sp-5) var(--sp-4); }
   .upd-foot .btn { min-height: 44px; }
 }
-@media (prefers-reduced-motion: reduce) { .upd-cur { animation: none !important; } }
-.fx-reduced .upd-cur { animation: none !important; }
+/* без анимации: те же селекторы, что у анимации, — стоят ниже и перебивают её без !important */
+@media (prefers-reduced-motion: reduce) { .upd-dialog[open] .upd-cur, .upd-page .upd-cur { animation: none; } }
+.fx-reduced .upd-dialog[open] .upd-cur, .fx-reduced .upd-page .upd-cur { animation: none; }
