@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="{{ asset('reference.css') }}">
   <link rel="stylesheet" href="{{ asset('vtt.css') }}">
   <link rel="stylesheet" href="{{ asset('board.css') }}">
+  <link rel="stylesheet" href="{{ asset('sheet.css') }}">
   <link rel="stylesheet" href="{{ asset('fx-damage.css') }}">
   <link rel="stylesheet" href="{{ asset('fx-melee.css') }}">
   <link rel="stylesheet" href="{{ asset('fx-ranged.css') }}">
@@ -115,6 +116,7 @@ window.TV = {state: {{ url_for('tv_state')|tojson }}, frame: {{ url_for('tv_fram
 <script src="{{ asset('vote.js') }}" defer></script>
 <script src="{{ asset('panzoom.js') }}" defer></script>
 <script src="{{ asset('board.js') }}" defer></script>
+<script src="{{ asset('sheet.js') }}" defer></script>
 <script src="{{ asset('vtt-geom.js') }}" defer></script>
 <script src="{{ asset('vtt-play.js') }}" defer></script>
 <script src="{{ asset('vtt-fog.js') }}" defer></script>

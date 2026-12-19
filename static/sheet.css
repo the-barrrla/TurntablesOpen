@@ -1,0 +1,139 @@
+/* Таблицы вики (turntables/sheets.py): страница таблицы, кусок таблицы в статье, телевизор, редактор (static/sheet-edit.js).
+   Подключён на всех страницах (base.html, tv.html): вставка ![[Таблица|A1:C5]] бывает в любой статье.
+   Цвета ячеек из файла смешаны с цветами темы на сервере (sheets.css_of), здесь — только переменные темы. */
+
+/* ---------- лист ---------- */
+.xs-wrap { position: relative; width: fit-content; max-width: 100%; max-height: min(78vh, 52rem); overflow: auto; margin: .6rem 0 1rem;
+  border: 1px solid var(--border); border-radius: var(--r-md); background: var(--panel); }
+.xs-wrap:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.xs-wrap > table.xs { display: table; width: auto; max-width: none; margin: 0; overflow: visible; border-collapse: separate; border-spacing: 0;
+  font-family: var(--font-ui); font-size: var(--fs-sm); line-height: var(--lh-snug); font-variant-numeric: tabular-nums; }
+.xs-wrap > table.xs td { padding: .32em .6em; border: 0; border-right: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 65%, transparent); vertical-align: bottom; white-space: pre-wrap;
+  overflow-wrap: break-word; min-width: 2.5em; background-clip: padding-box; }
+.xs-wrap > table.xs.xs-fixed { table-layout: fixed; }
+.xs-wrap > table.xs.xs-fixed td { min-width: 0; overflow-wrap: anywhere; }
+.xs-wrap > table.xs:not(.xs-fixed) td { min-width: 4.5em; }
+.xs-wrap > table.xs tr:last-child td { border-bottom: 0; }
+.xs-wrap > table.xs td:last-child { border-right: 0; }
+.xs-wrap > table.xs td.xs-n { text-align: right; }
+.xs-wrap > table.xs td.xs-c { text-align: center; }
+.xs-wrap > table.xs td a { color: var(--lnk); }
+.xs-f { font-family: var(--font-mono); font-size: .9em; color: var(--muted); }
+
+/* закреплённые строки и столбцы (как в Excel): отступы ставит static/sheet.js */
+.xs-wrap > table.xs tr[data-fr] td { position: sticky; top: 0; z-index: 2; background-color: var(--bg2); }
+.xs-wrap > table.xs tr[data-fr]:not(:has(+ tr[data-fr])) td { border-bottom-color: var(--border); }
+.xs-wrap > table.xs td.xs-fc { position: sticky; left: 0; z-index: 1; background-color: var(--bg2); }
+.xs-wrap > table.xs tr[data-fr] td.xs-fc { z-index: 3; }
+
+/* скрытое от игроков (видит только Мастер): бледное, с цветом тайного */
+.xs-wrap > table.xs .xs-hid, .xs-wrap > table.xs tr.xs-hid td { color: var(--muted);
+  background-color: color-mix(in srgb, var(--secret) 10%, var(--panel)); }
+.xs-wrap > table.xs tr.xs-hid td:first-child { box-shadow: inset 3px 0 0 color-mix(in srgb, var(--secret) 70%, transparent); }
+
+.xs-empty { margin: .6rem 0; }
+.xs-more { margin: -.6rem 0 1rem; }
+.xs-title { margin: 1.4rem 0 .2rem; font-size: var(--fs-lg); }
+
+/* ---------- вкладки листов ---------- */
+.xs-tabs { display: flex; flex-wrap: wrap; gap: .35rem; margin: .4rem 0 .2rem; }
+.xs-tab { display: inline-flex; align-items: center; gap: .35em; min-height: 2.2rem; padding: .3em .85em; border: 1px solid var(--border);
+  border-radius: var(--r-pill); background: var(--panel); color: var(--muted); font: inherit; font-size: var(--fs-sm); cursor: pointer;
+  transition: color .15s, border-color .15s, background-color .15s; }
+.xs-tab:hover { color: var(--text); background: var(--hover); }
+.xs-tab[aria-selected="true"] { color: var(--text); border-color: var(--accent); background: var(--accent-soft); }
+.xs-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.xs-tab.is-secret { color: color-mix(in srgb, var(--secret) 60%, var(--text)); border-style: dashed; }
+.xs-tab .ic { width: 1em; height: 1em; }
+
+/* ---------- поиск строк ---------- */
+.xs-find { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .8rem; margin: .5rem 0 0; }
+.xs-find[hidden] { display: none; }
+.xs-find-field { position: relative; display: inline-flex; align-items: center; flex: 0 1 20rem; margin: 0; }
+.xs-find-field .ic { position: absolute; left: .65em; width: 1em; height: 1em; color: var(--muted); pointer-events: none; }
+.xs-find-field input { width: 100%; padding-left: 2.1em; }
+
+/* ---------- кусок таблицы в статье, ячейка в тексте ---------- */
+.xs-embed { margin: 1em 0; }
+.xs-embed .xs-wrap { margin: 0; max-height: min(70vh, 40rem); }
+.xs-embed figcaption { display: flex; align-items: center; gap: .35em; margin-top: .3em; }
+.xs-embed figcaption .ic { width: 1em; height: 1em; }
+.xs-cell { font-variant-numeric: tabular-nums; }
+
+/* ---------- телевизор: таблица целиком, крупнее ---------- */
+.tv-read .xs-wrap { max-height: none; }
+.tv-read .xs-wrap > table.xs { font-size: 1.05em; }
+
+/* ---------- редактор ---------- */
+.xse-head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .6rem 1rem; margin: .4rem 0 .8rem; }
+.xse-head .grow { flex: 1 1 16rem; }
+.xse-head .sw-line { margin: 0 0 .45rem; }
+.xse-acts { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; margin-left: auto; }
+.xse-status { min-width: 9em; text-align: right; }
+.xse-sheets { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .6rem; }
+.xse-sheets .xs-tabs { margin: 0; }
+.xse-hist { display: inline-flex; gap: .3rem; margin-left: auto; }
+.xse-hist .ic { width: 1em; height: 1em; }
+.xse-hist button:disabled { opacity: .45; cursor: default; }
+.xse-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .9rem; margin: .5rem 0; padding: .45rem .55rem;
+  border: 1px solid var(--border); border-radius: var(--r-md); background: var(--bg2); }
+.xse-group { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .3rem; }
+.xse-tools [hidden] { display: none !important; }          /* .btn задаёт display и перебивает hidden */
+.xse-tools .btn .ic, .xse-tools .icon-btn .ic { width: 1em; height: 1em; }
+.xse-tools button:disabled { opacity: .45; cursor: default; }
+.xse-tools [aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
+.xse-redo .ic { transform: scaleX(-1); }
+.xse-bold b { font-family: var(--font-head); font-size: 1.05em; }
+.xse-sheetname { display: inline-flex; align-items: center; gap: .4em; margin: 0; font-size: var(--fs-sm); color: var(--muted); }
+.xse-sheetname input { width: 11rem; padding: .25em .5em; }
+
+.xse-formula { display: flex; align-items: stretch; gap: 0; margin: 0 0 .4rem; border: 1px solid var(--border); border-radius: var(--r-md);
+  background: var(--input); overflow: hidden; }
+.xse-addr { display: flex; align-items: center; justify-content: center; min-width: 5.5rem; padding: 0 .6em; border-right: 1px solid var(--border);
+  background: var(--bg2); color: var(--muted); font-family: var(--font-mono); font-size: var(--fs-sm); white-space: nowrap; }
+.xse-formula textarea { flex: 1; min-height: 2.2rem; max-height: 8rem; margin: 0; padding: .45em .6em; border: 0; border-radius: 0;
+  background: transparent; resize: vertical; font-family: var(--font-mono); font-size: var(--fs-sm); line-height: var(--lh-snug); }
+.xse-formula textarea:focus { outline: none; box-shadow: inset 0 0 0 2px var(--accent); }
+
+.xse-grid { position: relative; height: clamp(20rem, calc(100svh - 20rem), 60rem); overflow: auto; border: 1px solid var(--border);
+  border-radius: var(--r-md); background: var(--panel); scroll-padding: 2.1rem 0 0 3.2rem; overscroll-behavior: contain; }
+.xse-grid:focus { outline: none; }
+.xse-grid:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.xse-table { border-collapse: separate; border-spacing: 0; table-layout: fixed; width: max-content; margin: 0;
+  font-family: var(--font-ui); font-size: var(--fs-sm); line-height: var(--lh-snug); font-variant-numeric: tabular-nums; user-select: none; }
+.xse-rhcol { width: 3rem; }
+.xse-table th { position: sticky; z-index: 2; padding: .25em .4em; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border);
+  background: var(--bg2); color: var(--muted); font-size: var(--fs-xs); font-weight: 500; text-align: center; cursor: pointer; }
+.xse-table thead th { top: 0; }
+.xse-table th.xse-rn { left: 0; z-index: 1; }
+.xse-table th.xse-corner { left: 0; z-index: 3; cursor: default; }
+.xse-table th.is-on { color: var(--text); background: color-mix(in srgb, var(--accent) 22%, var(--bg2)); }
+.xse-table th.xs-hid { color: color-mix(in srgb, var(--secret) 65%, var(--text)); text-decoration: line-through; }
+.xse-table td { height: 1.9em; padding: .2em .45em; border-right: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 55%, transparent); vertical-align: bottom; white-space: pre-wrap;
+  overflow: hidden; overflow-wrap: break-word; cursor: cell; background-clip: padding-box; }
+.xse-table td.xs-n { text-align: right; }
+.xse-table td.xs-f { font-family: var(--font-mono); color: var(--muted); }
+.xse-table .xs-hid, .xse-table tr.xs-hid td { color: var(--muted); background-color: color-mix(in srgb, var(--secret) 10%, var(--panel)); }
+.xse-table td.is-sel { background-color: color-mix(in srgb, var(--accent) 16%, var(--panel)); }
+.xse-table td.is-cur { outline: 2px solid var(--accent); outline-offset: -2px; }
+.xse-input { position: absolute; z-index: 5; box-sizing: border-box; margin: 0; padding: .2em .45em; border: 2px solid var(--accent);
+  border-radius: 0; background: var(--input); color: var(--text); font: inherit; font-family: var(--font-ui); font-size: var(--fs-sm);
+  line-height: var(--lh-snug); resize: none; overflow: hidden; white-space: pre-wrap; box-shadow: 0 6px 18px var(--shadow); }
+.xse-input:focus { outline: none; }
+.xse-help { margin-top: .5rem; }
+
+@media (max-width: 640px) {
+  .xs-tabs { flex-wrap: nowrap; overflow-x: auto; padding-bottom: .2rem; scrollbar-width: thin; }
+  .xs-tab { flex: 0 0 auto; }
+  .xs-wrap { max-height: 70vh; }
+  .xse-status { min-width: 0; flex-basis: 100%; text-align: left; }
+  .xse-acts { margin-left: 0; width: 100%; }
+  .xse-tools { gap: .35rem .6rem; }
+  .xse-sheetname input { width: 8rem; }
+  .xse-grid { height: clamp(18rem, calc(100svh - 16rem), 40rem); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .xs-tab { transition: none; }
+}

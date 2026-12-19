@@ -1714,14 +1714,36 @@ def plain_links(content):
     return WIKILINK_RE.sub(lambda m: (m.group(2) or m.group(1)).strip(), content)
 
 
+def link_name(name):
+    """Ссылка на файл Obsidian → имя статьи: [[Карта.canvas]] — доска, [[Цены.xlsx]] и [[Цены.univer]] — таблица."""
+    name = name.strip()
+    if name.lower().endswith(".canvas"):
+        return name[:-7]
+    ext = sheets.file_ext(name)
+    return name[:-len(ext)] if ext else name
+
+
 def extract_link_keys(content):
-    return {key_of(re.sub(r"(?i)\.canvas$", "", m.group(1).split("#")[0].strip()))      # [[Статья#Раздел]] — ссылка на статью,
-            for m in WIKILINK_RE.finditer(content) if m.group(1).split("#")[0].strip()}  # [[Карта.canvas]] — на доску
+    return {key_of(link_name(m.group(1).split("#")[0]))                         # [[Статья#Раздел]] — ссылка на статью
+            for m in WIKILINK_RE.finditer(content) if m.group(1).split("#")[0].strip()}
 
 
 def visible_articles_by_key():
-    rows = get_db().execute("SELECT title, title_key, is_secret FROM articles").fetchall()
+    rows = get_db().execute("SELECT title, title_key, is_secret, kind FROM articles").fetchall()
     return {r["title_key"]: r for r in rows}
+
+
+def link_target(target, known):
+    """Название статьи по ссылке: доска и таблица, у которых есть заметка с тем же именем, — «Имя (доска)», «Имя (таблица)»."""
+    if target.lower().endswith(".canvas"):
+        return boards.board_title(target[:-7], known)
+    ext = sheets.file_ext(target)
+    return sheets.sheet_title(target[:-len(ext)], known) if ext else target
+
+
+def special(kind):
+    """Статья особого вида — доска (turntables/boards.py) или таблица (turntables/sheets.py); обычная статья — None."""
+    return {boards.KIND: boards, sheets.KIND: sheets}.get(kind)
 
 
 FRONTMATTER_RE = re.compile(r"\A---[ \t]*\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n|\Z)", re.S)
@@ -1782,10 +1804,16 @@ def render_content(content):
         secret_parts.append(("inline", "", m.group(0)[2:-2].strip()))
         return f"GMSECRETPH{len(secret_parts) - 1}X"
 
-    def embed(m):          # ![[картинка.png]] из Obsidian
+    sheet_parts = []
+
+    def embed(m):          # ![[картинка.png]] из Obsidian, ![[Таблица#Лист|A1:C5]] — кусок таблицы (turntables/sheets.py)
         name = m.group(1).strip().split("/")[-1]
         if name.rsplit(".", 1)[-1].lower() in ALLOWED_IMAGE_EXT and os.path.isfile(os.path.join(UPLOAD_DIR, secure_filename(name))):
             return f"![{name.rsplit('.', 1)[0]}]({url_for('uploaded', name=secure_filename(name))})"
+        got = sheets.embed_html(m.group(1).strip().split("/")[-1], m.group(2) or "", known, admin)
+        if got:
+            sheet_parts.append(got)
+            return f"SHEETPH{len(sheet_parts) - 1}X"
         return f"[[{m.group(1).split('#')[0].strip()}]]"
 
     content = SECRET_CALLOUT_RE.sub(secret_block, content)
@@ -1795,9 +1823,7 @@ def render_content(content):
 
     def repl(m):
         page, _, section = m.group(1).partition("#")
-        target = " ".join(page.split())
-        if target.lower().endswith(".canvas"):                       # [[Карта.canvas]] — доска (turntables/boards.py)
-            target = boards.board_title(target[:-7], known)
+        target = link_target(" ".join(page.split()), known)          # [[Карта.canvas]] — доска, [[Цены.xlsx]] — таблица
         section = " ".join(section.split("#")[-1].split())          # [[Статья#Раздел#Подраздел]] — последний
         anchor = "#" + slugify_unicode(section, "-") if section and not section.startswith("^") else ""   # #^блок — без якоря
         if not target:                                               # [[#Раздел]] — раздел этой же статьи
@@ -1841,6 +1867,9 @@ def render_content(content):
         return (f'<div class="gm-secret"><div class="gm-secret-label">{icon("u-lock")} Только Мастеру'
                 f'{": " + str(escape(title)) if title else ""}</div>{render_content(text)}</div>')
     html = re.sub(r"(?:<p>)?GMSECRETPH(\d+)X(?:</p>)?", secret_html, html)
+    if sheet_parts:                                   # таблица одна в абзаце — блоком, одна ячейка или в тексте — в строку
+        html = re.sub(r"<p>SHEETPH(\d+)X</p>", lambda m: sheet_parts[int(m.group(1))][0], html)
+        html = re.sub(r"SHEETPH(\d+)X", lambda m: sheet_parts[int(m.group(1))][0], html)
     return Markup(html)
 
 
@@ -2026,7 +2055,7 @@ def wiki_home():
     home = get_article("Главная")
     return render_template("wiki_home.html", recent=recent, total=total,
                            categories=category_tree(),
-                           home_html=render_content(home["content"]) if home and home["kind"] != boards.KIND else None)
+                           home_html=render_content(home["content"]) if home and not special(home["kind"]) else None)
 
 
 @app.route("/articles")
@@ -2034,7 +2063,7 @@ def wiki_home():
 def article_list():
     category = request.args.get("category")
     sql = ("SELECT a.title, a.category, a.updated_at, a.is_secret, a.kind,"
-           " CASE WHEN a.kind = 'board' THEN a.content ELSE substr(a.content, 1, 600) END AS head FROM articles a"
+           " CASE WHEN a.kind != '' THEN a.content ELSE substr(a.content, 1, 600) END AS head FROM articles a"
            " WHERE 1=1" + visible_filter())
     params = []
     if category is not None:
@@ -2046,8 +2075,8 @@ def article_list():
     groups = {}
     for r in rows:
         letter = r["title"][:1].upper() or "#"
-        groups.setdefault(letter, []).append(dict(r, excerpt=boards.summary(boards.loads(r["head"])) if r["kind"] == boards.KIND
-                                                  else plain_excerpt(r["head"])))
+        mod = special(r["kind"])
+        groups.setdefault(letter, []).append(dict(r, excerpt=mod.summary_of(r["head"]) if mod else plain_excerpt(r["head"])))
     return render_template("list.html", groups=groups, category=category,
                            categories=all_categories(), count=len(rows))
 
@@ -2060,8 +2089,8 @@ def article(title):
         return render_template("missing.html", title=title), 404
     if art["title"] != title:
         return redirect(url_for("article", title=art["title"]))
-    if art["kind"] == boards.KIND:
-        return boards.page(art)                     # доска: turntables/boards.py
+    if special(art["kind"]):
+        return special(art["kind"]).page(art)       # доска (turntables/boards.py) или таблица (turntables/sheets.py)
     g.as_player = is_admin() and request.args.get("as") == "player"
     backlinks = get_db().execute(
         "SELECT a.title, a.is_secret FROM links l JOIN articles a ON a.id = l.from_id"
@@ -2093,23 +2122,30 @@ def rename_links(db, old_title, new_title):
         (old_key,)).fetchall()
 
     def repl(m):
-        if key_of(m.group(1)) != old_key:
+        page, hash_, section = m.group(1).partition("#")
+        if key_of(link_name(page)) != old_key:               # [[Старое#Раздел]], [[Старое.canvas]], ![[Старое|A1:C5]] — тоже
             return m.group(0)
-        label = m.group(2) if m.group(2) else m.group(1).strip()
+        target = new_title + hash_ + section
+        sep = "\\|" if "\\|" in m.group(0) else "|"           # в таблице Markdown разделитель экранирован
+        if m.group(2):
+            return f"[[{target}{sep}{m.group(2)}]]"
+        if hash_ or (m.start() and m.string[m.start() - 1] == "!"):   # раздел и вставка ![[…]] — без подписи
+            return f"[[{target}]]"
+        label = link_name(page).strip()
         if label == new_title:
             return f"[[{new_title}]]"
-        return f"[[{new_title}|{label}]]"
+        return f"[[{new_title}{sep}{label}]]"
 
     for r in rows:
-        board = r["kind"] == boards.KIND
-        content = boards.rename_in(r["content"], old_title, new_title, repl) if board else WIKILINK_RE.sub(repl, r["content"])
+        mod = special(r["kind"])
+        content = mod.rename_in(r["content"], old_title, new_title, repl) if mod else WIKILINK_RE.sub(repl, r["content"])
         if content == r["content"]:
             continue
         db.execute("UPDATE articles SET content = ?, updated_at = ?, updated_by = ?"
                    " WHERE id = ?", (content, now(), current_user()["id"], r["id"]))
         add_revision(db, r["id"], r["title"], r["category"], content, r["is_secret"],
                      f"Автообновление ссылок: «{old_title}» → «{new_title}»")
-        save_links(db, r["id"], boards.link_text(boards.loads(content)) if board else content)
+        save_links(db, r["id"], mod.links_of(content) if mod else content)
 
 
 @app.route("/edit/", defaults={"title": ""}, methods=["GET", "POST"])
@@ -2121,8 +2157,8 @@ def edit(title):
     if title and art is None and db.execute(
             "SELECT 1 FROM articles WHERE title_key = ?", (key_of(title),)).fetchone():
         abort(403)  # секретная статья, а пользователь не мастер
-    if art is not None and art["kind"] == boards.KIND:
-        return redirect(url_for("board_edit", title=art["title"]))
+    if art is not None and special(art["kind"]):
+        return redirect(url_for(special(art["kind"]).EDIT_ENDPOINT, title=art["title"]))
     form = {
         "title": art["title"] if art else title,
         "category": art["category"] if art else request.args.get("category", ""),
@@ -2230,7 +2266,8 @@ def revision(rev_id):
         if not is_admin():
             abort(403)
         art = get_article(rev["current_title"])
-        save_links(db, art["id"], boards.link_text(boards.loads(rev["content"])) if art["kind"] == boards.KIND else rev["content"])
+        mod = special(art["kind"])
+        save_links(db, art["id"], mod.links_of(rev["content"]) if mod else rev["content"])
         db.execute("UPDATE articles SET content = ?, category = ?, updated_by = ?,"
                    " updated_at = ? WHERE id = ?",
                    (rev["content"], rev["category"], current_user()["id"], now(), art["id"]))
@@ -2239,8 +2276,8 @@ def revision(rev_id):
         db.commit()
         flash("Статья восстановлена из выбранной версии.", "ok")
         return redirect(url_for("article", title=art["title"]))
-    if rev["art_kind"] == boards.KIND:
-        return boards.revision_page(rev)
+    if special(rev["art_kind"]):
+        return special(rev["art_kind"]).revision_page(rev)
     return render_template("revision.html", rev=rev, html=render_content(rev["content"]))
 
 
@@ -2259,7 +2296,8 @@ def search():
             + visible_filter()).fetchall()
         for r in rows:
             in_title = needle in r["title"].casefold()
-            content = (boards.plain_text(boards.loads(r["content"]), is_admin()) if r["kind"] == boards.KIND
+            mod = special(r["kind"])
+            content = (mod.search_of(r["content"], is_admin()) if mod
                        else plain_links(r["content"] if is_admin() else player_text(r["content"])))
             pos = content.casefold().find(needle)
             if not in_title and pos < 0:
@@ -2404,7 +2442,7 @@ def import_vault(files, overwrite=True, skip=OBSIDIAN_SKIP):
     if len(tops) == 1 and all("/" in p for p, _ in files):
         top = tops.pop()
         files = [(p[len(top) + 1:], b) for p, b in files]
-    report = {"created": [], "updated": [], "same": 0, "skipped": [], "images": 0, "boards": 0, "errors": []}
+    report = {"created": [], "updated": [], "same": 0, "skipped": [], "images": 0, "boards": 0, "sheets": 0, "errors": []}
     images = {}
     for p, b in files:
         name = p.split("/")[-1]
@@ -2421,15 +2459,21 @@ def import_vault(files, overwrite=True, skip=OBSIDIAN_SKIP):
                 report["images"] += 1
             images[name.casefold()] = saved
 
+    sheet_files = {key_of(sheets.file_title(p)) for p, b in files if sheets.claims(p, b)}
+    sheet_known = {r["title_key"] for r in db.execute("SELECT title_key FROM articles WHERE kind = ?", (sheets.KIND,))}
+
     def embed(m):
         target = m.group(1).strip()
         base = target.split("/")[-1].casefold()
         if base in images:
             return f"![{m.group(1).split('/')[-1].rsplit('.', 1)[0]}]({url_for('uploaded', name=images[base])})"
+        page = link_name(target.split("#")[0].split("/")[-1])
+        if sheets.file_ext(target.split("#")[0]) or key_of(page) in sheet_files | sheet_known:
+            return m.group(0)                          # ![[Таблица#Лист|A1:C5]] — вставка таблицы: её покажет render_content
         return f"[[{target.split('#')[0]}]]"
 
     for p, b in files:
-        if not p.lower().endswith(".md"):
+        if not p.lower().endswith(".md") or sheets.claims(p, b):      # таблицы Sheet Plus (.univer.md) — ниже, sheets.import_sheets
             continue
         parts = p.split("/")
         title = " ".join(TITLE_BAD_RE.sub(" ", parts[-1][:-3]).split())[:120]
@@ -2464,6 +2508,7 @@ def import_vault(files, overwrite=True, skip=OBSIDIAN_SKIP):
         else:
             report["skipped"].append(row["title"])
     boards.import_canvas(files, images, report, overwrite)      # доски .canvas — после заметок (turntables/boards.py)
+    sheets.import_sheets(files, report, overwrite)              # таблицы: Excel, CSV, Sheet Plus (turntables/sheets.py)
     return report
 
 
@@ -2485,8 +2530,10 @@ def publish():
                 try:
                     with zipfile.ZipFile(up.stream) as z:
                         for info in z.infolist():
-                            if not info.is_dir() and (info.filename.lower().endswith((".md", ".canvas"))
-                                                      or info.filename.rsplit(".", 1)[-1].lower() in ALLOWED_IMAGE_EXT):
+                            low = info.filename.lower()
+                            if info.is_dir() or (low.endswith(sheets.IMPORT_EXTS) and info.file_size > sheets.MAX_FILE):
+                                continue
+                            if low.endswith((".md", ".canvas") + sheets.IMPORT_EXTS) or low.rsplit(".", 1)[-1] in ALLOWED_IMAGE_EXT:
                                 files.append((info.filename, z.read(info)))
                 except zipfile.BadZipFile:
                     flash("Это не zip-архив. Заархивируйте папку хранилища Obsidian или выберите папку целиком.", "error")
@@ -2503,6 +2550,7 @@ def publish():
             msg = (f"Импорт готов: новых статей {len(rep['created'])} (скрыты от игроков), обновлено {len(rep['updated'])}, "
                    f"без изменений {rep['same']}, картинок {rep['images']}"
                    + (f", досок {rep['boards']}" if rep["boards"] else "")
+                   + (f", таблиц {rep['sheets']}" if rep["sheets"] else "")
                    + (f", пропущено (уже есть) {len(rep['skipped'])}" if rep["skipped"] else "")
                    + (". Ошибки: " + "; ".join(rep["errors"][:5]) if rep["errors"] else "") + ".")
             flash(msg, "ok" if not rep["errors"] else "error")
@@ -2550,8 +2598,9 @@ def publish():
     rows = db.execute(sql + " ORDER BY category COLLATE NOCASE, title COLLATE NOCASE", args).fetchall()
     if qtext:
         rows = [r for r in rows if qtext.casefold() in (r["title"] + " " + r["content"]).casefold()]
-    items = [dict(r, board=r["kind"] == boards.KIND, secret_blocks=boards.has_secrets(boards.loads(r["content"]))
-                  if r["kind"] == boards.KIND else has_secret_blocks(r["content"])) for r in rows]
+    items = [dict(r, label=special(r["kind"]).LABEL if special(r["kind"]) else "",
+                  secret_blocks=special(r["kind"]).secrets_of(r["content"]) if special(r["kind"]) else has_secret_blocks(r["content"]))
+             for r in rows]
     counts = {k: db.execute(f"SELECT COUNT(*) FROM articles WHERE {w}").fetchone()[0]
               for k, w in (("hidden", "is_secret = 1"), ("published", "is_secret = 0"), ("all", "1=1"))}
     cats = sorted({r["category"] for r in all_categories()} | set(DEFAULT_CATEGORIES))
@@ -10302,12 +10351,15 @@ HELP = {
                    "Героя согласуете вы."},
     "wiki": {"pl": "Статьи о мире по разделам. Серые ссылки ведут на статьи, которые ещё не написаны или скрыты. "
                    "Искать можно через поиск в верхней строке.\n"
-                   "Доски — схемы из карточек и стрелок: их двигают и приближают, а можно читать «Списком».",
+                   "Доски — схемы из карточек и стрелок: их двигают и приближают, а можно читать «Списком».\n"
+                   "У таблиц бывает несколько листов — они на вкладках над таблицей, а широкую таблицу прокручивают вбок.",
              "gm": "Скрытые статьи видны только вам.\n"
                    "Внутри статьи только вам видны куски в %%…%% и блоки > [!secret].\n"
                    "Статьи из Obsidian загружаются через «Импорт и публикация», доски (.canvas) — вместе с ними.\n"
-                   "Новую доску делает кнопка «+ Доска». Тайное в её карточках игроки тоже не видят."},
-    "publish": {"gm": "Загрузите папку или zip хранилища Obsidian: все статьи и доски придут скрытыми.\n"
+                   "Новую доску делает кнопка «+ Доска». Тайное в её карточках игроки тоже не видят.\n"
+                   "Таблицы Excel (.xlsx), CSV и таблицы Sheet Plus тоже приходят с импортом, а по одной — кнопкой «+ Таблица». "
+                   "Скрытые в Excel листы, строки и столбцы видите только вы. Кусок таблицы вставляют в статью так: ![[Цены#Лист1|A1:C5]]."},
+    "publish": {"gm": "Загрузите папку или zip хранилища Obsidian: все статьи, доски и таблицы придут скрытыми.\n"
                       "Отметьте нужные и нажмите «Опубликовать».\n"
                       "Кнопка с глазом у статьи показывает, как её видят игроки: так можно проверить, что тайное скрыто."},
     "notes": {"pl": "Ваши заметки ко всему на сайте. Их пишут в блоке «Мои заметки» на страницах НПС, статей, сессий, героев и других. "
@@ -12038,6 +12090,8 @@ def tv_context(scr):
         art = get_article(scr["arg"]) if scr["arg"] else None
         if art and art["kind"] == boards.KIND:          # доска — глазами игроков, во весь экран (static/board.js)
             ctx["art"] = {"title": art["title"], "category": art["category"], "html": "", "board": boards.tv_payload(art)}
+        elif art and art["kind"] == sheets.KIND:        # таблица — глазами игроков: без скрытых листов, строк и столбцов
+            ctx["art"] = sheets.tv_ctx(art)
         else:
             ctx["art"] = {"title": art["title"], "category": art["category"], "html": tv_article_html(art["content"])} if art else None
     elif scr["page"] == "map":
@@ -12922,6 +12976,8 @@ from turntables import own_spells
 own_spells.install(sys.modules[__name__])     # свои заклинания Мастера (/spells/my): в общем списке заклинаний
 from turntables import boards
 boards.install(sys.modules[__name__])         # доски вики — холсты Obsidian: показ в /wiki/<название>, /board/new, /board/edit/…
+from turntables import sheets
+sheets.install(sys.modules[__name__])         # таблицы вики — Excel, CSV, Sheet Plus: показ в /wiki/<название>, /sheet/new, /sheet/edit/…
 init_db()
 
 if __name__ == "__main__":

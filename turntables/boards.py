@@ -28,6 +28,8 @@ from markdown.extensions.toc import slugify_unicode
 from werkzeug.utils import secure_filename
 
 KIND = "board"
+LABEL = "доска"
+EDIT_ENDPOINT = "board_edit"
 SUFFIX = " (доска)"                       # заметка и доска с одним названием: доска — «Название (доска)»
 TYPES = ("text", "file", "link", "group")
 SIDES = ("top", "right", "bottom", "left")
@@ -240,6 +242,23 @@ def has_secrets(data):
 def summary(data):
     n = len([x for x in data["nodes"] if x["type"] != "group"])
     return f"Доска: {n} {A.plural_filter(n, 'карточка', 'карточки', 'карточек')}"
+
+
+# те же вопросы app.py задаёт доске и таблице (app.special): по content
+def summary_of(content):
+    return summary(loads(content))
+
+
+def links_of(content):
+    return link_text(loads(content))
+
+
+def search_of(content, admin):
+    return plain_text(loads(content), admin)
+
+
+def secrets_of(content):
+    return has_secrets(loads(content))
 
 
 # ---------------------------------------------------------------------------------------------------------------------

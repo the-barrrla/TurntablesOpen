@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{# Таблица вики (Excel, CSV, Sheet Plus) — показ. Сервер: turntables/sheets.py (HTML листов готов), вкладки и поиск — static/sheet.js. #}
+{% block title %}{{ art.title }}{% endblock %}
+{% block content %}
+{% set tone = wiki_tone(art.category) %}
+<p class="crumbs muted small ar-crumbs"><a href="{{ url_for('wiki_home') }}">Вики</a>{% if art.category %} / <a href="{{ url_for('article_list', category=art.category) }}" style="--tone: {{ tone[1] }}"><i class="wk-dot" aria-hidden="true"></i> {{ art.category }}</a>{% endif %}</p>
+<div class="articlehead ar-head">
+  <div>
+    <h1>{{ art.title }} <span class="badge bd-badge">таблица</span>{% if art.is_secret %} <span class="badge secret" data-tip="Видна только Мастерам">секрет</span>{% endif %}</h1>
+    <p class="muted small ar-meta">обновлено <time data-tip="{{ art.updated_at|full_dt }}">{{ art.updated_at|human_dt }}</time>, создано <time data-tip="{{ art.created_at|full_dt }}">{{ art.created_at|human_dt }}</time></p>
+  </div>
+  <div class="actions ar-acts">
+    {% if is_admin %}<a class="btn btn-small" href="{{ url_for('sheet_edit', title=art.title) }}">{{ icon('u-edit') }} Править</a>{% endif %}
+    <details class="menu ar-more">
+      <summary class="icon-btn" aria-label="Ещё" title="Ещё">⋯</summary>
+      <div class="dropdown">
+        {% if is_admin %}<a href="{{ url_for('article', title=art.title) if as_player else url_for('article', title=art.title, **{'as': 'player'}) }}">{{ icon('u-eye') }} {{ 'Как видит Мастер' if as_player else 'Как видят игроки' }}</a>{% endif %}
+        <a href="{{ url_for('history', title=art.title) }}">{{ icon('u-undo') }} История изменений</a>
+        {% if is_admin and not art.is_secret %}
+        <form method="post" action="{{ url_for('tv_remote') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="page">
+          <input type="hidden" name="page" value="wiki"><input type="hidden" name="arg" value="{{ art.title }}">
+          <input type="hidden" name="next" value="{{ url_for('article', title=art.title) }}">
+          <button class="linkbtn" title="Показать таблицу на телевизоре (без скрытых листов, строк и столбцов)">{{ icon('u-tv') }} Показать на ТВ</button>
+        </form>
+        {% endif %}
+        {% if is_admin %}
+        <a href="{{ url_for('sheet_xlsx', aid=art.id) }}" title="Файл Excel со всеми листами; скрытое останется скрытым">{{ icon('u-download') }} Скачать в Excel</a>
+        <form method="post" enctype="multipart/form-data" action="{{ url_for('sheet_replace', aid=art.id) }}" data-xs-replace>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <label class="linkbtn" title="Поправили в Excel или Obsidian — загрузите файл поверх. Прошлая версия останется в истории">{{ icon('u-layers') }} Новая версия из файла
+            <input type="file" name="file" accept="{{ accept }}" class="sr-only"></label>
+        </form>
+        <form method="post" action="{{ url_for('delete', title=art.title) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="linkbtn danger-link" data-hold>{{ icon('u-trash') }} <span class="hold-label">Удалить таблицу (удерживайте)</span></button>
+        </form>
+        {% endif %}
+      </div>
+    </details>
+  </div>
+</div>
+{% if as_player %}<p class="flash flash-info">{{ icon('u-eye') }} Так таблицу видят игроки{{ '. Сейчас она скрыта, и игроки её не видят совсем' if art.is_secret }}. Скрытые листы, строки и столбцы и тайные куски %%…%% убраны.</p>
+{% elif secret_blocks %}<p class="muted small">{{ icon('u-lock') }} В таблице есть скрытое: листы, строки или столбцы, которые скрыты в Excel, и куски %%…%%. Игроки их не видят, даже когда таблица опубликована. Здесь скрытое — бледное.</p>{% endif %}
+{% if not sheets %}<p class="empty-state">{{ icon('u-grid') }} <span>В таблице нет листов, которые видны игрокам.</span></p>
+{% else %}
+<div class="xs-book" data-xs-book>
+  {% if sheets|length > 1 %}
+  <div class="xs-tabs" role="tablist" aria-label="Листы таблицы">
+    {% for s in sheets %}<button type="button" role="tab" id="xs-tab-{{ loop.index }}" class="xs-tab{{ ' is-secret' if s.hidden }}" aria-selected="{{ 'true' if loop.index0 == active else 'false' }}" aria-controls="xs-sheet-{{ loop.index }}" tabindex="{{ '0' if loop.index0 == active else '-1' }}" data-sheet="{{ s.name }}"{% if s.hidden %} title="Лист скрыт от игроков"{% endif %}>{% if s.hidden %}{{ icon('u-lock') }} {% endif %}{{ s.name }}</button>{% endfor %}
+  </div>
+  {% endif %}
+  <div class="xs-find" hidden>
+    <label class="xs-find-field">{{ icon('u-search') }}<span class="sr-only">Найти в таблице</span>
+      <input type="search" placeholder="Найти строки…" data-xs-find autocomplete="off"></label>
+    <span class="muted small" data-xs-found aria-live="polite"></span>
+  </div>
+  {% for s in sheets %}
+  <section class="xs-sheet" id="xs-sheet-{{ loop.index }}"{% if sheets|length > 1 %} role="tabpanel" aria-labelledby="xs-tab-{{ loop.index }}"{% endif %}{{ ' hidden' if loop.index0 != active }}>{{ s.html }}</section>
+  {% endfor %}
+</div>
+{% endif %}
+<footer class="articlefoot">
+  {% if backlinks %}
+  <div class="card">
+    <h3>Ссылаются на эту таблицу</h3>
+    <ul class="inline-list">{% for b in backlinks %}<li><a href="{{ b.title|articleurl }}">{{ b.title }}</a></li>{% endfor %}</ul>
+  </div>
+  {% endif %}
+  {% if is_admin and not as_player %}<p class="muted small">Кусок таблицы можно вставить в статью: <code>![[{{ art.title }}{{ '#' ~ sheets[active].name if sheets|length > 1 }}|A1:C5]]</code>, одну ячейку — <code>![[{{ art.title }}|B2]]</code>.</p>{% endif %}
+</footer>
+{% endblock %}

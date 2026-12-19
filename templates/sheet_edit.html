@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{# Редактор таблицы вики. Сервер: turntables/sheets.py (sheet_save), логика — static/sheet-edit.js. #}
+{% block title %}Правка таблицы: {{ art.title }}{% endblock %}
+{% block content %}
+<p class="crumbs muted small"><a href="{{ url_for('wiki_home') }}">Вики</a> / <a href="{{ cfg.urls.view }}" data-xse-view>{{ art.title }}</a></p>
+<form class="xse-head" data-xse-form>
+  <label class="grow">Название таблицы <input name="title" required maxlength="120" value="{{ art.title }}"></label>
+  <label>Раздел <input name="category" list="xse-cats" value="{{ art.category }}" placeholder="напр. Предметы"></label>
+  <datalist id="xse-cats">{% for c in categories %}<option value="{{ c }}">{% endfor %}</datalist>
+  <label class="switch sw-line"><input type="checkbox" name="is_secret" value="1" {{ 'checked' if art.is_secret }}><span class="slider"></span> Скрыта от игроков</label>
+  <div class="xse-acts">
+    <span class="xse-status muted small" role="status" data-xse-status>Всё сохранено</span>
+    <button class="btn" type="submit">Сохранить</button>
+    <a class="btn btn-ghost" href="{{ cfg.urls.view }}" data-xse-view>Готово</a>
+  </div>
+</form>
+<div class="xse" data-xse>
+  <div class="xse-sheets">
+    <div class="xs-tabs xse-tabs" role="tablist" aria-label="Листы таблицы" data-xse-tabs></div>
+    <button type="button" class="btn btn-small btn-ghost" data-act="sheet-add" title="Новый лист">{{ icon('u-plus') }} Лист</button>
+    <span class="xse-hist">
+      <button type="button" class="icon-btn" data-act="undo" aria-label="Отменить" title="Отменить (Ctrl+Z)">{{ icon('u-undo') }}</button>
+      <button type="button" class="icon-btn xse-redo" data-act="redo" aria-label="Вернуть" title="Вернуть (Ctrl+Y)">{{ icon('u-undo') }}</button>
+    </span>
+  </div>
+  <div class="xse-tools" role="toolbar" aria-label="Таблица">
+    <span class="xse-group xse-sheetset">
+      <label class="xse-sheetname">Лист <input data-xse-sheetname maxlength="100" aria-label="Название листа"></label>
+      <button type="button" class="btn btn-small btn-ghost" data-act="sheet-hide" aria-pressed="false" title="Скрытый лист видите только вы">{{ icon('u-eye-off') }} Скрыть лист</button>
+      <button type="button" class="btn btn-small btn-ghost" data-act="sheet-del" title="Удалить лист">{{ icon('u-trash') }} Лист</button>
+    </span>
+    <span class="xse-group">
+      <button type="button" class="btn btn-small btn-ghost" data-act="row-add" title="Пустая строка под выбранной">{{ icon('u-plus') }} Строка</button>
+      <button type="button" class="btn btn-small btn-ghost" data-act="row-del" title="Удалить выбранные строки">{{ icon('u-minus') }} Строка</button>
+      <button type="button" class="btn btn-small btn-ghost" data-act="col-add" title="Пустой столбец справа от выбранного">{{ icon('u-plus') }} Столбец</button>
+      <button type="button" class="btn btn-small btn-ghost" data-act="col-del" title="Удалить выбранные столбцы">{{ icon('u-minus') }} Столбец</button>
+    </span>
+    <span class="xse-group">
+      <button type="button" class="btn btn-small btn-ghost" data-act="row-hide" aria-pressed="false" title="Скрытые строки видите только вы">{{ icon('u-lock') }} Скрыть строку</button>
+      <button type="button" class="btn btn-small btn-ghost" data-act="col-hide" aria-pressed="false" title="Скрытые столбцы видите только вы">{{ icon('u-lock') }} Скрыть столбец</button>
+      <button type="button" class="btn btn-small btn-ghost xse-bold" data-act="bold" aria-pressed="false" title="Жирный (Ctrl+B)"><b>Ж</b></button>
+    </span>
+  </div>
+  <div class="xse-formula">
+    <span class="xse-addr" data-xse-addr aria-live="polite">A1</span>
+    <textarea rows="1" data-xse-bar aria-label="Содержимое выбранной ячейки" spellcheck="false" placeholder="Текст, число или =формула"></textarea>
+  </div>
+  <div class="xse-grid" data-xse-grid tabindex="0" role="grid" aria-label="Ячейки листа"></div>
+</div>
+<p class="muted small xse-help">Ячейку правят двойным щелчком, клавишей Enter или просто начав печатать. Enter — сохранить и вниз, Tab — вправо, Shift+Enter — новая строка в ячейке, Esc — отменить. Выделить несколько ячеек можно мышью или стрелками с Shift; Delete очищает их. Из Excel и обратно ячейки копируются через Ctrl+C и Ctrl+V. Формулы сайт не пересчитывает: видно то, что посчитал Excel. Новая формула покажется как есть, а посчитает её Excel, если скачать таблицу.</p>
+<script type="application/json" data-xse-data>{{ data|tojson }}</script>
+<script type="application/json" data-xse-cfg>{{ dict(cfg, csrf=csrf_token())|tojson }}</script>
+<script src="{{ asset('sheet-edit.js') }}" defer></script>
+{% endblock %}

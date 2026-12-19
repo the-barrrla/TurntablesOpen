@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{# Новая таблица: пустая или из файла Excel, CSV, Sheet Plus (turntables/sheets.py, sheet_new). #}
+{% block title %}Новая таблица{% endblock %}
+{% block content %}
+<p class="crumbs muted small"><a href="{{ url_for('wiki_home') }}">← Вики</a></p>
+<h1>{{ icon('u-grid') }} Новая таблица</h1>
+<p class="muted">Таблица — как файл Excel: листы, ячейки, оформление. Подойдёт для цен в лавке, списка врагов, таблицы случайных встреч или расписания. Кусок таблицы можно вставить в статью.</p>
+<form method="post" enctype="multipart/form-data" class="card bdn-form xsn-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="row">
+    <label class="grow">Название <input name="title" maxlength="120" value="{{ form.title }}" autofocus></label>
+    <label>Раздел <input name="category" list="xsn-cats" value="{{ form.category }}" placeholder="напр. Предметы"></label>
+    <datalist id="xsn-cats">{% for c in categories %}<option value="{{ c }}">{% endfor %}</datalist>
+  </div>
+  <label class="switch sw-line"><input type="checkbox" name="is_secret" value="1" {{ 'checked' if form.is_secret }}><span class="slider"></span> Пока скрыта от игроков</label>
+  <label>Файл, если есть <span class="muted small">— Excel (.xlsx), CSV или таблица Sheet Plus из Obsidian (.univer.md, .sheet). Листы, оформление и объединённые ячейки перенесутся; скрытые в Excel листы, строки и столбцы увидите только вы. Без названия таблица возьмёт имя файла.</span>
+    <input type="file" name="file" accept="{{ accept }}"></label>
+  <p class="muted small">Формулы сайт не пересчитывает: видно то, что посчитал Excel, когда сохранял файл. Хранилище Obsidian целиком, с таблицами, заметками и картинками, удобнее загрузить через <a href="{{ url_for('publish') }}">«Импорт и публикация»</a>.</p>
+  <div class="row">
+    <button class="btn">Создать таблицу</button>
+    <a class="btn btn-ghost" href="{{ url_for('wiki_home') }}">Отмена</a>
+  </div>
+</form>
+{% endblock %}

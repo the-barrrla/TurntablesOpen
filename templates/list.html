@@ -5,7 +5,8 @@
 <div class="section-head al-head">
   <h1>{% if category is not none %}{{ category or 'Без раздела' }}{% else %}Все статьи{% endif %}</h1><span class="muted">{{ count }}</span>
   {% if category and is_admin %}<a class="btn btn-small" href="{{ url_for('edit', category=category) }}" style="margin-left:auto">+ Статья в «{{ category }}»</a>
-  <a class="btn btn-small btn-ghost" href="{{ url_for('board_new', category=category) }}">+ Доска</a>{% endif %}
+  <a class="btn btn-small btn-ghost" href="{{ url_for('board_new', category=category) }}">+ Доска</a>
+  <a class="btn btn-small btn-ghost" href="{{ url_for('sheet_new', category=category) }}">+ Таблица</a>{% endif %}
 </div>
 <div class="al-bar">
   <label class="lp-search">{{ icon('u-search') }}<input type="search" placeholder="Фильтр по названию" autocomplete="off" data-al-q aria-label="Фильтр по названию"></label>
@@ -23,7 +24,7 @@
   <div class="azgroup" id="al-{{ loop.index }}">
     <h2>{{ letter }}</h2>
     <ul class="plain">
-      {% for r in items %}{% set tone = wiki_tone(r.category) %}<li class="az-item" data-tip-card style="--tone: {{ tone[1] }}"><i class="wk-dot" aria-hidden="true"></i><a href="{{ r.title|articleurl }}">{{ r.title }}</a>{% if r.kind == 'board' %} <span class="badge bd-badge">доска</span>{% endif %}{% if r.is_secret %} <span class="badge secret">секрет</span>{% endif %}{% if category is none and r.category %}<small class="az-cat">{{ r.category }}</small>{% endif %}
+      {% for r in items %}{% set tone = wiki_tone(r.category) %}<li class="az-item" data-tip-card style="--tone: {{ tone[1] }}"><i class="wk-dot" aria-hidden="true"></i><a href="{{ r.title|articleurl }}">{{ r.title }}</a>{% if r.kind %} <span class="badge bd-badge">{{ {'board': 'доска', 'sheet': 'таблица'}.get(r.kind, r.kind) }}</span>{% endif %}{% if r.is_secret %} <span class="badge secret">секрет</span>{% endif %}{% if category is none and r.category %}<small class="az-cat">{{ r.category }}</small>{% endif %}
         <span class="tip-card-src" hidden><span class="tc-band">{{ icon(tone[0]) }}</span><span class="tc-body"><span class="tc-cat">{{ r.category or 'без раздела' }}</span><b>{{ r.title }}</b>{% if r.excerpt %}<span class="tc-ex">{{ r.excerpt }}</span>{% endif %}<small>обновлено {{ r.updated_at|human_dt }}</small></span></span></li>{% endfor %}
     </ul>
   </div>

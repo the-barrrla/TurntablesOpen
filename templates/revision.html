@@ -4,7 +4,7 @@
 {% block head_extra %}{% if board %}<link rel="stylesheet" href="{{ asset('board.css') }}">{% endif %}{% endblock %}
 {% block content %}
 <div class="flash flash-info">
-  Версия {{ 'доски' if board else 'статьи' }} <a href="{{ rev.current_title|articleurl }}">{{ rev.current_title }}</a> от {{ when(rev.edited_at) }}.
+  Версия {{ what or ('доски' if board else 'статьи') }} <a href="{{ rev.current_title|articleurl }}">{{ rev.current_title }}</a> от {{ when(rev.edited_at) }}.
   <a href="{{ url_for('history', title=rev.current_title) }}">← к истории</a>
   {% if is_admin %}<form method="post" class="inline" data-sure="Восстановить статью из этой версии?">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
