@@ -40,6 +40,13 @@
     function sync() { btn.querySelector('.ps-val').textContent = label(sel) || '—'; btn.disabled = sel.disabled; }
     sync();
     sel.addEventListener('change', sync);
+    // скрипт страницы ставит значение сам (sel.value = '3' — ячейка под заклинание), change при этом не срабатывает:
+    // подпись кнопки всё равно следует за значением
+    ['value', 'selectedIndex'].forEach(function (k) {
+      var d = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, k);
+      if (d && d.get && d.set) Object.defineProperty(sel, k, {configurable: true,
+        get: function () { return d.get.call(this); }, set: function (v) { d.set.call(this, v); sync(); }});
+    });
     new MutationObserver(sync).observe(sel, {childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'selected']});
     if (sel.form) sel.form.addEventListener('reset', function () { setTimeout(sync, 0); });
     btn.addEventListener('click', function () { if (box.classList.contains('open')) close(); else open(box); });

@@ -227,7 +227,7 @@
   <summary><span class="tvr-setup-ic" aria-hidden="true">{{ icon('u-info') }}</span><h2>Как открыть на телевизоре</h2></summary>
   <div class="tvr-setup-body">
     {% if spectators %}
-    <p>Наблюдатели: {% for u in spectators %}<b>{{ u.username }}</b>{% if u.login != u.username %} (логин {{ u.login }}){% endif %}{{ ', ' if not loop.last }}{% endfor %}. На телевизоре откройте сайт и войдите под наблюдателем. Или нажмите «Код для ТВ» в <a href="{{ url_for('admin') }}">«Участниках»</a> и введите код на странице <code>{{ request.host_url }}tv/k</code>.</p>
+    <p>Наблюдатели: {% for u in spectators %}<b>{{ u.username }}</b>{% if u.login != u.username %} (логин {{ u.login }}){% endif %}{{ ', ' if not loop.last }}{% endfor %}. На телевизоре откройте сайт и войдите под наблюдателем. Или нажмите «Код для ТВ» в <a href="{{ url_for('admin') }}">«Участниках»</a> и введите код на странице <code>{{ site_url() }}/tv/k</code>.</p>
     {% else %}
     <p>Сначала создайте аккаунт с ролью «Наблюдатель (ТВ)» в <a href="{{ url_for('admin') }}">«Участниках»</a>.</p>
     {% endif %}

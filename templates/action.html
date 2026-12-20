@@ -47,15 +47,20 @@
           <select id="src-melee"><option value="">— нет —</option>
             {% for mid, mname in melee_moves %}<option value="{{ mid }}" data-name="{{ mname }}">{{ mname }}</option>{% endfor %}
           </select></label>
+      </div>
+      {# действие существа: удар — во вкладке «Атака», «Дыхание» и всё со спасброском — в «Умении» (спасбросок по области заполнится сам) #}
+      {% if opts.monster_actions or opts.statblock %}
+      <div class="act-src" data-for="attack feature">
         {% if opts.monster_actions %}
         <label>Действие существа
           <select id="src-monster"><option value="">— своё —</option>
-            {% for a in opts.monster_actions %}<option value="{{ loop.index }}" data-name="{{ a.name }}" data-dtype="{{ a.dtype }}" data-econ="{{ a.econ }}" data-hint="{{ a.hint }}">{{ a.name }}</option>{% endfor %}
+            {% for a in opts.monster_actions %}<option value="{{ loop.index }}" data-name="{{ a.name }}" data-dtype="{{ a.dtype }}" data-econ="{{ a.econ }}" data-hint="{{ a.hint }}"{% if a.save %} data-save='{{ a.save|tojson }}'{% endif %}>{{ a.name }}{{ ' (спасбросок)' if a.save }}</option>{% endfor %}
           </select></label>
         <p class="muted small src-hint" id="monster-hint"></p>
         {% endif %}
         {% if opts.statblock %}<p class="small"><button type="button" class="linkbtn" data-statblock="{{ opts.statblock }}?frag=1">{{ icon('u-book') }} Статблок</button></p>{% endif %}
       </div>
+      {% endif %}
       <fieldset class="atk-box" id="atk-box" data-show="attack" data-actor="{{ actor_key }}" data-info="{{ url_for('attack_info', cid=c.id) }}" data-roll="{{ url_for('attack_roll', cid=c.id) }}" data-toggle="{{ url_for('attack_toggle', cid=c.id) }}">
         <legend>{{ icon('u-dice') }} Бросок атаки</legend>
         <label>По кому <select id="atk-target"><option value="">— выберите цель —</option>
@@ -91,7 +96,9 @@
         {% if opts.spells %}
         <label>Заклинание
           <select id="src-spell"><option value="">— своё —</option>
-            {% for sp in opts.spells %}<option value="{{ sp.id }}" data-ac-key="{{ sp.id if sp.id in ac_specs else '' }}">{{ sp.name }} ({{ 'заговор' if sp.level == 0 else sp.level ~ ' круг' }}{{ ', конц.' if sp.concentration }}{{ ', только ритуалом из книги' if sp.ritual_only }})</option>{% endfor %}
+            {% if opts.mon_spells %}<optgroup label="Заклинания существа">{% endif %}
+            {% for sp in opts.spells %}{% if opts.mon_spells and loop.index0 == opts.mon_spells.spells|length %}</optgroup><optgroup label="Ещё — сайт применяет сам">{% endif %}<option value="{{ sp.id }}" data-ac-key="{{ sp.id if sp.id in ac_specs else '' }}">{{ sp.name }} ({{ sp.note if sp.mon else ('заговор' if sp.level == 0 else sp.level ~ ' круг') }}{{ ', конц.' if sp.concentration }}{{ ', только ритуалом из книги' if sp.ritual_only }})</option>{% endfor %}
+            {% if opts.mon_spells %}</optgroup>{% endif %}
           </select></label>
         <label id="cast-way-field" hidden>Как накладывает
           <select name="cast_way" id="cast_way"></select></label>
@@ -185,7 +192,7 @@
         {% if off_turn %}<p class="small off-turn-hint">{{ icon('u-warning') }} Сейчас не ваш ход, поэтому действие отметится <b>реакцией</b> (атака по возможности, «Щит», «Контрзаклинание» и т. п.).{% if econ.get('reaction') %} <b>Реакция в этом раунде уже потрачена.</b>{% endif %}</p>{% endif %}
       </fieldset>
 
-      {% if opts.is_pc and (opts.slots or opts.pact or opts.resources or opts["items"]) %}
+      {% if (opts.is_pc or opts.mon_spells) and (opts.slots or opts.pact or opts.resources or opts["items"]) %}
       <fieldset>
         <legend>Траты</legend>
         <div class="row">
@@ -315,7 +322,7 @@
   function setRadio(name, v) { if (CHAIN && name === 'econ' && v === 'action') v = 'attack'; if (OFF_TURN && name === 'econ' && (v === 'action' || v === 'bonus')) v = 'reaction'; var el = f.querySelector('input[name=' + name + '][value="' + v + '"]'); if (el) el.checked = true; }
   function showType() {
     var t = f.querySelector('input[name=type]:checked').value;
-    f.querySelectorAll('.act-src').forEach(function (b) { b.hidden = b.dataset.for !== t; });
+    f.querySelectorAll('.act-src').forEach(function (b) { b.hidden = b.dataset.for.split(' ').indexOf(t) < 0; });
     // у каждого вида — только свои поля; скрытые не отправляются
     f.querySelectorAll('[data-show]').forEach(function (b) {
       var on = b.dataset.show.split(' ').indexOf(t) >= 0;
@@ -374,6 +381,50 @@
       }
     }, 0);
   }
+  /* Действие существа со спасброском («Дыхание», «Ужасающее присутствие»): вкладка «Умение», спасбросок по области
+     с характеристикой, Сл и «половиной при успехе», вид урона, состояние с повторным спасброском и сроком — из текста
+     (combat_rules.parse_monster_save). Удар существа — обратно во вкладку «Атака». Урон бросается за столом. */
+  var monFilled = false;
+  function monSet(name, v) { var el = f.elements[name]; if (el && !(el instanceof RadioNodeList)) el.value = v; }
+  function monsterSave(s) {
+    var ty = f.querySelector('input[name=type]:checked').value, sel = document.getElementById('src-monster');
+    if (monFilled) {                       // прежняя подстановка не переходит на другое действие
+      ['cond', 'cond_save_ab', 'cond_save_dc', 'cond_rounds'].forEach(function (n) { monSet(n, ''); });
+      var go = document.getElementById('gs_on'); if (go) go.checked = false;
+      if (window.DamageParts) DamageParts.drop('mon-part');
+      monFilled = false;
+    }
+    var want = s ? 'feature' : (sel && sel.value && ty === 'feature' ? 'attack' : '');
+    if (want && want !== ty) { var r = f.querySelector('input[name=type][value="' + want + '"]'); if (r) { r.checked = true; r.dispatchEvent(new Event('change', {bubbles: true})); } }
+    if (!s) return;
+    monFilled = true;
+    var on = document.getElementById('gs_on'), ab = document.getElementById('gs_ab');
+    on.checked = true; ab.value = s.ab; document.getElementById('gs_dc').value = s.dc; document.getElementById('gs_half').checked = !!s.half;
+    var AB_OF = {str: 'Силы', dex: 'Ловкости', con: 'Телосложения', int: 'Интеллекта', wis: 'Мудрости', cha: 'Харизмы'};
+    var parts = ['Спасбросок ' + AB_OF[s.ab] + ' Сл ' + s.dc + (s.half ? ', половина урона при успехе' : '')];
+    if (s.dmg) {
+      setRadio('effect', 'damage'); f.dtype.value = s.dtype || '';
+      parts.push('бросайте ' + s.dmg + (s.dtype ? ' (' + s.dtype + ')' : '') + ', в среднем ' + s.avg);
+      (s.extra || []).forEach(function (x) {
+        if (window.DamageParts) DamageParts.add(x.dtype, x.dice + ', в среднем ' + x.avg, 'mon-part');
+        parts.push('и ' + x.dice + (x.dtype ? ' (' + x.dtype + ')' : ''));
+      });
+    } else setRadio('effect', 'none');
+    if (s.cond) {
+      monSet('cond', s.cond);
+      var cs = f.elements.cond, cn = 'при провале — ' + ((cs.selectedOptions[0] || {}).textContent || '').toLowerCase();
+      if (s.rounds) cn += ' на ' + s.rounds + ' р.';
+      else if (s.dur) cn += ' до ' + (s.dur === 'end' ? 'конца' : 'начала') + ' следующего хода существа';
+      if (s.repeat) cn += ', спасбросок повторяется в ' + (s.when === 'start' ? 'начале' : 'конце') + ' хода цели';
+      parts.push(cn);
+      if (s.repeat) { monSet('cond_save_ab', s.ab); monSet('cond_save_dc', s.dc); monSet('cond_save_when', s.when || 'end'); }
+      var dur = f.elements.cond_dur;
+      if (s.dur && dur && Array.prototype.some.call(dur.options, function (o) { return o.value === s.dur; })) dur.value = s.dur;
+      if (s.rounds) monSet('cond_rounds', s.rounds);
+    }
+    var h = document.getElementById('monster-hint');
+    h.textContent = parts.join(' · ') + '.' + (s.dmg ? ' Выпавший урон впишите в «Сколько».' : '') + ' Спасброски целей — после «Записать».';
+  }
   f.addEventListener('change', function (e) {
     var el = e.target;
     if (el.id === 'src-spell' || el.name === 'type') autoSpell();
@@ -396,7 +447,8 @@
     }
     if (el.id === 'src-monster') {
       var om = el.selectedOptions[0];
-      if (om.value) { f.desc.value = om.dataset.name.replace(/^(легендарное|реакция): /, ''); if (om.dataset.dtype) f.dtype.value = om.dataset.dtype; document.getElementById('monster-hint').textContent = om.dataset.hint ? 'Бросайте: ' + om.dataset.hint : ''; setRadio('econ', om.dataset.econ); }
+      monsterSave(om.value && om.dataset.save ? JSON.parse(om.dataset.save) : null);
+      if (om.value) { f.desc.value = om.dataset.name.replace(/^(легендарное|реакция): /, ''); if (om.dataset.dtype && !om.dataset.save) f.dtype.value = om.dataset.dtype; if (!om.dataset.save) document.getElementById('monster-hint').textContent = om.dataset.hint ? 'Бросайте: ' + om.dataset.hint : ''; setRadio('econ', om.dataset.econ); }
     }
     if (el.id === 'src-spell') {
       var s = spells[el.value]; if (!s) return;
@@ -536,7 +588,7 @@
     var sp = document.getElementById('src-spell'), csf = document.getElementById('cs-level-field');
     if (csf) csf.hidden = !(sp && /^(counterspell|dispel-magic)$/.test(sp.value) && f.querySelector('input[name=type]:checked').value === 'spell');
     var fd = new FormData(f), t = f.querySelector('input[name=type]:checked').value;
-    var sel = Array.prototype.filter.call(f.querySelectorAll('.act-src[data-for="' + t + '"] select'), function (s) { return s.value; })[0];
+    var sel = Array.prototype.filter.call(f.querySelectorAll('.act-src[data-for~="' + t + '"] select'), function (s) { return s.value; })[0];
     fd.set('src_sel', sel ? sel.id + '=' + sel.value : '');
     fetch(box.dataset.url, {method: 'POST', body: fd, credentials: 'same-origin', headers: {'X-Requested-With': 'fetch'}})
       .then(function (r) { return r.json(); }).then(function (j) {
@@ -574,7 +626,7 @@
   }, true);
   // какой пункт выбран в списке «чем» — чтобы повторить действие
   f.addEventListener('submit', function () {
-    var t = f.querySelector('input[name=type]:checked').value, boxes = f.querySelectorAll('.act-src[data-for="' + t + '"] select'), box = Array.prototype.filter.call(boxes, function (s) { return s.value; })[0];
+    var t = f.querySelector('input[name=type]:checked').value, boxes = f.querySelectorAll('.act-src[data-for~="' + t + '"] select'), box = Array.prototype.filter.call(boxes, function (s) { return s.value; })[0];
     document.getElementById('src_sel').value = box ? box.id + '=' + box.value : '';
   });
   var LAST = {{ (last.data if last else none)|tojson }}, rb = document.getElementById('repeat-last');

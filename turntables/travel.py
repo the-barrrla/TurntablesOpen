@@ -1,10 +1,13 @@
 """Путешествие по карте мира.
 
-Масштаб карты — «миль в пикселе» (настройки карты, ключ mpp): задаётся шириной всей карты в милях или расстоянием между
-двумя местами. Переход — от места, где отряд сейчас (последний шаг пути), до точки, куда Мастер ставит отряд: расстояние
-по прямой, темп (быстрый 4 мили в час, обычный 3, медленный 2), часов пути в день (8 — обычный день; больше — форсированный
-марш), труднопроходимая местность и высокогорье (вдвое дольше каждое). Итог — дни пути и время прибытия по календарю мира;
-«Отряд сюда» с отметкой «перевести время» сдвигает часы мира и отмечает шаг пути временем прибытия.
+Масштаб карты — «миль в пикселе» (настройки карты, ключ mpp): задаётся линейкой (два конца шкалы масштаба, отмеченные на
+карте, и мили между ними), милями от левого края карты до правого или расстоянием между двумя местами.
+Переход — от места, где отряд сейчас (последний шаг пути), до точки, куда Мастер ставит отряд: расстояние по прямой,
+темп (быстрый 4 мили в час, обычный 3, медленный 2), часов пути в день (8 — обычный день; больше — форсированный
+марш), труднопроходимая местность и высокогорье (вдвое дольше каждое). Способ «Транспорт» (корабль, повозка, скакун,
+воздушный корабль) — своя скорость в милях в час: темп, местность и форсированный марш тогда не учитываются, отряд не идёт
+пешком. Итог — дни пути и время прибытия по календарю мира; «Отряд сюда» с отметкой «перевести время» сдвигает часы мира
+и отмечает шаг пути временем прибытия.
 
 Сайт только считает и подсказывает: спасброски форсированного марша, навигацию и встречи Мастер ведёт сам.
 
@@ -19,6 +22,16 @@ from . import world_calendar as wcal
 
 PACES = {"fast": ("быстрый", 4, "−5 к пассивному Восприятию"), "normal": ("обычный", 3, ""), "slow": ("медленный", 2, "можно двигаться скрытно")}
 DAY_HOURS = 8
+MAX_SPEED = 1000                                   # миль в час — потолок для своей скорости транспорта
+
+
+def speed_of(v):
+    """Скорость транспорта из поля формы («7,5», «30») или None, если вписано не число."""
+    try:
+        s = float(str(v or "").replace(",", ".").replace(" ", ""))
+    except ValueError:
+        return None
+    return s if math.isfinite(s) and 0 < s <= MAX_SPEED else None
 
 
 def miles_text(m):
@@ -27,23 +40,31 @@ def miles_text(m):
     return s + " " + (wcal.plural(int(n), "миля", "мили", "миль") if n == int(n) else "мили")
 
 
-def plan(miles, pace="normal", hours=DAY_HOURS, difficult=False, high=False):
-    """Расчёт перехода: часы пути, дни, минуты до прибытия (с ночёвками), спасброски форсированного марша."""
+def plan(miles, pace="normal", hours=DAY_HOURS, difficult=False, high=False, speed=None):
+    """Расчёт перехода: часы пути, дни, минуты до прибытия (с ночёвками), спасброски форсированного марша.
+    speed — миль в час транспорта: тогда темп, местность и форсированный марш не учитываются (отряд не идёт пешком)."""
     pace = pace if pace in PACES else "normal"
     hours = max(1, min(24, int(hours or DAY_HOURS)))
-    t = max(0.0, miles) / PACES[pace][1] * (2 if difficult else 1) * (2 if high else 1)        # часов в пути
+    if speed:
+        difficult = high = False
+        t = max(0.0, miles) / speed
+    else:
+        t = max(0.0, miles) / PACES[pace][1] * (2 if difficult else 1) * (2 if high else 1)    # часов в пути
     days = int(math.ceil(t / hours - 1e-9)) if t > 0 else 0
     last = t - (days - 1) * hours if days else 0.0                                              # часов пути в последний день
     minutes = int(round(((days - 1) * 24 + last) * 60)) if days else 0
-    saves = [{"hour": h, "dc": 10 + h - DAY_HOURS} for h in range(DAY_HOURS + 1, hours + 1)]      # в каждый полный день марша
+    saves = [] if speed else [{"hour": h, "dc": 10 + h - DAY_HOURS} for h in range(DAY_HOURS + 1, hours + 1)]  # в каждый полный день марша
     return {"miles": round(miles, 1), "pace": pace, "hours": hours, "time": round(t, 2), "days": days, "last": round(last, 2),
-            "minutes": minutes, "nights": max(0, days - 1), "saves": saves, "difficult": bool(difficult), "high": bool(high)}
+            "minutes": minutes, "nights": max(0, days - 1), "saves": saves, "difficult": bool(difficult), "high": bool(high),
+            "mode": "vehicle" if speed else "walk", "speed": speed or None}
 
 
 def notes(p):
     """Подсказки правил к расчёту — строки для Мастера."""
     out = []
-    if PACES[p["pace"]][2]:
+    if p.get("speed"):
+        out.append("Транспорт: отряд не идёт пешком, поэтому темп, местность и форсированный марш не учитываются.")
+    elif PACES[p["pace"]][2]:
         out.append(f"{PACES[p['pace']][0].capitalize()} темп: {PACES[p['pace']][2]}.")
     # форсированный марш: в полный день пути — все часы сверх восьми; если весь путь — один неполный день, только пройденные
     sv = p["saves"] if p["days"] > 1 else [s for s in p["saves"] if s["hour"] <= math.ceil(p["last"] - 1e-9)]
@@ -72,7 +93,8 @@ def summary(p, arrival=""):
     if not p["days"]:
         return "Отряд уже здесь."
     span = days_text(p["days"]) if p["time"] >= p["hours"] or p["days"] > 1 else span_hours(p["time"])
-    return f"{miles_text(p['miles'])}, {PACES[p['pace']][0]} темп: {span}" + (f"; прибытие {arrival}" if arrival else "")
+    how = f"на транспорте ({miles_text(p['speed'])} в час)" if p.get("speed") else f"{PACES[p['pace']][0]} темп"
+    return f"{miles_text(p['miles'])}, {how}: {span}" + (f"; прибытие {arrival}" if arrival else "")
 
 
 def span_hours(t):
@@ -111,8 +133,12 @@ def install(a):
         d = distance(m, x, y)
         if d is None:
             return None
-        p = plan(d, f.get("pace") or "normal", f.get("hours", type=int) or DAY_HOURS, f.get("difficult") == "1", f.get("high") == "1")
         wt = c["world_time"]
+        speed = speed_of(f.get("speed")) if f.get("mode") == "vehicle" else None
+        if f.get("mode") == "vehicle" and speed is None:
+            return {"miles": round(d, 1), "days": 0, "minutes": 0, "notes": [], "clock": wt is not None, "mode": "vehicle",
+                    "text": f"{miles_text(d)}. Впишите скорость транспорта: сколько миль в час он проходит."}
+        p = plan(d, f.get("pace") or "normal", f.get("hours", type=int) or DAY_HOURS, f.get("difficult") == "1", f.get("high") == "1", speed)
         cfg = a.cal_cfg(c["id"])
         if wt is not None and p["days"]:
             at = wt + p["minutes"]
@@ -134,7 +160,7 @@ def install(a):
         if x is None or y is None:
             return {"ok": False, "error": "Не удалось определить место на карте."}, 400
         if mpp(m) is None:
-            return {"ok": True, "scale": False, "text": "Масштаб карты не задан. Задайте его в меню «⋯» (поле «Масштаб»), и сайт посчитает дни пути."}
+            return {"ok": True, "scale": False, "text": "Масштаб карты не задан. Задайте его в меню «⋯» (раздел «Масштаб карты»: линейка на карте или мили), и сайт посчитает дни пути."}
         if last_point(mid) is None:
             return {"ok": True, "scale": True, "first": True, "text": "Отряда на карте ещё нет. Это будет первая точка пути."}
         return dict(compute(m, c, request.args, x, y), ok=True, scale=True)
@@ -171,17 +197,30 @@ def install(a):
                     err = "Эти места стоят в одной точке, выберите другие."
                 else:
                     st["mpp"] = miles / px
+        elif f.get("mode") == "line":                       # линейка: два конца шкалы масштаба, отмеченные на карте (static/campmap.js)
+            pts = [a._frac(f.get(k)) for k in ("x1", "y1", "x2", "y2")]
+            miles = num(f.get("miles"))
+            if None in pts:
+                err = "Отметьте на карте оба конца линейки."
+            elif miles is None or miles > 100000:
+                err = "Впишите, сколько миль между отмеченными точками."
+            else:
+                px = math.hypot((pts[2] - pts[0]) * m["w"], (pts[3] - pts[1]) * m["h"])
+                if px < 2:
+                    err = "Точки почти совпали: отметьте концы линейки заново."
+                else:
+                    st["mpp"] = miles / px
         else:
             width = num(f.get("width"))
             if width is None or width > 1000000:
-                err = "Впишите ширину всей карты в милях."
+                err = "Впишите, сколько миль от левого края карты до правого."
             else:
                 st["mpp"] = width / m["w"]
         if not err:
             db.execute("UPDATE campaign_maps SET settings = ? WHERE id = ?", (json.dumps(st, ensure_ascii=False), mid))
             a.bump(m["campaign_id"])
             db.commit()
-            done = done or f"Масштаб задан: ширина всей карты {miles_text(st['mpp'] * m['w'])}."
+            done = done or f"Масштаб задан: от левого края карты до правого {miles_text(st['mpp'] * m['w'])}."
         if request.headers.get("X-Requested-With") == "fetch":
             return ({"ok": False, "error": err}, 400) if err else {"ok": True, "mpp": st.get("mpp"), "text": done}
         flash(err or done, "error" if err else "ok")

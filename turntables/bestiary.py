@@ -59,6 +59,11 @@ def _txt(v, n=200):
     return " ".join((v or "").split())[:n]
 
 
+def _list(v, n=200):
+    """Поле из нескольких значений через запятую: без лишней запятой в конце («огонь, » из подсказки)."""
+    return _txt(v, n).strip(" ,;")
+
+
 # --------------------------------------------------------------------------
 # Свои враги
 # --------------------------------------------------------------------------
@@ -94,13 +99,13 @@ def clean_custom(form):
     data = {
         "size": form.get("size") if form.get("size") in SIZES else "Средний",
         "type": _txt(form.get("type"), 60), "align": _txt(form.get("align"), 60),
-        "ac": _int(form.get("ac"), 10, 0, 40), "ac_note": _txt(form.get("ac_note"), 60),
+        "ac": _int(form.get("ac"), 10, 0, 40), "ac_note": _list(form.get("ac_note"), 60),
         "hp": _int(form.get("hp"), 1, 1, 9999), "hd": _txt(form.get("hd"), 30).replace("d", "к"),
-        "speed": _txt(form.get("speed"), 120),
+        "speed": _list(form.get("speed"), 120),
         "ab": [_int(form.get(f"ab{i}"), 10, 1, 30) for i in range(6)],
-        "saves": _txt(form.get("saves"), 120), "skills": _txt(form.get("skills"), 200),
-        "vuln": _txt(form.get("vuln"), 200), "res": _txt(form.get("res"), 200), "imm": _txt(form.get("imm"), 200),
-        "cimm": _txt(form.get("cimm"), 200), "senses": _txt(form.get("senses"), 200), "langs": _txt(form.get("langs"), 200),
+        "saves": _list(form.get("saves"), 120), "skills": _list(form.get("skills"), 200),
+        "vuln": _list(form.get("vuln"), 200), "res": _list(form.get("res"), 200), "imm": _list(form.get("imm"), 200),
+        "cimm": _list(form.get("cimm"), 200), "senses": _list(form.get("senses"), 200), "langs": _list(form.get("langs"), 200),
         "cr": _txt(form.get("cr"), 8) or "0",
         "traits": parse_lines(form.get("traits")), "actions": parse_lines(form.get("actions")),
         "reactions": parse_lines(form.get("reactions")), "legendary": parse_lines(form.get("legendary")),
@@ -124,6 +129,82 @@ def form_values(m):
         "reactions": lines_text(m.get("reactions")), "legendary": lines_text(m.get("legendary")),
         "lair": lines_text(m.get("lair")),
         "notes": m.get("notes", ""), "base": m.get("base") or (m["id"] if not m.get("my") and m.get("id") else ""),
+    }
+
+
+# --------------------------------------------------------------------------
+# Подсказки формы своего врага: выпадающие списки полей (static/suggest.js). Числа, которые зависят от формы
+# (спасброски, навыки, кости хитов, пассивное Восприятие, КД доспеха), считает static/mon-form.js.
+# --------------------------------------------------------------------------
+BASE_TYPES = [("зверь", "beast"), ("дракон", "dragon"), ("чудовище", "monstrosity"), ("гуманоид", "humanoid"),
+              ("нежить", "undead"), ("элементаль", "elemental"), ("исчадие", "fiend"), ("великан", "giant"),
+              ("конструкт", "construct"), ("небожитель", "celestial"), ("фея", "fey"), ("растение", "plant"),
+              ("аберрация", "aberration"), ("слизь", "ooze")]
+ALIGNS = [("законно-добрый", "ЗД"), ("нейтрально-добрый", "НД"), ("хаотично-добрый", "ХД"),
+          ("законно-нейтральный", "ЗН"), ("нейтральный", "Н"), ("хаотично-нейтральный", "ХН"),
+          ("законно-злой", "ЗЗ"), ("нейтрально-злой", "НЗ"), ("хаотично-злой", "ХЗ"),
+          ("без мировоззрения", "звери, конструкты"), ("любое мировоззрение", ""), ("любое не доброе", ""),
+          ("любое не законное", ""), ("любое злое", ""), ("любое хаотичное", "")]
+DAMAGE_WORDS = ["огонь", "холод", "электричество", "звук", "кислота", "яд", "некротическая энергия", "психическая энергия",
+                "излучение", "силовое поле", "дробящий", "колющий", "рубящий"]
+NONMAGIC = [("дробящий, колющий, рубящий от немагических атак", "оружие без магии"),
+            ("дробящий, колющий, рубящий от немагических атак, кроме нанесённых посеребрённым оружием",
+             "оборотни, дьяволы: серебро пробивает"),
+            ("дробящий, колющий, рубящий от немагических атак, кроме нанесённых адамантиновым оружием",
+             "големы: адамантин пробивает")]
+COND_IMM = [("отравление", "отравленный"), ("очарование", "очарованный"), ("испуг", "испуганный"), ("истощение", ""),
+            ("паралич", "парализованный"), ("окаменение", "окаменевший"), ("сбивание с ног", "сбитый с ног"),
+            ("захват", "схваченный"), ("опутанность", "опутанный"), ("ошеломление", "ошеломлённый"),
+            ("ослепление", "ослеплённый"), ("глухота", "оглохший"), ("бессознательность", "бессознательный"),
+            ("недееспособность", "недееспособный")]
+SENSES = [("тёмное зрение 60 фт.", "в темноте — как при тусклом свете"), ("тёмное зрение 120 фт.", ""),
+          ("тёмное зрение 30 фт.", ""), ("слепое зрение 10 фт.", "видит без глаз"), ("слепое зрение 30 фт.", ""),
+          ("слепое зрение 60 фт.", ""), ("слепое зрение 60 фт. (слеп за пределами этого радиуса)", "слизи, черви"),
+          ("чувство вибрации 60 фт.", "чует движение по земле"), ("истинное зрение 120 фт.", "видит невидимое и сквозь иллюзии")]
+SPEEDS = ["30 фт.", "40 фт.", "20 фт.", "25 фт.", "50 фт.", "10 фт.", "летая 60 фт.", "летая 80 фт.", "летая 30 фт.",
+          "летая 40 фт. (парит)", "плавая 30 фт.", "плавая 40 фт.", "лазая 30 фт.", "лазая 20 фт.", "копая 20 фт.",
+          "копая 10 фт."]
+LANG_EXTRA = [("телепатия 60 фт.", ""), ("телепатия 120 фт.", ""), ("понимает Общий, но не говорит", ""),
+              ("понимает языки своего создателя, но не говорит", "конструкты, нежить"),
+              ("языки, известные при жизни", "нежить"), ("—", "не знает языков")]
+
+
+def _kind(v):
+    """«тёмное зрение 60 фт.» → «тёмное зрение»: такое значение уже вписано, если есть с любым числом."""
+    return re.sub(r"\s*\d.*$", "", v)
+
+
+def form_hints():
+    """Списки подсказок для полей формы своего врага ({поле: [{v, a, h, sep}]}), как их ждёт suggest.js:
+    a — другие слова, по которым пункт находится, h — пояснение второй строкой, sep — разделитель перед пунктом
+    в поле из нескольких значений (физический урон от немагических атак отделяется «;», как в бестиарии)."""
+    from turntables import dnd_data                  # SPELLS_BY_ID — при каждом вызове: свои заклинания меняют его на лету
+    from turntables.dnd_data import SKILLS
+    from turntables.proficiencies import EQUIPMENT, LANGUAGES
+    seen = {t for t, _ in BASE_TYPES}
+    types = [{"v": t, "a": [en]} for t, en in BASE_TYPES]
+    for t in sorted({m.get("type", "") for m in SRD}, key=lambda t: (-sum(m.get("type") == t for m in SRD), t)):
+        if t and t not in seen:
+            seen.add(t)
+            types.append({"v": t})
+    damage = [{"v": d} for d in DAMAGE_WORDS] + [{"v": v, "h": h, "sep": "; ", "a": ["немагическ"]} for v, h in NONMAGIC]
+    return {
+        "type": types,
+        "align": [{"v": v, "a": [a] if a and a.isupper() else [], "h": "" if a.isupper() else a} for v, a in ALIGNS],
+        "dmg": damage,
+        "cond": [{"v": v, "a": [a] if a else []} for v, a in COND_IMM],
+        "senses": [{"v": v, "h": h, "k": _kind(v)} for v, h in SENSES],
+        "speed": [{"v": v, "k": _kind(v)} if _kind(v) else {"v": v} for v in SPEEDS],
+        "langs": [{"v": name, "h": kind if kind != "обычный" else ""} for _, name, kind in LANGUAGES]
+                 + [{"v": v, "h": h} for v, h in LANG_EXTRA],
+        # для чисел, которые считает страница: навыки с характеристикой, доспехи с КД
+        "skills_ab": [[s["name"], ["str", "dex", "con", "int", "wis", "cha"].index(s["ability"])] for s in SKILLS],
+        "armor": [{"v": a["name"].lower(), "ac": a["ac"], "dex": a["dex"], "max": a["dex_max"], "shield": a["category"] == "shield"}
+                  for a in EQUIPMENT["armor"]],
+        # «+ заклинание» (static/mon-spells.js): справочник вместе со своими заклинаниями Мастера, lv — круг
+        "spell": [{"v": sp["name"], "a": [x for x in [sp.get("en")] + list(sp.get("aliases") or []) if x],
+                   "note": f"{sp['level']} круг" if sp["level"] else "заговор", "lv": sp["level"]}
+                  for sp in sorted(dnd_data.SPELLS_BY_ID.values(), key=lambda sp: sp["name"].lower().replace("ё", "е"))],
     }
 
 

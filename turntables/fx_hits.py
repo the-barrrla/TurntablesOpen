@@ -121,7 +121,7 @@ def resolve(src_sel, kind, dtype, weapons=None, spell_ids=(), monster_names=(), 
         return "i", clean_id(items[val]), "+".join(types)
     if kind == "attack" and src == "src-melee" and val in MELEE_IDS:
         return "w", val, "+".join(types or ["bludg"])
-    if kind == "attack" and src == "src-monster":
+    if kind in ("attack", "feature") and src == "src-monster":         # «Дыхание» существа записывается «Умением»
         idx = int(val) - 1 if val.isdigit() else -1
         sub = natural_sub(monster_names[idx]) if 0 <= idx < len(monster_names) else ""
         return ("n", sub, "+".join(types)) if (sub or types) else ("", "", "")

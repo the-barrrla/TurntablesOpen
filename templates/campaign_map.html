@@ -46,7 +46,7 @@
 </div>
 {% else %}
 <div class="cm-wrap" data-cm data-admin="{{ 1 if is_admin else 0 }}" data-csrf="{{ csrf_token() }}"
-     data-urls='{{ {"data": url_for("map_data", mid=m.id), "place": url_for("map_place", mid=m.id), "path": url_for("map_path", mid=m.id), "edit": url_for("map_edit", mid=m.id), "travel": url_for("map_travel", mid=m.id) if is_admin else ""}|tojson }}'>
+     data-urls='{{ {"data": url_for("map_data", mid=m.id), "place": url_for("map_place", mid=m.id), "path": url_for("map_path", mid=m.id), "edit": url_for("map_edit", mid=m.id), "travel": url_for("map_travel", mid=m.id) if is_admin else "", "scale": url_for("map_scale", mid=m.id) if is_admin else ""}|tojson }}'>
   <script type="application/json" data-cm-json>{{ data|tojson }}</script>
   <div class="cm-stage" tabindex="0" aria-label="Карта «{{ m.title }}»: масштаб колесом или двумя пальцами, сдвиг перетаскиванием">
     <div class="cm-world" style="width: {{ m.w }}px; height: {{ m.h }}px">
@@ -95,11 +95,17 @@
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="rename">
             <label>Название <input name="title" value="{{ m.title }}" maxlength="80"></label><button class="btn btn-small">Сохранить</button>
           </form>
+          {% set across = ((data.mpp * m.w)|round(1)|string).rstrip('0').rstrip('.') if data.mpp else '' %}
+          <div class="cm-rename cm-scale">
+            <b class="cm-scale-t">Масштаб карты</b>
+            <span class="muted small" data-cm-scale-now>{% if data.mpp %}Сейчас от левого края до правого {{ across|replace('.', ',') }} {{ 'мили' if '.' in across else (across|int)|plural('миля', 'мили', 'миль') }}.{% else %}Нужен, чтобы сайт считал дни пути в «Отряд сюда».{% endif %}</span>
+            <button type="button" class="btn btn-small" data-cm-ruler>{{ icon('u-ruler') }} Отмерить линейкой на карте</button>
+            <span class="muted small">Отметьте два конца шкалы масштаба на карте и впишите её мили.</span>
+          </div>
           <form method="post" action="{{ url_for('map_scale', mid=m.id) }}" class="cm-rename cm-scale">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <label>Масштаб: вся карта в ширину, миль <input name="width" inputmode="decimal" maxlength="9" value="{{ ((data.mpp * m.w)|round(1)|string).rstrip('0').rstrip('.') if data.mpp else '' }}" placeholder="600"></label>
+            <label>…или от левого края карты до правого (с запада на восток), миль <input name="width" inputmode="decimal" maxlength="9" value="{{ across }}" placeholder="600" data-cm-scale-w></label>
             <button class="btn btn-small">Задать</button>
-            <span class="muted small">{% if data.mpp %}Сейчас вся карта {{ ((data.mpp * m.w)|round(1)|string).rstrip('0').rstrip('.') }} миль в ширину.{% else %}Нужен, чтобы сайт считал дни пути в «Отряд сюда».{% endif %}</span>
           </form>
           {% if data.places|length > 1 %}
           <form method="post" action="{{ url_for('map_scale', mid=m.id) }}" class="cm-rename cm-scale">
@@ -159,10 +165,13 @@
     <fieldset class="cm-travel" data-cm-travel hidden>
       <legend>{{ icon('u-compass') }} Переход</legend>
       <div class="cm-travel-ctl" data-tr-ctl>
-        <label>Темп <select name="pace"><option value="fast">Быстрый — 4 мили в час</option><option value="normal" selected>Обычный — 3 мили в час</option><option value="slow">Медленный — 2 мили в час</option></select></label>
+        <label class="cm-travel-wide">Способ перемещения <select name="mode"><option value="walk" selected>Пешком</option><option value="vehicle">Транспорт: своя скорость</option></select></label>
+        <label data-tr-walk>Темп <select name="pace"><option value="fast">Быстрый — 4 мили в час</option><option value="normal" selected>Обычный — 3 мили в час</option><option value="slow">Медленный — 2 мили в час</option></select></label>
+        <label data-tr-ride hidden>Скорость, миль в час <input type="number" name="speed" min="0.1" max="1000" step="any" inputmode="decimal" placeholder="Например, 8"></label>
         <label>Часов пути в день <input type="number" name="hours" min="1" max="24" value="8"></label>
-        <label class="switch sw-line"><input type="checkbox" name="difficult"><span class="slider"></span> Труднопроходимая местность</label>
-        <label class="switch sw-line"><input type="checkbox" name="high"><span class="slider"></span> Высокогорье</label>
+        <label class="switch sw-line" data-tr-walk><input type="checkbox" name="difficult"><span class="slider"></span> Труднопроходимая местность</label>
+        <label class="switch sw-line" data-tr-walk><input type="checkbox" name="high"><span class="slider"></span> Высокогорье</label>
+        <p class="muted small cm-travel-wide" data-tr-ride hidden>Корабль, повозка, скакун: штрафов пешего пути нет. <span class="help-wrap"><button type="button" class="help-q" aria-label="Подробнее" aria-expanded="false">?</button><span class="help-pop" role="note" hidden>Скорости судов по «Руководству Мастера», миль в час: воздушный корабль 8, галера 4, ладья 3, военный корабль 2,5, парусный корабль 2, гребная лодка 1,5, килевая лодка 1. Судно с командой идёт круглые сутки: 24 часа пути в день. Способ и скорость сайт запомнит для этой карты.</span></span></p>
       </div>
       <div class="cm-travel-sum" data-tr-sum></div>
       <label class="switch sw-line" data-tr-go><input type="checkbox" name="travel" value="1" checked><span class="slider"></span> Перевести время мира до прибытия</label>
@@ -170,6 +179,16 @@
     <p class="small"><button type="button" class="btn btn-small btn-ghost" data-rtable="cat:Встречи" data-cid="{{ c.id }}">{{ icon('u-dice') }} Встреча в пути</button>
       <span class="muted">к20 по таблице местности: лес, горы, город или своя</span></p>
     <div class="row cm-dlg-foot"><button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button><button class="btn">Отметить</button></div>
+  </form>
+</dialog>
+<dialog class="modal cm-dlg" id="cm-ruler" aria-labelledby="cm-ruler-t">
+  <form data-cm-ruler-form>
+    <h2 id="cm-ruler-t">{{ icon('u-ruler') }} Линейка масштаба</h2>
+    <label>Миль между точками <span class="muted small">число со шкалы на карте</span>
+      <input name="miles" inputmode="decimal" maxlength="9" required placeholder="100" autocomplete="off"></label>
+    <p class="muted small cm-ruler-sum" data-cm-ruler-sum></p>
+    <div class="row cm-dlg-foot"><button type="button" class="linkbtn cm-again" data-cm-ruler-again>{{ icon('u-undo') }} Отметить заново</button>
+      <button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button><button class="btn">Задать</button></div>
   </form>
 </dialog>
 {% endif %}

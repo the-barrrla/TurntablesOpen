@@ -271,10 +271,10 @@ def install(a):
                                        "href": href(ty="attack", pick=f"src-weapon={w['id']}", econ="reaction")})
         for i, m in enumerate(opts.get("monster_actions") or [], 1):
             slot = {"action": "action", "reaction": "reaction"}.get(m["econ"], "action")
-            groups[slot].append({"name": m["name"], "sub": (m.get("hint") or "")[:80], "ok": True, "why": "",
-                                 "href": href(ty="attack", pick=f"src-monster={i}", econ=slot)})
+            groups[slot].append({"name": m["name"], "sub": (m.get("hint") or "")[:80], "ok": True, "why": "",          # со спасброском — «Умение»
+                                 "href": href(ty="feature" if m.get("save") else "attack", pick=f"src-monster={i}", econ=slot)})
         tv = a.tracker_view(opts["ch"]) if opts.get("is_pc") else None
-        free = {x["level"]: x["max"] - x["used"] for x in (tv["slots"] if tv else [])}
+        free = {x["level"]: x["max"] - x["used"] for x in (tv["slots"] if tv else opts.get("slots") or [])}      # у врага — ячейки статблока
         pact = (tv or {}).get("pact")
         for sp in opts.get("spells") or []:
             t = (sp.get("time") or "").lower()
@@ -283,13 +283,16 @@ def install(a):
                 continue
             ok, why = True, ""
             left = sum(n for lvl, n in free.items() if lvl >= sp["level"]) + (pact["count"] - pact["used"] if pact and pact["level"] >= sp["level"] else 0)
-            if sp["level"] and not left and not any(w.get("res") for w in sp.get("ways") or []):
+            mon = sp.get("mon")          # заклинание врага из статблока: неограниченно, «N/день» или ячейкой
+            if mon and mon["use"] == "day" and not mon.get("left"):
+                ok, why = False, f"{mon['per_day']}/день — на сегодня всё"
+            elif sp["level"] and not left and not any(w.get("res") for w in sp.get("ways") or []) and not (mon and mon["use"] != "slot"):
                 ok, why = False, f"нет ячеек {sp['level']} круга и выше"
             elif sp.get("ritual_only"):
                 ok, why = False, "только ритуалом из книги"
             elif slot == "action" and bspell and sp["level"]:
                 ok, why = False, "уже наложено бонусное заклинание, можно только заговор"
-            sub = ("заговор" if not sp["level"] else f"{sp['level']} круг · свободно ячеек: {left}")
+            sub = sp["note"] if mon else ("заговор" if not sp["level"] else f"{sp['level']} круг · свободно ячеек: {left}")
             groups[slot].append({"name": sp["name"], "sub": sub, "ok": ok, "why": why,
                                  "href": href(ty="spell", pick=f"src-spell={sp['id']}", econ=slot)})
         res = {r["name"]: r for r in (tv or {}).get("resources") or []}

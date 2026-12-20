@@ -1,5 +1,6 @@
 """Карта мира в настоящем браузере: путешествие — в окне «Отряд сюда» виден расчёт перехода (мили, темп, дни, прибытие,
-подсказки), смена темпа пересчитывает его, «Отметить» переводит время мира.
+подсказки), смена темпа пересчитывает его, способ «Транспорт» прячет темп и местность и считает по своей скорости
+(и запоминается для карты), «Отметить» переводит время мира.
 Запускается отдельно: python tests/browser_travel.py (нужен playwright; берётся системный Edge, если встроенного Chromium нет).
 """
 import logging
@@ -58,12 +59,32 @@ with sync_playwright() as p:
     ok("−5 к пассивному Восприятию" in gm.inner_text("#cm-step [data-tr-sum]"), "смена темпа пересчитывает переход и подсказки")
     if os.environ.get("VTT_SHOTS"):
         gm.screenshot(path=os.path.join(os.environ["VTT_SHOTS"], "p12-travel.png"))
+    vis = "(function (s) { var e = document.querySelector('#cm-step ' + s); return !!(e && e.getClientRects().length); })"
+    ok(not gm.evaluate(vis + "('[name=speed]')") and gm.evaluate(vis + "('[name=difficult]')"), "пешком: темп и местность видны, скорости транспорта нет")
+    gm.select_option("#cm-step [name=mode]", "vehicle")
+    gm.wait_for_function("document.querySelector('#cm-step [data-tr-sum]').textContent.indexOf('Впишите скорость') >= 0")
+    ok(gm.evaluate(vis + "('[name=speed]')") and not gm.evaluate(vis + "('[name=pace]')") and not gm.evaluate(vis + "('[name=difficult]')") and not gm.evaluate(vis + "('[name=high]')")
+       and not gm.locator("#cm-step [data-tr-go]").is_visible(), "транспорт: темп и местность спрятаны, видна скорость; без скорости время мира не переводится")
+    gm.fill("#cm-step [name=speed]", "30")
+    gm.wait_for_function("document.querySelector('#cm-step [data-tr-sum]').textContent.indexOf('на транспорте (30 миль в час)') >= 0")
+    t = gm.inner_text("#cm-step [data-tr-sum]")
+    ok("не идёт пешком" in t and "Форсированный марш:" not in t and gm.locator("#cm-step [data-tr-go]").is_visible(), "скорость вписана — пересчёт без штрафов пешего пути: " + t.splitlines()[0])
+    if os.environ.get("VTT_SHOTS"):
+        gm.screenshot(path=os.path.join(os.environ["VTT_SHOTS"], "p12-travel-vehicle.png"))
     gm.fill("#cm-step [name=label]", "Старая шахта")
     gm.click("#cm-step form button.btn:not(.btn-ghost)")
     gm.wait_for_selector("#cm-step", state="hidden")
     wt = q("SELECT world_time FROM campaigns WHERE id = ?", (cid,))[0]["world_time"]
     last = q("SELECT * FROM map_path WHERE map_id = ? ORDER BY id DESC LIMIT 1", (mid,))[0]
     ok(wt > START and last["world_time"] == wt and last["label"] == "Старая шахта", f"«Отметить»: время мира ушло вперёд на {(wt - START) // 60} ч, шаг пути отмечен прибытием")
+    gm.wait_for_timeout(400)
+    gm.click("[data-cm-mode=step]")
+    gm.mouse.click(box[0] + box[2] * .3, box[1] + box[3] * .4)
+    gm.wait_for_selector("#cm-step[open] [data-cm-travel]:not([hidden])")
+    gm.wait_for_function("document.querySelector('#cm-step [data-tr-sum]').textContent.indexOf('на транспорте (30 миль в час)') >= 0")
+    ok(gm.input_value("#cm-step [name=mode]") == "vehicle" and gm.input_value("#cm-step [name=speed]") == "30" and "Транспорт" in gm.inner_text("#cm-step .ps-btn >> nth=0"),
+       "способ и скорость запомнились для карты: окно открылось сразу с транспортом 30 миль в час")
+    gm.click("#cm-step [data-close-dialog]")
     ok(not errors, "ошибок JavaScript нет: " + "; ".join(errors)[:300])
     b.close()
 server.shutdown()

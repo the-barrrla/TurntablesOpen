@@ -89,6 +89,59 @@ def parse_monster_attack(line):
     return out
 
 
+SAVE_RX = re.compile(r"спасброс\w*\s+(Силы|Ловкости|Телосложения|Интеллекта|Мудрости|Харизмы)\s+Сл\s*(\d+)", re.I)
+SAVE_AB = {"силы": "str", "ловкости": "dex", "телосложения": "con", "интеллекта": "int", "мудрости": "wis", "харизмы": "cha"}
+# состояние после проваленного спасброска — по слову в тексте (первое после «Сл N»)
+COND_STEMS = [("испуган", "frightened"), ("отравл", "poisoned"), ("ошеломл", "stunned"), ("парализ", "paralyzed"),
+              ("ослепл", "blinded"), ("оглох", "deafened"), ("очарован", "charmed"), ("опутан", "restrained"),
+              ("схвачен", "grappled"), ("с ног", "prone"), ("ничком", "prone"), ("недееспособ", "incapacitated"),
+              ("окамен", "petrified"), ("без сознания", "unconscious"), ("теряет сознание", "unconscious"),
+              ("теряют сознание", "unconscious")]
+NUM_WORDS = {"одну": 1, "один": 1, "две": 2, "два": 2, "три": 3, "десять": 10}
+
+
+def parse_monster_save(line):
+    """Действие существа со спасброском, без броска атаки: «Каждое существо … совершает спасбросок Ловкости Сл 13,
+    получая 24 (7к6) урона огнём при провале или половину этого урона при успехе.»
+    → {"ab": "dex", "dc": 13, "half": True, "dmg": "7к6", "avg": 24, "dtype": "огонь", "extra": [...],
+       "cond": "", "repeat": False, "when": "end", "dur": "", "rounds": 0} или None (нет спасброска или это атака — у неё спасбросок лишь довесок к попаданию)."""
+    line = line or ""
+    m = SAVE_RX.search(line)
+    if not m or re.search(r"[+−-]\s?\d+\s*к попаданию", line):
+        return None
+    after = line[m.end():]
+    low = after.lower()
+    out = {"ab": SAVE_AB[m.group(1).lower()], "dc": int(m.group(2)), "dmg": "", "avg": 0,
+           "half": bool(re.search(r"половин\w*\s+(?:\w+\s+){0,2}урон", low)),       # не «половину скорости полёта»
+           "dtype": "", "extra": [], "cond": "", "repeat": False, "when": "end", "dur": "", "rounds": 0}
+    prev = 0
+    for mm in re.finditer(r"(\d+)\s*\((\d+\s*к\s*\d+(?:\s*[+−-]\s*\d+)?)\)", after):
+        pre = " ".join(after[prev:mm.start()].split()[-3:])
+        post = re.split(r"плюс|,|\.|;|\sпри\s|\sи\s", after[mm.end():], maxsplit=1)[0]
+        prev = mm.end()
+        t = dtype_id(post) or dtype_id(pre)
+        if not t and "урон" not in (pre + post).lower():
+            continue                     # «максимум хитов уменьшается на 10 (3к6)», лечение — не урон
+        part = {"dice": re.sub(r"\s+", "", mm.group(2)).replace("−", "-"), "avg": int(mm.group(1)), "dtype": DTYPE_RU.get(t, "")}
+        if not out["dmg"]:
+            out.update(dmg=part["dice"], avg=part["avg"], dtype=part["dtype"])
+        else:
+            out["extra"].append(part)
+    hit = [(low.find(stem), cid) for stem, cid in COND_STEMS if stem in low]
+    if hit:
+        out["cond"] = min(hit)[1]
+        out["repeat"] = bool(re.search(r"повтор\w*\s+(этот\s+)?спасброс", low))
+        out["when"] = "start" if out["repeat"] and re.search(r"повтор[^.]*в начале", low) else "end"
+        turn = re.search(r"до (конца|начала) (?:его |её |их )?следующего хода(?! цели)", low)
+        span = re.search(r"на (\d+|одну|один|две|два|три|десять) (минут|раунд)", low)
+        if turn and "своего следующего" not in low[max(0, turn.start() - 10):turn.end()]:
+            out["dur"] = "end" if turn.group(1) == "конца" else "start"      # до хода самого существа
+        elif span:
+            n = int(span.group(1)) if span.group(1).isdigit() else NUM_WORDS[span.group(1)]
+            out["dur"], out["rounds"] = "rounds", n * (10 if span.group(2) == "минут" else 1)
+    return out
+
+
 def crit_dice(expr):
     """Крит: удвоить кости, модификатор не трогать. «1к8+4» → «2к8+4», «2к6 + 1к8 + 3» → «4к6 + 2к8 + 3»."""
     return DICE_RX.sub(lambda m: f"{2 * int(m.group(1) or 1)}к{m.group(2)}", expr or "")

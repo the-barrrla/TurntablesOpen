@@ -8,7 +8,14 @@
    ({max: 10, reset: "none"}: так «Свой ресурс» трекера подставляет количество и «вручную»).
    <input data-suggest-src="/url">: список берётся с сервера один раз ({monsters: [{name, en, cr, hp, …}]} — бестиарий),
    подсказки показываются только по введённому; Enter без выбора берёт первую. При выборе поле шлёт событие
-   «suggest-pick» с выбранным пунктом в detail. */
+   «suggest-pick» с выбранным пунктом в detail.
+   data-suggest-multi — в поле несколько значений через запятую («огонь, холод»): подсказка ищет по значению под
+   курсором, уже вписанные не предлагает (k пункта — начало, по которому значение считается вписанным, например
+   «ЛОВ» у «ЛОВ +5»), выбранное ставит на его место и дописывает «, » для следующего; sep пункта — свой разделитель
+   перед ним («; » перед «… от немагических атак», как в бестиарии). Лишняя запятая в конце уходит, когда поле
+   теряет фокус. data-suggest-max="N" — показать больше восьми пунктов (список прокручивается).
+   data-suggest-typed — список только по введённому: пустое поле в фокусе ничего не показывает (поиск заклинания для
+   своего врага — список не закрывает соседние кнопки). */
 (function () {
   'use strict';
   var MAX = 8, data = {}, box = null, cur = null, items = [], active = -1, srcs = {};
@@ -22,11 +29,13 @@
     return data[id];
   }
   function low(s) { return s.toLowerCase().replace(/ё/g, 'е'); }
-  function match(list, q, startOnly) {
+  function match(list, q, startOnly, max, skip) {
     q = low(q.trim());
+    max = max || MAX;
     var starts = [], inside = [];
     list.some(function (o) {
-      if (starts.length >= MAX) return true;       // первые места уже заняты — дальше список не нужен
+      if (starts.length >= max) return true;       // первые места уже заняты — дальше список не нужен
+      if (skip && skip(o)) return;
       if (!q) { starts.push({o: o}); return; }
       var names = [o.v].concat(o.a || []), best = null;
       names.forEach(function (n) {
@@ -37,7 +46,25 @@
       });
       if (best) (best.rank ? inside : starts).push({o: o, via: best.via});
     });
-    return starts.concat(inside).slice(0, MAX);
+    return starts.concat(inside).slice(0, max);
+  }
+  // поле из нескольких значений: где начинается и кончается значение под курсором
+  var SEP = /[,;]/;
+  function part(input) {
+    var v = input.value, at = input.selectionStart == null ? v.length : input.selectionStart,
+        pre = v.slice(0, at), post = v.slice(at), a = Math.max(pre.lastIndexOf(','), pre.lastIndexOf(';')) + 1,
+        b = post.search(SEP);
+    b = b < 0 ? v.length : at + b;
+    return {start: a, end: b, q: v.slice(a, b)};
+  }
+  // уже вписанные значения (кроме того, что под курсором) — их не предлагаем
+  function taken(input, p) {
+    var rest = low(input.value.slice(0, p.start) + ',' + input.value.slice(p.end)),
+        toks = rest.split(SEP).map(function (t) { return t.trim(); }).filter(Boolean);
+    return function (o) {
+      var k = low(o.k || o.v);
+      return k.indexOf(',') >= 0 ? rest.indexOf(k) >= 0 : toks.some(function (t) { return t.indexOf(k) === 0; });
+    };
   }
   function hide() { if (box) box.hidden = true; items = []; active = -1; }
   // список с сервера (бестиарий): грузится один раз на адрес, потом ищем у себя
@@ -65,9 +92,11 @@
       });
       return;
     }
-    var list = lists(input.dataset.suggestList)[input.dataset.suggest] || [];
-    items = match(list, input.value, input.hasAttribute('data-suggest-start'));
-    if (items.length === 1 && items[0].o.v.toLowerCase() === input.value.trim().toLowerCase() && !items[0].via) items = [];
+    var list = lists(input.dataset.suggestList)[input.dataset.suggest] || [],
+        multi = input.hasAttribute('data-suggest-multi'), p = multi ? part(input) : {q: input.value};
+    if (!p.q.trim() && input.hasAttribute('data-suggest-typed')) { hide(); return; }
+    items = match(list, p.q, input.hasAttribute('data-suggest-start'), +input.dataset.suggestMax || MAX, multi ? taken(input, p) : null);
+    if (items.length === 1 && items[0].o.v.toLowerCase() === p.q.trim().toLowerCase() && !items[0].via) items = [];
     render(input);
   }
   // подсказки с сервера (поле поиска шапки): до трёх совпадений, выбор ведёт по ссылке
@@ -114,7 +143,15 @@
     if (!cur || !items[i]) return;
     if (items[i].href) { location.href = items[i].href; return; }
     var o = items[i].o, el = cur, f = o.f, form = cur.form;   // до события input: оно заново строит список (items)
-    el.value = o.v;
+    var multi = el.hasAttribute('data-suggest-multi');
+    if (multi) {                                   // на место значения под курсором; дальше — «, » для следующего
+      var p = part(el), head = el.value.slice(0, p.start).replace(/[,;]?\s*$/, ''), tail = el.value.slice(p.end),
+          val = (head ? head + (o.sep || ', ') : '') + o.v;
+      el.value = val + (tail.trim() ? tail : ', ');
+      el.setSelectionRange(val.length + (tail.trim() ? 0 : 2), val.length + (tail.trim() ? 0 : 2));
+    } else {
+      el.value = o.v;
+    }
     el.dispatchEvent(new Event('input', {bubbles: true}));
     if (f && form) Object.keys(f).forEach(function (k) {     // поля той же формы: количество, «когда восстанавливается»
       var fld = form.elements[k];
@@ -125,6 +162,7 @@
     });
     hide();
     el.dispatchEvent(new CustomEvent('suggest-pick', {bubbles: true, detail: o}));
+    if (multi && document.activeElement === el) show(el);    // список следующих значений
   }
   function mark(i) {
     active = (i + items.length) % items.length;
@@ -133,7 +171,18 @@
   var SEL = 'input[data-suggest], input[data-suggest-url], input[data-suggest-src]';
   document.addEventListener('focusin', function (e) { if (e.target.matches && e.target.matches(SEL)) show(e.target); });
   document.addEventListener('input', function (e) { if (e.target === cur && e.target.matches(SEL)) show(e.target); });
-  document.addEventListener('focusout', function (e) { if (e.target === cur) setTimeout(hide, 100); });
+  document.addEventListener('focusout', function (e) {
+    var el = e.target;
+    if (el === cur) setTimeout(function () { if (cur === el && document.activeElement !== el) hide(); }, 100);   // фокус ушёл в соседнее поле с подсказками — его список не трогаем
+    if (el.hasAttribute && el.hasAttribute('data-suggest-multi') && /[,;]\s*$/.test(el.value)) {   // «огонь, » → «огонь»
+      el.value = el.value.replace(/[,;\s]+$/, '');
+      el.dispatchEvent(new Event('input', {bubbles: true}));
+    }
+  });
+  // в поле из нескольких значений курсор мог уйти к другому значению — список по нему
+  document.addEventListener('click', function (e) {
+    if (e.target === cur && e.target.hasAttribute('data-suggest-multi')) show(cur);
+  });
   document.addEventListener('keydown', function (e) {
     if (e.target !== cur || !box || box.hidden || !items.length) return;
     if (e.key === 'ArrowDown') { e.preventDefault(); mark(active + 1); }

@@ -19,7 +19,9 @@
 
 .cm-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 19rem; gap: 1rem; align-items: start; }
 .cm-stage { position: relative; height: min(76vh, 52rem); min-height: 22rem; overflow: hidden; border-radius: var(--r-xl); border: 1px solid var(--border);
-  background: radial-gradient(ellipse at 50% 40%, color-mix(in srgb, var(--accent) 6%, var(--bg2)), var(--bg)); touch-action: none; cursor: grab; outline: none; }
+  background: radial-gradient(ellipse at 50% 40%, color-mix(in srgb, var(--accent) 6%, var(--bg2)), var(--bg)); touch-action: none; cursor: grab; outline: none;
+  user-select: none; -webkit-user-select: none; }                 /* иначе перетаскивание выделяет подписи мест, и следующий рывок браузер тянет как текст */
+.cm-pop { user-select: text; -webkit-user-select: text; }
 .cm-stage:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
 .cm-stage.dragging { cursor: grabbing; }
 .cm-stage.picking { cursor: crosshair; }
@@ -64,9 +66,14 @@
 .cm-hint { position: absolute; left: 50%; bottom: .9rem; transform: translateX(-50%); z-index: 6; margin: 0; padding: .45em 1em; border-radius: var(--r-lg); max-width: calc(100% - 7rem);
   background: color-mix(in srgb, var(--panel) 92%, transparent); border: 1px solid var(--accent); font: 600 var(--fs-sm) var(--font-ui); text-align: center; box-shadow: var(--elev-2); }
 
-/* карточка места поверх карты */
-.cm-pop { position: absolute; z-index: 8; width: min(19rem, calc(100% - 16px)); padding: .8em .9em; border-radius: var(--r-lg); background: var(--panel); border: 1px solid color-mix(in srgb, var(--cm-kc) 55%, var(--border));
-  box-shadow: var(--elev-3); animation: cm-pop .22s cubic-bezier(.3, 1.3, .5, 1); }
+/* карточка места поверх карты: не выше окна карты, длинный текст листается внутри (static/campmap.js, place) */
+.cm-pop { position: absolute; z-index: 8; display: flex; flex-direction: column; width: min(19rem, calc(100% - 16px)); max-height: calc(100% - 16px);
+  padding: .8em .9em; border-radius: var(--r-lg); background: var(--panel); border: 1px solid color-mix(in srgb, var(--cm-kc) 55%, var(--border));
+  box-shadow: var(--elev-3); cursor: auto; animation: cm-pop .22s cubic-bezier(.3, 1.3, .5, 1); }
+.cm-pop-h, .cm-pop-f { flex: none; }
+.cm-pop-b { min-height: 0; margin-top: .6em; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+.cm-pop-b > :first-child { margin-top: 0; }
+.cm-pop-b.more { -webkit-mask-image: linear-gradient(#000 calc(100% - 2.4em), transparent); mask-image: linear-gradient(#000 calc(100% - 2.4em), transparent); }  /* ниже ещё есть текст */
 @keyframes cm-pop { from { opacity: 0; transform: translateY(8px) scale(.96); } }
 .cm-pop-h { display: flex; align-items: center; gap: .6em; }
 .cm-pop-h > div { display: grid; min-width: 0; flex: 1; }
@@ -98,10 +105,24 @@
 .cm-rename label { margin: 0; }
 .cm-rename .btn { justify-self: start; }
 .cm-scale select { max-width: 9rem; } .cm-scale input { max-width: 7rem; }
+.cm-scale-t { font-weight: 600; }
+.cm-scale .btn { display: inline-flex; align-items: center; gap: .35em; } .cm-scale .btn .ic { width: 1em; height: 1em; }
+/* линейка масштаба (static/campmap.js): линия и концы поверх меток; концы не растут при приближении, как метки */
+.cm-ruler-svg { z-index: 4; }
+.cm-ruler-glow { stroke: rgba(15, 10, 6, .75); stroke-width: calc(7px / var(--pz-z)); stroke-linecap: round; }     /* мир масштабирует CSS, а не viewBox: */
+.cm-ruler-line { stroke: #fff4dc; stroke-width: calc(3px / var(--pz-z)); stroke-linecap: round; }    /* толщина обратна масштабу */
+.cm-ruler-end { position: absolute; z-index: 5; width: .8rem; height: .8rem; border-radius: 50%; background: #fff4dc; box-shadow: 0 0 0 3px rgba(15, 10, 6, .75);
+  transform: translate(-50%, -50%) scale(calc(1 / var(--pz-z))); pointer-events: none; }
+.cm-ruler-end[hidden] { display: none; }
+.cm-hint .linkbtn { margin-left: .3em; }
+.cm-ruler-sum { min-height: 1.5em; }                              /* итог появляется по мере ввода — окно не прыгает */
 /* переход в окне «Отряд сюда» (static/travel.js) */
 .cm-travel { margin: .6rem 0 0; padding: .6rem .8rem; border: 1px solid var(--border); border-radius: var(--r-lg); display: grid; gap: .5rem; }
 .cm-travel legend { padding: 0 .4em; font-weight: 600; display: flex; align-items: center; gap: .3em; } .cm-travel legend .ic { width: 1.1em; height: 1.1em; }
-.cm-travel-ctl { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem .8rem; } .cm-travel-ctl label { margin: 0; }
+.cm-travel-ctl { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem .8rem; } .cm-travel-ctl label, .cm-travel-ctl p { margin: 0; }
+.cm-travel-wide { grid-column: 1 / -1; }
+.cm-travel-ctl label > .ps { display: flex; width: fit-content; margin-top: .25em; }      /* список — под подписью, как поля рядом */
+.cm-travel[hidden], .cm-travel [hidden] { display: none; }        /* свой display у label, .switch и сетки иначе перебивает hidden */
 .cm-travel-sum ul { margin: .3rem 0 0; padding-left: 1.1em; font-size: .85em; opacity: .85; }
 @media (max-width: 560px) { .cm-travel-ctl { grid-template-columns: 1fr; } }
 .cm-danger { color: var(--red) !important; }
@@ -131,8 +152,8 @@
 .cm-kind input:checked + span { border-color: var(--accent); background: var(--accent-soft); color: var(--accent2); }
 .cm-kind input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
 .cm-dlg-foot { align-items: center; }
-.cm-dlg-foot .cm-danger { margin-right: auto; display: inline-flex; align-items: center; gap: .3em; }
-.cm-dlg-foot .cm-danger .ic { width: 1em; height: 1em; }
+.cm-dlg-foot .cm-danger, .cm-dlg-foot .cm-again { margin-right: auto; display: inline-flex; align-items: center; gap: .3em; }
+.cm-dlg-foot .cm-danger .ic, .cm-dlg-foot .cm-again .ic { width: 1em; height: 1em; }
 
 @media (max-width: 900px) {
   .cm-wrap { grid-template-columns: minmax(0, 1fr); }

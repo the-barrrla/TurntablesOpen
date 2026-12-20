@@ -1023,7 +1023,7 @@ def install(a):
         r = run()
         if not r:
             return redirect(url_for("ritual_admin"))
-        base = (request.args.get("base") or request.host_url).strip().rstrip("/")
+        base = (request.args.get("base") or a.site_url()).strip().rstrip("/")     # 127.0.0.1 → адрес компьютера в сети
         if not re.match(r"https?://", base):
             base = "http://" + base
         nonces = {row["uid"]: row["nonce"] for row in db().execute(

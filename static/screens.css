@@ -1224,6 +1224,65 @@ form.econ-pips { display: inline-flex; gap: inherit; margin: 0; }
   .mon-form .mon-abilities, .sb-abilities { grid-template-columns: repeat(3, 1fr); }
   .statblock { padding: .8em .8em; }
 }
+/* Калькулятор опасности своего врага и заготовки строк (templates/bestiary_edit.html, static/mon-form.js) */
+.mcalc { margin: var(--sp-2) 0 var(--sp-5); border: var(--border-w) solid var(--hairline); border-radius: var(--r-lg); background: var(--bg2); }
+.mcalc > summary { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: .5em; row-gap: .1em; padding: var(--sp-4) var(--sp-5); font-family: var(--font-ui); font-size: var(--fs-md); }
+.mcalc-title { font-weight: 600; color: var(--text); }
+.mcalc-sum { color: var(--muted); font-size: var(--fs-sm); }
+.mcalc-sum b { color: var(--accent-text); font-size: var(--fs-md); }
+.mcalc-body { padding: 0 var(--sp-5) var(--sp-4); border-top: var(--border-w) solid var(--hairline); }
+.mcalc-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-5) var(--sp-7); padding-top: var(--sp-5); }
+.mcalc-col h3 { margin: 0 0 var(--sp-3); font-family: var(--font-ui); font-size: var(--fs-xs); font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.mcalc-col p { margin: 0 0 var(--sp-3); font-size: var(--fs-sm); line-height: var(--lh-snug); }
+.mcalc-col b { color: var(--text); }
+.mcalc-check { display: flex; align-items: center; gap: .45em; margin: 0 0 var(--sp-3); font-size: var(--fs-sm); line-height: var(--lh-snug); }
+.mcalc-check[hidden] { display: none; }
+.mcalc-check input { width: auto; margin: .15em 0 0; flex: none; align-self: flex-start; }
+.mcalc-nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: var(--sp-3); }
+.mcalc-nums label { margin: 0 0 var(--sp-2); font-size: var(--fs-xs); }
+.mcalc-by { margin: 0 0 var(--sp-3); }
+.mcalc-res { padding-top: var(--sp-3); border-top: var(--border-w) dashed var(--hairline); }
+.mcalc-col .mcalc-res b { color: var(--accent-text); font-size: var(--fs-lg); }
+.mcalc-total { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-3) var(--sp-5);
+  margin: var(--sp-5) 0 var(--sp-3); padding: var(--sp-3) var(--sp-5); border: var(--border-w) solid color-mix(in srgb, var(--accent) 30%, var(--hairline));
+  border-radius: var(--r-md); background: var(--accent-faint); }
+.mcalc-total p { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2em .45em; margin: 0; }
+.mcalc-total b { font-family: var(--font-head); font-size: var(--fs-2xl); color: var(--accent-text); }
+/* кнопка — справа в строке подписи; поле ниже её, даже когда на сенсорном экране она выше строки (44 пикселя) */
+.mon-tpl { float: right; z-index: 2; margin: 0 0 var(--sp-1) var(--sp-3); }
+.mon-tpl > summary { padding: .05em .6em; font-size: var(--fs-sm); color: var(--accent-text); border-color: var(--hairline); }
+/* «+ заклинание» под «Особенностями»: поиск по справочнику и «как колдует» (static/mon-spells.js) */
+.mon-sp-add { margin: calc(-1 * var(--sp-1)) 0 var(--sp-3); }
+.mon-sp-toggle { padding: .2em .7em; font: inherit; font-size: var(--fs-sm); color: var(--accent-text); background: none; border: var(--border-w) solid var(--hairline);
+  border-radius: var(--r-sm); cursor: pointer; transition: background-color var(--dur-1), border-color var(--dur-1); }
+@media (hover: hover) { .mon-sp-toggle:hover { background: var(--hover); } }
+.mon-sp-toggle[aria-expanded="true"] { background: var(--accent-faint); border-color: color-mix(in srgb, var(--accent) 35%, var(--hairline)); }
+.mon-sp-toggle:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-off); }
+@media (pointer: coarse) { .mon-sp-toggle { min-height: var(--touch); } }
+.mon-sp-panel { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: end; gap: var(--sp-3) var(--sp-5); margin-top: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4); border: var(--border-w) solid var(--hairline); border-radius: var(--r-md); }
+.mon-sp-panel[hidden] { display: none; }
+.mon-sp-q { margin: 0; }
+.mon-sp-q input { margin-bottom: 0; }
+.mon-sp-how { display: grid; gap: var(--sp-1); }
+.mon-sp-how-l { font-size: var(--fs-sm); color: var(--muted); }
+.mon-sp-mode button { white-space: nowrap; }
+.mon-sp-status { grid-column: 1 / -1; margin: 0; }
+.mon-sp-status.done { color: var(--text); }
+@media (max-width: 640px) {
+  .mon-sp-panel { grid-template-columns: minmax(0, 1fr); }
+  .mon-sp-mode { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mon-sp-mode button { min-width: 0; padding-inline: var(--sp-1); white-space: normal; }
+}
+@media (max-width: 640px) {
+  .mcalc-cols { grid-template-columns: minmax(0, 1fr); gap: var(--sp-5); }
+  .mcalc > summary { padding: var(--sp-4); }
+  .mcalc-body { padding: 0 var(--sp-4) var(--sp-4); }
+  .mcalc-total { padding: var(--sp-3) var(--sp-4); }
+  .mcalc-nums { grid-template-columns: minmax(0, 1fr); gap: var(--sp-2); margin-bottom: var(--sp-2); }   /* «Сл спасброска» не рвётся по буквам */
+  .mcalc-nums label { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); margin: 0; font-size: var(--fs-sm); }
+  .mcalc-nums input { flex: none; width: 7em; margin: 0; }
+}
 
 /* ---------- SVG-иконки ---------- */
 .ic { width: 1.15em; height: 1.15em; vertical-align: -.2em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }

@@ -1,6 +1,17 @@
 {% extends "base.html" %}
 {% block title %}{{ 'Изменить врага' if row else 'Свой враг' }}{% endblock %}
+{# Подсказки полей — static/suggest.js, списки — bestiary.form_hints и static/mon-form.js (числа из формы: спасброски,
+   навыки, кости хитов, КД доспеха, пассивное Восприятие). Калькулятор опасности и заготовки строк — static/mon-form.js,
+   сам расчёт — static/mon-cr.js. Что узнано в строке колдовства (заклинания врага в бою) и «+ заклинание» из справочника —
+   static/mon-spells.js. #}
 {% block content %}
+{% set S = 'autocomplete="off" data-suggest-list="mon-suggest"'|safe %}
+{% macro tpl(field, items) %}
+  <details class="menu mon-tpl">
+    <summary aria-label="Заготовки строк для поля «{{ field }}»">+ заготовка</summary>
+    <div class="dropdown">{% for k, t in items %}<button type="button" class="linkbtn" data-tpl="{{ k }}">{{ t }}</button>{% endfor %}</div>
+  </details>
+{% endmacro %}
 <form method="post" class="charwin mon-form" data-unsaved action="{{ url_for('bestiary_edit', mid=row.id) if row else url_for('bestiary_edit') }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <input type="hidden" name="base" value="{{ v.base }}">
@@ -9,43 +20,104 @@
   <label>Название <input name="name" value="{{ v.name }}" maxlength="80" required autofocus></label>
   <div class="row">
     <label>Размер <select name="size">{% for s in sizes %}<option {{ 'selected' if s == v.size }}>{{ s }}</option>{% endfor %}</select></label>
-    <label class="grow">Тип <input name="type" value="{{ v.type }}" maxlength="60" placeholder="гуманоид (гоблиноид)"></label>
-    <label class="grow">Мировоззрение <input name="align" value="{{ v.align }}" maxlength="60"></label>
+    <label class="grow">Тип <input name="type" value="{{ v.type }}" maxlength="60" placeholder="гуманоид (гоблиноид)" {{ S }} data-suggest="type" data-suggest-max="12"></label>
+    <label class="grow">Мировоззрение <input name="align" value="{{ v.align }}" maxlength="60" {{ S }} data-suggest="align" data-suggest-max="15"></label>
   </div>
   <div class="row">
     <label class="small-f">КД <input name="ac" type="number" min="0" max="40" value="{{ v.ac }}" inputmode="numeric"></label>
-    <label class="grow">Чем КД <input name="ac_note" value="{{ v.ac_note }}" maxlength="60" placeholder="кожаный доспех, щит"></label>
+    <label class="grow">Чем КД <input name="ac_note" value="{{ v.ac_note }}" maxlength="60" placeholder="кожаный доспех, щит" {{ S }} data-suggest="armor" data-suggest-multi data-suggest-max="14"></label>
     <label class="small-f">Хиты <input name="hp" type="number" min="1" max="9999" value="{{ v.hp }}" inputmode="numeric" required></label>
-    <label class="small-f">Кости хитов <input name="hd" value="{{ v.hd }}" maxlength="30" placeholder="2к6"></label>
+    <label class="small-f">Кости хитов <input name="hd" value="{{ v.hd }}" maxlength="30" placeholder="2к6" {{ S }} data-suggest="hd"></label>
   </div>
-  <label>Скорость <input name="speed" value="{{ v.speed }}" maxlength="120" placeholder="30 фт., летая 60 фт."></label>
+  <label>Скорость <input name="speed" value="{{ v.speed }}" maxlength="120" placeholder="30 фт., летая 60 фт." {{ S }} data-suggest="speed" data-suggest-multi data-suggest-max="16"></label>
   <div class="mon-abilities">
     {% for short in ['СИЛ', 'ЛОВ', 'ТЕЛ', 'ИНТ', 'МДР', 'ХАР'] %}
     <label>{{ short }} <input name="ab{{ loop.index0 }}" type="number" min="1" max="30" value="{{ v.ab[loop.index0] }}" inputmode="numeric"></label>
     {% endfor %}
   </div>
   <div class="row">
-    <label class="grow">Спасброски <input name="saves" value="{{ v.saves }}" maxlength="120" placeholder="ЛОВ +5, ТЕЛ +4"></label>
-    <label class="grow">Навыки <input name="skills" value="{{ v.skills }}" maxlength="200" placeholder="Скрытность +6"></label>
+    <label class="grow">Спасброски <input name="saves" value="{{ v.saves }}" maxlength="120" placeholder="ЛОВ +5, ТЕЛ +4" {{ S }} data-suggest="saves" data-suggest-multi></label>
+    <label class="grow">Навыки <input name="skills" value="{{ v.skills }}" maxlength="200" placeholder="Скрытность +6" {{ S }} data-suggest="skills" data-suggest-multi data-suggest-max="18"></label>
   </div>
   <div class="row">
-    <label class="grow">Уязвимость <input name="vuln" value="{{ v.vuln }}" maxlength="200"></label>
-    <label class="grow">Сопротивление <input name="res" value="{{ v.res }}" maxlength="200"></label>
-    <label class="grow">Иммунитет к урону <input name="imm" value="{{ v.imm }}" maxlength="200"></label>
+    <label class="grow">Уязвимость <input name="vuln" value="{{ v.vuln }}" maxlength="200" {{ S }} data-suggest="dmg" data-suggest-multi data-suggest-max="16"></label>
+    <label class="grow">Сопротивление <input name="res" value="{{ v.res }}" maxlength="200" {{ S }} data-suggest="dmg" data-suggest-multi data-suggest-max="16"></label>
+    <label class="grow">Иммунитет к урону <input name="imm" value="{{ v.imm }}" maxlength="200" {{ S }} data-suggest="dmg" data-suggest-multi data-suggest-max="16"></label>
   </div>
   <div class="row">
-    <label class="grow">Иммунитет к состояниям <input name="cimm" value="{{ v.cimm }}" maxlength="200"></label>
-    <label class="small-f">Опасность <input name="cr" value="{{ v.cr }}" maxlength="8" placeholder="1/4"></label>
+    <label class="grow">Иммунитет к состояниям <input name="cimm" value="{{ v.cimm }}" maxlength="200" {{ S }} data-suggest="cond" data-suggest-multi data-suggest-max="14"></label>
+    <label class="small-f">Опасность <input name="cr" value="{{ v.cr }}" maxlength="8" placeholder="1/4" {{ S }} data-suggest="cr" data-suggest-max="34"></label>
   </div>
+
+  <details class="mcalc" data-crcalc>
+    <summary><span class="mcalc-title">Калькулятор опасности (ПО)</span> <span class="mcalc-sum" data-cr-sum></span></summary>
+    <div class="mcalc-body">
+      <div class="mcalc-cols">
+        <section class="mcalc-col" aria-labelledby="mcalc-def-h">
+          <h3 id="mcalc-def-h">Защита</h3>
+          <p data-cr-hp></p>
+          <label class="mcalc-check" data-cr-resist-row><input type="checkbox" data-cr-resist> <span>Учесть сопротивления и иммунитеты: хиты <span data-cr-mult></span></span></label>
+          <p data-cr-ac></p>
+          <p class="mcalc-res">ПО защиты <b data-cr-def></b></p>
+        </section>
+        <section class="mcalc-col" aria-labelledby="mcalc-off-h">
+          <h3 id="mcalc-off-h">Нападение</h3>
+          <div class="mcalc-nums">
+            <label>Урон за раунд <input type="number" min="0" max="999" inputmode="numeric" data-cr-dpr></label>
+            <label>Бонус атаки <input type="number" min="-5" max="30" inputmode="numeric" data-cr-atk></label>
+            <label>Сл спасброска <input type="number" min="5" max="40" inputmode="numeric" data-cr-dc></label>
+          </div>
+          <p class="muted small mcalc-how" data-cr-how></p>
+          <p data-cr-dmg></p>
+          <div class="seg mcalc-by" role="group" aria-label="С чем сравнивать урон"><button type="button" data-cr-by="atk" aria-pressed="true">бонус атаки</button><button type="button" data-cr-by="dc" aria-pressed="false">Сл спасброска</button></div>
+          <p data-cr-hit></p>
+          <p class="mcalc-res">ПО нападения <b data-cr-off></b></p>
+        </section>
+      </div>
+      <div class="mcalc-total">
+        <p>Итог: ПО <b data-cr-total></b> <span class="muted small" data-cr-meta></span></p>
+        <button type="button" class="btn btn-small" data-cr-set>Поставить</button>
+      </div>
+      <p class="muted small">Как в «Руководстве Мастера» (глава 9): опасность защиты — по хитам и КД, опасность нападения — по урону за раунд
+        и бонусу атаки или Сл спасброска, итог — среднее двух. Каждые 2 единицы КД, бонуса или Сл выше или ниже обычного для строки
+        таблицы сдвигают опасность на ступень. Пустые поля урона, бонуса и Сл — оценка по «Действиям» (видна в поле серым);
+        впишите своё, если оценка не та. Сопротивление магии, спасброски, полёт, легендарное сопротивление и регенерация учтены.</p>
+    </div>
+  </details>
+
   <div class="row">
-    <label class="grow">Чувства <input name="senses" value="{{ v.senses }}" maxlength="200" placeholder="тёмное зрение 60 фт., пассивное Восприятие 9"></label>
-    <label class="grow">Языки <input name="langs" value="{{ v.langs }}" maxlength="200"></label>
+    <label class="grow">Чувства <input name="senses" value="{{ v.senses }}" maxlength="200" placeholder="тёмное зрение 60 фт., пассивное Восприятие 9" {{ S }} data-suggest="senses" data-suggest-multi data-suggest-max="10"></label>
+    <label class="grow">Языки <input name="langs" value="{{ v.langs }}" maxlength="200" {{ S }} data-suggest="langs" data-suggest-multi data-suggest-max="14"></label>
   </div>
-  <p class="muted small">В полях ниже по одной строке на пункт, в виде «Название: описание». Например: <code>Скимитар: +4 к попаданию, досягаемость 5 фт., 5 (1к6+2) рубящий</code></p>
-  <label>Особенности <textarea name="traits" rows="3">{{ v.traits }}</textarea></label>
-  <label>Действия <textarea name="actions" rows="4">{{ v.actions }}</textarea></label>
-  <label>Реакции <textarea name="reactions" rows="2">{{ v.reactions }}</textarea></label>
-  <label>Легендарные действия <textarea name="legendary" rows="2">{{ v.legendary }}</textarea></label>
+  <p class="muted small">В полях ниже по одной строке на пункт, в виде «Название: описание». Например: <code>Скимитар: +4 к попаданию, досягаемость 5 фт., 5 (1к6+2) рубящий</code>. «+ заготовка» дописывает готовую строку с бонусами по характеристикам.</p>
+  <div class="mon-ta" data-tpl-for="traits">
+    {{ tpl('Особенности', [('spells', 'Использование заклинаний'), ('innate', 'Врождённое колдовство'), ('magic', 'Сопротивление магии'), ('legres', 'Легендарное сопротивление'), ('pack', 'Тактика стаи'), ('regen', 'Регенерация'), ('amphib', 'Амфибия'), ('sun', 'Чувствительность к солнцу')]) }}
+    <label>Особенности <textarea name="traits" rows="3">{{ v.traits }}</textarea></label>
+    <div class="mon-sp-add">
+      <button type="button" class="mon-sp-toggle" aria-expanded="false" aria-controls="mon-sp-panel">+ заклинание</button>
+      <div class="mon-sp-panel" id="mon-sp-panel" hidden>
+        <div class="mon-sp-how"><span class="mon-sp-how-l" id="mon-sp-how-l">Как колдует</span>
+          <div class="seg mon-sp-mode" role="group" aria-labelledby="mon-sp-how-l"><button type="button" data-mode="slot" aria-pressed="true">Ячейки</button><button type="button" data-mode="will" aria-pressed="false">Неограниченно</button><button type="button" data-mode="d3" aria-pressed="false">3/день</button><button type="button" data-mode="d1" aria-pressed="false">1/день</button></div>
+        </div>
+        <label class="mon-sp-q">Найти в справочнике <input type="search" class="mon-sp-input" autocomplete="off" spellcheck="false" enterkeyhint="done"
+          placeholder="огненный шар, fireball…" data-suggest="spell" data-suggest-list="mon-suggest" data-suggest-max="12" data-suggest-typed></label>
+        <p class="muted small mon-sp-status" aria-live="polite">«Ячейки» — в «Использование заклинаний», в круг заклинания (заговор — к заговорам); «Неограниченно» и «N/день» — во «Врождённое колдовство».</p>
+      </div>
+    </div>
+    <div class="mon-spells" id="mon-spells" data-url="{{ url_for('bestiary_spells_check') }}" aria-live="polite" hidden></div>
+  </div>
+  <div class="mon-ta" data-tpl-for="actions">
+    {{ tpl('Действия', [('multi', 'Мультиатака'), ('melee', 'Рукопашная атака'), ('ranged', 'Дальнобойная атака'), ('area', 'Дыхание (перезарядка 5–6)')]) }}
+    <label>Действия <textarea name="actions" rows="4">{{ v.actions }}</textarea></label>
+  </div>
+  <div class="mon-ta" data-tpl-for="reactions">
+    {{ tpl('Реакции', [('parry', 'Парирование')]) }}
+    <label>Реакции <textarea name="reactions" rows="2">{{ v.reactions }}</textarea></label>
+  </div>
+  <div class="mon-ta" data-tpl-for="legendary">
+    {{ tpl('Легендарные действия', [('detect', 'Обнаружение'), ('attack', 'Атака'), ('move', 'Перемещение')]) }}
+    <label>Легендарные действия <textarea name="legendary" rows="2">{{ v.legendary }}</textarea></label>
+  </div>
   <label>Действия логова <textarea name="lair" rows="2" placeholder="Обвал: камни падают с потолка… (по одному в строке)">{{ v.lair }}</textarea></label>
   <label>Заметки Мастера <textarea name="notes" rows="{{ 10 if v.notes|length > 400 else 3 }}">{{ v.notes }}</textarea></label>
   <p class="muted small">«## Название» на отдельной строке — раздел, «- » в начале строки — пункт списка, **текст** — жирный.</p>
@@ -54,4 +126,8 @@
     <a class="btn btn-ghost" href="{{ url_for('bestiary_view', ref='my:' ~ row.id) if row else url_for('bestiary_list') }}">Отмена</a>
   </div>
 </form>
+<script type="application/json" id="mon-suggest">{{ mon_hints()|tojson }}</script>
+<script src="{{ asset('mon-cr.js') }}" defer></script>
+<script src="{{ asset('mon-form.js') }}" defer></script>
+<script src="{{ asset('mon-spells.js') }}" defer></script>
 {% endblock %}

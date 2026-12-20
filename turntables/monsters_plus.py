@@ -17,6 +17,7 @@ import re
 from flask import abort, flash, redirect, render_template, request, url_for
 
 from turntables import group_saves as GS
+from turntables import monster_spells as MSP
 from turntables import vtt_prep as VP
 
 SCHEMA = """
@@ -57,6 +58,7 @@ def passive_perception(mon):
 
 def install(a):
     app, get_db = a.app, a.get_db
+    MSP.install(a)          # заклинания врагов: проверка строки колдовства в форме своего врага
 
     def extra_of(row):
         return json.loads(row["extra"] or "{}") if row is not None and "extra" in row.keys() else {}
@@ -136,9 +138,10 @@ def install(a):
         set_extra(row["id"], ex)
         a.log_event(cid, f"{row['name']}: легендарное действие «{opt['name']}» (ЛД {3 - ex['la_used']}/3)", kind="combat", gm_only=True)
         db.commit()
-        names = [x["name"] for x in a.actor_options(f"en:{row['id']}", cid).get("monster_actions") or []]
-        idx = next((i for i, n in enumerate(names, 1) if n.startswith("легендарное: " + opt["name"])), None)
-        return redirect(url_for("action", cid=cid, actor=f"en:{row['id']}", ty="attack", econ="free",
+        acts = a.actor_options(f"en:{row['id']}", cid).get("monster_actions") or []
+        idx = next((i for i, x in enumerate(acts, 1) if x["name"].startswith("легендарное: " + opt["name"])), None)
+        ty = "feature" if idx and acts[idx - 1].get("save") else "attack"      # «Атака крыльями»: спасбросок по области
+        return redirect(url_for("action", cid=cid, actor=f"en:{row['id']}", ty=ty, econ="free",
                                 next=url_for("party", cid=cid) + "#combat", **({"pick": f"src-monster={idx}"} if idx else {"desc": opt["name"]})))
 
     @app.route("/campaign/<int:cid>/combat/lair", methods=["POST"])

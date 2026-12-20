@@ -32,7 +32,9 @@ from werkzeug.utils import secure_filename
 
 from turntables import accounts     # имя и логин: правила и поиск аккаунта при входе
 from turntables import bestiary
+from turntables import site_addr    # адрес сайта для ТВ и телефонов: вместо 127.0.0.1 — адрес компьютера в сети
 from turntables import spell_effects    # заклинания, которые сайт применяет сам (окно «Действие», начало хода)
+from turntables import monster_spells   # заклинания врагов из статблока: «Использование заклинаний», «Врождённое колдовство»
 from turntables import class_options
 from turntables import explain
 from turntables import classes_data
@@ -2402,6 +2404,7 @@ def spell_desc_filter(text):
 app.jinja_env.globals["spell_book_names"] = {b: v["name"] for b, v in dnd_data.SPELL_BOOKS.items()}
 # существа бестиария для ссылок из описаний заклинаний в конструкторе: {англ. название: [id, русское название]}
 app.jinja_env.globals["ref_monsters"] = {en: [m["id"], m["name"]] for en, m in bestiary.SRD_BY_EN.items()}
+app.jinja_env.globals["mon_hints"] = bestiary.form_hints     # подсказки полей формы своего врага
 
 
 @app.template_filter("rounds")
@@ -6711,11 +6714,12 @@ def actor_options(key, cid):
         out = {"weapons": [], "spells": [], "items": [], "resources": [], "slots": [], "pact": None, "is_pc": False,
                "monster_actions": [], "statblock": None}
         if kind == "en" and ref.isdigit():
-            row = get_db().execute("SELECT monster, extra FROM combatants WHERE id = ?", (int(ref),)).fetchone()
+            row = get_db().execute("SELECT monster, extra, state FROM combatants WHERE id = ?", (int(ref),)).fetchone()
             mon = bestiary.get(row["monster"], get_db()) if row and row["monster"] else None
             if mon is None and row is not None and row["extra"]:
                 mon = json.loads(row["extra"]).get("sb")          # спутник со статблоком из листа героя
             if mon:
+                from turntables.combat_rules import parse_monster_save
                 out["statblock"] = url_for("bestiary_view", ref=row["monster"])
                 for group, lst in (("", mon.get("actions")), ("легендарное: ", mon.get("legendary")),
                                    ("реакция: ", mon.get("reactions"))):
@@ -6726,7 +6730,12 @@ def actor_options(key, cid):
                         dt = re.findall(r"\) ([а-яё ]+?)(?: плюс| ·|$)", line)
                         out["monster_actions"].append({"name": group + (a.get("n") or "Действие"), "hint": line,
                                                        "dtype": dt[0].strip() if dt else "",
-                                                       "econ": "reaction" if group == "реакция: " else ("free" if group else "action")})
+                                                       "econ": "reaction" if group == "реакция: " else ("free" if group else "action"),
+                                                       "save": parse_monster_save(line)})   # «Дыхание»: спасбросок по области
+                ms = monster_spells.parse(mon)        # «Использование заклинаний», «Врождённое колдовство»
+                if ms and ms["spells"]:
+                    out["spells"], out["slots"], out["spell_attack"] = monster_spells.cast_info(ms, tracker.normalize(json.loads(row["state"] or "{}")))
+                    out["mon_spells"] = ms
         return out
     ch = get_character(int(ref))
     tv = tracker_view(ch)
@@ -6786,7 +6795,8 @@ def action(cid):
               for ch in load_characters("c.campaign_id = ?", (cid,)) if ch["status"] == "dead"]
     opts = actor_options(actor_key, cid)
     if not opts["is_pc"]:            # у врагов и НПС нет листа заклинаний: заклинания, которые сайт применяет сам
-        opts["spells"] = spell_npc_list()
+        own = {sp["id"] for sp in opts["spells"]}           # и заклинания из статблока врага (turntables/monster_spells.py)
+        opts["spells"] = opts["spells"] + [sp for sp in spell_npc_list() if sp["id"] not in own]
     if request.method == "GET":
         db = get_db()
         cb = db.execute("SELECT * FROM combats WHERE campaign_id = ?", (cid,)).fetchone()
@@ -6820,7 +6830,7 @@ def action(cid):
                                                               "rounds": dnd_data.concentration_rounds(sp["duration"]),
                                                               "nums": spell_numbers_checked(sp["id"])}
                                                              for sp in opts["spells"]],
-                               caster_level=opts["ch"]["calc"]["level"] if opts.get("is_pc") else 1)
+                               caster_level=opts["ch"]["calc"]["level"] if opts.get("is_pc") else (opts.get("mon_spells") or {}).get("level") or 1)
     f = request.form
     db = get_db()
     snap = Snapshot().combat(cid)
@@ -6880,15 +6890,21 @@ def action(cid):
                 problems.append(err)
             else:
                 spends.append(spent)
+    msp = next((sp for sp in opts["spells"] if sp["id"] == src_spell and sp.get("mon")), None) if not opts["is_pc"] and src_spell else None
+    if msp and msp["mon"]["use"] != "slot":
+        slot = ""                    # заклинание существа «неограниченно» или «N/день»: ячейка не тратится
+        if msp["mon"]["use"] == "day":
+            spent, err = monster_spells.spend_day(a_st, msp)
+            (problems if err else spends).append(err or spent)
     if slot == "pact" and opts.get("pact"):
         if opts["pact"]["used"] >= opts["pact"]["count"]:
             problems.append("Ячейки договора закончились.")
         else:
             a_st["pact_used"] += 1
             spends.append(f"ячейка договора ({opts['pact']['level']} круг)")
-    elif slot.isdigit() and opts["is_pc"]:
-        lvl = int(slot)
-        free = next((x for x in tracker_view(opts["ch"])["slots"] if x["level"] == lvl), None)
+    elif slot.isdigit() and (opts["is_pc"] or opts.get("mon_spells")):
+        lvl = int(slot)                  # у врага-заклинателя ячейки из статблока, потраченные — в его состоянии боя
+        free = next((x for x in (tracker_view(opts["ch"])["slots"] if opts["is_pc"] else opts["slots"]) if x["level"] == lvl), None)
         if not free or free["used"] >= free["max"]:
             problems.append(f"Нет свободных ячеек {lvl} круга.")
         else:
@@ -7002,14 +7018,30 @@ def action(cid):
     if ac_key and not target_keys:
         target_keys=[actor_key]
     if spell_key == 'shield': target_keys=[actor_key]
+    def cond_terms():
+        """Срок состояния и повторный спасбросок из полей формы: (раунды, «до хода», спасбросок)."""
+        dur, until, rounds = f.get("cond_dur", "rounds"), None, toi(f.get("cond_rounds"), 0) or None
+        if dur in ("start", "end") and a_cb:
+            rounds = None
+            until = {"who": f"cb:{a_cb}", "when": dur, "skip": 1 if (dur == "end" and a_cb == cur_turn_cb) else 0,
+                     "label": f"до {'начала' if dur == 'start' else 'конца'} след. хода: {a_pub}"}
+        elif dur in ("start", "end"):
+            rounds = 1
+        save = None
+        if f.get("cond_save_ab") in tracker.SAVE_ABILITIES and toi(f.get("cond_save_dc"), 0) > 0:
+            save = {"ab": f.get("cond_save_ab"), "dc": max(1, min(40, toi(f.get("cond_save_dc")))),
+                    "when": "start" if f.get("cond_save_when") == "start" else "end"}
+        return rounds, until, save
+
     gs_text = ""
     if f.get("gs_on") and f.get("gs_ab") in tracker.SAVE_ABILITIES and kind != "attack" and effect in ("damage", "none"):
         gs_keys = [k for k in target_keys if k in names]          # спасброски по области (1.9): урон и состояние — после бросков
         if gs_keys:
-            dc = toi(f.get("gs_dc"), 0) or ((opts.get("spell_attack") or {}).get("dc") if opts.get("is_pc") else 0) or 10
+            dc = toi(f.get("gs_dc"), 0) or (opts.get("spell_attack") or {}).get("dc") or 10
             _, gs_text = group_save_create(cid, actor_key, a_pub, label or what_of(kind), f.get("gs_ab"), max(1, min(40, dc)),
                                            bool(f.get("gs_half")), dmg_parts, dtype_all, cond if cond in dnd_data.CONDITIONS_BY_ID else "",
-                                           gs_keys, dmg_magic or kind == "spell", spell=kind == "spell", sp=src_spell)
+                                           gs_keys, dmg_magic or kind == "spell", spell=kind == "spell", sp=src_spell,
+                                           cond_opt=cond_terms() if cond in dnd_data.CONDITIONS_BY_ID else None)
             target_keys = []
     if src_spell in RAISE_SPELLS or src_spell in spell_fallen_only:
         names.update({p["key"]: p["name"] for p in fallen})
@@ -7077,20 +7109,7 @@ def action(cid):
         elif effect == "temp" and amount:
             tracker.apply(t_st, t_ctx, _OpForm(op="temp", n=amount), notes)
         if cond in dnd_data.CONDITIONS_BY_ID:
-            dur = f.get("cond_dur", "rounds")
-            until = None
-            rounds = toi(f.get("cond_rounds"), 0) or None
-            if dur in ("start", "end") and a_cb:
-                rounds = None
-                who_name = a_pub
-                until = {"who": f"cb:{a_cb}", "when": dur, "skip": 1 if (dur == "end" and a_cb == cur_turn_cb) else 0,
-                         "label": f"до {'начала' if dur == 'start' else 'конца'} след. хода: {who_name}"}
-            elif dur in ("start", "end"):
-                rounds = 1
-            save = None
-            if f.get("cond_save_ab") in tracker.SAVE_ABILITIES and toi(f.get("cond_save_dc"), 0) > 0:
-                save = {"ab": f.get("cond_save_ab"), "dc": max(1, min(40, toi(f.get("cond_save_dc")))),
-                        "when": "start" if f.get("cond_save_when") == "start" else "end"}
+            rounds, until, save = cond_terms()
             tracker.add_condition(t_st, t_ctx, cond, rounds, until, notes, save)
         spell_after(se, tkey, t_st, t_ctx, t_pub, effect, amount, half, notes)      # «Распад», «Поражение», «Полное исцеление»…
         if ac_key:
@@ -12334,6 +12353,15 @@ def tv_new_code(uid):
     return code
 
 
+def site_url():
+    """Адрес сайта для телевизора, телефонов и QR-кодов (без «/» в конце). Сайт открыт на этом же компьютере
+    (127.0.0.1, localhost) — подставляется адрес компьютера в домашней сети: иначе ТВ открывал бы сам себя (turntables/site_addr.py)."""
+    return site_addr.share_url(request.host_url)
+
+
+app.jinja_env.globals["site_url"] = site_url
+
+
 @app.route("/tv/k", defaults={"code": ""})
 @app.route("/tv/k/<code>")
 def tv_key(code):
@@ -12968,9 +12996,9 @@ def admin():
         db.commit()
         if "camp" in request.form or request.form.get("step") == "invite":
             # карточка-приглашение: логин и пароль — текстом, QR — ссылка входа с логином
-            card = {"username": username, "login": login_name, "password": password, "site": request.host_url.rstrip("/"),
+            card = {"username": username, "login": login_name, "password": password, "site": site_url(),
                     "role": "Наблюдатель (ТВ)" if role else ("Мастер" if role_admin else "Игрок"),
-                    "campaigns": [campaign_title(c) for c in camps], "url": url_for("login", u=login_name, _external=True)}
+                    "campaigns": [campaign_title(c) for c in camps], "url": site_url() + url_for("login", u=login_name)}
             return render_template("admin.html", users=admin_users(), invite=bool(INVITE_CODE), new_user={},
                                    campaigns=real_campaigns(), members=all_members(), backups=list_backups(),
                                    backup_keep=BACKUP_KEEP, console=admin_console(), invite_card=card)
@@ -13035,7 +13063,7 @@ def admin():
             if target["role"] != "spectator":
                 abort(400, "Код для телевизора бывает только у наблюдателя.")
             code = tv_new_code(uid)
-            flash(f"Код для телевизора: {code}. На телевизоре откройте {request.host_url}tv/k/{code} "
+            flash(f"Код для телевизора: {code}. На телевизоре откройте {site_url()}/tv/k/{code} "
                   f"(или «Вход для телевизора» на странице входа и введите код). Действует {TV_CODE_TTL // 60} минут, один раз.", "ok")
         elif action == "toggle_admin":
             db.execute("UPDATE users SET is_admin = 1 - is_admin WHERE id = ?", (uid,))

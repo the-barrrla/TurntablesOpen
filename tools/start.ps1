@@ -3,6 +3,7 @@
 # Находит Python 3.10+ или предлагает поставить Python 3.13, создаёт окружение .venv, ставит библиотеки
 # из requirements.txt (только когда список поменялся), запускает сайт и открывает его в браузере.
 # Сайт видят и телефоны, планшеты, телевизор из той же сети Wi-Fi; только этот компьютер — DND_HOST=127.0.0.1.
+# Если брандмауэр Windows их не пустит, окно предложит открыть доступ (одно окно Windows «Да»).
 # Новую версию ищет сам сайт и предлагает Мастеру окошком на сайте; по «Обновить» это окно меняет файлы программы.
 # DND_NO_UPDATE_CHECK=1 — не проверять.
 # Окно — это и есть сайт: закроете окно — сайт остановится. Кнопка «Перезапустить сайт» у Мастера выключает сайт,
@@ -26,20 +27,29 @@ if ($Portable) { $VenvPy = Join-Path $Root 'python\python.exe' }
 $env:PYTHONUTF8 = '1'
 $RestartCode = 75                 # с этим кодом сайт выходит по кнопке «Перезапустить сайт» (RESTART_EXIT_CODE в app.py)
 
+# ответы y/n (-match не смотрит на регистр); в русской раскладке те же клавиши дают «н» и «т» — их понимаем так же,
+# а «нет» словом — это нет
+$Yes = '^\s*(?!нет)[1yдн]'
+$No = '^\s*(нет|[nт])'
+
 function Say([string]$Text, [string]$Color = 'Gray') { Write-Host $Text -ForegroundColor $Color }
 
-# Вопрос, который нельзя пропустить глазами: жёлтая плашка, пояснение и ответ на отдельной строке
-function Ask([string]$Title, [string[]]$Lines, [string]$Prompt) {
+# Вопрос, который нельзя пропустить глазами: жёлтая плашка, пояснение и ответ y/n на отдельной строке.
+# Спрашивает, пока не ответят y или n; $true — y. Ввод кончился (окно без клавиатуры) — считаем n.
+function Ask([string]$Title, [string[]]$Lines) {
     Write-Host ''
     Write-Host ''
     Write-Host "   $Title   " -ForegroundColor Black -BackgroundColor Yellow
     Write-Host ''
     foreach ($line in $Lines) { Write-Host "   $line" -ForegroundColor White }
     Write-Host ''
-    Write-Host "   $Prompt " -ForegroundColor Yellow -NoNewline
-    $reply = Read-Host
-    Write-Host ''
-    return $reply
+    while ($true) {
+        Write-Host '   y/n: ' -ForegroundColor Yellow -NoNewline
+        $reply = Read-Host
+        if ($null -eq $reply -or $reply -match $No) { Write-Host ''; return $false }
+        if ($reply -match $Yes) { Write-Host ''; return $true }
+        Write-Host '   Напишите y или n и нажмите Enter.' -ForegroundColor Gray
+    }
 }
 
 function Stop-WithError([string]$Text) {
@@ -78,8 +88,8 @@ function Install-Python {
     $answer = Ask 'НУЖЕН PYTHON: установить?' @(
         'На компьютере нет Python 3.10 или новее, а сайт работает на нём.',
         'Могу поставить Python 3.13 только для вашей учётной записи:',
-        'права администратора не нужны, скачать надо около 30 МБ.') 'Enter — установить,   Н и Enter — не надо:'
-    if ($answer -match '^\s*[nNнН]') { Stop-WithError 'Поставьте Python 3.10+ с https://www.python.org/downloads/ и запустите этот файл ещё раз.' }
+        'права администратора не нужны, скачать надо около 30 МБ.')
+    if (-not $answer) { Stop-WithError 'Поставьте Python 3.10+ с https://www.python.org/downloads/ и запустите этот файл ещё раз.' }
 
     if (Get-Command winget -ErrorAction SilentlyContinue) {
         Say 'Ставлю Python через winget…' 'Cyan'
@@ -408,15 +418,15 @@ if ($firstRun) {
     New-Item -ItemType Directory -Force -Path $data | Out-Null
     Set-Content -LiteralPath (Join-Path $data 'updates_state.json') -Value '{"fresh": true}' -Encoding ascii
     # DND_TEST_DATA=1 — загрузить без вопроса, 0 — не спрашивать
-    $answer = if ($env:DND_TEST_DATA) { $env:DND_TEST_DATA } else {
+    $answer = if ($env:DND_TEST_DATA) { $env:DND_TEST_DATA -match $Yes } else {
         Ask 'ВОПРОС: загрузить тестовых героев?' @(
             'Сайт запускается впервые, база пустая.',
             'Можно сразу добавить 6 тестовых героев, чтобы посмотреть сайт в деле.',
             'Вход: test_gm (Мастер), test_player1, test_player2 — пароль у всех test1234.',
             'Свой аккаунт — «Регистрация» на странице входа: первый, кто зарегистрируется сам, станет Мастером.',
-            'Убрать их потом просто: удалить папку data, и сайт начнёт с чистого листа.') 'Д и Enter — загрузить,   просто Enter — пустая база:'
+            'Убрать их потом просто: удалить папку data, и сайт начнёт с чистого листа.')
     }
-    if ($answer -match '^\s*[1дДyY]') {
+    if ($answer) {
         & $VenvPy (Join-Path $Root 'tools\load_test_data.py')
         if ($LASTEXITCODE -ne 0) { Say 'Тестовые герои не загрузились, сайт запустится с пустой базой.' 'Yellow' }
     }
@@ -428,24 +438,111 @@ if (-not $env:DND_HOST) { $env:DND_HOST = '0.0.0.0' }
 $ips = @()
 if ($env:DND_HOST -notin '127.0.0.1', 'localhost') {
     # адреса настоящих сетей (Wi-Fi, кабель): у адаптера есть шлюз, адрес домашний; VPN и виртуальные сети — мимо
-    $ips = @()
+    $found = @()
     foreach ($nic in [Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces()) {
         if ($nic.OperationalStatus -ne 'Up' -or $nic.NetworkInterfaceType -in 'Loopback', 'Tunnel') { continue }
         $props = $nic.GetIPProperties()
         if (-not ($props.GatewayAddresses | Where-Object { $_.Address.AddressFamily -eq 'InterNetwork' -and $_.Address.ToString() -ne '0.0.0.0' })) { continue }
-        $ips += $props.UnicastAddresses | Where-Object { $_.Address.AddressFamily -eq 'InterNetwork' } | ForEach-Object { $_.Address.ToString() }
+        $found += $props.UnicastAddresses | Where-Object { $_.Address.AddressFamily -eq 'InterNetwork' } |
+            ForEach-Object { [pscustomobject]@{ Alias = $nic.Name; Ip = $_.Address.ToString() } }
     }
-    $lan = @($ips | Where-Object { $_ -match '^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)' })
-    if ($lan) { $ips = $lan }
-    $ips = $ips | ForEach-Object { "${Scheme}://${_}:$Port" }
+    $lan = @($found | Where-Object { $_.Ip -match '^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)' })
+    if ($lan) { $found = $lan }
+    $lanNames = @($found | ForEach-Object { $_.Alias } | Select-Object -Unique)
+    $ips = $found | ForEach-Object { "${Scheme}://$($_.Ip):$Port" }
     if (-not $ips) { $ips = @("${Scheme}://<адрес этого компьютера>:$Port   (его покажет команда ipconfig)") }
 }
+
+# ---------- брандмауэр: пустит ли Windows телефоны ----------
+# Сеть, которую Windows считает общественной, закрыта для сайта, пока у его Python нет разрешения именно для неё,
+# а запрет (его ставит окно Windows, если отказаться или отметить не ту сеть) сильнее любого разрешения.
+# Тогда окно предлагает открыть доступ: одно окно Windows «Разрешить изменения?», правило — только для этого Python,
+# порта сайта и устройств той же сети (LocalSubnet), запреты этого Python убираются. DND_FIREWALL=0 — не проверять.
+$fwSkip = Join-Path $data 'lan_firewall_skip.txt'
+$fwAsked = $false
+
+function Get-SitePython {
+    # в .venv python.exe только передаёт работу основному Python — сеть слушает он
+    if ($Portable) { return $VenvPy }
+    try { $base = "$(& $VenvPy -c 'import sys; print(sys._base_executable)' 2>$null)".Trim() } catch { $base = '' }
+    if ($base -and (Test-Path -LiteralPath $base)) { return $base }
+    return $VenvPy
+}
+
+function Get-ClosedNetworks([string]$Program, [string[]]$Aliases) {
+    # адаптеры, через которые брандмауэр не пустит к сайту; пусто — открыто или проверить нельзя
+    $kinds = @{}
+    foreach ($a in $Aliases) {
+        try {
+            $cat = "$((Get-NetConnectionProfile -InterfaceAlias $a -ErrorAction Stop | Select-Object -First 1).NetworkCategory)"
+            $cat = $cat -replace 'Authenticated$', ''                     # DomainAuthenticated — профиль Domain
+            if ($cat -and (Get-NetFirewallProfile -Name $cat -ErrorAction Stop).Enabled) { $kinds[$a] = $cat }
+        } catch {}
+    }
+    if (-not $kinds.Count) { return @() }
+    try {
+        $rules = @(Get-NetFirewallApplicationFilter -Program $Program -ErrorAction SilentlyContinue | Get-NetFirewallRule |
+            Where-Object { "$($_.Enabled)" -eq 'True' -and "$($_.Direction)" -eq 'Inbound' })
+        $allow = @($rules | Where-Object { "$($_.Action)" -eq 'Allow' } | Where-Object {
+            $pf = $_ | Get-NetFirewallPortFilter
+            "$($pf.Protocol)" -in 'TCP', 'Any' -and (@($pf.LocalPort) -contains 'Any' -or @($pf.LocalPort) -contains "$Port")
+        })
+        $block = @($rules | Where-Object { "$($_.Action)" -eq 'Block' })
+    } catch { return @() }
+    $covers = { param($list, $cat) @($list | Where-Object { "$($_.Profile)" -eq 'Any' -or "$($_.Profile)" -match $cat }).Count -gt 0 }
+    return @($kinds.Keys | Where-Object { (& $covers $block $kinds[$_]) -or -not (& $covers $allow $kinds[$_]) })
+}
+
+function Open-Firewall([string]$Program) {
+    $p = $Program.Replace("'", "''")
+    $script = @"
+`$ErrorActionPreference = 'Stop'
+try {
+    Get-NetFirewallApplicationFilter -Program '$p' -ErrorAction SilentlyContinue | Get-NetFirewallRule |
+        Where-Object { "`$(`$_.Direction)" -eq 'Inbound' -and ("`$(`$_.Action)" -eq 'Block' -or `$_.Group -eq 'Turntables') } |
+        Remove-NetFirewallRule
+    New-NetFirewallRule -DisplayName 'Turntables: сайт для устройств домашней сети' -Group 'Turntables' -Direction Inbound ``
+        -Action Allow -Program '$p' -Protocol TCP -LocalPort $Port -RemoteAddress LocalSubnet -Profile Any | Out-Null
+    exit 0
+} catch { exit 1 }
+"@
+    $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($script))
+    try {
+        $proc = Start-Process -FilePath 'powershell.exe' -Verb RunAs -Wait -PassThru -WindowStyle Hidden `
+            -ArgumentList '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', $enc
+        return ($proc.ExitCode -eq 0)
+    } catch { return $false }                                             # «Нет» в окне Windows
+}
+
+if ($lanNames -and $env:DND_FIREWALL -ne '0' -and -not (Test-Path -LiteralPath $fwSkip)) {
+    $sitePy = Get-SitePython
+    $closed = @(Get-ClosedNetworks $sitePy $lanNames)
+    if ($closed) {
+        $fwAsked = $true
+        $answer = Ask 'ТЕЛЕФОНЫ НЕ ЗАЙДУТ: открыть им доступ?' @(
+            'Брандмауэр Windows не пустит к сайту телефоны, планшеты и телевизор из вашей сети.',
+            'Могу открыть доступ только для устройств этой же сети: из интернета сайт виден не будет.',
+            'Windows спросит «Разрешить этому приложению вносить изменения?» — нажмите «Да».')
+        if (-not $answer) {
+            New-Item -ItemType Directory -Force -Path $data | Out-Null
+            Set-Content -LiteralPath $fwSkip -Value 'Не спрашивать про брандмауэр. Удалите этот файл, чтобы окно запуска спросило снова.' -Encoding utf8
+            Say 'Хорошо, больше не спрошу. Передумаете — удалите файл data\lan_firewall_skip.txt.' 'Yellow'
+        } elseif (-not (Open-Firewall $sitePy)) {
+            Say 'Доступ не открыт: Windows не дала разрешения. Спрошу при следующем запуске.' 'Yellow'
+        } elseif (@(Get-ClosedNetworks $sitePy $closed)) {
+            Say 'Разрешение добавлено, но сеть всё ещё закрыта: похоже, у антивируса свой брандмауэр — разрешите сайт в нём.' 'Yellow'
+        } else {
+            Say 'Готово: телефоны, планшеты и телевизор из этой сети теперь зайдут.' 'Green'
+        }
+    }
+}
+
 Say ''
 Say "   На этом компьютере:  $Url" 'Green'
 if ($ips) {
     Say '   Телефоны, планшеты и телевизор в этой же сети Wi-Fi:' 'Green'
     $ips | ForEach-Object { Say "      $_" 'Green' }
-    if ($firstRun) { Say '   Если Windows спросит про брандмауэр — разрешите доступ в частных сетях.' 'Yellow' }
+    if ($firstRun -and -not $fwAsked) { Say '   Если Windows спросит про брандмауэр — отметьте все сети и нажмите «Разрешить».' 'Yellow' }
 }
 Say ''
 Say '   Чтобы остановить сайт, закройте это окно.'
