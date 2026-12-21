@@ -366,7 +366,7 @@
 .fxc { position: absolute; inset: 0; z-index: 6; pointer-events: none; overflow: hidden; border-radius: inherit; }
 .fxc > * { position: absolute; }
 .fxc-label { left: 50%; bottom: 6px; transform: translateX(-50%); z-index: 3; white-space: nowrap; max-width: 94%; overflow: hidden; text-overflow: ellipsis;
-  padding: .12em .65em; border-radius: var(--r-pill); font: 600 var(--fs-xs)/1.5 var(--font-ui); letter-spacing: .02em;
+  padding: .12em .65em; border-radius: var(--r-chip); font: 600 var(--fs-xs)/1.5 var(--font-ui); letter-spacing: .02em;
   color: var(--lc, var(--text)); background: color-mix(in srgb, var(--bg) 82%, transparent); border: 1px solid color-mix(in srgb, var(--lc, var(--accent)) 70%, transparent);
   box-shadow: 0 0 12px color-mix(in srgb, var(--lc, var(--accent)) 35%, transparent); animation: fxc-label var(--ld, 2s) ease-out both; }
 @keyframes fxc-label { 0% { opacity: 0; transform: translate(-50%, 8px); } 12%, 80% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; } }

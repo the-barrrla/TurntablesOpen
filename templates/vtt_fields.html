@@ -78,7 +78,7 @@
         <label>Название <input name="title" maxlength="80" placeholder="Логово культа, 1 этаж"></label>
         <input type="file" name="file" accept="image/png,image/jpeg,image/webp,image/gif" required data-drop-target="Карта боя или подземелья|png, jpg, webp, gif, до 40 МБ|u-map">
         {{ sfile_pick(c.id, 'image') }}
-        <p class="muted small">Сетку выровняете на поле за три касания. Если в названии файла есть размер в клетках («Склеп 30x20.png»), сетка ляжет сама.</p>
+        <p class="muted small">Если на карте нарисована сетка, сайт найдёт её сам — останется проверить. Нет сетки — выровняете на поле за три касания. Размер в клетках в названии файла («Склеп 30x20.png») тоже кладёт сетку сам.</p>
         <div><button class="btn">Загрузить</button></div>
       </fieldset>
     </form>

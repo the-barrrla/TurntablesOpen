@@ -50,8 +50,14 @@ ok(j["ok"] and next(r["cur"] for r in s["resources"] if r["key"] == "sorcery") =
 ok(P(action="make", level="3").get("ok") is False, "на ячейку 3 круга (5 единиц) не хватает")
 j = P(action="break", level="1")
 ok(j["ok"] and next(r["cur"] for r in st(torin)["resources"] if r["key"] == "sorcery") == 3 and st(torin)["slots_used"]["1"] == 1, "ячейка 1 круга → 1 единица")
-ok("Источник магии" in pl.get(f"/character/{torin}").get_data(as_text=True) and "Поток хаоса" in pl.get(f"/character/{torin}").get_data(as_text=True),
-   "в листе чародея — «Источник магии» и «Поток хаоса»")
+html = pl.get(f"/campaign/{cid}/action?actor=pc:{torin}&ty=feature").get_data(as_text=True)
+ok('data-feat="Источник магии"' in html and f'action="/character/{torin}/font"' in html and 'data-feat="Поток хаоса"' in html
+   and f'action="/character/{torin}/tides"' in html, "в окне «Действие» → «Умение» — «Источник магии» и «Поток хаоса» со своими полями")
+ok(f"/character/{torin}/font" not in pl.get(f"/character/{torin}").get_data(as_text=True), "в листе их кнопок больше нет")
+back = f"/campaign/{cid}/action?actor=pc:{torin}&ty=feature&pick=src-feature=Источник магии"
+r = pl.post(f"/character/{torin}/font", data={"csrf_token": pl.t, "action": "make", "level": "3", "next": f"/campaign/{cid}/party", "err_next": back})
+ok(r.status_code == 302 and "ty=feature" in r.headers["Location"] and "pick=" in r.headers["Location"],
+   "из окна: единиц не хватает — назад в окно на то же умение")
 
 # «Источник магии» на панели хода (1.21): пункты в «Бонусном», запись сразу, тратится бонусное действие
 gm.post(f"/campaign/{cid}/combat", data={"csrf_token": gm.t, "action": "start", "pc": [torin],

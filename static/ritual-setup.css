@@ -1,0 +1,40 @@
+/* Подготовка ритуала сбора: места, пол, заставка и комната (templates/_ritual_macros.html). */
+.ritual-people{border:0;padding:0;margin:0 0 1rem;min-width:0}
+.ritual-people legend{padding:0;margin-bottom:.45rem}
+.ritual-people ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,19rem),1fr));gap:.55rem 1.5rem}
+.ritual-people li{display:flex;align-items:center;gap:.5rem}
+.ritual-people li input:not([type=radio]){flex:1;min-width:0;margin:0}
+.ritual-no{min-width:1.6em;text-align:center;color:var(--muted)}
+.ritual-gender{flex:none}
+.ritual-gender span{min-width:1.2em}
+.ritual-gender.has-thumb input:checked+span{box-shadow:none}
+@media(pointer:coarse){.ritual-gender span{display:grid;place-items:center;min-width:var(--touch);min-height:var(--touch);padding:0}}
+.ritual-scenes{border:0;padding:0;margin:0 0 1rem;min-width:0}
+.ritual-scenes legend{padding:0;margin-bottom:.45rem}
+.ritual-scenes .lb-picker{grid-template-columns:repeat(auto-fill,minmax(min(100%,13rem),1fr))}
+.ritual-scene-tile{position:relative}
+.ritual-scene-tile input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.ritual-scene-tile:has(input:checked){border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);background:var(--accent-soft)}
+.ritual-scene-tile:has(input:focus-visible){outline:var(--focus-w) solid var(--focus);outline-offset:var(--focus-off)}
+/* кадр сцены — tools/ritual_previews.py; тёмный сам по себе, поэтому одинаков во всех темах */
+.lb-prev.ritual-scene-prev{display:block;aspect-ratio:16/9;overflow:hidden;padding:0;border-radius:var(--r-md);background:#0b0d14}
+.ritual-scene-prev img{display:block;width:100%;height:100%;object-fit:cover}
+.ritual-scene-note{font-size:var(--fs-xs);color:var(--muted)}
+.ritual-scene-now{margin:0 0 .8rem}
+@media(max-width:600px){.ritual-scenes .lb-picker{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ritual-where-list{display:flex;flex-wrap:wrap;gap:.4rem 1.2rem;padding:0;margin:0 0 1rem;list-style:none}
+.ritual-legacy>summary{cursor:pointer;color:var(--muted);min-height:var(--touch);display:flex;align-items:center}
+.ritual-legacy[open]>summary{margin-bottom:.8rem}
+
+/* блок «Ритуал сбора» в «Подготовке сессии» (templates/_ritual_setup.html) */
+.prep-ritual-head{display:flex;align-items:center;justify-content:space-between;gap:.6rem 1rem;flex-wrap:wrap}
+.prep-ritual-head h2{margin:0}
+.prep-ritual:has(#ritual-on:not(:checked)) .prep-ritual-body{display:none}
+.prep-ritual-body{margin-top:.8rem}
+.prep-ritual-checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,12rem),1fr));gap:.2rem 1.2rem}
+.prep-ritual-checks .check{min-height:var(--touch);display:flex;align-items:center;gap:.45rem;margin:0}
+.prep-ritual-count{margin:-.3rem 0 1rem}
+.prep-ritual-count.bad b{color:var(--danger,var(--accent))}
+.prep-ritual textarea{width:100%}
+.prep-ritual-tools{flex-wrap:wrap;margin-top:.9rem}
+.prep-ritual-tools form{margin:0}

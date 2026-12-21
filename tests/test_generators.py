@@ -200,6 +200,9 @@ ok("Клад" in page and f"/campaign/{cid}/generators/hoard" in page, "Маст
 ok(f"/campaign/{cid}/generators" in gm.get("/").get_data(as_text=True) and f"/campaign/{cid}/generators" not in pl.get("/").get_data(as_text=True),
    "плитка «Генераторы» на главной — только у Мастера")
 ok(f"/campaign/{cid}/generators" in gm.get(f"/campaign/{cid}/tables").get_data(as_text=True), "ссылка со страницы таблиц случайностей")
+ok(f"/campaign/{cid}/generators" in gm.get(f"/campaign/{cid}/party").get_data(as_text=True)
+   and f"/campaign/{cid}/generators" not in pl.get(f"/campaign/{cid}/party").get_data(as_text=True),
+   "кнопка «Генераторы» за ширмой на «Отряде» — только у Мастера")
 page = gm.get(f"/campaign/{cid}/generators/hoard").get_data(as_text=True)
 ok("Что в кладе" not in page and 'name="coin_0"' in page and "Таблицы клада" in page, "без бросков — только форма и таблицы")
 

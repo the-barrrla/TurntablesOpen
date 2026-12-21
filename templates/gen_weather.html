@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{# Генератор погоды (turntables/gen_weather.py → gen_weather): небо и осадки, ветер и тепло по сезону и климату на день
+   или несколько дней. Броски Мастера главнее (на первый день), пустое сайт бросает сам. «Объявить игрокам» и «Только
+   в мой журнал» → gen_weather_tell (лог кампании), «Поставить на поле» → gen_weather_field. Видит только Мастер. #}
+{% import "_gen.html" as gen %}
+{% block title %}Погода · генератор{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('generators.css') }}">{% endblock %}
+{% block live_cid %}{{ c.id }}{% endblock %}
+{% block content %}
+<p class="small"><a href="{{ url_for('generators', cid=c.id) }}">← Генераторы</a>&emsp;<a href="{{ url_for('party', cid=c.id) }}">Отряд</a></p>
+<h1>{{ icon('u-sun') }} Погода</h1>
+<p class="muted gn-lead">Небо, ветер и тепло — по сезону и климату. Три броска к20: что вписали — так и будет, пустое сайт бросит сам.
+  Погоду можно объявить игрокам строкой в логе или поставить на поле; пока вы этого не сделали, игроки ничего не видят.</p>
+
+{% for e in p.errors %}<p class="flash flash-error" role="alert">{{ e }}</p>{% endfor %}
+
+<form method="get" action="{{ url_for('gen_weather', cid=c.id) }}" class="card gn-form" id="gn-form">
+  <input type="hidden" name="seed" value="{{ p.seed }}">{{ gen.keep(p.again) }}
+  <div class="gn-fields">
+    <label class="gn-f"><span>Климат</span>
+      <select name="climate">{% for k, name, text in climates %}<option value="{{ k }}"{{ ' selected' if k == p.climate }}>{{ name }} — {{ text }}</option>{% endfor %}</select></label>
+    <label class="gn-f"><span>Сезон</span>
+      <select name="season">{% for k, name in seasons %}<option value="{{ k }}"{{ ' selected' if k == p.season }}>{{ name }}</option>{% endfor %}</select>
+      {% if cal_season %}<small class="muted">По календарю мира сейчас {{ cal_season|lower }}.</small>{% endif %}</label>
+    <label class="gn-f"><span>На сколько дней</span>
+      <select name="days">{% for n in range(1, max_days + 1) %}<option value="{{ n }}"{{ ' selected' if n == p.days }}>{{ n }}</option>{% endfor %}</select></label>
+  </div>
+  {{ gen.rolls(defs, p.raw, ' — на первый день') }}
+  <p class="gn-go"><button class="btn btn-primary">Узнать погоду</button>
+    <a class="btn btn-ghost" href="{{ url_for('gen_weather', cid=c.id, **more) }}">{{ icon('u-dice') }} Другая погода</a>
+    <a class="btn btn-ghost" href="{{ url_for('gen_weather', cid=c.id, **fresh) }}">Без моих бросков</a></p>
+</form>
+
+{% if picked %}
+{% if days|length > 1 %}
+<section class="card gn-enc" aria-label="Погода по дням">
+  <h2>На {{ days|length }} {{ 'дня' if days|length < 5 else 'дней' }}</h2>
+  <table class="rt-rows gn-table gn-enc-table gn-days">
+    <thead><tr><th scope="col">День</th><th scope="col">Погода</th><th scope="col"><span class="sr-only">Выбрать</span></th></tr></thead>
+    <tbody>
+      {% for d in days %}
+      <tr{% if d.on %} class="on"{% endif %}>
+        <td class="rt-n">{{ d.d }}{% if d.date %} <small class="muted gn-date">{{ d.date }}</small>{% endif %}</td>
+        <td>{{ d.text }}{% if d.rules %} <small class="muted">· правила: {{ d.rules|length }}</small>{% endif %}</td>
+        <td class="gn-pick">{% if d.on %}<b>выбран</b>{% else %}<a href="{{ url_for('gen_weather', cid=c.id, day=d.d, **args) }}">выбрать</a>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="muted small">Ваши броски — на первый день. Дальше сайт бросает сам, и вчерашняя погода часто держится.</p>
+</section>
+{% endif %}
+
+<section class="card gn-res" aria-label="Погода дня">
+  <h2>{% if days|length > 1 %}День {{ picked.d }}{% if picked.date %}, {{ picked.date }}{% endif %}: {% endif %}{{ picked.sky_text }}</h2>
+  <dl class="gn-facts">
+    <div><dt>Небо и осадки</dt><dd>{{ picked.sky_text }} {{ gen.by(picked.rolls, 'sky', 20, again if picked.d == 1) }}</dd></div>
+    <div><dt>Ветер</dt><dd>{{ picked.wind_text|capitalize }} {{ gen.by(picked.rolls, 'wind', 20, again if picked.d == 1) }}</dd></div>
+    <div><dt>Тепло</dt><dd>{{ picked.temp_text|capitalize }}: днём около {{ picked.t_text }}, ночью около {{ picked.night_text }} {{ gen.by(picked.rolls, 'temp', 20, again if picked.d == 1) }}</dd></div>
+  </dl>
+  {% if picked.rules %}
+  <h3>Что это значит по правилам</h3>
+  <ul class="gn-notes">{% for r in picked.rules %}<li>{{ r }}</li>{% endfor %}</ul>
+  {% else %}
+  <p class="muted small">На броски такая погода не влияет.</p>
+  {% endif %}
+
+  <form method="post" action="{{ url_for('gen_weather_tell', cid=c.id) }}" class="gn-loot gn-weather-tell">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% for k, v in args.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+    <input type="hidden" name="day" value="{{ picked.d }}">
+    <label class="gn-f"><span>Что сказать игрокам</span>
+      <textarea name="text" rows="2" maxlength="300" class="gn-area">{{ picked.text }}</textarea>
+      <small class="muted">Можно поправить: так и попадёт в лог.</small></label>
+    <div class="gn-acts">
+      <button class="btn btn-primary" name="to" value="all">{{ icon('u-bell') }} Объявить игрокам</button>
+      <button class="btn btn-ghost" name="to" value="gm">{{ icon('u-eye-off') }} Только в мой журнал</button>
+    </div>
+  </form>
+
+  {% if fields %}
+  <form method="post" action="{{ url_for('gen_weather_field', cid=c.id) }}" class="gn-loot gn-weather-field">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% for k, v in args.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+    <input type="hidden" name="day" value="{{ picked.d }}">
+    <input type="hidden" name="w_kind" value="{{ picked.field.k if picked.field else '' }}">
+    <input type="hidden" name="w_power" value="{{ picked.field.p if picked.field else 2 }}">
+    <input type="hidden" name="w_wind" value="{{ '1' if picked.field and picked.field.wind else '0' }}">
+    <div class="gn-acts">
+      <label class="gn-act-field"><span>На поле будет «{{ picked.field_title|lower }}»</span>
+        <select name="field">{% for f in fields %}<option value="{{ f.id }}">{{ f.title }}{{ ' — идёт бой' if f.combat }}</option>{% endfor %}</select></label>
+      <button class="btn btn-ghost">{{ icon('u-map') }} Поставить на поле</button>
+    </div>
+    <p class="muted small">Поле покажет дождь, снег, туман или бурю и подскажет те же правила. Облака и градусы на поле не рисуются.</p>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
+
+<details class="gn-tables">
+  <summary>Таблицы погоды: {{ climate_name|lower }}, {{ season_name|lower }}</summary>
+  <p class="muted small">Простые правила этого сайта, не из книг. Обычная дневная температура здесь в это время — около {{ base }}.
+    Число в таблице можно нажать: оно встанет в ваш бросок первого дня.</p>
+  <div class="gn-two">
+    {% for k, title, die in defs %}{{ gen.table(k, title, die, tables[k]) }}{% endfor %}
+  </div>
+</details>
+{{ gen.pick_script() }}
+{% endblock %}

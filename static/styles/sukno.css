@@ -149,11 +149,12 @@
    .ptab (активная — .active / aria-selected / aria-current), ползунок .ptab-pill; .seg и .seg-radio, ползунок .seg-thumb.
    Ползунки повторяют вид активной вкладки / нажатой ячейки. */
 
-/* Сукно: вкладки книжным шрифтом капителью, активная — золотая плашка с мягким свечением; сегменты — таблетка */
+/* Сукно: вкладки книжным шрифтом капителью, активная — золотая плашка с мягким свечением; сегменты — скруглённая рамка,
+   выбранный — плашка того же скругления (рамка минус её поле в 2px), а не таблетка внутри прямоугольной ячейки */
 :root[data-style="sukno"] .ptab { font-family: var(--font-head); font-variant: small-caps; font-size: var(--fs-md); }
 :root[data-style="sukno"] :is(.ptab:is(.active, [aria-selected="true"], [aria-current="page"]), .party-tabs.has-pill .ptab-pill.ptab-pill) { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent), 0 0 12px -4px var(--accent); }
-:root[data-style="sukno"] .seg { border-radius: var(--r-pill); } :root[data-style="sukno"] .seg :is(button, .seg-thumb) { border-radius: var(--r-pill) !important; }
-/* …кроме плиток окна «Действие» и выбора способа характеристик: таблетка в два ряда раздувается в овал, а выбранная плитка — в круг */
+:root[data-style="sukno"] .seg { border-radius: var(--r-lg); } :root[data-style="sukno"] .seg :is(button, .seg-thumb) { border-radius: calc(var(--r-lg) - 2px) !important; }
+/* плитки окна «Действие» и выбор способа характеристик — ячейки помельче */
 :root[data-style="sukno"] :is(.action-form .seg, .cw2 .seg:has(> .seg-opt)) { border-radius: var(--r-lg); }
 :root[data-style="sukno"] .action-form .seg :is(span, .seg-thumb) { border-radius: var(--r-md) !important; }
 /* подписи плиток в наборах с Alegreya Sans и PT Sans узкие — на телефоне почти не мельчают (action-win.css, --tile-k) */

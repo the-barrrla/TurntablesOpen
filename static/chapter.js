@@ -18,4 +18,14 @@
       .catch(function () { say('Нет связи — попробуйте ещё раз.'); })
       .then(function () { b.disabled = false; });
   });
+  // «Начать с ритуала сбора»: пульт сбора — в новой вкладке, эта остаётся в «Отряде»; сессия начнётся, когда отряд собран
+  document.addEventListener('submit', function (e) {
+    var form = e.target, box = form.querySelector && form.querySelector('[data-ritual-start]');
+    if (!box) return;
+    form.target = box.checked ? '_blank' : '';
+    if (box.checked) {
+      var dlg = form.closest('dialog');
+      setTimeout(function () { if (dlg && dlg.open) dlg.close(); }, 0);
+    }
+  });
 })();

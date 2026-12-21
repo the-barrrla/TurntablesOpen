@@ -168,6 +168,14 @@ room_js, ritual_js = read("static/zero-room.js"), read("static/ritual.js")
 ok("roomOnly: true" in room_js and "scene.openRoom()" in room_js and "openRoom() {" in ritual_js and "options.roomOnly ?" in ritual_js,
    "комната открывается без сбора — и для двух-трёх игроков тоже")
 ok(all(f"{icon}: '" in ritual_js for icon in set(Z.STAGE_ICONS) | {"scroll", "redo", "journal", "world"}), "у каждого этапа есть значок в сцене")
-ok("ZeroRoom.update(state)" in read("static/zero-tv.js") and ".zero-room {" in read("static/zero-scene.css"), "сцена записок передаёт экран комнате; комната лежит в слое записок — ниже материалов Мастера")
+tv_js, scene_js, scene_css = read("static/zero-tv.js"), read("static/zero-scene.js"), read("static/zero-scene.css")
+ok("ZeroRoom.update(state" in tv_js and ".zero-room {" in scene_css, "сцена записок передаёт экран комнате; комната лежит в слое записок — ниже материалов Мастера")
+ok("scene.canFinale()" in tv_js and "ZeroRoom.release()" in tv_js and "release()" in room_js and "insertBefore(box, under)" in room_js
+   and "finale(open)" in scene_js and "is-under" in scene_css,
+   "со стола рас — знак кампании, из его света раскрывается комната: она заранее встаёт под сценой записок и ждёт света")
+ok("if (this.calm)" in scene_js.split("finale(open)")[1].split("stripRaces(labels)")[0] and ".zero-room.is-dawn::after { display: none; }" in scene_css,
+   "без движения переход — просто знак и смена кадра, без вспышки")
+ok("if (finale) close();" in tv_js and "if (scene && held && !under) this.release();" in room_js,
+   "вернули стол посреди перехода — сцена начинается заново; сцена ушла раньше света — комната встаёт сама")
 ok("uid" not in room_js and "hero" not in room_js.lower().replace("героев", "").replace("героя", "").replace("герой", "").replace("герои", ""), "сцена комнаты не знает ни героев, ни номеров игроков")
 print("ALL OK")

@@ -2,7 +2,8 @@
 
    Экраны: плюс «Создать героя» → выбор записки → «Записка в чаше» → (записки на столе) → герой.
    Когда записки раскрыты, у всех игроков один и тот же экран — сетка выбора: ждёт человек или выбирает заново,
-   со стороны не отличить. Что именно произошло с его запиской, говорит одна строка наверху. */
+   со стороны не отличить. Что именно произошло с его запиской, говорит одна строка наверху. Когда на столе пустует
+   место (жребий, возврат), все складывают записку заново: у кого выбор остался — свою же, той же кнопкой. */
 (function () {
   'use strict';
   const root = document.getElementById('zp');
@@ -13,7 +14,7 @@
                 race: {n: 'вторая', word: 'раса', ask: 'Из какого вы народа?', pick: 'Выберите расу'}};
   const OPEN = ['class_open', 'race_open'];
   let state = window.ZERO.state, sel = {value: '', sub: ''}, ART = {}, view = '', busy = false;
-  let entered = false;
+  let entered = false, justFolded = false;      // записка только что сложена: сгиб играет один раз, не при каждом опросе
   try { entered = sessionStorage.getItem('zero-entered') === location.pathname; } catch (e) { /* без памяти вкладки */ }
 
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -55,7 +56,13 @@
   }
 
   function statusLine() {
-    const me = state.me || {}, open = OPEN.includes(state.phase);
+    const me = state.me || {}, open = OPEN.includes(state.phase), f = state.fold;
+    if (open && f) {
+      if (me.folded) return `Записка сложена. Ждём остальных: сложили ${f.done} из ${f.total}.`;
+      return {accepted: 'Ваш выбор сохранён. Сложите записку ещё раз — так никто не поймёт, кто выбирает заново.',
+              burnt: 'Ваш выбор достался другому. Выберите заново и сложите записку.',
+              returned: 'Мастер вернул записку. Выберите другое и сложите записку.'}[me.state] || 'Все складывают записки заново. Сложите свою — выбор останется прежним.';
+    }
     if (open) return {thrown: 'Записки на столе. Решает Мастер.', accepted: 'Ваш выбор сохранён. Ждём остальных.',
                       burnt: 'Ваш выбор достался другому. Выберите заново.', returned: 'Мастер вернул записку. Выберите другое.'}[me.state] || '';
     if (state.round > 1) return 'Новый круг: выберите заново или оставьте как было.';
@@ -76,13 +83,16 @@
   }
 
   function bar(kind, active) {
-    const it = item(kind, sel.value), subs = it ? it.subs || [] : [];
+    const it = item(kind, sel.value), subs = it ? it.subs || [] : [], me = state.me || {}, fold = !!state.fold;
     const ready = it && (!subs.length || subs.some(s => s.id === sel.sub));
     const about = it ? `<p class="zp-about"><b>${esc(it.name)}</b>${it.meta ? ' (' + esc(it.meta) + ')' : ''} — ${esc(it.desc)}</p>` : `<p class="zp-about zp-about-empty">${KIND[kind].pick}: нажмите на плитку.</p>`;
     const chips = subs.length ? `<div class="zp-subs" role="radiogroup" aria-label="${esc(it.sub_title)}"><span class="zp-subs-t">${esc(it.sub_title)}</span>` +
       subs.map(s => `<button type="button" class="zp-sub${s.id === sel.sub ? ' on' : ''}" role="radio" aria-checked="${s.id === sel.sub}" data-sub="${esc(s.id)}"${active ? '' : ' aria-disabled="true"'}>${esc(s.name)}</button>`).join('') + '</div>' : '';
-    const slip = `<span class="zp-slip${ready ? '' : ' empty'}">${ready ? esc(labelOf(kind, sel.value, sel.sub)) : 'Записка пуста'}</span>`;
-    const btn = active ? `<button type="button" class="btn zp-throw" data-act="throw"${ready ? '' : ' aria-disabled="true"'}>Бросить в чашу</button>`
+    const slip = `<span class="zp-slip${ready ? '' : ' empty'}${me.folded ? ' is-folded' + (justFolded ? ' is-folding' : '') : ''}">${ready ? esc(labelOf(kind, sel.value, sel.sub)) : 'Записка пуста'}</span>`;
+    // складывают все: выбирающий заново и тот, у кого выбор остался, жмут одну и ту же кнопку
+    const btn = active ? `<button type="button" class="btn zp-throw" data-act="throw"${ready ? '' : ' aria-disabled="true"'}>${fold ? 'Сложить записку' : 'Бросить в чашу'}</button>`
+      : me.fold ? '<button type="button" class="btn zp-throw" data-act="fold">Сложить записку</button>'
+      : me.folded ? '<button type="button" class="btn zp-throw" data-act="folded" aria-disabled="true">Записка сложена</button>'
       : '<button type="button" class="btn zp-throw" data-act="still">Записка на столе</button>';
     return `<div class="zp-bar">${about}${chips}<div class="zp-bar-row">${slip}${btn}</div></div>`;
   }
@@ -131,6 +141,7 @@
       window.scrollTo(0, 0);
     }
     view = name;
+    justFolded = false;
     say(name === 'bowl' ? `Записка в чаше. В чаше ${state.thrown} из ${state.total}.` : name === 'table' || name === 'pick' ? statusLine() : '');
   }
 
@@ -146,6 +157,7 @@
   function apply(next) {
     const before = state, kindChanged = !state || next.kind !== state.kind || next.phase !== state.phase || next.round !== state.round;
     const mine = next.me && before.me && next.me.state !== before.me.state;
+    justFolded = !!(next.me && next.me.folded && !(before.me && before.me.folded));
     state = next;
     if (state.phase === 'done') { location.replace(root.dataset.home); return; }
     syncSel(kindChanged || mine);
@@ -196,6 +208,8 @@
       if (b.getAttribute('aria-disabled') === 'true') { if (window.Toast) Toast.error(sel.value ? 'Выберите разновидность — без неё записка не полна.' : KIND[state.kind].pick + ': нажмите на плитку.'); return; }
       post({value: sel.value, sub: sel.sub});
     } else if (act === 'take') post({action: 'take'});
+    else if (act === 'fold') post({action: 'fold'});
+    else if (act === 'folded') { if (window.Toast) Toast.ok('Записка сложена: ляжет на стол, когда сложат все.'); }
     else if (act === 'still') { if (window.Toast) Toast.ok('Ваша записка уже на столе.'); }
   });
 

@@ -2,8 +2,8 @@
    из конструктора героя (.picker.pk-cards, .pk-art с кляксой mk-N в screens.css); здесь — только своё. Цвета — из тем. */
 
 /* ---------- «Расы · Классы» — ссылки, по виду как переключатель .seg (base.css) ---------- */
-.art-kinds { display: inline-flex; gap: 2px; margin: 0 0 var(--sp-3); padding: 3px; background: var(--bg2); border: var(--border-w) solid var(--hairline); border-radius: var(--r-pill); }
-.art-kinds a { padding: var(--sp-2) var(--sp-4); border-radius: var(--r-pill); color: var(--muted); font: var(--fs-sm)/var(--lh-snug) var(--font-ui); text-decoration: none;
+.art-kinds { display: inline-flex; gap: 2px; margin: 0 0 var(--sp-3); padding: 3px; background: var(--bg2); border: var(--border-w) solid var(--hairline); border-radius: var(--r-chip); }
+.art-kinds a { padding: var(--sp-2) var(--sp-4); border-radius: var(--r-chip); color: var(--muted); font: var(--fs-sm)/var(--lh-snug) var(--font-ui); text-decoration: none;
   transition: background-color var(--dur-1), color var(--dur-1); }
 @media (hover: hover) { .art-kinds a:not([aria-current]):hover { background: var(--hover); color: var(--text); } }
 .art-kinds a[aria-current] { background: var(--panel); color: var(--accent-text); font-weight: 600; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, var(--border)); }
@@ -70,7 +70,7 @@
       transparent calc(66.666% - .5px), var(--l) calc(66.666% - .5px), var(--l) calc(66.666% + .5px), transparent calc(66.666% + .5px)); }
 .art-stage.moving .art-thirds { opacity: 1; }
 .art-stage.is-empty .art-thirds, .art-stage.is-empty .art-hint { display: none; }
-.art-hint { position: absolute; left: .6em; right: .6em; bottom: .6em; width: fit-content; margin-inline: auto; padding: .25em .8em; border-radius: var(--r-pill);
+.art-hint { position: absolute; left: .6em; right: .6em; bottom: .6em; width: fit-content; margin-inline: auto; padding: .25em .8em; border-radius: var(--r-chip);
   background: color-mix(in srgb, #000 62%, transparent); color: #fff; font: 500 var(--fs-xs)/1.3 var(--font-ui); text-align: center; pointer-events: none; transition: opacity .3s; }
 .art-stage.touched .art-hint { opacity: 0; }
 .art-hint-touch { display: none; }

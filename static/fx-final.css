@@ -5,6 +5,11 @@
 .fallen .who, .fallen .tv-cb-name { text-decoration: line-through; text-decoration-thickness: 2px; text-decoration-color: color-mix(in srgb, var(--muted) 80%, transparent); }
 .fallen .turn-mark, .fallen .econ-pips, .fallen .hint { visibility: hidden; }
 .fallen-skull svg { width: 1.2em; height: 1.2em; vertical-align: -.2em; opacity: .85; }
+/* Оглушённый враг или НПС («Оглушить, а не убить»): без сознания, но жив — строка только приглушена: без перечёркивания и штриховки,
+   пометка «оглушён» — золотом. К этому виду оседает финал «оглушён» (FX.FINALS.ko, static/fx-final.js). */
+.fallen.knocked > td:not(.row-tools), .tv-cb-row.fallen.knocked { opacity: .75; filter: grayscale(.5); background-image: none; }
+.fallen.knocked .who, .fallen.knocked .tv-cb-name { text-decoration: none; }
+.knocked .ko-mark { color: var(--gold-text); }
 .rv-hp { width: 2.8em; }
 .tv-cb-row.fallen { transform: none; }
 
@@ -50,3 +55,39 @@
 .fxf-weapon { z-index: 5; transform-origin: 100% 50%; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, .55)); }
 .fxf-weapon svg { display: block; overflow: visible; }
 .fxf.next .fxd-flame { display: none; }
+
+/* «Оглушить, а не убить» (FX.CARDS.ko, static/fx-final.js): слово «оглушён» на плашке ровно посреди строки, вокруг плашки по плоскому кольцу
+   кружат звёздочки — внизу проходят перед плашкой и ярче, вверху уходят за неё и тускнеют. Кольцо: --rx — полуширина (в em звезды, растёт с текстом), --k — сплющенность
+   (звезда сама не сплющивается: второй scaleY её выпрямляет). По общим правилам эффектов карточки: 1,7 с;
+   «уменьшить движение» — без звёзд, плашка стоит до конца эффекта (1,8 с). */
+.fx-ko-tint { --tint: radial-gradient(ellipse at 50% 50%, color-mix(in srgb, var(--gold) 32%, transparent), transparent 70%); --td: 1.7s; }
+.fx-ko { --rx: 5.6em; --k: .19; display: flex; align-items: center; justify-content: center; animation: fx-ko-in 1.7s ease-out both; }
+.fx-ko-word { position: relative; z-index: 1; padding: .1em .75em; border-radius: var(--r-chip); font: 600 var(--fs-lg)/1.4 var(--font-head); letter-spacing: .06em;
+  color: var(--gold-text); background: color-mix(in srgb, var(--bg) 90%, transparent); border: 1px solid color-mix(in srgb, var(--gold) 75%, transparent);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--gold) 45%, transparent); animation: fx-ko-pop .5s cubic-bezier(.2, .8, .3, 1.25) both; }
+.fx-ko-star { position: absolute; left: 50%; top: 50%; z-index: 2; width: 1em; height: 1em; line-height: 1; text-align: center; font-style: normal;
+  font-size: var(--fs-md); color: var(--gold); text-shadow: 0 0 1px var(--gold-text), 0 0 6px var(--gold); animation: fx-ko-orbit 1.2s linear var(--p) infinite;
+  transform: translate(-50%, -50%) scaleY(var(--k)) rotate(0deg) translateX(var(--rx)) rotate(0deg) scaleY(calc(1 / var(--k))); }
+@keyframes fx-ko-in { from { opacity: 0; } 12% { opacity: 1; } 82% { opacity: 1; } to { opacity: 0; } }
+@keyframes fx-ko-pop { from { transform: scale(.7); } to { transform: none; } }
+@keyframes fx-ko-orbit {
+  from { transform: translate(-50%, -50%) scaleY(var(--k)) rotate(0deg) translateX(var(--rx)) rotate(0deg) scaleY(calc(1 / var(--k))); opacity: .8; z-index: 2; }
+  25% { opacity: 1; } 49% { z-index: 2; } 51% { z-index: 0; } 75% { opacity: .4; } 99% { z-index: 0; }
+  to { transform: translate(-50%, -50%) scaleY(var(--k)) rotate(360deg) translateX(var(--rx)) rotate(-360deg) scaleY(calc(1 / var(--k))); opacity: .8; z-index: 2; } }
+@keyframes fx-ko-still { from, to { opacity: 1; transform: none; } }        /* общее правило fx.css сжимает анимации до мгновения — плашка остаётся */
+@media (prefers-reduced-motion: reduce) { .fx-ko-star { display: none; } .fx-ko, .fx-ko-word { animation-name: fx-ko-still; } }
+.fx-reduced .fx-ko-star { display: none; }
+.fx-reduced .fx-ko, .fx-reduced .fx-ko-word { animation-name: fx-ko-still; }
+/* «Оглушён» на строке боя (FX.FINALS.ko, static/fx-final.js): звёздочки кольцом вокруг имени (движение задаёт сценарий),
+   пометка «оглушён» у хитов вспыхивает золотом и к концу возвращается к обычному виду. */
+.fxf-ko-star { position: absolute; left: 0; top: 0; z-index: 3; font-style: normal; line-height: 1; font-size: var(--fs-base); color: var(--gold);
+  text-shadow: 0 0 1px var(--gold-text), 0 0 6px var(--gold); opacity: 0; }
+.fxf .fxf-ko-mark { display: inline-block; white-space: nowrap; border-radius: var(--r-pill); color: var(--gold-text); animation: fxf-ko-mark 2.8s ease-out .3s both; }
+@keyframes fxf-ko-mark {
+  from { transform: scale(.5); opacity: 0; background: transparent; box-shadow: 0 0 0 0 transparent, 0 0 0 0 transparent; }
+  12% { transform: scale(1.35); opacity: 1; background: color-mix(in srgb, var(--gold) 24%, transparent);
+    box-shadow: 0 0 0 .4em color-mix(in srgb, var(--gold) 24%, transparent), 0 0 18px .3em color-mix(in srgb, var(--gold) 50%, transparent); }
+  22%, 72% { transform: scale(1.15); background: color-mix(in srgb, var(--gold) 24%, transparent);
+    box-shadow: 0 0 0 .4em color-mix(in srgb, var(--gold) 24%, transparent), 0 0 18px .3em color-mix(in srgb, var(--gold) 50%, transparent); }
+  to { transform: none; opacity: 1; background: transparent; box-shadow: 0 0 0 0 transparent, 0 0 0 0 transparent; } }
+.fxf-ko-shown.fallen-in > td:not(.row-tools), .tv-cb-row.fxf-ko-shown.fallen-in { animation: none; }

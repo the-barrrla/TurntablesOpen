@@ -87,7 +87,7 @@
 .intro-bar button { font: inherit; padding: 4px 10px; border-radius: var(--r-md); border: var(--border-w) solid var(--border); background: var(--input); color: inherit; cursor: pointer; }
 .intro-bar button[aria-pressed="true"] { background: var(--btn-fill); color: var(--on-accent); }
 .intro-bar button:disabled { opacity: .5; }
-.intro-unlock { position: fixed; left: 16px; right: 16px; bottom: 24px; width: fit-content; max-width: calc(100vw - 32px); margin-inline: auto; z-index: 9700; font: inherit; font-family: var(--font-ui); padding: 10px 16px; border-radius: var(--r-pill);
+.intro-unlock { position: fixed; left: 16px; right: 16px; bottom: 24px; width: fit-content; max-width: calc(100vw - 32px); margin-inline: auto; z-index: 9700; font: inherit; font-family: var(--font-ui); padding: 10px 16px; border-radius: var(--r-chip);
   border: 0; background: var(--btn-fill); color: var(--on-accent); font-size: var(--fs-md); box-shadow: var(--elev-3); cursor: pointer; }
 
 /* ---------- «Песни кампании» в «Сюжете» (templates/_macros.html, скрипт — templates/home.html) ---------- */

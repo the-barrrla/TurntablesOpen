@@ -1,0 +1,88 @@
+{# Блок «Ритуал сбора» в «Подготовке сессии» (turntables/ritual_live.py, setup_view). По умолчанию выключен: переключатель
+   раскрывает форму. Форма уходит на /admin/ritual (prepare — подготовить, setup — сохранить подготовленный) и возвращается сюда.
+   Пульт сбора, свитки и репетиция открываются в новой вкладке: эта страница остаётся под рукой. #}
+{% from "_ritual_macros.html" import scene_picker, name_hints, gender_switch %}
+{% from "_sign_picker.html" import sign_picker, sign_picker_scripts %}
+{% set rs = ritual %}{% set mine = rs.run %}{% set draft = mine and mine.phase == 'draft' %}
+{% set count = (rs.checked|length) + (rs.novices|length) %}
+<section class="card prep-ritual" id="ritual">
+  <div class="prep-ritual-head">
+    <h2>Ритуал сбора</h2>
+    {% if not mine and not rs.busy %}<label class="switch sw-line"><input type="checkbox" id="ritual-on" {{ 'checked' if ritual_open }}><span class="slider"></span> Начать сессию с ритуала сбора</label>
+    {% elif draft %}<span class="prep-status ready">подготовлен</span>{% endif %}
+  </div>
+  <p class="muted small">Необязательное начало сессии: игроки входят по одному — каждый касается своей звезды, новички входят по свиткам, — на телевизоре идёт заставка сбора, потом комната ожидания. Сессия начнётся, когда отряд собран.</p>
+  {% if rs.busy %}
+  <p class="hint">На сайте уже {{ 'подготовлен' if rs.busy.phase == 'draft' else 'идёт' }} ритуал кампании «{{ rs.busy_title }}». Одновременно идёт один ритуал: этот можно подготовить, когда тот закончится или будет убран. <a href="{{ url_for('ritual_admin') }}" target="_blank" rel="noopener">Пульт сбора</a></p>
+  {% elif mine and not draft %}
+  <p class="hint">{{ 'Идёт генеральная репетиция ритуала: в конце места вернутся к подготовленному виду.' if mine.rehearsal else 'Ритуал сбора идёт.' }} <a class="btn btn-small" href="{{ url_for('ritual_admin') }}" target="_blank" rel="noopener">Открыть пульт сбора</a></p>
+  {% else %}
+  <form method="post" action="{{ url_for('ritual_admin') }}" class="prep-ritual-body" data-ritual-setup>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="{{ 'setup' if mine else 'prepare' }}">
+    {% if mine %}<input type="hidden" name="rid" value="{{ mine.id }}">{% endif %}
+    <input type="hidden" name="cid" value="{{ c.id }}"><input type="hidden" name="sid" value="{{ s.id }}">
+    <input type="hidden" name="back" value="{{ url_for('session_prep', cid=c.id, sid=s.id) }}#ritual"><input type="hidden" name="setup_form" value="1">
+    <fieldset class="ritual-people prep-ritual-players">
+      <legend>Игроки с аккаунтом{% if rs.fresh %} — любые игроки сайта{% else %} — игроки кампании{% endif %}</legend>
+      {% if rs.people %}<div class="prep-ritual-checks">{% for p in rs.people %}<label class="check"><input type="checkbox" name="player" value="{{ p.id }}" {{ 'checked' if p.id in rs.checked }}> {{ p.username }}</label>{% endfor %}</div>
+      <p class="muted small">Они входят своим логином и касаются своей звезды. Свиток и пароль им не нужны, а их аккаунты сбор не меняет.{% if rs.fresh %} Отмеченный попадёт в новую кампанию, даже если пропустит вечер.{% endif %}</p>
+      {% else %}<p class="muted small">{% if rs.fresh %}На сайте пока нет игроков с аккаунтом.{% else %}В кампании пока нет игроков: добавьте их в «Участниках» или впишите новичков ниже.{% endif %}</p>{% endif %}
+    </fieldset>
+    <fieldset class="ritual-people" data-person-list>
+      <legend>Новички — входят по свиткам</legend>
+      <ol>{% for i in range(8) %}{% set p = rs.novices[i] if i < rs.novices|length else none %}<li data-person><b class="ritual-no">{{ i + 1 }}</b><input name="names" value="{{ p.name if p else '' }}" maxlength="32" aria-label="Имя новичка {{ i + 1 }}" placeholder="{{ 'Имя новичка' if i == 0 else 'Ещё новичок' }}" {{ name_hints() }}>{% if p and p.uid %}<input type="hidden" name="nuid{{ i }}" value="{{ p.uid }}">{% endif %}{{ gender_switch('gender%d' % i, p.gender if p else 'm') }}</li>{% endfor %}</ol>
+      <p class="muted small">Для каждого сайт создаст аккаунт со свитком-приглашением: логин, пароль и QR-код. Имя — то, как к новичку будут обращаться; он подтвердит его после финала, пройдёт обучение и придумает свои логин и пароль.{% if not rs.fresh %} В идущей кампании он сразу создаст героя в комнате ожидания.{% endif %} Пустые строки не считаются.</p>
+    </fieldset>
+    <p class="prep-ritual-count muted small" data-seat-count data-min="{{ rs.seats[0] }}" data-max="{{ rs.seats[1] }}" aria-live="polite">Мест за столом: <b>{{ count }}</b> — нужно от {{ rs.seats[0] }} до {{ rs.seats[1] }}.</p>
+    {{ sign_picker(rs.sign, count if rs.seats[0] <= count <= rs.seats[1] else 0, false, note='Заранее стоит знак кампании; выбранный другой станет знаком кампании. От знака зависят небо сбора и рисунок на свитках — его выбирают до печати свитков.') }}
+    {{ scene_picker('intro', 'Заставка сбора', rs.intros, rs.intro, 'Что идёт на телевизоре, пока игроки входят по одному, и как в финале появляется знак. От заставки зависит рисунок на свитках.') }}
+    {{ scene_picker('room', 'Комната ожидания', rs.rooms, rs.room, 'Что показывает телевизор после финала: места игроков с аккаунтом сразу заполнены, новички проходят обучение.') }}
+    <label>Подсказки по порядку входа, каждая с новой строки <span class="muted small">(необязательно, для квестов)</span>
+      <textarea name="hints" rows="3" placeholder="Первому вошедшему — первая строка, второму — вторая…">{{ rs.hints or '' }}</textarea></label>
+    <label class="check" title="Ноты звёзд, вход и финал на планшетах беззвучны, звук идёт только с телевизора"><input type="checkbox" name="quiet" value="1" {{ 'checked' if rs.quiet }}> Тихие планшеты — звук только с телевизора</label>
+    <div class="prep-actions"><button class="btn">{{ 'Сохранить ритуал' if mine else 'Подготовить ритуал' }}</button>
+      <a class="btn btn-ghost" data-ritual-preview data-base="{{ url_for('animation_lab', name='ritual.html') }}" href="{{ url_for('animation_lab', name='ritual.html') }}" target="_blank" rel="noopener">Посмотреть в лаборатории</a></div>
+  </form>
+  {% if mine %}
+  <div class="prep-actions prep-ritual-tools">
+    <a class="btn btn-ghost" href="{{ url_for('ritual_invites') }}" target="_blank" rel="noopener">Свитки-приглашения</a>
+    <a class="btn btn-ghost" href="{{ url_for('ritual_admin') }}" target="_blank" rel="noopener">Пульт сбора</a>
+    <form method="post" action="{{ url_for('ritual_admin') }}" target="_blank">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="rehearse"><input type="hidden" name="rid" value="{{ mine.id }}">
+      <button class="btn btn-ghost" title="Те же места, свитки, заставка, комната и знак; кампания и сессия не меняются">Генеральная репетиция</button></form>
+    <form method="post" action="{{ url_for('ritual_admin') }}" onsubmit="return confirm('Убрать подготовленный ритуал? Аккаунты новичков и их свитки удалятся, игроки с аккаунтом останутся как были.')">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="cancel"><input type="hidden" name="rid" value="{{ mine.id }}">
+      <input type="hidden" name="back" value="{{ url_for('session_prep', cid=c.id, sid=s.id) }}#ritual"><button class="btn btn-danger-ghost">Убрать ритуал</button></form>
+  </div>
+  <p class="muted small">Ритуал начнётся из окна «Начать сессию» на «Отряде»: там будет отметка «Начать с ритуала сбора», и пульт сбора откроется в новой вкладке.
+    Генеральная репетиция проходит этот же ритуал по-настоящему, но в конце кампания и сессия не меняются: места возвращаются к подготовленному виду (свитки подходят прежние), обучение новичков и созданные в комнате герои стираются, а вступление сессии идёт на телевизоре предпросмотром.</p>
+  {% endif %}
+  {% endif %}
+</section>
+{% if not rs.busy and not (mine and not draft) %}
+<script src="{{ asset('people-names.js') }}" defer></script><script src="{{ asset('ritual-names.js') }}" defer></script>
+{{ sign_picker_scripts(rs.drawn, true) }}
+<script>
+// Ритуал сбора в подготовке: сколько мест за столом и ссылка на лабораторию с выбранным
+(function () {
+  var form = document.querySelector('[data-ritual-setup]');
+  if (!form) return;
+  var out = form.querySelector('[data-seat-count]'), link = form.querySelector('[data-ritual-preview]');
+  function sync() {
+    var n = form.querySelectorAll('[name=player]:checked').length +
+      Array.prototype.filter.call(form.querySelectorAll('[name=names]'), function (x) { return x.value.trim(); }).length;
+    var lo = +out.dataset.min, hi = +out.dataset.max;
+    out.innerHTML = 'Мест за столом: <b>' + n + '</b> — нужно от ' + lo + ' до ' + hi + '.';
+    out.classList.toggle('bad', n < lo || n > hi);
+    var q = new URLSearchParams();
+    ['intro', 'room', 'sign'].forEach(function (k) { var el = form.elements[k]; var v = el && (el.value || (el[0] && el.value)); if (v) q.set(k, v); });
+    if (n >= lo && n <= hi) q.set('count', n);
+    link.href = link.dataset.base + '?' + q;
+  }
+  form.addEventListener('input', sync);
+  form.addEventListener('change', sync);
+  sync();
+})();
+</script>
+{% endif %}

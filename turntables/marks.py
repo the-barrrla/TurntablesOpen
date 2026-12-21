@@ -9,6 +9,10 @@
 - conc — вместе с концентрацией заклинателя (проверяет вызывающий: у него есть состояния других существ);
 - ends — по часам мира (минуты календаря кампании);
 - uses — после использования (чужой кубик, Помощь на первую атаку).
+
+Метки из таблиц случайностей (src «table:…»: травмы, безумие) отдых не снимает; у безумия срок — mins и ends.
+Их правила: rf — помехи и преимущества бросков («dis:sk:perception dis:atk:ranged», «dis:ab:*», «adv:sk:intimidation»,
+«dis:sv:str,dex»), spd — скорость («half» или «-5»), cnd — состояние, которое уходит вместе с меткой.
 """
 import secrets
 
@@ -39,7 +43,7 @@ def clean(raw):
             continue
         x = {"id": _s(m.get("id"), 12) or secrets.token_hex(3), "k": m["k"], "t": _s(m.get("t"), 160)}
         for key, n in (("src", 40), ("src_name", 60), ("vs", 40), ("vs_name", 60), ("die", 8), ("dt", 40), ("note", 200), ("spell", 80),
-                       ("sp", 40), ("ci", 80), ("cs", 160)):
+                       ("sp", 40), ("ci", 80), ("cs", 160), ("rf", 160), ("spd", 8), ("cnd", 20)):
             if m.get(key):
                 x[key] = _s(m[key], n)
         if m.get("scope") in SCOPES:
@@ -73,7 +77,9 @@ def add(st, kind, text, **kw):
 
 def remove(st, mid):
     before = len(st.get("marks") or [])
+    gone = [m for m in st.get("marks") or [] if m["id"] == mid]
     st["marks"] = [m for m in st.get("marks") or [] if m["id"] != mid]
+    drop_linked(st, gone)           # безумие: снята метка — снято и его состояние
     return len(st["marks"]) < before
 
 
@@ -127,7 +133,7 @@ def tick_round(st):
 
 
 def tick_time(st, world_minutes):
-    """Часы мира дошли до world_minutes: снять метки с истёкшим сроком."""
+    """Часы мира дошли до world_minutes: снять метки с истёкшим сроком (и их состояния — безумие)."""
     keep, gone = [], []
     for m in st.get("marks") or []:
         if m.get("ends") is not None and world_minutes is not None and world_minutes >= m["ends"]:
@@ -135,7 +141,16 @@ def tick_time(st, world_minutes):
         else:
             keep.append(m)
     st["marks"] = keep
+    drop_linked(st, gone)
     return gone
+
+
+def drop_linked(st, gone):
+    """Ушла метка с cnd — уходит и её состояние, если другая метка его не держит."""
+    held = {m.get("cnd") for m in st.get("marks") or []}
+    for m in gone:
+        if m.get("cnd") and m["cnd"] not in held:
+            st["conditions"] = [c for c in st.get("conditions") or [] if c.get("key") != m["cnd"]]
 
 
 def prune_conc(st, conc_of):
@@ -156,14 +171,89 @@ def end_rest(st, minutes=0):
     """Отдых: снять метки боя и кубики (вдохновение барда держится 10 минут — отдых его тоже заканчивает).
     Долгие заклинания («Подмога», «Защита от смерти», «Пир героев»…) хранят остаток в минутах (mins): отдых
     в minutes минут его уменьшает, и метка снимается, только когда срок вышел."""
-    keep = []
+    keep, gone = [], []
     for m in st.get("marks") or []:
         if m["k"] == "mount":
             keep.append(m)
         elif m.get("mins") and m["mins"] > minutes:
             m["mins"] -= minutes
             keep.append(m)
+        elif from_table(m) and not m.get("mins") and not m.get("rounds") and not m.get("until"):
+            keep.append(m)          # травма или безумие без срока — до лечения, снимает Мастер
+        else:
+            gone.append(m)
     st["marks"] = keep
+    drop_linked(st, gone)
+
+
+def from_table(m):
+    return (m.get("src") or "").startswith("table:")
+
+
+def _why(m):
+    """«Травма: нет глаза» — начало текста метки для причины помехи."""
+    return (m.get("t") or KINDS.get(m["k"], "")).split(" — ")[0]
+
+
+def _flags(m):
+    for tok in (m.get("rf") or "").split():
+        side, _, rest = tok.partition(":")
+        kind, _, lst = rest.partition(":")
+        if side in ("adv", "dis") and kind:
+            yield side, kind, set(lst.split(",")) if lst else {"*"}
+
+
+def roll_flags(marks, key, ability=None):
+    """Помехи и преимущества меток для проверки: key — «ab:dex», «init», «sv:str», «sk:perception»
+    (ability — характеристика навыка: проверка навыка — это и проверка характеристики). → ([▲ причины], [▼ причины])."""
+    kind, _, what = key.partition(":")
+    if key == "init":
+        kind, what = "ab", "dex"
+    out = {"adv": [], "dis": []}
+    for m in marks or ():
+        for side, k, vals in _flags(m):
+            hit = k == kind and ("*" in vals or what in vals) or kind == "sk" and k == "ab" and ("*" in vals or ability in vals)
+            if hit and _why(m) not in out[side]:
+                out[side].append(_why(m))
+    return out["adv"], out["dis"]
+
+
+def attack_flags(marks, melee=True, ranged=False):
+    """Помехи и преимущества меток для атак: [(сторона, причина)]. «atk» — все атаки, «atk:ranged» / «atk:melee» — только такие."""
+    out = []
+    for m in marks or ():
+        for side, k, vals in _flags(m):
+            if k == "atk" and ("*" in vals or ranged and "ranged" in vals or melee and not ranged and "melee" in vals):
+                if (side, _why(m)) not in out:
+                    out.append((side, _why(m)))
+    return out
+
+
+def speed_mods(marks):
+    """Скорость из меток: [(«half» или число футов, причина)] — «нет ноги» вдвое, «хромота» −5."""
+    out = []
+    for m in marks or ():
+        v = m.get("spd") or ""
+        if v == "half":
+            out.append(("half", _why(m)))
+        elif v.lstrip("+-").isdigit():
+            out.append((int(v), _why(m)))
+    return out
+
+
+def apply_speed(base, marks, lines=None):
+    """Скорость с поправками меток: сначала футы, потом «вдвое». lines — разбор для подсказки хода."""
+    for v, why in speed_mods(marks):
+        if v != "half":
+            base = max(0, base + v)
+            if lines is not None:
+                lines.append(f"{why}: {v:+d} → {base}")
+    for v, why in speed_mods(marks):
+        if v == "half":
+            base //= 2
+            if lines is not None:
+                lines.append(f"{why}: половина → {base}")
+    return base
 
 
 def label(m):
@@ -171,9 +261,9 @@ def label(m):
     t = m.get("t") or KINDS.get(m["k"], "")
     tail = ""
     if m.get("rounds"):
-        tail = f" · ещё {m['rounds']} р."
+        tail = f" (ещё {m['rounds']} р.)"
     elif m.get("until"):
-        tail = " · до " + ("начала" if m["until"]["when"] == "start" else "конца") + " хода"
+        tail = " (до " + ("начала" if m["until"]["when"] == "start" else "конца") + " хода)"
     elif m.get("conc"):
-        tail = " · пока держится концентрация"
+        tail = " (пока держится концентрация)"
     return t + tail

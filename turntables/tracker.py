@@ -226,7 +226,25 @@ def max_hp(st, ctx):
     if not ctx.hp_max:
         return ctx.hp_max
     add = sum(m.get("add") or 0 for m in st.get("marks") or [] if m["k"] == "spell" and m.get("sp") in MAXHP_SPELLS)
+    add += sum(m.get("add") or 0 for m in st.get("marks") or [] if m.get("sp") == "inj-fester")     # гноящаяся рана (таблицы)
     return max(1, ctx.hp_max + add)
+
+
+def fester(st, ctx, notes):
+    """Долгий отдых с гноящейся раной (таблица «Длительные травмы»): максимум хитов −1; дошёл до 0 — смерть."""
+    wounds = [m for m in st.get("marks") or [] if m.get("sp") == "inj-fester"]
+    if not wounds or not ctx.hp_max:
+        return
+    m = wounds[0]
+    m["add"] = (m.get("add") or 0) - 1
+    left = ctx.hp_max + sum(x.get("add") or 0 for x in wounds)
+    if left <= 0:
+        st["hp"] = 0
+        st["death"] = {"s": 0, "f": 3}           # app.save_char_state отметит героя погибшим
+        notes.append(f"{ctx.name}: гноящаяся рана — максимум хитов дошёл до 0, персонаж погибает. Если это ошибка, нажмите «Отменить».")
+        return
+    notes.append(f"{ctx.name}: гноящаяся рана — максимум хитов −1 (теперь {max_hp(st, ctx)}). "
+                 "Лечит магия или десять успешных проверок Мудрости (Медицина) Сл 15, по одной в сутки.")
 
 
 def current_hp(st, ctx):
@@ -385,6 +403,8 @@ def turn_hints(st, ctx, when):
         for m in st.get("marks") or []:          # заклинания на существе: «Маяк надежды», «Аура живучести»…
             if m["k"] == "spell" and m.get("note"):
                 out["hints"].append(f"«{(m.get('t') or '').split(':')[0]}»: {m['note']}")
+            elif M.from_table(m) and m.get("note"):          # травмы и безумие из таблиц: «перед действием — спасбросок ТЕЛ»
+                out["hints"].append(m["note"])
     for c in st["conditions"]:
         sv = c.get("save")
         if sv and sv["when"] == when:
@@ -409,12 +429,24 @@ def sync_resources(st, ctx):
         r["cur"] = max(0, min(r["cur"], r["max"]))
 
 
+def table_damage(st, ctx, notes):
+    """Урон и безумие из таблиц: «урон приводит в чувство» снимает оцепенение, «от урона — спасбросок МДР Сл 15»."""
+    wake = [m for m in st.get("marks") or [] if m.get("sp") == "mad-wake"]
+    if wake:
+        st["marks"] = [m for m in st["marks"] if m.get("sp") != "mad-wake"]
+        M.drop_linked(st, wake)
+        notes.append(f"{ctx.name}: урон приводит в чувство — безумие отступило.")
+    if any(m.get("sp") == "mad-confuse" for m in st.get("marks") or []):
+        notes.append(f"{ctx.name}: безумие — спасбросок Мудрости Сл 15; провал — минуту ведёт себя как под «Смятением».")
+
+
 def damage(st, ctx, n, notes):
     if n <= 0:
         return
     if drop_spell_mark(st, "sleep") and any(c["key"] == "unconscious" for c in st["conditions"]) and (current_hp(st, ctx) or 1) > 0:
         _remove_condition(st, "unconscious")         # «Усыпление»: урон будит
         notes.append(f"{ctx.name}: урон будит — «Усыпление» закончилось.")
+    table_damage(st, ctx, notes)
     absorbed = min(st["temp"], n)
     st["temp"] -= absorbed
     rest = n - absorbed
@@ -650,6 +682,7 @@ def long_rest(st, ctx, notes):
     st["prep_open"] = True
     M.end_rest(st, 8 * 60)
     st["toggles"] = {}
+    fester(st, ctx, notes)
     notes.append(f"{ctx.name}: долгий отдых. Хиты, ячейки и ресурсы восстановлены, "
                  f"возвращено костей хитов: {max(1, ctx.level // 2)}"
                  + (", истощение −1" if had_exhaustion else "")

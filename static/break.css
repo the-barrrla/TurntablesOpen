@@ -38,7 +38,7 @@
 .brk-gm .chip { cursor: pointer; font-variant-numeric: tabular-nums; }
 .brk-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: .5em; margin-top: .2em; }
 .brk-pill { display: inline-flex; align-items: center; gap: .3em; min-height: 2.2em; padding: 0 .8em; margin: 0 .4em; border: var(--border-w) solid color-mix(in srgb, var(--accent) 50%, var(--border));
-  border-radius: var(--r-pill); background: var(--accent-soft); color: var(--text); font: 600 var(--fs-sm) var(--font-ui); font-variant-numeric: tabular-nums; cursor: pointer; white-space: nowrap; }
+  border-radius: var(--r-chip); background: var(--accent-soft); color: var(--text); font: 600 var(--fs-sm) var(--font-ui); font-variant-numeric: tabular-nums; cursor: pointer; white-space: nowrap; }
 .brk-pill[hidden] { display: none; }
 @media (pointer: coarse) { .brk-pill { min-height: var(--touch); } }
 

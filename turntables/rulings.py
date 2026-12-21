@@ -67,7 +67,7 @@ def upgrade(db):
 MODES = ("a", "b")
 MODE_NAMES = {"a": "уже в листе, на рассмотрении", "b": "ждёт Мастера, ещё не в листе", "": ""}
 KIND_NAMES = {"sheet": "Лист героя", "levelup": "Повышение уровня", "prepare": "Подготовка заклинаний",
-              "ask": "Вопрос из листа", "action": "Запись в бою"}
+              "ask": "Вопрос из листа", "action": "Запись в бою", "ref": "Ошибка в справочнике"}
 STATUS_NAMES = {"pending": "ждёт Мастера", "accepted": "принято", "returned": "возвращено на исправление",
                 "rejected": "отклонено", "withdrawn": "отозвано игроком"}
 ROLLBACK_KINDS = ("sheet", "prepare")          # где «Отклонить и откатить» возвращает изменённое
@@ -251,7 +251,10 @@ def submit(ch, items, kind, place, mode, before=None, after=None, name_before=No
          json.dumps([{"text": p["text"][:400], "sec": p.get("sec", "")} for p in items][:20], ensure_ascii=False),
          json.dumps(before, ensure_ascii=False) if before is not None else None,
          json.dumps(after, ensure_ascii=False) if after is not None else None, name_before, name_after, _A.now())).lastrowid
-    if cid and kind != "action":        # запись в бою уже оставила такую строку в логе (app.action)
+    if cid and kind == "ref":           # «Сообщить Мастеру об ошибке» в справочнике (turntables/ref_marks.py)
+        _A.log_event(cid, f"✎ Ошибка в справочнике — сообщение Мастеру от {ch.get('name', '')}: {place}: "
+                     + "; ".join(p["text"] for p in items), kind="info", gm_only=True)
+    elif cid and kind != "action":        # запись в бою уже оставила такую строку в логе (app.action)
         who = ch.get("name", "") + (f" ({ch['owner']})" if ch.get("owner") else "")
         _A.log_event(cid, f"⚠ Не по правилам — на решение Мастеру: {who}: " + "; ".join(p["text"] for p in items)
                      + (" (изменение ждёт решения)" if mode == "b" else ""), kind="info", gm_only=True)
@@ -542,6 +545,9 @@ def install(a):
         texts = "; ".join(rv["texts"])
         hero = ch["name"] if ch else ""
         url = url_for("character_view", cid=ch["id"]) + "#rulings" if ch else (url_for("party", cid=r["campaign_id"]) + "#log")
+        if r["kind"] == "ref" and rv["pts"] and "/" in (rv["pts"][0].get("sec") or ""):     # ошибка в справочнике — к карточке
+            sec, _, rid_ = rv["pts"][0]["sec"].partition("/")
+            url = url_for("ref_section", sec=sec, rid=rid_)
         tail = f" Комментарий Мастера: {comment}" if comment else ""
         extra = ""
         if action == "accept":
@@ -559,6 +565,8 @@ def install(a):
                 a.add_character_revision(db, ch["id"], ch["name"], ch["campaign_id"], ch["owner_id"],
                                          json.dumps(ch["data"], ensure_ascii=False), note="Разрешено Мастером: " + texts[:180])
             status, word = "accepted", ("разрешил разово" if once else "разрешил") if rv["allows"] else "разрешил"
+            if r["kind"] == "ref":
+                word = "принял сообщение об ошибке и поправит"
         elif action == "reject" and (rv["can_rollback"] or rv["held"]):
             if rv["can_rollback"] and ch:
                 done, skipped = _move(ch["id"], jload(r["after"], {}), jload(r["before"], {}), r["name_after"], r["name_before"],
@@ -569,6 +577,8 @@ def install(a):
             else:
                 extra = " Изменение не применено."
             status, word = "rejected", "отклонил"
+        elif r["kind"] == "ref":
+            status, word = "returned", "ответил: это не ошибка"
         else:
             status, word = "returned", "не разрешил" if r["kind"] == "action" else "вернул на исправление"
             if rv["held"]:

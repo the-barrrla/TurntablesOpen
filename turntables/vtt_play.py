@@ -160,6 +160,12 @@ def install(a, K):
             base, reason = 0, "истощение 5"
         elif exh >= 2 and base:
             base, reason = base // 2, reason or "истощение: скорость вдвое меньше"
+        if base and live.get("spd"):        # травмы из таблиц: сначала футы, потом «вдвое» (marks.apply_speed)
+            for v, _ in live["spd"]:
+                base = max(0, base + v) if v != "half" else base
+            for v, _ in live["spd"]:
+                base = base // 2 if v == "half" else base
+            reason = reason or "; ".join(why for _, why in live["spd"])
         total = base * (1 + ms["dash"])
         return {"mode": mode, "modes": [k for k in MODES if k in sp], "speed": base, "max": total, "used": ms["used"], "left": max(0, total - ms["used"]),
                 "dash": ms["dash"], "dis": bool(ms["dis"]), "diag": ms["diag"], "reason": reason, "prone": "prone" in conds}

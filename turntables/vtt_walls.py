@@ -35,7 +35,7 @@ CREATE TABLE IF NOT EXISTS vtt_walls (        -- преграды поля: ст
     dc_break INTEGER,
     side     INTEGER NOT NULL DEFAULT 0,
     obj_id   INTEGER,
-    src      TEXT NOT NULL DEFAULT '',        -- '' | uvtt | uvtt-obj | room
+    src      TEXT NOT NULL DEFAULT '',        -- '' | uvtt | uvtt-obj | room | auto (по картинке)
     rev      INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_vtt_walls_map ON vtt_walls(map_id);
@@ -339,6 +339,46 @@ def install(a, K):
             if not new:
                 return K.fail("Новых стен не получилось: комнат тумана нет или стены по ним уже стоят.", 409, "empty")
             return finish(m, c, {f"w{i}": None for i in new}, wkeys(mid, new), f"Стены из комнат тумана: +{len(new)}", ids=new)
+        if act == "auto":                     # стены по картинке (turntables/vtt_autowalls.py): только черновик, базу не трогаем
+            try:
+                taps = [[float(p[0]), float(p[1])] for p in json.loads(f.get("taps") or "[]")][:8]
+            except (ValueError, TypeError, IndexError, KeyError):
+                taps = []
+            taps = [p for p in taps if all(math.isfinite(v) for v in p) and 0 <= p[0] <= m["w"] and 0 <= p[1] <= m["h"]]
+            if not taps:
+                return K.fail("Коснитесь стены на карте.")
+            path = os.path.join(a.MAP_DIR, m["file"] or "")
+            if not m["file"] or not os.path.isfile(path):
+                return K.fail("Картинки поля нет на диске.", 409, "nofile")
+            try:
+                from . import vtt_autowalls as AW
+                AW._np()
+            except ImportError:
+                return K.fail("Для поиска стен нужны библиотеки numpy и OpenCV: поставьте зависимости сайта из requirements.txt.", 409, "nolib")
+            cell = ((m["grid_px"] or 0) + (m["grid_px_y"] or m["grid_px"] or 0)) / 2 if m["grid_type"] != "none" and m["grid_px"] else 70.0
+            r = AW.detect(path, (m["w"], m["h"], cell), taps)
+            if not r["samples"]:
+                return K.fail("Здесь не видно стены: коснитесь самой стены, а не пола рядом с ней.", 409, "nowall")
+            have, tol = [seg(w) for w in rows_of(mid)], cell * .2
+
+            def known(s):                     # уже стоит на поле — в черновик не берём
+                return all(any(G.seg_dist(s[0] + (s[2] - s[0]) * t, s[1] + (s[3] - s[1]) * t, *h) < tol for h in have) for t in (0, .25, .5, .75, 1))
+            walls = [s for s in r["walls"] if not known(s)][:MAX_ADD]
+            doors = [s for s in r["doors"] if not known(s)][:MAX_ADD]
+            return {"ok": True, "walls": walls, "doors": doors, "samples": r["samples"], "taps": len(taps)}
+        if act == "auto_add":
+            try:
+                ws = [clean_seg(m, s) for s in json.loads(f.get("walls") or "[]")[:MAX_ADD]]
+                ds = [clean_seg(m, s) for s in json.loads(f.get("doors") or "[]")[:MAX_ADD]]
+            except (ValueError, TypeError):
+                ws, ds = [], []
+            ws, ds = [s for s in ws if s], [s for s in ds if s]
+            if not ws and not ds:
+                return K.fail("Не выбрано ни одной стены.")
+            if len(rows_of(mid)) + len(ws) + len(ds) > MAX_WALLS:
+                return K.fail(f"На поле слишком много стен (больше {MAX_WALLS}).", 409, "many")
+            new = [insert(mid, s, "wall", src="auto") for s in ws] + [insert(mid, s, "door", src="auto") for s in ds]
+            return finish(m, c, {f"w{i}": None for i in new}, wkeys(mid, new), f"Стены по картинке: +{len(new)}", ids=new)
         if act == "clear":
             before = wkeys(mid, [w["id"] for w in rows_of(mid)])
             if not before:

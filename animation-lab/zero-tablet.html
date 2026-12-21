@@ -1,0 +1,65 @@
+<!doctype html>
+<!-- Планшет игрока в репетиции нулевой сессии (zero.html показывает его в рамке телефона рядом с телевизором).
+     Разметка — та же, что в templates/zero_player.html, стили и скрипт — настоящие (static/session-zero.css,
+     static/zero-player.js). Вместо сервера zero-tablet.js отвечает от имени движка репетиции (zero-sim.js). -->
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Планшет игрока · Нулевая сессия</title>
+  <link rel="icon" href="data:,">
+  <script>
+    // оформление — то же, что выбрано в лаборатории: берём у страницы репетиции и следим за сменой темы
+    (function () {
+      var R = document.documentElement, P = null;
+      try { if (parent !== window) P = parent.document.documentElement; } catch (e) { P = null; }
+      function look() {
+        if (!P) return;
+        ['theme', 'themeBase', 'style', 'font'].forEach(function (k) { if (P.dataset[k]) R.dataset[k] = P.dataset[k]; else delete R.dataset[k]; });
+        R.style.cssText = P.style.cssText;
+        ['lab-font-css', 'lab-style-css', 'ui-font-roles'].forEach(function (id) {
+          var from = parent.document.getElementById(id);
+          if (from && !document.getElementById(id)) document.head.appendChild(document.importNode(from, true));
+        });
+      }
+      look();
+      document.addEventListener('DOMContentLoaded', look);
+      if (P) new MutationObserver(look).observe(P, {attributes: true, attributeFilter: ['data-theme', 'data-theme-base', 'data-font', 'style']});
+    })();
+  </script>
+  <link rel="stylesheet" href="../static/tokens.css">
+  <link rel="stylesheet" href="../static/base.css">
+  <link rel="stylesheet" href="../static/components.css">
+  <link rel="stylesheet" href="../static/screens.css">
+  <link rel="stylesheet" href="../static/session-zero.css">
+  <style>
+    /* Только репетиция: экран планшета до начала и после конца записок, всплывающая строка вместо уведомлений сайта. */
+    body { margin: 0; }
+    .zt-rest { display: grid; justify-items: center; gap: .7rem; max-width: 19rem; text-align: center; }
+    .zt-rest h2 { margin: 0; font: var(--head-weight, 600) var(--fs-xl)/1.2 var(--font-head); }
+    .zt-rest p { margin: 0; color: var(--muted); font: var(--fs-sm)/1.5 var(--font-ui); text-wrap: balance; }
+    .zt-toast { position: fixed; left: 50%; bottom: 1.2rem; z-index: 5; width: max-content; max-width: calc(100% - 2rem); padding: .6em 1em; border-radius: var(--r-md);
+      background: var(--panel); box-shadow: 0 0 0 1px var(--hairline), 0 12px 30px -12px var(--shadow); color: var(--text); font: var(--fs-sm)/1.4 var(--font-ui);
+      transform: translateX(-50%); animation: zt-toast 3.2s ease both; }
+    .zt-toast.is-error { box-shadow: 0 0 0 1px color-mix(in srgb, var(--red) 60%, var(--border)), 0 12px 30px -12px var(--shadow); }
+    @keyframes zt-toast { 0% { opacity: 0; transform: translate(-50%, .5rem); } 10%, 85% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) { .zt-toast { animation: none; } }
+  </style>
+</head>
+<body>
+<main class="zero-page">
+  <div class="zp" id="zp" data-state="lab:state" data-slip="lab:slip" data-home="zero-tablet.html">
+    <header class="zp-head">
+      <span class="zp-sign" aria-hidden="true" id="zt-sign"></span>
+      <p class="zp-eyebrow">Кампания 1</p>
+      <h1 class="zp-title" id="zt-title">Нулевая сессия</h1>
+    </header>
+    <div class="zp-stage" id="zp-stage"></div>
+    <p class="zp-live" id="zp-live" role="status" aria-live="polite"></p>
+    <footer class="zp-foot"><a href="lab:site">Весь сайт</a></footer>
+  </div>
+</main>
+<script src="zero-tablet.js"></script>
+<script src="../static/zero-player.js"></script>
+</body>
+</html>

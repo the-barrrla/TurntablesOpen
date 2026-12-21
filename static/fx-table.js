@@ -86,6 +86,22 @@
     2: {fx: 'drum', hit: 3.2, two: 4.4, press: [5, 5.6], up: 5.65, land: 6.4, dur: 8600, beats: [.34, .62, 1, 1.88, 2.02, 2.22, 2.38, 2.76, 3], after: [7.02, 8]},
     3: {fx: 'steel', hit: .68, two: 2.36, press: [3.22, 4.08, 4.72], up: 5.05, land: 5.8, dur: 6900}
   };
+  /* Первый показ сцены видеокарта готовит долго: картинка встаёт через 0,6–0,9 с, а часы анимаций уже идут. У «стали» удар
+     на 0,68 с — подлёт мечей весь уходил на эту паузу, и перед ударом мелькал один кадр: огромные мечи у краёв экрана посреди
+     взмаха. Запись, у которой до удара меньше RUN, ждёт (late, как у OLD), и сцена сдвигается на столько же: такты в TAKES —
+     по самой записи, а мечам до удара всегда RUN, как у «углей». */
+  var RUN = 1.28;
+  function lead(B) {
+    var s = Math.round((RUN - B.hit) * 100) / 100, o = {late: s};
+    if (!(s > 0)) return B;
+    function add(t) { return Math.round((t + s) * 100) / 100; }
+    Object.keys(B).forEach(function (k) {
+      var v = B[k];
+      o[k] = k === 'dur' ? v + Math.round(s * 1000) : typeof v === 'number' ? add(v) : Array.isArray(v) ? v.map(add) : v;
+    });
+    return o;
+  }
+  Object.keys(TAKES).forEach(function (n) { TAKES[n] = lead(TAKES[n]); });
   // прежние версии звука («Старая», «Ранняя», варианты лаборатории): короткий удар на 0,6 с от начала звука — звук ждём до 1,38 с,
   // сцена — по тактам прежнего battle.mp3 (вторая фраза и сильная доля — в fx-table.css)
   var OLD = {hit: 1.98, two: 4.35, press: [5.25], up: 5.95, land: 6.7, dur: 7300, late: 1.38};
@@ -103,7 +119,6 @@
     var embers = H.embers(10, {y: 96, up: 260, from: take ? Math.max(.1, B.hit - 1.1) : .1, delay: take ? B.hit : 1.2, c: '#ff9a3a'}) +
       H.embers(16, {y: 96, up: 340, from: take ? B.two - 1 : 2, delay: take ? B.land - .5 : 5.2, c: '#ff9a3a'});
     if (move) {                     // толчки на долях записи; при «меньше движения» их нет — остаётся итоговый кадр (fx-table.css)
-      css.art = 'cbx-zoom var(--hit) cubic-bezier(.5, 0, .8, .5) both, ' + anim(acc, 'cbx-press .7s cubic-bezier(.2, .8, .3, 1)');
       css.title = 'cbx-shine 1s ease-in-out calc(var(--hit) + .8s) both, cbx-shine 1s ease-in-out ' + B.two + 's';
     }
     if (B.fx === 'ember') {

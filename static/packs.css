@@ -1,0 +1,79 @@
+/* Наборы снаряжения (turntables/packs.py): строка целого набора в сумке, окно «Распаковать набор», состав-«фишки»
+   в сундуке, в «+ Предмет» и при создании героя. Подключают party.html, character_view.html, character_edit.html. */
+
+/* целый набор в сумке: на всю ширину, пунктир — «его ещё можно разложить» */
+.hi-item.pk-pack, .inv-item.pk-pack { grid-column: 1 / -1; border-style: dashed; border-color: color-mix(in srgb, var(--accent) 60%, var(--border));
+  background: color-mix(in srgb, var(--accent) 7%, var(--panel)); }
+.hi-item.pk-pack .hi-ic, .inv-item.pk-pack .li-ic { color: var(--accent2); }
+.pk-tag { display: inline-flex; align-items: center; gap: .25em; padding: .05em .55em; border: 1px solid color-mix(in srgb, var(--accent) 50%, var(--border));
+  border-radius: var(--r-chip, var(--r-pill)); background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--text);
+  font: var(--fs-xs) var(--font-ui); vertical-align: middle; white-space: nowrap; }
+.pk-tag.pk-new { color: var(--bg); background: var(--accent); border-color: var(--accent); font-weight: 600; }
+.pk-contents { margin-top: .15em; font: var(--fs-sm) var(--font-ui); color: var(--muted); overflow-wrap: anywhere; }
+.pk-unpack { white-space: nowrap; gap: .35em; }
+.pk-unpack .ic { width: 1.05em; height: 1.05em; }
+.hi-menu .pk-menu-first { font-weight: 600; color: var(--accent2); }
+
+/* только что разложенное: кольцо на несколько секунд, потом гаснет */
+.hi-item.pk-fresh, .inv-item.pk-fresh { border-color: color-mix(in srgb, var(--accent) 70%, var(--border));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+.hi-item.pk-fading, .inv-item.pk-fading { transition: box-shadow .8s var(--ease-out), border-color .8s var(--ease-out); }
+
+/* окно «Распаковать набор» */
+dialog.pk-dlg { width: min(34rem, calc(100vw - 20px)); }
+.pk-head { display: flex; align-items: flex-start; justify-content: space-between; gap: .6em; }
+.pk-head h2 { display: flex; align-items: center; gap: .45em; margin: 0; }
+.pk-head h2 .ic { color: var(--accent2); flex: none; }
+.pk-lead { margin: .5em 0; }
+.pk-list { list-style: none; margin: .6em 0; padding: 0; border: 1px solid var(--border); border-radius: var(--r-md); overflow: hidden; }
+.pk-list li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .6em; padding: .42em .7em; font: var(--fs-md) var(--font-ui); }
+.pk-list li + li { border-top: 1px solid color-mix(in srgb, var(--border) 70%, transparent); }
+.pk-list li:nth-child(even) { background: color-mix(in srgb, var(--bg2) 55%, transparent); }
+.pk-list .ic { width: 1.1em; height: 1.1em; color: var(--muted); }
+.pk-list b { color: var(--accent2); font-variant-numeric: tabular-nums; }
+.pk-merge { display: block; font-size: var(--fs-sm); color: var(--muted); }
+.pk-merge em { font-style: normal; color: var(--text); }
+.pk-w { color: var(--muted); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pk-sum { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .3em 1em; margin: .2em 0 .8em; font: var(--fs-sm) var(--font-ui); color: var(--muted); }
+.pk-sum b { color: var(--text); }
+.pk-undo { display: inline-flex; align-items: center; gap: .3em; margin-left: .2em; font-weight: 600; }
+.pk-undo .ic { width: 1em; height: 1em; }
+
+/* состав «фишками»: сундук, «+ Предмет», создание героя, карточка справочника */
+.pk-chips { list-style: none; display: flex; flex-wrap: wrap; gap: .3em; margin: .35em 0; padding: 0; }
+.pk-chips li { padding: .1em .6em; border: 1px solid var(--border); border-radius: var(--r-chip, var(--r-pill)); background: var(--bg2);
+  font: var(--fs-sm) var(--font-ui); color: var(--text); }
+.pk-chips li b { color: var(--accent2); font-weight: 600; }
+.pk-chips a { color: inherit; text-decoration: none; }
+.pk-chips a:hover, .pk-chips a:focus-visible { text-decoration: underline; }
+
+/* «+ Предмет»: выбран набор */
+.pk-addpack { margin: .6em 0; padding: .65em .8em; border: 1px dashed color-mix(in srgb, var(--accent) 60%, var(--border)); border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--accent) 7%, var(--panel)); }
+.pk-addpack[hidden] { display: none; }
+.pk-ap-head { display: flex; flex-wrap: wrap; align-items: center; gap: .3em .6em; font: var(--fs-md) var(--font-ui); }
+.pk-ap-head .ic { color: var(--accent2); }
+.pk-ap-head .muted { font-size: var(--fs-sm); }
+.pk-addpack .sw-line { margin-top: .35em; }
+.item-dialog.is-pack fieldset.id-card, .item-dialog.is-pack .id-notes { display: none; }
+
+/* создание героя: что внутри выбранного набора */
+.pk-se { margin: .55em 0 .2em; padding: .6em .75em; border: 1px dashed color-mix(in srgb, var(--accent) 60%, var(--border)); border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--accent) 6%, var(--panel)); }
+.pk-se-h { display: flex; flex-wrap: wrap; align-items: center; gap: .3em .5em; margin: 0; font: var(--fs-md) var(--font-ui); }
+.pk-se-h .ic { color: var(--accent2); }
+.pk-se p.small { margin: .3em 0 0; }
+
+/* сундук отряда */
+.loot-item .pk-chips { margin-top: .4em; }
+.pk-chest-act { margin-top: .35em; }
+.pk-chest-act p { margin: .25em 0 0; }
+
+@media (max-width: 600px) {
+  .pk-contents { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .pk-list li { padding: .28em .6em; font-size: var(--fs-sm); }
+  .pk-lead { margin: .3em 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hi-item.pk-fading, .inv-item.pk-fading { transition: none; }
+}

@@ -4,7 +4,7 @@
 {% from "_checks.html" import chk_data %}
 {% set d = ch.data %}{% set k = ch.calc %}{% set ex = ex or {} %}
 {% block title %}{{ ch.name }}{% endblock %}
-{% block head_extra %}<link rel="stylesheet" href="{{ asset('levelup.css') }}">{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('levelup.css') }}"><link rel="stylesheet" href="{{ asset('packs.css') }}">{% endblock %}
 {% block live_cid %}{{ ch.campaign_id if ch.campaign_id and not revision else 'null' }}{% endblock %}
 {% block content %}
 {% if revision %}
@@ -116,7 +116,10 @@
   {% if not revision %}
   <div class="actions hero-actions">
     {% if is_admin or ch.owner_id == current_user.id %}<a class="btn btn-small" href="{{ url_for('character_edit', cid=ch.id) }}">{{ icon('u-edit') }} Редактировать</a>
-    <a class="btn btn-small btn-ghost" href="{{ url_for('character_print', cid=ch.id) }}" target="_blank" rel="noopener" data-tip="Лист для печати|можно сохранить в PDF">{{ icon('u-scroll') }} Печать</a>{% endif %}
+    <a class="btn btn-small btn-ghost" href="{{ url_for('character_print', cid=ch.id) }}" target="_blank" rel="noopener" data-tip="Лист для печати|можно сохранить в PDF">{{ icon('u-scroll') }} Печать</a>
+    {% if ch.calc.spells %}<a class="btn btn-small btn-ghost" href="{{ url_for('character_spell_cards', cid=ch.id) }}" target="_blank" rel="noopener" data-tip="Карточки заклинаний|размером игральной карты, 9 на лист A4">{{ icon('u-spell') }} Карточки заклинаний</a>{% endif %}
+    <a class="btn btn-small btn-ghost" href="{{ url_for('character_export', cid=ch.id, fmt='foundry') }}" download data-tip="Скачать для Foundry VTT|файл JSON для системы dnd5e: в Foundry — правой кнопкой по герою, «Import Data»">{{ icon('u-download') }} Для Foundry</a>
+    <a class="btn btn-small btn-ghost" href="{{ url_for('character_export', cid=ch.id, fmt='lss') }}" download data-tip="Скачать для Long Story Short|файл JSON: в LSS — «Мои персонажи» → «Загрузить .json»">{{ icon('u-download') }} Для LSS</a>{% endif %}
     {% if is_admin %}
     {# Статус — цветной кнопкой со списком (меняет только Мастер) #}
     <details class="menu status-pick st-{{ ch.status }}">
@@ -346,14 +349,14 @@
 
 {% if k and k.abilities %}
 <details class="card body-box sheet-x" id="body">
-  <summary><span class="sheet-x-h">{{ icon('u-user') }} Тело</span> <span class="muted small">прыжки, грузоподъёмность, дыхание, падение</span></summary>
+  <summary><span class="sheet-x-t"><span class="sheet-x-h">{{ icon('u-user') }}Тело</span> <span class="sheet-x-sub">прыжки, грузоподъёмность, дыхание, падение</span></span></summary>
   <dl class="kv">{% for label, value, x in body_numbers(ch) %}<dt>{{ label }}</dt><dd>{{ xv(value, x) }}</dd>{% endfor %}</dl>
 </details>
 {% endif %}
 
 {% if editable and not revision and ch.campaign_id and (wild_shape_ok(ch) or polymorph_ok(ch)) %}
 <details class="card shape-box sheet-x" id="shape" open>
-  <summary><span class="sheet-x-h">{{ icon('u-leaf') }} Облик</span> <span class="muted small">{{ 'дикий облик' if wild_shape_ok(ch) }}{{ ', ' if wild_shape_ok(ch) and polymorph_ok(ch) }}{{ 'превращение' if polymorph_ok(ch) }}</span></summary>
+  <summary><span class="sheet-x-t"><span class="sheet-x-h">{{ icon('u-leaf') }}Облик</span> <span class="sheet-x-sub">{{ 'дикий облик' if wild_shape_ok(ch) }}{{ ', ' if wild_shape_ok(ch) and polymorph_ok(ch) }}{{ 'превращение' if polymorph_ok(ch) }}</span></span></summary>
   {% set st_all = load_char_state(ch.id) %}{% set st_form = st_all.form %}
   <div class="sheet-x-body">
   {% if st_form %}<p class="sheet-x-now">Сейчас: <b>{{ st_form.name }}</b>, КД {{ st_form.ac }}.</p>
@@ -374,29 +377,9 @@
 </details>
 {% endif %}
 
-{% if editable and not revision and ch.campaign_id and k.cls and k.cls.id == 'sorcerer' and k.level >= 2 %}
-<details class="card font-box sheet-x" id="font" open>
-  <summary><span class="sheet-x-h">{{ icon('u-magic') }} Источник магии</span> <span class="muted small">бонусным действием: ячейка ↔ единицы чародейства</span></summary>
-  <div class="sheet-x-body">
-  <form method="post" action="{{ url_for('sorcery_font', chid=ch.id) }}" class="row">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <label>Круг <select name="level">{% for l, cost in font_cost.items() %}<option value="{{ l }}">{{ l }} круг — {{ cost }} ед.</option>{% endfor %}</select></label>
-    <button class="btn btn-small" name="action" value="make">Сделать ячейку</button>
-    <button class="btn btn-small btn-ghost" name="action" value="break">Разобрать ячейку на единицы</button>
-  </form>
-  {% if k.subclass and k.subclass.id == 'wild' %}
-  <form method="post" action="{{ url_for('tides_of_chaos', chid=ch.id) }}" class="row">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <button class="btn btn-small btn-ghost" data-tip="Поток хаоса|после него следующая волна дикой магии сработает сама">{{ icon('u-swirl') }} Поток хаоса — преимущество на один бросок</button>
-  </form>{% endif %}
-  <p class="muted small">Ячейки сверх обычных исчезают на долгом отдыхе.</p>
-  </div>
-</details>
-{% endif %}
-
 {% if editable and not revision and ch.campaign_id and hero_reactions(ch) %}
 <details class="card react-ask sheet-x" id="reactions">
-  <summary><span class="sheet-x-h">{{ icon('u-shield') }} О каких реакциях спрашивать в бою</span></summary>
+  <summary><span class="sheet-x-t"><span class="sheet-x-h">{{ icon('u-shield') }}О каких реакциях спрашивать в бою</span></span></summary>
   <form method="post" action="{{ url_for('reactions_settings', chid=ch.id) }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <p class="muted small">Когда по герою попадают или враг колдует, сайт спрашивает «Использовать реакцию?», если у героя есть подходящая. Снимите галочки у тех, о которых спрашивать не нужно.</p>

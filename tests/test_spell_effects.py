@@ -335,6 +335,19 @@ cast("protection-from-poison", TK)
 cast("", TK, "damage", 10, actor=f"en:{g1}", type="other", dtype="яд")
 ok(hp() == MAX - 5 and not pst()["conditions"], "«Защита от яда»: отравление снято, яд вдвое меньше")
 
+# «Прыжок»: метка на минуту, блок «Тело» в листе утраивает прыжки (turntables/explore_plus.py)
+fresh()
+sheet = lambda: gm.get(f"/character/{torin}").get_data(as_text=True)
+with A.app.test_request_context():
+    st_ = next(a_["score"] for a_ in A.load_characters("c.id = ?", (torin,), everyone=True)[0]["calc"]["abilities"] if a_["id"] == "str")
+ok(f"{st_} фт. с разбега" in sheet() and "×3" not in sheet().split('id="body"')[-1][:4000], "без «Прыжка» — обычные прыжки")
+cast("jump", TK)
+jm = [m for m in pst()["marks"] if m["k"] == "spell" and m.get("sp") == "jump"]
+ok(jm and jm[0].get("rounds") == 10 and jm[0].get("mins") == 1, "«Прыжок»: метка заклинания на минуту (10 раундов)")
+ok(f"{st_ * 3} фт. с разбега" in sheet() and "«Прыжок» (действует): ×3" in sheet(), "пока действует — прыжок в длину ×3, видно в «Откуда это число»")
+fresh()
+ok(f"{st_} фт. с разбега" in sheet() and f"{st_ * 3} фт. с разбега" not in sheet(), "заклинание кончилось — числа вернулись")
+
 # ---------------------------------------------------------------- 7. «Порча»
 fresh()
 fresh(elara)

@@ -3,12 +3,13 @@
    Согласованы все — комната играет свой финал и гаснет. Состояние приходит в общем опросе телевизора
    (/tv/state → zero, фазы room и cards, turntables/zero_flow.py → room_state); зовёт static/zero-tv.js.
    Материалы Мастера и заставки ложатся поверх комнаты (слои — static/zero-scene.css); пока у материала идёт свой звук,
-   комната притихает (событие media:hold от static/music.js). */
+   комната притихает (событие media:hold от static/music.js).
+   После записок комната встаёт под уходящей сценой заранее (under) и ждёт: открывает её release() — из света знака. */
 (() => {
   'use strict';
   const FADE = 900;
   const LOUD = .8, HUSH = .14;          // громкость сцены: обычная (как в static/ritual.js) и под звук материала
-  let scene = null, box = null, key = '', over = false, hushed = false;
+  let scene = null, box = null, key = '', over = false, hushed = false, held = false;
 
   function hush() {
     const v = scene && scene.voice;
@@ -26,17 +27,18 @@
     const gone = scene, wrap = box;
     scene = box = null;
     key = '';
+    held = false;
     wrap.classList.add('is-gone');
     setTimeout(() => { gone.destroy(); wrap.remove(); }, now ? 0 : FADE);
   }
 
-  function open(state) {
+  function open(state, under) {
     box = document.createElement('div');
-    box.className = 'zero-tv zero-room';
+    box.className = 'zero-tv zero-room' + (under ? ' is-under' : '');
     const root = document.createElement('div');
     root.className = 'zero-room-scene';
     box.append(root);
-    document.body.append(box);
+    if (under && under.parentNode) under.parentNode.insertBefore(box, under); else document.body.append(box);
     // знак, начерченный Мастером, приходит вместе с состоянием комнаты
     if (state.sign_def && typeof RitualSigns !== 'undefined') { try { RitualSigns.add(state.sign_def); } catch { /* останется первый знак */ } }
     const wrap = box;
@@ -46,24 +48,39 @@
       onComplete: () => { if (box === wrap) { over = true; close(); } }       // отряд ушёл — комната гаснет
     });
     for (const p of state.players) scene.updatePlayer(p.id, seat(p, state.divisions), true);
+    key = roster(state);
+    held = !!under;
+    if (!held) enter();
+  }
+
+  // комната встаёт: места заняты, звучит своя музыка
+  function enter() {
     scene.openRoom();
     scene.setSound(true).catch(() => {});
     hush();                                   // комнату открыли, когда материал уже звучит
-    key = roster(state);
   }
 
   window.ZeroRoom = {
     shows(state) { return !!(state && (state.phase === 'room' || state.phase === 'cards') && state.players && state.players.length); },
 
-    /** Показать комнату. Возвращает true, пока она на экране. */
-    update(state) {
+    /** Свет знака раскрыл комнату, стоявшую под сценой записок: она встаёт. */
+    release() {
+      if (!scene || !held) return;
+      held = false;
+      box.classList.add('is-dawn');
+      enter();
+    },
+
+    /** Показать комнату. Возвращает true, пока она на экране. under — сцена, под которой комнате встать и ждать release(). */
+    update(state, under) {
       if (!window.RitualScene || !this.shows(state)) { over = false; close(); return false; }
       if (over) return false;                                   // финал уже сыгран: экран свободен для карточек отряда
       if (scene && (key !== roster(state) || state.players.some(p => !p.ready && scene.players.find(q => q.id === p.id).ready))) close(true);
+      if (scene && held && !under) this.release();               // сцена записок ушла раньше света — комната встаёт сама
       if (!scene) {
         // экран открыли, когда финал комнаты уже идёт: с середины его не начать
         if (state.phase === 'cards' && state.since > 1500) { over = true; return false; }
-        open(state);
+        open(state, under);
         return true;
       }
       for (const p of state.players) {

@@ -58,15 +58,20 @@
     <symbol id="rl-full" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></symbol>
     <symbol id="rl-pen" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
     <symbol id="rl-done" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="rl-side" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></symbol>
   </svg>
 
   <main class="rl-main">
     <header class="rl-head">
-      <h1>Ритуал сбора</h1>
-      <p>Репетиция на вымышленных участниках: выберите заставку, комнату ожидания и знак, затем впускайте игроков и меняйте их этапы обучения.</p>
+      <div>
+        <h1>Ритуал сбора</h1>
+        <p>Репетиция на вымышленных участниках: выберите заставку, комнату ожидания и знак, затем впускайте игроков и меняйте их этапы обучения.</p>
+      </div>
+      <!-- шаблоны можно свернуть: сцена и экран игрока займут всю ширину -->
+      <button type="button" class="btn btn-ghost btn-small rl-wide" id="wide" aria-controls="side" aria-expanded="true"><svg class="rl-ic" aria-hidden="true"><use href="#rl-side"/></svg><span>Свернуть шаблоны</span></button>
     </header>
 
-    <aside class="rl-side" aria-label="Шаблоны сбора">
+    <aside class="rl-side" id="side" aria-label="Шаблоны сбора">
       <fieldset class="rl-count">
         <legend>Участников</legend>
         <div class="seg seg-radio" id="count"></div>
@@ -80,7 +85,7 @@
       </div>
 
       <section class="rl-panel" role="tabpanel" id="panel-intro" aria-labelledby="tab-intro">
-        <p class="rl-hint">Что идёт на телевизоре, пока игроки входят по одному, и как в финале появляется знак. От заставки зависит рисунок на свитках-приглашениях.</p>
+        <p class="rl-hint">Что идёт на телевизоре, пока игроки входят по одному, и как в финале появляется знак. От заставки зависят рисунок на свитках-приглашениях и предмет, которого игрок касается на своём планшете.</p>
         <fieldset class="rl-gallery" id="intro"><legend class="offscreen">Заставка сбора</legend></fieldset>
         <p class="rl-desc" id="intro-desc"></p>
       </section>
@@ -107,39 +112,64 @@
       </section>
     </aside>
 
-    <section class="rl-stage" aria-label="Сцена и пульт">
-      <div class="ritual-preview" id="preview">
-        <section id="scene"></section>
-        <section id="party" hidden>
-          <p class="party-eyebrow">ШТРИХ</p>
-          <h2>Отряд</h2>
-          <p>Все пути привели вас сюда.</p>
-          <div id="party-players"></div>
-          <small>Предпросмотр перехода. На телевизоре здесь откроется настоящий «Отряд».</small>
+    <section class="rl-stage" aria-label="Сцена, пульт и экран игрока">
+      <div class="rl-screens" data-device="phone">
+        <div class="ritual-preview" id="preview">
+          <section id="scene"></section>
+          <section id="party" hidden>
+            <p class="party-eyebrow">ШТРИХ</p>
+            <h2>Отряд</h2>
+            <p>Все пути привели вас сюда.</p>
+            <div id="party-players"></div>
+            <small>Предпросмотр перехода. На телевизоре здесь откроется настоящий «Отряд».</small>
+          </section>
+        </div>
+
+        <div class="rl-controls">
+          <!-- какой экран у игрока и чей он; рядом — ход репетиции -->
+          <div class="rl-controls-top">
+            <div class="rl-screen-pick">
+              <div class="rl-kind" role="radiogroup" aria-labelledby="device-title">
+                <span id="device-title">Экран игрока</span>
+                <div class="seg seg-radio" id="device-kind">
+                  <label><input type="radio" name="device" value="phone"><span>Телефон</span></label>
+                  <label><input type="radio" name="device" value="desk"><span>Планшет или ПК</span></label>
+                </div>
+              </div>
+              <label class="rl-tablet-who"><span id="tablet-title">Чей</span><select id="tablet-who"></select></label>
+              <button type="button" class="btn btn-small btn-ghost" id="tablet-again" hidden>Повторить касание</button>
+            </div>
+            <ol class="rl-phases" id="phases" aria-label="Ход репетиции">
+              <li data-phase="gathering"><span class="rl-dot"><span>1</span><svg class="rl-ic" aria-hidden="true" focusable="false"><use href="#rl-done"/></svg></span><span>Сбор <b data-tally="joined"></b></span></li>
+              <li data-phase="finale"><span class="rl-dot"><span>2</span><svg class="rl-ic" aria-hidden="true" focusable="false"><use href="#rl-done"/></svg></span><span>Финал</span></li>
+              <li data-phase="tutorial"><span class="rl-dot"><span>3</span><svg class="rl-ic" aria-hidden="true" focusable="false"><use href="#rl-done"/></svg></span><span>Обучение <b data-tally="ready"></b></span></li>
+              <li data-phase="complete"><span class="rl-dot"><span>4</span><svg class="rl-ic" aria-hidden="true" focusable="false"><use href="#rl-done"/></svg></span><span>Отряд</span></li>
+            </ol>
+          </div>
+          <p id="status" class="rl-status" role="status"></p>
+
+          <div class="rl-toolbar">
+            <div class="rl-actions">
+              <button type="button" class="btn" id="join-all"><svg class="rl-ic" aria-hidden="true"><use href="#rl-enter"/></svg>Впустить остальных</button>
+              <button type="button" class="btn" id="all-ready"><svg class="rl-ic" aria-hidden="true"><use href="#rl-ready"/></svg>Все готовы</button>
+              <button type="button" class="btn btn-ghost" id="reset"><svg class="rl-ic" aria-hidden="true"><use href="#rl-again"/></svg>Начать заново</button>
+              <button type="button" class="btn btn-ghost" id="full"><svg class="rl-ic" aria-hidden="true"><use href="#rl-full"/></svg>На весь экран</button>
+            </div>
+            <div class="rl-toggles">
+              <label class="rl-speed">Скорость <input type="range" id="speed" min="0" max="6" step="1" value="2"> <output id="speed-out" for="speed">1×</output></label>
+              <label class="check"><input type="checkbox" id="sound" checked> Звук</label>
+              <label class="check"><input type="checkbox" id="music" checked> Музыка ожидания</label>
+              <label class="check"><input type="checkbox" id="reduced"> Уменьшить движение</label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Экран игрока: настоящий экран касания (ritual-tablet.html) в рамке телефона, планшета или ПК. Касание впускает игрока на сцене. -->
+        <section class="rl-tablet" aria-label="Экран игрока">
+          <div class="rl-device" id="device">
+            <iframe id="tablet" title="Экран игрока: касание своего предмета"></iframe>
+          </div>
         </section>
-      </div>
-
-      <ol class="rl-phases" id="phases" aria-label="Ход репетиции">
-        <li data-phase="gathering"><span class="rl-dot"><span>1</span><svg class="rl-ic" aria-hidden="true" focusable="false"><use href="#rl-done"/></svg></span><span>Сбор <b data-tally="joined"></b></span></li>
-        <li data-phase="finale"><span class="rl-dot"><span>2</span><svg class="rl-ic" aria-hidden="true" focusable="false"><use href="#rl-done"/></svg></span><span>Финал</span></li>
-        <li data-phase="tutorial"><span class="rl-dot"><span>3</span><svg class="rl-ic" aria-hidden="true" focusable="false"><use href="#rl-done"/></svg></span><span>Обучение <b data-tally="ready"></b></span></li>
-        <li data-phase="complete"><span class="rl-dot"><span>4</span><svg class="rl-ic" aria-hidden="true" focusable="false"><use href="#rl-done"/></svg></span><span>Отряд</span></li>
-      </ol>
-      <p id="status" class="rl-status" role="status"></p>
-
-      <div class="rl-toolbar">
-        <div class="rl-actions">
-          <button type="button" class="btn" id="join-all"><svg class="rl-ic" aria-hidden="true"><use href="#rl-enter"/></svg>Впустить остальных</button>
-          <button type="button" class="btn" id="all-ready"><svg class="rl-ic" aria-hidden="true"><use href="#rl-ready"/></svg>Все готовы</button>
-          <button type="button" class="btn btn-ghost" id="reset"><svg class="rl-ic" aria-hidden="true"><use href="#rl-again"/></svg>Начать заново</button>
-          <button type="button" class="btn btn-ghost" id="full"><svg class="rl-ic" aria-hidden="true"><use href="#rl-full"/></svg>На весь экран</button>
-        </div>
-        <div class="rl-toggles">
-          <label class="rl-speed">Скорость <input type="range" id="speed" min="0" max="6" step="1" value="2"> <output id="speed-out" for="speed">1×</output></label>
-          <label class="check"><input type="checkbox" id="sound" checked> Звук</label>
-          <label class="check"><input type="checkbox" id="music" checked> Музыка ожидания</label>
-          <label class="check"><input type="checkbox" id="reduced"> Уменьшить движение</label>
-        </div>
       </div>
     </section>
 

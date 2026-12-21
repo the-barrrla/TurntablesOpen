@@ -87,6 +87,21 @@ def install(a, K):
 
     K.weather_hints = hints
 
+    def set_weather(m, w):
+        """Поставить полю погоду (w — после clean(); None — «ясно»). Та же погода — ничего не пишем. True — погода сменилась."""
+        st = jload(m["settings"])
+        if w == clean(st.get("weather")):
+            return False
+        if w:
+            st["weather"] = w
+        else:
+            st.pop("weather", None)
+        get_db().execute("UPDATE campaign_maps SET settings = ? WHERE id = ?", (json.dumps(st, ensure_ascii=False), m["id"]))
+        K.write_op(m, "field", [], label="Погода: " + title_of(w).lower())
+        return True
+
+    a.vtt_set_weather = set_weather          # генератор погоды (turntables/gen_weather.py) ставит погоду на поле
+
     @app.route("/map/<int:mid>/weather", methods=["POST"])
     @a.admin_required
     def vtt_weather(mid):
@@ -97,15 +112,5 @@ def install(a, K):
             return K.fail("Такой погоды нет.")
         p = f.get("power", type=int)
         wind = f.get("wind") == "1" if f.get("wind") in ("0", "1") else KINDS[kind][2]
-        w = clean({"k": kind, "p": p if p in (1, 2, 3) else 2, "wind": wind})
-        st = jload(m["settings"])
-        old = clean(st.get("weather"))
-        if w == old:
-            return K.done(m, c, f.get("since", type=int))
-        if w:
-            st["weather"] = w
-        else:
-            st.pop("weather", None)
-        get_db().execute("UPDATE campaign_maps SET settings = ? WHERE id = ?", (json.dumps(st, ensure_ascii=False), mid))
-        K.write_op(m, "field", [], label="Погода: " + title_of(w).lower())
+        set_weather(m, clean({"k": kind, "p": p if p in (1, 2, 3) else 2, "wind": wind}))
         return K.done(m, c, f.get("since", type=int))

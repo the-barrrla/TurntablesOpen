@@ -1,0 +1,223 @@
+/* Фото к статьям справочника и вики (templates/_media.html, static/media.js, turntables/media.py).
+   Главное фото в рамке, под ним — альбом: стрелки, миниатюры, «1/x». Нет фото — блока нет совсем. */
+
+.md-box { --md-w: 100%; position: relative; width: var(--md-w); min-width: 0; }
+.md-gal { display: grid; gap: var(--sp-2); }
+
+/* ---------- главное фото ---------- */
+.md-main { --md-ar: 1.333; position: relative; display: grid; width: 100%; aspect-ratio: var(--md-ar); max-height: min(26rem, 70vh); border-radius: var(--r-lg); overflow: hidden; isolation: isolate;
+  background: color-mix(in srgb, var(--panel) 70%, var(--bg)); box-shadow: var(--elev-1);
+  outline: 1px solid color-mix(in srgb, var(--text) 10%, transparent); outline-offset: -1px; }
+.md-slide { position: relative; grid-area: 1 / 1; display: block; width: 100%; height: 100%; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 0;
+  background: none; cursor: zoom-in; overflow: hidden; box-shadow: none; }
+.md-slide[hidden] { display: none; }
+.md-slide img { position: relative; display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%;
+  transition: transform var(--dur-3) var(--ease-out); }
+/* фото другой формы: целиком, поверх своей размытой и притушенной копии */
+.md-fit::before { content: ""; position: absolute; inset: -12%; background: var(--md-bg) center / cover no-repeat; filter: blur(18px) saturate(1.2) brightness(.55); }
+.md-fit img { object-fit: contain; }
+.md-slide.on img { animation: md-in var(--dur-3) var(--ease-out); }
+@keyframes md-in { from { opacity: .35; } to { opacity: 1; } }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) { .md-slide:hover img { transform: scale(1.015); } }
+.md-slide:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: -3px; }
+
+/* пометки Мастера на фото: скрыто от игроков, фишка на поле */
+.md-flags { position: absolute; left: var(--sp-2); top: var(--sp-2); display: flex; gap: 4px; pointer-events: none; }
+.md-flag { display: grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: 50%; font-style: normal;
+  background: color-mix(in srgb, var(--bg) 72%, transparent); color: var(--text); backdrop-filter: blur(6px);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 14%, transparent); }
+.md-flag .ic { width: 1rem; height: 1rem; }
+.md-flag-field { color: var(--accent-text); }
+
+.md-cap { margin: 0; font-family: var(--font-ui); font-size: var(--fs-sm); line-height: var(--lh-snug); color: var(--muted); text-align: center; }
+.md-cap[hidden] { display: none; }
+
+/* у Мастера без фото — пунктирная рамка «+» на месте фото: нажать или перетащить файлы */
+.md-add { position: relative; display: grid; place-items: center; align-content: center; gap: var(--sp-2); width: 100%; aspect-ratio: 4 / 3;
+  padding: var(--sp-3); border: 1.5px dashed color-mix(in srgb, var(--accent) 40%, var(--border)); border-radius: var(--r-lg);
+  background: color-mix(in srgb, var(--accent) 4%, transparent); color: var(--muted); text-align: center; cursor: pointer;
+  transition: border-color var(--dur-2) var(--ease-out), background var(--dur-2) var(--ease-out), color var(--dur-2) var(--ease-out); }
+.md-add input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.md-add-ic { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 50%;
+  background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent-text); transition: transform var(--dur-2) var(--ease-out); }
+.md-add-ic .ic { width: 1.25rem; height: 1.25rem; }
+.md-add-t { display: grid; gap: 1px; font-family: var(--font-ui); font-size: var(--fs-sm); }
+.md-add-t b { font-weight: 600; color: var(--text); }
+.md-add-t small { font-size: var(--fs-xs); }
+@media (hover: hover) { .md-add:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+  .md-add:hover .md-add-ic { transform: scale(1.06); } }
+.md-add:focus-within { outline: var(--focus-w) solid var(--focus); outline-offset: 2px; }
+.md-add.over { border-style: solid; border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.md-busy .md-add { opacity: .6; cursor: progress; }
+.ar-media .md-add { aspect-ratio: 16 / 9; }
+.mon-side .md-add { aspect-ratio: 16 / 7; }
+
+/* правка у Мастера — значок в углу главного фото */
+.md-edit { position: absolute; right: var(--sp-2); top: var(--sp-2); z-index: 2; display: grid; place-items: center;
+  width: 2rem; height: 2rem; padding: 0; border: 0; border-radius: 50%; cursor: pointer;
+  background: color-mix(in srgb, var(--bg) 72%, transparent); color: var(--text); backdrop-filter: blur(6px);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 14%, transparent); opacity: .85;
+  transition: opacity var(--dur-2) var(--ease-out), transform var(--dur-2) var(--ease-out); }
+.md-edit .ic { width: 1rem; height: 1rem; }
+@media (hover: hover) { .md-box:not(:hover) .md-edit:not(:focus-visible) { opacity: 0; } .md-edit:hover { transform: scale(1.06); } }
+.md-edit:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: 2px; }
+
+/* ---------- альбом ---------- */
+.md-album { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "prev strip next" ". count ."; align-items: center; gap: 2px var(--sp-1); }
+.md-album > [data-md-step="-1"] { grid-area: prev; }
+.md-album > [data-md-step="1"] { grid-area: next; }
+.md-strip { grid-area: strip; display: flex; gap: 6px; overflow-x: auto; padding: 3px; scroll-snap-type: x proximity;
+  scrollbar-width: none; overscroll-behavior-x: contain; -webkit-mask-image: linear-gradient(90deg, transparent, #000 10px, #000 calc(100% - 10px), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 10px, #000 calc(100% - 10px), transparent); }
+.md-strip::-webkit-scrollbar { display: none; }
+.md-th { position: relative; flex: 0 0 auto; width: 2.75rem; height: 2.75rem; padding: 0; border: 0; border-radius: var(--r-sm); overflow: hidden;
+  scroll-snap-align: center; cursor: pointer; background: var(--panel); opacity: .55; box-shadow: none;
+  transition: opacity var(--dur-2) var(--ease-out), box-shadow var(--dur-2) var(--ease-out); }
+.md-th img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.md-th:first-child { margin-left: auto; }        /* мало фото — миниатюры по центру; много — листаются с начала */
+.md-th:last-child { margin-right: auto; }
+@media (hover: hover) { .md-th:hover { opacity: .85; } }
+.md-th.on { opacity: 1; box-shadow: 0 0 0 2px var(--panel), 0 0 0 3.5px var(--accent); }
+.md-th:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: 2px; }
+.md-th-off { position: absolute; inset: auto 2px 2px auto; display: grid; place-items: center; width: 1rem; height: 1rem; border-radius: 50%;
+  background: color-mix(in srgb, var(--bg) 78%, transparent); color: var(--text); font-style: normal; }
+.md-th-off .ic { width: .65rem; height: .65rem; }
+.md-arrow { display: grid; place-items: center; width: 1.75rem; height: 1.75rem; padding: 0; border: 1px solid var(--border); border-radius: 50%;
+  background: var(--panel); color: var(--text); cursor: pointer; box-shadow: none;
+  transition: background var(--dur-2) var(--ease-out), border-color var(--dur-2) var(--ease-out), transform var(--dur-1) var(--ease-out); }
+.md-arrow .ic { width: .95rem; height: .95rem; }
+@media (hover: hover) { .md-arrow:hover { border-color: var(--accent); background: var(--hover); } }
+.md-arrow:active { transform: scale(var(--press-scale, .94)); }
+.md-arrow:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: 2px; }
+.md-count { grid-area: count; justify-self: center; font-family: var(--font-num, var(--font-ui)); font-size: var(--fs-2xs); letter-spacing: .06em;
+  color: var(--muted); font-variant-numeric: tabular-nums; }
+.md-count b { color: var(--text); font-weight: 600; }
+
+/* ---------- где стоит ---------- */
+/* карточка справочника и страницы заклинания, предмета: справа сверху, текст обтекает */
+.md-float { float: right; --md-w: clamp(10.5rem, 36%, 15.5rem); margin: 0 0 var(--sp-3) var(--sp-4); }
+@media (max-width: 560px) {
+  .md-float { float: none; --md-w: 100%; margin: 0 0 var(--sp-3); }
+  /* на телефоне рамка «+» — низкая строка, чтобы не съедать экран над каждой карточкой */
+  .md-add { aspect-ratio: auto; grid-auto-flow: column; justify-content: start; gap: var(--sp-3); padding: var(--sp-2) var(--sp-3); text-align: left; }
+  .md-add-ic { width: 2rem; height: 2rem; }
+  .ar-media .md-add, .mon-side .md-add { aspect-ratio: auto; }
+}
+.ref-rec::after, .spell-page::after, .eq-page::after { content: ""; display: table; clear: both; }
+
+/* вики: «карточка» над оглавлением в правой колонке; на узком экране — над статьёй */
+.ar-layout:has(> .ar-media) { grid-template-areas: "body media" "body side"; grid-template-rows: auto 1fr; row-gap: var(--sp-4); }
+.ar-layout:has(> .ar-media) > .ar-body { grid-area: body; }
+.ar-layout:has(> .ar-media) > .ar-media { grid-area: media; }
+.ar-layout:has(> .ar-media) > .ar-side { grid-area: side; }
+@media (max-width: 1000px) {
+  .ar-layout:has(> .ar-media) { grid-template-areas: "media" "body" "side"; grid-template-rows: none; }
+  .ar-media { max-width: 26rem; justify-self: center; }
+}
+
+/* бестиарий: над быстрыми цифрами, не выше 20rem — цифры остаются на первом экране */
+.mon-side .md-box { margin-bottom: var(--sp-1); }
+.mon-side .md-main { max-height: 20rem; }
+
+/* телевизор: крупнее, без значков правки */
+.tv-ref .md-float { --md-w: clamp(14rem, 34%, 26rem); }
+
+/* ---------- фото во весь экран ---------- */
+.md-lb { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; padding: 0; border: 0; background: transparent; color: #fff; overflow: hidden; }
+.md-lb[open] { display: grid; place-items: center; animation: md-lb-in var(--dur-3) var(--ease-out); }
+.md-lb::backdrop { background: color-mix(in srgb, #000 88%, transparent); backdrop-filter: blur(4px); }
+@keyframes md-lb-in { from { opacity: 0; } to { opacity: 1; } }
+.md-lb-fig { display: grid; justify-items: center; gap: var(--sp-3); margin: 0; padding: 3.5rem 4.5rem; max-width: 100%; max-height: 100%; touch-action: pan-y; }
+.md-lb-fig img { display: block; max-width: min(92vw, 1600px); max-height: calc(100dvh - 9rem); width: auto; height: auto; border-radius: var(--r-md);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .55); user-select: none; -webkit-user-select: none; }
+.md-lb-fig figcaption { max-width: 60ch; font-family: var(--font-ui); font-size: var(--fs-sm); color: rgba(255, 255, 255, .82); text-align: center; }
+.md-lb-fig figcaption[hidden] { display: none; }
+.md-lb-x, .md-lb-nav { position: absolute; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; cursor: pointer;
+  background: rgba(255, 255, 255, .1); color: #fff; backdrop-filter: blur(8px); box-shadow: 0 0 0 1px rgba(255, 255, 255, .14);
+  transition: background var(--dur-2) var(--ease-out); }
+@media (hover: hover) { .md-lb-x:hover, .md-lb-nav:hover { background: rgba(255, 255, 255, .2); } }
+.md-lb-x:focus-visible, .md-lb-nav:focus-visible { outline: var(--focus-w) solid #fff; outline-offset: 2px; }
+.md-lb-x { right: var(--sp-4); top: var(--sp-4); width: 2.5rem; height: 2.5rem; font-size: var(--fs-xl); line-height: 1; }
+.md-lb-nav { top: 50%; width: 3rem; height: 3rem; margin-top: -1.5rem; }
+.md-lb-nav[hidden] { display: none; }
+.md-lb-nav .ic { width: 1.35rem; height: 1.35rem; }
+.md-lb-prev { left: var(--sp-4); }
+.md-lb-next { right: var(--sp-4); }
+.md-lb-count { position: absolute; left: 50%; bottom: var(--sp-4); transform: translateX(-50%); font-family: var(--font-ui); font-size: var(--fs-xs);
+  letter-spacing: .08em; color: rgba(255, 255, 255, .7); font-variant-numeric: tabular-nums; }
+@media (max-width: 560px) {
+  .md-lb-fig { padding: 3.5rem var(--sp-2) 4.5rem; }
+  .md-lb-nav { top: auto; bottom: var(--sp-3); margin-top: 0; width: 2.75rem; height: 2.75rem; }
+  .md-lb-count { bottom: calc(var(--sp-3) + .85rem); }
+}
+
+/* ---------- окно «Фото» (Мастер) ---------- */
+.md-dlg { width: min(560px, calc(100vw - 20px)); }
+.md-dlg-head { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-4); }
+.md-dlg-head h2 { flex: 1; min-width: 0; margin: 0; display: flex; align-items: center; gap: .45em; font-size: var(--fs-lg); overflow-wrap: anywhere; }
+.md-dlg-head h2 .muted { font-weight: 400; }
+.md-x { flex: 0 0 auto; width: 2.25rem; height: 2.25rem; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); font-size: var(--fs-xl); line-height: 1; cursor: pointer; box-shadow: none; }
+@media (hover: hover) { .md-x:hover { background: var(--hover); color: var(--text); } }
+.md-drop { position: relative; display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-4); border: 1.5px dashed color-mix(in srgb, var(--accent) 45%, var(--border));
+  border-radius: var(--r-lg); background: color-mix(in srgb, var(--accent) 5%, transparent); cursor: pointer;
+  transition: border-color var(--dur-2) var(--ease-out), background var(--dur-2) var(--ease-out); }
+.md-drop input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.md-drop:focus-within { outline: var(--focus-w) solid var(--focus); outline-offset: 2px; }
+@media (hover: hover) { .md-drop:hover { border-color: var(--accent); } }
+.md-drop.over { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.md-drop-ic { display: grid; place-items: center; flex: 0 0 auto; width: 2.75rem; height: 2.75rem; border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent-text); }
+.md-drop-ic .ic { width: 1.35rem; height: 1.35rem; }
+.md-drop-t { display: grid; gap: 2px; font-family: var(--font-ui); }
+.md-drop-t small { color: var(--muted); font-size: var(--fs-xs); }
+.md-st { margin: var(--sp-2) 0 0; color: var(--muted); }
+.md-st[hidden] { display: none; }
+.md-st.bad { color: var(--red); }
+.md-busy .md-list, .md-busy .md-drop { opacity: .6; pointer-events: none; }
+.md-list { display: grid; gap: var(--sp-2); margin: var(--sp-4) 0 0; padding: 0; list-style: none; }
+.md-row { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr) auto; align-items: center; gap: var(--sp-3); padding: var(--sp-2);
+  border: 1px solid var(--border); border-radius: var(--r-md); background: color-mix(in srgb, var(--panel) 60%, var(--bg)); }
+.md-row-img { width: 3.5rem; height: 3.5rem; border-radius: var(--r-sm); object-fit: cover; }
+.md-row-body { display: grid; gap: 6px; min-width: 0; }
+.md-row-top { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
+.md-badge, .md-num { flex: 0 0 auto; font-family: var(--font-ui); font-size: var(--fs-2xs); letter-spacing: .06em; }
+.md-badge { padding: 2px 8px; border-radius: var(--r-chip); background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent-text); text-transform: uppercase; }
+.md-num { min-width: 1.4em; text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; }
+.md-cap-in { flex: 1; min-width: 0; padding: 4px 8px; font-size: var(--fs-sm); }
+.md-row-flags { display: flex; flex-wrap: wrap; gap: 6px; }
+.md-tog { display: inline-flex; align-items: center; gap: .35em; white-space: nowrap; padding: 3px 10px 3px 8px; border: 1px solid var(--border); border-radius: var(--r-chip);
+  background: none; color: var(--muted); font-family: var(--font-ui); font-size: var(--fs-xs); cursor: pointer; box-shadow: none;
+  transition: background var(--dur-2) var(--ease-out), color var(--dur-2) var(--ease-out), border-color var(--dur-2) var(--ease-out); }
+.md-tog .ic { width: .9rem; height: .9rem; }
+.md-tog.on { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--text); }
+@media (hover: hover) { .md-tog:hover { border-color: var(--accent); } }
+.md-row-tools { display: grid; grid-auto-flow: column; gap: 2px; }
+.md-tool { display: grid; place-items: center; width: 2rem; height: 2rem; padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--muted);
+  font-size: var(--fs-md); cursor: pointer; box-shadow: none; }
+.md-tool .ic { width: 1rem; height: 1rem; }
+.md-tool:disabled { opacity: .3; cursor: default; }
+@media (hover: hover) { .md-tool:not(:disabled):hover { background: var(--hover); color: var(--text); } .md-del:hover { color: var(--red); } }
+.md-none { padding: var(--sp-2) 0; }
+.md-foot { margin: var(--sp-4) 0 0; }
+@media (max-width: 560px) {
+  .md-row { grid-template-columns: 3rem minmax(0, 1fr) auto; grid-template-areas: "img top top" "img flags tools"; row-gap: 6px; column-gap: var(--sp-2); align-items: center; }
+  .md-row-body { display: contents; }
+  .md-row-img { grid-area: img; width: 3rem; height: 3rem; align-self: start; }
+  .md-row-top { grid-area: top; }
+  .md-row-flags { grid-area: flags; }
+  .md-row-tools { grid-area: tools; }
+  .md-tool { width: 1.75rem; height: 1.75rem; }
+  .md-long { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .md-slide img, .md-th, .md-arrow, .md-edit, .md-add, .md-add-ic { transition: none; }
+  .md-slide.on img, .md-lb[open] { animation: none; }
+}
+.fx-reduced .md-slide.on img, .fx-reduced .md-lb[open] { animation: none; }
+
+@media print {
+  .md-album, .md-edit, .md-flags, .md-dlg { display: none; }
+  .md-main { box-shadow: none; }
+  .md-main { max-height: 9cm; }
+}

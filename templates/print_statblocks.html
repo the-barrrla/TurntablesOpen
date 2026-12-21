@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="ru" class="print-page">
+<head>
+{% include "_print_head.html" %}
+<title>Статблоки — печать</title>
+</head>
+<body>
+{# Статблоки на печать (только Мастеру): выбранные существа или враги идущего боя (turntables/print_export.py) #}
+<header class="pr-bar"><div><h1>Статблоки{% if from_fight %} врагов боя{% endif %}</h1>
+  <p>{{ blocks|length }} {{ blocks|length|plural('существо', 'существа', 'существ') }} · две колонки на A4</p></div>
+  <div class="pr-acts"><a href="{{ url_for('bestiary_list') }}">← бестиарий</a><button type="button" class="pr-btn" data-print>Печать</button></div></header>
+<main class="pr-sheet pr-flow sb-page">
+  {% for sb in blocks %}{% with frag=True %}{% include "_statblock.html" %}{% endwith %}
+  {% else %}<p class="sc-empty">{{ 'Сейчас нет боя с врагами из бестиария.' if from_fight else 'Нет таких существ.' }}</p>{% endfor %}
+</main>
+</body>
+</html>

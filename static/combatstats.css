@@ -41,7 +41,7 @@
 .cr-panel { animation: cr-up .3s ease both; }
 .cr-turn { padding: .6em 0; border-top: 1px solid var(--border); }
 .cr-turn h3 { margin: 0 0 .3em; font-size: var(--fs-base); }
-.cr-side { display: inline-block; font: 600 var(--fs-2xs) var(--font-ui, inherit); text-transform: uppercase; letter-spacing: .06em; padding: .1em .55em; margin-right: .4em; border-radius: var(--r-pill); border: 1px solid var(--border); color: var(--muted); vertical-align: middle; }
+.cr-side { display: inline-block; font: 600 var(--fs-2xs) var(--font-ui, inherit); text-transform: uppercase; letter-spacing: .06em; padding: .1em .55em; margin-right: .4em; border-radius: var(--r-chip); border: 1px solid var(--border); color: var(--muted); vertical-align: middle; }
 .cr-turn.party .cr-side { color: var(--accent2, var(--accent)); border-color: var(--accent); } .cr-turn.enemy .cr-side { color: var(--red); border-color: var(--red); }
 .cr-turn ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .3em; }
 .cr-ev { display: flex; align-items: center; gap: .6em; padding: .35em .5em; border-radius: var(--r-lg); background: var(--bg2); animation: cr-up .3s ease both; }
@@ -49,7 +49,7 @@
 .cr-ev.heal .cr-ic { color: var(--green); } .cr-ev.temp .cr-ic { color: var(--accent2, var(--accent)); }
 .cr-txt { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .cr-n { font-weight: 700; font-variant-numeric: tabular-nums; } .cr-n.hid { font-weight: 600; color: var(--muted); }
-.cr-tag { font-style: normal; font-size: var(--fs-2xs); padding: .05em .5em; margin-left: .35em; border-radius: var(--r-pill); text-transform: uppercase; letter-spacing: .05em; }
+.cr-tag { font-style: normal; font-size: var(--fs-2xs); padding: .05em .5em; margin-left: .35em; border-radius: var(--r-chip); text-transform: uppercase; letter-spacing: .05em; }
 .cr-tag.crit { background: color-mix(in srgb, var(--accent) 28%, transparent); } .cr-tag.dead { background: color-mix(in srgb, var(--red) 35%, transparent); }
 .cr-ev.dead { box-shadow: inset 3px 0 0 var(--red); }
 .cr-hp { flex: none; width: 3.6rem; height: .4rem; border-radius: var(--r-pill); background: color-mix(in srgb, var(--muted) 25%, transparent); overflow: hidden; }

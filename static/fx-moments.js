@@ -5,6 +5,9 @@
    session-start, session-end — «Новая глава»: летопись раскрывается, на странице проступают глава, название сессии и дата
                  в мире; в конце сессии книга закрывается под печать (turntables/chapter.py). Заменяют прежнюю рамку из fx.js
                  (она остаётся запасной, если этот файл не загрузился); звуки те же — session и session-end.
+   shape-enter  — «Дикий облик» / «Превращение»: фигура в плаще сворачивается в вихрь листьев, из вспышки встаёт след лапы;
+   shape-revert — «Облик спал» (хиты формы на нуле, время, концентрация, «Выйти из облика»): след лапы рассыпается листьями
+                 по ветру, из тумана встаёт фигура (turntables/shapes.py). У всех и на телевизоре.
    loot-cards — сундук с несколькими предметами: карты вылетают рубашкой вверх и раскрываются по одной, лучшая — последней
                  (turntables/loot_cards.py). Событие loot-card переворачивает одну карту у всех, кто смотрит сцену.
    Оформление — static/fx-moments.css. Подключается после fx.js. */
@@ -536,5 +539,67 @@
     nz(a, 0, .2, .22, 2600, 600, 'bandpass', 1); tn(a, 65, .1, .8, 'sine', .3, 40);
     [392, 523, 659, 784, 1046, 1568].forEach(function (f, i) { tn(a, f, .12 + i * .06, 1.2, 'triangle', .08); });
     for (var i = 0; i < 10; i++) tn(a, 2100 + Math.random() * 2200, .5 + i * .06, .18, 'sine', .045);
+  };
+  /* ---------- облик: тёмный силуэт на фоне луны. shape-enter — фигура в плаще сворачивается в вихрь листьев, из вспышки
+     встаёт знак зверя — след лапы; shape-revert — след рассыпается листьями по ветру, из тумана встаёт фигура.
+     У «Превращения» — искры вместо листьев и свой свет. Знак один на всех зверей (так решил Мастер 20.12.2026) ---------- */
+  // рисунки 200×120, земля на 113
+  var SIL = {
+    paw: '<g transform="translate(52 4) scale(.96)"><ellipse cx="50" cy="66" rx="21" ry="17"/><ellipse cx="25" cy="42" rx="8.5" ry="11" transform="rotate(-18 25 42)"/>' +
+      '<ellipse cx="41" cy="28" rx="8.5" ry="11.5" transform="rotate(-6 41 28)"/><ellipse cx="59" cy="28" rx="8.5" ry="11.5" transform="rotate(6 59 28)"/><ellipse cx="75" cy="42" rx="8.5" ry="11" transform="rotate(18 75 42)"/></g>',
+    // фигура в плаще с посохом — кто бы ни был в облике
+    hero: '<path d="M99 10C105 11 110 16 111 23C112 29 110 33 107 35C116 37 121 42 123 50L127 80L133 113Q116 110 100 113Q84 110 67 113L73 80L77 50C79 42 84 37 93 35C90 33 88 29 89 23C90 16 94 11 99 10Z"/>' +
+      '<path class="s" stroke-width="5" d="M121 58L134 57"/><path class="s" stroke-width="2.6" d="M135 113L135 14C135 8 141 6 144 9C147 12 143 16 140 14"/>' +
+      '<ellipse cx="141" cy="21" rx="4.5" ry="1.8" transform="rotate(-30 141 21)"/><ellipse cx="129" cy="19" rx="4.5" ry="1.8" transform="rotate(30 129 19)"/>'
+  };
+  function silhouette(key, cls) {
+    return '<div class="fxsh-fig ' + cls + '"><svg viewBox="0 0 200 120" aria-hidden="true">' + SIL[key] + '</svg></div>';
+  }
+  function shapeScene(enter) {
+    return {dur: 3400, sound: enter ? 'shape-enter' : 'shape-revert', build: function (d) {
+      var who = d.who || '', form = d.form || '', poly = d.mode === 'poly';
+      var a = enter ? who : form, b = enter ? form : who;
+      var sub = a && b ? esc(a) + ' <span class="fxsh-arrow">→</span> ' + esc(b) : esc(b || a);
+      var title = enter ? (poly ? 'Превращение' : 'Дикий облик') : 'Облик спал';
+      // листья (искры у «Превращения»): у входа слетаются в фигуру со всех сторон, у выхода срываются со следа по ветру —
+      // слева направо, вслед за тем, как след тает
+      var bits = H.times(46, function (i, n) {
+        var x = H.rnd(34, 66), y = H.rnd(18, 72), sz = H.px(H.rnd(9, 16)), st;
+        if (enter) {                   // вихрь: каждый лист идёт к своей точке по спирали, все — в одну сторону
+          var a0 = (i / n) * 360 + H.rnd(-20, 20);
+          x = H.rnd(32, 68); y = H.rnd(18, 90);
+          st = ';--a0:' + a0.toFixed(0) + 'deg;--a1:' + (a0 + H.rnd(200, 300)).toFixed(0) + 'deg;--r:' + H.px(H.rnd(130, 280)) +
+            ';--d:' + H.rnd(.15, .55).toFixed(2) + 's;--dur:' + H.rnd(.7, 1).toFixed(2) + 's';
+        } else {                       // ветер: листья срываются вслед за краем, который тает слева направо
+          st = ';--dx:' + H.px(H.rnd(60, 230)) + ';--dy:' + H.px(-H.rnd(20, 160)) + ';--d:' + (.95 + (x - 34) / 32 * .75 + H.rnd(-.06, .06)).toFixed(2) +
+            's;--dur:' + H.rnd(.8, 1.3).toFixed(2) + 's';
+        }
+        return '<i class="fx-p fxsh-bit" style="left:' + x.toFixed(1) + '%;top:' + y.toFixed(1) + '%;--s:' + sz + ';--rot:' + H.rnd(-320, 320).toFixed(0) + 'deg' + st + '"></i>';
+      });
+      var from = silhouette(enter ? 'hero' : 'paw', 'fxsh-from' + (enter ? ' is-hero' : ' is-paw')),
+        to = silhouette(enter ? 'paw' : 'hero', 'fxsh-to' + (enter ? ' is-paw' : ' is-hero'));
+      return {cls: 'fxs-shape ' + (enter ? 'fxsh-in' : 'fxsh-out') + (poly ? ' fxsh-poly' : ''),
+        html: '<div class="fxsh-sky"></div>' +
+          '<div class="fxs-center"><div class="fxsh-stage"><i class="fxsh-moon a"></i><i class="fxsh-moon b"></i>' + from + to +
+          '<i class="fxsh-mist"></i>' + (enter ? '<i class="fxsh-bloom"></i><i class="fxsh-wave"></i>' : '') + bits + '</div>' +
+          '<div class="fxs-title fxsh-title">' + title + '</div>' + (sub ? '<div class="fxs-sub">' + sub + '</div>' : '') + '</div>'};
+    }};
+  }
+  FX.SCENES['shape-enter'] = shapeScene(true);
+  FX.SCENES['shape-revert'] = shapeScene(false);
+  // вход: шорох листьев закручивается, рык поднимается, зверь приземляется — и звериная фраза вверх с долгим хвостом
+  T['shape-enter'] = function (a) {
+    nz(a, 0, 1.2, .1, 500, 2600, 'bandpass', 1.4); nz(a, .3, 1, .07, 1400, 5200, 'bandpass', 2.5);
+    tn(a, 82, .55, .9, 'sawtooth', .045, 150); nz(a, .6, .8, .1, 220, 520, 'lowpass', 1);
+    noise(a, 1.32, .35, .3, 260); tn(a, 70, 1.32, .8, 'sine', .3, 38);
+    [220, 330, 392, 440, 659].forEach(function (f, i) { tn(a, f, 1.42 + i * .1, 1.1 - i * .1, 'triangle', .075); });
+    tn(a, 1318, 1.9, 1.3, 'sine', .03); tn(a, 880, 1.95, 1.4, 'sine', .035);
+  };
+  // выход: сразу мягкий вздох и рык вниз, ветер уносит листья, лесная фраза поднимается и тихо гаснет
+  T['shape-revert'] = function (a) {
+    nz(a, 0, .7, .12, 380, 160, 'lowpass', 1); tn(a, 147, .02, .6, 'sawtooth', .05, 98);
+    nz(a, .8, 1.2, .08, 700, 3800, 'bandpass', 1.6); nz(a, 1.1, 1, .05, 2400, 6000, 'bandpass', 3);
+    [294, 370, 440, 587].forEach(function (f, i) { tn(a, f, 1.45 + i * .14, 1 - i * .1, 'triangle', .07); });
+    tn(a, 880, 2.05, 1.5, 'sine', .035); tn(a, 1175, 2.14, 1.3, 'sine', .02);
   };
 })();

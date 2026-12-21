@@ -40,7 +40,10 @@
       'zero-tick': (a, last) => { tn(a, last ? 880 : 660, 0, last ? .5 : .08, 'triangle', last ? .07 : .045); },
       'zero-burn': a => { nz(a, 0, 1.2, .07, 2200, 500, 'bandpass', .6); tn(a, 330, 0, 1.2, 'sine', .04, 110); },
       'zero-away': a => { tn(a, 440, 0, .35, 'triangle', .035, 294); },
-      'zero-done': a => { [523.25, 659.25, 784, 1046.5].forEach((f, i) => tn(a, f, i * .11, .8, 'triangle', .06)); }
+      'zero-done': a => { [523.25, 659.25, 784, 1046.5].forEach((f, i) => tn(a, f, i * .11, .8, 'triangle', .06)); },
+      'zero-fold': a => { nz(a, 0, .8, .04, 500, 2600, 'bandpass', .6); tn(a, 330, .1, .7, 'triangle', .03, 523.25); },
+      'zero-rise': a => { tn(a, 196, 0, 2.4, 'sine', .05); [392, 523.25, 659.25, 784, 1046.5].forEach((f, i) => tn(a, f, .1 + i * .13, 1.8 - i * .15, 'sine', .04));
+        tn(a, 1568, .75, 1.6, 'sine', .015); }
     });
   }
 
@@ -352,15 +355,17 @@
       });
     }
 
-    /** Новая записка на пустое место: прилетает сложенной, раскрывается. */
-    land(info) {
+    /** Новая записка на пустое место: прилетает сложенной, раскрывается. Несколько разом (все сложили) — одна за другой. */
+    land(info, delay) {
       const slip = this.make(info.label), p = this.grid.pts[info.pos];
       slip.pos = info.pos; slip.state = info.state;
       this.cells.set(info.pos, slip);
       this.move(slip, {x: p.x + (rnd(info.pos, 8) - .5) * 4 * this.u, y: this.H + this.th, r: p.r - 50, s: .7}, 0);
       slip.el.getBoundingClientRect();
-      this.move(slip, {x: p.x, y: p.y, r: p.r, s: 1}, 950);
-      this.later(this.calm ? 0 : 1000, () => { this.open(slip, this.calm, info.pos); if (slip.state === 'accepted') this.seal(slip, true); });
+      this.later(this.calm ? 0 : delay || 0, () => {
+        this.move(slip, {x: p.x, y: p.y, r: p.r, s: 1}, 950);
+        this.later(this.calm ? 0 : 1000, () => { this.open(slip, this.calm, info.pos); if (slip.state === 'accepted') this.seal(slip, true); });
+      });
     }
 
     burn(slip, ms) {
@@ -412,7 +417,7 @@
       if (!this.grid || this.grid.pts.length !== s.slips.length) { this.beginTable(s); return; }      // экран пропустил шаг — раскладываем заново
       const lot = ev && ev.type === 'lot' && Array.isArray(ev.pos) ? ev : null;
       const group = lot ? lot.pos.map(pos => this.cells.get(pos)).filter(Boolean) : [];
-      let wait = 0;
+      let wait = 0, landed = 0;
       for (const info of s.slips) {
         const slip = this.cells.get(info.pos), was = slip ? slip.state : 'empty';
         if (was === info.state) {
@@ -423,7 +428,7 @@
           this.cells.delete(info.pos);
           if (lot && group.includes(slip)) slip.fate = 'burn';        // её судьбу покажет жребий
           else { this.away(slip, wait); wait += 140; }
-        } else if (was === 'empty') this.land(info);
+        } else if (was === 'empty') this.land(info, 420 * landed++);
         else {
           slip.state = info.state;
           if (info.state !== 'accepted') continue;
@@ -452,20 +457,121 @@
       this.cells.clear();
       this.clearTable();
       this.returning = true;
+      // полоса «Классы отряда» встаёт сразу, плашки ждут: каждая загорается, когда в неё влетает её записка
+      const chips = toStrip ? this.strip(s, true) : [];
       slips.forEach((slip, i) => {
         if (!toStrip) { this.away(slip, i * 120); return; }
+        const k = chips.findIndex(c => !c.taken && c.label === slip.label), chip = k >= 0 ? chips[k] : null;
+        if (chip) chip.taken = true;
+        const to = chip ? {x: chip.x, y: chip.y, r: 0, s: chip.w / this.tw} : {x: this.W / 2 + (i - (n - 1) / 2) * 1.5 * this.u, y: this.H * .035, r: 0, s: .2};
         this.later(this.calm ? 0 : i * 110, () => {
           slip.el.classList.add('is-leaving');
-          this.move(slip, {x: this.W / 2 + (i - (n - 1) / 2) * 1.5 * this.u, y: this.H * .035, r: 0, s: .2}, 900, 'cubic-bezier(.4, 0, .3, 1)');
-          this.later(this.calm ? 0 : 900, () => slip.el.remove());
+          this.move(slip, to, 900, 'cubic-bezier(.4, 0, .3, 1)');
+          this.later(this.calm ? 0 : 820, () => { if (chip) chip.el.classList.replace('is-wait', 'is-land'); slip.el.classList.add('is-merged'); });
+          this.later(this.calm ? 0 : 1100, () => slip.el.remove());
         });
       });
+      chips.forEach(c => { if (!c.taken) c.el.classList.replace('is-wait', 'is-land'); });       // записки для неё на столе не было
       this.later(this.calm ? 0 : n * 120 + (toStrip ? 1000 : 1500), () => {
         this.returning = false;
         this.root.classList.remove('is-table', 'bowl-away');
         this.head(this.state);
         if (SLIP[this.state.phase] && !OPENED[this.state.phase]) this.syncBowl(this.state);
       });
+    }
+
+    /* ---------- финал: записки → знак → зал ---------- */
+    /** Можно ли сыграть финал: на экране раскрытый стол рас. */
+    canFinale() { return !this.dead && !this.finaleOn && !!this.state && this.state.phase === 'race_open' && !!this.grid; }
+
+    /** Финал записок: принятые расы взлетают к полосе классов, обе полосы сворачиваются в сургучный знак кампании
+        посередине экрана, знак разгорается, и из его света раскрывается комната — она уже стоит под сценой.
+        open() — когда свету пора раскрыть комнату; обещание выполняется, когда сцену можно убирать. */
+    finale(open) {
+      this.finaleOn = true;
+      const slips = Array.from(this.cells.values()), cx = this.W / 2, cy = this.H / 2;
+      this.cells.clear();
+      this.root.classList.add('is-finale');
+      const big = document.createElement('div');
+      big.className = 'zs-big-seal';
+      big.setAttribute('aria-hidden', 'true');
+      big.innerHTML = '<i class="zs-flare"></i><span class="zs-wax">' + (this.signHtml || (window.ic ? window.ic('u-combat') : '')) + '</span>';
+      this.root.append(big);
+      return new Promise(done => {
+        if (this.calm) {            // без движения: знак встаёт сразу, комната сменяет его без вспышки
+          slips.forEach(slip => slip.el.remove());
+          this.el.strip.hidden = true;
+          big.classList.add('is-on');
+          this.later(1200, () => { open(); done(); });
+          return;
+        }
+        // первые мгновения тихие: под сценой встаёт комната, её первый кадр может задержаться
+        const t0 = 900, chips = this.stripRaces(slips.map(slip => slip.label).sort((a, b) => a.localeCompare(b, 'ru')));
+        slips.sort((a, b) => a.pos - b.pos).forEach((slip, i) => {
+          const chip = chips.find(c => !c.taken && c.label === slip.label);
+          if (chip) chip.taken = true;
+          const to = chip ? {x: chip.x, y: chip.y, r: 0, s: chip.w / this.tw} : {x: cx, y: this.H * .1, r: 0, s: .2};
+          this.later(t0 + i * 110, () => {
+            slip.el.classList.add('is-leaving');
+            this.move(slip, to, 900, 'cubic-bezier(.4, 0, .3, 1)');
+            this.later(820, () => { if (chip) chip.el.classList.replace('is-wait', 'is-land'); slip.el.classList.add('is-merged'); });
+            this.later(1100, () => slip.el.remove());
+          });
+        });
+        const t1 = t0 + slips.length * 110 + 1200;
+        this.later(t1, () => this.foldStrip(cx, cy));
+        this.later(t1 + 950, () => { big.classList.add('is-on'); this.sound('zero-seal'); });
+        this.later(t1 + 1750, () => { big.classList.add('is-glow'); this.sound('zero-rise'); });
+        this.later(t1 + 2600, () => { big.classList.add('is-melt'); open(); });
+        this.later(t1 + 2850, () => this.opening(2100));
+        this.later(t1 + 5050, done);
+      });
+    }
+
+    /** Вторая строка полосы — «Расы отряда»: плашки ждут записки со стола; возвращает, где стоит каждая. */
+    stripRaces(labels) {
+      const box = this.el.strip;
+      box.hidden = false;
+      this.root.classList.add('has-strip');
+      box.insertAdjacentHTML('beforeend', '<i class="zs-strip-br"></i><span>Расы отряда</span>' +
+        labels.map((l, i) => '<b class="is-wait" style="--i:' + i + '">' + esc(l) + '</b>').join(''));
+      return Array.from(box.querySelectorAll('b.is-wait')).map((el, i) => ({el, label: labels[i], w: el.offsetWidth, taken: false,
+        x: box.offsetLeft + el.offsetLeft + el.offsetWidth / 2, y: box.offsetTop + el.offsetTop + el.offsetHeight / 2}));
+    }
+
+    /** Обе полосы сворачиваются к середине экрана: плашки стягиваются в одну точку — там встанет знак. */
+    foldStrip(cx, cy) {
+      const box = this.el.strip;
+      this.sound('zero-fold');
+      Array.from(box.children).forEach(el => {
+        if (el.tagName !== 'B') { el.style.transition = 'opacity .4s ease-in'; el.style.opacity = '0'; return; }
+        const x = box.offsetLeft + el.offsetLeft + el.offsetWidth / 2, y = box.offsetTop + el.offsetTop + el.offsetHeight / 2;
+        const d = Math.round((1 - Math.min(1, Math.abs(x - cx) / (this.W / 2))) * 240);      // с краёв — раньше: полоса стягивается к середине
+        el.style.animation = 'none';
+        el.getBoundingClientRect();
+        el.style.transition = 'transform .85s cubic-bezier(.55, 0, .7, .3) ' + d + 'ms, opacity .3s ease-in ' + (d + 560) + 'ms';
+        el.style.transform = 'translate(' + (cx - x).toFixed(1) + 'px,' + (cy - y).toFixed(1) + 'px) scale(.3)';
+        el.style.opacity = '0';
+      });
+    }
+
+    /** Свет раскрывает комнату: в сцене от середины растёт прозрачный круг, под ним — комната. Край круга светится:
+        кольцо лежит над сценой, вне её маски (в рамке сцены), поэтому не гаснет вместе с ней. */
+    opening(ms) {
+      const t0 = performance.now(), far = Math.hypot(this.W, this.H) / 2 + this.u * 2, frame = this.root.parentNode || this.root;
+      const ring = document.createElement('i');
+      ring.className = 'zs-ring';
+      ring.style.fontSize = this.root.style.fontSize;
+      frame.append(ring);
+      this.root.classList.add('is-opening');
+      const step = now => {
+        if (this.dead) { ring.remove(); return; }
+        const p = Math.min(1, (now - t0) / ms), e = p < .5 ? 4 * p * p * p : 1 - Math.pow(2 - 2 * p, 3) / 2;
+        frame.style.setProperty('--hole', (e * far).toFixed(1) + 'px');
+        ring.style.opacity = (1 - Math.max(0, p - .55) / .45).toFixed(3);
+        if (p < 1) requestAnimationFrame(step); else ring.remove();
+      };
+      requestAnimationFrame(step);
     }
 
     /* ---------- надписи ---------- */
@@ -476,13 +582,21 @@
         this.signHtml = s.sign || '';
         this.el.sign.innerHTML = this.signHtml || (window.ic ? window.ic('u-combat') : '');
       }
+      this.strip(s, false);
+    }
+
+    /** Полоса «Классы отряда». wait — плашки пока пусты (в них летят записки со стола); возвращает, где стоит каждая. */
+    strip(s, wait) {
       const labels = s.strip || [], key = labels.join('|');
       this.root.classList.toggle('has-strip', labels.length > 0);
-      if (this.stripKey !== key) {
-        this.stripKey = key;
-        this.el.strip.hidden = !labels.length;
-        this.el.strip.innerHTML = '<span>Классы отряда</span>' + labels.map((l, i) => '<b style="--i:' + i + '">' + esc(l) + '</b>').join('');
-      }
+      if (this.stripKey === key) return [];
+      this.stripKey = key;
+      this.el.strip.hidden = !labels.length;
+      this.el.strip.innerHTML = '<span>Классы отряда</span>' + labels.map((l, i) => '<b' + (wait ? ' class="is-wait"' : '') + ' style="--i:' + i + '">' + esc(l) + '</b>').join('');
+      if (!wait) return [];
+      const box = this.el.strip;        // смещения — от поля сцены, как и у записок (рамка лаборатории масштабирует экран)
+      return Array.from(box.querySelectorAll('b')).map((el, i) => ({el, label: labels[i], w: el.offsetWidth,
+        x: box.offsetLeft + el.offsetLeft + el.offsetWidth / 2, y: box.offsetTop + el.offsetTop + el.offsetHeight / 2}));
     }
 
     note(s) {
@@ -492,7 +606,8 @@
       else {
         const empty = s.slips.filter(i => i.state === 'empty').length, left = s.slips.filter(i => i.state === 'thrown').length;
         const all = !empty && !left;
-        text = this.lotBusy ? 'Жребий' : s.forbid && (s.groups || []).length ? 'Совпадение. Решает Мастер' : empty ? (empty > 1 ? 'Ждём новые записки' : 'Ждём новую записку') :
+        text = this.lotBusy ? 'Жребий' : s.forbid && (s.groups || []).length ? 'Совпадение. Решает Мастер' : s.fold ? 'Все складывают записки заново' :
+          empty ? (empty > 1 ? 'Ждём новые записки' : 'Ждём новую записку') :
           left ? 'Решает Мастер' : 'Все записки приняты';
         if (all && !this.allDone && this.seen) this.sound('zero-done');
         this.allDone = all;

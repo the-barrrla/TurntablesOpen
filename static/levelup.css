@@ -35,7 +35,7 @@
 .levelup .lu-group-ic { flex: none; width: 2.1rem; aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; color: var(--accent2);
   background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); }
 .levelup .lu-group-ic .ic { width: 1.2rem; height: 1.2rem; }
-.levelup .lu-left { margin-left: auto; padding: .2em .85em; border-radius: var(--r-pill); border: 1px solid var(--accent); background: var(--accent-soft);
+.levelup .lu-left { margin-left: auto; padding: .2em .85em; border-radius: var(--r-chip); border: 1px solid var(--accent); background: var(--accent-soft);
   color: var(--text); font: 600 var(--fs-sm) var(--font-ui); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .levelup .lu-left.done, .levelup .lu-pill.done, .levelup .lu-left-btn.done { border-color: color-mix(in srgb, var(--green) 70%, var(--border)); color: var(--green); background: transparent; }
 .levelup [data-debt] { scroll-margin-top: 4.6rem; }
@@ -48,7 +48,7 @@
 .levelup .lu-card-name { font-family: var(--font-head); font-size: var(--fs-lg); }
 .levelup .lu-card-src { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25em .6em; margin: .3em 0 0; font-family: var(--font-ui); font-size: var(--fs-sm); color: var(--muted); }
 .levelup .lu-card-src + .rt { margin-top: .45em; }
-.levelup .lu-src { padding: .05em .65em; border-radius: var(--r-pill); background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); color: var(--text); font-weight: 600; }
+.levelup .lu-src { padding: .05em .65em; border-radius: var(--r-chip); background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); color: var(--text); font-weight: 600; }
 .levelup .lu-note { display: flex; gap: .6em; align-items: flex-start; margin: 0; padding: .55em .8em; border: 1px dashed var(--border); border-radius: var(--r-lg); color: var(--muted); font-size: var(--fs-sm); }
 .levelup .lu-note .ic { flex: none; margin-top: .15em; }
 
@@ -68,9 +68,9 @@
 
 /* счётчик в заголовке блока выбора и у кнопки */
 .cw2.levelup .stage-h .lu-pill { order: 6; }
-.levelup .lu-pill { padding: .15em .7em; border-radius: var(--r-pill); border: 1px solid var(--border); color: var(--accent2); font: 600 var(--fs-xs) var(--font-ui); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.levelup .lu-pill { padding: .15em .7em; border-radius: var(--r-chip); border: 1px solid var(--border); color: var(--accent2); font: 600 var(--fs-xs) var(--font-ui); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .levelup .lu-pill:empty { display: none; }
-.levelup .lu-left-btn { margin-left: auto; padding: .25em .9em; border-radius: var(--r-pill); border: 1px solid var(--accent); color: var(--text); font: 600 var(--fs-sm) var(--font-ui); text-decoration: none; white-space: nowrap; }
+.levelup .lu-left-btn { margin-left: auto; padding: .25em .9em; border-radius: var(--r-chip); border: 1px solid var(--accent); color: var(--text); font: 600 var(--fs-sm) var(--font-ui); text-decoration: none; white-space: nowrap; }
 .levelup .lu-left-btn[hidden] { display: none; }
 .levelup .lu-opt-h { display: flex; align-items: baseline; gap: .6em; margin: .4em 0 0; padding-top: .9em; border-top: 1px dashed var(--border); font-size: var(--fs-lg); color: var(--muted); }
 .levelup .lu-opt-h small { font: 500 var(--fs-sm) var(--font-ui); }
@@ -93,7 +93,7 @@
 .levelup .lu-done-table td { white-space: normal; }
 .levelup .lu-done-table tr + tr > * { border-top: 1px dashed var(--border); }
 .levelup .lu-done-hp b { color: var(--accent2); }
-.levelup .lu-plus { margin-left: .3em; padding: .05em .55em; border-radius: var(--r-pill); background: color-mix(in srgb, var(--green) 18%, transparent); color: var(--green); font: 700 var(--fs-sm) var(--font-ui); white-space: nowrap; }
+.levelup .lu-plus { margin-left: .3em; padding: .05em .55em; border-radius: var(--r-chip); background: color-mix(in srgb, var(--green) 18%, transparent); color: var(--green); font: 700 var(--fs-sm) var(--font-ui); white-space: nowrap; }
 .levelup .lu-done-part { display: flex; flex-direction: column; gap: .5em; min-width: 0; }
 .levelup .lu-done-part > h3 { margin: 0; }
 .levelup .lu-done-chosen { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: .25em; overflow-wrap: anywhere; }

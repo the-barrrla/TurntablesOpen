@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Мои закладки · Справочник{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('reference.css') }}">{% endblock %}
+{% block content %}
+{# «Мои закладки» справочника: звёздочки по папкам и личные заметки к карточкам (turntables/ref_marks.py) #}
+<h1><a class="ref-home" href="{{ url_for('ref_home') }}">Справочник</a> <span class="ref-sep" aria-hidden="true">/</span> Мои закладки</h1>
+<p class="muted">Нажмите «☆ В закладки» в карточке заклинания, предмета или правила — она появится здесь. Рядом со звёздочкой можно вписать папку: «Хочу взять на 5 уровне», «Для сессии 12».</p>
+{% for g, items in groups %}
+<h2 class="rmk-grp">{{ g }} <span class="muted small">{{ items|length }}</span></h2>
+<ul class="rmk-list">
+  {% for it in items %}<li class="rmk-item"><span class="rmk-kind">{{ it.kind }}</span><a href="{{ it.url }}">★ {{ it.title }}</a>
+    {% if it.note %}<p class="rmk-note">{{ it.note }}</p>{% endif %}</li>{% endfor %}
+</ul>
+{% else %}
+<p class="empty-state">{{ icon('u-book') }} <span>Закладок пока нет. Откройте <a href="{{ url_for('ref_home') }}">справочник</a> и нажмите «☆ В закладки» внизу карточки.</span></p>
+{% endfor %}
+{% if notes %}
+<h2 class="rmk-grp">{{ icon('u-quill') }} Мои заметки к справочнику <span class="muted small">{{ notes|length }}</span></h2>
+<p class="muted small">{{ 'Видите только вы.' if is_admin else 'Видите вы и Мастер.' }} Все заметки — на странице <a href="{{ url_for('notes_page') }}">«Заметки»</a>.</p>
+<ul class="rmk-list">
+  {% for it in notes %}<li class="rmk-item"><span class="rmk-kind">{{ it.kind }} · {{ when(it.updated_at) }}</span><a href="{{ it.url }}">{{ it.title }}</a>
+    <p class="rmk-note">{{ it.note }}</p></li>{% endfor %}
+</ul>
+{% endif %}
+{% endblock %}

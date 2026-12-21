@@ -4,7 +4,7 @@
 <div class="card gs-card" id="gs-{{ g.id }}">
   <div class="gs-head">
     <div class="gs-title">{{ icon('u-dice') }} <b>{{ g.label }}</b> — спасбросок {{ g.ab_short }} <span class="gs-dc">Сл {{ g.dc }}</span></div>
-    <div class="small gs-meta"><span class="muted">{{ g.actor_name }}{% if g.total %} | {{ g.total }}{% endif %}{% if g.half %} | половина при успехе{% endif %}{% if g.cond_name %} | при провале: {{ g.cond_name|lower }}{% endif %}</span>
+    <div class="small gs-meta"><span class="muted">{{ g.actor_name }}{% if g.total %} | {{ g.total }}{% endif %}{% if g.half %} | половина при успехе{% endif %}{% if g.cond_name %} | при провале: {{ g.cond_name|lower }}{% endif %}{% if g.exh %} | при провале: истощение +{{ g.exh }}{% endif %}</span>
       {% if g.pending %}<span class="gs-pending" aria-live="polite">{{ icon('u-hourglass') }} ждём бросков: {{ g.pending }}</span>{% endif %}</div>
   </div>
   <div class="table-wrap">

@@ -1,5 +1,6 @@
 """Раздел 23: несколько видов урона и сопротивления каждой цели (1.10), «Оглушить, а не убить» (1.30)."""
 import json
+import os
 
 from common import *
 import seed  # noqa: F401
@@ -83,6 +84,21 @@ recent = [r["text"] for r in q("SELECT text FROM log_entries ORDER BY id DESC LI
 ok("Гоблин оглушён" in recent and "Гоблин повержен" not in recent, "в логе — «оглушён»")
 html = gm.get(f"/campaign/{cid}/combat").get_data(as_text=True)
 ok(re.search(r'class="ko-mark"[^>]*><svg[^>]*><use href="[^"]*#u-ko"></use></svg> оглушён', pl.get(f"/campaign/{cid}/combat").get_data(as_text=True)), "в таблице боя у игроков — «оглушён» со значком")
+# оглушённый — свой вид строки: приглушена, без перечёркивания (класс knocked); у Мастера пометка у имени, на ТВ — «оглушён» вместо черепа
+gob_tr = lambda h: re.search(r'<tr class="([^"]*)"[^>]*>\s*<td class="turn-mark">(?:(?!</td>).)*</td>\s*<td class="who"[^>]*>(?:<a[^>]*>)?Гоблин', h, re.S)
+m = gob_tr(html)
+ok(m and "knocked" in m.group(1), f"у Мастера строка оглушённого — со своим видом (knocked): {m and m.group(1)}")
+ok(re.search(r'Гоблин(?:</a>)?\s*<span class="kind-tag">враг</span>\s*<span class="ko-mark"', html), "у Мастера «оглушён» — рядом с именем")
+m = gob_tr(pl.get(f"/campaign/{cid}/combat").get_data(as_text=True))
+ok(m and "knocked" in m.group(1), f"у игроков строка оглушённого — со своим видом (knocked): {m and m.group(1)}")
+with A.app.test_request_context("/"):
+    A.g.user = q("SELECT * FROM users WHERE username='gm'")[0]
+    tvr = {r_["name"]: r_ for r_ in A.tv_combat(cid)["rows"]}
+ok(tvr["Гоблин"]["knocked"] and not tvr["Скелет"]["knocked"], "телевизору: гоблин оглушён, скелет — нет")
+tvb = open(os.path.join(os.path.dirname(A.__file__), "templates", "_tv_body.html"), encoding="utf-8").read()
+ok("{% if r.knocked %}<span class=\"ko-mark\"" in tvb and "{{ ' knocked' if r.knocked }}" in tvb, "на ТВ у оглушённого — «оглушён» вместо черепа и свой вид строки")
+css = open(os.path.join(os.path.dirname(A.__file__), "static", "fx-final.css"), encoding="utf-8").read()
+ok(".fallen.knocked .who, .fallen.knocked .tv-cb-name { text-decoration: none; }" in css and "background-image: none" in css, "оглушённый не перечёркнут и без штриховки")
 act(gm, f"en:{E['Скелет']}", f"pc:{elara}", amount="500", dtype="колющий", ko="1")
 st = json.loads(q("SELECT data FROM character_state WHERE character_id=?", (elara,))[0]["data"])
 ok(st["hp"] == 0 and st["death"] == {"s": 3, "f": 0} and any(c["key"] == "unconscious" for c in st["conditions"]),

@@ -35,7 +35,7 @@ sandbox.window.RitualSigns = undefined;
 for (const file of ['ritual-signs.js', 'ritual-geo.js', 'ritual.js', ...extra]) vm.runInContext(fs.readFileSync(path.join(__dirname, '../static', file), 'utf8'), sandbox, {filename: file});
 const Scene = sandbox.window.RitualScene;
 const {arrivalGap: gap, finaleDelay, finale, departing} = Scene.timing;
-assert.deepEqual(Object.keys(Scene.skies), ['4', '5', '6', '7', '8'], 'every party size has its own sky');
+assert.deepEqual(Object.keys(Scene.skies), ['3', '4', '5', '6', '7', '8'], 'every party size has its own sky');
 let clock = 0;
 function advance(scene, ms) {
   const end = clock + ms;
@@ -48,7 +48,7 @@ function make(count, options = {}) {
   scene.frame(clock);
   return scene;
 }
-for (let count = 4; count <= 8; count++) {
+for (let count = 3; count <= 8; count++) {
   let completed = 0;
   const scene = make(count, {onComplete: () => completed++});
   const ids = scene.players.map(p => p.id).reverse();
@@ -112,7 +112,7 @@ edgeless.join('0');
 advance(edgeless, gap);
 assert.equal(edgeless.edges.filter(e => e.start !== undefined).length, 1, 'the fork joins only its lit neighbour');
 edgeless.destroy();
-for (const count of [4, 5, 6, 7, 8]) {
+for (const count of [3, 4, 5, 6, 7, 8]) {
   const small = make(count);
   small.root.clientWidth = 390; small.root.clientHeight = 540; small.resize();
   small.players.forEach(p => small.join(p.id));
@@ -247,16 +247,16 @@ assert.equal(room.bannerNodes[2].caption, 'Готова', 'the caption follows t
 room.destroy();
 
 // Invitation scrolls draw the same figure the television gathers.
-for (const count of [4, 5, 6, 7, 8]) {
+for (const count of [3, 4, 5, 6, 7, 8]) {
   const figure = Scene.figure(count);
   assert.equal(figure.stars.length, count);
   assert.equal(figure.edges.filter(([a, b]) => a !== b && a < count && b < count).length, figure.edges.length);
   const linked = new Set(figure.edges.flat());
   assert.equal(linked.size, count, 'every star of the scroll figure has an edge');
 }
-assert.equal(Scene.figure(3), null);
+assert.equal(Scene.figure(2), null);
 
-// --- The library of signs: any of them can be gathered from 4–8 stars. ---
+// --- The library of signs: any of them can be gathered from 3–8 stars. ---
 const Signs = sandbox.window.RitualSigns;
 assert.ok(Signs.list.length >= 20 && Signs.list[0].id === Signs.DEFAULT, 'a library of signs, the old one first');
 assert.equal(new Set(Signs.list.map(s => s.id)).size, Signs.list.length, 'sign ids are unique');
@@ -271,7 +271,7 @@ const fork6 = Signs.layout(Signs.DEFAULT, 6);
 const same = (a, b, message) => assert.equal(JSON.stringify(a), JSON.stringify(b), message);
 same(fork6.edges.map(e => [e.a, e.b, e.extra]), [[0, 1, false], [1, 2, false], [0, 3, false], [3, 4, false], [0, 5, false], [4, 5, true]], 'and keeps its hand-made skies');
 same([fork6.pts[2].sx, fork6.pts[2].sy, fork6.pts[5].sx, fork6.pts[5].sy], [-236, -224, 0, 220]);
-for (const {id} of Signs.list) for (let count = 4; count <= 8; count++) {
+for (const {id} of Signs.list) for (let count = 3; count <= 8; count++) {
   const made = Signs.layout(id, count), where = `${id}/${count}`;
   assert.equal(made.pts.length, count, `${where}: a star for everyone`);
   assert.ok(made.pts.every(p => [p.x, p.y, p.z, p.mag, p.sx, p.sy, p.frac, p.depth].every(Number.isFinite)), `${where}: every star has its places`);
@@ -316,7 +316,7 @@ for (let i = 0; i < 1200; i++) {      // twenty minutes, a second at a time
 patient.destroy();
 // A whole ceremony with every sign, each at one party size.
 Signs.list.forEach(({id}, index) => {
-  const count = 4 + index % 5;
+  const count = 3 + index % 6;
   const scene = make(count, {sign: id});
   assert.equal(scene.sign, id);
   assert.ok(scene.crest.innerHTML.includes('<path') && scene.crest.innerHTML === Signs.emblem(id), 'the crest carries the chosen sign');
@@ -335,7 +335,7 @@ const listed = Signs.list.length;
 assert.equal(Signs.add({id: 'u7', name: 'Крест с дугой', strokes: ['M0 -200 L0 200', 'M-150 0 L150 0', 'M-150 0 C-150 120 150 120 150 0', 'M60 -100 L0 -100']}), true);
 assert.equal(Signs.list.length, listed + 1);
 assert.ok(Signs.list.at(-1).drawn && Signs.name('u7') === 'Крест с дугой');
-for (let count = 4; count <= 8; count++) {
+for (let count = 3; count <= 8; count++) {
   const made = Signs.layout('u7', count), joined = made.edges.filter(e => !e.extra);
   assert.equal(made.pts.length, count);
   const seen = new Set([0]);
@@ -362,7 +362,7 @@ assert.equal(Signs.layout('u7', 5).sign, Signs.DEFAULT);
 // --- Until the whole party is here the map, the window and the loom do not tell of the sign: the marks of the players
 // lie aside from their places in it (in a narrow piece there may be no room for that, but never in most of them). ---
 const Geo = sandbox.window.RitualGeo;
-for (const {id} of Signs.list) for (let count = 4; count <= 8; count++) {
+for (const {id} of Signs.list) for (let count = 3; count <= 8; count++) {
   const made = Signs.layout(id, count), torn = Geo.torn(made, 318, 246, .9), glass = Geo.glass(made, 300, .88, true);
   const seals = Geo.marks(torn.pieces.map(piece => Geo.spots(piece.poly, 34)), torn.stars, torn.lines, count);
   for (const [where, marks, stars] of [['map', seals, torn.stars], ['glass', glass.marks, glass.stars]]) {
@@ -382,7 +382,9 @@ assert.deepEqual([fallback.introId, fallback.roomId], ['stars', 'banners'], 'an 
 fallback.destroy();
 let pairing = 0;
 for (const intro of introIds) for (const room of roomIds) {
-  const count = 4 + pairing++ % 5, where = `${intro} + ${room} / ${count}`;
+  // every intro (with the first room) and every room (with the first intro) also plays for a party of three
+  const trio = intro === introIds[0] || room === roomIds[0], count = trio ? 3 : 4 + pairing % 5, where = `${intro} + ${room} / ${count}`;
+  pairing++;
   let completed = 0;
   const scene = make(count, {intro, room, segments: 8, sign: Signs.list[pairing % Signs.list.length].id, onComplete: () => completed++});
   assert.deepEqual([scene.introId, scene.roomId, scene.root.dataset.intro, scene.root.dataset.room], [intro, room, intro, room], where);

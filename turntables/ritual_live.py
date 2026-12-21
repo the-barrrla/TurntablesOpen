@@ -2,8 +2,12 @@
 
 Этапы сбора (ritual_run.phase): draft → gather → finale → learn → leaving → done.
 Состояние места (ritual_seat.stage): wait — ждёт; learning — проходит обучение; password — придумывает логин и пароль;
-ready — готов; absent — не пришёл (аккаунт удаляется при завершении); away — отпущен Мастером на этапе обучения
-(аккаунт остаётся, игрок попадает в кампанию вместе со всеми)."""
+ready — готов; absent — не пришёл (аккаунт новичка удаляется при завершении); away — отпущен Мастером на этапе обучения
+(аккаунт остаётся, игрок попадает в кампанию вместе со всеми).
+
+Место принадлежит одному сбору (ritual_seat: rid + uid): человек может прийти на сколько угодно сборов. Новичок входит
+по свитку — у его места есть логин приглашения (alias), сайт создал его аккаунт и может его удалить. У игрока с
+аккаунтом alias пуст: он входит своим логином, и сайт его аккаунт никогда не удаляет и не меняет."""
 
 import base64
 import json
@@ -13,7 +17,7 @@ import re
 import secrets
 import time
 
-from flask import abort, redirect, render_template, request, session, url_for
+from flask import abort, flash, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from turntables import accounts, learn, people_names, qr
@@ -24,9 +28,9 @@ CREATE TABLE IF NOT EXISTS ritual_invite(uid INTEGER PRIMARY KEY, nonce TEXT NOT
 CREATE TABLE IF NOT EXISTS ritual_run(id INTEGER PRIMARY KEY, cid INTEGER NOT NULL,
  phase TEXT NOT NULL, hold INTEGER DEFAULT 0, finale REAL DEFAULT 0);
 CREATE UNIQUE INDEX IF NOT EXISTS ritual_one ON ritual_run((1)) WHERE phase!='done';
-CREATE TABLE IF NOT EXISTS ritual_seat(uid INTEGER PRIMARY KEY, rid INTEGER NOT NULL,
+CREATE TABLE IF NOT EXISTS ritual_seat(id INTEGER PRIMARY KEY, uid INTEGER NOT NULL, rid INTEGER NOT NULL,
  name TEXT NOT NULL, alias TEXT NOT NULL, hint TEXT DEFAULT '', phrase INTEGER,
- joined REAL DEFAULT 0, seen REAL DEFAULT 0, stage TEXT DEFAULT 'wait');
+ joined REAL DEFAULT 0, seen REAL DEFAULT 0, stage TEXT DEFAULT 'wait', gender TEXT DEFAULT '', UNIQUE(rid, uid));
 CREATE TABLE IF NOT EXISTS ritual_sign(id INTEGER PRIMARY KEY, name TEXT NOT NULL, strokes TEXT NOT NULL, created REAL DEFAULT 0);
 """
 # Столбцы, появившиеся позже: добавляются и в новые, и в прежние базы (upgrade вызывается при запуске сайта).
@@ -39,6 +43,9 @@ COLUMNS = (
     ("ritual_run", "intro", "TEXT DEFAULT ''"),          # заставка сбора (INTROS); пусто — созвездие
     ("ritual_run", "room", "TEXT DEFAULT ''"),           # комната ожидания (ROOMS); пусто — знамёна
     ("ritual_run", "scroll", "TEXT DEFAULT ''"),         # настройка свитков-приглашений (scroll_clean); пусто — обычный свиток
+    ("ritual_run", "go", "TEXT DEFAULT ''"),             # куда игрокам после сбора: «Отряд» идущей кампании; пусто — «Кампании»
+    ("ritual_run", "sid", "INTEGER DEFAULT 0"),          # сессия, которую начинает сбор (подготовлен в «Подготовке сессии»); 0 — без сессии
+    ("ritual_run", "start", "TEXT DEFAULT ''"),          # окно «Начать сессию» (JSON): сессия начнётся, когда отряд собран
     ("ritual_seat", "gender", "TEXT DEFAULT ''"),        # пол участника, m или f: «готов» или «готова»; пусто — по имени
     ("ritual_sign", "mark", "TEXT DEFAULT ''"),          # рисунок своего знака для сайта (turntables/campaign_sign.py); пусто — ещё не прислан
     ("users", "ritual_names", "TEXT DEFAULT ''"),        # свои имена человека для сбора, по строке на имя; пусто — случайные
@@ -265,10 +272,24 @@ def phrase_for(intro, index):
     return PHRASES[index]
 
 
+SEAT_COLUMNS = "uid,rid,name,alias,hint,phrase,joined,seen,stage,gender"
+
+
 def upgrade(db):
     for table, col, ddl in COLUMNS:
         if col not in {row[1] for row in db.execute(f"PRAGMA table_info({table})")}:
             db.execute(f"ALTER TABLE {table} ADD COLUMN {col} {ddl}")
+    if any(row[1] == "uid" and row[5] for row in db.execute("PRAGMA table_info(ritual_seat)")):
+        # прежде место было ключом человека — побывать на сборе можно было один раз в жизни; теперь место — у сбора
+        db.execute("ALTER TABLE ritual_seat RENAME TO ritual_seat_old")
+        db.executescript(SCHEMA)
+        db.execute(f"INSERT INTO ritual_seat({SEAT_COLUMNS}) SELECT {SEAT_COLUMNS} FROM ritual_seat_old")
+        db.execute("DROP TABLE ritual_seat_old")
+
+
+def novice(seat):
+    """Место новичка: он входит по свитку, его аккаунт создал сбор. У игрока с аккаунтом логина со свитка нет."""
+    return bool(seat["alias"])
 
 
 PHRASES = """Ваша звезда зажглась. Остальные ещё в пути…
@@ -432,7 +453,12 @@ def invite_login(db, user, password):
     return bool(row and row["nonce"].startswith("2:") and check_password_hash(user["password_hash"], typed(password)))
 
 
+SEATS = (3, 8)
+# поля окна «Начать сессию», которые сбор хранит до конца (сессия начнётся по ним, когда отряд собран)
+START_FIELDS = ("number", "chapter_for", "title", "chapter", "world_date", "epigraph", "book_title", "no_intro")                          # сколько мест в сборе: на столько мест раскладывается знак (static/ritual-signs.js)
 DONE = ("ready", "absent", "away")      # места, которых сбор больше не ждёт
+# hero — новичок идущей кампании после пароля создаёт героя прямо в комнате; «готов» — герой отправлен Мастеру
+ROOM_SHOW = 4                           # секунд комната на экране, даже если ждать в ней некого (сбор без новичков)
 
 # Что игрок делает прямо сейчас — для знамени на телевизоре. Подпись, значок и настроение знамени стоят у самих шагов обучения
 # (поле doing, главы — learn_player.py): fight — рамка «в бою», loot — сыплются монеты, rest — тёплый свет костра.
@@ -440,6 +466,8 @@ def activity(steps, index, stage):
     """Подпись, значок, настроение и доля пройденного (0–1) для места: по шагу обучения и состоянию места."""
     if stage == "password":
         return "Выбирает пароль", "key", "", 1.0
+    if stage == "hero":
+        return "Создаёт героя", "journal", "", 1.0
     if stage == "wait":
         return "Выбирает имя", "key", "", 0.0
     index = max(0, min(index or 0, len(steps) - 1))
@@ -528,6 +556,7 @@ def in_open_run(db, uid):
 
 
 def delete_account(db, uid):
+    """Удаляет аккаунт, созданный сбором для новичка. Аккаунт игрока сайт не удаляет — это делает только Мастер в «Участниках»."""
     db.execute("DELETE FROM ritual_invite WHERE uid=?", (uid,))
     db.execute("DELETE FROM ritual_seat WHERE uid=?", (uid,))
     return db.execute("DELETE FROM users WHERE id=?", (uid,)).rowcount
@@ -607,6 +636,25 @@ def install(a):
         """Имя подходит: от двух знаков и не занято другим человеком — в любом регистре."""
         return not accounts.name_error(db(), name, uid)
 
+    def fresh(cid):
+        """Кампания ещё не начиналась (ни одной сыгранной сессии): новичок создаст героя после сбора, вместе со всеми."""
+        return not db().execute("SELECT 1 FROM sessions WHERE campaign_id=? AND status IN ('running','finished')", (cid,)).fetchone()
+
+    def hero_of(r, uid, states=("pending", "approved")):
+        """Герой новичка в кампании сбора, уже отправленный Мастеру (или согласованный): строка или None."""
+        return db().execute("SELECT id, approval FROM characters WHERE campaign_id=? AND owner_id=? AND approval IN (%s)"
+                            " ORDER BY id DESC" % ",".join("?" * len(states)), (r["cid"], uid, *states)).fetchone()
+
+    def hero_check(r, rows):
+        """Новичок отправил героя Мастеру — его место в комнате «готово»."""
+        for p in rows:
+            if p["stage"] == "hero" and hero_of(r, p["uid"]):
+                db().execute("UPDATE ritual_seat SET stage='ready' WHERE id=?", (p["id"],))
+
+    def own_name(s):
+        """Имя игрока с аккаунтом — то, под которым его знает сайт сейчас."""
+        return db().execute("SELECT username FROM users WHERE id=?", (s["uid"],)).fetchone()[0]
+
     def clash(r, name, uid):
         """То же имя (в любом регистре) уже задумано для другого места этого сбора."""
         return any(p["uid"] != uid and fold(p["name"]) == fold(name) for p in seats(r))
@@ -614,11 +662,14 @@ def install(a):
     def claim(s):
         """Задуманное имя становится именем на сайте (если свободно). Обычно это делает сам игрок в окне
         «Как к вам обращаться?»; здесь — за тех, кто до окна не дошёл: пропущенных и отпущенных Мастером.
-        Занятое имя сбор не ломает: игрок просто остаётся подписан логином со свитка. Сам логин здесь не меняется."""
-        if valid(s["name"], s["uid"]):
+        Занятое имя сбор не ломает: игрок просто остаётся подписан логином со свитка. Сам логин здесь не меняется.
+        Игрока с аккаунтом это не касается: его имя на сайте — его собственное."""
+        if novice(s) and valid(s["name"], s["uid"]):
             db().execute("UPDATE OR IGNORE users SET username=? WHERE id=?", (s["name"], s["uid"]))
 
     def advance(r):
+        if r["phase"] == "learn":
+            hero_check(r, seats(r))
         rows = seats(r)
         if r["phase"] == "gather" and all(s["joined"] for s in rows):
             # Имя каждый подтвердит сам после финала.
@@ -634,10 +685,14 @@ def install(a):
             r["phase"] == "finale" and not r["hold"] and time.time() >= r["finale"] + 10
         ):
             db().execute("UPDATE ritual_run SET phase='learn' WHERE id=?", (r["id"],))
+            # огоньки прилетели в комнату: места игроков с аккаунтом заполняются сразу до конца — обучение им не нужно
+            db().execute("UPDATE ritual_seat SET stage='ready' WHERE rid=? AND alias='' AND stage IN ('wait','learning','password')",
+                         (r["id"],))
         elif (
             r["phase"] == "learn"
             and not r["hold"]
             and all(s["stage"] in DONE for s in rows)
+            and time.time() >= r["finale"] + 10 + ROOM_SHOW     # комната успевает показать заполненные места
         ):
             db().execute(
                 "UPDATE ritual_run SET phase='leaving',finale=? WHERE id=?",
@@ -647,20 +702,46 @@ def install(a):
             finish(r, rows)
 
     def purge(uid):
-        """Удаляет аккаунт приглашения вместе с его учебной кампанией."""
+        """Удаляет аккаунт приглашения вместе с его учебной кампанией. Только для мест новичков (novice)."""
         for sandbox in db().execute("SELECT id FROM campaigns WHERE sandbox_user=?", (uid,)).fetchall():
             a.tutorial_delete(sandbox["id"])
         delete_account(db(), uid)
 
+    def restore(r):
+        """«Вернуть к началу» и конец генеральной репетиции: места — как подготовлены. Те же логины и пароли со свитков
+        (перепечатывать не нужно), обучение и учебные кампании новичков стёрты, герои, созданные в комнате ожидания, удалены,
+        в кампанию новички не попадают. Аккаунты игроков сайта не трогаются: их места просто снова «в пути»."""
+        for p in seats(r):
+            db().execute("UPDATE ritual_seat SET joined=0,seen=0,stage='wait',phrase=NULL WHERE id=?", (p["id"],))
+            if not novice(p):
+                continue
+            for sandbox in db().execute("SELECT id FROM campaigns WHERE sandbox_user=?", (p["uid"],)).fetchall():
+                a.tutorial_delete(sandbox["id"])
+            for ch in db().execute("SELECT id, portrait FROM characters WHERE owner_id=? AND campaign_id=?", (p["uid"], r["cid"])).fetchall():
+                db().execute("DELETE FROM characters WHERE id=?", (ch["id"],))
+                a.remove_portrait_file(ch["portrait"])
+            db().execute("DELETE FROM campaign_members WHERE campaign_id=? AND user_id=?", (r["cid"], p["uid"]))
+            inv = db().execute("SELECT nonce FROM ritual_invite WHERE uid=?", (p["uid"],)).fetchone()
+            db().execute(
+                "UPDATE users SET username=?,login=?,password_hash=?,tutorial_on=0,tutorial_step=0 WHERE id=?",
+                (p["alias"], p["alias"], invite_hash(inv["nonce"]) if inv else new_invite(p["uid"]), p["uid"]),
+            )
+        db().execute("UPDATE ritual_run SET phase='draft',hold=0,finale=0,rehearsal=0,start='',epoch=epoch+1 WHERE id=?", (r["id"],))
+
     def finish(r, rows):
         """Сбор окончен: пришедшие попадают в кампанию (и готовые, и отпущенные Мастером), не пришедшие — удаляются.
-        Репетиция настоящую кампанию не трогает: её аккаунты удаляются все."""
+        Генеральная репетиция кампанию и сессию не трогает: места возвращаются к подготовленному виду, а вступление
+        сессии идёт на телевизоре предпросмотром."""
         if r["rehearsal"]:
-            for s in rows:
-                purge(s["uid"])
-            db().execute("UPDATE ritual_run SET phase='done' WHERE id=?", (r["id"],))
+            restore(r)
+            if r["sid"] and a.session_preview_tv(r["cid"], r["sid"]):
+                a.tv_screen_set(campaign_id=r["cid"], page="party", arg="", scroll=0)
             return
         for s in rows:
+            if not novice(s):
+                # игрок с аккаунтом: пропустил вечер — ничего страшного; отмеченный Мастером всё равно в кампании
+                db().execute("INSERT OR IGNORE INTO campaign_members(campaign_id,user_id) VALUES (?,?)", (r["cid"], s["uid"]))
+                continue
             if s["stage"] == "absent":
                 purge(s["uid"])
                 continue
@@ -672,8 +753,17 @@ def install(a):
                 (r["cid"], s["uid"]),
             )
         a.tv_screen_set(campaign_id=r["cid"], page="party", arg="", scroll=0)
-        db().execute("UPDATE ritual_run SET phase='done' WHERE id=?", (r["id"],))
+        # идущая кампания — все в «Отряде»; новая — на «Кампаниях» (или в нулевой сессии, если у неё пролог)
+        go = "" if fresh(r["cid"]) else url_for("party", cid=r["cid"])
+        db().execute("UPDATE ritual_run SET phase='done',go=? WHERE id=?", (go, r["id"]))
         a.zero_after_ritual(r["cid"])       # кампания с прологом: после сбора игроков ждут записки (turntables/zero_flow.py)
+        if r["start"]:
+            # запущен из «Начать сессию»: отряд собран — сессия начинается (копия базы, журнал, «Новая глава», вступление)
+            try:
+                form = json.loads(r["start"])
+            except ValueError:
+                form = {}
+            a.session_begin(r["cid"], form if isinstance(form, dict) else {})
 
     def arrive(r, s):
         used = {p["phrase"] for p in seats(r) if p["joined"]}
@@ -684,8 +774,8 @@ def install(a):
         )
         phrase = secrets.choice(sorted(pool - used)) if used else 13
         db().execute(
-            "UPDATE ritual_seat SET joined=?,seen=?,phrase=? WHERE uid=?",
-            (time.time(), time.time(), phrase, s["uid"]),
+            "UPDATE ritual_seat SET joined=?,seen=?,phrase=? WHERE uid=? AND rid=?",
+            (time.time(), time.time(), phrase, s["uid"], r["id"]),
         )
         advance(r)
 
@@ -701,18 +791,22 @@ def install(a):
         if s and ep.startswith(("native_player.", "player_api_")):
             # нативное приложение ритуал не показывает: ему — понятный ответ, а не страница сайта
             return {"error": NATIVE_NOTE, "ritual": True}, 409
-        if s and session.get("ritual_epoch", 0) != r["epoch"]:
-            session.clear()         # сбор вернули к началу — прежний вход на планшете больше не действует
+        if s and novice(s) and session.get("ritual_epoch", 0) != r["epoch"]:
+            session.clear()         # сбор вернули к началу — прежний вход по свитку на планшете больше не действует
             return redirect(url_for("login"))
         if ep.startswith("ritual_") or r["phase"] == "draft":
             return
         if ep == "register":
             return redirect(url_for("login"))
-        if s and not (r["phase"] == "learn" and s["stage"] == "learning"):
+        if s and s["stage"] == "hero" and hero_of(r, s["uid"]):
+            hero_check(r, [s])          # герой отправлен Мастеру — новичок «готов» и ждёт остальных
+            db().commit()
+            s = seat()
+        if s and not (r["phase"] == "learn" and s["stage"] in ("learning", "hero")):
             return redirect(url_for("ritual_player"))
         if s and ep == "tutorial_state_view":
             db().execute(
-                "UPDATE ritual_seat SET seen=? WHERE uid=?", (time.time(), s["uid"])
+                "UPDATE ritual_seat SET seen=? WHERE id=?", (time.time(), s["id"])
             )
             db().commit()
         if s and ep == "tutorial_step" and request.form.get("action") == "pause":
@@ -720,6 +814,70 @@ def install(a):
 
     def locked():
         db().execute("BEGIN IMMEDIATE")
+
+    def account_players(ids):
+        """Игроки с аккаунтом, которых Мастер отметил для сбора: существующие, не Мастер, без повторов."""
+        wanted = list(dict.fromkeys(int(x) for x in ids if str(x).isdigit()))
+        rows = {row["id"]: row for row in db().execute(
+            "SELECT * FROM users WHERE is_admin=0 AND id IN (%s)" % ",".join("?" * len(wanted)), wanted)} if wanted else {}
+        return [rows[i] for i in wanted if i in rows]
+
+    def safe_back(url):
+        """Куда вернуться после действия: только страница этого сайта."""
+        return url if url and url.startswith("/") and not url.startswith("//") else ""
+
+    def setup_plan(r, f):
+        """Места сбора из формы: игроки с аккаунтом (player) и новички — имя на строку (names), пол (gender<строка>),
+        место уже подготовленного новичка (nuid<строка>). Возвращает (игроки, [(место или None, имя, пол)], ошибки)."""
+        mine = {p["uid"]: p for p in seats(r) if novice(p)} if r else {}
+        people = []
+        for i, name in enumerate("\n".join(f.getlist("names")).split("\n")):
+            name, sex, nuid = name.strip(), f.get(f"gender{i}"), f.get(f"nuid{i}", type=int)
+            if name:
+                people.append((nuid if nuid in mine else None, name, sex if sex in ("m", "f") else people_names.gender(name)))
+        players = account_players(f.getlist("player"))
+        errors, seen, names = [], set(), [n for _, n, _ in people]
+        total = len(names) + len(players)
+        if not SEATS[0] <= total <= SEATS[1]:
+            errors.append(f"В сборе от {SEATS[0]} до {SEATS[1]} мест: игроков и новичков вместе. Сейчас: {total}.")
+        folded = [fold(n) for n in names]
+        for nuid, name, _ in dict((n, (u, n, x)) for u, n, x in people).values():
+            if folded.count(fold(name)) > 1:
+                errors.append(f"Имя «{name}» указано несколько раз (заглавные и строчные буквы не различаются).")
+            if not accounts.FORM.fullmatch(name):
+                errors.append(f"«{name}»: нужно {accounts.RULE}.")
+            elif not valid(name, nuid or 0):
+                seen.add(name)
+        if seen:
+            errors.append("Эти имена уже заняты: " + ", ".join(n for n in dict.fromkeys(names) if n in seen) + ". Выберите другие.")
+        return players, people, errors
+
+    def setup_apply(rid, players, people):
+        """Места сбора — как в форме: лишние убираются (аккаунт новичка удаляется, игрока — нет), новые добавляются,
+        у оставшихся новичков меняются имя и пол, а логин и пароль со свитка остаются прежними."""
+        cur = db().execute("SELECT * FROM ritual_seat WHERE rid=?", (rid,)).fetchall()
+        want = {u["id"] for u in players}
+        for p in cur:
+            if not novice(p) and p["uid"] not in want:
+                db().execute("DELETE FROM ritual_seat WHERE id=?", (p["id"],))
+        have = {p["uid"] for p in cur if not novice(p)}
+        for u in players:
+            if u["id"] not in have:
+                db().execute("INSERT INTO ritual_seat(uid,rid,name,alias,gender) VALUES (?,?,?,'',?)",
+                             (u["id"], rid, u["username"], people_names.gender(u["username"])))
+        kept = {nuid for nuid, _, _ in people if nuid}
+        for p in cur:
+            if novice(p) and p["uid"] not in kept:
+                purge(p["uid"])
+        for nuid, name, sex in people:
+            if nuid:
+                db().execute("UPDATE ritual_seat SET name=?,gender=? WHERE rid=? AND uid=?", (name, sex, rid, nuid))
+                continue
+            alias = new_alias()
+            uid = db().execute("INSERT INTO users(username,login,password_hash,created_at) VALUES (?,?,'',?)",
+                               (alias, alias, a.now())).lastrowid
+            db().execute("UPDATE users SET password_hash=? WHERE id=?", (new_invite(uid), uid))
+            db().execute("INSERT INTO ritual_seat(uid,rid,name,alias,gender) VALUES (?,?,?,?,?)", (uid, rid, name, alias, sex))
 
     @app.route("/admin/ritual", methods=["GET", "POST"])
     @a.admin_required
@@ -772,62 +930,54 @@ def install(a):
                 db().execute("UPDATE campaigns SET sign='' WHERE sign=?", (sid,))      # на сайте у них снова заглушка
                 db().commit()
                 return {"ok": True}
-            if not r and act == "prepare":
-                # имена — по полю на место или строками в одном поле; пол места — в gender<номер строки>
-                people = [(name.strip(), request.form.get(f"gender{i}"))
-                          for i, name in enumerate("\n".join(request.form.getlist("names")).split("\n"))]
-                people = [(name, sex if sex in ("m", "f") else people_names.gender(name)) for name, sex in people if name]
-                names = [name for name, _ in people]
-                cid = request.form.get("cid", type=int)
-                errors = []
-                if not db().execute("SELECT 1 FROM campaigns WHERE id=? AND sandbox_user IS NULL", (cid,)).fetchone():
-                    errors.append("Выберите доступную кампанию.")
-                if not 4 <= len(names) <= 8:
-                    errors.append(f"Введите от 4 до 8 имён. Сейчас имён: {len(names)}.")
-                seen = set()
-                folded = [fold(n) for n in names]
-                for name in dict.fromkeys(names):
-                    if folded.count(fold(name)) > 1:
-                        errors.append(f"Имя «{name}» указано несколько раз (заглавные и строчные буквы не различаются).")
-                    if not accounts.FORM.fullmatch(name):
-                        errors.append(f"«{name}»: нужно {accounts.RULE}.")
-                    elif not valid(name):
-                        seen.add(name)
-                if seen:
-                    errors.append("Эти имена уже заняты: " + ", ".join(n for n in dict.fromkeys(names) if n in seen) + ". Выберите другие.")
+            back = safe_back(request.form.get("back"))
+            if act in ("prepare", "setup"):
+                # подготовка сбора — на странице «Ритуал сбора» (prepare) или в «Подготовке сессии» (prepare и setup —
+                # правка подготовленного: те же места остаются, их свитки печатать заново не нужно)
+                f = request.form
+                cid = r["cid"] if act == "setup" and r else f.get("cid", type=int)
+                sid = f.get("sid", type=int) or 0
+                if act == "setup" and not (r and r["phase"] == "draft" and r["id"] == f.get("rid", type=int)):
+                    errors = ["Ритуал уже начат или убран: обновите страницу."]
+                elif act == "prepare" and r:
+                    errors = ["На сайте уже подготовлен другой ритуал: сначала уберите его. Одновременно идёт один ритуал."]
+                else:
+                    players, people, errors = setup_plan(r if act == "setup" else None, f)
+                    if not db().execute("SELECT 1 FROM campaigns WHERE id=? AND sandbox_user IS NULL", (cid,)).fetchone():
+                        errors.insert(0, "Выберите доступную кампанию.")
                 if errors:
                     db().rollback()
+                    if back:            # из «Подготовки сессии»: введённое возвращается в форму вместе с причиной
+                        session["ritual_form"] = {"sid": sid, "names": f.getlist("names"), "player": f.getlist("player"),
+                                                  "genders": {k: v for k, v in f.items() if k.startswith("gender")}}
+                        for e in errors:
+                            flash(e, "error")
+                        return redirect(back)
+                    people = [(n, sex) for _, n, sex in people] if "people" in locals() else []
                     return render_template("ritual_admin.html", r=None, camps=a.tv_campaigns(),
                                            errors=errors, people=people, name_base=True, selected_cid=cid,
                                            drawn=drawn_signs(db()), intros=scene_tiles(INTROS), rooms=scene_tiles(ROOMS)), 400
-                rid = (
-                    db()
-                    .execute(
-                        "INSERT INTO ritual_run(cid,phase,rehearsal,sign,intro,room,scroll) VALUES (?,'draft',?,?,?,?,?)",
-                        (cid, int("rehearsal" in request.form), sign_id(request.form.get("sign")),
-                         scene_id(request.form.get("intro"), INTROS), scene_id(request.form.get("room"), ROOMS),
-                         scroll_carry(db())),      # свитки — как настроены в прошлый раз
-                    )
-                    .lastrowid
-                )
-                if "rehearsal" not in request.form and sign_id(request.form.get("sign")):
+                sign = sign_id(f.get("sign"))
+                if act == "prepare":
+                    rid = db().execute(
+                        "INSERT INTO ritual_run(cid,phase,sign,intro,room,scroll,sid) VALUES (?,'draft',?,?,?,?,?)",
+                        (cid, sign, scene_id(f.get("intro"), INTROS), scene_id(f.get("room"), ROOMS),
+                         scroll_carry(db()), sid),      # свитки — как настроены в прошлый раз
+                    ).lastrowid
+                else:
+                    rid = r["id"]
+                    db().execute("UPDATE ritual_run SET sign=?,intro=?,room=?,sid=? WHERE id=?",
+                                 (sign, scene_id(f.get("intro"), INTROS), scene_id(f.get("room"), ROOMS), sid or r["sid"], rid))
+                if f.get("setup_form"):     # подсказки и тихие планшеты — в форме «Подготовки сессии»
+                    db().execute("UPDATE ritual_run SET hints=?,quiet=? WHERE id=?", (f.get("hints", "")[:4000], int(bool(f.get("quiet"))), rid))
+                if sign or act == "setup":
                     # знак сбора — это знак кампании: он же встанет на сайте (turntables/campaign_sign.py)
-                    db().execute("UPDATE campaigns SET sign=? WHERE id=?", (sign_id(request.form.get("sign")), cid))
-                for name, sex in people:
-                    alias = new_alias()
-                    uid = (
-                        db()
-                        .execute(
-                            "INSERT INTO users(username,login,password_hash,created_at) VALUES (?,?,'',?)",
-                            (alias, alias, a.now()),
-                        )
-                        .lastrowid
-                    )
-                    db().execute("UPDATE users SET password_hash=? WHERE id=?", (new_invite(uid), uid))
-                    db().execute(
-                        "INSERT INTO ritual_seat(uid,rid,name,alias,gender) VALUES (?,?,?,?,?)",
-                        (uid, rid, name, alias, sex),
-                    )
+                    db().execute("UPDATE campaigns SET sign=? WHERE id=?", (sign, cid))
+                setup_apply(rid, players, people)
+                if back:
+                    db().commit()
+                    flash("Ритуал сбора подготовлен." if act == "prepare" else "Ритуал сбора сохранён.", "ok")
+                    return redirect(back)
             elif not r or request.form.get("rid", type=int) != r["id"]:
                 abort(409)
             elif act == "scroll":
@@ -847,25 +997,26 @@ def install(a):
             elif act == "start" and r["phase"] == "draft":
                 rows = seats(r)
                 names = [
-                    request.form.get("name" + str(s["uid"]), s["name"]).strip()
+                    request.form.get("name" + str(s["uid"]), s["name"]).strip() if novice(s) else own_name(s)
                     for s in rows
                 ]
                 if len(set(map(fold, names))) != len(names):
                     abort(400, "Имена должны различаться (заглавные и строчные буквы не различаются).")
                 for s, name in zip(rows, names):
-                    if not valid(name, s["uid"]):
+                    if novice(s) and not valid(name, s["uid"]):
                         abort(409, "Имя занято или недопустимо")
                     db().execute(
-                        "UPDATE ritual_seat SET name=?,gender=? WHERE uid=?",
-                        (name, picked_gender(request.form.get("gender" + str(s["uid"])), s, name), s["uid"]),
+                        "UPDATE ritual_seat SET name=?,gender=? WHERE id=?",
+                        (name, picked_gender(request.form.get("gender" + str(s["uid"])), s, name), s["id"]),
                     )
                     db().execute(
-                        "UPDATE ritual_seat SET hint=? WHERE uid=?",
-                        (request.form.get("hint" + str(s["uid"]), ""), s["uid"]),
+                        "UPDATE ritual_seat SET hint=? WHERE id=?",
+                        (request.form.get("hint" + str(s["uid"]), ""), s["id"]),
                     )
                 db().execute(
-                    "UPDATE ritual_run SET phase='gather',hold=?,quiet=?,hints=? WHERE id=?",
-                    ("hold" in request.form, "quiet" in request.form, request.form.get("hints", r["hints"] or "")[:4000], r["id"]),
+                    "UPDATE ritual_run SET phase='gather',hold=?,quiet=?,hints=?,start=? WHERE id=?",
+                    ("hold" in request.form, "quiet" in request.form, request.form.get("hints", r["hints"] or "")[:4000],
+                     own_start(r), r["id"]),
                 )
             elif act == "sign" and r["phase"] == "draft":
                 # знак меняют только до начала: от него зависят созвездие на свитках и на телевизоре
@@ -883,28 +1034,35 @@ def install(a):
             elif act == "hints":
                 db().execute("UPDATE ritual_run SET hints=? WHERE id=?", (request.form.get("hints", "")[:4000], r["id"]))
             elif act == "cancel":
-                # отмена — только явная: удаляются все аккаунты этого сбора, в кампанию никто не попадает
+                # отмена — только явная: удаляются аккаунты новичков этого сбора, в кампанию никто не попадает;
+                # игроки с аккаунтом просто больше не в сборе
                 for p in seats(r):
-                    purge(p["uid"])
+                    if novice(p):
+                        purge(p["uid"])
+                db().execute("DELETE FROM ritual_seat WHERE rid=?", (r["id"],))
                 db().execute("UPDATE ritual_run SET phase='done' WHERE id=?", (r["id"],))
             elif act == "rewind" and r["phase"] != "draft":
-                # вернуть сбор к началу: те же места, логины и пароли приглашений — свитки перепечатывать не нужно
+                restore(r)
+            elif act == "rehearse" and r["phase"] == "draft":
+                # генеральная репетиция на подготовленном ритуале: те же места, свитки, заставка, комната и знак;
+                # в конце ни кампания, ни сессия не меняются, места возвращаются к подготовленному виду (restore)
                 for p in seats(r):
-                    for sandbox in db().execute("SELECT id FROM campaigns WHERE sandbox_user=?", (p["uid"],)).fetchall():
-                        a.tutorial_delete(sandbox["id"])
-                    inv = db().execute("SELECT nonce FROM ritual_invite WHERE uid=?", (p["uid"],)).fetchone()
-                    db().execute(
-                        "UPDATE users SET username=?,login=?,password_hash=?,tutorial_on=0,tutorial_step=0 WHERE id=?",
-                        (p["alias"], p["alias"], invite_hash(inv["nonce"]) if inv else new_invite(p["uid"]), p["uid"]),
-                    )
-                    db().execute("UPDATE ritual_seat SET joined=0,seen=0,stage='wait',phrase=NULL WHERE uid=?", (p["uid"],))
-                db().execute("UPDATE ritual_run SET phase='draft',hold=0,finale=0,epoch=epoch+1 WHERE id=?", (r["id"],))
-            elif act == "finish" and r["phase"] in ("gather", "finale", "learn"):
-                # «Завершить сбор»: никого не ждём и никого из пришедших не теряем — отряд уходит в кампанию
+                    if not novice(p):
+                        db().execute("UPDATE ritual_seat SET name=? WHERE id=?", (own_name(p), p["id"]))
+                db().execute("UPDATE ritual_run SET phase='gather',rehearsal=1,start='' WHERE id=?", (r["id"],))
+            elif act == "start_without" and r["phase"] == "gather":
+                # «Начать без остальных»: не пришедшие загораются сами, финал идёт полностью, они считаются отсутствующими.
+                # Опоздавший может войти, пока ритуал идёт: новичок — по свитку, игрок — касанием своей звезды
+                for p in seats(r):
+                    if not p["joined"]:
+                        db().execute("UPDATE ritual_seat SET stage='absent' WHERE id=?", (p["id"],))
+                        arrive(run(), p)
+            elif act == "finish" and r["phase"] == "learn":
+                # «Завершить сбор» — только в комнате ожидания: никого не ждём и никого из пришедших не теряем
                 for p in seats(r):
                     if p["stage"] not in DONE:
-                        db().execute("UPDATE ritual_seat SET stage=? WHERE uid=?",
-                                     ("away" if p["joined"] else "absent", p["uid"]))
+                        db().execute("UPDATE ritual_seat SET stage=? WHERE id=?",
+                                     ("away" if p["joined"] else "absent", p["id"]))
                 db().execute("UPDATE ritual_run SET phase='leaving',hold=0,finale=? WHERE id=?", (time.time(), r["id"]))
             elif act == "admit" and r["phase"] == "gather":
                 s = next(
@@ -919,15 +1077,15 @@ def install(a):
                     arrive(r, s)
             elif act == "rename" and r["phase"] in ("draft","gather"):
                 uid = request.form.get("uid", type=int)
-                name = request.form.get("name", "").strip()
-                if not valid(name, uid) or clash(r, name, uid):
-                    abort(400, "Имя занято или недопустимо")
                 s = next((p for p in seats(r) if p["uid"] == uid), None)
                 if not s:
                     abort(404)
+                name = request.form.get("name", "").strip() if novice(s) else s["name"]     # у игрока имя его собственное
+                if novice(s) and (not valid(name, uid) or clash(r, name, uid)):
+                    abort(400, "Имя занято или недопустимо")
                 db().execute(
-                    "UPDATE ritual_seat SET name=?,hint=?,gender=? WHERE uid=?",
-                    (name, request.form.get("hint", ""), picked_gender(request.form.get("gender"), s, name), uid),
+                    "UPDATE ritual_seat SET name=?,hint=?,gender=? WHERE id=?",
+                    (name, request.form.get("hint", ""), picked_gender(request.form.get("gender"), s, name), s["id"]),
                 )
             elif act == "gender":
                 # пол меняют и посреди обучения, когда имя уже не правится: «готов» на телевизоре станет «готова»
@@ -946,6 +1104,8 @@ def install(a):
                 )
                 if not s:
                     abort(404)
+                if not novice(s):
+                    abort(400, "У игрока свой аккаунт: его пароль сбор не меняет.")
                 db().execute("UPDATE users SET password_hash=? WHERE id=?", (new_invite(s["uid"]), s["uid"]))
             elif act == "absent" and r["phase"] == "gather":
                 s = next(
@@ -958,7 +1118,7 @@ def install(a):
                 )
                 if s and not s["joined"]:
                     db().execute(
-                        "UPDATE ritual_seat SET stage='absent' WHERE uid=?", (s["uid"],)
+                        "UPDATE ritual_seat SET stage='absent' WHERE id=?", (s["id"],)
                     )
                     arrive(r, s)
             elif act == "absent" and r["phase"] == "learn":
@@ -971,18 +1131,18 @@ def install(a):
             elif act == "skip" and r["phase"] == "learn":
                 uid = request.form.get("uid", type=int)
                 db().execute(
-                    "UPDATE ritual_seat SET stage='password' WHERE uid=? AND rid=? AND stage!='ready'",
+                    "UPDATE ritual_seat SET stage='password' WHERE uid=? AND rid=? AND stage!='ready' AND alias!=''",
                     (uid, r["id"]),
                 )
                 for p in seats(r):
-                    if p["uid"] == uid and p["stage"] != "ready":
+                    if p["uid"] == uid and p["stage"] != "ready" and novice(p):
                         claim(p)
                         # обучение за игрока закончено по-настоящему: карточка туториала выключена, учебная кампания убрана
                         for sandbox in db().execute("SELECT id FROM campaigns WHERE sandbox_user=?", (uid,)).fetchall():
                             a.tutorial_delete(sandbox["id"])
                         db().execute("UPDATE users SET tutorial_on=0,tutorial_step=0,tutorial_seen=1 WHERE id=?", (uid,))
             db().commit()
-            return redirect(url_for("ritual_admin"))
+            return redirect(back or url_for("ritual_admin"))
         r = run()
         # после завершённого сбора: кто ушёл в кампанию со стартовым паролем (отпущенные Мастером) — пока не сменят его
         left = []
@@ -1031,6 +1191,8 @@ def install(a):
         cards = []
         rows = seats(r)
         for i, s in enumerate(rows):
+            if not novice(s):
+                continue        # игрок с аккаунтом входит своим логином: свиток ему не нужен (номер места — общий)
             link = f"{base}/login?u={s['alias']}"
             cards.append({"n": i + 1, "uid": s["uid"], "alias": s["alias"], "name": s["name"], "link": link, "qr": qr.svg(link),
                           "password": invite_password(nonces[s["uid"]]) if s["uid"] in nonces else ""})
@@ -1045,18 +1207,26 @@ def install(a):
         r, s = run(), seat()
         if not r or not s or r["phase"] == "draft":
             return redirect("/")
-        if s["stage"] == "absent" and r["phase"] != "leaving":
-            db().execute("UPDATE ritual_seat SET stage='wait' WHERE uid=?", (s["uid"],))
+        if s["stage"] == "absent" and r["phase"] != "leaving" and novice(s):
+            # опоздавший новичок вошёл по свитку (игрок с аккаунтом приходит, коснувшись своей звезды)
+            db().execute("UPDATE ritual_seat SET stage='wait' WHERE id=?", (s["id"],))
             s = seat()
         if s["stage"] == "away" and r["phase"] == "learn":      # отпущенный вернулся, пока остальные ещё учатся
-            db().execute("UPDATE ritual_seat SET stage=? WHERE uid=?",
-                         ("learning" if a.current_user()["tutorial_on"] else "wait", s["uid"]))
+            db().execute("UPDATE ritual_seat SET stage=? WHERE id=?",
+                         ("learning" if a.current_user()["tutorial_on"] else "wait", s["id"]))
             s = seat()
-        if not s["joined"] and r["phase"] == "gather":
+        if not s["joined"] and r["phase"] == "gather" and novice(s):
             arrive(r, s)
         if request.method == "POST":
             act = request.form["action"]
-            if act == "rename" and (
+            if act == "touch" and not novice(s):
+                # игрок с аккаунтом коснулся своей звезды: место загорается; опоздавший — тоже, пока сбор идёт
+                if not s["joined"] and r["phase"] == "gather":
+                    arrive(r, s)
+                elif s["stage"] == "absent" and r["phase"] in ("gather", "finale", "learn"):
+                    db().execute("UPDATE ritual_seat SET stage=? WHERE id=?", ("ready" if r["phase"] == "learn" else "wait", s["id"]))
+                    advance(r)
+            elif act == "rename" and novice(s) and (
                 r["phase"] == "gather"
                 or (r["phase"] == "finale" and time.time() < r["finale"])
             ):
@@ -1064,17 +1234,17 @@ def install(a):
                 if not valid(name, s["uid"]) or clash(r, name, s["uid"]):
                     abort(400, "Имя занято или недопустимо")
                 db().execute(
-                    "UPDATE ritual_seat SET name=?,gender=? WHERE uid=?", (name, picked_gender(None, s, name), s["uid"])
+                    "UPDATE ritual_seat SET name=?,gender=? WHERE id=?", (name, picked_gender(None, s, name), s["id"])
                 )
-            elif act == "learn" and r["phase"] == "learn" and s["stage"] == "wait":
+            elif act == "learn" and r["phase"] == "learn" and s["stage"] == "wait" and novice(s):
                 # «Как к вам обращаться?» — игрок оставляет задуманное имя или правит его; логин пока со свитка
                 name = request.form.get("name", s["name"]).strip()
                 if not valid(name, s["uid"]) or clash(r, name, s["uid"]):
                     db().rollback()
                     return f"Это имя занято или не подходит. Нужно {accounts.RULE}.", 400
                 db().execute(
-                    "UPDATE ritual_seat SET name=?,gender=?,stage='learning' WHERE uid=?",
-                    (name, picked_gender(None, s, name), s["uid"]),
+                    "UPDATE ritual_seat SET name=?,gender=?,stage='learning' WHERE id=?",
+                    (name, picked_gender(None, s, name), s["id"]),
                 )
                 db().execute("UPDATE users SET username=? WHERE id=?", (name, s["uid"]))
                 return a.tutorial_start()
@@ -1096,9 +1266,12 @@ def install(a):
                     "UPDATE users SET login=?,password_hash=? WHERE id=?",
                     (login, generate_password_hash(pw), s["uid"]),
                 )
-                db().execute(
-                    "UPDATE ritual_seat SET stage='ready' WHERE uid=?", (s["uid"],)
-                )
+                if fresh(r["cid"]):
+                    db().execute("UPDATE ritual_seat SET stage='ready' WHERE id=?", (s["id"],))
+                else:
+                    # идущая кампания: новичок сразу создаёт героя, а комната ждёт, пока герой уйдёт Мастеру
+                    db().execute("UPDATE ritual_seat SET stage='hero' WHERE id=?", (s["id"],))
+                    db().execute("INSERT OR IGNORE INTO campaign_members(campaign_id,user_id) VALUES (?,?)", (r["cid"], s["uid"]))
                 advance(r)
             db().commit()
             return redirect(url_for("ritual_player"))
@@ -1106,25 +1279,39 @@ def install(a):
         s = seat()
         if not s or s["stage"] == "learning":
             return redirect("/")
+        if s["stage"] == "hero":
+            return redirect(url_for("character_edit"))      # новый герой — в кампании сбора, где новичок уже участник
         return render_template(
             "ritual_player.html",
             s=s,
             r=run(),
             quiet=quiet(r),
             hints=hints_for(r, s),
-            phrase=phrase_for(r["intro"], s["phrase"]),
+            phrase=phrase_for(r["intro"], s["phrase"]) if s["phrase"] is not None else "",
             ready_text=READY_TEXT.get(r["room"] or "banners", READY_TEXT["banners"]),
+            novice=novice(s),
+            # игрок с аккаунтом ещё не коснулся своей звезды (или опоздал): небо сбора и его звезда
+            touch=not novice(s) and (not s["joined"] and r["phase"] == "gather" or s["stage"] == "absent" and r["phase"] != "leaving"),
+            star=[p["uid"] for p in seats(r)].index(s["uid"]),
+            count=len(seats(r)),
+            sign_def=drawn_signs(db(), r["sign"]),
             camp=db()
             .execute("SELECT name FROM campaigns WHERE id=?", (r["cid"],))
             .fetchone()[0],
         )
+
+    def done_state():
+        """Сбор окончен: куда идти этому участнику после него (ritual_run.go)."""
+        last = db().execute("SELECT r.go FROM ritual_run r JOIN ritual_seat s ON s.rid=r.id WHERE s.uid=? AND r.phase='done'"
+                            " ORDER BY r.id DESC LIMIT 1", (session.get("uid"),)).fetchone()
+        return {"phase": "done", "go": (last["go"] if last else "") or "/"}
 
     @app.get("/ritual/state")
     @a.login_required
     def ritual_state():
         r = run()
         if not r:
-            return {"phase": "done"}
+            return done_state()
         s = seat()
         if not (a.is_admin() or a.is_spectator() or s):
             abort(403)
@@ -1132,16 +1319,16 @@ def install(a):
             locked()
             r = run()
             if not r:
-                return {"phase": "done"}
+                return done_state()
             if s:
                 db().execute(
-                    "UPDATE ritual_seat SET seen=? WHERE uid=?", (time.time(), s["uid"])
+                    "UPDATE ritual_seat SET seen=? WHERE id=?", (time.time(), s["id"])
                 )
             advance(r)
             db().commit()
             r = run()
             if not r:
-                return {"phase": "done"}
+                return done_state()
         rows = seats(r)
         doing = {p["uid"]: activity(a.TUTORIAL_PLAYER, learn.position(p), p["stage"]) for p in rows}
         return dict(
@@ -1172,6 +1359,9 @@ def install(a):
                     mood=doing[p["uid"]][2],
                     progress=round(doing[p["uid"]][3], 3),
                     online=time.time() - p["seen"] < 20,
+                    novice=novice(p),
+                    # Мастеру — герой новичка, отправленный на согласование: «Одобрить» прямо на пульте
+                    hero=(h["id"] if a.is_admin() and p["stage"] == "ready" and (h := hero_of(r, p["uid"], ("pending",))) else None),
                 )
                 for p in rows
             ],
@@ -1182,13 +1372,89 @@ def install(a):
         (r := run()) and r["phase"] != "draft"
     )
     app.jinja_env.globals["ritual_member"] = seat
+    app.jinja_env.globals["ritual_novice"] = novice
+
+    def novice_seat():
+        """Место новичка в идущем сборе (его обучение — часть сбора) или None. Игрок с аккаунтом учится как обычно."""
+        s = seat() if session.get("uid") else None
+        return s if s and novice(s) else None
+
+    def sandboxed():
+        """Новичок посреди сбора видит на сайте только свою учебную кампанию (а создавая героя — настоящую).
+        Игрок с аккаунтом — как обычно."""
+        s = novice_seat()
+        return bool(s and s["stage"] != "hero")
+
+    a.ritual_sandboxed, a.ritual_novice_seat = sandboxed, novice_seat
+
+    def prepared(cid):
+        """Подготовленный (ещё не начатый) ритуал кампании или None — для отметки в окне «Начать сессию»."""
+        r = run()
+        return r if r and r["cid"] == cid and r["phase"] == "draft" else None
+
+    def setup_view(cid, sid):
+        """Блок «Ритуал сбора» в «Подготовке сессии»: что подготовлено для этой сессии и из кого выбирать."""
+        r, c = run(), db().execute("SELECT * FROM campaigns WHERE id=?", (cid,)).fetchone()
+        mine = r if r and r["cid"] == cid and r["sid"] in (sid, 0) else None
+        rows = seats(mine) if mine else []
+        new = fresh(cid)
+        # новая кампания — любые игроки сайта; идущая — её игроки. Новички этого сбора (у них свиток) — отдельно
+        novices = {p["uid"] for p in rows if novice(p)}
+        people = db().execute(
+            "SELECT u.id, u.username FROM users u WHERE u.is_admin=0 AND COALESCE(u.role,'')!='spectator'"
+            + ("" if new else " AND u.id IN (SELECT user_id FROM campaign_members WHERE campaign_id=?)")
+            + " AND u.id NOT IN (SELECT uid FROM ritual_invite) ORDER BY u.username COLLATE NOCASE",
+            () if new else (cid,)).fetchall()
+        people = [p for p in people if p["id"] not in novices]
+        if mine:
+            checked = {p["uid"] for p in rows if not novice(p)}
+        else:
+            checked = set() if new else {p["id"] for p in people}
+        nov = [{"uid": p["uid"], "name": p["name"], "gender": seat_gender(p), "alias": p["alias"]} for p in rows if novice(p)]
+        again = session.pop("ritual_form", None)
+        if again and again.get("sid") == sid:      # форма вернулась с ошибкой — введённое остаётся на месте
+            names = [n for n in "\n".join(again.get("names") or []).split("\n")]
+            nov = [{"uid": None, "name": n.strip(), "gender": again.get("genders", {}).get(f"gender{i}", "m"), "alias": ""}
+                   for i, n in enumerate(names) if n.strip()]
+            checked = {int(x) for x in again.get("player") or [] if str(x).isdigit()}
+        return {
+            "run": mine, "busy": r if r and not mine else None, "fresh": new, "people": people, "checked": checked,
+            "novices": nov, "sign": (mine["sign"] if mine else (c["sign"] if c is not None and "sign" in c.keys() else "")) or "",
+            "intro": mine["intro"] if mine else "", "room": mine["room"] if mine else "",
+            "hints": mine["hints"] if mine else "", "quiet": bool(mine["quiet"]) if mine else a.tv_common_sound_only(),
+            "intros": scene_tiles(INTROS), "rooms": scene_tiles(ROOMS), "drawn": drawn_signs(db()), "seats": SEATS,
+            "busy_title": db().execute("SELECT name FROM campaigns WHERE id=?", (r["cid"],)).fetchone()[0] if r and not mine else "",
+        }
+
+    def own_start(r):
+        """Сбор для сессии начат с пульта, а не из «Начать сессию»: сессия всё равно начнётся, когда отряд собран, —
+        с её номером и подготовленным вступлением. Сбор без сессии и репетиция сессию не начинают."""
+        ses = db().execute("SELECT number FROM sessions WHERE id=? AND campaign_id=? AND status='planned'",
+                           (r["sid"], r["cid"])).fetchone() if r["sid"] and not r["rehearsal"] else None
+        return json.dumps({"number": str(ses["number"])}) if ses else ""
+
+    def launch(cid, form):
+        """«Начать сессию» с отметкой «Начать с ритуала сбора»: подготовленный сбор начинается, окно запоминается —
+        сессия начнётся, когда отряд собран (finish). Мастеру — пульт сбора."""
+        r = prepared(cid)
+        keep = {k: form.get(k) for k in START_FIELDS if k in form}
+        for s in seats(r):
+            if not novice(s):
+                db().execute("UPDATE ritual_seat SET name=? WHERE id=?", (own_name(s), s["id"]))
+        db().execute("UPDATE ritual_run SET phase='gather',start=? WHERE id=?",
+                     (json.dumps(keep, ensure_ascii=False), r["id"]))
+        db().commit()
+        return redirect(url_for("ritual_admin"))
+
+    a.ritual_setup, a.ritual_prepared, a.ritual_launch = setup_view, prepared, launch
+    app.jinja_env.globals["ritual_prepared"] = prepared
     app.jinja_env.globals["ritual_scene_files"] = scene_files
 
     def login_arrival():
         s = seat()
         if s:
             session["ritual_epoch"] = run()["epoch"]
-        if s and not s["joined"]:
+        if s and not s["joined"] and novice(s):        # новичок вошёл по свитку — его место загорается само
             locked()
             r, s = run(), seat()
             if r and r["phase"] == "gather" and s and not s["joined"]:

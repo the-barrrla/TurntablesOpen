@@ -40,22 +40,27 @@
           <span class="muted small">{{ when(qn.created_at) }}</span>
         </div>
         <ul class="rq-items">
-          {% for p in qn.pts %}<li>{{ icon('u-warning') }}<span>{{ p.text }}{% if gr.hero and p.sec %} <a class="small" href="{{ url_for('character_edit', cid=gr.hero.id) }}#sec-{{ p.sec }}">к разделу листа →</a>{% endif %}</span></li>{% endfor %}
+          {% for p in qn.pts %}<li>{{ icon('u-warning') }}<span>{{ p.text }}{% if qn.kind == 'ref' and '/' in p.sec %} <a class="small" href="{{ url_for('ref_section', sec=p.sec.split('/', 1)[0], rid=p.sec.split('/', 1)[1]) }}">к карточке →</a>{% elif gr.hero and p.sec %} <a class="small" href="{{ url_for('character_edit', cid=gr.hero.id) }}#sec-{{ p.sec }}">к разделу листа →</a>{% endif %}</span></li>{% endfor %}
         </ul>
         {% if qn.changes %}
         <details class="rq-diff"{% if qn.changes|length <= 4 %} open{% endif %}><summary>Было → стало</summary>
           <ul>{% for c in qn.changes %}<li>{{ c }}</li>{% endfor %}</ul></details>
         {% endif %}
+        {% if qn.kind == 'ref' %}<p class="muted small">Игрок сообщил об ошибке в справочнике.</p>{% endif %}
         {% if qn.kind == 'action' %}<p class="muted small">Действие уже записано в лог. Если не разрешаете, отмените его там (↶), и игрок получит ваш комментарий.</p>{% endif %}
         <form method="post" action="{{ url_for('ruling_decide', rid=qn.id) }}" class="rq-form">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <input name="comment" maxlength="400" placeholder="Комментарий игроку (необязательно)" aria-label="Комментарий игроку">
           <div class="rq-btns">
+            {% if qn.kind == 'ref' %}<button class="btn" name="action" value="accept">✓ Спасибо, поправлю</button>
+            <button class="btn btn-ghost" name="action" value="return">Это не ошибка</button>
+            {% else %}
             <button class="btn" name="action" value="accept" data-tip="Навсегда|больше не всплывёт, даже если после повышения лишнего останется столько же">✓ {{ 'Принять и применить' if qn.held else 'Принять' }}{{ ' навсегда' if qn.allows }}</button>
             {% if qn.allows %}<button class="btn btn-ghost" name="action" value="accept_once" data-tip="Разово|только ровно этот пункт; если он изменится (новое число, новое имя), игрок спросит снова">Разово</button>{% endif %}
             {% if qn.held %}<button class="btn btn-danger" name="action" value="reject">Отклонить</button>
             {% else %}<button class="btn btn-ghost" name="action" value="return">{{ 'Не разрешаю' if qn.kind == 'action' else 'Вернуть на исправление' }}</button>
             {% if qn.can_rollback %}<button class="btn btn-danger btn-ghost" name="action" value="reject">Отклонить и откатить</button>{% endif %}{% endif %}
+            {% endif %}
           </div>
         </form>
       </article>

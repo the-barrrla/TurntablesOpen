@@ -20,6 +20,7 @@ import uuid
 
 from flask import abort, g, redirect, render_template, request, url_for
 
+from . import marks as M
 from . import vtt_fog
 from . import vtt_geom as G
 from . import vtt_aoe
@@ -315,6 +316,17 @@ def name_grid_hint(filename, w, h):
     return w / cols
 
 
+def picture_grid(path):
+    """Сетка, нарисованная на картинке (turntables/vtt_autogrid.py): {"px", "py", "ox", "oy"} или None.
+    Это подсказка при загрузке поля: без numpy и OpenCV или при сбое поле просто создаётся без неё."""
+    try:
+        from . import vtt_autogrid as AG
+        g = AG.detect(path)
+    except Exception:            # ImportError, битая картинка, нехватка памяти — загрузка поля важнее
+        return None
+    return {k: g[k] for k in ("px", "py", "ox", "oy")} if g else None
+
+
 # ================================================================ подключение к приложению
 def install(a):
     app, get_db, now = a.app, a.get_db, a.now
@@ -384,12 +396,14 @@ def install(a):
             st, ctx, calc = a.load_char_state(ch["id"]), a.char_ctx(ch), ch["calc"]
             hp = tracker.current_hp(st, ctx)
             info[f"pc:{ch['id']}"] = {
-                "name": ch["name"], "img": portrait(ch["portrait"]), "owner": ch["owner_id"], "status": ch["status"],
+                "name": ch["name"], "img": a.token_url("pc", ch["id"], ch["portrait"]), "owner": ch["owner_id"], "status": ch["status"],
+                "tok": a.token_info("pc", ch["id"], ch["portrait"], ch.get("portrait_crop") or "") if ch["portrait"] else None,
                 "size": size_key((calc.get("race") or {}).get("size")) or "medium",
                 "speed": {"walk": calc.get("speed") or 30}, "senses": {"darkvision": calc["darkvision"]} if calc.get("darkvision") else {},
                 "live": {"hp": hp, "max": ctx.hp_max, "temp": st["temp"], "conds": conds_of(a.condition_view(st)), "exh": st["exhaustion"],
                          "conc": (st["conc"] or {}).get("spell", ""), "down": hp == 0, "death": st["death"] if hp == 0 else None,
-                         "dead": ch["status"] == "dead", "dodge": dodging(st, cid)}}
+                         "dead": ch["status"] == "dead", "dodge": dodging(st, cid),
+                         "spd": M.speed_mods(st.get("marks"))}}          # нет ноги — вдвое, хромота −5 (таблицы случайностей)
         for r in db.execute("SELECT * FROM npcs WHERE campaign_id = ?", (cid,)):
             n, st, ctx = a.npc_info(r), a.load_npc_state(r["id"]), a.npc_ctx(r)
             live = {"conds": conds_of(a.condition_view(st)), "exh": st["exhaustion"], "dodge": dodging(st, cid)}
@@ -397,7 +411,8 @@ def install(a):
                 live.update(hp=tracker.current_hp(st, ctx), max=ctx.hp_max, temp=st["temp"])
             if gm and st["conc"]:
                 live["conc"] = st["conc"].get("spell", "")
-            info[f"npc:{r['id']}"] = {"name": n["name"] or "???", "img": portrait(n["portrait"]), "live": live}
+            info[f"npc:{r['id']}"] = {"name": n["name"] or "???", "img": a.token_url("npc", r["id"], r["portrait"]), "live": live,
+                                      "tok": a.token_info("npc", r["id"], r["portrait"], r["portrait_crop"]) if gm and r["portrait"] else None}
         combat = None
         cs = a.combat_state(cid)
         if cs:
@@ -489,6 +504,8 @@ def install(a):
                 break
             j = (j - 1) % len(entries)
         return dict(cs, entries=vis, turn=vis.index(cur) if cur else 0, current=cur,
+                    group=[it for it in cs.get("group") or [] if it["id"] not in hid],        # общий ход врагов: спрятанных не выдавать
+                    acting=[it for it in cs.get("acting") or [] if it["id"] not in hid],
                     waiting_ini=[it for it in cs["waiting_ini"] if it["id"] not in hid],
                     prompts=[p for p in cs["prompts"] if p.get("cb") not in hid])
 
@@ -518,7 +535,8 @@ def install(a):
         K.tiles_view(m, camp, role, d)            # под туманом игроку и ТВ — плитки вместо картинки целиком (turntables/vtt_tiles.py)
         if role == "gm":
             d.update(published=bool(m["published"]), folder=m["folder"], prepared=bool(m["prepared"]),
-                     aligned=bool(st.get("grid_aligned")), grid_show={k: bool(show.get(k, True)) for k in ("gm", "pl", "tv")})
+                     aligned=bool(st.get("grid_aligned")), grid_auto=bool(st.get("grid_auto")),
+                     grid_show={k: bool(show.get(k, True)) for k in ("gm", "pl", "tv")})
         return d
 
     def token_name(t):
@@ -545,6 +563,8 @@ def install(a):
             d.update(kind=kind, key=actor, name=i["name"], img=i["img"], live=i["live"])
             if kind == "pc":
                 d.update(mine=i["owner"] == uid and role == "pl", char=int(ref))
+            if i.get("tok") and (role == "gm" or d.get("mine")):      # «Кадр фишки»: герой — владельцу и Мастеру, НПС — Мастеру
+                d["tok"] = i["tok"]
             elif kind == "en":
                 d["letter"] = t["name"] or i["name"]
         elif kind == "pc":                      # чужой тайный герой (загадка): безымянная фишка без портрета и хитов
@@ -560,6 +580,8 @@ def install(a):
                     pct, word = a.dnd_data.hp_state(t["hp"], t["hp_max"])
                     live.update(pct=pct, word=word)
             d.update(kind="mon", key=f"t:{t['id']}", name=token_name(t), img="", live=live, letter=t["name"])
+        if t["monster"] and not d.get("img") and kind != "pc":      # фото существа «Фишка на поле» (turntables/media.py)
+            d["img"] = a.media_field_img(t["monster"], t["id"])
         if role == "gm":
             d.update(hidden=bool(t["hidden"]), locked=bool(t["locked"]), tv_hide=bool(t["tv_hide"]), actor=actor,
                      monster=t["monster"], note=data.get("note", ""), wait=bool(data.get("num_wait")),
@@ -788,20 +810,27 @@ def install(a):
 
     app.jinja_env.globals["field_for_user"] = field_for_user
 
-    def save_field(cid, title, data, ext, filename="", aligned=False, grid_px=None, fog="manual"):
-        """Сохраняет картинку поля с экранными копиями и создаёт строку поля. Возвращает номер поля."""
+    def save_field(cid, title, data, ext, filename="", aligned=False, grid_px=None, fog="manual", find_grid=False):
+        """Сохраняет картинку поля с экранными копиями и создаёт строку поля. Возвращает номер поля.
+        find_grid — поискать нарисованную на картинке сетку, если её размер не задан и не следует из названия файла."""
         name = f"{uuid.uuid4().hex}.{'jpg' if ext == 'jpeg' else ext}"
         with open(os.path.join(a.MAP_DIR, name), "wb") as out:
             out.write(data)
         files, w, h = make_copies(a.MAP_DIR, name)
         px = grid_px or name_grid_hint(filename, w, h)
+        py, ox, oy = None, 0.0, 0.0
         st = {"v": 1, "grid_aligned": bool(aligned or px), "fog": fog}
+        if not px and find_grid:
+            found = picture_grid(os.path.join(a.MAP_DIR, name))
+            if found:                       # сетка найдена сама: ставим её, но просим Мастера проверить («Сетка найдена по картинке»)
+                px, py, ox, oy = found["px"], found["py"], found["ox"], found["oy"]
+                st.update(grid_aligned=True, grid_auto=True)
         if not px:
             px = max(20.0, round(max(w, h) / 30))
         db = get_db()
-        mid = db.execute("INSERT INTO campaign_maps (campaign_id, title, file, w, h, published, created_at, kind, grid_px, files, settings, updated_at)"
-                         " VALUES (?, ?, ?, ?, ?, 0, ?, 'field', ?, ?, ?, ?)",
-                         (cid, title, name, w, h, now(), px, json.dumps(files), json.dumps(st), now())).lastrowid
+        mid = db.execute("INSERT INTO campaign_maps (campaign_id, title, file, w, h, published, created_at, kind, grid_px, grid_px_y, grid_ox, grid_oy,"
+                         " files, settings, updated_at) VALUES (?, ?, ?, ?, ?, 0, ?, 'field', ?, ?, ?, ?, ?, ?, ?)",
+                         (cid, title, name, w, h, now(), px, py, ox, oy, json.dumps(files), json.dumps(st), now())).lastrowid
         return mid
 
     def drop_files(m):
@@ -866,7 +895,8 @@ def install(a):
             err = check_image(data)
             if err:
                 return bad(err)
-            mid = save_field(cid, title or os.path.splitext(os.path.basename(up.filename))[0][:80] or "Поле", data, ext, filename=up.filename)
+            mid = save_field(cid, title or os.path.splitext(os.path.basename(up.filename))[0][:80] or "Поле", data, ext, filename=up.filename,
+                             find_grid=True)
         if f.get("folder"):
             db.execute("UPDATE campaign_maps SET folder = ? WHERE id = ?", (" ".join(f.get("folder").split())[:60], mid))
         db.commit()
@@ -945,6 +975,7 @@ def install(a):
             ft = f.get("ft", type=int) if f.get("ft", type=int) in (5, 10) else m["grid_ft"]
             st = jload(m["settings"])
             st["grid_aligned"] = True
+            st.pop("grid_auto", None)        # сетку сохранили — найденную по картинке Мастер проверил
             show = dict(st.get("grid_show") or {})
             for k in ("gm", "pl", "tv"):
                 if f.get("show_" + k) in ("0", "1"):
@@ -952,6 +983,27 @@ def install(a):
             st["grid_show"] = show
             db.execute("UPDATE campaign_maps SET grid_type = ?, grid_px = ?, grid_px_y = ?, grid_ox = ?, grid_oy = ?, grid_ft = ?, settings = ? WHERE id = ?",
                        (typ, px, py, ox, oy, ft, json.dumps(st, ensure_ascii=False), mid))
+        elif act == "grid_ok":           # «Верно»: сетку, найденную по картинке при загрузке, Мастер проверил
+            st = jload(m["settings"])
+            st.pop("grid_auto", None)
+            db.execute("UPDATE campaign_maps SET settings = ? WHERE id = ?", (json.dumps(st, ensure_ascii=False), mid))
+        elif act == "grid_find":         # «Найти на картинке» в мастере выравнивания: только находка, сохраняет сам мастер
+            path = os.path.join(a.MAP_DIR, m["file"] or "")
+            if not m["file"] or not os.path.isfile(path):
+                return fail("Картинки поля нет на диске.", 409, "nofile")
+            try:
+                from . import vtt_autogrid as AG
+                AG._np()
+            except ImportError:
+                return fail("Для поиска сетки нужны библиотеки numpy и OpenCV: поставьте зависимости сайта из requirements.txt.", 409, "nolib")
+            try:
+                found = AG.detect(path)
+            except Exception:            # битая картинка, нехватка памяти
+                return fail("Не получилось прочитать картинку поля.", 409, "badimage")
+            if not found:
+                return fail("На картинке не видно нарисованной сетки. Выровняйте её по шагам: угол клетки, потом угол через три клетки.",
+                            409, "nogrid")
+            return {"ok": True, "grid": {k: found[k] for k in ("px", "py", "ox", "oy")}}
         elif act == "duplicate":
             new = copy_field(m, m["title"] + " (копия)", with_tokens=f.get("tokens") == "1")
             db.commit()

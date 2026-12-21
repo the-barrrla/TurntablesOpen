@@ -11,7 +11,6 @@
 .dice-dlg::backdrop { background: var(--dim); }
 .dice-dlg .dice-card { width: min(480px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); margin: 0; }
 .dice-card h2 { overflow-wrap: anywhere; }
-.dice-card .rq-form { display: block; }        /* rulings.css делает .rq-form строкой — здесь поля идут столбиком */
 .dice-card .dice-f { white-space: nowrap; }
 .dice-card .dice-l { color: var(--muted); }
 .dice-card .dice-crit { display: flex; align-items: center; justify-content: center; gap: .5em; margin: 0 0 .8em; text-align: left; }

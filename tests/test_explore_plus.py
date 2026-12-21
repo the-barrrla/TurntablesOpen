@@ -47,12 +47,38 @@ ok(all(f"<b>{n}</b> ({pp[k]})" in party for k, n in ((torin, "Торин"), (ela
 ok("Скрытое в сцене" not in pl.get(f"/campaign/{cid}/party").get_data(as_text=True), "игроки скрытого не видят")
 gm.post(f"/campaign/{cid}/secret", data={"csrf_token": gm.t, "action": "add", "kind": "cache", "title": "Тайник", "dc": "1", "fast": "1", "text": "Под половицей — мешочек."})
 cache = q("SELECT id FROM scene_secrets ORDER BY id DESC")[0]["id"]
-gm.post(f"/campaign/{cid}/secret", data={"csrf_token": gm.t, "action": "tell", "id": str(cache)})
 to = {r["user_id"] for r in q("SELECT t.user_id FROM gm_message_to t JOIN gm_messages m ON m.id = t.message_id WHERE m.batch = ?", (f"secret-{cache}",))}
 owners = {r["owner_id"] for r in q("SELECT owner_id FROM characters WHERE id IN (?, ?)", (torin, elara))}
-ok(to == owners and json.loads(q("SELECT data FROM scene_secrets WHERE id=?", (cache,))[0]["data"])["told"], "«Сообщить заметившим» — тайное послание им")
+ok(to == owners and json.loads(q("SELECT data FROM scene_secrets WHERE id=?", (cache,))[0]["data"])["told"], "текст сразу ушёл заметившим тайным посланием — без кнопки")
 msg = pl.get("/live").get_json()["message"]
 ok(msg and "Под половицей" in json.dumps(msg, ensure_ascii=False), "у игрока — окно тайного послания")
+n_msg = len(q("SELECT id FROM gm_messages"))
+r = gm.post(f"/campaign/{cid}/secret", data={"csrf_token": gm.t, "action": "tell", "id": str(cache)}, follow_redirects=True)
+ok("Новых заметивших нет" in r.get_data(as_text=True) and len(q("SELECT id FROM gm_messages")) == n_msg, "повторно тем же не шлём")
+ok('value="tell"' not in gm.get(f"/campaign/{cid}/party").get_data(as_text=True).split(f'name="id" value="{cache}"')[1].split("</form>")[0],
+   "кнопки «Сообщить заметившим» нет, когда все заметившие уже знают")
+# тайное не утекает: незаметившим игрокам и на ТВ текста нет
+from vtt_util import tv_client, text_of  # noqa: E402
+tv = tv_client(gm, "tvsecret")
+hi_k = max(pp, key=pp.get)
+lo_k = min(pp, key=pp.get)
+gm.post(f"/campaign/{cid}/secret", data={"csrf_token": gm.t, "action": "add", "kind": "door", "title": "Дверь за гобеленом", "dc": str(pp[hi_k]),
+                                          "text": "Сквозняк из-за гобелена."})
+door = q("SELECT id FROM scene_secrets ORDER BY id DESC")[0]["id"]
+to = {r["user_id"] for r in q("SELECT t.user_id FROM gm_message_to t JOIN gm_messages m ON m.id = t.message_id WHERE m.batch = ?", (f"secret-{door}",))}
+hi_owner = q("SELECT owner_id FROM characters WHERE id=?", (hi_k,))[0]["owner_id"]
+ok(hi_owner in to, "заметивший герой получил текст двери")
+cl = {torin: pl, elara: pl2}
+if pp[hi_k] != pp[lo_k]:
+    ok(q("SELECT owner_id FROM characters WHERE id=?", (lo_k,))[0]["owner_id"] not in to
+       and "Сквозняк" not in text_of(cl[lo_k].get("/live")), "не заметивший текста не получил")
+ok("Сквозняк" not in text_of(tv.get("/live")) and "Сквозняк" not in tv.get("/tv").get_data(as_text=True), "на ТВ тайного текста нет")
+ok("Сквозняк" in gm.get(f"/campaign/{cid}/party").get_data(as_text=True), "у Мастера текст есть (проверка не пустая)")
+gm.post(f"/campaign/{cid}/secret", data={"csrf_token": gm.t, "action": "add", "kind": "other", "title": "Никто", "dc": "40", "text": "Невидимая метка."})
+nobody = q("SELECT id FROM scene_secrets ORDER BY id DESC")[0]["id"]
+ok(not q("SELECT id FROM gm_messages WHERE batch=?", (f"secret-{nobody}",)), "никто не заметил — посланий нет")
+gm.post(f"/campaign/{cid}/secret", data={"csrf_token": gm.t, "action": "close", "id": str(door)})
+gm.post(f"/campaign/{cid}/secret", data={"csrf_token": gm.t, "action": "close", "id": str(nobody)})
 gm.post(f"/campaign/{cid}/secret", data={"csrf_token": gm.t, "action": "trigger", "id": str(sid), "pc": [str(torin)], "amount": "11"})
 gs = q("SELECT * FROM group_saves ORDER BY id DESC")[0]
 gd = json.loads(gs["data"])
@@ -73,7 +99,7 @@ ok(q("SELECT status FROM scene_secrets WHERE id=?", (sid,))[0]["status"] == "clo
 r = gm.post(f"/campaign/{cid}/secret", data={"csrf_token": gm.t, "action": "add", "kind": "door", "dc": ""}, follow_redirects=True)
 ok("Укажите Сл обнаружения" in r.get_data(as_text=True), "без Сл — отказ")
 ok(pl.post(f"/campaign/{cid}/secret", data={"csrf_token": pl.t, "action": "add", "kind": "door", "dc": "10"}).status_code in (302, 403)
-   and q("SELECT COUNT(*) n FROM scene_secrets")[0]["n"] == 2, "игрок скрытое не добавляет")
+   and q("SELECT COUNT(*) n FROM scene_secrets")[0]["n"] == 4, "игрок скрытое не добавляет")
 
 # групповая проверка
 panel = gm.get(f"/campaign/{cid}/rolls?panel=1").get_data(as_text=True)
@@ -95,6 +121,10 @@ gm.post(f"/campaign/{cid}/rolls", data={"csrf_token": gm.t, "hero": [torin, elar
 rid = q("SELECT id FROM roll_requests ORDER BY id DESC")[0]["id"]
 meta = json.loads(q("SELECT meta FROM roll_requests WHERE id=?", (rid,))[0]["meta"])
 ok([v["name"] for v in meta["vs"]] == ["Гоблин 1", "Гоблин 2", "Часовой"] and meta["vs"][2]["pp"] == 30, "враги для сравнения записаны")
+gm.post(f"/campaign/{cid}/rolls", data={"csrf_token": gm.t, "hero": [torin], "check": "skill:sleight", "vs_names": "Гоблин ×2"})
+ok(json.loads(q("SELECT meta FROM roll_requests ORDER BY id DESC")[0]["meta"]).get("vs") is None, "без «Скрытности» враги для сравнения не записываются")
+rp = gm.get(f"/campaign/{cid}/rolls").get_data(as_text=True).split('class="roll-vs"', 1)[1].split("</details>", 1)[0]
+ok('name="vs_names"' in rp and "data-suggest-src" in rp and "data-suggest-multi" in rp and "<datalist" not in rp, "«Ещё враги» — поиск по бестиарию через запятую")
 pl.post(f"/roll/{rid}/{torin}", data={"csrf_token": pl.t, "die1": "2", "mode": ""})
 live = gm.get(f"/campaign/{cid}/rolls?part=live").get_data(as_text=True)
 ok("Замечены: Торин (замечен: " in live and "Часовой" in live.split("Замечены: Торин")[1][:120], "Торин замечен Часовым")
@@ -112,6 +142,43 @@ npc = x("INSERT INTO npcs (campaign_id, name, data, revealed, listed, in_scene, 
 view = gm.get(f"/npc/{npc}").get_data(as_text=True)
 ok("Отношение к героям" in view and "Всему отряду" in view and "Безразличен" in view, "в карточке НПС — отношение (из старого поля — безразличен)")
 ok("Отношение к героям" not in pl.get(f"/npc/{npc}").get_data(as_text=True), "игрок блок отношений не видит")
+
+# «Скрытность отряда против…» — НПС кампании: своё пассивное Восприятие или статблок бестиария
+panel = lambda: gm.get(f"/campaign/{cid}/rolls?panel=1").get_data(as_text=True)
+vs_html = lambda: panel().split("Скрытность отряда против", 1)[1].split("</details>", 1)[0]
+ok(f'value="npc:{npc}"' in vs_html() and "Трактирщик" in vs_html() and "пассивное Восприятие 10" in vs_html(), "НПС в сцене — в выборе, без числа — 10")
+scribe = x("INSERT INTO npcs (campaign_id, name, data, revealed, listed, in_scene, created_at, updated_at) VALUES (?, 'Писарь', '{}', '[]', 1, 0, ?, ?)",
+           (cid, A.now(), A.now()))
+ok(f'value="npc:{scribe}"' not in vs_html(), "НПС не в сцене и без числа — не в списке")
+gm.post(f"/npc/{scribe}/perception", data={"csrf_token": gm.t, "pp": "", "statblock": "Гоблин"})
+ok(f'value="npc:{scribe}"' in vs_html() and "статблок «Гоблин»" in vs_html() and "Писарь" in gm.get(f"/npc/{scribe}").get_data(as_text=True)
+   and 'value="Гоблин"' in gm.get(f"/npc/{scribe}").get_data(as_text=True), "статблок из бестиария — Восприятие оттуда, НПС в списке")
+h = gm.get(f"/npc/{scribe}").get_data(as_text=True)
+ok('name="mode" value="stat" checked' in h and "data-suggest-src" in h and "<datalist" not in h.split('id="perception"', 1)[1].split("</section>", 1)[0],
+   "карточка НПС: сначала «Из бестиария» — поиск по бестиарию в стиле сайта")
+gm.post(f"/npc/{scribe}/perception", data={"csrf_token": gm.t, "mode": "own", "pp": "17", "statblock": "Гоблин"})
+d = json.loads(q("SELECT data FROM npcs WHERE id=?", (scribe,))[0]["data"])
+ok(d.get("pp") == 17 and "statblock" not in d and 'name="mode" value="own" checked' in gm.get(f"/npc/{scribe}").get_data(as_text=True), "«Своё число» — скрытый статблок не берётся")
+gm.post(f"/npc/{scribe}/perception", data={"csrf_token": gm.t, "mode": "stat", "pp": "17", "statblock": "Гоблин"})
+d = json.loads(q("SELECT data FROM npcs WHERE id=?", (scribe,))[0]["data"])
+ok("pp" not in d and d.get("statblock"), "«Из бестиария» — скрытое число не берётся")
+gm.post(f"/npc/{npc}/perception", data={"csrf_token": gm.t, "pp": "30", "statblock": ""})
+ok(json.loads(q("SELECT data FROM npcs WHERE id=?", (npc,))[0]["data"])["pp"] == 30 and "пассивное Восприятие 30" in vs_html(), "своё число — 30")
+r = gm.post(f"/npc/{npc}/perception", data={"csrf_token": gm.t, "pp": "99"}, follow_redirects=True)
+ok("от 1 до 40" in r.get_data(as_text=True), "число вне 1–40 — отказ")
+r = gm.post(f"/npc/{npc}/perception", data={"csrf_token": gm.t, "statblock": "Нетакогозверя"}, follow_redirects=True)
+ok("нет «Нетакогозверя»" in r.get_data(as_text=True), "неизвестный статблок — отказ")
+gm.post(f"/npc/{npc}/perception", data={"csrf_token": gm.t, "pp": "30"})
+ok("Пассивное Восприятие" not in pl.get(f"/npc/{npc}").get_data(as_text=True).split("Сведения")[0], "игрок блок Восприятия не видит")
+ok(pl.post(f"/npc/{npc}/perception", data={"csrf_token": pl.t, "pp": "1"}).status_code in (302, 403)
+   and json.loads(q("SELECT data FROM npcs WHERE id=?", (npc,))[0]["data"])["pp"] == 30, "игрок Восприятие НПС не меняет")
+gm.post(f"/campaign/{cid}/rolls", data={"csrf_token": gm.t, "hero": [torin], "check": "skill:stealth", "vs": [f"npc:{npc}"]})
+rid = q("SELECT id FROM roll_requests ORDER BY id DESC")[0]["id"]
+meta = json.loads(q("SELECT meta FROM roll_requests WHERE id=?", (rid,))[0]["meta"])
+ok(meta["vs"] == [{"name": "Трактирщик", "pp": 30}], "НПС записан для сравнения")
+pl.post(f"/roll/{rid}/{torin}", data={"csrf_token": pl.t, "die1": "2", "mode": ""})
+live = gm.get(f"/campaign/{cid}/rolls?part=live").get_data(as_text=True)
+ok("Замечены: Торин (замечен: Трактирщик)" in live, "Торин замечен Трактирщиком")
 gm.post(f"/npc/{npc}/attitude", data={"csrf_token": gm.t, "who": "all", "to": "friendly", "why": "спасли его дочь"})
 gm.post(f"/npc/{npc}/attitude", data={"csrf_token": gm.t, "who": str(torin), "to": "hostile", "why": "Торин разбил бочку"})
 nd = json.loads(q("SELECT data FROM npcs WHERE id=?", (npc,))[0]["data"])

@@ -279,7 +279,7 @@ button.party-crest:focus-visible {outline:var(--focus-w) solid var(--focus);outl
 .party-page .mt-more:hover,.party-page .mt-more:focus-visible {border-color:var(--accent)}
 .party-page .party-level,.party-page .temp-hp,.party-page .mt-icons [data-tip] {cursor:help}
 /* Статус героя словами — маленьким бейджем внизу портрета; рамка плитки остаётся за хитами. */
-.party-badge {--tone:var(--muted);position:absolute;z-index:2;left:2.5rem;bottom:.2em;display:inline-flex;align-items:center;gap:.35em;max-width:calc(100% - 2.6rem);padding:.2em .55em .2em .45em;border-radius:var(--r-pill);
+.party-badge {--tone:var(--muted);position:absolute;z-index:2;left:2.5rem;bottom:.2em;display:inline-flex;align-items:center;gap:.35em;max-width:calc(100% - 2.6rem);padding:.2em .55em .2em .45em;border-radius:var(--r-chip);
   background:color-mix(in srgb,var(--tone) 24%,var(--bg2));box-shadow:0 0 0 1px color-mix(in srgb,var(--tone) 45%,transparent),0 2px 6px var(--shadow);
   color:color-mix(in srgb,var(--tone) 60%,var(--text));font:600 var(--fs-2xs)/1.15 var(--font-ui);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .party-badge::before {content:"";flex:none;width:.5em;height:.5em;border-radius:50%;background:var(--tone)}
@@ -313,7 +313,7 @@ button.party-crest:focus-visible {outline:var(--focus-w) solid var(--focus);outl
 /* Ширма: статус сессии плашкой, инструменты в одну строку, переключатель справа. */
 .party-page .party-command-head {gap:.6em .8em}
 .party-page .party-command-head>.gm-row {margin-left:auto;align-items:center;gap:.4em}
-.party-page .gm-session {display:inline-flex;align-items:center;gap:.45em;padding:.25em .8em;border-radius:var(--r-pill);font:500 var(--fs-xs)/1.2 var(--font-ui);
+.party-page .gm-session {display:inline-flex;align-items:center;gap:.45em;padding:.25em .8em;border-radius:var(--r-chip);font:500 var(--fs-xs)/1.2 var(--font-ui);
   border:1px solid color-mix(in srgb,var(--blue) 38%,var(--border));background:color-mix(in srgb,var(--blue) 10%,transparent);color:color-mix(in srgb,var(--blue) 55%,var(--text));cursor:help}
 .party-page .gm-session .ic {width:1em;height:1em;color:var(--blue)}
 .party-page .gm-session.live {cursor:default;border-color:color-mix(in srgb,var(--green) 45%,var(--border));background:color-mix(in srgb,var(--green) 12%,transparent);color:color-mix(in srgb,var(--green) 55%,var(--text))}
@@ -362,6 +362,8 @@ button.party-crest:focus-visible {outline:var(--focus-w) solid var(--focus);outl
   .party-page .gm-tools {display:flex;gap:.35em;flex:1 1 100%;min-width:0;overflow-x:auto;scrollbar-width:none;padding:.5em .1em .1em;margin:-.5em -.1em 0;
     -webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent)}
   .party-page .gm-tools::-webkit-scrollbar {display:none}
+  /* хвост под затуханием: в конце прокрутки последняя кнопка («Генераторы») выходит из тени целиком */
+  .party-page .gm-tools::after {content:"";flex:0 0 13%}
   .party-page .gm-tools>.btn {flex:0 0 auto;flex-direction:column;justify-content:center;gap:.3em;min-width:4.1rem;min-height:0;padding:.55em .25em .45em;font-size:var(--fs-2xs);line-height:1.1;text-align:center;white-space:nowrap}
   .party-page .gm-tools>.btn .ic {width:2.1em;height:2.1em}
   .party-page .party-gm-actions>.switch-form {flex-basis:100%;padding-top:.2em}
@@ -443,10 +445,10 @@ button.party-crest:focus-visible {outline:var(--focus-w) solid var(--focus);outl
 .party-page #journal>* {min-width:0}
 .party-page #journal .jsum li a {min-width:0}
 .party-page #journal .jsum li a span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-/* Лог на «Отряде»: «весь лог», переключатель-глаз и «⋯» справа; мини-портрет того, кто сделал запись. */
+/* Лог на «Отряде»: кнопка «Весь лог», переключатель-глаз и «⋯» справа; мини-портрет того, кто сделал запись. */
 .party-page .log-head {align-items:center;gap:.4em .7em}
 .party-page .log-head h2 {display:flex;align-items:center;gap:.45em}
-.party-page .log-all {font-family:var(--font-ui);font-size:var(--fs-sm)}
+.party-page .log-all {display:inline-flex;align-items:center;gap:.4em;white-space:nowrap;margin-right:.3em}
 .party-page .log-tools-r {margin-left:auto;display:flex;align-items:center;gap:.3em}
 .party-page .log-tools-r .switch {margin:0}
 .party-page .log-more {position:relative}
@@ -454,7 +456,15 @@ button.party-crest:focus-visible {outline:var(--focus-w) solid var(--focus);outl
 .party-page .log-more .dropdown {padding:.35em;min-width:13rem}
 .party-page .log-more .dropdown a,.party-page .log-more .dropdown .linkbtn {display:flex;align-items:center;gap:.5em;width:100%;padding:.5em .7em;border-radius:var(--r-md);text-align:left;font-family:var(--font-ui)}
 .party-page .log-more .danger-link {color:var(--red)}
-.party-page .log-list-who li {display:flex;align-items:baseline;gap:.5em}
+/* Лог на «Отряде» — как «Весь лог»: день строкой-разделителем (липнет к верху при прокрутке), у записи — кто, время и текст
+   тремя столбцами; время одно, без даты, поэтому на телефоне столбец не рассыпается по буквам. «Только Мастеру» — пилюлей с замком. */
+.party-page .log-list-who li:not(.log-date) {display:grid;grid-template-columns:1.7rem 2.8em minmax(0,1fr);align-items:baseline;column-gap:.55em}
+.party-page .log-list-who .log-who {grid-column:1;align-self:start}
+.party-page .log-list-who time {grid-column:2;margin:0;white-space:nowrap;font-size:var(--fs-xs)}
+.party-page .log-list-who .log-text {grid-column:3;min-width:0}
+.party-page .log-list-who li.log-date {position:sticky;top:0;z-index:1;padding:.3em .7em;background:var(--bg2);color:var(--accent2);font-size:var(--fs-2xs);font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.party-page .log-gm {display:inline-flex;align-items:center;gap:.3em;margin-left:.3em;padding:0 .55em;border:1px solid var(--border);border-radius:var(--r-chip);color:var(--muted);font-size:var(--fs-2xs);font-weight:600;white-space:nowrap;vertical-align:.1em}
+.party-page .log-gm .ic {width:1em;height:1em}
 .party-page .log-who {flex:none;align-self:center;display:inline-grid;place-items:center;width:1.7rem;height:1.7rem;cursor:help}
 .party-page .log-who-ava {width:100%;height:100%;margin:0;border:0;object-fit:cover;object-position:center top;display:grid;place-items:center;font:700 var(--fs-xs)/1 var(--font-head);color:var(--accent2);background:var(--avatar-bg);-webkit-mask:var(--pmask) center/100% 100% no-repeat;mask:var(--pmask) center/100% 100% no-repeat}
 .party-page img.log-who-ava {background:transparent}
@@ -472,7 +482,7 @@ button.party-crest:focus-visible {outline:var(--focus-w) solid var(--focus);outl
 .party-page .hs-sep {width:1px;align-self:stretch;margin:0 .35em;background:var(--border)}
 .party-page #hero .tracker>.section-head>.muted.small:not(.trk-note) {display:none}
 .party-page .trk-quiet {display:flex;flex-wrap:wrap;gap:.4em;margin:.2em 0 .6em}
-.party-page .trk-quiet span {display:inline-flex;align-items:center;gap:.4em;padding:.25em .8em;border-radius:var(--r-pill);border:1px dashed var(--border);color:var(--muted);font:500 var(--fs-xs)/1.3 var(--font-ui)}
+.party-page .trk-quiet span {display:inline-flex;align-items:center;gap:.4em;padding:.25em .8em;border-radius:var(--r-chip);border:1px dashed var(--border);color:var(--muted);font:500 var(--fs-xs)/1.3 var(--font-ui)}
 .party-page .trk-quiet .ic {width:1em;height:1em;color:color-mix(in srgb,var(--accent) 60%,var(--muted))}
 /* «Герой», ячейки заклинаний и ресурсы. Раньше они стояли рядом в одной строке сетки, и коробка ячеек тянулась до высоты списка
    ресурсов: одна строка квадратиков в огромной пустой рамке. Теперь ячейки — полоса во всю ширину, ресурсы под ней в две колонки.
@@ -510,7 +520,7 @@ button.party-crest:focus-visible {outline:var(--focus-w) solid var(--focus);outl
 .party-page .summary-table .st-txt { display: grid; gap: .15em; min-width: 0; flex: 1; }
 .party-page .summary-table .st-txt b { font: 700 var(--fs-xl)/1.2 var(--font-head); color: var(--accent2); }
 .party-page .summary-table .st-txt small { color: var(--muted); font-size: var(--fs-sm); }
-.party-page .summary-table .st-open { display: inline-flex; align-items: center; gap: .5em; flex: none; padding: .45em .9em; border: 1px solid var(--border); border-radius: var(--r-pill);
+.party-page .summary-table .st-open { display: inline-flex; align-items: center; gap: .5em; flex: none; padding: .45em .9em; border: 1px solid var(--border); border-radius: var(--r-chip);
   background: var(--bg2); font: 600 var(--fs-sm) var(--font-ui); color: var(--accent-text); transition: border-color .15s; }
 @media (hover: hover) { .party-page .summary-table > summary:hover .st-open { border-color: var(--accent); } }
 .party-page .summary-table .st-open::after { content: ""; width: .45em; height: .45em; margin-top: -.2em; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .3s cubic-bezier(.3, 1.35, .5, 1); }
@@ -519,7 +529,7 @@ button.party-crest:focus-visible {outline:var(--focus-w) solid var(--focus);outl
 .party-page .summary-table[open] .st-o2 { display: inline; }
 .party-page .summary-table[open] > summary { border-bottom: 1px dashed var(--border); }
 .party-page .summary-table > .table-wrap { padding: .6rem 1rem 1rem; margin: 0; }
-@media (max-width: 600px) { .party-page .summary-table .st-o1, .party-page .summary-table[open] .st-o2 { display: none; } .party-page .summary-table .st-open { padding: .6em; } .party-page .summary-table > summary { padding: .9rem; } }
+@media (max-width: 600px) { .party-page .summary-table .st-o1, .party-page .summary-table[open] .st-o2 { display: none; } .party-page .summary-table .st-open { padding: .6em; border-radius: var(--r-pill); } .party-page .summary-table > summary { padding: .9rem; } }
 .party-page .party-roster + .summary-table { margin-top: 0; }   /* у состава отряда внизу уже свой отступ — зазоры сверху и снизу карточки одинаковые */
 .party-page form[data-players-act] { display: flex; align-items: center; align-self: center; margin: 0; }   /* «Игроки сами вносят данные» — по центру ряда инструментов */
 
@@ -593,7 +603,7 @@ html.fx-reduced .hash-flash { animation: none; background: color-mix(in srgb, va
 .party-page .hero-dlg .trk-hp > .hp-big.hp-heal { animation: hp-ring-heal .8s ease-out; }
 @keyframes hp-ring-hit { 0% { transform: scale(1); } 25% { transform: scale(.94) rotate(-2deg); } 55% { transform: scale(1.02) rotate(1deg); } 100% { transform: none; } }
 @keyframes hp-ring-heal { 0% { transform: scale(1); } 40% { transform: scale(1.05); } 100% { transform: none; } }
-.party-page .hero-dlg .hp-delta { position: absolute; top: 4%; right: -6%; z-index: 1; padding: .05em .45em; border-radius: var(--r-pill); pointer-events: none;
+.party-page .hero-dlg .hp-delta { position: absolute; top: 4%; right: -6%; z-index: 1; padding: .05em .45em; border-radius: var(--r-chip); pointer-events: none;
   font: 700 var(--fs-lg) var(--font-ui); font-variant-numeric: tabular-nums; background: var(--panel);
   border: var(--border-w, 1px) solid currentColor; animation: hp-delta 1.4s ease-out forwards; }
 .party-page .hero-dlg .hp-delta.dmg { color: var(--red); }
@@ -608,23 +618,43 @@ html.fx-reduced .hash-flash { animation: none; background: color-mix(in srgb, va
 }
 :root.fx-reduced .party-page .hero-dlg .trk-hp[data-hp] > .hp-big, :root.fx-reduced .party-page .hero-dlg .trk-hp[data-hp] > .hp-big:is(.hp-hit, .hp-heal) { transition: none; animation: none; }
 .party-page .hero-dlg .trk-hp > .hpbar.big { display: none; }
-.party-page .hero-dlg .hp-quick, .party-page .hero-dlg .hp-dtypes { display: flex; flex-wrap: wrap; gap: .35em; margin: .5em 0; }
-.party-page .hero-dlg .hp-q, .party-page .hero-dlg .hp-pad-btn, .party-page .hero-dlg .hp-dt { cursor: pointer; font-variant-numeric: tabular-nums; }
-.party-page .hero-dlg .hp-q.dmg { border-color: color-mix(in srgb, var(--red) 55%, var(--border)); color: color-mix(in srgb, var(--red) 70%, var(--text)); }
-.party-page .hero-dlg .hp-q.heal { border-color: color-mix(in srgb, var(--green) 55%, var(--border)); color: color-mix(in srgb, var(--green) 70%, var(--text)); }
-.party-page .hero-dlg .hp-dt { font-size: var(--fs-xs); }
-.party-page .hero-dlg .hp-dt[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--text); }
-.party-page .hero-dlg .hp-pad { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .3em; max-width: 13rem; margin: .3em 0 .6em; }
-.party-page .hero-dlg .hp-pad[hidden] { display: none; }
-.party-page .hero-dlg .hp-key { min-height: var(--touch); border: var(--border-w) solid var(--border); border-radius: var(--r-md); background: var(--bg2); color: var(--text); font: 600 var(--fs-lg) var(--font-ui); cursor: pointer; }
-@media (hover: hover) { .party-page .hero-dlg .hp-key:hover { border-color: var(--accent); } }
+/* быстрые −10…+10 — одним рядом: две сцепленные группы, слева урон (красный), справа лечение (зелёный) */
+.party-page .hero-dlg .hp-quick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5em; margin: .55em 0 .2em; }
+.party-page .hero-dlg .hp-qg { --qc: var(--red); display: flex; min-width: 0; overflow: hidden;
+  border: var(--border-w) solid color-mix(in srgb, var(--qc) 45%, var(--border)); border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--qc) 8%, var(--bg2)); }
+.party-page .hero-dlg .hp-qg.heal { --qc: var(--green); }
+.party-page .hero-dlg .hp-q { flex: 1 1 0; min-width: 0; min-height: 2.2em; padding: 0 .15em; border: 0; border-radius: 0; background: none;
+  color: color-mix(in srgb, var(--qc) 78%, var(--text)); font: 650 var(--fs-sm) var(--font-ui); font-variant-numeric: tabular-nums; letter-spacing: .01em;
+  cursor: pointer; transition: background-color .15s ease, color .15s ease; }
+.party-page .hero-dlg .hp-q + .hp-q { border-left: var(--border-w) solid color-mix(in srgb, var(--qc) 28%, var(--border)); }
+@media (hover: hover) { .party-page .hero-dlg .hp-q:hover:not(:disabled) { background: color-mix(in srgb, var(--qc) 16%, transparent); color: var(--text); } }
+.party-page .hero-dlg .hp-q:active:not(:disabled) { background: color-mix(in srgb, var(--qc) 28%, transparent); color: var(--text); }
+.party-page .hero-dlg .hp-q:focus-visible { outline: none; box-shadow: inset 0 0 0 var(--focus-w) var(--focus); }
+.party-page .hero-dlg .hp-q:disabled { opacity: .4; cursor: not-allowed; }
+@media (pointer: coarse) { .party-page .hero-dlg .hp-q { min-height: var(--touch); } }
+@media (prefers-reduced-motion: reduce) { .party-page .hero-dlg .hp-q { transition: none; } }
+:root.fx-reduced .party-page .hero-dlg .hp-q { transition: none; }
+/* вид урона — одна кнопка-список на всю оставшуюся ширину строки: значок вида, подпись с большой буквы;
+   выбран вид — кнопка подсвечена акцентом (выбор живёт до удара, потом снова «Вид урона») */
+.party-page .hero-dlg .trk-hp-form .trk-dsrc { flex: 1 1 8em; min-width: 0; max-width: none; }
+.party-page .hero-dlg .trk-hp-form .ps { flex: 1 1 8em; min-width: 0; max-width: none; }
+.party-page .hero-dlg .trk-hp-form .ps-btn { gap: .5em; padding-inline: .7em .8em; color: var(--muted); }
+.party-page .hero-dlg .trk-hp-form .ps-ic { display: inline-flex; flex: none; color: var(--muted); transition: color .15s ease; }
+.party-page .hero-dlg .trk-hp-form .ps-ic .ic { width: 1.15em; height: 1.15em; }
+.party-page .hero-dlg .trk-hp-form .ps-val { flex: 1 1 auto; text-align: start; }
+.party-page .hero-dlg .trk-hp-form .ps-val::first-letter { text-transform: uppercase; }
+.party-page .hero-dlg .trk-hp-form .ps.is-set .ps-btn { border-color: color-mix(in srgb, var(--accent) 65%, var(--border)); background: var(--accent-soft); color: var(--text); }
+.party-page .hero-dlg .trk-hp-form .ps.is-set .ps-ic, .party-page .hero-dlg .trk-hp-form .ps.is-set .ps-chev { color: var(--accent2); border-color: var(--accent2); }
+@media (prefers-reduced-motion: reduce) { .party-page .hero-dlg .trk-hp-form .ps-ic { transition: none; } }
+:root.fx-reduced .party-page .hero-dlg .trk-hp-form .ps-ic { transition: none; }
 .party-page .hero-dlg .hero-tabs { margin: 0 0 .7em; overflow-x: auto; scrollbar-width: none; }
 .party-page .hero-dlg .hero-tabs button { flex: none; white-space: nowrap; }
 .party-page .hero-dlg .tracker[data-hero-tab-on] [data-hero-tab] { display: none; }
 .party-page .hero-dlg .tracker[data-hero-tab-on="fight"] [data-hero-tab="fight"], .party-page .hero-dlg .tracker[data-hero-tab-on="magic"] [data-hero-tab="magic"],
 .party-page .hero-dlg .tracker[data-hero-tab-on="powers"] [data-hero-tab="powers"], .party-page .hero-dlg .tracker[data-hero-tab-on="notes"] [data-hero-tab="notes"] { display: revert; }
 .party-page .hero-dlg .tracker[data-hero-tab-on] .trk-pools { display: block; }
-.party-page .hero-dlg .md-hp { display: none; margin-left: auto; padding: .15em .7em; border-radius: var(--r-pill); background: var(--bg2); font: 700 var(--fs-sm) var(--font-ui); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.party-page .hero-dlg .md-hp { display: none; margin-left: auto; padding: .15em .7em; border-radius: var(--r-chip); background: var(--bg2); font: 700 var(--fs-sm) var(--font-ui); font-variant-numeric: tabular-nums; white-space: nowrap; }
 @media (max-width: 700px) {
   .party-page .hero-dlg .md-head { position: sticky; top: -1px; z-index: 3; background: var(--panel); padding-top: .3em; padding-bottom: .3em; }
   .party-page .hero-dlg .md-hp { display: inline-block; grid-area: hp; align-self: start; justify-self: start; margin: .45em 0 0; }

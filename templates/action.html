@@ -36,17 +36,22 @@
       </div>
 
       <div class="act-src" data-for="attack">
-        {% if opts.weapons %}
-        <label>Чем бьёт
-          <select id="src-weapon"><option value="">— своё —</option>
+        {# «Чем бьёт»: своё оружие, без оружия или оружие героя. Подробности — рядом: у своего — поле названия, у «без оружия» —
+           список «Приём». Приём уходит в форму как «src-melee=<id>»: адрес пункта «без оружия» (data-src) следует за списком приёмов.
+           Пока выбрано действие существа, «Чем бьёт» спрятан: бьёт само действие. #}
+        <label id="strike-field">Чем бьёт
+          <select id="src-weapon"><option value="">— своё оружие —</option>
+            <option value="unarmed" id="unarmed-opt">— без оружия —</option>
             {% for w in opts.weapons %}<option value="{{ w.id }}" data-name="{{ w.name }}" data-dtype="{{ w.dtype }}" data-ranged="{{ '1' if w.ranged }}" data-hint="{{ w.to_hit }} к попаданию | {{ w.damage }} {{ w.dtype }}{{ ' + ' ~ w.extra if w.extra }}">{{ w.name }} ({{ w.to_hit }}, {{ w.damage }})</option>{% endfor %}
           </select></label>
-        <p class="muted small src-hint" id="weapon-hint"></p>
-        {% endif %}
-        <label>Рукопашный приём без оружия
-          <select id="src-melee"><option value="">— нет —</option>
+        {# своё оружие, которого нет в списке: название уходит в лог («Удар: ножка стула»); видно при «— своё оружие —» #}
+        <label id="own-weapon-field">Название
+          <input id="own-weapon" maxlength="80" placeholder="например, ножка стула" autocomplete="off" enterkeyhint="done"></label>
+        <label id="melee-field" hidden>Приём
+          <select id="src-melee"><option value="" hidden></option>
             {% for mid, mname in melee_moves %}<option value="{{ mid }}" data-name="{{ mname }}">{{ mname }}</option>{% endfor %}
           </select></label>
+        {% if opts.weapons %}<p class="muted small src-hint" id="weapon-hint"></p>{% endif %}
       </div>
       {# действие существа: удар — во вкладке «Атака», «Дыхание» и всё со спасброском — в «Умении» (спасбросок по области заполнится сам) #}
       {% if opts.monster_actions or opts.statblock %}
@@ -134,8 +139,45 @@
           <select id="src-feature"><option value="">— своё —</option>
             {% for group, lst in opts.abilities|groupby('group') %}<optgroup label="{{ group }}">{% for a in lst %}<option value="{{ a.name }}" data-desc="{{ a.desc }}" data-econ="{{ a.econ }}" data-ac-key="{{ ac_features.get(a.name, '') }}">{{ a.name }}{% if a.econ != 'special' %} ({{ a.econ_name }}){% endif %}</option>{% endfor %}</optgroup>{% endfor %}
           </select></label>
-        <p class="muted small src-hint" id="feature-hint"></p>
         {% endif %}
+        {% set sd = sorc_direct(opts.ch) if opts.is_pc else None %}
+        {% if sd %}{# «Источник магии», «Поток хаоса», «Подчинение удачи» выполняются прямо отсюда (turntables/resources_plus.py):
+           свои поля, общие разделы окна скрыты, главная кнопка внизу отправляет форму умения (feat-font, feat-tides, feat-bend) #}
+        {% set font_off = 'Бонусное действие в этот ход уже потрачено.' if in_combat and econ.get('bonus') else '' %}
+        <div class="feat-do" data-feat="Источник магии" data-form="feat-font" data-btn="Сделать ячейку" data-btn-break="Разобрать ячейку"{{ ' data-off' if font_off }} hidden>
+          <div class="row feat-row">
+            <div class="feat-f"><span class="feat-l" id="font-op-l">Что сделать</span>
+              <div class="seg" role="radiogroup" aria-labelledby="font-op-l">
+                <label><input type="radio" name="action" value="make" form="feat-font" checked><span>Сделать ячейку</span></label><label><input type="radio" name="action" value="break" form="feat-font"><span>Разобрать ячейку</span></label>
+              </div></div>
+            <label class="feat-f" data-op="make"><span class="feat-l">Круг ячейки</span><select name="level" form="feat-font">
+              {% for l, cost, ok in sd.make %}<option value="{{ l }}"{{ ' disabled' if not ok }}>{{ l }} круг — {{ cost }} ед.{{ ', не хватает' if not ok }}</option>{% endfor %}</select></label>
+            <label class="feat-f" data-op="break" hidden><span class="feat-l">Какую ячейку</span><select name="level" form="feat-font" disabled>
+              {% for l, free, ok in sd.brk %}<option value="{{ l }}"{{ ' disabled' if not ok }}>{{ l }} круг → {{ l }} ед., свободно {{ free }}{{ ', сверх максимума единиц' if not ok }}</option>{% else %}<option value="">свободных ячеек нет</option>{% endfor %}</select></label>
+          </div>
+          <p class="muted small feat-note">{% if font_off %}{{ icon('u-warning') }} {{ font_off }}{% else %}Бонусное действие.{% endif %} Единиц чародейства: {{ sd.points }} из {{ sd.points_max }}. Ячейки сверх обычных исчезают на долгом отдыхе.</p>
+        </div>
+        {% if sd.wild %}
+        <div class="feat-do" data-feat="Поток хаоса" data-form="feat-tides" data-btn="Применить «Поток хаоса»"{{ ' data-off' if not sd.tides_left }} hidden>
+          <p class="muted small feat-note">{% if sd.tides_left %}Без действия. После него следующая волна дикой магии сработает сама.{% else %}{{ icon('u-warning') }} «Поток хаоса» уже потрачен: вернётся после волны дикой магии или долгого отдыха.{% endif %}</p>
+        </div>
+        {% endif %}
+        {% if sd.bend_ok %}
+        {% set bend_off = 'Реакция в этом раунде уже потрачена.' if in_combat and econ.get('reaction') else ('Нужно 2 единицы чародейства, есть ' ~ sd.points ~ '.' if sd.points < 2 else '') %}
+        <div class="feat-do" data-feat="Подчинение удачи" data-form="feat-bend" data-btn="Применить"{{ ' data-off' if bend_off }} hidden>
+          <div class="row feat-row">
+            <div class="feat-f"><span class="feat-l" id="bend-sign-l">К броску</span>
+              <div class="seg" role="radiogroup" aria-labelledby="bend-sign-l">
+                <label><input type="radio" name="sign" value="−" form="feat-bend" checked><span>Отнять</span></label><label><input type="radio" name="sign" value="+" form="feat-bend"><span>Прибавить</span></label>
+              </div></div>
+            <label class="feat-f feat-d4 small-f"><span class="feat-l">Выпало на к4</span><input name="d4" form="feat-bend" type="number" min="1" max="4" inputmode="numeric" autocomplete="off" placeholder="—" required></label>
+            <label class="feat-f feat-who"><span class="feat-l">Чей бросок</span><input name="who" form="feat-bend" maxlength="40" placeholder="например, Гоблин 1" autocomplete="off"></label>
+          </div>
+          <p class="muted small feat-note">{% if bend_off %}{{ icon('u-warning') }} {{ bend_off }}{% else %}Реакция, 2 единицы чародейства (есть {{ sd.points }}).{% endif %} Итог броска Мастер поправит сам: в логе будет видно, на сколько.</p>
+        </div>
+        {% endif %}
+        {% endif %}
+        {% if opts.abilities %}<p class="muted small src-hint" id="feature-hint"></p>{% endif %}{# правила умения — под его полями: поля видны сразу #}
       </div>
       <div class="act-src" data-for="other">
         <label>Окружение или ловушка
@@ -233,6 +275,10 @@
           <label class="check small" data-show="attack" id="ko-row" title="Рукопашный удар, доводящий цель до 0 хитов, оставляет её без сознания и стабильной. Дальнобойной атакой и заклинанием так нельзя."><input type="checkbox" name="ko" value="1"> <span>оглушить, а не убить<span class="ko-if muted" hidden>, если удар доведёт до 0 хитов</span></span></label>
         </div>
         <div class="dmg-parts" data-show="attack spell item feature other"></div>
+        {% set bomb = spell_bombard_of(c.id, actor_key) %}
+        {% if bomb %}<div class="act-flags" data-show="spell">{# чародей дикой магии 18 уровня (turntables/resources_plus.py) #}
+          <label class="check small"><input type="checkbox" name="bombard" value="1" id="bombard"{{ ' disabled' if bomb.used }}> <span>Разрушительные заклинания: на кости урона выпал максимум — <span class="bombard-die">бросьте её ещё раз</span> и прибавьте <span class="muted">({{ 'уже было в этот ход' if bomb.used else 'раз в ход' }})</span></span></label>
+        </div>{% endif %}
         <p class="small" data-show="attack spell item feature other"><button type="button" class="linkbtn" id="dmg-part-add" data-tip="Ещё вид урона|например, «8 рубящего» и «13 излучением». Сопротивления цели посчитаются по каждому">+ ещё вид урона</button></p>
         <datalist id="dtypes">{% for t in damage_types %}<option value="{{ t }}">{% endfor %}</datalist>
         <div class="targets">
@@ -312,6 +358,12 @@
     <a class="btn btn-ghost" href="{{ back }}">Отмена</a>
   </div>
 </form>
+{% if sd %}{# формы умений чародея: поля — в окне выше (атрибут form), сюда — только служебное; ошибка вернёт в окно на то же умение #}
+{% for fid, url, name in [('feat-font', sd.font, 'Источник магии'), ('feat-tides', sd.tides, 'Поток хаоса'), ('feat-bend', sd.bend, 'Подчинение удачи')] %}
+<form id="{{ fid }}" method="post" action="{{ url }}" hidden><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ back }}">
+  <input type="hidden" name="err_next" value="{{ url_for('action', cid=c.id, actor=actor_key, ty='feature', pick='src-feature=' ~ name, next=back) }}"></form>
+{% endfor %}
+{% endif %}
 <dialog class="modal statblock-dialog" id="statblock-dialog"><div class="sb-body"></div><div class="row"><button type="button" class="btn btn-ghost" data-close-dialog>Закрыть</button></div></dialog>
 <script>
 (function () {
@@ -404,9 +456,9 @@
     var parts = ['Спасбросок ' + AB_OF[s.ab] + ' Сл ' + s.dc + (s.half ? ', половина урона при успехе' : '')];
     if (s.dmg) {
       setRadio('effect', 'damage'); f.dtype.value = s.dtype || '';
-      parts.push('бросайте ' + s.dmg + (s.dtype ? ' (' + s.dtype + ')' : '') + ', в среднем ' + s.avg);
+      parts.push('бросайте ' + s.dmg + (s.dtype ? ' (' + s.dtype + ')' : ''));
       (s.extra || []).forEach(function (x) {
-        if (window.DamageParts) DamageParts.add(x.dtype, x.dice + ', в среднем ' + x.avg, 'mon-part');
+        if (window.DamageParts) DamageParts.add(x.dtype, x.dice, 'mon-part');
         parts.push('и ' + x.dice + (x.dtype ? ' (' + x.dtype + ')' : ''));
       });
     } else setRadio('effect', 'none');
@@ -425,6 +477,54 @@
     var h = document.getElementById('monster-hint');
     h.textContent = parts.join(' · ') + '.' + (s.dmg ? ' Выпавший урон впишите в «Сколько».' : '') + ' Спасброски целей — после «Записать».';
   }
+  /* «Чем бьёт»: «— своё оружие —» — рядом поле названия, оно уходит в лог («Удар: ножка стула»); «— без оружия —» — рядом
+     список «Приём» (удар кулаком, пинок, захват…); оружие героя — без подробностей. Что вписал прошлый выбор (подпись, вид урона,
+     «Бросайте…»), снимается при смене выбора; подпись, поправленную руками, не трогаем.
+     «Чем бьёт» и действие существа — одно или другое: выбор в одном сбрасывает другое. */
+  var own = document.getElementById('own-weapon'), ownBox = document.getElementById('own-weapon-field'), ownAuto = '', srcAuto = null;
+  var strike = document.getElementById('src-weapon'), monSel = document.getElementById('src-monster');
+  var melee = document.getElementById('src-melee'), meleeBox = document.getElementById('melee-field'), unarmed = document.getElementById('unarmed-opt');
+  function ownPrefix() { return OFF_TURN ? 'Атака по возможности: ' : 'Удар: '; }
+  // выбранный пункт списка → «src-weapon=3»; у «— без оружия —» адрес выбранного приёма в data-src («src-melee=punch»)
+  function srcOf(s) { var o = s.selectedOptions[0]; return (o && o.dataset.src) || s.id + '=' + s.value; }
+  // обратно: «src-melee=punch» → [список, значение пункта] — для «Как в прошлый раз» и выбора с панели хода
+  window.actSrcFind = function (v) {
+    var p = String(v || '').split('='), sel = document.getElementById(p[0]), val = p.slice(1).join('=');
+    return val && sel && sel.tagName === 'SELECT' && Array.prototype.some.call(sel.options, function (o) { return o.value === val; }) ? [sel, val] : null;
+  };
+  // список «Приём» живёт, только пока в «Чем бьёт» стоит «— без оружия —»; иначе пуст — и не попадает в форму
+  function meleeOn(on) {
+    if (!on) { if (melee.value) melee.value = ''; delete unarmed.dataset.src; return; }
+    if (!melee.value) melee.value = melee.options[1].value;
+    unarmed.dataset.src = 'src-melee=' + melee.value;
+  }
+  function meleeFill() {                    // приём: дробящий, если вид урона не выбран руками
+    var blunt = !f.dtype.value;
+    f.desc.value = melee.selectedOptions[0].dataset.name; if (blunt) f.dtype.value = 'дробящий'; setRadio('effect', 'damage'); setRadio('econ', 'action');
+    srcAuto = {desc: f.desc.value, dtype: blunt ? f.dtype.value : ''};
+  }
+  function monOff() { if (monSel && monSel.value) { monSel.value = ''; monsterSave(null); document.getElementById('monster-hint').textContent = ''; } }
+  function ownShow() {
+    var mon = !!(monSel && monSel.value);
+    document.getElementById('strike-field').hidden = mon;            // бьёт действие существа — «Чем бьёт» ни к чему
+    if (ownBox) ownBox.hidden = mon || !!strike.value;
+    meleeBox.hidden = mon || strike.value !== 'unarmed';
+  }
+  function ownDesc() {
+    if (!own || (f.desc.value && f.desc.value !== ownAuto) || f.querySelector('input[name=type]:checked').value !== 'attack') return;
+    var n = own.value.trim();
+    f.desc.value = ownAuto = n ? ownPrefix() + n : '';
+  }
+  function dropAuto() {
+    var h = document.getElementById('weapon-hint'); if (h) h.textContent = '';
+    if (srcAuto && f.desc.value === srcAuto.desc) f.desc.value = '';
+    if (srcAuto && srcAuto.dtype && f.dtype.value === srcAuto.dtype) f.dtype.value = '';
+    srcAuto = null;
+  }
+  if (own) {
+    own.addEventListener('input', ownDesc);
+    own.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); own.blur(); } });     // Enter — не «Записать» недописанное
+  }
   f.addEventListener('change', function (e) {
     var el = e.target;
     if (el.id === 'src-spell' || el.name === 'type') autoSpell();
@@ -432,23 +532,38 @@
     if (el.name === 'type') showType();
     if (el.id === 'src-weapon') {
       var o = el.selectedOptions[0];
-      if (o.value) { f.desc.value = (OFF_TURN ? 'Атака по возможности: ' : 'Удар: ') + o.dataset.name; f.dtype.value = o.dataset.dtype; document.getElementById('weapon-hint').textContent = 'Бросайте ' + o.dataset.hint; setRadio('econ', 'action'); }
-    }
-    if (el.id === 'src-melee') {
-      var om2 = el.selectedOptions[0];
-      if (om2.value) {
-        f.desc.value = om2.dataset.name; if (!f.dtype.value) f.dtype.value = 'дробящий'; setRadio('effect', 'damage'); setRadio('econ', 'action');
-        var sw = document.getElementById('src-weapon'); if (sw) sw.value = '';
+      dropAuto();
+      if (o.value) monOff();
+      meleeOn(o.value === 'unarmed');
+      if (o.value === 'unarmed') meleeFill();
+      else if (o.value) {
+        f.desc.value = ownPrefix() + o.dataset.name; f.dtype.value = o.dataset.dtype; document.getElementById('weapon-hint').textContent = 'Бросайте ' + o.dataset.hint; setRadio('econ', 'action');
+        srcAuto = {desc: f.desc.value, dtype: f.dtype.value};
+      } else {
+        ownShow(); ownDesc();
+        // после щелчка подпись «Чем бьёт» сама отдаёт фокус своему списку — поле названия ставим следом
+        if (own && !ownBox.hidden) setTimeout(function () { if (!ownBox.hidden) own.focus(); }, 0);
       }
     }
+    if (el.id === 'src-melee' && el.value) {        // другой приём — или приём пришёл из «Как в прошлый раз» и с панели хода
+      dropAuto();
+      if (strike.value !== 'unarmed') { strike.value = 'unarmed'; monOff(); }
+      meleeOn(true); meleeFill();
+    }
+    if (el.id === 'src-weapon' || el.id === 'src-melee' || el.id === 'src-monster') ownShow();
     if (el.id === 'src-env') {
       var oe = el.selectedOptions[0];
       if (oe.value) { f.desc.value = oe.dataset.name; f.dtype.value = oe.dataset.dtype; setRadio('effect', 'damage'); setRadio('econ', 'free'); }
     }
     if (el.id === 'src-monster') {
       var om = el.selectedOptions[0];
+      dropAuto();
+      if (om.value && strike.value) { strike.value = ''; meleeOn(false); }          // бьёт действие существа, а не выбранное в «Чем бьёт»
       monsterSave(om.value && om.dataset.save ? JSON.parse(om.dataset.save) : null);
-      if (om.value) { f.desc.value = om.dataset.name.replace(/^(легендарное|реакция): /, ''); if (om.dataset.dtype && !om.dataset.save) f.dtype.value = om.dataset.dtype; if (!om.dataset.save) document.getElementById('monster-hint').textContent = om.dataset.hint ? 'Бросайте: ' + om.dataset.hint : ''; setRadio('econ', om.dataset.econ); }
+      if (om.value) {
+        f.desc.value = om.dataset.name.replace(/^(легендарное|реакция): /, ''); if (om.dataset.dtype && !om.dataset.save) f.dtype.value = om.dataset.dtype; if (!om.dataset.save) document.getElementById('monster-hint').textContent = om.dataset.hint ? 'Бросайте: ' + om.dataset.hint : ''; setRadio('econ', om.dataset.econ);
+        srcAuto = {desc: f.desc.value, dtype: f.dtype.value};
+      } else { document.getElementById('monster-hint').textContent = ''; ownShow(); ownDesc(); }
     }
     if (el.id === 'src-spell') {
       var s = spells[el.value]; if (!s) return;
@@ -474,6 +589,7 @@
     if (el.id === 'ct_target') contestInfo();
     if (el.id === 'src-spell' || el.id === 'slot' || el.id === 'cast_way') applyNums(spells[(document.getElementById('src-spell') || {}).value]);
     if (el.id === 'src-spell' || el.id === 'src-feature' || el.name === 'type') updateAcEffect();
+    if (el.id === 'src-feature' || el.name === 'type' || el.closest('.feat-do')) featDirect();
     if (el.classList.contains('conc-pick') && el.value) { var cc = document.getElementById('conc'); if (cc) cc.checked = true; }
     if (el.id === 'src-item') {
       var oi = el.selectedOptions[0];
@@ -538,6 +654,21 @@
     else if (heal) setRadio('effect', 'heal');
     document.dispatchEvent(new CustomEvent('spell-nums', {detail: {spell: s, nums: n, dmg: dmg, heal: heal}}));
   }
+  // «Разрушительные заклинания» (чародей дикой магии, 18 уровень): галочка добавляет строку урона «ещё 1к6», раз в ход
+  var bomb = document.getElementById('bombard'), bombDie = '';
+  function bombSync() {
+    if (!bomb || !window.DamageParts) return;
+    DamageParts.drop('bombard');
+    if (bomb.checked) DamageParts.add(f.dtype ? f.dtype.value : '', 'Ещё кость' + (bombDie ? ' ' + bombDie : ''), 'bombard');
+  }
+  if (bomb) bomb.addEventListener('change', bombSync);
+  document.addEventListener('spell-nums', function (e) {
+    if (!bomb) return;
+    var m = /к(\d+)/.exec(e.detail.dmg || ''), t = bomb.closest('label').querySelector('.bombard-die');
+    bombDie = m ? '1к' + m[1] : '';
+    if (t) t.textContent = bombDie ? 'бросьте ещё ' + bombDie : 'бросьте её ещё раз';
+    if (bomb.checked) bombSync();
+  });
   // спасбросок из чисел заклинания: включить, характеристика, «половина при успехе»
   document.addEventListener('spell-nums', function (e) {
     var n = e.detail.nums, on = document.getElementById('gs_on'); if (!on) return;
@@ -581,17 +712,39 @@
     RollExtras.mount(cx, {hero: cx.dataset.hero, kind: 'check', label: 'захват или толчок', d1: function () { return f.ct_d1; },
       onSum: function (s) { f.ct_extra.value = s; }, onD1: function (v) { f.ct_d1.value = v; }});
   });
+  /* «Источник магии», «Поток хаоса», «Подчинение удачи» (turntables/resources_plus.py): выбраны в «Умении» — у них свои поля,
+     общие разделы окна скрыты (CSS .feat-direct), а главная кнопка отправляет форму умения: feat-font, feat-tides, feat-bend. */
+  var subBtn = document.getElementById('action-submit');
+  function featDirect() {
+    var t = (f.querySelector('input[name=type]:checked') || {}).value, fs = document.getElementById('src-feature');
+    var name = t === 'feature' && fs ? fs.value : '', on = null;
+    Array.prototype.forEach.call(document.querySelectorAll('.feat-do'), function (b) { var m = !!name && b.dataset.feat === name; b.hidden = !m; if (m) on = b; });
+    f.classList.toggle('feat-direct', !!on);
+    if (on) {
+      var brk = on.querySelector('input[name=action][value=break]'), op = brk && brk.checked ? 'break' : 'make';
+      Array.prototype.forEach.call(on.querySelectorAll('[data-op]'), function (l) { l.hidden = l.dataset.op !== op; l.querySelector('select').disabled = l.hidden; });
+      subBtn.setAttribute('form', on.dataset.form);
+      subBtn.querySelector('span').textContent = op === 'break' ? on.dataset.btnBreak : on.dataset.btn;
+      subBtn.disabled = on.hasAttribute('data-off');
+      subBtn.classList.remove('btn-warn');
+      var rw = document.getElementById('rule-warns'); if (rw) rw.innerHTML = '';
+    } else if (subBtn.hasAttribute('form')) {
+      subBtn.removeAttribute('form'); subBtn.disabled = false;
+      subBtn.querySelector('span').textContent = 'Записать действие';
+    }
+  }
   // предупреждения по правилам (turntables/rule_warnings.py): жёлтые плашки; не запрещают — «Всё равно записать»
   var warnTimer = 0;
   function warnings() {
-    var box = document.getElementById('rule-warns'); if (!box) return;
+    var box = document.getElementById('rule-warns'); if (!box || f.classList.contains('feat-direct')) return;
     var sp = document.getElementById('src-spell'), csf = document.getElementById('cs-level-field');
     if (csf) csf.hidden = !(sp && /^(counterspell|dispel-magic)$/.test(sp.value) && f.querySelector('input[name=type]:checked').value === 'spell');
     var fd = new FormData(f), t = f.querySelector('input[name=type]:checked').value;
     var sel = Array.prototype.filter.call(f.querySelectorAll('.act-src[data-for~="' + t + '"] select'), function (s) { return s.value; })[0];
-    fd.set('src_sel', sel ? sel.id + '=' + sel.value : '');
+    fd.set('src_sel', sel ? srcOf(sel) : '');
     fetch(box.dataset.url, {method: 'POST', body: fd, credentials: 'same-origin', headers: {'X-Requested-With': 'fetch'}})
       .then(function (r) { return r.json(); }).then(function (j) {
+        if (f.classList.contains('feat-direct')) return;          // пока шёл запрос, выбрали умение чародея
         var ws = (j && j.warnings) || [], hard = ws.some(function (w) { return w.level === 'warn'; });
         box.innerHTML = ws.map(function (w) { return '<p class="rule-warn ' + w.level + '">' + window.ic(w.level === 'warn' ? 'u-warning' : 'u-info') + ' ' + w.text.replace(/[&<>]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;'}[c]; }) + '</p>'; }).join('');
         document.getElementById('override').value = hard ? '1' : '';
@@ -612,6 +765,7 @@
   }
   showType();
   updateAcEffect();
+  ownShow();
   // Номер запроса (app.py → request_key_seen): два Enter подряд или повтор при плохой связи не запишут действие дважды.
   // Новый номер — при каждом показе окна (и при возврате кнопкой «Назад»); пока запрос в пути, второй не уходит.
   window.addEventListener('pageshow', function () { f.elements.rk.value = window.RK ? RK.fresh() : ''; delete f.dataset.sent; });
@@ -627,7 +781,7 @@
   // какой пункт выбран в списке «чем» — чтобы повторить действие
   f.addEventListener('submit', function () {
     var t = f.querySelector('input[name=type]:checked').value, boxes = f.querySelectorAll('.act-src[data-for~="' + t + '"] select'), box = Array.prototype.filter.call(boxes, function (s) { return s.value; })[0];
-    document.getElementById('src_sel').value = box ? box.id + '=' + box.value : '';
+    document.getElementById('src_sel').value = box ? srcOf(box) : '';
   });
   var LAST = {{ (last.data if last else none)|tojson }}, rb = document.getElementById('repeat-last');
   function setVal(name, v) {
@@ -641,14 +795,13 @@
   }
   if (rb && LAST) rb.addEventListener('click', function () {
     setRadio('type', LAST.type || 'other'); showType();
-    if (LAST.src_sel) {
-      var p = LAST.src_sel.split('='), sel = document.getElementById(p[0]);
-      if (sel && Array.prototype.some.call(sel.options, function (o) { return o.value === p.slice(1).join('='); })) {
-        sel.value = p.slice(1).join('='); sel.dispatchEvent(new Event('change', {bubbles: true}));
-      }
-    }
+    var fs = LAST.src_sel && window.actSrcFind(LAST.src_sel);
+    if (fs) { fs[0].value = fs[1]; fs[0].dispatchEvent(new Event('change', {bubbles: true})); }
     Object.keys(LAST).forEach(function (k) { if (k !== 'type' && k !== 'src_sel') setVal(k, LAST[k]); });
     if (!LAST.conc) setVal('conc', false);
+    var mo = LAST.type === 'attack' && !LAST.src_sel && own && /^(?:Удар|Атака по возможности): (.+)$/.exec(f.desc.value);
+    if (mo) { own.value = mo[1]; f.desc.value = ownAuto = ''; ownDesc(); }       // прошлый раз било своё оружие — название снова в поле
+    ownShow();
     rb.classList.add('done');
     var amt = document.getElementById('amount'); if (amt && !amt.closest('[hidden]')) amt.focus();
   });
@@ -667,8 +820,7 @@
     if (f.thrown && f.thrown.checked && !f.thrown.disabled) return false;
     if (atk) return !!atk.melee;
     var w = val('src-weapon'), m = val('src-monster');
-    if (w) return w.selectedOptions[0].dataset.ranged !== '1';
-    if (val('src-melee')) return true;
+    if (w) return w.selectedOptions[0].dataset.ranged !== '1';          // приём без оружия — тоже вблизи
     if (m) { var h = m.selectedOptions[0].dataset.hint || ''; return !/Дальнобойная атака/i.test(h) || /Рукопашная/i.test(h); }
     return true;            // своё описание — решает тот, кто бьёт
   }
@@ -715,10 +867,8 @@
   var q = new URLSearchParams(location.search), keys = (q.get('t') || '').split(',').filter(Boolean), ty = q.get('ty');
   if (ty) { var r = document.querySelector('#action-form input[name=type][value="' + ty + '"]'); if (r && !r.checked) { r.checked = true; r.dispatchEvent(new Event('change', {bubbles: true})); } }
   /* Следующая атака того же действия или выбор с панели хода: источник уже выбран. */
-  var pk = (q.get('pick') || '').split('='), psel = pk[0] && document.getElementById(pk[0]);
-  if (psel && Array.prototype.some.call(psel.options, function (o) { return o.value === pk.slice(1).join('='); })) {
-    psel.value = pk.slice(1).join('='); psel.dispatchEvent(new Event('change', {bubbles: true}));
-  }
+  var pf = q.get('pick') && window.actSrcFind && window.actSrcFind(q.get('pick'));
+  if (pf) { pf[0].value = pf[1]; pf[0].dispatchEvent(new Event('change', {bubbles: true})); }
   var dq = q.get('desc'); if (dq) document.getElementById('desc').value = dq;      // действие логова, легендарное действие без строки атаки
   var ec = q.get('econ'), er = ec && document.querySelector('#action-form input[name=econ][value="' + ec + '"]');
   if (er) er.checked = true;          // панель «Мой ход»: чем тратится — уже выбрано

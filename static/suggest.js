@@ -8,7 +8,8 @@
    ({max: 10, reset: "none"}: так «Свой ресурс» трекера подставляет количество и «вручную»).
    <input data-suggest-src="/url">: список берётся с сервера один раз ({monsters: [{name, en, cr, hp, …}]} — бестиарий),
    подсказки показываются только по введённому; Enter без выбора берёт первую. При выборе поле шлёт событие
-   «suggest-pick» с выбранным пунктом в detail.
+   «suggest-pick» с выбранным пунктом в detail. Вместе с data-suggest-multi — подсказки по значению под курсором
+   («Гоблин ×3, Часовой 14» в «Скрытности отряда против…»).
    data-suggest-multi — в поле несколько значений через запятую («огонь, холод»): подсказка ищет по значению под
    курсором, уже вписанные не предлагает (k пункта — начало, по которому значение считается вписанным, например
    «ЛОВ» у «ЛОВ +5»), выбранное ставит на его место и дописывает «, » для следующего; sep пункта — свой разделитель
@@ -82,12 +83,12 @@
   function show(input) {
     cur = input;
     if (input.dataset.suggestUrl) { remote(input); return; }
-    if (input.dataset.suggestSrc) {
-      var q = input.value;
-      if (!q.trim()) { hide(); return; }
+    if (input.dataset.suggestSrc) {                // с data-suggest-multi — по значению под курсором, вписанные не предлагаем
+      var q = input.value, mp = input.hasAttribute('data-suggest-multi') ? part(input) : null;
+      if (!(mp ? mp.q : q).trim()) { hide(); return; }
       fromSrc(input.dataset.suggestSrc).then(function (list) {
         if (input !== cur || input.value !== q) return;
-        items = match(list, q);
+        items = mp ? match(list, mp.q, false, MAX, taken(input, mp)) : match(list, q);
         render(input);
       });
       return;

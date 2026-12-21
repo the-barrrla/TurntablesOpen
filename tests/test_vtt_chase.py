@@ -82,6 +82,26 @@ ok("кустарник" in J(gm, C, action="comp", id=tid, roll="1")["note"] and
 sid = str(R("Гоблин 2")["id"])
 J(gm, C, action="comp", id=sid, roll="2")
 ok(ch()["last"]["who"] == "Гоблин 2" and "last" not in ch(pl), "осложнение спрятанного участника игрокам не уходит")
+# окна осложнений у игрока (общий разбор с погоней без поля — turntables/chase_rules.py)
+from turntables import chase_rules as CR  # noqa: E402
+n_rq, n_gs = len(q("SELECT id FROM roll_requests")), len(q("SELECT id FROM group_saves"))
+J(gm, C, action="comp", id=tid, roll="1", open="0")
+ok(len(q("SELECT id FROM roll_requests")) == n_rq and not ch()["last"].get("asked"), "open=0 — только текст строки")
+j = J(gm, C, action="comp", id=tid, roll="1")
+rq = q("SELECT * FROM roll_requests ORDER BY id DESC")[0]
+ok(len(q("SELECT id FROM roll_requests")) == n_rq + 1 and rq["dc"] == 10 and "Осложнение погони" in rq["note"] and ch()["last"]["asked"] == rq["label"] and rq["label"] in ("Атлетика", "Акробатика")
+   and "У игрока окно" in j["note"] and "asked" not in ch(pl)["last"], f"проверка из осложнения — окном у игрока, лучший навык героя: {rq['label']}")
+ok(any(p["type"] == "roll" for p in pl.get("/live").get_json().get("prompts", [])) or q("SELECT * FROM roll_request_to WHERE request_id=?", (rq["id"],)),
+   "просьба о броске ушла герою")
+J(gm, C, action="comp", id=tid, roll="5", open="1")
+gs = q("SELECT * FROM group_saves ORDER BY id DESC")
+ok(len(gs) == n_gs + 1 and "Осложнение погони: Торин" in gs[0]["data"] and f"pc:{torin}" in gs[0]["data"] and ch()["last"]["asked"] == "спасбросок Телосложения",
+   "спасбросок из осложнения — окном у игрока")
+gid1 = str(R("Гоблин 1")["id"])
+J(gm, C, action="comp", id=gid1, roll="1", open="1")
+ok(len(q("SELECT id FROM roll_requests")) == n_rq + 1 and not ch()["last"].get("asked"), "у существа окна нет")
+ok(CR.save_of(VC.COMPLICATIONS["city"][4]) == ("dex", 10) and CR.check_options(VC.COMPLICATIONS["city"][4]) is None
+   and CR.check_options(VC.COMPLICATIONS["city"][6])[1] == 15, "общий разбор строк: спасбросок и проверка с вариантами")
 
 # ---------- раунды, правка, конец ----------
 ok(J(gm, C, action="round")["ok"] and ch()["round"] == 2 and ch(pl)["round"] == 2, "следующий раунд")

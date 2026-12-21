@@ -39,7 +39,7 @@
 /* ---------- вкладки листов ---------- */
 .xs-tabs { display: flex; flex-wrap: wrap; gap: .35rem; margin: .4rem 0 .2rem; }
 .xs-tab { display: inline-flex; align-items: center; gap: .35em; min-height: 2.2rem; padding: .3em .85em; border: 1px solid var(--border);
-  border-radius: var(--r-pill); background: var(--panel); color: var(--muted); font: inherit; font-size: var(--fs-sm); cursor: pointer;
+  border-radius: var(--r-chip); background: var(--panel); color: var(--muted); font: inherit; font-size: var(--fs-sm); cursor: pointer;
   transition: color .15s, border-color .15s, background-color .15s; }
 @media (hover: hover) { .xs-tab:hover { color: var(--text); background: var(--hover); } }
 .xs-tab[aria-selected="true"] { color: var(--text); border-color: var(--accent); background: var(--accent-soft); }

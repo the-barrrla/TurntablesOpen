@@ -1,6 +1,7 @@
 /* Поле, фаза 4 — стены и двери в браузере (вызывается из static/vtt.js как VTTWalls(api), после инструментов и тумана):
    у Мастера — слой преград и инструмент «Стены» (ломаная, комната, коридор, «Дверь здесь», правка: вид, галочки, состояние
-   двери, концы стены); у всех — значки дверей (игрок открывает дверь рядом со своей фишкой); у игрока — «встать в стартовую зону».
+   двери, концы стены; «По картинке» — касание стены на карте, и сервер находит похожие, turntables/vtt_autowalls.py);
+   у всех — значки дверей (игрок открывает дверь рядом со своей фишкой); у игрока — «встать в стартовую зону».
    Игроку и телевизору стены не приходят вообще — только видимые двери. Сервер — turntables/vtt_walls.py. */
 window.VTTWalls = function (api) {
   'use strict';
@@ -15,6 +16,7 @@ window.VTTWalls = function (api) {
   var doorBox = document.createElement('div'); doorBox.className = 'vtt-doors'; over.appendChild(doorBox);
   var handles = document.createElement('div'); handles.className = 'vtt-whandles'; over.appendChild(handles);
   var mode = 'line', kind = 'wall', corr = 1, doorKind = 'door', pts = null, cur = null, sel = null, hd = null;
+  var auto = null;                         // черновик «По картинке»: {taps, walls: [{s, on}], doors: [{s, on}], busy}
   function grid() { return api.grid(); }
   function on() { return EDIT && api.tool && api.tool() === 'walls'; }
   function walls() { return S.walls || []; }
@@ -39,6 +41,11 @@ window.VTTWalls = function (api) {
       pts.forEach(function (p, i) { h += '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="' + (i ? 5 : 7) + '" class="vw-dot' + (i ? '' : ' first') + '"/>'; });
     }
     if (cur && cur.segs) cur.segs.forEach(function (s) { h += line(s, 'vw prev'); });
+    if (auto && on() && mode === 'auto') {
+      auto.walls.forEach(function (a) { h += line(a.s, 'vw auto' + (a.on ? '' : ' off')); });
+      auto.doors.forEach(function (a) { h += line(a.s, 'vw auto door' + (a.on ? '' : ' off')); });
+      auto.taps.forEach(function (p) { h += '<circle cx="' + p[0] + '" cy="' + p[1] + '" class="vw-dot tap"/>'; });
+    }
     layer.innerHTML = h;
     layer.classList.toggle('on', on());
   }
@@ -137,6 +144,52 @@ window.VTTWalls = function (api) {
     return [[r(A[0] + nx), r(A[1] + ny), r(B[0] + nx), r(B[1] + ny)], [r(A[0] - nx), r(A[1] - ny), r(B[0] - nx), r(B[1] - ny)]];
   }
 
+  /* ---------- «По картинке»: черновик стен с сервера, лишнее Мастер снимает касанием ---------- */
+  function segKey(s) { return s.map(function (v) { return Math.round(v / 4); }).join(','); }
+  function autoOn(list) { return list.filter(function (a) { return a.on; }); }
+  function autoNearest(pt) {
+    var lim = Math.max(12 / api.pz.z, cell() * .3), best = null;
+    auto.walls.concat(auto.doors).forEach(function (a) { var d = G.segDist(pt.x, pt.y, a.s[0], a.s[1], a.s[2], a.s[3]); if (d < lim) { lim = d; best = a; } });
+    return best;
+  }
+  function autoRun(taps) {
+    var prev = auto, off = {};
+    if (prev) prev.walls.concat(prev.doors).forEach(function (a) { if (!a.on) off[segKey(a.s)] = 1; });     // снятое Мастером не возвращаем
+    var mine = auto = {taps: taps, walls: prev ? prev.walls : [], doors: prev ? prev.doors : [], busy: true};
+    draw(); if (api.redrawSub) api.redrawSub();
+    post({action: 'auto', taps: JSON.stringify(taps)}).then(function (j) {
+      if (auto !== mine) return;                                                   // пока искали, черновик сбросили
+      auto.busy = false;
+      if (j && j.ok) {
+        var mk = function (s) { return {s: s, on: !off[segKey(s)]}; };
+        auto.walls = j.walls.map(mk); auto.doors = j.doors.map(mk);
+        if (!j.walls.length && !j.doors.length) toast('info', 'Новых стен такого вида не нашлось.');
+        else if (j.samples < j.taps) toast('info', 'Одно из касаний пришлось не на стену, его пропустили.');
+      } else {
+        auto.taps = taps.slice(0, -1);
+        if (!auto.taps.length) auto = null;
+      }
+      draw(); if (api.redrawSub) api.redrawSub();
+    });
+  }
+  function autoAdd() {
+    var ws = autoOn(auto.walls).map(function (a) { return a.s; }), ds = autoOn(auto.doors).map(function (a) { return a.s; });
+    if (!ws.length && !ds.length) return;
+    post({action: 'auto_add', walls: JSON.stringify(ws), doors: JSON.stringify(ds)}).then(function (j) {
+      if (!j || !j.ok) return;
+      toast('ok', 'Поставлено стен: ' + ws.length + (ds.length ? ', дверей: ' + ds.length : '') + '. Вернуть — отменой поля.');
+      auto = null; draw(); if (api.redrawSub) api.redrawSub();
+    });
+  }
+  function autoSub() {
+    if (!auto) return note(S.field.aligned === false ? 'Сначала выровняйте сетку: по клетке видно, какой толщины стены' : 'Коснитесь середины стены на карте, и найдутся все похожие');
+    if (auto.busy) return note('Ищу стены…');
+    var nw = autoOn(auto.walls).length, nd = autoOn(auto.doors).length;
+    return note('Стен: ' + nw + ', дверей: ' + nd + '. Касание линии убирает её, касание стены другого вида ищет и её') +
+      '<button type="button" class="btn btn-small" data-w="auto-add"' + (nw + nd ? '' : ' disabled') + '>Поставить (' + (nw + nd) + ')</button>' +
+      '<button type="button" class="btn btn-small btn-ghost" data-w="auto-reset">Сбросить</button>';
+  }
+
   /* подпанель: её рисует static/vtt-tools.js, спрашивая api.subFor (цепочка: туман → стены) */
   var prevSub = api.subFor, prevPan = api.toolBlocksPan, prevTap = api.extTap;
   function seg(items, curv, attr) { return '<div class="seg">' + items.map(function (i) { return '<button type="button" ' + attr + '="' + i[0] + '" aria-pressed="' + (String(i[0]) === String(curv)) + '">' + i[1] + '</button>'; }).join('') + '</div>'; }
@@ -170,7 +223,8 @@ window.VTTWalls = function (api) {
     if (mode === 'corr') h += note('Проведите вдоль коридора, и встанут две стены');
     if (mode === 'door') h += seg([['door', 'Дверь'], ['secret', 'Тайная'], ['window', 'Окно']], doorKind, 'data-wdoor') + note('Коснитесь стены, чтобы сделать проём в клетку');
     if (mode === 'pick') { var w = sel != null ? byId(sel) : null; h += w ? card(w) : note(walls().length ? 'Коснитесь стены или двери' : 'Стен пока нет'); }
-    if (mode !== 'pick' || !byId(sel)) h += '<button type="button" class="btn btn-small btn-ghost" data-w="rooms">Из комнат тумана</button>' + (walls().length ? '<button type="button" class="btn btn-small btn-ghost" data-w="clear">Убрать все (' + walls().length + ')</button>' : '');
+    if (mode === 'auto') return h + autoSub();
+    if (mode !== 'pick' || !byId(sel)) h += '<button type="button" class="btn btn-small btn-ghost" data-w="rooms">Из комнат тумана</button><button type="button" class="btn btn-small btn-ghost" data-w="auto">По картинке</button>' + (walls().length ? '<button type="button" class="btn btn-small btn-ghost" data-w="clear">Убрать все (' + walls().length + ')</button>' : '');
     return h;
   };
   api.toolBlocksPan = function (tool) { return tool === 'walls' ? (mode === 'room' || mode === 'corr') : (prevPan ? prevPan(tool) : false); };
@@ -188,6 +242,12 @@ window.VTTWalls = function (api) {
       else toast('info', walls().length ? 'Коснитесь стены, и в ней появится проём.' : 'Сначала нарисуйте стену.');
     } else if (mode === 'pick') {
       var hit = nearest(pt); select(hit ? hit.id : null);
+    } else if (mode === 'auto') {
+      if (auto && auto.busy) return true;
+      var a = auto && autoNearest(pt);
+      if (a) { a.on = !a.on; draw(); if (api.redrawSub) api.redrawSub(); return true; }
+      if (auto && auto.taps.length >= 8) { toast('info', 'Образцов уже восемь. Сбросьте черновик, чтобы начать заново.'); return true; }
+      autoRun((auto ? auto.taps : []).concat([[Math.round(pt.x), Math.round(pt.y)]]));
     }
     return true;
   };
@@ -251,6 +311,9 @@ window.VTTWalls = function (api) {
     else if (d.w === 'del') { if (sel != null) { var id = sel; sel = null; post({action: 'del', id: id}); } }
     else if (d.w === 'hit') { var hi = root.querySelector('[data-whit]'); if (sel != null && hi && +hi.value > 0) post({action: 'hit', id: sel, dmg: hi.value}).then(function () { if (api.redrawSub) api.redrawSub(); }); return; }
     else if (d.w === 'reveal') { if (sel != null) post({action: 'reveal', id: sel}).then(function (j) { if (j && j.ok) toast('ok', 'Дверь показана игрокам.'); }); return; }
+    else if (d.w === 'auto') { mode = 'auto'; pts = null; cur = null; sel = null; }
+    else if (d.w === 'auto-add') { if (auto && !auto.busy) autoAdd(); return; }
+    else if (d.w === 'auto-reset') auto = null;
     else if (d.w === 'rooms') { post({action: 'from_rooms'}).then(function (j) { if (j && j.ok) toast('ok', 'Стены поставлены по комнатам тумана: ' + j.ids.length + '.'); }); return; }
     else if (d.w === 'clear') { sure('Убрать все стены и двери с поля? Это можно вернуть отменой поля.', 'Убрать').then(function (ok) { if (ok) { sel = null; post({action: 'clear'}); } }); return; }
     draw(); if (api.redrawSub) api.redrawSub();
@@ -266,7 +329,7 @@ window.VTTWalls = function (api) {
   document.addEventListener('keydown', function (e) {
     if (!on() || document.querySelector('dialog[open]') || (e.target.closest && e.target.closest('input, textarea, select'))) return;
     var k = e.code, done = true;
-    if (k === 'Escape' && (pts || cur || sel != null)) { pts = null; cur = null; sel = null; }
+    if (k === 'Escape' && (pts || cur || sel != null || auto)) { pts = null; cur = null; sel = null; auto = null; }
     else if (k === 'Enter' && pts) { lineDone(false); }
     else if (k === 'Backspace' && pts) { pts = pts.length > 1 ? pts.slice(0, -1) : null; }
     else if ((k === 'Delete' || k === 'Backspace') && sel != null && mode === 'pick') { var id = sel; sel = null; post({action: 'del', id: id}); }
@@ -282,6 +345,6 @@ window.VTTWalls = function (api) {
     if (key !== wallKey) { wallKey = key; if (on()) sub(); }
   });
   api.on('field', draw);
-  api.on('tool', function () { pts = null; cur = null; sel = null; draw(); });
+  api.on('tool', function () { pts = null; cur = null; sel = null; auto = null; draw(); });
   draw();
 };

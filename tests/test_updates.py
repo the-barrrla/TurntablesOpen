@@ -44,13 +44,30 @@ ok(f'data-upd-ver="{rel[1]["version"]}"' in c.get(f"/updates?v={rel[1]['version'
    "ссылка ?v= открывает нужную версию")
 
 # общий пункт: подробности — подсказкой при наведении
-ok(U.item("Генераторы") == {"text": "Генераторы", "more": []} and
-   U.item({"text": "Исправление анимаций", "more": ["Меню «⋯»", ""]}) == {"text": "Исправление анимаций", "more": ["Меню «⋯»"]},
+ok(U.item("Генераторы") == {"text": "Генераторы", "more": [], "about": "", "media": []} and
+   U.item({"text": "Исправление анимаций", "more": ["Меню «⋯»", ""]})["more"] == ["Меню «⋯»"],
    "пункт — строка или общий пункт с подробностями")
+ok(U.item({"text": "Генераторы", "about": " Погода и книги — на «Генераторах» "})["about"] == "Погода и книги — на «Генераторах»"
+   and U.item("Генераторы")["about"] == "", "у пункта может быть пояснение")
+ok([m["src"] for m in U.item({"text": "x", "media": [{"src": "14/a.webp"}, {"src": "../app.py"}, {"src": "14/b.webm"}, "y"]})["media"]]
+   == ["14/a.webp", "14/b.webm"] and U.item({"text": "x", "media": [{"src": "14/b.webm"}]})["media"][0]["video"]
+   and U.item({"text": "x", "media": [{"src": "14/c.mp4"}]})["media"][0]["video"]
+   and not U.item({"text": "x", "media": [{"src": "14/a.webp"}]})["media"][0]["video"],
+   "картинки — только из static/updates/, ролик узнаётся по расширению")
+ok(str(U.rich("Раз [«Генераторы»](/campaign/~/generators) <b>\n\nДва [ref](/ref)", 7)) ==
+   '<p>Раз <a href="/campaign/7/generators">«Генераторы»</a> &lt;b&gt;</p><p>Два <a href="/ref">ref</a></p>'
+   and 'href="/"' in str(U.rich("[x](/campaign/~/prep)")) and "<a" not in str(U.rich("[x](javascript:alert(1))")),
+   "пояснение: абзацы, ссылки только на страницы сайта, «~» — кампания человека")
 with A.app.test_request_context():
     view = A.app.jinja_env.get_template("_updates.html").module.updates_view
     html = str(view([{"version": "11", "n": 11, "date": "", "items": [U.item("Генераторы"),
-                     U.item({"text": "Исправление анимаций", "more": ["Меню «⋯» <плавное>"]})]}], "11", 11))
+                     U.item({"text": "Исправление анимаций", "more": ["Меню «⋯» <плавное>"]}),
+                     U.item({"text": "Погода", "about": "На «Генераторах» <за ширмой>",
+                             "media": [{"src": "14/w.webp", "w": 800, "h": 450, "alt": "Погода"}, {"src": "14/o.webm", "poster": "14/o.webp"}]})]}], "11", 11))
 ok('<li>Генераторы</li>' in html and 'class="upd-more" tabindex="0" data-tip-card>Исправление анимаций<span class="tip-card-src" hidden>' in html
    and "<li>Меню «⋯» &lt;плавное&gt;</li>" in html, "у общего пункта — подсказка со списком подробностей, текст экранирован")
+ok('<details class="upd-about"><summary>Погода</summary><div class="upd-full"><p>На «Генераторах» &lt;за ширмой&gt;</p>' in html
+   and 'src="/static/updates/14/w.webp" alt="Погода" width="800" height="450" loading="lazy"' in html
+   and 'src="/static/updates/14/o.webm" poster="/static/updates/14/o.webp"' in html and "preload=\"none\"" in html,
+   "пункт с пояснением раскрывается нажатием: пояснение экранировано, картинка с размерами, ролик с кадром-обложкой")
 print("ALL OK")

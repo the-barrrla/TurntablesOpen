@@ -507,8 +507,8 @@
     constructor(root, options) {
       // roomOnly — комната без сбора (создание героев): созвездие не собирается, знак нужен только рисунком,
       // поэтому мест может быть и меньше четырёх.
-      const sky = Signs.layout(options.sign, options.roomOnly ? Math.min(8, Math.max(4, options.players.length)) : options.players.length);
-      if (!sky) throw new Error('Ритуал рассчитан на 4–8 участников');
+      const sky = Signs.layout(options.sign, options.roomOnly ? Math.min(8, Math.max(3, options.players.length)) : options.players.length);
+      if (!sky) throw new Error('Ритуал рассчитан на 3–8 участников');
       this.introId = INTROS[options.intro] ? options.intro : 'stars';
       this.finaleDelay = this.introId === 'stars' ? TIMING.finaleDelay : TIMING.signDelay;      // ms from the last arrival to the finale
       this.roomId = ROOMS[options.room] ? options.room : 'banners';
@@ -2134,7 +2134,7 @@
   RitualScene.timing = {...TIMING};
   RitualScene.signs = Signs;
   // Имена созвездий первого знака по числу участников (для лаборатории).
-  RitualScene.skies = Object.fromEntries([4, 5, 6, 7, 8].map(n => [n, Signs.layout(Signs.DEFAULT, n).name]));
+  RitualScene.skies = Object.fromEntries([3, 4, 5, 6, 7, 8].map(n => [n, Signs.layout(Signs.DEFAULT, n).name]));
   // Фигура сбора для свитков-приглашений: звёзды (уже повёрнутые, как в начале сбора) и рёбра между ними.
   RitualScene.figure = (count, sign) => Signs.figure(count, sign);
   window.RitualScene = RitualScene;

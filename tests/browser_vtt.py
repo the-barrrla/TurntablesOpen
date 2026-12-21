@@ -4,6 +4,7 @@
 """
 import logging
 import os
+import re
 import threading
 
 from PIL import Image, ImageDraw
@@ -68,16 +69,33 @@ with sync_playwright() as p:
     gm.click("[data-dialog=vtt-new] >> nth=0")
     gm.fill("#vtt-new form:has(input[value=image]) input[name=title]", "Подземелье")
     gm.set_input_files("#vtt-new input[type=file]", pic)
-    gm.click("#vtt-new form:has(input[value=image]) button.btn")
+    gm.click("#vtt-new form:has(input[value=image]) button.btn:has-text('Загрузить')")
     gm.wait_for_selector(".vtt-ready")
     url = gm.url
-    ok(gm.locator(".vtt-notice.n-grid").is_visible(), "новое поле из картинки: плашка «Сетка не выровнена»")
+    # сетка нарисована на картинке — сайт находит её сам (turntables/vtt_autogrid.py) и просит проверить
+    ok(gm.locator(".vtt-notice.n-gridauto").is_visible() and not gm.locator(".vtt-notice.n-grid").is_visible(),
+       "новое поле из картинки с сеткой: плашка «Сетка найдена по картинке», а не «Сетка не выровнена»")
+    g = gm.evaluate(f"{API}.S.field.grid")
+    ok(abs(g["px"] - 50) < .3 and abs(g["ox"] - 14) < 1.5 and abs(g["oy"] - 8) < 1.5, f"сетка найдена на нарисованной: клетка {g['px']:.2f} px, сдвиг {g['ox']:.1f}/{g['oy']:.1f}")
     ok(gm.evaluate(f"{API}.S.fog.mode") == "manual", "новое поле из картинки — под ручным туманом")
     gm.evaluate(f"{API}.post({API}.urls.fog, {{action: 'mode', mode: 'none'}})")          # этот сценарий — про поле без тумана (туман — в browser_vtt_fog.py)
     gm.wait_for_function(f"{API}.S.fog.mode === 'none'")
 
-    # мастер выравнивания: угол клетки → угол через три клетки → сохранить
-    gm.click(".vtt-notice [data-vtt-menu=wizard]")
+    gm.click(".vtt-notice [data-vtt-menu=gridcheck]")
+    ok("Сетка найдена по картинке" in gm.inner_text("[data-vtt-wiztext]") and not gm.locator("[data-vtt-wiz=find]").is_visible(),
+       "«Проверить» открывает мастер сразу на шаге «точнее» с найденной сеткой")
+    gm.click("[data-vtt-wiz=next]")
+    gm.wait_for_function(f"{API}.S.field.grid_auto === false")
+    ok(not gm.locator(".vtt-notice.n-gridauto").is_visible(), "сетку сохранили — плашка ушла")
+
+    # «Найти на картинке» в мастере, потом «Назад» — и ручное выравнивание: угол клетки → угол через три клетки → сохранить
+    gm.locator("[data-vtt-menu=wizard]").first.dispatch_event("click")
+    gm.click("[data-vtt-wiz=find]")
+    gm.wait_for_function("document.querySelector('[data-vtt-wiztext]').textContent.indexOf('Сетка найдена') >= 0")
+    cell = float(re.search(r"Клетка: ([\d,]+)", gm.inner_text("[data-vtt-wiztext]")).group(1).replace(",", "."))
+    ok(abs(cell - 50) < .3, f"«Найти на картинке» показывает найденную сетку: клетка {cell} px")
+    gm.click("[data-vtt-wiz=back]")
+    ok("Шаг 1 из 3" in gm.inner_text("[data-vtt-wiztext]"), "«Назад» — к ручному выравниванию")
     x, y = scr(gm, 113, 107); gm.mouse.move(x - 20, y - 15); gm.mouse.down(); gm.mouse.move(x, y, steps=4)
     ok(gm.locator("[data-vtt-loupe]").is_visible(), "под пальцем — лупа")
     gm.mouse.up(); gm.click("[data-vtt-wiz=next]")

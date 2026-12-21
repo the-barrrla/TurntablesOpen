@@ -28,7 +28,7 @@ button.vote-opt:focus-visible { outline: 2px solid var(--accent); outline-offset
 
 /* значок в шапке: голосование идёт, окно свёрнуто или ждёт своей очереди */
 .vote-pill { display: inline-flex; align-items: center; gap: .35em; min-height: 2.2em; padding: 0 .8em; margin: 0 .4em; border: var(--border-w) solid var(--border);
-  border-radius: var(--r-pill); background: var(--bg2); color: var(--text); font: 600 var(--fs-sm) var(--font-ui); font-variant-numeric: tabular-nums; cursor: pointer; white-space: nowrap; }
+  border-radius: var(--r-chip); background: var(--bg2); color: var(--text); font: 600 var(--fs-sm) var(--font-ui); font-variant-numeric: tabular-nums; cursor: pointer; white-space: nowrap; }
 .vote-pill.need { border-color: color-mix(in srgb, var(--accent) 50%, var(--border)); background: var(--accent-soft); }
 .vote-pill[hidden] { display: none; }
 @media (pointer: coarse) { .vote-pill { min-height: var(--touch); } }

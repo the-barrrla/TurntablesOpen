@@ -39,12 +39,12 @@ details.callout > summary:focus-visible { outline: 2px solid var(--co); outline-
 .prop dt .ic { flex: none; width: .9em; height: .9em; align-self: center; }
 .prop-secret dt, .prop-secret dd { color: var(--secret); }
 .prop dd input[type="checkbox"] { width: auto; height: auto; margin: 0; vertical-align: middle; }
-.prop-tag { display: inline-block; margin: 0 .3em .15em 0; padding: 0 .55em; border-radius: var(--r-pill);
+.prop-tag { display: inline-block; margin: 0 .3em .15em 0; padding: 0 .55em; border-radius: var(--r-chip);
   background: var(--accent-soft); color: var(--accent-text); }
 .prop-item:not(:last-child)::after { content: ", "; color: var(--muted); }
 
 /* ---- метки: #метка в тексте, в свойствах, облако на главной вики и /tags ---- */
-.tag, main .wiki a.tag, main a.prop-tag, main dd a.prop-tag { display: inline-block; padding: 0 .4em; border-radius: var(--r-pill);
+.tag, main .wiki a.tag, main a.prop-tag, main dd a.prop-tag { display: inline-block; padding: 0 .4em; border-radius: var(--r-chip);
   background: var(--accent-soft); color: var(--accent-text); font-family: var(--font-ui); font-size: .92em; line-height: 1.55;
   text-decoration: none; overflow-wrap: anywhere; transition: background .15s, color .15s; }
 @media (hover: hover) {
@@ -162,14 +162,14 @@ pre.md-mermaid-src { display: none; }
 .wg-full canvas { touch-action: none; }
 .wg-status { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; pointer-events: none; }
 .wg-hint { position: absolute; left: 50%; bottom: .8em; transform: translateX(-50%); max-width: calc(100% - 2em); margin: 0; padding: .3em .8em;
-  border: 1px solid var(--border); border-radius: var(--r-pill); background: color-mix(in srgb, var(--panel) 92%, transparent);
+  border: 1px solid var(--border); border-radius: var(--r-chip); background: color-mix(in srgb, var(--panel) 92%, transparent);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
 .wg-hint[hidden], .wg-status[hidden] { display: none; }
 .wg-tools { position: absolute; top: .6em; left: .6em; right: .6em; display: flex; flex-wrap: wrap; align-items: center; gap: .35em; pointer-events: none; }
 .wg-tools > * { pointer-events: auto; }
 .wg-tools .btn { background: color-mix(in srgb, var(--panel) 88%, transparent); }
 .wg-search { display: flex; align-items: center; gap: .35em; flex: 1 1 9rem; max-width: 16rem; margin-right: auto; padding: 0 .7em;
-  border: 1px solid var(--border); border-radius: var(--r-pill); background: color-mix(in srgb, var(--panel) 90%, transparent); }
+  border: 1px solid var(--border); border-radius: var(--r-chip); background: color-mix(in srgb, var(--panel) 90%, transparent); }
 .wg-search .ic { flex: none; color: var(--muted); }
 .wg-search input { width: 100%; min-width: 0; margin: 0; padding: .35em 0; border: 0; background: transparent; box-shadow: none; }
 .wg-search:focus-within { border-color: var(--accent); }
@@ -178,7 +178,7 @@ pre.md-mermaid-src { display: none; }
 .wg-full .wg-on { display: none; }
 .wg-full .wg-off { display: inline; }
 .wg-legend { display: flex; flex-wrap: wrap; gap: .3em .5em; margin-top: .6em; }
-.wg-cat { display: inline-flex; align-items: center; gap: .4em; padding: .15em .6em; border: 1px solid transparent; border-radius: var(--r-pill);
+.wg-cat { display: inline-flex; align-items: center; gap: .4em; padding: .15em .6em; border: 1px solid transparent; border-radius: var(--r-chip);
   background: none; color: var(--muted); font-family: var(--font-ui); font-size: var(--fs-xs); cursor: pointer; }
 .wg-cat i { flex: none; width: .65em; height: .65em; border-radius: 50%; }
 .wg-cat[aria-pressed="true"] { border-color: var(--accent); color: var(--text); }

@@ -415,7 +415,7 @@
   // Только публичные эффекты. Личные приглашения, сообщения, проверки и стабилизация сохраняют звук.
   var COMMON_SOUNDS = new Set(['combat', 'combat-end', 'session', 'session-end', 'rest-short', 'rest-long', 'loot',
     'death', 'resurrect', 'level', 'level-flag', 'quest-seal', 'hit', 'heavy', 'light-hit', 'heal', 'shield', 'shield-soft', 'down', 'rise',
-    'death-ok', 'death-fail', 'death-crit', 'death-crit-fail', 'exh', 'exh-warn', 'exh-off', 'clear', 'cond', 'crit-hit', 'nat20', 'nat1',
+    'death-ok', 'death-fail', 'death-crit', 'death-crit-fail', 'exh', 'exh-warn', 'exh-off', 'clear', 'cond', 'ko', 'crit-hit', 'nat20', 'nat1', 'shape-enter', 'shape-revert',
     'chest-open', 'chest-open-rare', 'chest-open-legendary', 'card-wait', 'card-flip-common', 'card-flip-uncommon', 'card-flip-rare', 'card-flip-veryrare', 'card-flip-legendary']);
   if (window.FX) FX.onSound = function (kind, tier) { signal(kind, COMMON_SOUNDS.has(kind) || kind.indexOf('dmg-') === 0 || kind.indexOf('fin-') === 0, tier); };     // звуки анимаций — с теми же настройками, что и остальные сигналы
   // переключатели в меню оформления
@@ -597,19 +597,22 @@
     var head = '<div class="check-card roll-card rq-card ' + (o.cls || '') + '"><div class="rq-eyebrow">' + ic(o.icon || 'u-dice') + '<span>' + esc(o.eyebrow) + '</span></div>' +
       '<h2>' + esc(o.title) + '</h2>';
     var has = o.bonus !== null && o.bonus !== undefined;
-    var who = '<div class="rq-who">' + (o.who ? '<span class="rq-hero">' + o.who + '</span>' : '') +
-      (has && o.enter ? '<label class="rq-bonus"><small>бонус к d20</small><input name="bonus" type="number" inputmode="numeric" value="' + esc(o.bonus) + '" placeholder="?" aria-label="Бонус к d20"></label>'
-        : has ? '<span class="rq-bonus"><small>бонус к d20</small><b>' + (o.bonus === '' ? '?' : sgn(+o.bonus)) + '</b></span>' : '') +
-      (o.dc !== null && o.dc !== undefined ? '<span class="rq-bonus rq-dc"><small>Сл</small><b>' + esc(o.dc) + '</b></span>' : '') + '</div>' +
-      (o.what ? '<p class="rq-what">' + o.what + '</p>' : '');
+    // кто — строкой под заголовком, что происходит — под ним, числа броска (бонус | Сл) — одной полосой ниже
+    var stats = o.stats !== undefined ? o.stats : ((has && o.enter ? '<label class="rq-bonus" title="Бонус к броску к20, можно поправить"><small>Бонус</small><input name="bonus" type="number" inputmode="numeric" value="' + esc(o.bonus) + '" placeholder="?" aria-label="Бонус к броску к20"></label>'
+        : has ? '<span class="rq-bonus"><small>Бонус</small><b>' + (o.bonus === '' ? '?' : sgn(+o.bonus)) + '</b></span>' : '') +
+      (o.dc !== null && o.dc !== undefined ? '<span class="rq-bonus rq-dc"><small>Сл</small><b>' + esc(o.dc) + '</b></span>' : ''));
+    var who = (o.who ? '<p class="rq-hero">' + o.who + '</p>' : '') + (o.what ? '<p class="rq-what">' + o.what + '</p>' : '') +
+      (stats ? '<div class="rq-who">' + stats + '</div>' : '');
     if (!o.enter) return head + who + '<p class="rq-away">' + esc(o.away || 'Бросьте к20 за столом и назовите результат Мастеру.') + '</p><div class="row check-btns">' + (o.btns || '') + '</div></div>';
     return head + '<form class="check-form rq-form" novalidate>' + who + (o.pre || '') +
       (o.modes ? '<div class="rq-modes seg radio-seg" role="radiogroup" aria-label="Как бросаете">' + MODES.map(function (m) {
         return '<label><input type="radio" name="mode" value="' + m[0] + '"' + (m[0] === (o.adv || '') ? ' checked' : '') + '><span>' + m[2] + m[1] + '</span></label>';
       }).join('') + '</div>' : '') +
-      '<div class="rq-dice"><label class="rq-die"><span class="rq-d1">' + esc(o.label || 'Выпало на к20') + '</span><input name="d1" type="number" min="' + (o.min === undefined ? 1 : o.min) +
+      '<div class="rq-dice' + (o.pair ? ' two' : '') + '"><label class="rq-die"><span class="rq-d1">' + esc(o.label || 'Выпало на к20') + '</span><input name="d1" type="number" min="' + (o.min === undefined ? 1 : o.min) +
       '" max="' + (o.max || 20) + '" inputmode="numeric" autocomplete="off" placeholder="—"></label>' +
-      (o.modes ? '<label class="rq-die rq-d2" hidden><span>Вторая кость</span><input name="d2" type="number" min="1" max="20" inputmode="numeric" autocomplete="off" placeholder="—"></label>' : '') + '</div>' +
+      (o.modes ? '<label class="rq-die rq-d2" hidden><span>Вторая кость</span><input name="d2" type="number" min="1" max="20" inputmode="numeric" autocomplete="off" placeholder="—"></label>'
+        : o.pair ? '<label class="rq-die rq-d2"><span>' + esc(o.pair) + '</span><input name="d2" type="number" min="' + (o.min === undefined ? 1 : o.min) + '" max="' + (o.max || 20) +   // две кости без ▲/▼
+          '" inputmode="numeric" autocomplete="off" placeholder="—"></label>' : '') + '</div>' +
       '<div class="rq-extras"></div>' + (o.sum === false ? '' : '<p class="rq-sum" aria-live="polite"></p>') +
       '<p class="roll-err flash flash-error" role="alert" hidden></p><div class="row check-btns">' + o.btns + '</div>' +
       (o.note ? '<p class="muted small rq-foot">' + esc(o.note) + '</p>' : '') + '</form></div>';
@@ -636,7 +639,7 @@
       syncDice(box, f);
       var d = dieOf(f), b = f.bonus ? (+f.bonus.value || 0) : 0;
       if (!sum) return d === null ? null : {d: d, total: d + b};
-      if (d === null) { sum.classList.remove('ready'); sum.textContent = 'Впишите, что выпало на кубике, и сайт посчитает итог.'; return null; }
+      if (d === null) { sum.classList.remove('ready'); sum.textContent = 'Впишите выпавшее, и сайт посчитает итог.'; return null; }
       var total = d + b, good = dc === null || dc === undefined ? null : total >= dc;
       sum.classList.add('ready');
       sum.innerHTML = '<span class="rq-eq">' + d + (f.bonus ? ' <i>' + sgn(b) + '</i>' : '') + '</span> = <b>' + total + '</b>' +
@@ -667,7 +670,7 @@
       if (bonus === '') cw.push('бонус Телосложения возьмите из листа существа');
       h = rollWin({cls: 'save-card', icon: 'u-concentration', eyebrow: 'Проверка концентрации', title: 'Спасбросок Телосложения', dc: c.dc, bonus: bonus,
         who: '<b>' + esc(c.name) + '</b>', what: cw.join('; '), enter: c.can_enter, modes: true, adv: c.adv ? 'adv' : '', btns: c.can_enter ? OKFAIL : later(c),
-        away: 'Бросьте к20 за столом и назовите результат Мастеру, он его внесёт.', note: 'Кубик бросают за столом, здесь только записывают результат.'});
+        away: 'Бросьте к20 за столом и назовите результат Мастеру, он его внесёт.'});
       after = function (f) {
         bindRoll(box, f, c.dc, function (r, ok) {
           var fd = new FormData(); fd.set('roll', r.d); fd.set('total', r.total);
@@ -679,8 +682,7 @@
       var sb = c.bonus === null || c.bonus === undefined ? '' : c.bonus;
       h = rollWin({cls: 'save-card', icon: 'u-dice', eyebrow: 'Повторный спасбросок', title: 'Спасбросок ' + c.ab, dc: c.dc, bonus: sb,
         who: '<b>' + esc(c.name) + '</b>', what: 'Пытается сбросить «' + esc(c.cond) + '», успех снимает состояние',
-        enter: c.can_enter, modes: true, btns: c.can_enter ? OKFAIL + later(c) : later(c),
-        note: 'Кубик бросают за столом, здесь только записывают результат.'});
+        enter: c.can_enter, modes: true, btns: c.can_enter ? OKFAIL + later(c) : later(c)});
       after = function (f) {
         bindRoll(box, f, c.dc, function (r, ok) {
           var fd = new FormData(); fd.set('pid', c.pid); fd.set('result', ok ? 'ok' : 'fail'); fd.set('roll', r.d); fd.set('total', r.total);
@@ -702,15 +704,39 @@
         });
       };
     } else if (c.type === 'contest') {
-      // «Захват» или «Толчок» (turntables/common_actions.py): бросок цели; бонус навыка сайт прибавит сам
+      // «Захват» или «Толчок» (turntables/common_actions.py): бросок цели. Бонус выбранного навыка — ячейкой (у героя — пунктир
+      // с разбором) и в строке итога «14 +2 = 16»; итог считает и сервер, исхода окно не знает — итог нападающего игроку не виден
+      var sk = c.skills || null;
+      var skB = function (k) {
+        var s = sk[k], name = k === 'acrobatics' ? 'Акробатика' : 'Атлетика';
+        return s.parts ? '<b class="xv" tabindex="0" role="button" aria-label="' + name + ' ' + sgn(s.n) + ': из чего бонус" data-xv="' + esc(JSON.stringify({t: name + ' ' + sgn(s.n),
+          l: s.parts.map(function (p) { return [p[0], sgn(+p[1])]; }).concat([['Итого к броску', sgn(s.n)]])})) + '">' + sgn(s.n) + '</b>' : '<b>' + sgn(s.n) + '</b>';
+      };
       h = rollWin({cls: 'save-card', icon: 'u-combat', eyebrow: 'Состязание', title: c.kind === 'grapple' ? 'Захват' : 'Толчок',
-        who: '<b>' + esc(c.name) + '</b>', what: esc(c.actor_name) + ' ' + (c.kind === 'grapple' ? 'хватает' : 'толкает') + ' вас' +
-          (c.a_total !== null && c.a_total !== undefined ? ': Атлетика <b>' + c.a_total + '</b>' : '') + '. Нужно больше.',
-        enter: c.can_enter, sum: false, away: 'Бросьте Атлетику или Акробатику за столом и назовите итог Мастеру.',
+        who: '<b>' + esc(c.name) + '</b>', what: esc(c.actor_name) + ' ' + (c.kind === 'grapple' ? 'хватает' : 'толкает') + ' вас.',
+        stats: sk ? '<span class="rq-bonus ct-bonus"><small>Бонус</small>' + skB('athletics') + '</span>' : undefined,
+        enter: c.can_enter, sum: !!sk, away: 'Бросьте Атлетику или Акробатику за столом и назовите итог Мастеру.',
         pre: '<div class="rq-modes seg radio-seg" role="radiogroup" aria-label="Навык"><label><input type="radio" name="skill" value="athletics" checked><span>Атлетика</span></label>' +
           '<label><input type="radio" name="skill" value="acrobatics"><span>Акробатика</span></label></div>',
-        btns: '<button class="btn">Записать</button>' + later(c), note: 'Бонус навыка сайт прибавит сам; при равенстве у начавшего не выходит.'});
+        btns: '<button class="btn">Записать</button>' + later(c), note: sk ? 'При равенстве у начавшего не выходит.' : 'Бонус навыка сайт прибавит сам; при равенстве у начавшего не выходит.'});
       after = function (f) {
+        var sumEl = box.querySelector('.rq-sum');
+        var calc = function () {
+          if (!sumEl) return;
+          var d = dieOf(f), s = sk[f.skill.value], ex = +f.dataset.extra || 0;
+          if (d === null) { sumEl.classList.remove('ready'); sumEl.textContent = 'Впишите выпавшее, и сайт посчитает итог.'; return; }
+          sumEl.classList.add('ready');
+          sumEl.innerHTML = '<span class="rq-eq">' + d + ' <i>' + sgn(s.n) + '</i>' + (ex ? ' <i>' + sgn(ex) + '</i>' : '') + '</span> = <b>' + (d + s.n + ex) + '</b>';
+        };
+        if (sk) {
+          f.addEventListener('input', calc);
+          f.addEventListener('change', function (e) {
+            var b = box.querySelector('.ct-bonus b');
+            if (e.target.name === 'skill' && b) b.outerHTML = skB(f.skill.value);
+            calc();
+          });
+          calc();
+        }
         f.addEventListener('submit', function (e) {
           e.preventDefault();
           if (dieOf(f) === null) { var er = box.querySelector('.roll-err'); er.textContent = 'Впишите, что выпало на к20.'; er.hidden = false; f.d1.focus(); return; }
@@ -721,36 +747,88 @@
     } else if (c.type === 'reaction') {
       // «Использовать реакцию?» (turntables/reactions.py): Мастер ждёт ответа несколько секунд; не бросок — выбор
       h = '<div class="check-card roll-card rq-card save-card react-card"><div class="rq-eyebrow">' + ic('u-shield') + '<span>Реакция</span></div>' +
-        '<h2>Использовать реакцию?</h2><div class="rq-who"><span class="rq-hero"><b>' + esc(c.name) + '</b></span></div><p class="rq-what">' + esc(String(c.text).replace(/\s*Использовать реакцию\?\s*$/, '')) + '</p>' +
+        '<h2>Использовать реакцию?</h2><p class="rq-hero">' + esc(c.name) + '</p><p class="rq-what">' + esc(String(c.text).replace(/\s*(Использовать реакцию|Подчинение удачи)\?\s*$/, '')) + '</p>' +
         '<div class="react-opts">' + c.offers.map(function (o) {
           return '<button type="button" class="btn react-opt" data-choice="' + esc(o.id) + '"><b>' + esc(o.name) + '</b><small>' + esc(o.text) + '</small></button>' +
-            (o.id === 'deflect' ? '<label class="rq-die react-d10"><span>к10 для «Отражения снарядов»</span><input type="number" min="1" max="10" inputmode="numeric" name="d10" placeholder="—"></label>' : '');
+            (o.id === 'deflect' ? '<label class="rq-die react-d10"><span>к10 для «Отражения снарядов»</span><input type="number" min="1" max="10" inputmode="numeric" name="d10" placeholder="—"></label>' : '') +
+            (o.id === 'bend' ? '<label class="rq-die react-d10"><span>к4 для «Подчинения удачи»</span><input type="number" min="1" max="4" inputmode="numeric" name="d4" placeholder="—"></label>' : '');
         }).join('') + '<button type="button" class="btn btn-ghost react-opt react-no" data-choice="no">Нет, не использовать</button></div>' +
+        '<p class="roll-err flash flash-error" role="alert" hidden></p>' +
         '<p class="muted small rq-foot" aria-live="polite">' + ic('u-hourglass') + ' Мастер ждёт ответа ещё ' + c.left + ' с.</p></div>';
       after = null;
       setTimeout(function () {
         box.querySelectorAll('.react-opt').forEach(function (b) {
           b.onclick = function () {
+            // кость реакции («Отражение снарядов» — к10, «Подчинение удачи» — к4) вписывают до выбора: окно после ответа закрывается
+            var die = {deflect: ['d10', 10], bend: ['d4', 4]}[b.dataset.choice], inp = die && box.querySelector('input[name=' + die[0] + ']');
+            if (inp && !(+inp.value >= 1 && +inp.value <= die[1])) {
+              var er = box.querySelector('.roll-err'); er.textContent = 'Сначала впишите, что выпало на к' + die[1] + '.'; er.hidden = false; inp.focus(); return;
+            }
             var fd = new FormData(); fd.set('choice', b.dataset.choice); fd.set('csrf_token', CFG.csrf);
-            var d10 = box.querySelector('input[name=d10]'); if (d10 && d10.value) fd.set('d10', d10.value);
+            if (inp) fd.set(die[0], inp.value);
             handled[c.key] = 1; close();
             fetch(c.url, {method: 'POST', body: fd, credentials: 'same-origin', headers: {'X-Requested-With': 'fetch'}})
               .then(function (r) { return r.json(); }).then(function (j) { if (j && j.href) location.href = j.href; pending = true; refresh(); poll(true); });
           };
         });
       }, 0);
-    } else if (c.type === 'wild') {
-      // волна дикой магии (turntables/resources_plus.py): к20, на 1 — к100
-      var big = c.stage === 'd100', heal = c.stage === 'dice';      // dice — строка волны «восстановите 2к10 хитов» (1.22)
-      h = rollWin({cls: 'save-card wild-card', icon: 'u-swirl', eyebrow: 'Дикая магия', title: heal ? 'Волна: бросьте ' + c.dice : big ? 'Волна! Бросьте к100' : 'Волна дикой магии?',
-        who: '<b>' + esc(c.name) + '</b>', what: heal ? esc(c.row || '') + ' Хиты прибавятся сами.' : big ? 'Выпала 1: эффект волны по таблице к100.' : 'Бросьте к20: на 1 случится волна дикой магии.',
-        enter: true, sum: false, label: heal ? 'Сумма на ' + c.dice : big ? 'Выпало на к100' : 'Выпало на к20', min: heal ? 2 : 1, max: big ? 100 : 20,
+    } else if (c.type === 'wild' && c.kind !== 'barb' && c.stage === 'pick') {
+      // волна дикой магии чародея, «Контролируемый хаос» (14 уровень, turntables/resources_plus.py): одна из двух строк таблицы
+      h = '<div class="check-card roll-card rq-card save-card wild-card"><div class="rq-eyebrow">' + ic('u-swirl') + '<span>Дикая магия</span></div>' +
+        '<h2>Волна: выберите строку</h2><p class="rq-hero">' + esc(c.name) + '</p><p class="rq-what">Контролируемый хаос: выпало ' +
+        esc((c.rolls || []).join(' и ')) + '. Возьмите одну из двух строк таблицы.</p>' +
+        '<div class="react-opts">' + (c.choices || []).map(function (o) {
+          return '<button type="button" class="btn react-opt" data-n="' + o.n + '"><b>к100 = ' + o.n + '</b><small>' + esc(o.text) + '</small></button>';
+        }).join('') + '</div><div class="row check-btns">' + later(c) + '</div></div>';
+      setTimeout(function () {
+        box.querySelectorAll('.react-opt[data-n]').forEach(function (b) {
+          b.onclick = function () { var fd = new FormData(); fd.set('value', b.dataset.n); fd.set('action', 'pick'); post(c.url, fd, c.key); };
+        });
+      }, 0);
+    } else if (c.type === 'wild' && c.kind === 'barb' && c.stage === 'pick') {
+      // всплеск дикости варвара, «Контролируемый всплеск» (turntables/resources_plus.py): выбрать один из выпавших эффектов
+      h = '<div class="check-card roll-card rq-card save-card wild-card"><div class="rq-eyebrow">' + ic('u-swirl') + '<span>Дикая магия</span></div>' +
+        '<h2>Всплеск: выберите эффект</h2><p class="rq-hero">' + esc(c.name) + '</p><p class="rq-what">' +
+        esc('Выпало ' + (c.rolls || []).join(' и ') + (c.rolls && c.rolls[0] === c.rolls[1] ? ': дубль, можно взять любой эффект таблицы.' : ': возьмите один из двух.')) + '</p>' +
+        '<div class="react-opts">' + (c.choices || []).map(function (o) {
+          return '<button type="button" class="btn react-opt" data-n="' + o.n + '"><b>' + o.n + '. ' + esc(o.title) + '</b><small>' + esc(o.text) + '</small></button>';
+        }).join('') + '</div><div class="row check-btns">' + later(c) + '</div></div>';
+      setTimeout(function () {
+        box.querySelectorAll('.react-opt[data-n]').forEach(function (b) {
+          b.onclick = function () { var fd = new FormData(); fd.set('value', b.dataset.n); fd.set('action', 'pick'); post(c.url, fd, c.key); };
+        });
+      }, 0);
+    } else if (c.type === 'wild' && c.kind === 'barb') {
+      // всплеск дикости варвара: к8 при входе в ярость (с 14 уровня — две к8); «Тёмные щупальца» — 1к12 временных хитов
+      var t12 = c.stage === 'dice', pair = !t12 && c.two;
+      h = rollWin({cls: 'save-card wild-card', icon: 'u-swirl', eyebrow: 'Дикая магия', title: t12 ? 'Всплеск: бросьте 1к12' : pair ? 'Всплеск дикости: бросьте две к8' : 'Всплеск дикости: бросьте к8',
+        who: '<b>' + esc(c.name) + '</b>', what: t12 ? esc(c.row || '') + ' Временные хиты запишутся сами.'
+          : (c.why === 'backlash' ? 'Нестабильная отдача: новый эффект заменит нынешний.' : 'Ярость пробуждает дикую магию: эффект по таблице к8 до конца ярости.') +
+            (pair ? ' Контролируемый всплеск: возьмёте один из двух, на дубле — любой.' : ''),
+        enter: true, sum: false, label: t12 ? 'Выпало на к12' : pair ? 'Первая к8' : 'Выпало на к8', pair: pair ? 'Вторая к8' : '', min: 1, max: t12 ? 12 : 8,
         btns: '<button class="btn">Записать</button>' + later(c)});
       after = function (f) {
         f.addEventListener('submit', function (e) {
           e.preventDefault();
-          if (dieOf(f) === null) { var er = box.querySelector('.roll-err'); er.textContent = 'Впишите число от ' + (heal ? 2 : 1) + ' до ' + (big ? 100 : 20) + '.'; er.hidden = false; f.d1.focus(); return; }
-          var fd = new FormData(); fd.set('value', f.d1.value); fd.set('action', 'roll'); post(c.url, fd, c.key);
+          var hi = t12 ? 12 : 8, bad = [f.d1].concat(pair ? [f.d2] : []).filter(function (i) { return !(+i.value >= 1 && +i.value <= hi); });
+          if (bad.length) { var er = box.querySelector('.roll-err'); er.textContent = 'Впишите число от 1 до ' + hi + (pair ? ' на обеих костях.' : '.'); er.hidden = false; bad[0].focus(); return; }
+          var fd = new FormData(); fd.set('value', f.d1.value); if (pair) fd.set('value2', f.d2.value); fd.set('action', 'roll'); post(c.url, fd, c.key);
+        });
+      };
+    } else if (c.type === 'wild') {
+      // волна дикой магии (turntables/resources_plus.py): к20, на 1 — к100
+      var big = c.stage === 'd100', heal = c.stage === 'dice', two = big && c.two;      // dice — строка волны «восстановите 2к10 хитов» (1.22)
+      h = rollWin({cls: 'save-card wild-card', icon: 'u-swirl', eyebrow: 'Дикая магия', title: heal ? 'Волна: бросьте ' + c.dice : two ? 'Волна! Бросьте два к100' : big ? 'Волна! Бросьте к100' : 'Волна дикой магии?',
+        who: '<b>' + esc(c.name) + '</b>', what: heal ? esc(c.row || '') + ' Хиты прибавятся сами.' : two ? 'Контролируемый хаос: потом выберете одну из двух строк таблицы.'
+          : big ? 'Бросок на эффект волны дикой магии.' : 'Бросьте к20: на 1 случится волна дикой магии.',
+        enter: true, sum: false, label: heal ? 'Сумма на ' + c.dice : two ? 'Первый к100' : big ? 'Выпало на к100' : 'Выпало на к20', pair: two ? 'Второй к100' : '',
+        min: heal ? 2 : 1, max: big ? 100 : 20, btns: '<button class="btn">Записать</button>' + later(c)});
+      after = function (f) {
+        f.addEventListener('submit', function (e) {
+          e.preventDefault();
+          var lo = heal ? 2 : 1, hi = big ? 100 : 20, bad = [f.d1].concat(two ? [f.d2] : []).filter(function (i) { return !(+i.value >= lo && +i.value <= hi); });
+          if (bad.length) { var er = box.querySelector('.roll-err'); er.textContent = 'Впишите число от ' + lo + ' до ' + hi + (two ? ' на обоих к100.' : '.'); er.hidden = false; bad[0].focus(); return; }
+          var fd = new FormData(); fd.set('value', f.d1.value); if (two) fd.set('value2', f.d2.value); fd.set('action', 'roll'); post(c.url, fd, c.key);
         });
       };
     } else if (c.type === 'itemp') {
@@ -850,7 +928,7 @@
         '<div class="row check-btns"><button type="button" class="btn later">Понятно</button>' +
         (c.can_end ? '<button type="button" class="btn btn-ghost turn-end">Закончить ход</button>' : '') +
         (location.pathname === c.url.split('#')[0] ? '' : '<a class="btn btn-ghost" href="' + esc(c.url) + '">К бою →</a>') + '</div>' +
-        '<button type="button" class="linkbtn small turn-push" data-push-offer hidden>' + ic('u-bell') + ' Присылать «Ваш ход!» на это устройство, даже при погасшем экране</button></div>';
+        '<button type="button" class="btn btn-ghost btn-small turn-push" data-push-offer="' + esc(c.key) + '" hidden title="«Ваш ход!» придёт на это устройство, даже если вкладка закрыта или экран погас">' + ic('u-bell') + ' Включить уведомления о ходе</button></div>';
     }
     box.innerHTML = h;
     if (window.Push) window.Push.paint();
@@ -865,7 +943,7 @@
     }
     if (f && f.d1 && c.type === 'contest' && c.hero_id && window.RollExtras && f.querySelector('.rq-extras')) {     // состязание: бонус навыка прибавит сайт
       RollExtras.mount(f.querySelector('.rq-extras'), {hero: c.hero_id, kind: 'check', label: c.kind === 'grapple' ? 'захват' : 'толчок', d1: function () { return f.d1; },
-        onSum: function (s) { f.dataset.extra = s; }, onD1: function (v) { f.d1.value = v; f.dispatchEvent(new Event('input')); }});
+        onSum: function (s) { f.dataset.extra = s; f.dispatchEvent(new Event('input')); }, onD1: function (v) { f.d1.value = v; f.dispatchEvent(new Event('input')); }});
     }
     var te = box.querySelector('.turn-end');
     if (te) te.onclick = function () { var fd = new FormData(); fd.set('cb', c.cb); post(c.end_url, fd, c.key); };
@@ -940,8 +1018,11 @@
     rollOpen = r.key; noticeOpen = null;
     box.innerHTML = '<div class="check-card roll-card rq-card"><div class="rq-eyebrow">' + ic('u-dice') + '<span>Мастер просит бросок</span></div>' +
       '<h2>' + esc(r.label) + '</h2>' +
-      '<div class="rq-who"><span class="rq-hero">' + esc(r.hero) + '</span>' +
-      '<span class="rq-bonus"><small>бонус к d20</small><b>' + esc(r.bonus) + '</b></span></div>' +
+      '<p class="rq-hero">' + esc(r.hero) + '</p><div class="rq-who"><span class="rq-bonus"><small>Бонус</small>' + (r.parts ?
+        // из чего бонус — по нажатию на число (пунктир, подсказка .xv из static/checks.js), как в проверке из листа героя
+        '<b class="xv" tabindex="0" role="button" aria-label="Бонус ' + esc(r.bonus) + ': из чего он" data-xv="' + esc(JSON.stringify({t: 'Бонус ' + r.bonus,
+          l: r.parts.map(function (p) { return [p[0], sgn(+p[1])]; }).concat([['Итого к броску', r.bonus]])})) + '">' + esc(r.bonus) + '</b>'
+        : '<b>' + esc(r.bonus) + '</b>') + '</span></div>' +
       (r.note ? '<blockquote class="rq-note">' + esc(r.note) + '</blockquote>' : '') +
       '<form class="rq-form" novalidate><div class="rq-modes seg radio-seg" role="radiogroup" aria-label="Как бросаете">' +
       ROLL_MODES.map(function (m) { return '<label><input type="radio" name="mode" value="' + m[0] + '"' + (m[0] === (r.adv || '') ? ' checked' : '') + '><span>' + m[2] + m[1] + '</span></label>'; }).join('') + '</div>' +
@@ -967,7 +1048,7 @@
     function sync() {
       box.querySelector('.rq-d2').hidden = !two();
       box.querySelector('.rq-dice').classList.toggle('two', two());
-      box.querySelector('.rq-d1').textContent = two() ? 'Первая кость' : 'Выпало на d20';
+      box.querySelector('.rq-d1').textContent = two() ? 'Первая кость' : 'Выпало на к20';
       var e = eff();
       sum.classList.toggle('ready', e != null);
       sum.innerHTML = e == null ? esc(HINT) : '<span class="rq-eq">' + e + ' <i>' + esc(r.bonus) + '</i>' + (plus ? ' <i>+' + plus + '</i>' : '') + '</span> = <b>' + (e + r.bonus_n + plus) + '</b>';

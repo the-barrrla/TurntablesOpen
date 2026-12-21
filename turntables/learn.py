@@ -293,7 +293,8 @@ def install(a):
         u = a.current_user()
         delete_worlds(u["id"])
         if seat:
-            get_db().execute("UPDATE ritual_seat SET stage = 'password' WHERE uid = ?", (u["id"],))
+            get_db().execute("UPDATE ritual_seat SET stage = 'password' WHERE uid = ? AND alias != ''"
+                             " AND rid IN (SELECT id FROM ritual_run WHERE phase != 'done')", (u["id"],))
         store({"done": info.get("done", [])}, 0, 0)
 
     def sign(ch):
@@ -307,7 +308,7 @@ def install(a):
     @a.login_required
     def learn_page():
         """Страница «Обучение»: все главы роли по разделам."""
-        if a.ritual_seat():
+        if a.ritual_novice_seat():
             return redirect(url_for("index"))
         u, lst = a.current_user(), chapters()
         info = info_of(u)
@@ -326,7 +327,7 @@ def install(a):
     @a.login_required
     def tutorial_leave():
         """Закончить начатую и отложенную главу: учебная кампания убирается с главной."""
-        if a.ritual_seat():
+        if a.ritual_novice_seat():
             abort(409)
         leave(info_of(a.current_user()))
         return redirect(url_for("learn_page"))
@@ -337,7 +338,7 @@ def install(a):
         """Начать: ch — одна глава; без неё — полный туториал (с первой непройденной, restart=1 — с самого начала).
         resume=1 — продолжить с того же места. После ритуала всегда полный и с начала."""
         f, u = request.form, a.current_user()
-        info, seat = info_of(u), a.ritual_seat()
+        info, seat = info_of(u), a.ritual_novice_seat()
         # за столом ритуала повторное «Начать» (две вкладки, «назад» в браузере) продолжает, а не сбрасывает пройденное
         if (u["tutorial_on"] if seat else f.get("resume")) and world_id() and chapter(info.get("ch")):
             store(info, None, 1)
@@ -372,7 +373,7 @@ def install(a):
             return {"on": False}
         ch, steps, info, w = current()
         s, action, same = steps[st["i"]], request.form.get("action"), request.form.get("key") == st["key"]
-        seat = a.ritual_seat()
+        seat = a.ritual_novice_seat()
         after = next_chapter(ch, info)
         if action == "next" and same:
             if s["kind"] == "outro" and after:

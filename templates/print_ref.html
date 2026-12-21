@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="ru" class="print-page">
+<head>
+{% include "_print_head.html" %}
+<title>{{ title }} — {{ meta.title }} · печать</title>
+</head>
+<body>
+{# Карточка справочника одна на листе: без кнопок, закладок, заметок и цен Мастера (tv=True) #}
+<header class="pr-bar"><div><h1>{{ title }}</h1><p>{{ meta.title }} · лист A4, можно сохранить в PDF</p></div>
+  <div class="pr-acts"><a href="{{ url_for('ref_section', sec=sec, rid=rid) }}">← к справочнику</a><button type="button" class="pr-btn" data-print>Печать</button></div></header>
+<main class="pr-sheet pr-flow pr-one">
+  {% with tv=True, frag=True %}{% include "_ref_record.html" %}{% endwith %}
+  <p class="pr-foot">{{ world_name }} · Справочник · {{ meta.title }}</p>
+</main>
+</body>
+</html>

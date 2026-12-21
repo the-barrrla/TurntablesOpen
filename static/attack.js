@@ -6,10 +6,13 @@
   var f = document.getElementById('action-form'), cfg = box.dataset, info = null, busy = 0, extra = 0;
   var $ = function (s) { return box.querySelector(s); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); };
-  var SRC = ['src-weapon', 'src-melee', 'src-monster'];
+  var SRC = ['src-weapon', 'src-melee', 'src-monster'];        // у «— без оружия —» в «Чем бьёт» адрес выбранного приёма — в data-src
 
   function srcSel() {
-    for (var i = 0; i < SRC.length; i++) { var el = document.getElementById(SRC[i]); if (el && el.value) return SRC[i] + '=' + el.value; }
+    for (var i = 0; i < SRC.length; i++) {
+      var el = document.getElementById(SRC[i]); if (!el || !el.value) continue;
+      var o = el.selectedOptions[0]; return (o && o.dataset.src) || SRC[i] + '=' + el.value;
+    }
     return '';
   }
   function target() { return $('#atk-target').value; }
@@ -37,7 +40,12 @@
     var sel = srcSel(), t = target();
     clearResult(); info = null; document.dispatchEvent(new CustomEvent('atk-info', {detail: null}));
     $('.atk-body').hidden = !(sel && t);
-    if (!sel || !t) { $('.atk-head').textContent = sel ? 'Выберите цель атаки.' : 'Выберите, чем атаковать: оружие, приём или действие существа.'; return; }
+    if (!sel || !t) {
+      var own = document.getElementById('own-weapon');        // своё оружие (action.html): бонуса сайт не знает
+      $('.atk-head').textContent = sel ? 'Выберите цель атаки.' : own && own.value.trim() ? 'Своё оружие сайт не считает: бросок атаки — за столом.'
+        : 'Выберите, чем атаковать: оружие, приём или действие существа.';
+      return;
+    }
     var my = ++busy, th = $('#atk-thrown');
     var q = '?actor=' + encodeURIComponent(cfg.actor) + '&target=' + encodeURIComponent(t) + '&src=' + encodeURIComponent(sel) + (th && th.checked ? '&thrown=1' : '');
     fetch(cfg.info + q, {credentials: 'same-origin'}).then(function (r) { return r.json(); }).then(function (j) {
@@ -47,8 +55,8 @@
       document.dispatchEvent(new CustomEvent('atk-info', {detail: j}));        // «Оглушить, а не убить» — только у рукопашной (action.html)
       $('.atk-head').textContent = '';
       // бонус, урон и (Мастеру) КД цели — плашками, как в окнах бросков
-      $('.atk-who').innerHTML = '<span class="rq-bonus"><small>к попаданию</small><b>' + esc(j.bonus_txt) + '</b></span>' +
-        '<span class="rq-hero atk-dmg-pill">' + esc(j.dmg) + '</span>' +
+      $('.atk-who').innerHTML = '<span class="rq-bonus"><small>К попаданию</small><b>' + esc(j.bonus_txt) + '</b></span>' +
+        '<span class="rq-bonus atk-dmg-pill"><small>Урон</small><b>' + esc(String(j.dmg).replace(/^Урон:\s*/, '')) + '</b></span>' +
         (j.ac !== undefined ? '<span class="rq-bonus rq-dc atk-gm" data-tip="Видит только Мастер"><small>КД цели</small><b>' + (j.ac === null ? '?' : j.ac) +
           (j.cover ? '+' + j.cover : '') + '</b></span>' : '');
       $('.atk-reasons').innerHTML = j.reasons.map(function (r) {
@@ -123,11 +131,13 @@
   // присылает её в ответе (j.fx), та же идёт на телевизоре. Сцены ждут, пока человек печатает, поэтому поле к20 отпускаем,
   // а к полю урона (если попал) возвращаемся после сцены.
   var focusAmount = false, hooked = false;
-  function toAmount() { if (!focusAmount) return; focusAmount = false; var amt = document.getElementById('amount'); if (amt) amt.focus(); }
+  function glow() { var r = document.querySelector('.atk-result.fx-wait'); if (r) r.classList.remove('fx-wait'); }       // свечение крита — после сцены
+  function toAmount() { glow(); if (!focusAmount) return; focusAmount = false; var amt = document.getElementById('amount'); if (amt) amt.focus(); }
   function rollScene(j) {
     if (!j.fx || !window.FX || !window.liveFx) return false;
     if (!hooked) { hooked = true; FX.onIdle(toAmount); }      // fx.js загружается позже этого файла — подписываемся при первой сцене
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    if (j.crit) { var r = document.querySelector('.atk-result.atk-crit'); if (r) r.classList.add('fx-wait'); }
     focusAmount = !!j.hit;
     window.liveFx(j.fx);
     if (!FX.busy()) toAmount();        // сцену уже показывали (повтор броска) — сразу к урону
@@ -192,6 +202,7 @@
     if (SRC.indexOf(id) >= 0 || id === 'atk-target' || id === 'atk-thrown') load();
     if (e.target.classList.contains('atk-r')) { clearResult(); mode(); }
   });
+  f.addEventListener('input', function (e) { if (e.target.id === 'own-weapon' && !srcSel()) load(); });
   $('#atk-go').addEventListener('click', roll);
   box.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type === 'number') { e.preventDefault(); roll(); } });
   // цель из списка «Цели» — подставить в окно, если там ещё пусто

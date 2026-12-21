@@ -1,5 +1,5 @@
 """Таблицы случайностей: разбор списка, диапазоны, встроенные таблицы, бросок «всем / только мне»,
-действия строк (добыча, состояние, эффект), свои таблицы и копии встроенных, доступ только Мастеру."""
+действия строк (добыча, состояние, эффект, хиты до 0), свои таблицы и копии встроенных, доступ только Мастеру."""
 import json
 from common import *
 import seed  # noqa: F401  (Мастер gm, игроки pl и pl2 с героями Торин и Элара)
@@ -27,8 +27,11 @@ for t in RD.tables():
     ok(not RT.check_rows(t["rows"], t["die"]), f"встроенная «{t['name']}» покрывает к{t['die']} без дыр и повторов")
     ok(all(RT.clean_act(r["act"]) == r["act"] for r in t["rows"] if r["act"]), f"действия «{t['name']}» допустимы")
 names = {t["key"] for t in RD.tables()}
-ok({"trinkets", "wild-magic", "injuries", "madness-short", "madness-long", "madness-forever", "massive-damage", "chase-city", "chase-wild",
+ok({"trinkets-phb", "trinkets", "wild-magic", "injuries", "madness-short", "madness-long", "madness-forever", "massive-damage", "chase-city", "chase-wild",
     "enc-forest", "enc-mountains", "enc-city", "loot-cr0", "loot-cr5", "loot-cr11", "loot-cr17"} <= names, "все встроенные таблицы и заготовки на месте")
+phb = next(t for t in RD.tables() if t["key"] == "trinkets-phb")
+ok(len(set(RD.TRINKETS_PHB)) == 100 and phb["name"] == "Безделушки 1" and phb["rows"][-1]["text"] == RD.TRINKETS_PHB[99]
+   and RT.label(100, 100, 100) == "00", "«Безделушки 1» — сто разных из Книги игрока, по одной на число к100")
 
 # ---------- страницы и доступ ----------
 gm, pl = client("gm", admin=True, create=False), client("pl", create=False)
@@ -50,7 +53,7 @@ ok(gm.get(f"/campaign/{cid}/tables/nope").status_code == 404, "нет такой
 r = gm.post(f"/campaign/{cid}/tables/trinkets/roll", data={"csrf_token": gm.t, "roll": "37", "show": "me"}).get_json()
 ok(r["ok"] and r["text"] == RD.TRINKETS[18] and not r["shown"], "37 на к100 — девятнадцатая безделушка (37–38)")
 log = q("SELECT text, gm_only FROM log_entries ORDER BY id DESC LIMIT 1")[0]
-ok("Безделушки (к100: 37)" in log["text"] and log["gm_only"] == 1, "«Только мне» — строка лога для Мастера")
+ok("Безделушки 2 (к100: 37)" in log["text"] and log["gm_only"] == 1, "«Только мне» — строка лога для Мастера")
 ok(not any("Безделушки" in t["text"] for t in pl.get("/live").get_json()["toasts"]), "игроки о нём не знают")
 r = gm.post(f"/campaign/{cid}/tables/wild-magic/roll", data={"csrf_token": gm.t, "roll": "100", "show": "all"}).get_json()
 ok(r["shown"] and q("SELECT gm_only FROM log_entries ORDER BY id DESC LIMIT 1")[0]["gm_only"] == 0, "«Показать всем» — строка лога всем")
@@ -68,7 +71,7 @@ ev = [json.loads(r["data"]) for r in q("SELECT data FROM fx_events WHERE kind = 
 ok(ev and ev[-1]["item"]["k"] == "coins" and not q("SELECT 1 FROM fx_events WHERE kind = 'loot-cards'"), "только монеты — одна карта с монетами")
 ok(gm.post(f"/campaign/{cid}/tables/loot-cr5/apply", data={"csrf_token": gm.t, "roll": "40", "coin_0": "21"}).status_code == 400,
    "пока не вписано, что выпало на все кости, — не кладётся")
-r = gm.post(f"/campaign/{cid}/tables/madness-short/apply", data={"csrf_token": gm.t, "roll": "85", "hero": [str(heroes["Торин"])], "rounds": "3"}).get_json()
+r = gm.post(f"/campaign/{cid}/tables/madness-short/apply", data={"csrf_token": gm.t, "roll": "85", "hero": [str(heroes["Торин"])], "rounds": "3", "dur": "5"}).get_json()
 st = json.loads(q("SELECT data FROM character_state WHERE character_id = ?", (heroes["Торин"],))[0]["data"])
 ok(r["ok"] and any(c["key"] == "stunned" and c["rounds"] == 3 for c in st["conditions"]), "безумие 81–90: Торин ошеломлён на 3 раунда")
 ok(any("Безумие: ошеломлён" in m["t"] for m in st.get("marks", [])), "и эффект с текстом строки")
@@ -82,6 +85,30 @@ ok(sum(1 for m in st["marks"] if m["t"].startswith("Травма")) == 2, "тр�
 ok(gm.post(f"/campaign/{cid}/tables/injuries/apply", data={"csrf_token": gm.t, "roll": "18", "hero": [str(heroes["Элара"])]}).status_code == 400,
    "у «Небольшого шрама» действия нет")
 ok(gm.post(f"/campaign/{cid}/tables/injuries/apply", data={"csrf_token": gm.t, "roll": "4"}).status_code == 400, "без героя — нельзя")
+r = gm.post(f"/campaign/{cid}/tables/massive-damage/apply", data={"csrf_token": gm.t, "roll": "1", "hero": [str(heroes["Торин"])]}).get_json()
+st = json.loads(q("SELECT data FROM character_state WHERE character_id = ?", (heroes["Торин"],))[0]["data"])
+ok(r["ok"] and st["hp"] == 0 and any(c["key"] == "unconscious" for c in st["conditions"]) and st["death"] == {"s": 0, "f": 0},
+   "массивный урон 1: Торин на 0 хитов, без сознания, спасброски от смерти")
+ok(q("SELECT undo FROM log_entries WHERE text LIKE '🎲 Массивный урон%' ORDER BY id DESC LIMIT 1")[0]["undo"], "уронить до 0 можно отменить")
+r = gm.post(f"/campaign/{cid}/tables/massive-damage/apply", data={"csrf_token": gm.t, "roll": "3", "hero": [str(heroes["Элара"]), str(heroes["Торин"])]}).get_json()
+st = json.loads(q("SELECT data FROM character_state WHERE character_id = ?", (heroes["Элара"],))[0]["data"])
+ok(r["ok"] and st["hp"] == 0 and st["death"] == {"s": 3, "f": 0} and "стабилизирован" in r["done"], "2–3: Элара на 0 хитов и стабилизирована")
+st = json.loads(q("SELECT data FROM character_state WHERE character_id = ?", (heroes["Торин"],))[0]["data"])
+ok(st["death"] == {"s": 3, "f": 0} and "уже на 0 хитов" in r["done"], "Торин уже на 0 — только стабилизируется")
+ok(gm.post(f"/campaign/{cid}/tables/massive-damage/apply", data={"csrf_token": gm.t, "roll": "9", "hero": [str(heroes["Элара"])]}).status_code == 400,
+   "«Обходится без последствий» — без действия")
+from turntables import tracker as TR
+hero = TR.Ctx("Гость", hp_max=20)
+st, notes = dict(TR.default_state(), hp=12, form={"name": "Волк", "hp": 5, "hp_max": 11}), []
+RT.drop_to_zero(st, hero, False, notes)
+ok(st["form"] is None and st["hp"] == 12 and st["form_end"] and "облик спал" in notes[0], "в облике до 0 падают хиты формы — облик спадает")
+st, notes = dict(TR.default_state(), hp=12, marks=[{"k": "spell", "sp": "death-ward", "t": "Защита от смерти"}]), []
+RT.drop_to_zero(st, hero, False, notes)
+ok(st["hp"] == 1 and not st["marks"] and not st["conditions"], "«Защита от смерти» оставляет 1 хит")
+st, notes = dict(TR.default_state(), hp=12, conc={"spell": "Благословение", "rounds": 10}), []
+RT.drop_to_zero(st, hero, True, notes)
+ok(st["hp"] == 0 and st["conc"] is None and st["death"] == {"s": 3, "f": 0}, "на 0 хитов концентрация теряется")
+ok(RT.parse_act("hp0-stable", "") == {"t": "hp0-stable"} and RT.act_text({"t": "hp0"}) == "Хиты до 0", "«Хиты до 0» есть и в своих таблицах")
 ok(pl.post(f"/campaign/{cid}/tables/loot-cr0/apply", data={"csrf_token": pl.t, "roll": "50", "coin_0": "9"}).status_code in (302, 403),
    "игрок действия таблиц не выполняет")
 

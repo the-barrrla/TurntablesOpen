@@ -1,0 +1,10 @@
+{# Общие части подготовки ритуала сбора: страница «Ритуал сбора» (ritual_admin.html) и блок в «Подготовке сессии»
+   (_ritual_setup.html). Стили — static/ritual-setup.css. #}
+{# Заставка сбора и комната ожидания: плитки-переключатели с кадром сцены (animation-lab/ritual-previews, tools/ritual_previews.py).
+   Выбираются отдельно — любая заставка идёт с любой комнатой. #}
+{% macro scene_picker(field, legend, items, value, note) %}<fieldset class="ritual-scenes"><legend>{{ legend }}</legend>
+<div class="lb-picker">{% for it in items %}<label class="lb-tile ritual-scene-tile"><input type="radio" name="{{ field }}" value="{{ it.id }}" {% if it.id == value or (not value and loop.first) %}checked{% endif %}><span class="lb-prev ritual-scene-prev"><img src="{{ url_for('animation_lab', name='ritual-previews/' ~ field ~ '-' ~ it.id ~ '.webp') }}" alt="" width="480" height="270" loading="lazy" decoding="async"></span><span class="lb-name">{{ it.name }}</span><span class="ritual-scene-note">{{ it.note }}</span></label>{% endfor %}</div>
+<p class="muted small">{{ note }}</p></fieldset>{% endmacro %}
+{# Имя участника: подсказки из базы имён с первых букв (suggest.js) и переключатель пола, который ставится по имени (ritual-names.js). #}
+{% macro name_hints() %}data-person-name data-suggest="names" data-suggest-list="ritual-names" data-suggest-start autocomplete="off"{% endmacro %}
+{% macro gender_switch(name, value, form='') %}<span class="seg seg-radio ritual-gender" role="radiogroup" aria-label="Пол">{% for v, short, full in [('m', 'М', 'Мужской'), ('f', 'Ж', 'Женский')] %}<label title="{{ full }}"><input type="radio" name="{{ name }}" value="{{ v }}" aria-label="{{ full }}" {% if form %}form="{{ form }}"{% endif %} {{ 'checked' if value == v }}><span>{{ short }}</span></label>{% endfor %}</span>{% endmacro %}

@@ -22,12 +22,12 @@
       document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !box.hidden) close(); });
     }
     var mode = c.fail.length ? 'normal' : (c.dis.length && !c.adv.length ? 'dis' : (c.adv.length && !c.dis.length ? 'adv' : 'normal'));
-    var parts = c.parts.map(function (p) { return '<tr><td>' + esc(p[0]) + '</td><td>' + fmt(p[1]) + '</td></tr>'; }).join('') +
-      '<tr class="sum"><td>Итого к броску</td><td>' + fmt(c.bonus_n) + '</td></tr>';
+    // из чего бонус — по нажатию на само число (пунктир, общая подсказка «откуда это число» .xv ниже в этом файле)
+    var xv = JSON.stringify({t: 'Бонус ' + fmt(c.bonus_n), l: c.parts.map(function (p) { return [p[0], fmt(p[1])]; }).concat([['Итого к броску', fmt(c.bonus_n)]])});
     // тот же вид, что у всех окон бросков: кто и бонус → ▲/▼ → причины → к20 → «Можно добавить» → итог → кнопки
     var h = '<div class="check-card roll-card rq-card chk-card"><button type="button" class="roll-x" aria-label="Закрыть">×</button>' +
       '<div class="rq-eyebrow">' + ic('u-dice') + '<span>' + (/^sv:/.test(c.key) ? 'Спасбросок' : 'Проверка') + '</span></div><h2>' + esc(c.name) + '</h2>' +
-      '<div class="rq-who"><span class="rq-hero"><b>' + esc(data.name) + '</b></span><span class="rq-bonus"><small>бонус к d20</small><b>' + fmt(c.bonus_n) + '</b></span></div>' +
+      '<p class="rq-hero">' + esc(data.name) + '</p><div class="rq-who"><span class="rq-bonus"><small>Бонус</small><b class="xv" tabindex="0" role="button" data-xv="' + esc(xv) + '" aria-label="Бонус ' + fmt(c.bonus_n) + ': из чего он">' + fmt(c.bonus_n) + '</b></span></div>' +
       '<div class="rq-modes seg radio-seg chk-mode" role="radiogroup" aria-label="Как бросаете">' +
       [['normal', 'Обычный'], ['adv', '▲ Преимущество'], ['dis', '▼ Помеха']].map(function (m) {
         return '<label><input type="radio" name="roll-mode" value="' + m[0] + '"' + (m[0] === mode ? ' checked' : '') + '><span>' + m[1] + '</span></label>';
@@ -36,16 +36,15 @@
       list(ic('u-blocked') + ' Автоматический провал', c.fail, 'fail') +
       list('▼ Помеха', c.dis, 'dis') + list('▲ Преимущество', c.adv, 'adv') +
       (c.adv.length && c.dis.length ? '<p class="small muted">Преимущество и помеха отменяют друг друга, бросается один к20.</p>' : '') +
-      '<details class="roll-parts-box"><summary class="small">Из чего бонус ' + fmt(c.bonus_n) + '</summary><table class="roll-parts">' + parts + '</table></details>' +
       list('Учтите', c.notes, 'notes');
     if (data.can_log) {
       h += '<form class="roll-form rq-form" novalidate>' +
         '<div class="rq-dice"><label class="rq-die"><span class="rq-d1">Выпало на к20</span><input name="d1" type="number" min="1" max="20" inputmode="numeric" autocomplete="off" placeholder="—"></label>' +
         '<label class="rq-die rq-d2 d2" hidden><span>Вторая кость</span><input name="d2" type="number" min="1" max="20" inputmode="numeric" autocomplete="off" placeholder="—"></label></div>' +
         '<div class="chk-extras rq-extras"></div><p class="rq-sum" aria-live="polite"></p>' +
-        '<label class="roll-note">Заметка (необязательно)<input name="note" maxlength="120" placeholder="напр. ищет ловушки у двери"></label>' +
+        '<details class="roll-note-box"><summary class="linkbtn small">Заметка в лог</summary><input name="note" maxlength="120" placeholder="напр. ищет ловушки у двери" aria-label="Заметка в лог"></details>' +
         '<div class="row check-btns"><button class="btn">' + ic('u-scroll') + ' Записать в лог</button><button type="button" class="btn btn-ghost roll-close">Закрыть</button></div>' +
-        '<p class="muted small roll-msg" role="status">Кубики бросают за столом. Записывать результат необязательно.</p></form>';
+        '<p class="muted small roll-msg" role="status"></p></form>';
     } else {
       h += '<p class="small">Бросьте за столом и назовите результат Мастеру.</p>' +
         '<div class="row check-btns"><button type="button" class="btn roll-close">Понятно</button></div>';
@@ -61,15 +60,15 @@
     function update() {
       var m = cur();
       box.querySelector('.roll-how').innerHTML = m === 'normal'
-        ? 'Бросьте <b>один к20</b> и прибавьте <b>' + fmt(c.bonus_n) + '</b>.'
-        : 'Бросьте <b>два к20</b>, возьмите <b>' + (m === 'adv' ? 'больший' : 'меньший') + '</b> и прибавьте <b>' + fmt(c.bonus_n) + '</b>.';
+        ? 'Бросьте <b>один к20</b>.'
+        : 'Бросьте <b>два к20</b>: в зачёт пойдёт <b>' + (m === 'adv' ? 'больший' : 'меньший') + '</b>.';
       if (!f) return;
       var two = m !== 'normal', sum = box.querySelector('.rq-sum');
       f.querySelector('.d2').hidden = !two;
       f.querySelector('.rq-dice').classList.toggle('two', two);
       f.querySelector('.rq-d1').textContent = two ? 'Первая кость' : 'Выпало на к20';
       var d1 = +f.d1.value, d2 = +f.d2.value;
-      if (!(d1 >= 1 && d1 <= 20)) { sum.classList.remove('ready'); sum.textContent = 'Впишите, что выпало на кубике, и сайт посчитает итог.'; return; }
+      if (!(d1 >= 1 && d1 <= 20)) { sum.classList.remove('ready'); sum.textContent = 'Впишите выпавшее, и сайт посчитает итог.'; return; }
       var d = two && d2 >= 1 && d2 <= 20 ? (m === 'adv' ? Math.max(d1, d2) : Math.min(d1, d2)) : d1;
       sum.classList.add('ready');
       sum.innerHTML = '<span class="rq-eq">' + d + ' <i>' + fmt(c.bonus_n) + '</i>' + (extra ? ' <i>+' + extra + '</i>' : '') + '</span> = <b>' + (d + c.bonus_n + extra) + '</b>' +

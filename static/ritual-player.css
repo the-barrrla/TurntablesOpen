@@ -54,3 +54,21 @@ form[data-float] label.fld+small{margin-top:-.75em}form[data-float] .fld-msg{mar
 #password h2{text-wrap:balance}main:has(>#password:not([hidden])){z-index:3}
 /* заголовок страницы для экранного диктора (визуально скрыт) */
 .rp-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* игрок с аккаунтом: небо сбора и своя звезда (static/ritual-touch.js) */
+.touch-main{min-height:100svh;display:grid;place-items:center;padding:max(1rem,env(safe-area-inset-top)) 1rem max(1rem,env(safe-area-inset-bottom))}
+.touch-canvas{z-index:0}.touch-main{z-index:1}
+#touch{width:min(100%,34rem);text-align:center;transition:opacity .42s ease-in}
+.touch-leave #touch{opacity:0}
+.touch-camp{margin:0;font:.72em/1.5 system-ui;color:#c5c6cc;letter-spacing:.14em;text-transform:uppercase;text-shadow:0 1px 10px #050814}
+.touch-name{margin:.15em 0 0;font-size:clamp(1.6em,8vw,2.6em);font-weight:400;color:#ffdf94;text-shadow:0 0 28px #e8ad584d,0 1px 14px #050814;overflow-wrap:anywhere}
+.touch-lead{margin:.35em 0 0;color:#e8e2d4;text-shadow:0 1px 14px #050814,0 0 4px #050814;transition:opacity .26s,transform .26s}
+.touch-lead.swap{opacity:0;transform:translateY(.3em)}
+.touch-sky{position:relative;width:min(88vw,26rem);aspect-ratio:1;margin:.4rem auto 0}
+/* сама звезда рисуется на холсте; кнопка — невидимая цель касания поверх неё */
+.touch-star{position:absolute;width:4.6rem;height:4.6rem;margin:-2.3rem 0 0 -2.3rem;padding:0;border:0;border-radius:50%;background:transparent;cursor:pointer;
+  -webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.touch-star:focus-visible{outline:2px solid #ffe9bd;outline-offset:4px}
+.touch-out{display:block;margin-top:.4rem;color:#c5c6cc;text-shadow:0 1px 10px #050814}
+.touch-out button{min-height:44px;padding:.4em 1.1em;font:inherit;color:#ffe9bd;background:#11172799;border:1px solid #c9a86a55;border-radius:.5rem;cursor:pointer}
+@media(hover:hover){.touch-out button:hover{border-color:#c9a86a}}

@@ -46,8 +46,8 @@ def genders():
 
 page = gm.get("/admin/ritual").text
 ok(page.count('<input name="names"') == 8 and 'data-suggest="names"' in page and "people-names.js?v=" in page, "восемь строк с подсказками из базы")
-r = manage("prepare", cid=cid, names=["Саша", "", "Женя", "Нина"], gender0="f", gender1="m", gender2="m", gender3="f")
-ok(r.status_code == 400 and "Сейчас имён: 3" in r.text, "пустые строки не считаются")
+r = manage("prepare", cid=cid, names=["Саша", "", "Женя"], gender0="f", gender1="m", gender2="m")
+ok(r.status_code == 400 and "Сейчас: 2" in r.text, "пустые строки не считаются")
 ok(re.search(r'name="gender0" value="f"[^>]*checked', r.text), "после ошибки выбранный пол остаётся")
 ok(manage("prepare", cid=cid, names=["Саша", "", "Женя", "Нина", "Никита"], gender0="f", gender1="m", gender2="m", gender3="f").status_code == 302, "сбор подготовлен")
 ok(genders() == ["f", "m", "f", "m"], "пол — выбранный Мастером в своей строке, а без выбора — по имени")

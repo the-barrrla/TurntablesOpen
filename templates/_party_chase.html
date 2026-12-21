@@ -34,8 +34,7 @@
         <button class="btn btn-small btn-ghost" name="action" value="dash">{{ icon('u-dash') }} Рывок</button>
         <details class="row-more chase-more"><summary aria-label="Ещё: {{ r.name }}" data-tip="Ещё|осложнение{{ ', скрыться' if r.side == 'quarry' }}, истощение, выбыл">⋯</summary><div class="row-more-menu">
           <div class="chase-opt"><input class="mini" name="roll" type="number" min="1" max="20" inputmode="numeric" placeholder="к20" aria-label="Осложнение: к20">
-            <button class="btn btn-small btn-ghost" name="action" value="comp">Осложнение</button>
-            <label class="check small" data-tip="Окно игроку|если в осложнении спасбросок или проверка героя"><input type="checkbox" name="open" value="1" checked> окно игроку</label></div>
+            <button class="btn btn-small btn-ghost" name="action" value="comp" data-tip="Осложнение|спасбросок или проверка героя — сразу окном у игрока">Осложнение</button></div>
           {% if r.side == 'quarry' %}<div class="chase-opt"><input class="mini" name="stealth" type="number" inputmode="numeric" placeholder="Скр." aria-label="Скрытность беглеца">
             <button class="btn btn-small btn-ghost" name="action" value="hide" data-tip="Скрыться|Скрытность против пассивного Восприятия преследователей">{{ icon('u-eye-off') }} Скрыться</button></div>{% endif %}
           <button class="linkbtn small" name="action" value="exh" onclick="this.form.d.value=1" data-tip="+ истощение|провал проверки Телосложения после лишнего рывка">+ истощение</button>
@@ -50,8 +49,7 @@
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="id" value="{{ chv.ask.id }}">
     <span class="chase-ask-t">{{ icon('u-dice') }} Конец хода: <b>{{ chv.ask.name }}</b>. Осложнение — попросите к20</span>
     <span class="chase-ask-ctl"><input class="mini" name="roll" type="number" min="1" max="20" inputmode="numeric" placeholder="к20" aria-label="Осложнение: к20">
-      <button class="btn btn-small" name="action" value="comp">Осложнение</button>
-      <label class="check small" data-tip="Окно игроку|если в осложнении спасбросок или проверка героя"><input type="checkbox" name="open" value="1" checked> окно игроку</label>
+      <button class="btn btn-small" name="action" value="comp" data-tip="Осложнение|спасбросок или проверка героя — сразу окном у игрока">Осложнение</button>
       <button class="linkbtn small" name="action" value="noask">без осложнения</button></span>
   </form>{% endif %}
   {% if chv.last %}<p class="small chase-last">{{ icon('u-warning') }} <b>Осложнение у {{ chv.last.who }}</b> (к20: {{ chv.last.roll }}): {{ chv.last.text }}{% if chv.last.asked and is_admin %} <span class="muted">У игрока окно: {{ chv.last.asked }}.</span>{% endif %}</p>{% endif %}

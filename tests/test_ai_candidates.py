@@ -32,7 +32,7 @@ r = c.get("/lab/whats-new.html"); ok(r.status_code == 200 and "whats-new.js" in 
 wn = (LAB / "whats-new.js").read_text(encoding="utf-8")
 wn = wn[wn.index("window.LAB_GROUPS = ["):]
 cut = wn.index("Уже на сайте")
-first = re.findall(r"\['([a-z0-9-]+)', '", wn[:cut])
+first = re.findall(r"\['([a-z0-9-]+)', '[^']*', '(?!Просили:)", wn[:cut])   # «Просили: … Сделано: …» — новые анимации, не выбор звука
 fin_js = (LAB / "fin-candidates.js").read_text(encoding="utf-8")
 ok(first and all(any(re.search(r"/(fresh|synth|eleven)-", f) for f, _db in cand.get(k, [])) or (k.startswith("fin-") and k + "/fresh-1" in fin_js) for k in first),
    "«Что нового»: у каждого звука для выбора есть новые варианты")

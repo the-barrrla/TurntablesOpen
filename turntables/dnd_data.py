@@ -1584,7 +1584,7 @@ def class_spells(data, g, level, cls_id=None):
                 own = None      # заклинание умения, которое игрок сам не подготовил: только способом умения
             if own and all(w["id"] != own for w in sp["ways"]):
                 sp["ways"].insert(0, cast_way(own, sp))
-        sp["source"] = sp["tag"] or (f"класс «{cls_name}»" if cls_name else "")
+        sp["source"] = sp["tag"] or cls_name or ""
         if sp["tag"] == "всегда подготовлено" and sp["en"].lower() in always_src:
             sp["source"] = f"{always_src[sp['en'].lower()]} — всегда подготовлено"
     return sorted(out, key=lambda x: (x["level"], x["name"]))

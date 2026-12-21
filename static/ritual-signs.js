@@ -677,10 +677,10 @@
     if (!compiled.has(def.id)) compiled.set(def.id, compile(def));
     return compiled.get(def.id);
   }
-  // Everything the scene needs to gather the sign from `count` stars; null when the party is not 4–8.
+  // Everything the scene needs to gather the sign from `count` stars; null when the party is not 3–8.
   function layout(id, count) {
     const sign = get(id), key = sign.id + ':' + count;
-    if (!Number.isInteger(count) || count < 4 || count > 8) return null;
+    if (!Number.isInteger(count) || count < 3 || count > 8) return null;
     if (!layouts.has(key)) {
       let made;
       if (sign.skies && sign.skies[count]) made = explicit(sign, sign.skies[count]);

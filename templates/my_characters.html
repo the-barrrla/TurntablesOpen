@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import char_card, add_card with context %}
+{% from "_macros.html" import char_card, add_card, lss_card with context %}
 {% block head_extra %}<link rel="stylesheet" href="{{ asset('charwin.css') }}">{% include "_deal_pre.html" %}{% endblock %}
 {% block title %}{{ 'Все персонажи' if is_admin else 'Мои персонажи' }}{% endblock %}
 {% block content %}
@@ -20,7 +20,7 @@
 {% endif %}
 {% for g in groups %}
   <h2 class="group-title">{{ g.title }}<span class="muted small"> ({{ 'текущая' if g.campaign.status == 'current' else 'завершена' }})</span></h2>
-  <div class="cards character-list" data-deal>{% for ch in g.characters %}{{ char_card(ch) }}{% endfor %}{% if is_admin and not owner %}{{ add_card(g.campaign.id) }}{% endif %}</div>
+  <div class="cards character-list" data-deal>{% for ch in g.characters %}{{ char_card(ch) }}{% endfor %}{% if is_admin and not owner %}{{ add_card(g.campaign.id) }}{{ lss_card(g.campaign.id) }}{% endif %}</div>
 {% endfor %}
 {% if not groups %}<p class="muted">{{ 'Ничего не найдено.' if is_admin else 'У вас пока нет персонажей.' }}</p>{% endif %}
 {% if not is_admin %}
@@ -41,7 +41,7 @@
   </form>
 </div>
 {% endif %}
-<div class="cards character-list">{{ add_card(None) }}</div>
+<div class="cards character-list">{{ add_card(None) }}{{ lss_card(None) }}</div>
 {% else %}
 <p class="muted">Мастер ещё не добавил вас ни в одну кампанию. Когда добавит, здесь можно будет создать персонажа.</p>
 {% endif %}

@@ -21,14 +21,15 @@
 {% if f_kind %}{% set shown = shown|selectattr('kind', 'equalto', f_kind)|list %}{% set leaving = leaving|selectattr('kind', 'equalto', f_kind)|list %}{% endif %}
 <div class="journal-layout">
   <div class="journal-main">
-    <nav class="journal-filters" aria-label="Фильтр">
-      <div class="jf-row">
+    {# фильтр — одна панель: статусы вкладками (.ptab), виды — значками своего цвета, у выбранного вида видно название #}
+    <nav class="journal-filters" aria-label="Фильтр записей">
+      <div class="jf-row jf-status" role="group" aria-label="Статус">
         {% for k, n in statuses + [('all', 'Все')] %}{% set cnt = threads|length if k == 'all' else threads|selectattr('status', 'equalto', k)|list|length %}
-        <a class="jf{{ ' on' if f_status == k }}" href="{{ url_for('journal', cid=c.id, status=k, kind=f_kind or None) }}">{{ n }} <i>{{ cnt }}</i></a>{% endfor %}
+        <a class="ptab jf" href="{{ url_for('journal', cid=c.id, status=k, kind=f_kind or None) }}"{% if f_status == k %} aria-current="page"{% endif %}>{{ n }}{% if cnt %} <i class="jf-n">{{ cnt }}</i>{% endif %}</a>{% endfor %}
       </div>
-      <div class="jf-row">
-        <a class="jf small-jf{{ ' on' if not f_kind }}" href="{{ url_for('journal', cid=c.id, status=f_status) }}">все виды</a>
-        {% for k, n, ic in kinds %}<a class="jf small-jf kind-{{ k }}{{ ' on' if f_kind == k }}" href="{{ url_for('journal', cid=c.id, status=f_status, kind=k) }}">{{ icon(ic) }} {{ n }}</a>{% endfor %}
+      <div class="jf-row jf-kinds" role="group" aria-label="Вид записи">
+        <a class="ptab jf jf-all" href="{{ url_for('journal', cid=c.id, status=f_status) }}"{% if not f_kind %} aria-current="page"{% endif %}>Все виды</a>
+        {% for k, n, ic in kinds %}<a class="ptab jf jf-kind kind-{{ k }}" href="{{ url_for('journal', cid=c.id, status=f_status, kind=k) }}" aria-label="{{ n }}"{% if f_kind == k %} aria-current="page"{% else %} title="{{ n }}"{% endif %}>{{ icon(ic) }}<span class="jf-label">{{ n }}</span></a>{% endfor %}
       </div>
     </nav>
 

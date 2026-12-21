@@ -1,11 +1,11 @@
 {% extends "base.html" %}
-{% from "_macros.html" import add_card, avatar, npc_avatar, dv_badge, cond_chips, val, npc_input, fx_attrs, silhouette with context %}
+{% from "_macros.html" import add_card, lss_card, avatar, npc_avatar, dv_badge, cond_chips, val, npc_input, fx_attrs, silhouette with context %}
 {% from "_checks.html" import chk_compact %}
 {% from "_sign_picker.html" import sign_picker, sign_picker_scripts %}
 {% import "_handouts.html" as ho with context %}
 {% from "_notes.html" import note_box with context %}
 {% block title %}Отряд{% endblock %}
-{% block head_extra %}<link rel="stylesheet" href="{{ asset('party-layout.css') }}">{% if hero_inv %}<link rel="stylesheet" href="{{ asset('hero-inv.css') }}">{% endif %}{% if is_admin %}<link rel="stylesheet" href="{{ asset('reference.css') }}"><link rel="stylesheet" href="{{ asset('ritual-sign-editor.css') }}"><link rel="stylesheet" href="{{ asset('ritual-sign-picker.css') }}">{% endif %}{% include "_deal_pre.html" %}{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('party-layout.css') }}">{% if hero_inv %}<link rel="stylesheet" href="{{ asset('hero-inv.css') }}">{% endif %}<link rel="stylesheet" href="{{ asset('packs.css') }}">{% if is_admin %}<link rel="stylesheet" href="{{ asset('reference.css') }}"><link rel="stylesheet" href="{{ asset('ritual-sign-editor.css') }}"><link rel="stylesheet" href="{{ asset('ritual-sign-picker.css') }}">{% endif %}{% include "_deal_pre.html" %}{% endblock %}
 {% block mainclass %}container party-page{% endblock %}
 {% block live_cid %}{{ c.id }}{% endblock %}
 
@@ -182,7 +182,7 @@
     <button type="button" class="btn btn-ghost" data-dialog="roll-dialog" data-tip="Попросить бросок у героев|сложность скрыта, итоги видите только вы">{{ icon('u-dice') }} Бросок</button>
     <button type="button" class="btn btn-ghost" data-dialog="msg-dialog" data-tip="Тайное послание|отдельным игрокам, разным разный текст">{{ icon('u-mail') }} Послание</button>
     <button type="button" class="btn btn-ghost" data-rtable="" data-cid="{{ c.id }}" data-tip="Таблицы случайностей|впишите выпавшее, и сайт найдёт строку. Её можно применить или показать всем">{{ icon('u-dice') }} Таблица</button>
-    <a class="btn btn-ghost" href="{{ url_for('log_view', cid=c.id) }}">{{ icon('u-scroll') }} Весь лог</a>
+    <a class="btn btn-ghost" href="{{ url_for('generators', cid=c.id) }}" data-tip="Генераторы Мастера|клад, лавка, встреча, НПС, погода, имена, таверна и другие">{{ icon('u-chest') }} Генераторы</a>
     </div>
     {{ players_switch }}
   </div>
@@ -318,7 +318,11 @@
         {% if prepd.steps %}<label class="switch sw-line"><input type="checkbox" name="no_intro" value="1"><span class="slider"></span> Начать без вступления</label>{% endif %}
       </div>
       {% else %}
-      <p class="muted small">Хайлайт, песню и порядок вступления можно задать заранее в <a href="{{ url_for('session_prep_next', cid=c.id) }}">подготовке сессии</a>.</p>
+      <p class="muted small">Хайлайт, песню, порядок вступления и ритуал сбора можно задать заранее в <a href="{{ url_for('session_prep_next', cid=c.id) }}">подготовке сессии</a>.</p>
+      {% endif %}
+      {% if ritual_prepared(c.id) %}{# ритуал сбора подготовлен (turntables/ritual_live.py): сессия начнётся, когда отряд собран #}
+      <label class="switch sw-line"><input type="checkbox" name="ritual" value="1" checked data-ritual-start><span class="slider"></span> Начать с ритуала сбора</label>
+      <p class="muted small">Пульт сбора откроется в новой вкладке. Сама сессия начнётся, когда отряд собран: копия базы, запись в журнал, «Новая глава», затем вступление.</p>
       {% endif %}
       <div class="row"><button class="btn" name="action" value="start">Начать</button>
         <button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button></div>
@@ -405,7 +409,7 @@
 {% elif not is_admin %}
 <section class="hero empty" id="hero" data-tab="Герой" data-tab-icon="u-user">
   <p class="empty-state">{{ icon('u-user') }} <span>У вас нет персонажа в этой кампании.{% if can_add %} Создайте его карточкой ниже, и он появится здесь со своими хитами, ячейками и кнопкой «Действие».{% else %} Когда Мастер добавит вас в кампанию, здесь можно будет создать героя.{% endif %}</span></p>
-  {% if can_add %}<div class="cards">{{ add_card(c.id) }}</div>{% endif %}
+  {% if can_add %}<div class="cards">{{ add_card(c.id) }}{{ lss_card(c.id) }}</div>{% endif %}
 </section>
 {% endif %}
 
@@ -674,13 +678,21 @@
   <h3 class="loot-sub">Предметы <span class="muted small">{{ loot|length }} {{ loot|length|plural('вид', 'вида', 'видов') }}, {{ loot|sum(attribute='qty') }} шт.{% if ns.w and (is_admin or c.weight_show) %}, {{ ns.w|round(1) }} фнт.{% endif %}</span></h3>
   <ul class="loot-list">
     {% for it in loot %}
+    {% set lpk = pack_view(it) %}{# целый набор: состав «фишками», у Мастера — «Разложить в сундуке» (turntables/packs.py) #}
     <li class="loot-item kind-{{ it.kind }}{{ ' is-magic' if it.data.magic }}">
       <span class="li-ic">{{ icon({'weapon': 'u-combat', 'armor': 'u-shield', 'shield': 'u-shield', 'consumable': 'u-potion', 'magic': 'u-magic', 'treasure': 'u-coins', 'ammo': 'u-combat', 'tool': 'u-gear', 'gear': 'u-backpack'}.get(it.kind, 'u-chest')) }}</span>
       <div class="li-main">
         <span class="li-kind party-item-kind">{{ it.kind_name }}</span>
-        <div class="li-title"><b>{{ it.name }}</b>{% if it.qty > 1 %} <span class="li-qty">×{{ it.qty }}</span>{% endif %}{% if it.data.magic %} <span class="li-magic" title="Магический">{{ icon('u-magic') }}</span>{% endif %}</div>
-        <div class="li-meta">{% if it.summary %}<span>{{ it.summary }}</span>{% endif %}{% if it.weight and (is_admin or c.weight_show) %}<span>{{ (it.weight * it.qty)|round(1) }} фнт.{% if it.qty > 1 %} ({{ it.weight }} за шт.){% endif %}</span>{% endif %}</div>
-        {% if it.data.notes %}<p class="li-notes">{{ it.data.notes }}</p>{% endif %}
+        <div class="li-title"><b>{{ it.name }}</b>{% if it.qty > 1 %} <span class="li-qty">×{{ it.qty }}</span>{% endif %}{% if it.data.magic %} <span class="li-magic" title="Магический">{{ icon('u-magic') }}</span>{% endif %}{% if lpk %} <span class="pk-tag">набор · {{ lpk.kinds }} {{ lpk.kinds|plural('вещь', 'вещи', 'вещей') }}</span>{% endif %}</div>
+        <div class="li-meta">{% if it.summary %}<span>{{ it.summary }}</span>{% endif %}{% if it.weight and (is_admin or c.weight_show) %}<span>{{ (it.weight * it.qty)|round(1) }} фнт.{% if it.qty > 1 %} ({{ it.weight }} за шт.){% endif %}</span>{% endif %}{% if is_admin %}{% set sell = magic_sell(it.kind, it.data) %}{% if sell %}<span class="li-sell" title="Цена по «Руководству Мастера»: обычное предложение покупателя. Игрокам не видна">{{ icon('u-coins') }} продать {{ sell }}{{ ' за шт.' if it.qty > 1 }}</span>{% endif %}{% endif %}</div>
+        {% if lpk %}
+        <ul class="pk-chips">{% for l in lpk.lines %}<li>{{ l.name }}{% if l.qty > 1 %} <b>×{{ l.qty }}</b>{% endif %}</li>{% endfor %}</ul>
+        {% if is_admin and not loot_deal %}<form method="post" action="{{ url_for('loot_unpack', cid=c.id, lid=it.id) }}" class="pk-chest-act">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-small btn-ghost">{{ icon('u-backpack') }} Разложить в сундуке</button>
+          <p class="muted small">Вещи лягут в сундук по отдельности — их можно раздать разным героям.</p>
+        </form>{% endif %}
+        {% elif it.data.notes %}<p class="li-notes">{{ it.data.notes }}</p>{% endif %}
       </div>
       <div class="li-act">
         {% if can_loot and takers and not loot_deal %}
@@ -804,10 +816,10 @@
   
   <div class="section-head log-head">
     <h2>{{ icon('u-scroll') }} Лог{% if ses %} сессии {{ ses.number }}{% endif %}</h2>
-    {% if is_admin %}<a class="log-all" href="{{ url_for('log_view', cid=c.id) }}">весь лог →</a>{% endif %}
     {{ help_q('log') }}
     {% if is_admin %}
     <span class="log-tools-r">
+      <a class="btn btn-small btn-ghost log-all" href="{{ url_for('log_view', cid=c.id) }}">{{ icon('u-scroll') }} Весь лог</a>
       <form method="post" action="{{ url_for('log_public_toggle', cid=c.id) }}" class="inline switch-form" data-log-public>
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <label class="switch" id="log-public-switch" data-flash data-morph="u-lock,u-eye" data-tip="{{ 'Игроки видят лог' if c.log_public else 'Лог видите только вы' }}|кроме строк «только Мастеру»">
@@ -828,7 +840,8 @@
   {% if log_tail %}
   <ul class="log-list log-list-who">
     {% for e in log_tail %}
-    <li class="log-{{ e.kind }}{{ ' undone' if e.undone }}{{ ' gm-only' if e.gm_only }}">{{ log_who(e) }}<time>{{ e.ts[5:16]|replace('-', '.') }}</time> {{ e.text|iconize }}{% if e.gm_only %} <span class="muted small">(только Мастеру)</span>{% endif %}</li>
+    {% if loop.first or e.ts[:10] != loop.previtem.ts[:10] %}<li class="log-date">{{ (e.ts|human_dt).split(' в ')[0]|capitalize }}</li>{% endif %}
+    <li class="log-{{ e.kind }}{{ ' undone' if e.undone }}{{ ' gm-only' if e.gm_only }}">{{ log_who(e) }}<time data-tip="{{ e.ts|full_dt }}">{{ e.ts[11:16] }}</time><span class="log-text">{{ e.text|iconize }}{% if e.gm_only %} <span class="log-gm">{{ icon('u-lock') }} только Мастеру</span>{% endif %}</span></li>
     {% endfor %}
   </ul>
   {% else %}<p class="empty-state">{{ icon('u-scroll') }} <span>Лог пуст. Здесь будут действия, урон и лечение, отдых, бой и заметки.</span></p>{% endif %}
@@ -839,6 +852,7 @@
 {% if is_admin %}{% include "_gm_screen.html" %}{% endif %}
 {% if hero_inv and hero_inv.editable %}{# окно «+ Предмет» для «Героя → Инвентарь»: вне #live-root, его не перерисовывает живое обновление #}
 {% with ch = hero, inv = hero_inv %}{% include "_item_dialog.html" %}{% endwith %}
+{% include "_pack_dialog.html" %}{# «Распаковать набор» (static/packs.js) #}
 <script src="{{ asset('hero-inv.js') }}" defer></script>
 {% endif %}
 <script type="application/json" id="res-suggest-data">{{ res_suggest()|tojson }}</script>{# «Свой ресурс» трекера: зелья, расходники, боеприпасы (suggest.js) #}

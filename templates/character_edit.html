@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ 'Персонаж: ' ~ ch.name if ch else 'Новый персонаж' }}{% endblock %}
-{% block head_extra %}<link rel="stylesheet" href="{{ asset('charwin.css') }}">{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('charwin.css') }}"><link rel="stylesheet" href="{{ asset('packs.css') }}">{% endblock %}
 {# Раздел-карточка: значок, название, краткий итог выбора, состояние и стрелка раскрытия #}
 {% macro sec(key, title, ic, hint='', hidden=False, help='', more='') %}
 <section class="acc-item" data-sec="{{ key }}" id="sec-{{ key }}"{{ ' hidden' if hidden }}>

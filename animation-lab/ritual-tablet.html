@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Планшет игрока · Ритуал сбора</title>
+  <link rel="icon" href="data:,">
+  <!-- Экран касания с планшета игрока: та же разметка, что в templates/ritual_player.html, те же стили и скрипты.
+       Репетиция (ritual.html) показывает эту страницу в рамке телефона рядом с телевизором. ritual-tablet.js
+       подставляет вместо сервера место, имя, заставку и знак и сообщает репетиции о касании. -->
+  <link rel="stylesheet" href="../static/ritual-player.css">
+</head>
+<body data-run="lab" data-user="lab" data-stage="absent" data-phase="gather" data-quiet="0">
+<main class="touch-main"><section id="touch" data-count="5" data-star="0" data-sign="" data-sign-def="" data-phase="gather" data-intro=""><h1 class="rp-sr">Ритуал сбора</h1><p class="touch-camp">ШТРИХ</p><h2 class="touch-name">Саша</h2><p class="touch-lead" aria-live="polite">Коснитесь своей звезды</p>
+<form method="post" class="touch-sky"><input type="hidden" name="action" value="touch"><button class="touch-star" aria-label="Это я, Саша: зажечь мою звезду"></button></form>
+<form method="post" class="touch-out"><span>Это не вы?</span> <button>Выйти</button></form></section></main>
+<script src="ritual-tablet.js"></script>
+<script src="../static/ritual-signs.js"></script>
+<script src="../static/ritual-geo.js"></script>
+<script src="../static/ritual-touch-glass.js"></script>
+<script src="../static/ritual-touch-map.js"></script>
+<script src="../static/ritual-touch-circle.js"></script>
+<script src="../static/ritual-touch-tavern.js"></script>
+<script src="../static/ritual-touch-beacons.js"></script>
+<script src="../static/ritual-touch-loom.js"></script>
+<script src="../static/ritual-touch-gate.js"></script>
+<script src="../static/ritual-touch-lake.js"></script>
+<script src="../static/ritual-touch-forest.js"></script>
+<script src="../static/ritual-touch-forge.js"></script>
+<script src="../static/ritual-touch-cauldron.js"></script>
+<script src="../static/ritual-touch-dragon.js"></script>
+<script src="../static/ritual-touch-ship.js"></script>
+<script src="../static/ritual-touch.js"></script>
+</body>
+</html>

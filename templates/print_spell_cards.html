@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ru" class="print-page">
+<head>
+{% include "_print_head.html" %}
+<title>{{ ch.name }} — карточки заклинаний</title>
+</head>
+<body>
+{# Карточки заклинаний героя: 63 × 88 мм, 9 на лист A4, пунктир — линии для вырезания (turntables/print_export.py) #}
+<header class="pr-bar"><div><h1>{{ ch.name }}: карточки заклинаний</h1>
+  <p>{{ n }} {{ n|plural('карточка', 'карточки', 'карточек') }}, {{ pages|length }} {{ pages|length|plural('лист', 'листа', 'листов') }} A4 · режьте по пунктиру{% if spell.dc %} · Сл {{ spell.dc }}, атака {{ spell.attack }}{% endif %}</p></div>
+  <div class="pr-acts">
+    {% if only == 'ready' %}<a href="{{ url_for('character_spell_cards', cid=ch.id) }}">Все заклинания (с книгой)</a>
+    {% else %}<a href="{{ url_for('character_spell_cards', cid=ch.id, only='ready') }}">Только готовые к накладыванию</a>{% endif %}
+    <a href="{{ url_for('character_view', cid=ch.id) }}">← к листу</a>
+    <button type="button" class="pr-btn" data-print>Печать</button></div></header>
+{% for page in pages %}
+<main class="pr-sheet sc-page" aria-label="Лист {{ loop.index }}">
+  {% for sp in page %}
+  <article class="sc-card">
+    <header class="sc-head"><h2 class="sc-name">{{ sp.name }}</h2><p class="sc-lvl">{{ spell_level_text(sp) }}</p></header>
+    <div class="sc-kv">
+      <div><b>Время</b><span>{{ sp.time }}</span></div><div><b>Дистанция</b><span>{{ sp.range }}</span></div>
+      <div><b>Компоненты</b><span>{{ sp.components }}{% if sp.material %} ({{ sp.material }}){% endif %}</span></div><div><b>Длительность</b><span>{{ sp.duration }}</span></div>
+    </div>
+    <div class="sc-text" data-fit>
+      {% for p in (sp.desc or '').split('\n') if p.strip() %}<p>{{ p }}</p>{% endfor %}
+      {% if sp.higher %}<p class="sc-hi"><b>На больших уровнях.</b> {{ sp.higher }}</p>{% endif %}
+    </div>
+    <p class="sc-cut">Полный текст — в справочнике сайта.</p>
+    <footer class="sc-foot"><span>{{ ch.name }}</span><span>{{ sp.source or ch.calc.class_name }}</span></footer>
+  </article>
+  {% endfor %}
+</main>
+{% else %}
+<main class="pr-sheet"><p class="sc-empty">У героя пока нет заклинаний.</p></main>
+{% endfor %}
+<script>
+/* текст не влез — шрифт меньше, но не мельче 5,6 pt; иначе пометка «полный текст — в справочнике» */
+(function () {
+  document.querySelectorAll('.sc-card').forEach(function (c) {
+    var t = c.querySelector('[data-fit]'), size = 7.4;
+    while (t.scrollHeight > t.clientHeight + 1 && size > 5.6) { size -= .2; c.style.fontSize = size.toFixed(1) + 'pt'; }
+    if (t.scrollHeight > t.clientHeight + 1) c.classList.add('is-cut');
+  });
+  /* узкий экран: лист A4 целиком уменьшается под ширину; на печати — настоящий размер */
+  var sheets = document.querySelectorAll('.sc-page');
+  function fit() { var k = Math.min(1, (document.documentElement.clientWidth - 16) / 794);
+    sheets.forEach(function (s) { s.style.zoom = k < 1 ? k.toFixed(3) : ''; }); }
+  fit(); addEventListener('resize', fit);
+  addEventListener('beforeprint', function () { sheets.forEach(function (s) { s.style.zoom = ''; }); });
+  addEventListener('afterprint', fit);
+})();
+</script>
+</body>
+</html>

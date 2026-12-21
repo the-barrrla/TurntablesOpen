@@ -165,7 +165,8 @@
  
 
 /* Чистый: таблетки, активная — мягкая заливка акцента; сегменты — таблетки */
-:root[data-style="clean"] .seg { border-radius: var(--r-pill); border-color: transparent; } :root[data-style="clean"] .seg :is(button, .seg-thumb) { border-radius: var(--r-pill) !important; }
+/* сегменты — скруглённая рамка и плашка того же скругления (рамка минус поле 2px): таблетка в прямоугольной ячейке смотрелась чужой */
+:root[data-style="clean"] .seg { border-radius: var(--r-lg); border-color: transparent; } :root[data-style="clean"] .seg :is(button, .seg-thumb) { border-radius: calc(var(--r-lg) - 2px) !important; }
 /* …кроме плиток окна «Действие» и выбора способа характеристик: таблетка в два ряда раздувается в овал, а выбранная плитка — в круг */
 :root[data-style="clean"] :is(.action-form .seg, .cw2 .seg:has(> .seg-opt)) { border-radius: var(--r-lg); }
 :root[data-style="clean"] .action-form .seg :is(span, .seg-thumb) { border-radius: var(--r-md) !important; }

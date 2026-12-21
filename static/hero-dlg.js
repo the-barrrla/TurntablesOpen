@@ -1,19 +1,28 @@
 /* Окно героя из «Членов отряда».
-   Поверх обычного трекера (_tracker.html): быстрые −10…+10 (кнопки с data-op/data-n — их отправляет общий обработчик live.js),
-   вид урона чипами с памятью, цифровая панель, вкладки «Бой · Магия · Силы · Заметки», хиты в шапке окна на телефоне.
+   Поверх обычного трекера (_tracker.html): быстрые −10…+10 одним рядом (кнопки с data-op/data-n — их отправляет общий обработчик live.js),
+   кнопка-список «Вид урона» со значком выбранного вида (без памяти: после удара снова пусто),
+   вкладки «Бой · Магия · Силы · Заметки», хиты в шапке окна на телефоне.
    Трекер после каждой правки приходит с сервера заново — поэтому всё навешивается снова (MutationObserver). */
 (function () {
   'use strict';
-  var CHIPS = ['slash', 'pierce', 'bludg', 'fire', 'cold', 'lightning', 'poison'];   // частые; остальные виды и окружение — в списке рядом
+  // значок на кнопке «Вид урона» — по выбранному виду; окружение (падение, ловушки, лава…) — значок местности
+  var DICON = {slash: 'u-combat', pierce: 'u-combat', bludg: 'u-combat', fire: 'u-flame', cold: 'u-frozen', lightning: 'u-action',
+               thunder: 'u-sound', acid: 'u-potion', poison: 'u-potion', necrotic: 'u-skull', radiant: 'u-sun', force: 'u-magic',
+               psychic: 'u-concentration'};
   var TABS = [['fight', 'Бой', '.trk-status, .trk-quiet, .rest-hint, .rest-row'], ['magic', 'Магия', '.trk-slots'],
               ['powers', 'Силы', '.trk-res'], ['notes', 'Заметки', '.trk-notes']];
-  function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
-  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); }
-
+  // выбранный вид урона: его же получают быстрые «−», кнопка списка — значок вида и подсветку.
+  // Пишем в DOM только при изменении: вызывается на каждую перемену в окне (MutationObserver)
   function setDsrc(t, v) {
-    var sel = t.querySelector('.trk-dsrc'); if (sel) sel.value = v;
-    t.querySelectorAll('.hp-q.dmg').forEach(function (b) { if (v) b.dataset.dsrc = v; else delete b.dataset.dsrc; });
-    t.querySelectorAll('.hp-dt').forEach(function (c) { c.setAttribute('aria-pressed', c.dataset.v === v ? 'true' : 'false'); });
+    t.querySelectorAll('.hp-q.dmg').forEach(function (b) { if (v) { if (b.dataset.dsrc !== v) b.dataset.dsrc = v; } else if (b.dataset.dsrc) delete b.dataset.dsrc; });
+    var box = t.querySelector('.trk-hp-form .ps'), btn = box && box.querySelector('.ps-btn');
+    if (!btn) return;                    // свой список ещё не собран (selects.js) — значок поставим при следующем вызове
+    if (box.classList.contains('is-set') !== !!v) box.classList.toggle('is-set', !!v);
+    if (box.style.minWidth) box.style.minWidth = '';      // ширину кнопки задаёт раскладка строки, а не замер при сборке
+    var name = v ? (DICON[v] || 'u-terrain') : 'u-combat', ic = btn.querySelector('.ps-ic');
+    if (!window.ic || (ic && ic.dataset.ic === name)) return;
+    if (!ic) { ic = document.createElement('span'); ic.className = 'ps-ic'; btn.insertBefore(ic, btn.firstChild); }
+    ic.dataset.ic = name; ic.innerHTML = window.ic(name);
   }
 
   function enhance(dlg) {
@@ -23,45 +32,22 @@
       t.dataset.heroOn = '1';
       var form = t.querySelector('.trk-hp-form');
       if (form) {
-        // быстрые −10…+10: кнопки трекера с data-op и data-n — их отправляет общий обработчик (как отметки и счётчики)
-        var q = document.createElement('div'); q.className = 'hp-quick'; q.setAttribute('role', 'group'); q.setAttribute('aria-label', 'Быстро: урон и лечение');
+        // быстрые −10…+10 одним рядом: две сцепленные группы — урон и лечение. Кнопки трекера с data-op и data-n
+        // отправляет общий обработчик (как отметки и счётчики); число — та же запись, что «− Урон» / «+ Лечение»
+        var q = document.createElement('div'); q.className = 'hp-quick';
         var noHeal = !!form.querySelector('.btn-heal[disabled]');      // погибшего не лечат — и быстрые «+» выключены
-        q.innerHTML = [-10, -5, -1, 1, 5, 10].map(function (d) {
-          var n = Math.abs(d), dmg = d < 0;
-          return '<button type="button" class="chip hp-q ' + (dmg ? 'dmg' : 'heal') + '" data-op="' + (dmg ? 'damage' : 'heal') + '" data-n="' + n + '" aria-label="' + (dmg ? 'Урон ' : 'Лечение ') + n + '"' + (!dmg && noHeal ? ' disabled' : '') + '>' + (dmg ? '−' : '+') + n + '</button>';
-        }).join('') + '<button type="button" class="chip hp-pad-btn" aria-expanded="false" aria-label="Цифровая панель">123</button>';
-        form.parentNode.insertBefore(q, form.nextSibling);
-        // цифровая панель: любое число — в поле «Количество хитов», дальше «− Урон» / «+ Лечение»
-        var pad = document.createElement('div'); pad.className = 'hp-pad'; pad.hidden = true;
-        pad.innerHTML = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', '⌫'].map(function (k) {
-          return '<button type="button" class="hp-key" data-k="' + k + '" aria-label="' + (k === 'C' ? 'Очистить' : k === '⌫' ? 'Стереть цифру' : k) + '">' + k + '</button>';
+        q.innerHTML = [[true, [10, 5, 1]], [false, [1, 5, 10]]].map(function (g) {
+          var dmg = g[0];
+          return '<div class="hp-qg ' + (dmg ? 'dmg' : 'heal') + '" role="group" aria-label="' + (dmg ? 'Быстрый урон' : 'Быстрое лечение') + '">' + g[1].map(function (n) {
+            return '<button type="button" class="hp-q ' + (dmg ? 'dmg' : 'heal') + '" data-op="' + (dmg ? 'damage' : 'heal') + '" data-n="' + n + '" aria-label="' + (dmg ? 'Урон ' : 'Лечение ') + n + '"' + (!dmg && noHeal ? ' disabled' : '') + '>' + (dmg ? '−' : '+') + n + '</button>';
+          }).join('') + '</div>';
         }).join('');
-        q.parentNode.insertBefore(pad, q.nextSibling);
-        var num = form.querySelector('[name=n]');
-        q.querySelector('.hp-pad-btn').addEventListener('click', function (e) {
-          pad.hidden = !pad.hidden; e.currentTarget.setAttribute('aria-expanded', pad.hidden ? 'false' : 'true');
-        });
-        pad.addEventListener('click', function (e) {
-          var k = e.target.closest('[data-k]'); if (!k || !num) return;
-          var v = num.value || '';
-          num.value = k.dataset.k === 'C' ? '' : k.dataset.k === '⌫' ? v.slice(0, -1) : (v + k.dataset.k).replace(/^0+(?=\d)/, '').slice(0, 3);
-        });
-        // вид урона чипами (тот же выпадающий список остаётся для редких видов и окружения); последний выбор запоминается
+        form.parentNode.insertBefore(q, form.nextSibling);
+        // вид урона — один список (нужен только для анимации на карточках); выбор не запоминается — новый трекер после удара снова без вида
         var sel = form.querySelector('.trk-dsrc');
         if (sel) {
-          var opts = {}; Array.prototype.forEach.call(sel.options, function (o) { if (o.value) opts[o.value] = o.textContent; });
-          var row = document.createElement('div'); row.className = 'hp-dtypes'; row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Вид урона');
-          row.innerHTML = CHIPS.filter(function (v) { return opts[v]; }).map(function (v) {
-            return '<button type="button" class="chip hp-dt" data-v="' + v + '" aria-pressed="false">' + esc(opts[v]) + '</button>';
-          }).join('');
-          form.parentNode.insertBefore(row, form);
-          row.addEventListener('click', function (e) {
-            var c = e.target.closest('.hp-dt'); if (!c) return;
-            var v = c.getAttribute('aria-pressed') === 'true' ? '' : c.dataset.v;
-            store('hero:dsrc', v); setDsrc(t, v);
-          });
-          sel.addEventListener('change', function () { store('hero:dsrc', sel.value); setDsrc(t, sel.value); });
-          setDsrc(t, store('hero:dsrc') || '');
+          if (window.prettySelects) window.prettySelects.scan(form);
+          sel.addEventListener('change', function () { setDsrc(t, sel.value); });
         }
       }
       // вкладки справа: по ситуации, выбор помнится, пока окно открыто
@@ -77,6 +63,8 @@
         pick(t, dlg, dlg.dataset.heroTab && tabs.some(function (x) { return x[0] === dlg.dataset.heroTab; }) ? dlg.dataset.heroTab : tabs[0][0]);
       }
     }
+    var ds = t && t.querySelector('.trk-hp-form .trk-dsrc');
+    if (ds) setDsrc(t, ds.value);          // значок и подсветка кнопки вида урона (и когда selects.js собрал список позже нас)
     // шапка окна: хиты рядом с именем — на телефоне это и есть «полоса паспорта», когда список прокручен
     var head = dlg.querySelector('.md-head'), hp = dlg.querySelector('.trk-hp .hp-n'), max = dlg.querySelector('.trk-hp .hp-big .muted');
     if (head && hp && !hp.classList.contains('odo')) {     // пока число катится, в нём полоски цифр — шапку обновим, когда оно встанет

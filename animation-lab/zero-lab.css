@@ -17,11 +17,22 @@
 .zl-screen:fullscreen, .zl-screen.is-full { width: 100vw; height: 100vh; aspect-ratio: auto; border-radius: 0; box-shadow: none; }
 .zl-screen:fullscreen iframe, .zl-screen.is-full iframe { width: 100%; height: 100%; }
 
+/* ---------- телевизор во всю ширину, под ним слева пульт и ход, справа планшет игрока (раскладка — ritual-lab.css) ---------- */
+.rl-screens > .zl-screen { grid-area: tv; }
+.zl .rl-controls .rl-toolbar { margin-top: 14px; }
+.zl-tablet .rl-device iframe[hidden] { display: none; }
+
 /* ---------- пульт сразу под экраном: главная кнопка не прыгает, когда меняется подсказка ---------- */
 .zl .rl-toolbar { justify-content: flex-start; }
+.zl .rl-toggles { margin-left: auto; }
 
-/* ---------- ход репетиции: пять шагов ---------- */
+/* ---------- ход репетиции: пять шагов; каждый — кнопка, репетиция начинается с него ---------- */
 .zl-phases b { font-variant-numeric: lining-nums tabular-nums; }
+.zl-phases li + li::before { width: clamp(8px, 1.4vw, 26px); }          /* пять шагов в узкой колонке пульта — одной строкой */
+.zl-go { display: flex; align-items: center; gap: 8px; margin: -4px -6px; padding: 4px 6px; border: 0; border-radius: var(--r-sm); background: none;
+  color: inherit; font: inherit; text-align: inherit; cursor: pointer; transition: background .15s var(--ease-out), color .15s var(--ease-out); }
+.zl-go:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-off); }
+@media (hover: hover) { .zl-go:hover { background: var(--accent-soft); color: var(--text); } }
 .zl .rl-actions #step { min-width: 15.5em; justify-content: center; }
 .zl .rl-actions #step:disabled { opacity: .7; cursor: default; }
 /* совпадение: вместо главной кнопки — три решения Мастера, прямо под экраном */
@@ -61,6 +72,12 @@
 .zl-clash p { margin: 0; font: var(--fs-sm)/1.4 var(--font-ui); }
 .zl-clash .zl-row { margin-top: 8px; }
 
+/* игрок на планшете и выбор «что напишет» */
+.zl-slips .is-tablet { border-color: color-mix(in srgb, var(--accent) 35%, var(--border)); }
+.zl-tag { padding: .1em .55em; border-radius: var(--r-xs); background: var(--accent-soft); color: var(--accent-text); font: 600 var(--fs-2xs)/1.5 var(--font-ui); letter-spacing: .04em; }
+.zl-pick { display: flex; flex: 1 1 100%; align-items: center; gap: 8px; min-width: 0; margin: 0 0 2px; color: var(--muted); font: var(--fs-xs) var(--font-ui); }
+.zl .zl-pick select { flex: 1; min-width: 0; max-width: 20rem; padding: .3em 2.2em .3em .55em; font: var(--fs-sm) var(--font-ui); }
+
 /* ---------- узкие экраны ---------- */
 @media (max-width: 900px) {
   .zl-desk { grid-template-columns: minmax(0, 1fr); }
@@ -73,7 +90,10 @@
   .zl-choice .btn { flex: 1 1 auto; justify-content: center; }
   .zl-rule .seg-radio span { white-space: normal; }
   .zl-slip-act .btn { min-height: var(--touch); }
+  .zl-go { flex-direction: column; gap: 5px; margin: 0; padding: 2px; text-align: center; }
+  .zl .rl-toggles { margin-left: 0; flex: 1 1 100%; }
+  .zl .zl-pick select { max-width: none; min-height: var(--touch); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .zl-slips li { transition: none; }
+  .zl-slips li, .zl-go { transition: none; }
 }

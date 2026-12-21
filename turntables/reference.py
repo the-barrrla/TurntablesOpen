@@ -28,6 +28,8 @@ from turntables import classes_data as CD
 from turntables import combat_rules as CR
 from turntables import dnd_data as D
 from turntables import inventory
+from turntables import magic_prices as MP
+from turntables import ref_marks
 from turntables import reference_texts
 from turntables import rules_screen as RS
 from turntables import rules_text
@@ -342,8 +344,9 @@ def gear_items(ctx):
     for g in sorted(EQUIP["gear"], key=lambda g: (order.index(g["kind"]) if g["kind"] in order else 9, g["name"])):
         f = ["kind:" + g["kind"]] + (["magic:yes"] if g.get("magic") else [])
         w = g.get("weight")
+        cost = (g.get("cost") or "—") if ctx.get("gm") or not MP.is_magic(g) else "—"   # цены магии — только Мастеру
         out.append(_item(g["id"], g["name"], f, g.get("en"), g.get("effect") or "",
-                         [g.get("cost") or "—", f"{w:g} фнт." if w else "—"], GEAR_KIND.get(g["kind"], "Другое")))
+                         [cost, f"{w:g} фнт." if w else "—"], GEAR_KIND.get(g["kind"], "Другое")))
     return out
 
 
@@ -490,6 +493,8 @@ def record(sec, rid, ctx):
         else:
             out["cat"] = GEAR_KIND.get(e["kind"], "")
             out["attune"] = inventory.attune_text(e)
+            out["magic"] = MP.is_magic(e)
+            out["price"] = MP.for_entry(e)          # шаблон показывает только Мастеру
         return out
     if sec == "conditions":
         if rid == "exhaustion":
@@ -540,7 +545,7 @@ def install(a):
     def context(sec):
         camp = a.preferred_campaign()
         rules = a.campaign_rules(camp["id"]) if camp else None
-        ctx = {"camp": camp, "rules": rules, "banned": set(rules["spells_banned"]) if rules else set(), "spell_nums": {},
+        ctx = {"gm": a.is_admin(), "camp": camp, "rules": rules, "banned": set(rules["spells_banned"]) if rules else set(), "spell_nums": {},
                "spell_checked": set()}
         if sec == "spells":
             ctx["spell_nums"], ctx["spell_checked"] = spell_numbers_all()
@@ -591,8 +596,10 @@ def install(a):
     app.jinja_env.globals["gm_screen_sections"] = screen_sections
     app.jinja_env.globals["gm_screen_summary"] = screen_summary
     app.jinja_env.globals["ref_sections"] = visible_sections
+    app.jinja_env.globals["magic_sell"] = MP.for_loot        # «можно продать за ~» в добыче — шаблон зовёт только для Мастера
     a.ref_record = record
     a.ref_record_title = record_title
+    ref_marks.install(a, SECTIONS_BY_ID, record, record_title)   # закладки, заметки и «Сообщить Мастеру об ошибке»
 
     def tv_card(arg):
         """Запись справочника для телевизора: {title, kicker, html} или None. arg — «раздел/id»."""

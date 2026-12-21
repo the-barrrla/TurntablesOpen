@@ -1,11 +1,14 @@
 {% extends "base.html" %}
 {% from "_model3d.html" import model_embed with context %}
+{% from "_notes.html" import note_box with context %}
+{% from "_media.html" import media_box with context %}
 {% block title %}{{ sb.name }} — бестиарий{% endblock %}
 {% block content %}
 <p class="crumbs muted small"><a href="{{ url_for('bestiary_list') }}">← Бестиарий</a></p>
 {# слева статблок, справа (на телефоне — сверху) быстрые цифры и «Добавить в бой» — макет «Бестиарий», план 10.18 #}
 <div class="mon-page">
   <aside class="mon-side">
+    {{ media_box('bestiary:' ~ sb.ref) }}{# фото существа; «Фишка на поле» — его фишка на поле #}
     <section class="card mon-quick" aria-label="Коротко">
       <dl class="mq-nums">
         <div><dt>КД</dt><dd><b>{{ sb.ac }}</b></dd></div>
@@ -29,6 +32,7 @@
     <div class="row sb-actions">
       {% if sb.my %}<a class="btn btn-small" href="{{ url_for('bestiary_edit', mid=sb.row_id) }}">✎ Изменить</a>{% endif %}
       <a class="btn btn-small btn-ghost" href="{{ url_for('bestiary_edit', **{'from': sb.ref}) }}">⧉ Сделать своего на основе</a>
+      <a class="btn btn-small btn-ghost" href="{{ url_for('bestiary_print', ref=sb.ref, auto=1) }}" target="_blank" rel="noopener">{{ icon('u-scroll') }} Печать статблока</a>
       {% if sb.my %}
       <details class="menu sheet-more">
         <summary class="icon-btn" aria-label="Ещё" title="Ещё">⋯</summary>
@@ -43,6 +47,7 @@
     {% include "_statblock.html" %}
     {{ model_embed('monster', sb.ref, sb.name) }}
     <p class="muted small">Броски делаются за столом. Урон в атаках записан как «5 (1к6+2)»: среднее значение и кубики, которые нужно бросить.</p>
+    {{ note_box('ref', ref_note_key('bestiary', sb.ref), label='Мои заметки о существе') }}
   </div>
 </div>
 <script>

@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+{# Загрузка героя из Long Story Short (turntables/lss_import.py): файл → выбор героя, если их несколько → предпросмотр → создание. #}
+{% block title %}Загрузить героя из LSS{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('lss-import.css') }}">{% endblock %}
+{% block content %}
+<p class="crumbs muted small"><a href="{{ url_for('my_characters') }}">← {{ 'Все персонажи' if is_admin else 'Мои персонажи' }}</a></p>
+<h1 class="lss-h1">{{ icon('u-download') }} Загрузить героя из Long Story Short</h1>
+
+{% if step == 'file' %}
+<p class="lss-lead">В LSS откройте «Мои персонажи» или лист героя и нажмите «Скачать .json». Выберите этот файл здесь: сайт сначала покажет, что из него нашлось, и только по вашей кнопке создаст нового героя. Уже созданных героев загрузка не меняет.</p>
+<form method="post" enctype="multipart/form-data" class="card lss-card">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="campaign" value="{{ campaign_id }}">
+  <label class="lss-field" for="lss-file">Файл из LSS</label>
+  <input id="lss-file" type="file" name="file" accept=".json,application/json" required
+         data-drop-target="Загрузить героя из LSS|показать, что перенесётся|u-user"{% if error %} aria-invalid="true" aria-describedby="lss-err"{% endif %}>
+  {% if error %}<p class="field-err" id="lss-err" role="alert">{{ icon('u-warning') }} {{ error }}</p>{% endif %}
+  <p class="lss-help">Подойдёт и файл со всеми персонажами — героя выберете на следующем шаге.</p>
+  <div class="lss-actions"><button class="btn">Показать, что перенесётся</button></div>
+</form>
+
+{% elif step == 'pick' %}
+<form method="post" class="card lss-card">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="campaign" value="{{ campaign_id }}">
+  <input type="hidden" name="payload" value="{{ payload }}">
+  <h2 class="card-title">Персонажей в файле: {{ heroes|length }}. Кого загрузить?</h2>
+  <div class="lss-pick" role="radiogroup" aria-label="Персонаж из файла">
+    {% for h in heroes %}
+    <label class="lss-hero{{ ' empty' if h.empty }}">
+      <input type="radio" name="pick" value="{{ loop.index0 }}" {{ 'checked' if loop.index0 == first }}>
+      <span class="lss-hero-name">{{ h.name }}</span>
+      <span class="lss-hero-sub">{{ h.sub or 'пустой лист' }}</span>
+    </label>
+    {% endfor %}
+  </div>
+  <div class="lss-actions">
+    <button class="btn">Показать, что перенесётся</button>
+    <a class="btn btn-ghost" href="{{ url_for('character_import_lss', campaign=campaign_id) }}">Другой файл</a>
+  </div>
+</form>
+
+{% else %}
+{% set r = res.report %}
+{% set state_word = {'ok': 'нашлось', 'approx': 'похоже', 'miss': 'не нашлось', 'none': 'нет в файле'} %}
+<section class="card lss-head">
+  <span class="lss-head-ic" aria-hidden="true">{{ icon('u-user') }}</span>
+  <div>
+    <h2 class="card-title">{{ r.name }}</h2>
+    <p class="lss-head-sub">{{ r.title }}</p>
+  </div>
+</section>
+
+{% if r.missing %}
+<section class="card lss-miss" aria-labelledby="lss-miss-h">
+  <h2 class="card-title" id="lss-miss-h">{{ icon('u-warning') }} Не нашлось на сайте: {{ r.missing|length }}</h2>
+  <p class="lss-help">Это не пропадёт: своё сохранится своими вещами и текстом, а класс, расу и предысторию можно выбрать в листе героя после создания.</p>
+  <ul class="lss-list">{% for cat, t in r.missing %}<li><span class="lss-cat">{{ cat }}</span> {{ t }}</li>{% endfor %}</ul>
+</section>
+{% else %}
+<p class="lss-allok">{{ icon('u-info') }} Всё из файла нашлось в справочниках сайта.</p>
+{% endif %}
+
+<div class="lss-grid">
+<section class="card">
+  <h2 class="card-title">Основное</h2>
+  <dl class="lss-map">
+    {% for row in r.rows %}
+    <div class="lss-map-row is-{{ row.state }}">
+      <dt>{{ row.label }}</dt>
+      <dd><span class="lss-pair"><span class="lss-from">{{ row.lss }}</span> <span class="lss-arrow" aria-hidden="true">→</span> <b class="lss-to">{{ row.site }}</b></span>
+        <span class="lss-state">{{ state_word[row.state] }}</span></dd>
+    </div>
+    {% endfor %}
+  </dl>
+</section>
+
+<section class="card">
+  <h2 class="card-title">Характеристики</h2>
+  <div class="lss-abils">
+    {% for a in r.abilities %}
+    <div class="lss-abil"><span class="lss-abil-k">{{ a.short }}</span><b class="lss-abil-v">{{ a.lss }}</b>
+      <small>{% if a.plus %}база {{ a.base }} + {{ a.plus }}{% else %}база {{ a.base }}{% endif %}</small></div>
+    {% endfor %}
+  </div>
+  <p class="lss-help">Итог — как в LSS; прибавки расы и черт сайт добавляет к базе сам.{% if r.abil_note %} {{ r.abil_note }}{% endif %}</p>
+</section>
+
+<section class="card">
+  <h2 class="card-title">Навыки и владения</h2>
+  <p class="lss-sub">Навыки</p>
+  {% if r.skills %}<ul class="lss-chips">{% for s in r.skills %}<li class="chip">{{ s }}{% if s in r.expertise %} <span class="lss-tag">компетентность</span>{% endif %}</li>{% endfor %}</ul>
+  {% else %}<p class="lss-none">В файле не отмечено ни одного навыка.</p>{% endif %}
+  {% if r.feats %}<p class="lss-sub">Черты</p><ul class="lss-chips">{% for f in r.feats %}<li class="chip">{{ f }}</li>{% endfor %}</ul>{% endif %}
+  <p class="lss-sub">Сверх класса, расы и предыстории</p>
+  {% if r.prof_added %}<ul class="lss-chips">{% for p in r.prof_added %}<li class="chip">{{ p }}</li>{% endfor %}</ul>
+  {% else %}<p class="lss-none">Ничего: всё, что в LSS, сайт и так даёт по классу, расе и предыстории.</p>{% endif %}
+</section>
+
+<section class="card">
+  <h2 class="card-title">Заклинания{% if r.spells %}: {{ r.spells|length }}{% endif %}</h2>
+  {% if r.spells %}<ul class="lss-chips">{% for sp in r.spells %}<li class="chip"><span class="lss-lv">{{ 'з' if sp.level == 0 else sp.level }}</span> {{ sp.name }}</li>{% endfor %}</ul>
+  {% else %}<p class="lss-none">Своих заклинаний в файле нет.</p>{% endif %}
+  {% if r.spells_auto %}<p class="lss-help">Уже даёт раса или класс: {{ r.spells_auto|join(', ') }}.</p>{% endif %}
+  {% if r.spells_other %}<p class="lss-help">Часть найдена в тексте «{{ r.spells_other|join('», «') }}».</p>{% endif %}
+</section>
+
+<section class="card">
+  <h2 class="card-title">Снаряжение{% if r['items'] %}: {{ r['items']|length }}{% endif %}</h2>
+  {% if r['items'] %}
+  <ul class="lss-items">
+    {% for it in r['items'] %}
+    <li><span class="lss-item-name">{{ it.name }}{% if it.qty > 1 %} <span class="lss-qty">× {{ it.qty }}</span>{% endif %}</span>
+      {% if it.worn %}<span class="lss-tag">надето</span>{% endif %}
+      <span class="lss-tag{{ ' own' if not it.catalog }}">{{ 'справочник' if it.catalog else 'своя вещь' }}</span></li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="lss-none">Вещей в файле нет.</p>{% endif %}
+  {% if r.coins %}<p class="lss-sub">Монеты</p><ul class="lss-chips">{% for label, n in r.coins %}<li class="chip">{{ icon('u-coins') }} {{ n }} {{ label }}</li>{% endfor %}</ul>{% endif %}
+</section>
+
+<section class="card">
+  <h2 class="card-title">Тексты</h2>
+  {% if r.texts %}<ul class="lss-list">{% for t in r.texts %}<li>{{ t }}</li>{% endfor %}</ul>
+  {% else %}<p class="lss-none">Текстов в файле нет.</p>{% endif %}
+  {% if r.features_known %}<p class="lss-help">Об умениях, которые сайт знает сам (класс, раса, предыстория, черты), абзацев: {{ r.features_known }} — они не повторяются.</p>{% endif %}
+</section>
+
+{% if r.differs or r.skipped %}
+<section class="card">
+  <h2 class="card-title">Сайт считает сам</h2>
+  <ul class="lss-list">{% for t in r.differs %}<li>{{ t }}</li>{% endfor %}{% for t in r.skipped %}<li class="lss-skip">Не переносится: {{ t }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+</div>
+
+<form method="post" action="{{ url_for('character_import_lss_create') }}" class="card lss-create">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="rk" value="{{ rk }}">
+  <input type="hidden" name="payload" value="{{ payload }}">
+  {% if campaigns|length > 1 %}
+  <div class="lss-camp">
+    <label class="lss-field" for="lss-camp">Кампания</label>
+    <select id="lss-camp" name="campaign_id">{% for c in campaigns %}<option value="{{ c.id }}" {{ 'selected' if c.id == campaign_id }}>{{ campaign_title(c) }}</option>{% endfor %}</select>
+  </div>
+  {% else %}<input type="hidden" name="campaign_id" value="{{ campaign_id }}">{% endif %}
+  <p class="lss-help">{% if is_admin %}Герой будет ваш: игрока можно назначить потом в листе, кнопкой «Редактировать».{% else %}Герой появится у вас черновиком: проверьте лист и отправьте его Мастеру на согласование, как обычно.{% endif %}</p>
+  <div class="lss-actions">
+    <button class="btn">Создать героя</button>
+    {% if many %}<button class="btn btn-ghost" form="lss-again">Другой герой из файла</button>{% endif %}
+    <a class="btn btn-ghost" href="{{ url_for('character_import_lss', campaign=campaign_id) }}">Другой файл</a>
+  </div>
+</form>
+{% if many %}
+<form method="post" id="lss-again" hidden>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="campaign" value="{{ campaign_id }}">
+  <input type="hidden" name="payload" value="{{ payload_all }}">
+</form>
+{% endif %}
+{% endif %}
+{% endblock %}

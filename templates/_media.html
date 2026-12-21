@@ -1,0 +1,89 @@
+{# Фото к статьям справочника и вики: главное фото, под ним альбом со стрелками и «1/x»; у Мастера — окно «Фото».
+   turntables/media.py (что кому видно), static/media.js (листание, просмотр во весь экран, правка), static/media.css.
+   Нет фото — у игроков макрос не выводит ничего; у Мастера на месте фото — пунктирная рамка «+» (выбрать или перетащить файлы). #}
+
+{% macro gallery(m) -%}
+{% set items = m["items"] %}{% set n = items|length %}
+{% if not n and m.admin %}
+<label class="md-add" data-md-add data-drop-here>
+  <input type="file" accept="image/*" multiple data-md-file data-native aria-label="Добавить фото{{ ' — ' ~ m.title if m.title }}">
+  <span class="md-add-ic" aria-hidden="true">{{ icon('u-plus') }}</span>
+  <span class="md-add-t"><b>Добавить фото</b><small>нажмите или перетащите</small></span>
+</label>
+{% endif %}
+{% if n %}
+{# рамка — по главному фото (от 3:4 до 16:10); фото другой формы вписано целиком поверх своей размытой копии #}
+{% set r0 = ((items[0].w / items[0].h) if items[0].h else 1.33) %}{% set R = [[r0, 0.75]|max, 1.6]|min %}
+<div class="md-main" data-md-main style="--md-ar: {{ '%.3f'|format(R) }}">
+  {% for it in items %}{% set r = (it.w / it.h) if it.h else R %}{% set fit = (((r - R)|abs) / R) > 0.12 %}
+  <button type="button" class="md-slide{{ ' on' if loop.first }}{{ ' md-fit' if fit }}"{% if fit %} style="--md-bg: url('{{ it.sq }}')"{% endif %} data-md-i="{{ loop.index0 }}" data-md-full="{{ it.full }}" data-md-cap="{{ it.caption }}"{% if not loop.first %} hidden{% endif %} aria-label="Открыть фото во весь экран">
+    <img src="{{ it.view }}" alt="{{ it.caption or m.title }}"{% if it.w %} width="{{ it.w }}" height="{{ it.h }}"{% endif %} loading="{{ 'eager' if loop.first else 'lazy' }}" decoding="async" draggable="false">
+    {%- if m.admin and ((not it.visible and not m.creature) or it.on_field) %}<span class="md-flags">{% if it.on_field %}<i class="md-flag md-flag-field" title="Фишка на поле">{{ icon('u-map') }}</i>{% else %}<i class="md-flag" title="Скрыто от игроков">{{ icon('u-eye-off') }}</i>{% endif %}</span>{% endif %}
+  </button>
+  {% endfor %}
+  {% if m.admin %}<button type="button" class="md-edit" data-md-open="{{ m.target }}" aria-label="Править фото" data-tip="Фото|{{ 'добавить, подписать, сделать фишкой на поле' if m.creature else 'добавить, подписать, скрыть от игроков' }}">{{ icon('u-edit') }}</button>{% endif %}
+</div>
+<p class="md-cap" data-md-capline{{ ' hidden' if not items[0].caption }}>{{ items[0].caption }}</p>
+{% if n > 1 %}
+<div class="md-album" role="group" aria-label="Альбом">
+  <button type="button" class="md-arrow" data-md-step="-1" aria-label="Предыдущее фото">{{ icon('u-chev-l') }}</button>
+  <div class="md-strip" data-md-strip>
+    {%- for it in items %}<button type="button" class="md-th{{ ' on' if loop.first }}" data-md-i="{{ loop.index0 }}" aria-label="Фото {{ loop.index }} из {{ n }}"{% if loop.first %} aria-current="true"{% endif %}><img src="{{ it.sq }}" alt="" loading="lazy" decoding="async" draggable="false">{% if m.admin and not it.visible and not m.creature %}<i class="md-th-off" title="Скрыто от игроков">{{ icon('u-eye-off') }}</i>{% elif m.admin and it.on_field %}<i class="md-th-off" title="Фишка на поле">{{ icon('u-map') }}</i>{% endif %}</button>{% endfor -%}
+  </div>
+  <button type="button" class="md-arrow" data-md-step="1" aria-label="Следующее фото">{{ icon('u-chev-r') }}</button>
+  <span class="md-count" data-md-count><b>1</b>/{{ n }}</span>
+</div>
+{% endif %}
+{% endif %}
+{%- endmacro %}
+
+{% macro manage_list(m) -%}
+{% for it in m["all"] %}
+<li class="md-row" data-md-id="{{ it.id }}">
+  <img class="md-row-img" src="{{ it.sq }}" alt="" loading="lazy" decoding="async">
+  <div class="md-row-body">
+    <div class="md-row-top">
+      {% if loop.first %}<span class="md-badge">Главное</span>{% else %}<span class="md-num">{{ loop.index }}</span>{% endif %}
+      <input type="text" class="md-cap-in" data-md-caption value="{{ it.caption }}" maxlength="120" placeholder="Подпись, если нужна" aria-label="Подпись к фото {{ loop.index }}">
+    </div>
+    <div class="md-row-flags">{# существо: бестиарий игроки не видят — им достаётся только фишка на поле #}
+      {% if m.creature %}<button type="button" class="md-tog{{ ' on' if it.on_field }}" data-md-act="field" aria-pressed="{{ 'true' if it.on_field else 'false' }}">{{ icon('u-map') }} {{ 'Фишка на поле' if it.on_field else 'Не на поле' }}</button>
+      {% else %}<button type="button" class="md-tog{{ ' on' if it.visible }}" data-md-act="visible" aria-pressed="{{ 'true' if it.visible else 'false' }}">{{ icon('u-eye' if it.visible else 'u-eye-off') }} {% if it.visible %}Видно<span class="md-long"> игрокам</span>{% else %}Скрыто<span class="md-long"> от игроков</span>{% endif %}</button>{% endif %}
+    </div>
+  </div>
+  <div class="md-row-tools">
+    {% if loop.first %}<span class="md-tool" aria-hidden="true"></span>{% else %}<button type="button" class="md-tool" data-md-act="main" data-tip="Сделать главным" aria-label="Сделать главным">★</button>{% endif %}
+    <button type="button" class="md-tool" data-md-act="up" aria-label="Раньше"{{ ' disabled' if loop.first }}>↑</button>
+    <button type="button" class="md-tool" data-md-act="down" aria-label="Позже"{{ ' disabled' if loop.last }}>↓</button>
+    <button type="button" class="md-tool md-del" data-md-act="delete" aria-label="Удалить фото">{{ icon('u-trash') }}</button>
+  </div>
+</li>
+{% else %}
+<li class="md-none muted small">Фото пока нет.</li>
+{% endfor %}
+{%- endmacro %}
+
+{# Главное фото с альбомом. target — «ref:<раздел>:<id>», «bestiary:<ref>», «article:<id>»; tv — как у игроков (ТВ, печать). #}
+{% macro media_box(target, tv=False, cls='') -%}
+{% set m = media_for(target, tv) %}{% set title = m.title %}
+{% if m["items"] or m.admin %}
+<div class="md-box {{ cls }}{{ ' is-empty' if not m['items'] }}" data-md data-md-target="{{ m.target }}">
+  <div class="md-gal" data-md-gallery>{{ gallery(m) }}</div>
+  {% if m.admin %}
+  <dialog class="modal md-dlg" aria-label="Фото{{ ' — ' ~ title if title }}" closedby="any">
+    <div class="md-dlg-head"><h2>{{ icon('u-image') }} Фото{% if title %} <span class="muted">— {{ title }}</span>{% endif %}</h2>
+      <button type="button" class="md-x" data-md-close aria-label="Закрыть">×</button></div>
+    <label class="md-drop" data-md-drop data-drop-here>
+      <input type="file" accept="image/*" multiple data-md-file data-native>
+      <span class="md-drop-ic">{{ icon('u-image') }}</span>
+      <span class="md-drop-t"><b>Добавить фото</b><small>Нажмите или перетащите сюда. Можно несколько сразу, до 15 МБ каждое.</small></span>
+    </label>
+    <p class="md-st small" data-md-st aria-live="polite" hidden></p>
+    <ol class="md-list" data-md-list>{{ manage_list(m) }}</ol>
+    <p class="muted small md-foot">Первое фото — главное, остальные — в альбоме под ним.{% if m.creature %} Бестиарий игроки не видят. «Фишка на поле» — фото станет фишкой этого существа на поле, его увидят все; отмечено несколько — фишки чередуют их.{% else %} Скрытые фото игроки не видят.{% endif %}</p>
+  </dialog>
+  {% endif %}
+</div>
+{% endif %}
+{%- endmacro %}
+

@@ -524,7 +524,7 @@ def campaign_notes(rules, section_id):
     combat = rules.get("combat") or {}
     for key in sec.get("camp", ()):
         if key == "group_turns" and combat.get("group_turns"):
-            out.append(("Общий ход героев: если герои идут по инициативе подряд, они ходят одновременно, и ход переходит, когда закончили все.", True))
+            out.append(("Соседи по инициативе ходят вместе: участники одной стороны, идущие подряд, ходят одновременно — герои со спутниками вместе, враги вместе; ход переходит, когда закончили все.", True))
         elif key == "potion_bonus" and combat.get("potion_bonus"):
             out.append(("Выпить зелье лечения самому можно бонусным действием.", True))
         elif key == "hp_mode":

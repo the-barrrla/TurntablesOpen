@@ -13,7 +13,7 @@
   <textarea name="text" rows="1" maxlength="600" placeholder="Что выпало" aria-label="Текст строки" required>{{ r.text if r else '' }}</textarea>
   <div class="rte-act">
     <select name="act" aria-label="Действие строки">{% for k, n in kinds.items() %}<option value="{{ k }}"{{ ' selected' if r and r.kind == k }}>{{ n }}</option>{% endfor %}</select>
-    <input name="param" maxlength="300" value="{{ r.param if r and r.kind not in ('cond', 'action') else '' }}" aria-label="Что именно" data-for="loot mark combat"
+    <input name="param" maxlength="300" value="{{ r.param if r and r.kind not in ('cond', 'action') else '' }}" aria-label="Что именно" data-for="loot mark combat save check attack item"
            placeholder="">
     <span data-for="cond"><select name="pcond" aria-label="Какое состояние">{% for x in conds %}<option value="{{ x.id }}"{{ ' selected' if r and r.kind == 'cond' and r.param == x.id }}>{{ x.name }}</option>{% endfor %}</select></span>
     <span data-for="action"><select name="pact" aria-label="Тип действия">{% for k, n in act_types %}<option value="{{ k }}"{{ ' selected' if r and r.kind == 'action' and r.param == k }}>{{ n }}</option>{% endfor %}</select></span>
@@ -39,7 +39,7 @@
 
   <section class="card">
     <h2>Строки</h2>
-    <p class="muted small tip-line">Диапазон «от – до»; для одного числа оставьте «до» пустым. Для к100 «00» означает 100. <span class="help-wrap"><button type="button" class="help-q" aria-label="Подробнее" aria-expanded="false">?</button><span class="help-pop" role="note" hidden>Действие строки сайт выполнит по кнопке у результата.<br>«В добычу»: например, «Зелье лечения, 2 Факел; 2к6×10 зм». Кости бросаете сами, сайт умножит.<br>«Начать бой»: например, «1к4+1 Волк, Капитан бандитов».<br>«Эффект герою»: текст метки (если пусто, берётся текст строки).<br>«Состояние» и «Форма действия»: выбор из списка.</span></span></p>
+    <p class="muted small tip-line">Диапазон «от – до»; для одного числа оставьте «до» пустым. Для к100 «00» означает 100. <span class="help-wrap"><button type="button" class="help-q" aria-label="Подробнее" aria-expanded="false">?</button><span class="help-pop" role="note" hidden>Действие строки сайт выполнит по кнопке у результата.<br>«В добычу»: например, «Зелье лечения, 2 Факел; 2к6×10 зм». Кости бросаете сами, сайт умножит.<br>«Вещь»: короткое название, описанием станет текст строки; у результата — «Выдать герою» и «В добычу».<br>«Начать бой»: например, «1к4+1 Волк, Капитан бандитов».<br>«Эффект герою»: текст метки (если пусто, берётся текст строки).<br>«Хиты до 0»: герой без сознания, начинаются спасброски от смерти; «…стабилен» — спасброски не нужны.<br>«Спасбросок»: например, «Ловкость 12; 2к6 дробящий; сбитый с ног» (ещё можно «1 раунд», «половина при успехе», «истощение 1») — героям откроется окно броска, урон и состояние — по «Применить» на «Отряде».<br>«Проверка»: например, «Сила (Атлетика) или Ловкость (Акробатика); Сл 10» — у игроков окно «Мастер просит бросок».<br>«Атака»: например, «+3; 1к6+1 колющий» — вписываете к20 и урон, сайт сравнит с КД.<br>«Пассивное Восприятие»: вписываете итог проверки, сайт скажет, кто из героев заметил.<br>«Состояние» и «Форма действия»: выбор из списка.</span></span></p>
     <ol class="rte-rows">{% for r in rows %}{{ row_html(r) }}{% endfor %}</ol>
     <template id="rte-row-tpl">{{ row_html(none) }}</template>
     <div class="row rte-row-tools">

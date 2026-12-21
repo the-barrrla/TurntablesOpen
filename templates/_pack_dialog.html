@@ -1,0 +1,19 @@
+{# Окно «Распаковать набор»: что выпадет из набора и куда ляжет. Одно на странице, состав подставляет static/packs.js
+   из data-pack кнопки «Распаковать» (turntables/packs.py, pack_view). Вне #live-root — живое обновление его не трогает. #}
+<dialog class="modal pk-dlg" id="pack-dialog" aria-labelledby="pack-dialog-t" data-sprite="{{ asset('icons.svg') }}">
+  <form method="post" class="pk-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <header class="pk-head">
+      <h2 id="pack-dialog-t">{{ icon('u-backpack') }} <span class="pk-title">Распаковать набор</span></h2>
+      <button type="button" class="shape-x" data-close-dialog aria-label="Закрыть">×</button>
+    </header>
+    <p class="muted small pk-lead">Набор исчезнет, а вещи лягут в сумку по отдельности: каждую можно тратить, отдать или выбросить.</p>
+    <ul class="pk-list"></ul>
+    <p class="pk-sum"><span class="pk-sum-n"></span><span class="pk-sum-w"></span></p>
+    <div class="row pk-foot">
+      <button class="btn pk-go">{{ icon('u-backpack') }} Разложить по сумке</button>
+      <button type="button" class="btn btn-ghost" data-close-dialog>Не сейчас</button>
+    </div>
+  </form>
+</dialog>
+<script src="{{ asset('packs.js') }}" defer></script>

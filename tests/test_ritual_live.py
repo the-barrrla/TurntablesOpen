@@ -58,7 +58,7 @@ assert (
 # Logins stay as printed on the scrolls until each player confirms a name after the finale.
 assert [
     r["username"]
-    for r in q("SELECT username FROM users JOIN ritual_seat ON id=uid ORDER BY uid")
+    for r in q("SELECT username FROM users JOIN ritual_seat ON users.id=uid ORDER BY uid")
 ] == [alias for alias, _ in tickets]
 x("UPDATE ritual_run SET finale=0")
 assert clients[0].get("/ritual/state").json["phase"] == "finale"
@@ -109,7 +109,7 @@ assert clients[0].get("/ritual/state").json["phase"] == "leaving"
 x("UPDATE ritual_run SET finale=0")
 assert clients[0].get("/ritual/state").json["phase"] == "done"
 assert len(q("SELECT * FROM campaign_members WHERE campaign_id=?", (cid,))) == 4
-assert [(r["username"], r["login"]) for r in q("SELECT username, login FROM users JOIN ritual_seat ON id=uid ORDER BY uid")] == [
+assert [(r["username"], r["login"]) for r in q("SELECT username, login FROM users JOIN ritual_seat ON users.id=uid ORDER BY uid")] == [
     (name, f"hero{i}") for i, name in enumerate(names)]
 # Cancelling after one arrival removes this entire set, including its credentials.
 partial = ["Тест А", "Тест Б", "Тест В", "Тест Г"]

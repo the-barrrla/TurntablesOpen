@@ -24,7 +24,8 @@
 .ref-home { color: var(--muted); text-decoration: none; }
 @media (hover: hover) { .ref-home:hover { color: var(--accent-text); text-decoration: underline; } }
 .ref-sep { color: var(--muted); font-weight: normal; }
-.ref-secnav { display: flex; gap: .4em; overflow-x: auto; scrollbar-width: thin; padding-bottom: 2px; }
+/* Прокрутка вбок срезает и верх с низом: запас под наклонные фишки «Нуара» и рамку фокуса, отрицательный отступ — чтобы ряд не сдвинулся */
+.ref-secnav { display: flex; gap: .4em; overflow-x: auto; scrollbar-width: thin; padding: var(--sp-2) var(--sp-1); margin: calc(-1 * var(--sp-2)) calc(-1 * var(--sp-1)) calc(2px - var(--sp-2)); }
 .ref-secnav .chip { flex: none; text-decoration: none; }
 
 /* ---- Две колонки ---- */
@@ -50,7 +51,7 @@
 .ref-count b { color: var(--text); font-variant-numeric: tabular-nums; }
 .ref-active { display: flex; flex-wrap: wrap; gap: .35em; }
 .ref-active[hidden] { display: none; }
-.ref-active button { display: inline-flex; align-items: center; gap: .3em; padding: .15em .55em .15em .7em; border-radius: var(--r-pill);
+.ref-active button { display: inline-flex; align-items: center; gap: .3em; padding: .15em .55em .15em .7em; border-radius: var(--r-chip);
   border: var(--border-w) solid color-mix(in srgb, var(--accent) 55%, var(--border)); background: var(--accent-soft); color: var(--text);
   font: 500 var(--fs-sm) var(--font-ui); cursor: pointer; }
 .ref-active button span { color: var(--muted); font-size: 1.1em; line-height: 1; }
@@ -161,7 +162,7 @@
 .ref-camp-h .ic { width: 1em; height: 1em; vertical-align: -.15em; }
 .ref-camp ul { margin: 0; padding-left: 1.1em; }
 .ref-camp li { margin: .2em 0; }
-.ref-home-badge { display: inline-block; padding: 0 .45em; border-radius: var(--r-pill); background: var(--accent); color: var(--on-accent);
+.ref-home-badge { display: inline-block; padding: 0 .45em; border-radius: var(--r-chip); background: var(--accent); color: var(--on-accent);
   font: 700 var(--fs-2xs) var(--font-ui); letter-spacing: .02em; vertical-align: .1em; }
 .ref-rules .rt-table { min-width: min(100%, 26em); }
 .ref-cards { display: grid; gap: var(--sp-2); grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); }
@@ -233,3 +234,70 @@
   .gms[open] { animation: gms-in var(--dur-3, .25s) var(--ease-out, ease-out); }
   @keyframes gms-in { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
 }
+
+/* Цена магического предмета — только у Мастера (turntables/magic_prices.py) */
+.ref-price { margin: var(--sp-3) 0; padding: var(--sp-2) var(--sp-3); border-radius: var(--r-md); background: var(--accent-faint);
+  border: var(--border-w) dashed var(--hairline); }
+.ref-price-head { margin: 0 0 var(--sp-2); font-weight: 600; display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-2); }
+.ref-price-head .ic { width: 1.1em; height: 1.1em; vertical-align: -.2em; }
+.ref-price-head .help-wrap { align-self: center; }
+.ref-price .ref-kv { margin: 0; }
+
+/* Закладка, ошибка Мастеру, заметка — внизу карточки (turntables/ref_marks.py, static/ref-marks.js) */
+.ref-tools { margin-top: var(--sp-4); padding-top: var(--sp-3); border-top: var(--border-w) dashed var(--hairline); }
+.ref-tools-row { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
+.ref-tools-row .ic { width: 1em; height: 1em; vertical-align: -.15em; }
+.ref-star .ref-star-ic { font-size: 1.1em; line-height: 1; }
+.ref-star.on { color: var(--accent2); border-color: var(--accent2); }
+/* Звёздочка — меню «Папка закладки»: свои папки (галочка у текущей), «Новая папка», «Убрать из закладок».
+   Папка закладки видна прямо на кнопке */
+.ref-mark > summary.btn { display: inline-flex; align-items: center; gap: .35em; max-width: 100%; }
+.ref-star-f { display: inline-flex; align-items: center; gap: .3em; min-width: 0; max-width: 11em; padding-left: .5em; margin-left: .15em;
+  border-left: var(--border-w) solid color-mix(in srgb, currentColor 30%, transparent); font-weight: 400; color: var(--text); }
+.ref-star-f[hidden] { display: none; }
+.ref-star-f > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ref-mark-dd { left: 0; right: auto; min-width: 15rem; max-width: min(20rem, calc(100vw - 24px)); padding: var(--sp-2); }
+.ref-mark-dd.ref-mark-up { top: auto; bottom: calc(100% + 6px); }
+.ref-mark-h { margin: 0 0 var(--sp-1); padding: 0 var(--sp-2); font-family: var(--font-ui); font-size: var(--fs-2xs); letter-spacing: .08em;
+  text-transform: uppercase; color: var(--muted); }
+.ref-folds { display: grid; gap: 2px; max-height: 14rem; overflow-y: auto; overscroll-behavior: contain; }
+.ref-fold { display: flex; align-items: center; gap: var(--sp-2); width: 100%; min-height: 2.25rem; padding: var(--sp-1) var(--sp-2); border: 0;
+  border-radius: var(--r-sm); background: none; color: var(--text); font: inherit; font-size: var(--fs-sm); text-align: left; cursor: pointer; }
+.ref-fold > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ref-fold .ic { flex: 0 0 auto; color: var(--muted); }
+.ref-fold-ok { font-style: normal; color: var(--accent-text); visibility: hidden; }
+.ref-fold[aria-checked="true"] { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.ref-fold[aria-checked="true"] .ref-fold-ok { visibility: visible; }
+@media (hover: hover) { .ref-fold:hover { background: var(--hover); } }
+.ref-fold:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: -2px; }
+.ref-fold-new { margin: var(--sp-1) 0 0; padding-top: var(--sp-1); border-top: var(--border-w) solid var(--hairline); }
+.ref-fold-add, .ref-fold-add .ic { color: var(--accent-text); }
+.ref-fold-add[hidden], .ref-fold-in[hidden] { display: none; }
+.ref-fold-in { display: flex; gap: var(--sp-1); padding: var(--sp-1) 0; }
+.ref-fold-in input { flex: 1; min-width: 0; padding-block: .3em; font-size: var(--fs-sm); }
+.ref-unstar { display: block; width: 100%; margin-top: var(--sp-1); padding: var(--sp-2); border: 0; border-top: var(--border-w) solid var(--hairline);
+  border-radius: 0; background: none; color: var(--muted); font: inherit; font-size: var(--fs-xs); text-align: left; cursor: pointer; }
+@media (hover: hover) { .ref-unstar:hover { color: var(--red); } }
+/* «Нашли ошибку?» — тихая строка в самом низу, у игроков */
+.ref-report-line { margin: var(--sp-2) 0 0; text-align: right; }
+.ref-report-open { background: none; border: 0; padding: var(--sp-1) 0; font: inherit; font-size: var(--fs-xs); color: var(--muted);
+  text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: .2em; cursor: pointer; }
+.ref-report-open:hover, .ref-report-open[aria-expanded="true"] { color: var(--text); }
+.ref-report { margin-top: var(--sp-2); padding: var(--sp-2) var(--sp-3); border-radius: var(--r-md); background: var(--panel);
+  border: var(--border-w) solid var(--hairline); display: grid; gap: var(--sp-1); }
+.ref-report[hidden] { display: none; }
+.ref-report label { font-weight: 600; }
+.ref-report textarea { width: 100%; font-family: var(--font-ui); }
+.ref-report-foot { margin: 0; display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; justify-content: space-between; }
+.ref-report-done { margin: 0; color: var(--green); }
+.ref-report-done:empty { display: none; }
+.ref-report-done.bad { color: var(--red); }
+.ref-note textarea { width: 100%; }
+
+/* «Мои закладки» (/ref/marks) */
+.rmk-grp { margin: var(--sp-4) 0 var(--sp-2); font-size: var(--fs-lg); }
+.rmk-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); }
+.rmk-item { padding: var(--sp-2) var(--sp-3); border: var(--border-w) solid var(--hairline); border-radius: var(--r-md); background: var(--panel); min-width: 0; }
+.rmk-item a { font-weight: 600; overflow-wrap: anywhere; }
+.rmk-kind { display: block; font-size: var(--fs-xs); color: var(--muted); }
+.rmk-note { margin: var(--sp-1) 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--fs-sm); }

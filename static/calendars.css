@@ -1,7 +1,7 @@
 /* Календари мира (templates/calendars.html) и редактор календаря (templates/calendar_edit.html, static/calendar-editor.js).
    Цвета сезонов (.sc-*, --sc) и обводка колец — в static/calendar.css. */
 
-.ce-badge { display: inline-flex; align-items: center; gap: .3em; padding: .1em .65em; border-radius: var(--r-pill); background: var(--accent-soft);
+.ce-badge { display: inline-flex; align-items: center; gap: .3em; padding: .1em .65em; border-radius: var(--r-chip); background: var(--accent-soft);
   color: var(--accent-text); font: 600 var(--fs-xs) var(--font-ui); white-space: nowrap; vertical-align: .1em; }
 .ce-badge .ic { width: 1em; height: 1em; }
 .ce-badge-new { background: color-mix(in srgb, var(--green) 16%, transparent); color: color-mix(in srgb, var(--green) 60%, var(--text)); }
@@ -32,7 +32,7 @@
 .cg-foot { display: flex; align-items: center; justify-content: space-between; gap: .6em; padding: .5rem .7rem .5rem 1.25rem;
   border-top: var(--border-w) solid var(--hairline); background: var(--bg2); }
 .cg-camps { display: flex; flex-wrap: wrap; gap: .3em; min-width: 0; }
-.cg-camp { max-width: 13rem; padding: .1em .65em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: var(--r-pill);
+.cg-camp { max-width: 13rem; padding: .1em .65em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: var(--r-chip);
   background: var(--accent-faint); border: var(--border-w) solid var(--hairline); font: var(--fs-xs) var(--font-ui); cursor: default; }
 .cg-none { font: var(--fs-xs) var(--font-ui); color: var(--muted); }
 .cg-acts { display: flex; gap: .15em; flex: none; }
@@ -87,7 +87,7 @@
 .ce-ring-c { position: absolute; inset: 24%; display: grid; place-content: center; gap: .1em; text-align: center; pointer-events: none; }
 .ce-ring-c b { font: 700 var(--fs-4xl)/1 var(--font-head); font-variant-numeric: tabular-nums; }
 .ce-ring-c span { font: var(--fs-sm)/1.25 var(--font-ui); color: var(--muted); }
-.ce-ring-tip { position: absolute; left: 50%; top: 100%; transform: translate(-50%, -.2rem); padding: .25em .8em; border-radius: var(--r-pill); background: var(--panel);
+.ce-ring-tip { position: absolute; left: 50%; top: 100%; transform: translate(-50%, -.2rem); padding: .25em .8em; border-radius: var(--r-chip); background: var(--panel);
   border: var(--border-w) solid color-mix(in srgb, var(--sc) 60%, var(--border)); box-shadow: var(--elev-2); font: 600 var(--fs-xs) var(--font-ui); white-space: nowrap; pointer-events: none; }
 .ce-ring-tip[hidden] { display: none; }
 
@@ -190,7 +190,7 @@
   padding: .8rem .9rem; border-radius: var(--r-lg); background: var(--panel); border: var(--border-w) solid var(--border); box-shadow: var(--elev-3);
   animation: ce-pop var(--dur-2) var(--ease-out); transform-origin: 1.3rem 0; }
 @keyframes ce-pop { from { opacity: 0; transform: scale(.92) translateY(-.3rem); } }
-.ce-sdays { grid-area: sdays; padding: .2em .7em; border-radius: var(--r-pill); background: color-mix(in srgb, var(--sc) 16%, transparent); color: color-mix(in srgb, var(--sc) 40%, var(--text));
+.ce-sdays { grid-area: sdays; padding: .2em .7em; border-radius: var(--r-chip); background: color-mix(in srgb, var(--sc) 16%, transparent); color: color-mix(in srgb, var(--sc) 40%, var(--text));
   font: 600 var(--fs-xs) var(--font-ui); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* неделя — дни-таблетки */
@@ -219,7 +219,7 @@
 .ce-eraseg span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .ce-eraseg.is-open { border-right-style: dashed; -webkit-mask-image: linear-gradient(90deg, #000 72%, transparent); mask-image: linear-gradient(90deg, #000 72%, transparent); }
 .ce-erapin { position: absolute; top: 0; z-index: 1; display: grid; justify-items: center; transform: translateX(-50%); pointer-events: none; }
-.ce-erapin span { max-width: 9rem; padding: 0 .55em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: var(--r-pill);
+.ce-erapin span { max-width: 9rem; padding: 0 .55em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: var(--r-chip);
   background: var(--accent2); color: var(--on-accent); font: 700 var(--fs-2xs)/1.6 var(--font-ui); }
 .ce-erapin::after { content: ""; width: 2px; height: 1.4rem; background: var(--accent2); border-radius: var(--r-xs); }
 .ce-era { grid-template-columns: auto auto minmax(8rem, 1fr) 7.5rem auto auto; grid-template-areas: "grip idx name short years del"; }
@@ -229,7 +229,7 @@
 .ce-years { grid-area: years; display: contents; }
 .ce-years[hidden] { display: none; }
 .ce-years .ce-step { grid-area: years; }
-.ce-now { grid-area: years; justify-self: start; padding: .25em .8em; border-radius: var(--r-pill); background: var(--accent-soft); color: var(--accent-text); font: 600 var(--fs-xs) var(--font-ui); white-space: nowrap; }
+.ce-now { grid-area: years; justify-self: start; padding: .25em .8em; border-radius: var(--r-chip); background: var(--accent-soft); color: var(--accent-text); font: 600 var(--fs-xs) var(--font-ui); white-space: nowrap; }
 .ce-now[hidden] { display: none; }
 .ce .ce-years input { width: 5.5ch; }
 
@@ -243,10 +243,10 @@
 .ce-camp-b { display: grid; min-width: 0; flex: 1; }
 .ce-camp-b b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 var(--fs-md) var(--font-ui); }
 .ce-camp-d { color: var(--muted); font: var(--fs-xs) var(--font-ui); }
-.ce-camp-tag { flex: none; padding: .05em .55em; border-radius: var(--r-pill); background: var(--bg2); border: var(--border-w) solid var(--hairline); color: var(--muted); font: var(--fs-2xs) var(--font-ui); }
+.ce-camp-tag { flex: none; padding: .05em .55em; border-radius: var(--r-chip); background: var(--bg2); border: var(--border-w) solid var(--hairline); color: var(--muted); font: var(--fs-2xs) var(--font-ui); }
 
 /* «+ Месяц» */
-.ce-add { display: inline-flex; align-items: center; gap: .4em; min-height: var(--touch); margin-top: .6rem; padding: .45em 1.1em; border-radius: var(--r-pill);
+.ce-add { display: inline-flex; align-items: center; gap: .4em; min-height: var(--touch); margin-top: .6rem; padding: .45em 1.1em; border-radius: var(--r-chip);
   border: var(--border-w) dashed var(--border); background: transparent; color: var(--accent-text); font: 600 var(--fs-sm) var(--font-ui); cursor: pointer;
   transition: border-color var(--dur-1), background var(--dur-1); }
 .ce-add .ic { width: 1em; height: 1em; }

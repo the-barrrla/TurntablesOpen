@@ -3,7 +3,15 @@ import sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from turntables import inventory as I
-assert len(I.WEAPONS)==37 and len(I.ARMOR)==13 and len(I.GEAR)==214
+assert len(I.WEAPONS)==37 and len(I.ARMOR)==13 and len(I.GEAR)==221
+# наборы: у каждого — состав из вещей справочника, и вместе они весят ровно столько, сколько набор
+packs=[g for g in I.GEAR.values() if g['id'].startswith('pack-')]
+assert len(packs)==7 and all(g.get('contents') for g in packs)
+for g in packs:
+    assert all(i in I.GEAR and q>=1 for i,q in g['contents']), g['id']
+    assert abs(sum(I.GEAR[i]['weight']*q for i,q in g['contents'])-g['weight'])<0.01, g['id']
+assert ['vestments',1] in I.GEAR['pack-priest']['contents'] and ['incense',2] in I.GEAR['pack-priest']['contents']
+assert I.GEAR['alms-box']['name']=='Коробка для пожертвований' and 'cost' not in I.GEAR['censer']
 assert I.GEAR['acid-vial']['cost']=='25 зм' and I.GEAR['acid-vial']['weight']==1
 assert I.GEAR['pan-flute']['cost']=='12 зм' and I.GEAR['pan-flute']['weight']==2
 assert I.GEAR['flute']['cost']=='2 зм' and I.GEAR['flute']['weight']==1

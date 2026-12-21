@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "_notes.html" import note_box with context %}
 {% from "_model3d.html" import model_embed with context %}
+{% from "_media.html" import media_box with context %}
 {% block title %}{{ art.title }}{% endblock %}
 {% block content %}
 {% set tone = wiki_tone(art.category) %}
@@ -39,6 +40,7 @@
 {% elif is_admin and secret_blocks %}<p class="muted small">{{ icon('u-lock') }} В статье есть тайные куски. Игроки их не видят, даже когда статья опубликована.</p>{% endif %}
 <div class="ar-layout">
 <article class="wiki ar-body">{{ html }}</article>
+{{ media_box('article:' ~ art.id, tv=as_player, cls='ar-media') }}{# фото статьи: над оглавлением, на телефоне — над статьёй #}
 <aside class="ar-side">
   <nav class="ar-toc" aria-label="На странице" hidden><h6>На странице</h6></nav>
   {{ model_embed('article', art.id, art.title) }}

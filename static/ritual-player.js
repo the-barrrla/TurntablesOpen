@@ -364,7 +364,8 @@
       }
       if(d.phase!=='gather'&&d.phase!=='finale')box.hidden=true;
     }
-    if(d.phase==='done'){location.replace('/');return}
+    // сбор окончен (или репетиция вернулась к подготовке) — туда, куда ведёт сайт: «Отряд» идущей кампании или «Кампании»
+    if(d.phase==='done'||d.phase==='draft'){location.replace(d.go||'/');return}
     if(['password','ready','away'].includes(d.stage)){
       byId('welcome').hidden=byId('next').hidden=true;
       byId('password').hidden=d.stage!=='password';byId('ready').hidden=d.stage==='password';return;

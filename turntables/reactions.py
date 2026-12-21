@@ -2,7 +2,10 @@
 
 Мастер вносит атаку по герою, у которого есть подходящая реакция, — сайт на несколько секунд задерживает итог:
 у игрока окно «Гоблин попал по вам (17). Использовать реакцию?» с вариантами «Щит (+5 КД — станет промахом)»,
-«Невероятное уклонение (половина урона)», «Отражение снарядов», «Поглощение стихий», «Адское возмездие» и «Нет».
+«Невероятное уклонение (половина урона)», «Отражение снарядов», «Поглощение стихий», «Адское возмездие»,
+«Нестабильная отдача» (варвар Пути дикой магии в ярости: новый всплеск дикости), «Подчинение удачи» (чародей дикой
+магии с 6 уровня: −1к4 к броску атаки за 2 единицы чародейства — спрашивают и того, по кому попали, и других
+чародеев дикой магии в бою) и «Нет».
 Мастер в это время видит «Ждём ответа Лиры…» и кнопку «Не ждать». Враг накладывает заклинание — у тех, у кого
 есть «Контрзаклинание», появляется «Контрзаклинание?». В листе — о каких реакциях спрашивать (галочки): только
 те, что есть у самого героя.
@@ -38,7 +41,20 @@ REACTIONS = [
     ("absorb", "Поглощение стихий", "сопротивление этому виду урона до начала вашего хода"),
     ("rebuke", "Адское возмездие", "после урона: {dice}к10 огнём по обидчику, спасбросок ЛОВ"),
     ("counterspell", "Контрзаклинание", "прервать заклинание врага; если оно выше круга ячейки, нужна проверка Сл 10 + круг"),
+    ("backlash", "Нестабильная отдача", "новый всплеск дикости по таблице к8 вместо нынешнего"),
+    ("bend", "Подчинение удачи", "−1к4 к броску атаки врага (2 единицы чародейства)"),
 ]
+BEND_COST = 2              # «Подчинение удачи»: единиц чародейства
+
+
+def bend_text(roll):
+    """Подсказка к «Подчинению удачи»: с какого результата к4 атака станет промахом; None — к4 её уже не спасёт."""
+    ac, total = roll.get("ac"), roll.get("total")
+    if ac is None or total is None or roll.get("crit") or total >= ac + 4:
+        return None
+    need = total - ac + 1
+    return ("−1к4 к броску атаки: " + ("станет промахом при любом результате" if need <= 1 else f"промах, если выпадет {need} или больше")
+            + f" ({BEND_COST} единицы чародейства)")
 NAMES = {k: n for k, n, _ in REACTIONS}
 TEXTS = {k: t for k, _, t in REACTIONS}
 SPELL_OF = {"shield": "shield", "absorb": "absorb-elements", "rebuke": "hellish-rebuke", "counterspell": "counterspell"}
@@ -57,8 +73,10 @@ def owned(calc):
     Заклинание из книги, не подготовленное на сегодня, тоже считается: иначе галочка в листе пропадала бы и
     появлялась каждый день. Можно ли применить сейчас, решает offers."""
     spells = {sp["id"]: sp for sp in calc.get("spells") or []}
-    cls, _, lvl = CR.cls_of(calc)
-    by_class = {"uncanny": cls == "rogue" and lvl >= 5, "deflect": cls == "monk" and lvl >= 3}
+    cls, sub, lvl = CR.cls_of(calc)
+    by_class = {"uncanny": cls == "rogue" and lvl >= 5, "deflect": cls == "monk" and lvl >= 3,
+                "backlash": cls == "barbarian" and sub == "wild_magic" and lvl >= 10,
+                "bend": cls == "sorcerer" and sub == "wild" and lvl >= 6}
     out = []
     for key, name, _ in REACTIONS:
         sp = spells.get(SPELL_OF.get(key))
@@ -111,6 +129,44 @@ def install(a):
                           {"slot": slot, "res": w["res"], "n": w["n"], "level": level, "cost": cost}))
         return min(found)[2] if found else None
 
+    def sorcery_left(ch, st):
+        """Сколько единиц чародейства осталось: счётчик в трекере, а если его там ещё нет — полный запас по уровню."""
+        r = next((x for x in st["resources"] if x.get("key") == "sorcery"), None)
+        if r is not None:
+            return r["cur"]
+        return next((p[2] for p in a.dnd_data.resource_presets(ch["data"], ch["calc"]) if p[0] == "sorcery"), 0)
+
+    def bend_asks(cid, tkey, roll_id, roll, attacker, target_name):
+        """«Подчинение удачи» другим чародеям дикой магии в бою: попали по союзнику — окно «Подчинение удачи?».
+        Тот, по кому попали, видит его в своём окне реакций (offers). Возвращает [(id, имя)]."""
+        text = bend_text(roll or {})
+        cb, _ = a.combat_row_of(cid, tkey)
+        if not text or cb is None or not a.combat_rules_of(cid)["ask_reactions"]:
+            return []
+        out = []
+        for r in get_db().execute("SELECT ref_id FROM combatants WHERE combat_id = ? AND kind = 'pc'", (cb["id"],)).fetchall():
+            key = f"pc:{r['ref_id']}"
+            if key == tkey:
+                continue
+            c = a.combat_creature(key, cid)
+            if c is None or c["kind"] != "pc" or "bend" not in {k for k, _, _ in owned(c["calc"])} or "bend" in (c["ch"]["data"].get("react_off") or []):
+                continue
+            _, row = a.combat_row_of(cid, key)
+            if (row is None or json.loads(row["econ"] or "{}").get("reaction") or a.tracker.has_incap(c["st"])
+                    or a.tracker.current_hp(c["st"], a.char_ctx(c["ch"])) == 0 or sorcery_left(c["ch"], c["st"]) < BEND_COST):
+                continue
+            data = {"offers": [{"id": "bend", "name": NAMES["bend"], "text": text}], "name": c["name"], "at": time.time(),
+                    "text": f"{target_name} под ударом: {attacker} попадает ({roll['total']} против КД {roll['ac']}). Подчинение удачи?",
+                    "attacker": attacker, "spell": ""}
+            rid = get_db().execute("INSERT INTO reaction_asks (campaign_id, target, owner_id, roll_id, data, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+                                   (cid, key, c["owner"], roll_id, json.dumps(data, ensure_ascii=False), a.now())).lastrowid
+            out.append((rid, c["name"]))
+        if out:
+            a.bump(cid)
+        return out
+
+    a.reaction_bend_asks = bend_asks
+
     def offers(cid, tkey, roll=None, spell_cast=False):
         """Какие реакции героя подходят: [{id, name, text}] — пусто, если реакция потрачена или спрашивать не нужно."""
         if not tkey.startswith("pc:") or not a.combat_rules_of(cid)["ask_reactions"]:
@@ -151,6 +207,10 @@ def install(a):
             add("uncanny")
         if "deflect" in own and roll.get("ranged"):
             add("deflect")
+        if "backlash" in own and c["st"].get("toggles", {}).get("rage"):
+            add("backlash")
+        if "bend" in own and bend_text(roll) and sorcery_left(c["ch"], c["st"]) >= BEND_COST:
+            add("bend", bend_text(roll))
         dt = CR.dtype_id(roll.get("dtype") or "")
         if dt in ELEMENTS:
             add("absorb", f"сопротивление урону «{CR.DTYPE_RU[dt]}» до начала вашего хода")
@@ -198,6 +258,16 @@ def install(a):
         expired = r["status"] == "wait" and time.time() - d.get("at", 0) > WAIT
         out = {"ok": True, "status": "skipped" if expired else r["status"], "answer": d.get("answer"), "note": d.get("note", ""),
                "name": d.get("name"), "left": max(0, int(WAIT - (time.time() - d.get("at", 0))))}
+        if r["roll_id"]:          # по одному броску могут спрашивать нескольких («Щит» у цели, «Подчинение удачи» у чародея)
+            asks = get_db().execute("SELECT * FROM reaction_asks WHERE roll_id = ? ORDER BY id", (r["roll_id"],)).fetchall()
+            if len(asks) > 1:
+                ds = [(x, json.loads(x["data"] or "{}")) for x in asks]
+                waiting = [x for x, dx in ds if x["status"] == "wait" and time.time() - dx.get("at", 0) <= WAIT]
+                done = [(x, dx) for x, dx in ds if x["status"] == "answered"]
+                out.update(status="wait" if waiting else "answered" if done else "skipped",
+                           name=", ".join(dx.get("name", "") for _, dx in (done or ds)),
+                           note="; ".join(dx.get("note", "") for _, dx in done if dx.get("note")),
+                           left=max(int(WAIT - (time.time() - dx.get("at", 0))) for _, dx in ds) if waiting else 0)
         if r["roll_id"]:
             roll = get_db().execute("SELECT data FROM attack_rolls WHERE id = ?", (r["roll_id"],)).fetchone()
             if roll:
@@ -226,6 +296,8 @@ def install(a):
         if choice == "no":
             db.execute("UPDATE reaction_asks SET status = ?, data = ? WHERE id = ?",
                        ("skipped", json.dumps(dict(d, answer="no"), ensure_ascii=False), rid))
+            if a.is_admin() and r["roll_id"]:      # «Не ждать» Мастера — не ждать никого по этому броску
+                db.execute("UPDATE reaction_asks SET status = 'skipped' WHERE roll_id = ? AND status = 'wait'", (r["roll_id"],))
             db.commit()
             return {"ok": True}
         c = a.combat_creature(r["target"], cid)
@@ -288,11 +360,35 @@ def install(a):
             href = url_for("action", cid=cid, actor=r["target"], ty="spell", pick="src-spell=counterspell", econ="reaction",
                            next=url_for("party", cid=cid) + "#combat")
             note = "Контрзаклинание: если круг заклинания выше ячейки, нужна проверка Сл 10 + круг"
+        elif choice == "backlash":
+            note = "Нестабильная отдача: новый всплеск дикости, бросьте к8"
+        elif choice == "bend":
+            try:
+                d4 = int(request.form.get("d4", ""))
+            except ValueError:
+                return {"ok": False, "error": "Впишите, что выпало на к4."}, 400
+            if not 1 <= d4 <= 4:
+                return {"ok": False, "error": "На к4 выпадает от 1 до 4."}, 400
+            spent, err = a.spend_resource(st, a.char_ctx(c["ch"]), "sorcery", BEND_COST)
+            if err:
+                return {"ok": False, "error": err}, 409
+            if rd:
+                before = rd["total"]
+                rd["total"] -= d4
+                rd["bend"] = rd.get("bend", 0) + d4
+                miss = not rd.get("crit") and rd.get("ac") is not None and rd["total"] < rd["ac"]
+                if miss:
+                    rd["hit"] = False
+                note = f"Подчинение удачи: −{d4} к броску атаки ({before} → {rd['total']})" + (", стало промахом" if miss else ", всё равно попадание")
+            else:
+                note = f"Подчинение удачи: −{d4} к броску атаки"
         if row:
             econ = json.loads(row["econ"] or "{}")
             econ["reaction"] = True
             db.execute("UPDATE combatants SET econ = ? WHERE id = ?", (json.dumps(econ), row["id"]))
         a.save_char_state(c["ch"]["id"], st)
+        if choice == "backlash":
+            a.barb_on_rage(cid, c["ch"], why="backlash")      # окно «бросьте к8» (turntables/resources_plus.py)
         if roll_row:
             db.execute("UPDATE attack_rolls SET data = ? WHERE id = ?", (json.dumps(rd, ensure_ascii=False), roll_row["id"]))
         d.update(answer=choice, note=note)

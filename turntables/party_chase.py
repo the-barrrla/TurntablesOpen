@@ -14,6 +14,7 @@ import re
 
 from flask import abort, flash, redirect, request, url_for
 
+from turntables import chase_rules as CR
 from turntables import vtt_chase as VC
 
 SCHEMA = """
@@ -22,22 +23,8 @@ CREATE TABLE IF NOT EXISTS chases (              -- погоня без поля
     data        TEXT NOT NULL DEFAULT '{}'
 );
 """
-AB_RX = re.compile(r"(спасбросок|проверк\w*)\s+(Силы|Ловкости|Телосложения|Интеллекта|Мудрости|Харизмы)[^С]*?Сл\s*(\d+)")
-AB = {"Силы": "str", "Ловкости": "dex", "Телосложения": "con", "Интеллекта": "int", "Мудрости": "wis", "Харизмы": "cha"}
-# проверка в осложнении: «Сила (Атлетика), Ловкость (Акробатика) или Харизма (Запугивание) Сл 15» — варианты и Сл
-CHECK_RX = re.compile(r":\s*([^:;]*?)\s+Сл\s*(\d+)")
-OPTION_RX = re.compile(r"(Сила|Ловкость|Телосложение|Интеллект|Мудрость|Харизма)(?:\s*\(([^)]+)\))?")
-AB_NOM = {"Сила": "str", "Ловкость": "dex", "Телосложение": "con", "Интеллект": "int", "Мудрость": "wis", "Харизма": "cha"}
+AB_RX, AB, check_options = CR.AB_RX, CR.AB, CR.check_options     # общий разбор осложнений (turntables/chase_rules.py)
 DASH_DC = 10
-
-
-def check_options(text):
-    """Проверка (не спасбросок) в строке осложнения: ([(характеристика, навык или None)], Сл) или None."""
-    m = CHECK_RX.search(text or "")
-    if not m or "спасбросок" in m.group(1).lower():
-        return None
-    opts = [(AB_NOM[a], s.strip() if s else None) for a, s in OPTION_RX.findall(m.group(1))]
-    return (opts, int(m.group(2))) if opts else None
 
 
 def free_dashes(con_mod):
@@ -91,24 +78,6 @@ def install(a):
 
     app.jinja_env.globals["party_chase"] = view
     a.party_chase_view = view
-
-    def ask_roll(cid, ch, kind, ref, dc, note, meta):
-        """Окно «Мастер просит бросок» у игрока героя (проверка навыка или характеристики) — Сл ему не видна."""
-        spec = a.roll_spec(ch["calc"], kind, ref)
-        if not spec or not ch.get("owner_id"):
-            return None
-        db = get_db()
-        rid = db.execute("INSERT INTO roll_requests (campaign_id, label, adv, dc, note, created_at, grp, meta) VALUES (?, ?, '', ?, ?, ?, 0, ?)",
-                         (cid, spec[0], dc, note[:200], a.now(), json.dumps(meta, ensure_ascii=False))).lastrowid
-        db.execute("INSERT INTO roll_request_to (request_id, character_id, bonus) VALUES (?, ?, ?)", (rid, ch["id"], spec[1]))
-        a.bump(cid)
-        return spec[0]
-
-    def best_check(ch, opts):
-        """Из вариантов «Сила (Атлетика) или Ловкость (Акробатика)» — тот, где у героя больше бонус: (вид, ссылка)."""
-        skills = {s["name"].lower(): s["id"] for s in a.dnd_data.SKILLS}
-        cand = [("skill", skills[sk.lower()]) if sk and sk.lower() in skills else ("ability", ab) for ab, sk in opts]
-        return max(cand, key=lambda kr: (a.roll_spec(ch["calc"], *kr) or ("", -99))[1])
 
     def add_exhaustion(cid, r, notes):
         """Провал проверки Телосложения после лишнего рывка: уровень истощения бегущему (и герою в его листе)."""
@@ -234,7 +203,7 @@ def install(a):
                     r["dashes"] += 1
                     if r["dashes"] > r["free"]:          # сверх бесплатных — проверка Телосложения Сл 10, провал — истощение (1.3)
                         ch = a.get_character(int(r["key"][3:])) if r.get("key", "").startswith("pc:") else None
-                        asked = ask_roll(cid, ch, "ability", "con", DASH_DC, f"Погоня: рывок сверх бесплатных ({r['dashes']} из {r['free']}). Провал — уровень истощения.",
+                        asked = CR.ask_roll(a, cid, ch, "ability", "con", DASH_DC, f"Погоня: рывок сверх бесплатных ({r['dashes']} из {r['free']}). Провал — уровень истощения.",
                                          {"chase_exh": r["id"]}) if ch else None
                         if asked:
                             r["con_wait"] = True
@@ -270,18 +239,10 @@ def install(a):
                 text = VC.complication(d.get("terrain", "city"), roll) or "Без осложнений."
                 d["last"] = {"who": r["name"], "roll": roll, "text": text, "rid": r["id"], "n": int((d.get("last") or {}).get("n") or 0) + 1}
                 d["ask"] = None
-                m = AB_RX.search(text)
-                save_m = m if m and m.group(1).lower().startswith("спасбросок") else None
-                if r.get("key", "").startswith("pc:") and f.get("open") == "1":      # спасбросок или проверка героя — окном у игрока
-                    chk = None if save_m else check_options(text)
-                    if save_m:
-                        a.group_save_create(cid, "", "Погоня", f"Осложнение погони: {r['name']}", AB[save_m.group(2)], int(save_m.group(3)), False, [], "", "",
-                                            [r["key"]], False)
-                    elif chk:              # проверка навыка или характеристики (1.3): из вариантов — лучший для героя
-                        ch = a.get_character(int(r["key"][3:]))
-                        label = ask_roll(cid, ch, *best_check(ch, chk[0]), chk[1], f"Осложнение погони: {text}", {"chase": r["id"]})
-                        if label:
-                            d["last"]["asked"] = label
+                if f.get("open") != "0":      # спасбросок или проверка героя — сразу окном у игрока (из вариантов — лучший)
+                    asked = CR.open_for_player(a, cid, r.get("key", ""), r["name"], text, {"chase": r["id"]})
+                    if asked:
+                        d["last"]["asked"] = asked
                 a.log_event(cid, f"🏃 Осложнение у {r['name']} (к20: {roll}): {text}", kind="combat")
             elif act == "hide":
                 stealth = f.get("stealth", type=int)

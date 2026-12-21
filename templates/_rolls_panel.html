@@ -25,11 +25,11 @@
     <label class="rq-field">Подсказка игроку <span class="muted small">(необязательно)</span><input name="note" maxlength="200" placeholder="Вы прислушиваетесь к шорохам за дверью"></label>
     <div class="rq-more">
     <label class="check rq-pill" data-tip="Групповая проверка|успех, если справилась хотя бы половина"><input type="checkbox" name="group" value="1"> {{ icon('u-users') }} Групповая проверка</label>
-    <details class="roll-vs"><summary>{{ icon('u-eye') }} Скрытность отряда против… <span class="muted small">(кто из врагов заметит)</span></summary>
-      <p class="muted small">Отметьте «Скрытность» и врагов: в итогах будет видно, кто замечен.</p>
-      {% for v in roll_vs_choices(c.id) %}<label class="check rq-pill"><input type="checkbox" name="vs" value="{{ v.id }}"> {{ v.name }} <span class="muted small">пассивное Восприятие {{ v.pp }}</span></label>{% endfor %}
-      <label class="rq-field">Враги <span class="muted small">из бестиария или с числом: «Гоблин ×3, Часовой 14»</span><input name="vs_names" maxlength="200" list="monster-names"></label>
-      <datalist id="monster-names">{% for m in monster_names() %}<option value="{{ m }}">{% endfor %}</datalist>
+    <details class="roll-vs"><summary>{{ icon('u-eye') }} Скрытность отряда против… <span class="muted small">(кто из врагов и НПС заметит)</span></summary>
+      <p class="muted small">Отметьте врагов и НПС: в итогах будет видно, кого из героев заметили. Число — пассивное Восприятие; у НПС оно задаётся в его карточке.</p>
+      {% set vsc = roll_vs_choices(c.id) %}{% if vsc %}<div class="vs-picks">{% for v in vsc %}<label class="check rq-pill vs-pick" data-tip="{{ v.name }}|{{ 'НПС' ~ (', в сцене' if v.scene else '') ~ '; ' if v.npc }}пассивное Восприятие {{ v.pp }}{{ ' (' ~ (v.how or 'своё число') ~ ')' if v.npc }}"><input type="checkbox" name="vs" value="{{ v.id }}"> {% if v.npc %}<span class="vs-npc">НПС</span> {% endif %}{{ v.name }} <b class="vs-pp">{{ v.pp }}</b></label>{% endfor %}</div>{% endif %}
+      <label class="rq-field vs-more">Ещё враги <span class="muted small">— из бестиария через запятую; «×3» — сколько, своё имя — с числом: «Часовой 14»</span>
+        <span class="lp-search">{{ icon('u-search') }}<input type="search" name="vs_names" maxlength="200" autocomplete="off" placeholder="Гоблин ×3, Часовой 14" data-suggest-src="{{ url_for('bestiary_picker') }}" data-suggest-multi></span></label>
     </details>
     {% set sreq = scene_requests(c.id) %}
     {% if sreq %}<details class="roll-npc-dc"><summary>{{ icon('u-chat') }} Сл просьб у НПС в сцене <span class="muted small">(Убеждение, Обман, Запугивание)</span></summary>

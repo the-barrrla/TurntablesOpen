@@ -11,7 +11,10 @@
 import datetime
 import json
 import os
+import re
 import sqlite3
+
+from markupsafe import Markup, escape
 
 MONTHS = ("января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря")
 PRE_WINDOW = 9          # последняя версия без окна: базу, заведённую до неё, считаем обновлённой с 9
@@ -33,11 +36,48 @@ def _date_text(iso):
 
 
 def item(it):
-    """Пункт «Что нового»: строка или {"text": общий пункт, "more": [подробности]} — подробности видны при наведении
-    («Исправление анимаций», «Косметические изменения»). Всегда отдаёт {"text", "more"}."""
+    """Пункт «Что нового»: строка или {"text": …, "more": [подробности], "about": пояснение, "media": [картинки]}.
+    "more" — подробности общего пункта при наведении («Исправление анимаций», «Косметические изменения»);
+    "about" — что именно и где сделано, раскрывается нажатием на пункт: абзацы через пустую строку, ссылки
+    [надпись](/адрес) — «~» в адресе заменяется кампанией человека (/campaign/~/generators);
+    "media" — картинки и ролики из static/updates/: {"src": "14/x.webp", "w", "h", "alt", "caption", "poster"}.
+    Всегда отдаёт {"text", "more", "about", "media"}."""
     if isinstance(it, dict):
-        return {"text": str(it.get("text") or ""), "more": [str(m) for m in it.get("more") or [] if m]}
-    return {"text": str(it), "more": []}
+        return {"text": str(it.get("text") or ""), "more": [str(m) for m in it.get("more") or [] if m],
+                "about": str(it.get("about") or "").strip(),
+                "media": [m for m in (_media(x) for x in it.get("media") or []) if m]}
+    return {"text": str(it), "more": [], "about": "", "media": []}
+
+
+SAFE_SRC = re.compile(r"^(?!.*\.\.)[\w-]+(?:/[\w.-]+)+$")
+LINK = re.compile(r"\[([^\]\n]+)\]\((/[\w\-./~?=&;%#]*)\)")
+
+
+def _media(m):
+    """Картинка или ролик пункта: только файлы из static/updates/, размеры — числами (место под картинку держится заранее)."""
+    if not isinstance(m, dict) or not SAFE_SRC.match(str(m.get("src") or "")):
+        return None
+    src = str(m["src"])
+    poster = str(m.get("poster") or "")
+    try:
+        w, h = int(m.get("w") or 0), int(m.get("h") or 0)
+    except (TypeError, ValueError):
+        w = h = 0
+    return {"src": src, "video": src.lower().endswith((".webm", ".mp4")), "w": w, "h": h,
+            "alt": str(m.get("alt") or ""), "caption": str(m.get("caption") or ""),
+            "poster": poster if SAFE_SRC.match(poster) else ""}
+
+
+def rich(text, cid=None):
+    """Пояснение пункта в HTML: текст экранируется, абзацы — через пустую строку, [надпись](/адрес) — ссылка.
+    «~» в адресе — кампания человека; кампании нет — ссылка ведёт на главную."""
+    def link(m):
+        href = m.group(2)
+        if "~" in href:
+            href = href.replace("~", str(cid)) if cid else "/"
+        return f'<a href="{href}">{m.group(1)}</a>'
+    paras = [p.strip() for p in re.split(r"\n\s*\n", str(text or "")) if p.strip()]
+    return Markup("".join(f"<p>{LINK.sub(link, str(escape(p)))}</p>" for p in paras))
 
 
 def load(path):
@@ -108,6 +148,15 @@ def install(a):
     current = installed_version(a.BASE_DIR, releases)
     shown = [r for r in releases if r["n"] <= current] or releases
     updated_from = remember(a.DATA_DIR, current, a.DB_PATH)
+
+    @app.template_filter("upd_rich")
+    def _upd_rich(text):
+        pick = getattr(a, "preferred_campaign", None)
+        try:
+            c = pick() if pick and a.current_user() else None
+        except Exception:      # нет базы или кампаний — ссылки на кампанию ведут на главную
+            c = None
+        return rich(text, c["id"] if c else None)
 
     @app.context_processor
     def _updates_ctx():

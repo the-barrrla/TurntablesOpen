@@ -34,9 +34,9 @@ a.card:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offse
    .chip — фильтр или выбор: тонкая линия, выбранный (.active) — бледная акцентная плашка, отмеченный (.on) — с рамкой акцентом.
    Смысл — словом, не только цветом. Нажимаемый чип (a, button, label): наведение — только мышью, фокус — кольцо,
    недоступный — бледнее, на касании не ниже 44 px. Особенности стилей — static/styles.css. ---- */
-.badge { display: inline-block; font-size: var(--fs-2xs); line-height: 1.45; padding: .1em .6em; border-radius: var(--r-pill); background: var(--accent-strong); color: color-mix(in srgb, var(--accent-text) 75%, var(--text)); font-family: var(--font-ui); vertical-align: middle; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; font-variant-numeric: tabular-nums; }
+.badge { display: inline-block; font-size: var(--fs-2xs); line-height: 1.45; padding: .1em .6em; border-radius: var(--r-chip); background: var(--accent-strong); color: color-mix(in srgb, var(--accent-text) 75%, var(--text)); font-family: var(--font-ui); vertical-align: middle; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; font-variant-numeric: tabular-nums; }
 .badge.secret { background: color-mix(in srgb, var(--secret) 20%, transparent); color: color-mix(in srgb, var(--secret) 65%, var(--text)); }
-.cat { display: inline-block; font-size: var(--fs-2xs); line-height: 1.45; padding: .1em .6em; border: 0; border-radius: var(--r-pill); background: var(--hover); color: var(--muted); font-family: var(--font-ui); letter-spacing: .05em; text-transform: uppercase; margin-left: var(--sp-2); }
+.cat { display: inline-block; font-size: var(--fs-2xs); line-height: 1.45; padding: .1em .6em; border: 0; border-radius: var(--r-chip); background: var(--hover); color: var(--muted); font-family: var(--font-ui); letter-spacing: .05em; text-transform: uppercase; margin-left: var(--sp-2); }
 @media (hover: hover) { a.cat:hover { color: var(--accent2); text-decoration: none; } }
 a.cat:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-off); }
 ul.plain { list-style: none; padding: 0; margin: 0; }
@@ -45,7 +45,7 @@ ul.recent { padding-left: 1.1em; }
 ul.recent li { margin: .25em 0; }
 .inline-list { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: .4em 1.2em; }
 .chips { display: flex; flex-wrap: wrap; gap: .4em; margin-bottom: 1em; }
-.chip { display: inline-flex; align-items: center; gap: var(--sp-2); padding: .2em .8em; background: transparent; border: var(--border-w) solid var(--hairline); border-radius: var(--r-pill); color: var(--text); font-family: var(--font-ui); font-size: var(--fs-sm);
+.chip { display: inline-flex; align-items: center; gap: var(--sp-2); padding: .2em .8em; background: transparent; border: var(--border-w) solid var(--hairline); border-radius: var(--r-chip); color: var(--text); font-family: var(--font-ui); font-size: var(--fs-sm);
   transition: background-color var(--dur-1), border-color var(--dur-1), color var(--dur-1); }
 .chip.active { background: var(--accent-strong); color: color-mix(in srgb, var(--accent-text) 75%, var(--text)); border-color: color-mix(in srgb, var(--accent) 50%, transparent); font-weight: 600; }
 .chip.on { background: var(--accent-strong); border-color: var(--accent); color: var(--text); }
@@ -104,7 +104,7 @@ textarea.has-mdbar { margin-top: 0; border-top-left-radius: 0; border-top-right-
 @media (max-width: 700px) {
   .acc-layout { grid-template-columns: minmax(0, 1fr); }
   .acc-nav { position: static; display: flex; flex-wrap: wrap; gap: .4em; }
-  .acc-nav a { min-height: var(--touch); border: var(--border-w) solid var(--border); border-radius: var(--r-pill); }
+  .acc-nav a { min-height: var(--touch); border: var(--border-w) solid var(--border); border-radius: var(--r-chip); }
 }
 
 /* Знак кампании (turntables/campaign_sign.py): линии и звёзды цветом текста. Толщина линии — --sign-w в единицах рисунка

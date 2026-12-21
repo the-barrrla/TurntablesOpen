@@ -20,7 +20,7 @@
 .vtt-title summary { border: 0; padding: .3em .4em; max-width: min(46vw, 22rem); overflow: hidden; text-overflow: ellipsis; font: inherit; color: inherit; }
 .vtt-title .dropdown { left: 0; right: auto; min-width: 16rem; max-height: 60vh; overflow: auto; }
 .vtt-title .dropdown a.on { color: var(--accent2); font-weight: 700; }
-.vtt-live { display: inline-flex; align-items: center; gap: .35em; padding: .2em .65em; border-radius: var(--r-pill); border: 1px solid var(--red); color: var(--text); font: 700 var(--fs-xs) var(--font-ui); white-space: nowrap; background: none; cursor: pointer; }
+.vtt-live { display: inline-flex; align-items: center; gap: .35em; padding: .2em .65em; border-radius: var(--r-chip); border: 1px solid var(--red); color: var(--text); font: 700 var(--fs-xs) var(--font-ui); white-space: nowrap; background: none; cursor: pointer; }
 .vtt-live::before { content: ""; width: .6em; height: .6em; border-radius: 50%; background: var(--red); animation: vtt-blink 1.6s ease-in-out infinite; }
 @keyframes vtt-blink { 50% { opacity: .35; } }
 .vtt-top .spacer { flex: 1; }
@@ -80,6 +80,10 @@ body:has(.vtt-page) .turn-banner { display: none; }       /* чей ход — �
 .vtt-walls .vw.k-low { stroke: #b08a52; stroke-width: calc(3px / var(--pz-z)); } .vtt-walls .vw.pass { opacity: .5; }
 .vtt-walls .vw.sel { stroke: #fff; stroke-width: calc(7px / var(--pz-z)); filter: drop-shadow(0 0 calc(4px / var(--pz-z)) #ffd24a); }
 .vtt-walls .vw.prev { stroke: #fff; stroke-dasharray: calc(6px / var(--pz-z)) calc(5px / var(--pz-z)); }
+.vtt-walls .vw.auto { stroke: #ff5c7a; stroke-width: calc(5px / var(--pz-z)); filter: drop-shadow(0 0 calc(2px / var(--pz-z)) #000); }
+.vtt-walls .vw.auto.door { stroke: #5ce1ff; stroke-width: calc(7px / var(--pz-z)); }
+.vtt-walls .vw.auto.off { stroke: #fff; stroke-width: calc(3px / var(--pz-z)); stroke-dasharray: calc(3px / var(--pz-z)) calc(7px / var(--pz-z)); filter: drop-shadow(0 0 calc(1.5px / var(--pz-z)) #000) drop-shadow(0 0 calc(1.5px / var(--pz-z)) #000); }   /* снятая Мастером: видна, чтобы вернуть */
+.vtt-walls .vw-dot.tap { fill: #ff5c7a; r: calc(7px / var(--pz-z)); }
 .vtt-walls .vw-dot { fill: #fff; stroke: #000; stroke-width: calc(1.5px / var(--pz-z)); r: calc(5px / var(--pz-z)); } .vtt-walls .vw-dot.first { fill: #ffd24a; r: calc(7px / var(--pz-z)); }
 .vtt-sub .seg { flex-wrap: wrap; max-width: 100%; }
 .vdoor { position: absolute; transform: translate(-50%, -50%) scale(calc(1 / var(--pz-z))); width: 2.2rem; height: 2.2rem; display: grid; place-items: center; border-radius: 50%; border: 2px solid #1b140c; background: #e8c98a; color: #2a1c0c;
@@ -96,12 +100,12 @@ body:has(.vtt-page) .turn-banner { display: none; }       /* чей ход — �
 .vc-run { position: absolute; bottom: -.2rem; transform: translateX(-50%); display: grid; justify-items: center; gap: .1rem; transition: left .7s cubic-bezier(.2, .8, .2, 1); }
 .vc-run i { width: 2rem; height: 2rem; border-radius: 50%; display: grid; place-items: center; font: 800 var(--fs-base) var(--font-ui); font-style: normal; background: #241f2a; border: 3px solid #569cd6; color: #fff; }
 .vc-run.s-quarry i { border-color: #d6564a; } .vc-run em { font-style: normal; font-size: var(--fs-2xs); white-space: nowrap; max-width: 8rem; overflow: hidden; text-overflow: ellipsis; order: -1; }
-.vc-gap { position: absolute; bottom: .25rem; transform: translateX(-50%); font: 700 var(--fs-xs) var(--font-ui); padding: .05em .5em; border-radius: var(--r-pill); background: rgba(12, 10, 8, .8); white-space: nowrap; }
+.vc-gap { position: absolute; bottom: .25rem; transform: translateX(-50%); font: 700 var(--fs-xs) var(--font-ui); padding: .05em .5em; border-radius: var(--r-chip); background: rgba(12, 10, 8, .8); white-space: nowrap; }
 .vtt-chase .vc-last { opacity: .9; } .tv-field .vtt-chase { left: 1.2rem; right: 1.2rem; bottom: 5rem; font-size: var(--fs-xl); } .tv-field .vc-run i { width: 3rem; height: 3rem; font-size: var(--fs-2xl); } .tv-field .vc-run em, .tv-field .vc-gap { font-size: var(--fs-lg); } .tv-field .vtt-chase .vc-lane { height: 5.4rem; }
 .vtt-chaseflash { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); z-index: 72; width: min(52rem, 86%); padding: 1rem 1.4rem; border-radius: var(--r-xl); background: rgba(12, 10, 8, .92); border: 2px solid var(--vtt-turn, #ffd35a);
   box-shadow: 0 18px 50px rgba(0, 0, 0, .7); display: grid; gap: .4rem; text-align: center; pointer-events: none; } .vtt-chaseflash b { font: 700 1.3em var(--font-head); color: var(--vtt-turn, #ffd35a); } .tv-field .vtt-chaseflash { font-size: var(--fs-2xl); }
 dialog.vtt-chasedlg { width: min(48rem, 96vw); max-width: min(48rem, 96vw); } .vtt-chlist li { flex-wrap: wrap; } .vtt-chlist li.out { opacity: .55; } .vtt-chlist .vc-acts { display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; } .vtt-chlist input[type=number] { width: 4.2em; }
-.vc-side { display: inline-block; width: max-content; justify-self: start; font-style: normal; font-size: var(--fs-2xs); padding: .05em .5em; border-radius: var(--r-pill); border: 1px solid #569cd6; } .vc-side.s-quarry { border-color: #d6564a; } .vc-over { color: #ff8a7a; }
+.vc-side { display: inline-block; width: max-content; justify-self: start; font-style: normal; font-size: var(--fs-2xs); padding: .05em .5em; border-radius: var(--r-chip); border: 1px solid #569cd6; } .vc-side.s-quarry { border-color: #d6564a; } .vc-over { color: #ff8a7a; }
 @media (max-width: 820px) { .vtt-chase { right: .7rem; bottom: 7.2rem; } }
 /* плитки картинки поля под туманом (фаза 13) */
 .vtt-tiles { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
@@ -116,7 +120,7 @@ dialog.vtt-chasedlg { width: min(48rem, 96vw); max-width: min(48rem, 96vw); } .v
 .vtt-tintlayer.w-rain, .vtt-tintlayer.w-storm { background-color: rgba(60, 80, 110, .2); } .vtt-tintlayer.w-snow, .vtt-tintlayer.w-blizzard { background-color: rgba(235, 240, 255, .15); }
 .vtt-tintlayer.w-fog { background-color: rgba(215, 220, 225, .26); } .vtt-tintlayer.w-ash { background-color: rgba(70, 70, 70, .22); } .vtt-tintlayer.w-sand { background-color: rgba(215, 175, 105, .22); }
 .vtt-tintlayer.w-sparks { background-color: rgba(255, 120, 30, .08); } .vtt-tintlayer.w-leaves { background-color: rgba(190, 120, 40, .08); }
-.vtt-wxchip { position: absolute; right: .7rem; top: .7rem; z-index: 22; padding: .25em .8em; border-radius: var(--r-pill); border: 1px solid var(--accent); background: color-mix(in srgb, var(--panel) 92%, transparent); color: inherit; font: 600 var(--fs-xs) var(--font-ui); cursor: pointer; }
+.vtt-wxchip { position: absolute; right: .7rem; top: .7rem; z-index: 22; padding: .25em .8em; border-radius: var(--r-chip); border: 1px solid var(--accent); background: color-mix(in srgb, var(--panel) 92%, transparent); color: inherit; font: 600 var(--fs-xs) var(--font-ui); cursor: pointer; }
 .vtt-wxform { display: grid; gap: .6rem; } .vtt-wxform ul { margin: .3rem 0 0; padding-left: 1.1em; } .vtt-wxform label { display: grid; gap: .2rem; } .vtt-wxform label.switch { display: flex; }
 /* «Проверить поле» и сложность встречи (фаза 10) */
 .vtt-enc { margin: .5rem 0 0; padding: .45em .7em; border-radius: var(--r-lg); border-left: 4px solid var(--accent); background: color-mix(in srgb, var(--panel) 80%, transparent); display: grid; gap: .2em; font-size: var(--fs-sm); }
@@ -180,7 +184,7 @@ dialog.vtt-chasedlg { width: min(48rem, 96vw); max-width: min(48rem, 96vw); } .v
 .vtt-aoe .va-out { fill: rgba(var(--vtt-c), .08); stroke: rgb(var(--vtt-c)); stroke-width: calc(2.5px / var(--pz-z)); } .vtt-aoe .va-dot { fill: rgb(var(--vtt-c)); stroke: #000; stroke-width: calc(1.5px / var(--pz-z)); r: calc(5px / var(--pz-z)); }
 .vtt-aoe .proposed .va-out, .vtt-aoe .prev .va-out { stroke-dasharray: calc(8px / var(--pz-z)) calc(6px / var(--pz-z)); } .vtt-aoe .sel .va-out { stroke-width: calc(4px / var(--pz-z)); } .vtt-aoe .zone .va-cells { fill: rgba(var(--vtt-c), .16); }
 .vtt-aoelabels { position: absolute; inset: 0; pointer-events: none; }
-.vaoe-label { --vtt-c: 255, 140, 40; position: absolute; transform: translate(-50%, calc(-100% - .5rem)) scale(calc(1 / var(--pz-z))); transform-origin: 50% 100%; padding: .25em .7em; border-radius: var(--r-pill); border: 1px solid rgb(var(--vtt-c));
+.vaoe-label { --vtt-c: 255, 140, 40; position: absolute; transform: translate(-50%, calc(-100% - .5rem)) scale(calc(1 / var(--pz-z))); transform-origin: 50% 100%; padding: .25em .7em; border-radius: var(--r-chip); border: 1px solid rgb(var(--vtt-c));
   background: rgba(14, 12, 10, .86); color: rgb(var(--vtt-c)); font: 600 var(--fs-xs) var(--font-ui); white-space: nowrap; pointer-events: auto; cursor: pointer; }
 .vaoe-label.sel { background: rgb(var(--vtt-c)); color: #14100a; } .vaoe-label[disabled] { cursor: default; }
 .vt.aoe-hit { filter: drop-shadow(0 0 calc(7px / var(--pz-z)) #ffb347) drop-shadow(0 0 calc(3px / var(--pz-z)) #fff); }
@@ -232,7 +236,7 @@ dialog.vtt-chasedlg { width: min(48rem, 96vw); max-width: min(48rem, 96vw); } .v
 .vi-senses { display: grid; gap: .35rem; margin-top: .5rem; font-size: var(--fs-sm); } .vi-senses label { display: flex; align-items: center; gap: .45em; flex-wrap: wrap; } .vi-senses input[type=number] { display: inline-block; width: 5rem; min-height: 2.2rem; }
 .vtt-sel { display: inline-flex; align-items: center; gap: .4em; font: 600 var(--fs-xs) var(--font-ui); white-space: nowrap; } .vtt-sel select, .vtt-sel input { min-height: 2.2rem; max-width: 11rem; } .vtt-sel input[type=number] { width: 4.6rem; }
 .vtt-wflags { display: inline-flex; flex-wrap: wrap; gap: .2rem .7rem; font: 500 var(--fs-xs) var(--font-ui); } .vtt-wflags label { display: inline-flex; align-items: center; gap: .3em; white-space: nowrap; }
-.vtt-startbar { left: 50%; top: .7rem; transform: translateX(-50%); margin: 0; padding: .5em 1em; border-radius: var(--r-pill); background: color-mix(in srgb, var(--panel) 95%, transparent); border: 1px solid #2f7d43; font: 600 var(--fs-md) var(--font-ui);
+.vtt-startbar { left: 50%; top: .7rem; transform: translateX(-50%); margin: 0; padding: .5em 1em; border-radius: var(--r-chip); background: color-mix(in srgb, var(--panel) 95%, transparent); border: 1px solid #2f7d43; font: 600 var(--fs-md) var(--font-ui);
   display: flex; align-items: center; gap: .5em; z-index: 24; max-width: calc(100% - 1.2rem); text-align: center; } .vtt-startbar .ic { width: 1.1em; height: 1.1em; }
 .vtt-over { pointer-events: none; z-index: 3; }
 
@@ -292,7 +296,7 @@ dialog.vtt-chasedlg { width: min(48rem, 96vw); max-width: min(48rem, 96vw); } .v
 .vt-conds sub { position: absolute; right: -.1em; bottom: -.2em; font-size: .45em; font-weight: 800; }
 .vt-name { position: absolute; left: 50%; top: 100%; transform: translate(-50%, .4rem) scale(calc(1 / var(--pz-z))); transform-origin: 50% 0; display: block; white-space: nowrap; box-sizing: border-box;
   max-width: max(3.2rem, calc(var(--cs, 60px) * 1.5)); overflow: hidden; text-overflow: ellipsis; text-align: center;
-  padding: .12em .55em; border-radius: var(--r-pill); background: rgba(12, 10, 8, .8); color: #fff4dc; font: 600 var(--fs-xs) var(--font-ui); pointer-events: none; }
+  padding: .12em .55em; border-radius: var(--r-chip); background: rgba(12, 10, 8, .8); color: #fff4dc; font: 600 var(--fs-xs) var(--font-ui); pointer-events: none; }
 .vt.sel .vt-name { max-width: none; }
 .vt-name em { font-style: normal; color: var(--vtt-ally); font-weight: 800; }
 .vt-name small { display: block; font-size: .85em; opacity: .8; font-weight: 400; overflow: hidden; text-overflow: ellipsis; }
@@ -318,7 +322,7 @@ dialog.vtt-chasedlg { width: min(48rem, 96vw); max-width: min(48rem, 96vw); } .v
 .vtt-ping i + i { animation-delay: .3s; }
 .vtt-ping.look i { border-style: double; border-width: calc(8px / var(--pz-z)); }
 @keyframes vtt-ping { from { transform: scale(.08); opacity: 1; } 70% { opacity: .9; } to { transform: scale(1); opacity: 0; } }
-.vtt-ping span { position: absolute; left: 0; top: 0; transform: translate(-50%, .6rem) scale(calc(1 / var(--pz-z))); transform-origin: 50% 0; white-space: nowrap; padding: .1em .5em; border-radius: var(--r-pill);
+.vtt-ping span { position: absolute; left: 0; top: 0; transform: translate(-50%, .6rem) scale(calc(1 / var(--pz-z))); transform-origin: 50% 0; white-space: nowrap; padding: .1em .5em; border-radius: var(--r-chip);
   background: rgba(12, 10, 8, .85); color: var(--pc); font: 700 var(--fs-xs) var(--font-ui); }
 .vtt-ping.c0 { --pc: #f0c674; } .vtt-ping.c1 { --pc: #56b4e9; } .vtt-ping.c2 { --pc: #e69f00; } .vtt-ping.c3 { --pc: #009e73; }
 .vtt-ping.c4 { --pc: #f0e442; } .vtt-ping.c5 { --pc: #cc79a7; } .vtt-ping.c6 { --pc: #d55e00; } .vtt-ping.c7 { --pc: #9fd3ff; }
@@ -336,20 +340,23 @@ dialog.vtt-chasedlg { width: min(48rem, 96vw); max-width: min(48rem, 96vw); } .v
 .vtt-zoom .ic { width: 1.1rem; height: 1.1rem; }
 .vtt-sub { left: .6rem; top: .6rem; right: 4rem; display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; pointer-events: none; }
 .vtt-sub > * { pointer-events: auto; }
-.vtt-sub .seg, .vtt-sub .btn, .vtt-sub .switch { background: color-mix(in srgb, var(--panel) 92%, transparent); border-radius: var(--r-lg); }
+.vtt-sub .seg, .vtt-sub .btn-ghost, .vtt-sub .switch { background: color-mix(in srgb, var(--panel) 92%, transparent); }
+.vtt-sub .seg, .vtt-sub .btn, .vtt-sub .switch { border-radius: var(--r-lg); }   /* главная кнопка (Готово, Поставить) — своим цветом, не цветом панели */
 .vtt-sub .switch { padding: .35em .7em; border: 1px solid var(--border); font-size: var(--fs-xs); }
 .vtt-sub .vtt-sel, .vtt-sub .vtt-wflags { background: color-mix(in srgb, var(--panel) 92%, transparent); border-radius: var(--r-lg); padding: .25em .6em; border: 1px solid var(--border); }
 .vtt-sub .btn { min-height: 2.4rem; }
-.vtt-hint, .vtt-notice, .vtt-bar { left: 50%; transform: translateX(-50%); margin: 0; padding: .45em 1em; border-radius: var(--r-pill); max-width: calc(100% - 1.2rem); text-align: center;
+.vtt-hint, .vtt-notice, .vtt-bar { left: 50%; transform: translateX(-50%); margin: 0; padding: .45em 1em; border-radius: var(--r-chip); max-width: calc(100% - 1.2rem); text-align: center;
   background: color-mix(in srgb, var(--panel) 94%, transparent); border: 1px solid var(--accent); font: 600 var(--fs-sm) var(--font-ui); box-shadow: 0 6px 18px rgba(0, 0, 0, .4); }
 .vtt-hint { bottom: .8rem; max-width: calc(100% - 8rem); }
 .vtt-notice { top: .6rem; display: none; align-items: center; gap: .6em; }
 .vtt-unaligned .vtt-notice.n-grid { display: flex; }
+.vtt-gridauto:not(.vtt-wiz) .vtt-notice.n-gridauto { display: flex; white-space: nowrap; }
+@media (max-width: 820px) { .vtt-notice { top: 4.2rem; } }                  /* на телефоне посередине сверху — кнопки инструмента */
 .vtt-bar { top: .6rem; display: none; border-color: var(--red); }
 .vtt-offline .vtt-bar.b-off, .vtt-closed .vtt-bar.b-closed { display: block; }
 .vtt-offline .vtt-stage { filter: saturate(.5); }
 .vtt-asbar { top: .6rem; left: 50%; transform: translateX(-50%); display: flex; gap: .7em; align-items: center; padding: .4em .5em .4em 1em; border-radius: var(--r-pill); background: var(--panel); border: 1px solid var(--accent); font: 600 var(--fs-sm) var(--font-ui); white-space: nowrap; }
-.vtt-chipbtn { display: inline-flex; align-items: center; gap: .4em; min-height: 44px; padding: .3em .9em; border-radius: var(--r-pill); border: 1px solid var(--border); color: var(--text); cursor: pointer; font: 600 var(--fs-sm) var(--font-ui) !important; }
+.vtt-chipbtn { display: inline-flex; align-items: center; gap: .4em; min-height: 44px; padding: .3em .9em; border-radius: var(--r-chip); border: 1px solid var(--border); color: var(--text); cursor: pointer; font: 600 var(--fs-sm) var(--font-ui) !important; }
 .vtt-chipbtn .ic { width: 1.1em; height: 1.1em; }
 .vtt-chipbtn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent2); background: var(--accent-soft); }
 .vtt-pl-btns { left: .6rem; bottom: .6rem; display: flex; flex-wrap: wrap; gap: .4rem; max-width: calc(100% - 5rem); }
@@ -366,6 +373,7 @@ dialog.vtt-chasedlg { width: min(48rem, 96vw); max-width: min(48rem, 96vw); } .v
 /* ---------- мастер выравнивания сетки ---------- */
 .vtt-wizbar { left: .6rem; right: .6rem; bottom: .6rem; display: none; gap: .6rem; align-items: center; flex-wrap: wrap; padding: .6em .8em; border-radius: var(--r-xl); background: var(--panel); border: 1px solid var(--accent); box-shadow: 0 10px 28px rgba(0, 0, 0, .5); font: var(--fs-md) var(--font-ui); }
 .vtt-wiz .vtt-wizbar { display: flex; }
+@media (min-width: 821px) { .vtt-wiz .vtt-wizbar { right: 5rem; } }        /* справа внизу — кнопка чата сайта, она закрывала «Готово» */
 .vtt-wiz .vtt-zoom { bottom: 6.5rem; }
 .vtt-wizbar p { margin: 0; flex: 1 1 14rem; }
 .vtt-wizbar b { color: var(--accent2); }
@@ -506,7 +514,7 @@ dialog.vtt-chasedlg { width: min(48rem, 96vw); max-width: min(48rem, 96vw); } .v
 .vtt-fcard .t b { font: 700 var(--fs-lg) var(--font-head); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vtt-fcard .t small { color: var(--muted); font: var(--fs-xs) var(--font-ui); }
 .vtt-badges { position: absolute; left: .5rem; top: .5rem; display: flex; gap: .3rem; flex-wrap: wrap; }
-.vtt-badges span { display: inline-flex; align-items: center; gap: .3em; padding: .15em .55em; border-radius: var(--r-pill); background: rgba(12, 10, 8, .82); color: #fff4dc; font: 700 var(--fs-2xs) var(--font-ui); }
+.vtt-badges span { display: inline-flex; align-items: center; gap: .3em; padding: .15em .55em; border-radius: var(--r-chip); background: rgba(12, 10, 8, .82); color: #fff4dc; font: 700 var(--fs-2xs) var(--font-ui); }
 .vtt-badges .ic { width: .95em; height: .95em; }
 .vtt-badges .live { border: 1px solid var(--red); }
 .vtt-fcard .act { display: flex; flex-wrap: wrap; gap: .1rem .8rem; padding: .2em .8em .7em; font: var(--fs-sm) var(--font-ui); }
@@ -545,7 +553,7 @@ dialog.vtt-chasedlg { width: min(48rem, 96vw); max-width: min(48rem, 96vw); } .v
 .vtt-tvstrip .vs-ini { font-size: var(--fs-xl); color: #fff4dc; opacity: .8; }
 .vtt-plate { position: absolute; left: 1.2rem; bottom: 1.2rem; z-index: 30; padding: .45em 1em; border-radius: var(--r-xl); background: rgba(12, 10, 8, .84); border: 2px solid var(--vtt-turn); font: 600 var(--fs-2xl) var(--font-head); box-shadow: 0 10px 30px rgba(0, 0, 0, .6); }
 .vtt-plate b { color: var(--vtt-turn); font-size: 1.15em; }
-.vtt-tvdate { position: absolute; right: 1.2rem; top: 1rem; z-index: 30; padding: .3em .8em; border-radius: var(--r-pill); background: rgba(12, 10, 8, .7); font: 600 var(--fs-xl) var(--font-ui); }
+.vtt-tvdate { position: absolute; right: 1.2rem; top: 1rem; z-index: 30; padding: .3em .8em; border-radius: var(--r-chip); background: rgba(12, 10, 8, .7); font: 600 var(--fs-xl) var(--font-ui); }
 .tv-field .vtt-black { z-index: 80; font-size: var(--fs-2xl); }
 
 @media (prefers-reduced-motion: reduce) {
@@ -558,7 +566,7 @@ dialog.vtt-chasedlg { width: min(48rem, 96vw); max-width: min(48rem, 96vw); } .v
 .vtt-path { fill: none; stroke: #fff; stroke-width: calc(4px / var(--pz-z)); stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: calc(2px / var(--pz-z)) calc(9px / var(--pz-z)); filter: drop-shadow(0 0 calc(2px / var(--pz-z)) #000); }
 .vtt-path.over { stroke: #ff6b5a; }
 .vtt-pathlabel, .vr-total, .vr-seg, .vg-label { position: absolute; transform: translate(-50%, 0) scale(calc(1 / var(--pz-z))); transform-origin: 50% 0; white-space: nowrap; pointer-events: none;
-  padding: .18em .7em; border-radius: var(--r-pill); background: rgba(12, 10, 8, .88); color: #fff; font: 700 var(--fs-sm) var(--font-ui); font-variant-numeric: tabular-nums; box-shadow: 0 2px 8px rgba(0, 0, 0, .5); }
+  padding: .18em .7em; border-radius: var(--r-chip); background: rgba(12, 10, 8, .88); color: #fff; font: 700 var(--fs-sm) var(--font-ui); font-variant-numeric: tabular-nums; box-shadow: 0 2px 8px rgba(0, 0, 0, .5); }
 .vtt-pathlabel { transform: translate(-50%, calc(-100% - .9rem)) scale(calc(1 / var(--pz-z))); transform-origin: 50% 100%; z-index: 6; }      /* над фишкой: палец и подпись имени её не закрывают */
 .vtt-pathlabel.over { background: #7a1d14; }
 .vtt-rulers polyline, .vtt-rings circle { fill: none; stroke-linecap: round; stroke-linejoin: round; }
@@ -607,7 +615,7 @@ canvas.vtt-fog, canvas.vtt-fogd { position: absolute; inset: 0; width: 100%; hei
 .vtt-rooms .vroom.open { stroke: #6fd38f; }
 .vtt-rooms .vroom.draft { stroke: var(--vtt-turn); stroke-width: calc(3px / var(--pz-z)); }
 .vtt-roomlabels { position: absolute; inset: 0; pointer-events: none; }
-.vroom-label { position: absolute; transform: translate(-50%, -50%) scale(calc(1 / var(--pz-z))); display: flex; align-items: center; gap: .45em; white-space: nowrap; padding: .2em .7em; border-radius: var(--r-pill);
+.vroom-label { position: absolute; transform: translate(-50%, -50%) scale(calc(1 / var(--pz-z))); display: flex; align-items: center; gap: .45em; white-space: nowrap; padding: .2em .7em; border-radius: var(--r-chip);
   background: rgba(12, 10, 8, .86); color: #e9ddff; font: 600 var(--fs-xs) var(--font-ui); box-shadow: 0 2px 8px rgba(0, 0, 0, .5); }
 .vroom-label.open { color: #b9f0c9; }
 .vroom-label small { font-weight: 400; opacity: .8; }

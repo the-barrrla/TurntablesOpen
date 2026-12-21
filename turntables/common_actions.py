@@ -64,6 +64,20 @@ def install(a):
             return a.bestiary.mod(ab)
         return 0
 
+    def contest_bonuses(cid, tkey):
+        """Бонусы цели к броску состязания — для ячейки «Бонус» и строки итога в окне:
+        {"athletics": {"n", "parts"}, "acrobatics": {...}}; parts (из чего бонус) — только у героя, по листу."""
+        tgt = a.combat_creature(tkey, cid)
+        if not tgt:
+            return None
+        out = {}
+        for sk in ("athletics", "acrobatics"):
+            chk = a.check_lookup(tgt["ch"], f"sk:{sk}") if tgt["kind"] == "pc" else None
+            out[sk] = {"n": skill_of(tgt, sk), "parts": [[n, v] for n, v in chk["parts"]] if chk else None}
+        return out
+
+    a.contest_bonuses = contest_bonuses
+
     def size_of(c):
         if c["kind"] == "pc":
             return size_index((c["calc"].get("race") or {}).get("size"))
@@ -222,6 +236,9 @@ def install(a):
                 prompts.append({"id": secrets.token_hex(4), "type": "contest", "cb": trow["id"], "kind": key, "actor_name": a_pub,
                                 "a_total": a_total, "shove": f.get("shove_mode") or "prone", "target": tkey})
                 db.execute("UPDATE combats SET events = ? WHERE id = ?", (json.dumps(prompts, ensure_ascii=False), cb["id"]))
+            if tkey.startswith("pc:"):     # цель — герой: игрок бросает следующим, итог нападающего до своего броска не видит
+                gm_notes.append(f"{a_pub}, {name.lower()}: Атлетика {a_total} (игрок увидит после своего броска)")
+                return f"{name}: {info['target']} — ждём бросок цели"
             return f"{name}: {info['target']} — Атлетика {a_total}, ждём бросок цели"
         return name
 

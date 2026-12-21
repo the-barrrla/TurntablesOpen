@@ -48,6 +48,7 @@ import math
 import os
 import random
 import re
+import types
 
 from flask import flash, redirect, render_template, request, url_for
 
@@ -68,6 +69,16 @@ GENERATORS = [
      "text": "Десять имён по расе и полу — с фамилией и прозвищем или без. Скопировать или сразу создать НПС."},
     {"key": "tavern", "name": "Таверна", "icon": "u-home", "route": "gen_tavern",
      "text": "Название, хозяин, что подают и почём, кто в зале и какой ходит слух — статьёй в вики или материалом."},
+    {"key": "weather", "name": "Погода", "icon": "u-sun", "route": "gen_weather",
+     "text": "Небо, ветер и тепло на день или на неделю — по сезону и климату. Объявить игрокам или поставить на поле."},
+    {"key": "npc", "name": "Случайный НПС", "icon": "u-user", "route": "gen_npc",
+     "text": "Имя, занятие, внешность, характер, цели и тайна — готовый человек за одну кнопку. Сразу в НПС кампании."},
+    {"key": "find", "name": "Находка в пути", "icon": "u-compass", "route": "gen_find",
+     "text": "Место, следы, встречные, вещь или странное явление — по местности. Показать игрокам, в материалы или меткой на карту."},
+    {"key": "book", "name": "Книги", "icon": "u-book", "route": "gen_book",
+     "text": "Полка книг для любого места — от домашнего сундука до башни мага: названия, авторы, что внутри и почём. В добычу или в материалы."},
+    {"key": "place", "name": "Название места", "icon": "u-map", "route": "gen_place",
+     "text": "Город, замок, река, гора, лес или край — в стиле одного из языков или говорящее по-русски. В вики или меткой на карту."},
 ]
 
 RARITY = {"common": "обычный", "uncommon": "необычный", "rare": "редкий", "veryrare": "очень редкий", "legendary": "легендарный"}
@@ -750,6 +761,86 @@ def tavern_body(owner, menu, hall, rumor=""):
     return "\n".join(lines).strip() or "Таверна пока пустая."
 
 
+# ---------------------------------------------------------------------------
+# Общее для генераторов из нескольких таблиц: погода, НПС, находка, книги, названия мест (turntables/gen_*.py)
+# ---------------------------------------------------------------------------
+def die_value(v, die):
+    """Вписанное на кости: от 1 до die; на к100 «00» — это 100, на к10 «0» — это 10. Пусто — None, не подходит — False."""
+    v = str(v or "").strip()
+    if not v:
+        return None
+    if not v.isdigit() or len(v) > 3:
+        return False
+    n = int(v)
+    if n == 0 and die in (10, 100):
+        return die
+    return n if 1 <= n <= die else False
+
+
+def site_roll(seed, key, die, again=0):
+    """Бросок сайта для одной таблицы. Зависит только от номера подбора, таблицы и того, сколько раз Мастер просил
+    «другое»: вписанный бросок или «другое» в одной строке не меняет остальные."""
+    return random.Random(f"{seed}/{key}/{again}").randint(1, die)
+
+
+def read_rolls(f, defs):
+    """Броски Мастера и «другое» из адреса или формы. defs — [(ключ, подпись, кость)]. Возвращает: броски {ключ: число
+    или None}, «другое» {ключ: сколько раз}, вписанное {ключ: строка} и ошибки текстами."""
+    rolls, again, raw, errors = {}, {}, {}, []
+    for k, title, die in defs:
+        v = (f.get(k) or "").strip()[:6]
+        n = die_value(v, die)
+        if n is False:
+            errors.append(f"{title}: на к{die} выпадает от 1 до {die} — проверьте «{v}».")
+            n = None
+        rolls[k], raw[k] = n, v
+        x = RT._int(f.get("x_" + k), None, 1, 999)
+        if x:
+            again[k] = x
+    return rolls, again, raw, errors
+
+
+def roll_all(defs, rolls, again, seed):
+    """Что выпало по каждой таблице: {ключ: (число, бросок Мастера?)}. Чего Мастер не вписал — бросает сайт."""
+    return {k: (rolls.get(k) or site_roll(seed, k, die, again.get(k, 0)), rolls.get(k) is not None) for k, _, die in defs}
+
+
+def roll_args(raw, again):
+    """Броски Мастера и «другое» — обратно в адрес страницы."""
+    out = {k: v for k, v in raw.items() if v}
+    out.update({"x_" + k: n for k, n in again.items()})
+    return out
+
+
+def again_args(args, key, again):
+    """Адрес «другое» для одной строки: бросок Мастера в ней убрать, у сайта попросить следующий."""
+    out = {k: v for k, v in args.items() if k != key}
+    out["x_" + key] = again.get(key, 0) + 1
+    return out
+
+
+def table_rows(texts, die):
+    """Таблица для показа: [{lo, hi, label, text}]. Строки делят кость поровну: 20 строк на к20 — по одной, 50 строк
+    на к100 — по две."""
+    step = die // len(texts)
+    return [{"lo": i * step + 1, "hi": (i + 1) * step, "label": RT.label(i * step + 1, (i + 1) * step, die), "text": t}
+            for i, t in enumerate(texts)]
+
+
+def row_at(rows, die, roll):
+    """Строка по броску, если строки делят кость поровну."""
+    return rows[(roll - 1) * len(rows) // die]
+
+
+def sexed(text, female):
+    """Текст в нужном роде: «сбежал{|а} из дома» → «сбежал» или «сбежала», «{он|она}» → «он» или «она»."""
+    return re.sub(r"\{([^{}|]*)\|([^{}|]*)\}", lambda m: m.group(2 if female else 1), text)
+
+
+def cap1(text):
+    return text[:1].upper() + text[1:]
+
+
 def install(a):
     app = a.app
 
@@ -1109,3 +1200,30 @@ def install(a):
         db.commit()
         flash(f"Таверна «{title}» сохранена в материалы. Игроки увидят её, когда вы нажмёте «Показать».{note}", "ok")
         return redirect(url_for("party", cid=cid) + "#handouts")
+
+    # ---------- общее для turntables/gen_*.py ----------
+    def save_handout(cid, title, body):
+        """Текстовый материал кампании: игроки увидят его, только когда Мастер нажмёт «Показать»."""
+        a.get_db().execute("INSERT INTO handouts (campaign_id, session_number, title, kind, file, body, replay, created_at)"
+                           " VALUES (?, ?, ?, 'text', '', ?, ?, ?)",
+                           (cid, a.handout_session_default(cid), title[:120], body[:20000], json.dumps(a.handout_replay({"allow": True})), a.now()))
+        a.bump(cid)
+
+    def save_article(title, category, body, note):
+        """Секретная статья вики (видят только Мастера); название — свободное. Возвращает название статьи."""
+        db, uid, ts = a.get_db(), a.current_user()["id"], a.now()
+        t = free_title(db, " ".join(TITLE_BAD.sub(" ", title).split())[:120] or "Без названия")
+        aid = db.execute("INSERT INTO articles (title, title_key, category, content, is_secret, created_by, created_at, updated_by, updated_at)"
+                         " VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?)", (t, a.key_of(t), category, body, uid, ts, uid, ts)).lastrowid
+        a.add_revision(db, aid, t, category, body, 1, note)
+        a.save_links(db, aid, body)
+        return t
+
+    def line(f, k, n):
+        """Строка из формы: без лишних пробелов и переносов, не длиннее n."""
+        return " ".join((f.get(k) or "").split())[:n]
+
+    K = types.SimpleNamespace(heroes_of=heroes_of, make_npc=make_npc, save_handout=save_handout, save_article=save_article, line=line)
+    from turntables import gen_book, gen_find, gen_npc, gen_place, gen_weather        # здесь, а не в начале файла: эти модули сами берут помощников отсюда
+    for mod in (gen_weather, gen_npc, gen_find, gen_book, gen_place):
+        mod.install(a, K)

@@ -95,13 +95,41 @@
       a.onfinish = a.oncancel = function () { sh.style.overflow = ''; };
     }
   }
-  // отступ страницы снизу — по настоящей высоте панели (без открытого списка), чтобы она не закрывала кнопки форм
+  // отступ страницы снизу — по настоящей высоте панели (без открытого списка), чтобы она не закрывала кнопки форм.
+  // Считается от своего места панели, без подъёма над панелью кнопок (lift): иначе страница росла бы, пока панель поднята
   function pad() {
-    if (!el || el.hidden) { document.body.style.removeProperty('--tp-pad'); return; }
+    if (!el || el.hidden) { document.body.style.removeProperty('--tp-pad'); place(); return; }
     var sheet = el.querySelector('.tp-sheet'), r = el.getBoundingClientRect(), h = r.height - (sheet ? sheet.offsetHeight : 0);
-    document.body.style.setProperty('--tp-pad', Math.ceil(window.innerHeight - r.bottom + h + 12) + 'px');
+    document.body.style.setProperty('--tp-pad', Math.ceil(window.innerHeight - (r.bottom + lift) + h + 12) + 'px');
+    place();
+  }
+  // липкая панель кнопок формы у нижнего края («Записать действие» в окне «Действие», «Сохранить» в конструкторе, отдыхе, подготовке):
+  // если панель хода на своём месте легла бы на её кнопки, она встаёт над панелью кнопок с зазором. Сдвиг — свойством translate:
+  // bottom из CSS не меняется, и на страницах без таких панелей («Отряд», лист героя) всё стоит как раньше
+  var lift = 0, liftRaf = 0, GAP = 8;
+  function place() {
+    liftRaf = 0;
+    if (!el || el.hidden) { if (el && lift) { lift = 0; el.style.translate = ''; } return; }
+    var vh = window.innerHeight, sheet = el.querySelector('.tp-sheet'), r = el.getBoundingClientRect();
+    var bottom = r.bottom + lift, top = bottom - (r.height - (sheet ? sheet.offsetHeight : 0)), need = 0;
+    document.querySelectorAll('.charwin-actions, .prep-actions').forEach(function (b) {
+      if (!b.getClientRects().length) return;
+      var br = b.getBoundingClientRect();
+      if (br.bottom <= 0 || br.top >= vh) return;
+      // мешают именно кнопки панели: поля рамки по краю — не повод прыгать
+      var hit = [].some.call(b.children, function (k) {
+        var kr = k.getBoundingClientRect();
+        return kr.width && kr.height && kr.top < bottom + GAP && kr.bottom > top - GAP && kr.left < r.right && kr.right > r.left;
+      });
+      if (hit) need = Math.max(need, Math.ceil(bottom - br.top + GAP));
+    });
+    if (need === lift) return;
+    lift = need; el.style.translate = lift ? '0 ' + (-lift) + 'px' : '';
+    if (window.Layers && window.Layers.layout) window.Layers.layout();     // значки нижнего угла встают над панелью хода по её новому месту
   }
   window.addEventListener('resize', function () { if (data) pad(); });
+  window.addEventListener('scroll', function () { if (data && !liftRaf) liftRaf = requestAnimationFrame(place); }, {passive: true});
+  setInterval(function () { if (data) place(); }, 500);     // панель кнопок могла сменить высоту (другая главная кнопка, перенос строк)
   // пункт, который записывается сразу, без окна «Действие» («Источник магии»): итог — строкой под списком, панель обновляется
   function postItem(b) {
     var p = JSON.parse(b.dataset.post), fd = new FormData(), sheet = b.closest('.tp-sheet');

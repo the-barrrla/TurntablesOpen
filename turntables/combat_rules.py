@@ -10,6 +10,7 @@
 import re
 
 from turntables import fx_hits
+from turntables import marks as M
 
 DTYPE_RU = {"slash": "рубящий", "pierce": "колющий", "bludg": "дробящий", "fire": "огонь", "cold": "холод",
             "lightning": "электричество", "thunder": "звук", "acid": "кислота", "poison": "яд", "necrotic": "некротический",
@@ -206,6 +207,8 @@ def attack_reasons(att_conds, att_exh, tgt_conds, melee, ranged, marks_att=(), m
     for m in marks_att or ():
         if m.get("k") == "help" and (not m.get("vs") or m.get("vs") == target_key):
             out.append(R(f"help-{m.get('id')}", "adv", f"Помощь от {m.get('src_name') or 'союзника'}", src=m.get("id", "")))
+    for i, (side, why) in enumerate(M.attack_flags(marks_att, melee, ranged)):      # травмы и безумие из таблиц
+        out.append(R(f"tm-{i}", side, why))
     tg = toggles or {}
     if tg.get("reckless") and melee and not ranged:
         out.append(R("reckless", "adv", "Безрассудная атака"))

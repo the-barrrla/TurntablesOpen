@@ -110,6 +110,13 @@ pr = [p for p in pl2.get("/live").get_json()["prompts"] if p["type"] == "contest
 ok(pr and pr[0]["hero_id"] == elara, "у Элары окно состязания знает героя — блок «Можно добавить»")
 a_total = json.loads(q("SELECT events FROM combats")[0]["events"])
 a_total = next(p["a_total"] for p in a_total if p["type"] == "contest")
+ok("ждём бросок цели" in last() and "Атлетика" not in last(), f"итог нападающего игроку до своего броска не виден: {last()}")
+ok(f"Атлетика {a_total}" in q("SELECT text FROM log_entries WHERE gm_only = 1 ORDER BY id DESC")[0]["text"], "Мастеру — итог нападающего")
+_sk = pr[0].get("skills") or {}
+ok(set(_sk) == {"athletics", "acrobatics"} and all(sum(v for _, v in s["parts"]) == s["n"] for s in _sk.values()),
+   f"в окне — свои бонусы Атлетики и Акробатики с разбором: {_sk}")
+_card = pl2.get(f"/campaign/{cid}/party").get_data(as_text=True)
+ok("хватает — бросьте Атлетику или Акробатику" in _card and f"(Атлетика {a_total})" not in _card, "в карточке боя итога нападающего тоже нет")
 pl2.post(f"/campaign/{cid}/contest", data={"csrf_token": pl2.t, "pid": pr[0]["pid"], "d": "1", "skill": "athletics", "extra": "40"})
 ok("не вышло" in last() and f"{a_total} против" in last(), f"добавка Элары к итогу: гоблин не схватил ({last()})")
 html = pl.get(f"/campaign/{cid}/action?actor=pc:{torin}").get_data(as_text=True)

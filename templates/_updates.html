@@ -1,7 +1,9 @@
 {# Обновления: что нового в каждой версии (turntables/updates.py, список — turntables/updates.json). Один вид — и на странице
    /updates, и в окне «Что нового» после обновления. Переключатель наверху: стрелки и список версий, по умолчанию самая
    новая. Без скриптов видны все версии подряд. Стили — static/updates.css, переключение — static/updates.js.
-   Общий пункт («Исправление анимаций») показывает свои подробности подсказкой при наведении или касании (static/tips.js). #}
+   Общий пункт («Исправление анимаций») показывает свои подробности подсказкой при наведении или касании (static/tips.js).
+   Пункт с пояснением («about»: что именно и где сделано, со ссылками, картинками и роликами) раскрывается нажатием —
+   обычный <details>; ролик играет, пока пункт открыт (static/updates.js). Картинки — static/updates/<версия>/. #}
 {% macro updates_view(list, pick, current) %}
 <div class="upd" data-updates>
   <div class="upd-switch" role="group" aria-label="Версия">
@@ -18,7 +20,7 @@
       {% if r.date %}<span class="upd-date">{{ r.date }}</span>{% endif %}
       {% if r.n == current %}<span class="badge">у вас</span>{% endif %}
     </header>
-    <ul class="upd-items">{% for it in r['items'] %}{% if it.more %}<li class="upd-more" tabindex="0" data-tip-card>{{ it.text }}<span class="tip-card-src" hidden><span class="upd-tip"><ul>{% for m in it.more %}<li>{{ m }}</li>{% endfor %}</ul></span></span></li>{% else %}<li>{{ it.text }}</li>{% endif %}{% endfor %}</ul>
+    <ul class="upd-items">{% for it in r['items'] %}{% if it.more %}<li class="upd-more" tabindex="0" data-tip-card>{{ it.text }}<span class="tip-card-src" hidden><span class="upd-tip"><ul>{% for m in it.more %}<li>{{ m }}</li>{% endfor %}</ul></span></span></li>{% elif it.about or it.media %}<li class="upd-has-about"><details class="upd-about"><summary>{{ it.text }}</summary><div class="upd-full">{{ it.about|upd_rich }}{% for m in it.media %}<figure class="upd-fig">{% if m.video %}<video src="{{ url_for('static', filename='updates/' ~ m.src) }}"{% if m.poster %} poster="{{ url_for('static', filename='updates/' ~ m.poster) }}"{% endif %}{% if m.w %} width="{{ m.w }}" height="{{ m.h }}"{% endif %} muted loop playsinline controls preload="none"{% if m.alt %} aria-label="{{ m.alt }}"{% endif %}></video>{% else %}<img src="{{ url_for('static', filename='updates/' ~ m.src) }}" alt="{{ m.alt }}"{% if m.w %} width="{{ m.w }}" height="{{ m.h }}"{% endif %} loading="lazy" decoding="async">{% endif %}{% if m.caption %}<figcaption>{{ m.caption }}</figcaption>{% endif %}</figure>{% endfor %}</div></details></li>{% else %}<li>{{ it.text }}</li>{% endif %}{% endfor %}</ul>
   </section>
   {% endfor %}
 </div>

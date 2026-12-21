@@ -367,3 +367,85 @@
 .fx-reduced .fxg-slot.open .fxg-card { animation: none; }
 .fx-reduced .fxg-slot.open .fxg-front { opacity: 1; }
 .fx-reduced .fxg-slot.open .fxg-back { opacity: 0; }
+
+/* ---------- облик (shape-enter, shape-revert): тёмный силуэт фигуры и след лапы на фоне луны, листья, туман у земли ----------
+   У сцены своя ночная палитра на основе темы: силуэт должен читаться и в светлых темах. --sh-a — свет в начале, --sh-b — в конце */
+.fxs-shape { --sh-wild: color-mix(in srgb, var(--green) 70%, #eaffdc); --sh-warm: color-mix(in srgb, var(--accent2) 75%, #fff3d8);
+  --sh-ink: color-mix(in srgb, var(--bg) 7%, #04070a);
+  background: color-mix(in srgb, color-mix(in srgb, var(--bg) 6%, #05080b) 97%, transparent); }
+.fxs-shape.fxsh-poly { --sh-wild: color-mix(in srgb, var(--accent) 40%, #c9b0ff); }
+.fxsh-in { --sh-a: var(--sh-warm); --sh-b: var(--sh-wild); --mb: 1.15s; }
+.fxsh-out { --sh-a: var(--sh-wild); --sh-b: var(--sh-warm); }
+.fxsh-sky { position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse 70% 55% at 50% 45%, color-mix(in srgb, var(--sh-b) 16%, transparent), transparent 70%);
+  animation: fx-fade 1.6s ease-out both; }
+.fxsh-stage { position: relative; width: clamp(260px, min(78vw, 95vh), 600px); aspect-ratio: 5 / 3; margin-bottom: .4em; }
+.fxsh-stage > * { position: absolute; pointer-events: none; }
+.fxsh-moon { left: 50%; top: 48%; width: 72%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%;
+  background: radial-gradient(circle closest-side, color-mix(in srgb, var(--c) 45%, #fff) 0 60%, color-mix(in srgb, var(--c) 55%, transparent) 66%,
+    color-mix(in srgb, var(--c) 16%, transparent) 80%, transparent); }
+.fxsh-moon.a { --c: var(--sh-a); opacity: .9; animation: fxsh-moon-a 2.2s ease-out both; }
+.fxsh-moon.b { --c: var(--sh-b); opacity: 0; animation: fxsh-moon-b 1s ease-in-out var(--mb, 1.2s) both; }
+@keyframes fxsh-moon-a { 0% { opacity: 0; scale: .9; } 30% { opacity: .9; } 100% { opacity: .9; scale: 1; } }
+@keyframes fxsh-moon-b { from { opacity: 0; } to { opacity: .95; } }
+.fxsh-fig { inset: 0; z-index: 1; color: var(--sh-ink); --rim: var(--sh-wild);
+  filter: drop-shadow(0 0 1px var(--rim)) drop-shadow(0 0 7px color-mix(in srgb, var(--rim) 60%, transparent)); }
+.fxsh-fig.is-hero { --rim: var(--sh-warm); }
+.fxsh-fig svg { width: 100%; height: 100%; display: block; overflow: visible; fill: currentColor; }
+.fxsh-fig .s { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+.fxsh-mist { left: -12%; right: -12%; bottom: -4%; height: 26%; z-index: 2;
+  background: radial-gradient(ellipse 50% 45% at 50% 60%, color-mix(in srgb, var(--sh-b) 30%, transparent), transparent 75%);
+  animation: fxsh-mist 3.4s ease-out both; }
+.fxsh-mist::before { content: ""; position: absolute; left: 12%; right: 12%; top: 38%; height: 1.5px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--sh-b) 70%, transparent), transparent); }
+@keyframes fxsh-mist { 0% { opacity: 0; translate: -4% 0; } 40% { opacity: 1; } 100% { opacity: 1; translate: 3% 0; } }
+/* листья; у «Превращения» — искры */
+.fxsh-bit { z-index: 3; width: var(--s); height: calc(var(--s) * .55); margin: calc(var(--s) * -.28) calc(var(--s) / -2); opacity: 0;
+  border-radius: 0 90% 0 90%; background: color-mix(in srgb, var(--sh-wild) 80%, var(--sh-ink));
+  box-shadow: 0 0 6px color-mix(in srgb, var(--sh-wild) 55%, transparent); }
+.fxsh-poly .fxsh-bit { width: calc(var(--s) * .55); border-radius: 50%; background: color-mix(in srgb, var(--sh-wild) 50%, #fff);
+  box-shadow: 0 0 8px 1px color-mix(in srgb, var(--sh-wild) 80%, transparent); }
+/* силуэт тает полосой: маска с мягким краем едет поперёк рисунка */
+.fxsh-out .fxsh-from, .fxsh-in .fxsh-to { -webkit-mask-image: linear-gradient(270deg, #000 42%, transparent 58%); mask-image: linear-gradient(270deg, #000 42%, transparent 58%);
+  -webkit-mask-size: 250% 100%; mask-size: 250% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+.fxsh-out .fxsh-to { -webkit-mask-image: linear-gradient(0deg, #000 42%, transparent 58%); mask-image: linear-gradient(0deg, #000 42%, transparent 58%);
+  -webkit-mask-size: 100% 250%; mask-size: 100% 250%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+@keyframes fxsh-show { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fxsh-wipe-off { from { -webkit-mask-position: 100% 0; mask-position: 100% 0; } to { -webkit-mask-position: 0 0; mask-position: 0 0; } }
+@keyframes fxsh-wipe-on { from { -webkit-mask-position: 0 0; mask-position: 0 0; } to { -webkit-mask-position: 100% 0; mask-position: 100% 0; } }
+@keyframes fxsh-rise-on { from { -webkit-mask-position: 0 0; mask-position: 0 0; translate: 0 5%; } to { -webkit-mask-position: 0 100%; mask-position: 0 100%; translate: 0 0; } }
+@keyframes fxsh-breathe { 0%, 100% { scale: 1; } 50% { scale: 1.012 1.025; } }
+.fxsh-fig svg { transform-origin: 50% 94%; }
+
+/* выход: след лапы дышит, тает слева направо, листья уносит ветром; из тумана встаёт фигура */
+.fxsh-out .fxsh-from { animation: fxsh-show .4s ease-out .05s both, fxsh-wipe-off .85s cubic-bezier(.45, 0, .7, 1) .95s both; }
+.fxsh-out .fxsh-from svg { animation: fxsh-breathe 1s ease-in-out .1s both; }
+.fxsh-out .fxsh-to { animation: fxsh-rise-on .95s cubic-bezier(.2, .7, .3, 1) 1.4s both; }
+.fxsh-out .fxsh-bit { animation: fxsh-blow var(--dur, 1s) cubic-bezier(.3, .2, .5, 1) var(--d, 1s) both; }
+@keyframes fxsh-blow { 0% { opacity: 0; transform: none; } 12% { opacity: 1; } 70% { opacity: .8; }
+  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(var(--rot)) scale(.5); } }
+.fxsh-out { --t: 2.1s; }
+
+/* вход: фигура пригибается и сворачивается в вихрь, вспышка, след лапы проступает справа налево, удар о землю */
+.fxsh-in .fxsh-from { animation: fxsh-show .4s ease-out .05s both, fxsh-fold .4s cubic-bezier(.5, 0, .8, .4) .95s both; }
+@keyframes fxsh-fold { from { opacity: 1; scale: 1; } to { opacity: 0; scale: .8 .62; translate: 0 12%; } }
+.fxsh-in .fxsh-from svg { transform-origin: 50% 94%; }
+.fxsh-in .fxsh-bit { animation: fxsh-gather var(--dur, .8s) cubic-bezier(.4, 0, .7, .9) var(--d, .4s) both; }
+@keyframes fxsh-gather { 0% { opacity: 0; transform: rotate(var(--a0)) translateX(var(--r)) rotate(var(--rot)) scale(1); } 20% { opacity: 1; } 85% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(var(--a1)) translateX(0) rotate(0deg) scale(.3); } }
+.fxsh-bloom { left: 50%; top: 55%; width: 85%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; z-index: 2; opacity: 0;
+  background: radial-gradient(circle closest-side, color-mix(in srgb, var(--sh-wild) 25%, #fff) 0 18%, color-mix(in srgb, var(--sh-wild) 60%, transparent) 42%, transparent);
+  animation: fxsh-bloom .7s cubic-bezier(.2, .6, .4, 1) 1.1s both; }
+@keyframes fxsh-bloom { 0% { opacity: 0; scale: .15; } 35% { opacity: 1; scale: .8; } 100% { opacity: 0; scale: 1.4; } }
+.fxsh-in .fxsh-to { animation: fxsh-wipe-on .55s cubic-bezier(.2, .6, .3, 1) 1.3s both, fxsh-land .7s cubic-bezier(.2, .8, .3, 1.25) 1.3s both; }
+@keyframes fxsh-land { from { translate: -4% -3%; scale: .95; } to { translate: 0 0; scale: 1; } }
+.fxsh-wave { left: 50%; bottom: 4%; width: 34%; height: 9%; translate: -50% 50%; border-radius: 50%; z-index: 2; opacity: 0;
+  border: 2px solid color-mix(in srgb, var(--sh-wild) 75%, transparent); animation: fxsh-wave .8s ease-out 1.55s both; }
+@keyframes fxsh-wave { 0% { opacity: .9; scale: .3; } 100% { opacity: 0; scale: 2.8; } }
+.fxsh-in { --t: 1.95s; }
+
+.fxsh-title { color: var(--sh-b); text-shadow: 0 0 24px color-mix(in srgb, var(--sh-b) 60%, transparent); }
+.fxs-shape .fxs-sub { color: color-mix(in srgb, var(--sh-warm) 25%, #f1eee8); }
+.fxsh-arrow { color: var(--sh-b); }
+@media (prefers-reduced-motion: reduce) { .fxsh-bit, .fxsh-bloom, .fxsh-wave { display: none; } }
+.fx-reduced .fxsh-bit, .fx-reduced .fxsh-bloom, .fx-reduced .fxsh-wave { display: none; }

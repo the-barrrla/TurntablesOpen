@@ -23,6 +23,7 @@
     if (/image/.test(acc) && /video|audio/.test(acc)) return 'картинка, видео или звук';
     if (/image/.test(acc)) return 'png, jpg, gif, webp';
     if (/zip/.test(acc)) return 'архив .zip';
+    if (/(^|,)\s*\.json\b/.test(acc)) return 'файл .json';
     return input.hasAttribute('webkitdirectory') ? 'папка целиком' : 'любой файл';
   }
 

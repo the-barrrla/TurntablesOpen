@@ -1,14 +1,22 @@
 {% extends "base.html" %}
+{% from "_notes.html" import note_box with context %}
+{% from "_media.html" import media_box with context %}
 {% block title %}{{ entry.name }} — справочник снаряжения{% endblock %}
+{% block head_extra %}{% if entry.contents %}<link rel="stylesheet" href="{{ asset('packs.css') }}">{% endif %}{% endblock %}
 {% block content %}
-<article class="card">
+<article class="card eq-page">
+  {{ media_box('ref:equipment:' ~ entry.id, cls='md-float') }}
   <p class="muted small">Справочник снаряжения: {{ kind|lower }} (D&amp;D 5e, 2014)</p>
   <h1>{{ entry.name }}</h1>
   <p>{{ summary }}</p>
   {% if entry.props %}<p><b>Свойства:</b> {% for key in entry.props %}{{ props.get(key, key) }}{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
   <p><b>Вес:</b> {{ entry.weight or 0 }} фнт.</p>
-  {% if entry.cost %}<p><b>Стоимость:</b> {{ entry.cost }}</p>{% endif %}
+  {% if entry.cost and (is_admin or not (entry.magic or entry.rarity)) %}<p><b>Стоимость:</b> {{ entry.cost }}</p>{% endif %}{# цены магии — только Мастеру #}
   {% for para in (entry.desc or '').split('\n') if para %}<p>{{ para }}</p>{% endfor %}
+  {% set pk = pack_view({'data': {'srd': entry.id}, 'name': entry.name, 'qty': 1, 'weight': entry.weight}) %}
+  {% if pk %}<p><b>Что внутри</b> — {{ pk.kinds }} {{ pk.kinds|plural('вещь', 'вещи', 'вещей') }}, у героя набор можно распаковать на отдельные вещи:</p>
+  <ul class="pk-chips">{% for l in pk.lines %}<li><a href="{{ l.url }}">{{ l.name }}</a>{% if l.qty > 1 %} <b>×{{ l.qty }}</b>{% endif %}</li>{% endfor %}</ul>{% endif %}
   <p class="muted small">Количество, надевание и настройку своих вещей меняйте на листе героя, в разделе «Снаряжение».</p>
 </article>
+{{ note_box('ref', ref_note_key('equipment', entry.id)) }}
 {% endblock %}

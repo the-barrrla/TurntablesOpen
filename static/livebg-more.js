@@ -28,17 +28,27 @@
   var HEAD = [
     '#ifdef GL_FRAGMENT_PRECISION_HIGH', 'precision highp float;', '#else', 'precision mediump float;', '#endif',
     // uR — размер «экрана» в CSS-пикселях, uPx — пикселей холста на CSS-пиксель, uM — указатель (y снизу), uOn — он есть (0…1),
-    // uV — его скорость, uHold — сколько держат палец/кнопку, uS — прокрутка (−1…1), uTap — касание (x, y, возраст, есть),
+    // uV — его скорость, uHold — сколько держат палец/кнопку, uS — прокрутка (−1…1),
+    // uTaps — до четырёх последних касаний (x, y, возраст, есть): волны от них живут одновременно и накладываются, как в «Точках»,
     // uO — до четырёх своих настроек фона (ползунки на странице «Оформление»)
-    'uniform vec2 uR,uM,uV;uniform float uT,uPx,uK,uD,uOn,uHold,uS;uniform vec4 uTap,uO;uniform vec3 uA,uB,uC,uI;',
+    'uniform vec2 uR,uM,uV;uniform float uT,uPx,uK,uD,uOn,uHold,uS;uniform vec4 uTaps[4],uO;uniform vec3 uA,uB,uC,uI;',
     'float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}',
     'float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1.,0.)),f.x),mix(h21(i+vec2(0.,1.)),h21(i+1.),f.x),f.y);}',
     'float fbm(vec2 p){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*vn(p);p=mat2(1.6,1.2,-1.2,1.6)*p;a*=.5;}return s;}',
     'mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}',
-    'float tapRing(vec2 fc,float sp,float w,float fade){if(uTap.w<.5)return 0.;float d=length(fc-uTap.xy)-uTap.z*sp;return exp(-d*d/w)*exp(-uTap.z*fade);}',
+    // кольца от всех живых касаний, сложенные вместе
+    'float tapRing(vec2 fc,float sp,float w,float fade){float s=0.;for(int i=0;i<4;i++){vec4 T=uTaps[i];if(T.w>.5){float d=length(fc-T.xy)-T.z*sp;s+=exp(-d*d/w)*exp(-T.z*fade);}}return s;}',
     'vec4 outc(vec3 c,float a){a=clamp(a*uK,0.,1.);return vec4(c*a,a);}', ''
   ].join('\n');
-  var UN = ['uR', 'uM', 'uV', 'uT', 'uPx', 'uK', 'uD', 'uOn', 'uHold', 'uS', 'uTap', 'uO', 'uA', 'uB', 'uC', 'uI'];
+  var UN = ['uR', 'uM', 'uV', 'uT', 'uPx', 'uK', 'uD', 'uOn', 'uHold', 'uS', 'uTaps', 'uO', 'uA', 'uB', 'uC', 'uI'];
+  /* Касания: фон помнит до четырёх последних (I.taps, от старого к новому), каждое затухает само.
+     Пятое вытесняет самое старое, совсем угасшие (старше TAP_LIFE секунд фона) выбрасываются. */
+  var TAP_MAX = 4, TAP_LIFE = 6;
+  function liveTaps(I, life) {
+    var r = [];
+    for (var i = 0; i < I.taps.length; i++) { var q = I.taps[i], a = I.t - q.t; if (a < life) r.push({x: q.x, y: q.y, a: a}); }
+    return r;
+  }
   function glCtx(c) {
     var o = {alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: false, powerPreference: 'low-power'};
     try { return c.getContext('webgl', o) || c.getContext('experimental-webgl', o); } catch (e) { return null; }
@@ -58,13 +68,17 @@
     return {p: p, u: u, b: b};
   }
   function glDraw(gl, pr, I) {
-    var u = pr.u, c = I.col, P = I.P, T = I.tap;
+    var u = pr.u, c = I.col, P = I.P, TA = I.tb || (I.tb = new Float32Array(TAP_MAX * 4));
+    for (var i = 0; i < TAP_MAX; i++) {
+      var q = I.taps[i];
+      TA[i * 4] = q ? q.x : 0; TA[i * 4 + 1] = q ? I.H - q.y : 0; TA[i * 4 + 2] = q ? I.t - q.t : 0; TA[i * 4 + 3] = q ? 1 : 0;
+    }
     gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
     gl.useProgram(pr.p); gl.bindBuffer(gl.ARRAY_BUFFER, pr.b); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     gl.uniform2f(u.uR, I.W, I.H); gl.uniform1f(u.uPx, I.px); gl.uniform1f(u.uT, I.t);
     gl.uniform2f(u.uM, P.x, I.H - P.y); gl.uniform2f(u.uV, P.vx, -P.vy); gl.uniform1f(u.uOn, P.on); gl.uniform1f(u.uHold, P.hold);
-    gl.uniform1f(u.uS, I.sn); gl.uniform4f(u.uTap, T.x, I.H - T.y, I.t - T.t, T.on);
+    gl.uniform1f(u.uS, I.sn); gl.uniform4fv(u.uTaps, TA);
     gl.uniform3f(u.uA, c.a[0] / 255, c.a[1] / 255, c.a[2] / 255); gl.uniform3f(u.uB, c.b[0] / 255, c.b[1] / 255, c.b[2] / 255);
     gl.uniform3f(u.uC, c.c[0] / 255, c.c[1] / 255, c.c[2] / 255); gl.uniform3f(u.uI, c.i[0] / 255, c.i[1] / 255, c.i[2] / 255);
     gl.uniform1f(u.uD, c.dark ? 1 : 0); gl.uniform1f(u.uK, I.k); gl.uniform4f(u.uO, I.ov[0], I.ov[1], I.ov[2], I.ov[3]);
@@ -103,7 +117,8 @@
     ' vec2 A=vec2(6.3,3.9),B=vec2(-4.2,8.7),C=vec2(11.,-7.2);',
     ' vec2 gr=.5*cos(dot(A,u)+t)*A+.32*cos(dot(B,u)-t*.8)*B+.14*cos(dot(C,u)+t*1.25)*C;',
     ' vec2 mu=uM/s,dm=u-mu;gr-=dm*exp(-dot(dm,dm)*14.)*uOn*9.;',          // бугорок под указателем
-    ' if(uTap.w>.5){vec2 dv=u-uTap.xy/s;float d=length(dv)+1e-4,R=uTap.z*.55;gr+=dv/d*sin((d-R)*30.)*exp(-(d-R)*(d-R)*90.)*exp(-uTap.z*1.1)*6.;}',
+    ' vec2 tg=vec2(0.);for(int i=0;i<4;i++){vec4 T=uTaps[i];if(T.w>.5){vec2 dv=u-T.xy/s;float d=length(dv)+1e-4,R=T.z*.55;tg+=dv/d*sin((d-R)*30.)*exp(-(d-R)*(d-R)*90.)*exp(-T.z*1.1)*6.;}}',
+    ' float tl=length(tg);gr+=tl>8.?tg*(8./tl):tg;',                       // волны касаний складываются, но в одном месте не вспыхивают слишком сильно
     ' vec3 n=normalize(vec3(-gr*.16,1.));',
     ' vec2 ld=mix(vec2(cos(t*.21),sin(t*.17))*.8,(mu-u)*1.6,uOn*.6);',      // свет медленно обходит по кругу, у указателя — от него
     ' float lit=max(dot(n,normalize(vec3(ld,.8))),0.);',
@@ -126,7 +141,7 @@
     ' float sl=cos(ph)*2.4+.6*cos(q0.x*3.1+q0.y*4.3+t*.8);',
     ' float psy=sc/q0.y;vec2 cp=vec2(.5*uR.x+q0.x*psy,hz-psy);',               // где эта пластинка на экране
     ' vec2 dm=cp-uM;sl+=uOn*exp(-dot(dm,dm)/(2.*120.*120.))*3.*sin(t*3.+q0.x*40.+q0.y*30.);',
-    ' sl+=tapRing(cp,300.,1800.,1.)*4.;',
+    ' sl+=min(tapRing(cp,300.,1800.,1.),1.5)*4.;',
     ' float gn=pow(clamp(.5+.5*sin(sl*.9+1.3+q0.x*.4),0.,1.),10.);',
     ' float fx=1./py/cs.x,fz=sc/(py*py)/cs.y,rx=.36,rz=.2;',                   // размер пикселя в долях пластинки — против ряби
     ' float m=smoothstep(rx+fx,rx-fx,abs(ce.x))*smoothstep(rz+fz,rz-fz,abs(ce.y));',
@@ -141,7 +156,7 @@
       {k: 'sheen', n: 'Блеск', min: .3, max: 2, step: .05, v: 1, f: 'x'}], gl: [
     'void main(){',
     ' vec2 fc=gl_FragCoord.xy/uPx;float t=uT*.18+uS*.5;',
-    ' float sw=uTap.w>.5?exp(-uTap.z*1.1)*.9:0.;',
+    ' float sw=0.;for(int j=0;j<4;j++){if(uTaps[j].w>.5)sw+=exp(-uTaps[j].z*1.1)*.9;}sw=min(sw,1.3);',
     ' float lx=mix(uR.x*(.5+.32*sin(uT*.07)),uM.x,uOn);',
     ' float v=0.,top=0.;vec3 c=uA;bool hit=false;',
     ' for(int i=0;i<6;i++){',
@@ -169,7 +184,7 @@
     ' q+=.25*vec2(sin(q.y*3.1-t*1.3),cos(q.x*2.7+t*1.9))+vec2(0.,uS*.2);',
     ' float n1=fbm(q*1.1+vec2(t,-t*.6))-.5,n2=fbm(q*2.1-vec2(t*.8,t*1.1)+3.3)-.5;',
     ' vec2 dm=fc-uM;float hm=uOn*exp(-dot(dm,dm)/(2.*150.*150.));',
-    ' float fl=0.;if(uTap.w>.5){float d=length(fc-uTap.xy),R=80.+uTap.z*260.;fl=exp(-uTap.z*1.4)*exp(-d*d/(2.*R*R));}',
+    ' float fl=0.;for(int i=0;i<4;i++){vec4 T=uTaps[i];if(T.w>.5){float d=length(fc-T.xy),R=80.+T.z*260.;fl+=exp(-T.z*1.4)*exp(-d*d/(2.*R*R));}}',
     ' float heat=clamp(hm+fl,0.,1.5)*uO.z+max(0.,uO.z-1.)*.4;',
     ' float a1=1.-smoothstep(0.,.035*uO.y*(1.+heat*1.2),abs(n1)),a2=1.-smoothstep(0.,.022*uO.y*(1.+heat),abs(n2));',
     ' float core=pow(a1,3.)+.6*pow(a2,3.),glow=a1*.25+a2*.12;',
@@ -190,7 +205,7 @@
     ' float lines=pow(g1,16.)*.8+pow(g2,16.)*.55;',
     ' float sy=uR.y*(1.08-fract(t/13.)*1.16),ab=fc.y-sy;',                   // луч идёт сверху вниз
     ' float trail=ab>0.?exp(-ab/(uR.y*.28)):exp(ab/8.);',
-    ' float beam=exp(-ab*ab/18.),ping=tapRing(fc,460.,900.,1.3);',
+    ' float beam=exp(-ab*ab/18.),ping=min(tapRing(fc,460.,900.,1.3),1.5);',
     ' float vis=.1+.9*clamp(trail*uO.y+ping+lens*.6,0.,1.);',
     ' float crt=.84+.16*sin(fc.y*3.1416);',
     ' gl_FragColor=outc(mix(uA,uC,clamp(trail*lines+beam,0.,1.)),(lines*vis*crt+beam*.18*uO.y+ping*.15)*.6);',
@@ -382,7 +397,7 @@
     opts: [{k: 'count', n: 'Нитей', min: 8, max: 48, step: 1, v: 24}, {k: 'amp', n: 'Волна', min: .2, max: 2.5, step: .05, v: 1, f: 'x'},
       {k: 'fray', n: 'Распушение', min: 0, max: 2.5, step: .05, v: 1, f: 'x'}],
     frame: function (I) {
-      var g = I.g, P = I.P, W = I.W, H = I.H, t = I.t, n = Math.max(4, Math.round(I.o.count * (I.W < 700 ? .67 : 1))), st = I.W < 700 ? 12 : 9, T = I.tap, age = t - T.t;
+      var g = I.g, P = I.P, W = I.W, H = I.H, t = I.t, n = Math.max(4, Math.round(I.o.count * (I.W < 700 ? .67 : 1))), st = I.W < 700 ? 12 : 9, TL = liveTaps(I, 3);
       g.clearRect(0, 0, W, H); g.lineWidth = I.W < 700 ? .8 : 1;
       function yAt(x, i, o) {
         var u = x / W, e = Math.pow(Math.abs(u - .5) * 2, 1.6);
@@ -397,7 +412,11 @@
         for (var x = -st; x <= W + st; x += st) {
           var y = yAt(x, i, o);
           if (mag) { var dxp = x - P.x; y += side * mag * Math.exp(-dxp * dxp / 24200); }
-          if (T.on && age < 3) { var dd = Math.abs(x - T.x) - age * 420; y += 26 * Math.exp(-age * 1.3) * Math.exp(-dd * dd / 16200) * Math.sin(dd * .045 + i * .3); }
+          if (TL.length) {                                   // волны от всех живых касаний складываются
+            var wv = 0;
+            for (var m = 0; m < TL.length; m++) { var dd = Math.abs(x - TL[m].x) - TL[m].a * 420; wv += 26 * Math.exp(-TL[m].a * 1.3) * Math.exp(-dd * dd / 16200) * Math.sin(dd * .045 + i * .3); }
+            y += clamp(wv, -40, 40);
+          }
           if (x === -st) g.moveTo(x, y); else g.lineTo(x, y);
         }
         g.strokeStyle = css(mix(I.col.a, I.col.b, i / n), (.14 + .3 * (1 - Math.abs(o) * 1.6)) * I.k);
@@ -415,7 +434,7 @@
     opts: [{k: 'count', n: 'Волокон в ленте', min: 4, max: 28, step: 1, v: 14}, {k: 'twist', n: 'Закрутка', min: .3, max: 2.5, step: .05, v: 1, f: 'x'},
       {k: 'width', n: 'Ширина лент', min: .5, max: 2.5, step: .05, v: 1, f: 'x'}],
     frame: function (I) {
-      var g = I.g, P = I.P, W = I.W, H = I.H, t = I.t, NF = Math.max(3, Math.round(I.o.count * (W < 700 ? .65 : 1))), st = W < 700 ? 16 : 13, T = I.tap, age = t - T.t;
+      var g = I.g, P = I.P, W = I.W, H = I.H, t = I.t, NF = Math.max(3, Math.round(I.o.count * (W < 700 ? .65 : 1))), st = W < 700 ? 16 : 13, TL = liveTaps(I, 4);
       g.clearRect(0, 0, W, H);
       g.globalCompositeOperation = I.col.dark ? 'lighter' : 'source-over';
       var N = Math.ceil((W + 2 * st) / st) + 1, YC = new Float32Array(N), TH = new Float32Array(N), WD = new Float32Array(N);
@@ -428,7 +447,11 @@
           var x = -st + s * st, u = x / W, yc = ycOf(x);
           var th = u * TAU * R.tw * .5 * I.o.twist + t * R.ts + R.ph + I.sn * .5, inf = 0;
           if (P.on > .02) { var dxp = x - P.x; inf = Math.exp(-dxp * dxp / 28800) * P.on; yc += side * mag * inf; }
-          if (T.on && age < 4) { var dk = x - T.x; th += 2.2 * Math.exp(-age * 1.1) * Math.exp(-dk * dk / 64800); }
+          if (TL.length) {
+            var tw = 0;
+            for (var m = 0; m < TL.length; m++) { var dk = x - TL[m].x; tw += 2.2 * Math.exp(-TL[m].a * 1.1) * Math.exp(-dk * dk / 64800); }
+            th += Math.min(tw, 3.3);
+          }
           YC[s] = yc; TH[s] = th; WD[s] = H * R.wd * I.o.width * (1 + 1.2 * inf);
         }
         for (var j = 0; j < NF; j++) {
@@ -459,7 +482,7 @@
     opts: [{k: 'density', n: 'Плотность', min: .5, max: 2, step: .05, v: 1, f: 'x'}, {k: 'size', n: 'Размер осколков', min: .6, max: 1.8, step: .05, v: 1, f: 'x'},
       {k: 'glint', n: 'Блеск граней', min: .3, max: 2, step: .05, v: 1, f: 'x'}],
     frame: function (I) {
-      var g = I.g, P = I.P, W = I.W, H = I.H, t = I.t, T = I.tap, age = t - T.t, k = I.k * (I.col.dark ? 1 : .85);
+      var g = I.g, P = I.P, W = I.W, H = I.H, t = I.t, TL = liveTaps(I, 3), k = I.k * (I.col.dark ? 1 : .85);
       g.clearRect(0, 0, W, H);
       // метки-крестики
       g.lineWidth = 1; g.strokeStyle = css(I.col.i, .1 * k); g.beginPath();
@@ -486,7 +509,11 @@
           var yc = H * (R.y + R.a * Math.sin(f1) + R.a * .35 * Math.sin(f2)) + (r2 - .5) * s * 1.2;
           var sl = H * (R.a * Math.cos(f1) * TAU * R.k + R.a * .35 * Math.cos(f2) * TAU * R.k * 2.7) / W;
           if (P.on > .02) { var dxp = x - P.x, dy = yc - P.y; yc += (dy >= 0 ? 1 : -1) * Math.max(0, 110 - Math.abs(dy)) * Math.exp(-dxp * dxp / 28800) * P.on; }
-          if (T.on && age < 3) { var dt2 = x - T.x, dt3 = yc - T.y; yc += (r3 - .5) * 90 * Math.exp(-age * 1.6) * Math.exp(-(dt2 * dt2 + dt3 * dt3) / 40000); }
+          if (TL.length) {
+            var tf = 0;
+            for (var m = 0; m < TL.length; m++) { var dt2 = x - TL[m].x, dt3 = yc - TL[m].y; tf += Math.exp(-TL[m].a * 1.6) * Math.exp(-(dt2 * dt2 + dt3 * dt3) / 40000); }
+            yc += (r3 - .5) * 90 * Math.min(tf, 1.5);
+          }
           var th = u * TAU * .9 + t * .25 + R.ph + r1 * .6, wd = sz * (.35 + r1 * .5) * Math.cos(th), ln = sz * (1.5 + r3 * 1.3);
           var tl = Math.sqrt(1 + sl * sl), tx = 1 / tl, ty = sl / tl, nx = -ty, ny = tx, tw = (r2 - .5) * .5;
           tx = tx - ny * tw; ty = ty + nx * tw;                                   // осколок чуть повёрнут к ленте
@@ -792,7 +819,7 @@
   /* ================= экземпляры ================= */
   function blank(def, id) {
     var I = {id: id, def: def, W: 1, H: 1, px: 1, t: 0, dt: 0, sv: 0, sn: 0, k: 1, col: null, still: false, d: {}, last: 0,
-      P: {x: -1, y: -1, on: 0, pr: 0, vx: 0, vy: 0, down: false, hold: 0}, tap: {x: -9999, y: -9999, t: -99, on: 0}};
+      P: {x: -1, y: -1, on: 0, pr: 0, vx: 0, vy: 0, down: false, hold: 0}, taps: []};
     applyOpts(I, null);
     return I;
   }
@@ -814,6 +841,7 @@
     I.last = now; I.still = still; I.dt = still ? 0 : dt * I.o.speed;
     if (!still) {
       I.t += I.dt;
+      while (I.taps.length && I.t - I.taps[0].t > TAP_LIFE) I.taps.shift();   // угасшие касания больше не считаем
       var on = E.x >= 0 && performance.now() < E.until ? 1 : 0;
       if (on) {
         if (P.pr < .02 || (!E.mouse && Math.abs(E.x - P.x) + Math.abs(E.y - P.y) > 150)) { P.x = E.x; P.y = E.y; P.vx = P.vy = 0; }
@@ -852,7 +880,11 @@
       resize: function () { sizeMain(I); },
       theme: theme,
       frame: function (now) { stepMain(I, now); },
-      tap: function (x, y) { if (!I.o.react) return; I.tap = {x: x, y: y, t: I.t, on: 1}; if (def.tap) def.tap(I, x, y); },
+      tap: function (x, y) {
+        if (!I.o.react) return;
+        I.taps.push({x: x, y: y, t: I.t}); if (I.taps.length > TAP_MAX) I.taps.shift();   // новое касание не сбрасывает прежние
+        if (def.tap) def.tap(I, x, y);
+      },
       // ползунок сдвинули: перечитать настройки; если поменялось число частиц — пересобрать фон
       setOpts: function () {
         var old = I.o; applyOpts(I, env); mask(); I.k = kOf(I, env);
@@ -887,7 +919,7 @@
     I.g = ctx; ctx.setTransform(I.px, 0, 0, I.px, 0, 0);
     if (def.theme) def.theme(I);
     if (def.init) def.init(I);
-    if (def.tap && id !== 'galaxy' && id !== 'tunnel') { I.tap = {x: I.W * .5, y: I.H * .5, t: I.t - .4, on: 1}; }
+    if (def.tap && id !== 'galaxy' && id !== 'tunnel') { I.taps = [{x: I.W * .5, y: I.H * .5, t: I.t - .4}]; }
     var n = def.warm || 1;
     for (var i = 0; i < n; i++) { if (i) I.t += 1 / 30; def.frame(I); }
     ctx.setTransform(1, 0, 0, 1, 0, 0);

@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{# Генератор «Случайный НПС» (turntables/gen_npc.py → gen_npc): имя, раса, пол, возраст, занятие, внешность, характер,
+   цели, тайна — у каждой строки своя таблица. Броски Мастера главнее, пустое сайт бросает сам; «другое» меняет одну
+   строку. «Создать НПС» → gen_npc_save: НПС кампании, спрятанный от игроков. Видит только Мастер.
+   Поля карточки — с приставкой t_ (без неё их имена совпали бы с бросками в той же форме). #}
+{% import "_gen.html" as gen %}
+{% block title %}Случайный НПС · генератор{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('generators.css') }}">{% endblock %}
+{% block live_cid %}{{ c.id }}{% endblock %}
+{% macro line(k, label, res, again, die) -%}
+<label class="gn-f gn-line"><span>{{ label }}</span>
+  <textarea name="t_{{ k }}" rows="1" maxlength="300" class="gn-area">{{ res[k] }}</textarea>
+  {{ gen.by(res.got, k, die, again) }}</label>
+{%- endmacro %}
+{% block content %}
+<p class="small"><a href="{{ url_for('generators', cid=c.id) }}">← Генераторы</a>&emsp;<a href="{{ url_for('npc_list', campaign=c.id) }}">НПС кампании</a></p>
+<h1>{{ icon('u-user') }} Случайный НПС</h1>
+<p class="muted gn-lead">Готовый человек за одну кнопку: кто он, как выглядит и говорит, чего хочет, чего боится и что скрывает.
+  У каждой строки своя таблица: что вписали — так и будет, пустое сайт бросит сам, а «другое» меняет только эту строку.
+  Любую строку можно поправить. Игроки НПС не увидят, пока вы его не покажете.</p>
+
+{% for e in p.errors %}<p class="flash flash-error" role="alert">{{ e }}</p>{% endfor %}
+
+<form method="get" action="{{ url_for('gen_npc', cid=c.id) }}" class="card gn-form" id="gn-form">
+  <input type="hidden" name="seed" value="{{ p.seed }}">{{ gen.keep(p.again) }}
+  <div class="gn-fields">
+    <label class="gn-f"><span>Раса</span>
+      <select name="race"><option value="any">Любая — бросок к20</option>
+        {% for k, name in races %}<option value="{{ k }}"{{ ' selected' if k == p.race }}>{{ name }}</option>{% endfor %}</select></label>
+    <label class="gn-f"><span>Пол</span>
+      <select name="sex"><option value="any">Любой</option><option value="m"{{ ' selected' if p.sex == 'm' }}>Мужской</option><option value="f"{{ ' selected' if p.sex == 'f' }}>Женский</option></select></label>
+    <label class="gn-f"><span>Кто он</span>
+      <select name="layer"><option value="any">Кто угодно — бросок к12</option>
+        {% for k, name, _ in layers %}<option value="{{ k }}"{{ ' selected' if k == p.layer }}>{{ name }}</option>{% endfor %}</select></label>
+  </div>
+  {{ gen.rolls(p.defs, p.raw, fold=true) }}
+  <p class="gn-go"><button class="btn btn-primary">Собрать НПС</button>
+    <a class="btn btn-ghost" href="{{ url_for('gen_npc', cid=c.id, **more) }}">{{ icon('u-dice') }} Другой НПС</a>
+    <a class="btn btn-ghost" href="{{ url_for('gen_npc', cid=c.id, **fresh) }}">Без моих бросков</a></p>
+</form>
+
+{% if made %}
+<p class="card gn-made" role="status">{{ icon('u-user') }} НПС «{{ made.name }}» создан и спрятан от игроков:
+  <a href="{{ url_for('npc_view', nid=made.id) }}">открыть</a> · <a href="{{ url_for('npc_edit', nid=made.id) }}">дописать</a></p>
+{% endif %}
+
+{% if res %}
+<section class="card gn-res" aria-label="НПС">
+  <h2>{{ res.name }}</h2>
+  <p class="gn-sum muted">{{ res.race_name }}, {{ 'женщина' if res.sex == 'f' else 'мужчина' }}, {{ res.age_word }} · {{ res.occ }}</p>
+  <form method="post" action="{{ url_for('gen_npc_save', cid=c.id) }}" class="gn-loot gn-npc">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% for k, v in args.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+
+    <h3>Кто</h3>
+    <label class="gn-f gn-line"><span>Имя</span>
+      <input type="text" name="t_name" value="{{ res.name }}" maxlength="80" class="gn-wide gn-text" id="gn-npc-name" autocomplete="off">
+      <small class="muted gn-by">из базы имён сайта · <a href="{{ again.name }}">другое</a></small></label>
+    <div class="gn-fields">
+      <label class="gn-f"><span>Раса</span>
+        <select name="npc_race">{% for k, name in races %}<option value="{{ k }}"{{ ' selected' if k == res.race }}>{{ name }}</option>{% endfor %}</select>
+        {% if 'race' in res.got %}{{ gen.by(res.got, 'race', 20, again) }}{% endif %}</label>
+      <label class="gn-f"><span>Пол</span>
+        <select name="npc_sex"><option value="m"{{ ' selected' if res.sex == 'm' }}>мужской</option><option value="f"{{ ' selected' if res.sex == 'f' }}>женский</option></select></label>
+      <label class="gn-f"><span>Возраст</span>
+        <input type="text" name="t_age" value="{{ res.age }}" maxlength="60" class="gn-text gn-age">
+        {{ gen.by(res.got, 'age', 20, again) }}</label>
+    </div>
+    <label class="gn-f gn-line"><span>Занятие <small class="muted">— {{ res.layer_name|lower }}</small></span>
+      <input type="text" name="t_occ" value="{{ res.occ }}" maxlength="120" class="gn-wide gn-text">
+      {% if 'layer' in res.got %}{{ gen.by(res.got, 'layer', 12, again, 'кто он') }}{{ gen.by(res.got, 'occ', 20, again, 'занятие') }}
+      {%- else %}{{ gen.by(res.got, 'occ', 20, again) }}{% endif %}</label>
+
+    <h3>Внешность</h3>
+    <div class="gn-pairs">{% for k in look %}{{ line(k, parts[k][0], res, again, parts[k][1]) }}{% endfor %}</div>
+
+    <h3>Характер</h3>
+    <div class="gn-pairs">{% for k in soul %}{{ line(k, parts[k][0], res, again, parts[k][1]) }}{% endfor %}</div>
+
+    <h3>Только для Мастера</h3>
+    <div class="gn-pairs">{% for k in notes %}{{ line(k, note_label[k], res, again, parts[k][1]) }}{% endfor %}</div>
+
+    <h3>Как встретит отряд</h3>
+    <div class="gn-fields">
+      <label class="gn-f"><span>Отношение к чужакам</span>
+        <select name="npc_mood">{% for m in attitudes %}<option value="{{ m }}"{{ ' selected' if m == res.mood }}>{{ m }}</option>{% endfor %}</select>
+        {{ gen.by(res.got, 'mood', 20, again) }}</label>
+      <label class="gn-f gn-f-wide"><span>Где встречается <small class="muted">— необязательно</small></span>
+        <input type="text" name="t_location" value="" maxlength="120" class="gn-wide gn-text" placeholder="рынок, застава, таверна…"></label>
+    </div>
+
+    <div class="gn-acts">
+      <button class="btn btn-primary">{{ icon('u-user') }} Создать НПС</button>
+      <button type="button" class="btn btn-ghost" data-gn-copy="gn-npc-name">{{ icon('u-copy') }} Скопировать имя</button>
+    </div>
+    <p class="muted small">НПС ляжет в эту кампанию спрятанным от игроков. Внешность и характер попадут в его карточку, а чего он хочет, кто ему дорог,
+      тайна и польза для отряда — в заметки Мастера. Чтобы убрать строку, сотрите её.</p>
+  </form>
+</section>
+{% endif %}
+
+<details class="gn-tables">
+  <summary>Таблицы НПС</summary>
+  <p class="muted small">Свои таблицы этого сайта, не из книг. Число можно нажать: оно встанет в ваш бросок. Занятия — слоя «{{ res.layer_name if res else layers[0][1] }}»;
+    чтобы увидеть другие, выберите слой в «Кто он». Тексты — в роде этого НПС.</p>
+  <div class="gn-two">
+    {% for k, title, die in tdefs %}{{ gen.table(k, title, die, tables[k]) }}{% endfor %}
+  </div>
+</details>
+{{ gen.pick_script() }}
+{{ gen.copy_script('имя') }}
+{% endblock %}

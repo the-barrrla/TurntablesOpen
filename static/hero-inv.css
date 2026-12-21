@@ -21,7 +21,7 @@
 .hi-coins .coin { cursor: inherit; }
 .hi-nomoney { display: inline-flex; align-items: center; gap: .35em; color: var(--muted); font: var(--fs-sm) var(--font-ui); }
 .hi-nomoney .ic { width: 1em; height: 1em; }
-.hi-purse > summary.hi-coins { padding: .2em .3em; margin: -.2em -.3em; border: 1px solid transparent; border-radius: var(--r-pill); white-space: normal; }
+.hi-purse > summary.hi-coins { padding: .2em .3em; margin: -.2em -.3em; border: 1px solid transparent; border-radius: var(--r-chip); white-space: normal; }
 .hi-purse[open] > summary.hi-coins { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
 .hi-coins-ed { display: inline-grid; place-items: center; width: 1.7em; height: 1.7em; border-radius: 50%; color: var(--muted); }
 .hi-coins-ed .ic { width: .95em; height: .95em; }
@@ -32,7 +32,7 @@
 .hi-pop-h { display: flex; align-items: center; gap: .4em; margin: 0 0 .45em; font: var(--fs-xs) var(--font-ui); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
 .hi-pop-h .ic { width: 1.05em; height: 1.05em; }
 
-.hi-stat { display: inline-flex; align-items: center; gap: .35em; padding: .25em .7em; border: 1px solid var(--border); border-radius: var(--r-pill);
+.hi-stat { display: inline-flex; align-items: center; gap: .35em; padding: .25em .7em; border: 1px solid var(--border); border-radius: var(--r-chip);
   font: var(--fs-sm) var(--font-ui); color: var(--muted); white-space: nowrap; }
 .hi-stat b { color: var(--text); font-variant-numeric: tabular-nums; }
 .hi-stat .ic { width: 1em; height: 1em; }
@@ -68,7 +68,7 @@
 .hi-name { display: flex; flex-wrap: wrap; align-items: center; gap: .2em .45em; font-family: var(--font-ui); line-height: 1.3; }
 .hi-term { font-weight: 600; color: var(--text); overflow-wrap: anywhere; text-align: left; }
 .hi-x { color: var(--accent2); font-weight: 700; font-variant-numeric: tabular-nums; }
-.hi-tag { display: inline-flex; align-items: center; gap: .25em; padding: .05em .55em; border: 1px solid var(--border); border-radius: var(--r-pill);
+.hi-tag { display: inline-flex; align-items: center; gap: .25em; padding: .05em .55em; border: 1px solid var(--border); border-radius: var(--r-chip);
   font: var(--fs-2xs) var(--font-ui); letter-spacing: .02em; color: var(--muted); white-space: nowrap; }
 .hi-tag .ic { width: 1em; height: 1em; }
 .hi-tag:is(.on, .att, .lit) { color: var(--text); border-color: color-mix(in srgb, var(--kind-c) 50%, var(--border)); background: color-mix(in srgb, var(--kind-c) 14%, transparent); }

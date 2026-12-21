@@ -49,13 +49,14 @@
   <section class="hi-group hi-{{ key }}" aria-label="{{ title }}">
     <h3 class="trk-label hi-h">{{ title }} <span class="hi-h-n">{{ items|length }}</span></h3>
     <ul class="hi-list">
-      {% for it in items %}
+      {% for it in packs_first(items) %}
       {% set d = it.data %}
       {% set qty_kind = it.kind in ('consumable', 'ammo', 'treasure', 'gear', 'other') %}
       {#- счётчик — у того, что тратится или лежит стопкой; у одиночной вещи (верёвка, инструменты) количество — в «Изменить» -#}
       {% set qty_step = qty_kind and (it.kind in ('consumable', 'ammo') or it.qty != 1 or it.light) %}
       {% set equip_inline = it.kind in ('weapon', 'armor', 'shield') or (it.kind == 'magic' and not d.charges_max) %}
-      <li class="hi-item kind-{{ it.kind }}{{ ' is-magic' if d.magic }}{{ ' equipped' if d.equipped }}{{ ' is-out' if qty_kind and it.qty <= 0 }}">
+      {% set pk = pack_view(it, inv['items']) %}{# целый набор: состав и «Распаковать» (turntables/packs.py) #}
+      <li class="hi-item kind-{{ it.kind }}{{ ' is-magic' if d.magic }}{{ ' equipped' if d.equipped }}{{ ' is-out' if qty_kind and it.qty <= 0 }}{{ ' pk-pack' if pk }}" data-iid="{{ it.id }}">
         <span class="hi-ic">{{ icon(it.icon) }}</span>
         <div class="hi-main">
           <div class="hi-name">
@@ -72,9 +73,11 @@
             {% if d.lit %}<span class="hi-tag lit">{{ icon('u-flame') }} горит</span>{% endif %}
             {% if d.unid %}<span class="hi-tag unid" title="{{ ('Запрос Мастеру: ' ~ d.id_request) if d.id_request else 'Свойства откроет Мастер, когда предмет опознают' }}">неопознан{{ ' (ждём Мастера)' if d.id_request }}</span>{% endif %}
             {% if qty_kind and it.qty <= 0 %}<span class="hi-tag out">закончилось</span>{% endif %}
+            {% if pk %}{% if pk.new %}<span class="hi-tag pk-tag pk-new">новое</span>{% endif %}<span class="hi-tag pk-tag">набор · {{ pk.kinds }} {{ pk.kinds|plural('вещь', 'вещи', 'вещей') }}</span>{% endif %}
           </div>
           {% if it.atk %}<div class="hi-sub"><b>{{ it.atk.to_hit }}</b> к попаданию | {{ it.atk.damage }} {{ it.atk.dtype }}{% if it.atk.versatile %} <span class="hi-dim">(двумя руками {{ it.atk.versatile }})</span>{% endif %}</div>
           {% elif it.summary %}<div class="hi-sub">{{ it.summary }}</div>{% endif %}
+          {% if pk %}<div class="pk-contents">{{ pk.text }}</div>{% endif %}
           {% if d.charges_max %}
           <div class="hi-charges">
             {% if d.charges_max <= 12 %}<span class="hi-pips" aria-hidden="true">{% for n in range(d.charges_max) %}<i{% if n < d.charges %} class="on"{% endif %}></i>{% endfor %}</span>{% endif %}
@@ -87,6 +90,7 @@
         <form method="post" action="{{ url_for('item_edit', iid=it.id) }}" class="hi-act" id="hi-f-{{ it.id }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <input type="hidden" name="delta" value="0">
+          {% if pk %}<button type="button" class="btn btn-small pk-unpack" data-iid="{{ it.id }}" data-pack-open="{{ url_for('item_unpack', iid=it.id) }}" data-pack-w="{{ 1 if inv.weight_show else 0 }}" data-pack='{{ pk|tojson }}'>{{ icon('u-backpack') }} Распаковать</button>{% endif %}
           {% if it.light and it.qty > 0 %}<button class="btn btn-small btn-ghost hi-light{{ ' is-on' if d.lit }}" formaction="{{ url_for('item_light', iid=it.id) }}">{{ icon('u-flame') }} {{ 'Погасить' if d.lit else 'Зажечь' }}</button>{% endif %}
           {% if equip_inline %}<button class="btn btn-small btn-ghost" name="action" value="equip">{{ 'Снять' if d.equipped else 'Надеть' }}</button>{% endif %}
           {% if d.charges_max %}
@@ -107,6 +111,7 @@
         <details class="menu hi-more">
           <summary class="hi-more-btn" aria-label="Ещё: {{ it.name }}" title="Ещё">⋯</summary>
           <div class="dropdown hi-menu">
+            {% if pk %}<button type="button" class="linkbtn pk-menu-first" data-pack-ref="{{ it.id }}">{{ icon('u-backpack') }} Распаковать набор</button>{% endif %}
             <button type="button" class="linkbtn" data-item-edit='{{ {"id": it.id, "name": it.name, "kind": it.kind, "qty": it.qty, "weight": it.weight, "data": d}|tojson }}'>{{ icon('u-edit') }} Изменить</button>
             {% if not equip_inline and it.kind == 'magic' %}<button class="linkbtn" form="hi-f-{{ it.id }}" name="action" value="equip">{{ icon('u-hand') }} {{ 'Снять' if d.equipped else 'Надеть / взять в руки' }}</button>{% endif %}
             {% if d.attunement %}{% if d.attuned and d.cursed %}<button type="button" class="linkbtn" disabled title="Нельзя — нужно «Снятие проклятия»">{{ icon('u-lock') }} Разнастроить</button>{% else %}<button class="linkbtn" form="hi-f-{{ it.id }}" name="action" value="attune">{{ icon('u-magic') }} {{ 'Разнастроить' if d.attuned else 'Настроиться' }}</button>{% endif %}{% endif %}

@@ -24,7 +24,7 @@
 .prep-soft .ic { width: 1em; height: 1em; vertical-align: -.12em; }
 
 /* ---------- метки ---------- */
-.rul-chip { display: inline-flex; align-items: center; gap: .3em; padding: .05em .6em; border: 1px solid var(--border); border-radius: var(--r-pill);
+.rul-chip { display: inline-flex; align-items: center; gap: .3em; padding: .05em .6em; border: 1px solid var(--border); border-radius: var(--r-chip);
   font: 600 var(--fs-xs)/1.6 var(--font-ui); color: var(--muted); background: var(--bg2); white-space: nowrap; vertical-align: .08em; }
 .rul-chip.rc-a, .rul-chip.rs-pending { color: var(--gold-text, var(--warn)); border-color: var(--warn-line); background: var(--warn-soft); }
 .rul-chip.rc-b { color: var(--muted); border-style: dashed; background: transparent; }
@@ -77,8 +77,8 @@ li.rd-pend .rd-dot { background: var(--warn); box-shadow: 0 0 0 2px color-mix(in
 .rq-diff { margin: 0 0 .55em; font-family: var(--font-ui); font-size: var(--fs-md); }
 .rq-diff summary { cursor: pointer; color: var(--muted); }
 .rq-diff ul { margin: .3em 0 0; padding-left: 1.2em; }
-.rq-form { display: flex; flex-wrap: wrap; gap: .5em; align-items: center; }
-.rq-form input[name=comment] { flex: 1 1 18em; min-width: 0; min-height: 44px; }
+.rul-q .rq-form { display: flex; flex-wrap: wrap; gap: .5em; align-items: center; }   /* только «На решение»: у окон бросков тот же класс */
+.rul-q .rq-form input[name=comment] { flex: 1 1 18em; min-width: 0; min-height: 44px; }
 .rq-btns { display: flex; flex-wrap: wrap; gap: .4em; }
 .rq-btns .btn { min-height: 44px; }
 .rul-done .rul-qs { padding: .6em 1em .3em; }

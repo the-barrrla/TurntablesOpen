@@ -34,6 +34,16 @@ for key in intros[1:]:
     ok(f"registerIntro('{key}'" in text, f"{name}: заставка есть и называет себя так же, как сервер")
     ok(f"../static/{name}" in lab, f"{name}: подключена в лаборатории")
     ok(f"scrolls.{key} = " in scrolls, f"у заставки «{R.INTROS[key][0]}» свой рисунок на свитке")
+# касание на планшете игрока: у каждой заставки свой предмет; в лаборатории его можно потрогать на планшете рядом с телевизором
+tablet = open(os.path.join(os.path.dirname(static), "animation-lab", "ritual-tablet.html"), encoding="utf-8").read()
+for key in intros[1:]:
+    name = f"ritual-touch-{key}.js"
+    text = open(os.path.join(static, name), encoding="utf-8").read() if os.path.isfile(os.path.join(static, name)) else ""
+    ok(f".{key} = function" in text, f"{name}: предмет касания есть и называет себя так же, как сервер")
+    ok(f"../static/{name}" in tablet, f"{name}: подключён к планшету в лаборатории")
+ok(tablet.index("ritual-tablet.js") < tablet.index("../static/ritual-touch.js") and 'id="tablet"' in lab and "ritual-tablet.html" in open(
+    os.path.join(os.path.dirname(static), "animation-lab", "ritual-lab.js"), encoding="utf-8").read(), "репетиция показывает экран игрока")
+ok('value="phone"' in lab and 'value="desk"' in lab and 'id="wide"' in lab, "экран игрока — телефон или планшет и ПК; шаблоны сворачиваются")
 for key in rooms[1:]:
     name = f"ritual-room-{key}.js"
     text = open(os.path.join(static, name), encoding="utf-8").read() if os.path.isfile(os.path.join(static, name)) else ""
@@ -113,4 +123,6 @@ ok(stops[1]["title"].startswith("1. ") and all(s["label"] and s["icon"] for s in
 ok(path["trail"] == R.trail(A.TUTORIAL_PLAYER) and len(path["trail"]) == 8, "значки восьми делений — как на телевизоре")
 lab_js = open(os.path.join(os.path.dirname(static), "animation-lab", "ritual-lab.js"), encoding="utf-8").read()
 ok("segments: 8" in lab_js and "Знакомится с миром" not in lab_js, "в репетиции восемь делений и нет старого списка этапов")
+page = gm.get("/lab/ritual-tablet.html").get_data(as_text=True)
+ok("/static/ritual-touch.js?v=" in page and "/static/ritual-touch-forge.js?v=" in page and 'id="touch"' in page, "планшет репетиции открывается с сайта со свежими скриптами")
 print("ALL OK")

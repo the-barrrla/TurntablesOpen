@@ -8,7 +8,7 @@
   <a class="btn" href="{{ url_for('rtable_edit', cid=c.id) }}">+ Новая таблица</a>
 </div>
 <p class="muted small tip-line">{{ campaign_title(c) }}. Сайт сам не бросает: бросьте кость и впишите выпавшее, строка подсветится. <span class="help-wrap"><button type="button" class="help-q" aria-label="Подробнее" aria-expanded="false">?</button><span class="help-pop" role="note" hidden>Результат можно показать всем (карточка у игроков и на телевизоре) или оставить себе. Встроенные таблицы не удаляются, но их можно скопировать и изменить.</span></span></p>
-<p class="small"><a href="{{ url_for('generators', cid=c.id) }}">{{ icon('u-chest') }} Генераторы Мастера: клад, лавка, встреча, имя, таверна</a> — несколько таблиц сразу, результат одной кнопкой в добычу, в материалы, в бой, в НПС или в вики.</p>
+<p class="small"><a href="{{ url_for('generators', cid=c.id) }}">{{ icon('u-chest') }} Генераторы Мастера: клад, лавка, встреча, погода, случайный НПС, находка в пути, книги, имена, таверна, названия мест</a> — несколько таблиц сразу, результат одной кнопкой в добычу, в материалы, в бой, в НПС, в вики или на карту.</p>
 <label class="rt-search-l"><span class="sr-only">Найти таблицу</span>
   <input type="search" class="rt-search" placeholder="Найти таблицу…" data-rt-search></label>
 

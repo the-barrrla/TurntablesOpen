@@ -3,6 +3,7 @@
 {% block content %}
 <div class="section-head">
   <h1>{{ icon('u-book') }} Бестиарий</h1>
+  <a class="btn btn-small btn-ghost" href="{{ url_for('bestiary_print') }}" target="_blank" rel="noopener" data-tip="Печать статблоков|врагов идущего боя, каждое существо один раз">{{ icon('u-scroll') }} Статблоки боя</a>
   <a class="btn btn-small" href="{{ url_for('bestiary_edit') }}">+ Свой враг</a>
 </div>
 <p class="muted small tip-line">Готовых существ: {{ total }}, и ваши собственные враги. <span class="help-wrap"><button type="button" class="help-q" aria-label="Подробнее" aria-expanded="false">?</button><span class="help-pop" role="note" hidden>В бой враги добавляются в блоке «Бой» на вкладке «Отряд», со стандартными или своими хитами.</span></span></p>

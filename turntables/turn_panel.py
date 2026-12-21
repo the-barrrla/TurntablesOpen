@@ -4,9 +4,10 @@
   ресурс (атаки, заклинания с ячейками, умения с остатком, предметы, общие действия), недоступное — серым с причиной;
   выбор открывает «⚡ Действие» уже заполненным. На телефоне панель сворачивается в полоску «Д Б Р 30».
 - Движение без поля: скорость, Рывок, «встать — половина», 0 при захвате и неподвижности, истощение, «Ускорение».
-- «Закончить ход» (если игроки вносят данные) и общий ход героев, идущих подряд по инициативе: «Ваш ход!» у всех сразу,
-  ход переходит, когда закончили все; у Мастера — «✓ закончил / ⏳ ходит».
-- Настройки боя кампании (combat_rules): общий ход героев, опыт, зелье бонусным действием (хоумрул BG3).
+- «Закончить ход» (если игроки вносят данные) и хоумрул «ходят вместе»: участники одной стороны, идущие по инициативе подряд
+  (герои со спутниками и скакунами, враги с врагами), ходят одновременно — «Ваш ход!» у всех сразу, ход переходит, когда
+  закончили все; у Мастера — «✓ закончил / ⏳ ходит». По умолчанию выключен: по правилам каждый ходит по одному.
+- Настройки боя кампании (combat_rules): «ходят вместе», опыт, зелье бонусным действием (хоумрул BG3).
 
 Подключение: install(app_module) из turntables/combat_plus.py.
 """
@@ -18,7 +19,7 @@ from flask import abort, request, url_for
 from turntables import combat_rules as CR
 from turntables import marks as M
 
-DEFAULTS = {"group_turns": True, "xp": "off", "xp_strict": False, "potion_bonus": False, "ask_reactions": True}
+DEFAULTS = {"group_turns": False, "xp": "off", "xp_strict": False, "potion_bonus": False, "ask_reactions": True, "mob": False}
 XP_MODES = {"off": "выключено", "hint": "подсказка сложности", "award": "подсказка и начисление опыта"}
 STOP = {"grappled": "Схвачен", "restrained": "Опутан", "paralyzed": "Парализован", "stunned": "Ошеломлён",
         "unconscious": "Без сознания", "petrified": "Окаменел", "incapacitated": None}
@@ -42,7 +43,7 @@ def rules_from(raw):
 def clean_rules(form):
     return {"group_turns": bool(form.get("cb_group_turns")), "xp": form.get("cb_xp") if form.get("cb_xp") in XP_MODES else "off",
             "xp_strict": bool(form.get("cb_xp_strict")), "potion_bonus": bool(form.get("cb_potion_bonus")),
-            "ask_reactions": bool(form.get("cb_ask_reactions"))}
+            "ask_reactions": bool(form.get("cb_ask_reactions")), "mob": bool(form.get("cb_mob"))}
 
 
 def other_speeds(texts):
@@ -77,7 +78,7 @@ def movement(speed, others, conds, exhaustion, marks, dashes=0, haste=False, slo
         return {"ft": 0, "lines": [f"0 фт. ({stop.lower()})"], "why": stop, "other": []}
     if exhaustion >= 5:
         return {"ft": 0, "lines": [f"0 фт. (истощение {exhaustion})"], "why": f"Истощение {exhaustion}", "other": []}
-    base = speed
+    base = M.apply_speed(speed, marks, lines)          # нет ноги — вдвое, хромота −5 (таблицы случайностей)
     if exhaustion >= 2:
         base //= 2
         lines.append(f"истощение {exhaustion}: половина → {base}")
@@ -112,19 +113,49 @@ def install(a):
     a.combat_rules_of = crules
     app.jinja_env.globals["combat_rules_of"] = crules
 
-    # ---------------- общий ход героев (1.25) ----------------
+    # ---------------- хоумрул «ходят вместе» (1.25) ----------------
+    def row_extra(r):
+        try:
+            return json.loads(r["extra"] or "{}") if "extra" in r.keys() and r["extra"] else {}
+        except (TypeError, ValueError):
+            return {}
+
+    def side_of(r, by_id, depth=0):
+        """Сторона участника для «ходят вместе»: "heroes" — герои, их спутники и скакуны; "foes" — враги и их скакуны;
+        None — логово и НПС без хозяина: они всегда ходят по одному."""
+        ex = row_extra(r)
+        if ex.get("lair") is not None:
+            return None
+        if r["kind"] == "pc" or str(ex.get("owner") or "").startswith("pc:"):
+            return "heroes"
+        lead = by_id.get(ex.get("after"))           # скакун и спутник «сразу после хозяина» — на стороне хозяина
+        if lead is not None and depth < 3:
+            return side_of(lead, by_id, depth + 1)
+        return "foes" if r["kind"] == "enemy" else None
+
     def group_at(cid, order, idx):
-        """Участники, ходящие вместе с тем, чей сейчас ход: герои подряд по инициативе (если включено)."""
+        """Кто ходит вместе с тем, чей сейчас ход. По правилам — каждый по одному. С хоумрулом «ходят вместе» — участники
+        одной стороны подряд по инициативе, пока между ними нет чужой инициативы; поверженные очередь не прерывают."""
         if not order:
             return []
         idx = min(idx, len(order) - 1)
-        if not crules(cid)["group_turns"] or order[idx]["kind"] != "pc":
-            return [order[idx]]
-        g, i = [], idx
-        while i < len(order) and order[i]["kind"] == "pc" and order[i]["initiative"] is not None and a.defeated_info(order[i]) is None:
-            g.append(order[i])
-            i += 1
-        return g or [order[idx]]
+        first = order[idx]
+        if not crules(cid)["group_turns"] or first["initiative"] is None:
+            return [first]
+        by_id = {r["id"]: r for r in order}
+        side = side_of(first, by_id)
+        if side is None:
+            return [first]
+        g = []
+        for r in order[idx:]:
+            if r["initiative"] is None:
+                break
+            if r is not first and a.defeated_info(r) is not None:
+                continue
+            if side_of(r, by_id) != side:
+                break
+            g.append(r)
+        return g or [first]
 
     a.turn_group_at = group_at
 
@@ -169,9 +200,11 @@ def install(a):
     def can_end(c, row):
         if a.is_admin():
             return True
-        if row["kind"] != "pc":
+        owner = str(row_extra(row).get("owner") or "")          # спутник своего героя — тоже свой
+        ref = row["ref_id"] if row["kind"] == "pc" else int(owner[3:]) if owner.startswith("pc:") and owner[3:].isdigit() else None
+        if ref is None:
             return False
-        own = get_db().execute("SELECT owner_id FROM characters WHERE id = ?", (row["ref_id"],)).fetchone()
+        own = get_db().execute("SELECT owner_id FROM characters WHERE id = ?", (ref,)).fetchone()
         return bool(own and own["owner_id"] == a.current_user()["id"] and a.players_can_act(c))
 
     @app.route("/campaign/<int:cid>/turn/end", methods=["POST"])
@@ -195,9 +228,11 @@ def install(a):
             return {"ok": False, "error": "Сейчас не ваш ход."}, 409
         ex = extra_of(cb)
         done = set(ex.get("done") or []) | {row["id"]}
+        if row["kind"] == "pc":          # герой закончил — с ним и его спутники и скакун в этом общем ходе
+            done |= {r["id"] for r in group if row_extra(r).get("owner") == f"pc:{row['ref_id']}" or row_extra(r).get("after") == row["id"]}
         chars = {x["id"]: x for x in a.load_characters("c.campaign_id = ?", (cid,))}
         name = chars[row["ref_id"]]["name"] if row["kind"] == "pc" and row["ref_id"] in chars else row["name"]
-        if not {r["id"] for r in group} <= done:
+        if not {r["id"] for r in group if not row_extra(r).get("surprised")} <= done:      # застигнутый пропускает ход — его не ждём
             ex["done"] = sorted(done)
             db.execute("UPDATE combats SET extra = ? WHERE id = ?", (json.dumps(ex), cb["id"]))
             a.log_event(cid, f"{name} закончил ход, ждём остальных", kind="combat")

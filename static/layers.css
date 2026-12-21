@@ -53,14 +53,14 @@ body:has(#turn-banner:not([hidden])) .fb-conn { bottom: calc(max(var(--ly-bottom
 body:has(> .fxs, > .intro:not([hidden])) .toasts { visibility: hidden; }
 .toasts .ly-n { margin-left: .3em; padding: 0 .45em; border-radius: var(--r-pill); background: var(--accent-soft); color: var(--accent2);
   font: 700 .8em/1.6 var(--font-ui); white-space: nowrap; }
-.toasts > .ly-more { order: -1; align-self: center; pointer-events: auto; padding: .3em .9em; border-radius: var(--r-pill); border: var(--border-w) solid var(--border);
+.toasts > .ly-more { order: -1; align-self: center; pointer-events: auto; padding: .3em .9em; border-radius: var(--r-chip); border: var(--border-w) solid var(--border);
   background: var(--panel); color: var(--muted); font: 600 var(--fs-sm) var(--font-ui); cursor: pointer; box-shadow: var(--elev-2); }
 @media (hover: hover) { .toasts > .ly-more:hover { color: var(--accent2); border-color: var(--accent); } }
 .toasts.ly-all { max-height: calc(100dvh - var(--toast-top, 56px) - 24px); overflow-y: auto; pointer-events: auto; }
 
 /* ---------- туториал сворачивается в значок «🎓 Шаг 3/12»; пока открыто важное окно — сам ---------- */
 .tut-card .tut-mini { display: none; font: 600 var(--fs-sm) var(--font-ui); color: var(--text); white-space: nowrap; }
-.tut-card:is(.min, .hush) { width: auto; max-width: calc(100vw - 32px); padding: .4em .55em .4em .85em; border-radius: var(--r-pill); border-width: 1px; cursor: pointer; overflow: visible; }
+.tut-card:is(.min, .hush) { width: auto; max-width: calc(100vw - 32px); padding: .4em .55em .4em .85em; border-radius: var(--r-chip); border-width: 1px; cursor: pointer; overflow: visible; }
 .tut-card:is(.min, .hush) .tut-mini { display: inline; }
 .tut-card:is(.min, .hush) :is(.tut-badge, .tut-bar, .tut-camp, h3, .tut-text, .tut-btns, .tut-foot, .tut-skip-ask) { display: none; }
 .tut-card:is(.min, .hush) .tut-top { gap: .5em; }

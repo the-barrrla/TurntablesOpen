@@ -74,12 +74,22 @@ gm.post(f"/campaign/{cid}/action", data={"csrf_token": gm.t, "actor": f"en:{rows
                                          "effect": "damage", "amount": "40", "target": f"pc:{torin}", "hitmod": "n"})
 s1 = stt(torin)
 ok(s1["form"] is None and any("спала, 6 урона" in r_["text"] for r_ in q("SELECT text FROM log_entries ORDER BY id DESC LIMIT 5")), "форма спала — 6 урона переходят на друида")
+revs = lambda: [json.loads(r_["data"]) for r_ in q("SELECT data FROM fx_events WHERE kind='shape-revert' ORDER BY id")]
+ok(revs() == [{"who": "Торин", "form": "Бурый медведь", "mode": "wild"}], "хиты формы на нуле — сцена «Облик спал» одна, у всех")
+ents = lambda: [json.loads(r_["data"]) for r_ in q("SELECT data FROM fx_events WHERE kind='shape-enter' ORDER BY id")]
+ok(ents() == [{"who": "Торин", "form": "Бурый медведь", "mode": "wild"}], "«Дикий облик» — сцена входа в облик, одна")
+ok("shape-enter" in A.FX_MOMENTS, "вход в облик — сцена мгновения: опоздавшим её не показывают")
+live_kinds = lambda c_: [e["kind"] for e in c_.get("/live").get_json().get("fx", [])]
+from vtt_util import tv_client  # noqa: E402
+ok("shape-revert" in live_kinds(pl) and "shape-revert" in live_kinds(gm) and "shape-revert" in [e["kind"] for e in tv_client(gm, "tvshape").get("/tv/state").get_json()["fx"]],
+   "сцена приходит игрокам, Мастеру и на телевизор")
 pl.post(f"/character/{torin}/shape", data={"csrf_token": pl.t, "ref": "srd:wolf", "mode": "wild"})
 with A.app.test_request_context("/"):
     A.g.user = q("SELECT * FROM users WHERE username='gm'")[0]
     ok(A.tv_hero(A.get_character(torin))["form"] == "Волк", "телевизор получает облик: «Торин — в облике: волк»")
 pl.post(f"/campaign/{cid}/shape/end", data={"csrf_token": pl.t, "who": f"pc:{torin}"})
 ok(stt(torin)["form"] is None and "выходит из облика «Волк»" in q("SELECT text FROM log_entries ORDER BY id DESC")[0]["text"], "«Выйти из облика»")
+ok(len(revs()) == 2 and revs()[-1]["form"] == "Волк", "«Выйти из облика» — та же сцена")
 html = gm.get(f"/campaign/{cid}/party").get_data(as_text=True)
 ok('class="shape-fx"' in html and "--age:" in html and "облик спал" in html, "только что спала форма — «возвращение» на блоке хитов (с поправкой на прошедшее время)")
 
@@ -98,12 +108,14 @@ ok(stt(torin)["form"] is not None, "полчаса — облик держитс
 gm.post(f"/campaign/{cid}/time", data={"csrf_token": gm.t, "action": "add", "minutes": "31"})
 ok(stt(torin)["form"] is None and any("время вышло" in r_["text"] for r_ in q("SELECT text FROM log_entries ORDER BY id DESC LIMIT 4")),
    "часы мира прошли час — облик спал сам, запись в логе")
+ok(len(revs()) == 3, "облик спал по времени — сцена тоже")
 
 # Превращение: держится концентрацией
 pl2.post(f"/character/{elara}/shape", data={"csrf_token": pl2.t, "ref": "srd:giant-ape", "mode": "poly", "target": f"pc:{torin}"})
 ok(stt(torin).get("form") is None, "гигантская обезьяна (ПО 7) — больше уровня цели: нельзя")
 pl2.post(f"/character/{elara}/shape", data={"csrf_token": pl2.t, "ref": "srd:wolf", "mode": "poly", "target": f"pc:{torin}"})
 ok(stt(torin)["form"]["kind"] == "poly" and stt(elara)["conc"]["spell"] == "Превращение", "«Превращение» Торина в волка; Элара концентрируется")
+ok(ents()[-1] == {"who": "Торин", "form": "Волк", "mode": "poly"}, "«Превращение» — та же сцена входа, со своим светом")
 pl2.post(f"/character/{elara}/track", data={"csrf_token": pl2.t, "op": "conc_end"})
 html = gm.get(f"/campaign/{cid}/party").get_data(as_text=True)
 ok("trk-form" not in html, "концентрация сорвалась — форма снялась (в трекере только хиты героя)")
@@ -115,6 +127,7 @@ pl2.post(f"/character/{elara}/track", data={"csrf_token": pl2.t, "op": "conc_end
 gm.get(f"/campaign/{cid}/combat")
 ok(not gob_st().get("form") and any("Гоблин" in r_["text"] and "концентрация" in r_["text"] for r_ in q("SELECT text FROM log_entries ORDER BY id DESC LIMIT 4")),
    "концентрация Элары сорвалась — гоблин снова гоблин, запись в логе")
+ok(revs()[-1]["form"] == "Крыса", f"враг вернулся из облика — сцена «Облик спал» ({revs()[-1]})")
 
 # Призванное существо: «Вывести в бой» сразу после хозяйки, действует владелица, исчезает с концентрацией
 html = pl2.get(f"/character/{elara}").get_data(as_text=True)

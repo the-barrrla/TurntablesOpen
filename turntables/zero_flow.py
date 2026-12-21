@@ -10,8 +10,13 @@
   done       — нулевая сессия кончилась, обычный сайт.
 
 Записка (zero_slip.state): draft — ещё не в чаше (достал назад или объявлен новый круг), thrown — в чаше или на столе,
-accepted — принята (печать), burnt — проиграла жребий, returned — вернул Мастер. У сгоревшей и возвращённой место на
-столе пустует, пока автор не напишет новую.
+accepted — принята (печать), burnt — проиграла жребий, returned — вернул Мастер, folded — новая записка сложена и ждёт
+остальных. У сгоревшей и возвращённой место на столе пустует, пока автор не напишет новую.
+
+Складывание. Когда на раскрытом столе пустует место (жребий, возврат), все за столом складывают записку заново: у кого
+выбор остался — свою же, одним нажатием; кто проиграл — новую. Новые записки ложатся на стол, только когда сложили все:
+иначе по одному выбирающему за столом было бы видно, чья записка сейчас упадёт. Кто уже сложил, знает только сервер
+(zero_run.data → folds); наружу — лишь счёт.
 
 Записки анонимны. Автор хранится только в zero_slip.uid; ни одна страница и ни один ответ сайта его не называет:
 Мастеру и телевизору записка известна по месту на столе (pos), а место выдаёт случай. Игрок видит только свою записку.
@@ -32,6 +37,7 @@ KINDS = ("class", "race")
 SLIP_PHASES = {"class": "class", "class_open": "class", "race": "race", "race_open": "race"}
 OPEN = ("class_open", "race_open")
 NEED = ("draft", "burnt", "returned")          # автору надо написать записку (заново)
+WAIT = NEED + ("folded",)                      # место на столе ждёт записку: её ещё пишут или она сложена и ждёт остальных
 ON_TABLE = ("thrown", "accepted")
 SHUFFLE_MS, REVEAL_STEP_MS = 5200, 1700        # сколько телевизор перемешивает и сколько раскрывает одну записку
 LOT_MS = 4200                                  # сколько телевизор тянет жребий: до конца планшеты исхода не показывают
@@ -272,6 +278,38 @@ def install(a):
             return set(ev.get("pos") or [])
         return set()
 
+    def folds(r, kind):
+        """Кто в этом складывании уже сложил записку. Знает только сервер: страницам — лишь счёт."""
+        got = (info(r).get("folds") or {}).get(kind) or []
+        return {u for u in got if isinstance(u, int)}
+
+    def folds_reset(r, kind):
+        return dict(info(r).get("folds") or {}, **{kind: []})
+
+    def folding(r, kind):
+        """Идёт складывание: на раскрытом столе пустует место, а экран уже доиграл раскрытие и жребий."""
+        if r["phase"] not in OPEN or reveal_left(r) > 0 or lot_held(r):
+            return False
+        return any(s["pos"] is not None and s["state"] in WAIT for s in slips(r["cid"], kind))
+
+    def land(r, kind):
+        """Новые записки — на стол, разом и по случайным из пустых мест: по месту не понять, чья. Возвращает их места."""
+        rows = [s for s in slips(r["cid"], kind) if s["pos"] is not None and s["state"] in WAIT]
+        new = [s for s in rows if s["state"] == "folded"]
+        places = [s["pos"] for s in rows]
+        secrets.SystemRandom().shuffle(places)
+        for s, pos in zip(new + [s for s in rows if s["state"] != "folded"], places):
+            db().execute("UPDATE zero_slip SET pos = ?, state = ? WHERE id = ?", (pos, "thrown" if s["state"] == "folded" else s["state"], s["id"]))
+        return sorted(places[:len(new)])
+
+    def fold(r, kind, uid):
+        """Игрок сложил записку. Сложили все за столом — новые записки ложатся на стол."""
+        done = folds(r, kind) | {uid}
+        if done >= expected(r):
+            write(r, event={"type": "land", "pos": land(r, kind)}, folds=folds_reset(r, kind))
+        else:
+            write(r, folds=dict(info(r).get("folds") or {}, **{kind: sorted(done)}))
+
     def conflicts(rows):
         """Совпавшие записки на столе: значение → строки. Совпадение есть, пока хоть одна из них не решена."""
         groups = {}
@@ -421,6 +459,10 @@ def install(a):
                 out["me"] = {"state": state, "value": s["value"] if s is not None else "", "sub": s["sub"] if s is not None else "",
                              "label": label(kind, s["value"], s["sub"]) if s is not None else "",
                              "need": state in (NEED if phase in OPEN else NEED + ("none",)), "blocked": blocked(r, kind, uid)}
+                if folding(r, kind):        # складывают все: у кого выбор остался — свою же записку, одним нажатием
+                    done = folds(r, kind)
+                    out["fold"] = {"done": len(done & who), "total": len(who)}
+                    out["me"].update(fold=uid not in done and state not in NEED, folded=uid in done)
         if not kind or not out["plays"]:
             out["hero"] = hero_state(cid, uid)
         return out
@@ -448,9 +490,12 @@ def install(a):
                             "clash": s["value"] in groups and s["state"] in ON_TABLE} for s in table],
                     rows=rows_for(len(table)),
                     groups=[{"value": v, "label": label(kind, v), "pos": sorted(s["pos"] for s in g)} for v, g in sorted(groups.items())],
-                    waiting=sum(1 for s in table if s["state"] in NEED),
+                    waiting=sum(1 for s in table if s["state"] in WAIT),
                     can_next=bool(table) and all(s["state"] == "accepted" for s in table),
                     reveal=round(reveal_left(r), 1))
+                if folding(r, kind):        # сколько сложили и сколько новых записок готово — без того, чьи они
+                    who = expected(r)
+                    out["fold"] = {"done": len(folds(r, kind) & who), "total": len(who), "ready": sum(1 for s in table if s["state"] == "folded")}
         else:
             out["heroes"] = heroes(cid)
         return out
@@ -472,7 +517,7 @@ def install(a):
             done, step, icon = 0, "Собирается с мыслями", "world"
         else:
             done, step, icon = max(top, at[0]), STAGES[at[0]] if mystery else at[1], STAGE_ICONS[at[0]]
-        known = db().execute("SELECT * FROM ritual_seat WHERE uid = ?", (person["id"],)).fetchone()
+        known = db().execute("SELECT * FROM ritual_seat WHERE uid = ? ORDER BY id DESC", (person["id"],)).fetchone()
         return {"name": person["username"], "gender": ritual_live.seat_gender(known) if known is not None else people_names.gender(person["username"]),
                 "step": step, "icon": icon, "done": done, "ready": state == "approved"}
 
@@ -512,7 +557,7 @@ def install(a):
                 slips=[{"pos": s["pos"], "state": s["state"] if s["state"] in ON_TABLE else "empty",
                         "label": label(kind, s["value"], s["sub"]) if s["state"] in ON_TABLE else "",
                         "clash": s["value"] in groups and s["state"] in ON_TABLE} for s in table],
-                groups=[sorted(s["pos"] for s in g) for _v, g in sorted(groups.items())],
+                groups=[sorted(s["pos"] for s in g) for _v, g in sorted(groups.items())], fold=folding(r, kind),
                 since=int((time.time() - ((d.get("opened") or {}).get(kind) or 0)) * 1000),
                 shuffle_ms=SHUFFLE_MS, step_ms=REVEAL_STEP_MS, lot_ms=LOT_MS)
         return out
@@ -582,7 +627,8 @@ def install(a):
     @app.route("/campaign/<int:cid>/zero/slip", methods=["POST"])
     @a.login_required
     def zero_slip(cid):
-        """Игрок бросает записку (throw) или достаёт её из чаши, пока не перемешали (take)."""
+        """Игрок бросает записку (throw), достаёт её из чаши, пока не перемешали (take), или складывает свою же,
+        когда на столе пустует место (fold)."""
         c, uid = a.get_campaign(cid), a.current_user()["id"]
         if a.is_admin() or cid not in a.member_campaign_ids():
             abort(403)
@@ -599,11 +645,25 @@ def install(a):
             write(r, event={"type": "take"})
             db().commit()
             return jsonify(player_state(c, uid))
+        if request.form.get("action") == "fold":
+            if not folding(r, kind):
+                return refuse("Складывать сейчас нечего.")
+            if mine is None or mine["state"] in NEED:
+                return refuse("Сначала выберите новую записку.")
+            if uid in folds(r, kind):
+                return refuse("Ваша записка уже сложена.")
+            fold(r, kind, uid)
+            db().commit()
+            return jsonify(player_state(c, uid))
         value, sub = request.form.get("value", ""), request.form.get("sub", "")
         if not valid(kind, value, sub):
             return refuse("Такой записки не бывает: выберите " + ("класс" if kind == "class" else "расу и её разновидность") + ".", 400)
+        if opened and mine is not None and mine["state"] == "folded":
+            return refuse("Новая записка уже сложена: она ляжет на стол, когда сложат все.")
         if opened and (mine is None or mine["state"] not in ("burnt", "returned")):
             return refuse("Ваша записка уже на столе.")
+        if opened and not folding(r, kind):
+            return refuse("Экран ещё тянет жребий.")
         if not opened and mine is not None and mine["state"] == "thrown":
             return refuse("Ваша записка уже в чаше. Чтобы переписать, сначала достаньте её.")
         why = blocked(r, kind, uid).get(value)
@@ -611,24 +671,19 @@ def install(a):
             return refuse("Это выбрать нельзя: " + why + ".")
         if mine is None:
             db().execute("INSERT INTO zero_slip (cid, kind, uid, value, sub, state) VALUES (?, ?, ?, ?, ?, 'thrown')", (cid, kind, uid, value, sub))
-            pos = None
+        else:       # на раскрытом столе новая записка сложена и ждёт остальных: ляжет, когда сложат все
+            db().execute("UPDATE zero_slip SET value = ?, sub = ?, state = ? WHERE id = ?", (value, sub, "folded" if opened else "thrown", mine["id"]))
+        if opened:
+            fold(r, kind, uid)
         else:
-            pos = mine["pos"]
-            if opened:      # новая записка ложится на случайное из пустых мест: по месту не понять, чья она
-                free = [s for s in slips(cid, kind) if s["pos"] is not None and s["state"] in ("burnt", "returned")]
-                other = secrets.choice(free)
-                if other["id"] != mine["id"]:
-                    db().execute("UPDATE zero_slip SET pos = ? WHERE id = ?", (mine["pos"], other["id"]))
-                    pos = other["pos"]
-            db().execute("UPDATE zero_slip SET value = ?, sub = ?, state = 'thrown', pos = ? WHERE id = ?", (value, sub, pos, mine["id"]))
-        write(r, event={"type": "land", "pos": pos} if opened else {"type": "throw"})
+            write(r, event={"type": "throw"})
         db().commit()
         return jsonify(player_state(c, uid))
 
     @app.route("/campaign/<int:cid>/zero/gm", methods=["POST"])
     @a.admin_required
     def zero_gm(cid):
-        """Решения Мастера: start, shuffle, accept, accept_all, return, reroll, lot, force, next, finish, reset."""
+        """Решения Мастера: start, shuffle, accept, accept_all, return, reroll, lot, force, land, next, finish, reset."""
         c, act = a.get_campaign(cid), request.form.get("action", "")
         locked()
         r = run(cid)
@@ -663,7 +718,7 @@ def install(a):
                 for s, pos in zip(thrown, order):
                     db().execute("UPDATE zero_slip SET pos = ? WHERE id = ?", (pos, s["id"]))
                 d = info(r)
-                write(r, kind + "_open", event={"type": "shuffle", "kind": kind},
+                write(r, kind + "_open", event={"type": "shuffle", "kind": kind}, folds=folds_reset(r, kind),
                       rules=dict(d.get("rules") or {}, **{kind: session_zero.settings(c)[kind + "_repeat"]}),
                       opened=dict(d.get("opened") or {}, **{kind: time.time()}),
                       count=dict(d.get("count") or {}, **{kind: len(thrown)}))
@@ -696,11 +751,11 @@ def install(a):
                         return refuse("Этой записки на столе уже нет.")
                     db().execute("UPDATE zero_slip SET state = 'returned', back = ? WHERE id = ?",
                                  (json.dumps(sorted(set(back_of(s)) | {s["value"]})), s["id"]))
-                    write(r, event={"type": "return", "pos": [pos]})
+                    write(r, event={"type": "return", "pos": [pos]}, folds=folds_reset(r, kind))      # складывают заново все
                 elif act == "reroll":       # весь круг заново, все игроки: иначе было бы видно, кто совпал
                     db().execute("UPDATE zero_slip SET state = 'draft', pos = NULL, back = '[]' WHERE cid = ? AND kind = ?", (cid, kind))
                     d = info(r)
-                    write(r, kind, event={"type": "reroll", "kind": kind},
+                    write(r, kind, event={"type": "reroll", "kind": kind}, folds=folds_reset(r, kind),
                           round=dict(d.get("round") or {}, **{kind: (d.get("round") or {}).get(kind, 1) + 1}))
                 elif act in ("lot", "force"):
                     group = groups.get(value)
@@ -713,7 +768,13 @@ def install(a):
                         win = secrets.choice(group)
                         for s in group:
                             db().execute("UPDATE zero_slip SET state = ? WHERE id = ?", ("accepted" if s["id"] == win["id"] else "burnt", s["id"]))
-                        write(r, event={"type": "lot", "pos": sorted(s["pos"] for s in group), "win": win["pos"]})
+                        write(r, event={"type": "lot", "pos": sorted(s["pos"] for s in group), "win": win["pos"]}, folds=folds_reset(r, kind))
+                elif act == "land":     # не ждать, пока сложат все: кто-то отошёл от стола
+                    if not folding(r, kind):
+                        return refuse("Складывать сейчас нечего.")
+                    if not any(s["state"] == "folded" for s in rows):
+                        return refuse("Новых записок пока нет: их ещё выбирают.")
+                    write(r, event={"type": "land", "pos": land(r, kind)}, folds=folds_reset(r, kind))
                 elif act == "next":
                     if not rows or any(s["state"] != "accepted" for s in rows):
                         return refuse("Сначала примите все записки.")

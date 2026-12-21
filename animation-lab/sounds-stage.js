@@ -13,7 +13,8 @@
     'session-start': {number: 7, title: 'Тропа под корнями', date: '14 Марта 1024 н. э.', epigraph: 'Ранее: отряд нашёл карту старой шахты и ушёл из Ривервью затемно.'},
     'session-end': {number: 7, title: 'Тропа под корнями', teaser: 'Кто-то стучит в дверь таверны…'},
     'short-rest': {}, 'long-rest': {}, loot: {sub: '«Зелье лечения» ×2'}, 'journal-done': {title: 'Найти пропавшего барона', kind: 'Задание'},
-    level: {name: 'Эйр', from: 4, to: 5}, death: {name: 'Эйр'}, resurrect: {name: 'Эйр'}, stable: {name: 'Эйр'}
+    level: {name: 'Эйр', from: 4, to: 5}, death: {name: 'Эйр'}, resurrect: {name: 'Эйр'}, stable: {name: 'Эйр'},
+    'shape-enter': {who: 'Лира', form: 'Волк', mode: 'wild'}, 'shape-revert': {who: 'Лира', form: 'Бурый медведь', mode: 'wild'}
   };
   var HOLD_OK = {stable: 1};      // сцена ждёт броска 1к4 — её звук есть только у неё; закрывается щелчком или следующим звуком
   var TYPES = ['fire', 'cold', 'lightning', 'thunder', 'acid', 'poison', 'necrotic', 'radiant', 'force', 'psychic'];
@@ -33,10 +34,11 @@
     ['cond', {id: 'poisoned'}], ['cond-off', {name: 'Отравлен'}], ['level', {level: 5}],
     ['blocked', {hit: {n: 1, k: 'm', s: 'fire', t: ['fire'], c: false, m: 'i'}}]
   ];
-  var SKIP_CARDS = {final: 1, ko: 1, temp: 1, stable: 1, dead: 1};     // служебные и повторы: их звуки лучше показывают другие эффекты
+  var SKIP_CARDS = {final: 1, temp: 1, stable: 1, dead: 1};     // служебные и повторы: их звуки лучше показывают другие эффекты
 
   function hitFor(key) {                                  // удар, как его вписал бы сервер, по ключу реестра (w:longsword, type:fire …)
     var kv = String(key).split(':'), ty = kv[0] === 'type' ? kv[1] : (['slash', 'pierce', 'bludg'].indexOf(kv[1]) >= 0 ? kv[1] : '');
+    if (key === 'ko') return {n: 1, k: 'ko', s: '', t: ['bludg'], c: false, m: ''};      // «оглушён»: рукопашный удар, как на сайте чаще всего
     if (kv.length < 2) return {n: 1, k: '', s: '', t: [], c: false, m: ''};
     return {n: 1, k: kv[0] === 'type' ? 'm' : kv[0], s: kv[0] === 'type' ? '' : kv[1], t: ty ? [ty] : [], c: false, m: ''};
   }

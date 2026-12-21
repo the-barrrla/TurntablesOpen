@@ -68,7 +68,7 @@ with sync_playwright() as p:
     s = pg.evaluate(STATE)
     ok(s["type"] == "feature" and s["srcVisible"] and s["gs"] and not s["gs_disabled"] and s["ab"] == "dex" and s["dc"] == "14" and s["half"],
        "«Дыхание»: вкладка «Умение», спасбросок ЛОВ Сл 14, половина при успехе")
-    ok(s["effect"] == "damage" and s["dtype"] == "огонь" and "10к6" in s["hint"] and "в среднем 35" in s["hint"] and s["desc"].startswith("Дыхание"),
+    ok(s["effect"] == "damage" and s["dtype"] == "огонь" and "10к6" in s["hint"] and "в среднем" not in s["hint"] and s["desc"].startswith("Дыхание"),
        "вид урона «огонь», подсказка: " + s["hint"])
     ok(s["hint"].startswith("Спасбросок Ловкости Сл 14"), "подсказка начинается со «Спасбросок Ловкости Сл 14»")
 

@@ -1,7 +1,10 @@
 {# Запись справочника (turntables/reference.py → record). Нужны sec, rid, rec, meta; frag — подгружена скриптом; tv — для телевизора. #}
+{% from "_notes.html" import note_box with context %}
+{% from "_media.html" import media_box with context %}
 {% set ACT = {'action': 'действие', 'bonus': 'бонусное действие', 'reaction': 'реакция'} %}
 <article class="ref-rec ref-rec-{{ sec }}" data-ref-rid="{{ rid }}">
 {% if not tv %}<a class="ref-back" href="{{ url_for('ref_section', sec=sec) }}" data-ref-back>← {{ meta.title }}</a>{% endif %}
+{{ media_box('ref:' ~ sec ~ ':' ~ rid, tv=tv, cls='md-float') }}{# фото справа сверху: turntables/media.py; нет фото — у игроков ничего, у Мастера рамка «+» #}
 
 {% if sec == 'spells' %}{% set sp = rec.sp %}
   <p class="ref-kicker">{{ sp|spell_book }}, {{ 'заговор' if sp.level == 0 else sp.level ~ ' круг' }}, {{ sp.school|lower }}{% if sp.ritual or sp.concentration %}; {{ ['ритуал' if sp.ritual, 'концентрация' if sp.concentration]|select|join(', ') }}{% endif %}</p>
@@ -135,8 +138,18 @@
     {% if e.charges %}<dt>Заряды</dt><dd>{{ e.charges }}, на рассвете возвращается {{ e.recharge }}{% if e.charge_risk %}; после последнего заряда — к20{% if e.charge_risk is string %}: {{ e.charge_risk }}{% endif %}{% endif %}</dd>{% endif %}
     {% if e.damage %}<dt>Урон</dt><dd>{{ e.damage }} {{ e.dtype or '' }}</dd>{% endif %}
     {% if e.action %}<dt>Применить</dt><dd>{{ ACT.get(e.action, e.action) }}</dd>{% endif %}
-    <dt>Вес</dt><dd>{{ (e.weight|round(2)) if e.weight else '—' }}{{ ' фнт.' if e.weight }}</dd><dt>Цена</dt><dd>{{ e.cost or '—' }}</dd>
+    <dt>Вес</dt><dd>{{ (e.weight|round(2)) if e.weight else '—' }}{{ ' фнт.' if e.weight }}</dd>
+    {% if not rec.magic %}<dt>Цена</dt><dd>{{ e.cost or '—' }}</dd>{% endif %}
   </dl>
+  {% if rec.magic and rec.price and is_admin and not tv %}{% set pr = rec.price %}
+  <div class="ref-price" data-ref-price>
+    <p class="ref-price-head">{{ icon('u-coins') }} Цена <span class="help-wrap"><button type="button" class="help-q" aria-label="Подробнее" aria-expanded="false">?</button><span class="help-pop" role="note" hidden>Цены магических предметов от игроков скрыты: их называете вы.</span></span></p>
+    <dl class="kv ref-kv">
+      <dt>По «Руководству Мастера»</dt><dd>{{ pr.dmg }}{% if e.cost %} <span class="muted">(в «Книге игрока» — {{ e.cost }})</span>{% endif %}</dd>
+      <dt>По «Руководству Занатара»</dt><dd>{{ pr.xge }}</dd>
+      <dt>Можно продать за</dt><dd>{% if pr.sell %}~{{ pr.sell }} <span class="muted">— обычное предложение, половина базовой цены</span>{% else %}{{ pr.note }}{% endif %}</dd>
+    </dl>
+  </div>{% endif %}
   {% for para in (e.desc or '').split('\n') if para %}<p class="ref-text" data-gloss>{{ para }}</p>{% endfor %}{# абзацы — посохи #}
 
 {% elif sec == 'conditions' %}{% set c = rec.cond %}
@@ -153,7 +166,7 @@
   <h2 class="ref-title">{{ s.title }}</h2>
   {% if rec.notes %}
   <div class="ref-camp">
-    <p class="ref-camp-h">{{ icon('u-flag') }} В кампании{% if rec.camp %} «{{ rec.camp.name }}»{% endif %}</p>
+    <p class="ref-camp-h">{{ icon('u-flag') }} Хоумрулы и правила этой кампании{% if rec.camp %} («{{ rec.camp.name }}»){% endif %}</p>
     <ul>{% for text, home in rec.notes %}<li>{% if home %}<span class="ref-home-badge">хоумрул</span> {% endif %}{{ text }}</li>{% endfor %}</ul>
   </div>
   {% endif %}
@@ -175,6 +188,43 @@
     {% if rec.cond %}<a class="btn btn-small btn-ghost" href="{{ url_for('ref_section', sec='conditions', rid=rec.cond) }}">Полное описание состояния</a>{% endif %}
     {% if rec.section %}<a class="btn btn-small btn-ghost" href="{{ url_for('ref_section', sec='rules', rid=rec.section.id) }}">{{ icon('u-book') }} Раздел ширмы «{{ rec.section.title }}»</a>{% endif %}
   </p>{% endif %}
+{% endif %}
+
+{% if not tv and current_user %}{% set mk = ref_mine(sec, rid) %}
+{# Закладка, ошибка Мастеру и личная заметка — turntables/ref_marks.py, static/ref-marks.js #}
+<div class="ref-tools" data-ref-tools data-sec="{{ sec }}" data-rid="{{ rid }}">
+  <div class="ref-tools-row">
+    {# закладка: звёздочка — меню «папка закладки»: свои папки, «Новая папка», «Убрать из закладок» (static/ref-marks.js) #}
+    <details class="menu ref-mark" data-ref-mark>
+      <summary class="btn btn-small btn-ghost ref-star{{ ' on' if mk.star }}" data-ref-star aria-haspopup="menu">
+        <span class="ref-star-ic" aria-hidden="true">{{ '★' if mk.star else '☆' }}</span> <span data-ref-star-t>{{ 'В закладках' if mk.star else 'В закладки' }}</span>
+        <span class="ref-star-f" data-ref-star-f{{ ' hidden' if not (mk.star and mk.grp) }}>{{ icon('u-folder') }}<span data-ref-star-fn>{{ mk.grp }}</span></span></summary>
+      <div class="dropdown ref-mark-dd" role="menu" aria-label="Папка закладки">
+        <p class="ref-mark-h">Папка закладки</p>
+        <div class="ref-folds" data-ref-folds>
+          {% for g in [''] + mk.groups %}<button type="button" class="ref-fold" role="menuitemradio" aria-checked="{{ 'true' if mk.grp == g else 'false' }}" data-ref-folder="{{ g }}">{{ icon('u-folder') }}<span>{{ g or 'Без папки' }}</span><i class="ref-fold-ok" aria-hidden="true">✓</i></button>{% endfor %}
+        </div>
+        <form class="ref-fold-new" data-ref-fold-new>
+          <button type="button" class="ref-fold ref-fold-add" data-ref-fold-add>{{ icon('u-plus') }}<span>Новая папка</span></button>
+          <span class="ref-fold-in" data-ref-fold-in hidden><input data-ref-fold-name maxlength="60" placeholder="Название папки" aria-label="Название новой папки" autocomplete="off"><button class="btn btn-small">Создать</button></span>
+        </form>
+        <button type="button" class="ref-unstar" data-ref-unstar>Убрать из закладок</button>
+      </div>
+    </details>
+    <button type="button" class="btn btn-small btn-ghost" data-ref-copy data-url="{{ url_for('ref_section', sec=sec, rid=rid, _external=True) }}">{{ icon('u-copy') }} <span data-ref-copy-t>Скопировать ссылку</span></button>
+    <a class="btn btn-small btn-ghost" href="{{ url_for('ref_print', sec=sec, rid=rid, auto=1) }}" target="_blank" rel="noopener">{{ icon('u-scroll') }} Печать</a>
+  </div>
+  {{ note_box('ref', ref_note_key(sec, rid)) }}
+  {% if not is_admin %}<p class="ref-report-line"><button type="button" class="ref-report-open" data-ref-report-open aria-expanded="false" aria-controls="ref-report-0">Нашли ошибку? Сообщить Мастеру</button></p>
+  <form class="ref-report" id="ref-report-0" method="post" action="{{ url_for('ref_report') }}" data-ref-report hidden>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="sec" value="{{ sec }}"><input type="hidden" name="rid" value="{{ rid }}">
+    <label for="ref-report-t">Что не так в этой карточке?</label>
+    <textarea id="ref-report-t" name="text" rows="2" maxlength="400" required placeholder="Например: «урон должен быть 2к6, а не 1к6»"></textarea>
+    <p class="ref-report-foot"><span class="muted small">Сообщение придёт Мастеру в «На решение».</span>
+      <button class="btn btn-small">Отправить Мастеру</button></p>
+    <p class="ref-report-done small" data-ref-report-st aria-live="polite"></p>
+  </form>{% endif %}
+</div>
 {% endif %}
 
 {% if is_admin and not tv and sec != 'glossary' %}

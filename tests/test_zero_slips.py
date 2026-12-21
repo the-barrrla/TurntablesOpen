@@ -46,6 +46,17 @@ def state(who):
     return (P[who] if who in P else who).get(URL + "/state").get_json()
 
 
+def fold_all():
+    """Все, у кого выбор остался, складывают свою записку: новые ложатся на стол, только когда сложили все."""
+    for n in NAMES[:3]:
+        if (state(n).get("me") or {}).get("fold"):
+            throw(n, action="fold")
+
+
+def event():
+    return json.loads(q("SELECT data FROM zero_run WHERE cid = ?", (cid,))[0]["data"])["event"]
+
+
 def text(resp):
     """Ответ сайта текстом: русские слова в JSON закодированы \\uXXXX — раскодируем, иначе поиск имён ничего не найдёт."""
     raw = resp.get_data(as_text=True)
@@ -146,10 +157,30 @@ ok(me[win]["state"] == "accepted" and me[lost]["state"] == "burnt" and me[lost][
    and me[lost]["blocked"] == {"fighter": "занято", "wizard": "занято"}, "проигравший жребий выбирает заново, занятое для него серое")
 ok(throw(lost, "fighter", code=409)["error"] and throw(lost, "wizard", code=409)["error"] and throw(win, "paladin", code=409)["error"],
    "занятое не выбрать; у кого записка на столе — тот не переписывает")
+F = {n: state(n) for n in NAMES[:3]}
+ok(all(F[n]["fold"] == {"done": 0, "total": 3} and not F[n]["me"]["folded"] for n in F) and F[win]["me"]["fold"] and F["Светозар"]["me"]["fold"]
+   and not F[lost]["me"]["fold"] and F[lost]["me"]["need"], "место пустует — складывают все: у кого выбор остался, своя же записка одним нажатием")
+ok(throw(lost, code=409, action="fold")["error"] == "Сначала выберите новую записку." and act("land", 409)["error"] == "Новых записок пока нет: их ещё выбирают.",
+   "сгоревшую не сложить — сначала новая; выкладывать Мастеру пока нечего")
+ok(gm.get(URL + "/state").get_json()["fold"] == {"done": 0, "total": 3, "ready": 0}, "Мастер видит только счёт: сколько сложили")
 s = throw(lost, "paladin")
 g = gm.get(URL + "/state").get_json()
-ok(s["me"]["state"] == "thrown" and sorted(x_["state"] for x_ in g["slips"]) == ["accepted", "accepted", "thrown"] and len({x_["pos"] for x_ in g["slips"]}) == 3,
-   "новая записка легла на пустое место")
+ok(s["me"]["state"] == "folded" and s["me"]["folded"] and not s["me"]["fold"] and s["fold"]["done"] == 1 and g["fold"]["ready"] == 1
+   and sorted(x_["state"] for x_ in g["slips"]) == ["accepted", "accepted", "empty"] and event()["type"] == "lot",
+   "новая записка сложена, но на стол не легла: ждёт остальных")
+ok("Плут" not in text(gm.get(URL + "/state")) and "Паладин" not in text(gm.get(URL + "/state")) and "paladin" not in text(gm.get(URL + "/state")),
+   "что на сложенной записке, не видно и Мастеру")
+ok(throw(lost, "cleric", code=409)["error"] and not state("Светозар")["me"]["blocked"].get("paladin"), "сложенную не переписать; и занятой она ни для кого не стала")
+throw(win, action="fold")
+ok(throw(win, code=409, action="fold")["error"] == "Ваша записка уже сложена." and state(win)["me"]["folded"] and state(win)["fold"]["done"] == 2,
+   "своя же записка сложена одним нажатием, второй раз — нельзя")
+throw("Светозар", action="fold")
+g = gm.get(URL + "/state").get_json()
+ok(sorted(x_["state"] for x_ in g["slips"]) == ["accepted", "accepted", "thrown"] and len({x_["pos"] for x_ in g["slips"]}) == 3
+   and "fold" not in g and "fold" not in state(win) and event()["type"] == "land" and len(event()["pos"]) == 1 and state(lost)["me"]["state"] == "thrown",
+   "сложили все — новая записка легла на пустое место")
+ok(throw(win, code=409, action="fold")["error"] == "Складывать сейчас нечего." and act("land", 409)["error"] == "Складывать сейчас нечего.",
+   "стол полон — складывать нечего")
 
 # ---------- вернуть записку ----------
 pos = next(x_["pos"] for x_ in g["slips"] if x_["value"] == "paladin")
@@ -159,6 +190,9 @@ ok(g["waiting"] == 1 and s["me"]["state"] == "returned" and s["me"]["need"] and 
    and throw(lost, "paladin", code=409)["error"], "Мастер вернул записку: автор выбирает другое, возвращённое ему закрыто")
 throw(lost, "cleric")
 ok(act("next", 409)["error"] == "Сначала примите все записки.", "дальше — только когда приняты все")
+g = act("land")
+ok("fold" not in g and sorted(x_["state"] for x_ in g["slips"]) == ["accepted", "accepted", "thrown"] and event()["type"] == "land",
+   "Мастер не стал ждать отошедших: «Выложить» кладёт сложенную записку сразу")
 g = act("accept_all")
 ok(g["can_next"] and all(x_["state"] == "accepted" for x_ in g["slips"]), "все записки с печатью")
 
@@ -166,6 +200,16 @@ ok(g["can_next"] and all(x_["state"] == "accepted" for x_ in g["slips"]), "вс�
 act("return", pos=next(x_["pos"] for x_ in g["slips"] if x_["value"] != "wizard"))
 author = next(n for n in NAMES[:3] if state(n)["me"]["state"] == "returned")
 throw(author, next(v for v in ("bard", "druid", "monk") if v not in state(author)["me"]["blocked"]))
+other = next(n for n in NAMES[:3] if n != author and state(n)["me"]["value"] != "wizard")
+throw(other, action="fold")
+ok(state(other)["fold"]["done"] == 2, "автор новой записки и ещё один игрок сложили")
+act("return", pos=q("SELECT pos FROM zero_slip WHERE cid = ? AND kind = 'class' AND uid = ?", (cid, UID[other]))[0]["pos"])
+ok(state(author)["me"]["fold"] and state(author)["me"]["state"] == "folded" and state(other)["me"]["state"] == "returned" and state(author)["fold"]["done"] == 0,
+   "Мастер вернул ещё одну — складывают снова все, и автор уже сложенной записки тоже")
+throw(other, next(v for v in ("bard", "druid", "monk") if v not in state(other)["me"]["blocked"] and v != state(author)["me"]["value"]))
+fold_all()
+ok(sorted(x_["state"] for x_ in gm.get(URL + "/state").get_json()["slips"]) == ["accepted", "thrown", "thrown"] and len(event()["pos"]) == 2,
+   "сложили все — обе новые записки легли разом")
 x("UPDATE zero_slip SET value = 'wizard' WHERE cid = ? AND kind = 'class' AND state = 'thrown'", (cid,))      # подстроенное совпадение
 g = gm.get(URL + "/state").get_json()
 ok([x_["label"] for x_ in g["groups"]] == ["Волшебник"], "совпали принятая и новая записка")
@@ -269,6 +313,8 @@ ok(not q("SELECT 1 FROM zero_run WHERE cid = ?", (cid,)), "без пролога
 js = read("static/zero-player.js")
 ok(">Записка на столе</button>" in js and "Ваш выбор сохранён. Ждём остальных." in js and "Ваш выбор достался другому. Выберите заново." in js
    and "return ['table', picker(kind, me.need)]" in js, "когда записки на столе, у ждущего и у выбирающего заново один экран — сетка выбора")
+ok(js.count(">Сложить записку</button>") == 1 and "fold ? 'Сложить записку' : 'Бросить в чашу'" in js and "post({action: 'fold'})" in js,
+   "пока складывают, у выбирающего заново и у того, чей выбор остался, одна и та же кнопка «Сложить записку»")
 ok("uid" not in read("static/zero-gm.js") and "'Принять всё равно'" in read("static/zero-gm.js") and "не только совпавшие" in read("static/zero-gm.js"),
    "пульт Мастера: три решения у совпадения, «Перебросить» предупреждает, что выбирают все")
 print("ALL OK")

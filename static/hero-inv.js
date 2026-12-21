@@ -47,6 +47,7 @@
         if (j.error) { if (window.Toast) Toast.error(j.error); }
         else {
           if (j.message && window.Toast) Toast.ok(j.message);
+          document.dispatchEvent(new CustomEvent('item:saved', {detail: j}));   // разложенный набор подсвечивает static/packs.js
           if (dlg && dlg.open) dlg.close();
         }
       })

@@ -106,11 +106,11 @@ ok(sign_of(cid) == "key", "и меняется вместе со знаком с
 gm.post(f"/campaign/{cid}/sign", data={"csrf_token": gm.t, "sign": "sun"})
 ok(q("SELECT sign FROM ritual_run WHERE id=?", (rid,))[0]["sign"] == "sun", "подготовленный сбор берёт новый знак кампании")
 manage("cancel", rid=rid)
-manage("prepare", cid=cid, names="Федя\nТоня\nЗоя\nНина", sign="eye", rehearsal="on")
-ok(sign_of(cid) == "sun", "репетиция знак кампании не меняет")
+manage("prepare", cid=cid, names="Федя\nТоня\nЗоя\nНина", sign="eye")
 rid = q("SELECT id FROM ritual_run WHERE phase!='done'")[0]["id"]
+manage("rehearse", rid=rid)
 manage("sign", rid=rid, sign="star")
-ok(sign_of(cid) == "sun", "и при смене знака в репетиции тоже")
+ok(sign_of(cid) == "eye", "во время генеральной репетиции знак не меняется")
 manage("cancel", rid=rid)
 
 # --- свой знак: рисунок для сайта присылает браузер после сохранения ---

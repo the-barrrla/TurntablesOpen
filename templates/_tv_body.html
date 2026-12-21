@@ -78,7 +78,7 @@
       {% if combat.waiting %}<p class="tv-wait">{{ icon('u-dice') }} Бросаем инициативу: {{ combat.waiting|join(', ') }}</p>{% endif %}
       <ol class="tv-order">
         {% for r in combat.rows %}
-        <li class="tv-cb-row kind-{{ r.kind }}{{ ' current' if r.current and r.initiative is not none and not r.fallen }}{{ ' fallen' if r.fallen and not r.final }}{{ ' dying' if r.final }}" data-cb="{{ r.id }}"{% if r.final %} data-fx-final="{{ r.final }}"{% endif %}
+        <li class="tv-cb-row kind-{{ r.kind }}{{ ' current' if r.current and r.initiative is not none and not r.fallen }}{{ ' fallen' if r.fallen and not r.final }}{{ ' dying' if r.final }}{{ ' knocked' if r.knocked }}" data-cb="{{ r.id }}"{% if r.final %} data-fx-final="{{ r.final }}"{% endif %}
             {{ fx_attrs('tv-cb-' ~ r.id, r.name, r.hp, r.hp_max, r.temp, r.conds, r.conc, false, false, r.death, '', '', false, r.exhaustion, r.roll, r.hit) }}>
           <span class="tv-ini">{{ r.initiative if r.initiative is not none else '—' }}</span>
           <span class="tv-mini-wrap">{% if r.portrait %}<img class="tv-mini" src="{{ url_for('portrait_file', name=r.portrait) }}" alt="">{% else %}<span class="tv-mini letter">{{ (r.name or '?')[:1]|upper }}</span>{% endif %}{% if r.dodge %}<span class="tv-dodge" title="Уклоняется">{{ icon('u-shield') }}</span>{% endif %}</span>
@@ -87,7 +87,7 @@
             {{ chips(r.conds, r.exhaustion, r.conc) }}
             {% if r.death %}<div class="tv-down">{{ icon('u-skull') }} спасброски: ✓{{ r.death.s }} ✗{{ r.death.f }}</div>{% endif %}
           </div>
-          <div class="tv-cb-hp">{% if r.fallen %}<span class="fallen-skull">{{ icon('u-skull') }}</span>{% elif r.hp_visible and r.hp is not none and r.hp_max %}
+          <div class="tv-cb-hp">{% if r.knocked %}<span class="ko-mark" title="Оглушён: без сознания, стабилен">{{ icon('u-ko') }} оглушён</span>{% elif r.fallen %}<span class="fallen-skull">{{ icon('u-skull') }}</span>{% elif r.hp_visible and r.hp is not none and r.hp_max %}
             {% set pct = [[(r.hp / r.hp_max * 100)|round|int, 0]|max, 100]|min %}
             <span class="hpbar"><span style="width: {{ pct }}%" class="{{ 'low' if pct <= 30 else ('mid' if pct <= 60) }}"></span></span>
             <b>{{ r.hp }}</b><span class="muted">/{{ r.hp_max }}</span>{% if r.temp %} <span class="temp-hp">+{{ r.temp }}</span>{% endif %}

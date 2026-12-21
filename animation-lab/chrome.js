@@ -97,6 +97,32 @@
     });
   }
 
+  // Кнопка «Перезапустить сайт» — та же, что в шапке сайта у Мастера (её разметку тоже берём с сайта; у игроков её нет).
+  // Сайт перезапускается, лаборатория ждёт, пока он ответит, и открывает страницу заново.
+  function addRestart(site) {
+    var slot = document.querySelector('#lab-chrome .topright');
+    if (!site || !slot || !serverUi || document.getElementById('restart-site')) return;
+    var btn = document.importNode(site, true);
+    if (!btn.title) btn.title = (btn.dataset.tip || '').split('|')[0] || 'Перезапустить сайт';
+    slot.insertBefore(btn, slot.firstChild);
+    btn.addEventListener('click', function () {
+      if (!confirm('Перезапустить сайт? Все на секунды потеряют связь, данные сохранятся.')) return;
+      var ico = btn.innerHTML; btn.disabled = true; btn.textContent = '…';
+      function back() { btn.disabled = false; btn.innerHTML = ico; }
+      fetch('../admin/restart', {method: 'POST', credentials: 'same-origin', body: new URLSearchParams({csrf_token: serverUi.csrf})})
+        .then(function (r) { return r.json(); }).then(function (j) {
+          if (!j.ok) { alert(j.error || 'Не удалось перезапустить.'); back(); return; }
+          var tries = 0;
+          setTimeout(function wait() {
+            tries++;
+            fetch('../', {cache: 'no-store', credentials: 'same-origin'}).then(function (r) {
+              if (r.status < 500) location.reload(); else if (tries < 60) setTimeout(wait, 1000);
+            }).catch(function () { if (tries < 60) setTimeout(wait, 1000); else btn.textContent = '↻ Не ответил'; });
+          }, 3000);
+        }).catch(back);
+    });
+  }
+
   function build() {
     var page = location.pathname.split('/').pop() || 'index.html';
     var tabs = TABS.map(function (t) {
@@ -137,6 +163,7 @@
         document.getElementById('lab-user').closest('summary').innerHTML = sum.innerHTML;
         document.getElementById('lab-usermenu').insertAdjacentHTML('beforeend', dd.innerHTML);
       }
+      addRestart(doc.getElementById('restart-site'));
       var mine = document.getElementById('lab-appearance'), site = doc.querySelector('details.appearance');
       if (!mine) return;
       if (!site) { mine.remove(); return; }

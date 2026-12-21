@@ -1,7 +1,7 @@
 /* Подготовка сессии: templates/session_prep.html, static/session-prep.js */
 .prep-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .4em 1em; }
 .prep-head h1 { margin-bottom: .2em; }
-.prep-status { font-family: var(--font-ui); font-size: var(--fs-sm); padding: .15em .7em; border-radius: var(--r-pill); border: 1px solid var(--border); color: var(--muted); }
+.prep-status { font-family: var(--font-ui); font-size: var(--fs-sm); padding: .15em .7em; border-radius: var(--r-chip); border: 1px solid var(--border); color: var(--muted); }
 .prep-status.ready, .prep-status.st-running { border-color: var(--accent); color: var(--accent2); }
 .prep .card { margin-bottom: 1rem; }
 .prep h2 { margin-top: 0; }

@@ -3,18 +3,22 @@
 .rt-head h1 { margin: .2em 0; }
 .rt-tools { display: flex; flex-wrap: wrap; gap: 6px; }
 .rt-tools form { margin: 0; }
-.rt-die { display: inline-grid; place-items: center; min-width: 2.6em; padding: .1em .45em; border-radius: var(--r-sm); font: 600 var(--fs-sm) var(--font-ui);
+/* значок кости не сжимается в строке-флексе: иначе широкий шрифт упирается в рамку */
+.rt-die { display: inline-grid; place-items: center; flex: none; min-width: 2.6em; padding: .1em .45em; border-radius: var(--r-sm); font: 600 var(--fs-sm) var(--font-ui); white-space: nowrap;
   background: var(--accent-soft, var(--bg2)); color: var(--accent-text, var(--accent)); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); }
 h1 .rt-die, h3 .rt-die { font-size: .55em; vertical-align: middle; }
 .rt-search { width: min(100%, 360px); margin: .4em 0 .8em; }
 .rt-cat h2, .rt-cat h3 { font-size: var(--fs-lg); margin: 1em 0 .45em; }
 .rt-cat[hidden], .rt-card[hidden] { display: none; }
-.rt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 8px; }
+/* 14.5rem: «кратковременное» целиком помещается в самом широком наборе шрифтов; растёт вместе с размером текста */
+.rt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14.5rem), 1fr)); gap: 8px; }
 .rt-card { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 1px solid var(--border); border-radius: var(--radius, 8px);
   background: var(--panel); color: var(--text); text-decoration: none; font: inherit; text-align: left; cursor: pointer; min-width: 0; }
-.rt-card:hover, .rt-card:focus-visible { border-color: var(--accent); }
+/* общее a:hover (подчёркивание и цвет ссылки) на карточку не действует */
+.rt-card:hover, .rt-card:focus-visible { border-color: var(--accent); color: var(--text); text-decoration: none; }
 .rt-card-main { flex: 1 1 auto; display: grid; gap: 2px; min-width: 0; text-align: left; }
-.rt-card-main b { font-size: var(--fs-base); line-height: 1.25; }
+/* крайний случай (очень длинное слово в своей таблице, крупный текст): перенос внутри слова, а не вылет за рамку */
+.rt-card-main b { font-size: var(--fs-base); line-height: 1.25; overflow-wrap: anywhere; hyphens: auto; }
 .rt-recent { margin-top: 1.2em; }
 .rt-history { margin: 0; padding-left: 1.1em; display: grid; gap: .3em; }
 .rt-note { max-width: 70ch; }
@@ -31,14 +35,41 @@ h1 .rt-die, h3 .rt-die { font-size: .55em; vertical-align: middle; }
 .rt-res-n { flex: 0 0 auto; min-width: 2.2em; font: bold var(--fs-3xl)/1 var(--font-head); color: var(--accent2); text-align: center; font-variant-numeric: tabular-nums; }
 .rt-res-text { display: grid; gap: 2px; }
 .rt-res-text b { font-size: var(--fs-lg); line-height: 1.35; }
-.rt-act { display: grid; gap: 6px; padding-top: 8px; border-top: 1px dashed var(--border); }
-.rt-act p { margin: 0; }
-.rt-act .row { gap: 8px 12px; align-items: flex-end; }
-.rt-act input[type=number] { width: 6.5em; }
-.rt-heroes { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+/* Действие строки (static/rtables.js, result()): заголовок → кому (чипы) → поля и главная кнопка одной высоты → пояснение.
+   Подписи полей — над полем (правило форм сайта), «Показать всем» / «Только мне» — тише, отдельной строкой внизу. */
+.rt-act { display: grid; gap: 12px; padding-top: 12px; border-top: 1px dashed var(--border); }
+.rt-act p { margin: 0; max-width: 72ch; }
+.rt-act > p.small { line-height: 1.45; }
+.rt-act-t { font: 600 var(--fs-md)/1.35 var(--font-ui); color: var(--accent-text, var(--accent)); }
+.rt-who { display: grid; gap: 8px; }
+.rt-tg { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); align-items: center; gap: 4px 12px; }
+.rt-grp { color: var(--muted); font: 600 var(--fs-xs) var(--font-ui); letter-spacing: .06em; text-transform: uppercase; }
+.rt-heroes { display: flex; flex-wrap: wrap; gap: 6px; }
+.rt-heroes label.check { display: inline-flex; align-items: center; gap: .45em; width: auto; margin: 0; min-height: 2.4em; padding: .25em .85em .25em .65em;
+  border: 1px solid var(--border); border-radius: var(--r-chip); background: var(--panel); color: var(--text); font-size: var(--fs-sm); cursor: pointer;
+  transition: border-color var(--dur-1), background-color var(--dur-1); }
+@media (hover: hover) { .rt-heroes label.check:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); } }
+.rt-heroes label.check:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+.rt-heroes label.check:has(:focus-visible) { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-off); }
+@media (pointer: coarse) { .rt-heroes label.check { min-height: var(--touch); } }
+.rt-act .row { gap: 10px 12px; align-items: flex-end; }
+.rt-act .row > label { display: grid; gap: 5px; margin: 0; min-width: 7.5rem; max-width: 15rem; color: var(--muted); font: 600 var(--fs-sm)/1.3 var(--font-ui); }
+.rt-act .row > label input, .rt-act .row > label select, .rt-act .row > label .ps { margin: 0; }
+/* поле — во всю ширину своей подписи: кнопка стоит на том же расстоянии, что и поля между собой */
+.rt-act input[type=number] { width: 7.5rem; min-width: 100%; font-variant-numeric: tabular-nums; }
 .rt-res-btns { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.rt-status { color: var(--green); }
+.rt-res-foot { padding-top: 10px; border-top: 1px solid color-mix(in srgb, var(--border) 70%, transparent); }
+.rt-status { flex: 1 1 18rem; color: var(--green); line-height: 1.4; }
+.rt-status:empty { display: none; }
 .rt-status.bad { color: var(--red); }
+@media (max-width: 560px) {
+  .rt-res { padding: 12px; }
+  .rt-res-n { min-width: 1.5em; font-size: var(--fs-2xl); }
+  .rt-res-text b { font-size: var(--fs-md); }
+  .rt-tg { grid-template-columns: minmax(0, 1fr); }
+  .rt-act .row > label { flex: 1 1 100%; max-width: none; }     /* поле под полем, кнопка — под ними */
+  .rt-act input[type=number] { width: 100%; }
+}
 .rt-list { max-height: min(52vh, 520px); overflow: auto; border: 1px solid var(--border); border-radius: var(--radius, 8px); }
 .rt-rows { width: 100%; border-collapse: collapse; }
 .rt-rows th { position: sticky; top: 0; background: var(--panel); text-align: left; font: 600 var(--fs-sm) var(--font-ui); color: var(--muted); padding: 6px 10px; border-bottom: 1px solid var(--border); }
@@ -53,10 +84,27 @@ h1 .rt-die, h3 .rt-die { font-size: .55em; vertical-align: middle; }
 /* окно «Бросок по таблице» */
 .rt-dlg { width: min(760px, calc(100vw - 32px)); }
 .rt-dlg-head { display: flex; justify-content: space-between; align-items: center; gap: 1em; }
-.rt-dlg-head h2 { margin: 0; }
+.rt-dlg-head h2 { margin: 0; min-width: 0; display: flex; align-items: center; gap: .35em; }
+.rt-dlg-head h2 .ic { flex: none; }
 .rt-dlg-body { display: grid; gap: 8px; max-height: calc(100vh - 140px); max-height: calc(100dvh - 140px); overflow: auto; }
 .rt-dlg-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
 .rt-dlg-title h3 { margin: .2em 0; }
+/* пояснение к таблице — сразу под заголовком: отступы задаёт сетка окна, у абзаца своих нет */
+.rt-dlg-body > p { margin: 0; line-height: 1.45; }
+.rt-dlg-title > a { margin-left: auto; white-space: nowrap; }
+/* Одна таблица (кнопка «Вся таблица» у карточки дикой магии и др.): «Таблицы случайностей» — строка-подпись над окном,
+   заголовок — название самой таблицы */
+.rt-dlg[data-single] .rt-dlg-head h2 { gap: .55em; color: var(--accent-text); font-family: var(--font-ui); font-size: var(--fs-2xs); font-weight: 700;
+  letter-spacing: .16em; text-transform: uppercase; }
+.rt-dlg[data-single] .rt-dlg-head h2 .ic { width: 1.8em; height: 1.8em; }
+.rt-dlg[data-single] .rt-dlg-title h3 { font-size: var(--fs-2xl); }
+@media (max-width: 560px) {
+  .rt-dlg-head h2 { font-size: var(--fs-xl); }
+  .rt-dlg[data-single] .rt-dlg-head h2 { font-size: var(--fs-2xs); }
+  .rt-dlg[data-single] .rt-dlg-title h3 { font-size: var(--fs-xl); }
+  .rt-dlg-title { display: grid; justify-items: start; gap: 2px; }
+  .rt-dlg-title > a { margin-left: 0; }
+}
 .rt-dlg .rt-list { max-height: 34vh; }
 
 /* редактор */

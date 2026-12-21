@@ -68,7 +68,7 @@ main.zero-page { max-width: none; margin: 0; padding: 0; }
 .zp-tile.off { opacity: .4; filter: grayscale(.75); cursor: not-allowed; }
 .zp-tile:focus-visible, .zp-sub:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-off); }
 .zp-tile:active { transform: scale(.97); }
-.zp-why { position: absolute; top: .4rem; left: .4rem; z-index: 1; padding: .15em .55em; border-radius: var(--r-pill); background: var(--bg); color: var(--text);
+.zp-why { position: absolute; top: .4rem; left: .4rem; z-index: 1; padding: .15em .55em; border-radius: var(--r-chip); background: var(--bg); color: var(--text);
   font: 600 var(--fs-2xs)/1.4 var(--font-ui); letter-spacing: .06em; text-transform: uppercase; }
 @media (hover: hover) { .zp-tile:not(.off):hover { border-color: color-mix(in srgb, var(--accent) 60%, var(--border)); } }
 .zp-bar { position: sticky; bottom: 0; z-index: 2; display: grid; gap: .5rem; width: 100%; box-sizing: border-box; margin-top: .4rem;
@@ -78,13 +78,18 @@ main.zero-page { max-width: none; margin: 0; padding: 0; }
 .zp-about b { color: var(--text); }
 .zp-subs { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
 .zp-subs-t { margin-right: .25rem; font: 600 var(--fs-xs)/1 var(--font-ui); letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
-.zp-sub { padding: .4em .85em; border: 1px solid var(--border); border-radius: var(--r-pill); background: transparent; color: var(--text);
+.zp-sub { padding: .4em .85em; border: 1px solid var(--border); border-radius: var(--r-chip); background: transparent; color: var(--text);
   font: var(--fs-sm)/1.2 var(--font-ui); cursor: pointer; }
 .zp-sub.on { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent); }
 .zp-bar-row { display: flex; align-items: center; justify-content: space-between; gap: .8rem; }
 .zp-slip, .zp-seal, .zp-mine { background: var(--slip); color: var(--slip-text); border-radius: var(--r-xs); box-shadow: var(--elev-1); font: 600 var(--fs-md)/1.2 var(--font-head); }
 .zp-slip { min-width: min(9rem, 40%); padding: .5em 1em; text-align: center; transform: rotate(-1.5deg); }
 .zp-slip.empty { opacity: .6; font-weight: 400; font-style: italic; }
+/* сложенная записка: сгиб посередине, сама чуть сжалась */
+.zp-slip.is-folded { transform: rotate(-1.5deg) scaleY(.86);
+  background-image: linear-gradient(transparent calc(50% - 1px), color-mix(in srgb, var(--slip-text) 22%, transparent) 50%, transparent calc(50% + 1px)); }
+.zp-slip.is-folding { animation: zp-folded .45s var(--ease-out) both; }
+@keyframes zp-folded { 0% { transform: rotate(-1.5deg) scaleY(1); } 50% { transform: rotate(-1.5deg) scaleY(.4); } 100% { transform: rotate(-1.5deg) scaleY(.86); } }
 .zp-throw { min-width: min(11rem, 52%); }
 .zp-bar .zp-throw[aria-disabled="true"] { opacity: 1; cursor: pointer; }   /* пустая записка и «Записка на столе» выглядят одинаково */
 
@@ -130,12 +135,12 @@ main.zero-page { max-width: none; margin: 0; padding: 0; }
 .zp-hero.is-approved .zp-hero-mark::before { content: ""; width: 1.1rem; height: .55rem; margin-top: -.25rem; border: solid currentColor; border-width: 0 0 3px 3px; transform: rotate(-45deg); }
 
 /* ---------- пульт Мастера (templates/zero_gm.html, static/zero-gm.js) ---------- */
-.zg { display: grid; gap: 1rem; max-width: 62rem; }
+.zg { display: grid; gap: 1rem; }
 .zg-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: .8rem 2rem; }
 .zg-head h1 { margin: 0; }
 .zg-head p { margin: .15em 0 0; }
 .zg-steps { display: flex; flex-wrap: wrap; gap: .35rem; margin: 0; padding: 0; list-style: none; counter-reset: zg; }
-.zg-steps li { display: flex; align-items: center; gap: .45em; padding: .35em .85em .35em .4em; border: 1px solid var(--border); border-radius: var(--r-pill); color: var(--muted);
+.zg-steps li { display: flex; align-items: center; gap: .45em; padding: .35em .85em .35em .4em; border: 1px solid var(--border); border-radius: var(--r-chip); color: var(--muted);
   font: 600 var(--fs-sm)/1.2 var(--font-ui); counter-increment: zg; }
 .zg-steps li::before { content: counter(zg); display: grid; place-items: center; width: 1.6em; height: 1.6em; border-radius: var(--r-pill); background: var(--bg2); font-size: var(--fs-xs); }
 .zg-steps li.past { color: var(--text); }
@@ -170,7 +175,7 @@ main.zero-page { max-width: none; margin: 0; padding: 0; }
 .zg-reveal b { font-family: var(--font-num); }
 .zg-card.is-wait :is(.zg-table, .zg-group, .zg-actions) { opacity: .45; pointer-events: none; }
 .zg-strip { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; color: var(--muted); font-size: var(--fs-sm); }
-.zg-strip b { padding: .2em .75em; border: 1px solid var(--border); border-radius: var(--r-pill); color: var(--text); font-weight: 600; }
+.zg-strip b { padding: .2em .75em; border: 1px solid var(--border); border-radius: var(--r-chip); color: var(--text); font-weight: 600; }
 .zg-heroes { display: grid; gap: .4rem; margin: 0; padding: 0; list-style: none; }
 .zg-hero { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .9rem; padding: .55rem .85rem; border: 1px solid var(--border); border-radius: var(--r-md); }
 .zg-hero b { min-width: 8rem; }
@@ -187,6 +192,6 @@ main.zero-page { max-width: none; margin: 0; padding: 0; }
   .zg-slip { flex-basis: 100%; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .zp-stage.zp-in > *, .zp-plus-art, .zp-ring-out, .zp-fall, .zp-hero.is-pending .zp-hero-mark { animation: none; }
+  .zp-stage.zp-in > *, .zp-plus-art, .zp-ring-out, .zp-fall, .zp-hero.is-pending .zp-hero-mark, .zp-slip.is-folding { animation: none; }
   .zp-plus-art, .zp-tile { transition: none; }
 }

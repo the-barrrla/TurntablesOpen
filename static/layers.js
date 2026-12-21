@@ -353,11 +353,13 @@
     if (lift) root.style.setProperty('--ly-lift', lift + 'px'); else root.style.removeProperty('--ly-lift');
     var d = doc.getElementById('ly-dock'); if (!d) return;
     var low = Math.max(h ? h + 8 : 12, lift), side = d.offsetLeft + d.offsetWidth;
-    // значки встают над карточкой туториала и строкой музыки, если те в том же углу и не сбоку от значков
-    doc.querySelectorAll('.tut-card, .mu-line').forEach(function (el) {
+    // значки встают над карточкой туториала и строкой музыки, если те в том же углу и не сбоку от значков;
+    // над панелью хода — только если иначе легли бы на неё (над липкой панелью кнопок формы она встаёт в тот же ряд, что и значки)
+    doc.querySelectorAll('.tut-card, .mu-line, #turn-panel').forEach(function (el) {
       if (el.hidden || !el.getClientRects().length) return;
       var r = el.getBoundingClientRect();
-      if (r.left > window.innerWidth / 2 || (side && r.left >= side) || r.bottom < vh - 260) return;
+      if (r.left > window.innerWidth / 2 || (side && r.left >= side)) return;
+      if (el.id === 'turn-panel' ? !(r.top < vh - low && r.bottom > vh - low - d.offsetHeight) : r.bottom < vh - 260) return;
       low = Math.max(low, Math.round(vh - r.top + 8));
     });
     d.style.bottom = low + 'px';

@@ -1,20 +1,50 @@
-{# Волна дикой магии (turntables/resources_plus.py): подсказка Мастеру «Попросить к20 на волну?», итог к100 — показать всем или только себе. #}
+{# Дикая магия у Мастера (turntables/resources_plus.py), карточка в духе окна игрока: строка с завитком, герой плашкой, кости жетонами.
+   Волна чародея: «Попросить к20 на волну?», ждём к20 и к100 (с 14 уровня — два к100 и выбор строки), итог — показать всем или только себе.
+   Всплеск дикости варвара (w.kind == 'barb'): ждём к8 (с 14 уровня — две и выбор), у «Тёмных щупалец» — 1к12; итог сразу в общем логе. #}
 {% for w in wild_surges_open(c.id) %}
-<div class="card gs-card wild-card">
-  <div class="gs-head">{{ icon('u-swirl') }} <b>{{ w.name }}</b> —
-    {% if w.stage == 'ask' %}наложено заклинание 1+ круга. Попросить к20 на волну дикой магии?
-    {% elif w.stage == 'd20' %}ждём к20 на волну…
-    {% elif w.stage == 'd100' %}{{ 'после «Потока хаоса» волна срабатывает сама, ' if w.forced else 'выпала 1, ' }}ждём к100…
-    {% elif w.stage == 'dice' %}к100 = {{ w.d100 }}: <b>{{ w.row }}</b> Ждём {{ w.dice }}…
-    {% else %}к100 = {{ w.d100 }}: <b>{{ w.row }}</b>{% endif %}
-    {% if w.applied %}<span class="small wild-applied">{{ icon('u-magic') }} Применено: {{ w.applied }}.</span>{% endif %}
-    {% if w.stage in ('d100', 'dice', 'shown') %}<button type="button" class="linkbtn small" data-rtable="wild-magic" data-cid="{{ c.id }}">вся таблица</button>{% endif %}</div>
-  <form method="post" action="{{ w.url }}" class="row gs-actions">
+{% set barb = w.kind == 'barb' %}
+{% set die = 'к8' if barb else ('к20' if w.stage == 'd20' else 'к100') %}
+<section class="card wild-gm" aria-label="{{ 'Всплеск дикости' if barb else 'Волна дикой магии' }}: {{ w.name }}">
+  <div class="wg-top">
+    <span class="wg-eyebrow">{{ icon('u-swirl') }}<span>{{ 'Всплеск дикости' if barb else 'Волна дикой магии' }}</span></span>
+    {% if barb or w.stage in ('d100', 'pick', 'dice', 'shown') %}<button type="button" class="linkbtn small wg-table" data-rtable="{{ 'wild-barbarian' if barb else 'wild-magic' }}" data-cid="{{ c.id }}">{{ icon('u-book') }}Вся таблица</button>{% endif %}
+  </div>
+  <div class="wg-who">
+    <span class="wg-hero">{{ w.name }}</span>
+    {% if barb and w.stage == 'd8' %}<span class="wg-event">{{ 'нестабильная отдача' if w.why == 'backlash' else 'впадает в ярость' }}</span>
+    {% elif barb %}<span class="wg-dice"><small>к8</small>{% for r in (w.rolls if w.stage == 'pick' else [w.n]) %}<b>{{ r }}</b>{% endfor %}</span>
+    {% elif w.stage in ('ask', 'd20') %}<span class="wg-event">накладывает заклинание 1+ круга</span>
+    {% elif w.stage == 'pick' %}<span class="wg-dice"><small>к100</small>{% for r in w.rolls %}<b>{{ r }}</b>{% endfor %}</span>
+    {% elif w.stage == 'd100' %}{% if w.forced %}<span class="wg-event">«Поток хаоса»: волна срабатывает сама</span>{% else %}<span class="wg-dice"><small>к20</small><b>1</b></span><span class="wg-event">волна!</span>{% endif %}
+    {% else %}<span class="wg-dice"><small>к100</small><b>{{ w.d100 }}</b></span>{% endif %}
+  </div>
+  {% if barb and w.stage == 'dice' %}<p class="wg-row"><b>{{ w.title }}.</b> {{ w.row }}</p>
+  {% elif not barb and w.stage in ('dice', 'shown') %}<p class="wg-row">{{ w.row }}</p>{% endif %}
+  {% if w.applied %}<p class="wg-applied">{{ icon('u-magic') }} Применено: {{ w.applied }}.</p>{% endif %}
+  <p class="wg-wait{{ ' wg-ask' if w.stage in ('ask', 'shown') }}" aria-live="polite">{% if w.stage not in ('ask', 'shown') %}{{ icon('u-hourglass') }}{% endif %}
+    {%- if barb and w.stage == 'd8' %}{{ 'Ждём от игрока две к8: выберет одну из них.' if w.two else 'Ждём от игрока к8.' }}
+    {%- elif barb and w.stage == 'pick' %}Игрок выбирает эффект. Можно выбрать за него:
+    {%- elif barb %}Ждём от игрока 1к12 на временные хиты.
+    {%- elif w.stage == 'pick' %}Контролируемый хаос: игрок выбирает одну из двух строк. Можно выбрать за него:
+    {%- elif w.stage == 'ask' %}Попросить игрока бросить к20 на волну дикой магии?
+    {%- elif w.stage == 'd20' %}Ждём от игрока к20: на 1 случится волна.
+    {%- elif w.stage == 'd100' %}{{ 'Ждём от игрока два к100: выберет одну строку.' if w.two else 'Ждём от игрока к100.' }}
+    {%- elif w.stage == 'dice' %}Ждём от игрока {{ w.dice }}: хиты прибавятся сами.
+    {%- else %}Строку пока видите только вы.{% endif %}</p>
+  <form method="post" action="{{ w.url }}" class="wg-form{{ ' wg-pick' if w.stage == 'pick' }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    {% if w.stage == 'ask' %}<button class="btn btn-small" name="action" value="ask">Попросить к20</button><button class="btn btn-small btn-ghost" name="action" value="skip">Не нужно</button>
-    {% elif w.stage in ('d20', 'd100', 'dice') %}<label class="small-f">Вписать за игрока{{ ' (' ~ w.dice ~ ')' if w.stage == 'dice' }} <input name="value" type="number" min="{{ 2 if w.stage == 'dice' else 1 }}" max="{{ 100 if w.stage == 'd100' else 20 }}" inputmode="numeric"></label><button class="btn btn-small" name="action" value="roll">OK</button>
-    {% else %}<button class="btn btn-small" name="action" value="show">Показать всем</button><button class="btn btn-small btn-ghost" name="action" value="hide">Только мне</button>{% endif %}
+    {% if w.stage == 'pick' %}<input type="hidden" name="action" value="pick">
+      <div class="wg-opts">{% for o in w.choices %}<button class="wg-opt" name="value" value="{{ o.n }}" data-tip="{{ o.title or ('к100 = ' ~ o.n) }}|{{ o.text }}"><span class="wg-n">{{ o.n }}</span>{% if o.title %}<b>{{ o.title }}</b>{% endif %}<small>{{ o.text }}</small></button>{% endfor %}</div>
+    {% elif w.stage == 'ask' %}<button class="btn" name="action" value="ask">Попросить к20</button><button class="btn btn-ghost wg-skip" name="action" value="skip">Не нужно</button>
+    {% elif w.stage == 'shown' %}<button class="btn" name="action" value="show">{{ icon('u-eye') }} Показать всем</button><button class="btn btn-ghost" name="action" value="hide">{{ icon('u-lock') }} Только мне</button>
+    {% else %}{% set lo, hi = (1, 12) if barb and w.stage == 'dice' else (2, 20) if w.stage == 'dice' else (1, 8) if barb else (1, 100) if w.stage == 'd100' else (1, 20) %}
+      <span class="wg-for">Вписать за игрока</span>
+      <label class="wg-die"><span>{{ w.dice if w.stage == 'dice' else (('первая ' if barb and w.two else 'первый ' if w.stage == 'd100' and w.two else '') ~ die) }}</span><input name="value" type="number" min="{{ lo }}" max="{{ hi }}" inputmode="numeric" autocomplete="off" placeholder="—"></label>
+      {% if barb and w.stage == 'd8' and w.two %}<label class="wg-die"><span>вторая к8</span><input name="value2" type="number" min="1" max="8" inputmode="numeric" autocomplete="off" placeholder="—"></label>{% endif %}
+      {% if not barb and w.stage == 'd100' and w.two %}<label class="wg-die"><span>второй к100</span><input name="value2" type="number" min="1" max="100" inputmode="numeric" autocomplete="off" placeholder="—"></label>{% endif %}
+      <button class="btn" name="action" value="roll">Записать</button>
+      {% if barb and w.stage == 'd8' %}<button class="btn btn-ghost wg-skip" name="action" value="skip">Не нужно</button>{% endif %}{% endif %}
   </form>
-</div>
+</section>
 {% endfor %}
 {% for n in surge_next_of(c.id) %}<p class="small wild-next">{{ icon('u-swirl') }} {{ n }}: после «Потока хаоса» волна сработает в следующий раз.</p>{% endfor %}

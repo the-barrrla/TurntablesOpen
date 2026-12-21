@@ -31,7 +31,7 @@
 {% if it.conds or it.conc or it.conc_check or it.death or it.exhaustion or it.marks %}
 <div class="cb-status">
   {{ cond_chips(it.conds) }}
-  {% for m in it.marks or [] %}{% set full = m.label %}{% set short = full.split(':', 1)[0] if (':' in full and full|length > 32) else full %}<span class="mark-chip" tabindex="0" data-tip="{{ full }}">{{ short }}{% if short != full and ' · ' in full %} <small>· {{ full.rsplit(' · ', 1)[1] }}</small>{% endif %}{% if m.k == 'ready' and (is_admin or it.can_act) %} <button type="button" class="linkbtn small" data-ready-fire="{{ m.id }}" data-who="{{ it.akey }}" data-url="{{ url_for('ready_fire', cid=c.id) }}" title="Условие наступило: потратить реакцию">Сработало</button>{% endif %}{% if is_admin %} <button type="button" data-mark-remove="{{ m.id }}" data-who="{{ it.akey }}" data-url="{{ url_for('mark_remove', cid=c.id) }}" title="Снять метку" aria-label="Снять метку">×</button>{% endif %}</span>{% endfor %}
+  {% for m in it.marks or [] %}{% set full = m.label %}{% set base, tail = (full.rsplit(' (', 1)[0], '(' ~ full.rsplit(' (', 1)[1]) if (full.endswith(')') and ' (' in full) else (full, '') %}{% set short = (base.split(' — ', 1)[0] if ' — ' in base else base.split(':', 1)[0]) if (':' in base and base|length > 32) else base %}<span class="mark-chip" tabindex="0" data-tip="{{ full }}">{{ short }}{% if tail %} <small>{{ tail }}</small>{% endif %}{% if m.k == 'ready' and (is_admin or it.can_act) %} <button type="button" class="linkbtn small" data-ready-fire="{{ m.id }}" data-who="{{ it.akey }}" data-url="{{ url_for('ready_fire', cid=c.id) }}" title="Условие наступило: потратить реакцию">Сработало</button>{% endif %}{% if is_admin %} <button type="button" data-mark-remove="{{ m.id }}" data-who="{{ it.akey }}" data-url="{{ url_for('mark_remove', cid=c.id) }}" title="Снять метку" aria-label="Снять метку">×</button>{% endif %}</span>{% endfor %}
   {% if it.exhaustion %}<span class="cond-chip" title="Истощение">{{ icon('u-exhaustion') }} Истощение {{ it.exhaustion }}</span>{% endif %}
   {% if it.conc %}<span class="conc-chip" title="Концентрация">{{ icon('u-concentration') }} {{ it.conc.spell }}{% if it.conc.rounds %} <small>{{ it.conc.rounds }} р.</small>{% endif %}</span>{% endif %}
   {% if it.death %}<span class="death-chip">{{ icon('u-skull') }} спасброски: ✓{{ it.death.s }} ✗{{ it.death.f }}</span>{% endif %}
@@ -123,17 +123,30 @@
   
   {{ turn_panel() }}
   {% if is_admin %}
+  {% set mob = mob_setup(c.id, combat.entries) %}{% if mob and mob.groups %}
+  <details class="mob-attack" data-mob-url="{{ url_for('mob_attack', cid=c.id) }}">
+    <summary>Атака толпы <small class="muted">— только вам</small></summary>
+    <div class="mob-form">
+      <label>Толпа и атака <select data-mob-atk>{% for g in mob.groups %}<optgroup label="{{ g.name }} ×{{ g.ids|length }}">{% for at in g.attacks %}<option value="{{ at.sel }}" data-group="{{ g.key }}" data-max="{{ g.ids|length }}">{{ g.name }}: {{ at.label }}</option>{% endfor %}</optgroup>{% endfor %}</select></label>
+      <label>Сколько бьют <input type="number" data-mob-n min="1" max="{{ mob.groups[0].ids|length }}" value="{{ mob.groups[0].ids|length }}" inputmode="numeric"></label>
+      <label>Цель <select data-mob-target>{% for t in mob.targets %}<option value="{{ t.akey }}">{{ t.name }} (КД {{ t.ac }})</option>{% endfor %}</select></label>
+      <button type="button" class="btn" data-mob-go>Посчитать</button>
+    </div>
+    <p class="mob-out" role="status" aria-live="polite" hidden></p>
+    <p class="muted small">Руководство Мастера: нужный бросок = КД цели − бонус атаки; по таблице — сколько атакующих дают одно попадание. Кости не бросаются, критов нет.</p>
+  </details>{% endif %}
   <form method="post" action="{{ url_for('combat', cid=c.id) }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <button name="action" value="save" class="offscreen" tabindex="-1" aria-hidden="true">Сохранить</button>
     <div class="table-wrap">
     <table class="table combat-table tm-{{ ui.turnmark }}">
-      <tr class="cb-head"><th></th><th>Участник</th><th>Иниц.</th><th title="«−7» снимает, «+5» лечит, просто число ставит точное значение">Хиты</th><th>Макс.</th><th></th></tr>
+      <tr class="cb-head"><th></th><th>Участник</th><th class="cb-num">Иниц.</th><th class="cb-num" title="«−7» снимает, «+5» лечит, просто число ставит точное значение">Хиты</th><th class="cb-num">Макс.</th><th></th></tr>
       {% for it in combat.entries %}
-      <tr class="{{ 'current' if it.now and not it.fallen }} kind-{{ it.kind }}{{ ' fallen' if it.fallen and not it.final }}{{ ' dying' if it.final }}" {{ fx_row(it) }}{% if it.final %} data-fx-final="{{ it.final }}"{% endif %}>
+      <tr class="{{ 'current' if it.now and not it.fallen }} kind-{{ it.kind }}{{ ' fallen' if it.fallen and not it.final }}{{ ' dying' if it.final }}{{ ' knocked' if it.fallen and (it.defeated or {}).get('k') == 'ko' }}" {{ fx_row(it) }}{% if it.final %} data-fx-final="{{ it.final }}"{% endif %}>
         <td class="turn-mark">{% if it.now and not it.fallen %}{{ turn_art(ui.turnmark) }}{% endif %}</td>
         <td class="who" data-fx-anchor>{% if it.link %}<a href="{{ it.link }}">{{ it.name }}</a>{% else %}{{ it.name }}{% endif %}
           <span class="kind-tag">{{ 'спутник' if it.owner_name else 'логово' if it.lair else {'pc': 'персонаж', 'npc': 'НПС', 'enemy': 'враг'}[it.kind] }}</span>
+          {% if it.fallen and (it.defeated or {}).get('k') == 'ko' %}<span class="ko-mark" title="Оглушён: без сознания, стабилен">{{ icon('u-ko') }} оглушён</span>{% endif %}
           {% if it.mount_name %}<span class="turn-state">верхом: {{ it.mount_name }}</span>{% endif %}{% if it.rider_name %}<span class="turn-state">под всадником: {{ it.rider_name }}</span>{% endif %}
           {% if it.ac %}<span class="ac-tag" title="Класс доспеха">{{ icon('u-shield') }} {{ it.ac }}</span>{% endif %}
           {% if it.statblock %}<button type="button" class="linkbtn sb-open" data-statblock="{{ it.statblock }}?frag=1" title="Статблок">{{ icon('u-book') }}</button>{% endif %}
@@ -153,7 +166,7 @@
             {% for act in it.lair.actions %}<button type="button" class="btn btn-small{{ ' btn-ghost' if it.lair.last == loop.index0 }}" data-lair="{{ loop.index0 }}" data-cb="{{ it.id }}" {{ 'disabled title="Было в прошлом раунде, подряд нельзя"' if it.lair.last == loop.index0 and it.lair.actions|length > 1 }}>{{ act[:60] }}</button>{% else %}<span class="muted small">действий логова нет, опишите своими словами в «{{ icon('u-action') }} Действии»</span>{% endfor %}</div>{% endif %}
           {{ status_line(it, True) }}</td>
         <td class="cb-ini" data-label="Иниц."><input class="mini" name="ini_{{ it.id }}" value="{{ it.initiative if it.initiative is not none }}" inputmode="numeric" aria-label="Инициатива" placeholder="{{ it.ini_bonus or '' }}" title="{{ 'Бонус инициативы ' ~ it.ini_bonus if it.ini_bonus }}"></td>
-        <td class="hp-cell" data-label="Хиты"><input class="mini" name="hp_{{ it.id }}" value="{{ it.hp if it.hp is not none }}" placeholder="−7 / +5" aria-label="Хиты">{% if it.temp %}<span class="temp-hp" title="Временные хиты">+{{ it.temp }}</span>{% endif %}</td>
+        <td class="hp-cell" data-label="Хиты"><span class="cb-hpbox"><input class="mini" name="hp_{{ it.id }}" value="{{ it.hp if it.hp is not none }}" placeholder="−7 / +5" aria-label="Хиты">{% if it.temp %}<span class="temp-hp" title="Временные хиты">+{{ it.temp }}</span>{% endif %}</span></td>
         <td class="cb-max" data-label="Макс.">{% if it.kind == 'pc' %}<span class="muted" title="Максимум берётся из листа персонажа">{{ it.hp_max or '—' }}</span>{% else %}<input class="mini" name="hpmax_{{ it.id }}" value="{{ it.hp_max if it.hp_max is not none }}" inputmode="numeric" aria-label="Максимум хитов">{% endif %}</td>
         <td class="row-tools">
           {% if it.fallen %}<input class="mini rv-hp" name="rv_{{ it.id }}" value="1" inputmode="numeric" aria-label="Хитов после возвращения" title="Сколько хитов вернуть">
@@ -236,7 +249,7 @@
   <table class="table combat-table cb-pub tm-{{ ui.turnmark }}">
     <tr class="cb-head"><th></th><th>Участник</th><th>Иниц.</th><th>Хиты</th></tr>
     {% for it in combat.entries %}
-    <tr class="{{ 'current' if it.now and not it.fallen }} kind-{{ it.kind }}{{ ' fallen' if it.fallen and not it.final }}{{ ' dying' if it.final }}" {{ fx_row(it) }}{% if it.final %} data-fx-final="{{ it.final }}"{% endif %}>
+    <tr class="{{ 'current' if it.now and not it.fallen }} kind-{{ it.kind }}{{ ' fallen' if it.fallen and not it.final }}{{ ' dying' if it.final }}{{ ' knocked' if it.fallen and (it.defeated or {}).get('k') == 'ko' }}" {{ fx_row(it) }}{% if it.final %} data-fx-final="{{ it.final }}"{% endif %}>
       <td class="turn-mark">{% if it.now and not it.fallen %}{{ turn_art(ui.turnmark) }}{% endif %}</td>
       <td class="who" data-fx-anchor>{% if it.link %}<a href="{{ it.link }}">{{ it.name }}</a>{% else %}{{ it.name }}{% endif %}
         {% if it.kind != 'pc' %}<span class="kind-tag">{{ 'НПС' if it.kind == 'npc' else 'враг' }}</span>{% endif %}
@@ -287,14 +300,20 @@
       <span class="small"><button type="button" class="linkbtn" data-pick-all="pc" data-v="1">все</button> / <button type="button" class="linkbtn" data-pick-all="pc" data-v="0">никого</button></span></div>
     <div class="pick-list">
       {% for ch in chars %}
-      <label class="pick-row {{ 'status-' ~ ch.status }}">
-        <input type="checkbox" name="pc" value="{{ ch.id }}" {{ 'checked' if ch.status == 'alive' }}>
-        {{ avatar(ch, 'mini-avatar') }}
-        <span><b>{{ ch.name }}</b><br><span class="muted small">{{ ch.owner or '—' }}{% if ch.status != 'alive' %} · {{ ch.status_name }}{% endif %}{% if ch.calc.hp %} · хиты {{ ch.calc.hp }}{% endif %}</span></span>
-      </label>
-      {% set alert = 'alert' in (ch.calc.feat_ids or []) %}
-      <label class="check small surprise-pick" title="{{ 'Бдительный: не может быть застигнут врасплох' if alert else 'Пропускает первый ход, реакция недоступна до конца этого хода' }}">
-        <input type="checkbox" name="surprised" value="pc:{{ ch.id }}" data-pp="{{ ch.calc.passive or 10 }}" {{ 'disabled' if alert }}> застигнут{{ ' (нельзя: Бдительный)' if alert }}</label>
+      {# карточка героя: «застигнут» — пилюлей справа (на узком экране — под хитами); у «Бдительного» вместо неё зелёный щит #}
+      <div class="pick-card">
+        <label class="pick-row {{ 'status-' ~ ch.status }}">
+          <input type="checkbox" name="pc" value="{{ ch.id }}" {{ 'checked' if ch.status == 'alive' }}>
+          {{ avatar(ch, 'mini-avatar') }}
+          <span><b>{{ ch.name }}</b><br><span class="muted small">{{ ch.owner or '—' }}{% if ch.status != 'alive' %} · {{ ch.status_name }}{% endif %}{% if ch.calc.hp %} · хиты {{ ch.calc.hp }}{% endif %}</span></span>
+        </label>
+        {% if 'alert' in (ch.calc.feat_ids or []) %}
+        <span class="surprise-pick surprise-alert" title="Бдительный: не может быть застигнут врасплох">{{ icon('u-shield') }} Бдительный</span>
+        {% else %}
+        <label class="surprise-pick" title="Пропускает первый ход, реакция недоступна до конца этого хода">
+          <input type="checkbox" name="surprised" value="pc:{{ ch.id }}" data-pp="{{ ch.calc.passive or 10 }}">{{ icon('u-eye-off') }} застигнут</label>
+        {% endif %}
+      </div>
       {% else %}<p class="muted">В кампании нет персонажей.</p>{% endfor %}
     </div>
     <details class="npc-pick" {{ 'open' if not chars }}>

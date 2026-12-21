@@ -32,6 +32,13 @@
       </div>
     </div>
 
+    {# выбран набор из справочника: что в нём и «Сразу разложить» (turntables/packs.py, add_unpacked) #}
+    <div class="pk-addpack" hidden>
+      <div class="pk-ap-head">{{ icon('u-backpack') }}<b class="pk-ap-n"></b><span class="muted pk-ap-m"></span></div>
+      <ul class="pk-chips"></ul>
+      <label class="switch sw-line"><input type="checkbox" name="unpack" value="1" checked disabled><span class="slider"></span> Сразу разложить по сумке отдельными вещами</label>
+    </div>
+
     <fieldset class="id-card f-weapon">
       <legend>{{ icon('u-combat') }} Оружие</legend>
       <div class="id-row">
@@ -108,8 +115,9 @@
 <script>
 (function () {
   var EQ = {{ eq|tojson if eq else 'null' }}, dlg = document.getElementById('item-dialog'), f = dlg.querySelector('form');
-  var byName = {}, list = [], eqLoad = null;
+  var byName = {}, byId = {}, list = [], eqLoad = null;
   function build() {
+    EQ.gear.forEach(function (g) { byId[g.id] = g; });
     EQ.weapons.forEach(function (w) { byName[w.name] = {kind: 'weapon', d: w}; list.push({n: w.name, g: 'w', m: w.damage ? w.damage + ' ' + (w.dtype || '') : ''}); });
     EQ.armor.forEach(function (a) { byName[a.name] = {kind: a.category === 'shield' ? 'shield' : 'armor', d: a}; list.push({n: a.name, g: 'a', m: a.ac ? 'КД ' + a.ac : ''}); });
     EQ.gear.forEach(function (g) { byName[g.name] = {kind: g.kind, d: g}; list.push({n: g.name, g: 'g', m: ''}); });
@@ -144,8 +152,28 @@
     } else if (el.type === 'checkbox') el.checked = !!v;
     else el.value = v == null ? '' : v;
   }
+  // набор: состав «фишками», переключатель «Сразу разложить» и кнопка «Добавить 10 вещей» (static/packs.css)
+  var pkBox = dlg.querySelector('.pk-addpack'), pkSw = pkBox.querySelector('input[name=unpack]'), saveBtn = f.querySelector('button[value=save]');
+  function plural(n, one, few, many) { var a = n % 100, b = a % 10; return a > 10 && a < 20 ? many : b === 1 ? one : b >= 2 && b <= 4 ? few : many; }
+  function packSave() {
+    var n = +pkBox.dataset.n || 0;
+    saveBtn.textContent = pkBox.hidden ? 'Сохранить' : pkSw.checked ? 'Добавить ' + n + ' ' + plural(n, 'вещь', 'вещи', 'вещей') : 'Добавить набор';
+  }
+  function packUi(d) {
+    var cont = d && d.contents && d.contents.filter(function (c) { return byId[c[0]]; });
+    pkBox.hidden = !(cont && cont.length); pkSw.disabled = pkBox.hidden; dlg.classList.toggle('is-pack', !pkBox.hidden);
+    if (!pkBox.hidden) {
+      pkBox.dataset.n = cont.length; pkSw.checked = true;
+      pkBox.querySelector('.pk-ap-n').textContent = 'Это набор: ' + cont.length + ' ' + plural(cont.length, 'вещь', 'вещи', 'вещей');
+      var showW = !f.querySelector('.la-w').hidden;
+      pkBox.querySelector('.pk-ap-m').textContent = [showW && d.weight ? String(d.weight).replace('.', ',') + ' фнт.' : '', d.cost || ''].filter(Boolean).join(' · ');
+      pkBox.querySelector('.pk-chips').innerHTML = cont.map(function (c) { return '<li>' + esc(byId[c[0]].name) + (c[1] > 1 ? ' <b>×' + c[1] + '</b>' : '') + '</li>'; }).join('');
+    }
+    packSave();
+  }
+  pkSw.addEventListener('change', packSave);
   function fill(kind, d, extra) {
-    f.reset(); setVal('kind', kind);
+    f.reset(); setVal('kind', kind); packUi(null);
     Object.keys(d).forEach(function (k) { if (k !== 'action') setVal(k, d[k]); });
     if (extra) Object.keys(extra).forEach(function (k) { setVal(k, extra[k]); });
     showFields();
@@ -192,7 +220,7 @@
     if (d.attune) data.attunement = '1';
     if (d.charges) Object.assign(data, {charges: d.charges, charges_max: d.charges, recharge: d.recharge || '', recharge_when: 'dawn', charge_risk: !!d.charge_risk});
     if (d.desc && d.desc.length <= 1000) data.notes = d.desc;   // состав набора, описание; длинное (посох магов) — по ссылке на справочник
-    fill(x.kind, data); inp.value = name; close();
+    fill(x.kind, data); packUi(d); inp.value = name; close();
     dlg.querySelector('.id-srd-ok').hidden = false; f.elements.qty.focus(); f.elements.qty.select();
   }
   function move(d) {

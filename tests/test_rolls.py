@@ -33,6 +33,9 @@ ok(len(L1["rolls"]) == 1 and L1["rolls"][0]["hero"] == "Торин" and L1["roll
 ok(len(L2["rolls"]) == 1 and L2["rolls"][0]["hero"] == "Элара", "Элара — своё")
 ok(G["rolls"] == [], "Мастеру окно не приходит")
 ok("dc" not in L1["rolls"][0], "Сл игроку не передаётся")
+_r = L1["rolls"][0]
+ok(_r["parts"] and sum(v for _, v in _r["parts"]) == _r["bonus_n"] and all(isinstance(n, str) for n, _ in _r["parts"]),
+   f"в окне — из чего бонус (сумма частей = бонусу): {_r['parts']}")
 ok(q("SELECT delivered_at FROM roll_request_to WHERE character_id = ?", (torin,))[0]["delivered_at"], "открылось — отмечено «доставлено»")
 
 # ответ

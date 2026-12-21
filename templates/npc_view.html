@@ -52,6 +52,7 @@
 {% endif %}
 
 <div class="sheet-grid">
+  <div>
   <div class="card">
     <h2 class="card-title">Сведения</h2>
     <dl class="kv">
@@ -59,6 +60,27 @@
         <dt>{{ f.label }}</dt><dd>{{ val(f) }}</dd>
       {% endfor %}
     </dl>
+  </div>
+  {% if is_admin %}
+    {% set npp = npc_pp(nd) %}
+    <section class="card npc-perception" id="perception">
+      <h2 class="card-title">{{ icon('u-eye') }} Пассивное Восприятие{% if npp[0] is not none %} <b>{{ npp[0] }}</b>{% endif %}</h2>
+      <p class="muted small">Замечает ли НПС крадущихся героев. В «Броске» отметьте «Скрытность отряда против…» и этого НПС: кто из героев бросит Скрытность ниже этого числа — тот замечен.{% if npp[0] is none %} Пока не задано — считается 10.{% endif %} Видите только вы.</p>
+      {% set pp_own = nd.pp is number %}
+      <form method="post" action="{{ url_for('npc_perception', nid=npc.id) }}" class="npc-pp-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="seg radio-seg npc-pp-mode" role="radiogroup" aria-label="Откуда взять число">
+          <label><input type="radio" name="mode" value="stat" {{ 'checked' if not pp_own }}><span>Из бестиария</span></label>
+          <label><input type="radio" name="mode" value="own" {{ 'checked' if pp_own }}><span>Своё число</span></label>
+        </div>
+        <div class="npc-pp-row">
+          <label class="lp-search npc-pp-stat">{{ icon('u-search') }}<input type="search" name="statblock" maxlength="80" autocomplete="off" placeholder="Найти существо: ветеран, шпион…" aria-label="Статблок из бестиария" data-suggest-src="{{ url_for('bestiary_picker') }}" value="{{ bestiary_name(nd.statblock) if nd.statblock else '' }}"></label>
+          <input class="npc-pp-own" type="number" name="pp" min="1" max="40" inputmode="numeric" placeholder="{{ npp[0] if npp[0] is not none else 10 }}" aria-label="Пассивное Восприятие: своё число" value="{{ nd.pp if pp_own else '' }}">
+          <button class="btn">Сохранить</button>
+        </div>
+      </form>
+    </section>
+  {% endif %}
   </div>
   <div>
     {% for f in npc.fields if f.kind == 'text' and f.visible %}

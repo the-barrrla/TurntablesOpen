@@ -36,6 +36,9 @@ pl2.post(f"/campaign/{cid}/action", data={"csrf_token": pl2.t, "actor": f"pc:{el
 e1 = ex(pl, "check")
 ok(len(e1["dice"]) == 1 and e1["dice"][0]["die"] == "к8" and "от Элара" in e1["dice"][0]["name"], "у Торина метка «к8 Вдохновения от Элара»")
 ok("Вдохновения от Элара" in pl.get(f"/campaign/{cid}/party").get_data(as_text=True), "метка видна в трекере героя на «Отряде»")
+gp = gm.get(f"/campaign/{cid}/party").get_data(as_text=True)
+ok(f'data-who="pc:{torin}" data-url="/campaign/{cid}/mark/remove"' in gp and "data-mark-remove" not in pl.get(f"/campaign/{cid}/party").get_data(as_text=True),
+   "в трекере на «Отряде» метку снимает «×» только Мастер (её нет в окне «Изменить состояния»)")
 ok(use(pl, what="mark:" + e1["dice"][0]["id"], value="9").status_code == 400, "на к8 нельзя вписать 9")
 j = use(pl, what="mark:" + e1["dice"][0]["id"], value="6", label="Атлетика").get_json()
 ok(j["ok"] and "+6" in j["text"] and j["extras"]["dice"] == [] and not st(torin)["marks"], "кубик использован: +6 в лог, метка исчезла")

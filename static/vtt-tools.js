@@ -362,7 +362,7 @@ window.VTTTools = function (api) {
       (t.note ? '<p class="vtt-muted">' + ic('u-quill') + ' ' + esc(t.note) + '</p>' : '') +
       '<div class="row">' + (lk.action ? '<a class="btn btn-small" href="' + esc(lk.action) + '">' + ic('u-action') + ' Действие</a>' : '') +
       (lk.sheet ? '<a class="btn btn-small btn-ghost" href="' + esc(lk.sheet) + '">' + ic('u-scroll') + ' ' + (t.kind === 'pc' ? 'Лист' : 'Карточка') + '</a>' : '') +
-      (lk.statblock ? '<a class="btn btn-small btn-ghost" href="' + esc(lk.statblock) + '">' + ic('u-book') + ' Статблок</a>' : '') + '</div>' +
+      (lk.statblock ? '<a class="btn btn-small btn-ghost" href="' + esc(lk.statblock) + '">' + ic('u-book') + ' Статблок</a>' : '') + api.tokBtn(t) + '</div>' +
       '<div class="row"><button type="button" class="btn btn-small btn-ghost" data-vi="' + (t.hidden ? 'show' : 'hide') + '">' + ic(t.hidden ? 'u-eye' : 'u-eye-off') + (t.hidden ? ' Показать' : ' Спрятать') + '</button>' +
       '<button type="button" class="btn btn-small btn-ghost" data-vi="lock" aria-pressed="' + !!t.locked + '">' + ic('u-lock') + (t.locked ? ' Снять замок' : ' Замок') + '</button>' +
       '<button type="button" class="btn btn-small btn-ghost" data-vi="notv" aria-pressed="' + !!t.tv_hide + '">' + ic('u-tv') + (t.tv_hide ? ' Вернуть на ТВ' : ' Не на ТВ') + '</button></div>' +
@@ -637,6 +637,8 @@ window.VTTTools = function (api) {
     var k = b.dataset.vttMenu, f = S.field, dm = b.closest('details'); if (dm) dm.open = false;
     if (k === 'publish') publish(!f.published);
     else if (k === 'wizard') wizStart();
+    else if (k === 'gridcheck') { var g0 = f.grid; wizStart({px: g0.px, py: g0.py !== g0.px ? g0.py : null, ox: g0.ox, oy: g0.oy}); }
+    else if (k === 'gridok') api.post(U.edit, {action: 'grid_ok'}).then(function (j) { if (j && j.ok) toast('ok', 'Сетка подтверждена.'); });
     else if (k === 'pause') pauseBtn.click();
     else if (k === 'keys') document.getElementById('vtt-keys').showModal();
     else if (k === 'check') checkField();
@@ -672,18 +674,32 @@ window.VTTTools = function (api) {
       show_gm: fm.show_gm.checked ? '1' : '0', show_pl: fm.show_pl.checked ? '1' : '0', show_tv: fm.show_tv.checked ? '1' : '0'}).then(function (j) { if (j && j.ok) { d.close(); toast('ok', 'Сетка сохранена.'); } });
   });
 
-  /* ---------- мастер выравнивания сетки: угол → три клетки по диагонали → точнее ---------- */
+  /* ---------- мастер выравнивания сетки: угол → три клетки по диагонали → точнее;
+     «Найти на картинке» (turntables/vtt_autogrid.py) сразу ведёт к шагу «точнее» с найденной сеткой ---------- */
   var loupe = $('[data-vtt-loupe]'), wizText = $('[data-vtt-wiztext]');
   var WIZ = ['', '<b>Шаг 1 из 3: угол.</b> Поставьте перекрестие на угол любой нарисованной клетки: коснитесь карты и ведите, лупа покажет точно.',
     '<b>Шаг 2 из 3: размер.</b> Отметьте угол через три клетки по диагонали от первого (квадрат 3 × 3).',
     '<b>Шаг 3 из 3: точнее.</b> Сетка легла на карту. Проверьте дальний угол: если линии ушли, потяните ближайшее пересечение на место.'];
+  var WIZ_FOUND = '<b>Сетка найдена по картинке.</b> Проверьте дальний угол: если линии ушли, потяните ближайшее пересечение на место.';
   function cross(cls) { var el = document.createElement('div'); el.className = 'vtt-cross ' + cls; over.appendChild(el); return el; }
-  function wizStart() {
+  function wizStart(found) {
     if (wiz) return;
     api.select([]); closeSide(); setPending(null);
-    wiz = {step: 1, a: null, b: null, px: null, ea: cross('a'), eb: cross('b'), n: 0};
+    wiz = {step: 1, a: null, b: null, px: null, py: null, ea: cross('a'), eb: cross('b'), n: 0};
     wiz.ea.hidden = wiz.eb.hidden = true;
-    root.classList.add('vtt-wiz'); wizShow();
+    root.classList.add('vtt-wiz');
+    if (found) wizFound(found); else wizShow();
+  }
+  function wizFound(g) {           // сетка с картинки: сразу шаг 3 — Мастер проверяет дальний угол
+    wiz.a = {x: g.ox, y: g.oy}; wiz.b = null; wiz.px = g.px; wiz.py = g.py || null; wiz.found = true; wiz.step = 3;
+    wizShow();
+  }
+  function wizFind(btn) {
+    btn.disabled = true; btn.textContent = 'Ищу сетку…';
+    api.post(U.edit, {action: 'grid_find'}).then(function (j) {
+      btn.disabled = false; btn.textContent = 'Найти на картинке';
+      if (wiz && j && j.ok) wizFound(j.grid);
+    });
   }
   function wizEnd() {
     if (!wiz) return;
@@ -692,12 +708,14 @@ window.VTTTools = function (api) {
   }
   function wizGrid() {
     if (wiz.step < 3) { api.setLocalGrid({type: 'none', px: api.S.field.grid.px, ox: 0, oy: 0}); return; }
-    var px = wiz.px, mod = function (v) { return ((v % px) + px) % px; };
-    api.setLocalGrid({type: 'square', px: px, py: px, ox: mod(wiz.a.x), oy: mod(wiz.a.y), ft: S.field.grid.ft});
+    var px = wiz.px, py = wiz.py || px, mod = function (v, c) { return ((v % c) + c) % c; };
+    api.setLocalGrid({type: 'square', px: px, py: py, ox: mod(wiz.a.x, px), oy: mod(wiz.a.y, py), ft: S.field.grid.ft});
   }
   function wizShow() {
-    wizText.innerHTML = WIZ[wiz.step] + (wiz.step === 3 ? ' <b>Клетка: ' + wiz.px.toFixed(1) + ' px.</b>' : '');
+    var cell = wiz.step === 3 ? wiz.px.toFixed(1).replace('.', ',') + (wiz.py ? ' × ' + wiz.py.toFixed(1).replace('.', ',') : '') : '';
+    wizText.innerHTML = (wiz.step === 3 && wiz.found ? WIZ_FOUND : WIZ[wiz.step]) + (wiz.step === 3 ? ' <b>Клетка: ' + cell + ' px.</b>' : '');
     $('[data-vtt-wiz=back]').hidden = wiz.step === 1;
+    $('[data-vtt-wiz=find]').hidden = wiz.step !== 1;
     $('[data-vtt-wiz=next]').textContent = wiz.step === 3 ? 'Сохранить сетку' : 'Готово';
     $('[data-vtt-wiz=next]').disabled = (wiz.step === 1 && !wiz.a) || (wiz.step === 2 && !wiz.b);
     wiz.ea.hidden = !wiz.a; wiz.eb.hidden = !wiz.b || wiz.step === 3;
@@ -715,9 +733,12 @@ window.VTTTools = function (api) {
     if (wiz.step === 1) wiz.a = p;
     else if (wiz.step === 2) wiz.b = p;
     else {            // тянем ближайшее пересечение: размер клетки подстраивается так, чтобы оно легло под палец
-      var nx = Math.round((p.x - wiz.a.x) / wiz.px), ny = Math.round((p.y - wiz.a.y) / wiz.px);
+      var nx = Math.round((p.x - wiz.a.x) / wiz.px), ny = Math.round((p.y - wiz.a.y) / (wiz.py || wiz.px));
       if (wiz.drag == null) wiz.drag = Math.abs(nx) >= Math.abs(ny) ? {ax: 'x', n: nx} : {ax: 'y', n: ny};
-      if (Math.abs(wiz.drag.n) >= 2) { var v = (p[wiz.drag.ax] - wiz.a[wiz.drag.ax]) / wiz.drag.n; if (v >= 4 && v <= 2000) wiz.px = v; }
+      if (Math.abs(wiz.drag.n) >= 2) {
+        var v = (p[wiz.drag.ax] - wiz.a[wiz.drag.ax]) / wiz.drag.n;
+        if (v >= 4 && v <= 2000) { if (wiz.py && wiz.drag.ax === 'y') wiz.py = v; else wiz.px = v; }      // у растянутой картинки клетка по осям своя
+      }
     }
     wizShow();
   }
@@ -732,15 +753,22 @@ window.VTTTools = function (api) {
     var b = e.target.closest('[data-vtt-wiz]'); if (!b || !wiz) return;
     var k = b.dataset.vttWiz;
     if (k === 'cancel') { wizEnd(); return; }
-    if (k === 'back') { wiz.step--; if (wiz.step === 1) wiz.b = null; wizShow(); return; }
+    if (k === 'find') { wizFind(b); return; }
+    if (k === 'back') {
+      if (wiz.found) { wiz.step = 1; wiz.a = wiz.b = wiz.py = null; wiz.found = false; }        // найденная сетка: назад — к ручному выравниванию
+      else { wiz.step--; if (wiz.step === 1) wiz.b = null; }
+      wizShow(); return;
+    }
     if (wiz.step === 1 && wiz.a) wiz.step = 2;
     else if (wiz.step === 2 && wiz.b) {
       var px = (Math.abs(wiz.b.x - wiz.a.x) + Math.abs(wiz.b.y - wiz.a.y)) / 6;
       if (px < 4) { toast('error', 'Точки слишком близко. Отметьте угол через три клетки по диагонали.'); return; }
       wiz.px = px; wiz.step = 3;
     } else if (wiz.step === 3) {
-      var a = wiz.a, p = wiz.px; wizEnd();
-      api.post(U.edit, {action: 'grid', type: 'square', px: p.toFixed(3), ox: a.x.toFixed(2), oy: a.y.toFixed(2)}).then(function (j) { if (j && j.ok) toast('ok', 'Сетка выровнена: клетка ' + p.toFixed(1) + ' px.'); });
+      var a = wiz.a, p = wiz.px, py = wiz.py; wizEnd();
+      api.post(U.edit, {action: 'grid', type: 'square', px: p.toFixed(3), py: py ? py.toFixed(3) : null, ox: a.x.toFixed(2), oy: a.y.toFixed(2)}).then(function (j) {
+        if (j && j.ok) toast('ok', 'Сетка выровнена: клетка ' + p.toFixed(1).replace('.', ',') + ' px.');
+      });
       return;
     }
     wizShow();

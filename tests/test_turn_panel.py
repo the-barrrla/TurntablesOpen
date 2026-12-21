@@ -26,8 +26,10 @@ c0 = q("SELECT * FROM campaigns WHERE id=?", (cid,))[0]
 r = gm.post(f"/campaign/{cid}/edit", data={"csrf_token": gm.t, "name": c0["name"], "number": str(c0["number"]), "status": "current",
                                            "combat_rules_form": "1", "cb_group_turns": "1", "cb_potion_bonus": "1", "cb_xp": "hint", "cb_ask_reactions": "1"})
 ok(r.status_code == 302 and json.loads(q("SELECT combat_rules FROM campaigns WHERE id=?", (cid,))[0]["combat_rules"])
-   == {"group_turns": True, "xp": "hint", "xp_strict": False, "potion_bonus": True, "ask_reactions": True}, "настройки боя кампании сохраняются")
-ok("Общий ход героев" in gm.get(f"/campaign/{cid}/edit").get_data(as_text=True), "в настройках кампании — раздел «Бой»")
+   == {"group_turns": True, "xp": "hint", "xp_strict": False, "potion_bonus": True, "ask_reactions": True, "mob": False}, "настройки боя кампании сохраняются")
+ok("Хоумрул: соседи по инициативе ходят вместе" in gm.get(f"/campaign/{cid}/edit").get_data(as_text=True), "в настройках кампании — раздел «Бой» с хоумрулом «ходят вместе»")
+ok(TP.rules_from("{}")["group_turns"] is False and TP.rules_from(None)["group_turns"] is False,
+   "по умолчанию «ходят вместе» выключено: по правилам каждый ходит по очереди")
 
 x("INSERT INTO items (owner_kind, owner_id, name, kind, qty, weight, data, sort, created_at) VALUES ('pc', ?, 'Зелье лечения', 'consumable', 2, 0.5, ?, 0, ?)",
   (torin, json.dumps({"effect": "лечение 2к4+2"}, ensure_ascii=False), A.now()))
@@ -120,4 +122,75 @@ P = pl2.get(f"/campaign/{cid}/turn/panel?actor=pc:{elara}").get_json()
 mm = next(x_ for x_ in P["groups"]["action"] if x_["name"] == "Волшебная стрела")
 fb = next(x_ for x_ in P["groups"]["action"] if x_["name"] == "Огненный снаряд")
 ok(not mm["ok"] and "только заговор" in mm["why"] and fb["ok"], "после бонусного заклинания: «Волшебная стрела» серая, заговор — можно")
+
+# хоумрул «ходят вместе»: соседи одной стороны — герои со спутниками, враги с врагами; логово и НПС без хозяина — по одному
+from turntables import rules_screen as RS  # noqa: E402
+cbid = q("SELECT id FROM combats")[0]["id"]
+
+
+def add_row(kind, name, ini, extra=None, defeated=""):
+    return x("INSERT INTO combatants (combat_id, kind, name, initiative, hp, hp_max, position, extra, defeated) VALUES (?, ?, ?, ?, 7, 7, ?, ?, ?)",
+             (cbid, kind, name, ini, 100 - ini, json.dumps(extra or {}, ensure_ascii=False), defeated))
+
+
+cb_g = q("SELECT id FROM combatants WHERE combat_id=? AND kind='enemy'", (cbid,))[0]["id"]
+x("UPDATE combatants SET initiative=20 WHERE id=?", (cb_t,))
+x("UPDATE combatants SET initiative=18 WHERE id=?", (cb_e,))
+x("UPDATE combatants SET initiative=15 WHERE id=?", (cb_g,))
+wolf = add_row("enemy", "Волк Торина", 19, {"owner": f"pc:{torin}", "owner_name": "Торин", "comp": "wolf"})
+lair = add_row("enemy", "Логово", 17, {"lair": [], "last": None})
+orc = add_row("enemy", "Орк", 14)
+dead = add_row("enemy", "Гоблин 3", 13, defeated=json.dumps({"by": "Торин"}))
+gob2 = add_row("enemy", "Гоблин 2", 12)
+guide = add_row("npc", "Проводник", 11)
+kobold = add_row("enemy", "Кобольд", 10)
+LBL = {cb_t: "Торин", wolf: "Волк", cb_e: "Элара", lair: "Логово", cb_g: "Гоблин", orc: "Орк", dead: "Гоблин 3", gob2: "Гоблин 2",
+       guide: "Проводник", kobold: "Кобольд"}
+
+
+def order_ids():
+    with A.app.test_request_context():
+        return [r_["id"] for r_ in A.combat_order(cbid)]
+
+
+def grp(at):
+    with A.app.test_request_context():
+        order = A.combat_order(cbid)
+        return [LBL[r_["id"]] for r_ in A.turn_group_at(cid, order, [r_["id"] for r_ in order].index(at))]
+
+
+def cur_label():
+    return LBL[order_ids()[q("SELECT turn FROM combats")[0]["turn"]]]
+
+
+ok(grp(cb_t) == ["Торин"] and grp(cb_g) == ["Гоблин"], "хоумрул выключен — и герои, и враги ходят по одному")
+x("UPDATE campaigns SET combat_rules=? WHERE id=?", (json.dumps({"group_turns": True}), cid))
+ok(grp(cb_t) == ["Торин", "Волк", "Элара"], "хоумрул: герои подряд ходят вместе, спутник героя — с ними")
+ok(grp(lair) == ["Логово"], "логово всегда ходит отдельно и разделяет соседей")
+ok(grp(cb_g) == ["Гоблин", "Орк", "Гоблин 2"], "враги подряд — общий ход, любые; поверженный между ними очередь не прерывает")
+ok(grp(guide) == ["Проводник"] and grp(kobold) == ["Кобольд"], "НПС без хозяина ходит по одному и отделяет врагов за ним")
+
+x("UPDATE combats SET turn=?, round=3, extra='{}' WHERE id=?", (order_ids().index(cb_g), cbid))
+html = gm.get(f"/campaign/{cid}/combat").get_data(as_text=True)
+ok(html.count('#u-hourglass"></use></svg> ходит') == 3 and "…и ещё 2" in html, "у Мастера в общем ходе врагов — три «ходит» и «…и ещё 2»")
+T = pl.get("/live").get_json()["turns"][0]
+ok(not T["mine"] and T["name"] == "Гоблин", "у игрока в ход врагов — не его ход")
+gm.post(f"/campaign/{cid}/combat", data={"csrf_token": gm.t, "action": "next"})
+ok(cur_label() == "Проводник", "«Следующий ход» после общего хода врагов — сразу к тому, кто за ними (НПС)")
+
+x("UPDATE combats SET turn=0, extra='{}' WHERE id=?", (cbid,))
+T = pl.get("/live").get_json()["turns"][0]
+ok(T["mine"] and T["with"] == ["Волк Торина", "Элара"], "Торин: «Ходите вместе с Волк Торина, Элара»")
+pl.post(f"/campaign/{cid}/turn/end", data={"csrf_token": pl.t, "cb": cb_t}, headers={"X-Requested-With": "fetch"})
+done = json.loads(q("SELECT extra FROM combats WHERE id=?", (cbid,))[0]["extra"]).get("done")
+ok(cur_label() == "Торин" and set(done) == {cb_t, wolf}, "Торин закончил — с ним закончил и его волк, ждём Элару")
+pl2.post(f"/campaign/{cid}/turn/end", data={"csrf_token": pl2.t, "cb": cb_e}, headers={"X-Requested-With": "fetch"})
+ok(cur_label() == "Логово", "Элара закончила — ход логова")
+x("UPDATE combats SET turn=0, extra='{}' WHERE id=?", (cbid,))
+ok(pl.post(f"/campaign/{cid}/turn/end", data={"csrf_token": pl.t, "cb": wolf}, headers={"X-Requested-With": "fetch"}).status_code in (200, 302),
+   "игрок может закончить ход спутника своего героя")
+ok(pl2.post(f"/campaign/{cid}/turn/end", data={"csrf_token": pl2.t, "cb": wolf}).status_code == 403, "чужого спутника — нельзя")
+notes = RS.campaign_notes({"combat": {"group_turns": True}}, "combat")
+ok(notes and "ходят вместе" in notes[0][0] and notes[0][1], "ширма правил: «ходят вместе» с пометкой «хоумрул»")
+ok(RS.campaign_notes({"combat": {"group_turns": False}}, "combat") == [], "хоумрул выключен — на ширме заметки нет")
 print("ALL OK")

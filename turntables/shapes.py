@@ -7,12 +7,16 @@
 «Превращение» — то же на любую цель, держится концентрацией заклинателя: концентрация сорвалась — форма снимается.
 
 Форма живёт в состоянии трекера (st["form"]); урон и лечение формы — в turntables/tracker.py.
+Облик принят — сцена «Дикий облик» / «Превращение» (static/fx-moments.js, shape-enter): фигура в плаще сворачивается в вихрь
+листьев, из вспышки встаёт след лапы. Форма спала (хиты формы на нуле, время, концентрация, «Выйти из облика») — сцена
+«Облик спал» (shape-revert): её заводит revert_check при сохранении состояния (app.save_char_state и др.). Обе — у всех
+и на телевизоре; знак зверя один на всех.
 Подключение: install(app_module) из turntables/combat_plus.py.
 """
 import json
 import time
 
-from flask import abort, flash, redirect, render_template, request, url_for
+from flask import abort, flash, g, has_request_context, redirect, render_template, request, url_for
 
 from turntables import bestiary
 
@@ -112,6 +116,53 @@ def install(a):
 
     a.shape_prune = prune
 
+    def announce(key, scene, form):
+        """Сцена облика у всех (shape-enter, shape-revert). Участник, спрятанный от игроков на поле, сцены не заводит;
+        имя — как его видят игроки; одно действие — одна сцена."""
+        db = get_db()
+        kind, _, ref = key.partition(":")
+        if not ref.isdigit():
+            return
+        if kind == "pc":
+            row = db.execute("SELECT name, campaign_id FROM characters WHERE id = ?", (int(ref),)).fetchone()
+            name = row["name"] if row else ""
+        elif kind == "npc":
+            row = db.execute("SELECT * FROM npcs WHERE id = ?", (int(ref),)).fetchone()
+            name = a.npc_display(row) if row else ""
+        else:
+            row = db.execute("SELECT m.id, m.name, c.campaign_id FROM combatants m JOIN combats c ON c.id = m.combat_id WHERE m.id = ?",
+                             (int(ref),)).fetchone()
+            name = row["name"] if row else ""
+        if row is None or not row["campaign_id"]:
+            return
+        cid = row["campaign_id"]
+        hid = a.hidden_combatants(cid)
+        if hid:
+            if kind == "en":
+                cmb = int(ref)
+            else:
+                r2 = db.execute("SELECT m.id FROM combatants m JOIN combats c ON c.id = m.combat_id"
+                                " WHERE c.campaign_id = ? AND m.kind = ? AND m.ref_id = ?", (cid, kind, int(ref))).fetchone()
+                cmb = r2["id"] if r2 else None
+            if cmb in hid:
+                return
+        if has_request_context():      # то же состояние сохранили дважды за одно действие — сцена одна
+            done = g.setdefault("shape_fx", set())
+            if (scene, key) in done:
+                return
+            done.add((scene, key))
+        a.fx_event(cid, scene, who=name, form=form.get("name") or "", mode=form.get("kind") or "wild")
+
+    def revert_check(key, old, st):
+        """Сохраняется состояние участника: форма только что спала (была — и нет, form_end свежий) — сцена «Облик спал» у всех."""
+        old = old if isinstance(old, dict) else {}
+        of = old.get("form")
+        if st.get("form") or not of or not st.get("form_end") or time.time() - st["form_end"] > 10:
+            return                     # облика не было, он ещё есть или спал давно (откат журнала к старому состоянию)
+        announce(key, "shape-revert", of)
+
+    a.shape_revert_check = revert_check
+
     def expire(cid, wt):
         """Часы мира сдвинулись (календарь, отдых, путешествие): «Дикий облик», у которого вышло время, спадает (1.2)."""
         if wt is None:
@@ -149,6 +200,7 @@ def install(a):
                 text = prune(st)
                 if text:
                     db.execute("UPDATE combatants SET state = ? WHERE id = ?", (json.dumps(st, ensure_ascii=False), r["id"]))
+                    revert_check(f"en:{r['id']}", json.loads(r["state"] or "{}"), st)
                     notes.append(f"{r['name']}: {text}")
         for r in db.execute("SELECT s.npc_id, s.data, n.name FROM npc_state s JOIN npcs n ON n.id = s.npc_id WHERE n.campaign_id = ?", (cid,)).fetchall():
             st = json.loads(r["data"] or "{}")
@@ -156,6 +208,7 @@ def install(a):
                 text = prune(st)
                 if text:
                     db.execute("UPDATE npc_state SET data = ? WHERE npc_id = ?", (json.dumps(st, ensure_ascii=False), r["npc_id"]))
+                    revert_check(f"npc:{r['npc_id']}", json.loads(r["data"] or "{}"), st)
                     notes.append(f"{r['name']}: {text}")
         for r in db.execute("SELECT s.character_id, s.data, ch.name FROM character_state s JOIN characters ch ON ch.id = s.character_id"
                             " WHERE ch.campaign_id = ?", (cid,)).fetchall():
@@ -164,6 +217,7 @@ def install(a):
                 text = prune(st)
                 if text:
                     db.execute("UPDATE character_state SET data = ? WHERE character_id = ?", (json.dumps(st, ensure_ascii=False), r["character_id"]))
+                    revert_check(f"pc:{r['character_id']}", json.loads(r["data"] or "{}"), st)
                     notes.append(f"{r['name']}: {text}")
         return notes
 
@@ -239,6 +293,7 @@ def install(a):
                     get_db().execute("UPDATE combatants SET econ = ? WHERE id = ?", (json.dumps(econ), row["id"]))
                 a.log_event(cid, f"{ch['name']}: Дикий облик «{mon['name']}» ({spent}; хиты формы {st['form']['hp']}, КД {st['form']['ac']})",
                             kind="action", undo=snap.dump())
+                announce(f"pc:{chid}", "shape-enter", st["form"])
             else:
                 target = request.form.get("target") or f"pc:{chid}"
                 subj = a.subject_by_key(target, cid, snap)
@@ -254,6 +309,7 @@ def install(a):
                 a.save_char_state(chid, cst)
                 a.log_event(cid, [f"{ch['name']}: Превращение, {subj[4]} становится: {mon['name']} (хиты формы {st['form']['hp']})"] + notes,
                             kind="action", undo=snap.dump())
+                announce(target, "shape-enter", st["form"])
             get_db().commit()
             return redirect(url_for("party", cid=cid) + "#combat" if a.combat_state(cid) else url_for("character_view", cid=chid))
         parts = a.action_participants(a.get_campaign(cid)) if mode == "poly" else []

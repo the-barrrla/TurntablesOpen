@@ -44,7 +44,8 @@ for cls in S.RULES:
     char=q('SELECT id FROM characters WHERE name=?',('Start '+cls,))[0]['id']
     before=q("SELECT * FROM items WHERE owner_kind='pc' AND owner_id=?",(char,))
     assert before and all(json.loads(i['data'])['srd'] in S.CATALOG for i in before)
-    assert {json.loads(i['data'])['srd']:i['qty'] for i in before} == dict(S.resolve(cls,data['starting_equipment'],D.compute(data)))
+    assert {json.loads(i['data'])['srd']:i['qty'] for i in before} == dict(S.unpacked(S.resolve(cls,data['starting_equipment'],D.compute(data))))
+    assert not any(json.loads(i['data'])['srd'].startswith('pack-') for i in before), cls   # набор приходит разложенным
     data['class']='wizard'
     response=gm.post(f'/character/{char}/edit',data={'csrf_token':gm.t,'name':'Start '+cls,'campaign_id':cid,'data':json.dumps(data)})
     assert response.status_code == 302
@@ -52,5 +53,5 @@ for cls in S.RULES:
 for ident in S.CATALOG:
     assert gm.get('/equipment/'+ident).status_code == 200, ident
 ok(True, 'все ссылки карточек справочника открываются')
-ok(True,'сохранение выдаёт карточки справочника; редактирование и смена класса не выдают вещи повторно')
+ok(True,'сохранение выдаёт карточки справочника, наборы — уже разложенными; редактирование и смена класса не выдают вещи повторно')
 print('ALL OK')

@@ -1,6 +1,7 @@
 /* Таблицы случайностей (turntables/random_tables.py). Сайт не бросает: Мастер вписывает выпавшее — строка подсвечивается.
    - Блок броска (.rt-widget на странице таблицы и в окне «Бросок по таблице»): поле «Выпало», результат, действие строки
-     (в добычу, состояние, эффект герою, начать бой, форма действия) и «Показать всем» / «Только мне».
+     (в добычу, вещь, состояние, эффект, хиты до 0, спасбросок, проверка, атака, пассивное Восприятие, начать бой, форма действия)
+     и «Показать всем» / «Только мне».
    - Окно из других мест: кнопка data-rtable="ключ" (или «ключ1,ключ2» — выбор из них; пусто — все таблицы), data-cid.
    - Редактор своей таблицы (form.rte) и поиск на списке таблиц. */
 (function () {
@@ -64,44 +65,108 @@
     return inp;
   }
 
-  function heroesHtml(ctx) {
-    if (!ctx.heroes.length) return '<p class="muted small">В кампании нет героев.</p>';
-    return '<div class="rt-heroes" role="group" aria-label="Кому">' + ctx.heroes.map(function (h) {
-      return '<label class="check"><input type="checkbox" name="hero" value="' + h.id + '"> ' + esc(h.name) + '</label>';
+  /* Кому: герои отряда, а если есть — спутники, НПС в сцене, враги и НПС в бою (по группам).
+     o.heroes — только герои (проверки, пассивное Восприятие), o.one — одна цель (атака), o.all — все отмечены. */
+  function heroesHtml(ctx, o) {
+    o = o || {};
+    var list = ctx.targets || ctx.heroes.map(function (h) { return {key: 'pc:' + h.id, name: h.name, group: 'Отряд'}; });
+    if (o.heroes) list = list.filter(function (p) { return p.key.indexOf('pc:') === 0; });
+    if (!list.length) return '<p class="muted small">В кампании нет героев.</p>';
+    var groups = [];
+    list.forEach(function (p) {
+      var g = groups.filter(function (x) { return x.name === p.group; })[0];
+      if (!g) groups.push(g = {name: p.group, items: []});
+      g.items.push(p);
+    });
+    /* Цели — чипами; при нескольких группах подпись группы стоит слева от её чипов (на телефоне — над ними). */
+    return '<div class="rt-who">' + groups.map(function (g) {
+      var chips = '<div class="rt-heroes" role="group" aria-label="Кому: ' + esc(g.name) + '">' + g.items.map(function (p) {
+        return '<label class="check"><input type="' + (o.one ? 'radio' : 'checkbox') + '" name="who" value="' + esc(p.key) + '"' +
+          (o.all ? ' checked' : '') + '> ' + esc(p.name) + '</label>';
+      }).join('') + '</div>';
+      return groups.length > 1 ? '<div class="rt-tg"><span class="rt-grp">' + esc(g.name) + '</span>' + chips + '</div>' : chips;
     }).join('') + '</div>';
+  }
+  /* Поля «Выпало на 2к6 дробящий» для частей урона строки (r.act_dmg — подписи с сервера). */
+  function dmgInputs(r) {
+    return r.act.dmg.map(function (p, i) {
+      var fixed = isInt(p.dice);
+      return '<label class="small-f">' + (fixed ? 'Урон' : 'Выпало на') + ' ' + esc(r.act_dmg[i] || p.dice) +
+        '<input type="number" name="dmg_' + i + '" min="0" inputmode="numeric" value="' + (fixed ? esc(p.dice) : '') + '"' + (fixed ? ' readonly' : '') + '></label>';
+    }).join('');
   }
   function coinWord(k) { return {cp: 'мм', sp: 'см', ep: 'эм', gp: 'зм', pp: 'пм'}[k] || k; }
   function result(t, ctx, n, r) {
     var h = '<div class="rt-res-head"><span class="rt-res-n">' + n + '</span><div class="rt-res-text">' +
-      (r ? '<small class="muted">' + esc(r.label) + '</small><b>' + esc(r.text) + '</b>' : '<b>Ни одна строка не подходит.</b>') + '</div></div>';
+      (r ? (String(+r.label) === String(n) ? '' : '<small class="muted">' + esc(r.label) + '</small>') +   // «8» над «8» не повторяем, «56–65» — да
+        '<b>' + esc(r.text) + '</b>' : '<b>Ни одна строка не подходит.</b>') + '</div></div>';
     var a = r && r.act;
     if (a && a.t === 'loot') {
-      h += '<div class="rt-act"><b class="small">В общую добычу</b>' + (a.items.length ? '<p class="small">' + a.items.map(esc).join(', ') + '</p>' : '') +
+      h += '<div class="rt-act"><b class="rt-act-t">В общую добычу</b>' + (a.items.length ? '<p class="small">' + a.items.map(esc).join(', ') + '</p>' : '') +
         '<div class="row">' + a.coins.map(function (c, i) {
           var fixed = isInt(c.dice);
           return '<label class="small-f">' + (fixed ? '' : 'Выпало на ' + esc(c.dice)) + (c.mul !== 1 ? (fixed ? esc(c.dice) : '') + ' × ' + c.mul : '') + ' ' + coinWord(c.k) +
             '<input type="number" name="coin_' + i + '" min="0" inputmode="numeric" value="' + (fixed ? esc(c.dice) : '') + '"' + (fixed ? ' readonly' : '') + '></label>';
-        }).join('') + '<button type="button" class="btn btn-small" data-rt="loot">' + 'В добычу</button></div></div>';
+        }).join('') + '<button type="button" class="btn" data-rt="loot">' + 'В добычу</button></div></div>';
     } else if (a && (a.t === 'cond' || a.t === 'mark')) {
       var cname = a.t === 'cond' ? (ctx.conds.filter(function (c) { return c.id === a.cond; })[0] || {}).name : '';
-      h += '<div class="rt-act"><b class="small">' + (a.t === 'cond' ? 'Состояние «' + esc(cname) + '»' + (a.mark ? ' и эффект' : '') : 'Эффект герою: ' + esc(a.text || r.text)) + '</b>' +
+      var alt = a.t === 'cond' && a.alt && a.alt.length ? [a.cond].concat(a.alt) : null;      // «ослеплён или оглох» — выбор Мастера
+      h += '<div class="rt-act"><b class="rt-act-t">' + (alt ? 'Состояние на выбор' + (a.mark ? ' и эффект' : '') :
+          a.t === 'cond' ? 'Состояние «' + esc(cname) + '»' + (a.mark ? ' и эффект' : '') : 'Эффект герою: ' + esc(a.text || r.text)) + '</b>' +
         heroesHtml(ctx) + '<div class="row">' +
-        (a.t === 'cond' ? '<label class="small-f">Раунды <input type="number" name="rounds" min="1" inputmode="numeric" value="' + (a.rounds || '') + '" placeholder="без срока"></label>' : '') +
-        '<button type="button" class="btn btn-small" data-rt="' + a.t + '">' + (a.t === 'cond' ? 'Поставить' : 'Добавить') + '</button></div></div>';
+        (alt ? '<label class="small-f">Что вышло <select name="cond">' + alt.map(function (id) {
+          return '<option value="' + esc(id) + '">' + esc((ctx.conds.filter(function (c) { return c.id === id; })[0] || {}).name || id) + '</option>';
+        }).join('') + '</select></label>' : '') +
+        (t.dur ? '<label class="small-f">Срок: выпало на ' + esc(t.dur.dice) + ' (' + esc(t.dur.unit) + ')' +
+          '<input type="number" name="dur" min="1" max="100" inputmode="numeric" required></label>' : '') +       // безумие: снимут часы мира
+        (a.t === 'cond' ? '<label class="small-f">Раунды <input type="number" name="rounds" min="1" inputmode="numeric" value="' + (a.rounds || '') + '" placeholder="' +
+          (t.dur ? 'по сроку' : 'без срока') + '"></label>' : '') +
+        '<button type="button" class="btn" data-rt="' + a.t + '">' + (a.t === 'cond' ? 'Поставить' : 'Добавить') + '</button></div></div>';
+    } else if (a && (a.t === 'hp0' || a.t === 'hp0-stable')) {
+      var stable = a.t === 'hp0-stable';
+      h += '<div class="rt-act"><b class="rt-act-t">' + (stable ? 'Хиты до 0: без сознания, но стабилизирован' : 'Хиты до 0: без сознания, спасброски от смерти') + '</b>' +
+        heroesHtml(ctx) + '<div class="row"><button type="button" class="btn" data-rt="hp0">' +
+        (stable ? 'Уронить и стабилизировать' : 'Уронить до 0') + '</button></div></div>';
+    } else if (a && a.t === 'save') {
+      h += '<div class="rt-act"><b class="rt-act-t">' + esc(r.act_text) + '</b>' + heroesHtml(ctx) + '<div class="row">' + dmgInputs(r) +
+        '<button type="button" class="btn" data-rt="save">Попросить спасбросок</button></div>' +
+        '<p class="muted small">Героям откроется окно броска, врагам к20 впишете сами; урон и состояния — по «Применить» на «Отряде».</p></div>';
+    } else if (a && a.t === 'check') {
+      h += '<div class="rt-act"><b class="rt-act-t">' + esc(r.act_text) + '</b>' + heroesHtml(ctx, {heroes: true}) +
+        '<div class="row"><button type="button" class="btn" data-rt="check">Попросить бросок</button></div>' +
+        '<p class="muted small">Из вариантов сайт возьмёт тот, где у героя бонус больше; Сл игрокам не видна.' +
+        ' Что будет при провале, решаете вы по тексту строки.</p></div>';
+    } else if (a && a.t === 'attack') {
+      h += '<div class="rt-act"><b class="rt-act-t">' + esc(r.act_text) + '</b>' + heroesHtml(ctx, {one: true}) + '<div class="row">' +
+        '<label class="small-f">Выпало на к20<input type="number" name="d20" min="1" max="20" inputmode="numeric"></label>' + dmgInputs(r) +
+        '<button type="button" class="btn" data-rt="attack">Атаковать</button></div>' +
+        '<p class="muted small">Сайт сложит к20 с бонусом и сравнит с КД цели. На 20 — критическое попадание: кубики урона бросьте дважды.</p></div>';
+    } else if (a && a.t === 'passive') {
+      h += '<div class="rt-act"><b class="rt-act-t">Против пассивного Восприятия героев</b>' + heroesHtml(ctx, {heroes: true, all: true}) + '<div class="row">' +
+        '<label class="small-f">Итог его проверки<input type="number" name="total" inputmode="numeric"></label>' +
+        '<button type="button" class="btn" data-rt="passive">Кто заметил</button></div>' +
+        '<p class="muted small">Заметит тот, у кого пассивное Восприятие выше итога. Видите только вы.</p></div>';
+    } else if (a && a.t === 'item') {
+      h += '<div class="rt-act"><b class="rt-act-t">Вещь «' + esc(a.name) + '»</b><p class="muted small">Описание вещи — текст строки.</p>' +
+        heroesHtml(ctx, {heroes: true, one: true}) + '<div class="row">' +
+        '<button type="button" class="btn" data-rt="item-hero">Выдать герою</button>' +
+        '<button type="button" class="btn btn-ghost" data-rt="item-loot">В добычу</button></div></div>';
     } else if (a && a.t === 'combat') {
-      h += '<div class="rt-act"><b class="small">' + (ctx.combat ? 'Добавить в идущий бой' : 'Начать бой') + '</b><div class="row">' +
+      h += '<div class="rt-act"><b class="rt-act-t">' + (ctx.combat ? 'Добавить в идущий бой' : 'Начать бой') + '</b><div class="row">' +
         a.enemies.map(function (en, i) {
           var fixed = isInt(en.count);
           return '<label class="small-f">' + esc(en.name) + (fixed ? '' : ' <span class="muted">(' + esc(en.count) + ')</span>') +
             '<input type="number" name="en_' + i + '" min="1" max="20" inputmode="numeric" value="' + (fixed ? esc(en.count) : '') + '" placeholder="сколько"></label>';
-        }).join('') + '<button type="button" class="btn btn-small" data-rt="combat">' + (ctx.combat ? '+ Враги' : 'Начать бой') + '</button></div></div>';
+        }).join('') + '<button type="button" class="btn" data-rt="combat">' + (ctx.combat ? '+ Враги' : 'Начать бой') + '</button></div></div>';
     } else if (a && a.t === 'action') {
-      h += '<div class="rt-act"><b class="small">Форма действия</b><div class="row"><label class="small-f">Кто <select name="actor">' +
+      h += '<div class="rt-act"><b class="rt-act-t">Форма действия</b><div class="row"><label class="small-f">Кто <select name="actor">' +
         ctx.parts.map(function (p) { return '<option value="' + esc(p.key) + '">' + esc(p.name) + (p.group ? ' (' + esc(p.group) + ')' : '') + '</option>'; }).join('') +
-        '</select></label><button type="button" class="btn btn-small" data-rt="action"' + (ctx.parts.length ? '' : ' disabled') + '>Открыть форму</button></div></div>';
+        '</select></label><button type="button" class="btn" data-rt="action"' + (ctx.parts.length ? '' : ' disabled') + '>Открыть форму</button></div></div>';
     }
-    h += '<div class="rt-res-btns"><button type="button" class="btn" data-rt="all">Показать всем</button>' +
-      '<button type="button" class="btn btn-ghost" data-rt="me">Только мне</button><span class="rt-status small" role="status"></span></div>';
+    // у строки с действием главная кнопка — действие, «Показать всем» / «Только мне» — тише, отдельной строкой внизу
+    var sh = a ? 'btn btn-ghost btn-small' : 'btn';
+    h += '<div class="rt-res-btns' + (a ? ' rt-res-foot' : '') + '"><button type="button" class="' + sh + '" data-rt="all">Показать всем</button>' +
+      '<button type="button" class="btn btn-ghost' + (a ? ' btn-small' : '') + '" data-rt="me">Только мне</button><span class="rt-status small" role="status"></span></div>';
     return h;
   }
   function act(b, t, ctx, n, host) {
@@ -122,10 +187,21 @@
     var data = {roll: n};
     if (kind === 'loot') {
       res.querySelectorAll('input[name^=coin_]').forEach(function (x) { data[x.name] = x.value; });
-    } else if (kind === 'cond' || kind === 'mark') {
-      data.hero = Array.prototype.map.call(res.querySelectorAll('input[name=hero]:checked'), function (x) { return x.value; });
+    } else if (kind === 'cond' || kind === 'mark' || kind === 'hp0') {
+      data.who = Array.prototype.map.call(res.querySelectorAll('input[name=who]:checked'), function (x) { return x.value; });
       var rd = res.querySelector('input[name=rounds]'); if (rd) data.rounds = rd.value;
-      if (!data.hero.length) { say('Отметьте, кому.', true); return; }
+      var cs = res.querySelector('select[name=cond]'); if (cs) data.cond = cs.value;
+      if (!data.who.length) { say('Отметьте, кому.', true); return; }
+      var du = res.querySelector('input[name=dur]');
+      if (du) { if (!du.value) { say('Впишите срок: сколько выпало на ' + t.dur.dice + '.', true); du.focus(); return; } data.dur = du.value; }
+    } else if (kind === 'save' || kind === 'check' || kind === 'attack' || kind === 'passive') {
+      data.who = Array.prototype.map.call(res.querySelectorAll('input[name=who]:checked'), function (x) { return x.value; });
+      res.querySelectorAll('input[name^=dmg_], input[name=d20], input[name=total]').forEach(function (x) { data[x.name] = x.value; });
+      if (!data.who.length) { say(kind === 'attack' ? 'Отметьте, кого атакуют.' : 'Отметьте, кому.', true); return; }
+    } else if (kind === 'item-hero' || kind === 'item-loot') {
+      data.to = kind === 'item-hero' ? 'hero' : 'loot';
+      var who = res.querySelector('input[name=who]:checked');
+      if (kind === 'item-hero') { if (!who) { say('Отметьте героя.', true); return; } data.who = who.value; }
     } else if (kind === 'combat') {
       var list = [], miss = false;
       r.act.enemies.forEach(function (en, i) {
@@ -146,6 +222,10 @@
     post(t.apply, data).then(function (j) {
       b.disabled = false;
       say(j.ok ? '✓ ' + j.done : (j.error || 'Не получилось.'), !j.ok);
+      if (j.ok && j.url) {         // спасбросок — к таблице «Применить» на «Отряде», проверка — к просьбам о бросках
+        var go = doc.createElement('a'); go.href = j.url; go.textContent = (j.url_text || 'Открыть') + ' →';
+        st.appendChild(doc.createTextNode(' ')); st.appendChild(go);
+      }
       if (j.ok && window.livePoll) window.livePoll(true);
     });
   }
@@ -167,7 +247,6 @@
     dlg.addEventListener('click', function (e) {
       if (e.target === dlg || e.target.closest('[data-rt-close]')) { dlg.close(); return; }
       var b = e.target.closest('[data-rt-open]'); if (b) openTable(dlg.dataset.cid, b.dataset.rtOpen);
-      if (e.target.closest('[data-rt-back]')) chooser(dlg.dataset.cid, dlg.dataset.only);
     });
     return dlg;
   }
@@ -194,7 +273,7 @@
     body().innerHTML = '<p class="muted">Загружаю…</p>';
     getJSON('/campaign/' + cid + '/tables/' + encodeURIComponent(key) + '?format=json').then(function (j) {
       var t = j.table;
-      body().innerHTML = '<div class="rt-dlg-title">' + (dlg.dataset.single ? '' : '<button type="button" class="linkbtn" data-rt-back>← таблицы</button>') +
+      body().innerHTML = '<div class="rt-dlg-title">' +
         '<h3>' + esc(t.name) + ' <span class="rt-die">к' + t.die + '</span></h3><a class="small" href="' + esc(t.url) + '">страница таблицы →</a></div>' +
         (t.note ? '<p class="muted small">' + esc(t.note) + '</p>' : '') + '<div class="rt-widget-dlg"></div>';
       var inp = widget(body().querySelector('.rt-widget-dlg'), t, j.ctx);
@@ -229,7 +308,8 @@
   var form = doc.querySelector('form.rte');
   if (!form) return;
   var rowsEl = form.querySelector('.rte-rows'), tpl = doc.getElementById('rte-row-tpl'), dieSel = form.querySelector('.rte-die');
-  var PH = {loot: 'Зелье лечения, 2 Факел; 2к6×10 зм', combat: '1к4+1 Волк, Капитан бандитов', mark: 'текст метки (пусто — текст строки)'};
+  var PH = {loot: 'Зелье лечения, 2 Факел; 2к6×10 зм', combat: '1к4+1 Волк, Капитан бандитов', mark: 'текст метки (пусто — текст строки)',
+            save: 'Ловкость 12; 2к6 дробящий; сбитый с ног', item: 'название вещи (описание — текст строки)', check: 'Сила (Атлетика) или Ловкость (Акробатика); Сл 10', attack: '+3; 1к6+1 колющий'};
   function sync(li) {
     var kind = li.querySelector('select[name=act]').value;
     li.querySelectorAll('[data-for]').forEach(function (el) { el.hidden = (' ' + el.dataset.for + ' ').indexOf(' ' + kind + ' ') < 0; });

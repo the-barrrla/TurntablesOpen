@@ -2,7 +2,7 @@
    Только transform / opacity / лёгкие тени. Выключаются при «уменьшении движения» и в режиме .fx-reduced. */
 
 /* ---- Ползунок активной вкладки «Отряда» (Sliding Pill) ---- */
-.party-tabs .ptab-pill { position: absolute; top: 0; bottom: 0; z-index: 2; pointer-events: none; border-radius: var(--r-pill);
+.party-tabs .ptab-pill { position: absolute; top: 0; bottom: 0; z-index: 2; pointer-events: none; border-radius: var(--r-chip);
   background: var(--accent); box-shadow: 0 2px 10px color-mix(in srgb, var(--accent) 35%, transparent);
   transition: left var(--pl, .42s) cubic-bezier(.3, 1.3, .4, 1), right var(--pr, .3s) cubic-bezier(.3, 1.3, .4, 1), opacity .2s; }
 .party-tabs .ptab-pill.snap { transition: none; }
@@ -147,7 +147,7 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):focus, textarea:f
 @keyframes mo-rip { to { transform: scale(1); opacity: 0; } }
 
 /* ---- Пузырёк значения у ползунка (Value Bubble) ---- */
-.mo-bubble { position: fixed; z-index: 80; transform: translate(-50%, -100%) scale(.8); padding: .15em .6em; border-radius: var(--r-pill); background: var(--accent); color: var(--on-accent);
+.mo-bubble { position: fixed; z-index: 80; transform: translate(-50%, -100%) scale(.8); padding: .15em .6em; border-radius: var(--r-chip); background: var(--accent); color: var(--on-accent);
   font: 600 var(--fs-xs) var(--font-ui); pointer-events: none; opacity: 0; transition: opacity .15s, transform .15s; }
 .mo-bubble.on { opacity: 1; transform: translate(-50%, -100%) scale(1); }
 

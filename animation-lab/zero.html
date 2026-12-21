@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="lab.css">
   <link rel="stylesheet" href="ritual-lab.css">
   <link rel="stylesheet" href="zero-lab.css">
+  <script src="zero-clock.js"></script>
   <script src="zero-sim.js" defer></script>
   <script src="zero-lab.js" defer></script>
 <link rel="stylesheet" href="tabs.css"></head>
@@ -53,28 +54,45 @@
       <p class="rl-hint">Смена правила начинает репетицию заново. Те же правила у настоящей кампании — в её настройках, блок «Нулевая сессия».</p>
     </aside>
 
-    <section class="rl-stage" aria-label="Экран и пульт">
-      <div class="zl-screen" id="screen-box">
-        <iframe id="screen" src="zero-screen.html" title="Экран телевизора" tabindex="-1"></iframe>
-      </div>
-
-      <div class="rl-toolbar">
-        <div class="rl-actions">
-          <button type="button" class="btn" id="step"><svg class="rl-ic" aria-hidden="true"><use href="#zl-next"/></svg><span id="step-text"></span></button>
-          <span class="zl-choice" id="choice" role="group" aria-label="Совпадение: решение Мастера" hidden></span>
-          <button type="button" class="btn btn-ghost" id="reset"><svg class="rl-ic" aria-hidden="true"><use href="#zl-again"/></svg>Начать заново</button>
-          <button type="button" class="btn btn-ghost" id="full"><svg class="rl-ic" aria-hidden="true"><use href="#zl-full"/></svg>На весь экран</button>
+    <section class="rl-stage" aria-label="Экран, пульт и планшет игрока">
+      <div class="rl-screens">
+        <div class="zl-screen" id="screen-box">
+          <iframe id="screen" src="zero-screen.html" title="Экран телевизора" tabindex="-1"></iframe>
         </div>
-      </div>
 
-      <ol class="rl-phases zl-phases" id="phases" aria-label="Ход репетиции">
-        <li data-phase="class"><span class="rl-dot"><span>1</span><svg class="rl-ic" aria-hidden="true" focusable="false"><use href="#rl-done"/></svg></span><span>Классы <b data-tally="class"></b></span></li>
-        <li data-phase="race"><span class="rl-dot"><span>2</span><svg class="rl-ic" aria-hidden="true" focusable="false"><use href="#rl-done"/></svg></span><span>Расы <b data-tally="race"></b></span></li>
-        <li data-phase="room"><span class="rl-dot"><span>3</span><svg class="rl-ic" aria-hidden="true" focusable="false"><use href="#rl-done"/></svg></span><span>Комната <b data-tally="room"></b></span></li>
-        <li data-phase="cards"><span class="rl-dot"><span>4</span><svg class="rl-ic" aria-hidden="true" focusable="false"><use href="#rl-done"/></svg></span><span>Карточки</span></li>
-        <li data-phase="done"><span class="rl-dot"><span>5</span><svg class="rl-ic" aria-hidden="true" focusable="false"><use href="#rl-done"/></svg></span><span>Отряд <b data-tally="done"></b></span></li>
-      </ol>
-      <p id="status" class="rl-status" role="status"></p>
+        <div class="rl-controls">
+          <div class="rl-toolbar">
+            <div class="rl-actions">
+              <button type="button" class="btn" id="step"><svg class="rl-ic" aria-hidden="true"><use href="#zl-next"/></svg><span id="step-text"></span></button>
+              <span class="zl-choice" id="choice" role="group" aria-label="Совпадение: решение Мастера" hidden></span>
+              <button type="button" class="btn btn-ghost" id="reset"><svg class="rl-ic" aria-hidden="true"><use href="#zl-again"/></svg>Начать заново</button>
+              <button type="button" class="btn btn-ghost" id="full"><svg class="rl-ic" aria-hidden="true"><use href="#zl-full"/></svg>На весь экран</button>
+            </div>
+            <div class="rl-toggles">
+              <label class="rl-speed">Скорость <input type="range" id="speed" min="0" max="6" step="1" value="2"> <output id="speed-out" for="speed">1×</output></label>
+            </div>
+          </div>
+
+          <ol class="rl-phases zl-phases" id="phases" aria-label="Ход репетиции: нажмите на шаг, чтобы начать с него">
+          <li data-phase="class"><button type="button" class="zl-go" data-go="class" title="Начать репетицию с этого шага"><span class="rl-dot"><span>1</span><svg class="rl-ic" aria-hidden="true" focusable="false"><use href="#rl-done"/></svg></span><span>Классы <b data-tally="class"></b></span></button></li>
+          <li data-phase="race"><button type="button" class="zl-go" data-go="race" title="Начать репетицию с этого шага"><span class="rl-dot"><span>2</span><svg class="rl-ic" aria-hidden="true" focusable="false"><use href="#rl-done"/></svg></span><span>Расы <b data-tally="race"></b></span></button></li>
+          <li data-phase="room"><button type="button" class="zl-go" data-go="room" title="Начать репетицию с этого шага"><span class="rl-dot"><span>3</span><svg class="rl-ic" aria-hidden="true" focusable="false"><use href="#rl-done"/></svg></span><span>Комната <b data-tally="room"></b></span></button></li>
+          <li data-phase="cards"><button type="button" class="zl-go" data-go="cards" title="Начать репетицию с этого шага"><span class="rl-dot"><span>4</span><svg class="rl-ic" aria-hidden="true" focusable="false"><use href="#rl-done"/></svg></span><span>Карточки</span></button></li>
+          <li data-phase="done"><button type="button" class="zl-go" data-go="done" title="Начать репетицию с этого шага"><span class="rl-dot"><span>5</span><svg class="rl-ic" aria-hidden="true" focusable="false"><use href="#rl-done"/></svg></span><span>Отряд <b data-tally="done"></b></span></button></li>
+          </ol>
+          <p id="status" class="rl-status" role="status"></p>
+        </div>
+
+        <!-- Планшет игрока: настоящая страница нулевой сессии (zero-tablet.html) в рамке телефона. -->
+        <section class="rl-tablet zl-tablet" aria-labelledby="tablet-title">
+          <div class="rl-device" id="device">
+            <iframe id="tablet" title="Планшет игрока: страница нулевой сессии"></iframe>
+            <div class="rl-device-rest" id="tablet-rest" hidden><p>Планшет выключен: все игроки ходят кнопками.</p></div>
+          </div>
+          <label class="rl-tablet-who"><span id="tablet-title">Планшет</span><select id="tablet-who"></select></label>
+          <p class="rl-hint">Выбирайте за этого игрока на планшете — как на сайте. Остальные ходят кнопками; общие кнопки его не трогают.</p>
+        </section>
+      </div>
     </section>
 
     <section class="rl-roster zl-desk" aria-label="Мастер и игроки">
@@ -88,11 +106,11 @@
       <section class="zl-panel" aria-labelledby="players-title">
         <div class="rl-roster-head">
           <h2 id="players-title">Игроки</h2>
-          <p class="rl-hint">Каждый шаг можно сделать за одного игрока.</p>
+          <p class="rl-hint">Каждый шаг можно сделать за одного игрока, а что он напишет на записке — выбрать в списке.</p>
         </div>
         <div id="players" class="zl-players"></div>
       </section>
-      <p class="rl-note">Время как на настоящем экране: чаша перемешивается 5 секунд, каждая записка раскрывается за 1,7 секунды, жребий тянется 4 секунды, карточка героя лежит лицом 4 секунды. Пока экран занят, главная кнопка ждёт. Звук включается с первым нажатием.</p>
+      <p class="rl-note">При скорости 1× время как на настоящем экране: чаша перемешивается 5 секунд, каждая записка раскрывается за 1,7 секунды, жребий тянется 4 секунды, карточка героя лежит лицом 4 секунды. Пока экран занят, главная кнопка ждёт. Скорость ускоряет и замедляет всё сразу — экран, жребий, комнату и карточки, кроме звуков. Звук включается с первым нажатием.</p>
     </section>
   </main>
 </body>

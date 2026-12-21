@@ -10,8 +10,10 @@
 .atk-box .atk-head:empty { display: none; }
 .atk-box .atk-gm { color: var(--secret, var(--muted)); }
 .atk-box .atk-who { justify-content: flex-start; margin: .5em 0 .6em; }
-.atk-box .rq-dc.atk-gm b { box-shadow: inset 0 0 0 2px var(--secret); }
-.atk-dmg-pill { font-weight: 600; font-size: var(--fs-md); }
+.atk-box .rq-dc.atk-gm b { color: var(--secret); }
+/* урон — текстом помельче, но в той же высоте, что и числа соседних ячеек; длинный переносится и растит ячейку */
+.atk-dmg-pill b { display: flex; align-items: center; justify-content: center; height: auto; min-height: calc(var(--fs-xl) * 1.2);
+  color: var(--text); font-family: var(--font-ui); font-size: var(--fs-md); line-height: 1.25; white-space: normal; }
 .atk-why { display: flex; flex-direction: column; gap: .2em; margin: .2em 0 .3em; }
 .atk-reasons { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: .15em; }
 .atk-side { font-weight: 700; }
@@ -34,12 +36,15 @@
 .atk-result.atk-miss { background: color-mix(in srgb, var(--muted) 12%, transparent); }
 .atk-result.atk-bad { color: var(--red); }
 .atk-result .atk-wait { display: flex; align-items: center; gap: .3em; flex-wrap: wrap; justify-content: center; }
+/* крит: свечение — один раз и после сцены «Критическое попадание!» (static/attack.js снимает .fx-wait, когда сцена доиграла) */
 .atk-result.atk-crit { background: linear-gradient(135deg, color-mix(in srgb, var(--gold) 20%, transparent), color-mix(in srgb, var(--gold) 6%, transparent));
-  border-color: var(--gold); box-shadow: 0 0 18px color-mix(in srgb, var(--gold) 45%, transparent); animation: atk-crit-glow 1.6s ease-in-out 2; }
+  border-color: var(--gold); box-shadow: 0 0 18px color-mix(in srgb, var(--gold) 45%, transparent); animation: atk-crit-glow 1.6s ease-in-out 1; }
+.atk-result.atk-crit.fx-wait { animation: none; }
 .atk-result.atk-crit .atk-verdict { color: var(--gold-text); letter-spacing: .02em; }
 .atk-result .atk-dmg { font-weight: 600; }
 @keyframes atk-crit-glow { 50% { box-shadow: 0 0 34px color-mix(in srgb, var(--gold) 70%, transparent); } }
 @media (prefers-reduced-motion: reduce) { .atk-result.atk-crit { animation: none; } }
+.fx-reduced .atk-result.atk-crit { animation: none; }
 
 /* ---------- урон из нескольких видов, «Оглушить» (1.10, 1.30) ---------- */
 /* «Цели и результат»: имя цели и её число — в одну строку и на телефоне */
@@ -53,14 +58,6 @@
 .dmg-calc { flex-basis: 100%; color: var(--secret, var(--muted)); }
 .dmg-calc.changed { font-weight: 600; }
 .ko-mark { white-space: nowrap; color: var(--muted); }
-.fx-ko { display: flex; align-items: center; justify-content: center; }
-.fx-ko-star { position: absolute; left: 50%; top: 50%; color: var(--gold); font-style: normal; font-size: var(--fs-lg); text-shadow: 0 0 6px var(--gold);
-  animation: fx-ko-orbit 1.5s linear var(--d) both; transform: rotate(var(--a)) translateX(38px) rotate(calc(-1 * var(--a))); }
-.fx-ko-word { font-size: var(--fs-lg); letter-spacing: .08em; color: var(--gold); text-shadow: 0 0 8px var(--dim); animation: fx-ko-word 1.6s ease-out both; }
-@keyframes fx-ko-orbit { from { transform: rotate(var(--a)) translateX(38px) rotate(calc(-1 * var(--a))); opacity: 0; }
-  15% { opacity: 1; } 85% { opacity: 1; } to { transform: rotate(calc(var(--a) + 300deg)) translateX(38px) rotate(calc(-1 * var(--a) - 300deg)); opacity: 0; } }
-@keyframes fx-ko-word { from { opacity: 0; transform: scale(.7); } 25% { opacity: 1; transform: scale(1.05); } 80% { opacity: 1; } to { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .fx-ko-star, .fx-ko-word { animation: none; } }
 
 /* ---------- тумблеры, «Можно добавить», несколько атак (1.27, 1.28, 1.17) ----------
    Тумблер — переключатель .switch с бейджем «−5 / +10»; недоступный — серым с причиной. */
@@ -71,7 +68,7 @@
 .atk-tg.off { opacity: .6; cursor: not-allowed; }
 .atk-tg.off.on { opacity: .85; }
 .atk-tg-t { min-width: 0; }
-.atk-badge { display: inline-block; padding: .05em .55em; border-radius: var(--r-pill); border: 1px solid var(--border); background: var(--panel); font-size: var(--fs-xs); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.atk-badge { display: inline-block; padding: .05em .55em; border-radius: var(--r-chip); border: 1px solid var(--border); background: var(--panel); font-size: var(--fs-xs); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .atk-tg.on .atk-badge { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .atk-tg-why { color: var(--muted); font-weight: 400; }
 .atk-tg-why::before { content: "— "; }
@@ -85,7 +82,7 @@
 
 /* ---------- «Можно добавить»: «Везунчик», чужие кубики (1.35, 1.16) ---------- */
 .rx { margin: .4em 0; display: flex; flex-wrap: wrap; align-items: center; gap: .35em; }
-.rx-btn { border: 1px solid var(--border); border-radius: var(--r-pill); background: color-mix(in srgb, var(--accent) 8%, transparent); color: inherit;
+.rx-btn { border: 1px solid var(--border); border-radius: var(--r-chip); background: color-mix(in srgb, var(--accent) 8%, transparent); color: inherit;
   padding: .2em .7em; font: inherit; font-size: var(--fs-md); cursor: pointer; }
 @media (hover: hover) { .rx-btn:hover:not(:disabled) { border-color: var(--accent); } }
 .rx-btn:disabled { opacity: .5; cursor: default; }
@@ -95,7 +92,7 @@
 .rx-applied { flex-basis: 100%; list-style: none; padding: 0; margin: 0; color: var(--green); }
 .rx-applied:empty { display: none; }
 .rx-err.bad { flex-basis: 100%; color: var(--red); }
-.mark-chip { display: inline-flex; align-items: center; gap: .25em; font-size: var(--fs-xs); padding: .05em .55em; border-radius: var(--r-pill);
+.mark-chip { display: inline-flex; align-items: center; gap: .25em; font-size: var(--fs-xs); padding: .05em .55em; border-radius: var(--r-chip);
   border: 1px solid color-mix(in srgb, var(--accent) 50%, var(--border)); background: color-mix(in srgb, var(--accent) 10%, transparent); }
 .mark-chip button { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 0 .1em; font: inherit; }
 .mark-chip[data-tip] { cursor: help; }
@@ -108,7 +105,7 @@
 .gs-card { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
 .gs-head { margin-bottom: .5em; display: flex; flex-direction: column; gap: .15em; }
 .gs-title { font-size: var(--fs-lg); }
-.gs-dc { display: inline-block; padding: 0 .55em; border-radius: var(--r-pill); box-shadow: inset 0 0 0 2px var(--accent); font-weight: 700; white-space: nowrap; }
+.gs-dc { display: inline-block; padding: 0 .55em; border-radius: var(--r-chip); box-shadow: inset 0 0 0 2px var(--accent); font-weight: 700; white-space: nowrap; }
 .gs-meta { display: flex; flex-wrap: wrap; gap: .2em .8em; align-items: center; }
 .gs-pending { display: inline-flex; align-items: center; gap: .3em; color: var(--accent-text); font-weight: 600; }
 .gs-table td { vertical-align: top; }
@@ -169,7 +166,7 @@ form.gs-roll { display: inline-flex; gap: .3em; align-items: center; flex-wrap: 
 .tp-bar { display: flex; align-items: center; gap: .4em; flex-wrap: wrap; }
 .tp-who { display: inline-flex; align-items: center; gap: .35em; font-weight: 700; margin-right: auto; color: var(--accent-text); }
 .tp-row { display: flex; gap: .35em; flex-wrap: wrap; }
-.tp-res { display: inline-flex; align-items: baseline; gap: .35em; min-height: 40px; border: 1px solid var(--border); background: var(--bg2); color: inherit; border-radius: var(--r-pill);
+.tp-res { display: inline-flex; align-items: baseline; gap: .35em; min-height: 40px; border: 1px solid var(--border); background: var(--bg2); color: inherit; border-radius: var(--r-chip);
   padding: .25em .8em; font: inherit; cursor: pointer; }
 .tp-res small { font-size: .85em; color: var(--muted); }
 .tp-res b { font-size: 1.1em; font-variant-numeric: tabular-nums; }
@@ -184,7 +181,7 @@ form.gs-roll { display: inline-flex; gap: .3em; align-items: center; flex-wrap: 
 .tp-l.spent { opacity: .45; }
 .tp-up { color: var(--accent-text); }
 /* отметка хода рядом с именем: похожа на кнопку, но не нажимается. «Не ваш ход» — тусклая; «Ваш ход!» — крупнее, светится и переливается */
-.tp-state { display: inline-flex; align-items: center; gap: .4em; padding: .2em .8em; border-radius: var(--r-pill); border: 1px solid var(--border); background: var(--bg2);
+.tp-state { display: inline-flex; align-items: center; gap: .4em; padding: .2em .8em; border-radius: var(--r-chip); border: 1px solid var(--border); background: var(--bg2);
   color: var(--muted); font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; cursor: default; user-select: none; opacity: .75; transition: all .3s ease; }
 .tp-state.s-skip, .tp-state.s-done { border-style: dashed; }
 .tp-state.s-turn { opacity: 1; font-size: var(--fs-base); font-weight: 800; padding: .3em 1.1em; color: var(--on-accent); border-color: var(--accent2);
@@ -222,7 +219,7 @@ form.gs-roll { display: inline-flex; gap: .3em; align-items: center; flex-wrap: 
 @media (prefers-reduced-motion: reduce) { .tp-state.s-turn { animation: none; } }
 .tp.min .tp-bar, .tp.min .tp-sheet { display: none; }
 .tp.min .tp-strip { display: inline-flex; }
-.tp.min { width: auto; left: auto; right: 12px; transform: none; padding: 0 .9em; border-radius: var(--r-pill); }
+.tp.min { width: auto; left: auto; right: 12px; transform: none; padding: 0 .9em; border-radius: var(--r-chip); }
 @media (max-width: 640px) {
   .tp-bar { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "who min" "row row" "end end"; gap: .35em; }
   .tp-who { grid-area: who; } .tp-min { grid-area: min; margin: -.3em -.3em -.3em 0; }
@@ -248,7 +245,59 @@ button.tp-item { font: inherit; text-align: left; background: none; cursor: poin
 button.tp-item:disabled { opacity: .6; cursor: progress; }
 .tp-msg { grid-column: 1 / -1; margin: .1em 0; }
 .tp-msg.ok { color: var(--green); } .tp-msg.bad { color: var(--red); }
-.wild-applied { display: block; margin-top: .2em; color: var(--green); }
+
+/* ---------- дикая магия у Мастера (templates/_wild_magic.html) ----------
+   Подача как у окна игрока: строка с завитком, герой плашкой, кости жетонами, строка таблицы — цитатой, ожидание — песочными часами.
+   Внизу за чертой — то, что может сделать Мастер: вписать за игрока, выбрать эффект, показать строку. */
+.wild-gm { padding: 1em 1.2em 1.1em; border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  background: radial-gradient(70% 140% at 0% 0%, var(--accent-faint), transparent 70%), var(--panel); }
+.wg-top { display: flex; align-items: center; gap: .8em; margin-bottom: .75em; }
+.wg-eyebrow { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: .55em; color: var(--accent-text);
+  font-family: var(--font-ui); font-size: var(--fs-2xs); font-weight: 700; letter-spacing: .16em; text-transform: uppercase; }
+.wg-eyebrow::after { content: ""; flex: 1 1 0; min-width: 1em; height: 1px; background: linear-gradient(to right, color-mix(in srgb, var(--accent) 60%, transparent), transparent); }
+.wg-eyebrow .ic { flex: none; width: 1.8em; height: 1.8em; }
+.wg-table { flex: none; display: inline-flex; align-items: center; gap: .35em; min-height: 32px; white-space: nowrap; }
+.wg-who { display: flex; flex-wrap: wrap; align-items: center; gap: .5em .75em; }
+.wg-hero { padding: .3em 1em; border-radius: var(--r-chip); background: var(--bg2); border: 1px solid var(--border); color: var(--text);
+  font-family: var(--font-ui); font-weight: 600; }
+.wg-event { font-family: var(--font-head); font-size: var(--fs-lg); color: var(--accent2); }
+.wg-dice { display: inline-flex; align-items: center; gap: .35em; }
+.wg-dice small { margin-right: .1em; color: var(--muted); font-family: var(--font-ui); font-size: var(--fs-2xs); font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+.wg-dice b { min-width: 2.1em; padding: .05em .45em; border-radius: var(--r-md); background: var(--accent); color: var(--on-accent); text-align: center;
+  font-family: var(--font-head); font-size: var(--fs-lg); line-height: 1.45; }
+.wg-row { margin: .75em 0 0; padding: .55em .95em; border-left: 3px solid var(--accent); border-radius: 0 var(--r-md) var(--r-md) 0; background: var(--accent-faint); }
+.wg-row b { color: var(--accent2); }
+.wg-applied { margin: .5em 0 0; display: flex; align-items: center; gap: .4em; color: var(--green); font-size: var(--fs-sm); }
+.wg-wait { margin: .75em 0 0; display: flex; align-items: center; gap: .45em; color: var(--accent-text); font-family: var(--font-ui); font-weight: 600; }
+.wg-wait .ic { flex: none; }
+.wg-wait.wg-ask { color: var(--text); font-weight: 500; }
+.wg-form { margin: .85em 0 0; padding-top: .85em; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; align-items: flex-end; gap: .6em; }
+.wg-form .btn { min-height: 44px; }
+.wg-form .btn .ic { margin-right: .3em; }
+.wg-for { flex: 0 0 100%; color: var(--muted); font-family: var(--font-ui); font-size: var(--fs-2xs); font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+.wg-die { margin: 0; display: grid; gap: .25em; }
+.wg-die > span { color: var(--muted); font-size: var(--fs-xs); }
+.wg-die input { width: 5.2em; height: 44px; margin: 0; padding: 0; text-align: center; font-family: var(--font-head); font-size: var(--fs-xl); font-weight: 700; color: var(--accent2); }
+.wg-die input::placeholder { color: color-mix(in srgb, var(--muted) 45%, transparent); }
+.wg-skip { margin-left: auto; }
+.wg-opts { flex: 1 1 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16em), 1fr)); gap: .6em; }
+.wg-opt { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .15em .75em; min-height: 44px; padding: .65em .9em;
+  border: 1px solid var(--accent); border-radius: var(--r-lg); background: var(--accent-soft); color: var(--text); font: inherit; text-align: left; cursor: pointer;
+  transition: border-color .15s, background-color .15s; }
+.wg-opt .wg-n { grid-row: span 2; display: grid; place-items: center; width: 2em; height: 2em; border-radius: var(--r-md); background: var(--accent); color: var(--on-accent);
+  font-family: var(--font-head); font-size: var(--fs-lg); font-weight: 700; }
+.wg-opt b { font-family: var(--font-head); color: var(--accent2); }
+.wg-opt small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--muted); font-size: var(--fs-xs); line-height: 1.35; }
+/* строка волны чародея («Контролируемый хаос») — без названия: текст и есть суть, показываем целиком */
+.wg-opt small:first-of-type:nth-child(2) { display: block; -webkit-line-clamp: unset; overflow: visible; grid-row: span 2; color: var(--text); }
+@media (hover: hover) { .wg-opt:hover { border-color: var(--accent2); background: var(--accent-strong); } }
+.wg-opt:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .wg-opt { transition: none; } }
+@media (max-width: 560px) {
+  .wild-gm { padding: .9em 1em 1em; }
+  .wg-event { font-size: var(--fs-md); }
+  .wg-skip { margin-left: 0; }
+}
 body.has-turn-panel { padding-bottom: var(--tp-pad, 90px); }
 .turn-state { font-size: var(--fs-xs); margin-left: .3em; color: var(--muted); }
 .turn-state.done { color: var(--green); }
@@ -260,24 +309,29 @@ body.has-turn-panel { padding-bottom: var(--tp-pad, 90px); }
 /* ---------- одно окно броска (требование 1 ТЗ): концентрация, спасбросок, по области, состязание, дикая магия, заряды, инициатива ----------
    Основа — .rq-card из style.css («Мастер просит бросок»); здесь — плашки бонуса и Сл, вердикт, подписи и кнопки. */
 .rq-card .rq-who b { font-weight: 700; }
-label.rq-bonus { flex-direction: row; width: auto; margin: 0; cursor: text; }
-.rq-bonus input { width: 3.4em; height: auto; margin: 0; padding: .05em .3em; border: 0; border-radius: var(--r-pill); text-align: center;
-  background: var(--accent); color: var(--on-accent); font-family: var(--font-head); font-size: var(--fs-lg); font-weight: 700; line-height: 1.5;
-  -moz-appearance: textfield; appearance: textfield; }
+/* бонус, который можно поправить: число с пунктиром снизу — поле, а не надпись */
+label.rq-bonus { width: auto; margin: 0; cursor: text; }
+.rq-bonus input { box-sizing: content-box; width: 2em; height: 1.2em; min-height: 0; margin: 0; padding: 0 .1em; border: 0; border-bottom: 1px dashed color-mix(in srgb, var(--accent) 75%, transparent);
+  border-radius: 0; background: transparent; color: var(--accent2); text-align: center; box-shadow: none;
+  font-family: var(--font-head); font-size: var(--fs-xl); font-weight: 700; line-height: 1.2em; -moz-appearance: textfield; appearance: textfield; }
 .rq-bonus input::-webkit-inner-spin-button, .rq-bonus input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-.rq-bonus input::placeholder { color: color-mix(in srgb, var(--on-accent) 65%, transparent); }
-.rq-bonus input:focus-visible { outline: 2px solid var(--accent2); outline-offset: 2px; }
-.rq-bonus.rq-dc { background: var(--bg2); border-color: var(--border); }
-.rq-bonus.rq-dc b { background: transparent; color: var(--text); box-shadow: inset 0 0 0 2px var(--accent); }
+.rq-bonus input::placeholder { color: color-mix(in srgb, var(--muted) 60%, transparent); }
+.rq-bonus input:focus { outline: 0; box-shadow: none; }
+.rq-bonus:focus-within { border-color: var(--accent); }
+.rq-bonus input:focus-visible { border-bottom: 2px solid var(--accent); }
+/* Сл — цель броска: число цветом текста, бонус — акцентом */
+.rq-bonus.rq-dc b { color: var(--text); }
 .rq-what { margin: -.35em 0 .9em; color: var(--muted); font-family: var(--font-ui); font-size: var(--fs-md); line-height: 1.4; }
+.rq-hero + .rq-what { margin-top: -.15em; }
 .rq-what b { color: var(--text); }
 .rq-away { margin: .2em 0 1em; }
 .rq-foot { margin: .8em 0 0; }
 .rq-foot .ic { vertical-align: -.15em; }
-.rq-verdict { display: inline-block; margin-left: .6em; padding: .1em .75em; border-radius: var(--r-pill); font-family: var(--font-ui); font-size: var(--fs-md); font-weight: 700; border: 1px solid; }
+.rq-verdict { display: inline-block; margin-left: .6em; padding: .1em .75em; border-radius: var(--r-md); font-family: var(--font-ui); font-size: var(--fs-md); font-weight: 700; border: 1px solid; }
 .rq-verdict.ok { color: var(--green); background: color-mix(in srgb, var(--green) 14%, transparent); }
 .rq-verdict.bad { color: var(--red); background: color-mix(in srgb, var(--red) 12%, transparent); }
-.rq-card .check-btns { justify-content: center; gap: .6em; flex-wrap: wrap; margin-top: .2em; }
+.rq-card .check-btns { justify-content: center; gap: .6em; flex-wrap: wrap; margin-top: 1.4em; }
+.rq-card .rq-sum ~ .check-btns { margin-top: .9em; }       /* под строкой итога отступ уже есть */
 .rq-card .check-btns .btn { min-height: 44px; }
 .rq-card .rq-modes + .rq-modes { margin-top: -.4em; }
 
@@ -302,7 +356,7 @@ label.rq-bonus { flex-direction: row; width: auto; margin: 0; cursor: text; }
 
 /* ---------- монстры и опыт (1.19, 1.20, 1.31, 1.11, 1.34) ---------- */
 .legend-ctl { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .35em; margin-left: .3em; font-size: var(--fs-sm); }
-.legend-cnt { padding: .05em .5em; border: 1px solid var(--border); border-radius: var(--r-pill); white-space: nowrap; }
+.legend-cnt { padding: .05em .5em; border: 1px solid var(--border); border-radius: var(--r-chip); white-space: nowrap; }
 .legend-ctl.hint .legend-menu > summary { color: var(--accent-text); font-weight: 700; animation: atk-crit-glow 2s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .legend-ctl.hint .legend-menu > summary { animation: none; text-decoration: underline; } }
 .legend-menu { display: inline-block; }
@@ -310,10 +364,28 @@ label.rq-bonus { flex-direction: row; width: auto; margin: 0; cursor: text; }
 .lair-acts { display: flex; flex-wrap: wrap; gap: .3em; align-items: center; margin: .3em 0; }
 .turn-state.surprised { color: var(--accent); }
 .turn-state.died { color: var(--red); }
-/* «Начать бой»: «застигнут» — справа от карточки героя; сложность — плашкой с цветом ступени; внезапность и логово — тремя блоками */
-.combat-setup .pick-list:has(.surprise-pick) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .35em .6em; }
-.combat-setup .pick-list:has(.surprise-pick) > .pick-row { margin: 0; }
-.surprise-pick { margin: 0; white-space: nowrap; }
+/* «Начать бой»: карточка героя во всю ширину, «застигнут» — пилюлей внутри неё справа, на узком окне — под строкой с хитами
+   (столбцы карточки общие с её строкой — subgrid, поэтому пилюля встаёт ровно под имя); у «Бдительного» вместо пилюли — зелёный щит.
+   Сложность — плашкой с цветом ступени; внезапность и логово — тремя блоками */
+.combat-setup .pick-list:has(.pick-card) { container: pick-list / inline-size; }
+.combat-setup .pick-card { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: .35em .7em;
+  padding: .4em .6em; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--bg2); }
+.combat-setup .pick-card:has(> .pick-row input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+@media (hover: hover) { .combat-setup .pick-card:has(> .pick-row:hover) { border-color: var(--accent); } }
+.combat-setup .pick-card > .pick-row, .combat-setup .pick-card > .pick-row:has(input:checked) { grid-column: 1 / 4; min-width: 0; padding: 0; border: 0; background: none; }
+@supports (grid-template-columns: subgrid) { .combat-setup .pick-card > .pick-row { display: grid; grid-template-columns: subgrid; } }
+.surprise-pick { position: relative; grid-column: 4; grid-row: 1; justify-self: end; display: inline-flex; align-items: center; gap: .35em; margin: 0;
+  padding: .2em .75em; border: 1px solid color-mix(in srgb, var(--text) 28%, var(--border)); border-radius: var(--r-chip);
+  color: var(--muted); font-size: var(--fs-sm); line-height: 1.4; white-space: nowrap; cursor: pointer; }
+.surprise-pick .ic { width: 1em; height: 1em; flex: none; }
+.combat-setup .surprise-pick input { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+@media (hover: hover) { .surprise-pick:not(.surprise-alert):hover { border-color: var(--warn); color: var(--text); } }
+.surprise-pick:has(input:checked) { border-color: var(--warn); background: var(--warn-soft); color: var(--text); font-weight: 600; }
+.surprise-pick:has(input:focus-visible) { outline: 2px solid var(--accent2); outline-offset: 2px; }
+.surprise-pick.surprise-alert { border-color: color-mix(in srgb, var(--green) 60%, var(--border)); background: color-mix(in srgb, var(--green) 16%, transparent);
+  color: var(--text); font-weight: 600; cursor: default; }
+.surprise-alert .ic { color: var(--green); }
+@container pick-list (max-width: 25rem) { .surprise-pick { grid-column: 3; grid-row: 2; justify-self: start; } }
 .setup-difficulty { margin: .5em 0; padding: .55em .8em; border-radius: var(--r-lg); border: 1px solid var(--border); border-left-width: 5px; background: var(--bg2); line-height: 1.45; }
 .setup-difficulty b { font-size: var(--fs-lg); }
 .setup-difficulty.diff-easy { border-left-color: var(--green); }
@@ -372,7 +444,7 @@ label.rq-bonus { flex-direction: row; width: auto; margin: 0; cursor: text; }
 @media (prefers-reduced-motion: reduce) { .shape-revert { animation: none; } }
 /* отдых с выбором (rest.html, static/rest.js): ячейки — чипами; не помещающиеся — серым */
 .rr-slots { display: flex; flex-wrap: wrap; gap: .35em; margin: .4em 0; }
-.rr-chip { display: inline-flex; align-items: center; gap: .35em; margin: 0; padding: .3em .75em; min-height: 40px; border: 1px solid var(--border); border-radius: var(--r-pill); }
+.rr-chip { display: inline-flex; align-items: center; gap: .35em; margin: 0; padding: .3em .75em; min-height: 40px; border: 1px solid var(--border); border-radius: var(--r-chip); }
 .rr-chip:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
 .rr-chip:has(input:disabled) { opacity: .5; cursor: not-allowed; }
 .rr-sum.bad { color: var(--red); }
@@ -415,6 +487,21 @@ label.rq-bonus { flex-direction: row; width: auto; margin: 0; cursor: text; }
   .combat-table .row-tools .btn { min-height: 40px; }
   .combat-table .row-more > summary { min-width: 44px; min-height: 40px; }
   .combat-table .row-more[open] { flex-basis: 100%; }
+}
+/* «Иниц. · Хиты · Макс.» у Мастера: заголовок, поле и число — на одной оси, по центру столбца (на телефоне — подпись над полем).
+   Временные хиты — значком на углу поля «Хиты»: рядом с полем они сдвигали бы его с оси. */
+.combat-table:not(.cb-pub) :is(th.cb-num, td.cb-ini, td.hp-cell, td.cb-max) { text-align: center; }
+.combat-table:not(.cb-pub) :is(td.cb-ini, td.hp-cell, td.cb-max) input.mini { text-align: center; margin-inline: 0; }
+.combat-table .cb-hpbox { position: relative; display: inline-block; max-width: 100%; vertical-align: middle; }
+.combat-table .cb-hpbox > .temp-hp { position: absolute; top: 0; right: 0; margin: 0; transform: translate(40%, -50%); white-space: nowrap;
+  background: color-mix(in srgb, var(--blue) 16%, var(--panel)); cursor: help; }
+@media (max-width: 640px) {
+  .party-page .combat-table:not(.cb-pub) :is(td.cb-ini, td.hp-cell, td.cb-max) { padding-inline: 0; }
+  .combat-table:not(.cb-pub) :is(td.cb-ini, td.hp-cell, td.cb-max) input.mini { max-width: 100%; }
+  .combat-table:not(.cb-pub) td.cb-max > .muted { display: inline-grid; place-items: center; min-height: 40px; }
+}
+@media (max-width: 640px) and (pointer: coarse) {
+  .combat-table:not(.cb-pub) td.cb-max > .muted { min-height: var(--touch); }
 }
 .deploy-form { gap: .5em; align-items: flex-end; }
 
@@ -467,7 +554,7 @@ form.chase-ctl .btn { min-height: 2.3em; }
 .chase-pick-row { display: flex; align-items: center; gap: .5em; flex-wrap: wrap; }
 .chase-pick-row .pick-row { flex: 1 1 10em; margin: 0; }
 .chase-pick-row select { width: auto; margin: 0; }
-.chase-pick-row .cf-pos, .chase-foe-row .cf-pos { display: inline-flex; align-items: center; gap: .35em; margin: 0; font-size: var(--fs-sm, .9em); }
+.chase-pick-row .cf-pos, .chase-foe-row .cf-pos { display: inline-flex; align-items: center; gap: .35em; margin: 0; font-size: var(--fs-sm); }
 .chase-pick-row .cf-pos input, .chase-foe-row .cf-pos input { width: 4.6em; margin: 0; }
 .chase-start-note { margin: .3em 0 .5em; }
 /* погоня (1.3): проверка Телосложения за лишний рывок и подсказка «Осложнение» в конце хода */
@@ -501,7 +588,7 @@ form.chase-ctl .btn { min-height: 2.3em; }
   .chase-foe-row .cf-pos .cf-n-t { display: inline; }
   .chase-foe-row .cf-n input { width: 3.4em; }
 }
-.chase-foe-row .cf-n { display: inline-flex; align-items: center; gap: .35em; margin: 0; font-size: var(--fs-sm, .9em); }
+.chase-foe-row .cf-n { display: inline-flex; align-items: center; gap: .35em; margin: 0; font-size: var(--fs-sm); }
 .chase-foe-row .cf-n input { width: 4.2em; margin: 0; }
 .chase-foe-row select { width: auto; margin: 0; }
 .chase-foe-row.cf-bump { animation: cf-bump .35s ease-out; }
@@ -534,12 +621,12 @@ form.chase-ctl .btn { min-height: 2.3em; }
 .secret-name { display: inline-flex; align-items: center; gap: .35em; }
 .secret-row.trap .secret-name { color: var(--red); }
 .secret-row.trap .secret-name b { color: var(--text); }
-.secret-tag { padding: .05em .55em; border-radius: var(--r-pill); border: 1px solid var(--border); font-size: var(--fs-xs); font-family: var(--font-ui); white-space: nowrap; }
+.secret-tag { padding: .05em .55em; border-radius: var(--r-chip); border: 1px solid var(--border); font-size: var(--fs-xs); font-family: var(--font-ui); white-space: nowrap; }
 .secret-tag.told { color: var(--green); border-color: color-mix(in srgb, var(--green) 50%, var(--border)); display: inline-flex; gap: .25em; align-items: center; }
 .secret-seen { display: flex; flex-wrap: wrap; align-items: center; gap: .3em; }
 .secret-lbl { color: var(--muted); }
 .secret-seen .secret-lbl + .secret-lbl, .secret-seen .muted + .secret-lbl { margin-left: .5em; }
-.secret-chip { display: inline-block; padding: .05em .55em; border-radius: var(--r-pill); border: 1px solid var(--border); color: var(--muted); }
+.secret-chip { display: inline-block; padding: .05em .55em; border-radius: var(--r-chip); border: 1px solid var(--border); color: var(--muted); }
 .secret-chip.seen { color: var(--text); border-color: color-mix(in srgb, var(--green) 60%, var(--border)); background: color-mix(in srgb, var(--green) 12%, transparent); }
 .secret-text { white-space: pre-line; }
 .secret-acts { display: flex; flex-wrap: wrap; gap: .4em .6em; align-items: center; margin: .15em 0 0; }
@@ -577,9 +664,29 @@ form.chase-ctl .btn { min-height: 2.3em; }
 .roll-vs, .roll-npc-dc { margin: .1em 0; }
 .roll-vs > summary, .roll-npc-dc > summary { cursor: pointer; }
 .roll-vs > p { margin: .3em 0; }
+/* пункты «Скрытности против…»: имя и число пассивного Восприятия одной строкой */
+.vs-picks { display: flex; flex-wrap: wrap; gap: .35em; margin: .2em 0 .5em; }
+.vs-pick { max-width: 100%; }
+.vs-npc { font-size: var(--fs-xs); color: var(--muted); }
+.vs-pp { font-variant-numeric: tabular-nums; color: var(--muted); font-weight: 700; }
+.vs-pick:has(input:checked) .vs-pp { color: inherit; }
+/* «Скрытность против…» — только когда в «Что бросают» отмечена «Скрытность» */
+.roll-ask:not(:has(input[name=check][value="skill:stealth"]:checked)) .roll-vs { display: none; }
+.vs-more { margin: .2em 0 .3em; }
+.vs-more .lp-search { margin-top: .3em; }
+.vs-more .lp-search input { margin-top: 0; }
+/* карточка НПС: пассивное Восприятие — «Из бестиария» или «Своё число», под выбором одно поле и кнопка в строку */
+.npc-perception > p { margin: .3em 0 0; }
+.npc-pp-form { display: flex; flex-direction: column; gap: .55em; margin: .7em 0 0; }
+.npc-pp-mode { margin: 0; }
+.npc-pp-row { display: flex; align-items: center; gap: .5em; }
+.npc-pp-row input, .npc-pp-row .btn { margin: 0; }
+.npc-pp-row .btn { flex: none; }
+.npc-pp-own { width: 6em; }
+.npc-pp-form:has(input[value=stat]:checked) .npc-pp-own, .npc-pp-form:has(input[value=own]:checked) .npc-pp-stat { display: none; }
 .npc-dc-list { list-style: none; padding: 0; margin: .4em 0 0; display: flex; flex-direction: column; gap: .5em; }
 .npc-dcs { display: flex; flex-wrap: wrap; gap: .3em; margin-top: .25em; }
-.npc-dc { padding: .1em .6em; border-radius: var(--r-pill); border: 1px solid var(--border); background: var(--bg2); }
+.npc-dc { padding: .1em .6em; border-radius: var(--r-chip); border: 1px solid var(--border); background: var(--bg2); }
 .npc-dc.no { color: var(--muted); border-style: dashed; }
 .npc-attitudes form.row { gap: .4em; flex-wrap: nowrap; align-items: center; margin: 0; }
 .npc-attitudes form.row select { flex: none; }
@@ -599,8 +706,15 @@ form.chase-ctl .btn { min-height: 2.3em; }
   .npc-attitudes input[name="why"] { flex: 1 1 100%; order: 3; }
 }
 /* Лист героя: «Тело», «Облик», «Источник магии», «О каких реакциях спрашивать» — одна карточка: заголовок со значком, пояснение мелко, раскрытие */
-.sheet-x > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2em .6em; cursor: pointer; }
-.sheet-x-h { display: inline-flex; align-items: center; gap: .4em; font-family: var(--font-head); font-size: var(--fs-lg); font-weight: 700; color: var(--accent2); }
+.sheet-x { margin: 1em 0; }      /* отступ как у соседних карточек листа (.passport, .inventory) — иначе «Тело», «Источник магии» и «Реакции» слипаются */
+/* шапка: треугольник | название и подзаголовок одним текстом. В строку у них общая базовая линия; не влезший подзаголовок
+   переносится целиком и начинается под текстом названия: висячий отступ --hang = значок 1.15em + зазор .45em
+   (проверка — HEAD_CHECK в tools/shots_combat_ui.py) */
+.sheet-x > summary { display: grid; grid-template-columns: 1.1em minmax(0, 1fr); align-items: baseline; column-gap: .6em; cursor: pointer; }
+.sheet-x-t { --hang: 1.6em; padding-left: var(--hang); text-indent: calc(-1 * var(--hang)); font-size: var(--fs-lg); line-height: 1.35; }
+.sheet-x-h { padding-right: .25em; font-family: var(--font-head); font-weight: 700; color: var(--accent2); }
+.sheet-x-h > .ic { margin-right: .45em; }
+.sheet-x-sub { display: inline-block; text-indent: 0; color: var(--muted); font-family: var(--font-ui); font-size: var(--fs-sm); line-height: 1.4; }
 .sheet-x-body { display: flex; flex-wrap: wrap; align-items: center; gap: .5em; margin-top: .6em; }
 .sheet-x-body > p, .sheet-x-body > form { margin: 0; }
 .sheet-x-body > form.row { flex: 1 1 100%; align-items: flex-end; gap: .5em; }
@@ -612,7 +726,24 @@ form.chase-ctl .btn { min-height: 2.3em; }
 .body-box .kv dt { color: var(--muted); }
 .body-box .kv dd { margin: 0; }
 /* окно проверки из листа (static/checks.js) — тот же вид; причины и разбор бонуса — слева */
-.chk-card .roll-sec, .chk-card .roll-parts-box, .chk-card .roll-note, .chk-card .roll-msg { text-align: left; }
+.chk-card .roll-sec, .chk-card .roll-msg { text-align: left; }
 .chk-card .roll-how { margin: -.2em 0 .7em; }
-.roll-parts-box { margin: .2em 0 .7em; }
-.roll-parts-box > summary { cursor: pointer; color: var(--muted); }
+/* бонус в ячейке — число с пунктиром: нажатие показывает, из чего он (подсказка .xv из static/checks.js) */
+.rq-bonus b.xv { padding: 0 .15em; border-radius: var(--r-sm); cursor: pointer; }
+/* заметка в лог необязательна — свёрнута в строку-ссылку, поле появляется по нажатию */
+.roll-note-box { margin: .1em 0 0; text-align: center; }
+.roll-note-box > summary { display: inline-block; list-style: none; cursor: pointer; }
+.roll-note-box > summary::-webkit-details-marker { display: none; }
+.roll-note-box[open] > summary { color: var(--muted); }
+.roll-note-box > input { display: block; width: 100%; margin: .4em 0 0; }
+
+/* Атаки толпы (Руководство Мастера): инструмент Мастера под панелью хода — turntables/mob_attack.py */
+.mob-attack { margin: .6em 0; padding: .5em .8em; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--panel); }
+.mob-attack > summary { cursor: pointer; font-weight: 600; }
+.mob-form { display: flex; flex-wrap: wrap; gap: .5em .8em; align-items: flex-end; margin-top: .5em; }
+.mob-form label { display: flex; flex-direction: column; gap: .2em; margin: 0; font-size: var(--fs-sm); min-width: 0; }
+.mob-form select, .mob-form input, .mob-form .btn { margin: 0; }
+.mob-form select { max-width: 100%; }
+.mob-form input[type=number] { width: 5em; }
+.mob-out { display: flex; flex-direction: column; gap: .2em; margin: .6em 0 .2em; padding: .5em .7em; border-left: 3px solid var(--accent); background: var(--panel); }
+@media (max-width: 600px) { .mob-form label { flex: 1 1 100%; } .mob-form select { width: 100%; } }

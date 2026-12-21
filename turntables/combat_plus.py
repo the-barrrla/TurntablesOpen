@@ -305,9 +305,11 @@ def install(a):
         wait = None
         if r["hit"] and tkey.startswith("pc:") and s["tgt"].get("owner") != a.current_user()["id"]:
             rid_ask = a.reaction_ask(cid, tkey, rid, data, s["att"]["name"])     # «Использовать реакцию?» у игрока цели
-            if rid_ask:
-                wait = {"id": rid_ask, "name": s["tgt"]["name"], "url": a.url_for("reaction_state", rid=rid_ask),
-                        "skip": a.url_for("reaction_answer", rid=rid_ask)}
+            asks = ([(rid_ask, s["tgt"]["name"])] if rid_ask else []) + \
+                a.reaction_bend_asks(cid, tkey, rid, data, s["att"]["name"], s["tgt"]["name"])   # «Подчинение удачи» у чародеев
+            if asks:             # Мастер ждёт всех сразу: /reaction/<id> первого окна отвечает за весь бросок
+                wait = {"id": asks[0][0], "name": ", ".join(n for _, n in asks), "url": a.url_for("reaction_state", rid=asks[0][0]),
+                        "skip": a.url_for("reaction_answer", rid=asks[0][0])}
         db.commit()
         if any(x["id"] == "reckless" for x in s["reasons"]) and (on is None or "reckless" in on):
             reckless(cid, akey, s["att"])          # «Безрассудная атака»: атаки по нему с преимуществом до его хода
@@ -400,8 +402,12 @@ def install(a):
                 econ["bonus"] = True
                 get_db().execute("UPDATE combatants SET econ = ? WHERE id = ?", (json.dumps(econ), row["id"]))
             lines.append(f"{ch['name']}: впадает в ярость ({spent}), бонусным действием")
+            if a.barb_on_rage(cid, ch):           # Путь дикой магии: «Всплеск дикости» — окно игроку «бросьте к8»
+                lines[-1] += "; всплеск дикости — ждём к8"
         elif key == "rage" and not on and st["toggles"].get("rage"):
             st["marks"] = [m for m in st["marks"] if m["k"] != "rage"]
+            a.barb_clear(st)                      # вместе с яростью кончается и всплеск дикости
+            a.barb_cancel(ch["id"])
             lines.append(f"{ch['name']}: ярость окончена")
         if on:
             st["toggles"][key] = True
@@ -504,6 +510,8 @@ def install(a):
     turn_panel.install(a)
     _RA.install(a)                           # просьба о реакции: «Щит», «Невероятное уклонение», «Контрзаклинание?»
     _MP.install(a)                           # монстры и опыт: ЛД/ЛС, внезапность, логово, «Раздать опыт»
+    from turntables import mob_attack        # атаки толпы (Руководство Мастера): «нужно 14 → по 3 на попадание → 2 из 6»
+    mob_attack.install(a)
     _RS.install(a)                           # отдых с выбором, «Источник магии», волна дикой магии
     _IP.install(a)                           # предметы: заряды, неопознанные и проклятые, боеприпасы, свет
     _PC.install(a)                           # погоня без поля: дорожка на «Отряде» и телевизоре

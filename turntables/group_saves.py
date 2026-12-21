@@ -94,9 +94,10 @@ def install(a):
             r["ok"] = True
 
     def create(cid, actor_key, actor_name, label, ab, dc, half, parts, dtype_all, cond, target_keys, magical, spell=False, cover=None, sp="",
-               cond_opt=None):
+               cond_opt=None, exh=0):
         """Новая просьба о спасброске для целей; возвращает (id, строка для лога).
-        cond_opt — (раунды, «до хода», повторный спасбросок) состояния из окна «Действие»: при провале оно ляжет с ними."""
+        cond_opt — (раунды, «до хода», повторный спасбросок) состояния из окна «Действие»: при провале оно ляжет с ними.
+        exh — сколько уровней истощения при провале (таблицы случайностей: «Ледяной ветер»)."""
         db = get_db()
         rows = []
         for tkey in target_keys:
@@ -130,6 +131,8 @@ def install(a):
                 "sp": sp or ""}       # заклинание: «Порча», «Поражение», «Распад»… (turntables/spell_effects.py)
         if cond and cond_opt:
             data["cond_opt"] = dict(zip(("rounds", "until", "save"), cond_opt))
+        if exh:
+            data["exh"] = int(exh)
         gid = db.execute("INSERT INTO group_saves (campaign_id, data, created_at) VALUES (?, ?, ?)",
                          (cid, json.dumps(data, ensure_ascii=False), a.now())).lastrowid
         a.bump(cid)
@@ -291,6 +294,9 @@ def install(a):
                 opt = gs.get("cond_opt") or {}       # срок и повторный спасбросок, если Мастер их задал
                 a.tracker.add_condition(st, ctx, gs["cond"], opt.get("rounds"), dict(opt["until"]) if opt.get("until") else None, notes,
                                         dict(opt["save"]) if opt.get("save") else None)
+            if not r["ok"] and gs.get("exh") and st.get("exhaustion") is not None:     # провал — +уровни истощения
+                a.tracker.set_effects(st, ctx, [(c["key"], c.get("rounds")) for c in st["conditions"]],
+                                      min(6, st["exhaustion"] + gs["exh"]), notes)
             if gs.get("sp") and getattr(a, "spell_on_save", None):
                 a.spell_on_save(gs, cid, r["key"], r["ok"], st, ctx, pub_name, notes, amount)
             a.tracker.mark_roll(st, "save", r.get("d"), bool(r["ok"]))

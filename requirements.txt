@@ -5,3 +5,5 @@ cryptography>=42   # только для HTTPS (DND_HTTPS=1)
 openpyxl>=3.1     # таблицы вики: чтение и выгрузка файлов Excel (.xlsx)
 PyYAML>=6.0       # свойства заметок Obsidian (шапка между ---)
 latex2mathml>=3.77  # формулы $…$ в статьях (LaTeX → MathML, браузер рисует сам)
+numpy>=1.26       # стены по картинке поля (turntables/vtt_autowalls.py)
+opencv-python-headless>=4.9  # стены по картинке поля: обработка изображения, всё на этом компьютере

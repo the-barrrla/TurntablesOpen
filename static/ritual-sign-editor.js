@@ -1068,7 +1068,7 @@
 <div class="sgn-round" hidden><span data-times></span><label class="check"><input type="checkbox" data-flip> С отражением</label></div><p class="sgn-sym-note"></p></fieldset>
 <fieldset><legend>Помощь при построении</legend><div class="seg" role="group" aria-label="Сетка">${[['none', 'Без сетки'], ['cells', 'Клетка'], ['rings', 'Круги']].map(([id, text]) => `<button type="button" data-grid="${id}" aria-pressed="false">${text}</button>`).join('')}</div>
 <label class="check"><input type="checkbox" data-snap> Прилипание к точкам, углам и осям</label><label class="check"><input type="checkbox" data-angles> Подписывать углы у всех линий</label></fieldset>
-<fieldset class="sgn-sample"><legend>Как знак сложится из звёзд</legend><div class="seg" role="group" aria-label="Число участников">${[4, 5, 6, 7, 8].map(n => `<button type="button" data-count="${n}" aria-pressed="false" title="Участников: ${n}">${n}</button>`).join('')}</div>
+<fieldset class="sgn-sample"><legend>Как знак сложится из звёзд</legend><div class="seg" role="group" aria-label="Число участников">${[3, 4, 5, 6, 7, 8].map(n => `<button type="button" data-count="${n}" aria-pressed="false" title="Участников: ${n}">${n}</button>`).join('')}</div>
 <div class="sgn-figures"><figure><svg viewBox="-300 -300 600 600" role="img" aria-label="Небо сбора"></svg><figcaption>Небо сбора</figcaption></figure><figure><svg viewBox="-300 -300 600 600" role="img" aria-label="Знак в финале"></svg><figcaption>Знак в финале</figcaption></figure></div></fieldset>
 </div></div>
 <footer class="sgn-foot"><label><span>Название знака</span><input data-name maxlength="40" autocomplete="off"></label><span class="sgn-total"></span><p class="sgn-note" role="status"></p>
@@ -1205,7 +1205,7 @@
     items = opts.strokes && opts.strokes.length ? read(opts.strokes, 0) : [];
     clean = items; past = []; future = []; picked = new Set(); active = new Set();
     act = chain = arc = spot = hover = job = null;
-    count = opts.count >= 4 && opts.count <= 8 ? opts.count : 6;
+    count = opts.count >= 3 && opts.count <= 8 ? opts.count : 6;
     ui.title.textContent = items.length ? `Изменить знак «${opts.name}»` : 'Новый знак';
     ui.name.value = opts.name || '';
     ui.name.placeholder = opts.spare || 'Например, Герб отряда';

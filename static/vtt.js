@@ -111,6 +111,7 @@
       // размытая миниатюра — пока грузится картинка; под туманом её игроку и ТВ не показываем (она открыла бы всю карту)
       if (f.src.thumb && ((GM && !AS_TV) || !first.fog || first.fog.mode === 'none')) map.style.backgroundImage = 'url("' + f.src.thumb + '")';
       root.classList.toggle('vtt-unaligned', GM && f.aligned === false);
+      root.classList.toggle('vtt-gridauto', GM && !!f.grid_auto);         // сетку нашёл сайт сам — пусть Мастер проверит
       var t = root.querySelector('[data-vtt-title]'); if (t) t.textContent = f.title;
       drawGrid(); pickImage();
       Object.keys(els).forEach(function (id) { place(els[id], S.tokens[id]); });
@@ -459,6 +460,13 @@
     var cardId = null;
     function closeCard() { if (card) { card.remove(); card = null; } cardId = null; }
     function mine() { var id = Object.keys(S.tokens).filter(function (k) { return S.tokens[k].mine; })[0]; return id ? S.tokens[id] : null; }
+    /* «Кадр фишки» (static/token-edit.js, turntables/tokens.py): у выбранной фишки, если её можно править — t.tok */
+    api.tokBtn = function (t) {
+      var k = t.tok; if (!k || TV || AS_TV) return '';
+      return '<span data-token-for><button type="button" class="btn btn-small btn-ghost" data-token-edit data-src="' + esc(k.src) + '" data-fallback="' + esc(k.fallback) +
+        '" data-crop="' + esc(k.crop) + '" data-pcrop="' + esc(k.pcrop || '') + '" data-url="' + esc(k.url) + '" data-own="' + (k.own ? '1' : '') +
+        '" data-tip="Кадр фишки|подвинуть, увеличить, уменьшить; портрет не меняется">' + ic('u-portrait') + ' Кадр фишки</button></span>';
+    };
     function openCard(t) {
       closeCard();
       var l = t.live || {}, me = mine(), lines = [];
@@ -470,7 +478,7 @@
       card = document.createElement('div'); card.className = 'vtt-card vtt-ui s-' + t.side;
       card.innerHTML = '<b>' + esc(t.name) + (t.mine ? ' (вы)' : '') + '</b>' + lines.map(function (s) { return '<span>' + esc(s) + '</span>'; }).join('') +
         (api.cardExtra ? api.cardExtra(t) : '') +
-        (t.char && t.mine ? '<a class="btn btn-small" href="/character/' + t.char + '">Лист героя</a>' : '') + '<button type="button" class="vtt-card-x" aria-label="Закрыть">×</button>';
+        (t.char && t.mine ? '<span class="vc-btns"><a class="btn btn-small" href="/character/' + t.char + '">Лист героя</a>' + api.tokBtn(t) + '</span>' : '') + '<button type="button" class="vtt-card-x" aria-label="Закрыть">×</button>';
       stage.appendChild(card);
       card.querySelector('.vtt-card-x').onclick = closeCard;
     }

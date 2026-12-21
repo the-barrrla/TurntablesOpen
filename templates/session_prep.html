@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Подготовка сессии {{ s.number }}{% endblock %}
 {% block live_cid %}{{ c.id }}{% endblock %}
-{% block head_extra %}<link rel="stylesheet" href="{{ asset('session-prep.css') }}">{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('session-prep.css') }}"><link rel="stylesheet" href="{{ asset('ritual-setup.css') }}"><link rel="stylesheet" href="{{ asset('ritual-sign-editor.css') }}"><link rel="stylesheet" href="{{ asset('ritual-sign-picker.css') }}">{% endblock %}
 {% block content %}
 {% set status_names = {'planned': 'готова к игре' if prep.ready else 'черновик', 'running': 'идёт', 'finished': 'завершена'} %}
 <div class="prep-head">
@@ -113,6 +113,7 @@
     <a class="btn btn-ghost" href="{{ url_for('party', cid=c.id) }}">К отряду</a>
   </div>
 </form>
+{% if s.status == 'planned' %}{% include "_ritual_setup.html" %}{% endif %}
 <script>window.PREP = {files: {{ files|tojson }}, kinds: {{ kinds|tojson }},
   meta: {{ url_for('session_file_meta', fid=0)|tojson }}, edit: {{ url_for('session_file_edit', fid=0)|tojson }}, del: {{ url_for('session_file_delete', fid=0)|tojson }}};</script>
 <script src="{{ asset('session-prep.js') }}" defer></script>

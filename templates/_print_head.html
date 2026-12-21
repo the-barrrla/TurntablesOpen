@@ -1,0 +1,15 @@
+{# Шапка печатных страниц (turntables/print_export.py): свои шрифты и стили, без интернета #}
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="{{ asset('fonts/fonts.css') }}">
+<link rel="stylesheet" href="{{ asset('tokens.css') }}">
+<link rel="stylesheet" href="{{ asset('base.css') }}">
+<link rel="stylesheet" href="{{ asset('components.css') }}">
+<link rel="stylesheet" href="{{ asset('screens.css') }}">
+<link rel="stylesheet" href="{{ asset('reference.css') }}">
+<link rel="stylesheet" href="{{ asset('media.css') }}">
+<link rel="stylesheet" href="{{ asset('print-cards.css') }}">
+<script>addEventListener('DOMContentLoaded', function () {
+  var b = document.querySelector('[data-print]'); if (b) b.addEventListener('click', function () { window.print(); });
+  if (/[?&]auto=1/.test(location.search)) setTimeout(function () { window.print(); }, 400);
+});</script>

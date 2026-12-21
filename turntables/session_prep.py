@@ -199,6 +199,21 @@ def install(a):
 
     a.start_intro = start_intro
 
+    def preview_tv(cid, sid):
+        """Вступление подготовленной сессии — предпросмотром на телевизоре (конец генеральной репетиции ритуала сбора).
+        Сессия не начинается. Возвращает True, если вступление есть."""
+        s = get_db().execute("SELECT * FROM sessions WHERE id = ? AND campaign_id = ?", (sid, cid)).fetchone()
+        if s is None or s["status"] != "planned" or s["prep"] in ("", "{}"):
+            return False
+        steps = I.timeline(prep_of(s), files_map(session_files(sid)), s["title"], s["number"], splash=a.chapter_start(cid, s))
+        if not steps:
+            return False
+        run = dict(I.new_run(steps, time.time()), preview=True)
+        get_db().execute("UPDATE sessions SET intro_run = ? WHERE id = ?", (json.dumps(run, ensure_ascii=False), sid))
+        return True
+
+    a.session_preview_tv = preview_tv
+
     # ---------------- страница подготовки ----------------
     @app.route("/campaign/<int:cid>/prep")
     @a.admin_required
@@ -215,6 +230,8 @@ def install(a):
             db.commit()
         else:
             sid = s["id"]
+        if request.args.get("ritual"):      # «С ритуалом сбора»: блок ритуала сразу раскрыт
+            return redirect(url_for("session_prep", cid=cid, sid=sid, ritual=1) + "#ritual")
         return redirect(url_for("session_prep", cid=cid, sid=sid))
 
     def prep_from_form(f, old):
@@ -272,6 +289,7 @@ def install(a):
                                total=round(I.end_of(steps)), where=I.WHERE_NAMES, block_names=I.BLOCK_NAMES,
                                kinds=KIND_NAMES, max_mb=FILE_MAX_BYTES // (1024 * 1024),
                                shown=bool(run.get("steps")) and not run.get("preview"),
+                               ritual=a.ritual_setup(cid, sid), ritual_open=bool(request.args.get("ritual")),
                                accept=",".join("." + e for k in EXT.values() for e in sorted(k)))
 
     # ---------------- файлы сессии ----------------

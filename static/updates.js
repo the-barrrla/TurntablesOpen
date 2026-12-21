@@ -55,7 +55,21 @@
     setTimeout(tryShow, 600);
   }
 
+  // ролик в пояснении пункта: играет, пока пункт открыт; при «уменьшить движение» — только по кнопке
+  function reduced() { return matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('fx-reduced'); }
+  function videos() {
+    document.addEventListener('toggle', function (e) {
+      var d = e.target;
+      if (!d.classList || !d.classList.contains('upd-about')) return;
+      d.querySelectorAll('video').forEach(function (v) {
+        if (!d.open) { v.pause(); return; }
+        if (!reduced()) { var p = v.play(); if (p && p.catch) p.catch(function () { /* браузер не дал — есть кнопка */ }); }
+      });
+    }, true);
+  }
+
   function init() {
+    videos();
     document.querySelectorAll('[data-updates]').forEach(setup);
     popup();
   }

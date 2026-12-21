@@ -2875,12 +2875,126 @@
       "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
     },
     {
+      "id": "alms-box",
+      "name": "Коробка для пожертвований",
+      "kind": "gear",
+      "weight": 1.0,
+      "desc": "Небольшая запирающаяся коробка с прорезью — собирать подаяния на храм. Входит в набор священника, отдельно в «Книге игрока» не продаётся.",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "incense",
+      "name": "Благовония (упаковка)",
+      "kind": "gear",
+      "weight": 0,
+      "desc": "Палочки или смола, которые курят в кадиле и на алтаре. Входит в набор священника, отдельно в «Книге игрока» не продаётся.",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "censer",
+      "name": "Кадило",
+      "kind": "gear",
+      "weight": 1.0,
+      "desc": "Металлическая чаша на цепях: в ней во время обряда тлеют благовония. Входит в набор священника, отдельно в «Книге игрока» не продаётся.",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "vestments",
+      "name": "Облачение",
+      "kind": "gear",
+      "weight": 4.0,
+      "desc": "Церковные одежды для служб и обрядов. Входят в набор священника, отдельно в «Книге игрока» не продаются.",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "string",
+      "name": "Леска (10 футов)",
+      "kind": "gear",
+      "weight": 0,
+      "desc": "Тонкая прочная нить: натянуть у двери вместе с колокольчиком, связать что-то лёгкое. Входит в набор взломщика, отдельно в «Книге игрока» не продаётся.",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "sand-bag",
+      "name": "Сумочка с песком",
+      "kind": "gear",
+      "weight": 0,
+      "desc": "Мелкий песок, чтобы присыпать свежие чернила и они быстрее высохли. Входит в набор учёного, отдельно в «Книге игрока» не продаётся.",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
+      "id": "small-knife",
+      "name": "Небольшой нож",
+      "kind": "gear",
+      "weight": 0,
+      "desc": "Нож, чтобы очинить перо или вскрыть письмо. Это не оружие. Входит в набор учёного, отдельно в «Книге игрока» не продаётся.",
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+    },
+    {
       "id": "pack-burglar",
       "name": "Набор взломщика",
       "kind": "gear",
       "weight": 47.5,
       "cost": "16 зм",
       "desc": "Рюкзак, сумку с 1 000 металлических шариков, 10 футов лески, колокольчик, 5 свечек, ломик, молоток, 10 шлямбуров, закрытый фонарь, 2 фляги масла, рационы на 5 дней, трутницу и бурдюк. В набор также входит 50-футовая пеньковая верёвка, закреплённая сбоку.",
+      "contents": [
+        [
+          "backpack",
+          1
+        ],
+        [
+          "ball-bearings",
+          1
+        ],
+        [
+          "string",
+          1
+        ],
+        [
+          "bell",
+          1
+        ],
+        [
+          "candle",
+          5
+        ],
+        [
+          "crowbar",
+          1
+        ],
+        [
+          "hammer",
+          1
+        ],
+        [
+          "piton",
+          10
+        ],
+        [
+          "lantern-hooded",
+          1
+        ],
+        [
+          "oil",
+          2
+        ],
+        [
+          "rations",
+          5
+        ],
+        [
+          "tinderbox",
+          1
+        ],
+        [
+          "waterskin",
+          1
+        ],
+        [
+          "rope",
+          1
+        ]
+      ],
       "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
     },
     {
@@ -2890,6 +3004,52 @@
       "weight": 36,
       "cost": "39 зм",
       "desc": "Сундук, 2 контейнера для карт и свитков, комплект отличной одежды, бутылочку чернил, писчее перо, лампу, 2 фляги масла, 5 листов бумаги, флакон духов, воск и мыло.",
+      "contents": [
+        [
+          "chest",
+          1
+        ],
+        [
+          "case-map",
+          2
+        ],
+        [
+          "clothes-fine",
+          1
+        ],
+        [
+          "ink",
+          1
+        ],
+        [
+          "ink-pen",
+          1
+        ],
+        [
+          "lamp",
+          1
+        ],
+        [
+          "oil",
+          2
+        ],
+        [
+          "paper",
+          5
+        ],
+        [
+          "perfume",
+          1
+        ],
+        [
+          "sealing-wax",
+          1
+        ],
+        [
+          "soap",
+          1
+        ]
+      ],
       "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
     },
     {
@@ -2899,6 +3059,44 @@
       "weight": 61.5,
       "cost": "12 зм",
       "desc": "Рюкзак, ломик, молоток, 10 шлямбуров, 10 факелов, трутницу, рационы на 10 дней и бурдюк. В набор также входит 50-футовая пеньковая верёвка, закреплённая сбоку.",
+      "contents": [
+        [
+          "backpack",
+          1
+        ],
+        [
+          "crowbar",
+          1
+        ],
+        [
+          "hammer",
+          1
+        ],
+        [
+          "piton",
+          10
+        ],
+        [
+          "torch",
+          10
+        ],
+        [
+          "tinderbox",
+          1
+        ],
+        [
+          "rations",
+          10
+        ],
+        [
+          "waterskin",
+          1
+        ],
+        [
+          "rope",
+          1
+        ]
+      ],
       "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
     },
     {
@@ -2908,6 +3106,36 @@
       "weight": 38,
       "cost": "40 зм",
       "desc": "Рюкзак, спальник, 2 костюма, 5 свечек, рационы на 5 дней, бурдюк и набор для грима.",
+      "contents": [
+        [
+          "backpack",
+          1
+        ],
+        [
+          "bedroll",
+          1
+        ],
+        [
+          "clothes-costume",
+          2
+        ],
+        [
+          "candle",
+          5
+        ],
+        [
+          "rations",
+          5
+        ],
+        [
+          "waterskin",
+          1
+        ],
+        [
+          "disguise-kit",
+          1
+        ]
+      ],
       "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
     },
     {
@@ -2917,6 +3145,40 @@
       "weight": 59,
       "cost": "10 зм",
       "desc": "Рюкзак, спальник, столовый набор, трутницу, 10 факелов, рационы на 10 дней и бурдюк. В набор также входит 50-футовая пеньковая верёвка, закреплённая сбоку.",
+      "contents": [
+        [
+          "backpack",
+          1
+        ],
+        [
+          "bedroll",
+          1
+        ],
+        [
+          "mess-kit",
+          1
+        ],
+        [
+          "tinderbox",
+          1
+        ],
+        [
+          "torch",
+          10
+        ],
+        [
+          "rations",
+          10
+        ],
+        [
+          "waterskin",
+          1
+        ],
+        [
+          "rope",
+          1
+        ]
+      ],
       "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
     },
     {
@@ -2926,6 +3188,48 @@
       "weight": 24,
       "cost": "19 зм",
       "desc": "Рюкзак, одеяло, 10 свечек, трутницу, коробку для пожертвований, 2 упаковки благовоний, кадило, облачение, рационы на 2 дня и бурдюк.",
+      "contents": [
+        [
+          "backpack",
+          1
+        ],
+        [
+          "blanket",
+          1
+        ],
+        [
+          "candle",
+          10
+        ],
+        [
+          "tinderbox",
+          1
+        ],
+        [
+          "alms-box",
+          1
+        ],
+        [
+          "incense",
+          2
+        ],
+        [
+          "censer",
+          1
+        ],
+        [
+          "vestments",
+          1
+        ],
+        [
+          "rations",
+          2
+        ],
+        [
+          "waterskin",
+          1
+        ]
+      ],
       "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
     },
     {
@@ -2935,6 +3239,36 @@
       "weight": 10,
       "cost": "40 зм",
       "desc": "Рюкзак, научную книгу, бутылочку чернил, писчее перо, 10 листов пергамента, небольшую сумочку с песком и небольшой нож.",
+      "contents": [
+        [
+          "backpack",
+          1
+        ],
+        [
+          "book",
+          1
+        ],
+        [
+          "ink",
+          1
+        ],
+        [
+          "ink-pen",
+          1
+        ],
+        [
+          "parchment",
+          10
+        ],
+        [
+          "sand-bag",
+          1
+        ],
+        [
+          "small-knife",
+          1
+        ]
+      ],
       "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
     }
   ]

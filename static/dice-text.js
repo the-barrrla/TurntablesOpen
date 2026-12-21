@@ -270,8 +270,8 @@
       '<button type="button" class="roll-x" aria-label="Закрыть">×</button>' +
       '<div class="rq-eyebrow">' + icon('u-dice') + '<span>' + KIND[kind] + (kind === 'damage' && ctx.dtype ? ' (' + esc(ctx.dtype) + ')' : '') + '</span></div>' +
       '<h2 id="dice-h">' + esc(src.title || KIND[kind]) + '</h2>' +
-      '<div class="rq-who">' + (src.sub ? '<span class="rq-hero"><b>' + esc(src.sub) + '</b></span>' : '') +
-      '<span class="rq-bonus"><small>кости</small><b class="dice-f"></b></span></div>' +
+      (src.sub ? '<p class="rq-hero">' + esc(src.sub) + '</p>' : '') +
+      '<div class="rq-who"><span class="rq-bonus"><small>Кости</small><b class="dice-f"></b></span></div>' +
       '<p class="roll-how"></p>' +
       (kind === 'damage' ? '<label class="check small dice-crit"><input type="checkbox" name="crit"> <span>Критическое попадание — костей вдвое больше</span></label>' : '') +
       '<form class="roll-form rq-form" novalidate>' +
@@ -286,17 +286,16 @@
     var crit = function () { return !!(critEl && critEl.checked); };
     var value = function () { var r = range(d, crit()), v = parseInt(inp.value, 10); return v >= r.min && v <= r.max ? v : null; };
     var res = function () { return {kind: kind, dtype: ctx.dtype, title: src.title, total: total(d, value(), kind)}; };
+    // одна подсказка внизу — что делать с итогом; «бросайте за столом» уже сказано строкой «Бросьте …» сверху
     msg.textContent = dest.mode === 'none'
-      ? 'Бросок — настоящими костями за столом. Итог назовите вслух' + (root.LIVE && root.LIVE.admin ? ' или впишите в «Действие».' : ' — урон и лечение записывает тот, кто действует.')
-      : 'Бросок — настоящими костями за столом: сайт только прибавляет модификатор.';
+      ? 'Итог назовите вслух' + (root.LIVE && root.LIVE.admin ? ' или впишите в «Действие».' : ': урон и лечение записывает тот, кто действует.') : '';
     function update() {
       var r = range(d, crit()), v = value(), dice = r.n + 'к' + d.die;
       dlg.querySelector('.dice-f').textContent = label(d, crit());
       dlg.querySelector('.dice-l').textContent = r.n > 1 ? 'Сумма на костях' : 'Выпало на к' + d.die;
       inp.min = r.min; inp.max = r.max;
       dlg.querySelector('.roll-how').innerHTML = 'Бросьте <b>' + dice + '</b> и впишите ' + (r.n > 1 ? 'сумму' : 'результат') +
-        (d.mod ? ' — <b>' + (d.mod > 0 ? '+' : '−') + Math.abs(d.mod) + '</b> сайт прибавит сам.' : '.') +
-        ' <span class="muted">В среднем ' + Math.max(0, Math.floor(r.n * (d.die + 1) / 2 + d.mod)) + '.</span>';
+        (d.mod ? ' — <b>' + (d.mod > 0 ? '+' : '−') + Math.abs(d.mod) + '</b> сайт прибавит сам.' : '.');
       if (addP) {
         var cur = parseInt(dest.form.elements.amount.value, 10) || 0;
         addP.hidden = !(cur > 0);

@@ -259,12 +259,12 @@
 .cv-card > small:not(.chip-save) { font-size: var(--fs-xs); color: var(--muted); line-height: 1.25; }
 .cc-left { margin-top: auto; padding-top: .2rem; font-size: var(--fs-2xs); letter-spacing: .04em; text-transform: uppercase; color: color-mix(in srgb, var(--h) 60%, var(--text)); }
 .cv-card.last .cc-left { color: var(--accent2); font-weight: bold; }
-.cc-flag { order: 9; font-size: var(--fs-2xs); color: var(--red); border: 1px solid currentColor; border-radius: var(--r-pill); padding: 0 .45em; }
+.cc-flag { order: 9; font-size: var(--fs-2xs); color: var(--red); border: 1px solid currentColor; border-radius: var(--r-chip); padding: 0 .45em; }
 .cv-card > .cv-acts { position: absolute; top: .3rem; right: .35rem; }
 /* лента: значок в медальоне, срок на хвосте */
 .cond-ribbons { display: flex; flex-wrap: wrap; gap: .45rem .7rem; }
 .cv-ribbon { display: inline-flex; align-items: center; gap: .4rem; min-height: 1.9rem; max-width: 100%; font-size: var(--fs-sm);
-  border-radius: var(--r-pill) var(--r-xs) var(--r-xs) var(--r-pill); background: linear-gradient(90deg, color-mix(in srgb, var(--h) 26%, var(--panel)), color-mix(in srgb, var(--h) 8%, var(--panel))); }
+  border-radius: var(--r-chip) var(--r-xs) var(--r-xs) var(--r-chip); background: linear-gradient(90deg, color-mix(in srgb, var(--h) 26%, var(--panel)), color-mix(in srgb, var(--h) 8%, var(--panel))); }
 .cr-medal { display: grid; place-items: center; width: 1.9rem; height: 1.9rem; flex: none; border-radius: 50%; background: var(--hd); box-shadow: 0 0 0 2px color-mix(in srgb, var(--h) 55%, var(--hp-paper)), 0 1px 3px var(--shadow); }
 .cr-medal > .ic { width: 1.05rem; height: 1.05rem; color: var(--hp-paper); }
 .cv-ribbon.incap .cr-medal { box-shadow: 0 0 0 2px var(--red), 0 1px 3px var(--shadow); }

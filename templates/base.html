@@ -38,6 +38,7 @@
   {% if is_admin %}<link rel="stylesheet" href="{{ asset('rtables.css') }}">{% endif %}
   {% if current_user %}<link rel="stylesheet" href="{{ asset('music.css') }}">{% endif %}
   <link rel="stylesheet" href="{{ asset('search.css') }}">
+  {% if current_user %}<link rel="stylesheet" href="{{ asset('media.css') }}">{% endif %}{# фото к статьям справочника и вики #}
   <link rel="stylesheet" href="{{ asset('chat-ui.css') }}">
   <link rel="stylesheet" href="{{ asset('mappins.css') }}">
   <link rel="stylesheet" href="{{ asset('combat-plus.css') }}">
@@ -166,6 +167,7 @@
       {% if is_admin %}<a href="{{ url_for('admin') }}">Админка<span class="um-n" data-rulings-badge role="img" aria-label="На решение: {{ rul_n }}" title="Вопросы «На решение»"{% if not rul_n %} hidden{% endif %}><b>{{ rul_n }}</b></span></a>
       {% else %}<a href="{{ url_for('notes_page') }}">Мои заметки</a>
       <a href="{{ url_for('my_messages') }}">Тайные послания</a>{% endif %}
+      <a href="{{ url_for('ref_marks_page') }}">Мои закладки</a>
       <a href="{{ url_for('learn_page') }}">Обучение</a>
       <a href="{{ url_for('updates_page') }}">Обновления</a>
       <form method="post" action="{{ url_for('logout') }}">
@@ -377,6 +379,7 @@ document.addEventListener('keydown', function (e) { if (e.key === 'Escape') docu
 <script src="{{ asset('music.js') }}" defer></script>
 <script src="{{ asset('roll-extras.js') }}" defer></script>
 <script src="{{ asset('turn-panel.js') }}" defer></script>
+<script src="{{ asset('mob-attack.js') }}" defer></script>{# атаки толпы: инструмент Мастера в бою (turntables/mob_attack.py) #}
 <script src="{{ asset('combat-setup.js') }}" defer></script>
 <script src="{{ asset('live.js') }}" defer></script>
 {% if current_user and not is_admin %}<script src="{{ asset('hero-cards.js') }}" defer></script><script src="{{ asset('hero-reveal.js') }}" defer></script>{% endif %}{# раскрытый герой: карточка на весь экран #}
@@ -396,6 +399,7 @@ document.addEventListener('keydown', function (e) { if (e.key === 'Escape') docu
 <script src="{{ asset('selects.js') }}" defer></script>
 <script src="{{ asset('menu-float.js') }}" defer></script>{# выпадающие меню не прячутся под краем карточки и экрана #}
 <script src="{{ asset('files.js') }}" defer></script>
+<script src="{{ asset('media.js') }}" defer></script>{# фото к статьям: альбом, во весь экран, окно «Фото» (turntables/media.py) #}
 <script src="{{ asset('audioplayer.js') }}" defer></script>
 <script src="{{ asset('search.js') }}" defer></script>
 <script src="{{ asset('mappins.js') }}" defer></script>

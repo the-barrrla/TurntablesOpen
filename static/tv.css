@@ -92,7 +92,7 @@ html.tv-html { font-size: calc(var(--tvz, 1) * clamp(13px, min(1.2vw, 2.15vh), 4
 .tv-combat { display: flex; flex-direction: column; gap: .5rem; }
 .tv-combat-head { display: flex; align-items: center; gap: .6rem; }
 .tv-combat-head h2 { flex: 1; margin: 0; font-size: var(--fs-2xl); }
-.tv-pill { font-family: var(--font-ui); font-size: var(--fs-sm); padding: .2rem .7rem; border-radius: var(--r-pill); border: 1px solid var(--border); background: var(--panel); }
+.tv-pill { font-family: var(--font-ui); font-size: var(--fs-sm); padding: .2rem .7rem; border-radius: var(--r-chip); border: 1px solid var(--border); background: var(--panel); }
 .tv-wait { font-family: var(--font-ui); color: var(--accent2); margin: 0; animation: tv-breathe 2.4s ease-in-out infinite; }
 .tv-order { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .4rem; }
 .tv-cb-row { position: relative; display: grid; grid-template-columns: 2.4rem 2.6rem minmax(0, 1fr) minmax(7rem, 30%); align-items: center; gap: .7rem;
@@ -145,7 +145,7 @@ html.tv-html { font-size: calc(var(--tvz, 1) * clamp(13px, min(1.2vw, 2.15vh), 4
 .tv-journal ul { margin: 0; padding: 0; list-style: none; font-size: var(--fs-md); }
 .tv-journal li { padding: .15rem 0; }
 .tv-loot p { margin: .2rem 0; font-size: var(--fs-md); }
-.tv-loot-item { display: inline-block; margin: .1rem .3rem .1rem 0; padding: .05rem .5rem; border-radius: var(--r-pill); background: var(--accent-soft); font-family: var(--font-ui); font-size: var(--fs-xs); }
+.tv-loot-item { display: inline-block; margin: .1rem .3rem .1rem 0; padding: .05rem .5rem; border-radius: var(--r-chip); background: var(--accent-soft); font-family: var(--font-ui); font-size: var(--fs-xs); }
 
 /* лента событий: новые строки «выплывают» снизу */
 .tv-feed { min-height: 0; }
@@ -172,7 +172,7 @@ html.tv-html { font-size: calc(var(--tvz, 1) * clamp(13px, min(1.2vw, 2.15vh), 4
 @keyframes tv-rise { from { opacity: 0; transform: translateY(1.6rem) scale(.97); } to { opacity: 1; transform: none; } }
 
 /* плашка «Ход: …» */
-.tv-turn { position: fixed; left: 50%; bottom: 1rem; transform: translateX(-50%); z-index: 20; padding: .5rem 1.8rem; border-radius: var(--r-pill);
+.tv-turn { position: fixed; left: 50%; bottom: 1rem; transform: translateX(-50%); z-index: 20; padding: .5rem 1.8rem; border-radius: var(--r-chip);
   font-family: var(--font-head); font-size: var(--fs-2xl); background: color-mix(in srgb, var(--panel) 92%, transparent); border: 2px solid var(--accent2);
   box-shadow: 0 .4rem 1.6rem var(--shadow), 0 0 1.2rem color-mix(in srgb, var(--accent2) 35%, transparent); white-space: nowrap; }
 .tv-turn b { color: var(--accent2); }

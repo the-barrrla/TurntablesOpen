@@ -54,3 +54,21 @@
 .tip-pop .upd-tip ul { gap: .35em; }
 .tip-pop .upd-tip li { position: relative; display: block; padding-left: 1em; color: var(--text); line-height: var(--lh-snug, 1.35); }
 .tip-pop .upd-tip li::before { content: ""; position: absolute; left: .1em; top: .55em; width: .4em; height: .4em; border-radius: 50%; background: var(--accent); }
+/* пункт с пояснением: нажатие раскрывает, что именно и где сделано */
+.upd-about > summary { display: block; cursor: pointer; list-style: none; border-radius: var(--r-sm); }
+.upd-about > summary::-webkit-details-marker { display: none; }
+.upd-about > summary::before { content: none; }   /* общий «▸» у details (screens.css): тут своя стрелка после текста */
+.upd-about > summary::after { content: ""; display: inline-block; width: .42em; height: .42em; margin-left: .55em; vertical-align: .18em;
+  border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); transition: transform var(--dur-1, .15s) ease-out; }
+.upd-about[open] > summary::after { transform: rotate(-135deg); vertical-align: -.05em; }
+@media (hover: hover) { .upd-about > summary:hover { color: var(--accent-text); } .upd-about > summary:hover::after { border-color: currentColor; } }
+.upd-about > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.upd-full { margin-top: var(--sp-2); display: grid; gap: var(--sp-3); }
+.upd-full p { margin: 0; color: var(--muted); font-size: var(--fs-sm); line-height: var(--lh-body, 1.5); max-width: 62ch; }
+.upd-full a { color: var(--accent-text); text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: .2em; }
+@media (hover: hover) { .upd-full a:hover { text-decoration-color: currentColor; } }
+.upd-fig { margin: 0; }
+.upd-fig img, .upd-fig video { display: block; max-width: 100%; height: auto; border-radius: var(--r-lg); border: var(--border-w) solid var(--hairline); background: var(--bg2); }
+.upd-fig figcaption { margin-top: var(--sp-1); color: var(--muted); font-family: var(--font-ui); font-size: var(--fs-xs, .8rem); }
+@media (prefers-reduced-motion: reduce) { .upd-about > summary::after { transition: none; } }
+.fx-reduced .upd-about > summary::after { transition: none; }

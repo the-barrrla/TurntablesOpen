@@ -27,30 +27,37 @@ def phase(rid):
     return q("SELECT phase FROM ritual_run WHERE id=?", (rid,))[0]["phase"]
 
 
-# --- репетиция: всё как в настоящем сборе, но кампания не меняется, а аккаунты в конце удаляются
+# --- генеральная репетиция на подготовленном ритуале: всё как по-настоящему, в конце — снова подготовленный ритуал
 x("UPDATE tv_screen SET campaign_id=NULL, page='' WHERE id=1") if q("SELECT 1 FROM tv_screen") else None
 members_before = q("SELECT * FROM campaign_members WHERE campaign_id=?", (cid,))
-ok(manage("prepare", cid=cid, names="\n".join(NAMES), rehearsal="1").status_code == 302, "репетиция подготовлена")
+sign_before = q("SELECT sign FROM campaigns WHERE id=?", (cid,))[0]["sign"]
+ok(manage("prepare", cid=cid, names="\n".join(NAMES)).status_code == 302, "ритуал подготовлен")
 rid = q("SELECT id FROM ritual_run")[0]["id"]
-ok(q("SELECT rehearsal FROM ritual_run")[0]["rehearsal"] == 1 and "Репетиция." in gm.get("/admin/ritual").text, "сбор помечен как репетиция")
+ok("Генеральная репетиция" in gm.get("/admin/ritual").text, "на пульте подготовленного ритуала — «Генеральная репетиция»")
 ids = [r["uid"] for r in q("SELECT uid FROM ritual_seat ORDER BY uid")]
 first = tickets()
 c, r = login(*first[0])
 ok(r.request.path == "/login" and "Сбор ещё не начался" in r.text, "до начала ритуала по приглашению не войти")
-manage("start", rid=rid)
+manage("rehearse", rid=rid)
+ok(tuple(dict(q("SELECT phase, rehearsal FROM ritual_run")[0]).values()) == ("gather", 1), "репетиция идёт на том же ритуале")
+page = gm.get("/admin/ritual").text
+ok("Генеральная репетиция." in page and "data-sure=\"Новый пароль во время репетиции" in page, "пульт предупреждает: «Новый пароль» испортит свиток")
 for uid in ids:
     manage("admit", rid=rid, uid=uid)
 x("UPDATE ritual_run SET finale=0")
 ok(gm.get("/ritual/state").json["phase"] == "learn", "одному: «впустить вручную» каждого — финал — обучение")
 for uid in ids:
     manage("absent", rid=rid, uid=uid)
-ok(phase(rid) == "leaving", "«продолжить без игрока» у каждого — отряд уходит")
+ok(phase(rid) == "leaving", "«Отпустить» у каждого — отряд уходит")
 x("UPDATE ritual_run SET finale=0")
-ok(gm.get("/ritual/state").json["phase"] == "done", "репетиция окончена")
-ok(not q("SELECT 1 FROM users WHERE id IN (%s)" % ",".join(map(str, ids))), "аккаунты репетиции удалены")
+gm.get("/ritual/state")
+ok(phase(rid) == "draft" and q("SELECT rehearsal FROM ritual_run WHERE id=?", (rid,))[0]["rehearsal"] == 0, "репетиция окончена — ритуал снова подготовлен")
+ok(tickets() == first, "свитки подходят прежние")
+ok(len(q("SELECT 1 FROM users WHERE id IN (%s)" % ",".join(map(str, ids)))) == len(ids), "аккаунты новичков на месте")
 ok(q("SELECT * FROM campaign_members WHERE campaign_id=?", (cid,)) == members_before, "состав кампании не изменился")
-ok(not q("SELECT 1 FROM tv_screen WHERE campaign_id=? AND page='party'", (cid,)), "телевизор на кампанию не переключался")
-ok("Со стартовым паролем" not in gm.get("/admin/ritual").text, "после репетиции никого «со стартовым паролем» нет")
+ok(q("SELECT sign FROM campaigns WHERE id=?", (cid,))[0]["sign"] == sign_before, "знак кампании не изменился")
+ok(not q("SELECT 1 FROM tv_screen WHERE campaign_id=? AND page='party'", (cid,)), "без подготовленной сессии телевизор на кампанию не переключался")
+manage("cancel", rid=rid)
 
 # --- возврат к началу: те же логины и пароли, пройденное сброшено, планшеты выходят из аккаунтов
 ok(manage("prepare", cid=cid, names="\n".join(NAMES)).status_code == 302, "новый сбор подготовлен")

@@ -14,6 +14,7 @@
   const stopOf = p => p.ready ? READY : String(Math.max(0, path.stops.findIndex(s => s.label === p.step && (p.progress === undefined || s.progress === p.progress))));
   const change = value => value === READY ? {step: 'Готов', ready: true} : (({label, icon, mood, progress}) => ({step: label, icon, mood, progress}))(path.stops[value]);
   const key = 'turntables.ritual-rehearsal.v4', tabKey = 'turntables.ritual-lab.tab', speedKey = 'turntables.ritual-lab.speed';
+  const deviceKey = 'turntables.ritual-lab.device', wideKey = 'turntables.ritual-lab.wide';
   // Скорость репетиции: замедлить немного или ускорить до 4×. На телевизоре сцена всегда идёт как есть.
   const speeds = [.5, .75, 1, 1.5, 2, 3, 4];
   const Signs = window.RitualSigns, Scene = window.RitualScene, lab = window.LAB_UI || {};
@@ -26,7 +27,9 @@
   // и у страницы с диска — только в этом браузере.
   const Editor = window.RitualSignEditor, Svg = window.RitualSignSvg;
   const shelf = lab.ritual_admin ? Editor.server(lab.ritual_admin, lab.csrf) : Editor.local('turntables.ritual-signs');
-  for (const def of lab.ritual_signs || (shelf.list ? shelf.list() : [])) { try { Signs.add(def); } catch { /* нечитаемый знак просто не показываем */ } }
+  // рисунки своих знаков — их получает и планшет игрока, как с сайта (data-sign-def)
+  const defs = new Map(), keep = def => { Signs.add(def); defs.set(def.id, def); return def; };
+  for (const def of lab.ritual_signs || (shelf.list ? shelf.list() : [])) { try { keep(def); } catch { /* нечитаемый знак просто не показываем */ } }
   // Названия, описания и значки сцен — те же, что у плиток на странице Мастера (ritual-previews/scenes.js).
   const shown = window.RitualPreviews || {intros: [], rooms: []};
   const meta = {intro: Object.fromEntries(shown.intros.map(s => [s.id, s])), room: Object.fromEntries(shown.rooms.map(s => [s.id, s]))};
@@ -119,7 +122,7 @@
   }
   // Файлы SVG (static/ritual-sign-svg.js): каждый сразу становится знаком, выбранным остаётся последний.
   async function load(files) {
-    const {saved, notes} = await Svg.each(files, async def => { const made = await shelf.save(def); Signs.add(made); return made; });
+    const {saved, notes} = await Svg.each(files, async def => keep(await shelf.save(def)));
     if (saved.length) { pick.sign = saved[saved.length - 1].id; signTiles(); start(); }
     const note = byId('sign-note');
     note.textContent = notes.join(' '); note.hidden = !notes.length;
@@ -132,8 +135,7 @@
       count: pick.count, spare: Editor.spare(),
       name: sign && sign.name, strokes: sign && Signs.lines(sign.id), base: sign ? null : {id: pick.sign, name: Signs.name(pick.sign)},
       async save(def) {
-        const saved = await shelf.save({...def, id: sign && sign.id});
-        Signs.add(saved);
+        const saved = keep(await shelf.save({...def, id: sign && sign.id}));
         pick.sign = saved.id;
         signTiles(); start();
       }
@@ -144,12 +146,12 @@
     const sign = mine();
     if (!sign || !confirm(`Удалить знак «${sign.name}»? Вернуть его будет нельзя.`)) return;
     try { await shelf.remove(sign.id); } catch (error) { byId('status').textContent = error.message; return; }
-    Signs.remove(sign.id);
+    Signs.remove(sign.id); defs.delete(sign.id);
     pick.sign = Signs.DEFAULT;
     signTiles(); start();
   });
   function countSwitch() {
-    for (let n = 4; n <= 8; n++) {
+    for (let n = 3; n <= 8; n++) {
       const option = document.createElement('label'), input = radio('count', String(n)), text = document.createElement('span');
       text.textContent = n;
       option.append(input, text);
@@ -214,6 +216,7 @@
         const value = name.value.trim() || p.name;
         name.value = value;
         scene.updatePlayer(p.id, {name: value, gender: gender(value)});
+        if (i === held && !touching) openTablet(held);      // на экране игрока — новое имя
       });
       nameLabel.append(hint, name);
       const join = document.createElement('button');
@@ -234,7 +237,7 @@
 
   const phases = ['gathering', 'finale', 'tutorial', 'complete'];
   const messages = {
-    gathering: 'Впускайте участников кнопкой «Впустить» у имени или всех сразу. Входы сохраняются при обновлении страницы.',
+    gathering: 'Впускайте участников касанием предмета на экране игрока, кнопкой «Впустить» у имени или всех сразу. Входы сохраняются при обновлении страницы.',
     finale: 'Финал: места участников складываются в знак кампании — 10 секунд.',
     tutorial: 'Комната ожидания: выбирайте у участников главу туториала — на сцене будет то же, что на телевизоре. «Готов» — последний этап.',
     departing: 'Все готовы — открывается «Отряд».',
@@ -266,6 +269,64 @@
     document.querySelector('[data-tally="joined"]').textContent = `${joined} из ${total}`;
     document.querySelector('[data-tally="ready"]').textContent = `${ready} из ${total} готовы`;
     byId('status').textContent = messages[phase];
+    syncTablet();
+  }
+
+  // ---- Экран игрока: тот же экран касания, что у игрока с аккаунтом (ritual-tablet.html в рамке телефона, планшета или ПК) ----
+  // Касание предмета впускает игрока на сцене — как на сайте отметка с его экрана впускает его на телевизоре.
+  // Экран остаётся у этого игрока: можно смотреть, как приход разыгрывается на телевизоре. Другого игрока выбирают
+  // в списке «Чей»; у вошедшего экран сразу «после касания», а «Повторить касание» проигрывает его ещё раз только на экране.
+  const tablet = byId('tablet'), device = byId('device'), who = byId('tablet-who'), again = byId('tablet-again');
+  const screens = document.querySelector('.rl-screens');
+  let held = 0, touching = false, heldIn = false;      // чей экран; идёт касание; вошёл ли игрок на открытом экране
+  // Вид экрана: телефон 375×812 или планшет и ПК 1180×820 — страница в настоящем размере, уменьшенная до рамки.
+  const SIZES = {phone: 375, desk: 1180};
+  const fit = () => device.style.setProperty('--k', String(device.clientWidth / SIZES[screens.dataset.device]));
+  new ResizeObserver(fit).observe(device);
+  function deviceKind(kind) {
+    screens.dataset.device = SIZES[kind] ? kind : 'phone';
+    for (const input of document.querySelectorAll('input[name="device"]')) input.checked = input.value === screens.dataset.device;
+    fit();
+  }
+  for (const input of document.querySelectorAll('input[name="device"]')) input.addEventListener('change', () => {
+    deviceKind(input.value);
+    try { localStorage.setItem(deviceKey, input.value); } catch { /* вид экрана просто не запомнится */ }
+  });
+  try { deviceKind(localStorage.getItem(deviceKey) || 'phone'); } catch { deviceKind('phone'); }
+  const joinedSeats = () => scene.players.map((p, i) => p.joined ? i : -1).filter(i => i >= 0);
+  function openTablet(i, replay = false) {
+    const p = scene.players[i];
+    held = i; touching = false; heldIn = !!p.joined;
+    const ask = new URLSearchParams({intro: pick.intro, seat: String(i), count: String(scene.players.length), sign: pick.sign, name: p.name, camp: 'ШТРИХ',
+      joined: joinedSeats().join(','), done: p.joined && !replay ? '1' : '0', quiet: byId('sound').checked ? '0' : '1', reduced: byId('reduced').checked ? '1' : '0'});
+    if (defs.has(pick.sign)) ask.set('def', JSON.stringify(defs.get(pick.sign)));
+    tablet.src = 'ritual-tablet.html?' + ask;
+    who.value = String(i);
+    again.hidden = !p.joined;
+  }
+  function whoList() {
+    who.replaceChildren(...scene.players.map((p, i) => new Option(`${i + 1}. ${p.name}`, String(i))));
+    held = Math.min(held, scene.players.length - 1);
+  }
+  who.addEventListener('change', () => openTablet(Number(who.value)));
+  again.addEventListener('click', () => openTablet(held, true));
+  addEventListener('message', event => {
+    if (event.source !== tablet.contentWindow || !event.data || event.data.ritualTablet !== 'touch') return;
+    const p = scene.players[event.data.seat];
+    if (!p || p.joined) return;      // повтор у вошедшего — только на экране
+    touching = true; scene.join(p.id);
+  });
+  // Сцена изменилась: экран узнаёт, кто вошёл (чужие предметы зажигаются); подписи в списке — с отметкой входа.
+  // Игрока этого экрана впустили кнопкой или сбор начали заново — экран открывается заново в нужном состоянии.
+  function syncTablet() {
+    if (who.options.length !== scene.players.length) return;
+    scene.players.forEach((p, i) => { who.options[i].text = `${i + 1}. ${p.name}${p.joined ? (p.gender === 'f' ? ' — вошла' : ' — вошёл') : ''}`; });
+    if (tablet.contentWindow) tablet.contentWindow.postMessage({ritualJoined: joinedSeats()}, '*');
+    const joined = !!scene.players[held].joined;
+    again.hidden = !joined;
+    if (joined === heldIn) return;
+    if (touching && joined) { heldIn = true; touching = false; }      // вошёл своим касанием: экран уже «после касания»
+    else if (!touching) openTablet(held);
   }
 
   function start(saved) {
@@ -290,6 +351,7 @@
     roster(saved ? players : scene.players);      // у сохранённой репетиции этапы — из сохранения
     if (saved) scene.restore(saved);
     if (scene.phase === 'complete') party();
+    whoList(); openTablet(held);      // экран того же игрока, что был выбран
     scene.setReducedMotion(byId('reduced').checked);
     scene.setSpeed(speeds[byId('speed').value]);
     // Sound is on by default; a browser that holds audio back starts it on the first click or key press.
@@ -307,6 +369,7 @@
   byId('sound').addEventListener('change', async () => {
     try { await scene.setSound(byId('sound').checked); }
     catch { byId('sound').checked = false; byId('status').textContent = 'Браузер не включил звук. Попробуйте ещё раз.'; }
+    if (!touching) openTablet(held);      // звук экрана игрока — тем же переключателем
   });
   byId('music').addEventListener('change', () => scene.setMusic(byId('music').checked));
   function showSpeed() {
@@ -325,7 +388,23 @@
     try { localStorage.setItem(speedKey, String(speeds[byId('speed').value])); } catch { /* без хранилища скорость просто не запомнится */ }
   });
   byId('reduced').checked = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  byId('reduced').addEventListener('change', () => scene.setReducedMotion(byId('reduced').checked));
+  byId('reduced').addEventListener('change', () => {
+    scene.setReducedMotion(byId('reduced').checked);
+    if (!touching) openTablet(held);
+  });
+  // Шаблоны сворачиваются: сцена и экран игрока занимают всю ширину. Выбор запоминается.
+  function wide(on) {
+    document.querySelector('.rl-main').classList.toggle('is-wide', on);
+    byId('side').hidden = on;
+    byId('wide').setAttribute('aria-expanded', String(!on));
+    byId('wide').querySelector('span').textContent = on ? 'Показать шаблоны' : 'Свернуть шаблоны';
+  }
+  byId('wide').addEventListener('click', () => {
+    const on = !byId('side').hidden;
+    wide(on);
+    try { localStorage.setItem(wideKey, on ? '1' : ''); } catch { /* без хранилища выбор просто не запомнится */ }
+  });
+  try { wide(localStorage.getItem(wideKey) === '1'); } catch { /* шаблоны открыты */ }
   byId('full').addEventListener('click', async () => {
     try { await byId('preview').requestFullscreen(); }
     catch { byId('status').textContent = 'Полноэкранный режим недоступен в этом браузере.'; }
@@ -339,7 +418,7 @@
   let saved;
   try {
     const parsed = JSON.parse(localStorage.getItem(key));
-    if (parsed && Array.isArray(parsed.players) && parsed.players.length >= 4 && parsed.players.length <= 8
+    if (parsed && Array.isArray(parsed.players) && parsed.players.length >= 3 && parsed.players.length <= 8
       && parsed.players.every(p => p && typeof p.id === 'string' && typeof p.name === 'string')
       && new Set(parsed.players.map(p => p.id)).size === parsed.players.length) saved = parsed;
   } catch { /* An empty or obsolete rehearsal starts a new sky. */ }
@@ -351,7 +430,7 @@
     if (scenes.room.some(s => s.id === asked.get('room'))) pick.room = asked.get('room');
     if (Signs.has(asked.get('sign'))) pick.sign = asked.get('sign');
     const count = Number(asked.get('count'));
-    if (count >= 4 && count <= 8) pick.count = count;
+    if (count >= 3 && count <= 8) pick.count = count;
   }
   window.ritualLab = {get scene() { return scene; }};      // для снимков и проверок из консоли
   start(saved);

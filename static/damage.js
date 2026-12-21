@@ -37,7 +37,8 @@
     if (!fd.getAll('target').length) { clear(); return; }
     var src = f.querySelector('#src_sel'), t = f.querySelector('input[name=type]:checked').value;
     var sel = Array.prototype.filter.call(f.querySelectorAll('.act-src[data-for~="' + t + '"] select'), function (s) { return s.value; })[0];
-    fd.set('src_sel', sel ? sel.id + '=' + sel.value : (src ? src.value : ''));
+    var so = sel && sel.selectedOptions[0];        // у приёма без оружия свой адрес в data-src («src-melee=punch»)
+    fd.set('src_sel', sel ? (so && so.dataset.src) || sel.id + '=' + sel.value : (src ? src.value : ''));
     fetch(url, {method: 'POST', body: fd, credentials: 'same-origin', headers: {'X-Requested-With': 'fetch'}})
       .then(function (r) { return r.json(); }).then(function (j) {
         if (my !== seq || !j.ok) return;

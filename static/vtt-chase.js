@@ -2,7 +2,7 @@
    У всех: дорожка «бегущие фишки» внизу поля — участники по расстоянию, промежутки в футах, раунд; последнее
    осложнение (на телевизоре — крупно на несколько секунд). У Мастера: окно «Погоня» (⋯ → Погоня или кнопка на дорожке):
    начать с выделенными фишками (кто убегает, местность, фора), «Ход», «Рывок», истощение, осложнение по к20, выбыл,
-   следующий раунд, закончить. Сервер: turntables/vtt_chase.py (/map/<id>/chase). Подключается из static/vtt.js. */
+   следующий раунд, закончить. Спасбросок или проверка героя из осложнения — сразу окном у игрока. Сервер: turntables/vtt_chase.py (/map/<id>/chase). Подключается из static/vtt.js. */
 (function () {
   'use strict';
   window.VTTChase = function (api) {
@@ -11,6 +11,7 @@
     var bar = null, dlg = null, lastN = null, flash = null, flashTimer = 0, key = '';
     function chase() { return (S.field || {}).chase || null; }
     function letter(n) { return esc((n || '?').trim().charAt(0).toUpperCase()); }
+    function isPc(r) { return r.key === undefined || /^pc:/.test(r.key); }   // фишка героя (в старых погонях ключа нет — сервер разберётся)
     function alive(c) { return c.runners.filter(function (r) { return !r.out; }).sort(function (a, b) { return b.pos - a.pos; }); }
 
     /* ---------- дорожка ---------- */
@@ -52,7 +53,10 @@
     function drawDlg() {
       if (!dlg) return;
       var c = chase(), h = '<h2>Погоня</h2>';
-      var terr = function (v) { return '<label>Где <select data-ch-terrain><option value="city"' + (v !== 'wild' ? ' selected' : '') + '>Город</option><option value="wild"' + (v === 'wild' ? ' selected' : '') + '>Дикая местность</option></select></label>'; };
+      var terr = function (v, bare) {   // bare — в строке раунда: без подписи над списком, чтобы список стоял вровень с «Раундом» и кнопкой
+        var s = '<select data-ch-terrain aria-label="Местность"><option value="city"' + (v !== 'wild' ? ' selected' : '') + '>Город</option><option value="wild"' + (v === 'wild' ? ' selected' : '') + '>Дикая местность</option></select>';
+        return bare ? s : '<label>Где ' + s + '</label>';
+      };
       if (!c) {
         var sel = api.selected().map(function (id) { return S.tokens[id]; });
         h += '<p class="vtt-muted">Погоня показывает дорожку с расстояниями: кто впереди и на сколько футов. Выделите на поле фишки участников, отметьте, кто убегает, и начните. Бой при этом не меняется.</p>';
@@ -63,7 +67,7 @@
         dlg.innerHTML = h; return;
       }
       var order = alive(c), outs = c.runners.filter(function (r) { return r.out; });
-      h += '<div class="row"><b>Раунд ' + c.round + '</b>' + terr(c.terrain) + '<button type="button" class="btn btn-small" data-ch="round">Следующий раунд</button></div>';
+      h += '<div class="row"><b>Раунд ' + c.round + '</b>' + terr(c.terrain, true) + '<button type="button" class="btn btn-small" data-ch="round">Следующий раунд</button></div>';
       h += '<ul class="vtt-list vtt-chlist">' + order.concat(outs).map(function (r, i) {
         var over = r.dashes > r.free, gap = !r.out && i ? order[i - 1].pos - r.pos : null;
         return '<li class="' + (r.out ? 'out' : '') + '"><span class="nm"><b>' + esc(r.name) + ' <i class="vc-side s-' + r.side + '">' + (r.side === 'quarry' ? 'беглец' : 'преследует') + '</i></b>' +
@@ -72,10 +76,10 @@
             '<span class="vc-acts"><button type="button" class="btn btn-small" data-ch="move" data-id="' + r.id + '" data-tip="Движение на скорость">Ход</button>' +
             '<button type="button" class="btn btn-small" data-ch="dash" data-id="' + r.id + '" data-tip="Движение и Рывок: две скорости">Рывок</button>' +
             '<button type="button" class="btn btn-small btn-ghost" data-ch="exh" data-id="' + r.id + '" data-tip="Провалил проверку Телосложения: +1 уровень истощения">+ истощ.</button>' +
-            '<input type="number" min="1" max="20" placeholder="к20" data-ch-roll="' + r.id + '" aria-label="Осложнение: выпало на к20"><button type="button" class="btn btn-small btn-ghost" data-ch="comp" data-id="' + r.id + '" data-tip="Осложнение в конце хода по выпавшему к20">Осложнение</button>' +
+            '<input type="number" min="1" max="20" placeholder="к20" data-ch-roll="' + r.id + '" aria-label="Осложнение: выпало на к20"><button type="button" class="btn btn-small btn-ghost" data-ch="comp" data-id="' + r.id + '" data-tip="Осложнение в конце хода по выпавшему к20|спасбросок или проверка героя — сразу окном у игрока">Осложнение</button>' +
             '<button type="button" class="icon-btn" data-ch="out" data-id="' + r.id + '" aria-label="Выбыл: пойман, ушёл или сдался" data-tip="Выбыл: пойман, ушёл или сдался">×</button></span>') + '</li>';
       }).join('') + '</ul>';
-      if (c.last) h += '<p class="vtt-enc"><b>' + esc(c.last.who) + ', к20: ' + c.last.roll + '</b><small>' + esc(c.last.text) + '</small></p>';
+      if (c.last) h += '<p class="vtt-enc"><b>' + esc(c.last.who) + ', к20: ' + c.last.roll + '</b><small>' + esc(c.last.text) + (c.last.asked ? ' <span class="vtt-muted">У игрока окно: ' + esc(c.last.asked) + '.</span>' : '') + '</small></p>';
       h += '<p class="vtt-muted">' + esc((c.notes || {}).dash || '') + ' ' + esc((c.notes || {}).escape || '') + ' Осложнение бросают в конце хода участника; на 11–20 осложнений нет.</p>' +
         '<form method="dialog" class="row"><button type="button" class="btn btn-danger" data-ch="end">Закончить погоню</button><button class="btn btn-ghost">Закрыть</button></form>';
       dlg.innerHTML = h;

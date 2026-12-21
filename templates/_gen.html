@@ -1,0 +1,64 @@
+{# Общие куски генераторов из нескольких таблиц (turntables/gen_*.py; подключаются {% import "_gen.html" as gen %}):
+   поля «Ваши броски», подпись «чей бросок» со ссылкой «другое», таблица с выбором строки и её скрипт, «Скопировать». #}
+
+{# поля бросков Мастера: defs — [(ключ, подпись, кость)], raw — что вписано; fold — свёрнуты, пока ничего не вписано #}
+{% macro rolls(defs, raw, note='', fold=false) -%}
+{% if fold %}<details class="gn-fold"{% if raw.values()|select|list %} open{% endif %}>
+  <summary>Ваши броски <small class="muted">— необязательно: пустое сайт бросит сам{{ note }}</small></summary>
+{% else %}<fieldset class="gn-set">
+  <legend>Ваши броски <small class="muted">— необязательно: пустое сайт бросит сам{{ note }}</small></legend>
+{% endif %}
+  <div class="gn-fields gn-rolls">
+    {%- for k, title, die in defs %}
+    <label class="gn-f"><span><b class="rt-die">к{{ die }}</b> {{ title }}</span>
+      <input type="text" name="{{ k }}" value="{{ raw[k] }}" inputmode="numeric" maxlength="3" placeholder="1–{{ die }}" autocomplete="off"></label>
+    {%- endfor %}
+  </div>
+{% if fold %}</details>{% else %}</fieldset>{% endif %}
+{%- endmacro %}
+
+{# «другое», нажатое раньше, — чтобы форма его не теряла #}
+{% macro keep(again) %}{% for k, n in again.items() %}<input type="hidden" name="x_{{ k }}" value="{{ n }}">{% endfor %}{% endmacro %}
+
+{# чей бросок: got — {ключ: (число, бросок Мастера?)}, more — {ключ: адрес «другое»}, what — чей это бросок, если под полем их два #}
+{% macro by(got, k, die, more=none, what='') -%}
+<small class="muted gn-by">{{ what ~ ' — ' if what }}к{{ die }}: {{ got[k][0] }} · {{ 'ваш бросок' if got[k][1] else 'бросил сайт' }}{% if more and more[k] %} · <a href="{{ more[k] }}">другое</a>{% endif %}</small>
+{%- endmacro %}
+
+{# таблица: число в первой ячейке — кнопка «взять эту строку» (нужен pick_script и форма id="gn-form") #}
+{% macro table(k, title, die, rows, pick=true) -%}
+<table class="rt-rows gn-table">
+  <thead><tr><th scope="col">к{{ die }}</th><th scope="col">{{ title }}</th></tr></thead>
+  <tbody>
+    {%- for r in rows %}
+    <tr{% if r.on %} class="on"{% endif %}><td class="rt-n">{% if pick %}<button type="button" class="gn-setroll" data-gn-roll="{{ k }}" data-gn-n="{{ r.lo }}" aria-label="Взять строку {{ r.label }}">{{ r.label }}</button>{% else %}{{ r.label }}{% endif %}</td><td>{{ r.text }}</td></tr>
+    {%- endfor %}
+  </tbody>
+</table>
+{%- endmacro %}
+
+{% macro pick_script() -%}
+<script>
+/* «Взять эту строку»: номер строки — в поле броска формы, «другое» для неё сбрасывается, форма отправляется */
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('[data-gn-roll]'); if (!b) return;
+  var form = document.getElementById('gn-form'), f = form && form.elements[b.dataset.gnRoll]; if (!f) return;
+  f.value = b.dataset.gnN;
+  var x = form.elements['x_' + b.dataset.gnRoll]; if (x) x.remove();
+  form.submit();
+});
+</script>
+{%- endmacro %}
+
+{% macro copy_script(what='текст') -%}
+<script>
+/* «Скопировать»: текст из поля — в буфер; если буфер недоступен (адрес без https), выделить и скопировать по-старому */
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('[data-gn-copy]'); if (!b) return;
+  var f = document.getElementById(b.dataset.gnCopy), t = f ? f.value.trim() : ''; if (!t) return;
+  var done = function () { if (window.Toast) Toast.ok('Скопировано: ' + t); };
+  var old = function () { f.focus(); f.select(); try { document.execCommand('copy'); done(); } catch (err) { prompt('Скопируйте {{ what }}:', t); } };
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(done, old); else old();
+});
+</script>
+{%- endmacro %}

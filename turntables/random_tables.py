@@ -2,7 +2,8 @@
 
 Сайт не бросает: Мастер вписывает выпавшее, сайт подсвечивает строку и показывает её всем (карточка у игроков и на
 телевизоре — сцена «table» в static/fx.js) или только Мастеру. У строки бывает действие: положить в добычу, поставить
-состояние, добавить эффект герою, начать бой с врагами, открыть форму действия.
+состояние, добавить эффект герою, уронить хиты героя до 0 (или до 0 и стабилизировать), начать бой с врагами,
+открыть форму действия.
 
 Встроенные таблицы — turntables/random_tables_data.py: их нельзя удалить, но можно скопировать и изменить.
 Свои таблицы — общая библиотека Мастера (не привязана к кампании); результаты бросков — в кампании.
@@ -12,12 +13,16 @@
 """
 import json
 import re
+import time
 
 from flask import abort, flash, redirect, render_template, request, url_for
 from werkzeug.datastructures import MultiDict
 
+from turntables import chase_rules as CH
+from turntables import combat_rules as CR
 from turntables import dnd_data as D
 from turntables import marks as M
+from turntables import packs
 from turntables import random_tables_data as RD
 from turntables import tracker
 
@@ -47,7 +52,17 @@ CREATE TABLE IF NOT EXISTS table_rolls (         -- записанные рез�
 DICE = (4, 6, 8, 10, 12, 20, 100)
 MAX_ROWS = 200
 ACT_KINDS = {"": "Без действия", "loot": "В добычу", "cond": "Состояние", "mark": "Эффект герою",
-             "combat": "Начать бой", "action": "Форма действия"}
+             "hp0": "Хиты до 0", "hp0-stable": "Хиты до 0, стабилен", "save": "Спасбросок", "check": "Проверка",
+             "attack": "Атака", "passive": "Пассивное Восприятие", "item": "Вещь", "combat": "Начать бой", "action": "Форма действия"}
+ZERO = ("hp0", "hp0-stable")          # хиты героя до 0: без сознания и спасброски от смерти — или сразу стабилен
+AB_KEYS = ("str", "dex", "con", "int", "wis", "cha")
+AB_RU = {v: k for k, v in CH.AB_NOM.items()}                 # «Ловкость»
+AB_STEMS = (("сил", "str"), ("лов", "dex"), ("тел", "con"), ("инт", "int"), ("мудр", "wis"), ("мдр", "wis"), ("хар", "cha"))
+SKILL_RU = {x["id"]: x["name"] for x in D.SKILLS}             # «Акробатика»
+SKILL_ID = {v.lower(): k for k, v in SKILL_RU.items()}
+# состояние в тексте параметра: «сбитый с ног», «ничком», «опутан»…
+COND_STEMS = [(c["name"].lower()[:5], c["id"]) for c in D.CONDITIONS] + [("ничком", "prone"), ("сбит", "prone"),
+                                                                        ("без сознания", "unconscious")]
 ACT_TYPES = (("attack", "Атака"), ("spell", "Заклинание"), ("heal", "Лечение"), ("item", "Предмет"),
              ("feature", "Умение"), ("common", "Общее"), ("other", "Другое"))
 COIN_WORDS = {"мм": "cp", "см": "sp", "эм": "ep", "зм": "gp", "пм": "pp"}
@@ -160,16 +175,84 @@ def clean_act(act):
     if t == "cond":
         if act.get("cond") not in D.CONDITIONS_BY_ID:
             return None
-        return {"t": t, "cond": act["cond"], "rounds": _int(act.get("rounds"), None, 1, 999), "mark": _s(act.get("mark"), 160)}
-    if t == "mark":
-        return {"t": t, "text": _s(act.get("text"), 160)}
+        out = {"t": t, "cond": act["cond"], "rounds": _int(act.get("rounds"), None, 1, 999), "mark": _s(act.get("mark"), 160)}
+        alt = [x for x in act.get("alt") or [] if x in D.CONDITIONS_BY_ID and x != act["cond"]][:4]
+        if alt:             # другие состояния на выбор: «ослеплён (25%) или оглох (75%)»
+            out["alt"] = list(dict.fromkeys(alt))
+        if _s(act.get("sp"), 40):
+            out["sp"] = _s(act["sp"], 40)
+        return out
+    if t == "mark":         # правила метки — см. turntables/marks.py (rf, spd) и random_tables_data._mark
+        out = {"t": t, "text": _s(act.get("text"), 160)}
+        for k, n in (("rf", 160), ("spd", 8), ("sp", 40), ("note", 200)):
+            if _s(act.get(k), n):
+                out[k] = _s(act[k], n)
+        if _int(act.get("rounds"), None, 1, 99):
+            out["rounds"] = _int(act["rounds"], None, 1, 99)
+        return out
     if t == "combat":
         en = [{"name": _s(e.get("name"), 60), "count": _s(e.get("count"), 16) or "1"} for e in act.get("enemies") or []
               if isinstance(e, dict) and _s(e.get("name"), 60)][:6]
         return {"t": t, "enemies": en} if en else None
     if t == "action":
         return {"t": t, "ty": act.get("ty") if act.get("ty") in dict(ACT_TYPES) else "other"}
+    if t in ZERO:
+        return {"t": t}
+    if t == "save":
+        dc, cond = _int(act.get("dc"), None, 1, 40), act.get("cond") if act.get("cond") in D.CONDITIONS_BY_ID else ""
+        if act.get("ab") not in AB_KEYS or dc is None:
+            return None
+        return {"t": t, "ab": act["ab"], "dc": dc, "half": bool(act.get("half")), "dmg": _clean_dmg(act.get("dmg")), "cond": cond,
+                "rounds": _int(act.get("rounds"), None, 1, 999) if cond else None, "exh": _int(act.get("exh"), 0, 0, 6)}
+    if t == "check":
+        opts = [[o[0], o[1] if o[1] in SKILL_RU else None] for o in act.get("opts") or []
+                if isinstance(o, (list, tuple)) and len(o) == 2 and o[0] in AB_KEYS][:4]
+        dc = _int(act.get("dc"), None, 1, 40)
+        return {"t": t, "opts": opts, "dc": dc} if opts and dc else None
+    if t == "attack":
+        bonus, dmg = _int(act.get("bonus"), None, -10, 30), _clean_dmg(act.get("dmg"))
+        return {"t": t, "bonus": bonus, "dmg": dmg} if bonus is not None and dmg else None
+    if t == "passive":
+        return {"t": t}
+    if t == "item":
+        return {"t": t, "name": _s(act.get("name"), 80)} if _s(act.get("name"), 80) else None
     return None
+
+
+def _clean_dmg(raw):
+    """Части урона строки: [{dice: «2к6», dt: «bludg»}] — кости бросает Мастер и вписывает выпавшее."""
+    return [{"dice": _s(p.get("dice"), 40), "dt": p.get("dt") if p.get("dt") in CR.DTYPE_RU else ""}
+            for p in raw or [] if isinstance(p, dict) and _s(p.get("dice"), 40)][:3]
+
+
+def _dmg_of(part):
+    """«2к6 дробящего» → {dice: «2к6», dt: «bludg»}; без костей — None."""
+    if not re.search(r"\d\s*к\s*\d", part):
+        return None
+    words = part.split()
+    dt = next((CR.types_all(w)[0] for w in words if CR.types_all(w)), "")
+    return {"dice": " ".join(w for w in words if not CR.types_all(w)), "dt": dt}
+
+
+def _cond_of(low):
+    return next((cid for stem, cid in COND_STEMS if stem in low), "")
+
+
+def _dmg_text(p):
+    return (p["dice"] + " " + CR.DTYPE_RU.get(p["dt"], "")).strip()
+
+
+def _check_text(act):
+    return " или ".join(f"{AB_RU[ab]} ({SKILL_RU[sk]})" if sk else AB_RU[ab] for ab, sk in act["opts"])
+
+
+def save_text(act):
+    """«Спасбросок Ловкости Сл 12; провал — 2к6 дробящий, сбитый с ног, истощение +1»."""
+    fail = [_dmg_text(p) for p in act["dmg"]] + \
+        ([D.CONDITIONS_BY_ID[act["cond"]]["name"].lower() + (f" ({act['rounds']} р.)" if act["rounds"] else "")] if act["cond"] else []) + \
+        ([f"истощение +{act['exh']}"] if act["exh"] else [])
+    return f"Спасбросок {CH.AB_GEN[act['ab']]} Сл {act['dc']}" + ("; провал — " + ", ".join(fail) if fail else "") + \
+        ("; успех — половина урона" if act["half"] and act["dmg"] else "")
 
 
 def parse_act(kind, param):
@@ -202,6 +285,40 @@ def parse_act(kind, param):
         return clean_act({"t": "combat", "enemies": en})
     if kind == "action":
         return clean_act({"t": "action", "ty": param})
+    if kind in ZERO:
+        return clean_act({"t": kind})
+    parts = [x.strip() for x in re.split(r"[;,]", param) if x.strip()]
+    if kind == "save":         # «Ловкость 12; 2к6 дробящий; сбитый с ног; 1 раунд; половина при успехе; истощение 1»
+        act = {"t": "save", "ab": None, "dc": None, "half": False, "dmg": [], "cond": "", "rounds": None, "exh": 0}
+        for part in parts:
+            low = part.lower()
+            m = re.match(r"^(?:спасбросок\s+)?([а-яё]+)\s*(?:сл\s*)?(\d+)$", low)
+            ab = m and next((k for stem, k in AB_STEMS if m.group(1).startswith(stem)), None)
+            if ab and act["ab"] is None:
+                act["ab"], act["dc"] = ab, int(m.group(2))
+            elif "половин" in low:
+                act["half"] = True
+            elif "истощ" in low:
+                act["exh"] = _int(re.sub(r"\D", "", low), 1) or 1
+            elif re.match(r"^\d+\s*раунд", low):
+                act["rounds"] = int(re.match(r"^(\d+)", low).group(1))
+            elif _dmg_of(part):
+                act["dmg"].append(_dmg_of(part))
+            elif _cond_of(low):
+                act["cond"] = _cond_of(low)
+        return clean_act(act)
+    if kind == "check":        # «Сила (Атлетика) или Ловкость (Акробатика); Сл 10»
+        nums = re.findall(r"\d+", param)
+        opts = [[CH.AB_NOM[ab], SKILL_ID.get(sk.strip().lower()) if sk else None] for ab, sk in CH.OPTION_RX.findall(param)]
+        return clean_act({"t": "check", "opts": opts, "dc": nums[-1] if nums else None})
+    if kind == "attack":       # «+3; 1к6+1 колющий»
+        m = re.match(r"^\s*([+−-]?\s*\d+)\s*$", parts[0]) if parts else None
+        return clean_act({"t": "attack", "bonus": m.group(1).replace("−", "-").replace(" ", "") if m else None,
+                          "dmg": [d for d in map(_dmg_of, parts[1:] if m else parts) if d]})
+    if kind == "passive":
+        return clean_act({"t": "passive"})
+    if kind == "item":
+        return clean_act({"t": "item", "name": param})
     return None
 
 
@@ -221,6 +338,17 @@ def act_param(act):
         return ", ".join((e["count"] + " " if e["count"] != "1" else "") + e["name"] for e in act["enemies"])
     if t == "action":
         return act["ty"]
+    if t == "save":
+        return "; ".join([f"{AB_RU[act['ab']]} {act['dc']}"] + [_dmg_text(p) for p in act["dmg"]] +
+                         ([D.CONDITIONS_BY_ID[act["cond"]]["name"].lower()] if act["cond"] else []) +
+                         ([f"{act['rounds']} раунд"] if act["rounds"] else []) + (["половина при успехе"] if act["half"] else []) +
+                         ([f"истощение {act['exh']}"] if act["exh"] else []))
+    if t == "check":
+        return f"{_check_text(act)}; Сл {act['dc']}"
+    if t == "attack":
+        return "; ".join([f"{act['bonus']:+d}"] + [_dmg_text(p) for p in act["dmg"]])
+    if t == "item":
+        return act["name"]
     return ""
 
 
@@ -233,14 +361,72 @@ def act_text(act):
         parts = act["items"] + [f"{c['dice']}{' × ' + str(c['mul']) if c['mul'] != 1 else ''} {COIN_NAMES[c['k']]}" for c in act["coins"]]
         return "В добычу: " + ", ".join(parts)
     if t == "cond":
-        return "Состояние: " + D.CONDITIONS_BY_ID[act["cond"]]["name"].lower()
+        return "Состояние: " + " или ".join(D.CONDITIONS_BY_ID[c]["name"].lower() for c in [act["cond"]] + act.get("alt", []))
     if t == "mark":
         return "Эффект герою" + (f": {act['text']}" if act["text"] else "")
     if t == "combat":
         return "Бой: " + ", ".join(f"{e['name']} × {e['count']}" for e in act["enemies"])
     if t == "action":
         return "Форма действия: " + dict(ACT_TYPES)[act["ty"]].lower()
+    if t in ZERO:
+        return "Хиты до 0" + (", стабилизирован" if t == "hp0-stable" else "")
+    if t == "save":
+        return save_text(act)
+    if t == "check":
+        return f"Проверка: {_check_text(act)}, Сл {act['dc']}"
+    if t == "attack":
+        return f"Атака {act['bonus']:+d}, урон " + " + ".join(_dmg_text(p) for p in act["dmg"])
+    if t == "passive":
+        return "Пассивное Восприятие героев"
+    if t == "item":
+        return f"Вещь: {act['name']}"
     return ""
+
+
+def drop_to_zero(st, ctx, stable, notes):
+    """«Хиты падают до 0» (массивный урон) без подсчёта урона: герой без сознания, спасброски от смерти с нуля —
+    или сразу стабилен. Временные хиты не трогаются. В облике («Дикий облик», «Превращение») до 0 падают хиты формы:
+    облик спадает, хиты героя прежние. «Защита от смерти» оставляет 1 хит."""
+    if ctx.dead:
+        notes.append(f"{ctx.name}: погиб — хиты не меняются.")
+        return
+    form = st.get("form")
+    if form:
+        st["form"] = None
+        st["form_end"] = int(time.time())          # сцена «Облик спал» (app.save_char_state)
+        notes.append(f"{ctx.name}: хиты формы «{form.get('name')}» падают до 0 — облик спал, хиты героя прежние.")
+        return
+    cur = tracker.current_hp(st, ctx)
+    if not ctx.is_pc:                   # враг или НПС: спасбросков от смерти нет; «стабилизирован» — без сознания, но жив
+        if cur == 0 and not stable:
+            notes.append(f"{ctx.name}: уже на 0 хитов.")
+            return
+        if cur and tracker.death_ward(st, ctx, notes):
+            st["hp"] = 1
+            return
+        st["hp"] = 0
+        if stable:
+            tracker._add_condition(st, "unconscious")
+        notes.append(f"{ctx.name}: хиты падают до 0" + (" — без сознания, но жив." if stable else "."))
+        tracker._end_conc(st, ctx, "хиты упали до 0", notes)
+        return
+    if cur == 0:
+        if stable and st["death"]["s"] < 3:
+            st["death"] = {"s": 3, "f": 0}
+            notes.append(f"{ctx.name}: уже на 0 хитов — теперь стабилизирован, спасброски от смерти не нужны.")
+        else:
+            notes.append(f"{ctx.name}: уже на 0 хитов.")
+        return
+    if tracker.death_ward(st, ctx, notes):
+        st["hp"] = 1
+        return
+    st["hp"] = 0
+    tracker._add_condition(st, "unconscious")
+    st["death"] = {"s": 3 if stable else 0, "f": 0}
+    notes.append(f"{ctx.name}: хиты падают до 0. " + ("Без сознания, но стабилизирован: спасброски от смерти не нужны, "
+                                                      "через 1к4 часа придёт в себя с 1 хитом." if stable else
+                                                      "Без сознания, начинаются спасброски от смерти."))
+    tracker._end_conc(st, ctx, "хиты упали до 0", notes)
 
 
 def clean_rows(raw, die):
@@ -255,6 +441,11 @@ def clean_rows(raw, die):
         hi = lo if hi is None else hi
         out.append({"lo": min(lo, hi), "hi": max(lo, hi), "text": text, "act": clean_act(r.get("act"))})
     return out[:MAX_ROWS]
+
+
+def mins_text(mins):
+    """Срок безумия для лога: «7 мин.», «40 ч»."""
+    return f"{mins} мин." if mins < 60 else f"{mins // 60} ч" + (f" {mins % 60} мин." if mins % 60 else "")
 
 
 def dice_hint(s):
@@ -276,7 +467,8 @@ def install(a):
     def own_dict(r):
         die = r["die"] if r["die"] in DICE else 20
         return {"key": str(r["id"]), "id": r["id"], "name": r["name"], "die": die, "cat": r["cat"], "note": r["note"],
-                "rows": clean_rows(json.loads(r["rows"] or "[]"), die), "builtin": False, "src": r["src"]}
+                "rows": clean_rows(json.loads(r["rows"] or "[]"), die), "builtin": False, "src": r["src"],
+                "dur": (BUILT.get(r["src"]) or {}).get("dur")}         # копия таблицы безумия — со сроком, как у встроенной
 
     def table(tkey):
         if tkey.isdigit():
@@ -293,18 +485,23 @@ def install(a):
 
     def payload(cid, t):
         """Таблица для окна броска (static/rtables.js): строки с подписями и всё, что нужно действиям."""
-        rows = [dict(r, label=label(r["lo"], r["hi"], t["die"]), act_text=act_text(r["act"])) for r in t["rows"]]
-        return {"key": t["key"], "name": t["name"], "die": t["die"], "note": t["note"], "rows": rows, "builtin": t["builtin"],
+        rows = [dict(r, label=label(r["lo"], r["hi"], t["die"]), act_text=act_text(r["act"]),
+                     act_dmg=[_dmg_text(p) for p in (r["act"] or {}).get("dmg") or []]) for r in t["rows"]]
+        return {"key": t["key"], "name": t["name"], "die": t["die"], "note": t["note"], "rows": rows, "builtin": t["builtin"], "dur": t.get("dur"),
                 "url": url_for("rtable_view", cid=cid, tkey=t["key"]), "roll": url_for("rtable_roll", cid=cid, tkey=t["key"]),
                 "apply": url_for("rtable_apply", cid=cid, tkey=t["key"])}
 
     def context(cid):
-        """Кто есть в кампании: герои для состояний и эффектов, участники для формы действия, идёт ли бой."""
+        """Кто есть в кампании: герои (вещи — только им), цели действий строк (герои, спутники, НПС в сцене, враги и НПС
+        в бою), участники для формы действия, идёт ли бой."""
         c = a.get_campaign(cid)
-        heroes = [{"id": ch["id"], "name": ch["name"]} for ch in a.load_characters("c.campaign_id = ?", (cid,)) if ch["status"] != "dead"]
+        heroes = [{"id": ch["id"], "name": ch["name"]} for ch in a.load_characters("c.campaign_id = ?", (cid,))
+                  if ch["status"] == "alive"]        # погибших, покинувших отряд и пропавших без вести — нет
         parts = [{"key": p["key"], "name": p["name"], "group": p["group"]} for p in a.action_participants(c)]
+        targets = [{"key": f"pc:{h['id']}", "name": h["name"], "group": "Отряд"} for h in heroes] + \
+                  [p for p in parts if not p["key"].startswith("pc:")]
         combat = bool(get_db().execute("SELECT 1 FROM combats WHERE campaign_id = ?", (cid,)).fetchone())
-        return {"cid": cid, "heroes": heroes, "parts": parts, "combat": combat,
+        return {"cid": cid, "heroes": heroes, "targets": targets, "parts": parts, "combat": combat,
                 "conds": [{"id": x["id"], "name": x["name"]} for x in D.CONDITIONS],
                 "party": url_for("party", cid=cid), "action": url_for("action", cid=cid)}
 
@@ -361,15 +558,116 @@ def install(a):
         get_db().commit()
         return {"ok": True, "roll": n, "text": text, "shown": everyone}
 
+    def row_label(text):
+        """Начало строки для заголовков: «Камнепад!», «Скользко», «Карманник в толпе»."""
+        return _s(re.split(r"\s*[:—]\s*|(?<=[!.])\s", text)[0], 60)
+
+    def dmg_rolled(f, act):
+        """Что Мастер вписал на костях урона строки: ([{n, dt}], текст ошибки)."""
+        parts = []
+        for i, p in enumerate(act["dmg"]):
+            n = _int(f.get(f"dmg_{i}"), dice_hint(p["dice"]), 0, 999)
+            if n is None:
+                return None, f"Впишите, что выпало на {p['dice']}."
+            parts.append({"n": n, "dt": p["dt"]})
+        return parts, ""
+
+    def roll_act(cid, t, r, act, keys, snap):
+        """Спасбросок, проверка, атака и пассивное Восприятие из строки: окна у игроков и расчёт сайта."""
+        f, db, head = request.form, get_db(), f"🎲 {t['name']}"
+        heroes = {f"pc:{ch['id']}": ch for ch in a.load_characters("c.campaign_id = ?", (cid,)) if ch["status"] == "alive"}
+        if act["t"] == "passive":           # итог Ловкости рук карманника против пассивного Восприятия: заметил, если оно выше
+            total = _int(f.get("total"), None, -10, 60)
+            if total is None:
+                return {"ok": False, "error": "Впишите итог его проверки."}, 400
+            got = [(heroes[k]["name"], int(heroes[k]["calc"].get("passive") or 10)) for k in keys if k in heroes]
+            if not got:
+                return {"ok": False, "error": "Отметьте героев."}, 400
+            seen = [f"{n} ({pp})" for n, pp in got if pp > total]
+            missed = [f"{n} ({pp})" for n, pp in got if pp <= total]
+            line = f"{row_label(r['text'])}, итог {total} против пассивного Восприятия: " + \
+                ("заметили — " + ", ".join(seen) if seen else "никто не заметил") + ("; не заметили — " + ", ".join(missed) if seen and missed else "")
+            a.log_event(cid, [head, line], kind="scene", gm_only=True)
+            db.commit()
+            return {"ok": True, "done": line}
+        if act["t"] == "check":             # «Мастер просит бросок» у игроков: лучший из вариантов для героя, Сл им не видна
+            asked, alone = [], []
+            for k in keys:
+                ch = heroes.get(k)
+                if not ch:
+                    continue
+                cand = [("skill", sk) if sk else ("ability", ab) for ab, sk in act["opts"]]
+                best = max(cand, key=lambda kr: (a.roll_spec(ch["calc"], *kr) or ("", -99))[1])
+                lab = CH.ask_roll(a, cid, ch, *best, act["dc"], f"{t['name']}: {r['text']}", {"table": t["key"]})
+                (asked.append(f"{ch['name']} — {lab}") if lab else alone.append(ch["name"]))
+            if not asked and not alone:
+                return {"ok": False, "error": "Отметьте героев."}, 400
+            lines = [head, f"{row_label(r['text'])}: просим бросок (Сл {act['dc']}) — " + (", ".join(asked) or "некому")]
+            if alone:
+                lines.append("Без игрока — бросает Мастер: " + ", ".join(alone))
+            a.log_event(cid, lines, kind="scene", gm_only=True)
+            db.commit()
+            return {"ok": True, "done": " ".join(lines[1:]) + ". Ответы придут в лог.", "url": url_for("gm_rolls", cid=cid),
+                    "url_text": "Просьбы о бросках"}
+        parts, err = dmg_rolled(f, act)
+        if err:
+            return {"ok": False, "error": err}, 400
+        targets = [k for k in keys if a.combat_creature(k, cid)]
+        if act["t"] == "save":              # групповой спасбросок: окна у игроков, «Применить» — у Мастера на «Отряде»
+            if not targets:
+                return {"ok": False, "error": "Отметьте, кому."}, 400
+            dtype = ", ".join(CR.DTYPE_RU[p["dt"]] for p in act["dmg"] if p["dt"])
+            gid, text = a.group_save_create(cid, "", t["name"], row_label(r["text"]), act["ab"], act["dc"], act["half"], parts, dtype,
+                                            act["cond"], targets, False,
+                                            cond_opt=(act["rounds"], None, None) if act["cond"] and act["rounds"] else None, exh=act["exh"])
+            a.log_event(cid, [head, f"{row_label(r['text'])}: {text}"], kind="combat", gm_only=True)
+            db.commit()
+            return {"ok": True, "done": f"Открыт {text}. Игроки бросают в своих окнах; врагам впишите к20 сами, затем «Применить».",
+                    "url": url_for("party", cid=cid) + f"#gs-{gid}", "url_text": "К спасброску на «Отряде»"}
+        # атака по одной цели: к20 + бонус против КД, урон — с её сопротивлениями
+        if len(targets) != 1:
+            return {"ok": False, "error": "Отметьте одну цель."}, 400
+        d20 = _int(f.get("d20"), None, 1, 20)
+        if d20 is None:
+            return {"ok": False, "error": "Впишите, что выпало на к20."}, 400
+        key, c = targets[0], a.combat_creature(targets[0], cid)
+        if c["ac"] is None and d20 not in (1, 20):
+            return {"ok": False, "error": "У цели не указан КД."}, 400
+        if key.startswith("en:"):
+            snap.combat(cid)
+        st, ctx, save, is_gm, who, t_cb = a.subject_by_key(key, cid, snap)
+        total, crit = d20 + act["bonus"], d20 == 20
+        hit = crit or (d20 != 1 and total >= c["ac"])
+        line = f"{row_label(r['text'])}: атака по {who} — {d20} {act['bonus']:+d} = {total}" + \
+            (f" против КД {c['ac']}" if c["ac"] is not None else "") + " — " + ("критическое попадание" if crit else "попадание" if hit else "промах")
+        notes = []
+        if hit:
+            d = a.target_damage(cid, key, [dict(p, dts=[p["dt"]], ru="") for p in parts], False)
+            amount = d["total"] if d else sum(p["n"] for p in parts)
+            line += f", урон {amount}" + (f" ({d['text']})" if d and d["changed"] else "")
+            if amount:
+                types = [p["dt"] for p in parts if p["dt"]]
+                if types:
+                    tracker.mark_hit(st, "e", types[0], "+".join(types[:2]), crit, (d or {}).get("mod", ""))
+                tracker.apply(st, ctx, a._OpForm(op="damage", n=amount), notes)
+            save()
+            cb = db.execute("SELECT * FROM combats WHERE campaign_id = ?", (cid,)).fetchone()
+            if amount and t_cb and cb is not None and a.check_defeat(db, cb, t_cb, st, ctx, amount):
+                notes.append(f"{who} повержен")
+        a.log_event(cid, [head, line] + notes, kind="action", gm_only=is_gm, undo=snap.dump() if hit else None)
+        db.commit()
+        return {"ok": True, "done": " ".join([line] + notes)}
+
     @app.route("/campaign/<int:cid>/tables/<tkey>/apply", methods=["POST"])
     @a.admin_required
     def rtable_apply(cid, tkey):
-        """Действие строки, которое сайт делает сам: в добычу, состояние или эффект героям."""
+        """Действие строки, которое сайт делает сам: в добычу; состояние, эффект или хиты до 0 — героям, спутникам, НПС
+        в сцене, врагам и НПС в бою (о врагах и НПС строки лога видит только Мастер)."""
         a.get_campaign(cid)
         t, f, db = table(tkey), request.form, get_db()
         r = row_for(t["rows"], _int(f.get("roll"), 0) or 0)
         act = r["act"] if r else None
-        if not act or act["t"] not in ("loot", "cond", "mark"):
+        if not act or act["t"] not in ("loot", "cond", "mark", "save", "check", "attack", "passive", "item") + ZERO:
             return {"ok": False, "error": "У этой строки нет такого действия."}, 400
         snap = a.Snapshot()
         if act["t"] == "loot":
@@ -404,28 +702,100 @@ def install(a):
                 a.fx_event(cid, "loot", sub=what, **a.loot_card_one(rows, got))
             db.commit()
             return {"ok": True, "done": "В добыче: " + what}
-        ids = {int(x) for x in f.getlist("hero") if x.isdigit()}
-        heroes = [ch for ch in a.load_characters("c.campaign_id = ?", (cid,)) if ch["id"] in ids]
-        if not heroes:
-            return {"ok": False, "error": "Отметьте, кому."}, 400
-        lines = []
-        rounds = _int(f.get("rounds"), act.get("rounds"), 1, 999) if act["t"] == "cond" else None
-        text = (act.get("mark") if act["t"] == "cond" else act.get("text")) or r["text"]
-        for ch in heroes:
+        if act["t"] == "item":          # безделушка: вещь с описанием — текстом строки — герою в инвентарь или в общую добычу
+            row = a.loot_rows_from_form(MultiDict([("row", "0"), ("r0_name", act["name"]), ("r0_notes", r["text"])]))[0]
+            name, kind, qty, weight, data = row
+            if f.get("to") == "loot":
+                lid = db.execute("INSERT INTO loot (campaign_id, name, kind, qty, weight, data, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                                 (cid, name, kind, max(1, qty), weight, json.dumps(data, ensure_ascii=False), now())).lastrowid
+                snap._add(f"row:loot:{lid}", None)
+                what = f"«{name}»"
+                a.log_event(cid, f"🎲 {t['name']}: в общую добычу — {what}", kind="item", undo=snap.dump())
+                if not a.loot_cards_scene(cid, [row], what, {}, f):
+                    a.fx_event(cid, "loot", sub=what, **a.loot_card_one([row], {}))
+                db.commit()
+                return {"ok": True, "done": "В добыче: " + what}
+            key = f.get("who") or ""
+            ch = next((x for x in a.load_characters("c.campaign_id = ?", (cid,))
+                       if x["status"] == "alive" and key == f"pc:{x['id']}"), None)
+            if ch is None:
+                return {"ok": False, "error": "Отметьте героя."}, 400
             snap.char(ch["id"])
-            st, ctx = a.load_char_state(ch["id"]), a.char_ctx(ch)
-            notes = []
+            sort = (db.execute("SELECT MAX(sort) FROM items WHERE owner_kind = 'pc' AND owner_id = ?", (ch["id"],)).fetchone()[0] or 0) + 1
+            iid = db.execute("INSERT INTO items (owner_kind, owner_id, name, kind, qty, weight, data, sort, created_at)"
+                             " VALUES ('pc', ?, ?, ?, ?, ?, ?, ?, ?)",
+                             (ch["id"], name, kind, max(1, qty), weight, json.dumps(data, ensure_ascii=False), sort, now())).lastrowid
+            snap._add(f"item:{iid}", None)
+            a.log_event(cid, f"🎲 {t['name']}: {ch['name']} получает «{name}»", kind="item", undo=snap.dump())
+            a.notify_owner(ch, f"выдано: «{name}»" + packs.hint([name]), url_for("character_view", cid=ch["id"]) + "#inventory")
+            db.commit()
+            return {"ok": True, "done": f"{ch['name']} получает «{name}»"}
+        # кому: «who» — ключи участников (pc:ID, npc:ID, en:ID); «hero» — id героев (прежняя форма)
+        keys = list(dict.fromkeys([f"pc:{x}" for x in f.getlist("hero") if x.isdigit()] +
+                                  [k for k in f.getlist("who") if re.fullmatch(r"(pc|npc|en):\d+", k)]))
+        if act["t"] in ("save", "check", "attack", "passive"):
+            return roll_act(cid, t, r, act, keys, snap)
+        if any(k.startswith("en:") for k in keys):
+            snap.combat(cid)
+        cb = db.execute("SELECT * FROM combats WHERE campaign_id = ?", (cid,)).fetchone()
+        pub, gm, names = [], [], []
+        rounds = _int(f.get("rounds"), act.get("rounds"), 1, 999) if act["t"] == "cond" else None
+        cond = act.get("cond")
+        if act["t"] == "cond" and f.get("cond") in act.get("alt", []):          # Мастер выбрал другое состояние строки
+            cond = f["cond"]
+        text = (act.get("mark") if act["t"] == "cond" else act.get("text")) or r["text"]
+        if cond:
+            text = text.replace("{cond}", D.CONDITIONS_BY_ID[cond]["name"].lower())
+        kw = {k: act[k] for k in ("rf", "spd", "sp", "note", "rounds") if act["t"] == "mark" and act.get(k)}
+        if act.get("sp"):
+            kw["sp"] = act["sp"]
+        dur, mins = t.get("dur"), None
+        if dur and (act["t"] == "mark" or act.get("mark")):        # безумие: срок — выпавшее на 1к10, снимут часы мира
+            v = _int(f.get("dur"), None, 1, 100)
+            if v is None:
+                return {"ok": False, "error": f"Впишите, сколько выпало на {dur['dice']}: это срок безумия."}, 400
+            mins = v * dur["min"]
+            wt = db.execute("SELECT world_time FROM campaigns WHERE id = ?", (cid,)).fetchone()["world_time"]
+            kw.update(mins=mins, **({"ends": wt + mins} if wt is not None else {}))
+            if act["t"] == "cond" and mins * 10 <= 999 and not f.get("rounds"):
+                rounds = mins * 10              # в бою — столько раундов, вне боя состояние уйдёт вместе с меткой
+        if act["t"] == "cond" and act.get("mark"):
+            kw["cnd"] = cond                    # состояние безумия держится, пока есть метка
+        for key in keys:
+            subj = a.subject_by_key(key, cid, snap)
+            if not subj:
+                continue
+            st, ctx, save, is_gm, who, t_cb = subj
+            lines, notes = gm if is_gm else pub, []             # о врагах и НПС — только Мастеру
+            names.append(who)
+            if act["t"] in ZERO:
+                drop_to_zero(st, ctx, act["t"] == "hp0-stable", notes)
+                lines += notes
             if act["t"] == "cond":
-                keep = [(x["key"], x["rounds"]) for x in st["conditions"] if x["key"] != act["cond"]]
-                tracker.set_effects(st, ctx, keep + [(act["cond"], rounds)], None, notes)
-                lines += notes or [f"{ch['name']}: {D.CONDITIONS_BY_ID[act['cond']]['name'].lower()}."]
+                keep = [(x["key"], x["rounds"]) for x in st["conditions"] if x["key"] != cond]
+                tracker.set_effects(st, ctx, keep + [(cond, rounds)], None, notes)
+                lines += notes or [f"{who}: {D.CONDITIONS_BY_ID[cond]['name'].lower()}."]
             if act["t"] == "mark" or act.get("mark"):     # у безумия — ещё и метка с текстом строки
-                M.add(st, "other", _s(text, 160), src=f"table:{t['key']}", same=False)
-                lines.append(f"{ch['name']}: {_s(text, 160)}")
-            a.save_char_state(ch["id"], st)          # владельцу придёт «Мастер изменил…» — от строки лога с отменой
-        a.log_event(cid, [f"🎲 {t['name']}"] + lines, kind="action", undo=snap.dump())
+                second_eye = kw.get("sp") == "inj-eye" and any(m.get("sp") == "inj-eye" for m in st.get("marks") or [])
+                M.add(st, "other", _s(text, 160), src=f"table:{t['key']}", same=False, **kw)
+                lines.append(f"{who}: {_s(text, 160)}" + (f" ({mins_text(mins)})" if mins else ""))
+                if second_eye:              # «Без второго глаза — ослеплён»
+                    lines.append(f"{who}: нет и второго глаза — ослеплён.")
+                    tracker.add_condition(st, ctx, "blinded", None, None, [])
+            save()                  # герою: владельцу придёт «Мастер изменил…» — от строки лога с отменой
+            if act["t"] in ZERO and t_cb and cb is not None and \
+                    a.check_defeat(db, cb, t_cb, st, ctx, None, {"k": "ko", "s": "", "t": "", "c": False} if act["t"] == "hp0-stable" else None):
+                lines.append(f"{who} " + ("оглушён" if act["t"] == "hp0-stable" else "повержен"))
+        if not names:
+            return {"ok": False, "error": "Отметьте, кому."}, 400
+        if pub:
+            a.log_event(cid, [f"🎲 {t['name']}"] + pub, kind="action", undo=snap.dump())
+        if gm:
+            a.log_event(cid, [f"🎲 {t['name']}"] + gm, kind="action", gm_only=True, undo=None if pub else snap.dump())
         db.commit()
-        return {"ok": True, "done": "Готово: " + ", ".join(ch["name"] for ch in heroes)}
+        if act["t"] in ZERO:            # что именно вышло: «уже на 0», «облик спал», «Защита от смерти»…
+            return {"ok": True, "done": " ".join(pub + gm)}
+        return {"ok": True, "done": "Готово: " + ", ".join(names)}
 
     # ---------------- свои таблицы ----------------
     def rows_from_form(f, die):

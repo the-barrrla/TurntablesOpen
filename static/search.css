@@ -55,7 +55,7 @@ form.searchbox.sq.sq-open .sq-spin { right: calc(4.6em + 2.4em); }
 @media (hover: hover) { .sq-row:hover { background: var(--hover); } }
 .sq-t { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .sq-t mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: inherit; border-radius: 3px; }
-.sq-k { font-style: normal; font-size: var(--fs-2xs); padding: .1em .55em; border-radius: var(--r-pill); border: 1px solid var(--border); color: var(--muted); flex: none; }
+.sq-k { font-style: normal; font-size: var(--fs-2xs); padding: .1em .55em; border-radius: var(--r-chip); border: 1px solid var(--border); color: var(--muted); flex: none; }
 .sq-all { color: var(--muted); border-top: 1px solid var(--border); border-radius: 0 0 var(--r-md) var(--r-md); margin-top: .3rem; }
 .sq-all kbd { margin-left: auto; font: inherit; font-size: var(--fs-xs); padding: .05em .45em; border: 1px solid var(--border); border-radius: var(--r-xs); }
 .sq-ic { width: 1.1em; height: 1.1em; flex: none; }

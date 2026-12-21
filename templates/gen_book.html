@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{# Генератор «Книги» (turntables/gen_book.py → gen_book): полка книг для любого места — домашняя полка, библиотека, храм,
+   башня мага, лавка, «валяется где попало». Сайт собирает полку, Мастер бросает кость — какая книга попалась — или
+   выбирает строку; «заменить» меняет одну книгу. Выбранная книга: в добычу отряда (прежняя форма добычи, loot_action)
+   или в материалы (gen_book_save, кнопка с formaction); список полки — тоже в материалы. Видит только Мастер. #}
+{% import "_gen.html" as gen %}
+{% block title %}Книги · генератор{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('generators.css') }}">{% endblock %}
+{% block live_cid %}{{ c.id }}{% endblock %}
+{% block content %}
+<p class="small"><a href="{{ url_for('generators', cid=c.id) }}">← Генераторы</a></p>
+<h1>{{ icon('u-book') }} Книги</h1>
+<p class="muted gn-lead">Что стоит на полке, лежит в сундуке или валяется в руинах. От места зависит, о чём книги, насколько они толковые
+  и в каком они состоянии. Сайт собирает полку, а вы бросаете кость — какая книга попалась — или выбираете строку.
+  Игроки ничего не увидят, пока вы не положите книгу в добычу или не покажете материал.</p>
+
+{% if p.error %}<p class="flash flash-error" role="alert">{{ p.error }}</p>{% endif %}
+
+<form method="get" action="{{ url_for('gen_book', cid=c.id) }}" class="card gn-form" id="gn-form">
+  <input type="hidden" name="seed" value="{{ p.seed }}">
+  {% for i, x in p.again.items() %}<input type="hidden" name="x_b{{ i }}" value="{{ x }}">{% endfor %}
+  <div class="gn-fields">
+    <label class="gn-f"><span>Где лежат книги</span>
+      <select name="place">{% for k, name in places %}<option value="{{ k }}"{{ ' selected' if k == p.place }}>{{ name }}</option>{% endfor %}</select>
+      <small class="muted">{{ place_hint[p.place]|capitalize }}.</small></label>
+    <label class="gn-f"><span>О чём</span>
+      <select name="topic"><option value="any">О чём придётся — по месту</option>
+        {% for t in topics %}<option value="{{ t.key }}"{{ ' selected' if t.key == p.topic }}>{{ t.name }}</option>{% endfor %}</select></label>
+    <label class="gn-f"><span>Сколько книг</span>
+      <select name="n">{% for n in sizes %}<option value="{{ n }}"{{ ' selected' if n == p.n }}>{{ 'одна' if n == 1 else n ~ ' — бросок к' ~ n }}</option>{% endfor %}</select></label>
+    {% if p.n > 1 %}
+    <label class="gn-f"><span><b class="rt-die">к{{ p.n }}</b> Какая книга</span>
+      <input type="text" name="pick" value="{{ p.raw }}" inputmode="numeric" maxlength="2" placeholder="1–{{ p.n }}" autocomplete="off">
+      <small class="muted">Можно не вписывать и выбрать строку в списке.</small></label>
+    {% endif %}
+  </div>
+  <p class="gn-go"><button class="btn btn-primary">Показать книги</button>
+    <a class="btn btn-ghost" href="{{ url_for('gen_book', cid=c.id, **more) }}">{{ icon('u-dice') }} Другие книги</a>
+    {% if picked and p.n > 1 %}<a class="btn btn-ghost" href="{{ url_for('gen_book', cid=c.id, **args) }}">Сбросить выбор</a>{% endif %}</p>
+</form>
+
+{% if picked %}
+<section class="card gn-res" aria-label="Выбранная книга">
+  <h2>«{{ picked.title }}»</h2>
+  <p class="gn-sum muted">{{ picked.topic_name }} · {{ picked.author }}</p>
+  <dl class="gn-facts">
+    <div><dt>Вид</dt><dd>{{ picked.form|capitalize }}; {{ picked.state }}.</dd></div>
+    <div><dt>Язык</dt><dd>{{ picked.lang|capitalize }}.</dd></div>
+    <div><dt>Что внутри</dt><dd>{{ picked.inside|capitalize }}.</dd></div>
+    <div><dt>Чего стоит</dt><dd>{{ picked.quality_name|capitalize }}, около {{ picked.price_text }}.</dd></div>
+    {% if picked.perk %}<div><dt>Польза</dt><dd>{{ picked.perk }} <small class="muted gn-by">Подсказка сайта, а не правило из книг: решать вам.</small></dd></div>{% endif %}
+    {% if picked.feature %}<div><dt>Особенность</dt><dd>{{ picked.feature|capitalize }}. <small class="muted gn-by">Знаете только вы: в описание ниже не попала.</small></dd></div>{% endif %}
+  </dl>
+
+  <form method="post" action="{{ loot_url }}" class="gn-loot gn-book">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="add"><input type="hidden" name="row" value="0">
+    <input type="hidden" name="r0_kind" value="gear"><input type="hidden" name="r0_qty" value="1"><input type="hidden" name="r0_weight" value="{{ picked.weight }}">
+    {% for k, v in args.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+    <input type="hidden" name="pick" value="{{ picked.i }}">
+    <label class="gn-f"><span>Название</span>
+      <input type="text" name="r0_name" value="Книга «{{ picked.title }}»" maxlength="80" class="gn-wide gn-text" id="gn-book-name" autocomplete="off"></label>
+    <label class="gn-f"><span>Описание</span>
+      <textarea name="r0_notes" rows="3" maxlength="1000" class="gn-area">{{ picked.notes }}</textarea>
+      <small class="muted">Это увидят игроки — в заметках предмета или в материале. Сотрите то, что им знать рано.</small></label>
+    <div class="gn-acts">
+      <button class="btn btn-primary">{{ icon('u-chest') }} В добычу отряда</button>
+      <button class="btn btn-ghost" formaction="{{ url_for('gen_book_save', cid=c.id) }}" name="do" value="book">{{ icon('u-scroll') }} В материалы</button>
+      <button type="button" class="btn btn-ghost" data-gn-copy="gn-book-name">{{ icon('u-copy') }} Скопировать название</button>
+    </div>
+    <p class="muted small">В добыче книга ляжет в общий сундук, игроки увидят её сразу. Материал игроки увидят, только когда вы нажмёте «Показать».</p>
+  </form>
+</section>
+{% endif %}
+
+<section class="card gn-enc" aria-label="Книги">
+  <h2>{{ place_name }}: {{ 'одна книга' if p.n == 1 else p.n ~ ' книг' }}</h2>
+  <table class="rt-rows gn-table gn-days gn-shelf">
+    <thead><tr><th scope="col">{{ 'к' ~ p.n if p.n > 1 else '№' }}</th><th scope="col">Книга</th><th scope="col"><span class="sr-only">Выбрать или заменить</span></th></tr></thead>
+    <tbody>
+      {% for b in books %}
+      <tr{% if b.on %} class="on"{% endif %}>
+        <td class="rt-n">{{ b.i }}</td>
+        <td><b>«{{ b.title }}»</b> — {{ b.author }}
+          <small class="muted gn-by">{{ b.topic_name }} · {{ b.quality_name }}, {{ b.price_text }}{% if not b.good %} · потрёпана{% endif %}{% if b.feature %} · с особенностью{% endif %}</small></td>
+        <td class="gn-pick">{% if b.on %}<b>выбрана</b>{% else %}<a href="{{ b.url }}">выбрать</a>{% endif %} · <a href="{{ b.swap }}">заменить</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <form method="post" action="{{ url_for('gen_book_save', cid=c.id) }}" class="gn-loot gn-shelf-save">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% for k, v in args.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+    {% if picked %}<input type="hidden" name="pick" value="{{ picked.i }}">{% endif %}
+    <div class="gn-acts">
+      <button class="btn btn-ghost" name="do" value="shelf">{{ icon('u-scroll') }} Весь список в материалы</button>
+    </div>
+    <p class="muted small">В список попадут названия, авторы и вид книг — без цен, пользы и особенностей.</p>
+  </form>
+</section>
+
+<details class="gn-tables">
+  <summary>Как сайт собирает книги: {{ place_name|lower }}</summary>
+  <p class="muted small">Свои таблицы этого сайта, не из книг. У каждой темы свои названия, свои авторы и по восемь вариантов «что внутри»;
+    вид, сохранность, язык и особенность сайт подбирает сам.</p>
+  <div class="gn-two">
+    {{ gen.table('topic', 'О чём книга — ' ~ place_name|lower, 20, topic_table, pick=false) }}
+    <table class="rt-rows gn-table">
+      <thead><tr><th scope="col">из 20</th><th scope="col">Чего стоит книга</th></tr></thead>
+      <tbody>
+        {% for name, w in quality %}{% if w %}<tr><td class="rt-n">{{ w }}</td><td>{{ name|capitalize }}</td></tr>{% endif %}{% endfor %}
+        <tr><td class="rt-n">{{ good_state }}</td><td>В хорошем состоянии — остальные потрёпаны и стоят вдвое дешевле</td></tr>
+        <tr><td class="rt-n">8</td><td>С особенностью: письмо между страниц, тайник в переплёте, шифр, запрет…</td></tr>
+      </tbody>
+    </table>
+  </div>
+</details>
+{{ gen.copy_script('название') }}
+{% endblock %}

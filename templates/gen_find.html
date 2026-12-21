@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{# Генератор «Находка в пути» (turntables/gen_find.py → gen_find): что отряд заметил по дороге. Три броска: «Находка» к100
+   (общие и своей местности), «Подробность» к20 (таблица — по виду находки), «Что дальше» к20. Броски Мастера главнее.
+   Куда деть (gen_find_save, кнопки do): показать игрокам, только в лог Мастера, в материалы, меткой на карту мира.
+   Видит только Мастер. Поля текста — с приставкой t_ (чтобы не совпасть с бросками в той же форме). #}
+{% import "_gen.html" as gen %}
+{% block title %}Находка в пути · генератор{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('generators.css') }}">{% endblock %}
+{% block live_cid %}{{ c.id }}{% endblock %}
+{% block content %}
+<p class="small"><a href="{{ url_for('generators', cid=c.id) }}">← Генераторы</a></p>
+<h1>{{ icon('u-compass') }} Находка в пути</h1>
+<p class="muted gn-lead">Что отряд заметил по дороге: место, следы, встречные, вещь или странное явление. Сорок находок годятся для любой местности,
+  ещё по двадцать — только для своей. Что вписали — так и будет, пустое сайт бросит сам, а «другое» меняет одну строку.
+  Игроки ничего не увидят, пока вы не покажете.</p>
+
+{% for e in p.errors %}<p class="flash flash-error" role="alert">{{ e }}</p>{% endfor %}
+
+<form method="get" action="{{ url_for('gen_find', cid=c.id) }}" class="card gn-form" id="gn-form">
+  <input type="hidden" name="seed" value="{{ p.seed }}">{{ gen.keep(p.again) }}
+  <div class="gn-fields">
+    <label class="gn-f"><span>Где идёт отряд</span>
+      <select name="terrain"><option value="any">Где угодно — бросок к8</option>
+        {% for k, name in terrains %}<option value="{{ k }}"{{ ' selected' if k == p.terrain }}>{{ name }}</option>{% endfor %}</select></label>
+  </div>
+  {{ gen.rolls(p.defs, p.raw) }}
+  <p class="gn-go"><button class="btn btn-primary">Что нашли</button>
+    <a class="btn btn-ghost" href="{{ url_for('gen_find', cid=c.id, **more) }}">{{ icon('u-dice') }} Другая находка</a>
+    <a class="btn btn-ghost" href="{{ url_for('gen_find', cid=c.id, **fresh) }}">Без моих бросков</a></p>
+</form>
+
+{% if res %}
+<section class="card gn-res" aria-label="Находка">
+  <h2>{{ res.name }}</h2>
+  <p class="gn-sum muted">{{ res.kind_name }} · {{ res.terrain_name|lower }}</p>
+  <dl class="gn-facts">
+    {% if 'terrain' in res.got %}<div><dt>Местность</dt><dd>{{ res.terrain_name }} {{ gen.by(res.got, 'terrain', 8, again) }}</dd></div>{% endif %}
+    <div><dt>Что видит отряд</dt><dd>{{ res.body }} {{ gen.by(res.got, 'what', 100, again) }}</dd></div>
+    <div><dt>Подробность</dt><dd>{{ res.detail|capitalize }}. {{ gen.by(res.got, 'detail', 20, again) }}</dd></div>
+    <div><dt>Что дальше</dt><dd>{{ res.hook }} {{ gen.by(res.got, 'hook', 20, again) }}</dd></div>
+  </dl>
+
+  <form method="post" action="{{ url_for('gen_find_save', cid=c.id) }}" class="gn-loot gn-find">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% for k, v in args.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+    <h3>Куда деть находку</h3>
+    <label class="gn-f"><span>Название</span>
+      <input type="text" name="t_title" value="{{ res.name }}" maxlength="80" class="gn-wide gn-text" autocomplete="off"></label>
+    <label class="gn-f"><span>Что видит отряд</span>
+      <textarea name="t_text" rows="2" maxlength="600" class="gn-area">{{ res.body }}</textarea>
+      <small class="muted">Это прочтут игроки. Можно поправить.</small></label>
+    <label class="gn-f"><span>Заметки Мастера</span>
+      <textarea name="t_notes" rows="2" maxlength="600" class="gn-area">{{ res.detail|capitalize }}. {{ res.hook }}</textarea>
+      <small class="muted">Игрокам не уходят: попадут только в ваш лог и в спрятанную метку на карте.</small></label>
+    <div class="gn-acts">
+      <button class="btn btn-primary" name="do" value="all">{{ icon('u-bell') }} Показать игрокам</button>
+      <button class="btn btn-ghost" name="do" value="gm">{{ icon('u-eye-off') }} Только в мой журнал</button>
+      <button class="btn btn-ghost" name="do" value="handout">{{ icon('u-scroll') }} В материалы</button>
+    </div>
+    {% if maps %}
+    <div class="gn-acts">
+      <label class="gn-act-field"><span>Спрятанная метка там, где сейчас отряд</span>
+        <select name="map">{% for m in maps %}<option value="{{ m.id }}">{{ m.title }}</option>{% endfor %}</select></label>
+      <button class="btn btn-ghost" name="do" value="map">{{ icon('u-map') }} На карту</button>
+    </div>
+    {% else %}
+    <p class="muted small">Чтобы ставить находки на карту мира, отметьте на ней, где сейчас отряд.</p>
+    {% endif %}
+  </form>
+</section>
+{% endif %}
+
+<details class="gn-tables">
+  <summary>Таблицы находок: {{ terrain_name|lower }}</summary>
+  <p class="muted small">Свои таблицы этого сайта, не из книг. Число можно нажать: оно встанет в ваш бросок. «Находка»: 01–40 — для любой местности,
+    41–00 — только для этой. «Подробность» — для вида «{{ kind_name|lower }}»: у места, следов, встречных, вещи и явления таблицы разные.</p>
+  {{ gen.table('what', 'Находка', 100, tables.what) }}
+  <div class="gn-two">
+    {{ gen.table('detail', 'Подробность', 20, tables.detail) }}
+    {{ gen.table('hook', 'Что дальше', 20, tables.hook) }}
+    {% if p.terrain == 'any' %}{{ gen.table('terrain', 'Местность', 8, tables.terrain) }}{% endif %}
+  </div>
+</details>
+{{ gen.pick_script() }}
+{% endblock %}

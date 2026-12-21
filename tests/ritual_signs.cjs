@@ -43,7 +43,7 @@ assert.equal(count({...kit.shapes.star(pt(0, 0), 80, -Math.PI / 2, options)[0], 
 for (const name in kit.shapes) {
   const made = name === 'rect' ? kit.shapes.rect(pt(0, 0), 90, 60) : kit.shapes[name](pt(0, 0), 120, -Math.PI / 2, options);
   assert.equal(Signs.add({id: 'u1', name, strokes: kit.strokesOf(made)}), true, name);
-  for (let n = 4; n <= 8; n++) assert.equal(Signs.layout('u1', n).pts.length, n, `${name}/${n}`);
+  for (let n = 3; n <= 8; n++) assert.equal(Signs.layout('u1', n).pts.length, n, `${name}/${n}`);
   Signs.remove('u1');
 }
 assert.equal(kit.shapes.gon(pt(0, 0), 100, 0, {...options, sides: 7})[0].n.length, 7);
@@ -71,7 +71,7 @@ assert.ok(square.every(p => Math.abs(Math.abs(p.sx) - Math.abs(square[0].sx)) < 
 // --- Множество пересечений: небо остаётся созвездием, а не сеткой, где каждая звезда соединена с каждой. ---
 const flake = kit.strokesOf([line(pt(0, 0), pt(0, -200), 'd6'), line(pt(0, -120), pt(50, -170), 'd6'), ...kit.shapes.ring(pt(0, 0), 80, 0, options)]);
 assert.equal(flake.length, 19);
-for (let n = 4; n <= 8; n++) {
+for (let n = 3; n <= 8; n++) {
   const made = stars(flake, n), joined = made.edges.filter(e => !e.extra), seen = new Set([0]);
   assert.ok(made.edges.length <= n + 2, `снежинка/${n}: линий неба ${made.edges.length}`);
   for (let grown = true; grown;) { grown = false; for (const e of joined) if (seen.has(e.a) !== seen.has(e.b)) { seen.add(e.a); seen.add(e.b); grown = true; } }
@@ -102,7 +102,7 @@ assert.equal(spare('Меч'), 'Меч 2', 'файл с именем готово
 // --- Зодиак: все двенадцать в начале списка, на 4–8 участников хватает мест, линии делятся на стыках. ---
 assert.deepEqual([...Signs.list].slice(0, 12).map(s => s.name), ['Овен', 'Телец', 'Близнецы', 'Рак', 'Лев', 'Дева', 'Весы', 'Скорпион', 'Стрелец', 'Козерог', 'Водолей', 'Рыбы']);
 assert.equal(Signs.DEFAULT, 'fork', 'имя первого знака в базе прежнее: сохранённые сборы его не теряют');
-for (const {id} of [...Signs.list].slice(0, 12)) for (let n = 4; n <= 8; n++) {
+for (const {id} of [...Signs.list].slice(0, 12)) for (let n = 3; n <= 8; n++) {
   const at = Signs.layout(id, n).pts.map(p => `${Math.round(p.sx)} ${Math.round(p.sy)}`);
   assert.equal(new Set(at).size, n, `${id}/${n}: звёзды стоят в разных местах`);
 }

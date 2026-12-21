@@ -46,7 +46,7 @@
 @keyframes nxo-lift { to { transform: translateY(-8px) scale(1.07); } }
 .nxo-card.first::after { content: ''; position: absolute; inset: -4px; border-radius: inherit; border: 2px solid var(--accent2); opacity: 0; pointer-events: none;
   box-shadow: 0 0 22px color-mix(in srgb, var(--accent2) 70%, transparent), inset 0 0 14px color-mix(in srgb, var(--accent2) 28%, transparent); animation: fx-fade .5s ease-out 2.3s both; }
-.nxo-more { align-self: center; padding: .4em .8em; border-radius: var(--r-pill); border: 1px dashed var(--border); color: var(--muted); font: var(--fs-md) var(--font-ui);
+.nxo-more { align-self: center; padding: .4em .8em; border-radius: var(--r-chip); border: 1px dashed var(--border); color: var(--muted); font: var(--fs-md) var(--font-ui);
   animation: fx-rise .5s ease-out calc(.55s + var(--i) * .11s) both; }
 .fxs-nx-order .nxo-sub { --t: 2.55s; margin-top: clamp(16px, 3.5vh, 28px); font-style: italic; }
 .fxs-nx-order .nxo-sub b { color: var(--accent2); font-style: normal; margin-left: .08em; }
@@ -516,10 +516,11 @@
   79.8% { transform: rotate(28deg); filter: none; animation-timing-function: cubic-bezier(.2, .8, .3, 1); }
   84% { transform: translate(7px, 3px) rotate(50deg); animation-timing-function: cubic-bezier(.3, 1.4, .5, 1); }
   100% { transform: rotate(38deg); opacity: 1; } }
-/* вторая фраза: мечи ещё раз налегают друг на друга, по надписи проходит блик */
-.cbx-long .cbx-art { animation: cbx-zoom var(--hit) cubic-bezier(.5, 0, .8, .5) both, cbx-press .8s cubic-bezier(.2, .8, .3, 1) 4.35s, cbx-press .6s cubic-bezier(.2, .8, .3, 1) 5.25s; }
+/* вторая фраза: по надписи проходит блик */
+.cbx-long .cbx-art { animation: cbx-zoom var(--hit) cubic-bezier(.5, 0, .8, .5) both; }
 @keyframes cbx-zoom { from { scale: .88; } to { scale: 1; } }
-@keyframes cbx-press { 0% { scale: 1; } 12% { scale: 1.09; } 100% { scale: 1; } }
+/* Отдельного толчка картинки с мечами на долях нет: в Firefox любое её движение на доле через раз давало кадр с мечами вдвое крупнее и правее.
+   Доли отмечают камера, кольца и искры */
 /* надпись во весь экран влетает без размытия: размытие такой величины роняет кадры */
 .cbx-long .cbx-title { animation: cbx-title-big .5s cubic-bezier(.3, 1.5, .5, 1) calc(var(--hit) + .14s) both; }
 @keyframes cbx-title-big { 0% { opacity: 0; transform: scale(2); } 45% { opacity: 1; } 100% { opacity: 1; transform: scale(1); } }

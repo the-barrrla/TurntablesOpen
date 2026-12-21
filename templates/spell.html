@@ -1,8 +1,11 @@
 {% extends "base.html" %}
+{% from "_notes.html" import note_box with context %}
+{% from "_media.html" import media_box with context %}
 {% block title %}{{ sp.name }} — заклинание{% endblock %}
 {% block head_extra %}<link rel="stylesheet" href="{{ asset('own-spells.css') }}">{% endblock %}
 {% block content %}
 <article class="card spell-page">
+  {{ media_box('ref:spells:' ~ sp.id, cls='md-float') }}
   <h1>{{ '★ ' if sp.own }}{{ sp.name }}{% if sp.en %} <span class="muted small">[{{ sp.en }}]</span>{% endif %}</h1>
   <p class="muted">{{ sp|spell_book }}, {{ 'заговор' if sp.level == 0 else sp.level ~ ' круг' }}, {{ sp.school|lower }}{% if sp.ritual or sp.concentration %}; {{ ['ритуал' if sp.ritual, 'концентрация' if sp.concentration]|select|join(', ') }}{% endif %}</p>
   <p><i>{{ sp.summary }}</i></p>
@@ -19,4 +22,5 @@
   <div class="en-desc pre" data-gloss>{{ sp.desc|spell_desc }}</div>
   {% if sp.higher %}<h2 class="card-title">На больших уровнях</h2><div class="en-desc pre" data-gloss>{{ sp.higher|spell_desc }}</div>{% endif %}
 </article>
+{{ note_box('ref', ref_note_key('spells', sp.id)) }}
 {% endblock %}

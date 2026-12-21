@@ -31,8 +31,8 @@ def act(action, **data):
     return r.get_json()
 
 
-def throw(name, value, sub=""):
-    r = P[name].post(URL + "/slip", data=dict(csrf_token=P[name].t, value=value, sub=sub))
+def throw(name, value="", sub="", **data):
+    r = P[name].post(URL + "/slip", data=dict(csrf_token=P[name].t, value=value, sub=sub, **data))
     assert r.status_code == 200, (name, value, r.status_code, r.get_data(as_text=True)[:200])
 
 
@@ -91,10 +91,18 @@ ok(me("Ярослава")["state"] == "thrown" and me("Доброгнев")["sta
 Z.LOT_MS = 0
 ok(sorted(me(n)["state"] for n in ("Ярослава", "Доброгнев")) == ["accepted", "burnt"], "жребий доигран — победитель и проигравший узнали исход")
 lost = next(n for n in ("Ярослава", "Доброгнев") if me(n)["state"] == "burnt")
+z, text = screen()
+ok(z["fold"] is True and not any(n in text for n in NAMES), "место пустует — складывают все: экран знает только это, без имён")
 throw(lost, "rogue")
 z, text = screen()
-ok(z["event"]["type"] == "land" and sorted(s["state"] for s in z["slips"]) == ["accepted", "thrown", "thrown"] and lost not in text,
-   "новая записка легла на пустое место — без имени")
+ok(z["event"]["type"] == "lot" and sorted(s["state"] for s in z["slips"]) == ["accepted", "empty", "thrown"] and "Плут" not in text,
+   "новая записка сложена — на экран не легла, пока не сложили все")
+for n in NAMES:
+    if me(n).get("fold"):
+        throw(n, action="fold")
+z, text = screen()
+ok(z["event"]["type"] == "land" and len(z["event"]["pos"]) == 1 and sorted(s["state"] for s in z["slips"]) == ["accepted", "thrown", "thrown"]
+   and not z["fold"] and lost not in text, "сложили все — новая записка легла на пустое место, без имени")
 
 # ---------- круг рас: полоса принятых классов ----------
 act("accept_all"); act("next")
@@ -124,4 +132,10 @@ ok("uid" not in js and "username" not in js and "player" not in js, "сцена 
 ok("prefers-reduced-motion" in js and ".zs-calm" in read("static/zero-scene.css"), "без движения: записки встают на места сразу")
 ok(".zero-tv { position: fixed; inset: 0; z-index: 930; }" in read("static/zero-scene.css") and "z-index: 940" in read("static/screens.css").split(".ho-overlay {", 1)[1][:200],
    "сцена записок лежит ниже материалов Мастера: материал виден поверх неё")
+css = read("static/zero-scene.css")
+ok("this.strip(s, true)" in js and "replace('is-wait', 'is-land')" in js and ".zs-strip b.is-wait" in css and ".zs-strip b.is-land" in css,
+   "полоса «Классы отряда» встаёт сразу: принятые записки влетают в свои плашки, и каждая загорается, когда до неё долетела записка")
+ok("calc(.9s" not in css.split(".zs-strip b {", 1)[1].split("}", 1)[0], "плашки полосы не ждут лишнюю секунду")
+ok("s.fold ? 'Все складывают записки заново'" in js and "this.land(info, 420 * landed++)" in js,
+   "пока складывают, экран так и пишет; сложили все — новые записки ложатся одна за другой")
 print("ALL OK")

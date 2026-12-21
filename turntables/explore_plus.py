@@ -3,9 +3,11 @@
 
 - «Скрытое в сцене» на «Отряде» у Мастера: тип, Сл обнаружения, текст для заметивших (у ловушки — Сл обезвреживания
   и эффект). Сразу видно, кто заметил по пассивному Восприятию («Заметили: Лира (17). Не заметили: Борин (11)»);
-  «Сообщить заметившим» — тайное послание только им; у ловушки «Сработала» — спасброски по области для выбранных героев.
+  текст сразу уходит заметившим тайным посланием (только им; кто заметил позже — «Сообщить заметившим»);
+  у ловушки «Сработала» — спасброски по области для выбранных героев.
 - «Групповая» в «Броске»: «Успех: справились 3 из 5» (успех, если справилась хотя бы половина). «Скрытность отряда
-  против…» — сравнение с пассивным Восприятием выбранных врагов, кто замечен; итог передаётся во «Внезапность».
+  против…» — сравнение с пассивным Восприятием выбранных врагов и НПС кампании, кто замечен; итог передаётся во «Внезапность».
+  У НПС пассивное Восприятие — своё число или из статблока бестиария (карточка НПС, только Мастеру).
 - Блок «Тело» в листе: прыжки, грузоподъёмность, толкать и тащить, задержка дыхания, удушье, урон от падения —
   с «Откуда это число».
 - Отношение НПС к каждому герою: «Враждебен / Безразличен / Дружелюбен», изменение с причиной и номером сессии;
@@ -92,8 +94,8 @@ def group_result(passes):
     return {"ok": ok, "total": len(passes), "done": len(done), "success": bool(passes) and ok * 2 >= len(passes) and len(done) == len(passes)}
 
 
-def body_numbers(calc, feats=(), notes_on=None):
-    """Числа тела героя: [(название, значение, E-пояснение)]."""
+def body_numbers(calc, feats=(), notes_on=None, jump=False):
+    """Числа тела героя: [(название, значение, E-пояснение)]. jump — на герое действует «Прыжок»: прыжки ×3."""
     sc = {a["id"]: a["score"] for a in calc["abilities"]}
     mod = lambda k: (sc[k] - 10) // 2  # noqa: E731
     size = ((calc.get("race") or {}).get("size") or "Средний").lower()
@@ -101,13 +103,18 @@ def body_numbers(calc, feats=(), notes_on=None):
                                                            for t in (calc.get("race") or {}).get("traits") or [])
     athlete = "athlete" in set(feats or ())
     out = []
-    long_run = sc["str"]
+    k = 3 if jump else 1
+    long_run = sc["str"] * k
+    tail = ([["«Прыжок» (действует): ×3", f"{sc['str']} × 3 = {long_run} фт."]] if jump else [])
     out.append(("Прыжок в длину", f"{long_run} фт. с разбега, {long_run // 2} фт. с места", explain.E("Прыжок в длину", [
-        ["Сила", sc["str"]], ["С разбега (10 фт.)" if not athlete else "С разбега (5 фт., Атлет)", f"{long_run} фт."],
-        ["С места (половина)", f"{long_run // 2} фт."]], "«Прыжок» утраивает расстояние на минуту.")))
-    hi = max(0, 3 + mod("str"))
+        ["Сила", sc["str"]], ["С разбега (10 фт.)" if not athlete else "С разбега (5 фт., Атлет)", f"{sc['str']} фт."]] + tail +
+        [["С места (половина)", f"{long_run // 2} фт."]], "Действует «Прыжок»: расстояние утроено, пока не кончится заклинание." if jump
+        else "«Прыжок» утраивает расстояние на минуту.")))
+    hi0 = max(0, 3 + mod("str"))
+    hi = hi0 * k
     out.append(("Прыжок в высоту", f"{hi} фт. с разбега, {hi // 2} фт. с места", explain.E("Прыжок в высоту", [
-        ["3 + модификатор Силы", f"3 {'+' if mod('str') >= 0 else '−'} {abs(mod('str'))} = {hi} фт."], ["С места (половина)", f"{hi // 2} фт."]],
+        ["3 + модификатор Силы", f"3 {'+' if mod('str') >= 0 else '−'} {abs(mod('str'))} = {hi0} фт."]] +
+        ([["«Прыжок» (действует): ×3", f"{hi0} × 3 = {hi} фт."]] if jump else []) + [["С места (половина)", f"{hi // 2} фт."]],
         "Дотянуться можно ещё на полтора своих роста вверх.")))
     carry = sc["str"] * 15 * (2 if big else 1)
     out.append(("Грузоподъёмность", f"{carry} фнт.", explain.E("Грузоподъёмность", [
@@ -131,7 +138,19 @@ def install(a):
     app.jinja_env.globals["secret_kinds"] = SECRET_KINDS
     app.jinja_env.globals["attitude_names"] = ATTITUDES
     app.jinja_env.globals["request_dc"] = REQUEST_DC
-    app.jinja_env.globals["body_numbers"] = lambda ch: body_numbers(ch["calc"], ch["calc"].get("feat_ids") or [])
+
+    def jump_on(ch):
+        """На герое действует «Прыжок» (метка заклинания, turntables/spell_effects.py) и срок по часам мира не вышел."""
+        st = a.load_char_state(ch["id"])
+        jm = [m for m in st.get("marks") or [] if m.get("k") == "spell" and m.get("sp") == "jump"]
+        if not jm:
+            return False
+        r = get_db().execute("SELECT world_time FROM campaigns WHERE id = ?", (ch.get("campaign_id"),)).fetchone()
+        wt = r["world_time"] if r else None
+        return any(m.get("ends") is None or wt is None or wt < m["ends"] for m in jm)
+
+    a.jump_on = jump_on
+    app.jinja_env.globals["body_numbers"] = lambda ch: body_numbers(ch["calc"], ch["calc"].get("feat_ids") or [], jump=jump_on(ch))
 
     # ---------------- «Скрытое в сцене» ----------------
     def heroes(cid):
@@ -147,8 +166,28 @@ def install(a):
             for ch in hs:
                 pp = int(ch["calc"].get("passive") or 10) - pen
                 (seen if pp >= d["dc"] else unseen).append({"id": ch["id"], "name": ch["name"], "pp": pp, "owner": ch["owner_id"]})
-            out.append(dict(d, id=r["id"], kind_name=SECRET_KINDS.get(d.get("kind"), ""), seen=seen, unseen=unseen))
+            told = set(d.get("told_to") or ([h["id"] for h in seen] if d.get("told") else []))
+            out.append(dict(d, id=r["id"], kind_name=SECRET_KINDS.get(d.get("kind"), ""), seen=seen, unseen=unseen,
+                            untold=[h for h in seen if h["id"] not in told]))
         return out
+
+    def tell(cid, sid, d, heroes_):
+        """Текст скрытого — тайным посланием игрокам заметивших героев (кому ещё не сообщали). Сколько героев узнало."""
+        db = get_db()
+        heroes_ = [h for h in heroes_ if h["id"] not in set(d.get("told_to") or [])]
+        to = sorted({h["owner"] for h in heroes_ if h.get("owner")})
+        if not to or not d.get("text"):
+            return 0
+        mid = db.execute("INSERT INTO gm_messages (campaign_id, batch, body, style, sign, vanish, typewriter, sound, created_at)"
+                         " VALUES (?, ?, ?, 'whisper', '', 0, 0, 1, ?)", (cid, f"secret-{sid}", d["text"], a.now())).lastrowid
+        db.executemany("INSERT INTO gm_message_to (message_id, user_id) VALUES (?, ?)", [(mid, u) for u in to])
+        d["told"] = True
+        d["told_to"] = sorted(set(d.get("told_to") or []) | {h["id"] for h in heroes_})
+        db.execute("UPDATE scene_secrets SET data = ? WHERE id = ?", (json.dumps(d, ensure_ascii=False), sid))
+        a.log_event(cid, "✉ Заметившим («" + (d.get("title") or SECRET_KINDS[d["kind"]]) + "»): " + ", ".join(h["name"] for h in heroes_),
+                    kind="scene", gm_only=True)
+        a.bump(cid)
+        return len(heroes_)
 
     app.jinja_env.globals["scene_secrets"] = lambda cid: view(cid) if a.is_admin() else []
 
@@ -173,8 +212,12 @@ def install(a):
                 d.update(disarm=f.get("disarm", type=int), ab=f.get("ab") if f.get("ab") in a.tracker.SAVE_ABILITIES else "dex",
                          save_dc=f.get("save_dc", type=int) or dc, dmg=" ".join((f.get("dmg") or "").split())[:20],
                          dt=" ".join((f.get("dt") or "").split())[:20], half=bool(f.get("half")))
-            db.execute("INSERT INTO scene_secrets (campaign_id, data, created_at) VALUES (?, ?, ?)", (cid, json.dumps(d, ensure_ascii=False), a.now()))
+            sid = db.execute("INSERT INTO scene_secrets (campaign_id, data, created_at) VALUES (?, ?, ?)",
+                             (cid, json.dumps(d, ensure_ascii=False), a.now())).lastrowid
             a.log_event(cid, f"Скрытое в сцене: {SECRET_KINDS[d['kind']].lower()} «{d['title'] or '—'}», Сл {dc}", kind="scene", gm_only=True)
+            sec = next((s for s in view(cid) if s["id"] == sid), None)
+            if sec and sec["seen"]:          # текст заметившим — сразу, тайным посланием только им
+                tell(cid, sid, d, sec["seen"])
             db.commit()
             return back
         r = db.execute("SELECT * FROM scene_secrets WHERE id = ? AND campaign_id = ?", (f.get("id", type=int), cid)).fetchone()
@@ -182,19 +225,10 @@ def install(a):
             abort(404)
         d = json.loads(r["data"] or "{}")
         sec = next((s for s in view(cid) if s["id"] == r["id"]), None)
-        if act == "tell":
-            to = sorted({h["owner"] for h in sec["seen"]})
-            if not to or not d.get("text"):
-                flash("Заметивших нет или нет текста для них.", "error")
+        if act == "tell":                    # кто заметил позже (новый герой, выросло Восприятие) — им тоже
+            if not tell(cid, r["id"], d, sec["untold"]):
+                flash("Новых заметивших нет или нет текста для них.", "error")
                 return back
-            mid = db.execute("INSERT INTO gm_messages (campaign_id, batch, body, style, sign, vanish, typewriter, sound, created_at)"
-                             " VALUES (?, ?, ?, 'whisper', '', 0, 0, 1, ?)", (cid, f"secret-{r['id']}", d["text"], a.now())).lastrowid
-            db.executemany("INSERT INTO gm_message_to (message_id, user_id) VALUES (?, ?)", [(mid, u) for u in to])
-            d["told"] = True
-            db.execute("UPDATE scene_secrets SET data = ? WHERE id = ?", (json.dumps(d, ensure_ascii=False), r["id"]))
-            a.log_event(cid, "✉ Заметившим («" + (d.get("title") or SECRET_KINDS[d["kind"]]) + "»): " + ", ".join(h["name"] for h in sec["seen"]),
-                        kind="scene", gm_only=True)
-            a.bump(cid)
         elif act == "trigger" and d.get("kind") == "trap":
             keys = [f"pc:{x}" for x in f.getlist("pc") if x.isdigit()] or [f"pc:{h['id']}" for h in sec["seen"] + sec["unseen"]]
             try:
@@ -315,14 +349,18 @@ def install(a):
         return passive_perception(mon) if mon else None
 
     def vs_from_form(cid, f):
-        """Выбранные враги для «Скрытности отряда против…»: отмеченные в бою + вписанные («Гоблин ×2, Часовой 14»)."""
+        """Выбранные враги для «Скрытности отряда против…»: отмеченные в бою и НПС + вписанные («Гоблин ×2, Часовой 14»).
+        Только при отмеченной «Скрытности»: без неё блок скрыт, и оставшиеся в нём отметки не считаются."""
+        if "skill:stealth" not in f.getlist("check"):
+            return []
         vs = [{"name": v["name"], "pp": v["pp"]} for v in vs_choices(cid) if str(v["id"]) in f.getlist("vs")]
         return vs + parse_vs(f.get("vs_names"), find_pp)
 
     a.roll_vs_from_form = vs_from_form
 
     def vs_choices(cid):
-        """Враги для «Скрытности отряда против…»: из идущего боя — с пассивным Восприятием."""
+        """Кого сравнивать в «Скрытности отряда против…»: враги идущего боя и НПС кампании — с пассивным Восприятием.
+        НПС: в сцене — всегда (без числа — 10), остальные — если Мастер задал число или статблок."""
         from turntables.monsters_plus import passive_perception
         cb = get_db().execute("SELECT * FROM combats WHERE campaign_id = ?", (cid,)).fetchone()
         out = []
@@ -331,7 +369,57 @@ def install(a):
                 mon = a.bestiary.get(r["monster"], get_db())
                 if mon:
                     out.append({"id": r["id"], "name": r["name"], "pp": passive_perception(mon)})
+        for r in get_db().execute("SELECT id, name, data, in_scene FROM npcs WHERE campaign_id = ? AND companion = 0 ORDER BY in_scene DESC, name", (cid,)):
+            pp, how = npc_pp(json.loads(r["data"] or "{}"))
+            if pp is None and not r["in_scene"]:
+                continue
+            out.append({"id": f"npc:{r['id']}", "name": r["name"], "pp": pp if pp is not None else 10, "npc": True,
+                        "how": how or "не задано, по умолчанию", "scene": bool(r["in_scene"])})
         return out
+
+    def npc_pp(d):
+        """Пассивное Восприятие НПС: (число, откуда) — своё число или из статблока бестиария; (None, '') — не задано."""
+        from turntables.monsters_plus import passive_perception
+        if isinstance(d.get("pp"), int):
+            return d["pp"], ""
+        mon = a.bestiary.get(d["statblock"], get_db()) if d.get("statblock") else None
+        return (passive_perception(mon), "статблок «" + mon["name"] + "»") if mon else (None, "")
+
+    app.jinja_env.globals["npc_pp"] = npc_pp
+    app.jinja_env.globals["bestiary_name"] = lambda ref: ((a.bestiary.get(ref, get_db()) or {}).get("name") or "") if ref else ""
+
+    @app.route("/npc/<int:nid>/perception", methods=["POST"])
+    @a.admin_required
+    def npc_perception(nid):
+        """Пассивное Восприятие НПС для «Скрытности отряда против…»: своё число или статблок из бестиария (по имени)."""
+        db = get_db()
+        row = db.execute("SELECT * FROM npcs WHERE id = ?", (nid,)).fetchone()
+        if row is None:
+            abort(404)
+        data = json.loads(row["data"] or "{}")
+        raw, name = (request.form.get("pp") or "").strip(), " ".join((request.form.get("statblock") or "").split())
+        mode = request.form.get("mode")          # «Из бестиария» или «Своё число»: второе поле скрыто, но уходит с формой
+        if mode == "stat":
+            raw = ""
+        elif mode == "own":
+            name = ""
+        data.pop("pp", None)
+        data.pop("statblock", None)
+        if raw:
+            if not raw.isdigit() or not 1 <= int(raw) <= 40:
+                flash("Пассивное Восприятие — число от 1 до 40.", "error")
+                return redirect(url_for("npc_view", nid=nid) + "#perception")
+            data["pp"] = int(raw)
+        if name:
+            key = name.replace("★", "").strip().lower()
+            p = next((p for p in a.bestiary.picker(db) if p["name"].replace("★", "").strip().lower() == key), None)
+            if p is None:
+                flash(f"В бестиарии нет «{name}».", "error")
+                return redirect(url_for("npc_view", nid=nid) + "#perception")
+            data["statblock"] = p["ref"]
+        db.execute("UPDATE npcs SET data = ?, updated_at = ? WHERE id = ?", (json.dumps(data, ensure_ascii=False), a.now(), nid))
+        db.commit()
+        return redirect(url_for("npc_view", nid=nid) + "#perception")
 
     def party_stealth(cid):
         """Последняя «Скрытность отряда против…»: наименьший итог — во «Внезапность» окна «Начать бой»."""

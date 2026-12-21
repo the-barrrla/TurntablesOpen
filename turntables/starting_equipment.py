@@ -116,7 +116,18 @@ def resolve(class_id, selections, calc):
     return counts
 
 
+def unpacked(counts):
+    """Наборы стартового снаряжения — сразу отдельными вещами (состав из справочника, turntables/packs.py):
+    свечи и рационы тратятся по одной, а одинаковое (факелы из набора и отдельные) складывается в одну строку."""
+    out = Counter()
+    for ident, qty in counts.items():
+        for part, n in (CATALOG[ident].get('contents') or [(ident, 1)]):
+            out[part] += n * qty
+    return out
+
+
 def grant(db, character_id, counts, calc, timestamp):
+    counts = unpacked(counts)
     for number,(ident, qty) in enumerate(counts.items()):
         form = I.catalog_form(CATALOG[ident]['name'])
         form['qty'] = str(qty)

@@ -126,7 +126,9 @@
           {% if ui.cond == 'chip' %}{{ cond_chips(tv.conditions, removable=tv.editable) }}{% elif tv.conditions %}{{ cond_view(tv.conditions, ui.cond, tv.editable) }}{% endif %}
           {% if not tv.conditions and not tv.exhaustion %}<span class="trk-empty">Без состояний</span>{% endif %}
         </div>
-        {% if tv.marks %}<div class="mark-list">{% for m in tv.marks %}<span class="mark-chip">{{ m.label }}</span>{% endfor %}</div>{% endif %}
+        {#- метки (эффекты из таблиц случайностей, заклинаний, «Помощь»…) — не состояния: окно «Изменить состояния» их не знает,
+            Мастер снимает «×» (static/roll-extras.js → mark_remove, как в таблице боя) -#}
+        {% if tv.marks %}<div class="mark-list">{% for m in tv.marks %}<span class="mark-chip">{{ m.label }}{% if tv.editable and is_admin %}<button type="button" class="chip-x" data-mark-remove="{{ m.id }}" data-who="{{ tv.uid|replace('-', ':') }}" data-url="{{ url_for('mark_remove', cid=tv.cid) }}" title="Снять" aria-label="Снять: {{ m.label }}">×</button>{% endif %}</span>{% endfor %}</div>{% endif %}
         {% if tv.editable %}<button type="button" class="btn btn-small btn-ghost" data-dialog="cond-dialog-{{ tv.uid }}">Изменить состояния</button>{% endif %}
       </div>
       {% if tv.exhaustion %}{{ exh_view(ui.exh, tv.exhaustion, tv.exhaustion_fx, tv.exhaustion_text) }}{% endif %}
@@ -217,7 +219,7 @@
     <div class="ac-effects">
       {% for effect in tv.ac_effects %}<form method="post" action="{{ url }}" class="row">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="op" value="ac_remove"><input type="hidden" name="idx" value="{{ loop.index0 }}">
-        <span class="grow">{{ effect.label }}{% if effect.rounds %} · {{ effect.rounds }} р.{% elif effect.until %} · до {{ 'начала' if effect.until.when == 'start' else 'конца' }} следующего хода{% endif %}</span><button class="btn btn-small btn-ghost">Завершить</button>
+        <span class="grow">{{ effect.label }}{% if effect.rounds %} (ещё&nbsp;{{ effect.rounds }}&nbsp;р.){% elif effect.until %} (до {{ 'начала' if effect.until.when == 'start' else 'конца' }} следующего хода){% endif %}</span><button class="btn btn-small btn-ghost">Завершить</button>
       </form>{% endfor %}
     </div>
     {% endif %}

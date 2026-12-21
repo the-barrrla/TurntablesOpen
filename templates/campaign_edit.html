@@ -30,7 +30,7 @@
     <h1>{{ c.name if c else 'Новая кампания' }}</h1>
   </header>
 
-  <nav class="cs-toc" aria-label="Разделы настроек"><a href="#main-rules">Основное</a><a href="#sign-rules">Знак</a><a href="#create-rules">Герои</a><a href="#zero-rules">Пролог</a><a href="#feat-rules">Черты</a><a href="#tce-rules">Tasha</a><a href="#spell-rules">Заклинания</a><a href="#weight-rules">Вес</a><a href="#vis-rules">Бой</a><a href="#vtt-rules">Поле</a><a href="#rulings-rules">«Не по правилам»</a></nav>
+  <nav class="cs-toc" aria-label="Разделы настроек"><a href="#main-rules">Основное</a><a href="#sign-rules">Знак</a><a href="#create-rules">Герои</a><a href="#zero-rules">Пролог</a><a href="#feat-rules">Черты</a><a href="#tce-rules">Tasha</a><a href="#dmg-rules">Доп. правила</a><a href="#spell-rules">Заклинания</a><a href="#weight-rules">Вес</a><a href="#vis-rules">Бой</a><a href="#vtt-rules">Поле</a><a href="#rulings-rules">«Не по правилам»</a></nav>
 
   <section class="cs-card" id="main-rules">
     <h2>Основное</h2>
@@ -163,6 +163,12 @@
     {{ sw('tce_optional', rules.tce, 'Разрешить опциональные умения и дополнительные списки', 'Опциональные умения классов («Предпочтительный противник», «Универсальность заговоров», «Первичный спутник» и другие) и заклинания, которые книга добавила классам. Если выключить, их не будет в конструкторе и при повышении уровня, а уже выбранное лист пометит «не по правилам кампании».') }}
   </section>
 
+  <section class="cs-card" id="dmg-rules">
+    <h2>Дополнительные правила Руководства Мастера</h2>
+    <p class="muted small">Варианты из Руководства Мастера. Все выключены по умолчанию.</p>
+    {{ sw('cb_mob', rules.combat.mob, 'Атаки толпы', 'Когда много одинаковых врагов бьют одну цель, вы не бросаете за каждого. В бою, только вам: выберите толпу, атаку и цель — сайт по таблице скажет, сколько попадёт («нужно 14 → по 3 на попадание → 2 из 6»), и подскажет урон. Без критов.') }}
+  </section>
+
   <section class="cs-card" id="spell-rules">
     <input type="hidden" name="spell_rules" value="1">
     <h2>Заклинания</h2>
@@ -234,8 +240,8 @@
     <input type="hidden" name="combat_rules_form" value="1">
     <h2>Бой: ходы, реакции, опыт</h2>
     <p class="muted small">Кости всегда настоящие: сайт только складывает, сравнивает и подсказывает.</p>
-    {{ sw('cb_group_turns', rules.combat.group_turns, 'Общий ход героев, идущих подряд', 'Если несколько героев идут по инициативе подряд, «Ваш ход!» появляется у всех сразу, и они ходят в любом порядке (как в BG3). Ход переходит дальше, когда все нажали «Закончить ход» или вы нажали «Следующий ход».') }}
     {{ sw('cb_ask_reactions', rules.combat.ask_reactions, 'Спрашивать игроков о реакциях', 'Когда атакуют героя с «Щитом», «Невероятным уклонением» и т. п., игрок видит окно «Использовать реакцию?», а вы видите «Ждём ответа…» и кнопку «Не ждать». Каждый игрок может выключить эти окна для своих реакций в листе.') }}
+    {{ sw('cb_group_turns', rules.combat.group_turns, 'Хоумрул: соседи по инициативе ходят вместе', 'По правилам каждый ходит по очереди, даже если у одного 18, а у другого 17. С хоумрулом соседи одной стороны, между которыми нет чужой инициативы, ходят вместе и в любом порядке: герои со своими спутниками — вместе, враги — вместе. «Ваш ход!» появляется у всех сразу; ход переходит дальше, когда все нажали «Закончить ход» или вы нажали «Следующий ход». Логово и НПС без хозяина ходят по одному.') }}
     {{ sw('cb_potion_bonus', rules.combat.potion_bonus, 'Хоумрул BG3: зелье — бонусным действием', 'Выпить зелье самому можно бонусным действием, а чтобы напоить союзника, нужно действие. На панели хода зелья окажутся в «Бонусном».') }}
     <h3 class="cs-sub">Опыт</h3>
     <div class="cs-seg">
@@ -304,8 +310,12 @@
     <p class="muted small">Повышение уровня всегда применяется сразу, но такой вопрос можно вернуть игроку на исправление. В бою всплывающих уведомлений нет, только счётчик, а после боя приходит одно уведомление.</p>
   </section>
 
+  {% if not c %}{# ритуал сбора первой сессии (turntables/ritual_live.py): после «Создать» его настройка — в новой вкладке #}
+  <label class="switch sw-line"><input type="checkbox" name="ritual" value="1" data-ritual-new><span class="slider"></span> С ритуалом сбора</label>
+  <p class="muted small">После «Создать» в новой вкладке откроется подготовка первой сессии с блоком «Ритуал сбора»: игроки сайта, новички со свитками, знак, заставка и комната.</p>
+  {% endif %}
   <div class="row cs-actions">
-    <button class="btn">Сохранить</button>
+    <button class="btn">{{ 'Сохранить' if c else 'Создать' }}</button>
     <a class="btn btn-ghost" href="{{ url_for('index') }}">Отмена</a>
   </div>
 </form>
@@ -325,6 +335,14 @@
 </section>
 {% endif %}
 <script>
+(function () {
+  // «С ритуалом сбора»: настройка ритуала — в новой вкладке, эта возвращается к списку кампаний
+  var form = document.querySelector('form.camp-set'), rit = form && form.querySelector('[data-ritual-new]');
+  if (rit) form.addEventListener('submit', function () {
+    form.target = rit.checked ? '_blank' : '';
+    if (rit.checked && form.name.value.trim()) setTimeout(function () { location.href = '{{ url_for('index') }}'; }, 800);
+  });
+})();
 (function () {
   var boxes = Array.prototype.slice.call(document.querySelectorAll('.fl input'));
   function sum() {

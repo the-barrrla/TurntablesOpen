@@ -52,12 +52,26 @@
     return 'Этот браузер не поддерживает уведомления.';
   }
 
+  // предложение в карточке «Ваш ход!» — только в первые OFFER_MAX ходов, где его могли увидеть; дальше — переключатель в «Сигналах»
+  var OFFER_MAX = 3, OFFER_KEY = 'tt-push-offer-turns';
+  function offerTurn(key) {
+    var seen = [];
+    try { seen = JSON.parse(localStorage.getItem(OFFER_KEY) || '[]'); } catch (e) {}
+    if (!key || seen.indexOf(key) >= 0) return true;
+    if (seen.length >= OFFER_MAX) return false;
+    seen.push(key);
+    try { localStorage.setItem(OFFER_KEY, JSON.stringify(seen)); } catch (e) {}
+    return true;
+  }
+
   function paint() {
     current().then(function (s) {
       var on = !!s;
       document.querySelectorAll('[data-push-toggle]').forEach(function (i) { i.checked = on; i.disabled = !ok; });
       document.querySelectorAll('[data-push-test]').forEach(function (b) { b.hidden = !on; });
-      document.querySelectorAll('[data-push-offer]').forEach(function (b) { b.hidden = on || !ok || Notification.permission === 'denied'; });
+      document.querySelectorAll('[data-push-offer]').forEach(function (b) {
+        b.hidden = on || !ok || Notification.permission === 'denied' || !offerTurn(b.getAttribute('data-push-offer'));
+      });
       document.querySelectorAll('[data-push-status]').forEach(function (p) {
         p.textContent = !ok ? unsupportedText() : on ? 'Включено на этом устройстве: «Ваш ход!» придёт, даже если вкладка закрыта или экран погас.'
           : Notification.permission === 'denied' ? 'Уведомления для сайта запрещены в браузере. Разрешите их в настройках сайта.' : '';

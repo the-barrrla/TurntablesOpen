@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{# Генератор «Название места» (turntables/gen_place.py → gen_place): десять названий для города, замка, реки, горы и других
+   мест — в стиле одного из «языков» или говорящие по-русски. Мастер бросает к10 или выбирает строку. Выбранное название:
+   скопировать, заготовкой секретной статьи в вики или спрятанной меткой на карту мира (gen_place_save). Видит только Мастер. #}
+{% import "_gen.html" as gen %}
+{% block title %}Название места · генератор{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('generators.css') }}">{% endblock %}
+{% block live_cid %}{{ c.id }}{% endblock %}
+{% block content %}
+<p class="small"><a href="{{ url_for('generators', cid=c.id) }}">← Генераторы</a></p>
+<h1>{{ icon('u-map') }} Название места</h1>
+<p class="muted gn-lead">Десять названий для города, замка, реки, горы, леса или целого края. Как у имён, есть стили — {{ tongues }} «языков»
+  и говорящие названия по-русски: обычные, мрачные и уютные. У каждого вида места свои окончания и слова: селение, залив и гора
+  от одного корня звучат по-разному. Бросьте к{{ die }} или выберите строку.</p>
+
+{% if p.error %}<p class="flash flash-error" role="alert">{{ p.error }}</p>{% endif %}
+
+<form method="get" action="{{ url_for('gen_place', cid=c.id) }}" class="card gn-form" id="gn-form">
+  <input type="hidden" name="seed" value="{{ p.seed }}">
+  <div class="gn-fields">
+    <label class="gn-f"><span>Что называем</span>
+      <select name="kind">{% for k, name, _, _ in kinds %}<option value="{{ k }}"{{ ' selected' if k == p.kind }}>{{ name }}</option>{% endfor %}</select></label>
+    <label class="gn-f"><span>Стиль</span>
+      <select name="style"><option value="any">Любой — вперемешку</option>
+        {% for k, name in styles %}<option value="{{ k }}"{{ ' selected' if k == p.style }}>{{ name }}</option>{% endfor %}</select></label>
+    <label class="gn-f"><span><b class="rt-die">к{{ die }}</b> Бросок</span>
+      <input type="text" name="pick" value="{{ p.raw }}" inputmode="numeric" maxlength="2" placeholder="1–{{ die }}" autocomplete="off">
+      <small class="muted">Можно не вписывать и выбрать строку в таблице.</small></label>
+  </div>
+  <p class="gn-go"><button class="btn btn-primary">Показать названия</button>
+    <a class="btn btn-ghost" href="{{ url_for('gen_place', cid=c.id, **more) }}">{{ icon('u-dice') }} Другие названия</a>
+    {% if picked %}<a class="btn btn-ghost" href="{{ url_for('gen_place', cid=c.id, **args) }}">Сбросить выбор</a>{% endif %}</p>
+</form>
+
+{% if picked %}
+<section class="card gn-res" aria-label="Выбранное название">
+  <h2>{{ picked.text }}</h2>
+  <p class="gn-sum muted">{{ kind_name }} · {{ picked.style|lower }} названия</p>
+  <form method="post" action="{{ url_for('gen_place_save', cid=c.id) }}" class="gn-loot gn-place">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% for k, v in args.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+    <input type="hidden" name="pick" value="{{ picked.i }}">
+    <label class="gn-f"><span>Название</span>
+      <input type="text" name="name" value="{{ picked.text }}" maxlength="80" class="gn-wide gn-text" id="gn-place-name" autocomplete="off">
+      <small class="muted">Можно поправить: так и скопируется, и сохранится.</small></label>
+    <div class="gn-acts">
+      <button type="button" class="btn btn-primary" data-gn-copy="gn-place-name">{{ icon('u-copy') }} Скопировать</button>
+      <button class="btn btn-ghost" name="do" value="wiki">{{ icon('u-book') }} Статья в вики</button>
+    </div>
+    {% if maps %}
+    <div class="gn-acts">
+      <label class="gn-act-field"><span>Спрятанная метка там, где сейчас отряд</span>
+        <select name="map">{% for m in maps %}<option value="{{ m.id }}">{{ m.title }}</option>{% endfor %}</select></label>
+      <button class="btn btn-ghost" name="do" value="map">{{ icon('u-map') }} На карту</button>
+    </div>
+    {% endif %}
+    <p class="muted small">Статья — пустая заготовка в разделе «{{ category }}», секретная: видят только Мастера.
+      {% if not maps %}Чтобы ставить названия на карту мира, отметьте на ней, где сейчас отряд.{% endif %}</p>
+  </form>
+</section>
+{% endif %}
+
+<section class="card gn-enc" aria-label="Варианты названий">
+  <h2>{{ kind_name }}</h2>
+  <table class="rt-rows gn-table gn-enc-table gn-name-table">
+    <thead><tr><th scope="col">к{{ die }}</th><th scope="col">Название</th><th scope="col" class="gn-col-base">Стиль</th><th scope="col"><span class="sr-only">Выбрать</span></th></tr></thead>
+    <tbody>
+      {% for r in table %}
+      <tr{% if r.on %} class="on"{% endif %}>
+        <td class="rt-n">{{ r.label }}</td>
+        <td>{{ r.text }}</td>
+        <td class="gn-col-base muted">{{ r.style }}</td>
+        <td class="gn-pick">{% if r.on %}<b>выбрано</b>{% else %}<a href="{{ url_for('gen_place', cid=c.id, pick=r.i, **args) }}">выбрать</a>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="muted small">Слова придуманы для этого сайта по образцу настоящих языков; дварфские, эльфийские и орочьи выдуманы целиком.
+    Не нравится ни одно — «Другие названия».</p>
+</section>
+{{ gen.copy_script('название') }}
+{% endblock %}

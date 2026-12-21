@@ -32,14 +32,14 @@
 .cal-now-date span { font: 600 var(--fs-base) var(--font-ui); opacity: .85; letter-spacing: .04em; }
 .cal-now-time { display: flex; align-items: center; gap: .55em; flex-wrap: wrap; font-family: var(--font-ui); }
 .cal-time { font: 700 var(--fs-2xl) var(--font-ui); font-variant-numeric: tabular-nums; }
-.cal-part, .cal-wd { padding: .2em .7em; border-radius: var(--r-pill); background: rgba(255, 255, 255, .16); font-size: var(--fs-md); }
-.cal-season { display: inline-flex; align-items: center; gap: .4em; padding: .2em .7em; border-radius: var(--r-pill); font: 600 var(--fs-sm) var(--font-ui);
+.cal-part, .cal-wd { padding: .2em .7em; border-radius: var(--r-chip); background: rgba(255, 255, 255, .16); font-size: var(--fs-md); }
+.cal-season { display: inline-flex; align-items: center; gap: .4em; padding: .2em .7em; border-radius: var(--r-chip); font: 600 var(--fs-sm) var(--font-ui);
   background: color-mix(in srgb, var(--sc) 24%, transparent); color: color-mix(in srgb, var(--sc) 55%, #fff); border: 1px solid color-mix(in srgb, var(--sc) 50%, transparent); }
 .cal-season::before { content: ""; width: .5em; height: .5em; border-radius: 50%; background: var(--sc); }
 .cal-month .cal-season { color: color-mix(in srgb, var(--sc) 60%, var(--text)); }
 .cal-now-ctl { position: relative; z-index: 1; display: grid; gap: .6em; justify-items: end; }
 .cal-steps { display: flex; flex-wrap: wrap; gap: .35em; justify-content: flex-end; margin: 0; }
-.cal-step { padding: .45em .8em; border-radius: var(--r-pill); border: 1px solid rgba(255, 255, 255, .3); background: rgba(255, 255, 255, .12); color: #fff8ec;
+.cal-step { padding: .45em .8em; border-radius: var(--r-chip); border: 1px solid rgba(255, 255, 255, .3); background: rgba(255, 255, 255, .12); color: #fff8ec;
   font: 600 var(--fs-sm) var(--font-ui); cursor: pointer; transition: background .15s, transform .15s; }
 @media (hover: hover) { .cal-step:hover { background: rgba(255, 255, 255, .26); transform: translateY(-1px); } }
 .cal-now .cal-setdate > summary { color: #fff8ec; border-color: rgba(255, 255, 255, .35); }
@@ -113,7 +113,7 @@
 .cal-s { display: flex; align-items: center; gap: .8em; padding: .6em .8em; border-radius: var(--r-lg); background: var(--bg2); border: 1px solid var(--border); }
 .cal-s > div { display: grid; min-width: 0; flex: 1; }
 .cal-s-n { display: grid; place-items: center; width: 2.2rem; height: 2.2rem; flex: none; border-radius: 50%; background: var(--accent-soft); color: var(--accent2); font: 700 var(--fs-md) var(--font-ui); }
-.cal-s-span { padding: .2em .7em; border-radius: var(--r-pill); background: var(--accent-soft); color: var(--accent2); font: 600 var(--fs-xs) var(--font-ui); white-space: nowrap; cursor: help; }
+.cal-s-span { padding: .2em .7em; border-radius: var(--r-chip); background: var(--accent-soft); color: var(--accent2); font: 600 var(--fs-xs) var(--font-ui); white-space: nowrap; cursor: help; }
 .cal-gap { display: flex; justify-content: center; font: var(--fs-sm) var(--font-ui); color: var(--muted); padding: .1em 0; }
 .cal-gap span { padding: .15em .9em; border-left: 2px dotted var(--border); }
 

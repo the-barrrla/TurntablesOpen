@@ -94,7 +94,7 @@
 @media (hover: hover) { .action-form input[type=checkbox]:not(.switch input):not(:disabled):hover { border-color: var(--accent); } }
 .action-form input[type=checkbox]:not(.switch input):disabled { opacity: .5; cursor: not-allowed; }
 .action-form .cw-main label.check.small { display: inline-flex; align-items: center; gap: var(--sp-3); width: auto; margin: 0; min-height: 2.6em; padding: var(--sp-2) var(--sp-4);
-  border: var(--border-w) solid var(--border); border-radius: var(--r-pill); background: var(--bg); color: var(--text); font-size: var(--fs-sm); cursor: pointer;
+  border: var(--border-w) solid var(--border); border-radius: var(--r-chip); background: var(--bg); color: var(--text); font-size: var(--fs-sm); cursor: pointer;
   transition: border-color var(--dur-1), background-color var(--dur-1); }
 @media (hover: hover) { .action-form .cw-main label.check.small:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); } }
 .action-form .cw-main label.check.small:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
@@ -143,3 +143,21 @@
 @media (prefers-reduced-motion: reduce) {
   .action-form :is(.target-row, label.check.small, input[type=checkbox]) { transition: none; }
 }
+
+/* «Источник магии», «Поток хаоса», «Подчинение удачи» прямо из «Умения» (.feat-do в templates/action.html): общие разделы окна
+   скрыты — у этих умений нет целей и урона. Поля — по общему правилу окна (подпись сверху, зазор --sp-2, ширины .row); переключатель
+   в div — с тем же зазором, чтобы подписи стояли на одной линии; у полей, своего списка и переключателя одна высота
+   (проверка — ROW_CHECK в tools/shots_combat_ui.py) */
+.action-form.feat-direct .cw-main > :not(.type-seg):not(.chain-banner):not(.act-src[data-for="feature"]) { display: none !important; }
+.feat-do[hidden], .feat-do [hidden] { display: none !important; }
+.feat-do { margin-top: var(--sp-4); }
+.feat-f { display: flex; flex-direction: column; gap: var(--sp-2); margin: 0; min-width: 0; color: var(--muted); font-family: var(--font-ui); font-size: var(--fs-md); }
+div.feat-f { flex: 0 0 auto; }
+.feat-l { line-height: 1.3; white-space: nowrap; }
+.feat-row select, .feat-row input, .feat-row .seg, .feat-row .ps-btn { box-sizing: border-box; height: var(--touch); min-height: 0; margin: 0; }
+.feat-row .ps-btn { padding-block: 0; }
+.action-form .feat-row .seg label { display: flex; }
+.action-form .feat-row .seg span { padding-block: 0; }
+.feat-d4 input { text-align: center; }
+.feat-note { margin: .7em 0 0; }
+.action-form.feat-direct #feature-hint { margin-top: var(--sp-5); padding-top: var(--sp-4); border-top: var(--border-w) solid var(--hairline); }

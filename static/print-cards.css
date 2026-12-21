@@ -1,0 +1,67 @@
+/* Печать карточек: справочник, заклинания героя (9 на A4), статблоки (turntables/print_export.py).
+   Бумага — всегда светлая, в любой теме сайта; шрифты — свои (static/fonts), без интернета. */
+html.print-page {
+  --bg: #fff; --bg2: #f6f3ec; --panel: #fff; --border: #8a8172; --hairline: #b9b1a3; --text: #1b1712; --muted: #5d564b;
+  --accent: #6b3f1d; --accent2: #6b3f1d; --accent-faint: #f3ece0; --link: #6b3f1d; --on-accent: #fff; --secret: #4b3b7a;
+  --font-body: 'PT Serif', Georgia, serif; --font-head: 'PT Serif', Georgia, serif; --font-ui: 'PT Serif', Georgia, serif;
+  color-scheme: light; background: #e9e6df;
+}
+.print-page body { margin: 0; color: var(--text); background: transparent; font-family: var(--font-body); }
+.pr-bar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; justify-content: space-between;
+  padding: .6rem 1rem; background: #2a241c; color: #f4efe6; font-family: var(--font-ui); }
+.pr-bar h1 { margin: 0; font-size: var(--fs-lg); font-weight: 700; color: #f4efe6; }
+.pr-bar p { margin: 0; font-size: var(--fs-sm); opacity: .85; }
+.pr-bar .pr-acts { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.pr-bar a { color: #f4efe6; }
+.pr-btn { font: inherit; font-weight: 700; padding: .45rem 1rem; border-radius: var(--r-md); border: 1px solid #c9a46b; background: #c9a46b; color: #2a241c; cursor: pointer; text-decoration: none; }
+.pr-btn.ghost { background: transparent; color: #f4efe6; }
+.pr-sheet { width: 210mm; min-height: 297mm; margin: 1rem auto; background: #fff; box-shadow: 0 2px 18px rgba(0, 0, 0, .18); box-sizing: border-box; }
+@media (max-width: 230mm) { .pr-sheet { width: auto; min-height: 0; margin: .5rem; } .pr-sheet.sc-page { width: 210mm; height: 297mm; margin: .5rem auto; } }
+
+/* Одна карточка справочника */
+.pr-one { padding: 14mm 16mm; }
+.pr-one .ref-rec { max-width: none; }
+.pr-one .en-desc { max-height: none; overflow: visible; }
+@media (max-width: 230mm) { .pr-one { padding: 6mm 5mm; } }
+.pr-one .ref-kicker { color: var(--muted); }
+.pr-foot { margin-top: 8mm; padding-top: 2mm; border-top: .3mm solid var(--hairline); font-size: 8pt; color: var(--muted); }
+
+/* Карточки заклинаний: 63 × 88 мм, 3 × 3 на A4, линии для вырезания */
+.sc-page { display: grid; grid-template-columns: repeat(3, 63mm); grid-template-rows: repeat(3, 88mm); justify-content: center; align-content: center; padding: 0; }
+.sc-card { box-sizing: border-box; width: 63mm; height: 88mm; padding: 3mm 3.2mm 2.6mm; outline: .2mm dashed #9a9184; outline-offset: -.1mm;
+  display: flex; flex-direction: column; overflow: hidden; font-size: 7.4pt; line-height: 1.22; color: var(--text); background: #fff; }
+.sc-head { border-bottom: .35mm solid var(--accent); padding-bottom: 1mm; margin-bottom: 1.2mm; }
+.sc-name { margin: 0; font-size: 10.5pt; line-height: 1.1; font-weight: 700; color: var(--accent); overflow-wrap: anywhere; }
+.sc-lvl { margin: .4mm 0 0; font-size: 6.8pt; font-style: italic; color: var(--muted); }
+.sc-kv { display: grid; grid-template-columns: 1fr 1fr; gap: .6mm 1.4mm; margin: 0 0 1.2mm; font-size: 6.6pt; }
+.sc-kv div { min-width: 0; }
+.sc-kv b { display: block; font-size: 5.6pt; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); font-weight: 700; }
+.sc-kv span { overflow-wrap: anywhere; }
+.sc-text { flex: 1 1 auto; min-height: 0; overflow: hidden; }
+.sc-text p { margin: 0 0 .9mm; }
+.sc-text .sc-hi { font-style: italic; }
+.sc-cut { display: none; margin: .4mm 0 0; font-size: 5.8pt; color: var(--muted); font-style: italic; }
+.sc-card.is-cut .sc-cut { display: block; }
+.sc-foot { margin-top: 1mm; padding-top: .7mm; border-top: .2mm solid var(--hairline); display: flex; justify-content: space-between; gap: 1mm;
+  font-size: 5.8pt; color: var(--muted); }
+.sc-empty { padding: 2rem; text-align: center; font-family: var(--font-ui); }
+
+/* Статблоки */
+.sb-page { padding: 12mm 14mm; column-count: 2; column-gap: 7mm; column-fill: balance; }
+.sb-page .statblock { break-inside: avoid; max-width: none; margin: 0 0 6mm; padding: 3mm 3.5mm; border: .3mm solid var(--hairline);
+  border-top: 1mm solid var(--accent); border-radius: 2mm; font-size: 8pt; background: #fff; }
+.sb-page .statblock .sb-actions, .sb-page .statblock [data-dice], .sb-page .statblock form, .sb-page .statblock .btn { display: none; }
+.sb-page .sb-h { font-size: 10pt; }
+@media (max-width: 230mm) { .sb-page { column-count: 1; } }
+
+@media print {
+  html.print-page { background: #fff; }
+  .pr-bar { display: none; }
+  .pr-sheet { margin: 0; box-shadow: none; width: 210mm; min-height: 0; height: 297mm; overflow: hidden; break-after: page; }
+  .pr-sheet:last-child { break-after: auto; }
+  .pr-one, .sb-page { height: auto; overflow: visible; }
+  .pr-sheet.pr-flow { height: auto; overflow: visible; }
+  a { color: inherit; text-decoration: none; }
+}
+@page { size: A4; margin: 0; }
+.sb-page .sb-links { display: none; }
