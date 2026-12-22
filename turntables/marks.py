@@ -12,7 +12,11 @@
 
 Метки из таблиц случайностей (src «table:…»: травмы, безумие) отдых не снимает; у безумия срок — mins и ends.
 Их правила: rf — помехи и преимущества бросков («dis:sk:perception dis:atk:ranged», «dis:ab:*», «adv:sk:intimidation»,
-«dis:sv:str,dex»), spd — скорость («half» или «-5»), cnd — состояние, которое уходит вместе с меткой.
+«dis:sv:str,dex»), spd — скорость («half» или «-5»), cnd — состояние, которое уходит вместе с меткой, nr — реакций нет.
+У длительных травм (turntables/injuries.py) ещё frm — откуда рана, days — дней покоя, med — успехов Медицины, pr — протез.
+У «Недугов» (turntables/afflictions.py, src «aff:N»): t — что видят все, me — что видят хозяин и Мастер, eye — «own»: чип только
+у них, «none»: чипа нет, nt — срок не показываем (1 — чужим, 2 — и хозяину), pl — число к броску («atk:-1 sk:perception:-1»),
+mhp — поправка к максимуму хитов, hdh — кости хитов лечат вполовину, nohp — долгий отдых без хитов, noexh — он не снимает истощение.
 """
 import secrets
 
@@ -20,6 +24,7 @@ KINDS = {
     "dodge": "Уклонение", "reckless": "Безрассудная атака", "help": "Помощь", "ready": "Подготовка", "dash": "Рывок",
     "disengage": "Отход", "hide": "Прячется", "search": "Поиск", "die": "Кубик", "resist": "Сопротивление",
     "rage": "Ярость", "other": "Эффект", "mount": "Верхом", "spell": "Заклинание",
+    "marked": "Помечен",
 }
 SCOPES = ("any", "atk", "save", "check", "atk-save")
 MAX = 40
@@ -42,13 +47,13 @@ def clean(raw):
         if not isinstance(m, dict) or m.get("k") not in KINDS:
             continue
         x = {"id": _s(m.get("id"), 12) or secrets.token_hex(3), "k": m["k"], "t": _s(m.get("t"), 160)}
-        for key, n in (("src", 40), ("src_name", 60), ("vs", 40), ("vs_name", 60), ("die", 8), ("dt", 40), ("note", 200), ("spell", 80),
-                       ("sp", 40), ("ci", 80), ("cs", 160), ("rf", 160), ("spd", 8), ("cnd", 20)):
+        for key, n in (("src", 40), ("src_name", 60), ("vs", 40), ("vs_name", 60), ("die", 8), ("dt", 120), ("note", 200), ("spell", 80),
+                       ("sp", 40), ("ci", 80), ("cs", 160), ("rf", 160), ("spd", 8), ("cnd", 20), ("frm", 160), ("me", 160), ("eye", 4), ("pl", 80)):
             if m.get(key):
                 x[key] = _s(m[key], n)
         if m.get("scope") in SCOPES:
             x["scope"] = m["scope"]
-        for key in ("rounds", "ends", "uses", "add", "mins", "nm", "imm", "neg"):
+        for key in ("rounds", "ends", "uses", "add", "mins", "nm", "imm", "neg", "nr", "days", "med", "pr", "nt", "vul", "wins", "fails", "mhp", "hdh", "nohp", "noexh"):
             v = _int(m.get(key))
             if v is not None:
                 x[key] = v
@@ -129,6 +134,7 @@ def tick_round(st):
                 continue
         keep.append(m)
     st["marks"] = keep
+    drop_linked(st, gone)
     return gone
 
 
@@ -187,7 +193,8 @@ def end_rest(st, minutes=0):
 
 
 def from_table(m):
-    return (m.get("src") or "").startswith("table:")
+    """Метка держится, пока не вылечат: травмы и безумие из таблиц, болезни (aff:) и яды (psn:)."""
+    return (m.get("src") or "").startswith(("table:", "aff:", "psn:"))
 
 
 def _why(m):
@@ -218,22 +225,42 @@ def roll_flags(marks, key, ability=None):
     return out["adv"], out["dis"]
 
 
-def attack_flags(marks, melee=True, ranged=False):
-    """Помехи и преимущества меток для атак: [(сторона, причина)]. «atk» — все атаки, «atk:ranged» / «atk:melee» — только такие."""
+def attack_flags(marks, melee=True, ranged=False, ability=""):
+    """Помехи и преимущества меток для атак: [(сторона, причина)]. «atk» — все атаки, «atk:ranged» / «atk:melee» — только такие,
+    «atk:str» — атаки от этой характеристики («Заражение»)."""
     out = []
     for m in marks or ():
         for side, k, vals in _flags(m):
-            if k == "atk" and ("*" in vals or ranged and "ranged" in vals or melee and not ranged and "melee" in vals):
+            if k == "atk" and ("*" in vals or ranged and "ranged" in vals or melee and not ranged and "melee" in vals or ability and ability in vals):
                 if (side, _why(m)) not in out:
                     out.append((side, _why(m)))
     return out
+
+
+def plain_mods(marks, kind, what="", ability=None):
+    """Числа меток к броску: [(причина, число)]. kind — «atk» или вид проверки («sk», «ab», «sv»), what — её id."""
+    out = []
+    for m in marks or ():
+        for tok in (m.get("pl") or "").split():
+            k, _, rest = tok.partition(":")
+            ref, _, num = rest.rpartition(":")
+            hit = k == kind and ref in ("", "*", what) or kind == "sk" and k == "ab" and ref in ("*", ability)
+            if hit and num.lstrip("+-").isdigit() and int(num):
+                out.append((_why(m), int(num)))
+    return out
+
+
+def no_reaction(marks):
+    """Почему реакций сейчас нет («Массивный урон») — или ''."""
+    m = next((m for m in marks or () if m.get("nr")), None)
+    return _why(m) if m else ""
 
 
 def speed_mods(marks):
     """Скорость из меток: [(«half» или число футов, причина)] — «нет ноги» вдвое, «хромота» −5."""
     out = []
     for m in marks or ():
-        v = m.get("spd") or ""
+        v = "" if m.get("pr") else m.get("spd") or ""           # с протезом нога не замедляет
         if v == "half":
             out.append(("half", _why(m)))
         elif v.lstrip("+-").isdigit():
@@ -256,14 +283,95 @@ def apply_speed(base, marks, lines=None):
     return base
 
 
-def label(m):
+def left_minutes(rounds=None, mins=None):
+    """Сколько минут осталось: остаток в минутах или раунды (10 раундов — минута); None — срока нет."""
+    out = [x for x in (mins if mins and mins > 0 else None, -(-rounds // 10) if rounds and rounds > 0 else None) if x]
+    return min(out) if out else None
+
+
+def left_text(rounds=None, mins=None):
+    """Остаток срока коротко: «7 р.» в бою (до 10 раундов), дальше — «12 мин», «5 ч 20 мин», «2 дн. 3 ч»; '' — без срока."""
+    if rounds and 0 < rounds <= 10 and not (mins and mins > 1):
+        return f"{rounds} р."
+    n = left_minutes(rounds, mins)
+    if not n:
+        return ""
+    days, rest = divmod(n, 24 * 60)
+    hours, minutes = divmod(rest, 60)
+    if days:
+        return f"{days} дн." + (f" {hours} ч" if hours else "")
+    if hours:
+        return f"{hours} ч" + (f" {minutes} мин" if minutes else "")
+    return f"{minutes} мин"
+
+
+def pass_time(st, minutes):
+    """Вне боя прошло minutes минут (часы мира, отдых): метки со сроком короче, истёкшие снимаются → [снятые].
+    «До начала/конца хода» длится не дольше раунда — кончается от любой минуты. Метки без срока, «Верхом»,
+    травмы и безумие без срока остаются; метки концентрации живут вместе с ней (prune_conc)."""
+    rounds = minutes * 10
+    keep, gone = [], []
+    for m in st.get("marks") or []:
+        done = bool(m.get("until"))
+        if m.get("rounds") is not None:
+            m["rounds"] -= rounds
+            done = done or m["rounds"] <= 0
+        if m.get("mins"):
+            m["mins"] -= minutes
+            done = done or m["mins"] <= 0
+        (gone if done else keep).append(m)
+    st["marks"] = keep
+    drop_linked(st, gone)
+    return gone
+
+
+CHIPS = {"shock-daze": ("Нет реакций, ▼ атаки и проверки", "u-blocked"), "shock-noreact": ("Нет реакций", "u-blocked"),
+         "inj-eye": ("Нет глаза", "u-skull"), "inj-arm": ("Нет руки", "u-skull"), "inj-leg": ("Нет ноги", "u-skull"), "inj-limp": ("Хромота", "u-skull"),
+         "inj-internal": ("Внутренняя травма", "u-skull"), "inj-ribs": ("Сломаны рёбра", "u-skull"), "inj-scar": ("Ужасный шрам", "u-skull"),
+         "inj-fester": ("Гноящаяся рана", "u-skull"), "inj-pain": ("Боль: нет реакций", "u-blocked")}
+
+
+def seen(m, eye="other"):
+    """Показывать ли чип метки: eye — кто смотрит: «gm», «own» (хозяин героя), «other»."""
+    return m.get("eye") != "none" and (m.get("eye") != "own" or eye != "other")
+
+
+AFF_ICONS = {"contagion": "u-ill", "contagion-try": "u-poison", "aff-ill": "u-ill", "aff-psn": "u-poison", "aff-mad": "u-mad"}
+
+
+def view(m, eye="other"):
+    """Метка для чипа: id, подпись целиком, вид; у последствий ран — ещё короткая подпись, значок и срок (их видно и на ТВ)."""
+    out = {"id": m["id"], "label": label(m, eye), "k": m["k"]}
+    short = CHIPS.get(m.get("sp"))
+    if m["k"] == "marked":              # «Пометка» (turntables/marking.py): от кого и до конца чьего хода
+        out.update(short=m.get("t", ""), icon="u-flag", tone="mark", by=m.get("src", ""),
+                   left="до конца его след. хода" if (m.get("until") or {}).get("skip") else "до конца его хода",
+                   label=f"{m.get('src_name', '')} бьёт вслед с преимуществом, если помеченный уйдёт из досягаемости без «Отхода». Реакция не тратится.")
+    elif short:
+        out.update(short=short[0], icon=short[1], tone="bad", left=tail_of(m).strip(" ()"))
+        if m["sp"].startswith("inj-"):          # длительная травма: чип коротко, эффекты — в подсказке и в листе
+            out["inj"] = True
+    elif m.get("sp") in AFF_ICONS:           # «Недуги»: коротко то, что видят все; своё — в подсказке
+        out.update(short=_why(m)[:28], icon=AFF_ICONS[m["sp"]], tone="bad", left=tail_of(m, eye).strip(" ()"), inj=True, aff=m["sp"].startswith("aff-"),
+                   prv=bool(m.get("eye")))
+    return out
+
+
+def label(m, eye="other"):
     """Строка для бейджа и подсказок хода."""
-    t = m.get("t") or KINDS.get(m["k"], "")
+    return (eye != "other" and m.get("me") or m.get("t") or KINDS.get(m["k"], "")) + tail_of(m, eye)
+
+
+def tail_of(m, eye="other"):
+    """Срок метки: « (ещё 7 р.)», « (до конца хода)» или ''."""
     tail = ""
-    if m.get("rounds"):
-        tail = f" (ещё {m['rounds']} р.)"
+    if m.get("nt") and eye != "gm" and (eye == "other" or m["nt"] > 1):
+        return tail                     # срок безумия другим не видно, а долгого — и самому герою
+    left = left_text(m.get("rounds"), m.get("mins"))
+    if left:
+        tail = f" (ещё {left})"
     elif m.get("until"):
         tail = " (до " + ("начала" if m["until"]["when"] == "start" else "конца") + " хода)"
     elif m.get("conc"):
         tail = " (пока держится концентрация)"
-    return t + tail
+    return tail

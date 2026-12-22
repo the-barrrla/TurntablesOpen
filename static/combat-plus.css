@@ -36,6 +36,11 @@
 .atk-result.atk-miss { background: color-mix(in srgb, var(--muted) 12%, transparent); }
 .atk-result.atk-bad { color: var(--red); }
 .atk-result .atk-wait { display: flex; align-items: center; gap: .3em; flex-wrap: wrap; justify-content: center; }
+/* реакция цели требует второй к20: поле с подписью сверху и кнопка ростом с поле */
+.atk-result .atk-redo { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: center; gap: var(--sp-2) var(--sp-3); margin-top: var(--sp-2); }
+.atk-redo .feat-f { width: 10em; text-align: left; }
+.atk-redo .btn { min-height: var(--touch, 44px); }
+.atk-redo .roll-err { flex-basis: 100%; margin: 0; color: var(--red); }
 /* крит: свечение — один раз и после сцены «Критическое попадание!» (static/attack.js снимает .fx-wait, когда сцена доиграла) */
 .atk-result.atk-crit { background: linear-gradient(135deg, color-mix(in srgb, var(--gold) 20%, transparent), color-mix(in srgb, var(--gold) 6%, transparent));
   border-color: var(--gold); box-shadow: 0 0 18px color-mix(in srgb, var(--gold) 45%, transparent); animation: atk-crit-glow 1.6s ease-in-out 1; }
@@ -73,12 +78,26 @@
 .atk-tg-why { color: var(--muted); font-weight: 400; }
 .atk-tg-why::before { content: "— "; }
 .atk-count:empty { display: none; }
-.atk-addons { margin-top: .5em; display: flex; flex-direction: column; gap: .2em; padding: .5em .7em; border: 1px dashed var(--border); border-radius: var(--r-lg); }
+.atk-addons { margin-top: var(--sp-4); display: flex; flex-direction: column; gap: var(--sp-3); }
+.atk-addons[hidden] { display: none; }
 .chain-banner { padding: .55em .8em; border-radius: var(--r-lg); border: 1px solid var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .chain-econ span { font-weight: 600; }
 .atk-toggles label.atk-tg { flex-direction: row; width: auto; margin: 0; line-height: 1.25; }
-.atk-addons label { flex-direction: row; align-items: center; gap: .35em; margin: 0; }
-.atk-addons input { width: auto; flex: none; margin: 0; }
+/* «После попадания»: слева карточка добавки, справа её поле «выпало» — у каждой добавки своё */
+.atk-ad-h { display: grid; grid-template-columns: minmax(0, 1fr) 5.25rem; gap: var(--sp-4); align-items: end; font-size: var(--fs-sm); }
+.atk-ad-h span { text-align: center; color: var(--muted); }
+.atk-ad { display: grid; grid-template-columns: minmax(0, 1fr) 5.25rem; gap: var(--sp-4); align-items: stretch; }
+.atk-ad.no-dice { grid-template-columns: minmax(0, 1fr); }
+.atk-ad .atk-ad-card { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--sp-4); margin: 0; min-height: 3.5rem; box-sizing: border-box;
+  padding: var(--sp-3) var(--sp-4); border: 1px solid var(--border); border-radius: var(--r-lg); background: color-mix(in srgb, var(--bg) 45%, var(--panel)); cursor: pointer; line-height: 1.25; }
+.atk-ad.on .atk-ad-card { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--panel)); }
+.atk-ad.is-off .atk-ad-card { opacity: .6; cursor: default; }
+.atk-ad .atk-addon { width: 1.15rem; height: 1.15rem; flex: none; margin: 0; }
+.atk-add-t { min-width: 0; overflow-wrap: anywhere; display: flex; align-items: center; gap: var(--sp-3); }      /* длинная цена добавки переносится строкой */
+.atk-add-t small { display: block; color: var(--muted); font-size: var(--fs-xs); }
+.atk-ad.is-psn .atk-add-t .ic { flex: none; width: 1.35em; height: 1.35em; color: var(--green); }
+.atk-ad .atk-ad-n { width: 100%; box-sizing: border-box; margin: 0; min-height: 3.5rem; text-align: center; font-family: var(--font-head, inherit); font-weight: 700; font-size: var(--fs-xl); }
+.atk-ad:not(.on) .atk-ad-n { opacity: .55; }
 
 /* ---------- «Можно добавить»: «Везунчик», чужие кубики (1.35, 1.16) ---------- */
 .rx { margin: .4em 0; display: flex; flex-wrap: wrap; align-items: center; gap: .35em; }
@@ -151,7 +170,8 @@ form.gs-roll { display: inline-flex; gap: .3em; align-items: center; flex-wrap: 
 .spell-nums-form details { margin: .4em 0; }
 .spell-nums-hint.ok { color: var(--green); font-weight: 600; }
 .spell-auto-hint b { color: var(--accent-text); }
-.spell-auto-hint[hidden], .spell-extra[hidden], .spell-extra label[hidden] { display: none; }
+.spell-auto-hint[hidden], .spell-extra[hidden], .spell-extra :is(label, p)[hidden] { display: none; }
+.action-form .cw-main .spell-extra #contagion-does { flex: 1 1 14rem; margin: 0; min-height: var(--touch); display: flex; align-items: center; }
 .spell-nums-table tr.ok td:first-child a { color: var(--green); }
 .spell-nums-table tr.none { opacity: .65; }
 .badge.ok { background: color-mix(in srgb, var(--green) 22%, transparent); color: var(--text); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--green) 60%, var(--border)); }
@@ -340,6 +360,31 @@ label.rq-bonus { width: auto; margin: 0; cursor: text; }
 .react-opt { display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: .1em; min-height: 44px; }
 .react-opt small { font-weight: 400; opacity: .85; }
 .react-opt.react-no { align-items: center; }
+/* «Рассечение»: кому остаток урона — длинный список врагов прокручивается внутри окна */
+.cleave-opts { max-height: min(46vh, 24rem); overflow-y: auto; overscroll-behavior: contain; padding: 2px; }
+.cleave-opts .react-opt { flex-direction: row; align-items: baseline; justify-content: space-between; gap: .8em; flex: none; }
+.cleave-opts .react-opt { border-color: var(--border); background: var(--bg); color: var(--text); }
+.cleave-opts .react-opt:is(:hover, :focus-visible) { border-color: var(--accent); color: var(--accent-text); }
+.cleave-card .check-btns { margin-top: .6em; }
+.cleave-card .check-btns .linkbtn { min-height: 44px; padding: 0 1.2em; }
+.cleave-opts .react-opt small { font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* «Выбить оружие» (turntables/disarm.py): что в руках у цели — в окне состязания; «На земле» — в карточке боя */
+.ct-hold { display: flex; flex-direction: column; gap: var(--sp-2); width: 100%; margin: 0 0 var(--sp-4); text-align: left; }
+.ct-hold :is(select, .ps) { width: 100%; }
+.ground { margin: var(--sp-3) 0 var(--sp-4); padding: var(--sp-3) var(--sp-4); border: var(--border-w) solid var(--hairline); border-radius: var(--r-lg); background: var(--bg); }
+.ground-h { margin: 0; font-size: var(--fs-md); }
+.ground-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); margin: 0; padding: var(--sp-2) 0; }
+.ground-row + .ground-row { border-top: var(--border-w) solid var(--hairline); }
+.ground-what { flex: 1 1 7rem; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.ground-what small { color: var(--muted); }
+.ground-row:has(select) .ground-what { flex-basis: 12rem; }
+.ground-take { display: flex; align-items: center; gap: var(--sp-3); flex: 0 0 auto; margin: 0; }
+.ground-take:has(select) { flex: 1 1 17rem; max-width: 26rem; min-width: 0; }        /* список и кнопка — всегда одной строкой */
+.ground-take > :is(select, .ps) { flex: 1 1 0; min-width: 0; margin: 0; }
+.ground-take > .btn { flex: none; width: auto; }
+.ground-take > .btn.btn-small, .ground-take > select, .ground-take > .ps > .ps-btn { height: var(--touch); min-height: 0; margin: 0; }
+.cleave-total { display: flex; flex-direction: column; gap: var(--sp-2); width: 100%; margin: 0 0 var(--sp-4); padding: 0 2px; text-align: left; }
+.cleave-total input { width: 100%; min-height: var(--touch); text-align: center; }
 .react-d10 { width: min(11em, 100%); margin: 0 auto; }
 .react-d10 input { height: 1.9em; font-size: var(--fs-3xl); }
 .atk-wait { margin: .3em 0 0; }
@@ -639,15 +684,17 @@ form.chase-ctl .btn { min-height: 2.3em; }
 .pick-inline label.check { display: inline-flex; gap: .25em; margin: 0; }
 .secret-add { margin-top: .6em; padding-top: .6em; border-top: 1px dashed var(--border); display: flex; flex-direction: column; gap: .45em; }
 .secret-add textarea { width: 100%; }
-.secret-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(10.5em, 1fr)); gap: .45em .7em; align-items: end; }
+.secret-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5em), 1fr)); gap: .45em .7em; align-items: end; }
+.secret-grid > label > * { min-width: 0; max-width: 100%; }
 .secret-grid > label { margin: 0; display: flex; flex-direction: column; align-items: stretch; gap: .2em; }
 .secret-grid select { width: 100%; margin: 0; }
 .secret-grid > label.check { flex-direction: row; align-items: center; }
-.secret-grid .secret-title { grid-column: span 2; }
+.secret-grid .secret-title { grid-column: 1 / -1; }
 .secret-grid label.check { align-self: center; }
 .secret-trap { margin: 0; padding: .4em .7em .6em; border: 1px solid var(--border); border-radius: var(--r-lg); }
 .secret-trap legend { display: inline-flex; align-items: center; gap: .3em; padding: 0 .3em; font-size: var(--fs-md); color: var(--red); }
 .secret-add:not(:has(select[data-secret-kind] option[value=trap]:checked)) .secret-trap { display: none; }
+.secret-add:not(:has(select[data-secret-kind] option[value=harm]:checked)) .secret-harm { display: none; }
 @media (max-width: 640px) { .secret-grid .secret-title { grid-column: 1 / -1; } .secret-close { margin-left: 0; } }
 /* «Бросок»: групповая, «Скрытность отряда против…», «Сл просьб у НПС» — одним блоком «дополнительно»; итоги — плашками */
 .rq-more { display: flex; flex-direction: column; align-items: flex-start; gap: .3em; margin: .3em 0 .6em; padding: .5em .7em; border: 1px dashed var(--border); border-radius: var(--r-lg); }

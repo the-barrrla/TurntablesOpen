@@ -1,0 +1,150 @@
+/* Лаборатория, «Что нового» → «Предложения: новые анимации» (21.12.2026). Живые наброски, на сайте их нет.
+   Цвета — переменные тем сайта; цвета редкостей — из общей палитры (золото, зелёный, синий, тайное, светлое золото). */
+.pp { display: grid; gap: 14px; }
+.pp-demo { display: grid; gap: 10px; padding: 14px 16px 16px; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--bg2); }
+.pp-demo h4 { margin: 0; font: 600 1.02rem var(--font-head); }
+.pp-demo p { margin: 0; max-width: 86ch; font: .92rem/1.5 var(--font-ui); }
+.pp-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pp-bar .btn { min-height: var(--touch); }
+.pp-bar .pp-ver { flex: 0 0 auto; margin-left: auto; }
+.pp-bar .pp-ver button { flex: 0 0 auto; min-height: var(--touch); }
+.pp-bar label { display: inline-flex; gap: 6px; align-items: center; font: .9rem var(--font-ui); }
+
+.pp-stage { position: relative; width: 100%; aspect-ratio: 16 / 9; min-height: 330px; max-height: 560px; overflow: hidden; isolation: isolate;
+  border: 1px solid var(--border); border-radius: var(--r-lg);
+  background: radial-gradient(ellipse 70% 60% at 50% 42%, color-mix(in srgb, var(--accent) 9%, var(--bg)) 0%, var(--bg) 72%); color: var(--text); }
+.pp-stage::after { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 5;
+  background: radial-gradient(ellipse 90% 80% at 50% 50%, transparent 55%, color-mix(in srgb, #000 45%, transparent) 100%); }
+.pp-title { position: absolute; left: 0; right: 0; top: 6%; text-align: center; font: 600 clamp(1rem, 2.4vw, 1.6rem) var(--font-head); letter-spacing: .06em; opacity: 0; z-index: 3; }
+.pp-hint { position: absolute; left: 0; right: 0; bottom: 10px; text-align: center; font: .8rem var(--font-ui); color: var(--muted); z-index: 6; }
+
+/* ---------- 1. Добыча по редкости ---------- */
+.r-common { --rc: var(--gold); }
+.r-uncommon { --rc: var(--green); }
+.r-rare { --rc: var(--blue); }
+.r-veryrare { --rc: var(--secret); }
+.r-legendary { --rc: var(--accent2); }
+.pp-cards { position: absolute; left: 4%; right: 4%; top: 19%; display: flex; justify-content: center; gap: clamp(8px, 2vw, 22px); z-index: 2; }
+.pp-slot { position: relative; width: clamp(78px, 14%, 150px); aspect-ratio: 3 / 4; opacity: 0; }
+.pp-rays { position: absolute; inset: -55%; z-index: -1; opacity: 0; pointer-events: none;
+  background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--rc) 34%, transparent) 0deg 5deg, transparent 5deg 24deg);
+  -webkit-mask: radial-gradient(circle, #000 18%, transparent 64%); mask: radial-gradient(circle, #000 18%, transparent 64%); }
+.pp-card { position: absolute; inset: 0; overflow: hidden; border-radius: var(--r-md); background: color-mix(in srgb, var(--rc) 55%, var(--border));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--rc) 40%, transparent), 0 10px 26px var(--shadow); }
+.pp-edge { position: absolute; inset: -60%; display: none;
+  background: conic-gradient(#ff6b6b, #ffb36b, #ffe66b, #7dff9a, #6bd8ff, #8f7dff, #ff7de0, #ff6b6b); }
+.r-legendary .pp-edge { display: block; }
+.pp-card-in { position: absolute; inset: 2px; display: grid; align-content: center; justify-items: center; gap: 6px; padding: 10px 8px; text-align: center;
+  border-radius: calc(var(--r-md) - 2px); background: radial-gradient(ellipse at 50% 30%, color-mix(in srgb, var(--rc) 22%, var(--panel)), var(--panel) 70%); }
+.pp-gem { width: 34%; aspect-ratio: 1; transform: rotate(45deg); border-radius: 4px; background: linear-gradient(135deg, color-mix(in srgb, var(--rc) 35%, var(--text)), var(--rc) 55%, color-mix(in srgb, var(--rc) 50%, #000));
+  box-shadow: 0 0 18px color-mix(in srgb, var(--rc) 60%, transparent); }
+.pp-rar { font: 600 .66rem var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: color-mix(in srgb, var(--rc) 75%, var(--text)); }
+.pp-card-in b { font: 600 clamp(.72rem, 1.3vw, .95rem)/1.2 var(--font-head); }
+.pp-coins { position: absolute; left: 0; right: 0; top: 66%; display: flex; justify-content: center; align-items: baseline; gap: .3em; z-index: 2; opacity: 0;
+  font: 600 clamp(1.4rem, 3.6vw, 2.4rem) var(--font-head); font-variant-numeric: tabular-nums; color: var(--gold-text); }
+.pp-coins small { font-size: .5em; color: var(--muted); }
+.pp-coin { position: absolute; width: 10px; height: 10px; border-radius: 50%; z-index: 2; pointer-events: none;
+  background: radial-gradient(circle at 35% 35%, color-mix(in srgb, var(--gold) 40%, #fff), var(--gold) 60%, color-mix(in srgb, var(--gold) 60%, #000)); }
+.pp-tray { position: absolute; left: 50%; bottom: 7%; transform: translateX(-50%); display: flex; gap: 10px; align-items: center; z-index: 3;
+  padding: 8px 14px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--panel); font: .9rem var(--font-ui); opacity: 0; }
+.pp-tray b { min-width: 2ch; padding: 1px 8px; border-radius: var(--r-pill); background: var(--accent-strong); text-align: center; font-variant-numeric: tabular-nums; }
+
+/* ---------- 2. Делёж ---------- */
+.pp-ledger { position: absolute; left: 50%; top: 6%; width: min(560px, 80%); transform: translateX(-50%); z-index: 2; padding: 14px 18px 12px;
+  border: 1px solid var(--border); border-radius: var(--r-md); background: var(--panel); box-shadow: 0 14px 34px var(--shadow); clip-path: inset(0 0 100% 0); }
+.pp-ledger h5 { margin: 0 0 8px; text-align: center; font: 600 clamp(.9rem, 1.8vw, 1.1rem) var(--font-head); }
+.pp-ledger h5 small { display: block; font: .75rem var(--font-ui); color: var(--muted); }
+.pp-lrow { display: grid; grid-template-columns: 1fr auto 36px; gap: 10px; align-items: center; min-height: 38px; padding: 2px 0; border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  font: clamp(.78rem, 1.4vw, .92rem) var(--font-ui); opacity: 0; }
+.pp-lrow .to { color: var(--muted); }
+.pp-sealslot { width: 32px; height: 32px; border-radius: 50%; border: 1px dashed color-mix(in srgb, var(--muted) 50%, transparent); position: relative; }
+.pp-seal { position: absolute; inset: -2px; display: grid; place-items: center; border-radius: 50%; opacity: 0;
+  background: radial-gradient(circle at 38% 32%, color-mix(in srgb, var(--red) 70%, #fff) 0%, var(--red) 38%, color-mix(in srgb, var(--red) 55%, #000) 100%);
+  box-shadow: 0 2px 6px var(--shadow); font: 700 .8rem var(--font-head); color: color-mix(in srgb, var(--red) 15%, #fff); }
+.pp-ripple { position: absolute; inset: -2px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--red) 70%, transparent); opacity: 0; pointer-events: none; }
+.pp-heroes { position: absolute; left: 3%; right: 3%; bottom: 7%; display: flex; justify-content: center; gap: clamp(6px, 1.6vw, 18px); z-index: 3; }
+.pp-hero { display: grid; justify-items: center; gap: 3px; min-width: 70px; font: .82rem var(--font-ui); opacity: 0; }
+.pp-av { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; font: 600 1rem var(--font-head); color: var(--on-accent);
+  background: var(--hc); box-shadow: 0 0 0 2px var(--bg), 0 0 0 3px color-mix(in srgb, var(--hc) 60%, transparent); }
+.pp-hero em { font-style: normal; font-size: .72rem; color: var(--muted); min-height: 1.2em; text-align: center; }
+.pp-hero.ok em { color: var(--green); }
+.pp-fly { position: absolute; z-index: 4; padding: 3px 8px; border-radius: var(--r-chip); background: var(--accent-strong); border: 1px solid var(--accent);
+  font: .78rem var(--font-ui); white-space: nowrap; pointer-events: none; }
+.pp-receipt { position: absolute; left: 50%; top: 7%; width: min(400px, 76%); transform: translateX(-50%); z-index: 2; padding: 14px 18px 40px;
+  background: var(--panel); border: 1px solid var(--border); border-top: 3px dashed var(--border); border-bottom: 3px dashed var(--border);
+  box-shadow: 0 14px 34px var(--shadow); font: clamp(.78rem, 1.4vw, .9rem)/1.55 var(--font-ui); opacity: 0; }
+.pp-receipt h5 { margin: 0 0 6px; text-align: center; font: 600 1rem var(--font-head); letter-spacing: .08em; }
+.pp-receipt div { display: flex; justify-content: space-between; gap: 10px; border-bottom: 1px dotted var(--border); }
+.pp-receipt .sum { margin-top: 6px; border: 0; font-weight: 600; }
+.pp-stamp { position: absolute; right: -14px; bottom: -26px; width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; opacity: 0;
+  border: 2px solid var(--accent); color: var(--accent); background: color-mix(in srgb, var(--panel) 85%, transparent); font: 600 .62rem/1.1 var(--font-ui); text-align: center; transform: rotate(-12deg); }
+.pp-stamp b { display: block; font-size: 1.1rem; }
+
+/* ---------- 3. Карта ---------- */
+.pp-map svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pp-map .land { fill: var(--bg2); }
+.pp-map .hill { fill: color-mix(in srgb, var(--panel) 80%, var(--bg)); }
+.pp-map .hill2 { fill: color-mix(in srgb, var(--panel) 55%, var(--bg)); }
+.pp-map .river { fill: none; stroke: color-mix(in srgb, var(--blue) 55%, var(--bg)); stroke-width: 7; stroke-linecap: round; opacity: .8; }
+.pp-map .route { fill: none; stroke: color-mix(in srgb, var(--muted) 45%, transparent); stroke-width: 1.5; stroke-dasharray: 2 7; }
+.pp-map .tree { fill: color-mix(in srgb, var(--green) 25%, var(--bg)); }
+.pp-map .mound { fill: color-mix(in srgb, var(--muted) 30%, var(--bg)); }
+.pp-map .tower { fill: color-mix(in srgb, var(--muted) 45%, var(--bg)); }
+.pp-map .step { fill: var(--accent2); opacity: 0; }
+.pp-map .tok-glow { fill: var(--accent); opacity: .25; }
+.pp-map .tok { fill: var(--accent); stroke: var(--accent2); stroke-width: 2.5; }
+.pp-map .place { opacity: 0; }
+.pp-map .place circle { fill: var(--accent2); }
+.pp-map .place text { fill: var(--text); font: 600 15px var(--font-head); paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; letter-spacing: .03em; }
+.pp-map .place.side text { fill: var(--muted); font-style: italic; font-weight: 400; font-size: 13px; }
+.pp-map .place.side circle { fill: var(--muted); }
+.pp-map .night { fill: color-mix(in srgb, var(--blue) 28%, #000); opacity: 0; }
+.pp-map .sun { fill: color-mix(in srgb, var(--gold) 70%, #fff); }
+.pp-map .moon { fill: color-mix(in srgb, var(--text) 85%, var(--blue)); }
+.pp-clock { position: absolute; right: 12px; top: 10px; z-index: 6; padding: 5px 10px; border-radius: var(--r-md); background: color-mix(in srgb, var(--panel) 85%, transparent);
+  border: 1px solid var(--border); font: .85rem var(--font-ui); font-variant-numeric: tabular-nums; }
+.pp-clock small { color: var(--muted); }
+
+/* ---------- 4. Финалы ---------- */
+.pp-fins { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+.pp-fin { display: grid; gap: 8px; align-content: start; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--panel); }
+.pp-fin h5 { margin: 0; font: 600 .98rem var(--font-head); }
+.pp-fin .where { font: .78rem/1.4 var(--font-ui); color: var(--muted); }
+.pp-fin dl { margin: 0; display: grid; gap: 4px; font: .86rem/1.45 var(--font-ui); }
+.pp-fin dt { font-weight: 600; }
+.pp-fin dd { margin: 0 0 4px; }
+.pp-fin dd.now { color: var(--muted); }
+.pp-fin .table-wrap { margin: 0; }
+.pp-fin .combat-table { width: 100%; }
+
+@media (max-width: 640px) {
+  .pp-stage { min-height: 0; aspect-ratio: auto; height: 400px; }
+  .pp-fins { grid-template-columns: 1fr; }
+  #pp-loot { height: 470px; }
+  .pp-cards { top: 15%; left: 3%; right: 3%; flex-wrap: wrap; row-gap: 10px; }
+  .pp-slot { width: 30%; }
+  .pp-card-in { gap: 3px; padding: 6px 3px; }
+  .pp-rar { font-size: .44rem; letter-spacing: 0; hyphens: auto; }
+  .pp-card-in b { font-size: .68rem; hyphens: auto; overflow-wrap: anywhere; }
+  .pp-coins { top: auto; bottom: 21%; }
+  .pp-tray { bottom: 9%; white-space: nowrap; }
+  #pp-split { height: 560px; }
+  .pp-ledger { top: 3%; width: 94%; padding: 10px 10px 6px; }
+  .pp-lrow { grid-template-columns: 1fr auto 30px; gap: 6px; min-height: 32px; font-size: .74rem; }
+  .pp-sealslot { width: 26px; height: 26px; }
+  .pp-seal { font-size: .7rem; }
+  .pp-heroes { bottom: 9%; gap: 4px; }
+  .pp-hero { min-width: 0; width: 24%; font-size: .74rem; }
+  .pp-av { width: 34px; height: 34px; font-size: .85rem; }
+  .pp-hero em { font-size: .62rem; line-height: 1.25; }
+  .pp-receipt { width: 92%; padding: 12px 12px 40px; }
+  .pp-stamp { right: 6px; }
+  .pp-clock { font-size: .75rem; right: 8px; top: 8px; }
+}
+.pp-old { margin-top: 10px; }
+.pp-old > summary { cursor: pointer; color: var(--muted); font: .9rem var(--font-ui); min-height: var(--touch); display: flex; align-items: center; }
+.pp-old[open] > .pp-bar { margin: 8px 0; }
+
+/* ---------- Простой на телевизоре: «Закрыть» поверх сцены (wn-downtime.js) ---------- */
+.wn-dt-x { position: fixed; right: 20px; bottom: 20px; z-index: 990; min-height: var(--touch); opacity: .7; }
+.wn-dt-x:is(:hover, :focus-visible) { opacity: 1; }

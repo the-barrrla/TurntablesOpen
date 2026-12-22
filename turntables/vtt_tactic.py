@@ -278,24 +278,52 @@ def install(a, K):
 
     a.vtt_pair_aim = pair_aim
 
+    def token_at(cid, key):
+        return get_db().execute("SELECT t.* FROM vtt_tokens t JOIN campaign_maps m ON m.id = t.map_id WHERE m.campaign_id = ? AND t.actor = ?",
+                                (cid, key)).fetchone()
+
+    def spot(cid, key):
+        """Место фишки участника — где упал выбитый предмет (turntables/disarm.py); None — фишки на поле нет."""
+        t = token_at(cid, key)
+        return {"map": t["map_id"], "x": t["x"], "y": t["y"]} if t else None
+
+    def spot_ft(cid, key, s):
+        """Сколько футов от фишки участника до места; None — не на одном поле."""
+        t = token_at(cid, key) if s else None
+        if t is None or t["map_id"] != s["map"]:
+            return None
+        m = a.get_db().execute("SELECT * FROM campaign_maps WHERE id = ?", (s["map"],)).fetchone()
+        g = K.gdict(m)
+        return G.feet(g, G.gap(g, G.space_cells(g, t["x"], t["y"], t["size"]), G.space_cells(g, s["x"], s["y"], "medium"),
+                               K.vtt_rules(a.get_campaign(cid)).get("diag", "555")))
+
+    a.vtt_spot, a.vtt_spot_ft = spot, spot_ft
+
     # ---------------- атака по возможности ----------------
     def reaction_spent(t, info):
         cb = (info.get(t["actor"]) or {}).get("cb")
         if not cb:
             return False
         row = get_db().execute("SELECT econ FROM combatants WHERE id = ?", (cb,)).fetchone()
-        return bool(row and jload(row["econ"]).get("reaction"))
+        return bool(row and (jload(row["econ"]).get("reaction") or a.reaction_ban(t["actor"])))
 
     def aoo_on_path(m, c, t, cells, info, role):
         """У кого из врагов фишка выходит из досягаемости на этом пути: [(название, видит ли его игрок)]."""
-        if not rules(c)["aoo"] or len(cells) < 2:
+        if not rules(c)["aoo"]:
+            return []
+        return [(K.token_name(o), not o["hidden"] and K.visible(o, m, "pl")) for o in leaving(m, t, cells, info)
+                if not reaction_spent(o, info)]
+
+    def leaving(m, t, cells, info):
+        """Из досягаемости каких врагов фишка выходит на этом пути (и они её видят) — их фишки."""
+        if len(cells) < 2:
             return []
         g, out = K.gdict(m), []
         base = G.space_cells(g, t["x"], t["y"], t["size"])
         c0 = cells[0]
         sight = sight_walls(m)
         for o in get_db().execute("SELECT * FROM vtt_tokens WHERE map_id = ? AND id != ?", (m["id"], t["id"])):
-            if o["actor"].startswith("obj:") or not hostile(t, o) or is_out(o, info) or reaction_spent(o, info):
+            if o["actor"].startswith("obj:") or not hostile(t, o) or is_out(o, info):
                 continue
             sp, reach = G.space_cells(g, o["x"], o["y"], o["size"]), reach_of(o)
             prev = None
@@ -305,12 +333,17 @@ def install(a, K):
                 if prev is not None and prev[0] <= reach < d:
                     px, py = G.cell_center(g, prev[1])
                     if can_see(m, o, px, py, info, sight):
-                        out.append((K.token_name(o), not o["hidden"] and K.visible(o, m, "pl")))
+                        out.append(o)
                     break
                 prev = (d, cc)
         return out
 
-    K.aoo_on_path = aoo_on_path
+    def marked_on_path(m, t, cells, info):
+        """«Пометка» (turntables/marking.py): кто из пометивших ударит вслед на этом пути: [(ключ, имя, имя фишки)]."""
+        who = {k: n for k, n, why in a.mark_hunters(m["campaign_id"], t["actor"]) if not why}
+        return [(o["actor"], who[o["actor"]], K.token_name(o)) for o in leaving(m, t, cells, info) if o["actor"] in who] if who else []
+
+    K.aoo_on_path, K.marked_on_path = aoo_on_path, marked_on_path
 
     def cover_point(m, x, y, tt, role):
         """Укрытие существа от точки начала области (бонус к спасброску Ловкости): {level, name, ac} или None."""
@@ -350,5 +383,11 @@ def install(a, K):
         base_extra(d, t, role, info, ctx)
         if role == "gm":
             d["reach"] = reach_of(t)
+            if d.get("cb"):                      # участнику боя — что он может подобрать с земли (turntables/disarm.py)
+                if "ground" not in ctx:
+                    cid = get_db().execute("SELECT campaign_id FROM campaign_maps WHERE id = ?", (t["map_id"],)).fetchone()[0]
+                    ctx["ground"] = (cid, a.ground_lying(cid))
+                cid, lst = ctx["ground"]
+                d["ground"] = a.ground_reach(cid, t["actor"], lst) if lst else []
 
     K.token_extra = token_extra

@@ -1,0 +1,5 @@
+{# Итоги заражения: через сколько покажутся симптомы. #}
+{% if dice_word %}
+<div class="aff-die"><label><span>{{ dice_word }}</span><input name="n" type="number" min="0" max="999" inputmode="numeric" value="{{ p.delay if p.delay.isdigit() else '' }}" required></label>
+  <p>Через сколько покажутся симптомы.{% if not clock %} Часы мира не заданы, поэтому сайт не напомнит: покажете сами.{% endif %}</p></div>
+{% else %}<p class="aff-warn">Симптомы у этой болезни сразу. Следующее окно покажет, что увидит игрок.</p>{% endif %}

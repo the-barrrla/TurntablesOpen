@@ -19,8 +19,8 @@
   <div id="nums">{% set nums = spell_nums(sp.id) %}{% include "_spell_numbers_form.html" %}</div>
   {% if is_admin %}<p class="small"><a href="{{ url_for('spell_numbers_list') }}">Все числа заклинаний →</a></p>{% endif %}
   {% include "_own_spell_panel.html" %}
-  <div class="en-desc pre" data-gloss>{{ sp.desc|spell_desc }}</div>
-  {% if sp.higher %}<h2 class="card-title">На больших уровнях</h2><div class="en-desc pre" data-gloss>{{ sp.higher|spell_desc }}</div>{% endif %}
+  <div class="en-desc pre" data-gloss>{{ sp.desc|spell_desc('spell:' ~ sp.id) }}</div>
+  {% if sp.higher %}<h2 class="card-title">На больших уровнях</h2><div class="en-desc pre" data-gloss>{{ sp.higher|spell_desc('spell:' ~ sp.id) }}</div>{% endif %}
 </article>
 {{ note_box('ref', ref_note_key('spells', sp.id)) }}
 {% endblock %}

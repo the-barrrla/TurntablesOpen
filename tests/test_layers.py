@@ -29,11 +29,15 @@ ok("layers:change" in tut and "tut-mini" in tut and "🎓 Шаг" in tut, "ту�
 ok("docked" in unsaved and "float" in unsaved and "saveButton" in unsaved, "плашка «не сохранено» — у кнопки сохранения формы")
 
 css = static("layers.css")
+ok("classList.toggle('ly-nobrush'" in static("layers.js") and ".ly-dock.ly-nobrush > .sk-fab" in css,
+   "«Действие» на телефоне: полосу хода развернули — кружок с кистью не ложится на поля")
 ok(re.search(r"\.check-modal\s*\{\s*z-index:\s*960", css), "окно броска — выше заставок и материалов")
 ok(".turn-banner { bottom: max(var(--ly-bottom), var(--ly-lift" in css and ".fb-conn { bottom: max(var(--ly-bottom), var(--ly-lift" in css,
    "«Ваш ход!» и «Нет связи» — над нижней панелью телефона и над панелью сохранения формы")
 ok("bottom: calc(var(--ly-bar, 0px) + .3rem)" in css, "липкая панель сохранения формы — над нижней панелью телефона")
 ok(".toasts > .ly-off" in css and ".ly-more" in css, "тосты: лишние спрятаны, «и ещё N»")
+ok(".toasts.ly-hold > .toast { display: none; }" in css and "LY.holding()" in live and "'layers:toasts'" in live and "Layers.holdToasts()" in static("checks.js"),
+   "уведомления от других ждут, пока открыто окно броска, и не пропадают за это время")
 
 # подключён в <head> — раньше всех скриптов страниц (их defer-скрипты идут до скриптов base.html)
 gm, pl = client("ly_gm", admin=True), client("ly_pl")

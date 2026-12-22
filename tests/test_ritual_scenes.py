@@ -73,7 +73,7 @@ ok(all(R.INTROS[k][0] in page for k in intros) and all(R.ROOMS[k][0] in page for
 ok("data-ritual-preview" in page and "/lab/ritual.html" in page, "выбранное можно посмотреть в репетиции")
 intro, room = intros[-1], rooms[-1]
 stored = lambda key, known: "" if key == known[0] else key      # первая хранится пустой строкой
-ok(manage("prepare", cid=cid, names="Федя\nТоня\nЗоя\nНина\nРита", intro=intro, room=room).status_code == 302, "сбор подготовлен с заставкой и комнатой")
+ok(manage("prepare", cid=cid, names="Федя\nТоня\nЕва\nНина\nРита", intro=intro, room=room).status_code == 302, "сбор подготовлен с заставкой и комнатой")
 rid = q("SELECT id FROM ritual_run")[0]["id"]
 ok(chosen() == (stored(intro, intros), stored(room, rooms)), "выбор сохранён")
 state = gm.get("/ritual/state").json
@@ -108,7 +108,7 @@ for key in intros[1:]:
        f"«{R.INTROS[key][0]}»: «звёздные» фразы заменены, остальные общие")
     ok(not any(word in " ".join(themed[i] for i in R.STAR_PHRASES).lower() for word in ("звезд", "звёзд", "созвезд", "небо")), f"«{R.INTROS[key][0]}»: в её фразах нет звёзд")
 manage("cancel", rid=rid)
-ok(manage("prepare", cid=cid, names="Федя\nТоня\nЗоя\nНина").status_code == 302 and chosen() == ("", ""), "без выбора — созвездие и знамёна")
+ok(manage("prepare", cid=cid, names="Федя\nТоня\nЕва\nНина").status_code == 302 and chosen() == ("", ""), "без выбора — созвездие и знамёна")
 pl = client("player")
 ok(pl.post("/admin/ritual", data=dict(action="scenes", csrf_token=pl.t, rid=1, intro=intro, room=room)).status_code == 403, "игрок заставку сменить не может")
 

@@ -43,7 +43,7 @@ def beasts(max_cr, no_fly=False, no_swim=False):
     """Звери бестиария: [{ref, name, cr, ok, why}] — подходящие первыми."""
     out = []
     for m in bestiary.SRD:
-        if m.get("type_key") != "beast":
+        if m.get("type_key") != "beast" or m.get("summon"):     # дух зверя из «Призыва духа зверя» — не зверь для облика
             continue
         cr = bestiary.cr_value(m.get("cr"))
         sp = (m.get("speed") or "").lower()

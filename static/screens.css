@@ -268,6 +268,10 @@ dl.kv.block { display: block; }
 dl.kv.block dt { margin-top: .5em; }
 ul.traits { padding-left: 1.1em; margin: .4em 0; font-size: var(--fs-md); }
 ul.traits li { margin: .25em 0; }
+.prof-gone-note { margin: var(--sp-2) 0 0; padding: var(--sp-2) var(--sp-3); border-left: 3px solid var(--accent); border-radius: 0 var(--r-md) var(--r-md) 0;
+  background: var(--accent-faint); font-size: var(--fs-sm); }
+.prof-gone span { color: var(--muted); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--accent) 70%, transparent); }
+.prof-gone-note b { color: var(--accent-text); font-weight: 600; }
 .spells-card h4 { color: var(--accent2); margin: 1em 0 .3em; }
 details.spell { border-bottom: 1px solid var(--border); padding: .25em 0; }
 details.spell[open] { padding-bottom: .7em; }
@@ -346,7 +350,7 @@ details.spell.unprepared > summary > b { opacity: .62; font-weight: 500; }
 .pk-cards .picker-list .pk-name, .pk-cards .picker-list small { padding: 0 .6em; }
 .pk-cards .picker-list .pk-name { font-size: var(--fs-md); overflow-wrap: break-word; }
 .pk-cards .picker-list em { margin: 0 .6em; }
-.pk-art { display: flex; align-items: flex-start; justify-content: flex-end; padding: .6em .7em 0 0; box-sizing: border-box; aspect-ratio: 3 / 4; background: linear-gradient(200deg, color-mix(in srgb, var(--accent) 55%, var(--bg2)), color-mix(in srgb, var(--accent) 18%, var(--bg))); margin-bottom: .35em; color: color-mix(in srgb, var(--bg) 60%, var(--accent2)); position: relative; overflow: hidden; }
+.pk-art { display: flex; align-items: center; justify-content: center; padding: 0; box-sizing: border-box; aspect-ratio: 3 / 4; background: linear-gradient(200deg, color-mix(in srgb, var(--accent) 55%, var(--bg2)), color-mix(in srgb, var(--accent) 18%, var(--bg))); margin-bottom: .35em; color: color-mix(in srgb, var(--bg) 60%, var(--accent2)); position: relative; overflow: hidden; }
 .pk-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: center; }
 .pk-art b { font-size: var(--fs-4xl); font-family: var(--font-ui); }
 .pk-hero { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: .9em; align-items: start; }
@@ -707,6 +711,8 @@ tr.kind-enemy .who { color: color-mix(in srgb, var(--red) 70%, var(--text)); }
 .trk-pools { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(19rem, 100%), 1fr)); gap: .7em; margin-top: .7em; }
 .trk-line { display: flex; align-items: center; justify-content: space-between; gap: .4em .8em; flex-wrap: wrap; }
 .trk-line > .cond-list { margin-bottom: 0; }
+.trk-line > .cond-list + .mark-list { margin-right: auto; }     /* метки и сроки — рядом с состояниями, кнопка «Изменить» — справа */
+.mark-chip.mark-ac .ic { width: 1em; height: 1em; color: var(--accent-text); }     /* бонус КД со сроком: «Доспехи мага 5 ч 20 мин» */
 .trk-line .conc-now { margin: 0; }
 /* пусто — «Не концентрируется», «Без состояний»: тихая пунктирная пилюля на месте будущих фишек (как в тихом виде «Отряда») */
 .trk-empty { display: inline-flex; align-items: center; min-height: 1.9em; padding: .15em .85em; border-radius: var(--r-chip); border: 1px dashed var(--border);
@@ -1053,7 +1059,7 @@ form.econ-pips { display: inline-flex; gap: inherit; margin: 0; }
 .radio-seg label { flex: 1 1 auto; margin: 0; cursor: pointer; }
 .radio-seg input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .radio-seg span { display: block; padding: .45em .6em; text-align: center; border-left: 1px solid var(--border); background: var(--bg2); color: var(--text); font-family: var(--font-ui); font-size: var(--fs-sm); }
-.radio-seg label:first-child span { border-left: 0; }
+.radio-seg label:first-of-type span { border-left: 0; }        /* первым ребёнком бывает подложка выбранного (.has-thumb) */
 /* выбор рисует ползунок (motion.js): у выбранной ячейки и у соседней справа черты нет — прямая черта у скруглённого края ползунка
    и делала из него «таблетку в прямоугольной ячейке»; между невыбранными черта остаётся */
 .radio-seg.has-thumb label:has(> input:checked) > span, .radio-seg.has-thumb label:has(> input:checked) + label > span { border-left-color: transparent; }
@@ -1218,6 +1224,12 @@ form.econ-pips { display: inline-flex; gap: inherit; margin: 0; }
 .mq-count .stepper input { width: 2.8em; padding: .3em 0; font-size: var(--fs-md); -moz-appearance: textfield; appearance: textfield; }
 .mq-count .stepper input::-webkit-inner-spin-button, .mq-count .stepper input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .mq-go { justify-content: center; }
+/* статблок своего спутника для игрока (templates/bestiary_companion.html): чей это спутник и откуда */
+.mq-own { display: grid; gap: var(--sp-2); padding-top: var(--sp-3); border-top: var(--border-w) solid var(--hairline); }
+.mq-own-h { margin: 0; font-family: var(--font-head); font-size: var(--fs-md); color: var(--accent2); }
+.mq-own-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.mq-own-list li { display: grid; gap: .15em; }
+.mq-own-list span { font-family: var(--font-ui); font-size: var(--fs-sm); color: var(--muted); }
 .mq-where { margin: 0; }
 @media (max-width: 700px) {
   .mon-quick { padding: var(--sp-3); gap: var(--sp-2); }
@@ -1360,6 +1372,8 @@ form.econ-pips { display: inline-flex; gap: inherit; margin: 0; }
 /* ---------- «откуда это число» ---------- */
 .xv { font-weight: bold; text-decoration: underline dotted; text-decoration-thickness: 1.5px; text-underline-offset: .18em; text-decoration-color: color-mix(in srgb, currentColor 65%, transparent); cursor: help; border-radius: 3px; }
 @media (hover: hover) { .xv:hover { background: var(--accent-soft); } }
+/* своё число героя (вписано вместо расчёта, dnd_data.OWN_NUMS): цвет акцента и сплошная черта — ширина та же */
+.xv.xv-own { color: var(--accent-text); text-decoration-style: solid; text-decoration-color: color-mix(in srgb, var(--accent) 70%, transparent); }
 .xv:focus-visible { background: var(--accent-soft); outline: var(--focus-w) solid var(--focus); outline-offset: 1px; }
 .xv-pop { position: fixed; z-index: 1000; width: max-content; max-width: min(340px, calc(100vw - 16px)); background: var(--panel); color: var(--text); border: 1px solid var(--accent); border-radius: var(--r-lg); padding: .55em .75em; box-shadow: 0 10px 30px var(--shadow); font-family: var(--font-ui); font-size: var(--fs-sm); line-height: 1.35; text-align: left; animation: pop .15s ease-out; }
 .xv-t { display: block; color: var(--accent2); margin-bottom: .25em; }
@@ -2699,7 +2713,7 @@ input.rq-box::placeholder { font-family: var(--font-ui); font-size: var(--fs-xs)
 
 body.tutorial-running { padding-bottom: var(--tutorial-space, 360px); }
 
-/* неровные «чернильные» края портретов героев и артов рас */
+/* неровные «чернильные» края портретов героев и артов классов и рас: пятно по центру, как у портрета (tools/gen_masks.py) */
 .pk-art { -webkit-mask: var(--mask) center / 100% 100% no-repeat; mask: var(--mask) center / 100% 100% no-repeat; }
 .charcard > .charcard-avatar, .portrait-box .portrait { -webkit-mask: var(--pmask) center / 100% 100% no-repeat; mask: var(--pmask) center / 100% 100% no-repeat; }
 /* на карточке героя к маске добавляется затухание вправо, чтобы портрет не наезжал на текст */
@@ -2720,54 +2734,54 @@ body.tutorial-running { padding-bottom: var(--tutorial-space, 360px); }
 .character-list .charcard-body { overflow-wrap: anywhere; }
 .pk-art { border: 0 !important; border-radius: 0 !important; }
 /* masks:start */
-.mk-0 { --mask: url(masks/mask-01.svg?v=1e69066a); }
-.mk-1 { --mask: url(masks/mask-02.svg?v=6ec89882); }
-.mk-2 { --mask: url(masks/mask-03.svg?v=53255fa1); }
-.mk-3 { --mask: url(masks/mask-04.svg?v=afab421b); }
-.mk-4 { --mask: url(masks/mask-05.svg?v=1ffb8917); }
-.mk-5 { --mask: url(masks/mask-06.svg?v=1b0768ca); }
-.mk-6 { --mask: url(masks/mask-07.svg?v=f7b20fbd); }
-.mk-7 { --mask: url(masks/mask-08.svg?v=8d62a6ae); }
-.mk-8 { --mask: url(masks/mask-09.svg?v=cfcbe2c8); }
-.mk-9 { --mask: url(masks/mask-10.svg?v=6d6e0042); }
-.mk-10 { --mask: url(masks/mask-11.svg?v=73c047e0); }
-.mk-11 { --mask: url(masks/mask-12.svg?v=eafb2084); }
-.mk-12 { --mask: url(masks/mask-13.svg?v=ea2a648b); }
-.mk-13 { --mask: url(masks/mask-14.svg?v=72cd2979); }
-.mk-14 { --mask: url(masks/mask-15.svg?v=8c53e1df); }
-.mk-15 { --mask: url(masks/mask-16.svg?v=175c7799); }
-.mk-16 { --mask: url(masks/mask-17.svg?v=6673f235); }
-.mk-17 { --mask: url(masks/mask-18.svg?v=629b36da); }
-.mk-18 { --mask: url(masks/mask-19.svg?v=57106e46); }
-.mk-19 { --mask: url(masks/mask-20.svg?v=f4b55e52); }
-.mk-20 { --mask: url(masks/mask-21.svg?v=b6cd1d1c); }
-.mk-21 { --mask: url(masks/mask-22.svg?v=f15b532f); }
-.mk-22 { --mask: url(masks/mask-23.svg?v=e4c6db5b); }
-.mk-23 { --mask: url(masks/mask-24.svg?v=98cddc1b); }
-.mk-24 { --mask: url(masks/mask-25.svg?v=b8c4a999); }
-.mk-25 { --mask: url(masks/mask-26.svg?v=b97ef8d7); }
-.mk-26 { --mask: url(masks/mask-27.svg?v=dfa8adf5); }
-.mk-27 { --mask: url(masks/mask-28.svg?v=f1594175); }
-.mk-28 { --mask: url(masks/mask-29.svg?v=e753f2b0); }
-.mk-29 { --mask: url(masks/mask-30.svg?v=cac594d6); }
-.mk-30 { --mask: url(masks/mask-31.svg?v=b4005a4f); }
-.mk-31 { --mask: url(masks/mask-32.svg?v=3eefaff6); }
-.mk-32 { --mask: url(masks/mask-33.svg?v=901c060c); }
-.mk-33 { --mask: url(masks/mask-34.svg?v=ec94ee4c); }
-.mk-34 { --mask: url(masks/mask-35.svg?v=6a2c2a71); }
-.mk-35 { --mask: url(masks/mask-36.svg?v=0d634ea6); }
-.mk-36 { --mask: url(masks/mask-37.svg?v=3e1b55ad); }
-.mk-37 { --mask: url(masks/mask-38.svg?v=63d49cb7); }
-.mk-38 { --mask: url(masks/mask-39.svg?v=1975acbd); }
-.mk-39 { --mask: url(masks/mask-40.svg?v=c6a55f6c); }
-.mk-40 { --mask: url(masks/mask-41.svg?v=782f287d); }
-.mk-41 { --mask: url(masks/mask-42.svg?v=665fc1c3); }
-.mk-42 { --mask: url(masks/mask-43.svg?v=91b96526); }
-.mk-43 { --mask: url(masks/mask-44.svg?v=7f534346); }
-.mk-44 { --mask: url(masks/mask-45.svg?v=2a4ea7b7); }
-.mk-45 { --mask: url(masks/mask-46.svg?v=42f1778c); }
-.mk-46 { --mask: url(masks/mask-47.svg?v=7f9fa681); }
-.mk-47 { --mask: url(masks/mask-48.svg?v=5cda072a); }
+.mk-0 { --mask: url(masks/mask-01.svg?v=1b544df0); }
+.mk-1 { --mask: url(masks/mask-02.svg?v=22a82f33); }
+.mk-2 { --mask: url(masks/mask-03.svg?v=96b56878); }
+.mk-3 { --mask: url(masks/mask-04.svg?v=44c2f897); }
+.mk-4 { --mask: url(masks/mask-05.svg?v=3557423b); }
+.mk-5 { --mask: url(masks/mask-06.svg?v=6b939f3a); }
+.mk-6 { --mask: url(masks/mask-07.svg?v=1c2f7344); }
+.mk-7 { --mask: url(masks/mask-08.svg?v=f7e209fd); }
+.mk-8 { --mask: url(masks/mask-09.svg?v=58d25f6c); }
+.mk-9 { --mask: url(masks/mask-10.svg?v=2f9b4f9b); }
+.mk-10 { --mask: url(masks/mask-11.svg?v=cb2f522d); }
+.mk-11 { --mask: url(masks/mask-12.svg?v=2c5310bf); }
+.mk-12 { --mask: url(masks/mask-13.svg?v=467366ca); }
+.mk-13 { --mask: url(masks/mask-14.svg?v=b6242418); }
+.mk-14 { --mask: url(masks/mask-15.svg?v=a7bcd29c); }
+.mk-15 { --mask: url(masks/mask-16.svg?v=1e37ec36); }
+.mk-16 { --mask: url(masks/mask-17.svg?v=2a0f3363); }
+.mk-17 { --mask: url(masks/mask-18.svg?v=03a2ae8d); }
+.mk-18 { --mask: url(masks/mask-19.svg?v=12db7e43); }
+.mk-19 { --mask: url(masks/mask-20.svg?v=12810337); }
+.mk-20 { --mask: url(masks/mask-21.svg?v=83e08ce2); }
+.mk-21 { --mask: url(masks/mask-22.svg?v=002ca1b4); }
+.mk-22 { --mask: url(masks/mask-23.svg?v=ceed7e56); }
+.mk-23 { --mask: url(masks/mask-24.svg?v=b9aa52cc); }
+.mk-24 { --mask: url(masks/mask-25.svg?v=c97dc8ea); }
+.mk-25 { --mask: url(masks/mask-26.svg?v=742116e6); }
+.mk-26 { --mask: url(masks/mask-27.svg?v=5a5d397e); }
+.mk-27 { --mask: url(masks/mask-28.svg?v=6a90c76c); }
+.mk-28 { --mask: url(masks/mask-29.svg?v=4141e123); }
+.mk-29 { --mask: url(masks/mask-30.svg?v=789ad60e); }
+.mk-30 { --mask: url(masks/mask-31.svg?v=350ada0d); }
+.mk-31 { --mask: url(masks/mask-32.svg?v=855a3650); }
+.mk-32 { --mask: url(masks/mask-33.svg?v=fd3c6f4a); }
+.mk-33 { --mask: url(masks/mask-34.svg?v=d034f2ba); }
+.mk-34 { --mask: url(masks/mask-35.svg?v=9021eb99); }
+.mk-35 { --mask: url(masks/mask-36.svg?v=2692f2fc); }
+.mk-36 { --mask: url(masks/mask-37.svg?v=36caf971); }
+.mk-37 { --mask: url(masks/mask-38.svg?v=30665df9); }
+.mk-38 { --mask: url(masks/mask-39.svg?v=a358bece); }
+.mk-39 { --mask: url(masks/mask-40.svg?v=bc02a641); }
+.mk-40 { --mask: url(masks/mask-41.svg?v=9967be36); }
+.mk-41 { --mask: url(masks/mask-42.svg?v=e1941d84); }
+.mk-42 { --mask: url(masks/mask-43.svg?v=857fd5ef); }
+.mk-43 { --mask: url(masks/mask-44.svg?v=2a31dada); }
+.mk-44 { --mask: url(masks/mask-45.svg?v=5adc5e4d); }
+.mk-45 { --mask: url(masks/mask-46.svg?v=b9ea848e); }
+.mk-46 { --mask: url(masks/mask-47.svg?v=592088d0); }
+.mk-47 { --mask: url(masks/mask-48.svg?v=65ab1929); }
 .pm-0 { --pmask: url(masks/portrait-01.svg?v=68b88fe9); }
 .pm-1 { --pmask: url(masks/portrait-02.svg?v=114aca47); }
 .pm-2 { --pmask: url(masks/portrait-03.svg?v=d9721159); }
@@ -2898,7 +2912,7 @@ body.tutorial-running { padding-bottom: var(--tutorial-space, 360px); }
 .companion .statblock { margin-top: .6em; max-width: none; }
 .companion-forms { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr)); gap: .3em .6em; margin-top: .4em; }
 .companion-form[open] { grid-column: 1 / -1; }
-.companion-form > summary { color: var(--accent2); font-family: var(--font-ui); font-size: var(--fs-md); }
+.companion-form > summary { color: var(--accent2); font-family: var(--font-ui); font-size: var(--fs-md); flex-wrap: nowrap; }   /* длинное «… (с разрешения Мастера)» переносится рядом с треугольником, а не под ним */
 .sheet-features .rt { margin-top: .3em; }
 .sheet-features .clamp.is-clamped:not(.open) {
   mask-image: linear-gradient(to bottom, #000 65%, transparent);
@@ -3195,8 +3209,10 @@ h1 .appr-badge { font-size: var(--fs-2xs); }
 .cs-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(14em, 100%), 1fr)); gap: .4em 1.2em; margin-top: .8em; }
 .cs-fields label { margin: .3em 0; display: flex; flex-direction: column; gap: .2em; }
 .cs-fields small { font-size: var(--fs-xs); line-height: 1.35; }
-.cs-inline { display: flex; gap: .5em; align-items: center; flex-wrap: wrap; }
-.cs-inline input { width: 6em; }
+.cs-inline { display: flex; gap: .5em; align-items: center; flex-wrap: wrap; margin-top: .3em; }
+.cs-inline input { width: 6em; margin: 0; }
+.cs-inline .btn { min-height: var(--touch); margin: 0; }
+.cs-card > .cs-over { margin-inline: 0; }
 /* «Перерывы»: минуты до напоминания; при выключенном напоминании поле приглушено */
 .cs-brk-min { margin-top: .2em; }
 .cs-brk-min input { max-width: 8em; }
@@ -4069,7 +4085,7 @@ img.ht-ava { background: transparent; }
 .turn-card .turn-push[hidden] { display: none; }
 
 /* ---------- Время в мире на «Отряде» (календарь) ---------- */
-.world-clock-row { display: flex; align-items: center; gap: .35em; margin: .35em 0 .1em; }
+.world-clock-row { display: flex; flex-wrap: wrap; align-items: center; gap: .35em; margin: .35em 0 .1em; }     /* на телефоне «Действует», «Карта» — следующей строкой */
 .world-clock { display: inline-flex; align-items: center; gap: .45em; padding: .28em .8em .28em .55em; border-radius: var(--r-chip); text-decoration: none; color: #fff8ec;
   background: var(--wc-sky, linear-gradient(135deg, #232048, #3a2a55)); border: 1px solid color-mix(in srgb, var(--wc-sky-edge, #5a4a9a) 55%, transparent); font: 500 var(--fs-sm) var(--font-ui);
   box-shadow: 0 .4em 1em -.7em var(--wc-sky-edge, #5a4a9a); transition: transform .15s, filter .15s; }
@@ -4088,6 +4104,21 @@ img.ht-ava { background: transparent; }
 .wc-steps { display: grid; grid-template-columns: 1fr 1fr; gap: .2em; margin: 0 0 .3em; padding-bottom: .3em; border-bottom: 1px dashed var(--border); }
 .wc-steps .linkbtn { padding: .45em .6em; border-radius: var(--r-md); text-align: center; font-weight: 600; }
 @media (hover: hover) { .wc-steps .linkbtn:hover { background: var(--accent-soft); } }
+/* «Действует сейчас» (turntables/clock_effects.py): рядом с часами у Мастера — что со сроком у героев */
+.clock-timed { position: relative; }
+.clock-timed > summary.map-chip { padding: .28em .75em; border: 1px solid var(--border); border-radius: var(--r-chip); color: var(--accent-text); }     /* как «Карта» рядом, а не .menu > summary */
+.clock-timed[open] > summary.map-chip { border-color: var(--accent); }
+.clock-timed .ct-n { min-width: 1.5em; padding: 0 .4em; border-radius: var(--r-chip); background: var(--accent-soft); color: var(--accent-text); text-align: center;
+  font-variant-numeric: tabular-nums; }
+.clock-timed .dropdown { left: 0; right: auto; width: max-content; min-width: 17rem; max-width: min(26rem, calc(100vw - 2rem)); padding: .35em 0; }
+.timed-list .tl-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1em; padding: .35em 1em .5em; border-bottom: 1px dashed var(--border);
+  font: 700 var(--fs-sm) var(--font-ui); color: var(--text); }
+.timed-list .tl-head span { font-weight: 400; color: var(--muted); font-size: var(--fs-xs, .8rem); }
+.dropdown .tl-row { display: grid; grid-template-columns: minmax(4.5em, auto) 1fr auto; gap: .2em .8em; align-items: baseline; padding: .45em 1em; color: var(--text); }
+.tl-row .tl-who { font-weight: 600; color: var(--accent-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 9em; }
+.tl-row .tl-what { min-width: 0; }
+.tl-row .tl-left { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+@media (hover: hover) { .dropdown .tl-row:hover { background: var(--accent-soft); text-decoration: none; } }
 
 .map-chip { display: inline-flex; align-items: center; gap: .35em; padding: .28em .75em; border-radius: var(--r-chip); border: 1px solid var(--border); background: var(--bg2);
   color: var(--accent-text); font: 600 var(--fs-sm) var(--font-ui); text-decoration: none; transition: border-color .15s; }
@@ -4097,10 +4128,15 @@ img.ht-ava { background: transparent; }
 .combat-field .ic { width: 1em; height: 1em; }
 
 /* настройки кампании: заклинания — книги и список с запретами */
-.cs-books { display: grid; grid-template-columns: repeat(auto-fill, minmax(17em, 1fr)); gap: 0 .7em; }
+.cs-books { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(17em, 100%), 1fr)); gap: 0 .7em; }
 .cs-books .cs-sw { margin: .35em 0; }
 .sb-warn { color: var(--red) !important; }
 .sb-warn[hidden] { display: none !important; }
+.rb-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: .4em .8em; }
+.rb-tools { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) auto auto; gap: .6em; align-items: end; }
+.rb-tools label { margin: 0; min-width: 0; font: var(--fs-sm)/1.4 var(--font-ui); color: var(--muted); }
+.rb-tools input, .rb-tools select, .rb-tools .btn { width: 100%; min-height: var(--touch); box-sizing: border-box; margin: 0; }
+@media (max-width: 60em) { .rb-tools { grid-template-columns: 1fr 1fr; } .rb-tools .rb-q { grid-column: 1 / -1; } .rb-tools .rb-q + label { grid-column: 1 / -1; } }
 .sb-tools { display: flex; flex-wrap: wrap; gap: .5em; align-items: center; }
 .sb-tools input[type=search] { flex: 1 1 14em; min-width: 0; }
 .sb-tools select { flex: 0 1 auto; max-width: 100%; }
@@ -4112,6 +4148,7 @@ img.ht-ava { background: transparent; }
 .sb-main { flex: 1; min-width: 0; }
 .sb-main small { font: var(--fs-xs) var(--font-ui); }
 .sb-forced { display: block; color: var(--accent-text); }
+.sb-forced[hidden] { display: none; }
 .sb-row.is-off b { text-decoration: line-through; color: var(--muted); }
 .sb-row.by-book input { opacity: .45; }
 .badge.spell-banned { background: transparent; color: var(--red); box-shadow: inset 0 0 0 1px var(--red); font-weight: 500; }

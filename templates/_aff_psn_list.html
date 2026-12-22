@@ -1,0 +1,12 @@
+{# Список ядов: вид, спасбросок, действие, цена. #}
+<nav class="aff-chips" aria-label="Вид яда"><button type="button" class="aff-chip" data-aff-go="list:psn" aria-pressed="{{ 'false' if kind_now else 'true' }}">Все</button>{% for id, name in kinds %}<button type="button" class="aff-chip" data-aff-go="list:psn/{{ id }}" aria-pressed="{{ 'true' if id == kind_now else 'false' }}">{{ name }}</button>{% endfor %}</nav>
+{% if rows %}
+<ul class="aff-items">
+  {% for r in rows %}
+  <li><div><h3>{{ r.p.name }}{% if r.p.own %} <span class="aff-tag seen">{{ icon('u-edit') }} свой</span>{% endif %}</h3>
+    <p class="aff-note-s"><b>{{ r.save }}.</b> {{ r.p.text or r.brief }}</p><p class="aff-note-s">{{ r.kind[0]|upper }}{{ r.kind[1:] }}{% if r.p.price %}, {{ r.p.price }} зм{% endif %}.</p></div>
+    <div class="aff-acts">{% if r.p.own %}<button type="button" class="btn btn-small btn-ghost" data-aff-go="own-psn:{{ r.p.own }}">Изменить</button>{% endif %}<button type="button" class="btn btn-small btn-ghost" data-aff-go="give:{{ r.p.id }}">Выдать</button><button type="button" class="btn btn-small btn-ghost" data-aff-go="psn:{{ r.p.id }}">Отравить</button></div></li>
+  {% endfor %}
+</ul>
+{% else %}<p class="muted">Таких ядов нет.</p>{% endif %}
+<div class="aff-foot"><button type="button" class="btn" data-aff-go="own-psn">{{ icon('u-plus') }} Свой яд</button></div>

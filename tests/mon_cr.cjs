@@ -68,8 +68,9 @@ assert.ok(C.estimate({hp: 30, ac: 12, traits: 'Использование зак
 let checks = 30;
 // все существа бестиария
 if (process.argv[2]) {
-  const ms = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
   const idx = (cr) => C.rows.findIndex((r) => r.cr === String(cr));
+  // у духов заклинаний призыва опасности нет («—»): сравнивать не с чем
+  const ms = JSON.parse(fs.readFileSync(process.argv[2], 'utf8')).filter((m) => idx(m.cr) >= 0);
   let exact = 0, near1 = 0, near2 = 0;
   for (const m of ms) {
     const d = Math.abs(C.estimate(m).row.i - idx(m.cr));

@@ -1,0 +1,18 @@
+{# Окно «Недуги» за ширмой Мастера (turntables/afflictions_win.py). Приходит целиком на каждый вид; нажатия — static/afflictions.js:
+   data-aff-go — открыть другой вид, data-aff-form — отправить форму, data-aff-post — кнопка без формы. #}
+{% from "_macros.html" import avatar with context %}
+{% import "_aff_parts.html" as ap with context %}
+<header class="rq-dlg-head aff-head">
+  <span class="rq-dlg-ic">{{ icon(ic) }}</span>
+  <div><h2 id="aff-dialog-t">{{ title }}</h2></div>
+  <span class="aff-only">{{ icon('u-eye-off') }} {{ tag|default('Видите только вы') }}</span>
+  <button type="button" class="rq-dlg-x" data-close-dialog aria-label="Закрыть" title="Закрыть">×</button>
+</header>
+<div class="aff-win" data-aff-view="{{ view }}"{% if live %} data-aff-live{% endif %}>
+  {% if tab and tabs|length > 1 %}
+  <nav class="seg aff-tabs" aria-label="Разделы окна">{% for id, name in tabs %}<button type="button" data-aff-go="{{ id }}" aria-pressed="{{ 'true' if id == tab else 'false' }}">{{ name }}</button>{% endfor %}</nav>
+  {% endif %}
+  {% if lead %}<p class="aff-lead">{{ lead }}</p>{% endif %}
+  <p class="aff-err" role="alert" hidden></p>
+  {% include tpl %}
+</div>

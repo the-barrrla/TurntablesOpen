@@ -52,6 +52,7 @@ body.lab { margin: 0; background: var(--bg); color: var(--text); font-family: va
 .lab .lab-replay { display: inline-flex; align-items: center; gap: .45em; min-height: 2.4rem; padding: .45em 1em; }
 .lab-replay svg { flex: none; width: 1rem; height: 1rem; fill: currentColor; }
 .lab-ver { grid-area: ver; justify-self: start; }
+.lab-ver#view-seg { grid-area: view; }
 .lab-ver button { padding: .3em .65em; font-size: .85rem; white-space: nowrap; }
 .lab-stage[data-tab=sim] .lab-player { display: none; }
 
@@ -63,6 +64,8 @@ body.lab { margin: 0; background: var(--bg); color: var(--text); font-family: va
 .lab #tiles { min-height: 96px; }
 .cond-mini { font: .7rem/1.5 var(--font-ui); padding: 0 .4em; border: 1px solid var(--border); border-radius: 999px; color: var(--muted); }
 .t-fin .table-wrap { margin: 0; }
+.lab-tv { position: relative; overflow: hidden; width: min(100%, 80vh); aspect-ratio: 16 / 9; border: 1px solid var(--border); border-radius: 8px; background: #000; }
+.lab-tv iframe { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; border: 0; transform-origin: 0 0; transform: scale(var(--k, .4)); pointer-events: none; }
 .t-fin .linkbtn { margin-top: 8px; color: var(--muted); font: .82rem var(--font-ui); }
 .t-fin .linkbtn:hover { color: var(--accent2); }
 .t-journal .jt { max-width: 46rem; margin: 0; }
@@ -141,7 +144,7 @@ body.lab { margin: 0; background: var(--bg); color: var(--text); font-family: va
 }
 @media (max-width: 760px) {
   .lab-stage { padding-top: 10px; padding-bottom: 10px; }
-  .lab-now { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title player" "about about" "ver ver"; gap: 6px 10px; }
+  .lab-now { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title player" "about about" "ver ver" "view view"; gap: 6px 10px; }
   .lab-ctls { display: contents; }
   .lab-now h2 { font-size: 1.1rem; }
   .lab-about { -webkit-line-clamp: 1; font-size: .8rem; }

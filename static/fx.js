@@ -30,9 +30,12 @@
     try { var s = localStorage.getItem('sig:volume'); if (s !== null && s !== '' && !isNaN(+s)) v = +s; } catch (e) { /* по умолчанию */ }
     return Math.max(0, Math.min(100, v));
   };
+  var OUTS = [];
+  function calm() { return !!(window.Calm && window.Calm.on()); }          // «Тихая сессия» (static/calm.js)
   FX.out = function (a) {
     if (!a._fxOut) { a._fxOut = a.createGain(); a._fxOut.connect(a.destination); }
-    a._fxOut.gain.value = Math.pow(FX.volume() / 70, 2);        // 70 — прежняя громкость, 100 — вдвое громче, 0 — тишина
+    if (OUTS.indexOf(a) < 0) OUTS.push(a);
+    a._fxOut.gain.value = calm() ? 0 : Math.pow(FX.volume() / 70, 2);        // 70 — прежняя громкость, 100 — вдвое громче, 0 — тишина
     return a._fxOut;
   };
   FX.tone = function (a, freq, at, dur, type, vol, slide) {
@@ -897,14 +900,26 @@
   FX.fitLines = fitLines;
   FX.scene = function (name, data) {
     if (!SCENES[name] && !NEXT[name]) return;
+    if (calm() && FX.calm(name, data || {})) { if (!active && !queue.length) setTimeout(rest, 0); return; }      // тихая сессия: вместо сцены — сообщение
     queue.push([name, data || {}]);
     if (!active) next();
+  };
+  function rest() { if (!active && !queue.length) idle.forEach(function (fn) { try { fn(); } catch (e) { /* ничего */ } }); }
+  // тихую сессию включили или выключили: звучащее смолкает, очередь сцен уходит сообщениями, идущая сцена гаснет.
+  // Сцену, что ждёт ответа человека, не обрываем (на телевизоре отвечать некому — гаснет и она)
+  FX.hush = function () {
+    OUTS.forEach(FX.out);
+    if (!calm()) return;
+    var had = queue.length;
+    queue = queue.filter(function (it) { return !FX.calm(it[0], it[1]); });
+    if (active && !active.force && (!active.hold || FX.bigScreen)) active.end();
+    else if (had && !active && !queue.length) setTimeout(rest, 0);
   };
   function next() {
     clearTimeout(waitT);
     if (queue.length && mustWait()) { active = null; LY.wait('scene', 'заставка'); waitT = setTimeout(next, 700); return; }
     var it = queue.shift();
-    if (!it) { active = null; idle.forEach(function (fn) { try { fn(); } catch (e) { /* ничего */ } }); return; }
+    if (!it) { active = null; rest(); return; }
     var sc = sceneDef(it[0]), b = sc.build(it[1]);
     var el = doc.createElement('div');
     el.className = 'fxs ' + b.cls;
@@ -916,9 +931,10 @@
     if (el.showPopover && doc.querySelector('dialog[open]')) { el.setAttribute('popover', 'manual'); try { el.showPopover(); } catch (e) { /* останется под окном */ } }
     fitTitles(el); fitLines(el);
     if (FX.speed !== 1) el.getAnimations({subtree: true}).forEach(function (a) { a.playbackRate = FX.speed; });
-    if (FX.take && sc.sound) FX.take(sc.sound, it[1]);          // у звука несколько записей — какая (static/fx-picks.js); сцена могла выбрать сама
+    var snd = b.sound || sc.sound;                             // у разных исходов одной сцены бывает свой звук («Массивный урон»)
+    if (FX.take && snd) FX.take(snd, it[1]);          // у звука несколько записей — какая (static/fx-picks.js); сцена могла выбрать сама
     var lag = typeof sc.soundAt === 'function' ? sc.soundAt(it[1]) : sc.soundAt;          // звук позже картинки, с
-    if (lag) setTimeout(function () { if (el.isConnected) sound(sc.sound); }, reduced() ? 0 : ms(lag * 1000)); else sound(sc.sound);
+    if (lag) setTimeout(function () { if (el.isConnected) sound(snd); }, reduced() ? 0 : ms(lag * 1000)); else sound(snd);
     if (sc.start) { try { sc.start(el, it[1]); } catch (e) { /* без частиц */ } }
     var done = false, timer;
     var end = function () {
@@ -926,7 +942,7 @@
       el.classList.add('out');
       setTimeout(function () { el.remove(); if (LY) LY.hide('scene'); next(); }, ms(reduced() ? 150 : 480));
     };
-    active = {el: el, end: end, name: it[0]};
+    active = {el: el, end: end, name: it[0], hold: !!sc.hold, force: !!it[1].force};
     if (LY) LY.show('scene', {el: el, hold: true});         // короткая — её не обрывают, окна ждут, пока доиграет
     if (sc.hold) { el.classList.add('hold'); if (sc.bind) sc.bind(el, end, it[1]); return; }   // ждёт ответа и закрывается сама
     el.addEventListener('click', end);
@@ -1093,6 +1109,8 @@
     if (doc.querySelectorAll('.fxc').length >= 6) return;    // массовое действие: не больше шести эффектов разом
     var host = anchorFor(el, name);
     var b = c.build(data || {});
+    // «уменьшить движение»: финал добивания короче карточки, и «Без сознания» осталась бы на уже павшей строке — от карточки только звук
+    if (reduced() && FX.finish && el.dataset && el.dataset.fxFinal) { if (!data || !data.silent) sound(b.sound, true, b.tier); return; }
     host.classList.add('fx-host');
     var layer = doc.createElement('span');
     layer.className = 'fxc'; layer.setAttribute('aria-hidden', 'true');
@@ -1333,12 +1351,13 @@
         cards.filter(function (c) {                    // у каждого эффекта — своя; один герой двумя карточками (герой и строка боя) — не дважды
           var tag = 'float:' + name + ':' + c[0] + ':' + ((c[1] && c[1].id) || '');
           if (now - (sceneAt[tag] || 0) < 4000) return false;
+          if (calm() && (c[0] === 'dead' || c[0] === 'resurrect')) return false;          // об этом скажет сообщение вместо сцены
           sceneAt[tag] = now; return true;
         }).slice(0, 4).forEach(function (c, i) {
           setTimeout(function () { FX.float(c[0], Object.assign({}, c[1], shown.length ? {silent: true} : {}), av, name); }, i * 600);
         });
       }
-      if (mine) r.owner.forEach(function (k) {
+      if (mine && !calm()) r.owner.forEach(function (k) {          // в тихую сессию края экрана не вспыхивают: то же сказано на карточке
         if (k === 'hurt') FX.edge('hurt', '', FX.DMG ? FX.DMG.edgeColor((cards.filter(function (c) { return c[1] && c[1].hit; })[0] || [0, {}])[1].hit) : '');
         else if (k === 'down') FX.edge('down', 'Без сознания');
         else if (k === 'heal') FX.edge('heal');

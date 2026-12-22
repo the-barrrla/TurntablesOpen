@@ -13,10 +13,10 @@ def manage(action, **values):
     return gm.post("/admin/ritual", data=dict(action=action, csrf_token=gm.t, **values))
 
 
-names = ["Федя", "Тоня", "Зоя", "Нина"]
-invalid = manage("prepare", cid=cid, names="master\nТоня\nЗоя\nНина")
+names = ["Федя", "Тоня", "Ева", "Нина"]
+invalid = manage("prepare", cid=cid, names="master\nТоня\nЕва\nНина")
 assert invalid.status_code == 400 and "Эти имена уже заняты: master" in invalid.text
-assert all(f'name="names" value="{name}"' in invalid.text for name in ("master", "Тоня", "Зоя", "Нина"))
+assert all(f'name="names" value="{name}"' in invalid.text for name in ("master", "Тоня", "Ева", "Нина"))
 page = manage("prepare", cid=cid, names="\n".join(names))
 assert page.status_code == 302
 def credentials():

@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{# Раздел Мастера «Книги» (turntables/books.py → books_page): слева все книги кампании по местам и полки, справа правка.
+   Всё рисует static/books-gm.js из состояния ниже; та же правка окном открывается из сумки героя и из общей добычи. #}
+{% block title %}Книги{% endblock %}
+{% block mainclass %}container tome-page{% endblock %}
+{% block live_cid %}{{ c.id }}{% endblock %}
+{% block content %}
+<p class="small tome-crumb"><a href="{{ url_for('party', cid=c.id) }}">← Отряд</a><button type="button" class="linkbtn tome-crumb-b">← Все книги</button></p>
+<div class="tome-head">
+  <h1>{{ icon('u-book') }} Книги {{ help_q('books') }}</h1>
+  <div class="tome-head-act"><button type="button" class="btn btn-ghost" data-new="shelf">+ Полка</button><button type="button" class="btn" data-new="book" aria-haspopup="menu">+ Книга</button></div>
+</div>
+<div class="tome-cols">
+  <nav class="tome-list" aria-label="Все книги"></nav>
+  <section class="card tome-pane" aria-label="Правка"></section>
+</div>
+<script type="application/json" id="tome-state">{{ state|tojson }}</script>
+{% endblock %}

@@ -135,6 +135,16 @@ send(pl, "/tutorial/start", ch="rules")
 ok(worlds("gm")[0]["name"] not in html(pl, "/") and worlds("pl")[0]["name"] not in html(gm, "/"), "учебные кампании Мастера и игрока друг другу не видны")
 mine = q("SELECT COUNT(*) n FROM rulings WHERE campaign_id = ? AND status = 'pending'", (worlds("gm")[0]["id"],))[0]["n"]
 ok(mine and gm.get("/live").get_json()["rulings"]["n"] == mine, "в очереди Мастера — только вопрос из его главы, без чужой учёбы")
+cid = worlds("pl")[0]["id"]
+x("DELETE FROM combats WHERE campaign_id = ?", (cid,))
+x("DELETE FROM toasts WHERE user_id = ?", (uid["pl"],))
+x("INSERT INTO combats (campaign_id, updated_at) VALUES (?, ?)", (cid, A.now()))      # учебный бой, где урон точно был
+cb = q("SELECT * FROM combats WHERE campaign_id = ?", (cid,))[0]
+x("INSERT INTO combat_events (campaign_id, combat_id, effect, amount, created_at) VALUES (?, ?, 'damage', 5, ?)", (cid, cb["id"], A.now()))
+with A.app.test_request_context():
+    A.finish_combat_report(cid, cb)
+    A.get_db().commit()
+ok([t["user_id"] for t in q("SELECT user_id FROM toasts WHERE text LIKE 'Итоги боя%'")] == [uid["pl"]], "итоги учебного боя — только тому, кто учится")
 ok(not q("SELECT 1 FROM toasts WHERE user_id = ?", (uid["gm"],)), "уведомлений Мастеру от учёбы игрока нет")
 step(gm, "skip", what="all")
 step(pl, "skip", what="all")

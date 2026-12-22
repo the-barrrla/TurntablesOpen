@@ -91,6 +91,7 @@ document.addEventListener('DOMContentLoaded', function () {
   // Шрифты отдельных ролей поверх набора стиля (страница «Оформление»): заголовки, текст, кнопки и подписи, цифры.
   // Правило с переменными лежит в <style id="ui-font-roles">; файл «чужого» семейства подключается при выборе.
   var fontRoles = {{ ui.font_roles|tojson }};
+  window.uiFontRoles = function () { return Object.assign({}, fontRoles); };   // для кода оформления (static/appearance-code.js)
   var ROLE_IDS = ['head', 'body', 'ui', 'num'];
   var roleBox = document.querySelector('[data-font-roles]');
   var roleStyle = document.getElementById('ui-font-roles');

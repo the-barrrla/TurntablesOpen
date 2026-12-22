@@ -1,0 +1,55 @@
+{# «Свести с ума»: вид, кому, строка таблицы и слова (turntables/madness_win.py, mad_post). Этой же формой Мастер вписывает к100
+   за игрока (hid) и меняет строку (x). «Выпало на к100» сразу выбирает строку, справа — карточка, которую увидит игрок. #}
+<form class="aff-form aff-two" data-aff-form action="{{ url_for('mad_row_post', aid=x.id) if x else url_for('mad_post', cid=c.id) }}">
+  {% if hid %}<input type="hidden" name="hid" value="{{ hid }}">{% endif %}
+  <div>
+    {% if kinds|length > 1 %}
+    <div class="seg radio-seg aff-seg" role="radiogroup" aria-label="Какое безумие">{% for k, n in kinds %}<label><input type="radio" name="kind" value="{{ k }}"{{ ' checked' if k == kind }}><span>{% set w = n.split(', ') %}{{ w[0] }}{% if w[1:] %}<i class="aff-unit">, {{ w[1] }}</i>{% endif %}</span></label>{% endfor %}</div>
+    {% else %}<input type="hidden" name="kind" value="{{ kind }}">{% endif %}
+    {% if x or hid %}
+    <input type="hidden" name="hero" value="{{ chid }}"><input type="hidden" name="src" value="{{ src }}">
+    {% else %}
+    <div class="aff-row2">
+      <label class="aff-f"><span>Кому</span><select name="hero">{% for h in party %}<option value="{{ h.id }}"{{ ' selected' if h.id == chid }} data-set="{{ {'hero': 'Так увидит ' ~ h.name if h.owner_id else 'У этого героя нет игрока'}|tojson|forceescape }}">{{ h.name }}</option>{% endfor %}</select></label>
+      <label class="aff-f"><span>Откуда (для вас)</span><input name="src" maxlength="120" autocomplete="off" value="{{ src }}" placeholder="Идол из склепа"></label>
+    </div>
+    {% endif %}
+    {% for k, _ in kinds %}
+    <div class="mad-kind" data-aff-if="kind={{ k }}">
+      <div class="aff-row2">
+        <label class="aff-f"><span>Выпало на к{{ die[k] }}</span><input name="d100" type="number" min="1" max="{{ die[k] }}" inputmode="numeric" autocomplete="off" placeholder="—" data-mad-die></label>
+        {% if k != 'forever' %}<label class="aff-f"><span>Выпало на 1к10, {{ 'минуты' if k == 'short' else 'по 10 часов' }}</span><input name="dur_{{ k }}" type="number" min="1" max="10" inputmode="numeric" autocomplete="off" placeholder="—" value="{{ n or '' }}"></label>{% endif %}
+      </div>
+      <div class="mad-rows" role="radiogroup" aria-label="Строка таблицы" tabindex="-1">
+        {% for r in tables[k] %}
+        <label class="mad-row"><input type="radio" name="row_{{ k }}" value="{{ r.id }}" data-lo="{{ r.lo }}" data-hi="{{ r.hi }}"{{ ' checked' if picked == r.id }}
+          data-set="{{ {'name_' ~ k: r.name, 'words_' ~ k: ([r.name, r.see]|select|join('. ') ~ ('.' if not r.see else '')) if k == 'forever' else r.see, 'how_' ~ k: r.how|join('\n')}|tojson|forceescape }}">
+          <span class="mad-n">{{ 'сейчас' if r.id == 'now' else rtable_label(r.lo, r.hi, die[k]) }}</span><span><b>{{ r.name }}</b>{% if r.small %}<small>{{ r.small }}</small>{% endif %}</span></label>
+        {% endfor %}
+      </div>
+      {% if own[k] %}<p class="aff-note-s">Строки из вашей таблицы «{{ own[k] }}».</p>{% endif %}
+      <label class="aff-f"><span>{{ 'Своими словами' if k == 'forever' else 'Что увидит герой' }}</span><textarea name="words_{{ k }}" rows="2" maxlength="300" data-aff-val="words_{{ k }}" data-aff-mirror="words_{{ k }}"></textarea></label>
+    </div>
+    {% endfor %}
+    {% if not clock %}<p class="aff-note-s">Часы мира не заданы: срок считают только раунды боя, в остальное время снимете безумие сами.</p>{% endif %}
+    <div class="aff-foot">
+      {% if x %}<button class="btn">Сохранить</button>
+      {% else %}<button class="btn">{{ icon('u-mad') }} <span data-aff-text='kind:{"short": "Дать безумие", "long": "Дать безумие", "forever": "Дать причуду"}'>Дать безумие</span></button>
+      {% if not hid %}<button class="btn btn-ghost" name="do" value="ask">{{ icon('u-dice') }} Бросит игрок</button>{% endif %}{% endif %}
+      <button type="button" class="btn btn-ghost" data-aff-go="now">Отмена</button>
+    </div>
+  </div>
+  <aside class="aff-prev">
+    <p>{% if x or hid %}Так увидит {{ party[0].name if party else 'игрок' }}{% else %}<span data-aff-set="hero">Так увидит игрок</span>{% endif %}</p>
+    {% for k, _ in kinds %}
+    <div class="aff-mini mad-mini" data-aff-if="kind={{ k }}">
+      {% if k == 'forever' %}<span>Новая слабость</span><b data-aff-mirror-to="words_{{ k }}" data-empty="Строка не выбрана"></b>
+      {% else %}<b data-aff-set="name_{{ k }}">Строка не выбрана</b><em data-aff-mirror-to="words_{{ k }}"></em><span class="mad-how" data-aff-set="how_{{ k }}"></span>{% endif %}
+    </div>
+    <p class="aff-prev-n" data-aff-if="kind={{ k }}">{{ side[k] }}</p>
+    {% endfor %}
+  </aside>
+  {% if kinds|length > 1 %}
+  <details class="fear-help aff-span"><summary>Когда применять</summary>{% include "_mad_when.html" %}</details>
+  {% endif %}
+</form>

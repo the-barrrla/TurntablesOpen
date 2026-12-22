@@ -145,7 +145,8 @@
           {% for a in inv.attacks %}<tr><td>{{ a.name }}</td><td>{{ a.to_hit }}</td><td>{{ a.damage }}{% if a.versatile %} <small>/ {{ a.versatile }}</small>{% endif %}</td></tr>{% endfor %}
           {% for i in range([0, 3 - inv.attacks|length]|max) %}<tr class="blank"><td></td><td></td><td></td></tr>{% endfor %}
         </tbody></table>
-        {% if k.spell %}<p class="spellline">Заклинания: <b>{{ k.spell.ability }}</b> | Сл <b>{{ k.spell.dc }}</b> | атака <b>{{ k.spell.attack }}</b></p>{% endif %}
+        {% set spn = k.spell or k.race_spell %}
+        {% if spn %}<p class="spellline">Заклинания: <b>{{ spn.ability }}</b> | Сл <b>{{ spn.dc }}</b> | атака <b>{{ spn.attack }}</b></p>{% endif %}
       {% endcall %}
       {% if passport and passport.uses %}
       {% call box('Особые силы', 'grow') %}
@@ -162,6 +163,8 @@
           {% for f in k.feats %}<li><b>{{ f.name }}</b> <small>черта</small></li>{% endfor %}
           {% set skip = ['Увеличение характеристик', 'Возраст', 'Размер', 'Скорость', 'Языки', 'Мировоззрение', 'Подрасы', 'Разновидности'] %}
           {% for src in [k.race, k.subrace] if src and src.traits %}{% for t in src.traits if t[0] not in skip %}<li><b>{{ t[0] }}</b> <small>раса</small></li>{% endfor %}{% endfor %}
+          {% if k.gifts and k.gifts.removed %}<li><b>Убрано:</b> {{ k.gifts.removed|map(attribute='text')|join(', ') }}</li>{% endif %}
+          {% if k.gifts and k.gifts.given %}<li><b>Дал Мастер:</b> {{ k.gifts.given|map(attribute='text')|join(', ') }}</li>{% endif %}
         </ul>
       {% endcall %}
       </div>
@@ -185,8 +188,9 @@
   </article>
 </template>
 <div id="flow-src" hidden>
-  {% if k.spells and k.spell %}
-  <div class="fl spell-head" data-sec="spells"><span>Базовая характеристика <b>{{ k.spell.ability }}</b></span><span>Сл спасброска <b>{{ k.spell.dc }}</b></span><span>Бонус атаки <b>{{ k.spell.attack }}</b></span>
+  {% set spn = k.spell or k.race_spell %}
+  {% if k.spells and spn %}
+  <div class="fl spell-head" data-sec="spells"><span>Базовая характеристика <b>{{ spn.ability }}</b></span><span>Сл спасброска <b>{{ spn.dc }}</b></span><span>Бонус атаки <b>{{ spn.attack }}</b></span>
     <span class="muted">К — концентрация, Р — ритуал{% if k.prep %}, ✓ — подготовлено{% endif %}</span></div>
   {% set by = {} %}{% for s in k.spells %}{% set _ = by.setdefault(s.level, []).append(s) %}{% endfor %}
   <div class="fl-cols spells" data-sec="spells">

@@ -7,6 +7,9 @@
     - пункт               — пункт списка;
     | a | b |             — строка таблицы (первая строка — шапка).
 Тексты без разметки (расы, черты, выборы) показываются абзацами по строкам.
+
+Ссылки на справочник (turntables/ref_links.py): render(text, links=Linker) — в абзацах, пунктах и ячейках таблиц,
+не в подзаголовках, жирных началах абзацев и шапке таблицы; в абзаце одно название — одна ссылка.
 """
 import re
 from markupsafe import Markup, escape
@@ -37,15 +40,22 @@ _EN = re.compile(r"\[([A-Za-z][^\]\n]{0,60})\]")      # английское н�
 _BOLD = re.compile(r"\*\*(.+?)\*\*")
 
 
-def _inline(text, auto=True):
-    """Экранирует строку и размечает **жирное**, англ. названия и игровые значения."""
+def _inline(text, auto=True, links=None):
+    """Экранирует строку и размечает **жирное**, англ. названия, игровые значения и ссылки на справочник."""
     out, pos = [], 0
     for m in _BOLD.finditer(text):
-        out.append(_plain_inline(text[pos:m.start()], auto))
+        out.append(_linked(text[pos:m.start()], auto, links))
         out.append(Markup("<b>%s</b>") % m.group(1))
         pos = m.end()
-    out.append(_plain_inline(text[pos:], auto))
+    out.append(_linked(text[pos:], auto, links))
     return Markup("").join(out)
+
+
+def _linked(text, auto, links):
+    if links is None:
+        return _plain_inline(text, auto)
+    return Markup("").join(links.anchor(t, _plain_inline(part, auto)) if t else _plain_inline(part, auto)
+                           for part, t in links.segments(text))
 
 
 def _plain_inline(text, auto):
@@ -56,22 +66,26 @@ def _plain_inline(text, auto):
     return Markup(s)
 
 
-def _table(rows):
+def _table(rows, links=None):
     cells = [[c.strip() for c in r.strip().strip("|").split("|")] for r in rows]
     head, body = cells[0], cells[1:]
     html = ['<div class="rt-table-wrap"><table class="rt-table"><thead><tr>']
     html += ["<th>%s</th>" % _inline(c, False) for c in head]
     html.append("</tr></thead><tbody>")
+    if links is not None:
+        links.para()
     for r in body:
-        html.append("<tr>" + "".join("<td>%s</td>" % _inline(c) for c in r) + "</tr>")
+        html.append("<tr>" + "".join("<td>%s</td>" % _inline(c, True, links) for c in r) + "</tr>")
     html.append("</tbody></table></div>")
     return "".join(html)
 
 
-def render(text):
-    """Текст правил → безопасный HTML."""
+def render(text, links=None):
+    """Текст правил → безопасный HTML. links — ref_links.Linker: ссылки на справочник (None — без ссылок)."""
     if not text:
         return Markup("")
+    if links is not None:
+        links.scope(text)
     lines = [l.strip() for l in str(text).split("\n") if l.strip()]
     html, k = [], 0
     while k < len(lines):
@@ -80,20 +94,23 @@ def render(text):
             j = k
             while j < len(lines) and lines[j].startswith("|"):
                 j += 1
-            html.append(_table(lines[k:j]))
+            html.append(_table(lines[k:j], links))
             k = j
             continue
         if line.startswith("- "):
             j = k
             while j < len(lines) and lines[j].startswith("- "):
                 j += 1
-            html.append("<ul>" + "".join("<li>%s</li>" % _inline(x[2:]) for x in lines[k:j]) + "</ul>")
+            html.append("<ul>" + "".join("<li>%s</li>" % _inline(x[2:], True, links and links.para())
+                                         for x in lines[k:j]) + "</ul>")
             k = j
             continue
         if line.startswith("**") and line.endswith("**") and line.count("**") == 2:
             html.append('<p class="rt-h">%s</p>' % escape(line[2:-2]))
         else:
-            html.append("<p>%s</p>" % _inline(line))
+            if links is not None:
+                links.para()
+            html.append("<p>%s</p>" % _inline(line, True, links))
         k += 1
     return Markup("".join(html))
 

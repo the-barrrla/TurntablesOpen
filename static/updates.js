@@ -1,4 +1,5 @@
-/* Обновления (templates/_updates.html): переключатель версий и окно «Что нового».
+/* Обновления (templates/_updates.html, templates/updates_full.html): переключатель версий, окно «Что нового»
+   и полный патчноут — ролики без звука, слайдер «было / стало», картинка крупно.
    Переключатель: стрелки ‹ › и список версий; видна одна версия, по умолчанию самая новая. На странице /updates
    выбранная версия пишется в адрес (?v=…), чтобы ссылкой можно было поделиться.
    Окно показывается один раз на каждую новую версию: какую человек уже видел, браузер помнит в localStorage. */
@@ -49,7 +50,7 @@
     function done() { try { localStorage.setItem(KEY, String(now)); } catch (e) { /* ничего */ } }
     dlg.addEventListener('close', done);
     dlg.querySelectorAll('[data-close-dialog]').forEach(function (b) { b.addEventListener('click', function () { dlg.close(); }); });
-    dlg.querySelector('.upd-all').addEventListener('click', done);
+    dlg.querySelectorAll('.upd-all, .upd-cta').forEach(function (a) { a.addEventListener('click', done); });
     // другое окно (приветствие, материал Мастера) не перебиваем: ждём, пока его закроют
     function tryShow() { if (document.querySelector('dialog[open]')) setTimeout(tryShow, 1000); else dlg.showModal(); }
     setTimeout(tryShow, 600);
@@ -63,14 +64,57 @@
       if (!d.classList || !d.classList.contains('upd-about')) return;
       d.querySelectorAll('video').forEach(function (v) {
         if (!d.open) { v.pause(); return; }
-        if (!reduced()) { var p = v.play(); if (p && p.catch) p.catch(function () { /* браузер не дал — есть кнопка */ }); }
+        if (reduced()) { v.controls = true; return; }
+        var p = v.play(); if (p && p.catch) p.catch(function () { v.controls = true; });   // браузер не дал — пусть будет кнопка
       });
     }, true);
+  }
+
+  // полный патчноут: ролики играют, пока их видно (без звука, по кругу); при «уменьшить движение» — только по кнопке
+  function clips(root) {
+    var vids = Array.prototype.slice.call(root.querySelectorAll('video[data-upd-clip]'));
+    if (!vids.length) return;
+    if (reduced() || !('IntersectionObserver' in window)) { vids.forEach(function (v) { v.controls = true; v.preload = 'metadata'; }); return; }
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (e) {
+        var v = e.target;
+        if (e.isIntersecting) { var p = v.play(); if (p && p.catch) p.catch(function () { v.controls = true; }); } else v.pause();
+      });
+    }, {threshold: .45});
+    vids.forEach(function (v) { v.preload = 'auto'; io.observe(v); });
+  }
+
+  // «было / стало»: черта идёт за ползунком (он во всю картинку и прозрачный — тянуть можно где угодно, стрелки тоже работают)
+  function compares(root) {
+    root.querySelectorAll('[data-cmp]').forEach(function (f) {
+      var box = f.querySelector('.updp-cmp-box'), r = f.querySelector('.updp-cmp-range');
+      if (!box || !r) return;
+      function upd() { box.style.setProperty('--pos', r.value + '%'); }
+      // пузырёк со значением у ползунков (motion.js) слушает документ: тут черта сама показывает, где «было» и «стало»
+      r.addEventListener('input', function (e) { upd(); e.stopPropagation(); });
+      r.addEventListener('pointerdown', function (e) { e.stopPropagation(); }, {passive: true});
+      upd();
+    });
+  }
+
+  // картинка крупно: нажатие на снимок открывает его во весь экран
+  function zoom(root) {
+    var dlg = document.getElementById('updp-zoom');
+    if (!dlg || typeof dlg.showModal !== 'function') return;
+    var img = dlg.querySelector('img');
+    root.addEventListener('click', function (e) {
+      var t = e.target.closest('.updp-fig img');
+      if (!t) return;
+      img.src = t.currentSrc || t.src; img.alt = t.alt || '';
+      dlg.showModal();
+    });
+    dlg.addEventListener('click', function (e) { if (e.target === dlg || e.target.closest('[data-close-dialog]') || e.target === img) dlg.close(); });
   }
 
   function init() {
     videos();
     document.querySelectorAll('[data-updates]').forEach(setup);
+    document.querySelectorAll('[data-updp]').forEach(function (p) { clips(p); compares(p); zoom(p); });
     popup();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();

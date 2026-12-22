@@ -10,7 +10,7 @@
   <p>{{ blocks|length }} {{ blocks|length|plural('существо', 'существа', 'существ') }} · две колонки на A4</p></div>
   <div class="pr-acts"><a href="{{ url_for('bestiary_list') }}">← бестиарий</a><button type="button" class="pr-btn" data-print>Печать</button></div></header>
 <main class="pr-sheet pr-flow sb-page">
-  {% for sb in blocks %}{% with frag=True %}{% include "_statblock.html" %}{% endwith %}
+  {% for sb in blocks %}{% with frag=True, tv=True %}{% include "_statblock.html" %}{% endwith %}{# tv — тексты без ссылок #}
   {% else %}<p class="sc-empty">{{ 'Сейчас нет боя с врагами из бестиария.' if from_fight else 'Нет таких существ.' }}</p>{% endfor %}
 </main>
 </body>

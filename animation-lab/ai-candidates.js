@@ -215,7 +215,17 @@
     "quest-seal": [["quest-seal/fresh-1", -16.3], ["quest-seal/fresh-2", -14.5], ["quest-seal/fresh-3", -16.3]],
     "jt-new": [["jt-new/eleven-1", -15.9], ["jt-new/eleven-2", -15.4], ["jt-new/eleven-3", -18.4], ["jt-new/eleven-4", -17.5], ["jt-new/eleven-5", -16.2], ["jt-new/eleven-6", -15.2], ["jt-new/eleven-7", -14.8], ["jt-new/eleven-8", -15.0]],
     "jt-drop": [["jt-drop/eleven-1", -17.6], ["jt-drop/eleven-2", -19.8], ["jt-drop/eleven-3", -15.6], ["jt-drop/eleven-4", -19.4], ["jt-drop/eleven-5", -13.2], ["jt-drop/eleven-6", -10.6], ["jt-drop/eleven-7", -11.5], ["jt-drop/eleven-8", -11.9]],
-    "jt-open": [["jt-open/eleven-1", -14.2], ["jt-open/eleven-2", -10.7], ["jt-open/eleven-3", -11.9], ["jt-open/eleven-4", -12.7], ["jt-open/eleven-5", -7.0], ["jt-open/eleven-6", -10.5], ["jt-open/eleven-7", -4.1], ["jt-open/eleven-8", -6.6]]
+    "jt-open": [["jt-open/eleven-1", -14.2], ["jt-open/eleven-2", -10.7], ["jt-open/eleven-3", -11.9], ["jt-open/eleven-4", -12.7], ["jt-open/eleven-5", -7.0], ["jt-open/eleven-6", -10.5], ["jt-open/eleven-7", -4.1], ["jt-open/eleven-8", -6.6]],
+    "shock": [["shock/eleven-1", -9.4], ["shock/eleven-2", -9.5], ["shock/eleven-3", -8.9], ["shock/eleven-4", -9.5], ["shock/eleven-5", -8.1], ["shock/eleven-6", -7.7], ["shock/eleven-7", -7.6], ["shock/eleven-8", -10.0], ["shock/eleven-10", -13.5], ["shock/eleven-11", -8.6]],
+    "shock-daze": [["shock-daze/eleven-1", -11.4], ["shock-daze/eleven-2", -9.9], ["shock-daze/eleven-3", -9.8], ["shock-daze/eleven-4", -9.7], ["shock-daze/eleven-5", -9.0], ["shock-daze/eleven-6", -9.4], ["shock-daze/eleven-8", -10.8], ["shock-daze/eleven-10", -12.2], ["shock-daze/eleven-11", -10.5]],
+    "wound": [["wound/eleven-4", -9.1], ["wound/eleven-5", -9.5], ["wound/eleven-6", -9.9], ["wound/eleven-7", -7.9], ["wound/eleven-8", -11.8], ["wound/eleven-10", -10.9], ["wound/eleven-11", -10.2]],
+    "downtime": [["downtime/eleven-1", -17.8], ["downtime/eleven-4", -20.8]],
+    "downtime-good": [["downtime-good/eleven-1", -14.6], ["downtime-good/eleven-2", -18.0], ["downtime-good/eleven-3", -13.8]],
+    "downtime-bad": [["downtime-bad/eleven-1", -12.8], ["downtime-bad/eleven-2", -19.1], ["downtime-bad/eleven-3", -11.6], ["downtime-bad/eleven-4", -18.1]],
+    "downtime-end": [["downtime-end/eleven-1", -14.3], ["downtime-end/eleven-2", -16.5], ["downtime-end/eleven-3", -18.0], ["downtime-end/eleven-4", -16.4]],
+    "downtime-fly": [["downtime-fly/eleven-2", -12.9], ["downtime-fly/eleven-3", -15.9], ["downtime-fly/eleven-4", -16.6], ["downtime-fly/eleven-5", -19.3]],
+    "downtime-lit": [["downtime-lit/eleven-1", -17.1], ["downtime-lit/eleven-2", -10.1], ["downtime-lit/eleven-3", -15.9], ["downtime-lit/eleven-4", -13.4]],
+    "downtime-slot": [["downtime-slot/eleven-1", -10.7], ["downtime-slot/eleven-2", -11.3], ["downtime-slot/eleven-3", -11.1], ["downtime-slot/eleven-4", -12.5]]
   };
   var KEY = 'sound-ai:';
 

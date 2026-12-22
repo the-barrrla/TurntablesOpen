@@ -13,6 +13,18 @@ ok(len(cand) >= 37, "варианты есть у всех финалов: %d" %
 files = [f for v in cand.values() for f, _db in v]
 ok(all(re.fullmatch(r"fin-[a-z0-9-]+/[a-z0-9]+-\d+", f) for f in files), "имена файлов вида fin-x/moss-1")
 
+# сайт (static/fx-picks.js): у каждого звука, который просят анимации финалов, есть файл, и в лаборатории он — первый вариант
+fx = "".join((ROOT / "static" / f).read_text(encoding="utf-8") for f in ("fx-final.js", "fx-finales.js", "fx-finales-2.js", "fx-finales-3.js"))
+picks = (ROOT / "static" / "fx-picks.js").read_text(encoding="utf-8")
+site = dict(re.findall(r"'(fin-[a-z0-9-]+)': \['([a-z0-9-]+)', -?[\d.]+, 0, true\]", picks))
+asked = {x for call in re.findall(r"c\.sound\(([^;]*)\);", fx) for x in re.findall(r"'(fin-[a-z0-9-]+)'", call)}
+ok(len(asked) >= 40 and not asked - set(site), "у каждого финала есть звук-файл: нет " + ", ".join(sorted(asked - set(site))))
+ok(set(site) == set(cand), "на сайте и в лаборатории одни и те же финалы")
+eleven = json.loads((ROOT / "docs" / "proposals" / "sounds-fin" / "eleven.json").read_text(encoding="utf-8"))
+ok(all(cand[k][0][0] == "%s/eleven-%d" % (k, v["best"]) and site[k] == k for k, v in eleven.items()), "первый вариант в лаборатории — тот, что на сайте")
+for k in ("fin-pixels", "fin-stool", "fin-glass"):
+    ok(len([1 for f, _db in cand[k] if "/eleven-" in f]) == 3, k + ": три варианта ElevenLabs на выбор")
+
 for page in ("sounds.html", "index.html"):
     ok("fin-candidates.js" in (ROOT / "animation-lab" / page).read_text(encoding="utf-8"), "лаборатория %s подключает варианты" % page)
 

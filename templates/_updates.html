@@ -1,9 +1,22 @@
 {# Обновления: что нового в каждой версии (turntables/updates.py, список — turntables/updates.json). Один вид — и на странице
    /updates, и в окне «Что нового» после обновления. Переключатель наверху: стрелки и список версий, по умолчанию самая
    новая. Без скриптов видны все версии подряд. Стили — static/updates.css, переключение — static/updates.js.
-   Общий пункт («Исправление анимаций») показывает свои подробности подсказкой при наведении или касании (static/tips.js).
-   Пункт с пояснением («about»: что именно и где сделано, со ссылками, картинками и роликами) раскрывается нажатием —
-   обычный <details>; ролик играет, пока пункт открыт (static/updates.js). Картинки — static/updates/<версия>/. #}
+   Три уровня: короткий пункт → нажатие раскрывает, что и где сделано («more»; у версии 14 — пояснение «about» с картинками)
+   → большая кнопка «Полный патчноут» ведёт на отдельную страницу /updates/<версия> (templates/updates_full.html).
+   У версии с полным патчноутом короткий список свёрнут: на виду кнопка. Картинки — static/updates/<версия>/. #}
+{% macro upd_media(m, cls='') %}<figure class="upd-fig{{ ' ' ~ cls if cls }}{{ ' upd-phone' if m.phone }}"{% if m.max or (m.w and not m.phone) %} style="max-width: {{ m.max or m.w }}px"{% endif %}>{% if m.video %}<video src="{{ url_for('static', filename='updates/' ~ m.src) }}"{% if m.poster %} poster="{{ url_for('static', filename='updates/' ~ m.poster) }}"{% endif %}{% if m.w %} width="{{ m.w }}" height="{{ m.h }}"{% endif %} muted loop playsinline preload="none" data-upd-clip{% if m.alt %} aria-label="{{ m.alt }}"{% endif %}></video>{% else %}<img src="{{ url_for('static', filename='updates/' ~ m.src) }}" alt="{{ m.alt }}"{% if m.w %} width="{{ m.w }}" height="{{ m.h }}"{% endif %} loading="lazy" decoding="async">{% endif %}{% if m.caption %}<figcaption>{{ m.caption }}</figcaption>{% endif %}</figure>{% endmacro %}
+
+{% macro upd_items(items) %}<ul class="upd-items">{% for it in items %}{% if it.more or it.about or it.media %}<li class="upd-has-about"><details class="upd-about"><summary>{{ it.text }}{% if it.soon %} <span class="upd-soon">{{ it.soon }}</span>{% endif %}</summary><div class="upd-full">{% if it.more %}<ul class="upd-points">{% for m in it.more %}<li>{{ m|upd_inline }}</li>{% endfor %}</ul>{% endif %}{{ it.about|upd_rich }}{% for m in it.media %}{{ upd_media(m) }}{% endfor %}</div></details></li>{% else %}<li>{{ it.text }}{% if it.soon %} <span class="upd-soon">{{ it.soon }}</span>{% endif %}</li>{% endif %}{% endfor %}</ul>{% endmacro %}
+
+{% macro upd_cta(r) %}{% set p = r.page %}<a class="upd-cta" href="{{ url_for('updates_full', version=r.version) }}">
+  {% if p.cover %}<span class="upd-cta-art" aria-hidden="true">{% for c in p.cover %}<img src="{{ url_for('static', filename='updates/' ~ c) }}" alt="" loading="lazy" decoding="async">{% endfor %}</span>{% endif %}
+  <span class="upd-cta-row">
+    <span class="upd-cta-text"><span class="upd-cta-title">Полный патчноут</span>
+      <span class="upd-cta-sub">{{ p.sections|length }} {{ p.sections|length|plural('раздел', 'раздела', 'разделов') }}{% if p.clips %} · {{ p.clips }} {{ p.clips|plural('ролик', 'ролика', 'роликов') }}{% endif %}{% if p.compares %} · «было / стало»{% endif %}</span></span>
+    <span class="upd-cta-go" aria-hidden="true">{{ icon('u-chev-r') }}</span>
+  </span>
+</a>{% endmacro %}
+
 {% macro updates_view(list, pick, current) %}
 <div class="upd" data-updates>
   <div class="upd-switch" role="group" aria-label="Версия">
@@ -20,7 +33,9 @@
       {% if r.date %}<span class="upd-date">{{ r.date }}</span>{% endif %}
       {% if r.n == current %}<span class="badge">у вас</span>{% endif %}
     </header>
-    <ul class="upd-items">{% for it in r['items'] %}{% if it.more %}<li class="upd-more" tabindex="0" data-tip-card>{{ it.text }}<span class="tip-card-src" hidden><span class="upd-tip"><ul>{% for m in it.more %}<li>{{ m }}</li>{% endfor %}</ul></span></span></li>{% elif it.about or it.media %}<li class="upd-has-about"><details class="upd-about"><summary>{{ it.text }}</summary><div class="upd-full">{{ it.about|upd_rich }}{% for m in it.media %}<figure class="upd-fig">{% if m.video %}<video src="{{ url_for('static', filename='updates/' ~ m.src) }}"{% if m.poster %} poster="{{ url_for('static', filename='updates/' ~ m.poster) }}"{% endif %}{% if m.w %} width="{{ m.w }}" height="{{ m.h }}"{% endif %} muted loop playsinline controls preload="none"{% if m.alt %} aria-label="{{ m.alt }}"{% endif %}></video>{% else %}<img src="{{ url_for('static', filename='updates/' ~ m.src) }}" alt="{{ m.alt }}"{% if m.w %} width="{{ m.w }}" height="{{ m.h }}"{% endif %} loading="lazy" decoding="async">{% endif %}{% if m.caption %}<figcaption>{{ m.caption }}</figcaption>{% endif %}</figure>{% endfor %}</div></details></li>{% else %}<li>{{ it.text }}</li>{% endif %}{% endfor %}</ul>
+    {% if r.page %}{{ upd_cta(r) }}
+    <details class="upd-short"><summary><span>Коротко</span> <span class="upd-count">{{ r['items']|length }} {{ r['items']|length|plural('пункт', 'пункта', 'пунктов') }}</span></summary>{{ upd_items(r['items']) }}</details>
+    {% else %}{{ upd_items(r['items']) }}{% endif %}
   </section>
   {% endfor %}
 </div>

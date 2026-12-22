@@ -73,7 +73,11 @@ j = tr(x=str(x1), y="0.5", mode="vehicle", speed="").get_json()
 ok(j["ok"] and j["minutes"] == 0 and "Впишите скорость транспорта" in j["text"], "транспорт без скорости — сайт просит её вписать")
 
 # ---------- «Отряд сюда» с переводом времени ----------
+wand = x("INSERT INTO items (owner_kind, owner_id, name, kind, qty, data, created_at) VALUES ('pc', (SELECT MIN(id) FROM characters WHERE campaign_id = ?), 'Жезл молний', 'magic', 1, ?, '')",
+         (cid, json.dumps({"charges": 1, "charges_max": 7, "recharge": "1к6+1", "recharge_when": "dawn"})))
 r = step(x=str(x1), y="0.5", label="Старая шахта", travel="1", pace="normal", hours="8")
+ok(len(q("SELECT 1 FROM item_prompts WHERE item_id = ? AND kind = 'recharge'", (wand,))) == 1, "рассвет в пути — окно зарядов «на рассвете»")
+x("DELETE FROM item_prompts")
 wt = q("SELECT world_time FROM campaigns WHERE id = ?", (cid,))[0]["world_time"]
 last = q("SELECT * FROM map_path WHERE map_id = ? ORDER BY id DESC LIMIT 1", (mid,))[0]
 ok(r["ok"] and wt == START + 2 * 1440 + 480 and last["world_time"] == wt and last["label"] == "Старая шахта", "«В путь»: время мира ушло на двое суток и 8 часов, шаг пути отмечен временем прибытия")
@@ -86,6 +90,7 @@ r = step(x="0.8", y="0.5", label="Бухта", travel="1", mode="vehicle", speed
 wt2 = q("SELECT world_time FROM campaigns WHERE id = ?", (cid,))[0]["world_time"]
 log = q("SELECT text FROM log_entries WHERE campaign_id = ? ORDER BY id DESC LIMIT 1", (cid,))
 ok(r["ok"] and wt2 == wt + 120 and "на транспорте (35 миль в час)" in log[0]["text"], "«Отряд сюда» на транспорте: 70 миль за 2 часа, в логе — способ и скорость")
+ok(not q("SELECT 1 FROM item_prompts WHERE item_id = ?", (wand,)), "два часа днём — рассвета не было, окна нет")
 r = step(x="0.7", y="0.5", label="Мыс", travel="1", mode="vehicle", speed="")
 ok(r["ok"] and q("SELECT world_time FROM campaigns WHERE id = ?", (cid,))[0]["world_time"] == wt2, "транспорт без скорости часы мира не двигает")
 

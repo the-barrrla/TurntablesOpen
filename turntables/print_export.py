@@ -92,7 +92,7 @@ def hero_sheet(ch, inv, ac):
     cls = k.get("cls") or {}
     bg = D.BACKGROUNDS_BY_ID.get(d.get("background") or "") or {}
     al = D.ALIGNMENTS_BY_ID.get(d.get("alignment") or "") or {}
-    spell = k.get("spell") or {}
+    spell = k.get("spell") or k.get("race_spell") or {}
     return {
         "name": ch["name"], "level": _int(k.get("level"), 1), "class_id": cls.get("id", ""), "class_name": k.get("class_name") or "",
         "subclass": (k.get("subclass") or {}).get("name", "") if isinstance(k.get("subclass"), dict) else "",
@@ -189,6 +189,10 @@ def lss_extras(ch, passport):
         for t in src.get("traits") or []:
             if isinstance(t, (list, tuple)) and len(t) >= 2 and t[0] not in RACE_SKIP and t[0] not in {x[0] for x in race_traits}:
                 race_traits.append((t[0], t[1]))
+    for head, key in (("Убрано у этого героя", "removed"), ("Дал Мастер", "given")):       # turntables/hero_gifts.py
+        own = (k.get("gifts") or {}).get(key)
+        if own:
+            race_traits.append((head, ", ".join(x["text"] for x in own)))
     bg = D.BACKGROUNDS_BY_ID.get(ch["data"].get("background") or "") or {}
     feat = bg.get("feature")
     slots, pact = list((passport or {}).get("slots") or []), (passport or {}).get("pact")
@@ -347,7 +351,7 @@ def install(a):
             spells = [sp for sp in spells if sp.get("castable")]
         pages = [spells[i:i + CARDS_PER_PAGE] for i in range(0, len(spells), CARDS_PER_PAGE)]
         return render_template("print_spell_cards.html", ch=ch, pages=pages, n=len(spells), only=only,
-                               spell_level_text=spell_level_text, spell=ch["calc"].get("spell") or {})
+                               spell_level_text=spell_level_text, spell=ch["calc"].get("spell") or ch["calc"].get("race_spell") or {})
 
     @app.route("/ref/<sec>/<path:rid>/print")
     @a.login_required
@@ -357,7 +361,8 @@ def install(a):
             abort(404)
         camp = a.preferred_campaign()
         rules = a.campaign_rules(camp["id"]) if camp else None
-        ctx = {"gm": False, "camp": camp, "rules": rules, "banned": set(), "spell_nums": {}, "spell_checked": set()}
+        ctx = {"gm": False, "camp": camp, "rules": rules, "banned": set(), "spell_nums": {}, "spell_checked": set(),
+               "tv": True}                      # на бумаге ссылки на справочник не нужны (turntables/ref_links.py)
         rec = a.ref_record(sec, rid, ctx)
         if rec is None:
             abort(404)
@@ -382,7 +387,7 @@ def install(a):
             seen.add(ref)
             m = a.bestiary.get(ref, db)
             if m:
-                blocks.append(a.bestiary.statblock(m))
+                blocks.append(a.bestiary.statblock(m, links=False))     # на бумаге — без ссылок
         return render_template("print_statblocks.html", blocks=blocks, from_fight=from_fight)
 
     @app.route("/character/<int:cid>/export/<fmt>")

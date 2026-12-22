@@ -1,0 +1,14 @@
+{# «Сдвинуть срок». #}
+<form class="aff-form" data-aff-form action="{{ url_for('aff_due', aid=x.id) }}">
+  {% if clock %}
+  <div class="aff-row2">
+    <label class="aff-f"><span>Через сколько</span><input name="n" type="number" min="0" max="9999" inputmode="numeric" value="{{ n }}" required></label>
+    <label class="aff-f"><span>Чего</span><select name="unit">{% for name, _ in units %}<option value="{{ loop.index0 }}"{{ ' selected' if loop.index0 == unit }}>{{ ['минут', 'часов', 'дней'][loop.index0] }}</option>{% endfor %}</select></label>
+  </div>
+  <p class="aff-note-s">Считаем от нынешнего времени в мире.</p>
+  <div class="aff-foot"><button class="btn">Сдвинуть</button><button type="button" class="btn btn-ghost" data-aff-go="now">Отмена</button></div>
+  {% else %}
+  <p class="aff-note-s">Часы мира не заданы, срок считать не от чего. Задайте дату в календаре или показывайте всё кнопкой.</p>
+  <div class="aff-foot"><button type="button" class="btn btn-ghost" data-aff-go="now">Назад</button></div>
+  {% endif %}
+</form>

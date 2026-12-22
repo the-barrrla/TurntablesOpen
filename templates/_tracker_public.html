@@ -7,9 +7,10 @@
       <span class="hpbar big"><span style="width: {{ tv.pct }}%" class="{{ 'low' if tv.pct <= 30 else ('mid' if tv.pct <= 60) }}"></span></span></div>{% endif %}
     {% if tv.down %}<p class="small"><b>{{ icon('u-skull') }} Без сознания</b></p>{% endif %}
   </div>
-  {% if tv.conditions or tv.exhaustion %}
+  {% set sick = aff_chips(tv.marks) %}
+  {% if tv.conditions or tv.exhaustion or sick|trim %}
   <div class="trk-label">Состояния</div>
-  <div class="cb-status">{{ cond_chips(tv.conditions) }}{% if tv.exhaustion %}<span class="cond-chip">{{ icon('u-exhaustion') }} Истощение {{ tv.exhaustion }}</span>{% endif %}</div>
+  <div class="cb-status">{{ cond_chips(tv.conditions) }}{{ sick }}{% if tv.exhaustion %}<span class="cond-chip">{{ icon('u-exhaustion') }} Истощение {{ tv.exhaustion }}</span>{% endif %}</div>
   {% endif %}
   {% if tv.conc %}<div class="trk-label">Концентрация</div><p><span class="conc-chip">{{ icon('u-concentration') }} {{ tv.conc.spell }}</span></p>{% endif %}
   <p class="muted small">{{ icon('u-lock') }} {{ 'Остальное о спутнике знает только Мастер.' if tv.is_npc else 'Ячейки, ресурсы и остальное видят только игрок этого героя и Мастер.' }}</p>

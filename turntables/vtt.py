@@ -1049,7 +1049,7 @@ def install(a):
         urls = {k: url_for("vtt_" + k, mid=mid) for k in ("state", "token", "ping", "undo", "redo", "history", "combat", "tv", "palette", "request", "ruler", "shape", "fog", "wall", "uvtt", "light", "secret", "aim", "aoe", "draw", "check", "group", "encounter", "weather", "travel", "chase")}
         urls.update(edit=url_for("map_edit", mid=mid), fields=url_for("vtt_fields", cid=cid), library=url_for("campaign_map", cid=cid, tab="fields"),
                     party=url_for("party", cid=cid), combat_form=url_for("combat", cid=cid), page=url_for("campaign_map", cid=cid, f=mid),
-                    remote=url_for("tv_remote"))
+                    remote=url_for("tv_remote"), ground=url_for("ground_item", cid=cid))
         data = state(m, c, role)
         g.tv_view = False
         admin = a.is_admin()
@@ -1120,7 +1120,7 @@ def install(a):
             data["num_wait"] = 1
         x, y = snap(m, *clamp_xy(m, x, y), size)
         return new_token(m, actor=actor if actor is not None else ("mon:" + ref if mon else ""), monster=ref if mon else "",
-                         name=name or (mon["name"] if mon else "Существо"), label=label, side="enemy", x=x, y=y, size=size,
+                         name=name or (bestiary.table_name(mon) if mon else "Существо"), label=label, side="enemy", x=x, y=y, size=size,
                          hidden=1 if hidden else 0, hp=hp if hp is not None else (mon.get("hp") if mon else None),
                          hp_max=hp_max if hp_max is not None else (mon.get("hp") if mon else None), data=data)
 
@@ -1163,7 +1163,7 @@ def install(a):
                 names.append(i["name"])
             elif kind == "mon":
                 mon = bestiary.get(ref, db)
-                top, bare = next_label(m["id"], mon["name"], skip=ids)
+                top, bare = next_label(m["id"], bestiary.table_name(mon), skip=ids)
                 n_new = sum(1 for k, r in plan if k == "mon" and r == ref)
                 st = relabel.setdefault(ref, {"next": top, "many": n_new > 1 or top > 0 or bool(bare)})
                 label = ""
@@ -1176,7 +1176,7 @@ def install(a):
                     st["next"] += 1
                     label = str(st["next"])
                 tid = monster_token(m, ref, tx, ty, hidden, wait and st["many"], label=label)
-                names.append(mon["name"])
+                names.append(bestiary.table_name(mon))
             else:                     # участник боя без фишки
                 r = ref
                 before.update(take_actor(m, f"en:{r['id']}"))       # фишка участника с другого поля переезжает сюда

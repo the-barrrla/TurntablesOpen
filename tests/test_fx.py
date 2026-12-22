@@ -16,7 +16,9 @@ gm.post(f"/campaign/{cid}/session/live", data={"csrf_token": gm.t, "action": "st
 ev = fx(pl)
 ok(ev and ev[-1][0] == "session-start" and ev[-1][1]["number"] == 3, "начало сессии — сцена у игрока")
 ok(fx(gm)[-1][0] == "session-start", "и у Мастера (его экран может стоять на телевизоре)")
-gm.post(f"/campaign/{cid}/rest", data={"csrf_token": gm.t, "kind": "long", "pc": [str(torin)]})
+gm.post(f"/campaign/{cid}/rest", data={"csrf_token": gm.t, "kind": "long", "night": "fight", "hours": "0", "pc": [str(torin)]})
+ok(fx(pl2)[-1][0] == "session-start", "стычка посреди долгого отдыха — без сцены: он ещё не кончился")
+gm.post(f"/rest/{q('SELECT MAX(id) i FROM rests')[0]['i']}/close", data={"csrf_token": gm.t})
 ok(fx(pl2)[-1][0] == "long-rest", "долгий отдых — у всех участников")
 gm.post(f"/campaign/{cid}/loot", data={"csrf_token": gm.t, "action": "add", "name": "Зелье лечения", "qty": "2"})
 e = fx(pl)[-1]
@@ -164,4 +166,7 @@ x("UPDATE characters SET status = 'alive' WHERE id = ?", (torin,))
 for page, html in (("сайт", base), ("ТВ", open(A.os.path.join(A.BASE_DIR, "templates", "tv.html"), encoding="utf-8").read())):
     ok(0 < html.find("fx-damage.js") < html.find("fx-cards.js") and "fx-cards.css" in html, page + " подключает новые эффекты карточки после роликов урона")
     ok(0 < html.find("fx-moments.js") < html.find("fx-scenes.js") < html.find("fx-picks.js") and "fx-scenes.css" in html, page + " подключает новые сцены")
+# «уменьшить движение»: на строке, где уже играет финал добивания, карточка («Без сознания») не рисуется — только её звук
+fxjs = open(A.os.path.join(A.BASE_DIR, "static", "fx.js"), encoding="utf-8").read().split("FX.card = function", 1)[1].split("function current", 1)[0]
+ok(0 < fxjs.find("if (reduced() && FX.finish && el.dataset && el.dataset.fxFinal)") < fxjs.find("host.appendChild(layer)"), "без движения карточка не ложится на павшую строку")
 print("ALL OK")

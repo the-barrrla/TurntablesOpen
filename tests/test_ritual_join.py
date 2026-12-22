@@ -36,7 +36,7 @@ def tick():
     return gm.get("/ritual/state").json
 
 
-assert manage("prepare", cid=cid, names="Зоя\nНина", player=[str(ANNA), str(BORIS)]).status_code == 302
+assert manage("prepare", cid=cid, names="Ева\nНина", player=[str(ANNA), str(BORIS)]).status_code == 302
 rid = q("SELECT id FROM ritual_run WHERE phase='draft'")[0]["id"]
 tickets = dict(re.findall(r'<code>(r-[a-z0-9]+)</code>.*?<code>([a-z0-9-]+)</code>', gm.get("/admin/ritual").text, re.S))
 manage("start", rid=rid)

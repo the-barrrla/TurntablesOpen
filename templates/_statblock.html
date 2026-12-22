@@ -1,4 +1,5 @@
-{# Статблок существа. sb = bestiary.statblock(...) #}
+{# Статблок существа. sb = bestiary.statblock(...). Заклинания и существа в текстах — ссылки (фильтр reflinks,
+   turntables/ref_links.py): существа — только Мастеру, на само существо ссылки нет. #}
 {% macro note_body(body) %}{% for kind, v in body %}{% if kind == 'ul' %}<ul class="sb-items">{% for li in v %}<li>{{ li }}</li>{% endfor %}</ul>{% else %}<p>{{ v }}</p>{% endif %}{% endfor %}{% endmacro %}
 {% macro feat_list(title, items, intro=none) %}
 {% if items %}
@@ -7,11 +8,11 @@
 {% for f in items %}
 <div class="sb-feat">
   {% if f.n %}<b class="sb-fn">{{ f.n }}{% if f.u %} <span class="sb-use">({{ f.u }})</span>{% endif %}.</b>{% endif %}
-  {% if f.l %}<span class="sb-line">{{ f.l }}</span>{% endif %}
-  {% if f.sp %}<ul class="sb-spells">{% for line in f.sp %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}
+  {% if f.l %}<span class="sb-line">{{ f.l|reflinks(sb.ref or 'none:') }}</span>{% endif %}
+  {% if f.sp %}<ul class="sb-spells">{% for line in f.sp %}<li>{{ line|reflinks(sb.ref or 'none:') }}</li>{% endfor %}</ul>{% endif %}
   {% if f.d and f.d != f.l %}
-    {% if f.l or f.sp %}<details class="sb-en"><summary>полный текст</summary><p>{{ f.d }}</p></details>
-    {% else %}<span class="sb-d">{{ f.d }}</span>{% endif %}
+    {% if f.l or f.sp %}<details class="sb-en"><summary>полный текст</summary><p>{{ f.d|reflinks(sb.ref or 'none:') }}</p></details>
+    {% else %}<span class="sb-d">{{ f.d|reflinks(sb.ref or 'none:') }}</span>{% endif %}
   {% endif %}
 </div>
 {% endfor %}

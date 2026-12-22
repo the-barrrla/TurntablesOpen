@@ -245,8 +245,6 @@
 .fxg-beam { position: absolute; left: 50%; bottom: 8em; width: 16.5em; height: 23.5em; margin-left: -8.25em; transform-origin: 50% 100%; background: linear-gradient(0deg, var(--tg), transparent 92%);
   clip-path: polygon(28% 100%, 72% 100%, 100% 0, 0 0); mix-blend-mode: screen; filter: blur(.3em); opacity: 0; animation: fxg-beam .7s ease-out var(--o) forwards; }
 .fxg-pop { position: absolute; left: 50%; top: 5em; width: 22em; height: 22em; margin: -11em 0 0 -11em; border-radius: 50%; background: radial-gradient(circle, var(--tg), transparent 65%); mix-blend-mode: screen; opacity: 0; animation: fxg-flash .6s ease-out var(--o) both; }
-.fxg-coin { left: 50%; top: 5.4em; width: .9em; height: .9em; margin: -.45em; border-radius: 50%; opacity: 0; background: radial-gradient(circle at 35% 30%, #fff3c4, #e8b93a 55%, #9a6a12); box-shadow: 0 0 .4em rgba(255, 200, 80, .6);
-  animation: fxg-coin 1.5s cubic-bezier(.2, .7, .4, 1) calc(var(--o) + var(--d)) both; }
 .fxg-mote { bottom: 1em; width: .22em; height: .22em; border-radius: 50%; background: var(--tc); box-shadow: 0 0 .5em var(--tc); opacity: 0; animation: fxg-mote 1.2s ease-out var(--d) both; }
 .fxg-ring { position: absolute; left: 50%; bottom: -1.1em; width: 21em; height: 2.3em; margin-left: -10.5em; border-radius: 50%; border: .16em solid var(--tc); opacity: 0; animation: fxg-ring 1.1s ease-out calc(1.45s + var(--d, 0s)) both; }
 .fxg-rays { position: absolute; left: 50%; top: 2em; width: 60em; height: 60em; margin: -30em 0 0 -30em; border-radius: 50%; opacity: 0; background: repeating-conic-gradient(rgba(255, 200, 90, .2) 0 7deg, transparent 7deg 18deg);
@@ -270,7 +268,6 @@
 @keyframes fxg-off { to { opacity: 0; } }
 @keyframes fxg-beam { 0% { opacity: 0; transform: scaleY(0); } 50% { opacity: 1; transform: scaleY(1.1); } 100% { opacity: .85; transform: scaleY(1); } }
 @keyframes fxg-flash { 0% { opacity: 0; transform: scale(.4); } 30% { opacity: 1; } 100% { opacity: 0; transform: scale(1.25); } }
-@keyframes fxg-coin { 0% { opacity: 0; transform: translate(0, 0) scale(.6); } 12% { opacity: 1; } 45% { opacity: 1; transform: translate(calc(var(--dx) * .6), var(--up)) scale(1); animation-timing-function: ease-in; } 100% { opacity: 0; transform: translate(var(--dx), 7em) scale(.9); } }
 @keyframes fxg-mote { 0% { opacity: 0; transform: none; } 25% { opacity: 1; } 100% { opacity: 0; transform: translateY(var(--up)); } }
 @keyframes fxg-ring { 0% { opacity: .9; transform: scale(.2); } 100% { opacity: 0; transform: scale(1.7); } }
 @keyframes fxg-rays { to { opacity: .8; } }
@@ -349,7 +346,7 @@
 .fxg-sum.solo { font-size: 1.15em; animation-delay: 0s; }
 @keyframes fxg-name { from { opacity: 0; transform: translateY(.5em) scale(.9); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
-  .fxg-coin, .fxg-mote, .fxg-ring, .fxg-rays, .fxg-flash, .fxg-shock, .fxg-pop, .fxg-beam, .fxg-shine { display: none; }
+  .fxg-mote, .fxg-ring, .fxg-rays, .fxg-flash, .fxg-shock, .fxg-pop, .fxg-beam, .fxg-shine { display: none; }
   .fxg-slot { transition: opacity .5s, filter .5s; }
   .fxg-stage.ready .fxg-chest { transform: none; }
   .fxg-front { transform: none; opacity: 0; transition: opacity .45s; }
@@ -358,7 +355,7 @@
   .fxg-slot.open .fxg-front { opacity: 1; }
   .fxg-slot.open .fxg-back { opacity: 0; }
 }
-.fx-reduced .fxg-coin, .fx-reduced .fxg-mote, .fx-reduced .fxg-ring, .fx-reduced .fxg-rays, .fx-reduced .fxg-flash, .fx-reduced .fxg-shock, .fx-reduced .fxg-pop, .fx-reduced .fxg-beam, .fx-reduced .fxg-shine { display: none; }
+.fx-reduced .fxg-mote, .fx-reduced .fxg-ring, .fx-reduced .fxg-rays, .fx-reduced .fxg-flash, .fx-reduced .fxg-shock, .fx-reduced .fxg-pop, .fx-reduced .fxg-beam, .fx-reduced .fxg-shine { display: none; }
 .fx-reduced .fxg-slot { transition: opacity .5s, filter .5s; }
 .fx-reduced .fxg-stage.ready .fxg-chest { transform: none; }
 /* без движения карта не переворачивается, а проявляется: рубашка гаснет, лицевая сторона проступает */
@@ -449,3 +446,30 @@
 .fxsh-arrow { color: var(--sh-b); }
 @media (prefers-reduced-motion: reduce) { .fxsh-bit, .fxsh-bloom, .fxsh-wave { display: none; } }
 .fx-reduced .fxsh-bit, .fx-reduced .fxsh-bloom, .fx-reduced .fxsh-wave { display: none; }
+/* монеты на карте и улёт карт в «Общую добычу» (static/fx-moments.js: countUp, stow) */
+.fxg-cb { position: absolute; left: 50%; top: 42%; z-index: 7; width: .9em; height: .9em; margin: -.45em; border-radius: 50%; pointer-events: none; opacity: 0;
+  background: radial-gradient(circle at 35% 30%, #fff3c4, #e8b93a 55%, #9a6a12); box-shadow: 0 0 .4em rgba(255, 200, 80, .6); animation: fxg-cb 1.1s cubic-bezier(.2, .7, .4, 1) var(--d) both; }
+@keyframes fxg-cb { 0% { opacity: 0; transform: translate(0, 0) scale(.5); } 14% { opacity: 1; } 48% { opacity: 1; transform: translate(calc(var(--dx) * .6), var(--up)) scale(1); animation-timing-function: ease-in; }
+  100% { opacity: 0; transform: translate(var(--dx), calc(var(--up) * -.3 + 4em)) scale(.8); } }
+.fxg-bag { position: absolute; left: 50%; bottom: max(1.2em, 3vh); z-index: 9; display: flex; flex-direction: column; align-items: center; gap: .15em; transform: translateX(-50%);
+  font-size: min(4.2vw, 2.5vh); color: #f0d9a8; text-align: center; pointer-events: none; opacity: 0; }
+.fxg-bag-ico { display: block; width: 3.4em; height: 3.4em; transform-origin: 50% 90%; filter: drop-shadow(0 0 .6em rgba(255, 200, 90, .45)); }
+.fxg-bag-ico svg { width: 100%; height: 100%; fill: none; stroke: #f0d9a8; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.fxg-bag-ico svg .f { fill: #e8b93a; stroke: none; }
+.fxg-bag-cap { font-family: var(--font-head); font-size: 1.05em; letter-spacing: .03em; text-shadow: 0 .06em .3em #000; }
+.fxg-bag-got, .fxg-bag-coins { min-height: 1.2em; font-family: var(--font-ui); font-size: .9em; color: #d9c8a6; text-shadow: 0 .06em .3em #000; font-variant-numeric: tabular-nums; }
+.fxg-bag-coins { color: #ffd77a; }
+.fxg-stage.stow .fxg-bag { animation: fxg-bag-in .35s ease-out both; }
+.fxg-bag.gulp .fxg-bag-ico { animation: fxg-gulp .32s ease-out; }
+.fxg-stage.stow .fxg-slot { animation: fxg-stow .7s cubic-bezier(.5, 0, .85, .45) calc(var(--k) * .09s) both; }
+.fxg-stage.stow .fxg-final, .fxg-stage.stow .fxg-foot, .fxg-stage.stow .fxg-chest { opacity: 0; transition: opacity .3s; }
+.fxg-stage.stow + .fxs-skip { opacity: 0; animation: none; }
+.fxg-cfly { position: absolute; left: 50%; top: 1.5em; width: .8em; height: .8em; margin: -.4em; border-radius: 50%; opacity: 0;
+  background: radial-gradient(circle at 35% 30%, #fff3c4, #e8b93a 55%, #9a6a12); box-shadow: 0 0 .4em rgba(255, 200, 80, .6); animation: fxg-cfly .6s cubic-bezier(.45, 0, .8, .5) var(--d) both; }
+@keyframes fxg-stow { 0% { transform: var(--t0); opacity: var(--o0, 1); } 25% { opacity: 1; transform: var(--t0) translateY(-.6em); }
+  100% { transform: translate(var(--tx), var(--ty)) scale(.08) rotate(var(--zr)); opacity: 0; } }
+@keyframes fxg-bag-in { from { opacity: 0; transform: translate(-50%, 1em); } to { opacity: 1; transform: translateX(-50%); } }
+@keyframes fxg-gulp { 0% { transform: none; } 40% { transform: scale(1.16, .88); } 100% { transform: none; } }
+@keyframes fxg-cfly { 0% { opacity: 1; transform: translate(var(--sx), var(--sy)) scale(1); } 50% { opacity: 1; transform: translate(calc(var(--sx) * .5), calc(var(--sy) * .5 - 3em)) scale(1); } 100% { opacity: 0; transform: translate(0, 0) scale(.5); } }
+@media (prefers-reduced-motion: reduce) { .fxg-cb, .fxg-cfly { display: none; } }
+.fx-reduced .fxg-cb, .fx-reduced .fxg-cfly { display: none; }

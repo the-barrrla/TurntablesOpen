@@ -14,7 +14,7 @@ m = re.search(r"var CAND = (\{\}|\{.*?\n  \});", js, re.S)
 ok(m is not None, "в скрипте есть список вариантов")
 cand = json.loads(m.group(1))
 line = [l for l in (LAB / "sounds.js").read_text(encoding="utf-8").splitlines() if l.startswith("const groups = ")][0]
-known = {k for _t, items in json.loads(line[len("const groups = "):].rstrip(";")) for k, _n in items}
+known = {k for _t, items, *_intro in json.loads(line[len("const groups = "):].rstrip(";")) for k, _n in items}
 ok(all(k in known and not k.startswith("fin-") for k in cand), "варианты — только у звуков вкладки, финалы — отдельно")
 files = [f for v in cand.values() for f, _db in v]
 ok(all(re.fullmatch(r"[a-z0-9-]+/(moss|sa3|jingle|motif|mix|sync|redo|fresh|synth|eleven)-\d+", f) and f.split("/")[0] in cand for f in files), "имена файлов вида hit/moss-1")
@@ -34,7 +34,7 @@ wn = wn[wn.index("window.LAB_GROUPS = ["):]
 cut = wn.index("Уже на сайте")
 first = re.findall(r"\['([a-z0-9-]+)', '[^']*', '(?!Просили:)", wn[:cut])   # «Просили: … Сделано: …» — новые анимации, не выбор звука
 fin_js = (LAB / "fin-candidates.js").read_text(encoding="utf-8")
-ok(first and all(any(re.search(r"/(fresh|synth|eleven)-", f) for f, _db in cand.get(k, [])) or (k.startswith("fin-") and k + "/fresh-1" in fin_js) for k in first),
+ok(first and all(any(re.search(r"/(fresh|synth|eleven)-", f) for f, _db in cand.get(k, [])) or (k.startswith("fin-") and (k + "/fresh-1" in fin_js or k + "/eleven-1" in fin_js)) for k in first),
    "«Что нового»: у каждого звука для выбора есть новые варианты")
 site = re.findall(r"\['([a-z0-9-]+)', '", wn[cut:])
 picks = (ROOT / "static" / "fx-picks.js").read_text(encoding="utf-8")

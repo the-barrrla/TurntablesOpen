@@ -78,15 +78,21 @@ def install(a):
     a.ini_missing, a.ini_done, a.ini_wait, a.combat_start_data = no_ini, ini_done, ini_wait, combat_start
 
     # ---------------- событие для зрителя ----------------
-    def fx_rows(rows, admin, combats, tv=False):
+    def fx_rows(rows, admin, combats, tv=False, uid=None):
         """События → то, что получит зритель. combats: {кампания: combat_state} — порядок ходов у каждого свой
-        (без спрятанных); ключ gm — только Мастеру."""
+        (без спрятанных); ключ gm — только Мастеру. uid — игрок: в дележе (loot-distributed) получает mine — номера своих
+        героев, и сцена показывает ему его долю; Мастер и телевизор видят общую ведомость. Владельцы (o) не уходят никому."""
         out = []
         for r in rows:
             data, key = json.loads(r["data"] or "{}"), f"fx-{r['id']}"
             extra = data.pop("gm", None)
             if admin and extra:
                 data.update(extra)
+            if r["kind"] == "loot-distributed":
+                owners = [h.pop("o", None) for h in data.get("heroes") or []]
+                mine = [i for i, o in enumerate(owners) if uid and o == uid] if not admin and not tv else []
+                if mine:
+                    data["mine"] = mine
             if r["kind"] == "initiative":
                 cs = combats.get(r["campaign_id"])
                 if not cs or cs["row"]["id"] != data.get("cb"):
@@ -140,7 +146,7 @@ def install(a):
             die, con, left, durable = a.hit_dice_info(ch, st)
             hp, dice = a.tracker.current_hp(st, ctx), [d["heal"] for d in json.loads(r["dice"] or "[]") if d.get("locked")]
             hp0 = r["hp0"] if r["hp0"] is not None else max(0, (hp or 0) - sum(dice))
-            out.append({"id": chid, "owner": ch["owner_id"], "name": ch["name"], "av": photo(ch["portrait"]), "die": die, "con": con, "left": left,
+            out.append({"id": chid, "owner": ch["owner_id"], "entry": r, "name": ch["name"], "av": photo(ch["portrait"]), "die": die, "con": con, "left": left,
                         "min": 2 * con if durable else 0, "hp0": hp0, "hp1": hp, "max": ctx.hp_max, "dice": dice, "done": bool(r["done"])})
         return out
 
@@ -152,7 +158,7 @@ def install(a):
         for r in get_db().execute("SELECT * FROM rests WHERE status = 'open' AND kind = 'short' AND campaign_id IN (%s)" % ",".join("?" * len(cids)), list(cids)):
             heroes = rest_heroes(r["id"])
             out.append({"key": f"rest-{r['id']}", "id": r["id"], "gm": admin, "close": url_for("rest_close", rid=r["id"]) if admin else "",
-                        "heroes": [dict({k: h[k] for k in ("id", "name", "av", "done")}, **({k: h[k] for k in ("die", "con", "left", "min")} | {"url": url_for("rest_dice", rid=r["id"], chid=h["id"])}
+                        "heroes": [dict({k: h[k] for k in ("id", "name", "av", "done")}, **({k: h[k] for k in ("die", "con", "left", "min")} | {"url": url_for("rest_dice", rid=r["id"], chid=h["id"]), "kits": a.medkit_need(r["campaign_id"], h["entry"])}
                                         if uid is not None and not admin and h["owner"] == uid else {})) for h in heroes]})
         return out
 

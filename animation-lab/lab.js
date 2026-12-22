@@ -84,7 +84,8 @@
       ['short-rest', 'Короткий отдых — игрок', 'scene', 'short-rest', function () { return camp('me'); }, 'Мастер объявил короткий отдых. Игрок тратит кости хитов прямо в сцене; она ждёт всех и заканчивается итогом привала.', 'у игроков'],
       ['short-rest-gm', 'Короткий отдых — Мастер', 'scene', 'short-rest', function () { return camp('gm'); }, 'Мастер видит, кто ещё отдыхает, и может завершить привал сам.', 'у Мастера'],
       ['rest-done', 'Привал окончен', 'scene', 'rest-done', {heroes: campDone([8, 5])}, 'Отдохнули все или Мастер завершил привал. Если сцена привала открыта, итог появляется прямо в ней.', ALL],
-      ['long-rest', 'Долгий отдых', 'scene', 'long-rest', {}, 'Мастер объявил долгий отдых.', ALL],
+      ['long-rest', 'Долгий отдых', 'scene', 'long-rest', {}, 'Мастер завершил долгий отдых.', ALL],
+      ['rest-broken', 'Отдых прерван', 'scene', 'rest-broken', {}, 'Долгий отдых сорван: лагерь ночью, костёр гаснет.', ALL],
       ['loot', 'Новая добыча', 'scene', 'loot', {sub: '«Зелье лечения» ×2'}, 'Мастер положил предмет или монеты в общую добычу; подпись — что именно.', ALL],
       ['loot-one', 'Новая добыча — один предмет', 'scene', 'loot', {item: {n: 'Клинок рассвета', k: 'weapon', r: 3, s: '1к8 рубящий · магический'}}, 'Мастер положил в добычу один предмет: карточка поднимается из сундука.', ALL],
       ['loot-purse', 'Новая добыча — только монеты: кошель', 'scene', 'loot', {item: {n: 'Кошель с монетами', k: 'coins', r: 0, s: '5 зм · 2 см'}}, 'Мастер положил в добычу только монеты: они приходят одной картой. До 100 зм в пересчёте — кошель.', ALL],
@@ -93,6 +94,10 @@
       ['loot-cards', 'Сундук с несколькими предметами — легендарный', 'scene', 'loot-cards', {items: [{n: 'Груда золота', k: 'coins', r: 2, s: '1 200 зм'}, {n: 'Походный фонарь', k: 'gear', r: 0, s: 'Светит на 9 м · масла на 6 часов'}, {n: 'Кинжал с костяной рукоятью', k: 'weapon', r: 0, s: '1к4 колющий'}, {n: 'Зелье большого лечения', q: 2, k: 'consumable', r: 1, s: '4к4+4 лечения'}, {n: 'Звёздный самоцвет', k: 'treasure', r: 3, s: '3 заряда «Света» и «Солнечного луча»'}, {n: 'Клинок Рассветной Клятвы', k: 'weapon', r: 4, s: '+3 к атаке и урону · на рассвете горит'}]}, 'Мастер положил в общую добычу два предмета и больше. Сундук ведёт себя по самой редкой вещи: с легендарной взлетает, загораются руны, по полу бегут кольца. Карты вылетают рубашкой вверх; нажмите на карту — она раскроется (лучшая — последней и в центре) — или «Раскрыть все». На сайте карты открывает Мастер или игрок, которого он выбрал; у остальных и на телевизоре они переворачиваются следом.', ALL],
       ['loot-cards-rare', 'Сундук с несколькими предметами — редкий', 'scene', 'loot-cards', {items: [{n: 'Куча монет', k: 'coins', r: 1, s: '140 зм'}, {n: 'Карта старых штолен', k: 'other', r: 0, s: 'Отмечены три входа и обвал'}, {n: 'Потайной фонарь', k: 'gear', r: 0, s: 'Закрывается шторкой'}, {n: 'Зелье лечения', k: 'consumable', r: 0, s: '2к4+2 лечения'}, {n: 'Кольцо тёплых рук', k: 'magic', r: 1, s: 'Сопротивление холоду'}, {n: 'Плащ эльфийской тени', k: 'armor', r: 2, s: 'Помеха тем, кто пытается вас заметить'}]}, 'Лучшая вещь — редкая: сундук дрожит, из щели бьёт свет, отлетает замок. Перед редкой картой она дрожит и светится по краю.', ALL],
       ['loot-cards-common', 'Сундук с несколькими предметами — обычные, сами', 'scene', 'loot-cards', {by: 'auto', items: [{n: 'Кошель с монетами', k: 'coins', r: 0, s: '18 зм'}, {n: 'Кинжал', k: 'weapon', r: 0, s: '1к4 колющий'}, {n: 'Письмо без подписи', k: 'other', r: 0, s: 'Сургуч сломан, адрес — Ольховец'}, {n: 'Фонарь с треснувшим стеклом', k: 'gear', r: 0, s: 'Светит на 6 м'}]}, 'Только обычные вещи: сундук просто открывается. Здесь Мастер выбрал «карты раскрываются сами» — нажимать не нужно.', ALL],
+      ['loot-deal', 'Делёж добычи — все согласны', 'scene', 'loot-distributed', {heroes: [{n: 'Борин', coins: '60 зм', items: [{n: 'Боевой топор +1', q: 1, r: 1}]}, {n: 'Элара', coins: '60 зм', items: [{n: 'Плащ смещения', q: 1, r: 2}, {n: 'Свиток «Щита»', q: 1, r: 0}]}, {n: 'Торин', coins: '60 зм', items: [{n: 'Зелье лечения', q: 2, r: 0}]}, {n: 'Мирра', coins: '60 зм', items: [{n: 'Посох Рассвета', q: 1, r: 4}]}], total_coins: '240 зм'}, 'Каждый участник поставил согласие в ведомости дележа на «Отряде». Ведомость разворачивается, герои ставят печати своего цвета, вещи и монеты слетают к медальонам, сверху — штамп «Отряд согласен». Нажатие во время сцены — сразу итог; закрывается нажатием, на телевизоре — сама.', ALL],
+      ['loot-deal-gm', 'Делёж добычи — завершил Мастер', 'scene', 'loot-distributed', {forced: true, heroes: [{n: 'Борин', coins: '15 зм', items: []}, {n: 'Элара', coins: '', items: [{n: 'Кольцо тепла', q: 1, r: 1}]}, {n: 'Торин', coins: '15 зм', items: [{n: 'Верёвка', q: 2, r: 0}, {n: 'Факел', q: 5, r: 0}, {n: 'Кинжал', q: 1, r: 0}, {n: 'Мел', q: 1, r: 0}]}], total_coins: '30 зм'}, 'Мастер завершил делёж, не дожидаясь согласий: вместо печатей героев — одна печать Мастера, штамп «Решение Мастера». У кого вещей больше трёх — «+N».', ALL],
+      ['loot-deal-many', 'Делёж добычи — шесть героев, с разменом', 'scene', 'loot-distributed', {exchanged: true, heroes: [{n: 'Борин', coins: '40 зм', items: [{n: 'Щит +1', q: 1, r: 2}]}, {n: 'Элара', coins: '40 зм', items: []}, {n: 'Торин', coins: '40 зм', items: [{n: 'Кольчуга', q: 1, r: 0}]}, {n: 'Мирра', coins: '40 зм', items: [{n: 'Жезл паутины', q: 1, r: 3}]}, {n: 'Кассиан Длинное Имя', coins: '40 зм', items: [{n: 'Сапоги эльфов', q: 1, r: 1}]}, {n: 'Ива', coins: '40 зм', items: [{n: 'Зелье лечения', q: 3, r: 0}]}], total_coins: '240 зм'}, 'Большой отряд: медальоны мельче, ведомость длиннее. Монеты делили с разменом.', ALL],
+      ['loot-deal-mine', 'Делёж добычи — экран игрока', 'scene', 'loot-distributed', {mine: [1], heroes: [{n: 'Борин', coins: '60 зм', items: [{n: 'Боевой топор +1', q: 1, r: 1}]}, {n: 'Элара', coins: '60 зм', items: [{n: 'Плащ смещения', q: 1, r: 2}, {n: 'Свиток «Щита»', q: 1, r: 0}]}, {n: 'Торин', coins: '60 зм', items: [{n: 'Зелье лечения', q: 2, r: 0}]}, {n: 'Мирра', coins: '60 зм', items: [{n: 'Посох Рассвета', q: 1, r: 4}]}], total_coins: '240 зм'}, 'Так делёж видит игрок у себя на телефоне: крупно его квитанция «Ваша доля», его печать и его медальон, вещи летят к нему; после итога внизу — что досталось остальным. Мастер и телевизор видят общую ведомость.', 'игрок у себя: только его доля'],
       ['journal-done', 'Задание выполнено', 'scene', 'journal-done', {title: 'Найти пропавшего барона', kind: 'Задание'}, 'Статус записи журнала сменили на «Выполнено»: печать-штамп с хлопком.', ALL],
       ['level', 'Новый уровень', 'scene', 'level', {name: 'Эйр', from: 4, to: 5}, 'Мастер повысил уровень. Затем открывается окно повышения.', 'у владельца героя; на телевизоре — та же сцена без имени героя; остальные видят компактный «Уровень» на карточке, когда игрок закончит повышение'],
       ['death', 'Гибель героя', 'scene', 'death', {name: 'Эйр', sub: '15 Марта 1024'}, 'Третий провал спасброска от смерти или статус «Погиб». День — по календарю мира; без календаря под именем просто «погиб».', 'у владельца, на телевизоре (какая бы страница там ни была открыта) и у всех, кто сейчас видит карточку героя'],
@@ -314,10 +319,38 @@
     var hit = {n: 1, k: kv[0] === 'type' ? 'm' : kv[0], s: kv[0] === 'type' ? '' : kv[1], t: ty ? [ty] : [], c: $('#dmg-crit').checked, m: ''};
     FX.card(targetTile(), 'damage', {amount: 7, shield: $('#dmg-shield').checked, hit: hit});
   }
+  // финал играет на строке сайта или на телевизоре (tv-stage.html в рамке): там свои стили, строки и размер эффектов
+  var view = 'site', tvReady = null;
   function playFin(k) {
-    var row = $('#fin-row'); row.classList.remove('fallen', 'fallen-in');
-    var key = (FX.FINAL_FAMILIES[k] || [k])[0];
-    FX.finish(row, {k: '', s: '', t: ['fire']}, {recipe: key, onDone: function () { row.classList.add('fallen', 'fallen-in'); }});
+    var key = (FX.FINAL_FAMILIES[k] || [k])[0], go = function (F, row) {
+      row.classList.remove('fallen', 'fallen-in');
+      F.finish(row, {k: '', s: '', t: ['fire']}, {recipe: key, onDone: function () { row.classList.add('fallen', 'fallen-in'); }});
+    };
+    if (view === 'tv') tvStage().then(function (w) { if (view === 'tv') { syncTv(w); go(w.FX, w.document.getElementById('fin-row')); } }); else go(FX, $('#fin-row'));
+  }
+  function tvStage() {
+    return tvReady || (tvReady = new Promise(function (ok) {
+      var f = $('#fin-tv iframe');
+      f.addEventListener('load', function () { syncTv(f.contentWindow); ok(f.contentWindow); }, {once: true});
+      f.src = 'tv-stage.html';
+    }));
+  }
+  function syncTv(w) {                  // тема, стиль, скорость, «без движения», версия и звук — как в лаборатории
+    var a = document.documentElement, b = w.document.documentElement, F = w.FX;
+    ['data-style', 'data-theme', 'data-theme-base', 'data-font', 'style'].forEach(function (n) { if (a.hasAttribute(n)) b.setAttribute(n, a.getAttribute(n)); else b.removeAttribute(n); });
+    b.classList.toggle('fx-reduced', a.classList.contains('fx-reduced'));
+    ['lab-font-css', 'lab-style-css'].forEach(function (id) {
+      var from = document.getElementById(id), to = w.document.getElementById(id); if (!from || (to && to.href === from.href)) return;
+      if (to) to.href = from.href; else w.document.head.appendChild(w.document.importNode(from, true));
+    });
+    F.speed = FX.speed; F.finishPick = FX.finishPick; F.bigScreen = true;
+    F.onSound = function (k, tier) { if (FX.onSound) FX.onSound(k, tier); };
+  }
+  function setView(v) {
+    view = v === 'tv' ? 'tv' : 'site'; save('finview', view);
+    $('#fin-tv').hidden = view !== 'tv'; $('.t-fin .table-wrap').hidden = view === 'tv';
+    $$('#view-seg button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.view === view ? 'true' : 'false'); });
+    if (view === 'tv') tvStage();
   }
 
   /* ---------- выбранная: название, когда и кто видит, версия ---------- */
@@ -334,7 +367,7 @@
     var v = scene ? FX.sceneVersion(current.row[3]) : (finNew() ? 'new' : 'old');
     seg.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.ver === v ? 'true' : 'false'); });
   }
-  function setStage(s) { $('#stage').dataset.stage = s; }
+  function setStage(s) { $('#stage').dataset.stage = s; $('#view-seg').hidden = s !== 'fin'; if (s === 'fin') setView(pref('finview', 'site')); }
   function select(id, play) {
     var it = ITEMS[id]; if (!it) return;
     current = it; LAST[it.tab] = id;
@@ -502,7 +535,18 @@
       else return;
       drawVer(); drawAbout(); current.play();
     });
-    $('#fin-reset').addEventListener('click', function () { $('#fin-row').classList.remove('fallen', 'fallen-in'); });
+    $('#fin-reset').addEventListener('click', function () {
+      var w = view === 'tv' && $('#fin-tv iframe').contentWindow, row = w ? w.document.getElementById('fin-row') : $('#fin-row');
+      if (row) row.classList.remove('fallen', 'fallen-in');
+    });
+    $('#view-seg').addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-view]'); if (!b || b.dataset.view === view) return;
+      setView(b.dataset.view); if (current) current.play();
+    });
+    var box = $('#fin-tv'), size = function () { if (box.clientWidth) box.style.setProperty('--k', box.clientWidth / 1920); };
+    if (window.ResizeObserver) new ResizeObserver(size).observe(box); size();
+    // сменили тему в шапке — экран телевизора меняет её сразу
+    new MutationObserver(function () { if (tvReady) tvReady.then(syncTv); }).observe(document.documentElement, {attributes: true, attributeFilter: ['data-style', 'data-theme', 'data-font']});
     ['dmg-shield', 'dmg-crit'].forEach(function (id) { $('#' + id).addEventListener('change', function () { if (current && current.tab === 'dmg') current.play(); }); });
 
     // вкладки: щелчок или стрелки влево-вправо по ним

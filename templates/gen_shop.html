@@ -8,7 +8,7 @@
 <p class="small"><a href="{{ url_for('generators', cid=c.id) }}">← Генераторы</a>&emsp;<a href="{{ url_for('party', cid=c.id) }}#handouts">Материалы</a></p>
 <h1>{{ icon('u-coins') }} Лавка</h1>
 <p class="muted gn-lead">Обычные товары и цены — из справочника снаряжения сайта. Магические товары — по вашим броскам к100: сайт не бросает.
-  Пока вы не сохранили лавку в материалы и не нажали там «Показать», игроки ничего не видят.</p>
+  Игроки ничего не видят, пока вы не откроете им окно лавки или не покажете материал.</p>
 
 {% for e in errors %}<p class="flash flash-error" role="alert">{{ e }}</p>{% endfor %}
 
@@ -31,7 +31,7 @@
       <small class="muted">Итог проверки героя, если торгуются. Пусто — обычные цены.</small></label>
     <label class="gn-f gn-f-wide"><span>Название</span>
       <input type="text" name="title" value="{{ title }}" maxlength="120" placeholder="например: Лавка старой Гретты" class="gn-wide gn-text">
-      <small class="muted">Необязательно: так будет называться материал.</small></label>
+      <small class="muted">Необязательно.</small></label>
   </div>
   <p class="gn-go"><button class="btn btn-primary">Показать лавку</button>
     {% if res or errors %}<a class="btn btn-ghost" href="{{ url_for('gen_shop', cid=c.id) }}">Начать заново</a>{% endif %}</p>
@@ -57,6 +57,7 @@
       {% for r in res.magic %}
       <li class="gn-row gn-row-shop">
         <input type="hidden" name="mrow" value="{{ loop.index0 }}">
+        <input type="hidden" name="m{{ loop.index0 }}_src" value="{{ r.name }}"><input type="hidden" name="m{{ loop.index0 }}_rar" value="{{ r.rarity }}">
         <label class="gn-row-name"><span class="sr-only">Название</span>
           {% if r.spells %}
           <select name="m{{ loop.index0 }}_name">
@@ -88,8 +89,9 @@
     {% else %}
     <p class="muted">Обычных товаров при таких условиях нет.</p>
     {% endif %}
-    <p class="gn-go"><button class="btn btn-primary">{{ icon('u-scroll') }} Сохранить в материалы</button>
-      <span class="muted small">Лавка ляжет в «Отряд → Материалы». Игроки увидят её, когда вы нажмёте там «Показать».</span></p>
+    <p class="gn-go">{% if shop_party is defined %}<button class="btn btn-primary" formaction="{{ url_for('shop_from_gen', cid=c.id) }}">{{ icon('u-coins') }} В окно лавки</button>{% endif %}
+      <button class="btn btn-ghost">{{ icon('u-scroll') }} Сохранить в материалы</button></p>
+    <p class="muted small">В окне лавки игроки покупают сами, когда вы её откроете. В материалах останется список текстом.</p>
   </form>
 </section>
 {% endif %}

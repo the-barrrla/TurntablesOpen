@@ -1,11 +1,14 @@
 {% extends "base.html" %}
 {% block title %}{{ rec_title ~ ' — ' if rec_title }}{{ meta.title }} · Справочник{% endblock %}
-{% block head_extra %}<link rel="stylesheet" href="{{ asset('reference.css') }}">{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('reference.css') }}"><link rel="stylesheet" href="{{ asset('homebrew.css') }}">{% endblock %}
 {% block mainclass %}container ref-page{% endblock %}
 {% block content %}
 {# Справочник-каталог (turntables/reference.py): слева список с поиском и фильтрами, справа запись; static/reference.js #}
 <div class="ref-head">
-  <h1><a class="ref-home" href="{{ url_for('ref_home') }}">Справочник</a> <span class="ref-sep" aria-hidden="true">/</span> {{ meta.title }}</h1>
+  <div class="ref-h1row">
+    <h1><a class="ref-home" href="{{ url_for('ref_home') }}">Справочник</a> <span class="ref-sep" aria-hidden="true">/</span> {{ meta.title }}</h1>
+    {% if is_admin and hb_kind(sec) %}<a class="btn btn-small hb-new" href="{{ url_for('hb_new', sec=sec) }}">{{ icon('u-plus') }} Своё</a>{% endif %}
+  </div>
   <nav class="ref-secnav" aria-label="Разделы справочника">
     {% for s in sections %}<a class="chip{{ ' active' if s.id == sec }}" href="{{ url_for('ref_section', sec=s.id) }}"{% if s.id == sec %} aria-current="page"{% endif %}>{{ s.title }}</a>{% endfor %}
     {% if is_admin %}<a class="chip" href="{{ url_for('bestiary_list') }}">Бестиарий</a>{% endif %}
@@ -49,7 +52,8 @@
       {%- endif %}
       <li class="ref-li" data-n="{{ it.n }}" data-f="{{ it.f }}"{% if it.off %} data-off{% endif %}>
         <a href="{{ url_for('ref_section', sec=sec, rid=it.id) }}" data-id="{{ it.id }}"{% if it.id == rid %} aria-current="true"{% endif %}>
-          <span class="ref-li-main"><span class="ref-li-name"><b>{{ it.name }}</b>{% if it.en %} <span class="ref-en">{{ it.en }}</span>{% endif %}</span>
+          <span class="ref-li-main"><span class="ref-li-name"><b>{{ it.name }}</b>{% if it.en %} <span class="ref-en">{{ it.en }}</span>{% endif %}
+            {%- if it.mark %} <span class="hb-mark hb-mark-{{ it.mark }}">{{ {'own': 'своё', 'offer': 'ждёт Мастера', 'edit': 'изменено', 'hidden': 'нет в мире'}[it.mark] }}</span>{% endif %}</span>
             {%- if it.sub %}<small>{{ it.sub }}</small>{% endif %}
             {%- if it.off %}<small class="ref-off-tag">выключено в кампании</small>{% endif %}</span>
           {%- if it.cols %}<span class="ref-li-cols">{% for c in it.cols %}<span>{{ c }}</span>{% endfor %}</span>{% endif %}

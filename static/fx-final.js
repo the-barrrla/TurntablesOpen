@@ -106,11 +106,19 @@
   }
   function visible(el) { return !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length) && !el.closest('[hidden], dialog:not([open])'); }
 
+  // идёт полноэкранная сцена (начало боя, новая глава, добыча…) — финал ждёт её конца, иначе строка разлетается поверх сцены
+  var waiting = false;
+  function seen(n) { try { return !!localStorage.getItem('seen:final-' + n); } catch (e) { return false; } }   // только посмотреть, не отмечая (FX.seenOnce отмечает)
+  function sceneOn() { return !!(FX.playing && FX.playing()); }
+  if (FX.onIdle) FX.onIdle(function () { if (waiting) { waiting = false; FX.finals(); } });
+
   FX.finals = function (root) {
     (root || doc).querySelectorAll('[data-fx-final]').forEach(function (el) {
       var hit = parse(el.dataset.fxFinal), n = hit.n;
       if (playing[n]) { el.classList.add('fx-gone'); return; }  // уже идёт; строку заменило обновление страницы — прячем новую, пока финал не закончится
-      if (!visible(el) || FX.seenOnce('final-' + n)) { el.classList.remove('dying'); el.classList.add('fallen'); return; }
+      if (sceneOn() && visible(el) && !seen(n)) { waiting = true; return; }        // строка остаётся как есть; финал сыграет после сцены
+      if (!visible(el) || FX.seenOnce('final-' + n) || (window.Calm && window.Calm.on())) {          // тихая сессия: строка просто гаснет
+        el.classList.remove('dying'); el.classList.add('fallen'); return; }
       playing[n] = true;
       if (hit.k === 'ko') {                    // «Оглушить, а не убить»: свой финал на строке, без движка — карточка со звёздочками
         if (FX.finish && FX.FINALS.ko) { FX.finish(el, hit, {recipe: 'ko', onDone: function () { settle(n); }}); return; }

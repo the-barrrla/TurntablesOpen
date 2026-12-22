@@ -20,62 +20,111 @@ html.tv-html { font-size: calc(var(--tvz, 1) * clamp(13px, min(1.2vw, 2.15vh), 4
 .tv-where { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; font-family: var(--font-head); font-size: var(--fs-lg); color: var(--text); }
 .tv-where-icon { display: inline-grid; place-items: center; width: 1.65em; height: 1.65em; margin: 0 .45em; border: 1px solid var(--accent2); border-radius: 50%; color: var(--accent2); background: var(--accent-soft); vertical-align: middle; }
 .tv-clock { font-variant-numeric: tabular-nums; font-size: var(--fs-lg); color: var(--text); }
+/* часы мира кампании — та же плашка неба, что на «Отряде» (screens.css → .world-clock); на ТВ без наведения */
+.tv-top .tv-world { flex: 0 0 auto; font-size: var(--fs-md); cursor: inherit; }
+.tv-top .tv-world .wc-ic { font-size: 1.1em; line-height: 1; }
 
-/* ---------- «Стол»: герои | бой или сцена | лента ---------- */
-.tv-grid { flex: 1; display: grid; grid-template-columns: minmax(0, 27fr) minmax(0, 49fr) minmax(0, 24fr); grid-template-rows: minmax(0, 1fr); gap: 1.1rem; padding: 1rem 1.4rem 4.2rem; min-height: 0; height: 0; box-sizing: border-box; overflow: hidden; }
-.tv-col { min-width: 0; display: flex; flex-direction: column; gap: .7rem; }
-.tv-heroes { display: grid; grid-template-columns: repeat(var(--party-cols, 1), minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); align-content: stretch; gap: .45rem; min-height: 0; max-height: 100%; overflow: hidden; }
-.tv-heroes .tv-hero { min-width: 0; min-height: 0; overflow: hidden; align-items: center; padding: calc(.6rem * var(--hero-factor, 1)); gap: calc(.7rem * var(--hero-factor, 1)); }
-.tv-heroes .tv-avatar { width: calc(3.6rem * var(--hero-factor, 1)); height: calc(3.6rem * var(--hero-factor, 1)); font-size: calc(1.7rem * var(--hero-factor, 1)); }
-.tv-heroes .tv-hero-name { font-size: calc(1.2rem * var(--hero-factor, 1)); overflow-wrap: anywhere; }
-.tv-heroes .tv-hero-sub { font-size: calc(.78rem * var(--hero-factor, 1)); }
-.tv-heroes .tv-hp { font-size: calc(1rem * var(--hero-factor, 1)); }
+/* Время суток в мире (часы кампании, static/tv.js → data-part). Фон за содержимым: ночью глуше и холоднее, утром и вечером —
+   тёплый отсвет сверху, днём — как в теме. Ночью ещё и тень по краям экрана поверх всего — середина, где карточки
+   и текст, остаётся светлой. Цвета неба — те же, что у плашки часов (screens.css → .world-clock.sky-*). Смена — 6 с. */
+.tv-sky { position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+.tv-sky i, .tv-veil { position: absolute; inset: 0; opacity: 0; transition: opacity 6s ease; }
+.tv-sky .ts-night { background: radial-gradient(ellipse at 50% -10%, color-mix(in srgb, #3a2a55 45%, transparent), transparent 70%),
+  color-mix(in srgb, #050818 45%, transparent); }
+.tv-sky .ts-morning { background: radial-gradient(ellipse at 50% -15%, color-mix(in srgb, #f0a070 30%, transparent), transparent 62%); }
+.tv-sky .ts-evening { background: radial-gradient(ellipse at 50% -15%, color-mix(in srgb, #e07a45 34%, transparent), transparent 64%),
+  color-mix(in srgb, #10162e 20%, transparent); }
+.tv-veil { position: fixed; z-index: 3; pointer-events: none;
+  background: radial-gradient(ellipse 78% 74% at 50% 50%, transparent 60%, color-mix(in srgb, #050818 40%, transparent)); }
+.tv-top { position: relative; z-index: 4; }     /* шапка — над ночной тенью: название и часы не темнеют */
+/* поле боя — во весь экран, у него свои полоса ходов и дата (static/vtt.css): шапка остаётся под ним, а не ложится на полосу */
+.tv-top.under-field { z-index: 0; }
+.tv-sky[data-part="night"] .ts-night, .tv-sky[data-part="morning"] .ts-morning, .tv-sky[data-part="evening"] .ts-evening,
+.tv-sky[data-part="night"] ~ .tv-veil { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .tv-sky i, .tv-veil { transition: none; } }
+
+/* ---------- «Отряд»: вид выбирается сам (templates/_tv_body.html → .tv-view-*) ----------
+   Лента событий — всегда справа. Спокойно: герои крупно по центру, журнал и добыча — во всю ширину снизу.
+   НПС в сцене (только вне боя) и погоня: центр под них, герои — полосой внизу. Бой: строй на месте героев,
+   в его строке те же хиты, состояния и спасброски. Размеры под число героев, НПС и строк подбирает static/tv.js (fit*). */
+.tv-grid { flex: 1; display: grid; grid-template-columns: minmax(0, 76fr) minmax(0, 24fr); grid-template-rows: minmax(0, 1fr) auto; gap: 1.1rem; padding: 1rem 1.4rem; min-height: 0; height: 0; box-sizing: border-box; overflow: hidden; }
+.tv-col { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: .7rem; }
+.tv-grid > .tv-center { grid-column: 1; grid-row: 1; }
+.tv-grid > .tv-heroes { grid-column: 1; grid-row: 2; flex-flow: row wrap; justify-content: center; gap: .45rem; }
+.tv-grid > .tv-feed { grid-column: 2; grid-row: 1 / 3; overflow: hidden; }
+.tv-grid .tv-heroes, .tv-grid .tv-center { transition: transform .7s cubic-bezier(.2,.8,.2,1), opacity .7s, width .7s; }
+.tv-col h2 { margin: 0 0 .2rem; font-size: var(--fs-lg); display: flex; align-items: center; gap: .4rem; }
+
+/* карточки героев и НПС-спутников (у спутника — та же карточка): размер — от --hero-factor (static/tv.js → fitCalm) */
+.tv-heroes .tv-hero { min-width: 0; min-height: 0; box-sizing: border-box; overflow: hidden; align-items: center; padding: calc(.6rem * var(--hero-factor, 1)); gap: calc(.7rem * var(--hero-factor, 1)); }
+.tv-heroes .tv-avatar { width: calc(6rem * var(--hero-factor, 1)); height: calc(6rem * var(--hero-factor, 1)); font-size: calc(var(--fs-3xl) * var(--hero-factor, 1)); }
+/* имя и подпись переносятся по словам, не по буквам (у body — break-word); длинное слово static/tv.js уменьшает */
+.tv-heroes .tv-hero-name { font-size: calc(var(--fs-2xl) * var(--hero-factor, 1)); overflow-wrap: normal; }
+.tv-heroes .tv-hero-sub { font-size: max(calc(var(--fs-xs) * var(--hero-factor, 1)), var(--fs-2xs)); overflow-wrap: normal; }
+.tv-heroes .tv-hp { font-size: calc(var(--fs-base) * var(--hero-factor, 1)); }
 /* состояния — ровно два целых ряда: третий скрыт целиком, а не срезан посередине букв */
 .tv-heroes .tv-chips { gap: calc(.25rem * var(--hero-factor, 1)); max-height: calc(2.65rem * var(--hero-factor, 1)); overflow: hidden; }
 .tv-heroes .tv-chips > * { display: inline-flex; align-items: center; box-sizing: border-box; height: calc(1.2rem * var(--hero-factor, 1)); white-space: nowrap; }
-.tv-heroes .status-badge { font-size: calc(var(--fs-2xs) * var(--hero-factor, 1)); }
-.tv-heroes .tv-chips .cond-chip, .tv-heroes .tv-chips .conc-chip { font-size: calc(.72rem * var(--hero-factor, 1)); }
-.tv-heroes .tv-hero .tv-down { font-size: calc(.85rem * var(--hero-factor, 1)); }
-.tv-heroes .tv-hero.companion { padding: calc(.45rem * var(--hero-factor, 1)); }
-.tv-heroes .tv-hero.companion .tv-avatar { width: calc(3rem * var(--hero-factor, 1)); height: calc(3rem * var(--hero-factor, 1)); }
-.tv-grid:not(.has-combat):not(.has-scene) { grid-template-columns: minmax(0, 27fr) minmax(0, 49fr) minmax(0, 24fr); grid-template-rows: minmax(0, 1fr) auto; padding-bottom: 1rem; }
-.tv-grid:not(.has-combat):not(.has-scene) .tv-heroes { grid-column: 1 / 3; grid-row: 1; }
-.tv-grid:not(.has-combat):not(.has-scene) .tv-center { grid-column: 1 / 3; grid-row: 2; max-height: 22vh; overflow: auto; }
-.tv-grid:not(.has-combat):not(.has-scene) .tv-feed { grid-column: 3; grid-row: 1 / 3; }
-.tv-grid:not(.has-combat):not(.has-scene) .tv-hero { border-radius: var(--r-xl); }
-.tv-grid:not(.has-combat):not(.has-scene) .tv-hero .tv-avatar { width: calc(6rem * var(--hero-factor, 1)); height: calc(6rem * var(--hero-factor, 1)); }
-.tv-grid:not(.has-combat):not(.has-scene) .tv-hero-name { font-size: calc(1.5rem * var(--hero-factor, 1)); }
-.tv-grid .tv-heroes, .tv-grid .tv-center { transition: transform .7s cubic-bezier(.2,.8,.2,1), opacity .7s, width .7s; }
-.tv-grid.tv-arrange .tv-heroes, .tv-grid.tv-arrange .tv-center { transition-duration: .7s; }
-.tv-col h2 { margin: 0 0 .2rem; font-size: var(--fs-lg); display: flex; align-items: center; gap: .4rem; }
+.tv-heroes .status-badge, .tv-heroes .tv-chips .cond-chip, .tv-heroes .tv-chips .conc-chip { font-size: calc(var(--fs-2xs) * var(--hero-factor, 1)); }
+.tv-heroes .tv-hero .tv-down { font-size: calc(var(--fs-sm) * var(--hero-factor, 1)); }
 
-.tv-hero { position: relative; display: flex; gap: .8rem; align-items: flex-start; padding: .65rem .8rem; border-radius: var(--r-xl);
+/* спокойно: ячейки ровной сеткой, неполный последний ряд — по центру (5 = 3 + 2) */
+.tv-view-calm > .tv-heroes { grid-row: 1; align-content: center; overflow: hidden; }
+.tv-view-calm > .tv-center { grid-column: 1 / -1; grid-row: 2; max-height: 22vh; overflow: auto; }
+.tv-view-calm > .tv-feed { grid-row: 1; }
+.tv-view-calm .tv-heroes > .tv-hero { flex: 0 0 calc((100% - (var(--party-cols, 1) - 1) * .45rem) / var(--party-cols, 1));
+  height: calc((100% - (var(--party-rows, 1) - 1) * .45rem) / var(--party-rows, 1)); }
+.tv-view-calm .tv-hero-sub { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+/* узкие высокие ячейки — портрет сверху, крупно */
+.tv-view-calm .tv-heroes.tall .tv-hero { flex-direction: column; justify-content: center; text-align: center; gap: 1.1rem; }
+.tv-view-calm .tv-heroes.tall .tv-avatar { width: var(--tall-av); height: var(--tall-av); font-size: calc(var(--tall-av) * .42); }
+.tv-view-calm .tv-heroes.tall .tv-hero-body { flex: 0 0 auto; width: min(100%, 26rem); }
+.tv-view-calm .tv-heroes.tall .tv-hp, .tv-view-calm .tv-heroes.tall .tv-chips { justify-content: center; }
+
+/* сцена и погоня: герои — полосой внизу, столбцов поровну на ряд (static/tv.js → fitStrip) */
+:is(.tv-view-scene, .tv-view-chase) .tv-heroes > .tv-hero { flex: 0 0 calc((100% - (var(--strip-cols, 5) - 1) * .45rem) / var(--strip-cols, 5)); padding: .45rem .6rem; gap: .6rem; }
+:is(.tv-view-scene, .tv-view-chase) .tv-heroes .tv-avatar { width: 2.8rem; height: 2.8rem; font-size: var(--fs-xl); }
+:is(.tv-view-scene, .tv-view-chase) .tv-heroes .tv-hero-name { font-size: var(--fs-base); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:is(.tv-view-scene, .tv-view-chase) .tv-heroes .tv-hero-sub { font-size: var(--fs-2xs); margin: 0 0 .15rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:is(.tv-view-scene, .tv-view-chase) .tv-heroes .tv-hp { font-size: var(--fs-sm); }
+:is(.tv-view-scene, .tv-view-chase) .tv-heroes .tv-chips { flex-wrap: nowrap; max-height: none; -webkit-mask-image: linear-gradient(to right, #000 82%, transparent); mask-image: linear-gradient(to right, #000 82%, transparent); }
+:is(.tv-view-scene, .tv-view-chase) .tv-heroes .tv-dodge { width: 1.1rem; height: 1.1rem; right: -.3rem; top: -.3rem; }
+
+/* бой: строй на месте героев; внизу место под плашкой «Ход: …» */
+.tv-view-combat { grid-template-rows: minmax(0, 1fr); padding-bottom: 5rem; }
+.tv-view-combat > .tv-heroes { display: none; }
+.tv-view-combat > .tv-feed { grid-row: 1; }
+
+/* погоня: дорожка и список крупно — масштаб под место подбирает static/tv.js (fitChase); участники в два столбца */
+.tv-view-chase > .tv-center { overflow: hidden; }
+.tv-view-chase #chase { zoom: var(--chase-zoom, 1); }
+.tv-view-chase .chase-list { display: grid; grid-auto-flow: column; grid-template-rows: repeat(var(--chase-rows, 4), auto); grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 2.5rem; }
+
+.tv-hero { position: relative; display: flex; gap: .8rem; align-items: flex-start; margin: 0; padding: .65rem .8rem; border-radius: var(--r-xl);
   background: color-mix(in srgb, var(--panel) 88%, transparent); border: 1px solid var(--border); box-shadow: 0 .3rem 1rem var(--shadow);
   transition: border-color .4s, box-shadow .4s, opacity .4s; }
 .tv-hero.turn { border-color: var(--accent2); box-shadow: 0 0 0 2px var(--accent2), 0 0 1.4rem color-mix(in srgb, var(--accent2) 45%, transparent); }
 .tv-hero.down { border-color: var(--red); }
 .tv-hero.status-dead, .tv-hero.status-missing { opacity: .55; filter: grayscale(.7); }
-.tv-hero.companion { padding: .45rem .7rem; }
 .tv-hero.tv-veiled { border-style: dashed; }       /* загадка: герой в отряде, но столу ещё не показан — серая строка с «?» */
 .tv-hero.tv-veiled .tv-hero-name, .tv-hero.tv-veiled .tv-avatar { color: var(--muted); }
 .tv-hero.tv-veiled .tv-avatar { background: color-mix(in srgb, var(--muted) 14%, transparent); }
 /* «Уклонение» (1.5): щит у портрета героя и у мини-портрета в порядке ходов */
 .tv-av-wrap, .tv-mini-wrap { position: relative; flex: 0 0 auto; display: block; }
-.tv-mini-wrap { width: 2.6rem; height: 2.6rem; }
+.tv-mini-wrap { width: calc(2.6 * var(--u, 1rem)); height: calc(2.6 * var(--u, 1rem)); }
 .tv-dodge { position: absolute; right: -.35rem; top: -.35rem; width: 1.5rem; height: 1.5rem; display: grid; place-items: center; border-radius: 50%;
   background: var(--panel); color: var(--blue); box-shadow: 0 0 0 2px var(--blue), 0 0 .8rem color-mix(in srgb, var(--blue) 60%, transparent);
   animation: tv-dodge-in .5s cubic-bezier(.3, 1.6, .5, 1); z-index: 1; }
 .tv-dodge .ic { width: 62%; height: 62%; }
 .tv-heroes .tv-dodge { width: max(.85rem, calc(1.5rem * var(--hero-factor, 1))); height: max(.85rem, calc(1.5rem * var(--hero-factor, 1)));
   right: calc(-.4rem * var(--hero-factor, 1)); top: calc(-.4rem * var(--hero-factor, 1)); box-shadow: 0 0 0 1.5px var(--blue), 0 0 .6rem color-mix(in srgb, var(--blue) 60%, transparent); }
-.tv-mini-wrap .tv-dodge { width: 1.25rem; height: 1.25rem; right: -.4rem; top: -.4rem; }
+.tv-mini-wrap .tv-dodge { width: calc(1.25 * var(--u, 1rem)); height: calc(1.25 * var(--u, 1rem)); right: calc(-.4 * var(--u, 1rem)); top: calc(-.4 * var(--u, 1rem)); }
 @keyframes tv-dodge-in { from { transform: scale(0) rotate(-40deg); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .tv-dodge { animation: none; } }
 .tv-avatar { width: 3.6rem; height: 3.6rem; border-radius: var(--r-lg); object-fit: cover; flex: 0 0 auto; display: grid; place-items: center;
   background: var(--accent-soft); color: var(--accent2); font-family: var(--font-head); font-size: var(--fs-2xl); border: 1px solid var(--border); }
 .tv-avatar.silhouette svg { width: 70%; height: 70%; fill: var(--muted); }
 .tv-avatar.silhouette span { display: none; }
-.companion .tv-avatar { width: 2.6rem; height: 2.6rem; font-size: var(--fs-xl); }
 .tv-hero-body { flex: 1; min-width: 0; }
 .tv-hero-name { font-family: var(--font-head); font-size: var(--fs-xl); color: var(--accent2); line-height: 1.15; text-wrap: balance; }
 .tv-hero-sub { font-family: var(--font-ui); font-size: var(--fs-xs); margin: .1rem 0 .3rem; }
@@ -94,44 +143,87 @@ html.tv-html { font-size: calc(var(--tvz, 1) * clamp(13px, min(1.2vw, 2.15vh), 4
 .tv-combat-head h2 { flex: 1; margin: 0; font-size: var(--fs-2xl); }
 .tv-pill { font-family: var(--font-ui); font-size: var(--fs-sm); padding: .2rem .7rem; border-radius: var(--r-chip); border: 1px solid var(--border); background: var(--panel); }
 .tv-wait { font-family: var(--font-ui); color: var(--accent2); margin: 0; animation: tv-breathe 2.4s ease-in-out infinite; }
-.tv-order { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .4rem; }
-.tv-cb-row { position: relative; display: grid; grid-template-columns: 2.4rem 2.6rem minmax(0, 1fr) minmax(7rem, 30%); align-items: center; gap: .7rem;
-  padding: .5rem .8rem; border-radius: var(--r-lg); background: color-mix(in srgb, var(--panel) 85%, transparent); border: 1px solid var(--border);
-  transition: background .5s, border-color .5s, transform .5s; }
-.tv-cb-row.current { border-color: var(--accent2); background: color-mix(in srgb, var(--accent2) 14%, var(--panel)); transform: scale(1.02);
+/* Строй: размеры в долях --u = rem × --cb-zoom — static/tv.js (fitOrder) укрупняет строй под свободное место,
+   раскладывает его в 2–3 столбца, а если и так не влезает — показывает очередью с текущего хода. Не zoom: финалы
+   добивания и эффекты на строке считают положение по её рамке. */
+.tv-order { --u: calc(1rem * var(--cb-zoom, 1)); font-size: var(--u); list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr);
+  gap: calc(.4 * var(--u)) calc(1.2 * var(--u)); align-content: start; }
+.tv-order.flow { grid-auto-flow: column; grid-template-columns: repeat(var(--order-cols, 1), minmax(0, 1fr)); grid-template-rows: repeat(var(--order-rows, 1), auto); }
+.tv-cb-row { position: relative; display: grid; grid-template-columns: calc(2.4 * var(--u)) calc(2.6 * var(--u)) minmax(5.5em, 1fr) minmax(0, calc(12 * var(--u)));
+  align-items: center; gap: calc(.7 * var(--u)); padding: calc(.5 * var(--u)) calc(.8 * var(--u)); border-radius: var(--r-lg);
+  background: color-mix(in srgb, var(--panel) 85%, transparent); border: 1px solid var(--border); transition: background .5s, border-color .5s; }
+.tv-cb-row.kind-enemy { grid-template-columns: calc(2.4 * var(--u)) calc(2.6 * var(--u)) minmax(0, 1fr) auto; }     /* у врага справа только замок или слово */
+.tv-cb-row.current { border-color: var(--accent2); background: color-mix(in srgb, var(--accent2) 14%, var(--panel));
   box-shadow: 0 0 1.2rem color-mix(in srgb, var(--accent2) 35%, transparent); }
 .tv-cb-row.kind-enemy .tv-cb-name { color: color-mix(in srgb, var(--red) 55%, var(--text)); }
-.tv-ini { font-family: var(--font-ui); font-size: var(--fs-xl); font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; color: var(--accent2); }
-.tv-mini { width: 2.6rem; height: 2.6rem; border-radius: var(--r-md); object-fit: cover; display: grid; place-items: center; background: var(--accent-soft);
-  color: var(--accent2); font-family: var(--font-head); font-size: var(--fs-xl); }
-.tv-cb-name { font-size: var(--fs-lg); font-family: var(--font-head); line-height: 1.15; text-wrap: balance; }
-.tv-cb-name .kind-tag { font-size: var(--fs-2xs); }
-.tv-cb-hp { display: flex; align-items: center; gap: .3rem; font-family: var(--font-ui); font-variant-numeric: tabular-nums; justify-content: flex-end; }
+.tv-ini { font-family: var(--font-ui); font-size: calc(1.25 * var(--u)); font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; color: var(--accent2); }
+.tv-mini { width: calc(2.6 * var(--u)); height: calc(2.6 * var(--u)); border-radius: var(--r-md); object-fit: cover; display: grid; place-items: center; background: var(--accent-soft);
+  color: var(--accent2); font-family: var(--font-head); font-size: calc(1.25 * var(--u)); }
+/* имя переносится по словам, а не по буквам; static/tv.js чуть уменьшает его, если не помещается в две строки */
+.tv-cb-name { font-size: calc(1.1 * var(--u)); font-family: var(--font-head); line-height: 1.15; text-wrap: balance; overflow-wrap: normal; }
+.tv-cb-name .kind-tag { font-size: calc(.7 * var(--u)); white-space: nowrap; }
+.tv-order .ac-tag, .tv-order .temp-hp, .tv-order .hp-word { font-size: calc(.78 * var(--u)); }
+.tv-order .tv-chips .cond-chip, .tv-order .tv-chips .conc-chip { font-size: calc(.7 * var(--u)); }
+.tv-order .tv-down { font-size: calc(.85 * var(--u)); }
+.tv-cb-hp { display: flex; align-items: center; gap: calc(.3 * var(--u)); font-family: var(--font-ui); font-variant-numeric: tabular-nums; justify-content: flex-end; }
 .tv-cb-hp .unknown { color: var(--muted); }
+.tv-order .tv-cb-hp .hpbar { height: calc(.55 * var(--u)); }
+/* плотнее, когда строк много */
+.tv-order.tight .tv-cb-row { padding-block: calc(.25 * var(--u)); }
+.tv-order.tight .tv-mini, .tv-order.tight .tv-mini-wrap { width: calc(2.1 * var(--u)); height: calc(2.1 * var(--u)); }
+/* три столбца: у героя полоска хитов под именем, во всю ширину */
+.tv-order.stack .tv-cb-row.kind-pc { grid-template-columns: calc(2.4 * var(--u)) calc(2.6 * var(--u)) minmax(0, 1fr); grid-template-rows: auto auto; row-gap: calc(.25 * var(--u)); }
+.tv-order.stack .tv-cb-row.kind-pc .tv-ini, .tv-order.stack .tv-cb-row.kind-pc .tv-mini-wrap { grid-row: 1 / 3; }
+.tv-order.stack .tv-cb-row.kind-pc .tv-cb-hp { grid-column: 3; grid-row: 2; justify-content: stretch; }
+/* очередь: строй с текущего хода по кругу, начало следующего раунда отмечено, хвост — «и ещё N» */
+.tv-order .tv-round-sep { list-style: none; display: flex; align-items: center; gap: calc(.6 * var(--u)); font-family: var(--font-ui); font-size: calc(.85 * var(--u));
+  color: var(--muted); text-transform: uppercase; letter-spacing: .1em; padding: calc(.1 * var(--u)) calc(.4 * var(--u)); }
+.tv-order .tv-round-sep::before, .tv-order .tv-round-sep::after { content: ""; flex: 1; border-top: 1px dashed var(--border); }
+.tv-order .tv-more { list-style: none; display: flex; align-items: center; justify-content: center; font-family: var(--font-ui); font-size: var(--u);
+  color: var(--muted); border: 1px dashed var(--border); border-radius: var(--r-lg); padding: calc(.5 * var(--u)) calc(.8 * var(--u)); }
+/* Эффекты карточек на строке боя (static/fx-cards.css): строка низкая, поэтому подпись встаёт справа от кости или знака, а не поверх,
+   а круглая печать — на портрет: справа вверху у строки хиты, печать закрывала число */
+.tv-cb-row > .fxc:has(.nxf-d20, .fxc-conc-ring, .fxc-conc, .fxc-star, .fxc-chev) .fxc-label { left: calc(50% + 52px); bottom: 50%; margin-bottom: -.95em; max-width: calc(50% - 60px); animation-name: tv-fxc-label; }
+@keyframes tv-fxc-label { 0% { opacity: 0; transform: translate(-10px, 0); } 12%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; transform: none; } }
+.fx-reduced .tv-cb-row > .fxc .fxc-label { transform: none; }
+.tv-cb-row > .fxc .nxf-seal, .tv-cb-row > .fxc .nxf-ring { left: calc(5.2 * var(--u, 1rem) - 23px); right: auto; top: calc(50% - 23px); }
 .tv-glide { position: fixed; z-index: 30; pointer-events: none; border-radius: var(--r-lg); border: 2px solid var(--accent2);
   box-shadow: 0 0 1.6rem color-mix(in srgb, var(--accent2) 55%, transparent); transition: left .6s cubic-bezier(.5, 0, .2, 1), top .6s cubic-bezier(.5, 0, .2, 1), width .6s, height .6s, opacity .4s; }
 .tv-glide.out { opacity: 0; }
 .tv-cb-row.tv-arriving { border-color: transparent; box-shadow: none; }
 
-/* сцена */
+/* НПС в сцене (только вне боя): карточки одной ширины и высоты, портрет сверху. Ширину, форму портрета и размер текста
+   под число НПС подбирает static/tv.js (fitScene); один НПС — «досье» с портретом во всю высоту, двое — портрет слева */
+.tv-view-scene > .tv-center { display: flex; flex-direction: column; }
+.tv-scene { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .tv-scene h2 { font-size: var(--fs-xl); }
-.tv-npcs { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: .8rem; }
-.tv-npc { display: flex; gap: .8rem; padding: .7rem; border-radius: var(--r-xl); background: color-mix(in srgb, var(--panel) 88%, transparent); border: 1px solid var(--border);
-  animation: tv-swap .6s ease-out; }
+.tv-npcs { --npc-fs: var(--fs-2xl); flex: 1; min-height: 0; width: 100%; margin-inline: auto; display: flex; flex-wrap: wrap; justify-content: center; align-content: center; align-items: stretch; gap: var(--npc-gap, 1.2rem); }
+.tv-npc { flex: 0 0 var(--npc-w, 18rem); width: var(--npc-w, 18rem); box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; text-align: center;
+  border-radius: var(--r-xl); background: color-mix(in srgb, var(--panel) 88%, transparent); border: 1px solid var(--border); animation: tv-swap .6s ease-out; }
 .tv-npc-portrait { width: 5rem; height: 5rem; border-radius: var(--r-lg); object-fit: cover; flex: 0 0 auto; display: grid; place-items: center; background: var(--accent-soft); }
-.tv-npc-portrait.silhouette svg { width: 70%; height: 70%; fill: var(--muted); }
+.tv-npc > .tv-npc-portrait { width: 100%; height: auto; aspect-ratio: 1 / var(--npc-ar, 1.25); border-radius: 0; object-position: 50% 20%; }
+.tv-npc-portrait.silhouette svg { width: 45%; height: 45%; fill: var(--muted); }
 .tv-npc-portrait.silhouette span { display: none; }
-.tv-npc-body { min-width: 0; }
-.tv-npc-name { font-family: var(--font-head); font-size: var(--fs-xl); color: var(--accent2); text-wrap: balance; }
-.tv-kv { display: grid; grid-template-columns: auto 1fr; gap: .1rem .6rem; margin: .3rem 0 0; font-family: var(--font-ui); font-size: var(--fs-xs); }
-.tv-kv dt { color: var(--muted); }
-.tv-kv dd { margin: 0; }
-.tv-npc-text { font-size: var(--fs-sm); margin-top: .3rem; max-height: 8.5em; overflow: hidden; }
+.tv-npc-body { min-width: 0; padding: calc(var(--npc-fs) * .45) calc(var(--npc-fs) * .6) calc(var(--npc-fs) * .6); }
+.tv-npc-name { font-family: var(--font-head); font-size: var(--npc-fs); line-height: 1.12; color: var(--accent2); text-wrap: balance; overflow-wrap: normal; }
+.tv-npc-sub { font-family: var(--font-ui); font-size: max(calc(var(--npc-fs) * .56), var(--fs-sm)); margin-top: .3em; text-wrap: balance; }
+.tv-npc-facts { font-family: var(--font-ui); font-size: max(calc(var(--npc-fs) * .5), var(--fs-xs)); margin-top: .5em; display: grid; gap: .15em; }
+.tv-npc-facts .k { color: var(--muted); }
+.tv-npc-text { font-size: max(calc(var(--npc-fs) * .5), var(--fs-xs)); text-align: left; margin-top: .6em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
 .tv-npc-text p { margin: .2em 0; }
+.tv-npcs.solo { flex-wrap: nowrap; align-items: center; }
+.tv-npcs.solo .tv-npc { flex: 0 1 auto; width: auto; max-width: 100%; flex-direction: row; align-items: stretch; text-align: left; }
+.tv-npcs.solo .tv-npc > .tv-npc-portrait { width: auto; height: var(--npc-h, 60vh); }
+.tv-npcs.solo .tv-npc-body { width: var(--solo-text, 30rem); box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; padding: 2rem 2.4rem; }
+.tv-npcs.solo .tv-npc-text { -webkit-line-clamp: 12; }
+.tv-npcs.side .tv-npc { flex-direction: row; align-items: stretch; text-align: left; }
+.tv-npcs.side .tv-npc > .tv-npc-portrait { width: calc(var(--npc-w) * .55); align-self: flex-start; }
+.tv-npcs.side .tv-npc-body { flex: 1; display: flex; flex-direction: column; justify-content: center; }
 
 /* спокойный экран: ни боя, ни сцены */
-.tv-calm { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: .3rem; }
-.tv-calm h1 { margin: .2rem 0 0; font-size: var(--fs-3xl); }
+/* спокойно: журнал и добыча под героями во всю ширину, рядом; если что-то одно — по центру */
+.tv-calm { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem; align-items: stretch; }
+.tv-calm > :only-child { grid-column: 1 / -1; justify-self: center; width: min(100%, 30rem); }
 .tv-crest { display: grid; place-items: center; width: 4.5rem; height: 4.5rem; border-radius: 50%; color: var(--accent2); margin: 0 auto;
   background: radial-gradient(circle, var(--accent-soft), transparent 70%); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
   animation: tv-breathe 5s ease-in-out infinite; }
@@ -139,9 +231,9 @@ html.tv-html { font-size: calc(var(--tvz, 1) * clamp(13px, min(1.2vw, 2.15vh), 4
 .tv-crest .camp-sign { width: 62%; height: 62%; --sign-w: 32; }      /* знак кампании (turntables/campaign_sign.py) */
 .tv-crest.big { width: 9rem; height: 9rem; }
 .tv-crest.big .camp-sign { --sign-w: 24; }
-.tv-journal, .tv-loot { width: min(100%, 30rem); text-align: left; margin-top: .9rem; padding: .7rem 1rem; border-radius: var(--r-xl); border: 1px solid var(--border);
+.tv-journal, .tv-loot { text-align: left; padding: .7rem 1rem; border-radius: var(--r-xl); border: 1px solid var(--border);
   background: color-mix(in srgb, var(--panel) 80%, transparent); }
-.tv-journal h2, .tv-loot h2 { margin: 0 0 .3rem; font-size: var(--fs-base); }
+.tv-journal h2, .tv-loot h2 { margin: 0 0 .3rem; font-size: var(--fs-lg); }
 .tv-journal ul { margin: 0; padding: 0; list-style: none; font-size: var(--fs-md); }
 .tv-journal li { padding: .15rem 0; }
 .tv-loot p { margin: .2rem 0; font-size: var(--fs-md); }
@@ -149,7 +241,7 @@ html.tv-html { font-size: calc(var(--tvz, 1) * clamp(13px, min(1.2vw, 2.15vh), 4
 
 /* лента событий: новые строки «выплывают» снизу */
 .tv-feed { min-height: 0; }
-.tv-log-wrap { min-height: 0; max-height: calc(100vh - 11rem); overflow-y: auto; display: flex; flex-direction: column; gap: .4rem; scrollbar-width: thin; }
+.tv-log-wrap { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: .4rem; scrollbar-width: thin; }
 .tv-log-wrap .tv-log { max-height: none; overflow: visible; mask-image: none; -webkit-mask-image: none; flex: 0 0 auto; }
 .tv-log-old[hidden] { display: none; }
 .tv-log-old.tv-opening { animation: tv-old-in .55s cubic-bezier(.2,.8,.2,1) both; transform-origin: top; }
@@ -189,28 +281,16 @@ html.tv-html { font-size: calc(var(--tvz, 1) * clamp(13px, min(1.2vw, 2.15vh), 4
 @keyframes tv-turn-in { from { transform: translateX(-50%) translateY(150%) scale(.8); opacity: 0; } to { transform: translateX(-50%); opacity: 1; } }
 @keyframes tv-breathe { 0%, 100% { opacity: .85; } 50% { opacity: 1; filter: brightness(1.15); } }
 
-/* ---------- «Сцена»: НПС крупно, герои — полосой внизу ---------- */
-.layout-scene .tv-grid { grid-template-columns: minmax(0, 76fr) minmax(0, 24fr); grid-template-rows: minmax(0, 1fr) minmax(8rem, 30vh); }
-.layout-scene .tv-center { grid-column: 1; grid-row: 1; }
-.layout-scene .tv-feed { grid-column: 2; grid-row: 1 / span 2; }
-.layout-scene .tv-heroes { grid-column: 1; grid-row: 2; }
-.layout-scene .tv-hero { flex: 1 1 13rem; padding: .45rem .6rem; }
-.layout-scene .tv-hero .tv-avatar { width: 2.6rem; height: 2.6rem; font-size: var(--fs-xl); }
-.layout-scene .tv-hero .tv-hero-name { font-size: var(--fs-base); }
-.layout-scene .tv-npcs { grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr)); }
-.layout-scene .tv-npc-portrait { width: 8rem; height: 8rem; }
-.layout-scene .tv-npc-name { font-size: var(--fs-2xl); }
-.layout-scene .tv-kv { font-size: var(--fs-md); }
-.layout-scene .tv-npc-text { font-size: var(--fs-base); max-height: 12em; }
-.layout-scene .tv-heroes .tv-hero .tv-avatar { width: calc(3.6rem * var(--hero-factor, 1)); height: calc(3.6rem * var(--hero-factor, 1)); font-size: calc(1.7rem * var(--hero-factor, 1)); }
-.layout-scene .tv-heroes .tv-hero .tv-hero-name { font-size: calc(1.2rem * var(--hero-factor, 1)); }
-
 /* ---------- чтение: кампании, рекап, статья ---------- */
 .tv-page { flex: 1; padding: 1.4rem 2rem 3rem; }
-.tv-read { max-width: 52rem; margin: 0 auto; width: 100%; box-sizing: border-box; }
+/* текст с дивана: в 1,6 раза крупнее, колонка — около трёх четвертей экрана (~70 знаков в строке).
+   Широкую таблицу static/tv.js (fitRead) уменьшает, пока не влезет; доска — как была, у неё своя высота */
+.tv-read { max-width: 40rem; margin: 0 auto; width: 100%; box-sizing: border-box; zoom: var(--read-z, 1.6); }
+.tv-read:has(.bd) { zoom: 1; max-width: 52rem; }
 .tv-read h1 { font-size: var(--fs-3xl); margin: .2rem 0 .7rem; }
 .tv-read .wiki { font-size: var(--fs-lg); line-height: 1.55; }
-.tv-read .wiki img { max-height: 70vh; }
+.tv-read .wiki img { max-height: calc(70vh / var(--read-z, 1.6)); }     /* vh внутри zoom тоже увеличивается */
+.tv-read:has(.bd) .wiki img { max-height: 70vh; }
 .tv-kicker { font-family: var(--font-ui); text-transform: uppercase; letter-spacing: .12em; font-size: var(--fs-xs); color: var(--muted); margin: 0; }
 .tv-campaign + .tv-campaign { margin-top: 2.4rem; padding-top: 1.2rem; border-top: 1px solid var(--border); }
 .tv-read .wikilink, .tv-read .wikilink-hidden, .tv-read .wikilink.missing { color: var(--link); text-decoration: none; }
@@ -257,6 +337,8 @@ html.tv-html { font-size: calc(var(--tvz, 1) * clamp(13px, min(1.2vw, 2.15vh), 4
 .tv-theme-option[aria-pressed="true"] { border-color: var(--accent2); background: var(--accent-soft); }
 .tv-theme-swatch { width: 1.3rem; height: 1.3rem; flex: 0 0 auto; border: 2px solid; border-radius: 50%; }
 .tv-offline .tv-top::after { content: "нет связи с сайтом…"; color: var(--red); font-weight: 600; }
+.tv-offline .tv-field::after { content: "нет связи с сайтом…"; position: absolute; right: 1.2rem; bottom: 1.2rem; z-index: 30; padding: .3em .8em; border-radius: var(--r-chip);
+  background: var(--panel); color: var(--red); font: 600 var(--fs-xl) var(--font-ui); }     /* шапки на поле не видно — пометка в углу, напротив «Ход: …» */
 
 @media (prefers-reduced-motion: reduce) {
   .tv-dust, .tv-crest, .tv-wait { animation: none; }
@@ -264,22 +346,10 @@ html.tv-html { font-size: calc(var(--tvz, 1) * clamp(13px, min(1.2vw, 2.15vh), 4
 }
 /* узкий экран (предпросмотр на телефоне): колонки друг под другом */
 @media (max-aspect-ratio: 1/1) {
-  .tv-grid, .layout-scene .tv-grid { grid-template-columns: 1fr; grid-template-rows: none; }
-  .layout-scene .tv-center, .layout-scene .tv-feed, .layout-scene .tv-heroes { grid-column: auto; grid-row: auto; }
+  .page-party #tv-root { height: auto; overflow: visible; }
+  .tv-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; height: auto; overflow: visible; }
+  .tv-grid > .tv-col { grid-column: auto; grid-row: auto; max-height: none; }
+  .tv-view-calm .tv-heroes > .tv-hero { height: auto; }
   .tv-log { max-height: none; }
-  .tv-grid:not(.has-combat):not(.has-scene) .tv-heroes, .tv-grid:not(.has-combat):not(.has-scene) .tv-center, .tv-grid:not(.has-combat):not(.has-scene) .tv-feed { grid-column: auto; grid-row: auto; }
+  .tv-read { zoom: 1; max-width: 52rem; }
 }
-
-/* бой на ТВ (аудит, п. 12): место под плашкой «Ход: …» внизу — последняя строка боя не закрыта */
-.tv-grid.has-combat { padding-bottom: 5rem; }
-/* в бою колонка героев узкая: имя, хиты и один ряд состояний; текст не мельче шкалы, сколько бы героев ни было */
-.tv-grid.has-combat .tv-heroes .tv-hero-name { font-size: max(calc(1.2rem * var(--hero-factor, 1)), var(--fs-sm)); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
-.tv-grid.has-combat .tv-heroes .tv-hero-sub { display: none; }
-.tv-grid.has-combat .tv-heroes .tv-hp { font-size: max(calc(1rem * var(--hero-factor, 1)), var(--fs-xs)); }
-.tv-grid.has-combat .tv-heroes .tv-avatar { width: max(calc(3.6rem * var(--hero-factor, 1)), 2rem); height: max(calc(3.6rem * var(--hero-factor, 1)), 2rem); font-size: max(calc(1.7rem * var(--hero-factor, 1)), var(--fs-base)); }
-.tv-grid.has-combat .tv-heroes .tv-hero { padding-block: calc(.3rem * var(--hero-factor, 1)); }
-.tv-grid.has-combat .tv-heroes .tv-hero .tv-down, .tv-grid.has-combat .tv-heroes .tv-chips { margin-top: .1rem; }
-.tv-grid.has-combat .tv-heroes .tv-chips { flex-wrap: nowrap; max-height: none; -webkit-mask-image: linear-gradient(to right, #000 82%, transparent); mask-image: linear-gradient(to right, #000 82%, transparent); }
-.tv-grid.has-combat .tv-heroes .tv-chips > * { flex: none; height: auto; }
-.tv-grid.has-combat .tv-heroes .tv-chips .cond-chip, .tv-grid.has-combat .tv-heroes .tv-chips .conc-chip { font-size: max(calc(.72rem * var(--hero-factor, 1)), var(--fs-2xs)); }
-.tv-grid.has-combat .tv-heroes .status-badge, .tv-grid.has-combat .tv-heroes .tv-hero .tv-down { font-size: max(calc(.85rem * var(--hero-factor, 1)), var(--fs-2xs)); }

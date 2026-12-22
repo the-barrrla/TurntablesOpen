@@ -1,0 +1,216 @@
+{% extends "base.html" %}
+{% import "_downtime.html" as dt with context %}
+{% from "_macros.html" import avatar with context %}
+{% block title %}Простой{% if hero %}: {{ hero.ch.name }}{% endif %}{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('charwin.css') }}"><link rel="stylesheet" href="{{ asset('downtime.css') }}">{% endblock %}
+
+{% macro my_heroes() %}{% if not is_admin and mine|length > 1 %}<nav class="seg dt-heroes" aria-label="Мои герои">{% for m in mine %}<a href="{{ url_for('downtime', cid=c.id, hero=m.id) }}"{% if hero and m.id == hero.id %} aria-current="page"{% endif %}><span>{{ m.name }}{% if m.id in todo %} <i class="dt-dot" role="img" aria-label="ждёт выбора"></i>{% endif %}</span></a>{% endfor %}</nav>{% endif %}{% endmacro %}
+
+{% macro head(title) %}
+<header class="cw-head"><div class="cw-headline">
+  <h1>{{ icon('u-hourglass') }} {{ title }}</h1>
+  <p class="cw-meta muted">{{ [t.row.place, t.days|dt_days, (when.from ~ ' → ' ~ when.to) if when else '']|select|join(' · ') }}</p>
+</div>{% if is_admin and hero %}<div class="cw-head-acts"><a class="btn btn-ghost" href="{{ url_for('downtime', cid=c.id) }}">{{ icon('u-chev-l') }} Все герои</a></div>{% elif is_admin %}{% set i = ['plan', 'rolls', 'done'].index(t.status) %}<ol class="dt-steps">{% for n in ('Выбор', 'Броски', 'Итог') %}<li class="{{ 'past' if loop.index0 < i else 'now' if loop.index0 == i }}">{{ n }}</li>{% endfor %}</ol>{% endif %}</header>
+{{ my_heroes() }}
+{% endmacro %}
+
+{% macro life_form(v) %}{# одна строка на все дни; «Часть дней иначе» делит последнюю, уровни могут повторяться #}
+{% set many = v.life|length > 1 %}
+<div class="dt-life{{ ' many' if many }}" data-days="{{ t.days }}">
+  {% for s in v.life %}{% set n = loop.index0 %}
+  <div class="dt-liferow" data-row>
+    <div class="dt-f"><label for="dtl-{{ n }}">{{ 'Уровень жизни' if not many else 'Сначала' if loop.first else 'Остальные дни' if loop.last else 'Потом' }}</label>
+      <select id="dtl-{{ n }}" data-life="l">{% for lv in levels %}<option value="{{ lv[0] }}"{{ ' selected' if lv[0] == s.l }}>{{ lv[1] }} · {{ (lv[2]|dt_money ~ ' в день') if lv[2] else 'бесплатно' }}</option>{% endfor %}</select></div>
+    {% if s.l == 'aristo' %}<div class="dt-f dt-num"><label for="dtg-{{ n }}">Зм в день</label><input type="number" id="dtg-{{ n }}" data-life="gp" min="10" max="100000" value="{{ s.cp // 100 }}" inputmode="numeric"></div>{% endif %}
+    {% if many and not loop.last %}<div class="dt-f dt-num"><label for="dtd-{{ n }}">Дней</label>{{ dt.stepper('', s.d, 1, t.days, id='dtd-' ~ n, attrs='data-life="d"') }}</div>
+    {% elif many %}<div class="dt-f dt-num"><span class="dt-lab">Дней</span><output class="dt-rest" data-life="rest">{{ s.d }}</output></div>{% endif %}
+    {% if many %}<button type="button" class="icon-btn" data-dt-lifedel aria-label="Убрать строку">{{ icon('u-close') }}</button>{% endif %}
+  </div>
+  {% endfor %}
+  {% if v.life[-1].d > 1 %}<button type="button" class="btn btn-ghost" data-dt-lifeadd>{{ icon('u-plus') }} Часть дней иначе</button>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro plan(v) %}
+{% set can = not v.ready or is_admin %}
+{{ head('Простой: ' ~ v.ch.name) }}
+<div class="cw-main dt-one" style="--n: {{ t.days }}">
+  <div class="dt-mystrip">{{ dt.ticks_row(ticks) }}{{ dt.strip(v) }}</div>
+  {% for q in v.asked %}<div class="dt-callout ask"><p>{{ icon('u-coins') }} <b>{{ q.n }}: не хватает {{ q.cp|dt_money }}.</b> Доплатите?</p>
+    <div class="dt-btns"><button type="button" class="btn" data-dt="guest" data-guest="{{ q.id }}" data-v="1">Доплатить {{ q.cp|dt_money }}</button><button type="button" class="btn btn-ghost" data-dt="guest" data-guest="{{ q.id }}" data-v="0">Нет</button></div></div>{% endfor %}
+  <section class="turn-stage"><h2 class="stage-h">Чем занят</h2>
+    {% if v.acts %}<div class="dt-acts">
+    {% for x in v.acts %}<div class="dt-actrow">{{ icon(x.ic) }}<div><b>{{ x.label }}</b><small>{{ [x.days|dt_days, x.cost|dt_money if x.cost else '', x.long, 'отряд не видит' if x.secret else '']|select|join(' · ') }}</small>{% if x.lacks %}<small class="dt-warn">{{ x.lacks }}</small>{% endif %}</div>
+      {% if can %}<button type="button" class="icon-btn" data-dt="del" data-u="{{ x.u }}" aria-label="Убрать: {{ x.label }}">{{ icon('u-close') }}</button>{% endif %}</div>{% endfor %}
+    </div>
+    {% else %}<p class="muted">Пока ничем: просто живёт все {{ t.days|dt_days }}. Так тоже можно.</p>{% endif %}
+    {% if can %}
+    {% for w in v.works %}<button type="button" class="dt-ongo" data-dt-work="{{ w.id }}">{{ icon(w.ic) }}<span><b>Продолжить: {{ w.n }}</b><small>{{ w.done }} из {{ w['all']|dt_days }}</small></span>{{ icon('u-chev-r') }}<i style="--p: {{ w.pct }}%"></i></button>{% endfor %}
+    {% if v.free %}<button type="button" class="btn btn-ghost dt-add" data-dt-open>{{ icon('u-plus') }} Добавить занятие</button>{% elif v.acts %}<p class="muted small">Все дни заняты.</p>{% endif %}
+    {% endif %}
+  </section>
+  <section class="turn-stage"><h2 class="stage-h">Как живёт</h2>
+    {% if v.waive %}<p>Жильё и еда бесплатно.{% if is_admin and v.d.free %} <button type="button" class="linkbtn" data-dt="free" data-v="0">Брать деньги</button>{% endif %}</p>
+    {% elif can %}{{ life_form(v) }}{% else %}<p>{{ R.life_words(v.d.life)|capitalize }}</p>{% endif %}
+    {% if v.bill.short %}{{ dt.short_box(v, is_admin) }}{% endif %}
+  </section>
+  <section class="turn-stage"><h2 class="stage-h">Деньги</h2>{{ dt.bill(v.bill) }}</section>
+</div>
+<div class="charwin-actions dt-foot">
+  {% if v.ready %}<span class="dt-ok">Выбор сделан{% if waiting %}. Ждём: {{ waiting|join(', ') }}{% endif %}</span>{% if not is_admin %}<button type="button" class="btn btn-ghost" data-dt="unready">Изменить</button>{% endif %}
+  {% else %}<button type="button" class="btn" data-dt="ready">Готово</button><span class="dt-sum">{{ 'Не хватает' if v.bill.short else 'Останется' }} <b{% if v.bill.short %} class="bad"{% endif %}>{{ (v.bill.short or v.bill.left)|dt_money }}</b></span>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro roll_card(v, x, mine_now) %}
+<article class="card dt-rcard{{ ' done' if x.out }}">
+  <h2>{{ icon(x.ic) }} <span>{{ x.label }}</span><small class="muted">{{ x.days|dt_days }}</small></h2>
+  {% if x.topic %}<p class="muted">{{ x.topic }}</p>{% endif %}
+  {% if (x.rolls or x.comp) and not x.rolled %}
+  <form class="dt-rollform" data-u="{{ x.u }}">
+    {% for r in x.rolls %}{% set rid = 'r-' ~ v.id ~ '-' ~ x.u ~ '-' ~ r.k %}<div class="dt-rfield"><label for="{{ rid }}">{{ r.t }}</label><span><input id="{{ rid }}" class="dt-die" name="r_{{ r.k }}" type="number" min="1" max="20" inputmode="numeric" placeholder="к20" required{{ ' disabled' if not mine_now }}><b>{{ r.b }}</b>{% if r.die %}<input id="{{ rid }}x" class="dt-die" name="r_{{ r.k }}x" type="number" min="1" max="{{ r.die }}" inputmode="numeric" placeholder="к{{ r.die }}" aria-label="Кость хитов" required{{ ' disabled' if not mine_now }}>{% endif %}</span></div>{% endfor %}
+    {% if x.comp %}<div class="dt-rfield"><label for="r-{{ v.id }}-{{ x.u }}-c">Осложнение</label><span><input id="r-{{ v.id }}-{{ x.u }}-c" class="dt-die" name="comp" type="number" min="1" max="10" inputmode="numeric" placeholder="к10" required{{ ' disabled' if not mine_now }}></span></div>{% endif %}
+    <p class="dt-err" role="alert"></p>
+    {% if mine_now %}<button class="btn">Записать броски</button>{% endif %}
+  </form>
+  {% elif x.rolls or x.comp %}
+  <div class="dt-rlines">
+    {% for r in x.rolls %}<div class="dt-rline"><span>{{ r.t }}</span><b{% if r.dc %} class="{{ 'good' if r.ok else 'bad' }}"{% endif %}>{{ r.total }}{% if r.dc %} <small>против {{ r.dc }}</small>{% endif %}</b></div>{% endfor %}
+    {% if x.comp %}<div class="dt-rline"><span>Осложнение</span><b{% if x.comp_v == 1 %} class="bad"{% endif %}>{{ x.comp_v }}{% if x.comp_v != 1 %} <small>обошлось</small>{% endif %}</b></div>{% endif %}
+  </div>
+  {% endif %}
+  {% if x.out %}{{ dt.outcome(x) }}{% elif x.rolled %}<p class="muted dt-hint">Записано. Мастер бросает за соперников.</p>{% endif %}
+</article>
+{% endmacro %}
+
+{% macro rolls_page(v) %}
+{% set mine_now = is_admin or now == v.id %}
+{{ head('Броски: ' ~ v.ch.name) }}
+<div class="cw-main dt-one" style="--n: {{ t.days }}">
+  {% if v.unrolled and not mine_now %}<p class="dt-turn">{{ icon('u-dice') }} <span>Сейчас бросает {{ now_name or 'другой герой' }}. Потом ваша очередь.</span></p>{% endif %}
+  {% if not v.acts %}<div class="card"><p>{{ v.ch.name }} просто живёт. Бросать нечего.</p></div>{% endif %}
+  {% for x in v.acts %}{{ roll_card(v, x, mine_now) }}{% endfor %}
+  <section class="turn-stage"><h2 class="stage-h">Деньги</h2>{{ dt.bill(v.bill) }}</section>
+</div>
+<div class="charwin-actions dt-foot"><span class="{{ 'dt-sum' if v.open else 'dt-ok' }}">{% if v.unrolled %}{{ 'Впишите, что выпало' if mine_now else 'Ждём своей очереди' }}{% elif v.open %}Ждём бросков Мастера{% else %}Всё вписано. Ждём остальных{% endif %}</span></div>
+{% endmacro %}
+
+{% macro done_page(v) %}
+{% if is_admin %}<p class="dt-back"><a class="btn btn-ghost" href="{{ url_for('downtime', cid=c.id) }}">{{ icon('u-chev-l') }} Все герои</a></p>{% endif %}
+{{ my_heroes() }}
+<div class="dt-fin"><span aria-hidden="true"></span><h1>{{ 'Простой прерван' if t.data.cut else 'Простой закончен' }}</h1><p>{{ [t.row.place, t.days|dt_days, when.to if when else '']|select|join(' · ') }}</p></div>
+<div class="cw-main dt-one" style="--n: {{ t.days }}">
+  <section class="turn-stage"><h2 class="stage-h">{{ v.ch.name }}</h2>
+    <div class="dt-acts">
+    {% for x in v.acts if x.out %}<div class="dt-actrow res">{{ icon(x.ic) }}<div>{{ dt.outcome(x) }}<small>{{ [x.n, x.days|dt_days]|join(' · ') }}</small></div></div>{% endfor %}
+    <div class="dt-actrow res">{{ icon('u-heart') }}<div><b>Полный отдых</b><small>Хиты, ячейки и умения восстановлены</small></div></div>
+    </div>
+  </section>
+  <section class="turn-stage"><h2 class="stage-h">Деньги</h2>{{ dt.bill(v.bill, True) }}</section>
+</div>
+<p class="dt-end"><a class="btn" href="{{ url_for('party', cid=c.id) }}">К отряду</a></p>
+{% endmacro %}
+
+{% macro gm_row(v) %}
+{% set planned = v.ready or t.status != 'plan' %}{% set b = v.bill %}
+<div class="dt-hrow{{ ' now' if now == v.id }}" data-hero="{{ v.id }}">
+  <a class="dt-who" href="{{ url_for('downtime', cid=c.id, hero=v.id) }}">{{ avatar(v.ch, 'mini-avatar') }}<span><b>{{ v.ch.name }}</b><small>{{ (v.ch.class_name ~ ' ' ~ v.ch.calc.level) if v.ch.class_name else '' }}</small></span></a>
+  <div class="dt-days">{% if planned %}{{ dt.strip(v) }}{{ dt.lifebar(v) }}{% else %}<div class="dt-strip"><span class="dt-blk free" style="grid-column: 1 / -1"><b>ещё выбирает</b></span></div>{% endif %}
+    {% set outs = v.acts|selectattr('out')|list %}{% if outs %}<ul class="dt-outs1">{% for x in outs %}<li class="{{ 'good' if x.out.good > 0 else 'bad' if x.out.good < 0 }}">{{ icon(x.ic) }} {{ x.out.t }}{% if x.secret %} <small class="muted">отряд не видит</small>{% endif %}{% if x.rolls and t.status == 'rolls' %} <button type="button" class="linkbtn small" data-dt="redo" data-u="{{ x.u }}" data-sure="{{ v.ch.name }}, {{ x.label }}: вписать броски заново?" data-sure-yes="Вписать заново">Исправить</button>{% endif %}</li>{% endfor %}</ul>{% endif %}
+  </div>
+  <div class="dt-cash">{% if planned %}{% if b.short %}<b class="bad">не хватает {{ b.short|dt_money }}</b><small>есть {{ v.cp|dt_money }}</small>{% else %}<b>{{ dt.signed(b.left - b.was) }}</b><small>{{ 'осталось' if t.status == 'done' else 'останется' }} {{ b.left|dt_money }}{% if b.debt %}, долг {{ b.debt|dt_money }}{% endif %}</small>{% endif %}{% else %}<small>есть {{ v.cp|dt_money }}</small>{% endif %}</div>
+  <div class="dt-stat">
+    {% if t.status == 'done' %}<span class="dt-ok">Записано в лист</span>
+    {% elif t.status == 'rolls' %}
+      {% if v.unrolled %}<span class="{{ 'dt-warn' if now == v.id else 'muted' }}">{{ 'Бросает…' if now == v.id else 'Ждёт очереди' }}</span>
+        {% if now != v.id %}<button type="button" class="btn btn-ghost btn-small" data-dt-go="now">Вызвать</button>{% endif %}<a class="btn btn-ghost btn-small" href="{{ url_for('downtime', cid=c.id, hero=v.id) }}">Вписать самому</a>
+      {% elif v.open %}<span class="dt-warn">Ждёт вашего броска</span>{% else %}<span class="dt-ok">Всё вписано</span>{% endif %}
+    {% elif not v.ready %}<span class="muted">Выбирает…</span><button type="button" class="btn btn-ghost btn-small" data-dt="simple">Просто живёт</button><a class="btn btn-ghost btn-small" href="{{ url_for('downtime', cid=c.id, hero=v.id) }}">Выбрать самому</a>
+    {% else %}<span class="{{ 'dt-warn' if b.short else 'dt-ok' }}">{{ 'Мало денег' if b.short else 'Решил Мастер' if v.by_gm else 'Выбор сделан' }}</span><button type="button" class="btn btn-ghost btn-small" data-dt="unready">Вернуть к выбору</button>{% endif %}
+  </div>
+  {% if t.status == 'plan' and v.ready and b.short %}{{ dt.short_box(v, True) }}{% endif %}
+  {% for x in v.acts if x.dcs and t.status == 'rolls' and not x.out %}
+  <form class="dt-dcs" data-u="{{ x.u }}"><p>{{ icon(x.ic) }} <b>{{ x.label }}: 2к10 за соперников</b> {{ help_q('downtime_foes') }}</p>
+    <div>{% for r in x.rolls %}{% set did_ = 'dc-' ~ v.id ~ '-' ~ x.u ~ '-' ~ loop.index0 %}<div class="dt-f"><label for="{{ did_ }}">{{ r.t }}</label><input class="dt-die" id="{{ did_ }}" name="dc{{ loop.index0 }}" type="number" min="2" max="20" inputmode="numeric" placeholder="2к10" value="{{ x.dcv[loop.index0] if x.dcv else '' }}" required></div>{% endfor %}<button class="btn btn-ghost">{{ 'Исправить' if x.dcv else 'Записать' }}</button></div>
+    <p class="dt-err" role="alert"></p></form>
+  {% endfor %}
+  {% for x in v.acts if x.asks and t.status == 'rolls' %}{% set nid = 'nt-' ~ v.id ~ '-' ~ x.u %}
+  <form class="dt-note" data-u="{{ x.u }}"><div class="dt-f"><label for="{{ nid }}">{{ x.n }}: {{ 'что узнал герой' if x.out.facts else 'кто это' }}{% if x.topic %}. {{ x.topic }}{% endif %}</label><input id="{{ nid }}" name="text" maxlength="240" value="{{ x.note }}" placeholder="Можно рассказать и вслух"></div><button class="btn btn-ghost">{{ 'Исправить' if x.note else 'Показать игроку' }}</button></form>
+  {% endfor %}
+</div>
+{% endmacro %}
+
+{% macro comp_card(ch, x) %}{% set key = ch.id ~ '-' ~ x.u %}
+{% if x.cst == 'gm' %}
+<form class="card dt-comp" data-hero="{{ ch.id }}" data-u="{{ x.u }}">
+  <h3>{{ avatar(ch, 'mini-avatar') }} {{ ch.name }}: {{ x.n|lower }}</h3>
+  <div class="dt-row3">
+    <div class="dt-f"><label for="cn-{{ key }}">к{{ x.table|length }}</label><input class="dt-die" id="cn-{{ key }}" type="number" min="1" max="{{ x.table|length }}" inputmode="numeric" data-comp-n></div>
+    <div class="dt-f"><label for="cs-{{ key }}">Или из таблицы</label><select id="cs-{{ key }}" data-comp-s><option value="">Выберите строку</option>{% for t_ in x.table %}<option value="{{ t_ }}">{{ loop.index }}. {{ t_ }}</option>{% endfor %}</select></div>
+  </div>
+  <div class="dt-f"><label for="ct-{{ key }}">Что случилось</label><textarea id="ct-{{ key }}" name="text" rows="2" maxlength="300" placeholder="Можно написать своё">{{ x.ct }}</textarea></div>
+  <p class="dt-err" role="alert"></p>
+  <div class="dt-btns"><button class="btn" value="shown">Показать игроку</button><button class="btn btn-ghost" value="later">Сыграет позже</button><button class="btn btn-ghost" value="drop">Убрать</button></div>
+</form>
+{% else %}
+<div class="card dt-comp shut"><h3>{{ avatar(ch, 'mini-avatar') }} {{ ch.name }}: {{ x.n|lower }}</h3><p>{{ {'shown': 'Игрок видит: ', 'later': 'Сыграет позже: ', 'played': 'Сыграло: '}.get(x.cst, 'Убрано') }}{{ x.ct if x.cst != 'drop' }}</p></div>
+{% endif %}
+{% endmacro %}
+
+{% macro later_card() %}{% if later %}
+<section class="card dt-later"><h3>Осложнения на потом</h3><ul>{% for l in later %}<li><span><b>{{ l.n }}: {{ l.act|lower }}</b><br>{{ l.t }}</span><button type="button" class="btn btn-ghost btn-small" data-dt-go="played" data-did="{{ l.did }}" data-hero="{{ l.hero }}" data-u="{{ l.u }}">Сыграло</button></li>{% endfor %}</ul></section>
+{% endif %}{% endmacro %}
+
+{% macro gm_page() %}
+{{ head({'plan': 'Простой', 'rolls': 'Простой: броски', 'done': 'Простой прерван' if t.data.cut else 'Простой закончен'}[t.status]) }}
+<div class="dt-main" style="--n: {{ t.days }}">
+    {% if when and when.events %}<ul class="dt-evs dt-evline">{% for e in when.events %}<li>{{ icon('u-eye-off' if e.gm else 'u-flag') }}<span><b>{{ e.date }}</b> {{ e.t }}</span></li>{% endfor %}</ul>{% endif %}
+    {% if t.status == 'done' %}<div class="card dt-saved"><p><b>Записано.</b> {% if when %}Теперь {{ when.to }}. {% endif %}Монеты списаны, вещи в сумках, итоги в журнале отряда.</p>
+      <div class="dt-btns"><a class="btn" href="{{ url_for('party', cid=c.id) }}">К отряду</a>{% if tv_on %}<button type="button" class="btn btn-ghost" data-dt-go="tvoff" data-did="{{ t.id }}">{{ icon('u-tv') }} Убрать с телевизора</button>{% endif %}{% if undo %}<form method="post" action="{{ url_for('undo_last', cid=c.id) }}" data-sure="Вернуть монеты, хиты, вещи и дату? Простой снова откроется на бросках." data-sure-yes="Отменить простой"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-ghost">{{ icon('u-undo') }} Отменить весь простой</button></form>{% endif %}</div></div>{% endif %}
+    {% if comps %}<section><h2 class="stage-h">Осложнения</h2><div class="dt-comps">{% for ch, x in comps %}{{ comp_card(ch, x) }}{% endfor %}</div></section>{% endif %}
+    <div class="card dt-rows">
+      <div class="dt-hrow head"><span>Герой</span><div class="dt-days">{{ dt.ticks_row(ticks) }}</div><span>Деньги</span><span></span></div>
+      {% for v in heroes %}{{ gm_row(v) }}{% endfor %}
+    </div>
+    {{ later_card() }}
+</div>
+{% if t.status != 'done' %}
+{% set openc = comps|selectattr('1.cst', 'eq', 'gm')|list %}{% set opena = heroes|selectattr('open')|map(attribute='ch.name')|list %}
+<div class="charwin-actions dt-foot gm">
+  {% if t.status == 'plan' %}<button type="button" class="btn" data-dt-go="rolls"{{ ' disabled' if blocked }}>К броскам</button><span class="dt-sum">{{ 'Осталось решить: ' ~ blocked|join(', ') if blocked else 'Все готовы' }}</span>
+  {% else %}<button type="button" class="btn" data-dt-go="finish"{{ ' disabled' if openc or opena }}>Завершить<span class="dt-wide-only"> простой</span></button><span class="dt-sum">{% if opena %}Не всё вписано: {{ opena|join(', ') }}{% elif openc %}Сначала решите осложнение{% elif when %}Дата станет {{ when.to }}{% else %}Всё готово{% endif %}</span>{% endif %}
+  <span class="dt-right">
+    {% if can_back %}<button type="button" class="btn btn-ghost" data-dt-go="back">Вернуться к выбору</button>{% endif %}
+    {% if t.days > 1 %}<button type="button" class="btn btn-ghost" data-dialog="dt-cut">Прервать…</button>{% endif %}
+    <button type="button" class="btn btn-ghost" data-dt-go="cancel" data-sure="Отменить простой? Выбор героев пропадёт, в листах ничего не изменится." data-sure-yes="Отменить простой">Отменить</button>
+  </span>
+</div>
+{% endif %}
+{% endmacro %}
+
+{% block content %}
+<section class="charwin cw2 turn-win dt" id="dt-root" data-cid="{{ c.id }}" data-v="{{ c.live_version }}"{% if t %} data-did="{{ t.id }}" data-status="{{ t.status }}"{% endif %}{% if hero %} data-hero="{{ hero.id }}"{% endif %}>
+{% if not t %}
+  <header class="cw-head"><div class="cw-headline"><h1>{{ icon('u-hourglass') }} Простой</h1><p class="cw-meta muted">Сейчас отряд в пути. Когда Мастер объявит простой, выбор откроется здесь.</p></div></header>
+  {% if is_admin %}{{ later_card() }}{% endif %}
+  <p><a class="btn" href="{{ url_for('party', cid=c.id) }}">К отряду</a></p>
+{% elif hero %}
+  {% if t.status == 'plan' %}{{ plan(hero) }}{% elif t.status == 'rolls' %}{{ rolls_page(hero) }}{% else %}{{ done_page(hero) }}{% endif %}
+{% elif is_admin %}{{ gm_page() }}
+{% else %}
+  {{ head('Простой') }}
+  <p>Ваши герои в этом простое не участвуют.</p><p><a class="btn" href="{{ url_for('party', cid=c.id) }}">К отряду</a></p>
+{% endif %}
+</section>
+{% if t and hero and t.status == 'plan' %}<dialog class="modal dt-sheet" id="dt-form" aria-labelledby="dt-form-t" data-url="{{ url_for('downtime_form', did=t.id, chid=hero.id) }}"></dialog>{% endif %}
+{% if t and is_admin and not hero and t.status != 'done' and t.days > 1 %}
+<dialog class="modal modal-sm" id="dt-cut" aria-labelledby="dt-cut-t"><form>
+  <h2 id="dt-cut-t">{{ icon('u-pause') }} Прервать простой</h2>
+  <div class="dt-f"><label for="dt-cutd">Прошло дней</label>{{ dt.stepper('days', (t.days + 1) // 2 if t.days > 2 else 1, 1, t.days - 1, id='dt-cutd') }}</div>
+  <p class="muted">Герои заплатят только за эти дни. Начатое сохранится: его можно продолжить в следующий простой. Кто ещё не выбрал, просто жил.</p>
+  <p class="dt-err" role="alert"></p>
+  <div class="row"><button class="btn">Прервать</button><button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button></div>
+</form></dialog>
+{% endif %}
+<script src="{{ asset('downtime.js') }}" defer></script>
+{% endblock %}

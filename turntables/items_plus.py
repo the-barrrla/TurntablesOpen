@@ -14,7 +14,9 @@
 import json
 import re
 
-from flask import abort, redirect, request, url_for
+from flask import abort, g, redirect, request, url_for
+
+from turntables import medkit
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS item_prompts (        -- окна предметов у владельца: восстановление зарядов, разрушение, сбор стрел
@@ -31,7 +33,7 @@ CREATE TABLE IF NOT EXISTS item_prompts (        -- окна предметов 
 WHEN = {"dawn": "на рассвете", "long": "на долгом отдыхе", "short": "на коротком отдыхе"}
 LIGHTS = [("факел", 60), ("свеч", 60), ("фонар", 360), ("ламп", 360)]
 AMMO_STEMS = [("лук", "стрел"), ("арбалет", "болт"), ("праща", "снаряд"), ("пращ", "пул"), ("духов", "игл")]
-HIDDEN_KEYS = ("true_name", "true_notes", "cursed", "true_srd", "true_effect")
+HIDDEN_KEYS = ("true_name", "true_notes", "cursed", "true_srd", "true_effect", "true_psn")
 
 
 def clean_charges(form, data):
@@ -82,6 +84,9 @@ def public_data(d):
     if d.get("unid"):
         out.update(notes="Вы не знаете его свойств.", effect="", magic=False, magic_bonus=0, srd="", attack_bonus=0, damage_bonus=0,
                    extra_damage="", ac_bonus=0, save_bonus=0)
+        out.pop("psn", None)            # неопознанный флакон не выдаёт, что в нём яд
+        if d.get("is_psn"):             # набор отравителя сказал своё (turntables/poison_items.py)
+            out["notes"] = {"yes": "Это яд. Какой, пока неизвестно.", "fx": f"Это яд, название неизвестно. {d.get('psn_fx', '')}".strip()}.get(d["is_psn"], "Яда здесь нет. Остальных свойств вы не знаете.")
     return out
 
 
@@ -102,8 +107,10 @@ def install(a):
         get_db().execute(f"UPDATE items SET {sets} WHERE id = ?", (json.dumps(data, ensure_ascii=False), *cols.values(), iid))
 
     def prompt(cid, chid, iid, kind, data):
-        get_db().execute("INSERT INTO item_prompts (campaign_id, character_id, item_id, kind, data, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-                         (cid, chid, iid, kind, json.dumps(data, ensure_ascii=False), a.now()))
+        pid = get_db().execute("INSERT INTO item_prompts (campaign_id, character_id, item_id, kind, data, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+                               (cid, chid, iid, kind, json.dumps(data, ensure_ascii=False), a.now())).lastrowid
+        if g.get("clock_snap") is not None:       # окно открыл отдых или сдвиг часов: их отмена его и уберёт
+            g.clock_snap._add(f"row:item_prompts:{pid}", None)
         a.bump(cid)
 
     # ---------------- заряды ----------------
@@ -113,11 +120,15 @@ def install(a):
         row, ch, d = item_and_char(iid)
         if not a.can_edit(ch):
             abort(403)
-        delta = request.form.get("d", type=int) or 0
+        delta, qty = request.form.get("d", type=int) or 0, row["qty"]
+        a.medkit_show([{"name": row["name"], "qty": qty, "data": d}])       # непочатый набор целителя — 10 из 10
         before = int(d.get("charges") or 0)
-        d["charges"] = max(0, min(int(d.get("charges_max") or 0), before + delta))
+        if delta == -1 and before == 1 and qty > 1 and medkit.is_kit(row["name"], d):
+            qty = medkit.take(d, qty)                                      # начатый набор кончился — открыт следующий
+        else:
+            d["charges"] = max(0, min(int(d.get("charges_max") or 0), before + delta))
         snap = a.Snapshot().item(iid)
-        store(iid, d)
+        store(iid, d, qty=qty)
         a.item_log(ch, f"«{row['name']}»: заряды {before} → {d['charges']}", snap)
         if delta < 0 and d["charges"] == 0 and before > 0 and d.get("charge_risk"):
             prompt(ch["campaign_id"], ch["id"], iid, "break", {"name": row["name"]})
@@ -223,10 +234,26 @@ def install(a):
         how = {"spell": "заклинанием «Опознание»", "rest": "изучает на коротком отдыхе", "sip": "отпивает глоток"}.get(request.form.get("how"), "")
         d["id_request"] = how
         store(iid, d)
+        if request.form.get("how") == "sip":
+            a.poison_sipped(ch, row, d)
         a.log_event(ch["campaign_id"], f"{ch['name']} опознаёт «{row['name']}»: {how}", kind="info", gm_only=True)
         a.notify_admins(f"{ch['name']} опознаёт «{row['name']}»: {how}", url_for("character_view", cid=ch["id"]) + "#inventory", ch["campaign_id"])
         get_db().commit()
         return a.item_back(ch, ok="Запрос отправлен Мастеру.")
+
+    def unveil(iid, d, name):
+        """Предмет опознан: настоящее название, описание и действие. → название."""
+        name = d.pop("true_name", None) or name
+        d["notes"] = d.pop("true_notes", d.get("notes", ""))
+        for k in ("srd", "effect", "psn"):
+            if d.get("true_" + k) is not None:
+                d[k] = d.pop("true_" + k)
+        for k in ("unid", "id_request", "is_psn", "psn_fx", "assayed"):
+            d.pop(k, None)
+        store(iid, d, name=name)
+        return name
+
+    a.item_unveil = unveil
 
     @app.route("/item/<int:iid>/reveal", methods=["POST"])
     @a.admin_required
@@ -239,14 +266,7 @@ def install(a):
             store(iid, d)
             a.log_event(ch["campaign_id"], f"«{row['name']}» ({ch['name']}): проклятие снято", kind="info", undo=snap.dump())
         else:
-            name = d.pop("true_name", None) or row["name"]
-            d["notes"] = d.pop("true_notes", d.get("notes", ""))
-            for k in ("srd", "effect"):
-                if d.get("true_" + k) is not None:
-                    d[k] = d.pop("true_" + k)
-            d.pop("unid", None)
-            d.pop("id_request", None)
-            store(iid, d, name=name)
+            name = unveil(iid, d, row["name"])
             a.log_event(ch["campaign_id"], f"✨ {ch['name']}: «{row['name']}» опознан, это «{name}»", kind="info", undo=snap.dump())
             a.notify_owner(ch, f"✨ Опознано: «{name}»", url_for("character_view", cid=ch["id"]) + "#inventory")
             # опознанный предмет — картой, как находка; подпись под картой говорит, что это опознание
@@ -312,9 +332,17 @@ def install(a):
 
     a.world_time_moved = time_moved
 
+    def dawn_passed(cid, old, new):
+        """Рассвет в пути: переход по карте двигает часы мимо world_time_moved."""
+        if dawns_between(old, new):
+            recharge_prompts(cid, a.load_characters("c.campaign_id = ?", (cid,)), ("dawn",))
+
+    a.items_dawn_passed = dawn_passed
+
     # ---------------- боеприпасы ----------------
-    def shoot(cid, actor_key, src_sel, notes, spends):
-        """Выстрел из оружия с боеприпасами списывает один; в бою — запоминаем, сколько собрать после."""
+    def shoot(cid, actor_key, src_sel, notes, spends, snap=None):
+        """Выстрел из оружия с боеприпасами списывает один; в бою — запоминаем, сколько собрать после.
+        snap — снимок для отмены: отравленную стрелу «Отменить» возвращает вместе с ядом (turntables/poisons.py)."""
         if not actor_key.startswith("pc:") or not src_sel.startswith("src-weapon="):
             return
         ref = src_sel.split("=", 1)[1]
@@ -331,6 +359,8 @@ def install(a):
         if pick is None:
             notes.append(f"Боеприпасов для «{w['name']}» в инвентаре нет.")
             return
+        if snap is not None:
+            snap.item(pick["id"])
         db.execute("UPDATE items SET qty = qty - 1 WHERE id = ?", (pick["id"],))
         spends.append(f"{pick['name']} −1")
         cb, row = a.combat_row_of(cid, actor_key)

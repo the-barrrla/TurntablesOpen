@@ -39,7 +39,7 @@
   var STRIP = /^(data-fx|data-arrive)/;
   function scrub(node) {                          // у копии не должно быть меток анимаций и отправки форм
     [node].concat([].slice.call(node.querySelectorAll('*'))).forEach(function (n) {
-      [].slice.call(n.attributes).forEach(function (a) { if (STRIP.test(a.name) || a.name === 'id' || a.name === 'name' || a.name === 'href') n.removeAttribute(a.name); });
+      [].slice.call(n.attributes).forEach(function (a) { if (STRIP.test(a.name) || a.name === 'id' || a.name === 'name' || (a.name === 'href' && n.localName !== 'use')) n.removeAttribute(a.name); });      // у <use> href — сам рисунок значка
     });
     node.classList.remove('dying', 'fallen', 'fx-gone', 'current');
     return node;
@@ -49,6 +49,7 @@
   function Ctx(el, hit, tier) {
     var rect = el.getBoundingClientRect(), pin = pinned(el), sx = pin ? 0 : window.pageXOffset || 0, sy = pin ? 0 : window.pageYOffset || 0;
     this.el = el; this.hit = hit || {}; this.tier = tier; this.len = Math.min(CAP, LEN[tier]); this.w = rect.width; this.h = rect.height;
+    this.z = FX.finZoom(el);                   // крупность частиц, колец и росчерков: на телевизоре экран смотрят издали — крупнее
     this.timers = []; this.anims = []; this.raf = [];
     var box = this.box = doc.createElement('div'), clipL = 0, clipR = 0, anc = el.parentElement;
     box.className = 'fxf'; box.setAttribute('aria-hidden', 'true');
@@ -99,6 +100,8 @@
       var par = el.parentElement;
       wrap = doc.createElement(par ? par.tagName : 'ul'); wrap.className = par ? par.className : '';
       wrap.style.cssText = 'margin:0;padding:0;list-style:none;display:block;width:' + rect.width + 'px';
+      // свои переменные списка (на ТВ — размер строк боя --cb-zoom): без них копия строки мельче настоящей
+      if (par) for (i = 0; i < par.style.length; i++) if (par.style[i].indexOf('--') === 0) wrap.style.setProperty(par.style[i], par.style.getPropertyValue(par.style[i]));
       cl.style.width = rect.width + 'px'; cl.style.margin = '0';
       wrap.appendChild(cl);
     }
@@ -182,6 +185,7 @@
     return n;
   };
   Ctx.prototype.ring = function (x, y, size, color, delay, dur) {
+    if (size <= this.w * .4) size *= this.z || 1;                                 // большое кольцо считается от ширины строки
     var n = this.node('fxf-ring', 'left:' + x + 'px;top:' + y + 'px;width:' + size + 'px;height:' + size + 'px;border-color:' + color + ';color:' + color);
     this.anim(n, [{opacity: .9, transform: 'translate(-50%,-50%) scale(.1)'}, {opacity: 0, transform: 'translate(-50%,-50%) scale(1)'}], {delay: delay, dur: dur || .7});
     return n;
@@ -192,7 +196,7 @@
     if (this.next) return this.spray2(x, y, n, o);
     var i;
     for (i = 0; i < n; i++) {
-      var s = (o.size || 5) * r(.6, 1.4), a = o.a0 != null ? r(o.a0, o.a1) : o.up ? r(-2.4, -.7) : r(0, Math.PI * 2), d = (o.dist || 60) * r(.4, 1), dx = Math.cos(a) * d, dy = Math.sin(a) * d, g = (o.gravity || 0) * r(.7, 1.2);
+      var z = this.z || 1, s = (o.size || 5) * z * r(.6, 1.4), a = o.a0 != null ? r(o.a0, o.a1) : o.up ? r(-2.4, -.7) : r(0, Math.PI * 2), d = (o.dist || 60) * (1 + (z - 1) * .5) * r(.4, 1), dx = Math.cos(a) * d, dy = Math.sin(a) * d, g = (o.gravity || 0) * (1 + (z - 1) * .5) * r(.7, 1.2);
       var p = this.node('fxf-bit ' + (o.shape || 'round'), 'left:' + (x + r(-(o.spread || 0), o.spread || 0)).toFixed(1) + 'px;top:' + y.toFixed(1) + 'px;width:' + s.toFixed(1) + 'px;height:' + (o.shape === 'rect' ? s * 1.8 : s).toFixed(1) + 'px;background:' + (Array.isArray(o.color) ? pick(o.color) : o.color || '#fff') +
         (o.glow ? ';box-shadow:0 0 6px ' + (Array.isArray(o.color) ? o.color[0] : o.color) : ''));
       var rot = r(-360, 360);
@@ -218,11 +222,12 @@
   };
   Ctx.prototype.stroke = function (svg, d, color, width, delay, dur, hold) {       // линия, которая прочерчивается и держится hold секунд
     if (this.boost) width = Math.max(+width * 1.4, 2.6);                          // прежние сценарии в новой версии: росчерки толще и со следом
+    var thin = +width; width = thin * (this.z || 1);
     var p = doc.createElementNS('http://www.w3.org/2000/svg', 'path');
     p.setAttribute('d', d); p.setAttribute('pathLength', '1'); p.setAttribute('fill', 'none'); p.setAttribute('stroke', color); p.setAttribute('stroke-width', width);
     p.setAttribute('stroke-linecap', 'round'); p.setAttribute('stroke-dasharray', '1 1'); svg.appendChild(p);
     var m = this.boost && /^M\s*(-?[\d.]+)[\s,]+(-?[\d.]+)\s*L\s*(-?[\d.]+)[\s,]+(-?[\d.]+)\s*$/.exec(d);     // прямой росчерк: поверх — светящийся след клинка
-    if (m) this.swipe(+m[1], +m[2], +m[3], +m[4], color, +width, delay, dur);
+    if (m) this.swipe(+m[1], +m[2], +m[3], +m[4], color, thin, delay, dur);      // след увеличит сам add()
     this.anim(p, [{strokeDashoffset: 1, opacity: 0}, {strokeDashoffset: 1, opacity: 1, offset: .01}, {strokeDashoffset: 0, opacity: 1, offset: dur / (dur + hold)}, {strokeDashoffset: 0, opacity: 0}], {delay: delay, dur: dur + hold, ease: 'linear'});
     return p;
   };
@@ -275,6 +280,11 @@
   FX.finishPick = FX.finishPick || null;
   FX.finishVersion = function () { return FX.finishPick === 'old' ? 'old' : 'new'; };
   var PAD = {l: 90, r: 90, t: 170, b: 190};
+  // Размер финала. Форма эффекта (где режет, куда падают куски) берётся от строки, а частицы, кольца и толщина линий заданы в пикселях.
+  // Телевизор смотрят с дивана, поэтому там мелочь (искры, капли, малые кольца, толщина линий) крупнее в FX.FIN_TV раз. Крупное — ударная волна,
+  // клубы взрыва, поток дыхания — уже рассчитано от строки: его не увеличиваем, иначе оно закрывает соседние строки (grown ниже).
+  FX.FIN_TV = 1.8;
+  FX.finZoom = function (el) { return el && el.closest && el.closest('.tv-body') ? FX.FIN_TV : 1; };
   // цвет удара: [основной, искры] по семейству финала, без семейства — по типу урона
   var ACC = {
     claws: ['#ff4a3a', '#ffd0c0'], cut: ['#dfe9ff', '#ffffff'], chop: ['#dfe9ff', '#ffd9a8'], strips: ['#ff6a4a', '#ffe0d0'], pierce: ['#dfe9ff', '#ffffff'], impale: ['#dfe9ff', '#ffffff'],
@@ -297,8 +307,9 @@
     if (this._cv) return this._cv;
     // запас вокруг строки — не дальше краёв экрана и конца страницы, иначе на телефоне появится прокрутка вбок
     var self = this, rc = this.el.getBoundingClientRect(), de = doc.documentElement, sy = window.pageYOffset || 0;
-    var pl = Math.max(0, Math.min(PAD.l, rc.left)), pr = Math.max(0, Math.min(PAD.r, de.clientWidth - rc.right)), pt = Math.max(0, Math.min(PAD.t, rc.top + sy));
-    var pb = Math.max(0, Math.min(PAD.b, de.scrollHeight - (rc.bottom + sy)));
+    var z = this.z || 1, pl = Math.max(0, Math.min(PAD.l * z, rc.left)), pr = Math.max(0, Math.min(PAD.r * z, de.clientWidth - rc.right)), pt = Math.max(0, Math.min(PAD.t * z, rc.top + sy));
+    var pb = Math.max(0, Math.min(PAD.b * z, de.scrollHeight - (rc.bottom + sy)));
+    if (z !== 1) { pl = Math.max(0, rc.left); pr = Math.max(0, de.clientWidth - rc.right); }      // на телевизоре — до краёв экрана: у волны и пламени не срезаны бока
     var cv = doc.createElement('canvas'), dpr = Math.min(window.devicePixelRatio || 1, 2), W = this.w + pl + pr, HH = this.h + pt + pb;
     cv.className = 'fxf-cv'; cv.width = Math.round(W * dpr); cv.height = Math.round(HH * dpr);
     cv.style.cssText = 'left:' + (-pl) + 'px;top:' + (-pt) + 'px;width:' + W + 'px;height:' + HH + 'px';
@@ -381,8 +392,23 @@
   };
   Ctx.prototype.add = function (p) {
     p.age = 0; p.wait = p.wait || 0; p.vx = p.vx || 0; p.vy = p.vy || 0; p.spin = p.spin || 0; p.ph = p.ph == null ? r(0, 6) : p.ph;
+    if ((this.z || 1) !== 1) grown(p, this.z, this.w);
     this.cv().parts.push(p); return p;
   };
+  // частица для телевизора: чем она мельче, тем сильнее увеличена; точка вылета — та же
+  function grown(p, z, w) {
+    function mul(f, keys) { keys.forEach(function (k) { if (typeof p[k] === 'number') p[k] *= f; }); }
+    var some = 1 + (z - 1) * .4, size, fly;
+    if (p.shape === 'paint') return;
+    if (p.shape === 'ring') { if (Math.max(p.r0, p.r1) <= w * .2) mul(z, ['r0', 'r1']); mul(z, ['w']); return; }      // широкая волна — от ширины строки: только толще
+    if (p.shape === 'swipe') { mul(some, ['w']); return; }
+    size = 1 + (z - 1) * Math.max(0, Math.min(1, (48 - (p.s || 0)) / 36));      // до 12 px — полностью, от 48 px — как есть
+    if (p.shape === 'smoke') size = Math.min(size, some);                        // дым не должен закрывать таблицу
+    mul(size, ['s', 'grow']);
+    if (p.upd || (Math.hypot(p.vx, p.vy) > 400 && !(p.k > 1.5))) return;        // летит в рассчитанное место (поток дыхания, град, затягивание в точку)
+    fly = Math.min(size, 1 + (z - 1) * .5);
+    mul(fly, ['vx', 'vy', 'g', 'wob']);
+  }
   // те же параметры, что у DOM-частиц: долетают примерно на dist за dur, тяжесть сносит на gravity пикселей; частиц больше
   Ctx.prototype.spray2 = function (x, y, n, o) {
     var N = Math.min(140, Math.round(n * 1.6)), i;
@@ -409,7 +435,7 @@
   Ctx.prototype.cvRing = function (x, y, r0, r1, ry, color, delay, life, w) { this.add({shape: 'ring', x: x, y: y, r0: r0, r1: r1, ry: ry, color: color, wait: delay || 0, life: life || .6, w: w || 3, add: true}); };
   // момент удара: вспышка по краю строки, толчок, волна вдоль строки, сноп искр, затемнение экрана цветом удара
   Ctx.prototype.impact = function (acc) {
-    var x = this.w * r(.35, .65), y = this.h / 2, i, vig;
+    var x = this.hitX != null ? this.hitX : this.w * r(.35, .65), y = this.h / 2, i, vig;      // hitX — куда пришёлся удар: ставит сценарий со своим impactAt
     var edge = this.node('fxf-edge', '--fx-c:' + acc[0]);
     this.anim(edge, [{opacity: 0}, {opacity: 1, offset: .1}, {opacity: 0}], {dur: .55});
     this.anim(this.box, [{translate: '0 0'}, {translate: '-7px 2px', offset: .12}, {translate: '6px -2px', offset: .3}, {translate: '-3px 1px', offset: .5}, {translate: '2px 0', offset: .7}, {translate: '0 0'}], {dur: .34, ease: 'linear'});

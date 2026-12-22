@@ -47,6 +47,7 @@
 .lss-grid > .card { break-inside: avoid; margin: 0 0 var(--sp-4); min-width: 0; }
 
 .lss-map { margin: 0; display: grid; gap: var(--sp-3); }
+.lss-map + .lss-help { margin-top: var(--sp-4); }
 .lss-map-row { display: grid; grid-template-columns: 8.5rem 1fr; gap: var(--sp-3); align-items: baseline; }
 .lss-map-row dt { color: var(--muted); font-family: var(--font-ui); font-size: var(--fs-sm); }
 .lss-map-row dd { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: var(--sp-2) var(--sp-3); min-width: 0; }
@@ -94,4 +95,66 @@
   .lss-abils { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .lss-map-row { grid-template-columns: 1fr; gap: var(--sp-1); }
   .lss-actions .btn { flex: 1 1 100%; }
+}
+
+/* новое для сайта: в справочник, «то же, что…» или только у героя (turntables/lss_import.py, static/lss-import.js) */
+.lss-unk { margin-bottom: var(--sp-4); border-color: color-mix(in srgb, var(--accent) 45%, var(--hairline)); }
+.lss-unk .card-title { display: flex; align-items: center; gap: var(--sp-3); }
+.lss-unk .card-title .ic { width: 1.1em; height: 1.1em; color: var(--accent2); flex: none; }
+.lss-unk > .lss-help { margin-bottom: var(--sp-3); }
+.lss-unk-err { margin: 0 0 var(--sp-3); }
+.lss-unk-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.lss-unk-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-3) var(--sp-4); align-items: center;
+  padding: var(--sp-3) 0; border-top: var(--border-w) solid var(--hairline); }
+.lss-unk-row:first-child { border-top: 0; padding-top: var(--sp-1); }
+.lss-unk-row:last-child { padding-bottom: 0; }
+.lss-unk-what { min-width: 0; }
+.lss-unk-title { margin: 0; overflow-wrap: anywhere; }
+.lss-unk-name { font-weight: 600; }
+.lss-unk-hint { margin: var(--sp-1) 0 0; color: var(--muted); font-family: var(--font-ui); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+/* у всех строк — одна ширина и равные кнопки: столбец выбора ровный, жирная нажатая кнопка ничего не сдвигает */
+.lss-unk-seg { justify-self: end; width: 25rem; max-width: 100%; box-sizing: border-box; }
+.lss-unk-seg button { flex: 1 1 0; min-width: 0; white-space: nowrap; }
+.lss-unk-seg.is-two { width: 18rem; }
+.lss-unk-to { grid-column: 1 / -1; display: grid; gap: var(--sp-1); max-width: 30rem; }
+.lss-unk-to[hidden] { display: none; }
+.lss-unk-to .field-err { margin: 0; }
+.lss-unk-to .field-err .ic { width: 1em; height: 1em; flex: none; }
+.lss-unk-row.has-err .lss-unk-name { color: var(--red); }
+@media (pointer: coarse) { .lss-unk-seg button { min-height: calc(var(--touch) - 4px - 2 * var(--border-w)); } }
+@media (max-width: 640px) {
+  .lss-unk-row { grid-template-columns: minmax(0, 1fr); }
+  .lss-unk-seg, .lss-unk-seg.is-two { justify-self: stretch; width: auto; }
+}
+/* телефон: три подписи в строку не влезают — варианты столбиком, как список выбора */
+@media (max-width: 460px) {
+  .lss-unk-seg { flex-direction: column; }
+  .lss-unk-seg button { flex: none; text-align: start; white-space: normal; }
+}
+
+/* «Обновить из LSS» (templates/lss_update.html): строка разницы — галочка, что это, «сейчас → в файле» */
+.lss-difs { list-style: none; margin: 0; padding: 0; display: grid; }
+.lss-difs li { min-width: 0; border-top: var(--border-w) solid var(--hairline); }
+.lss-difs li:first-child { border-top: 0; }
+.lss-dif { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--sp-1) var(--sp-3); align-items: center;
+  margin: 0; min-height: var(--touch); padding: var(--sp-2) 0; color: var(--text); font-weight: 400; cursor: pointer; }
+.lss-dif input { margin: 0; }
+.lss-dif-body { min-width: 0; overflow-wrap: anywhere; }
+.lss-dif-name { font-weight: 600; }
+.lss-dif-note { color: var(--muted); font-family: var(--font-ui); font-size: var(--fs-sm); }
+.lss-dif-val { max-width: 16rem; text-align: end; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.lss-dif.is-text { align-items: start; }
+.lss-dif.is-text input { margin-top: .3em; }
+.lss-dif-text { display: grid; grid-template-columns: 4.5em minmax(0, 1fr); align-items: baseline; margin-top: var(--sp-1); font-size: var(--fs-sm); }
+.lss-dif-k { color: var(--muted); font-family: var(--font-ui); font-size: var(--fs-xs); }
+.lss-difs.is-cols { grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr)); column-gap: var(--sp-4); }
+.lss-grid + .lss-miss { margin-top: var(--sp-4); }
+.lss-difs.is-cols li:first-child { border-top: var(--border-w) solid var(--hairline); }
+.lss-dif-err { margin: 0 0 var(--sp-4); }
+.lss-dif-err .ic { width: 1em; height: 1em; flex: none; }
+.lss-stray { margin-top: var(--sp-4); }
+.lss-stray .lss-help { margin-bottom: var(--sp-3); }
+@media (max-width: 560px) {
+  .lss-dif { grid-template-columns: auto minmax(0, 1fr); }
+  .lss-dif-val { grid-column: 2; max-width: none; text-align: start; }
 }

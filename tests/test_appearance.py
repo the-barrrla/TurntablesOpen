@@ -58,7 +58,7 @@ for st in A.STYLES:
     rendered = guest.get('/appearance').get_data(as_text=True)
     assert f'<html lang="ru" data-style="{sid}" data-theme="{st["themes"][0]["id"]}"' in rendered, sid
     assert f'data-font="{st["fonts"][0][0]}"' in rendered, sid
-    assert re.findall(r'/static/styles/([a-z]+)\.css', rendered) == [sid], sid
+    assert re.findall(r'<link[^>]*/static/styles/([a-z]+)\.css', rendered) == [sid], sid
     for theme in st['themes']:
         block = re.search(r'\[data-style="' + sid + r'"\]:is\(\[data-theme="' + theme['id'] + r'"\][^{]*\{([^}]+)', tokens_css)[1]
         assert PALETTE <= set(re.findall(r'--([\w-]+):', block)), (sid, theme['id'])
@@ -223,7 +223,7 @@ for st in A.STYLES:
     bad += [f'{sid}: нет лицензии «{f}»' for f in sorted(fams) if not list(fonts_dir.glob(re.sub(r'[^a-z0-9]+', '', f.lower()) + '-*.txt'))]
 ok(not bad, 'шрифты всех стилей локально, с лицензиями' + (f' ({bad[:5]})' if bad else ''))
 page_html = A.app.test_client().get('/appearance').get_data(as_text=True)
-ok(re.findall(r'/static/fonts/style-([a-z]+)\.css', page_html) == ['sukno'], 'страница грузит шрифты только выбранного стиля')
+ok(re.findall(r'<link[^>]*/static/fonts/style-([a-z]+)\.css', page_html) == ['sukno'], 'страница грузит шрифты только выбранного стиля')
 
 # Шрифты внутри стиля (декабрь 2026): наборы стиля и выбор по отдельности — заголовки, текст, кнопки и подписи, цифры.
 # Шрифт текста набора задан сам, а не var(--font-ui): иначе выбор «Кнопки и подписи» уводил бы за собой и текст.

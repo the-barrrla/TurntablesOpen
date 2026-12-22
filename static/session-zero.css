@@ -57,13 +57,23 @@ main.zero-page { max-width: none; margin: 0; padding: 0; }
 .zp-pick { display: grid; justify-items: center; gap: .55rem; width: 100%; }
 .zp-step { margin: 0; font: 600 var(--fs-xs)/1.2 var(--font-ui); letter-spacing: .24em; text-indent: .24em; text-transform: uppercase; color: var(--muted); }
 .zp-status { margin: 0 0 .2rem; min-height: 1.25em; font: var(--head-weight, 600) var(--fs-xl)/1.25 var(--font-head); text-align: center; text-wrap: balance; }
-.zp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(7.4rem, 29%), 1fr)); gap: .6rem; width: 100%; }
-.zp-group { grid-column: 1 / -1; margin: .7rem 0 0; font: 600 var(--fs-xs)/1.2 var(--font-ui); letter-spacing: .2em; text-transform: uppercase; color: var(--muted); }
+/* плитки рядами по --n штук; неполный последний ряд (и в каждой группе рас) стоит по центру, а не у левого края */
+.zp-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; width: 100%; container-type: inline-size; }
+.zp-grid > .zp-tile { --n: 3; flex: 0 0 calc((100% - (var(--n) - 1) * .6rem) / var(--n)); min-width: 0; box-sizing: border-box; }
+@container (min-width: 31.4rem) { .zp-grid > .zp-tile { --n: 4; } }
+@container (min-width: 39.4rem) { .zp-grid > .zp-tile { --n: 5; } }
+@container (min-width: 47.4rem) { .zp-grid > .zp-tile { --n: 6; } }
+@container (min-width: 55.4rem) { .zp-grid > .zp-tile { --n: 7; } }
+@container (min-width: 63.4rem) { .zp-grid > .zp-tile { --n: 8; } }
+@container (min-width: 71.4rem) { .zp-grid > .zp-tile { --n: 9; } }
+.zp-group { flex: 0 0 100%; margin: .7rem 0 0; text-align: center; font: 600 var(--fs-xs)/1.2 var(--font-ui); letter-spacing: .2em; text-transform: uppercase; color: var(--muted); }
 .zp-tile { position: relative; display: grid; justify-items: center; align-content: start; gap: .2rem; padding: .5rem .4rem .6rem; border: 1px solid var(--border);
   border-radius: var(--r-lg); background: var(--bg2); color: var(--text); font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent;
   transition: border-color .18s var(--ease-out), box-shadow .18s var(--ease-out), transform .18s var(--ease-out); }
 .zp-tile .pk-art { width: min(100%, 6.4rem); margin: 0; }
 .zp-tile-n { max-width: 100%; font: 600 var(--fs-sm)/1.2 var(--font-head); text-align: center; overflow-wrap: break-word; hyphens: auto; }
+/* колонка плитки не шире самой плитки: длинное имя («Изобретатель») переносится по мягкому переносу из zero-player.js */
+.zp-tile { grid-template-columns: minmax(0, 1fr); }
 .zp-tile.on { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent), 0 0 1.4rem var(--accent-soft); }
 .zp-tile.off { opacity: .4; filter: grayscale(.75); cursor: not-allowed; }
 .zp-tile:focus-visible, .zp-sub:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-off); }
@@ -74,8 +84,20 @@ main.zero-page { max-width: none; margin: 0; padding: 0; }
 .zp-bar { position: sticky; bottom: 0; z-index: 2; display: grid; gap: .5rem; width: 100%; box-sizing: border-box; margin-top: .4rem;
   padding: .75rem .95rem calc(.75rem + env(safe-area-inset-bottom)); border: 1px solid var(--border); border-bottom: 0;
   border-radius: var(--r-xl) var(--r-xl) 0 0; background: color-mix(in srgb, var(--panel) 95%, transparent); box-shadow: var(--elev-3); backdrop-filter: blur(10px); }
-.zp-about { display: -webkit-box; margin: 0; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--muted); font-size: var(--fs-sm); line-height: 1.4; }
-.zp-about b { color: var(--text); }
+.zp-about { display: grid; gap: .1rem; box-sizing: border-box; width: calc(100% + 1.2rem); margin: -.4rem -.6rem 0; padding: .4rem .6rem; border: 0;
+  border-radius: var(--r-md); background: none; color: var(--muted); font: var(--fs-sm)/1.4 var(--font-ui); text-align: left; }
+button.zp-about { cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background-color .18s var(--ease-out); }
+button.zp-about:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: 0; }
+button.zp-about:active { background: var(--hover); }
+@media (hover: hover) { button.zp-about:hover { background: var(--hover); } }
+.zp-about-h { display: flex; align-items: baseline; gap: .2rem .55rem; min-width: 0; }
+.zp-about-h b { color: var(--text); font: 600 var(--fs-md)/1.25 var(--font-head); }
+.zp-about-h small { color: var(--muted); font-size: var(--fs-sm); white-space: nowrap; }
+.zp-about-t { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.zp-more { display: inline-flex; flex: none; align-items: center; gap: .15em; margin-left: auto; color: var(--accent-text); font: 600 var(--fs-sm)/1.25 var(--font-ui); }
+.zp-more .ic { width: 1.05em; height: 1.05em; }
+.zp-about-empty { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem .8rem; }
+.zp-about-empty .zp-more { min-height: 1.6rem; }
 .zp-subs { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
 .zp-subs-t { margin-right: .25rem; font: 600 var(--fs-xs)/1 var(--font-ui); letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
 .zp-sub { padding: .4em .85em; border: 1px solid var(--border); border-radius: var(--r-chip); background: transparent; color: var(--text);
@@ -115,6 +137,8 @@ main.zero-page { max-width: none; margin: 0; padding: 0; }
 .zp-count { margin: .2rem 0 0; color: var(--muted); }
 .zp-count b { color: var(--text); font-family: var(--font-num); }
 .zp-take { color: var(--muted); font-size: var(--fs-sm); }
+.zp-links { display: flex; flex-wrap: wrap; justify-content: center; gap: .3rem 1.6rem; margin: .2rem 0 0; }
+.zp-read-open { margin-top: .4rem; }
 @keyframes zp-drop { from { opacity: 0; transform: translateY(-46px) rotate(-16deg); } 25% { opacity: 1; } }
 
 /* герой: собран, на переделке, ждёт Мастера, согласован */
@@ -186,6 +210,61 @@ main.zero-page { max-width: none; margin: 0; padding: 0; }
 .zg-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
 .zg-foot:empty { display: none; }
 
+/* ---------- окно «Подробнее»: запись справочника о классе или расе (static/zero-read.js) ----------
+   Высота окна постоянная — при листании оно не прыгает; шапка и кнопки на месте, прокручивается только запись. */
+dialog.modal.zd { padding: 0; overflow: hidden; height: min(54rem, calc(100dvh - 2rem)); max-height: none; }
+dialog.modal.zd[open] { display: flex; flex-direction: column; }
+.zd-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .3rem 1rem;
+  padding: var(--sp-5) var(--sp-6) var(--sp-3); border-bottom: 1px solid var(--hairline); }
+.zd-head:has(.zd-art[hidden]) { grid-template-columns: minmax(0, 1fr) auto; }
+.zd-art { width: 4.4rem; }
+.zd-art[hidden] { display: none; }
+.zd-art .pk-art { width: 100%; margin: 0; }
+.zd-art .pk-art b { font-size: var(--fs-3xl); }
+.zd-head-t { min-width: 0; }
+.zd-eyebrow { margin: 0; font: 600 var(--fs-xs)/1.2 var(--font-ui); letter-spacing: .2em; text-transform: uppercase; color: var(--accent-text); }
+.zd-title { margin: .2rem 0 0; font: var(--head-weight, 600) var(--fs-2xl)/1.15 var(--font-head); overflow-wrap: break-word; }
+.zd-kicker { margin: .25rem 0 0; color: var(--muted); font-size: var(--fs-sm); }
+.zd-kicker[hidden] { display: none; }
+.zd-x { align-self: start; }
+.zd-taken { margin: 0; padding: .55rem var(--sp-6); border-bottom: 1px solid color-mix(in srgb, var(--red) 40%, var(--border));
+  background: color-mix(in srgb, var(--red) 10%, transparent); font-size: var(--fs-sm); }
+.zd-taken[hidden] { display: none; }
+.zd-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--sp-4) var(--sp-6) var(--sp-5); }
+.zd-body:focus { outline: none; }
+.zd-body[aria-busy="true"] > .ref-rec { opacity: .55; }
+.zd-load { margin: 3rem 0; text-align: center; }
+/* имя и строка под ним — в шапке окна; закладки, заметки и «назад к списку» справочника здесь не нужны */
+.zd-body .ref-rec > :is(.ref-back, .ref-kicker, .ref-title, .ref-tools, .ref-tv) { display: none; }
+.zd-body .ref-rec > .ref-lead:first-of-type { margin-top: 0; }
+.zd-foot { display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding: var(--sp-3) var(--sp-6) calc(var(--sp-3) + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--hairline); background: var(--panel); }
+.zd-nav { display: flex; gap: .5rem; min-width: 0; }
+.zd-step, .zd-back { min-width: 0; max-width: 13rem; gap: .3em; padding-inline: .7em 1em; }
+.zd-step[data-zd="next"] { padding-inline: 1em .7em; }
+.zd-step span, .zd-back span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zd-step .ic, .zd-back .ic { flex: none; width: 1.15em; height: 1.15em; }
+.zd-step[hidden], .zd-back[hidden], .zd-pick[hidden] { display: none; }
+.zd-pick { flex: none; min-width: 10rem; }
+.zd-pick.is-mine { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
+.zd-in-r { animation: zd-in-r .3s var(--ease-out) both; }
+.zd-in-l { animation: zd-in-l .3s var(--ease-out) both; }
+@keyframes zd-in-r { from { opacity: 0; transform: translateX(1.4rem); } }
+@keyframes zd-in-l { from { opacity: 0; transform: translateX(-1.4rem); } }
+@media (max-width: 560px) {
+  dialog.modal.zd { height: 92dvh; padding-top: 1.1em; }
+  .zd-head { gap: .2rem .8rem; padding: .1rem 1rem .75rem; }
+  .zd-art { width: 3.2rem; }
+  .zd-art .pk-art b { font-size: var(--fs-2xl); }
+  .zd-title { font-size: var(--fs-xl); }
+  .zd-taken { padding-inline: 1rem; }
+  .zd-body { padding: 1rem 1rem 1.2rem; }
+  .zd-foot { padding-inline: 1rem; }
+  .zd-step { padding-inline: .75em; }
+  .zd-step span { display: none; }
+  .zd-pick { flex: 1 1 auto; min-width: 0; }
+}
+
 @media (max-width: 30rem) {
   .zp-bar-row { flex-wrap: wrap; justify-content: center; }
   .zp-slip, .zp-throw { flex: 1 1 100%; }
@@ -193,5 +272,7 @@ main.zero-page { max-width: none; margin: 0; padding: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .zp-stage.zp-in > *, .zp-plus-art, .zp-ring-out, .zp-fall, .zp-hero.is-pending .zp-hero-mark, .zp-slip.is-folding { animation: none; }
-  .zp-plus-art, .zp-tile { transition: none; }
+  .zp-plus-art, .zp-tile, button.zp-about { transition: none; }
+  .zd-in-r, .zd-in-l { animation: none; }
 }
+.fx-reduced :is(.zd-in-r, .zd-in-l) { animation: none; }

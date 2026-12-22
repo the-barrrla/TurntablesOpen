@@ -1,0 +1,31 @@
+{# Тайный спасбросок: ждём ответов, потом итоги и что с ними сделать (a.AFF_ACTS). #}
+<ul class="aff-res">
+  {% for p in people %}
+  <li>{{ avatar(p.ch, 'mini-avatar') }}<span class="aff-res-t"><b>{{ p.ch.name }}</b><small>{{ p.sub }}</small></span>
+    {% if p.wait %}
+    <span class="aff-num wait">ждём</span>
+    <form class="aff-roll" data-aff-roll action="{{ p.url }}"{{ ' hidden' if not by_gm and p.ch.owner_id }}>
+      <label><span class="sr-only">Выпало на к20, {{ p.ch.name }}</span><input name="die1" type="number" min="1" max="20" inputmode="numeric" placeholder="к20" required></label>
+      {% if p.two %}<label><span class="sr-only">Вторая к20, {{ p.ch.name }}</span><input name="die2" type="number" min="1" max="20" inputmode="numeric" placeholder="к20" required></label>{% endif %}
+      <button class="btn btn-small">Вписать</button>
+    </form>
+    {% else %}
+    <span class="aff-num {{ p.cls }}">{{ '—' if p.cls == 'im' else p.total }}</span><b class="aff-say {{ p.cls }}">{{ p.word }}</b>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% if waiting %}
+<div class="aff-foot">
+  {% if not by_gm and waiting|selectattr('ch.owner_id')|list %}<button type="button" class="btn btn-ghost" data-aff-enter>{{ icon('u-dice') }} Вписать за игрока</button>{% endif %}
+  <button type="button" class="btn btn-ghost" data-aff-post="{{ url_for('aff_save_post', cid=c.id, rid=r.id) }}" data-fields='{"do": "cancel"}'>Отменить просьбу</button>
+</div>
+{% else %}
+<form class="aff-form" data-aff-form action="{{ url_for('aff_save_post', cid=c.id, rid=r.id) }}">
+  <input type="hidden" name="do" value="apply">
+  {% if form_tpl %}{% include form_tpl %}{% endif %}
+  {% if note %}<p class="aff-warn">{% for t, v in note %}<b>{{ t }}:</b> {{ v }} {% endfor %}</p>{% endif %}
+  <div class="aff-foot"><button class="btn">{{ yes|default(act.yes) }}</button>
+    {% if no|default(act.no) %}<button type="button" class="btn btn-ghost" data-aff-post="{{ url_for('aff_save_post', cid=c.id, rid=r.id) }}" data-fields='{"do": "skip"}'>{{ no|default(act.no) }}</button>{% endif %}</div>
+</form>
+{% endif %}

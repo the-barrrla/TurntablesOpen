@@ -387,7 +387,7 @@ def import_canvas(files, images, report, overwrite):
             report["errors"].append(f"{p}: не похоже на доску Obsidian")
             continue
         content = dumps(clean(raw, images))
-        row = db.execute("SELECT * FROM articles WHERE title_key = ?", (A.key_of(title),)).fetchone()
+        row = A.vault_article(db, p, title)
         if row is not None and row["kind"] != KIND:          # «Карта.md» и «Карта.canvas»
             title = title[:120 - len(SUFFIX)] + SUFFIX
             row = db.execute("SELECT * FROM articles WHERE title_key = ?", (A.key_of(title),)).fetchone()

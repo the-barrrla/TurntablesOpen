@@ -66,6 +66,15 @@ ok(L.match_alignment("Хаотич. Нейтральный")["id"] == "cn" and L
 ok(L.match_background("Гильд. Ремесленник")[0]["id"] == "guild_artisan", "предыстория сокращением")
 ok(L.find_spell("Огненный снаряд [Fire Bolt]")["id"] and L.find_spell("Волшебная рука"), "заклинание по [английскому] и по-русски")
 ok(L.find_spell("Невидимый щит") is None, "выдуманное заклинание не угадывается")
+eq = {n: note for n, _h, _q, note in L.parse_equipment([
+    "Контейнер для свитков, битком набитый вашими молитвами и изысканиями, тёплое одеяло, "
+    "карта города, в котором вы выросли, талисман, такой как кроличья лапка, сломанный клинок, закалённый стальной меч"])[0]}
+ok(list(eq) == ["Контейнер для свитков", "тёплое одеяло", "карта города", "талисман", "сломанный клинок", "закалённый стальной меч"]
+   and eq["Контейнер для свитков"] == "Битком набитый вашими молитвами и изысканиями" and eq["карта города"] == "В котором вы выросли",
+   f"пояснение после запятой — заметка к вещи, а не вторая вещь ({eq})")
+its, _rest, money = L.parse_equipment(["Священный символ, поясной кошель с 15 зм, 5 зм", "Монеты: 3 см и 2 мм"])
+ok(money == {"gp": 20, "sp": 3, "cp": 2} and [n for n, *_ in its] == ["Священный символ", "поясной кошель"],
+   f"«5 зм» и «кошель с 15 зм» в тексте снаряжения — монеты, а не вещи ({money}, {[n for n, *_ in its]})")
 
 res = L.build(L.read_file(json.dumps(ROGUE))[0], A.clean_character_data)
 d, rep = res["data"], res["report"]
@@ -88,8 +97,8 @@ ok("Странный амулет" in names and not names["Странный ам
 ok(res["coins"]["gp"] == 15 and res["coins"]["sp"] == 3, "монеты")
 ok("неподходящий" in json.dumps(d.get("personality"), ensure_ascii=False) and "стеклодува" in d.get("backstory", "")
    and "гильдии" in d.get("notes", "") and str(d.get("age")) == "120", "черты характера, предыстория, заметки, возраст")
-miss = " | ".join(t for _, t in rep["missing"])
-ok("Странный амулет" in miss and "Тайный свист" in miss, f"не найденное — списком ({miss})")
+miss = " | ".join([t for _, t in rep["missing"]] + [u["name"] for u in rep["unknown"]])
+ok("Странный амулет" in miss and "Тайный свист" in miss, f"не найденное — списком «Нового для сайта» ({miss})")
 ok(not d.get("spell_ids"), "у плута-вора нет заклинаний")
 
 wres = L.build(L.read_file(json.dumps(WIZARD))[0], A.clean_character_data)
@@ -97,6 +106,102 @@ ok({"fire-bolt", "magic-missile"} <= set(wres["data"]["spell_ids"]) and any(L.fi
    f"заклинания по названиям ({wres['data']['spell_ids']})")
 ok("Невидимый щит" in " | ".join(t for _, t in wres["report"]["missing"]) or "Невидимый щит" in str(wres["report"].get("spells_missing")),
    "не найденное заклинание — в списке")
+
+PURSE = {"charClass": "Плут", "level": 1, "race": "Человек", "background": "Отшельник"}
+pres = L.build(L.read_file(json.dumps(hero("Кошель Проба", PURSE, {"dex": 15},
+                                              text={"equipment": doc("Ломик, поясной кошель с 15 зм")})))[0], A.clean_character_data)
+ok(pres["coins"]["gp"] == 15 and "Кошель" in {it["name"] for it in pres["items"]}
+   and not any("зм" in it["name"] for it in pres["items"]), f"пустые поля монет — деньги из текста снаряжения ({pres['coins']})")
+pres = L.build(L.read_file(json.dumps(hero("Кошель Проба", PURSE, {"dex": 15}, coins={"gp": 7},
+                                              text={"equipment": doc("Ломик, 5 зм")})))[0], A.clean_character_data)
+ok(pres["coins"]["gp"] == 7 and "не добавлены" in " ".join(pres["report"]["texts"]),
+   f"поля монет LSS заполнены — деньги из текста не удваиваются ({pres['coins']})")
+
+# ---------- откуда навык: LSS хранит только отметку, источник сайт находит сам ----------
+from turntables import dnd_data as D, proficiencies as PR
+
+
+def came(info, skills, **kw):
+    """(источники навыков {id: откуда}, недобранные выборы, данные, отчёт) загруженного героя."""
+    r = L.build(L.read_file(json.dumps(hero("Навык Проба", info, {}, skills=[(s, 1) if isinstance(s, str) else s for s in skills], **kw)))[0],
+                A.clean_character_data)
+    res = PR.resolve(r["data"])
+    return ({k[6:]: v[0] for k, v in res["owned"].items() if k.startswith("skill:")}, {p["id"] for p in res["pending"]}, r["data"], r["report"])
+
+
+NOSRC = "Дополнительно / прежняя запись"
+src, pend, dat, rp = came({"charClass": "Монах", "level": 7, "race": "Дженази воздуха", "background": "Чужеземец"},
+                          ["athletics", "survival", "insight", "religion"],
+                          text={"prof": doc("Инструменты: лютня, инструменты алхимика")})
+ok(src["athletics"] == src["survival"] == "Чужеземец" and dat["proficiency_choices"]["class:monk:skills"] == ["skill:insight", "skill:religion"]
+   and NOSRC not in src.values() and "class:monk:skills" not in pend, f"навык предыстории не занимает место навыка класса ({src})")
+ok(dat["proficiency_choices"].get("bg:outlander:tools") == ["tool:lute"]
+   and dat["proficiency_choices"].get("class:monk:tools") == ["tool:alchemists-supplies"],
+   f"инструменты: лютня — Чужеземцу, алхимия — монаху, оба места закрыты ({dat['proficiency_choices']})")
+src, pend, dat, rp = came({"charClass": "Плут", "level": 1, "race": "Полуэльф", "background": "Прислужник"},
+                          ["investigation", "perception", "performance", "sleight of hand", "insight", "religion", "stealth", "history"])
+ok(NOSRC not in src.values() and not {"class:rogue:skills", "race:half-elf:skills"} & pend and src["history"] == "Полуэльф: Навыки расы",
+   f"что плуту не положено — навык расы, а класс и раса заполнены ({src})")
+src, pend, dat, rp = came({"charClass": "Плут", "level": 1, "race": "Лесной эльф", "background": "Моряк"}, ["perception", "athletics", "arcana"])
+ok(NOSRC not in src.values(), f"Восприятие и от расы, и от предыстории — навык взамен повтора ({src})")
+src, pend, dat, rp = came({"charClass": "Бард", "charSubclass": "Коллегия знаний", "level": 3, "race": "Тифлинг", "background": "Прислужник"},
+                          ["insight", "religion", "performance", "persuasion", "deception", "arcana", "nature", "history"])
+marked = {s["id"] for s in D.compute(dat)["skills"] if s["prof"]}
+ok(len(dat["choices"].get("lore_skills", [])) == 3 and len(dat["proficiency_choices"]["class:bard:skills"]) == 3 and NOSRC not in src.values()
+   and marked == {"insight", "religion", "performance", "persuasion", "deception", "arcana", "nature", "history"},
+   f"навыки коллегии знаний — в выбор подкласса ({dat['choices']})")
+src, pend, dat, rp = came({"charClass": "Жрец", "charSubclass": "Домен знаний", "level": 1, "race": "Тифлинг", "background": "Солдат"},
+                          ["athletics", "intimidation", "medicine", "persuasion", ("arcana", 2), ("nature", 2)])
+sk = {s["id"]: s for s in D.compute(dat)["skills"]}
+ok(set(dat["choices"].get("knowledge_skills", [])) == {"arcana", "nature"} and not dat["expertise"]
+   and sk["arcana"]["expert"] and sk["nature"]["expert"] and not sk["medicine"]["expert"], f"домен знаний: владение и компетентность даёт умение ({dat['choices']})")
+src, pend, dat, rp = came({"charClass": "Волшебник", "level": 1, "race": "Тифлинг", "background": "Мудрец"}, ["arcana", "history", "insight", "medicine", "stealth"])
+ok(src["stealth"] == NOSRC and list(src.values()).count(NOSRC) == 1 and any("без источника: Скрытность" in t for t in rp["differs"]),
+   f"лишний навык остаётся у героя, и предпросмотр о нём говорит ({rp['differs']})")
+
+# ---------- подкласс по тексту умений: поле в LSS часто пустое ----------
+from turntables import classes_data as CD
+
+
+def guess(cls, level, *paras):
+    g = L.guess_subclass(D.CLASSES_BY_ID[cls], level, list(paras))
+    return (g[0] or {}).get("id"), g[1], g[2]
+
+
+bad = []
+for c in D.CLASSES:
+    for sc in c["subclasses"]:
+        for line in (f"{sc['name']}:", f"Подкласс - {sc['name']}", f"Способности архетипа ({sc['name'].upper()}):"):
+            if guess(c["id"], 20, line)[0] != sc["id"]:
+                bad.append(line)
+        if guess(c["id"], 20, *[f"{f[1]}. Описание" for f in CD.SUBFEATURES[(c["id"], sc["id"])]])[0] != sc["id"]:
+            bad.append(f"умения: {sc['name']}")
+    if guess(c["id"], 20, *[f"{f[1]}. {f[2]}" for f in CD.FEATURES[c["id"]]]) != (None, [], ""):
+        bad.append(f"ложно по умениям класса: {c['name']}")
+ok(not bad, f"каждый подкласс узнаётся по названию и по своим умениям, а умения класса подкласс не выдают ({bad})")
+ok(guess("rogue", 7, "Архетип:", "Шепот мертвых", "МОГИЛЬНЫЕ ВОПЛИ (3к6)")[:2] == ("phantom", ["Шёпот мёртвых", "Могильные вопли"]), "без названия — по умениям")
+ok(guess("wizard", 20, "ХРОНО-СДВИГ Когда вы или видимое существо совершает атаку")[0] == "chronurgy", "умение без знака после названия")
+ok(guess("ranger", 7, "Архетип - Сумрачный Охотник")[0] == "gloom_stalker", "«Архетип — …»")
+ok(guess("cleric", 7, "Домен Бури (Бог Кхулдинар):")[0] == "tempest", "название с пояснением в скобках")
+ok(guess("bard", 3, "Подкласс -- Коллегия Маэстро:") == (None, [], "Коллегия Маэстро"), "самодельный подкласс — не угадывается, название сохраняется")
+ok(guess("monk", 7, "Путь тени:", "Путь милосердия:") == (None, [], ""), "названы два подкласса — не угадываем")
+ok(guess("monk", 2, "Путь тени:")[0] is None, "уровень ещё не даёт подкласса")
+ok(guess("rogue", 7, "Мой наставник был вор и разведчик, его звали Чемпион.", "Воровской жаргон")[0] is None, "обычные слова в тексте — не подкласс")
+
+SHADOW = {"charClass": "Монах", "charSubclass": "", "level": 7, "race": "Человек", "background": "Чужеземец"}
+gres = L.build(L.read_file(json.dumps(hero("Тень Проба", SHADOW, {}, text={"traits": doc(
+    "Путь тени:", "• Техника тени", "Шаг тени (60 футов) - в темноте", "СПОКОЙСТВИЕ РАЗУМА",
+    "Если вы очарованы или испуганы, вы можете действием окончить этот эффект.", "Талисман брата: светится рядом с нежитью")})))[0],
+    A.clean_character_data)
+grow = next(x for x in gres["report"]["rows"] if x["label"] == "Подкласс")
+ok(gres["data"]["subclass"] == "shadow" and grow["state"] == "approx" and "Техника тени" in gres["report"]["guessed"]["by"], f"герой получает подкласс, помечен «похоже» ({grow})")
+left = gres["data"]["features"].splitlines()
+ok(not any("Техника" in x or "Шаг тени" in x for x in left) and "Талисман брата: светится рядом с нежитью" in left, f"умения подкласса не повторяются текстом, своё осталось ({left})")
+ok("СПОКОЙСТВИЕ РАЗУМА" in left, "пояснение отдельной строкой не остаётся без своего заголовка")
+gres = L.build(L.read_file(json.dumps(hero("Тень Проба", dict(SHADOW, charSubclass="Путь милосердия"), {}, text={"traits": doc("Путь тени:")})))[0], A.clean_character_data)
+ok(gres["data"]["subclass"] == "mercy" and not gres["report"].get("guessed"), "поле подкласса заполнено — берётся оно, а не текст")
+gres = L.build(L.read_file(json.dumps(hero("Тень Проба", SHADOW, {})))[0], A.clean_character_data)
+ok(next(x for x in gres["report"]["rows"] if x["label"] == "Подкласс")["state"] == "none", "подкласса нет ни в поле, ни в тексте — строка «нет в файле»")
 
 # ---------- страницы ----------
 pl, gm = client("pl"), seed.gm
@@ -122,7 +227,7 @@ payload_all = html.unescape(re.search(r'name="payload" value="([^"]*)"', K).grou
 
 r = pl.post("/character/import-lss", data={"csrf_token": pl.t, "payload": payload_all, "pick": "0"})
 V = r.get_data(as_text=True)
-ok(r.status_code == 200 and "Создать героя" in V and "Не нашлось на сайте" in V, "предпросмотр с кнопкой создания")
+ok(r.status_code == 200 and "Создать героя" in V and "Новое для сайта" in V, "предпросмотр с кнопкой создания")
 ok("Плут" in V and "Лесной эльф" in V and "Вор" in V and "нашлось" in V, "предпросмотр: что нашлось")
 ok("Странный амулет" in V and "Тайный свист" in V, "предпросмотр: что не нашлось")
 ok("база 15" in V, "предпросмотр: база характеристики без прибавки расы")

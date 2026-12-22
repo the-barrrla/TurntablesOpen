@@ -82,7 +82,14 @@
   function total(d, sum, kind) { var t = sum + d.mod; return kind === 'roll' ? t : Math.max(0, t); }
   function average(d) { return Math.floor(d.n * (d.die + 1) / 2 + d.mod); }
 
-  var api = {find: find, context: context, label: label, range: range, total: total, average: average};
+  /* Крит по правилу кампании: dice — костей вдвое больше (label, range), max — к обычному броску максимум костей,
+     double — итог вдвое. sum — что выпало; для dice — на удвоенных костях. */
+  function critTotal(d, sum, mode) {
+    var t = total(d, sum, 'damage');
+    return mode === 'max' ? t + d.n * d.die : mode === 'double' ? 2 * t : t;
+  }
+
+  var api = {critTotal: critTotal, find: find, context: context, label: label, range: range, total: total, average: average};
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
   root.DiceText = api;
   var doc = root.document;
@@ -204,14 +211,20 @@
     var eff = {heal: 'heal', temp: 'temp', damage: 'damage'}[res.kind];
     // лечение и временные хиты при виде действия «Атака» недоступны — переключаем вид на «Лечение»
     if (eff && !setRadio(f, 'effect', eff) && eff !== 'damage' && setRadio(f, 'type', 'heal')) setRadio(f, 'effect', eff);
-    var a = f.elements.amount, was = add ? Math.max(0, parseInt(a.value, 10) || 0) : 0;
-    a.value = was + res.total;
+    var a = f.elements.amount, was = add ? Math.max(0, parseInt(a.value, 10) || 0) : 0, put = res.total;
+    var fc = f.elements.crit, fm = f.elements.crit_max;
+    if (res.raw != null && fc && !fc.disabled && !fc.closest('[hidden]')) {       // крит «максимум» или «вдвое» досчитает само «Действие»
+      put = res.raw;
+      fc.checked = true; fc.dispatchEvent(new Event('change', {bubbles: true}));
+      if (root.DamageParts && root.DamageParts.critMax && res.max) root.DamageParts.critMax((add ? parseInt(fm.value, 10) || 0 : 0) + res.max);
+    }
+    a.value = was + put;
     a.dispatchEvent(new Event('input', {bubbles: true}));
     a.dispatchEvent(new Event('change', {bubbles: true}));
     var dt = f.elements.dtype;
     if (res.kind === 'damage' && res.dtype && dt && !dt.disabled && !add && (!dt.value || res.force)) dt.value = res.dtype;
     if (res.title && f.elements.desc && !f.elements.desc.value.trim()) f.elements.desc.value = res.title.slice(0, 120);
-    return was + res.total;
+    return was + put;
   }
   /* После перехода на «Действие»: выбрать тот же источник в списках страницы (действие существа, оружие, заклинание, умение),
      если он там есть под тем же названием, и вписать итог. */
@@ -259,10 +272,15 @@
     if (!(d.n > 0) || !SIZES[d.die]) return;
     var near = around(btn), ctx = btn.closest('.sb-core') ? {kind: 'roll', dtype: ''} : context(near.before, near.after);
     var src = source(btn), dest = destination(btn), kind = ctx.kind;
+    var MODE = dest.mode === 'fill' && dest.form.dataset.crit || root.LIVE && root.LIVE.crit || 'dice';
+    var CRIT = {dice: 'Критическое попадание — костей вдвое больше', max: 'Критическое попадание — плюс максимум костей (' + d.n * d.die + ')',
+      double: 'Критическое попадание — итог вдвое больше'}[MODE];
     close();
     dlg = doc.createElement('dialog');
     dlg.className = 'dice-dlg'; dlg.id = 'dice-modal';
     dlg.setAttribute('aria-labelledby', 'dice-h');
+    // заклинание со спасброском («Действие» погасило у него галочку крита): крита не бывает
+    var noCrit = dest.mode === 'fill' && btn.closest('.spell-nums-hint') && dest.form.elements.crit && dest.form.elements.crit.disabled;
     var word = kind === 'damage' ? 'в урон' : kind === 'heal' ? 'в лечение' : kind === 'temp' ? 'во временные хиты' : 'в «Сколько»';
     var main = dest.mode === 'fill' ? '<button class="btn" data-dice-do="fill">Вписать ' + word + '</button>'
       : dest.mode === 'go' ? '<button class="btn" data-dice-do="go">' + icon('u-action') + ' Открыть «Действие» с этим числом</button>' : '';
@@ -273,7 +291,7 @@
       (src.sub ? '<p class="rq-hero">' + esc(src.sub) + '</p>' : '') +
       '<div class="rq-who"><span class="rq-bonus"><small>Кости</small><b class="dice-f"></b></span></div>' +
       '<p class="roll-how"></p>' +
-      (kind === 'damage' ? '<label class="check small dice-crit"><input type="checkbox" name="crit"> <span>Критическое попадание — костей вдвое больше</span></label>' : '') +
+      (kind === 'damage' && !noCrit ? '<label class="check small dice-crit"><input type="checkbox" name="crit"> <span>' + CRIT + '</span></label>' : '') +
       '<form class="roll-form rq-form" novalidate>' +
       '<div class="rq-dice"><label class="rq-die"><span class="dice-l"></span><input name="sum" type="number" inputmode="numeric" autocomplete="off" placeholder="—"></label></div>' +
       '<p class="rq-sum" aria-live="polite"></p>' +
@@ -283,9 +301,14 @@
     (btn.closest('dialog[open]') || doc.body).appendChild(dlg);
     var f = dlg.querySelector('form'), inp = f.elements.sum, sumEl = dlg.querySelector('.rq-sum'), msg = dlg.querySelector('.roll-msg');
     var critEl = dlg.querySelector('input[name=crit]'), addP = dlg.querySelector('.dice-add');
-    var crit = function () { return !!(critEl && critEl.checked); };
+    var critNow = function () { return !!(critEl && critEl.checked); };
+    var crit = function () { return MODE === 'dice' && critNow(); };          // вдвое больше костей — только по правилам книги
+    var sumOf = function (v) { return critNow() && MODE !== 'dice' ? critTotal(d, v, MODE) : total(d, v, kind); };
+    // в «Действии» крит уже отмечен: кости атаки там удвоены в самой подсказке, а у заклинания — нет
+    if (critEl && (MODE !== 'dice' || btn.closest('.spell-nums-hint')) && dest.mode === 'fill' && dest.form.elements.crit && dest.form.elements.crit.checked && !dest.form.elements.crit.disabled) critEl.checked = true;
     var value = function () { var r = range(d, crit()), v = parseInt(inp.value, 10); return v >= r.min && v <= r.max ? v : null; };
-    var res = function () { return {kind: kind, dtype: ctx.dtype, title: src.title, total: total(d, value(), kind)}; };
+    var res = function () { return {kind: kind, dtype: ctx.dtype, title: src.title, total: sumOf(value()),
+      raw: critNow() && MODE !== 'dice' ? total(d, value(), kind) : null, max: MODE === 'max' ? d.n * d.die : 0}; };
     // одна подсказка внизу — что делать с итогом; «бросайте за столом» уже сказано строкой «Бросьте …» сверху
     msg.textContent = dest.mode === 'none'
       ? 'Итог назовите вслух' + (root.LIVE && root.LIVE.admin ? ' или впишите в «Действие».' : ': урон и лечение записывает тот, кто действует.') : '';
@@ -306,9 +329,9 @@
         sumEl.textContent = inp.value === '' ? 'Впишите, что выпало, — итог посчитает сайт.' : 'На ' + dice + ' выпадает от ' + r.min + ' до ' + r.max + '.';
         return;
       }
-      var t = total(d, v, kind);
+      var t = sumOf(v), boost = critNow() && MODE !== 'dice' ? (MODE === 'max' ? ' <i>+' + d.n * d.die + '</i>' : ' <i>× 2</i>') : '';
       sumEl.classList.add('ready');
-      sumEl.innerHTML = '<span class="rq-eq">' + v + (d.mod ? ' <i>' + (d.mod > 0 ? '+' : '−') + Math.abs(d.mod) + '</i>' : '') + '</span> = <b>' + t + '</b>' +
+      sumEl.innerHTML = '<span class="rq-eq">' + (boost && MODE === 'double' && d.mod ? '(' : '') + v + (d.mod ? ' <i>' + (d.mod > 0 ? '+' : '−') + Math.abs(d.mod) + '</i>' : '') + (boost && MODE === 'double' && d.mod ? ')' : '') + boost + '</span> = <b>' + t + '</b>' +
         (kind === 'damage' ? '<span class="dice-unit">урон' + (ctx.dtype ? ' (' + esc(ctx.dtype) + ')' : '') + '</span>' : kind === 'heal' ? '<span class="dice-unit">лечение</span>' :
           kind === 'temp' ? '<span class="dice-unit">временные хиты</span>' : '');
     }

@@ -1,0 +1,59 @@
+{# «Ждёт Мастера»: новое из файла LSS, которого не было на сайте (turntables/homebrew.py, pending_for). Пока Мастер не решит,
+   это видят только он и игрок. Мастер: «Принять», «Это то же, что…», «Убрать»; владелец героя видит список. Нужны ch, is_admin. #}
+{% set offers = hb_pending(ch.id) %}
+{% if offers and (is_admin or ch.owner_id == current_user.id) %}
+<section class="card ref-offers" id="ref-offers" aria-labelledby="ref-offers-h">
+  <h2 class="card-title" id="ref-offers-h">{{ icon('u-quill') }} {{ 'Новое из файла игрока' if is_admin else 'Новое из файла ждёт Мастера' }}: {{ offers|length }}</h2>
+  {% if is_admin %}
+  <p class="rof-help">Этого не было на сайте. У героя оно уже работает, а в справочнике и в выборах его видите только вы и игрок, пока не решите.
+    «Принять» — в общий справочник. «То же, что…» — у героя станет то, что вы укажете, а сайт запомнит название.</p>
+  {% else %}
+  <p class="rof-help">У героя это уже есть. В общий справочник оно попадёт, когда Мастер примет, — до тех пор его видите только вы и Мастер.</p>
+  {% endif %}
+  <ul class="rof-list">
+    {% for o in offers %}{% set n = loop.index %}
+    <li class="rof-row">
+      <div class="rof-what">
+        <p class="rof-title"><span class="rof-cat">{{ o.what|capitalize }}</span> <a href="{{ url_for('ref_section', sec=o.sec, rid=o.rid) }}">{{ o.name }}</a></p>
+        {% if is_admin %}<p class="rof-hint">«Убрать» — {{ o.drop }}</p>{% endif %}
+      </div>
+      {% if is_admin %}
+      <div class="rof-acts">
+        <form method="post" action="{{ url_for('hb_offer_decide', kind=o.kind, rid=o.rid) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="back" value="{{ ch.id }}">
+          <button class="btn btn-small" name="act" value="accept">Принять</button>
+        </form>
+        <button type="button" class="btn btn-small btn-ghost" data-rof-toggle aria-expanded="false" aria-controls="rof-to-{{ n }}">То же, что…</button>
+        <form method="post" action="{{ url_for('hb_offer_decide', kind=o.kind, rid=o.rid) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="back" value="{{ ch.id }}">
+          <button class="btn btn-small btn-ghost" name="act" value="drop">Убрать</button>
+        </form>
+      </div>
+      <form class="rof-to" id="rof-to-{{ n }}" method="post" action="{{ url_for('hb_offer_decide', kind=o.kind, rid=o.rid) }}" hidden>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="back" value="{{ ch.id }}">
+        <div class="rof-field">
+          <label for="rof-in-{{ n }}">{{ o.what|capitalize }} на сайте</label>
+          <input id="rof-in-{{ n }}" name="to" data-suggest="{{ o.alias }}" data-suggest-list="rof-alias" data-suggest-max="12"
+                 autocomplete="off" placeholder="Начните вписывать название" required>
+        </div>
+        <button class="btn" name="act" value="alias">Заменить у героя</button>
+      </form>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% if is_admin %}
+  <script type="application/json" id="rof-alias">{{ hb_alias_lists()|tojson }}</script>
+  <script>
+  document.getElementById('ref-offers').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-rof-toggle]');
+    if (!b) return;
+    var f = document.getElementById(b.getAttribute('aria-controls')), open = f.hidden;
+    f.hidden = !open;
+    b.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open) f.querySelector('input[name=to]').focus();
+  });
+  </script>
+  {% endif %}
+</section>
+{% endif %}

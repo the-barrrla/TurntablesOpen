@@ -78,6 +78,8 @@
     list.style.left = Math.max(8, Math.min(r.left, innerWidth - list.offsetWidth - 8)) + 'px';
     if (innerHeight - r.bottom < h + 12 && r.top > innerHeight - r.bottom) { box.classList.add('up'); list.style.bottom = (innerHeight - r.top + 6) + 'px'; }
     else list.style.top = (r.bottom + 6) + 'px';
+    var room = (box.classList.contains('up') ? r.top : innerHeight - r.bottom) - 14;
+    if (list.offsetHeight > room) list.style.maxHeight = Math.max(room, 120) + 'px';      // не помещается ни вверх, ни вниз — короче, строки листаются
     var cur = rows.querySelector('[aria-selected="true"]') || rows.querySelector('.ps-opt:not([aria-disabled])');
     if (q) {
       q.focus();

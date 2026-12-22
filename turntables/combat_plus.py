@@ -14,17 +14,20 @@ from flask import abort, request
 
 from turntables import combat_rules as CR
 from turntables import marks as M
+from turntables import subclass_mech as SM
 
+from turntables import afflictions as _AF
 from turntables import group_saves as _GS
 from turntables import monsters_plus as _MP
 from turntables import explore_plus as _EX
 from turntables import items_plus as _IP
 from turntables import party_chase as _PC
+from turntables import poisons as _PS
 from turntables import reactions as _RA
 from turntables import resources_plus as _RS
 from turntables import spell_numbers as _SN
 
-SCHEMA = _SN.SCHEMA + _GS.SCHEMA + _RA.SCHEMA + _MP.SCHEMA + _RS.SCHEMA + _IP.SCHEMA + _PC.SCHEMA + _EX.SCHEMA + """
+SCHEMA = _SN.SCHEMA + _GS.SCHEMA + _RA.SCHEMA + _MP.SCHEMA + _RS.SCHEMA + _IP.SCHEMA + _PC.SCHEMA + _EX.SCHEMA + _AF.SCHEMA + _PS.SCHEMA + """
 CREATE TABLE IF NOT EXISTS attack_rolls (       -- броски атаки из окна «⚡ Действие»: итог ждёт записи действия
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     campaign_id INTEGER NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
@@ -109,6 +112,13 @@ def install(a):
 
     a.combat_creature = creature
 
+    def companion_magic(akey):
+        """Спутник с магическим природным оружием («Могущественный призыватель» пастыря, turntables/companions.py)."""
+        if not (akey.startswith("en:") and akey[3:].isdigit()):
+            return False
+        row = get_db().execute("SELECT extra FROM combatants WHERE id = ?", (int(akey[3:]),)).fetchone()
+        return bool(row and jload(row["extra"]).get("magic"))
+
     def sources(akey, cid):
         """Чем может атаковать участник: [{sel, name, bonus, dmg, dtype, melee, ranged, magical, crit_from, extra}]."""
         opts = a.actor_options(akey, cid)
@@ -128,7 +138,8 @@ def install(a):
                             "finesse": "finesse" in props, "light": "light" in props, "proficient": bool(w.get("proficient", True)),
                             "ability": w.get("ability", "str"), "ammo": "ammunition" in props,
                             "silver": bool(d.get("silvered")), "crit_from": crit_from, "extra": w.get("extra") or "",
-                            "notes": w.get("notes") or [], "weapon": True, "item": w["id"] if isinstance(w["id"], int) else None})
+                            "notes": w.get("notes") or [], "weapon": True, "item": w["id"] if isinstance(w["id"], int) else None,
+                            "srd": w.get("srd") or ""})
             mods = {x["id"]: a.dnd_data.mod(x["score"]) for x in calc["abilities"]}
             unarmed = next((w for w in opts["weapons"] if w.get("srd") == "unarmed"), None)
             for mid, mname in a.fx_hits.MELEE:
@@ -137,11 +148,12 @@ def install(a):
                 out.append({"sel": f"src-melee={mid}", "name": mname, "bonus": bonus, "dmg": dmg, "dtype": "дробящий", "melee": True,
                             "ranged": False, "magical": False, "crit_from": crit_from, "extra": "", "notes": [], "weapon": False,
                             "ability": (unarmed or {}).get("ability", "str")})
+        magic = companion_magic(akey)
         for i, act in enumerate(opts.get("monster_actions") or [], 1):
             p = CR.parse_monster_attack(act.get("hint"))
             if p:
                 out.append({"sel": f"src-monster={i}", "name": act["name"], "bonus": p["bonus"], "dmg": p["dmg"], "dtype": p["dtype"],
-                            "melee": p["melee"], "ranged": p["ranged"] and not p["both"], "thrown": p["both"], "magical": False,
+                            "melee": p["melee"], "ranged": p["ranged"] and not p["both"], "thrown": p["both"], "magical": magic,
                             "crit_from": 20, "reach": p["reach"],
                             "extra": " + ".join(f"{e['dice']} {e['dtype']}".strip() for e in p["extra"]), "notes": [], "weapon": True})
         return out
@@ -158,6 +170,8 @@ def install(a):
         except Exception:         # поле — подсказка, а не условие: без него окно работает как обычно
             return None
 
+    a.field_pair = field_pair
+
     def surprised(cid, key):
         cb = get_db().execute("SELECT * FROM combats WHERE campaign_id = ?", (cid,)).fetchone()
         if not cb or cb["round"] != 1:
@@ -166,6 +180,17 @@ def install(a):
         col, k = ("id", "enemy") if kind == "en" else ("ref_id", kind)
         row = get_db().execute(f"SELECT extra FROM combatants WHERE combat_id = ? AND kind = ? AND {col} = ?", (cb["id"], k, ref)).fetchone()
         return bool(row and jload(row["extra"]).get("surprised"))
+
+    def not_acted(cid, key):
+        """Первый раунд, а очередь цели ещё не дошла."""
+        cb = get_db().execute("SELECT * FROM combats WHERE campaign_id = ?", (cid,)).fetchone()
+        if not cb or cb["round"] != 1:
+            return False
+        kind, _, ref = key.partition(":")
+        order = a.combat_order(cb["id"])
+        idx = next((i for i, r in enumerate(order) if (str(r["id"]) == ref if kind == "en" else r["kind"] == kind and str(r["ref_id"]) == ref)),
+                   None)
+        return idx is not None and idx > cb["turn"]
 
     def attack_setup(cid, akey, tkey, sel, thrown=False):
         att, tgt = creature(akey, cid), creature(tkey, cid)
@@ -182,27 +207,50 @@ def install(a):
         live = {t["key"]: True for t in CR.toggles_for(calc, dict(src, melee=melee, ranged=ranged), att["st"].get("toggles"))
                 if t["on"] and t["ok"]} if att["kind"] == "pc" else {}       # тумблер действует, только если он есть у героя и подходит атаке
         reasons = CR.attack_reasons(att["conds"], att["st"]["exhaustion"], tgt["conds"], melee, ranged, att["marks"], tgt["marks"], tkey,
-                                    field, live, surprised(cid, tkey), assassin)
+                                    field, live, surprised(cid, tkey) or (assassin and not_acted(cid, tkey)), assassin,
+                                    src.get("ability") or ("dex" if ranged else "str"))
+        reasons += SM.target_reasons(tgt["marks"], akey)     # «Обет вражды»: ваши атаки по цели — с преимуществом
         auto, auto_why = CR.auto_crit(tgt["conds"], melee, (field or {}).get("ft"))
         if assassin and surprised(cid, tkey):
             auto, auto_why = True, "Убийство: попадание по застигнутому врасплох — критическое"
         cover = ((field or {}).get("cover") or {}).get("ac") or 0
         src = dict(src, melee=melee, ranged=ranged)
+        if att["kind"] == "pc" and any(m.get("sp") == "hexblade_curse" and m.get("src") == akey for m in tgt["marks"]):
+            src["crit_from"] = min(src.get("crit_from") or 20, 19)      # Проклятие ведьмовского клинка: крит на 19–20
+        if att["kind"] == "pc":                   # подсказка у оружия, ставшая добавкой «После попадания», в окне не повторяется
+            hints = CR.hit_hints(calc)
+            src["notes"] = [n for n in src.get("notes") or [] if not any(h in n for h in hints)]
+        if att["kind"] == "pc":                   # облик: «Священное оружие» +ХАР к попаданию, «Непобедимый покоритель» — крит с 19
+            src = SM.stance_attack(calc, att["marks"], akey, src)
         if att["kind"] == "pc":                   # тумблеры: «Мастер большого оружия», «Меткий стрелок», «Ярость»
             bonus, plus, tnotes = CR.apply_toggles(src, att["st"].get("toggles"), calc)
             src = dict(src, bonus=bonus, notes=list(src.get("notes") or []) + tnotes,
                        dmg=CR.add_mod(src["dmg"], plus))
+            for why, n in M.plain_mods(att["marks"], "atk"):          # глазная гниль: −1 к атакам (turntables/diseases.py)
+                src = dict(src, bonus=(src.get("bonus") or 0) + n, notes=list(src.get("notes") or []) + [f"{why}: {CR.fmt(n)} к атаке, уже в бонусе"])
         return {"att": att, "tgt": tgt, "src": src, "melee": melee, "ranged": ranged, "reasons": reasons, "auto": auto, "auto_why": auto_why,
                 "field": field, "cover": cover if isinstance(cover, int) else 0}
 
-    def dmg_hint(src, crit):
+    a.attack_setup = attack_setup
+
+    def dmg_hint(src, crit, mode="dice"):
+        """Подсказка урона. mode — как в кампании считается крит (turn_panel.CRIT_MODES)."""
         base = src["dmg"] or "—"
         extra = (" + " + src["extra"]) if src.get("extra") else ""
         dtype = f" {src['dtype']}" if src.get("dtype") else ""
         if not crit:
             return f"Урон: {base}{dtype}{extra}" + (f" (двумя руками {src['vers']})" if src.get("vers") else "")
+        if mode == "double":
+            return dmg_hint(src, False) + ". Впишите обычный бросок, сайт удвоит итог."
+        if mode == "max":
+            return dmg_hint(src, False) + ". Впишите обычный бросок, максимум костей сайт прибавит сам."
         return (f"Удвойте кости: {base}{extra} → {CR.crit_dice(base)}{(' + ' + CR.crit_dice(src['extra'])) if src.get('extra') else ''}{dtype}; "
                 "Скрытая атака, «Божественная кара» и другие кости урона тоже удваиваются, модификаторы — нет.")
+
+    def crit_info(cid, src):
+        """Окну урона: правило крита и максимум костей этой атаки (основной, дополнительный, двумя руками)."""
+        return {"mode": a.combat_rules_of(cid)["crit"], "max": CR.crit_max(src.get("dmg")), "extra": CR.crit_max(src.get("extra")),
+                "vers": CR.crit_max(src.get("vers"))}
 
     @app.route("/campaign/<int:cid>/attack/info")
     @a.login_required
@@ -215,13 +263,16 @@ def install(a):
         s = attack_setup(cid, akey, tkey, request.args.get("src", ""), request.args.get("thrown") == "1")
         if s is None:
             return {"ok": False, "error": "Выберите, чем атаковать и по кому."}, 400
+        s["reasons"] = a.mark_reasons(cid, akey, request.args.get("mh"), s["melee"]) + s["reasons"]       # «Пометка»: удар вслед
         out = {"ok": True, "bonus": s["src"]["bonus"], "bonus_txt": CR.fmt(s["src"]["bonus"]), "name": s["src"]["name"],
-               "dmg": dmg_hint(s["src"], False), "dmg_crit": dmg_hint(s["src"], True), "dtype": s["src"]["dtype"],
+               "dmg": dmg_hint(s["src"], False), "dmg_crit": dmg_hint(s["src"], True, a.combat_rules_of(cid)["crit"]),
+               "crit": crit_info(cid, s["src"]), "dtype": s["src"]["dtype"],
                "melee": s["melee"], "ranged": s["ranged"], "thrown_ok": bool(s["src"].get("thrown")),
                "reasons": s["reasons"], "auto": s["auto"], "auto_why": s["auto_why"], "crit_from": s["src"]["crit_from"],
                "target": s["tgt"]["name"], "notes": s["src"].get("notes") or [],
                "toggles": CR.toggles_for(s["att"]["calc"], s["src"], s["att"]["st"].get("toggles")) if s["att"]["kind"] == "pc" else [],
-               "attacks": attack_count(cid, akey, s["att"])}
+               "attacks": attack_count(cid, akey, s["att"]), "mark": a.mark_option(cid, akey, s["melee"]),
+               "poison": a.poison_note(cid, akey, s["src"]["sel"])}        # яд на клинке: спросим после попадания
         if a.is_admin():
             out["ac"] = s["tgt"]["ac"]
             out["cover"] = s["cover"]
@@ -245,6 +296,8 @@ def install(a):
             row = db.execute("SELECT * FROM npcs WHERE id = ?", (int(ref),)).fetchone()
             return a.npc_display(row) if row else ""
         return cr["name"]
+
+    a.combat_public_name = public_name
 
     def crit_scene(cid, s):
         """Сцена «Критическое попадание!» у всего стола и на телевизоре (static/fx-moments.js, crit-hit).
@@ -273,6 +326,7 @@ def install(a):
         s = attack_setup(cid, akey, tkey, f.get("src", ""), f.get("thrown") == "1")
         if s is None:
             return {"ok": False, "error": "Выберите, чем атаковать и по кому."}, 400
+        s["reasons"] = a.mark_reasons(cid, akey, f.get("mh"), s["melee"]) + s["reasons"]
         d1, d2 = CR.to_int(f.get("d1")), CR.to_int(f.get("d2"))
         if d1 is None or not 1 <= d1 <= 20 or (d2 is not None and not 1 <= d2 <= 20):
             return {"ok": False, "error": "Впишите, что выпало на к20 (от 1 до 20)."}, 400
@@ -292,12 +346,15 @@ def install(a):
                    + f" — {verdict.rstrip('!')}" + (f"; {mode_text}" if mode_text else ""))
         db = get_db()
         data = {"d1": d1, "d2": d2, "mode": mode, "bonus": bonus, "total": r["total"], "ac": ac, "hit": r["hit"], "crit": r["crit"],
-                "nat1": r["nat1"], "src": s["src"]["sel"], "name": s["src"]["name"], "melee": s["melee"], "ranged": s["ranged"],
-                "dtype": s["src"]["dtype"],
+                "nat1": r["nat1"], "nat20": r["nat20"], "src": s["src"]["sel"], "name": s["src"]["name"], "melee": s["melee"], "ranged": s["ranged"],
+                "dtype": s["src"]["dtype"], "crit_from": s["src"]["crit_from"], "auto": bool(auto),
                 "reasons": [x["id"] for x in s["reasons"] if (x["on"] if on is None else x["id"] in on)], "at": time.time()}
         rid = db.execute("INSERT INTO attack_rolls (campaign_id, actor, target, data, created_at) VALUES (?, ?, ?, ?, ?)",
                          (cid, akey, tkey, json.dumps(data, ensure_ascii=False), a.now())).lastrowid
         a.log_event(cid, gm_text, kind="combat", gm_only=True)
+        a.mark_strike(cid, akey, f.get("mh"))
+        if f.get("mark") == "1":
+            a.mark_from_roll(cid, akey, tkey, s["melee"])
         scene = crit_scene(cid, s) if r["crit"] else None
         if scene is None and r["nat1"] and s["att"]["kind"] == "pc":        # натуральная 1 героя: сцена у бросившего и на телевизоре
             tgt_name = public_name(cid, s["tgt"])
@@ -315,8 +372,8 @@ def install(a):
             reckless(cid, akey, s["att"])          # «Безрассудная атака»: атаки по нему с преимуществом до его хода
             db.commit()
         out = {"ok": True, "id": rid, "hit": r["hit"], "crit": r["crit"], "nat1": r["nat1"], "nat20": r["nat20"], "text": public,
-               "mode": mode, "mode_text": mode_text, "dmg": dmg_hint(s["src"], r["crit"]), "dtype": s["src"]["dtype"],
-               "addons": addons(cid, akey, s) if r["hit"] else [], "wait": wait}
+               "mode": mode, "mode_text": mode_text, "dmg": dmg_hint(s["src"], r["crit"], a.combat_rules_of(cid)["crit"]), "dtype": s["src"]["dtype"],
+               "addons": addons(cid, akey, s) + a.poison_addon(cid, akey, s["src"]["sel"]) if r["hit"] else [], "wait": wait}
         if scene:
             out["fx"] = scene
         if a.is_admin():
@@ -362,7 +419,7 @@ def install(a):
         calc, st = att["calc"], att["st"]
         cb, row = cb_row(cid, akey)
         econ = jload(row["econ"]) if row else {}
-        used = {k for k in ("sneak", "colossus") if cb and econ.get(k) == turn_key(cb)}
+        used = {k for k, v in econ.items() if cb and v == turn_key(cb) and (k in ("sneak", "colossus") or k.startswith("fx:"))}
         tv = a.tracker_view(att["ch"])
         slots = [x["level"] for x in tv["slots"] if x["max"] - x["used"] > 0]
         if tv.get("pact") and tv["pact"]["used"] < tv["pact"]["count"]:
@@ -374,7 +431,9 @@ def install(a):
         if tgt.get("row") is not None and tgt["row"]["hp_max"]:
             hurt = (tgt["row"]["hp"] if tgt["row"]["hp"] is not None else tgt["row"]["hp_max"]) < tgt["row"]["hp_max"]
         return CR.addons_for(calc, s["src"], (st.get("conc") or {}).get("spell", ""), slots, res,
-                             (tgt.get("mon") or {}).get("type_key", ""), hurt, used)
+                             (tgt.get("mon") or {}).get("type_key", ""), hurt, used,
+                             ctx={"toggles": st.get("toggles") or {}, "marks": st.get("marks") or [], "tmarks": tgt.get("marks") or [],
+                                  "akey": akey, "round": cb["round"] if cb else None})
 
     @app.route("/campaign/<int:cid>/toggle", methods=["POST"])
     @a.login_required
@@ -457,6 +516,25 @@ def install(a):
                 names.append({"stun": "Ошеломляющий удар", "maneuver": "Приём мастера боевых искусств"}[aid])
                 if aid == "stun" and target_key:
                     stun(cid, target_key, calc, row, pub_notes)
+            elif aid.startswith("fx:"):           # добавка из данных умения
+                spec = next((h for h in CR.on_hit_specs(calc) if "fx:" + h["key"] == aid), None)
+                if spec is None:
+                    continue
+                per_turn = spec.get("per", "turn") == "turn"
+                econ = jload(db.execute("SELECT econ FROM combatants WHERE id = ?", (row["id"],)).fetchone()["econ"]) if row and cb else {}
+                if per_turn and cb and econ.get(aid) == turn_key(cb):
+                    gm_notes.append(f"{a_ctx.name}: «{spec['name']}» уже был в этот ход — не засчитан.")
+                    continue
+                if spec.get("res"):
+                    spent, err = a.spend_resource(a_st, a_ctx, spec["res"], spec.get("n", 1))
+                    if err:
+                        gm_notes.append(f"{a_ctx.name}: {spec['name']} — {err}")
+                        continue
+                    spends.append(spent)
+                names.append(spec["name"])
+                if per_turn and row and cb:
+                    econ[aid] = turn_key(cb)
+                    db.execute("UPDATE combatants SET econ = ? WHERE id = ?", (json.dumps(econ), row["id"]))
             elif aid in ("sneak", "colossus", "hm", "hex"):
                 names.append({"sneak": "Скрытая атака", "colossus": "Убийца колоссов", "hm": "Метка охотника", "hex": "Сглаз"}[aid])
                 if aid in ("sneak", "colossus") and row and cb:
@@ -506,12 +584,20 @@ def install(a):
     _GS.install(a)                           # спасброски по области: /gsave/<id>/roll, /gsave/<id>/gm
     from turntables import common_actions    # общие действия: Уклонение, Помощь, Подготовка, Захват, Толчок…
     common_actions.install(a)
+    from turntables import disarm            # «Выбить оружие» и «На земле» (по настройке кампании)
+    disarm.install(a)
     from turntables import turn_panel        # панель «Мой ход», движение, «Закончить ход», общий ход героев
     turn_panel.install(a)
     _RA.install(a)                           # просьба о реакции: «Щит», «Невероятное уклонение», «Контрзаклинание?»
     _MP.install(a)                           # монстры и опыт: ЛД/ЛС, внезапность, логово, «Раздать опыт»
     from turntables import mob_attack        # атаки толпы (Руководство Мастера): «нужно 14 → по 3 на попадание → 2 из 6»
     mob_attack.install(a)
+    from turntables import cleave            # «Рассечение»: остаток урона — другому существу рядом
+    cleave.install(a)
+    from turntables import wounds            # «Массивный урон»: спасбросок Телосложения Сл 15 и таблица к10
+    wounds.install(a)
+    from turntables import marking           # «Пометка»: удар вслед уходящему, без траты реакции
+    marking.install(a)
     _RS.install(a)                           # отдых с выбором, «Источник магии», волна дикой магии
     _IP.install(a)                           # предметы: заряды, неопознанные и проклятые, боеприпасы, свет
     _PC.install(a)                           # погоня без поля: дорожка на «Отряде» и телевизоре
@@ -519,11 +605,28 @@ def install(a):
     app.jinja_env.globals["chase_heroes"] = lambda cid: [ch for ch in a.load_characters("c.campaign_id = ?", (cid,)) if ch["status"] == "alive"]
     from turntables import shapes            # «Дикий облик» и «Превращение»
     shapes.install(a)
+    _AF.install(a)                           # «Недуги»: карточки героя и подсказки Мастеру
+    _PS.install(a)                           # яды: клинок, укус, спасбросок, «можно добыть яд»
+    from turntables import fear              # «Страх» в окне «Мастер просит бросок»
+    fear.install(a)
     from turntables import companions_combat  # спутники и призванные существа в бою, скакун
     companions_combat.install(a)
     from turntables import rule_warnings     # предупреждения по правилам: бонусное заклинание, компоненты, «не складывается»…
     rule_warnings.install(a)
     app.jinja_env.globals["unproficient_armor"] = lambda ch: rule_warnings.unproficient_armor(a.load_items(ch["id"]), ch["calc"])
+    from turntables import injuries          # «Длительные травмы»: к20 по таблице, рана в листе, лечение
+    injuries.install(a)
+    from turntables import afflictions_win   # окно «Недуги»: кто чем болен, «Вылечить», «Раскрыть», тайный спасбросок
+    afflictions_win.install(a)
+    from turntables import cures, diseases          # болезни: заражение, симптомы, спасбросок по утрам
+    diseases.install(a)
+    cures.install(a)
+    from turntables import poison_items, poison_secret          # тайные яды; противоядие, набор отравителя, «Подсыпать»
+    poison_items.install(a)
+    poison_secret.install(a)
+    from turntables import madness, madness_win          # безумие: «Свести с ума», окно к100 у игрока, «Ужас»
+    madness.install(a)
+    madness_win.install(a)
 
     def take_roll(cid, rid, akey):
         """Бросок атаки для записи действия (один раз) или None."""
@@ -541,6 +644,38 @@ def install(a):
 
     a.take_attack_roll = take_roll
 
+    @app.route("/campaign/<int:cid>/attack/<int:rid>/redo", methods=["POST"])
+    @a.login_required
+    def attack_redo(cid, rid):
+        """Реакция цели потребовала второй к20: «Защищающая вспышка» — помеха, берётся меньший;
+        «Рунический щит», «Хроно-сдвиг» — переброс, берётся новый. Вписывает тот, кто бросал атаку."""
+        db = get_db()
+        row = db.execute("SELECT * FROM attack_rolls WHERE id = ? AND campaign_id = ? AND used = 0", (rid, cid)).fetchone()
+        if row is None:
+            abort(404)
+        actor = a.combat_creature(row["actor"], cid)
+        if not (a.is_admin() or actor and actor.get("owner") == a.current_user()["id"]):
+            abort(403)
+        d = jload(row["data"])
+        if not d.get("redo") or d.get("redo_done"):
+            return {"ok": False, "error": "Второй к20 здесь не нужен."}, 409
+        n = CR.to_int(request.form.get("d"), 0)
+        if not 1 <= n <= 20:
+            return {"ok": False, "error": "Впишите, что выпало на к20."}, 400
+        was = d["d1"] if d["mode"] == "normal" or d.get("d2") is None else (max(d["d1"], d["d2"]) if d["mode"] == "adv" else min(d["d1"], d["d2"]))
+        if d["redo"] == "dis":       # помеха: при преимуществе они гасят друг друга — берётся первый к20
+            take = d["d1"] if d["mode"] == "adv" else min(was, n)
+        else:
+            take = n
+        r = CR.roll_attack(take, None, "normal", d.get("bonus") or 0, d.get("ac"), d.get("crit_from") or 20, d.get("auto"))
+        d.update(total=r["total"], hit=r["hit"], crit=r["crit"], nat1=r["nat1"], nat20=r["nat20"], redo_done=True, redo_d=n)
+        db.execute("UPDATE attack_rolls SET data = ? WHERE id = ?", (json.dumps(d, ensure_ascii=False), rid))
+        verdict = "критическое попадание" if r["crit"] else "попадание" if r["hit"] else "промах"
+        a.log_event(cid, f"🎯 второй к20 {n} → берётся {take}: {r['total']}" + (f" против КД {d['ac']}" if d.get("ac") is not None else "")
+                    + f" — {verdict}", kind="combat", gm_only=True)
+        db.commit()
+        return {"ok": True, "hit": r["hit"], "crit": r["crit"], "take": take, "total": r["total"], "text": verdict}
+
     def use_help_marks(st, reason_ids):
         """Помощь даёт преимущество на первую атаку: использованная метка снимается."""
         for rid in reason_ids or []:
@@ -550,12 +685,23 @@ def install(a):
     a.use_help_marks = use_help_marks
 
     # ---------------- урон из нескольких видов и защиты цели (1.10) ----------------
-    def damage_parts(f, amount):
-        """Части урона из формы: общее «Сколько» с видом и строки «+ ещё вид» → [{"n", "dt", "dts", "ru"}]."""
-        rows = [(amount, f.get("dtype", ""))] + list(zip(f.getlist("part_n"), f.getlist("part_dt")))
+    def crit_maxes(f):
+        """Максимум костей из формы: у основного урона и у каждой строки «+ ещё вид» (для крита «максимум + бросок»)."""
+        return [max(0, min(999, CR.to_int(v, 0) or 0)) for v in [f.get("crit_max")] + f.getlist("part_cm")]
+
+    a.crit_maxes = crit_maxes
+
+    def damage_parts(f, amount, crit="dice"):
+        """Части урона из формы: общее «Сколько» с видом и строки «+ ещё вид» → [{"n", "dt", "dts", "ru"}].
+        crit — правило критического удара, если это крит: «max» и «double» сайт считает сам, для «dice» числа готовые."""
+        rows = [(amount if f.get("amount") not in (None, "") else "", f.get("dtype", ""))] + list(zip(f.getlist("part_n"), f.getlist("part_dt")))
+        maxes = crit_maxes(f)
         out = []
-        for n, dt in rows:
+        for i, (n, dt) in enumerate(rows):
+            given = str(n).strip() != ""
             n = max(0, CR.to_int(n, 0) or 0)
+            if given:
+                n = CR.crit_total(n, crit, maxes[i] if i < len(maxes) else 0)
             ids = CR.types_all(dt)
             if n or (dt or "").strip():
                 out.append({"n": n, "dt": ids[0] if ids else "", "dts": ids, "ru": " ".join((dt or "").split())[:30]})
@@ -573,6 +719,8 @@ def install(a):
             if ref.isdigit():
                 row = get_db().execute("SELECT data FROM items WHERE id = ?", (int(ref),)).fetchone()
                 return bool(row and jload(row["data"]).get("magic"))
+        if src_sel.startswith("src-monster="):
+            return companion_magic(akey)
         return src_sel.startswith("src-item=")
 
     a.source_magical = source_magical
@@ -608,7 +756,7 @@ def install(a):
             amount = int(f.get("amount") or 0)
         except ValueError:
             amount = 0
-        parts = damage_parts(f, amount)
+        parts = damage_parts(f, amount, a.combat_rules_of(cid)["crit"] if f.get("crit") else "dice")
         magical = source_magical(f.get("actor", ""), cid, f.get("src_sel", ""), f.get("type", ""))
         out = {}
         for tkey in f.getlist("target")[:30]:

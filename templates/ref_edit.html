@@ -1,0 +1,45 @@
+{# Правка записи справочника и своё Мастера. Форму строит static/homebrew.js
+   по виду записи (v); base — справочный вид (у своего — нет): у изменённых полей кнопка «↺ как в справочнике».
+   Отправляется одно поле data — JSON вида; сервер проверяет его (homebrew.clean) и хранит только отличия. #}
+{% extends "base.html" %}
+{% block title %}{{ title }}{% if v.name %} — {{ v.name }}{% endif %} · Справочник{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('homebrew.css') }}">{% endblock %}
+{% block mainclass %}container hb-page{% endblock %}
+{% block content %}
+{% set back = url_for('ref_section', sec=sec, rid=rid) if rid else url_for('ref_section', sec=sec) %}
+<header class="hb-head">
+  <a class="hb-back" href="{{ back }}">← {{ 'Справочник: ' ~ (cur_name if rid else ref_sections()|selectattr('id', 'equalto', sec)|map(attribute='title')|first) }}</a>
+  <div class="hb-titlerow">
+    <h1>{{ title }}</h1>
+    {% if rid and not own %}<span class="hb-tag hb-tag-edit">{{ icon('u-book') }} Справочная запись</span>
+    {% elif rid %}<span class="hb-tag hb-tag-own">{{ icon('u-quill') }} Своё Мастера</span>{% endif %}
+  </div>
+  <p class="hb-lead">
+    {%- if rid and not own %}Изменения действуют на всём сайте: лист героя, конструктор, повышение уровня, экспорт. У изменённого поля появляется «↺» — вернуть справочное значение.
+    {%- elif src %}Своя запись на основе «{{ src.name }}». Справочная остаётся как была.{% if kind == 'race' %} Числа, которые сайт считает сам, переходят вместе с особенностями: уберёте особенность — пропадёт и её расчёт. Правка текста числа не меняет.{% elif kind == 'background' and v.like and src.spec %} Выбор специализации тоже остаётся.{% elif kind == 'feat' and v.like %} Правила, которые сайт считает сам (бонусы в бою, КД, подсказки к броскам, выборы), остаются и после правки описания. Не нужны — создайте черту с нуля.{% endif %}
+    {%- else %}Своя запись появится в справочнике и в выборе у героев — во всех кампаниях.{% endif %}
+  </p>
+</header>
+
+{% if errors %}
+<div class="hb-errs" role="alert" tabindex="-1" data-hb-errs>
+  <p class="hb-errs-h">{{ icon('u-warning') }} Проверьте форму</p>
+  <ul>{% for f, msg in errors %}<li><a href="#hb-f-{{ f }}" data-hb-goto="{{ f }}">{{ msg }}</a></li>{% endfor %}</ul>
+</div>
+{% endif %}
+
+<form method="post" class="hb-form" id="hb-form" novalidate data-hb-form>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="data" id="hb-data">
+  <div class="hb-root" id="hb-root" data-hb-root>
+    <p class="muted">Загружаю форму…</p>
+  </div>
+  <div class="hb-foot">
+    <a class="btn btn-ghost" href="{{ back }}">Отмена</a>
+    <button class="btn" data-hb-save>{{ 'Сохранить' if rid else 'Добавить в справочник' }}</button>
+  </div>
+</form>
+<script type="application/json" id="hb-init">{{ {'kind': kind, 'section': v.section if kind == 'item' else '', 'v': v, 'base': base,
+  'errors': errors, 'opts': opts, 'names': field_names, 'own': own, 'isNew': not rid, 'itemSec': item_sec}|tojson }}</script>
+<script src="{{ asset('homebrew.js') }}" defer></script>
+{% endblock %}

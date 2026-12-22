@@ -189,6 +189,8 @@ def clean_act(act):
                 out[k] = _s(act[k], n)
         if _int(act.get("rounds"), None, 1, 99):
             out["rounds"] = _int(act["rounds"], None, 1, 99)
+        if act.get("nr"):
+            out["nr"] = 1
         return out
     if t == "combat":
         en = [{"name": _s(e.get("name"), 60), "count": _s(e.get("count"), 16) or "1"} for e in act.get("enemies") or []
@@ -478,6 +480,8 @@ def install(a):
             abort(404)
         return t
 
+    a.rtable = table
+
     def all_tables():
         out = list(BUILT.values()) + [own_dict(r) for r in get_db().execute("SELECT * FROM random_tables ORDER BY cat, name COLLATE NOCASE")]
         cats = list(RD.CATS) + sorted({t["cat"] for t in out if t["cat"] and t["cat"] not in RD.CATS})
@@ -502,7 +506,7 @@ def install(a):
                   [p for p in parts if not p["key"].startswith("pc:")]
         combat = bool(get_db().execute("SELECT 1 FROM combats WHERE campaign_id = ?", (cid,)).fetchone())
         return {"cid": cid, "heroes": heroes, "targets": targets, "parts": parts, "combat": combat,
-                "conds": [{"id": x["id"], "name": x["name"]} for x in D.CONDITIONS],
+                "conds": [{"id": x["id"], "name": x["name"]} for x in D.CONDITIONS], "crit": a.combat_rules_of(cid)["crit"],
                 "party": url_for("party", cid=cid), "action": url_for("action", cid=cid)}
 
     def recent(cid, n=12):
@@ -641,6 +645,9 @@ def install(a):
         line = f"{row_label(r['text'])}: атака по {who} — {d20} {act['bonus']:+d} = {total}" + \
             (f" против КД {c['ac']}" if c["ac"] is not None else "") + " — " + ("критическое попадание" if crit else "попадание" if hit else "промах")
         notes = []
+        if crit:             # правило крита кампании: «максимум + бросок» и «удвоить итог» считает сайт
+            mode = a.combat_rules_of(cid)["crit"]
+            parts = [dict(p, n=CR.crit_total(p["n"], mode, CR.crit_max(act["dmg"][i]["dice"]))) for i, p in enumerate(parts)]
         if hit:
             d = a.target_damage(cid, key, [dict(p, dts=[p["dt"]], ru="") for p in parts], False)
             amount = d["total"] if d else sum(p["n"] for p in parts)
@@ -746,7 +753,7 @@ def install(a):
         text = (act.get("mark") if act["t"] == "cond" else act.get("text")) or r["text"]
         if cond:
             text = text.replace("{cond}", D.CONDITIONS_BY_ID[cond]["name"].lower())
-        kw = {k: act[k] for k in ("rf", "spd", "sp", "note", "rounds") if act["t"] == "mark" and act.get(k)}
+        kw = {k: act[k] for k in ("rf", "spd", "sp", "note", "rounds", "nr") if act["t"] == "mark" and act.get(k)}
         if act.get("sp"):
             kw["sp"] = act["sp"]
         dur, mins = t.get("dur"), None
@@ -761,6 +768,13 @@ def install(a):
                 rounds = mins * 10              # в бою — столько раундов, вне боя состояние уйдёт вместе с меткой
         if act["t"] == "cond" and act.get("mark"):
             kw["cnd"] = cond                    # состояние безумия держится, пока есть метка
+        kin = (t["key"] if t["builtin"] else t.get("src")) or ""
+        if kin.startswith("madness-"):          # безумие героя: карточка у игрока и «Не в себе» (turntables/madness.py)
+            names = [n for n in (a.mad["from_table"](cid, t, r, f, k[3:]) for k in keys if k.startswith("pc:")) if n]
+            keys = [k for k in keys if not k.startswith("pc:")]
+            if names and not keys:
+                db.commit()
+                return {"ok": True, "done": "; ".join(f"{n}: " + ("новая слабость" if kin == "madness-forever" else "не в себе") for n in names) + ". Карточка у игрока."}
         for key in keys:
             subj = a.subject_by_key(key, cid, snap)
             if not subj:

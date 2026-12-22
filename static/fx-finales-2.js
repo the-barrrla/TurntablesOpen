@@ -343,6 +343,41 @@
     }
     return false;
   }
+  // След удара. Самого оружия финалы не рисуют — только свет от движения: streak — укол по прямой (острие впереди, хвост тает), arc — взмах дугой.
+  // o: w — ширина клина, len — длина, dur — за сколько долетает, fade — за сколько гаснет, wait — когда начать, col — цвет «r,g,b» на тёмном фоне
+  function streak(c, x0, y0, x1, y1, o) {
+    var pl = pale(c), D = Math.hypot(x1 - x0, y1 - y0) || 1, an = Math.atan2(y1 - y0, x1 - x0), dur = o.dur || .08, fade = o.fade || .2, len = Math.min(D, o.len || D);
+    var wd = (o.w || 4) * (c.z > 1 ? 1 + (c.z - 1) * .4 : 1), body = pl ? '96,110,140' : o.col || '220,232,255', tip = pl ? '64,76,104' : '255,255,255';
+    c.paint(function (g, t) {
+      var k = Math.min(1, t / dur), u = D * k * (.35 + .65 * k), f = Math.max(0, (t - dur) / fade), L = Math.min(u, len) * (1 - f * f * .7), a = (1 - f) * (1 - f * .4);
+      if (L < 2 || a <= 0) return;
+      g.translate(x0 + (x1 - x0) * u / D, y0 + (y1 - y0) * u / D); g.rotate(an);
+      [[2.1, .28], [1, 1]].forEach(function (q) {
+        var hw = wd * .5 * q[0] * (1 - f * .5), d = Math.min(L * .4, wd * 7), gr = g.createLinearGradient(-L, 0, 0, 0);
+        gr.addColorStop(0, 'rgba(' + body + ',0)'); gr.addColorStop(.55, 'rgba(' + body + ',' + (.4 * a * q[1]).toFixed(3) + ')'); gr.addColorStop(1, 'rgba(' + tip + ',' + (.96 * a * q[1]).toFixed(3) + ')');
+        g.fillStyle = gr; g.beginPath(); g.moveTo(-L, 0); g.quadraticCurveTo(-d, -hw * 2, 0, 0); g.quadraticCurveTo(-d, hw * 2, -L, 0); g.closePath(); g.fill();
+      });
+    }, {wait: o.wait || 0, life: dur + fade, add: !pl});
+  }
+  // взмах: полумесяц между двумя дугами A → B (M1 — внешняя, M2 — внутренняя), как у рубящего финала: голова яркая, хвост догоняет и тает
+  function arc(c, A, M1, M2, B, o) {
+    var pl = pale(c), dur = o.dur || .2, fade = o.fade || .26, body = pl ? '70,84,112' : o.col || '220,232,255', tip = pl ? '26,32,46' : '255,255,255';
+    c.paint(function (g, t) {
+      var k = Math.min(1, t / dur), uh = k * (.3 + .7 * k), ut = Math.max(0, uh - .75) + Math.max(0, (t - dur) / fade) * .75, n = 22, j, p, a = t > dur ? Math.max(0, 1 - (t - dur) / fade) : 1, ht, tt, gr;
+      if (ut >= uh || a <= 0) return;
+      g.beginPath();
+      function edge(j, M, N2) {                            // у головы полумесяц сходится в остриё, к хвосту истончается
+        var q = j / n, wd = Math.min(1, q * 1.5) * (q > .5 ? 1 - Math.pow((q - .5) / .5, 1.7) : 1), u = ut + (uh - ut) * q, e = qb(A, M, B, u), z = qb(A, N2, B, u), k2 = .5 + .5 * wd;
+        return [e[0] * k2 + z[0] * (1 - k2), e[1] * k2 + z[1] * (1 - k2)];
+      }
+      for (j = 0; j <= n; j++) { p = edge(j, M1, M2); g[j ? 'lineTo' : 'moveTo'](p[0], p[1]); }
+      for (j = n; j >= 0; j--) { p = edge(j, M2, M1); g.lineTo(p[0], p[1]); }
+      g.closePath(); ht = qb(A, M2, B, uh); tt = qb(A, M1, B, ut); gr = g.createLinearGradient(tt[0], tt[1], ht[0], ht[1]);
+      gr.addColorStop(0, 'rgba(' + body + ',0)'); gr.addColorStop(.6, 'rgba(' + body + ',.3)'); gr.addColorStop(1, 'rgba(' + tip + ',.92)');
+      g.globalAlpha = a; g.fillStyle = gr; g.shadowColor = 'rgba(' + body + ',.8)'; g.shadowBlur = pl ? 0 : 14; g.fill();
+    }, {wait: o.wait || 0, life: dur + fade, add: !pl});
+  }
+  FX.finPale = pale; FX.finStreak = streak; FX.finArc = arc;      // ими же рисуют удар fx-finales.js и fx-finales-3.js
   function inRow(g, c) { g.beginPath(); g.rect(0, 0, c.w, c.h); g.clip(); }       // рисунок не вылезает за пределы строки
   function centroidY(p) { return p.reduce(function (s, q) { return s + q[1]; }, 0) / p.length; }
 

@@ -155,10 +155,10 @@ ok("Ловкость 10; 1к4 дробящий; 1к4 колющий" in page, "�
 gm.post(f"/campaign/{cid}/tables/madness-long/apply", data={"csrf_token": gm.t, "roll": "60", "who": [elara], "cond": "blinded", "dur": "2"})
 ok(any(c["key"] == "blinded" for c in state("Элара")["conditions"]) and not any(c["key"] == "deafened" for c in state("Элара")["conditions"]),
    "выбрано «ослеплён» — ослеплён")
-ok(any("Безумие: ослеплённый" in json.dumps(m, ensure_ascii=False) for m in state("Элара")["marks"]), "и метка с выбранным")
+ok(any(m.get("me") == "Слепота" and m["t"] == "Не в себе" for m in state("Элара")["marks"]), "и метка с выбранным")
 gm.post(f"/campaign/{cid}/tables/madness-long/apply", data={"csrf_token": gm.t, "roll": "60", "who": [torin], "dur": "2"})
 ok(any(c["key"] == "deafened" for c in state("Торин")["conditions"]) and
-   any("Безумие: оглохший" in json.dumps(m, ensure_ascii=False) for m in state("Торин")["marks"]), "без выбора — оглох (75%)")
+   any(m.get("me") == "Глухота" for m in state("Торин")["marks"]), "без выбора — оглох (75%)")
 gm.post(f"/campaign/{cid}/tables/madness-long/apply", data={"csrf_token": gm.t, "roll": "60", "who": [torin], "cond": "paralyzed", "dur": "2"})
 ok(not any(c["key"] == "paralyzed" for c in state("Торин")["conditions"]), "чужое состояние не подставить")
 
@@ -216,9 +216,9 @@ sh = sheet("Элара")
 ok("Травма: ужасный шрам" in sh["sk:persuasion"]["dis"] and "Травма: ужасный шрам" in sh["sk:intimidation"]["adv"], "шрам: ▼ Убеждение, ▲ Запугивание")
 give("madness-long", 70, elara, dur="3")
 sh = sheet("Элара")
-ok("Безумие: дрожь" in sh["sv:dex"]["dis"] and "Безумие: дрожь" in sh["ab:str"]["dis"] and "Безумие: дрожь" in sh["sk:acrobatics"]["dis"]
-   and "Безумие: дрожь" not in sh["sv:wis"]["dis"], "дрожь: ▼ спасброски и проверки СИЛ и ЛОВ, не МДР")
-dm = next(m for m in state("Элара")["marks"] if "дрожь" in m["t"])
+ok("Не в себе" in sh["sv:dex"]["dis"] and "Не в себе" in sh["ab:str"]["dis"] and "Не в себе" in sh["sk:acrobatics"]["dis"]
+   and "Не в себе" not in sh["sv:wis"]["dis"], "дрожь: ▼ спасброски и проверки СИЛ и ЛОВ, не МДР")
+dm = next(m for m in state("Элара")["marks"] if m.get("me") == "Дрожь")
 ok(dm["mins"] == 1800, "долговременное безумие: 3 на 1к10 — 30 часов")
 ok(give("madness-long", 70, elara).status_code == 400, "без срока безумие не дать")
 
@@ -233,7 +233,7 @@ ok(TP.movement(30, [], set(), 0, state("Элара")["marks"])["ft"] == 12, "и 
 gm.post(f"/campaign/{cid}/tables/madness-short/apply", data={"csrf_token": gm.t, "roll": "5", "who": [torin], "dur": "4"})
 ok(any(c["key"] == "paralyzed" for c in state("Торин")["conditions"]), "кратковременное безумие: парализован")
 st_ = state("Торин"); TR.short_rest(st_, TR.Ctx("Торин", hp_max=20, is_pc=True), [])
-ok(not any(c["key"] == "paralyzed" for c in st_["conditions"]) and not any("парализован" in m["t"] for m in st_["marks"])
+ok(not any(c["key"] == "paralyzed" for c in st_["conditions"]) and not any(m.get("sp") == "aff-mad" for m in st_["marks"])
    and any(m.get("sp") == "inj-eye" for m in st_["marks"]), "короткий отдых: безумие (4 мин.) прошло, травма осталась")
 gm.post(f"/campaign/{cid}/tables/madness-short/apply", data={"csrf_token": gm.t, "roll": "5", "who": [torin], "dur": "9"})
 st_ = state("Торин"); notes = []
@@ -241,10 +241,10 @@ TR.damage(st_, TR.Ctx("Торин", hp_max=40, is_pc=True), 3, notes)
 ok(not any(c["key"] == "paralyzed" for c in st_["conditions"]) and any("в чувство" in n for n in notes), "урон приводит в чувство")
 x("UPDATE campaigns SET world_time = 1000 WHERE id = ?", (cid,))
 gm.post(f"/campaign/{cid}/tables/madness-short/apply", data={"csrf_token": gm.t, "roll": "95", "who": [torin], "dur": "2"})
-mm = next(m for m in state("Торин")["marks"] if "без сознания" in m["t"])
-ok(mm["ends"] == 1002 and mm["cnd"] == "unconscious", "по часам мира: закончится в 1002-ю минуту, со своим состоянием")
-st_ = state("Торин"); M.tick_time(st_, 1002)
-ok(not any(c["key"] == "unconscious" for c in st_["conditions"]), "часы дошли — и состояние ушло")
+mm = next(m for m in state("Торин")["marks"] if m.get("cnd") == "unconscious")
+ok(mm["rounds"] == 20 and q("SELECT due FROM afflictions ORDER BY id DESC LIMIT 1")[0]["due"] == 1002, "2 минуты — 20 раундов; по часам мира закончится в 1002-ю минуту")
+gm.post(f"/campaign/{cid}/time", data={"csrf_token": gm.t, "action": "add", "minutes": "2"})
+ok(not any(c["key"] == "unconscious" for c in state("Торин")["conditions"]), "часы дошли — и состояние ушло")
 
 # гноящаяся рана: −1 к максимуму на каждом долгом отдыхе, на 0 — смерть
 give("injuries", 15, elara)

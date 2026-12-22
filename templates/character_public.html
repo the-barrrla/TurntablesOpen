@@ -16,6 +16,7 @@
   </div>
 </div>
 <p class="live-link"><a class="btn btn-small btn-ghost" href="{{ url_for('party', cid=ch.campaign_id) }}">{{ icon('u-shield') }} Отряд: хиты и состояния →</a></p>
+{% include "_aff_sheet.html" %}
 {% set ap = d.appearance or {} %}
 {% if ap.values()|select|list or d.age %}
 <div class="card narrow">

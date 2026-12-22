@@ -18,7 +18,7 @@ from turntables import bestiary
 from turntables import companions as CP
 from turntables import marks as M
 
-FOLLOW = ("steel-defender", "homunculus", "drake", "wildfire-spirit")
+FOLLOW = ("steel-defender", "homunculus", "drake", "wildfire-spirit", "dancing-item")
 
 
 def follows(key):
@@ -112,6 +112,13 @@ def install(a):
             if ((st.get("conc") or {}).get("spell") or "").lower() != sp["name"].lower():     # призыв держится концентрацией
                 a.tracker.start_concentration(st, a.char_ctx(ch), sp["name"], a.dnd_data.concentration_rounds(sp["duration"]), conc_notes)
                 a.save_char_state(ch["id"], st)
+        boost = CP.mighty(ch["calc"], key, ref if ref in {f["ref"] for f in item["forms"]} else "")
+        if boost is not None:            # «Могущественный призыватель» пастыря: хиты и магическое природное оружие
+            ex["magic"] = True
+            if hp is not None and boost:
+                hp += boost
+            conc_notes.append("Могущественный призыватель: " + (f"+{boost} хитов, " if boost else "")
+                              + "урон природного оружия — магический")
         ini = None
         if follows(key) and owner_row:
             ex["after"] = owner_row["id"]

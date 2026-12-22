@@ -63,6 +63,8 @@ def sub_of(kind, data):
     """Строка под названием на карте: что это за вещь, одним взглядом."""
     if data.get("unid"):
         return "Свойства неизвестны"
+    if data.get("book") or data.get("sheet"):
+        return "Книга" if data.get("book") else "Лист"
     if data.get("effect"):
         return _short(data["effect"])
     if kind == "weapon" and data.get("damage"):

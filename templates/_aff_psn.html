@@ -1,0 +1,45 @@
+{# «Отравить»: яд, откуда, когда и как подействует, кому досталось (turntables/poison_secret.py). #}
+<form class="aff-form aff-two" data-aff-form action="{{ url_for('psn_give', cid=c.id) }}">
+  {% if item %}<input type="hidden" name="item" value="{{ item }}">{% endif %}
+  <div>
+    <div class="aff-row2">
+      <label class="aff-f"><span>Яд</span><select name="psn">{% for name, opts in groups %}<optgroup label="{{ name }}">{% for o in opts %}<option value="{{ o.p.id }}"{{ ' selected' if o.p.id == p.id }} data-set="{{ o.set|tojson|forceescape }}">{{ o.p.name }}</option>{% endfor %}</optgroup>{% endfor %}</select></label>
+      <label class="aff-f"><span>Как попал</span><select name="way" data-aff-val="way">{% for k, n in ways.items() %}<option value="{{ k }}"{{ ' selected' if k == say.way }}>{{ n }}</option>{% endfor %}</select></label>
+      <label class="aff-f aff-span"><span>Откуда (для вас)</span><input name="src" maxlength="120" autocomplete="off" value="{{ src }}" placeholder="Вино старосты"></label>
+    </div>
+    <p class="aff-sum"><b data-aff-set="save"></b> <span data-aff-set="brief"></span> <span class="aff-tip" data-aff-set="tip"></span></p>
+    <fieldset class="aff-f"><legend>Когда подействует</legend>
+      <div class="seg radio-seg aff-seg">{% for k, n in [('now', 'Сейчас'), ('midnight', 'В полночь'), ('in', 'Через…')] %}<label><input type="radio" name="at" value="{{ k }}" data-aff-radio="at"{{ ' checked' if k == say.at }}><span>{{ n }}</span></label>{% endfor %}</div>
+    </fieldset>
+    <div class="aff-row2" data-aff-if="at=in">
+      <label class="aff-f"><span>Через сколько</span><input name="n" type="number" min="1" max="9999" inputmode="numeric" value="1"></label>
+      <label class="aff-f"><span>Чего</span><select name="unit">{% for name, _ in units %}<option value="{{ loop.index0 }}"{{ ' selected' if loop.index0 == 1 }}>{{ name }}</option>{% endfor %}</select></label>
+    </div>
+    {% if not clock %}<p class="aff-warn" data-aff-if="at=midnight|in">Часы мира не заданы, поэтому сайт не напомнит. Нажмёте «Подействует сейчас» сами.</p>{% endif %}
+    <fieldset class="aff-f" data-aff-if="at=now"><legend>Спасбросок</legend>
+      <div class="seg radio-seg aff-seg"><label><input type="radio" name="how" value="ask" checked><span>Тайно, в окне</span></label><label><input type="radio" name="how" value="open"><span>Открыто, с названием</span></label><label><input type="radio" name="how" value="self"><span>Впишу сам</span></label></div>
+    </fieldset>
+    <label class="aff-f aff-short" data-aff-if="how=open"><span>Урон на всех, если уже бросили</span><input name="dmg" type="number" min="0" max="999" inputmode="numeric" autocomplete="off" placeholder="впишут сами"></label>
+    <fieldset class="aff-f"><legend data-aff-set="who">{{ say.who }}</legend>
+      <div class="aff-grid">{% for q in party %}{{ ap.pick('hero', q.ch, q.ch.id in picked if picked else False, q.sub) }}{% endfor %}</div>
+    </fieldset>
+    {% if foes %}
+    <fieldset class="aff-f" data-aff-if="how=open"><legend>Кто ещё в бою</legend>
+      <div class="aff-grid">{% for x in foes %}<label class="aff-opt"><input type="checkbox" name="foe" value="{{ x.key }}"><span><b>{{ x.name }}</b></span></label>{% endfor %}</div>
+    </fieldset>
+    {% endif %}
+    <div class="aff-foot"><button class="btn">{{ icon('u-poison') }} <span data-aff-text='at:{"now": "Попросить спасбросок", "midnight": "Отравить", "in": "Отравить"}'>Отравить</span></button><button type="button" class="btn btn-ghost" data-aff-go="now">Отмена</button></div>
+  </div>
+  <aside class="aff-prev">
+    <p>Так увидит игрок</p>
+    <div class="aff-mini" data-aff-if="at=midnight|in"><b>Ничего</b></div>
+    <p class="aff-prev-n" data-aff-if="at=midnight|in">Когда придёт время, сайт напомнит вам. Окно спасброска у героев будет без названия.</p>
+    <div data-aff-if="at=now">
+      <div class="aff-mini" data-aff-if="how=ask"><span>Мастер просит бросок</span><b>Спасбросок</b><span class="aff-mini-f">Выпало на к20</span></div>
+      <div class="aff-mini" data-aff-if="how=open"><span>Яд</span><b>Спасбросок</b><span data-aff-set="save"></span><span class="aff-mini-f">Выпало на к20</span></div>
+      <div class="aff-mini" data-aff-if="how=self"><b>Ничего</b></div>
+    </div>
+    <p class="aff-prev-n" data-aff-if="how=ask">Названия, характеристики и сложности в окне нет.</p>
+    <p class="aff-prev-n" data-aff-if="how=open">Для облака и всего, что герои и так видят: они знают название и сложность, урон впишут сами.</p>
+  </aside>
+</form>

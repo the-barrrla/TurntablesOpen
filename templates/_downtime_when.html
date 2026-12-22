@@ -1,0 +1,5 @@
+{# Когда закончится простой и что за эти дни в календаре (окно «Простой»). Без часов мира — пусто #}
+{% if w %}
+<div class="dt-when"><div><small>Сейчас</small><b>{{ w.from }}</b></div>{{ icon('u-chev-r') }}<div><small>В конце</small><b>{{ w.to }}</b></div></div>
+{% if w.events %}<ul class="dt-evs">{% for e in w.events %}<li>{{ icon('u-eye-off' if e.gm else 'u-flag') }}<span><b>{{ e.date }}</b> {{ e.t }}{% if e.gm %} <span class="muted small">только Мастеру</span>{% endif %}</span></li>{% endfor %}</ul>{% endif %}
+{% endif %}

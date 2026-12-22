@@ -39,7 +39,9 @@ def install(a, sections, record, record_title):
     app, get_db = a.app, a.get_db
 
     def rec_of(sec, rid):
-        return record(sec, rid, {"gm": a.is_admin(), "camp": None, "rules": None, "banned": set(), "spell_nums": {}, "spell_checked": set()})
+        # tv: печать и списки закладок — тексты без ссылок на справочник (turntables/ref_links.py)
+        return record(sec, rid, {"gm": a.is_admin(), "camp": None, "rules": None, "banned": set(), "spell_nums": {}, "spell_checked": set(),
+                                 "tv": True})
 
     def target(sec, rid):
         """(раздел, запись, название) — или abort: записи нет."""

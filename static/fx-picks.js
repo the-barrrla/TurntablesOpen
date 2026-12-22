@@ -31,6 +31,16 @@
     shield: ['ward', -26.4], 'shield-soft': ['ward-soft', -27.5], 'dmg-block': ['deflect', -14.4],
     'dmg-crit': ['crack', -13.9],                    // критический удар по карточке: вместо обычного удара (static/fx.js, CARDS.damage)
     death: ['requiem', -14],
+    // сцены ран на телевизоре (static/fx-wounds.js), ElevenLabs, 22.12.2026: удар в записи — на 1,3 с, когда вспыхивает рана на силуэте.
+    // Выбраны по замерам, другие записи — в лаборатории, «Что нового»
+    shock: ['blow', -9.5, 0, true], 'shock-daze': ['dazed', -12.2, 0, true], wound: ['scar', -11.8, 0, true],
+    // простой на телевизоре (static/downtime-tv.js), ElevenLabs, 22.12.2026: город, огонёк в окне, ячейка броска, итоги, полёт дней и утро.
+    // Полёт дней собран из нот «огонька» и кончается там, где вступает утро. Выбраны по замерам, другие записи — в лаборатории, «Что нового»
+    downtime: ['downtime', -17.8], 'downtime-fly': ['downtime-fly', -19.3, 0, true], 'downtime-end': ['downtime-end', -18, 0, true],
+    'downtime-lit': [['downtime-lit-1', -17.1, 0, false, 'ElevenLabs 1'], ['downtime-lit-2', -15.9, 0, false, 'ElevenLabs 3']],
+    'downtime-slot': [['downtime-slot-1', -10.7, 0, false, 'ElevenLabs 1'], ['downtime-slot-2', -11.3, 0, false, 'ElevenLabs 2'], ['downtime-slot-3', -12.5, 0, false, 'ElevenLabs 4']],
+    'downtime-good': [['downtime-good-1', -14.6, 0, false, 'ElevenLabs 1'], ['downtime-good-2', -18, 0, false, 'ElevenLabs 2'], ['downtime-good-3', -13.8, 0, false, 'ElevenLabs 3']],
+    'downtime-bad': [['downtime-bad-1', -11.6, 0, false, 'ElevenLabs 3'], ['downtime-bad-2', -12.8, 0, false, 'ElevenLabs 1']],
     // натуральная 20 на весь экран: пять записей; удар у 9, 10, 11 и 15 — около 1,05 с, когда кость встаёт, у 8 — на 0,58 с, когда она бьётся о стол
     nat20: [['jubilee-1', -18.2, 0, false, 'ElevenLabs 8'], ['jubilee-2', -17.7, 0, false, 'ElevenLabs 9'], ['jubilee-3', -16.3, 0, false, 'ElevenLabs 10'],
       ['jubilee-4', -17.5, 0, false, 'ElevenLabs 11'], ['jubilee-5', -16.3, 0, false, 'ElevenLabs 15']],
@@ -50,6 +60,22 @@
     'chest-open': ['chest', -21.5], 'chest-open-rare': ['chest-rare', -14.1], 'chest-open-legendary': ['chest-legend', -9.4],
     // финал «Метеориты»: свист на подлёте, взрыв на 0,46 с, удары на 0,76, 1,06 и 1,36 с, обвал на 1,74 с (static/fx-finales-2.js)
     'fin-crater': ['meteors', -4.6, 0, true],
+    // остальные финалы добивания — ElevenLabs, 22.12.2026. Каждый звук собран под свою
+    // анимацию: удар стоит на том же миге, что на экране. Другие варианты — в лаборатории
+    // <финалы ElevenLabs>
+    'fin-claws': ['fin-claws', -12.3, 0, true], 'fin-cut': ['fin-cut', -15.7, 0, true], 'fin-ash': ['fin-ash', -11.2, 0, true], 'fin-shatter': ['fin-shatter', -7.8, 0, true],
+    'fin-chop': ['fin-chop', -8.5, 0, true], 'fin-whip': ['fin-whip', -13.9, 0, true], 'fin-pierce': ['fin-pierce', -10.8, 0, true], 'fin-impale': ['fin-impale', -11.1, 0, true],
+    'fin-pinned': ['fin-pinned', -12, 0, true], 'fin-bolt': ['fin-bolt', -11.6, 0, true], 'fin-rubble': ['fin-rubble', -10.6, 0, true], 'fin-squash': ['fin-squash', -7.3, 0, true],
+    'fin-smash': ['fin-smash', -9.2, 0, true], 'fin-launch': ['fin-launch', -9.4, 0, true], 'fin-pixels': ['fin-pixels', -7.7, 0, true], 'fin-glass': ['fin-glass', -11.7, 0, true],
+    'fin-bite': ['fin-bite', -12.8, 0, true], 'fin-squeeze': ['fin-squeeze', -10.8, 0, true], 'fin-drag': ['fin-drag', -12.5, 0, true], 'fin-charred': ['fin-charred', -15.3, 0, true],
+    'fin-blast': ['fin-blast', -9.1, 0, true], 'fin-melt': ['fin-melt', -12.5, 0, true], 'fin-wilt': ['fin-wilt', -14.9, 0, true], 'fin-wither': ['fin-wither', -16.7, 0, true],
+    'fin-radiate': ['fin-radiate', -15.6, 0, true], 'fin-implode': ['fin-implode', -9.9, 0, true], 'fin-crt': ['fin-crt', -14.4, 0, true], 'fin-hush': ['fin-hush', -13.4, 0, true],
+    'fin-bleed': ['fin-bleed', -6.5, 0, true], 'fin-sink': ['fin-sink', -12.7, 0, true], 'fin-explode': ['fin-explode', -10.8, 0, true], 'fin-holes': ['fin-holes', -11.7, 0, true],
+    'fin-rainbow': ['fin-rainbow', -14.9, 0, true], 'fin-disintegrate': ['fin-disintegrate', -12.5, 0, true], 'fin-rapier': ['fin-rapier', -15, 0, true], 'fin-trident': ['fin-trident', -11, 0, true],
+    'fin-flail': ['fin-flail', -14.9, 0, true], 'fin-sling': ['fin-sling', -8.6, 0, true], 'fin-stool': ['fin-stool', -10.2, 0, true], 'fin-sting': ['fin-sting', -12, 0, true],
+    'fin-ko': ['fin-ko', -9, 0, true], 'fin-storm': ['fin-storm', -11.6, 0, true], 'fin-quake': ['fin-quake', -8.8, 0, true], 'fin-wave': ['fin-wave', -11.1, 0, true],
+    'fin-breath': ['fin-breath', -13.5, 0, true], 'fin-spikes': ['fin-spikes', -12.5, 0, true], 'fin-drown': ['fin-drown', -11.4, 0, true],
+    // </финалы ElevenLabs>
     'quest-seal': ['sealed', -16.3], 'dmg-sp-divine-smite': ['smite', -7.1],
     'card-flip-legendary': ['legend', -12],
     session: ['reveal', -15.3], 'session-end': ['finale', -17.6], 'rest-long': ['nocturne', -15.2],
@@ -159,13 +185,14 @@
   };
   // какие звуки уже звучат файлами (выбор Мастера) — лаборатория собирает их внизу вкладки «Звуки»
   FX.pickKinds = function () { return Object.keys(FILES); };
-  // финалы добивания (fin-*), кроме «Метеоритов», сюда не входят: у каждого свой звук по виду разрушения (static/fx-finales.js, fx-finish.js)
   Object.keys(FILES).forEach(function (kind) { addPick(kind, FILES[kind]); });
 
   // заранее скачать файлы нового набора (браузер их кэширует; раскладываются в звук только при первом проигрывании)
   function prefetch() {
     if (FX.soundSet() !== 'new' || (navigator.connection && navigator.connection.saveData)) return;
-    var names = {}; Object.keys(FILES).forEach(function (k) { (typeof FILES[k][0] === 'string' ? [FILES[k]] : FILES[k]).forEach(function (f) { names[f[0]] = 1; }); });
+    // звуки финалов нужны только там, где бьют врагов: на странице боя и на телевизоре, звуки простоя — только на телевизоре. Остальным — по требованию
+    var fight = window.TV || doc.querySelector('.combat-table');
+    var names = {}; Object.keys(FILES).forEach(function (k) { if (!fight && /^fin-/.test(k) || !window.TV && /^downtime/.test(k)) return; (typeof FILES[k][0] === 'string' ? [FILES[k]] : FILES[k]).forEach(function (f) { names[f[0]] = 1; }); });
     Object.keys(names).forEach(function (n, i) { setTimeout(function () { load(n).catch(function () { delete bytes[n]; }); }, 300 * i); });
   }
   if (doc.readyState === 'complete') setTimeout(prefetch, 2500); else window.addEventListener('load', function () { setTimeout(prefetch, 2500); });

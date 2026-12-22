@@ -1,0 +1,24 @@
+{# «Страх» в окне «Мастер просит бросок» (turntables/fear.py): что видят герои, сложность, что при провале, кому. #}
+{% from "_macros.html" import avatar %}
+{% set fh = fear_heroes(c.id) %}
+<form method="post" action="{{ url_for('fear_request', cid=c.id) }}" class="fear-ask" data-ask-for="fear" hidden>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label class="fear-f"><span>Что видят герои</span><textarea name="note" rows="2" maxlength="200" placeholder="Великан выходит из леса. В руке у него телега, вместе с лошадью."></textarea></label>
+  <div class="fear-f"><span id="fear-dc-l">Сложность, игроки её не увидят</span>
+    <div class="fear-dc"><input type="number" name="dc" min="1" max="40" value="13" inputmode="numeric" aria-labelledby="fear-dc-l">
+      {% for n, v in fear_levels %}<button type="button" class="btn btn-ghost" data-fear-dc="{{ v }}" aria-pressed="{{ 'true' if v == 13 else 'false' }}"><span>{{ n }}</span> <b>{{ v }}</b></button>{% endfor %}</div></div>
+  <div class="fear-f"><span>При провале</span>
+    <div class="seg radio-seg"><label><input type="radio" name="fail" value="auto" checked><span>Испуг, 1 минута</span></label><label><input type="radio" name="fail" value="later"><span>Решу по итогам</span></label></div>
+    <small>Новый спасбросок в конце каждого хода, успех снимает испуг.</small></div>
+  <fieldset class="fear-f fear-who"><legend>Кому</legend>
+    {% for h in fh %}<label class="fear-hero{{ ' is-off' if h.immune }}"><input type="checkbox" name="hero" value="{{ h.id }}" {{ 'disabled' if h.immune else 'checked' }}>{{ avatar(h.ch, 'mini-avatar') }}
+      <span><b>{{ h.name }}</b><small>{% if h.immune %}страх не действует: {{ h.immune }}{% else %}МДР {{ h.bonus }}{% if h.adv and not h.dis %}, преимущество: {{ h.adv|join(', ') }}{% elif h.dis and not h.adv %}, помеха: {{ h.dis|join(', ') }}{% endif %}{% endif %}</small></span></label>
+    {% else %}<p class="muted">В кампании нет героев с игроками.</p>{% endfor %}
+  </fieldset>
+  <button class="btn rq-ask-btn">{{ icon('u-dice') }} Попросить бросок</button>
+  <details class="fear-help"><summary>Когда просить</summary>
+    <table><tr><th>Что случилось</th><th>Что просить</th><th>Сл</th></tr>
+      <tr><td>Враг, с которым явно не справиться: великан над деревней, армия мертвецов</td><td>страх, один раз за сцену</td><td><i class="aff-dc">Сл </i>10–13</td></tr>
+      <tr><td>Дракон, мумия, лич</td><td>ничего: свой страх у них в статблоке</td><td>из статблока</td></tr>
+      <tr><td>Обычный бой, темнота, кровь</td><td>ничего</td><td>—</td></tr></table></details>
+</form>

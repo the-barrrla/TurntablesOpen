@@ -1276,7 +1276,7 @@ def import_sheets(files, report, overwrite):
         except SheetError as e:
             report["errors"].append(f"{p}: {e}")
             continue
-        row = db.execute("SELECT * FROM articles WHERE title_key = ?", (A.key_of(title),)).fetchone()
+        row = A.vault_article(db, p, title)
         if row is not None and row["kind"] != KIND:          # «Цены.md» и «Цены.xlsx»
             title = title[:120 - len(SUFFIX)] + SUFFIX
             row = db.execute("SELECT * FROM articles WHERE title_key = ?", (A.key_of(title),)).fetchone()

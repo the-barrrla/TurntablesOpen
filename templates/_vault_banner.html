@@ -1,0 +1,19 @@
+<section class="vw-bar" aria-label="Изменения в хранилище Obsidian">
+  <span class="vw-bar-ic" aria-hidden="true">{{ icon('u-book') }}</span>
+  <div class="vw-bar-txt">
+    <p><b>{{ head }}:</b> {{ names }}</p>
+    {% if tally %}<p class="vw-tally">{{ tally }}</p>{% endif %}
+    {% if rest and easy %}<p class="vw-tally">«Импортировать» возьмёт {{ easy }}. Остальное сайт покажет и спросит, как быть.</p>{% endif %}
+  </div>
+  <div class="vw-bar-acts">
+    <form method="post" action="{{ url_for('vault_later') }}" data-vault-later>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="keys" value="{{ keys }}">
+      <button class="btn btn-ghost" data-tip="Напомнить через 4 часа">Позже</button>
+    </form>
+    <a class="btn{{ ' btn-ghost' if easy }}" href="{{ url_for('vault_review') }}">Посмотреть</a>
+    {% if easy %}<form method="post" action="{{ url_for('vault_apply') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="keys" value="{{ keys }}">
+      <button class="btn">Импортировать</button>
+    </form>{% endif %}
+  </div>
+</section>

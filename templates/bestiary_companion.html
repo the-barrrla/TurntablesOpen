@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{# Статблок для игрока: существо, которое призывает или берёт в спутники его герой (app.py: bestiary_view, companion_heroes).
+   Остальной бестиарий игроку закрыт — bestiary_locked.html. #}
+{% block title %}{{ sb.name }} — существо вашего героя{% endblock %}
+{% block content %}
+<p class="crumbs muted small"><a href="{{ url_for('character_view', cid=heroes[0].id) }}#companions">← {{ heroes[0].name }}: спутники и призванные существа</a></p>
+<div class="mon-page">
+  <aside class="mon-side">
+    <section class="card mon-quick" aria-label="Коротко">
+      <dl class="mq-nums">
+        <div><dt>КД</dt><dd><b>{{ sb.ac }}</b></dd></div>
+        <div><dt>Хиты</dt><dd><b>{{ sb.hp }}</b>{% if sb.hd %}<small>{{ sb.hd }}</small>{% endif %}</dd></div>
+        <div><dt>Спас ТЕЛ</dt><dd><b>{{ sb.con_save }}</b></dd></div>
+        {% if sb.speed %}<div class="mq-wide"><dt>Скорость</dt><dd>{{ sb.speed }}</dd></div>{% endif %}
+      </dl>
+      <div class="mq-own">
+        <p class="mq-own-h">Существо вашего героя</p>
+        <ul class="mq-own-list">
+          {% for h in heroes %}<li><a href="{{ url_for('character_view', cid=h.id) }}#companions"><b>{{ h.name }}</b></a><span>{{ h.what }} · {{ h.source }}</span></li>{% endfor %}
+        </ul>
+        <p class="muted small">Этот статблок видите вы и Мастер. Остальной бестиарий открыт только Мастеру.</p>
+      </div>
+    </section>
+  </aside>
+  <div class="mon-main">
+    {% include "_statblock.html" %}
+    <p class="muted small">Числа — из бестиария, без прибавок от вашего листа: что меняется у спутника, сказано в листе героя, в «Спутниках и призванных существах».</p>
+  </div>
+</div>
+{% endblock %}

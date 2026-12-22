@@ -54,6 +54,35 @@ act(type="spell", src_sel="src-spell=stoneskin", desc="Каменная кожа
 ok(q("SELECT qty FROM items WHERE name LIKE 'Бриллиант%'")[0]["qty"] == 1 and "Бриллиант (100 зм) −1" in q("SELECT text FROM log_entries WHERE kind='action' ORDER BY id DESC")[0]["text"],
    "компонент списан при записи")
 
+# компонент-монеты («Подарок болтуна», «Волшебная стрела Джима»): из кошелька героя, со сдачей
+ok(RW.pay_coins({"gp": 1, "sp": 15}, 200) == {"pp": 0, "gp": 0, "ep": 0, "sp": 5, "cp": 0}, "2 зм: золотой и 10 серебряных")
+ok(RW.pay_coins({"pp": 1}, 150) == {"pp": 0, "gp": 8, "ep": 0, "sp": 5, "cp": 0}, "1 зм 5 см с платиновой — сдача 8 зм 5 см")
+ok(RW.pay_coins({"gp": 1, "sp": 5}, 200) is None, "1 зм 5 см — на 2 зм не хватает")
+jmm = A.dnd_data.SPELLS_BY_ID["jims-magic-missile"]
+ok(RW.coin_material(jmm, 1) == 1 and RW.coin_material(jmm, 3) == 3, "Стрела Джима: 1 зм и ещё 1 зм за круг ячейки выше первого")
+ok(RW.coin_material(A.dnd_data.SPELLS_BY_ID["stoneskin"], 4) is None, "бриллиантовая пыль — не монеты")
+x("UPDATE combatants SET econ='{}'")
+d.update({"spell_ids": d["spell_ids"] + ["gift-of-gab", "jims-magic-missile"],
+          "prepared_ids": d["prepared_ids"] + ["gift-of-gab", "jims-magic-missile"]})
+x("UPDATE characters SET data=? WHERE id=?", (json.dumps(d, ensure_ascii=False), elara))
+def purse(coins=None):
+    cs = json.loads((q("SELECT data FROM character_state WHERE character_id=?", (elara,)) or [{"data": "{}"}])[0]["data"])
+    if coins is None:
+        return cs.get("coins") or {}
+    cs["coins"] = coins
+    x("INSERT OR REPLACE INTO character_state (character_id, data, updated_at) VALUES (?, ?, ?)", (elara, json.dumps(cs, ensure_ascii=False), A.now()))
+purse({"gp": 1, "sp": 5})
+w = W(type="spell", src_sel="src-spell=gift-of-gab", econ="reaction", slot="2")
+ok([x_["code"] for x_ in w] == ["material"] and "монеты на 2 зм" in w[0]["text"] and "В кошельке столько нет" in w[0]["text"],
+   "«Подарок болтуна» с 1 зм 5 см — предупреждение по кошельку, а не по инвентарю")
+purse({"gp": 15})
+w = W(type="spell", src_sel="src-spell=jims-magic-missile", econ="action", slot="3")
+ok([x_["code"] for x_ in w] == ["material-ok"] and "монеты на 3 зм" in w[0]["text"] and "спишется" in w[0]["text"],
+   "Стрела Джима ячейкой 3 — 3 зм, в кошельке хватает")
+act(type="spell", src_sel="src-spell=jims-magic-missile", desc="Волшебная стрела Джима", econ="action", slot="3", effect="none")
+ok(purse().get("gp") == 12 and "монеты −3 зм" in q("SELECT text FROM log_entries WHERE kind='action' ORDER BY id DESC")[0]["text"],
+   "при записи из кошелька списано 3 зм")
+
 # Контрзаклинание против высокого круга
 w = W(type="spell", src_sel="src-spell=counterspell", econ="reaction", slot="3", cs_level="5")
 ok(any(x_["code"] == "high-level" and "Сл 10 + 5 = 15" in x_["text"] for x_ in w), "«Контрзаклинание» ячейкой 3 против 5 круга — «проверка Сл 15»")

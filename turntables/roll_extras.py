@@ -13,6 +13,7 @@ import json
 
 from flask import abort, request
 
+from turntables import dnd_data as D
 from turntables import marks as M
 
 # заклинания и умения, которые дают кубик: (вид броска, кость, расходуется ли, название метки)
@@ -74,13 +75,14 @@ def install(a):
         st = a.load_char_state(ch["id"])
         calc = ch["calc"]
         luck = next((r for r in st["resources"] if r.get("key") == "luck"), None)
-        if luck is None and "lucky" in (calc.get("feat_ids") or []):
-            luck = {"cur": 3, "max": 3}
+        if luck is None and "lucky" in (calc.get("feat_ids") or []):      # счётчика в трекере ещё нет
+            n = next((mx for key, _n, mx, _r in D.resource_presets(ch["data"], calc) if key == "luck"), 0)
+            luck = {"cur": n, "max": n} if n else None
         dice = [{"id": m["id"], "name": m.get("t") or "", "die": m["die"], "scope": SCOPE_NAMES.get(m.get("scope") or "any", ""),
                  "uses": m.get("uses"), "from": m.get("src_name", ""), "neg": bool(m.get("neg"))}
                 for m in live_marks(st, ch["campaign_id"]) if m["k"] == "die" and m.get("die") and applies(m, kind)]
         return {"luck": {"cur": luck["cur"], "max": luck["max"]} if luck else None,
-                "halfling": (calc.get("race") or {}).get("id") == "halfling", "dice": dice, "insp": bool(st.get("inspiration"))}
+                "halfling": bool((calc.get("race") or {}).get("lucky")), "dice": dice, "insp": bool(st.get("inspiration"))}
 
     a.roll_extras_of = extras
 

@@ -178,10 +178,14 @@ ok("FX.SCENES['loot-cards'] = {hold: true" in js and "if (name === 'loot-card') 
 ok("'fx/chest'" in js and "Раскрыть все" in js and "нажмите мимо карт, чтобы пропустить" in js and "later(close, red" not in js and "нажмите, чтобы закрыть" in js and "Всё теперь в общей добыче отряда" in js, "нажатие уходит на сервер; есть «Раскрыть все» и пропуск")
 sounds = ["chest-open", "chest-open-rare", "chest-open-legendary", "card-wait"] + ["card-flip-" + k for k, _ in LC.RARITIES]
 ok(all(f"T['{s}'] = function" in js and f"'{s}'" in live for s in sounds) and "sounds-new" not in js, "у сундука и у карты каждой редкости — своё имя звука; файлов из предложений нет")
-ok(".fxs-chest" in css and ".tier-c .fxg-lift" in css and ".fxg-slot.r4" in css and ".fx-reduced .fxg-coin" in css and "prefers-reduced-motion" in css.split(".fxs-chest", 1)[1],
+ok(".fxs-chest" in css and ".tier-c .fxg-lift" in css and ".fxg-slot.r4" in css and ".fx-reduced .fxg-mote" in css and "fxg-coin" not in js + css and "prefers-reduced-motion" in css.split(".fxs-chest", 1)[1],
    "сундук трёх видов, рамка карты по редкости, «уменьшить движение»")
 ok(lab.count("'scene', 'loot-cards', {") == 3, "в лаборатории — легендарный, редкий и обычный сундук")
 ok("fx-moments.js" in read("templates/tv.html") and "fx-moments.css" in read("templates/tv.html"), "сцена подключена и на телевизоре")
+# после раскрытия карты улетают в мешок «Общая добыча», монеты сыплются следом и их сумма набегает счётчиком; на карте монет — тоже счётчик
+ok("function stow(" in js and "function countUp(" in js and "stage.classList.add('stow')" in js and ".fxg-bag" in css and "@keyframes fxg-stow" in css
+   and ".fx-reduced .fxg-cb" in css and "!red) { st.stowed = true; stow(close)" in js, "карты улетают в «Общую добычу», монеты считаются; без движения — сразу закрытие")
+ok(all(f"T['{s}'] = function" in js and f"'{s}'" in live for s in ("loot-stow", "coins-count")), "у улёта в добычу и у счёта монет свои звуки")
 
 # окно «+ В добычу», строка «из справочника»: приглушается видимая кнопка списка «Вид», а родной <select> под ней
 # остаётся прозрачным — раньше ему ставилась прозрачность .45, и текст «Вида» двоился

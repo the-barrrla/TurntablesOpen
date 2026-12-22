@@ -26,7 +26,7 @@ c0 = q("SELECT * FROM campaigns WHERE id=?", (cid,))[0]
 r = gm.post(f"/campaign/{cid}/edit", data={"csrf_token": gm.t, "name": c0["name"], "number": str(c0["number"]), "status": "current",
                                            "combat_rules_form": "1", "cb_group_turns": "1", "cb_potion_bonus": "1", "cb_xp": "hint", "cb_ask_reactions": "1"})
 ok(r.status_code == 302 and json.loads(q("SELECT combat_rules FROM campaigns WHERE id=?", (cid,))[0]["combat_rules"])
-   == {"group_turns": True, "xp": "hint", "xp_strict": False, "potion_bonus": True, "ask_reactions": True, "mob": False}, "настройки боя кампании сохраняются")
+   == dict(TP.DEFAULTS, group_turns=True, xp="hint", potion_bonus=True), "настройки боя кампании сохраняются")
 ok("Хоумрул: соседи по инициативе ходят вместе" in gm.get(f"/campaign/{cid}/edit").get_data(as_text=True), "в настройках кампании — раздел «Бой» с хоумрулом «ходят вместе»")
 ok(TP.rules_from("{}")["group_turns"] is False and TP.rules_from(None)["group_turns"] is False,
    "по умолчанию «ходят вместе» выключено: по правилам каждый ходит по очереди")
@@ -193,4 +193,9 @@ ok(pl2.post(f"/campaign/{cid}/turn/end", data={"csrf_token": pl2.t, "cb": wolf})
 notes = RS.campaign_notes({"combat": {"group_turns": True}}, "combat")
 ok(notes and "ходят вместе" in notes[0][0] and notes[0][1], "ширма правил: «ходят вместе» с пометкой «хоумрул»")
 ok(RS.campaign_notes({"combat": {"group_turns": False}}, "combat") == [], "хоумрул выключен — на ширме заметки нет")
+
+# окно «Действие»: полоса хода стоит в панели кнопок формы, а не отдельной плашкой над ней; на остальных страницах — сама
+act = pl.get(f"/campaign/{cid}/action?actor=pc:{torin}").get_data(as_text=True)
+ok(act.count("data-turn-slot") == 1 and '<div class="charwin-actions" data-turn-slot>' in act, "«Действие»: в панели кнопок есть место для полосы хода")
+ok("data-turn-slot" not in pl.get(f"/character/{torin}/edit").get_data(as_text=True), "в редакторе героя полоса хода стоит сама")
 print("ALL OK")

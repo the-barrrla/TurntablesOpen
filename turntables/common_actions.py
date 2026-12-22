@@ -1,5 +1,5 @@
 """Общие действия: Рывок, Отход, Уклонение, Помощь, Засада, Подготовка, Поиск,
-Использование предмета, Захват, Толчок.
+Использование предмета, Захват, Толчок; «Выбить оружие» — по настройке кампании (turntables/disarm.py).
 
 Каждое ставит на героя метку с правилом и сроком («Уклоняется — до начала его хода»); «Помощь» — метку получателю
 («Преимущество на первую атаку по орку — от Торина»); «Подготовка» — метку с кнопкой «Сработало» (тратится реакция).
@@ -15,6 +15,7 @@ import secrets
 from flask import abort, request
 
 from turntables import marks as M
+from turntables.disarm import pick_die
 
 ACTIONS = [
     ("dash", "Рывок", "Ещё одна скорость движения до конца хода."),
@@ -27,7 +28,9 @@ ACTIONS = [
     ("use", "Использование предмета", "Взаимодействие с предметом, на которое нужно действие."),
     ("grapple", "Захват", "Вместо одной из атак: Сила (Атлетика) против Силы (Атлетики) или Ловкости (Акробатики) цели. Цель не больше чем на размер крупнее."),
     ("shove", "Толчок", "Вместо одной из атак: то же состязание; успех — сбить с ног или оттолкнуть на 5 фт."),
+    ("disarm", "Выбить оружие", "Вместо одной из атак: бросок атаки против Атлетики или Акробатики цели. Успех — урона нет, предмет падает на землю."),
 ]
+CONTESTS = ("grapple", "shove", "disarm")      # состязания: вместо одной из атак действия «Атака»
 NAMES = {k: n for k, n, _ in ACTIONS}
 SIZES = ["Крошечный", "Маленький", "Средний", "Большой", "Огромный", "Громадный"]
 
@@ -78,10 +81,18 @@ def install(a):
 
     a.contest_bonuses = contest_bonuses
 
+    def actions_for(cid):
+        """Общие действия кампании: «Выбить оружие» есть, только если Мастер включил правило."""
+        return [x for x in ACTIONS if x[0] != "disarm" or a.disarm_on(cid)]
+
+    a.common_actions_for = actions_for
+
     def size_of(c):
         if c["kind"] == "pc":
             return size_index((c["calc"].get("race") or {}).get("size"))
         return size_index((c.get("mon") or {}).get("size"))
+
+    a.skill_of_creature, a.size_of_creature = skill_of, size_of
 
     def contest_info(cid, akey, tkey):
         att, tgt = a.combat_creature(akey, cid), a.combat_creature(tkey, cid)
@@ -99,7 +110,7 @@ def install(a):
         akey, tkey = request.args.get("actor", ""), request.args.get("target", "")
         if not a.can_act_key(akey, c):
             abort(403)
-        info = contest_info(cid, akey, tkey)
+        info = a.disarm_info(cid, akey, tkey, request.args) if request.args.get("kind") == "disarm" else contest_info(cid, akey, tkey)
         if info is None:
             return {"ok": False}, 400
         if not a.is_admin():
@@ -110,12 +121,14 @@ def install(a):
     def until_for(a_cb, when):
         return ({"who": f"cb:{a_cb}", "when": when, "skip": 0}, None) if a_cb else (None, 1)
 
-    def finish_contest(cid, kind, att_name, tgt_key, a_total, t_total, shove_mode, snap, notes):
+    def finish_contest(cid, kind, att_name, tgt_key, a_total, t_total, shove_mode, snap, notes, dis=None):
         """Итог состязания: успех ставит «Схвачен» или «Сбит с ног» (или толчок на 5 фт.)."""
         subj = a.subject_by_key(tgt_key, cid, snap)
         if not subj:
             return ""
         st, ctx, save, is_gm, pub = subj[0], subj[1], subj[2], subj[3], subj[4]
+        if kind == "disarm":
+            return a.disarm_finish(cid, att_name, tgt_key, pub, a_total, t_total, (dis or {}).get("hold", ""), (dis or {}).get("item", ""), snap)
         won = contest_ok(a_total, t_total)
         verb = "хватает" if kind == "grapple" else "толкает"
         if not won:
@@ -147,6 +160,35 @@ def install(a):
             return ""
         st["slots_used"][str(lvl)] = st["slots_used"].get(str(lvl), 0) + 1
         return f"ячейка {lvl} круга"
+
+    def ask_target(cid, tkey, data):
+        """Бросок цели впишет Мастер (или владелец героя-цели) в окне состязания."""
+        cb = get_db().execute("SELECT * FROM combats WHERE campaign_id = ?", (cid,)).fetchone()
+        _, trow = a.combat_row_of(cid, tkey)
+        if cb and trow:
+            prompts = a.combat_prompts(cb) + [dict(data, id=secrets.token_hex(4), type="contest", cb=trow["id"], target=tkey)]
+            get_db().execute("UPDATE combats SET events = ? WHERE id = ?", (json.dumps(prompts, ensure_ascii=False), cb["id"]))
+
+    def disarm_action(cid, actor_key, f, a_st, a_pub, snap, pub_notes, gm_notes):
+        """«Выбить оружие»: бросок атаки против Атлетики или Акробатики цели (turntables/disarm.py)."""
+        t, err = a.disarm_attempt(cid, actor_key, f)
+        if err:                 # форму уже проверил app.action; сюда попадает только гонка
+            return NAMES["disarm"]
+        a.use_help_marks(a_st, t["reasons"])
+        if t["mode"]:
+            gm_notes.append(f"Выбить оружие: {t['mode'][0].lower() + t['mode'][1:] if t['mode'][0].isalpha() else t['mode']}.")
+        tkey, tgt = f["ct_target"], a.combat_creature(f["ct_target"], cid)
+        skill = "acrobatics" if f.get("ct_tskill") == "acrobatics" else "athletics"
+        two = [int(v) if (v := f.get(k, "").strip()).isdigit() else None for k in ("ct_td", "ct_td2")]
+        d = pick_die(two[0], two[1], t["t_mode"])
+        if a.is_admin() and d is not None:
+            return finish_contest(cid, "disarm", "", tkey, t["a_total"], d + skill_of(tgt, skill), None, snap, pub_notes, t)
+        ask_target(cid, tkey, {"kind": "disarm", "actor_name": a_pub, "a_total": t["a_total"],
+                               "dis": {k: t[k] for k in ("item", "hold", "t_mode", "t_why")}})
+        if tkey.startswith("pc:"):         # игрок бросает следующим: итог нападающего он до своего броска не видит
+            gm_notes.append(f"{a_pub}, выбить оружие: атака {t['a_total']} (игрок увидит после своего броска)")
+            return f"Выбить оружие: {tgt['name']} — ждём бросок цели"
+        return f"Выбить оружие: {tgt['name']} — атака {t['a_total']}, ждём бросок цели"
 
     def common_action(cid, actor_key, f, a_st, a_ctx, a_cb, a_pub, snap, pub_notes, gm_notes):
         """Записать общее действие из «⚡ Действия». Возвращает строку для лога (что сделал)."""
@@ -208,6 +250,8 @@ def install(a):
             return "Поиск — бросьте Мудрость (Восприятие) или Интеллект (Анализ)"
         if key == "use":
             return "Использование предмета"
+        if key == "disarm":
+            return disarm_action(cid, actor_key, f, a_st, a_pub, snap, pub_notes, gm_notes)
         if key in ("grapple", "shove"):
             tkey = f.get("ct_target", "")
             info = contest_info(cid, actor_key, tkey)
@@ -229,13 +273,7 @@ def install(a):
             if a.is_admin() and td.lstrip("-").isdigit():
                 t_total = int(td) + (info["t_acr"] if skill == "acrobatics" else info["t_ath"])
                 return finish_contest(cid, key, a_pub, tkey, a_total, t_total, f.get("shove_mode"), snap, pub_notes)
-            cb = db.execute("SELECT * FROM combats WHERE campaign_id = ?", (cid,)).fetchone()
-            _, trow = a.combat_row_of(cid, tkey)
-            if cb and trow:           # бросок цели впишет Мастер (или владелец героя-цели) в окне состязания
-                prompts = a.combat_prompts(cb)
-                prompts.append({"id": secrets.token_hex(4), "type": "contest", "cb": trow["id"], "kind": key, "actor_name": a_pub,
-                                "a_total": a_total, "shove": f.get("shove_mode") or "prone", "target": tkey})
-                db.execute("UPDATE combats SET events = ? WHERE id = ?", (json.dumps(prompts, ensure_ascii=False), cb["id"]))
+            ask_target(cid, tkey, {"kind": key, "actor_name": a_pub, "a_total": a_total, "shove": f.get("shove_mode") or "prone"})
             if tkey.startswith("pc:"):     # цель — герой: игрок бросает следующим, итог нападающего до своего броска не видит
                 gm_notes.append(f"{a_pub}, {name.lower()}: Атлетика {a_total} (игрок увидит после своего броска)")
                 return f"{name}: {info['target']} — ждём бросок цели"
@@ -265,14 +303,20 @@ def install(a):
             d = int(request.form.get("d", ""))
         except ValueError:
             return {"ok": False, "error": "Впишите, что выпало на к20."}, 400
-        info = contest_info(cid, p["target"], p["target"]) or {}
+        dis = p.get("dis")
+        if dis is not None:         # «Выбить оружие»: два к20 при ▲/▼; что падает, уточняет Мастер или хозяин цели
+            d = pick_die(d, request.form.get("d2", type=int), request.form.get("mode", ""))
+            if d is None:
+                return {"ok": False, "error": "Впишите, что выпало на обеих костях."}, 400
+            pick = next((h["id"] for h in a.disarm_held(cid, p["target"]) if h["id"] == request.form.get("hold")), "")
+            dis = dict(dis, hold=dis.get("hold") or pick)
         tgt = a.combat_creature(p["target"], cid)
         skill = "acrobatics" if request.form.get("skill") == "acrobatics" else "athletics"
         extra = max(-20, min(40, request.form.get("extra", type=int) or 0))      # «Можно добавить»: чужие кубики (1.35)
         t_total = d + (skill_of(tgt, skill) if tgt else 0) + extra
         snap = a.Snapshot().combat(cid)
         notes = []
-        text = finish_contest(cid, p["kind"], p["actor_name"], p["target"], p["a_total"], t_total, p.get("shove"), snap, notes)
+        text = finish_contest(cid, p["kind"], p["actor_name"], p["target"], p["a_total"], t_total, p.get("shove"), snap, notes, dis)
         prompts = [x for x in prompts if x["id"] != p["id"]]
         db.execute("UPDATE combats SET events = ? WHERE id = ?", (json.dumps(prompts, ensure_ascii=False), cb["id"]))
         a.log_event(cid, [text] + notes, kind="action", undo=snap.dump())
@@ -295,6 +339,8 @@ def install(a):
         m = M.find(st, mid)
         if m is None or m["k"] != "ready":
             return {"ok": False, "error": "Подготовка уже снята."}, 409
+        if M.no_reaction(st.get("marks")):
+            return {"ok": False, "error": f"Реакций сейчас нет: {M.no_reaction(st['marks'])}."}, 409
         M.remove(st, mid)
         sp = next((s for s in a.dnd_data.SPELLS if s["name"] == m.get("spell")), None) if m.get("spell") else None
         if m.get("spell") and not (sp and sp.get("concentration")) and (st["conc"] or {}).get("spell", "").lower() == m["spell"].lower():

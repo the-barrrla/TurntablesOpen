@@ -16,8 +16,8 @@
     // всегда свежие файлы сайта: лаборатория нужна как раз чтобы смотреть правки, а браузер любит кэш
     (function () {
       var v = '?v=' + Date.now();
-      ['../static/tokens.css', '../static/base.css', '../static/components.css', '../static/screens.css', '../static/fx.css', '../static/fx-damage.css', '../static/fx-melee.css', '../static/fx-ranged.css', '../static/fx-magic.css', '../static/fx-spells.css', '../static/fx-env.css', '../static/fx-final.css', '../static/fx-moments.css', '../static/fx-scenes.css', '../static/fx-table.css', '../static/fx-cards.css', '../static/feedback.css', '../static/motion.css', '../static/party-layout.css', 'lab.css'].forEach(function (h) { document.write('<link rel="stylesheet" href="' + h + v + '">'); });
-      ['../static/fx.js', '../static/fx-damage.js', '../static/fx-cards.js', '../static/fx-melee.js', '../static/fx-ranged.js', '../static/fx-magic.js', '../static/fx-spells.js', '../static/fx-env.js', '../static/fx-finish.js', '../static/fx-finales.js', '../static/fx-finales-2.js', '../static/fx-final.js', '../static/fx-moments.js', '../static/fx-scenes.js', '../static/fx-table.js', '../static/fx-picks.js', 'fin-candidates.js', 'ai-candidates.js', '../static/live.js', 'lab.js'].forEach(function (s) { document.write('<script defer src="' + s + v + '"><\/script>'); });
+      ['../static/tokens.css', '../static/base.css', '../static/components.css', '../static/screens.css', '../static/fx.css', '../static/fx-damage.css', '../static/fx-melee.css', '../static/fx-ranged.css', '../static/fx-magic.css', '../static/fx-spells.css', '../static/fx-env.css', '../static/fx-final.css', '../static/fx-moments.css', '../static/fx-deal.css', '../static/fx-scenes.css', '../static/fx-table.css', '../static/fx-cards.css', '../static/feedback.css', '../static/motion.css', '../static/party-layout.css', 'lab.css'].forEach(function (h) { document.write('<link rel="stylesheet" href="' + h + v + '">'); });
+      ['../static/fx.js', '../static/fx-damage.js', '../static/fx-cards.js', '../static/fx-melee.js', '../static/fx-ranged.js', '../static/fx-magic.js', '../static/fx-spells.js', '../static/fx-env.js', '../static/fx-finish.js', '../static/fx-finales.js', '../static/fx-finales-2.js', '../static/fx-finales-3.js', '../static/fx-final.js', '../static/fx-moments.js', '../static/fx-deal.js', '../static/fx-scenes.js', '../static/fx-table.js', '../static/fx-picks.js', 'fin-candidates.js', 'ai-candidates.js', '../static/live.js', 'lab.js'].forEach(function (s) { document.write('<script defer src="' + s + v + '"><\/script>'); });
     })();
   </script>
   <noscript><link rel="stylesheet" href="../static/tokens.css"><link rel="stylesheet" href="../static/base.css"><link rel="stylesheet" href="../static/components.css"><link rel="stylesheet" href="../static/screens.css"><link rel="stylesheet" href="../static/fx.css"><link rel="stylesheet" href="lab.css"></noscript>
@@ -35,6 +35,7 @@
             <button type="button" class="lab-step" id="next" title="Следующая (стрелка вниз)" aria-label="Следующая"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
           </div>
           <div class="seg lab-ver" id="ver-seg" role="group" aria-label="Версия" hidden><button type="button" data-ver="new">Новая</button><button type="button" data-ver="old">Прежняя</button></div>
+          <div class="seg lab-ver" id="view-seg" role="group" aria-label="Где играет" hidden><button type="button" data-view="site">Сайт</button><button type="button" data-view="tv">Телевизор</button></div>
         </div>
         <p class="lab-about" id="fx-about"></p>
       </div>
@@ -48,6 +49,8 @@
             <tr class="kind-enemy" id="fin-row"><td class="turn-mark"></td><td class="who" data-fx-anchor>Гоблин 2 <span class="kind-tag">враг</span></td><td><b>9</b></td><td><span class="unknown">скрыто</span></td></tr>
             <tr class="kind-enemy"><td class="turn-mark"></td><td class="who" data-fx-anchor>Волк <span class="kind-tag">враг</span></td><td><b>7</b></td><td><span class="unknown">скрыто</span></td></tr>
           </table></div>
+          <!-- та же строка на телевизоре: tv-stage.html, экран 1920×1080, уменьшенный под место -->
+          <div class="lab-tv" id="fin-tv" hidden><iframe title="Бой на телевизоре" tabindex="-1" aria-hidden="true"></iframe></div>
           <button type="button" class="linkbtn" id="fin-reset">Вернуть строку</button>
         </div>
         <!-- запись журнала отряда -->

@@ -34,13 +34,13 @@ def setup(action, **values):
 
 
 # --- подготовка: игрок галочкой и три новичка
-r = setup("prepare", player=[str(ANNA)], names=["Зоя", "Нина", "Ника"], gender1="f")
+r = setup("prepare", player=[str(ANNA)], names=["Ева", "Нина", "Ника"], gender1="f")
 ok(r.status_code == 302 and r.location.endswith(PREP + "#ritual"), "после подготовки — обратно в «Подготовку сессии»")
 run = q("SELECT * FROM ritual_run WHERE phase='draft'")[0]
 ok(run["sid"] == sid and run["cid"] == cid and run["intro"] == "glass" and run["room"] == "masks", "сбор подготовлен для этой сессии с выбранными заставкой и комнатой")
 ok(run["hints"] == "Первому\nВторому" and run["quiet"] == 1, "подсказки и тихие планшеты сохранены")
 seats = q("SELECT * FROM ritual_seat WHERE rid=? ORDER BY id", (run["id"],))
-ok([s["name"] for s in seats] == ["Анна", "Зоя", "Нина", "Ника"] and seats[2]["gender"] == "f", "места: игрок и новички с их полом")
+ok([s["name"] for s in seats] == ["Анна", "Ева", "Нина", "Ника"] and seats[2]["gender"] == "f", "места: игрок и новички с их полом")
 page = gm.get(PREP).text
 ok("Сохранить ритуал" in page and "подготовлен" in page and 'id="ritual-on"' not in page, "подготовленный ритуал виден сразу, без переключателя")
 nuids = dict(re.findall(r'name="nuid(\d)" value="(\d+)"', page))

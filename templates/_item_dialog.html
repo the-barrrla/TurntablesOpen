@@ -217,6 +217,10 @@
     if (x.kind === 'armor') Object.assign(data, {ac: d.ac, armor_cat: d.category, str_min: d.str_min, stealth_dis: d.stealth_dis});
     if (x.kind === 'shield') Object.assign(data, {ac: d.ac});
     if (d.effect) Object.assign(data, {effect: d.effect, use_action: d.action || 'action', magic: d.magic});
+    if (d.magic_bonus && (x.kind === 'weapon' || x.kind === 'armor' || x.kind === 'shield')) Object.assign(data, {magic: '1', magic_bonus: d.magic_bonus});
+    if (d.extra_damage && x.kind === 'weapon') data.extra_damage = d.extra_damage;
+    if (d.ac_bonus) data.ac_bonus = d.ac_bonus;
+    if (d.save_bonus) data.save_bonus = d.save_bonus;
     if (d.attune) data.attunement = '1';
     if (d.charges) Object.assign(data, {charges: d.charges, charges_max: d.charges, recharge: d.recharge || '', recharge_when: 'dawn', charge_risk: !!d.charge_risk});
     if (d.desc && d.desc.length <= 1000) data.notes = d.desc;   // состав набора, описание; длинное (посох магов) — по ссылке на справочник

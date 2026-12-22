@@ -256,6 +256,7 @@ bow = q("SELECT id FROM loot WHERE name = 'Длинный лук'")[0]["id"]
 pl.post(f"/campaign/{cid}/loot", data={"csrf_token": pl.t, "action": "take", "lid": bow, "chid": torin, "qty": "1"})
 gm.post(f"/campaign/{cid}/xp", data={"csrf_token": gm.t, "award": "0", "pc": [torin, elara], "total": "300", "why": "за мост"})
 gm.post(f"/campaign/{cid}/rest", data={"csrf_token": gm.t, "kind": "long", "pc": [torin, elara]})
+gm.post(f"/rest/{q('SELECT MAX(id) i FROM rests')[0]['i']}/close", data={"csrf_token": gm.t})
 ok(q("SELECT 1 FROM log_entries WHERE text LIKE '✦ Опыт: +150 каждому%'") and q("SELECT 1 FROM log_entries WHERE text LIKE '🌙 Долгий отдых%'"),
    "опыт и долгий отдых записаны")
 x("UPDATE sessions SET started_at = '2026-12-11 18:00:00', finished_at = '2026-12-11 21:20:00', world_start = ?, world_end = ?"

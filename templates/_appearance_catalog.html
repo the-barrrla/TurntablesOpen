@@ -8,7 +8,7 @@
 </header>
 {% if ap_full %}
 <nav class="ap-jump" aria-label="Разделы оформления">
-  <a href="#ap-styles">Стиль</a><a href="#ap-themes">Темы</a><a href="#ap-fonts">Шрифты</a><a href="#ap-size">Размер текста</a><a href="#ap-motion">Движение</a><a href="#ap-livebg">Живой фон</a>{% if current_user %}<a href="#ap-signals">Сигналы</a>{% endif %}<a href="#ap-parts">Трекер и бой</a>
+  <a href="#ap-styles">Стиль</a><a href="#ap-themes">Темы</a><a href="#ap-fonts">Шрифты</a><a href="#ap-size">Размер текста</a><a href="#ap-motion">Движение</a><a href="#ap-code">Код оформления</a><a href="#ap-livebg">Живой фон</a>{% if current_user %}<a href="#ap-signals">Сигналы</a>{% endif %}<a href="#ap-parts">Трекер и бой</a>
 </nav>
 {% endif %}
 
@@ -152,6 +152,7 @@
   {% if ap_full and current_user %}
   <section id="ap-signals" class="card ap-card" aria-labelledby="ap-signals-title">
     <h2 id="ap-signals-title">Сигналы на этом устройстве</h2>
+    <p class="calm-line" data-calm-line hidden>{{ icon('u-mute') }} <span>Идёт тихая сессия: звуки и большие сцены {{ 'выключены у всех' if is_admin else 'выключил Мастер' }}. Ваши настройки не изменились.</span></p>
     <div class="seg sig-seg" role="group" aria-label="Сигналы">
       <button type="button" data-sig="sound" aria-pressed="true" title="Короткая мелодия на «Ваш ход!», начало боя и броски">{{ icon('u-bell') }} Звук</button>
       {% if is_admin %}<button type="button" data-sig="tvonly" aria-pressed="false" title="Здесь звук отключён, он играет только на телевизоре. Вибрация и окна остаются.">📺 Звук только на ТВ</button>{% endif %}
@@ -168,6 +169,26 @@
   </section>
   {% endif %}
 </div>
+
+{% if ap_full %}
+{# Код оформления: static/appearance-code.js. В коде — всё, что настраивается выше: стиль, тема, шрифты, размер текста #}
+<section id="ap-code" class="card ap-card" aria-labelledby="ap-code-title" data-url="{{ url_for('appearance') }}" data-csrf="{{ csrf_token() }}">
+  <h2 id="ap-code-title">Код оформления</h2>
+  <p class="muted">Отправьте свой код другу: он вставит его у себя и получит такой же вид. В коде стиль, тема (своя тоже), шрифты и размер текста. Имени, героев и кампании в нём нет.</p>
+  <div class="ap-code-cols">
+    <div class="ap-code-f">
+      <label for="ap-code-mine">Ваш код</label>
+      <div class="ap-code-row"><input id="ap-code-mine" type="text" readonly data-code-mine><button type="button" class="btn" data-code-copy>{{ icon('u-copy') }} Скопировать</button></div>
+    </div>
+    <div class="ap-code-f">
+      <label for="ap-code-theirs">Код друга</label>
+      <div class="ap-code-row"><input id="ap-code-theirs" type="text" placeholder="TT1-…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="ap-code-err" data-code-theirs><button type="button" class="btn btn-ghost" data-code-look>Показать</button></div>
+      <p class="field-err" id="ap-code-err" role="alert" data-code-err hidden></p>
+    </div>
+  </div>
+  <p class="ap-note">Живой фон, движение и вид трекера в код не входят: они у каждого остаются свои.</p>
+</section>
+{% endif %}
 
 {% if ap_full %}
 <section id="ap-livebg" class="card ap-card" aria-labelledby="ap-livebg-title">
@@ -266,5 +287,22 @@
   {% call(k) pick('hphide', 'Скрытые хиты врагов в бою', HIDE_KINDS) %}<span class="hv-cbrow"><span class="hv-cbname">Гоблин</span><span class="cb-hp">{{ hp_hidden(k) }}</span></span>{% endcall %}
   {% call(k) pick('ini', 'Инициатива в бою', INI_KINDS) %}<span class="hv-inis"><span>{{ ini_art(k, 17, true) }}<small>ходит</small></span><span>{{ ini_art(k, 14) }}</span><span>{{ ini_art(k, 6) }}</span></span>{% endcall %}
 </section>
+{% endif %}
+{% if ap_full %}
+{# предпросмотр чужого кода: полоса внизу экрана, пока человек листает страницу; до «Применить» ничего не сохраняется #}
+<div id="ap-code-bar" class="ap-code-bar" role="region" aria-label="Предпросмотр оформления" hidden>
+  <div class="ap-code-txt" role="status"><p><b>Предпросмотр:</b> <span data-code-what></span></p><p class="small" data-code-skip hidden></p></div>
+  <div class="ap-code-acts"><button type="button" class="btn btn-ghost" data-code-back>Вернуть как было</button><button type="button" class="btn" data-code-apply>Применить</button></div>
+</div>
+{% set _styles = [] %}
+{% for st in ui_styles %}
+{% set _t = [] %}{% for t in st.themes %}{{ _t.append({'id': t.id, 'name': t.name, 'bg': t.c[0], 'scheme': t.scheme}) or '' }}{% endfor %}
+{% set _f = [] %}{% for k, name in st.fonts %}{{ _f.append({'id': k, 'name': name}) or '' }}{% endfor %}
+{{ _styles.append({'id': st.id, 'name': st.name, 'themes': _t, 'fonts': _f, 'css': asset('styles/' ~ st.id ~ '.css'), 'fonts_css': asset('fonts/style-' ~ st.id ~ '.css')}) or '' }}
+{% endfor %}
+{% set _fams = [] %}{% for f in font_family_by_id.values() %}{{ _fams.append({'id': f.id, 'css': f.css, 'href': asset('fonts/fam-' ~ f.id ~ '.css') if f.file else ''}) or '' }}{% endfor %}
+{% set _scales = [] %}{% for k, name, factor in text_scales %}{{ _scales.append({'id': k, 'pct': (factor|float * 100)|round|int}) or '' }}{% endfor %}
+<script type="application/json" id="ap-code-lists">{{ {'styles': _styles, 'families': _fams, 'scales': _scales, 'own': ui.custom is not none}|tojson }}</script>
+<script src="{{ asset('appearance-code.js') }}"></script>
 {% endif %}
 </div>

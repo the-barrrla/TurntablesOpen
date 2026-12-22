@@ -1,0 +1,17 @@
+{# Части окна «Недуги» (templates/_aff_win.html). #}
+{% from "_macros.html" import avatar with context %}
+{% macro pick(name, h, on=False, sub='', off=False, type='checkbox') -%}
+<label class="aff-pick-row{{ ' is-off' if off }}{{ ' aff-span' if sub and sub|length > 26 }}"><input type="{{ type }}" name="{{ name }}" value="{{ h.id }}"{{ ' checked' if on }}{{ ' disabled' if off }}>{{ avatar(h, 'mini-avatar') }}<span><b>{{ h.name }}</b>{% if sub %}<small>{{ sub }}</small>{% endif %}</span></label>
+{%- endmacro %}
+{% macro opt(name, title, sub='', on=False, value='1', show='') -%}
+<label class="aff-opt"><input type="checkbox" name="{{ name }}" value="{{ value }}"{{ ' checked' if on }}{% if show %} data-aff-show="{{ show }}"{% endif %}><span><b>{{ title }}</b>{% if sub %}<small>{{ sub }}</small>{% endif %}</span></label>
+{%- endmacro %}
+{% macro toggle(name, text, on=False) -%}
+<label class="switch sw-line aff-switch"><input type="checkbox" name="{{ name }}" value="1"{{ ' checked' if on }}><span class="slider"></span> {{ text }}</label>
+{%- endmacro %}
+{% macro act(x) -%}
+{% if x.go %}<button type="button" class="btn btn-small{{ '' if x.main else ' btn-ghost' }}" data-aff-go="{{ x.go }}">{% if x.icon %}{{ icon(x.icon) }} {% endif %}{{ x.label }}</button>
+{% elif x.msg %}<button type="button" class="btn btn-small{{ '' if x.main else ' btn-ghost' }}" data-aff-msg="{{ x.msg|tojson|forceescape }}">{% if x.icon %}{{ icon(x.icon) }} {% endif %}{{ x.label }}</button>
+{% elif x.dialog %}<button type="button" class="btn btn-small btn-ghost" data-aff-dialog="{{ x.dialog }}">{% if x.icon %}{{ icon(x.icon) }} {% endif %}{{ x.label }}</button>
+{% else %}<button type="button" class="btn btn-small{{ '' if x.main else ' btn-ghost' }}" data-aff-post="{{ x.url }}"{% if x.fields %} data-fields="{{ x.fields|tojson|forceescape }}"{% endif %}>{% if x.icon %}{{ icon(x.icon) }} {% endif %}{{ x.label }}</button>{% endif %}
+{%- endmacro %}

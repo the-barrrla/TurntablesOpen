@@ -1,0 +1,11 @@
+{# Итоги «Ужаса»: что с каждым, кто не выдержал, и кто бросает к100 (turntables/madness_win.py, horror_apply). #}
+{% for ch in lost %}
+<fieldset class="aff-f"><legend>{{ ch.name }}: что происходит</legend>
+  <div class="seg radio-seg aff-seg">{% for v, n in [('short', 'Короткое, минуты'), ('long', 'Долгое, часы'), ('none', 'Обошлось')] %}<label><input type="radio" name="do_{{ ch.id }}" value="{{ v }}"{{ ' checked' if v == ('long' if ch.id in long else 'short') }}>{% set w = n.split(', ') %}<span>{{ w[0] }}{% if w[1:] %}<i class="aff-unit">, {{ w[1] }}</i>{% endif %}</span></label>{% endfor %}</div>
+</fieldset>
+{% endfor %}
+{% if not all_npc %}
+<fieldset class="aff-f"><legend>Кто бросит к100</legend>
+  <div class="seg radio-seg aff-seg"><label><input type="radio" name="how" value="player" checked><span>Игрок</span></label><label><input type="radio" name="how" value="self"><span>Я сам или выберу строку</span></label></div>
+</fieldset>
+{% endif %}

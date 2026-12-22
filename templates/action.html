@@ -3,7 +3,7 @@
 {% block title %}Действие: {{ actor_name }}{% endblock %}
 {% block head_extra %}<link rel="stylesheet" href="{{ asset('charwin.css') }}"><link rel="stylesheet" href="{{ asset('action-win.css') }}">{% endblock %}
 {% block content %}
-<form method="post" class="charwin cw2 turn-win action-form" id="action-form">
+<form method="post" class="charwin cw2 turn-win action-form" id="action-form" data-crit="{{ crit_mode_of(c.id) if crit_mode_of is defined else 'dice' }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <input type="hidden" name="actor" value="{{ actor_key }}">
   <input type="hidden" name="next" value="{{ back }}">
@@ -28,6 +28,8 @@
     <div class="cw-main">
       {% if chain %}<p class="chain-banner">{{ icon('u-combat') }} <b>Атака {{ chain.replace('/', ' из ') }}</b> в том же действии «Атака», по той же или другой цели. Вместо одной из атак можно схватить или толкнуть.</p>{% endif %}
       <input type="hidden" name="src_sel" id="src_sel">
+      {% if mh %}<input type="hidden" name="mh" value="{{ mh }}">
+      <p class="wd-behind">{{ icon('u-flag') }} <span><b>Удар вслед{{ ': ' ~ mh_name if mh_name }}</b><small>Цель помечена: преимущество, реакция не тратится</small></span></p>{% endif %}
 
       <div class="seg type-seg" role="group" aria-label="Тип действия">
         {% for k, ic, n in [('attack', 'u-combat', 'Атака'), ('spell', 'u-spell', 'Заклинание'), ('heal', 'u-heart', 'Лечение'), ('item', 'u-potion', 'Предмет'), ('feature', 'u-feature', 'Умение'), ('common', 'u-shield', 'Общее'), ('other', 'u-edit', 'Другое')] %}
@@ -66,7 +68,7 @@
         {% if opts.statblock %}<p class="small"><button type="button" class="linkbtn" data-statblock="{{ opts.statblock }}?frag=1">{{ icon('u-book') }} Статблок</button></p>{% endif %}
       </div>
       {% endif %}
-      <fieldset class="atk-box" id="atk-box" data-show="attack" data-actor="{{ actor_key }}" data-info="{{ url_for('attack_info', cid=c.id) }}" data-roll="{{ url_for('attack_roll', cid=c.id) }}" data-toggle="{{ url_for('attack_toggle', cid=c.id) }}">
+      <fieldset class="atk-box" id="atk-box" data-show="attack" data-actor="{{ actor_key }}"{% if mh %} data-mh="{{ mh }}"{% endif %} data-info="{{ url_for('attack_info', cid=c.id) }}" data-roll="{{ url_for('attack_roll', cid=c.id) }}" data-toggle="{{ url_for('attack_toggle', cid=c.id) }}">
         <legend>{{ icon('u-dice') }} Бросок атаки</legend>
         <label>По кому <select id="atk-target"><option value="">— выберите цель —</option>
           {% for group, items in parts|groupby('group') %}<optgroup label="{{ group }}">{% for p in items if p.key != actor_key %}<option value="{{ p.key }}">{{ p.name }}</option>{% endfor %}</optgroup>{% endfor %}
@@ -112,10 +114,13 @@
         <p class="small spell-auto-hint" id="spell-auto-hint" hidden></p>
         <div class="row spell-extra" id="spell-extra" hidden>{# поля заклинаний, которые сайт применяет сам (turntables/spell_effects.py) #}
           <label id="restore-field" hidden>Что снять <select name="restore" id="restore"></select></label>
+          <label id="contagion-field" hidden>Болезнь <select name="contagion" id="contagion" data-ps-fluid disabled>{% for k, v in contagion_ills.items() %}<option value="{{ k }}" data-does="{{ v[1] }}">{{ v[0] }}</option>{% endfor %}</select></label>
+          <p class="small muted" id="contagion-does" hidden></p>
           <label id="pe-field" hidden>Вид урона <select name="pe_dt" id="pe_dt"><option value="">— выберите —</option>{% for k in ('acid', 'cold', 'fire', 'lightning', 'thunder') %}<option value="{{ k }}">{{ dtype_ru[k] }}</option>{% endfor %}</select></label>
         </div>
         <label class="small-f" id="cs-level-field" hidden>Круг заклинания цели <input name="cs_level" type="number" min="1" max="9" inputmode="numeric" placeholder="?"></label>
-        {% if opts.spell_attack %}<p class="muted small">Атака заклинанием {{ opts.spell_attack.attack }} | Сл спасброска {{ opts.spell_attack.dc }}</p>{% endif %}
+        <p class="muted small" id="spa-line"{{ ' hidden' if not opts.spell_attack }}>{% if opts.spell_attack %}Атака заклинанием {{ opts.spell_attack.attack }} | Сл спасброска {{ opts.spell_attack.dc }}{% endif %}</p>
+        {% for why, n in opts.atk_minus or [] %}<p class="muted small">{{ why }}: {{ '%+d'|format(n)|replace('-', '−') }} к броскам атаки заклинанием.</p>{% endfor %}
         {% endif %}
         {% if opts.prep %}
         <p class="muted small" id="prep-hint">{% if opts.prep.limit and not opts.prep.have %}{{ icon('u-warning') }} Заклинания на день не подготовлены: <a href="{{ opts.prep_url }}">подготовить</a>. {% endif %}В списке заговоры и подготовленные заклинания ({{ opts.prep.have }} из {{ opts.prep.limit or 0 }}).{% if opts.prep.book %} Ритуалы из книги можно накладывать и без подготовки, но только ритуалом, без ячейки.{% endif %}</p>
@@ -134,11 +139,29 @@
           {% if opts.form %}В облике «{{ opts.form.name }}» (хиты формы {{ opts.form.hp }}/{{ opts.form.hp_max }}).
             <button type="submit" class="btn btn-small btn-ghost" formaction="{{ url_for('shape_end', cid=c.id) }}" formmethod="post" formnovalidate name="who" value="{{ actor_key }}">Выйти из облика</button>
           {% else %}<a class="btn btn-small" href="{{ url_for('character_shape', chid=opts.ch.id) }}">Дикий облик: выбрать зверя</a>{% endif %}</p>{% endif %}
-        {% if opts.abilities %}
+        {% if opts.abilities %}{% set mech = feat_mech(opts.ch) if opts.is_pc else {} %}
         <label>Умение
           <select id="src-feature"><option value="">— своё —</option>
-            {% for group, lst in opts.abilities|groupby('group') %}<optgroup label="{{ group }}">{% for a in lst %}<option value="{{ a.name }}" data-desc="{{ a.desc }}" data-econ="{{ a.econ }}" data-ac-key="{{ ac_features.get(a.name, '') }}">{{ a.name }}{% if a.econ != 'special' %} ({{ a.econ_name }}){% endif %}</option>{% endfor %}</optgroup>{% endfor %}
+            {% for group, lst in opts.abilities|groupby('group') %}<optgroup label="{{ group }}">{% for a in lst %}<option value="{{ a.name }}" data-desc="{{ a.desc }}" data-econ="{{ a.econ }}" data-ac-key="{{ ac_features.get(a.name, '') }}"{% if a.name in mech %} data-mech='{{ mech[a.name]|tojson }}'{% endif %}>{{ a.name }}{% if a.econ != 'special' %} ({{ a.econ_name }}){% endif %}</option>{% endfor %}</optgroup>{% endfor %}
           </select></label>
+        {# облик, стойка подкласса: что сайт сделает сам, «Что именно» и «Вариант» —
+           из data-mech выбранного умения; поля — по общему правилу окна (подпись сверху, одна высота) #}
+        <div class="feat-mech" id="feat-mech" hidden>
+          <div class="row feat-row">
+            <div class="feat-f" id="mech-which" hidden><span class="feat-l" id="mech-which-l">Что именно</span>
+              <div class="seg" role="radiogroup" aria-labelledby="mech-which-l"></div></div>
+            <div class="feat-f" id="mech-opt" hidden><span class="feat-l" id="mech-opt-l">Вариант</span>
+              <div class="seg" role="radiogroup" aria-labelledby="mech-opt-l"></div></div>
+            <label class="feat-f small-f" id="mech-temp" hidden><span class="feat-l">Временные хиты</span>
+              <input name="mech_temp" type="number" min="1" max="999" inputmode="numeric" autocomplete="off" placeholder="—"></label>
+            <label class="feat-f small-f" id="mech-n" hidden><span class="feat-l">Сколько к6</span>
+              <input name="mech_n" type="number" min="1" max="20" inputmode="numeric" autocomplete="off" placeholder="—"></label>
+            <label class="feat-f small-f" id="mech-roll" hidden><span class="feat-l">Выпало на к6</span>
+              <input name="mech_roll" type="number" min="1" max="20" inputmode="numeric" autocomplete="off" placeholder="—"></label>
+          </div>
+          <div class="mech-does"><span class="feat-l">Сайт сделает сам</span><ul class="mech-list"></ul></div>
+          <p class="muted small mech-note" hidden></p>
+        </div>
         {% endif %}
         {% set sd = sorc_direct(opts.ch) if opts.is_pc else None %}
         {% if sd %}{# «Источник магии», «Поток хаоса», «Подчинение удачи» выполняются прямо отсюда (turntables/resources_plus.py):
@@ -186,8 +209,9 @@
           </select></label>
       </div>
       <div class="act-src" data-for="common" data-contest="{{ url_for('contest_info_view', cid=c.id) }}">
+        {% set dis_on = in_combat and disarm_on is defined and disarm_on(c.id) %}{# «Выбить оружие»: правило кампании, только в бою #}
         <label>Что делает <select id="src-common" name="common">
-          {% for k, n, rule in common_actions %}<option value="{{ k }}" data-rule="{{ rule }}">{{ n }}</option>{% endfor %}
+          {% for k, n, rule in common_actions if k != 'disarm' or dis_on %}<option value="{{ k }}" data-rule="{{ rule }}">{{ n }}</option>{% endfor %}
         </select></label>
         <p class="muted small" id="common-rule"></p>
         <div class="ca" data-ca="help" hidden><div class="row">
@@ -204,18 +228,27 @@
               {% for x in opts.slots %}<option value="{{ x.level }}">{{ x.level }} круг (свободно {{ x.max - x.used }})</option>{% endfor %}
               {% if opts.pact and opts.pact.used < opts.pact.count %}<option value="pact" data-level="{{ opts.pact.level }}">договор, {{ opts.pact.level }} круг</option>{% endif %}</select></label></div>{% endif %}
           <p class="muted small">Когда условие наступит, нажмите «Сработало» на метке, и потратится реакция. Подготовленное заклинание сразу тратит ячейку и держит концентрацию. Не сработает до начала вашего хода — пропадёт.</p></div>
-        <div class="ca" data-ca="grapple shove" hidden>
-          <div class="row"><label>Кого <select name="ct_target" id="ct_target"><option value="">— выберите —</option>{% for p in parts if p.key != actor_key %}<option value="{{ p.key }}">{{ p.name }}</option>{% endfor %}</select></label>
-            <label class="ca-shove" hidden>Толчок <select name="shove_mode"><option value="prone">сбить с ног</option><option value="push">оттолкнуть на 5 фт.</option></select></label></div>
+        <div class="ca" data-ca="grapple shove disarm" hidden>
+          <div class="row ct-fields">{% if dis_on %}{% set dis_w = disarm_weapons(c.id, actor_key) %}{% if dis_w %}<label class="ca-dis" hidden>Чем <select name="dis_src" id="dis_src">{% for w in dis_w %}<option value="{{ w.sel }}">{{ w.name }} ({{ w.bonus }})</option>{% endfor %}</select></label>
+            {% else %}<label class="ca-dis small-f" hidden>Бонус атаки <input name="dis_bonus" id="dis_bonus" type="number" min="-5" max="30" inputmode="numeric" value="0"></label>{% endif %}{% endif %}<label><span class="ct-who">Кого</span> <select name="ct_target" id="ct_target"><option value="">— выберите —</option>{% for p in parts if p.key != actor_key %}<option value="{{ p.key }}">{{ p.name }}</option>{% endfor %}</select></label>
+            <label class="ca-shove" hidden>Толчок <select name="shove_mode"><option value="prone">сбить с ног</option><option value="push">оттолкнуть на 5 фт.</option></select></label>
+            {% if dis_on %}{% if is_admin %}<label class="dis-hold" hidden>Что выбить <select name="dis_hold" id="dis_hold"></select></label>{% endif %}
+            <label class="dis-item" hidden><span class="dis-item-l">Что выбить</span> <input name="dis_item" maxlength="40" autocomplete="off" placeholder="меч"></label>{% endif %}</div>
+          {% if dis_on %}          <div class="ca-dis atk-why dis-why" hidden><ul class="atk-reasons plain" aria-label="Причины преимущества и помехи"></ul>
+            <label class="check small dis-thrown" hidden><input type="checkbox" name="dis_thrown" id="dis_thrown" value="1"> метнул (дальнобойная атака)</label>
+            <input type="hidden" name="ct_r_set" value=""></div>{% endif %}
           <p class="small ct-info"></p>
           <div class="row contest-cols">
-            <div><b>Вы:</b> Атлетика <span class="ct-a">?</span><label class="small-f">к20 <input name="ct_d1" type="number" min="1" max="20" inputmode="numeric"></label></div>
-            <div><b>Цель:</b> Атлетика или Акробатика ({{ 'выбираете вы' if is_admin else 'выбирает Мастер' }})
+            <div><div><b>Вы:</b> <span class="ct-a-name">Атлетика</span> <span class="ct-a">?</span></div>{% if dis_on %}<p class="ca-dis atk-mode small" hidden></p>{% endif %}<div class="ct-dice"><label class="small-f"><span class="ct-d1-l">к20</span> <input name="ct_d1" type="number" min="1" max="20" inputmode="numeric"></label>{% if dis_on %}<label class="small-f ct-d2" hidden>Второй к20 <input name="ct_d2" type="number" min="1" max="20" inputmode="numeric"></label>{% endif %}</div></div>
+            <div><div><b>Цель:</b> <span class="ct-b">Атлетика или Акробатика{{ '' if is_admin else ' (выбирает Мастер)' }}</span></div>
               {% if is_admin %}<label>Навык <select name="ct_tskill"><option value="athletics">Атлетика <span class="ct-ta"></span></option><option value="acrobatics">Акробатика</option></select></label>
-              <label class="small-f">к20 цели <input name="ct_td" type="number" min="1" max="20" inputmode="numeric"></label>{% endif %}</div>
+              {% if dis_on %}<p class="small ct-tmode" hidden></p>{% endif %}
+              <div class="ct-dice"><label class="small-f">к20 цели <input name="ct_td" type="number" min="1" max="20" inputmode="numeric"></label>{% if dis_on %}<label class="small-f ct-td2" hidden>Второй к20 <input name="ct_td2" type="number" min="1" max="20" inputmode="numeric"></label>{% endif %}</div>{% endif %}</div>
           </div>
           {% if actor_key.startswith('pc:') %}<div class="rq-extras ct-extras" data-hero="{{ actor_key[3:] }}"></div><input type="hidden" name="ct_extra" value="0">{% endif %}
-          <p class="muted small">{{ 'Успех сам поставит «Схвачен» или «Сбит с ног».' if is_admin else 'Бросок цели впишет Мастер. Успех сам поставит «Схвачен» или «Сбит с ног».' }}</p>
+          <p class="muted small ct-foot">{{ 'Успех сам поставит «Схвачен» или «Сбит с ног».' if is_admin else 'Бросок цели впишет Мастер. Успех сам поставит «Схвачен» или «Сбит с ног».' }}</p>
+          {% if dis_on %}<p class="muted small ca-dis" hidden>{{ 'Урона нет. Успех кладёт предмет в список «На земле» в карточке боя.' if is_admin else 'Бросок цели впишет Мастер. Урона нет, при успехе предмет упадёт на землю.' }}</p>
+          <p class="flash flash-error ct-err" role="alert" hidden></p>{% endif %}
         </div>
       </div>
       <div class="act-src" data-for="heal"><p class="muted small">Лечение заклинанием удобнее записать во вкладке «Заклинание»: там спишется ячейка.</p></div>
@@ -223,7 +256,7 @@
       <label id="ac-roll-field" hidden>Выпавший бонус КД <input name="ac_roll" id="ac_roll" type="number" min="1" max="30" inputmode="numeric" placeholder="значение кости"></label>
       <p id="ac-auto-hint" class="muted small" hidden>Бонус КД и длительность добавятся цели автоматически. Если цель не выбрана, эффект получит герой.</p>
 
-      <fieldset>
+      <fieldset{{ ' hidden' if mh }}>
         <legend>Чем тратится ход</legend>
         <div class="seg econ-seg">
           {% if chain %}<label class="chain-econ"><input type="radio" name="econ" value="attack" checked><span>Атака {{ chain.replace('/', ' из ') }}</span></label>{% endif %}
@@ -231,7 +264,7 @@
           <label><input type="radio" name="econ" value="free"><span>Без действия</span></label>
         </div>
         {% if not in_combat %}<p class="muted small">Боя нет, отмечать ход не нужно.</p>{% endif %}
-        {% if off_turn %}<p class="small off-turn-hint">{{ icon('u-warning') }} Сейчас не ваш ход, поэтому действие отметится <b>реакцией</b> (атака по возможности, «Щит», «Контрзаклинание» и т. п.).{% if econ.get('reaction') %} <b>Реакция в этом раунде уже потрачена.</b>{% endif %}</p>{% endif %}
+        {% if off_turn and not mh %}<p class="small off-turn-hint">{{ icon('u-warning') }} Сейчас не ваш ход, поэтому действие отметится <b>реакцией</b> (атака по возможности, «Щит», «Контрзаклинание» и т. п.).{% if econ.get('reaction') %} <b>Реакция в этом раунде уже потрачена.</b>{% endif %}</p>{% endif %}
       </fieldset>
 
       {% if (opts.is_pc or opts.mon_spells) and (opts.slots or opts.pact or opts.resources or opts["items"]) %}
@@ -246,38 +279,45 @@
           </select></label>
           {% endif %}
           {% if opts.resources %}
-          <label data-show="attack spell heal feature other">Ресурс <select name="res_idx" id="res_idx"><option value="">не тратить</option>
-            {% for r in opts.resources %}<option value="{{ r.idx }}">{{ r.name }} ({{ r.cur }}/{{ r.max }})</option>{% endfor %}</select></label>
+          <label data-show="attack spell heal feature other">Ресурс <select name="res_idx" id="res_idx" data-ps-fluid><option value="">не тратить</option>
+            {% for r in opts.resources %}<option value="{{ r.idx }}" data-key="{{ r.key }}">{{ r.name }} ({{ r.cur }}/{{ r.max }})</option>{% endfor %}</select></label>
           <label class="small-f" data-show="attack spell heal feature other">Сколько <input name="res_n" type="number" min="1" value="1" inputmode="numeric"></label>
+          <label id="lay-field" hidden>На что <select name="lay" data-ps-fluid disabled><option value="">вернуть хиты</option><option value="disease">снять болезнь, 5 хитов</option><option value="poison">обезвредить яд, 5 хитов</option></select></label>{# «Наложение рук» (turntables/cures.py) #}
           {% endif %}
           {% if opts["items"] %}
           <label data-show="attack item other">Предмет <select name="use_item" id="use_item"><option value="">не тратить</option>
-            {% for it in opts["items"] %}<option value="{{ it.id }}">{{ it.name }} (×{{ it.qty }})</option>{% endfor %}</select></label>
+            {% for it in opts["items"] %}<option value="{{ it.id }}">{{ it.name }} ({% if it.data.charges_max %}заряды {{ it.data.charges }}/{{ it.data.charges_max }}{% if it.qty > 1 %}, {% endif %}{% endif %}{% if it.qty > 1 or not it.data.charges_max %}×{{ it.qty }}{% endif %})</option>{% endfor %}</select></label>
           <label class="small-f" data-show="attack item other">Сколько <input name="use_n" type="number" min="1" value="1" inputmode="numeric"></label>
           {% endif %}
         </div>
       </fieldset>
       {% endif %}
 
-      <fieldset>
+      <fieldset id="targets-fs">
         <legend>Цели и результат</legend>
         <div class="seg effect-seg">
           {% for k, n in effects %}<label data-show="{{ {'damage': 'attack spell item feature other', 'heal': 'spell heal item feature other', 'temp': 'spell heal item feature other', 'none': 'attack spell item feature other'}[k] }}"><input type="radio" name="effect" value="{{ k }}" {{ 'checked' if k == 'damage' }}><span>{{ n }}</span></label>{% endfor %}
         </div>
         <div class="row">
           <label class="small-f">Сколько (всем) <input name="amount" id="amount" type="number" min="0" inputmode="numeric" placeholder="0"></label>
+          <label class="crit-max" hidden>Максимум костей <input name="crit_max" id="crit_max" type="number" min="0" max="999" inputmode="numeric" placeholder="0" disabled></label>{# крит «максимум + бросок»: прибавит сайт (static/damage.js) #}
           <label class="dtype-field" data-show="attack spell item feature other">Вид урона <input name="dtype" id="dtype" list="dtypes" placeholder="огонь, рубящий…"></label>
-          <label data-show="attack spell item feature other" title="В режиме «авто» сайт сам учтёт сопротивления, уязвимости и иммунитеты цели (бестиарий, раса, «Ярость»). При ручном выборе число не пересчитывается.">Защита цели <select name="hitmod"><option value="">авто — по цели</option><option value="n">без защит</option><option value="r">сопротивляется</option><option value="v">уязвима</option><option value="i">иммунитет</option></select></label>
+          <label data-show="attack spell item feature other" title="В режиме «авто» сайт сам учтёт сопротивления, уязвимости и иммунитеты цели (бестиарий, раса, «Ярость»). При ручном выборе число не пересчитывается.">Защита цели <select name="hitmod" data-ps-fluid><option value="">авто — по цели</option><option value="n">без защит</option><option value="r">сопротивляется</option><option value="v">уязвима</option><option value="i">иммунитет</option></select></label>
         </div>
-        <div class="act-flags" data-show="attack feature other">
+        <div class="act-flags" data-show="attack spell feature other">
           <label class="check small" data-show="attack"><input type="checkbox" name="thrown" value="1"> метнул</label>
-          <label class="check small" data-show="attack feature other"><input type="checkbox" name="crit" value="1"> критический удар</label>
+          <label class="check small" data-show="attack spell feature other"><input type="checkbox" name="crit" value="1"> критический удар</label>
           <label class="check small" data-show="attack" id="ko-row" title="Рукопашный удар, доводящий цель до 0 хитов, оставляет её без сознания и стабильной. Дальнобойной атакой и заклинанием так нельзя."><input type="checkbox" name="ko" value="1"> <span>оглушить, а не убить<span class="ko-if muted" hidden>, если удар доведёт до 0 хитов</span></span></label>
         </div>
         <div class="dmg-parts" data-show="attack spell item feature other"></div>
+        <p class="crit-sum" id="crit-sum" aria-live="polite" hidden></p>
         {% set bomb = spell_bombard_of(c.id, actor_key) %}
         {% if bomb %}<div class="act-flags" data-show="spell">{# чародей дикой магии 18 уровня (turntables/resources_plus.py) #}
           <label class="check small"><input type="checkbox" name="bombard" value="1" id="bombard"{{ ' disabled' if bomb.used }}> <span>Разрушительные заклинания: на кости урона выпал максимум — <span class="bombard-die">бросьте её ещё раз</span> и прибавьте <span class="muted">({{ 'уже было в этот ход' if bomb.used else 'раз в ход' }})</span></span></label>
+        </div>{% endif %}
+        {% set oc = opts.is_pc and ((opts.ch.calc.fx or {}).get('trigger') or [])|selectattr('do', 'equalto', 'overchannel')|list %}
+        {% if oc %}<div class="act-flags" data-show="spell">{# волшебник воплощения 14 уровня (turntables/subclass_triggers.py) #}
+          <label class="check small"><input type="checkbox" name="overchannel" value="1" id="overchannel"> <span>Перегрузка: урон по максимуму костей <span class="muted">(1–5 круг; не в первый раз до долгого отдыха — урон себе)</span></span></label>
         </div>{% endif %}
         <p class="small" data-show="attack spell item feature other"><button type="button" class="linkbtn" id="dmg-part-add" data-tip="Ещё вид урона|например, «8 рубящего» и «13 излучением». Сопротивления цели посчитаются по каждому">+ ещё вид урона</button></p>
         <datalist id="dtypes">{% for t in damage_types %}<option value="{{ t }}">{% endfor %}</datalist>
@@ -353,7 +393,7 @@
       <input type="hidden" name="override" id="override" value="">
     </div>
   </div>
-  <div class="charwin-actions">
+  <div class="charwin-actions" data-turn-slot>{# data-turn-slot: в свой ход сюда же, первой строкой, встаёт панель хода (static/turn-panel.js) #}
     <button class="btn" id="action-submit">{{ icon('u-action') }} <span>Записать действие</span></button>
     <a class="btn btn-ghost" href="{{ back }}">Отмена</a>
   </div>
@@ -386,9 +426,33 @@
       var kids = fs.querySelectorAll('.row > *');
       if (kids.length) fs.hidden = Array.prototype.every.call(kids, function (k) { return k.hidden; });
     });
+    // общие действия хитов не меняют, а у «Помощи» и состязаний цель выбирается в своём поле: раздел им не нужен
+    var tfs = document.getElementById('targets-fs'); tfs.hidden = tfs.disabled = t === 'common';
+    critFlag();
     if (t === 'heal') setRadio('effect', 'heal');
     if (t === 'attack' || t === 'spell') setRadio('effect', 'damage');
     if (t === 'other' || t === 'feature' || t === 'item') setRadio('effect', 'none');
+  }
+  // «критический удар» у заклинания — только когда в нём есть бросок атаки (turntables/spell_numbers.py can_crit)
+  function critFlag() {
+    if (f.querySelector('input[name=type]:checked').value !== 'spell') return;
+    var c = f.elements.crit, s = spells[(document.getElementById('src-spell') || {}).value], off = !!s && s.crit === false;
+    c.closest('.act-flags').hidden = c.closest('label').hidden = c.disabled = off;
+    if (off) c.checked = false;
+  }
+  function contagionDoes() {          // «Заражение»: что делает выбранная болезнь
+    var s = document.getElementById('contagion'), t = document.getElementById('contagion-does'); if (!s || !t) return;
+    t.hidden = s.disabled; t.textContent = s.selectedOptions[0] ? s.selectedOptions[0].dataset.does + '.' : ''; t.textContent = t.textContent.charAt(0).toUpperCase() + t.textContent.slice(1);
+  }
+  // «Наложение рук»: тот же запас снимает болезнь или яд, 5 хитов за одно (turntables/cures.py)
+  function laySync(el) {
+    var ri = document.getElementById('res_idx'), box = document.getElementById('lay-field'); if (!ri || !box) return;
+    var op = ri.selectedOptions[0], on = !ri.disabled && !!op && op.dataset.key === 'lay_on_hands', sel = box.querySelector('select');
+    box.hidden = !on; sel.disabled = !on;
+    if (el === sel || el === ri) {
+      if (on && sel.value) { if (+f.res_n.value < 5) f.res_n.value = 5; setRadio('effect', 'none'); }
+      else if (el === sel) setRadio('effect', 'heal');
+    }
   }
   // «Возрождение», «Оживление», «Воскрешение»: среди целей появляются павшие герои (app.py RAISE_SPELLS)
   var RAISE = {{ raise_spells|tojson }};
@@ -414,7 +478,9 @@
     ((a && a.restore) || []).forEach(function (o) { var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; rs.appendChild(op); });
     rf.hidden = !(a && a.restore); rs.disabled = rf.hidden;
     pf.hidden = !(a && a.energy); document.getElementById('pe_dt').disabled = pf.hidden;
-    box.hidden = rf.hidden && pf.hidden;
+    var cg = document.getElementById('contagion-field');
+    cg.hidden = !(a && a.ills); document.getElementById('contagion').disabled = cg.hidden; contagionDoes();
+    box.hidden = rf.hidden && pf.hidden && cg.hidden;
     if (window.DamageParts) { DamageParts.drop('own-part'); if (a && a.part) DamageParts.add(a.part.dt, a.part.dice, 'own-part'); }    // второй вид урона своего заклинания
     var again = !!(s && s.conc && ACONC && s.name.toLowerCase() === ACONC);      // повтор под своей концентрацией — без ячейки
     if (a || again) setTimeout(function () {
@@ -579,17 +645,24 @@
       if (ofe.value) {
         f.desc.value = ofe.value;
         setRadio('econ', /бонусн\S* действи/i.test(d) ? 'bonus' : /реакци/i.test(d) ? 'reaction' : 'action');
-        var ri = document.getElementById('res_idx');
-        if (ri) Array.prototype.forEach.call(ri.options, function (op) { if (op.value && op.text.toLowerCase().indexOf(ofe.value.toLowerCase()) === 0) ri.value = op.value; });
+        var ri = document.getElementById('res_idx'), mj = ofe.dataset.mech ? JSON.parse(ofe.dataset.mech) : null;
+        if (ri && !(mj && mj.some(function (m) { return m.res; }))) Array.prototype.forEach.call(ri.options, function (op) { if (op.value && op.text.toLowerCase().indexOf(ofe.value.toLowerCase()) === 0) ri.value = op.value; });
+        else if (ri) ri.value = '';
+        if (mj && mj[0].econ) setRadio('econ', mj[0].econ === 'free' ? 'free' : mj[0].econ);
         var cf = document.getElementById('conc'); if (cf && /концентрац/i.test(d)) { cf.checked = true; f.conc_spell.value = ofe.value; }
       }
     }
+    laySync(el);
+    if (el.id === 'contagion') contagionDoes();
     if (el.id === 'cast_way') applyWay(spells[document.getElementById('src-spell').value]);
     if (el.id === 'src-common' || el.name === 'type') commonPick();
-    if (el.id === 'ct_target') contestInfo();
+    if (el.id === 'ct_target' || el.id === 'dis_src' || el.id === 'dis_bonus' || el.id === 'dis_thrown') contestInfo();
+    if (el.id === 'dis_hold') disHold();
+    if (el.name === 'ct_r') disMode();
     if (el.id === 'src-spell' || el.id === 'slot' || el.id === 'cast_way') applyNums(spells[(document.getElementById('src-spell') || {}).value]);
     if (el.id === 'src-spell' || el.id === 'src-feature' || el.name === 'type') updateAcEffect();
     if (el.id === 'src-feature' || el.name === 'type' || el.closest('.feat-do')) featDirect();
+    if (el.id === 'src-feature' || el.name === 'type' || el.name === 'mech_key' || el.name === 'mech_opt') featMech(el.name === 'mech_key' || el.name === 'mech_opt');
     if (el.classList.contains('conc-pick') && el.value) { var cc = document.getElementById('conc'); if (cc) cc.checked = true; }
     if (el.id === 'src-item') {
       var oi = el.selectedOptions[0];
@@ -597,10 +670,19 @@
         f.desc.value = oi.dataset.name;
         var ui = document.getElementById('use_item'); if (ui) ui.value = oi.value;
         setRadio('econ', oi.dataset.econ);
-        if (/лечени/i.test(oi.dataset.effect)) setRadio('effect', 'heal');
+        itemUse(oi.dataset.effect);
       }
     }
   });
+  // эффект вещи строкой («2к4+2 лечения», «2к6 урона огнём», «10 временных хитов и…»): вид эффекта, вид урона, постоянное число — в «Сколько»
+  function itemUse(t) {
+    var m = /^\s*(\d+к\d+(?:\s*[+−-]\s*\d+)?|\d+)\s+(.*)$/.exec(t || '');
+    var rest = m ? m[2] : '', kind = /^лечени/.test(rest) ? 'heal' : /^временн/.test(rest) ? 'temp' : /^урона|^\S+ урона/.test(rest) ? 'damage' : '';
+    if (!kind) { if (/лечени/i.test(t || '')) setRadio('effect', 'heal'); return; }
+    setRadio('effect', kind);
+    if (kind === 'damage' && f.dtype) for (var id in DTIN) if (DTIN[id] && rest.indexOf(DTIN[id]) >= 0) { f.dtype.value = DT[id]; break; }
+    if (/^\d+$/.test(m[1]) && f.amount && !f.amount.value) f.amount.value = m[1];
+  }
   // способ накладывания: ячейкой, за единицы чародейства или ци, своим счётчиком — трата привязана к заклинанию
   function fillWays(s) {
     var sel = document.getElementById('cast_way'), box = document.getElementById('cast-way-field');
@@ -635,7 +717,18 @@
   var DT = {{ dtype_ru|tojson }}, DTIN = {{ dtype_in|tojson }}, AB = {str: 'СИЛ', dex: 'ЛОВ', con: 'ТЕЛ', int: 'ИНТ', wis: 'МДР', cha: 'ХАР'};
   function times(d, k) { var m = /^(\d+)к(\d+)$/.exec(d || ''); return m && k > 1 ? (+m[1] * k) + 'к' + m[2] : d; }
   function plus(a, b) { var x = /^(\d+)к(\d+)$/.exec(a || ''), y = /^(\d+)к(\d+)$/.exec(b || ''); return x && y && x[2] === y[2] ? (+x[1] + +y[1]) + 'к' + x[2] : [a, b].filter(Boolean).join(' + '); }
+  // данное Мастером заклинание (turntables/hero_gifts.py) — со своими Сл и атакой, если его не накладывают ячейкой класса
+  function spellNums(s) {
+    var way = (document.getElementById('cast_way') || {}).value, own = s && s.gift && way !== 'slot' && way !== 'ritual', A = own ? s.gift : SPA;
+    var line = document.getElementById('spa-line'), dc = document.getElementById('gs_dc');
+    if (line) { line.hidden = !A.dc; line.textContent = A.dc ? 'Атака заклинанием ' + A.attack + ' | Сл спасброска ' + A.dc + (own ? ' (' + A.ability + ')' : '') : ''; }
+    if (dc && dc.dataset.gift && !own) { dc.value = SPA.dc || ''; dc.dataset.gift = ''; }
+    if (dc && own) { dc.value = A.dc; dc.dataset.gift = '1'; }
+    return A;
+  }
   function applyNums(s) {
+    spellNums(s); critFlag();
+    f.dataset.spdice = '';                     // кости урона с учётом ячейки: для крита (static/damage.js)
     var h = document.getElementById('spell-nums-hint'); if (!h) return;
     if (!s) { h.textContent = ''; return; }
     if (!s.nums) { h.className = 'muted small spell-nums-hint'; h.textContent = 'Числа этого заклинания не заданы. Урон и цели заполните вручную.'; return; }
@@ -644,12 +737,14 @@
     if (n.cantrip && s.level === 0) dmg = times(dmg, 1 + (CLVL >= 5) + (CLVL >= 11) + (CLVL >= 17));
     if (n.up && slot > s.level && s.level) { var ex = times(n.up, slot - s.level); if (dmg) dmg = plus(dmg, ex); else if (heal) heal = plus(heal, ex); }
     var parts = [];
-    if (n.atk) parts.push((n.atk === 'ranged' ? 'дальнобойная' : 'рукопашная') + ' атака заклинанием ' + (SPA.attack || ''));
-    if (n.save) parts.push('спасбросок ' + AB[n.save] + (SPA.dc ? ' Сл ' + SPA.dc : '') + (n.half ? ', половина при успехе' : ''));
-    if (dmg) parts.push(dmg + ' ' + (DTIN[n.dt] || 'урона'));
+    var A = spellNums(s);
+    if (n.atk) parts.push((n.atk === 'ranged' ? 'дальнобойная' : 'рукопашная') + ' атака заклинанием ' + (A.attack || ''));
+    if (n.save) parts.push('спасбросок ' + AB[n.save] + (A.dc ? ' Сл ' + A.dc : '') + (n.half ? ', половина при успехе' : ''));
+    if (dmg) parts.push(dmg + ' урона' + (DTIN[n.dt] ? ' ' + DTIN[n.dt] : ''));       // со словом «урона» окно костей (dice-text.js) знает крит и вид
     if (heal) parts.push('лечение ' + heal + ((n.heal || '').indexOf('+мод') >= 0 ? ' + модификатор' : ''));
     if (n.cond) { var cs = f.querySelector('select[name=cond]'); if (cs) cs.value = n.cond; parts.push('состояние на цели (выбрано ниже)'); }
     h.className = 'small spell-nums-hint ok'; h.textContent = 'Бросайте: ' + parts.join(' | ');
+    f.dataset.spdice = dmg;
     if (dmg) { setRadio('effect', 'damage'); if (n.dt && f.dtype) f.dtype.value = DT[n.dt]; }
     else if (heal) setRadio('effect', 'heal');
     document.dispatchEvent(new CustomEvent('spell-nums', {detail: {spell: s, nums: n, dmg: dmg, heal: heal}}));
@@ -669,6 +764,19 @@
     if (t) t.textContent = bombDie ? 'бросьте ещё ' + bombDie : 'бросьте её ещё раз';
     if (bomb.checked) bombSync();
   });
+  // «Перегрузка» (волшебник воплощения): урон по максимуму костей заклинания — число в «Сколько» подставит сайт
+  var oc = document.getElementById('overchannel'), ocDice = '';
+  function diceMax(d) {
+    var t = 0, ok = false, m, re = /(\d+)к(\d+)|([+-])\s*(\d+)(?![\dк])/g;
+    while ((m = re.exec(d || ''))) { if (m[1]) { t += +m[1] * +m[2]; ok = true; } else t += (m[3] === '-' ? -1 : 1) * +m[4]; }
+    return ok ? t : 0;
+  }
+  function ocSync() {
+    var mx = oc && oc.checked ? diceMax(ocDice) : 0;
+    if (mx && f.amount) { f.amount.value = mx; f.amount.dispatchEvent(new Event('input', {bubbles: true})); }
+  }
+  if (oc) oc.addEventListener('change', ocSync);
+  document.addEventListener('spell-nums', function (e) { ocDice = e.detail.dmg || ''; ocSync(); });
   // спасбросок из чисел заклинания: включить, характеристика, «половина при успехе»
   document.addEventListener('spell-nums', function (e) {
     var n = e.detail.nums, on = document.getElementById('gs_on'); if (!on) return;
@@ -682,19 +790,81 @@
     document.getElementById('common-rule').textContent = o ? o.dataset.rule : '';
     f.querySelectorAll('.ca').forEach(function (b) { b.hidden = b.dataset.ca.split(' ').indexOf(k) < 0; });
     var sh = f.querySelector('.ca-shove'); if (sh) sh.hidden = k !== 'shove';
+    var dis = k === 'disarm';        // «Выбить оружие»: то же состязание, но ваш бросок — атака (turntables/disarm.py)
+    f.querySelectorAll('.ca-dis').forEach(function (b) { b.hidden = !dis; });
+    if (!dis && f.dis_item) { f.querySelector('.dis-item').hidden = true; if (f.dis_hold) f.querySelector('.dis-hold').hidden = true; }
+    f.querySelector('.ct-foot').hidden = dis;
+    f.querySelector('.ct-who').textContent = dis ? 'У кого' : 'Кого';
+    f.querySelector('.ct-a-name').textContent = dis ? 'бросок атаки' : 'Атлетика';
+    f.querySelector('.ct-a').textContent = '?'; f.querySelector('.ct-info').textContent = '';
+    if (k === 'grapple' || k === 'shove' || dis) { contestExtras(dis ? 'atk' : 'check'); contestInfo(); }
     if (f.querySelector('input[name=type]:checked').value === 'common') { f.desc.value = o ? o.textContent : ''; setRadio('econ', 'action'); }
   }
+  function sgn(n) { return (n >= 0 ? '+' : '−') + Math.abs(n); }
+  var ctB = f.querySelector('.ct-b'); ctB.dataset.say = ctB.textContent;
   function contestInfo() {
     var t = document.getElementById('ct_target').value, box = f.querySelector('.ct-info'), url = f.querySelector('.act-src[data-for=common]').dataset.contest;
-    if (!t) { box.textContent = ''; return; }
-    fetch(url + '?actor=' + encodeURIComponent(f.actor.value) + '&target=' + encodeURIComponent(t), {credentials: 'same-origin'})
+    var dis = document.getElementById('src-common').value === 'disarm', q = '', my = ++ctBusy;
+    if (dis) {
+      disShow(null);
+      q = '&kind=disarm&src=' + encodeURIComponent(f.dis_src ? f.dis_src.value : '') + (f.dis_bonus ? '&bonus=' + encodeURIComponent(f.dis_bonus.value || 0) : '') + (f.dis_thrown.checked ? '&thrown=1' : '');
+    }
+    box.textContent = ''; ctB.textContent = ctB.dataset.say;
+    if (!t) return;
+    fetch(url + '?actor=' + encodeURIComponent(f.actor.value) + '&target=' + encodeURIComponent(t) + q, {credentials: 'same-origin'})
       .then(function (r) { return r.json(); }).then(function (j) {
-        if (!j.ok) return;
-        f.querySelector('.ct-a').textContent = (j.a_bonus >= 0 ? '+' : '−') + Math.abs(j.a_bonus);
-        box.innerHTML = j.warn ? '<b class="bad">' + window.ic('u-warning') + ' ' + j.warn + '</b>' : (j.t_ath !== undefined ? 'Цель: Атлетика ' + (j.t_ath >= 0 ? '+' : '') + j.t_ath + ', Акробатика ' + (j.t_acr >= 0 ? '+' : '') + j.t_acr : '');
+        if (!j.ok || my !== ctBusy) return;
+        if (dis) disShow(j);
+        f.querySelector('.ct-a').textContent = sgn(j.a_bonus);
+        box.innerHTML = j.warn ? '<b class="bad">' + window.ic('u-warning') + ' ' + j.warn + '</b>' : '';
+        if (j.t_ath !== undefined) f.querySelector('.ct-b').textContent = 'Атлетика ' + sgn(j.t_ath) + ', Акробатика ' + sgn(j.t_acr);      // бонусы цели — только Мастеру
       });
   }
-  commonPick();
+  // «Выбить оружие»: причины ▲/▼ с галочками, как в окне броска атаки; что держит цель — списком (только Мастеру)
+  var ctBusy = 0, disInfo = null;
+  function escT(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); }
+  function disShow(j) {
+    disInfo = j; f.ct_r_set.value = j ? '1' : '';
+    f.querySelector('.dis-why .atk-reasons').innerHTML = !j ? '' : j.reasons.map(function (r) {
+      return '<li><label class="check small"><input type="checkbox" name="ct_r" value="' + escT(r.id) + '"' + (r.on ? ' checked' : '') + '> <b class="atk-side ' + r.side + '">' + (r.side === 'adv' ? '▲' : '▼') + '</b> ' + escT(r.text) + '</label></li>';
+    }).join('');
+    if (j || !document.getElementById('ct_target').value) f.querySelector('.dis-thrown').hidden = !(j && j.thrown_ok);
+    var h = f.dis_hold, hold = (j && j.hold) || [];
+    if (h) {
+      h.innerHTML = hold.map(function (x) { return '<option value="' + escT(x.id) + '">' + escT(x.name) + '</option>'; }).join('') + '<option value="">Другое</option>';
+      f.querySelector('.dis-hold').hidden = !hold.length;
+    }
+    disHold();
+    var t2 = f.querySelector('.ct-td2'), tm = f.querySelector('.ct-tmode'), m = j && j.t_mode;
+    if (t2) {
+      t2.hidden = tm.hidden = !m;
+      tm.innerHTML = !m ? '' : '<b class="atk-side ' + m + '">' + (m === 'adv' ? '▲ Преимущество' : '▼ Помеха') + '</b>: ' + escT(j.t_why) + '.';
+    }
+  }
+  function disHold() {           // двуручное — сразу с помехой; «Другое» — предмет вписывают словами
+    var h = f.dis_hold, it = f.querySelector('.dis-item'), x = h && disInfo && disInfo.hold.filter(function (o) { return o.id === h.value; })[0];
+    it.hidden = !!x;
+    f.querySelector('.dis-item-l').textContent = h && !h.closest('label').hidden ? 'Что именно' : 'Что выбить';
+    var two = f.querySelector('input[name=ct_r][value=d-two]'); if (two) two.checked = !!(x && x.two);
+    disMode();
+  }
+  function disMode() {
+    var adv = false, dis = false, p = f.querySelector('.ca-dis.atk-mode');
+    if (disInfo) disInfo.reasons.forEach(function (r) { var b = f.querySelector('input[name=ct_r][value="' + r.id + '"]'); if (b && b.checked) { if (r.side === 'adv') adv = true; else dis = true; } });
+    var two = adv !== dis;
+    p.innerHTML = !disInfo ? '' : adv && dis ? 'Обычный бросок: преимущество и помеха отменяют друг друга.' : adv ? '<b class="atk-side adv">▲ Преимущество</b>: берётся больший к20.' : dis ? '<b class="atk-side dis">▼ Помеха</b>: берётся меньший к20.' : '';
+    f.querySelector('.ct-d2').hidden = !two;
+    f.querySelector('.ct-d1-l').textContent = two ? 'Первый к20' : 'к20';
+  }
+  if (f.ct_r_set) f.addEventListener('submit', function (e) {
+    var er = f.querySelector('.ct-err'); er.hidden = true;
+    if (f.classList.contains('feat-direct') || f.querySelector('input[name=type]:checked').value !== 'common' || f.common.value !== 'disarm') return;
+    var ok = function (i) { return +i.value >= 1 && +i.value <= 20; }, two = !f.querySelector('.ct-d2').hidden, bad = null, say = '';
+    if (!f.ct_target.value) { bad = f.ct_target; say = 'Выберите, у кого выбить оружие.'; }
+    else if (!ok(f.ct_d1)) { bad = f.ct_d1; say = 'Впишите, что выпало на к20 вашей атаки.'; }
+    else if (two && !ok(f.ct_d2)) { bad = f.ct_d2; say = 'Впишите второй к20.'; }
+    if (bad) { e.preventDefault(); er.textContent = say; er.hidden = false; bad.focus(); }
+  });
   // «Подготовка» заклинания (1.5): ячейка — не ниже круга заклинания, что делает — имя заклинания
   var rs = document.getElementById('ready_spell');
   if (rs) rs.addEventListener('change', function () {
@@ -707,11 +877,15 @@
     if (rs.value && !f.ready_what.value) f.ready_what.value = o.dataset.name;
   });
   // «Захват» и «Толчок»: «Везунчик», «Удачливый» и чужие кубики к своему к20 (1.35)
-  document.addEventListener('DOMContentLoaded', function () {
-    var cx = f.querySelector('.ct-extras'); if (!cx || !window.RollExtras) return;
-    RollExtras.mount(cx, {hero: cx.dataset.hero, kind: 'check', label: 'захват или толчок', d1: function () { return f.ct_d1; },
+  var cxKind = '';
+  function contestExtras(kind) {        // у «Выбить оружие» добавки те же, что у броска атаки («Благословение» — к атаке, а не к проверке)
+    var cx = f.querySelector('.ct-extras'); if (!cx || !window.RollExtras || cxKind === kind) return;
+    cxKind = kind; cx.innerHTML = ''; f.ct_extra.value = 0;
+    RollExtras.mount(cx, {hero: cx.dataset.hero, kind: kind, label: kind === 'atk' ? 'выбить оружие' : 'захват или толчок', d1: function () { return f.ct_d1; },
       onSum: function (s) { f.ct_extra.value = s; }, onD1: function (v) { f.ct_d1.value = v; }});
-  });
+  }
+  commonPick();
+  document.addEventListener('DOMContentLoaded', function () { contestExtras(document.getElementById('src-common').value === 'disarm' ? 'atk' : 'check'); });
   /* «Источник магии», «Поток хаоса», «Подчинение удачи» (turntables/resources_plus.py): выбраны в «Умении» — у них свои поля,
      общие разделы окна скрыты (CSS .feat-direct), а главная кнопка отправляет форму умения: feat-font, feat-tides, feat-bend. */
   var subBtn = document.getElementById('action-submit');
@@ -733,6 +907,80 @@
       subBtn.querySelector('span').textContent = 'Записать действие';
     }
   }
+  /* Облик и стойка подкласса (data-mech у пункта «Умения», turntables/subclass_mech.py): что сайт сделает сам; у умения с
+     вариантами — «Что именно» (mech_key) и «Вариант» (mech_opt); временные хиты костями — поле «Временные хиты». */
+  function featMech(keep) {
+    var box = document.getElementById('feat-mech'); if (!box) return;
+    var t = (f.querySelector('input[name=type]:checked') || {}).value, fs = document.getElementById('src-feature');
+    var o = t === 'feature' && fs && fs.selectedOptions[0], list = o && o.dataset.mech ? JSON.parse(o.dataset.mech) : null;
+    box.hidden = !list;
+    var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); };
+    var which = document.getElementById('mech-which'), wseg = which.querySelector('.seg');
+    if (!list) {
+      wseg.innerHTML = ''; document.querySelector('#mech-opt .seg').innerHTML = '';
+      box.querySelectorAll('input[name=mech_temp], input[name=mech_roll], input[name=mech_n]').forEach(function (i) { i.required = false; i.disabled = true; });
+      mechPreset(null);
+      return;
+    }
+    var curKey = keep && (f.querySelector('input[name=mech_key]:checked') || {}).value;
+    if (!keep || !curKey) wseg.innerHTML = list.length > 1 ? list.map(function (m, i) { return '<label><input type="radio" name="mech_key" value="' + esc(m.key) + '"' + (i ? '' : ' checked') + '><span>' + esc(m.name) + '</span></label>'; }).join('') : '';
+    which.hidden = list.length < 2;
+    var key = (f.querySelector('input[name=mech_key]:checked') || {}).value, m = list.filter(function (x) { return x.key === key; })[0] || list[0];
+    var oseg = document.querySelector('#mech-opt .seg'), curOpt = keep && (f.querySelector('input[name=mech_opt]:checked') || {}).value;
+    if (!keep || !curOpt || !m.opts.some(function (x) { return x[0] === curOpt; })) oseg.innerHTML = m.opts.map(function (x, i) { return '<label><input type="radio" name="mech_opt" value="' + esc(x[0]) + '"' + (i ? '' : ' checked') + '><span>' + esc(x[1]) + '</span></label>'; }).join('');
+    document.getElementById('mech-opt').hidden = !m.opts.length;
+    var opt = m.opts.filter(function (x) { return x[0] === (f.querySelector('input[name=mech_opt]:checked') || {}).value; })[0];
+    var tp = document.getElementById('mech-temp'), ti = tp.querySelector('input');
+    tp.hidden = !m.temp_dice; ti.required = !!m.temp_dice; ti.disabled = !m.temp_dice;
+    tp.querySelector('.feat-l').textContent = m.temp_dice ? 'Временные хиты (' + m.temp_dice + ')' : 'Временные хиты';
+    box.querySelector('.mech-list').innerHTML = m.does.filter(function (d) { return d.indexOf('впишите') < 0; }).map(function (d) { return '<li>' + esc(d) + '</li>'; }).join('');
+    var note = [m.note, opt && opt[2]].filter(Boolean).join('; '), np = box.querySelector('.mech-note');
+    np.textContent = note ? 'Помнить: ' + note.replace(/\.$/, '') + '.' : ''; np.hidden = !note;
+    var rp = document.getElementById('mech-roll'), rin = rp.querySelector('input'), tb = m.table && m.table.length;
+    rp.hidden = !tb; rin.required = !!tb; rin.disabled = !tb;
+    if (tb) { rp.querySelector('.feat-l').textContent = 'Выпало на ' + (m.table_die || 'к6'); rin.max = m.table.length; }
+    if (tb) np.textContent = [np.textContent, m.table.map(function (r) { return r[0] + ' — ' + r[1] + ': ' + r[2]; }).join('; ') + '.'].filter(Boolean).join(' ');
+    if (tb) np.hidden = false;
+    var npk = document.getElementById('mech-n'), nin = npk.querySelector('input'), pk = m.n_max > 0;     // запас костей: сколько тратить
+    npk.hidden = !pk; nin.required = pk; nin.disabled = !pk;
+    if (pk) {
+      nin.max = m.left != null ? Math.min(m.n_max, m.left) : m.n_max;
+      npk.querySelector('.feat-l').textContent = 'Сколько ' + m.pick_die + ' (до ' + nin.max + ')';
+      if (m.left != null) np.textContent = ['В запасе ' + m.left + ' ' + m.pick_die + '.', np.textContent].filter(Boolean).join(' '), np.hidden = false;
+      nin.oninput = function () {        // «Сколько» в общем поле — подсказкой: 3к6
+        var amt = document.getElementById('amount'); if (amt) amt.placeholder = +nin.value > 0 ? nin.value + m.pick_die : '0';
+      };
+    }
+    if (m.econ) setRadio('econ', m.econ);
+    mechPreset(m.kind === 'act' ? m : null);
+  }
+  /* Заготовка умения-действия (fx.act): эффект, кости подсказкой в «Сколько», вид урона, спасбросок целей с Сл, состояние
+     со сроком и повторным спасброском. Смена умения на обычное возвращает поля, которые заготовка заполнила. */
+  var presetOn = false, GS_DC = (document.getElementById('gs_dc') || {}).value || '';
+  function fire(el) { if (el) el.dispatchEvent(new Event('change', {bubbles: true})); }
+  function mechPreset(m) {
+    if (!m && !presetOn) return;
+    var amt = document.getElementById('amount'), gs = document.getElementById('gs_on');
+    var set = function (name, v) { var el = f.elements[name]; if (el && el.value !== String(v)) { el.value = v; fire(el); } };
+    if (!m) {
+      presetOn = false; amt.placeholder = '0'; set('dtype', '');
+      if (gs && gs.checked) { gs.checked = false; fire(gs); }
+      set('cond', ''); set('cond_dur', 'rounds'); set('cond_rounds', ''); set('cond_save_ab', ''); set('cond_save_dc', '');
+      return;
+    }
+    presetOn = true;
+    setRadio('effect', m.effect || 'none'); fire(f.querySelector('input[name=effect]:checked'));
+    amt.placeholder = m.dice || '0'; set('dtype', m.dt || '');
+    if (gs) {
+      if (gs.checked !== !!m.save) { gs.checked = !!m.save; fire(gs); }
+      if (m.save) { set('gs_ab', m.save); set('gs_dc', m.dc || GS_DC); var h = document.getElementById('gs_half'); if (h) h.checked = !!m.half; }
+    }
+    set('cond', m.cond || '');
+    var until = m.until && f.querySelector('select[name=cond_dur] option[value=' + m.until + ']') ? m.until : 'rounds';
+    set('cond_dur', until); set('cond_rounds', until === 'rounds' && m.rounds ? m.rounds : (m.until && until === 'rounds' ? 1 : ''));
+    set('cond_save_ab', m.resave ? m.save : ''); set('cond_save_dc', m.resave ? (m.dc || GS_DC) : '');
+  }
+  featMech();
   // предупреждения по правилам (turntables/rule_warnings.py): жёлтые плашки; не запрещают — «Всё равно записать»
   var warnTimer = 0;
   function warnings() {
@@ -798,6 +1046,7 @@
     var fs = LAST.src_sel && window.actSrcFind(LAST.src_sel);
     if (fs) { fs[0].value = fs[1]; fs[0].dispatchEvent(new Event('change', {bubbles: true})); }
     Object.keys(LAST).forEach(function (k) { if (k !== 'type' && k !== 'src_sel') setVal(k, LAST[k]); });
+    if (LAST.ct_target) contestInfo();          // состязание: бонусы и причины ▲/▼ для той же цели
     if (!LAST.conc) setVal('conc', false);
     var mo = LAST.type === 'attack' && !LAST.src_sel && own && /^(?:Удар|Атака по возможности): (.+)$/.exec(f.desc.value);
     if (mo) { own.value = mo[1]; f.desc.value = ownAuto = ''; ownDesc(); }       // прошлый раз било своё оружие — название снова в поле
@@ -869,6 +1118,7 @@
   /* Следующая атака того же действия или выбор с панели хода: источник уже выбран. */
   var pf = q.get('pick') && window.actSrcFind && window.actSrcFind(q.get('pick'));
   if (pf) { pf[0].value = pf[1]; pf[0].dispatchEvent(new Event('change', {bubbles: true})); }
+  if (q.get('mh') && keys[0]) { var at0 = document.getElementById('atk-target'); if (at0) at0.value = keys[0]; }        // удар вслед помеченному: цель уже известна
   var dq = q.get('desc'); if (dq) document.getElementById('desc').value = dq;      // действие логова, легендарное действие без строки атаки
   var ec = q.get('econ'), er = ec && document.querySelector('#action-form input[name=econ][value="' + ec + '"]');
   if (er) er.checked = true;          // панель «Мой ход»: чем тратится — уже выбрано

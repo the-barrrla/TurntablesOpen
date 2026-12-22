@@ -8,14 +8,14 @@
 
 <div class="tvr">
 
-{# ---- Что сейчас на экране: страница, раскладка, масштаб; кампания; открыть экран ---- #}
+{# ---- Что сейчас на экране: страница, масштаб; кампания; открыть экран ---- #}
 <section class="card tvr-hero" aria-label="Сейчас на экране">
   <div class="tvr-now" aria-live="polite">
     <span class="tvr-screen" aria-hidden="true">{{ icon('u-tv') }}</span>
     <span class="tvr-now-text">
       <span class="tvr-now-k">Сейчас на экране</span>
       <b class="tvr-now-v" id="tvr-status">{{ pages[scr.page] }}{% if scr.page == 'recap' %} {{ scr.arg }}{% elif scr.page in ('wiki', 'ref') %}: {{ scr.arg }}{% endif %}</b>
-      <span class="tvr-now-meta"><span class="tvr-tag">{{ icon('u-layers') }} <span id="tvr-layout">{{ layouts[scr.layout] }}</span></span><span class="tvr-tag"><span id="tvr-zoom">{{ scr.zoom }}</span>%</span></span>
+      <span class="tvr-now-meta"><span class="tvr-tag"><span id="tvr-zoom">{{ scr.zoom }}</span>%</span></span>
     </span>
     <span class="tvr-msg small" id="tvr-msg"></span>
   </div>
@@ -121,6 +121,15 @@
         <button name="enabled" value="0" data-common-sound="0" aria-pressed="{{ 'false' if scr.common_sound_only else 'true' }}">На всех устройствах</button>
       </form>
     </div>
+    {% if scr.campaign_id and calm_on is defined %}{% set hushed = calm_on(scr.campaign_id) %}
+    <div class="tvr-line">
+      <span class="tvr-k" id="tvr-k-calm">{{ icon('u-mute') }} Тихая сессия <span class="help-wrap"><button type="button" class="help-q" aria-label="Подробнее о тихой сессии" aria-expanded="false">?</button><span class="help-pop" role="note" hidden>Для спокойных сцен: у всех и на телевизоре нет звуков и сцен на весь экран, вместо них короткие сообщения. Музыка, вступление и материалы, которые включаете вы, играют как обычно. Выключается сама через две минуты после конца сессии.</span></span></span>
+      <div class="seg tvr-seg" data-thumb role="group" aria-labelledby="tvr-k-calm">
+        <button type="button" data-calm="{{ scr.campaign_id }}" data-calm-set="0" aria-pressed="{{ 'false' if hushed else 'true' }}">Выключена</button>
+        <button type="button" data-calm="{{ scr.campaign_id }}" data-calm-set="1" aria-pressed="{{ 'true' if hushed else 'false' }}">Включена</button>
+      </div>
+    </div>
+    {% endif %}
     {% if scr.campaign_id %}
     <div class="tvr-line">
       <span class="tvr-k" id="tvr-k-break">{{ icon('u-flame') }} Перерыв <span class="help-wrap"><button type="button" class="help-q" aria-label="Подробнее о перерыве" aria-expanded="false">?</button><span class="help-pop" role="note" hidden>Телевизор сам покажет костёр с отсчётом. Работает только во время сессии.</span></span></span>
@@ -141,7 +150,7 @@
 </div>
 
 <div class="tvr-col">
-  {# ---- Управление экраном: кнопки на ТВ, масштаб, прокрутка, раскладка ---- #}
+  {# ---- Управление экраном: кнопки на ТВ, масштаб, прокрутка (раскладки нет: вид «Отряда» телевизор выбирает сам) ---- #}
   <section class="card tvr-card">
     <h2>Управление экраном</h2>
     <div class="tvr-remote">
@@ -173,13 +182,6 @@
             <button class="btn btn-ghost tvr-sq" name="dir" value="up" aria-label="Выше">↑</button>
             <button class="btn btn-ghost tvr-sq" name="dir" value="down" aria-label="Ниже">↓</button>
             <button class="btn btn-ghost" name="dir" value="top">В начало</button>
-          </form>
-        </div>
-        <div class="tvr-line">
-          <span class="tvr-k" id="tvr-k-layout">Раскладка <span class="help-wrap"><button type="button" class="help-q" aria-label="Подробнее о раскладке" aria-expanded="false">?</button><span class="help-pop" role="note" hidden>«Стол»: герои слева, бой или сцена в центре, лента справа. «Сцена»: НПС крупно, герои полосой внизу.</span></span></span>
-          <form method="post" class="seg tvr-seg" data-remote data-thumb role="group" aria-labelledby="tvr-k-layout">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="layout">
-            {% for k, name in layouts.items() %}<button name="layout" value="{{ k }}" aria-pressed="{{ 'true' if scr.layout == k else 'false' }}" data-layout="{{ k }}">{{ name }}</button>{% endfor %}
           </form>
         </div>
       </div>
@@ -239,7 +241,7 @@
 
 <script>
 (function () {
-  var PAGES = {{ pages|tojson }}, LAYOUTS = {{ layouts|tojson }};
+  var PAGES = {{ pages|tojson }};
   var msg = document.getElementById('tvr-msg'), msgT;
   var lastSeq = {{ scr.seq|tojson }}, campaignId = {{ scr.campaign_id|tojson }}, pending = 0;
   function say(text, bad) {
@@ -252,7 +254,6 @@
     if (s.campaign_id !== campaignId) { location.reload(); return; }
     document.querySelectorAll('[data-common-sound]').forEach(function (b) { b.setAttribute('aria-pressed', (b.dataset.commonSound === '1') === !!s.common_sound_only ? 'true' : 'false'); });
     document.getElementById('tvr-status').textContent = PAGES[s.page] + (s.page === 'recap' ? ' ' + s.arg : (s.page === 'wiki' || s.page === 'ref') ? ': ' + s.arg : '');
-    document.getElementById('tvr-layout').textContent = LAYOUTS[s.layout] || s.layout;
     document.getElementById('tvr-zoom').textContent = s.zoom;
     document.getElementById('tvr-zoom-control').textContent = s.zoom;
     document.querySelectorAll('[data-page]').forEach(function (b) {
@@ -260,7 +261,6 @@
       b.setAttribute('aria-pressed', active ? 'true' : 'false');
       b.classList.toggle('btn-ghost', !active);
     });
-    document.querySelectorAll('[data-layout]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.layout === s.layout ? 'true' : 'false'); });
     if (s.look) {
       document.querySelectorAll('[data-look-style]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.lookStyle === s.look.style ? 'true' : 'false'); });
       document.querySelectorAll('[data-look-theme]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.lookTheme === s.look.theme ? 'true' : 'false'); });

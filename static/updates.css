@@ -1,6 +1,7 @@
-/* Обновления: страница /updates и окно «Что нового» (templates/_updates.html, static/updates.js).
-   Переключатель версий наверху по центру: стрелки по краям, список версий посередине. Пункты — список с акцентной
-   точкой. Цвета — только переменные темы. */
+/* Обновления: страница /updates, окно «Что нового» (templates/_updates.html) и полный патчноут /updates/<версия>
+   (templates/updates_full.html, классы .updp-…). Переключатель версий наверху по центру: стрелки по краям, список
+   версий посередине. Пункты — список с акцентной точкой; нажатие на пункт раскрывает, что и где сделано.
+   У версии с полным патчноутом на виду большая кнопка, короткий список свёрнут. Цвета — только переменные темы. */
 .upd-switch { display: flex; align-items: stretch; justify-content: center; gap: var(--sp-3); margin: 0 0 var(--sp-4); }
 .upd-switch .upd-step { flex: none; width: auto; height: auto; aspect-ratio: 1; min-width: 44px; color: var(--accent-text); background: var(--bg2); border: var(--border-w) solid var(--hairline); }
 .upd-switch .upd-step:disabled { opacity: .35; cursor: default; }
@@ -17,8 +18,8 @@
 .upd-date { color: var(--muted); font-family: var(--font-ui); font-size: var(--fs-sm); }
 
 .upd-items { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-4); }
-.upd-items li { position: relative; padding-left: 1.4em; line-height: var(--lh-body, 1.5); }
-.upd-items li::before { content: ""; position: absolute; left: .3em; top: .62em; width: .45em; height: .45em; border-radius: 50%;
+.upd-items > li { position: relative; padding-left: 1.4em; line-height: var(--lh-body, 1.5); }
+.upd-items > li::before { content: ""; position: absolute; left: .3em; top: .62em; width: .45em; height: .45em; border-radius: 50%;
   background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 
 /* окно */
@@ -47,28 +48,172 @@
 /* без анимации: те же селекторы, что у анимации, — стоят ниже и перебивают её без !important */
 @media (prefers-reduced-motion: reduce) { .upd-dialog[open] .upd-cur, .upd-page .upd-cur { animation: none; } }
 .fx-reduced .upd-dialog[open] .upd-cur, .fx-reduced .upd-page .upd-cur { animation: none; }
-/* общий пункт («Исправление анимаций», «Косметические изменения»): подробности — подсказкой при наведении или касании (static/tips.js) */
-.upd-more { cursor: help; text-decoration: underline dotted color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: .25em; }
-.upd-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r-sm); }
-.tip-pop .upd-tip { display: block; padding: .6em .85em; }
-.tip-pop .upd-tip ul { gap: .35em; }
-.tip-pop .upd-tip li { position: relative; display: block; padding-left: 1em; color: var(--text); line-height: var(--lh-snug, 1.35); }
-.tip-pop .upd-tip li::before { content: ""; position: absolute; left: .1em; top: .55em; width: .4em; height: .4em; border-radius: 50%; background: var(--accent); }
-/* пункт с пояснением: нажатие раскрывает, что именно и где сделано */
+
+/* пункт: нажатие раскрывает, что именно и где сделано */
 .upd-about > summary { display: block; cursor: pointer; list-style: none; border-radius: var(--r-sm); }
 .upd-about > summary::-webkit-details-marker { display: none; }
 .upd-about > summary::before { content: none; }   /* общий «▸» у details (screens.css): тут своя стрелка после текста */
-.upd-about > summary::after { content: ""; display: inline-block; width: .42em; height: .42em; margin-left: .55em; vertical-align: .18em;
+.upd-about > summary::after, .upd-short > summary::after { content: ""; display: inline-block; width: .42em; height: .42em; margin-left: .55em; vertical-align: .18em;
   border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); transition: transform var(--dur-1, .15s) ease-out; }
-.upd-about[open] > summary::after { transform: rotate(-135deg); vertical-align: -.05em; }
+.upd-about[open] > summary::after, .upd-short[open] > summary::after { transform: rotate(-135deg); vertical-align: -.05em; }
 @media (hover: hover) { .upd-about > summary:hover { color: var(--accent-text); } .upd-about > summary:hover::after { border-color: currentColor; } }
 .upd-about > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .upd-full { margin-top: var(--sp-2); display: grid; gap: var(--sp-3); }
 .upd-full p { margin: 0; color: var(--muted); font-size: var(--fs-sm); line-height: var(--lh-body, 1.5); max-width: 62ch; }
-.upd-full a { color: var(--accent-text); text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: .2em; }
-@media (hover: hover) { .upd-full a:hover { text-decoration-color: currentColor; } }
+.upd-full a, .updp a:not(.btn):not(.updp-step) { color: var(--accent-text); text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: .2em; }
+@media (hover: hover) { .upd-full a:hover, .updp a:not(.btn):not(.updp-step):hover { text-decoration-color: currentColor; } }
+.upd-soon { display: inline-block; margin-left: .3em; padding: 0 .55em; border-radius: var(--r-pill); vertical-align: .1em;
+  font-family: var(--font-ui); font-size: var(--fs-2xs); font-weight: 600; letter-spacing: .05em; text-transform: uppercase;
+  color: var(--warn); background: var(--warn-soft); }
+/* второй уровень: по пунктам, что и где сделано */
+.upd-points { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.upd-points li { position: relative; padding-left: 1.05em; color: var(--muted); font-size: var(--fs-sm); line-height: var(--lh-snug, 1.35); max-width: 62ch; }
+.upd-points li::before { content: ""; position: absolute; left: .15em; top: .55em; width: .35em; height: .35em; border-radius: 50%;
+  background: color-mix(in srgb, var(--accent) 60%, transparent); }
 .upd-fig { margin: 0; }
 .upd-fig img, .upd-fig video { display: block; max-width: 100%; height: auto; border-radius: var(--r-lg); border: var(--border-w) solid var(--hairline); background: var(--bg2); }
-.upd-fig figcaption { margin-top: var(--sp-1); color: var(--muted); font-family: var(--font-ui); font-size: var(--fs-xs, .8rem); }
-@media (prefers-reduced-motion: reduce) { .upd-about > summary::after { transition: none; } }
-.fx-reduced .upd-about > summary::after { transition: none; }
+.upd-fig figcaption { margin-top: var(--sp-1); color: var(--muted); font-family: var(--font-ui); font-size: var(--fs-xs); }
+@media (prefers-reduced-motion: reduce) { .upd-about > summary::after, .upd-short > summary::after { transition: none; } }
+.fx-reduced .upd-about > summary::after, .fx-reduced .upd-short > summary::after { transition: none; }
+
+/* большая кнопка «Полный патчноут»: три кадра из патчноута и строка с числом разделов */
+.upd-cta { display: block; margin: 0 0 var(--sp-5); border-radius: var(--r-xl); overflow: hidden; text-decoration: none; color: var(--on-accent);
+  background: var(--btn-fill); border: var(--border-w) solid var(--btn-fill); box-shadow: var(--elev-2);
+  transition: transform var(--dur-2) var(--ease-out), box-shadow var(--dur-2) var(--ease-out), background-color var(--dur-1); }
+.upd-cta-art { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; background: var(--btn-fill); }
+.upd-cta-art img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; background: var(--bg2);
+  transition: transform var(--dur-3) var(--ease-out), filter var(--dur-3) var(--ease-out); filter: saturate(.92); }
+.upd-cta-art img:only-child { grid-column: 1 / -1; aspect-ratio: 16 / 6; }
+.upd-cta-row { display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-5) var(--sp-6); }
+.upd-cta-text { display: grid; gap: var(--sp-1); flex: 1; min-width: 0; }
+.upd-cta-title { font-family: var(--font-head, var(--font-ui)); font-size: var(--fs-2xl); font-weight: 700; line-height: var(--lh-tight, 1.15); letter-spacing: .01em; }
+.upd-cta-sub { font-family: var(--font-ui); font-size: var(--fs-sm); opacity: .82; }
+.upd-cta-go { flex: none; display: grid; place-items: center; width: 2.6em; height: 2.6em; border-radius: 50%;
+  background: color-mix(in srgb, var(--on-accent) 14%, transparent); transition: transform var(--dur-2) var(--ease-out); }
+.upd-cta-go .ic { width: 1.25em; height: 1.25em; }
+.upd-cta:focus-visible { outline: var(--focus-w, 2px) solid var(--focus); outline-offset: 3px; }
+.upd-cta:active { transform: translateY(1px) scale(.995); }
+@media (hover: hover) {
+  .upd-cta:hover { transform: translateY(-2px); box-shadow: var(--elev-3, var(--elev-2)); background: color-mix(in srgb, var(--accent) 80%, var(--text)); }
+  .upd-cta:hover .upd-cta-art img { transform: scale(1.04); filter: saturate(1.05); }
+  .upd-cta:hover .upd-cta-go { transform: translateX(3px); }
+}
+@media (max-width: 560px) {
+  .upd-cta-row { padding: var(--sp-4) var(--sp-5); }
+  .upd-cta-title { font-size: var(--fs-xl); }
+  .upd-cta-art { grid-template-columns: repeat(2, 1fr); }
+  .upd-cta-art img:nth-child(3) { display: none; }
+}
+/* короткий список под кнопкой — свёрнут */
+.upd-short { border: var(--border-w) solid var(--hairline); border-radius: var(--r-lg); background: var(--bg2); }
+.upd-short > summary { display: flex; align-items: center; gap: var(--sp-2); min-height: var(--touch, 44px); padding: 0 var(--sp-5); cursor: pointer; list-style: none;
+  font-family: var(--font-ui); font-weight: 600; border-radius: var(--r-lg); }
+.upd-short > summary::-webkit-details-marker { display: none; }
+.upd-short > summary::before { content: none; }
+.upd-short > summary::after { margin-left: auto; }
+.upd-short .upd-count { color: var(--muted); font-weight: 400; font-size: var(--fs-sm); }
+.upd-short > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (hover: hover) { .upd-short > summary:hover { background: var(--hover); } }
+.upd-short > .upd-items { padding: var(--sp-2) var(--sp-5) var(--sp-5); }
+@media (prefers-reduced-motion: reduce) { .upd-cta, .upd-cta-art img, .upd-cta-go { transition: none; } }
+.fx-reduced .upd-cta, .fx-reduced .upd-cta-art img, .fx-reduced .upd-cta-go { transition: none; }
+
+/* ---------- полный патчноут: /updates/<версия> ---------- */
+.updp { max-width: 60rem; margin: 0 auto; padding-bottom: var(--sp-7); }
+.updp-crumbs { margin: 0 0 var(--sp-5); font-family: var(--font-ui); font-size: var(--fs-sm); }
+.updp-crumbs a { display: inline-flex; align-items: center; gap: var(--sp-1); min-height: 44px; }
+.updp-crumbs .ic { width: 1em; height: 1em; }
+.updp-hero { text-align: center; padding: var(--sp-7) var(--sp-6) var(--sp-6); margin-bottom: var(--sp-7); border-radius: var(--r-xl);
+  background: radial-gradient(ellipse at 50% 0, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%), var(--panel);
+  border: var(--border-w) solid var(--hairline); }
+.updp-kicker { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: var(--sp-2) var(--sp-4); margin: 0 0 var(--sp-3);
+  font-family: var(--font-ui); font-size: var(--fs-sm); color: var(--muted); letter-spacing: .04em; }
+.updp-kicker > span:first-child { color: var(--accent-text); font-weight: 600; text-transform: uppercase; letter-spacing: .12em; }
+.updp-hero h1 { margin: 0 auto var(--sp-4); max-width: 20ch; font-size: var(--fs-4xl); line-height: var(--lh-tight, 1.1); text-wrap: balance; }
+.updp-lead { margin: 0 auto var(--sp-6); max-width: 54ch; font-size: var(--fs-lg); line-height: var(--lh-body, 1.5); color: var(--text); text-wrap: pretty; }
+.updp-toc { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-2); }
+.updp-toc a { display: inline-flex; align-items: center; min-height: 36px; padding: 0 var(--sp-4); border-radius: var(--r-pill);
+  font-family: var(--font-ui); font-size: var(--fs-sm); color: var(--text); text-decoration: none;
+  background: var(--bg2); border: var(--border-w) solid var(--hairline); }
+.updp-toc a.updp-toc-soon { color: var(--muted); border-style: dashed; }
+@media (hover: hover) { .updp .updp-toc a:hover { background: var(--hover); border-color: var(--border); color: var(--accent-text); } }
+
+.updp-sec { scroll-margin-top: calc(var(--tab-h, 56px) + var(--sp-5)); display: grid; gap: var(--sp-5); margin: 0 0 var(--sp-7); padding: 0 0 var(--sp-7);
+  border-bottom: var(--border-w) solid var(--hairline); }
+.updp-sec:last-of-type { border-bottom: 0; }
+.updp-sec-head { display: grid; gap: var(--sp-2); max-width: 46rem; }
+.updp-tags { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: 0; }
+.updp-tag { display: inline-flex; align-items: center; gap: var(--sp-1); padding: .15em .7em; border-radius: var(--r-pill);
+  font-family: var(--font-ui); font-size: var(--fs-xs); font-weight: 600; letter-spacing: .06em; text-transform: uppercase;
+  color: var(--accent-text); background: var(--accent-soft); }
+.updp-tag-soon { color: var(--warn); background: var(--warn-soft); }
+.updp-tag .ic { width: 1em; height: 1em; }
+.updp-sec-head h2 { margin: 0; font-size: var(--fs-3xl); line-height: var(--lh-tight, 1.15); text-wrap: balance; }
+.updp-sec-lead { margin: 0; font-size: var(--fs-lg); color: var(--muted); line-height: var(--lh-body, 1.5); max-width: 58ch; text-wrap: pretty; }
+.updp-text { display: grid; gap: var(--sp-4); max-width: 64ch; }
+.updp-text p { margin: 0; line-height: var(--lh-body, 1.6); }
+.updp-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-3); max-width: 64ch; }
+.updp-list li { position: relative; padding-left: 1.4em; line-height: var(--lh-body, 1.5); }
+.updp-list li::before { content: ""; position: absolute; left: .3em; top: .62em; width: .45em; height: .45em; border-radius: 50%;
+  background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.updp-note { display: flex; align-items: flex-start; gap: var(--sp-3); margin: 0; max-width: 64ch; padding: var(--sp-4) var(--sp-5); border-radius: var(--r-lg);
+  background: var(--bg2); border: var(--border-w) solid var(--hairline); font-family: var(--font-ui); font-size: var(--fs-sm); line-height: var(--lh-snug, 1.4); }
+.updp-note .ic { flex: none; width: 1.2em; height: 1.2em; color: var(--accent-text); margin-top: .05em; }
+.updp-sec-soon .updp-text p { color: var(--muted); }
+
+.updp-fig { width: 100%; margin-inline: auto; }   /* ширина задана сразу: место под картинку держится до загрузки, ссылки оглавления попадают в раздел */
+.updp-fig.upd-phone { max-width: 20rem; }
+.updp-fig img, .updp-fig video { width: 100%; box-shadow: var(--elev-1); }
+.updp-fig img { cursor: zoom-in; }
+.updp-fig figcaption, .updp-row-fig > figcaption, .updp-cmp figcaption { margin-top: var(--sp-2); color: var(--muted); font-family: var(--font-ui); font-size: var(--fs-sm); }
+.updp-row-fig { margin: 0; }
+.updp-row { display: grid; gap: var(--sp-4); align-items: start; }
+.updp-row-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.updp-row-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.updp-row-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.updp-row .upd-phone { max-width: 20rem; justify-self: center; width: 100%; }
+@media (max-width: 720px) {
+  .updp-row-3, .updp-row-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* три экрана телефона: лента, которую листают пальцем, — без одинокого третьего во втором ряду */
+  .updp-row-3:has(.upd-phone) { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; padding-bottom: var(--sp-2); scrollbar-width: thin; }
+  .updp-row-3 > .upd-phone { flex: 0 0 62%; scroll-snap-align: center; }
+  .updp-hero { padding: var(--sp-6) var(--sp-4) var(--sp-5); }
+  .updp-hero h1 { font-size: var(--fs-3xl); }
+  .updp-sec-head h2 { font-size: var(--fs-2xl); }
+  .updp-lead, .updp-sec-lead { font-size: var(--fs-base); }
+}
+@media (max-width: 480px) {
+  .updp-row-2:not(:has(.upd-phone)) { grid-template-columns: 1fr; }
+}
+
+/* «было / стало»: слева от черты — было, справа — стало; тянуть можно за любое место картинки */
+.updp-cmp { width: 100%; margin: 0 auto; }
+.updp-cmp.upd-phone { width: 100%; max-width: 22rem; margin-inline: auto; }
+.updp-cmp-box { --pos: 50%; position: relative; overflow: hidden; border-radius: var(--r-lg); border: var(--border-w) solid var(--hairline);
+  background: var(--bg2); box-shadow: var(--elev-1); user-select: none; touch-action: pan-y; }
+.updp-cmp-img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.updp-cmp-after { position: absolute; inset: 0; clip-path: inset(0 0 0 var(--pos)); }
+.updp-cmp-line { position: absolute; top: 0; bottom: 0; left: var(--pos); width: 3px; margin-left: -1.5px; background: var(--accent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--bg) 60%, transparent), var(--elev-1); pointer-events: none; }
+.updp-cmp-knob { position: absolute; top: 50%; left: 50%; display: flex; align-items: center; justify-content: center; width: 2.75em; height: 2.75em;
+  transform: translate(-50%, -50%); border-radius: 50%; background: var(--btn-fill); color: var(--on-accent); box-shadow: var(--elev-2); }
+.updp-cmp-knob .ic { width: .95em; height: .95em; margin: 0 -.12em; }
+/* подписи — строкой над картинкой: на самой картинке они закрывали то, что сравнивают */
+.updp-cmp-labs { display: flex; justify-content: space-between; gap: var(--sp-3); margin-bottom: var(--sp-2); }
+.updp-cmp-lab { padding: .2em .75em; border-radius: var(--r-pill); background: var(--panel); border: var(--border-w) solid var(--hairline); color: var(--text);
+  font-family: var(--font-ui); font-size: var(--fs-xs); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+@media (max-width: 720px) {
+  .updp-cmp-knob { width: 1.8em; height: 1.8em; }   /* меньше закрывает; тянуть можно за всю картинку */
+}
+.updp-cmp-range { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: pan-y; }
+.updp-cmp-box:has(.updp-cmp-range:focus-visible) { outline: var(--focus-w, 2px) solid var(--focus); outline-offset: 3px; }
+
+.updp-foot { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--sp-4); margin-top: var(--sp-6); }
+.updp-step { display: inline-flex; align-items: center; gap: var(--sp-1); min-height: 44px; font-family: var(--font-ui); font-size: var(--fs-sm); }
+.updp-foot > :last-child { justify-self: end; }
+.updp-step .ic { width: 1em; height: 1em; }
+
+/* картинка крупно */
+.updp-zoom { width: min(1600px, calc(100vw - 20px)); max-height: calc(100vh - 20px); padding: var(--sp-3); }
+.updp-zoom img { display: block; width: 100%; height: auto; max-height: calc(100vh - 60px); object-fit: contain; border-radius: var(--r-md); }
+.updp-zoom-x { position: absolute; top: var(--sp-4); right: var(--sp-4); z-index: 1; background: var(--panel); }

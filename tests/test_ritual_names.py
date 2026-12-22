@@ -41,7 +41,7 @@ def seat(uid):
     return q("SELECT name, stage FROM ritual_seat WHERE uid=?", (uid,))[0]
 
 
-_, rid, ids, tickets = prepare(["Федя", "Тоня", "Зоя", "Нина"])
+_, rid, ids, tickets = prepare(["Федя", "Тоня", "Ева", "Нина"])
 manage("start", rid=rid)
 players = [enter(a, p) for a, p in tickets]
 ok([username(i) for i in ids] == [login(i) for i in ids] == [a for a, _ in tickets], "после входа имена и логины — как на свитках")
@@ -71,11 +71,11 @@ ok("Имя изменено" in r.text, "освободившееся задум
 
 # занятое и негодное имя — отказ с объяснением, место ждёт
 for bad, why in (("master", "имя Мастера"), ("Федя", "имя, уже взятое другим игроком"), ("Нина", "имя, задуманное для другого места"),
-                 ("Тоня", "имя, которое успел занять посторонний"), ("я", "слишком короткое"), ("Зоя<script>", "с недопустимыми знаками")):
+                 ("Тоня", "имя, которое успел занять посторонний"), ("я", "слишком короткое"), ("Ева<script>", "с недопустимыми знаками")):
     r = players[2].post("/ritual", data=dict(action="learn", csrf_token=players[2].t, name=bad))
-    ok(r.status_code == 400 and "занято или не подходит" in r.text and seat(ids[2]) == {"name": "Зоя", "stage": "wait"}
+    ok(r.status_code == 400 and "занято или не подходит" in r.text and seat(ids[2]) == {"name": "Ева", "stage": "wait"}
        and username(ids[2]) == tickets[2][0], f"отказ: {why}")
-ok(players[2].post("/ritual", data=dict(action="learn", csrf_token=players[2].t)).status_code == 302 and username(ids[2]) == "Зоя",
+ok(players[2].post("/ritual", data=dict(action="learn", csrf_token=players[2].t)).status_code == 302 and username(ids[2]) == "Ева",
    "без поля имени берётся задуманное")
 
 # повторный вход по логину со свитка — посреди обучения
@@ -171,7 +171,7 @@ ok(all(len(d) == 6 == len({n.casefold() for n in d}) and set(d) <= set(RL.SAMPLE
    "своих имён нет — в «Скрытых именах» шесть разных случайных имён")
 ok(len({tuple(d) for d in drafts}) > 1, "случайные имена меняются от раза к разу")
 ok(not any("Саша" in d for d in drafts), "занятое имя в заготовку не попадает")
-mine = ["Федя", "Тоня", "Зоя", "Нина", "Рита", "Галя"]
+mine = ["Федя", "Тоня", "Ева", "Нина", "Рита", "Галя"]
 x("UPDATE users SET ritual_names=? WHERE username='master'", ("\n".join(mine),))
 ok(draft_names() == mine, "у Мастера со своими именами заготовка — ровно его имена")
 names = lab_names(gm)

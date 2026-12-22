@@ -23,25 +23,31 @@
   <link rel="stylesheet" href="{{ asset('fx-env.css') }}">
   <link rel="stylesheet" href="{{ asset('fx-final.css') }}">
   <link rel="stylesheet" href="{{ asset('fx-moments.css') }}">
+  <link rel="stylesheet" href="{{ asset('fx-deal.css') }}">
   <link rel="stylesheet" href="{{ asset('fx-scenes.css') }}">
   <link rel="stylesheet" href="{{ asset('fx-table.css') }}">
   <link rel="stylesheet" href="{{ asset('fx-cards.css') }}">
   <link rel="stylesheet" href="{{ asset('motion.css') }}">
   <link rel="stylesheet" href="{{ asset('forms.css') }}">
   <link rel="stylesheet" href="{{ asset('feedback.css') }}">
+  <link rel="stylesheet" href="{{ asset('calm.css') }}">
   <link rel="stylesheet" href="{{ asset('break.css') }}">
   <link rel="stylesheet" href="{{ asset('vote.css') }}">
   <link rel="stylesheet" href="{{ asset('sketchpad.css') }}">
   <link rel="stylesheet" href="{{ asset('dice-text.css') }}">
+  {% if current_user %}<link rel="stylesheet" href="{{ asset('books.css') }}">{% endif %}
   <link rel="stylesheet" href="{{ asset('audioplayer.css') }}">
   <link rel="stylesheet" href="{{ asset('intro.css') }}">
   {% if is_admin %}<link rel="stylesheet" href="{{ asset('rtables.css') }}">{% endif %}
+  {% if is_admin %}<link rel="stylesheet" href="{{ asset('vault.css') }}">{% endif %}
   {% if current_user %}<link rel="stylesheet" href="{{ asset('music.css') }}">{% endif %}
   <link rel="stylesheet" href="{{ asset('search.css') }}">
   {% if current_user %}<link rel="stylesheet" href="{{ asset('media.css') }}">{% endif %}{# фото к статьям справочника и вики #}
   <link rel="stylesheet" href="{{ asset('chat-ui.css') }}">
   <link rel="stylesheet" href="{{ asset('mappins.css') }}">
   <link rel="stylesheet" href="{{ asset('combat-plus.css') }}">
+  <link rel="stylesheet" href="{{ asset('wounds.css') }}">
+  <link rel="stylesheet" href="{{ asset('afflictions.css') }}">
   <link rel="stylesheet" href="{{ asset('rulings.css') }}">
   <link rel="stylesheet" href="{{ asset('layers.css') }}">
   {% if current_user %}<link rel="stylesheet" href="{{ asset('updates.css') }}">{% endif %}
@@ -153,6 +159,7 @@
     <kbd class="sb-kbd" aria-hidden="true">Ctrl K</kbd>
   </form>
   <div class="topright">
+  {% if is_admin and calm_mine is defined %}<button type="button" class="btn btn-small calm-chip" data-calm-chip aria-label="Тихая сессия включена. Выключить" data-tip="Тихая сессия включена|звуков и больших сцен нет ни у кого. Нажмите, чтобы выключить"{% if not calm_mine() %} hidden{% endif %}>{{ icon('u-mute') }}<span>Тихая сессия</span></button>{% endif %}
   {# перезапуск сайта кнопкой Мастера (маршрут admin_restart): сайт снова запускает окно запуска, tools/start.ps1 #}
   {% if is_admin and RESTART_BY_BUTTON %}<button type="button" class="icon-btn topbar-ic" id="restart-site" {% if site_upd and site_upd.available %}aria-label="Обновление доступно: {{ site_upd.title }}" data-tip="Обновление доступно|{{ site_upd.title }}: нажмите, чтобы посмотреть и обновить" data-update="{{ site_upd.version }}"{% else %}aria-label="Перезапустить сайт" data-tip="Перезапустить сайт|если что-то зависло"{% endif %}>{{ icon('u-restart') }}{% if site_upd and site_upd.available %}<i class="upd-alert" aria-hidden="true">!</i>{% endif %}</button>{% endif %}
   {% include "_appearance.html" %}
@@ -218,6 +225,7 @@
     {# «error|поле» — ошибка у конкретного поля (flash_field в app.py): feedback.js покажет её под полем #}
     {% for cat, msg in messages %}{% set c = cat.split('|') %}<div class="flash flash-{{ c[0] }}" data-server-flash{% if c|length > 1 %} data-field="{{ c[1] }}"{% endif %} role="{{ 'alert' if c[0] == 'error' else 'status' }}">{{ msg }}</div>{% endfor %}
   {% endwith %}
+  {% if is_admin and vault_banner is defined %}{{ vault_banner() }}{% endif %}{# изменения в папке Obsidian (turntables/vault_watch.py) #}
   {% block content %}{% endblock %}
 </main>
 <footer class="site-footer">{{ world_name }}</footer>
@@ -355,7 +363,7 @@ document.addEventListener('keydown', function (e) { if (e.key === 'Escape') docu
 <dialog id="death-save-dialog" aria-labelledby="death-save-title"></dialog>
 <div id="turn-banner" class="turn-banner" hidden aria-live="polite"></div>
 <div id="toasts" class="toasts" aria-live="polite"></div>
-<script>window.LIVE = {common_sound_only: {{ tv_common_sound_only|tojson }}, url: {{ url_for('live')|tojson }}, cid: {% block live_cid %}null{% endblock %}, csrf: {{ csrf_token()|tojson }}, admin: {{ 'true' if is_admin else 'false' }}};</script>
+<script>window.LIVE = {calm: {{ (calm_mine() if calm_mine is defined else [])|tojson }}, common_sound_only: {{ tv_common_sound_only|tojson }}, url: {{ url_for('live')|tojson }}, cid: {% block live_cid %}null{% endblock %}, csrf: {{ csrf_token()|tojson }}, admin: {{ 'true' if is_admin else 'false' }}, crit: {{ (crit_mode_of(self.live_cid()) if crit_mode_of is defined else 'dice')|tojson }}};</script>
 <script src="{{ asset('fx.js') }}" defer></script>
 <script src="{{ asset('fx-damage.js') }}" defer></script>
 <script src="{{ asset('fx-cards.js') }}" defer></script>
@@ -368,11 +376,15 @@ document.addEventListener('keydown', function (e) { if (e.key === 'Escape') docu
 <script src="{{ asset('fx-finish.js') }}" defer></script>
 <script src="{{ asset('fx-finales.js') }}" defer></script>
 <script src="{{ asset('fx-finales-2.js') }}" defer></script>
+<script src="{{ asset('fx-finales-3.js') }}" defer></script>
 <script src="{{ asset('fx-final.js') }}" defer></script>
 <script src="{{ asset('fx-moments.js') }}" defer></script>
+<script src="{{ asset('fx-deal.js') }}" defer></script>
 <script src="{{ asset('fx-scenes.js') }}" defer></script>
 <script src="{{ asset('fx-table.js') }}" defer></script>
+<script src="{{ asset('fx-wounds.js') }}" defer></script>
 <script src="{{ asset('fx-picks.js') }}" defer></script>
+<script src="{{ asset('calm.js') }}" defer></script>{# «Тихая сессия»: сообщения вместо сцен (turntables/calm.py) #}
 <script src="{{ asset('intro.js') }}" defer></script>
 {% if is_admin %}<script src="{{ asset('sfile-pick.js') }}" defer></script><script src="{{ asset('rtables.js') }}" defer></script>{% endif %}
 <script>window.MUSIC = {gm: {{ 'true' if is_admin else 'false' }}, icons: {{ asset('icons.svg')|tojson }}};</script>
@@ -381,12 +393,16 @@ document.addEventListener('keydown', function (e) { if (e.key === 'Escape') docu
 <script src="{{ asset('turn-panel.js') }}" defer></script>
 <script src="{{ asset('mob-attack.js') }}" defer></script>{# атаки толпы: инструмент Мастера в бою (turntables/mob_attack.py) #}
 <script src="{{ asset('combat-setup.js') }}" defer></script>
+<script src="{{ asset('wounds.js') }}" defer></script>{# «Массивный урон»: окна бросков (turntables/wounds.py) #}
+<script src="{{ asset('afflictions.js') }}" defer></script>{# «Недуги»: яды, болезни, безумие — после wounds.js (turntables/afflictions.py) #}
 <script src="{{ asset('live.js') }}" defer></script>
 {% if current_user and not is_admin %}<script src="{{ asset('hero-cards.js') }}" defer></script><script src="{{ asset('hero-reveal.js') }}" defer></script>{% endif %}{# раскрытый герой: карточка на весь экран #}
 <script src="{{ asset('break.js') }}" defer></script>
 <script src="{{ asset('vote.js') }}" defer></script>
 <script src="{{ asset('sketchpad.js') }}" defer></script>
 <script src="{{ asset('dice-text.js') }}" defer></script>
+<script src="{{ asset('books.js') }}" defer></script>{# книги: читалка, полка, кнопки в сумке (turntables/books.py) #}
+{% if is_admin %}<script src="{{ asset('books-gm.js') }}" defer></script>{% endif %}
 {% if is_admin %}<script src="{{ asset('rulings.js') }}" defer></script>{% endif %}
 <script src="{{ asset('push.js') }}" defer></script>
 <script src="{{ asset('motion.js') }}" defer></script>
@@ -467,7 +483,7 @@ document.addEventListener('keydown', function (e) { if (e.key === 'Escape') docu
 <script src="{{ asset('tutorial.js') }}" defer></script>
 {% endif %}
 {% if current_user %}{# обновления: окно «Что нового» после обновления сайта, переключатель версий — turntables/updates.py #}
-{% from "_updates.html" import updates_dialog with context %}{% if updates_popup and request.endpoint != 'updates_page' %}{{ updates_dialog(updates_list, updates_current) }}{% endif %}
+{% from "_updates.html" import updates_dialog with context %}{% if updates_popup and request.endpoint not in ('updates_page', 'updates_full') %}{{ updates_dialog(updates_list, updates_current) }}{% endif %}
 <script src="{{ asset('updates.js') }}" defer></script>{% endif %}
 {% if site_upd %}{# обновление с сайта: «!» на кнопке перезапуска и окошко «Обновление доступно» — turntables/site_update.py #}
 <script>window.SITE_UPDATE = {state: {{ site_upd|tojson }}, status: {{ url_for('site_update_status')|tojson }}, start: {{ url_for('site_update_start')|tojson }}, csrf: {{ csrf_token()|tojson }}};</script>

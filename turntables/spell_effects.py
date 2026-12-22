@@ -24,8 +24,10 @@ import json
 import re
 
 from turntables import combat_rules as CR
+from turntables import contagion
 from turntables import dnd_data as D
 from turntables import marks as M
+from turntables import race_copy
 from turntables import tracker as T
 
 # что сделает сайт — подсказка в окне «Действие»; effect — что выбрать в «Урон / Лечение / Без хитов»
@@ -47,6 +49,8 @@ HINTS = {
                                     "уменьшение максимума хитов."),
     "heal": ("heal", "70 хитов, снимает слепоту, глухоту и болезни."),
     "remove-curse": ("none", "снимает проклятия с цели (например, «Проклятие»)."),
+    "contagion": ("none", "атака заклинанием попала — запишите действие: цель отравлена, в конце каждого её хода спасбросок Телосложения. "
+                          "После трёх провалов — болезнь на 7 дней, после трёх успехов заклинание кончилось."),
     "bestow-curse": ("none", "на цели метка «Проклятие», пока заклинатель концентрируется; эффект впишите в заметку."),
     "calm-emotions": ("none", "у отмеченных целей (провалили спасбросок) подавлены очарование и испуг; "
                               "когда заклинание кончится, вернётся то, у чего не вышел срок."),
@@ -84,13 +88,14 @@ HINTS = {
 
 # что можно снять «Малым» и «Высшим восстановлением»: (значение, подпись)
 RESTORE = {
-    "lesser-restoration": [("blinded", "слепоту"), ("deafened", "глухоту"), ("paralyzed", "паралич"), ("poisoned", "отравление"),
-                           ("disease", "болезнь")],
+    "lesser-restoration": [("", "что найдётся"), ("blinded", "слепоту"), ("deafened", "глухоту"), ("paralyzed", "паралич"), ("poisoned", "отравление"),
+                           ("disease", "болезнь"), ("madness", "короткое или долгое безумие")],
     "greater-restoration": [("exhaustion", "степень истощения"), ("charmed", "очарование"), ("petrified", "окаменение"),
-                            ("curse", "проклятие"), ("maxhp", "уменьшение максимума хитов")],
+                            ("curse", "проклятие"), ("maxhp", "уменьшение максимума хитов"), ("madness", "безумие, даже бессрочное")],
 }
 ENERGY = ("acid", "cold", "fire", "lightning", "thunder")          # «Защита от энергии»: на выбор
-DISEASES = ("harm",)                 # метки-болезни: снимают «Малое восстановление», «Полное исцеление»…
+DISEASES = ("harm", "contagion", "contagion-try")                 # метки-болезни: снимают «Малое восстановление», «Полное исцеление»…
+MON_DC = re.compile(r"Сл спасброска от [^.;)]{0,50}?(\d{1,2})")
 CURSES = ("bestow-curse",)
 FALLEN_ONLY = ("gentle-repose",)     # кроме воскрешающих: заклинания, для которых среди целей видны павшие
 EXTRAPLANAR = {"fiend", "celestial", "fey", "elemental"}
@@ -143,7 +148,7 @@ def install(a):
         if not opts.get("is_pc"):
             return None
         calc = opts["ch"]["calc"]
-        sp = calc.get("spell") or {}
+        sp = opts.get("spell_attack") or {}        # данное Мастером заклинание — со своей характеристикой (hero_gifts.nums)
         return sp["dc"] - 8 - calc["prof_n"] if sp.get("dc") else None
 
     def monster_of(tkey):
@@ -163,8 +168,8 @@ def install(a):
     def sleep_immune(tkey, ctx):
         if tkey.startswith("pc:"):
             calc = ctx.calc or {}
-            traits = [t[0] for src in (calc.get("race"), calc.get("subrace")) for t in (src or {}).get("traits") or []]
-            return "«Наследие фей»: магия не может усыпить" if "Наследие фей" in traits else ""
+            fey = "Наследие фей" in race_copy.names(calc.get("race"), calc.get("subrace"))
+            return "«Наследие фей»: магия не может усыпить" if fey else ""
         mon = monster_of(tkey) or {}
         if mon.get("type_key") == "undead":
             return "нежить"
@@ -188,9 +193,13 @@ def install(a):
         for k in ("cond_save_dc", "gs_dc"):
             if not dc and str(f.get(k) or "").strip().isdigit():
                 dc = int(f.get(k))
+        if not dc and not opts.get("is_pc"):          # существо: «Сл спасброска от заклинаний 15» в его описании
+            who = a.combat_creature(actor_key, cid)
+            found = MON_DC.search(" ".join(str(t.get("d") or t.get("l") or "") for t in ((who or {}).get("mon") or {}).get("traits") or []))
+            dc = int(found.group(1)) if found else None
         c = {"sp": src_spell, "name": sp["name"], "f": f, "cid": cid, "opts": opts, "actor": actor_key, "a_pub": a_pub,
              "a_cb": a_cb, "cur": cur_turn_cb, "lvl": max(1, lvl or 1), "wt": world_time(cid), "amount": max(0, amount),
-             "drain": 0, "self_dmg": 0, "healed": 0, "dc": dc or 10, "picked": {}}
+             "drain": 0, "self_dmg": 0, "healed": 0, "dc": dc or 10, "picked": {}, "snap": snap, "gm": []}
         if src_spell in ("sleep", "color-spray"):
             pool_pick(c, [k for k in target_keys if k in names], snap)
         return c
@@ -283,25 +292,36 @@ def install(a):
             for key in ("poisoned", "frightened"):
                 if has_cond(st, key):
                     T._remove_condition(st, key)
+                    a.cond_lifted(c["cid"], tkey, key, st, c["snap"], f"«{c['name']}»")
                     notes.append(f"{pub}: снято «{cname(key)}».")
+            cure(c, tkey, st, pub, notes, ("ill", "psn"), every=True, quiet=True)
             text = "Пир героев: иммунитет к яду и испугу, спасброски Мудрости с преимуществом" + (f", +{amount} к максимуму хитов" if amount else "")
             raise_max(st, ctx, sp, text + " (24 часа)", amount, notes, pub, "«Пир героев»", dt="poison", imm=1, ci="frightened,poisoned",
                       **lasting(c["wt"], 1440))
             if not amount:
                 notes.append(f"{pub}: прибавку к хитам (2к10) впишите в «Сколько» — сейчас максимум хитов не изменился.")
         elif sp in RESTORE:
-            restore(c, st, ctx, pub, notes)
+            restore(c, tkey, st, ctx, pub, notes)
         elif sp in ("remove-curse",):
             gone = [m for m in st.get("marks") or [] if m["k"] == "spell" and m.get("sp") in CURSES]
             st["marks"] = [m for m in st.get("marks") or [] if m not in gone]
             notes.append(f"{pub}: " + (f"проклятие снято ({', '.join((m.get('t') or '').split(':')[0] for m in gone)})" if gone
                                        else "проклятий на цели сайт не отмечал") + "; настройка на проклятые предметы разорвана — их можно снять.")
+            a.mad_doubt(c["cid"], tkey, f"«{name}»", c["snap"])          # если безумие от проклятия, решает Мастер
+        elif sp == "contagion":
+            who = a.combat_creature(tkey, c["cid"])
+            proof = a.poison_resist(who, {"ab": "con"}) if who else {}
+            if proof.get("cond"):
+                notes.append(f"{pub}: «{name}» не действует — {proof['why']}.")
+                return True
+            contagion.start(T, st, ctx, pub, f.get("contagion"), c["dc"], notes, src=c["actor"], src_name=c["a_pub"], **lasting(c["wt"], contagion.DAYS7))
         elif sp == "bestow-curse":
             note = " ".join(str(f.get("note") or "").split())[:120]
             put_mark(st, sp, "Проклятие" + (f": {note}" if note else ""), conc={"src": c["actor"], "spell": name}, src=c["actor"],
                      src_name=c["a_pub"])
             notes.append(f"{pub}: на цели «Проклятие».")
         elif sp == "calm-emotions":
+            a.mad_calm(c["cid"], tkey, st, c.get("snap"), pub, notes)          # безумие отступает, пока держится заклинание
             sup = [x for x in st["conditions"] if x["key"] in ("charmed", "frightened")]
             st["conditions"] = [x for x in st["conditions"] if x not in sup]
             put_mark(st, sp, "Умиротворение: очарование и испуг подавлены", ci="charmed,frightened", rounds=10,
@@ -327,6 +347,10 @@ def install(a):
             if has_cond(st, "poisoned"):
                 T._remove_condition(st, "poisoned")
                 notes.append(f"{pub}: яд нейтрализован, отравление снято.")
+                cure(c, tkey, st, pub, notes, ("psn",), quiet=True)
+                a.cond_lifted(c["cid"], tkey, "poisoned", st, c["snap"], f"«{name}»")
+            else:
+                cure(c, tkey, st, pub, notes, ("psn",))
             put_mark(st, sp, "Защита от яда: сопротивление яду, спасброски от отравления с преимуществом (1 час)", dt="poison",
                      **lasting(c["wt"], 60))
             notes.append(f"{pub}: сопротивление яду на час.")
@@ -378,23 +402,39 @@ def install(a):
         if add:
             notes.append(f"{pub}: {label} — максимум хитов +{add} → хиты {T.hp_str(st, ctx)}.")
 
-    def restore(c, st, ctx, pub, notes):
+    def cure(c, tkey, st, pub, notes, kinds=("ill",), **kw):
+        """Лечащая болезни магия: ответ одинаков, болен герой или нет (turntables/cures.py)."""
+        return a.cure_magic(c["cid"], tkey, st, pub, kinds, notes, c["gm"], c["snap"], by=c["actor"], who=f"«{c['name']}»", level=c["lvl"], spell=c["sp"], **kw)
+
+    def restore(c, tkey, st, ctx, pub, notes):
         """«Малое» и «Высшее восстановление»: снять одно из списка (выбранное, а если его нет — первое, что есть)."""
+        sick = tkey.startswith("pc:") and c["sp"] == "lesser-restoration"
+
+        def ill_seen():
+            return any(x["stage"] != "hidden" for x in a.aff_rows(c["cid"], chid=int(tkey[3:]), kind="ill")) if sick else False
         def present(v):
+            if v == "madness":                    # то, что видят все: «Не в себе»; о причуде заклинание само не проговорится
+                return tkey.startswith("pc:") and any(x["d"].get("vis") != "hero" for x in a.aff_rows(c["cid"], ("shown",), chid=int(tkey[3:]), kind="mad"))
             if v == "exhaustion":
                 return st["exhaustion"] > 0
             if v == "disease":
-                return any(T.spell_mark(st, d) for d in DISEASES)
+                return any(T.spell_mark(st, d) for d in DISEASES) or ill_seen()
             if v == "maxhp":
                 return bool(T.spell_mark(st, "harm"))
             if v == "curse":
                 return any(T.spell_mark(st, d) for d in CURSES)
             return has_cond(st, v)
-        opts = RESTORE[c["sp"]]
-        have = [v for v, _ in opts if present(v)]
-        pick = c["f"].get("restore") if c["f"].get("restore") in have else (have[0] if have else None)
+        opts = [o for o in RESTORE[c["sp"]] if o[0]]
+        want, have = c["f"].get("restore") or "", [v for v, _ in opts if present(v)]
+        if sick and not any(T.spell_mark(st, d) for d in DISEASES) and (want == "disease" or not want and (not have or have[0] == "disease")):
+            cure(c, tkey, st, pub, notes)          # о скрытой болезни заклинание не проговаривается
+            return
+        if tkey.startswith("pc:") and (want == "madness" or not want and have and have[0] == "madness"):
+            cure(c, tkey, st, pub, notes, ("mad",))
+            return
+        pick = want if want in have else (have[0] if have else None)
         if not pick:
-            notes.append(f"{pub}: «{c['name']}» — снимать нечего (" + ", ".join(t for _, t in opts) + " — нет).")
+            notes.append(f"{pub}: «{c['name']}» — снимать нечего.")
             return
         if pick == "exhaustion":
             st["exhaustion"] -= 1
@@ -410,6 +450,7 @@ def install(a):
             notes.append(f"{pub}: проклятие снято.")
         else:
             T._remove_condition(st, pick)
+            a.cond_lifted(c["cid"], tkey, pick, st, c["snap"], f"«{c['name']}»")
             notes.append(f"{pub}: снято «{cname(pick)}».")
 
     def divine_word(c, tkey, st, ctx, pub, notes):
@@ -481,6 +522,7 @@ def install(a):
                 for d in DISEASES:
                     if T.drop_spell_mark(st, d):
                         notes.append(f"{pub}: болезнь снята — хиты {T.hp_str(st, ctx)}.")
+                cure(c, tkey, st, pub, notes, every=True, quiet=True)
             elif has_cond(st, "prone"):
                 notes.append(f"{pub}: может реакцией встать.")
         if sp == "power-word-heal" and effect == "heal" and not amount:
@@ -498,6 +540,7 @@ def install(a):
         if not c:
             return
         notes = gm_notes if a_gm else pub_notes
+        gm_notes += c.get("gm") or []
         sp, name, changed = c["sp"], c["name"], False
         if c["drain"]:
             T.apply(a_st, a_ctx, a._OpForm(op="heal", n=c["drain"] // 2), notes)
@@ -571,7 +614,7 @@ def install(a):
     a.spell_finish = guard(finish)
     a.spell_adjust = adjust
     a.spell_force_heal = ("power-word-heal", "life-transference", "heal", "mass-heal", "regenerate")     # лечат всегда
-    a.spell_hints = {k: {"effect": v[0], "text": v[1], "restore": RESTORE.get(k), "energy": k == "protection-from-energy",
+    a.spell_hints = {k: {"effect": v[0], "text": v[1], "restore": RESTORE.get(k), "energy": k == "protection-from-energy", "ills": k == "contagion",
                          "amount": 70 if k == "heal" else None} for k, v in HINTS.items()}
     a.spell_fallen_only = FALLEN_ONLY
 

@@ -194,7 +194,7 @@
     if (st && st.type === 'splash') {
       if (fits(st.screen, who) && !played[key] && e - st.t0 < 1.5 && window.FX) {
         played[key] = 1;
-        FX.scene('session-start', {number: st.number, sub: st.sub, chapter: st.chapter, title: st.title, date: st.date, epigraph: st.epigraph, book: st.book});     // «Новая глава»: static/fx-moments.js
+        FX.scene('session-start', {number: st.number, sub: st.sub, chapter: st.chapter, title: st.title, date: st.date, epigraph: st.epigraph, book: st.book, force: true});     // «Новая глава»: static/fx-moments.js
       }
       root.hidden = true; built = key;
     } else if (st && fits(st.screen, who)) {

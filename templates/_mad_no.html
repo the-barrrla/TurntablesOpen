@@ -1,0 +1,4 @@
+{# Тихая кнопка игрока: строка перестаёт действовать, пока не решит Мастер (turntables/madness.py, mad_refuse). #}
+{% macro mad_no(url) -%}
+<form method="post" action="{{ url }}" class="mad-no"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="linkbtn">Не хочу это играть</button></form>
+{%- endmacro %}

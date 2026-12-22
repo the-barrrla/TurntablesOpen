@@ -107,6 +107,7 @@ ok(any("лишнее — 8 вместо 5" in p for p in probs), "чек лис�
 x("INSERT INTO character_state (character_id, data, updated_at) VALUES (?, ?, ?) ON CONFLICT(character_id) DO UPDATE SET data = excluded.data",
   (hero, json.dumps({"prep_open": False}), A.now()))
 gm.post(f"/campaign/{cid}/rest", data={"csrf_token": gm.t, "kind": "long", "pc": [str(hero)]})
+gm.post(f"/rest/{q('SELECT MAX(id) i FROM rests')[0]['i']}/close", data={"csrf_token": gm.t})
 ok(state()["prep_open"] is True, "долгий отдых открывает смену подготовки")
 x("UPDATE character_state SET data = ? WHERE character_id = ?", (json.dumps({"prep_open": True, "slots_used": {"1": 1}}), hero))
 code, out = prepare(pl, book[:3])

@@ -1,0 +1,22 @@
+{# «Длительные травмы» у Мастера (turntables/injuries.py): что решить и чей бросок ждём. Нажатия — static/wounds.js. #}
+{% for i in injury_cards(c.id) %}
+{% set st = i.type[4:] %}
+<section class="card wd-card" data-inj-box data-url="{{ i.url }}" data-key="{{ i.akey }}" data-iid="{{ i.iid }}" aria-label="{{ i.name }}: длительная травма">
+  <div class="wd-card-t">
+    <span class="wd-card-k">{{ icon('u-heart' if st == 'med' else 'u-skull') }} {{ 'Долгий отдых' if st == 'med' else 'Хромота' if st == 'dash' else 'Длительная травма' }}</span>
+    {% if st == 'ask' %}<h3>{{ i.name }}: грозит травма</h3><p>{{ i.what }}</p>
+    {% elif st == 'roll' %}<h3>{{ i.name }}: к20 на травму</h3><p>{{ 'Бросает игрок. Можно вписать за него.' if i.pc else i.what }}</p>
+    {% elif st == 'loss' %}<h3>{{ i.name }}: {{ i.wound|lower }}</h3><p>На к20 выпало {{ i.d20 }}.</p>
+    {% elif st == 'dash' %}<h3>{{ i.name }}: спасбросок Ловкости Сл {{ i.dc }}</h3><p>{{ i.what }}{% if i.bonus is not none %} Бонус {{ '%+d'|format(i.bonus)|replace('-', '−') }}.{% endif %}</p>
+    {% elif st == 'med' %}<h3>{{ i.healer }}: Медицина Сл {{ i.dc }}</h3><p>{{ i.name }}: гноящаяся рана, успехов {{ i.have }} из 10. Бонус {{ '%+d'|format(i.bonus)|replace('-', '−') }}.</p>{% endif %}
+  </div>
+  <div class="wd-card-b">
+    {% if st == 'ask' %}<button type="button" class="btn" data-inj="give">Дать к20</button><button type="button" class="btn btn-ghost" data-inj-pick>Выбрать рану</button><button type="button" class="btn btn-ghost" data-inj="skip">Пропустить</button>
+    {% elif st == 'roll' %}<label class="wd-inl"><span>к20</span><input type="number" min="1" max="20" inputmode="numeric" autocomplete="off" placeholder="—" data-inj-n aria-label="Выпало на к20: {{ i.name }}"></label><button type="button" class="btn" data-inj="roll">Записать</button><button type="button" class="btn btn-ghost" data-inj-pick>Выбрать рану</button><button type="button" class="btn btn-ghost" data-inj="skip">Отменить</button>
+    {% elif st == 'loss' %}<button type="button" class="btn" data-inj="keep">Оставить</button><button type="button" class="btn btn-ghost" data-inj="scar">Заменить на шрам</button><button type="button" class="btn btn-ghost" data-inj="skip">Отменить</button>
+    {% elif st == 'dash' %}<button type="button" class="btn" data-inj="dash" data-res="ok">✓ Выдержал</button><button type="button" class="btn btn-danger" data-inj="dash" data-res="fail">✗ Провалил</button><button type="button" class="btn btn-ghost" data-inj="skip">Убрать</button>
+    {% else %}<button type="button" class="btn" data-inj="med" data-res="ok">✓ Успех</button><button type="button" class="btn btn-danger" data-inj="med" data-res="fail">✗ Не помогло</button><button type="button" class="btn btn-ghost" data-inj="skip">Пропустить</button>{% endif %}
+  </div>
+  {% if st == 'roll' %}<p class="wd-alert-r" aria-live="polite"></p>{% endif %}
+</section>
+{% endfor %}

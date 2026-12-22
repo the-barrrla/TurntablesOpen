@@ -3,8 +3,11 @@
 {% from "_macros.html" import avatar, rules_block %}
 {% from "_checks.html" import chk_data %}
 {% set d = ch.data %}{% set k = ch.calc %}{% set ex = ex or {} %}
+{#- own — класс, подкласс и раса героя: ссылок на них в текстах листа нет (turntables/ref_links.py); остальные ссылки
+    открываются окном поверх листа (static/ref-peek.js, templates/_ref_peek.html) -#}
+{% set own = ref_own(k) %}
 {% block title %}{{ ch.name }}{% endblock %}
-{% block head_extra %}<link rel="stylesheet" href="{{ asset('levelup.css') }}"><link rel="stylesheet" href="{{ asset('packs.css') }}">{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('levelup.css') }}"><link rel="stylesheet" href="{{ asset('packs.css') }}"><link rel="stylesheet" href="{{ asset('reference.css') }}"><link rel="stylesheet" href="{{ asset('ref-peek.css') }}">{% endblock %}
 {% block live_cid %}{{ ch.campaign_id if ch.campaign_id and not revision else 'null' }}{% endblock %}
 {% block content %}
 {% if revision %}
@@ -119,7 +122,8 @@
     <a class="btn btn-small btn-ghost" href="{{ url_for('character_print', cid=ch.id) }}" target="_blank" rel="noopener" data-tip="Лист для печати|можно сохранить в PDF">{{ icon('u-scroll') }} Печать</a>
     {% if ch.calc.spells %}<a class="btn btn-small btn-ghost" href="{{ url_for('character_spell_cards', cid=ch.id) }}" target="_blank" rel="noopener" data-tip="Карточки заклинаний|размером игральной карты, 9 на лист A4">{{ icon('u-spell') }} Карточки заклинаний</a>{% endif %}
     <a class="btn btn-small btn-ghost" href="{{ url_for('character_export', cid=ch.id, fmt='foundry') }}" download data-tip="Скачать для Foundry VTT|файл JSON для системы dnd5e: в Foundry — правой кнопкой по герою, «Import Data»">{{ icon('u-download') }} Для Foundry</a>
-    <a class="btn btn-small btn-ghost" href="{{ url_for('character_export', cid=ch.id, fmt='lss') }}" download data-tip="Скачать для Long Story Short|файл JSON: в LSS — «Мои персонажи» → «Загрузить .json»">{{ icon('u-download') }} Для LSS</a>{% endif %}
+    <a class="btn btn-small btn-ghost" href="{{ url_for('character_export', cid=ch.id, fmt='lss') }}" download data-tip="Скачать для Long Story Short|файл JSON: в LSS — «Мои персонажи» → «Загрузить .json»">{{ icon('u-download') }} Для LSS</a>
+    <a class="btn btn-small btn-ghost" href="{{ url_for('character_update_lss', cid=ch.id) }}" data-tip="Обновить из Long Story Short|свежий файл из LSS: сайт покажет разницу, вы отметите, что принять">{{ icon('u-restart') }} Обновить из LSS</a>{% endif %}
     {% if is_admin %}
     {# Статус — цветной кнопкой со списком (меняет только Мастер) #}
     <details class="menu status-pick st-{{ ch.status }}">
@@ -176,6 +180,8 @@
   </div>
 </section>
 {% endif %}
+
+{% if not revision %}{% include "_ref_offers.html" %}{% endif %}
 
 {% if not revision %}
 {% set errs = problems|selectattr('level', 'equalto', 'error')|list %}
@@ -263,7 +269,8 @@
   <div><span>Мастер&shy;ство</span><b>{{ xv(k.prof, ex.prof) }}</b></div>
   <div><span>{{ sl('Пасс. восприятие', 'Пасс. восп.') }}</span><b>{{ xv(k.passive, ex.passive) }}</b></div>
   {% if k.darkvision %}<div><span>{{ sl('Тёмное зрение', 'Тёмн. зрение') }}</span><b>{{ xv(k.darkvision ~ ' фт.', ex.dv) }}</b></div>{% endif %}
-  {% if k.spell %}<div><span>{{ sl('СЛ заклинаний', 'СЛ закл.') }}</span><b>{{ xv(k.spell.dc, ex.spell_dc) }}</b></div><div><span>Атака закл.</span><b>{{ xv(k.spell.attack, ex.spell_atk) }}</b></div>{% endif %}
+  {% set spn = k.spell or k.race_spell %}{# без магии класса — числа расовых заклинаний (turntables/race_spells.py) #}
+  {% if spn %}<div><span>{{ sl('СЛ заклинаний', 'СЛ закл.') }}</span><b>{{ xv(spn.dc, ex.spell_dc) }}</b></div><div><span>Атака закл.</span><b>{{ xv(spn.attack, ex.spell_atk) }}</b></div>{% endif %}
 </div>
 
 <div class="abilities">
@@ -306,7 +313,7 @@
   </div>
   {% if passport.infusions %}
   <div class="trk-label">Инфузии</div>
-  <ul class="traits">{% for i in passport.infusions %}<li>{{ rules_block(i.desc, i.name) }}</li>{% endfor %}</ul>
+  <ul class="traits">{% for i in passport.infusions %}<li>{{ rules_block(i.desc, i.name, links=own) }}</li>{% endfor %}</ul>
   {% endif %}
   {% if passport.choices %}
   <div class="trk-label">Выборы</div>
@@ -314,7 +321,7 @@
     {% for c in passport.choices %}
     <div class="choice-box{{ ' missing' if c.missing }}">
       <b>{{ c.name }}</b>{% if c.n %} <span class="muted small">{{ c.picked|length }} из {{ c.n }}</span>{% endif %}
-      {% if c.picked %}<ul class="traits">{% for it in c.picked %}<li><b>{{ it.name }}</b>{% if it.src and it.src != 'PHB' %} <span class="src-tag" title="{{ sources[it.src] }}">{{ it.src }}</span>{% endif %}{% if it.desc %}{{ rules_block(it.desc, cls='small') }}{% endif %}</li>{% endfor %}</ul>{% endif %}
+      {% if c.picked %}<ul class="traits">{% for it in c.picked %}<li><b>{{ it.name }}</b>{% if it.src and it.src != 'PHB' %} <span class="src-tag" title="{{ sources[it.src] }}">{{ it.src }}</span>{% endif %}{% if it.desc %}{{ rules_block(it.desc, cls='small', links=own) }}{% endif %}</li>{% endfor %}</ul>{% endif %}
       {% if c.missing %}<p class="small warn-text">{{ icon('u-warning') }} Не выбрано: {{ c.missing }}.{% if is_admin or ch.owner_id == current_user.id %} <a href="{{ url_for('character_edit', cid=ch.id) }}#sec-choices">Выбрать</a>{% endif %}</p>{% endif %}
     </div>
     {% endfor %}
@@ -324,6 +331,7 @@
   <dl class="kv">{% for t, v in passport.traits %}<dt>{{ t }}</dt><dd>{{ v }}</dd>{% endfor %}</dl>
   {% endif %}
   <div class="trk-label">Умения класса{% if k.subclass %} и подкласса{% endif %}</div>
+  {% if k.gifts and k.gifts.style_off %}<p class="prof-gone-note">У этого героя убрано: <b>боевой стиль</b>.</p>{% endif %}
   <ul class="feature-list sheet-features">
     {% for f in passport.feature_cards %}
     <li class="{{ 'sub' if f.is_sub }}">
@@ -336,14 +344,24 @@
       <p class="feat-brief small">{{ f.brief }}</p>
       <details class="feat-full">
         <summary>Полное описание</summary>
-        <div class="rt small">{{ f.desc|rules }}</div>
+        <div class="rt small">{{ f.desc|rules_links(own) }}</div>
         <p class="muted small feat-src">Источник: {{ sources[f.src] }}</p>
       </details>
-      {% else %}{{ rules_block(f.desc, cls='small', clamp_label='Читать дальше') }}{% endif %}
+      {% else %}{{ rules_block(f.desc, cls='small', clamp_label='Читать дальше', links=own) }}{% endif %}
     </li>
     {% endfor %}
   </ul>
   {% if d.features %}<div class="trk-label">Выбранные умения</div><p class="pre small">{{ d.features }}</p>{% endif %}
+</section>
+{% endif %}
+
+{% include "_aff_sheet.html" %}
+{% set wounds = hero_injuries(ch) if ch.campaign_id and not revision else [] %}
+{% if wounds %}{# «Длительные травмы» (turntables/injuries.py) #}
+{% from "_injuries.html" import inj_btn, inj_card with context %}
+<section class="card wd-sheet" id="injuries" aria-labelledby="injuries-t">
+  <div class="section-head"><h2 id="injuries-t">{{ icon('u-skull') }} Травмы</h2>{% if is_admin %}{{ inj_btn('pc:' ~ ch.id, ch.name, wounds, ch.campaign_id, 'btn btn-small btn-ghost') }}{% endif %}</div>
+  <ul class="wd-list">{% for w in wounds %}{{ inj_card(w) }}{% endfor %}</ul>
 </section>
 {% endif %}
 
@@ -453,12 +471,16 @@
     </div>
     {% endif %}
     {% set pe = d.personality or {} %}
-    {% if pe.values()|select|list %}
+    {% set quirks = mad_quirks(ch) if not revision else [] %}
+    {% if pe.values()|select|list or quirks %}
+    {% from "_mad_no.html" import mad_no with context %}
     <div class="card">
       <h3>Личность</h3>
       <dl class="kv block">
         {% for key, label in [('traits','Черты характера'),('ideals','Идеалы'),('bonds','Привязанности'),('flaws','Слабости')] %}
-          {% if pe[key] %}<dt>{{ label }}</dt><dd class="pre">{{ pe[key] }}</dd>{% endif %}
+          {% if pe[key] or key == 'flaws' and quirks %}<dt>{{ label }}</dt>{% endif %}
+          {% if pe[key] %}<dd class="pre">{{ pe[key] }}</dd>{% endif %}
+          {% if key == 'flaws' %}{% for x in quirks %}<dd class="mad-quirk">{{ x.text }} <small>безумие, видите вы и Мастер</small>{% if x.no %}{{ mad_no(x.no) }}{% endif %}</dd>{% endfor %}{% endif %}
         {% endfor %}
       </dl>
     </div>
@@ -474,23 +496,26 @@
   <div class="card">
     <h3>Раса: {{ k.race_name }}</h3>
     <ul class="traits">
-      {% for t in k.race.traits %}<li>{{ rules_block(t[1], t[0]) }}</li>{% endfor %}
-      {% if k.subrace %}{% for t in k.subrace.traits %}<li>{{ rules_block(t[1], t[0]) }}</li>{% endfor %}
-        {% if k.race.id == 'dragonborn' %}<li>{{ rules_block(k.subrace.name ~ ': ' ~ k.subrace.desc, 'Драконий предок') }}</li>{% endif %}{% endif %}
+      {% for t in k.race.traits %}<li>{{ rules_block(t[1], t[0], links=own) }}</li>{% endfor %}
+      {% if k.subrace %}{% for t in k.subrace.traits %}<li>{{ rules_block(t[1], t[0], links=own) }}</li>{% endfor %}
+        {% if k.subrace.breath %}<li>{{ rules_block(k.subrace.name ~ ': ' ~ k.subrace.desc, 'Драконий предок', links=own) }}</li>{% endif %}{% endif %}
     </ul>
+    {% set race_gone = [] %}{% for p in k.proficiencies.removed_items %}{% if k.race.name in p.sources or (k.subrace and k.subrace.name in p.sources) %}{% set _ = race_gone.append(p.name) %}{% endif %}{% endfor %}
+    {% for x in (k.gifts or {}).removed or [] if x.kind != 'style' %}{% set _ = race_gone.append(x.text) %}{% endfor %}{# «Дать или убрать»: turntables/hero_gifts.py #}
+    {% if race_gone %}<p class="prof-gone-note">У этого героя убрано: <b>{{ race_gone|join(', ') }}</b>.</p>{% endif %}
   </div>
   {% endif %}
   {% if k.background %}
   <div class="card">
     <h3>Предыстория: {{ k.background.name }}</h3>
-    {{ rules_block(k.background.desc, cls='small') }}
-    <ul class="traits"><li>{{ rules_block(k.background.feature[1], k.background.feature[0]) }}</li></ul>
+    {{ rules_block(k.background.desc, cls='small', links=own) }}
+    <ul class="traits"><li>{{ rules_block(k.background.feature[1], k.background.feature[0], links=own) }}</li></ul>
   </div>
   {% endif %}
   {% if k.feats %}
   <div class="card">
     <h3>Черты</h3>
-    <ul class="traits">{% for f in k.feats %}<li>{{ rules_block(f.desc, f.name) }}{% for line in (feat_numbers or {}).get(f.id, []) %}<p class="small feat-number"><span class="muted">В числах:</span> {{ line }}</p>{% endfor %}</li>{% endfor %}</ul>
+    <ul class="traits">{% for f in k.feats %}<li>{{ rules_block(f.desc, f.name, links=own) }}{% for line in (feat_numbers or {}).get(f.id, []) %}<p class="small feat-number"><span class="muted">В числах:</span> {{ line }}</p>{% endfor %}</li>{% endfor %}</ul>
   </div>
   {% endif %}
 </div>
@@ -500,8 +525,9 @@
     <h3>Владения и языки</h3>
     <dl class="kv block">
       {% for group in k.proficiencies.groups if group['items'] %}
-      <dt>{{ group.name }}</dt><dd>{% for p in group['items'] %}<span title="{{ p.sources|join('; ') }}">{{ p.name }}</span>{{ ', ' if not loop.last }}{% endfor %}</dd>
+      <dt>{{ group.name }}</dt><dd>{% for p in group['items'] %}{% if p.url %}<a href="{{ p.url }}" title="{{ p.sources|join('; ') }}">{{ p.name }}</a>{% else %}<span title="{{ p.sources|join('; ') }}">{{ p.name }}</span>{% endif %}{{ ', ' if not loop.last }}{% endfor %}</dd>
       {% endfor %}
+      {% if k.proficiencies.removed_items %}<dt>Убрано у этого героя</dt><dd class="prof-gone">{% for p in k.proficiencies.removed_items %}<span title="{{ p.sources|join('; ') }}">{{ p.name }}</span>{{ ', ' if not loop.last }}{% endfor %}</dd>{% endif %}
       {% if d.proficiencies %}<dt>Дополнительные записи о владениях</dt><dd class="pre">{{ d.proficiencies }}</dd>{% endif %}
       {% if d.languages %}<dt>Дополнительные записи о языках</dt><dd class="pre">{{ d.languages }}</dd>{% endif %}
     </dl>
@@ -513,7 +539,7 @@
   {% if k.spells or d.spells %}
   {% set bad_armor = unproficient_armor(ch) if not revision else '' %}
   <div class="card spells-card{{ ' spells-blocked' if bad_armor }}" id="spells">
-    <h3>Заклинания{% if k.spell %} <span class="muted small">({{ k.spell.ability }}, Сл {{ k.spell.dc }}, атака {{ k.spell.attack }})</span>{% endif %}</h3>
+    <h3>Заклинания{% if spn %} <span class="muted small">({{ spn.ability }}, Сл {{ spn.dc }}, атака {{ spn.attack }})</span>{% endif %}</h3>
     {% if bad_armor %}<p class="rule-warn warn">{{ icon('u-warning') }} «{{ bad_armor }}»: доспех без владения. Пока он надет, накладывать заклинания нельзя.</p>{% endif %}
     {% if k.prep and (k.prep.limit or k.prep.have) %}
     <div class="prep-bar">
@@ -529,15 +555,16 @@
       <details class="spell{{ ' unprepared' if sp.mode == 'book' }}">
         <summary><b>{{ sp.name }}</b> <span class="muted small">{{ sp.en }} ({{ sp|spell_book }}, {{ sp.school|lower }}{% if sp.concentration or sp.ritual %}; {{ ['концентрация' if sp.concentration, 'ритуал' if sp.ritual]|select|join(', ') }}{% endif %})</span>{% if sp.tag %} <span class="badge">{{ sp.tag }}</span>{% elif sp.mode == 'prepared' %} <span class="badge prep-on">подготовлено</span>{% elif sp.mode == 'book' %} <span class="badge prep-off">в книге{{ ' (можно ритуалом)' if sp.ritual_only }}</span>{% endif %}{% if (spell_bans or {}).get(sp.id) %} <span class="badge spell-banned" title="Мастер запретил это заклинание в кампании">{{ spell_bans[sp.id] }}</span>{% endif %}{% for w in (spell_ways or {}).get(sp.id, []) if w.res and w.res_name and w.max is not none and w.max < 99 and w.n == 1 and w.max <= 6 %} <span class="badge use-count{{ ' spent' if not w.cur }}" title="{{ w.res_name }}: осталось {{ w.cur }} из {{ w.max }}">{{ w.cur }}/{{ w.max }}</span>{% endfor %}</summary>
         {% set sw = (spell_ways or {}).get(sp.id, []) %}
-        <p class="small spell-source">{% if sp.source %}<span class="muted">Источник:</span> {{ sp.source }}{% endif %}{% if sw %}{{ '; ' if sp.source }}<span class="muted">накладывается:</span> {% for w in sw %}{{ w.text }}{{ '; ' if not loop.last }}{% endfor %}{% elif sp.mode == 'book' %}{{ '; ' if sp.source }}<span class="muted">в книге, не подготовлено</span>{% endif %}</p>
+        {% set gn = gift_nums(k, sp.id, 'gift') if gift_nums is defined else none %}
+        <p class="small spell-source">{% if sp.source %}<span class="muted">Источник:</span> {{ sp.source }}{% if gn and gn != spn %} ({{ gn.ability }}, Сл {{ gn.dc }}, атака {{ gn.attack }}){% endif %}{% endif %}{% if sw %}{{ '; ' if sp.source }}<span class="muted">накладывается:</span> {% for w in sw %}{{ w.text }}{{ '; ' if not loop.last }}{% endfor %}{% elif sp.mode == 'book' %}{{ '; ' if sp.source }}<span class="muted">в книге, не подготовлено</span>{% endif %}</p>
         <dl class="kv">
           <dt>Время</dt><dd>{{ sp.time }}</dd><dt>Дистанция</dt><dd>{{ sp.range }}</dd>
           <dt>Компоненты</dt><dd>{{ sp.components }}{% if sp.material %} ({{ sp.material }}){% endif %}</dd>
           <dt>Длительность</dt><dd>{{ sp.duration }}</dd>
         </dl>
-        {% if sp.desc %}<div class="en-desc pre">{{ sp.desc|spell_desc }}{% if sp.higher %}
+        {% if sp.desc %}<div class="en-desc pre">{{ sp.desc|spell_desc('spell:' ~ sp.id) }}{% if sp.higher %}
 
-{{ sp.higher|spell_desc }}{% endif %}</div>{% endif %}
+{{ sp.higher|spell_desc('spell:' ~ sp.id) }}{% endif %}</div>{% endif %}
         <p class="small"><a href="{{ url_for('spell_view', sid=sp.id) }}">Страница заклинания →</a></p>
       </details>
       {% endfor %}
@@ -550,5 +577,6 @@
   {% if d.notes %}<div class="card"><h3>Заметки</h3><p class="pre">{{ d.notes }}</p></div>{% endif %}
   {% if not revision %}{{ note_box('character', ch.id) }}{% endif %}
 </div>
+{% include "_ref_peek.html" %}
 
 {% endblock %}

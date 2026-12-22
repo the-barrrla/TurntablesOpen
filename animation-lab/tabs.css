@@ -81,6 +81,7 @@
 .sounds-stage .party-page .party-portrait { flex-basis: 5.5rem; }      /* портрет поменьше: сцена в углу не закрывает полэкрана */
 .sounds-stage .table-wrap { margin: 0; overflow: visible; }
 .sounds-stage .combat-table { width: 100%; margin: 0; }
+.sounds-stage .ko-mark { white-space: nowrap; }      /* как в static/combat-plus.css, которого в лаборатории нет */
 body:has(.sounds-stage:not([hidden])) .sounds-main { padding-bottom: 260px; }
 @media (max-width: 600px) {
   .sounds-stage { right: 8px; bottom: 8px; width: calc(100vw - 16px); padding: 8px 10px 10px; }

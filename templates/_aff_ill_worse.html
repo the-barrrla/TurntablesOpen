@@ -1,0 +1,6 @@
+{# Болезнь без нового спасброска: с каждым днём или утром хуже. #}
+<form class="aff-form" data-aff-form action="{{ url_for('ill_worse', aid=x.id) }}">
+  {% if die %}<div class="aff-die"><label><span>{{ die }}</span><input name="n" type="number" min="1" max="200" inputmode="numeric" required></label><p>На сколько меньше станет максимум хитов.</p></div>{% endif %}
+  {% if salve %}<p class="aff-note-s">Мазь из очанки перед отдыхом не даёт стать хуже, три дозы лечат болезнь.</p>{% endif %}
+  <div class="aff-foot"><button class="btn">Стало хуже</button><button type="button" class="btn btn-ghost" data-aff-post="{{ url_for('ill_worse', aid=x.id) }}" data-fields='{"do": "skip"}'>В этот раз обошлось</button></div>
+</form>

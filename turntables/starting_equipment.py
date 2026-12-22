@@ -7,7 +7,7 @@ this schema. Equipment is granted only by the new-character transaction.
 import random
 from collections import Counter
 from werkzeug.datastructures import MultiDict
-from turntables import inventory as I
+from turntables import dnd_data as D, inventory as I
 from turntables.proficiencies import MUSIC
 
 CATALOG = {**I.WEAPONS, **I.ARMOR, **I.GEAR}
@@ -171,10 +171,13 @@ BACKGROUND_KIT['pirate'] = BACKGROUND_KIT['sailor']
 
 def background_kit(bg_id, data):
     """Что даёт предыстория: (золото, [(id справочника | None, название, количество, заметка)]). Инструмент «на выбор» —
-    тот, владение которым игрок выбрал у предыстории; если выбор ещё не сделан — предмет-напоминание."""
-    if bg_id not in BACKGROUND_KIT:
+    тот, владение которым игрок выбрал у предыстории; если выбор ещё не сделан — предмет-напоминание. Копия предыстории
+    («Своя на основе») даёт то же, что основа, пока Мастер не очистил у неё поле «Снаряжение»."""
+    rec = D.BACKGROUNDS_BY_ID.get(bg_id) or {}
+    kit = rec['like'] if rec.get('like') and rec.get('equipment') else bg_id
+    if kit not in BACKGROUND_KIT:
         return 0, []
-    gold, items = BACKGROUND_KIT[bg_id]
+    gold, items = BACKGROUND_KIT[kit]
     picks = (data.get('proficiency_choices') or {}) if isinstance(data, dict) else {}
     out = []
     for it in items:

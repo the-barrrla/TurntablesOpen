@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{# Лавки кампании (turntables/shop.py → shops): Мастер — все и новая, игрок — открытые, если их несколько #}
+{% block title %}Лавки{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('charwin.css') }}"><link rel="stylesheet" href="{{ asset('shop.css') }}">{% endblock %}
+{% block live_cid %}{{ c.id }}{% endblock %}
+{% block content %}
+<section class="charwin cw2 turn-win shp" id="shp-root" data-cid="{{ c.id }}" data-v="{{ c.live_version }}">
+  <header class="cw-head"><div class="cw-headline"><h1>{{ icon('u-coins') }} Лавки</h1></div>
+    <div class="cw-head-acts"><a class="btn btn-ghost" href="{{ url_for('party', cid=c.id) }}">{{ icon('u-chev-l') }} К отряду</a></div></header>
+  <div class="cw-main">
+    {% if rows %}
+    <ul class="shp-list">
+      {% for r in rows %}
+      <li><a href="{{ url_for('shop', sid=r.s.id) }}">{{ icon('u-coins') }}
+        <span><b>{{ r.s.title }}</b>{% if is_admin %}<small>{{ r.n }} {{ r.n|plural('товар', 'товара', 'товаров') }}{% if r.offers %}, ждут ответа: {{ r.offers }}{% endif %}</small>{% endif %}</span>
+        {% if is_admin %}<em class="shp-st{{ ' on' if r.s.status == 'open' }}">{{ {'draft': 'черновик', 'open': 'открыта', 'closed': 'закрыта'}[r.s.status] }}</em>{% endif %}</a></li>
+      {% endfor %}
+    </ul>
+    {% elif not is_admin %}
+    <p class="muted">Сейчас лавок рядом нет. Когда Мастер откроет лавку, она появится здесь.</p>
+    {% endif %}
+    {% if is_admin %}
+    <section>
+      <h2 class="stage-h">Новая лавка</h2>
+      <form method="post" class="shp-new">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="shp-f shp-wide"><label for="shn-t">Название</label><input id="shn-t" name="title" maxlength="120" placeholder="Лавка старой Гретты" autocomplete="off"></div>
+        <div class="shp-f"><label for="shn-k">Товары</label><select id="shn-k" name="kind"><option value="">Соберу сам</option>{% for k, n, _ in stocks %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select></div>
+        <div class="shp-f"><label for="shn-s">Размер</label><select id="shn-s" name="size">{% for k, n, _, t in sizes %}<option value="{{ k }}"{{ ' selected' if k == 'shop' }}>{{ n }}, {{ t }}</option>{% endfor %}</select></div>
+        <button class="btn">Создать</button>
+      </form>
+      <p class="muted shp-note">Лавку с магическими товарами по броскам к100 соберёт <a href="{{ url_for('gen_shop', cid=c.id) }}">генератор</a>.</p>
+    </section>
+    {% endif %}
+  </div>
+</section>
+<script src="{{ asset('shop.js') }}" defer></script>
+{% endblock %}

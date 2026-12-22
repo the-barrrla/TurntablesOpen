@@ -3,23 +3,27 @@
 (function (root) {
   'use strict';
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  function create(def, st) {
+  const EXTRA = 'Дополнительно / прежняя запись';
+  function create(def, st, gm) {
     const byId = Object.fromEntries(def.catalog.map(x => [x.id, x]));
     st.proficiency_ids = st.proficiency_ids || [];
+    st.proficiency_removed = st.proficiency_removed || [];      // «Убрать у этого героя» (как proficiencies.resolve)
     st.proficiency_choices = st.proficiency_choices || {};
     st.proficiency_version = 1;
     function resolve() {
       const keys = [`class:${st.class || ''}`, `race:${st.race || ''}`, `sub:${st.race || ''}:${st.subrace || ''}`, `bg:${st.background || ''}`].concat((st.feats || []).map(f => 'feat:' + f));
       Object.entries(def.rules).forEach(([key, src]) => { if (src.cls && src.cls === st.class && !(st.choices?.tce_ranger || []).includes(src.excludes) && (!src.sub || src.sub === st.subclass) && (+st.level || 1) >= src.level) keys.push(key); });
-      const fixed = {}, choices = [], notes = [];
+      const fixed = {}, choices = [], notes = [], taken = {}, cut = st.proficiency_removed;
       keys.forEach(key => {
         const src = def.rules[key]; if (!src) return;
-        if (src.note) notes.push(src.note);
+        if (src.note && !src.fixed.some(id => cut.includes(id))) notes.push(src.note);
         src.fixed.forEach(id => {
-          if (fixed[id] && ['skill', 'tool'].includes(byId[id].kind)) choices.push({id:'replace:' + key + ':' + id, n:1,
+          const kind = byId[id].kind;
+          if ((fixed[id] || taken[id]) && ['skill', 'tool'].includes(kind)) choices.push({id:'replace:' + key + ':' + id, n:1,
             pool:def.catalog.filter(x => x.kind === byId[id].kind).map(x => x.id), optional:false,
             label:src.name + ': замена повторного владения «' + byId[id].name + '»'});
-          (fixed[id] = fixed[id] || []).push(src.name);
+          const to = cut.includes(id) ? taken : fixed;
+          (to[id] = to[id] || []).push(src.name);
         });
         src.choices.forEach(c => choices.push(Object.assign({}, c, {id:key + ':' + c.key, label:src.name + ': ' + c.label})));
       });
@@ -30,12 +34,14 @@
         values.forEach(id => owned[id] = [c.label]);
         if (values.length < c.n && !c.optional) pending.push({id:c.id, label:c.label, missing:c.n - values.length});
       });
-      st.proficiency_ids.filter(id => byId[id]).forEach(id => { if (!owned[id]) owned[id] = ['Дополнительно / прежняя запись']; });
-      return {fixed, owned, choices, selected, pending, notes};
+      st.proficiency_ids.filter(id => byId[id]).forEach(id => { if (!owned[id]) owned[id] = [EXTRA]; });
+      const removed = Object.fromEntries(Object.entries(taken).filter(([id]) => !owned[id]));
+      return {fixed, owned, choices, selected, pending, notes, removed};
     }
     function sync() {
       const p = resolve();
       st.proficiency_choices = Object.fromEntries(Object.entries(p.selected).filter(([, v]) => v.length));
+      st.proficiency_removed = Object.keys(p.removed);
       st.skills = Object.keys(p.owned).filter(x => x.startsWith('skill:') && !p.fixed[x]).map(x => x.slice(6));
       st.proficiency_skills_snapshot = st.skills.slice();
       const dwarf = { 'tool:smiths-tools':'smith', 'tool:brewers-supplies':'brewer', 'tool:masons-tools':'mason' };
@@ -57,7 +63,7 @@
       });
       return sync();
     }
-    const link = id => `<span title="${esc(byId[id].description)}">${esc(byId[id].name)}</span>`;
+    const link = id => byId[id].url ? `<a href="${byId[id].url}" target="_blank" rel="noopener" title="${esc(byId[id].description)}">${esc(byId[id].name)}</a>` : `<span title="${esc(byId[id].description)}">${esc(byId[id].name)}</span>`;
     function choiceHtml(c, p) {
       let h = `<fieldset class="prof-choice"><legend>${esc(c.label)}</legend><p class="muted small">Выбрано ${c.selected.length} из ${c.n}${c.optional ? ' (необязательно)' : ''}</p>`;
       for (let n = 0; n < c.n; n++) {
@@ -72,25 +78,51 @@
       }
       return h + '</fieldset>';
     }
+    // только игроку: это убирал Мастер (hero_gifts.P_LOCKED) — вернуть можно через его решение
+    const byGm = id => !gm && (st.proficiency_removed_gm || []).includes(id);
+    const KIND = {language: 'язык', skill: 'навык', tool: 'инструмент', weapon: 'оружие', armor: 'доспех', save: 'спасбросок'};
+    // «Дать или убрать у этого героя»: убирается то, что приходит само (раса, класс, предыстория, черта); выбранное —
+    // снимается с выбора, данное отдельно — забирается
+    function take(id) {
+      st.proficiency_ids = st.proficiency_ids.filter(x => x !== id);
+      if (resolve().fixed[id]) st.proficiency_removed.push(id);
+      else Object.keys(st.proficiency_choices).forEach(k => { st.proficiency_choices[k] = st.proficiency_choices[k].filter(x => x !== id); });
+    }
+    const back = id => { st.proficiency_removed = st.proficiency_removed.filter(x => x !== id); };
+    function give(id) {                          // → что ответить под полем
+      const p = resolve(), name = byId[id].name;
+      if (p.owned[id]) return `«${name}» у героя уже есть: ${p.owned[id][0] === EXTRA ? 'дано отдельно' : p.owned[id].join('; ')}.`;
+      if (p.removed[id]) { back(id); return `«${name}» возвращено.`; }
+      st.proficiency_ids.push(id);
+      return `Дано: ${name}.`;
+    }
+    const takeBtn = (id, from) => `<button type="button" class="prof-x" data-prof-take="${esc(id)}" title="${esc(from === 'choice' ? 'Снять выбор' : 'Убрать у этого героя')}" aria-label="${esc((from === 'choice' ? 'Снять выбор: ' : 'Убрать у этого героя: ') + byId[id].name)}">×</button>`;
+    const backBtn = id => `<button type="button" class="prof-back" data-prof-back="${esc(id)}" aria-label="${esc('Вернуть: ' + byId[id].name)}">Вернуть</button>`;
+    const chosen = (id, p) => !p.fixed[id] && p.owned[id] && p.owned[id][0] !== EXTRA;
+    // крестик или «Вернуть» у навыка в разделе «Навыки»; '' — у героя его нет и не было
+    const skillBtn = (id, p) => p.removed[id] ? backBtn(id) : p.owned[id] ? takeBtn(id, chosen(id, p) ? 'choice' : '') : '';
+    const wait = id => byGm(id) ? ', решит Мастер' : '';
+    function ownHtml(p) {
+      const box = document.getElementById('prof-own-lists'); if (!box) return;
+      const given = def.catalog.filter(r => (p.owned[r.id] || [])[0] === EXTRA), gone = def.catalog.filter(r => p.removed[r.id]);
+      const row = (r, cls, small, btn) => `<li class="${cls}"><span class="prof-nm">${link(r.id)}<small>${esc(small)}</small></span>${btn}</li>`;
+      box.innerHTML = (given.length ? '<h5>Дано отдельно</h5><ul class="prof-owned is-given">' + given.map(r => row(r, '', KIND[r.kind] + wait(r.id), takeBtn(r.id, ''))).join('') + '</ul>' : '') +
+        (gone.length ? '<h5>Убрано</h5><ul class="prof-owned is-gone">' + gone.map(r => row(r, 'gone', p.removed[r.id].join('; ') + (byGm(r.id) ? ', убрал Мастер' : ''), backBtn(r.id))).join('') + '</ul>' : '');
+    }
+    const giveInput = () => document.querySelector('[data-prof-give]');
     function render() {
       const p = sync(), isSkill = c => c.pool.every(id => byId[id].kind === 'skill');
       const skillBox = document.getElementById('skill-proficiency-choices');
       skillBox.innerHTML = p.choices.filter(isSkill).map(c => choiceHtml(c, p)).join('');
       let h = '<p class="muted small">Отмечено автоматически по расе, классу и предыстории. Владение инструментом не добавляет его в инвентарь.</p>';
       def.groups.filter(([kind]) => kind !== 'skill').forEach(([kind, name]) => {
-        const owned = def.catalog.filter(r => r.kind === kind && p.owned[r.id]);
-        if (owned.length) h += `<h4>${esc(name)}</h4><ul class="prof-owned">` + owned.map(r => `<li>${link(r.id)} <small class="muted">${esc(p.owned[r.id].join('; '))}</small></li>`).join('') + '</ul>';
+        const owned = def.catalog.filter(r => r.kind === kind && p.owned[r.id] && p.owned[r.id][0] !== EXTRA);
+        if (owned.length) h += `<h4>${esc(name)}</h4><ul class="prof-owned">` + owned.map(r => `<li><span class="prof-nm">${link(r.id)}<small>${esc(p.owned[r.id].join('; ') + wait(r.id))}</small></span>${takeBtn(r.id, chosen(r.id, p) ? 'choice' : '')}</li>`).join('') + '</ul>';
       });
       h += p.choices.filter(c => !isSkill(c)).map(c => choiceHtml(c, p)).join('');
       h += '<p class="muted small">Экзотические, тайные и авторские языки вне автоматических выдач выбирайте по согласованию с Мастером.</p>';
       document.getElementById('proficiency-picker').innerHTML = h;
-      // Не перерисовываем раскрытый дополнительный список при каждом вводе поиска.
-      const extra = document.getElementById('proficiency-extra');
-      if (!extra.dataset.ready) {
-        extra.dataset.ready = '1';
-        extra.innerHTML = '<p class="muted small">Для обучения в игре, особых умений и договорённостей с Мастером. Эти владения идут сверх выборов выше.</p><label>Найти владение <input type="search" data-prof-search placeholder="Язык, инструмент, оружие, навык…"></label><label>Добавить <select data-prof-add aria-label="Дополнительное владение"><option value="">— выберите —</option>' + def.groups.map(([kind, name]) => `<optgroup label="${esc(name)}">` + def.catalog.filter(r => r.kind === kind).map(r => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('') + '</optgroup>').join('') + '</select></label><ul data-prof-extras></ul>';
-      }
-      extra.querySelector('[data-prof-extras]').innerHTML = st.proficiency_ids.filter(id => byId[id]).map(id => `<li>${link(id)} <button type="button" class="linkbtn" data-prof-remove="${esc(id)}" aria-label="Убрать ${esc(byId[id].name)}">×</button></li>`).join('');
+      ownHtml(p);
       return p;
     }
     function bind(onChange) {
@@ -100,22 +132,38 @@
           const id = el.dataset.profChoice, values = (st.proficiency_choices[id] || []).slice();
           values[+el.dataset.slot] = el.value;
           st.proficiency_choices[id] = values.filter(Boolean); onChange();
-        } else if (el.hasAttribute('data-prof-add') && el.value) {
-          if (!st.proficiency_ids.includes(el.value)) st.proficiency_ids.push(el.value);
-          el.value = ''; onChange();
         }
       });
       document.getElementById('charform').addEventListener('click', e => {
-        const b = e.target.closest('[data-prof-remove]'); if (!b) return;
-        st.proficiency_ids = st.proficiency_ids.filter(x => x !== b.dataset.profRemove); onChange();
+        const b = e.target.closest('[data-prof-take], [data-prof-back]'); if (!b) return;
+        e.preventDefault();
+        const id = b.dataset.profTake || b.dataset.profBack, undo = !b.dataset.profTake, box = b.closest('#skills') ? '#skills' : '#sec-prof';
+        if (undo) back(id); else take(id);
+        onChange();
+        // список перерисован: фокус — на ту же вещь (крестик ↔ «Вернуть»), чтобы с клавиатуры не терять место
+        const again = [...document.querySelectorAll(box + ' [data-prof-back], ' + box + ' [data-prof-take]')].find(x => (x.dataset.profBack || x.dataset.profTake) === id);
+        (again || giveInput() || document.body).focus({preventScroll: true});
       });
-      document.getElementById('charform').addEventListener('input', e => {
-        if (!e.target.hasAttribute('data-prof-search')) return;
-        const q = e.target.value.toLocaleLowerCase();
-        document.querySelectorAll('[data-prof-add] option[value]').forEach(o => { o.hidden = !!o.value && !o.textContent.toLocaleLowerCase().includes(q); });
-      });
+      // «Дать»: выбор из подсказок (suggest-pick) или точное название и Enter
+      const say = t => { const m = document.querySelector('[data-prof-give-msg]'); if (m) m.textContent = t; };
+      const giveName = (el, name) => {
+        const q = name.trim().toLocaleLowerCase(), row = q && def.catalog.find(r => r.name.toLocaleLowerCase() === q);
+        if (!q) return;
+        if (!row) { say('Такого владения на сайте нет — выберите из подсказок.'); return; }
+        const text = give(row.id); el.value = ''; onChange(); say(text);
+      };
+      const inp = giveInput();
+      if (inp) {
+        (root.SUGGEST_LISTS = root.SUGGEST_LISTS || {})['prof-give'] = () => ({k: def.catalog.map(r => ({v: r.name, h: KIND[r.kind]}))});
+        inp.addEventListener('suggest-pick', e => giveName(inp, e.detail.v));
+        inp.addEventListener('keydown', e => {      // отмеченную стрелками подсказку берёт сам suggest.js
+          if (e.key !== 'Enter' || document.querySelector('.suggest-box:not([hidden]) .suggest-item.active')) return;
+          e.preventDefault(); giveName(inp, inp.value);
+        });
+        inp.addEventListener('input', () => say(''));
+      }
     }
-    return {resolve, sync, randomize, render, bind, link};
+    return {resolve, sync, randomize, render, bind, link, take, back, give, skillBtn};
   }
   root.Proficiencies = {create};
 })(typeof window !== 'undefined' ? window : globalThis);

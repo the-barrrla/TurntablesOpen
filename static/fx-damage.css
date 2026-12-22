@@ -15,6 +15,12 @@
   box-shadow: inset 0 0 14px color-mix(in srgb, var(--fxt, var(--fx-steel)) 55%, transparent), 0 0 12px color-mix(in srgb, var(--fxt, var(--fx-steel)) 55%, transparent);
   animation: fxc-shield-hit .7s ease-out both; }
 
+/* под росчерками удара — лёгкое полупрозрачное затемнение, имя и хиты читаются сквозь него: в светлых темах белые росчерки иначе
+   не видны на светлой карточке, а на телевизоре так их лучше видно с дивана в любой теме */
+.fxc .fxd::before { content: ""; position: absolute; inset: 0; background: light-dark(rgba(10, 6, 4, .25), transparent); animation: fxd-dim 1.7s ease-in-out both; }
+.tv-body .fxc .fxd::before { background: rgba(10, 6, 4, .25); }
+@keyframes fxd-dim { 0%, 100% { opacity: 0; } 10%, 60% { opacity: 1; } }
+
 /* движения карточки для разных типов удара */
 .fx-jitter { animation: fx-jitter .4s steps(2, end) both; }
 @keyframes fx-jitter { 0%, 100% { transform: none; filter: none; } 20% { transform: translate(-2px, 1px) skewX(-2deg); filter: brightness(1.4); }

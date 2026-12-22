@@ -20,6 +20,7 @@ import json
 from flask import abort, flash, redirect, request, url_for
 
 from turntables import explain
+from turntables import race_copy
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS scene_secrets (       -- «Скрытое в сцене» без поля
@@ -30,7 +31,7 @@ CREATE TABLE IF NOT EXISTS scene_secrets (       -- «Скрытое в сцен
     created_at  TEXT NOT NULL
 );
 """
-SECRET_KINDS = {"trap": "Ловушка", "cache": "Тайник", "door": "Тайная дверь", "ambush": "Засада", "other": "Другое"}
+SECRET_KINDS = {"trap": "Ловушка", "cache": "Тайник", "door": "Тайная дверь", "ambush": "Засада", "harm": "Болезнь или яд", "other": "Другое"}
 ATTITUDES = {"hostile": "Враждебен", "indifferent": "Безразличен", "friendly": "Дружелюбен"}
 ATTITUDE_FIELD = {"hostile": "Враждебно", "indifferent": "Безразлично", "friendly": "Дружелюбно"}   # поле «Отношение к отряду»
 # Сл просьбы по ступени отношения (Руководство Мастера, «Социальное взаимодействие») — своими словами
@@ -99,8 +100,7 @@ def body_numbers(calc, feats=(), notes_on=None, jump=False):
     sc = {a["id"]: a["score"] for a in calc["abilities"]}
     mod = lambda k: (sc[k] - 10) // 2  # noqa: E731
     size = ((calc.get("race") or {}).get("size") or "Средний").lower()
-    big = size.startswith(("большой", "огром")) or any("Мощное телосложение" in (t[0] if isinstance(t, (list, tuple)) else "")
-                                                           for t in (calc.get("race") or {}).get("traits") or [])
+    big = size.startswith(("большой", "огром")) or any("Мощное телосложение" in n for n in race_copy.names(calc.get("race"), calc.get("subrace")))
     athlete = "athlete" in set(feats or ())
     out = []
     k = 3 if jump else 1
@@ -165,9 +165,10 @@ def install(a):
             seen, unseen = [], []
             for ch in hs:
                 pp = int(ch["calc"].get("passive") or 10) - pen
-                (seen if pp >= d["dc"] else unseen).append({"id": ch["id"], "name": ch["name"], "pp": pp, "owner": ch["owner_id"]})
+                (seen if d["dc"] and pp >= d["dc"] else unseen).append({"id": ch["id"], "name": ch["name"], "pp": pp, "owner": ch["owner_id"]})
             told = set(d.get("told_to") or ([h["id"] for h in seen] if d.get("told") else []))
-            out.append(dict(d, id=r["id"], kind_name=SECRET_KINDS.get(d.get("kind"), ""), seen=seen, unseen=unseen,
+            harm = a.aff_scene_one(cid, d.get("harm"), d.get("title")) if d.get("kind") == "harm" else None
+            out.append(dict(d, id=r["id"], kind_name=SECRET_KINDS.get(d.get("kind"), ""), seen=seen, unseen=unseen, harm_is=harm,
                             untold=[h for h in seen if h["id"] not in told]))
         return out
 
@@ -203,7 +204,7 @@ def install(a):
         if act == "add":
             raw = (f.get("dc") or "").strip()
             dc = min(40, int(raw)) if raw.isdigit() else 0
-            if not dc:
+            if not dc and f.get("kind") != "harm":          # болезнь или яд часто не заметить вовсе
                 flash("Укажите Сл обнаружения.", "error")
                 return back
             d = {"kind": f.get("kind") if f.get("kind") in SECRET_KINDS else "other", "dc": dc, "fast": bool(f.get("fast")),
@@ -212,9 +213,14 @@ def install(a):
                 d.update(disarm=f.get("disarm", type=int), ab=f.get("ab") if f.get("ab") in a.tracker.SAVE_ABILITIES else "dex",
                          save_dc=f.get("save_dc", type=int) or dc, dmg=" ".join((f.get("dmg") or "").split())[:20],
                          dt=" ".join((f.get("dt") or "").split())[:20], half=bool(f.get("half")))
+            if d["kind"] == "harm":
+                d["harm"] = f.get("harm") if a.aff_scene_one(cid, f.get("harm"), "") else ""
+                if not d["harm"]:
+                    flash("Выберите болезнь или яд.", "error")
+                    return back
             sid = db.execute("INSERT INTO scene_secrets (campaign_id, data, created_at) VALUES (?, ?, ?)",
                              (cid, json.dumps(d, ensure_ascii=False), a.now())).lastrowid
-            a.log_event(cid, f"Скрытое в сцене: {SECRET_KINDS[d['kind']].lower()} «{d['title'] or '—'}», Сл {dc}", kind="scene", gm_only=True)
+            a.log_event(cid, f"Скрытое в сцене: {SECRET_KINDS[d['kind']].lower()} «{d['title'] or '—'}»" + (f", Сл {dc}" if dc else ""), kind="scene", gm_only=True)
             sec = next((s for s in view(cid) if s["id"] == sid), None)
             if sec and sec["seen"]:          # текст заметившим — сразу, тайным посланием только им
                 tell(cid, sid, d, sec["seen"])

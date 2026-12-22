@@ -1,4 +1,5 @@
 {# Инвентарь на листе персонажа: атаки, КД, деньги, предметы. inv — inventory_view(), eq — справочник. #}
+{% import "_books.html" as tome with context %}
 <section class="card inventory" id="inventory">
   <div class="section-head">
     <h2>Снаряжение</h2>
@@ -9,7 +10,7 @@
   <div id="inv-live" data-live>
   <div class="inv-stats">
     <div><span class="trk-label">КД по снаряжению</span><b data-auto-ac="pc-{{ ch.id }}">{{ xv(inv.ac, ex.ac_inv) }}</b><small class="muted" data-ac-how="pc-{{ ch.id }}">{{ inv.ac_how }}</small></div>
-    <div><span class="trk-label">Настройка</span><b>{{ inv.attuned }} / {{ xv(inv.attune_limit, ex.attune) }}</b></div>
+    <div class="{{ 'inv-over' if inv.attuned > inv.attune_limit }}"><span class="trk-label">Настройка</span><b>{{ inv.attuned }} / {{ xv(inv.attune_limit, ex.attune) }}</b></div>
     {% if inv.weight_show %}<div class="{{ 'inv-over' if inv.overload }}"><span class="trk-label">Вес</span><b>{{ inv.weight }} фнт.</b><small class="muted">можно нести {{ xv(inv.carry, ex.carry) }}</small></div>
     {% elif inv.overload %}<div class="inv-over"><span class="trk-label">Вес</span><b>Перегруз</b><small class="muted">слишком много вещей</small></div>{% endif %}
     <div class="coins-box">
@@ -27,6 +28,7 @@
   </div>
 
   {% if inv.overload %}<p class="warn inv-over-note">{{ icon('u-warning') }} {% if inv.weight_show %}Перегруз: герой несёт <b>{{ inv.weight }} фнт.</b>, а может нести <b>{{ inv.carry }} фнт.</b> (Сила × 15). Что-то придётся оставить или переложить.{% else %}Перегруз: герой несёт слишком много. Что-то придётся оставить или переложить.{% endif %}</p>{% endif %}
+  {% if inv.attuned > inv.attune_limit %}<p class="warn inv-over-note">{{ icon('u-warning') }} <span>Лишняя настройка: предметов <b>{{ inv.attuned }}</b>, а можно <b>{{ inv.attune_limit }}</b>. Сайт ничего не снял: от какой настройки отказаться, решите с Мастером.</span></p>{% endif %}
   {% if inv.attacks %}
   <div class="trk-label">Атаки</div>
   <div class="table-wrap">
@@ -50,6 +52,8 @@
   <div class="trk-label">{{ title }}</div>
   <ul class="inv-list">
     {% for it in packs_first(items) %}
+    {% set bk = book_item(it) if book_item is defined %}{# книга или лист из книги (templates/_books.html) #}
+    {% if bk %}{{ tome.inv_row(bk, it.id, ch.id, inv.editable) }}{% else %}
     {% set pk = pack_view(it, inv['items']) %}{# целый набор: состав и «Распаковать» (turntables/packs.py) #}
     <li class="inv-item kind-{{ it.kind }}{{ ' equipped' if it.data.equipped }}{{ ' attuned' if it.data.attuned }}{{ ' is-magic' if it.data.magic }}{{ ' pk-pack' if pk }}" data-iid="{{ it.id }}">
       <span class="li-ic">{{ icon({'weapon': 'u-combat', 'armor': 'u-shield', 'shield': 'u-shield', 'consumable': 'u-potion', 'magic': 'u-magic', 'treasure': 'u-coins', 'ammo': 'u-combat', 'tool': 'u-gear', 'gear': 'u-backpack'}.get(it.kind, 'u-chest')) }}</span>
@@ -60,28 +64,34 @@
         {% if it.data.attuned %}<span class="tag-on att">настроено</span>{% elif it.data.attunement %}<span class="muted small">требует настройки</span>{% endif %}
         {% if it.data.charges_max %}<span class="tag-on charges" title="{{ ('Восстановление ' ~ it.data.recharge ~ ' ' ~ recharge_when_names.get(it.data.recharge_when, '')) if it.data.recharge }}">Заряды {{ it.data.charges }}/{{ it.data.charges_max }}</span>{% endif %}
         {% if it.data.lit %}<span class="tag-on lit">{{ icon('u-flame') }} горит</span>{% endif %}
+        {% set coat = poison_coat(it, ch) %}{% if coat %}<span class="psn-tag">{{ icon('u-poison') }} {{ coat.name|lower }}</span>{% endif %}
         {% if pk %}{% if pk.new %}<span class="pk-tag pk-new">новое</span>{% endif %}<span class="pk-tag">набор · {{ pk.kinds }} {{ pk.kinds|plural('вещь', 'вещи', 'вещей') }}</span>{% endif %}
         {% if it.data.unid %}<span class="muted small">неопознан{% if is_admin %}, на самом деле «{{ it.data.true_name }}»{% endif %}{% if it.data.id_request %} (запрос: {{ it.data.id_request }}){% endif %}</span>{% endif %}
         {% if is_admin and it.data.cursed %}<span class="badge secret" title="Игроки не видят">проклят</span>{% endif %}
         {% if it.summary %}<div class="small muted">{{ it.summary }}</div>{% endif %}
+        {% if coat %}<div class="small psn-line">{{ coat.text }}. {{ coat.left[0]|upper }}{{ coat.left[1:] }}</div>{% endif %}
         {% if pk %}<div class="pk-contents">{{ pk.text }}</div>{% elif it.data.notes %}<div class="small pre">{{ it.data.notes }}</div>{% endif %}
       </div>
       {% if inv.editable %}
       <form method="post" action="{{ url_for('item_edit', iid=it.id) }}" class="inv-actions">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         {% if pk %}<button type="button" class="btn btn-small pk-unpack" data-iid="{{ it.id }}" data-pack-open="{{ url_for('item_unpack', iid=it.id) }}" data-pack-w="{{ 1 if inv.weight_show else 0 }}" data-pack='{{ pk|tojson }}'>{{ icon('u-backpack') }} Распаковать</button>{% endif %}
-        {% if it.kind in ('consumable', 'ammo', 'treasure', 'gear', 'other') %}
+        {% if it.kind in ('consumable', 'ammo', 'treasure', 'gear', 'other') and not it.data.charges_max %}
         <button class="cnt-btn" name="action" value="qty" onclick="this.form.delta.value=-1" title="−1" {{ 'disabled' if it.qty <= 0 }}>−</button>
         <button class="cnt-btn" name="action" value="qty" onclick="this.form.delta.value=1" title="+1">+</button>
         <input type="hidden" name="delta" value="0">
         {% endif %}
         {% if it.kind in ('weapon', 'armor', 'shield', 'magic') %}<button class="btn btn-small btn-ghost" name="action" value="equip">{{ 'снять' if it.data.equipped else 'надеть' }}</button>{% endif %}
         {% if it.data.attunement %}{% if it.data.attuned and it.data.cursed and not is_admin %}<button type="button" class="btn btn-small btn-ghost" disabled title="Сначала нужно «Снятие проклятия»">разнастроить</button>{% else %}<button class="btn btn-small btn-ghost" name="action" value="attune">{{ 'разнастроить' if it.data.attuned else 'настроиться' }}</button>{% endif %}{% endif %}
-        {% if it.data.charges_max %}<button class="cnt-btn" formaction="{{ url_for('item_charge', iid=it.id) }}" name="d" value="-1" title="Потратить заряд">−з</button><button class="cnt-btn" formaction="{{ url_for('item_charge', iid=it.id) }}" name="d" value="1" title="Вернуть заряд">+з</button>{% endif %}
+        {% if it.data.charges_max %}<button class="cnt-btn" formaction="{{ url_for('item_charge', iid=it.id) }}" name="d" value="-1" title="Потратить заряд" aria-label="Потратить заряд">−</button><button class="cnt-btn" formaction="{{ url_for('item_charge', iid=it.id) }}" name="d" value="1" title="Вернуть заряд" aria-label="Вернуть заряд">+</button>{% endif %}
+        {% if poison_flask(it, ch) %}<button type="button" class="btn btn-small" data-poison="{{ url_for('item_poison', iid=it.id) }}">Нанести</button>{% endif %}
+        {% set slip = poison_slip_label(it, ch) %}{% if slip %}<button type="button" class="btn btn-small" data-poison="{{ url_for('item_slip', iid=it.id) }}">{{ slip }}</button>{% endif %}
+        {% if poison_antidote(it, ch) %}<button class="btn btn-small" formaction="{{ url_for('item_antidote', iid=it.id) }}">Выпить</button><button type="button" class="btn btn-small btn-ghost" data-poison="{{ url_for('item_antidote', iid=it.id) }}">Дать другому</button>{% endif %}
+        {% if coat %}<button class="btn btn-small btn-ghost" formaction="{{ url_for('item_poison_wipe', iid=it.id) }}">стереть яд</button>{% endif %}
         {% if light_minutes(it.name) and it.qty > 0 %}<button class="btn btn-small btn-ghost" formaction="{{ url_for('item_light', iid=it.id) }}">{{ 'погасить' if it.data.lit else 'зажечь' }}</button>{% endif %}
         {% if it.data.unid and not is_admin %}<button class="btn btn-small btn-ghost" formaction="{{ url_for('item_identify', iid=it.id) }}" name="how" value="spell">Опознать заклинанием</button>
           <button class="btn btn-small btn-ghost" formaction="{{ url_for('item_identify', iid=it.id) }}" name="how" value="rest">Изучить на коротком отдыхе</button>
-          {% if it.kind == 'consumable' %}<button class="btn btn-small btn-ghost" formaction="{{ url_for('item_identify', iid=it.id) }}" name="how" value="sip">Отпить</button>{% endif %}{% endif %}
+          {% if it.kind == 'consumable' %}<button class="btn btn-small btn-ghost" formaction="{{ url_for('item_identify', iid=it.id) }}" name="how" value="sip">Отпить</button>{% if it.data.is_psn != 'fx' and poison_has_kit(ch) %}<button class="btn btn-small btn-ghost" formaction="{{ url_for('item_assay', iid=it.id) }}">Опознать набором отравителя</button>{% endif %}{% endif %}{% endif %}
         {% if it.data.unid and is_admin %}<button class="btn btn-small" formaction="{{ url_for('item_reveal', iid=it.id) }}">Открыть свойства</button>{% endif %}
         {% if is_admin and it.data.cursed %}<button class="btn btn-small btn-ghost" formaction="{{ url_for('item_reveal', iid=it.id) }}" name="action" value="uncurse">Снять проклятие</button>{% endif %}
         <button type="button" class="btn btn-small btn-ghost inv-edit" title="Изменить" aria-label="Изменить" data-item-edit='{{ {"id": it.id, "name": it.name, "kind": it.kind, "qty": it.qty, "weight": it.weight, "data": it.data}|tojson }}'>✎</button>
@@ -101,6 +111,7 @@
       {% endif %}
       {% endif %}
     </li>
+    {% endif %}
     {% endfor %}
   </ul>
   {% else %}<p class="muted">Предметов пока нет.{% if inv.editable %} Нажмите «+ Предмет», чтобы выбрать вещь из справочника или описать свою.{% endif %}</p>

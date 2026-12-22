@@ -1,0 +1,55 @@
+{# Полный патчноут версии (turntables/updates.py, /updates/<версия>): разделы с текстом, картинками, роликами без звука
+   и слайдером «было / стало». Данные — "page" версии в turntables/updates.json. Стили — static/updates.css (.updp-…),
+   ролики играют, пока видны, слайдер и просмотр крупно — static/updates.js. #}
+{% extends "base.html" %}
+{% from "_updates.html" import upd_media with context %}
+{% block title %}Версия {{ r.version }} — полный патчноут{% endblock %}
+{% block content %}
+<article class="updp" data-updp>
+  <nav class="updp-crumbs" aria-label="Навигация"><a href="{{ url_for('updates_page', v=r.version) }}">{{ icon('u-chev-l') }} Все обновления</a></nav>
+  <header class="updp-hero">
+    <p class="updp-kicker"><span>Версия {{ r.version }}</span>{% if r.date %}<span>{{ r.date }}</span>{% endif %}{% if r.n == updates_current %}<span class="badge">у вас</span>{% endif %}</p>
+    <h1>{{ p.title or ('Что нового в версии ' ~ r.version) }}</h1>
+    {% if p.lead %}<p class="updp-lead">{{ p.lead|upd_inline }}</p>{% endif %}
+    <nav class="updp-toc" aria-label="Разделы">{% for s in p.sections %}<a href="#{{ s.id }}"{% if s.soon %} class="updp-toc-soon"{% endif %}>{{ s.title }}</a>{% endfor %}</nav>
+  </header>
+
+  {% for s in p.sections %}
+  <section class="updp-sec{{ ' updp-sec-soon' if s.soon }}" id="{{ s.id }}" aria-labelledby="{{ s.id }}-h">
+    <header class="updp-sec-head">
+      {% if s.tag or s.soon %}<p class="updp-tags">{% if s.tag %}<span class="updp-tag">{{ s.tag }}</span>{% endif %}{% if s.soon %}<span class="updp-tag updp-tag-soon">{{ icon('u-hourglass') }} {{ s.soon }}</span>{% endif %}</p>{% endif %}
+      <h2 id="{{ s.id }}-h">{{ s.title }}</h2>
+      {% if s.lead %}<p class="updp-sec-lead">{{ s.lead|upd_inline }}</p>{% endif %}
+    </header>
+    {% for b in s.blocks %}
+    {% if b.type == 'text' %}<div class="updp-text">{{ b.text|upd_rich }}</div>
+    {% elif b.type == 'list' %}<ul class="updp-list">{% for x in b['items'] %}<li>{{ x|upd_inline }}</li>{% endfor %}</ul>
+    {% elif b.type == 'note' %}<p class="updp-note">{{ icon('u-compass') }}<span>{{ b.text|upd_inline }}</span></p>
+    {% elif b.type == 'media' %}{{ upd_media(b.m, 'updp-fig') }}
+    {% elif b.type == 'row' %}<figure class="updp-row-fig"><div class="updp-row updp-row-{{ b['items']|length }}">{% for m in b['items'] %}{{ upd_media(m, 'updp-fig') }}{% endfor %}</div>{% if b.caption %}<figcaption>{{ b.caption }}</figcaption>{% endif %}</figure>
+    {% elif b.type == 'compare' %}<figure class="updp-cmp{{ ' upd-phone' if b.phone }}" data-cmp{% if b.max %} style="max-width: {{ b.max }}px"{% endif %}>
+      <div class="updp-cmp-labs" aria-hidden="true"><span class="updp-cmp-lab">{{ b.labels[0] }}</span><span class="updp-cmp-lab">{{ b.labels[1] }}</span></div>
+      <div class="updp-cmp-box" style="--pos: {{ b.start }}%{% if b.w %}; aspect-ratio: {{ b.w }} / {{ b.h }}{% endif %}">
+        <img class="updp-cmp-img" src="{{ url_for('static', filename='updates/' ~ b.before) }}" alt="{{ b.alt }} — {{ b.labels[0]|lower }}"{% if b.w %} width="{{ b.w }}" height="{{ b.h }}"{% endif %} loading="lazy" decoding="async">
+        <img class="updp-cmp-img updp-cmp-after" src="{{ url_for('static', filename='updates/' ~ b.after) }}" alt="{{ b.alt }} — {{ b.labels[1]|lower }}"{% if b.w %} width="{{ b.w }}" height="{{ b.h }}"{% endif %} loading="lazy" decoding="async">
+        <span class="updp-cmp-line" aria-hidden="true"><span class="updp-cmp-knob">{{ icon('u-chev-l') }}{{ icon('u-chev-r') }}</span></span>
+        <input class="updp-cmp-range" type="range" min="0" max="100" value="{{ b.start }}" aria-label="{{ b.labels[0] }} или {{ b.labels[1]|lower }}: сдвиньте, чтобы сравнить">
+      </div>
+      {% if b.caption %}<figcaption>{{ b.caption }}</figcaption>{% endif %}
+    </figure>
+    {% endif %}
+    {% endfor %}
+  </section>
+  {% endfor %}
+
+  <footer class="updp-foot">
+    {% if older %}<a class="updp-step" href="{{ url_for('updates_full', version=older.version) }}">{{ icon('u-chev-l') }} Версия {{ older.version }}</a>{% else %}<span></span>{% endif %}
+    <a class="btn" href="{{ url_for('updates_page', v=r.version) }}">Все обновления</a>
+    {% if newer %}<a class="updp-step" href="{{ url_for('updates_full', version=newer.version) }}">Версия {{ newer.version }} {{ icon('u-chev-r') }}</a>{% else %}<span></span>{% endif %}
+  </footer>
+</article>
+<dialog class="modal updp-zoom" id="updp-zoom" aria-label="Картинка крупно">
+  <button type="button" class="icon-btn updp-zoom-x" data-close-dialog aria-label="Закрыть">{{ icon('u-close') }}</button>
+  <img alt="">
+</dialog>
+{% endblock %}

@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{# Окно лавки у игрока (turntables/shop.py → hero_page): купить и продать. Мастер видит его же, когда торгует за героя.
+   Товары приходят из shop.pub() — без тайных свойств и без цены, которую Мастер не поставил. #}
+{% block title %}{{ shop.title if shop else 'Лавка' }}{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('charwin.css') }}"><link rel="stylesheet" href="{{ asset('shop.css') }}">{% endblock %}
+{% block live_cid %}{{ c.id }}{% endblock %}
+
+{% macro step(id, max, value=0, label='') %}<span class="stepper shp-step"><button type="button" data-shp-step="-1" aria-label="Меньше">−</button><input id="{{ id }}" type="number" min="{{ 1 if value else 0 }}" max="{{ max }}" value="{{ value }}" inputmode="numeric" aria-label="{{ label }}"><button type="button" data-shp-step="1" aria-label="Больше">+</button></span>{% endmacro %}
+
+{% block content %}
+<section class="charwin cw2 turn-win shp shp-pl" id="shp-root" data-cid="{{ c.id }}" data-v="{{ c.live_version }}"{% if shop %} data-sid="{{ shop.id }}" data-url="{{ url_for('shop_deal', sid=shop.id) }}"{% endif %}{% if hero %} data-hero="{{ hero.id }}" data-cp="{{ cp }}"{% endif %}>
+{% if not shop %}
+  <header class="cw-head"><div class="cw-headline"><h1>{{ icon('u-coins') }} {{ title or 'Лавка' }}</h1></div></header>
+  <p class="muted">Лавка закрыта. Когда Мастер её откроет, здесь появятся товары.</p>
+  <p><a class="btn btn-ghost" href="{{ url_for('party', cid=c.id) }}">К отряду</a></p>
+{% else %}
+  <header class="cw-head"><div class="cw-headline"><h1>{{ icon('u-coins') }} {{ shop.title }}</h1>
+      {% if hero %}<p class="cw-meta shp-purse"><span>В кошельке <b>{{ cp|shop_money }}</b></span>{% if coins|length > 1 %}<span class="muted">{% for l, n in coins %}{{ n }} {{ l }}{{ ', ' if not loop.last }}{% endfor %}</span>{% endif %}</p>{% endif %}
+    </div>
+    <div class="cw-head-acts">{% if is_admin %}<a class="btn btn-ghost" href="{{ url_for('shop', sid=shop.id) }}">{{ icon('u-chev-l') }} К прилавку</a>{% else %}<a class="btn btn-ghost" href="{{ url_for('party', cid=c.id) }}">{{ icon('u-chev-l') }} К отряду</a>{% endif %}</div></header>
+  {% if mine|length > 1 %}<nav class="seg shp-seg" aria-label="Кто торгует">{% for m in mine %}<a href="{{ url_for('shop', sid=shop.id, hero=m.id, tab='sell' if tab == 'sell' else none) }}"{% if hero and m.id == hero.id %} aria-current="true"{% endif %}>{{ m.name }}</a>{% endfor %}</nav>{% endif %}
+  {% if hero %}
+  <nav class="seg shp-seg" aria-label="Купить или продать">
+    <a href="{{ url_for('shop', sid=shop.id, hero=hero.id) }}"{% if tab == 'buy' %} aria-current="true"{% endif %}>Купить</a>
+    <a href="{{ url_for('shop', sid=shop.id, hero=hero.id, tab='sell') }}"{% if tab == 'sell' %} aria-current="true"{% endif %}>Продать{% if waiting %}<span class="shp-n">{{ waiting }}</span>{% endif %}</a>
+  </nav>
+  {% else %}<p class="muted">Торговать может живой герой, которого согласовал Мастер. Товары можно посмотреть и так.</p>{% endif %}
+
+  {% if tab == 'buy' or not hero %}
+  <div class="cw-main">
+    {% if count > 12 %}<div class="shp-f"><label for="shp-find">Найти товар</label><input id="shp-find" type="search" autocomplete="off" placeholder="верёвка"></div>{% endif %}
+    {% for key, name, ic, rows in groups %}
+    <section data-group><h2 class="stage-h">{{ name }}</h2>
+      <ul class="shp-rows">
+        {% for x in rows %}
+        <li data-good="{{ x.id }}" data-name="{{ x.name }}" data-p="{{ x.cp if x.cp is not none }}" data-per="{{ x.per }}"{% if x.left == 0 %} class="out"{% endif %}>
+          {{ icon(x.icon) }}
+          {% if x.notes and not x.unid %}<details class="shp-what" id="shd-{{ x.id }}"><summary><b>{{ x.name }}</b>{% if x.sum %}<small>{{ x.sum }}</small>{% endif %}</summary><p>{{ x.notes }}</p></details>
+          {% else %}<div class="shp-what"><b>{{ x.name }}</b>{% if x.sum %}<small>{{ x.sum }}</small>{% endif %}</div>{% endif %}
+          <div class="shp-price">{% if x.cp is not none %}<b>{{ x.price }}</b>{% if x.per > 1 %}<small>за {{ x.per }} шт.</small>{% endif %}{% else %}<small>цену назовёт торговец</small>{% endif %}
+            {% if x.left == 0 %}<small class="bad">разобрали</small>{% elif x.left is not none %}<small>осталось {{ x.left }}</small>{% endif %}</div>
+          {% if hero and x.cp is not none and x.left != 0 %}{{ step('shb-' ~ x.id, x.left if x.left is not none else 999, 0, 'Сколько: ' ~ x.name) }}{% endif %}
+        </li>
+        {% endfor %}
+      </ul></section>
+    {% else %}<p class="muted">Прилавок пуст.</p>{% endfor %}
+    <p class="muted" id="shp-none" hidden>Такого здесь не продают.</p>
+  </div>
+  {% if hero %}
+  <div class="charwin-actions shp-foot shp-cart" id="shp-cart" hidden>
+    <ul id="shp-lines" hidden></ul>
+    <button type="button" class="btn btn-ghost" data-shp-lines aria-expanded="false" aria-controls="shp-lines">Корзина<span class="shp-n" data-c="n"></span></button>
+    <p class="shp-sum"><b data-c="sum"></b> <small data-c="left"></small></p>
+    <button type="button" class="btn" data-shp-buy>Купить</button>
+    <p class="shp-err" role="alert"></p>
+  </div>
+  {% endif %}
+
+  {% else %}
+  <div class="cw-main">
+    <div>
+    <p class="muted shp-note">Торговец посмотрит вещь и назовёт цену. {{ help_q('shop_sell') }}</p>
+    <ul class="shp-rows shp-bag">
+      {% for i in bag %}{% set on = i.offer and i.offer.status == 'open' %}
+      <li data-item="{{ i.id }}"{% if on or i.no %} class="{{ 'asked' if on else 'no' }}"{% endif %}>
+        {{ icon(i.icon) }}
+        <div class="shp-what"><b>{{ i.name }}{% if i.qty > 1 %} ×{{ i.qty }}{% endif %}</b><small>{% if on %}торговец смотрит{% if i.qty > 1 %}: {{ i.offer.qty }} шт.{% endif %}{% elif i.offer %}торговец не взял{% else %}{{ i.sum }}{% endif %}</small></div>
+        {% if on %}<button type="button" class="btn btn-ghost" data-shp-back="{{ i.offer.id }}">Забрать</button>
+        {% elif i.no %}<small class="shp-no">{{ i.no }}</small>
+        {% else %}{% if i.qty > 1 %}{{ step('shs-' ~ i.id, i.qty, 1, 'Сколько продать: ' ~ i.name) }}{% endif %}<button type="button" class="btn btn-ghost" data-shp-offerit>Предложить</button>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% if not bag %}<p class="muted">Сумка пуста.</p>{% endif %}
+    </div>
+  </div>
+  {% endif %}
+{% endif %}
+</section>
+<script src="{{ asset('shop.js') }}" defer></script>
+{% endblock %}

@@ -82,7 +82,7 @@
     function drawChip(w) {
       if (!chip) { chip = document.createElement('button'); chip.type = 'button'; chip.className = 'vtt-ui vtt-wxchip'; chip.addEventListener('click', openDlg); stage.appendChild(chip); }
       chip.hidden = !(w && (w.k || w.wind));
-      if (!chip.hidden) { chip.innerHTML = '<span aria-hidden="true">' + esc(w.icon || '') + '</span> ' + esc(w.title || '') + (w.quiet ? ' (тихо)' : ''); chip.setAttribute('data-tip', (w.rules || []).join(' ') || 'Погода для атмосферы, правил не меняет'); }
+      if (!chip.hidden) { chip.innerHTML = '<span aria-hidden="true">' + esc(w.icon || '') + '</span> ' + esc(w.title || '') + (w.quiet ? ' (без частиц)' : ''); chip.setAttribute('data-tip', (w.rules || []).join(' ') || 'Погода для атмосферы, правил не меняет'); }
     }
     var dlg = null;
     function openDlg() {
@@ -93,7 +93,7 @@
           '<label>Сила<select name="power"><option value="1">Слабая</option><option value="2">Обычная</option><option value="3">Сильная</option></select></label>' +
           '<label class="switch sw-line"><input type="checkbox" name="wind"><span class="slider"></span> Сильный ветер</label>' +
           '<div data-wx-rules class="vtt-muted"></div>' +
-          '<p class="vtt-muted">Погоду видят игроки и телевизор. Правила сайт только подсказывает, сам ничего не меняет. Если на устройстве включено уменьшение движения или в кампании «Тихая сессия», вместо частиц будет лёгкая тонировка.</p>' +
+          '<p class="vtt-muted">Погоду видят игроки и телевизор. Правила сайт только подсказывает, сам ничего не меняет. Если на устройстве включено уменьшение движения или в настройках кампании «Погода без частиц», вместо частиц будет лёгкая тонировка.</p>' +
           '<div class="row"><button class="btn" value="ok">Готово</button><button type="button" class="btn btn-ghost" data-wx-clear>Ясно</button></div></form>';
         root.appendChild(dlg);
         var fm = dlg.querySelector('form');

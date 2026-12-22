@@ -1,4 +1,4 @@
-"""Поле, фаза 11: погода на поле (вид, сила, сильный ветер), подсказки правил Мастеру и в прицеле, «Тихая сессия»,
+"""Поле, фаза 11: погода на поле (вид, сила, сильный ветер), подсказки правил Мастеру и в прицеле, «Погода без частиц»,
 тонировка дня и ночи у полей «по календарю», права."""
 import sys
 
@@ -47,13 +47,13 @@ a1 = gm.get(f"/map/{mid}/aim", query_string={"from": hero, "to": gob}).get_json(
 ok(not any(x["k"] == "wind" for x in a0["hints"]) and any(x["k"] == "wind" and x["sign"] == "dis" and x.get("ranged") for x in a1["hints"]) and wx(gm)["title"] == "Сильный ветер",
    "один только сильный ветер: в прицеле — помеха дальнобойным атакам оружием")
 
-# ---------- «Тихая сессия» и «ясно» ----------
+# ---------- «Погода без частиц» и «ясно» ----------
 x("UPDATE campaigns SET vtt = ? WHERE id = ?", (json.dumps({"quiet": True}), cid))
 J(gm, W, kind="snow")
-ok(wx(pl).get("quiet") is True and wx(tv).get("quiet") is True, "«Тихая сессия»: экраны получают пометку — частицы не рисуются")
+ok(wx(pl).get("quiet") is True and wx(tv).get("quiet") is True, "«Погода без частиц»: экраны получают пометку — частицы не рисуются")
 x("UPDATE campaigns SET vtt = '{}' WHERE id = ?", (cid,))
-ok("quiet" not in wx(pl), "«Тихая сессия» выключена — пометки нет")
-ok("Тихая сессия" in gm.get(f"/campaign/{cid}/edit").get_data(as_text=True), "выключатель «Тихая сессия» — в настройках кампании")
+ok("quiet" not in wx(pl), "«Погода без частиц» выключена — пометки нет")
+ok("Погода без частиц" in gm.get(f"/campaign/{cid}/edit").get_data(as_text=True), "выключатель «Погода без частиц» — в настройках кампании")
 ok(J(gm, W, kind="", wind="0")["ok"] and wx(gm) is None and wx(pl) is None, "«Ясно»: погоды снова нет")
 
 # ---------- день и ночь ----------

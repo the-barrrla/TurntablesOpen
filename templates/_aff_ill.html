@@ -1,0 +1,25 @@
+{# «Заразить»: чем, откуда, как и кого. #}
+<form class="aff-form aff-two" data-aff-form action="{{ url_for('ill_infect', cid=c.id) }}">
+  <div>
+    <div class="aff-row2">
+      <label class="aff-f"><span>Болезнь</span><select name="ill">{% for o in ills %}<option value="{{ o.p.id }}"{{ ' selected' if o.p.id == p.id }} data-set="{{ o.set|tojson|forceescape }}">{{ o.p.name }}</option>{% endfor %}</select></label>
+      <label class="aff-f"><span>Откуда (для вас)</span><input name="src" maxlength="120" autocomplete="off" value="{{ src }}" placeholder="Сточный канал под мельницей"></label>
+    </div>
+    <p class="aff-sum"><b data-aff-set="save"></b> <span data-aff-set="brief"></span></p>
+    <fieldset class="aff-f"><legend>Как заразить</legend>
+      <div class="seg radio-seg aff-seg"><label><input type="radio" name="how" value="ask" checked><span>Спасбросок в окне</span></label><label><input type="radio" name="how" value="self"><span>Впишу бросок сам</span></label><label><input type="radio" name="how" value="now"><span>Без спасброска</span></label></div>
+    </fieldset>
+    <label class="aff-f aff-short" data-aff-if="how=now"><span data-aff-set="dice"></span><input name="n" type="number" min="0" max="999" inputmode="numeric" data-aff-val="n"></label>
+    <fieldset class="aff-f"><legend>Кому грозит</legend>
+      <div class="aff-grid">{% for q in party %}{{ ap.pick('hero', q.ch, q.ch.id in picked if picked else False, q.sub) }}{% endfor %}</div>
+    </fieldset>
+    <div data-aff-if="how=ask">{{ ap.toggle('others', 'Остальным окно для вида, их броски ни на что не влияют') }}</div>
+    <div class="aff-foot"><button class="btn">{{ icon('u-dice') }} <span data-aff-text='how:{"ask": "Попросить спасбросок", "self": "Вписать броски", "now": "Заразить"}'>Попросить спасбросок</span></button><button type="button" class="btn btn-ghost" data-aff-go="now">Отмена</button></div>
+  </div>
+  <aside class="aff-prev">
+    <p>Так увидит игрок</p>
+    <div class="aff-mini" data-aff-if="how=ask"><span>Мастер просит бросок</span><b>Спасбросок</b><span class="aff-mini-f">Выпало на к20</span></div>
+    <div class="aff-mini" data-aff-if="how=self|now"><b>Ничего</b></div>
+    <p class="aff-prev-n" data-aff-if="how=ask">Названия, характеристики и сложности в окне нет. После ответа тоже: «Результат узнает только Мастер».</p>
+  </aside>
+</form>

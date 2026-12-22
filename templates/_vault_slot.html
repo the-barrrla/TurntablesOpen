@@ -1,0 +1,3 @@
+{# Место плашки «изменения в хранилище Obsidian» — на каждой странице Мастера, когда папка указана (turntables/vault_watch.py) #}
+<div id="vault-slot" data-check="{{ url_for('vault_check') }}" data-state="{{ url_for('vault_state') }}" data-csrf="{{ csrf_token() }}"{% if wiki %} data-wiki{% endif %} aria-live="polite">{{ banner }}</div>
+<script src="{{ asset('vault.js') }}" defer></script>

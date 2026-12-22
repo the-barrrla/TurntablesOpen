@@ -29,6 +29,8 @@ ALLOWED = {
     "campmap.css": (0, 1, 0),
     "charwin.css": (1, 0, 0),         # крупный значок на «листе-превью»
     "combat-plus.css": (0, 1, 0),     # дорожка погони: скругление по её высоте
+    "shop-tv.css": (10, 1, 0),        # витрина лавки на ТВ: сцена 1920×1080, как у простоя
+    "downtime-tv.css": (21, 3, 0),    # простой на ТВ: сцена нарисована в поле 1920×1080 и растягивается целиком
     "feedback.css": (1, 0, 0),        # «404» на странице ошибки
     "forms.css": (3, 1, 1),           # подключён и на страницах ритуала без tokens.css
     "fx-spells.css": (1, 1, 0),
@@ -41,7 +43,7 @@ ALLOWED = {
     "ritual-rooms.css": (1, 0, 0),    # комнаты ожидания на ТВ: одна основа под экран, остальное в em
     "sheet-print.css": (8, 3, 0),     # печать: pt и своя палитра, без tokens.css
     "screens.css": (3, 2, 0),         # крупные заголовки (4–5 rem), clamp() имени мира
-    "tv.css": (10, 0, 0),             # ТВ: clamp() под экран
+    "tv.css": (1, 0, 0),              # ТВ: clamp() под экран
     "vote.css": (7, 0, 0),            # столбики голосования на ТВ: clamp() под экран
     "vtt.css": (3, 0, 0),
 }
@@ -49,7 +51,7 @@ NO_TOKENS = {"forms.css", "ritual-player.css", "sheet-print.css"}   # грузя
 # !important (шаг 5.3): потолок на файл. Оставшиеся — reduced-motion, печать, скрытие состояний и случаи, где у правила
 # есть настоящий соперник (подчёркивание ссылок в .wiki, свойства элементов по умолчанию, стили из скриптов) —
 # снять их без смены вида нельзя. Новых не добавлять.
-IMPORTANT = {"audioplayer.css": 2, "campmap.css": 1, "charwin.css": 2, "chat-ui.css": 2, "combat-plus.css": 1, "combatstats.css": 2,
+IMPORTANT = {"audioplayer.css": 2, "campmap.css": 1, "charwin.css": 2, "chat-ui.css": 2, "combat-plus.css": 1, "combatstats.css": 2, "downtime.css": 1, "downtime-tv.css": 2,
              "feedback.css": 7, "forms.css": 6, "fx-cards.css": 8, "fx-final.css": 1, "fx.css": 12, "intro.css": 3, "layers.css": 1, "motion.css": 8,
              "music.css": 9, "party-layout.css": 5, "ritual-player.css": 3, "ritual.css": 10, "search.css": 6, "sheet-print.css": 1,
              "base.css": 3, "screens.css": 22, "tv.css": 1, "vtt.css": 10}

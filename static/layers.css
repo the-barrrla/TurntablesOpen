@@ -1,7 +1,8 @@
 /* Менеджер слоёв: единый порядок окон и постоянные зоны. Логика — static/layers.js.
    Шкала (снизу вверх): поток страницы < значки угла и баннеры (800–870) < тайное послание (880) < материал (940)
    < заставки (950) < окно броска (960) < системные <dialog> (верхний слой браузера) < тосты (тоже верхний слой:
-   static/layers.js поднимает их над всем; под заставками и вступлением сессии их не видно).
+   static/layers.js поднимает их над всем; под заставками и вступлением сессии их не видно, а уведомления от других
+   ждут и окна броска).
    Важные окна по очереди показывает static/layers.js; шкала нужна, чтобы и в редких совпадениях бросок был сверху. */
 
 :root { --ly-bottom: max(12px, env(safe-area-inset-bottom)); }      /* на телефоне layers.js ставит высоту нижней панели + 8 px */
@@ -42,11 +43,14 @@ body:has(#turn-banner:not([hidden])) .fb-conn { bottom: calc(max(var(--ly-bottom
 .ly-dock[hidden] { display: none; }
 .ly-dock > * { pointer-events: auto; }
 .ly-dock > .ho-chip { position: static; max-width: 100%; }
+.ly-dock.ly-nobrush > .sk-fab, .ly-dock.ly-nobrush > .sk-fab .sk-fab-tip { visibility: hidden; }     /* место остаётся: листочек вылетает оттуда */
 .ho-chip.waiting { border-style: dashed; }
 .ho-chip .ho-wait { color: var(--muted); font-size: .82em; white-space: nowrap; }
 
 /* ---------- тосты: одна колонка, не больше трёх; одинаковые склеены «×3», остальные — «и ещё N» ---------- */
 .toasts > .ly-off { display: none !important; }
+/* открыто окно броска: уведомления от других ждут, пока его закроют (static/layers.js → holdToasts) */
+.toasts.ly-hold > .toast { display: none; }
 /* стопка в верхнем слое браузера (popover, static/layers.js) — без оформления popover по умолчанию */
 :where(.toasts[popover]) { inset: auto; margin: 0; border: 0; padding: 0; background: none; color: inherit; overflow: visible; height: auto; }
 /* заставка и вступление сессии — на весь экран: тосты ждут под ними, как раньше */

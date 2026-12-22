@@ -64,6 +64,11 @@ ok(r.get_json()["ok"] and q("SELECT page, arg FROM tv_screen")[0] == {"page": "m
 ok("Поле: Логово культа" in G(gm, "/tv/remote") and "Карта: Побережье" in G(gm, "/tv/remote"), "в пульте — карты и поля кампании")
 frame = tv.get("/tv/frame").get_json()["html"]
 ok("tv-field" in frame and 'data-mode="tv"' in frame and "data-keep" in frame and "Гоблин 1" in data_of(frame), "на телевизоре — поле (постоянный контейнер)")
+ok('<header class="tv-top under-field">' in frame, "шапка с названием кампании — под полем: не ложится на полосу ходов")
+css = open(os.path.join(A.app.static_folder, "vtt.css"), encoding="utf-8").read()
+chip = css.split("*/\n.vtt-tvstrip .vs-chip {")[1].split("}")[0]
+ok("color: inherit" in chip and ".vtt-tvstrip .vs-chip.next { border-color: currentColor; }" in css,
+   "полоса ходов на ТВ: имена и рамка следующего — цветом поля, видны и в светлой теме")
 ok(all(w not in frame and w not in data_of(frame) for w in ("Гоблин 2", "главарь с ключом", "srd:goblin")), "в экране телевизора нет спрятанной фишки и заметок")
 ok('data-as="tv"' in gm.get("/tv/frame").get_json()["html"] and "Гоблин 2" not in data_of(gm.get("/tv/frame").get_json()["html"]),
    "предпросмотр ТВ у Мастера строится и опрашивается глазами телевизора")
@@ -85,6 +90,7 @@ J(gm, f"/map/{mid}/tv", action="off")
 ok(q("SELECT page FROM tv_screen")[0]["page"] == "party" and state(tv, mid).status_code == 403, "«Убрать с ТВ»: телевизор возвращается к отряду и поле больше не получает")
 P(gm, f"/map/{world}/edit", action="tv")
 ok("tv-map" in tv.get("/tv/frame").get_json()["html"] and "tv-field" not in tv.get("/tv/frame").get_json()["html"], "карта мира на ТВ показывается как раньше")
+ok('<header class="tv-top">' in tv.get("/tv/frame").get_json()["html"], "на карте мира шапка видна")
 
 # ---------- полный архив ----------
 z = zipfile.ZipFile(io.BytesIO(gm.get("/admin/backup.zip").data))

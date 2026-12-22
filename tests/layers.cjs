@@ -7,7 +7,7 @@ const path = require('node:path');
 const source = fs.readFileSync(path.join(__dirname, '../static/layers.js'), 'utf8');
 
 function boot() {
-  const world = {now: 1000, timers: [], intervals: [], handlers: {}, events: [], ids: {}, waits: [], helps: [], dialogs: [], intro: null, active: null};
+  const world = {now: 1000, timers: [], intervals: [], handlers: {}, events: [], ids: {}, waits: [], helps: [], dialogs: [], stacks: [], intro: null, active: null};
   function el(tag = 'div', extra = {}) {
     const classes = new Set(), attrs = {}, kids = [];
     const e = {
@@ -37,6 +37,7 @@ function boot() {
       if (sel === '.ly-wait') return world.waits.filter(w => w.isConnected);
       if (sel === '.help-pop:not([hidden])') return world.helps.filter(h => !h.hidden);
       if (sel === 'dialog[open]') return world.dialogs.filter(d => d.open);
+      if (sel === '.toasts') return world.stacks;
       return [];
     },
     addEventListener(type, fn) { (world.handlers[type] = world.handlers[type] || []).push(fn); },
@@ -258,6 +259,30 @@ function windowOf(w) { const box = w.el('div'), card = w.el('div'); box.appendCh
   // шесть групп: три видны, остальные — «и ещё», считаются все спрятанные тосты
   plan = L.toastPlan([{key: 'a'}, {key: 'a'}, {key: 'b'}, {key: 'c'}, {key: 'd'}, {key: 'e'}], 3, false);
   assert.equal(plan.more, 3, '«и ещё 3»: два «a» и «b»');
+}
+
+/* ---------- окно броска читают первым: уведомления от других ждут, сообщения сайта видны ---------- */
+{
+  const w = boot(), L = w.L, roll = windowOf(w), msg = windowOf(w), stack = w.el('div');
+  const other = w.el('div'), own = w.el('div');
+  other.className = 'toast'; own.className = 'fb-toast'; stack.appendChild(other); stack.appendChild(own);
+  w.stacks.push(stack);
+  L.show('message', {el: msg.box, card: msg.card});
+  assert.equal(L.holding(), false, 'тайное послание уведомлений не прячет');
+  L.hide('message'); w.flush();
+  L.show('roll', {el: roll.box, card: roll.card});
+  assert.equal(L.holding(), true, 'открыто окно броска — уведомления ждут');
+  assert.equal(stack.classList.contains('ly-hold'), true);
+  assert.equal(other.dataset.lyKey, undefined, 'ждущее уведомление места в стопке не занимает');
+  assert.ok(own.dataset.lyKey, 'сообщение сайта — на месте');
+  assert.ok(!w.events.includes('layers:toasts'));
+  L.hide('roll');
+  assert.equal(L.holding(), true, 'сразу не выскакивают: следом часто открывается другое окно');
+  w.flush();
+  assert.equal(L.holding(), false);
+  assert.equal(stack.classList.contains('ly-hold'), false, 'окно закрыли — уведомления вышли');
+  assert.ok(w.events.includes('layers:toasts'), 'их срок отсчитывается заново (static/live.js)');
+  assert.ok(other.dataset.lyKey);
 }
 
 console.log('layers.cjs: OK');

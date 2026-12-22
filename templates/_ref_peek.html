@@ -1,0 +1,13 @@
+{#- Окно справочника поверх листа героя: ссылка в тексте листа (turntables/ref_links.py, фильтр rules_links) открывает
+    запись здесь, лист остаётся на месте. Запись — та же, что справа в справочнике (?frag=1), без служебных кнопок;
+    полностью — «Открыть в справочнике». Поведение — static/ref-peek.js, вид — static/ref-peek.css. -#}
+<dialog class="modal modal-lg ref-peek" id="ref-peek" aria-labelledby="ref-peek-t" closedby="any">
+  <header class="ref-peek-head">
+    <button type="button" class="shape-x ref-peek-back" data-peek-back aria-label="Назад, к прошлой записи" hidden>‹</button>
+    <p class="ref-peek-kind" data-peek-kind>Справочник</p>
+    <a class="btn btn-small btn-ghost ref-peek-full" data-peek-full href="{{ url_for('ref_home') }}">{{ icon('u-book') }} <span data-peek-full-t>Открыть в справочнике</span></a>
+    <button type="button" class="shape-x" data-close-dialog aria-label="Закрыть">×</button>
+  </header>
+  <div class="ref-peek-body" data-peek-body></div>
+</dialog>
+<script src="{{ asset('ref-peek.js') }}" defer></script>

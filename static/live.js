@@ -169,12 +169,13 @@
     fetch(form.action, {method: 'POST', body: new FormData(form), credentials: 'same-origin', headers: {'X-Requested-With': 'fetch'}})
       .then(function (r) {
         if (r.redirected && !r.url.includes('/rolls')) throw new Error('Доступ к форме потерян.');
-        if ((r.headers.get('content-type') || '').includes('application/json')) return r.json().then(function (j) { if (!r.ok || !j.ok) throw new Error(j.error || 'Не удалось сохранить.'); });
+        if ((r.headers.get('content-type') || '').includes('application/json')) return r.json().then(function (j) { if (!r.ok || !j.ok) throw new Error(j.error || 'Не удалось сохранить.'); return j.aff; });
         if (!r.ok) throw new Error('Не удалось сохранить.');
       })
-      .then(function () {
+      .then(function (aff) {
+        if (aff && window.Aff) { dlg.close(); form.reset(); Aff.open(aff); poll(true); return; }          // «Ужас»: ответы в окне «Недуги», итоги решает Мастер
         var status = dlg.querySelector('.roll-dialog-status');
-        if (status) { status.classList.remove('bad'); status.textContent = form.classList.contains('roll-ask') ? 'Просьба отправлена. Ответы появятся ниже, в «Сейчас бросают».' : ''; }
+        if (status) { status.classList.remove('bad'); status.textContent = form.matches('.roll-ask, .fear-ask') ? 'Просьба отправлена. Ответы появятся ниже, в «Сейчас бросают».' : ''; }
         refreshRollLive(dlg); poll(true);
       })
       .catch(function (err) { var status = dlg.querySelector('.roll-dialog-status'); if (status) { status.textContent = err.message; status.classList.add('bad'); } })
@@ -404,19 +405,20 @@
   var VIBES = {turn: [200, 100, 200], combat: [90, 60, 90, 60, 260], ping: [60], message: [40, 80, 40],
                heavy: [120], down: [200, 120, 200], death: [400], level: [60, 40, 60, 40, 160],
                handout: [60], 'break-end': [200, 100, 200], 'break-min': [60, 60, 60]};
+  var CALLS = {turn: 1, ping: 1, message: 1, handout: 1, 'break-end': 1, 'break-min': 1};          // в тихую сессию дрожит только личный зов
   function signal(kind, common, tier) {
-    var a = audio(), fn = (window.FX && FX.TUNES[kind]) || TUNES[kind];
-    if (!(common && CFG.common_sound_only) && pref('sound') && !pref('tvonly') && a && a.state === 'running' && fn) { try { fn(a, tier); } catch (e) { /* без звука */ } }
+    var a = audio(), fn = (window.FX && FX.TUNES[kind]) || TUNES[kind], calm = !!(window.Calm && Calm.on());          // «Тихая сессия»: static/calm.js
+    if (!calm && !(common && CFG.common_sound_only) && pref('sound') && !pref('tvonly') && a && a.state === 'running' && fn) { try { fn(a, tier); } catch (e) { /* без звука */ } }
     // браузер вибрирует только после касания страницы; приложение для Android (static/app-bridge.js) — всегда
     var active = window.TurntablesApp || !navigator.userActivation || navigator.userActivation.hasBeenActive;
-    if (pref('vibrate') && navigator.vibrate && active && VIBES[kind]) navigator.vibrate(VIBES[kind]);
+    if (pref('vibrate') && (!calm || CALLS[kind]) && navigator.vibrate && active && VIBES[kind]) navigator.vibrate(VIBES[kind]);
   }
   window.liveSignal = signal;
   // Только публичные эффекты. Личные приглашения, сообщения, проверки и стабилизация сохраняют звук.
   var COMMON_SOUNDS = new Set(['combat', 'combat-end', 'session', 'session-end', 'rest-short', 'rest-long', 'loot',
     'death', 'resurrect', 'level', 'level-flag', 'quest-seal', 'hit', 'heavy', 'light-hit', 'heal', 'shield', 'shield-soft', 'down', 'rise',
     'death-ok', 'death-fail', 'death-crit', 'death-crit-fail', 'exh', 'exh-warn', 'exh-off', 'clear', 'cond', 'ko', 'crit-hit', 'nat20', 'nat1', 'shape-enter', 'shape-revert',
-    'chest-open', 'chest-open-rare', 'chest-open-legendary', 'card-wait', 'card-flip-common', 'card-flip-uncommon', 'card-flip-rare', 'card-flip-veryrare', 'card-flip-legendary']);
+    'chest-open', 'chest-open-rare', 'chest-open-legendary', 'card-wait', 'card-flip-common', 'card-flip-uncommon', 'card-flip-rare', 'card-flip-veryrare', 'card-flip-legendary', 'loot-stow', 'coins-count', 'deal-seal']);
   if (window.FX) FX.onSound = function (kind, tier) { signal(kind, COMMON_SOUNDS.has(kind) || kind.indexOf('dmg-') === 0 || kind.indexOf('fin-') === 0, tier); };     // звуки анимаций — с теми же настройками, что и остальные сигналы
   // переключатели в меню оформления
   function syncSig() {
@@ -512,13 +514,15 @@
   }
   // событие пришло прямо в ответе сервера (окно атаки): сыграть сразу, опрос его потом не повторит
   window.liveFx = function (e) { if (e && e.key) fxEvents([e]); };
+  window.liveNow = function () { pending = true; refresh(); poll(true); };          // записали что-то сами — обновить страницу и окна сразу
 
   /* ---------- менеджер слоёв (static/layers.js): одно важное окно за раз, остальные ждут своей очереди ---------- */
   var LY = window.Layers || {may: function () { return true; }, want: function () { return true; }, show: function () {}, hide: function () {},
-                             wait: function () {}, dialog: function () { return null; }, isOpen: function () { return false; }};
+                             wait: function () {}, dialog: function () { return null; }, isOpen: function () { return false; }, holding: function () { return false; }};
   function cardIn(box) { return function () { return box.querySelector('.check-card') || box.firstElementChild; }; }
   var WAIT_NAMES = {conc: 'проверка концентрации', turn: '«Ваш ход!»', reaction: 'реакция', ini: 'инициатива', 'ini-gm': 'инициатива',
-                    death: 'спасбросок от смерти', save: 'спасбросок', gsave: 'спасбросок', contest: 'встречная проверка'};
+                    death: 'спасбросок от смерти', save: 'спасбросок', gsave: 'спасбросок', contest: 'встречная проверка', cleave: 'рассечение', markhit: 'удар вслед', shock: 'массивный урон',
+                    'inj-ask': 'травма', 'inj-roll': 'к20 на травму', 'inj-loss': 'травма', 'inj-got': 'травма', 'inj-dash': 'спасбросок', 'inj-med': 'Медицина', 'inj-act': 'спасбросок перед действием'};
   function waitName(c) { return WAIT_NAMES[c.type] || 'бросок'; }
   document.addEventListener('layers:free', function () {
     if (!lastJ) return;
@@ -530,11 +534,15 @@
   function dismissed(key) { try { return sessionStorage.getItem('chk:' + key); } catch (e) { return handled[key]; } }
   function dismiss(key) { handled[key] = 1; try { sessionStorage.setItem('chk:' + key, '1'); } catch (e) { /* ничего */ } }
   function undismiss(key) { delete handled[key]; try { sessionStorage.removeItem('chk:' + key); } catch (e) { /* ничего */ } }
-  var current = null;
+  var current = null, opened = {};
   function queueItems(j) {
     var list = [];
     (j.checks || []).forEach(function (c) { list.push(Object.assign({type: 'conc'}, c)); });
-    (j.prompts || []).forEach(function (c) { list.push(c); });
+    // quiet — «Рассечение», записанное игроком: Мастеру окно открывает только кнопка «Выбрать» в бою
+    (j.prompts || []).forEach(function (c) {
+      if (c.type === 'markhit' && document.querySelector('#action-form input[name=mh][value="' + c.pid + '"]')) return;       // уже бьёт вслед: это окно «Действие» его удара
+      if (!c.quiet || opened[c.key]) list.push(c);
+    });
     (j.inis || []).forEach(function (c) { list.push(Object.assign({type: c.gm ? 'ini-gm' : 'ini'}, c)); });
     if (turnCard) list.push(turnCard);
     return list;
@@ -551,6 +559,8 @@
       .then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && j.fx) fxEvents([j.fx]); }).catch(function () { /* без сцены */ });
   }
   window.liveNatural = natural;
+  window.liveIc = ic;
+  window.liveSkip = function (key) { handled[key] = 1; close(); };          // окно отвечено своим модулем (static/wounds.js)
   function post(url, fd, key, nat) {            // nat — {d, who, what}: вписанная кость, если это бросок к20 героя
     fd.set('csrf_token', CFG.csrf);
     handled[key] = 1; close();
@@ -661,8 +671,11 @@
   }
   var OKFAIL = '<button class="btn" value="ok">✓ Выдержал</button><button class="btn btn-danger" value="fail">✗ Провалил</button>';
   function render(c, box) {
-    var h = '', after = null;
-    if (c.type === 'conc') {
+    var h = '', after = null, own = window.Wounds && Wounds.win[c.type];
+    if (own) {                       // раны (static/wounds.js): окно собирает свой модуль из тех же частей
+      own = own(c, box, {rollWin: rollWin, bindRoll: bindRoll, dieOf: dieOf, post: post, later: later, esc: esc, sgn: sgn, OKFAIL: OKFAIL});
+      h = own.h; after = own.after;
+    } else if (c.type === 'conc') {
       var bonus = c.bonus === null || c.bonus === undefined ? '' : c.bonus;
       var cw = [];
       if (c.spell) cw.push('Удерживает «' + esc(c.spell) + '»');
@@ -681,7 +694,7 @@
     } else if (c.type === 'save') {
       var sb = c.bonus === null || c.bonus === undefined ? '' : c.bonus;
       h = rollWin({cls: 'save-card', icon: 'u-dice', eyebrow: 'Повторный спасбросок', title: 'Спасбросок ' + c.ab, dc: c.dc, bonus: sb,
-        who: '<b>' + esc(c.name) + '</b>', what: 'Пытается сбросить «' + esc(c.cond) + '», успех снимает состояние',
+        who: '<b>' + esc(c.name) + '</b>', what: c.vs ? esc(c.vs) + '. Решают три успеха или три провала' : 'Пытается сбросить «' + esc(c.cond) + '», успех снимает состояние',
         enter: c.can_enter, modes: true, btns: c.can_enter ? OKFAIL + later(c) : later(c)});
       after = function (f) {
         bindRoll(box, f, c.dc, function (r, ok) {
@@ -712,16 +725,24 @@
         return s.parts ? '<b class="xv" tabindex="0" role="button" aria-label="' + name + ' ' + sgn(s.n) + ': из чего бонус" data-xv="' + esc(JSON.stringify({t: name + ' ' + sgn(s.n),
           l: s.parts.map(function (p) { return [p[0], sgn(+p[1])]; }).concat([['Итого к броску', sgn(s.n)]])})) + '">' + sgn(s.n) + '</b>' : '<b>' + sgn(s.n) + '</b>';
       };
-      h = rollWin({cls: 'save-card', icon: 'u-combat', eyebrow: 'Состязание', title: c.kind === 'grapple' ? 'Захват' : 'Толчок',
-        who: '<b>' + esc(c.name) + '</b>', what: esc(c.actor_name) + ' ' + (c.kind === 'grapple' ? 'хватает' : 'толкает') + ' вас.',
+      // «Выбить оружие» (turntables/disarm.py): то же окно; по размеру цели — ▲/▼, и список, что у неё в руках
+      var dis = c.kind === 'disarm', hold = c.hold || [], said = (c.item || '').toLowerCase();
+      var pickHold = hold.filter(function (x) { return said && x.name.toLowerCase().indexOf(said) >= 0; })[0] || (said ? null : hold[0]);
+      h = rollWin({cls: 'save-card' + (dis ? ' disarm-card' : ''), icon: 'u-combat', eyebrow: 'Состязание', title: dis ? 'Выбить оружие' : c.kind === 'grapple' ? 'Захват' : 'Толчок',
+        who: '<b>' + esc(c.name) + '</b>', what: dis ? esc(c.actor_name) + ' выбивает ' + (c.item ? '«' + esc(c.item) + '»' : 'оружие') + '.' + (c.adv ? '<br>' + (c.adv === 'adv' ? '▲ Преимущество' : '▼ Помеха') + ': ' + esc(c.adv_why) + '.' : '')
+          : esc(c.actor_name) + ' ' + (c.kind === 'grapple' ? 'хватает' : 'толкает') + ' вас.',
+        modes: dis, adv: c.adv,
         stats: sk ? '<span class="rq-bonus ct-bonus"><small>Бонус</small>' + skB('athletics') + '</span>' : undefined,
         enter: c.can_enter, sum: !!sk, away: 'Бросьте Атлетику или Акробатику за столом и назовите итог Мастеру.',
-        pre: '<div class="rq-modes seg radio-seg" role="radiogroup" aria-label="Навык"><label><input type="radio" name="skill" value="athletics" checked><span>Атлетика</span></label>' +
+        pre: (hold.length ? '<label class="ct-hold"><span>Что в руках</span><select name="hold">' + hold.map(function (x) { return '<option value="' + esc(x.id) + '"' + (x === pickHold ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') +
+          '<option value=""' + (pickHold ? '' : ' selected') + '>' + (c.item ? esc(c.item) : 'Другое') + '</option></select></label>' : '') +
+          '<div class="rq-modes seg radio-seg" role="radiogroup" aria-label="Навык"><label><input type="radio" name="skill" value="athletics" checked><span>Атлетика</span></label>' +
           '<label><input type="radio" name="skill" value="acrobatics"><span>Акробатика</span></label></div>',
         btns: '<button class="btn">Записать</button>' + later(c), note: sk ? 'При равенстве у начавшего не выходит.' : 'Бонус навыка сайт прибавит сам; при равенстве у начавшего не выходит.'});
       after = function (f) {
         var sumEl = box.querySelector('.rq-sum');
         var calc = function () {
+          syncDice(box, f);
           if (!sumEl) return;
           var d = dieOf(f), s = sk[f.skill.value], ex = +f.dataset.extra || 0;
           if (d === null) { sumEl.classList.remove('ready'); sumEl.textContent = 'Впишите выпавшее, и сайт посчитает итог.'; return; }
@@ -739,11 +760,50 @@
         }
         f.addEventListener('submit', function (e) {
           e.preventDefault();
-          if (dieOf(f) === null) { var er = box.querySelector('.roll-err'); er.textContent = 'Впишите, что выпало на к20.'; er.hidden = false; f.d1.focus(); return; }
+          if (dieOf(f) === null) { var er = box.querySelector('.roll-err'); er.textContent = twoDice(f) ? 'Впишите, что выпало на обеих костях.' : 'Впишите, что выпало на к20.'; er.hidden = false; f.d1.focus(); return; }
           var fd = new FormData(); fd.set('pid', c.pid); fd.set('d', f.d1.value); fd.set('skill', f.skill.value); fd.set('extra', f.dataset.extra || 0);
-          post(c.url, fd, c.key, {d: f.d1.value, who: c.name, what: c.kind === 'grapple' ? 'состязание: захват' : 'состязание: толчок'});
+          if (twoDice(f)) { fd.set('d2', f.d2.value); fd.set('mode', f.mode.value); }
+          if (f.hold) fd.set('hold', f.hold.value);
+          post(c.url, fd, c.key, {d: dieOf(f), who: c.name, what: dis ? 'состязание: выбить оружие' : c.kind === 'grapple' ? 'состязание: захват' : 'состязание: толчок'});
         });
       };
+    } else if (c.type === 'cleave') {
+      // «Рассечение» (turntables/cleave.py): кому остаток урона. Бросок тот же, с КД его сверяет сервер; КД в списке — только у тех,
+      // кому кампания его показывает. Удар записан без броска — итог атаки вписывают здесь.
+      var cvAsk = c.total === null && !c.nat;
+      h = '<div class="check-card roll-card rq-card save-card cleave-card"><div class="rq-eyebrow">' + ic('u-combat') + '<span>Рассечение</span></div>' +
+        '<h2>Остаток урона ' + c.left + ': кому?</h2><p class="rq-hero">' + esc(c.name) + '</p><p class="rq-what">' + esc(c.first) + ' падает с одного удара. ' +
+        (c.nat ? 'Натуральная 20 попадёт по любому.' : cvAsk ? 'Тот же бросок должен пробить КД второго.' : 'Тот же бросок атаки, <b>' + c.total + '</b>, должен пробить КД второго.') + '</p>' +
+        (cvAsk ? '<label class="cleave-total"><span>Итог броска атаки</span><input type="number" name="total" min="-5" max="60" inputmode="numeric" autocomplete="off" placeholder="—"></label>' : '') +
+        '<div class="react-opts cleave-opts">' + (c.targets || []).map(function (t) {
+          var sub = [t.ac === undefined ? '' : 'КД ' + t.ac, t.ft === null ? '' : t.ft + ' фт.'].filter(Boolean).join(' · ');
+          return '<button type="button" class="btn btn-ghost react-opt" data-choice="' + esc(t.key) + '"><b>' + esc(t.name) + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</button>';
+        }).join('') + '</div>' + ((c.targets || []).length ? '' : '<p class="rq-away">В досягаемости больше никого.</p>') +
+        '<p class="roll-err flash flash-error" role="alert" hidden></p>' +
+        '<div class="row check-btns"><button type="button" class="linkbtn" data-choice="no">Никому</button></div></div>';
+      after = null;
+      setTimeout(function () {
+        var inp = box.querySelector('input[name=total]'), er = box.querySelector('.roll-err'), all = box.querySelectorAll('[data-choice]');
+        var fail = function (t) { er.textContent = t; er.hidden = false; all.forEach(function (b) { b.disabled = false; }); };
+        all.forEach(function (b) {
+          b.onclick = function () {
+            var fd = new FormData(); fd.set('csrf_token', CFG.csrf); fd.set('pid', c.pid); fd.set('target', b.dataset.choice);
+            if (inp && b.dataset.choice !== 'no') {
+              if (inp.value.trim() === '') { fail('Впишите итог броска атаки.'); inp.focus(); return; }
+              fd.set('total', inp.value);
+            }
+            all.forEach(function (x) { x.disabled = true; });
+            fetch(c.url, {method: 'POST', body: fd, credentials: 'same-origin', headers: {'X-Requested-With': 'fetch'}})
+              .then(function (r) { return r.json().catch(function () { return {ok: false, error: 'Сейчас вносить нельзя: данные вносит Мастер или сессия не идёт.'}; }); })
+              .then(function (j) {
+                if (!j.ok) { fail(j.error || 'Не удалось записать. Попробуйте ещё раз.'); return; }
+                handled[c.key] = 1; close();
+                if (j.text && window.Toast) Toast[j.hit ? 'ok' : 'info'](j.text, 5000);
+                pending = true; refresh(); poll(true);
+              }).catch(function () { fail('Проверьте соединение и попробуйте ещё раз.'); });
+          };
+        });
+      }, 0);
     } else if (c.type === 'reaction') {
       // «Использовать реакцию?» (turntables/reactions.py): Мастер ждёт ответа несколько секунд; не бросок — выбор
       h = '<div class="check-card roll-card rq-card save-card react-card"><div class="rq-eyebrow">' + ic('u-shield') + '<span>Реакция</span></div>' +
@@ -751,7 +811,8 @@
         '<div class="react-opts">' + c.offers.map(function (o) {
           return '<button type="button" class="btn react-opt" data-choice="' + esc(o.id) + '"><b>' + esc(o.name) + '</b><small>' + esc(o.text) + '</small></button>' +
             (o.id === 'deflect' ? '<label class="rq-die react-d10"><span>к10 для «Отражения снарядов»</span><input type="number" min="1" max="10" inputmode="numeric" name="d10" placeholder="—"></label>' : '') +
-            (o.id === 'bend' ? '<label class="rq-die react-d10"><span>к4 для «Подчинения удачи»</span><input type="number" min="1" max="4" inputmode="numeric" name="d4" placeholder="—"></label>' : '');
+            (o.id === 'bend' ? '<label class="rq-die react-d10"><span>к4 для «Подчинения удачи»</span><input type="number" min="1" max="4" inputmode="numeric" name="d4" placeholder="—"></label>' : '') +
+            (o.die ? '<label class="rq-die react-d10"><span>' + esc(o.die[2]) + '</span><input type="number" min="1" max="' + o.die[1] + '" inputmode="numeric" name="' + esc(o.die[0]) + '" data-for="' + esc(o.id) + '" placeholder="—"></label>' : '');
         }).join('') + '<button type="button" class="btn btn-ghost react-opt react-no" data-choice="no">Нет, не использовать</button></div>' +
         '<p class="roll-err flash flash-error" role="alert" hidden></p>' +
         '<p class="muted small rq-foot" aria-live="polite">' + ic('u-hourglass') + ' Мастер ждёт ответа ещё ' + c.left + ' с.</p></div>';
@@ -760,9 +821,11 @@
         box.querySelectorAll('.react-opt').forEach(function (b) {
           b.onclick = function () {
             // кость реакции («Отражение снарядов» — к10, «Подчинение удачи» — к4) вписывают до выбора: окно после ответа закрывается
-            var die = {deflect: ['d10', 10], bend: ['d4', 4]}[b.dataset.choice], inp = die && box.querySelector('input[name=' + die[0] + ']');
+            var od = (c.offers.filter(function (o) { return o.id === b.dataset.choice; })[0] || {}).die;     // реакция подкласса: своя кость
+            var die = {deflect: ['d10', 10], bend: ['d4', 4]}[b.dataset.choice] || (od && [od[0], od[1]]);
+            var inp = die && box.querySelector(od ? 'input[data-for="' + b.dataset.choice + '"]' : 'input[name=' + die[0] + ']');
             if (inp && !(+inp.value >= 1 && +inp.value <= die[1])) {
-              var er = box.querySelector('.roll-err'); er.textContent = 'Сначала впишите, что выпало на к' + die[1] + '.'; er.hidden = false; inp.focus(); return;
+              var er = box.querySelector('.roll-err'); er.textContent = 'Сначала впишите, что выпало' + (od ? ' на ' + od[2].split(' для ')[0] : ' на к' + die[1]) + '.'; er.hidden = false; inp.focus(); return;
             }
             var fd = new FormData(); fd.set('choice', b.dataset.choice); fd.set('csrf_token', CFG.csrf);
             if (inp) fd.set(die[0], inp.value);
@@ -935,14 +998,15 @@
     var f = box.querySelector('form');
     if (after && f) after(f);
     // добавки к броску героя: спасброски, спасбросок от смерти и инициатива — «Везунчик», «Удачливый», чужие кубики (1.35)
-    var XK = {conc: ['save', 'концентрация'], save: ['save', 'спасбросок'], gsave: ['save', 'спасбросок'], death: ['save', 'спасбросок от смерти'], ini: ['check', 'инициатива']};
+    var XK = {conc: ['save', 'концентрация'], shock: ['save', 'массивный урон'], save: ['save', 'спасбросок'], poison: ['save', 'спасбросок от яда'], gsave: ['save', 'спасбросок'], death: ['save', 'спасбросок от смерти'],
+      'inj-dash': ['save', 'спасбросок Ловкости'], 'inj-act': ['save', 'спасбросок Телосложения'], 'inj-med': ['check', 'Медицина'], ini: ['check', 'инициатива']};
     if (f && f.bonus && f.d1 && c.hero_id && window.RollExtras && XK[c.type] && f.querySelector('.rq-extras')) {
       var base = +f.bonus.value || 0, slot = f.querySelector('.rq-extras');
       RollExtras.mount(slot, {hero: c.hero_id, kind: XK[c.type][0], label: XK[c.type][1], d1: function () { return f.d1; },
         onSum: function (s) { f.bonus.value = base + s; f.dispatchEvent(new Event('input')); }, onD1: function (v) { f.d1.value = v; f.dispatchEvent(new Event('input')); }});
     }
     if (f && f.d1 && c.type === 'contest' && c.hero_id && window.RollExtras && f.querySelector('.rq-extras')) {     // состязание: бонус навыка прибавит сайт
-      RollExtras.mount(f.querySelector('.rq-extras'), {hero: c.hero_id, kind: 'check', label: c.kind === 'grapple' ? 'захват' : 'толчок', d1: function () { return f.d1; },
+      RollExtras.mount(f.querySelector('.rq-extras'), {hero: c.hero_id, kind: 'check', label: c.kind === 'disarm' ? 'удержать оружие' : c.kind === 'grapple' ? 'захват' : 'толчок', d1: function () { return f.d1; },
         onSum: function (s) { f.dataset.extra = s; f.dispatchEvent(new Event('input')); }, onD1: function (v) { f.d1.value = v; f.dispatchEvent(new Event('input')); }});
     }
     var te = box.querySelector('.turn-end');
@@ -995,11 +1059,11 @@
   }
   // «Внести бросок» и «вписать всем» в карточке боя — открыть окно снова
   document.addEventListener('click', function (e) {
-    var b = e.target.closest('[data-prompt], [data-open-ini]');
+    var b = e.target.closest('[data-prompt], [data-open-ini], [data-open-roll]');
     if (!b || !lastJ) return;
-    var key = b.dataset.prompt ? 'pr-' + b.dataset.prompt : (lastJ.inis || []).map(function (x) { return x.key; })[0];
+    var key = b.dataset.openRoll ? b.dataset.openRoll : b.dataset.prompt ? 'pr-' + b.dataset.prompt : (lastJ.inis || []).map(function (x) { return x.key; })[0];
     if (!key) return;
-    undismiss(key); close(); showQueue(lastJ);
+    opened[key] = 1; undismiss(key); close(); showQueue(lastJ);
   });
 
   /* ---------- уведомления (повышение уровня, отдых …) ---------- */
@@ -1018,14 +1082,16 @@
     rollOpen = r.key; noticeOpen = null;
     box.innerHTML = '<div class="check-card roll-card rq-card"><div class="rq-eyebrow">' + ic('u-dice') + '<span>Мастер просит бросок</span></div>' +
       '<h2>' + esc(r.label) + '</h2>' +
-      '<p class="rq-hero">' + esc(r.hero) + '</p><div class="rq-who"><span class="rq-bonus"><small>Бонус</small>' + (r.parts ?
+      '<p class="rq-hero">' + esc(r.hero) + '</p>' + (r.why ? '<p class="rq-what">' + esc(r.why) + '</p>' : '') +
+      // «Скрыть, что именно бросают»: ни бонуса, ни режима, ни добавок — только кость (две, если так решил сайт или Мастер)
+      (r.hidden ? '' : '<div class="rq-who"><span class="rq-bonus"><small>Бонус</small>' + (r.parts ?
         // из чего бонус — по нажатию на число (пунктир, подсказка .xv из static/checks.js), как в проверке из листа героя
         '<b class="xv" tabindex="0" role="button" aria-label="Бонус ' + esc(r.bonus) + ': из чего он" data-xv="' + esc(JSON.stringify({t: 'Бонус ' + r.bonus,
           l: r.parts.map(function (p) { return [p[0], sgn(+p[1])]; }).concat([['Итого к броску', r.bonus]])})) + '">' + esc(r.bonus) + '</b>'
-        : '<b>' + esc(r.bonus) + '</b>') + '</span></div>' +
+        : '<b>' + esc(r.bonus) + '</b>') + '</span></div>') +
       (r.note ? '<blockquote class="rq-note">' + esc(r.note) + '</blockquote>' : '') +
-      '<form class="rq-form" novalidate><div class="rq-modes seg radio-seg" role="radiogroup" aria-label="Как бросаете">' +
-      ROLL_MODES.map(function (m) { return '<label><input type="radio" name="mode" value="' + m[0] + '"' + (m[0] === (r.adv || '') ? ' checked' : '') + '><span>' + m[2] + m[1] + '</span></label>'; }).join('') + '</div>' +
+      '<form class="rq-form" novalidate>' + (r.hidden ? '<input type="hidden" name="mode" value="' + esc(r.adv || '') + '">' : '<div class="rq-modes seg radio-seg" role="radiogroup" aria-label="Как бросаете">' +
+      ROLL_MODES.map(function (m) { return '<label><input type="radio" name="mode" value="' + m[0] + '"' + (m[0] === (r.adv || '') ? ' checked' : '') + '><span>' + m[2] + m[1] + '</span></label>'; }).join('') + '</div>') +
       '<div class="rq-dice"><label class="rq-die"><span class="rq-d1"></span><input name="die1" type="number" min="1" max="20" inputmode="numeric" autocomplete="off" placeholder="—"></label>' +
       '<label class="rq-die rq-d2"><span>Вторая кость</span><input name="die2" type="number" min="1" max="20" inputmode="numeric" autocomplete="off" placeholder="—"></label></div>' +
       '<div class="rq-extras"></div><input type="hidden" name="extra" value="0">' +
@@ -1034,11 +1100,11 @@
     box.hidden = false;
     LY.show('roll', {el: box, card: cardIn(box), label: 'бросок по просьбе Мастера'});
     var f = box.querySelector('form'), sum = box.querySelector('.rq-sum'), err = box.querySelector('.roll-err'), plus = 0;
-    if (r.hero_id && window.RollExtras) {         // добавки к броску: «Везунчик», чужие кубики
+    if (r.hero_id && !r.hidden && window.RollExtras) {         // добавки к броску: «Везунчик», чужие кубики
       RollExtras.mount(box.querySelector('.rq-extras'), {hero: r.hero_id, kind: /^Спасбросок/.test(r.label) ? 'save' : 'check', label: r.label,
         d1: function () { return f.die1; }, onSum: function (s) { plus = s; f.extra.value = s; sync(); }, onD1: function (v) { f.die1.value = v; sync(); }});
     }
-    var HINT = 'Впишите выпавшее, и сайт посчитает итог. Результат увидит только Мастер.';
+    var HINT = r.hidden ? 'Впишите выпавшее. Результат увидит только Мастер.' : 'Впишите выпавшее, и сайт посчитает итог. Результат увидит только Мастер.';
     function two() { return f.mode.value === 'adv' || f.mode.value === 'dis'; }
     function eff() {
       var d1 = +f.die1.value, d2 = two() ? +f.die2.value : 0;
@@ -1051,6 +1117,7 @@
       box.querySelector('.rq-d1').textContent = two() ? 'Первая кость' : 'Выпало на к20';
       var e = eff();
       sum.classList.toggle('ready', e != null);
+      if (r.hidden) { sum.textContent = HINT; sum.classList.remove('ready'); return; }
       sum.innerHTML = e == null ? esc(HINT) : '<span class="rq-eq">' + e + ' <i>' + esc(r.bonus) + '</i>' + (plus ? ' <i>+' + plus + '</i>' : '') + '</span> = <b>' + (e + r.bonus_n + plus) + '</b>';
     }
     sync();
@@ -1111,7 +1178,17 @@
   }
 
   /* ---------- всплывающие уведомления в углу (Мастер изменил деньги, снаряжение …) ---------- */
-  var toastEls = {};
+  var toastEls = {}, TOAST_AFTER = 10000;
+  // Срок вышел, а открыто окно броска (уведомления под ним ждут, static/layers.js) — уведомление остаётся до закрытия окна
+  function toastLife(id, ms) {
+    var el = toastEls[id]; if (!el) return;
+    clearTimeout(el._timer); el._end = Date.now() + ms;
+    el._timer = setTimeout(function () { if (!LY.holding()) closeToast(id, false); }, ms);
+  }
+  // окно закрыли — каждое уведомление видно ещё хотя бы 10 секунд
+  document.addEventListener('layers:toasts', function () {
+    Object.keys(toastEls).forEach(function (id) { var el = toastEls[id]; if (el && el._end - Date.now() < TOAST_AFTER) toastLife(id, TOAST_AFTER); });
+  });
   function closeToast(id, tell) {
     var el = toastEls[id]; if (!el) return;
     clearTimeout(el._timer); el.remove(); toastEls[id] = null;
@@ -1124,17 +1201,22 @@
     var stack = $('#toasts'); if (!stack) return;
     list.forEach(function (t) {
       if (toastEls[t.id] !== undefined) return;     // уже показан (или закрыт на этой странице)
-      var el = document.createElement('div');
+      var el = document.createElement('div'), book = window.Books && Books.link(t.url);      // ведёт к книге, листу или полке: открывается прямо здесь (static/books.js)
+      if (book) Object.keys(toastEls).forEach(function (id) { if (toastEls[id] && toastEls[id]._book === book.key) closeToast(id, false); });      // о той же книге — только последнее
       el.className = 'toast'; el.setAttribute('role', 'status');
       el.innerHTML = '<div class="toast-text">' + iconize(esc(t.text)) + '</div>' +
-        (t.url && location.pathname !== t.url.split('#')[0] ? '<a class="toast-link" href="' + esc(t.url) + '">Открыть</a>' : '') +
+        (book ? '<button type="button" class="toast-link linkbtn">' + book.label + '</button>' : t.url && location.pathname !== t.url.split('#')[0] ? '<a class="toast-link" href="' + esc(t.url) + '">Открыть</a>' : '') +
         '<button type="button" class="toast-x" title="Закрыть" aria-label="Закрыть">×</button>';
       el.querySelector('.toast-x').onclick = function () { closeToast(t.id, true); };
-      el._timer = setTimeout(function () { closeToast(t.id, false); }, t.left * 1000);   // 3 минуты с момента события
+      if (book) { el._book = book.key; el.querySelector('.toast-link').onclick = function () { closeToast(t.id, true); book.run(); }; }
       toastEls[t.id] = el;
+      toastLife(t.id, t.left * 1000);   // 3 минуты с момента события
       stack.appendChild(el);
     });
   }
+  document.addEventListener('tome:open', function (e) {      // открыли книгу, лист или полку: уведомление о них больше не нужно, прежние ждут, пока читают
+    Object.keys(toastEls).forEach(function (id) { var el = toastEls[id]; if (!el) return; if (el._book === e.detail) closeToast(id, true); else el.classList.add('tome-aside'); });
+  });
 
   /* ---------- раздаточные материалы: показ поверх страницы, с таймером и уменьшающейся обводкой ---------- */
   var ho = null;      // {key, el, chip, endAt, total, timer}
@@ -1538,7 +1620,8 @@
     if ((document.hidden && !force) || inflight || !CFG.url) return;
     inflight = true;
     var acIds = [...new Set([...document.querySelectorAll('[data-character-ac]')].map(el => el.dataset.characterAc.replace('pc-', '')))];
-    fetch(CFG.url + (acIds.length ? '?ac=' + acIds.join(',') : ''), {credentials: 'same-origin'}).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+    var act = window.Wounds && Wounds.acting ? Wounds.acting() : '', q = (acIds.length ? ['ac=' + acIds.join(',')] : []).concat(act ? ['act=' + act] : []);
+    fetch(CFG.url + (q.length ? '?' + q.join('&') : ''), {credentials: 'same-origin'}).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
       if (!j) { document.dispatchEvent(new Event('live:offline')); return; }
       document.dispatchEvent(new Event('live:online'));
       Object.entries(j.ac || {}).forEach(([uid, ac]) => {
@@ -1551,7 +1634,7 @@
       if (CFG.cid && versions && j.v[CFG.cid] !== versions[CFG.cid]) pending = true;
       versions = j.v;
       if (pending) refresh();
-      if (CFG.cid && j.v[CFG.cid] !== (window.__rollV || {})[CFG.cid]) { (window.__rollV = window.__rollV || {})[CFG.cid] = j.v[CFG.cid]; refreshRollLive(); }
+      if (CFG.cid && j.v[CFG.cid] !== (window.__rollV || {})[CFG.cid]) { (window.__rollV = window.__rollV || {})[CFG.cid] = j.v[CFG.cid]; refreshRollLive(); if (window.Aff) window.Aff.tick(); }
       lastJ = j;
       try { document.dispatchEvent(new CustomEvent('live-data', {detail: j})); } catch (e) { /* старые браузеры */ }
       if (window.FX && FX.tableSync) FX.tableSync(waiting, j, markSeen, function (c) { return fighters(c, j); });

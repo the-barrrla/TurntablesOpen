@@ -1,5 +1,7 @@
 {% from "_macros.html" import cond_chips, cond_view, cond_fields, conc_pick, fx_attrs with context %}
 {% from "_hero_parts.html" import hp_meter, insp_art, slot_art, hd_view, death_view, conc_view, res_row, exh_view %}
+{% from "_wounds.html" import shock_alert with context %}
+{% from "_injuries.html" import inj_btn with context %}
 {% set url = tv.url %}
 <section class="card tracker{{ ' npc-tracker' if tv.is_npc }}" id="trk-{{ tv.uid }}" data-url="{{ url }}"
   {{ fx_attrs(tv.uid, tv.name, tv.hp, tv.hp_max, tv.temp, tv.conditions, tv.conc, tv.conc_check, tv.inspiration, tv.death, tv.status, tv.level,
@@ -15,7 +17,8 @@
   <ul class="trk-notes">{% for n in tv.notes %}<li>{{ n }}</li>{% endfor %}</ul>
   {% endif %}
 
-  {% if tv.conc_check %}
+  {% if tv.shock %}{{ shock_alert(tv.shock, tv.name, tv.editable, tv.con_save, 'warn conc-alert') }}
+  {% elif tv.conc_check %}
   <div class="warn conc-alert">
     {{ icon('u-concentration') }} <b>Нужна проверка концентрации.</b> Спасбросок Телосложения <b>Сл {{ tv.conc_check }}</b>
     (ваш бонус {{ tv.con_save }}{% if tv.war_caster %}, с преимуществом: {{ tv.war_caster }}{% endif %}),
@@ -128,8 +131,10 @@
         </div>
         {#- метки (эффекты из таблиц случайностей, заклинаний, «Помощь»…) — не состояния: окно «Изменить состояния» их не знает,
             Мастер снимает «×» (static/roll-extras.js → mark_remove, как в таблице боя) -#}
-        {% if tv.marks %}<div class="mark-list">{% for m in tv.marks %}<span class="mark-chip">{{ m.label }}{% if tv.editable and is_admin %}<button type="button" class="chip-x" data-mark-remove="{{ m.id }}" data-who="{{ tv.uid|replace('-', ':') }}" data-url="{{ url_for('mark_remove', cid=tv.cid) }}" title="Снять" aria-label="Снять: {{ m.label }}">×</button>{% endif %}</span>{% endfor %}</div>{% endif %}
+        {%- set ac_timed = tv.ac_effects|selectattr('rounds')|list if tv.ac_effects else [] %}
+        {% if tv.marks or ac_timed %}<div class="mark-list">{% for e in ac_timed %}<span class="mark-chip mark-ac" data-tip="Бонус КД|{{ e.label }} — ещё {{ e.rounds|time_left }}">{{ icon('u-shield') }} {{ e.label }} <small>{{ e.rounds|time_left }}</small></span>{% endfor %}{% for m in tv.marks %}<span class="mark-chip{{ ' wd-chip mark' if m.by else ' wd-bad' if m.short }}"{% if m.by or m.inj %} tabindex="0" data-tip="{{ m.label }}"{% endif %}>{% if m.short %}{{ icon(m.icon) }} {% endif %}{% if m.by or m.inj %}{{ m.short }}{% if m.left %} <small>{{ m.left }}</small>{% endif %}{% else %}{{ m.label }}{% endif %}{% if tv.editable and is_admin and not m.aff %}<button type="button" class="chip-x" data-mark-remove="{{ m.id }}" data-who="{{ tv.uid|replace('-', ':') }}" data-url="{{ url_for('mark_remove', cid=tv.cid) }}" title="Снять" aria-label="Снять: {{ m.label }}">×</button>{% endif %}</span>{% endfor %}</div>{% endif %}
         {% if tv.editable %}<button type="button" class="btn btn-small btn-ghost" data-dialog="cond-dialog-{{ tv.uid }}">Изменить состояния</button>{% endif %}
+        {% if is_admin and combat_rules_of(tv.cid).inj %}{{ inj_btn(tv.uid|replace('-', ':'), tv.name, tv.wounds, tv.cid, 'btn btn-small btn-ghost') }}{% endif %}
       </div>
       {% if tv.exhaustion %}{{ exh_view(ui.exh, tv.exhaustion, tv.exhaustion_fx, tv.exhaustion_text) }}{% endif %}
     </div>
@@ -219,7 +224,7 @@
     <div class="ac-effects">
       {% for effect in tv.ac_effects %}<form method="post" action="{{ url }}" class="row">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="op" value="ac_remove"><input type="hidden" name="idx" value="{{ loop.index0 }}">
-        <span class="grow">{{ effect.label }}{% if effect.rounds %} (ещё&nbsp;{{ effect.rounds }}&nbsp;р.){% elif effect.until %} (до {{ 'начала' if effect.until.when == 'start' else 'конца' }} следующего хода){% endif %}</span><button class="btn btn-small btn-ghost">Завершить</button>
+        <span class="grow">{{ effect.label }}{% if effect.rounds %} (ещё&nbsp;{{ effect.rounds|time_left }}){% elif effect.until %} (до {{ 'начала' if effect.until.when == 'start' else 'конца' }} следующего хода){% endif %}</span><button class="btn btn-small btn-ghost">Завершить</button>
       </form>{% endfor %}
     </div>
     {% endif %}

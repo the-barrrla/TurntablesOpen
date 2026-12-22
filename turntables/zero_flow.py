@@ -31,7 +31,7 @@ import time
 
 from flask import abort, flash, jsonify, redirect, render_template, request, url_for
 
-from turntables import dnd_data, people_names, ritual_live, session_zero
+from turntables import book_rules, dnd_data, people_names, race_copy, ritual_live, session_zero
 
 KINDS = ("class", "race")
 SLIP_PHASES = {"class": "class", "class_open": "class", "race": "race", "race_open": "race"}
@@ -52,8 +52,9 @@ SECTIONS = {
     "race": (0, "Изучает расу"), "background": (0, "Выбирает предысторию"),
     "class": (1, "Изучает класс"), "choices": (1, "Выбирает умения класса"), "feats": (1, "Выбирает черты"),
     "abilities": (2, "Распределяет характеристики"), "skills": (2, "Выбирает навыки"), "prof": (2, "Выбирает владения и языки"),
+    "gifts": (2, "Решает, что убрать у героя"),
     "spells": (3, "Выбирает заклинания"), "infusions": (3, "Выбирает инфузии"), "equipment": (3, "Собирает снаряжение"),
-    "combat": (3, "Считает хиты и защиту"),
+    "combat": (3, "Считает хиты и защиту"), "own": (3, "Вписывает свои числа"),
     "alignment": (4, "Выбирает мировоззрение"), "personality": (4, "Придумывает характер"), "appearance": (4, "Описывает внешность"),
     "backstory": (4, "Пишет историю героя"), "features": (4, "Записывает умения"),
 }
@@ -105,8 +106,8 @@ def rows_for(n):
 
 def sub_short(race, sub):
     """Подраса для скобок: «Лесной эльф» → «лесной», «Тёмный эльф (дроу)» → «тёмный, дроу», «Дженази огня» → «огня»."""
-    if (race["id"], sub["id"]) in SUB_SHORT:
-        return SUB_SHORT[race["id"], sub["id"]]
+    if (race_copy.kind_of(race), sub["id"]) in SUB_SHORT:
+        return SUB_SHORT[race_copy.kind_of(race), sub["id"]]
     text = re.sub(r"(?i)(?<![\w-])" + re.escape(race["name"]) + r"(?![\w])-?", " ", sub["name"])
     text = re.sub(r"\s*\(([^)]*)\)", r", \1", text)
     text = " ".join(text.split()).strip(" ,-")
@@ -134,15 +135,15 @@ def valid(kind, value, sub):
     return sub in subs if subs else not sub
 
 
-def options():
-    """Из чего игрок выбирает записку: классы и расы с подрасами (для страницы игрока)."""
+def options(rules=None):
+    """Из чего игрок выбирает записку: классы и расы с подрасами (для страницы игрока). Выключенных в кампании рас нет."""
     return {
         "class": [{"id": c["id"], "name": c["name"], "desc": c["desc"], "meta": f"к{c['hit_die']} · {c['primary']}"}
                   for c in dnd_data.CLASSES],
         "race": [{"id": r["id"], "name": r["name"], "desc": r["desc"], "group": dnd_data.RARITY[r["rarity"]],
                   "sub_title": r.get("subraces_label") or "Подраса",
                   "subs": [{"id": s["id"], "name": s["name"], "short": sub_short(r, s), "desc": s.get("desc", "")}
-                           for s in r["subraces"]]} for r in dnd_data.RACES],
+                           for s in r["subraces"]]} for r in dnd_data.RACES if not (rules and book_rules.race_off(rules, r["id"]))],
     }
 
 
@@ -591,7 +592,7 @@ def install(a):
             abort(403)
         if active(cid) is None:
             return redirect(url_for("index"))
-        return render_template("zero_player.html", c=c, state=player_state(c, uid), options=options())
+        return render_template("zero_player.html", c=c, state=player_state(c, uid), options=options(a.campaign_rules(cid)))
 
     @app.route("/campaign/<int:cid>/zero/state")
     @a.login_required
@@ -658,6 +659,8 @@ def install(a):
         value, sub = request.form.get("value", ""), request.form.get("sub", "")
         if not valid(kind, value, sub):
             return refuse("Такой записки не бывает: выберите " + ("класс" if kind == "class" else "расу и её разновидность") + ".", 400)
+        if kind == "race" and book_rules.race_off(a.campaign_rules(cid), value):
+            return refuse("Эту расу Мастер в кампании выключил: выберите другую.", 400)
         if opened and mine is not None and mine["state"] == "folded":
             return refuse("Новая записка уже сложена: она ляжет на стол, когда сложат все.")
         if opened and (mine is None or mine["state"] not in ("burnt", "returned")):
@@ -787,4 +790,5 @@ def install(a):
     a.zero_run, a.zero_active, a.zero_start, a.zero_finish, a.zero_home = run, active, start, finish, home
     a.zero_after_ritual, a.zero_tv = after_ritual, tv_state
     a.zero_waits, a.zero_constructor, a.zero_hero_refusal, a.zero_master_saved = waits, constructor, hero_refusal, master_saved
+    a.zero_lock = lock
     app.jinja_env.globals["zero_phase"] = lambda cid: (run(cid) or {"phase": None})["phase"]

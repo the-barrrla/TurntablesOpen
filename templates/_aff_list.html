@@ -1,0 +1,3 @@
+{# «Список»: болезни, яды, безумие — справочник Мастера, отсюда же заводят своё. #}
+{% if lists|length > 1 %}<nav class="aff-chips" aria-label="Что показать">{% for id, name in lists %}<button type="button" class="aff-chip" data-aff-go="list:{{ id }}" aria-pressed="{{ 'true' if id == list_id else 'false' }}">{{ name }}</button>{% endfor %}</nav>{% endif %}
+{% include list_tpl %}

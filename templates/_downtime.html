@@ -1,0 +1,84 @@
+{# Простой (turntables/downtime.py): общие куски страницы, окно «Простой» у Мастера и плашка на «Отряде» #}
+{% from "_macros.html" import avatar with context %}
+
+{% macro stepper(name, value, lo, hi, step=1, id='', attrs='') -%}
+<span class="stepper dt-step"><button type="button" data-dt-step="-{{ step }}" aria-label="Меньше">−</button><input {% if id %}id="{{ id }}" {% endif %}{% if name %}name="{{ name }}" {% endif %}type="number" min="{{ lo }}" max="{{ hi }}" value="{{ value }}" inputmode="numeric" {{ attrs|safe }}><button type="button" data-dt-step="{{ step }}" aria-label="Больше">+</button></span>
+{%- endmacro %}
+
+{% macro ticks_row(ticks) %}{% if ticks %}<div class="dt-ticks" aria-hidden="true">{% for n in ticks %}<i>{{ n }}</i>{% endfor %}</div>{% endif %}{% endmacro %}
+
+{% macro strip(v) %}{# полоса дней: занятие занимает свои дни, остальное — просто жизнь #}
+<div class="dt-strip">
+  {% for x in v.acts %}<span class="dt-blk{% if x.out %}{{ ' ok' if x.out.good > 0 else ' bad' if x.out.good < 0 }}{% endif %}" style="grid-column: span {{ x.days }}" title="{{ x.label }}, {{ x.days|dt_days }}">{{ icon(x.ic) }}<b>{{ x.label }}</b></span>{% endfor %}
+  {% if v.free %}<span class="dt-blk free" style="grid-column: span {{ v.free }}" title="Просто живёт, {{ v.free|dt_days }}">{{ icon('u-home') }}<b>Просто живёт</b></span>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro lifebar(v) %}<div class="dt-lifebar">{% if v.waive %}<span style="grid-column: 1 / -1"><b>Жизнь бесплатно</b></span>{% else %}{% for s in v.life %}<span style="grid-column: span {{ s.d }}" title="{{ s.n }}, {{ s.d|dt_days }}"><b>{{ s.n }}</b> {{ s.d }}</span>{% endfor %}{% endif %}</div>{% endmacro %}
+
+{% macro signed(cp) %}{{ '−' if cp < 0 else '+' if cp > 0 }}{{ cp|dt_money }}{% endmacro %}
+
+{% macro bill(b, past=False) %}
+<ul class="dt-bill">
+  <li><span>{{ 'Было' if past else 'В кошельке' }}</span><b>{{ b.was|dt_money }}</b></li>
+  {% for t_, cp in b.lines %}<li{% if cp > 0 %} class="plus"{% endif %}><span>{{ t_ }}</span><b>{{ signed(cp) }}</b></li>{% endfor %}
+  <li class="tot"><span>{{ 'Не хватает' if b.short else 'Осталось' if past else 'Останется' }}</span><b{% if b.short %} class="bad"{% endif %}>{{ (b.short or b.left)|dt_money }}</b></li>
+  {% if b.debt %}<li><span>Долг</span><b class="bad">{{ b.debt|dt_money }}</b></li>{% endif %}
+</ul>
+{% endmacro %}
+
+{% macro short_box(v, gm) %}{# не хватает монет: дешевле, доплатит другой герой, у Мастера — не брать #}
+<div class="dt-callout" data-hero="{{ v.id }}">
+  <p>{{ icon('u-warning') }} <b>{% if gm %}{{ v.ch.name }}: не хватает{% else %}Не хватает{% endif %} {{ v.bill.short|dt_money }}</b>{% if v.payer %} <span class="muted">Ждём ответа: {{ v.payer }}</span>{% endif %}</p>
+  <div class="dt-btns">
+    {% if v.cheap %}<button type="button" class="btn btn-ghost" data-dt="cheaper">{{ v.cheap }}</button>{% endif %}
+    {% if v.payer %}<button type="button" class="btn btn-ghost" data-dt="payer" data-v="0">Отозвать просьбу</button>{% endif %}
+    {% for o in v.rich if not v.payer %}<button type="button" class="btn btn-ghost" data-dt="payer" data-v="{{ o.id }}">{{ 'Доплатит' if gm else 'Попросить доплатить' }}: {{ o.name }}</button>{% endfor %}
+    {% if gm %}<button type="button" class="btn btn-ghost" data-dt="free" data-v="1">Не брать денег за жизнь</button>{% endif %}
+    {% if not v.cheap and not v.rich and not v.payer and not gm %}<span class="muted">Уберите одно из занятий или спросите Мастера.</span>{% endif %}
+  </div>
+</div>
+{% endmacro %}
+
+{% macro outcome(x) %}{# итог занятия и осложнение, как их видит игрок #}
+<p class="dt-result{{ ' good' if x.out.good > 0 else ' bad' if x.out.good < 0 }}">{{ x.out.t }}{% if x.out.note and not x.note %}<small>{{ x.out.note }}</small>{% endif %}</p>
+{% if x.note %}<div class="dt-slip"><b>Мастер</b><p>{{ x.note }}</p></div>{% endif %}
+{% if x.cst in ('shown', 'played') and x.ct %}<div class="dt-slip"><b>Осложнение</b><p>{{ x.ct }}</p></div>
+{% elif x.cst in ('gm', 'later') %}<p class="muted dt-hint">{{ icon('u-warning') }} Что-то пошло не так. Подробности у Мастера.</p>{% endif %}
+{% endmacro %}
+
+{% macro start_dialog(c, chars, dv) %}{# окно Мастера «Простой»: где отряд, сколько дней, кто участвует #}
+<dialog class="modal party-choice-dialog dt-start" id="downtime-dialog" aria-labelledby="downtime-dialog-t" data-when="{{ url_for('downtime_when', cid=c.id) }}">
+  <form method="post" action="{{ url_for('downtime', cid=c.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="start">
+    <h2 id="downtime-dialog-t">{{ icon('u-hourglass') }} Простой {{ help_q('downtime') }}</h2>
+    <div class="dt-row2">
+      <div class="dt-f"><label for="dt-place">Где отряд</label><input id="dt-place" name="place" maxlength="80" value="{{ dv.place }}" placeholder="Город, лагерь, замок друга" autocomplete="off"></div>
+      <div class="dt-f"><label for="dt-days">Сколько дней</label>{{ stepper('days', 7, 1, 365, id='dt-days') }}</div>
+    </div>
+    <div class="dt-chips" role="group" aria-label="Быстрый выбор">{% for n, t_ in ((3, '3 дня'), (7, 'Неделя'), (14, 'Две недели'), (30, 'Месяц')) %}<button type="button" class="chip{{ ' on' if n == 7 }}" data-dt-days="{{ n }}">{{ t_ }}</button>{% endfor %}</div>
+    <div id="dt-when">{% set w = dv.when %}{% include "_downtime_when.html" %}</div>
+    <div class="pick-list">
+      {% for ch in chars if ch.status == 'alive' %}
+      <label class="pick-row"><input type="checkbox" name="pc" value="{{ ch.id }}" checked>
+        {{ avatar(ch, 'mini-avatar') }} <span><b>{{ ch.name }}</b><br><span class="muted small">{{ dv.purse[ch.id]|dt_money }}</span></span></label>
+      {% else %}<p class="muted">Нет живых персонажей.</p>{% endfor %}
+    </div>
+    <label class="check"><input type="checkbox" name="waive" value="1"> <span>Жизнь бесплатно <span class="muted small">лагерь, замок друга</span></span></label>
+    <div class="row"><button class="btn">Объявить</button><button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button></div>
+  </form>
+</dialog>
+{% endmacro %}
+
+{% macro card(c, dv) %}{# плашка идущего простоя у Мастера #}
+<section class="night-card dt-card" aria-label="Простой">
+  <span class="night-medal" aria-hidden="true">{{ icon('u-hourglass') }}</span>
+  <div class="night-txt">
+    <b class="night-title">Простой: {{ dv.days }}</b>
+    {% if dv.place %}<span>{{ dv.place }}</span>{% endif %}
+    <span class="muted small">{% if dv.active.status == 'plan' %}{% if dv.left %}Осталось решить: {{ dv.left|join(', ') }}{% else %}Все готовы, можно переходить к броскам{% endif %}{% elif dv.wait %}Бросают: {{ dv.wait|join(', ') }}{% else %}Все броски вписаны{% endif %}</span>
+    {% if dv.comps %}<span class="night-warn small">{{ icon('u-warning') }} Осложнения ждут вашего решения: {{ dv.comps }}</span>{% endif %}
+  </div>
+  <div class="night-acts"><a class="btn" href="{{ url_for('downtime', cid=c.id) }}">Открыть</a></div>
+</section>
+{% endmacro %}

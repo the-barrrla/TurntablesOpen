@@ -12,7 +12,7 @@
   function snapshot(f) {
     var out = {}, seen = {}, json = f.querySelector('[data-unsaved-json]');
     Array.prototype.forEach.call(f.elements, function (el) {
-      if (!el.name && !el.id) return;
+      if (!el.name && !el.id || el.hasAttribute('data-unsaved-skip')) return;     // поиск и фильтры списка — не настройка
       if (json && el !== json && (el.hasAttribute('data-bind') || !el.name)) return;   // уже учтено в состоянии конструктора
       if (el.name === 'csrf_token' || /^(button|submit|reset|fieldset)$/.test(el.type) || el.tagName === 'BUTTON') return;
       var base = el.name || '#' + el.id, n = seen[base] = (seen[base] || 0) + 1, key = base + '|' + n, v;

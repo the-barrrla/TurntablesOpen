@@ -429,6 +429,13 @@ def install(a, K):
             ft, my_turn = p["cost"]["ft"], ctx["stamp"] is not None and tkey(t) in ctx["turns"]
             # атаки по возможности: фишка идёт своим движением в бою, без «Отхода» — у кого она выходит из досягаемости
             aoo = K.aoo_on_path(m, c, t, p["cells"], info, role) if (my_turn and not free and not p["ms"]["dis"]) else []
+            behind = K.marked_on_path(m, t, p["cells"], info) if (my_turn and not free and not p["ms"]["dis"]) else []       # «Пометка»
+            if behind:
+                aoo = [x for x in aoo if x[0] not in {b[2] for b in behind}]
+                if role == "gm" and f.get("mark") == "dis":          # «Это Отход»: до конца хода больше не спрашиваем
+                    p["ms"]["dis"], behind = 1, []
+                elif role == "gm" and f.get("mark") != "go":
+                    return {"ok": False, "code": "mark", "who": [b[1] for b in behind], "error": "Удар вслед помеченному."}, 409
             if role != "gm":
                 if p["taken"] is not None:
                     return K.fail(f"Клетка занята: {K.token_name(p['taken'])}.", 409, "occupied")
@@ -462,6 +469,10 @@ def install(a, K):
                 if shown:
                     result["aoo"] = shown
                 note += " ⚠ уходит из досягаемости: " + ", ".join(n for n, _ in aoo) + " — атака по возможности (реакция)"
+            if behind:
+                result["behind"] = [b[1] for b in behind]
+                for b in behind:
+                    a.mark_ask(m["campaign_id"], b[0], t["actor"])
             if role == "gm" and p["wall"] is not None and not free:
                 result["wall"] = "дверь" if p["wall"][1]["kind"] in ("door", "secret") else "стену"
             if p["hints"]:                 # подсказки — Мастеру: игроку о скрытой яме знать незачем
@@ -674,6 +685,8 @@ def install(a, K):
                 ms["used"], ms["diag"], ms["mode"] = ms["used"] + p["cost"]["ft"], p["cost"]["diag"], b0["mode"]
                 save_move(t, ctx["stamp"], ms)
                 note = f" ({p['cost']['ft']} фт.)"
+                for b in [] if ms["dis"] else K.marked_on_path(m, t, p["cells"], info):
+                    a.mark_ask(m["campaign_id"], b[0], t["actor"])          # «Пометка»: удар вслед
             db.execute("UPDATE vtt_tokens SET x = ?, y = ? WHERE id = ?", (d["x"], d["y"], t["id"]))
             db.execute("UPDATE vtt_requests SET status = 'ok' WHERE id = ?", (r["id"],))
             K.write_op(m, "move", [t["id"]], {t["id"]: t}, K.token_rows(mid, [t["id"]]), f"{K.token_name(t)}: перемещение по заявке{note}")

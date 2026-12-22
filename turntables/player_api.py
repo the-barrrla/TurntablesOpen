@@ -4,6 +4,7 @@ import re
 from types import SimpleNamespace
 from flask import Blueprint, abort, request, session, make_response
 from werkzeug.exceptions import HTTPException
+from turntables.items_plus import public_data
 
 
 def register(app, core):
@@ -44,6 +45,12 @@ def register(app, core):
                 'inventory': inv, 'checks': A.check_payload(ch), 'passport': A.class_passport(ch),
                 'editable': A.can_edit(ch), 'can_act': A.can_act_char(ch)})
 
+    def without_secrets(v):
+        """Предметы внутри вариантов действий — глазами игрока: что скрыто в неопознанном и проклятом, наружу не идёт."""
+        if isinstance(v, dict):
+            return {k: (public_data(x) if k == 'data' and isinstance(x, dict) and not A.is_admin() else without_secrets(x)) for k, x in v.items()}
+        return [without_secrets(x) for x in v] if isinstance(v, (list, tuple)) else v
+
     @bp.get('/characters/<int:chid>/actions')
     def actions(chid):
         ch = A.get_character(chid)
@@ -52,6 +59,7 @@ def register(app, core):
             abort(403)
         options = A.actor_options(f'pc:{chid}', c['id'])
         options.pop('ch', None)
+        options = without_secrets(options)
         return native({'options': options, 'targets': A.action_participants(c),
                        'conditions': A.dnd_data.CONDITIONS, 'effects': A.EFFECTS})
 

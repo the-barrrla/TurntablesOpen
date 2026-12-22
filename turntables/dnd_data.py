@@ -13,9 +13,12 @@ import re
 from turntables import bestiary
 from turntables import class_options
 from turntables import classes_data
+from turntables import hero_gifts
 from turntables import races_data
 from turntables import subclasses_data
 from turntables import proficiencies
+from turntables import race_copy
+from turntables import race_spells
 from turntables.spell_catalog import load_catalog
 
 _STATIC = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "static")
@@ -107,14 +110,18 @@ def hp_state(hp, hp_max):
     return pct, ("невредим" if pct >= 100 else "слегка ранен" if pct > 50 else "тяжело ранен" if pct > 25 else "при смерти" if hp > 0 else "без сознания")
 
 
-def feat_slots(data, off=()):
+def feat_slots(data, off=(), both=True):
     """Сколько черт положено персонажу: бесплатная на 1 уровне (если Мастер её не выключил), черта варианта человека
     и по одной вместо каждого повышения характеристик на разрешённых уровнях. «free» — черты, от которых нечем
-    отказываться (их нужно выбрать), «asi» — уровни, на которых черта берётся вместо +2 к характеристикам (по желанию)."""
+    отказываться (их нужно выбрать), «asi» — уровни, на которых черта берётся вместо +2 к характеристикам (по желанию).
+    both=False (настройка кампании) — у варианта человека черта одна: бесплатная 1 уровня, а где она выключена — от расы."""
     off = set(off)
     level = _int(data.get("level"), 1, 1, 20)
     free1 = 0 if 1 in off else 1
-    variant = 1 if data.get("race") == "human" and data.get("subrace") == "variant" else 0
+    race = RACES_BY_ID.get(data.get("race")) or {}
+    variant = next((s.get("free_feat", 0) for s in race.get("subraces") or [] if s["id"] == data.get("subrace")), 0)
+    if free1 and not both:
+        variant = 0
     asi = [l for l in classes_data.asi_levels(data.get("class")) if l <= level and l not in off]
     return {"free1": free1, "variant": variant, "free": free1 + variant, "asi": asi, "total": free1 + variant + len(asi)}
 FULL_CASTERS = ["bard", "cleric", "druid", "sorcerer", "warlock", "wizard"]
@@ -195,6 +202,8 @@ POINT_BUY_TOTAL = 27
 # --------------------------------------------------------------------------
 # Расы
 # --------------------------------------------------------------------------
+# в полных текстах «Гномья хитрость» стоит у подрас — там же и подсказка к спасброскам (turntables/race_copy.py)
+GNOME_CUNNING = {k: ["Гномья хитрость: преимущество против магии"] for k in ("sv:int", "sv:wis", "sv:cha")}
 RACES = [
     {
         "id": "dwarf", "name": "Дварф",
@@ -215,7 +224,9 @@ RACES = [
             ["Языки", "Общий и дварфийский."],
         ],
         "resist": ["яд"], "picks": [{"set": "dwarf_tool", "n": 1}],
-        "notes": {"sk:history": ["Знание камня: о происхождении каменной кладки — удвоенный бонус мастерства"]},
+        "notes": {"sk:history": ["Знание камня: о происхождении каменной кладки — удвоенный бонус мастерства"],
+                  "sv:con": ["Дварфская устойчивость: преимущество против яда"]},
+        "heavy_ok": True,        # доспех без нужной Силы не снижает скорость (inventory.armor_str_short)
         "subraces_label": "Подраса",
         "subraces": [
             {"id": "hill", "name": "Холмовой дварф", "asi": {"wis": 1},
@@ -244,6 +255,7 @@ RACES = [
             ["Транс", "Вместо сна — 4 часа полусознательной медитации; этого хватает, как людям 8 часов сна."],
             ["Языки", "Общий и эльфийский."],
         ],
+        "notes": {"sv:*": ["Наследие фей: преимущество против очарования"]},
         "subraces_label": "Разновидность",
         "subraces": [
             {"id": "high", "name": "Высший эльф", "asi": {"int": 1},
@@ -287,6 +299,7 @@ RACES = [
             ["Проворство полуросликов", "Можно проходить сквозь пространство существ, которые хотя бы на размер больше вас."],
             ["Языки", "Общий и язык полуросликов."],
         ],
+        "notes": {"sv:*": ["Храбрость: преимущество против испуга"]}, "lucky": True,     # «Везучий»: 1 на к20 перебрасывается
         "subraces_label": "Разновидность",
         "subraces": [
             {"id": "lightfoot", "name": "Легконогий", "asi": {"cha": 1},
@@ -316,7 +329,7 @@ RACES = [
              "desc": "+1 ко всем характеристикам.", "traits": []},
             {"id": "variant", "name": "Альтернативные особенности людей", "asi": {},
              "asi_choice": {"count": 2, "amount": 1, "exclude": []},
-             "skill_choices": 1,
+             "skill_choices": 1, "free_feat": 1,
              "desc": "Опциональное правило Книги игрока: вместо +1 ко всему — две характеристики, навык и черта.",
              "traits": [["Увеличение характеристик", "+1 к двум разным характеристикам на выбор."],
                         ["Навыки", "Владение одним навыком на выбор."],
@@ -339,6 +352,7 @@ RACES = [
             ["Сопротивление урону", "Сопротивление виду урона вашего предка."],
             ["Языки", "Общий и драконий."],
         ],
+        "res": [["breath", "Оружие дыхания", 1, "short"]],
         "subraces_label": "Наследие драконов",
         "subraces": [
             {"id": "black", "name": "Чёрный", "desc": "Кислота, линия 5×30 фт., спасбросок Ловкости.", "traits": [],
@@ -383,7 +397,7 @@ RACES = [
              "desc": "Скрытные лесные жители с врождённым даром к иллюзиям и дружбой с мелким зверьём.",
              "traits": [["Природная иллюзия", "Заговор «Малая иллюзия»; базовая характеристика — Интеллект."],
                         ["Общение с маленькими зверями", "Звуками и жестами передаёте простые мысли Маленьким и меньшим зверям."]],
-             "innate": {"1": ["Minor Illusion"]}},
+             "notes": dict(GNOME_CUNNING), "innate": {"1": ["Minor Illusion"]}},
             {"id": "rock", "name": "Скальный гном", "asi": {"con": 1},
              "desc": "Самые распространённые гномы: изобретатели и мастера механических диковин.",
              "traits": [["Ремесленные знания", "Проверка Интеллекта (История) о магических предметах, алхимических "
@@ -391,7 +405,7 @@ RACES = [
                         ["Жестянщик", "Владение инструментами ремонтника; за час и 10 зм материалов собираете крошечную "
                                       "заводную игрушку, огниво или музыкальную шкатулку (до трёх одновременно)."]],
              "prof": ["Инструменты ремонтника"],
-             "notes": {"sk:history": ["Ремесленные знания: о магических предметах, алхимии и устройствах — удвоенный бонус мастерства"]}},
+             "notes": {**GNOME_CUNNING, "sk:history": ["Ремесленные знания: о магических предметах, алхимии и устройствах — удвоенный бонус мастерства"]}},
         ],
     },
     {
@@ -431,6 +445,7 @@ RACES = [
             ["Языки", "Общий и орочий."],
         ],
         "atk": ["Свирепые атаки: при критическом попадании — ещё одна кость урона оружия"],
+        "res": [["relentless", "Непоколебимая стойкость", 1, "long"]],       # срабатывает в tracker.zero_guard
         "subraces": [],
     },
     {
@@ -955,14 +970,54 @@ SKILLS_BY_ID = _index(SKILLS)
 ABILITY_IDS = [a["id"] for a in ABILITIES]
 
 
+def _inventory():
+    from turntables import inventory       # inventory импортирует этот модуль
+    return inventory
+
+
+# Числа черт справочника, которые лист учитывает сам; правка черты Мастером (поле с тем же ключом) их меняет
+FEAT_NUMS = {"alert": {"init_add": 5}, "mobile": {"speed_add": 10}, "observant": {"passive_add": 5}}
+
+
+def feat_kind(feat):
+    """id справочной черты, по чьим правилам считается эта: у копии («Своя на основе») — основы, у остальных — свой.
+    feat — запись черты или её id."""
+    f = (FEATS_BY_ID.get(feat) or {"id": feat}) if isinstance(feat, str) else feat
+    return f.get("like") or f["id"]
+
+
+def feat_repeatable(fid):
+    return isinstance(fid, str) and feat_kind(fid) in REPEATABLE_FEATS
+
+
+def feat_called(calc, kind, name):
+    """Подпись правила черты kind: у героя с копией — название копии, иначе обычная подпись сайта name."""
+    f = next((f for f in calc.get("feats") or [] if feat_kind(f) == kind), None)
+    return f["name"] if f and f.get("like") else name
+
+
+def feat_num(feats, key):
+    """Сумма числа key («speed_add», «init_add», «passive_add») по чертам героя."""
+    return sum(int(f.get(key, FEAT_NUMS.get(f["id"], {}).get(key, 0)) or 0) for f in feats)
+
+
+def feat_parts(calc, key):
+    """[(название черты, число)] по key — для пояснений листа."""
+    feats = {f["id"]: f for f in calc.get("feats") or []}.values()
+    return [(f["name"], feat_num([f], key)) for f in feats if feat_num([f], key)]
+
+
 def client_data():
-    """Всё, что нужно JS-конструктору."""
+    """Всё, что нужно JS-конструктору. Без чужих предложений игроков («ждёт Мастера», turntables/homebrew.py)."""
+    from turntables import homebrew as HB
     return {
-        "abilities": ABILITIES, "skills": SKILLS, "races": RACES, "rarity": RARITY, "classes": CLASSES,
-        "backgrounds": BACKGROUNDS, "feats": FEATS, "alignments": ALIGNMENTS,
+        "abilities": ABILITIES, "skills": SKILLS, "races": HB.seen("race", RACES), "rarity": RARITY, "classes": CLASSES,
+        "backgrounds": HB.seen("background", BACKGROUNDS), "alignments": ALIGNMENTS,
+        "feats": [dict(f, kind=feat_kind(f), req=feat_req_kind(f)) for f in HB.seen("feat", FEATS)],
         "standard_array": STANDARD_ARRAY, "point_buy_cost": POINT_BUY_COST,
         "point_buy_total": POINT_BUY_TOTAL,
-        "proficiencies": {"catalog": proficiencies.catalog(), "rules": proficiencies.rules(), "groups": proficiencies.GROUPS},
+        "proficiencies": {"catalog": HB.seen_catalog(proficiencies.catalog()), "rules": HB.seen_rules(proficiencies.rules()),
+                          "groups": proficiencies.GROUPS},
         "infusions": classes_data.INFUSION_CHOICES,
         # компетентность от умений класса: {класс: [[уровень, сколько навыков]]} — предел ★ в конструкторе (R23)
         "expertise_levels": {cid: [[f[0], f[3]["n"]] for f in feats if len(f) > 3 and f[3] and f[3].get("kind") == "expertise"]
@@ -974,7 +1029,7 @@ def client_data():
         "extra_picks": client_extra_picks(),
         "sources": class_options.SOURCES,
         "weapons": [{k: w[k] for k in ("id", "name", "category", "ranged", "props", "damage", "dtype")}
-                    for w in json.load(open(os.path.join(_STATIC, "equipment.json"), encoding="utf-8"))["weapons"]],
+                    for w in HB.seen_equipment()["weapons"]],          # со своим оружием Мастера
         "casters": {"full": FULL_CASTERS, "half": HALF_CASTERS, "third": THIRD_CASTER_SUBCLASSES,
                     "half_up": HALF_UP_CASTERS},
         "third_schools": {"schools": THIRD_CASTER_SCHOOLS, "free_levels": THIRD_FREE_LEVELS},
@@ -1099,6 +1154,38 @@ def race_asi_selection(data, race, sub=None):
     return rule, amounts, chosen
 
 
+# Свои числа героя: ключ → (название, нижняя граница, верхняя, вид показа). Ключи — как у объяснений листа (explain.py).
+OWN_NUMS = {"speed": ("Скорость", 0, 200, "ft"), "init": ("Инициатива", -10, 30, "mod"),
+            "passive": ("Пассивное Восприятие", 0, 50, "n"), "dv": ("Тёмное зрение", 0, 300, "ft"),
+            "spell_dc": ("Сл заклинаний", 0, 40, "n"), "spell_atk": ("Атака заклинанием", -10, 30, "mod")}
+_OWN_SV_OF = {"str": "Силы", "dex": "Ловкости", "con": "Телосложения", "int": "Интеллекта", "wis": "Мудрости", "cha": "Харизмы"}
+OWN_NUMS.update({f"sv:{a['id']}": (f"Спасбросок {_OWN_SV_OF.get(a['id'], a['name'])}", -10, 30, "mod") for a in ABILITIES})
+OWN_NUMS.update({f"sk:{s['id']}": (s["name"], -10, 30, "mod") for s in SKILLS})
+
+
+def own_num_text(key, v):
+    kind = OWN_NUMS[key][3]
+    return f"{v} фт." if kind == "ft" else fmt_mod(v) if kind == "mod" else str(v)
+
+
+def clean_own_nums(raw):
+    """{ключ: число} из листа: только известные ключи, «+3», «−2» и «35» — числа в своих границах; пустое — по правилам."""
+    out = {}
+    for k, v in (raw if isinstance(raw, dict) else {}).items():
+        if k not in OWN_NUMS or v is None or isinstance(v, bool):
+            continue
+        s = str(v).strip().replace("−", "-").replace("–", "-").replace(" ", "")
+        if s.lower().endswith("фт."):
+            s = s[:-3]
+        try:
+            n = int(s)
+        except ValueError:
+            continue
+        lo, hi = OWN_NUMS[k][1:3]
+        out[k] = max(lo, min(hi, n))
+    return out
+
+
 def compute(data):
     """Считает производные значения листа персонажа из сохранённых данных."""
     race = RACES_BY_ID.get(data.get("race"))
@@ -1145,7 +1232,9 @@ def compute(data):
     mods = {a: mod(scores[a]) for a in ABILITY_IDS}
     cls_id, sub_id = (cls or {}).get("id"), (subcls or {}).get("id")
     known_en = {SPELLS_BY_ID[i]["en"] for i in data.get("spell_ids", []) if i in SPELLS_BY_ID}
-    feat_rows = (classes_data.features_up_to(cls_id, sub_id, level) if cls else []) + other_features(race, sub, bg, feats)
+    cut = hero_gifts.removed(data, race, sub)         # «Дать или убрать» у этого героя (turntables/hero_gifts.py)
+    feat_rows = hero_gifts.class_rows(classes_data.features_up_to(cls_id, sub_id, level) if cls else [], cut) + \
+        other_features(*hero_gifts.strip(race, sub, cut), bg, feats) + hero_gifts.rows(data)
     g = class_options.gather(data, cls_id, sub_id, level, mods, feat_rows, known_en)
     fx = g["fx"]
     # у каждого бесплатного заклинания свой счётчик (R32): фирменные заклинания, таинственный арканум
@@ -1154,9 +1243,9 @@ def compute(data):
         for i in ids if each else ():
             if i in SPELLS_BY_ID:
                 fx.setdefault("res", []).append((f"{set_id}_{i}", f"{each[1]}: {SPELLS_BY_ID[i]['name']}", 1, each[0]))
-    for name, a in feat_asi:          # «Устойчивый»: владение спасбросками выбранной характеристики
-        if name == FEATS_BY_ID["resilient"]["name"]:
-            fx.setdefault("saves", []).append(a)
+    # «Устойчивый»: владение спасбросками выбранной характеристики
+    for _name, a in feat_ability_bonus(data, [f for f in feats if feat_kind(f) == "resilient"]):
+        fx.setdefault("saves", []).append(a)
 
     saves_prof = set(cls["saves"]) if cls else set()
     prof_sheet = proficiencies.sheet(data, fx)
@@ -1168,12 +1257,26 @@ def compute(data):
             saves_prof.add(free[0])
     if fx.get("all_saves"):
         saves_prof = set(ABILITY_IDS)
+    removed = prof_sheet["removed"]                 # «Убрать у этого героя» (proficiencies.resolve)
+    saves_prof = {a for a in saves_prof if f"save:{a}" not in removed}
     # «Аура защиты» паладина с 6 ур.: +ХАР (минимум +1) ко всем его спасброскам, пока он в сознании (R33)
     aura = max(1, mod(scores["cha"])) if cls and cls["id"] == "paladin" and level >= 6 else 0
     saves = [{"id": a["id"], "name": a["name"], "prof": a["id"] in saves_prof, "aura": aura,
               "bonus_n": mod(scores[a["id"]]) + (prof if a["id"] in saves_prof else 0) + aura,
               "bonus": fmt_mod(mod(scores[a["id"]]) + (prof if a["id"] in saves_prof else 0) + aura)}
              for a in ABILITIES]
+    # свои числа героя: вписанное — поверх расчёта, «по правилам» — в own (лист, explain.py, проверка «не по правилам»)
+    own_in, own = clean_own_nums(data.get("own_nums")), {}
+
+    def own_set(key, auto_n):
+        own[key] = {"v": own_in[key], "auto": auto_n, "text": own_num_text(key, own_in[key]),
+                    "auto_text": "нет" if auto_n is None else own_num_text(key, auto_n)}
+        return own_in[key]
+
+    for s in saves:
+        if f"sv:{s['id']}" in own_in:
+            s["bonus_n"] = own_set(f"sv:{s['id']}", s["bonus_n"])
+            s.update(bonus=fmt_mod(s["bonus_n"]), own=True)
 
     skill_src = {}
     for s in (bg or {}).get("skills", []):
@@ -1189,6 +1292,7 @@ def compute(data):
     for s in fx.get("skills", []) + fx.get("expert", []):
         if s in SKILLS_BY_ID:
             skill_src.setdefault(s, "класс")
+    skill_src = {s: v for s, v in skill_src.items() if f"skill:{s}" not in removed}
     expertise = (set(data.get("expertise") or []) | set(fx.get("expert", []))) & set(skill_src)
     tool_expertise = [{"id": i, "name": TOOL_EXPERTISE[i][1], "bonus": fmt_mod(mod(scores[TOOL_EXPERTISE[i][2]]) + prof * 2)}
                       for i in dict.fromkeys(data.get("expertise") or [])
@@ -1208,10 +1312,15 @@ def compute(data):
                        "expert": s["id"] in expertise, "jack": jack and not p,
                        "bonus": fmt_mod(total), "bonus_n": total,
                        "source": skill_src.get(s["id"], "")})
-    observant = 5 if any(f["id"] == "observant" for f in feats) else 0
+        if f"sk:{s['id']}" in own_in:           # своё число навыка — и пассивные чувства от него
+            skills[-1]["bonus_n"] = own_set(f"sk:{s['id']}", total)
+            skills[-1].update(bonus=fmt_mod(skills[-1]["bonus_n"]), own=True)
+    observant = feat_num(feats, "passive_add")
     passive = 10 + next(x["bonus_n"] for x in skills if x["id"] == "perception") + observant
     passive_insight = 10 + next(x["bonus_n"] for x in skills if x["id"] == "insight")
     passive_investigation = 10 + next(x["bonus_n"] for x in skills if x["id"] == "investigation") + observant
+    if "passive" in own_in:
+        passive = own_set("passive", passive)
 
     hp_auto = None
     if cls:
@@ -1228,8 +1337,8 @@ def compute(data):
     hp = _int(data.get("hp_max"), 0, 0, 999) or hp_auto
 
     speed = (sub or {}).get("speed") or (race or {}).get("speed")
-    if speed and any(f["id"] == "mobile" for f in feats):
-        speed += 10
+    if speed:
+        speed += feat_num(feats, "speed_add")
     if speed:
         # бонусы с условием по доспехам (монах, варвар) входят, пока снаряжение не известно: см. inventory.apply_speed
         speed += sum(v for _, v in fx.get("speed", [])) + sum(v for _, v, _c in fx.get("speed_if", []))
@@ -1241,8 +1350,14 @@ def compute(data):
     # бонус расы к инициативе: [[подпись, число / "prof" / характеристика]]
     init_fx += [(label, prof if v == "prof" else mods[v] if isinstance(v, str) else v)
                 for src in (race, sub) for label, v in (src or {}).get("init", [])]
-    initiative = mod(scores["dex"]) + (5 if any(f["id"] == "alert" for f in feats) else 0) + half_prof("dex") + \
+    initiative = mod(scores["dex"]) + feat_num(feats, "init_add") + half_prof("dex") + \
         sum(v for _, v in init_fx)
+    if "init" in own_in:
+        initiative = own_set("init", initiative)
+    if "speed" in own_in:           # своя скорость — итог: доспехи её не меняют (inventory.apply_speed)
+        speed = own_set("speed", speed)
+    if "dv" in own_in:
+        darkvision = own_set("dv", darkvision) or None
 
     spell = None
     if cls and cls.get("spellcasting"):
@@ -1255,12 +1370,26 @@ def compute(data):
         m = mod(scores[sa]) + prof
         spell = {"ability": next(a["name"] for a in ABILITIES if a["id"] == sa),
                  "dc": 8 + m, "attack": fmt_mod(m)}
+        if "spell_dc" in own_in:
+            spell["dc"] = own_set("spell_dc", 8 + m)
+        if "spell_atk" in own_in:
+            spell["attack"] = fmt_mod(own_set("spell_atk", m))
+    race_nums = race_spells.build(*hero_gifts.strip(race, sub, cut), level, g["chosen"], scores, prof, spell, data.get("spell_ids") or [])
+    if not spell and race_nums:         # без магии класса свои Сл и атака — для заклинаний расы; нет и их — вписанное не действует
+        first = dict(next(iter(race_nums.values())))
+        mine = {}
+        if "spell_dc" in own_in:
+            mine["dc"] = own_set("spell_dc", first["dc"])
+        if "spell_atk" in own_in:
+            mine["attack"] = fmt_mod(own_set("spell_atk", int(first["attack"].replace("−", "-"))))
+        for n in race_nums.values():
+            n.update(mine)
 
     race_name = ""
     if race:
         race_name = race["name"]
         if sub:
-            race_name += f" ({sub['name']})" if race["id"] != "human" or sub["id"] == "variant" else ""
+            race_name += f" ({sub['name']})" if race_copy.kind_of(race) != "human" or sub["id"] == "variant" else ""
     class_name = cls["name"] if cls else ""
 
     return {
@@ -1268,10 +1397,12 @@ def compute(data):
         "feats": feats, "alignment": ALIGNMENTS_BY_ID.get(data.get("alignment")),
         "level": level, "prof": fmt_mod(prof), "abilities": abilities, "saves": saves,
         "skills": skills, "tool_expertise": tool_expertise, "passive": passive, "hp": hp, "hp_auto": hp_auto,
-        "prof_n": prof, "con_save_n": mod(scores["con"]) + (prof if "con" in saves_prof else 0),
+        "prof_n": prof, "con_save_n": mod(scores["con"]) + (prof if "con" in saves_prof else 0) + (
+            own["sv:con"]["v"] - own["sv:con"]["auto"] if "sv:con" in own else 0),
+        "own": own, "gifts": hero_gifts.sheet(data, race, sub, cut),
         # бонус к спасброску от смерти (у него нет характеристики): владение всеми спасбросками — «Алмазная душа»
         "death_save_n": prof if fx.get("all_saves") else 0,
-        "feat_ids": [f["id"] for f in feats],
+        "feat_ids": [feat_kind(f) for f in feats],        # по чьим правилам считать: копия черты — это её основа
         "proficiencies": prof_sheet,
         "passive_insight": passive_insight, "passive_investigation": passive_investigation,
         "spells": class_spells(data, g, level, cls_id),
@@ -1282,7 +1413,8 @@ def compute(data):
                             for sp in map(spell_by_en, names) if sp}),
         "max_spell_level": max_spell_level(data.get("class"), data.get("subclass"), level),
         "speed": speed, "speed_lost": [], "darkvision": darkvision, "initiative": fmt_mod(initiative),
-        "spell": spell, "race_name": race_name, "class_name": class_name,
+        "spell": spell, "race_spells": race_nums, "race_spell": None if spell else next(iter(race_nums.values()), None),
+        "race_name": race_name, "class_name": class_name,
         "subclass_available": bool(cls and level >= cls["subclass_level"]),
     }
 
@@ -1297,9 +1429,19 @@ FEAT_REQ = {
 }
 
 
+FEAT_PRE = {f["id"]: f["pre"] for f in FEATS}        # требования справочника, как в книге
+
+
+def feat_req_kind(feat):
+    """Чьё требование сайт проверяет у черты сам: "" — ничьё. У копии и у правки — пока Мастер не изменил его текст."""
+    kind = feat_kind(feat)
+    return kind if kind in FEAT_REQ and feat.get("pre") == FEAT_PRE[kind] else ""
+
+
 def feat_requirement(feat_id, calc):
     """Выполнено ли требование черты для персонажа: (True | False, текст требования). Без требования — (True, "")."""
-    feat, req = FEATS_BY_ID.get(feat_id) or {}, FEAT_REQ.get(feat_id)
+    feat = FEATS_BY_ID.get(feat_id) or {"id": feat_id}
+    req = FEAT_REQ.get(feat_req_kind(feat))
     if not req:
         return True, feat.get("pre", "")
     if req[0] == "ability":
@@ -1315,25 +1457,45 @@ def feat_numbers(calc):
     """Числа черт героя для листа: {id черты: [строки]} — то, что черта даёт в цифрах на нынешнем уровне."""
     mods = {a["id"]: mod(a["score"]) for a in calc["abilities"]}
     lvl, prof = calc["level"], calc["prof_n"]
+
+    def plus(f, key, tail):          # прибавка черты; Мастер её убрал — строки нет
+        n = feat_num([f], key)
+        return [f"{fmt_mod(n)} {tail} (уже в листе)"] if n else []
+
+    def tough(f):
+        n = int(f.get("hp_per_level") or 0)
+        return [f"+{n * lvl} к максимуму хитов ({n} за уровень, уже в листе)"] if n else []
+
+    def lucky(f):
+        r = next((r for r in f["res"] if r[0] == "luck"), None) if "res" in f else ("luck", "", 3, "long")
+        if not r:
+            return []
+        return [("3 очка удачи" if r[2] == 3 else "очки удачи") + f" до {'короткого' if r[3] == 'short' else 'долгого'} отдыха (счётчик в трекере)"]
     rows = {
-        "alert": ["+5 к инициативе (уже в листе)"],
+        "alert": lambda f: plus(f, "init_add", "к инициативе"),
         "defensive_duelist": [f"реакцией +{prof} к КД против одной рукопашной атаки (бонус мастерства)"],
         "durable": [f"кость хитов на отдыхе восстанавливает не меньше {max(2, 2 * mods['con'])} хитов (удвоенный модификатор ТЕЛ, минимум 2)"],
         "dual_wielder": ["+1 к КД с рукопашным оружием в каждой руке (считается сам по надетому оружию)"],
         "healer": ["набором целителя: 1к6 + 4 + число костей хитов цели (раз за отдых на существо)"],
         "heavy_armor_master": ["в тяжёлом доспехе немагический дробящий, колющий и рубящий урон −3"],
         "inspiring_leader": [f"до шести существ получают по {lvl + mods['cha']} временных хитов (уровень + модификатор ХАР)"],
-        "lucky": ["3 очка удачи до долгого отдыха (счётчик в трекере)"],
+        "lucky": lucky,
         "martial_adept": [f"кость превосходства к6; Сл приёмов {8 + prof + max(mods['str'], mods['dex'])} (8 + мастерство + СИЛ или ЛОВ)"],
         "medium_armor_master": ["в среднем доспехе: до +3 от Ловкости к КД и нет помехи Скрытности (уже в листе)"],
-        "mobile": ["+10 фт. к скорости (уже в листе)"],
-        "observant": ["+5 к пассивным Восприятию и Анализу (уже в листе)"],
+        "mobile": lambda f: plus(f, "speed_add", "фт. к скорости"),
+        "observant": lambda f: plus(f, "passive_add", "к пассивным Восприятию и Анализу"),
         "spell_sniper": ["дистанция заклинаний с броском атаки удваивается; укрытие на половину и три четверти не мешает"],
         "tavern_brawler": [f"безоружный удар: 1к4 {fmt_mod(mods['str'])} дробящего урона"],
-        "tough": [f"+{2 * lvl} к максимуму хитов (2 за уровень, уже в листе)"],
+        "tough": tough,
         "war_caster": ["спасброски концентрации — с преимуществом (подсказка в окне проверки)"],
     }
-    return {f["id"]: rows[f["id"]] for f in calc.get("feats") or [] if f["id"] in rows}
+    out = {}
+    for f in calc.get("feats") or []:
+        row = rows.get(feat_kind(f)) or []
+        row = row(f) if callable(row) else row
+        if row:
+            out[f["id"]] = row
+    return out
 
 
 def feat_ability_bonus(data, feats):
@@ -1365,8 +1527,9 @@ def other_features(race, sub, bg, feats):
             fx["atk"] = {"extra": [("melee", t) for t in src["atk"]]}
         if fx or src.get("picks"):
             out.append((1, src["name"], "", {"picks": [dict(p) for p in src.get("picks", [])], "fx": fx}))
-    if bg and f"bg_spec_{bg['id']}" in class_options.OPTIONS:
-        out.append((1, bg["name"], "", {"picks": [class_options.P(f"bg_spec_{bg['id']}", bg.get("spec_count", 1))]}))
+    spec = f"bg_spec_{bg.get('like') or bg['id']}" if bg else ""       # у копии предыстории — специализация основы
+    if spec in class_options.OPTIONS:
+        out.append((1, bg["name"], "", {"picks": [class_options.P(spec, bg.get("spec_count", 1))]}))
     for f in feats:
         rule = class_options.FEAT_RULES.get(f["id"])
         if rule:
@@ -1561,6 +1724,8 @@ def class_spells(data, g, level, cls_id=None):
     for i in data.get("gift_spells") or []:        # своё заклинание, выданное Мастером (turntables/own_spells.py)
         sp = SPELLS_BY_ID.get(i)
         add(sp, "дар Мастера", [cast_way("free" if sp["level"] == 0 else "slot", sp)] if sp else [])
+    for sp, way in hero_gifts.spells(data):        # заклинание, данное этому герою: раз за долгий отдых, без ячейки
+        add(sp, hero_gifts.GIFT, [cast_way(way, sp)])
     for i in list(d["spell_ids"] or []) + d["prepared_ids"]:
         add(SPELLS_BY_ID.get(i))
     regular = set(d["spell_ids"] or []) | prepared
@@ -1755,15 +1920,12 @@ def resource_presets(data, calc):
         out.append(("arcane_recovery", "Магическое восстановление", 1, "long"))
     if cls == "artificer" and lvl >= 7:
         out.append(("flash_of_genius", "Вспышка гения", max(1, mod(score["int"])), "long"))
-    if race == "dragonborn":
-        out.append(("breath", "Оружие дыхания", 1, "short"))
-    if race == "half-orc":
-        out.append(("relentless", "Непоколебимая стойкость", 1, "long"))
     # ресурсы рас из данных: [ключ, название, максимум, отдых, с какого уровня]; максимум — число, "prof" (бонус
     # мастерства), "half_prof" (его половина) или характеристика ("con" — её модификатор, минимум 1)
+    off = (calc.get("gifts") or {}).get("off_res") or ()        # заклинание расы у героя убрано — счётчика нет
     for src in (calc["race"], calc["subrace"]):
         for key, name, mx, reset, *since in (src or {}).get("res", []):
-            if lvl >= (since[0] if since else 1):
+            if lvl >= (since[0] if since else 1) and key not in off:
                 out.append((key, name, calc["prof_n"] if mx == "prof" else calc["prof_n"] // 2 if mx == "half_prof"
                             else max(1, mod(score[mx])) if mx in score else mx,
                             reset))

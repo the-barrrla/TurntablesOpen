@@ -311,16 +311,13 @@
   }
   var CHEST_LOCK = '<svg viewBox="0 0 60 70" aria-hidden="true"><path d="M16 30V20a14 14 0 0 1 28 0v10" fill="none" stroke="#c9902f" stroke-width="6"/><rect x="6" y="28" width="48" height="38" rx="6" fill="#d8a447" stroke="#5a3608" stroke-width="3"/><circle cx="30" cy="44" r="5" fill="#3a2206"/><path d="M30 46v10" stroke="#3a2206" stroke-width="4"/></svg>';
   function chestHTML(top, tier) {
-    var coins = H.times(6 + top * 6, function (i) {
-      return '<i class="fx-p fxg-coin" style="--dx:' + H.rnd(-9, 9).toFixed(1) + 'em;--up:' + (-H.rnd(6, 13)).toFixed(1) + 'em;--d:' + (i * .03).toFixed(2) + 's"></i>';
-    });
     var motes = tier === 'a' ? '' : H.times(tier === 'c' ? 22 : 12, function () {
       return '<i class="fx-p fxg-mote" style="left:' + H.rnd(4, 96).toFixed(1) + '%;--up:' + (-H.rnd(5, 12)).toFixed(1) + 'em;--d:' + (tier === 'c' ? 1.5 + H.rnd(0, 1.6) : 1.6 + H.rnd(0, .6)).toFixed(2) + 's"></i>';
     });
     return '<div class="fxg-chest"><i class="fxg-sh"></i>' + (tier === 'c' ? '<i class="fxg-ring"></i><i class="fxg-ring" style="--d:.38s"></i><i class="fxg-ring" style="--d:.76s"></i><i class="fxg-rays"></i>' : '') +
       '<i class="fxg-beam"></i><div class="fxg-drop"><div class="fxg-lift"><div class="fxg-shk">' +
       '<div class="fxg-body">' + chestSVG('body', top) + '</div><div class="fxg-lid">' + chestSVG('lid', top) + '</div><i class="fxg-seam"></i><div class="fxg-lock">' + CHEST_LOCK + '</div>' +
-      '</div></div></div><i class="fxg-pop"></i>' + motes + coins + '</div>';
+      '</div></div></div><i class="fxg-pop"></i>' + motes + '</div>';      // монеты сыплются только из карты монет, не из сундука
   }
   var chests = {}, early = {}, shown = null;          // shown — как закрыть сундук, чьи карты уже раскрыты и ждут нажатия
   // событие loot-card (карта открыта): ведущий получает его в ответе сервера, остальные и телевизор — обычным опросом
@@ -344,7 +341,10 @@
       '<div class="fxg-eb">' + (d.note ? 'Опознано' : 'Добыча: ' + headOf(items, n + (+d.more || 0))) + '</div>' +
       '<div class="fxg-cards">' + chestHTML(top, tier) + '<i class="fxg-spot"></i><div class="fxg-grid">' + items.map(function (it, i) { return cardHTML(it, i, n); }).join('') + '</div></div>' +
       '<div class="fxg-foot"><div class="fxg-hint" role="status"></div><button type="button" class="fxg-all" hidden>Раскрыть все</button></div>' +
-      '<div class="fxg-final top' + top + '"></div></div><div class="fxs-skip">нажмите мимо карт, чтобы пропустить</div>'};
+      '<div class="fxg-final top' + top + '"></div>' +
+      '<div class="fxg-bag" aria-hidden="true"><span class="fxg-bag-ico"><svg viewBox="0 0 64 64">' + ART.coins + '</svg></span>' +
+      '<span class="fxg-bag-cap">Общая добыча</span><span class="fxg-bag-got"></span><span class="fxg-bag-coins"></span></div>' +
+      '</div><div class="fxs-skip">нажмите мимо карт, чтобы пропустить</div>'};
   }, bind: function (el, end, d) {
     var items = chestItems(d), n = items.length, total = n + (+d.more || 0), top = n ? rk(items[n - 1]) : 0, tier = chestTier(top);
     var stage = el.querySelector('.fxg-stage'), box = el.querySelector('.fxg-cards'), grid = el.querySelector('.fxg-grid'), chest = el.querySelector('.fxg-chest');
@@ -401,6 +401,13 @@
         s.classList.remove('hot'); s.classList.add('open');
         s.querySelector('.fxg-card').setAttribute('aria-label', RAR[r][1] + ': ' + (items[i].n || 'находка'));
         H.sound('card-flip-' + RAR[r][0]);
+        if (items[i].k === 'coins' && !red) {
+          countUp(s.querySelector('.fxg-desc.sum'), String(items[i].s || ''), H.ms(1100), H.ms(260));
+          s.insertAdjacentHTML('beforeend', H.times(10 + r * 4, function (j) {
+            return '<i class="fxg-cb" style="--dx:' + H.rnd(-7, 7).toFixed(1) + 'em;--up:' + (-H.rnd(4, 9)).toFixed(1) + 'em;--d:' + (.18 + j * .035).toFixed(2) + 's"></i>';
+          }));
+          later(function () { H.sound('coins-count'); }, H.ms(300));
+        }
       }
       if (big) {                 // финал: остальные гаснут, лучшая карта выходит в центр и раскрывается после паузы
         var at = 2100 + (r - 2) * 250;
@@ -420,7 +427,7 @@
       // Раскрытые карты остаются на экране, пока их не закроют нажатием (решение Мастера 12.12.2026; прежде сцена уходила сама через 4 с).
       // На телевизоре нажимать некому — там карты видны 20 с. Пришла следующая заставка — карты уступают ей место (FX.scene ниже).
       if (tv) { later(close, 20000); return; }
-      shown = close;
+      shown = st.hurry = function () { st.stowed = true; close(); };          // пришла следующая заставка — без улёта
       var sk = el.querySelector('.fxs-skip'); if (sk) sk.textContent = 'нажмите, чтобы закрыть';
     }
     function pump() {
@@ -443,7 +450,57 @@
       st.timers.forEach(clearTimeout); clearTimeout(st.idleT); window.removeEventListener('resize', fit); window.removeEventListener('pagehide', leave);
       if (!local && chests[d.id] === st) delete chests[d.id];
     }
-    function close() { if (st.closed) return; st.closed = true; if (shown === close) shown = null; cleanup(); end(); }
+    function close() {
+      if (st.closed) return;
+      if (shown && shown === st.hurry) shown = null;
+      if (st.over && !st.stowed && !red) { st.stowed = true; stow(close); return; }      // повторное нажатие во время улёта — сразу конец
+      st.closed = true; cleanup(); end();
+    }
+    // сумма на карте монет набегает от нуля: «120 зм, 30 см» — числа растут, слова на месте
+    function countUp(node, text, ms, wait) {
+      if (!node || !/\d/.test(text)) return;
+      var parts = text.split(/(\d+)/), t0 = 0;
+      node.textContent = parts.map(function (x, j) { return j % 2 ? '0' : x; }).join('');
+      function step(now) {
+        if (st.closed) return;
+        if (!t0) t0 = now + wait;
+        var k = Math.max(0, Math.min(1, (now - t0) / ms)), e = 1 - Math.pow(1 - k, 3);
+        node.textContent = parts.map(function (x, j) { return j % 2 ? String(Math.round(+x * e)) : x; }).join('');
+        if (k < 1) requestAnimationFrame(step);
+      }
+      requestAnimationFrame(step);
+    }
+    // улёт: открытые карты по очереди слетаются в мешок «Общая добыча» внизу, мешок вздрагивает и считает находки; монеты сыплются следом
+    function stow(done) {
+      var bag = el.querySelector('.fxg-bag'), got = bag.querySelector('.fxg-bag-got'), cn = bag.querySelector('.fxg-bag-coins');
+      var bb = bag.querySelector('.fxg-bag-ico').getBoundingClientRect(), bx = bb.left + bb.width / 2, by = bb.top + bb.height * .45;
+      var things0 = 0, coinsText = '', step = 90, fly = 700, k = 0, last = 0;
+      stage.classList.add('stow'); H.sound('loot-stow');
+      slots.forEach(function (s, i) {
+        var it = items[i], r = s.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, c = s.classList.contains('center');
+        var tx = parseFloat(s.style.getPropertyValue('--bx')) || 0, ty = parseFloat(s.style.getPropertyValue('--by')) || 0;
+        if (c) { cx -= tx; cy -= ty; }                       // лучшая карта стоит в центре — улетает оттуда, где её видно
+        s.style.setProperty('--t0', c ? 'translate(' + tx.toFixed(1) + 'px,' + ty.toFixed(1) + 'px) scale(' + (s.style.getPropertyValue('--bs') || 1) + ')' : 'none');
+        s.style.setProperty('--o0', getComputedStyle(s).opacity);
+        s.style.setProperty('--tx', (bx - cx).toFixed(1) + 'px'); s.style.setProperty('--ty', (by - cy).toFixed(1) + 'px');
+        s.style.setProperty('--k', k); s.style.setProperty('--zr', H.rnd(-24, 24).toFixed(0) + 'deg');
+        var at = k * step + fly; last = at; k++;
+        if (it.k === 'coins') {                              // монеты высыпаются из карты и летят в мешок, сумма под мешком набегает
+          coinsText = String(it.s || '');
+          bag.insertAdjacentHTML('beforeend', H.times(14, function (j) {
+            return '<i class="fxg-cfly" style="--sx:' + (cx - bx + H.rnd(-20, 20)).toFixed(0) + 'px;--sy:' + (cy - by + H.rnd(-20, 20)).toFixed(0) + 'px;--d:' + ((at - fly * .6) / 1000 + j * .03).toFixed(2) + 's"></i>';
+          }));
+          later(function () { cn.textContent = '+'; countUp(cn, '+' + coinsText.replace(/, /g, ', +'), H.ms(700), 0); H.sound('coins-count'); }, H.ms(at - fly * .3));
+        }
+        later(function () {
+          bag.classList.remove('gulp'); void bag.offsetWidth; bag.classList.add('gulp');
+          if (it.k !== 'coins') { things0 += 1; got.textContent = '+' + things(things0); }          // как в заголовке: карта — один предмет
+        }, H.ms(at));
+      });
+      if (+d.more) later(function () { things0 += +d.more; got.textContent = '+' + things(things0); }, H.ms(last + 120));
+      if (d.coins && !coinsText) later(function () { cn.textContent = String(d.coins); }, H.ms(last));      // старые события: деньги строкой
+      later(done, H.ms(last + 900));
+    }
     function send(body) {         // нажатие уходит на сервер; карта переворачивается, когда он подтвердил
       var fd = new FormData(); fd.set('csrf_token', L.csrf || ''); fd.set('chest', d.id);
       Object.keys(body).forEach(function (k) { fd.set(k, body[k]); });
@@ -524,6 +581,8 @@
     [392, 523, 659, 784, 1046, 1318].forEach(function (f, i) { tn(a, f, 3.32 + i * .06, 1.1, 'triangle', .07); });
     for (var i = 0; i < 12; i++) tn(a, 2000 + Math.random() * 2200, 3.5 + i * .06, .16, 'sine', .045);
   };
+  T['loot-stow'] = function (a) { nz(a, 0, .4, .06, 500, 2600, 'bandpass', 1.4); [784, 988, 1319].forEach(function (f, i) { tn(a, f, .55 + i * .08, .4, 'triangle', .05); }); };
+  T['coins-count'] = function (a) { for (var i = 0; i < 8; i++) tn(a, 2300 + Math.random() * 1500, i * .055 + Math.random() * .02, .08, 'sine', .032); };
   T['card-wait'] = function (a) { tn(a, 180, 0, .9, 'sine', .07, 520); nz(a, 0, .9, .06, 600, 3200, 'bandpass', 3); };
   T['card-flip-common'] = function (a) { nz(a, 0, .14, .16, 1800, 600, 'bandpass', 1); tn(a, 587, .1, .3, 'triangle', .07); };
   T['card-flip-uncommon'] = function (a) { nz(a, 0, .14, .16, 1800, 600, 'bandpass', 1); [587, 784].forEach(function (f, i) { tn(a, f, .1 + i * .08, .35, 'triangle', .07); }); };

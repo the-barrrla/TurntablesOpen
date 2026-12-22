@@ -27,12 +27,18 @@
   <link rel="stylesheet" href="{{ asset('fx-env.css') }}">
   <link rel="stylesheet" href="{{ asset('fx-final.css') }}">
   <link rel="stylesheet" href="{{ asset('fx-moments.css') }}">
+  <link rel="stylesheet" href="{{ asset('fx-deal.css') }}">
   <link rel="stylesheet" href="{{ asset('fx-scenes.css') }}">
   <link rel="stylesheet" href="{{ asset('fx-table.css') }}">
   <link rel="stylesheet" href="{{ asset('fx-cards.css') }}">
+  <link rel="stylesheet" href="{{ asset('calm.css') }}">
   <link rel="stylesheet" href="{{ asset('break.css') }}">
+  <link rel="stylesheet" href="{{ asset('books.css') }}">
   <link rel="stylesheet" href="{{ asset('vote.css') }}">
+  <link rel="stylesheet" href="{{ asset('downtime-tv.css') }}">
+  <link rel="stylesheet" href="{{ asset('shop-tv.css') }}">
   <link rel="stylesheet" href="{{ asset('combat-plus.css') }}">
+  <link rel="stylesheet" href="{{ asset('wounds.css') }}">
   <link rel="stylesheet" href="{{ asset('tv.css') }}">
   <link rel="stylesheet" href="{{ asset('tv-scenes.css') }}">
   <link rel="stylesheet" href="{{ asset('motion.css') }}">
@@ -44,7 +50,8 @@
   <link rel="stylesheet" id="tv-style-css" href="{{ asset('styles/' ~ ui.style ~ '.css') }}">
   <link rel="icon" type="image/png" href="{{ asset('icons/favicon.png') }}">
 </head>
-<body class="tv-body layout-{{ screen.layout }} page-{{ screen.page }}">
+<body class="tv-body page-{{ screen.page }}">
+<div class="tv-sky" id="tv-sky" aria-hidden="true"><i class="ts-night"></i><i class="ts-morning"></i><i class="ts-evening"></i></div><div class="tv-veil" aria-hidden="true"></div>{# время суток в мире: фон за содержимым и ночью — тень по краям экрана (static/tv.css) #}
 <main id="tv-main" class="tv-main">
   <h1 class="sr-only">{{ world_name }} — экран для стола</h1>
   <div id="tv-root" data-key="{{ screen.key }}">{% include "_tv_body.html" %}</div>
@@ -101,11 +108,15 @@ window.TV = {state: {{ url_for('tv_state')|tojson }}, frame: {{ url_for('tv_fram
 <script src="{{ asset('fx-finish.js') }}" defer></script>
 <script src="{{ asset('fx-finales.js') }}" defer></script>
 <script src="{{ asset('fx-finales-2.js') }}" defer></script>
+<script src="{{ asset('fx-finales-3.js') }}" defer></script>
 <script src="{{ asset('fx-final.js') }}" defer></script>
 <script src="{{ asset('fx-moments.js') }}" defer></script>
+<script src="{{ asset('fx-deal.js') }}" defer></script>
 <script src="{{ asset('fx-scenes.js') }}" defer></script>
 <script src="{{ asset('fx-table.js') }}" defer></script>
+<script src="{{ asset('fx-wounds.js') }}" defer></script>
 <script src="{{ asset('fx-picks.js') }}" defer></script>
+<script src="{{ asset('calm.js') }}" defer></script>
 <script src="{{ asset('intro.js') }}" defer></script>
 <script>window.MUSIC = {tvOut: {{ 'false' if current_user.is_admin else 'true' }}, csrf: {{ csrf_token()|tojson }}, icons: {{ asset('icons.svg')|tojson }}};</script>
 <script src="{{ asset('music.js') }}" defer></script>
@@ -115,7 +126,11 @@ window.TV = {state: {{ url_for('tv_state')|tojson }}, frame: {{ url_for('tv_fram
 <script src="{{ asset('hero-cards.js') }}" defer></script>
 <script src="{{ asset('tv.js') }}" defer></script>
 <script src="{{ asset('break.js') }}" defer></script>
+<script src="{{ asset('books.js') }}" defer></script>
+<script src="{{ asset('books-tv.js') }}" defer></script>
 <script src="{{ asset('vote.js') }}" defer></script>
+<script src="{{ asset('downtime-tv.js') }}" defer></script>
+<script src="{{ asset('shop-tv.js') }}" defer></script>
 <script src="{{ asset('panzoom.js') }}" defer></script>
 <script src="{{ asset('board.js') }}" defer></script>
 <script src="{{ asset('sheet.js') }}" defer></script>

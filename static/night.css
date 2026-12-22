@@ -1,0 +1,70 @@
+/* Долгий отдых: «Как пройдёт отдых», плашка отдыха со стычкой, окно «Отдых прерван», «Кто на страже» (templates/_night.html) */
+.night-card { display: flex; flex-wrap: wrap; align-items: center; gap: .7em 1em; margin: .8em 0 .4em; padding: .8em 1em; border: 1px solid var(--border); border-radius: var(--r-lg);
+  background: radial-gradient(ellipse at 0 50%, var(--accent-soft), transparent 60%), var(--bg2); font-size: var(--fs-md); }
+.night-medal { display: grid; place-items: center; flex: none; width: 2.8rem; aspect-ratio: 1; border-radius: 50%; border: 1px solid var(--border); background: var(--panel); color: var(--accent2); }
+.night-medal > .ic { width: 1.5rem; height: 1.5rem; }
+.night-txt { display: flex; flex-direction: column; gap: .15em; flex: 1 1 10rem; min-width: 0; overflow-wrap: anywhere; }
+.night-title { font-family: var(--font-ui); font-size: var(--fs-lg); }
+.night-warn { color: var(--red); }
+.night-acts { display: flex; flex-wrap: wrap; gap: .5em; }
+.night-acts .btn { min-height: var(--touch); }
+
+.night-guards { margin: .9em 0; padding: 0; border: 0; min-width: 0; }
+.night-guards legend { padding: 0; margin-bottom: .35em; font-family: var(--font-ui); font-size: var(--fs-md); }
+.night-chips { display: flex; flex-wrap: wrap; gap: .4em; }
+.night-chips .rr-chip { min-height: var(--touch); overflow-wrap: anywhere; }
+/* «как пройдёт» и ночлег нужны только долгому отдыху */
+.party-rest-dialog form:not(:has(input[name=kind][value=long]:checked)) :is(.night-plan, .night-lodge, .go-calm, .go-fight, .go-over) { display: none; }
+.party-rest-dialog form:has(input[name=kind][value=long]:checked) .go-short { display: none; }
+.night-plan { margin: .9em 0; padding: 0; border: 0; min-width: 0; font-size: var(--fs-md); }
+.night-plan > legend { padding: 0; margin-bottom: .35em; font-family: var(--font-ui); }
+.night-plan > p { margin: .5em 0 0; }
+.night-plan .night-hours, .night-plan .night-guards { margin: .7em 0 0; }
+.party-rest-dialog form:not(:has(input[name=night][value=calm]:checked)) :is(.np-calm, .go-calm),
+.party-rest-dialog form:not(:has(input[name=night][value=fight]:checked)) :is(.np-fight, .go-fight),
+.party-rest-dialog form:not(:has(input[name=night][value=over]:checked)) :is(.np-over, .go-over),
+.party-rest-dialog form:has(input[name=night][value=calm]:checked) .np-broken { display: none; }
+
+/* набор целителя (templates/_medkit.html) */
+.party-rest-dialog form:not(:has(input[name=kind][value=short]:checked)) .kit-line { display: none; }
+.kit-line { display: flex; flex-wrap: wrap; align-items: center; gap: .3em .8em; margin: .8em 0; font-family: var(--font-ui); }
+.rest-progress .kit-line { flex-basis: 100%; margin: .2em 0 0; }
+.kit-line svg { flex: none; }
+.kit-pick p { margin: .2em 0 .6em; font-family: var(--font-ui); }
+.kit-chips { display: flex; flex-wrap: wrap; gap: .5em; }
+.kit-chips .rr-chip { min-height: var(--touch); overflow-wrap: anywhere; font-family: var(--font-ui); color: var(--text); }
+.kit-chips input { flex: none; width: auto; min-height: 0; margin: 0 .2em 0 0; }
+
+/* ночлег в поселении */
+.night-lodge { margin: .9em 0; padding: 0; border: 0; min-width: 0; font-family: var(--font-ui); font-size: var(--fs-md); }
+.lodge-head { display: flex; align-items: center; gap: .5em; }
+.lodge-head > .check { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.lodge-head > :not(.check) { flex: none; }
+.night-lodge:not(:has(input[name=town]:checked)) .lodge-body { display: none; }
+.lodge-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr)); gap: .6em; align-items: end; margin-top: .4em; }
+.lodge-f { display: flex; flex-direction: column; gap: .3em; margin: 0; min-width: 0; color: var(--text); overflow-wrap: anywhere; }
+.lodge-f[hidden] { display: none; }
+.lodge-f :is(select, .ps, .ps-btn, input) { width: 100%; margin: 0; min-height: var(--touch); box-sizing: border-box; }
+.lodge-sum { margin: .5em 0 0; color: var(--muted); }
+.lodge-sum:empty { display: none; }
+.lodge-sum.bad { color: var(--red); }
+.lodge-short { margin-top: .7em; }
+.lodge-short:empty { display: none; }
+
+.night-hours { display: flex; flex-direction: column; align-items: flex-start; gap: .35em; margin: .9em 0; font-family: var(--font-ui); font-size: var(--fs-md); }
+.night-hours label { margin: 0; color: var(--text); }
+.night-hours .stepper { min-height: var(--touch); }
+.night-ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr)); gap: .7em; margin: .9em 0; }
+.night-way { display: flex; flex-direction: column; gap: .4em; padding: .8em .9em; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--bg2); }
+.night-way p { margin: 0; flex: 1; }
+.night-way .row { margin: .3em 0 0; gap: .5em; }
+.night-way .btn { min-height: var(--touch); }
+
+.night-hint { display: flex; align-items: center; gap: .6em; margin: .6em 0; padding: .55em .8em; border-radius: var(--r-md); background: var(--accent-soft); font-size: var(--fs-md); overflow-wrap: anywhere; }
+.night-hint > .ic { flex: none; width: 1.3em; height: 1.3em; color: var(--accent2); }
+.night-hint > span:not(.help-wrap) { flex: 1; min-width: 0; }
+
+@media (max-width: 560px) {
+  .night-acts, .night-acts form, .night-acts .btn { width: 100%; }
+  .night-way .btn { flex: 1 1 100%; }
+}

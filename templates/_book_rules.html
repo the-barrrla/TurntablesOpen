@@ -1,0 +1,79 @@
+{# Настройки кампании: допуск книг для рас и подклассов (turntables/book_rules.py). Форма шлёт показанное и включённое:
+   выключается только то, что Мастер видел и снял. Нужны rb_books, rb_fan, rb_items, rules #}
+{% macro rb_card(b) %}
+  <label class="cs-sw rb-book"><input type="checkbox" name="rb_book" value="{{ b.id }}" {{ 'checked' if b.id not in rules.books_off }}><span class="slider"></span>
+    <span><b>{{ b.name }}</b><small>{% if b.races %}{{ b.races }} {{ b.races|plural('раса', 'расы', 'рас') }}{% endif %}{{ ', ' if b.races and b.subs }}{% if b.subs %}{{ b.subs }} {{ b.subs|plural('подкласс', 'подкласса', 'подклассов') }}{% endif %}</small></span></label>
+{% endmacro %}
+<section class="cs-card" id="book-rules">
+  <input type="hidden" name="book_rules" value="1">
+  <input type="hidden" name="rb_book_shown" value="{{ (rb_books + rb_fan)|map(attribute='id')|join(' ') }}">
+  <input type="hidden" name="rb_race_shown" value="{{ rb_items|selectattr('kind', 'equalto', 'race')|map(attribute='id')|join(' ') }}">
+  <input type="hidden" name="rb_sub_shown" value="{{ rb_items|selectattr('kind', 'equalto', 'sub')|map(attribute='id')|join(' ') }}">
+  <h2>Расы и подклассы</h2>
+  <p class="muted small tip-line">Из каких книг игроки берут расы и подклассы. <span class="help-wrap"><button type="button" class="help-q" aria-label="Подробнее" aria-expanded="false">?</button><span class="help-pop" role="note" hidden>Выключенного нет в конструкторе, при повышении уровня, у случайного героя и в записках нулевой сессии. Кто уже выбрал, ничего не теряет: проверка листа пометит выбор «не по правилам кампании», а решите вы. Герой из файла LSS загрузится как есть, с той же пометкой. В справочнике выключенное остаётся с отметкой. Ваши собственные расы к книгам не относятся: их можно выключить только в списке ниже.</span></span></p>
+  <h3 class="cs-sub">Книги правил</h3>
+  <div class="cs-books">{% for b in rb_books %}{{ rb_card(b) }}{% endfor %}</div>
+  {% if rb_fan %}
+  <div class="rb-head"><h3 class="cs-sub">Сторонние материалы</h3>
+    <button type="button" class="btn btn-small btn-ghost" id="rb-fan-all" aria-controls="rb-fan"></button></div>
+  <div class="cs-books" id="rb-fan">{% for b in rb_fan %}{{ rb_card(b) }}{% endfor %}</div>
+  {% endif %}
+  <p class="sb-warn small" id="rb-warn" role="status" hidden></p>
+  <h3 class="cs-sub">Отдельные расы и подклассы</h3>
+  <div class="rb-tools">
+    <label class="rb-q">Поиск <input type="search" id="rb-q" data-unsaved-skip placeholder="Раса, подкласс или класс" autocomplete="off"></label>
+    <label>Что показать <select id="rb-kind" data-unsaved-skip><option value="">Расы и подклассы</option><option value="race">Только расы</option><option value="sub">Только подклассы</option><option value="off">Только выключенные</option></select></label>
+    <button type="button" class="btn btn-ghost" data-rb-all="1">Включить показанные</button>
+    <button type="button" class="btn btn-ghost" data-rb-all="0">Выключить показанные</button>
+  </div>
+  <p class="cs-sum" id="rb-sum" role="status"></p>
+  <div class="sb-list" id="rb-list">
+    {% for it in rb_items %}
+    <label class="sb-row" data-kind="{{ it.kind }}" data-book="{{ it.book }}" data-cls="{{ it.cls_name }}" data-name="{{ (it.name ~ ' ' ~ it.en ~ ' ' ~ it.cls_name)|lower }}">
+      <input type="checkbox" name="{{ 'rb_race' if it.kind == 'race' else 'rb_sub' }}" value="{{ it.id }}" {{ 'checked' if it.id not in (rules.races_off if it.kind == 'race' else rules.subs_off) }}>
+      <span class="sb-main"><b>{{ it.name }}</b> <small class="muted">{{ 'раса' if it.kind == 'race' else it.cls_name|lower }}, {{ it.book_name }}</small>
+        <small class="sb-forced rb-by" hidden>выключено вместе с книгой</small></span>
+    </label>
+    {% endfor %}
+  </div>
+</section>
+<script>
+(function () {
+  var all = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); }, id = function (s) { return document.getElementById(s); };
+  var books = all('.rb-book input'), rows = all('#rb-list .sb-row'), q = id('rb-q'), kind = id('rb-kind'), fan = all('#rb-fan input'), fanBtn = id('rb-fan-all');
+  var word = function (n, a, b, c) { var d = n % 10, h = n % 100; return n + ' ' + (d === 1 && h !== 11 ? a : d > 1 && d < 5 && (h < 12 || h > 14) ? b : c); };
+  function draw() {
+    var closed = {}, n = {race: 0, sub: 0}, total = {race: 0, sub: 0}, shown = 0, left = {}, t = q.value.trim().toLowerCase(), k = kind.value;
+    books.forEach(function (b) { if (!b.checked) closed[b.value] = 1; });
+    rows.forEach(function (r) {
+      var by = !!closed[r.dataset.book], off = by || !r.querySelector('input').checked, d = r.dataset;
+      r.classList.toggle('is-off', off); r.classList.toggle('by-book', by); r.querySelector('.rb-by').hidden = !by;
+      total[d.kind]++; if (off) n[d.kind]++;
+      if (d.kind === 'sub') left[d.cls] = (left[d.cls] || 0) + (off ? 0 : 1);
+      r.hidden = !((!t || d.name.indexOf(t) >= 0) && (!k || (k === 'off' ? off : d.kind === k)));
+      if (!r.hidden) shown++;
+    });
+    id('rb-sum').textContent = (n.race || n.sub ? 'Выключено: ' + [n.race && word(n.race, 'раса', 'расы', 'рас'), n.sub && word(n.sub, 'подкласс', 'подкласса', 'подклассов')].filter(Boolean).join(', ') + '.'
+      : 'Разрешено всё: ' + word(total.race, 'раса', 'расы', 'рас') + ', ' + word(total.sub, 'подкласс', 'подкласса', 'подклассов') + '.') + ' Показано: ' + shown + '.';
+    var empty = Object.keys(left).filter(function (c) { return !left[c]; }), warn = [];
+    if (total.race && n.race === total.race) warn.push('Не осталось ни одной расы: новых героев игроки создать не смогут.');
+    if (empty.length) warn.push('Без единого подкласса: ' + empty.join(', ') + '. Такие герои получат уровень без подкласса, и решать будете вы.');
+    id('rb-warn').textContent = warn.join(' '); id('rb-warn').hidden = !warn.length;
+    if (fanBtn) fanBtn.textContent = fan.some(function (b) { return b.checked; }) ? 'Выключить все' : 'Включить все';
+  }
+  [q, kind].forEach(function (el) { el.addEventListener('input', draw); });
+  books.concat(rows.map(function (r) { return r.querySelector('input'); })).forEach(function (b) { b.addEventListener('change', draw); });
+  if (fanBtn) fanBtn.addEventListener('click', function () {
+    var on = !fan.some(function (b) { return b.checked; });
+    fan.forEach(function (b) { b.checked = on; }); fanBtn.dispatchEvent(new Event('change', {bubbles: true})); draw();
+  });
+  all('[data-rb-all]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      rows.forEach(function (r) { if (!r.hidden) r.querySelector('input').checked = btn.dataset.rbAll === '1'; });
+      btn.dispatchEvent(new Event('change', {bubbles: true})); draw();
+    });
+  });
+  q.addEventListener('keydown', function (e) { if (e.key === 'Enter') e.preventDefault(); });     // Enter в поиске не сохраняет настройки
+  draw();
+})();
+</script>

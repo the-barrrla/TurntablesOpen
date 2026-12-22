@@ -301,7 +301,8 @@ LABELS = {"race": "Раса", "subrace": "Разновидность расы", 
           "feats": "Черты", "expertise": "Компетентность", "infusions": "Инфузии", "spell_ids": "Заклинания",
           "prepared_ids": "Подготовленные", "abilities_base": "Характеристики", "abilities_extra": "Прибавки к характеристикам",
           "choices": "Выборы", "race_ability_choices": "Бонус расы", "hp_max": "Максимум хитов", "ac": "КД",
-          "subclass_swaps": "Замены заклинаний подкласса", "proficiency_choices": "Владения", "proficiency_ids": "Владения"}
+          "subclass_swaps": "Замены заклинаний подкласса", "proficiency_choices": "Владения", "proficiency_ids": "Владения сверх правил",
+          "proficiency_removed": "Убранные владения"}
 QUIET = {"backstory", "notes", "features", "appearance", "personality", "equipment", "age", "proficiency_version",
          "proficiency_skills_snapshot", "hp_rolls"}
 
@@ -314,6 +315,8 @@ def _name(key, x):
         return D.FEATS_BY_ID.get(x, {}).get("name", x)
     if key in ("skills", "expertise"):
         return D.SKILLS_BY_ID.get(x, {}).get("name") or (D.TOOL_EXPERTISE.get(x) or (None, x))[1]
+    if key in ("proficiency_ids", "proficiency_removed"):
+        return (_A.proficiencies.index().get(x) or {}).get("name", x)
     if key == "infusions":
         return (_A.classes_data.infusion_info(x) or {}).get("name", x)
     return str(x)

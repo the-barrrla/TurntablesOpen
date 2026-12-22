@@ -147,11 +147,35 @@ window.VTTTools = function (api) {
     if (e.type !== 'pointerup' || (!d.dx && !d.dy)) { d.group.forEach(function (g) { api.draw(g.id); }); return; }
     var to = {};
     d.group.forEach(function (g) { var t = S.tokens[g.id]; t.x = g.x + d.dx; t.y = g.y + d.dy; to[g.id] = [t.x, t.y]; api.draw(g.id); });
-    api.post(U.token, {action: 'move', ids: ids(Object.keys(to).map(Number)), to: JSON.stringify(to), free: d.free ? '1' : '0',
+    moveTokens({ids: ids(Object.keys(to).map(Number)), to: JSON.stringify(to), free: d.free ? '1' : '0',
       path: d.group.length === 1 ? JSON.stringify(d.pts.slice(1)) : null}).then(function (j) {
       if (j && j.ok) { moveNotes(j.move); return; }
       d.group.forEach(function (g) { var t = S.tokens[g.id]; if (t) { t.x = g.x; t.y = g.y; api.draw(g.id); } });      // сервер отказал — фишки возвращаются
       if (j && j.code === 'gone') api.poll('full');
+    });
+  }
+  // «Пометка» (turntables/marking.py): помеченный уходит — сервер сперва спрашивает, что это: ход под удар, «Отход» или ошибка
+  var markBar = null;
+  function moveTokens(fields) {
+    return api.post(U.token, Object.assign({action: 'move'}, fields), true).then(function (j) {
+      if (j && !j.ok && j.code === 'mark') return askMark(j.who || []).then(function (v) { return v ? moveTokens(Object.assign({}, fields, {mark: v})) : j; });
+      if (j && !j.ok && !j.offline) toast('error', j.error || 'Не получилось.');
+      return j;
+    });
+  }
+  function askMark(who) {
+    if (markBar) markBar.no();
+    return new Promise(function (done) {
+      var el = document.createElement('div'); el.className = 'vtt-ui vtt-rulerbar vtt-markbar'; el.setAttribute('role', 'alertdialog'); el.setAttribute('aria-label', 'Удар вслед');
+      el.innerHTML = '<p>' + ic('u-warning') + ' <span><b>' + esc(who.join(', ')) + (who.length > 1 ? '</b> ударят вслед: ' : '</b> ударит вслед: ') + '▲ преимущество, реакция не тратится</span></p>' +
+        '<div class="vmb-acts"><button type="button" class="btn btn-small" data-mb="go">Вести</button><button type="button" class="btn btn-small btn-ghost" data-mb="dis" data-tip="Действие «Отход»: удара вслед нет">Это Отход</button>' +
+        '<button type="button" class="btn btn-small btn-ghost" data-mb="">Вернуть</button></div>';
+      stage.appendChild(el);
+      var end = function (v) { if (!markBar) return; markBar = null; el.remove(); done(v); };
+      markBar = {no: function () { end(''); }};
+      el.addEventListener('click', function (e) { var b = e.target.closest('[data-mb]'); if (b) end(b.dataset.mb); });
+      el.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.stopPropagation(); end(''); } });
+      el.querySelector('button').focus();
     });
   }
   function moveNotes(mv) {            // что Мастеру стоит знать о ходе: сверх скорости, сквозь стену, лёд, обрыв
@@ -159,6 +183,7 @@ window.VTTTools = function (api) {
     if (mv.over) toast('info', 'Сверх скорости: +' + mv.over + ' фт. Фишка всё равно встала.');
     if (mv.wall) toast('info', 'Путь шёл сквозь ' + mv.wall + ', но фишка всё равно встала.');
     (mv.hints || []).forEach(function (h) { toast('info', 'На пути: ' + h + '.'); });
+    if (mv.behind) toast('info', 'Удар вслед: ' + mv.behind.join(', ') + '. Окно открыто.');
     if (mv.aoo && mv.aoo.length) toast('info', 'Атака по возможности при выходе из досягаемости: ' + mv.aoo.join(', ') + '.');
   }
   api.on('state', function (ch, j) { (j && j.alerts || []).forEach(function (a) { toast('info', a); }); });        // ходы игроков: лёд, обрыв, переход
@@ -244,7 +269,7 @@ window.VTTTools = function (api) {
     if (!path) { toast('info', 'Путь не нашёлся (стены или слишком далеко). Переставьте фишку вручную.'); return; }
     var pts = path.map(function (c) { return G.cellCenter(g, c); }), end = api.snap(pt.x, pt.y, t.size), to = {};
     to[t.id] = [end.x, end.y];
-    api.post(U.token, {action: 'move', ids: ids([t.id]), to: JSON.stringify(to), path: JSON.stringify(pts.slice(1, -1)), free: free ? '1' : '0'}).then(function (j) {
+    moveTokens({ids: ids([t.id]), to: JSON.stringify(to), path: JSON.stringify(pts.slice(1, -1)), free: free ? '1' : '0'}).then(function (j) {
       if (j && j.ok && j.move) { toast('info', t.name + ': ' + j.move.ft + ' фт.' + (j.move.over ? ' (сверх скорости +' + j.move.over + ')' : j.move.left != null ? ' (осталось ' + j.move.left + ')' : '')); (j.move.hints || []).forEach(function (h) { toast('info', 'На пути: ' + h + '.'); }); }
     });
   }
@@ -278,7 +303,7 @@ window.VTTTools = function (api) {
     } else if (k.indexOf('Arrow') === 0 && sel.length) {
       var g = api.grid(), n = e.shiftKey ? 5 : 1, dx = (k === 'ArrowLeft' ? -1 : k === 'ArrowRight' ? 1 : 0) * g.px * n, dy = (k === 'ArrowUp' ? -1 : k === 'ArrowDown' ? 1 : 0) * (g.py || g.px) * n, to = {};
       sel.forEach(function (i) { var t = S.tokens[i]; if (!t.locked) to[i] = [t.x + dx, t.y + dy]; });
-      if (Object.keys(to).length) api.post(U.token, {action: 'move', ids: ids(Object.keys(to).map(Number)), to: JSON.stringify(to)});
+      if (Object.keys(to).length) moveTokens({ids: ids(Object.keys(to).map(Number)), to: JSON.stringify(to)});
     } else return;
     e.preventDefault();
   });

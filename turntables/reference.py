@@ -27,8 +27,11 @@ from turntables import class_options as CO
 from turntables import classes_data as CD
 from turntables import combat_rules as CR
 from turntables import dnd_data as D
+from turntables import homebrew as HB
 from turntables import inventory
+from turntables import proficiencies as PROF
 from turntables import magic_prices as MP
+from turntables import ref_links
 from turntables import ref_marks
 from turntables import reference_texts
 from turntables import rules_screen as RS
@@ -63,6 +66,8 @@ SECTIONS = [
     {"id": "races", "title": "Расы", "icon": "u-users", "word": ("раса", "расы", "рас")},
     {"id": "feats", "title": "Черты", "icon": "u-crown", "word": ("черта", "черты", "черт")},
     {"id": "backgrounds", "title": "Предыстории", "icon": "u-scroll", "word": ("предыстория", "предыстории", "предысторий")},
+    {"id": "languages", "title": "Языки", "icon": "u-chat", "word": ("язык", "языка", "языков"),
+     "lead": "Языки мира: справочные и свои Мастера"},
     {"id": "options", "title": "Варианты умений", "icon": "u-feature", "word": ("вариант", "варианта", "вариантов"),
      "lead": "Приёмы, воззвания, метамагия, боевые стили…"},
     {"id": "weapons", "title": "Оружие", "icon": "u-combat", "word": ("оружие", "оружия", "оружия")},
@@ -198,9 +203,15 @@ def _short_val(v):
 # --------------------------------------------------------------------------------------------------------------
 # Сборка разделов: items(ctx) → записи списка, groups → группы фильтра, record(rid, ctx) → данные записи
 # --------------------------------------------------------------------------------------------------------------
-def _item(id_, name, f=(), en="", sub="", cols=(), grp="", off=False, aliases=()):
+def _item(id_, name, f=(), en="", sub="", cols=(), grp="", off=False, aliases=(), kind=None):
+    mark = HB.mark(kind, id_) if kind else ""      # своё Мастера, правка справочного, предложено игроком (turntables/homebrew.py)
+    if mark:
+        f = list(f) + ["hb:" + ("own" if mark in ("own", "offer") else mark)]
     return {"id": id_, "name": name, "en": en or "", "sub": sub, "cols": list(cols), "f": " ".join(f), "grp": grp,
-            "off": off, "n": " ".join([name, en or "", *aliases]).lower()}
+            "off": off, "n": " ".join([name, en or "", *aliases]).lower(), "mark": mark}
+
+
+HB_GROUP = {"key": "hb", "title": "Своё и правки", "opts": [("own", "Своё"), ("edit", "Изменено Мастером")]}
 
 
 def spells_items(ctx):
@@ -235,7 +246,8 @@ def races_items(ctx):
         size = "small" if r["size"].startswith("Маленьк") else "medium" if r["size"].startswith("Средн") else "other"
         f = ["size:" + size, "dv:" + ("yes" if r.get("darkvision") else "no"), "rar:" + (r.get("rarity") or "common")]
         sub = ", ".join(s["name"] for s in r.get("subraces") or []) or r["size"].split(" (")[0]
-        out.append(_item(r["id"], r["name"], f, r.get("en"), sub, [f"{r['speed']} фт."]))
+        out.append(_item(r["id"], r["name"], f, r.get("en"), sub, [f"{r['speed']} фт."], kind="race",
+                         off=r["id"] in ((ctx.get("rules") or {}).get("races_banned") or ())))
     return out
 
 
@@ -248,7 +260,7 @@ def feats_items(ctx):
     out = []
     for f in sorted(D.FEATS, key=lambda f: f["name"]):
         tags = ["pre:" + ("yes" if f.get("pre") else "no")] + ["asi:" + a for a in CO.FEAT_ASI.get(f["id"], [])]
-        out.append(_item(f["id"], f["name"], tags, "", f.get("pre") and "Требование: " + f["pre"] or ""))
+        out.append(_item(f["id"], f["name"], tags, "", f.get("pre") and "Требование: " + f["pre"] or "", kind="feat"))
     return out
 
 
@@ -258,7 +270,7 @@ FEAT_GROUPS = [{"key": "pre", "title": "Требование", "opts": [("no", "
 
 def backgrounds_items(ctx):
     return [_item(b["id"], b["name"], ["sk:" + s for s in b.get("skills") or []], "",
-                  ", ".join(SKILL.get(s, s) for s in b.get("skills") or []))
+                  ", ".join(SKILL.get(s, s) for s in b.get("skills") or []), kind="background")
             for b in sorted(D.BACKGROUNDS, key=lambda b: b["name"])]
 
 
@@ -298,7 +310,7 @@ def weapons_items(ctx):
         f = ["cat:" + cat, "dt:" + w["dtype"]] + ["prop:" + p for p in w.get("props") or []]
         dmg = f"{w['damage']} {DT_SHORT.get(w['dtype'], w['dtype'])}" if w.get("damage") else "—"
         out.append(_item(w["id"], w["name"], f, w.get("en"), ", ".join(inventory.PROP_NAMES.get(p, p) for p in w.get("props") or []),
-                         [dmg, w.get("cost") or "—"], WEAPON_CAT[(w["category"], bool(w["ranged"]))]))
+                         [dmg, w.get("cost") or "—"], WEAPON_CAT[(w["category"], bool(w["ranged"]))], kind="item"))
     return out
 
 
@@ -327,7 +339,7 @@ def armor_items(ctx):
         if a.get("str_min"):
             sub = (sub + ", " if sub else "") + f"Сила {a['str_min']}"
         out.append(_item(a["id"], a["name"], f, a.get("en"), sub, ["КД " + armor_ac(a), a.get("cost") or "—"],
-                         ARMOR_CAT.get(a["category"], "Другое")))
+                         ARMOR_CAT.get(a["category"], "Другое"), kind="item"))
     return out
 
 
@@ -346,12 +358,49 @@ def gear_items(ctx):
         w = g.get("weight")
         cost = (g.get("cost") or "—") if ctx.get("gm") or not MP.is_magic(g) else "—"   # цены магии — только Мастеру
         out.append(_item(g["id"], g["name"], f, g.get("en"), g.get("effect") or "",
-                         [cost, f"{w:g} фнт." if w else "—"], GEAR_KIND.get(g["kind"], "Другое")))
+                         [cost, f"{w:g} фнт." if w else "—"], GEAR_KIND.get(g["kind"], "Другое"), kind="item"))
     return out
 
 
 GEAR_GROUPS = [{"key": "kind", "title": "Вид", "opts": list(GEAR_KIND.items())},
                {"key": "magic", "title": "Магия", "opts": [("yes", "Магические")]}]
+
+
+LANG_GROUP_TITLE = {"обычный": "Обычные", "экзотический": "Экзотические", "диалект первичного": "Диалекты первичного",
+                    "тайный": "Тайные", "расовый": "Языки народов", "авторский": "Авторские"}
+
+
+def languages_items(ctx):
+    order = list(LANG_GROUP_TITLE)
+    out = []
+    langs = [l for l in HB.languages() if ctx.get("gm") or not l.get("hidden")]
+    for l in sorted(langs, key=lambda l: (order.index(l["group"]) if l["group"] in order else 9, l["name"])):
+        speakers = language_speakers(l["id"])
+        sub = "нет в мире" if l.get("hidden") else ", ".join(speakers["fixed"][:4]) + ("…" if len(speakers["fixed"]) > 4 else "")
+        out.append(_item(l["id"], l["name"], ["grp:" + l["group"]], "", sub, [], LANG_GROUP_TITLE.get(l["group"], "Другие"),
+                         kind="language"))
+    return out
+
+
+def language_speakers(lid):
+    """Кто знает язык по правилам сайта: {fixed: [раса или предыстория], choice: […]} — из выдач владений."""
+    ident = "language:" + lid
+    fixed, choice = [], []
+    for key, src in PROF.rules().items():
+        if not key.startswith(("race:", "sub:")):
+            continue
+        name = src["name"]
+        if key.startswith("sub:"):
+            race = D.RACES_BY_ID.get(key.split(":")[1])
+            name = f"{race['name']}: {name}" if race else name
+        if ident in src["fixed"]:
+            fixed.append(name)
+        elif any(ident in c["pool"] and len(c["pool"]) < 6 for c in src["choices"]):
+            choice.append(name)
+    return {"fixed": fixed, "choice": choice}
+
+
+LANG_GROUPS_FILTER = [{"key": "grp", "title": "Вид", "opts": list(LANG_GROUP_TITLE.items())}]
 
 
 def conditions_items(ctx):
@@ -379,6 +428,7 @@ BUILDERS = {
     "spells": (spells_items, lambda: SPELL_GROUPS), "classes": (classes_items, lambda: CLASS_GROUPS),
     "races": (races_items, lambda: RACE_GROUPS), "feats": (feats_items, lambda: FEAT_GROUPS),
     "backgrounds": (backgrounds_items, lambda: BG_GROUPS), "options": (options_items, options_groups),
+    "languages": (languages_items, lambda: LANG_GROUPS_FILTER),
     "weapons": (weapons_items, lambda: WEAPON_GROUPS), "armor": (armor_items, lambda: ARMOR_GROUPS),
     "gear": (gear_items, lambda: GEAR_GROUPS), "conditions": (conditions_items, lambda: []),
     "rules": (rules_items, lambda: RULES_GROUPS), "glossary": (glossary_items, lambda: GLOSS_GROUP_FILTER),
@@ -415,9 +465,10 @@ def class_table(cid):
     return {"cols": cols, "rows": rows, "max_slot": max_slot, "pact": has_pact}
 
 
-def _features(domain, prefix, features, cid=None):
+def _features(domain, prefix, features, cid=None, here=(), links=True):
     """Умения с полным текстом из статей (если сверка не сошлась — с тем, что есть) и краткой строкой для заголовка:
-    у классов — пересказ из classes_data.BRIEF, у подклассов — описание, если оно короткое."""
+    у классов — пересказ из classes_data.BRIEF, у подклассов — описание, если оно короткое. В тексте — ссылки на
+    справочник (turntables/ref_links.py); here — эта страница (класс, подкласс): на неё ссылок нет."""
     try:
         full = reference_texts.feature_texts(domain, prefix, features)
     except (ValueError, KeyError):
@@ -428,27 +479,62 @@ def _features(domain, prefix, features, cid=None):
         if not brief and len(f[2]) <= 160:
             brief = f[2]
         out.append({"lvl": f[0], "name": f[1], "brief": brief if brief != f[2] or len(f[2]) <= 160 else "",
-                    "html": rules_text.render(f[2])})
+                    "html": rules_text.render(f[2], ref_links.linker(here, on=links))})
     return out
 
 
-def class_record(cid):
+def class_record(cid, ctx=None):
     c = D.CLASSES_BY_ID.get(cid)
     if not c:
         return None
-    subs = []
+    on = not (ctx or {}).get("tv")              # на телевизоре и при печати — без ссылок
+    subs, closed = [], ((ctx or {}).get("rules") or {}).get("subs_banned") or ()
     for s in SD.SUBCLASSES.get(cid, []):
         meta = next((x for x in c.get("subclasses") or [] if x["id"] == s["id"]), {})
-        subs.append({"id": s["id"], "name": s["name"], "src": CO.SOURCES.get(s.get("src") or "PHB", s.get("src") or "PHB"),
+        subs.append({"id": s["id"], "name": s["name"], "off": f"{cid}/{s['id']}" in closed, "src": CO.SOURCES.get(s.get("src") or "PHB", s.get("src") or "PHB"),
                      "desc": meta.get("desc") or s.get("desc", ""),
-                     "features": _features("subclasses", f"{cid}/{s['id']}", s.get("features") or [])})
+                     "features": _features("subclasses", f"{cid}/{s['id']}", s.get("features") or [],
+                                           here={("class", cid), ("sub", f"{cid}/{s['id']}")}, links=on)})
     return {"c": c, "saves": [ABIL[a] for a in c.get("saves") or []], "skills": [SKILL.get(s, s) for s in c.get("skill_list") or []],
-            "table": class_table(cid), "features": _features("classes", cid, CD.FEATURES.get(cid, []), cid), "subs": subs,
+            "table": class_table(cid), "subs": subs,
+            "features": _features("classes", cid, CD.FEATURES.get(cid, []), cid, here={("class", cid)}, links=on),
             "spells_n": sum(1 for sp in D.SPELLS if cid in (sp.get("classes") or []))}
 
 
+def feat_nums_line(f):
+    """Прибавки черты, которые лист считает сам: «+10 фт. к скорости, +5 к инициативе»; "" — нет."""
+    sg = lambda n: ("+" if n > 0 else "−") + str(abs(n))
+    out = []
+    for key, tail in (("speed_add", " фт. к скорости"), ("init_add", " к инициативе"), ("passive_add", " к пассивному Восприятию")):
+        n = D.feat_num([f], key)
+        if n:
+            out.append(sg(n) + tail)
+    if f.get("hp_per_level"):
+        out.append(sg(int(f["hp_per_level"])) + " к максимуму хитов за каждый уровень")
+    return ", ".join(out)
+
+
+def grants_lines(kind, rec, race=None):
+    """Что запись выдаёт по правилам сайта: [(подпись, текст)] — постоянное и на выбор."""
+    g = PROF.grants_of(kind, rec, race)
+    known = PROF.index()
+    groups = {"language": "Языки", "skill": "Навыки", "tool": "Инструменты", "weapon": "Оружие", "armor": "Доспехи"}
+    out = []
+    for k, title in groups.items():
+        names = [known[x]["name"] for x in g.get("fixed") or [] if x in known and known[x]["kind"] == k]
+        if names:
+            out.append((title, ", ".join(names)))
+    for c in g.get("choices") or []:
+        pool = c["pool"] if isinstance(c["pool"], list) else [c["pool"]]
+        what = ", ".join(PROF.POOL_NAMES.get(x) or (known[x]["name"] if x in known else x) for x in pool[:6]) + ("…" if len(pool) > 6 else "")
+        out.append(("На выбор" + (", можно не брать" if c.get("optional") else ""), f"{c['n']} — {what}"))
+    return out
+
+
 def record(sec, rid, ctx):
-    """Данные записи для templates/_ref_record.html; None — нет такой записи."""
+    """Данные записи для templates/_ref_record.html; None — нет такой записи. ctx["tv"] — для телевизора и печати:
+    тексты без ссылок на справочник."""
+    links = ref_links.linker((), on=not ctx.get("tv"))
     if sec == "spells":
         sp = D.SPELLS_BY_ID.get(rid)
         if not sp:
@@ -457,18 +543,21 @@ def record(sec, rid, ctx):
                 "optional": [CLASS[c] for c in sp.get("optional_classes") or [] if c in CLASS],
                 "nums": ctx["spell_nums"].get(rid) or {}, "checked": rid in ctx["spell_checked"], "banned": rid in ctx["banned"]}
     if sec == "classes":
-        return class_record(rid)
+        return class_record(rid, ctx)
     if sec == "races":
         r = D.RACES_BY_ID.get(rid)
-        return r and {"r": r, "asi": _asi_text(r.get("asi")),
-                      "subs": [dict(s, asi_text=_asi_text(s.get("asi"))) for s in r.get("subraces") or []],
+        return r and {"r": r, "off": rid in ((ctx.get("rules") or {}).get("races_banned") or ()), "asi": _asi_text(r.get("asi")), "grants": grants_lines("race", r),
+                      "subs": [dict(s, asi_text=_asi_text(s.get("asi")), grants=grants_lines("sub", s, r))
+                               for s in r.get("subraces") or []],
                       "locked": r.get("locked_subraces") or []}
     if sec == "feats":
         f = D.FEATS_BY_ID.get(rid)
-        return f and {"f": f, "asi": [ABIL[a] for a in CO.FEAT_ASI.get(rid, [])], "html": rules_text.render(f["desc"])}
+        return f and {"f": f, "asi": [ABIL[a] for a in CO.FEAT_ASI.get(rid, [])], "html": rules_text.render(f["desc"], links),
+                      "grants": grants_lines("feat", f), "nums": feat_nums_line(f)}
     if sec == "backgrounds":
         b = D.BACKGROUNDS_BY_ID.get(rid)
-        return b and {"b": b, "skills": [SKILL.get(s, s) for s in b.get("skills") or []], "html": rules_text.render(b.get("desc"))}
+        return b and {"b": b, "skills": [SKILL.get(s, s) for s in b.get("skills") or []], "html": rules_text.render(b.get("desc"), links),
+                      "grants": grants_lines("bg", b)}
     if sec == "options":
         set_id, _, oid = rid.partition("/")
         spec = CO.OPTIONS.get(set_id) or {}
@@ -478,7 +567,7 @@ def record(sec, rid, ctx):
         full = (OPTION_TEXT.get(rid) or {}).get("text") or ""
         return {"it": it, "set": spec["name"], "src": CO.SOURCES.get(it.get("src") or "PHB", it.get("src")),
                 "classes": [CLASS[c] for c in SET_CLASS.get(set_id, ()) if c in CLASS],
-                "html": rules_text.render(full or it.get("desc", "")), "brief": it.get("desc", "") if full else ""}
+                "html": rules_text.render(full or it.get("desc", ""), links), "brief": it.get("desc", "") if full else ""}
     if sec in ("weapons", "armor", "gear"):
         key = {"weapons": "weapons", "armor": "armor", "gear": "gear"}[sec]
         e = next((x for x in EQUIP[key] if x["id"] == rid), None)
@@ -496,6 +585,14 @@ def record(sec, rid, ctx):
             out["magic"] = MP.is_magic(e)
             out["price"] = MP.for_entry(e)          # шаблон показывает только Мастеру
         return out
+    if sec == "languages":
+        lang = HB.record("language", rid)
+        if not lang or (lang.get("hidden") and not ctx.get("gm")):
+            return None
+        row = PROF.index().get("language:" + rid) or {}
+        return {"l": lang, "group": LANG_GROUP_TITLE.get(lang["group"], lang["group"]),
+                "desc": lang.get("desc") or row.get("description") or "", "speakers": language_speakers(rid),
+                "wiki": "" if lang.get("own") else HB.BASE["language"].get(rid, {}).get("name", "")}
     if sec == "conditions":
         if rid == "exhaustion":
             return {"cond": {"id": "exhaustion", "name": "Истощение", "desc": "Шесть уровней, эффекты накапливаются."},
@@ -506,7 +603,8 @@ def record(sec, rid, ctx):
         s = RS.SECTIONS_BY_ID.get(rid)
         if not s:
             return None
-        return {"s": s, "group": RS.GROUPS[s["group"]], "html": rules_text.render(s["body"]), "notes": RS.campaign_notes(ctx["rules"], rid),
+        return {"s": s, "group": RS.GROUPS[s["group"]], "html": rules_text.render(s["body"], links),
+                "notes": RS.campaign_notes(ctx["rules"], rid),
                 "camp": ctx["camp"], "traps": RS.TRAPS if rid == "traps" else [], "hazards": RS.HAZARDS if rid == "traps" else []}
     if sec == "glossary":
         t = RS.GLOSSARY_BY_ID.get(rid)
@@ -520,7 +618,8 @@ def record_title(sec, rid, rec):
     return {"spells": lambda: rec["sp"]["name"], "classes": lambda: rec["c"]["name"], "races": lambda: rec["r"]["name"],
             "feats": lambda: rec["f"]["name"], "backgrounds": lambda: rec["b"]["name"], "options": lambda: rec["it"]["name"],
             "weapons": lambda: rec["e"]["name"], "armor": lambda: rec["e"]["name"], "gear": lambda: rec["e"]["name"],
-            "conditions": lambda: rec["cond"]["name"], "rules": lambda: rec["s"]["title"], "glossary": lambda: rec["t"]["term"]}[sec]()
+            "conditions": lambda: rec["cond"]["name"], "rules": lambda: rec["s"]["title"], "glossary": lambda: rec["t"]["term"],
+            "languages": lambda: rec["l"]["name"]}[sec]()
 
 
 # --------------------------------------------------------------------------------------------------------------
@@ -557,8 +656,10 @@ def install(a):
     @app.route("/ref")
     @a.login_required
     def ref_home():
-        counts = {s["id"]: len(BUILDERS[s["id"]][0]({"spell_nums": {}, "spell_checked": set(), "banned": set(), "rules": None,
-                                                     "camp": None}))
+        hide = HB.unseen()          # предложения игроков «ждёт Мастера» — не в общем справочнике
+        counts = {s["id"]: sum(1 for i in BUILDERS[s["id"]][0]({"spell_nums": {}, "spell_checked": set(), "banned": set(),
+                                                                "rules": None, "camp": None})
+                               if (HB.SECTION_KIND.get(s["id"]), i["id"]) not in hide)
                   for s in SECTIONS}
         return render_template("ref_home.html", sections=visible_sections(), counts=counts, word=_word)
 
@@ -575,14 +676,19 @@ def install(a):
         if not meta:
             abort(404)
         ctx = context(sec)
-        rec = record(sec, rid, ctx) if rid else None
+        hide = HB.unseen()          # предложения игроков «ждёт Мастера»: видят Мастер и тот, кто загрузил
+        kind = HB.SECTION_KIND.get(sec)
+        rec = record(sec, rid, ctx) if rid and (kind, rid) not in hide else None
         if rid and rec is None:
             abort(404)
         if request.args.get("frag"):
             return render_template("_ref_record.html", sec=sec, rid=rid, rec=rec, meta=meta, frag=True)
         items_fn, groups_fn = BUILDERS[sec]
-        items = items_fn(ctx)
-        return render_template("ref.html", sec=sec, meta=meta, sections=visible_sections(), items=items, groups=groups_fn(),
+        items = [i for i in items_fn(ctx) if (kind, i["id"]) not in hide]
+        groups = groups_fn()
+        if any(i.get("mark") for i in items):
+            groups = groups + [HB_GROUP]
+        return render_template("ref.html", sec=sec, meta=meta, sections=visible_sections(), items=items, groups=groups,
                                rid=rid, rec=rec, rec_title=record_title(sec, rid, rec) if rec else "",
                                n_off=sum(1 for i in items if i["off"]), camp=ctx["camp"], word=_word)
 
@@ -600,13 +706,14 @@ def install(a):
     a.ref_record = record
     a.ref_record_title = record_title
     ref_marks.install(a, SECTIONS_BY_ID, record, record_title)   # закладки, заметки и «Сообщить Мастеру об ошибке»
+    ref_links.install(a)        # ссылки в текстах на справочник: заклинания, классы, подклассы, расы, существа (Мастеру)
 
     def tv_card(arg):
         """Запись справочника для телевизора: {title, kicker, html} или None. arg — «раздел/id»."""
         sec, _, rid = (arg or "").partition("/")
         if sec not in SECTIONS_BY_ID or not rid:
             return None
-        ctx = context(sec)
+        ctx = dict(context(sec), tv=True)
         rec = record(sec, rid, ctx)
         if rec is None:
             return None

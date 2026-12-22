@@ -600,6 +600,7 @@ def install(a):
                 snap = a.Snapshot().char(ch["id"])
                 st, notes = a.load_char_state(ch["id"]), []
                 a.tracker.heal(st, a.char_ctx(ch), v, notes)
+                a.injury_magic(cid, st, a.char_ctx(ch), 0, "", notes)         # магическое лечение снимает излечимые травмы
                 a.save_char_state(ch["id"], st)
                 d.update(rolled=v, applied=f"восстановлено {v} хитов (2к10)")
                 stage = "shown"
@@ -660,6 +661,9 @@ def install(a):
         econ = json.loads(row["econ"] or "{}") if row else {}
         if econ.get("reaction"):
             return fail("Реакция в этом раунде уже потрачена.")
+        ban = a.reaction_ban(f"pc:{chid}")
+        if ban:
+            return fail(f"Реакций сейчас нет: {ban}.")
         snap = a.Snapshot().char(chid)
         st = a.load_char_state(chid)
         spent, err = a.spend_resource(st, a.char_ctx(ch), "sorcery", 2)

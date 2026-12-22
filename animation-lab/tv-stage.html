@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ru" class="tv-html" data-style="sukno" data-theme="tavern">
+<head>
+<meta charset="utf-8"><title>Экран телевизора для лаборатории</title>
+<!-- Бой на телевизоре: разметка как в templates/_tv_body.html, стили — самого телевизора. Открывается только внутри лаборатории,
+     в рамке 1920×1080 (lab.js, вид «Телевизор» у финалов добивания): настройки, тему и звук передаёт она -->
+<script>
+(function () {
+  var v = '?v=' + Date.now();
+  ['tokens', 'base', 'components', 'screens', 'fx', 'fx-final', 'combat-plus', 'tv', 'motion'].forEach(function (n) { document.write('<link rel="stylesheet" href="../static/' + n + '.css' + v + '">'); });
+  ['fx', 'fx-finish', 'fx-finales', 'fx-finales-2', 'fx-finales-3', 'fx-final'].forEach(function (n) { document.write('<script defer src="../static/' + n + '.js' + v + '"><\/script>'); });
+})();
+</script>
+</head>
+<body class="tv-body page-party">
+<main class="tv-main" id="tv-main"><div id="tv-root">
+  <header class="tv-top"><span class="tv-where">Пепел короны <span class="tv-where-icon"><svg class="ic"><use href="../static/icons.svg#u-combat"></use></svg></span> Сессия 7</span><time class="tv-clock">21:40</time></header>
+  <div class="tv-grid tv-view-combat has-combat">
+    <section class="tv-col tv-heroes"></section>
+    <section class="tv-col tv-center"><div class="tv-combat">
+      <header class="tv-combat-head"><h2><svg class="ic"><use href="../static/icons.svg#u-combat"></use></svg> Бой</h2><span class="tv-pill">Раунд <b>3</b></span><span class="tv-pill">в игре <b>0:12</b></span></header>
+      <ol class="tv-order flow" style="--cb-zoom: 1.5; --order-cols: 1; --order-rows: 5;">
+        <li class="tv-cb-row kind-pc current"><span class="tv-ini">20</span><span class="tv-mini-wrap"><span class="tv-mini letter">Э</span></span><div class="tv-cb-main"><div class="tv-cb-name">Эйр</div></div><div class="tv-cb-hp"><span class="hpbar"><span style="width: 78%"></span></span><b>28</b><span class="muted">/ 36</span></div></li>
+        <li class="tv-cb-row kind-enemy"><span class="tv-ini">15</span><span class="tv-mini-wrap"><span class="tv-mini letter">Г</span></span><div class="tv-cb-main"><div class="tv-cb-name">Гоблин 1 <span class="kind-tag">враг</span></div></div><div class="tv-cb-hp"><span class="unknown"><svg class="ic"><use href="../static/icons.svg#u-lock"></use></svg></span></div></li>
+        <li class="tv-cb-row kind-enemy" id="fin-row"><span class="tv-ini">12</span><span class="tv-mini-wrap"><span class="tv-mini letter">Г</span></span><div class="tv-cb-main"><div class="tv-cb-name">Гоблин 2 <span class="kind-tag">враг</span></div></div><div class="tv-cb-hp"><span class="unknown"><svg class="ic"><use href="../static/icons.svg#u-lock"></use></svg></span></div></li>
+        <li class="tv-cb-row kind-pc"><span class="tv-ini">10</span><span class="tv-mini-wrap"><span class="tv-mini letter">Б</span></span><div class="tv-cb-main"><div class="tv-cb-name">Борин</div></div><div class="tv-cb-hp"><span class="hpbar"><span class="mid" style="width: 52%"></span></span><b>23</b><span class="muted">/ 44</span></div></li>
+        <li class="tv-cb-row kind-enemy"><span class="tv-ini">5</span><span class="tv-mini-wrap"><span class="tv-mini letter">В</span></span><div class="tv-cb-main"><div class="tv-cb-name">Волк <span class="kind-tag">враг</span></div></div><div class="tv-cb-hp"><span class="unknown"><svg class="ic"><use href="../static/icons.svg#u-lock"></use></svg></span></div></li>
+      </ol>
+    </div></section>
+    <section class="tv-col tv-feed"><h2><svg class="ic"><use href="../static/icons.svg#u-scroll"></use></svg> События</h2><div class="tv-log-wrap"><ul class="tv-log">
+      <li class="log-combat"><time>21:40</time> Эйр: Удар → Гоблин 2</li>
+      <li class="log-combat"><time>21:38</time> Борин получает 6 урона → хиты 23/44</li>
+      <li class="log-combat"><time>21:31</time> Бой начат: Эйр, Борин</li>
+    </ul></div></section>
+  </div>
+  <div class="tv-turn"><svg class="ic"><use href="../static/icons.svg#u-combat"></use></svg> Ход: <b>Эйр</b></div>
+</div></main>
+</body></html>

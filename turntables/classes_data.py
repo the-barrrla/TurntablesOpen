@@ -488,6 +488,13 @@ def activation(name, text, meta=None):
         return ACT_OVERRIDES[name]
     if name.startswith(_PASSIVE_PREFIX):
         return "passive"
+    fx = (meta or {}).get("fx")
+    for one in (fx if isinstance(fx, list) else [fx] if isinstance(fx, dict) else []):
+        for spec in (one.get("stance") or []) + (one.get("act") or []):      # облик или заготовка: как применяется — в данных
+            if spec.get("econ") in ("action", "bonus", "reaction"):
+                return spec["econ"]
+            if spec.get("econ"):
+                return "special"
     text = text or ""
     found = [(m.start(), k) for k, rx in (("bonus", _BONUS), ("reaction", _REACT), ("action", _ACTION))
              for m in [rx.search(text)] if m]

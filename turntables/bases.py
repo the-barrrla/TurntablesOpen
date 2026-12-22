@@ -1335,7 +1335,7 @@ def import_bases(files, report, overwrite):
         if len(content) > MAX_FILE:
             report["errors"].append(f"{p}: база больше {MAX_FILE // 1024} КБ")
             continue
-        row = db.execute("SELECT * FROM articles WHERE title_key = ?", (A.key_of(title),)).fetchone()
+        row = A.vault_article(db, p, title)
         if row is not None and row["kind"] != KIND:           # «Книги.md» и «Книги.base»
             title = title[:120 - len(SUFFIX)] + SUFFIX
             row = db.execute("SELECT * FROM articles WHERE title_key = ?", (A.key_of(title),)).fetchone()

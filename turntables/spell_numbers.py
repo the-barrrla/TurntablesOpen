@@ -181,6 +181,16 @@ def line(n, spell_level=0, dc=None, attack=None, slot=None, char_level=1):
 
 
 AUTO = {sp["id"]: parse(sp) for sp in D.SPELLS}
+# урон наносит удар оружием («кары», «Громовой клинок», «Молниевая стрела»): крит удваивает и его. «Град шипов» — от спасброска
+HIT_RX = re.compile(r"\bвы[^.]{0,50}попад[аеё]\w*[^.]{0,60}атак|совершаете им рукопашную атаку|[Сс]овершите бросок атаки|"
+                    r"следующей рукопашной атаки|совершаете бросок атаки")
+BY_HIT = {sp["id"] for sp in D.SPELLS if HIT_RX.search(sp.get("desc") or "")} - {"hail-of-thorns"}
+
+
+def can_crit(sid, nums=None):
+    """Бывает ли у заклинания критический удар: есть бросок атаки. nums — числа, проверенные Мастером; незнакомому — да."""
+    n = nums or AUTO.get(sid)
+    return n is None or bool(n.get("atk")) or sid in BY_HIT
 
 
 def install(a):
@@ -202,6 +212,7 @@ def install(a):
 
     a.spell_numbers = numbers
     a.spell_numbers_checked = checked_numbers
+    a.spell_can_crit = can_crit
     app.jinja_env.globals["spell_nums"] = numbers
     app.jinja_env.globals["spell_nums_line"] = line
     app.jinja_env.globals["spell_shapes"] = SHAPES

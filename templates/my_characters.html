@@ -26,6 +26,11 @@
 {% if not is_admin %}
 {% if can_create %}
 <h2 class="group-title">Новый персонаж</h2>
+{# предел героев на игрока (turntables/hero_limit.py): почему нельзя — до начала создания #}
+{% for title, why in hero_full or [] %}<div class="draft-card hero-full">
+  <span class="dc-ic" aria-hidden="true">{{ icon('u-lock') }}</span>
+  <div class="dc-body"><b>{{ title }}: мест нет</b><small class="muted">{{ why }}</small></div>
+</div>{% endfor %}
 {% if draft %}
 <div class="draft-card">
   <span class="dc-ic" aria-hidden="true">{{ icon('u-edit') }}</span>
@@ -33,7 +38,7 @@
     <b>Черновик: {{ draft.name or 'герой без имени' }}</b>
     <small class="muted">Создание не закончено, сохранено {{ when(draft.updated_at) }}. Герой появится в списке, когда вы нажмёте «Сохранить персонажа».</small>
   </div>
-  <a class="btn" href="{{ url_for('character_edit') }}">Продолжить</a>
+  {% if can_start is not defined or can_start %}<a class="btn" href="{{ url_for('character_edit') }}">Продолжить</a>{% endif %}
   <form method="post" action="{{ url_for('character_draft_delete') }}" data-sure="Удалить черновик «{{ draft.name or 'герой без имени' }}»? Всё введённое пропадёт." data-sure-yes="Да, удалить"
         onsubmit="try{localStorage.removeItem('cw-draft-{{ current_user.id }}')}catch(e){}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -41,7 +46,7 @@
   </form>
 </div>
 {% endif %}
-<div class="cards character-list">{{ add_card(None) }}{{ lss_card(None) }}</div>
+{% if can_start is not defined or can_start %}<div class="cards character-list">{{ add_card(None) }}{{ lss_card(None) }}</div>{% endif %}
 {% else %}
 <p class="muted">Мастер ещё не добавил вас ни в одну кампанию. Когда добавит, здесь можно будет создать персонажа.</p>
 {% endif %}

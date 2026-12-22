@@ -1,0 +1,43 @@
+{# Окно «Чем заняться» (turntables/downtime.py: downtime_form): список занятий или поля одного. Правила и цены — на сервере #}
+{% import "_downtime.html" as dt with context %}
+<header class="dt-sheet-h">
+  {% if x or error %}<button type="button" class="icon-btn" data-dt-list aria-label="К списку занятий">{{ icon('u-chev-l') }}</button>{% endif %}
+  <div><h2 id="dt-form-t">{% if x %}{{ title }}{% else %}Чем заняться{% endif %}</h2><span class="muted small">Свободно: {{ free|dt_days }}</span></div>
+  <button type="button" class="icon-btn" data-close-dialog aria-label="Закрыть">{{ icon('u-close') }}</button>
+</header>
+{% if error %}<p class="dt-callout">{{ error }}</p>{% endif %}
+{% if not x %}
+  {% for t_, acts in groups %}<h3>{{ t_ }}</h3>
+  <div class="dt-picks">{% for d in acts %}
+    <button type="button" class="dt-pick" data-dt-act="{{ d.id }}"{{ ' disabled' if d.why }}>{{ icon(d.ic) }}<span><b>{{ d.n }}</b><small>{{ d.why or d.gain }}</small></span><em>{{ d.short }}</em></button>
+  {% endfor %}</div>{% endfor %}
+{% else %}
+<form id="dt-act" autocomplete="off">
+  <input type="hidden" name="sent" value="1">
+  {% if x.work %}<input type="hidden" name="work" value="{{ x.work }}">{% else %}<input type="hidden" name="act" value="{{ x.id }}">{% endif %}
+  {% if d.modes and not x.work %}
+  <div class="seg radio-seg">{% for k, t_ in d.modes %}<label><input type="radio" name="mode" value="{{ k }}"{{ ' checked' if k == x.mode }}><span>{{ t_ }}</span></label>{% endfor %}</div>
+  {% endif %}
+  <div class="dt-fields">
+  {% for f in fields %}{% set id = 'dtp-' ~ f.k %}
+    {% if f.check %}<label class="check dt-wide"><input type="checkbox" name="p_{{ f.k }}" value="1"{{ ' checked' if x.p[f.k] }}> <span>{{ f.t }}</span></label>
+    {% else %}<div class="dt-f{{ ' dt-wide' if not f.num }}"><label for="{{ id }}">{{ f.t }}</label>
+      {% if f.num %}{{ dt.stepper('p_' ~ f.k, x.p[f.k], f.num[0], f.num[1], f.num[2], id) }}
+      {% elif f.text %}<input id="{{ id }}" name="p_{{ f.k }}" maxlength="{{ f.text }}" value="{{ x.p[f.k] }}" placeholder="{{ f.ph }}">
+      {% elif f.groups is defined %}<select id="{{ id }}" name="p_{{ f.k }}">{% for t_, opts in f.groups if opts %}<optgroup label="{{ t_ }}">{% for k, n in opts %}<option value="{{ k }}"{{ ' selected' if k == x.p[f.k] }}>{{ n }}</option>{% endfor %}</optgroup>{% endfor %}</select>
+      {% else %}<select id="{{ id }}" name="p_{{ f.k }}">{% for k, n in f.opts %}<option value="{{ k }}"{{ ' selected' if k == x.p[f.k] }}>{{ n }}</option>{% endfor %}</select>{% endif %}
+    </div>{% endif %}
+  {% endfor %}
+  {% if flex %}<div class="dt-f"><label for="dtp-days">Сколько дней</label>{{ dt.stepper('days', x.days, 1, most, id='dtp-days') }}</div>{% endif %}
+  </div>
+  {% if all and (flex or x.done) %}{% set got = x.done + x.days %}
+  <p class="dt-prog"><span style="--p: {{ (100 * got / all)|round|int }}%"></span><small>{% if got >= all %}Закончит за этот простой{% else %}{{ got }} из {{ all|dt_days }}, продолжит в следующий раз{% endif %}</small></p>{% endif %}
+  <dl class="dt-facts"><div><dt>Срок</dt><dd>{{ x.days|dt_days }}</dd></div><div><dt>Цена</dt><dd>{{ cost|dt_money if cost else 'бесплатно' }}</dd></div>{% if need %}<div><dt>Нужно</dt><dd>{{ need }}</dd></div>{% endif %}</dl>
+  {% if lacks %}<p class="dt-warn">{{ icon('u-warning') }} {{ lacks }}. Можно ли без него, решает Мастер.</p>{% endif %}
+  {% if rolls %}<h3>Броски</h3><ul class="dt-rollnames">{% for r in rolls %}<li>{{ r.t }} <b>{{ R.sign(r.b) }}</b>{% if r.die %} и к{{ r.die }}{% endif %}</li>{% endfor %}</ul>{% endif %}
+  {% if x.mode != 'days' %}<h3>Чем кончится</h3><ul class="dt-outs">{% for k, t_ in d.out %}<li><b>{{ k }}</b><span>{{ t_ }}</span></li>{% endfor %}</ul>
+  {% if d.note %}<p class="muted small">{{ d.note }}</p>{% endif %}{% endif %}
+  <div class="dt-secret"><label class="check"><input type="checkbox" name="secret" value="1"{{ ' checked' if x.secret }}> <span>Не показывать отряду</span></label>{{ help_q('downtime_secret') }}</div>
+  <div class="dt-sheet-f"><p class="dt-err" role="alert"></p><button class="btn"{{ ' disabled' if x.days > free }}>Добавить</button></div>
+</form>
+{% endif %}

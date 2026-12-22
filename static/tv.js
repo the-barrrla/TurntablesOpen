@@ -28,7 +28,7 @@
   };
   function sound(kind, tier) {
     var a = actx, fn = (window.FX && FX.TUNES && FX.TUNES[kind]) || MY[kind];
-    if (!a || a.state !== 'running' || !fn) return;
+    if (!a || a.state !== 'running' || !fn || (window.Calm && Calm.on()) || (window.DowntimeTV && DowntimeTV.mutes(kind))) return;
     try { fn(a, tier); } catch (e) { /* без звука */ }
   }
   if (window.FX) { FX.onSound = sound; FX.bigScreen = true; }   // гибель и воскрешение — сценой, даже если плитки героя не видно
@@ -132,31 +132,297 @@
     else if (e.key === 'Enter' && selected && doc.activeElement === doc.body) { e.preventDefault(); navigate('press'); }
   });
 
-  function fitHeroes() {
-    var box = root.querySelector('.tv-heroes'); if (!box) return;
-    var cards = box.querySelectorAll('.tv-hero'), n = cards.length; if (!n) return;
-    var calm = !!box.closest('.tv-grid:not(.has-combat):not(.has-scene)');
-    var w = box.clientWidth, h = box.clientHeight;
-    if (!w || !h) return;
-    var best = {cols: 1, factor: .5, score: -1};
-    for (var cols = 1; cols <= Math.min(n, calm ? 8 : 4); cols++) {
-      var rows = Math.ceil(n / cols), cellW = (w - (cols - 1) * 8) / cols, cellH = (h - (rows - 1) * 8) / rows;
-      var baseW = calm ? 250 : 230, baseH = calm ? 135 : 105;
-      var factor = Math.min(calm ? 1.7 : 1.15, cellW / baseW, cellH / baseH);
-      if (factor > best.score + .01 || (Math.abs(factor - best.score) <= .01 && cols > best.cols))
-        best = {cols: cols, factor: Math.max(.2, factor), score: factor};
+  /* ---------- «Отряд» под экран: сколько героев, НПС и строк боя (static/tv.css → .tv-view-*) ----------
+     Подбор — десятки замеров, поэтому итог запоминается: пока имена, число карточек и размер экрана те же,
+     при новых хитах раскладка ставится сразу, а замер лишь проверяет, что всё влезло. */
+  var memo = {};
+  function px(v) { return parseFloat(v) || 0; }
+  function remPx() { return px(getComputedStyle(doc.documentElement).fontSize) || 16; }
+  function narrow() { return matchMedia('(max-aspect-ratio: 1/1)').matches; }     // предпросмотр на телефоне: колонки друг под другом
+  function lineH(t) { var cs = getComputedStyle(t); return px(cs.lineHeight) || px(cs.fontSize) * 1.2; }
+  // текст не длиннее lines строк и не вылезает вбок: длинное слово не рвётся по буквам — тогда текст чуть мельче
+  function textOK(t, lines) { return t.scrollWidth <= t.clientWidth + 1 && t.scrollHeight <= lineH(t) * (lines + .4); }
+  function fitTexts(list, lines, min, out) {     // все разом: на шаг один замер, уменьшается только то, что не влезло
+    list.forEach(function (t) { t.style.fontSize = ''; });
+    var base = list.map(function (t) { return px(getComputedStyle(t).fontSize); }), scale = out || [];
+    list.forEach(function (t, i) { scale[i] = 1; });     // out — сюда же доля уменьшения каждого текста
+    var bad = list.map(function (t, i) { return i; }).filter(function (i) { return !textOK(list[i], lines); });
+    while (bad.length) {
+      bad = bad.filter(function (i) { return scale[i] > min + .001; });
+      bad.forEach(function (i) { scale[i] -= .05; list[i].style.fontSize = (base[i] * scale[i]).toFixed(1) + 'px'; });
+      bad = bad.filter(function (i) { return !textOK(list[i], lines); });
     }
-    box.style.setProperty('--party-cols', best.cols);
-    box.style.setProperty('--hero-factor', best.factor.toFixed(2));
-    var factor = best.factor;
-    while (factor > .2 && Array.from(cards).some(function (card) {
-      return card.scrollHeight > card.clientHeight + 2 || card.scrollWidth > card.clientWidth + 2;
-    })) {
-      factor = Math.max(.2, factor * .9);
-      box.style.setProperty('--hero-factor', factor.toFixed(2));
+    return list.every(function (t) { return textOK(t, lines); });
+  }
+  function q(el, sel) { return Array.from(el.querySelectorAll(sel)); }
+  function text(el, sel) { var t = el.querySelector(sel); return t ? t.textContent : ''; }
+  function keyOf(parts) { return [innerWidth, innerHeight, remPx(), doc.documentElement.dataset.style].concat(parts).join('|'); }
+
+  // спокойно: герои ровной сеткой по центру; перебираем число столбцов и вид ячейки (портрет слева или сверху),
+  // берём, где портрет крупнее, а пустых мест меньше
+  function fitCalm(grid) {
+    var box = grid.querySelector('.tv-heroes'), cards = box ? q(box, '.tv-hero') : [], n = cards.length;
+    if (!n || !box.clientWidth || !box.clientHeight) return;
+    var w = box.clientWidth, h = box.clientHeight, gap = px(getComputedStyle(box).columnGap);
+    var texts = q(box, '.tv-hero-name, .tv-hero-sub'), names = q(box, '.tv-hero-name'), subs = q(box, '.tv-hero-sub');
+    var key = keyOf([w, h].concat(cards.map(function (c) {
+      return c.className + ':' + text(c, '.tv-hero-name') + '/' + text(c, '.tv-hero-sub') + '/' + c.querySelectorAll('.tv-chips > *, .tv-down, .tv-hero-shape').length;
+    })));
+    function set(m) {
+      box.style.setProperty('--party-cols', m.cols); box.style.setProperty('--party-rows', Math.ceil(n / m.cols));
+      box.classList.toggle('tall', m.tall);
+      box.style.setProperty('--hero-factor', m.f.toFixed(2));
+      if (m.tall) box.style.setProperty('--tall-av', Math.round(m.av) + 'px'); else box.style.removeProperty('--tall-av');
+    }
+    function fits() {
+      var ok = fitTexts(names, 2, .76);
+      fitTexts(subs, 2, .76);                          // подпись длиннее двух строк обрежется многоточием
+      return ok && cards.every(function (c) {
+        return c.scrollHeight <= c.clientHeight + 2 && c.scrollWidth <= c.clientWidth + 2 &&
+          q(c, '.tv-hp').every(function (t) { return t.scrollWidth <= t.clientWidth + 1; });
+      });
+    }
+    var m = memo.calm;
+    if (m && m.key === key) {
+      set(m);
+      texts.forEach(function (t, i) { t.style.fontSize = m.fs[i] || ''; });
+      if (cards.every(function (c) { return c.scrollHeight <= c.clientHeight + 2 && c.scrollWidth <= c.clientWidth + 2; })) return;
+    }
+    function run(cols, f0, tall) {
+      var mm = {cols: cols, tall: tall, f: f0, av: 0};
+      set(mm);
+      var cell = cards[0], base = tall ? Math.min(cell.clientWidth * .6, cell.clientHeight * .5) : 0;
+      mm.av = base;
+      set(mm);
+      while (mm.f > .2 && !fits()) { mm.f = Math.max(.2, mm.f * .92); mm.av = base * mm.f / f0; set(mm); }
+      var av = box.querySelector('.tv-avatar');
+      mm.size = av ? av.offsetWidth : 0;
+      return mm;
+    }
+    var best = null, lastRows = 0;
+    for (var cols = 1; cols <= Math.min(n, 8); cols++) {
+      var rows = Math.ceil(n / cols);
+      if (rows === lastRows) continue;                 // столько же рядов, но больше пустых ячеек — хуже
+      lastRows = rows;
+      var cw = (w - (cols - 1) * gap) / cols, ch = (h - (rows - 1) * gap) / rows, f0 = Math.min(1.7, cw / 250, ch / 135);
+      if (f0 < .3) continue;
+      [false, true].forEach(function (tall) {
+        if (tall ? ch < cw * .6 : ch > cw * 2.5) return;
+        var r = run(cols, f0, tall);
+        r.score = r.size * (1 - .04 * (rows * cols - n));
+        if (!best || r.score > best.score) best = r;
+      });
+    }
+    if (!best) return;
+    set(best);
+    fits();
+    best.key = key;
+    best.fs = texts.map(function (t) { return t.style.fontSize; });
+    memo.calm = best;
+  }
+
+  // сцена и погоня: герои полосой внизу — поровну в каждом ряду (8 = 4 + 4, а не 6 + 2)
+  function fitStrip(grid) {
+    var box = grid.querySelector('.tv-heroes'), n = box ? box.querySelectorAll('.tv-hero').length : 0;
+    if (!n) return;
+    var rem = remPx(), gap = px(getComputedStyle(box).columnGap), per = Math.max(1, Math.floor((box.clientWidth + gap) / (10 * rem + gap)));
+    box.style.setProperty('--strip-cols', Math.ceil(n / Math.ceil(n / per)));
+  }
+
+  // бой: строй в 1–3 столбца и крупнее, пока влезает; не влез и плотным — очередь с текущего хода, хвост — «и ещё N»
+  function fitOrder(grid) {
+    var ord = grid.querySelector('.tv-order'), center = grid.querySelector('.tv-center');
+    if (!ord || !center) return;
+    q(ord, '.tv-round-sep, .tv-more').forEach(function (li) { li.remove(); });       // прошлая очередь (замер при смене размера)
+    var rows = q(ord, ':scope > .tv-cb-row'), names = q(ord, '.tv-cb-name');
+    if (!rows.length) return;
+    rows.forEach(function (li, i) { if (li.dataset.ord === undefined) li.dataset.ord = i; li.style.display = ''; });
+    var sorted = rows.slice().sort(function (a, b) { return a.dataset.ord - b.dataset.ord; });
+    if (sorted.some(function (li, i) { return li !== rows[i]; })) { sorted.forEach(function (li) { ord.appendChild(li); }); rows = sorted; }
+    function avail() { return center.getBoundingClientRect().bottom - ord.getBoundingClientRect().top - 4; }
+    function tall() { return ord.getBoundingClientRect().height; }
+    function fitsNow() { return tall() <= avail() + 1; }
+    function shownCount() { return Array.from(ord.children).filter(function (li) { return li.style.display !== 'none'; }).length; }
+    function setCols(c) { ord.classList.add('flow'); ord.classList.toggle('stack', c >= 3); ord.style.setProperty('--order-cols', c); ord.style.setProperty('--order-rows', Math.ceil(shownCount() / c)); }
+    function setZoom(z) { ord.style.setProperty('--cb-zoom', z.toFixed(3)); }
+    var key = keyOf([center.clientWidth, center.clientHeight, Math.round(ord.getBoundingClientRect().top - center.getBoundingClientRect().top)].concat(rows.map(function (li) {
+      return li.dataset.cb + ':' + li.className.replace(/\b(current|tv-arriving)\b/g, '') + ':' + text(li, '.tv-cb-name') + ':' + li.querySelectorAll('.tv-chips > *, .tv-down').length;
+    })));
+    var m = memo.order;
+    if (m && m.key === key) {
+      ord.classList.toggle('tight', m.mode !== 'cols');
+      setZoom(m.zoom); setCols(m.cols);
+      names.forEach(function (t, i) { t.style.fontSize = m.fs[i] || ''; });
+      if (m.mode === 'queue') { queue(); return; }
+      if (fitsNow()) return;
+    }
+    m = {key: key, mode: 'cols', cols: 0, zoom: 1};
+    ord.classList.remove('tight'); setZoom(1);
+    for (var c = 1; c <= 3; c++) { setCols(c); fitTexts(names, 2, .8); if (fitsNow()) { m.cols = c; break; } }
+    if (!m.cols) {                                     // плотнее и чуть мельче, до 0,9
+      m.cols = 3; m.mode = 'tight'; ord.classList.add('tight'); setCols(3);
+      var z = 1;
+      fitTexts(names, 2, .8);
+      while (!fitsNow() && z > .9) { z -= .05; setZoom(z); fitTexts(names, 2, .8); }
+      m.zoom = z;
+      if (!fitsNow()) m.mode = 'queue';
+    }
+    if (m.mode === 'cols') {      // место есть — крупнее (до 1,5), пока имена в две строки и не мельче, чем при обычном размере
+      var s0 = [], s1 = [];
+      fitTexts(names, 2, .8, s0);
+      var zz = Math.max(1, Math.min(1.5, avail() / tall()));
+      var same = function () {
+        fitTexts(names, 2, .8, s1);
+        return s1.every(function (v, i) { return v * zz >= s0[i] - .001; }) && names.every(function (t) { return textOK(t, 2); }) && fitsNow();
+      };
+      setZoom(zz);
+      while (zz > 1 && !same()) { zz = Math.max(1, zz - .05); setZoom(zz); }
+      fitTexts(names, 2, .8);
+      m.zoom = zz;
+    }
+    m.fs = names.map(function (t) { return t.style.fontSize; });
+    memo.order = m;
+    if (m.mode === 'queue') queue();
+
+    function queue() {
+      var cur = Math.max(0, rows.findIndex(function (li) { return li.classList.contains('current'); }));
+      var turn = rows.slice(cur).concat(rows.slice(0, cur));
+      turn.forEach(function (li) { ord.appendChild(li); });
+      if (cur > 0) {
+        var sep = doc.createElement('li'); sep.className = 'tv-round-sep'; sep.textContent = 'следующий раунд';
+        ord.insertBefore(sep, rows[0]);
+      }
+      var more = doc.createElement('li'); more.className = 'tv-more'; ord.appendChild(more);
+      var items = Array.from(ord.children).filter(function (li) { return li !== more; });
+      function show(k) {
+        items.forEach(function (li, i) { li.style.display = i >= k ? 'none' : ''; });
+        var left = items.slice(k).filter(function (li) { return li.classList.contains('tv-cb-row'); }).length;
+        more.style.display = left ? '' : 'none';
+        more.textContent = 'и ещё ' + left + ' — дальше по кругу';
+        setCols(3);
+        return fitsNow();
+      }
+      var lo = Math.min(3, items.length), hi = items.length;      // больше всего строк, которые влезают
+      if (show(hi)) return;
+      while (hi - lo > 1) { var mid = (lo + hi) >> 1; if (show(mid)) lo = mid; else hi = mid; }
+      if (items[lo - 1] && items[lo - 1].classList.contains('tv-round-sep')) lo--;      // черта раунда не висит последней
+      show(lo);
     }
   }
-  window.addEventListener('resize', fitHeroes);
+
+  // погоня: дорожка и список во весь центр, участники в два столбца
+  function fitChase(grid) {
+    var chase = grid.querySelector('#chase'), center = grid.querySelector('.tv-center');
+    if (!chase || !center) return;
+    var list = chase.querySelector('.chase-list');
+    if (list) list.style.setProperty('--chase-rows', Math.ceil(list.children.length / 2));
+    chase.style.setProperty('--chase-zoom', 1);
+    var room = center.clientHeight, z = Math.max(.8, Math.min(1.6, room / Math.max(1, chase.getBoundingClientRect().height)));
+    chase.style.setProperty('--chase-zoom', z.toFixed(3));
+    // крупнее — уже строки (ширина та же), подписи переносятся сильнее: уменьшаем, пока не влезет
+    while (z > .8 && chase.getBoundingClientRect().height > room) { z -= .04; chase.style.setProperty('--chase-zoom', z.toFixed(3)); }
+  }
+
+  // НПС в сцене: один — «досье»; больше — ровный ряд карточек одной высоты; перебираем столбцы, форму портрета и
+  // «портрет слева», берём, где портрет крупнее, а ряд полнее
+  function fitScene(grid) {
+    var npcs = grid.querySelector('.tv-npcs'), cards = npcs ? Array.from(npcs.children) : [], n = cards.length;
+    if (!n) return;
+    var names = q(npcs, '.tv-npc-name');
+    npcs.classList.remove('solo', 'side'); npcs.style.maxWidth = '';
+    cards.forEach(function (c) { c.style.height = ''; });
+    var W = npcs.clientWidth, H = npcs.clientHeight, rem = remPx(), gap = Math.round(rem * .85);
+    if (!W || !H) return;
+    var key = keyOf([W, H].concat(cards.map(function (c) { return text(c, '.tv-npc-name') + ':' + c.textContent.length + ':' + c.children[0].tagName; })));
+    var m = memo.scene;
+    function set(t) {
+      npcs.classList.toggle('solo', !!t.solo); npcs.classList.toggle('side', !!t.side);
+      npcs.style.setProperty('--npc-gap', gap + 'px');
+      npcs.style.setProperty('--npc-fs', t.fs.toFixed(1) + 'px');
+      if (t.solo) { npcs.style.setProperty('--npc-h', Math.floor(t.h) + 'px'); npcs.style.setProperty('--solo-text', Math.floor(t.text) + 'px'); return; }
+      npcs.style.setProperty('--npc-w', t.w + 'px'); npcs.style.setProperty('--npc-ar', t.ar);
+    }
+    if (m && m.key === key) {
+      set(m);
+      names.forEach(function (t, i) { t.style.fontSize = m.nfs[i] || ''; });
+      if (!m.solo) { npcs.style.maxWidth = m.maxW + 'px'; cards.forEach(function (c) { c.style.height = m.cardH + 'px'; }); }
+      return;
+    }
+    if (n === 1) {
+      var hh = Math.max(8 * rem, Math.min(H - 8, (W - 20 * rem) * 1.25));
+      m = {solo: true, h: hh, text: Math.min(W - hh * .8 - 4, 33 * rem), fs: 3 * rem};
+      set(m); fitTexts(names, 2, .6);
+      while (cards[0].offsetHeight > H + 1 && m.fs > 1.3 * rem) { m.fs *= .92; set(m); fitTexts(names, 2, .6); }    // длинное описание — текст мельче
+    } else {
+      var fsFor = function (w) { return Math.max(1.15 * rem, Math.min(2 * rem, w * .085)); };
+      var tryOne = function (cols, w, ar, side) {
+        set({w: w, ar: ar, side: side, fs: fsFor(side ? w * .62 : w)});
+        fitTexts(names, 2, .7);
+        var hMax = Math.max.apply(null, cards.map(function (c) { return c.offsetHeight; })), r = Math.ceil(n / cols);
+        return r * hMax + (r - 1) * gap;               // все карточки одной высоты — по самой высокой
+      };
+      var best = null, lastRows = 0;
+      for (var cols = 1; cols <= n; cols++) {
+        var rws = Math.ceil(n / cols);
+        if (rws > 3 || rws === lastRows) continue;
+        lastRows = rws;
+        var wMax = Math.floor((W - (cols - 1) * gap) / cols - 2), wMin = Math.min(wMax, Math.round(6 * rem));
+        [1.5, 1.25, 1].forEach(function (ar) {
+          [false, true].forEach(function (side) {
+            if (side && cols > 2) return;
+            var w = wMax;
+            if (tryOne(cols, w, ar, side) > H) {           // самая широкая, при которой ряды влезают по высоте
+              var lo = wMin, hi = wMax;
+              while (hi - lo > 4) { var mid = Math.round((lo + hi) / 2); if (tryOne(cols, mid, ar, side) <= H) lo = mid; else hi = mid; }
+              w = lo;
+            }
+            var k = Math.min(cols, n), pw = side ? w * .55 : w, fill = Math.min(1, (k * w + (k - 1) * gap) / W);
+            var score = pw * Math.sqrt(ar) * (1 - .04 * (rws * cols - n)) * (.85 + .15 * fill);
+            if (!best || score > best.score) best = {cols: cols, w: w, ar: ar, side: side, score: score, fs: fsFor(side ? w * .62 : w)};
+          });
+        });
+      }
+      m = best;
+      set(m); fitTexts(names, 2, .7);
+      m.maxW = m.cols * m.w + (m.cols - 1) * gap + 2;          // ширина ровно под столбцы: 5 = 3 + 2, неполный ряд по центру
+      npcs.style.maxWidth = m.maxW + 'px';
+      m.cardH = Math.max.apply(null, cards.map(function (c) { return c.offsetHeight; }));
+      cards.forEach(function (c) { c.style.height = m.cardH + 'px'; });
+    }
+    m.key = key;
+    m.nfs = names.map(function (t) { return t.style.fontSize; });
+    memo.scene = m;
+  }
+
+  // чтение: широкая таблица или код не вылезают за край — тогда текст мельче (не меньше обычного)
+  function fitRead() {
+    var r = root.querySelector('.tv-read');
+    if (!r) return;
+    r.style.removeProperty('--read-z');
+    if (narrow()) return;
+    var z = px(getComputedStyle(r).zoom) || 1, over = 1;
+    [r].concat(q(r, '.xs-wrap, pre, table')).forEach(function (el) { if (el.clientWidth) over = Math.max(over, el.scrollWidth / el.clientWidth); });
+    if (over > 1.01 && z > 1) r.style.setProperty('--read-z', Math.max(1, z / over).toFixed(3));
+  }
+
+  function fit() {
+    fitRead();
+    var grid = root.querySelector('.tv-grid'), view = grid && (grid.className.match(/\btv-view-(\w+)/) || [])[1];
+    if (!view || narrow()) return;
+    if (view === 'calm') fitCalm(grid);
+    else if (view === 'combat') fitOrder(grid);
+    else { fitStrip(grid); if (view === 'scene') fitScene(grid); else fitChase(grid); }
+  }
+  window.addEventListener('resize', fit);
+  if (doc.fonts && doc.fonts.ready) doc.fonts.ready.then(function () { memo = {}; fit(); });      // замер со шрифтом стиля, а не запасным
+
+  /* ---------- время суток в мире: фон экрана за содержимым (шапка несёт data-sky) ---------- */
+  var skyEl = doc.getElementById('tv-sky');
+  function sky() {
+    if (!skyEl) return;
+    var s = root.querySelector('[data-sky]');
+    skyEl.dataset.part = s ? s.dataset.sky : '';
+  }
 
   /* ---------- часы ---------- */
   function clock() {
@@ -165,7 +431,7 @@
   }
   setInterval(clock, 10000);
 
-  /* ---------- раскладка, масштаб, прокрутка — с пульта, без перерисовки ---------- */
+  /* ---------- масштаб и прокрутка — с пульта, без перерисовки ---------- */
   /* Стиль и тема экрана — с пульта Мастера: меняются на лету, без перезагрузки
      (после перезагрузки телевизор снова ждал бы «Начать показ»). Темы всех стилей — в tokens.css, подписи стиля — в своём файле. */
   /* Смена стиля или темы проявляется кругом из центра экрана, как смена темы на сайте (_appearance_script.html).
@@ -208,6 +474,7 @@
         o.appendChild(sw); o.appendChild(doc.createTextNode(t.name)); themeMenu.appendChild(o);
       });
     }
+    swapped.forEach(function (link) { link.addEventListener('load', function () { memo = {}; fit(); }, {once: true}); });   // у стиля свои шрифты
     h.dataset.theme = l.theme;
     delete h.dataset.themeBase;
     h.style.cssText = h.style.cssText.replace(/--custom-[\w-]+:[^;]+;?/g, '');
@@ -217,23 +484,18 @@
     return swapped;
   }
 
+  var tvz = null;
   function applyScreen(s) {
     applyLook(s.look);
     if (window.TVScenes && s.look) TVScenes.set(s.look.saver);      // заставка перерыва и простоя: костёр или ночные сцены (static/tv-scenes.js)
     var b = doc.body;
-    var layoutChanged = !b.classList.contains('layout-' + s.layout);
-    var previous = {};
-    if (layoutChanged) root.querySelectorAll('.tv-hero[data-fx-key]').forEach(function (el) { previous[el.dataset.fxKey] = rectOf(el); });
-    b.className = b.className.replace(/\b(layout|page)-[\w-]+/g, '').trim() + ' layout-' + s.layout + ' page-' + s.page;
-    doc.documentElement.style.setProperty('--tvz', (s.zoom || 100) / 100);
-    if (layoutChanged) requestAnimationFrame(function () {
-      fitHeroes();
-      if (!reduced()) root.querySelectorAll('.tv-hero[data-fx-key]').forEach(function (el) {
-        var old = previous[el.dataset.fxKey]; if (!old) return;
-        var next = rectOf(el), dx = old.left - next.left, dy = old.top - next.top;
-        if (Math.abs(dx) + Math.abs(dy) > 12) el.animate([{transform: 'translate(' + dx + 'px,' + dy + 'px)', opacity: .75}, {transform: 'none', opacity: 1}], {duration: 700, easing: 'cubic-bezier(.2,.8,.2,1)'});
-      });
-    });
+    b.className = b.className.replace(/\b(layout|page)-[\w-]+/g, '').replace(/\s+/g, ' ').trim() + ' page-' + s.page;
+    var z = (s.zoom || 100) / 100;
+    if (z !== tvz) {                 // масштаб с пульта меняет rem — раскладку «Отряда» подбираем заново
+      var first = tvz === null;
+      tvz = z; doc.documentElement.style.setProperty('--tvz', z);
+      if (!first) requestAnimationFrame(fit);
+    }
     if (s.scroll !== cur.scroll || s.key !== cur.key) {
       cur.scroll = s.scroll;
       var step = Math.round(main.clientHeight * 0.6);
@@ -261,8 +523,17 @@
     box.querySelectorAll('.tv-log [data-id]').forEach(function (li) { m = Math.max(m, +li.dataset.id || 0); });
     return m;
   }
+  // Эффект на карточке ещё играет — перерисуем после него, как на сайте (static/live.js): новая разметка обрывает анимацию.
+  // Мастер переключил экран — сразу; дольше шести секунд подряд не ждём, иначе в гуще боя хиты отстанут
+  var heldAt = 0, heldT = null;
   function refresh(keyChanged) {
     if (loading) { again = true; return; }
+    clearTimeout(heldT);
+    if (!keyChanged && window.FX && FX.cardsBusy && FX.cardsBusy()) {
+      if (!heldAt) heldAt = Date.now();
+      if (Date.now() - heldAt < 6000) { heldT = setTimeout(refresh, 150); return; }
+    }
+    heldAt = 0;
     loading = true;
     fetch(CFG.frame, {credentials: 'same-origin', cache: 'no-store'}).then(function (r) {
       if (r.status === 401 || r.redirected) { location.reload(); throw 'reload'; }
@@ -278,18 +549,20 @@
       root.innerHTML = j.html;
       root.dataset.key = j.key;
       setOlder(olderOpen && !pageChanged, false);
-      fitHeroes();
+      fit();
       if (window.HeroCards) HeroCards.dress();                       // ячейки, чьи карточки ещё не прилетели (static/hero-cards.js)
       document.dispatchEvent(new CustomEvent('live:refreshed'));     // для плавной смены чисел (static/motion.js)
       if (selected && !selected.isConnected) selectControl(root.querySelector('[data-tv-action="' + selectedAction + '"]') || themeTrigger);
       if (selectedTheme && !themeMenu.hidden) selectControl(themeMenu.querySelector('[data-theme-id="' + selectedTheme + '"]'));
       if (!pageChanged && !reduced()) root.querySelectorAll('.tv-hero[data-fx-key]').forEach(function (el) {
-        var before = oldCards[el.getAttribute('data-fx-key')]; if (!before) return;
-        var after = rectOf(el), dx = before.left - after.left, dy = before.top - after.top;
+        var before = oldCards[el.getAttribute('data-fx-key')]; if (!before || !before.width) return;     // из боя (карточки были скрыты) — без полёта
+        var after = rectOf(el); if (!after.width) return;
+        var dx = before.left - after.left, dy = before.top - after.top;
         if (Math.abs(dx) + Math.abs(dy) > 15) el.animate([{transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' + (before.width / Math.max(after.width, 1)) + ')', opacity: .7}, {transform: 'none', opacity: 1}], {duration: 700, easing: 'cubic-bezier(.2,.8,.2,1)'});
       });
       readTimer();
       clock();
+      sky();
       if (window.FX) FX.scan(root);
       if (pageChanged) {
         main.scrollTop = 0;
@@ -401,6 +674,7 @@
       return r.json();
     }).then(function (j) {
       failures = 0;
+      if (window.Calm) Calm.tv(j.calm);          // «Тихая сессия»: сцены этого же опроса уже станут сообщениями
       doc.body.classList.remove('tv-offline');
       var s = j.screen, keyChanged = s.key !== cur.key, vChanged = cur.v !== null && j.v !== cur.v;
       var minuteChanged = cur.logMinute !== null && j.log_minute !== cur.logMinute;
@@ -415,7 +689,10 @@
       });
       cur.key = s.key; cur.v = j.v; cur.seq = s.seq; cur.logMinute = j.log_minute;
       if (window.Break) Break.tv(j.brk || null);       // перерыв: экран у костра (static/break.js)
+      if (window.BookTV && BookTV.update(j.book || null, (s.zoom || 100) / 100)) changed();       // книга: листает Мастер (static/books-tv.js)
       if (window.PartyVote && PartyVote.tv(j.vote || null)) changed();       // голосование отряда: столбики (static/vote.js)
+      if (window.ShopTV && ShopTV.update(j.shop || null)) changed();       // лавка: витрина и покупки (static/shop-tv.js)
+      if (window.DowntimeTV && DowntimeTV.update(j.downtime || null)) changed();       // простой: город, броски, итог (static/downtime-tv.js)
       var zeroUp = !!(window.ZeroTV && ZeroTV.update(j.zero || null));       // нулевая сессия: сцена записок (static/zero-tv.js)
       if (zeroUp) changed();
       // карточки героев (static/hero-cards.js) — раньше «Бой!»: бой раскрывает своих участников до заставки
@@ -447,8 +724,9 @@
   }
 
   clock();
-  applyScreen(CFG.screen || {layout: 'table', page: 'party', zoom: 100, scroll: 0, key: cur.key});
-  fitHeroes();
+  sky();
+  applyScreen(CFG.screen || {page: 'party', zoom: 100, scroll: 0, key: cur.key});
+  fit();
   selectControl(themeTrigger);
   if (window.FX) FX.scan(root);          // запомнить, как всё выглядит сейчас: дальше анимируются только изменения
   poll();

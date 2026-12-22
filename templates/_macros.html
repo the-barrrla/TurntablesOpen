@@ -252,8 +252,12 @@
 data-fx-key="{{ key }}" data-fx-name="{{ name }}" data-fx="{{ hp if hp is not none else '' }};{{ hp_max or '' }};{{ temp or 0 }};{{ (conds or [])|map(attribute='id')|sort|join(',') }};{{ 1 if conc else '' }};{{ 1 if check else 0 }};{{ 1 if insp else 0 }};{{ death.f if death else 0 }};{{ death.s if death else 0 }};{{ status }};{{ level }};{{ exh or 0 }};{{ (roll.n ~ '.' ~ roll.k ~ '.' ~ (roll.r or '') ~ '.' ~ (1 if roll.ok else 0)) if roll else '' }};{{ (hit.n ~ '.' ~ hit.k ~ '.' ~ hit.s ~ '.' ~ hit.t ~ '.' ~ (1 if hit.c else 0) ~ '.' ~ hit.m) if hit else '' }}"{% if mine %} data-fx-mine{% endif %}{% if status == 'dead' or (death and death.f >= 3) %}{% set day = hero_day(key) %}{% if day %} data-fx-day="{{ day }}"{% endif %}{% endif %}
 {%- endmacro %}
 
+{# «Недуги», которые видно со стороны: «Болен», «Не в себе» (яд виден своим состоянием). #}
+{% macro aff_chips(marks) -%}
+{% for m in marks or [] if m.aff and m.icon != 'u-poison' %}<span class="cond-chip" title="{{ m.label }}">{{ icon(m.icon) }} {{ m.short }}</span>{% endfor %}
+{%- endmacro %}
 {% macro cond_chips(conds, removable=False, conc=None) -%}
-{% for c in conds %}<span class="cond-chip{{ ' incap' if c.incap }}{{ ' last' if c.last }}" title="{{ c.name }}: {{ c.desc }}{{ ' · ' ~ c.until if c.until }}{{ ' · повторный ' ~ c.save if c.save }}{{ ' · последний раунд' if c.last }}">{{ icon('c-' ~ c.id) }} {{ c.name }}{% if c.rounds %} <small>{{ 'последний раунд' if c.last else c.rounds ~ ' р.' }}</small>{% elif c.until %} <small>{{ 'до начала хода' if 'начала' in c.until else 'до конца хода' }}</small>{% endif %}{% if c.save %} <small class="chip-save">{{ icon('u-dice') }}{{ c.save.split(' ')[1] }}</small>{% endif %}{% if c.full %}{{ rules_q(c.name, c.full) }}{% endif %}{% if removable %}<button type="button" class="chip-x" data-op="cond_remove" data-key="{{ c.id }}" title="Снять">×</button>{% endif %}</span>{% endfor %}
+{% for c in conds %}<span class="cond-chip{{ ' incap' if c.incap }}{{ ' last' if c.last }}" title="{{ c.name }}: {{ c.desc }}{{ ' · ' ~ c.until if c.until }}{{ ' · повторный ' ~ c.save if c.save }}{{ ' · последний раунд' if c.last }}">{{ icon('c-' ~ c.id) }} {{ c.name }}{% if c.rounds %} <small>{{ 'последний раунд' if c.last else c.rounds|time_left }}</small>{% elif c.until %} <small>{{ 'до начала хода' if 'начала' in c.until else 'до конца хода' }}</small>{% endif %}{% if c.save %} <small class="chip-save">{{ icon('u-dice') }}{{ c.save.split(' ')[1] }}</small>{% endif %}{% if c.full %}{{ rules_q(c.name, c.full) }}{% endif %}{% if removable %}<button type="button" class="chip-x" data-op="cond_remove" data-key="{{ c.id }}" title="Снять">×</button>{% endif %}</span>{% endfor %}
 {%- endmacro %}
 
 {# Состояния в трекере героя — вид на выбор (ui.cond, «Все настройки оформления» → «Трекер и бой»): печати, карты, ленты;
@@ -262,7 +266,7 @@ data-fx-key="{{ key }}" data-fx-name="{{ name }}" data-fx="{{ hp if hp is not no
 {% macro cond_view(conds, kind, removable=False) -%}
 <div class="cond-{{ kind }}s">
 {%- for c in conds %}
-{% set left = ('последний раунд' if c.last else c.rounds ~ ' р.') if c.rounds else (('до начала хода' if 'начала' in c.until else 'до конца хода') if c.until else '') %}
+{% set left = ('последний раунд' if c.last else c.rounds|time_left) if c.rounds else (('до начала хода' if 'начала' in c.until else 'до конца хода') if c.until else '') %}
 <span class="cv-{{ kind }}{{ ' incap' if c.incap }}{{ ' last' if c.last }}" style="--h: var(--cond-{{ c.id }})" title="{{ c.name }}: {{ c.desc }}{{ ' · ' ~ c.until if c.until }}{{ ' · повторный ' ~ c.save if c.save }}{{ ' · последний раунд' if c.last }}">
   {%- if kind == 'card' %}{% if c.incap %}<span class="cc-flag">недееспособен</span>{% endif %}<span class="cc-ic">{{ icon('c-' ~ c.id) }}</span><b>{{ c.name }}</b><small>{{ c.brief }}</small><span class="cc-left">{{ ('ещё ' ~ left) if c.rounds and not c.last else (left or 'пока не снимут') }}</span>
   {%- elif kind == 'ribbon' %}<span class="cr-medal">{{ icon('c-' ~ c.id) }}</span><b>{{ c.name }}</b>{% if left %}<span class="cr-tail">{{ left }}</span>{% endif %}
@@ -301,7 +305,10 @@ data-fx-key="{{ key }}" data-fx-name="{{ name }}" data-fx="{{ hp if hp is not no
 {%- endmacro %}
 
 {# Текст правил (умение, черта расы, выбор): абзацы, таблицы и выделенные значения;
-   длиннее четырёх строк — сворачивается с кнопкой «Показать полностью». #}
-{% macro rules_block(text, name=None, cls='', clamp_label=None) -%}
-<div class="rt clamp{{ ' ' ~ cls if cls }}"{% if clamp_label %} data-clamp-label="{{ clamp_label }}"{% endif %}>{{ ((('**' ~ name ~ '.** ') if name else '') ~ (text or ''))|rules }}</div>
+   длиннее четырёх строк — сворачивается с кнопкой «Показать полностью».
+   links — ссылки на справочник (лист героя: links=ref_own(k) — без ссылок на его класс, подкласс и расу, turntables/ref_links.py);
+   по умолчанию их нет: в окне повышения уровня текст стоит внутри <label> выбора, и ссылка перебила бы щелчок. #}
+{% macro rules_block(text, name=None, cls='', clamp_label=None, links=None) -%}
+{%- set body = (('**' ~ name ~ '.** ') if name else '') ~ (text or '') -%}
+<div class="rt clamp{{ ' ' ~ cls if cls }}"{% if clamp_label %} data-clamp-label="{{ clamp_label }}"{% endif %}>{{ body|rules_links(links) if links is not none else body|rules }}</div>
 {%- endmacro %}

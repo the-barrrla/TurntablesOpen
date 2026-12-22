@@ -488,6 +488,9 @@ def night(w):
     if w.rest_id:
         w.gm("rest_close", {}, rid=w.rest_id)
     w.gm("rest_start", {"kind": "long", "pc": [w.hero]})
+    row = w.one("SELECT id FROM rests WHERE campaign_id = ? AND kind = 'long' AND status = 'open'", w.cid)
+    if row:
+        w.gm("rest_close", {}, rid=row["id"])
 
 
 REST = dict(

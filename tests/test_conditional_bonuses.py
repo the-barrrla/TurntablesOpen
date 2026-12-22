@@ -49,6 +49,26 @@ ok("не действует в тяжёлом доспехе" in html, "пояс
 # без снаряжения (конструктор, расчёт без инвентаря) — бонусы входят
 ok(D.compute({"class": "monk", "level": 6, "race": "human"})["speed"] == 45, "расчёт без инвентаря считает бонус")
 
+# --- доспех без нужной Силы: −10 фт.; дварфам не снижает; старый предмет без поля — Сила по справочнику
+WEAK = {"str": 8, "dex": 14, "con": 14, "int": 10, "wis": 10, "cha": 10}
+set_hero(**{"class": "fighter", "level": 3, "abilities_base": WEAK})
+wear("armor", "Латы", ac=18, armor_cat="heavy", str_min="15")
+ok(calc()["speed"] == 20, f"человек с Силой 8 в латах (Сила 15) — 20 фт.: {calc()['speed']}")
+html = gm.get(f"/character/{hero}").get_data(as_text=True)
+ok("нужна Сила 15, у героя 8" in html, "пояснение к скорости называет доспех и нехватку Силы")
+set_hero(**{"class": "fighter", "level": 3, "abilities_base": dict(WEAK, str=15)})
+wear("armor", "Латы", ac=18, armor_cat="heavy", str_min="15")
+ok(calc()["speed"] == 30 and not calc()["speed_armor"], "Силы 15 хватает — скорость 30")
+set_hero(**{"class": "fighter", "level": 3, "race": "dwarf", "abilities_base": WEAK})
+wear("armor", "Латы", ac=18, armor_cat="heavy", str_min="15")
+ok(calc()["speed"] == 25, "дварфу латы скорость не снижают")
+set_hero(**{"class": "fighter", "level": 3, "abilities_base": WEAK})
+wear("armor", "Кольчуга", ac=16, armor_cat="heavy", srd="chain-mail")
+ok(calc()["speed"] == 20 and calc()["speed_armor"][1] == 13, "предмет без поля Силы — по справочнику (кольчуга, Сила 13)")
+set_hero(**{"class": "fighter", "level": 3, "abilities_base": WEAK, "own_nums": {"speed": 35}})
+wear("armor", "Латы", ac=18, armor_cat="heavy", str_min="15")
+ok(calc()["speed"] == 35, "своя скорость героя — итог, доспех её не меняет")
+
 # --- R33: аура защиты паладина 6 (ХАР 16) — одинаково на листе и в окне проверки, без сознания не действует
 set_hero(**{"class": "paladin", "subclass": "devotion", "level": 6})
 c = calc()

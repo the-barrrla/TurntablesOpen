@@ -1,13 +1,13 @@
 {% extends "base.html" %}
 {# Загрузка героя из Long Story Short (turntables/lss_import.py): файл → выбор героя, если их несколько → предпросмотр → создание. #}
 {% block title %}Загрузить героя из LSS{% endblock %}
-{% block head_extra %}<link rel="stylesheet" href="{{ asset('lss-import.css') }}">{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('lss-import.css') }}"><script src="{{ asset('lss-import.js') }}" defer></script>{% endblock %}
 {% block content %}
 <p class="crumbs muted small"><a href="{{ url_for('my_characters') }}">← {{ 'Все персонажи' if is_admin else 'Мои персонажи' }}</a></p>
 <h1 class="lss-h1">{{ icon('u-download') }} Загрузить героя из Long Story Short</h1>
 
 {% if step == 'file' %}
-<p class="lss-lead">В LSS откройте «Мои персонажи» или лист героя и нажмите «Скачать .json». Выберите этот файл здесь: сайт сначала покажет, что из него нашлось, и только по вашей кнопке создаст нового героя. Уже созданных героев загрузка не меняет.</p>
+<p class="lss-lead">В LSS откройте «Мои персонажи» или лист героя и нажмите «Скачать .json». Выберите этот файл здесь: сайт сначала покажет, что из него нашлось, и только по вашей кнопке создаст нового героя. Уже созданных героев загрузка не меняет: чтобы обновить героя, откройте его лист и нажмите «Обновить из LSS».</p>
 <form method="post" enctype="multipart/form-data" class="card lss-card">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <input type="hidden" name="campaign" value="{{ campaign_id }}">
@@ -51,13 +51,72 @@
   </div>
 </section>
 
+{% set unk = r.unknown %}
+{% if unk %}
+{% set keep_hint = {'race': 'раса не выбрана — выберете её в листе героя', 'background': 'предыстория не выбрана — выберете её в листе героя',
+                    'language': 'останется текстом у этого героя', 'tool': 'останется текстом у этого героя',
+                    'item': 'своя вещь только у этого героя'} %}
+<section class="card lss-unk" aria-labelledby="lss-unk-h" data-lss-unk>
+  <h2 class="card-title" id="lss-unk-h">{{ icon('u-quill') }} Новое для сайта: {{ unk|length }}</h2>
+  <p class="lss-help">{% if is_admin %}Этого нет в справочнике. «В справочник» — сайт заведёт свою запись: она будет у всех, её можно дополнить кнопкой «Изменить», а у следующих героев она найдётся сама. «То же, что…» — укажите, что это на сайте, и сайт запомнит.
+    {%- else %}Этого нет в справочнике. «Предложить Мастеру» — у вашего героя это будет сразу, а в общий справочник попадёт, когда Мастер примет: до тех пор это видите только вы и он. «То же, что…» — укажите, что это на сайте.{% endif %}</p>
+  {% if pick_errs %}<p class="field-err lss-unk-err" role="alert">{{ icon('u-warning') }} Не у всего понятно, что это на сайте: поправьте отмеченное.</p>{% endif %}
+  <ul class="lss-unk-list">
+    {% for u in unk %}{% set i = loop.index0 %}{% set p = picks.get(i) %}{% set cur = p.pick if p else unk_default(u) %}
+    {% set err = pick_errs[i] if pick_errs and i in pick_errs else '' %}
+    <li class="lss-unk-row{{ ' has-err' if err }}" data-unk-row>
+      <input type="hidden" name="u{{ i }}-k" value="{{ u.kind }}:{{ u.key }}" form="lss-create">
+      <input type="hidden" name="u{{ i }}" value="{{ cur }}" form="lss-create" data-unk-pick>
+      <div class="lss-unk-what">
+        <p class="lss-unk-title"><span class="lss-cat">{{ unk_kind[u.kind] }}</span> <b class="lss-unk-name">{{ u.name }}</b></p>
+        <p class="lss-unk-hint" data-unk-hint data-hint-add="{{ unk_hint(u) }}" data-hint-alias="сайт запомнит это название — в следующих файлах оно найдётся само"
+           data-hint-keep="{{ keep_hint[u.kind] }}">{{ unk_hint(u) if cur == 'add' else keep_hint[u.kind] if cur == 'keep' else 'сайт запомнит это название — в следующих файлах оно найдётся само' }}</p>
+      </div>
+      <div class="seg lss-unk-seg" role="group" aria-label="{{ unk_kind[u.kind] }} «{{ u.name }}»: что сделать">
+        {%- for val, label in unk_choices(u) %}<button type="button" data-unk-val="{{ val }}" aria-pressed="{{ 'true' if val == cur else 'false' }}">{{ label }}</button>{% endfor -%}
+      </div>
+      <div class="lss-unk-to" data-unk-to{% if cur != 'alias' %} hidden{% endif %}>
+        <label class="lss-field" for="u{{ i }}-to">Это на сайте</label>
+        <input id="u{{ i }}-to" name="u{{ i }}-to" form="lss-create" value="{{ p.to_name if p else (u.guess.name if u.guess else '') }}"
+               data-suggest="{{ u.kind }}" data-suggest-list="lss-alias" data-suggest-max="12" autocomplete="off"
+               placeholder="Начните вписывать название"{% if err %} aria-invalid="true" aria-describedby="u{{ i }}-err"{% endif %}>
+        {% if err %}<p class="field-err" id="u{{ i }}-err">{{ icon('u-warning') }} {{ err }}</p>{% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  <script type="application/json" id="lss-alias">{{ alias_lists|tojson }}</script>
+</section>
+{% endif %}
+{% if r.absent %}
+<section class="card lss-unk" aria-labelledby="lss-abs-h">
+  <h2 class="card-title" id="lss-abs-h">{{ icon('u-book') }} Есть по правилам, но нет в файле: {{ r.absent|length }}</h2>
+  <p class="lss-help">Это сайт даёт сам — по расе, классу или предыстории, а в файле LSS этого нет. «Убрать» — не будет только у этого героя, раса и другие герои не меняются. Вернуть можно в листе героя.
+    {%- if not is_admin %} Убранное увидит Мастер, когда будет согласовывать героя.{% endif %}</p>
+  <ul class="lss-unk-list">
+    {% for x in r.absent %}{% set i = loop.index0 %}{% set cur = 'drop' if (x.id in drops if drops is defined else x.drop) else 'keep' %}
+    <li class="lss-unk-row" data-unk-row>
+      <input type="hidden" name="x{{ i }}-k" value="{{ x.id }}" form="lss-create">
+      <input type="hidden" name="x{{ i }}" value="{{ cur }}" form="lss-create" data-unk-pick>
+      <div class="lss-unk-what">
+        <p class="lss-unk-title"><span class="lss-cat">{{ absent_kind[x.kind] }}</span> <b class="lss-unk-name">{{ x.name }}</b></p>
+        <p class="lss-unk-hint" data-unk-hint data-hint-keep="останется у героя, даёт: {{ x.source }}" data-hint-drop="у этого героя не будет, хотя даёт: {{ x.source }}">{{ 'у этого героя не будет, хотя даёт: ' if cur == 'drop' else 'останется у героя, даёт: ' }}{{ x.source }}</p>
+      </div>
+      <div class="seg lss-unk-seg is-two" role="group" aria-label="{{ absent_kind[x.kind] }} «{{ x.name }}»: что сделать">
+        {%- for val, label in (('keep', 'Оставить'), ('drop', 'Убрать у героя')) %}<button type="button" data-unk-val="{{ val }}" aria-pressed="{{ 'true' if val == cur else 'false' }}">{{ label }}</button>{% endfor -%}
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
 {% if r.missing %}
 <section class="card lss-miss" aria-labelledby="lss-miss-h">
   <h2 class="card-title" id="lss-miss-h">{{ icon('u-warning') }} Не нашлось на сайте: {{ r.missing|length }}</h2>
-  <p class="lss-help">Это не пропадёт: своё сохранится своими вещами и текстом, а класс, расу и предысторию можно выбрать в листе героя после создания.</p>
+  <p class="lss-help">Это не пропадёт: своё сохранится текстом у героя, а класс и подкласс можно выбрать в листе после создания.</p>
   <ul class="lss-list">{% for cat, t in r.missing %}<li><span class="lss-cat">{{ cat }}</span> {{ t }}</li>{% endfor %}</ul>
 </section>
-{% else %}
+{% elif not unk %}
 <p class="lss-allok">{{ icon('u-info') }} Всё из файла нашлось в справочниках сайта.</p>
 {% endif %}
 
@@ -73,6 +132,7 @@
     </div>
     {% endfor %}
   </dl>
+  {% if r.guessed %}<p class="lss-help">Поле подкласса в LSS пустое. «{{ r.guessed.name }}» узнан по тексту умений: {{ r.guessed.by }}. Если это не он, выберите другой в листе после создания.</p>{% endif %}
 </section>
 
 <section class="card">
@@ -134,14 +194,14 @@
 {% endif %}
 </div>
 
-<form method="post" action="{{ url_for('character_import_lss_create') }}" class="card lss-create">
+<form method="post" action="{{ url_for('character_import_lss_create') }}" class="card lss-create" id="lss-create">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <input type="hidden" name="rk" value="{{ rk }}">
   <input type="hidden" name="payload" value="{{ payload }}">
   {% if campaigns|length > 1 %}
   <div class="lss-camp">
     <label class="lss-field" for="lss-camp">Кампания</label>
-    <select id="lss-camp" name="campaign_id">{% for c in campaigns %}<option value="{{ c.id }}" {{ 'selected' if c.id == campaign_id }}>{{ campaign_title(c) }}</option>{% endfor %}</select>
+    <select id="lss-camp" name="campaign_id">{% for c in campaigns %}<option value="{{ c.id }}" {{ 'selected' if c.id == campaign_id }} {{ 'disabled' if c.id in heroes_full }}>{{ campaign_title(c) }}{{ ' (мест нет)' if c.id in heroes_full }}</option>{% endfor %}</select>
   </div>
   {% else %}<input type="hidden" name="campaign_id" value="{{ campaign_id }}">{% endif %}
   <p class="lss-help">{% if is_admin %}Герой будет ваш: игрока можно назначить потом в листе, кнопкой «Редактировать».{% else %}Герой появится у вас черновиком: проверьте лист и отправьте его Мастеру на согласование, как обычно.{% endif %}</p>

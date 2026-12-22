@@ -34,15 +34,16 @@ def check_options(text):
     return (opts, int(m.group(2))) if opts else None
 
 
-def ask_roll(a, cid, ch, kind, ref, dc, note, meta):
-    """Окно «Мастер просит бросок» у игрока героя (проверка навыка или характеристики) — Сл ему не видна."""
+def ask_roll(a, cid, ch, kind, ref, dc, note, meta, plus=0):
+    """Окно «Мастер просит бросок» у игрока героя (проверка навыка или характеристики) — Сл ему не видна.
+    plus — прибавка к бонусу листа (владение инструментом вместо навыка)."""
     spec = a.roll_spec(ch["calc"], kind, ref)
     if not spec or not ch.get("owner_id"):
         return None
     db = a.get_db()
     rid = db.execute("INSERT INTO roll_requests (campaign_id, label, adv, dc, note, created_at, grp, meta) VALUES (?, ?, '', ?, ?, ?, 0, ?)",
                      (cid, spec[0], dc, note[:200], a.now(), json.dumps(meta, ensure_ascii=False))).lastrowid
-    db.execute("INSERT INTO roll_request_to (request_id, character_id, bonus) VALUES (?, ?, ?)", (rid, ch["id"], spec[1]))
+    db.execute("INSERT INTO roll_request_to (request_id, character_id, bonus) VALUES (?, ?, ?)", (rid, ch["id"], spec[1] + plus))
     a.bump(cid)
     return spec[0]
 

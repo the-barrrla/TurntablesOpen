@@ -1,0 +1,37 @@
+{# «Следить за папкой Obsidian» на странице импорта (turntables/vault_watch.py) #}
+<section class="card vw-set" id="vault">
+  <h2>{{ icon('u-eye') }} Следить за папкой Obsidian</h2>
+  <p class="muted small">Укажите папку хранилища на компьютере, где работает сайт. Когда заметки поменяются, сайт предложит взять изменения. В саму папку он ничего не пишет.</p>
+  <form method="post" action="{{ url_for('vault_settings') }}" class="vw-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="vw-f vw-f-path"><label for="vw-path">Папка хранилища</label>
+      <input id="vw-path" name="path" value="{{ cfg.path if cfg else '' }}" placeholder="D:\Obsidian\Мир" autocomplete="off" spellcheck="false" aria-describedby="vw-hint"></div>
+    <div class="vw-f"><label for="vw-skip">Пропускать папки</label>
+      <input id="vw-skip" name="skip" value="{{ cfg.skip if cfg else skip_default }}" autocomplete="off" spellcheck="false"></div>
+    <button class="btn">Сохранить</button>
+  </form>
+  <p class="muted small vw-hint" id="vw-hint">Путь можно скопировать в Проводнике: откройте папку и щёлкните по строке адреса. Пустое поле выключает слежение.</p>
+  {% if cfg %}
+  <div class="vw-state{{ ' bad' if cfg.error }}">
+    <span class="vw-state-ic" aria-hidden="true">{{ icon('u-warning' if cfg.error else 'u-folder') }}</span>
+    <div>
+      {% if cfg.error == 'denied' %}
+      <p><b>Сайту нельзя читать эту папку.</b> Он работает под отдельным пользователем Windows. Дайте ему право на чтение: выполните команду в PowerShell и нажмите «Проверить сейчас».</p>
+      {% if grant %}<pre class="small">{{ grant }}</pre>{% endif %}
+      {% elif cfg.error == 'notdir' %}<p><b>Это файл, а нужна папка.</b></p>
+      {% elif cfg.error == 'big' %}<p><b>В этой папке слишком много файлов.</b> Похоже, это не хранилище Obsidian. Укажите папку, внутри которой лежит <code>.obsidian</code>.</p>
+      {% elif cfg.error %}<p><b>Папка не найдена или пуста.</b> Проверьте путь и подключён ли диск. Статьи на сайте остаются как были.</p>
+      {% else %}
+      <p><b>Папка найдена:</b> {{ counts }}.</p>
+      {% if cfg.info.busy %}<p class="muted small">Сейчас заняты, проверю в следующий раз: {{ cfg.info.busy|join(', ') }}</p>{% endif %}
+      {% if cfg.info.bad %}<p class="muted small">Не открылись: {{ cfg.info.bad|join(', ') }}</p>{% endif %}
+      {% endif %}
+      <p class="muted small">Проверено {{ when(cfg.checked_at) }}. Сайт проверяет папку, когда вы открываете его или вики, и раз в {{ hours }} часа.</p>
+    </div>
+    <div class="vw-state-acts">
+      <form method="post" action="{{ url_for('vault_check') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-ghost">Проверить сейчас</button></form>
+      {% if not cfg.error %}<a class="btn btn-ghost" href="{{ url_for('vault_review') }}">Изменения{% if pending %} <span class="vw-n">{{ pending }}</span>{% endif %}</a>{% endif %}
+    </div>
+  </div>
+  {% endif %}
+</section>

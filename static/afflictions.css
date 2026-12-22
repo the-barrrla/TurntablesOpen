@@ -1,0 +1,371 @@
+/* «Недуги»: яды, болезни, безумие (turntables/afflictions.py, poisons.py; static/afflictions.js). Полосы Мастеру, метка яда на
+   оружии, окна «Нанести яд», «Спасбросок от яда» и карточки героя. Цвета — только переменные темы. */
+
+/* ---------- полосы под инструментами «Отряда» ---------- */
+.aff-strips { display: grid; gap: var(--sp-3); margin-top: .8em; }
+.aff-strip { --tone: var(--secret); display: flex; flex-wrap: wrap; align-items: center; gap: .55em .9em; margin: 0; padding: .7em .85em; border-radius: var(--r-lg);
+  border: 1px solid color-mix(in srgb, var(--tone) 45%, var(--border)); background: color-mix(in srgb, var(--tone) 8%, transparent); }
+.aff-strip.is-psn { --tone: var(--green); }
+.aff-ic { flex: none; display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 50%; color: var(--tone, var(--accent2));
+  background: color-mix(in srgb, var(--tone, var(--accent)) 16%, transparent); }
+.aff-ic .ic { width: 1.45rem; height: 1.45rem; }
+.aff-strip-t { flex: 1 1 16rem; min-width: 0; overflow-wrap: anywhere; line-height: var(--lh-snug); }
+.aff-strip-t b { display: block; }
+.aff-strip-t small { display: block; margin-top: .15em; color: var(--muted); font-size: var(--fs-sm); }
+.aff-strip-a { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .5em; }
+.aff-strip .btn { min-height: 2.5rem; margin: 0; }
+.aff-pick { display: grid; gap: .2em; margin: 0; font-size: var(--fs-xs); color: var(--muted); }
+.aff-pick :is(select, .ps) { min-width: 9rem; margin: 0; min-height: 2.5rem; font-size: var(--fs-sm); color: var(--text); }
+@media (max-width: 700px) {
+  .aff-strip-t { flex-basis: calc(100% - 4rem); }
+  .aff-strip-a { flex: 1 1 100%; }
+  .aff-strip-a > * { flex: 1 1 calc(50% - .5em); }
+  .aff-strip-a > .btn { padding-inline: .5em; }
+  .aff-strip-a > .btn:not(.btn-ghost) { flex-basis: 100%; }
+}
+@media (pointer: coarse) { .aff-strip .btn, .aff-pick :is(select, .ps) { min-height: var(--touch); } }
+
+/* ---------- яд на оружии ---------- */
+.psn-tag { display: inline-flex; align-items: center; gap: .3em; padding: .05em .55em; border: 1px solid color-mix(in srgb, var(--green) 55%, var(--border)); border-radius: var(--r-chip);
+  background: color-mix(in srgb, var(--green) 12%, transparent); color: color-mix(in srgb, var(--green) 65%, var(--text)); font: 600 var(--fs-xs) var(--font-ui); vertical-align: middle; }
+.psn-tag .ic { width: 1.05em; height: 1.05em; color: var(--green); }
+.psn-line { color: color-mix(in srgb, var(--green) 45%, var(--text)); }
+
+/* окно «На что нанести?» */
+dialog.psn-dlg { width: min(32rem, calc(100vw - 20px)); }
+.psn-dlg h2 { display: flex; align-items: center; gap: .5em; margin: 0 0 .3em; }
+.psn-dlg h2 .ic { flex: none; width: 1.2em; height: 1.2em; color: var(--green); }
+.psn-lead { margin: 0 0 1em; color: var(--muted); font-size: var(--fs-md); }
+.psn-q { margin: 0 0 .5em; font-weight: 700; }
+.psn-pick { display: grid; gap: .55em; margin: 0 0 1em; padding: 0; border: 0; min-inline-size: 0; }
+.psn-pick label { display: grid; grid-template-columns: 1.3rem minmax(0, 1fr); gap: .75em; align-items: center; min-height: var(--touch); margin: 0; padding: .6em .85em;
+  border: 1px solid var(--border); border-radius: var(--r-lg); background: color-mix(in srgb, var(--bg) 45%, var(--panel)); cursor: pointer; line-height: var(--lh-snug); }
+.psn-pick label:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.psn-pick label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.psn-pick input { width: 1.2rem; height: 1.2rem; margin: 0; }
+.psn-pick small { display: block; color: var(--muted); }
+.psn-field { display: grid; gap: .45em; margin: 0 0 1em; }
+.psn-field .psn-q { margin: 0; }
+.psn-field input { width: 100%; min-height: var(--touch); box-sizing: border-box; margin: 0; }
+.psn-note { margin: 0 0 1em; color: var(--muted); font-size: var(--fs-sm); }
+.psn-dlg .row { gap: .6em; }
+.psn-dlg .row .btn { min-height: var(--touch); }
+
+/* ---------- окно «Спасбросок от яда» ---------- */
+.check-card.psn-win { border-color: color-mix(in srgb, var(--green) 65%, var(--border)); }
+.psn-win .rq-eyebrow .ic { color: var(--green); }
+.psn-win .check-btns { display: grid; grid-template-columns: 1fr 1fr; }
+.psn-win .check-btns .btn { justify-content: center; padding-inline: .5em; white-space: nowrap; }
+.psn-win .check-btns .btn:nth-child(3), .psn-win .check-btns .btn:only-child { grid-column: 1 / -1; justify-self: center; min-width: 9em; }
+.psn-terms { display: block; margin-top: .3em; }
+.psn-why { display: block; margin-top: .3em; font-size: var(--fs-sm); }
+.psn-dmg { display: grid; grid-template-columns: minmax(0, 1fr) 6rem; align-items: center; gap: .8em; margin: 0 0 1em; padding: .6em .85em; border: 1px solid var(--border); border-radius: var(--r-lg);
+  background: color-mix(in srgb, var(--bg) 45%, var(--panel)); text-align: left; line-height: var(--lh-snug); }
+.psn-dmg small { display: block; color: var(--muted); }
+.psn-dmg input { width: 100%; margin: 0; text-align: center; font-family: var(--font-head); font-weight: 700; font-size: var(--fs-xl); }
+
+/* ---------- карточка героя: яд подействовал, болезнь прошла ---------- */
+.check-card.aff-note { --tone: var(--mystery); border-color: color-mix(in srgb, var(--tone) 65%, var(--border)); }
+.aff-note.is-psn { --tone: var(--green); }
+.aff-note.is-known { --tone: var(--gold); }
+.aff-note.is-good { --tone: var(--green); }
+.aff-note.is-mad { --tone: var(--secret); }
+.aff-note .aff-ic { width: 4.2rem; height: 4.2rem; margin: .1em auto .6em; }
+.aff-note .aff-ic .ic { width: 2.3rem; height: 2.3rem; }
+.aff-note h2 { color: var(--text); text-shadow: none; }
+.aff-note .rq-what { color: var(--text); }
+.aff-now { list-style: none; display: grid; gap: .45em; margin: 0 0 .4em; padding: .75em .95em; text-align: left; border: 1px solid var(--border); border-radius: var(--r-lg);
+  background: color-mix(in srgb, var(--bg) 45%, var(--panel)); font-size: var(--fs-md); }
+.aff-now b { display: block; }
+.aff-now span { color: var(--muted); }
+
+/* ---------- «Мастер просит бросок»: что просим, страх ---------- */
+.rq-ask-tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: .55em; margin: 0 0 1em; }
+.rq-ask-tabs label { position: relative; display: flex; align-items: center; gap: .7em; min-height: 3.4rem; margin: 0; padding: .5em .9em; box-sizing: border-box; border: 1px solid var(--border);
+  border-radius: var(--r-lg); background: var(--panel); cursor: pointer; line-height: var(--lh-snug); }
+.rq-ask-tabs input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.rq-ask-tabs .ic { flex: none; width: 1.3rem; height: 1.3rem; color: var(--muted); }
+.rq-ask-tabs small { display: block; color: var(--muted); font-size: var(--fs-xs); }
+.rq-ask-tabs label:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.rq-ask-tabs label:has(input:checked) :is(b, .ic) { color: var(--accent2); }
+.rq-ask-tabs label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (hover: hover) { .rq-ask-tabs label:hover { border-color: var(--accent); } }
+.fear-ask { display: grid; gap: 1em; }
+.fear-ask[hidden], .roll-ask[hidden] { display: none; }
+.fear-f { display: grid; gap: .35em; margin: 0; padding: 0; border: 0; min-inline-size: 0; }
+.fear-f > span, .fear-f > legend { color: var(--muted); font-size: var(--fs-sm); font-family: var(--font-ui); padding: 0; }
+.fear-f textarea { width: 100%; margin: 0; box-sizing: border-box; }
+.fear-f small { color: var(--muted); font-size: var(--fs-sm); }
+.fear-dc { display: flex; flex-wrap: wrap; gap: .5em; align-items: stretch; }
+.fear-dc input { width: 5rem; min-height: var(--touch); margin: 0; text-align: center; font-family: var(--font-head); font-size: var(--fs-lg); font-weight: 700; }
+.fear-dc .btn { min-height: var(--touch); margin: 0; }
+.fear-dc .btn[aria-pressed=true] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent2); }
+@media (max-width: 520px) {
+  .fear-dc { display: grid; grid-template-columns: repeat(3, auto); }
+  .fear-dc input { grid-column: 1 / -1; width: 100%; box-sizing: border-box; }
+  .fear-dc .btn { flex-direction: column; gap: 0; padding-inline: .3em; font-size: var(--fs-sm); line-height: var(--lh-snug); }
+}
+.fear-who { grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: .5em; }
+.fear-who legend { margin-bottom: .35em; }
+.fear-hero { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: center; gap: .7em; margin: 0; padding: .5em .8em; border: 1px solid var(--border); border-radius: var(--r-lg);
+  background: var(--panel); cursor: pointer; line-height: var(--lh-snug); }
+.fear-hero:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.fear-hero.is-off { cursor: default; opacity: .75; }
+.fear-hero input { width: 1.15rem; height: 1.15rem; margin: 0; }
+.fear-hero small { display: block; }
+.fear-help summary { cursor: pointer; color: var(--accent-text); font-family: var(--font-ui); font-size: var(--fs-sm); }
+.fear-help table { width: 100%; margin-top: .6em; border-collapse: collapse; font-size: var(--fs-sm); }
+.fear-help :is(th, td) { padding: .45em .7em .45em 0; text-align: left; vertical-align: top; border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent); }
+.fear-help th { color: var(--muted); font-weight: 500; }
+.fear-help :is(th, td):last-child { white-space: nowrap; }
+:is(.aff-unit, .aff-dc) { font-style: normal; }
+.aff-dc { display: none; }
+@media (max-width: 520px) {
+  .fear-help :is(table, tbody) { display: block; }
+  .fear-help tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 1em; padding: .55em 0; border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent); }
+  .fear-help :is(th, td) { padding: .1em 0; border: 0; }
+  .fear-help td:first-child { grid-column: 1 / -1; }
+  .fear-help td:not(:first-child) { color: var(--accent2); }
+  .fear-help tr:has(th), .aff-unit { display: none; }
+  .aff-dc { display: inline; }
+}
+.aff-note.is-fear { --tone: var(--cond-frightened); }
+
+/* ---------- окно Мастера «Недуги» ---------- */
+dialog.aff-dialog { width: min(820px, calc(100vw - 20px)); padding: 0; border-radius: var(--r-xl);
+  background: radial-gradient(120% 40% at 50% 0, var(--accent-strong), transparent 70%), var(--panel); }
+dialog.aff-dialog:focus { outline: none; }          /* фокус стоит на самом окне, пока содержимое едет */
+.aff-load { padding: 2em; text-align: center; }
+.aff-head { flex-wrap: wrap; }
+.aff-head > div { flex: 1 1 12rem; }
+.aff-head h2 { overflow-wrap: anywhere; }
+.aff-only { display: inline-flex; align-items: center; gap: .45em; padding: .4em .75em; border: 1px solid color-mix(in srgb, var(--secret) 50%, var(--border)); border-radius: var(--r-chip);
+  background: color-mix(in srgb, var(--secret) 11%, transparent); color: color-mix(in srgb, var(--secret) 65%, var(--text)); font: 600 var(--fs-xs) / 1.3 var(--font-ui); }
+.aff-only .ic { width: 1.1em; height: 1.1em; color: var(--secret); }
+.aff-win { display: grid; gap: 1.05em; padding: .3em 1.4em 1.4em; }
+.aff-win > *, .aff-form > * { min-width: 0; margin: 0; }
+.aff-tabs { flex-wrap: wrap; }
+.aff-tabs button { flex: 1 1 7rem; min-height: 2.6rem; }
+.aff-lead, .aff-note-s { color: var(--muted); }
+.aff-note-s { margin: 0; font-size: var(--fs-sm); }
+.aff-err { padding: .6em .85em; border-radius: var(--r-md); border: 1px solid color-mix(in srgb, var(--red) 55%, var(--border)); background: color-mix(in srgb, var(--red) 10%, transparent); }
+
+/* карточка недуга */
+.aff-card { padding: 1em 1.1em 1.1em; border: 1px solid var(--border); border-radius: var(--r-lg); background: color-mix(in srgb, var(--bg) 50%, var(--panel)); }
+.aff-card.is-cured { opacity: .82; }
+.aff-hd { display: flex; flex-wrap: wrap; align-items: center; gap: .45em .75em; }
+.aff-hd h3 { margin: 0; color: var(--accent-text); font-size: var(--fs-lg); }
+.aff-hd .mini-avatar { width: 42px; height: 42px; }
+.aff-tag { display: inline-flex; align-items: center; gap: .4em; padding: .22em .65em; border-radius: var(--r-chip); border: 1px solid color-mix(in srgb, var(--tone, var(--accent)) 50%, var(--border));
+  color: color-mix(in srgb, var(--tone, var(--accent)) 65%, var(--text)); font: 600 var(--fs-xs) / 1.35 var(--font-ui); }
+.aff-tag .ic { flex: none; width: 1.1em; height: 1.1em; color: var(--tone, var(--accent)); }
+.aff-tag.secret { --tone: var(--secret); }
+.aff-tag.good { --tone: var(--green); }
+.aff-body { padding-left: calc(42px + .75em); }
+.aff-track { list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 1em 0 .9em; padding: 0; color: var(--muted); font-size: var(--fs-sm); line-height: var(--lh-snug); }
+.aff-track.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.aff-track li { position: relative; margin: 0; padding: 1.35em .6em 0 0; }
+.aff-track li::before { content: ""; position: absolute; z-index: 1; left: 0; top: .2em; width: .7em; height: .7em; box-sizing: border-box; transform: rotate(45deg); border: 1.5px solid var(--border); background: var(--panel); }
+.aff-track li::after { content: ""; position: absolute; left: .35em; right: -.35em; top: calc(.55em - 1px); height: 2px; background: var(--border); }
+.aff-track li:last-child::after { display: none; }
+.aff-track li.past::before { background: color-mix(in srgb, var(--accent) 60%, var(--panel)); border-color: transparent; }
+.aff-track li.past::after { background: color-mix(in srgb, var(--accent) 60%, var(--panel)); }
+.aff-track li.now { color: var(--text); font-weight: 700; }
+.aff-track li.now::before { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+.aff-track small { display: block; color: var(--muted); font-weight: 400; font-size: var(--fs-xs); }
+.aff-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .35em 1em; margin: 0 0 1em; }
+.aff-facts dt { color: var(--muted); }
+.aff-facts dd { margin: 0; overflow-wrap: anywhere; }
+.aff-facts dd.none { color: color-mix(in srgb, var(--secret) 70%, var(--text)); font-weight: 700; }
+.aff-warn { margin: 0 0 1em; padding: .65em .9em; border-left: 3px solid var(--accent); border-radius: 0 var(--r-md) var(--r-md) 0; background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.aff-acts, .aff-foot { display: flex; flex-wrap: wrap; align-items: center; gap: .5em; }
+.aff-acts .btn, .aff-foot .btn { margin: 0; min-height: 2.5rem; }
+.aff-well { display: flex; align-items: center; gap: .5em; color: var(--muted); }
+.aff-well .ic { flex: none; width: 1.2em; height: 1.2em; }
+.aff-empty { display: grid; justify-items: center; gap: .3em; padding: 1.6em 1em; border: 1px dashed var(--border); border-radius: var(--r-lg); color: var(--muted); }
+.aff-empty .ic { width: 2.2rem; height: 2.2rem; color: var(--green); }
+.aff-empty p { margin: 0; }
+.aff-more h3 { margin: 0 0 .5em; font-size: var(--fs-md); color: var(--muted); font-family: var(--font-ui); font-weight: 600; }
+.aff-more ul { list-style: none; display: grid; gap: .45em; margin: 0; padding: 0; }
+.aff-more li { display: flex; align-items: center; gap: .75em; margin: 0; padding: .5em .8em; border: 1px solid var(--border); border-radius: var(--r-lg); background: color-mix(in srgb, var(--bg) 50%, var(--panel)); }
+.aff-more li > span { flex: 1 1 auto; min-width: 0; line-height: var(--lh-snug); }
+.aff-more small { display: block; color: var(--muted); }
+.aff-more .btn { margin: 0; min-height: 2.4rem; }
+
+/* формы окна: подпись над полем, поля и кнопки одного роста */
+.aff-form { display: grid; gap: 1.05em; }
+.aff-form [hidden] { display: none; }
+.aff-form.aff-two, .aff-two { display: grid; grid-template-columns: minmax(0, 1fr) 15.5rem; gap: 1.4em; align-items: start; }
+.aff-two > div { display: grid; gap: 1.05em; min-width: 0; }
+.aff-f { display: grid; gap: .4em; margin: 0; padding: 0; border: 0; min-inline-size: 0; }
+.aff-f > span:first-child, .aff-f > legend { padding: 0; color: var(--muted); font-size: var(--fs-sm); font-family: var(--font-ui); }
+.aff-f > legend { margin-bottom: .4em; }
+.aff-f > :is(input, select, .ps, textarea) { width: 100%; box-sizing: border-box; margin: 0; }
+.aff-f > :is(input, select, .ps) { min-height: var(--touch); }
+.aff-row2, .aff-row3 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8em; align-items: end; }
+.aff-span { grid-column: 1 / -1; }
+.aff-row3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.aff-grid, .aff-list { display: grid; gap: .5em; }
+.aff-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 12.5rem), 1fr)); }
+.aff-two .aff-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr)); }
+.aff-pick-row, .aff-opt { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: .7em; min-height: var(--touch); box-sizing: border-box; margin: 0; padding: .5em .85em;
+  border: 1px solid var(--border); border-radius: var(--r-lg); background: color-mix(in srgb, var(--bg) 45%, var(--panel)); color: var(--text); cursor: pointer; line-height: var(--lh-snug); }
+.aff-opt { grid-template-columns: auto minmax(0, 1fr); align-content: center; }
+:is(.aff-pick-row, .aff-opt):has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+:is(.aff-pick-row, .aff-opt):has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (hover: hover) { :is(.aff-pick-row, .aff-opt):not(.is-off):hover { border-color: var(--accent); } }
+.aff-pick-row.is-off { cursor: default; opacity: .7; }
+:is(.aff-pick-row, .aff-opt) > input { width: 1.2rem; height: 1.2rem; margin: 0; }
+:is(.aff-pick-row, .aff-opt) small { display: block; color: var(--muted); font-size: var(--fs-sm); }
+:is(.aff-pick-row, .aff-opt) b { overflow-wrap: anywhere; }
+.aff-switch { margin: 0; }
+.aff-prev { display: grid; gap: .6em; padding: .85em; border: 1px dashed var(--border); border-radius: var(--r-lg); background: color-mix(in srgb, var(--bg) 60%, transparent); }
+.aff-prev > p { margin: 0; color: var(--muted); font-size: var(--fs-sm); text-align: center; }
+.aff-prev > p.aff-prev-n { text-align: left; }
+.aff-mini { display: grid; gap: .45em; padding: .95em .8em; border: 1px solid var(--frame, var(--border)); border-radius: var(--r-lg); background: var(--panel); text-align: center; font-size: var(--fs-sm); line-height: 1.45; overflow-wrap: anywhere; }
+.aff-mini b { color: var(--accent-text); font-family: var(--font-head); font-size: var(--fs-lg); line-height: 1.2; }
+.aff-mini span { color: var(--muted); }
+.aff-mini em { color: var(--text); }
+.aff-mini em:empty { display: none; }
+
+.aff-sum { margin: 0; padding: .75em .95em; border: 1px solid var(--border); border-radius: var(--r-lg); background: color-mix(in srgb, var(--bg) 50%, var(--panel)); line-height: 1.5; }
+.aff-seg { width: 100%; box-sizing: border-box; margin: 0; }
+.aff-seg label { flex: 1 1 auto; text-align: center; }
+.aff-short { max-width: 14rem; }
+.aff-mini-f { padding: .35em; border: 1px dashed var(--border); border-radius: var(--r-md); }
+.aff-row4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .8em; align-items: end; }
+.aff-chips { display: flex; flex-wrap: wrap; gap: .45em; }
+.aff-chip { min-height: 2.5rem; margin: 0; padding: .3em 1em; border: 1px solid var(--border); border-radius: var(--r-chip); background: transparent; color: var(--text); font: 600 var(--fs-sm) / 1.2 var(--font-ui); cursor: pointer; }
+.aff-chip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-text); }
+.aff-items { list-style: none; display: grid; gap: 0; margin: 0; padding: 0; }
+.aff-items li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .5em 1.2em; margin: 0; padding: .85em 0; border-bottom: 1px solid var(--hairline); }
+.aff-items li:first-child { padding-top: 0; }
+.aff-items h3 { display: flex; flex-wrap: wrap; align-items: center; gap: .5em; margin: 0 0 .15em; font-size: var(--fs-lg); }
+.aff-items p b { color: var(--text); font-weight: 600; }
+.aff-drop { margin-left: auto; }
+
+/* ответы на тайный спасбросок */
+.aff-res { list-style: none; margin: 0; padding: 0; }
+.aff-res li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto minmax(6.5rem, auto); align-items: center; gap: .5em .9em; margin: 0; padding: .7em 0; border-bottom: 1px solid var(--hairline); }
+.aff-res li:last-child { border-bottom: 0; }
+.aff-res small { display: block; color: var(--muted); }
+.aff-num { display: grid; place-items: center; min-width: 2.9rem; height: 2.7rem; box-sizing: border-box; padding: 0 .5em; border: 1px solid var(--border); border-radius: var(--r-md); font: 700 var(--fs-xl) / 1 var(--font-head); }
+.aff-num.wait { grid-column: 3 / -1; justify-self: end; border-style: dashed; color: var(--muted); font: 500 var(--fs-sm) / 1 var(--font-ui); }
+:is(.aff-num, .aff-say).bad { color: color-mix(in srgb, var(--red) 80%, var(--text)); }
+:is(.aff-num, .aff-say).ok { color: color-mix(in srgb, var(--green) 80%, var(--text)); }
+.aff-num.bad { border-color: color-mix(in srgb, var(--red) 60%, var(--border)); }
+.aff-num.ok { border-color: color-mix(in srgb, var(--green) 60%, var(--border)); }
+.aff-say { text-align: right; }
+.aff-say.im { color: var(--muted); font-weight: 500; }
+.aff-roll { display: flex; gap: .4em; margin: 0; }
+.aff-roll[hidden] { display: none; }
+.aff-roll label { margin: 0; }
+.aff-roll input { width: 4.4rem; min-height: 2.7rem; box-sizing: border-box; margin: 0; text-align: center; font-weight: 700; }
+.aff-roll .btn { min-height: 2.7rem; margin: 0; }
+.aff-res li:has(.aff-roll:not([hidden])) .aff-num.wait { display: none; }
+.aff-die { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); align-items: end; gap: .4em 1em; padding: .9em 1em; border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border)); border-radius: var(--r-lg); background: var(--accent-soft); }
+.aff-die > label { display: grid; gap: .35em; margin: 0; color: var(--muted); font-size: var(--fs-sm); }
+.aff-die input { width: 100%; min-height: var(--touch); box-sizing: border-box; margin: 0; text-align: center; font: 700 var(--fs-xl) / 1 var(--font-head); }
+.aff-die p { display: flex; flex-wrap: wrap; align-items: center; align-content: center; gap: 0 .35em; min-height: var(--touch); margin: 0; color: var(--muted); }
+
+/* урон яда: одно число на всех и доля каждого */
+.aff-hit { display: grid; gap: .9em; padding: 1em; border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border)); border-radius: var(--r-lg); background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.aff-hit-top { display: flex; flex-wrap: wrap; gap: .8em; }
+.aff-hit-top .aff-f { flex: 0 1 10rem; }
+.aff-hit input { text-align: center; font: 700 var(--fs-xl) / 1 var(--font-head); }
+.aff-hit-rows { list-style: none; display: grid; gap: .5em; margin: 0; padding: 0; }
+.aff-hit-rows li { display: grid; grid-template-columns: minmax(0, 1fr) 6rem; align-items: center; gap: .9em; min-height: var(--touch); margin: 0; }
+.aff-hit-rows small { display: block; color: var(--muted); }
+.aff-hit-rows label { margin: 0; }
+.aff-hit-rows input { width: 100%; min-height: var(--touch); box-sizing: border-box; margin: 0; }
+.aff-tip { color: var(--muted); }
+.aff-tip:empty { display: none; }
+
+/* «Свести с ума»: строки таблицы списком, выпавшее на к100 выбирает строку само */
+.mad-kind { display: grid; gap: 1.05em; min-width: 0; }
+.mad-rows { display: grid; grid-auto-rows: max-content; max-height: 17.5rem; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--border); border-radius: var(--r-lg); background: color-mix(in srgb, var(--bg) 45%, var(--panel)); }
+.mad-row { position: relative; display: grid; grid-template-columns: 4.2rem minmax(0, 1fr); align-items: center; gap: .7em; min-height: var(--touch); box-sizing: border-box; margin: 0; padding: .5em .95em;
+  border-bottom: 1px solid var(--hairline); color: var(--text); cursor: pointer; line-height: var(--lh-snug); }
+.mad-row:last-child { border-bottom: 0; }
+.mad-row input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.mad-row small { display: block; color: var(--muted); font-size: var(--fs-sm); }
+.mad-n { color: var(--muted); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.mad-row:has(input:checked) { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.mad-row:has(input:checked) :is(b, .mad-n) { color: var(--accent2); }
+.mad-row:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (hover: hover) { .mad-row:not(:has(input:checked)):hover { background: color-mix(in srgb, var(--accent) 6%, transparent); } }
+.mad-pick { align-items: stretch; }
+.mad-mini em { font-size: var(--fs-md); }
+.mad-mini .mad-how { white-space: pre-line; text-align: left; }
+.mad-mini .mad-how:empty { display: none; }
+
+/* окно игрока: к100 и 1к10, карточка «Как это играть» и тихая кнопка под ней */
+.mad-dice, .mad-alt { display: grid; gap: .8em; margin: 0 0 1em; }
+.mad-dice.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.mad-alt[hidden] { display: none; }
+.mad-alt p { margin: 0; }
+.mad-die { display: grid; gap: .35em; margin: 0; }
+.mad-die > span { color: var(--muted); font-size: var(--fs-sm); font-family: var(--font-ui); }
+.mad-die input { width: 100%; min-height: 4rem; box-sizing: border-box; margin: 0; text-align: center; font: 700 var(--fs-2xl) / 1 var(--font-head); }
+.aff-now.is-list { padding-left: 2em; list-style: disc; }
+.aff-now.is-list span { color: var(--text); }
+.aff-now .aff-now-h { margin-left: -1.05em; list-style: none; }
+.mad-refuse { font-size: var(--fs-sm); }
+.mad-no { margin: .5em 0 0; }
+.mad-no .linkbtn { min-height: 2rem; color: var(--muted); font-size: var(--fs-sm); text-decoration: underline; text-underline-offset: .2em; }
+.mad-quirk { margin-top: .35em; padding-left: .8em; border-left: 3px solid var(--secret); }
+.mad-quirk small { display: block; color: var(--muted); }
+
+/* «Недуги» в листе героя */
+.aff-sheet { border-color: color-mix(in srgb, var(--secret) 45%, var(--border)); }
+.aff-sheet h2 .ic { color: var(--secret); }
+.aff-sheet > ul, .aff-lore > ul { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(22em, 100%), 1fr)); gap: 1.2em; margin: .8em 0 0; padding: 0; }
+.aff-sheet > ul > li, .aff-lore > ul > li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .9em; margin: 0; }
+.aff-sheet .aff-ic { --tone: var(--secret); }
+.aff-sheet h3 { margin: 0 0 .2em; font-size: var(--fs-lg); }
+.aff-sheet h3 small { color: var(--muted); font: 500 var(--fs-sm) / 1.3 var(--font-ui); }
+.aff-lore { margin-top: .9em; }
+.aff-lore > summary { min-height: var(--touch); display: flex; align-items: center; gap: .5em; cursor: pointer; color: var(--accent-text); font-family: var(--font-ui); }
+.aff-lore > ul { margin-top: .4em; }
+.aff-say-t { margin: 0 0 .4em; font-style: italic; }
+.aff-lines { margin: 0; padding-left: 1.15em; }
+.aff-lines li { margin: .15em 0; }
+
+/* кнопка в панели Мастера и прошлое в карточке героя */
+.gm-tools .aff-on { border-color: color-mix(in srgb, var(--secret) 60%, var(--border)); }
+.gm-tools .aff-n { background: var(--secret); color: var(--bg); }
+.aff-note.is-heart { --tone: var(--green); }
+@media (max-width: 700px) {
+  .aff-win { padding: .2em 1em 1.1em; }
+  .aff-form.aff-two, .aff-two { grid-template-columns: minmax(0, 1fr); }
+  .aff-body { padding-left: 0; }
+  .aff-row3, .aff-row4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .aff-span-m { grid-column: 1 / -1; }
+  .aff-items li { grid-template-columns: minmax(0, 1fr); }
+  .aff-drop { margin-left: 0; }
+  .aff-tabs button { flex-basis: 40%; }
+  .aff-acts .btn, .aff-foot .btn { min-height: var(--touch); }
+  .aff-facts { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .aff-facts dd { margin-bottom: .55em; }
+  .aff-res li { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .aff-say { grid-column: 2 / -1; text-align: left; }
+  .aff-die { grid-template-columns: 5.5rem minmax(0, 1fr); }
+  .aff-roll { grid-column: 1 / -1; }
+  .aff-roll label { flex: 1; }
+  .aff-roll input { width: 100%; }
+  .aff-list .aff-pick-row { grid-template-columns: auto auto minmax(0, 1fr); }
+  .aff-list .aff-tag { grid-column: 3; justify-self: start; }
+  .aff-head > div { flex: 1 1 0; min-width: calc(100% - 9.5rem); }          /* название и крестик в одной строке, метка «видите только вы» под ними */
+  .aff-only { order: 3; }
+  .aff-track, .aff-track.n3 { grid-template-columns: minmax(0, 1fr); }
+  .aff-track li { display: flex; flex-wrap: wrap; gap: 0 .5em; padding: 0 0 .7em 1.5em; }
+  .aff-track li:last-child { padding-bottom: 0; }
+  .aff-track li::before { top: .3em; }
+  .aff-track li::after { left: calc(.35em - 1px); right: auto; top: .65em; bottom: -.3em; width: 2px; height: auto; }
+}
+
+/* Настройки кампании, раздел «Недуги» */
+.aff-set { margin-top: var(--sp-5); padding-top: var(--sp-4); border-top: 1px solid var(--border); }
+.aff-set-h { display: flex; align-items: center; gap: .45em; margin: 0; font-size: var(--fs-lg); }
+.aff-set-h .ic { color: var(--accent2); }
+.aff-note.is-hurt { --tone: var(--red); }

@@ -1,0 +1,167 @@
+/* Делёж добычи — сцена «Добыча распределена» (static/fx-deal.js). Тёмный тёплый зал, в луче — светлая ведомость на пергаменте,
+   сургучные печати цвета героев, внизу — медальоны героев. Конечное состояние каждого элемента задано свойствами, анимации —
+   только «откуда» (keyframes from + both): без движения всё сразу на местах. Цвета редкости — как у карт сундука. */
+.fxld { font-size: min(3.9vw, 2.35vh); cursor: pointer; color: #f3e4c4;
+  background: radial-gradient(ellipse 120% 90% at 50% 36%, #4a2d10 0%, #24150a 42%, #0b0604 78%, #060302 100%); }
+.fxld-glow { position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse 60% 48% at 50% 38%, rgba(255, 204, 110, .5), rgba(255, 160, 60, .16) 45%, transparent 70%);
+  animation: fxld-fade 1.2s ease-out both, fxld-breathe 5s ease-in-out 1.2s infinite alternate; }
+.fxld-rays { position: absolute; left: 50%; top: 38%; width: 170vmax; height: 170vmax; margin: -85vmax 0 0 -85vmax; pointer-events: none; border-radius: 50%;
+  background: repeating-conic-gradient(rgba(255, 210, 120, .16) 0 6deg, transparent 6deg 15deg);
+  -webkit-mask: radial-gradient(closest-side, #000 8%, transparent 62%); mask: radial-gradient(closest-side, #000 8%, transparent 62%);
+  opacity: .85; animation: fxld-fade 1.4s ease-out .2s both, fx-spin 60s linear infinite; }
+.fxld .fxn-cv { z-index: 5; }
+.fxld-stage { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; padding: max(2vh, .8em) 3vw max(1.6vh, .6em); --md: min(15vw, 9.5vh); }
+.fxld.many .fxld-stage { --md: min(12.5vw, 7.6vh); }
+.fxld-eb { flex: none; padding: .2em 0 .5em; font-family: var(--font-head); font-weight: 700; font-size: 1.05em; letter-spacing: .24em; text-transform: uppercase; text-align: center;
+  color: #ffd27a; text-shadow: 0 0 .8em rgba(255, 190, 80, .7); animation: fxld-fade .6s ease .15s both; }
+.fxld-mid { flex: 1 1 0; min-height: 0; width: 100%; display: grid; place-items: center; }
+
+/* ведомость: пергамент разворачивается сверху вниз между двумя валиками */
+.fxld-sheet { position: relative; width: min(94vw, 36em); max-height: 100%; }
+.fxld-paper { position: relative; padding: 1em 1.3em 1.1em; border-radius: .25em; color: #3a2412;
+  background: radial-gradient(ellipse at 50% 35%, #fff8e2 0%, #f6e5bc 52%, #e6c992 100%);
+  box-shadow: inset 0 0 2.4em rgba(150, 95, 35, .38), inset 0 0 0 .07em rgba(120, 75, 25, .35), 0 1.2em 3em rgba(0, 0, 0, .6), 0 0 4.5em rgba(255, 190, 90, .45);
+  animation: fxld-unroll .85s cubic-bezier(.3, .7, .3, 1) .35s both; }
+.fxld-roll { position: absolute; z-index: 2; left: -.7em; right: -.7em; top: -.55em; height: 1.1em; border-radius: .55em; pointer-events: none;
+  background: linear-gradient(180deg, #7a4a16 0%, #f3c66a 38%, #fff0b8 50%, #c88a2c 70%, #6a3c10 100%); box-shadow: 0 .25em .5em rgba(0, 0, 0, .55), 0 0 1em rgba(255, 200, 100, .35);
+  animation: fxld-fade .4s ease .2s both; }
+.fxld-roll.bot { top: calc(100% - .55em); animation: fxld-fade .4s ease .2s both, fxld-roll-down .85s cubic-bezier(.3, .7, .3, 1) .35s both; }
+.fxld-h { font-family: var(--font-head); font-size: 1.3em; font-weight: 700; text-align: center; letter-spacing: .05em; color: #5c2e0e;
+  padding-bottom: .3em; margin-bottom: .35em; border-bottom: .07em solid rgba(110, 60, 20, .35); animation: fxld-ink .5s ease-out .7s both; }
+.fxld-row { display: grid; grid-template-columns: minmax(0, 7.5em) minmax(0, 1fr) 2.4em; align-items: center; gap: .55em; padding: .35em 0;
+  border-bottom: .05em dashed rgba(110, 60, 20, .32); animation: fxld-ink .55s ease-out calc(.95s + var(--i) * .17s) both; }
+.fxld-who { font-family: var(--font-head); font-size: 1.08em; color: color-mix(in srgb, var(--hc) 58%, #2a1406); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fxld-what { display: flex; flex-wrap: wrap; gap: .28em; min-width: 0; }
+.fxld-chip { --cc: #c2a878; font-style: normal; font-family: var(--font-ui); font-size: .84em; line-height: 1.25; padding: .16em .62em; border-radius: 99em; max-width: 100%;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #2b1809; background: color-mix(in srgb, var(--cc) 30%, #fff4dc);
+  border: .08em solid color-mix(in srgb, var(--cc) 80%, #4a2c0e); transition: opacity .45s, filter .45s; }
+.fxld-chip.r1 { --cc: #4fb043; } .fxld-chip.r2 { --cc: #3a82de; } .fxld-chip.r3 { --cc: #9a58e0; } .fxld-chip.r4 { --cc: #e09a16; }
+.fxld-chip.r4 { box-shadow: 0 0 .5em rgba(240, 170, 40, .6); }
+.fxld-chip.coin { --cc: #e0a020; font-weight: 600; }
+.fxld-chip.coin::before { content: ""; display: inline-block; width: .7em; height: .7em; margin-right: .3em; border-radius: 50%; vertical-align: -.05em;
+  background: radial-gradient(circle at 35% 30%, #fff3c4, #e8b93a 55%, #9a6a12); }
+.fxld-chip.more { --cc: #9a8566; }
+.fxld-chip.gone { opacity: .3; filter: grayscale(.7); }
+.fxld-none { font-size: .86em; font-style: italic; color: rgba(60, 36, 18, .55); }
+
+/* сургучная печать цвета героя: падает и вдавливается; удар — на 0,47 с, вместе со звуком */
+.fxld-slot { position: relative; width: 2.4em; height: 2.4em; }
+.fxld-slot::after { content: ""; position: absolute; inset: -.1em; border-radius: 50%; border: .14em solid var(--hc); opacity: 0; pointer-events: none; }
+.fxld-seal { position: absolute; inset: 0; display: grid; place-items: center; opacity: 0; color: var(--hc); filter: drop-shadow(0 .12em .12em rgba(60, 20, 0, .45)); }
+.fxld-seal svg, .fxld-gm svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.fxld-seal .wax, .fxld-gm .wax { fill: currentColor; }
+.fxld-seal .rim, .fxld-gm .rim { fill: none; stroke: rgba(0, 0, 0, .28); stroke-width: 1.4; }
+.fxld-seal::after, .fxld-gm::after { content: ""; position: absolute; inset: 8%; border-radius: 50%; background: radial-gradient(circle at 34% 28%, rgba(255, 255, 255, .55), transparent 45%); }
+.fxld-seal b, .fxld-gm b { position: relative; z-index: 1; font-family: var(--font-head); font-size: 1.05em; color: rgba(255, 250, 240, .95); text-shadow: 0 .06em 0 rgba(0, 0, 0, .4); }
+.fxld-row.sealed .fxld-seal { opacity: 1; animation: fxld-seal .5s cubic-bezier(.5, 0, .75, 0) both; }
+.fxld-row.sealed .fxld-slot::after { animation: fxld-ring .6s ease-out .47s; }
+.fxld-rows { position: relative; }
+.fxld.forced .fxld-rows { min-height: 4.8em; }
+.fxld-gm { position: absolute; z-index: 3; right: -.9em; top: 50%; margin-top: -2.25em; width: 4.5em; height: 4.5em; display: grid; place-items: center; opacity: 0; color: #c41f24; filter: drop-shadow(0 .2em .25em rgba(60, 10, 0, .5)); }
+.fxld-gm b { font-size: 1.9em; }
+.fxld-sheet.gm-sealed .fxld-gm { opacity: 1; animation: fxld-seal .5s cubic-bezier(.5, 0, .75, 0) both; }
+
+/* итог: строка «Итого» и под ней поле для штампа — место оставлено заранее, штамп не закрывает строк */
+.fxld-total { display: flex; justify-content: space-between; align-items: baseline; gap: 1em; margin-top: .45em; padding-top: .35em; border-top: .2em double rgba(110, 60, 20, .4);
+  font-family: var(--font-head); color: #5c2e0e; visibility: hidden; }
+.fxld-total b { font-size: 1.08em; text-align: right; }
+.fxld-sign { display: flex; justify-content: center; align-items: center; min-height: 3.3em; padding-top: .35em; }
+.fxld-stamp { position: relative; z-index: 4; padding: .22em .7em; border: .2em double #c8251c; border-radius: .2em; color: #c8251c; white-space: nowrap;
+  font-family: var(--font-head); font-weight: 700; font-size: 1.4em; line-height: 1.1; letter-spacing: .08em; text-transform: uppercase;
+  background: rgba(220, 50, 30, .07); transform: rotate(-5deg); opacity: 0; mix-blend-mode: multiply; pointer-events: none; }
+.fxld-stage.over .fxld-total { visibility: visible; animation: fxld-ink .45s ease-out both; }
+.fxld-stage.over .fxld-stamp { opacity: .93; animation: fxld-slam .42s cubic-bezier(.5, 0, .75, 0) both; }
+.fxld-sheet.thud { animation: fxld-thud .22s ease-out; }
+.fxld-sheet.slam { animation: fxld-slam-shake .45s ease-out; }
+
+.fxld-final { flex: none; min-height: 3.4em; margin-top: .5em; text-align: center; visibility: hidden; }
+.fxld-stage.over .fxld-final { visibility: visible; animation: fxld-rise .6s ease-out .3s both; }
+.fxld-title { font-family: var(--font-head); font-weight: 700; font-size: min(7.6vw, 5.2vh); line-height: 1.1; color: #ffd98a;
+  background: linear-gradient(180deg, #fff6d6 10%, #ffcf6a 55%, #e08a22 95%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 .4em rgba(255, 170, 60, .6)); }
+.fxld-sub { margin-top: .15em; font-size: .95em; color: #f1dcae; }
+
+/* медальоны героев: цвет героя, портрет; доля прилетает — вспышка цветом лучшей вещи */
+.fxld-party { flex: none; display: flex; flex-wrap: wrap; justify-content: center; gap: .5em 1em; max-width: 100%; padding-top: .55em; }
+.fxld-hero { width: calc(var(--md) + 2.6em); display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0;
+  animation: fxld-rise .5s ease-out calc(.5s + var(--i) * .08s) both; --gc: #ffc85a; }
+.fxld-med { position: relative; width: var(--md); height: var(--md); border-radius: 50%; display: grid; place-items: center;
+  background: radial-gradient(circle at 40% 32%, color-mix(in srgb, var(--hc) 70%, #fff), color-mix(in srgb, var(--hc) 55%, #120a05) 70%);
+  border: .2em solid var(--hc); box-shadow: 0 0 0 .1em rgba(0, 0, 0, .55), 0 .35em .9em rgba(0, 0, 0, .55); transition: box-shadow .5s; }
+.fxld-med img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.fxld-med > b { font-family: var(--font-head); font-size: calc(var(--md) * .42); color: #fffaf0; text-shadow: 0 .05em .15em rgba(0, 0, 0, .5); }
+.fxld-med::after { content: ""; position: absolute; inset: -.2em; border-radius: 50%; border: .18em solid var(--gc); opacity: 0; pointer-events: none; }
+.fxld-hero.got .fxld-med { box-shadow: 0 0 0 .1em rgba(0, 0, 0, .55), 0 0 1em .2em var(--gc), 0 0 2.4em .5em color-mix(in srgb, var(--gc) 45%, transparent); }
+.fxld-med.pulse { animation: fxld-pulse .5s ease-out; }
+.fxld-med.pulse::after { animation: fxld-ring .7s ease-out; }
+.fxld-ok { position: absolute; right: -.25em; bottom: -.1em; width: calc(var(--md) * .34); height: calc(var(--md) * .34); min-width: 1.3em; min-height: 1.3em; border-radius: 50%;
+  display: grid; place-items: center; font-style: normal; font-weight: 700; font-size: max(.8em, calc(var(--md) * .2)); color: #fff;
+  background: var(--hc); box-shadow: 0 0 0 .12em #1a0f06, 0 0 .6em var(--hc); transform: scale(0); }
+.fxld-hero.ok .fxld-ok { transform: none; animation: fxld-pop .35s cubic-bezier(.3, 1.6, .5, 1) both; }
+.fxld-name { max-width: 100%; margin-top: .3em; font-family: var(--font-head); font-size: .95em; color: color-mix(in srgb, var(--hc) 50%, #fff6e0);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fxld-got { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.5em; max-width: 100%;
+  font-style: normal; font-size: .78em; line-height: 1.25; color: #f6e2b4; visibility: hidden; }
+.fxld-hero.got .fxld-got { visibility: visible; animation: fxld-fade .4s ease-out both; }
+.fxld-hint { flex: none; min-height: 1.4em; margin-top: .3em; font-size: .8em; font-style: italic; color: rgba(240, 225, 195, .7); }
+
+/* вещь в полёте с ведомости к медальону: светится цветом редкости над тёмным залом */
+.fxld-fly { position: absolute; z-index: 6; pointer-events: none; --rc: #f1e6cf; color: var(--rc); background: rgba(30, 19, 8, .94); border-color: var(--rc);
+  box-shadow: 0 0 .8em var(--rc), 0 0 2em color-mix(in srgb, var(--rc) 45%, transparent); transition: none; }
+.fxld-fly.r1 { --rc: #9be38f; } .fxld-fly.r2 { --rc: #8cc0ff; } .fxld-fly.r3 { --rc: #cfa2ff; } .fxld-fly.r4 { --rc: #ffc85a; }
+
+/* экран игрока: своя квитанция крупно, свой медальон, внизу после итога — доли остальных */
+.fxld.mine .fxld-stage { --md: min(30vw, 13vh); }
+.fxld.mine .fxld-sheet { width: min(94vw, 30em); }
+.fxld.mine .fxld-paper { font-size: 1.12em; }
+.fxld.mine .fxld-h { font-size: 1.45em; }
+/* своя строка: имя и печать сверху, вещи — во всю ширину квитанции, без обрезки */
+.fxld.mine .fxld-row { grid-template-columns: minmax(0, 1fr) 2.8em; grid-template-areas: "who slot" "what what"; row-gap: .4em; padding: .5em 0 .75em; }
+.fxld.mine .fxld-who { grid-area: who; font-size: 1.3em; }
+.fxld.mine .fxld-slot { grid-area: slot; width: 2.8em; height: 2.8em; }
+.fxld.mine .fxld-what { grid-area: what; justify-content: center; gap: .35em; }
+.fxld.mine .fxld-chip { font-size: 1em; padding: .22em .8em; white-space: normal; text-align: center; }
+.fxld.mine .fxld-rows .fxld-gm { top: 0; margin-top: -.2em; right: -.5em; width: 3.6em; height: 3.6em; }
+.fxld.mine .fxld-rows .fxld-gm b { font-size: 1.5em; }
+.fxld.mine.forced .fxld-rows { min-height: 0; }
+.fxld.mine.forced .fxld-what { padding-right: 2.6em; }
+.fxld.mine .fxld-hero { width: calc(var(--md) + 5em); }
+.fxld.mine .fxld-name { font-size: 1.2em; }
+.fxld.mine.multi .fxld-stage { --md: min(21vw, 10vh); }        /* несколько своих героев — медальоны в ряд */
+.fxld.mine.multi .fxld-hero { width: calc(var(--md) + 3.2em); }
+.fxld.mine .fxld-got { font-size: .92em; }
+.fxld-rest { flex: none; display: flex; flex-wrap: wrap; justify-content: center; gap: .15em .9em; max-width: min(94vw, 40em);
+  margin-top: .35em; padding-top: .4em; border-top: .06em solid rgba(255, 210, 122, .25); font-size: .8em; line-height: 1.35; color: #ead7ad; visibility: hidden; }
+.fxld-rest-h { width: 100%; text-align: center; font-family: var(--font-head); font-size: .85em; letter-spacing: .16em; text-transform: uppercase; color: #ffd27a; }
+.fxld-rest-i { white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.fxld-rest-i b { font-family: var(--font-head); font-weight: 700; color: color-mix(in srgb, var(--hc) 55%, #fff6e0); }
+.fxld-stage.over .fxld-rest { visibility: visible; animation: fxld-fade .5s ease-out .7s both; }
+
+/* общая ведомость на узком экране, героев больше четырёх: медальоны теснее и без подписи доли — она есть в ведомости */
+@media (max-width: 600px) {
+  .fxld.many:not(.mine) .fxld-got { display: none; }
+  .fxld.many:not(.mine) .fxld-hero { width: calc(var(--md) + 1.7em); }
+  .fxld.many:not(.mine) .fxld-party { gap: .35em .7em; }
+}
+
+/* нажатие во время сцены — сразу итог: всё вступление уже на местах */
+.fxld-stage.fin .fxld-row, .fxld-stage.fin .fxld-hero, .fxld-stage.fin .fxld-h, .fxld-stage.fin .fxld-eb, .fxld-stage.fin .fxld-paper,
+.fxld-stage.fin .fxld-roll, .fxld-stage.fin .fxld-seal, .fxld-stage.fin .fxld-gm, .fxld-stage.fin .fxld-ok { animation: none; }
+
+@keyframes fxld-fade { from { opacity: 0; } }
+@keyframes fxld-breathe { from { opacity: .85; } to { opacity: 1; } }
+@keyframes fxld-unroll { from { clip-path: inset(0 0 100% 0); } 99.9% { clip-path: inset(0 0 0 0); } to { clip-path: none; } }
+@keyframes fxld-roll-down { from { top: -.55em; } }
+@keyframes fxld-ink { from { opacity: 0; filter: blur(.15em); transform: translateX(-.35em); } }
+@keyframes fxld-seal { 0% { opacity: 0; transform: translateY(-2.6em) scale(2.6) rotate(-24deg); } 92% { opacity: 1; transform: scale(.88, 1.1); } 100% { opacity: 1; transform: none; } }
+@keyframes fxld-ring { 0% { opacity: .95; transform: scale(.8); } 100% { opacity: 0; transform: scale(2); } }
+@keyframes fxld-slam { 0% { opacity: 0; transform: rotate(-16deg) scale(2.6); } 85% { opacity: 1; transform: rotate(-5deg) scale(.94); } 100% { transform: rotate(-5deg); } }
+@keyframes fxld-thud { 30% { transform: translateY(.14em) scale(.995); } }
+@keyframes fxld-slam-shake { 15% { transform: translate(-.25em, .2em) rotate(-.4deg); } 35% { transform: translate(.25em, -.15em) rotate(.35deg); } 60% { transform: translate(-.12em, .08em); } }
+@keyframes fxld-rise { from { opacity: 0; transform: translateY(1.1em); } }
+@keyframes fxld-pulse { 35% { transform: scale(1.18); } }
+@keyframes fxld-pop { from { transform: scale(0); } }
+
+@media (prefers-reduced-motion: reduce) { .fxld-rays { animation: none; } .fxld-sheet.thud, .fxld-sheet.slam { animation: none; } }
+.fx-reduced .fxld-rays, .fx-reduced .fxld-sheet.thud, .fx-reduced .fxld-sheet.slam { animation: none; }

@@ -132,9 +132,11 @@ def check_publishable():
 def note_item(it):
     """Пункт «Что нового» для описания выпуска: общий пункт ({"text", "more"}) — с подробностями вложенным списком
     (сайт показывает их подсказкой при наведении)."""
+    def plain(text):                       # [«Отряд»](/campaign/~/party) ведёт на страницу сайта: на GitHub — просто текст
+        return re.sub(r"\[([^\]]+)\]\(/[^)]*\)", r"\1", str(text))
     if isinstance(it, dict):
-        return f"- {it.get('text', '')}\n" + "".join(f"  - {m}\n" for m in it.get("more") or [])
-    return f"- {it}\n"
+        return f"- {plain(it.get('text', ''))}\n" + "".join(f"  - {plain(m)}\n" for m in it.get("more") or [])
+    return f"- {plain(it)}\n"
 
 
 def publish(archive, version, commit, whats_new, repo):

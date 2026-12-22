@@ -36,6 +36,7 @@ start = q("SELECT world_start FROM sessions WHERE number = 1 AND campaign_id = ?
 ok(start == t + 8 * 60, "начало сессии отмечено временем мира")
 before = q("SELECT world_time FROM campaigns WHERE id = ?", (cid,))[0]["world_time"]
 gm.post(f"/campaign/{cid}/rest", data={"csrf_token": gm.t, "kind": "long", "pc": [torin]})
+gm.post(f"/rest/{q('SELECT MAX(id) i FROM rests')[0]['i']}/close", data={"csrf_token": gm.t})
 ok(q("SELECT world_time FROM campaigns WHERE id = ?", (cid,))[0]["world_time"] == before + 8 * 60, "долгий отдых — +8 часов в мире")
 ok(any("В мире прошло 8 часов" in r["text"] for r in q("SELECT text FROM log_entries")), "в логе отдыха — сколько прошло в мире")
 gm.post(f"/campaign/{cid}/undo", data={"csrf_token": gm.t})

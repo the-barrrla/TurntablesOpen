@@ -2,7 +2,7 @@
 и «Последние приобретения» на листе. Расчётов правил здесь нет — только то, как показать уже посчитанное в app.py."""
 import json
 
-from . import classes_data, dnd_data
+from . import classes_data, dnd_data, hero_gifts
 
 
 def plural(n, one, few, many):
@@ -174,7 +174,7 @@ def result(ch, plan, calc_new, rows, parts, hp):
                  for a in calc_new["abilities"] if a["score"] != was.get(a["id"], a["score"])]
     # умения нового уровня; подкласс, выбранный сейчас, приносит и свои умения прежних уровней
     feats = [{"lvl": f[0], "name": f[1], "sub": bool(f[4])} for f in classes_data.features_up_to(cls_id, sub.get("id"), plan["new"])
-             if f[0] == plan["new"] or (f[4] and not had_sub)]
+             if (f[0] == plan["new"] or (f[4] and not had_sub)) and not (calc_new["gifts"]["style_off"] and hero_gifts.is_style(f))]
     had = {sp["id"] for sp in calc["spells"]}
     spells = []
     for sp in calc_new["spells"]:
@@ -261,7 +261,7 @@ def gains(db, ch):
             history.append({"level": lv, "lid": v["lid"], "saved": True, "features": [f["name"] for f in v["features"]],
                             "spells": [c["sp"]["name"] for c in v["spells"]], "chosen": v["chosen"], "hp": v["hp"].get("gain")})
         else:
-            names = [f[1] for f in classes_data.features_at(cls_id, sub_id, lv)]
+            names = [f[1] for f in classes_data.features_at(cls_id, sub_id, lv) if not (calc["gifts"]["style_off"] and hero_gifts.is_style(f))]
             if names:
                 history.append({"level": lv, "lid": None, "saved": False, "features": names, "spells": [], "chosen": [], "hp": None})
     return {"new": new, "history": history} if new or history else None

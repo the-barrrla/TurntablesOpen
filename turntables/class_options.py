@@ -877,6 +877,8 @@ NUM_KEYS = {"init", "speed", "hp_lvl", "ac_armor", "ac_heavy", "ac_dual", "darkv
 LIST_KEYS = {"skills", "expert", "saves", "save_or", "senses", "move", "resist", "immune", "prof", "spell_notes",
              "ac_unarmored", "res", "cantrips", "weapons", "attacks", "spell_list"}
 DICT_KEYS = {"notes", "adv", "always", "innate", "expanded", "check_add"}
+# механика умений: список описаний, у каждого — откуда оно (src)
+MECH_KEYS = {"on_hit", "stance", "react", "act", "pool", "trigger"}
 
 
 def empty_fx():
@@ -904,6 +906,8 @@ def merge_fx(acc, fx, c, label):
             note = _ev(fx.get("spells_note", ""), c)
             for lv, names in v.items():
                 acc.setdefault("spells", []).extend((label, int(lv), n, note) for n in names)
+        elif k in MECH_KEYS:
+            acc.setdefault(k, []).extend(dict(x, src=x.get("src") or label) for x in v)
         elif k in NUM_KEYS:
             acc.setdefault(k, []).append((label, v))
         elif k in LIST_KEYS:

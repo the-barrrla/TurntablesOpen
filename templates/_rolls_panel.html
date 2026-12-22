@@ -3,7 +3,14 @@
   {% if not heroes and not npcs %}
   <p class="muted">В кампании нет героев с игроками и НПС, просить некого.</p>
   {% else %}
-  <form method="post" action="{{ url_for('gm_rolls', cid=c.id) }}" class="roll-ask">
+  {% if heroes %}
+  <div class="rq-ask-tabs" role="radiogroup" aria-label="Что просим">
+    {% for v, ic, n, sub in [('', 'u-dice', 'Любой бросок', 'что угодно'), ('fear', 'u-eye', 'Страх', 'Мудрость'), ('horror', 'u-mad', 'Ужас', 'Харизма')] %}
+    <label><input type="radio" name="rq-ask" value="{{ v }}" {{ 'checked' if not v }}>{{ icon(ic) }}<span><b>{{ n }}</b><small>{{ sub }}</small></span></label>
+    {% endfor %}
+  </div>
+  {% endif %}
+  <form method="post" action="{{ url_for('gm_rolls', cid=c.id) }}" class="roll-ask" data-ask-for="">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="rq-field">Что бросают <span class="muted small">(можно несколько)</span>
       {% for group, items in choices %}
@@ -25,6 +32,7 @@
     <label class="rq-field">Подсказка игроку <span class="muted small">(необязательно)</span><input name="note" maxlength="200" placeholder="Вы прислушиваетесь к шорохам за дверью"></label>
     <div class="rq-more">
     <label class="check rq-pill" data-tip="Групповая проверка|успех, если справилась хотя бы половина"><input type="checkbox" name="group" value="1"> {{ icon('u-users') }} Групповая проверка</label>
+    <label class="check rq-pill" data-tip="Тайный бросок|у игроков будет просто «Спасбросок» или «Проверка»: без названия, без бонуса. Преимущество и помеху ставите вы"><input type="checkbox" name="hide" value="1"> {{ icon('u-lock') }} Скрыть, что именно бросают</label>
     <details class="roll-vs"><summary>{{ icon('u-eye') }} Скрытность отряда против… <span class="muted small">(кто из врагов и НПС заметит)</span></summary>
       <p class="muted small">Отметьте врагов и НПС: в итогах будет видно, кого из героев заметили. Число — пассивное Восприятие; у НПС оно задаётся в его карточке.</p>
       {% set vsc = roll_vs_choices(c.id) %}{% if vsc %}<div class="vs-picks">{% for v in vsc %}<label class="check rq-pill vs-pick" data-tip="{{ v.name }}|{{ 'НПС' ~ (', в сцене' if v.scene else '') ~ '; ' if v.npc }}пассивное Восприятие {{ v.pp }}{{ ' (' ~ (v.how or 'своё число') ~ ')' if v.npc }}"><input type="checkbox" name="vs" value="{{ v.id }}"> {% if v.npc %}<span class="vs-npc">НПС</span> {% endif %}{{ v.name }} <b class="vs-pp">{{ v.pp }}</b></label>{% endfor %}</div>{% endif %}
@@ -52,6 +60,7 @@
     <button class="btn rq-ask-btn">{{ icon('u-dice') }} Попросить бросок</button>
     <p class="muted small rq-hint">У игроков откроется окно с бонусом героя и полем для выпавшего на d20. Сл и итог видите только вы. Форма не сбрасывается, можно сразу просить ещё.</p>
   </form>
+  {% if heroes %}{% include "_fear_form.html" %}{% include "_horror_form.html" %}{% endif %}
   {% endif %}
 </section>
 

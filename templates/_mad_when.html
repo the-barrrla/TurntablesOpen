@@ -1,0 +1,3 @@
+{# Когда просить ужас и безумие: общая таблица для окон «Свести с ума» и «Ужас» (turntables/madness_data.py, WHEN). #}
+<table><tr><th>Что случилось</th><th>Что применить</th><th>Сл</th></tr>
+  {% for what, do, dc in mad_when %}<tr><td>{{ what }}</td><td>{{ do }}</td><td>{% if dc[0].isdigit() %}<i class="aff-dc">Сл </i>{% endif %}{{ dc }}</td></tr>{% endfor %}</table>

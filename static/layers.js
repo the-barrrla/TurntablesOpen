@@ -13,7 +13,8 @@
      Layers.wait(вид, подпись)  — показать нельзя: окно ждёт и попадает в строку «Ещё N ждут».
    Заставка (hold) короткая — её не обрывают: остальные ждут, пока она доиграет.
 
-   Здесь же — постоянные зоны: тосты одной колонкой поверх всего (не больше трёх, одинаковые склеиваются «×3», остальные — «и ещё N»),
+   Здесь же — постоянные зоны: тосты одной колонкой поверх всего (не больше трёх, одинаковые склеиваются «×3», остальные — «и ещё N»;
+   пока открыто окно броска, уведомления от других ждут — иначе на телефоне они закрывают его заголовок),
    нижний левый угол для значков (свёрнутый материал) и высота нижней панели телефона (--ly-bottom), над которой
    стоят «Ваш ход!», «Нет связи» и карточка туториала. Стили — static/layers.css. */
 (function () {
@@ -175,6 +176,7 @@
     }
     var sig = (top || '') + '|' + busy;
     if (sig !== lastSig) { lastSig = sig; fire('layers:change'); }
+    holdToasts();
     paint();
   }
   // строка «Ещё 2 ждут: тайное послание, итог повышения» внизу открытого окна
@@ -222,8 +224,9 @@
     return res;
   };
   function toastEls(stack) {
+    var wait = stack.classList.contains('ly-hold');       // ждущие в план стопки не входят: место — сообщениям сайта
     return Array.prototype.filter.call(stack.children, function (c) {
-      return (c.classList.contains('toast') || c.classList.contains('fb-toast')) && !c.classList.contains('out');
+      return ((c.classList.contains('toast') && !wait) || c.classList.contains('fb-toast')) && !c.classList.contains('out');
     });
   }
   function toastText(el) {
@@ -256,6 +259,23 @@
     }
   }
   L.arrangeToasts = arrange;
+  /* Окно броска (и всё, что живёт в #check-modal: «Ваш ход!», «Новый уровень!») читают первым. Уведомления от других
+     («Мастер изменил — …», .toast) на это время прячутся и выходят, когда окно закроют; их срок в это время не кончается
+     (static/live.js). Сообщения самого сайта (.fb-toast: ошибки, «Сохранено») видны как раньше — они про то, что человек
+     делает сейчас. Возврат с паузой: следом за одним окном часто сразу открывается другое. */
+  var hold = false, freeT = 0, HOLD_TAIL = 400;
+  L.holding = function () { return hold; };
+  function setHold(on) {
+    hold = on;
+    doc.querySelectorAll('.toasts').forEach(function (s) { s.classList.toggle('ly-hold', on); arrange(s); });
+    if (!on) fire('layers:toasts');
+  }
+  function holdToasts() {
+    var cur = active(), on = !!(cur.roll || cur.own || cur.notice);
+    if (on) { clearTimeout(freeT); freeT = 0; if (!hold) setHold(true); }
+    else if (hold && !freeT) freeT = setTimeout(function () { freeT = 0; setHold(false); }, HOLD_TAIL);
+  }
+  L.holdToasts = holdToasts;
   // закрыли склеенный тост — закрываются и все его копии
   doc.addEventListener('click', function (e) {
     var x = e.target.closest && e.target.closest('.toast-x, .fb-x'); if (!x) return;
@@ -275,6 +295,7 @@
       });
       s._ly.observe(s, {childList: true});
       stacks.push(s);
+      s.classList.toggle('ly-hold', hold);
       arrange(s); home(s);
     });
   }
@@ -345,14 +366,34 @@
     root.style.setProperty('--ly-bar', h + 'px');
     // липкая панель сохранения формы у нижнего края: «Ваш ход!», «Нет связи» и значки встают над ней, а не на кнопку «Сохранить»
     var lift = 0, edge = vh - (h ? h + 8 : 12);
-    doc.querySelectorAll('.charwin-actions, .prep-actions').forEach(function (el) {
+    // полоса выбора нулевой сессии (.zp-bar) — только если доходит до угла значков, то есть на телефоне
+    doc.querySelectorAll('.charwin-actions, .prep-actions, .zp-bar').forEach(function (el) {
       if (!el.getClientRects().length) return;
       var r = el.getBoundingClientRect();
+      if (el.classList.contains('zp-bar') && r.left > 76) return;
       if (r.bottom > edge - 60 && r.top < vh) lift = Math.max(lift, Math.round(vh - r.top + 8));
     });
     if (lift) root.style.setProperty('--ly-lift', lift + 'px'); else root.style.removeProperty('--ly-lift');
     var d = doc.getElementById('ly-dock'); if (!d) return;
-    var low = Math.max(h ? h + 8 : 12, lift), side = d.offsetLeft + d.offsetWidth;
+    d.hidden = !d.children.length;       // размеры ниже — у видимого
+    var side = d.offsetLeft + d.offsetWidth, act = doc.querySelector('.charwin-actions[data-turn-slot]');
+    // широкое окно «Действие»: кружок задевает только пустой край панели — стоит в своём углу, как чат справа, а не над полями
+    var aside = act && act.getBoundingClientRect().left + 12 >= side;
+    var low = Math.max(h ? h + 8 : 12, aside ? 0 : lift);
+    // телефон: полосу хода развернули — над ней кружок с кистью закрыл бы поля; вернётся, как только её свернут.
+    // Границы те же, что у small() в static/turn-panel.js: на планшете полоса развёрнута сразу, и кисть там остаётся
+    d.classList.toggle('ly-nobrush', !aside && !!doc.querySelector('[data-turn-slot] > #turn-panel:not(.min, [hidden])') &&
+      window.matchMedia('(max-width: 640px), (max-height: 480px)').matches);
+    // телефон, окно «Действие» в свой ход: у кружка с кистью место в строке полосы хода — над панелью он закрывал бы поля
+    var strip = lift && window.innerWidth <= 560 && d.children.length === 1 && d.firstElementChild.classList.contains('sk-fab')
+      ? doc.querySelector('[data-turn-slot] > #turn-panel.min:not([hidden])') : null;
+    if (strip) {
+      var sr = strip.getBoundingClientRect();
+      root.style.setProperty('--ly-row', Math.round(side - sr.left + 8) + 'px');
+      d.style.bottom = Math.round(vh - (sr.top + sr.bottom) / 2 - d.offsetHeight / 2) + 'px';
+      return;
+    }
+    root.style.removeProperty('--ly-row');
     // значки встают над карточкой туториала и строкой музыки, если те в том же углу и не сбоку от значков;
     // над панелью хода — только если иначе легли бы на неё (над липкой панелью кнопок формы она встаёт в тот же ряд, что и значки)
     doc.querySelectorAll('.tut-card, .mu-line, #turn-panel').forEach(function (el) {
@@ -363,11 +404,13 @@
       low = Math.max(low, Math.round(vh - r.top + 8));
     });
     d.style.bottom = low + 'px';
-    d.hidden = !d.children.length;
+    // раскрыт список хода во весь экран: кружку негде встать, кроме шапки сайта, — пока прячется
+    var head = doc.querySelector('[data-turn-slot] .tp-sheet') && doc.querySelector('.topbar');
+    if (head && vh - low - d.offsetHeight < head.getBoundingClientRect().bottom) d.hidden = true;
   }
   L.layout = layout;
 
-  function tick() { sweep(); paint(); watchToasts(); layout(); }
+  function tick() { sweep(); holdToasts(); paint(); watchToasts(); layout(); }
   function start() {
     watchModals();
     changed(); tick();

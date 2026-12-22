@@ -17,6 +17,7 @@ from turntables import class_options as CO
 from turntables import classes_data as CD
 from turntables import dnd_data as D
 from turntables import inventory
+from turntables import hero_gifts
 from turntables import reference
 from turntables import rules_text
 
@@ -181,6 +182,9 @@ def _catalog(calc):
             put(_entry(name, f"Особенность расы: {label}", text, ref=ref, of="особенности"))
         for key, rname, *_rest in src.get("res") or []:
             by_key.setdefault(key, _race_trait(key, rname, traits + ((race.get("traits") or []) if src is subrace else [])))
+
+    for name, text in hero_gifts.counters(calc):          # заклинание, данное Мастером этому герою
+        put(_entry(name, "Дар Мастера", text))
 
     for f in calc.get("feats") or []:
         put(_entry(f["name"], "Черта", f.get("desc", ""), ref=("feats", f["id"]), of="черты"))

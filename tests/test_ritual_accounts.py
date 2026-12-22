@@ -54,9 +54,9 @@ old.execute("INSERT INTO ritual_seat(uid,rid,name,alias) VALUES (7,2,'Тоня',
 ok(len(old.execute("SELECT * FROM ritual_seat WHERE uid=7").fetchall()) == 2, "тот же человек может сидеть и в другом сборе")
 
 # --- подготовка: игроки с аккаунтом и новички вместе; мест должно быть 3–8 на всех
-r = manage("prepare", cid=cid, names="Зоя", player=[str(ANNA["id"])])
+r = manage("prepare", cid=cid, names="Ева", player=[str(ANNA["id"])])
 ok(r.status_code == 400 and "мест" in r.text, "двух мест мало — сбор не готовится")
-rid = prepare([ANNA["id"], ANNA["id"]], ["Зоя", "Нина", "Ника"])
+rid = prepare([ANNA["id"], ANNA["id"]], ["Ева", "Нина", "Ника"])
 rows = q("SELECT * FROM ritual_seat WHERE rid=? ORDER BY id", (rid,))
 ok(len(rows) == 4 and rows[0]["uid"] == ANNA["id"] and rows[0]["alias"] == "" and rows[0]["name"] == "Анна",
    "место игрока — с его аккаунтом и именем, без логина со свитка; повтор отметки не дублирует место")
@@ -88,7 +88,7 @@ ok(untouched() and not q("SELECT 1 FROM ritual_seat WHERE rid=?", (rid,)), "«О
 
 # --- тот же игрок приходит на следующий сбор; кто не пришёл — остаётся с аккаунтом
 newcid = x("INSERT INTO campaigns(name, number, created_at) VALUES ('Новая', 9, '')")
-r = gm.post("/admin/ritual", data=dict(action="prepare", csrf_token=gm.t, cid=newcid, names="Зоя\nНина",
+r = gm.post("/admin/ritual", data=dict(action="prepare", csrf_token=gm.t, cid=newcid, names="Ева\nНина",
                                        player=[str(ANNA["id"]), str(q("SELECT id FROM users WHERE username='Борис'")[0]["id"])]))
 ok(r.status_code == 302, "тот же игрок снова за столом нового сбора")
 rid2 = q("SELECT id FROM ritual_run WHERE phase='draft'")[0]["id"]
@@ -107,6 +107,6 @@ ok(untouched() and q("SELECT 1 FROM users WHERE id=?", (boris_id,)), "аккау
 ok(q("SELECT 1 FROM campaign_members WHERE campaign_id=? AND user_id=?", (newcid, ANNA["id"])) and
    q("SELECT 1 FROM campaign_members WHERE campaign_id=? AND user_id=?", (newcid, boris_id)),
    "отмеченные Мастером игроки попали в новую кампанию, даже пропустив вечер")
-ok(not q("SELECT 1 FROM users WHERE username IN ('Зоя','Нина') OR login LIKE 'r-%'"), "аккаунты не пришедших новичков удалены")
+ok(not q("SELECT 1 FROM users WHERE username IN ('Ева','Нина') OR login LIKE 'r-%'"), "аккаунты не пришедших новичков удалены")
 ok(len(q("SELECT * FROM ritual_seat WHERE uid=?", (ANNA["id"],))) == 1, "история мест не мешает: у игрока место только в последнем сборе")
 print("ALL OK")

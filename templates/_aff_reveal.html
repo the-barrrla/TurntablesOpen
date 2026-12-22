@@ -1,0 +1,21 @@
+{# «Раскрыть»: кто узнаёт и что рассказать. #}
+<form class="aff-form aff-two" data-aff-form action="{{ url_for('aff_reveal', aid=x.id) }}">
+  <div>
+    <fieldset class="aff-f"><legend>Кто узнаёт</legend>
+      <div class="aff-grid">{% for h in party %}{{ ap.pick('who', h, who is none or h.id in who) }}{% else %}<p class="muted">Игроков пока нет.</p>{% endfor %}</div>
+    </fieldset>
+    {{ ap.toggle('tv', 'Показать на телевизоре и в общем логе', x.d.tv if x.d.tv is defined else True) }}
+    <fieldset class="aff-f"><legend>Что рассказать</legend>
+      <div class="aff-grid">{% for k, t, text, on in told %}{{ ap.opt('tell_' ~ k, t, text, x.d.told[k] if x.d.told is defined and k in x.d.told else on and x.d.told is not defined, show=k) }}{% endfor %}</div>
+    </fieldset>
+    <label class="aff-f"><span>Ваши слова (можно не писать)</span><input name="words" maxlength="300" autocomplete="off" value="{{ x.d.words or '' }}" data-aff-mirror="words"></label>
+    <div class="aff-foot"><button class="btn">Раскрыть</button><button type="button" class="btn btn-ghost" data-aff-go="now">Отмена</button></div>
+  </div>
+  <aside class="aff-prev">
+    <p>Было у игрока</p>
+    <div class="aff-mini">{% set was = spec.was(x) if spec.was else none %}{% if was %}<b>{{ was[0] }}</b><span>{{ was[1] }}</span>{% elif x.stage == 'hidden' or x.stage == 'cured' %}<b>Ничего</b>{% else %}<b>{{ spec.public }}</b><span>чем, пока неизвестно</span>{% endif %}</div>
+    <p>Станет</p>
+    <div class="aff-mini"><b data-aff-name="{{ spec.unnamed }}">{{ x.name }}</b><em data-aff-mirror-to="words">{{ x.d.words or '' }}</em>
+      {% for k, t, text, on in told if k != 'name' %}<span data-aff-shown="{{ k }}"{{ ' hidden' if not on }}>{{ text }}</span>{% endfor %}</div>
+  </aside>
+</form>

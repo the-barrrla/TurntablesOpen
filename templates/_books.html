@@ -1,0 +1,67 @@
+{# Книги и листы из книг среди вещей: сумка героя, лист героя, общая добыча, «Рядом». Правила — turntables/books.py.
+   b — book_item(it): {kind: book|sheet, id, cid, name, sub, pic, new, pages, fit, book, read}.
+   Кнопки работают через static/books.js: data-tome="read|sheet|insert|shelf|give|edit". Стили — static/books.css. #}
+
+{% macro read(b, small=true, ghost=true) -%}
+<button type="button" class="btn{{ ' btn-small' if small }}{{ ' btn-ghost' if ghost }}" data-tome="{{ 'sheet' if b.kind == 'sheet' else 'read' }}" data-id="{{ b.id }}" aria-label="Читать: {{ b.name }}">Читать</button>
+{%- endmacro %}
+
+{# лист, для которого в той же сумке есть книга, — сразу «Вложить» #}
+{% macro main_act(b) -%}
+{% if b.fit %}<button type="button" class="btn btn-small" data-tome="insert" data-id="{{ b.id }}" data-book="{{ b.fit }}">Вложить</button>{% elif b.read %}{{ read(b) }}{% endif %}
+{%- endmacro %}
+
+{% macro move_menu(b, chid) %}
+{% if b.fit %}<button type="button" class="linkbtn" data-tome="sheet" data-id="{{ b.id }}">{{ icon('u-book') }} Читать</button>{% endif %}
+{% set to = book_heroes(b.cid, chid) %}
+{% if to %}<p class="tome-mh">Отдать</p>
+{% for h in to %}<button type="button" class="linkbtn" data-tome="give" data-kind="{{ b.kind }}" data-id="{{ b.id }}" data-cid="{{ b.cid }}" data-to="{{ h.id }}">{{ icon('u-user') }} {{ h.name }}</button>
+{% endfor %}{% endif %}
+<button type="button" class="linkbtn" data-tome="give" data-kind="{{ b.kind }}" data-id="{{ b.id }}" data-cid="{{ b.cid }}" data-to="loot">{{ icon('u-chest') }} В общую добычу</button>
+{% endmacro %}
+
+{% macro name(b, cls) -%}
+{% if b.read %}<button type="button" class="{{ cls }} tome-open" data-tome="{{ 'sheet' if b.kind == 'sheet' else 'read' }}" data-id="{{ b.id }}">{{ b.name }}</button>{% else %}<span class="{{ cls }}">{{ b.name }}</span>{% endif %}
+{%- if b.new %} <span class="tome-tag">{{ 'новые страницы' if b.new > 1 else 'новая страница' }}</span>{% endif %}
+{%- endmacro %}
+
+{# «Отряд → Герой → Инвентарь» #}
+{% macro bag_row(b, iid, chid, editable) %}
+<li class="hi-item kind-gear tome-item" data-iid="{{ iid }}">
+  <span class="hi-ic tome-ic">{{ b.pic }}</span>
+  <div class="hi-main"><div class="hi-name">{{ name(b, 'hi-term') }}</div>{% if b.sub %}<div class="hi-sub">{{ b.sub }}</div>{% endif %}</div>
+  <div class="hi-act">{{ main_act(b) }}</div>
+  {% if editable %}<details class="menu hi-more"><summary class="hi-more-btn" aria-label="Ещё: {{ b.name }}" title="Ещё">⋯</summary><div class="dropdown hi-menu">{{ move_menu(b, chid) }}</div></details>{% endif %}
+</li>
+{% endmacro %}
+
+{# «Снаряжение» на листе героя: хозяину — читать и отдать, Мастеру — ещё и карандаш: правка прямо здесь #}
+{% macro inv_row(b, iid, chid, editable) %}
+<li class="inv-item kind-gear tome-inv" data-iid="{{ iid }}">
+  <span class="li-ic tome-ic">{{ b.pic }}</span>
+  <div class="inv-main"><div class="tome-inv-n">{{ name(b, 'tome-inv-b') }}</div>{% if b.pages or b.sub %}<div class="small muted">{{ b.pages or b.sub }}</div>{% endif %}</div>
+  <div class="inv-actions">{{ main_act(b) }}
+    {% if is_admin and (b.kind == 'book' or b.book) %}<button type="button" class="icon-btn" data-tome="edit" data-cid="{{ b.cid }}" data-id="{{ b.book or b.id }}"{% if b.kind == 'sheet' %} data-page="{{ b.id }}"{% endif %} aria-label="Править: {{ b.name }}" title="Править">{{ icon('u-edit') }}</button>{% endif %}
+    {% if editable %}<details class="menu tome-more"><summary class="icon-btn" aria-label="Ещё: {{ b.name }}" title="Ещё">⋯</summary><div class="dropdown">{{ move_menu(b, chid) }}</div></details>{% endif %}
+  </div>
+</li>
+{% endmacro %}
+
+{# общая добыча: слева от «Забрать» или «Отдать» — читать, у Мастера — править #}
+{% macro loot_act(b) -%}
+{% if is_admin %}<button type="button" class="btn btn-small btn-ghost" data-tome="edit" data-cid="{{ b.cid }}" data-id="{{ b.book or b.id }}"{% if b.kind == 'sheet' %} data-page="{{ b.id }}"{% endif %}>{{ icon('u-edit') }} Править</button>
+{%- elif b.read %}{{ read(b) }}{% endif %}
+{%- endmacro %}
+
+{# «Рядом» у игрока: открытые полки и книги, которые Мастер разрешил читать всем #}
+{% macro near(rows) %}
+<section class="tome-near" aria-label="Рядом">
+  {% for r in rows %}
+  <div class="tome-near-row"><span class="tome-near-ic">{% if r.k == 'shelf' %}{{ icon('u-book') }}{% else %}{{ r.pic }}{% endif %}</span>
+    <span class="tome-near-tx"><b>{{ r.name }}</b><small>{{ r.sub }}</small></span>
+    {% if r.new %}<span class="tome-tag">{{ 'новые страницы' if r.new > 1 else 'новая страница' }}</span>{% endif %}
+    {% if r.k == 'shelf' %}<button type="button" class="btn btn-small" data-tome="shelf" data-id="{{ r.id }}">К полке</button>
+    {% else %}<button type="button" class="btn btn-small btn-ghost" data-tome="read" data-id="{{ r.id }}" aria-label="Читать: {{ r.name }}">Читать</button>{% endif %}</div>
+  {% endfor %}
+</section>
+{% endmacro %}

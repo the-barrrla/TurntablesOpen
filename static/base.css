@@ -28,6 +28,9 @@ a { color: var(--lnk); text-decoration: none; transition: color .15s; }
 main p a:not([class]), main dd a:not([class]), main li > a:not([class]):not(:only-child), main .wiki a, main .small a:not([class]), main td > a:not([class]) {
   text-decoration: underline dotted color-mix(in srgb, var(--accent) 60%, transparent); text-underline-offset: .2em; text-decoration-thickness: 1px; }
 @media (hover: hover) { main p a:not([class]):hover, main dd a:not([class]):hover, main .wiki a:hover, main .small a:not([class]):hover, main td > a:not([class]):hover { text-decoration-style: solid; text-decoration-color: currentColor; } }
+/* ссылки на справочник в текстах правил (turntables/ref_links.py): заклинание, класс, подкласс, раса, существо — тот же пунктир */
+a.ref-link { text-decoration: underline dotted color-mix(in srgb, var(--accent) 60%, transparent); text-underline-offset: .2em; text-decoration-thickness: 1px; }
+@media (hover: hover) { a.ref-link:hover { text-decoration-style: solid; text-decoration-color: currentColor; } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 h1, h2, h3 { font-family: var(--font-head); color: var(--accent2); line-height: 1.25; hyphens: manual; overflow-wrap: break-word; text-wrap: balance; }
 h1 { font-size: var(--fs-3xl); margin: .3em 0 .5em; }

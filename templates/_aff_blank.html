@@ -1,0 +1,10 @@
+{# Тайный спасбросок без последствий. #}
+<form class="aff-form" data-aff-form action="{{ url_for('aff_blank', cid=c.id) }}">
+  <div class="aff-row2">
+    <label class="aff-f"><span>Спасбросок (игрок не видит)</span><select name="ab">{% for k, n in abilities %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select></label>
+    <label class="aff-f"><span>Сл (можно не ставить)</span><input name="dc" type="number" min="1" max="40" inputmode="numeric"></label>
+  </div>
+  <fieldset class="aff-f"><legend>Кому</legend><div class="aff-grid">{% for p in party %}{{ ap.pick('hero', p.ch, p.ch.owner_id, '' if p.ch.owner_id else 'нет игрока, впишете сами') }}{% endfor %}</div></fieldset>
+  <label class="aff-f"><span>Что происходит (увидят игроки, можно не писать)</span><input name="note" maxlength="200" autocomplete="off" placeholder="По спине пробегает холод."></label>
+  <div class="aff-foot"><button class="btn">{{ icon('u-dice') }} Прислать окно</button><button type="button" class="btn btn-ghost" data-aff-go="now">Отмена</button></div>
+</form>

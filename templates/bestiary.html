@@ -42,7 +42,7 @@
 {% macro mrow(m) %}
 {% set key = ('my', m.id) if m.my else ('srd', m.id) %}
 {% set t = 1 if m.cr_n <= 1 else 2 if m.cr_n <= 4 else 3 if m.cr_n <= 10 else 4 if m.cr_n <= 16 else 5 %}
-<a class="mon-row" href="{{ url_for('bestiary_view', ref=m.id if m.my else 'srd:' ~ m.id) }}" data-n="{{ (m.name ~ ' ' ~ (m.en or ''))|lower }}" data-cr="{{ m.cr_n }}" data-hp="{{ m.hp or 0 }}"
+<a class="mon-row" href="{{ url_for('bestiary_view', ref=m.id if m.my else 'srd:' ~ m.id) }}" data-n="{{ (m.name ~ ' ' ~ (m.en or ''))|lower }}" data-cr="{{ m.cr_n }}"{{ ' data-nocr' if m.cr == '—' }} data-hp="{{ m.hp or 0 }}"
    data-t="{% if m.my %}{% for k, n in types if k and k in (m.type or '')|lower %}{{ k }} {% endfor %}{% else %}{{ m.type_key }}{% endif %}"{{ ' hidden' if key not in shown }}>
   <span class="mon-cr cr-t{{ t }}" data-tip="Опасность {{ m.cr }}">{{ m.cr }}</span>
   <span class="mon-name"><b>{{ m.name }}</b>{% if m.en %} <span class="muted small">{{ m.en }}</span>{% endif %}<br>
@@ -122,7 +122,8 @@
     var s = q.value.trim().toLowerCase(), t = (f.querySelector('input[name=type]:checked') || {}).value || '';
     var l = crv(lo.value), h = crv(hi.value), per = {}, total = 0;
     rows.forEach(function (r) {
-      var cr = +r.dataset.cr, base = (!s || r.dataset.n.indexOf(s) >= 0) && (l === null || cr >= l) && (h === null || cr <= h);
+      var cr = +r.dataset.cr, base = (!s || r.dataset.n.indexOf(s) >= 0) &&
+        (r.hasAttribute('data-nocr') ? l === null && h === null : (l === null || cr >= l) && (h === null || cr <= h));   // у духов призыва опасности нет
       if (base) { per[''] = (per[''] || 0) + 1; r.dataset.t.split(' ').forEach(function (k) { if (k) per[k] = (per[k] || 0) + 1; }); }
       var ok = base && (!t || (' ' + r.dataset.t + ' ').indexOf(' ' + t + ' ') >= 0);
       r.hidden = !ok; if (ok) total++;

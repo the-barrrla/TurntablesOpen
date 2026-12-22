@@ -20,7 +20,7 @@ def enter(alias, password):
     return c, r
 
 
-manage("prepare", cid=cid, names="Федя\nТоня\nЗоя\nНина")
+manage("prepare", cid=cid, names="Федя\nТоня\nЕва\nНина")
 rid = q("SELECT id FROM ritual_run")[0]["id"]
 ok('name="quiet"' in gm.get("/admin/ritual").text, "перед стартом Мастер может выбрать тихие планшеты")
 tk = tickets()

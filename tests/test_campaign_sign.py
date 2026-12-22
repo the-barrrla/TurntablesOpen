@@ -98,7 +98,7 @@ def manage(action, **values):
 
 ritual = gm.get("/admin/ritual").text
 ok(f'data-sign="tree"' in ritual and 'name="sign" value="tree"' in ritual, "подготовка сбора начинается со знака кампании")
-manage("prepare", cid=cid, names="Федя\nТоня\nЗоя\nНина", sign="anchor")
+manage("prepare", cid=cid, names="Федя\nТоня\nЕва\nНина", sign="anchor")
 rid = q("SELECT id FROM ritual_run WHERE phase!='done'")[0]["id"]
 ok(sign_of(cid) == "anchor", "знак, выбранный для сбора, стал знаком кампании")
 manage("sign", rid=rid, sign="key")
@@ -106,7 +106,7 @@ ok(sign_of(cid) == "key", "и меняется вместе со знаком с
 gm.post(f"/campaign/{cid}/sign", data={"csrf_token": gm.t, "sign": "sun"})
 ok(q("SELECT sign FROM ritual_run WHERE id=?", (rid,))[0]["sign"] == "sun", "подготовленный сбор берёт новый знак кампании")
 manage("cancel", rid=rid)
-manage("prepare", cid=cid, names="Федя\nТоня\nЗоя\nНина", sign="eye")
+manage("prepare", cid=cid, names="Федя\nТоня\nЕва\nНина", sign="eye")
 rid = q("SELECT id FROM ritual_run WHERE phase!='done'")[0]["id"]
 manage("rehearse", rid=rid)
 manage("sign", rid=rid, sign="star")
@@ -133,7 +133,7 @@ ok(manage("sign_delete", sign=saved["id"]).status_code == 200 and sign_of(cid) =
 
 # --- настройки существующей кампании: новый знак получает и подготовленный сбор ---
 name = q("SELECT name FROM campaigns WHERE id=?", (cid,))[0]["name"]
-manage("prepare", cid=cid, names="Федя\nТоня\nЗоя\nНина", sign="eye")
+manage("prepare", cid=cid, names="Федя\nТоня\nЕва\nНина", sign="eye")
 rid = q("SELECT id FROM ritual_run WHERE phase!='done'")[0]["id"]
 r = gm.post(f"/campaign/{cid}/edit", data={"csrf_token": gm.t, "name": name, "status": "current", "sign_form": "1", "sign": "moon"})
 ok(r.status_code == 302 and sign_of(cid) == "moon" and q("SELECT sign FROM ritual_run WHERE id=?", (rid,))[0]["sign"] == "moon",

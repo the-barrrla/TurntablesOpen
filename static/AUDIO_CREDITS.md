@@ -118,3 +118,69 @@
 - `sounds/weary-1.mp3`, `sounds/weary-2.mp3`, `sounds/weary-3.mp3`, `sounds/weary-4.mp3`, `sounds/weary-5.mp3`, `sounds/weary-6.mp3`, `sounds/weary-7.mp3`, `sounds/weary-8.mp3` — истощение («ElevenLabs 1, 2, 3, 4, 5, 6, 7, 8» в лаборатории). Сгенерировано ElevenLabs, text-to-sound v3, 18 декабря 2026 года, по выбору Мастера. На сайте звучат вразнобой.
 - `sounds/brink-1.mp3`, `sounds/brink-2.mp3`, `sounds/brink-3.mp3`, `sounds/brink-4.mp3`, `sounds/brink-5.mp3`, `sounds/brink-6.mp3`, `sounds/brink-7.mp3`, `sounds/brink-8.mp3` — истощение 5 («ElevenLabs 1, 2, 3, 4, 5, 6, 7, 8» в лаборатории). Сгенерировано ElevenLabs, text-to-sound v3, 18 декабря 2026 года, по выбору Мастера. На сайте звучат вразнобой.
 - `sounds/relief-1.mp3`, `sounds/relief-2.mp3`, `sounds/relief-3.mp3`, `sounds/relief-4.mp3`, `sounds/relief-5.mp3` — истощение снято («ElevenLabs 2, 3, 5, 6, 7» в лаборатории). Сгенерировано ElevenLabs, text-to-sound v3, 18 декабря 2026 года, по выбору Мастера. На сайте звучат вразнобой.
+
+**Финалы добивания врагов** — ElevenLabs, Sound Effects v3, 22 декабря 2026 года (платный тариф, можно использовать в проекте). Каждый файл собран из нескольких записей под свою анимацию. В лаборатории — `fin-sounds/<финал>/eleven-N.mp3`.
+
+- `sounds/fin-cut.mp3` — финал «Разрез мечом» («ElevenLabs 1»).
+- `sounds/fin-chop.mp3` — финал «Раскол топором» («ElevenLabs 1»).
+- `sounds/fin-whip.mp3` — финал «Кнут: три щелчка» («ElevenLabs 1»).
+- `sounds/fin-pierce.mp3` — финал «Укол кинжалом» («ElevenLabs 1»).
+- `sounds/fin-rapier.mp3` — финал «Рапира: три укола» («ElevenLabs 1»).
+- `sounds/fin-impale.mp3` — финал «Копьё насквозь» («ElevenLabs 1»).
+- `sounds/fin-trident.mp3` — финал «Трезубец» («ElevenLabs 1»).
+- `sounds/fin-pinned.mp3` — финал «Стрела: прибита» («ElevenLabs 2»).
+- `sounds/fin-bolt.mp3` — финал «Болт арбалета» («ElevenLabs 1»).
+- `sounds/fin-rubble.mp3` — финал «Кирка: обломки» («ElevenLabs 2»).
+- `sounds/fin-flail.mp3` — финал «Кистень и моргенштерн: два удара» («ElevenLabs 2»).
+- `sounds/fin-sling.mp3` — финал «Камень из пращи» («ElevenLabs 1»).
+- `sounds/fin-squash.mp3` — финал «Булава: раздавлена» («ElevenLabs 1»).
+- `sounds/fin-smash.mp3` — финал «Молот: сокрушена» («ElevenLabs 1»).
+- `sounds/fin-stool.mp3` — финал «Подручное оружие: табурет» («ElevenLabs 1»).
+- `sounds/fin-launch.mp3` — финал «Нокаут: вылет за край» («ElevenLabs 2»).
+- `sounds/fin-pixels.mp3` — финал «Шквал ударов» («ElevenLabs 1»).
+- `sounds/fin-ko.mp3` — финал «Оглушён (враг жив)» («ElevenLabs 2»).
+- `sounds/fin-squeeze.mp3` — финал «Сжата в комок» («ElevenLabs 1»).
+- `sounds/fin-claws.mp3` — финал «Когти» («ElevenLabs 3»).
+- `sounds/fin-bite.mp3` — финал «Укус» («ElevenLabs 1»).
+- `sounds/fin-sting.mp3` — финал «Жало с ядом» («ElevenLabs 2»).
+- `sounds/fin-drag.mp3` — финал «Щупальце утащило» («ElevenLabs 1»).
+- `sounds/fin-breath.mp3` — финал «Дыхание чудовища» («ElevenLabs 1»).
+- `sounds/fin-ash.mp3` — финал «Огонь: сгорание» («ElevenLabs 2»).
+- `sounds/fin-shatter.mp3` — финал «Холод: раскол льда» («ElevenLabs 1»).
+- `sounds/fin-charred.mp3` — финал «Молния: обуглена» («ElevenLabs 1»).
+- `sounds/fin-blast.mp3` — финал «Гром: взрыв волной» («ElevenLabs 1»).
+- `sounds/fin-melt.mp3` — финал «Кислота: оплавлена» («ElevenLabs 1»).
+- `sounds/fin-wilt.mp3` — финал «Яд: увяла» («ElevenLabs 2»).
+- `sounds/fin-wither.mp3` — финал «Некротика: иссушена» («ElevenLabs 1»).
+- `sounds/fin-radiate.mp3` — финал «Излучение: рассеяна светом» («ElevenLabs 1»).
+- `sounds/fin-implode.mp3` — финал «Силовое поле: схлопнута» («ElevenLabs 1»).
+- `sounds/fin-crt.mp3` — финал «Психический урон» («ElevenLabs 1»).
+- `sounds/fin-explode.mp3` — финал «Огненный шар» («ElevenLabs 1»).
+- `sounds/fin-disintegrate.mp3` — финал «Распад» («ElevenLabs 2»).
+- `sounds/fin-glass.mp3` — финал «Дребезги» («ElevenLabs 1»).
+- `sounds/fin-quake.mp3` — финал «Землетрясение» («ElevenLabs 2»).
+- `sounds/fin-wave.mp3` — финал «Волна грома» («ElevenLabs 2»).
+- `sounds/fin-storm.mp3` — финал «Гроза мщения» («ElevenLabs 1»).
+- `sounds/fin-holes.mp3` — финал «Волшебная стрела: дыры» («ElevenLabs 1»).
+- `sounds/fin-rainbow.mp3` — финал «Радужные брызги» («ElevenLabs 1»).
+- `sounds/fin-hush.mp3` — финал «Слово силы и удар исподтишка» («ElevenLabs 1»).
+- `sounds/fin-sink.mp3` — финал «Падение с высоты» («ElevenLabs 2»).
+- `sounds/fin-drown.mp3` — финал «Утопление» («ElevenLabs 1»).
+- `sounds/fin-spikes.mp3` — финал «Шипы ловушки» («ElevenLabs 1»).
+- `sounds/fin-bleed.mp3` — финал «Кровотечение» («ElevenLabs 1»).
+
+Сцены ран на телевизоре, 22 декабря 2026 года, ElevenLabs. Удар стоит на 1,3 с, когда на силуэте вспыхивает рана.
+
+- `sounds/blow.mp3` — «Массивный урон»: хиты упали до 0 («ElevenLabs 4»). Sound Effects v3; в лаборатории — `ai-sounds/shock/eleven-4.mp3`.
+- `sounds/dazed.mp3` — «Массивный урон»: ошеломлён, нет реакций («ElevenLabs 10»). Eleven Music v2.5; в лаборатории — `ai-sounds/shock-daze/eleven-10.mp3`.
+- `sounds/scar.mp3` — «Длительная травма» («ElevenLabs 8»). Sound Effects v3; в лаборатории — `ai-sounds/wound/eleven-8.mp3`.
+
+Простой между приключениями на телевизоре, 22 декабря 2026 года, ElevenLabs. Записи на выбор — в лаборатории, `ai-sounds/downtime…`. Мелодии — Eleven Music v2.5, огонёк и фишка — Sound Effects v3.
+
+- `sounds/downtime.mp3` — город на закате, простой начался («ElevenLabs 1»).
+- `sounds/downtime-lit-1.mp3`, `sounds/downtime-lit-2.mp3` — герой выбрал занятие, в окне зажёгся свет («ElevenLabs 1», «3»).
+- `sounds/downtime-slot-1.mp3`, `sounds/downtime-slot-2.mp3`, `sounds/downtime-slot-3.mp3` — открылась ячейка броска («ElevenLabs 1», «2», «4»).
+- `sounds/downtime-good-1.mp3`, `sounds/downtime-good-2.mp3`, `sounds/downtime-good-3.mp3` — удачный итог («ElevenLabs 1–3»).
+- `sounds/downtime-bad-1.mp3`, `sounds/downtime-bad-2.mp3` — неудачный итог («ElevenLabs 3», «1»).
+- `sounds/downtime-fly.mp3` — дни пролетают: четырнадцать щипков, собранных из нот огонька и деревянной фишки (`run` в `eleven_battle.py`).
+- `sounds/downtime-end.mp3` — утро и итоги отряда («ElevenLabs 3»).

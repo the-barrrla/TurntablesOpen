@@ -57,7 +57,7 @@ button.party-crest:focus-visible {outline:var(--focus-w) solid var(--focus);outl
 .party-page .member-tile .mt-icons {gap:.2em}
 .party-page .mt-icons .mt-cond {color:var(--status-tone,var(--accent2))}
 .party-page .mt-icons .mt-cond .ic {color:inherit}
-.party-page .mt-icons .mt-conc {color:var(--secret)}
+.party-page .mt-icons :is(.mt-conc,.mt-aff) {color:var(--secret)}
 .party-page .mt-icons .mt-insp {color:var(--accent2)}
 .party-page :is(.mt-cond,.cond-chip,.cond-name):has(use[href$="#c-blinded"]) {--status-tone:var(--cond-blinded)}
 .party-page :is(.mt-cond,.cond-chip,.cond-name):has(use[href$="#c-charmed"]) {--status-tone:var(--cond-charmed)}

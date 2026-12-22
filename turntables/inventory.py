@@ -6,6 +6,7 @@ import json
 import os
 
 from turntables import dnd_data as D
+from turntables import race_copy
 
 _PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "static", "equipment.json")
 with open(_PATH, encoding="utf-8") as _f:
@@ -68,7 +69,12 @@ def proficient_with(srd_id, calc):
     if not w:
         return False
     owned = (calc.get("proficiencies") or {}).get("owned", {})
-    if 'weapon:' + srd_id in owned or 'weapon:' + w['category'] in owned:
+    removed = (calc.get("proficiencies") or {}).get("removed") or {}      # «Убрать у этого героя» (proficiencies.resolve)
+    if 'weapon:' + srd_id in owned:
+        return True
+    if 'weapon:' + srd_id in removed:       # убранный вид оружия не возвращает и владение всей категорией
+        return False
+    if 'weapon:' + w['category'] in owned:
         return True
     if not calc.get("cls"):
         return False
@@ -76,9 +82,24 @@ def proficient_with(srd_id, calc):
     fx = calc.get("fx") or {}
     if fx.get("martial"):
         martial = True
-    race_ids = RACE_WEAPONS.get((calc.get("race") or {}).get("id"), []) + RACE_WEAPONS.get((calc.get("subrace") or {}).get("id"), [])
+    simple, martial = simple and "weapon:simple" not in removed, martial and "weapon:martial" not in removed
+    # оружие расы по справочнику; у правленой и своей расы выдачи уже в owned (поле grants, turntables/homebrew.py)
+    race_ids = [w for key in ("race", "subrace") if not isinstance((calc.get(key) or {}).get("grants"), dict)
+                for w in RACE_WEAPONS.get((calc.get(key) or {}).get("id"), [])]
     return (w["category"] == "simple" and simple) or (w["category"] == "martial" and martial) or \
         srd_id in ids + race_ids + fx.get("weapons", [])
+
+
+def item_proficient(d, calc):
+    """Владеет ли герой этим оружием: отметка у вещи («владею») или владение по листу. Отметка ставится сама, когда вещь
+    попадает в сумку, поэтому убранное у героя владение сильнее её."""
+    if proficient_with(d.get("srd"), calc):
+        return True
+    w = WEAPONS.get(d.get("srd"))
+    removed = (calc.get("proficiencies") or {}).get("removed") or {}
+    if w and ("weapon:" + w["id"] in removed or "weapon:" + w["category"] in removed):
+        return False
+    return bool(d.get("proficient"))
 
 
 def monk_weapon(d, calc):
@@ -179,6 +200,14 @@ def catalog_form(name):
             out.update(ac=str(d["ac"]))
         if d.get("effect"):
             out.update(effect=d["effect"], use_action=d.get("action", "action"), magic="1" if d.get("magic") else "")
+        if d.get("magic_bonus") and k in ("weapon", "armor", "shield"):     # своё магическое оружие и доспех (homebrew)
+            out.update(magic="1", magic_bonus=str(d["magic_bonus"]))
+        if d.get("extra_damage") and k == "weapon":
+            out.update(extra_damage=d["extra_damage"])
+        if d.get("ac_bonus"):
+            out.update(ac_bonus=str(d["ac_bonus"]))
+        if d.get("save_bonus"):
+            out.update(save_bonus=str(d["save_bonus"]))
         if d.get("attune"):
             out.update(attunement="1")
         if d.get("charges"):       # палочки: заряды, сколько возвращается на рассвете, риск на последнем заряде
@@ -203,11 +232,11 @@ def save_bonuses(items):
     return list(best.values())
 
 
-def attunement_limit(calc):
+def attunement_limit(calc, base=3):
+    """На сколько предметов можно настроиться: base — число кампании (turntables/attunement.py), сверху — изобретатель."""
     if (calc.get("cls") or {}).get("id") == "artificer":
-        lvl = calc["level"]
-        return 3 if lvl < 10 else 4 if lvl < 14 else 5 if lvl < 18 else 6
-    return 3
+        return base + sum(calc["level"] >= lvl for lvl in (10, 14, 18))
+    return base
 
 
 SHORT = {"str": "СИЛ", "dex": "ЛОВ", "int": "ИНТ", "wis": "МДР", "cha": "ХАР", "con": "ТЕЛ"}
@@ -217,7 +246,7 @@ def weapon_attack(item, calc, other_weapons=0):
     """Бонус попадания и урон оружия — то, что нужно бросать. other_weapons — сколько ещё оружия в руках
     (экипировано): для стиля «Дуэлянт». Учитываются боевые стили, боевые искусства монаха, умения подклассов."""
     d = item["data"]
-    proficient = bool(d.get("proficient") or proficient_with(d.get("srd"), calc))
+    proficient = item_proficient(d, calc)
     mods = {a["id"]: D.mod(a["score"]) for a in calc["abilities"]}
     prof = calc.get("prof_n", 2)
     props = d.get("props", [])
@@ -228,11 +257,11 @@ def weapon_attack(item, calc, other_weapons=0):
     ab = d.get("ability", "auto")
     why = ""
     if ab == "auto":
-        if d.get("ranged"):
-            ab, why = "dex", "дальнобойное"
-        elif "finesse" in props or is_monk:
+        if "finesse" in props or is_monk and not d.get("ranged"):    # фехтовальное — и дальнобойное тоже (дротик)
             ab = "dex" if mods["dex"] > mods["str"] else "str"
             why = "оружие монаха, берётся лучшая" if is_monk and "finesse" not in props else "фехтовальное, берётся лучшая"
+        elif d.get("ranged"):
+            ab, why = "dex", "дальнобойное"
         else:
             ab, why = "str", "рукопашное"
         for alt, cond in atk.get("alt", []):
@@ -255,7 +284,7 @@ def weapon_attack(item, calc, other_weapons=0):
             die = f"1к{md}"
     to_hit = mods[ab] + (prof if proficient else 0) + magic + d.get("attack_bonus", 0) + sum(v for _, v in hit_extra)
     dmg_mod = mods[ab] + magic + d.get("damage_bonus", 0) + sum(v for _, v in dmg_extra)
-    tail = (D.fmt_mod(dmg_mod) if dmg_mod else "")
+    tail = D.fmt_mod(dmg_mod) if dmg_mod and die != "—" else ""     # у сети урона нет: «—», а не «—+3»
     damage = die + tail
     vers_mod = dmg_mod - sum(v for _, v in dmg_extra)   # двумя руками «Дуэлянт» не действует
     vers = (d.get("versatile") + (D.fmt_mod(vers_mod) if vers_mod else "")) if d.get("versatile") else ""
@@ -346,7 +375,7 @@ def special_attacks(calc):
                     "props": "", "ability": ab, "proficient": True, "magic": False, "equipped": True, "special": True,
                     "srd": "unarmed" if a["name"] == "Безоружный удар" else ""})
     breath = (calc.get("subrace") or {}).get("breath")
-    if breath and (calc.get("race") or {}).get("id") == "dragonborn":
+    if breath:
         dtype, area, save = breath
         con = mods["con"]
         dc = 8 + con + prof
@@ -365,9 +394,27 @@ def special_attacks(calc):
 SPEED_IF = {"no_armor_shield": "в доспехе или со щитом", "no_heavy": "в тяжёлом доспехе"}
 
 
+def armor_str_short(calc, armor):
+    """Доспех без нужной Силы (Книга игрока, «Доспехи»: «Сила 13» у кольчуги, «Сила 15» у наборного доспеха и лат) —
+    скорость −10 фт.; дварфам тяжёлые доспехи скорость не снижают. Нужная Сила — из предмета, у старых предметов без
+    поля — из справочника. → (название доспеха, нужная Сила, Сила героя) или None."""
+    if not armor or (calc.get("race") or {}).get("heavy_ok"):
+        return None
+    d = armor["data"]
+    need = _int(d["str_min"] if "str_min" in d else (ARMOR.get(d.get("srd") or "") or {}).get("str_min"), 0, 0, 30)
+    have = next((a["score"] for a in calc.get("abilities") or [] if a["id"] == "str"), None)
+    if not need or have is None or have >= need:
+        return None
+    return (armor.get("name") or "Доспех", need, have)
+
+
 def apply_speed(calc, items):
     """Скорость по надетому снаряжению (R27): бонусы «без доспехов» монаха и «Быстрое передвижение» варвара
-    пропадают в доспехе. Меняет calc["speed"]; что не действует — в calc["speed_lost"] [(умение, фт., почему)]."""
+    пропадают в доспехе; доспех без нужной Силы — −10 фт. Меняет calc["speed"]; что не действует — в calc["speed_lost"]
+    [(умение, фт., почему)], нехватка Силы — в calc["speed_armor"] (доспех, нужно, есть)."""
+    if "speed" in (calc.get("own") or {}):      # своя скорость героя — итог, доспехи её не меняют
+        calc["speed_lost"], calc["speed_armor"] = [], None
+        return calc
     eq = [i for i in items if i.get("qty", 1) > 0 and i["data"].get("equipped")]
     armor = next((i for i in eq if i["kind"] == "armor" and i["data"].get("ac")), None)
     shield = any(i["kind"] == "shield" for i in eq)
@@ -377,6 +424,9 @@ def apply_speed(calc, items):
     if calc.get("speed") and lost:
         calc["speed"] -= sum(v for _, v, _w in lost)
     calc["speed_lost"] = lost
+    calc["speed_armor"] = armor_str_short(calc, armor)
+    if calc.get("speed") and calc["speed_armor"]:
+        calc["speed"] = max(0, calc["speed"] - 10)
     return calc
 
 
@@ -388,7 +438,7 @@ def armor_class(items, calc, state=None):
     eq = [i for i in items if i.get("qty", 1) > 0 and i["data"].get("equipped") and (not i["data"].get("attunement") or i["data"].get("attuned"))]
     armor = next((i for i in eq if i["kind"] == "armor" and i["data"].get("ac")), None)
     shield = next((i for i in eq if i["kind"] == "shield"), None)
-    if (calc.get('race') or {}).get('id') in ('tortle','manikin'):
+    if race_copy.has(calc.get("race"), "tortle", "Природный доспех") or race_copy.has(calc.get("race"), "manikin", "Модульное золочение"):
         armor = None  # These races receive no AC benefit from worn armor.
     weapons = [i for i in eq if i['kind']=='weapon']
     effects = [e for e in ac_effects.clean(state.get('ac_effects',[])) if ac_effects.applies(e['key'],calc,armor,shield,weapons,state)]

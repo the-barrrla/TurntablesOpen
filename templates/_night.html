@@ -1,0 +1,108 @@
+{# Долгий отдых у Мастера (turntables/rest_night.py): «Как пройдёт отдых» в окне «Отдых», плашка отдыха со стычкой, «Кто на страже», подсказка в бою.
+   Всё это видит только Мастер: игроку night и night_hint() отдают None. #}
+
+{% macro night_guards(cid, on=()) %}{# необязательная отметка: герои и НПС отряда чипами #}
+{% set crowd = night_people(cid) %}
+{% if crowd %}
+<fieldset class="night-guards">
+  <legend>Кто на страже <span class="muted">(если важно)</span> {{ help_q('night_watch') }}</legend>
+  <div class="night-chips">
+    {% for p in crowd %}<label class="rr-chip"><input type="checkbox" name="watch" value="{{ p.key }}"{{ ' checked' if p.key in on }}> {{ p.name }}</label>{% endfor %}
+  </div>
+</fieldset>
+{% endif %}
+{% endmacro %}
+
+{% macro night_hours(id, label, value, lo=0, off=False) %}
+<div class="night-hours">
+  <label for="{{ id }}">{{ label }}</label>
+  <span class="stepper"><button type="button" data-night-step="-1" aria-label="На час меньше">−</button><input id="{{ id }}" name="hours" type="number" min="{{ lo }}" max="8" step="any" value="{{ value }}" inputmode="decimal" required{{ ' disabled' if off }}><button type="button" data-night-step="1" aria-label="На час больше">+</button></span>
+</div>
+{% endmacro %}
+
+{% macro night_plan(cid, combat) %}{# прервётся ли отдых — решается заранее; что показать, выбирает static/night.css #}
+<fieldset class="night-plan">
+  <legend>Как пройдёт отдых</legend>
+  <div class="seg radio-seg">
+    <label><input type="radio" name="night" value="calm" checked><span>Спокойно</span></label>
+    {% if not combat %}<label><input type="radio" name="night" value="fight"><span>Стычка</span></label>{% endif %}
+    <label><input type="radio" name="night" value="over"><span>Сорван</span></label>
+  </div>
+  <p class="muted small np-calm">Силы вернутся сразу, часы сдвинутся на 8 часов.</p>
+  <p class="muted small np-fight">Боя меньше часа. Сразу откроется окно боя. После него завершите отдых, и силы вернутся.</p>
+  <p class="muted small np-over">Час боя, ходьбы или заклинаний. Часы сдвинутся, силы не вернутся ни у кого.</p>
+  <div class="np-broken">{{ night_hours('rest-h', 'Через сколько часов', 4, off=True) }}</div>
+  <div class="np-fight">{{ night_guards(cid) }}</div>
+</fieldset>
+{% endmacro %}
+
+{% macro night_lodging(v) %}{# ночлег в поселении: место подсказывает карта, решает Мастер; строки по героям рисует static/night.js #}
+<fieldset class="night-lodge" data-lodge="{{ {'levels': v.levels, 'heroes': v.heroes}|tojson|forceescape }}">
+  <div class="lodge-head"><label class="check"><input type="checkbox" name="town" value="1"{{ ' checked' if v.town }}> <span>Ночлег в поселении{% if v.place and v.place.title %} <span class="muted small">{{ v.place.title }}{% if v.place.kind_name %}, {{ v.place.kind_name }}{% endif %}</span>{% endif %}</span></label>{{ help_q('lodging') }}</div>
+  <div class="lodge-body">
+    <div class="lodge-fields">
+      <label class="lodge-f"><span>Уровень</span>
+        <select name="lodging"><option value="">Монеты не списывать</option>{% for l in v.levels %}<option value="{{ l.id }}"{{ ' selected' if l.id == v.last }}>{{ l.n }}, {{ l.price }}</option>{% endfor %}</select></label>
+      <label class="lodge-f lodge-aristo" hidden><span>С героя, зм</span><input type="number" name="aristo_gp" min="10" max="100000" value="10" inputmode="numeric"></label>
+    </div>
+    <p class="lodge-sum small" role="status"></p>
+    <div class="lodge-short"></div>
+  </div>
+</fieldset>
+{% endmacro %}
+
+{% macro night_line(cid) %}{# ночной бой: кто не спал #}
+{% set h = night_hint(cid) %}
+{% if h %}
+<div class="night-hint">{{ icon('u-rest-long') }}
+  <span><b>Бой посреди отдыха.</b> {% if h.guards %}На страже: {{ h.guards|join(', ') }}.{% if h.asleep %} Спали: {{ h.asleep|join(', ') }}.{% endif %}{% else %}Кто на страже, не отмечено.{% endif %}</span>{{ help_q('night_sleep') }}
+</div>
+{% endif %}
+{% endmacro %}
+
+{% macro night_card(n, combat) %}
+<section class="night-card" aria-label="Долгий отдых">
+  <span class="night-medal" aria-hidden="true">{{ icon('u-rest-long') }}</span>
+  <div class="night-txt">
+    <b class="night-title">Идёт долгий отдых</b>
+    <span>{{ n.heroes|map(attribute='name')|join(', ') }}</span>
+    <span class="muted small">{% if n.passed %}Прошло {{ n.passed_text }} из 8{% else %}8 часов{% endif %}{% if n.until %}, до {{ n.until }}{% endif %}{% if n.lodging %}<span class="night-sep" aria-hidden="true"> · </span>Ночлег: {{ LODGING_NAME[n.lodging] }}{% endif %}{% if n.guards %}<span class="night-sep" aria-hidden="true"> · </span>На страже: {{ n.guards|join(', ') }}{% endif %}</span>
+    {% if n.zero %}<span class="night-warn small">{{ icon('u-warning') }} 0 хитов в начале отдыха, силы не вернутся: {{ n.zero|join(', ') }}</span>{% endif %}
+    {% if combat %}<span class="night-warn small">{{ icon('u-combat') }} Идёт бой, отдых продолжится после него</span>{% endif %}
+  </div>
+  <div class="night-acts">
+    <form method="post" action="{{ url_for('rest_close', rid=n.id) }}" class="inline"{% if combat %} data-sure="Бой ещё идёт. Всё равно завершить отдых и вернуть силы?" data-sure-yes="Завершить отдых"{% endif %}>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn">Завершить отдых</button>
+    </form>
+    <button type="button" class="btn btn-ghost" data-dialog="night-dialog">Отдых прерван…</button>
+  </div>
+</section>
+{% endmacro %}
+
+{% macro night_dialog(n, cid, combat) %}
+<dialog class="modal party-choice-dialog night-dialog" id="night-dialog" aria-labelledby="night-dialog-t">
+  <form method="post" action="{{ url_for('rest_stop', rid=n.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <h2 id="night-dialog-t">{{ icon('u-rest-long') }} Отдых прерван</h2>
+    {{ night_hours('night-h', 'Сколько часов отдыха прошло', n.hours if n.passed >= 240 else 4, n.hours) }}
+    {{ night_guards(cid, n.watch) }}
+    <div class="night-ways">
+      <div class="night-way">
+        <b>Стычка, отдых продолжится</b>
+        <p class="muted small">Боя меньше часа. Отдых кончится позже на столько, сколько длился бой.</p>
+        <div class="row">
+          {% if not combat %}<button class="btn" name="how" value="fight">{{ icon('u-combat') }} Начать бой</button>{% endif %}
+          <button class="btn btn-ghost" name="how" value="quiet">{{ 'Отдых продолжится' if combat else 'Обошлось без боя' }}</button>
+        </div>
+      </div>
+      <div class="night-way">
+        <b>Отдых сорван</b>
+        <p class="muted small">Час боя, ходьбы или заклинаний. Часы сдвинутся, силы не вернутся ни у кого.</p>
+        <div class="row"><button class="btn btn-danger" name="how" value="over">Прервать отдых</button></div>
+      </div>
+    </div>
+    <div class="row"><button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button></div>
+  </form>
+</dialog>
+{% endmacro %}

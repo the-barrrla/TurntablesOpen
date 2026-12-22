@@ -1,0 +1,24 @@
+{# Раны (turntables/wounds.py): строки и чипы, общие для карточки боя и листа. Нажатия — static/wounds.js. #}
+{% macro wound_chip(m, akey) -%}
+<span class="mark-chip wd-chip {{ m.tone }}" tabindex="0" data-tip="{{ m.label }}">{{ icon(m.icon) }} {{ m.short }}{% if m.left %} <small>{{ m.left }}</small>{% endif %}{% if is_admin and not m.aff %} <button type="button" data-mark-remove="{{ m.id }}" data-who="{{ akey }}" data-url="{{ url_for('mark_remove', cid=c.id) }}" title="Снять метку" aria-label="Снять: {{ m.short }}">×</button>{% if m.by %}<button type="button" class="wd-leave" data-mark-leave="{{ m.by }}" data-who="{{ akey }}" data-url="{{ url_for('mark_leave', cid=c.id) }}" title="Помеченный уходит из досягаемости: удар вслед">Отходит</button>{% endif %}{% endif %}</span>
+{%- endmacro %}
+{# Внутренняя травма и сломанные рёбра: спасбросок перед действием. n — injury_act #}
+{% macro act_alert(n, can, bonus='') -%}
+<div class="cb-alert wd-alert" data-inj-box data-url="{{ n.url }}" data-key="{{ n.akey }}">
+  <span class="wd-alert-t">{{ icon('u-skull') }} <b>{{ n.name }}</b>: перед действием спасбросок ТЕЛ <b>Сл {{ n.dc }}</b>{% if bonus %} (бонус {{ bonus }}){% endif %}</span>
+  {% if can %}<span class="wd-alert-b"><button type="button" class="btn btn-small" data-inj="act" data-res="ok">✓ Выдержал</button><button type="button" class="btn btn-small btn-danger" data-inj="act" data-res="fail">✗ Провалил</button></span>{% endif %}
+</div>
+{%- endmacro %}
+{# «Массивный урон» ждёт броска. s — wound_shock_view; can — человек может вписать за это существо #}
+{% macro shock_alert(s, name, can, bonus='', cls='') -%}
+<div class="{{ cls }} wd-alert" data-url="{{ s.url }}" data-key="{{ s.akey }}" data-sid="{{ s.id }}">
+  {% if s.stage == 'save' %}
+  <span class="wd-alert-t">{{ icon('u-warning') }} <b>Массивный урон</b>: {{ s.n }} из {{ s.max }}. Спасбросок ТЕЛ <b>Сл {{ s.dc }}</b>{% if bonus %} (бонус {{ bonus }}){% elif s.bonus is not none %} (бонус {{ '%+d'|format(s.bonus)|replace('-', '−') }}){% endif %}{% if s.conc %}, потом концентрация{% endif %}</span>
+  {% if can %}<span class="wd-alert-b"><button type="button" class="btn btn-small" data-shock="ok">✓ Выдержал</button><button type="button" class="btn btn-small btn-danger" data-shock="fail">✗ Провалил</button>{% if is_admin %}<button type="button" class="linkbtn small" data-shock="skip" title="Убрать без броска">убрать</button>{% endif %}</span>{% endif %}
+  {% else %}
+  <span class="wd-alert-t">{{ icon('u-hourglass') }} <b>Массивный урон</b>: провал. {{ 'Последствие по к10' if can else 'Ждём к10' }}</span>
+  {% if can %}<span class="wd-alert-b"><label class="wd-inl"><span>к10</span><input type="number" min="1" max="10" inputmode="numeric" autocomplete="off" placeholder="—" data-shock-d10 aria-label="Выпало на к10: {{ name }}"></label><button type="button" class="btn btn-small" data-shock="table">Записать</button>{% if is_admin %}<button type="button" class="linkbtn small" data-shock="skip" title="Убрать без последствий">убрать</button>{% endif %}</span>
+  <span class="wd-alert-r" aria-live="polite"></span>{% endif %}
+  {% endif %}
+</div>
+{%- endmacro %}

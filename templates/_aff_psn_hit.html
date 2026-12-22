@@ -1,0 +1,13 @@
+{# Итоги спасброска от яда: выпавший урон один на всех, доли у каждого посчитаны и поправимы (static/afflictions.js, data-psn-hit). #}
+<div class="aff-hit" data-psn-hit>
+  {% if dice or span_dice %}
+  <div class="aff-hit-top">
+    {% if dice %}<label class="aff-f"><span>Урон: {{ dice }}</span><input type="number" min="0" max="999" inputmode="numeric" autocomplete="off" data-psn-n required></label>{% endif %}
+    {% if span_dice %}<label class="aff-f"><span>Часов: {{ span_dice }}</span><input name="hours" type="number" min="1" max="999" inputmode="numeric" autocomplete="off" required></label>{% endif %}
+  </div>
+  {% endif %}
+  <ul class="aff-hit-rows">{% for r in rows %}
+    <li><span><b>{{ r.ch.name }}</b><small>{{ r.why }}</small></span>{% if r.hurt %}<label><span class="sr-only">Урон, {{ r.ch.name }}</span><input name="a{{ r.ch.id }}" type="number" min="0" max="999" inputmode="numeric" autocomplete="off" data-cut="{{ r.cut }}" required></label>{% endif %}</li>
+  {% endfor %}</ul>
+</div>
+{% if touched and feel %}<label class="aff-f"><span>Что чувствует герой (увидит игрок)</span><textarea name="feel" rows="2" maxlength="400">{{ feel }}</textarea></label>{% endif %}

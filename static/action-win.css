@@ -14,7 +14,7 @@
 .action-form .cw-main > fieldset > legend::after { content: ""; flex: 1 1 0; min-width: 2em; align-self: center; height: 1px; margin-left: var(--sp-2); background: linear-gradient(90deg, var(--border), transparent); }
 .action-form .cw-main > fieldset > legend small { font-family: var(--font-ui); font-size: var(--fs-sm); font-weight: 500; color: var(--muted); }
 .action-form .cw-main > fieldset > legend .ic { width: 1em; height: 1em; align-self: center; }
-.action-form .cw-main > fieldset > legend + * { clear: both; }
+.action-form .cw-main > fieldset > legend ~ * { clear: both; }        /* первый блок раздела бывает скрыт — тогда под заголовок встаёт следующий */
 .action-form .cw-main > fieldset > :not(legend) ~ :not(legend) { margin-top: var(--sp-5); }
 
 /* ---------- поля: подпись над полем, поля одной строки — по сетке ---------- */
@@ -24,11 +24,21 @@
 .action-form .cw-main .row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-4) var(--sp-5); margin: 0; }
 .action-form .cw-main .row > label:not(.check):not(.switch) { flex: 1 1 9rem; max-width: 26rem; }
 .action-form .cw-main .row > label.small-f:not(.check) { flex: 0 1 7.5rem; min-width: 5rem; }
-/* «Захват» и «Толчок»: две стороны состязания — две карточки; строка «Вы: Атлетика +5», под ней поле к20 */
+/* «Захват», «Толчок» и «Выбить оружие»: две стороны состязания — две карточки; поля к20 у обеих на одной линии, по нижнему краю */
 .action-form .cw-main .row.contest-cols { align-items: stretch; }
-.action-form .cw-main .row.contest-cols > div { flex: 1 1 14rem; min-width: 0; padding: var(--sp-4); border: var(--border-w) solid var(--hairline); border-radius: var(--r-lg); background: var(--bg); line-height: 1.5; }
-.action-form .contest-cols > div > label:not(.check) { margin-top: var(--sp-3); }
+.action-form .cw-main .row.contest-cols > div { flex: 1 1 14rem; min-width: 0; padding: var(--sp-4); border: var(--border-w) solid var(--hairline); border-radius: var(--r-lg); background: var(--bg); line-height: 1.5; display: flex; flex-direction: column; gap: var(--sp-3); }
 .action-form .contest-cols > div > label.small-f { max-width: 8rem; }
+.action-form .contest-cols .ct-dice { display: flex; flex-wrap: wrap; gap: var(--sp-3) var(--sp-4); margin-top: auto; }
+.action-form .contest-cols .ct-dice > label:not([hidden]) { display: flex; flex-direction: column; gap: var(--sp-2); flex: 0 1 7rem; min-width: 0; margin: 0; }
+.action-form .contest-cols .ct-dice input { width: 100%; margin: 0; }
+.action-form .contest-cols :is(.ct-tmode, .atk-mode) { margin: 0; }
+.action-form .contest-cols p:empty { display: none; }
+.action-form .cw-main .row.ct-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
+.action-form .ca .dis-why { margin: 0; display: flex; flex-flow: row wrap; align-items: center; gap: var(--sp-3); }
+.action-form .ca .dis-why:not(:has(li, label:not([hidden]))) { display: none; }
+.action-form .ca .dis-why > .atk-reasons:empty { display: none; }
+.action-form .ca > p:empty { display: none; }
+.action-form .ca .ct-err { margin: 0; }
 .action-form .contest-cols .ct-a { font-weight: 600; color: var(--accent-text); font-variant-numeric: tabular-nums; }
 .action-form .dtype-field { flex-grow: 2; }
 .action-form :is(.act-src, .ca) > label.small-f { max-width: 16rem; }
@@ -126,6 +136,9 @@
 .action-form .dmg-part { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-3) var(--sp-5); }
 .action-form .dmg-part > label { flex: 1 1 9rem; }
 .action-form .dmg-part > label.small-f { flex: 0 1 6rem; min-width: 5rem; }
+.action-form .dmg-part > label.part-cm, .action-form .cw-main .row > label.crit-max:not(.check) { flex: 0 1 9rem; min-width: 8rem; }
+.action-form :is(.part-cm, .crit-max, .crit-sum)[hidden] { display: none; }
+.action-form .crit-sum { margin: var(--sp-2) 0 0; font-variant-numeric: tabular-nums; }
 
 /* ---------- телефон и узкие окна: подсказка «Как записать» — под формой, вид действия — в два ряда ---------- */
 @media (max-width: 1000px) {
@@ -135,6 +148,7 @@
 @media (max-width: 700px) {
   .action-form .type-seg { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .action-form .cw-main .row > label.small-f:not(.check) { flex-basis: 6rem; }
+  .action-form .cw-main .row > label.crit-max:not(.check) { flex-grow: 1; }
   .action-form .econ-seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .action-form .type-seg span { --tile-px: var(--sp-1); padding: var(--sp-3) var(--tile-px); font-size: var(--fs-xs); }
   .action-form .cw-main > .atk-box { padding: var(--sp-4) var(--sp-4) var(--sp-5); }
@@ -144,12 +158,38 @@
   .action-form :is(.target-row, label.check.small, input[type=checkbox]) { transition: none; }
 }
 
+/* ---------- нижняя панель: в свой ход полоса хода — её первая строка (static/turn-panel.js, [data-turn-slot]) ---------- */
+.action-form .tp.in-bar { position: static; flex: 1 0 100%; box-sizing: border-box; width: 100%; min-width: 0; padding: 0 0 var(--sp-3); transform: none;
+  border: 0; border-bottom: var(--border-w) solid var(--hairline); border-radius: 0; background: none; box-shadow: none; }
+.action-form .tp.in-bar .tp-strip { min-height: var(--touch); }
+/* раскрытый список действий не выходит за шапку сайта: прокручивается сам список, на низком экране — вся панель */
+.action-form .tp.in-bar:not(.min, [hidden]) { display: flex; flex-direction: column; max-height: calc(100dvh - var(--topbar-h, 3.5rem) - var(--ly-bar, 0px) - 6rem); }
+.action-form .tp.in-bar .tp-bar { flex: 0 0 auto; }
+.action-form .tp.in-bar .tp-sheet { flex: 0 1 auto; min-height: 0; }
+@media (max-height: 480px) { .action-form .tp.in-bar:not(.min) { overflow-y: auto; } .action-form .tp.in-bar .tp-sheet { flex-shrink: 0; max-height: none; } }
+/* широкое окно: свёрнутая полоса — в одной строке с кнопками, справа */
+.action-form .tp.in-bar.min { order: 1; flex: 0 0 auto; width: auto; margin-left: auto; padding: 0; border-bottom: 0; }
+/* поле в фокусе (Tab) не прячется под панель */
+.action-form .cw-layout :is(input, select, textarea, button, a) { scroll-margin-bottom: calc(var(--ly-lift, 0px) + 1rem); }
+/* справа внизу на телефоне ничего не стоит — место под кружок чата не нужно, и полоса с кнопками помещаются в один ряд */
+@media (max-width: 700px) { .cw2.action-form .charwin-actions { padding-inline: var(--sp-4); } }
+/* телефон: панель во всю ширину вплотную к нижней панели сайта — поля уходят за её край, а не просвечивают вокруг неё;
+   полоса хода одной строкой с кружком-кистью (--ly-row ставит static/layers.js), под ней — кнопки в один ряд */
+@media (max-width: 560px) {
+  .cw2.action-form .charwin-actions { bottom: var(--ly-bar, 0px); margin-inline: calc(50% - 50vw); padding: var(--sp-3) var(--sp-5);
+    border-width: var(--border-w) 0; border-radius: 0; background: var(--panel); backdrop-filter: none; }
+  .cw2.action-form .charwin-actions .btn { min-height: var(--touch); margin: 0; }
+  .cw2.action-form #action-submit { flex: 1 1 0; }
+  .action-form .tp.in-bar.min { order: 0; flex: 1 0 100%; margin: 0; padding-left: var(--ly-row, 0px); }
+  .action-form .tp.in-bar .tp-strip { justify-content: space-between; width: 100%; }
+}
+
 /* «Источник магии», «Поток хаоса», «Подчинение удачи» прямо из «Умения» (.feat-do в templates/action.html): общие разделы окна
    скрыты — у этих умений нет целей и урона. Поля — по общему правилу окна (подпись сверху, зазор --sp-2, ширины .row); переключатель
    в div — с тем же зазором, чтобы подписи стояли на одной линии; у полей, своего списка и переключателя одна высота
    (проверка — ROW_CHECK в tools/shots_combat_ui.py) */
-.action-form.feat-direct .cw-main > :not(.type-seg):not(.chain-banner):not(.act-src[data-for="feature"]) { display: none !important; }
-.feat-do[hidden], .feat-do [hidden] { display: none !important; }
+.action-form.feat-direct .cw-main > :not(.type-seg):not(.chain-banner):not(.act-src[data-for="feature"]) { display: none; }
+.feat-do[hidden], .feat-do [hidden] { display: none; }
 .feat-do { margin-top: var(--sp-4); }
 .feat-f { display: flex; flex-direction: column; gap: var(--sp-2); margin: 0; min-width: 0; color: var(--muted); font-family: var(--font-ui); font-size: var(--fs-md); }
 div.feat-f { flex: 0 0 auto; }
@@ -160,4 +200,13 @@ div.feat-f { flex: 0 0 auto; }
 .action-form .feat-row .seg span { padding-block: 0; }
 .feat-d4 input { text-align: center; }
 .feat-note { margin: .7em 0 0; }
+/* облик и стойка подкласса (#feat-mech в templates/action.html): что сайт сделает сам — плашками, «Помнить» — строкой ниже */
+.feat-mech[hidden], .feat-mech [hidden] { display: none; }        /* (0,2,0) сильнее .feat-mech и .feat-f — без !important */
+.feat-mech { display: flex; flex-direction: column; gap: var(--sp-4); margin-top: var(--sp-4); }
+.feat-mech .feat-row:not(:has(> :not([hidden]))) { display: none; }
+.mech-does { display: flex; flex-direction: column; gap: var(--sp-2); color: var(--muted); font-family: var(--font-ui); font-size: var(--fs-md); }
+.mech-list { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-4); margin: 0; padding: 0; list-style: none; color: var(--text); }
+.mech-list li { display: inline-flex; align-items: baseline; gap: var(--sp-2); }
+.mech-list li::before { content: ""; flex: none; width: .4em; height: .4em; border-radius: 50%; background: var(--accent); transform: translateY(-.15em); }
+.mech-note { margin: 0; }
 .action-form.feat-direct #feature-hint { margin-top: var(--sp-5); padding-top: var(--sp-4); border-top: var(--border-w) solid var(--hairline); }

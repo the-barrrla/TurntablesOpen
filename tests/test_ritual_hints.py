@@ -19,7 +19,7 @@ def enter(alias, password):
     return c, r.text
 
 
-manage("prepare", cid=cid, names="Федя\nТоня\nЗоя\nНина\nРита")
+manage("prepare", cid=cid, names="Федя\nТоня\nЕва\nНина\nРита")
 rid = q("SELECT id FROM ritual_run")[0]["id"]
 ids = [r["uid"] for r in q("SELECT uid FROM ritual_seat ORDER BY uid")]
 tickets = re.findall(r'<code>(r-[a-z0-9]+)</code>.*?<code>([a-z0-9-]+)</code>', gm.get("/admin/ritual").text, re.S)

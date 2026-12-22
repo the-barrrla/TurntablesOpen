@@ -29,3 +29,28 @@
   .ap-styles { grid-template-columns: minmax(0, 1fr); }
   .ap-show { position: static; }
 }
+/* «Код оформления» (static/appearance-code.js): свой код и код друга рядом; полоса предпросмотра стоит у нижнего края экрана,
+   пока листается страница, — над нижней панелью телефона (--ly-bottom, layers.js) */
+.ap-page { grid-template-columns: minmax(0, 1fr); }      /* длинное слово крупным текстом не растягивает страницу телефона вбок */
+.ap-code-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: var(--sp-4) var(--sp-6); margin-top: var(--sp-4); }
+.ap-code-f { min-width: 0; }
+.ap-code-f label { margin: 0 0 var(--sp-1); }
+.ap-code-row { display: flex; align-items: stretch; gap: var(--sp-2); }
+.ap-code-row input { flex: 1; min-width: 0; margin: 0; text-overflow: ellipsis; }
+.ap-code-row .btn { flex: none; }
+.ap-code-f .field-err { margin: var(--sp-2) 0 0; }
+.ap-code-bar { position: sticky; bottom: var(--ly-bottom, 12px); z-index: 9; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-3) var(--sp-5);
+  padding: var(--sp-4) var(--sp-5); background: var(--panel); color: var(--text); border: var(--border-w) solid var(--accent); border-radius: var(--r-lg); box-shadow: var(--elev-2); }
+.ap-code-f .field-err[hidden], .ap-code-bar[hidden] { display: none; }
+.ap-code-txt { flex: 1 1 20rem; min-width: 0; overflow-wrap: anywhere; }
+.ap-code-txt p { margin: 0; }
+.ap-code-txt p + p { margin-top: var(--sp-1); color: var(--muted); }
+.ap-code-acts { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+/* круглая кнопка чата в углу не ложится на «Применить» */
+@media (min-width: 901px) and (max-width: 1500px) { body:has(.chat-fab:not(.in-bar)) .ap-code-bar { margin-right: 4rem; } }
+@media (max-width: 560px) {
+  .ap-code-row .ic { display: none; }
+  .ap-code-bar { padding: var(--sp-3) var(--sp-4); }
+  .ap-code-txt, .ap-code-acts { flex-basis: 100%; }
+  .ap-code-acts .btn { flex: 1 1 auto; padding-inline: .6em; white-space: nowrap; }
+}

@@ -1,0 +1,33 @@
+{# «Кто чем болен»: карточка на каждый недуг, ниже — состояния и травмы. #}
+{% for c in cards %}
+<article class="aff-card is-{{ c.x.kind }}{{ ' is-cured' if c.x.stage == 'cured' }}">
+  <header class="aff-hd">{{ avatar(c.ch, 'mini-avatar') }}<h3>{{ c.ch.name }}</h3><b class="aff-what">{{ c.name }}</b>
+    <span class="aff-tag {{ c.cls }}">{{ icon('u-eye-off' if c.cls == 'secret' else 'u-heart' if c.cls == 'good' else 'u-eye') }} {{ c.tag }}</span></header>
+  <div class="aff-body">
+    <ol class="aff-track n{{ c.steps|length }}">{% for s in c.steps %}<li class="{{ s.cls }}"><span>{{ s.name }}</span>{% if s.sub %}<small>{{ s.sub }}</small>{% endif %}</li>{% endfor %}</ol>
+    {% if c.warn %}<p class="aff-warn">{{ c.warn }}</p>{% endif %}
+    <dl class="aff-facts">{% for t, v, cls in c.facts %}<dt>{{ t }}</dt><dd{% if cls %} class="{{ cls }}"{% endif %}>{{ v }}</dd>{% endfor %}</dl>
+    <div class="aff-acts">{% for x in c.acts %}{{ ap.act(x) }}{% endfor %}</div>
+  </div>
+</article>
+{% endfor %}
+{% if saves %}
+<section class="aff-more"><h3>Ждём броски</h3>
+  <ul>{% for s in saves %}<li><span><b>{{ s.title }}</b><small>{{ s.people|map(attribute='ch')|map(attribute='name')|join(', ') }}</small></span>
+    <button type="button" class="btn btn-small btn-ghost" data-aff-go="save:{{ s.r.id }}">{{ 'Открыть' if s.wait else 'Итог' }}</button></li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% if rest %}
+<section class="aff-more"><h3>Состояния и травмы</h3>
+  <ul>{% for i in rest %}<li>{{ avatar(i.ch, 'mini-avatar') }}<span><b>{{ i.ch.name }}</b><small>{{ i.text }}</small></span>
+    <button type="button" class="btn btn-small btn-ghost" data-aff-go="cure:{{ i.id }}">Вылечить</button></li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% if not cards and not rest %}
+<div class="aff-empty">{{ icon('u-heart') }}<p><b>Все здоровы</b></p></div>
+{% elif well %}<p class="aff-well">{{ icon('u-shield') }} Здоровы: {{ well|join(', ') }}.</p>{% endif %}
+<div class="aff-foot">
+  {% if any > 1 %}<button type="button" class="btn" data-aff-go="cure">{{ icon('u-heart') }} Вылечить сразу всех</button>{% endif %}
+  <button type="button" class="btn btn-ghost" data-aff-go="blank">{{ icon('u-dice') }} Тайный спасбросок</button>
+  <span class="help-wrap"><button type="button" class="help-q" aria-label="Зачем тайный спасбросок" aria-expanded="false">?</button><span class="help-pop" role="note" hidden>Если такое окно приходит только при болезнях и ядах, игроки быстро поймут, что к чему. Присылайте его и просто так.</span></span>
+</div>

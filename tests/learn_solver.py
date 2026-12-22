@@ -254,7 +254,7 @@ SOLVE_GM = {
     "loot.split": lambda h: h.party("loot", action="split", chid=whole_party(h)), "loot.give": give_all,
     "loot.unid": lambda h: h.post(f"/item/{h.item('Холодное кольцо')['id']}/reveal", action="reveal"),
     "rest.short": lambda h: h.party("rest", kind="short", pc=whole_party(h)), "rest.close": lambda h: h.post(f"/rest/{h.last('rests')['id']}/close"),
-    "rest.long": lambda h: h.party("rest", kind="long", pc=whole_party(h)), "rest.xp": lambda h: h.party("xp", pc=h.hero, total=300, why="Дожили до утра"),
+    "rest.long": lambda h: (h.party("rest", kind="long", pc=whole_party(h)), h.post(f"/rest/{h.last('rests')['id']}/close")), "rest.xp": lambda h: h.party("xp", pc=h.hero, total=300, why="Дожили до утра"),
     "rest.up": lambda h: h.party("levelup", pc=h.hero),
     "journal.new": lambda h: h.party("journal/new", kind="quest", title="Помирить дома", body="Начать с вина."),
     "journal.vote": lambda h: h.party("vote", action="start", q="С кого начнём?", opt=["С севера", "С юга"], names=1),

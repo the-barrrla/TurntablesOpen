@@ -140,7 +140,9 @@
       h += '<div class="rt-act"><b class="rt-act-t">' + esc(r.act_text) + '</b>' + heroesHtml(ctx, {one: true}) + '<div class="row">' +
         '<label class="small-f">Выпало на к20<input type="number" name="d20" min="1" max="20" inputmode="numeric"></label>' + dmgInputs(r) +
         '<button type="button" class="btn" data-rt="attack">Атаковать</button></div>' +
-        '<p class="muted small">Сайт сложит к20 с бонусом и сравнит с КД цели. На 20 — критическое попадание: кубики урона бросьте дважды.</p></div>';
+        '<p class="muted small">Сайт сложит к20 с бонусом и сравнит с КД цели. На 20 — критическое попадание: ' +
+        (ctx.crit === 'max' ? 'впишите обычный бросок урона, максимум костей сайт прибавит сам.' :
+          ctx.crit === 'double' ? 'впишите обычный бросок урона, сайт удвоит итог.' : 'кубики урона бросьте дважды.') + '</p></div>';
     } else if (a && a.t === 'passive') {
       h += '<div class="rt-act"><b class="rt-act-t">Против пассивного Восприятия героев</b>' + heroesHtml(ctx, {heroes: true, all: true}) + '<div class="row">' +
         '<label class="small-f">Итог его проверки<input type="number" name="total" inputmode="numeric"></label>' +

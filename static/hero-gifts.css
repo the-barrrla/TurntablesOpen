@@ -1,0 +1,34 @@
+/* «Дать или убрать» у одного героя: раздел редактора (templates/character_edit.html, turntables/hero_gifts.py) */
+.gft-block { padding: var(--sp-4) 0; border-top: var(--border-w) solid var(--hairline); }
+.gft-block:first-of-type { padding-top: 0; border-top: 0; }
+.gft-block:last-child { padding-bottom: 0; }
+.gft-block h4 { margin: 0 0 var(--sp-2); }
+.gft-none { margin: 0; }
+.gft-list { display: flex; flex-wrap: wrap; gap: var(--sp-2); list-style: none; margin: 0; padding: 0; }
+.gft-list li { display: inline-flex; align-items: center; gap: var(--sp-1); max-width: 100%; min-height: var(--touch); box-sizing: border-box; margin: 0; padding: .2em .3em .2em .8em;
+  border: var(--border-w) solid var(--border); border-radius: var(--r-lg); background: var(--bg); }
+.gft-nm { display: grid; min-width: 0; line-height: 1.25; overflow-wrap: anywhere; padding-right: .3em; }
+.gft-nm b { font-weight: 600; font-size: var(--fs-md); }
+.gft-nm small { color: var(--muted); font-size: var(--fs-xs); }
+.gft-list li.is-given { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); background: var(--accent-faint); }
+.gft-list li.is-gone { border-style: dashed; }
+.gft-list li.is-gone b { color: var(--muted); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--accent) 70%, transparent); }
+.gft-x, .gft-back { flex: none; margin: 0; border: 0; background: none; color: var(--muted); cursor: pointer; border-radius: var(--r-md); font: 600 var(--fs-sm) var(--font-ui); min-height: 2.25rem; }
+.gft-x { width: 2.25rem; padding: 0; display: grid; place-items: center; font-size: var(--fs-lg); line-height: 1; }
+.gft-back { padding: 0 .7em; color: var(--accent-text); }
+@media (hover: hover) { .gft-x:hover { color: var(--red); background: color-mix(in srgb, var(--red) 12%, transparent); } .gft-back:hover { background: var(--accent-soft); } }
+@media (pointer: coarse) { .gft-x { width: var(--touch); min-height: var(--touch); } .gft-back { min-height: var(--touch); } }
+
+/* строка «Дать»: подпись над полем, поля и кнопка одного роста */
+.gft-give { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: var(--sp-1) var(--sp-3); max-width: 34rem; margin-top: var(--sp-3); }
+.gft-give.has-ab { grid-template-columns: minmax(0, 1fr) 11rem auto; max-width: 44rem; }
+.gft-f { display: grid; gap: var(--sp-1); min-width: 0; }
+.gft-f > label { margin: 0; }
+.gft-f > :is(input, select, .ps) { width: 100%; box-sizing: border-box; min-height: var(--touch); margin: 0; }
+.gft-f .ps-btn { min-height: var(--touch); }
+.gft-give > .btn { min-height: var(--touch); margin: 0; }
+.gft-give > .gft-msg { grid-column: 1 / -1; margin: 0; min-height: 1.4em; color: var(--muted); }
+@media (max-width: 560px) {
+  .gft-give.has-ab { grid-template-columns: minmax(0, 1fr) auto; }
+  .gft-give.has-ab > .gft-f:first-child { grid-column: 1 / -1; }
+}

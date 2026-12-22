@@ -48,7 +48,19 @@ r = pl.post(f'/campaign/{cid}/loot/deal', data={'csrf_token': pl.t, 'payload': j
 ok(r.status_code == 409, 'устаревшее согласие отклоняется')
 ok(send(pl, 'agree', character=torin).status_code == 200, 'первый герой согласен')
 ok(send(pl2, 'agree', character=elara).get_json()['complete'], 'последнее согласие завершает делёж')
+# сцена дележа (static/fx-deal.js): кто что получил — имя, монеты, вещи с редкостью; кто завершил
+fxld = json.loads(q("SELECT data FROM fx_events WHERE campaign_id=? AND kind='loot-distributed' ORDER BY id DESC LIMIT 1", (cid,))[0]['data'])
+ok([(h['n'], h['coins'], [(i['n'], i['q'], i['r']) for i in h['items']]) for h in fxld['heroes']] == [('Торин', '2 зм', [('Рубин', 1, 0)]), ('Элара', '3 зм', [])]
+   and fxld['forced'] is False and fxld['total_coins'] == '5 зм' and all('img' in h for h in fxld['heroes']), 'сцена дележа знает, кто что получил')
 ok(not pl.get('/live').get_json()['loot_deals'], 'ведомость закрыта')
+# игроку — своя доля (mine: номера его героев), Мастеру и телевизору — общая ведомость; владельцы не уходят никому
+def deal_fx(c):
+    return [f['data'] for f in c.get('/live').get_json()['fx'] if f['kind'] == 'loot-distributed'][-1]
+ok(deal_fx(pl).get('mine') == [0] and deal_fx(pl2).get('mine') == [1], 'игрок получает номер своего героя в дележе')
+ok('mine' not in deal_fx(gm) and all('o' not in h for c in (pl, pl2, gm) for h in deal_fx(c)['heroes']), 'Мастер видит общую ведомость, владельцы героев не уходят')
+with A.app.app_context():
+    tv_fx = A.fx_rows(A.get_db().execute("SELECT * FROM fx_events WHERE kind='loot-distributed' ORDER BY id DESC LIMIT 1").fetchall(), False, {}, tv=True)[0]['data']
+ok('mine' not in tv_fx and all('o' not in h for h in tv_fx['heroes']) and len(tv_fx['heroes']) == 2, 'телевизор показывает общую ведомость')
 ok(q('SELECT qty FROM loot WHERE id=?', (int(lid),))[0]['qty'] == 1, 'часть предметов осталась в сундуке')
 ok(json.loads(q('SELECT data FROM loot_coins WHERE campaign_id=?', (cid,))[0]['data'])['gp'] == 2, 'остаток монет сохранён')
 ok(q("SELECT qty FROM items WHERE owner_kind='pc' AND owner_id=? AND name='Рубин'", (torin,))[0]['qty'] == 1, 'предмет передан в инвентарь')
@@ -64,6 +76,7 @@ ok(send(pl, 'agree', character=torin).status_code == 200, 'согласие за
 gm.post(f'/campaign/{cid}/loot', data={'csrf_token': gm.t, 'action': 'coins', 'c_gp': '1'})
 ok(not state(pl)['data']['agreed'], 'изменение сундука сбрасывает согласия')
 ok(send(gm, 'force').get_json()['complete'], 'Мастер завершает без согласий')
+ok(json.loads(q("SELECT data FROM fx_events WHERE campaign_id=? AND kind='loot-distributed' ORDER BY id DESC LIMIT 1", (cid,))[0]['data'])['forced'] is True, 'сцена знает, что делёж завершил Мастер')
 ok(any('принудительно Мастером' in row['text'] for row in q('SELECT text FROM log_entries')), 'принудительное завершение отмечено в журнале')
 gm.post(f'/campaign/{cid}/loot', data={'csrf_token': gm.t, 'action': 'coins', 'c_gp': '7'})
 start()
@@ -102,5 +115,25 @@ pl2.post(f'/campaign/{cid}/loot', data={'csrf_token': pl2.t, 'action': 'split', 
 ok(state(pl)['revision'] == revision, 'старый способ раздела не обходит ведомость')
 ok(send(pl, 'agree', character=torin).get_json()['complete'], 'участник завершает раздел без отказавшегося')
 ok(q('SELECT data FROM character_state WHERE character_id=?', (elara,))[0]['data'] == before, 'отказавшийся ничего не получает')
+
+# сцена дележа подключена на сайте, телевизоре и в лаборатории; звук печати — общий (на телефонах молчит, если звук только на ТВ)
+import os
+R = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+rd = lambda f: open(os.path.join(R, f), encoding='utf-8').read()
+js, css = rd('static/fx-deal.js'), rd('static/fx-deal.css')
+ok(all("fx-deal.js" in rd(f) and "fx-deal.css" in rd(f) and rd(f).index('fx-deal.js') > rd(f).index('fx-moments.js') for f in
+       ('templates/base.html', 'templates/tv.html', 'animation-lab/index.html', 'animation-lab/whats-new.html', 'animation-lab/sounds.html')),
+   'сцена дележа подключена после остальных сцен: сайт, телевизор, лаборатория')
+ok("NEXT['loot-distributed'] = {hold: true" in js and 'PREV.build(d)' in js and "'deal-seal'" in rd('static/live.js') and "FX.TUNES['deal-seal']" in js,
+   'новая версия сцены держится до нажатия; старое событие без героев — прежняя сцена; звук печати общий')
+ok('.fx-reduced .fxld-rays' in css and 'prefers-reduced-motion' in css and '.fxld-stage.fin' in css, 'без движения и по нажатию — сразу итог')
+ok(rd('animation-lab/lab.js').count("'scene', 'loot-distributed', {") == 4 and 'mine: [' in rd('animation-lab/lab.js'), 'в лаборатории — четыре варианта дележа, среди них экран игрока')
+ok("'Ваша доля'" in js and 'FX.bigScreen ? []' in js and '.fxld.mine' in css, 'у игрока своя квитанция, телевизор всегда показывает общую')
+
+# имена сцены — только её: раньше они совпали с роликами урона (.fxd), и тёмный фон ведомости закрывал карточку при ударе
+import glob, re
+names = lambda t: set(re.findall(r'@keyframes\s+([\w-]+)', t)) | set(re.findall(r'\.(fxld[\w-]*)', t))
+others = set().union(*(names(open(f, encoding='utf-8').read()) for f in glob.glob(os.path.join(R, 'static', '*.css')) if not f.endswith('fx-deal.css')))
+ok(not names(css) & others and not re.search(r'\.fxd\b', css), 'классы и анимации дележа не совпадают с чужими')
 
 print('ALL OK')

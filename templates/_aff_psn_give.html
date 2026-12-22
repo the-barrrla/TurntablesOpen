@@ -1,0 +1,11 @@
+{# Флакон с ядом: герою в сумку или в общую добычу, можно неопознанным. #}
+<form class="aff-form" data-aff-form action="{{ url_for('psn_flask', cid=c.id) }}">
+  <input type="hidden" name="psn" value="{{ p.id }}">
+  <div class="aff-row2">
+    <label class="aff-f"><span>Кому</span><select name="to">{% for h in party %}<option value="{{ h.id }}">{{ h.name }}</option>{% endfor %}<option value="loot">В общую добычу</option></select></label>
+    <label class="aff-f"><span>Сколько доз</span><input name="qty" type="number" min="1" max="99" inputmode="numeric" value="1" required></label>
+  </div>
+  {{ ap.toggle('shut', 'Неопознанный: игрок не знает, что внутри') }}
+  <label class="aff-f" data-aff-if="shut=1"><span>Что видит игрок</span><input name="shown" maxlength="80" autocomplete="off" value="Мутный флакон"></label>
+  <div class="aff-foot"><button class="btn">Выдать</button><button type="button" class="btn btn-ghost" data-aff-go="list:psn">Отмена</button></div>
+</form>

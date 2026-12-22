@@ -41,7 +41,7 @@ def sandbox(uid):
 
 
 # --- «Пропустить обучение» посреди обучения: туториал выключен, учебная кампания убрана, игрок выбирает пароль
-rid, ids, players = start(["Федя", "Тоня", "Зоя", "Нина"])
+rid, ids, players = start(["Федя", "Тоня", "Ева", "Нина"])
 p0 = players[0]
 ok(p0.post("/ritual", data=dict(action="learn", csrf_token=p0.t)).status_code == 302 and user(ids[0])["tutorial_on"] == 1 and sandbox(ids[0]),
    "игрок учится: туториал включён, учебная кампания есть")

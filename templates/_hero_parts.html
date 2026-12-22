@@ -172,12 +172,12 @@
 
 {# ---------- концентрация (когда она есть): conc = tv.conc (spell, rounds, of — сколько было в начале) ---------- #}
 {% macro conc_view(kind, conc, editable) -%}
-{% set r = conc.rounds %}{% set of = [conc.of or 0, r or 0]|max %}
+{% set r = conc.rounds %}{% set of = [conc.of or 0, r or 0]|max %}{% set rl = (r|rounds if r < 10 else r|time_left) if r else '' %}{# «8 раундов», дольше — «5 ч 20 мин» #}
 {% set k = ((r / of)|round(3)) if r and of else 1 %}
-{% set left %}{% if r %}осталось {{ r|rounds }}{{ ' из %d'|format(of) if of > r and r < 10 }}{% endif %}{% endset %}
+{% set left %}{% if r %}осталось {{ rl }}{{ ' из %d'|format(of) if of > r and r < 10 }}{% endif %}{% endset %}
 {% set end %}{% if editable %}<button type="button" class="btn btn-small btn-ghost" data-op="conc_end">Завершить</button>{% endif %}{% endset %}
 {% if kind == 'line' -%}
-<div class="conc-now"><b>{{ conc.spell }}</b>{% if r %} <span class="muted small">· осталось {{ r|rounds }}</span>{% endif %}</div>
+<div class="conc-now"><b>{{ conc.spell }}</b>{% if r %} <span class="muted small">· осталось {{ rl }}</span>{% endif %}</div>
 {{ end }}
 {%- elif kind == 'thread' -%}
 <div class="conc-now cv-main"><b>{{ conc.spell }}</b>
@@ -192,7 +192,7 @@
 {{ end }}
 {%- else -%}
 <div class="conc-now cv-main cv-art"><svg class="cv-sigil" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><g class="g-spin"><circle class="g-out" cx="32" cy="32" r="29"/><path class="g-tri" d="M32 10 51 43H13ZM32 54 13 21H51Z"/>{% for x, y in [(32, 10), (51, 43), (13, 43), (32, 54), (13, 21), (51, 21)] %}<circle class="g-dot" cx="{{ x }}" cy="{{ y }}" r="1.9"/>{% endfor %}</g><circle class="g-mid" cx="32" cy="32" r="13"/>{% if r %}<text class="g-num" x="32" y="{{ 37 if r < 100 else 35.5 }}" font-size="{{ 14 if r < 100 else 10 }}">{{ r if r < 1000 else '∞' }}</text>{% else %}<circle class="g-dot" cx="32" cy="32" r="2.6"/>{% endif %}</svg>
-  <span class="cv-text"><b>{{ conc.spell }}</b><span class="muted small">{{ 'держится ещё ' ~ (r|rounds) if r else 'без счёта раундов' }}</span></span>
+  <span class="cv-text"><b>{{ conc.spell }}</b><span class="muted small">{{ 'держится ещё ' ~ rl if r else 'без счёта раундов' }}</span></span>
 </div>
 {{ end }}
 {%- endif %}

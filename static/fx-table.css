@@ -352,6 +352,23 @@
 /* ---------- итог привала: лагерь уже в сумерках, у каждого героя набирается полоса хитов ---------- */
 .fxs-nx-rest.nxr-late .nxr-dusk, .fxs-nx-rest.nxr-late .nxr-stars i, .fxs-nx-rest.nxr-late .fxlr-warm, .fxs-nx-rest.nxr-late .fxlr-sun, .fxs-nx-rest.nxr-late .fxlr-ridge, .fxs-nx-rest.nxr-late .fxlr-fore, .fxs-nx-rest.nxr-late .fxlr-gnd, .fxs-nx-rest.nxr-late .fxlr-tent, .fxs-nx-rest.nxr-late .fxlr-tent .f, .fxs-nx-rest.nxr-late .fxlr-tent .s, .fxs-nx-rest.nxr-late .fxlr-light { animation-delay: -12s; }
 .fxs-nx-rest.nxr-late .fxs-center { margin-top: -13vh; }
+/* ---------- долгий отдых прерван: глубокая ночь, костёр и свет от него гаснут ---------- */
+.fxs-nx-rest.nxr-broken .fxs-title { --t: .35s; }
+.fxs-nx-rest.nxr-broken .fxs-sub { --t: 1.3s; }
+.nxr-moon { position: absolute; left: 72%; top: 12%; width: min(15vw, 76px); aspect-ratio: 1; border-radius: 50%; transform: rotate(-20deg);
+  box-shadow: inset calc(min(15vw, 76px) * -.26) calc(min(15vw, 76px) * -.08) 0 0 #f6f1d8; filter: drop-shadow(0 0 16px rgba(246, 241, 216, .55)); }
+.fxs-nx-rest.nxr-broken :is(.fxlr-ridge, .fxlr-fore, .fxlr-gnd, .fxlr-tent, .fxlr-tent .f, .fxlr-tent .s) { animation: none; }
+.fxs-nx-rest.nxr-broken .fxlr-ridge.far { background-color: #1f2754; }
+.fxs-nx-rest.nxr-broken .fxlr-ridge.mid { background-color: #141a40; }
+.fxs-nx-rest.nxr-broken .fxlr-ridge.pines { background-color: #0b1030; }
+.fxs-nx-rest.nxr-broken .fxlr-fore { background-color: #070a1a; }
+.fxs-nx-rest.nxr-broken .fxlr-gnd { fill: #070a1a; }
+.fxs-nx-rest.nxr-broken .fxlr-tent { stroke: #2f3a70; }
+.fxs-nx-rest.nxr-broken .fxlr-tent .f { fill: #1d2550; }
+.fxs-nx-rest.nxr-broken .fxlr-tent .s { fill: #131a3c; }
+.fxs-nx-rest.nxr-broken .fxlr-fire { animation: fxlr-out .9s ease-in 1.3s both; }
+.fxs-nx-rest.nxr-broken :is(.fxlr-light, .fxlr-door, .fxlr-sparks) { opacity: 1; animation: fx-fade-out 1s ease-in 1.4s forwards; }
+.fxs-nx-rest.nxr-broken .fxlr-coal { animation: fxlr-coal 1.2s ease-in 1.5s both; }
 .nxq-col { box-sizing: border-box; width: min(100%, 600px); padding: 0 12px; }
 .nxq-kicker { font: 600 var(--fs-xs) var(--font-ui); letter-spacing: .32em; text-transform: uppercase; color: #ffd9a8; text-shadow: 0 1px 6px rgba(20, 14, 50, .9); animation: fx-fade .5s ease-out .15s both; }
 .fxs-nx-rest.nxr-late .fxs-title { --t: .25s; font-size: clamp(var(--fs-3xl), 6.4vw, calc(var(--fs-4xl) * 1.2)); }
@@ -431,6 +448,13 @@
 .nxw-wait .nxc-chip { --kc: #ffd27a; }
 .nxw-left { color: #d9d3ee; font-size: var(--fs-md); }
 .nxw-left b { color: #fff3d6; }
+.nxw-kit { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; }
+.nxw-kit:not(:empty) { margin: 6px 0; }
+.nxw-kit p { margin: 0; color: #ffc9a8; }
+.nxw-kt { flex-basis: 100%; color: #d9d3ee; font-size: var(--fs-md); text-align: center; }
+.nxc-form .nxw-kit .nxw-kc { flex-direction: row; display: inline-flex; align-items: center; gap: .4em; min-height: 44px; margin: 0; padding: 0 .9em; border: 1px solid rgba(255, 214, 160, .35); border-radius: var(--r-pill); color: #fff3d6; font: var(--fs-md) var(--font-ui); cursor: pointer; }
+.nxc-form .nxw-kit .nxw-kc:has(input:checked) { border-color: #ffd27a; background: rgba(255, 210, 122, .18); }
+.nxc-form .nxw-kit .nxw-kc input { flex: none; width: auto; height: auto; min-height: 0; padding: 0; accent-color: #ffd27a; margin: 0; }
 .nxw-spent { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; min-height: 0; }
 .nxw-spent:not(:empty) { margin: 2px 0 6px; }
 .nxw-die { display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px 2px 4px; border-radius: var(--r-pill); background: rgba(140, 240, 120, .14); border: 1px solid rgba(160, 240, 140, .4);

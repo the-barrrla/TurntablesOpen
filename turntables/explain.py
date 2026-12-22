@@ -3,7 +3,9 @@
 Каждое объяснение — словарь {"t": заголовок, "l": [[что, сколько, текущее?], …], "n": примечание}.
 В шаблоне его показывает макрос xv(): число становится жирным с пунктиром, по нажатию — всплывающая подсказка.
 """
+from turntables import attunement
 from turntables import classes_data
+from turntables import combat_rules as CR
 from turntables import dnd_data as D
 
 SHORT = {a["id"]: a["short"] for a in D.ABILITIES}
@@ -16,6 +18,16 @@ def fm(n):
 
 def E(title, lines, note=None):
     return {"t": title, "l": [list(x) for x in lines], "n": note}
+
+
+def crit_note(a, mode):
+    """Как считается крит этой атаки, если в кампании выбран не книжный способ («Критический удар» в настройках)."""
+    if mode == "double":
+        return "При крите: обычный бросок, итог удваивается (правило кампании)."
+    mx = CR.crit_max(a["damage"]) + CR.crit_max(a.get("extra"))
+    if mode == "max" and mx:
+        return f"При крите: обычный бросок и ещё максимум костей, +{mx} (правило кампании)."
+    return None
 
 
 def progression(fn, level, show=lambda v: v):
@@ -41,6 +53,9 @@ def prof_bonus(level):
              f"Зависит только от уровня персонажа ({level}).")
 
 
+OWN_NOTE = "Своё число героя: сайт его не пересчитывает. Вернуть расчёт — «↺ по правилам» в редакторе, раздел «Свои числа»."
+
+
 def char(ch, inv=None, checks=None):
     """Объяснения для листа персонажа. inv — inventory_view, checks — check_sheet (для спасбросков и навыков)."""
     calc, data = ch["calc"], ch["data"]
@@ -49,7 +64,6 @@ def char(ch, inv=None, checks=None):
     lvl, prof = calc["level"], calc["prof_n"]
     race, sub, cls, subcls = calc.get("race"), calc.get("subrace"), calc.get("cls"), calc.get("subclass")
     feats = calc.get("feats") or []
-    feat_ids = set(calc.get("feat_ids") or [])
     fx = calc.get("fx") or {}
     mods = {a["id"]: D.mod(a["score"]) for a in calc["abilities"]}
     ex = {"prof": prof_bonus(lvl)}
@@ -78,8 +92,8 @@ def char(ch, inv=None, checks=None):
 
     # инициатива
     lines = [["Модификатор ЛОВ", fm(mods["dex"])]]
-    if "alert" in feat_ids:
-        lines.append(["Черта «Бдительный»", "+5"])
+    for name, n in D.feat_parts(calc, "init_add"):
+        lines.append([f"Черта «{name}»", fm(n)])
     if cls and cls["id"] == "bard" and lvl >= 2:
         lines.append(["Мастер на все руки (½ БМ)", fm(prof // 2)])
     elif cls and cls["id"] == "fighter" and subcls and subcls["id"] == "champion" and lvl >= 7:
@@ -94,8 +108,8 @@ def char(ch, inv=None, checks=None):
         base = (sub or {}).get("speed") or (race or {}).get("speed")
         src = sub["name"] if (sub or {}).get("speed") else (race or {}).get("name", "Раса")
         lines = [[src, f"{base} фт."]]
-        if "mobile" in feat_ids:
-            lines.append(["Черта «Мобильный»", "+10 фт."])
+        for name, n in D.feat_parts(calc, "speed_add"):
+            lines.append([f"Черта «{name}»", f"{n:+d} фт."])
         for label, v in fx.get("speed", []):
             if v:
                 lines.append([label, f"+{v} фт."])
@@ -105,9 +119,12 @@ def char(ch, inv=None, checks=None):
                 lines.append([label, f"+{v} фт."])
         for label, v, why in calc.get("speed_lost", []):
             lines.append([f"{label} не действует {why}", f"(+{v} фт.)"])
+        if calc.get("speed_armor"):
+            name, need, have = calc["speed_armor"]
+            lines.append([f"{name}: нужна Сила {need}, у героя {have}", "−10 фт."])
         lines.append(["Итого", f"{calc['speed']} фт."])
-        ex["speed"] = E("Скорость", lines, "Бонусы «без доспехов» учитывают надетые доспех и щит. Тяжёлый доспех "
-                                           "без нужной Силы (−10 фт.) здесь не учтён.")
+        ex["speed"] = E("Скорость", lines, "Бонусы «без доспехов» учитывают надетые доспех и щит. Доспех без нужной "
+                                           "Силы — −10 фт. (дварфам тяжёлые доспехи скорость не снижают).")
     if calc.get("darkvision"):
         base = (sub or {}).get("darkvision") or (race or {}).get("darkvision")
         lines = [[sub["name"] if (sub or {}).get("darkvision") else race["name"], f"{base} фт."]] if base else []
@@ -120,20 +137,20 @@ def char(ch, inv=None, checks=None):
     # пассивные чувства
     per = next(s for s in calc["skills"] if s["id"] == "perception")
     lines = [["База", 10], ["Навык Восприятие", per["bonus"]]]
-    if "observant" in feat_ids:
-        lines.append(["Черта «Наблюдательный»", "+5"])
+    for name, n in D.feat_parts(calc, "passive_add"):
+        lines.append([f"Черта «{name}»", fm(n)])
     ex["passive"] = E("Пассивное Восприятие", lines + [["Итого", calc["passive"]]])
     for key, sid, title in (("passive_insight", "insight", "Пассивная Проницательность"),
                             ("passive_investigation", "investigation", "Пассивный Анализ")):
         sk = next(s for s in calc["skills"] if s["id"] == sid)
         lines = [["База", 10], [f"Навык {sk['name']}", sk["bonus"]]]
-        if sid == "investigation" and "observant" in feat_ids:
-            lines.append(["Черта «Наблюдательный»", "+5"])
+        for name, n in D.feat_parts(calc, "passive_add") if sid == "investigation" else ():
+            lines.append([f"Черта «{name}»", fm(n)])
         ex[key] = E(title, lines + [["Итого", calc[key]]])
 
     # заклинания
-    if calc.get("spell"):
-        sp = calc["spell"]
+    sp = calc.get("spell") or calc.get("race_spell")
+    if sp:
         ab = next(a["id"] for a in D.ABILITIES if a["name"] == sp["ability"])
         ex["spell_dc"] = E("Сл спасброска от заклинаний", [["База", 8], ["Бонус мастерства", fm(prof)],
                                                            [f"Модификатор {SHORT[ab]}", fm(mods[ab])], ["Итого", sp["dc"]]])
@@ -155,16 +172,23 @@ def char(ch, inv=None, checks=None):
                                              ["× 15 фунтов", inv["carry"]]])
         for a in inv.get("attacks", []):
             ex[f"atk:{a['id']}"] = E(f"{a['name']}: попадание", a.get("hit_how", []) + [["Итого", a["to_hit"]]])
-            ex[f"dmg:{a['id']}"] = E(f"{a['name']}: урон", a.get("dmg_how", []) + [["Итого", a["damage"]]])
-        ex["attune"] = E("Настройка на предметы", [["Предел", inv["attune_limit"]]],
-                         "У Изобретателя растёт: 4 на 10 ур., 5 на 14 ур., 6 на 18 ур." if cls and cls["id"] == "artificer"
-                         else "Обычно не больше трёх предметов одновременно.")
+            ex[f"dmg:{a['id']}"] = E(f"{a['name']}: урон", a.get("dmg_how", []) + [["Итого", a["damage"]]], crit_note(a, inv.get("crit")))
+        ex["attune"] = E("Настройка на предметы", *attunement.explain_rows(calc, inv["attune_base"]))
 
     # спасброски и навыки
     if checks:
         for _, rows in checks["groups"]:
             for r in rows:
                 ex[r["key"]] = E(r["name"], [[p[0], fm(p[1])] for p in r["parts"]] + [["Итого", r["bonus"]]])
+
+    # свои числа героя (dnd_data.OWN_NUMS): вписанное вместо расчёта — и сколько вышло бы по правилам
+    for key, o in (calc.get("own") or {}).items():
+        if key[:3] in ("sv:", "sk:") and key in ex:      # проверки: своё число — строкой-поправкой (app.check_sheet)
+            ex[key]["n"] = OWN_NOTE
+        else:
+            ex[key] = E((ex.get(key) or {}).get("t") or D.OWN_NUMS[key][0],
+                        [["Вписано в лист", o["text"]], ["По правилам", o["auto_text"]]], OWN_NOTE)
+        ex[key]["o"] = 1
 
     # паспорт класса
     if cls:

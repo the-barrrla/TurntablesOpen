@@ -13,14 +13,34 @@
 """
 import json
 import re
+from textwrap import shorten
 
 from flask import abort, request, url_for
 
 from turntables import combat_rules as CR
+from turntables import dnd_data as D
 from turntables import marks as M
 
-DEFAULTS = {"group_turns": False, "xp": "off", "xp_strict": False, "potion_bonus": False, "ask_reactions": True, "mob": False}
+DEFAULTS = {"group_turns": False, "xp": "off", "xp_strict": False, "potion_bonus": False, "ask_reactions": True, "mob": False,
+            "cleave": False, "disarm": False, "crit": "dice",
+            "shock": False, "shock_lvl": 5, "shock_who": "heroes",          # «Массивный урон» (turntables/wounds.py)
+            "mark": False, "mark_who": "all",                                # «Пометка» (turntables/marking.py)
+            "kit_rest": False,                                              # кости хитов — только с набором целителя (turntables/medkit.py)
+            # «Длительные травмы» (turntables/injuries.py): когда грозит, где действует, кого касается, лимит за бой, потеря глаза, руки, ноги
+            "inj": False, "w_zero": False, "w_death": True, "w_crit": False, "w_shock": False, "p_fight": True, "p_trap": False, "p_chase": False,
+            "w_who": "npc", "w_cap": "1", "w_loss": "ask",
+            # «Недуги» (turntables/afflictions.py): симптомы, преимущество, ответ лечения; доза на стрелы, чей клинок, что узнаёт отравленный,
+            # список ядов; какое безумие, что видят остальные, срок, причуда, напоминание, «Не хочу это играть»
+            "af_due": "ask", "af_adv": "die", "af_cure": "same", "af_ammo": "1", "af_blade": "own", "af_tell": "feel", "af_list": "known",
+            "af_sev": "ask", "af_saw": "mark", "af_term": "short", "af_quirk": "own", "af_remind": True, "af_no": True}
 XP_MODES = {"off": "выключено", "hint": "подсказка сложности", "award": "подсказка и начисление опыта"}
+CRIT_MODES = ("dice", "max", "double")       # кости дважды (по правилам) / максимум + бросок / удвоить итог
+CHOICES = {"xp": tuple(XP_MODES), "crit": CRIT_MODES, "shock_who": ("heroes", "big", "all"), "mark_who": ("heroes", "all"),
+           "w_who": ("heroes", "npc", "all"), "w_cap": ("1", "0"), "w_loss": ("ask", "book"),
+           "af_due": ("ask", "self"), "af_adv": ("die", "plus", "none"), "af_cure": ("same", "true"), "af_ammo": ("1", "3"), "af_blade": ("own", "all"),
+           "af_tell": ("feel", "name", "loss"), "af_list": ("known", "all", "none"), "af_sev": ("ask", "five", "short"), "af_saw": ("mark", "all", "none"),
+           "af_term": ("short", "all"), "af_quirk": ("own", "all")}      # настройки-выборы; остальные — да/нет
+NUMBERS = {"shock_lvl": (1, 20)}
 STOP = {"grappled": "Схвачен", "restrained": "Опутан", "paralyzed": "Парализован", "stunned": "Ошеломлён",
         "unconscious": "Без сознания", "petrified": "Окаменел", "incapacitated": None}
 
@@ -33,17 +53,31 @@ def rules_from(raw):
     out = dict(DEFAULTS)
     if isinstance(d, dict):
         for k, v in d.items():
-            if k in DEFAULTS:
-                out[k] = v if k == "xp" else bool(v)
-    if out["xp"] not in XP_MODES:
-        out["xp"] = "off"
+            if k in CHOICES:
+                out[k] = v if v in CHOICES[k] else DEFAULTS[k]
+            elif k in NUMBERS:
+                out[k] = max(NUMBERS[k][0], min(NUMBERS[k][1], v)) if isinstance(v, int) else DEFAULTS[k]
+            elif k in DEFAULTS:
+                out[k] = bool(v)
     return out
 
 
 def clean_rules(form):
-    return {"group_turns": bool(form.get("cb_group_turns")), "xp": form.get("cb_xp") if form.get("cb_xp") in XP_MODES else "off",
-            "xp_strict": bool(form.get("cb_xp_strict")), "potion_bonus": bool(form.get("cb_potion_bonus")),
-            "ask_reactions": bool(form.get("cb_ask_reactions")), "mob": bool(form.get("cb_mob"))}
+    """Поля формы настроек кампании («cb_…») → combat_rules. Нет поля: переключатель выключен, выбор — по умолчанию."""
+    out = {}
+    for k, default in DEFAULTS.items():
+        v = form.get("cb_" + k)
+        if k in CHOICES:
+            out[k] = v if v in CHOICES[k] else default
+        elif k in NUMBERS:
+            out[k] = max(NUMBERS[k][0], min(NUMBERS[k][1], int(v))) if str(v or "").strip().isdigit() else default
+        elif default is True and k[:2] in ("w_", "p_") and not form.get("cb_inj_sub"):
+            out[k] = default                    # форма без раздела травм: моменты и места остаются по умолчанию
+        elif default is True and k.startswith("af_") and not form.get("cb_af_sub"):
+            out[k] = default                    # то же с разделом «Недуги»
+        else:
+            out[k] = bool(v)
+    return out
 
 
 def other_speeds(texts):
@@ -103,6 +137,12 @@ def movement(speed, others, conds, exhaustion, marks, dashes=0, haste=False, slo
     return {"ft": max(0, total), "lines": lines, "why": "", "other": other}
 
 
+def brief(text, n=90):
+    """Подпись пункта: не длиннее n знаков и не посреди слова."""
+    s = shorten(text, n, placeholder="")
+    return s if s == text else s.rstrip(" ,.;:—(") + "…"
+
+
 def install(a):
     app, get_db = a.app, a.get_db
     app.jinja_env.globals["xp_modes"] = XP_MODES
@@ -112,6 +152,13 @@ def install(a):
 
     a.combat_rules_of = crules
     app.jinja_env.globals["combat_rules_of"] = crules
+
+    def crit_mode(cid):
+        """Как считается критический удар в кампании (номер — числом или текстом из блока live_cid)."""
+        cid = str(cid).strip()
+        return crules(int(cid))["crit"] if cid.isdigit() else "dice"
+
+    app.jinja_env.globals["crit_mode_of"] = crit_mode
 
     # ---------------- хоумрул «ходят вместе» (1.25) ----------------
     def row_extra(r):
@@ -171,6 +218,7 @@ def install(a):
         if not order:
             return turn, rnd
         turn = min(turn, len(order) - 1)
+        prompts[:] = [p for p in prompts if p["type"] != "cleave"]          # «Рассечение»: удар остался в прошлом ходу
         group = group_at(cid, order, turn)
         for r in group:
             a.fire_turn_event(r, "end", order, chars, npc_names, snap, pc_notes, gm_notes)
@@ -298,15 +346,18 @@ def install(a):
         groups = {"action": [], "bonus": [], "reaction": []}
         bspell, aspell = econ.get("bspell"), econ.get("aspell")
         calc = opts["ch"]["calc"] if opts.get("is_pc") else {}
+        lost = lambda sel: bool(getattr(a, "disarm_warn", None) and a.disarm_warn(cid, akey, sel))       # лежит на земле (turntables/disarm.py)
         for w in opts.get("weapons") or []:
             sub = f"{w['to_hit']} | {w['damage']}" + (f" {w['dtype']}" if w.get("dtype") else "")
+            gone = "выбито из рук" if lost(f"src-weapon={w['id']}") else "двуручное, а руки нет" if a.injury_arm(cid, akey, f"src-weapon={w['id']}") else ""
             groups["action"].append({"name": ("Атака " + chain_kw["chain"].replace("/", " из ") + ": " if in_chain else "Атака: ") + w["name"],
-                                     "sub": sub, "ok": True, "why": "", "href": href(ty="attack", pick=f"src-weapon={w['id']}", **chain_kw)})
-            groups["reaction"].append({"name": "Атака по возможности: " + w["name"], "sub": sub, "ok": True, "why": "",
+                                     "sub": sub, "ok": not gone, "why": gone, "href": href(ty="attack", pick=f"src-weapon={w['id']}", **chain_kw)})
+            groups["reaction"].append({"name": "Атака по возможности: " + w["name"], "sub": sub, "ok": not gone, "why": gone,
                                        "href": href(ty="attack", pick=f"src-weapon={w['id']}", econ="reaction")})
         for i, m in enumerate(opts.get("monster_actions") or [], 1):
             slot = {"action": "action", "reaction": "reaction"}.get(m["econ"], "action")
-            groups[slot].append({"name": m["name"], "sub": (m.get("hint") or "")[:80], "ok": True, "why": "",          # со спасброском — «Умение»
+            gone = "выбито из рук" if lost(f"src-monster={i}") else "двуручное, а руки нет" if a.injury_arm(cid, akey, f"src-monster={i}") else ""
+            groups[slot].append({"name": m["name"], "sub": (m.get("hint") or "")[:80], "ok": not gone, "why": gone,          # со спасброском — «Умение»
                                  "href": href(ty="feature" if m.get("save") else "attack", pick=f"src-monster={i}", econ=slot)})
         tv = a.tracker_view(opts["ch"]) if opts.get("is_pc") else None
         free = {x["level"]: x["max"] - x["used"] for x in (tv["slots"] if tv else opts.get("slots") or [])}      # у врага — ячейки статблока
@@ -351,10 +402,10 @@ def install(a):
             if potion and rules["potion_bonus"]:
                 groups["action"].append({"name": "Напоить союзника: " + it["name"], "sub": "действием", "ok": True, "why": "",
                                          "href": href(ty="item", pick=f"src-item={it['id']}", econ="action")})
-        from turntables.common_actions import ACTIONS
-        for k, n, rule in ACTIONS:
-            instead = in_chain and k in ("grapple", "shove")       # вместо одной из атак — в той же цепочке
-            groups["action"].append({"name": n + (" вместо атаки " + chain_kw["chain"].replace("/", " из ") if instead else ""), "sub": rule[:90],
+        from turntables.common_actions import CONTESTS
+        for k, n, rule in a.common_actions_for(cid):
+            instead = in_chain and k in CONTESTS       # вместо одной из атак — в той же цепочке
+            groups["action"].append({"name": n + (" вместо атаки " + chain_kw["chain"].replace("/", " из ") if instead else ""), "sub": brief(rule),
                                      "ok": True, "why": "", "common": not instead, "key": k,
                                      "href": href(ty="common", pick=f"src-common={k}", **(chain_kw if instead else {"econ": "action"}))})
         if calc:
@@ -366,6 +417,8 @@ def install(a):
                 for slot in ("action", "bonus"):
                     groups[slot] = [g for g in groups[slot] if not g["name"].startswith("Дикий облик")] + shape.get(slot, [])
             groups["bonus"] = bonus_attacks(calc, opts, econ) + font + groups["bonus"]
+        if row is not None and getattr(a, "ground_panel", None):       # «Выбить оружие»: лежащее на земле — первым пунктом
+            groups["action"] = a.ground_panel(cid, akey) + groups["action"]
         mv = move_of(cid, akey) or {"ft": 0, "lines": [], "other": []}
         if row is not None and json.loads(row["extra"] or "{}").get("rider"):      # управляемый скакун (1.33)
             why = "управляемый скакун: только Рывок, Отход или Уклонение"
@@ -373,12 +426,16 @@ def install(a):
                 for x in groups[slot]:
                     if x.get("key") not in ("dash", "disengage", "dodge"):
                         x.update(ok=False, why=why)
+        me = a.combat_creature(akey, cid)
+        no_react = M.no_reaction((me["st"] or {}).get("marks"))          # массивный урон: реакций нет до конца хода
+        for x in groups["reaction"] if no_react else ():
+            x.update(ok=False, why=f"реакций нет ({no_react.lower()})")
         for g in groups.values():
             g.sort(key=lambda x: (not x["ok"], x.get("common", False)))
-        return {"ok": True, "actor": akey, "name": a.combat_creature(akey, cid)["name"],
+        return {"ok": True, "actor": akey, "name": me["name"],
                 "econ": {"action": {"left": max(0, actions_total - actions_used), "total": actions_total},
                          "bonus": {"left": 0 if econ.get("bonus") else 1, "total": 1},
-                         "reaction": {"left": 0 if econ.get("reaction") else 1, "total": 1},
+                         "reaction": {"left": 0 if econ.get("reaction") or no_react else 1, "total": 1, "why": no_react},
                          "move": mv},
                 "attacks": {"n": int(econ.get("atk", 0)), "max": n_atk}, "groups": groups,
                 "end_url": url_for("turn_end", cid=cid), "cb": row["id"] if row else None, "action_url": href()}
@@ -433,12 +490,12 @@ def install(a):
             if lvl >= 2:
                 out.append({"name": "Шквал ударов", "sub": "1 ци: два безоружных удара", "ok": ok, "why": why,
                             "href": url_for("action", cid=opts["ch"]["campaign_id"], actor=f"pc:{opts['ch']['id']}", ty="attack", pick="src-melee=flurry", econ="bonus")})
-        for fid, name, sub_text in (("polearm_master", "Мастер древкового оружия: удар древком", "к4 дробящего, после атаки глефой, алебардой, боевым посохом или копьём"),
-                                    ("crossbow_expert", "Арбалетчик: выстрел из ручного арбалета", "после атаки одноручным оружием"),
-                                    ("gwm", "Мастер большого оружия: ещё одна атака", "после крита или убийства рукопашным оружием")):
+        for fid, name, what, sub_text in (("polearm_master", "Мастер древкового оружия", "удар древком", "к4 дробящего, после атаки глефой, алебардой, боевым посохом или копьём"),
+                                    ("crossbow_expert", "Арбалетчик", "выстрел из ручного арбалета", "после атаки одноручным оружием"),
+                                    ("gwm", "Мастер большого оружия", "ещё одна атака", "после крита или убийства рукопашным оружием")):
             if fid in feats:
                 ok, why = cond(after_attack, "после атаки действием «Атака»")
-                out.append({"name": name, "sub": sub_text, "ok": ok, "why": why,
+                out.append({"name": f"{D.feat_called(calc, fid, name)}: {what}", "sub": sub_text, "ok": ok, "why": why,
                             "href": url_for("action", cid=opts["ch"]["campaign_id"], actor=f"pc:{opts['ch']['id']}", ty="attack", econ="bonus")})
         return out
 

@@ -66,6 +66,9 @@ c = comp(**{"class": "wizard", "level": 9, "spell_ids": [sid("Find Familiar"), s
 ok("imp" not in {f["ref"] for f in c["familiar"]["forms"]} and [f["ref"] for f in c["animate-dead"]["forms"]] == ["skeleton", "zombie"],
    "обычный фамильяр — без форм договора; «Восставший труп» — скелет и зомби")
 ok(all(K.summon(s, K._ctx(D.compute({"class": "wizard", "level": 9}))) for s in K.SUMMON_SPELLS), "у каждого заклинания призыва есть статблок духа")
+c = comp(**{"class": "paladin", "level": 13, "spell_ids": [sid("Find Steed"), sid("Find Greater Steed")]})
+ok([f["ref"] for f in c["find-steed"]["forms"]] == list(K.STEEDS) and {"griffon", "pegasus"} <= {f["ref"] for f in c["find-greater-steed"]["forms"]},
+   "«Поиск скакуна» и «Поиск высшего скакуна» — облики скакуна из бестиария")
 ok(comp(**{"class": "fighter", "level": 5}) == {}, "у героя без спутников блока нет")
 
 # --- лист: карточки и статблок из бестиария только для своего героя
@@ -77,6 +80,16 @@ r = gm.get(f"/character/{hero}/companion/imp")
 ok(r.status_code == 200 and "Бес" in r.get_data(as_text=True) and "Опасность" in r.get_data(as_text=True), "статблок формы фамильяра открывается из листа")
 ok(gm.get(f"/character/{hero}/companion/aboleth").status_code == 404, "существо не из списка героя не открывается")
 ok(pl2.get(f"/character/{hero}/companion/imp").status_code == 404, "чужой игрок статблок не видит")
+# --- ссылка на существо из описания заклинания: игрок видит своего фамильяра и призванных, остальной бестиарий закрыт
+pl = client("pl", create=False)
+r = pl.get("/bestiary/m/srd:imp")
+page = r.get_data(as_text=True)
+ok(r.status_code == 200 and "Существо вашего героя" in page and "Фамильяр" in page and f"/character/{hero}#companions" in page and "Добавить в бой" not in page,
+   "свой игрок: статблок беса — форма фамильяра его героя, без кнопок Мастера")
+ok(pl.get("/bestiary/m/srd:aboleth").status_code == 403 and pl.get("/bestiary/m/srd:zombie").status_code == 403, "существо не из списка героя — по-прежнему только Мастеру")
+ok(pl2.get("/bestiary/m/srd:imp").status_code == 403, "чужой игрок того же беса не видит")
+r = gm.get("/bestiary/m/srd:imp")
+ok(r.status_code == 200 and "Сделать своего на основе" in r.get_data(as_text=True) and "Существо вашего героя" not in r.get_data(as_text=True), "Мастер — обычная страница бестиария")
 
 # --- умения: краткая строка, книга, активация
 calc = D.compute({"class": "barbarian", "subclass": "berserker", "level": 3})

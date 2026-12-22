@@ -1,0 +1,188 @@
+/* Раны по вариантам Руководства Мастера (turntables/wounds.py, static/wounds.js, static/fx-wounds.js): окна бросков, строки боя
+   и листа, чипы, сцена на телевизоре. Подключается и в templates/tv.html. */
+
+/* ---------- чипы последствий: в бою, в листе и на телевизоре ---------- */
+.wd-chip, .mark-chip.wd-bad { border-color: var(--red); background: color-mix(in srgb, var(--red) 14%, transparent); color: var(--text); }
+.wd-chip .ic, .mark-chip.wd-bad .ic { color: var(--red); }
+.mark-chip.wd-bad .ic { width: 1em; height: 1em; }
+.mark-chip.wd-chip small { flex: none; white-space: nowrap; }
+@media (max-width: 700px) { .mark-chip.wd-chip { flex-wrap: wrap; } }
+.tv-heroes .wd-chip small { display: none; }        /* срок виден в строке боя, в карточке героя для него нет места */
+
+/* ---------- строка «ждём бросок» ---------- */
+.wd-alert { display: flex; flex-wrap: wrap; align-items: center; gap: .45em .8em; }
+.cb-alert.wd-alert .btn { margin: 0; }
+.wd-alert-b { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .45em; }
+.wd-inl { display: inline-flex; flex-direction: row; align-items: center; gap: .4em; margin: 0; }
+.wd-inl input { width: 4em; text-align: center; }
+.wd-alert-r { flex-basis: 100%; font-weight: 600; }
+.wd-alert-r:empty { display: none; }
+
+/* ---------- окна ---------- */
+.check-card.wd-shock { border-color: var(--red); }
+.wd-shock h2 { color: var(--accent2); }
+.wd-hit { display: block; }
+.wd-hit b { font-size: 1.7em; line-height: 1; color: var(--red); }
+.wd-half { position: relative; display: block; height: 10px; margin: .6em 0 .35em; border-radius: var(--r-pill); background: var(--input); box-shadow: inset 0 0 0 1px var(--border); overflow: hidden; }
+.wd-half i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, color-mix(in srgb, var(--red) 55%, #000), var(--red)); }
+.wd-half u { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: var(--accent2); }
+.wd-queue { display: flex; justify-content: center; align-items: center; gap: .5em; margin: 0 0 .8em; font-size: var(--fs-xs); color: var(--muted); }
+.wd-queue b { color: var(--on-accent); background: var(--accent); border-radius: var(--r-chip); padding: .1em .6em; }
+.wd-tab { list-style: none; margin: .9em 0 0; padding: 0; text-align: left; font-size: var(--fs-sm); border: 1px solid var(--border); border-radius: var(--r-md); overflow: hidden; }
+.wd-tab li { display: grid; grid-template-columns: 3.1em 1fr; gap: .5em; padding: .42em .7em; border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent); align-items: baseline; transition: background .2s, opacity .2s; }
+.wd-tab li:first-child { border-top: 0; }
+.wd-tab li b { color: var(--accent2); }
+.wd-tab.picked li:not(.on) { opacity: .42; }
+.wd-tab li.on { background: var(--accent); color: var(--on-accent); font-weight: 700; }
+.wd-tab li.on b { color: inherit; }
+.rq-sum:has(.wd-res) { display: block; text-align: center; }
+.wd-shock .rq-sum:empty { display: none; }
+.wd-res { display: block; font-family: var(--font-head); font-size: var(--fs-xl); color: var(--accent2); line-height: 1.15; }
+.wd-res-s { display: block; color: var(--muted); font-size: var(--fs-sm); margin-top: .2em; }
+
+/* ---------- «Пометка»: метка на цели, «Отходит», окно удара вслед, переключатель в атаке ---------- */
+.wd-chip.mark { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.wd-chip.mark .ic { color: var(--accent2); }
+.mark-chip.wd-chip .wd-leave { width: auto; height: auto; min-height: 1.9rem; margin: 0 0 0 .35em; padding: 0 .7em; border: 1px solid var(--accent); border-radius: var(--r-pill); background: var(--accent); color: var(--on-accent); font: 700 var(--fs-xs) var(--font-ui); line-height: 1; cursor: pointer; white-space: nowrap; }
+.mark-chip.wd-chip .wd-leave:disabled { opacity: .5; }
+@media (pointer: coarse) { .mark-chip.wd-chip .wd-leave { min-height: var(--touch); padding: 0 1em; } }
+.wd-why { list-style: none; margin: 1em 0 0; padding: .6em .9em; display: grid; gap: .4em; text-align: left; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--bg2); }
+.wd-why li { display: flex; align-items: center; gap: .5em; }
+.wd-why .ic { width: 1em; height: 1em; color: var(--accent2); }
+.wd-up { color: var(--accent2); }
+.wd-behind-win .check-btns .btn { flex: 1 1 0; justify-content: center; }
+.wd-behind { display: flex; align-items: center; gap: .7em; margin: 0 0 1rem; padding: .6em .9em; border: 1px solid var(--accent); border-radius: var(--r-md); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.wd-behind .ic { flex: none; width: 1.3em; height: 1.3em; color: var(--accent2); }
+.wd-behind small { display: block; color: var(--muted); }
+.atk-mark-sub { display: block; margin-top: .15em; color: var(--muted); font-size: var(--fs-xs); line-height: 1.35; }
+.vtt-markbar { max-width: min(34rem, calc(100% - 1.2rem)); padding: .7em .9em; border-color: var(--accent); }
+.vtt-markbar p { display: flex; align-items: flex-start; gap: .5em; margin: 0; flex-basis: 100%; }
+.vtt-markbar p .ic { flex: none; margin-top: .2em; color: var(--accent2); }
+.vtt-markbar .vmb-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: .4em; }
+
+/* ---------- «Длительные травмы»: карточки Мастера, окна, лист, окно «Травма» ---------- */
+.wd-card { display: flex; flex-wrap: wrap; align-items: center; gap: .8em 1.4em; border-color: var(--red); background: color-mix(in srgb, var(--red) 9%, var(--panel)); }
+.wd-card-t { flex: 1 1 18em; min-width: 0; }
+.wd-card h3 { margin: .1em 0 .15em; font-size: var(--fs-xl); color: var(--accent2); }
+.wd-card p { margin: 0; }
+.wd-card-k { display: inline-flex; align-items: center; gap: .4em; font-size: var(--fs-xs); color: var(--muted); }
+.wd-card-k .ic { color: var(--red); }
+.wd-card-b { display: flex; flex-wrap: wrap; align-items: center; gap: .5em; }
+.wd-card-b .btn { margin: 0; min-height: var(--touch); }
+.wd-card-b .wd-inl input { min-height: var(--touch); font-size: var(--fs-lg); }
+.check-card.wd-wound { border-color: color-mix(in srgb, var(--red) 70%, var(--border)); }
+.wd-tab.two { font-size: var(--fs-xs); }
+.wd-tab.two li { padding: .26em .7em; }
+.wd-picks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5em; margin: 0 0 1em; text-align: left; }
+.wd-picks[hidden] { display: none; }
+.wd-picks button { display: flex; flex-direction: column; justify-content: center; gap: .15em; min-height: calc(var(--touch) + .6rem); margin: 0; padding: .5em .8em; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--input); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: border-color .15s; }
+.wd-picks button b { font-family: var(--font-head); line-height: 1.2; }
+.wd-picks button small { color: var(--muted); line-height: 1.3; }
+.wd-picks button:focus-visible { outline: 2px solid var(--accent2); outline-offset: 2px; }
+@media (hover: hover) { .wd-picks button:hover { border-color: var(--accent); } }
+.wd-ask .check-btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
+.wd-ask .check-btns .btn { justify-content: center; padding-inline: .5em; margin: 0; }
+.wd-ask .check-btns .btn[hidden] { display: none; }
+.wd-ask .check-btns .btn:first-child:nth-last-child(3), .wd-ask .check-btns [aria-expanded=true] { grid-column: 1 / -1; }
+.wd-got { overflow-x: hidden; background: radial-gradient(120% 60% at 50% 0, color-mix(in srgb, var(--red) 34%, transparent), transparent 70%), var(--panel); }
+.wd-got.mild { background: radial-gradient(120% 60% at 50% 0, color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%), var(--panel); }
+.wd-got-fig { height: min(230px, 30vh); margin: 0 auto .4em; display: grid; justify-content: center; }
+.wd-fx { list-style: none; margin: .2em 0 1em; padding: 0; display: grid; gap: .5em; text-align: left; }
+.wd-fx li { padding: .55em .8em; border-radius: var(--r-md); background: var(--bg2); line-height: 1.35; }
+.wd-cure { display: flex; gap: .6em; align-items: center; margin: 0; text-align: left; line-height: 1.3; }
+.wd-cure .ic { flex: none; width: 1.5em; height: 1.5em; color: var(--green); }
+.wd-cure small { display: block; color: var(--muted); font-size: var(--fs-xs); }
+.wd-dots { display: flex; flex-wrap: wrap; align-items: center; gap: .3em .6em; margin: .7em 0; font-size: var(--fs-xs); color: var(--muted); }
+.rq-form .wd-dots { justify-content: center; }
+.wd-dots-r { display: inline-flex; gap: .3em; }
+.wd-dots-r i { width: .9em; height: .9em; border-radius: 50%; border: 1px solid var(--border); background: var(--input); }
+.wd-dots-r i.on { background: var(--green); border-color: var(--green); }
+.wd-sheet { border-color: color-mix(in srgb, var(--red) 40%, var(--border)); }
+.wd-sheet h2 .ic { color: var(--red); }
+.wd-list { list-style: none; margin: .8em 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(22em, 100%), 1fr)); gap: 1.2em; }
+.wd-w { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 1em; align-items: start; }
+.wd-w-fig { height: 172px; padding: 6px 0; border-radius: var(--r-md); background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--red) 24%, transparent), var(--input) 75%); display: grid; justify-content: center; overflow: hidden; }
+.wd-w.mild .wd-w-fig { background: var(--input); }
+.wd-w-n { display: block; font-family: var(--font-head); font-size: var(--fs-xl); line-height: 1.15; color: var(--accent2); }
+.wd-w-from { display: block; margin-top: .2em; color: var(--muted); }
+.wd-w ul { list-style: none; margin: .5em 0; padding: 0; display: grid; gap: .3em; line-height: 1.35; }
+.wd-dlg .section-head { justify-content: space-between; }
+.wd-dlg h3 { margin: 1em 0 .5em; font-size: var(--fs-md); color: var(--accent2); }
+.wd-new { display: flex; flex-wrap: wrap; align-items: center; gap: .5em 1em; margin: .8em 0; }
+.wd-has { list-style: none; margin: 0; padding: 0; display: grid; gap: .5em; }
+.wd-has li { display: flex; flex-wrap: wrap; align-items: center; gap: .5em 1em; padding: .6em .8em; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--bg2); }
+.wd-has-t { flex: 1 1 12em; }
+.wd-has .cnt .wd-has-t { flex-basis: 100%; }
+.wd-has .cnt .wd-has-b { margin-left: auto; }
+.wd-has-t small { display: block; color: var(--muted); line-height: 1.3; }
+.wd-has-n, .wd-has-b { display: flex; flex-wrap: wrap; align-items: center; gap: .4em; }
+.wd-has-n span { color: var(--muted); font-size: var(--fs-xs); }
+.wd-has .btn { margin: 0; min-height: var(--touch); min-width: var(--touch); }
+.wd-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 700px) { .wd-has-n span { display: none; } .wd-picks { grid-template-columns: minmax(0, 1fr); } .wd-ask .check-btns .btn { font-size: var(--fs-md); } .wd-two { grid-template-columns: minmax(0, 1fr); } .wd-card-b { flex: 1 1 100%; } .wd-card-b .btn { flex: 1 1 auto; } }
+
+/* ---------- силуэт с раной ---------- */
+.wd-fig { display: block; height: 100%; width: auto; overflow: visible; }
+.wd-hot { animation: wd-hot 2.6s ease-in-out infinite alternate; }
+@keyframes wd-hot { from { opacity: .72; } to { opacity: 1; } }
+
+/* ---------- сцена на телевизоре: фон всегда тёмный, цвета заданы прямо ---------- */
+.fxs-wound { --wd-k: #f0a08f; background: rgb(8 5 4 / .9); color: #f3e8d3; }
+.fxs-wound.gold { --wd-k: #f0c674; }
+.wd-glow { position: absolute; inset: 0; background: radial-gradient(60% 75% at 34% 50%, rgb(168 30 30 / .7), transparent 70%); animation: wd-glow 4.6s ease-out both; }
+.fxs-wound.gold .wd-glow { background: radial-gradient(60% 75% at 34% 50%, rgb(168 118 30 / .58), transparent 70%); }
+@keyframes wd-glow { 0% { opacity: 0; transform: scale(.8); } 28% { opacity: 1; transform: scale(1.06); } 100% { opacity: .82; transform: none; } }
+.wd-boom { position: relative; display: grid; grid-template-columns: auto minmax(0, 44vw); gap: 5vw; align-items: center; justify-content: center; }
+.wd-boom > * { animation: wd-in .8s cubic-bezier(.2, .8, .3, 1) .55s both; }
+.wd-boom-t { animation-delay: .75s; }
+@keyframes wd-in { from { transform: translateY(18px); opacity: 0; } }
+.wd-boom-fig { height: 76vh; }
+.wd-boom-fig .wd-hot { transform-origin: center; transform-box: fill-box; animation: wd-burn 3.4s cubic-bezier(.2, .8, .3, 1) 1.25s both; }
+@keyframes wd-burn { 0% { opacity: 0; transform: scale(.2); } 22% { opacity: 1; transform: scale(1.35); } 45% { opacity: .85; transform: scale(1); } 70% { opacity: 1; transform: scale(1.12); } 100% { opacity: .9; transform: none; } }
+.wd-boom-fig .wd-crack { stroke-dasharray: 1; animation: wd-crack .45s ease-out 1.3s both; }
+@keyframes wd-crack { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+/* удар без раны: звёзды над головой, двоится в глазах, руки стянуты */
+.wd-fig.wd-m-stun { overflow: visible; }
+.wd-stars { fill: #ffdc8a; filter: drop-shadow(0 0 5px rgb(255 190 80 / .9)); }
+.wd-ghost { fill: #f0c674; opacity: .2; animation: wd-sway 2.6s ease-in-out infinite alternate; }
+.wd-ghost.two { animation-direction: alternate-reverse; }
+@keyframes wd-sway { from { transform: translateX(-17px) skewX(-2deg); } to { transform: translateX(17px) skewX(2deg); } }
+.wd-band { fill: none; stroke: #7a5a22; stroke-width: 5; stroke-linecap: round; stroke-dasharray: 1; animation: wd-crack .5s ease-out calc(1.2s + var(--i) * .16s) both; }
+.wd-band.near { stroke: #ffd27a; filter: drop-shadow(0 0 5px rgb(255 190 80 / .8)); }
+.wd-boom-t span { font-size: 3.2vh; color: var(--wd-k); }
+.wd-boom-t b { display: block; font-family: var(--font-head); font-size: 9.4vh; line-height: 1; margin: 1.2vh 0 1.8vh; text-wrap: balance; }
+.wd-boom-t em { font-style: normal; font-size: 4.4vh; color: #f0c674; }
+.wd-boom-t p { font-size: 3.2vh; line-height: 1.35; margin: 2.4vh 0 0; color: #d9ccb2; }
+@media (max-width: 700px) {
+  .wd-boom { grid-template-columns: minmax(0, 1fr); gap: 2vh; justify-items: center; text-align: center; padding: 0 1.2em; }
+  .wd-boom-fig { height: 42vh; }
+  .wd-boom-t b { font-size: 6vh; }
+  .wd-boom-t em { font-size: 3vh; } .wd-boom-t :is(span, p) { font-size: 2.4vh; }
+}
+
+/* ---------- настройки кампании: подразделы правила и шкала уровней ---------- */
+.wd-sub { margin: .2em 0 .9em; padding: 0 0 .4em 1.1em; border-left: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); }
+.cs-sw:has(input:not(:checked)) + .wd-sub { display: none; }
+.wd-lvl { display: grid; grid-template-columns: repeat(20, minmax(0, 1fr)); border: 1px solid var(--border); border-radius: var(--r-lg); overflow: hidden; background: var(--bg2); }
+.wd-lvl label { position: relative; display: grid; place-items: center; min-height: var(--touch); margin: 0; cursor: pointer; font: 600 var(--fs-md) var(--font-ui); color: var(--muted); transition: background .15s, color .15s; }
+.wd-lvl label + label { border-left: 1px solid color-mix(in srgb, var(--border) 55%, transparent); }
+.wd-lvl input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.wd-lvl label:has(input:checked) { background: var(--accent); color: var(--on-accent); font-size: var(--fs-lg); }
+.wd-lvl label:has(input:checked) ~ label { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--text); }
+.wd-lvl label:has(input:focus-visible) { outline: 2px solid var(--accent2); outline-offset: -3px; }
+.wd-lvl .now::after { content: ""; position: absolute; left: 50%; bottom: 5px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: currentColor; }
+@media (hover: hover) { .wd-lvl label:hover { color: var(--accent2); } .wd-lvl label:has(input:checked):hover { color: var(--on-accent); } }
+.wd-lvl-t { display: flex; flex-wrap: wrap; gap: .2em 1.2em; margin: .5em 0 0; font-size: var(--fs-sm); color: var(--muted); }
+.wd-lvl-t b { color: var(--text); }
+@media (max-width: 760px) {
+  .wd-lvl { grid-template-columns: repeat(10, minmax(0, 1fr)); }
+  .wd-lvl label:nth-child(n + 11) { border-top: 1px solid color-mix(in srgb, var(--border) 55%, transparent); }
+  .wd-lvl label:nth-child(11) { border-left: 0; }
+  .wd-sub { padding-left: .7em; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wd-hot, .wd-boom > *, .wd-glow, .wd-boom-fig .wd-hot, .wd-boom-fig .wd-crack, .wd-ghost, .wd-band { animation: none; }
+  .wd-ghost { transform: translateX(-15px); } .wd-ghost.two { transform: translateX(15px); }
+  .wd-tab li, .wd-lvl label { transition: none; }
+}

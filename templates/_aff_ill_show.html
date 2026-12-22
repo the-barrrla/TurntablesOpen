@@ -1,0 +1,19 @@
+{# Симптомы: что чувствует герой, что начнёт действовать, кто это увидит. #}
+<form class="aff-form aff-two" data-aff-form action="{{ url_for('ill_show', aid=x.id) }}">
+  <div>
+    <label class="aff-f"><span>Что чувствует герой (можно переписать)</span><textarea name="feel" rows="3" maxlength="400" data-aff-mirror="feel">{{ feel }}</textarea></label>
+    <fieldset class="aff-f"><legend>Что начнёт действовать</legend>
+      <div class="aff-list">{% for e in fx %}{{ ap.opt('fx', e.t ~ (' на ' ~ e.die if e.die else ''), e.s, True, e.id) }}{% else %}<p class="aff-note-s">Только самочувствие: штрафов у этой болезни нет.</p>{% endfor %}</div>
+    </fieldset>
+    {% if die %}<div class="aff-die"><label><span>{{ die }}</span><input name="n" type="number" min="1" max="200" inputmode="numeric" required></label><p>На сколько меньше станет максимум хитов.</p></div>{% endif %}
+    <fieldset class="aff-f"><legend>Кто увидит «Болен»</legend>
+      <div class="seg radio-seg aff-seg"><label><input type="radio" name="vis" value="all" checked><span>Все и телевизор</span></label><label><input type="radio" name="vis" value="hero"><span>Только игрок героя</span></label></div>
+    </fieldset>
+    <div class="aff-foot"><button class="btn">Показать симптомы</button><button type="button" class="btn btn-ghost" data-aff-go="now">Отмена</button></div>
+  </div>
+  <aside class="aff-prev">
+    <p>Так увидит игрок</p>
+    <div class="aff-mini"><b>Вам нездоровится</b><em data-aff-mirror-to="feel">{{ feel }}</em><span>Болен: чем, пока неизвестно</span></div>
+    <p class="aff-prev-n">Названия болезни у игроков не будет нигде, пока вы её не раскроете.</p>
+  </aside>
+</form>

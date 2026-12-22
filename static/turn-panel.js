@@ -1,10 +1,12 @@
 /* Панель «Мой ход» (turntables/turn_panel.py): в свой ход — закреплённая полоса «Действие 1 · Бонусное 1 · Реакция 1 · Движение 30 фт.».
    Нажатие показывает только то, что тратит этот ресурс; недоступное — серым с причиной; выбор открывает «⚡ Действие» уже заполненным.
-   «Закончить ход» — если игроки вносят данные. На телефоне панель сворачивается в полоску «Д Б Р 30». */
+   «Закончить ход» — если игроки вносят данные. На телефоне панель сворачивается в полоску «Д Б Р 30».
+   В окне «Действие» у панели своё место — строка в панели кнопок формы ([data-turn-slot]): две отдельные плашки у нижнего края
+   закрывали бы поля. На остальных страницах она стоит у нижнего края сама. */
 (function () {
   'use strict';
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); };
-  var el = null, data = null, turnKey = null, lastFetch = 0, open = '', busy = false, animate = false, prevH = 0;
+  var el = null, slot = null, data = null, turnKey = null, lastFetch = 0, open = '', busy = false, animate = false, prevH = 0;
   var NAMES = {action: 'Действие', bonus: 'Бонусное', reaction: 'Реакция', move: 'Движение'};
   // отметка рядом с именем: в свой ход светится и переливается, в чужой — тусклая (панель видна весь бой: реакцию тратят и в чужой ход)
   var STATES = {turn: 'Ваш ход!', wait: 'Не ваш ход', skip: 'Пропускает ход', done: 'Ход закончен'};
@@ -31,7 +33,8 @@
     if (was !== sig) render(); else tick();
   }
   function gone() { turnKey = null; if (data) { data = null; render(); document.body.classList.remove('has-turn-panel'); pad(); } }
-  function small() { return window.matchMedia && window.matchMedia('(max-width: 640px)').matches; }
+  // в панели кнопок «Действия» — свёрнута и на повёрнутом телефоне: развёрнутая заняла бы всю высоту
+  function small() { return window.matchMedia && window.matchMedia('(max-width: 640px)' + (slot ? ', (max-height: 480px)' : '')).matches; }
   function minimized() { var v = ''; try { v = localStorage.getItem('tp:min') || ''; } catch (e) { /* по умолчанию */ } return v ? v === '1' : small(); }
   function setMin(v) { try { localStorage.setItem('tp:min', v ? '1' : '0'); } catch (e) { /* ничего */ } }
   function csrf() { var i = document.querySelector('input[name=csrf_token]'); return (window.LIVE && window.LIVE.csrf) || (i && i.value) || ''; }
@@ -40,7 +43,8 @@
     if (!data) { if (el) el.hidden = true; return; }
     if (!el) {
       el = document.createElement('div'); el.id = 'turn-panel'; el.className = 'tp'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', 'Мой ход');
-      document.body.appendChild(el);
+      slot = document.querySelector('[data-turn-slot]');
+      if (slot) { el.classList.add('in-bar'); slot.insertBefore(el, slot.firstChild); } else document.body.appendChild(el);
       el.addEventListener('click', click);
     }
     var e = data.econ, mv = e.move || {};
@@ -56,7 +60,7 @@
       '<div class="tp-row">' + pill('action', e.action.left + (e.action.total > 1 ? '/' + e.action.total : ''), e.action.left) +
       pill('bonus', e.bonus.left, e.bonus.left) + pill('reaction', e.reaction.left, e.reaction.left) +
       pill('move', (mv.ft || 0) + ' фт.', mv.ft) + '</div>' +
-      (data.can_end ? '<button type="button" class="btn btn-small tp-end">Закончить ход</button>' : '') +
+      (data.can_end ? '<button type="button" class="btn btn-small tp-end' + (slot ? ' btn-ghost' : '') + '">Закончить ход</button>' : '') +
       '<button type="button" class="tp-min" aria-label="Свернуть панель хода" title="Свернуть">▾</button></div>' +
       '<button type="button" class="tp-strip" aria-label="Панель хода: действие ' + e.action.left + ', бонусное ' + e.bonus.left + ', реакция ' + e.reaction.left +
       ', движение ' + (mv.ft || 0) + ' футов. Развернуть">' + strip('Д', e.action.left) + strip('Б', e.bonus.left) + strip('Р', e.reaction.left) +
@@ -82,7 +86,7 @@
     el.classList.toggle('now', st === 'turn');
     tick();
     el.hidden = false;
-    document.body.classList.add('has-turn-panel');
+    if (!slot) document.body.classList.add('has-turn-panel');
     pad();
     var sh = el.querySelector('.tp-sheet.tp-in');
     if (sh && sh.animate && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
@@ -98,6 +102,7 @@
   // отступ страницы снизу — по настоящей высоте панели (без открытого списка), чтобы она не закрывала кнопки форм.
   // Считается от своего места панели, без подъёма над панелью кнопок (lift): иначе страница росла бы, пока панель поднята
   function pad() {
+    if (slot) { if (window.Layers && window.Layers.layout) window.Layers.layout(); return; }     // стоит в панели кнопок: отступ и подъём не нужны
     if (!el || el.hidden) { document.body.style.removeProperty('--tp-pad'); place(); return; }
     var sheet = el.querySelector('.tp-sheet'), r = el.getBoundingClientRect(), h = r.height - (sheet ? sheet.offsetHeight : 0);
     document.body.style.setProperty('--tp-pad', Math.ceil(window.innerHeight - (r.bottom + lift) + h + 12) + 'px');
@@ -109,6 +114,7 @@
   var lift = 0, liftRaf = 0, GAP = 8;
   function place() {
     liftRaf = 0;
+    if (slot) return;
     if (!el || el.hidden) { if (el && lift) { lift = 0; el.style.translate = ''; } return; }
     var vh = window.innerHeight, sheet = el.querySelector('.tp-sheet'), r = el.getBoundingClientRect();
     var bottom = r.bottom + lift, top = bottom - (r.height - (sheet ? sheet.offsetHeight : 0)), need = 0;

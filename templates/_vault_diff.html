@@ -1,0 +1,10 @@
+{% if error %}<p class="vw-note">{{ icon('u-warning') }} {{ error }}</p>
+{% elif not lines %}<p class="vw-note">Текст тот же: поменялось только оформление или расположение.</p>
+{% else %}
+{% if compared %}<p class="vw-legend"><span class="del"><i aria-hidden="true">−</i> сейчас на сайте</span><span class="add"><i aria-hidden="true">+</i> в Obsidian</span></p>{% endif %}
+<div class="vw-diff{{ ' plain' if not compared }}" tabindex="0" role="region" aria-label="{{ 'Что поменялось' if compared else 'Текст заметки' }}">
+  {% for sign, html in lines %}<div class="{{ {'-': 'del', '+': 'add', '…': 'gap'}.get(sign, 'same') }}">{% if compared %}<i aria-hidden="true">{{ '−' if sign == '-' else sign }}</i>{% endif %}<span>{% if sign == '-' %}<span class="vw-sr">Было: </span>{% elif sign == '+' %}<span class="vw-sr">Стало: </span>{% endif %}{{ html or ' ' }}</span></div>
+  {% endfor %}
+</div>
+{% if more %}<p class="vw-note muted">И ещё {{ more }} {{ more|plural('строка', 'строки', 'строк') }}.</p>{% endif %}
+{% endif %}

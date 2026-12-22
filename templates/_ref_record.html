@@ -1,9 +1,12 @@
-{# Запись справочника (turntables/reference.py → record). Нужны sec, rid, rec, meta; frag — подгружена скриптом; tv — для телевизора. #}
+{# Запись справочника (turntables/reference.py → record). Нужны sec, rid, rec, meta; frag — подгружена скриптом; tv — для телевизора.
+   Ссылки в текстах на справочник — фильтры spell_desc и reflinks (turntables/ref_links.py): на эту запись ссылок нет, на ТВ — никаких. #}
 {% from "_notes.html" import note_box with context %}
 {% from "_media.html" import media_box with context %}
 {% set ACT = {'action': 'действие', 'bonus': 'бонусное действие', 'reaction': 'реакция'} %}
+{% macro grants_dl(lines) %}{% if lines %}<dl class="kv ref-kv hb-grants">{% for t, v in lines %}<dt>{{ t }}</dt><dd>{{ v }}</dd>{% endfor %}</dl>{% endif %}{% endmacro %}
 <article class="ref-rec ref-rec-{{ sec }}" data-ref-rid="{{ rid }}">
 {% if not tv %}<a class="ref-back" href="{{ url_for('ref_section', sec=sec) }}" data-ref-back>← {{ meta.title }}</a>{% endif %}
+{% if not tv %}{% set hb = hb_state(sec, rid) %}{% set rec_name = rec and record_title_of(sec, rid, rec) %}{% include "_hb_bar.html" %}{% endif %}
 {{ media_box('ref:' ~ sec ~ ':' ~ rid, tv=tv, cls='md-float') }}{# фото справа сверху: turntables/media.py; нет фото — у игроков ничего, у Мастера рамка «+» #}
 
 {% if sec == 'spells' %}{% set sp = rec.sp %}
@@ -58,7 +61,7 @@
   {% endfor %}
   {% if rec.subs %}<h3 class="ref-h">{{ c.subclass_label or 'Подклассы' }} <span class="muted small">{{ rec.subs|length }}</span></h3>
   {% for s in rec.subs %}
-  <details class="ref-sub"><summary><b>{{ s.name }}</b> <small class="muted">{{ s.src }}</small><span class="ref-sub-desc">{{ s.desc }}</span></summary>
+  <details class="ref-sub" id="sub-{{ s.id }}"><summary><b>{{ s.name }}</b> <small class="muted">{{ s.src }}</small>{% if s.off %} <small class="ref-off-tag">выключен в кампании</small>{% endif %}<span class="ref-sub-desc">{{ s.desc }}</span></summary>
     {% for f in s.features %}<details class="ref-feat"><summary><span class="ref-lvl" aria-label="{{ f.lvl }} уровень">{{ f.lvl }}</span><span><b>{{ f.name }}</b><small>{{ f.brief }}</small></span></summary>
       <div class="rt ref-text" data-gloss>{{ f.html }}</div></details>{% endfor %}
   </details>
@@ -68,26 +71,32 @@
 {% elif sec == 'races' %}{% set r = rec.r %}
   <p class="ref-kicker">{{ r.size }} · скорость {{ r.speed }} фт.{% if r.darkvision %} · тёмное зрение {{ r.darkvision }} фт.{% endif %}</p>
   <h2 class="ref-title">{{ r.name }}{% if r.en %} <span class="ref-en">{{ r.en }}</span>{% endif %}</h2>
+  {% if rec.off %}<p class="ref-note ref-note-warn">{{ icon('u-blocked') }} Мастер выключил эту расу в кампании.</p>{% endif %}
   {% if r.desc %}<p class="ref-lead">{{ r.desc }}</p>{% endif %}
   <dl class="kv ref-kv">
     {% if rec.asi %}<dt>Характеристики</dt><dd>{{ rec.asi }}</dd>{% endif %}
     {% if r.languages %}<dt>Языки</dt><dd>{{ r.languages }}</dd>{% endif %}
   </dl>
+  {% if rec.grants %}<h3 class="ref-h">Владения и языки <span class="muted small">выдаёт сайт</span></h3>{{ grants_dl(rec.grants) }}{% endif %}
+  {% if r.resist %}<p class="ref-note">Сопротивление: {{ r.resist|join(', ') }}</p>{% endif %}
   {% if r.traits %}<h3 class="ref-h">Черты расы</h3>
-  <dl class="ref-traits" data-gloss>{% for t in r.traits %}<dt>{{ t[0] }}</dt><dd>{{ t[1] }}</dd>{% endfor %}</dl>{% endif %}
+  <dl class="ref-traits" data-gloss>{% for t in r.traits %}<dt>{{ t[0] }}</dt><dd>{{ t[1]|reflinks }}</dd>{% endfor %}</dl>{% endif %}
   {% if rec.subs %}<h3 class="ref-h">{{ r.subraces_label or 'Разновидности' }} <span class="muted small">{{ rec.subs|length }}</span></h3>
   {% for s in rec.subs %}
   <details class="ref-sub"><summary><b>{{ s.name }}</b>{% if s.asi_text %} <small class="muted">{{ s.asi_text }}</small>{% endif %}<span class="ref-sub-desc">{{ s.desc }}</span></summary>
-    {% if s.traits %}<dl class="ref-traits" data-gloss>{% for t in s.traits %}<dt>{{ t[0] }}</dt><dd>{{ t[1] }}</dd>{% endfor %}</dl>{% endif %}
+    {% if s.traits %}<dl class="ref-traits" data-gloss>{% for t in s.traits %}<dt>{{ t[0] }}</dt><dd>{{ t[1]|reflinks }}</dd>{% endfor %}</dl>{% endif %}
+    {{ grants_dl(s.grants) }}
   </details>
   {% endfor %}{% endif %}
   {% if rec.locked %}<h3 class="ref-h">Другие варианты <span class="muted small">только почитать, при создании героя не выбираются</span></h3>
-  {% for s in rec.locked %}<details class="ref-sub"><summary><b>{{ s.name }}</b> <small class="muted">{{ s.src }}</small></summary><p class="ref-text" data-gloss>{{ s.desc }}</p></details>{% endfor %}{% endif %}
+  {% for s in rec.locked %}<details class="ref-sub"><summary><b>{{ s.name }}</b> <small class="muted">{{ s.src }}</small></summary><p class="ref-text" data-gloss>{{ s.desc|reflinks }}</p></details>{% endfor %}{% endif %}
 
 {% elif sec == 'feats' %}{% set f = rec.f %}
   <p class="ref-kicker">Черта{% if f.pre %} · требование: {{ f.pre }}{% endif %}</p>
   <h2 class="ref-title">{{ f.name }}</h2>
   {% if rec.asi %}<p class="ref-note">+1 к характеристике на выбор: {{ rec.asi|join(', ') }}</p>{% endif %}
+  {% if rec.nums %}<p class="ref-note">Лист прибавляет сам: {{ rec.nums }}.</p>{% endif %}
+  {{ grants_dl(rec.grants) }}
   <div class="rt ref-text" data-gloss>{{ rec.html }}</div>
 
 {% elif sec == 'backgrounds' %}{% set b = rec.b %}
@@ -99,7 +108,8 @@
     {% if b.languages %}<dt>Языки</dt><dd>{{ b.languages }}</dd>{% endif %}
     {% if b.equipment %}<dt>Снаряжение</dt><dd>{{ b.equipment }}</dd>{% endif %}
   </dl>
-  {% if b.feature %}<h3 class="ref-h">Особенность: {{ b.feature[0] }}</h3><p class="ref-text" data-gloss>{{ b.feature[1] }}</p>{% endif %}
+  {% if rec.grants %}<h3 class="ref-h">Владения и языки <span class="muted small">выдаёт сайт</span></h3>{{ grants_dl(rec.grants) }}{% endif %}
+  {% if b.feature and b.feature[0] %}<h3 class="ref-h">Особенность: {{ b.feature[0] }}</h3><p class="ref-text" data-gloss>{{ b.feature[1]|reflinks }}</p>{% endif %}
   {% if b.desc %}<details class="ref-sub"><summary><b>Описание</b></summary><div class="rt ref-text">{{ rec.html }}</div></details>{% endif %}
 
 {% elif sec == 'options' %}{% set it = rec.it %}
@@ -114,8 +124,12 @@
   <dl class="kv ref-kv">
     <dt>Урон</dt><dd>{{ e.damage or '—' }} {{ e.dtype }}{% if e.versatile %} (двумя руками {{ e.versatile }}){% endif %}</dd>
     {% if e.range %}<dt>Дистанция</dt><dd>{{ e.range }} фт.</dd>{% endif %}
-    <dt>Вес</dt><dd>{{ e.weight|round(1) }} фнт.</dd><dt>Цена</dt><dd>{{ e.cost or '—' }}</dd>
+    {% if e.magic_bonus %}<dt>Магическое</dt><dd>+{{ e.magic_bonus }} к атаке и урону</dd>{% endif %}
+    {% if e.extra_damage %}<dt>При попадании</dt><dd>ещё {{ e.extra_damage }}</dd>{% endif %}
+    {% if e.attune %}<dt>Настройка</dt><dd>нужна</dd>{% endif %}
+    <dt>Вес</dt><dd>{{ ((e.weight|round(1)) ~ ' фнт.') if e.weight else '—' }}</dd><dt>Цена</dt><dd>{{ e.cost or '—' }}</dd>
   </dl>
+  {% if e.desc %}<p class="ref-text" data-gloss>{{ e.desc|reflinks }}</p>{% endif %}
   {% if rec.props %}<h3 class="ref-h">Свойства</h3>
   <dl class="ref-traits">{% for n, t in rec.props %}<dt>{{ n|capitalize }}</dt><dd>{{ t }}</dd>{% endfor %}</dl>{% endif %}
 
@@ -125,10 +139,12 @@
   <dl class="kv ref-kv">
     <dt>КД</dt><dd>{{ rec.ac }}</dd>
     {% if e.str_min %}<dt>Сила</dt><dd>{{ e.str_min }} (иначе скорость −10 фт.)</dd>{% endif %}
+    {% if e.magic_bonus %}<dt>Магический</dt><dd>+{{ e.magic_bonus }} к КД</dd>{% endif %}
+    {% if e.attune %}<dt>Настройка</dt><dd>нужна</dd>{% endif %}
     <dt>Скрытность</dt><dd>{{ 'помеха' if e.stealth_dis else 'без помехи' }}</dd>
-    <dt>Вес</dt><dd>{{ e.weight|round(1) }} фнт.</dd><dt>Цена</dt><dd>{{ e.cost or '—' }}</dd>
+    <dt>Вес</dt><dd>{{ ((e.weight|round(1)) ~ ' фнт.') if e.weight else '—' }}</dd><dt>Цена</dt><dd>{{ e.cost or '—' }}</dd>
   </dl>
-  {% if e.desc %}<p class="ref-text" data-gloss>{{ e.desc }}</p>{% endif %}
+  {% if e.desc %}<p class="ref-text" data-gloss>{{ e.desc|reflinks }}</p>{% endif %}
 
 {% elif sec == 'gear' %}{% set e = rec.e %}
   <p class="ref-kicker">{{ rec.cat }}{% if e.magic and e.kind != 'magic' %}, магический предмет{% endif %}{% if e.rarity or rec.attune %} ({{ [e.rarity, rec.attune]|select|join(', ') }}){% endif %}</p>
@@ -137,7 +153,8 @@
     {% if e.effect %}<dt>Эффект</dt><dd>{{ e.effect }}</dd>{% endif %}
     {% if e.charges %}<dt>Заряды</dt><dd>{{ e.charges }}, на рассвете возвращается {{ e.recharge }}{% if e.charge_risk %}; после последнего заряда — к20{% if e.charge_risk is string %}: {{ e.charge_risk }}{% endif %}{% endif %}</dd>{% endif %}
     {% if e.damage %}<dt>Урон</dt><dd>{{ e.damage }} {{ e.dtype or '' }}</dd>{% endif %}
-    {% if e.action %}<dt>Применить</dt><dd>{{ ACT.get(e.action, e.action) }}</dd>{% endif %}
+    {% if e.action and e.effect %}<dt>Применить</dt><dd>{{ ACT.get(e.action, e.action) }}</dd>{% endif %}
+    {% if e.ac_bonus or e.save_bonus %}<dt>Пока надета</dt><dd>{{ [('+' ~ e.ac_bonus ~ ' к КД') if e.ac_bonus, ('+' ~ e.save_bonus ~ ' к спасброскам') if e.save_bonus]|select|join(', ') }}</dd>{% endif %}
     <dt>Вес</dt><dd>{{ (e.weight|round(2)) if e.weight else '—' }}{{ ' фнт.' if e.weight }}</dd>
     {% if not rec.magic %}<dt>Цена</dt><dd>{{ e.cost or '—' }}</dd>{% endif %}
   </dl>
@@ -150,7 +167,7 @@
       <dt>Можно продать за</dt><dd>{% if pr.sell %}~{{ pr.sell }} <span class="muted">— обычное предложение, половина базовой цены</span>{% else %}{{ pr.note }}{% endif %}</dd>
     </dl>
   </div>{% endif %}
-  {% for para in (e.desc or '').split('\n') if para %}<p class="ref-text" data-gloss>{{ para }}</p>{% endfor %}{# абзацы — посохи #}
+  {% for para in (e.desc or '').split('\n') if para %}<p class="ref-text" data-gloss>{{ para|reflinks(scope=e.desc) }}</p>{% endfor %}{# абзацы — посохи #}
 
 {% elif sec == 'conditions' %}{% set c = rec.cond %}
   <p class="ref-kicker">Состояние</p>
@@ -175,10 +192,21 @@
   <div class="ref-cards">{% for t in rec.traps %}
     <div class="ref-card"><p class="ref-card-h"><b>{{ t.name }}</b> <small class="muted">{{ t.kind }}, {{ t.level }}</small></p>
       <dl class="ref-mini"><dt>Заметить</dt><dd>{{ t.find }}</dd>{% if t.save %}<dt>Спасбросок</dt><dd>{{ t.save }}</dd>{% endif %}<dt>Урон</dt><dd>{{ t.damage }}</dd></dl>
-      <p class="small" data-gloss>{{ t.text }}</p></div>{% endfor %}</div>
+      <p class="small" data-gloss>{{ t.text|reflinks }}</p></div>{% endfor %}</div>
   <h3 class="ref-h">Опасности</h3>
-  <div class="ref-cards">{% for h in rec.hazards %}<div class="ref-card"><p class="ref-card-h"><b>{{ h.name }}</b></p><p class="small" data-gloss>{{ h.text }}</p></div>{% endfor %}</div>
+  <div class="ref-cards">{% for h in rec.hazards %}<div class="ref-card"><p class="ref-card-h"><b>{{ h.name }}</b></p><p class="small" data-gloss>{{ h.text|reflinks }}</p></div>{% endfor %}</div>
   {% endif %}
+
+{% elif sec == 'languages' %}{% set l = rec.l %}
+  <p class="ref-kicker">Язык · {{ rec.group|lower }}</p>
+  <h2 class="ref-title">{{ l.name }}</h2>
+  {% if l.hidden %}<p class="ref-note ref-note-warn">{{ icon('u-eye-off') }} В мире Мастера этого языка нет: сайт не выдаёт его расам и не предлагает в выборах.</p>{% endif %}
+  {% if rec.desc %}<p class="ref-lead">{{ rec.desc }}</p>{% endif %}
+  <dl class="kv ref-kv">
+    <dt>Знают сразу</dt><dd>{% if rec.speakers.fixed %}{{ rec.speakers.fixed|join(', ') }}{% elif is_admin and not tv %}<span class="muted">пока никто — добавьте язык расе или предыстории: «Изменить», блок «Владения и языки»</span>{% else %}—{% endif %}</dd>
+    {% if rec.speakers.choice %}<dt>Могут выбрать</dt><dd>{{ rec.speakers.choice|join(', ') }}</dd>{% endif %}
+  </dl>
+  {% if rec.wiki and not tv %}<p class="ref-actions"><a class="btn btn-small btn-ghost" href="{{ rec.wiki|articleurl }}">{{ icon('u-book') }} Статья в вики</a></p>{% endif %}
 
 {% elif sec == 'glossary' %}{% set t = rec.t %}
   <p class="ref-kicker">Глоссарий: {{ rec.group }}</p>

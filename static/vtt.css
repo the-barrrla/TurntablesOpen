@@ -545,7 +545,9 @@ dialog.vtt-chasedlg { width: min(48rem, 96vw); max-width: min(48rem, 96vw); } .v
 .vtt-tvstrip:empty { display: none; }
 .vtt-tvstrip .vs-round { display: none; }
 .vtt-tvstrip .vs-list { overflow: hidden; gap: .5rem; padding: .3rem; }
-.vtt-tvstrip .vs-chip { min-height: 0; padding: .2em .9em .2em .25em; background: rgba(12, 10, 8, .82); border-width: 3px; font-size: var(--fs-xl); }
+/* плашки тёмные в любой теме, поэтому и буквы — цветом самого поля (.tv-field), а не темы: в светлых темах имя было тёмным по тёмному */
+.vtt-tvstrip .vs-chip { min-height: 0; padding: .2em .9em .2em .25em; background: rgba(12, 10, 8, .82); border-width: 3px; color: inherit; font-size: var(--fs-xl); }
+.vtt-tvstrip .vs-chip.next { border-color: currentColor; }
 .vtt-tvstrip .vs-face { width: 2.4rem; height: 2.4rem; font-size: var(--fs-xl); }
 .vtt-tvstrip .vs-name { display: none; max-width: 11rem; }
 .vtt-tvstrip .vs-chip.cur .vs-name, .vtt-tvstrip .vs-chip.next .vs-name { display: block; }

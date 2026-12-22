@@ -1,0 +1,19 @@
+{# «Ужас» в окне «Мастер просит бросок» (turntables/madness_win.py): спасбросок Харизмы, итог узнаёт только Мастер. #}
+{% from "_macros.html" import avatar %}
+<form method="post" action="{{ url_for('horror_ask', cid=c.id) }}" class="fear-ask" data-ask-for="horror" hidden>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label class="fear-f"><span>Что видят герои</span><textarea name="note" rows="2" maxlength="200" placeholder="Крышка сдвинулась. Из темноты вас зовёт по имени тот, кого вы похоронили."></textarea></label>
+  <div class="fear-f"><span id="horror-dc-l">Сложность, игроки её не увидят</span>
+    <div class="fear-dc"><input type="number" name="dc" min="1" max="40" value="13" inputmode="numeric" aria-labelledby="horror-dc-l">
+      {% for n, v in mad_levels %}<button type="button" class="btn btn-ghost" data-fear-dc="{{ v }}" aria-pressed="{{ 'true' if v == 13 else 'false' }}"><span>{{ n }}</span> <b>{{ v }}</b></button>{% endfor %}</div></div>
+  <div class="fear-f"><span>При провале</span>
+    {% set soon = aff_knob(c.id, 'af_sev') == 'short' %}
+    <div class="seg radio-seg"><label><input type="radio" name="fail" value=""{{ ' checked' if not soon }}><span>Решу по итогам</span></label><label><input type="radio" name="fail" value="short"{{ ' checked' if soon }}><span>Короткое<i class="aff-unit">, минуты</i></span></label><label><input type="radio" name="fail" value="long"><span>Долгое<i class="aff-unit">, часы</i></span></label></div>
+    <small>Игроки увидят «Спасбросок: Харизма» и ваши слова. Что вышло, узнаете только вы.</small></div>
+  <fieldset class="fear-f fear-who"><legend>Кому</legend>
+    {% for h in horror_heroes(c.id) %}<label class="fear-hero"><input type="checkbox" name="hero" value="{{ h.ch.id }}" checked>{{ avatar(h.ch, 'mini-avatar') }}<span><b>{{ h.ch.name }}</b><small>{{ h.sub }}</small></span></label>
+    {% else %}<p class="muted">В кампании нет героев с игроками.</p>{% endfor %}
+  </fieldset>
+  <button class="btn rq-ask-btn">{{ icon('u-dice') }} Попросить бросок</button>
+  <details class="fear-help"><summary>Когда просить</summary>{% include "_mad_when.html" %}</details>
+</form>

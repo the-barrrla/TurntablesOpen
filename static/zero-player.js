@@ -3,15 +3,16 @@
    Экраны: плюс «Создать героя» → выбор записки → «Записка в чаше» → (записки на столе) → герой.
    Когда записки раскрыты, у всех игроков один и тот же экран — сетка выбора: ждёт человек или выбирает заново,
    со стороны не отличить. Что именно произошло с его запиской, говорит одна строка наверху. Когда на столе пустует
-   место (жребий, возврат), все складывают записку заново: у кого выбор остался — свою же, той же кнопкой. */
+   место (жребий, возврат), все складывают записку заново: у кого выбор остался — свою же, той же кнопкой.
+   «Подробнее» в нижней полосе (и «Листать классы» в чаше) открывает окно с записью справочника — static/zero-read.js. */
 (function () {
   'use strict';
   const root = document.getElementById('zp');
   if (!root || !window.ZERO) return;
   const stage = document.getElementById('zp-stage'), live = document.getElementById('zp-live');
   const OPT = window.ZERO.options;
-  const KIND = {class: {n: 'первая', word: 'класс', ask: 'Кем вы будете?', pick: 'Выберите класс'},
-                race: {n: 'вторая', word: 'раса', ask: 'Из какого вы народа?', pick: 'Выберите расу'}};
+  const KIND = {class: {n: 'первая', word: 'класс', many: 'классы', ask: 'Кем вы будете?', pick: 'Выберите класс'},
+                race: {n: 'вторая', word: 'раса', many: 'расы', ask: 'Из какого вы народа?', pick: 'Выберите расу'}};
   const OPEN = ['class_open', 'race_open'];
   let state = window.ZERO.state, sel = {value: '', sub: ''}, ART = {}, view = '', busy = false;
   let entered = false, justFolded = false;      // записка только что сложена: сгиб играет один раз, не при каждом опросе
@@ -32,6 +33,7 @@
     return s ? `${it.name} (${s.short})` : it.name;
   };
   const say = text => { if (live.textContent !== text) live.textContent = text; };
+  const ic = name => (window.ic ? window.ic(name) : '');
 
   // ---------- части экранов ----------
   const PLUS = '<svg class="zp-plus-art" viewBox="0 0 240 240" aria-hidden="true"><circle class="zp-ring-out" cx="120" cy="120" r="112"/>' +
@@ -69,6 +71,20 @@
     return KIND[state.kind].ask;
   }
 
+  // мягкий перенос в длинных словах («Изобре-татель»): браузер на Windows сам русские слова не переносит,
+  // и на узкой плитке телефона слово рвалось на «Изобретател-ь». Место — граница слога ближе к середине
+  const VOW = /[аеёиоуыэюяАЕЁИОУЫЭЮЯ]/;
+  const soft = s => s.replace(/[А-Яа-яЁё]{9,}/g, w => {
+    const m = w.length >> 1, v = i => VOW.test(w[i]), ok = i => i >= 3 && i <= w.length - 3 && !v(i) && !/[ьъй]/.test(w[i]);
+    for (let d = 0; d < m - 2; d++) {
+      const at = [m - d, m + d].filter(ok);
+      // лучше между двумя согласными («Вол-шебник»), иначе после гласной («Изобре-татель»)
+      const i = at.find(i => !v(i - 1) && v(i - 2) && v(i + 1)) ?? at.find(i => v(i - 1));
+      if (i !== undefined) return w.slice(0, i) + '\u00ad' + w.slice(i);
+    }
+    return w;
+  });
+
   function grid(kind, active) {
     const blocked = (state.me && state.me.blocked) || {};
     let group = null;
@@ -77,7 +93,7 @@
       const head = it.group && it.group !== group ? `<h3 class="zp-group">${esc(it.group)}</h3>` : '';
       group = it.group || group;
       return head + `<button type="button" class="zp-tile${on ? ' on' : ''}${why ? ' off' : ''}" role="option" aria-selected="${on}" data-id="${esc(it.id)}"` +
-        `${why || !active ? ' aria-disabled="true"' : ''}>${art(it, kind)}<span class="zp-tile-n">${esc(it.name)}</span>` +
+        `${why || !active ? ' aria-disabled="true"' : ''}>${art(it, kind)}<span class="zp-tile-n">${soft(esc(it.name))}</span>` +
         (why ? `<em class="zp-why">${esc(why)}</em>` : '') + '</button>';
     }).join('') + '</div>';
   }
@@ -85,7 +101,12 @@
   function bar(kind, active) {
     const it = item(kind, sel.value), subs = it ? it.subs || [] : [], me = state.me || {}, fold = !!state.fold;
     const ready = it && (!subs.length || subs.some(s => s.id === sel.sub));
-    const about = it ? `<p class="zp-about"><b>${esc(it.name)}</b>${it.meta ? ' (' + esc(it.meta) + ')' : ''} — ${esc(it.desc)}</p>` : `<p class="zp-about zp-about-empty">${KIND[kind].pick}: нажмите на плитку.</p>`;
+    // описание выбранного — кнопка в окно «Подробнее»; пока ничего не выбрано — «Листать классы»
+    const about = it ? `<button type="button" class="zp-about" data-act="read"><span class="zp-about-h"><b>${esc(it.name)}</b>` +
+        `${it.meta ? `<small>${esc(it.meta)}</small>` : ''}<span class="zp-more">Подробнее${ic('u-chev-r')}</span></span>` +
+        `<span class="zp-about-t">${esc(it.desc)}</span></button>`
+      : `<div class="zp-about zp-about-empty"><span>${KIND[kind].pick}: нажмите на плитку.</span>` +
+        `<button type="button" class="linkbtn zp-more" data-act="read">Листать ${KIND[kind].many}${ic('u-chev-r')}</button></div>`;
     const chips = subs.length ? `<div class="zp-subs" role="radiogroup" aria-label="${esc(it.sub_title)}"><span class="zp-subs-t">${esc(it.sub_title)}</span>` +
       subs.map(s => `<button type="button" class="zp-sub${s.id === sel.sub ? ' on' : ''}" role="radio" aria-checked="${s.id === sel.sub}" data-sub="${esc(s.id)}"${active ? '' : ' aria-disabled="true"'}>${esc(s.name)}</button>`).join('') + '</div>' : '';
     const slip = `<span class="zp-slip${ready ? '' : ' empty'}${me.folded ? ' is-folded' + (justFolded ? ' is-folding' : '') : ''}">${ready ? esc(labelOf(kind, sel.value, sel.sub)) : 'Записка пуста'}</span>`;
@@ -123,11 +144,13 @@
     if (state.phase === 'cards') return ['cards', '<div class="zp-hero is-approved"><span class="zp-hero-mark" aria-hidden="true"></span><h2>Отряд собран</h2><p class="zp-hero-t">Смотрите на экран</p></div>'];
     if (!state.kind || !state.plays) return ['hero', heroView()];
     if (!state.turn) return ['wait', seals() + '<div class="zp-hero is-pending"><span class="zp-hero-mark" aria-hidden="true"></span><h2>Записки на столе</h2>' +
-      '<p class="zp-note">Этот круг идёт без вашей записки: расу вы выберете сами, когда откроется создание героя.</p></div>'];
+      '<p class="zp-note">Этот круг идёт без вашей записки: расу вы выберете сами, когда откроется создание героя.</p>' +
+      `<button type="button" class="btn btn-ghost zp-read-open" data-act="read">${ic('u-book')}Листать ${KIND[state.kind].many}</button></div>`];
     const kind = state.kind;
     if (OPEN.includes(state.phase)) return ['table', picker(kind, me.need)];
     if (me.state === 'thrown') return ['bowl', seals() + `<div class="zp-bowl">${BOWL}<h2>Записка в чаше</h2><p class="zp-mine">${esc(me.label)}</p>${count()}` +
-      '<button type="button" class="linkbtn zp-take" data-act="take">Достать и переписать</button></div>'];
+      '<p class="zp-links"><button type="button" class="linkbtn zp-take" data-act="take">Достать и переписать</button>' +
+      `<button type="button" class="linkbtn zp-take" data-act="read">Листать ${KIND[kind].many}</button></p></div>`];
     if (kind === 'class' && state.round === 1 && me.state === 'none' && !entered) return ['plus', plus('Создать героя', 'Начнём с записки: кем вы будете.')];
     return ['pick', picker(kind, true)];
   }
@@ -162,6 +185,40 @@
     if (state.phase === 'done') { location.replace(root.dataset.home); return; }
     syncSel(kindChanged || mine);
     render(!kindChanged);
+    if (window.ZeroRead) ZeroRead.refresh();
+  }
+
+  // окно «Подробнее» (static/zero-read.js): листает записи справочника того, что выбирают сейчас
+  function openRead() {
+    const kind = state.kind;
+    if (!kind || !window.ZeroRead) return;
+    const me = state.me || {};
+    ZeroRead.open({
+      kind, items: OPT[kind], start: sel.value || me.value || '',
+      art: it => art(it, kind),
+      // выбирать можно, пока виден выбор этого же круга; на столе у всех одна кнопка — не выбирающему она скажет своё
+      mode: () => state.kind !== kind ? 'read' : view === 'pick' ? 'pick' : view === 'table' ? (state.me && state.me.need ? 'pick' : 'deny') : 'read',
+      blocked: () => (state.kind === kind && state.me && state.me.blocked) || {},
+      current: () => sel.value,
+      onPick: id => {          // выбранная плитка — перед глазами: среди 42 рас её иначе не найти
+        choose(id);
+        const t = stage.querySelector('.zp-tile.on');
+        const calm = matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('fx-reduced');
+        if (t) t.scrollIntoView({block: 'center', behavior: calm ? 'auto' : 'smooth'});
+      },
+      onDeny: () => {
+        const m = state.me || {};
+        if (window.Toast) Toast.ok(m.folded ? 'Записка сложена: ляжет на стол, когда сложат все.'
+          : m.fold ? 'Ваш выбор остался прежним: сложите записку внизу экрана.' : 'Ваша записка уже на столе.');
+      },
+    });
+  }
+
+  function choose(id) {
+    const it = item(state.kind, id);
+    if (!it) return;
+    sel = {value: it.id, sub: (it.subs || []).length === 1 ? it.subs[0].id : ''};
+    render(true);
   }
 
   async function post(data) {
@@ -193,10 +250,9 @@
     const act = b.dataset.act;
     if (b.dataset.id) {
       if (b.getAttribute('aria-disabled') === 'true') return;
-      const it = item(state.kind, b.dataset.id);
-      sel = {value: it.id, sub: (it.subs || []).length === 1 ? it.subs[0].id : ''};
-      render(true);
-    } else if (b.dataset.sub) {
+      choose(b.dataset.id);
+    } else if (act === 'read') openRead();
+    else if (b.dataset.sub) {
       if (b.getAttribute('aria-disabled') === 'true') return;
       sel.sub = b.dataset.sub;
       render(true);

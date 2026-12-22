@@ -19,7 +19,7 @@ def sign():
 
 page = gm.get("/admin/ritual").text
 ok('<fieldset class="ritual-signs"' in page and 'name="sign"' in page and "ritual-signs.js" in page, "при подготовке сбора есть выбор знака")
-ok(manage("prepare", cid=cid, names="Федя\nТоня\nЗоя\nНина\nРита", sign="sword").status_code == 302, "сбор подготовлен со знаком")
+ok(manage("prepare", cid=cid, names="Федя\nТоня\nЕва\nНина\nРита", sign="sword").status_code == 302, "сбор подготовлен со знаком")
 rid = q("SELECT id FROM ritual_run")[0]["id"]
 ok(sign() == "sword", "выбранный знак сохранён")
 page = gm.get("/admin/ritual").text
@@ -39,7 +39,7 @@ ok('data-sign-now="anchor"' in page and '<fieldset class="ritual-signs"' not in 
 ok(manage("rewind", rid=rid).status_code == 302 and sign() == "anchor", "при возврате к началу знак остаётся")
 ok(manage("sign", rid=rid, sign="key").status_code == 302 and sign() == "key", "и его снова можно сменить")
 manage("cancel", rid=rid)
-ok(manage("prepare", cid=cid, names="Федя\nТоня\nЗоя\nНина").status_code == 302 and sign() == "", "без выбора знак пустой — сцена возьмёт первый")
+ok(manage("prepare", cid=cid, names="Федя\nТоня\nЕва\nНина").status_code == 302 and sign() == "", "без выбора знак пустой — сцена возьмёт первый")
 
 # свой знак: Мастер чертит его на странице подготовки, знак хранится на сервере и приходит телевизору и на свитки
 import json

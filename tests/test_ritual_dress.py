@@ -18,7 +18,7 @@ PREP = f"/campaign/{cid}/session/{sid}/prep"
 gm.post(PREP, data={"csrf_token": gm.t, "number": str(q("SELECT number FROM sessions WHERE id=?", (sid,))[0]["number"]), "title": "Тропа",
                    "order": "splash,song,highlight", "on_splash": "1", "ready": "1", "frames": "[]"})   # вступление: заставка «Новая глава»
 gm.post("/admin/ritual", data=dict(action="prepare", csrf_token=gm.t, cid=cid, sid=sid, back=PREP, setup_form="1",
-                                   player=[str(ANNA)], names=["Зоя", "Нина", "Ника"]))
+                                   player=[str(ANNA)], names=["Ева", "Нина", "Ника"]))
 rid = q("SELECT id FROM ritual_run WHERE phase='draft'")[0]["id"]
 page = gm.get(PREP).text
 ok("Генеральная репетиция" in page and 'value="rehearse"' in page, "в подготовке — «Генеральная репетиция»")

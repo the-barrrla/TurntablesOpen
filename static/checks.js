@@ -51,6 +51,7 @@
     }
     box.innerHTML = h + '</div>';
     box.hidden = false;
+    if (window.Layers && Layers.holdToasts) Layers.holdToasts();       // уведомления от других подождут, пока окно открыто
     var card = box.querySelector('.roll-card'), f = box.querySelector('.roll-form'), extra = 0;
     if (f && hero && window.RollExtras) {       // «Везунчик», «Указание», «Вдохновение барда» — прямо в этом окне
       RollExtras.mount(box.querySelector('.chk-extras'), {hero: hero, kind: /^sv:/.test(c.key) ? 'save' : 'check', label: c.name,

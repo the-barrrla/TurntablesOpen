@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{# Окно лавки у Мастера (turntables/shop.py → gm_page): показ отряду, предложения игроков, прилавок, новый товар #}
+{% from "_macros.html" import avatar with context %}
+{% block title %}{{ shop.title }}{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('charwin.css') }}"><link rel="stylesheet" href="{{ asset('shop.css') }}">{% endblock %}
+{% block live_cid %}{{ c.id }}{% endblock %}
+{% block content %}
+{% set open = shop.status == 'open' %}
+<section class="charwin cw2 turn-win shp shp-gm" id="shp-root" data-cid="{{ c.id }}" data-v="{{ c.live_version }}" data-url="{{ url_for('shop_edit', sid=shop.id) }}">
+  <header class="cw-head"><div class="cw-headline">
+      <h1>{{ icon('u-coins') }} {{ shop.title }} {{ help_q('shop') }}</h1>
+      <p class="cw-meta"><span class="shp-st{{ ' on' if open }}">{{ {'draft': 'Черновик, игроки не видят', 'open': 'Открыта отряду', 'closed': 'Закрыта'}[shop.status] }}</span></p>
+    </div>
+    <div class="cw-head-acts"><a class="btn btn-ghost" href="{{ url_for('shops', cid=c.id) }}">{{ icon('u-chev-l') }} Лавки</a></div></header>
+  <div class="cw-main">
+
+    <div>
+      <div class="shp-bar">
+        <div class="shp-f shp-wide"><label for="shp-title">Название</label><input id="shp-title" data-shp-set="title" value="{{ shop.title }}" maxlength="120" autocomplete="off"></div>
+        <div class="shp-f shp-num"><label for="shp-mk">Наценка на всё, %</label>
+          <span class="stepper shp-step"><button type="button" data-shp-step="-5" aria-label="Меньше">−</button><input id="shp-mk" data-shp-set="markup" type="number" min="{{ markup[0] }}" max="{{ markup[1] }}" value="{{ shop.markup }}"><button type="button" data-shp-step="5" aria-label="Больше">+</button></span></div>
+        <div class="shp-f shp-tv"><span class="shp-lab">Телевизор</span><label class="switch"><input type="checkbox" id="shp-tv" data-shp-set="tv"{{ ' checked' if shop.tv }}><span class="slider"></span> Показывать</label></div>
+      </div>
+      {% if tv_note %}<p class="muted shp-note">{{ icon('u-tv') }} {{ tv_note }}</p>{% endif %}
+    </div>
+
+    {% if offers %}
+    <section>
+      <h2 class="stage-h">Игроки продают</h2>
+      <ul class="shp-offers">
+        {% for o in offers %}
+        <li><form id="shof-{{ o.id }}" data-shp-offer="{{ o.id }}">
+          {{ avatar(o.ch, 'shp-ava') }}
+          <div class="shp-what"><small>{{ o.ch.name }}</small><b>{{ o.name }}{% if o.qty > 1 %} ×{{ o.qty }}{% endif %}</b><small>{{ o.tip }}</small></div>
+          <div class="shp-f"><label for="sho-{{ o.id }}">Цена{% if o.qty > 1 %} за всё{% endif %}</label><input id="sho-{{ o.id }}" name="price" value="{{ o.start }}" placeholder="12 зм 5 см" autocomplete="off"{{ ' disabled' if o.gone }}></div>
+          <div class="shp-btns"><button class="btn"{{ ' disabled' if o.gone }}>Взять</button><button type="button" class="btn btn-ghost" data-shp-refuse>Отказать</button></div>
+          <p class="shp-err" role="alert"></p>
+        </form></li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+
+    <section>
+      <h2 class="stage-h">Прилавок <small>{{ count }} {{ count|plural('товар', 'товара', 'товаров') }}</small></h2>
+      <form class="shp-add" id="shp-add" autocomplete="off">
+        <div class="shp-f shp-wide"><label for="sha-n">Что положить</label><input id="sha-n" name="name" maxlength="80" placeholder="Длинный меч, змеиный яд или своё" data-suggest="goods" data-suggest-list="shp-goods" data-suggest-typed></div>
+        <div class="shp-f shp-pr"><label for="sha-p">Цена</label><input id="sha-p" name="price" maxlength="60" placeholder="по наценке"></div>
+        <div class="shp-f shp-qty"><label for="sha-q">Сколько</label><input id="sha-q" name="qty" inputmode="numeric" maxlength="4" placeholder="∞"></div>
+        <button class="btn btn-ghost">{{ icon('u-plus') }} Положить</button>
+        <details class="shp-more" id="sha-more"><summary>Своя вещь, описание, тайна</summary>
+          <div class="shp-fields">
+            <div class="shp-f"><label for="sha-s">Игроки видят как</label><input id="sha-s" name="shown" maxlength="80" placeholder="Странный меч"></div>
+            <div class="shp-f"><label for="sha-k">Вид своей вещи</label><select id="sha-k" name="kind">{% for k, n in kinds %}<option value="{{ k }}"{{ ' selected' if k == 'gear' }}>{{ n }}</option>{% endfor %}</select></div>
+            <div class="shp-f"><label for="sha-r">Редкость</label><select id="sha-r" name="rarity"><option value="">Не указана</option>{% for k, n in rarities %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select></div>
+            <div class="shp-f"><label for="sha-w">Вес, фнт.</label><input id="sha-w" name="weight" inputmode="decimal" placeholder="0"></div>
+            <div class="shp-f shp-all"><label for="sha-d">Описание</label><textarea id="sha-d" name="notes" maxlength="1000" rows="2"></textarea></div>
+            <div class="shp-checks shp-all"><label class="check"><input type="checkbox" id="sha-m" name="magic" value="1"> Магическая</label><label class="check"><input type="checkbox" id="sha-c" name="cursed" value="1"> Проклята (знает только Мастер)</label></div>
+          </div>
+        </details>
+        <p class="shp-err" role="alert"></p>
+      </form>
+
+      {% if waiting %}<p class="shp-wait">{{ icon('u-warning') }} Без цены: {{ waiting }}. У игроков там «цену назовёт торговец», купить нельзя.</p>{% endif %}
+      {% for key, name, ic, rows in groups %}
+      <h3 class="shp-gh">{{ icon(ic) }} {{ name }}</h3>
+      <ul class="shp-rows">
+        {% for x in rows %}
+        <li data-good="{{ x.id }}"{% if x.left == 0 %} class="out"{% endif %}>
+          {{ icon(x.icon) }}
+          <div class="shp-what"><b>{{ x.name }}</b><small>{{ x.tip }}</small></div>
+          <div class="shp-f shp-pr"><label for="shg-p-{{ x.id }}">Цена{% if x.per > 1 %} за {{ x.per }} шт.{% endif %}</label><input id="shg-p-{{ x.id }}" data-shp-set="price" value="{{ x.own }}" placeholder="{{ x.auto }}" autocomplete="off"{% if x.wait %} class="wait"{% endif %}></div>
+          <div class="shp-f shp-qty"><label for="shg-q-{{ x.id }}">Осталось</label><input id="shg-q-{{ x.id }}" data-shp-set="left" value="{{ x.left if x.left is not none }}" inputmode="numeric" maxlength="4" placeholder="∞" autocomplete="off"></div>
+          <button type="button" class="icon-btn" data-shp-del aria-label="Убрать «{{ x.name }}» с прилавка">{{ icon('u-close') }}</button>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="muted">Прилавок пуст.</p>
+      {% endfor %}
+    </section>
+
+    <section>
+      <h2 class="stage-h">Добавить из справочника</h2>
+      <form class="shp-new" id="shp-fill">
+        <div class="shp-f"><label for="shf-k">Товары</label><select id="shf-k" name="kind">{% for k, n, _ in stocks %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select></div>
+        <div class="shp-f"><label for="shf-s">Размер</label><select id="shf-s" name="size">{% for k, n, _, t in sizes %}<option value="{{ k }}"{{ ' selected' if k == 'shop' }}>{{ n }}, {{ t }}</option>{% endfor %}</select></div>
+        <button class="btn btn-ghost">{{ icon('u-plus') }} Добавить</button>
+        <p class="shp-err" role="alert"></p>
+      </form>
+    </section>
+  </div>
+
+  <div class="charwin-actions shp-foot">
+    {% if open %}<button type="button" class="btn btn-ghost" data-shp-act="close">Закрыть лавку</button>
+    {% if heroes %}<a class="btn btn-ghost" href="{{ url_for('shop', sid=shop.id, hero=heroes[0].id) }}">{{ icon('u-eye') }} Окно игрока</a>{% endif %}
+    {% else %}<button type="button" class="btn" data-shp-act="open">Открыть отряду</button>
+    <button type="button" class="btn btn-ghost shp-right" data-shp-act="remove" data-sure="Удалить лавку «{{ shop.title }}» вместе с товарами?" data-sure-yes="Удалить">Удалить</button>{% endif %}
+  </div>
+</section>
+<script type="application/json" id="shp-goods">{{ {'goods': suggest}|tojson }}</script>
+<script src="{{ asset('shop.js') }}" defer></script>
+{% endblock %}

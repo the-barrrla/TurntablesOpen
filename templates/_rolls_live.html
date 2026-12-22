@@ -7,6 +7,7 @@
   <article class="rq-req">
     <header class="rq-req-head">
       <b>{{ r.label }}</b>
+      {% if r.m.fear %}<span class="badge">Страх</span>{% endif %}{% if r.m.hide %}<span class="badge" title="Игрок видит просто «{{ r.anon }}»">{{ icon('u-lock') }} скрыто</span>{% endif %}
       {% if r.dc %}<span class="badge">Сл {{ r.dc }}</span>{% endif %}
       {% if r.adv %}<span class="badge">{{ r.adv_name }}</span>{% endif %}
       <span class="muted small">{{ r.created_at[11:16] }}</span>
@@ -14,6 +15,7 @@
       <form method="post" action="{{ url_for('roll_close', rid=r.id) }}" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="linkbtn" title="Убрать из списка. Окно у ещё не ответивших исчезнет">завершить</button></form>
     </header>
     {% if r.note %}<p class="muted small rq-note-line">{{ r.note }}</p>{% endif %}
+    {% for n, why in r.m.skip or [] %}<p class="small rq-note-line"><b>{{ n }}</b>: не действует <span class="muted">({{ why }})</span></p>{% endfor %}
     {# итоги — плашками: «ждём» — в тон темы, успех — зелёная, провал и «замечены» — красная полоса #}
     {% if r.group %}{% set gdone = r.group.done >= r.group.total %}<p class="rq-group-res {{ ('ok' if r.group.success else 'bad') if gdone else 'wait' }}" aria-live="polite">{{ icon('u-users') }} <span>Групповая: {% if not gdone %}ответили {{ r.group.done }} из {{ r.group.total }}, справились {{ r.group.ok }}{% else %}<b>{{ 'Успех' if r.group.success else 'Провал' }}: справились {{ r.group.ok }} из {{ r.group.total }}</b>{% endif %}</span></p>{% endif %}
     {% if r.spotted is defined %}<p class="rq-group-res {{ 'bad' if r.spotted else 'ok' }}" aria-live="polite">{{ icon('u-eye') }} <span>{% if r.spotted %}Замечены: {{ r.spotted|join('; ') }}{% else %}Пока никто не замечен{% endif %}{% if r.party_min is not none %}. Наименьший итог {{ r.party_min }} подставится в «Скрытность отряда» в окне начала боя{% endif %}</span></p>{% endif %}
@@ -26,7 +28,8 @@
           <span class="rq-box done {{ 'pass' if t.pass is true else 'fail' if t.pass is false }}" title="{% if not t.npc %}выпало {{ t.die1 }}{% if t.die2 is not none %} и {{ t.die2 }} (учтено {{ t.rolled }}){% endif %} {{ t.bonus_txt }}{% else %}итог, вписанный Мастером{% endif %}">{{ t.total }}</span>
           {% if not t.npc %}<span class="muted small rq-calc">{{ t.rolled }} {{ t.bonus_txt }}</span>{% endif %}
           {% if t.crit == 'nat20' %}<span class="badge">нат. 20</span>{% elif t.crit == 'nat1' %}<span class="badge">нат. 1</span>{% endif %}
-          {% if t.mode_name and t.mode != r.adv %}<span class="badge" title="Игрок выбрал другой режим, чем в просьбе">{{ t.mode_name }}</span>{% endif %}
+          {% if r.m.fear and t.pass is false and r.m.fail == 'later' %}{% if t.ref in (r.m.done or []) %}<span class="badge">испуг</span>{% else %}<form method="post" action="{{ url_for('fear_apply', rid=r.id, chid=t.ref) }}" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-small">Испуг на минуту</button></form>{% endif %}{% endif %}
+          {% if t.mode_name and t.mode != t.mode_here %}<span class="badge" title="Игрок выбрал другой режим, чем в просьбе">{{ t.mode_name }}</span>{% endif %}
         </span>
         {% else %}
         <form class="rq-enter" method="post" action="{{ t.url }}" data-rq-enter>
@@ -34,7 +37,7 @@
           {% if t.npc %}
           <input class="rq-box" name="total" type="number" min="-20" max="60" inputmode="numeric" placeholder="итог" autocomplete="off" title="Впишите итог броска НПС с бонусом">
           {% else %}
-          <input type="hidden" name="mode" value="{{ r.adv }}">
+          <input type="hidden" name="mode" value="{{ t.mode_here }}">
           <input class="rq-box" name="die1" type="number" min="1" max="20" inputmode="numeric" placeholder="{{ 'ждём' if t.delivered_at else '…' }}" autocomplete="off" title="Ждём игрока. Выпавшее на d20 можете вписать и вы, бонус {{ t.bonus_txt }} добавит сайт">
           {% if t.two %}<input class="rq-box" name="die2" type="number" min="1" max="20" inputmode="numeric" placeholder="2-я" autocomplete="off">{% endif %}
           <span class="muted small rq-calc">d20 {{ t.bonus_txt }}</span>

@@ -9,10 +9,13 @@ import re
 
 from markupsafe import Markup, escape
 
+from turntables.monsters_extra import EXTRA
+
 _PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "static", "monsters.json")
 with open(_PATH, encoding="utf-8") as _f:
     _DATA = json.load(_f)
-SRD = _DATA["monsters"]
+# существа SRD и существа из описаний заклинаний, которых в SRD нет (turntables/monsters_extra.py)
+SRD = sorted(_DATA["monsters"] + EXTRA, key=lambda m: m["name"])
 SRD_BY_ID = {m["id"]: m for m in SRD}
 SRD_BY_EN = {m["en"].lower(): m for m in SRD if m.get("en")}      # ссылки из описаний заклинаний: «[bearded devil]»
 SOURCE = _DATA["source"]
@@ -221,6 +224,14 @@ def get(ref, db):
     return None
 
 
+_SICK = re.compile(r"\s*\((?:заразн|больн|чумн)[а-яё]*\)", re.I)
+
+
+def table_name(m):
+    """Имя существа для стола. «(заразная)» в названии выдало бы болезнь ещё до укуса — её видит только Мастер."""
+    return _SICK.sub("", m["name"]).strip() or m["name"]
+
+
 def ref_of(m):
     return m["id"] if m.get("my") else f"srd:{m['id']}"
 
@@ -243,6 +254,8 @@ def search(db, q="", typ="", cr_min="", cr_max=""):
             return False
         if typ and m.get("my") and typ not in (m.get("type") or "").lower():
             return False
+        if m.get("cr") == "—" and (lo is not None or hi is not None):
+            return False                 # у духов призыва опасности нет — фильтр по ней их не показывает
         if lo is not None and m["cr_n"] < lo:
             return False
         return hi is None or m["cr_n"] <= hi
@@ -286,17 +299,32 @@ _BOLD = re.compile(r"\*\*(.+?)\*\*")
 _ITEM = re.compile(r"^(?:•|-)\s+")
 
 
-def _inline(text):
-    """Строка заметки → безопасный HTML: **жирное** — <b>."""
-    return Markup(_BOLD.sub(r"<b>\1</b>", str(escape(text))))   # внутри уже экранированный текст
+def _inline(text, links=None):
+    """Строка заметки → безопасный HTML: **жирное** — <b>; links (ref_links.Linker) — ссылки на справочник вне жирного."""
+    if links is None:
+        return Markup(_BOLD.sub(r"<b>\1</b>", str(escape(text))))   # внутри уже экранированный текст
+    out, pos = [], 0
+    for m in _BOLD.finditer(text):
+        out.append(_linked(text[pos:m.start()], links))
+        out.append(Markup("<b>%s</b>") % m.group(1))
+        pos = m.end()
+    out.append(_linked(text[pos:], links))
+    return Markup("").join(out)
 
 
-def note_sections(text):
+def _linked(text, links):
+    return Markup("").join(links.anchor(t, escape(p)) if t else escape(p) for p, t in links.segments(text))
+
+
+def note_sections(text, links=None):
     """Заметки → [{"title", "src", "fold", "body": [("p", html) | ("ul", [html…])]}].
 
     «## Название» начинает раздел, строка «• …» или «- …» — пункт списка, **жирное** — заголовок внутри текста.
     Первая строка раздела «Источник: …» уходит под заголовок. Необязательные правила (Опционально, Вариант…) свёрнуты.
+    links — ref_links.Linker: заклинания и существа в тексте — ссылки (каждая строка — свой абзац).
     """
+    if links is not None:
+        links.scope(text)
     secs, cur, items = [], None, None
     for line in (text or "").replace("\r\n", "\n").split("\n"):
         line = line.strip()
@@ -318,10 +346,10 @@ def note_sections(text):
             if items is None:
                 items = []
                 cur["body"].append(("ul", items))
-            items.append(_inline(line[mm.end():]))
+            items.append(_inline(line[mm.end():], links and links.para()))
         else:
             items = None
-            cur["body"].append(("p", _inline(line)))
+            cur["body"].append(("p", _inline(line, links and links.para())))
     for sec in secs:
         sec["fold"] = sec["title"].lower().startswith(NOTE_FOLD)
     return [sec for sec in secs if sec["body"] or sec["title"]]
@@ -340,10 +368,12 @@ def lair_actions(m):
     return [a for a in acts if a]
 
 
-def statblock(m):
-    """Статблок в едином виде для шаблона."""
+def statblock(m, links=True):
+    """Статблок в едином виде для шаблона. links=False — заметки без ссылок на справочник (печать)."""
+    from turntables import ref_links          # здесь, а не наверху: ref_links сам читает бестиарий
     ab = m.get("ab") or [10] * 6
-    secs = note_sections(m.get("notes"))
+    here = {("monster", m["id"])} if m.get("id") and not m.get("my") else set()
+    secs = note_sections(m.get("notes"), ref_links.linker(here, on=links))
     leg_intro = []
     if m.get("legendary"):          # «Дракон может совершить 3 легендарных действия…» — над списком, а не в заметках
         for sec in secs:
@@ -364,7 +394,7 @@ def statblock(m):
             ("Чувства", m.get("senses", "")), ("Языки", m.get("langs", "")),
         ] if v],
         "cr": m.get("cr", "0"), "xp": m.get("xp"), "pb": m.get("pb"),
-        "traits": m.get("traits") or [], "actions": m.get("actions") or [],
+        "traits": m.get("traits") or [], "actions": m.get("actions") or [], "bonus": m.get("bonus") or [],
         "reactions": m.get("reactions") or [], "legendary": m.get("legendary") or [],
         "notes": m.get("notes", ""), "notes_secs": secs, "leg_intro": leg_intro,
         "lair": [x if isinstance(x, dict) else {"n": "", "l": x} for x in m.get("lair") or []],

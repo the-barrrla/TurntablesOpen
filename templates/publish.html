@@ -5,6 +5,8 @@
 <h1>{{ icon('u-download') }} Импорт и публикация {{ help_q('publish') }}</h1>
 <p class="muted">Загрузите хранилище Obsidian, проверьте статьи и опубликуйте то, что игрокам можно знать. <b>Всё импортированное сначала скрыто</b>: игроки не увидят ни статей, ни ссылок на них.</p>
 
+{% if vault_panel is defined %}{{ vault_panel() }}{% endif %}
+
 <div class="pub-grid">
   <form method="post" enctype="multipart/form-data" class="card pub-import" id="pub-import">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

@@ -97,7 +97,7 @@
   font-family: var(--font-ui); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
 .ref-li-cols span:first-child { color: var(--text); }
 .ref-li[data-off] .ref-li-main b { color: var(--muted); }
-.ref-li-main small.ref-off-tag { color: var(--warn); }
+.ref-li-main small.ref-off-tag, .ref-sub small.ref-off-tag { color: var(--warn); }
 .ref-li[hidden], .ref-grp[hidden], .ref-empty[hidden] { display: none; }
 .ref-empty { padding: var(--sp-4); text-align: center; }
 
@@ -118,7 +118,8 @@
 .ref-text { overflow-wrap: break-word; }
 .ref-nums { display: flex; gap: var(--sp-2); align-items: baseline; padding: var(--sp-2) var(--sp-3); border-radius: var(--r-md); background: var(--bg2); }
 .ref-nums .ic { flex: none; width: 1em; height: 1em; color: var(--accent-text); align-self: center; }
-.ref-note { padding: var(--sp-2) var(--sp-3); border-radius: var(--r-md); background: var(--accent-faint); border: var(--border-w) solid var(--hairline); }
+/* flow-root: плашка не уходит под фото записи (.md-float справа) — сужается рядом с ним */
+.ref-note { display: flow-root; padding: var(--sp-2) var(--sp-3); border-radius: var(--r-md); background: var(--accent-faint); border: var(--border-w) solid var(--hairline); }
 .ref-note-warn { background: var(--warn-soft); border-color: var(--warn-line); }
 .ref-note .ic { width: 1em; height: 1em; vertical-align: -.15em; }
 .ref-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: var(--sp-4) 0 0; }
@@ -236,7 +237,7 @@
 }
 
 /* Цена магического предмета — только у Мастера (turntables/magic_prices.py) */
-.ref-price { margin: var(--sp-3) 0; padding: var(--sp-2) var(--sp-3); border-radius: var(--r-md); background: var(--accent-faint);
+.ref-price { display: flow-root; margin: var(--sp-3) 0; padding: var(--sp-2) var(--sp-3); border-radius: var(--r-md); background: var(--accent-faint);
   border: var(--border-w) dashed var(--hairline); }
 .ref-price-head { margin: 0 0 var(--sp-2); font-weight: 600; display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-2); }
 .ref-price-head .ic { width: 1.1em; height: 1.1em; vertical-align: -.2em; }
@@ -301,3 +302,36 @@
 .rmk-item a { font-weight: 600; overflow-wrap: anywhere; }
 .rmk-kind { display: block; font-size: var(--fs-xs); color: var(--muted); }
 .rmk-note { margin: var(--sp-1) 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--fs-sm); }
+
+/* ---------- «Ждёт Мастера» в карточке героя (templates/_ref_offers.html): новое из файла игрока ---------- */
+.ref-offers { margin: 0 0 var(--sp-4); border-color: color-mix(in srgb, var(--blue) 45%, var(--hairline)); }
+.ref-offers .card-title { display: flex; align-items: center; gap: var(--sp-3); }
+.ref-offers .card-title .ic { width: 1.1em; height: 1.1em; color: var(--blue); flex: none; }
+.rof-help { margin: 0 0 var(--sp-3); max-width: 80ch; color: var(--muted); font-family: var(--font-ui); font-size: var(--fs-sm); }
+.rof-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.rof-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-3) var(--sp-4); align-items: center;
+  padding: var(--sp-3) 0; border-top: var(--border-w) solid var(--hairline); }
+.rof-row:first-child { border-top: 0; padding-top: var(--sp-1); }
+.rof-row:last-child { padding-bottom: 0; }
+.rof-what { min-width: 0; }
+.rof-title { margin: 0; overflow-wrap: anywhere; }
+.rof-title a { font-weight: 600; }
+.rof-cat { display: inline-block; margin-right: var(--sp-2); padding: 0 .5em; border-radius: var(--r-chip); background: var(--bg2);
+  color: var(--muted); font-family: var(--font-ui); font-size: var(--fs-xs); font-weight: 600; }
+.rof-hint { margin: var(--sp-1) 0 0; color: var(--muted); font-family: var(--font-ui); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.rof-acts { display: flex; gap: var(--sp-2); flex-wrap: wrap; justify-content: flex-end; align-items: center; }
+.rof-acts form { margin: 0; }
+/* «Это то же, что…»: подпись над полем, кнопка ростом с поле */
+.rof-to { grid-column: 1 / -1; display: flex; gap: var(--sp-3); align-items: flex-end; flex-wrap: wrap; margin: 0; }
+.rof-to[hidden] { display: none; }
+.rof-field { display: grid; gap: var(--sp-1); flex: 0 1 26rem; min-width: 0; }
+.rof-field label { font-family: var(--font-ui); font-size: var(--fs-sm); color: var(--muted); }
+.rof-field input { width: 100%; box-sizing: border-box; min-height: var(--touch); }
+.rof-to .btn { min-height: var(--touch); }
+@media (max-width: 640px) {
+  .rof-row { grid-template-columns: minmax(0, 1fr); }
+  .rof-acts { justify-content: flex-start; flex-wrap: nowrap; }
+  .rof-acts .btn { padding-inline: .75em; }
+  .rof-field { flex: 1 1 100%; }
+  .rof-to .btn { flex: 1 1 100%; }
+}

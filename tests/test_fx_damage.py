@@ -39,7 +39,22 @@ assert "'chill-touch': {m: 'touch', t: 'necrotic', layer: 'cold'" in (root / "fx
 two = (root / "fx-finales-2.js").read_text(encoding="utf-8")
 for fam in ("holes", "explode", "blast", "crater", "cut", "ash", "shatter", "radiate", "wither", "melt"):
     assert "N.%s = function" % fam in two and "    %s: '" % fam in two, "нет нового финала или его описания: " + fam
+# вид «Телевизор» у финалов добивания: экран в рамке — на стилях самого телевизора и с его строкой боя
+page = lambda f: (root.parent / f).read_text(encoding="utf-8")
+stage, body = page("animation-lab/tv-stage.html"), page("templates/_tv_body.html")
+for part in ("tv-cb-row", "tv-ini", "tv-mini-wrap", "tv-cb-main", "tv-cb-hp", "tv-order", "tv-view-"):
+    assert part in stage and part in body, "строка боя в лаборатории разошлась с телевизором: " + part
+assert 'class="tv-html"' in stage and "'tv'" in stage and "tv-stage.html" in page("animation-lab/lab.js") and 'id="view-seg"' in page("animation-lab/index.html"), "нет вида «Телевизор»"
 for page in ("templates/base.html", "templates/tv.html", "animation-lab/index.html"):
     html = (root.parent / page).read_text(encoding="utf-8")
     assert 0 < html.find("fx-finales.js") < html.find("fx-finales-2.js") < html.find("fx-final.js"), page + ": новые финалы не подключены"
+# третья десятка перерисованных финалов (топоры, кнут, кирка, шквал и распад, подручное и дребезги, психика, призма, падение и утопление, кровотечение, дыхание)
+three = (root / "fx-finales-3.js").read_text(encoding="utf-8")
+for fam in ("chop", "strips", "rubble", "pixels", "glass", "crt", "rainbow", "sink", "bleed"):
+    assert "N.%s = function" % fam in three and "NOTE.%s = '" % fam in three, "нет нового финала или его описания: " + fam
+assert "N[key] = breathNext" in three, "дыхание чудовищ не перерисовано"
+for page in ("templates/base.html", "templates/tv.html", "animation-lab/index.html", "animation-lab/whats-new.html", "animation-lab/sounds.html"):
+    html = (root.parent / page).read_text(encoding="utf-8")
+    assert 0 < html.find("fx-finales-2.js") < html.find("fx-finales-3.js"), page + ": третья десятка финалов не подключена"
+    assert html.find("fx-final.js") < 0 or html.find("fx-finales-3.js") < html.find("fx-final.js"), page + ": финалы подключены после fx-final.js"
 print("ALL OK")

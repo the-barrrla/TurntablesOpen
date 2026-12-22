@@ -1,0 +1,47 @@
+{# Своё и правки справочника (turntables/homebrew.py): метка над записью — всем; действия — Мастеру.
+   Нужны sec, rid; hb — hb_state(sec, rid). #}
+{% if hb %}
+<div class="hb-bar{{ ' hb-bar-gm' if is_admin }}" data-hb-bar>
+  <p class="hb-state">
+    {%- if hb.offer %}<span class="hb-tag hb-tag-offer">{{ icon('u-chat') }} Ждёт Мастера</span>
+    {%- elif hb.own %}<span class="hb-tag hb-tag-own">{{ icon('u-quill') }} Своё Мастера</span>
+    {%- elif hb.hidden %}<span class="hb-tag hb-tag-hidden">{{ icon('u-eye-off') }} Нет в мире</span>
+    {%- elif hb.fields %}<span class="hb-tag hb-tag-edit">{{ icon('u-edit') }} Изменено Мастером</span>
+    {%- endif %}
+    {%- if hb.row and hb.row.note and is_admin %}<span class="hb-note">{{ hb.row.note }}
+      {%- if hb.offer and hb.row.for_char %} · <a href="{{ url_for('character_view', cid=hb.row.for_char) }}#ref-offers">решить в карточке героя</a>{% endif %}</span>{% endif %}
+  </p>
+  {% if is_admin %}
+  {% if hb.fields and not hb.own %}
+  <ul class="hb-fields" aria-label="Изменённые поля">
+    {% for f, label in hb.fields %}<li><span>{{ label }}</span>
+      <form method="post" action="{{ url_for('hb_reset', sec=sec, rid=rid) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="field" value="{{ f }}">
+        <button class="hb-undo" title="Вернуть справочное: {{ label }}" aria-label="Вернуть справочное: {{ label }}">{{ icon('u-undo') }}</button></form></li>{% endfor %}
+  </ul>
+  {% endif %}
+  <div class="hb-acts">
+    {% if hb.offer %}<form method="post" action="{{ url_for('hb_accept', sec=sec, rid=rid) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-small">Принять в справочник</button></form>{% endif %}
+    <a class="btn btn-small{{ ' btn-ghost' if hb.offer }}" href="{{ url_for('hb_edit', sec=sec, rid=rid) }}">{{ icon('u-edit') }} Изменить</a>
+    <a class="btn btn-small btn-ghost" href="{{ url_for('hb_new', sec=sec, **{'from': rid}) }}">{{ icon('u-copy') }} На основе</a>
+    {% if hb.kind == 'language' and hb.base %}
+    <form method="post" action="{{ url_for('hb_hide', sec=sec, rid=rid) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="hidden" value="{{ '0' if hb.hidden else '1' }}">
+      <button class="btn btn-small btn-ghost">{{ icon('u-eye' if hb.hidden else 'u-eye-off') }} {{ 'Вернуть в мир' if hb.hidden else 'Нет в мире' }}</button></form>
+    {% endif %}
+    {% if hb.fields and not hb.own %}
+    <form method="post" action="{{ url_for('hb_reset', sec=sec, rid=rid) }}" data-sure="Вернуть всю запись к справочной? Правки Мастера пропадут." data-sure-yes="Сбросить">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-small btn-ghost">{{ icon('u-undo') }} Сбросить всё</button></form>
+    {% endif %}
+    {% if hb.own %}
+    <form method="post" action="{{ url_for('hb_delete', sec=sec, rid=rid) }}"
+      data-sure="{{ 'Удалить «' ~ rec_name ~ '» из справочника?' ~ (' Это есть у героев: ' ~ (hb.holders|map(attribute=1)|join(', ')) ~ ' — у них поле станет пустым.' if hb.holders else '') }}" data-sure-yes="Удалить">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-small btn-danger-ghost">{{ icon('u-trash') }} Удалить</button></form>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endif %}

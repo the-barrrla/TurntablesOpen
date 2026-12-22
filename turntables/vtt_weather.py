@@ -71,7 +71,7 @@ def install(a, K):
         if w:
             d.update(title=title_of(w), icon=KINDS[w["k"]][1] or "💨")
             if K.vtt_rules(c).get("quiet"):
-                d["quiet"] = True                  # «Тихая сессия»: без частиц, только лёгкая тонировка
+                d["quiet"] = True                  # «Погода без частиц»: без движения, только лёгкая тонировка
             if role == "gm":
                 d["rules"] = rules_of(w)
         return d

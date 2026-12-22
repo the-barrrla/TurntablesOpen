@@ -1,0 +1,19 @@
+{# «Недуги» в листе героя: только то, что знает смотрящий (turntables/afflictions.py, aff_sheet). #}
+{% from "_mad_no.html" import mad_no with context %}
+{% set sick = aff_sheet(ch) if ch.campaign_id and not revision else [] %}
+{% set lore = aff_lore(ch, sick) if ch.campaign_id and not revision else [] %}
+{% if sick or lore %}
+<section class="card aff-sheet" id="afflictions" aria-labelledby="afflictions-t">
+  <div class="section-head"><h2 id="afflictions-t">{{ icon('u-ill') }} Недуги</h2></div>
+  {% if sick %}<ul>{% for s in sick %}
+    <li class="is-{{ s.kind }}"><span class="aff-ic" aria-hidden="true">{{ icon(s.icon) }}</span>
+      <div><h3>{{ s.title }}{% if s.note %} <small>{{ s.note }}</small>{% endif %}</h3>
+        {% if s.text %}<p class="aff-say-t">{{ s.text }}</p>{% endif %}
+        {% if s.lines %}<ul class="aff-lines">{% for b, t in s.lines %}<li>{% if b %}<b>{{ b }}:</b> {% endif %}{{ t }}</li>{% endfor %}</ul>{% endif %}{% if s.no %}{{ mad_no(s.no) }}{% endif %}</div></li>
+  {% endfor %}</ul>{% endif %}
+  {% if lore %}<details class="aff-lore"><summary>Известные яды и болезни <span class="muted small">{{ lore|length }}</span></summary>
+    <ul>{% for s in lore %}<li><span class="aff-ic" aria-hidden="true">{{ icon(s.icon) }}</span>
+      <div><h3>{{ s.title }}</h3>{% if s.text %}<p class="aff-say-t">{{ s.text }}</p>{% endif %}
+        {% if s.lines %}<ul class="aff-lines">{% for b, t in s.lines %}<li><b>{{ b }}:</b> {{ t }}</li>{% endfor %}</ul>{% endif %}</div></li>{% endfor %}</ul></details>{% endif %}
+</section>
+{% endif %}

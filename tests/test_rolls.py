@@ -57,6 +57,16 @@ ok(str(14 + bonus) in h and "ждём" in h, "Мастер видит итог �
 player_live = pl.get("/live").get_json()
 ok(player_live["rolls"] == [] and log["text"] not in json.dumps(player_live, ensure_ascii=False),
    "игроку не отдаётся закрытый бросок и его запись в логе")
+def _keys(o):
+    if isinstance(o, dict):
+        for k, v in o.items():
+            yield k
+            yield from _keys(v)
+    elif isinstance(o, list):
+        for v in o:
+            yield from _keys(v)
+ok(not {"dc", "rolled", "die1", "die2"} & set(_keys(player_live)),
+   "в ответе игроку нет полей Сл и итога броска (проверка по полям, а не по числу)")
 
 # преимущество и помеха
 gm.post(f"/campaign/{cid}/rolls", data={"csrf_token": gm.t, "check": "save:dex", "adv": "adv", "hero": [elara]})

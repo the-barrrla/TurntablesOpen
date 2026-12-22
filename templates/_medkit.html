@@ -1,0 +1,18 @@
+{# Хоумрул «Кости хитов — только с набором целителя» (turntables/medkit.py). Хоумрул выключен — kits пусто (None), строк нет. #}
+{% macro kit_line(kits) %}{# у кого в отряде набор и сколько зарядов — у Мастера #}
+{% if kits is not none %}<p class="kit-line small">{{ icon('u-heart') }} {% if kits %}<b>Набор целителя</b> {% for k in kits %}<span class="kit-who">{{ k.n }}: {{ k.left }} {{ k.left|plural('заряд', 'заряда', 'зарядов') }}</span>{% endfor %}{% else %}Набора целителя в отряде нет: кости хитов потратить нельзя.{% endif %}</p>{% endif %}
+{% endmacro %}
+
+{% macro kit_pick(kits, form) %}{# окно костей хитов: на кого из отряда ляжет заряд; радиокнопки уходят с формой «+ кубик» #}
+{% if kits is not none %}
+<section class="turn-stage kit-pick" role="group" aria-labelledby="kit-t">
+  <h2 class="stage-h" id="kit-t">Набор целителя</h2>
+  {% if kits %}
+  <p class="muted small">С первой костью спишется один заряд за весь отдых.</p>
+  <div class="kit-chips">{% for k in kits %}<label class="rr-chip"><input type="radio" name="kit" value="{{ k.id }}" form="{{ form }}"{{ ' checked' if loop.first }}> <span><b>{{ k.n }}</b> <span class="muted">{{ k.left }} {{ k.left|plural('заряд', 'заряда', 'зарядов') }}</span></span></label>{% endfor %}</div>
+  {% else %}
+  <p>В отряде нет набора целителя с зарядами, поэтому кости хитов потратить нельзя. Хиты вернёт долгий отдых.</p>
+  {% endif %}
+</section>
+{% endif %}
+{% endmacro %}

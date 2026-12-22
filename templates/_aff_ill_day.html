@@ -1,0 +1,2 @@
+{# Новый спасбросок: что вписать по итогам. #}
+{% for r in rows %}<div class="aff-die"><label><span>{{ r.die }}</span><input name="n{{ r.ch.id }}" type="number" min="1" max="200" inputmode="numeric" required></label><p><b>{{ r.ch.name }}</b>: {{ r.t }}.</p></div>{% endfor %}

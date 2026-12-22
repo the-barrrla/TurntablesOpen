@@ -1,0 +1,15 @@
+{# «Вылечить»: любой недуг, состояние или травма, у одного или сразу у всех. #}
+<form class="aff-form" data-aff-form action="{{ url_for('aff_cure_post', cid=c.id) }}">
+  <fieldset class="aff-f"><legend>Что снять</legend>
+    <div class="aff-list">
+      {% for i in items %}
+      <label class="aff-pick-row"><input type="checkbox" name="item" value="{{ i.id }}" data-known="{{ 1 if i.known else 0 }}"{{ ' checked' if i.id in picked }}>{{ avatar(i.ch, 'mini-avatar') }}<span><b>{{ i.ch.name }}</b><small>{{ i.text }}</small></span>
+        <span class="aff-tag {{ i.cls }}">{{ icon('u-eye-off' if i.cls == 'secret' else 'u-eye') }} {{ i.tag }}</span></label>
+      {% else %}<p class="muted">Снимать нечего.</p>{% endfor %}
+    </div>
+  </fieldset>
+  <label class="aff-f"><span>Что увидят герои (можно не писать)</span><input name="words" maxlength="300" autocomplete="off" placeholder="Старик касается каждого, и тяжесть уходит."></label>
+  {{ ap.toggle('tv', 'Показать на телевизоре и в общем логе', True) }}
+  <p class="aff-note-s">Про скрытое герой не узнает: ему придут только ваши слова.</p>
+  <div class="aff-foot"><button class="btn"{{ ' disabled' if not items }}>Вылечить</button><button type="button" class="btn btn-ghost" data-aff-go="now">Отмена</button></div>
+</form>

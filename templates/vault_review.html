@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Изменения в Obsidian{% endblock %}
+{% block content %}
+{% set heads = {
+  'both': ('Правили и в Obsidian, и на сайте', 'Выберите, какую версию оставить. Другая останется в истории статьи.'),
+  'changed': ('Изменённые', 'Прежний текст останется в истории статьи. Видят ли её игроки, не изменится.'),
+  'moved': ('Переименованные', 'Статья на сайте получит новое название, ссылки на неё поправятся.'),
+  'new': ('Новые', 'Придут скрытыми: игроки увидят их, только когда вы опубликуете.'),
+  'gone': ('Удалённые в хранилище', 'На сайте эти статьи пока есть. Сами они не удалятся.')} %}
+{% set verbs = {
+  'both': [('skip', 'Как на сайте'), ('take', 'Из Obsidian')],
+  'changed': [('skip', 'Пропустить'), ('take', 'Взять')],
+  'moved': [('skip', 'Пропустить'), ('take', 'Взять')],
+  'new': [('skip', 'Пропустить'), ('take', 'Взять')],
+  'gone': [('skip', 'Оставить'), ('drop', 'Удалить')]} %}
+{% macro row(i, state, open=false) %}
+  <li class="vw-item">
+    <div class="vw-top">
+      <div class="vw-name">
+        <b>{% if i.art_id %}<a href="{{ (i.old_title or i.title)|articleurl }}">{{ i.old_title or i.title }}</a>{% else %}{{ i.title }}{% endif %}{% if i.old_title %} <span aria-label="станет">→</span> {{ i.file_title }}{% endif %}</b>
+        {% if i.label %}<span class="badge bd-badge">{{ i.label }}</span>{% endif %}
+        {% if i.art_id and not i.secret %}<span class="pub-state shown">{{ icon('u-eye') }} опубликована</span>{% endif %}
+        <small>{{ i.path }}{% if state in ('both', 'gone') and i.art_when %} · на сайте: {{ when(i.art_when) }}{% endif %}{% if i.dropped %} · на сайте вы эту статью удалили{% endif %}</small>
+      </div>
+      {% if state == 'skipped' %}
+      <button class="btn btn-ghost" form="vw-back" name="pick-{{ i.key }}" value="back">Вернуть в список</button>
+      {% else %}
+      <span class="seg seg-radio vw-pick" role="radiogroup" aria-label="{{ i.title }}">{% for v, t in verbs[state] %}<label><input type="radio" name="pick-{{ i.key }}" value="{{ v }}"{{ ' checked' if v == 'take' and state != 'both' }}><span>{{ t }}</span></label>{% endfor %}</span>
+      {% endif %}
+    </div>
+    <details class="vw-more" data-diff="{{ url_for('vault_diff', key=i.key) }}"{{ ' open' if open }}>
+      <summary>{{ 'Текст заметки' if state == 'new' or (state == 'skipped' and not i.art_id) else 'Текст статьи' if i.state == 'gone' else 'Что поменялось' }}</summary>
+      <div class="vw-body"><p class="muted small">Загружаю…</p></div>
+    </details>
+  </li>
+{% endmacro %}
+<div class="vw-page">
+<p class="muted small"><a href="{{ url_for('publish') }}#vault">← Импорт и публикация</a></p>
+<h1>{{ icon('u-book') }} Изменения в Obsidian</h1>
+{% if cfg.error %}
+<p class="empty-state">{{ icon('u-warning') }} <span>Папка хранилища сейчас недоступна. <a href="{{ url_for('publish') }}#vault">Проверьте путь</a>.</span></p>
+{% elif not total %}
+<p class="empty-state">{{ icon('u-book') }} <span>Всё взято: на сайте то же, что в хранилище. Проверено {{ when(cfg.checked_at) }}.</span></p>
+{% endif %}
+{% if skipped %}<form method="post" action="{{ url_for('vault_apply') }}" id="vw-back"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"></form>{% endif %}
+{% if total or skipped %}
+<form method="post" action="{{ url_for('vault_apply') }}" id="vw-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% for state, items in groups %}
+  <section class="card vw-group" data-state="{{ state }}">
+    <div class="vw-ghead">
+      <h2>{% if state == 'both' %}{{ icon('u-warning') }} {% endif %}{{ heads[state][0] }} <span class="muted">{{ items|length }}</span></h2>
+      {% if items|length > 2 %}<div class="vw-all">{% for v, t in verbs[state] %}<button type="button" class="btn btn-small btn-ghost" data-all="{{ v }}">{{ t }}: все</button>{% endfor %}</div>{% endif %}
+    </div>
+    <p class="muted small">{{ heads[state][1] }}</p>
+    <ul class="vw-list">{% for i in items %}{{ row(i, state, total <= 3 or (state == 'both' and loop.index <= 3)) }}{% endfor %}</ul>
+  </section>
+  {% endfor %}
+  {% if total %}
+  <div class="vw-foot">
+    <p class="muted small" id="vw-sum" aria-live="polite"></p>
+    <button class="btn" id="vw-go">Применить</button>
+  </div>
+  {% endif %}
+  {% if skipped %}
+  <details class="card vw-skipped"{{ ' open' if not total }}>
+    <summary><b>Пропущенные</b> <span class="muted">{{ skipped|length }}</span></summary>
+    <p class="muted small">Сайт напомнит о них, когда заметка снова изменится.</p>
+    <ul class="vw-list">{% for i in skipped %}{{ row(i, 'skipped') }}{% endfor %}</ul>
+  </details>
+  {% endif %}
+</form>
+{% endif %}
+{% if problems %}
+<section class="card vw-group">
+  <h2>Не получится взять <span class="muted">{{ problems|length }}</span></h2>
+  <ul class="vw-prob">{% for p in problems %}<li><b>{{ p.path }}</b><small>{{ p.why }}</small></li>{% endfor %}</ul>
+</section>
+{% endif %}
+</div>
+<script src="{{ asset('vault.js') }}" defer></script>
+{% endblock %}

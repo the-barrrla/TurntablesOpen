@@ -64,6 +64,10 @@ assert.equal(D.total(one('1к4 - 3'), 1, 'damage'), 0, 'урон не бывае
 assert.equal(D.total(one('1к4 - 3'), 1, 'roll'), -2);
 assert.equal(D.average(d), 10);
 
+// крит по правилу кампании: кинжал 1к4 + 4, выпало 3
+assert.equal(D.critTotal(one('1к4 + 4'), 3, 'max'), 11, 'бросок и максимум костей');
+assert.equal(D.critTotal(one('1к4 + 4'), 3, 'double'), 14, 'итог вдвое');
+
 // настоящие тексты бестиария (их выгружает test_dice_text.py): каждая запись в скобках находится, урон определяется
 const file = path.join(__dirname, 'dice_lines.json');
 if (fs.existsSync(file)) {

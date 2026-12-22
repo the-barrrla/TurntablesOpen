@@ -60,6 +60,7 @@ ok("Гоблин-проводник" in H and "Гоблин" in H, "НПС в с
 ok("Шпион барона" not in H and "Предаст" not in H, "закрытые поля НПС и заметки Мастера не видны")
 ok("Старый мудрец" not in H, "НПС, о котором игроки не знают, не показан")
 ok("Тайный Лич" not in H and "???" in H, "НПС с закрытым именем — «???»")
+ok("tv-view-scene" in H and '<div class="tv-npc-sub">Гоблин</div>' in H, "НПС в сцене — крупно, под именем открытая раса")
 G = gm.get("/tv").get_data(as_text=True)
 ok("Тайная строка для Мастера" not in G and "Шпион барона" not in G and "Старый мудрец" not in G,
    "у Мастера экран телевизора — тоже глазами игроков (предпросмотр)")
@@ -77,6 +78,12 @@ ok("137" not in _html and "173" not in _html, "хиты врагов на экр
 S = tv.get("/tv/state").get_json()
 ok(S["combat_start"] and S["combat_start"][0]["key"].startswith("cb-"), "телевизор получает заставку начала боя")
 ok(S["v"] is not None and S["screen"]["page"] == "party", "версия кампании и текущая страница")
+ok("tv-view-combat" in F["html"] and 'class="tv-scene"' not in F["html"], "в бою экран отдан строю: НПС в сцене не показываются")
+x("UPDATE npcs SET companion = 1, in_scene = 0 WHERE id = ?", (goblin,))
+F2 = tv.get("/tv/frame").get_json()["html"]
+ok("Гоблин · спутник" in F2 and "НПС-спутник" not in F2, "НПС в отряде — карточка как у героя, подпись из открытой расы: «Гоблин · спутник»")
+ok("\u00a0ур." in F2, "«3 ур.» у героя не разрывается")
+x("UPDATE npcs SET companion = 0, in_scene = 1 WHERE id = ?", (goblin,))
 
 # ---------- материалы: только показанные всем ----------
 png = (b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89"
@@ -117,9 +124,9 @@ ok("Мост старый" in F and "логово культа" not in F, "ст�
 ok('data-fx-key="tv-pc-' in F and "<div hidden>" in F, "и на статье есть скрытые снимки героев — гибель и воскрешение покажутся сценой")
 remote(action="zoom", dir="in"); remote(action="zoom", dir="in")
 remote(action="scroll", dir="down"); remote(action="scroll", dir="down"); remote(action="scroll", dir="up")
-remote(action="layout", layout="scene")
+ok(remote(action="layout", layout="scene").status_code == 400, "раскладки на пульте нет: вид «Отряда» телевизор выбирает сам")
 s = tv.get("/tv/state").get_json()["screen"]
-ok(s["zoom"] == 120 and s["scroll"] == 1 and s["layout"] == "scene", "масштаб, прокрутка и раскладка — с пульта")
+ok(s["zoom"] == 120 and s["scroll"] == 1 and "layout" not in s, "масштаб и прокрутка — с пульта")
 for _ in range(20):
     remote(action="zoom", dir="in")
 ok(tv.get("/tv/state").get_json()["screen"]["zoom"] == 180, "масштаб ограничен")
@@ -238,5 +245,8 @@ motion = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__fil
 ok("addEventListener('pageswap'" in motion and "pathname !== '/tv'" in motion and "vt.skipTransition()" in motion
    and "p.catch(function () {})" in motion and "/static/motion.js" in tv_html,
    "переход на /tv пропускается, его отмена обработана — без ошибки «Transition was aborted … opt-in disabled»")
+# новая разметка обрывает идущую анимацию карточки: телевизор, как и сайт, ждёт её конца (но не при смене экрана Мастером)
+tv_js = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "static", "tv.js"), encoding="utf-8").read()
+ok("if (!keyChanged && window.FX && FX.cardsBusy && FX.cardsBusy())" in tv_js.split("function refresh(keyChanged)")[1].split("fetch(")[0], "телевизор не перерисовывается, пока играет эффект карточки")
 print("ALL OK")
 

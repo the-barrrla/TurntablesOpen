@@ -124,7 +124,15 @@
       const now = fresh.filter(c => !(roomUp && c.kind === 'join'));
       if (!now.length) return false;
       now.forEach(c => remember(c.key));
-      FX.scene('hero-cards', {cards: now, sign: pack.sign});
+      const calm = !!(window.Calm && Calm.on()), shown = calm ? now.filter(c => c.kind === 'reveal') : now;
+      if (calm) {                   // тихая сессия: карточку летит только тот, кого Мастер показывает столу сам; о прочих — сообщение
+        for (const kind of ['join', 'fight']) {
+          const some = now.filter(c => c.kind === kind);
+          if (some.length) FX.scene('hero-cards', {cards: some});
+          some.forEach(landed);
+        }
+      }
+      if (shown.length) FX.scene('hero-cards', {cards: shown, sign: pack.sign, force: calm});
       return true;
     },
     dress

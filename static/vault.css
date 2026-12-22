@@ -1,0 +1,89 @@
+/* Слежение за папкой Obsidian (turntables/vault_watch.py): плашка у Мастера, карточка настройки, список изменений */
+.vw-bar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .6em 1em; margin: 0 0 1.2em; padding: .8em 1em;
+  border: var(--border-w) solid color-mix(in srgb, var(--accent) 45%, var(--border)); border-radius: var(--r-lg);
+  background: color-mix(in srgb, var(--accent) 8%, var(--panel)); font-family: var(--font-ui); }
+.vw-bar p { margin: 0; line-height: var(--lh-snug); overflow-wrap: anywhere; }
+.vw-bar-ic { display: grid; place-items: center; color: var(--accent2); }
+.vw-bar-ic .ic { width: 1.6em; height: 1.6em; }
+.vw-bar .vw-tally { margin-top: .2em; font-size: var(--fs-sm); color: var(--muted); }
+.vw-bar-acts, .vw-state-acts { display: flex; flex-wrap: wrap; gap: .5em; }
+.vw-bar-acts form, .vw-state-acts form { margin: 0; }
+.vw-bar-acts .btn, .vw-state-acts .btn, .vw-form .btn { min-height: var(--touch); }
+
+/* карточка настройки */
+.vw-set { margin: 1em 0; font-family: var(--font-ui); scroll-margin-top: calc(var(--topbar-h, 0px) + 1em); }
+.vw-set h2 { margin: 0 0 .3em; font-size: var(--fs-xl); }
+.vw-set p { margin: 0; }
+.vw-form { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) auto; align-items: end; gap: .8em; margin: .9em 0 .4em; }
+.vw-f { display: flex; flex-direction: column; gap: .3em; min-width: 0; }
+.vw-f label { margin: 0; color: var(--muted); font-size: var(--fs-sm); font-weight: 600; line-height: 1.3; }
+.vw-f input { box-sizing: border-box; width: 100%; min-width: 0; min-height: var(--touch); margin: 0; }
+.vw-state { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .6em 1em; margin-top: 1em; padding-top: 1em; border-top: 1px solid var(--hairline); }
+.vw-state-ic { color: var(--green); }
+.vw-state.bad .vw-state-ic { color: var(--red); }
+.vw-state-ic .ic { width: 1.6em; height: 1.6em; }
+.vw-state p + p, .vw-state pre { margin-top: .3em; }
+.vw-state p { overflow-wrap: anywhere; }
+.vw-state pre { white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; }
+.vw-n { min-width: 1.5em; padding: 0 .4em; border-radius: var(--r-pill); background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+
+/* список изменений */
+.vw-page { max-width: 60rem; margin-inline: auto; font-family: var(--font-ui); }
+.vw-group, .vw-skipped { margin: 1em 0; }
+.vw-group > p, .vw-skipped > p { margin: .2em 0 0; }
+.vw-ghead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4em 1em; }
+.vw-ghead h2, .vw-group > h2 { margin: 0; font-size: var(--fs-xl); }
+.vw-group[data-state="both"] h2 .ic { color: var(--warn); }
+.vw-all { display: flex; flex-wrap: wrap; gap: .4em; }
+.vw-list, .vw-prob { list-style: none; margin: .8em 0 0; padding: 0; }
+.vw-item, .vw-prob li { padding: .8em 0; border-top: 1px solid var(--hairline); }
+.vw-item:last-child, .vw-prob li:last-child { padding-bottom: 0; }
+.vw-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .5em 1em; }
+.vw-name { overflow-wrap: anywhere; }
+.vw-name .badge, .vw-name .pub-state { margin-left: .4em; }
+.vw-name small, .vw-prob small { display: block; margin-top: .15em; color: var(--muted); font-size: var(--fs-sm); }
+.vw-pick { min-width: 15em; }
+.vw-pick label { flex: 1 1 0; }
+.vw-pick span { display: grid; place-items: center; min-height: calc(var(--touch) - 6px); box-sizing: border-box; white-space: nowrap; }
+.vw-more > summary { display: inline-flex; align-items: center; min-height: 2.2em; color: var(--lnk); font-size: var(--fs-sm); cursor: pointer; }
+@media (pointer: coarse) { .vw-more > summary { min-height: var(--touch); } }
+.vw-legend { display: flex; flex-wrap: wrap; gap: .2em 1.2em; margin: .1em 0 .4em; font-size: var(--fs-sm); color: var(--muted); }
+.vw-legend i { font-style: normal; font-weight: 700; }
+.vw-legend .del i { color: var(--red); }
+.vw-legend .add i { color: var(--green); }
+.vw-diff { max-height: 26rem; overflow: auto; padding: .4em 0; border: 1px solid var(--hairline); border-radius: var(--r-sm); background: var(--bg2); font-size: var(--fs-md); line-height: 1.5; }
+.vw-diff > div { display: grid; grid-template-columns: 1.6em minmax(0, 1fr); padding: 0 .6em 0 0; }
+.vw-diff.plain > div { grid-template-columns: minmax(0, 1fr); padding: 0 .8em; }
+.vw-diff i { font-style: normal; font-weight: 700; text-align: center; color: var(--muted); user-select: none; }
+.vw-diff span { white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; }
+.vw-diff .del { background: color-mix(in srgb, var(--red) 12%, transparent); }
+.vw-diff .add { background: color-mix(in srgb, var(--green) 12%, transparent); }
+.vw-diff .del i { color: var(--red); }
+.vw-diff .add i { color: var(--green); }
+.vw-diff del, .vw-diff ins { text-decoration: none; border-radius: var(--r-xs); font-weight: 600; }
+.vw-diff del { background: color-mix(in srgb, var(--red) 32%, transparent); }
+.vw-diff ins { background: color-mix(in srgb, var(--green) 32%, transparent); }
+.vw-diff .gap { margin: .3em 0; border-top: 1px dashed var(--border); height: 0; overflow: hidden; }
+.vw-note { margin: .2em 0; font-size: var(--fs-sm); }
+.vw-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.vw-foot { position: sticky; bottom: var(--ly-bottom, 0); z-index: 2; display: flex; align-items: center; justify-content: flex-end; gap: 1em; margin: 1em 0; padding: .7em 1em;
+  border: var(--border-w) solid var(--border); border-radius: var(--r-lg); background: var(--panel); box-shadow: var(--elev-2); }
+.vw-foot p { flex: 1; margin: 0; }
+.vw-foot .btn { min-height: var(--touch); }
+.vw-skipped > summary { cursor: pointer; }
+
+@media (max-width: 860px) {
+  .vw-form { grid-template-columns: minmax(0, 1fr); }
+  .vw-bar, .vw-state { grid-template-columns: auto minmax(0, 1fr); }
+  .vw-bar-acts, .vw-state-acts { grid-column: 1 / -1; }
+  .vw-bar-ic, .vw-state-ic { align-self: start; }
+}
+@media (max-width: 700px) {
+  .vw-bar-acts, .vw-state-acts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .vw-bar-acts .btn, .vw-state-acts .btn { width: 100%; }
+  .vw-bar-acts form:last-child:nth-child(3) { grid-column: 1 / -1; grid-row: 1; }
+  .vw-state-acts > :only-child { grid-column: 1 / -1; }
+  .vw-top { grid-template-columns: minmax(0, 1fr); }
+  .vw-pick { min-width: 0; }
+  .vw-foot .btn { flex: none; min-width: 9em; }
+}

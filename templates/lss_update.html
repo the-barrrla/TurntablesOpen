@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{# «Обновить из LSS» (turntables/lss_update.py): файл → выбор героя, если их несколько → разница с галочками → применение. #}
+{% block title %}{{ ch.name }}: обновить из LSS{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('lss-import.css') }}">{% endblock %}
+{% macro diff_row(r) %}
+<li><label class="lss-dif{{ ' is-text' if r.group == 'text' }}">
+  <input type="checkbox" name="take" value="{{ r.key }}" {{ 'checked' if r.on }}>
+  <span class="lss-dif-body">
+    <b class="lss-dif-name">{{ r.label }}</b>{% if r.note %} <span class="lss-dif-note">{{ r.note }}</span>{% endif %}
+    {% if r.group == 'text' %}
+    {% if r.was %}<span class="lss-dif-text"><span class="lss-dif-k">Сейчас</span><span>{{ r.was|truncate(220) }}</span></span>{% endif %}
+    <span class="lss-dif-text"><span class="lss-dif-k">В файле</span><span>{{ r.now|truncate(220) }}</span></span>
+    {% endif %}
+  </span>
+  {% if r.group != 'text' %}<span class="lss-dif-val">{% if r.gone %}{{ r.was }}{% if r.now %} <span class="lss-arrow" aria-hidden="true">→</span> {{ r.now }}{% endif %}{% elif r.was %}<span class="lss-from">{{ r.was }}</span> <span class="lss-arrow" aria-hidden="true">→</span> <b>{{ r.now }}</b>{% else %}<b>{{ r.now }}</b>{% endif %}</span>{% endif %}
+</label></li>
+{% endmacro %}
+{% block content %}
+<p class="crumbs muted small"><a href="{{ url_for('character_view', cid=ch.id) }}">← {{ ch.name }}</a></p>
+<h1 class="lss-h1">{{ icon('u-download') }} Обновить из Long Story Short</h1>
+
+{% if step == 'file' %}
+<p class="lss-lead">Скачайте в LSS свежий файл героя кнопкой «Скачать .json» и выберите его здесь. Сайт покажет, чем файл отличается от листа, а вы отметите, что принять.</p>
+<form method="post" enctype="multipart/form-data" class="card lss-card">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label class="lss-field" for="lss-file">Файл из LSS</label>
+  <input id="lss-file" type="file" name="file" accept=".json,application/json" required
+         data-drop-target="Обновить героя из LSS|показать разницу|u-user"{% if error %} aria-invalid="true" aria-describedby="lss-err"{% endif %}>
+  {% if error %}<p class="field-err" id="lss-err" role="alert">{{ icon('u-warning') }} {{ error }}</p>{% endif %}
+  <p class="lss-help">Портрет, текущие хиты, ячейки и состояния не меняются.</p>
+  <div class="lss-actions"><button class="btn">Показать разницу</button></div>
+</form>
+
+{% elif step == 'pick' %}
+<form method="post" class="card lss-card">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="payload" value="{{ payload }}">
+  <h2 class="card-title">Персонажей в файле: {{ heroes|length }}. Из кого обновить?</h2>
+  <div class="lss-pick" role="radiogroup" aria-label="Персонаж из файла">
+    {% for h in heroes %}
+    <label class="lss-hero{{ ' empty' if h.empty }}">
+      <input type="radio" name="pick" value="{{ loop.index0 }}" {{ 'checked' if loop.index0 == first }}>
+      <span class="lss-hero-name">{{ h.name }}</span>
+      <span class="lss-hero-sub">{{ h.sub or 'пустой лист' }}</span>
+    </label>
+    {% endfor %}
+  </div>
+  <div class="lss-actions">
+    <button class="btn">Показать разницу</button>
+    <a class="btn btn-ghost" href="{{ url_for('character_update_lss', cid=ch.id) }}">Другой файл</a>
+  </div>
+</form>
+
+{% else %}
+<section class="card lss-head">
+  <span class="lss-head-ic" aria-hidden="true">{{ icon('u-user') }}</span>
+  <div>
+    <h2 class="card-title">{{ res.report.name }}</h2>
+    <p class="lss-head-sub">В файле: {{ res.report.title }}</p>
+  </div>
+</section>
+{% if other_name %}<p class="lss-allok">{{ icon('u-warning') }} Имя в файле другое. Проверьте, что это тот же герой.</p>{% endif %}
+{% if error %}<p class="field-err lss-dif-err" role="alert">{{ icon('u-warning') }} {{ error }}</p>{% endif %}
+
+{% if not total %}
+<p class="lss-allok">{{ icon('u-info') }} Разницы нет: всё, что сайт узнал в файле, у героя уже есть.</p>
+<div class="lss-actions">
+  <a class="btn" href="{{ url_for('character_view', cid=ch.id) }}">К листу героя</a>
+  <a class="btn btn-ghost" href="{{ url_for('character_update_lss', cid=ch.id) }}">Другой файл</a>
+</div>
+{% else %}
+<form method="post" action="{{ url_for('character_update_lss_apply', cid=ch.id) }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="rk" value="{{ rk }}">
+  <input type="hidden" name="payload" value="{{ payload }}">
+  <input type="hidden" name="seen" value="{{ seen }}">
+  {% if warn %}
+  <section class="card lss-miss" role="alert">
+    <h2 class="card-title">{{ icon('u-warning') }} Не по правилам: {{ warn|length }}</h2>
+    <p class="lss-help">Снимите лишние отметки или отправьте это Мастеру на решение.</p>
+    <ul class="lss-list">{% for p in warn %}<li>{{ p.text }}</li>{% endfor %}</ul>
+    <input type="hidden" name="rules_ack" value="1">
+  </section>
+  {% endif %}
+  {% if groups %}
+  <div class="lss-grid">
+    {% for title, rows in groups %}
+    <section class="card">
+      <h2 class="card-title">{{ title }}</h2>
+      <ul class="lss-difs">{% for r in rows %}{{ diff_row(r) }}{% endfor %}</ul>
+    </section>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% if gone %}
+  <section class="card lss-miss" aria-labelledby="lss-gone-h">
+    <h2 class="card-title" id="lss-gone-h">{{ icon('u-warning') }} У героя есть, в файле нет: {{ gone|length }}</h2>
+    <p class="lss-help">Само ничего не исчезнет. Отметьте только то, что нужно убрать.</p>
+    <ul class="lss-difs is-cols">{% for r in gone %}{{ diff_row(r) }}{% endfor %}</ul>
+  </section>
+  {% endif %}
+  <div class="card lss-create">
+    <p class="lss-help">Изменится только отмеченное. {% if is_admin %}Прежний лист останется в «Истории изменений», вещи и монеты можно вернуть кнопкой «Отменить» в логе.{% else %}Прежний лист сохранится: если что-то пойдёт не так, Мастер его вернёт.{% endif %}</p>
+    <div class="lss-actions">
+      <button class="btn">{{ 'Отправить Мастеру' if warn else 'Принять отмеченное' }}</button>
+      <a class="btn btn-ghost" href="{{ url_for('character_update_lss', cid=ch.id) }}">Другой файл</a>
+    </div>
+  </div>
+</form>
+{% endif %}
+{% if stray %}
+<section class="card lss-stray">
+  <h2 class="card-title">Не сравнивалось: {{ stray|length }}</h2>
+  <p class="lss-help">Этого сайт не узнал, у героя всё останется как есть.</p>
+  <ul class="lss-list">{% for cat, t in stray %}<li><span class="lss-cat">{{ cat }}</span> {{ t }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}

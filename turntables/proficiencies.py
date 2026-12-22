@@ -33,8 +33,126 @@ ARTISAN = ['alchemists-supplies', 'brewers-supplies', 'calligraphers-supplies', 
            'cartographers-tools', 'cobblers-tools', 'cooks-utensils', 'glassblowers-tools',
            'jewelers-tools', 'leatherworkers-tools', 'masons-tools', 'painters-supplies',
            'potters-tools', 'smiths-tools', 'tinkers-tools', 'weavers-tools', 'woodcarvers-tools']
+LANGUAGE_DESC = {}     # своё описание языка (правка Мастера, turntables/homebrew.py)
+LANGUAGE_OWN = set()   # свои языки Мастера: у них страница в справочнике, а не статья вики
 MUSIC = ['bagpipes', 'drum', 'dulcimer', 'flute', 'lute', 'lyre', 'horn', 'pan-flute', 'shawm', 'viol']
 GAMES = ['dice-set', 'dragonchess-set', 'playing-cards', 'three-dragon-ante']
+TOOL_GROUPS = {'artisan': 'Ремесленные', 'music': 'Музыкальные', 'games': 'Игровые', 'kit': 'Наборы'}
+_TOOL_BASE = {'artisan': ARTISAN, 'music': MUSIC, 'games': GAMES}
+
+
+def tool_group_of(it):
+    """Вид инструмента: выбор Мастера (tool_group своего или правленого, turntables/homebrew.py) или по справочным спискам."""
+    if it.get('tool_group') in TOOL_GROUPS:
+        return it['tool_group']
+    return next((k for k, lst in _TOOL_BASE.items() if it.get('id') in lst), 'kit')
+
+
+def tool_ids(group):
+    """Инструменты вида для выборов («музыкальный инструмент»): справочный порядок, потом свои Мастера."""
+    tools = {it['id']: it for it in EQUIPMENT['gear'] if it.get('kind') == 'tool'}
+    base = [i for i in _TOOL_BASE.get(group, []) if i not in tools or tool_group_of(tools[i]) == group]
+    return ids('tool', base + [i for i, it in tools.items() if i not in base and tool_group_of(it) == group])
+# Языки рас по справочнику. Раса с полем grants (правка Мастера или своя, turntables/homebrew.py) берёт выдачи оттуда.
+RACE_LANGS = {
+    'human': ['common'], 'elf': ['common', 'elvish'], 'dwarf': ['common', 'dwarvish'],
+    'gnome': ['common', 'gnomish'], 'halfling': ['common', 'halfling'], 'tiefling': ['common', 'infernal'],
+    'half-orc': ['common', 'orc'], 'half-elf': ['common', 'elvish'], 'dragonborn': ['common', 'draconic'],
+    'goliath': ['common', 'giant'], 'hobgoblin': ['common', 'goblin'], 'aasimar': ['common', 'celestial'],
+    'kenku': ['common', 'auran'], 'triton': ['common', 'primordial'], 'firbolg': ['common', 'elvish', 'giant'],
+    'aarakocra': ['common', 'auran', 'aarakocra'], 'genasi': ['common', 'primordial'],
+    'leonin': ['common', 'leonin'], 'loxodon': ['common', 'loxodon'], 'tortle': ['common', 'aquan'],
+    'graceza': ['common', 'aquan'], 'grung': ['grung'], 'slimee': ['common', 'slimee'],
+    'elkian': ['common', 'elvish'], 'drevan': ['common', 'sylvan'], 'mousefolk': ['common', 'mousefolk'],
+}
+BG_TOOLS = {
+    'charlatan': ['disguise-kit', 'forgery-kit'], 'criminal': ['thieves-tools'], 'spy': ['thieves-tools'],
+    'entertainer': ['disguise-kit'], 'gladiator': ['disguise-kit'], 'folk_hero': ['vehicles-land'],
+    'hermit': ['herbalism-kit'], 'sailor': ['navigators-tools', 'vehicles-water'],
+    'pirate': ['navigators-tools', 'vehicles-water'], 'soldier': ['vehicles-land'],
+    'urchin': ['disguise-kit', 'thieves-tools'],
+}
+# Наборы для выборов: «язык», «навык», «инструмент», «оружие» и т. п. раскрываются по справочнику при сборке правил,
+# поэтому в выбор сами попадают свои языки и инструменты Мастера.
+POOL_NAMES = {'language': 'любой язык', 'skill': 'любой навык', 'tool': 'любой инструмент', 'weapon': 'любое оружие',
+              'simple': 'простое оружие', 'martial': 'воинское оружие', 'games': 'игровой набор', 'music': 'музыкальный инструмент',
+              'artisan': 'инструмент ремесленника'}
+
+
+def _grant_choice(key, n, pool, label, optional=False):
+    out = dict(key=key, n=n, pool=list(pool) if isinstance(pool, (list, tuple)) else pool, label=label)
+    if optional:
+        out['optional'] = True
+    return out
+
+
+def default_grants(kind, rec, race=None):
+    """Владения, которые запись даёт по справочнику: {"fixed": [id], "choices": [{key, n, pool, label, optional}]}.
+    pool — список id или имя набора из POOL_NAMES. kind: race, sub (нужна race), bg, feat."""
+    from turntables import inventory
+    rid = rec.get('id')
+    fixed, choices = [], []
+    if kind == 'race':
+        fixed = ids('language', RACE_LANGS.get(rid, ['common'])) + ids('skill', rec.get('skills', []))
+        if rec.get('language_choices'):
+            choices.append(_grant_choice('languages', rec['language_choices'], 'language', 'Дополнительный язык'))
+        if rid == 'florene':
+            choices.append(_grant_choice('languages', 2, 'language', 'До двух языков носителя', optional=True))
+        if rid == 'bearfolk':
+            choices.append(_grant_choice('languages', 1, ids('language', ['north', 'shadow']), 'Северный или теневой'))
+        if rec.get('skill_choices'):
+            pool = ids('skill', ['acrobatics', 'deception', 'stealth', 'sleight']) if rid == 'kenku' else \
+                ids('skill', ['athletics', 'intimidation', 'perception', 'survival']) if rid == 'leonin' else 'skill'
+            choices.append(_grant_choice('skills', rec['skill_choices'], pool, 'Навыки расы'))
+        fixed += ids('weapon', inventory.RACE_WEAPONS.get(rid, []))
+        if rid == 'dwarf':
+            choices.append(_grant_choice('tools', 1, ids('tool', ['smiths-tools', 'brewers-supplies', 'masons-tools']), 'Инструменты дварфа'))
+        if rid == 'warforged':
+            choices.append(_grant_choice('tools', 1, 'tool', 'Инструмент специальной сборки'))
+        if rid == 'hobgoblin':
+            fixed.append('armor:light')
+            choices.append(_grant_choice('weapons', 2, 'martial', 'Боевая подготовка'))
+    elif kind == 'sub':
+        race_id, sid = (race or {}).get('id'), rid
+        fixed = ids('skill', rec.get('skills', []))
+        if race_id == 'elf':
+            fixed += ids('weapon', inventory.RACE_WEAPONS.get(sid, []))
+            if sid == 'high':
+                choices.append(_grant_choice('languages', 1, 'language', 'Дополнительный язык'))
+        if race_id == 'human' and sid == 'variant':
+            choices.append(_grant_choice('skills', 1, 'skill', 'Навык человека'))
+        if race_id == 'dwarf' and sid == 'mountain':
+            fixed += ['armor:light', 'armor:medium']
+        if race_id == 'gnome' and sid == 'rock':
+            fixed.append('tool:tinkers-tools')
+        if race_id == 'manikin' and sid == 'tamer':
+            fixed.append('tool:disguise-kit')
+    elif kind == 'bg':
+        fixed = ids('skill', rec.get('skills', [])) + ids('tool', BG_TOOLS.get(rid, []))
+        if rid in ('criminal', 'spy', 'noble', 'knight', 'soldier'):
+            choices.append(_grant_choice('tools', 1, 'games', 'Игровой набор'))
+        if rid in ('entertainer', 'gladiator', 'outlander'):
+            choices.append(_grant_choice('tools', 1, 'music', 'Музыкальный инструмент'))
+        if rid in ('folk_hero', 'guild_artisan'):
+            choices.append(_grant_choice('tools', 1, 'artisan', 'Инструмент ремесленника'))
+        if rid == 'guild_merchant':
+            choices.append(_grant_choice('trade', 1, ['tool:navigators-tools', 'language'], 'Инструменты навигатора или ещё один язык'))
+        if rec.get('languages'):
+            choices.append(_grant_choice('languages', 2 if rid in ('acolyte', 'sage') else 1, 'language', 'Языки предыстории'))
+    elif kind == 'feat':
+        if rid == 'skilled':
+            choices.append(_grant_choice('training', 3, ['skill', 'tool'], 'Три навыка или инструмента в любой комбинации'))
+        if rid == 'linguist':
+            choices.append(_grant_choice('languages', 3, 'language', 'Дополнительные языки'))
+        fixed = {'lightly_armored': ['armor:light'], 'moderately_armored': ['armor:medium', 'armor:shield'],
+                 'heavily_armored': ['armor:heavy'], 'tavern_brawler': ['weapon:improvised']}.get(rid, [])
+    return {'fixed': fixed, 'choices': choices}
+
+
+def grants_of(kind, rec, race=None):
+    """Выдачи записи: правка Мастера или своя запись (поле grants) — иначе справочные."""
+    g = rec.get('grants')
+    return g if isinstance(g, dict) else default_grants(kind, rec, race)
 
 
 @lru_cache(maxsize=1)
@@ -46,6 +164,8 @@ def catalog():
         rows.append(dict(id=f'{kind}:{ident}', kind=kind, name=name, description=desc,
                          group=group, source=source,
                          wiki=name if kind == 'language' else f'{name} — владение'))
+        if kind == 'language':
+            rows[-1]['url'] = f'/ref/languages/{ident}'
 
     for ident, name, group in LANGUAGES:
         desc = f'Язык: {name}. Категория: {group}.'
@@ -55,13 +175,14 @@ def catalog():
             desc += ' Выбор вне расового или классового умения согласуйте с Мастером.'
         if ident == 'thieves-cant':
             desc += ' Условные слова и знаки плутов, а не самостоятельный разговорный язык.'
-        add('language', ident, name, desc, group,
-            'Правила языков D&D 5e 2014' if group in ('обычный', 'экзотический', 'диалект первичного', 'тайный')
+        add('language', ident, name, LANGUAGE_DESC.get(ident) or desc, group,
+            'Свой язык Мастера' if ident in LANGUAGE_OWN
+            else 'Правила языков D&D 5e 2014' if group in ('обычный', 'экзотический', 'диалект первичного', 'тайный')
             else 'Описание соответствующей расы в справочнике проекта' + (' (homebrew)' if group == 'авторский' else ''))
     for it in EQUIPMENT['gear']:
         if it.get('kind') != 'tool':
             continue
-        group = 'Ремесленные' if it['id'] in ARTISAN else 'Музыкальные' if it['id'] in MUSIC else 'Игровые' if it['id'] in GAMES else 'Наборы'
+        group = TOOL_GROUPS[tool_group_of(it)]
         add('tool', it['id'], it['name'], 'Бонус мастерства к проверкам с этим инструментом или набором. Характеристику определяет задача. Сам предмет приобретается отдельно.', group)
     for ident, name in [('vehicles-land', 'Наземный транспорт'), ('vehicles-water', 'Водный транспорт')]:
         add('tool', ident, name, 'Бонус мастерства к проверкам управления этим видом транспорта в сложных условиях.', 'Транспорт')
@@ -98,8 +219,10 @@ def rules():
     tools = [r['id'] for r in catalog() if r['kind'] == 'tool']
     skills = ids('skill', D.ALL_SKILLS)
 
+    known = index()
+
     def source(key, name, fixed=()):
-        out[key] = dict(name=name, fixed=list(fixed), choices=[])
+        out[key] = dict(name=name, fixed=[x for x in fixed if x in known], choices=[])   # язык «нет в мире» — не выдаётся
         return out[key]
 
     def choice(s, key, n, pool, label, optional=False):
@@ -118,71 +241,44 @@ def rules():
         fixed += ids('language', {'rogue': ['thieves-cant'], 'druid': ['druidic']}.get(c['id'], []))
         s = source('class:' + c['id'], c['name'], fixed)
         choice(s, 'skills', c['skill_count'], ids('skill', c['skill_list']), 'Навыки класса')
-        if c['id'] == 'bard': choice(s, 'tools', 3, ids('tool', MUSIC), 'Музыкальные инструменты')
-        if c['id'] == 'monk': choice(s, 'tools', 1, ids('tool', ARTISAN + MUSIC), 'Инструмент ремесленника или музыкальный')
-        if c['id'] == 'artificer': choice(s, 'tools', 1, ids('tool', ARTISAN), 'Инструмент ремесленника')
+        if c['id'] == 'bard': choice(s, 'tools', 3, tool_ids('music'), 'Музыкальные инструменты')
+        if c['id'] == 'monk': choice(s, 'tools', 1, tool_ids('artisan') + tool_ids('music'), 'Инструмент ремесленника или музыкальный')
+        if c['id'] == 'artificer': choice(s, 'tools', 1, tool_ids('artisan'), 'Инструмент ремесленника')
 
-    bg_fixed = {
-        'charlatan': ['disguise-kit', 'forgery-kit'], 'criminal': ['thieves-tools'], 'spy': ['thieves-tools'],
-        'entertainer': ['disguise-kit'], 'gladiator': ['disguise-kit'], 'folk_hero': ['vehicles-land'],
-        'hermit': ['herbalism-kit'], 'sailor': ['navigators-tools', 'vehicles-water'],
-        'pirate': ['navigators-tools', 'vehicles-water'], 'soldier': ['vehicles-land'],
-        'urchin': ['disguise-kit', 'thieves-tools'],
-    }
+    expand = {'language': languages, 'skill': skills, 'tool': tools,
+              'weapon': ['weapon:' + w['id'] for w in EQUIPMENT['weapons']],
+              'simple': ['weapon:' + w['id'] for w in EQUIPMENT['weapons'] if w['category'] == 'simple'],
+              'martial': ['weapon:' + w['id'] for w in EQUIPMENT['weapons'] if w['category'] == 'martial'],
+              'games': tool_ids('games'), 'music': tool_ids('music'), 'artisan': tool_ids('artisan')}
+
+    def pool_of(pool):
+        out = []
+        for t in (pool if isinstance(pool, list) else [pool]):
+            out += expand.get(t, [t])
+        return [x for x in dict.fromkeys(out) if x in known]
+
+    def granted(key, name, g):
+        s = source(key, name, dict.fromkeys(g.get('fixed') or []))
+        for c in g.get('choices') or []:
+            if c.get('n'):
+                choice(s, c['key'], int(c['n']), pool_of(c.get('pool')), c.get('label') or 'На выбор', bool(c.get('optional')))
+        return s
+
     for b in D.BACKGROUNDS:
-        s = source('bg:' + b['id'], b['name'], ids('skill', b['skills']) + ids('tool', bg_fixed.get(b['id'], [])))
-        if b['id'] in ('criminal', 'spy', 'noble', 'knight', 'soldier'): choice(s, 'tools', 1, ids('tool', GAMES), 'Игровой набор')
-        if b['id'] in ('entertainer', 'gladiator', 'outlander'): choice(s, 'tools', 1, ids('tool', MUSIC), 'Музыкальный инструмент')
-        if b['id'] in ('folk_hero', 'guild_artisan'): choice(s, 'tools', 1, ids('tool', ARTISAN), 'Инструмент ремесленника')
-        if b['id'] == 'guild_merchant': choice(s, 'trade', 1, ['tool:navigators-tools'] + languages, 'Инструменты навигатора или ещё один язык')
-        if b['languages']: choice(s, 'languages', 2 if b['id'] in ('acolyte', 'sage') else 1, languages, 'Языки предыстории')
-
-    race_langs = {
-        'human': ['common'], 'elf': ['common', 'elvish'], 'dwarf': ['common', 'dwarvish'],
-        'gnome': ['common', 'gnomish'], 'halfling': ['common', 'halfling'], 'tiefling': ['common', 'infernal'],
-        'half-orc': ['common', 'orc'], 'half-elf': ['common', 'elvish'], 'dragonborn': ['common', 'draconic'],
-        'goliath': ['common', 'giant'], 'hobgoblin': ['common', 'goblin'], 'aasimar': ['common', 'celestial'],
-        'kenku': ['common', 'auran'], 'triton': ['common', 'primordial'], 'firbolg': ['common', 'elvish', 'giant'],
-        'aarakocra': ['common', 'auran', 'aarakocra'], 'genasi': ['common', 'primordial'],
-        'leonin': ['common', 'leonin'], 'loxodon': ['common', 'loxodon'], 'tortle': ['common', 'aquan'],
-        'graceza': ['common', 'aquan'], 'grung': ['grung'], 'slimee': ['common', 'slimee'],
-        'elkian': ['common', 'elvish'], 'drevan': ['common', 'sylvan'], 'mousefolk': ['common', 'mousefolk'],
-    }
+        granted('bg:' + b['id'], b['name'], grants_of('bg', b))
     for r in D.RACES:
-        s = source('race:' + r['id'], r['name'], ids('language', race_langs.get(r['id'], ['common'])) + ids('skill', r.get('skills', [])))
+        s = granted('race:' + r['id'], r['name'], grants_of('race', r))
         s['note'] = r['languages']
-        if r.get('language_choices'): choice(s, 'languages', r['language_choices'], languages, 'Дополнительный язык')
-        if r['id'] == 'florene': choice(s, 'languages', 2, languages, 'До двух языков носителя', optional=True)
-        if r['id'] == 'bearfolk': choice(s, 'languages', 1, ids('language', ['north', 'shadow']), 'Северный или теневой')
-        if r.get('skill_choices'):
-            pool = ids('skill', ['acrobatics', 'deception', 'stealth', 'sleight']) if r['id'] == 'kenku' else ids('skill', ['athletics', 'intimidation', 'perception', 'survival']) if r['id'] == 'leonin' else skills
-            choice(s, 'skills', r['skill_choices'], pool, 'Навыки расы')
-        s['fixed'] += ids('weapon', inventory.RACE_WEAPONS.get(r['id'], []))
-        if r['id'] == 'dwarf': choice(s, 'tools', 1, ids('tool', ['smiths-tools', 'brewers-supplies', 'masons-tools']), 'Инструменты дварфа')
-        if r['id'] == 'warforged': choice(s, 'tools', 1, tools, 'Инструмент специальной сборки')
-        if r['id'] == 'hobgoblin':
-            s['fixed'].append('armor:light')
-            choice(s, 'weapons', 2, ['weapon:' + w['id'] for w in EQUIPMENT['weapons'] if w['category'] == 'martial'], 'Боевая подготовка')
         for sub in r.get('subraces', []):
-            ss = source(f"sub:{r['id']}:{sub['id']}", sub['name'], ids('skill', sub.get('skills', [])))
-            if r['id'] == 'elf':
-                ss['fixed'] += ids('weapon', inventory.RACE_WEAPONS.get(sub['id'], []))
-                if sub['id'] == 'high': choice(ss, 'languages', 1, languages, 'Дополнительный язык')
-            if r['id'] == 'human' and sub['id'] == 'variant': choice(ss, 'skills', 1, skills, 'Навык человека')
-            if r['id'] == 'dwarf' and sub['id'] == 'mountain': ss['fixed'] += ['armor:light', 'armor:medium']
-            if r['id'] == 'gnome' and sub['id'] == 'rock': ss['fixed'].append('tool:tinkers-tools')
-            if r['id'] == 'manikin' and sub['id'] == 'tamer': ss['fixed'].append('tool:disguise-kit')
-    s = source('feat:skilled', 'Одарённый')
-    choice(s, 'training', 3, skills + tools, 'Три навыка или инструмента в любой комбинации')
+            granted(f"sub:{r['id']}:{sub['id']}", sub['name'], grants_of('sub', sub, r))
+    for f in D.FEATS:
+        g = grants_of('feat', f)
+        if g.get('fixed') or g.get('choices'):
+            granted('feat:' + f['id'], f['name'], g)
     for level in (1, 6, 14):
         s = source(f'feature:ranger:enemy-language:{level}', 'Избранный враг')
         s.update(cls='ranger', sub='', level=level, excludes='favored_foe')
         choice(s, 'language', 1, languages, 'Язык избранного врага (если у врагов нет языка — любой)')
-    s = source('feat:linguist', 'Языковед')
-    choice(s, 'languages', 3, languages, 'Дополнительные языки')
-    for key, fixed in [('lightly_armored', ['armor:light']), ('moderately_armored', ['armor:medium', 'armor:shield']),
-                       ('heavily_armored', ['armor:heavy']), ('tavern_brawler', ['weapon:improvised'])]:
-        source('feat:' + key, D.FEATS_BY_ID[key]['name'], fixed)
     # Прямые выдачи умений класса/подкласса также видны в редакторе с нужного уровня.
     by_name = {r['name'].casefold(): r['id'] for r in catalog()}
     by_name.update({'язык великанов': 'language:giant', 'драконий язык': 'language:draconic',
@@ -206,7 +302,7 @@ def rules():
             s = source(key, f[1], list(dict.fromkeys(fixed)))
             s.update(cls=cls, sub=sub, level=f[0])
             if 'Два языка' in fx.get('prof', []): choice(s, 'languages', 2, languages, 'Дополнительные языки')
-            if 'Один игровой набор' in fx.get('prof', []): choice(s, 'tools', 1, ids('tool', GAMES), 'Игровой набор')
+            if 'Один игровой набор' in fx.get('prof', []): choice(s, 'tools', 1, tool_ids('games'), 'Игровой набор')
     return out
 
 
@@ -225,12 +321,43 @@ def clean_ids(value):
     return list(dict.fromkeys(x for x in value if isinstance(x, str) and x in known))[:len(known)] if isinstance(value, list) else []
 
 
+def distribute(idents, places):
+    """Раздать владения по местам выбора, закрыв как можно больше мест: places — [(ключ места, пул)], место на одно
+    владение; раньше в списке — важнее. {ключ: [id]}. «Кто первый, тот и забрал» не годится: лютня заняла бы место
+    монаха «инструмент ремесленника или музыкальный», и Чужеземцу с одними алхимическими инструментами не хватило бы."""
+    pools, holder = [set(pool) for _, pool in places], {}
+
+    def seat(i, seen):
+        for x in idents:
+            if x in pools[i] and x not in seen:
+                seen.add(x)
+                if x not in holder or seat(holder[x], seen):
+                    holder[x] = i
+                    return True
+        return False
+    for i in range(len(places)):
+        seat(i, set())
+    out = {}
+    for x in idents:
+        if x in holder:
+            out.setdefault(places[holder[x]][0], []).append(x)
+    return out
+
+
 def migrate(data):
     """Ленивое преобразование старого листа без изменения произвольного текста."""
     out = dict(data)
     out['proficiency_ids'] = clean_ids(data.get('proficiency_ids', []))
     raw = data.get('proficiency_choices')
     out['proficiency_choices'] = {k: clean_ids(v) for k, v in raw.items() if isinstance(k, str) and len(k) < 180} if isinstance(raw, dict) else {}
+    removed = clean_ids(data.get('proficiency_removed', []))
+    # прежняя замена владения расы («Котёл Таши», swap:<источник>:<вид>:<id>) — теперь «убрано одно, дано другое»
+    for key in [k for k in out['proficiency_choices'] if k.startswith('swap:')]:
+        to, ident = out['proficiency_choices'].pop(key), ':'.join(key.split(':')[-2:])
+        if len(to) == 1:
+            removed = clean_ids(removed + [ident])
+            out['proficiency_ids'] = clean_ids(out['proficiency_ids'] + to)
+    out['proficiency_removed'] = removed
     old_skilled = (data.get('choices') or {}).get('skilled_skills', [])
     if 'skilled' in data.get('feats', []) and old_skilled:
         out['proficiency_choices'].setdefault('feat:skilled:training', ids('skill', old_skilled)[:3])
@@ -248,13 +375,15 @@ def migrate(data):
         for name in re.split(r'[,;\n]', str(data.get(key) or '')):
             ident = names.get(name.strip().casefold())
             if ident and ident not in out['proficiency_ids']: out['proficiency_ids'].append(ident)
-    remaining = ids('skill', data.get('skills') or [])
-    for src in active_sources(data):
-        for c in rules().get(src, {}).get('choices', []):
-            if c['key'] != 'skills': continue
-            selected = [x for x in remaining if x in c['pool']][:c['n']]
-            out['proficiency_choices'].setdefault(src + ':' + c['key'], selected)
-            remaining = [x for x in remaining if x not in selected]
+    sources = [(src, rules()[src]) for src in active_sources(data) if src in rules()]
+    given = {x for _, s in sources for x in s['fixed']}      # навык предыстории или расы не занимает место выбора класса
+    given.update(x for v in out['proficiency_choices'].values() for x in v)
+    remaining = [x for x in ids('skill', data.get('skills') or []) if x not in given]
+    places = [(src + ':' + c['key'], c['pool']) for src, s in sources for c in s['choices']
+              if c['key'] == 'skills' and src + ':' + c['key'] not in out['proficiency_choices'] for _ in range(c['n'])]
+    for key, selected in distribute(remaining, places).items():
+        out['proficiency_choices'][key] = selected
+        remaining = [x for x in remaining if x not in selected]
     out['proficiency_ids'] += [x for x in remaining if x in known and x not in out['proficiency_ids']]
     old_tool = (data.get('choices') or {}).get('dwarf_tool', [])
     tool_map = {'smith': 'smiths-tools', 'brewer': 'brewers-supplies', 'mason': 'masons-tools'}
@@ -265,23 +394,29 @@ def migrate(data):
 
 
 def resolve(data):
+    """Владения героя по источникам. proficiency_removed — «Убрать у этого героя»: то, что дают раса, класс, предыстория,
+    черта или умение, герой не получает; выбранное и данное отдельно (proficiency_ids) — сильнее. removed → {id: [источники]}."""
     data = migrate(data)
     known, defs, fixed, choices, notes = index(), rules(), {}, [], []
+    cut, taken, errors = set(data['proficiency_removed']), {}, []
     for key in active_sources(data):
         src = defs.get(key)
         if not src: continue
-        if src.get('note'): notes.append(src['note'])
+        if src.get('note') and not cut.intersection(src['fixed']): notes.append(src['note'])
         for ident in src['fixed']:
-            if ident in fixed and known[ident]['kind'] in ('skill', 'tool'):
-                kind = known[ident]['kind']
+            kind = known[ident]['kind']
+            if (ident in fixed or ident in taken) and kind in ('skill', 'tool'):
                 choices.append(dict(id='replace:' + key + ':' + ident, n=1,
                                     pool=[r['id'] for r in known.values() if r['kind'] == kind],
                                     label=src['name'] + ': замена повторного владения «' + known[ident]['name'] + '»', optional=False))
+            if ident in cut:
+                taken.setdefault(ident, []).append(src['name'])
+                continue
             fixed.setdefault(ident, []).append(src['name'])
         for c in src['choices']:
             choices.append(dict(c, id=key + ':' + c['key'], label=src['name'] + ': ' + c['label']))
     owned = dict(fixed)
-    selected, pending, errors = {}, [], []
+    selected, pending = {}, []
     for c in choices:
         raw = data['proficiency_choices'].get(c['id'], [])
         values = [x for x in raw if x in c['pool'] and x not in owned][:c['n']]
@@ -293,13 +428,16 @@ def resolve(data):
             pending.append(dict(id=c['id'], label=c['label'], missing=c['n'] - len(values)))
     for ident in data['proficiency_ids']:
         owned.setdefault(ident, ['Дополнительно / прежняя запись'])
-    return dict(fixed=fixed, owned=owned, choices=choices, selected=selected, pending=pending, errors=errors, notes=notes)
+    return dict(fixed=fixed, owned=owned, choices=choices, selected=selected, pending=pending, errors=errors, notes=notes,
+                removed={k: v for k, v in taken.items() if k not in owned})
 
 
 def clean(data):
     out = migrate(data)
     result = resolve(out)
     out['proficiency_choices'] = {k: v for k, v in result['selected'].items() if v}
+    out['proficiency_removed'] = list(result['removed'])
+    if not out['proficiency_removed']: del out['proficiency_removed']       # пусто — ключа в листе нет, как раньше
     # Совместимость с существующими расчётами навыков и повышением уровня.
     out['skills'] = [x[6:] for x in result['owned'] if x.startswith('skill:') and x not in result['fixed']]
     out['proficiency_skills_snapshot'] = list(out['skills'])
@@ -316,20 +454,21 @@ def clean(data):
 
 def sheet(data, fx=None):
     result = resolve(data)
-    owned, known = result['owned'], index()
+    owned, known, cut = result['owned'], index(), result['removed']        # убранное не возвращают и числа умений
     fx = fx or {}
     for kind, key in [('skill', 'skills'), ('save', 'saves'), ('weapon', 'weapons')]:
         for ident in ids(kind, fx.get(key, [])):
-            if ident in known: owned.setdefault(ident, ['Умение'])
-    if fx.get('martial'): owned.setdefault('weapon:martial', ['Умение'])
+            if ident in known and ident not in cut: owned.setdefault(ident, ['Умение'])
+    if fx.get('martial') and 'weapon:martial' not in cut: owned.setdefault('weapon:martial', ['Умение'])
     if fx.get('all_saves'):
         for ident, row in known.items():
-            if row['kind'] == 'save': owned.setdefault(ident, ['Умение'])
+            if row['kind'] == 'save' and ident not in cut: owned.setdefault(ident, ['Умение'])
     names = {r['name'].casefold(): r['id'] for r in known.values()}
     for text in fx.get('prof', []):
         for name in text.split(','):
             ident = names.get(name.strip().casefold())
-            if ident: owned.setdefault(ident, ['Умение'])
+            if ident and ident not in cut: owned.setdefault(ident, ['Умение'])
+    result['removed_items'] = [dict(known[k], sources=v) for k, v in cut.items()]
     result['groups'] = [dict(kind=k, name=n, items=[dict(r, sources=owned[r['id']]) for r in catalog() if r['kind'] == k and r['id'] in owned]) for k, n in GROUPS]
     return result
 

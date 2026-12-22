@@ -1,0 +1,9 @@
+{# Список болезней. #}
+<ul class="aff-items">
+  {% for o in ills %}
+  <li><div><h3>{{ o.p.name }}{% if o.p.own %} <span class="aff-tag seen">{{ icon('u-edit') }} своя</span>{% endif %}</h3>
+    <p class="aff-note-s"><b>{{ o.save }}.</b> {{ o.brief }}</p>{% if o.p.who %}<p class="aff-note-s">Откуда: {{ o.p.who }}.</p>{% endif %}</div>
+    <div class="aff-acts">{% if o.p.own %}<button type="button" class="btn btn-small btn-ghost" data-aff-go="own-ill:{{ o.p.own }}">Изменить</button>{% endif %}<button type="button" class="btn btn-small btn-ghost" data-aff-go="ill:{{ o.p.id }}">Заразить</button></div></li>
+  {% endfor %}
+</ul>
+<div class="aff-foot"><button type="button" class="btn" data-aff-go="own-ill">{{ icon('u-plus') }} Своя болезнь</button></div>

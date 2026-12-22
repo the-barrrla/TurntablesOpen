@@ -173,7 +173,30 @@
     e.preventDefault();
     open(a.getAttribute('href'), true, true);
   });
+  // Подкласс по ссылке «#sub-…» (turntables/ref_links.py): раскрыть его и показать
+  function openHash(hash) {
+    var id = (hash || '').replace(/^#/, '');
+    if (!/^sub-[\w-]+$/.test(id)) return false;
+    var d = document.getElementById(id);
+    if (!d || !rec.contains(d)) return false;
+    if (d.tagName === 'DETAILS') d.open = true;
+    d.scrollIntoView({ block: 'start', behavior: reduce.matches ? 'auto' : 'smooth' });
+    var s = d.querySelector('summary');
+    if (s) s.focus({ preventScroll: true });
+    return true;
+  }
   rec.addEventListener('click', function (e) {
+    var l = e.target.closest('a[data-ref-link]');
+    if (l && !(e.ctrlKey || e.metaKey || e.shiftKey || e.button)) {
+      var href = l.getAttribute('href') || '';
+      var at = href.indexOf('#'), path = at < 0 ? href : href.slice(0, at), hash = at < 0 ? '' : href.slice(at);
+      if (!path && openHash(hash)) { e.preventDefault(); history.replaceState(history.state, '', hash); return; }
+      if (path && ridOf(path)) {      // запись того же раздела — подгрузить справа, как из списка
+        e.preventDefault();
+        open(path, true, true).then(function () { if (hash) openHash(hash); });
+        return;
+      }
+    }
     var b = e.target.closest('[data-ref-back]');
     if (!b) return;
     e.preventDefault();
@@ -193,6 +216,7 @@
   });
 
   apply(false);
+  if (location.hash) openHash(location.hash);
   var cur = list.querySelector('a[aria-current]');     // открытая запись — в середину списка (прокручивается только список)
   if (cur && !narrow.matches) list.scrollTop = Math.max(0, cur.offsetTop - list.clientHeight / 2);
 })();

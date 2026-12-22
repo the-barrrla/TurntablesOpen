@@ -563,20 +563,17 @@
     return d;
   }
 
-  // укол: узкий клинок влетает в строку, от прокола — трещинки и кровь по ходу клинка; после последнего укола строка переламывается, как доска
+  // укол: узкий луч света пробивает строку насквозь, от прокола — трещинки и кровь по ходу удара; после последнего укола строка переламывается, как доска
   function thrust(c, x, y, len, col, wait) {
-    c.paint(function (g, t) {
-      var inn = t < .07 ? eo(t / .07) : t < .2 ? 1 : 1 - ei((t - .2) / .14), tip = x + 10 - (1 - inn) * len * .9;
-      if (inn <= 0) return;
-      var gr = g.createLinearGradient(tip - len, y, tip, y); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(.75, col); gr.addColorStop(1, '#ffffff');
-      g.globalCompositeOperation = 'lighter'; g.globalAlpha = Math.min(1, inn * 1.4); g.fillStyle = gr; g.shadowColor = col; g.shadowBlur = 12;
-      g.beginPath(); g.moveTo(tip - len, y - 3.4); g.lineTo(tip - 16, y - 2.4); g.lineTo(tip, y); g.lineTo(tip - 16, y + 2.4); g.lineTo(tip - len, y + 3.4); g.closePath(); g.fill();
-    }, {wait: wait, life: .36});
+    var rgb = rgbOf(col, '234,242,255');
+    FX.finStreak(c, x - len * 1.5, y, x + 8, y, {w: 9, len: len, dur: .07, fade: .22, wait: wait, col: rgb});
+    FX.finStreak(c, x, y, x + len * .5, y, {w: 4, len: len * .4, dur: .07, fade: .16, wait: wait + .07, col: rgb});      // вышел с другой стороны
   }
   N.pierce = function (c, o) {
     var n = o.n || 1, venom = o.venom, col = venom ? '#9be36a' : '#eaf2ff', base = c.piece(), holes = [], pts = [], i, svg = c.svg(), len = Math.max(150, c.w * .3), tint = 'sepia(.5) hue-rotate(50deg) saturate(1.6) brightness(.85)';
-    c.sound('fin-pierce');
+    c.sound(venom ? 'fin-sting' : n === 3 ? 'fin-rapier' : n > 3 ? 'fin-spikes' : 'fin-pierce');
     for (i = 0; i < n; i++) pts.push([n === 1 ? c.w * r(.42, .6) : c.w * (.22 + .56 * i / (n - 1)) + r(-10, 10), c.h * (n === 1 ? .5 : r(.32, .68))]);
+    c.hitX = pts[0][0];
     if (venom) c.anim(base, [{filter: 'none'}, {filter: tint}], {delay: .3, dur: 1.2});
     pts.forEach(function (pt, i2) {
       var t = .04 + i2 * .2, hit = t + .07, j;
@@ -603,7 +600,7 @@
     if (venom) for (i = 0; i < 14; i++) c.add({x: r(.1, .9) * c.w, y: c.h * r(.3, .9), vy: -r(20, 60), wob: 16, s: r(3, 6), life: r(.9, 1.5), wait: r(.4, 2.4), color: '#9be36a', glow: true, add: true, a: .8});
     ladder(c, venom ? 'poison' : 'blood', last[0], last[1]);
   };
-  NOTE.pierce = 'клинок вонзается, от прокола трещинки и кровь, строка переламывается, как доска';
+  NOTE.pierce = 'узкий луч пробивает строку, от прокола трещинки и кровь, строка переламывается, как доска';
 
   // дробящее: удар сверху проминает строку углом в точке удара, пыль стелется по полу, половины обваливаются
   N.squash = function (c, o) {
@@ -714,7 +711,7 @@
   };
   NOTE.wilt = 'ядовитые жилы расползаются, строка зеленеет и оседает, пузыри и туман, края разъедает';
 
-  // стрела, болт, копьё или трезубец: настоящий наконечник и древко влетают, оружие дрожит в строке и уносит её с собой
+  // стрела и болт: настоящий снаряд влетает, дрожит в строке и уносит её с собой. Копьё и трезубец не рисуем (оружия в финалах нет) — lunge ниже
   function weaponSvg(kind, L, color, w) {
     var steel = '<linearGradient id="fxfw-s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#cfd6df"/><stop offset="1" stop-color="#7d8794"/></linearGradient>';
     var s = '<svg viewBox="0 0 ' + (L + 4) + ' 40" width="100%" height="100%" overflow="visible"><defs>' + steel + '</defs>', wood = color || '#8a5a2c', th;
@@ -722,28 +719,46 @@
       s += '<rect x="0" y="18.6" width="' + (L - 16) + '" height="2.8" rx="1.2" fill="' + wood + '"/>' +
         '<path d="M2 19 L22 19 L30 11 L12 11 Z" fill="#c0262d"/><path d="M2 21 L22 21 L30 29 L12 29 Z" fill="#f2ead6"/>' +
         '<path d="M' + (L - 18) + ' 14 L' + L + ' 20 L' + (L - 18) + ' 26 L' + (L - 14) + ' 20 Z" fill="url(#fxfw-s)" stroke="#5a626c" stroke-width=".8"/>';
-    } else if (kind === 'bolt') {
+    } else {
       th = Math.max(3.6, (w || 5) * .9);
       s += '<rect x="0" y="' + (20 - th / 2) + '" width="' + (L - 14) + '" height="' + th + '" rx="1.5" fill="' + (color || '#9aa3ae') + '" stroke="#4a525c" stroke-width=".6"/>' +
         '<path d="M2 ' + (20 - th / 2) + ' L16 ' + (20 - th / 2) + ' L20 13 L8 13 Z" fill="#3a3f46"/><path d="M2 ' + (20 + th / 2) + ' L16 ' + (20 + th / 2) + ' L20 27 L8 27 Z" fill="#3a3f46"/>' +
         '<path d="M' + (L - 16) + ' 13 L' + L + ' 20 L' + (L - 16) + ' 27 Z" fill="url(#fxfw-s)" stroke="#5a626c" stroke-width=".8"/>';
-    } else if (kind === 'trident') {
-      s += '<rect x="0" y="18" width="' + (L - 30) + '" height="4" rx="2" fill="' + wood + '"/><rect x="' + (L - 34) + '" y="8" width="5" height="24" rx="2" fill="url(#fxfw-s)" stroke="#5a626c" stroke-width=".6"/>' +
-        [10, 20, 30].map(function (yy) { return '<path d="M' + (L - 30) + ' ' + (yy - 1.4) + ' L' + (yy === 20 ? L : L - 8) + ' ' + yy + ' L' + (L - 30) + ' ' + (yy + 1.4) + ' Z" fill="url(#fxfw-s)" stroke="#5a626c" stroke-width=".6"/>'; }).join('');
-    } else {
-      s += '<rect x="0" y="17.8" width="' + (L - 36) + '" height="4.4" rx="2" fill="' + wood + '"/><rect x="0" y="18.4" width="' + (L - 36) + '" height="1.2" fill="rgba(255,255,255,.25)"/>' +
-        '<rect x="' + (L - 42) + '" y="15.5" width="7" height="9" rx="1.5" fill="#4a3a2a"/>' +
-        '<path d="M' + (L - 38) + ' 20 Q' + (L - 26) + ' 9 ' + L + ' 20 Q' + (L - 26) + ' 31 ' + (L - 38) + ' 20 Z" fill="url(#fxfw-s)" stroke="#5a626c" stroke-width=".8"/>' +
-        '<path d="M' + (L - 34) + ' 20 L' + (L - 4) + ' 20" stroke="#ffffff" stroke-opacity=".6" stroke-width=".8"/>';
     }
     return s + '</svg>';
   }
+  // копьё, пика, трезубец: удар проходит строку насквозь (у трезубца — тремя лучами), в проколах горит свет, строку срывает с места и уносит вбок
+  function lunge(c, o) {
+    var w = c.w, h = c.h, y = h / 2, x = w * r(.46, .56), base = c.piece(), svg = c.svg(), hit = .12, Q = .45, D = 1.9, dist = w * (o.far || .5), pl = FX.finPale(c), col = pl ? '#5a3010' : '#fff0d0';
+    var ys = o.prongs ? [y - h * .29, y, y + h * .29] : [y], R = h * (o.prongs ? .1 : .19), endT = 'translate(' + dist.toFixed(0) + 'px,' + (h * .5).toFixed(0) + 'px) rotate(7deg)';
+    c.sound(o.prongs ? 'fin-trident' : 'fin-impale'); c.hitX = x;
+    ys.forEach(function (yy, i) {
+      var late = i === 1 || ys.length === 1 ? 0 : .02, j;
+      FX.finStreak(c, -90, yy, x + 10, yy, {w: h * (o.prongs ? .16 : .3), len: w * .5, dur: hit, fade: .3, wait: late});
+      FX.finStreak(c, x, yy, Math.min(w + 60, x + w * .42), yy, {w: h * (o.prongs ? .1 : .18), len: w * .3, dur: .1, fade: .26, wait: hit + late});      // вышел с другой стороны
+      for (j = 0; j < 4; j++) { var a = j / 4 * Math.PI * 2 + r(.3, 1.1), l = r(10, 24); c.stroke(svg, zig(x, yy, x + Math.cos(a) * l, yy + Math.sin(a) * l * .6, 3, 2), col, 1.5, hit + .02, .1, 1); }
+    });
+    tween(c, .1, hit, function (k) { maskHoles(base, ys.map(function (yy) { return [x, yy, R * eo(k)]; })); });
+    c.paint(function (g, t) {                             // края проколов горят и остывают
+      g.strokeStyle = col; g.lineWidth = 2; g.shadowColor = '#ffb060'; g.shadowBlur = pl ? 0 : 12; g.globalAlpha = Math.max(0, 1 - t / Q);
+      ys.forEach(function (yy) { g.beginPath(); g.arc(x, yy, R + 1, 0, 7); g.stroke(); });
+    }, {wait: hit, life: Q, add: !pl});
+    c.later(hit, function () {
+      c.cvRing(x, y, 4, 66, .6, '#ffffff', 0, .5, 2.6);
+      c.spray(x, y, 12, {color: BLOOD, size: 4, dist: 60, gravity: 70, dur: 1.1, a0: -.6, a1: .6});
+      c.spray(x, y, 10, {color: DUST, size: 3, dist: 60, gravity: 60, dur: 1.1, shape: 'rect', a0: -.9, a1: .9});
+      c.shakeList(2, .2, 0);
+    });
+    c.anim(base, [{transform: 'none', opacity: 1, easing: 'cubic-bezier(.1,.9,.3,1)'}, {transform: 'translateX(12px) rotate(.6deg)', opacity: 1, offset: .04}, {transform: 'translateX(3px) rotate(-.6deg)', opacity: 1, offset: .09}, {transform: 'translateX(6px) rotate(.3deg)', opacity: 1, offset: .13},
+      {transform: 'translateX(6px)', opacity: 1, offset: Q / (Q + D), easing: 'cubic-bezier(.5,0,.9,.6)'}, {transform: endT, opacity: 0}], {delay: hit, dur: Q + D, ease: 'linear'});
+    ladder(c, 'dust', x, y);
+  }
   N.impale = function (c, o) {
-    var y = c.h / 2, x1 = c.w * r(.5, .6), kind = o.snd === 'pinned' ? 'arrow' : o.snd === 'bolt' ? 'bolt' : o.prongs ? 'trident' : 'spear';
-    var L = kind === 'bolt' ? Math.min(150, c.w * .2) : kind === 'arrow' ? Math.min(230, c.w * .3) : Math.min(360, c.w * .5);
+    if (o.snd !== 'pinned' && o.snd !== 'bolt') return lunge(c, o);
+    var y = c.h / 2, x1 = c.w * r(.5, .6), kind = o.snd === 'pinned' ? 'arrow' : 'bolt', L = kind === 'bolt' ? Math.min(150, c.w * .2) : Math.min(230, c.w * .3);
     var base = c.piece(), hit = .12, Q = .45, D = 1.9, dist = c.w * (o.far || .5), g = o.dir || 1, sag = o.sag, endT = 'translate(' + (g * dist).toFixed(0) + 'px,' + (sag ? c.h * .8 : 6).toFixed(0) + 'px) rotate(' + g * (sag ? 8 : 3) + 'deg)';
     var tot = hit + Q + D;
-    c.sound('fin-' + (o.snd || 'impale'));
+    c.sound('fin-' + o.snd); c.hitX = x1;
     var wp = c.node('fxf-weapon', 'left:' + (x1 - L).toFixed(0) + 'px;top:' + (y - 20).toFixed(0) + 'px;width:' + (L + 4).toFixed(0) + 'px;height:40px');
     wp.innerHTML = weaponSvg(kind, L, o.color, o.w);
     c.swipe(-60, y, x1 - L * .6, y, '#ffffff', 2, 0, .1);
@@ -764,7 +779,8 @@
       {transform: endT, opacity: 0}], {delay: hit, dur: Q + D, ease: 'linear'});
     ladder(c, 'dust', x1, y);
   };
-  NOTE.impale = 'стрела, болт, копьё или трезубец влетает, дрожит в строке и уносит её с собой';
+  N.pierce.impactAt = .11; N.impale.impactAt = .12;       // вспышка — когда укол или стрела долетели
+  NOTE.impale = 'стрела или болт влетает, дрожит в строке и уносит её с собой; копьё и трезубец пробивают строку насквозь, её срывает с места';
 
   // молния: ветвистые мерцающие разряды сверху, негатив-вспышка, строка обугливается с тлеющими трещинами, сажа осыпается, дым
   function bolt(x0, y0, x1, y1, disp, depth, out) {
@@ -773,9 +789,9 @@
     bolt(x0, y0, mx, my, disp / 2, depth - 1, out); bolt(mx, my, x1, y1, disp / 2, depth - 1, out);
   }
   function boltPath(x0, y0, x1, y1, disp) { var out = [[x0, y0]]; bolt(x0, y0, x1, y1, disp, 5, out); return out; }
-  N.charred = function (c) {
+  N.charred = function (c, o) {
     var base = c.piece(), svg = c.svg(), n = 3, i, bolts = [], top = -150;
-    c.sound('fin-charred');
+    c.sound('fin-' + ((o && o.snd) || 'charred'));
     for (i = 0; i < n; i++) {
       var x = c.w * (.2 + .6 * i / (n - 1)) + r(-40, 40), set = [], v, b;
       for (v = 0; v < 3; v++) {
@@ -810,7 +826,7 @@
   };
   NOTE.charred = 'ветвистые молнии, строка обугливается с тлеющими трещинами, сажа осыпается, дым';
   N.storm = function (c) {
-    N.charred(c);
+    N.charred(c, {snd: 'storm'});
     c.shards(5, 2).forEach(function (poly) { var q = c.piece(poly); q.style.filter = 'brightness(.18) contrast(1.4) sepia(.4)'; showAt(c, q, 1.7); fall(c, q, {dx: r(-60, 60), dy: r(60, 120), rot: r(-60, 60), delay: 1.7, dur: 1.4, hold: .05}); });
     for (var i = 0; i < 40; i++) c.add({x: r(-.05, 1.05) * c.w, y: -r(20, 160), vy: r(380, 620), vx: r(-40, 40), s: r(2.5, 4.5), life: r(.6, .9), wait: r(.5, 2.2), color: pick(['#e6f4ff', '#ffffff']), glow: true, add: true});
   };
@@ -818,11 +834,11 @@
 
   // сила: гравитационный колодец — кольца сходятся, осколки строки и искры затягивает по спирали в точку, затем взрыв
   N.implode = function (c) {
-    var cx = c.w / 2, cy = c.h / 2, base = c.piece(), T = 1.15, i, glow = 'brightness(1.25) hue-rotate(30deg) saturate(1.3)';
+    var cx = c.w / 2, cy = c.h / 2, base = c.piece(), T = 1.15, i, glow = 'sepia(.7) hue-rotate(-135deg) saturate(2) brightness(1.3)';     // лиловый в любой теме: просто поворот цвета делал тёплую строку зелёной
     c.sound('fin-implode');
     c.cvRing(cx, cy, c.w * .6, 10, .35, '#c58bff', 0, .9, 3);
     c.cvRing(cx, cy, c.w * .4, 6, .4, '#e6d2ff', .25, .8, 2);
-    c.anim(base, [{filter: 'none'}, {filter: glow}], {dur: .3});
+    c.anim(base, [{filter: 'sepia(0) hue-rotate(0deg) saturate(1) brightness(1)'}, {filter: glow}], {dur: .3});
     hideAt(c, base, .3);
     c.shards(7, 2).forEach(function (poly) {
       var q = c.piece(poly), dx = cx - q._c[0], dy = cy - q._c[1], d = Math.hypot(dx, dy) / (c.w / 2), rot = r(-200, 200);
@@ -870,7 +886,7 @@
   // удар кулаком, ногой, щитом: звезда удара и линии во все стороны, строка улетает за край, за ней тянется шлейф двойников
   N.launch = function (c, o) {
     var g = o.dir || (Math.random() < .5 ? 1 : -1), up = o.up, hx = c.w * (g > 0 ? .22 : .78), hy = c.h / 2, D = 1.8, far = o.far || 1.3, i;
-    c.sound('fin-launch');
+    c.sound(o.dir ? 'fin-wave' : 'fin-launch');
     c.paint(function (gg, t) {
       var k = t / .34, s = k < .25 ? eo(k / .25) : 1 - (k - .25) / .75 * .6, a = k < .6 ? 1 : Math.max(0, 1 - (k - .6) / .4), R = c.h * 1.5 * s, j;
       if (a <= 0) return;
@@ -964,5 +980,10 @@
     FX.tone(a, 46, end, .9, 'sine', .42 * k, 28); FX.nz(a, end, .9, .22 * k, 320, 90, 'lowpass');
     for (i = 0; i < 10 * n; i++) FX.noise(a, end + Math.random() * L(t) * .35, .03, .06 * k, 1500 + Math.random() * 2500);
   };
+  // у этих ударов свои мгновения, поэтому и звук свой (файлы — static/fx-picks.js); без файла звучит синтез похожего финала
+  [['rapier', 'pierce'], ['spikes', 'pierce'], ['sting', 'pierce'], ['trident', 'impale'], ['flail', 'rubble'], ['sling', 'rubble'], ['quake', 'smash'], ['wave', 'blast'], ['drown', 'melt'], ['breath', 'launch'], ['storm', 'charred']].forEach(function (x) {
+    T['fin-' + x[0]] = function (a, t) { T['fin-' + x[1]](a, t); };
+  });
+  snd('stool', 'dmg-bash', 'dust');
   T['fin-hush'] = function (a, t) { FX.tone(a, 110, 0, .35, 'sine', .25); };       // звук обрывается и наступает тишина
 })();

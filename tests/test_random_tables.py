@@ -73,9 +73,9 @@ ok(gm.post(f"/campaign/{cid}/tables/loot-cr5/apply", data={"csrf_token": gm.t, "
    "пока не вписано, что выпало на все кости, — не кладётся")
 r = gm.post(f"/campaign/{cid}/tables/madness-short/apply", data={"csrf_token": gm.t, "roll": "85", "hero": [str(heroes["Торин"])], "rounds": "3", "dur": "5"}).get_json()
 st = json.loads(q("SELECT data FROM character_state WHERE character_id = ?", (heroes["Торин"],))[0]["data"])
-ok(r["ok"] and any(c["key"] == "stunned" and c["rounds"] == 3 for c in st["conditions"]), "безумие 81–90: Торин ошеломлён на 3 раунда")
-ok(any("Безумие: ошеломлён" in m["t"] for m in st.get("marks", [])), "и эффект с текстом строки")
-ok(q("SELECT undo FROM log_entries WHERE text = '🎲 Безумие: кратковременное' ORDER BY id DESC LIMIT 1")[0]["undo"], "действие можно отменить")
+ok(r["ok"] and any(c["key"] == "stunned" for c in st["conditions"]) and any(m.get("cnd") == "stunned" and m["rounds"] == 3 for m in st["marks"]), "безумие 81–90: Торин ошеломлён на 3 раунда")
+ok(any(m["t"] == "Не в себе" and m["me"] == "Ступор" for m in st.get("marks", [])) and "Торин: не в себе" in r["done"], "герою — как из окна «Недуги»: другие видят «Не в себе», хозяин — что с ним")
+ok(q("SELECT undo FROM log_entries WHERE text LIKE '🌀 Торин: короткое безумие%' ORDER BY id DESC LIMIT 1")[0]["undo"], "действие можно отменить")
 r = gm.post(f"/campaign/{cid}/tables/injuries/apply", data={"csrf_token": gm.t, "roll": "4", "hero": [str(heroes["Элара"])]}).get_json()
 st = json.loads(q("SELECT data FROM character_state WHERE character_id = ?", (heroes["Элара"],))[0]["data"])
 ok(r["ok"] and any("хромота" in m["t"] for m in st.get("marks", [])), "травма — эффект на героине")
@@ -95,8 +95,9 @@ st = json.loads(q("SELECT data FROM character_state WHERE character_id = ?", (he
 ok(r["ok"] and st["hp"] == 0 and st["death"] == {"s": 3, "f": 0} and "стабилизирован" in r["done"], "2–3: Элара на 0 хитов и стабилизирована")
 st = json.loads(q("SELECT data FROM character_state WHERE character_id = ?", (heroes["Торин"],))[0]["data"])
 ok(st["death"] == {"s": 3, "f": 0} and "уже на 0 хитов" in r["done"], "Торин уже на 0 — только стабилизируется")
-ok(gm.post(f"/campaign/{cid}/tables/massive-damage/apply", data={"csrf_token": gm.t, "roll": "9", "hero": [str(heroes["Элара"])]}).status_code == 400,
-   "«Обходится без последствий» — без действия")
+r = gm.post(f"/campaign/{cid}/tables/massive-damage/apply", data={"csrf_token": gm.t, "roll": "9", "hero": [str(heroes["Элара"])]}).get_json()
+st = json.loads(q("SELECT data FROM character_state WHERE character_id = ?", (heroes["Элара"],))[0]["data"])
+ok(r["ok"] and [m["nr"] for m in st["marks"] if m.get("sp") == "shock-noreact"] == [1], "8–10: без реакций до конца следующего хода")
 from turntables import tracker as TR
 hero = TR.Ctx("Гость", hp_max=20)
 st, notes = dict(TR.default_state(), hp=12, form={"name": "Волк", "hp": 5, "hp_max": 11}), []

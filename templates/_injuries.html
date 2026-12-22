@@ -1,0 +1,20 @@
+{# «Длительные травмы» (turntables/injuries.py): кнопка Мастера «Травма» и карточка раны в листе. Окно и силуэт рисует static/wounds.js. #}
+{% macro inj_btn(akey, name, wounds, cid, cls='linkbtn small') -%}
+<button type="button" class="{{ cls }}" data-inj-open data-key="{{ akey }}" data-name="{{ name }}" data-url="{{ url_for('injury', cid=cid) }}" data-wounds="{{ wounds|tojson|forceescape }}" title="Дать травму, снять её или отметить лечение">{{ icon('u-skull') }} Травма</button>
+{%- endmacro %}
+{% macro inj_dots(n, top, name) -%}
+<div class="wd-dots"><span>{{ name }}</span><span class="wd-dots-r" aria-hidden="true">{% for i in range(top) %}<i{% if i < n %} class="on"{% endif %}></i>{% endfor %}</span><small>{{ n }} из {{ top }}</small></div>
+{%- endmacro %}
+{% macro inj_card(w) -%}
+<li class="wd-w{{ ' mild' if w.sp == 'inj-small' }}">
+  <div class="wd-w-fig" data-wound-fig="{{ w.at }}"></div>
+  <div class="wd-w-t">
+    <b class="wd-w-n">{{ w.name }}</b>
+    {% if w.frm %}<small class="wd-w-from">{{ w.frm }}</small>{% endif %}
+    <ul>{% for x in w.fx %}<li>{{ x }}</li>{% endfor %}</ul>
+    {% if w.days is not none %}{{ inj_dots(w.days, 10, 'Дни покоя') }}{% endif %}
+    {% if w.med is not none %}{{ inj_dots(w.med, 10, 'Медицина Сл 15') }}{% endif %}
+    <p class="wd-cure">{{ icon('u-heart') }}<span><small>Чем лечится</small>{{ w.cure }}</span></p>
+  </div>
+</li>
+{%- endmacro %}

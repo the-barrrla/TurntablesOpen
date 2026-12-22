@@ -1,5 +1,8 @@
+{% import "_night.html" as nt with context %}
 {% from "_macros.html" import avatar, npc_avatar, cond_chips, cond_fields, fx_attrs with context %}
 {% from "_hero_parts.html" import turn_art, hp_hidden, ini_art %}
+{% from "_wounds.html" import shock_alert, wound_chip, act_alert with context %}
+{% from "_injuries.html" import inj_btn with context %}
 {# Окно «+ Враги». setup — при начале боя: группа не отправляется сразу, а встаёт в очередь окна «Кто участвует» (live.js) #}
 {% macro enemy_dialog(setup=False) -%}
   <dialog class="modal enemy-dialog" id="enemy-dialog" aria-labelledby="enemy-dialog-t">
@@ -28,15 +31,17 @@
   </dialog>
 {%- endmacro %}
 {% macro status_line(it, editable_form=False) -%}
-{% if it.conds or it.conc or it.conc_check or it.death or it.exhaustion or it.marks %}
+{% if it.conds or it.conc or it.conc_check or it.death or it.exhaustion or it.marks or it.shock or it.inj_act %}
 <div class="cb-status">
   {{ cond_chips(it.conds) }}
-  {% for m in it.marks or [] %}{% set full = m.label %}{% set base, tail = (full.rsplit(' (', 1)[0], '(' ~ full.rsplit(' (', 1)[1]) if (full.endswith(')') and ' (' in full) else (full, '') %}{% set short = (base.split(' — ', 1)[0] if ' — ' in base else base.split(':', 1)[0]) if (':' in base and base|length > 32) else base %}<span class="mark-chip" tabindex="0" data-tip="{{ full }}">{{ short }}{% if tail %} <small>{{ tail }}</small>{% endif %}{% if m.k == 'ready' and (is_admin or it.can_act) %} <button type="button" class="linkbtn small" data-ready-fire="{{ m.id }}" data-who="{{ it.akey }}" data-url="{{ url_for('ready_fire', cid=c.id) }}" title="Условие наступило: потратить реакцию">Сработало</button>{% endif %}{% if is_admin %} <button type="button" data-mark-remove="{{ m.id }}" data-who="{{ it.akey }}" data-url="{{ url_for('mark_remove', cid=c.id) }}" title="Снять метку" aria-label="Снять метку">×</button>{% endif %}</span>{% endfor %}
+  {% for m in it.marks or [] if m.short %}{{ wound_chip(m, it.akey) }}{% endfor %}
+  {% for m in it.marks or [] if not m.short %}{% set full = m.label %}{% set base, tail = (full.rsplit(' (', 1)[0], '(' ~ full.rsplit(' (', 1)[1]) if (full.endswith(')') and ' (' in full) else (full, '') %}{% set short = (base.split(' — ', 1)[0] if ' — ' in base else base.split(':', 1)[0]) if (':' in base and base|length > 32) else base %}<span class="mark-chip" tabindex="0" data-tip="{{ full }}">{{ short }}{% if tail %} <small>{{ tail }}</small>{% endif %}{% if m.k == 'ready' and (is_admin or it.can_act) %} <button type="button" class="linkbtn small" data-ready-fire="{{ m.id }}" data-who="{{ it.akey }}" data-url="{{ url_for('ready_fire', cid=c.id) }}" title="Условие наступило: потратить реакцию">Сработало</button>{% endif %}{% if is_admin %} <button type="button" data-mark-remove="{{ m.id }}" data-who="{{ it.akey }}" data-url="{{ url_for('mark_remove', cid=c.id) }}" title="Снять метку" aria-label="Снять метку">×</button>{% endif %}</span>{% endfor %}
   {% if it.exhaustion %}<span class="cond-chip" title="Истощение">{{ icon('u-exhaustion') }} Истощение {{ it.exhaustion }}</span>{% endif %}
-  {% if it.conc %}<span class="conc-chip" title="Концентрация">{{ icon('u-concentration') }} {{ it.conc.spell }}{% if it.conc.rounds %} <small>{{ it.conc.rounds }} р.</small>{% endif %}</span>{% endif %}
+  {% if it.conc %}<span class="conc-chip" title="Концентрация">{{ icon('u-concentration') }} {{ it.conc.spell }}{% if it.conc.rounds %} <small>{{ it.conc.rounds|time_left }}</small>{% endif %}</span>{% endif %}
   {% if it.death %}<span class="death-chip">{{ icon('u-skull') }} спасброски: ✓{{ it.death.s }} ✗{{ it.death.f }}</span>{% endif %}
 </div>
-{% if it.conc_check %}
+{% if it.shock %}{{ shock_alert(it.shock, it.name, it.can_resolve, it.con_save, 'cb-alert') }}
+{% elif it.conc_check %}
 <div class="cb-alert">{{ icon('u-warning') }} Проверка концентрации: спасбросок ТЕЛ <b>Сл {{ it.conc_check }}</b>{% if it.con_save %} (бонус {{ it.con_save }}{{ ', с преимуществом: ' ~ it.war_caster if it.war_caster }}){% endif %}
   {% if it.can_resolve %}
     {% if editable_form %}
@@ -51,7 +56,7 @@
     {% endif %}
   {% endif %}
 </div>
-{% endif %}
+{% elif it.inj_act %}{{ act_alert(it.inj_act, it.can_resolve, it.con_save) }}{% endif %}
 {% endif %}
 {%- endmacro %}
 {% macro econ_pips(it, editable=False) -%}
@@ -96,10 +101,10 @@
 <div class="prompt-list">
   {% for p in combat.prompts %}
   <div class="prompt-row">{{ icon('u-dice') }} <span><b>{{ p.name }}</b>: {{ p.text }}</span>
-    {% if p.can_enter %}<button type="button" class="btn btn-small" data-prompt="{{ p.id }}">Внести бросок</button>{% else %}<span class="muted small">ждём бросок за столом</span>{% endif %}
-    {% if is_admin %}<form method="post" action="{{ url_for('combat_prompt', cid=c.id) }}" class="inline">
+    {% if p.can_enter %}<button type="button" class="btn btn-small" data-prompt="{{ p.id }}">{{ 'Выбрать' if p.type == 'cleave' else 'Открыть' if p.type == 'markhit' else 'Внести бросок' }}</button>{% elif p.type not in ('cleave', 'markhit') %}<span class="muted small">ждём бросок за столом</span>{% endif %}
+    {% if is_admin %}<form method="post" action="{{ p.skip_url or url_for('combat_prompt', cid=c.id) }}" class="inline">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="pid" value="{{ p.id }}">
-      <button class="linkbtn small" name="result" value="skip" title="Убрать напоминание без броска">убрать</button></form>{% endif %}
+      <button class="linkbtn small" name="result" value="skip" title="{{ 'Остаток урона никому не достанется' if p.type == 'cleave' else 'Не ждать удара' if p.type == 'markhit' else 'Убрать напоминание без броска' }}">убрать</button></form>{% endif %}
   </div>
   {% endfor %}
 </div>
@@ -122,7 +127,25 @@
   </div>
   
   {{ turn_panel() }}
+  {% if combat.ground %}
+  {# «Выбить оружие» (turntables/disarm.py): выпавшее видно всем; поднять может свой участник, Мастер — за любого #}
+  <section class="ground" aria-label="На земле">
+    <h3 class="ground-h">На земле <span class="help-wrap"><button type="button" class="help-q" aria-label="Подробнее" aria-expanded="false">?</button><span class="help-pop" role="note" hidden>Подобрать один предмет в свой ход можно без действия. Второй за тот же ход — действием «Использование предмета».</span></span></h3>
+    {% for g in combat.ground %}
+    <form method="post" action="{{ url_for('ground_item', cid=c.id) }}" class="ground-row">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="id" value="{{ g.id }}">
+      {% set one = g.takers[0] if g.takers|length == 1 else none %}
+      <span class="ground-what"><b>{{ g.name }}</b>{% if g.owner or g.taken or (one and one.ft is not none) %}<small>{% if g.owner %}выронил: {{ g.owner }}{% endif %}{% if g.taken %}{{ ' · ' if g.owner }}сейчас у: {{ g.holder }}{% elif one and one.ft is not none %}{{ ' · ' if g.owner }}{{ ground_ft(one.ft) if ground_ft is defined else one.ft ~ ' фт. от вас' }}{% endif %}</small>{% endif %}</span>
+      {% if g.taken %}{% if is_admin %}<span class="ground-take"><button class="btn btn-small btn-ghost" name="op" value="drop">Выронил</button></span>{% endif %}
+      {% elif one %}<span class="ground-take"><input type="hidden" name="who" value="{{ one.akey }}"><button class="btn btn-small btn-ghost">Подобрать</button></span>
+      {% elif g.takers %}<span class="ground-take"><select name="who" aria-label="Кто подбирает: {{ g.name }}">{% for t in g.takers %}<option value="{{ t.akey }}"{{ ' selected' if t.akey == g.was }}>{{ t.name }}{% if t.ft is not none %} ({{ 'у ног' if t.ft == 0 else t.ft ~ ' фт.' }}){% endif %}</option>{% endfor %}</select>
+      <button class="btn btn-small btn-ghost">Подобрать</button></span>{% endif %}
+    </form>
+    {% endfor %}
+  </section>
+  {% endif %}
   {% if is_admin %}
+  {{ nt.night_line(c.id) }}
   {% set mob = mob_setup(c.id, combat.entries) %}{% if mob and mob.groups %}
   <details class="mob-attack" data-mob-url="{{ url_for('mob_attack', cid=c.id) }}">
     <summary>Атака толпы <small class="muted">— только вам</small></summary>
@@ -150,6 +173,7 @@
           {% if it.mount_name %}<span class="turn-state">верхом: {{ it.mount_name }}</span>{% endif %}{% if it.rider_name %}<span class="turn-state">под всадником: {{ it.rider_name }}</span>{% endif %}
           {% if it.ac %}<span class="ac-tag" title="Класс доспеха">{{ icon('u-shield') }} {{ it.ac }}</span>{% endif %}
           {% if it.statblock %}<button type="button" class="linkbtn sb-open" data-statblock="{{ it.statblock }}?frag=1" title="Статблок">{{ icon('u-book') }}</button>{% endif %}
+          {% if it.ills %}<span class="aff-tag secret" title="Видите только вы">{{ icon('u-ill') }} {{ it.ills }}</span>{% endif %}
           {{ econ_pips(it, True) }}
           {% if it.in_group %}<span class="turn-state {{ 'done' if it.turn_done }}">{% if it.turn_done %}✓ закончил{% else %}{{ icon('u-hourglass') }} ходит{% endif %}</span>{% endif %}
           {% if it.surprised %}<span class="turn-state surprised">Застигнут, пропускает ход</span>{% endif %}
@@ -180,6 +204,7 @@
               <button type="button" class="linkbtn small" data-mount="fall" data-cb="{{ it.id }}" title="Спасбросок ЛОВ Сл 10">Скакуна сдвинули / всадника сбили</button>
               {% else %}<select class="mount-pick" aria-label="Верхом на"><option value="">Верхом на…</option>{% for o in combat.entries if o.id != it.id and not o.lair %}<option value="{{ o.id }}">{{ o.name }}</option>{% endfor %}</select>
               <button type="button" class="linkbtn small" data-mount="mount" data-cb="{{ it.id }}">Сесть</button>{% endif %}</div>{% endif %}
+            {% if combat_rules_of(c.id).inj and not it.lair and not it.fallen %}{{ inj_btn(it.akey, it.name, it.wounds or [], c.id) }}{% endif %}
             <button class="linkbtn small danger" name="action" value="remove:{{ it.id }}" data-sure="Убрать «{{ it.name }}» из боя?" data-sure-yes="Убрать">{{ icon('u-trash') }} Убрать из боя</button>
           </div></details>
         </td>
@@ -296,6 +321,7 @@
   <form method="post" action="{{ url_for('combat', cid=c.id) }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <h2 id="combat-setup-t">{{ icon('u-combat') }} Кто участвует в бою</h2>
+    {{ nt.night_line(c.id) }}
     <div class="pick-head"><h3>Персонажи</h3>
       <span class="small"><button type="button" class="linkbtn" data-pick-all="pc" data-v="1">все</button> / <button type="button" class="linkbtn" data-pick-all="pc" data-v="0">никого</button></span></div>
     <div class="pick-list">

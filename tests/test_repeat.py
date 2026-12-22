@@ -18,4 +18,12 @@ ok("Как в прошлый раз" in h and "Удар: Секира → Гоб
 row = q("SELECT data FROM last_actions")[0]
 d = json.loads(row["data"])
 ok(d["target"] == [f"en:{en}"] and d["dtype"] == "рубящий" and "amount" not in d and "note" not in d, "запомнено без выпавших чисел и заметки")
+
+# состязание: та же цель и вид толчка, а в подписи нет прошлых чисел
+gm.post(f"/campaign/{cid}/action", data={"csrf_token": gm.t, "actor": f"pc:{torin}", "type": "common", "common": "shove", "src_sel": "src-common=shove",
+                                          "econ": "free", "ct_target": f"en:{en}", "shove_mode": "push", "ct_d1": "18", "ct_td": "2"})
+row = q("SELECT label, data FROM last_actions")[0]
+d = json.loads(row["data"])
+ok(row["label"] == "Толчок → Гоблин" and d["ct_target"] == f"en:{en}" and d["shove_mode"] == "push" and "ct_d1" not in d and "ct_td" not in d,
+   f"толчок: запомнены цель и вид, без бросков — {row['label']}")
 print("ALL OK")

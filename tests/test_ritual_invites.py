@@ -11,7 +11,7 @@ def manage(action, **values):
     return gm.post("/admin/ritual", data=dict(action=action, csrf_token=gm.t, **values))
 
 
-names = ["Федя", "Тоня", "Зоя", "Нина", "Рита"]
+names = ["Федя", "Тоня", "Ева", "Нина", "Рита"]
 ok(manage("prepare", cid=cid, names="\n".join(names)).status_code == 302, "приглашения подготовлены")
 rid = q("SELECT id FROM ritual_run")[0]["id"]
 page = gm.get("/admin/ritual").text

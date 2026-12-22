@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Короткий отдых: {{ ch.name }}{% endblock %}
-{% block head_extra %}<link rel="stylesheet" href="{{ asset('charwin.css') }}">{% endblock %}
+{% import "_medkit.html" as mk with context %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('charwin.css') }}"><link rel="stylesheet" href="{{ asset('night.css') }}">{% endblock %}
 {% block content %}
 <section class="charwin cw2 turn-win rest-win">
   <header class="cw-head"><div class="cw-headline">
@@ -30,6 +31,8 @@
       </details>
     </aside>
     <div class="cw-main">
+    {{ mk.kit_pick(kits, 'hd-add') }}
+    {% if entry.kit %}{% set paid = entry.kit|fromjson %}<p class="kit-line small">{{ icon('u-heart') }} <b>Набор целителя</b> <span class="kit-who">{{ paid.n }}: заряд потрачен, осталось {{ paid.left }}</span></p>{% endif %}
     <details class="rest-rules" {{ 'open' if not dice }}>
       <summary>{{ icon('u-scroll') }} Правила</summary>
       <ol>
@@ -49,7 +52,7 @@
 
     <section class="turn-stage" aria-labelledby="hd-t">
     <h2 class="stage-h" id="hd-t">Кубики</h2>
-    {% if not dice %}<p class="muted small">Кубиков пока нет. Бросьте к{{ die }} и нажмите «+ кубик» внизу.</p>{% endif %}
+    {% if not dice and (kits is none or kits) %}<p class="muted small">Кубиков пока нет. Бросьте к{{ die }} и нажмите «+ кубик» внизу.</p>{% endif %}
     <ol class="hd-dice">
       {% for d in dice %}
       {% if d.locked %}
@@ -94,11 +97,12 @@
   <div class="charwin-actions"><a class="btn" href="{{ url_for('party', cid=ch.campaign_id) }}">К отряду</a></div>
   {% elif rest.status == 'open' %}
   {% set last_open = dice and not dice[-1].locked %}
+  {% set no_kit = kits is not none and not kits %}
   <div class="charwin-actions">
-    <form method="post" class="inline">
+    <form method="post" class="inline" id="hd-add">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <button class="btn btn-ghost" name="action" value="add" {{ 'disabled' if last_open or left <= 0 }}
-        title="{{ 'Сначала закрепите значение на предыдущем кубике' if last_open else ('Костей хитов не осталось' if left <= 0 else 'Потратить ещё одну кость хитов') }}">+ кубик</button>
+      <button class="btn btn-ghost" name="action" value="add" {{ 'disabled' if last_open or left <= 0 or no_kit }}
+        title="{{ 'Нет набора целителя' if no_kit else 'Сначала закрепите значение на предыдущем кубике' if last_open else ('Костей хитов не осталось' if left <= 0 else 'Потратить ещё одну кость хитов') }}">+ кубик</button>
     </form>
     <form method="post" class="inline" data-sure="Закончить отдых? Больше кубиков добавить будет нельзя.">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

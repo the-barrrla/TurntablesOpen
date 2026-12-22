@@ -1,0 +1,30 @@
+{# Своя болезнь: собрать из того, что сайт умеет считать. #}
+<form class="aff-form" data-aff-form action="{{ url_for('ill_own', cid=c.id) }}">
+  {% if own %}<input type="hidden" name="own" value="{{ own }}">{% endif %}
+  <div class="aff-row2">
+    <label class="aff-f"><span>Название</span><input name="name" maxlength="60" autocomplete="off" value="{{ p.name or '' }}" required></label>
+    <label class="aff-f"><span>Как заразиться (для вас)</span><input name="who" maxlength="80" autocomplete="off" value="{{ p.who or '' }}" placeholder="Споры в старом погребе"></label>
+  </div>
+  <div class="aff-row4">
+    <label class="aff-f"><span>Спасбросок</span><select name="ab">{% for k, n in abilities %}<option value="{{ k }}"{{ ' selected' if k == p.ab }}>{{ n }}</option>{% endfor %}</select></label>
+    <label class="aff-f"><span>Сложность</span><input name="dc" type="number" min="1" max="40" inputmode="numeric" value="{{ p.dc }}" required></label>
+    <label class="aff-f"><span>Проявится через</span><input name="delay" maxlength="8" autocomplete="off" value="{{ p.delay }}" placeholder="сразу"></label>
+    <label class="aff-f"><span>Чего</span><select name="unit">{% for n in ['минут', 'часов', 'дней'] %}<option value="{{ loop.index0 }}"{{ ' selected' if loop.index0 == p.unit }}>{{ n }}</option>{% endfor %}</select></label>
+  </div>
+  <label class="aff-f"><span>Что чувствует герой (увидит игрок)</span><textarea name="feel" rows="2" maxlength="400">{{ p.feel or '' }}</textarea></label>
+  <fieldset class="aff-f"><legend>Что болезнь делает</legend>
+    <div class="aff-grid">{% for e, t, s in effects %}{{ ap.opt('fx', t, s, e in has, e) }}{% endfor %}</div>
+  </fieldset>
+  <div class="aff-row3">
+    <label class="aff-f"><span>Новый спасбросок</span><select name="again">{% for k, n in again %}<option value="{{ k }}"{{ ' selected' if k == p.again }}>{{ n }}</option>{% endfor %}</select></label>
+    <label class="aff-f" data-aff-if="again=rest|day"><span>При провале</span><select name="bad">{% for k, n in bad %}<option value="{{ k }}"{{ ' selected' if k == bad_now }}>{{ n }}</option>{% endfor %}</select></label>
+    <label class="aff-f" data-aff-if="again=rest|day"><span>При успехе</span><select name="good">{% for k, n in good %}<option value="{{ k }}"{{ ' selected' if k == p.good }}>{{ n }}</option>{% endfor %}</select></label>
+  </div>
+  <div class="aff-row2">
+    <label class="aff-f"><span>Максимум хитов: на сколько меньше</span><input name="mhp" maxlength="8" autocomplete="off" value="{{ drop }}"></label>
+    <label class="aff-f"><span>Чем лечится</span><input name="heal" maxlength="120" autocomplete="off" value="{{ p.heal or 'Малое восстановление, Наложение рук (5 хитов)' }}"></label>
+  </div>
+  <div class="aff-foot"><button class="btn" name="do" value="save">Сохранить</button><button class="btn btn-ghost" name="do" value="infect">Сохранить и заразить</button>
+    {% if own %}<button type="button" class="btn btn-ghost aff-drop" data-aff-post="{{ url_for('ill_own', cid=c.id) }}" data-fields='{"do": "drop", "own": {{ own }}}'>{{ icon('u-trash') }} Удалить</button>{% endif %}
+    <button type="button" class="btn btn-ghost" data-aff-go="list:ill">Отмена</button></div>
+</form>

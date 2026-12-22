@@ -183,6 +183,7 @@
         {% endif %}
         {% if not hp_auto %}{{ hp_block(true) }}{% endif %}
 
+        {% if plan.no_subs %}<p class="muted small">{{ plan.sub_label }}: Мастер выключил в кампании все варианты этого класса, поэтому выбора нет. Уровень можно применить без него.</p>{% endif %}
         {% if plan.needs_sub %}
         <section class="lu-block" data-debt="sub" data-debt-name="{{ plan.sub_label }}">
           <h3 class="stage-h">{{ icon('u-magic') }} {{ plan.sub_label }}<span class="lu-pill" data-pill></span></h3>
@@ -222,7 +223,7 @@
               и выбранной выше</span></label>
             {% if plan.feat_ok %}
             <label class="lu-option"><input type="radio" name="asi_mode" value="feat" {{ 'checked' if form.get('asi_mode') == 'feat' }}>
-              <span>Черта: <select name="feat" id="lu-feat" aria-label="Черта">{% for f in feats %}<option value="{{ f.id }}" title="{{ f.desc }}" data-asi="{{ (feat_asi.get(f.id) or [])|join(',') }}" {{ 'selected' if form.get('feat') == f.id }}{{ ' disabled' if not f.req_ok and not rules_soft }}>{{ f.name }}{{ ' (' ~ f.pre ~ ')' if f.pre }}{{ (' — требование не выполнено' ~ (', решит Мастер' if rules_soft else '')) if not f.req_ok }}</option>{% endfor %}</select>
+              <span>Черта: <select name="feat" id="lu-feat" aria-label="Черта">{% for f in feats %}<option value="{{ f.id }}" title="{{ f.desc }}" data-asi="{{ (feat_asi.get(f.id) or [])|join(',') }}"{{ ' data-elem' if f.elem }} {{ 'selected' if form.get('feat') == f.id }}{{ ' disabled' if not f.req_ok and not rules_soft }}>{{ f.name }}{{ ' (' ~ f.pre ~ ')' if f.pre }}{{ (' — требование не выполнено' ~ (', решит Мастер' if rules_soft else '')) if not f.req_ok }}</option>{% endfor %}</select>
                 <span id="lu-feat-asi" hidden>и +1 к <select name="feat_asi" aria-label="+1 к характеристике от черты">{% for a in abilities %}{% set sc = ch.calc.abilities[loop.index0].score %}<option value="{{ a.id }}" data-full="{{ 1 if sc >= 20 else '' }}" {{ 'selected' if form.get('feat_asi') == a.id }}>{{ a.name }} ({{ sc }})</option>{% endfor %}</select></span>
                 <span id="lu-feat-elem" hidden>вид урона: <select name="feat_elem" aria-label="Вид урона черты">{% for o in elements %}<option value="{{ o.id }}" {{ 'selected' if form.get('feat_elem') == o.id }}>{{ o.name }}</option>{% endfor %}</select></span>
                 <span class="opt-desc" id="lu-feat-desc"></span></span></label>
@@ -506,7 +507,7 @@
     var o = feat.options[feat.selectedIndex], asi = (o.dataset.asi || '').split(',').filter(Boolean);
     document.getElementById('lu-feat-desc').textContent = o.title;
     document.getElementById('lu-feat-asi').hidden = !asi.length;
-    document.getElementById('lu-feat-elem').hidden = o.value !== 'elemental_adept';
+    document.getElementById('lu-feat-elem').hidden = !('elem' in o.dataset);
     var sel = document.querySelector('select[name=feat_asi]');
     var ok = asi.filter(function (v) { return !sel.querySelector('option[value=' + v + ']').dataset.full; });
     [].forEach.call(sel.options, function (x) {

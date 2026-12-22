@@ -107,6 +107,9 @@ for level, count in [(1, 1), (5, 1), (6, 2), (14, 3), (20, 3)]:
     slots = [c for c in P.resolve({'class':'ranger', 'level':level})['choices'] if 'enemy-language' in c['id']]
     ok(len(slots) == count, f'языки избранного врага: уровень {level}')
 ok(not any('enemy-language' in c['id'] for c in P.resolve({'class':'ranger', 'level':14, 'choices':{'tce_ranger':['favored_foe']}})['choices']), 'замена избранного врага не даёт языки')
+legacy = P.migrate({'class':'monk', 'background':'outlander', 'level':1, 'skills':['athletics', 'survival', 'insight', 'religion']})
+ok(legacy['proficiency_choices'].get('class:monk:skills') == ['skill:insight', 'skill:religion'] and not legacy['proficiency_ids'],
+   'старый лист: навыки предыстории не занимают места навыков класса')
 trained = P.clean({'class':'wizard', 'feats':['skilled'], 'proficiency_version':1,
     'proficiency_choices':{'feat:skilled:training':['skill:athletics','tool:flute','tool:smiths-tools']}})
 ok(all(x in P.resolve(trained)['owned'] for x in ['skill:athletics','tool:flute','tool:smiths-tools']), 'Одарённый: общий лимит навыков и инструментов')

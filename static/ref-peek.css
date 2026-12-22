@@ -1,0 +1,32 @@
+/* Окно справочника поверх листа героя (templates/_ref_peek.html, static/ref-peek.js). Основа — общее окно .modal
+   (на телефоне — шторка снизу, motion.css); запись внутри — стили справочника (reference.css). Шапка с «‹», видом
+   записи, «Открыть в справочнике» и «×» прилипает к верху окна: у длинной записи (класс целиком) закрыть можно
+   с любого места. Цвета — только токены темы.
+   Липкая шапка считает «верх» от внутреннего отступа окна, поэтому top — минус этот отступ (--pk-top): иначе над шапкой
+   остаётся щель, в которой проезжает текст. Селектор .modal.ref-peek:not(.sure-dlg) — сильнее шторки из motion.css. */
+.modal.ref-peek:not(.sure-dlg) { --pk-x: var(--sp-6); --pk-top: 0px; padding: var(--pk-top) var(--pk-x) var(--sp-5); }
+.ref-peek-head { position: sticky; top: calc(-1 * var(--pk-top)); z-index: 2; display: flex; align-items: center; gap: var(--sp-2);
+  margin: 0 calc(-1 * var(--pk-x)) var(--sp-4); padding: var(--sp-3) var(--pk-x);
+  background: var(--panel); border-bottom: 1px solid color-mix(in srgb, var(--accent) 20%, transparent); }
+.ref-peek-kind { flex: 1; min-width: 0; margin: 0; color: var(--muted); font: 500 var(--fs-sm) / var(--lh-snug) var(--font-ui);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ref-peek-full { flex: none; }
+.ref-peek-full .ic { width: 1.1em; height: 1.1em; }
+.ref-peek-back { font-size: var(--fs-2xl, 1.6em); }
+.ref-peek-back[hidden] { display: none; }           /* display: grid у .shape-x перебил бы hidden */
+.ref-peek-body:focus, .ref-peek-body .ref-title:focus { outline: none; }
+.ref-peek-body[aria-busy="true"] { opacity: .6; transition: opacity var(--dur-2); }
+.ref-peek-body .ref-title, .ref-peek-body .ref-sub, .ref-peek-body .ref-feat { scroll-margin-top: 4.5em; }
+/* ссылка, чья запись ещё грузится */
+a.ref-link.is-loading { cursor: progress; }
+
+@media (pointer: coarse) { .ref-peek-head .shape-x { width: 44px; height: 44px; } }
+@media (max-width: 700px) { .modal.ref-peek:not(.sure-dlg) { --pk-x: 1em; } }
+/* узко: подпись «Заклинание» обрезалась бы до «З…» — вид записи и так виден в ней самой */
+@media (max-width: 480px) { .ref-peek-kind { display: none; } .ref-peek-full { margin-right: auto; } }
+/* шторка: полоска-ручка сверху, шапка под ней; при прокрутке шапка поднимается к самому краю */
+@media (max-width: 560px) {
+  .modal.ref-peek:not(.sure-dlg) { --pk-top: .75em; }
+  .modal.ref-peek:not(.sure-dlg)::before { margin-top: 0; }
+  .ref-peek-head { padding-top: var(--sp-2); padding-bottom: var(--sp-2); }
+}

@@ -4,7 +4,7 @@ from common import A, client, ok, q, tok, x
 
 gm = client("master", admin=True)
 cid = q("SELECT id FROM campaigns")[0]["id"]
-NAMES = ["Федя", "Тоня", "Зоя", "Нина"]
+NAMES = ["Федя", "Тоня", "Ева", "Нина"]
 
 
 def manage(action, **values):

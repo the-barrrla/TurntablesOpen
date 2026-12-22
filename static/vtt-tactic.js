@@ -113,9 +113,17 @@ window.VTTTactic = function (api) {
   });
   /* инспектор: досягаемость существа (для атак по возможности и «не достаёт») */
   api.inspectExtra = function (t) {
-    var h = prevIns ? prevIns(t) : '';
+    var h = prevIns ? prevIns(t) : '', low = U.ground && !(t.live || {}).dead ? t.ground || [] : [];
+    if (low.length) h += '<div class="vi-move vi-ground"><b>На земле</b><div class="row">' + low.map(function (g) {      // выбитое из рук (turntables/disarm.py)
+      return '<button type="button" class="btn btn-small btn-ghost" data-vi-ground="' + esc(g.id) + '">Подобрать: ' + esc(g.name) + (g.ft == null ? '' : ' <small>' + (g.ft ? g.ft + ' фт.' : 'у ног') + '</small>') + '</button>';
+    }).join('') + '</div></div>';
     return h + '<label class="vi-reach">Досягаемость <select data-vi-reach>' + [5, 10, 15, 20].map(function (v) { return '<option value="' + v + '"' + ((t.reach || 5) === v ? ' selected' : '') + '>' + v + ' фт.</option>'; }).join('') + '</select></label>';
   };
+  root.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-vi-ground]'), s = api.selected(), t = s.length === 1 && S.tokens[s[0]]; if (!b || !t) return;
+    b.disabled = true;
+    api.post(U.ground, {id: b.dataset.viGround, who: t.actor}).then(function (j) { b.disabled = false; if (j && j.ok) toast('ok', j.text); if (api.poll) api.poll(); });
+  });
   root.addEventListener('change', function (e) {
     if (e.target.matches('[data-vi-reach]') && api.selected().length) api.post(U.token, {action: 'reach', ids: JSON.stringify(api.selected()), reach: e.target.value});
   });

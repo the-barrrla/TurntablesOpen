@@ -115,6 +115,7 @@ window.VTTPlay = function (api) {
         var cur = S.tokens[d.id];
         if (j && j.ok) {
           if (j.request) { if (cur) { cur.x = d.ox; cur.y = d.oy; api.draw(d.id); } myReq[j.request] = d.to; toast('info', 'Заявка отправлена. Ждём, примет ли Мастер.'); }
+          if (j.move && j.move.behind) toast('info', 'Вас пометили, и вы вышли из досягаемости. Вслед бьёт: ' + j.move.behind.join(', ') + '.');
           if (j.move && j.move.aoo && j.move.aoo.length) toast('info', 'Вы вышли из досягаемости: ' + j.move.aoo.join(', ') + '. Возможна атака по возможности.');
           if (j.move && j.move.trap) { toast('error', 'Ловушка «' + j.move.trap + '»! Фишка остановилась. Ждите, что скажет Мастер.'); api.draw(d.id); }
           return;
