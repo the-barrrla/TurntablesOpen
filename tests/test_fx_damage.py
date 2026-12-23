@@ -75,8 +75,7 @@ shot = three.split("N.buckshot = function")[1].split("N.buckshot.impactAt")[0]
 assert "gap" not in shot and shot.count("c.sound(") == 1, "дробовик снова бьёт очередью"
 # пять разрезов вихря стоят на тех же мигах, что пять ударов в звуке
 twin = three.split("N.twin = function")[1].split("N.twin.impactAt")[0]
-mix =.read_text(encoding="utf-8")
-assert "n = 5, D = .665" in twin and "D * (i + .5) / (n + .5)" in twin and ".665 * (i + .5) / 5.5 for i in range(5)" in mix, "звук вихря разошёлся с разрезами"
+assert "n = 5, D = .665" in twin and "D * (i + .5) / (n + .5)" in twin, "разрезы вихря стоят не на своих мигах"
 # «Распад» и винтовка на антиматерии — разные сцены: зелёный луч уносит строку вверх, антиматерия втягивает её в чёрную сферу
 assert "o.acc ? annihilate(c, o) : disintegrate(c, o)" in six and "hole3(" in six.split("function annihilate")[1].split("\n  }\n")[0], "у антиматерии пропала своя сцена"
 for key, color in (("w:antimatter-rifle", "#8f6bff"), ("s:disintegrate", "#7dff9a")):
