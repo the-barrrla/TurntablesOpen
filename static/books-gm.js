@@ -244,9 +244,13 @@
       if (v === 'where') return menu(x, places(S), function (w) { E.act('move', {loc: loc(w)}); });
       if (v === 'preview') { flush(); return line.then(function () { B.open({k: 'book', id: E.id}, {page: p && p.st === 'on' ? p.id : null}); }); }
       if (v === 'tv') return E.act('tv', {book: S.tv && S.tv.b === E.id ? null : E.id, page: p && p.st === 'on' ? p.id : 'cover'});
-      if (v === 'more') return menu(x, mi('cover', 'u-edit', 'Обложка и правила') + mi('copy', 'u-copy', 'Сделать копию') + mi('del', 'u-trash', 'Удалить книгу', 'danger'), function (w) {
+      if (v === 'more') return menu(x, mi('cover', 'u-edit', 'Обложка и правила') + mi('copy', 'u-copy', 'Сделать копию') + (S.camps && S.camps.length ? mi('away', 'u-move', 'Скопировать в другую кампанию') : '') + mi('del', 'u-trash', 'Удалить книгу', 'danger'), function (w) {
         if (w === 'cover') coverDlg(E.cid, E.id);
         if (w === 'copy') E.act('copyBook').then(function (j) { if (!j) return; B.say('ok', 'Копия лежит у вас'); if (page && !E.dlg) page.pick('book', j.made.id); });
+        if (w === 'away') menu(x, mh('Скопировать в кампанию') + S.camps.map(function (c) { return mi(c.id, 'u-map', c.name); }).join(''), function (to) {
+          var c = S.camps.filter(function (k) { return String(k.id) === to; })[0]; flush();
+          E.act('copyBook', {to: +to}).then(function (j) { if (j) B.say('ok', 'Книга скопирована в кампанию «' + c.name + '». Там она лежит у вас, игроки её не видят.'); });
+        });
         if (w === 'del') ask('Удалить книгу?', '«' + b.title + '» исчезнет у всех вместе со страницами. Вернуть её будет нельзя.', 'Удалить', function () { E.act('delBook').then(function (j) { if (j && window.liveRefreshNow) window.liveRefreshNow(); }); });
       });
     });

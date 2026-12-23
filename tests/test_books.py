@@ -283,6 +283,23 @@ gmdo("delBook", book=secret)
 # --- копия, «Придумать», удаление ---
 cp = gmdo("copyBook", book=bid)["made"]["id"]
 ok(len(full(cp)["pages"]) == len(full(bid)["pages"]) and not {p["id"] for p in full(cp)["pages"]} & {p["id"] for p in full(bid)["pages"]}, "копия — со своими страницами")
+# --- копия в другую кампанию: лежит у Мастера, игроки не видят, исходная не меняется ---
+x("INSERT INTO campaigns (name, number, created_at) VALUES ('Вторая', 902, '2026-12-23')")
+c2 = q("SELECT id FROM campaigns WHERE number = 902")[0]["id"]
+gmdo("bookSet", book=bid, set={"access": "party"})
+before = full(bid)
+j = gmdo("copyBook", book=bid, to=c2)
+away, st2 = j["made"]["id"], gm.get(f"/campaign/{c2}/books/state?full={j['made']['id']}").get_json()
+there = st2["full"][str(away)]
+ok(c2 in [c["id"] for c in j["state"]["camps"]] and c2 not in [c["id"] for c in st2["camps"]], "куда копировать: все кампании, кроме этой")
+ok(str(away) not in j["state"]["books"] and full(bid) == before, "исходная книга осталась как была, лишней рядом нет")
+ok([(p["t"], p["text"], p["img"], p["st"]) for p in there["pages"]] == [(p["t"], p["text"], p["img"], p["st"]) for p in before["pages"]]
+   and (there["title"], there["author"], there["cover"], there["tear"]) == (before["title"], before["author"], before["cover"], before["tear"]), "страницы, их состояния и обложка перенеслись")
+ok(there["loc"]["k"] == "gm" and there["access"] == "owner" and book(pl, away)[0] == 403, "в новой кампании книга у Мастера, игрок её не откроет")
+ok(all(act(gm, "copyBook", book=bid, to=t)[0] == 400 for t in (cid, 999999, "x")), "в эту же или несуществующую кампанию — отказ")
+ok(act(pl, "copyBook", book=bid, to=c2)[0] == 403, "игрок копировать не может")
+act(gm, "delBook", _cid=c2, book=away)
+gmdo("bookSet", book=bid, set={"access": before["access"] if before["access"] != "party" else "owner"})
 for _ in range(25):
     n = gmdo("newBook", gen=True)["made"]["id"]
     f = full(n)

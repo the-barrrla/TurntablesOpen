@@ -345,7 +345,8 @@ def install(a):
         return {"cid": cid, "v": rev(cid), "heroes": [{"id": h["id"], "name": h["name"]} for h in heroes(cid)],
                 "books": {str(b["id"]): gm_book(b) for b in db.execute("SELECT * FROM books WHERE campaign_id = ? ORDER BY id", (cid,))},
                 "order": [r[0] for r in db.execute("SELECT id FROM books WHERE campaign_id = ? ORDER BY title COLLATE NOCASE, id", (cid,))],
-                "shelves": shelves, "reading": reading(cid), "tv": tv_status(cid)}
+                "shelves": shelves, "reading": reading(cid), "tv": tv_status(cid),
+                "camps": [{"id": c["id"], "name": c["name"]} for c in a.real_campaigns() if c["id"] != cid]}      # куда можно скопировать книгу
 
     def shelf_view(s):
         db, who = get_db(), {}
@@ -911,13 +912,20 @@ def install(a):
         return {"full": bid, "made": {"k": "book", "id": bid}}
 
     def gm_copy(cid, m):
-        b = in_campaign(cid, m.get("book"))
-        bid = make_book(cid, one_line(b["title"], TITLE_MAX - 7) + ", копия", b["author"], b["color"], b["icon"], b["img"], b["access"], b["tear"])
+        """Копия книги: рядом или (to) в другой кампании. Там она лежит у Мастера, и читать её никто не может."""
+        b, to = in_campaign(cid, m.get("book")), cid
+        if m.get("to") is not None:
+            to = num(m["to"])
+            if to == cid or to not in {c["id"] for c in a.real_campaigns()}:
+                raise Refused("Этой кампании больше нет.")
+        away = to != cid
+        bid = make_book(to, b["title"] if away else one_line(b["title"], TITLE_MAX - 7) + ", копия", b["author"], b["color"], b["icon"], b["img"],
+                        "owner" if away else b["access"], b["tear"])
         for p in pages_of(b["id"]):
             get_db().execute("INSERT INTO book_pages (book_id, uid, sort, title, text, img, st) VALUES (?, ?, ?, ?, ?, ?, ?)",
                              (bid, "p" + secrets.token_hex(8), p["sort"], p["title"], p["text"], p["img"], p["st"]))
-        touch(cid, heavy=False)
-        return {"full": bid, "made": {"k": "book", "id": bid}}
+        touch(to, heavy=False)
+        return {"made": {"k": "book", "id": bid}} if away else {"full": bid, "made": {"k": "book", "id": bid}}
 
     def gm_del_book(cid, m):
         b, snap = in_campaign(cid, m.get("book")), a.Snapshot()
