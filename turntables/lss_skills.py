@@ -20,6 +20,7 @@ from turntables import classes_data as CD
 from turntables import dnd_data as D
 from turntables import hero_gifts
 from turntables import inventory
+from turntables import multiclass as MC
 from turntables import resource_help as RH
 
 SCHEMA = """
@@ -74,7 +75,6 @@ def groups(ch, passport):
     """[{"title", "rows": [{id, key, name, text, short, picked, counters, sub, service}]}] — всё, что есть у героя."""
     calc = ch["calc"]
     nums = briefs.numbers(calc)
-    cls, sub = calc.get("cls") or {}, calc.get("subclass") or {}
     out, hosts, seen_ids = [], {}, set()
 
     def row(key, name, text=None, service=False, child=False, nums=nums):
@@ -96,21 +96,11 @@ def groups(ch, passport):
         return rows
 
     # класс и подкласс: умение, которое повторяется на других уровнях («Компетентность» 3 и 10), — одной строкой
-    mine, theirs, names = [], [], set()
-    for lvl, name, _desc, _meta, is_sub in (passport or {}).get("features") or []:
-        first = re.sub(r"\s*\(\d+\)$", "", name)        # «Дополнительная атака (2)», «Таинственный арканум (7)» — о них уже говорит первая строка
-        if (is_sub, name) in names or first != name and first in hosts:
-            hosts.setdefault(name, hosts[first])
-            continue
-        names.add((is_sub, name))
-        key = briefs.key_class(cls["id"], sub.get("id") if is_sub else None, lvl, name)
-        plain = CD.BRIEF.get((cls["id"], sub.get("id") if is_sub else None, lvl, name)) or ""
-        r = row(key, name, service=plain.startswith("Выбор") or bool(sub) and name in SUB_SERVICE)
-        if r:
-            (theirs if is_sub else mine).append(r)
-            hosts.setdefault(name, r)
-    mine = group("Классовые способности", mine)
-    theirs = group(f"Способности {SUB_OF.get(cls.get('id'), 'подкласса')} ({sub.get('name', '')})", theirs)
+    # мультикласс — по две группы на каждый класс; own — хозяева выборов внутри своего класса («Боевой стиль» есть у нескольких)
+    first_rows, own = [], {}
+    for pp in (passport or {}).get("parts") or [passport or {}]:
+        first_rows.append(_class_rows(pp, pp.get("k") or calc, bool(calc.get("classes")), row, group, hosts, own))
+    mine = dict(first_rows)
 
     # раса: особенность подрасы заменяет одноимённую особенность расы
     race, subrace, traits = calc.get("race") or {}, calc.get("subrace") or {}, {}
@@ -142,10 +132,10 @@ def groups(ch, passport):
         if rows:
             hosts["bg"] = rows[0]
 
-    _choices(calc, hosts, mine, race_rows, row, out)
+    _choices(calc, hosts, own, mine, race_rows, row, out)
     infusions = [x["name"] for x in (passport or {}).get("infusions") or []]
     if infusions:
-        host = next((r for r in mine if "инфу" in _low(r["name"])), None)
+        host = next((r for r in mine.get("artificer") or [] if "инфу" in _low(r["name"])), None)
         if host:
             host["picked"] += infusions
 
@@ -164,13 +154,39 @@ def groups(ch, passport):
     return out
 
 
-def _choices(calc, hosts, mine, race_rows, row, out):
+def _class_rows(passport, calc, many, row, group, hosts, own):
+    """Умения одного класса и его подкласса — двумя группами. Возвращает (класс, строки класса)."""
+    cls, sub, nums = calc.get("cls") or {}, calc.get("subclass") or {}, briefs.numbers(calc)
+    mine, theirs, names, seen = [], [], set(), {}
+    for lvl, name, _desc, _meta, is_sub in passport.get("features") or []:
+        first = re.sub(r"\s*\(\d+\)$", "", name)        # «Дополнительная атака (2)», «Таинственный арканум (7)» — о них уже говорит первая строка
+        if (is_sub, name) in names or first != name and first in seen:
+            seen.setdefault(name, seen[first])
+            continue
+        names.add((is_sub, name))
+        key = briefs.key_class(cls["id"], sub.get("id") if is_sub else None, lvl, name)
+        plain = CD.BRIEF.get((cls["id"], sub.get("id") if is_sub else None, lvl, name)) or ""
+        r = row(key, name, service=plain.startswith("Выбор") or bool(sub) and name in SUB_SERVICE, nums=nums)
+        if r:
+            (theirs if is_sub else mine).append(r)
+            seen.setdefault(name, r)
+    for name, r in seen.items():
+        hosts.setdefault(name, r)
+        own[(cls.get("id"), name)] = r
+    mine = group("Классовые способности" + (f": {cls['name'].lower()} {calc['level']}" if many else ""), mine)
+    group(f"Способности {SUB_OF.get(cls.get('id'), 'подкласса')} ({sub.get('name', '')})", theirs)
+    return cls.get("id"), mine
+
+
+def _choices(calc, hosts, own, mine, race_rows, row, out):
     """Выбранное внутри умений: воззвания, приёмы, руны — строками под своим умением; навыки, враги, заклинания — в его строке."""
     for set_id, slot in (calc.get("slots") or {}).items():
         spec, vals = CO.OPTIONS.get(set_id) or {}, (calc.get("chosen") or {}).get(set_id) or []
         if not vals or not spec or spec.get("type") == "ability":
             continue
-        host = next((hosts[n] for n in slot.get("from") or [] if n in hosts), None)
+        cid = (calc.get("set_of") or {}).get(set_id) or (calc.get("cls") or {}).get("id")
+        names = slot.get("from") or []
+        host = next((own[(cid, n)] for n in names if (cid, n) in own), None) or next((hosts[n] for n in names if n in hosts), None)
         if not host:
             host = next((r for n, r in hosts.items() if n.startswith("race:") and n[5:] in (RACE_HOST.get(set_id), _race_trait(calc, set_id))), None)
         if not host and set_id.startswith("bg_"):
@@ -180,7 +196,7 @@ def _choices(calc, hosts, mine, race_rows, row, out):
                 host["picked"] += [n for n in (_option_name(set_id, x) for x in vals) if n]
             continue
         rows = [r for r in (row(briefs.key_option(set_id, x), spec["by_id"][x]["name"], child=bool(host)) for x in vals if x in spec["by_id"]) if r]
-        place = next((g["rows"] for g in out if host in g["rows"]), None) if host else mine or race_rows
+        place = next((g["rows"] for g in out if host in g["rows"]), None) if host else mine.get(cid) or race_rows
         if place is None:
             continue
         at = place.index(host) + 1 if host else len(place)
@@ -317,7 +333,7 @@ def lss_text(section, own, stamp):
     return ({"data": {"type": "doc", "content": content}} if content else None), res
 
 
-GROUP_TITLE = re.compile(r"^(?:Классовые способности|Способности [а-яё]+ \(.*\)|Раса \(.*\)|Черты|Предыстория \(.*\)|Дары Мастера|Ещё счётчики):$")
+GROUP_TITLE = re.compile(r"^(?:Классовые способности(?:: [а-яё ]+ \d+)?|Способности [а-яё]+ \(.*\)|Раса \(.*\)|Черты|Предыстория \(.*\)|Дары Мастера|Ещё счётчики):$")
 CAPS_LINE = re.compile(r"^([^a-zа-яё]{2,}?) - ")
 
 

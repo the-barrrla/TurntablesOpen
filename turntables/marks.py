@@ -8,7 +8,10 @@
 - rounds — по раундам боя;
 - conc — вместе с концентрацией заклинателя (проверяет вызывающий: у него есть состояния других существ);
 - ends — по часам мира (минуты календаря кампании);
-- uses — после использования (чужой кубик, Помощь на первую атаку).
+- uses — после использования (чужой кубик, Помощь на первую атаку);
+- on — вместе с состоянием: отравление прошло — и «2к4 в начале хода» от цепа тоже (tidy).
+
+dot — урон в начале хода самого существа: «2к4 necrotic» (turntables/item_powers.py).
 
 Метки из таблиц случайностей (src «table:…»: травмы, безумие) отдых не снимает; у безумия срок — mins и ends.
 Их правила: rf — помехи и преимущества бросков («dis:sk:perception dis:atk:ranged», «dis:ab:*», «adv:sk:intimidation»,
@@ -48,7 +51,7 @@ def clean(raw):
             continue
         x = {"id": _s(m.get("id"), 12) or secrets.token_hex(3), "k": m["k"], "t": _s(m.get("t"), 160)}
         for key, n in (("src", 40), ("src_name", 60), ("vs", 40), ("vs_name", 60), ("die", 8), ("dt", 120), ("note", 200), ("spell", 80),
-                       ("sp", 40), ("ci", 80), ("cs", 160), ("rf", 160), ("spd", 8), ("cnd", 20), ("frm", 160), ("me", 160), ("eye", 4), ("pl", 80)):
+                       ("sp", 40), ("ci", 80), ("cs", 160), ("rf", 160), ("spd", 8), ("cnd", 20), ("frm", 160), ("me", 160), ("eye", 4), ("pl", 80), ("on", 20), ("dot", 24)):
             if m.get(key):
                 x[key] = _s(m[key], n)
         if m.get("scope") in SCOPES:
@@ -67,6 +70,13 @@ def clean(raw):
     return out
 
 
+def tidy(st):
+    """Снять метки, чьё состояние (on) уже прошло. Зовёт tracker.normalize."""
+    if any(m.get("on") for m in st["marks"]):
+        have = {c["key"] for c in st["conditions"]}
+        st["marks"] = [m for m in st["marks"] if not m.get("on") or m["on"] in have]
+
+
 def add(st, kind, text, **kw):
     """Добавить метку. same=True — заменить метку того же вида от того же источника (Уклонение не копится)."""
     same = kw.pop("same", True)
@@ -80,10 +90,20 @@ def add(st, kind, text, **kw):
     return st["marks"][-1]
 
 
+def shadow(marks, m):
+    """Сопротивление облика («Аура водоворота», «Непобедимый покоритель») — вторая метка под тем же именем: показываем и снимаем
+    её вместе с самим обликом."""
+    return m["k"] == "resist" and bool(m.get("sp")) and any(
+        x["k"] == "other" and x.get("sp") == m["sp"] and x.get("src") == m.get("src") for x in marks or ())
+
+
 def remove(st, mid):
-    before = len(st.get("marks") or [])
-    gone = [m for m in st.get("marks") or [] if m["id"] == mid]
-    st["marks"] = [m for m in st.get("marks") or [] if m["id"] != mid]
+    was = st.get("marks") or []
+    before = len(was)
+    gone = [m for m in was if m["id"] == mid]
+    gone += [m for m in was if m["id"] != mid and shadow(gone, m)]
+    ids = {m["id"] for m in gone}
+    st["marks"] = [m for m in was if m["id"] not in ids]
     drop_linked(st, gone)           # безумие: снята метка — снято и его состояние
     return len(st["marks"]) < before
 

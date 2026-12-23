@@ -8,6 +8,8 @@ import seed
 import learn_solver as L
 from flask import g
 from turntables import learn
+from turntables.campaign_sign import mark_of
+from turntables.ritual_live import drawn_mark
 
 args = sys.argv[1:]
 roles = [args[0] == "gm"] if args and args[0] in ("gm", "pl") else [False, True]
@@ -88,6 +90,11 @@ for gm in roles:
     ok(not (set(solve) | set(visits)) - keys, f"{who}: в решениях нет лишних шагов {sorted((set(solve) | set(visits)) - keys)}")
     ok(len({ch["key"] for ch in chapters}) == len({ch["camp"] for ch in chapters}) == len({ch["title"] for ch in chapters}) == len(chapters),
        f"{who}: глав {len(chapters)}, у каждой своё название и своя кампания")
+    ok(all(drawn_mark(json.dumps(mark_of(None, ch["sign"]))) for ch in chapters), f"{who}: у каждой учебной кампании есть рисунок знака")
+    ok(len({ch["sign"] for ch in chapters}) == len(chapters), f"{who}: знаки учебных кампаний не повторяются")
+    icons = open(os.path.join(A.app.static_folder, "icons.svg"), encoding="utf-8").read()
+    lost = [ch["icon"] for ch in chapters if f'id="{ch["icon"]}"' not in icons]
+    ok(not lost, f"{who}: значки глав есть в наборе сайта {lost}")
     for ch in chapters:
         if only and ch["key"] not in only:
             continue

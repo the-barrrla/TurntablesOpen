@@ -63,7 +63,7 @@ console.log('fx_damage ok');
 
 // ролики оружия вблизи: отдельная песочница, чтобы не мешать проверкам реестра выше
 const sb2 = Object.assign({}, sandbox, {window: {}}); sb2.window = sb2;
-for (const f of ['fx.js', 'fx-damage.js', 'fx-melee.js', 'fx-ranged.js', 'fx-magic.js', 'fx-spells.js', 'fx-env.js', 'fx-finish.js', 'fx-final.js']) vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../static', f), 'utf8'), sb2, {filename: f});
+for (const f of ['fx.js', 'fx-damage.js', 'fx-strike.js', 'fx-melee.js', 'fx-ranged.js', 'fx-magic.js', 'fx-spells.js', 'fx-env.js', 'fx-finish.js', 'fx-final.js']) vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../static', f), 'utf8'), sb2, {filename: f});
 const M = sb2.FX.DMG, keys = M.keys();
 assert.ok(keys.length >= 50, 'ролики зарегистрированы: ' + keys.length);
 for (const k of keys) for (const tier of ['light', 'normal', 'heavy']) for (const sh of [0, .18]) {
@@ -88,7 +88,7 @@ for (const t of ['fire', 'cold', 'lightning', 'thunder', 'acid', 'poison', 'necr
 }
 assert.equal(M.edgeColor({t: ['slash']}), '', 'у физического урона кромка прежняя');
 const two = M.recipe({k: 's', s: 'unknown', t: ['fire', 'radiant']})({amount: 5}, 'heavy', 0);
-assert.ok(two.html.includes('fxd-flame') && two.html.includes('fxd-rays'), 'два типа: главный и тонкий второй слой');
+assert.ok(two.html.split('fxk-still').length === 3 && typeof two.run === 'function', 'два типа: главный и тонкий второй слой');
 assert.equal(two.sound, 'dmg-fire', 'звук у главного типа');
 assert.equal(M.recipe({k: 'm', s: 'psychic', t: ['psychic']})({}, 'normal', 0).host, 'fx-none', 'психический урон не двигает карточку');
 // заклинания и умения: все id есть в справочнике, ролики собираются, звуки есть
@@ -108,7 +108,7 @@ for (const key of ['f:divine-smite', 'f:sneak-attack', 'w:breath', 'n:breath']) 
     assert.ok(r.html.length > 30 && typeof sb2.FX.TUNES[r.sound] === 'function', key + ' ' + tier);
   }
 }
-assert.ok(M.recipe({k: 's', s: 'fireball', t: ['fire']})({hit: {t: ['fire']}}, 'light', 0).html.includes('fxd-wash'), 'Огненный шар не слабее обычного');
+assert.equal(M.recipe({k: 's', s: 'fireball', t: ['fire']})({hit: {t: ['fire']}}, 'light', 0).host, 'fx-swell', 'Огненный шар не слабее обычного');
 assert.equal(M.recipe({k: 's', s: 'unknown-spell', t: ['cold']})({hit: {t: ['cold']}}, 'normal', 0).sound, 'dmg-cold', 'заклинание без своего ролика — по типу урона');
 // окружение и ловушки: все id из серверного списка (fx_hits.ENV) имеют ролик, три степени, звук
 const envIds = JSON.parse(fs.readFileSync(path.join(__dirname, 'env_ids.json'), 'utf8'));
@@ -143,3 +143,46 @@ for (const n of Object.keys(C3).filter(n => n !== 'final' && n !== 'ko')) {
 const off = sb3.FX.diff(sb3.FX.parse('10;20;0;poisoned,prone;;0;0;0;0;alive;4;0;;'), sb3.FX.parse('10;20;0;;;0;0;0;0;alive;4;0;;'));
 assert.equal(JSON.stringify(off.cards[0][1].ids), JSON.stringify(['poisoned', 'prone']), 'какие состояния сняты — известно');
 console.log('fx_melee ok');
+
+// рисунок каждого ролика (static/fx-strike.js) — на поддельном canvas: три силы удара, карточка и длинная строка боя, тёмная и светлая тема.
+// Ошибка в рисунке, NaN в координатах или отрицательный радиус на сайте оборвали бы анимацию молча
+const parts = [];
+function Fin() {}
+Fin.prototype.add = function (p) { p.wait = p.wait || 0; parts.push(p); return p; };
+Fin.prototype.paint = function (draw, o) { o = o || {}; return this.add({shape: 'paint', draw, x: 0, y: 0, life: o.life || 1, wait: o.wait || 0, add: !!o.add}); };
+Fin.prototype.by = function (a, b, c) { return [a, b, c][this.tier]; };
+let where = '';
+const num = a => { for (const v of a) if (typeof v === 'number') assert.ok(Number.isFinite(v), where + ': не число в рисунке'); };
+const paintStop = {addColorStop(o, c) { assert.ok(o >= 0 && o <= 1 && !/NaN|undefined/.test(c), where + ': цвет ' + c); }};
+const g = new Proxy({}, {get: (t, k) => k in t ? t[k] : (...a) => {
+  num(a);
+  if (k === 'arc') assert.ok(a[2] >= 0, where + ': радиус ' + a[2]);
+  if (k === 'ellipse') assert.ok(a[2] >= 0 && a[3] >= 0, where + ': радиусы ' + a[2] + ', ' + a[3]);
+  if (k === 'createRadialGradient') assert.ok(a[2] >= 0 && a[5] >= 0, where + ': градиент ' + a);
+  return /^create/.test(k) ? paintStop : undefined;
+}, set: (t, k, v) => { if (typeof v === 'number') num([v]); if (typeof v === 'string') assert.ok(!/NaN|undefined/.test(v), where + ': ' + String(k) + ' = ' + v); t[k] = v; return true; }});
+sb2.FX.FinCtx = Fin; sb2.FX.finZoom = () => 1; sb2.Path2D = function () { return {rect() {}, roundRect() {}, ellipse() {}}; };
+sb2.requestAnimationFrame = () => 0; sb2.cancelAnimationFrame = () => {};
+let latest = [0, ''], drawn = 0, light = false;
+sb2.getComputedStyle = () => ({colorScheme: light ? 'light' : 'dark', borderTopLeftRadius: '12px'});
+for (const [w, h] of [[394, 139], [1390, 92], [180, 40]]) for (light of [false, true]) for (const key of keys) for (const tier of ['light', 'normal', 'heavy']) {
+  const [k, z] = key.split(':'); where = key + ' ' + tier + ' ' + w + '×' + h;
+  const types = key.endsWith(':breath') ? ['fire', 'cold', 'psychic', 'slash'] : [''];
+  for (const t of types) {
+    parts.length = 0;
+    const r = M.recipe({k, s: z, t: []})({amount: 5, hit: {k, s: z, t: t ? [t] : []}}, tier, 0);
+    assert.equal(typeof r.run, 'function', where + ': нет рисунка');
+    const layer = {offsetWidth: w, offsetHeight: h, classList: {add() {}}};
+    const stop = r.run(layer); assert.equal(typeof stop, 'function', where); stop();
+    assert.ok(parts.length > 3, where + ': почти пусто — ' + parts.length);
+    for (const p of parts) {
+      num([p.x, p.y, p.vx, p.vy, p.s, p.life, p.wait, p.grow].filter(v => v !== undefined)); assert.ok(p.life > 0, where + ': жизнь ' + p.life);
+      if (p.wait + p.life > latest[0]) latest = [p.wait + p.life, where];
+      if (p.draw) for (const at of [0, .02, .11, .3, .6, .97]) { p.draw(g, at * p.life, p); drawn++; }
+    }
+  }
+}
+assert.ok(latest[0] <= 2.6, 'рисунок намного длиннее карточки (1,8 с, под конец он гаснет — fxk-out в fx-strike.css): ' + latest.join(' '));
+assert.ok(fs.readFileSync(path.join(__dirname, '../static/fx-strike.css'), 'utf8').includes('animation: fxk-out .3s linear 1.5s both'), 'рисунок гаснет до конца карточки, а не обрывается');
+assert.equal(FX.CARDS.damage.dur, 1700, 'длина карточки урона сменилась — поменять и fxk-out');
+console.log('fx_strike ok: роликов ' + keys.length + ', рисунков проверено ' + drawn + ', самый длинный ' + latest[0].toFixed(2) + ' с — ' + latest[1]);

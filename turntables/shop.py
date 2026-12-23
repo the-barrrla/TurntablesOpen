@@ -3,6 +3,7 @@
 Мастер собирает лавку вручную, наполняет из справочника или переносит из генератора (generators.py → gen_shop), ставит цены и
 открывает отряду. Игрок складывает корзину и платит с разменом (money.py), вещи ложатся в сумку. Продажа: игрок предлагает вещь,
 Мастер называет цену и принимает или отказывает; до согласия вещь остаётся у героя. Торгуются словами: Мастер просто меняет цену.
+Случайный магический предмет: Мастер вписывает к100, видит, что выпало (?roll= в адресе окна), и только «Положить» ставит его на прилавок.
 
 Как хранится. shops — лавка (draft | open | closed | gone; удаление мягкое, иначе «Отменить» не вернула бы продажу).
 shop_goods — товар: base — цена справочника, price — цена, которую поставил Мастер (наценка её не меняет), qty — сколько было
@@ -310,18 +311,27 @@ def install(a):
             x = dict(x, shop_id=sid, sort=i)
             db.execute(f"INSERT INTO shop_goods ({', '.join(x)}) VALUES ({', '.join('?' * len(x))})", tuple(x.values()))
 
-    def stock(cid, kind, size, magic=False, pct=None):
-        """Товары справочника для лавки этого вида и размера. pct — перенос из генератора: цену зелий Мастер там уже видел."""
+    def rolled_good(cid, name, src, price, qty, rarity):
+        """Магический товар по броску к100 (generators.shop_magic) → строка shop_goods. src — что назвала таблица: по нему находится свиток, для которого Мастер выбрал заклинание."""
+        cat = src if src.startswith("Свиток") and inventory.catalog_form(src) else name
+        return dict(make_good(cid, {"name": cat, "price": price, "qty": qty, "rarity": rarity, "magic": "1", "kind": "magic"}), name=name)
+
+    def roll_magic(shop, v):
+        """Что выпало на к100: строка генератора, цена уже с наценкой лавки."""
+        return G.shop_magic([v], shop["markup"], [k for h in heroes_of(shop["campaign_id"]) for k in h["data"].get("class_path") or [h["data"].get("class")]])[0]
+
+    def stock(cid, kind, size, magic=False, priced=False):
+        """Товары справочника для лавки этого вида и размера. priced — перенос из генератора: цену зелий Мастер там уже видел."""
         out = []
         for x in G.shop_goods(kind, G.SIZE_BY[size][1], magic):
             row = make_good(cid, {"name": x["name"]})
-            if pct is not None and secret(row["kind"], jload(row["data"])) and row["base"]:
-                row["price"] = G.adjust(row["base"], pct)
+            if priced and secret(row["kind"], jload(row["data"])):
+                row["price"] = row["base"]
             out.append(row)
         return out
 
-    def new_shop(cid, title, markup=0):
-        return get_db().execute("INSERT INTO shops (campaign_id, title, markup, created_at) VALUES (?, ?, ?, ?)", (cid, words(title, 120) or "Лавка", markup, a.now())).lastrowid
+    def new_shop(cid, title):
+        return get_db().execute("INSERT INTO shops (campaign_id, title, created_at) VALUES (?, ?, ?)", (cid, words(title, 120) or "Лавка", a.now())).lastrowid
 
     # ------------------------------------------------------------------ герои
     def heroes_of(cid):
@@ -522,6 +532,14 @@ def install(a):
             put_goods(sid, [row])
             if jload(row["data"]).get("true_psn"):
                 return f"Отряд этот яд не знает, поэтому видит «{row['name']}»."
+        elif act == "roll":
+            v, name = G.d100(f.get("roll")), words(f.get("name"))
+            if not v:
+                raise Stop("На к100 выпадает от 1 до 100.")
+            if not name:
+                raise Stop("Выберите предмет или впишите свой.")
+            row = roll_magic(shop, v)
+            put_goods(sid, [rolled_good(cid, name, row["name"], f.get("price"), f.get("qty"), row["rarity"])])
         elif act == "fill":
             kind = f.get("kind") if f.get("kind") in G.SHOP_NAMES else "general"
             have = {x["name"] for x in goods_of(sid)}
@@ -630,8 +648,11 @@ def install(a):
 
     def gm_page(c, shop):
         goods = [gm_good(x, shop["markup"]) for x in goods_of(shop["id"])]
+        raw = words(request.args.get("roll"), 10)
+        v = G.d100(raw)
+        roll = {"raw": raw, "bad": bool(raw) and not v, "row": roll_magic(shop, v) if v else None}
         return render_template("shop_gm.html", c=c, shop=shop, groups=grouped(goods), count=len(goods), waiting=sum(x["wait"] for x in goods), offers=offers_view(shop), suggest=suggest(c["id"]),
-                               kinds=inventory.KINDS, rarities=loot_cards.RARITIES, stocks=G.SHOPS, sizes=G.SIZES, heroes=heroes_of(c["id"]), tv_note=tv_note(shop), markup=MARKUP)
+                               kinds=inventory.KINDS, rarities=loot_cards.RARITIES, stocks=G.SHOPS, sizes=G.SIZES, heroes=heroes_of(c["id"]), tv_note=tv_note(shop), markup=MARKUP, roll=roll)
 
     def hero_page(c, shop, hero, mine):
         """Окно игрока. Мастер видит его же, когда торгует за героя."""
@@ -726,12 +747,11 @@ def install(a):
     @app.route("/campaign/<int:cid>/generators/shop/open", methods=["POST"])
     @a.admin_required
     def shop_from_gen(cid):
-        """Из генератора — в окно лавки: товары справочника, магия с ценами из формы, торг становится наценкой."""
+        """Из генератора — в окно лавки: товары справочника, магия с ценами из формы."""
         a.get_campaign(cid)
         f = request.form
         kind = f.get("kind") if f.get("kind") in G.SHOP_NAMES else "general"
         size = f.get("size") if f.get("size") in G.SIZE_BY else "shop"
-        pct = G.haggle(f.get("persuasion", type=int))
 
         def make():
             special = []
@@ -743,13 +763,10 @@ def install(a):
                     price = f.get(f"m{i}_price") if read_price(f.get(f"m{i}_price")) else ""
                 except Stop:
                     price = ""          # «по договорённости» — цену Мастер поставит в окне лавки
-                src = words(f.get(f"m{i}_src"))
-                cat = src if src.startswith("Свиток") and inventory.catalog_form(src) else name
-                row = make_good(cid, {"name": cat, "price": price, "qty": f.get(f"m{i}_qty", type=int) or 1, "rarity": f.get(f"m{i}_rar"), "magic": "1", "kind": "magic"})
-                special.append(dict(row, name=name))
-            sid = new_shop(cid, f.get("title") or G.SHOP_NAMES[kind], pct)
+                special.append(rolled_good(cid, name, words(f.get(f"m{i}_src")), price, f.get(f"m{i}_qty", type=int) or 1, f.get(f"m{i}_rar")))
+            sid = new_shop(cid, f.get("title") or G.SHOP_NAMES[kind])
             taken = {x["name"] for x in special}
-            put_goods(sid, special + [x for x in stock(cid, kind, size, f.get("magic") != "none", pct) if x["name"] not in taken])
+            put_goods(sid, special + [x for x in stock(cid, kind, size, f.get("magic") != "none", True) if x["name"] not in taken])
             return {"campaign_id": cid}, url_for("shop", sid=sid)
         return done(make, url_for("gen_shop", cid=cid))
 
@@ -794,6 +811,7 @@ def install(a):
     a.HELP["shop"] = {
         "gm": "Наценка меняет цены из справочника. Цену, которую вы вписали сами, она не трогает: чтобы вернуть цену по наценке, сотрите свою.\n"
               "Цены магических и неопознанных вещей игроки не видят, пока вы их не поставите. До этого у них «цену назовёт торговец», и купить вещь нельзя.\n"
+              "Случайный магический предмет: впишите бросок к100. Вы увидите, что выпало, с ценой уже по наценке. На прилавок предмет ляжет, только когда вы нажмёте «Положить».\n"
               "Торгуются за столом. Договорились о цене — впишите её, у игроков она сразу сменится.\n"
               "Покупки и продажи попадают в лог отряда, там их можно отменить."}
     a.HELP["shop_sell"] = {"pl": "Торговец посмотрит вещь и назовёт цену. Пока он не согласился, вещь остаётся у героя, и её можно забрать.\n"

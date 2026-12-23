@@ -1,0 +1,38 @@
+/* «Картридж»: экран карманной приставки. Характеристики — шкалы, хиты — клетки под карандаш, рамки ступеньками */
+[data-skin="arcade"] { --paper: #e6edc9; --ink: #1f2f1c; --muted: #526640; --accent: #1f2f1c; --accent2: #1f2f1c; --mid: #8fae5a; --pix: #f6fae4; --line: rgba(31, 47, 28, .28); --b: .75mm; --photo-ink: #1f2f1c; --photo-paper: #f2f7dc;
+  --head: 'Tiny5', 'PT Mono', monospace; --head-weight: 400; --body: 'Golos Text', system-ui, sans-serif; --label: 'Golos Text', sans-serif; --body-size: 8pt; --h: 16pt; --rowsize: 8.2pt; }
+[data-skin="arcade"] .page { padding: 10mm 11mm 4mm; background: var(--paper); }
+[data-skin="arcade"] :is(.p1 .hero, .p1 .band, .box, .hero.small) { background: var(--pix); box-shadow: 0 calc(-1 * var(--b)) var(--ink), 0 var(--b) var(--ink), calc(-1 * var(--b)) 0 var(--ink), var(--b) 0 var(--ink); }
+[data-skin="arcade"] .p1 .hero { padding: 3mm 4mm; gap: 6mm; align-items: center; margin: 0 var(--b); }
+[data-skin="arcade"] .medal { order: -1; width: 38mm; height: 38mm; box-shadow: 0 calc(-1 * var(--b)) var(--ink), 0 var(--b) var(--ink), calc(-1 * var(--b)) 0 var(--ink), var(--b) 0 var(--ink); margin: var(--b); }
+[data-skin="arcade"] .medal .ph > img { image-rendering: pixelated; }
+
+[data-skin="arcade"] .medal-lvl { right: -3mm; bottom: -1.6mm; width: auto; height: 8mm; padding: 0 2mm; border-radius: 0; background: var(--ink); color: var(--pix); font: 400 19pt/8mm var(--head); box-shadow: none; display: block; } [data-skin="arcade"] .medal-lvl::before { content: "УР "; }
+[data-skin="arcade"] .kicker { font: 500 8.4pt/1.2 var(--body); letter-spacing: 0; text-transform: none; }
+[data-skin="arcade"] .p1 .name { font: 400 45pt/.86 var(--head); color: var(--ink); margin: 1.4mm 0 3mm; letter-spacing: .01em; }
+[data-skin="arcade"] .p1 .facts { grid-template-columns: repeat(3, auto); gap: 1.4mm 7mm; } [data-skin="arcade"] .facts span { font-size: 9.4pt; line-height: 1.2; }
+[data-skin="arcade"] .facts small { text-transform: none; font-size: 7.4pt; font-weight: 500; letter-spacing: 0; } [data-skin="arcade"] .facts em { font-style: normal; font-size: 8pt; }
+[data-skin="arcade"] .p1 .band { grid-template-columns: 1fr 1fr 40mm; grid-template-rows: repeat(3, auto); grid-auto-flow: column; gap: 1mm 6mm; padding: calc(2.6mm * (.6 + .4 * var(--sp))) 4mm; margin: calc(4mm * (.55 + .45 * var(--sp))) var(--b) calc(5mm * (.5 + .5 * var(--sp))); }
+[data-skin="arcade"] .band .abil { height: 7.4mm; grid-template-columns: 11mm 11mm minmax(0, 1fr) 6mm; justify-items: start; align-items: center; gap: 0 1.6mm; }
+[data-skin="arcade"] .band .abil small { font: 400 16pt/1 var(--head); letter-spacing: 0; color: var(--ink); margin: 0; max-width: none; }
+[data-skin="arcade"] .band .abil b { font: 400 22pt/1 var(--head); }
+[data-skin="arcade"] .band .abil::before { content: ""; order: 1; width: 100%; height: 3.6mm; border: .4mm solid var(--ink); background: linear-gradient(90deg, transparent calc(100% - .35mm), var(--pix) 0) 0 0 / 5% 100%, linear-gradient(var(--ink), var(--ink)) 0 0 / calc(var(--score) * 5%) 100% no-repeat, var(--paper); }
+[data-skin="arcade"] .band .abil .score { order: 2; border: 0; background: none; height: auto; min-width: 0; margin: 0; font: 600 9pt/1 var(--body); }
+[data-skin="arcade"] .band-side { grid-column: 3; grid-row: 1 / 4; gap: 1mm; align-content: space-between; height: 100%; }
+[data-skin="arcade"] .band-side .pill { height: 7.4mm; } [data-skin="arcade"] .band-side .pill b { border: 0; background: none; font: 400 20pt/1 var(--head); min-width: 8mm; } [data-skin="arcade"] .band-side .pill small { font: 500 7.6pt/1.05 var(--body); color: var(--ink); }
+[data-skin="arcade"] .band-side .pill .tick { transform: none; width: 4mm; height: 4mm; border: .5mm solid var(--ink); margin: 0 2mm; }
+[data-skin="arcade"] .cols { grid-template-columns: 49mm minmax(0, 1fr) minmax(0, 1.12fr); gap: 5mm; padding: 0 var(--b); }
+[data-skin="arcade"]:not([data-off~="ground"]) .p1 .cols { margin-bottom: 5.4mm; } [data-skin="arcade"]:not([data-off~="ground"]) .flow-body { margin-bottom: 13mm; }
+[data-skin="arcade"] .box { padding: calc(2mm * (.5 + .5 * var(--sp))) 2.6mm calc(2mm * (.5 + .5 * var(--sp))); } [data-skin="arcade"] .col { gap: calc(4.2mm * (.5 + .5 * var(--sp))); }
+[data-skin="arcade"] .box > h3 { margin-bottom: .8mm; line-height: .95; } [data-skin="arcade"] .box > h3 > span::before { content: "► "; font: 400 .5em/1 var(--body); vertical-align: .3em; margin: 0; color: var(--ink); }
+[data-skin="arcade"] .sl-h { border-bottom: 0; font-size: 13.4pt; line-height: 1; }
+[data-skin="arcade"] :is(.rows .pr, .dot) { border-radius: 0; border-width: .3mm; } [data-skin="arcade"] .rows .pr.ex { box-shadow: 0 0 0 .4mm var(--pix), 0 0 0 .75mm var(--ink); }
+[data-skin="arcade"] .stat b { font: 400 30pt/.8 var(--head); } [data-skin="arcade"] :is(.stat, .hp-row, .hp-sub) small { text-transform: none; font: 500 7.4pt/1.2 var(--body); letter-spacing: 0; }
+[data-skin="arcade"] .hp-row b { font: 400 23pt/8mm var(--head); } [data-skin="arcade"] .hp-sub b { font: 400 16pt/1 var(--head); }
+[data-skin="arcade"] .cells { display: flex; flex-wrap: wrap; gap: .8mm; margin: 1.4mm 0 .6mm; } [data-skin="arcade"] .cells i { width: 2.5mm; height: 2.5mm; border: .3mm solid var(--ink); background: var(--paper); } [data-skin="arcade"] .cells small { flex-basis: 100%; font-size: 7pt; color: var(--muted); }
+[data-skin="arcade"] .sk { font-size: 7.8pt; line-height: 1.24; } [data-skin="arcade"] .atk td:nth-child(2) { font-weight: 600; }
+[data-skin="arcade"] .hero.small { padding: 1.4mm 3mm; margin: 0 var(--b) calc(4mm * (.5 + .5 * var(--sp))); } [data-skin="arcade"] .hero.small .name { font: 400 25pt/.9 var(--head); margin: 0; }
+[data-skin="arcade"] .flow-body { padding: 0 var(--b) var(--b); }
+[data-skin="arcade"] .coin { border-width: .4mm; border-color: var(--ink); } [data-skin="arcade"] .coin b { font: 400 14pt/1 var(--head); }
+[data-skin="arcade"] .foot { font: 500 7.4pt/1 var(--body); height: 6.6mm; padding: 0; position: relative; } [data-skin="arcade"]:not([data-off~="ground"]) .foot { align-self: center; background: var(--ink); color: var(--pix); padding: 1.6mm 3mm; height: auto; margin-bottom: 1mm; }
+[data-skin="arcade"] :is(.in-feats, .in-prof, .in-skills) { flex: 0 1 auto; } [data-skin="arcade"] .in-feats { flex: 1 1 auto; }

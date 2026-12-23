@@ -27,9 +27,13 @@
     // Сцена «Бой!» начинается вместе с музыкой и идёт по тактам своей записи (static/fx-table.js, TAKES)
     combat: [['clash-1', -10, 0, true, 'ElevenLabs 1'], ['clash-2', -12.1, 0, true, 'ElevenLabs 2'], ['clash-3', -9.2, 0, true, 'ElevenLabs 3']],
     'combat-end': [['victory-1', -22.3, 0, false, 'ElevenLabs 1'], ['victory-2', -20.3, 0, false, 'ElevenLabs 2'], ['victory-3', -18, 0, false, 'ElevenLabs 3']],
-    hit: ['thud', -7.1], 'light-hit': ['tap', -14.5], 'dmg-blade': ['whip', -14], heal: ['stardust', -12.1],
+    hit: ['thud', -7.1], 'light-hit': ['tap', -14.5], heal: ['stardust', -12.1],
     shield: ['ward', -26.4], 'shield-soft': ['ward-soft', -27.5], 'dmg-block': ['deflect', -14.4],
     'dmg-crit': ['crack', -13.9],                    // критический удар по карточке: вместо обычного удара (static/fx.js, CARDS.damage)
+    // выстрелы — огнестрел, лазеры, антиматерия (static/fx-ranged.js, fx-spells.js), ElevenLabs, 23.12.2026: выстрел с первого мгновения, дальше его эхо.
+    // Выбраны по замерам, другие записи — в лаборатории, «Что нового»
+    'dmg-gun': ['gun', -9.4], 'dmg-gun-big': ['gun-big', -10.1], 'dmg-gun-burst': ['gun-burst', -12.5], 'dmg-gun-shot': ['gun-shot', -12.8],
+    'dmg-gun-laser': ['gun-laser', -14.7], 'dmg-gun-antimatter': ['gun-antimatter', -10.5],
     death: ['requiem', -14],
     // сцены ран на телевизоре (static/fx-wounds.js), ElevenLabs, 22.12.2026: удар в записи — на 1,3 с, когда вспыхивает рана на силуэте.
     // Выбраны по замерам, другие записи — в лаборатории, «Что нового»
@@ -58,23 +62,31 @@
     // второй круг выбора, 12.12.2026 (вечер): варианты «Новый» из лаборатории. У сундуков, печати и кары — прежний синтез до главного мига
     // и джингл в этот миг, уже внутри файла, поэтому задержка не нужна
     'chest-open': ['chest', -21.5], 'chest-open-rare': ['chest-rare', -14.1], 'chest-open-legendary': ['chest-legend', -9.4],
-    // финал «Метеориты»: свист на подлёте, взрыв на 0,46 с, удары на 0,76, 1,06 и 1,36 с, обвал на 1,74 с (static/fx-finales-2.js)
+    // финал «Метеориты»: свист на подлёте, взрыв на 0,46 с, удары на 0,76, 1,06 и 1,36 с, обвал на 1,74 с (static/fx-finales-6.js)
     'fin-crater': ['meteors', -4.6, 0, true],
     // остальные финалы добивания — ElevenLabs, 22.12.2026. Каждый звук собран под свою
     // анимацию: удар стоит на том же миге, что на экране. Другие варианты — в лаборатории
     // <финалы ElevenLabs>
-    'fin-claws': ['fin-claws', -12.3, 0, true], 'fin-cut': ['fin-cut', -15.7, 0, true], 'fin-ash': ['fin-ash', -11.2, 0, true], 'fin-shatter': ['fin-shatter', -7.8, 0, true],
-    'fin-chop': ['fin-chop', -8.5, 0, true], 'fin-whip': ['fin-whip', -13.9, 0, true], 'fin-pierce': ['fin-pierce', -10.8, 0, true], 'fin-impale': ['fin-impale', -11.1, 0, true],
-    'fin-pinned': ['fin-pinned', -12, 0, true], 'fin-bolt': ['fin-bolt', -11.6, 0, true], 'fin-rubble': ['fin-rubble', -10.6, 0, true], 'fin-squash': ['fin-squash', -7.3, 0, true],
-    'fin-smash': ['fin-smash', -9.2, 0, true], 'fin-launch': ['fin-launch', -9.4, 0, true], 'fin-pixels': ['fin-pixels', -7.7, 0, true], 'fin-glass': ['fin-glass', -11.7, 0, true],
-    'fin-bite': ['fin-bite', -12.8, 0, true], 'fin-squeeze': ['fin-squeeze', -10.8, 0, true], 'fin-drag': ['fin-drag', -12.5, 0, true], 'fin-charred': ['fin-charred', -15.3, 0, true],
+    'fin-claws': ['fin-claws', -12.3, 0, true], 'fin-cut': ['fin-cut', -14, 0, true], 'fin-ash': ['fin-ash', -11.2, 0, true], 'fin-shatter': ['fin-shatter', -7.8, 0, true],
+    'fin-chop': ['fin-chop', -8.5, 0, true], 'fin-whip': ['fin-whip', -13.9, 0, true], 'fin-pierce': ['fin-pierce', -11.6, 0, true], 'fin-impale': ['fin-impale', -11.1, 0, true],
+    'fin-pinned': ['fin-pinned', -11.2, 0, true], 'fin-bolt': ['fin-bolt', -11.6, 0, true], 'fin-rubble': ['fin-rubble', -10.6, 0, true], 'fin-squash': ['fin-squash', -7.3, 0, true],
+    'fin-smash': ['fin-smash', -9.2, 0, true], 'fin-launch': ['fin-launch', -8.3, 0, true], 'fin-pixels': ['fin-pixels', -8.5, 0, true], 'fin-glass': ['fin-glass', -11.7, 0, true],
+    'fin-bite': ['fin-bite', -12.8, 0, true], 'fin-squeeze': ['fin-squeeze', -12.1, 0, true], 'fin-drag': ['fin-drag', -12.2, 0, true], 'fin-charred': ['fin-charred', -15.3, 0, true],
     'fin-blast': ['fin-blast', -9.1, 0, true], 'fin-melt': ['fin-melt', -12.5, 0, true], 'fin-wilt': ['fin-wilt', -14.9, 0, true], 'fin-wither': ['fin-wither', -16.7, 0, true],
-    'fin-radiate': ['fin-radiate', -15.6, 0, true], 'fin-implode': ['fin-implode', -9.9, 0, true], 'fin-crt': ['fin-crt', -14.4, 0, true], 'fin-hush': ['fin-hush', -13.4, 0, true],
+    'fin-radiate': ['fin-radiate', -15.6, 0, true], 'fin-implode': ['fin-implode', -11.4, 0, true], 'fin-crt': ['fin-crt', -13.7, 0, true], 'fin-hush': ['fin-hush', -17.1, 0, true],
     'fin-bleed': ['fin-bleed', -6.5, 0, true], 'fin-sink': ['fin-sink', -12.7, 0, true], 'fin-explode': ['fin-explode', -10.8, 0, true], 'fin-holes': ['fin-holes', -11.7, 0, true],
-    'fin-rainbow': ['fin-rainbow', -14.9, 0, true], 'fin-disintegrate': ['fin-disintegrate', -12.5, 0, true], 'fin-rapier': ['fin-rapier', -15, 0, true], 'fin-trident': ['fin-trident', -11, 0, true],
+    'fin-rainbow': ['fin-rainbow', -14.7, 0, true], 'fin-disintegrate': ['fin-disintegrate', -12.5, 0, true], 'fin-rapier': ['fin-rapier', -14.3, 0, true], 'fin-trident': ['fin-trident', -11, 0, true],
     'fin-flail': ['fin-flail', -14.9, 0, true], 'fin-sling': ['fin-sling', -8.6, 0, true], 'fin-stool': ['fin-stool', -10.2, 0, true], 'fin-sting': ['fin-sting', -12, 0, true],
-    'fin-ko': ['fin-ko', -9, 0, true], 'fin-storm': ['fin-storm', -11.6, 0, true], 'fin-quake': ['fin-quake', -8.8, 0, true], 'fin-wave': ['fin-wave', -11.1, 0, true],
-    'fin-breath': ['fin-breath', -13.5, 0, true], 'fin-spikes': ['fin-spikes', -12.5, 0, true], 'fin-drown': ['fin-drown', -11.4, 0, true],
+    'fin-ko': ['fin-ko', -9, 0, true], 'fin-storm': ['fin-storm', -13.2, 0, true], 'fin-quake': ['fin-quake', -8.8, 0, true], 'fin-wave': ['fin-wave', -11.1, 0, true],
+    'fin-spikes': ['fin-spikes', -12.5, 0, true], 'fin-drown': ['fin-drown', -11.4, 0, true], 'fin-gun': ['fin-gun', -8, 0, true], 'fin-gun-big': ['fin-gun-big', -11.5, 0, true],
+    'fin-gun-burst': ['fin-gun-burst', -11.4, 0, true], 'fin-gun-shot': ['fin-gun-shot', -12.9, 0, true], 'fin-laser': ['fin-laser', -10.6, 0, true], 'fin-flense': ['fin-flense', -12, 0, true],
+    'fin-twin': ['fin-twin', -15.1, 0, true], 'fin-cleave': ['fin-cleave', -13.3, 0, true], 'fin-fan': ['fin-fan', -5.8, 0, true], 'fin-longbow': ['fin-longbow', -14.5, 0, true],
+    'fin-antimatter': ['fin-antimatter', -9.4, 0, true], 'fin-eldritch': ['fin-eldritch', -11.3, 0, true], 'fin-sneak': ['fin-sneak', -10.8, 0, true], 'fin-kick': ['fin-kick', -5.4, 0, true],
+    'fin-headbutt': ['fin-headbutt', -10.4, 0, true], 'fin-bash': ['fin-bash', -14.6, 0, true], 'fin-lava': ['fin-lava', -14.5, 0, true], 'fin-pillar': ['fin-pillar', -10.2, 0, true],
+    'fin-smite': ['fin-smite', -9.8, 0, true], 'fin-skull': ['fin-skull', -11.3, 0, true], 'fin-moon': ['fin-moon', -17.8, 0, true], 'fin-spirits': ['fin-spirits', -14.9, 0, true],
+    'fin-breath-fire': ['fin-breath-fire', -12.8, 0, true], 'fin-breath-cold': ['fin-breath-cold', -13.3, 0, true], 'fin-breath-acid': ['fin-breath-acid', -13.8, 0, true], 'fin-breath-poison': ['fin-breath-poison', -13, 0, true],
+    'fin-breath-lightning': ['fin-breath-lightning', -14.5, 0, true], 'fin-breath-thunder': ['fin-breath-thunder', -13.5, 0, true], 'fin-breath-necrotic': ['fin-breath-necrotic', -12.9, 0, true], 'fin-breath-radiant': ['fin-breath-radiant', -13.5, 0, true],
+    'fin-breath-force': ['fin-breath-force', -11.9, 0, true], 'fin-breath-psychic': ['fin-breath-psychic', -12.8, 0, true], 'fin-grapple': ['fin-grapple', -10.6, 0, true], 'fin-dart': ['fin-dart', -9.1, 0, true],
     // </финалы ElevenLabs>
     'quest-seal': ['sealed', -16.3], 'dmg-sp-divine-smite': ['smite', -7.1],
     'card-flip-legendary': ['legend', -12],
@@ -91,6 +103,11 @@
     // круг ElevenLabs, выбор Мастера 17.12.2026: тяжёлый удар, натуральные 20 и 1 на карточке, сцена натуральной 1.
     // Анимации подогнаны под ноты: карточка 20 — static/fx-cards.css (nxf-crit), сцена 1 — static/fx-moments.css (.fxs-nat1)
     heavy: ['crush', -8.9], crit: ['fortune', -19.5], fumble: ['blunder', -25.1], nat1: ['flop', -13],
+    // круг 11, 23.12.2026: события, которые до этого играл синтез. По замерам, Мастер их ещё не слышал — остальные записи в лаборатории.
+    // Клинок сверкает на 0,16 с, след лапы падает на землю на 1,32 с, фигура встаёт из тумана с 1,40 с, новая цифра уровня — на 1,05 с
+    'crit-hit': ['crit-strike', -11, 0, true], 'shape-enter': ['beast', -11.7, 0, true], 'shape-revert': ['unshape', -16.3, 0, true], level: ['ascend', -18.7, 0, true],
+    'loot-stow': ['stow', -17.9], 'coins-count': [['coins-1', -14.5, 0, false, 'ElevenLabs 1'], ['coins-2', -18.8, 0, false, 'ElevenLabs 2']],
+    'jt-new': ['quill', -24], 'jt-drop': ['setaside', -25], 'jt-open': ['reopen', -17.5],
     // «Состояния и броски», выбор Мастера 18.12.2026 (отмечен в лаборатории кнопкой «В выбор»): записи вразнобой, громкость как в лаборатории
     'cond': [['hex-1', -20.6, 0, false, 'ElevenLabs 1'], ['hex-2', -19.5, 0, false, 'ElevenLabs 3'], ['hex-3', -16.1, 0, false, 'ElevenLabs 5'], ['hex-4', -14.0, 0, false, 'ElevenLabs 6'], ['hex-5', -18.4, 0, false, 'ElevenLabs 8']],
     'clear': [['cleanse-1', -22.3, 0, false, 'ElevenLabs 1'], ['cleanse-2', -21.3, 0, false, 'ElevenLabs 2'], ['cleanse-3', -18.6, 0, false, 'ElevenLabs 4'], ['cleanse-4', -17.1, 0, false, 'ElevenLabs 7']],
@@ -105,6 +122,147 @@
     'exh-warn': [['brink-1', -16.4, 0, false, 'ElevenLabs 1'], ['brink-2', -18.6, 0, false, 'ElevenLabs 2'], ['brink-3', -21.5, 0, false, 'ElevenLabs 3'], ['brink-4', -17.8, 0, false, 'ElevenLabs 4'], ['brink-5', -11.0, 0, false, 'ElevenLabs 5'], ['brink-6', -16.0, 0, false, 'ElevenLabs 6'], ['brink-7', -16.3, 0, false, 'ElevenLabs 7'], ['brink-8', -15.0, 0, false, 'ElevenLabs 8']],
     'exh-off': [['relief-1', -19.8, 0, false, 'ElevenLabs 2'], ['relief-2', -14.1, 0, false, 'ElevenLabs 3'], ['relief-3', -21.5, 0, false, 'ElevenLabs 5'], ['relief-4', -19.5, 0, false, 'ElevenLabs 6'], ['relief-5', -17.6, 0, false, 'ElevenLabs 7']]
   };
+  // обычные удары и урон — ElevenLabs, 23.12.2026 (Мастер: «обновить и обычные анимации урона, сделать к ним нормальные звуки»). Запись — один
+  // удар, он стоит на том же миге, что на карточке: [[файл, дБ], …] — записи вразнобой, дальше — повторы: сдвиги (с) для царапины, обычного
+  // и тяжёлого удара (второй взмах, пять ударов шквала, лучи «Мистического заряда»). Строки пишет docs/proposals/sounds-ai/tools/eleven_dmg.py
+  var HITS = {
+    // <удары ElevenLabs>
+    'dmg-blade': [[['hit/blade-1', -16.6], ['hit/blade-2', -16.7], ['hit/blade-3', -17.8]], [[0], [0], [0, 0.2]]],
+    'dmg-scimitar': [[['hit/scimitar-1', -16.9], ['hit/scimitar-2', -15.9]], [[0], [0], [0, 0.2]]],
+    'dmg-greatsword': [[['hit/greatsword-1', -15.6], ['hit/greatsword-2', -16.1]], [[0], [0], [0, 0.2]]],
+    'dmg-chop': [[['hit/chop-1', -10.3], ['hit/chop-2', -10.9]]],
+    'dmg-whip': [[['hit/whip-1', -14.8], ['hit/whip-2', -14.8], ['hit/whip-3', -15.1]], [[0], [0], [0, 0.22]]],
+    'dmg-stab': [[['hit/stab-1', -11.8], ['hit/stab-2', -13.8], ['hit/stab-3', -11.6]], [[0], [0], [0, 0.13]]],
+    'dmg-rapier': [[['hit/rapier-1', -15.6], ['hit/rapier-2', -15.7]], [[0], [0, 0.13, 0.26], [0, 0.13, 0.26, 0.39]]],
+    'dmg-sting': [[['hit/sting-1', -12.6], ['hit/sting-2', -12.1]]],
+    'dmg-lance': [[['hit/lance-1', -15.8], ['hit/lance-2', -14.8]]],
+    'dmg-tines': [[['hit/tines-1', -14.8], ['hit/tines-2', -14.1]]],
+    'dmg-pick': [[['hit/pick-1', -15.6], ['hit/pick-2', -14.2]]],
+    'dmg-flail': [[['hit/flail-1', -17.2], ['hit/flail-2', -18]], [[0], [0], [0, 0.22]]],
+    'dmg-bash': [[['hit/bash-1', -14.5], ['hit/bash-2', -12.8]]],
+    'dmg-club': [[['hit/club-1', -11.5], ['hit/club-2', -11.3]]],
+    'dmg-staff': [[['hit/staff-1', -10], ['hit/staff-2', -10]]],
+    'dmg-maul': [[['hit/maul-1', -11.8], ['hit/maul-2', -12]]],
+    'dmg-slam': [[['hit/slam-1', -8.2], ['hit/slam-2', -13]]],
+    'dmg-punch': [[['hit/punch-1', -9.9], ['hit/punch-2', -9.7], ['hit/punch-3', -9.4]]],
+    'dmg-kick': [[['hit/kick-1', -13.3], ['hit/kick-2', -11.5]]],
+    'dmg-headbutt': [[['hit/headbutt-1', -11.9], ['hit/headbutt-2', -9.8]]],
+    'dmg-flurry': [[['hit/flurry-1', -9.4], ['hit/flurry-2', -7.7], ['hit/flurry-3', -8.8]], [[0], [0, 0.09, 0.18], [0, 0.09, 0.18, 0.27, 0.36]]],
+    'dmg-shield': [[['hit/shield-1', -16.7], ['hit/shield-2', -14.3]]],
+    'dmg-improvised': [[['hit/improvised-1', -13], ['hit/improvised-2', -15.7]]],
+    'dmg-squeeze': [[['hit/squeeze-1', -10.5], ['hit/squeeze-2', -12], ['hit/squeeze-3', -13.2]], [[0], [0, 0.32, 0.64], [0, 0.32, 0.64]]],
+    'dmg-slamground': [[['hit/slamground-1', -11.4], ['hit/slamground-2', -9.1]]],
+    'dmg-bite': [[['hit/bite-1', -14.6], ['hit/bite-2', -15.6]]],
+    'dmg-claws': [[['hit/claws-1', -15.8], ['hit/claws-2', -12.5]]],
+    'dmg-tentacle': [[['hit/tentacle-1', -15], ['hit/tentacle-2', -14.9]]],
+    'dmg-arrow': [[['hit/arrow-1', -13.4], ['hit/arrow-2', -13]]],
+    'dmg-arrow-long': [[['hit/arrow-long-1', -13.4], ['hit/arrow-long-2', -13.3]], [[0], [0], [0, 0.15]]],
+    'dmg-bolt': [[['hit/bolt-1', -12.4], ['hit/bolt-2', -13.1]]],
+    'dmg-bolt-hand': [[['hit/bolt-hand-1', -15.5], ['hit/bolt-hand-2', -15.9]]],
+    'dmg-bolt-heavy': [[['hit/bolt-heavy-1', -10.7], ['hit/bolt-heavy-2', -10.5]]],
+    'dmg-dart': [[['hit/dart-1', -14.2], ['hit/dart-2', -14.4]]],
+    'dmg-needle': [[['hit/needle-1', -18.1], ['hit/needle-2', -18.2]]],
+    'dmg-sling': [[['hit/sling-1', -13.7], ['hit/sling-2', -11.7]]],
+    'dmg-javelin': [[['hit/javelin-1', -14.5], ['hit/javelin-2', -13.1]]],
+    'dmg-trident': [[['hit/trident-1', -13.5], ['hit/trident-2', -15.1]]],
+    'dmg-dagger': [[['hit/dagger-1', -7.2], ['hit/dagger-2', -12.2]]],
+    'dmg-axe-thrown': [[['hit/axe-thrown-1', -14.5], ['hit/axe-thrown-2', -14.9]]],
+    'dmg-hammer-thrown': [[['hit/hammer-thrown-1', -15.5], ['hit/hammer-thrown-2', -13.2]]],
+    'dmg-flask-fire': [[['hit/flask-fire-1', -15.6], ['hit/flask-fire-2', -16.5]]],
+    'dmg-flask-oil': [[['hit/flask-oil-1', -16.1], ['hit/flask-oil-2', -16.3]]],
+    'dmg-flask-holy': [[['hit/flask-holy-1', -16.2], ['hit/flask-holy-2', -17]]],
+    'dmg-torch': [[['hit/torch-1', -14.8], ['hit/torch-2', -15.5]]],
+    'dmg-sp-fire-bolt': [[['hit/sp-fire-bolt-1', -12.2], ['hit/sp-fire-bolt-2', -11.9]]],
+    'dmg-sp-acid-splash': [[['hit/sp-acid-splash-1', -16.4], ['hit/sp-acid-splash-2', -15.2]]],
+    'dmg-sp-acid-arrow': [[['hit/sp-acid-arrow-1', -14.7]]],
+    'dmg-sp-poison-spray': [[['hit/sp-poison-spray-1', -14.1], ['hit/sp-poison-spray-2', -13]]],
+    'dmg-sp-guiding-bolt': [[['hit/sp-guiding-bolt-1', -15.6], ['hit/sp-guiding-bolt-2', -17]]],
+    'dmg-sp-eldritch-blast': [[['hit/sp-eldritch-blast-1', -14.9], ['hit/sp-eldritch-blast-2', -14.2], ['hit/sp-eldritch-blast-3', -13.8]], [[0], [0, 0.16], [0, 0.16, 0.32]]],
+    'dmg-sp-ray-of-frost': [[['hit/sp-ray-of-frost-1', -19.8], ['hit/sp-ray-of-frost-2', -19.1]]],
+    'dmg-sp-scorching-ray': [[['hit/sp-scorching-ray-1', -13.7], ['hit/sp-scorching-ray-2', -14.1]], [[0], [0, 0.16], [0, 0.16, 0.32]]],
+    'dmg-sp-disintegrate': [[['hit/sp-disintegrate-1', -15.7], ['hit/sp-disintegrate-2', -15.1]]],
+    'dmg-sp-sacred-flame': [[['hit/sp-sacred-flame-1', -14.6], ['hit/sp-sacred-flame-2', -11.5]]],
+    'dmg-sp-sunbeam': [[['hit/sp-sunbeam-1', -12.9]]],
+    'dmg-sp-moonbeam': [[['hit/sp-moonbeam-1', -18.6], ['hit/sp-moonbeam-2', -19.7]]],
+    'dmg-sp-flame-strike': [[['hit/sp-flame-strike-1', -12.3]]],
+    'dmg-sp-lightning-bolt': [[['hit/sp-lightning-bolt-1', -14.5], ['hit/sp-lightning-bolt-2', -13.4]]],
+    'dmg-sp-call-lightning': [[['hit/sp-call-lightning-1', -11.4], ['hit/sp-call-lightning-2', -10.9]]],
+    'dmg-sp-chain-lightning': [[['hit/sp-chain-lightning-1', -15.9], ['hit/sp-chain-lightning-2', -17.2]], [[0, 0.18], [0, 0.18, 0.36], [0, 0.18, 0.36]]],
+    'dmg-sp-shocking-grasp': [[['hit/sp-shocking-grasp-1', -15.5], ['hit/sp-shocking-grasp-2', -16]]],
+    'dmg-sp-chill-touch': [[['hit/sp-chill-touch-1', -16.5], ['hit/sp-chill-touch-2', -15.3]]],
+    'dmg-sp-vampiric-touch': [[['hit/sp-vampiric-touch-1', -13.7]]],
+    'dmg-sp-inflict-wounds': [[['hit/sp-inflict-wounds-1', -15.6], ['hit/sp-inflict-wounds-2', -15.6]]],
+    'dmg-sp-vicious-mockery': [[['hit/sp-vicious-mockery-1', -18.7], ['hit/sp-vicious-mockery-2', -16.9], ['hit/sp-vicious-mockery-3', -17.7]]],
+    'dmg-sp-magic-missile': [[['hit/sp-magic-missile-1', -14.7], ['hit/sp-magic-missile-2', -16.2], ['hit/sp-magic-missile-3', -11.3]], [[0], [0, 0.12, 0.24], [0, 0.12, 0.24, 0.36, 0.48]]],
+    'dmg-sp-burning-hands': [[['hit/sp-burning-hands-1', -14.4], ['hit/sp-burning-hands-2', -15.9]]],
+    'dmg-sp-thunderwave': [[['hit/sp-thunderwave-1', -12.6], ['hit/sp-thunderwave-2', -12.9]]],
+    'dmg-sp-hellish-rebuke': [[['hit/sp-hellish-rebuke-1', -13.7]]],
+    'dmg-sp-spiritual-weapon': [[['hit/sp-spiritual-weapon-1', -14.5], ['hit/sp-spiritual-weapon-2', -15.2]]],
+    'dmg-sp-spirit-guardians': [[['hit/sp-spirit-guardians-1', -17.3], ['hit/sp-spirit-guardians-2', -16.3]]],
+    'dmg-sp-fireball': [[['hit/sp-fireball-1', -13.7], ['hit/sp-fireball-2', -12.6]]],
+    'dmg-sp-heat-metal': [[['hit/sp-heat-metal-1', -19.2], ['hit/sp-heat-metal-2', -18.6]]],
+    'dmg-sp-ice-storm': [[['hit/sp-ice-storm-1', -18.6], ['hit/sp-ice-storm-2', -18.6]]],
+    'dmg-sp-cone-of-cold': [[['hit/sp-cone-of-cold-1', -15.6], ['hit/sp-cone-of-cold-2', -16.6]]],
+    'dmg-sp-fire-storm': [[['hit/sp-fire-storm-1', -13.3]]],
+    'dmg-sp-wall-of-fire': [[['hit/sp-wall-of-fire-1', -14.4], ['hit/sp-wall-of-fire-2', -12.6]]],
+    'dmg-sp-cloudkill': [[['hit/sp-cloudkill-1', -16.6], ['hit/sp-cloudkill-2', -15.2]]],
+    'dmg-sp-finger-of-death': [[['hit/sp-finger-of-death-1', -12.5]]],
+    'dmg-sp-circle-of-death': [[['hit/sp-circle-of-death-1', -14.7]]],
+    'dmg-sp-blight': [[['hit/sp-blight-1', -16.3]]],
+    'dmg-sp-meteor-swarm': [[['hit/sp-meteor-swarm-1', -14], ['hit/sp-meteor-swarm-2', -15.1]], [[0, 0.24, 0.48, 0.72], [0, 0.24, 0.48, 0.72], [0, 0.24, 0.48, 0.72]]],
+    'dmg-sp-prismatic-spray': [[['hit/sp-prismatic-spray-1', -17.7], ['hit/sp-prismatic-spray-2', -18]]],
+    'dmg-sp-power-word-kill': [[['hit/sp-power-word-kill-1', -17.4]]],
+    'dmg-sp-storm-of-vengeance': [[['hit/sp-storm-of-vengeance-1', -14]]],
+    'dmg-sp-shatter': [[['hit/sp-shatter-1', -13.8], ['hit/sp-shatter-2', -17]]],
+    'dmg-sp-earthquake': [[['hit/sp-earthquake-1', -13.3]]],
+    'dmg-sp-phantasmal-killer': [[['hit/sp-phantasmal-killer-1', -16.4], ['hit/sp-phantasmal-killer-2', -13.3]]],
+    'dmg-sp-flame-blade': [[['hit/sp-flame-blade-1', -15.2], ['hit/sp-flame-blade-2', -15.3]]],
+    'dmg-sp-branding-smite': [[['hit/sp-branding-smite-1', -13.5]]],
+    'dmg-sneak': [[['hit/sneak-1', -15.6], ['hit/sneak-2', -16.1]]],
+    'dmg-fall': [[['hit/fall-1', -10.8], ['hit/fall-2', -11.7]]],
+    'dmg-spikes': [[['hit/spikes-1', -12], ['hit/spikes-2', -12.8]], [[0, 0.05, 0.1], [0, 0.05, 0.1, 0.15, 0.2], [0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3]]],
+    'dmg-trap-dart': [[['hit/trap-dart-1', -11.9]]],
+    'dmg-trap-fire': [[['hit/trap-fire-1', -15.9], ['hit/trap-fire-2', -17.5]]],
+    'dmg-boulder': [[['hit/boulder-1', -12.1], ['hit/boulder-2', -11.7]]],
+    'dmg-env-lava': [[['hit/env-lava-1', -16.5], ['hit/env-lava-2', -14.7]]],
+    'dmg-env-drown': [[['hit/env-drown-1', -13.7], ['hit/env-drown-2', -11.8]]],
+    'dmg-env-cold': [[['hit/env-cold-1', -17.7], ['hit/env-cold-2', -19.4]]],
+    'dmg-env-heat': [[['hit/env-heat-1', -16.3]]],
+    'dmg-env-acid': [[['hit/env-acid-1', -15.4]]],
+    'dmg-env-poison': [[['hit/env-poison-1', -16.1]]],
+    'dmg-env-bleed': [[['hit/env-bleed-1', -10.2], ['hit/env-bleed-2', -10.7]]],
+    'dmg-fire': [[['hit/fire-1', -13.6], ['hit/fire-2', -12.8]]],
+    'dmg-breath-fire': [[['hit/breath-fire-1', -12.3], ['hit/breath-fire-2', -12.6]]],
+    'dmg-cold': [[['hit/cold-1', -18.4], ['hit/cold-2', -16.6]]],
+    'dmg-breath-cold': [[['hit/breath-cold-1', -16.2], ['hit/breath-cold-2', -15.3]]],
+    'dmg-lightning': [[['hit/lightning-1', -17.5], ['hit/lightning-2', -17.1]]],
+    'dmg-breath-lightning': [[['hit/breath-lightning-1', -15.8], ['hit/breath-lightning-2', -15.2]]],
+    'dmg-thunder': [[['hit/thunder-1', -12.8], ['hit/thunder-2', -12]]],
+    'dmg-breath-thunder': [[['hit/breath-thunder-1', -13.1], ['hit/breath-thunder-2', -12.9]]],
+    'dmg-acid': [[['hit/acid-1', -15.3], ['hit/acid-2', -14.4]]],
+    'dmg-breath-acid': [[['hit/breath-acid-1', -14.4], ['hit/breath-acid-2', -14.5]]],
+    'dmg-poison': [[['hit/poison-1', -15.1], ['hit/poison-2', -16.2]]],
+    'dmg-breath-poison': [[['hit/breath-poison-1', -14], ['hit/breath-poison-2', -14.2]]],
+    'dmg-necrotic': [[['hit/necrotic-1', -14.6], ['hit/necrotic-2', -14.4]]],
+    'dmg-breath-necrotic': [[['hit/breath-necrotic-1', -13.4], ['hit/breath-necrotic-2', -12.7]]],
+    'dmg-radiant': [[['hit/radiant-1', -14.7], ['hit/radiant-2', -14.6]]],
+    'dmg-breath-radiant': [[['hit/breath-radiant-1', -13.8], ['hit/breath-radiant-2', -14.2]]],
+    'dmg-force': [[['hit/force-1', -11.4], ['hit/force-2', -13.7]]],
+    'dmg-breath-force': [[['hit/breath-force-1', -11.5], ['hit/breath-force-2', -12.4]]],
+    'dmg-psychic': [[['hit/psychic-1', -15.7], ['hit/psychic-2', -12.8]]],
+    'dmg-breath-psychic': [[['hit/breath-psychic-1', -14.4], ['hit/breath-psychic-2', -11.7]]],
+    'dmg-scimitar-2': [[['hit/scimitar-1', -16.9], ['hit/scimitar-2', -15.9]], [[0], [0, 0.2], [0, 0.2]]],
+    'dmg-stab-2': [[['hit/stab-1', -11.8], ['hit/stab-2', -13.8], ['hit/stab-3', -11.6]], [[0], [0, 0.13], [0, 0.13, 0.26]]],
+    'dmg-flail-2': [[['hit/flail-1', -17.2], ['hit/flail-2', -18]], [[0], [0, 0.22], [0, 0.22, 0.44]]],
+    'dmg-sp-produce-flame': [[['hit/sp-fire-bolt-1', -12.2], ['hit/sp-fire-bolt-2', -11.9]]],
+    'dmg-sp-harm': [[['hit/sp-inflict-wounds-1', -15.6], ['hit/sp-inflict-wounds-2', -15.6]]],
+    'dmg-sp-weird': [[['hit/sp-phantasmal-killer-1', -16.4], ['hit/sp-phantasmal-killer-2', -13.3]]],
+    'dmg-sp-stinking-cloud': [[['hit/sp-cloudkill-1', -16.6], ['hit/sp-cloudkill-2', -15.2]]]
+    // </удары ElevenLabs>
+  };
+  // царапина тише и чуть выше, тяжёлый удар громче и ниже: [какой список повторов, дБ, скорость]
+  var TIER = {light: [0, -4, 1.06], normal: [1, 0, 1], heavy: [2, 1.5, .94]};
+
   // старый звук там, где событие раньше звучало чужим сигналом: «Перерыв окончен» — как «Ваш ход!», материал — как уведомление
   var BEFORE = {handout: 'ping', 'break-end': 'turn'};
 
@@ -120,12 +278,12 @@
     }).catch(function (e) { delete decoded[name]; throw e; });
     return decoded[name];
   }
-  function playFile(a, name, db, delay, inStep) {
+  function playFile(a, name, db, delay, inStep, rate) {
     var out = FX.out(a), asked = a.currentTime, at = asked + (delay || 0) / (FX.speed || 1);
     return buffer(a, name).then(function (buf) {
       if (a.state === 'closed' || a.currentTime - asked > 1.5) return;      // опоздал больше чем на полторы секунды — уже не к месту
       var s = a.createBufferSource(), g = a.createGain();
-      s.buffer = buf; g.gain.value = Math.pow(10, db / 20);
+      s.buffer = buf; s.playbackRate.value = rate || 1; g.gain.value = Math.pow(10, db / 20);
       s.connect(g); g.connect(out); s.start(Math.max(at, a.currentTime), inStep ? Math.max(0, a.currentTime - at) : 0);
     }).catch(function () { /* без звука */ });
   }
@@ -139,7 +297,7 @@
      0 — у вида одна запись или выбрана прежняя версия звука («Старая», «Ранняя»): сцена идёт по прежним тактам. */
   var chosen = {};
   function hash(s) { var h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); }
-  function takes(kind) { var list = FILES[kind]; return list && typeof list[0] !== 'string' ? list : null; }
+  function takes(kind) { if (HITS[kind]) return HITS[kind][0]; var list = FILES[kind]; return list && typeof list[0] !== 'string' ? list : null; }
   FX.take = function (kind, d) {
     var list = takes(kind); if (!list) return 0;
     var v = FX.soundVersion(kind), one = /^take-(\d+)$/.exec(v), lab = /^ai-eleven-(\d+)$/.exec(v), n = 0;
@@ -159,14 +317,24 @@
     };
   }
 
+  // удар: какая запись — по событию (FX.take), повторы берут следующие записи
+  function hitTune(kind, h) {
+    return function (a, tier) {
+      var t = TIER[tier] || TIER.normal, c = chosen[kind], n = c && Date.now() - c.at < 3000 ? c.n - 1 : Math.floor(Math.random() * h[0].length), times = h[1] ? h[1][t[0]] : [0];
+      delete chosen[kind];
+      times.forEach(function (at, i) { var f = h[0][(n + i) % h[0].length]; playFile(a, f[0], f[1] + t[1] - (times.length > 2 ? 1.5 : 0), at, true, t[2] * (i % 2 ? 1.03 : 1)); });
+    };
+  }
+
   // версии: у вида, который уже звучал, — прежние версии и новая 'pick'; у нового места — только 'pick'
-  function addPick(kind, f) {
+  function addPick(kind, f, tune) {
     var versions = FX.soundVersions[kind];
     if (!versions) {
       var before = FX.TUNES[kind] || (BEFORE[kind] && function (a, tier) { var t = FX.TUNES[BEFORE[kind]]; return t && t(a, tier); });
       versions = FX.soundVersions[kind] = before ? {new: before} : {};
       FX.TUNES[kind] = function (a, tier) { var t = versions[FX.soundVersion(kind)]; return t && t(a, tier); };
     }
+    if (tune) { versions.pick = tune; f[0].forEach(function (x, i) { versions['take-' + (i + 1)] = fileTune([x[0], x[1], 0, true]); }); return; }
     versions.pick = typeof f[0] === 'string' ? fileTune(f) : takesTune(kind, f);
     if (typeof f[0] !== 'string') f.forEach(function (x, i) { versions['take-' + (i + 1)] = fileTune(x); });
   }
@@ -184,8 +352,9 @@
     return versionLabel(kind, id);
   };
   // какие звуки уже звучат файлами (выбор Мастера) — лаборатория собирает их внизу вкладки «Звуки»
-  FX.pickKinds = function () { return Object.keys(FILES); };
+  FX.pickKinds = function () { return Object.keys(FILES).concat(Object.keys(HITS)); };
   Object.keys(FILES).forEach(function (kind) { addPick(kind, FILES[kind]); });
+  Object.keys(HITS).forEach(function (kind) { addPick(kind, HITS[kind], hitTune(kind, HITS[kind])); });
 
   // заранее скачать файлы нового набора (браузер их кэширует; раскладываются в звук только при первом проигрывании)
   function prefetch() {
@@ -193,6 +362,8 @@
     // звуки финалов нужны только там, где бьют врагов: на странице боя и на телевизоре, звуки простоя — только на телевизоре. Остальным — по требованию
     var fight = window.TV || doc.querySelector('.combat-table');
     var names = {}; Object.keys(FILES).forEach(function (k) { if (!fight && /^fin-/.test(k) || !window.TV && /^downtime/.test(k)) return; (typeof FILES[k][0] === 'string' ? [FILES[k]] : FILES[k]).forEach(function (f) { names[f[0]] = 1; }); });
+    // удары нужны там, где карточки героев: оружие и виды урона — всем, заклинания, дыхание и ловушки заранее — бою и телевизору, остальным по требованию
+    if (fight || doc.querySelector('[data-fx-key]')) Object.keys(HITS).forEach(function (k) { if (fight || !/^dmg-(sp|breath|env|trap)/.test(k)) HITS[k][0].forEach(function (f) { names[f[0]] = 1; }); });
     Object.keys(names).forEach(function (n, i) { setTimeout(function () { load(n).catch(function () { delete bytes[n]; }); }, 300 * i); });
   }
   if (doc.readyState === 'complete') setTimeout(prefetch, 2500); else window.addEventListener('load', function () { setTimeout(prefetch, 2500); });

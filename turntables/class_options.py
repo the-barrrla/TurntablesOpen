@@ -32,7 +32,7 @@
 """
 from types import SimpleNamespace
 
-from turntables import feats_data
+from turntables import feats_data, multiclass, rest_sets
 
 SOURCES = {
     "PHB": "Книга игрока", "DMG": "Руководство Мастера", "SCAG": "Sword Coast Adventurer's Guide",
@@ -840,6 +840,8 @@ OPTIONS = {
     "weapon_master_w": {"name": "«Мастер оружия»: виды оружия", "type": "weapon", "filter": "any"},
     **{f"asi_{f}": {"name": "+1 к характеристике от черты", "type": "ability", "from": a, "optional": True} for f, a in FEAT_ASI.items()},
     **feats_data.SETS,
+    # меняются после отдыха: окно «Что дал отдых»
+    **rest_sets.SETS,
 }
 
 import json as _json
@@ -852,6 +854,25 @@ for _reference_key, _record in _option_reference.items():
         raise ValueError(f"Option source mapping must be reviewed: {_reference_key}")
     _item["desc"] = _record["text"]
 
+class Options(dict):
+    """Наборы вариантов; у второго и следующих классов общий набор хранится с пометкой класса ("fstyle@paladin",
+    turntables/multiclass.py) — это тот же набор."""
+    def __missing__(self, key):
+        if "@" in str(key):
+            return self[str(key).split("@")[0]]
+        raise KeyError(key)
+
+    def get(self, key, default=None):
+        try:
+            return self[key]
+        except KeyError:
+            return default
+
+    def __contains__(self, key):
+        return dict.__contains__(self, key) or "@" in str(key) and dict.__contains__(self, str(key).split("@")[0])
+
+
+OPTIONS = Options(OPTIONS)
 for _k, _s in OPTIONS.items():
     _s.setdefault("type", "opt")
     if _s["type"] == "opt":
@@ -861,9 +882,10 @@ for _k, _s in OPTIONS.items():
 # ==========================================================================
 # Сбор выборов и эффектов
 # ==========================================================================
-def context(level, mods):
+def context(level, mods, hero=None):
+    """Числа для эффектов умения: level — уровень класса, hero — уровень героя (от него бонус мастерства), если он другой."""
     m = dict(mods or {})
-    return SimpleNamespace(lvl=level, prof=2 + (level - 1) // 4, **{a: m.get(a, 0) for a in ("str", "dex", "con", "int", "wis", "cha")})
+    return SimpleNamespace(lvl=level, prof=2 + ((hero or level) - 1) // 4, **{a: m.get(a, 0) for a in ("str", "dex", "con", "int", "wis", "cha")})
 
 
 def _ev(v, c):
@@ -976,26 +998,66 @@ def item_req_ok(item, ctx_info):
     return True
 
 
-def gather(data, cls_id, sub_id, level, mods, features, spells_en=()):
+def _retag(v, table):
+    """Переименовывает ключи счётчиков внутри эффекта: у второго класса счётчик с тем же ключом — свой."""
+    if isinstance(v, str):
+        return table.get(v, v)
+    if isinstance(v, dict):
+        return {k: _retag(x, table) for k, x in v.items()}
+    if isinstance(v, (list, tuple)):
+        t = [_retag(x, table) for x in v]
+        return tuple(t) if isinstance(v, tuple) else t
+    return v
+
+
+def gather(data, cls_id, sub_id, level, mods, features, spells_en=(), groups=None):
     """Все выборы (слоты) и действующие эффекты персонажа.
 
-    features — умения класса и подкласса до текущего уровня (classes_data.features_up_to).
-    Возвращает {"slots": {набор: {"n", "only", "from": [умения]}}, "fx": {...}, "chosen": {набор: [варианты]}}.
+    features — умения класса и подкласса до текущего уровня (classes_data.features_up_to), расы, черт и предыстории.
+    groups — у мультикласса: [(класс, подкласс, уровень класса, его умения)]; тогда level — уровень героя, а features — всё,
+    что не от классов. Каждое умение считается по уровню своего класса, бонус мастерства — по уровню героя.
+    Возвращает {"slots": {набор: {"n", "only", "from": [умения]}}, "fx": {...}, "chosen": {набор: [варианты]}};
+    у мультикласса ещё "by" — {класс или "": свои "fx" и "chosen"} и "lvl_of" — {умение: уровень его класса}.
     """
-    c = context(level, mods)
     raw = data.get("choices") if isinstance(data.get("choices"), dict) else {}
-    info = {"level": level, "choices": raw, "spells_en": set(spells_en), "sub": sub_id}
-    variant_set = f"tce_{cls_id}"
-    variants = OPTIONS.get(variant_set, {}).get("by_id", {})
-    chosen_variants = [variants[x] for x in raw.get(variant_set, []) if x in variants and item_req_ok(variants[x], info)]
-    replaced = {r for v in chosen_variants for r in v.get("replaces", [])}
 
-    slots, fx = {}, {}
+    def one_who(cid, sid, lvl, key=""):
+        return SimpleNamespace(cid=cid, level=lvl, key=key, c=context(lvl, mods, level),
+                               info={"level": lvl, "choices": raw, "spells_en": set(spells_en), "sub": sid}, replaced=set())
+    hero = one_who(cls_id, sub_id, level)
+    whos = [(one_who(c_, s_, l_, c_), rows) for c_, s_, l_, rows in groups or []]
+    first = whos[0][0].cid if whos else cls_id
+    rows = [(w, f) for w, fs in whos for f in fs] + [(hero, f) for f in features]
+    replaced, variant_sets = set(), []
+    for w in [w for w, _ in whos] or [hero]:
+        variant_set = f"tce_{w.cid}"
+        variants = OPTIONS.get(variant_set, {}).get("by_id", {})
+        chosen_variants = [variants[x] for x in raw.get(variant_set, []) if x in variants and item_req_ok(variants[x], w.info)]
+        w.replaced = {r for v in chosen_variants for r in v.get("replaces", [])}
+        replaced |= w.replaced
+        if variants:
+            variant_sets.append((w, variant_set))
 
-    def add_slot(p, src):
-        if p.get("lvl") and level < p["lvl"]:
+    slots, fx, owner = {}, {}, {}
+    by = {w.key: {"fx": {}, "chosen": {}} for w, _ in whos + [(hero, None)]} if whos else {}
+    lvl_of = {}
+
+    def put(one, w, label):
+        table = {k: multiclass.res_key(k, w.cid, first) for k in multiclass.SHARED_RES} if w.key and w.cid != first else {}
+        if table:
+            one = _retag(_ev(one, w.c), table)
+        merge_fx(fx, one, w.c, label)
+        if by:
+            merge_fx(by[w.key]["fx"], one, w.c, label)
+            if w.key:
+                lvl_of.setdefault(label, w.level)
+
+    def add_slot(p, src, w):
+        if p.get("lvl") and w.level < p["lvl"]:
             return
-        s = slots.setdefault(p["set"], {"n": 0, "only": None, "from": []})
+        cls_id, key = w.cid, multiclass.choice_key(p["set"], w.cid, first) if w.key else p["set"]
+        owner.setdefault(key, w)
+        s = slots.setdefault(key, {"n": 0, "only": None, "from": []})
         if p["n"] is None or s["n"] is None:
             s["n"] = None
         else:
@@ -1005,17 +1067,17 @@ def gather(data, cls_id, sub_id, level, mods, features, spells_en=()):
         if src not in s["from"]:
             s["from"].append(src)
 
-    for f in features:
+    for w, f in rows:
         meta = f[3] if len(f) > 3 and isinstance(f[3], dict) else {}
-        if meta.get("key") in replaced:
+        if meta.get("key") in w.replaced:
             continue
         for p in meta.get("picks", []):
-            add_slot(p, f[1])
+            add_slot(p, f[1], w)
         for one in _fx_list(meta.get("fx")):
-            if not one.get("lvl") or level >= one["lvl"]:
-                merge_fx(fx, one, c, f[1])
-    if variants:
-        add_slot(P(variant_set, None), "Опциональные умения")
+            if not one.get("lvl") or w.level >= one["lvl"]:
+                put(one, w, f[1])
+    for w, variant_set in variant_sets:
+        add_slot(P(variant_set, None), "Опциональные умения", w)
 
     # выбранные варианты могут давать новые выборы — повторяем, пока набор слотов растёт
     chosen, granted = {}, set()
@@ -1029,7 +1091,7 @@ def gather(data, cls_id, sub_id, level, mods, features, spells_en=()):
             vals = [x for x in raw.get(set_id, []) if isinstance(x, str)]
             if spec["type"] == "opt":
                 vals = [x for x in vals if x in spec["by_id"] and (slot["only"] is None or x in slot["only"])
-                        and item_req_ok(spec["by_id"][x], info)]
+                        and item_req_ok(spec["by_id"][x], owner[set_id].info)]
             if slot["n"] is not None:
                 vals = vals[:slot["n"]]
             chosen[set_id] = vals
@@ -1039,31 +1101,36 @@ def gather(data, cls_id, sub_id, level, mods, features, spells_en=()):
                 continue
             for x in vals:
                 for k, one in enumerate(_fx_list(spec["by_id"][x].get("fx"))):
-                    if not one.get("lvl") or level >= one["lvl"]:
+                    if not one.get("lvl") or owner[set_id].level >= one["lvl"]:
                         for j, p in enumerate(one.get("picks", [])):
                             if (set_id, x, k, j) not in granted:
                                 granted.add((set_id, x, k, j))
-                                add_slot(p, spec["by_id"][x]["name"])
+                                add_slot(p, spec["by_id"][x]["name"], owner[set_id])
         if {k: v["n"] for k, v in slots.items()} == before:
             break
 
     # эффекты выбранного
     for set_id, vals in chosen.items():
-        spec = OPTIONS[set_id]
+        spec, w = OPTIONS[set_id], owner[set_id]
+        if by:
+            by[w.key]["chosen"][set_id] = vals
         if spec["type"] == "opt":
             for x in vals:
                 it = spec["by_id"][x]
                 for one in _fx_list(it.get("fx")):
-                    if not one.get("lvl") or level >= one["lvl"]:
-                        merge_fx(fx, one, c, it["name"])
+                    if not one.get("lvl") or w.level >= one["lvl"]:
+                        put(one, w, it["name"])
         elif spec["type"] == "skill":
             key = "expert" if spec.get("mode") == "expert" else "skills"
-            merge_fx(fx, {key: vals}, c, spec["name"])
+            put({key: vals}, w, spec["name"])
         elif spec["type"] == "weapon":
-            merge_fx(fx, {"weapons": vals}, c, spec["name"])
+            put({"weapons": vals}, w, spec["name"])
             if set_id == "kensei_weapon":
                 fx.setdefault("kensei", []).extend(vals)
-    return {"slots": slots, "fx": fx, "chosen": chosen, "replaced": replaced}
+    out = {"slots": slots, "fx": fx, "chosen": chosen, "replaced": replaced}
+    if by:
+        out.update(by=by, lvl_of=lvl_of, set_of={k: w.key for k, w in owner.items()})
+    return out
 
 
 def item_view(set_id, x):
@@ -1083,7 +1150,7 @@ def client_options(spell_info=None):
     for k, s in OPTIONS.items():
         d = {"name": s["name"], "type": s["type"]}
         for key in ("mode", "from", "level", "classes", "school", "ritual", "book", "names", "filter", "optional", "swap",
-                    "class_from"):
+                    "class_from", "rest"):
             if key in s:
                 d[key] = s[key]
         if s["type"] == "opt":

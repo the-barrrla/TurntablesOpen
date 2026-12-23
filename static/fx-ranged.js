@@ -1,15 +1,14 @@
-/* Ролики урона: всё, что летит — стрелы, болты, дротики, камни, метательное оружие и склянки.
-   У каждого снаряда свой рисунок, траектория, скорость, вращение, поведение после попадания и звук.
-   Подключается после fx-melee.js (берёт его кирпичики из FX.DMG.p). */
+/* Ролики урона: всё, что летит — стрелы, болты, дротики, камни, пули, метательное оружие и склянки. Рисует движок ударов static/fx-strike.js:
+   снаряд летит по дуге со следом, вонзается и дрожит либо разбивается; лёгкий удар — задел и улетел.
+   Подключается после fx-melee.js. Время полёта (fly) — оно же миг удара в записи звука. */
 (function () {
   'use strict';
   var FX = window.FX;
-  if (!FX || !FX.DMG || !FX.DMG.p) return;
-  var H = FX.h, DMG = FX.DMG, P = DMG.p, T = P.T, by = P.by, rnd = H.rnd, tn = FX.tone, noise = FX.noise, nz = FX.nz;
-  var STEEL = 'var(--fx-steel)';
+  if (!FX || !FX.DMG || !FX.DMG.strike) return;
+  var DMG = FX.DMG, S = DMG.sprites, ST = DMG.strike, C = DMG.C, MAT = DMG.MAT, r = DMG.math.r, tn = FX.tone, noise = FX.noise, nz = FX.nz;
 
   /* ---------- рисунки снарядов: направлены вправо, остриё — правый край ---------- */
-  var S = {
+  Object.assign(S, {
     arrow: ['0 0 44 10', '<path d="M6 5H38" stroke="#c9a66b" stroke-width="1.3"/><polygon points="44,5 36,2 36,8" fill="#dfe6ee"/><polygon points="0,0.5 8,4.4 8,5.6 0,9.5 3.5,5" fill="#d9483b"/><polygon points="4,1.5 12,4.6 12,5.4 4,8.5 7,5" fill="#f2e6c9"/>'],
     arrowL: ['0 0 60 10', '<path d="M8 5H52" stroke="#8a6a3d" stroke-width="1.5"/><polygon points="60,5 50,1.8 50,8.2" fill="#cfd6df"/><polygon points="0,0.5 10,4.3 10,5.7 0,9.5 4.5,5" fill="#2b2b2b"/><polygon points="5,1.5 15,4.5 15,5.5 5,8.5 9,5" fill="#4a4a4a"/>'],
     bolt: ['0 0 28 10', '<rect x="2" y="3.6" width="20" height="2.8" rx="1" fill="#7a5a36"/><polygon points="28,5 21,1.6 21,8.4" fill="#cfd6df"/><polygon points="0,2 4,3.6 4,6.4 0,8 1.5,5" fill="#8b8f96"/>'],
@@ -27,101 +26,102 @@
     flask: ['0 0 12 16', '<path d="M4 1h4v3l3 5v5.5a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V9l3-5z" fill="var(--liq)" stroke="#e8eef5" stroke-width=".8"/><rect x="3.6" y="0" width="4.8" height="2" fill="#b08850"/>'],
     bullet: ['0 0 46 6', '<polygon points="0,3 36,1.4 36,4.6" fill="#ffd98a" opacity=".55"/><rect x="34" y="1" width="10" height="4" rx="2" fill="#ffe9b8"/>'],
     torch: ['0 0 32 10', '<rect x="0" y="4" width="20" height="2.4" rx="1" fill="#7a5a36"/><ellipse cx="26" cy="5" rx="6" ry="4" fill="#ffb23a"/><ellipse cx="27" cy="5" rx="3.4" ry="2.2" fill="#fff3b0"/>']
+  });
+  // len — длина в размерах удара (c.u), fly — полёт (с), arc — высота дуги, spin — обороты, stick — остаётся в цели, wob — дрожит, more/gap — сколько ещё и через сколько
+  var F = {
+    shortbow: {spr: 'arrow', len: .85, fly: .26, arc: .3, stick: 1, wob: 1, sound: 'dmg-arrow'},
+    longbow: {spr: 'arrowL', len: 1.1, fly: .24, arc: .14, stick: 1, wob: 1.3, second: 1, sound: 'dmg-arrow-long'},
+    'crossbow-light': {spr: 'bolt', len: .52, fly: .16, stick: 1, wob: .2, dust: 1, crack: 3, sound: 'dmg-bolt'},
+    'crossbow-hand': {spr: 'boltH', len: .36, fly: .16, stick: 1, wob: .2, small: 1, sound: 'dmg-bolt-hand'},
+    'crossbow-heavy': {spr: 'boltV', len: .66, fly: .14, stick: 1, dust: 1, crack: 6, ring: 1, sound: 'dmg-bolt-heavy'},
+    // огнестрел: пуля — светящийся росчерк, долетает за 0,02 с — попадание видно вместе с выстрелом; more — сколько ещё пуль догоняет (очередь, дробь)
+    pistol: {gun: 1, fly: .02, small: 1, sound: 'dmg-gun'}, musket: {gun: 1.4, fly: .02, ring: 1, crack: 6, sound: 'dmg-gun-big'},
+    'pistol-automatic': {gun: 1, fly: .02, small: 1, more: 2, gap: .09, sound: 'dmg-gun-burst'}, revolver: {gun: 1.15, fly: .02, sound: 'dmg-gun'},
+    'rifle-hunting': {gun: 1.5, fly: .02, ring: 1, crack: 6, sound: 'dmg-gun-big'}, 'rifle-automatic': {gun: 1.1, fly: .02, more: 2, gap: .09, sound: 'dmg-gun-burst'},
+    shotgun: {gun: .8, fly: .02, more: 6, gap: 0, spread: .42, ring: 1, sound: 'dmg-gun-shot'},
+    dart: {spr: 'dart', len: .5, fly: .26, arc: .3, stick: 1, wob: .8, small: 1, sound: 'dmg-dart'},
+    blowgun: {spr: 'needle', len: .4, fly: .16, stick: 1, small: 1, venom: 1, sound: 'dmg-needle'},
+    sling: {spr: 'stone', len: .17, fly: .2, arc: .3, spin: 1, dent: .7, crack: 6, stone: 1, sound: 'dmg-sling'},
+    javelin: {spr: 'javelin', len: 1.45, fly: .3, arc: .45, stick: 1, wob: 1, ring: 1, crack: 3, sound: 'dmg-javelin'},
+    'spear-thrown': {spr: 'spear', len: 1.3, fly: .3, arc: .4, stick: 1, wob: .9, ring: 1, sound: 'dmg-javelin'},
+    'trident-thrown': {spr: 'trident', len: 1.15, fly: .3, arc: .34, stick: 1, wob: .9, prongs: 1, splash: 1, sound: 'dmg-trident'},
+    'dagger-thrown': {spr: 'dagger', len: .55, fly: .28, arc: .2, spin: 2, stick: 1, wob: .7, sound: 'dmg-dagger'},
+    'handaxe-thrown': {spr: 'axe', len: .6, fly: .32, arc: .3, spin: 1.5, stick: 1, wob: .5, chop: 1, crack: 5, sound: 'dmg-axe-thrown'},
+    'light-hammer-thrown': {spr: 'hammer', len: .56, fly: .32, arc: .3, spin: 1.5, dent: 1, crack: 4, ring: 1, sound: 'dmg-hammer-thrown'},
+    'alchemists-fire': {spr: 'flask', len: .26, fly: .34, arc: .55, spin: 1.5, flask: 'fire', liq: '#ff8a2a', sound: 'dmg-flask-fire'},
+    oil: {spr: 'flask', len: .26, fly: .34, arc: .55, spin: 1.5, flask: 'oil', liq: '#d9a43a', sound: 'dmg-flask-oil'},
+    'holy-water': {spr: 'flask', len: .26, fly: .34, arc: .55, spin: 1.5, flask: 'holy', liq: '#bfe3ff', sound: 'dmg-flask-holy'},
+    torch: {spr: 'torch', len: .62, fly: .32, arc: .3, spin: 1.5, flask: 'torch', sound: 'dmg-torch'}
   };
-  // fly — время полёта (с), arc — высота дуги (% высоты карточки), spin — оборотов в градусах, hold — сколько снаряд остаётся в цели,
-  // wob — дрожание, stick — остаётся в цели, origin — вокруг чего вращается (хвост у стрелы — остриё, у кувыркающихся — центр)
-  var C = {
-    shortbow: {spr: 'arrow', w: 46, fly: .30, arc: 26, stick: 1, wob: .55, sound: 'dmg-arrow'},
-    longbow: {spr: 'arrowL', w: 62, fly: .24, arc: 12, stick: 1, wob: .8, second: 1, sound: 'dmg-arrow-long'},
-    'crossbow-light': {spr: 'bolt', w: 30, fly: .14, arc: 0, stick: 1, wob: 0, dust: 1, sound: 'dmg-bolt'},
-    'crossbow-hand': {spr: 'boltH', w: 20, fly: .12, arc: 0, stick: 1, wob: 0, small: 1, sound: 'dmg-bolt-hand'},
-    'crossbow-heavy': {spr: 'boltV', w: 38, fly: .10, arc: 0, stick: 1, wob: 0, dust: 1, ring: 1, knock: 1, sound: 'dmg-bolt-heavy'},
-    // огнестрел: пуля со светящимся следом; more — сколько ещё пуль догоняет (очередь, дробь)
-    pistol: {spr: 'bullet', w: 40, fly: .08, arc: 0, stick: 0, dust: 1, small: 1, sound: 'dmg-gun'},
-    musket: {spr: 'bullet', w: 50, fly: .08, arc: 0, stick: 0, dust: 1, ring: 1, knock: 1, sound: 'dmg-gun-big'},
-    'pistol-automatic': {spr: 'bullet', w: 40, fly: .08, arc: 0, stick: 0, small: 1, more: 1, gap: .09, sound: 'dmg-gun'},
-    revolver: {spr: 'bullet', w: 44, fly: .08, arc: 0, stick: 0, dust: 1, sound: 'dmg-gun'},
-    'rifle-hunting': {spr: 'bullet', w: 56, fly: .07, arc: 0, stick: 0, dust: 1, ring: 1, knock: 1, sound: 'dmg-gun-big'},
-    'rifle-automatic': {spr: 'bullet', w: 46, fly: .07, arc: 0, stick: 0, more: 2, gap: .09, sound: 'dmg-gun-burst'},
-    shotgun: {spr: 'bullet', w: 28, fly: .08, arc: 0, stick: 0, more: 3, gap: .015, knock: 1, sound: 'dmg-gun-big'},
-    dart: {spr: 'dart', w: 30, fly: .26, arc: 22, stick: 1, wob: .4, sound: 'dmg-dart'},
-    blowgun: {spr: 'needle', w: 24, fly: .12, arc: 0, stick: 1, wob: 0, small: 1, venom: 1, sound: 'dmg-needle'},
-    sling: {spr: 'stone', w: 10, fly: .20, arc: 28, stick: 0, crack: 1, sound: 'dmg-sling'},
-    javelin: {spr: 'javelin', w: 76, fly: .34, arc: 38, stick: 1, wob: .7, sound: 'dmg-javelin'},
-    'spear-thrown': {spr: 'spear', w: 68, fly: .30, arc: 34, stick: 1, wob: .6, sound: 'dmg-javelin'},
-    'trident-thrown': {spr: 'trident', w: 60, fly: .30, arc: 30, stick: 1, wob: .6, splash: 1, sound: 'dmg-trident'},
-    'dagger-thrown': {spr: 'dagger', w: 34, fly: .26, arc: 20, spin: 720, center: 1, stick: 1, wob: .35, sound: 'dmg-dagger'},
-    'handaxe-thrown': {spr: 'axe', w: 32, fly: .28, arc: 24, spin: 540, center: 1, stick: 1, wob: .3, chop: 1, sound: 'dmg-axe-thrown'},
-    'light-hammer-thrown': {spr: 'hammer', w: 30, fly: .28, arc: 24, spin: 540, center: 1, stick: 0, dent: 1, sound: 'dmg-hammer-thrown'},
-    'alchemists-fire': {spr: 'flask', w: 16, fly: .34, arc: 44, spin: 540, center: 1, stick: 0, flask: 'fire', liq: '#ff8a2a', sound: 'dmg-flask-fire'},
-    oil: {spr: 'flask', w: 16, fly: .34, arc: 44, spin: 540, center: 1, stick: 0, flask: 'oil', liq: '#d9a43a', sound: 'dmg-flask-oil'},
-    'holy-water': {spr: 'flask', w: 16, fly: .34, arc: 44, spin: 540, center: 1, stick: 0, flask: 'holy', liq: '#bfe3ff', sound: 'dmg-flask-holy'},
-    torch: {spr: 'torch', w: 38, fly: .30, arc: 24, spin: 540, center: 1, stick: 0, torch: 1, sound: 'dmg-torch'}
-  };
-  function deg(r) { return (r * 180 / Math.PI).toFixed(1); }
+  var GLASS = ['#ffffff', '#d8ecf6', '#a9cfe0'], GUN = ['#ffc25a', '#fff6d8'];
 
-  // один выстрел: летящий спрайт + возвращает момент попадания и точку
-  function flight(c, tier, sh, dy) {
-    var left = Math.random() < .5, graze = tier === 'light' && !c.flask, hit = {};
-    var iy = graze ? (Math.random() < .5 ? 14 : 86) : 50 + rnd(-9, 9) + (dy || 0), ix = 50 + rnd(-12, 12);
-    var x0 = left ? -16 : 116, x1 = graze ? (left ? 124 : -24) : ix;
-    var y0 = c.arc ? iy - 14 - rnd(0, 10) : iy + rnd(-8, 8), y1 = graze ? iy + (iy < 50 ? -6 : 6) : iy;
-    var yp = c.arc ? Math.min(y0, y1) - c.arc : (y0 + y1) / 2;
-    var f = c.fly * (graze ? 1.25 : 1), dx = (x1 - x0) * 3, a0, a1;
-    if (c.spin) { a0 = rnd(0, 360); a1 = a0 + c.spin * (left ? 1 : -1); }
-    else if (c.arc) { a0 = Math.atan2(2 * (yp - y0), dx); a1 = Math.atan2(2 * (y1 - yp), dx); a0 = deg(a0); a1 = deg(a1); }
-    else { a0 = a1 = deg(Math.atan2(y1 - y0, dx)); }
-    var p = graze ? (ix - x0) / (x1 - x0) : 1, life = c.stick && !graze ? f + (c.wob || .3) + .55 : f * (graze ? 1.04 : 1);
-    var spr = S[c.spr], ar = c.ar || (function () { var v = spr[0].split(' '); return v[3] / v[2]; })();
-    hit.html = '<span class="fxp' + (c.stick && !graze ? ' stick' : ' gone') + (c.center ? ' mid' : '') + '" style="--x0:' + x0 + '%;--x1:' + x1.toFixed(1) + '%;--y0:' + y0.toFixed(1) + '%;--yp:' + yp.toFixed(1) +
-      '%;--y1:' + y1.toFixed(1) + '%;--a0:' + a0 + 'deg;--a1:' + a1 + 'deg;--f:' + f.toFixed(2) + 's;--d:' + sh.toFixed(2) + 's;--life:' + life.toFixed(2) + 's;--w:' + c.w + 'px;--ar:' + ar.toFixed(3) +
-      ';--wob:' + (c.wob || .01) + 's;' + (c.liq ? '--liq:' + c.liq : '') + '"><span class="fxp-s"><svg viewBox="' + spr[0] + '" preserveAspectRatio="none" aria-hidden="true">' + spr[1] + '</svg></span></span>';
-    hit.t = sh + f * p; hit.x = ix; hit.y = iy; hit.graze = graze;
-    return hit;
+  function pierced(c, f, h) {                                   // попадание остриём, камнем, обухом
+    var k = f.small ? .7 : 1, back = h.a > 1 ? 0 : Math.PI;
+    if (!f.dent) c.hole(h.x, h.y, c.u * .05 * k, h.t, 1.05);
+    if (f.prongs) [-1, 1].forEach(function (d) { c.hole(h.x - c.dir * c.u * .03, h.y + d * c.u * .12, c.u * .04, h.t, 1.05); });
+    c.glint(h.x, h.y, c.u * c.by(.26, .4, .54) * k, C.steel, h.t, .2);
+    c.drops(h.x, h.y, c.by(2, 7, 13) * k, {t: h.t, a: back, s: .8, v: c.u * c.by(2, 3, 4) * k, size: c.u * .05});
+    c.sparks(h.x, h.y, c.by(3, 6, 10) * k, {t: h.t, v: c.u * 4 * k, life: .3, g: 200, size: 1.9});
+    if (f.dent) { c.dent(h.x, h.y, c.u * c.by(.26, .42, .56) * f.dent, h.t, 1.1); c.star(h.x, h.y, c.u * c.by(.26, .42, .54) * f.dent, C.stone, h.t); }
+    if (f.crack) c.cracks(h.x, h.y, {t: h.t, n: c.by(3, f.crack, f.crack + 3), len: c.u * c.by(.25, .45, .7), r0: c.u * (f.dent ? .12 : .05), life: 1.1});
+    if (f.dust || f.stone) { c.puff(h.x, h.y, c.by(2, 4, 6), {t: h.t, v: c.u * .9, size: c.u * .12, al: .26}); c.chips(h.x, h.y, c.by(3, 7, 12), {t: h.t, v: c.u * 3.6, size: c.u * .04, cols: MAT.rock}); }
+    if (f.ring && c.tier) c.shock(h.x, h.y, c.u * c.by(.5, .75, 1.1), {t: h.t, col: C.steel, w: c.u * .06, life: .36});
+    if (f.chop) { c.slash([h.x - c.dir * c.u * .1, h.y - c.u * .3, h.x, h.y, h.x + c.dir * c.u * .06, h.y + c.u * .28], {t: h.t - .04, w: 1, dur: .04, wound: 1.1, ww: c.u * .07, jag: 2.2}); c.chips(h.x, h.y, c.by(3, 8, 13), {t: h.t, v: c.u * 3.6, size: c.u * .045, cols: MAT.wood}); }
+    if (f.venom) { c.bloom(h.x, h.y, c.u * .4, C.poison[0], h.t, .7, .7); c.bubbles(c.by(3, 5, 8), {t: h.t + .05, x: h.x, sx: c.u * .2, y: h.y, size: c.u * .045, col: C.poison}); c.drops(h.x, h.y, c.by(2, 5, 8), {t: h.t, v: c.u * 2, cols: ['#8be06a', '#c8f79a'], size: c.u * .04}); }
+    if (f.splash) c.drops(h.x, h.y, c.by(4, 8, 12), {t: h.t, v: c.u * 3, cols: ['#bfe2ff', '#8ec4f0', '#ffffff'], size: c.u * .045});
   }
-  function flames(n, t, x) {
-    var h = '';
-    for (var i = 0; i < n; i++) h += '<i class="fxd-flame" style="left:' + (x + rnd(-22, 22)).toFixed(1) + '%;--s:' + Math.round(rnd(12, 22)) + 'px;--d:' + (t + rnd(0, .35)).toFixed(2) + 's"></i>';
-    return h;
-  }
-
-  // последствия попадания
-  function impact(c, tier, hit) {
-    var h = '', x = hit.x, y = hit.y, t = hit.t, tt = hit.graze ? 'light' : tier;
-    if (c.flask || c.torch) {
-      var shards = P.bits(x, y, by(tt, 3, 6, 9), by(tt, 26, 40, 56), 'rgba(235,245,255,.95)', t);
-      if (c.flask === 'fire') h += P.flash(x, y, by(tt, 60, 100, 150), 'var(--fx-fire)', t, true) + flames(by(tt, 3, 6, 10), t, x) + P.bits(x, y, by(tt, 4, 8, 12), by(tt, 30, 46, 66), 'var(--fx-fire)', t) + shards;
-      else if (c.flask === 'oil') h += P.flash(x, y, by(tt, 46, 76, 110), 'rgba(217,164,58,.9)', t, true) + P.bits(x, y, by(tt, 5, 9, 14), by(tt, 26, 40, 56), 'rgba(217,164,58,.95)', t) + P.ring(x, y, by(tt, 40, 70, 100), 'rgba(217,164,58,.9)', t + .04, 3) + shards;
-      else if (c.flask === 'holy') h += P.flash(x, y, by(tt, 60, 100, 150), 'var(--fx-radiant)', t, true) + P.bits(x, y, by(tt, 5, 9, 14), by(tt, 32, 50, 70), 'var(--fx-radiant)', t, 'fxc-glint') + P.ring(x, y, by(tt, 50, 84, 120), 'var(--fx-radiant)', t + .04, 2) + shards;
-      else h += P.flash(x, y, by(tt, 28, 44, 64), 'var(--fx-fire)', t, true) + P.bits(x, y, by(tt, 4, 8, 12), by(tt, 30, 46, 64), 'var(--fx-fire)', t) + flames(by(tt, 1, 3, 5), t, x);
-      return h;
+  function broken(c, f, h) {                                    // склянка лопнула, содержимое разлилось
+    var k = c.by(.7, 1, 1.35);
+    if (f.flask !== 'torch') { c.chips(h.x, h.y, c.by(6, 11, 17), {t: h.t, v: c.u * 4.4, size: c.u * .045, cols: GLASS, add: !c.pale, a: -1.57, s: 1.8}); c.glint(h.x, h.y, c.u * .5 * k, C.cold, h.t, .2); }
+    if (f.flask === 'fire') {
+      c.bloom(h.x, h.y, c.u * 1.1 * k, C.fire[0], h.t, .5); c.wash('#ff7a1a', h.t, 1.1, .3, true); c.sparks(h.x, h.y, c.by(6, 12, 20), {t: h.t, col: C.fire, v: c.u * 4.4, life: .7, g: 300});
+      c.fire(c.by(4, 7, 10), {t: h.t, x0: h.x - c.u * .5 * k, x1: h.x + c.u * .5 * k, y: Math.min(c.h, h.y + c.u * .28), h: c.u * .75 * k, life: 1.1, round: 1}); c.fire(c.by(6, 11, 17), {t: h.t + .12, x0: h.x - c.u * 1.2 * k, x1: h.x + c.u * 1.2 * k, h: c.u * .42 * k, life: 1.15, round: 1});
+      c.puff(h.x, h.y - c.u * .3, c.by(2, 4, 7), {t: h.t + .3, vy: -c.u * .5, size: c.u * .2, rgb: '60,52,48', al: .3, jit: .5});
+    } else if (f.flask === 'oil') {
+      c.drops(h.x, h.y, c.by(10, 20, 32), {t: h.t, v: c.u * 3.4, cols: ['#d9a43a', '#a8761e', '#f0cd7c'], size: c.u * .075}); c.dent(h.x, h.y, c.u * .5 * k, h.t, 1.2);
+      c.drips(c.by(3, 5, 8), {t: h.t + .05, x: h.x, sx: c.u * .6 * k, y: h.y, len: Math.max(10, c.h - h.y), w: c.u * .04, col: ['#c08a24', '#ffe6a8'], life: 1.3}); c.bloom(h.x, h.y, c.u * .7 * k, '#d9a43a', h.t, .4, .7);
+    } else if (f.flask === 'holy') {
+      c.bloom(h.x, h.y, c.u * 1.1 * k, C.radiant[0], h.t, .7); c.drops(h.x, h.y, c.by(8, 15, 24), {t: h.t, v: c.u * 3.4, cols: ['#dff2ff', '#ffffff', '#ffe9a0'], size: c.u * .055}); c.shock(h.x, h.y, c.u * .9 * k, {t: h.t, col: C.radiant, w: c.u * .05, life: .5});
+      c.motes(c.by(8, 16, 26), {t: h.t + .05, x: h.x, sx: c.u * .7, y: h.y, sy: c.u * .2, size: c.u * .03}); c.puff(h.x, h.y, c.by(2, 4, 6), {t: h.t + .1, vy: -c.u * .5, size: c.u * .16, rgb: '255,246,214', al: .26, jit: .4});
+    } else {
+      c.star(h.x, h.y, c.u * .5 * k, C.fire, h.t, .16); c.sparks(h.x, h.y, c.by(10, 20, 32), {t: h.t, col: C.fire, v: c.u * 4.6, life: .8, g: 420}); c.dent(h.x, h.y, c.u * .34 * k, h.t, 1);
+      c.fire(c.by(3, 4, 6), {t: h.t, x0: h.x - c.u * .26 * k, x1: h.x + c.u * .26 * k, y: h.y + c.u * .18, h: c.u * .55 * k, life: .8, round: 1}); c.puff(h.x, h.y, 3, {t: h.t + .2, vy: -c.u * .5, size: c.u * .16, rgb: '70,62,58', al: .28});
     }
-    h += P.flash(x, y, by(tt, 16, 26, 40), STEEL, t) + P.blood(x, y, tt, t);
-    if (c.dust) h += P.dust(x, y, tt, t);
-    if (c.ring && !hit.graze) h += P.ring(x, y, by(tier, 50, 80, 120), STEEL, t + .02, 3) + P.svg(P.cracks(x, y, tier, t));
-    if (c.crack && !hit.graze) h += P.ring(x, y, by(tier, 36, 56, 80), STEEL, t, 2) + P.svg(P.cracks(x, y, tier === 'light' ? 'normal' : tier, t, STEEL));
-    if (c.chop && !hit.graze) h += P.svg(P.cracks(x, y, 'normal', t));
-    if (c.dent && !hit.graze) h += P.flash(x, y, by(tier, 40, 64, 90), 'rgba(240,235,225,.9)', t, true) + P.ring(x, y, by(tier, 50, 84, 120), STEEL, t + .02, 3);
-    if (c.venom) h += P.bits(x, y, by(tt, 3, 5, 8), by(tt, 24, 34, 46), 'var(--fx-poison)', t);
-    if (c.splash) h += P.bits(x, y, by(tt, 3, 6, 9), by(tt, 30, 44, 60), 'rgba(170,210,255,.9)', t);
-    return h;
+  }
+  function shot(c, f, t, dy, first) {                           // пуля: росчерк, пробоина, искры и дымок
+    var y = c.y + dy * c.u, x = c.x + r(-.12, .12) * c.u * (f.more ? 1.6 : 1), x0 = c.dir > 0 ? Math.max(-20, x - c.u * 5) : Math.min(c.w + 20, x + c.u * 5), k = f.gun, back = c.dir > 0 ? Math.PI : 0;
+    if (c.tier === 0 && first) { c.beam(x0, y, c.dir > 0 ? c.w + 20 : -20, y - c.u * .1, {t: t, col: GUN, w: c.u * .02 * k, life: .14, grow: .05}); c.slash([x - c.u * .25, y, x, y - c.u * .02, x + c.u * .25, y - c.u * .04], {t: t, w: 1, dur: .03, wound: .8, ww: c.u * .03}); c.sparks(x, y, 5, {t: t + .04, col: GUN, v: c.u * 4, life: .3}); return; }
+    c.beam(x0, y - r(-.06, .06) * c.u, x, y, {t: t, col: GUN, w: c.u * .026 * k, life: .15, grow: .05});
+    c.hole(x, y, c.u * .042 * k, t + f.fly, 1.15, ['#ffd08a', '#3a2a22']); c.star(x, y, c.u * c.by(.2, .32, .44) * k, GUN, t + f.fly, .13);
+    c.sparks(x, y, c.by(4, 8, 12) * k, {t: t + f.fly, a: back, s: 1, col: GUN, v: c.u * 6, life: .4}); c.drops(x, y, c.by(1, 4, 8), {t: t + f.fly, v: c.u * 3, size: c.u * .042});
+    c.puff(x, y, c.by(1, 2, 3), {t: t + f.fly, vy: -c.u * .3, v: 20, size: c.u * .1, rgb: '200,196,190', al: .26});
   }
 
-  function make(c) {
-    return function (d, tier, sh) {
-      var shots = [flight(c, tier, sh)];
-      if (tier === 'heavy' && c.second) shots.push(flight(c, tier, sh + .14, rnd(-12, 12)));       // длинный лук: догоняющая вторая стрела
-      for (var i = 0; i < (c.more || 0); i++) shots.push(flight(c, tier === 'heavy' ? 'normal' : tier, sh + c.gap * (i + 1), rnd(-20, 20)));
-      var h = '<span class="fxd" style="inset:0">' + shots.map(function (s) { return s.html + impact(c, tier, s); }).join('') + '</span>';
-      var hostName = c.flask || c.torch ? by(tier, 'fx-nudge', 'fx-shake', 'fx-shake-big') : c.knock ? by(tier, 'fx-shake', 'fx-push', 'fx-push') :
-        c.dent || c.crack ? by(tier, 'fx-nudge', 'fx-dent', 'fx-dent') : by(tier, 'fx-nudge', 'fx-shake', c.small ? 'fx-shake' : 'fx-shake-big');
-      return {html: h, host: hostName, sound: c.sound};
-    };
+  function make(f) {
+    var host = f.flask ? ['fx-nudge', 'fx-shake', 'fx-shake-big'] : f.ring ? ['fx-shake', 'fx-push', 'fx-push'] : f.dent ? ['fx-nudge', 'fx-dent', 'fx-dent'] : ['fx-nudge', 'fx-shake', f.small ? 'fx-shake' : 'fx-shake-big'];
+    return ST({host: host, sound: f.sound}, function (c) {
+      var i, h;
+      if (f.gun) {
+        for (i = 0; i <= (f.more || 0); i++) shot(c, f, i * (f.gap || 0), f.more ? r(-1, 1) * (f.spread || .2) : 0, !i);
+        if (f.ring && c.tier) c.shock(c.x, c.y, c.u * c.by(.5, .8, 1.2), {t: f.fly, col: C.stone, w: c.u * .06, life: .36});
+        if (f.crack && c.tier) c.cracks(c.x, c.y, {t: f.fly, n: f.crack, len: c.u * c.by(.3, .45, .7), r0: c.u * .06});
+        return;
+      }
+      function fire(t, dy) {
+        var graze = c.tier === 0 && !f.flask, y = c.y + (graze ? c.u * .26 * (Math.random() < .5 ? -1 : 1) : dy * c.u);
+        h = c.shoot({spr: f.spr, len: c.u * f.len, fly: f.fly, arc: f.arc, spin: f.spin, stick: f.stick, wob: f.wob, t: t, y: y, x: c.x + (dy ? r(-.3, .3) * c.u : 0), liq: f.liq, graze: graze,
+          trail: f.flask === 'fire' || f.flask === 'torch' ? C.fire : f.flask === 'holy' ? C.radiant : C.steel, tw: c.u * (f.len > 1 ? .045 : .03)});
+        if (f.flask === 'torch') for (i = 0; i < 12; i++) c.add({x: c.x - c.dir * c.u * (1.6 - i * .14), y: h.y - c.u * .2 * Math.sin(i / 12 * 3), vx: r(-20, 20), vy: r(-10, 40), k: 1, g: 120, s: r(2, 3.4), life: r(.3, .7), wait: f.fly * i / 12, color: '#ffb24a', glow: true, add: true});
+        (f.flask ? broken : pierced)(c, f, h);
+        if (graze) c.slash([h.x - c.dir * c.u * .3, h.y, h.x, h.y - c.u * .02, h.x + c.dir * c.u * .34, h.y + c.u * .03], {t: h.t - .02, w: 1, dur: .04, wound: .9, ww: c.u * .035});
+      }
+      fire(0, 0);
+      if (c.tier === 2 && f.second) fire(.15, .24);             // длинный лук: догоняющая вторая стрела
+    });
   }
-  Object.keys(C).forEach(function (id) { DMG.add('w:' + id, make(C[id])); });
-  ['alchemists-fire', 'oil', 'holy-water', 'torch'].forEach(function (id) { DMG.add('i:' + id, make(C[id])); });
-  DMG.thrown = Object.keys(C);
-  DMG.flight = flight; DMG.sprites = S; DMG.flames = flames;      // для заклинательных снарядов (fx-spells.js)
+  Object.keys(F).forEach(function (id) { DMG.add('w:' + id, make(F[id])); });
+  ['alchemists-fire', 'oil', 'holy-water', 'torch'].forEach(function (id) { DMG.add('i:' + id, make(F[id])); });
+  DMG.thrown = Object.keys(F);
 
   /* ---------- звук: момент попадания совпадает с временем полёта снаряда ---------- */
   var TUNES = FX.TUNES;
@@ -133,11 +133,12 @@
   TUNES['dmg-bolt'] = function (a, t) { var k = v(t); noise(a, 0, .03, .35 * k, 3500); nz(a, .02, .08, .1 * k, 3000, 1500); tn(a, 110, .14, .12, 'sine', .25 * k, 60); noise(a, .14, .05, .15 * k, 1000); };
   TUNES['dmg-bolt-hand'] = function (a, t) { var k = v(t); noise(a, 0, .03, .15 * k, 4200); tn(a, 130, .12, .06, 'sine', .12 * k, 80); noise(a, .12, .03, .08 * k, 2500); };
   TUNES['dmg-bolt-heavy'] = function (a, t) { var k = v(t); noise(a, 0, .05, .4 * k, 2500); tn(a, 85, .1, .22, 'sine', .5 * k, 40); noise(a, .1, .08, .3 * k, 700); if (t === 'heavy') tn(a, 60, .12, .4, 'sine', .4, 35); };
+  // выстрелы звучат записями ElevenLabs (fx-picks.js); здесь — запасной синтез, если файл не загрузился
   // выстрел: сухой хлопок, низкий толчок и короткий раскат; пуля долетает почти сразу
-  function shot(a, at, k) { noise(a, at, .035, .5 * k, 1800); tn(a, 150, at, .14, 'sine', .45 * k, 45); nz(a, at + .02, .28, .2 * k, 1400, 180, 'lowpass'); }
-  TUNES['dmg-gun'] = function (a, t) { shot(a, 0, .8 * v(t)); };
-  TUNES['dmg-gun-big'] = function (a, t) { var k = v(t); shot(a, 0, k); tn(a, 70, .02, .35, 'sine', .4 * k, 32); nz(a, .06, .6, .12 * k, 700, 90, 'lowpass'); };
-  TUNES['dmg-gun-burst'] = function (a, t) { for (var i = 0; i < 3; i++) shot(a, i * .09, .7 * v(t)); };
+  function shot2(a, at, k) { noise(a, at, .035, .5 * k, 1800); tn(a, 150, at, .14, 'sine', .45 * k, 45); nz(a, at + .02, .28, .2 * k, 1400, 180, 'lowpass'); }
+  TUNES['dmg-gun'] = function (a, t) { shot2(a, 0, .8 * v(t)); };
+  TUNES['dmg-gun-big'] = function (a, t) { var k = v(t); shot2(a, 0, k); tn(a, 70, .02, .35, 'sine', .4 * k, 32); nz(a, .06, .6, .12 * k, 700, 90, 'lowpass'); };
+  TUNES['dmg-gun-burst'] = function (a, t) { for (var i = 0; i < 3; i++) shot2(a, i * .09, .7 * v(t)); };
   TUNES['dmg-dart'] = function (a, t) { var k = v(t); nz(a, 0, .12, .1 * k, 2200, 1500); noise(a, .26, .03, .12 * k, 3000); tn(a, 200, .26, .06, 'sine', .1 * k, 120); quiver(a, .27, 520, .02 * k, .25); };
   TUNES['dmg-needle'] = function (a, t) { var k = v(t); nz(a, 0, .06, .1 * k, 1200, 900); noise(a, .12, .02, .1 * k, 4000); };
   TUNES['dmg-sling'] = function (a, t) { var k = v(t); tn(a, 300, 0, .14, 'sine', .06 * k, 500); tn(a, 340, .1, .12, 'sine', .06 * k, 700); tn(a, 130, .2, .1, 'sine', .3 * k, 70); noise(a, .2, .04, .2 * k, 1500); if (t === 'heavy') noise(a, .22, .05, .2, 2800); };
@@ -150,4 +151,7 @@
   TUNES['dmg-flask-oil'] = function (a, t) { var k = v(t); nz(a, 0, .3, .08 * k, 900, 500); glass(a, .34, k); nz(a, .34, .2, .2 * k, 700, 300); tn(a, 140, .36, .12, 'sine', .15 * k, 80); };
   TUNES['dmg-flask-holy'] = function (a, t) { var k = v(t); nz(a, 0, .3, .08 * k, 900, 500); glass(a, .34, k); tn(a, 1046, .36, 1, 'sine', .06 * k); tn(a, 1568, .36, .8, 'sine', .03 * k); nz(a, .34, .25, .1 * k, 6000, 4000); };
   TUNES['dmg-torch'] = function (a, t) { var k = v(t); nz(a, 0, .28, .12 * k, 500, 300); tn(a, 120, .3, .1, 'sine', .25 * k, 70); nz(a, .3, .2, .15 * k, 300, 1500, 'lowpass'); noise(a, .32, .04, .12 * k, 3500); };
+  TUNES['dmg-gun-shot'] = function (a, t) { TUNES['dmg-gun-big'](a, t); for (var i = 0; i < 6; i++) noise(a, .06 + Math.random() * .1, .02, .1 * v(t), 2200); };
+  TUNES['dmg-gun-laser'] = function (a, t) { var k = v(t); tn(a, 1400, 0, .18, 'sawtooth', .07 * k, 220); tn(a, 120, .02, .16, 'sine', .3 * k, 55); nz(a, .08, .3, .05 * k, 5000, 2500); };
+  TUNES['dmg-gun-antimatter'] = function (a, t) { var k = v(t); tn(a, 90, 0, .5, 'sine', .4 * k, 34); tn(a, 420, .02, .4, 'triangle', .06 * k, 90); nz(a, .1, .6, .1 * k, 1800, 200); };
 })();

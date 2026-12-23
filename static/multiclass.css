@@ -1,0 +1,116 @@
+/* Мультикласс: выбор растущего класса при повышении, вкладки подготовки, кости хитов по видам, классы и порядок уровней
+   в конструкторе. Общие плашки и вид кнопки — plates.css. */
+
+/* ---------- повышение: «Какой класс растёт» ---------- */
+.mcl-pick { display: grid; gap: var(--sp-5); margin: 0 0 var(--sp-5); padding: var(--sp-5); border: var(--border-w) solid color-mix(in srgb, var(--accent) 65%, var(--border)); border-radius: var(--r-xl);
+  background: var(--accent-faint); }
+.mcl-pick p { margin: 0; }
+.mcl-pick .lu-group-head p { margin-top: var(--sp-2); }
+.mcl-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr)); gap: var(--sp-4); }
+.mcl-card { position: relative; display: flex; align-items: flex-start; gap: var(--sp-4); width: 100%; margin: 0; padding: var(--sp-4) 2.9em var(--sp-4) var(--sp-4); border: var(--border-w) solid; border-radius: var(--r-lg);
+  color: var(--text); font: inherit; text-align: left; text-decoration: none; }
+.mcl-card:focus-visible, .mcl-opt:focus-visible, .mcl-tab:focus-visible { outline: 2px solid var(--accent2); outline-offset: 2px; }
+.mcl-ic { flex: none; display: grid; place-items: center; width: 2.4rem; aspect-ratio: 1; border: var(--border-w) solid var(--accent); border-radius: 50%; color: var(--accent2); background: var(--accent-soft); font-size: var(--fs-xl); line-height: 1; }
+.mcl-ic .ic { width: 1.4rem; height: 1.4rem; }
+.mcl-body { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.mcl-body > b { display: block; font-family: var(--font-head); font-size: var(--fs-lg); }
+.mcl-body small, .mcl-body .muted { display: block; color: var(--muted); font-size: var(--fs-sm); }
+.mcl-body ul { margin: var(--sp-2) 0 0; padding-left: 1.05em; font-size: var(--fs-md); }
+.mcl-body li { margin: .1em 0; }
+.mcl-all { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr)); gap: var(--sp-3); }
+.mcl-all[hidden] { display: none; }
+.mcl-opt { position: relative; display: flex; align-items: center; gap: var(--sp-4); min-height: var(--touch); padding: var(--sp-2) 2.9em var(--sp-2) var(--sp-4); border: var(--border-w) solid var(--border); border-radius: var(--r-md);
+  color: var(--text); text-decoration: none; }
+.mcl-opt > .ic { flex: none; width: 1.35rem; height: 1.35rem; color: var(--accent2); }
+.mcl-opt b, .mcl-opt small { display: block; line-height: 1.3; }
+.mcl-opt small { color: var(--muted); font-size: var(--fs-sm); }
+.mcl-opt.no { border-style: dashed; background: transparent; }
+.mcl-opt.no > .ic, .mcl-opt.no b { color: var(--muted); }
+.mcl-why { padding: var(--sp-3) var(--sp-4); border: var(--border-w) solid var(--warn-line); border-radius: var(--r-md); background: var(--warn-soft); }
+.mcl-profs { display: grid; gap: var(--sp-3); }
+.mcl-profs p { margin: 0; }
+@media (max-width: 700px) { .mcl-pick { padding: var(--sp-4); } }
+
+/* ---------- подготовка заклинаний: вкладка на класс ---------- */
+.mcl-tabs { display: flex; flex-wrap: wrap; gap: var(--sp-3); margin: var(--sp-4) 0 0; }
+.mcl-tab { display: flex; align-items: center; gap: var(--sp-3); min-height: var(--touch); padding: var(--sp-2) var(--sp-4); border: var(--border-w) solid var(--border); border-radius: var(--r-md); color: var(--text); text-decoration: none; }
+.mcl-tab > .ic { flex: none; width: 1.4rem; height: 1.4rem; color: var(--accent2); }
+.mcl-tab b, .mcl-tab small { display: block; line-height: 1.3; }
+.mcl-tab small { color: var(--muted); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+span.mcl-tab { border-style: dashed; }
+/* недоступное тише того, что можно нажать: в «Аркаде» рамка темы чёрная и толстая */
+.mcl-opt.no, span.mcl-tab { border-color: color-mix(in srgb, var(--text) 22%, transparent); }
+@media (max-width: 700px) { .mcl-tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); } .mcl-tab { min-width: 0; } }
+
+/* ---------- кости хитов по видам: трекер, отдых ---------- */
+.mcl-pools { display: grid; gap: var(--sp-4); }
+.mcl-back { display: grid; gap: var(--sp-3); margin-top: var(--sp-4); padding: var(--sp-4); border: var(--border-w) solid var(--accent); border-radius: var(--r-md); background: var(--accent-soft); }
+.mcl-back p { margin: 0; }
+.mcl-back-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
+.mcl-adds { display: inline-flex; flex-wrap: wrap; gap: var(--sp-3); }
+.mcl-adds small { margin-left: .3em; color: var(--muted); }
+@media (max-width: 700px) {
+  .mcl-adds .btn { flex-direction: column; gap: 0; line-height: 1.2; }
+  .mcl-adds small { margin-left: 0; }
+}
+
+/* ---------- лист и отряд ---------- */
+.mcl-line { display: block; }
+.mcl-line > .ic { width: 1em; height: 1em; vertical-align: -.12em; color: var(--accent2); }
+.mcl-cell { display: block; white-space: nowrap; }
+.mcl-cell > .ic { width: 1em; height: 1em; vertical-align: -.12em; color: var(--accent2); }
+.mcl-two { display: grid; gap: .1em; }
+.mcl-two i { display: inline-flex; align-items: center; justify-content: center; gap: .25em; font-style: normal; }
+.mcl-two .ic { width: .75em; height: .75em; color: var(--accent2); }
+.mcl-spells { margin: var(--sp-5) 0; padding: var(--sp-4) var(--sp-5); border: var(--border-w) solid var(--border); border-radius: var(--r-lg); }
+.mcl-sp-head { display: flex; align-items: center; gap: var(--sp-4); }
+.mcl-sp-head b, .mcl-sp-head small { display: block; }
+.mcl-sp-head b { font-family: var(--font-head); font-size: var(--fs-lg); }
+.mcl-sp-head small { color: var(--muted); font-size: var(--fs-sm); }
+.mcl-prep { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-3); margin-top: var(--sp-4); padding-top: var(--sp-3); border-top: var(--border-w) dashed var(--border); }
+.mcl-path { list-style: none; display: flex; flex-wrap: wrap; gap: var(--sp-3); margin: var(--sp-2) 0 0; padding: 0; }
+.mcl-path li { display: grid; justify-items: center; gap: .1em; min-width: 3.9rem; padding: var(--sp-3); border: var(--border-w) solid var(--border); border-radius: var(--r-md); background: var(--panel); }
+.mcl-path .ic { width: 1.15rem; height: 1.15rem; color: var(--accent2); }
+.mcl-path b { line-height: 1.15; font-variant-numeric: tabular-nums; }
+.mcl-shared .pp-grid { margin-top: var(--sp-4); }
+.mcl-path small { color: var(--muted); font-size: var(--fs-xs); white-space: nowrap; }
+
+/* ---------- конструктор: классы героя и порядок уровней ---------- */
+.mcl-ed { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); container: mcl-ed / inline-size; }
+.mcl-ed p { margin: 0; }
+.mcl-ed-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-2) var(--sp-4); }
+.mcl-ed-top b { color: var(--accent2); font-size: var(--fs-2xl); font-variant-numeric: tabular-nums; }
+.mcl-ed-row { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(10rem, 16rem) auto var(--touch); align-items: center; gap: var(--sp-3) var(--sp-4); padding: var(--sp-4) 0; border-top: var(--border-w) solid var(--border); }
+.mcl-ed-name { min-width: 0; }
+.mcl-ed-name b, .mcl-ed-name small { display: block; }
+.mcl-ed-name small { color: var(--muted); font-size: var(--fs-sm); }
+.mcl-ed-row .icon-btn { width: var(--touch); height: var(--touch); font-size: var(--fs-2xl); line-height: 1; }
+.mcl-ed-sub.btn { width: 100%; min-height: var(--touch); margin: 0; }
+.mcl-ed-sub.btn[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.mcl-ed-sub.is-need { border-color: var(--red); }
+.mcl-ed-lv { min-width: 2ch; font-size: var(--fs-xl); text-align: center; font-variant-numeric: tabular-nums; }
+.mcl-ed-row > .mcl-ed-lv { grid-column: span 2; }
+.mcl-ed-add { width: 100%; border-style: dashed; }
+.mcl-ed .mcl-path li { padding: 0; }
+.mcl-ed .mcl-path button { display: grid; justify-items: center; gap: .1em; width: 100%; min-height: var(--touch); padding: var(--sp-3); border: 0; border-radius: inherit; background: none; color: inherit; font: inherit; cursor: grab; }
+.mcl-ed .mcl-path li.on { border-color: var(--accent); background: var(--accent-strong); }
+.mcl-ed-ok { color: var(--green); }
+.mcl-ed-bad { color: var(--red); }
+/* колонка конструктора на планшете уже окна: подкласс уходит под имя, счётчик остаётся рядом */
+@container mcl-ed (max-width: 48rem) {
+  .mcl-ed-row { grid-template-columns: auto minmax(0, 1fr) auto var(--touch); }
+  .mcl-ed-row .mcl-ed-sub { grid-column: 2 / -1; grid-row: 2; }
+}
+@media (max-width: 700px) {
+  .mcl-ed-row { grid-template-columns: auto minmax(0, 1fr) var(--touch); }
+  .mcl-ed-row .mcl-ed-name { grid-column: 2; grid-row: 1; }
+  .mcl-ed-row .icon-btn { grid-column: 3; grid-row: 1; }
+  .mcl-ed-row .mcl-ed-sub { grid-column: 1 / -1; grid-row: auto; }
+  .mcl-ed-row .stepper { grid-column: 1 / -1; justify-self: start; }
+  .mcl-ed-row > .mcl-ed-lv { grid-column: 3; grid-row: 1; }
+  .mcl-ed .mcl-path { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.4rem, 1fr)); }
+  .mcl-ed .mcl-path button { padding-inline: var(--sp-1); }
+  .mcl-path li { min-width: 0; }
+}
+@media (max-width: 700px) { .mcl-shared .mcl-path { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.4rem, 1fr)); } }
+.mcl-pools .hdk-row, .mcl-pools .counter { justify-content: flex-start; }

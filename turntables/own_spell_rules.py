@@ -24,8 +24,10 @@ from turntables import bestiary as B
 from turntables import combat_rules as CR
 from turntables import dnd_data as D
 from turntables import marks as M
+from turntables import spell_numbers as SN
 from turntables import tracker as T
 from turntables.spell_effects import cname, has_cond, put_mark
+from turntables.spell_numbers_data import PARTS2          # второй вид урона справочных: «на основе» подставляет его сам
 
 PREFIX = "own-"
 MAX_RULES = 8
@@ -78,9 +80,6 @@ PRESETS = {
     "heroes-feast": [{"k": "defense", "dt": "poison", "imm": True}, {"k": "condimm", "cond": "frightened"},
                      {"k": "condimm", "cond": "poisoned"}],
 }
-# второй вид урона справочных: в их числах один вид, «на основе» подставляет второй сам
-PARTS2 = {"flame-strike": {"dmg": "4к6", "dt": "fire"}, "ice-storm": {"dmg": "4к6", "dt": "cold"},
-          "meteor-swarm": {"dmg": "20к6", "dt": "bludg"}, "destructive-wave": {"dmg": "5к6", "dt": "radiant"}}
 BASE_MAXHP = T.MAXHP_SPELLS
 _base_hints = None          # подсказки справочных заклинаний (spell_effects), задаются в install
 
@@ -188,7 +187,10 @@ def hint(sp, nums, page=False):
     if not rules and not part:
         return None
     bits = [describe(r, page) for r in rules]
-    if part:
+    boom = SN.burst_of(sp["id"]) if sp.get("id") and part else None          # на основе «Ледяного кинжала»: второй урон — взрыв, у него свой шаг
+    if boom:
+        bits.append(f"взрыв {part['dmg']} {CR.DTYPE_IN[part['dt']]} по спасброску — цели и всем в {boom['ft']} футах, и при промахе")
+    elif part:
         bits.append(f"ещё {part['dmg']} {CR.DTYPE_IN[part['dt']]}" + ("" if page else " — вторая строка урона уже добавлена"))
     if any(r["k"] in LASTING for r in rules):
         dur = (sp.get("duration") or "").lower()
@@ -200,7 +202,7 @@ def hint(sp, nums, page=False):
     pool = any(r["k"] == "pool" for r in rules)
     effect = "none" if pool else "damage" if nums.get("dmg") else "heal" if nums.get("heal") else "none"
     out = {"effect": effect, "text": "; ".join(bits) + ".", "restore": None, "energy": False, "amount": None}
-    if part:
+    if part and not boom:
         out["part"] = {"dt": CR.DTYPE_RU[part["dt"]], "dice": part["dmg"]}
     return out
 

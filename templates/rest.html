@@ -3,26 +3,29 @@
 {% import "_medkit.html" as mk with context %}
 {% block head_extra %}<link rel="stylesheet" href="{{ asset('charwin.css') }}"><link rel="stylesheet" href="{{ asset('night.css') }}">{% endblock %}
 {% block content %}
-<section class="charwin cw2 turn-win rest-win">
+<section class="charwin cw2 turn-win rest-win plates">
   <header class="cw-head"><div class="cw-headline">
     <h1>{{ icon('u-rest-short') }} Короткий отдых: {{ ch.name }}</h1>
-    <p class="cw-meta muted small">Кости хитов к{{ die }} · Телосложение {{ '%+d'|format(con) }} к каждому кубику</p>
+    <p class="cw-meta muted small">Кости хитов {% if pools %}{% for p in pools %}{{ ' и ' if loop.last and not loop.first else ', ' if not loop.first }}к{{ p.die }}{% endfor %}{% else %}к{{ die }}{% endif %} · Телосложение {{ '%+d'|format(con) }} к каждому кубику</p>
   </div></header>
 
   <div class="cw-layout">
     <aside class="cw-side" aria-label="Состояние героя">
       <details class="cw-sheet" open>
-        <summary><span>Состояние</span><small>{{ ch.name }}</small></summary>
+        <summary><span>Состояние</span></summary>
         <div class="cw-sheet-body">
         <div class="rest-status">
           <div class="rest-hp">
             <span class="trk-label">Хиты</span>
-            <b class="rest-hp-num">{{ tv.hp if tv.hp is not none else '?' }}</b> / {{ tv.hp_max or '?' }}{% if tv.temp %} <span class="muted">(+{{ tv.temp }} врем.)</span>{% endif %}
+            <span class="cw-big">{{ tv.hp if tv.hp is not none else '?' }} <small>из {{ tv.hp_max or '?' }}{% if tv.temp %} и {{ tv.temp }} врем.{% endif %}</small></span>
             <div class="hpbar"><span style="width: {{ tv.pct }}%"></span></div>
           </div>
           <div class="rest-hd">
-            <span class="trk-label">Кости хитов</span>
-            <b>{{ left }}</b> из {{ ch.calc.level }} · к{{ die }}
+            <span class="trk-label">Осталось костей хитов</span>
+            <div class="rest-kinds">{% for p in pools or [{'die': die, 'left': left, 'max': ch.calc.level, 'who': ''}] %}
+              <div class="rest-kind-row"><span class="die-face">к{{ p.die }}</span><span><b>{{ p.left }}</b> из {{ p.max }}{% if p.who %} <small>{{ p.who }}</small>{% endif %}</span>
+                <span class="cw-pips" aria-hidden="true">{% for i in range(p.max) %}<i{{ ' class="on"'|safe if i < p.left }}></i>{% endfor %}</span></div>{% endfor %}
+            </div>
           </div>
         </div>
         {% set spent = dice|selectattr('locked')|rejectattr('x', 'defined')|list %}{% set extra = dice|selectattr('x', 'defined')|list %}
@@ -33,28 +36,15 @@
     <div class="cw-main">
     {{ mk.kit_pick(kits, 'hd-add') }}
     {% if entry.kit %}{% set paid = entry.kit|fromjson %}<p class="kit-line small">{{ icon('u-heart') }} <b>Набор целителя</b> <span class="kit-who">{{ paid.n }}: заряд потрачен, осталось {{ paid.left }}</span></p>{% endif %}
-    <details class="rest-rules" {{ 'open' if not dice }}>
-      <summary>{{ icon('u-scroll') }} Правила</summary>
-      <ol>
-        <li>Бросайте настоящий <b>к{{ die }}</b> за столом. За каждый бросок тратится одна кость хитов.</li>
-        <li>Нажмите <b>«+ кубик»</b>, и появится поле. Впишите, что выпало: целое число <b>от 1 до {{ die }}</b>.</li>
-        <li>Нажмите <b>«{{ icon('u-lock') }} Закрепить»</b>. Закреплённое значение изменить нельзя.</li>
-        <li>Следующий кубик можно добавить, <b>только когда закреплён предыдущий</b>.</li>
-        <li>Добавленный кубик <b>удалить нельзя</b>: закончить отдых можно, только когда все кубики закреплены.</li>
-        <li>Каждый кубик лечит на выпавшее + модификатор Телосложения ({{ '%+d'|format(con) }}), но не меньше 0{% if durable %} (с чертой «Выносливый» не меньше {{ 2 * con }}){% endif %}.</li>
-        <li>Кости хитов возвращаются на долгом отдыхе (половина от уровня, минимум одна).</li>
-      </ol>
-    </details>
-
     {% if rest.status != 'open' %}
     <p class="flash flash-ok">Отдых завершён Мастером.</p>
     {% endif %}
 
     <section class="turn-stage" aria-labelledby="hd-t">
     <h2 class="stage-h" id="hd-t">Кубики</h2>
-    {% if not dice and (kits is none or kits) %}<p class="muted small">Кубиков пока нет. Бросьте к{{ die }} и нажмите «+ кубик» внизу.</p>{% endif %}
+    {% if not dice and (kits is none or kits) %}<p class="muted small">Кубиков пока нет. {% if pools %}Нажмите внизу нужную кость{% else %}Нажмите внизу «+ кубик»{% endif %}, бросьте {{ 'её' if pools else 'к' ~ die }} за столом и впишите, что выпало.</p>{% endif %}
     <ol class="hd-dice">
-      {% for d in dice %}
+      {% for d in dice %}{% set die = d.die or die %}
       {% if d.x is defined %}
       <li class="hd-die locked">
         <span class="die-face">{{ icon('u-heart') }}</span>
@@ -76,6 +66,7 @@
           <label class="die-input">Выпало
             <input name="value" type="number" min="1" max="{{ die }}" step="1" inputmode="numeric" required autofocus aria-label="Выпало на к{{ die }}"></label>
           <button class="btn" name="action" value="lock" {{ 'disabled' if rest.status != 'open' }}>{{ icon('u-lock') }} Закрепить</button>
+          <small class="muted">Закреплённое не изменить</small>
         </form>
       </li>
       {% endif %}
@@ -92,18 +83,26 @@
     {% endif %}
     </section>
 
-    {% set rl = recovery_limit(ch.calc) %}
-    {% if rl and rest.status == 'open' %}{% set used_slots = tv.slots|selectattr('used')|list %}
+    {% for rl in recoveries(ch.calc) if rest.status == 'open' %}{% set used_slots = tv.slots|selectattr('used')|list %}
     <form method="post" action="{{ url_for('rest_recover', rid=rest.id, chid=ch.id) }}" class="card rest-recover" data-limit="{{ rl[2] }}">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="res" value="{{ rl[1] }}">
       <h3>{{ icon('u-spell') }} {{ rl[0] }}</h3>
       <p class="muted small">Раз в день: вернуть потраченные ячейки суммой до <b>{{ rl[2] }}</b> кругов, не выше 5 круга.</p>
       <div class="rr-slots">{% for x in used_slots if x.level <= 5 %}{% for i in range(x.used) %}<label class="check small rr-chip"><input type="checkbox" name="slot" value="{{ x.level }}" class="rr-slot"> ячейка {{ x.level }} круга</label>{% endfor %}{% else %}<p class="muted small">Потраченных ячеек нет.</p>{% endfor %}</div>
       <p class="small" aria-live="polite">Выбрано кругов: <b class="rr-sum">0</b> из {{ rl[2] }}</p>
       <button class="btn btn-small rr-go" {{ 'disabled' if not used_slots }}>Вернуть ячейки</button>
     </form>
-    <script src="{{ asset('rest.js') }}" defer></script>
-    {% endif %}
+    {% if loop.last %}<script src="{{ asset('rest.js') }}" defer></script>{% endif %}
+    {% endfor %}
+
+    <details class="rest-rules">
+      <summary>{{ icon('u-scroll') }} Правила отдыха</summary>
+      <ul>
+        <li>{% if pools %}Какую кость потратить, решаете вы. Она{% else %}Кость{% endif %} лечит на выпавшее и Телосложение ({{ '%+d'|format(con) }}), не меньше {% if durable %}{{ 2 * con }}: у вас черта «Выносливый»{% else %}0{% endif %}.</li>
+        <li>Взятую кость убрать нельзя: впишите её и закрепите, тогда можно взять следующую или закончить.</li>
+        <li>Долгий отдых возвращает половину костей от уровня, минимум одну{{ '. Какие именно, выбираете вы' if pools }}.</li>
+      </ul>
+    </details>
     </div>
   </div>
 
@@ -116,8 +115,12 @@
   <div class="charwin-actions">
     <form method="post" class="inline" id="hd-add">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% if pools %}<input type="hidden" name="action" value="add"><span class="mcl-adds">{% for p in pools %}<button class="btn btn-ghost" name="die" value="{{ p.die }}" {{ 'disabled' if last_open or p.left <= 0 or no_kit }}
+        title="{{ 'Нет набора целителя' if no_kit else 'Сначала закрепите значение на предыдущем кубике' if last_open else 'Этих костей не осталось' if p.left <= 0 else 'Потратить кость хитов: ' ~ p.who }}">+ к{{ p.die }} <small>осталось {{ p.left }}</small></button>{% endfor %}</span>
+      {% else %}
       <button class="btn btn-ghost" name="action" value="add" {{ 'disabled' if last_open or left <= 0 or no_kit }}
         title="{{ 'Нет набора целителя' if no_kit else 'Сначала закрепите значение на предыдущем кубике' if last_open else ('Костей хитов не осталось' if left <= 0 else 'Потратить ещё одну кость хитов') }}">+ кубик</button>
+      {% endif %}
     </form>
     <form method="post" class="inline" data-sure="Закончить отдых? Больше кубиков добавить будет нельзя.">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

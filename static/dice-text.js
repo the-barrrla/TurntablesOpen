@@ -166,12 +166,20 @@
       var af = actionForm(), named0 = af && clean(af.elements.desc.value);
       if (named0) return {title: named0.slice(0, 70), sub: ''};
     }
+    var rules = btn.closest('.ref-rec-rules');
+    if (rules) {                                            // ширма: имя — только у карточки ловушки и у подраздела с названием
+      var trap = btn.closest('.trp-card'), part = btn.closest('.ref-part'), first = part && part.firstElementChild;
+      title = trap ? headText(trap.querySelector('.ref-card-h b')) : first && first.matches('.rt-h') ? headText(first) : '';
+      if (part && !title) return {title: '', sub: ''};      // пример без названия: чужое имя (кампании, страницы) не подставляем
+      sub = headText(rules.querySelector('.ref-title'));
+      return title && title !== sub ? {title: title, sub: sub} : {title: sub, sub: ''};
+    }
     var holder = btn.closest('article, section, dialog, .card, main'), dd = btn.closest('dd');
     // заголовки чужих окон внутри записи («Фото» у Мастера стоит раньше названия) не в счёт
     var head = holder && Array.prototype.filter.call(holder.querySelectorAll('.ref-title, h1, h2, h3'), function (h) {
       var d = h.closest('dialog'); return !d || d.contains(btn);
     })[0];
-    sub = headText(head) ||headText(doc.querySelector('main h1')) || clean(doc.title).slice(0, 70);
+    sub = headText(head) || headText(doc.querySelector('main h1')) || clean(doc.title).slice(0, 70);
     var named = btn.closest('details.spell, details.ref-feat, .sheet-features > li');
     if (named) title = headText(named.querySelector('summary b, .sheet-feature-title > b'));
     else if (dd && dd.previousElementSibling && dd.previousElementSibling.tagName === 'DT') title = headText(dd.previousElementSibling);
@@ -213,8 +221,9 @@
   /* Вписать итог в форму «Действие»: число, вид урона, эффект, подпись (если пустая). Возвращает сумму, которая стоит в поле. */
   function fill(f, res, add) {
     var eff = {heal: 'heal', temp: 'temp', damage: 'damage'}[res.kind];
-    // лечение и временные хиты при виде действия «Атака» недоступны — переключаем вид на «Лечение»
-    if (eff && !setRadio(f, 'effect', eff) && eff !== 'damage' && setRadio(f, 'type', 'heal')) setRadio(f, 'effect', eff);
+    // лечить можно и своими словами: если чем действуют, ещё не выбрано, — вкладка «Другое»
+    if (eff && eff !== 'damage' && !f.classList.contains('is-src')) setRadio(f, 'type', 'other');
+    if (eff) setRadio(f, 'effect', eff);
     var a = f.elements.amount, was = add ? Math.max(0, parseInt(a.value, 10) || 0) : 0, put = res.total;
     var fc = f.elements.crit, fm = f.elements.crit_max;
     if (res.raw != null && fc && !fc.disabled && !fc.closest('[hidden]')) {       // крит «максимум» или «вдвое» досчитает само «Действие»
@@ -226,7 +235,7 @@
     a.dispatchEvent(new Event('input', {bubbles: true}));
     a.dispatchEvent(new Event('change', {bubbles: true}));
     var dt = f.elements.dtype;
-    if (res.kind === 'damage' && res.dtype && dt && !dt.disabled && !add && (!dt.value || res.force)) dt.value = res.dtype;
+    if (res.kind === 'damage' && res.dtype && dt && !dt.disabled && !add && (!dt.value || res.force)) (root.ActionForm ? root.ActionForm.setDt : function (v) { dt.value = v; })(res.dtype);
     if (res.title && f.elements.desc && !f.elements.desc.value.trim()) f.elements.desc.value = res.title.slice(0, 120);
     return was + put;
   }
@@ -284,14 +293,16 @@
     dlg.className = 'dice-dlg'; dlg.id = 'dice-modal';
     dlg.setAttribute('aria-labelledby', 'dice-h');
     // заклинание со спасброском («Действие» погасило у него галочку крита): крита не бывает
-    var noCrit = dest.mode === 'fill' && btn.closest('.spell-nums-hint') && dest.form.elements.crit && dest.form.elements.crit.disabled;
+    // и у правил ширмы: падение, ловушки и погода критом не бьют
+    var noCrit = btn.closest('.ref-rec-rules') || dest.mode === 'fill' && btn.closest('.spell-nums-hint') && dest.form.elements.crit && dest.form.elements.crit.disabled;
     var word = kind === 'damage' ? 'в урон' : kind === 'heal' ? 'в лечение' : kind === 'temp' ? 'во временные хиты' : 'в «Сколько»';
     var main = dest.mode === 'fill' ? '<button class="btn" data-dice-do="fill">Вписать ' + word + '</button>'
       : dest.mode === 'go' ? '<button class="btn" data-dice-do="go">' + icon('u-action') + ' Открыть «Действие» с этим числом</button>' : '';
+    var what = KIND[kind] + (kind === 'damage' && ctx.dtype ? ' (' + esc(ctx.dtype) + ')' : '');
     dlg.innerHTML = '<div class="check-card roll-card rq-card dice-card">' +
       '<button type="button" class="roll-x" aria-label="Закрыть">×</button>' +
-      '<div class="rq-eyebrow">' + icon('u-dice') + '<span>' + KIND[kind] + (kind === 'damage' && ctx.dtype ? ' (' + esc(ctx.dtype) + ')' : '') + '</span></div>' +
-      '<h2 id="dice-h">' + esc(src.title || KIND[kind]) + '</h2>' +
+      (src.title ? '<div class="rq-eyebrow">' + icon('u-dice') + '<span>' + what + '</span></div>' : '') +
+      '<h2 id="dice-h">' + (src.title ? esc(src.title) : what) + '</h2>' +
       (src.sub ? '<p class="rq-hero">' + esc(src.sub) + '</p>' : '') +
       '<div class="rq-who"><span class="rq-bonus"><small>Кости</small><b class="dice-f"></b></span></div>' +
       '<p class="roll-how"></p>' +

@@ -29,6 +29,10 @@ button.party-crest:focus-visible {outline:var(--focus-w) solid var(--focus);outl
 .party-page .gm-panel .note-form {padding-top:.6em;border-top:1px dashed var(--border)}
 .party-page .note-form input.grow {min-width:min(13em,100%)}
 .party-page .party-tabs {margin-inline:0;border-radius:.65rem;background:color-mix(in srgb,var(--bg2) 94%,transparent);mask:none;-webkit-mask:none;max-width:100%}
+/* вкладки не поместились — край тает с той стороны, где есть ещё (классы ставит static/party.js) */
+.party-page .party-tabs.more-r {-webkit-mask:linear-gradient(90deg,#000 calc(100% - 3.2rem),transparent);mask:linear-gradient(90deg,#000 calc(100% - 3.2rem),transparent)}
+.party-page .party-tabs.more-l {-webkit-mask:linear-gradient(270deg,#000 calc(100% - 3.2rem),transparent);mask:linear-gradient(270deg,#000 calc(100% - 3.2rem),transparent)}
+.party-page .party-tabs.more-l.more-r {-webkit-mask:linear-gradient(90deg,transparent,#000 3.2rem,#000 calc(100% - 3.2rem),transparent);mask:linear-gradient(90deg,transparent,#000 3.2rem,#000 calc(100% - 3.2rem),transparent)}
 .party-page .ptab {border-radius:.55rem;min-height:2.25em}
 .party-roster {display:grid;grid-template-columns:minmax(0,2.1fr) minmax(0,1fr);align-items:start;gap:1rem;margin-top:1em}
 .party-roster>.party-section {margin-top:0;min-width:0}
@@ -90,11 +94,6 @@ button.party-crest:focus-visible {outline:var(--focus-w) solid var(--focus);outl
 .party-page .party-choice-dialog .pick-row {border-radius:.65em;min-width:0;overflow-wrap:anywhere;padding:.55em}
 .party-page .party-rest-guide {padding:.65em .8em;background:var(--bg2);border-left:2px solid var(--green);border-radius:0 .45em .45em 0}
 .party-page .party-choice-dialog .rest-kind {flex-wrap:wrap}
-.party-page input[type=checkbox]:not(.switch input),body:has(.party-page) dialog input[type=checkbox]:not(.switch input) {appearance:none;-webkit-appearance:none;display:inline-grid;place-items:center;width:1.1em;height:1.1em;padding:0;margin:.08em .18em;flex:none;vertical-align:-.13em;border:1px solid var(--accent);border-radius:.27em;background:var(--bg2);color:var(--on-accent);cursor:pointer}
-.party-page input[type=checkbox]:checked:not(.switch input),body:has(.party-page) dialog input[type=checkbox]:checked:not(.switch input) {background:var(--accent)}
-.party-page input[type=checkbox]:checked:not(.switch input)::before,body:has(.party-page) dialog input[type=checkbox]:checked:not(.switch input)::before {content:"";width:.46em;height:.28em;transform:translateY(-.07em) rotate(-45deg);border:solid currentColor;border-width:0 0 .11em .11em}
-.party-page input[type=checkbox]:focus-visible {outline:2px solid var(--accent2);outline-offset:2px}
-.party-page input[type=checkbox]:disabled {opacity:.5;cursor:default}
 .party-page dialog,.party-page .combat,.party-page .table-wrap {max-width:100%;min-width:0}
 .party-page .combat .ini-wait,.party-page .combat .pick-row,.party-page .combat .cb-status {overflow-wrap:anywhere}
 /* Поверхности и детали согласованного макета; формы остаются общими с классической версией. */
@@ -233,6 +232,19 @@ button.party-crest:focus-visible {outline:var(--focus-w) solid var(--focus);outl
   .party-page .loot-got .lg-val {max-width:34vw}
 }
 @media(max-width:360px) {.party-page .party-crest {display:none}}
+/* Телефон: шапка в две строки без пустот. Сверху «Кампания · …», ниже в одной полосе «Отряд» и справа статус сессии
+   (у Мастера — «Ширма» и «⋯»). Обёртки растворены (display:contents), всё стоит в сетке самой шапки. */
+@media(max-width:600px) {
+  .party-page .party-title {position:relative;display:grid;grid-template-columns:auto auto minmax(0,1fr);align-items:center;gap:0 .6rem;margin:.2rem 0 .8rem}
+  .party-page .party-heading,.party-page .party-heading>div {display:contents}
+  .party-page .party-crest {grid-area:1/1/3/2}
+  .party-page .party-heading :is(.camp-pick,div.party-eyebrow) {grid-area:1/2/2/-1;justify-self:start}
+  .party-page .party-heading .camp-pick {margin-block:-.35rem -.65rem}
+  .party-page .party-heading h1 {grid-area:2/2/3/3;margin:0;font-size:var(--fs-2xl);line-height:1.2;white-space:nowrap}
+  .party-page .party-session {grid-area:2/3/3/4;justify-content:flex-end;gap:.35em}
+  .party-page .party-title .session-badge {padding:.2em .55em;gap:.3em;font-size:var(--fs-2xs);white-space:nowrap}
+  .party-page .party-title :is(.world-clock-row,.party-description) {grid-column:1/-1}
+}
 /* Узкий экран: список кампаний во всю ширину заголовка, сразу под строкой «Кампания · …» — иначе он начинается от названия
    и уходит за правый край экрана */
 @media(max-width:600px) {
@@ -260,11 +272,14 @@ button.party-crest:focus-visible {outline:var(--focus-w) solid var(--focus);outl
   .party-page .cond-list {min-width:0;max-width:100%}
   .party-page .cond-chip {max-width:100%;white-space:normal;flex-wrap:wrap;overflow-wrap:anywhere}
   .party-page .chk-chip {max-width:100%;white-space:normal;overflow-wrap:anywhere}
-  .party-page .hero-head>.hero-pic>.mini-avatar {width:min(14rem,62vw);min-height:0;aspect-ratio:1}
-  /* на телефоне имя встаёт под портрет — ровно по левому краю страницы, без захода на портрет */
-  .party-page .hero-info {margin-left:0}
-  .party-page .hero-info .hero-name {font-size:var(--fs-3xl)}
-  .party-page .hero-info .muted {font-size:var(--fs-lg)}
+  /* портрет чуть меньше, имя — справа от него: хиты и КД видно на первом экране */
+  .party-page .hero-head {column-gap:.6rem}
+  .party-page .hero-head>.hero-pic>.mini-avatar {width:min(12rem,49vw);min-height:0;aspect-ratio:1}
+  .party-page .hero-info {flex:1 1 0;margin-left:0}
+  .party-page .hero-info .hero-name {font-size:var(--fs-2xl);overflow-wrap:break-word}
+  .party-page .hero-info .hero-name.nm-long {font-size:var(--fs-xl)}
+  .party-page .hero-info .muted {font-size:var(--fs-md)}
+  .party-page .hero-side {flex:1 1 100%;margin-left:0}
 }
 @media(max-width:600px) {
   .party-page #combat :is(.combat-actions,.add-combatant,.turn-timer-ctl) {min-width:0;max-width:100%;overflow-wrap:anywhere}
@@ -476,6 +491,14 @@ button.party-crest:focus-visible {outline:var(--focus-w) solid var(--focus);outl
 .party-page .hero-pick {position:relative}
 .party-page .hero-pick>summary.hero-pick-btn {display:inline-flex;align-items:center;gap:.4em;font-family:var(--font-ui);background:var(--input)}
 .party-page .hero-pick .camp-list {left:auto;right:0}
+/* телефон: переключатель вида, подсказка и выбор героя — в одну строку */
+@media(max-width:600px) {
+  .party-page .hero-view button {padding-inline:.6em;font-size:var(--fs-sm)}
+  .party-page .hero-view .ic {display:none}
+  .party-page .hero-pick {margin-left:auto}
+  .party-page .hero-pick>summary.hero-pick-btn {max-width:8rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .party-page .hero-pick>summary.hero-pick-btn>.muted {display:none}
+}
 .party-page .hero-pick[open] .camp-chev {transform:rotate(225deg);margin-top:.2em}
 .party-page .hero-status {display:flex;align-items:center;flex-wrap:wrap;gap:.45em;padding:.55em .9em;border-radius:var(--r-lg);border:1px solid color-mix(in srgb,var(--blue) 30%,var(--border));background:linear-gradient(100deg,color-mix(in srgb,var(--blue) 12%,transparent),transparent 80%);color:color-mix(in srgb,var(--blue) 35%,var(--text));font-family:var(--font-ui);font-size:var(--fs-md)}
 .party-page .hero-status .ic {color:var(--blue)}

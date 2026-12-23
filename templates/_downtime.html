@@ -9,7 +9,7 @@
 
 {% macro strip(v) %}{# полоса дней: занятие занимает свои дни, остальное — просто жизнь #}
 <div class="dt-strip">
-  {% for x in v.acts %}<span class="dt-blk{% if x.out %}{{ ' ok' if x.out.good > 0 else ' bad' if x.out.good < 0 }}{% endif %}" style="grid-column: span {{ x.days }}" title="{{ x.label }}, {{ x.days|dt_days }}">{{ icon(x.ic) }}<b>{{ x.label }}</b></span>{% endfor %}
+  {% for x in v.acts %}<span class="dt-blk{% if x.out %}{{ ' ok' if x.out.good > 0 else ' bad' if x.out.good < 0 }}{% endif %}" style="grid-column: span {{ x.days }}" title="{{ x.label }}{{ ', вместе' if x.team }}, {{ x.days|dt_days }}">{{ icon(x.ic) }}<b>{{ x.label }}{{ ', вместе' if x.team }}</b></span>{% endfor %}
   {% if v.free %}<span class="dt-blk free" style="grid-column: span {{ v.free }}" title="Просто живёт, {{ v.free|dt_days }}">{{ icon('u-home') }}<b>Просто живёт</b></span>{% endif %}
 </div>
 {% endmacro %}
@@ -25,6 +25,15 @@
   <li class="tot"><span>{{ 'Не хватает' if b.short else 'Осталось' if past else 'Останется' }}</span><b{% if b.short %} class="bad"{% endif %}>{{ (b.short or b.left)|dt_money }}</b></li>
   {% if b.debt %}<li><span>Долг</span><b class="bad">{{ b.debt|dt_money }}</b></li>{% endif %}
 </ul>
+{% endmacro %}
+
+{% macro offer(o, mine) %}{# зовут помочь с ремеслом: срок, материалы, что отдаёт герой, сколько мест #}
+<div class="dt-callout ask"><p>{{ icon('u-wrench') }} <b>{{ o.names|join(', ') }} {{ 'мастерит' if o.n == 1 else 'мастерят' }}: {{ o.item }}</b></p>
+  <dl class="dt-facts"><div><dt>{{ 'Осталось' if o.begun else 'Срок' }}</dt><dd>{{ o.span|dt_days }}, {{ 'с вами' if mine else 'вместе' }} {{ o.with }}</dd></div>
+    <div><dt>Материалы</dt><dd>{% if o.mat %}{{ o.mat|dt_money }}, платит {{ o.names[0] }}{% else %}оплачены{% endif %}</dd></div>
+    <div><dt>{{ 'Вам' if mine else 'Герою' }}</dt><dd>бесплатно, {{ o.days|dt_days }}</dd></div>
+    <div><dt>Работают</dt><dd>{{ o.n }} из {{ o.max }}</dd></div></dl>
+  <div class="dt-btns"><button type="button" class="btn" data-dt="join" data-v="{{ o.host }}" data-u="{{ o.u }}">Присоединиться</button><button type="button" class="btn btn-ghost" data-dt="nohelp" data-v="{{ o.host }}" data-u="{{ o.u }}">Нет</button></div></div>
 {% endmacro %}
 
 {% macro short_box(v, gm) %}{# не хватает монет: дешевле, доплатит другой герой, у Мастера — не брать #}

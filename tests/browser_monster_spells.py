@@ -154,33 +154,35 @@ with sync_playwright() as p:
                                                                    ensure_ascii=False)})
     priest = q("SELECT id FROM combatants WHERE kind='enemy'")[0]["id"]
     pg.goto(f"{BASE}/campaign/{cid}/action?actor=en:{priest}&ty=spell")
-    pg.wait_for_selector("#src-spell")
+    pg.wait_for_selector("[data-sel=src-spell]")
+    def pick(sid):
+        if not pg.locator(f"[data-sel=src-spell][data-v={sid}]").is_visible():
+            pg.click("[data-a=pick][data-v=all]")
+        pg.click(f"[data-sel=src-spell][data-v={sid}]"); pg.wait_for_timeout(250)
+    aim = lambda: pg.click(f".aw-t[data-k='pc:{torin}']")      # noqa: E731
     later = pg.locator("button", has_text="Позже")
     if later.count() and later.first.is_visible():
         later.first.click()
-    pg.select_option("#src-spell", "fireball")
+    pick("fireball"); aim()
     s = pg.evaluate("""(() => ({slot: document.getElementById('slot').value, gs: document.getElementById('gs_on').checked,
         ab: document.getElementById('gs_ab').value, dc: document.getElementById('gs_dc').value,
-        hint: document.getElementById('spell-nums-hint').textContent, dtype: document.getElementById('dtype').value}))()""")
+        hint: document.getElementById('gs-pills').innerText + ' ' + document.getElementById('aw-nl').textContent, dtype: document.getElementById('dtype').value}))()""")
     ok(s["slot"] == "3" and s["gs"] and s["ab"] == "dex" and s["dc"] == "14" and s["dtype"] == "огонь",
        f"«Огненный шар»: ячейка 3 круга, спасбросок ЛОВ Сл 14, огонь: {s}")
-    ok("спасбросок ЛОВ Сл 14" in s["hint"] and "8к6" in s["hint"], "подсказка: " + s["hint"])
-    ok(pg.evaluate("document.getElementById('slot').closest('.ps').querySelector('.ps-val').textContent").startswith("3 круг"),
-       "в списке «Ячейка» видно «3 круг», а не «не тратить»")
-    pg.select_option("#slot", "4")
-    ok("9к6" in pg.locator("#spell-nums-hint").inner_text(), "ячейка 4 круга — урон 9к6")
-    pg.select_option("#src-spell", "misty-step")
+    ok("ЛОВ, Сл 14" in s["hint"] and "Выпало на 8к6" in s["hint"], "плашки и поле: " + s["hint"])
+    ok(pg.inner_text("#aw-slot [aria-checked=true]").startswith("3 круг"), "в «Ячейке» выбран 3 круг, а не «Не тратить»")
+    pg.click("#aw-slot [data-v='4']")
+    ok(pg.inner_text("#aw-nl") == "Выпало на 9к6", "ячейка 4 круга — урон 9к6")
+    pick("misty-step")
     s = pg.evaluate("({slot: document.getElementById('slot').value, hint: document.getElementById('cast-way-hint').textContent, "
                     "way: !document.getElementById('cast-way-field').hidden})")
     ok(s["slot"] == "" and s["hint"] == "Ячейка не тратится, спишется счётчик: 1." and not s["way"], f"«Туманный шаг» 1/день: без ячейки, счётчик: {s}")
-    pg.select_option("#src-spell", "sacred-flame")
+    pick("sacred-flame")
     ok(pg.evaluate("document.getElementById('slot').value") == "", "заговор — без ячейки")
     if os.environ.get("VTT_SHOTS"):
         pg.screenshot(path=os.path.join(os.environ["VTT_SHOTS"], "mon-spells-action.png"), full_page=True)
-    pg.select_option("#src-spell", "fireball")
-    pg.fill("#amount", "30")
-    pg.locator(f"#action-form input[name=target][value='pc:{torin}']").evaluate(
-        "i => { i.checked = true; i.dispatchEvent(new Event('change', {bubbles: true})); }")
+    pick("fireball"); aim()
+    pg.fill("#aw-n", "30")
     with pg.expect_navigation():
         pg.click("#action-submit")
     st = json.loads(q("SELECT state FROM combatants WHERE id=?", (priest,))[0]["state"])

@@ -20,6 +20,7 @@ from flask import abort, request, url_for
 
 from turntables import combat_rules as CR
 from turntables import marks as M
+from turntables import money
 from turntables import poisons_data as P
 from turntables import tracker as T
 from turntables.chase_rules import ask_roll
@@ -58,6 +59,9 @@ def can_coat(kind, name, d):
     if kind not in ("weapon", "magic") or not d.get("damage") or "ammunition" in (d.get("props") or []):
         return False
     return (d.get("dtype") or "").lower().startswith(("колющ", "рубящ"))
+
+
+POTENT, POTENT_NAME = "potent_poison", "Сильнодействующий яд"          # дозы черты «Отравитель»
 
 
 def install(a):
@@ -701,6 +705,48 @@ def install(a):
                 "notes": p.get("text", ""), "props": [], "equipped": False, "attuned": False}
 
     a.poison_give, a.poison_flask_data = give_flask, flask_data
+
+    # ---------------- дозы черты «Отравитель» ----------------
+    def potent_rows(chid):
+        """Предметы героя с дозами сильнодействующего яда: сделанные чертой или вписанные Мастером под тем же названием."""
+        return [r for r in get_db().execute("SELECT * FROM items WHERE owner_kind = 'pc' AND owner_id = ? ORDER BY id", (chid,))
+                if jl(r["data"]).get("dose") == POTENT or r["name"].strip().lower() == POTENT_NAME.lower()]
+
+    def potent_problem(ch, mech, opt, st):
+        """Почему нанести или изготовить яд нельзя — или ""."""
+        if mech.get("dose") and not a.potent_left(ch["id"]):
+            return "Доз сильнодействующего яда не осталось. Выберите «Изготовить дозы»: час работы и материалы на 50 зм."
+        if mech.get("brew") and opt and opt[0] == "buy" and money.pay(st["coins"], mech["brew"]["price"]) is None:
+            return f"На материалы нужно {mech['brew']['price'] // 100} зм, в кошельке столько нет."
+        return ""
+
+    def potent_use(ch, mech, opt, st, snap, spends, notes):
+        """Нанесли — доза ушла; изготовили — дозы в сумке, монеты потрачены."""
+        rows, db = potent_rows(ch["id"]), get_db()
+        if mech.get("dose"):
+            row = next(r for r in rows if r["qty"] > 0)
+            snap.item(row["id"])
+            db.execute("UPDATE items SET qty = qty - 1 WHERE id = ?", (row["id"],))
+            spends.append(f"доза яда −1, осталось {a.potent_left(ch['id'])}")
+            return
+        n = int(mech["brew"]["n"])
+        if opt and opt[0] == "buy":
+            st["coins"] = {**st["coins"], **money.pay(st["coins"], mech["brew"]["price"])}
+            spends.append(f"{mech['brew']['price'] // 100} зм")
+        if rows:
+            snap.item(rows[0]["id"])
+            db.execute("UPDATE items SET qty = qty + ? WHERE id = ?", (n, rows[0]["id"]))
+        else:
+            data = {"dose": POTENT, "effect": "Сл 14 ТЕЛ: 2к8 урона ядом и отравление", "props": [], "equipped": False, "attuned": False,
+                    "notes": "Наносится на оружие или боеприпас бонусным действием: «Действие», «Умение», «Отравитель». Держится минуту или до первого попадания."}
+            sort = (db.execute("SELECT MAX(sort) FROM items WHERE owner_kind = 'pc' AND owner_id = ?", (ch["id"],)).fetchone()[0] or 0) + 1
+            iid = db.execute("INSERT INTO items (owner_kind, owner_id, name, kind, qty, weight, data, sort, created_at) VALUES ('pc', ?, ?, 'consumable', ?, 0, ?, ?, ?)",
+                             (ch["id"], POTENT_NAME, n, json.dumps(data, ensure_ascii=False), sort, a.now())).lastrowid
+            snap._add(f"item:{iid}", None)
+        notes.append(f"{ch['name']}: доз сильнодействующего яда +{n}, в сумке {a.potent_left(ch['id'])}.")
+
+    a.potent_left = lambda chid: sum(r["qty"] for r in potent_rows(chid))
+    a.potent_problem, a.potent_use = potent_problem, potent_use
 
     def harvested(cid, meta, total, dc, chid):
         p = P.BY_ID.get((meta or {}).get("harvest"))

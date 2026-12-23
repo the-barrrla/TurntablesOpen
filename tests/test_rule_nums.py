@@ -183,6 +183,10 @@ w1 = works()[0]
 ok(w1["all"] == 7 * (6 - smart), f"новый срок по числам кампании: {w1['all']}")
 ok(w1["p"]["rate"] == rate(50) and w1["done"] == 7, "и новая цена; пройденное осталось")
 ok("Пересчитать" not in gm.get(f"/campaign/{cid}/downtime?hero={torin}").get_data(as_text=True), "больше пересчитывать нечего")
+sheet = json.loads(q("SELECT data FROM characters WHERE id = ?", (torin,))[0]["data"])
+x("UPDATE characters SET data = ? WHERE id = ?", (json.dumps({**sheet, "abilities_base": {**sheet["abilities_base"], "int": 4}}, ensure_ascii=False), torin))
+ok(dt(gm, "rework", work="1").status_code == 200 and works()[0]["all"] == 7 * 6, "низкий Интеллект учёбу не удлиняет и при пересчёте")
+x("UPDATE characters SET data = ? WHERE id = ?", (json.dumps(sheet, ensure_ascii=False), torin))
 
 # ---------------------------------------------------------------- тексты: число, ставшее вставкой, — не обновление сайта
 key = "chase/course"

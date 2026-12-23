@@ -4,7 +4,7 @@
 
 Что делает:
 - fam-<семейство>.css — по файлу на семейство (подгружается, когда человек выбрал шрифт не из своего стиля);
-- all.css — все семейства сразу (только для образцов на странице «Оформление»);
+- all.css — все семейства сразу (образцы на странице «Оформление» и стили печатного листа);
 - style-<стиль>.css — семейства стиля: те, что уже были в файле, плюс те, что нужны наборам стиля из static/tokens.css;
 - families.json — список семейств: имя, вид, запасные шрифты и стили, которым семейство «своё».
 
@@ -93,7 +93,7 @@ def main():
         head = "/* Семейство «%s»: локальная копия Google Fonts, лицензия OFL — рядом. Собрано tools/build_fonts.py. */\n" % fam
         if write(os.path.join(FONTS, "fam-%s.css" % slug(fam)), head + "\n".join(lines) + "\n"):
             changed.append("fam-%s.css" % slug(fam))
-    head = "/* Все семейства сайта — только для образцов на странице «Оформление». Собрано tools/build_fonts.py. */\n"
+    head = "/* Все семейства сайта — для образцов на странице «Оформление» и для стилей печатного листа. Собрано tools/build_fonts.py. */\n"
     if write(os.path.join(FONTS, "all.css"), head + "\n".join(l for fam in sorted(faces) for l in faces[fam]) + "\n"):
         changed.append("all.css")
     for sid, fams in sorted(order_in_style.items()):

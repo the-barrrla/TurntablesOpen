@@ -3,7 +3,7 @@
   <fieldset class="aff-f"><legend>Что снять</legend>
     <div class="aff-list">
       {% for i in items %}
-      <label class="aff-pick-row"><input type="checkbox" name="item" value="{{ i.id }}" data-known="{{ 1 if i.known else 0 }}"{{ ' checked' if i.id in picked }}>{{ avatar(i.ch, 'mini-avatar') }}<span><b>{{ i.ch.name }}</b><small>{{ i.text }}</small></span>
+      <label class="aff-pick-row plate"><input type="checkbox" name="item" value="{{ i.id }}" data-known="{{ 1 if i.known else 0 }}"{{ ' checked' if i.id in picked }}>{{ avatar(i.ch, 'mini-avatar') }}<span><b>{{ i.ch.name }}</b><small>{{ i.text }}</small></span>
         <span class="aff-tag {{ i.cls }}">{{ icon('u-eye-off' if i.cls == 'secret' else 'u-eye') }} {{ i.tag }}</span></label>
       {% else %}<p class="muted">Снимать нечего.</p>{% endfor %}
     </div>

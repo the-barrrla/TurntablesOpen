@@ -418,17 +418,19 @@
   }};
 
   /* ---------- итог привала: кости гаснут, полоса хитов набирается ----------
-     d: {heroes: [{name, av, hp0, hp1, max, dice: [лечение за каждую кость], die: 'к10'}]} */
+     d: {heroes: [{name, av, hp0, hp1, max, dice: [лечение за каждую кость], die: 'к10', у своих ещё mine: 1 и back: ['ячейка 1 круга', …]}]} */
   var DIE = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.6l7.4 4.2v8.4L10 18.4l-7.4-4.2V5.8z"/></svg>';
+  function pills(list) { return list.map(function (x) { return '<b>' + esc(x) + '</b>'; }).join(''); }
   function summary(heroes) {
     var total = 0, spent = 0, html = (heroes || []).slice(0, 8).map(function (h, i) {
       var max = Math.max(1, +h.max || 1), a = Math.max(0, Math.min(max, +h.hp0 || 0)), b = Math.max(a, Math.min(max, +h.hp1 || 0)), dice = h.dice || [], gain = b - a;
       total += gain; spent += dice.length;
-      return '<div class="nxq-row' + (gain ? '' : ' idle') + '" style="--i:' + i + ';--p0:' + (a / max * 100).toFixed(1) + ';--p1:' + (b / max * 100).toFixed(1) + '">' +
+      return '<div class="nxq-row' + (gain ? '' : ' idle') + (h.mine ? ' mine' : '') + '" style="--i:' + i + ';--p0:' + (a / max * 100).toFixed(1) + ';--p1:' + (b / max * 100).toFixed(1) + '">' +
         face(h, 'nxq-av') + '<span class="nxq-name">' + esc(h.name || '') + '</span>' +
         '<span class="nxq-dice">' + (dice.length ? dice.slice(0, 8).map(function (v, k) { return '<i style="--k:' + k + '">' + DIE + '</i>'; }).join('') + '<small>' + esc(h.die || '') + '</small>' : '<small>без костей хитов</small>') + '</span>' +
         '<span class="nxq-bar"><i class="gain"></i><i class="base"></i></span>' +
-        '<span class="nxq-hp"><b class="nxq-v" style="--n0:' + a + ';--nxn:' + b + '"></b> / ' + max + '</span><b class="nxq-plus">' + (gain ? '+' + gain : '') + '</b></div>';
+        '<span class="nxq-hp"><b class="nxq-v" style="--n0:' + a + ';--nxn:' + b + '"></b> / ' + max + '</span><b class="nxq-plus">' + (gain ? '+' + gain : '') + '</b>' +
+        ((h.back || []).length ? '<span class="nxq-res">Вернулось ' + pills(h.back) + '</span>' : '') + '</div>';
     }).join('');
     return '<div class="nxq-kicker">Прошёл час</div><div class="fxs-title">Привал окончен</div><div class="nxq-rows">' + html + '</div><div class="fxs-sub">' +
       (total ? 'Отряд восстановил ' + total + ' ' + plural(total, 'хит', 'хита', 'хитов') : spent ? 'Хиты и так были полны' : 'Кости хитов никто не тратил') + '</div>';
@@ -447,17 +449,17 @@
   }};
 
   /* ---------- короткий отдых, который ждёт всех ----------
-     d: {key, from, to, heroes: [{id, name, av, done, а у своих ещё die, con, left, min, url}], gm, tv,
-         send(герой, {action: 'spend', value} | {action: 'done'}) → Promise<{ok, heal, left, error}>, close() → Promise<{ok}>}
+     d: {key, from, to, heroes: [{id, name, av, done, а у своих ещё die, con, left, min, url, rec — какие ячейки можно вернуть}], gm, tv,
+         send(герой, {action: 'spend', value} | {slots: '1,2'} | {action: 'done'}) → Promise<{ok, heal, left, error}>, close() → Promise<{ok}>}
      Игрок тратит кости здесь же; закончили все или Мастер завершил — FX.restFinish с итогом. */
   N['rest-hold'] = {hold: true, sound: 'rest-short', build: function (d) {
-    var mine = (d.heroes || []).some(function (h) { return h.url && !h.done; });
-    return {cls: 'fxs-long-rest fxs-nx-rest nxw-hold', html: camp(d, mine ? 'Час у костра: потратьте кости хитов' : 'Час у костра: герои тратят кости хитов',
+    var mine = (d.heroes || []).some(function (h) { return h.url && !h.done; }), rec = (d.heroes || []).some(function (h) { return h.rec && !h.done; });
+    return {cls: 'fxs-long-rest fxs-nx-rest nxw-hold' + (rec ? ' has-rec' : ''), html: camp(d, rec ? 'Час у костра: кости хитов и ячейки' : mine ? 'Час у костра: потратьте кости хитов' : 'Час у костра: герои тратят кости хитов',
       '<div class="nxc-wait nxw-wait"><div class="nxc-slot"></div><div class="nxc-chips"></div><div class="nxc-count" role="status"></div>' +
       (d.gm ? '<button type="button" class="nxc-go nxw-end">Завершить привал</button>' : '') +
       (d.tv ? '' : '<button type="button" class="nxc-hide">' + (mine ? 'Скрыть — потрачу позже' : 'Скрыть') + '</button>') + '</div>')};
   }, bind: function (el, end, d) {
-    var over = false, heroes = d.heroes || [], list = roster(el, ['Закончили отдых', 'Все отдохнули']), slot = el.querySelector('.nxc-slot'), open = 0, ended = {}, kitSync = null;
+    var over = false, heroes = d.heroes || [], list = roster(el, ['Закончили отдых', 'Все отдохнули']), slot = el.querySelector('.nxc-slot'), open = 0, ended = {}, kitSync = null, recSync = null;
     dialog(el, 'Короткий отдых');
     el.dataset.key = d.key || '';
     function finish(result) {
@@ -478,13 +480,13 @@
     }
     function spend(h) {               // форма своего героя: кость за костью, потом «Хватит»
       if (!h) return;
-      var first = !slot.firstChild, die = +h.die || 8, con = whole(h.con), left = +h.left || 0, spent = [], kits = h.kits || null, food = h.food || null, f = document.createElement('form');
+      var first = !slot.firstChild, die = +h.die || 8, con = whole(h.con), left = +h.left || 0, spent = [], pools = h.pools || null, kits = h.kits || null, food = h.food || null, f = document.createElement('form');
       open = h.id;
       f.className = 'nxc-form nxw-form'; f.noValidate = true;
-      f.innerHTML = '<label for="nxw-d"><b>' + esc(h.name) + '</b>: кость хитов к' + die + ' <span class="nxw-left"></span></label>' +
-        '<div class="nxw-kit"></div><div class="nxc-entry"><input id="nxw-d" name="d" type="number" min="1" max="' + die + '" step="1" inputmode="numeric" autocomplete="off">' +
+      f.innerHTML = '<label for="nxw-d"><b>' + esc(h.name) + '</b>: кость хитов <span class="nxw-kind">к' + die + '</span> <span class="nxw-left"></span></label>' +
+        '<div class="nxw-kit nxw-pools"></div><div class="nxw-kit nxw-heal"></div><div class="nxc-entry"><input id="nxw-d" name="d" type="number" min="1" max="' + die + '" step="1" inputmode="numeric" autocomplete="off">' +
         '<span class="nxc-bonus">' + sgn(con) + '</span><span class="nxc-total" aria-live="polite"></span><button type="submit" class="nxc-go">Потратить</button></div>' +
-        '<p class="nxc-err" role="alert"></p><div class="nxw-spent" role="status"></div><div class="nxw-food"></div><button type="button" class="nxw-done">Хватит, отдыхаю</button>';
+        '<p class="nxc-err" role="alert"></p><div class="nxw-spent" role="status"></div><div class="nxw-food"></div><div class="nxw-rec"></div><button type="button" class="nxw-done">Хватит, отдыхаю</button>';
       slot.textContent = ''; slot.appendChild(f);
       var inp = f.elements.d, go = f.querySelector('.nxc-go'), done = f.querySelector('.nxw-done'), err = f.querySelector('.nxc-err'), tot = f.querySelector('.nxc-total');
       function val() { var n = Number(inp.value); return inp.value && n >= 1 && n <= die && Math.floor(n) === n ? n : 0; }
@@ -493,9 +495,19 @@
         f.querySelector('.nxw-spent').innerHTML = spent.map(function (v) { return '<span class="nxw-die">' + DIE + '<b>+' + v + '</b></span>'; }).join('');
         inp.disabled = go.disabled = left <= 0 || !!(kits && !kits.length);
       }
+      // мультикласс: кости хитов разных видов — какую бросить, решает игрок
+      function poolPaint() {
+        if (!pools) return;
+        var now = pools.filter(function (p) { return p.die === die && p.left > 0; })[0] || pools.filter(function (p) { return p.left > 0; })[0];
+        if (now) { die = now.die; inp.max = die; f.querySelector('.nxw-kind').textContent = 'к' + die; }
+        f.querySelector('.nxw-pools').innerHTML = pools.map(function (p) {
+          return '<label class="nxw-kc"><input type="radio" name="die" value="' + p.die + '"' + (now && p.die === die ? ' checked' : '') + (p.left ? '' : ' disabled') + '><b>к' + p.die + '</b> осталось ' + p.left + '</label>';
+        }).join('');
+      }
+      f.querySelector('.nxw-pools').addEventListener('change', function (e) { die = +e.target.value; poolPaint(); err.textContent = ''; inp.value = ''; tot.textContent = ''; inp.focus(); });
       // хоумрул «Кости хитов — только с набором целителя»: перед первой костью — чей заряд
       function kitPaint() {
-        var box = f.querySelector('.nxw-kit'), was = box.querySelector('input:checked'), pick = was && +was.value;
+        var box = f.querySelector('.nxw-heal'), was = box.querySelector('input:checked'), pick = was && +was.value;
         if (kits && kits.length && !kits.some(function (k) { return k.id === pick; })) pick = kits[0].id;
         box.innerHTML = !kits ? '' : !kits.length ? '<p>В отряде нет набора целителя с зарядами: кости хитов не потратить.</p>' :
           '<span class="nxw-kt">Заряд набора целителя</span>' + kits.map(function (k) {
@@ -523,26 +535,69 @@
           });
         });
       }
+      // «Магическое восстановление» волшебника, «Естественное» — друида Круга Земли (turntables/resources_plus.py): раз в день вернуть ячейки
+      var rec = h.rec || null, picked = [], rbox = f.querySelector('.nxw-rec');
+      function recSum() { return picked.reduce(function (s, x) { return s + x.lvl; }, 0); }
+      function recPaint() {
+        picked = [];
+        if (!rec) { rbox.innerHTML = ''; return; }
+        var chips = rec.slots.map(function (x) { return times(x[1], function (i) { return '<button type="button" class="nxw-rc" data-l="' + x[0] + '" data-i="' + i + '" aria-pressed="false"><i></i>' + x[0] + ' круг</button>'; }); }).join('');
+        rbox.innerHTML = '<h4>' + esc(rec.name) + '</h4><p>Раз в день. Выбрано кругов: <b aria-live="polite">0</b> из ' + rec.limit + '</p><div class="nxw-rcs' + (rec.slots.reduce(function (s, x) { return s + x[1]; }, 0) > 9 ? ' many' : '') + '">' + chips +
+          '</div><p class="nxw-rerr" role="alert"></p><button type="button" class="nxw-rgo">Вернуть ячейки</button>';
+        recMark();
+      }
+      function recMark() {
+        var sum = recSum();
+        rbox.querySelector('p b').textContent = sum;
+        rbox.querySelectorAll('.nxw-rc').forEach(function (b) {
+          var on = picked.some(function (x) { return x.el === b; });
+          b.setAttribute('aria-pressed', on);
+          b.disabled = !on && sum + +b.dataset.l > rec.limit;
+        });
+      }
+      rbox.addEventListener('click', function (e) {
+        var b = e.target.closest('button'), say = rbox.querySelector('.nxw-rerr');
+        if (!b || !rec) return;
+        say.textContent = '';
+        if (b.dataset.l) {
+          if (picked.some(function (x) { return x.el === b; })) picked = picked.filter(function (x) { return x.el !== b; }); else picked.push({el: b, lvl: +b.dataset.l});
+          recMark(); return;
+        }
+        if (!picked.length) { say.textContent = 'Отметьте ячейки.'; return; }
+        b.disabled = true;
+        d.send(h, {slots: picked.map(function (x) { return x.lvl; }).join(','), res: rec.res}).then(function (r) {
+          b.disabled = false;
+          if (!r || !r.ok) { say.textContent = (r && r.error) || FAIL; return; }
+          var got = '<p class="nxq-res">Вернулось ' + pills(r.back || []) + '</p>';
+          rec = r.rec || null; picked = [];          // волшебник-друид: следом второе восстановление
+          if (rec) { recPaint(); rbox.insertAdjacentHTML('afterbegin', got); } else { recSync = null; rbox.innerHTML = got; }
+          H.sound('heal', true);
+          (inp.disabled ? done : inp).focus();
+        });
+      });
+      recSync = function (now) { if (picked.length || JSON.stringify(now) === JSON.stringify(rec)) return; rec = now; recPaint(); };
+      recPaint();
       foodPaint();
       kitSync = function (now) { if (spent.length || JSON.stringify(now) === JSON.stringify(kits)) return; kits = now; kitPaint(); paint(); };
-      kitPaint(); paint(); focus(inp, first ? 3900 : 60);
+      poolPaint(); kitPaint(); paint(); focus(inp, first ? 3900 : 60);
       inp.addEventListener('input', function () { err.textContent = ''; tot.textContent = val() ? '= +' + Math.max(+h.min || 0, 0, val() + con) : ''; });
       f.addEventListener('submit', function (e) {
         e.preventDefault();
         if (left <= 0 || go.disabled) return;
         if (!val()) { err.textContent = 'На к' + die + ' выпадает число от 1 до ' + die + '.'; inp.focus(); return; }
         go.disabled = done.disabled = true;
-        d.send(h, {action: 'spend', value: val(), kit: kits && f.elements.kit ? f.elements.kit.value : ''}).then(function (r) {
+        d.send(h, {action: 'spend', value: val(), die: pools ? die : '', kit: kits && f.elements.kit ? f.elements.kit.value : ''}).then(function (r) {
           go.disabled = done.disabled = false;
           if (!r || !r.ok) { err.textContent = (r && r.error) || FAIL; if (r && r.kits) kitSync(r.kits); return; }
           if (kits) { kits = null; kitPaint(); }
           spent.push(r.heal); (r.extra || []).forEach(function (x) { spent.push(x.heal); });
-          left = r.left; inp.value = ''; tot.textContent = ''; food = r.food || null; foodPaint();
+          left = r.left; if (r.pools) { pools = r.pools; poolPaint(); } inp.value = ''; tot.textContent = ''; food = r.food || null; foodPaint();
           H.sound('heal', true); paint();
           if (left > 0) inp.focus(); else done.focus();
         });
       });
       done.addEventListener('click', function () {
+        if (picked.length) { rbox.querySelector('.nxw-rerr').textContent = 'Верните выбранные ячейки или снимите отметки.'; return; }
         done.disabled = go.disabled = true;
         d.send(h, {action: 'done'}).then(function (r) {
           done.disabled = false; go.disabled = inp.disabled;
@@ -563,6 +618,7 @@
       if (list.sync(heroes.map(function (h) { return {id: h.id, name: h.name, av: h.av, done: h.done || ended[h.id]}; })) && s.live) H.sound('ping', true);
       if (open && heroes.some(function (h) { return h.id === open && h.done; })) { open = 0; slot.textContent = ''; }      // закончил в обычном окне отдыха
       if (open && kitSync) heroes.forEach(function (h) { if (h.id === open) kitSync(h.kits || null); });      // заряд ушёл на другого героя
+      if (open && recSync) heroes.forEach(function (h) { if (h.id === open) recSync(h.rec || null); });      // ячейки вернули в обычном окне отдыха
       mine();
     }
     d.state = 'open';

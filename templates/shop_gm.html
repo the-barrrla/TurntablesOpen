@@ -63,6 +63,29 @@
         <p class="shp-err" role="alert"></p>
       </form>
 
+      {# случайный магический предмет: бросок Мастера → что выпало → «Положить». Бросок живёт в адресе (?roll=), поэтому обновление окна его не теряет #}
+      {% if roll is defined %}{% set r = roll.row %}
+      <form class="shp-roll" id="shp-roll" autocomplete="off">
+        <div class="shp-f"><label for="shr-v">Случайный магический предмет, к100</label><input id="shr-v" name="roll" value="{{ roll.raw }}" inputmode="numeric" maxlength="3" placeholder="55" required></div>
+        <button class="btn btn-ghost">{{ icon('u-dice') }} Посмотреть</button>
+        <p class="shp-err" role="alert">{{ 'На к100 выпадает от 1 до 100.' if roll.bad }}</p>
+      </form>
+      {% if r %}
+      <form class="shp-got" id="shp-got" data-roll="{{ r.roll }}" autocomplete="off">
+        <p class="shp-got-h" role="status"><b>{{ r.text }}</b> <small>{% if r.price != r.base %}Без наценки {{ r.base }}. {% endif %}Пока видите только вы</small></p>
+        <div class="shp-f shp-wide"><label for="shr-n-{{ r.roll }}">{{ 'Заклинание' if r.spells else 'Предмет' }}</label>
+          {% if r.spells %}<select id="shr-n-{{ r.roll }}" name="name"><option value="{{ r.name }}">Выберу позже</option>
+            {% if r.spells.fit %}<optgroup label="Есть в списках классов отряда">{% for s in r.spells.fit %}<option value="Свиток заклинания: {{ s }}">{{ s }}</option>{% endfor %}</optgroup>{% endif %}
+            <optgroup label="{{ 'Остальные' if r.spells.fit else 'Заклинания этого круга' }}">{% for s in r.spells.rest %}<option value="Свиток заклинания: {{ s }}">{{ s }}</option>{% endfor %}</optgroup></select>
+          {% else %}<input id="shr-n-{{ r.roll }}" name="name" maxlength="80" value="{{ '' if r.own else r.name }}"{% if r.own %} placeholder="Из списка или свой" data-suggest="k" data-suggest-list="shp-magic-{{ r.rarity }}" data-suggest-max="200"{% endif %}>{% endif %}</div>
+        <div class="shp-f shp-pr"><label for="shr-p-{{ r.roll }}">Цена</label><input id="shr-p-{{ r.roll }}" name="price" maxlength="60" value="{{ r.price }}" placeholder="не назначена"></div>
+        <div class="shp-f shp-qty"><label for="shr-q-{{ r.roll }}">Сколько</label><input id="shr-q-{{ r.roll }}" name="qty" inputmode="numeric" maxlength="4" value="{{ r.qty }}" placeholder="∞"></div>
+        <div class="shp-btns"><button class="btn">Положить</button><button type="button" class="btn btn-ghost" data-shp-noroll>Не нужно</button></div>
+        <p class="shp-err" role="alert"></p>
+        {% if r.own %}<script type="application/json" id="shp-magic-{{ r.rarity }}">{{ {'k': r.pick}|tojson }}</script>{% endif %}
+      </form>
+      {% endif %}{% endif %}
+
       {% if waiting %}<p class="shp-wait">{{ icon('u-warning') }} Без цены: {{ waiting }}. У игроков там «цену назовёт торговец», купить нельзя.</p>{% endif %}
       {% for key, name, ic, rows in groups %}
       <h3 class="shp-gh">{{ icon(ic) }} {{ name }}</h3>

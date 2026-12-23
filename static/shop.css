@@ -22,7 +22,7 @@
 .shp-step button { flex: 0 0 var(--touch); width: var(--touch); }
 .shp-step input { flex: 1 1 2.6em; width: 2.6em; min-height: 0; margin: 0; padding: 0; font-size: var(--fs-lg); font-variant-numeric: tabular-nums; -moz-appearance: textfield; appearance: textfield; }
 .shp-step input::-webkit-inner-spin-button, .shp-step input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-.shp :is(.shp-new, .shp-add, .shp-btns, .shp-foot, .shp-bag) .btn { min-height: var(--touch); margin: 0; }
+.shp :is(.shp-new, .shp-add, .shp-roll, .shp-btns, .shp-foot, .shp-bag) .btn { min-height: var(--touch); margin: 0; }
 .shp .switch { min-height: var(--touch); }
 
 /* ---------- список лавок ---------- */
@@ -39,6 +39,13 @@
 .shp-bar { display: grid; grid-template-columns: minmax(0, 1fr) 11rem auto; align-items: end; gap: .9em; }
 .shp-bar .shp-step { width: 100%; }
 .shp-add { display: grid; grid-template-columns: minmax(0, 1fr) 9.5rem 6rem auto; align-items: end; gap: .9em; }
+/* случайный магический предмет: бросок и то, что выпало, до согласия Мастера */
+.shp-roll { display: grid; grid-template-columns: minmax(0, 18rem) auto; justify-content: start; align-items: end; gap: .9em; margin-top: .9em; }
+.shp-roll label { white-space: nowrap; }
+.shp-got-h { margin: 0; line-height: 1.4; }
+.shp-got-h small { margin-left: .4em; }
+.shp-got { display: grid; grid-template-columns: minmax(0, 1fr) 9.5rem 6rem auto; align-items: end; gap: .7em .9em; margin: .9em 0 0; padding: 1em; border: 1px solid var(--accent); border-radius: var(--r-lg); background: var(--accent-faint); }
+.shp-got > :is(.shp-got-h, .shp-err), .shp-roll > .shp-err { grid-column: 1 / -1; }
 .shp-more, .shp-add > .shp-err { grid-column: 1 / -1; }
 .shp-more > summary { display: flex; align-items: center; min-height: var(--touch); color: var(--accent-text); cursor: pointer; }
 .shp-fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: end; gap: .9em; padding-bottom: .4em; }
@@ -104,6 +111,11 @@
   .shp-new { grid-template-columns: minmax(0, 1fr); }
   .shp-add { grid-template-columns: minmax(0, 1fr) 5.4rem; }
   .shp-add > .shp-wide { grid-column: 1 / -1; }
+  .shp-roll { grid-template-columns: minmax(0, 1fr) auto; }
+  .shp-got { grid-template-columns: minmax(0, 1fr) 5.4rem; }
+  .shp-got > :is(.shp-wide, .shp-btns) { grid-column: 1 / -1; }
+  .shp-got > .shp-btns > .btn { flex: 1; }
+  .shp-got-h small { display: block; margin-left: 0; }
   .shp-add > .btn { grid-column: 1 / -1; }
   .shp-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .shp-gm .shp-rows > li { grid-template-columns: 2.4rem minmax(0, 1fr) 5.4rem var(--touch); padding: .8em 0; }

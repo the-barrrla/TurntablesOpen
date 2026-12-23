@@ -63,9 +63,7 @@ div.ref-cond-list { padding-left: 0; }
 .scr-note[hidden] { display: none; }
 .scr-note .ic { flex: none; width: 1.2em; height: 1.2em; margin-top: .15em; color: var(--accent-text); }
 .scr-note.is-warn { box-shadow: inset 0 0 0 var(--border-w) var(--warn); }
-.scr-dlg .scr-all { display: flex; align-items: flex-start; gap: var(--sp-3); width: auto; min-height: var(--touch); margin: var(--sp-5) 0 0; cursor: pointer; }
-.scr-dlg .scr-all[hidden] { display: none; }
-.scr-dlg .scr-all input { flex: none; align-self: flex-start; margin: .3em 0 0; }
+.scr-dlg .scr-all { margin: var(--sp-5) 0 0; }
 .scr-all small { display: block; font-weight: 400; }
 .scr-late, .scr-fresh { margin: 0 0 var(--sp-3); padding: var(--sp-3) var(--sp-4); border-radius: var(--r-md); background: var(--bg); font-size: var(--fs-sm); }
 .scr-late[hidden] { display: none; }

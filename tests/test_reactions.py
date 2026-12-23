@@ -83,7 +83,7 @@ gm.post(f"/campaign/{cid}/action", data={"csrf_token": gm.t, "actor": f"en:{gob}
 P = [p for p in pl2.get("/live").get_json()["prompts"] if p["type"] == "reaction"]
 ok(len(P) == 1 and P[0]["offers"][0]["id"] == "counterspell" and "Контрзаклинание?" in P[0]["text"], "у Элары — «Контрзаклинание?»")
 r = pl2.post(P[0]["url"], data={"csrf_token": pl2.t, "choice": "counterspell"}, headers={"X-Requested-With": "fetch"}).get_json()
-ok(r["ok"] and "pick=src-spell%3Dcounterspell" in r["href"] and "econ=reaction" in r["href"], "ответ «Контрзаклинание» открывает форму с ним (реакцией)")
+ok(r["ok"] and "pick=src-spell%3Dcounterspell" in r["href"] and "econ=reaction" in r["href"] and "paid=1" in r["href"], "ответ «Контрзаклинание» открывает форму с ним (реакцией)")
 
 # в листе — только реакции самого героя
 def menu(c, ch):

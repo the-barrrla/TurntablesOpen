@@ -1,0 +1,33 @@
+/* «Вышивка»: красная и чёрная нить на белёном льне. Шесть характеристик — сама лента узора, ромб к ромбу */
+[data-skin="stitch"] { --paper: #fdfbf6; --ink: #1c1a1a; --muted: #6b6361; --accent: #b3151f; --accent2: #1c1a1a; --line: rgba(179, 21, 31, .3);
+  --head: 'Ruslan Display', 'PT Serif', serif; --head-weight: 400; --body: 'Podkova', 'PT Serif', serif; --label: 'Podkova', serif; --body-size: 8.9pt; --h: 13pt; --rowsize: 8.9pt; }
+[data-skin="stitch"] .page { padding: 24mm 15mm 21.6mm; background: var(--paper); }
+[data-skin="stitch"] .hero { align-items: center; gap: 7mm; }
+[data-skin="stitch"] .medal { width: 33mm; height: 33mm; border: .9mm solid var(--accent); padding: .8mm; background: #fff; box-shadow: 0 0 0 .7mm var(--paper), 0 0 0 1.1mm var(--ink); margin: 1mm 3mm 1mm 1mm; }
+[data-skin="stitch"] .medal-lvl { border-radius: 0; background: var(--accent); color: #fff; font: 400 15pt var(--head); box-shadow: 0 0 0 .8mm var(--paper); right: -3mm; bottom: -3mm; }
+[data-skin="stitch"] .kicker { font: 400 9pt/1.2 var(--body); letter-spacing: 0; text-transform: none; }
+[data-skin="stitch"] .name { font: 400 33pt/1 var(--head); margin: 1mm 0 3mm; letter-spacing: 0; }
+[data-skin="stitch"] .facts { gap: 1mm 6mm; }
+[data-skin="stitch"] .facts small { text-transform: none; font-size: 8pt; font-weight: 400; }
+[data-skin="stitch"] .facts em { font-style: normal; }
+[data-skin="stitch"] .band { grid-template-columns: repeat(6, 30mm); gap: 0; padding: 0; margin: calc(4mm * var(--sp)) 0 calc(3mm * var(--sp)); justify-items: center; }
+[data-skin="stitch"] .band .abil { width: 30mm; height: 30mm; }
+[data-skin="stitch"] .band .abil small { font: 700 8.6pt/1 var(--body); letter-spacing: 0; color: var(--ink); margin: 0; }
+[data-skin="stitch"] .band .abil b { font: 400 19pt/1.05 var(--head); color: var(--accent); }
+[data-skin="stitch"] .band .abil .score { border: 0; background: none; height: auto; min-width: 0; margin: 0; font: 400 9pt/1 var(--body); }
+[data-skin="stitch"] .band-side { grid-column: 1 / -1; grid-template-columns: repeat(3, auto); gap: 0 12mm; margin-top: 2.5mm; }
+[data-skin="stitch"] .band-side .pill b { border: 0; background: none; font: 400 13pt/1 var(--head); color: var(--accent); min-width: 0; height: auto; }
+[data-skin="stitch"] .band-side .pill small { font: 400 8.6pt/1 var(--body); color: var(--ink); }
+[data-skin="stitch"] .band-side .pill small br { display: none; }
+[data-skin="stitch"] .cols { grid-template-columns: 48mm minmax(0, 1fr) minmax(0, 1.1fr); }
+[data-skin="stitch"] .box > h3 { color: var(--accent); padding-bottom: 1.2mm; border-bottom: .5mm dashed var(--accent); }
+[data-skin="stitch"] .sl-h { border-bottom: 0; font-size: 11pt; color: var(--ink); }
+[data-skin="stitch"] .rows .pr { border-radius: 0; rotate: 45deg; width: 2.1mm; height: 2.1mm; }
+[data-skin="stitch"] .stat b { font: 400 21pt/1 var(--head); }
+[data-skin="stitch"] .stat + .stat { border-left: .5pt solid var(--line); }
+[data-skin="stitch"] :is(.stat, .hp-row, .hp-sub) small { text-transform: none; font-size: 8pt; font-weight: 400; letter-spacing: 0; }
+[data-skin="stitch"] .hp-row b { font: 400 16pt/8mm var(--head); }
+[data-skin="stitch"] .sk { font-size: 8.5pt; }
+[data-skin="stitch"] .hero.small { margin-bottom: calc(4mm * var(--sp)); }
+[data-skin="stitch"] .hero.small .name { font-size: 20pt; margin: 0; }
+[data-skin="stitch"] .foot { padding-top: 1.4mm; }

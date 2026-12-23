@@ -235,11 +235,8 @@
 
 /* кампании */
 .ce-camps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: .5rem; }
-.ce .ce-camp { display: flex; align-items: center; gap: .75em; min-height: var(--touch); margin: 0; padding: .6em .85em; border-radius: var(--r-lg); background: var(--panel);
-  border: var(--border-w) solid var(--hairline); color: var(--text); cursor: pointer; transition: border-color var(--dur-1), background var(--dur-1); }
-.ce-camp input { flex: none; width: 1.15rem; height: 1.15rem; margin: 0; }
-.ce-camp:has(input:checked) { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); background: var(--accent-faint); }
-.ce-camp:has(input:disabled) { cursor: default; }
+.ce .ce-camp { display: flex; align-items: center; gap: .75em; min-height: var(--touch); margin: 0; padding: .6em .85em; border-radius: var(--r-lg);
+  border: var(--border-w) solid; color: var(--text); }      /* вид плашки — plates.css */
 .ce-camp-b { display: grid; min-width: 0; flex: 1; }
 .ce-camp-b b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 var(--fs-md) var(--font-ui); }
 .ce-camp-d { color: var(--muted); font: var(--fs-xs) var(--font-ui); }
@@ -273,7 +270,6 @@
   .ce-row input:not([type]):hover:not(:focus), .ce-wd input:hover:not(:focus) { border-color: var(--hairline); }
   .ce .ce-title:hover:not(:focus) { border-bottom-color: var(--border); }
   .ce-add:hover:not(:disabled) { border-style: solid; border-color: var(--accent); background: var(--accent-faint); }
-  .ce-camp:hover { border-color: var(--border); }
 }
 
 /* ---- узкий экран ---- */

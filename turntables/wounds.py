@@ -53,9 +53,13 @@ def install(a):
                 camp = row["campaign_id"] if row else None
             if camp is None:
                 return
+            if event == "guard":
+                a.reaction_strike_ask(camp, akey, info)
+                return
             rules = a.combat_rules_of(camp)
             if event == "hurt":
                 shock_ask(camp, rules, st, ctx, info, notes)
+                a.ask_hurt_saves(akey, camp, st, ctx, info, notes)
             if rules.get("inj"):                    # «Длительные травмы» (turntables/injuries.py)
                 a.injury_event(event, camp, rules, akey, st, ctx, info, notes)
         return hook

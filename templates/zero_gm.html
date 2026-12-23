@@ -16,6 +16,11 @@
       <li data-step="class">Классы</li><li data-step="race">Расы</li><li data-step="room">Герои</li><li data-step="cards">Отряд</li>
     </ol>
   </header>
+  <section class="zg-level" id="zg-level" hidden>
+    <div class="zg-level-f"><label for="zg-lv">Стартовый уровень героев</label>
+      <span class="stepper"><button type="button" data-lv-step="-1" aria-label="Понизить уровень">−</button><input id="zg-lv" type="number" min="1" max="20" inputmode="numeric" value="{{ state.level }}"><button type="button" data-lv-step="1" aria-label="Повысить уровень">+</button></span></div>
+    <p class="muted" id="zg-level-t"></p>
+  </section>
   <div class="zg-body" id="zg-body" aria-live="polite"></div>
   <footer class="zg-foot" id="zg-foot"></footer>
 </div>

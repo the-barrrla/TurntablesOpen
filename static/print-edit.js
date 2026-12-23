@@ -21,7 +21,7 @@
   function send(data, note) {
     return fetch(URL_, {method: 'POST', credentials: 'same-origin', body: new URLSearchParams(Object.assign({csrf_token: CSRF}, data))}).then(function (r) {
       if (r.redirected) throw 0;
-      return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok || !j.ok) throw {said: j.error}; again(note); });
+      return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok || !j.ok) throw {said: j.error}; again(j.note || note); });
     });
   }
 

@@ -58,7 +58,7 @@ nums = json.loads(n["data"])
 ok(n["checked"] == 1 and nums["dmg"] == "8к6" and nums["dt"] == "cold" and nums["save"] == "dex" and nums["half"] and nums["shape"] == "sphere",
    "числа записаны сразу проверенными")
 with A.app.test_request_context():
-    ok((A.spell_numbers_checked("own-1") or {}).get("dt") == "cold", "окно «Действие» подставит числа (проверенные)")
+    ok((A.spell_numbers_cast("own-1") or {}).get("dt") == "cold", "окно «Действие» подставит числа (проверенные)")
 page = text(pl.get("/spell/own-1"))
 ok("Ледяной шар" in page and "Сделать своё" not in page and "Изменить" not in page, "игрок видит страницу, без кнопок Мастера")
 page = text(gm.get("/spell/own-1"))

@@ -2,16 +2,17 @@
 {# Итоговая карточка повышения: рост чисел и полученное, ссылка «Перейти к герою».
    Заставка «Новый уровень!» играет только здесь — после подтверждённого сохранения, один раз (см. сценарий внизу). #}
 {% block title %}{{ ch.name }} — {{ done.to }} уровень{% endblock %}
-{% block head_extra %}<link rel="stylesheet" href="{{ asset('charwin.css') }}"><link rel="stylesheet" href="{{ asset('levelup.css') }}">{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('charwin.css') }}"><link rel="stylesheet" href="{{ asset('levelup.css') }}">{% if chain %}<link rel="stylesheet" href="{{ asset('level-start.css') }}">{% endif %}{% endblock %}
 {% block content %}
-<article class="charwin cw2 turn-win levelup lu-done" id="lu-done" data-lid="{{ lid }}" data-name="{{ ch.name }}" data-from="{{ done.from }}" data-to="{{ done.to }}" data-cls="{{ ch.class_name or '' }}"{{ ' data-fresh' if fresh }}>
+<article class="charwin cw2 turn-win levelup lu-done" id="lu-done" data-lid="{{ lid }}" data-name="{{ ch.name }}" data-from="{{ done.from }}" data-to="{{ done.to }}" data-cls="{{ done.class_name or ch.class_name or '' }}"{{ ' data-fresh' if fresh }}>
   <header class="cw-head lu-head">
-    <span class="lu-emblem" role="img" aria-label="Класс: {{ ch.calc.cls.name }}" title="{{ ch.calc.cls.name }}">{{ icon('k-' ~ ch.calc.cls.id) }}</span>
+    {% set cls = done.cls or ch.calc.cls %}<span class="lu-emblem" role="img" aria-label="Класс: {{ cls.name }}" title="{{ cls.name }}">{{ icon('k-' ~ cls.id) }}</span>
     <div class="cw-headline">
       <p class="lu-done-kicker">{{ icon('u-celebrate') }} Уровень применён</p>
       <h1>{{ ch.name }}</h1>
       <p class="lu-step"><span class="lu-badge">Уровень {{ done.from }} → <b>{{ done.to }}</b></span>
-        <span class="lu-cls">{{ ch.calc.cls.name }}{% if ch.calc.subclass %} ({{ ch.calc.subclass.name }}){% endif %}</span></p>
+        <span class="lu-cls">{{ done.grew or cls.name }}{% if done.sub %} ({{ done.sub.name }}){% endif %}{% if done.grew %} · теперь {{ done.class_name }}{% endif %}</span></p>
+      {% if chain and chain.done %}<p class="lvs-steps"><span>Прежние уровни:</span>{% for s in chain.done %}<a class="btn btn-small btn-ghost" href="{{ url_for('levelup_done', lid=s.id) }}">{{ s.level }}</a>{% endfor %}</p>{% endif %}
     </div>
   </header>
 

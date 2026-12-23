@@ -57,4 +57,12 @@ ok(any("обновление" in r["comment"] for r in q("SELECT comment FROM re
 gm.post("/wiki/publish", data={"csrf_token": gm.t, "action": "hide", "one": str(b["id"])})
 ok(q("SELECT is_secret FROM articles WHERE id=?", (b["id"],))[0]["is_secret"] == 1, "скрыть одной кнопкой")
 ok(pl.get("/wiki/publish").status_code == 403, "игроку панель недоступна")
+# выбор папки: страница отправляет всё, что понимает импорт
+import re
+js = gm.get("/wiki/publish").get_data(as_text=True)
+sent = [re.compile(m, re.I) for m in re.findall(r"(?:NOTES|IMAGES|MEDIA) = /(.+?)/i", js)]
+exts = {"md", "canvas", *A.ALLOWED_IMAGE_EXT, *A.MEDIA_EXT, *(e[1:] for e in A.sheets.IMPORT_EXTS + A.bases.IMPORT_EXTS)}
+lost = [e for e in sorted(exts) if not any(r.search("файл." + e) for r in sent)]
+ok(len(sent) == 3 and not lost, f"папка целиком: базы, PDF, звук и видео тоже отправляются ({lost})")
+ok("ONE = 150 * 1024 * 1024" in js and A.MEDIA_MAX_BYTES == 150 * 1024 * 1024, "предел одного файла на странице — как на сервере")
 print("ALL OK")

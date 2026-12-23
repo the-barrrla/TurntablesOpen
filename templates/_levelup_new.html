@@ -13,7 +13,7 @@
 <section class="levelup lu-new{{ ' all-read' if not nw or not nw.unread }}" id="lu-new" aria-label="Последние приобретения">
   {% if nw %}
   <details class="lu-new-box"{{ ' open' if nw.unread }}>
-    <summary><span class="lu-group-ic" aria-hidden="true">{{ icon('u-levelup') }}</span><h2 class="lu-new-h">Новое с {{ nw.to }}-го уровня</h2>
+    <summary><span class="lu-group-ic" aria-hidden="true">{{ icon('u-levelup') }}</span><h2 class="lu-new-h">Новое с {{ nw.to }}-го уровня{% if nw.grew %} <small>{{ nw.grew }}</small>{% endif %}</h2>
       <span class="lu-left{{ ' done' if not nw.unread }}" data-new-left>{{ ('не прочитано: ' ~ nw.unread) if nw.unread else 'всё прочитано' }}</span></summary>
     <ul class="lu-cards lu-new-list">
       {% for f in nw.features %}
@@ -48,6 +48,7 @@
       <li>
         <span class="lvl-badge"><small>ур.</small><b>{{ h.level }}</b></span>
         <div class="lu-hist-body">
+          {% if h.cls %}<p><b>{{ h.cls }}</b></p>{% endif %}
           {% if h.features %}<p><span class="trk-label">Умения</span> {{ h.features|join(', ') }}</p>{% endif %}
           {% if h.spells %}<p><span class="trk-label">Заклинания</span> {{ h.spells|join(', ') }}</p>{% endif %}
           {% if h.chosen %}<p><span class="trk-label">Выбор</span> {{ h.chosen|join('; ') }}</p>{% endif %}

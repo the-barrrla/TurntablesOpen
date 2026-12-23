@@ -64,7 +64,7 @@ GENERATORS = [
     {"key": "hoard", "name": "Клад", "icon": "u-chest", "route": "gen_hoard",
      "text": "Монеты, ценности и предметы по опасности и составу отряда — одной кнопкой в общую добычу."},
     {"key": "shop", "name": "Лавка", "icon": "u-coins", "route": "gen_shop",
-     "text": "Товары из справочника, магия по вашим броскам, цены с поправкой на Убеждение — сохраняется в материалы."},
+     "text": "Товары из справочника, магия по вашим броскам — в окно лавки или в материалы."},
     {"key": "encounter", "name": "Случайная встреча", "icon": "u-combat", "route": "gen_encounter",
      "text": "Существа из бестиария по местности, уровню отряда и сложности — одной кнопкой в бой или группой на поле."},
     {"key": "name", "name": "Имя", "icon": "u-quill", "route": "gen_name",
@@ -279,8 +279,6 @@ SHOP_MAGIC = [(1, 25, _potion("potion-healing"), 3), (26, 40, _scroll(1), 1), (4
 POTION_GP = {"potion-greater-healing": 150, "potion-superior-healing": 500, "potion-supreme-healing": 1500}
 SCROLL_GP = {0: 25, 1: 75, 2: 150, 3: 300, 4: 750, 5: 1500, 6: 3000, 7: 6000, 8: 12000, 9: 25000}
 MAGIC_GP = {"common": 100, "uncommon": 300, "rare": 2500, "veryrare": 20000, "legendary": 100000}
-# торг: итог проверки Убеждения → поправка к ценам, % (от, до, поправка)
-HAGGLE = [(None, 4, 20), (5, 9, 10), (10, 14, 0), (15, 19, -10), (20, None, -20)]
 CP = {"мм": 1, "см": 10, "эм": 50, "зм": 100, "пм": 1000}
 COST_RE = re.compile(r"^(\d[\d\s]*)(?:\s*[–-]\s*(\d[\d\s]*))?\s*(мм|см|эм|зм|пм)(?:\s+за\s+(\d+))?\.?$")
 CURIO_GOODS = ("Книга заклинаний", "Мешочек с компонентами", "Магическая фокусировка (любая)", "Священный символ (любой)", "Книга")
@@ -294,21 +292,6 @@ def parse_cost(text):
     num = lambda v: int("".join(v.split()))  # noqa: E731
     lo = num(m.group(1)) * CP[m.group(3)]
     return {"lo": lo, "hi": num(m.group(2)) * CP[m.group(3)] if m.group(2) else None, "per": int(m.group(4)) if m.group(4) else None}
-
-
-def haggle(v):
-    """Поправка к ценам в процентах по итогу Убеждения; не торговались (None) — 0."""
-    if v is None:
-        return 0
-    return next(pct for lo, hi, pct in HAGGLE if (lo is None or v >= lo) and (hi is None or v <= hi))
-
-
-def haggle_rows():
-    out = []
-    for lo, hi, pct in HAGGLE:
-        rng = f"{hi} и меньше" if lo is None else f"{lo} и больше" if hi is None else f"{lo}–{hi}"
-        out.append({"lo": lo, "hi": hi, "label": rng, "text": "обычная цена" if not pct else f"цены {'+' if pct > 0 else '−'}{abs(pct)}%"})
-    return out
 
 
 def adjust(cp, pct):
@@ -325,13 +308,13 @@ def price_text(cp):
     return " ".join(f"{spaced(n)} {w}" for n, w in ((gp, "зм"), (sp, "см"), (c, "мм")) if n) or "0 мм"
 
 
-def cost_text(cost, pct=0):
-    lo = price_text(adjust(cost["lo"], pct))
-    return (f"{lo} – {price_text(adjust(cost['hi'], pct))}" if cost["hi"] else lo) + (f" за {cost['per']}" if cost["per"] else "")
+def cost_text(cost):
+    lo = price_text(cost["lo"])
+    return (f"{lo} – {price_text(cost['hi'])}" if cost["hi"] else lo) + (f" за {cost['per']}" if cost["per"] else "")
 
 
-def shop_goods(kind, cap, magic_ok, pct=0):
-    """Обычные товары лавки из справочника снаряжения: [{name, base, price}] по названию. Огнестрел, взрывчатку (opt) и вещи других книг (book) Мастер кладёт сам."""
+def shop_goods(kind, cap, magic_ok):
+    """Обычные товары лавки из справочника снаряжения: [{name, price}] по названию. Огнестрел, взрывчатку (opt) и вещи других книг (book) Мастер кладёт сам."""
     gear = list(inventory.GEAR.values())
     src = {"general": [g for g in gear if g["kind"] in ("gear", "ammo")],
            "smith": list(inventory.WEAPONS.values()) + list(inventory.ARMOR.values()) + [g for g in gear if g["kind"] == "ammo"],
@@ -343,7 +326,7 @@ def shop_goods(kind, cap, magic_ok, pct=0):
         cost = parse_cost(d.get("cost"))
         if not cost or d.get("opt") or d.get("book") or (cap is not None and cost["lo"] > cap) or (d.get("magic") and not magic_ok):
             continue
-        out.append({"name": d["name"], "base": cost_text(cost), "price": cost_text(cost, pct)})
+        out.append({"name": d["name"], "price": cost_text(cost)})
     return sorted(out, key=lambda g: g["name"].casefold())
 
 
@@ -361,7 +344,7 @@ def pick_magic(rarity):
 
 
 def shop_magic(rolls, pct=0, classes=()):
-    """Магические товары по броскам к100: [{name, qty, price, rarity, …}]."""
+    """Магические товары по броскам к100: [{name, qty, price, rarity, …}]. pct — наценка лавки, base — цена без неё."""
     table, out = shop_magic_rows(), []
     for roll in rolls:
         r = RT.row_for(table, roll)
@@ -381,10 +364,9 @@ def shop_magic(rolls, pct=0, classes=()):
     return out
 
 
-def shop_body(kind, size, pct, special, goods):
+def shop_body(kind, size, special, goods):
     """Текст материала (Markdown): что продаётся и почём. special — [(название, сколько, цена)]."""
-    lines = [f"*{SHOP_NAMES[kind]} · {SIZE_BY[size][0].lower()}.*"
-             + (f" Цены для отряда — {'со скидкой' if pct < 0 else 'с наценкой'} {abs(pct)}%." if pct else "")]
+    lines = [f"*{SHOP_NAMES[kind]} · {SIZE_BY[size][0].lower()}.*"]
     if special:
         lines += ["", "**Особые товары**", ""] + [f"- {name}{f' × {qty}' if qty > 1 else ''} — {price}" for name, qty, price in special]
     if goods:
@@ -912,23 +894,17 @@ def install(a):
                                loot_url=url_for("loot_action", cid=cid))
 
     def shop_params(f):
-        """Вид, размер, магия и торг из формы или адреса; ошибки — текстами для Мастера."""
+        """Вид, размер и магия из формы или адреса."""
         kind = f.get("kind") if f.get("kind") in SHOP_NAMES else "general"
         size = f.get("size") if f.get("size") in SIZE_BY else "shop"
-        magic = f.get("magic") if f.get("magic") in MAGIC_BY else "normal"
-        errors = []
-        raw = (f.get("persuasion") or "").strip()
-        pers = RT._int(raw, None, -5, 60) if raw else None
-        if raw and pers is None:
-            errors.append(f"Убеждение: впишите итог проверки числом — «{raw}» не подходит.")
-        return kind, size, magic, pers, raw, errors
+        return kind, size, f.get("magic") if f.get("magic") in MAGIC_BY else "normal"
 
     @app.route("/campaign/<int:cid>/generators/shop")
     @a.admin_required
     def gen_shop(cid):
         """Лавка: форма и результат. Только читает — сохраняет gen_shop_save."""
         c, q = a.get_campaign(cid), request.args
-        kind, size, magic, pers, pers_raw, errors = shop_params(q)
+        (kind, size, magic), errors = shop_params(q), []
         want = MAGIC_BY[magic][1]
         rolls, raw_rolls = [], " ".join((q.get("rolls") or "").replace(",", " ").split())
         for part in raw_rolls.split():
@@ -941,19 +917,15 @@ def install(a):
         rolls = rolls[:want]
         res = None
         if q.get("go") and not errors:
-            pct = haggle(pers)
-            res = {"pct": pct, "goods": shop_goods(kind, SIZE_BY[size][1], magic != "none", pct),
-                   "magic": shop_magic(rolls, pct, [h["cls"] for h in heroes_of(cid)]), "missing": max(0, want - len(rolls)), "extra": extra,
+            res = {"goods": shop_goods(kind, SIZE_BY[size][1], magic != "none"),
+                   "magic": shop_magic(rolls, 0, [h["cls"] for h in heroes_of(cid)]), "missing": max(0, want - len(rolls)), "extra": extra,
                    "title": " ".join((q.get("title") or "").split())[:120] or SHOP_NAMES[kind]}
         table = shop_magic_rows()
         for r in table:
             r["on"] = any(r["lo"] <= v <= r["hi"] for v in rolls)
-        hag = haggle_rows()
-        for r in hag:
-            r["on"] = pers is not None and (r["lo"] is None or pers >= r["lo"]) and (r["hi"] is None or pers <= r["hi"])
         return render_template("gen_shop.html", c=c, shops=SHOPS, sizes=SIZES, magics=MAGIC, kind=kind, size=size, magic=magic, want=want,
-                               persuasion=pers_raw, rolls=raw_rolls, title=" ".join((q.get("title") or "").split())[:120],
-                               res=res, errors=errors, table=table, haggle=hag)
+                               rolls=raw_rolls, title=" ".join((q.get("title") or "").split())[:120],
+                               res=res, errors=errors, table=table)
 
     @app.route("/campaign/<int:cid>/generators/shop/save", methods=["POST"])
     @a.admin_required
@@ -961,18 +933,14 @@ def install(a):
         """Сохранить лавку текстовым материалом: игроки увидят его, только когда Мастер нажмёт «Показать»."""
         a.get_campaign(cid)
         f, db = request.form, a.get_db()
-        kind, size, magic, pers, _raw, errors = shop_params(f)
-        if errors:
-            flash(errors[0], "error")
-            return redirect(url_for("gen_shop", cid=cid))
-        pct = haggle(pers)
+        kind, size, magic = shop_params(f)
         special = []
         for i in f.getlist("mrow")[:10]:
             name = " ".join((f.get(f"m{i}_name") or "").split())[:80]
             if name:
                 special.append((name, RT._int(f.get(f"m{i}_qty"), 1, 1, 999), " ".join((f.get(f"m{i}_price") or "").split())[:40] or "цена по договорённости"))
         title = " ".join((f.get("title") or "").split())[:120] or SHOP_NAMES[kind]
-        body = shop_body(kind, size, pct, special, shop_goods(kind, SIZE_BY[size][1], magic != "none", pct))
+        body = shop_body(kind, size, special, shop_goods(kind, SIZE_BY[size][1], magic != "none"))
         db.execute("INSERT INTO handouts (campaign_id, session_number, title, kind, file, body, replay, created_at)"
                    " VALUES (?, ?, ?, 'text', '', ?, ?, ?)",
                    (cid, a.handout_session_default(cid), title, body[:20000], json.dumps(a.handout_replay({"allow": True})), a.now()))

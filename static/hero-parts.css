@@ -299,6 +299,12 @@ button.rs-tok:disabled { cursor: default; }
 .rs-tok.used .rs-coin .o { fill: none; stroke: color-mix(in srgb, var(--muted) 55%, transparent); stroke-dasharray: 2.5 2; }
 .rs-tok.used .rs-coin .i { stroke: none; }
 .rs-tok.used .rs-coin .g { fill: color-mix(in srgb, var(--muted) 22%, transparent); }
+/* выпавшее после отдыха: числа «Знамения» и склянки эликсиров */
+.rs-day { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .4rem; margin-left: auto; }
+.rs-dt { box-sizing: border-box; display: inline-grid; place-items: center; min-width: 44px; min-height: 44px; margin: 0; padding: 0 .75em; font: 700 var(--fs-base)/1.2 var(--font-ui); font-variant-numeric: lining-nums tabular-nums; cursor: pointer; box-shadow: none;
+  color: var(--accent2); background: color-mix(in srgb, var(--hp-gold) 14%, transparent); border: 1px solid color-mix(in srgb, var(--hp-gold) 60%, transparent); border-radius: var(--r-md); }
+.rs-dt.used { color: var(--muted); background: none; border-style: dashed; border-color: color-mix(in srgb, var(--muted) 55%, transparent); text-decoration: line-through; }
+.rs-dt:disabled { cursor: default; }
 .rs-right > .cnt-val, .rs-brow .cnt-val { font-family: var(--font-ui); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .rs-right > .cnt-val { min-width: 3.4em; text-align: right; }
 .rs-right > .cnt-val b, .rs-brow .cnt-val b { color: var(--accent2); }

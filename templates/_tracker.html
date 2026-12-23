@@ -1,5 +1,5 @@
 {% from "_macros.html" import cond_chips, cond_view, cond_fields, conc_pick, fx_attrs with context %}
-{% from "_hero_parts.html" import hp_meter, insp_art, slot_art, hd_view, death_view, conc_view, res_row, exh_view %}
+{% from "_hero_parts.html" import hp_meter, insp_art, slot_art, hd_view, hd_back_view, death_view, conc_view, res_row, exh_view %}
 {% from "_wounds.html" import shock_alert with context %}
 {% from "_injuries.html" import inj_btn with context %}
 {% set url = tv.url %}
@@ -92,8 +92,14 @@
       {% if tv.hd.die %}
       <!-- Кости хитов -->
       <div class="trk-stat trk-hd hdv-{{ ui.hitdice }}">
+        {% if tv.hds %}
+        <div class="mcl-pools">{% for p in tv.hds %}<div class="mcl-pool"><div class="trk-label">Кости хитов <span class="muted">к{{ p.die }}, {{ p.who }}</span></div>
+          {{ hd_view(ui.hitdice, p, tv.editable, xv(p.max, p.x)) }}</div>{% endfor %}</div>
+        {% if tv.hd_back %}{{ hd_back_view(tv.hd_back) }}{% endif %}
+        {% else %}
         <div class="trk-label">Кости хитов <span class="muted">к{{ tv.hd.die }}</span></div>
         {{ hd_view(ui.hitdice, tv.hd, tv.editable, xv(tv.hd.max, tv.x_hd)) }}
+        {% endif %}
       </div>
       {% endif %}
     </div>

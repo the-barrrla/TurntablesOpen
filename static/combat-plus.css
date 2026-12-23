@@ -10,6 +10,10 @@
 .atk-box .atk-head:empty { display: none; }
 .atk-box .atk-gm { color: var(--secret, var(--muted)); }
 .atk-box .atk-who { justify-content: flex-start; margin: .5em 0 .6em; }
+@media (max-width: 560px) {        /* на телефоне плитки переносятся: каждая отдельная, целая и во всю строку */
+  .atk-box .atk-who { gap: var(--sp-2); }
+  .atk-box .atk-who .rq-bonus { flex: 1 1 auto; margin-left: 0; border-radius: var(--r-md); }
+}
 .atk-box .rq-dc.atk-gm b { color: var(--secret); }
 /* урон — текстом помельче, но в той же высоте, что и числа соседних ячеек; длинный переносится и растит ячейку */
 .atk-dmg-pill b { display: flex; align-items: center; justify-content: center; height: auto; min-height: calc(var(--fs-xl) * 1.2);
@@ -26,7 +30,6 @@
 .atk-go { display: flex; justify-content: center; align-items: center; gap: .4em; width: min(100%, 22em); min-height: 44px; margin: .6em auto 0; }
 .atk-notes { margin: .1em 0 .3em; padding-left: 1.1em; }
 .atk-notes:empty { display: none; }
-.atk-foot { margin: .7em 0 0; }
 .atk-result { margin-top: .7em; border-radius: var(--r-lg); padding: 0; display: flex; flex-direction: column; align-items: center; gap: .25em; text-align: center; }
 .atk-result:empty { display: none; }
 .atk-result.atk-hit, .atk-result.atk-miss, .atk-result.atk-crit, .atk-result.atk-bad { padding: .7em .9em; border: 1px solid var(--border); }
@@ -46,14 +49,14 @@
   border-color: var(--gold); box-shadow: 0 0 18px color-mix(in srgb, var(--gold) 45%, transparent); animation: atk-crit-glow 1.6s ease-in-out 1; }
 .atk-result.atk-crit.fx-wait { animation: none; }
 .atk-result.atk-crit .atk-verdict { color: var(--gold-text); letter-spacing: .02em; }
-.atk-result .atk-dmg { font-weight: 600; }
 @keyframes atk-crit-glow { 50% { box-shadow: 0 0 34px color-mix(in srgb, var(--gold) 70%, transparent); } }
 @media (prefers-reduced-motion: reduce) { .atk-result.atk-crit { animation: none; } }
 .fx-reduced .atk-result.atk-crit { animation: none; }
 
 /* ---------- урон из нескольких видов, «Оглушить» (1.10, 1.30) ---------- */
 /* «Цели и результат»: имя цели и её число — в одну строку и на телефоне */
-.target-row > label.check:first-child { flex: 1 1 8em; min-width: 0; }
+.target-row > label.check:first-child { flex: 1 1 8em; min-width: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+.target-row > label.check:first-child > input { order: 0; margin: 0; }
 .target-row .t-amt { flex: none; width: 5em; margin: 0; }
 .target-row .dmg-calc { padding-left: 1.9em; }
 .dmg-parts { display: flex; flex-direction: column; gap: .3em; }
@@ -72,9 +75,6 @@
 .atk-tg.on { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
 .atk-tg.off { opacity: .6; cursor: not-allowed; }
 .atk-tg.off.on { opacity: .85; }
-.atk-tg-t { min-width: 0; }
-.atk-badge { display: inline-block; padding: .05em .55em; border-radius: var(--r-chip); border: 1px solid var(--border); background: var(--panel); font-size: var(--fs-xs); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.atk-tg.on .atk-badge { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .atk-tg-why { color: var(--muted); font-weight: 400; }
 .atk-tg-why::before { content: "— "; }
 .atk-count:empty { display: none; }
@@ -88,11 +88,21 @@
 .atk-ad-h span { text-align: center; color: var(--muted); }
 .atk-ad { display: grid; grid-template-columns: minmax(0, 1fr) 5.25rem; gap: var(--sp-4); align-items: stretch; }
 .atk-ad.no-dice { grid-template-columns: minmax(0, 1fr); }
-.atk-ad .atk-ad-card { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--sp-4); margin: 0; min-height: 3.5rem; box-sizing: border-box;
+.atk-ad .atk-ad-card { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: var(--sp-4); margin: 0; min-height: 3.5rem; box-sizing: border-box;
   padding: var(--sp-3) var(--sp-4); border: 1px solid var(--border); border-radius: var(--r-lg); background: color-mix(in srgb, var(--bg) 45%, var(--panel)); cursor: pointer; line-height: 1.25; }
-.atk-ad.on .atk-ad-card { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--panel)); }
+.atk-ad.on .atk-ad-card { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--panel)); box-shadow: inset 0 0 0 1px var(--accent); color: var(--text); }
+.atk-ad.on .atk-add-t > span { font-weight: 600; }
+.atk-ad.on .atk-add-t small { font-weight: 400; }
 .atk-ad.is-off .atk-ad-card { opacity: .6; cursor: default; }
-.atk-ad .atk-addon { width: 1.15rem; height: 1.15rem; flex: none; margin: 0; }
+.atk-ad .atk-addon { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; pointer-events: none; }      /* выбор виден по самой плашке */
+.atk-ad .atk-ad-card:has(.atk-addon:focus-visible) { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-off); }
+/* «сколько»: заряды посоха — 0, 1, 2, 3; на узком экране переключатель под словами */
+.atk-ad.is-pick .atk-ad-card { display: flex; flex-wrap: wrap; gap: var(--sp-3) var(--sp-4); font-family: var(--font-ui); font-size: var(--fs-md); cursor: default; }
+.atk-ad.is-pick:not(.on) .atk-ad-card { color: var(--muted); }
+.atk-ad.is-pick .atk-addon { display: none; }
+.atk-ad.is-pick .atk-add-t { flex: 1 1 11rem; }
+.atk-ad.is-pick .atk-ad-seg { flex: 1 1 11rem; }
+.atk-ad.is-pick .atk-ad-seg button { min-height: var(--touch); font-weight: 600; font-variant-numeric: tabular-nums; }
 .atk-add-t { min-width: 0; overflow-wrap: anywhere; display: flex; align-items: center; gap: var(--sp-3); }      /* длинная цена добавки переносится строкой */
 .atk-add-t small { display: block; color: var(--muted); font-size: var(--fs-xs); }
 .atk-ad.is-psn .atk-add-t .ic { flex: none; width: 1.35em; height: 1.35em; color: var(--green); }
@@ -129,6 +139,7 @@
    Заголовок — две строки: что и Сл; кто, урон, «ждём бросков». Итог — «✓ успех / ✗ провал» (не только цветом).
    На телефоне строка таблицы — карточка: цель сверху, «Бонус · к20 · Итог» с подписями, урон и кнопки ниже. */
 .gs-card { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
+#combat-wrap > :is(.gs-card, .wild-gm, .wd-card) { margin-bottom: var(--sp-6); }        /* карточки над боем не липнут к нему */
 .gs-head { margin-bottom: .5em; display: flex; flex-direction: column; gap: .15em; }
 .gs-title { font-size: var(--fs-lg); }
 .gs-dc { display: inline-block; padding: 0 .55em; border-radius: var(--r-chip); box-shadow: inset 0 0 0 2px var(--accent); font-weight: 700; white-space: nowrap; }
@@ -179,7 +190,18 @@ form.gs-roll { display: inline-flex; gap: .3em; align-items: center; flex-wrap: 
 .spell-nums h3 { margin: 0 0 .3em; display: flex; align-items: center; gap: .4em; }
 .spell-nums-line { font-weight: 600; margin: .2em 0; }
 .spell-nums-form details { margin: .4em 0; }
+.sn-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr)); gap: var(--sp-3); align-items: end; margin: var(--sp-3) 0; }
+.sn-grid > label:not(.check) { display: grid; gap: var(--sp-1); min-width: 0; margin: 0; }
+.sn-grid > label:not(.check) > :is(input, select, .ps) { width: 100%; min-width: 0; max-width: none; min-height: var(--touch); margin: 0; }
+.sn-grid > label.check { min-height: var(--touch); margin: 0; padding-left: var(--sp-3); font-size: var(--fs-sm); line-height: 1.2; }
+.sn-grid > .sn-wide { grid-column: 1 / -1; }
 .spell-nums-hint.ok { color: var(--green); font-weight: 600; }
+/* пометка из карточки и «не проверено»: предупреждают, но с числами не спорят */
+.sn-note { display: block; margin: .15em 0 0; color: var(--text); font-weight: 400; }
+.sn-mark { margin-left: .5em; color: var(--muted); font-weight: 400; white-space: nowrap; }
+.sn-mark .help-pop { white-space: normal; }
+.sn-mark .sn-ok { display: block; margin-top: .6em; }
+.badge.sn-raw { background: transparent; color: var(--muted); box-shadow: inset 0 0 0 1px var(--border); }
 .spell-auto-hint b { color: var(--accent-text); }
 .spell-auto-hint[hidden], .spell-extra[hidden], .spell-extra :is(label, p)[hidden] { display: none; }
 .action-form .cw-main .spell-extra #contagion-does { flex: 1 1 14rem; margin: 0; min-height: var(--touch); display: flex; align-items: center; }
@@ -400,7 +422,8 @@ label.rq-bonus { width: auto; margin: 0; cursor: text; }
 .react-d10 input { height: 1.9em; font-size: var(--fs-3xl); }
 .atk-wait { margin: .3em 0 0; }
 .react-ask summary { cursor: pointer; }
-.react-ask .check { display: flex; gap: .4em; margin: .2em 0; }
+.react-ask .check { margin: .3em 0; }
+.react-ask .check + .btn { margin-top: .4em; }
 
 /* ---------- предупреждения по правилам (1.18) ---------- */
 .rule-warns:empty { display: none; }
@@ -428,7 +451,8 @@ label.rq-bonus { width: auto; margin: 0; cursor: text; }
   padding: .4em .6em; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--bg2); }
 .combat-setup .pick-card:has(> .pick-row input:checked) { border-color: var(--accent); background: var(--accent-soft); }
 @media (hover: hover) { .combat-setup .pick-card:has(> .pick-row:hover) { border-color: var(--accent); } }
-.combat-setup .pick-card > .pick-row, .combat-setup .pick-card > .pick-row:has(input:checked) { grid-column: 1 / 4; min-width: 0; padding: 0; border: 0; background: none; }
+.combat-setup .pick-card > .pick-row, .combat-setup .pick-card > .pick-row:has(input:checked) { grid-column: 1 / 4; min-width: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+.combat-setup .pick-card > .pick-row > input { order: 0; margin: 0; }
 @supports (grid-template-columns: subgrid) { .combat-setup .pick-card > .pick-row { display: grid; grid-template-columns: subgrid; } }
 .surprise-pick { position: relative; grid-column: 4; grid-row: 1; justify-self: end; display: inline-flex; align-items: center; gap: .35em; margin: 0;
   padding: .2em .75em; border: 1px solid color-mix(in srgb, var(--text) 28%, var(--border)); border-radius: var(--r-chip);
@@ -597,7 +621,7 @@ form.chase-ctl { display: flex; flex-wrap: wrap; gap: .3em; align-items: flex-st
 form.chase-ctl .btn { min-height: 2.3em; }
 .chase-opt { display: flex; flex-wrap: wrap; align-items: center; gap: .3em; }
 .chase-opt .mini { width: 4.6em; padding: .3em .4em; margin: 0; }
-.chase-opt label.check { display: inline-flex; gap: .25em; margin: 0; }
+.chase-opt label.check { margin: 0; }
 .chase-last { margin: .5em 0 0; padding: .45em .7em; border-radius: var(--r-lg); background: var(--warn-soft); border: 1px solid var(--warn-line); }
 .chase-last p { margin: 0; }
 .chase-do { margin-top: .5em; white-space: normal; text-align: left; border-color: var(--accent); }
@@ -702,7 +726,7 @@ form.chase-ctl .btn { min-height: 2.3em; }
 .secret-acts select.mini { width: auto; }
 .secret-close { margin-left: auto; }
 .pick-inline { display: inline-flex; flex-wrap: wrap; gap: .4em; }
-.pick-inline label.check { display: inline-flex; gap: .25em; margin: 0; }
+.pick-inline label.check { margin: 0; }
 .secret-add { margin-top: .6em; padding-top: .6em; border-top: 1px dashed var(--border); display: flex; flex-direction: column; gap: .45em; }
 .secret-add textarea { width: 100%; }
 .secret-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5em), 1fr)); gap: .45em .7em; align-items: end; }
@@ -795,7 +819,6 @@ form.chase-ctl .btn { min-height: 2.3em; }
 .sheet-x-body > form.row { flex: 1 1 100%; align-items: flex-end; gap: .5em; }
 .sheet-x-now { flex: 1 1 100%; }
 .react-ask form { margin-top: .5em; }
-.react-ask label.check { align-items: baseline; }
 .body-box > summary { cursor: pointer; }
 .body-box .kv { display: grid; grid-template-columns: max-content 1fr; gap: .2em 1em; margin: .5em 0 0; }
 .body-box .kv dt { color: var(--muted); }

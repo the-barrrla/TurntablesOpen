@@ -2,6 +2,7 @@
 порог и запас хитов, «только на…», КД, кость, защита, иммунитет и снятие состояния, «Каждый ход», максимум хитов,
 вампиризм, прах, запрет лечения, групповой спасбросок; второй вид урона; «на основе» справочного — с его правилами;
 игрок предлагает своё заклинание, Мастер возвращает, отклоняет или принимает."""
+import os
 import json
 from common import *  # noqa: F401,F403
 import seed  # noqa: F401  (Мастер gm, игроки pl и pl2; Торин — воин pl, Элара — волшебница pl2)
@@ -267,7 +268,7 @@ ok(h["effect"] == "damage" and h["part"] == {"dt": "излучение", "dice":
    "окно «Действие» добавит вторую строку урона")
 ok("4к6 огнём + 4к6 излучением" in text(gm.get("/spells/my")), "в списке — оба вида урона")
 act = text(gm.get(f"/campaign/{cid}/action?actor={EK}"))
-ok("DamageParts.add(a.part.dt, a.part.dice, 'own-part')" in act, "окно «Действие» добавляет строку второго урона")
+ok("DamageParts.add(a.part.dt, a.part.dice, 'own-part')" in open(os.path.join(os.path.dirname(A.__file__), "static", "action-form.js"), encoding="utf-8").read() and "action-form.js" in act, "окно «Действие» добавляет строку второго урона")
 r = gm.post("/spells/my/new", data=dict(BASE, name="Кривой огонь", csrf_token=gm.t, dmg="4к6", dt="fire", dmg2="четыре", dt2="radiant"))
 ok(r.status_code == 400 and "Второй вид урона" in text(r), "второй урон без костей — ошибка")
 

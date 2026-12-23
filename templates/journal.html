@@ -53,6 +53,26 @@
           <span class="jt-meta">{{ t.kind_name }} · {{ t.as_name }} · {{ when(t.created_at) }}{% if t.updated_at != t.created_at %} · обновлено {{ when(t.updated_at) }}{% endif %}</span>
         </div>
         <span class="jt-status st-{{ t.status }}">{{ t.status_name }}</span>
+        {# закрепить, править, удалить саму запись — значками в её углу, как у заметок #}
+        <div class="jt-acts">
+        <form method="post" action="{{ url_for('journal_thread', tid=t.id) }}" class="inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="f_status" value="{{ f_status }}">
+          <button class="linkbtn jn-act" name="action" value="pin" aria-pressed="{{ 'true' if t.pinned else 'false' }}" title="{{ 'Открепить' if t.pinned else 'Закрепить наверху' }}">{{ icon('u-pin') }}</button></form>
+        <details class="jt-edit"><summary class="jn-act" title="Править запись">{{ icon('u-edit') }}</summary>
+          <form method="post" action="{{ url_for('journal_thread', tid=t.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="f_status" value="{{ f_status }}">
+            {{ kind_seg('kind', kinds, t.kind) }}
+            <label>Что это <input name="title" maxlength="160" value="{{ t.title }}" required></label>
+            <label>Подробности <textarea name="body" rows="3">{{ t.body }}</textarea></label>
+            <button class="btn btn-small" name="action" value="edit">Сохранить</button>
+          </form></details>
+        {% if not t.delete_req %}
+        <form method="post" action="{{ url_for('journal_thread', tid=t.id) }}" class="inline"
+              data-sure="{{ 'Удалить «' ~ t.title ~ '» вместе со всеми заметками?' if is_admin else 'Попросить Мастера удалить «' ~ t.title ~ '»? Пока он не решит, запись останется.' }}" data-sure-yes="{{ 'Удалить' if is_admin else 'Попросить' }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="f_status" value="{{ f_status }}">
+          <button class="linkbtn danger jn-act jn-del" name="action" value="delete" title="Удалить запись">×</button></form>
+        {% endif %}
+        </div>
         {% if t.status != 'open' %}<span class="jt-stamp jts-{{ t.status }}" aria-hidden="true">{{ t.status_name }}</span>{% endif %}
       </header>
       {% if t.delete_req %}
@@ -82,8 +102,8 @@
             <div class="jn-tools">
               {% if n.mine or is_admin %}<form method="post" action="{{ url_for('journal_note', nid=n.id) }}" class="inline">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="f_status" value="{{ f_status }}">
-                <button class="linkbtn small" name="action" value="visibility" title="{{ 'Показать эту запись всему отряду' if n.private else 'Скрыть: видеть будете только вы и Мастер' }}">{{ icon('u-eye') if n.private else icon('u-lock') }}</button></form>{% endif %}
-              <details class="jn-edit"><summary title="Править">{{ icon('u-edit') }}</summary>
+                <button class="linkbtn jn-act" name="action" value="visibility" title="{{ 'Показать эту запись всему отряду' if n.private else 'Скрыть: видеть будете только вы и Мастер' }}">{{ icon('u-eye') if n.private else icon('u-lock') }}</button></form>{% endif %}
+              <details class="jn-edit"><summary class="jn-act" title="Править">{{ icon('u-edit') }}</summary>
                 <form method="post" action="{{ url_for('journal_note', nid=n.id) }}">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="f_status" value="{{ f_status }}">
                   {{ kind_seg('kind', note_kinds, n.kind) }}
@@ -93,7 +113,7 @@
               {% if not n.delete_req %}<form method="post" action="{{ url_for('journal_note', nid=n.id) }}" class="inline"
                     data-sure="{{ 'Удалить эту запись?' if is_admin or (n.private and n.mine) else 'Попросить Мастера удалить эту запись? Пока он не решит, она останется.' }}" data-sure-yes="{{ 'Удалить' if is_admin or (n.private and n.mine) else 'Попросить' }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="f_status" value="{{ f_status }}">
-                <button class="linkbtn danger" name="action" value="delete" title="Удалить">×</button></form>{% endif %}
+                <button class="linkbtn danger jn-act jn-del" name="action" value="delete" title="Удалить">×</button></form>{% endif %}
             </div>
           </div>
         </li>
@@ -113,23 +133,6 @@
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="status"><input type="hidden" name="f_status" value="{{ f_status }}">
           {% for k, n in statuses %}<button name="status" value="{{ k }}" aria-pressed="{{ 'true' if t.status == k else 'false' }}">{{ n }}</button>{% endfor %}
         </form>
-        <form method="post" action="{{ url_for('journal_thread', tid=t.id) }}" class="inline">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="f_status" value="{{ f_status }}">
-          <button class="btn btn-small btn-ghost" name="action" value="pin" title="{{ 'Открепить' if t.pinned else 'Закрепить наверху' }}">{{ icon('u-pin') }}</button></form>
-        <details class="jt-edit"><summary class="btn btn-small btn-ghost" title="Править">{{ icon('u-edit') }}</summary>
-          <form method="post" action="{{ url_for('journal_thread', tid=t.id) }}">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="f_status" value="{{ f_status }}">
-            {{ kind_seg('kind', kinds, t.kind) }}
-            <label>Что это <input name="title" maxlength="160" value="{{ t.title }}" required></label>
-            <label>Подробности <textarea name="body" rows="3">{{ t.body }}</textarea></label>
-            <button class="btn btn-small" name="action" value="edit">Сохранить</button>
-          </form></details>
-        {% if not t.delete_req %}
-        <form method="post" action="{{ url_for('journal_thread', tid=t.id) }}" class="inline"
-              data-sure="{{ 'Удалить «' ~ t.title ~ '» вместе со всеми заметками?' if is_admin else 'Попросить Мастера удалить «' ~ t.title ~ '»? Пока он не решит, запись останется.' }}" data-sure-yes="{{ 'Удалить' if is_admin else 'Попросить' }}">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="f_status" value="{{ f_status }}">
-          <button class="btn btn-small btn-ghost btn-danger-ghost" name="action" value="delete" title="Удалить">×</button></form>
-        {% endif %}
         {{ note_box('quest', t.id, compact=True) }}
       </footer>
     </article>

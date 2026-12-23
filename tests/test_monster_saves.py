@@ -4,6 +4,7 @@
 повторный спасбросок и срок. Окно «Действие» показывает такие действия и во вкладке «Умение» и само включает
 спасбросок по области; панель хода и легендарные действия открывают окно сразу на «Умении». Спасбросок по области
 накладывает состояние со сроком и повторным спасброском, которые задал Мастер (раньше — бессрочно)."""
+import os
 import json
 import re
 
@@ -84,10 +85,10 @@ ok(names[:3] == ["Укус", "Дыхание (перезарядка 5–6)", "�
    "у действий существа — разобранный спасбросок (у укуса — нет)")
 
 h = gm.get(f"/campaign/{cid}/action?actor={en}").get_data(as_text=True)
-ok('<div class="act-src" data-for="attack feature">' in h and 'id="src-monster"' in h, "список действий существа — во вкладках «Атака» и «Умение»")
+ok('data-sel="src-monster" data-v="2"' in h and 'id="src-monster"' in h and "<b>Действия</b>" in h, "действия существа — плитками на одной вкладке «Действия», вместе с «Дыханием»")
 opt = re.search(r'<option value="2"[^>]*data-save=\'([^\']+)\'[^>]*>Дыхание \(перезарядка 5–6\) \(спасбросок\)</option>', h)
 ok(opt and json.loads(opt.group(1).replace("&#34;", '"'))["dmg"] == "10к6", "у «Дыхания» в списке — пометка «(спасбросок)» и числа для подстановки")
-ok("function monsterSave" in h and ".act-src[data-for~=" in h, "окно само заполняет спасбросок; блок для нескольких вкладок учитывается")
+ok("function monsterSave" in open(os.path.join(os.path.dirname(A.__file__), "static", "action-form.js"), encoding="utf-8").read(), "окно само заполняет спасбросок")
 ok(re.search(r'<option value="1"[^>]*data-hint="[^"]*"\s*>Укус</option>', h), "у укуса — обычная атака, без спасброска")
 
 tp = gm.get(f"/campaign/{cid}/turn/panel?actor={en}").get_json()

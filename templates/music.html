@@ -32,7 +32,7 @@
     <details>
       <summary class="small">Добавить из файлов сессий ({{ session_files|length }})</summary>
       <div class="ml-checks" style="margin:.5rem 0">
-        {% for f in session_files %}<label><input type="checkbox" name="fid" value="{{ f.id }}" form="ml-import"> {{ f.name }} <span class="muted">({{ f.camp }}, {{ f.number|ses_name('nom', true) }})</span></label>{% endfor %}
+        {% for f in session_files %}<label class="plate"><input type="checkbox" name="fid" value="{{ f.id }}" form="ml-import"> {{ f.name }} <span class="muted">({{ f.camp }}, {{ f.number|ses_name('nom', true) }})</span></label>{% endfor %}
       </div>
       <button class="btn btn-small" form="ml-import">Добавить выбранные</button>
     </details>

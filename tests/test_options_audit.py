@@ -217,12 +217,12 @@ ok({i["id"] for i in O.OPTIONS["metamagic"]["items"] if i["src"] == "TCoE"} == {
    "варианты из Tasha в метамагии и приёмах отмечены книгой")
 
 # ---------------------------------------------------------------- инфузии: уровни, повторяемость, предметы
-inf = {i["id"]: i["level"] for i in C.INFUSION_CHOICES if not i["id"].startswith("replicate_item")}
+inf = {i["id"]: i["level"] for i in C.infusion_choices() if not i["id"].startswith("replicate_item")}
 ok(inf == {"enhanced_focus": 2, "enhanced_defense": 2, "enhanced_weapon": 2, "homunculus": 2, "mind_sharpener": 2, "repeating_shot": 2,
            "returning_weapon": 2, "armor_magical_strength": 2, "boots_winding_path": 6, "radiant_weapon": 6, "repulsion_shield": 6,
            "resistant_armor": 6, "spell_refueling_ring": 6, "helm_awareness": 10, "arcane_propulsion": 14},
    "инфузии: 15 своих с уровнями 2, 6, 10 и 14")
-rep = [i for i in C.INFUSION_CHOICES if i["id"].startswith("replicate_item:")]
+rep = [i for i in C.infusion_choices() if i["group"] == "table"]
 ok(len(rep) == 49 and {i["level"] for i in rep} == {2, 6, 10, 14} and len({i["id"] for i in rep}) == 49,
    "«Копия магического предмета»: 49 предметов по уровням, каждый — отдельным выбором")
 ok([A.infusions_known(lv) for lv in (1, 2, 6, 10, 14, 18)] == [0, 4, 6, 8, 10, 12], "известных инфузий: 4, 6, 8, 10 и 12")

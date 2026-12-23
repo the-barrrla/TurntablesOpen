@@ -102,6 +102,17 @@ for case, result in zip(cases, json.loads(proc.stdout)):
     assert result['owned'] == expected['owned'] and result['pending'] == expected['pending'], case
     assert not P.resolve(result['random'])['errors'], result['random']
 ok(True, f'браузер и сервер совпадают для {len(cases)} комбинаций; случайные выборы допустимы')
+# «Случайный персонаж» заполняет всё: каждая предыстория с каждой расой и подрасой, классы по кругу; варианты предыстории — тоже
+heroes = [(r['id'], s['id']) for r in D.RACES for s in r.get('subraces') or [{'id': ''}]]
+cases = [{'race': r, 'subrace': s, 'background': b['id'], 'class': D.CLASSES[(n + k) % len(D.CLASSES)]['id'], 'level': 1,
+          'choices': {D.bg_spec_set(b): [D.bg_spec_ids(b)[n % len(D.bg_spec_ids(b))]]} if b.get('spec') else {}}
+         for k, b in enumerate(D.BACKGROUNDS) for n, (r, s) in enumerate(heroes)]
+js = ("require('./static/proficiencies.js'); let s=''; process.stdin.on('data',x=>s+=x); process.stdin.on('end',()=>{const d=JSON.parse(s);"
+      "process.stdout.write(JSON.stringify(d.cases.map(st=>{const e=Proficiencies.create(d.def,st);e.randomize();return e.resolve().pending.map(x=>x.label);})));});")
+proc = subprocess.run(['node', '-e', js], input=json.dumps({'def': payload['def'], 'cases': cases}), text=True, encoding='utf-8', capture_output=True,
+                      cwd=os.path.dirname(A.__file__), check=True)
+left = {f"{c['background']}: {x}" for c, res in zip(cases, json.loads(proc.stdout)) for x in res}
+ok(not left, f'случайный герой: владения выбраны во всех {len(cases)} сочетаниях расы и предыстории' + (f' — кроме {sorted(left)[:12]}' if left else ''))
 ok(not q('PRAGMA foreign_key_check'), 'внешние ключи целы')
 # Regression cases from the November 4 integration audit.
 for level, count in [(1, 1), (5, 1), (6, 2), (14, 3), (20, 3)]:

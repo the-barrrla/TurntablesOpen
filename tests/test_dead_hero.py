@@ -90,4 +90,15 @@ html = track(op="temp", n="0", mode="set")
 ok("dead-note" in html and 'data-op="death"' not in html, "статус «Погиб» вручную: плашка «Погиб», без кнопок спасбросков")
 x("UPDATE characters SET status = 'alive' WHERE id = ?", (hero,))
 
+# --- статус, поставленный вручную: открытые экраны узнают о нём сразу, а не со следующим событием
+ver = lambda: q("SELECT live_version FROM campaigns WHERE id = ?", (cid,))[0]["live_version"]      # noqa: E731
+put({"hp": 5})
+x("UPDATE characters SET status = 'alive' WHERE id = ?", (hero,))
+for status in ("dead", "alive", "missing"):
+    before = ver()
+    gm.post(f"/character/{hero}/status", data={"csrf_token": gm.t, "status": status})
+    ok(ver() > before, f"статус «{A.CHARACTER_STATUSES[status]}» обновляет открытые страницы и телевизор")
+before = ver()
+gm.post(f"/character/{hero}/status", data={"csrf_token": gm.t, "status": "missing"})
+ok(ver() == before, "тот же статус ещё раз — страницы не дёргаются")
 print("ALL OK")

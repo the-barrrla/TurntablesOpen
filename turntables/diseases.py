@@ -11,7 +11,7 @@ import re
 
 from flask import abort, g, request, url_for
 
-from turntables import classes_data, diseases_data as D, poisons_data as PD, tracker as T, world_calendar as wcal
+from turntables import classes_data, diseases_data as D, multiclass as MC, poisons_data as PD, tracker as T, world_calendar as wcal
 from turntables.combat_rules import to_int
 from turntables.reference_texts import original
 
@@ -54,8 +54,7 @@ def install(a):
         if own:
             return own
         if any(SICK.search(str(line)) for line in (calc.get("fx") or {}).get("immune") or []):
-            cls, sub = calc.get("cls"), calc.get("subclass")
-            feats = classes_data.features_up_to(cls.get("id") if isinstance(cls, dict) else cls, sub.get("id") if isinstance(sub, dict) else sub, calc.get("level") or 1) if cls else []
+            feats = [f for c in MC.of_calc(calc) for f in classes_data.features_up_to(c["id"], c["sub"], c["level"])]
             return next((f[1] for f in feats if PROOF.search(original(str(f[2])))), "иммунитет к болезням")
         return ""
 

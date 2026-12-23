@@ -1,0 +1,29 @@
+/* «Витраж»: портрет в сердце розы, характеристики — шесть лепестков, списки в стрельчатых окнах со свинцовой обводкой */
+[data-skin="rose"] { --paper: #fdfbf5; --ink: #17151c; --muted: #575060; --accent: #17151c; --accent2: #8c1c2e; --lead: #1a1820; --line: rgba(26, 24, 32, .28);
+  --head: 'Philosopher', 'PT Serif', serif; --head-weight: 700; --body: 'Alegreya Sans', 'Golos Text', sans-serif; --label: 'Alegreya Sans', sans-serif; --body-size: 9pt; --h: 13pt; --rowsize: 9pt; }
+[data-skin="rose"] .page { padding: 8mm 11mm 7mm; }
+[data-skin="rose"] .p1 { display: grid; grid-template-columns: minmax(0, 1fr) 100mm minmax(0, 1fr); grid-template-rows: 100mm auto minmax(0, 1fr) auto; }
+[data-skin="rose"] :is(.p1 .hero, .p1 .hero-txt, .p1 .band) { display: contents; }
+[data-skin="rose"] .medal { grid-column: 2; grid-row: 1; width: 39mm; height: 39mm; place-self: center; }
+[data-skin="rose"] .medal .ph { border-radius: 50%; } [data-skin="rose"] .medal::after { content: ""; position: absolute; inset: -1mm; border: 1.4mm solid var(--lead); border-radius: 50%; }
+[data-skin="rose"] .medal-lvl { left: 50%; right: auto; bottom: -4mm; margin-left: -5.5mm; width: 11mm; height: 11mm; z-index: 2; background: #f2c14e; color: var(--lead); font: 700 15pt var(--head); box-shadow: 0 0 0 1.1mm var(--lead); }
+[data-skin="rose"] .band .abil { grid-column: 2; grid-row: 1; place-self: center; width: 22mm; height: 20mm; transform: translate(calc(sin(var(--a)) * 34.6mm), calc(cos(var(--a)) * -34.6mm)); }
+[data-skin="rose"] .abil:nth-of-type(1) { --a: 0deg; } [data-skin="rose"] .abil:nth-of-type(2) { --a: 60deg; } [data-skin="rose"] .abil:nth-of-type(3) { --a: 120deg; } [data-skin="rose"] .abil:nth-of-type(4) { --a: 180deg; } [data-skin="rose"] .abil:nth-of-type(5) { --a: 240deg; } [data-skin="rose"] .abil:nth-of-type(6) { --a: 300deg; }
+[data-skin="rose"] .band .abil small { font: 700 9pt/1 var(--label); letter-spacing: 0; color: var(--ink); margin: 0; } [data-skin="rose"] .band .abil b { font: 700 23pt/1 var(--head); } [data-skin="rose"] .band .abil .score { border: 0; background: none; height: auto; margin: 0; font: 500 9.4pt/1 var(--label); }
+[data-skin="rose"] .kicker { display: none; }
+[data-skin="rose"] .name { grid-column: 1 / -1; grid-row: 2; text-align: center; font-size: 34pt; margin: calc(2.5mm * var(--sp)) 0 calc(3mm * (.5 + .5 * var(--sp))); letter-spacing: 0; color: var(--ink); }
+[data-skin="rose"] .facts { grid-column: 1; grid-row: 1; grid-template-columns: 1fr; align-content: center; gap: 3.4mm; width: 36mm; justify-self: start; } [data-skin="rose"] .facts span { font-size: 11pt; font-weight: 700; line-height: 1.12; } [data-skin="rose"] .facts small { text-transform: none; font-size: 8.4pt; font-weight: 500; letter-spacing: 0; } [data-skin="rose"] .facts em { font-style: normal; font-size: 9pt; }
+[data-skin="rose"] .band-side { display: contents; }
+[data-skin="rose"] .side { grid-column: 3; grid-row: 1; display: grid; align-content: center; gap: 4mm; justify-items: end; text-align: right; }
+[data-skin="rose"] .side .pill, [data-skin="rose"] .side .stat { display: grid; justify-items: end; gap: .4mm; } [data-skin="rose"] .side b { border: 0; background: none; font: 700 19pt/1 var(--head); height: auto; } [data-skin="rose"] .side small { font: 500 8.4pt/1.1 var(--label); text-transform: none; letter-spacing: 0; } [data-skin="rose"] .side small br { display: none; }
+[data-skin="rose"] .side .tick { margin: .6mm 1mm 1.4mm; border-width: .5mm; }
+[data-skin="rose"] .cols { grid-column: 1 / -1; grid-row: 3; grid-template-columns: 52mm minmax(0, 1fr) minmax(0, 1.1fr); gap: 5mm; }
+[data-skin="rose"] .col { position: relative; padding: 9mm 4mm 3mm; gap: calc(3.6mm * (.4 + .6 * var(--sp))); } [data-skin="rose"] .col > .lancet { position: absolute; inset: 0; width: 100%; height: 100%; }
+[data-skin="rose"] .col > :not(.lancet) { position: relative; }
+[data-skin="rose"] .box > h3 { text-align: center; }
+[data-skin="rose"] .rows li { padding: calc(.32mm * var(--sp)) 0; } [data-skin="rose"] .in-skills .rows { max-height: 96mm; }
+[data-skin="rose"] .hp-row b { font: 700 17pt/8mm var(--head); } [data-skin="rose"] :is(.hp-row, .hp-sub) small { text-transform: none; letter-spacing: 0; font-size: 8pt; font-weight: 500; }
+[data-skin="rose"] .sl-h { border-bottom: 0; font-size: 11.4pt; } [data-skin="rose"] .sk { font-size: 8.7pt; line-height: 1.2; }
+[data-skin="rose"] .foot { grid-column: 1 / -1; grid-row: 4; }
+[data-skin="rose"] .page.flow { padding: 17mm 18mm 13mm; } [data-skin="rose"] .hero.small { justify-content: center; margin-bottom: calc(4mm * var(--sp)); } [data-skin="rose"] .hero.small .name { font-size: 24pt; margin: 0; }
+[data-skin="rose"] .flow .box > h3 { text-align: left; }

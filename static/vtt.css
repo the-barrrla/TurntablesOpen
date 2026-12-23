@@ -236,9 +236,9 @@ dialog.vtt-chasedlg { width: min(48rem, 96vw); max-width: min(48rem, 96vw); } .v
 .vtt-lrings .vlr.dark { stroke: #b99cff; fill: rgba(30, 10, 60, .35); }
 .vi-light { margin: .5rem 0; } .vi-light summary { cursor: pointer; min-height: 2.4rem; display: flex; align-items: center; gap: .4em; } .vi-light summary .ic { width: 1.05em; height: 1.05em; }
 .vi-light select { min-height: 2.4rem; max-width: 12rem; }
-.vi-senses { display: grid; gap: .35rem; margin-top: .5rem; font-size: var(--fs-sm); } .vi-senses label { display: flex; align-items: center; gap: .45em; flex-wrap: wrap; } .vi-senses input[type=number] { display: inline-block; width: 5rem; min-height: 2.2rem; }
+.vi-senses { display: grid; gap: .35rem; margin-top: .5rem; font-size: var(--fs-sm); } .vi-senses label { display: flex; align-items: center; gap: .45em; flex-wrap: wrap; } .vi-senses label.check { flex-wrap: nowrap; gap: .7em; } .vi-senses input[type=number] { display: inline-block; width: 5rem; min-height: 2.2rem; }
 .vtt-sel { display: inline-flex; align-items: center; gap: .4em; font: 600 var(--fs-xs) var(--font-ui); white-space: nowrap; } .vtt-sel select, .vtt-sel input { min-height: 2.2rem; max-width: 11rem; } .vtt-sel input[type=number] { width: 4.6rem; }
-.vtt-wflags { display: inline-flex; flex-wrap: wrap; gap: .2rem .7rem; font: 500 var(--fs-xs) var(--font-ui); } .vtt-wflags label { display: inline-flex; align-items: center; gap: .3em; white-space: nowrap; }
+.vtt-wflags { display: inline-flex; flex-wrap: wrap; gap: .4rem; font: 500 var(--fs-xs) var(--font-ui); } .vtt-wflags label { white-space: nowrap; }
 .vtt-startbar { left: 50%; top: .7rem; transform: translateX(-50%); margin: 0; padding: .5em 1em; border-radius: var(--r-chip); background: color-mix(in srgb, var(--panel) 95%, transparent); border: 1px solid #2f7d43; font: 600 var(--fs-md) var(--font-ui);
   display: flex; align-items: center; gap: .5em; z-index: 24; max-width: calc(100% - 1.2rem); text-align: center; } .vtt-startbar .ic { width: 1.1em; height: 1.1em; }
 .vtt-over { pointer-events: none; z-index: 3; }

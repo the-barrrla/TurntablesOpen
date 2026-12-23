@@ -6,7 +6,9 @@ import json
 import os
 import re
 
+from turntables import daily_tags
 from turntables import dnd_data as D
+from turntables import multiclass as MC
 from turntables import race_copy
 
 _PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "static", "equipment.json")
@@ -109,10 +111,10 @@ def item_proficient(d, calc):
 
 def monk_weapon(d, calc):
     """Оружие монаха: короткий меч, простое рукопашное без «двуручного» и «тяжёлого», оружие кэнсэя."""
-    if (calc.get("cls") or {}).get("id") != "monk":
+    if not MC.lv(calc, "monk"):
         return False
     srd = d.get("srd")
-    if srd and srd in (calc.get("fx") or {}).get("kensei", []):
+    if srd and srd in (calc.get("fx") or {}).get("kensei", []) or any(t.get("monk") for t in daily_tags.active(d)):
         return True
     w = WEAPONS.get(srd)
     props = d.get("props", [])
@@ -179,9 +181,22 @@ def item_abilities(items):
             out.setdefault(a, []).append((i["name"], v))
         if d.get("spell_atk") or d.get("spell_dc"):         # два одинаковых предмета не складываются
             seen.setdefault(d.get("mid") or i["name"].strip().casefold(), []).append((i["name"], d.get("spell_atk") or 0, d.get("spell_dc") or 0))
+        for n, v in daily_tags.rows(d, "sp"):               # «Улучшенная магическая фокусировка» изобретателя
+            seen.setdefault("day:" + n, []).append((n, v, 0))
     if seen:
         out["spell"] = [max(same, key=lambda x: x[1:]) for same in seen.values()]
     return out
+
+
+def daily_worn(items):
+    """Метки «после отдыха» (daily_tags) на том, что надето и действует."""
+    return [t for i in items if i.get("qty", 1) > 0 and i["data"].get("equipped") for t in daily_tags.active(i["data"])]
+
+
+def daily_resist(items):
+    """Сопротивления от инфузий: строки как у прочих сопротивлений листа — «огонь (Доспех сопротивления)»."""
+    from turntables.combat_rules import DTYPE_RU
+    return [f"{DTYPE_RU[t['res']]} ({t['n']})" for t in daily_worn(items) if t.get("res") in DTYPE_RU]
 
 
 def spell_text(d):
@@ -307,9 +322,7 @@ def save_bonuses(items):
 
 def attunement_limit(calc, base=3):
     """На сколько предметов можно настроиться: base — число кампании (turntables/attunement.py), сверху — изобретатель."""
-    if (calc.get("cls") or {}).get("id") == "artificer":
-        return base + sum(calc["level"] >= lvl for lvl in (10, 14, 18))
-    return base
+    return base + sum(MC.lv(calc, "artificer") >= lvl for lvl in (10, 14, 18))
 
 
 SHORT = {"str": "СИЛ", "dex": "ЛОВ", "int": "ИНТ", "wis": "МДР", "cha": "ХАР", "con": "ТЕЛ"}
@@ -324,6 +337,7 @@ def is_twin_blade(name):
 def weapon_attack(item, calc, other_weapons=0):
     """Бонус попадания и урон оружия — то, что нужно бросать. other_weapons — сколько ещё оружия в руках
     (экипировано): для стиля «Дуэлянт». Учитываются боевые стили, боевые искусства монаха, умения подклассов."""
+    from turntables import magic_items
     d = item["data"]
     proficient = item_proficient(d, calc)
     mods = {a["id"]: D.mod(a["score"]) for a in calc["abilities"]}
@@ -331,9 +345,10 @@ def weapon_attack(item, calc, other_weapons=0):
     props = d.get("props", [])
     fx = calc.get("fx") or {}
     atk = fx.get("atk") or {}
-    lvl = calc.get("level", 1)
     is_monk = monk_weapon(d, calc)
     ab = d.get("ability", "auto")
+    day = daily_tags.active(d)          # что умение дало оружию после отдыха: инфузия, благословение, проклятие
+    magical = bool(d.get("magic") or any(t.get("mag") for t in day))
     why = ""
     if ab == "auto":
         if "finesse" in props or is_monk and not d.get("ranged"):    # фехтовальное — и дальнобойное тоже (дротик)
@@ -344,14 +359,18 @@ def weapon_attack(item, calc, other_weapons=0):
         else:
             ab, why = "str", "рукопашное"
         for alt, cond in atk.get("alt", []):
-            if cond == "magic" and d.get("magic") and mods[alt] > mods[ab]:
+            if cond == "magic" and magical and mods[alt] > mods[ab]:
                 ab, why = alt, "магическое оружие, Боевая готовность"
             if cond == "twin" and is_twin_blade(item["name"]) and mods[alt] > mods[ab]:
                 ab, why = alt, "двухклинковый скимитар фехтовальный, Призрачный клинок"
+        for t in day:
+            if t.get("ab") in mods and mods[t["ab"]] > mods[ab]:
+                ab, why = t["ab"], t["n"]
     asleep = bool(d.get("magic") and d.get("attunement") and not d.get("attuned"))     # без настройки магия молчит
     magic = d.get("magic_bonus", 0) if d.get("magic") and not asleep else 0
     hit_extra, dmg_extra, notes = [], [], []
-    if asleep and (d.get("magic_bonus") or d.get("extra_damage")):
+    more = magic_items.rule_of(d, magic_items.DAMAGE_ABIL)          # «Клинок кровопролития»: ещё и модификатор Телосложения
+    if asleep and (d.get("magic_bonus") or d.get("extra_damage") or more):
         notes.append("Герой не настроен на это оружие: магическая прибавка и дополнительный урон не считаются")
     if d.get("ranged"):
         hit_extra += [(f"Боевой стиль «{label}»", v) for label, v in atk.get("ranged_hit", [])]
@@ -363,11 +382,15 @@ def weapon_attack(item, calc, other_weapons=0):
     base_die = d.get("damage") or "—"
     die = base_die
     if is_monk:
-        md = MONK_DIE(lvl)
+        md = MONK_DIE(MC.lv(calc, "monk"))
         if _die_size(base_die) < md:
             die = f"1к{md}"
+    day_hit, day_dmg = daily_tags.rows(d, "hit"), daily_tags.rows(d, "dmg")
+    if more and not asleep and not d.get("unid"):
+        day_dmg = [*day_dmg, (f"Свойство меча: модификатор {SHORT[more]}, не меньше 1", max(1, mods[more]))]
+    hit_extra += day_hit
     to_hit = mods[ab] + (prof if proficient else 0) + magic + d.get("attack_bonus", 0) + sum(v for _, v in hit_extra)
-    dmg_mod = mods[ab] + magic + d.get("damage_bonus", 0) + sum(v for _, v in dmg_extra)
+    dmg_mod = mods[ab] + magic + d.get("damage_bonus", 0) + sum(v for _, v in dmg_extra + day_dmg)
     tail = D.fmt_mod(dmg_mod) if dmg_mod and die != "—" else ""     # у сети урона нет: «—», а не «—+3»
     damage = die + tail
     vers_mod = dmg_mod - sum(v for _, v in dmg_extra)   # двумя руками «Дуэлянт» не действует
@@ -392,7 +415,7 @@ def weapon_attack(item, calc, other_weapons=0):
         dmg_how.append(["Магический бонус", D.fmt_mod(magic)])
     if d.get("damage_bonus"):
         dmg_how.append(["Свой бонус к урону", D.fmt_mod(d["damage_bonus"])])
-    dmg_how += [[label, D.fmt_mod(v)] for label, v in dmg_extra]
+    dmg_how += [[label, D.fmt_mod(v)] for label, v in dmg_extra + day_dmg]
     if d.get("extra_damage") and not asleep:
         dmg_how.append(["Дополнительно", d["extra_damage"]])
     # подсказки, которые зависят от ситуации — в сумму не входят
@@ -404,8 +427,8 @@ def weapon_attack(item, calc, other_weapons=0):
         notes.append(f"После Атаки бонусным действием — удар вторым клинком: 1к4{D.fmt_mod(dmg_mod) if dmg_mod else ''}")
     if atk.get("twf") and not d.get("ranged") and "light" in props:
         notes.append("Вторая атака лёгким оружием тоже с модификатором (Сражение двумя оружиями)")
-    if (calc.get("cls") or {}).get("id") == "rogue" and (d.get("ranged") or "finesse" in props):
-        notes.append(f"Скрытая атака: раз в ход +{(lvl + 1) // 2}к6 при преимуществе или союзнике рядом с целью")
+    if MC.lv(calc, "rogue") and (d.get("ranged") or "finesse" in props):
+        notes.append(f"Скрытая атака: раз в ход +{(MC.lv(calc, 'rogue') + 1) // 2}к6 при преимуществе или союзнике рядом с целью")
     for cond, text in atk.get("extra", []):
         if cond == "kensei_ranged":
             if d.get("ranged") and d.get("srd") in fx.get("kensei", []):
@@ -413,13 +436,14 @@ def weapon_attack(item, calc, other_weapons=0):
         elif EXTRA_COND.get(cond, EXTRA_COND["weapon"])(d, ab):
             notes.append(text)
     for alt, cond in atk.get("alt", []):
-        if cond == "hex":
-            notes.append("Проклятый воитель: для оружия, связанного с проклятием, можно атаковать с ХАР. Выберите ХАР в предмете")
+        if cond == "hex" and not any(t["k"] == "hex" for t in day):
+            notes.append("Проклятый воитель: оружие, которое бьёт с ХАР, выбирают после долгого отдыха")
+    notes += [f"{t['n']}: {t['t']}" for t in day if t.get("t")]
     return {"id": item["id"], "name": item["name"], "to_hit": D.fmt_mod(to_hit), "damage": damage, "versatile": vers,
             "hit_how": hit_how, "dmg_how": dmg_how, "notes": notes,
             "dtype": d.get("dtype", ""), "extra": "" if asleep else d.get("extra_damage", ""), "range": d.get("range", ""),
             "props": ", ".join(PROP_NAMES[p] for p in props if p in PROP_NAMES), "ability": ab,
-            "proficient": proficient, "magic": d.get("magic"), "equipped": d.get("equipped"), "srd": d.get("srd") or "",
+            "proficient": proficient, "magic": magical, "equipped": d.get("equipped"), "srd": d.get("srd") or "",
             "ranged": bool(d.get("ranged"))}
 
 
@@ -431,11 +455,12 @@ def special_attacks(calc):
     mods = {a["id"]: D.mod(a["score"]) for a in calc["abilities"]}
     prof = calc.get("prof_n", 2)
     lvl = calc.get("level", 1)
-    is_monk = (calc.get("cls") or {}).get("id") == "monk"
+    monk = MC.lv(calc, "monk")
+    is_monk = monk > 0
     out = []
     defs = list(fx.get("attacks", []))
     if is_monk or atk.get("unarmed") or atk.get("brawler"):
-        size = max(MONK_DIE(lvl) if is_monk else 0, 6 if atk.get("unarmed") else 0, 4 if atk.get("brawler") else 0)
+        size = max(MONK_DIE(monk) if is_monk else 0, 6 if atk.get("unarmed") else 0, 4 if atk.get("brawler") else 0)
         note = "Сражение голыми руками: 1к8, если руки свободны; 1к4 схваченному в начале хода" if atk.get("unarmed") and not is_monk else \
             "после атаки бонусным действием можно нанести ещё один безоружный удар (Боевые искусства)" if is_monk else \
             "Драчун: после попадания бонусным действием можно схватить цель"
@@ -449,7 +474,7 @@ def special_attacks(calc):
         if isinstance(damage, dict):                    # кость растёт с уровнем героя: {"1": "1к10", "5": "2к10"}
             damage = damage[max((k for k in damage if int(k) <= lvl), key=int)]
         if damage == "ma":
-            damage = f"1к{MONK_DIE(lvl)}"
+            damage = f"1к{MONK_DIE(monk or lvl)}"
         dmg_mod = 0 if a.get("flat") else mods[ab]      # flat — урон без модификатора (атака заклинанием)
         to_hit = mods[ab] + prof
         notes = [a["note"]] if a.get("note") else []
@@ -467,8 +492,9 @@ def special_attacks(calc):
                     "damage": damage + (D.fmt_mod(dmg_mod) if dmg_mod else ""), "versatile": "",
                     "hit_how": [[f"Модификатор {SHORT[ab]}", D.fmt_mod(mods[ab])], ["Бонус мастерства", D.fmt_mod(prof)]],
                     "dmg_how": [["Кость", damage]] + ([] if a.get("flat") else [[f"Модификатор {SHORT[ab]}", D.fmt_mod(mods[ab])]]),
-                    "notes": notes, "dtype": a.get("dtype", ""), "extra": "", "range": a.get("range", ""),
+                    "notes": notes, "dtype": a.get("dtype", ""), "extra": "", "range": a.get("range", ""), "ranged": bool(a.get("ranged")),
                     "props": "", "ability": ab, "proficient": True, "magic": False, "equipped": True, "special": True,
+                    "res": a.get("res", ""), "econ": a.get("econ", ""), "spell": bool(a.get("flat")),      # res — счётчик, который тратит сама атака
                     "srd": "unarmed" if a["name"] == "Безоружный удар" else ""})
     breath = (calc.get("subrace") or {}).get("breath")
     if breath:
@@ -528,6 +554,8 @@ def apply_speed(calc, items):
     calc["speed_armor"] = armor_str_short(calc, armor)
     if calc.get("speed") and calc["speed_armor"]:
         calc["speed"] = max(0, calc["speed"] - 10)
+    if calc.get("speed"):           # «Движимый магией доспех»: +5 фт.
+        calc["speed"] += sum(int(t.get("spd") or 0) for t in daily_worn(items))
     return calc
 
 
@@ -545,7 +573,8 @@ def armor_class(items, calc, state=None):
         armor = cloth = None  # These races receive no AC benefit from worn armor.
     weapons = [i for i in eq if i['kind']=='weapon']
     effects = [e for e in ac_effects.clean(state.get('ac_effects',[])) if ac_effects.applies(e['key'],calc,armor,shield,weapons,state)]
-    cls = (calc.get("cls") or {}).get("id")
+    # «Защита без доспехов» второго класса не даётся: у варвара-монаха действует та, что получена первой (Книга игрока, стр. 164)
+    cls = next((p["cls"]["id"] for p in MC.parts(calc) if (p.get("cls") or {}).get("id") in ("barbarian", "monk")), None)
     feats = set(calc.get("feat_ids", []))
     fx = calc.get("fx") or {}
     parts = []
@@ -582,7 +611,7 @@ def armor_class(items, calc, state=None):
                 continue
             options.append((base + sum(mods[a] for a in abs_),
                             [" + ".join([str(base)] + [f"{dict(dex='ЛОВ', con='ТЕЛ', wis='МДР', int='ИНТ', cha='ХАР').get(a, a)} {mods[a]}" for a in abs_])
-                             + (f" ({label[0]})" if label else " (драконья чешуя)" if base == 13 and cls == "sorcerer" else " (без доспеха)")]))
+                             + (f" ({label[0]})" if label else " (драконья чешуя)" if base == 13 and MC.lv(calc, "sorcerer") else " (без доспеха)")]))
         coating = next((e['key'] for e in reversed(effects) if e['key'].startswith('manikin-')), None)
         if coating:
             value = 16 + min(2, mods['str']) if coating=='manikin-heavy' else 13 + min(3,mods['str']) if coating=='manikin-medium-str' else 13 + min(2,mods['dex'])
@@ -612,11 +641,16 @@ def armor_class(items, calc, state=None):
     for i in eq:
         infusion = i['data'].get('ac_infusion')
         if not infusion or i['kind'] not in ('armor','shield') or i['data'].get('magic'): continue
-        if cls != 'artificer': continue
-        if infusion == 'enhanced_defense' and calc.get('level',1)>=2:
-            bonuses['infusion:defense'] = 2 if calc['level']>=10 else 1
-        if infusion == 'repulsion_shield' and i['kind']=='shield' and calc.get('level',1)>=6 and i['data'].get('attuned'):
+        maker = MC.lv(calc, 'artificer')
+        if infusion == 'enhanced_defense' and maker>=2:
+            bonuses['infusion:defense'] = 2 if maker>=10 else 1
+        if infusion == 'repulsion_shield' and i['kind']=='shield' and maker>=6 and i['data'].get('attuned'):
             bonuses['infusion:repulsion'] = 1
+    for i in eq:                    # после отдыха: инфузии и «Благословение кузницы»; отмеченная вручную инфузия с ними не складывается
+        for t in daily_tags.active(i['data']):
+            if t.get('ac') and i['kind'] in ('armor','shield'):
+                key = {'inf:enhanced_defense': 'infusion:defense', 'inf:repulsion_shield': 'infusion:repulsion'}.get(t['k'], 'day:' + t['k'])
+                bonuses[key] = max(bonuses.get(key, 0), int(t['ac']))
     extra = sum(bonuses.values())
     if extra:
         ac += extra
@@ -638,7 +672,7 @@ def armor_class(items, calc, state=None):
         for label, v in (src or {}).get("ac_bonus", []):   # бонус расы к КД в любом случае: [[подпись, +N]]
             ac += v
             parts.append(f"{label} +{v}")
-    if cls == 'wizard' and (calc.get('subclass') or {}).get('id') == 'war_magic' and calc.get('level',1) >= 10 and state.get('conc'):
+    if MC.sub_lv(calc, 'wizard', 'war_magic') >= 10 and state.get('conc'):
         ac += 2; parts.append('Стойкая магия +2')
     cover = 0
     for e in effects:
@@ -683,4 +717,5 @@ def summary(item):
         out.append(d["extra_damage"])
     if d.get("effect"):
         out.append(d["effect"])
+    out += [daily_tags.label(t) + ("" if not t.get("att") or d.get("attuned") else " (нужна настройка)") for t in daily_tags.tags(d)]
     return ", ".join(x for x in out if x)

@@ -1,0 +1,28 @@
+/* «За столом»: лист лёжа, четыре колонки, крупные числа, цвет — по делу: синее — защита, зелёное — проверки, красное — удары, фиолетовое — умения */
+[data-land] .page { width: 297mm; height: 210mm; } [data-land][data-paper="letter"] .page { width: 11in; height: 8.5in; }
+[data-skin="table"] { --paper: #fff; --ink: #14161a; --muted: #5a616b; --accent: #14161a; --accent2: #b3261e; --line: rgba(20, 22, 26, .2); --def: #1d4f91; --chk: #1f6b45; --hit: #b3261e; --abl: #5b3a8c;
+  --head: 'Onest', 'Golos Text', sans-serif; --head-weight: 700; --body: 'Onest', 'Golos Text', sans-serif; --label: 'Onest', sans-serif; --body-size: 8.4pt; --h: 10.4pt; --rowsize: 9.4pt; }
+[data-skin="table"] .page { padding: 8mm 9mm 5mm; background: var(--paper); }
+[data-skin="table"] .p1 { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; column-gap: 7mm; }
+[data-skin="table"] .p1 .hero { grid-column: 1; grid-row: 1; width: 112mm; gap: 4mm; align-items: center; }
+[data-skin="table"] .medal { order: -1; width: 25mm; height: 25mm; } [data-skin="table"] .medal .ph { border-radius: 2mm; background: #edf0f4; }
+[data-skin="table"] .medal-lvl { right: -1.6mm; bottom: -1.6mm; width: 9mm; height: 9mm; border-radius: 2mm; background: var(--ink); color: #fff; font: 700 13pt/1 var(--body); box-shadow: 0 0 0 .7mm var(--paper); }
+[data-skin="table"] .kicker { display: none; }
+[data-skin="table"] .p1 .name { font: 700 23pt/1 var(--head); color: var(--ink); margin: 0 0 2mm; letter-spacing: -.02em; }
+[data-skin="table"] .p1 .facts { grid-template-columns: repeat(3, auto); gap: 1mm 4mm; } [data-skin="table"] .facts span { font-size: 8.6pt; line-height: 1.2; } [data-skin="table"] .facts small { text-transform: none; font-size: 7pt; font-weight: 500; letter-spacing: 0; } [data-skin="table"] .facts em { font-style: normal; font-size: 7.6pt; }
+[data-skin="table"] .p1 .band { grid-column: 2; grid-row: 1; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1.4mm; padding: 0; align-content: center; }
+[data-skin="table"] .band .abil { height: 20mm; border-radius: 2mm; background: #eef1f5; } [data-skin="table"] .band .abil b { font: 700 25pt/1 var(--body); letter-spacing: -.03em; order: 1; } [data-skin="table"] .band .abil small { font: 700 7.6pt/1 var(--body); letter-spacing: 0; color: var(--ink); margin: 0 0 .6mm; max-width: none; } [data-skin="table"] .band .abil .score { order: 2; border: 0; background: none; height: auto; min-width: 0; margin: 0; font: 500 8pt/1.1 var(--body); color: var(--muted); }
+[data-skin="table"] .band-side { grid-column: 1 / -1; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 4mm; }
+[data-skin="table"] .band-side .pill b { border: 0; background: none; height: auto; min-width: 0; font: 700 13pt/1 var(--body); } [data-skin="table"] .band-side .pill small { font: 500 8pt/1 var(--body); color: var(--ink); } [data-skin="table"] .band-side .pill small br { display: none; } [data-skin="table"] .band-side .pill .tick { transform: none; width: 4.4mm; height: 4.4mm; border-radius: 1mm; margin: 0; }
+[data-skin="table"] .p1 .cols { grid-column: 1 / -1; grid-row: 2; grid-template-columns: 58mm 54mm minmax(0, 1fr) minmax(0, 1.36fr); gap: 6mm; margin-top: calc(5mm * (.5 + .5 * var(--sp))); }
+[data-skin="table"] .p1 .foot { grid-column: 1 / -1; grid-row: 3; } [data-skin="table"] .foot { font: 400 7pt/1 var(--body); }
+[data-skin="table"] .box > h3 { background: var(--c, var(--ink)); color: #fff; padding: 1.1mm 2.4mm 1.2mm; border-radius: 1.2mm; } [data-skin="table"] :is(.in-hp, .in-saves) { --c: var(--def); } [data-skin="table"] .in-skills { --c: var(--chk); } [data-skin="table"] .in-atk { --c: var(--hit); } [data-skin="table"] :is(.in-feats, .in-more) { --c: var(--abl); }
+[data-skin="table"] .stat b { font: 700 31pt/.9 var(--body); letter-spacing: -.04em; } [data-skin="table"] .stat.ac b { color: var(--def); } [data-skin="table"] :is(.stat, .hp-row, .hp-sub) small { text-transform: none; font: 500 7.6pt/1.2 var(--body); letter-spacing: 0; }
+[data-skin="table"] .hp-row b { font: 700 19pt/11mm var(--body); min-height: 11mm; } [data-skin="table"] .hp-row .pen b { border: .3mm solid var(--def); border-radius: 1.2mm; }
+[data-skin="table"] .rows span { font-size: 9pt; } [data-skin="table"] .rows b { font-weight: 700; } [data-skin="table"] .rows li { border-bottom: 0; padding: calc(.75mm * var(--sp)) 1mm; border-radius: 1mm; } [data-skin="table"] .rows li:nth-child(odd) { background: #f1f3f6; } [data-skin="table"] .rows li:has(.pr.on) span { font-weight: 700; }
+[data-skin="table"] .rows .pr.on { background: var(--c, var(--ink)); } [data-skin="table"] .rows .pr { border-color: var(--c, var(--ink)); } [data-skin="table"] .in-skills .rows { max-height: none; align-content: start; }
+[data-skin="table"] .atk { font-size: 9.4pt; } [data-skin="table"] .atk td:nth-child(2) { font-size: 12pt; color: var(--hit); } [data-skin="table"] .sl-h { border-bottom: 0; font-size: 9.6pt; color: var(--abl); } [data-skin="table"] .sk { font-size: 8.3pt; line-height: 1.26; }
+[data-skin="table"] .in-prof { --c: #5a616b; }
+[data-skin="table"] .hero.small { margin-bottom: 2mm; } [data-skin="table"] .hero.small .name { font-size: 14pt; margin: 0; color: var(--ink); letter-spacing: -.01em; }
+[data-skin="table"] .fl-cols.spells { columns: 5; } [data-skin="table"] .fl-cols.skills { columns: 3; } [data-skin="table"] .sp { font-size: 8.4pt; } [data-skin="table"] .sp small { font-size: 7pt; }
+@media print { [data-land] .page { height: 209.6mm; } [data-land][data-paper="letter"] .page { height: 8.48in; } }

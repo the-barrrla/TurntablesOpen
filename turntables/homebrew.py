@@ -175,7 +175,7 @@ ORDER = {k: list(v) for k, v in BASE.items()}
 EQUIP_SOURCE = I.EQUIPMENT.get("source")
 FEAT_ASI_BASE = dict(CO.FEAT_ASI)
 FEAT_RULES_BASE = {k: copy.deepcopy(v) for k, v in CO.FEAT_RULES.items()}
-OPTIONS_BASE = dict(CO.OPTIONS)
+OPTIONS_BASE = CO.Options(CO.OPTIONS)
 _lock = threading.Lock()
 _state = {"fp": None, "ver": 0, "rows": {}, "aliases": {}}
 
@@ -614,7 +614,7 @@ def _publish(recs):
 
     # черты: +1 к характеристике и эффекты своих
     feat_asi, feat_rules = {}, {}
-    options = dict(OPTIONS_BASE)
+    options = CO.Options(OPTIONS_BASE)
     for f in feats:
         fid = f["id"]
         frm = f["asi_from"] if "asi_from" in f else FEAT_ASI_BASE.get(fid, [])
@@ -1463,7 +1463,7 @@ FIELD_NAMES = {
     "more": "ещё особенности", "feats": "черта", "magic": "заклинания", "cast": "характеристика заклинаний",
     "spells": "дополнительный список заклинаний", "spec": "варианты на выбор", "kit": "стартовые вещи и монеты",
     "feature": "особенность", "tools": "инструменты (текст)", "equipment": "снаряжение", "pre": "требование",
-    "hits": "после попадания", "reacts": "реакции", "need": "условия",
+    "hits": "после попадания", "reacts": "реакции", "acts": "действия", "need": "условия",
     "asi_from": "+1 к характеристике", "speed_add": "прибавка к скорости", "init_add": "прибавка к инициативе",
     "passive_add": "прибавка к пассивному Восприятию", "hp_per_level": "хиты за уровень", "group": "вид", "who": "кто говорит", "script": "письменность", "en": "английское название", "cost": "цена", "weight": "вес",
     "category": "категория", "ranged": "дальнобойное", "damage": "урон", "dtype": "вид урона", "versatile": "универсальное",

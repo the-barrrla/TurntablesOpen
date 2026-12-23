@@ -21,7 +21,7 @@
   <ul class="results">
     {% for ch in characters %}
     <li><a href="{{ url_for('character_view', cid=ch.id) }}">{{ ch.name|highlight(q) }}</a>
-      <span class="muted small">— {{ ch.race_name or 'раса не выбрана' }}{% if ch.class_name %}, {{ ch.class_name }} {{ ch.calc.level }} ур.{% endif %} · игрок: {{ ch.owner or '—' }}</span></li>
+      <span class="muted small">— {{ ch.race_name or 'раса не выбрана' }}{% if ch.class_name %}, {{ mc_line(ch.calc) }}{{ ' ур.' if not ch.calc.classes }}{% endif %} · игрок: {{ ch.owner or '—' }}</span></li>
     {% endfor %}
   </ul>
   {% endif %}

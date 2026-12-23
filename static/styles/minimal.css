@@ -68,8 +68,8 @@
 /* Чистый: скругление 10 px */
 
 /* Минимализм: фон — карточка, фокус — рамка 2 px акцентом и мягкое кольцо */
-:root[data-style="minimal"] :is(input:not([type=range]), textarea, select, .ps-btn) { background: var(--panel); }
-:root[data-style="minimal"] :is(input, textarea, select):focus, :root[data-style="minimal"] .ps-btn:focus-visible { outline: var(--focus-w) solid var(--accent); outline-offset: 1px; box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 12%, transparent); }
+:root[data-style="minimal"] :is(input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea, select, .ps-btn) { background: var(--panel); }
+:root[data-style="minimal"] :is(input:not([type=checkbox]):not([type=radio]), textarea, select):focus, :root[data-style="minimal"] .ps-btn:focus-visible { outline: var(--focus-w) solid var(--accent); outline-offset: 1px; box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 12%, transparent); }
 
 /* Летопись: фокус — кольцо киноварью */
 

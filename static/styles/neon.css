@@ -64,7 +64,7 @@
 
 /* Неоновый город: рамка 2 px, скругление 12 px, фокус — свечение второго неона */
 :root[data-style="neon"] :is(input:not([type=checkbox]):not([type=radio]), textarea, select, .ps-btn) { border-width: 2px; border-radius: 12px; }
-:root[data-style="neon"] :is(input, textarea, select):focus, :root[data-style="neon"] :is(.ps-btn:focus-visible, .ps.open .ps-btn) { border-color: var(--neon2); box-shadow: 0 0 12px color-mix(in srgb, var(--neon2) 50%, transparent); }
+:root[data-style="neon"] :is(input:not([type=checkbox]):not([type=radio]), textarea, select):focus, :root[data-style="neon"] :is(.ps-btn:focus-visible, .ps.open .ps-btn) { border-color: var(--neon2); box-shadow: 0 0 12px color-mix(in srgb, var(--neon2) 50%, transparent); }
 
 /* Бумага: поле — строка на линейке (только нижняя черта чернилами) */
 

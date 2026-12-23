@@ -1,6 +1,6 @@
 {% extends "base.html" %}
-{# Генератор лавки (turntables/generators.py → gen_shop): товары из справочника снаряжения, магия по броскам к100,
-   цены с поправкой на Убеждение. «Сохранить в материалы» → gen_shop_save (текстовый материал). Видит только Мастер. #}
+{# Генератор лавки (turntables/generators.py → gen_shop): товары из справочника снаряжения, магия по броскам к100.
+   «В окно лавки» → shop.py, shop_from_gen; «Сохранить в материалы» → gen_shop_save (текстовый материал). Видит только Мастер. #}
 {% block title %}Лавка · генератор{% endblock %}
 {% block head_extra %}<link rel="stylesheet" href="{{ asset('generators.css') }}">{% endblock %}
 {% block live_cid %}{{ c.id }}{% endblock %}
@@ -26,9 +26,6 @@
     <label class="gn-f gn-f-wide"><span><b class="rt-die">к100</b> Магические товары</span>
       <input type="text" name="rolls" value="{{ rolls }}" inputmode="numeric" maxlength="40" placeholder="например: 12 55 91" class="gn-wide">
       <small class="muted">По одному броску на магический товар, через пробел: «Мало» — 1, «Обычно» — 3, «Много» — 5. Не бросали — товаров не будет.</small></label>
-    <label class="gn-f"><span>Убеждение</span>
-      <input type="number" name="persuasion" value="{{ persuasion }}" min="-5" max="60" inputmode="numeric" placeholder="итог">
-      <small class="muted">Итог проверки героя, если торгуются. Пусто — обычные цены.</small></label>
     <label class="gn-f gn-f-wide"><span>Название</span>
       <input type="text" name="title" value="{{ title }}" maxlength="120" placeholder="например: Лавка старой Гретты" class="gn-wide gn-text">
       <small class="muted">Необязательно.</small></label>
@@ -41,14 +38,13 @@
 <section class="card gn-res" aria-label="Что продаётся">
   <h2>{{ res.title }}</h2>
   <p class="gn-sum">{% for k, name, _ in shops if k == kind %}{{ name }}{% endfor %},
-    {% for k, name, _, text in sizes if k == size %}{{ name|lower }} ({{ text }}){% endfor %}.
-    {% if res.pct %}Убеждение {{ persuasion }}: цены <b>{{ '+' if res.pct > 0 else '−' }}{{ res.pct|abs }}%</b>{% elif persuasion %}Убеждение {{ persuasion }}: обычные цены{% else %}без торга: обычные цены{% endif %}</p>
+    {% for k, name, _, text in sizes if k == size %}{{ name|lower }} ({{ text }}){% endfor %}.</p>
   {% if res.missing and magic != 'none' %}<p class="muted small">Магических товаров может быть ещё {{ res.missing }}: впишите броски к100 выше.</p>{% endif %}
   {% if res.extra %}<p class="muted small">Лишние броски ({{ res.extra }}) не учтены: при таком количестве магии товаров — {{ want }}.</p>{% endif %}
   <form method="post" action="{{ url_for('gen_shop_save', cid=c.id) }}" class="gn-loot">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="kind" value="{{ kind }}"><input type="hidden" name="size" value="{{ size }}">
-    <input type="hidden" name="magic" value="{{ magic }}"><input type="hidden" name="persuasion" value="{{ persuasion }}">
+    <input type="hidden" name="magic" value="{{ magic }}">
     <input type="hidden" name="title" value="{{ res.title }}">
     {% if res.magic %}
     <h3>Магические товары</h3>
@@ -73,7 +69,7 @@
           <input type="number" name="m{{ loop.index0 }}_qty" value="{{ r.qty }}" min="1" max="999" inputmode="numeric"></label>
         <label class="gn-row-price"><span class="sr-only">Цена</span>
           <input type="text" name="m{{ loop.index0 }}_price" value="{{ r.price }}" maxlength="40"></label>
-        <small class="gn-row-hint muted">к100: {{ r.roll }}, {{ r.rarity_name }}{% if r.price != r.base %}, обычная цена {{ r.base }}{% endif %}{% if r.own %} · выберите предмет этой редкости или впишите свой{% endif %}</small>
+        <small class="gn-row-hint muted">к100: {{ r.roll }}, {{ r.rarity_name }}{% if r.own %} · выберите предмет этой редкости или впишите свой{% endif %}</small>
       </li>
       {% endfor %}
     </ul>
@@ -83,8 +79,8 @@
     {% if res.goods %}
     <div class="gn-goods">
       <table class="rt-rows gn-table">
-        <thead><tr><th scope="col">Товар</th><th scope="col">Цена</th>{% if res.pct %}<th scope="col" class="gn-col-base">Обычная</th>{% endif %}</tr></thead>
-        <tbody>{% for g in res.goods %}<tr><td>{{ g.name }}</td><td class="gn-price">{{ g.price }}</td>{% if res.pct %}<td class="gn-price gn-col-base muted">{{ g.base }}</td>{% endif %}</tr>{% endfor %}</tbody>
+        <thead><tr><th scope="col">Товар</th><th scope="col">Цена</th></tr></thead>
+        <tbody>{% for g in res.goods %}<tr><td>{{ g.name }}</td><td class="gn-price">{{ g.price }}</td></tr>{% endfor %}</tbody>
       </table>
     </div>
     {% else %}
@@ -99,15 +95,11 @@
 
 <details class="gn-tables"{% if not res %} open{% endif %}>
   <summary>Таблицы лавки</summary>
-  <p class="muted small">Магические товары, их цены и поправка за торг — простые правила этого сайта, не из книг. Цены обычных товаров — из справочника снаряжения.</p>
+  <p class="muted small">Магические товары и их цены — простые правила этого сайта, не из книг. Цены обычных товаров — из справочника снаряжения.</p>
   <div class="gn-two">
     <table class="rt-rows gn-table">
       <thead><tr><th scope="col">к100</th><th scope="col">Магический товар</th></tr></thead>
       <tbody>{% for r in table %}<tr{% if r.on %} class="on"{% endif %}><td class="rt-n">{{ r.label }}</td><td>{{ r.text }}</td></tr>{% endfor %}</tbody>
-    </table>
-    <table class="rt-rows gn-table">
-      <thead><tr><th scope="col">Убеждение</th><th scope="col">Торг</th></tr></thead>
-      <tbody>{% for r in haggle %}<tr{% if r.on %} class="on"{% endif %}><td class="rt-n gn-n-wide">{{ r.label }}</td><td>{{ r.text }}</td></tr>{% endfor %}</tbody>
     </table>
   </div>
 </details>

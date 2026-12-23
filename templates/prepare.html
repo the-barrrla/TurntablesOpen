@@ -9,31 +9,41 @@
 {% endmacro %}
 {% block head_extra %}<link rel="stylesheet" href="{{ asset('charwin.css') }}">{% endblock %}
 {% block content %}
-<form method="post" class="charwin cw2 turn-win levelup prepare" data-unsaved id="prep-form" data-limit="{{ limit }}"{% if soft %} data-soft="1"{% endif %}>
+<form method="post" class="charwin cw2 turn-win levelup prepare plates" data-unsaved id="prep-form" data-limit="{{ limit }}"{% if soft %} data-soft="1"{% endif %}>
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% if tabs %}<input type="hidden" name="as" value="{{ ch.calc.cls.id }}">{% endif %}
   <header class="cw-head"><div class="cw-headline">
     <h1>{{ icon('u-spell') }} {{ ch.name }}: подготовка заклинаний</h1>
-    <p class="cw-meta muted small">{{ ch.calc.cls.name }}{% if ch.calc.subclass %} ({{ ch.calc.subclass.name }}){% endif %}</p>
+    <p class="cw-meta muted small">{{ ch.calc.cls.name }}{{ ' ' ~ ch.calc.level if tabs }}{% if ch.calc.subclass %} ({{ ch.calc.subclass.name }}){% endif %}</p>
+    {% if tabs %}
+    <nav class="mcl-tabs" aria-label="Для какого класса готовите">
+      {% for p in tabs %}{% if p.prep %}<a class="mcl-tab{{ ' on' if p.cls.id == ch.calc.cls.id }}" href="?as={{ p.cls.id }}"{{ ' aria-current="page"'|safe if p.cls.id == ch.calc.cls.id }}>{{ icon('k-' ~ p.cls.id) }}<span><b>{{ p.cls.name }} {{ p.level }}</b><small>подготовлено {{ p.prep.ids|length }} из {{ p.prep.limit or 0 }}</small></span></a>
+      {% else %}<span class="mcl-tab">{{ icon('k-' ~ p.cls.id) }}<span><b>{{ p.cls.name }} {{ p.level }}</b><small>готовить не нужно</small></span></span>{% endif %}{% endfor %}
+    </nav>
+    {% endif %}
   </div></header>
 
   <div class="cw-layout">
     <aside class="cw-side" aria-label="Сколько подготовлено">
       <details class="cw-sheet" open>
-        <summary><span>Подготовлено</span><small>на день</small></summary>
-        <div class="cw-sheet-body">
-          <div class="lu-badge"><b id="prep-n">{{ chosen|length }}</b> / {{ limit }}</div>
-          <p class="muted small">На день можно подготовить <b>{{ limit }}</b>: {{ prep.ability }} {{ mod }} + {{ 'половина уровня' if prep.half else 'уровень' }} ({{ level // 2 if prep.half else level }}), не меньше одного.
-        {% if prep.book %}Готовите из своей книги заклинаний.{% else %}Готовите из всего списка класса, до {{ ch.calc.max_spell_level }} круга.{% endif %}</p>
-          {% if is_admin %}
-          <p class="small">{{ icon('u-book') }} Мастер меняет подготовку в любое время.
-            {% if not can_swap_owner %}Игрок сейчас может только заполнять свободные места.{% endif %}</p>
-          {% elif can_swap %}
-          <p class="small">{{ icon('u-rest-long') }} Список можно сменить: после долгого отдыха ячейки ещё не тратились{{ ' (смену разрешил Мастер)' if prep_open == 'gm' }}. После сохранения он закрепится до следующего долгого отдыха, но свободные места можно будет заполнить и позже.</p>
-          {% else %}
-          <p class="small warn-text">{{ icon('u-warning') }} {% if spent and prep_open %}После долгого отдыха уже потрачены ячейки{% else %}Подготовка на сегодня выбрана{% endif %}. Убрать или заменить подготовленное можно после следующего долгого отдыха, а свободные места заполнять можно и сейчас. Мастер может открыть смену.</p>
-          {% endif %}
-          {% if fixed %}<p class="muted small">Всегда подготовлены и в счёт не входят: {{ fixed|map(attribute='name')|join(', ') }}.</p>{% endif %}
-          {% if rituals %}<p class="muted small">Ритуалы из книги ({{ rituals|map(attribute='name')|join(', ') }}) можно накладывать и без подготовки, но только ритуалом, без ячейки.</p>{% endif %}
+        <summary><span>Подготовлено на день</span></summary>
+        <div class="cw-sheet-body cw-duo">
+          <div class="cw-num" id="prep-num">
+            <p class="cw-big"><b id="prep-n">{{ chosen|length }}</b> <small>из {{ limit }}</small></p>
+            <div class="cw-pips" aria-hidden="true">{% for i in range(limit) %}<i{{ ' class="on"'|safe if i < chosen|length }}></i>{% endfor %}</div>
+            <p class="cw-why">{{ prep.ability }} {{ mod }} и {{ 'половина уровня' if prep.half else 'уровень' }}{{ ' класса' if tabs }}&nbsp;{{ level // 2 if prep.half else level }}</p>
+          </div>
+          <ul class="cw-notes">
+            {% if is_admin %}
+            <li>{{ icon('u-book') }}<span><b>Мастер меняет подготовку в любое время</b>{% if not can_swap_owner %}Игрок сейчас может только заполнять свободные места.{% endif %}</span></li>
+            {% elif can_swap %}
+            <li>{{ icon('u-rest-long') }}<span><b>Список можно сменить{{ ': разрешил Мастер' if prep_open == 'gm' }}</b>После сохранения он закрепится до долгого отдыха. Свободные места можно заполнить и позже.</span></li>
+            {% else %}
+            <li>{{ icon('u-lock') }}<span><b>Замена — после долгого отдыха</b>{% if spent and prep_open %}Ячейки уже потрачены{% else %}Подготовка на сегодня выбрана{% endif %}. Свободные места можно заполнять и сейчас, а смену раньше может открыть Мастер.</span></li>
+            {% endif %}
+            {% if fixed %}<li>{{ icon('u-spell') }}<span><b>Всегда подготовлены, сверх счёта</b>{{ fixed|map(attribute='name')|join(', ') }}</span></li>{% endif %}
+            {% if rituals %}<li>{{ icon('u-scroll') }}<span><b>Ритуалы без подготовки и ячейки</b>{{ rituals|map(attribute='name')|join(', ') }}</span></li>{% endif %}
+          </ul>
         </div>
       </details>
     </aside>
@@ -87,7 +97,8 @@
   function sync() {
     var have = boxes.filter(function (b) { return b.checked; }).length;
     n.textContent = have;
-    n.parentNode.classList.toggle('over', have > limit);
+    var num = document.getElementById('prep-num'); num.classList.toggle('over', have > limit);
+    num.querySelectorAll('.cw-pips i').forEach(function (p, i) { p.classList.toggle('on', i < have); });
     boxes.forEach(function (b) {
       b.closest('label').classList.toggle('on', b.checked);
       b.disabled = !soft && !b.checked && have >= limit;     // игроку — не запрет: лишнее уйдёт Мастеру

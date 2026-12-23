@@ -6,8 +6,10 @@
 у кнопки сохранения: «Исправить» или «Отправить Мастеру». Отправленное становится вопросом в очереди Мастера:
   (а) изменение применено сразу, в листе метка «на рассмотрении»; отклонение откатывает изменённое;
   (б) изменение не применено, пока Мастер не примет.
-Режим задаётся в настройках кампании, отдельно для сессии и для времени между сессиями. Повышение уровня всегда
-применяется сразу: откатывать его целиком из-за одного пункта нельзя, такой вопрос можно только вернуть на исправление.
+У согласованного героя любая правка игрока ждёт Мастера, даже по правилам (turntables/hero_lock.py): тогда режим — всегда
+(б). Мастер может это выключить в настройках кампании, «Согласованный герой»; тогда спрашивают только о нарушениях, а
+режим выбирают отдельно для сессии и для времени между сессиями. Повышение уровня всегда применяется сразу: откатывать
+его целиком из-за одного пункта нельзя, такой вопрос можно только вернуть на исправление.
 
 Мастер видит счётчик «⚠ N» у своего имени (живой, через /live), одну панель «На решение» (/rulings) и один тост на
 пачку вопросов (static/rulings.js; в бою — тишина, после боя — «Пока шёл бой: N вопросов»). «Принять» — хоумрул: пункт
@@ -20,8 +22,11 @@
 """
 import json
 import re
+import sys
 
 from flask import abort, flash, g, redirect, render_template, request, url_for
+
+from turntables import hero_lock
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS rulings (             -- «Не по правилам» — вопросы Мастеру
@@ -67,14 +72,16 @@ def upgrade(db):
 MODES = ("a", "b")
 MODE_NAMES = {"a": "уже в листе, на рассмотрении", "b": "ждёт Мастера, ещё не в листе", "": ""}
 KIND_NAMES = {"sheet": "Лист героя", "levelup": "Повышение уровня", "prepare": "Подготовка заклинаний",
-              "ask": "Вопрос из листа", "action": "Запись в бою", "ref": "Ошибка в справочнике"}
+              "ask": "Вопрос из листа", "action": "Запись в бою", "ref": "Ошибка в справочнике",
+              "edit": "Правка листа", "portrait": "Портрет", "item": "Вещи и деньги"}      # последние три — turntables/hero_lock.py
 STATUS_NAMES = {"pending": "ждёт Мастера", "accepted": "принято", "returned": "возвращено на исправление",
                 "rejected": "отклонено", "withdrawn": "отозвано игроком"}
 ROLLBACK_KINDS = ("sheet", "prepare")          # где «Отклонить и откатить» возвращает изменённое
-ALLOW_KINDS = ("sheet", "levelup", "prepare", "ask")   # где «Принять» становится хоумрулом
+HELD_KINDS = ROLLBACK_KINDS + ("edit", "portrait")     # отложенная правка у героя одна: новая заменяет прежнюю
+ALLOW_KINDS = ("sheet", "levelup", "prepare", "ask", "edit")   # где «Принять» становится хоумрулом
 
 # «Долги выбора» — недобранное, а не нарушение: им место в «Нужно выбрать», а не в вопросах Мастеру
-DEBT = re.compile(r"[Нн]е выбран|[Нн]е распределён|[Нн]е потрачено|выбрано \d+ из \d+|нет игрока-владельца")
+DEBT = re.compile(r"[Нн]е выбран|[Нн]е распределён|[Нн]е потрачено|[Нн]е вписано|выбрано \d+ из \d+|нет игрока-владельца")
 NUM = re.compile(r"\d+")
 EXCESS = re.compile(r"(\d+) (?:вместо|из) (\d+)")
 
@@ -119,13 +126,15 @@ def covered(text, pool):
 
 
 def mode_from(text):
-    """Строка настройки кампании «a:b» → {"live": режим во время сессии, "idle": между сессиями}."""
-    live, _, idle = (text or "").partition(":")
-    return {"live": live if live in MODES else "a", "idle": idle if idle in MODES else "a"}
+    """Строка настройки кампании «a:b:free» → {"live": режим во время сессии, "idle": между сессиями, "free": игрок правит
+    согласованного героя сам}. Без «free» любая правка согласованного героя ждёт Мастера (turntables/hero_lock.py)."""
+    live, idle, free = ((text or "").split(":") + ["", "", ""])[:3]
+    return {"live": live if live in MODES else "a", "idle": idle if idle in MODES else "a", "free": free == "free"}
 
 
 def mode_text(form):
-    return f"{form.get('rul_live') if form.get('rul_live') in MODES else 'a'}:{form.get('rul_idle') if form.get('rul_idle') in MODES else 'a'}"
+    return f"{form.get('rul_live') if form.get('rul_live') in MODES else 'a'}:{form.get('rul_idle') if form.get('rul_idle') in MODES else 'a'}" \
+        + (":free" if form.get("hero_lock") == "free" else "")
 
 
 def jload(s, default):
@@ -176,7 +185,9 @@ def _ours():
 
 
 def mode_for(cid):
-    """Режим кампании сейчас: (а) применять сразу или (б) ждать — по тому, идёт ли сессия."""
+    """Режим кампании сейчас: (а) применять сразу или (б) ждать — по тому, идёт ли сессия. Герои закрыты — всегда (б)."""
+    if hero_lock.on(cid):
+        return "b"
     m = _A.campaign_rules(cid).get("rulings") or mode_from("")
     return m["live"] if _A.running_session(cid) else m["idle"]
 
@@ -241,19 +252,23 @@ def submit(ch, items, kind, place, mode, before=None, after=None, name_before=No
     db = _A.get_db()
     me = _A.current_user()
     cid = ch.get("campaign_id")
-    if mode == "b" and kind in ROLLBACK_KINDS:
+    if mode == "b" and kind in HELD_KINDS:
         db.execute("UPDATE rulings SET status = 'withdrawn', decided_at = ?, comment = 'заменено новой правкой'"
                    " WHERE character_id = ? AND status = 'pending' AND mode = 'b' AND kind = ?", (_A.now(), ch["id"], kind))
     rid = db.execute(
         "INSERT INTO rulings (campaign_id, character_id, user_id, kind, mode, place, items, before, after, name_before, name_after,"
         " created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         (cid, ch.get("id"), me["id"] if me else None, kind, mode, place[:120],
-         json.dumps([{"text": p["text"][:400], "sec": p.get("sec", "")} for p in items][:20], ensure_ascii=False),
+         json.dumps([{"text": p["text"][:400], "sec": p.get("sec", "")} for p in items][:60 if kind == "item" else 20], ensure_ascii=False),
          json.dumps(before, ensure_ascii=False) if before is not None else None,
          json.dumps(after, ensure_ascii=False) if after is not None else None, name_before, name_after, _A.now())).lastrowid
     if cid and kind == "ref":           # «Сообщить Мастеру об ошибке» в справочнике (turntables/ref_marks.py)
         _A.log_event(cid, f"✎ Ошибка в справочнике — сообщение Мастеру от {ch.get('name', '')}: {place}: "
                      + "; ".join(p["text"] for p in items), kind="info", gm_only=True)
+    elif cid and kind in hero_lock.KINDS:       # правка согласованного героя
+        who = ch.get("name", "") + (f" ({ch['owner']})" if ch.get("owner") else "")
+        said = "; ".join(head_of(rid))
+        _A.log_event(cid, f"✎ {who}: {KIND_NAMES[kind].lower()} ждёт решения Мастера: {said[:300]}", kind="info", gm_only=True)
     elif cid and kind != "action":        # запись в бою уже оставила такую строку в логе (app.action)
         who = ch.get("name", "") + (f" ({ch['owner']})" if ch.get("owner") else "")
         _A.log_event(cid, f"⚠ Не по правилам — на решение Мастеру: {who}: " + "; ".join(p["text"] for p in items)
@@ -302,9 +317,9 @@ LABELS = {"race": "Раса", "subrace": "Разновидность расы", 
           "prepared_ids": "Подготовленные", "abilities_base": "Характеристики", "abilities_extra": "Прибавки к характеристикам",
           "choices": "Выборы", "race_ability_choices": "Бонус расы", "hp_max": "Максимум хитов", "ac": "КД",
           "subclass_swaps": "Замены заклинаний подкласса", "proficiency_choices": "Владения", "proficiency_ids": "Владения сверх правил",
-          "proficiency_removed": "Убранные владения"}
+          "proficiency_removed": "Убранные владения", "class_path": "Уровни по классам", "subclasses": "Подклассы"}
 QUIET = {"backstory", "notes", "features", "appearance", "personality", "equipment", "age", "proficiency_version",
-         "proficiency_skills_snapshot", "hp_rolls"}
+         "proficiency_skills_snapshot", "hp_rolls", "asi_picks", "spells_by", "prepared_by"}
 
 
 def _name(key, x):
@@ -319,11 +334,32 @@ def _name(key, x):
         return (_A.proficiencies.index().get(x) or {}).get("name", x)
     if key == "infusions":
         return (_A.classes_data.infusion_info(x) or {}).get("name", x)
+    if key == "class":
+        return D.CLASSES_BY_ID.get(x, {}).get("name", x)
+    if key == "subclass":
+        return next((s["name"] for c in D.CLASSES for s in c["subclasses"] if s["id"] == x), x)
+    if key == "race":
+        return D.RACES_BY_ID.get(x, {}).get("name", x)
+    if key == "subrace":
+        return next((s["name"] for r in D.RACES for s in r["subraces"] if s["id"] == x), x)
+    if key == "background":
+        return D.BACKGROUNDS_BY_ID.get(x, {}).get("name", x)
+    if key == "alignment":
+        return next((a["name"] for a in D.ALIGNMENTS if a["id"] == x), x)
+    if key == "race_ability_choices":
+        return next((a["name"] for a in D.ABILITIES if a["id"] == x), x)
+    if key == "ability_method":
+        return {"standard": "стандартный набор", "pointbuy": "покупка очков", "manual": "вручную"}.get(x, x)
     return str(x)
 
 
-def changes(before, after):
-    """Человеческое «было → стало» по ключам листа (до 10 строк)."""
+def _values(d):
+    """Значения словаря выборов одним списком: {набор: [варианты]} → [вариант, …]."""
+    return [x for v in (d or {}).values() for x in (v if isinstance(v, list) else [v])]
+
+
+def changes(before, after, limit=10):
+    """Человеческое «было → стало» по ключам листа (до limit строк)."""
     if not isinstance(before, dict) or not isinstance(after, dict):
         return []
     try:        # обе стороны — в одной форме (старый лист мог храниться без значений по умолчанию)
@@ -339,6 +375,10 @@ def changes(before, after):
         if b == a or (not b and not a):
             continue
         label = LABELS.get(k, k)
+        if k == "class_path":
+            text = lambda d: _A.multiclass.label(_A.multiclass.classes(d)) or "—"  # noqa: E731
+            out.append((k, f"{label}: {text(before)} → {text(after)}"))
+            continue
         if isinstance(a, list) or isinstance(b, list):
             b, a = b or [], a or []
             plus = [_name(k, x) for x in a if x not in b]
@@ -353,17 +393,25 @@ def changes(before, after):
         elif k == "choices" and isinstance(a, dict) and isinstance(b, dict):
             for set_id in sorted(set(a) | set(b)):
                 va, vb = a.get(set_id) or [], b.get(set_id) or []
-                plus = [_A.option_name(set_id, x)["name"] for x in va if x not in vb]
-                minus = [_A.option_name(set_id, x)["name"] for x in vb if x not in va]
+                plus = [_A.option_name(_A.multiclass.base_key(set_id), x)["name"] for x in va if x not in vb]
+                minus = [_A.option_name(_A.multiclass.base_key(set_id), x)["name"] for x in vb if x not in va]
                 if plus or minus:
-                    spec = _A.class_options.OPTIONS.get(set_id, {})
-                    out.append((k, f"{spec.get('name', set_id)}: " + "; ".join(([("+ " + ", ".join(plus))] if plus else [])
+                    base, _, of = set_id.partition("@")          # "fstyle@paladin" — выбор второго класса
+                    spec = _A.class_options.OPTIONS.get(base, {})
+                    of = (_A.dnd_data.CLASSES_BY_ID.get(of) or {}).get("name", "").lower()
+                    out.append((k, f"{spec.get('name', base)}{f' ({of})' if of else ''}: " + "; ".join(([("+ " + ", ".join(plus))] if plus else [])
                                                                              + ([("− " + ", ".join(minus))] if minus else []))))
+        elif k in ("proficiency_choices", "subclasses"):
+            one = "subclass" if k == "subclasses" else "proficiency_ids"
+            va, vb = _values(a), _values(b)
+            plus, minus = [_name(one, x) for x in va if x not in vb], [_name(one, x) for x in vb if x not in va]
+            if plus or minus:
+                out.append((k, f"{label}: " + "; ".join(([("+ " + ", ".join(plus))] if plus else []) + ([("− " + ", ".join(minus))] if minus else []))))
         elif isinstance(a, dict) or isinstance(b, dict):
             out.append((k, f"{label}: изменено"))
         else:
-            out.append((k, f"{label}: {b if b not in (None, '') else '—'} → {a if a not in (None, '') else '—'}"))
-    return [t for _, t in out][:10]
+            out.append((k, f"{label}: {_name(k, b) if b not in (None, '') else '—'} → {_name(k, a) if a not in (None, '') else '—'}"))
+    return [t for _, t in out][:limit]
 
 
 # ---------------------------------------------------------------- применение и откат по ключам листа
@@ -386,7 +434,7 @@ def _move(cid, frm, to, name_from=None, name_to=None, note=""):
                 cur.pop(k, None)
             done += 1
         elif cur.get(k) != to.get(k):
-            skipped.append(LABELS.get(k, k))
+            skipped += [t for t in [LABELS.get(k, k)] if t not in skipped]
     name = row["name"]
     if name_to and name_from and name_from != name_to and row["name"] == name_from:
         name, done = name_to, done + 1
@@ -408,12 +456,20 @@ def view(r, chars=None, users=None):
              mode_name=MODE_NAMES.get(r["mode"], ""), status_name=STATUS_NAMES.get(r["status"], r["status"]),
              changes=changes(before, after) if before is not None and after is not None else [],
              can_rollback=r["kind"] in ROLLBACK_KINDS and r["mode"] == "a" and before is not None,
-             held=r["mode"] == "b", allows=r["kind"] in ALLOW_KINDS)
+             held=r["mode"] == "b", allows=r["kind"] in ALLOW_KINDS and bool(items), lock=r["kind"] in hero_lock.KINDS)
+    d["head"] = d["texts"]
+    if d["lock"]:
+        return hero_lock.describe(r, d)
     if r["kind"] == "action" and r["status"] == "returned":
         d["status_name"] = "не разрешено"
     if r["name_before"] and r["name_after"] and r["name_before"] != r["name_after"]:
         d["changes"] = [f"Имя: {r['name_before']} → {r['name_after']}"] + d["changes"]
     return d
+
+
+def head_of(rid):
+    """О чём вопрос — короткими строками (для лога и уведомлений)."""
+    return view(_A.get_db().execute("SELECT * FROM rulings WHERE id = ?", (rid,)).fetchone())["head"]
 
 
 def safe_next(default):
@@ -425,6 +481,7 @@ def safe_next(default):
 def install(a):
     global _A
     _A = a
+    hero_lock.install(a, sys.modules[__name__])
     app, get_db = a.app, a.get_db
     app.jinja_env.globals.update(rulings_count=pending_count, rulings_pending_chars=pending_chars,
                                  rulings_mode_names=MODE_NAMES)
@@ -495,8 +552,8 @@ def install(a):
         if r["status"] == "pending":
             db.execute("UPDATE rulings SET status = 'withdrawn', decided_at = ? WHERE id = ?", (a.now(), rid))
             if r["campaign_id"]:
-                a.log_event(r["campaign_id"], f"{ch['name']}: игрок отозвал вопрос Мастеру: "
-                            + "; ".join(p.get("text", "") for p in jload(r["items"], [])), kind="info", gm_only=True)
+                a.log_event(r["campaign_id"], f"{ch['name']}: игрок отозвал вопрос Мастеру: " + "; ".join(head_of(rid))[:300], kind="info", gm_only=True)
+            hero_lock.drop(r)
             db.commit()
             flash("Вопрос отозван." + (" Отложенные изменения не применены." if r["mode"] == "b" else ""), "ok")
         return redirect(url_for("character_view", cid=ch["id"]) + "#rulings")
@@ -545,7 +602,9 @@ def install(a):
         db = get_db()
         rv = view(r)
         ch = a.get_character(r["character_id"]) if r["character_id"] else None
-        texts = "; ".join(rv["texts"])
+        texts = "; ".join(rv["texts"] or rv["head"])
+        if rv["lock"] and len(texts) > 300:
+            texts = texts[:300].rstrip() + "…"
         hero = ch["name"] if ch else ""
         url = url_for("character_view", cid=ch["id"]) + "#rulings" if ch else (url_for("party", cid=r["campaign_id"]) + "#log")
         if r["kind"] == "ref" and rv["pts"] and "/" in (rv["pts"][0].get("sec") or ""):     # ошибка в справочнике — к карточке
@@ -558,7 +617,9 @@ def install(a):
                 for t in rv["texts"]:
                     db.execute("INSERT OR REPLACE INTO rule_allowances (character_id, campaign_id, text, ruling_id, created_at, created_by, once)"
                                " VALUES (?, ?, ?, ?, ?, ?, ?)", (ch["id"], ch["campaign_id"], t, r["id"], a.now(), a.current_user()["id"], int(once)))
-            if r["mode"] == "b" and ch:
+            if r["kind"] in ("portrait", "item"):
+                extra = hero_lock.accept(r, ch)
+            elif r["mode"] == "b" and ch:
                 done, skipped = _move(ch["id"], jload(r["before"], {}), jload(r["after"], {}), r["name_before"], r["name_after"],
                                       note="Принято Мастером: " + texts)
                 extra = " Изменения применены." if done else ""
@@ -568,6 +629,8 @@ def install(a):
                 a.add_character_revision(db, ch["id"], ch["name"], ch["campaign_id"], ch["owner_id"],
                                          json.dumps(ch["data"], ensure_ascii=False), note="Разрешено Мастером: " + texts[:180])
             status, word = "accepted", ("разрешил разово" if once else "разрешил") if rv["allows"] else "разрешил"
+            if rv["lock"]:
+                word = "принял"
             if r["kind"] == "ref":
                 word = "принял сообщение об ошибке и поправит"
         elif action == "reject" and (rv["can_rollback"] or rv["held"]):
@@ -578,12 +641,14 @@ def install(a):
                 if skipped and done:
                     extra += " Не тронуто (лист с тех пор менялся): " + ", ".join(skipped) + "."
             else:
-                extra = " Изменение не применено."
+                extra = "" if rv["lock"] else " Изменение не применено."
+                hero_lock.drop(r)
             status, word = "rejected", "отклонил"
         elif r["kind"] == "ref":
             status, word = "returned", "ответил: это не ошибка"
         else:
             status, word = "returned", "не разрешил" if r["kind"] == "action" else "вернул на исправление"
+            hero_lock.drop(r)
             if rv["held"]:
                 extra = " Изменение не применено. Исправьте лист и сохраните заново."
         db.execute("UPDATE rulings SET status = ?, comment = ?, decided_at = ?, decided_by = ? WHERE id = ?",

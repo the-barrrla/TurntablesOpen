@@ -9,8 +9,12 @@
    Темы теперь у стилей (ниже, [data-style][data-theme]); 24 темы, что были
    до стилей, убраны. Оттенки (подсветки, фоны
    сообщений, градиенты) вычисляются из базовых цветов ниже, в :root.
+   Этими же цветами играют киношные сцены (.fxs.cbx, .fxs.fxn, .fxs-shape), конец боя
+   (.fxs-nx-end, .fxs-combat-end), новый уровень (.fxs-nx-level, .fxs-level) и сундук
+   из сцены добычи: тема сайта их не меняет.
    ========================================================================== */
-:root, [data-theme-base="tavern"], [data-theme="tavern"] {
+:root, [data-theme-base="tavern"], [data-theme="tavern"],
+.fxs.cbx, .fxs.fxn, .fxs-shape, .fxs.fxs-nx-end, .fxs.fxs-combat-end, .fxs.fxs-nx-level, .fxs.fxs-level, .fxt-chest {
   --bg: #17130f; --bg2: #211b15; --panel: #2a221a; --border: #4a3b2a;
   --text: #e9dfcc; --muted: #a8977c; --accent: #d4a04c; --accent2: #f0c674; --on-accent: #1a1209;
   --link: #8fc1e3; --red: #e0675a; --green: #6fae5f; --blue: #6b9cc2; --secret: #b27ad6;
@@ -18,6 +22,8 @@
   --shadow: rgba(0, 0, 0, .5);
   color-scheme: dark;
 }
+/* Свои цвета эффектов на карточке существа, одни во всех темах: вдохновение и новый уровень — жёлтые (звезда и шевроны различают их формой) */
+:root { --fx-insp: #f7c531; --fx-level: #f7c531; }
 
 [data-theme="custom"] {
   --bg: var(--custom-bg);
@@ -118,6 +124,7 @@
      самой таблетки (.5em) и не круглее поля стиля (--r-md + 2px): у «Корабля» и «Аркады» почти прямая, у «Сукна» мягкая.
      Какие правила кружки, а какие таблетки, — tools/audit_pills.py. */
   --r-xs: 4px; --r-sm: 6px; --r-md: 8px; --r-lg: 12px; --r-xl: 16px; --r-pill: 999px;
+  --tick-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 12.5l4.3 4.3 8.7-9.3'/%3E%3C/svg%3E");   /* ✓ в метке выбора (base.css) */
   --r-chip: min(.5em, calc(var(--r-md) + 2px));
   /* элементы управления: поле, список и кнопка одной строки — одного роста; зона касания не меньше 44 px */
   --ctl-pad-y: .55em; --ctl-lh: 1.3; --touch: 44px; --border-w: 1px;

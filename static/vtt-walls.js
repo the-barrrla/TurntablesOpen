@@ -197,7 +197,7 @@ window.VTTWalls = function (api) {
   function kindSelect(attr, curv, list) { return '<label class="vtt-sel">Вид <select ' + attr + '>' + list.map(function (k) { return '<option value="' + k + '"' + (k === curv ? ' selected' : '') + '>' + KIND[k] + '</option>'; }).join('') + '</select></label>'; }
   function card(w) {
     var h = kindSelect('data-wedit-kind', w.k, Object.keys(KIND));
-    h += '<span class="vtt-wflags">' + FLAGS.map(function (f) { return '<label><input type="checkbox" data-wflag="' + f[0] + '"' + (w.f & f[0] ? ' checked' : '') + '> ' + f[1] + '</label>'; }).join('') + '</span>';
+    h += '<span class="vtt-wflags">' + FLAGS.map(function (f) { return '<label class="check small"><input type="checkbox" data-wflag="' + f[0] + '"' + (w.f & f[0] ? ' checked' : '') + '> ' + f[1] + '</label>'; }).join('') + '</span>';
     if (isDoor(w)) {
       h += seg(Object.keys(STATE).map(function (k) { return [k, STATE[k]]; }), w.d, 'data-wstate');
       h += '<label class="vtt-sel">Сл взлома <input type="number" min="1" max="40" inputmode="numeric" data-wdc="pick" value="' + (w.pick || '') + '"></label><label class="vtt-sel">выбивания <input type="number" min="1" max="40" inputmode="numeric" data-wdc="brk" value="' + (w.brk || '') + '"></label>';

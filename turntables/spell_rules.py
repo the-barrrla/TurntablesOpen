@@ -13,6 +13,7 @@ from functools import lru_cache
 from turntables import class_options
 from turntables import classes_data
 from turntables import dnd_data
+from turntables import multiclass
 from turntables import subclasses_data
 
 GRANT_KEYS = ("always", "spells", "innate")      # {уровень: [англ. названия]}; заговоры — списком в cantrips
@@ -113,7 +114,8 @@ def grant_source(sp, calc):
     """Чем выдано заклинание в листе: название подкласса, расы или умения из пометки заклинания."""
     tag = sp.get("tag") or ""
     if tag.startswith("всегда подготовлено"):
-        return (calc.get("subclass") or {}).get("name") or "умение класса"
+        of = multiclass.part(calc, sp.get("cls")) or calc
+        return (of.get("subclass") or {}).get("name") or "умение класса"
     if tag == "раса":
         return ((calc.get("subrace") or {}).get("name") or (calc.get("race") or {}).get("name") or "раса")
     return tag.split(" — ")[0] or "умение"

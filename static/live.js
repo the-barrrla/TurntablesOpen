@@ -506,7 +506,7 @@
     var x = ((j && j.rest) || []).filter(function (q) { return q.id === e.data.rid; })[0];
     if (!x || seen(e.key) || document.hidden) { playScene(e.key, 'short-rest', e.data); return; }
     var d = waiting.camp = {key: x.key, rid: x.id, from: e.data.from, to: e.data.to, heroes: x.heroes, gm: x.gm,
-      send: function (h, fields) { return ask(h.url, Object.assign({from: 'scene'}, fields)); }, close: function () { return ask(x.close, {}); }};
+      send: function (h, fields) { return ask(fields.slots ? h.rec.url : h.url, Object.assign({from: 'scene'}, fields)); }, close: function () { return ask(x.close, {}); }};
     playScene(e.key, 'short-rest', d);
   }
   function fxEvents(list, j) {
@@ -538,7 +538,8 @@
   function queueItems(j) {
     var list = [];
     (j.checks || []).forEach(function (c) { list.push(Object.assign({type: 'conc'}, c)); });
-    // quiet — «Рассечение», записанное игроком: Мастеру окно открывает только кнопка «Выбрать» в бою
+    // quiet — «Рассечение», записанное игроком: Мастеру окно открывает только кнопка «Выбрать» в бою;
+    // у игрока — заряды, которые уже стоят строкой в окне «Что дал отдых» (static/rest-day.js)
     (j.prompts || []).forEach(function (c) {
       if (c.type === 'markhit' && document.querySelector('#action-form input[name=mh][value="' + c.pid + '"]')) return;       // уже бьёт вслед: это окно «Действие» его удара
       if (!c.quiet || opened[c.key]) list.push(c);
@@ -705,8 +706,8 @@
     } else if (c.type === 'gsave') {
       // спасбросок по области (turntables/group_saves.py): итог считает сайт, урон применяет Мастер
       h = rollWin({cls: 'save-card gs-prompt', icon: 'u-dice', eyebrow: 'Спасбросок по области', title: 'Спасбросок ' + c.ab, dc: c.dc, bonus: +c.bonus || 0,
-        who: '<b>' + esc(c.name) + '</b>', what: esc(c.label) + (c.adv ? ' (▲ ' + esc(c.adv) + ')' : '') + (c.evasion && c.ab_short === 'ЛОВ' ? ' · Увёртливость: при успехе урона нет' : ''),
-        enter: true, modes: true, adv: c.adv ? 'adv' : '', btns: '<button class="btn">Записать</button>' + later(c),
+        who: '<b>' + esc(c.name) + '</b>', what: esc(c.label) + (c.adv ? ' (▲ ' + esc(c.adv) + ')' : '') + (c.dis ? ' (▼ ' + esc(c.dis) + ')' : '') + (c.evasion && c.ab_short === 'ЛОВ' ? ' · Увёртливость: при успехе урона нет' : ''),
+        enter: true, modes: true, adv: c.adv && !c.dis ? 'adv' : c.dis && !c.adv ? 'dis' : '', btns: '<button class="btn">Записать</button>' + later(c),
         note: 'Урон и состояние Мастер применит ко всем целям сразу.'});
       after = function (f) {
         bindRoll(box, f, c.dc, function () {
@@ -1063,7 +1064,7 @@
     if (!b || !lastJ) return;
     var key = b.dataset.openRoll ? b.dataset.openRoll : b.dataset.prompt ? 'pr-' + b.dataset.prompt : (lastJ.inis || []).map(function (x) { return x.key; })[0];
     if (!key) return;
-    opened[key] = 1; undismiss(key); close(); showQueue(lastJ);
+    opened[key] = 1; undismiss(key); close(); showQueue(lastJ); showRolls(lastJ.rolls || []);
   });
 
   /* ---------- уведомления (повышение уровня, отдых …) ---------- */
@@ -1073,7 +1074,7 @@
   var ROLL_MODES = [['', 'Обычный', ''], ['adv', 'Преимущество', '▲ '], ['dis', 'Помеха', '▼ ']];
   function showRolls(list) {
     var box = $('#check-modal'); if (!box || current || animating() || rollDone) return;
-    var r = list[0];
+    var r = list.filter(function (x) { return !x.quiet || opened[x.key]; })[0];      // quiet — строка в окне «Что дал отдых» (static/rest-day.js)
     if (!r) { if (rollOpen) { box.hidden = true; rollOpen = null; LY.hide('roll'); } return; }
     if (rollOpen === r.key) return;
     if (!LY.may('roll') || LY.dialog()) { LY.wait('roll', 'бросок по просьбе Мастера'); return; }
@@ -1353,6 +1354,7 @@
     if (!v) return;
     v.disabled = true;
     var fd = new FormData(); fd.set('csrf_token', CFG.csrf);
+    var fresh = v.closest('.ho-item') && v.closest('.ho-item').querySelector('.ho-new-tag'); if (fresh) fresh.remove();   // открыли — уже не новое
     fetch(v.dataset.hoView, {method: 'POST', body: fd, credentials: 'same-origin', headers: {'X-Requested-With': 'fetch'}})
       .then(function (r) { return r.json().then(function (j) { if (!j.ok) alert('Нельзя пересмотреть: ' + (j.error || 'нет доступа') + '.'); }); })
       .catch(function () { alert('Не удалось открыть. Обновите страницу.'); })

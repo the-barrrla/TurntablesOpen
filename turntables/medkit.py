@@ -102,10 +102,10 @@ def install(a):
 
     spend_charges = a.item_spend_charges
 
-    def spend(row, n, notes):
+    def spend(row, n, notes, snap=None):
         d = json.loads(row["data"] or "{}")
         if not is_kit(row["name"], d):
-            return spend_charges(row, n, notes)
+            return spend_charges(row, n, notes, snap)
         qty = take(d, row["qty"], n)
         get_db().execute("UPDATE items SET data = ?, qty = ? WHERE id = ?", (json.dumps(d, ensure_ascii=False), qty, row["id"]))
         return f"{row['name']}: заряды −{n}, осталось {left(d, qty)}"

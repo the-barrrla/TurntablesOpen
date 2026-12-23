@@ -11,7 +11,7 @@
     <div class="seg radio-seg"><label><input type="radio" name="fail" value="auto" checked><span>Испуг, 1 минута</span></label><label><input type="radio" name="fail" value="later"><span>Решу по итогам</span></label></div>
     <small>Новый спасбросок в конце каждого хода, успех снимает испуг.</small></div>
   <fieldset class="fear-f fear-who"><legend>Кому</legend>
-    {% for h in fh %}<label class="fear-hero{{ ' is-off' if h.immune }}"><input type="checkbox" name="hero" value="{{ h.id }}" {{ 'disabled' if h.immune else 'checked' }}>{{ avatar(h.ch, 'mini-avatar') }}
+    {% for h in fh %}<label class="fear-hero plate{{ ' is-off' if h.immune }}"><input type="checkbox" name="hero" value="{{ h.id }}" {{ 'disabled' if h.immune else 'checked' }}>{{ avatar(h.ch, 'mini-avatar') }}
       <span><b>{{ h.name }}</b><small>{% if h.immune %}страх не действует: {{ h.immune }}{% else %}МДР {{ h.bonus }}{% if h.adv and not h.dis %}, преимущество: {{ h.adv|join(', ') }}{% elif h.dis and not h.adv %}, помеха: {{ h.dis|join(', ') }}{% endif %}{% endif %}</small></span></label>
     {% else %}<p class="muted">В кампании нет героев с игроками.</p>{% endfor %}
   </fieldset>

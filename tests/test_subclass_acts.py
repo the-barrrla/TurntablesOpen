@@ -2,6 +2,7 @@
 спасбросок с Сл, состояние; лечение «не выше половины хитов» и запас «на всех»; метка на цели сразу («Обет вражды»,
 «Тревожащие слова», «Благословение бога войны») или при проваленном спасброске («Изгнание нечистого»);
 «Направленный удар» — +10 на одну атаку; «Экспериментальный эликсир» — исход по таблице в лог."""
+import os
 import json
 
 from common import *
@@ -97,7 +98,7 @@ def set_hp(n):
 # Сохранение жизни: запас 10 на всех, каждой — не выше половины хитов
 become("cleric", "life", 2)
 page = pl.get(f"/campaign/{cid}/action?actor={ME}").get_data(as_text=True)
-ok('id="mech-roll"' in page and "function mechPreset" in page, "в окне действия — поле «Выпало» и подстановка заготовки")
+ok('id="mech-roll"' in page and "function mechPreset" in open(os.path.join(os.path.dirname(A.__file__), "static", "action-form.js"), encoding="utf-8").read(), "в окне действия — поле «Выпало» и подстановка заготовки")
 hpmax = D.compute(d)["hp"] + int(st().get("hp_max_mod") or 0)
 set_hp(2)
 feature("Божественный канал: сохранение жизни", effect="heal", amount="11", target=[ME])

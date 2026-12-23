@@ -17,7 +17,7 @@
     {% for r in rows %}
     <tr class="{{ r.state }}">
       <td><a href="{{ url_for('spell_view', sid=r.sp.id) }}">{{ r.sp.name }}</a><br><span class="muted small">{{ 'заговор' if r.sp.level == 0 else r.sp.level ~ ' круг' }}</span></td>
-      <td>{{ r.line or '—' }}</td>
+      <td>{{ r.line or ('' if r.data.note else '—') }}{% if r.data.note %}<span class="sn-note">{{ r.data.note }}</span>{% endif %}</td>
       <td>{% if r.checked %}<span class="badge ok">✓</span>{% elif r.state == 'todo' %}
         <form method="post" action="{{ url_for('spell_numbers_save', sid=r.sp.id) }}" class="inline">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ request.full_path }}">

@@ -4,6 +4,7 @@ import json
 import re
 from common import *
 import seed
+seed.free_sheets()        # здесь проверяют другое: игрок правит своего героя сам
 
 gm, pl, pl2 = seed.gm, client("pl"), client("pl2")
 AB = {"str": 10, "dex": 14, "con": 12, "int": 10, "wis": 10, "cha": 16}

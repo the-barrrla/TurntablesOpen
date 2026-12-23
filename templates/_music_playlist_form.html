@@ -10,7 +10,7 @@
   </div>
   <div class="ml-l"><span class="muted small">Метки: треки с любой из них входят сами</span>
     <input type="hidden" name="tags_sent" value="1">
-    {% if lib.tags %}<div class="ml-checks">{% for t in lib.tags %}<label><input type="checkbox" name="tags" value="{{ t }}"{{ ' checked' if t in p.tags }}> {{ t }}</label>{% endfor %}</div>{% endif %}
+    {% if lib.tags %}<div class="ml-checks">{% for t in lib.tags %}<label class="plate"><input type="checkbox" name="tags" value="{{ t }}"{{ ' checked' if t in p.tags }}> {{ t }}</label>{% endfor %}</div>{% endif %}
     <input name="tags" list="ml-tags" placeholder="новая метка" aria-label="Новая метка плейлиста">
   </div>
   <div class="ml-l"><span class="muted small">Треки: сначала добавленные вручную (порядок меняют стрелки), за ними пунктиром вошедшие по меткам</span>
@@ -41,7 +41,7 @@
   </div>
   {% if maps %}<div class="ml-l"><span class="muted small">Предложить плейлист, когда на телевизоре открыта карта</span>
     <input type="hidden" name="maps_sent" value="1">
-    <div class="ml-checks">{% for m in maps %}<label><input type="checkbox" name="maps" value="{{ m.id }}"{{ ' checked' if m.id in p.maps }}> {{ m.title }} <span class="muted">({{ m.camp }})</span></label>{% endfor %}</div>
+    <div class="ml-checks">{% for m in maps %}<label class="plate"><input type="checkbox" name="maps" value="{{ m.id }}"{{ ' checked' if m.id in p.maps }}> {{ m.title }} <span class="muted">({{ m.camp }})</span></label>{% endfor %}</div>
   </div>{% endif %}
   <div class="ml-actions">
     <button class="btn btn-small">{{ 'Сохранить' if p.id else 'Создать плейлист' }}</button>

@@ -48,11 +48,13 @@
       {% if plan.hp_policy == 'roll' %}
       <input type="hidden" name="hp_mode" value="roll"><span>Бросьте к{{ plan.die }} и впишите, что выпало:</span>
       <input type="number" name="hp_roll" min="1" max="{{ plan.die }}" inputmode="numeric" class="mini" value="{{ form.get('hp_roll', '') }}" aria-label="Выпало на кости хитов">
+      {% if chain %}<button type="button" class="btn btn-ghost lvs-throw" data-hp-throw="{{ plan.die }}">{{ icon('u-dice') }} Бросить к{{ plan.die }}</button>{% endif %}
       {% elif plan.hp_policy == 'avg' %}
       <input type="hidden" name="hp_mode" value="avg"><span>Кость хитов не бросают, берётся среднее: <b>{{ plan.avg }}</b>.</span>
       {% else %}
       <label class="check"><input type="radio" name="hp_mode" value="roll" {{ 'checked' if form.get('hp_mode', 'roll') == 'roll' }}> Бросил к{{ plan.die }}, выпало:</label>
       <input type="number" name="hp_roll" min="1" max="{{ plan.die }}" inputmode="numeric" class="mini" value="{{ form.get('hp_roll', '') }}" aria-label="Выпало на кости хитов">
+      {% if chain %}<button type="button" class="btn btn-ghost lvs-throw" data-hp-throw="{{ plan.die }}">{{ icon('u-dice') }} Бросить к{{ plan.die }}</button>{% endif %}
       <label class="check"><input type="radio" name="hp_mode" value="avg" {{ 'checked' if form.get('hp_mode') == 'avg' }}> Взять среднее ({{ plan.avg }})</label>
       {% endif %}
     </div>
@@ -66,28 +68,56 @@
     {% endif %}
   </section>
 {% endmacro %}
-{% block head_extra %}<link rel="stylesheet" href="{{ asset('charwin.css') }}"><link rel="stylesheet" href="{{ asset('levelup.css') }}">{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('charwin.css') }}"><link rel="stylesheet" href="{{ asset('levelup.css') }}">{% if chain %}<link rel="stylesheet" href="{{ asset('level-start.css') }}">{% endif %}{% endblock %}
 {% block content %}
-<form method="post" class="charwin cw2 turn-win levelup" data-unsaved>
+{% set cls = ch.calc.cls %}{% set grows = cls.name ~ (' ' ~ plan.old ~ ' → ' ~ plan.new if plan.old else ' 1, новый класс') %}
+<form method="post" class="charwin cw2 turn-win levelup plates" data-unsaved>
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% if cards.show %}<input type="hidden" name="as" value="{{ cards.cid }}">{% endif %}
   {# шапка: эмблема класса, имя, «Уровень 6 → 7» и короткое резюме получаемого #}
   <header class="cw-head lu-head">
     <span class="lu-emblem" role="img" aria-label="Класс: {{ ch.calc.cls.name }}" title="{{ ch.calc.cls.name }}">{{ icon('k-' ~ ch.calc.cls.id) }}</span>
     <div class="cw-headline">
       <h1>{{ ch.name }}</h1>
-      <p class="lu-step"><span class="lu-badge">Уровень {{ plan.old }} → <b>{{ plan.new }}</b></span>
-        <span class="lu-cls">{{ ch.calc.cls.name }}{% if ch.calc.subclass %} ({{ ch.calc.subclass.name }}){% endif %}</span></p>
+      <p class="lu-step"><span class="lu-badge">Уровень {{ plan.hero_old }} → <b>{{ plan.hero_new }}</b></span>
+        <span class="lu-cls">{{ grows if plan.multi else cls.name }}{% if ch.calc.subclass %} ({{ ch.calc.subclass.name }}){% endif %}</span></p>
+      {% if chain %}<p class="lvs-steps"><span class="lvs-pips" aria-hidden="true">{% for n in range(chain.total) %}<i{{ ' class="on"'|safe if n < chain.at - 1 else ' class="now"'|safe if n == chain.at - 1 }}></i>{% endfor %}</span>
+        <span>Уровень {{ chain.at }} из {{ chain.total }} до стартового <b>{{ chain.target }}</b></span></p>{% endif %}
     </div>
-    <ul class="lu-gist" id="lu-gist" aria-label="Коротко: что даёт {{ plan.new }} уровень">
+    <ul class="lu-gist" id="lu-gist" aria-label="Коротко: что даёт {{ plan.hero_new }} уровень">
       {% for g in gist %}<li class="lu-gist-{{ g.key }}"{% if g.key == 'hp' %} data-gist="hp" data-wait="{{ g.text }}"{% endif %}>{% if g.key == 'choose' %}<a href="#lu-need" data-gist="choose">{{ g.text }}</a>{% else %}{{ g.text }}{% endif %}</li>{% endfor %}
     </ul>
   </header>
-  <p class="muted small lu-intro">Всё, что даёт новый уровень, собрано ниже. Бросайте настоящие кубики и вписывайте результат.</p>
+  {% if cards.show %}
+  {# мультикласс: уровень героя получает один из его классов или новый. Выбор меняет всю страницу, поэтому это ссылки #}
+  <section class="mcl-pick" aria-labelledby="mcl-pick-h">
+    <header class="lu-group-head"><h2 id="mcl-pick-h"><span class="lu-group-ic" aria-hidden="true">{{ icon('u-levelup') }}</span><span class="lu-group-t">Какой класс растёт</span></h2>
+      <p class="muted small">Уровень героя станет {{ plan.hero_new }}. Его получит один класс.</p></header>
+    <div class="mcl-cards">
+      {% for o in cards.own %}<a class="mcl-card{{ ' on' if o.on }}" href="?as={{ o.id }}"{{ ' aria-current="true"'|safe if o.on }}>
+        <span class="mcl-ic" aria-hidden="true">{{ icon('k-' ~ o.id) }}</span>
+        <span class="mcl-body"><b>{{ o.name }} {{ o.old }} → {{ o.new }}</b>{% if o.sub %}<small>{{ o.sub }}</small>{% endif %}
+          <ul>{% for g in o.gets %}<li>{{ g }}</li>{% endfor %}</ul></span></a>
+      {% endfor %}
+      {% if cards.all %}<button type="button" class="mcl-card mcl-new{{ ' on' if cards.fresh }}" aria-expanded="{{ 'true' if cards.open else 'false' }}" aria-controls="mcl-all" data-mcl-new>
+        <span class="mcl-ic" aria-hidden="true">{% if cards.fresh %}{{ icon('k-' ~ cards.fresh.id) }}{% else %}+{% endif %}</span>
+        <span class="mcl-body"><b>{{ cards.fresh.name ~ ' 1' if cards.fresh else 'Новый класс' }}</b><small>{{ 'новый класс героя' if cards.fresh else 'доступно: ' ~ cards.free ~ ' из ' ~ cards.all|length }}</small>
+          {% if cards.fresh %}<ul>{% for g in cards.fresh.gets %}<li>{{ g }}</li>{% endfor %}</ul>{% else %}<span class="muted">Первый уровень другого класса.{{ ' Нужны характеристики от 13.' if cards.book }}</span>{% endif %}</span></button>{% endif %}
+    </div>
+    {% if cards.why %}<p class="mcl-why" role="status">{{ cards.why }}</p>{% endif %}
+    {% if cards.all %}<div class="mcl-all" id="mcl-all"{{ ' hidden' if not cards.open }}>
+      {% for o in cards.all %}{% if o.ok %}<a class="mcl-opt{{ ' on' if cards.fresh and cards.fresh.id == o.id }}" href="?as={{ o.id }}"{{ ' aria-current="true"'|safe if cards.fresh and cards.fresh.id == o.id }}>{{ icon('k-' ~ o.id) }}<span><b>{{ o.name }}</b><small>{{ o.why }}</small></span></a>
+      {% else %}<span class="mcl-opt no">{{ icon('k-' ~ o.id) }}<span><b>{{ o.name }}</b><small>{{ o.why }}</small></span></span>{% endif %}{% endfor %}
+      {% if cards.note %}<p class="muted small" style="grid-column: 1 / -1">{{ cards.note }}</p>{% endif %}
+    </div>{% endif %}
+  </section>
+  {% endif %}
+  <p class="muted small lu-intro">Всё, что даёт новый уровень, собрано ниже. {{ 'Кость хитов можно бросить свою или здесь.' if chain and plan.hp_policy != 'avg' else 'Бросайте настоящие кубики и вписывайте результат.' }}</p>
 
   <div class="cw-layout">
     <aside class="cw-side" aria-label="Сводка уровня">
       <details class="lu-summary" id="lu-summary" open>
-        <summary><b>Было → стало</b> <span class="muted small">сводка {{ plan.new }} уровня</span></summary>
+        <summary><b>Было → стало</b> <span class="muted small">сводка {{ plan.hero_new }} уровня</span></summary>
         <table class="lu-sum-table">
           {% for r in summary.rows %}
           <tr{% if r.key %} data-sum="{{ r.key }}"{% endif %}><th>{{ r.name }}</th><td class="muted">{{ r.old }}</td><td class="arr">→</td><td><b>{{ r.new }}</b></td></tr>
@@ -111,6 +141,16 @@
           <p class="muted small">Здесь ничего делать не нужно: всё это появится в листе само, когда уровень будет применён.</p>
         </header>
         {% if hp_auto %}{{ hp_block(false) }}{% endif %}
+        {% if plan.profs %}
+        <section class="lu-block">
+          <h3 class="stage-h">{{ icon('u-shield') }} Владения нового класса</h3>
+          <div class="mcl-profs">
+            <p><span class="trk-label">Получите</span> {{ plan.profs.give|join(', ') or 'ничего нового' }}</p>
+            {% if plan.profs.had %}<p><span class="trk-label">Уже есть</span> {{ plan.profs.had|join(', ') }}</p>{% endif %}
+            <p class="muted"><span class="trk-label">Не даётся вторым классом</span> {{ plan.profs.no|join(', ') }}</p>
+          </div>
+        </section>
+        {% endif %}
         {% if auto.features %}
         <section class="lu-block">
           <h3 class="stage-h">★ Новые умения</h3>
@@ -156,7 +196,7 @@
             {% endfor %}
             {% if plan.pact %}<span class="slot-chip pact">Договор: {{ plan.pact[0] }} × {{ plan.pact[1] }} круг</span>{% endif %}
           </div>
-          <p class="muted small">Доступны заклинания до {{ plan.max_spell_level }} круга.{% if plan.prepared %} Вы готовите заклинания из всего списка класса, поэтому новых выбирать не нужно. После повышения загляните в «Подготовить» на листе: число подготовленных могло вырасти.{% endif %}</p>
+          <p class="muted small">{% if plan.multi %}Ячейки общие для всех классов.{% if plan.max_spell_level %} {{ cls.name }}: учить можно до {{ plan.max_spell_level }} круга.{% endif %}{% else %}Доступны заклинания до {{ plan.max_spell_level }} круга.{% endif %}{% if plan.prepared %} Вы готовите заклинания из всего списка класса, поэтому новых выбирать не нужно. После повышения загляните в «Подготовить» на листе: число подготовленных могло вырасти.{% endif %}</p>
         </section>
         {% endif %}
         {% if plan.needs_sub %}
@@ -182,6 +222,7 @@
         </ol>
         {% endif %}
         {% if not hp_auto %}{{ hp_block(true) }}{% endif %}
+        {% for pk in plan.prof_picks %}{{ pick_block(pk) }}{% endfor %}
 
         {% if plan.no_subs %}<p class="muted small">{{ plan.sub_label }}: Мастер выключил в кампании все варианты этого класса, поэтому выбора нет. Уровень можно применить без него.</p>{% endif %}
         {% if plan.needs_sub %}
@@ -224,7 +265,7 @@
             {% if plan.feat_ok %}
             <label class="lu-option"><input type="radio" name="asi_mode" value="feat" {{ 'checked' if form.get('asi_mode') == 'feat' }}>
               <span>Черта: <select name="feat" id="lu-feat" aria-label="Черта">{% for f in feats %}<option value="{{ f.id }}" title="{{ f.desc }}" data-asi="{{ (feat_asi.get(f.id) or [])|join(',') }}"{{ ' data-elem' if f.elem }} {{ 'selected' if form.get('feat') == f.id }}{{ ' disabled' if not f.req_ok and not rules_soft }}>{{ f.name }}{{ ' (' ~ f.pre ~ ')' if f.pre }}{{ (' — требование не выполнено' ~ (', решит Мастер' if rules_soft else '')) if not f.req_ok }}</option>{% endfor %}</select>
-                <span id="lu-feat-asi" hidden>и +1 к <select name="feat_asi" aria-label="+1 к характеристике от черты">{% for a in abilities %}{% set sc = ch.calc.abilities[loop.index0].score %}<option value="{{ a.id }}" data-full="{{ 1 if sc >= 20 else '' }}" {{ 'selected' if form.get('feat_asi') == a.id }}>{{ a.name }} ({{ sc }})</option>{% endfor %}</select></span>
+                <span id="lu-feat-asi" class="lu-feat-gives" hidden>Черта сама даёт <b id="lu-feat-one"></b><span id="lu-feat-many">+1 на выбор: <select name="feat_asi" aria-label="+1 к характеристике от черты">{% for a in abilities %}{% set sc = ch.calc.abilities[loop.index0].score %}<option value="{{ a.id }}" data-full="{{ 1 if sc >= 20 else '' }}" {{ 'selected' if form.get('feat_asi') == a.id }}>{{ a.name }} ({{ sc }})</option>{% endfor %}</select></span></span>
                 <span id="lu-feat-elem" hidden>вид урона: <select name="feat_elem" aria-label="Вид урона черты">{% for o in elements %}<option value="{{ o.id }}" {{ 'selected' if form.get('feat_elem') == o.id }}>{{ o.name }}</option>{% endfor %}</select></span>
                 <span class="opt-desc" id="lu-feat-desc"></span></span></label>
             {% endif %}
@@ -240,15 +281,25 @@
         {% if plan.expertise_n %}
         <section class="lu-block" data-debt="count" data-debt-name="Компетентность" data-need="{{ plan.expertise_n }}" data-defer>
           <h3 class="stage-h">★ Компетентность — выберите {{ plan.expertise_n }}<span class="lu-pill" data-pill>0 из {{ plan.expertise_n }}</span></h3>
-          <div class="lu-checks">{% for s in plan.prof_skills %}<label class="check"><input type="checkbox" name="expertise" value="{{ s.id }}" {{ 'checked' if s.id in form.getlist('expertise') }}> {{ s.name }} ({{ s.bonus }})</label>{% endfor %}</div>
+          <div class="lu-checks">{% for s in plan.prof_skills %}<label class="check"{% if s.needs %} data-needs="{{ s.needs }}" hidden{% endif %}><input type="checkbox" name="expertise" value="{{ s.id }}" {{ 'checked' if s.id in form.getlist('expertise') }}> {{ s.name }} ({{ s.bonus }})</label>{% endfor %}</div>
         </section>
         {% endif %}
 
         {% if plan.new_inf %}
         <section class="lu-block" data-debt="count" data-debt-name="Инфузии" data-need="{{ plan.new_inf }}" data-defer>
           <h3 class="stage-h">{{ icon('u-gear') }} Новые инфузии — можно выучить {{ plan.new_inf }}<span class="lu-pill" data-pill>0 из {{ plan.new_inf }}</span></h3>
-          <div class="lu-checks">{% for i in plan.infusions %}<label class="check" title="{{ i.desc }}"><input type="checkbox" name="infusion" value="{{ i.id }}" {{ 'checked' if i.id in form.getlist('infusion') }}> {{ i.name }} <span class="muted small">(с {{ i.level }} ур.)</span></label>{% endfor %}</div>
-          <p class="muted small">«Копию магического предмета» можно выучить несколько раз, для разных предметов.</p>
+          <p class="muted small">«Копию магического предмета» можно выучить несколько раз, для разных предметов: из таблиц инфузии или любого обычного, кроме зелий и свитков.</p>
+          <input type="search" class="lu-search lu-inf-q" placeholder="Поиск по названию и действию" aria-label="Поиск инфузии">
+          <div class="lu-infs" data-max="{{ plan.new_inf }}">{% for g, title, rows in plan.inf_groups %}
+            <details class="lu-inf"{% if g == 'own' or rows|selectattr('id', 'in', form.getlist('infusion'))|list %} open{% endif %}>
+              <summary>{{ title }}<span class="lu-inf-n">{{ rows|length }}</span></summary>
+              <div class="lu-pick-list">{% for i in rows %}
+                <label class="check" data-name="{{ (i.name ~ ' ' ~ i.desc)|lower }}"><input type="checkbox" name="infusion" value="{{ i.id }}"{{ ' checked' if i.id in form.getlist('infusion') }}>
+                  <span><b>{% if i.replicate %}<span class="sr-only">Копия: </span>{% endif %}{{ i.item_name or i.name }}</b>{% if g != 'common' %} <span class="muted small lu-inf-lv">с {{ i.level }} ур.</span>{% endif %}<span class="opt-desc">{{ i.desc }}</span></span></label>{% endfor %}
+              </div>
+            </details>{% endfor %}
+            <p class="muted small lu-inf-none" hidden>Ничего не нашлось.</p>
+          </div>
         </section>
         {% endif %}
 
@@ -282,7 +333,7 @@
           <div class="row lu-swap"><span>Заменить</span>
             <select name="swap_inf_from"><option value="">— ничего —</option>{% for i in plan.inf_swap_from %}<option value="{{ i.id }}" {{ 'selected' if form.get('swap_inf_from') == i.id }}>{{ i.name }}</option>{% endfor %}</select>
             <span>на</span>
-            <select name="swap_inf_to"><option value="">—</option>{% for i in plan.infusions %}<option value="{{ i.id }}" {{ 'selected' if form.get('swap_inf_to') == i.id }}>{{ i.name }} (с {{ i.level }} ур.)</option>{% endfor %}</select>
+            <select name="swap_inf_to"><option value="">—</option>{% for _g, title, rows in plan.inf_groups %}<optgroup label="{{ title }}">{% for i in rows %}<option value="{{ i.id }}" {{ 'selected' if form.get('swap_inf_to') == i.id }}>{{ i.name }} (с {{ i.level }} ур.)</option>{% endfor %}</optgroup>{% endfor %}</select>
           </div>
           <p class="muted small">При каждом повышении изобретателя можно заменить одну известную инфузию другой; предмет со старой инфузией её теряет.</p>
         </section>
@@ -315,17 +366,40 @@
   </div>
   {% set fix_url = '' %}{% set rules_mode = 'lvl' %}{% include "_rules_warn.html" %}
   <div class="charwin-actions">
-    <button class="btn">{{ icon('u-levelup') }} Применить {{ plan.new }} уровень</button>
+    <button class="btn">{{ icon('u-levelup') }} {% if plan.multi %}Применить: {{ cls.name }} {{ plan.new }}{% else %}Применить {{ plan.new }} уровень{% endif %}</button>
     <a class="btn btn-ghost" href="{{ url_for('character_view', cid=ch.id) }}">Позже</a>
     <a class="lu-left-btn" href="#lu-need" data-left-btn hidden></a>
   </div>
 </form>
 <script>
 (function () {
+  var fresh = document.querySelector('[data-mcl-new]');
+  if (fresh) fresh.addEventListener('click', function () {      // «Новый класс» открывает список классов
+    var all = document.getElementById('mcl-all'), open = all.hidden;
+    all.hidden = !open; fresh.setAttribute('aria-expanded', open);
+  });
   document.querySelectorAll('.lu-sp-q').forEach(function (q) {   // поиск — в своём блоке заклинаний
     q.addEventListener('input', function () {
       var v = q.value.trim().toLowerCase();
       q.closest('.lu-magic').querySelectorAll('.lu-sp').forEach(function (l) { l.hidden = v && l.dataset.name.indexOf(v) < 0; });
+    });
+  });
+  document.querySelectorAll('.lu-inf-q').forEach(function (q) {   // инфузии: группы с находками раскрываются, пустые прячутся; отмеченное видно всегда
+    var box = q.nextElementSibling, groups = [].slice.call(box.querySelectorAll('.lu-inf')), was = null;
+    q.addEventListener('input', function () {
+      var v = q.value.trim().toLowerCase(), any = false;
+      if (v && !was) was = groups.map(function (d) { return d.open; });
+      groups.forEach(function (d, i) {
+        var n = 0;
+        d.querySelectorAll('label').forEach(function (l) {
+          var hit = !v || l.dataset.name.indexOf(v) >= 0;
+          l.hidden = !hit && !l.querySelector('input').checked; if (hit) n++;
+        });
+        d.hidden = !d.querySelector('label:not([hidden])'); d.querySelector('.lu-inf-n').textContent = n;
+        if (v) { d.open = !d.hidden; any = any || n > 0; } else if (was) d.open = was[i];
+      });
+      if (!v) was = null;
+      box.querySelector('.lu-inf-none').hidden = !v || any;
     });
   });
   document.addEventListener('change', function (e) {
@@ -336,7 +410,7 @@
         if (d.hidden) d.querySelectorAll('input[type=checkbox]').forEach(function (c) { c.checked = false; });
       });
     }
-    var list = t.closest && t.closest('.lu-pick-list');
+    var list = t.closest && t.closest('[data-max]');
     if (list && t.checked && +list.dataset.max) {   // не больше, чем положено
       var on = list.querySelectorAll('input:checked');
       if (on.length > +list.dataset.max) { t.checked = false; alert('Можно выбрать не больше ' + list.dataset.max + '.'); }
@@ -378,6 +452,10 @@
         l.dataset.shown = got ? '1' : '';
       });
     });
+    document.querySelectorAll('.lu-checks label[data-needs]').forEach(function (l) {   // компетентность в навыке нового класса
+      l.hidden = !document.querySelector('input[value="' + l.dataset.needs + '"]:checked');
+      if (l.hidden) l.querySelector('input').checked = false;
+    });
   }
   syncNested();
   spCount();
@@ -391,6 +469,14 @@
   // сводка «было → стало»: хиты, характеристики и выбранное пересчитываются по мере заполнения формы
   var SUM = {{ summary.hp|tojson }}, AB = {{ summary.abilities|tojson }}, form = document.querySelector('form.levelup');
   var sumBox = document.getElementById('lu-summary');
+  // герой догоняет стартовый уровень: кость можно бросить и здесь, как в «Пройденных уровнях» конструктора
+  var toss = document.querySelector('[data-hp-throw]');
+  if (toss) toss.addEventListener('click', function () {
+    var el = form.elements.hp_roll, r = form.querySelector('[name=hp_mode][type=radio][value=roll]');
+    if (r && !r.checked) { r.checked = true; r.dispatchEvent(new Event('change', {bubbles: true})); }
+    el.value = 1 + Math.floor(Math.random() * toss.dataset.hpThrow);
+    el.dispatchEvent(new Event('input', {bubbles: true})); el.dispatchEvent(new Event('change', {bubbles: true}));
+  });
   if (window.matchMedia && window.matchMedia('(max-width: 760px)').matches) sumBox.open = false;
   function sumRow(key) { return sumBox.querySelector('tr[data-sum="' + key + '"]'); }
   function val(name) { var el = form.elements[name]; return el ? el.value : ''; }
@@ -521,6 +607,10 @@
       x.disabled = x.hidden || (ok.length > 0 && !!x.dataset.full);   // при 20 — другую, если есть из чего
     });
     if (asi.length && (asi.indexOf(sel.value) < 0 || sel.options[sel.selectedIndex].disabled)) sel.value = (ok[0] || asi[0]);
+    // +1 — часть самой черты; когда характеристика одна, выбирать нечего: вместо списка — итог
+    var one = asi.length === 1, pick = one && sel.options[sel.selectedIndex];
+    document.getElementById('lu-feat-one').textContent = one ? '+1: ' + pick.textContent.replace(/ \((\d+)\)$/, function (_, n) { return n >= 20 ? ' ' + n + ', больше не бывает' : ' ' + n + ' → ' + (+n + 1); }) : '';
+    document.getElementById('lu-feat-many').hidden = one;
   }
   if (feat) { feat.addEventListener('change', featInfo); featInfo(); }
   syncSummary();

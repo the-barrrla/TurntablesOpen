@@ -136,7 +136,7 @@
   <h2>{{ icon('u-scroll') }} Сессии во времени мира</h2>
   <ol>
     {% for t in timeline %}
-    {% if t.gap %}<li class="cal-gap"><span>между сессиями прошло <b>{{ t.gap }}</b></span></li>{% endif %}
+    {% if t.gap %}<li class="cal-gap"><span>между сессиями {{ t.gap.split(' ', 1)[0] }} <b>{{ t.gap.split(' ', 1)[1] }}</b></span></li>{% endif %}
     <li class="cal-s">
       <span class="cal-s-n">{{ t.s.number }}</span>
       <div><b>{{ t.s.number|ses_name }}{% if t.s.title %}: {{ t.s.title }}{% endif %}</b>

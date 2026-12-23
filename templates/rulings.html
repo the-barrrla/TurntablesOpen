@@ -1,12 +1,13 @@
 {% extends "base.html" %}
 {% block title %}На решение{% endblock %}
 {% macro when(ts) %}{{ ts[8:10] }}.{{ ts[5:7] }} {{ ts[11:16] }}{% endmacro %}
+{% from "_lock_rows.html" import lock_rows with context %}
 {% block content %}
 <div class="rul-page" id="rulings-page" data-ids="{{ ids|join(',') }}">
   <header class="rul-head">
-    <span class="cw-kicker">«Не по правилам» — решаете вы</span>
+    <span class="cw-kicker">Правки героев и «не по правилам»</span>
     <h1>{{ icon('u-warning') }} На решение</h1>
-    <p class="muted tip-line">Игроки сохранили что-то не по правилам и спрашивают, можно ли так. <span class="help-wrap"><button type="button" class="help-q" aria-label="Подробнее" aria-expanded="false">?</button><span class="help-pop" role="note" hidden>«Принять навсегда»: это хоумрул, пункт больше не всплывёт, даже если после повышения лишнего останется столько же.<br>«Разово»: разрешён только ровно этот пункт. Если он изменится, игрок спросит снова.<br>«Вернуть на исправление»: лист не меняется, игрок поправит сам.<br>«Отклонить и откатить»: изменение отменится.<br>Игрок получит одно уведомление с вашим комментарием.</span></span></p>
+    <p class="muted tip-line">Игроки просят изменить согласованных героев или спрашивают, можно ли не по правилам. <span class="help-wrap"><button type="button" class="help-q" aria-label="Подробнее" aria-expanded="false">?</button><span class="help-pop" role="note" hidden>«Принять навсегда»: это хоумрул, пункт больше не всплывёт, даже если после повышения лишнего останется столько же.<br>«Разово»: разрешён только ровно этот пункт. Если он изменится, игрок спросит снова.<br>«Вернуть на исправление»: лист не меняется, игрок поправит сам.<br>«Отклонить и откатить»: изменение отменится.<br>Игрок получит одно уведомление с вашим комментарием.</span></span></p>
   </header>
 
   <nav class="rul-tabs" aria-label="Разделы">
@@ -26,7 +27,7 @@
           <span class="muted">({{ gr.player }}{% if many_camps %}, {{ gr.campaign.name }}{% endif %})</span></span>
         <span class="rg-n">{{ gr.qs|length }} {{ gr.qs|length|plural('вопрос', 'вопроса', 'вопросов') }}</span>
         {% if gr.player_id and gr.qs|length > 1 %}
-        <form method="post" action="{{ url_for('rulings_accept_all') }}" class="inline" data-sure="Принять все вопросы игрока {{ gr.player }} в этой кампании? Всё станет хоумрулами." data-sure-yes="Принять всё">
+        <form method="post" action="{{ url_for('rulings_accept_all') }}" class="inline" data-sure="Принять всё от игрока {{ gr.player }} в этой кампании? Правки применятся, нарушения правил станут хоумрулами." data-sure-yes="Принять всё">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="user_id" value="{{ gr.player_id }}"><input type="hidden" name="campaign_id" value="{{ gr.campaign.id }}">
           <button class="btn btn-small btn-ghost">✓ Принять всё от {{ gr.player }}</button>
         </form>
@@ -36,10 +37,12 @@
       <article class="rul-q" id="q-{{ qn.id }}">
         <div class="rq-meta">
           <span class="rul-chip">{{ qn.place or qn.kind_name }}</span>
-          {% if qn.mode %}<span class="rul-chip rc-{{ qn.mode }}">{{ qn.mode_name }}</span>{% endif %}
+          {% if qn.mode and not qn.lock %}<span class="rul-chip rc-{{ qn.mode }}">{{ qn.mode_name }}</span>{% endif %}
           <span class="muted small">{{ when(qn.created_at) }}</span>
         </div>
-        <ul class="rq-items">
+        {% if qn.lock %}<div class="lk-box">{{ lock_rows(qn, open=qn.head|length <= 3) }}</div>{% endif %}
+        {% if qn.lock and qn.kind == 'edit' and qn.pts %}<p class="small lk-bad">После этого в листе будет не по правилам:</p>{% endif %}
+        <ul class="rq-items"{{ ' hidden' if qn.lock and (qn.kind != 'edit' or not qn.pts) }}>
           {% for p in qn.pts %}<li>{{ icon('u-warning') }}<span>{{ p.text }}{% if qn.kind == 'ref' and '/' in p.sec %} <a class="small" href="{{ url_for('ref_section', sec=p.sec.split('/', 1)[0], rid=p.sec.split('/', 1)[1]) }}">к карточке →</a>{% elif gr.hero and p.sec %} <a class="small" href="{{ url_for('character_edit', cid=gr.hero.id) }}#sec-{{ p.sec }}">к разделу листа →</a>{% endif %}</span></li>{% endfor %}
         </ul>
         {% if qn.changes %}
@@ -55,9 +58,10 @@
             {% if qn.kind == 'ref' %}<button class="btn" name="action" value="accept">✓ Спасибо, поправлю</button>
             <button class="btn btn-ghost" name="action" value="return">Это не ошибка</button>
             {% else %}
-            <button class="btn" name="action" value="accept" data-tip="Навсегда|больше не всплывёт, даже если после повышения лишнего останется столько же">✓ {{ 'Принять и применить' if qn.held else 'Принять' }}{{ ' навсегда' if qn.allows }}</button>
+            {% if qn.lock %}<button class="btn" name="action" value="accept"{% if qn.allows %} data-tip="Принять правку|нарушения правил станут хоумрулом и больше не всплывут"{% endif %}>✓ Принять</button>
+            {% else %}<button class="btn" name="action" value="accept" data-tip="Навсегда|больше не всплывёт, даже если после повышения лишнего останется столько же">✓ {{ 'Принять и применить' if qn.held else 'Принять' }}{{ ' навсегда' if qn.allows }}</button>{% endif %}
             {% if qn.allows %}<button class="btn btn-ghost" name="action" value="accept_once" data-tip="Разово|только ровно этот пункт; если он изменится (новое число, новое имя), игрок спросит снова">Разово</button>{% endif %}
-            {% if qn.held %}<button class="btn btn-danger" name="action" value="reject">Отклонить</button>
+            {% if qn.held %}<button class="btn btn-danger" name="action" value="reject">{{ 'Не принимать' if qn.lock else 'Отклонить' }}</button>
             {% else %}<button class="btn btn-ghost" name="action" value="return">{{ 'Не разрешаю' if qn.kind == 'action' else 'Вернуть на исправление' }}</button>
             {% if qn.can_rollback %}<button class="btn btn-danger btn-ghost" name="action" value="reject">Отклонить и откатить</button>{% endif %}{% endif %}
             {% endif %}
@@ -99,7 +103,7 @@
       <ul class="rul-qs">
         {% for qn in gr.qs %}
         <li class="rq-{{ qn.status }}"><span class="rul-chip rs-{{ qn.status }}">{{ qn.status_name }}</span>
-          <span class="rq-txt">{{ qn.texts|join('; ') }} <small class="muted">({{ qn.place or qn.kind_name }}, {{ when(qn.created_at) }}{% if qn.decided_at %} → {{ when(qn.decided_at) }}{% endif %})</small>
+          <span class="rq-txt">{{ qn.head|join('; ') }} <small class="muted">({{ qn.place or qn.kind_name }}, {{ when(qn.created_at) }}{% if qn.decided_at %} → {{ when(qn.decided_at) }}{% endif %})</small>
             {% if qn.comment %}<small class="rq-com">«{{ qn.comment }}»</small>{% endif %}</span></li>
         {% endfor %}
       </ul>

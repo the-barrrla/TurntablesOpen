@@ -6,6 +6,7 @@ import seed
 from werkzeug.datastructures import MultiDict
 from turntables import briefs, classes_data as CD, class_options as CO, dnd_data as D, full_texts as FT, inventory as I
 from turntables import reference_texts as RT
+seed.free_sheets()        # здесь проверяют другое: игрок правит своего героя сам
 
 gm, pl, pl2 = seed.gm, client("pl"), client("pl2")
 AB = {"str": 14, "dex": 14, "con": 12, "int": 14, "wis": 10, "cha": 16}
@@ -53,7 +54,7 @@ WHERE = {        # ключ → где текст обязан стать нов
     "f:war_caster": (sheet, sheet2, "/ref/feats/war_caster", "/character/new"),
     "b:entertainer": (sheet, sheet2, "/ref/backgrounds/entertainer", "/character/new"),
     "o:maneuver/riposte": (f"/character/{bm}", "/character/new"),
-    f"n:{inf}": (f"/character/{art}",),
+    f"n:{inf}": (f"/character/{art}", f"/ref/options/infusion/{inf}"),
     "p:healing-word": (sheet, sheet2, "/ref/spells/healing-word", "/spell/healing-word", "/static/spells.json"),
 }
 with A.app.app_context():

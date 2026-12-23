@@ -1,0 +1,21 @@
+{# Правка согласованного героя (turntables/hero_lock.py): что меняется — строками, длинные тексты раскрываются, портреты
+   рядом. qn — вопрос из rulings.view(). open=true — длинные тексты сразу раскрыты (у Мастера, если правка небольшая). #}
+{% macro lock_rows(qn, open=false) -%}
+{% if qn.pics %}
+<span class="lk-pics">
+  <span class="lk-pic"><small>Сейчас</small>{% if qn.pics.was %}<span class="pframe"><img class="pm-{{ qn.pics.was_mask if qn.pics.was_mask >= 0 else qn.character_id % 40 }}" src="{{ url_for('portrait_file', name=qn.pics.was) }}" alt="Нынешний портрет" loading="lazy"></span>{% else %}<span class="lk-none">нет</span>{% endif %}</span>
+  {% if qn.status == 'pending' %}<span class="lk-arr" aria-hidden="true">→</span>
+  <span class="lk-pic"><small>Станет</small>{% if qn.pics.delete or not qn.pics.now %}<span class="lk-none">без портрета</span>{% else %}<span class="pframe"><img class="pm-{{ qn.pics.now_mask if qn.pics.now_mask >= 0 else qn.character_id % 40 }}" src="{{ url_for('portrait_file', name=qn.pics.now) }}" alt="Новый портрет" loading="lazy"></span>{% endif %}</span>{% endif %}
+</span>
+{% elif qn.rows is defined %}
+<span class="lk-rows">{% for x in qn.rows %}
+  {% if x.now is defined %}<details class="lk-long"{{ ' open' if open }}><summary>{{ x.t }}</summary>{% if x.was %}<span class="lk-was"><small>Было</small>{{ x.was }}</span>{% endif %}<span class="lk-now"><small>Станет</small>{{ x.now or '—' }}</span></details>
+  {% else %}<span class="lk-row">{{ x.t }}</span>{% endif %}{% endfor %}</span>
+{% else %}<span class="lk-rows">{% for t in qn.head %}<span class="lk-row">{{ t }}</span>{% endfor %}</span>{% endif %}
+{%- endmacro %}
+
+{# Что из вещей и денег уже ждёт Мастера — над списком снаряжения #}
+{% macro lock_wait(ch) -%}
+{% set w = hero_waiting(ch.id) %}
+{% if w %}<p class="lk-wait">{{ icon('u-hourglass') }}<span><b>Ждёт Мастера:</b> {{ w[:4]|join('; ') }}{% if w|length > 4 %} и ещё {{ w|length - 4 }}{% endif %}. <a href="{{ url_for('character_view', cid=ch.id) }}#rulings">Подробнее</a></span></p>{% endif %}
+{%- endmacro %}

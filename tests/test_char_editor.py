@@ -1,6 +1,7 @@
 """Страница создания и редактирования персонажа: открывается, получает правила кампании и сохраняет героя."""
 import json
 import re
+import subprocess
 from common import *
 import seed
 
@@ -30,6 +31,23 @@ page = pl.get('/character/new').get_data(as_text=True)
 camp = json.loads(re.search(r'const CAMP = (\{.*?\});', page).group(1))
 ok(camp[str(cid)]["feats_off"] == [1, 6], 'редактор знает, на каких уровнях Мастер выключил черты')
 x("UPDATE campaigns SET feats_off='' WHERE id=?", (cid,))
+
+# раздел «Заклинания»: у паладина и следопыта 1 уровня их ещё нет — раздел не обязателен; остальным магам выбрать нужно
+one = lambda name: re.search(rf'^  const {name} = .*$', page, re.M).group(0)
+block = lambda name: re.search(rf'^  function {name}\(\) {{.*?^  }}$', page, re.M | re.S).group(0)
+js = '\n'.join([one('D'), 'const SPELLS = [], SPI = {}, st = {spell_ids: [], prepared_ids: []}; let now;',
+                'const cls = () => now, subcls = () => null, mod = v => Math.floor((v - 10) / 2), spellExtras = () => ({always: []}), givenSpells = () => new Set();',
+                'const scores = () => ({str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10});',
+                *map(one, ('PREP', 'prepList', 'spellShort', 'spellLater')), *map(block, ('prepLimit', 'maxSpellLevel', 'spellStatus')),
+                'const out = {later: [], need: []};',
+                'for (const c of D.classes) for (st.level = 1; st.level <= 20; st.level++) { now = c; const sp = spellStatus();',
+                '  if (spellLater(sp)) out.later.push(c.id + st.level); else if (sp && !spellShort(sp)) out.need.push(c.id + st.level); }',
+                'console.log(JSON.stringify(out));'])
+res = json.loads(subprocess.run(['node', '-'], input=js, capture_output=True, encoding='utf-8', check=True).stdout)
+ok(sorted(res['later']) == ['paladin1', 'ranger1'], 'паладин и следопыт 1 уровня: раздел «Заклинания» не требует выбора')
+ok(not res['need'], 'у остальных заклинателей пустой раздел «Заклинания» — не заполнен, на всех уровнях')
+ok("later: spellLater(spellStatus())" in page and "later = sp && sps.every(x => x.later)" in page and "if (sp && !later) REQ.push('spells')" in page,
+   'обязательность раздела берётся из этой проверки: у нескольких классов — когда ждут все')
 
 # создание героя игроком: сохраняется черновиком, портрет не обязателен
 data = {"race": "human", "subrace": "standard", "class": "fighter", "background": "soldier", "level": 1, "feats": ["alert"],

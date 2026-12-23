@@ -22,6 +22,8 @@ import math
 from flask import abort, flash, redirect, request, url_for
 
 from turntables import marks as M
+from turntables import multiclass as MC
+from turntables.rest_day import slots_back
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS wild_surges (         -- волна дикой магии: к20, на 1 — к100 и строка таблицы
@@ -128,8 +130,7 @@ BARB_AC = "wild-lights"                 # ключ эффекта КД «Защ�
 
 def is_wild_barb(calc):
     """Варвар Пути дикой магии с «Всплеском дикости» (3 уровень)."""
-    return ((calc.get("cls") or {}).get("id") == "barbarian" and (calc.get("subclass") or {}).get("id") == "wild_magic"
-            and calc.get("level", 1) >= 3)
+    return MC.sub_lv(calc, "barbarian", "wild_magic") >= 3
 
 
 def barb_row(n, dc=None):
@@ -151,14 +152,14 @@ def surge_row(d100):
     return (d + 1) // 2, SURGE[(d - 1) // 2]
 
 
-def recovery_limit(calc):
-    """(«Магическое» | «Естественное» восстановление, ключ ресурса, сумма кругов) или None."""
-    cls, sub, lvl = (calc.get("cls") or {}).get("id"), (calc.get("subclass") or {}).get("id"), calc.get("level", 1)
-    if cls == "wizard":
-        return "Магическое восстановление", "arcane_recovery", math.ceil(lvl / 2)
-    if cls == "druid" and sub == "land" and lvl >= 2:
-        return "Естественное восстановление", "natural_recovery", math.ceil(lvl / 2)
-    return None
+def recoveries(calc):
+    """[(«Магическое» | «Естественное» восстановление, ключ ресурса, сумма кругов)] — у мультикласса могут быть оба."""
+    out = []
+    if MC.lv(calc, "wizard"):
+        out.append(("Магическое восстановление", "arcane_recovery", math.ceil(MC.lv(calc, "wizard") / 2)))
+    if MC.sub_lv(calc, "druid", "land") >= 2:
+        out.append(("Естественное восстановление", "natural_recovery", math.ceil(MC.lv(calc, "druid") / 2)))
+    return out
 
 
 def check_recovery(levels, limit, spent):
@@ -180,7 +181,21 @@ def check_recovery(levels, limit, spent):
 
 def install(a):
     app, get_db = a.app, a.get_db
-    app.jinja_env.globals["recovery_limit"] = recovery_limit
+    app.jinja_env.globals["recoveries"] = recoveries
+
+    def recovery_left(rid, ch, st, ctx):
+        """Сцена «Привал»: что предложить волшебнику и друиду Круга Земли — {"name", "res", "limit", "slots": [[круг, потрачено]], "url"} или None.
+        У волшебника-друида два восстановления: второе предлагается, когда первое использовано."""
+        for name, key, limit in recoveries(ch["calc"]):
+            if next((r["cur"] for r in st["resources"] if r.get("key") == key), 1) < 1:
+                continue                    # сегодня уже возвращали
+            slots = [[i + 1, min(n, st["slots_used"].get(str(i + 1), 0))] for i, n in enumerate(ctx.slots or []) if i < min(5, limit)]
+            slots = [x for x in slots if x[1] > 0]
+            if slots:
+                return {"name": name, "res": key, "limit": limit, "slots": slots, "url": url_for("rest_recover", rid=rid, chid=ch["id"])}
+        return None
+
+    a.rest_recovery = recovery_left
 
     def spent_slots(ch, st):
         tv = a.tracker_view(ch, st=st)
@@ -189,31 +204,44 @@ def install(a):
     @app.route("/rest/<int:rid>/<int:chid>/recover", methods=["POST"])
     @a.login_required
     def rest_recover(rid, chid):
-        """Короткий отдых: «Магическое» или «Естественное» восстановление — выбранные ячейки возвращаются."""
+        """Короткий отдых: «Магическое» или «Естественное» восстановление — выбранные ячейки возвращаются.
+        Из окна отдыха — slot по одному; из сцены «Привал» (static/fx-table.js) — slots «1,2» и ответ JSON."""
         rest, entry, ch = a.rest_entry(rid, chid)
+        scene = request.headers.get("X-Requested-With") == "fetch" and request.form.get("from") == "scene"
         if rest["status"] != "open":
+            if scene:
+                return {"ok": False, "closed": True, "error": "Отдых уже завершён."}
             abort(409)
-        rl = recovery_limit(ch["calc"])
+        rows = recoveries(ch["calc"])
+        rl = next((r for r in rows if r[1] == request.form.get("res")), None) or next(iter(rows), None)
         if not rl:
             abort(404)
         name, key, limit = rl
-        snap = a.Snapshot().char(chid)
+        snap = a.Snapshot().char(chid).row("rest_dice", entry["id"])
         st = a.load_char_state(chid)
-        levels = [int(x) for x in request.form.getlist("slot") if x.isdigit()]
+        levels = [int(x) for x in request.form.getlist("slot") + request.form.get("slots", "").split(",") if x.isdigit()]
         err = check_recovery(levels, limit, spent_slots(ch, st))
         if not err:
             spent, err2 = a.spend_resource(st, a.char_ctx(ch), key, 1)
             err = err2 or ""
         if err:
+            if scene:
+                return {"ok": False, "error": err}
             flash(err, "error")
             return redirect(url_for("rest_dice", rid=rid, chid=chid))
         for l in levels:
             st["slots_used"][str(l)] = max(0, st["slots_used"].get(str(l), 0) - 1)
             st["slots_pick"].pop(str(l), None)
         a.save_char_state(chid, st)
+        back = slots_back(levels)          # итог привала: строка «Вернулось» у самого игрока
+        get_db().execute("UPDATE rest_dice SET back = ? WHERE id = ?", (json.dumps(back + json.loads(entry["back"] or "[]"), ensure_ascii=False), entry["id"]))
         a.log_event(ch["campaign_id"], f"{ch['name']}: {name} вернуло ячейки " + ", ".join(f"{l} круга" for l in sorted(levels)),
                     kind="rest", undo=snap.dump(), private_to=ch["owner_id"])
+        a.bump(ch["campaign_id"])
         get_db().commit()
+        if scene:
+            more = recovery_left(rid, ch, a.load_char_state(chid), a.char_ctx(ch))
+            return {"ok": True, "back": back, **({"rec": more} if more else {})}
         flash(f"{name}: ячейки возвращены.", "ok")
         return redirect(url_for("rest_dice", rid=rid, chid=chid))
 
@@ -222,7 +250,7 @@ def install(a):
     def sorcery_font(chid):
         """«Источник магии»: ячейка за единицы чародейства или единицы из ячейки (бонусным действием в бою)."""
         ch = a.get_character(chid)
-        if not a.can_act_char(ch) or (ch["calc"].get("cls") or {}).get("id") != "sorcerer" or ch["calc"]["level"] < 2:
+        if not a.can_act_char(ch) or MC.lv(ch["calc"], "sorcerer") < 2:
             abort(403)
         fail = form_fail(chid)
         snap = a.Snapshot().char(chid)
@@ -296,7 +324,7 @@ def install(a):
         """Данные для полей «Источника магии», «Потока хаоса» и «Подчинения удачи» в окне «Действие» (вкладка «Умение»):
         их выполняют прямо оттуда. None — не чародей 2+ уровня."""
         calc = ch["calc"] if ch else {}
-        if (calc.get("cls") or {}).get("id") != "sorcerer" or calc.get("level", 1) < 2:
+        if MC.lv(calc, "sorcerer") < 2:
             return None
         st = a.load_char_state(ch["id"])
         presets = a.char_ctx(ch).presets
@@ -317,21 +345,25 @@ def install(a):
                 "brk": [(x["level"], x["max"] - x["used"], pts + x["level"] <= pts_max)          # не выше максимума единиц
                         for x in slots if x["level"] <= 5 and x["max"] > x["used"]],
                 "wild": wild, "tides_left": res("tides_chaos")[0] if wild else 0,
-                "bend_ok": wild and calc.get("level", 1) >= 6}
+                "bend_ok": wild and MC.lv(calc, "sorcerer") >= 6}
 
     app.jinja_env.globals["sorc_direct"] = sorc_direct
 
     # ---------------- волна дикой магии ----------------
     def is_wild(ch):
-        return (ch["calc"].get("cls") or {}).get("id") == "sorcerer" and (ch["calc"].get("subclass") or {}).get("id") == "wild"
+        return MC.sub_lv(ch["calc"], "sorcerer", "wild") > 0
 
     def two_d100(ch):
         """«Контролируемый хаос» (14 уровень): по таблице волн бросают дважды и берут любую строку."""
-        return bool(ch) and is_wild(ch) and ch["calc"].get("level", 1) >= 14
+        return bool(ch) and is_wild(ch) and MC.lv(ch["calc"], "sorcerer") >= 14
 
-    def on_spell(cid, ch, spell_level):
-        """После заклинания 1+ круга у чародея дикой магии: подсказка Мастеру или (после «Потока хаоса») сразу к100."""
+    def on_spell(cid, ch, spell_level, sid=None):
+        """После заклинания 1+ круга у чародея дикой магии: подсказка Мастеру или (после «Потока хаоса») сразу к100.
+        sid — заклинание: у мультикласса волну вызывают только заклинания чародея."""
         if not is_wild(ch) or not spell_level:
+            return
+        sp = next((s for s in ch["calc"].get("spells") or [] if s["id"] == sid), None) if ch["calc"].get("classes") else None
+        if sp and "sorcerer" not in sp["by"]:
             return
         st = a.load_char_state(ch["id"])
         forced = bool(st.get("surge_next"))
@@ -353,7 +385,7 @@ def install(a):
         if not akey.startswith("pc:") or not akey[3:].isdigit():
             return None
         ch = a.get_character(int(akey[3:]))
-        if not ch or not is_wild(ch) or ch["calc"].get("level", 1) < 18:
+        if not ch or not is_wild(ch) or MC.lv(ch["calc"], "sorcerer") < 18:
             return None
         cb, row = a.combat_row_of(cid, akey)
         return {"used": bool(cb and row and json.loads(row["econ"] or "{}").get("bombard") == a.combat_turn_key(cb))}
@@ -477,7 +509,7 @@ def install(a):
         if not is_wild_barb(ch["calc"]):
             return None
         barb_cancel(ch["id"])
-        data = {"kind": "barb", "name": ch["name"], "why": why, "two": ch["calc"].get("level", 1) >= 14}
+        data = {"kind": "barb", "name": ch["name"], "why": why, "two": MC.lv(ch["calc"], "barbarian") >= 14}
         sid = get_db().execute("INSERT INTO wild_surges (campaign_id, character_id, stage, data, created_at) VALUES (?, ?, 'd8', ?, ?)",
                                (cid, ch["id"], json.dumps(data, ensure_ascii=False), a.now())).lastrowid
         a.bump(cid)
@@ -643,7 +675,7 @@ def install(a):
         """«Подчинение удачи» из листа: ±1к4 к чужому броску (спасбросок, проверка, атака союзника) — реакция и
         2 единицы чародейства; итог броска Мастер поправляет сам, в логе видно, на сколько."""
         ch = a.get_character(chid)
-        if not a.can_act_char(ch) or not is_wild(ch) or ch["calc"].get("level", 1) < 6:
+        if not a.can_act_char(ch) or not is_wild(ch) or MC.lv(ch["calc"], "sorcerer") < 6:
             abort(403)
         fetch = request.headers.get("X-Requested-With") == "fetch"
 

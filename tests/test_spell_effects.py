@@ -1,5 +1,6 @@
 """Заклинания, которые сайт применяет сам (turntables/spell_effects.py): смерть и 0 хитов, максимум хитов, снятие
 состояний, запас и порог хитов, эффекты каждого хода, лечение за счёт урона, сопротивления, «Порча» и прочее."""
+import os
 import json
 from common import *  # noqa: F401,F403
 import seed  # noqa: F401  (Мастер gm, Торин — воин-дварф, Элара — волшебница-эльф)
@@ -298,8 +299,8 @@ fresh(elara, hp=5)
 cast("vampiric-touch", f"en:{zom}", "damage", 10, dtype="некротический", conc="1", conc_spell="Прикосновение вампира")
 ok(hp(elara) == 10, f"«Прикосновение вампира»: Элара восстановила половину урона — {hp(elara)}")
 html = gm.get(f"/campaign/{cid}/action?actor={EK}").get_data(as_text=True)
-ok("ACONC = " + json.dumps("прикосновение вампира") in html, "окно знает, что Элара уже концентрируется (повтор без ячейки)")
-ok("Сайт сделает сам" in html and '"power-word-kill"' in html, "в окне — подсказка «Сайт сделает сам»")
+ok("conc: " + json.dumps("прикосновение вампира") in html, "окно знает, что Элара уже концентрируется (повтор без ячейки)")
+ok("Сайт сделает сам" in open(os.path.join(os.path.dirname(A.__file__), "static", "action-form.js"), encoding="utf-8").read() and '"power-word-kill"' in html, "в окне — подсказка «Сайт сделает сам»")
 en_reset(zom)
 
 fresh(hp=5)

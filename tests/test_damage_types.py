@@ -110,7 +110,7 @@ ok(st["death"]["f"] == 3 and q("SELECT status FROM characters WHERE id=?", (tori
    "500 урона без «оглушить» — мгновенная смерть, герой погиб")
 x("UPDATE characters SET status='alive' WHERE id=?", (torin,))
 html = gm.get(f"/campaign/{cid}/action?actor=pc:{torin}").get_data(as_text=True)
-ok("оглушить, а не убить" in html and "dmg-part-add" in html and "damage.js" in html, "в форме — «оглушить» и «+ ещё вид урона»")
+ok("Оглушить, а не убить" in html and "dmg-part-add" in html and "damage.js" in html, "в форме — «оглушить» и «+ ещё вид урона»")
 
 # «Оглушить» — только рукопашный удар до 0 хитов (1.30): у дальнобойного оружия сервер не оглушает и без окна броска;
 # форма знает хиты целей, видимых этому человеку (игрок — героев, Мастер — всех), и признак дальнобойного оружия
@@ -125,7 +125,7 @@ st = json.loads(q("SELECT data FROM character_state WHERE character_id=?", (tori
 ok(st["hp"] == 0 and st["death"]["s"] == 0, "выстрел из лука: оглушить нельзя, даже без окна броска атаки")
 x("UPDATE character_state SET data=? WHERE character_id=?", (json.dumps({"hp": None}), elara))      # Элару подняли
 html = pl2.get(f"/campaign/{cid}/action?actor=pc:{elara}").get_data(as_text=True)
-ok(f'data-ranged="1"' in html and 'id="ko-row"' in html and "если удар доведёт до 0 хитов" in html, "в форме — признак лука и оговорка для неизвестных хитов")
+ok(f'data-ranged="1"' in html and 'id="ko-row"' in html and "Если этот удар доведёт до 0 хитов" in html, "в форме — признак лука и пояснение, когда это сработает")
 kohp = json.loads(re.search(r"var HP = (\{.*?\}), atk", html).group(1))
 ok(f"pc:{torin}" in kohp and f"en:{gob}" not in kohp, f"игрок знает хиты героя, но не врага: {kohp}")
 kohp = json.loads(re.search(r"var HP = (\{.*?\}), atk", gm.get(f"/campaign/{cid}/action?actor=pc:{elara}").get_data(as_text=True)).group(1))

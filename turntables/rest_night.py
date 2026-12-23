@@ -11,7 +11,7 @@
 Игрокам её не отдаёт ничто: ни страница, ни /live, ни лог — туда она не пишется вовсе.
 
 Где хранится: rests, kind = 'long'; status open | closed | broken; data — {"chars": [id], "hp0": {id: хиты в начале},
-"passed": сколько минут отдыха уже прошло, "watch": ["pc:1", "npc:3"],
+"passed": сколько минут отдыха уже прошло, "t0": время в мире, когда легли, "watch": ["pc:1", "npc:3"],
 "lodging": ночлег в поселении (turntables/lodging.py)}.
 
 Подключение: install(app_module) в конце app.py.
@@ -21,7 +21,7 @@ import json
 from flask import flash, g, redirect, request, url_for
 
 from turntables import world_calendar as wcal
-from turntables.items_plus import dawns_between
+from turntables.items_plus import day_turns
 
 NIGHT = 8 * 60          # минут в долгом отдыхе
 
@@ -89,7 +89,7 @@ def install(a):
         hp0 = {}
         for ch in chars:
             hp0[str(ch["id"])] = a.tracker.current_hp(a.load_char_state(ch["id"]), a.char_ctx(ch))
-        data = {"chars": [ch["id"] for ch in chars], "hp0": hp0, "passed": 0, "watch": watch_from(cid, form)}
+        data = {"chars": [ch["id"] for ch in chars], "hp0": hp0, "passed": 0, "watch": watch_from(cid, form), "t0": world_time(cid)}
         snap = a.Snapshot()
         data["lodging"], paid, error = a.lodging_plan(cid, chars, form, snap)
         if error:
@@ -126,7 +126,7 @@ def install(a):
         return [clock_line(cid, wt, minutes)] + g.pop("clock_notes", [])
 
     def clock_line(cid, wt, minutes):
-        return (f"🕯 В мире прошло {wcal.span_text(minutes)}: теперь {wcal.date_text(wt + minutes, a.cal_cfg(cid), year=False)}, "
+        return (f"🕯 В мире {wcal.passed(wcal.span_text(minutes))}: теперь {wcal.date_text(wt + minutes, a.cal_cfg(cid), year=False)}, "
                 f"{wcal.time_text(wt + minutes)}")
 
     def sleepers(cid, d):
@@ -139,19 +139,19 @@ def install(a):
         snap и paid — отмена и строки о ночлеге, если отдых начат этим же нажатием."""
         db, cid, d = get_db(), row["campaign_id"], rest_data(row)
         chars, left = sleepers(cid, d), max(0, NIGHT - d["passed"])
-        snap, notes = (snap or a.Snapshot()).row("rests", row["id"]), list(paid)
+        snap, notes, nights = (snap or a.Snapshot()).row("rests", row["id"]), list(paid), []
         for ch in chars:
             snap.char(ch["id"])
-            st = a.load_char_state(ch["id"])
-            a.tracker.long_rest(st, a.char_ctx(ch), notes, minutes=left, hp0=d["hp0"].get(str(ch["id"])))
+            old, st, hp0 = a.load_char_state(ch["id"]), a.load_char_state(ch["id"]), d["hp0"].get(str(ch["id"]))
+            a.tracker.long_rest(st, a.char_ctx(ch), notes, minutes=left, hp0=hp0)
             a.save_char_state(ch["id"], st)
+            nights.append((ch, old, st, hp0))
         for fn in a.AFF_REST:           # болезни: утренний спасбросок (turntables/diseases.py)
             fn(cid, [ch for ch in chars if ch["status"] != "dead"], snap)
         wt = world_time(cid)
         g.clock_snap = snap             # окна зарядов и сроки остальных — в ту же отмену
         # «на рассвете» — только если за остаток ночи рассвело (рассвет до этого посчитали часы); без календаря рассвет — утро после отдыха
-        dawn = wt is None or dawns_between(wt, wt + left) > 0
-        a.items_recharge_prompts(cid, [ch for ch in chars if ch["status"] != "dead"], ("long", "dawn") if dawn else ("long",))
+        a.items_recharge_prompts(cid, [ch for ch in chars if ch["status"] != "dead"], ("long", *(("dawn", "dusk") if wt is None else day_turns(wt, wt + left))))
         if wt is not None and left:
             snap.wtime(cid)
             db.execute("UPDATE campaigns SET world_time = ? WHERE id = ?", (wt + left, cid))
@@ -161,6 +161,9 @@ def install(a):
             a.shapes_expire(cid, wt + left)
             notes += [clock_line(cid, wt, left)] + g.pop("clock_notes", [])
         g.pop("clock_snap", None)
+        t0 = d.get("t0") if d.get("t0") is not None else (wt or 0) - d["passed"]
+        span = (wcal.time_text(t0), wcal.time_text(wt + left)) if wt is not None else None
+        a.rest_day_open(row, nights, span, snap)          # «Что дал отдых»: своё окно у каждого игрока (turntables/rest_day.py)
         save(row["id"], d, status="closed", closed_at=a.now())
         a.log_event(cid, ["🌙 Долгий отдых: " + ", ".join(ch["name"] for ch in chars)] + notes, kind="rest", undo=snap.dump())
         a.fx_event(cid, "long-rest")
@@ -196,16 +199,16 @@ def install(a):
         snap.row("rests", rid)
         notes = pass_clock(cid, minutes - d["passed"], snap, sleepers(cid, d))
         d["passed"], d["watch"] = minutes, watch
-        spent = wcal.span_text(minutes) if minutes else "совсем немного"
+        spent = wcal.passed(wcal.span_text(minutes) if minutes else "совсем немного").capitalize()
         if how == "over":
             save(rid, d, status="broken", closed_at=a.now())
-            a.log_event(cid, head + [f"🌙 Отдых прерван. Прошло {spent}, силы не восстановились."] + notes, kind="rest", undo=snap.dump())
+            a.log_event(cid, head + [f"🌙 Отдых прерван. {spent}, силы не восстановились."] + notes, kind="rest", undo=snap.dump())
             a.fx_event(cid, "rest-broken")
             db.commit()
             flash("Отдых прерван: никто ничего не восстановил.", "ok")
             return back
         save(rid, d)
-        a.log_event(cid, head + [f"🌙 Стычка посреди отдыха. Прошло {spent}, " + ("после боя отдых продолжится." if how == "fight" else "отдых продолжается.")]
+        a.log_event(cid, head + [f"🌙 Стычка посреди отдыха. {spent}, " + ("после боя отдых продолжится." if how == "fight" else "отдых продолжается.")]
                     + notes, kind="rest", undo=snap.dump())
         db.commit()
         if how == "fight":           # ?enemies= сразу открывает окно «Кто участвует в бою» (static/live.js)
@@ -222,7 +225,7 @@ def install(a):
         chars = sleepers(cid, d)
         hint = night_hint(cid)
         return {"id": row["id"], "heroes": chars, "passed": d["passed"], "hours": f"{d['passed'] / 60:g}",
-                "passed_text": wcal.span_text(d["passed"]) if d["passed"] else "", "now": wt,
+                "passed_text": wcal.passed(wcal.span_text(d["passed"])).capitalize() if d["passed"] else "", "now": wt,
                 "until": wcal.time_text(wt + NIGHT - d["passed"]) if wt is not None else "",
                 "zero": [ch["name"] for ch in chars if d["hp0"].get(str(ch["id"])) == 0],
                 "watch": d["watch"], "guards": hint["guards"], "lodging": (d.get("lodging") or {}).get("level")}

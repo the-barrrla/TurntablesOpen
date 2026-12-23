@@ -21,6 +21,7 @@ from turntables import briefs_data as BD
 from turntables import class_options as CO
 from turntables import classes_data as CD
 from turntables import dnd_data as D
+from turntables import multiclass as MC
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS brief_edits (          -- пересказы умений, которые поправил Мастер (turntables/briefs.py)
@@ -201,8 +202,9 @@ def numbers(calc):
     lvl = int(calc.get("level") or 1)
     score = {a["id"]: a["score"] for a in calc["abilities"]}
     mods = {a: D.mod(score.get(a, 10)) for a in SHORT_OF}
-    cid, sid = (calc.get("cls") or {}).get("id"), (calc.get("subclass") or {}).get("id")
-    names = {_low(n): v for n, v in (CD.scaling(cid, sid, lvl, mods) if cid else [])}
+    names = {}
+    for c in reversed(MC.of_calc(calc)):          # у мультикласса — числа всех классов, при совпадении названий — первого
+        names.update({_low(n): v for n, v in CD.scaling(c["id"], c["sub"] or None, c["level"], mods, MC.hero_level(calc))})
     names["кость превосходства"] = (names.get("кости превосходства") or "× к6").split("× ")[-1]
     spell = calc.get("spell") or calc.get("race_spell") or {}
     return {"lvl": lvl, "prof": int(calc.get("prof_n") or 2 + (lvl - 1) // 4), "mods": mods, "names": names,

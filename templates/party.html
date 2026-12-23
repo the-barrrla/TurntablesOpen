@@ -236,7 +236,7 @@
     <div class="lu-row">
       <span class="lu-up" aria-hidden="true">{{ icon('u-levelup') }}</span>
       {{ avatar(ch, 'lu-ava') }}
-      <span class="lu-txt"><b>{{ ch.name }}</b> ждёт повышения<small>{{ ch.class_name ~ ' ' if ch.class_name }}{{ ch.calc.level }} → {{ ch.calc.level + 1 }} (игрок ещё не заполнил)</small></span>
+      <span class="lu-txt"><b>{{ ch.name }}</b> ждёт повышения<small>{{ ch.class_name|tight ~ (', ' if ch.calc.classes else ' ') if ch.class_name }}{{ ch.calc.level }}&nbsp;→&nbsp;{{ lu.target or ch.calc.level + 1 }} (игрок ещё не заполнил)</small></span>
       <span class="lu-acts">
         <a class="btn btn-small lu-fill" href="{{ url_for('levelup', lid=lu.id) }}">Заполнить за игрока</a>
         <details class="menu lu-more">
@@ -286,10 +286,10 @@
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <h2 id="lu-dialog-t">{{ icon('u-levelup') }} Повышение уровня</h2>
       <p class="muted small">Отмеченные игроки увидят окно с тем, что даёт новый уровень, и внесут свои броски и выборы.</p>
-      <div class="pick-list">
+      <div class="pick-list plates">
         {% for ch in chars if ch.status == 'alive' and ch.calc.cls %}
         <label class="pick-row"><input type="checkbox" name="pc" value="{{ ch.id }}" {{ 'disabled' if ch.id in levelups or ch.calc.level >= 20 }}>
-          {{ avatar(ch, 'mini-avatar') }} <span><b>{{ ch.name }}</b><br><span class="muted small">{{ ch.class_name }} {{ ch.calc.level }} → {{ ch.calc.level + 1 }}{{ ' (уже ждёт)' if ch.id in levelups }}</span></span></label>
+          {{ avatar(ch, 'mini-avatar') }} <span><b>{{ ch.name }}</b><br><span class="muted small">{{ ch.class_name|tight }}{{ ',' if ch.calc.classes }} {{ ch.calc.level }}&nbsp;→&nbsp;{{ ch.calc.level + 1 }}{{ ' (уже ждёт)' if ch.id in levelups }}</span></span></label>
         {% else %}<p class="muted">Нет персонажей с классом.</p>{% endfor %}
       </div>
       <div class="row"><button class="btn">Повысить</button><button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button></div>
@@ -306,7 +306,7 @@
       </div>
       <p class="muted small party-rest-guide"><b>Короткий:</b> восстанавливаются ресурсы короткого отдыха и ячейки договора. У игроков откроется окно, где они бросают кости хитов и вносят значения.{% if rest %} Сейчас уже идёт короткий отдых, сначала завершите его.{% endif %}<br>
         <b>Долгий:</b> полные хиты, все ячейки и ресурсы, вернётся половина костей хитов, истощение −1, концентрация снимается.</p>
-      <div class="pick-list">
+      <div class="pick-list plates">
         {% for ch in chars if ch.status == 'alive' %}
         <label class="pick-row"><input type="checkbox" name="pc" value="{{ ch.id }}" checked>
           {{ avatar(ch, 'mini-avatar') }} <span><b>{{ ch.name }}</b><br><span class="muted small">{{ tvs[ch.id].hp if tvs[ch.id].hp is not none else '?' }}/{{ tvs[ch.id].hp_max or '?' }} хитов{% if tvs[ch.id].hd.die %} · костей {{ tvs[ch.id].hd.max - tvs[ch.id].hd.used }}/{{ tvs[ch.id].hd.max }}{% endif %}</span></span></label>
@@ -376,6 +376,8 @@
   </dialog>
   {% endif %}
 </section>
+{# пока идёт бой, у Мастера он стоит сразу под ширмой; без боя — на прежнем месте, под сводной таблицей #}
+{% if combat %}{% include "_party_combat.html" %}{% endif %}
 {% endif %}
 
 {% if hero %}
@@ -388,8 +390,8 @@
     </div>
     <div class="hero-info">
       <div class="hero-label">Мой персонаж</div>
-      <a class="hero-name" href="{{ url_for('character_view', cid=hero.id) }}">{{ hero.name }}</a>
-      <span class="muted small">{{ [hero.race_name, (hero.class_name ~ ' ' ~ hero.calc.level) if hero.class_name else '']|select|join(', ') }}</span>
+      <a class="hero-name{{ ' nm-long' if ((hero.name or '?').split() or ['?'])|map('length')|max > 9 }}" href="{{ url_for('character_view', cid=hero.id) }}">{{ hero.name }}</a>
+      <span class="muted small">{{ [hero.race_name, mc_line(hero.calc)]|select|join(', ') }}</span>
     </div>
     
     <div class="hero-side">
@@ -415,6 +417,9 @@
   {% if rest and hero.id in rest_rows and not rest_rows[hero.id].done %}
   <p class="flash flash-ok">{{ icon('u-rest-short') }} Идёт короткий отдых. <a class="btn btn-small" href="{{ url_for('rest_dice', rid=rest.id, chid=hero.id) }}">Потратить кости хитов</a></p>
   {% endif %}
+  {% with rd = rest_day_left(hero) %}{% if rd %}
+  <div class="rsm-strip">{{ icon(rd.ic) }}<span><b>Осталось после {{ rd.after }}</b><small>{{ rd.names|join(', ') }}</small></span><button type="button" class="btn" data-rest-day="{{ rd.url }}">Открыть</button></div>
+  {% endif %}{% endwith %}
   {% for s in (shp.open if shp else []) if hero.status == 'alive' and hero.owner_id == current_user.id %}
   <p class="flash flash-ok">{{ icon('u-coins') }} Торговец ждёт: {{ s.title }}. <a class="btn btn-small" href="{{ url_for('shop', sid=s.id, hero=hero.id) }}">Зайти</a></p>
   {% endfor %}
@@ -463,7 +468,7 @@
   <div class="member-tiles">
     {% for ch in members %}
       {{ member_tile('m-pc-' ~ ch.id, tvs[ch.id], avatar(ch, 'mini-avatar'), ch.name,
-                     (ch.class_name if ch.class_name else ch.race_name) ~ ' · ' ~ (ch.owner or '—') ~ (' · тайна' if ch.id in hidden_ids), ch.status, ch.calc.level, ch.approval, ch.status_name,
+                     (ch.class_name|tight or ch.race_name) ~ ' · ' ~ (ch.owner or '—') ~ (' · тайна' if ch.id in hidden_ids), ch.status, ch.calc.level, ch.approval, ch.status_name,
                      rulings_pending_chars().get(ch.id, 0)) }}
     {% endfor %}
     {# загадка (turntables/hero_veil.py): герой в отряде, но столу его ещё не показали — ни имени, ни игрока #}
@@ -551,7 +556,7 @@
       <tr class="status-{{ ch.status }}">
         <td class="who"><a href="{{ url_for('character_view', cid=ch.id) }}">{{ avatar(ch, 'mini-avatar') }}<span><b>{{ ch.name }}</b>{% set rul = rulings_pending_chars().get(ch.id) %}{% if rul %} <span class="rul-mark" role="img" aria-label="На решение Мастеру: {{ rul }}" data-tip="На решение: {{ rul }}|не по правилам, ждёт вашего решения">⚠{{ rul if rul > 1 }}</span>{% endif %} {{ dv_badge(ch) }}<br><span class="muted small">{{ ch.owner or '—' }}</span></span></a></td>
         <td class="small">{{ ch.race_name or '—' }}</td>
-        <td class="small">{% if k.cls %}{{ k.cls.name }} {{ k.level }}{% else %}{{ k.level }} ур.{% endif %}</td>
+        <td class="small">{% if k.classes %}{% for p in mc_parts(k) %}<span class="mcl-cell">{{ icon('k-' ~ p.cls.id) }} {{ p.cls.name }} {{ p.level }}</span>{% endfor %}{% elif k.cls %}{{ k.cls.name }} {{ k.level }}{% else %}{{ k.level }} ур.{% endif %}</td>
         <td class="hp-td">{% if tv.hp is not none %}<b>{{ tv.hp }}</b><span class="muted">/{{ xv(tv.hp_max, tv.x_hp if full[ch.id]) }}</span>{% else %}—{% endif %}</td>
         {% set sick = aff_chips(tv.marks) %}<td class="state-td">{{ cond_chips(tv.conditions) }}{{ sick }}{% if tv.conc %}<span class="conc-chip">{{ icon('u-concentration') }} {{ tv.conc.spell }}</span>{% endif %}{% if not (tv.conditions or tv.conc or sick|trim) %}<span class="muted">—</span>{% endif %}</td>
         {% if is_admin %}{% set ex = exs[ch.id] %}
@@ -569,7 +574,7 @@
 {% endif %}
 
 <!-- ======================= НПС в сцене ======================= -->
-{% include "_party_combat.html" %}
+{% if not (is_admin and combat) %}{% include "_party_combat.html" %}{% endif %}
 
 <!-- ======================= Журнал ======================= -->
 {% set journal_section %}

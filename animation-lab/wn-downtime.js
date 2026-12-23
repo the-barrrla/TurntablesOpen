@@ -16,7 +16,7 @@
   var RES = [
     {key: 'a', hero: 1, place: 'pit', ic: 'u-combat', tv: 'дерётся в яме', good: 1, t: 'Выигрыш 100 зм', slots: [{t: 'Атлетика', v: 17, dc: 1, ok: true}, {t: 'Акробатика', v: 11, dc: 1, ok: false}, {t: 'Телосложение', v: 22, dc: 1, ok: true}]},
     {key: 'b', hero: 1, place: 'tavern', ic: 'u-dice', tv: 'играет на деньги', good: -1, t: 'Проиграно всё, и долг 50 зм', slots: [{t: 'Проницательность', v: 8, dc: 1, ok: false}, {t: 'Обман', v: 5, dc: 1, ok: false}, {t: 'Запугивание', v: 11, dc: 1, ok: false}]},
-    {key: 'c', hero: 2, place: 'library', ic: 'u-search', tv: 'копается в книгах', good: 1, t: 'Два факта', slots: [{t: 'Анализ', v: 15, dc: 0, ok: false}]}];
+    {key: 'c', hero: 2, place: 'library', ic: 'u-search', tv: 'копается в книгах', good: 1, t: 'Два факта', slots: [{t: 'Интеллект', v: 15, dc: 0, ok: false}]}];
   var run = 0, timers = [], actx = null, bye = null;
   // o: ready — кто уже выбрал, rolled — кто бросил, stage, res — сколько итогов показано
   function state(o) {
@@ -57,4 +57,5 @@
   }
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && bye) stop(); });
   host.addEventListener('click', function (e) { var b = e.target.closest('[data-dt]'); if (b) play(b.dataset.dt); });
+  document.addEventListener('click', function (e) { var b = e.target.closest('[data-dt-go]'); if (b) play(b.dataset.dtGo); });      // те же показы из блока «Переделано по вашим замечаниям»
 })();

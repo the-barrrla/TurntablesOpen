@@ -133,7 +133,7 @@ html = gm.get(f"{ACT}?actor=pc:{elara}").get_data(as_text=True)
 can = {s["id"]: s["crit"] for s in json.loads(re.search(r"\bSP = (\[.*?\]);\n", html).group(1))}
 ok(can["fire-bolt"] and can["ray-of-sickness"] and can["booming-blade"] and not can["fireball"],
    f"крит — у заклинаний с броском атаки, у «Огненного шара» его нет: {can}")
-ok('data-show="attack spell feature other"><input type="checkbox" name="crit"' in html, "галочка крита есть и у заклинаний")
+ok('<input type="checkbox" name="crit" value="1"><span>Критический удар</span>' in html, "крит можно отметить и у заклинаний")
 bolt = {"actor": f"pc:{elara}", "type": "spell", "src_sel": "src-spell=fire-bolt", "desc": "Огненный снаряд", "dtype": "огонь", "target": f"en:{g1}"}
 ok(hit(None, gm, **bolt, amount="6", crit="1", crit_max="10") == 16, "максимум + бросок: 6 + 10 = 16")
 ok(hit(None, gm, **bolt, amount="6") == 6, "без галочки — просто урон")

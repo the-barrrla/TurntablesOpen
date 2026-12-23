@@ -9,19 +9,17 @@
 .lss-actions { display: flex; flex-wrap: wrap; gap: var(--sp-3); align-items: center; margin-top: var(--sp-2); }
 .lss-actions .btn { min-height: var(--touch); }
 .lss-card .field-err { margin: 0; }
+.lss-card .field-err[hidden] { display: none; }
 .lss-card .field-err .ic { width: 1em; height: 1em; flex: none; }
 
 /* выбор героя из файла */
 .lss-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr)); gap: var(--sp-3); }
-.lss-hero { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: var(--sp-3); align-items: center; margin: 0;
-  min-height: var(--touch); padding: var(--sp-3) var(--sp-4); border: var(--border-w) solid var(--border); border-radius: var(--r-md);
-  background: var(--bg); color: var(--text); cursor: pointer; transition: border-color var(--dur-1), background-color var(--dur-1); }
-.lss-hero input { grid-row: 1 / 3; width: auto; margin: 0; }
+.lss-hero { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; column-gap: var(--sp-3); align-items: center; margin: 0;
+  min-height: var(--touch); padding: var(--sp-3) var(--sp-4); border: var(--border-w) solid; border-radius: var(--r-md); color: var(--text); }      /* вид плашки — plates.css */
+.lss-hero input { grid-area: 1 / 2 / 3; }
 .lss-hero-name { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
 .lss-hero-sub { color: var(--muted); font-size: var(--fs-sm); min-width: 0; overflow-wrap: anywhere; }
 .lss-hero.empty .lss-hero-name { color: var(--muted); font-weight: 500; }
-.lss-hero:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
-@media (hover: hover) { .lss-hero:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); } }
 
 /* предпросмотр */
 .lss-head { display: flex; align-items: center; gap: var(--sp-4); margin-bottom: var(--sp-4); }
@@ -99,6 +97,9 @@
 
 /* новое для сайта: в справочник, «то же, что…» или только у героя (turntables/lss_import.py, static/lss-import.js) */
 .lss-unk { margin-bottom: var(--sp-4); border-color: color-mix(in srgb, var(--accent) 45%, var(--hairline)); }
+.lss-level { border-color: var(--warn-line); background: var(--warn-soft); }
+.lss-level[hidden] { display: none; }
+.lss-level .lss-unk-hint { margin-top: var(--sp-3); }
 .lss-unk .card-title { display: flex; align-items: center; gap: var(--sp-3); }
 .lss-unk .card-title .ic { width: 1.1em; height: 1.1em; color: var(--accent2); flex: none; }
 .lss-unk > .lss-help { margin-bottom: var(--sp-3); }
@@ -132,29 +133,26 @@
   .lss-unk-seg button { flex: none; text-align: start; white-space: normal; }
 }
 
-/* «Обновить из LSS» (templates/lss_update.html): строка разницы — галочка, что это, «сейчас → в файле» */
-.lss-difs { list-style: none; margin: 0; padding: 0; display: grid; }
-.lss-difs li { min-width: 0; border-top: var(--border-w) solid var(--hairline); }
-.lss-difs li:first-child { border-top: 0; }
-.lss-dif { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--sp-1) var(--sp-3); align-items: center;
-  margin: 0; min-height: var(--touch); padding: var(--sp-2) 0; color: var(--text); font-weight: 400; cursor: pointer; }
-.lss-dif input { margin: 0; }
+/* «Обновить из LSS» (templates/lss_update.html): строка разницы — плашка: что это, «сейчас → в файле», справа метка */
+.lss-difs { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.lss-difs li { min-width: 0; }
+.lss-dif { display: grid; position: relative; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-1) var(--sp-3); align-items: center;
+  margin: 0; min-height: var(--touch); padding: var(--sp-2) 2.9rem var(--sp-2) var(--sp-4); border: var(--border-w) solid; border-radius: var(--r-md); color: var(--text); font-weight: 400; }
+.lss-dif > input[type=checkbox] { position: absolute; top: 50%; right: var(--sp-4); translate: 0 -50%; }
 .lss-dif-body { min-width: 0; overflow-wrap: anywhere; }
 .lss-dif-name { font-weight: 600; }
 .lss-dif-note { color: var(--muted); font-family: var(--font-ui); font-size: var(--fs-sm); }
 .lss-dif-val { max-width: 16rem; text-align: end; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .lss-dif.is-text { align-items: start; }
-.lss-dif.is-text input { margin-top: .3em; }
 .lss-dif-text { display: grid; grid-template-columns: 4.5em minmax(0, 1fr); align-items: baseline; margin-top: var(--sp-1); font-size: var(--fs-sm); }
 .lss-dif-k { color: var(--muted); font-family: var(--font-ui); font-size: var(--fs-xs); }
 .lss-difs.is-cols { grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr)); column-gap: var(--sp-4); }
 .lss-grid + .lss-miss { margin-top: var(--sp-4); }
-.lss-difs.is-cols li:first-child { border-top: var(--border-w) solid var(--hairline); }
 .lss-dif-err { margin: 0 0 var(--sp-4); }
 .lss-dif-err .ic { width: 1em; height: 1em; flex: none; }
 .lss-stray { margin-top: var(--sp-4); }
 .lss-stray .lss-help { margin-bottom: var(--sp-3); }
 @media (max-width: 560px) {
-  .lss-dif { grid-template-columns: auto minmax(0, 1fr); }
-  .lss-dif-val { grid-column: 2; max-width: none; text-align: start; }
+  .lss-dif { grid-template-columns: minmax(0, 1fr); }
+  .lss-dif-val { grid-column: 1; max-width: none; text-align: start; }
 }

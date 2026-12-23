@@ -6,6 +6,7 @@ from html.parser import HTMLParser
 
 from common import *
 import seed
+seed.free_sheets()        # здесь проверяют другое: игрок правит своего героя сам
 
 gm, pl, pl2 = client('gm', admin=True, create=False), client('pl', create=False), client('pl2', create=False)
 cid = seed.cid

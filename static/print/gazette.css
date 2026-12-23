@@ -1,0 +1,39 @@
+/* «Газета»: имя героя — название издания, портрет — снимок на первой полосе, пять узких колонок. Одна чёрная краска */
+[data-skin="gazette"] { --paper: #fbf9f3; --ink: #15130f; --muted: #57524a; --accent: #15130f; --accent2: #15130f; --line: rgba(20, 18, 14, .3);
+  --head: 'Playfair Display', 'PT Serif', serif; --head-weight: 700; --body: 'PT Serif', serif; --label: 'PT Serif', serif; --body-size: 8.4pt; --h: 15pt; --rowsize: 8.2pt; }
+[data-skin="gazette"] .page { padding: 9mm 12mm 8mm; }
+[data-skin="gazette"] .p1 { display: grid; grid-template-columns: 43mm 1fr 1fr; grid-template-rows: auto auto minmax(0, 1fr) auto; column-gap: 7mm; }
+[data-skin="gazette"] .hero, [data-skin="gazette"] .cols { display: contents; }
+[data-skin="gazette"] .hero-txt { grid-column: 1 / -1; grid-row: 1; text-align: center; }
+[data-skin="gazette"] .kicker { font: 400 8.6pt/1 var(--body); letter-spacing: 0; text-transform: none; color: var(--ink); padding-bottom: 1.6mm; border-bottom: .5pt solid var(--ink); display: flex; justify-content: space-between; }
+[data-skin="gazette"] .kicker::before { content: attr(data-l); } [data-skin="gazette"] .kicker::after { content: attr(data-r); }
+[data-skin="gazette"] .name { font: 700 var(--mast, 58pt)/1 var(--head); color: var(--ink); margin: 2mm 0 3.4mm; letter-spacing: -.015em; white-space: nowrap; }
+[data-skin="gazette"] .facts { display: flex; justify-content: center; gap: 0; border-top: 1.6pt solid var(--ink); border-bottom: .5pt solid var(--ink); padding: 1.2mm 0; position: relative; }
+[data-skin="gazette"] .facts::before { content: ""; position: absolute; left: 0; right: 0; top: .7mm; border-top: .5pt solid var(--ink); display: none; }
+[data-skin="gazette"] .facts span { flex: 1; font-size: 9pt; text-align: center; border-left: .5pt solid var(--line); padding: 0 1.5mm; } [data-skin="gazette"] .facts span:first-child { border-left: 0; }
+[data-skin="gazette"] .facts small { text-transform: none; font-size: 7.6pt; font-weight: 400; letter-spacing: 0; } [data-skin="gazette"] .facts em { font-style: normal; font-size: 7.8pt; }
+[data-skin="gazette"] .band { grid-column: 1 / -1; grid-row: 2; grid-template-columns: repeat(6, 1fr) 40mm; gap: 0; padding: calc(2.4mm * var(--sp)) 0; border-bottom: 1.6pt solid var(--ink); margin-bottom: calc(4mm * var(--sp)); }
+[data-skin="gazette"] .band .abil { height: auto; grid-template-columns: auto auto; justify-content: center; align-items: center; gap: 0 1.6mm; border-left: .5pt solid var(--line); } [data-skin="gazette"] .band .abil:first-child { border-left: 0; }
+[data-skin="gazette"] .band .abil b { grid-row: 1 / 3; font: 700 23pt/1 var(--head); letter-spacing: -.02em; }
+[data-skin="gazette"] .band .abil small { grid-column: 2; font: 700 8pt/1 var(--body); letter-spacing: 0; color: var(--ink); margin: 0; max-width: none; }
+[data-skin="gazette"] .band .abil .score { grid-column: 2; border: 0; background: none; min-width: 0; height: auto; margin: .6mm 0 0; font: 400 8.6pt/1 var(--body); justify-self: start; }
+[data-skin="gazette"] .band-side { border-left: .5pt solid var(--line); padding-left: 3mm; gap: .6mm; }
+[data-skin="gazette"] .band-side .pill { justify-content: space-between; flex-direction: row-reverse; } [data-skin="gazette"] .band-side .pill small { font: 400 7.6pt/1.15 var(--body); color: var(--ink); } [data-skin="gazette"] .band-side .pill small br { display: none; }
+[data-skin="gazette"] .band-side .pill b { border: 0; background: none; height: auto; min-width: 0; font: 700 9pt/1.1 var(--body); } [data-skin="gazette"] .band-side .pill .tick { rotate: 45deg; transform: none; width: 2.8mm; height: 2.8mm; margin: 0 .6mm 0 0; }
+[data-skin="gazette"] .col-a { grid-column: 1; grid-row: 3; } [data-skin="gazette"] .col-b { grid-column: 2; grid-row: 3; } [data-skin="gazette"] .col-c { grid-column: 3; grid-row: 3; }
+[data-skin="gazette"] .col { position: relative; } [data-skin="gazette"] .col-a::after, [data-skin="gazette"] .col-b::after { content: ""; position: absolute; right: -3.5mm; top: 0; bottom: 0; border-right: .5pt solid var(--line); }
+[data-skin="gazette"] .medal { grid-column: 2; grid-row: 3; width: 100%; height: auto; aspect-ratio: 1.12; align-self: start; border: .6pt solid var(--ink); overflow: hidden; background: #fff; }
+[data-skin="gazette"] .medal .ph { --py: 12%; }
+[data-skin="gazette"] .medal-lvl { display: none; }
+[data-skin="gazette"] .page:not(:has(.medal[hidden])) .col-b { padding-top: calc(((186mm - 43mm - 14mm) / 2 / 1.12 + 4mm) / var(--fs)); }
+[data-skin="gazette"] .box > h3 { font-size: 15pt; letter-spacing: -.01em; padding-bottom: .8mm; border-bottom: .5pt solid var(--ink); } [data-skin="gazette"] .in-feats .box > h3 { font-size: 25pt; border-bottom: 0; padding-bottom: 0; line-height: .95; }
+[data-skin="gazette"] .in-feats .sk { border-bottom: 0; padding: .5mm 0; font-size: 8.2pt; }
+[data-skin="gazette"] .sl-h { font-size: 10.6pt; border-bottom: 0; border-top: .5pt solid var(--ink); padding-top: 1.2mm; margin-top: 1mm; } [data-skin="gazette"] .sl-h:first-child { border-top: 0; margin-top: 0; }
+[data-skin="gazette"] .trio { border: 0; border-bottom: .5pt solid var(--ink); padding-bottom: 2mm; } [data-skin="gazette"] .stat + .stat { border-left: .5pt solid var(--line); }
+[data-skin="gazette"] .stat b { font: 700 24pt/1 var(--head); } [data-skin="gazette"] :is(.stat, .hp-row, .hp-sub) small { text-transform: none; font-size: 7.8pt; font-weight: 400; letter-spacing: 0; color: var(--ink); }
+[data-skin="gazette"] .hp-row b { font: 700 17pt/8mm var(--head); }
+[data-skin="gazette"] .atk { font-size: 8.4pt; }
+[data-skin="gazette"] .foot { grid-column: 1 / -1; border-top: .5pt solid var(--ink); margin-top: 3mm; padding-top: 1.4mm; font-size: 7.6pt; }
+[data-skin="gazette"] .hero.small { display: block; border-bottom: 1.6pt solid var(--ink); margin-bottom: calc(4mm * var(--sp)); } [data-skin="gazette"] .hero.small .name { font-size: 24pt; margin: 0 0 1.4mm; text-align: left; }
+[data-skin="gazette"] .flow .cols { display: grid; }
+[data-skin="gazette"][data-off~="date"] .kicker::after { content: ""; } [data-skin="gazette"][data-off~="rules"] :is(.col-a, .col-b)::after { display: none; }

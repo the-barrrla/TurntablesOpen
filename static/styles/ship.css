@@ -71,7 +71,7 @@
 /* Пульт: прямые углы 2 px, числа в полях — моноширинные */
 
 /* Звёздный борт: прямые углы, рамка цветом контура борта */
-:root[data-style="ship"] :is(input, textarea, select, .ps-btn) { border-radius: 0; border-color: var(--frame); }
+:root[data-style="ship"] :is(input:not([type=checkbox]):not([type=radio]), textarea, select, .ps-btn) { border-radius: 0; border-color: var(--frame); }
 
 /* Неоновый город: рамка 2 px, скругление 12 px, фокус — свечение второго неона */
 

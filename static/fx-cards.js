@@ -144,8 +144,8 @@
   over('conc-start', 2400, function () { return stamp('var(--secret)', icon('u-concentration')); });
   over('conc-held', 2400, function () { return stamp('var(--secret)', icon('u-concentration'), 'hold'); });
   over('conc-lost', 2000, function () { return split('var(--secret)', icon('u-concentration')); });
-  over('inspiration', 2400, function () { return stamp('var(--accent2)', icon('u-magic')); });
-  over('insp-spend', 2000, function () { return split('var(--accent2)', icon('u-magic')); });
+  over('inspiration', 2400, function () { return stamp('var(--fx-insp)', icon('u-magic')); });
+  over('insp-spend', 2000, function () { return split('var(--fx-insp)', icon('u-magic')); });
   over('blocked', 2400, function () { return stamp('#c9d2e0', icon('u-shield'), 'hold side') + lay('#c9d2e0', '<i class="nxf-ring two side"></i>'); });
   // крит и сопротивление: справа вверху у урона стоит число, поэтому печать — слева, над портретом
   over('damage', 1700, function (d) {
@@ -188,10 +188,11 @@
     revive: ['var(--accent2)', 'u-heart', 'Снова в строю', '', 'rise'],
     dead: ['var(--muted)', 'u-skull', 'Погиб', '', 'down'],
     resurrect: ['var(--accent2)', 'u-celebrate', 'Воскрешён', '', 'rise'],
-    level: ['var(--accent2)', 'u-levelup', 'Новый уровень', '', 'level'],
+    level: ['var(--fx-level)', 'u-levelup', 'Новый уровень', '', 'level'],
+    crit: ['var(--accent2)', 'u-levelup', 'Критическое попадание!', '', 'crit'],
     exh: ['#b0835a', 'u-exhaustion', 'Истощение', 'Истощение снято', 'exh', 'exh-off'],
     conc: ['var(--secret)', 'u-concentration', 'Концентрация', 'Концентрация сорвана', 'conc-start', 'conc'],
-    insp: ['var(--accent2)', 'u-magic', 'Вдохновение', 'Вдохновение использовано', 'insp', 'insp-spend']
+    insp: ['var(--fx-insp)', 'u-magic', 'Вдохновение', 'Вдохновение использовано', 'insp', 'insp-spend']
   };
   FX.island = function (d) {
     d = d || {};
@@ -201,7 +202,7 @@
     var color = cond ? 'var(--cond-' + cond + ', var(--accent))' : k ? k[0] : '', ico = cond ? 'c-' + cond : k ? k[1] : '';
     var text = d.text || (cond ? ((FX.COND || {})[cond] || 'Состояние') + (d.off ? ' — прошло' : '') : k ? (d.off ? k[3] || k[2] : k[2]) + (d.what ? ': ' + d.what : '') : '');
     var snd = d.sound || (kind === 'damage' ? 'hit' : kind === 'heal' ? 'heal' : cond ? (d.off ? 'clear' : 'cond') : k ? (d.off && k[5] ? k[5] : k[4]) : 'ping');
-    el.className = 'nxi ' + (cond || k ? 'cond' : kind) + (d.off ? ' off' : '');
+    el.className = 'nxi ' + (cond || k ? 'cond' : kind) + (d.off ? ' off' : '') + (/^var\(--fx-/.test(color) ? ' own' : '');
     el.setAttribute('role', 'status');
     if (color) el.style.setProperty('--ic', color);
     el.innerHTML = '<span class="nxi-av">' + (d.avatar || '<span class="mini-avatar">' + esc(name.charAt(0)) + '</span>') + '</span>' +
@@ -241,7 +242,7 @@
     'exh-warn': function () { return {kind: 'exh', text: 'Истощение 5: ещё степень — смерть', sound: 'exh-warn'}; },
     cond: function (d) { return {cond: d.id}; },
     'cond-off': function (d) { return {cond: d.id, off: true, text: 'Прошло: ' + String(d.name || 'состояние').toLowerCase()}; },
-    nat20: function () { return {kind: 'level', text: 'Критическое попадание!', sound: 'crit'}; }, nat1: function () { return {kind: 'exh', text: 'Натуральная единица — промах', sound: 'fumble'}; }
+    nat20: function () { return {kind: 'crit', text: 'Критическое попадание!', sound: 'crit'}; }, nat1: function () { return {kind: 'exh', text: 'Натуральная единица — промах', sound: 'fumble'}; }
   };
   FX.float = function (name, data, avatarHTML, title) {
     var f = TOI[name]; if (!f) return null;

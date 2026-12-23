@@ -6,6 +6,7 @@ import re
 from common import *
 import seed
 from turntables import dnd_data as D
+seed.free_sheets()        # здесь проверяют другое: игрок правит своего героя сам
 
 
 def doc(*paras):
@@ -146,10 +147,10 @@ ok(sheet(elara)["spell_ids"] == [two[0]] and not next(s for s in calc["skills"] 
 
 # ---------- «не по правилам»: сначала видит игрок, потом решает Мастер ----------
 for mode in ("a", "b"):
-    x("UPDATE campaigns SET rulings_mode = ? WHERE id = ?", (f"{mode}:{mode}", seed.cid))
+    x("UPDATE campaigns SET rulings_mode = ? WHERE id = ?", (f"{mode}:{mode}:free", seed.cid))
     with A.app.app_context():
         real = A.rulings_mod.mode_from(q("SELECT rulings_mode FROM campaigns WHERE id = ?", (seed.cid,))[0]["rulings_mode"])
-    ok(set(real.values()) == {mode}, f"режим очереди {mode} ({real})")
+    ok({real["live"], real["idle"]} == {mode} and real["free"], f"режим очереди {mode} ({real})")
     before, coins = sheet(torin), 100 if mode == "a" else 200
     fast = lss(level=4, speed="55" if mode == "a" else "65", coins={"gp": coins})
     page, keys, form = look(pl, torin, fast)
@@ -162,6 +163,19 @@ for mode in ("a", "b"):
     ok((sheet(torin) == before) == (mode == "b"), f"{mode}: лист " + ("ждёт решения" if mode == "b" else "изменён сразу"))
     with A.app.app_context():
         ok(A.load_char_state(torin)["coins"]["gp"] == coins, f"{mode}: монеты — сразу")
+
+# ---------- герой согласован и закрыт: из файла ничего не применяется само ----------
+x("UPDATE campaigns SET rulings_mode = '' WHERE id = ?", (seed.cid,))
+x("DELETE FROM rulings")
+before, things = sheet(torin), q("SELECT name, qty FROM items WHERE owner_id = ?", (torin,))
+page, keys, form = look(pl, torin, lss(level=7, coins={"gp": 9000}, text={"equipment": doc("Корона короля"), "ideals": doc("Власть.")}))
+ok("level" not in keys, "уровень из файла закрытому герою не предлагается")
+r = take(pl, torin, form, [k for k in keys if k.startswith("item:") or k in ("coins", "text:personality.ideals")], rules_ack="1")
+kinds = {r_["kind"] for r_ in q("SELECT kind FROM rulings WHERE status = 'pending'")}
+with A.app.app_context():
+    ok(r.status_code == 302 and sheet(torin) == before and q("SELECT name, qty FROM items WHERE owner_id = ?", (torin,)) == things
+       and A.load_char_state(torin)["coins"]["gp"] == 200 and kinds == {"edit", "item"}, f"лист, вещи и деньги из файла — просьба Мастеру ({kinds})")
+seed.free_sheets()
 
 # ---------- имя другое ----------
 page, keys, _ = look(gm, elara, lss("Совсем другой", 3, "Эльф", "Волшебник"))

@@ -3,6 +3,7 @@ import json
 
 from common import *
 import seed  # noqa: F401
+seed.free_sheets()        # здесь проверяют другое: игрок правит своего героя сам
 
 from turntables import items_plus as IP
 

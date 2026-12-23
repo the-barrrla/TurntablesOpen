@@ -39,7 +39,7 @@ button.vote-opt:focus-visible { outline: 2px solid var(--accent); outline-offset
 .vote-form h2 { display: flex; align-items: center; gap: .4em; margin: 0; }
 .vote-form p { margin: 0; }
 .vote-form label { display: grid; gap: .25em; margin: 0; }
-.vote-form label.check { display: flex; align-items: center; gap: .5em; }
+.vote-form label.check { display: flex; gap: var(--sp-3); }
 .vote-form input:not([type=checkbox]) { width: 100%; margin: 0; }
 .vote-new-opts { display: grid; gap: .5em; }
 .vote-new-in { display: flex; align-items: center; gap: .3em; }

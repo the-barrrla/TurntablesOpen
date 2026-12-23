@@ -1,0 +1,14 @@
+{# Свойства вещи «раз в день»: бусина горит — ещё можно, пустая — уже было. Нажатие переключает (item_day, turntables/items_plus.py),
+   удар с этим свойством гасит бусину сам. form — форма вещи, в которую уходит кнопка; без неё плашки только показывают. #}
+{% macro day_chips(it, form='') -%}
+{% set rows = item_daily(it.data) %}
+{% if rows %}
+<div class="day-row">
+  <span class="day-h">Раз в день{% if rows|selectattr('used')|list %}, снова {{ 'в сумерки' if item_day_ends(it.data) == 'dusk' else 'на рассвете' }}{% endif %}</span>
+  {% for r in rows %}
+  {% if form %}<button class="day-chip{{ ' is-used' if r.used }}" form="{{ form }}" formaction="{{ url_for('item_day', iid=it.id) }}" name="k" value="{{ r.k }}" aria-label="{{ r.name }}: {{ 'уже было, вернуть' if r.used else 'ещё можно, отметить' }}">{{ r.name }}</button>
+  {% else %}<span class="day-chip{{ ' is-used' if r.used }}" title="{{ 'Уже было' if r.used else 'Ещё можно' }}">{{ r.name }}</span>{% endif %}
+  {% endfor %}
+</div>
+{% endif %}
+{%- endmacro %}

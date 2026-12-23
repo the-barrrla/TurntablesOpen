@@ -1,5 +1,5 @@
-/* Лист героя для печати (templates/character_print.html): A4/Letter, две страницы, орнаменты, четыре вида бумаги, четыре шрифта.
-   На экране — панель оформления слева и страницы с тенью; при печати — только страницы, без полей браузера. */
+/* Лист героя для печати (templates/character_print.html): классический вид — A4/Letter, четыре бумаги, четыре шрифта.
+   Остальные стили и панель — static/print; их основа print/base.css накрывает то, что задано здесь. При печати — только страницы, без полей браузера. */
 :root {
   --paper: #f4e8cc; --ink: #33230f; --muted: #6f5a3c; --accent: #8a5418; --accent2: #9b2c2c; --line: rgba(60, 40, 15, .38); --box: rgba(255, 249, 232, .55);
   --tex: radial-gradient(ellipse at 20% 15%, rgba(255, 255, 255, .45), transparent 55%), radial-gradient(ellipse at 85% 90%, rgba(120, 80, 30, .16), transparent 60%),
@@ -20,21 +20,6 @@
 html { background: #3b342c; }
 body { margin: 0; color: var(--ink); font: var(--body-size)/1.32 var(--body); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 
-/* ---------- панель на экране ---------- */
-.pp-panel { position: fixed; left: 16px; top: 16px; bottom: 16px; width: 250px; overflow: auto; padding: 16px; border-radius: 16px; background: #221c16; color: #efe3cc;
-  font: 14px/1.4 'Golos Text', system-ui, sans-serif; box-shadow: 0 20px 50px rgba(0, 0, 0, .5); z-index: 5; }
-.pp-panel h1 { font: 700 20px 'PT Serif', serif; margin: 6px 0; color: #f0c46a; }
-.pp-back { color: #f0c46a; text-decoration: none; font-size: 13px; }
-.pp-note { color: #bfae90; font-size: 12px; margin: 0 0 10px; }
-.pp-group { display: flex; flex-wrap: wrap; gap: 5px; margin: 12px 0; }
-.pp-group b { flex-basis: 100%; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: #bfae90; }
-.pp-group button { padding: 5px 10px; border-radius: 999px; border: 1px solid #5a4a36; background: #2d251d; color: #efe3cc; cursor: pointer; font: inherit; font-size: 13px; }
-.pp-group button[aria-pressed="true"] { background: #d9a547; border-color: #d9a547; color: #1d150a; font-weight: 700; }
-.pp-checks label { display: flex; gap: 8px; align-items: center; flex-basis: 100%; font-size: 13px; cursor: pointer; }
-.pp-print { width: 100%; margin-top: 10px; padding: 12px; border: 0; border-radius: 12px; background: linear-gradient(180deg, #f2c66b, #c9902f); color: #1d150a; font: 700 16px 'PT Serif', serif; cursor: pointer; }
-.sheet { display: grid; justify-content: center; gap: 24px; padding: 24px 24px 24px 290px; }
-@media (max-width: 900px) { .pp-panel { position: static; width: auto; margin: 12px; } .sheet { padding: 12px; overflow-x: auto; justify-content: start; } }
-
 /* ---------- страница ---------- */
 .page { position: relative; width: 210mm; height: 297mm; padding: 13mm 13mm 11mm; overflow: hidden; background: var(--tex), var(--paper); box-shadow: 0 18px 50px rgba(0, 0, 0, .55);
   display: flex; flex-direction: column; gap: 3mm; }
@@ -43,7 +28,6 @@ body { margin: 0; color: var(--ink); font: var(--body-size)/1.32 var(--body); -w
 .corner.tl { left: 4mm; top: 4mm; } .corner.tr { right: 4mm; top: 4mm; transform: scaleX(-1); }
 .corner.bl { left: 4mm; bottom: 4mm; transform: scaleY(-1); } .corner.br { right: 4mm; bottom: 4mm; transform: scale(-1, -1); }
 .page::before { content: ""; position: absolute; inset: 7.2mm; border: .5pt solid var(--line); pointer-events: none; }
-[data-orn="none"] .page::before { inset: 6mm; }
 .divider { display: block; width: 70%; height: 4mm; color: var(--accent); margin: .6mm 0 1mm; }
 
 /* шапка с именем и медальоном */
@@ -171,15 +155,15 @@ body { margin: 0; color: var(--ink); font: var(--body-size)/1.32 var(--body); -w
 @page { size: A4; margin: 0; }
 @media print {
   html { background: none; }
-  .pp-panel { display: none; }
   .sheet { display: block; padding: 0; }
   .page { box-shadow: none; break-after: page; page-break-after: always; }
   .page:last-child { break-after: auto; }
 }
 
 /* ---------- раскладка v2: щиты характеристик полосой, колонки ниже, страницы 2+ складываются сами ---------- */
-.facts { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.4fr) minmax(0, .95fr) minmax(0, 1.1fr) minmax(0, .8fr); column-gap: 3.5mm; }      /* «Драконорождённый» помещается в свою графу */
-.facts span { overflow-wrap: anywhere; }
+.facts { grid-template-columns: repeat(5, auto); column-gap: 3.5mm; }      /* графа не уже своего самого длинного слова; не хватило строки — fitFacts() уменьшает буквы */
+.facts span { align-content: start; font-size: var(--facts-size, 10pt); overflow-wrap: break-word; }
+.facts.brk span:last-child { min-width: 22mm; overflow-wrap: anywhere; }      /* крайний случай: рвётся только ник игрока */
 .facts small { overflow-wrap: normal; white-space: nowrap; letter-spacing: .06em; }      /* «Мировоззрение» — в одну строку */
 .band { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)) 30mm; gap: 2mm; align-items: center; padding: 0 3mm; }
 .band .abil { height: 27mm; }
@@ -246,4 +230,3 @@ body { margin: 0; color: var(--ink); font: var(--body-size)/1.32 var(--body); -w
 .sk-pen { display: inline-block; width: 9mm; border-bottom: .7pt solid var(--accent); }
 .fl-cols.skills { columns: 2; column-gap: 6mm; column-fill: auto; column-rule: .3pt dotted var(--line); }
 .fl-cols.skills.done { column-fill: balance; }
-.pp-link { color: #f0c46a; }

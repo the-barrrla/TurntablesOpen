@@ -2,7 +2,7 @@
 
    В каждый момент на экране одно важное окно, остальные ждут своей очереди; внизу окна — строка «Ещё 2 ждут: …».
    Порядок (от главного): бросок, концентрация, «Ваш ход!», реакция и своя проверка → заставки → вступление сессии →
-   тайное послание → раскрытый герой → материал Мастера → итог повышения и другие уведомления → делёж добычи → решение Мастера →
+   тайное послание → раскрытый герой → материал Мастера → что дал отдых → итог повышения и другие уведомления → делёж добычи → решение Мастера →
    туториал → подсказки «?».
 
    Как пользоваться (live.js, fx.js, loot-deal.js):
@@ -23,8 +23,8 @@
   var L = window.Layers = {version: 1};
   var doc = document, root = doc.documentElement;
 
-  var PRIO = {own: 100, roll: 100, scene: 90, intro: 85, message: 70, hero: 66, handout: 65, notice: 60, deal: 50, decision: 45, tutorial: 20, tip: 10};
-  var NAME = {own: 'бросок', roll: 'бросок', scene: 'заставка', intro: 'вступление', message: 'тайное послание', hero: 'раскрытый герой', handout: 'материал',
+  var PRIO = {own: 100, roll: 100, scene: 90, intro: 85, message: 70, hero: 66, handout: 65, morning: 64, notice: 60, deal: 50, decision: 45, tutorial: 20, tip: 10};
+  var NAME = {own: 'бросок', roll: 'бросок', scene: 'заставка', intro: 'вступление', message: 'тайное послание', hero: 'раскрытый герой', handout: 'материал', morning: 'итог отдыха',
               notice: 'уведомление', deal: 'делёж добычи', decision: 'решение Мастера', tutorial: 'туториал'};
   var MODAL = 45;          // окна от этого приоритета — «важные»: туториал и подсказки уступают им место
   var WAIT_TTL = 5000;     // ожидание без подтверждения (опрос каждые 1,5 с) забывается
@@ -376,24 +376,13 @@
     if (lift) root.style.setProperty('--ly-lift', lift + 'px'); else root.style.removeProperty('--ly-lift');
     var d = doc.getElementById('ly-dock'); if (!d) return;
     d.hidden = !d.children.length;       // размеры ниже — у видимого
-    var side = d.offsetLeft + d.offsetWidth, act = doc.querySelector('.charwin-actions[data-turn-slot]');
+    var side = d.offsetLeft + d.offsetWidth, act = doc.querySelector('.charwin-actions.aw-bar');
     // широкое окно «Действие»: кружок задевает только пустой край панели — стоит в своём углу, как чат справа, а не над полями
     var aside = act && act.getBoundingClientRect().left + 12 >= side;
     var low = Math.max(h ? h + 8 : 12, aside ? 0 : lift);
-    // телефон: полосу хода развернули — над ней кружок с кистью закрыл бы поля; вернётся, как только её свернут.
-    // Границы те же, что у small() в static/turn-panel.js: на планшете полоса развёрнута сразу, и кисть там остаётся
-    d.classList.toggle('ly-nobrush', !aside && !!doc.querySelector('[data-turn-slot] > #turn-panel:not(.min, [hidden])') &&
-      window.matchMedia('(max-width: 640px), (max-height: 480px)').matches);
-    // телефон, окно «Действие» в свой ход: у кружка с кистью место в строке полосы хода — над панелью он закрывал бы поля
-    var strip = lift && window.innerWidth <= 560 && d.children.length === 1 && d.firstElementChild.classList.contains('sk-fab')
-      ? doc.querySelector('[data-turn-slot] > #turn-panel.min:not([hidden])') : null;
-    if (strip) {
-      var sr = strip.getBoundingClientRect();
-      root.style.setProperty('--ly-row', Math.round(side - sr.left + 8) + 'px');
-      d.style.bottom = Math.round(vh - (sr.top + sr.bottom) / 2 - d.offsetHeight / 2) + 'px';
-      return;
-    }
-    root.style.removeProperty('--ly-row');
+    // окно «Действие»: кружку с кистью не место поверх полей и нижней полосы; на широком экране он стоит в стороне от них
+    var form = act && doc.querySelector('.aw-main');
+    d.classList.toggle('ly-nobrush', !!form && form.getBoundingClientRect().left < side);
     // значки встают над карточкой туториала и строкой музыки, если те в том же углу и не сбоку от значков;
     // над панелью хода — только если иначе легли бы на неё (над липкой панелью кнопок формы она встаёт в тот же ряд, что и значки)
     doc.querySelectorAll('.tut-card, .mu-line, #turn-panel').forEach(function (el) {
@@ -404,9 +393,6 @@
       low = Math.max(low, Math.round(vh - r.top + 8));
     });
     d.style.bottom = low + 'px';
-    // раскрыт список хода во весь экран: кружку негде встать, кроме шапки сайта, — пока прячется
-    var head = doc.querySelector('[data-turn-slot] .tp-sheet') && doc.querySelector('.topbar');
-    if (head && vh - low - d.offsetHeight < head.getBoundingClientRect().bottom) d.hidden = true;
   }
   L.layout = layout;
 

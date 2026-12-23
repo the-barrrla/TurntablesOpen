@@ -50,7 +50,7 @@ def hero(*feats, **kw):
 # ---------------------------------------------------------------- форма без правок ничего не меняет
 for f in [f["id"] for f in D.FEATS]:
     v = init(f"/ref/feats/{f}/edit")["v"]
-    assert not (v["magic"] or v["hits"] or v["reacts"] or v["need"] or v["cast"]), f
+    assert not (v["magic"] or v["hits"] or v["reacts"] or v["acts"] or v["need"] or v["cast"]), f
     assert post(f"/ref/feats/{f}/edit", v).status_code == 302 and not q("SELECT 1 FROM ref_edits WHERE kind = 'feat' AND rid = ?", (f,)), f
 ok(True, f"открыть и сохранить без правок: ни у одной из {len(D.FEATS)} черт правок не появилось")
 
@@ -94,13 +94,14 @@ ok(any("Сл спасброска 13" in t for t in D.feat_numbers(c)[hit]), "в
 # ---------------------------------------------------------------- реакции
 rea = make(name="Громоотвод", desc="Искры.", cast="dex", reacts=[
     {"name": "Отвод", "effect": "resist", "on": "me", "dts": ["электричество"], "any": True, "uses": 1, "reset": "long"},
-    {"name": "Искра", "effect": "back", "on": "me", "dice": "1к8", "plus": "prof", "dt": "электричество", "save": "dex", "half": True},
+    {"name": "Искра", "effect": "back", "on": "me", "dice": "1к8", "plus": "prof", "dt": "электричество", "save": "dex", "half": True, "any": True},
     {"name": "Плащ", "effect": "ac", "on": "me ally", "add": "prof"}, {"name": "Заслон", "effect": "reduce", "on": "ally", "dice": "1к10", "plus": "con"}])
 c = D.compute(hero(rea))
 re_ = {s["name"]: s for s in SM.specs(c, ("react",))}
 ok(re_["Искра"]["dice"] == "1к8+3" and re_["Искра"]["dc"] == 8 + 3 + 2 and re_["Плащ"]["add"] == 3 and re_["Заслон"]["die"] == "1к10+2",
    "кости, КД и Сл реакций посчитаны от мастерства и характеристик")
 ok(re_["Отвод"]["dts"] == "lightning" and re_["Отвод"]["any"] and re_["Отвод"]["res"], "сопротивление электричеству — и от заклинаний, со счётчиком")
+ok(re_["Искра"]["any"] and not re_["Заслон"].get("any"), "«и от урона без броска атаки» задаётся у каждой реакции, не только у сопротивления")
 ok(len([1 for k, _n, _t in RE.owned(c) if k.startswith("fx:hb_")]) == 4, "все четыре — в «О каких реакциях спрашивать»")
 
 # в бою: гоблин попал по герою — окно с реакцией черты, урон пойдёт обидчику
@@ -121,6 +122,49 @@ ok(j["hit"] and {"Искра", "Плащ"} == set(got), f"попали — пр�
 r = pl.post(P_[0]["url"], data={"csrf_token": pl.t, "choice": got["Искра"]["id"]}, headers={"X-Requested-With": "fetch"}).get_json()
 note = gm.get(j["wait"]["url"]).get_json()["note"]
 ok(r["ok"] and "Искра" in note and "спасбросок ЛОВ Сл" in note, f"ответ у Мастера: {note}")
+
+# ---------------------------------------------------------------- свои действия
+dyh = {"name": "Огненное дыхание", "econ": "action", "effect": "damage", "dice": "2d6", "plus": "prof", "dt": "огонь", "save": "dex", "half": True,
+       "cond": "blinded", "dur": "10", "again": "end", "area": "все в конусе 15 фт.", "uses": "prof", "reset": "long"}
+act_ = make(name="Сердце дракона", desc="Внутри вас огонь.", asi_from=["con"], cast="con", acts=[
+    dyh, {"name": "Согреть", "econ": "bonus", "effect": "heal", "dice": "1к8", "plus": "wis", "dt": "огонь", "save": "dex", "half": True, "uses": 1, "reset": "short"},
+    {"name": "Дымка", "econ": "free", "effect": "none", "cond": "invisible", "dur": "end", "again": "end", "note": "до первой атаки"}])
+key = lambda n: f"hb_{act_.replace('-', '_')}_a{n}"      # noqa: E731
+c = D.compute(hero(act_))
+s_ = {s["name"]: s for s in SM.specs(c, ("act",))}
+b = s_["Огненное дыхание"]
+ok((b["dice"], b["dt"], b["save"], b["dc"], b["half"], b["cond"], b["rounds"], b["resave"], b["res"]) ==
+   ("2к6+3", "огонь", "dex", 8 + 3 + 2, True, "blinded", 10, "end", key(1)), f"кости с мастерством, Сл от Телосложения, срок и счётчик: {b}")
+ok(s_["Согреть"]["dice"] == "1к8+1" and "save" not in s_["Согреть"] and "dt" not in s_["Согреть"], "у лечения нет спасброска и вида урона")
+ok(s_["Дымка"]["until"] == "end" and "resave" not in s_["Дымка"] and "res" not in s_["Дымка"], "состояние до конца хода — без повторного спасброска")
+presets = {p[0]: (p[2], p[3]) for p in D.resource_presets(hero(act_), c)}
+ok(presets[key(1)] == (3, "long") and presets[key(2)] == (1, "short"), f"счётчики действий: {presets}")
+ok(any("Сл спасброска 13" in t for t in D.feat_numbers(c)[act_]), "в числах черты — Сл 13")
+gives = D.FEATS_BY_ID[act_]["gives"]
+ok([g[0] for g in gives] == ["Действие", "Бонусное действие", "Умение"] and "2к6 + бонус мастерства огнём, спасбросок ЛОВ, при успехе половина, при провале — " in gives[0][1]
+   and "все в конусе 15 фт." in gives[0][1], f"справочник: {gives}")
+
+d["feats"] = [act_]
+x("UPDATE characters SET data=? WHERE id=?", (json.dumps(d, ensure_ascii=False), torin))
+x("UPDATE reaction_asks SET status='skipped' WHERE status='wait'")
+A._PROBLEM_CACHE.clear()
+page = re.sub(r"\\u([0-9a-f]{4})", lambda m: chr(int(m[1], 16)), text(pl.get(f"/campaign/{cid}/action?actor=pc:{torin}")))
+opt = re.search(r'<option value="Сердце дракона"[^>]*>', page).group(0)
+ok('data-econ="action"' in opt and all(w in opt for w in ("Огненное дыхание", "Согреть", "Дымка", "2к6+", "спасбросок ЛОВ Сл")), "окно действия: черта с тремя действиями")
+hero_st = lambda: json.loads(q("SELECT data FROM character_state WHERE character_id=?", (torin,))[0]["data"])      # noqa: E731
+left = lambda n: next((r["cur"] for r in hero_st().get("resources") or [] if r["key"] == key(n)), None)      # noqa: E731
+use = lambda n, **kw: pl.post(f"/campaign/{cid}/action", data=dict({"csrf_token": pl.t, "actor": f"pc:{torin}", "type": "feature", "src_sel": "src-feature=Сердце дракона", "desc": "Сердце дракона",      # noqa: E731
+                                                                 "mech_key": key(n), "econ": "action"}, **kw))
+use(1, effect="damage", amount="9", dtype="огонь", target=f"en:{gob}", gs_on="1", gs_ab="dex", gs_dc=str(b["dc"]), gs_half="1", cond="blinded", cond_dur="rounds",
+    cond_rounds="10", cond_save_ab="dex", cond_save_dc=str(b["dc"]))
+gs_ = json.loads(q("SELECT data FROM group_saves WHERE status='open'")[0]["data"])
+mast = int(D.compute(d)["prof"])
+ok(gs_["dc"] == b["dc"] and gs_["half"] and gs_["cond"] == "blinded" and left(1) == mast - 1, f"дыхание: спасбросок гоблина с Сл {gs_['dc']}, счётчик {left(1)} из {mast}")
+x("UPDATE character_state SET data=json_set(data, '$.hp', 5) WHERE character_id=?", (torin,))
+use(2, econ="bonus", effect="heal", amount="6", target=f"pc:{torin}")
+ok(hero_st()["hp"] == 11 and left(2) == 0, f"бонусным действием — лечение на 6: {hero_st()['hp']}, счётчик пуст")
+use(2, econ="bonus", effect="heal", amount="6", target=f"pc:{torin}")
+ok(hero_st()["hp"] == 11, "счётчик пуст — второй раз не лечит")
 
 # ---------------------------------------------------------------- условия
 need = [{"kind": "lvl", "n": 5}, {"kind": "ability", "ids": ["int", "str"], "n": 13}, {"kind": "race", "ids": ["human", "elf"]},
@@ -162,6 +206,8 @@ ok("Нет заклинания" in errors(magic=[{"kind": "one", "spell": "Аб
 ok("укажите урон" in errors(hits=[{"name": "Пусто"}]), "добавка без урона и спасброска — ошибка")
 ok("при провале" in errors(hits=[{"name": "Пусто", "save": "con"}]), "спасбросок без последствий — ошибка")
 ok("кости или число" in errors(hits=[{"name": "Криво", "dice": "много"}]) and "кости" in errors(reacts=[{"effect": "reduce"}]), "кривые кости — ошибка")
+ok("кости или число" in errors(acts=[{"name": "Пусто", "effect": "damage"}]) and "укажите, что оно делает" in errors(acts=[{"name": "Пусто", "effect": "none"}])
+   and "при провале" in errors(acts=[{"name": "Пусто", "effect": "none", "save": "con"}]), "действие без костей, состояния и пояснения — ошибка")
 ok("хотя бы один" in errors(need=[{"kind": "race", "ids": ["нет-такой"]}]), "условие без вариантов — ошибка")
 
 # ---------------------------------------------------------------- справочник

@@ -16,19 +16,18 @@
   <link rel="stylesheet" href="{{ asset('hero-parts.css') }}">
   <link rel="stylesheet" href="{{ asset('fx.css') }}">
   <link rel="stylesheet" href="{{ asset('fx-damage.css') }}">
-  <link rel="stylesheet" href="{{ asset('fx-melee.css') }}">
-  <link rel="stylesheet" href="{{ asset('fx-ranged.css') }}">
-  <link rel="stylesheet" href="{{ asset('fx-magic.css') }}">
-  <link rel="stylesheet" href="{{ asset('fx-spells.css') }}">
-  <link rel="stylesheet" href="{{ asset('fx-env.css') }}">
+  <link rel="stylesheet" href="{{ asset('fx-strike.css') }}">
   <link rel="stylesheet" href="{{ asset('fx-final.css') }}">
   <link rel="stylesheet" href="{{ asset('fx-moments.css') }}">
   <link rel="stylesheet" href="{{ asset('fx-deal.css') }}">
   <link rel="stylesheet" href="{{ asset('fx-scenes.css') }}">
   <link rel="stylesheet" href="{{ asset('fx-table.css') }}">
+  {% if current_user and not is_admin %}<link rel="stylesheet" href="{{ asset('rest-day.css') }}">{% endif %}
   <link rel="stylesheet" href="{{ asset('fx-cards.css') }}">
   <link rel="stylesheet" href="{{ asset('motion.css') }}">
   <link rel="stylesheet" href="{{ asset('forms.css') }}">
+  <link rel="stylesheet" href="{{ asset('plates.css') }}">
+  <link rel="stylesheet" href="{{ asset('multiclass.css') }}">
   <link rel="stylesheet" href="{{ asset('feedback.css') }}">
   <link rel="stylesheet" href="{{ asset('calm.css') }}">
   <link rel="stylesheet" href="{{ asset('break.css') }}">
@@ -367,6 +366,7 @@ document.addEventListener('keydown', function (e) { if (e.key === 'Escape') docu
 <script src="{{ asset('fx.js') }}" defer></script>
 <script src="{{ asset('fx-damage.js') }}" defer></script>
 <script src="{{ asset('fx-cards.js') }}" defer></script>
+<script src="{{ asset('fx-strike.js') }}" defer></script>
 <script src="{{ asset('fx-melee.js') }}" defer></script>
 <script src="{{ asset('fx-ranged.js') }}" defer></script>
 <script src="{{ asset('fx-magic.js') }}" defer></script>
@@ -375,8 +375,10 @@ document.addEventListener('keydown', function (e) { if (e.key === 'Escape') docu
 <script src="{{ asset('fx-env.js') }}" defer></script>
 <script src="{{ asset('fx-finish.js') }}" defer></script>
 <script src="{{ asset('fx-finales.js') }}" defer></script>
-<script src="{{ asset('fx-finales-2.js') }}" defer></script>
 <script src="{{ asset('fx-finales-3.js') }}" defer></script>
+<script src="{{ asset('fx-finales-4.js') }}" defer></script>
+<script src="{{ asset('fx-finales-5.js') }}" defer></script>
+<script src="{{ asset('fx-finales-6.js') }}" defer></script>
 <script src="{{ asset('fx-final.js') }}" defer></script>
 <script src="{{ asset('fx-moments.js') }}" defer></script>
 <script src="{{ asset('fx-deal.js') }}" defer></script>
@@ -395,6 +397,7 @@ document.addEventListener('keydown', function (e) { if (e.key === 'Escape') docu
 <script src="{{ asset('combat-setup.js') }}" defer></script>
 <script src="{{ asset('wounds.js') }}" defer></script>{# «Массивный урон»: окна бросков (turntables/wounds.py) #}
 <script src="{{ asset('afflictions.js') }}" defer></script>{# «Недуги»: яды, болезни, безумие — после wounds.js (turntables/afflictions.py) #}
+{% if current_user and not is_admin %}<script src="{{ asset('rest-picks.js') }}" defer></script><script src="{{ asset('rest-day.js') }}" defer></script>{% endif %}{# «Что дал отдых»: своё окно после отдыха (turntables/rest_day.py) и строки выбора в нём #}
 <script src="{{ asset('live.js') }}" defer></script>
 {% if current_user and not is_admin %}<script src="{{ asset('hero-cards.js') }}" defer></script><script src="{{ asset('hero-reveal.js') }}" defer></script>{% endif %}{# раскрытый герой: карточка на весь экран #}
 <script src="{{ asset('break.js') }}" defer></script>

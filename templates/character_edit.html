@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ 'Персонаж: ' ~ ch.name if ch else 'Новый персонаж' }}{% endblock %}
-{% block head_extra %}<link rel="stylesheet" href="{{ asset('charwin.css') }}"><link rel="stylesheet" href="{{ asset('packs.css') }}"><link rel="stylesheet" href="{{ asset('reference.css') }}"><link rel="stylesheet" href="{{ asset('homebrew.css') }}"><link rel="stylesheet" href="{{ asset('ref-peek.css') }}"><link rel="stylesheet" href="{{ asset('hero-gifts.css') }}">{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('charwin.css') }}"><link rel="stylesheet" href="{{ asset('packs.css') }}"><link rel="stylesheet" href="{{ asset('reference.css') }}"><link rel="stylesheet" href="{{ asset('homebrew.css') }}"><link rel="stylesheet" href="{{ asset('ref-peek.css') }}"><link rel="stylesheet" href="{{ asset('hero-gifts.css') }}"><link rel="stylesheet" href="{{ asset('passed-levels.css') }}">{% endblock %}
 {# Раздел-карточка: значок, название, краткий итог выбора, состояние и стрелка раскрытия #}
 {% macro sec(key, title, ic, hint='', hidden=False, help='', more='') %}
 <section class="acc-item" data-sec="{{ key }}" id="sec-{{ key }}"{{ ' hidden' if hidden }}>
@@ -23,7 +23,7 @@
 {% set appr_names = {'draft': 'Черновик', 'pending': 'На согласовании', 'rework': 'На переделке', 'approved': 'Согласован'} %}
 <form method="post" id="charform" class="charwin cw2 {{ 'is-edit' if ch else 'is-new hide-needs' }}" enctype="multipart/form-data" data-unsaved{{ '' if ch else ' data-autosave' }} novalidate>
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <input type="hidden" name="data" id="f-data" data-unsaved-json>
+  <input type="hidden" name="data" id="f-data" data-unsaved-json>{% if not ch and not is_admin %}<input type="hidden" name="level_seen" id="f-level-seen">{% endif %}
 
   {% if not ch %}
   <div class="draft-note" id="draft-note"{{ '' if draft else ' hidden' }} role="status">
@@ -44,10 +44,15 @@
       </p>{% else %}<p class="cw-meta muted small">Идите сверху вниз по разделам: справа собирается лист героя, а в «Пути героя» видно, что осталось.</p>{% endif %}
     </div>
     <div class="cw-head-acts">
-      <button type="button" class="btn btn-small btn-ghost" id="rnd-all" title="Заполнить всё случайно: раса, класс, предыстория, характеристики, навыки, заклинания, имя, внешность, личность">{{ icon('u-dice') }} Случайный персонаж</button>
+      <button type="button" class="btn btn-small btn-ghost" id="rnd-all"{{ ' hidden' if lock }} title="Заполнить всё случайно: раса, класс, предыстория, характеристики, навыки, заклинания, имя, внешность, личность">{{ icon('u-dice') }} Случайный персонаж</button>
       {% if ch %}<a class="btn btn-small btn-ghost" href="{{ url_for('character_view', cid=ch.id) }}">К листу</a>{% endif %}
     </div>
   </header>
+
+  {% if lock %}{# согласованный герой: правку решает Мастер (turntables/hero_lock.py) #}
+  <p class="lk-note">{{ icon('u-lock') }}<span><b>Герой согласован.</b> Всё, что вы измените здесь, сначала увидит Мастер: в листе оно появится, когда он примет. Сразу сохраняются только заметки.
+    {% if asked %}<br><b>Здесь ваша прошлая правка</b>, Мастер её ещё не решил. Отправите снова — она заменится.{% endif %}</span></p>
+  {% endif %}
 
   <div class="cw-layout">
     <aside class="cw-side" aria-label="Лист героя и путь создания">
@@ -99,7 +104,7 @@
           <div class="cw-grid">
             <label class="age-field">Возраст <input data-bind="age" maxlength="40" placeholder="напр. 27"></label>
             <label>Кампания
-              <select name="campaign_id" id="f-campaign">
+              <select name="campaign_id" id="f-campaign"{{ ' disabled' if lock }}>
                 {% for c in campaigns %}<option value="{{ c.id }}" {{ 'selected' if c.id == form.campaign_id }} {{ 'disabled' if c.id in (heroes_full or {}) and c.id != form.campaign_id }}>{{ campaign_title(c) }}{{ ' (мест нет)' if c.id in (heroes_full or {}) }}</option>{% endfor %}
               </select>
             </label>
@@ -149,13 +154,19 @@
         <h2 class="stage-h"><span class="stage-n">2</span> Призвание <small>что вы умеете</small></h2>
         <div class="acc">
           {% call sec('class', 'Класс и уровень', 'u-combat', 'Класс определяет кость хитов, владения, умения и заклинания. Уровень бывает от 1 до 20.') %}
-            <div class="level-field"><span>Уровень героя</span>
+            <div id="mc-ed" class="mcl-ed" hidden></div>
+            <div class="level-field" id="lvl-field"><span>Уровень героя</span>
               <div class="stepper"><button type="button" data-step="-1" aria-label="Понизить уровень">−</button><input type="number" id="f-level" min="1" max="20" inputmode="numeric" aria-label="Уровень"><button type="button" data-step="1" aria-label="Повысить уровень">+</button></div>
               <small class="muted" id="lvl-note"></small>
             </div>
-            <div class="sec-tools">{{ rnd('class', 'Случайный класс') }}</div>
+            <div class="sec-tools" id="class-tools">{{ rnd('class', 'Случайный класс') }}<button type="button" class="btn btn-small btn-ghost" id="mc-add" aria-expanded="false" hidden>+ Добавить второй класс</button></div>
             <p class="muted small zero-note" id="zero-class-note" hidden></p>
-            <div id="pk-class"></div>
+            <p class="lk-lost" id="class-lost" role="status" hidden></p>
+            <div id="class-wrap">
+              <h4 class="sub-title" id="mc-add-title" hidden>Какой класс добавить</h4>
+              <p class="muted small center" id="mc-add-note" hidden></p>
+              <div id="pk-class"></div>
+            </div>
             <div id="subcls-wrap" hidden>
               <h4 class="sub-title" id="subcls-title">Подкласс</h4>
               <p class="muted small center" id="subcls-note" hidden></p>
@@ -164,7 +175,7 @@
           {% endcall %}
           {% call sec('choices', 'Выборы класса', 'u-feature', 'Всё, что класс, подкласс, раса, предыстория и черты дают выбрать на вашем уровне: боевые стили, приёмы, воззвания, метамагия, избранные враги и т. п.', True, more='Значок рядом с названием показывает книгу, если вариант не из Книги игрока. «+1» от черты, отмеченный здесь, прибавляется сам: не вписывайте его ещё и в «Прочее».') %}
             <div class="sec-tools">{{ rnd('choices', 'Случайные выборы') }}</div>
-            <div id="choices"></div>
+            <div id="choices" class="plates"></div>
           {% endcall %}
           {% call sec('feats', 'Черты', 'u-levelup') %}
             <div class="sec-tools">{{ rnd('feats', 'Случайная бесплатная черта') }}</div>
@@ -181,6 +192,12 @@
           {% call sec('abilities', 'Характеристики', 'u-dice', 'Шесть характеристик задают модификаторы всех проверок, спасбросков и атак. Выберите способ распределения, потом бонусы расы подставятся сами.') %}
             <div class="sec-tools">{{ rnd('abilities', 'Случайно: набор под класс') }}</div>
             <div id="abil"></div>
+          {% endcall %}
+          {% call sec('past', 'Пройденные уровни', 'u-hourglass', 'Что герой получил за прожитые уровни: хиты и повышения характеристик.', True) %}
+            <div class="sec-tools">{{ rnd('past', 'Случайные повышения') }}</div>
+            <p class="muted" id="pas-wait">Сначала выберите класс: от него зависят кость хитов и уровни с повышением характеристик.</p>
+            <section class="pas-block" id="pas-hp" aria-labelledby="pas-hp-h" hidden></section>
+            <section class="pas-block" id="pas-asi" aria-labelledby="pas-asi-h" hidden></section>
           {% endcall %}
           {% call sec('skills', 'Навыки', 'u-eye', 'Навыки предыстории и расы отмечены автоматически, остальные выберите здесь. Бонус рядом с названием уже учитывает характеристику и мастерство.') %}
             <div class="sec-tools">{{ rnd('skills', 'Случайные навыки') }}</div>
@@ -251,6 +268,7 @@
         <h2 class="stage-h"><span class="stage-n">4</span> Магия и снаряжение <small>чем вы владеете</small></h2>
         <div class="acc">
           {% call sec('spells', 'Заклинания', 'u-spell') %}
+            <div class="mcl-tabs" id="sp-tabs" role="group" aria-label="Заклинания какого класса" hidden></div>
             <p class="muted small" id="spell-note"></p>
             <div id="sp-count" class="sp-count"></div>
             <div class="spell-chosen" id="sp-chosen"></div>
@@ -272,7 +290,13 @@
           {% endcall %}
           {% call sec('infusions', 'Инфузии', 'u-gear', '', True) %}
             <p class="muted small" id="inf-note"></p>
+            <div class="spell-chosen" id="inf-chosen"></div>
+            <div class="row spell-filters" id="inf-filters">
+              <input type="search" id="inf-q" class="grow" placeholder="Поиск по названию и действию" aria-label="Поиск инфузии">
+              <select id="inf-kind" aria-label="Какие инфузии показать"><option value="">Все инфузии и копии</option>{% for g, t in dnd.inf_groups.items() %}<option value="{{ g }}">{{ t }}</option>{% endfor %}</select>
+            </div>
             <div id="pk-infusions"></div>
+            <p class="muted small" id="inf-none" hidden>Ничего не нашлось.</p>
           {% endcall %}
           {% call sec('equipment', 'Снаряжение', 'u-backpack') %}
             <div class="hint" id="hint-equip"></div>
@@ -285,7 +309,7 @@
               <label>Класс доспеха (КД) <input data-bind="ac" maxlength="20" placeholder="напр. 16"></label>
               <label>Максимум хитов <input data-bind="hp_max" maxlength="6" id="f-hp" placeholder=""></label>
             </div>
-            <p class="muted small" id="hp-note"></p>
+            <p class="muted small"><span id="hp-note"></span> <button type="button" class="linkbtn" id="hp-past" hidden>Хиты по уровням</button></p>
           {% endcall %}
           {% call sec('own', 'Свои числа', 'u-edit', 'Пустое поле — число по правилам, оно серое. Вписанное сайт не пересчитывает.',
                       more=('Вписанное Мастером считается решённым.' if is_admin else 'Вписанное игроком Мастер подтверждает в «Не по правилам».')
@@ -342,7 +366,7 @@
   <div class="charwin-actions">
     <span class="need-count" id="need-count" role="status" aria-live="polite"></span>
     {% if not ch %}<span class="draft-status" id="draft-status" role="status" aria-live="polite"></span>{% endif %}
-    <button class="btn" id="save-char">Сохранить персонажа</button>
+    <button class="btn" id="save-char">{{ 'Отправить Мастеру' if lock else 'Сохранить персонажа' }}</button>
     <a class="btn btn-ghost" id="cancel-char" href="{{ url_for('character_view', cid=ch.id) if ch else url_for('index') }}">Отмена</a>
   </div>
 </form>
@@ -365,6 +389,8 @@
 <script src="{{ url_for('static', filename='proficiencies.js') }}"></script>
 <script src="{{ url_for('static', filename='starting-equipment.js') }}"></script>
 <script src="{{ asset('hero-gifts.js') }}"></script>
+<script src="{{ asset('multiclass-edit.js') }}"></script>
+<script src="{{ asset('passed-levels.js') }}"></script>
 <script>
 (function () {
   const D = {{ dnd|tojson_u }};
@@ -412,8 +438,23 @@
   AB.forEach(a => { if (st.abilities_extra[a.id] === undefined) st.abilities_extra[a.id] = 0; });
   st.level = Math.max(1, Math.min(20, +st.level || 1));
   // новый герой начинает со стартового уровня кампании; игроку он закреплён, Мастер может менять
-  const FRESH = {{ 'true' if fresh else 'false' }}, LOCK_LEVEL = {{ 'true' if (not ch and not is_admin) else 'false' }};
+  const FRESH = {{ 'true' if fresh else 'false' }}, LOCK_LEVEL = {{ 'true' if (not ch and not is_admin) or lock else 'false' }}, HERO_LOCK = {{ 'true' if lock else 'false' }}, APPROVED = {{ 'true' if ch and ch.approval == 'approved' else 'false' }};
 
+  // мультикласс (static/multiclass-edit.js): edCls — чей подкласс выбирают, spCls — чьи заклинания, adding — идёт выбор нового класса
+  const MCR = {{ mc_req|tojson }}, ic = n => {{ icon('@@')|tojson }}.replace('@@', n);        // window.ic появится только в конце страницы
+  const MC = MultiClass.create(st, C, {req: MCR.req, min: MCR.min, names: Object.fromEntries(AB.map(a => [a.id, a.name])), scores: () => scores(),
+    mode: () => campRules().multiclass, can: () => !!campRules().mc_can, locked: () => LOCK_LEVEL, changed: () => refresh(), ic});
+  let edCls = '', spCls = '', adding = false;
+  const inEd = fn => (...a) => MC.lens(edCls, () => fn(...a)), inSp = fn => (...a) => MC.lens(spCls, () => fn(...a));
+  const lensed = (wrap, cfg) => Object.fromEntries(Object.entries(cfg).map(([k, v]) => [k, typeof v === 'function' ? wrap(v) : v]));
+  // пройденные уровни (static/passed-levels.js): повышения характеристик и кости хитов за каждый прожитый уровень
+  const fullPath = () => MC.path() || (st.class ? Array(st.level).fill(st.class) : []);
+  const pasHost = document.createElement('div');       // список черт — внутри плитки уровня, где выбрана «Черта»
+  pasHost.innerHTML = '<div class="pas-find"><label for="pas-q">Найти черту</label><input type="search" id="pas-q" autocomplete="off"></div><div id="pas-feats"></div>';
+  const PL = PassedLevels.create(st, {AB, C, F, asiOf: id => D.asi_levels[id] || D.asi_levels.default, path: fullPath, off: () => campOff(), scores: () => scores(), cap: id => abCap(id),
+    hp: () => ({mode: campRules().hp_mode || 'choice', con: mod(scores().con), per: hpPer(), own: nz(st.hp_max) ? String(st.hp_max).trim() : '', fixed: APPROVED}),
+    half: f => (D.options['asi_' + f] || {}).from || [], more: f => featMore(f), host: pasHost, multi: () => MC.multi(), ic, esc, fmt,
+    admin: {{ 'true' if is_admin else 'false' }}, locked: HERO_LOCK, edit: {{ 'true' if ch else 'false' }}, changed: () => refresh(), light: () => { updateDerived(); headers(); }, go: k => openSec(k)});
   const race = () => R[st.race];
   // варианты расы из дополнений (of — основная раса): в списке одна карточка, вариант выбирается под ней
   const topRace = id => (R[id] || {}).of || id;
@@ -445,7 +486,7 @@
     const rc = racial(), fa = featAsi(), ba = bgAsi();
     return Object.fromEntries(AB.map(a => [a.id, (+st.abilities_base[a.id] || 0) + rc[a.id] + fa[a.id] + ba[a.id] + (+st.abilities_extra[a.id] || 0)]));
   }
-  const prof = () => 2 + Math.floor((st.level - 1) / 4);
+  const prof = () => 2 + Math.floor((MC.heroLv() - 1) / 4);
   function fixedSkills() {
     const out = {};
     ((bg() || {}).skills || []).forEach(s => out[s] = out[s] || 'предыстория');
@@ -454,12 +495,16 @@
   }
   const raceSkillChoices = () => (sub() && sub().skill_choices) || (race() && race().skill_choices) || 0;
   const skillLimit = () => (cls() ? cls().skill_count : 0) + raceSkillChoices();
-  function hpAuto() {
-    const c = cls(); if (!c) return null;
-    const con = mod(scores().con), hd = c.hit_die;
-    const per = ((sub() || {}).hp_per_level || 0) + st.feats.reduce((s, f) => s + ((F[f] || {}).hp_per_level || 0), 0) +
-      classRows().reduce((s, r) => s + (r.hp_lvl || 0), 0);
-    return Math.max(st.level, hd + con + (st.level - 1) * (hd / 2 + 1 + con) + per * st.level);
+  // хиты сверх костей и Телосложения: раса, черты и умения — за каждый уровень (умение класса — за уровни своего класса)
+  function hpPer() {
+    const per = ((sub() || {}).hp_per_level || 0) + st.feats.reduce((s, f) => s + ((F[f] || {}).hp_per_level || 0), 0);
+    return per * MC.heroLv() + classRows().reduce((s, r) => s + (r.hp_lvl || 0) * r.who.level, 0);
+  }
+  const hpAuto = () => cls() ? Math.max(MC.heroLv(), PL.hpSum() + hpPer()) : null;        // кости — вписанные в «Пройденных уровнях» или средние
+  // свои выборы черты — в других разделах: «Одарённый» — навыки, «Посвящённый в магию» — заклинания
+  function featMore(f) {
+    const own = (D.extra_picks['feat:' + f] || []).some(r => r.set && !String(r.set).startsWith('asi_')), prof = profPicker.resolve().pending.some(x => x.id.includes('feat:' + f));
+    return (own ? [['choices', 'Выборы класса']] : []).concat(prof ? [['prof', 'Владения и языки']] : []);
   }
 
   // ---- универсальный список с описанием справа ----
@@ -472,8 +517,13 @@
     function hold(id, fn) {
       const was = item(id), y = was && was.getBoundingClientRect().top;
       fn();
-      const now = cfg.near && was && item(id);
+      const now = was && item(id);
       if (now) window.scrollBy({top: now.getBoundingClientRect().top - Math.max(y, 130), behavior: 'instant'});      // 130 — ниже шапки
+    }
+    // телефон: начало описания поднимается к середине экрана — внизу его закрывала бы полоса «Сохранить»
+    function lift() {
+      const d = NARROW.matches && el.querySelector('.picker-detail'), over = d ? d.getBoundingClientRect().top - innerHeight * .42 : 0;
+      if (over > 0) window.scrollBy({top: over, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
     }
     function draw() {
       const items = cfg.items(), sel = cfg.selected();
@@ -502,19 +552,22 @@
             : '<button type="button" class="btn" data-pick>Выбрать</button>') + '</div></div>';
       }
       el.innerHTML = html;
-      if (cfg.near && preview && NARROW.matches) {      // на телефоне описание — сразу под нажатой строкой, а не под всем списком
-        const ul = el.querySelector('.picker-list'), rest = ul.cloneNode(false), li = item(preview).parentElement;
+      if (preview && NARROW.matches) {      // на телефоне описание — сразу под нажатой строкой (у плиток — под их рядом), а не под всем списком
+        const ul = el.querySelector('.picker-list'), rest = ul.cloneNode(false);
+        let li = item(preview).parentElement;
+        const top = li.offsetTop;
+        while (li.nextElementSibling && li.nextElementSibling.offsetTop === top && li.offsetHeight) li = li.nextElementSibling;
         while (li.nextSibling) rest.append(li.nextSibling);
         ul.after(el.querySelector('.picker-detail'), rest);
       }
     }
     el.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b || !el.contains(b)) return;
-      if (b.dataset.id) hold(b.dataset.id, () => { preview = preview === b.dataset.id ? null : b.dataset.id; draw(); });
+      if (b.dataset.id) hold(b.dataset.id, () => { preview = preview === b.dataset.id ? null : b.dataset.id; draw(); }), lift();
       else if (b.hasAttribute('data-close')) hold(preview, () => { preview = null; draw(); });
       else if (b.hasAttribute('data-pick')) hold(preview, () => { cfg.onPick(preview); preview = null; refresh(); });
     });
-    if (cfg.near) NARROW.addEventListener('change', draw);
+    NARROW.addEventListener('change', draw);
     pickers.push(draw);
     return draw;
   }
@@ -611,11 +664,23 @@
       ['Скорость', s.speed ? s.speed + ' фт.' : ''], ['Тёмное зрение', s.darkvision ? s.darkvision + ' фт.' : '']])) + traitList(s.traits, 'race:' + race().id),
     onPick: id => { if (st.subrace !== id) { st.subrace = id; st.race_ability_choices = []; } },
   });
+  // класс сменили — выборы прежнего класса больше не подходят: говорим, что именно убрано
+  function classLost() {
+    const old = cls(), gone = subcls() ? [`подкласс «${subcls().name}»`] : [];
+    Object.entries(st.choices || {}).forEach(([k, v]) => { if (v && v.length && OPT[k]) gone.push(OPT[k].name + (v.length > 1 ? ` (${v.length})` : '')); });
+    const p = $('#class-lost'); if (!old || !gone.length) return;
+    p.textContent = `Был класс «${old.name}». Убрано вместе с ним: ${gone.join(', ')}. Выберите заново под новый класс.`; p.hidden = false;
+  }
   picker($('#pk-class'), {
     className: 'pk-cards pk-classes', card: c => artBox(c, 'classes'),
-    items: () => zeroLock().class ? D.classes.filter(c => c.id === zeroLock().class) : D.classes, selected: () => [st.class],
-    itemClass: c => zeroTaken('class', c.id) ? 'locked' : '', locked: c => zeroTaken('class', c.id), lockText: () => 'занято',
-    blocked: c => zeroTaken('class', c.id) ? 'Этот класс в отряде уже занят: в кампании классы не повторяются.' : '',
+    items: () => adding ? D.classes.filter(c => !MC.lv(c.id)) : zeroLock().class ? D.classes.filter(c => c.id === zeroLock().class) : D.classes, selected: () => adding ? [] : [st.class],
+    itemClass: c => !adding && zeroTaken('class', c.id) ? 'locked' : '', locked: c => !adding && zeroTaken('class', c.id), lockText: () => 'занято',
+    problem: c => adding && campRules().multiclass === 'book' && MC.missing(c.id).length ? 'нужно: ' + MC.need(c.id) : '',
+    blocked: c => {
+      if (!adding) return zeroTaken('class', c.id) ? 'Этот класс в отряде уже занят: в кампании классы не повторяются.' : '';
+      const no = IS_ADMIN || campRules().multiclass !== 'book' ? [] : MC.lacks(MC.mine().map(x => x.id).concat(c.id));
+      return no.length ? 'По книге не хватает характеристик. ' + no.join('. ') + '.' : '';
+    },
     meta: c => `к${c.hit_die} · ${c.primary}`,
     summary: c => c.spellcasting ? 'Магия: ' + AB.find(a => a.id === c.spellcasting).name : 'Без заклинаний от класса',
     render: c => `<div class="pk-hero">${artBox(c, 'classes')}<div><p>${rlText('class:' + c.id, c.desc)}</p></div></div>` + dl([
@@ -626,17 +691,20 @@
       [c.subclass_label, `с ${c.subclass_level} уровня: ` + esc(openSubs(c).map(s => s.name).join(', ') || 'в кампании выключены')],
       ['Снаряжение', esc(c.equipment)],
     ]) + '<h4>Умения 1 уровня</h4>' + traitList(c.features, 'class:' + c.id),
-    onPick: id => { if (st.class !== id) { st.class = id; st.subclass = ''; st.choices = {}; rehomeSpells(); } },
+    onPick: id => {
+      if (adding) { if (MC.add(id)) { adding = false; edCls = spCls = id; } return; }
+      if (st.class !== id) { classLost(); st.class = id; st.subclass = ''; st.choices = {}; rehomeSpells(); }
+    },
   });
   const srcTag = src => src && src !== 'PHB' ? ` <span class="src-tag" title="${esc(D.sources[src] || src)}">${esc(src)}</span>` : '';
-  picker($('#pk-subclass'), {
+  picker($('#pk-subclass'), lensed(inEd, {
     items: () => !cls() ? [] : cls().subclasses.filter(s => s.id === st.subclass || openSubs(cls()).includes(s)).filter(subFits), selected: () => [st.subclass],
     problem: s => subOff(st.class, s.id) ? 'выключен в кампании' : '',
     meta: s => s.src && s.src !== 'PHB' ? (D.sources[s.src] || s.src) : '',
     render: s => `<p>${rlText('class:' + cls().id, s.desc)}</p>` + (s.only ? '<p class="muted small">Только для дварфов.</p>' : '') +
       (subFeatures(s.id).length ? '<h4>Умения</h4><ul class="traits">' + subFeatures(s.id).map(f => `<li><b>${esc(f.feature)}</b> (${f.lvl} ур.)</li>`).join('') + '</ul>' : ''),
     onPick: id => { st.subclass = id; },
-  });
+  }));
   // предыстория может давать черту сверх положенных: единственную ставим сразу, прежнюю убираем вместе с прежней предысторией
   function setBackground(id) {
     const old = featSlots().own, next = B[id] || {}, ids = next.feats || [];
@@ -674,9 +742,9 @@
       if (st.race !== lk.race) st.race_ability_choices = [];
       st.race = lk.race; st.subrace = lk.subrace || '';
     }
-    if (lk.class && st.class !== lk.class) { st.class = lk.class; st.subclass = ''; st.choices = {}; rehomeSpells(); }
+    if (lk.class && st.class !== lk.class) { MC.single(); st.class = lk.class; st.subclass = ''; st.choices = {}; rehomeSpells(); }
     if (st.race && zeroTaken('race', topRace(st.race))) { st.race = ''; st.subrace = ''; st.race_ability_choices = []; }
-    if (st.class && zeroTaken('class', st.class)) { st.class = ''; st.subclass = ''; st.choices = {}; }
+    if (st.class && zeroTaken('class', st.class)) { MC.single(); st.class = ''; st.subclass = ''; st.choices = {}; }
     [['race', 'Раса выбрана запиской нулевой сессии. Изменить её может только Мастер.'],
      ['class', 'Класс выбран запиской нулевой сессии. Изменить его может только Мастер.']].forEach(([kind, text]) => {
       const note = $('#zero-' + kind + '-note'), dice = document.querySelector(`#sec-${kind} [data-rnd="${kind}"]`);
@@ -684,7 +752,15 @@
       if (dice) dice.style.display = lk[kind] ? 'none' : '';       // у кнопки свой display — hidden его не скроет
     });
   }
-  if (FRESH) st.level = campRules().start_level;
+  // герой игрока начинает со стартового уровня кампании; Мастер мог поменять его, пока черновик ждал
+  function startLevel() {
+    if (IS_EDIT || !(LOCK_LEVEL || FRESH)) return 0;
+    const was = MC.heroLv(), n = campRules().start_level;
+    if (was === n) return 0;
+    MC.setTotal(n);
+    return FRESH ? 0 : was;
+  }
+  let levelWas = startLevel();
   ensureMethod();
   const campOff = () => new Set(campRules().feats_off);
   // опциональные правила Tasha (умения классов и дополнительные списки заклинаний) Мастер может выключить в кампании
@@ -705,7 +781,9 @@
     const off = campOff(), c = cls();
     const free1 = off.has(1) ? 0 : 1, extra = (sub() || {}).free_feat || 0;
     const one = !!(extra && free1 && campRules().variant_feat === false), variant = one ? 0 : extra;      // у варианта человека черта одна
-    const asi = (D.asi_levels[c ? c.id : ''] || D.asi_levels.default).filter(l => l <= st.level && !off.has(l));
+    // уровень, отданный под +2 или +1/+1 («Пройденные уровни»), черту уже не даёт
+    const spent = r => ['2', '11'].includes((st.asi_picks[r.key] || {}).m);
+    const asi = c ? PL.rows().filter(r => !off.has(r.level) && !spent(r)).map(r => r.level) : D.asi_levels.default.filter(l => l <= st.level && !off.has(l));
     const bg = ((B[st.background] || {}).feats || []).filter(id => F[id]);
     return {free1, variant, free: free1 + variant, asi, total: free1 + variant + asi.length + (bg.length ? 1 : 0), off, one,
       bg, own: st.feats.find(id => bg.includes(id)) || ''};
@@ -713,7 +791,7 @@
   const ownsProf = key => !!profPicker.resolve().owned[key];
   function canCast() {
     if (!cls()) return false;
-    if (maxSpellLevel() > 0) return true;
+    if (MC.each(maxSpellLevel).some(n => n > 0)) return true;
     // врождённая магия расы (тифлинг, дроу, высший эльф…): ищем её по названиям особенностей
     return [race(), sub()].filter(Boolean).some(x => x.innate || (x.traits || []).some(t => /магия|заговор|колдовство|наследие|заклинани/i.test(t[0])));
   }
@@ -730,12 +808,12 @@
     const r = race() || {}, s = sub() || {}, b = B[st.background] || {}, low = x => String(x || '').toLowerCase();
     const races = [r.id, r.like, r.kin, r.of].filter(Boolean);
     return {races: races.concat(races.map(id => id + '/' + s.id)), bgs: [b.id, b.like], small: low(s.size || r.size).includes('маленьк'), race: low(`${r.like || r.id || ''}/${s.id || ''}|${r.name || ''}|${s.name || ''}`),
-      bg: low(`${b.like || b.id || ''}|${b.name || ''}`), cast: maxSpellLevel() > 0,
+      bg: low(`${b.like || b.id || ''}|${b.name || ''}`), cast: MC.each(maxSpellLevel).some(n => n > 0),
       martial: ownsProf('weapon:martial') || D.weapons.some(w => w.category === 'martial' && ownsProf('weapon:' + w.id))};
   }
   function needOk(n, x) {
     if (n.any || n.all) { const got = (n.any || n.all).map(m => needOk(m, x)), win = !!n.any; return got.includes(win) ? win : got.includes(null) ? null : !win; }
-    if (n.lvl) return st.level >= n.lvl;
+    if (n.lvl) return MC.heroLv() >= n.lvl;
     if (n.race) return new RegExp(n.race).test(x.race);
     if (n.no_race) return !new RegExp(n.no_race).test(x.race);
     if (n.bg) return new RegExp(n.bg).test(x.bg);
@@ -746,7 +824,7 @@
     // условия из формы Мастера (turntables/feat_edit.py)
     if (n.ab) return n.ab.some(a => scores()[a] >= n.min);
     if (n.owned) return n.owned.some(k => ownsProf(k) || k.startsWith('weapon:') && D.weapons.some(w => 'weapon:' + w.id === k && ownsProf('weapon:' + w.category)));
-    if (n.cls_ids) return n.cls_ids.includes(st.class);
+    if (n.cls_ids) return n.cls_ids.some(id => MC.lv(id));
     if (n.race_ids) return n.race_ids.some(id => x.races.includes(id));
     if (n.bg_ids) return n.bg_ids.some(id => x.bgs.includes(id));
     if (n.feat_any) return st.feats.some(f => F[f] && (n.feat_any.includes(f) || n.feat_any.includes(F[f].like)));
@@ -759,23 +837,37 @@
     return fn ? fn() : need ? needOk(need, needFacts()) : f.need_spec && !f.pre_own ? true : null;
   };
   // место предыстории занимает только её черта
-  const featsLeft = () => { const sl = featSlots(); return sl.total - (sl.bg.length && !sl.own ? 1 : 0) - st.feats.length; };
-  picker($('#pk-feats'), {
-    items: () => D.feats.filter(f => st.feats.includes(f.id) || !featOff(f.id)), selected: () => st.feats, multi: true, near: true,
+  // место за уровень — в «Пройденных уровнях»: здесь остаются бесплатные черты, черта предыстории и уровни, учтённые раньше
+  const oldAsi = () => PL.rows().filter(r => PL.state(r.key) === 'old' && !campOff().has(r.level));
+  const featRoom = sl => sl.free + (sl.bg.length ? 1 : 0) + oldAsi().length;
+  const featsLeft = () => { const sl = featSlots(); return featRoom(sl) - (sl.bg.length && !sl.own ? 1 : 0) - PL.loose().length; };
+  const featCfg = {
+    items: () => D.feats.filter(f => st.feats.includes(f.id) || !featOff(f.id)), selected: () => st.feats, multi: true,
     group: f => f.own || !f.src ? 'Своё' : D.sources[f.src] || f.src,
     meta: f => f.pre ? 'Требование: ' + f.pre : '',
     problem: f => featOff(f.id) ? 'выключена в кампании' : featReq(f) === false && !st.feats.includes(f.id) ? 'требование не выполнено' : '',
     blocked: f => {
       const sl = featSlots(), forBg = sl.bg.length && !sl.own;
       if (!IS_ADMIN && featsLeft() <= 0 && forBg && !sl.bg.includes(f.id)) return `Осталось место только для черты от предыстории: ${sl.bg.map(id => '«' + F[id].name + '»').join(' или ')}.`;
-      if (!IS_ADMIN && featsLeft() <= 0 && !forBg) return sl.total ? 'Все положенные черты уже выбраны. Чтобы взять другую, уберите одну крестиком в плашке выше.' : 'Мастер не разрешил черты этому герою.';
+      if (!IS_ADMIN && featsLeft() <= 0 && !forBg) return PL.rows().length > oldAsi().length ? 'Черту за уровень берут в разделе «Пройденные уровни».'
+        : sl.total ? 'Все положенные черты уже выбраны. Чтобы взять другую, уберите одну крестиком в плашке выше.' : 'Мастер не разрешил черты этому герою.';
       if (!IS_ADMIN && featReq(f) === false) return 'Требование не выполнено: ' + f.pre + '. Чтобы выбрать черту, поднимите характеристику или возьмите нужное владение.';
       return '';
     },
     render: f => (f.pre ? `<p class="${featReq(f) === false ? 'warn-text' : 'muted'}">Требование: ${esc(f.pre)}${featReq(f) === true ? ' (выполнено)' : featReq(f) === false ? ' (не выполнено)' : ' (проверьте у Мастера)'}</p>` : '') + `<p>${rlText('feat:' + f.id, f.desc)}</p>`
       + ((f.gives || []).length ? dl(f.gives.map(x => [x[0], esc(x[1])])) : ''),
     onPick: id => { st.feats = st.feats.includes(id) ? st.feats.filter(f => f !== id) : st.feats.concat(id); },
-  });
+  };
+  picker($('#pk-feats'), featCfg);
+  const again = f => F[f] && F[f].kind === 'elemental_adept';        // единственная черта, которую берут несколько раз
+  const drawPasFeats = picker(pasHost.querySelector('#pas-feats'), Object.assign({}, featCfg, {
+    items: () => { const q = pasHost.querySelector('#pas-q').value.trim().toLowerCase(); return D.feats.filter(f => (f.id === PL.featNow() || !featOff(f.id)) && (!q || f.name.toLowerCase().includes(q))); },
+    selected: () => [PL.featNow()], multi: false,
+    blocked: f => PL.featWhy(f.id, again(f.id)) || (!IS_ADMIN && featReq(f) === false ? 'Требование не выполнено: ' + f.pre + '.' : ''),
+    problem: f => featOff(f.id) ? 'выключена в кампании' : PL.featWhy(f.id, again(f.id)) ? 'уже есть' : featReq(f) === false ? 'требование не выполнено' : '',
+    onPick: id => PL.takeFeat(id),
+  }));
+  pasHost.querySelector('#pas-q').addEventListener('input', () => drawPasFeats());
   // «Стихийный адепт» (и черту на его основе) можно брать несколько раз — каждый раз с другим видом урона (выбирается в «Выборах»)
   const repTaken = () => st.feats.filter(f => F[f] && F[f].kind === 'elemental_adept');
   const repLeft = () => 5 - repTaken().length;
@@ -797,8 +889,15 @@
     if (sl.bg.length) tickets.push({cls: 'free', lab: 'Предыстория', sub: sl.own ? 'черта от предыстории' : featNames(sl.bg), at: st.feats.indexOf(sl.own), fixed: sl.bg.length === 1});
     if (sl.free1) tickets.push({cls: 'free', lab: '1 уровень', sub: sl.one ? 'бесплатная черта, она же от расы' : 'бесплатная черта'});
     if (sl.variant) tickets.push({cls: 'free', lab: 'Раса', sub: 'черта варианта человека'});
-    sl.asi.forEach(l => tickets.push({cls: 'asi', lab: l + ' уровень', sub: 'вместо повышения характеристик'}));
-    const rest = st.feats.map((_, i) => i).filter(i => !sl.own || i !== st.feats.indexOf(sl.own));      // остальные — по порядку
+    const busy = new Set();       // черты, взятые в «Пройденных уровнях», — за своим уровнем
+    PL.rows().forEach(r => {
+      const p = st.asi_picks[r.key] || {}, lab = (MC.multi() ? C[r.cls].name + ', ' : '') + r.level + ' уровень';
+      if (p.m === 'old' && !sl.off.has(r.level)) tickets.push({cls: 'asi', lab, sub: 'вместо повышения характеристик'});
+      if (p.m !== 'feat') return;
+      let at = st.feats.length - 1; while (at >= 0 && (st.feats[at] !== p.f || busy.has(at))) at--;
+      busy.add(at); tickets.push({cls: 'asi', lab, sub: 'вместо повышения характеристик', at, key: r.key});
+    });
+    const own = sl.own ? st.feats.indexOf(sl.own) : -1, rest = st.feats.map((_, i) => i).filter(i => i !== own && !busy.has(i));      // остальные — по порядку
     tickets.forEach(t => { if (t.at === undefined) t.at = rest.length ? rest.shift() : -1; });
     rest.forEach(at => tickets.push({cls: 'extra', lab: 'Лишняя', sub: 'сверх положенного', at}));
     let h = '<div class="ft-slots">';
@@ -807,14 +906,15 @@
       const bad = f && featReq(f) === false;
       h += `<div class="ft-slot ${t.cls} ${f ? 'filled' : 'empty'}${bad ? ' bad' : ''}"><span class="ft-lab">${esc(t.lab)}</span>` +
         `<b>${f ? esc(f.name) : (t.cls === 'free' ? 'нужно выбрать' : 'по желанию')}</b><small>${t.sub}${bad ? ' (требование не выполнено)' : ''}</small>` +
-        (f && !t.fixed ? `<button type="button" class="ft-x" data-unfeat="${t.at}" title="Убрать черту «${esc(f.name)}»" aria-label="Убрать черту ${esc(f.name)}">×</button>` : '') + '</div>';
+        (f && !t.fixed ? `<button type="button" class="ft-x" ${t.key ? `data-unlevel="${t.key}"` : `data-unfeat="${t.at}"`} title="Убрать черту «${esc(f.name)}»" aria-label="Убрать черту ${esc(f.name)}">×</button>` : '') + '</div>';
     });
     h += '</div>';
-    const off = [...sl.off].sort((a, b) => a - b);
+    const off = [...sl.off].sort((a, b) => a - b), late = oldAsi().length, took = PL.feats().length, more = PL.rows().length > late;
     box.innerHTML = (sl.total || st.feats.length
-      ? `<p class="sec-hint">Выбрано <b>${st.feats.length}</b> из <b>${sl.total}</b>: ` +
+      ? `<p class="sec-hint">Выбрано <b>${st.feats.length}</b> из <b>${featRoom(sl) + took}</b>: ` +
         (sl.free ? `<b>${sl.free}</b> ${plural(sl.free, 'бесплатная', 'бесплатные', 'бесплатных')}` : 'бесплатных нет') + (sl.bg.length ? ', <b>1</b> от предыстории' : '') +
-        (sl.asi.length ? `, ${sl.asi.length} по желанию вместо повышения характеристик (+2 к одной или +1 к двум).` : '.') + '</p>'
+        (late ? `, ${late} по желанию вместо повышения характеристик (+2 к одной или +1 к двум).` : '.') +
+        (more ? ' Черту вместо повышения характеристик берут в разделе <button type="button" class="linkbtn" data-go-past>«Пройденные уровни»</button>.' : '') + '</p>'
       : '<p class="sec-hint">В этой кампании Мастер не разрешил черты на текущем уровне героя.</p>') +
       (st.feats.length || sl.total ? h : '') +
       (sl.one ? '<p class="muted small">В этой кампании у варианта человека на 1 уровне одна черта, а не две.</p>' : '') +
@@ -822,6 +922,8 @@
     $('#pk-feats').hidden = !(sl.total || st.feats.length);
   }
   $('#feat-slots').addEventListener('click', e => {
+    if (e.target.closest('[data-go-past]')) { openSec('past'); return; }
+    const lv = e.target.closest('[data-unlevel]'); if (lv) { PL.drop(lv.dataset.unlevel); refresh(); return; }
     const b = e.target.closest('[data-unfeat]'); if (!b) return;
     st.feats.splice(+b.dataset.unfeat, 1); refresh();
   });
@@ -837,7 +939,7 @@
 
   // ---- характеристики ----
   function drawAbilities() {
-    const m = st.ability_method, rc = racial(), rule = asiRule(), fa = featAsi(), ba = bgAsi(), c = cls();
+    const m = st.ability_method, rc = racial(), rule = asiRule(), fa = featAsi(), ba = bgAsi(), c = cls(), lv = PL.recorded();
     const okMethods = campRules().methods, budget = campRules().pb_total;
     let h = '<div class="seg methods" role="radiogroup" aria-label="Способ распределения характеристик">' +
       [['standard', 'Стандартный набор', '15, 14, 13, 12, 10, 8'], ['pointbuy', 'Покупка очков', budget + ' очков, от 8 до 15'], ['manual', 'Вручную', 'броски или свои числа']]
@@ -869,7 +971,8 @@
         `<div class="ab-bon"><span title="Бонус от расы">Раса <b>${rc[a.id] ? fmt(rc[a.id]) : '—'}</b></span>` +
         (fa[a.id] ? `<span title="От черты (выбрано в разделе «Выборы класса»)">Черта <b>+${fa[a.id]}</b></span>` : '') +
         (ba[a.id] ? `<span title="От предыстории">Предыстория <b>${fmt(ba[a.id])}</b></span>` : '') +
-        `<label title="Повышения уровня, предметы и всё остальное">Прочее <input type="number" min="-10" max="10" class="mini" data-extra="${a.id}" value="${+st.abilities_extra[a.id] || 0}"></label></div></div>`;
+        (lv[a.id] ? `<span title="Повышения характеристик из «Пройденных уровней»">Уровни <b>+${lv[a.id]}</b></span>` : '') +
+        `<label title="${PL.rows().length ? 'Предметы и всё остальное; повышения за уровни — в «Пройденных уровнях»' : 'Повышения уровня, предметы и всё остальное'}">Прочее <input type="number" min="-10" max="10" class="mini" data-extra="${a.id}" value="${PL.manual(a.id)}"></label></div></div>`;
     }).join('') + '</div><p id="ab-warn" class="warn-text" hidden></p>';
     $('#abil').innerHTML = h;
     updateDerived();
@@ -886,28 +989,28 @@
     const t = e.target;
     if (t.name === 'abm') {
       setMethod(t.value);
-      drawAbilities(); refreshSkills(); headers();
+      drawAbilities(); refreshSkills(); PL.draw(); headers();
     } else if (t.dataset.raceAsiMode !== undefined) {
       st.race_ability_variant = t.value; st.race_ability_choices = [];
-      drawAbilities(); refreshSkills(); headers();
+      drawAbilities(); refreshSkills(); PL.draw(); headers();
     } else if (t.dataset.asi !== undefined) {
       const i = +t.dataset.asi, ch = Array.from({length: asiAmounts(asiRule()).length}, (_, j) => st.race_ability_choices[j] || '');
       ch.forEach((v, j) => { if (j !== i && v === t.value) ch[j] = ''; });
       ch[i] = t.value; st.race_ability_choices = ch;
-      drawAbilities(); refreshSkills(); headers();
+      drawAbilities(); refreshSkills(); PL.draw(); headers();
     } else if (t.dataset.base && st.ability_method === 'standard') {
       const id = t.dataset.base, nv = +t.value, old = +st.abilities_base[id];
       const other = AB.find(a => a.id !== id && +st.abilities_base[a.id] === nv);
       if (other) st.abilities_base[other.id] = old;
-      st.abilities_base[id] = nv; drawAbilities(); refreshSkills(); headers();
+      st.abilities_base[id] = nv; drawAbilities(); refreshSkills(); PL.draw(); headers();
     }
   });
   $('#abil').addEventListener('input', e => {
     const t = e.target;
     if (t.dataset.base && st.ability_method === 'manual') st.abilities_base[t.dataset.base] = Math.max(1, Math.min(30, +t.value || 0));
-    else if (t.dataset.extra) st.abilities_extra[t.dataset.extra] = Math.max(-10, Math.min(10, +t.value || 0));
+    else if (t.dataset.extra) PL.setManual(t.dataset.extra, +t.value || 0);
     else return;
-    updateDerived(); refreshSkills(); headers();
+    updateDerived(); refreshSkills(); PL.draw(); headers();
   });
   $('#abil').addEventListener('click', e => {
     const b = e.target.closest('[data-pb]'); if (!b) return;
@@ -915,11 +1018,18 @@
     if (nv < 8 || nv > 15) return;
     const before = st.abilities_base[id]; st.abilities_base[id] = nv;
     if (pbSpent() > campRules().pb_total) { st.abilities_base[id] = before; return; }
-    drawAbilities(); refreshSkills(); headers();
+    drawAbilities(); refreshSkills(); PL.draw(); headers();
   });
+  const RULED = {{ (ruled_secs or [])|tojson }};      // разделы, где отступление от правил Мастер уже разрешил
+  const abCap = id => MC.lv('barbarian') >= 20 && (id === 'str' || id === 'con') ? 24 : 20;
+  // характеристики не сходятся с правилами: чужой способ, не тот набор, не те очки или число выше предела
+  function abilitiesOff(sc) {
+    const m = st.ability_method, r = campRules(), base = AB.map(a => +st.abilities_base[a.id]);
+    return !r.methods.includes(m) || (m === 'standard' && [...base].sort((a, b) => b - a).join() !== '15,14,13,12,10,8') ||
+      (m === 'pointbuy' && pbSpent() !== r.pb_total) || AB.some(a => sc[a.id] > abCap(a.id));
+  }
   function updateDerived() {
-    const sc = scores(), over = [];
-    const cap = id => cls() && cls().id === 'barbarian' && st.level >= 20 && (id === 'str' || id === 'con') ? 24 : 20;
+    const sc = scores(), over = [], cap = abCap;
     AB.forEach(a => {
       const t = document.querySelector(`[data-total="${a.id}"]`), m = document.querySelector(`[data-mod="${a.id}"]`);
       if (t) t.textContent = sc[a.id];
@@ -935,7 +1045,9 @@
     if (fill) fill.style.width = Math.min(100, pbSpent() / campRules().pb_total * 100) + '%';
     const auto = hpAuto();
     $('#f-hp').placeholder = auto ? `авто: ${auto}` : 'выберите класс';
-    $('#hp-note').textContent = auto ? `Если оставить пустым, будет ${auto} (кость хитов класса по среднему + модификатор Телосложения за каждый уровень).` : '';
+    $('#hp-note').textContent = !auto ? '' : Object.keys(st.hp_rolls).length ? `Если оставить пустым, будет ${auto}: по костям, вписанным за уровни.`
+      : `Если оставить пустым, будет ${auto} (кость хитов класса по среднему + модификатор Телосложения за каждый уровень).`;
+    $('#hp-past').hidden = MC.heroLv() < 2 || !auto;
   }
 
   // ---- навыки ----
@@ -952,7 +1064,7 @@
         (on ? `<button type="button" class="expert-btn${ex ? ' on' : ''}" data-expert="${s.id}" aria-pressed="${ex}" title="Компетентность: двойной бонус мастерства (плут, бард, домен знаний…)">★</button>` : '') + profPicker.skillBtn('skill:' + s.id, plan) + '</div>';
     });
     // плут может отдать ★ воровским инструментам вместо одного из навыков
-    const toolEx = 'tool:thieves-tools', toolOk = (cls() || {}).id === 'rogue' && !!plan.owned[toolEx], tex = toolOk && st.expertise.includes(toolEx);
+    const toolEx = 'tool:thieves-tools', toolOk = MC.lv('rogue') > 0 && !!plan.owned[toolEx], tex = toolOk && st.expertise.includes(toolEx);
     st.expertise = st.expertise.filter(x => x === toolEx ? toolOk : plan.owned['skill:' + x]);
     if (toolOk) h += `<div class="skill on${tex ? ' expert' : ''}"><span class="sk-bonus">${fmt(mod(sc.dex) + p * (tex ? 2 : 1))}</span>` +
       `<span class="sk-main">Воровские инструменты <small>${short.dex}</small><em>инструмент: компетентность плута вместо одного из навыков</em></span>` +
@@ -961,7 +1073,7 @@
       (expAllowed() || st.expertise.length ? ` Выбрано ★: <b>${st.expertise.length}</b> из ${expAllowed()}.` : '') + '</p><p class="warn-text small" id="exp-note"></p>';
   }
   // сколько компетентностей дают умения класса на этом уровне (плут 1 и 6, бард 3 и 10) — предел ★ (R23)
-  function expAllowed() { return (D.expertise_levels[(cls() || {}).id] || []).reduce((s, [lv, n]) => s + (lv <= st.level ? n : 0), 0); }
+  function expAllowed() { return MC.mine().reduce((sum, c) => (D.expertise_levels[c.id] || []).reduce((s, [lv, n]) => s + (lv <= c.level ? n : 0), sum), 0); }
   $('#skills').addEventListener('click', e => {
     const b = e.target.closest('[data-expert]'); if (!b) return;
     e.preventDefault();
@@ -994,7 +1106,12 @@
       ta.value = (ta.value ? ta.value.replace(/\s*$/, '') + '\n' : '') + eq.join('\n');
       st.equipment = ta.value; headers();
     };
-    const k = c && c.spellcasting ? c.spellcasting : (subcls() && D.casters.third.includes(subcls().id) ? 'int' : null);
+    drawSpellTabs();
+    MC.lens(spCls, spellHints);
+    drawFeatRep();
+  }
+  function spellHints() {
+    const c = cls(), k = c && c.spellcasting ? c.spellcasting : (subcls() && D.casters.third.includes(subcls().id) ? 'int' : null);
     if (k) {
       const m = mod(scores()[k]) + prof(), mx = maxSpellLevel();
       $('#spell-note').textContent = `Базовая характеристика: ${AB.find(a => a.id === k).name}. Сл спасброска ${8 + m}, бонус атаки ${fmt(m)}. ` +
@@ -1008,8 +1125,23 @@
       gr.sort((a, b) => a.level - b.level).map(s => s.name).join(', ') + '.';
     drawChosenSpells();
     drawSpellCount();
-    drawFeatRep();
   }
+  // мультикласс: заклинания выбирают отдельно для каждого класса, по его уровню и его списку
+  const spellHosts = () => MC.mine().filter(c => MC.lens(c.id, spellClass));
+  function drawSpellTabs() {
+    const el = $('#sp-tabs'), hosts = MC.multi() ? spellHosts() : [];
+    if (!hosts.some(c => c.id === spCls)) spCls = (hosts[0] || {}).id || '';
+    el.hidden = hosts.length < 2;
+    el.innerHTML = el.hidden ? '' : hosts.map(c => {
+      const sp = MC.lens(c.id, spellStatus), n = MC.lens(c.id, () => pickedSpells().length);
+      return `<button type="button" class="mcl-tab${c.id === spCls ? ' on' : ''}" data-sp-cls="${c.id}" aria-pressed="${c.id === spCls}">${ic('k-' + c.id)}<span><b>${esc(C[c.id].name)} ${c.level}</b><small>${spellShort(sp) ? 'нужно выбрать' : n ? `выбрано ${n}` : 'не выбраны'}</small></span></button>`;
+    }).join('');
+  }
+  $('#sp-tabs').addEventListener('click', e => {
+    const b = e.target.closest('[data-sp-cls]'); if (!b) return;
+    spCls = b.dataset.spCls; refresh();
+    const on = $(`#sp-tabs [data-sp-cls="${spCls}"]`); if (on) on.focus({preventScroll: true});
+  });
 
   // ---- заголовки разделов, лист героя справа и «Путь героя» ----
   const nz = v => v && String(v).trim();
@@ -1041,6 +1173,11 @@
       if (!isWizard()) st.prepared_ids = [];
     }
   }
+  // уже дано умением, чертой, расой или выбором: сервер такое своим выбором класса не считает
+  function givenSpells() {
+    const ex = spellExtras(), slots = activeSlots();
+    return new Set(ex.always.concat(ex.granted, ex.cantrips, ...Object.keys(slots).filter(k => (OPT[k] || {}).type === 'spell' && !OPT[k].book).map(k => validChosen(k, slots[k]))));
+  }
   // сколько заговоров и заклинаний положено по таблицам класса — те же числа проверяет сервер
   function spellStatus() {
     const c = cls(); if (!c || (st.spell_ids.length && !SPELLS.length)) return null;
@@ -1052,28 +1189,34 @@
     else if (cnt.known[c.id]) wantS = cnt.known[c.id][L - 1];
     const prepared = prepLimit();
     if (wantC == null && wantS == null && prepared == null && !prepList()) return null;
-    const mine = st.spell_ids.map(i => SPI[i]).filter(Boolean);
+    const given = givenSpells(), mine = st.spell_ids.map(i => SPI[i]).filter(s => s && !given.has(s.id));
     // подготовленные на день (R24) — отдельно; «всегда подготовленные» подкласса в счёт не входят
     const alw = spellExtras().always, haveP = PREP[c.id] ? st.prepared_ids.filter(i => SPI[i] && SPI[i].level > 0 && !alw.includes(i)).length : 0;
     return {wantC, wantS, prepared, haveP, haveC: mine.filter(x => x.level === 0).length, haveS: mine.filter(x => x.level > 0).length,
             labelS: c.id === 'wizard' ? 'в книге заклинаний' : 'известные заклинания'};
   }
   const spellShort = sp => !sp ? false : (sp.wantC != null && sp.haveC < sp.wantC) || (sp.wantS != null && sp.haveS < sp.wantS) || (sp.prepared != null && sp.haveP < 1 && maxSpellLevel() > 0);
+  const spellLater = sp => !!sp && !sp.wantC && !sp.wantS && !maxSpellLevel();      // паладин и следопыт 1 уровня: заклинания ещё впереди
   const spellOver = sp => !sp ? false : (sp.wantC != null && sp.haveC > sp.wantC) || (sp.wantS != null && sp.haveS > sp.wantS) || sp.haveP > (sp.prepared || 0);
   function drawSpellCount() {
     const sp = spellStatus(), el = $('#sp-count');
     if (!sp) { el.innerHTML = ''; return; }
     const pill = (lab, have, want) => `<span class="spc ${have === want ? 'ok' : have > want ? 'over' : 'low'}"><small>${lab}</small><b>${have}<i> / ${want}</i></b></span>`;
-    el.innerHTML = (sp.wantC ? pill('Заговоры', sp.haveC, sp.wantC) : '') + (sp.wantS != null ? pill(sp.labelS[0].toUpperCase() + sp.labelS.slice(1), sp.haveS, sp.wantS) : '') +
+    el.innerHTML = (sp.wantC ? pill('Заговоры', sp.haveC, sp.wantC) : '') + (sp.wantS || (sp.wantS != null && sp.haveS) ? pill(sp.labelS[0].toUpperCase() + sp.labelS.slice(1), sp.haveS, sp.wantS) : '') +
       (sp.prepared != null || sp.haveP ? pill('Подготовлено на день', sp.haveP, sp.prepared || 0) : '') +
       (spellOver(sp) ? '<p class="warn-text small">Выбрано больше, чем по таблице класса. Уберите лишние, иначе чек готовности отметит героя как неготового.</p>' : '');
   }
 
   function headers() {
     const REQ = ['race', 'class', 'background', 'alignment', 'choices', 'skills', 'prof'];
-    const fs = featSlots(), sp = spellStatus();
+    const fs = featSlots(), sps = MC.each(c => ({name: C[c.id].name, sp: spellStatus(), list: prepList(), low: spellShort(spellStatus()), over: spellOver(spellStatus()), later: spellLater(spellStatus())})).filter(x => x.sp), sp = sps.length > 0, later = sp && sps.every(x => x.later);
     if (fs.free > 0 || fs.bg.length) REQ.push('feats');
-    if (sp) REQ.push('spells');
+    if (sp && !later) REQ.push('spells');
+    // компетентность и инфузии сервер считает долгом; у героя 1 уровня «Путь» показывает их как раньше — по желанию
+    const late = MC.heroLv() > 1, expLack = late ? Math.max(0, expAllowed() - st.expertise.length) : 0;
+    if (infKnown()) REQ.push('infusions');
+    const past = PL.summary(), wait = !cls();
+    if (late && (wait || past.need)) REQ.push('past');
     const set = (k, v, filled) => {
       const el = document.querySelector(`[data-head="${k}"]`); el.textContent = v; el.classList.toggle('empty', !filled);
       const item = el.closest('.acc-item'), need = !filled && REQ.includes(k);
@@ -1082,13 +1225,18 @@
     };
     const r = race(), s = sub(), c = cls(), sc = scores();
     set('race', r ? (s && r.title || r.name) + (s ? ` (${s.name})` : (r.subraces.length ? ` (${r.subraces_label.toLowerCase()} не выбран(а)` : '')) : 'не выбрана', !!r && (!r.subraces.length || !!s));
-    set('class', c ? `${c.name}, ${st.level} ур.` + (subcls() ? ` (${subcls().name})` : (st.level >= c.subclass_level ? ' (подкласс не выбран)' : '')) : 'не выбран', !!c && (st.level < c.subclass_level || !!subcls() || !openSubs(c).filter(subFits).length));
+    if (MC.multi()) set('class', MC.each(x => `${C[x.id].name} ${x.level}` + (subcls() ? ` (${subcls().name})` : x.level >= C[x.id].subclass_level ? ' (подкласс не выбран)' : '')).join(', '),
+      !MC.bad().length && MC.each(x => x.level < C[x.id].subclass_level || !!subcls() || !openSubs(C[x.id]).filter(subFits).length).every(Boolean));
+    else set('class', c ? `${c.name}, ${st.level} ур.` + (subcls() ? ` (${subcls().name})` : (st.level >= c.subclass_level ? ' (подкласс не выбран)' : '')) : 'не выбран', !!c && (st.level < c.subclass_level || !!subcls() || !openSubs(c).filter(subFits).length));
     set('background', bg() ? bg().name : 'не выбрана', !!bg());
-    set('feats', st.feats.length ? st.feats.map(f => F[f].name).join(', ') : (fs.total ? 'не выбрана' : 'не используются'), st.feats.length - (fs.own ? 1 : 0) >= fs.free && (!fs.bg.length || !!fs.own) && (st.feats.length > 0 || !fs.free));
+    set('feats', st.feats.length ? st.feats.map(f => F[f].name).join(', ') : (fs.total ? 'не выбрана' : 'не используются'), PL.loose().length - (fs.own ? 1 : 0) >= fs.free && (!fs.bg.length || !!fs.own) && (st.feats.length > 0 || !fs.free));
     set('alignment', AL[st.alignment] ? AL[st.alignment].name : 'не выбрано', !!AL[st.alignment]);
     set('abilities', AB.map(a => `${a.short} ${sc[a.id]}`).join(' · '), true);
+    set('past', wait ? 'сначала класс' : past.text, !wait && past.ok);
     const pp = profPicker.resolve(), skillMissing = pp.pending.filter(x => x.id.includes(':skills') || x.id.includes(':skill:')).reduce((n, x) => n + x.missing, 0);
-    set('skills', skillMissing ? `осталось выбрать: ${skillMissing}` : 'выборы заполнены', !skillMissing);
+    set('skills', [skillMissing ? `осталось выбрать: ${skillMissing}` : '', expLack ? `★ осталось отметить: ${expLack}` : ''].filter(Boolean).join(' · ') || 'выборы заполнены', !skillMissing && !expLack);
+    const infs = st.infusions.map(i => (INF[i] || {}).name).filter(Boolean);
+    set('infusions', !infKnown() ? 'не выбраны' : infs.length < infKnown() ? `выбрано ${infs.length} из ${infKnown()}` : infs.join(', '), infs.length > 0 && infs.length >= infKnown());
     const ap = st.appearance, apv = [st.age && st.age + ' лет', ap.height, ap.weight, ap.eyes && 'глаза: ' + ap.eyes, ap.hair && 'волосы: ' + ap.hair].filter(nz);
     set('appearance', apv.length ? apv.join(', ') : 'не заполнена', apv.length > 0);
     const pf = Object.values(st.personality).filter(nz).length;
@@ -1102,28 +1250,32 @@
     set('own', own ? `вписано: ${own}` : 'всё по правилам', own > 0);
     const gs = gifts.summary(); set('gifts', gs.text, gs.filled);
     set('equipment', nz(st.equipment) ? lines(st.equipment) : 'пусто', !!nz(st.equipment));
-    const nsp = pickedSpells().length;
-    set('spells', nsp ? (sp ? `заговоров ${sp.haveC}${sp.wantC != null ? '/' + sp.wantC : ''}` + (prepList() ? '' : ` · заклинаний ${sp.haveS}${sp.wantS != null ? '/' + sp.wantS : ''}`) + (sp.prepared != null ? ` · подготовлено ${sp.haveP}/${sp.prepared}` : '') : st.spell_ids.map(i => SPI[i] ? SPI[i].name : '').filter(Boolean).join(', '))
-      : (nz(st.spells) ? 'есть записи' : sp ? 'не выбраны' : 'нет'), (nsp > 0 || !!nz(st.spells) || !sp) && !spellShort(sp));
+    const nsp = new Set(st.spell_ids.concat(st.prepared_ids)).size;
+    const spText = x => (MC.multi() ? x.name.toLowerCase() + ': ' : '') + `заговоров ${x.sp.haveC}${x.sp.wantC != null ? '/' + x.sp.wantC : ''}` + (x.list ? '' : ` · заклинаний ${x.sp.haveS}${x.sp.wantS != null ? '/' + x.sp.wantS : ''}`) +
+      (x.sp.prepared != null ? ` · подготовлено ${x.sp.haveP}/${x.sp.prepared}` : '');
+    set('spells', nsp ? (sp ? sps.map(spText).join('; ') : st.spell_ids.map(i => SPI[i] ? SPI[i].name : '').filter(Boolean).join(', '))
+      : (nz(st.spells) ? 'есть записи' : later ? 'пока нет' : sp ? 'не выбраны' : 'нет'), (nsp > 0 || !!nz(st.spells) || !sp || later) && !sps.some(x => x.low));
     set('features', nz(st.features) || nz(st.notes) ? 'есть записи' : 'пусто', !!(nz(st.features) || nz(st.notes)));
     const cs = choicesSummary();
     set('choices', cs.need ? `выбрано ${cs.have} из ${cs.need}` : 'по желанию', cs.have >= cs.need);
-    const bad = st.feats.filter(f => F[f] && featReq(F[f]) === false).length + (spellOver(sp) ? 1 : 0);
-    document.querySelector('#sec-feats').classList.toggle('warns', bad > 0);
+    // спорное (заполнено, но не сходится с правилами) — метка «проверьте» у своего раздела; разрешённое Мастером не метим
+    const doubt = {feats: st.feats.some(f => F[f] && featReq(F[f]) === false), spells: sps.some(x => x.over), abilities: abilitiesOff(sc)};
+    Object.entries(doubt).forEach(([k, on]) => { on = doubt[k] = on && !RULED.includes(k); const it = document.getElementById('sec-' + k); if (it) it.classList.toggle('warns', on); });
+    const odd = Object.values(doubt).filter(Boolean).length;
     const nameBad = !$('#f-name').value.trim();
     $('#name-field').classList.toggle('needs', nameBad);
     const nn = document.querySelectorAll('.acc-item.needs').length + (nameBad ? 1 : 0), total = REQ.length + 1;
     const nc = $('#need-count');
     nc.dataset.left = nn; nc.dataset.total = total; nc.style.setProperty('--p', Math.round((total - nn) / total * 100) + '%');
-    nc.textContent = nn ? (revealed ? `Не заполнено: ${nn}` : `Заполнено: ${total - nn} из ${total}`) : '✓ Всё нужное выбрано';
-    nc.classList.toggle('bad', nn > 0); nc.classList.toggle('good', nn === 0);
-    $('#save-char').textContent = !IS_EDIT && revealed && nn > 0 ? 'Всё равно сохранить' : 'Сохранить персонажа';
+    nc.textContent = nn ? `Заполнено: ${total - nn} из ${total}` : odd ? 'Проверьте' + (odd > 1 ? `: ${odd} раздела` : '') : '✓ Герой готов';
+    nc.classList.toggle('bad', nn > 0); nc.classList.toggle('odd', !nn && odd > 0); nc.classList.toggle('good', !nn && !odd);
+    $('#save-char').textContent = HERO_LOCK ? 'Отправить Мастеру' : !IS_EDIT && revealed && nn > 0 ? 'Всё равно сохранить' : 'Сохранить персонажа';
     drawSummary(); drawRail();
   }
 
   function drawSummary() {
     const r = race(), s = sub(), c = cls(), sc = scores(), p = prof(), plan = profPicker.resolve(), name = $('#f-name').value.trim();
-    $('#sh-sub').textContent = [r && r.name, c && `${c.name} ${st.level} ур.`].filter(Boolean).join(', ') || 'собирается по ходу';
+    $('#sh-sub').textContent = [r && r.name, MC.label() || c && `${c.name} ${st.level} ур.`].filter(Boolean).join(', ') || 'собирается по ходу';
     const hp = nz(st.hp_max) || hpAuto(), b = bg() || {}, speed = ((s && s.speed) || (r && r.speed) || 0) && ((s && s.speed) || r.speed) + (b.speed_add || 0),
       dv = Math.max((s && s.darkvision) || (r && r.darkvision) || 0, b.darkvision || 0);
     const per = 10 + mod(sc.wis) + (plan.owned['skill:perception'] ? p * (st.expertise.includes('perception') ? 2 : 1) : 0) + (b.passive_add || 0);
@@ -1162,6 +1314,22 @@
     const soon = () => { if (!timer) timer = setTimeout(send, 900); };
     const touch = e => { const it = e.target.closest && e.target.closest('.acc-item'); if (it && it.dataset.sec) { touched = it.dataset.sec; soon(); } };
     for (const type of ['pointerdown', 'focusin', 'input']) form.addEventListener(type, touch, true);
+    // Мастер сменил стартовый уровень прямо сейчас: герой в открытом конструкторе идёт за ним
+    if (!IS_EDIT && LOCK_LEVEL) setInterval(() => {
+      const url = zeroNow().stage, id = $('#f-campaign').value;
+      if (!url || document.hidden) return;
+      fetch(url.replace(/stage$/, 'state'), {headers: {'X-Requested-With': 'fetch'}, credentials: 'same-origin'}).then(r => r.ok ? r.json() : null).then(j => {
+        if (!j || !j.level || !CAMP[id] || CAMP[id].start_level === j.level) return;
+        const was = MC.heroLv();
+        CAMP[id].start_level = j.level;
+        startLevel();
+        if (MC.heroLv() === was) return;
+        refresh();
+        const text = `Мастер сменил стартовый уровень: было ${was}, теперь ${j.level}.`;
+        $('#draft-note-text').textContent = text;
+        if (window.Toast) Toast.ok(text);
+      }).catch(() => {});
+    }, 4000);
     return soon;
   })();
   function drawRail() {
@@ -1170,7 +1338,7 @@
       h += `<li class="rl-stage">${esc(stg.dataset.stage)}</li>`;
       stg.querySelectorAll('.acc-item').forEach(it => {
         if (it.hidden) return;
-        h += `<li><a href="#sec-${it.dataset.sec}" data-go="${it.dataset.sec}" class="rl rl-${it.dataset.state || 'opt'}${curSec === it.dataset.sec ? ' cur' : ''}"><i aria-hidden="true"></i><span>${esc(it.querySelector('.acc-title').textContent)}</span></a></li>`;
+        h += `<li><a href="#sec-${it.dataset.sec}" data-go="${it.dataset.sec}" class="rl rl-${it.classList.contains('warns') ? 'warn' : it.dataset.state || 'opt'}${curSec === it.dataset.sec ? ' cur' : ''}"><i aria-hidden="true"></i><span>${esc(it.querySelector('.acc-title').textContent)}</span></a></li>`;
       });
     });
     $('#cw-rail').innerHTML = h + '</ol>';
@@ -1256,24 +1424,25 @@
   }
   function drawChosenSpells() {
     drawSchoolNote();
-    const el = $('#sp-chosen'), wiz = isWizard(), lim = prepLimit();
+    const el = $('#sp-chosen'), wiz = isWizard(), lim = prepLimit(), given = givenSpells();
     const list = pickedSpells().map(i => SPI[i]).filter(Boolean).sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
     el.innerHTML = list.length ? '<b class="small">Выбрано:</b> ' + list.map(s => {
       const star = wiz && s.level > 0, on = star && st.prepared_ids.includes(s.id);
       return `<span class="chip on">` + (star ? `<button type="button" class="prep-star" data-prep="${s.id}" aria-pressed="${on}" title="${on ? 'Подготовлено на день. Нажмите, чтобы оставить только в книге' : 'В книге. Нажмите, чтобы подготовить на день'}">${on ? '★' : '☆'}</button>` : '') +
-        `${esc(s.name)} <small>${s.level ? s.level : 'з'}</small><button type="button" data-unspell="${s.id}" title="Убрать">×</button></span>`;
+        `${esc(s.name)} <small>${s.level ? s.level : 'з'}${given.has(s.id) ? ' · уже дано' : ''}</small><button type="button" data-unspell="${s.id}" title="Убрать">×</button></span>`;
     }).join('') : '';
     $('#sp-prep-note').textContent = !cls() || !PREP[cls().id] ? '' :
       wiz ? `Заклинания 1+ круга записаны в книгу. Чтобы подготовить заклинание на день, нажмите ☆ рядом с ним${lim != null ? ` (можно ${lim})` : ''}. Ритуалы из книги накладываются и без подготовки. Позже подготовку меняют на листе героя после долгого отдыха.`
       : lim == null ? 'На этом уровне класс ещё не готовит заклинания.'
       : `Вы готовите заклинания из всего списка класса: отмеченные заклинания 1+ круга считаются подготовленными на день (можно ${lim}). Позже подготовку меняют на листе героя после долгого отдыха.`;
   }
-  $('#sp-chosen').addEventListener('click', e => {
-    const ds = e.target.dataset || {};
-    if (ds.prep) { st.prepared_ids = st.prepared_ids.includes(ds.prep) ? st.prepared_ids.filter(x => x !== ds.prep) : st.prepared_ids.concat(ds.prep); refresh(); return; }
-    const id = ds.unspell; if (!id) return;
-    st.spell_ids = st.spell_ids.filter(x => x !== id); st.prepared_ids = st.prepared_ids.filter(x => x !== id); refresh();
-  });
+  $('#sp-chosen').addEventListener('click', e => { if (MC.lens(spCls, () => chosenClick(e.target.dataset || {}))) refresh(); });
+  function chosenClick(ds) {
+    if (ds.prep) { st.prepared_ids = st.prepared_ids.includes(ds.prep) ? st.prepared_ids.filter(x => x !== ds.prep) : st.prepared_ids.concat(ds.prep); return true; }
+    const id = ds.unspell; if (!id) return false;
+    st.spell_ids = st.spell_ids.filter(x => x !== id); st.prepared_ids = st.prepared_ids.filter(x => x !== id);
+    return true;
+  }
   let scopeTouched = false;
   $('#sp-scope').addEventListener('change', () => { scopeTouched = true; });
   ['#sp-q', '#sp-lvl', '#sp-scope', '#sp-filter-school'].forEach(sel => $(sel).addEventListener('input', () => drawSpells()));
@@ -1281,7 +1450,7 @@
     SPELLS = j.spells; SPI = idx(SPELLS); gifts.setSpells(SPELLS);
     const schoolFilter = $('#sp-filter-school');
     [...new Set(SPELLS.map(s => s.school).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ru')).forEach(s => schoolFilter.add(new Option(s, s)));
-    drawSpells = picker($('#pk-spells'), {
+    drawSpells = picker($('#pk-spells'), lensed(inSp, {
       items: spellItems, selected: () => pickedSpells(), multi: true,
       className: 'spell-picker',
       metaTitle: s => bookName(s),
@@ -1289,35 +1458,53 @@
       summary: s => s.summary,
       render: spellDetail,
       onPick: toggleSpell,
-    });
+    }));
     refresh();
   });
 
   // ---- инфузии изобретателя ----
   const INF = idx(D.infusions);
-  const infKnown = () => { const l = st.level; return l < 2 ? 0 : l < 6 ? 4 : l < 10 ? 6 : l < 14 ? 8 : l < 18 ? 10 : 12; };
-  picker($('#pk-infusions'), {
-    items: () => D.infusions.filter(i => i.level <= st.level), selected: () => st.infusions, multi: true,
-    meta: i => `с ${i.level} ур.`,
-    render: i => `<p>${rlText('inf:' + i.id, i.desc)}</p>`,
+  const infKnown = () => { const l = MC.lv('artificer'); return l < 2 ? 0 : l < 6 ? 4 : l < 10 ? 6 : l < 14 ? 8 : l < 18 ? 10 : 12; };
+  // под заголовком «Копия…» предмет назван сам по себе; у выбранного, в сводке и на листе — «Копия: …»
+  const INF_ROWS = D.infusions.map(i => ({...i, name: i.item_name || i.name, find: (i.name + ' ' + i.desc).toLowerCase()}));
+  const infCard = i => i.replicate ? i.card && {{ url_for('ref_section', sec='magic')|tojson }} + '/' + encodeURIComponent(i.card) : {{ url_for('ref_section', sec='options', rid='infusion')|tojson }} + '/' + i.id;
+  const drawInf = picker($('#pk-infusions'), {
+    items: () => {
+      const q = $('#inf-q').value.trim().toLowerCase(), k = $('#inf-kind').value;
+      const rows = INF_ROWS.filter(i => i.level <= MC.lv('artificer') && (!k || i.group === k) && (!q || i.find.includes(q)));
+      $('#inf-none').hidden = MC.lv('artificer') < 2 || rows.length > 0;
+      return rows;
+    },
+    selected: () => st.infusions, multi: true, className: 'inf-picker',
+    group: i => D.inf_groups[i.group],
+    meta: i => i.group === 'common' ? '' : `с ${i.level} ур.`,
+    summary: i => i.desc,
+    render: i => `<p>${rlText('inf:' + i.id, i.desc)}</p>` + (infCard(i) ? `<p class="small"><a href="${esc(infCard(i))}" data-ref-link>Полное описание</a></p>` : ''),
     onPick: id => { st.infusions = st.infusions.includes(id) ? st.infusions.filter(x => x !== id) : st.infusions.concat(id); },
+  });
+  ['#inf-q', '#inf-kind'].forEach(s => $(s).addEventListener('input', () => drawInf()));
+  $('#inf-chosen').addEventListener('click', e => {
+    const b = e.target.closest('[data-uninf]'); if (!b) return;
+    st.infusions = st.infusions.filter(x => x !== b.dataset.uninf); refresh();
   });
 
   // ---- выборы внутри класса (стили, приёмы, воззвания…) — так же, как class_options.gather на сервере ----
-  const OPT = D.options, CPK = D.class_picks;
+  // набор второго класса с пометкой («fstyle@paladin») — тот же набор
+  const OPT = new Proxy(D.options, {get: (o, k) => o[k] || o[String(k).split('@')[0]]}), CPK = D.class_picks;
   const WPN = idx(D.weapons);
   // чем предыстория ограничивает выборы своей черты («Посвящённый в магию» — только жрец)
   const bgLimits = () => { const b = B[st.background] || {}; return featSlots().own ? Object.entries(b.feat_picks || {}).map(([set, only]) => ({lvl: 1, set, n: 0, only, free_for: null, feature: b.name})) : []; };
-  function classRows(subId) {
-    const c = cls(), XP = D.extra_picks;
-    const s = subId === undefined ? st.subclass : subId;
-    const own = gifts.classRows(c ? (CPK[c.id][''] || []).concat(s ? (CPK[c.id][s] || []) : []) : []);
+  // who — чьё умение: класс с его уровнем и подклассом; у расы, черт и предыстории — сам герой (id пуст)
+  const heroWho = () => ({id: '', cls: MC.first(), sub: (MC.mine()[0] || {}).sub || '', level: MC.heroLv()});
+  function classRows() {
+    const XP = D.extra_picks, tag = (rows, who) => rows.filter(r => r.lvl <= who.level && r.set !== 'dwarf_tool').map(r => Object.assign({}, r, {who}));
+    const own = MC.mine().flatMap(c => tag(gifts.classRows((CPK[c.id][''] || []).concat(c.sub ? (CPK[c.id][c.sub] || []) : [])), Object.assign({cls: c.id}, c)));
     const other = gifts.raceRows((XP['race:' + st.race] || []).concat(XP[`sub:${st.race}:${st.subrace}`] || [])).concat(XP['bg:' + st.background] || [],
       ...st.feats.map(f => XP['feat:' + f] || []), bgLimits(), gifts.rows());
-    return own.concat(other).filter(r => r.lvl <= st.level && r.set !== 'dwarf_tool');
+    return own.concat(tag(other, heroWho()));
   }
   // места боевого стиля от класса и подкласса на этом уровне — раздел «Дать или убрать» (static/hero-gifts.js)
-  const classStyles = () => { const c = cls(); return (c ? (CPK[c.id][''] || []).concat(CPK[c.id][st.subclass] || []) : []).filter(r => r.set === 'fstyle' && r.lvl <= st.level); };
+  const classStyles = () => MC.mine().slice(0, 1).flatMap(c => (CPK[c.id][''] || []).concat(CPK[c.id][c.sub] || []).filter(r => r.set === 'fstyle' && r.lvl <= c.level));
   gifts.bind(() => refresh(), () => classStyles().reduce((s, r) => s + r.n, 0));
   // +1 к характеристикам от черт (выбранное в разделе «Выборы»)
   function featAsi() {
@@ -1337,43 +1524,41 @@
     const seen = new Set();
     return (CPK[c.id][subId] || []).filter(r => r.feature && !seen.has(r.feature) && seen.add(r.feature));
   }
-  const knownEn = () => new Set(st.spell_ids.map(i => SPI[i] && SPI[i].en).filter(Boolean));
-  function reqOk(it) {
+  const knownEn = () => new Set(MC.spells().map(i => SPI[i] && SPI[i].en).filter(Boolean));
+  function reqOk(it, who) {
     const r = it.req || {};
-    if (r.lvl && st.level < r.lvl) return false;
+    if (r.lvl && who.level < r.lvl) return false;
     if (r.pact && !(st.choices.pact || []).includes(r.pact)) return false;
     if (r.spell && SPELLS.length && !knownEn().has(r.spell)) return false;
-    if (r.hex && !(knownEn().has('Hex') || st.subclass === 'hexblade')) return false;
-    if (r.sub && st.subclass !== r.sub) return false;
+    if (r.hex && !(knownEn().has('Hex') || who.sub === 'hexblade')) return false;
+    if (r.sub && who.sub !== r.sub) return false;
     return true;
   }
   function validChosen(set, slot) {
     const spec = OPT[set]; let vals = (st.choices[set] || []).slice();
-    if (spec.type === 'opt') vals = vals.filter(id => { const it = spec.items.find(i => i.id === id); return it && (!slot.only || slot.only.has(id)) && reqOk(it); });
+    if (spec.type === 'opt') vals = vals.filter(id => { const it = spec.items.find(i => i.id === id); return it && (!slot.only || slot.only.has(id)) && reqOk(it, slot.who); });
     return slot.n == null ? vals : vals.slice(0, slot.n);
   }
   function activeSlots() {
-    const c = cls();
-    const vset = c ? 'tce_' + c.id : '', vspec = OPT[vset];
-    const replaced = new Set();
-    if (vspec) (st.choices[vset] || []).forEach(id => { const it = vspec.items.find(i => i.id === id); if (it && reqOk(it)) (it.replaces || []).forEach(k => replaced.add(k)); });
+    const whos = MC.mine().map(c => Object.assign({cls: c.id, vset: 'tce_' + c.id}, c)).filter(w => D.options[w.vset]), replaced = new Set();
+    whos.forEach(w => (st.choices[w.vset] || []).forEach(id => { const it = OPT[w.vset].items.find(i => i.id === id); if (it && reqOk(it, w)) (it.replaces || []).forEach(k => replaced.add(w.id + k)); }));
     const slots = {}, seen = new Set();
-    const add = (p, src) => {
-      if (!p.set || (p.lvl && st.level < p.lvl)) return;
-      const s = slots[p.set] = slots[p.set] || {n: 0, only: null, from: []};
+    const add = (p, src, who) => {
+      if (!p.set || (p.lvl && who.level < p.lvl)) return;
+      const key = MC.key(p.set, who.id), s = slots[key] = slots[key] || {n: 0, only: null, from: [], who};
       s.n = (p.n == null || s.n == null) ? null : s.n + p.n;
-      if (p.only && p.free_for !== (cls() || {}).id) s.only = new Set([...(s.only || []), ...p.only]);
+      if (p.only && p.free_for !== who.cls) s.only = new Set([...(s.only || []), ...p.only]);
       if (!s.from.includes(src)) s.from.push(src);
     };
-    classRows().forEach(r => { if (!replaced.has(r.key)) add(r, r.feature); });
-    if (vspec && (tceOn() || (st.choices[vset] || []).length)) add({set: vset, n: null}, 'Опциональные умения');
+    classRows().forEach(r => { if (!replaced.has(r.who.id + r.key)) add(r, r.feature, r.who); });
+    whos.forEach(w => { if (tceOn() || (st.choices[w.vset] || []).length) add({set: w.vset, n: null}, 'Опциональные умения', w); });
     for (let k = 0; k < 4; k++) {
       let changed = false;
       Object.keys(slots).forEach(set => {
         const spec = OPT[set]; if (!spec || spec.type !== 'opt') return;
         validChosen(set, slots[set]).forEach(id => {
           const it = spec.items.find(i => i.id === id);
-          (it.picks || []).forEach((p, j) => { const key = `${set}:${id}:${j}`; if (!seen.has(key)) { seen.add(key); add(p, it.name); changed = true; } });
+          (it.picks || []).forEach((p, j) => { const key = `${set}:${id}:${j}`; if (!seen.has(key)) { seen.add(key); add(p, it.name, slots[set].who); changed = true; } });
         });
       });
       if (!changed) break;
@@ -1383,26 +1568,28 @@
   // заклинания от выборов и умений: всегда подготовленные, расширенные списки, списки других классов
   function spellExtras() {
     const out = {always: [], granted: [], expanded: new Set(), lists: new Set(), cantrips: []};
-    const take = sp => {
-      if (!sp) return;
-      Object.entries(sp.always || {}).forEach(([lv, ids]) => { if (+lv <= st.level) out.always.push(...ids); });
-      Object.entries(sp.granted || {}).forEach(([lv, ids]) => { if (+lv <= st.level) out.granted.push(...ids); });
+    // глазами одного класса (MC.lens): его умения и то, что не от классов
+    const take = (sp, who) => {
+      if (!sp || who.id && who.id !== st.class) return;
+      Object.entries(sp.always || {}).forEach(([lv, ids]) => { if (+lv <= who.level) out.always.push(...ids); });
+      Object.entries(sp.granted || {}).forEach(([lv, ids]) => { if (+lv <= who.level) out.granted.push(...ids); });
       (sp.expanded || []).forEach(i => out.expanded.add(i));
       (sp.lists || []).forEach(i => out.lists.add(i));
       out.cantrips.push(...(sp.cantrips || []));
     };
-    classRows().forEach(take);
+    classRows().forEach(r => take(r, r.who));
     const slots = activeSlots();
-    Object.keys(slots).forEach(set => { const spec = OPT[set]; if (spec && spec.type === 'opt') validChosen(set, slots[set]).forEach(id => take((spec.items.find(i => i.id === id) || {}).spells)); });
+    Object.keys(slots).forEach(set => { const spec = OPT[set]; if (spec && spec.type === 'opt') validChosen(set, slots[set]).forEach(id => take((spec.items.find(i => i.id === id) || {}).spells, slots[set].who)); });
     return out;
   }
-  function slotOptions(set, slot) {
+  const slotOptions = (set, slot) => MC.lens(slot.who.id, () => slotOptionsOf(set, slot));
+  function slotOptionsOf(set, slot) {
     const spec = OPT[set], chosen = st.choices[set] || [];
-    if (spec.type === 'opt') return spec.items.filter(it => chosen.includes(it.id) || ((!slot.only || slot.only.has(it.id)) && reqOk(it)))
+    if (spec.type === 'opt') return spec.items.filter(it => chosen.includes(it.id) || ((!slot.only || slot.only.has(it.id)) && reqOk(it, slot.who)))
       .map(it => ({id: it.id, name: it.name, desc: it.desc, src: it.src,
         req: [it.req.lvl ? `с ${it.req.lvl} ур.` : '', it.req.pact ? (OPT.pact.items.find(x => x.id === it.req.pact) || {}).name : '',
               it.req.spell ? 'нужен заговор ' + it.req.spell : ''].filter(Boolean).join(', '),
-        bad: chosen.includes(it.id) && !((!slot.only || slot.only.has(it.id)) && reqOk(it))}));
+        bad: chosen.includes(it.id) && !((!slot.only || slot.only.has(it.id)) && reqOk(it, slot.who))}));
     if (spec.type === 'skill') {
       const fixed = fixedSkills();
       return (spec.from || SK.map(s => s.id)).filter(id => {
@@ -1429,7 +1616,8 @@
     return [];
   }
   function drawChoices() {
-    const slots = activeSlots(), sets = Object.keys(slots);
+    const slots = activeSlots(), there = new Set(PL.feats().map(f => 'asi_' + f));       // «+1» черты за уровень — в её плитке «Пройденных уровней»
+    const sets = Object.keys(slots).filter(k => !(OPT[k] || {}).rest).filter(k => !there.has(k));      // rest — выбирают только после отдыха, в окне «Что дал отдых»
     $('#sec-choices').hidden = !sets.some(set => slots[set].n != null || slotOptions(set, slots[set]).length);
     // убираем выбор из наборов, которых больше нет (сменили класс, подкласс или понизили уровень)
     Object.keys(st.choices).forEach(k => { if (!slots[k]) delete st.choices[k]; else if (slots[k].n != null) st.choices[k] = st.choices[k].slice(0, Math.max(slots[k].n, 0)); });
@@ -1438,7 +1626,7 @@
       const spec = OPT[set], slot = slots[set], chosen = st.choices[set] || [], opts = slotOptions(set, slot);
       if (slot.n == null && !opts.length) return '';   // опциональные умения ещё не открылись на этом уровне
       const head = `<div class="slot-head"><h4>${esc(spec.name)}</h4><small>${slot.n == null ? 'по желанию' : `выбрано ${chosen.length} из ${slot.n}`}` +
-        (spec.optional ? ' (можно пропустить)' : '') + `; ${esc(slot.from.join(', '))}</small></div>`;
+        (spec.optional ? ' (можно пропустить)' : '') + `; ${MC.multi() && slot.who.id ? esc(C[slot.who.id].name.toLowerCase()) + ': ' : ''}${esc(slot.from.join(', '))}</small></div>`;
       const list = opts.map((o, i) => (spec.type === 'spell' && (i === 0 || o.lvl !== opts[i - 1].lvl) ? `<div class="trk-label" style="grid-column:1/-1">${esc(o.lvl)}</div>` : '') +
         `<label class="check" data-name="${esc((o.name + ' ' + o.desc).toLowerCase())}"><input type="checkbox" data-set="${set}" data-id="${esc(o.id)}" ${chosen.includes(o.id) ? 'checked' : ''}>` +
         `<span><b>${esc(o.name)}</b>${srcTag(o.src)}${o.req ? ` <span class="muted small">(${esc(o.req)})</span>` : ''}${o.bad ? ' <span class="warn-text small">не подходит по требованиям</span>' : ''}` +
@@ -1465,6 +1653,23 @@
     } else st.choices[set] = cur.filter(x => x !== t.dataset.id);
     refresh();
   });
+  // классы героя: у одного класса — уровень и карточки классов, у нескольких — строки классов и порядок уровней
+  function drawClasses() {
+    const multi = MC.multi(), can = !!campRules().mc_can && campRules().multiclass !== 'off', room = !LOCK_LEVEL && MC.heroLv() < 20 || MC.heroLv() > 1;
+    if (multi && !IS_EDIT && !campRules().mc_can) { MC.single(); return drawClasses(); }      // в этой кампании классов у героя не бывает двух
+    if (adding && !(multi ? campRules().mc_can : can && st.class && room)) adding = false;
+    if (!multi) edCls = ''; else if (!MC.lv(edCls)) edCls = (MC.mine().find(c => c.level >= C[c.id].subclass_level) || MC.mine()[0]).id;
+    MC.draw($('#mc-ed'), edCls, adding);
+    $('#lvl-field').style.display = $('#class-tools [data-rnd]').style.display = multi || adding ? 'none' : '';       // у них свой display — hidden не скроет
+    $('#class-wrap').hidden = multi && !adding;
+    const b = $('#mc-add'); b.style.display = multi || !can || !st.class || !room ? 'none' : ''; b.hidden = false;
+    b.textContent = adding ? 'Не добавлять' : '+ Добавить второй класс'; b.setAttribute('aria-expanded', adding);
+    $('#mc-add-title').hidden = $('#mc-add-note').hidden = !adding;
+    $('#mc-add-note').textContent = MC.heroLv() > 1 ? 'Новый класс займёт последний уровень героя, дальше уровни можно переложить.' : 'Новый класс даст герою второй уровень.';
+  }
+  const toggleAdd = () => { adding = !adding; refresh(); };
+  $('#mc-add').addEventListener('click', toggleAdd);
+  MC.bind($('#mc-ed'), {add: toggleAdd, sub: id => { edCls = id; adding = false; refresh(); $('#subcls-wrap').scrollIntoView({behavior: 'smooth', block: 'nearest'}); }});
   function choicesSummary() {
     const slots = activeSlots(); let need = 0, have = 0;
     Object.entries(slots).forEach(([set, s]) => { if (s.n != null && !OPT[set].optional) { need += s.n; have += Math.min(s.n, (st.choices[set] || []).length); } });
@@ -1475,26 +1680,29 @@
 
   function refresh() {
     applyZero();
+    PL.sync();
     starter.sync();
     $('#f-data').value = JSON.stringify(st);      // для счётчика несохранённых изменений
-    const isArt = cls() && cls().id === 'artificer';
+    const isArt = MC.lv('artificer') > 0;
     $('#sec-infusions').hidden = !isArt;
     if (isArt) {
-      $('#inf-note').textContent = st.level < 2 ? 'Инфузии появляются со 2 уровня.' :
+      $('#inf-note').textContent = MC.lv('artificer') < 2 ? 'Инфузии появляются со 2 уровня.' :
         `Известно инфузий: ${infKnown()}, одновременно активных предметов: ${infKnown() / 2}. Выбрано: ${st.infusions.length}.`;
-      const el = document.querySelector('[data-head="infusions"]');
-      el.textContent = st.infusions.length ? st.infusions.map(i => (INF[i] || {}).name).filter(Boolean).join(', ') : 'не выбраны';
-      el.classList.toggle('empty', !st.infusions.length);
+      $('#inf-filters').hidden = MC.lv('artificer') < 2;
+      $('#inf-chosen').innerHTML = st.infusions.length ? '<b class="small">Выбрано:</b> ' + st.infusions.filter(i => INF[i]).map(i =>
+        `<span class="chip on">${esc(INF[i].name)}<button type="button" data-uninf="${esc(i)}" title="Убрать" aria-label="Убрать: ${esc(INF[i].name)}">×</button></span>`).join('') : '';
     } else st.infusions = [];
-    if (!scopeTouched) $('#sp-scope').value = spellClass() ? 'avail' : 'all';
+    drawClasses();
+    if (!scopeTouched) $('#sp-scope').value = MC.lens(spCls, spellClass) ? 'avail' : 'all';
     const r = race();
     $('#var-wrap').hidden = !r || !!zeroLock().race || raceKin(r.id).length + raceOff(r.id) < 2;
     $('#sub-wrap').hidden = !(r && (r.subraces.length || (r.locked_subraces || []).length));
     if (r) $('#sub-title').textContent = r.subraces_label || 'Подраса';
-    const c = cls();
-    $('#subcls-wrap').hidden = !c;
-    if (c) {
-      $('#subcls-title').textContent = c.subclass_label;
+    MC.lens(edCls, () => {
+      const c = cls();
+      $('#subcls-wrap').hidden = !c || adding || MC.multi() && st.level < c.subclass_level;
+      if (!c) return;
+      $('#subcls-title').textContent = c.subclass_label + (MC.multi() ? ': ' + c.name.toLowerCase() : '');
       const ok = st.level >= c.subclass_level;
       if (!ok) st.subclass = '';
       const none = ok && !st.subclass && !openSubs(c).filter(subFits).length;
@@ -1502,15 +1710,20 @@
       $('#subcls-note').textContent = none ? 'Для этого класса Мастер выключил в кампании все подклассы. Спросите его, как быть.'
         : `${c.subclass_label} выбирается на ${c.subclass_level} уровне. Повысьте уровень, чтобы выбрать.`;
       $('#pk-subclass').hidden = !ok;
-    }
+    });
     pickers.forEach(d => d());
     $('#align-warn').innerHTML = EVIL.includes(st.alignment) ? evilWarn : '';
     drawChoices();
     gifts.render(classStyles(), (cls() || {}).spellcasting);
     profPicker.render();
     drawFeatSlots();
+    $('#sec-past').hidden = MC.heroLv() < 2;
+    $('#pas-wait').hidden = !!cls();
+    document.querySelector('[data-rnd="past"]').style.display = cls() && PL.rows().some(r => PL.state(r.key) === 'open') ? '' : 'none';
+    PL.draw();
     const startLv = campRules().start_level;
-    $('#lvl-note').textContent = IS_EDIT ? 'Здесь уровень меняется напрямую: выборы и заклинания нового уровня отметьте сами. Пошаговое повышение уровня запускает Мастер.'
+    $('#lvl-note').textContent = HERO_LOCK ? 'Уровень повышает Мастер.'
+      : IS_EDIT ? 'Здесь уровень меняется напрямую: выборы и заклинания нового уровня отметьте сами. Пошаговое повышение уровня запускает Мастер.'
       : LOCK_LEVEL ? `Стартовый уровень задал Мастер: ${startLv}. Дальше уровень растёт по ходу игры.`
       : startLv > 1 ? `Стартовый уровень этой кампании — ${startLv}.` : 'Новые герои обычно начинают с 1 уровня.';
     document.querySelectorAll('#f-level, [data-step]').forEach(el => { el.disabled = LOCK_LEVEL; });
@@ -1538,8 +1751,16 @@
     if (!st.own_nums || typeof st.own_nums !== 'object' || Array.isArray(st.own_nums)) st.own_nums = {};
     let auto = {}, caster = true, timer = 0, sent = '';
     const boxOf = k => $(k.startsWith('sv:') ? '#own-sv' : k.startsWith('sk:') ? '#own-sk' : '#own-main');
+    // мультикласс: Сл и атака — своя строка у каждого класса с заклинаниями
+    const label = (k, name) => {
+      if (!/^spell_(dc|atk)$/.test(k) || !MC.multi()) return name;
+      return spellHosts().some(c => c.id === MC.first()) ? `${name}: ${C[MC.first()].name.toLowerCase()}` : '';
+    };
     const paint = f => {
-      const k = f.dataset.own, inp = f.querySelector('input'), mine = !!inp.value.trim(), a = auto[k] || '';
+      const k = f.dataset.own, name = k.includes('@') ? (k in auto && MC.multi() ? f.dataset.name : '') : label(k, f.dataset.name);
+      f.style.display = name ? '' : 'none';
+      f.querySelector('label').textContent = name;
+      const inp = f.querySelector('input'), mine = !!inp.value.trim(), a = auto[k] || '';
       const off = (k === 'spell_dc' || k === 'spell_atk') && !caster && !mine;
       inp.placeholder = off ? 'нет' : a; inp.disabled = off; inp.classList.toggle('is-own', mine);
       f.querySelector('.own-rule').hidden = mine; f.querySelector('.own-reset').hidden = !mine;
@@ -1552,7 +1773,7 @@
       f.className = 'own-f'; f.dataset.own = k;
       f.innerHTML = `<label for="${id}"></label><input id="${id}" inputmode="numeric" maxlength="6" autocomplete="off">` +
         '<small class="own-auto"><span class="own-rule"></span><button type="button" class="own-reset" hidden>↺ <span class="own-rl">по правилам: </span><b></b></button></small>';
-      f.querySelector('label').textContent = name + (kind === 'ft' ? ', фт.' : '');
+      f.dataset.name = name + (kind === 'ft' ? ', фт.' : '');
       const inp = f.querySelector('input');
       inp.value = st.own_nums[k] != null ? String(st.own_nums[k]) : '';
       inp.addEventListener('input', () => {
@@ -1583,6 +1804,8 @@
     ['input', 'change', 'click'].forEach(t => form.addEventListener(t, later));
     load();
   })();
+  PL.bind($('#body-past'), $('#pas-hp'), $('#pas-asi'));
+  $('#hp-past').addEventListener('click', () => openSec('past'));
   const lvl = $('#f-level');
   lvl.value = st.level;
   lvl.addEventListener('change', () => { if (LOCK_LEVEL) { lvl.value = st.level; return; } st.level = Math.max(1, Math.min(20, +lvl.value || 1)); lvl.value = st.level; refresh(); });
@@ -1593,7 +1816,7 @@
 
   // другая кампания — другие правила: стартовый уровень (новому герою), способы характеристик, бюджет, черты
   $('#f-campaign').addEventListener('change', () => {
-    if (!IS_EDIT) { st.level = campRules().start_level; ensureMethod(); }
+    if (!IS_EDIT) { MC.setTotal(campRules().start_level); ensureMethod(); }
     refresh();
   });
 
@@ -1647,7 +1870,7 @@
     class() {
       const free = D.classes.filter(x => !zeroTaken('class', x.id)), subsOf = c => openSubs(c).filter(subFits);
       const ready = free.filter(c => st.level < c.subclass_level || subsOf(c).length);     // чьи подклассы в кампании есть
-      const c = pick(ready.length ? ready : free); st.class = c.id; st.choices = {};
+      const c = pick(ready.length ? ready : free); MC.single(); st.class = c.id; st.choices = {};
       st.subclass = st.level >= c.subclass_level && subsOf(c).length ? pick(subsOf(c)).id : '';
     },
     choices() {
@@ -1656,10 +1879,11 @@
         const slots = activeSlots(); let changed = false;
         Object.entries(slots).forEach(([set, slot]) => {
           if (slot.n == null || (OPT[set].optional && OPT[set].type !== 'ability')) return;
-          const cur = (st.choices[set] || []).slice(0, slot.n);
-          const free = shuffle(slotOptions(set, slot).filter(o => !cur.includes(o.id) && !o.bad).map(o => o.id));
+          const opts = slotOptions(set, slot), lost = new Set(opts.filter(o => o.bad).map(o => o.id));      // требование пропало (заговор сменили) — выбрать другое
+          const cur = (st.choices[set] || []).filter(i => !lost.has(i)).slice(0, slot.n);
+          const free = shuffle(opts.filter(o => !cur.includes(o.id) && !o.bad).map(o => o.id));
           const next = cur.concat(free.slice(0, slot.n - cur.length));
-          if (next.length !== (st.choices[set] || []).length) changed = true;
+          if (next.join() !== (st.choices[set] || []).join()) changed = true;
           st.choices[set] = next;
         });
         if (!changed) break;
@@ -1668,8 +1892,10 @@
     background() { const open = D.backgrounds.filter(b => !bgOff(b.id)); if (open.length) setBackground(pick(open).id); },
     feats() {   // только бесплатные черты, без требований: остальные по желанию игрока
       const sl = featSlots(), own = sl.bg.length ? [pick(sl.bg)] : [];
-      st.feats = own.concat(shuffle(D.feats.filter(f => !f.pre && !own.includes(f.id) && !featOff(f.id))).slice(0, sl.free).map(f => f.id));
+      const kept = PL.feats();       // взятые за уровни остаются за ними
+      st.feats = own.concat(shuffle(D.feats.filter(f => !f.pre && !own.includes(f.id) && !kept.includes(f.id) && !featOff(f.id))).slice(0, sl.free).map(f => f.id), kept);
     },
+    past() { PL.fill(prio()); },
     alignment() { st.alignment = pick(D.alignments.filter(a => !EVIL.includes(a.id))).id; },
     abilities() {
       st.ability_method = 'standard';
@@ -1680,9 +1906,17 @@
     },
     skills() {
       profPicker.randomize('skill'); st.expertise = [];
+      RND.expertise();
     },
+    expertise() {       // у героя 1 уровня ★ остаются за игроком, как раньше
+      if (MC.heroLv() < 2) return;
+      const own = profPicker.resolve().owned, had = st.expertise.filter(id => own['skill:' + id]);
+      st.expertise = had.concat(shuffle(SK.map(s => s.id).filter(id => own['skill:' + id] && !had.includes(id)))).slice(0, expAllowed());
+    },
+    infusions() { if (infKnown()) st.infusions = shuffle(INF_ROWS.filter(i => i.level <= MC.lv('artificer')).map(i => i.id)).slice(0, infKnown()); },
     proficiencies() { profPicker.randomize(); },
-    spells() {
+    spells() { MC.each(() => RND.spellsOf()); },
+    spellsOf() {
       const sc = spellClass(); st.spell_ids = []; st.prepared_ids = [];
       if (!sc || !SPELLS.length) return;
       const c = cls(), L = st.level, mx = maxSpellLevel(), cnt = D.spell_counts, third = !(c.id in cnt.cantrips) && subcls() && D.casters.third.includes(subcls().id);
@@ -1695,7 +1929,7 @@
         const m = mod(scores()[c.spellcasting] || 10);
         nSp = mx ? Math.max(1, m + (D.casters.full.includes(c.id) ? L : Math.floor(L / 2))) : 0;
       }
-      const pool = lv => shuffle(SPELLS.filter(s => s.classes.includes(sc) && tceOk(s, sc) && !banned().has(s.id) && (lv === 0 ? s.level === 0 : s.level >= 1 && s.level <= mx)));
+      const given = givenSpells(), pool = lv => shuffle(SPELLS.filter(s => !given.has(s.id) && s.classes.includes(sc) && tceOk(s, sc) && !banned().has(s.id) && (lv === 0 ? s.level === 0 : s.level >= 1 && s.level <= mx)));
       let spells1 = mx ? pool(1) : [];
       if (third) {   // школы подкласса, плюс «свободные» выборы из любых школ
         const free = D.third_schools.free_levels.filter(l => L >= l).length, inS = spells1.filter(s => !isOffSchool(s));
@@ -1703,8 +1937,10 @@
         spells1 = spells1.slice(0, nSp);
       }
       st.spell_ids = pool(0).slice(0, nCan).concat(spells1.slice(0, nSp)).map(s => s.id);
-      if (isWizard()) st.prepared_ids = st.spell_ids.filter(i => SPI[i].level > 0).slice(0, prepLimit() || 0);   // часть книги — подготовлена
-      else rehomeSpells();
+      if (isWizard()) {       // часть книги — подготовлена; Мастерство заклинателя и фирменные готовить не нужно
+        const slots = activeSlots(), book = Object.keys(slots).filter(k => (OPT[k] || {}).book).flatMap(k => st.choices[k] = shuffle(slotOptions(k, slots[k]).filter(o => !o.bad && st.spell_ids.includes(o.id)).map(o => o.id)).slice(0, slots[k].n));
+        st.prepared_ids = st.spell_ids.filter(i => SPI[i].level > 0 && !book.includes(i)).slice(0, prepLimit() || 0);
+      } else rehomeSpells();
     },
     name() {
       if (!NAMES) return;
@@ -1750,10 +1986,17 @@
     const filled = $('#f-name').value.trim() || st.race || st.class || st.background;
     if (filled && !(await window.sure('Заменить всё случайными значениями? Уровень и кампания останутся.', 'Заменить'))) return;
     if (!NAMES) { alert('Ещё загружаются списки имён. Попробуйте через секунду.'); return; }
-    rndDo(['class', 'race', 'background', 'alignment', 'abilities', 'skills', 'spells', 'choices', 'appearance', 'personality']);
+    PL.reset();
+    rndDo(['class', 'race', 'background', 'alignment', 'abilities', 'skills', 'appearance', 'personality']);
     RND.feats();
     RND.choices();
+    RND.past();          // повышения — раньше заклинаний: от характеристики зависит, сколько их готовят
+    RND.spells();
+    RND.choices();       // то, что зависит от выбранных заклинаний
+    RND.infusions();
     RND.proficiencies();
+    refresh();           // сначала — какие владения у героя теперь есть, потом ★
+    RND.expertise();
     starter.sync(true);
     RND.name();
     const c = cls(), b = bg();
@@ -1943,6 +2186,7 @@
   form.addEventListener('input', () => { delete form.dataset.rulesOk; });
   form.addEventListener('submit', e => {
     profPicker.sync(); $('#f-data').value = JSON.stringify(st);
+    if ($('#f-level-seen')) $('#f-level-seen').value = campRules().start_level;      // Мастер мог сменить уровень, пока лист открыт
     if (!IS_EDIT && !revealed) {
       headers();
       if (+$('#need-count').dataset.left) { e.preventDefault(); revealNeeds(); return; }    // недоделано — сначала показать, что осталось
@@ -1952,6 +2196,8 @@
     }
     draft.submitted();
   });
+  levelWas = startLevel() || levelWas;       // копия с устройства могла вернуть другую кампанию
+  if (levelWas) $('#draft-note-text').textContent += ` Мастер сменил стартовый уровень: было ${levelWas}, теперь ${MC.heroLv()}.`;
   refresh();
   draft.arm();
   // ссылка из чека готовности (#sec-раздел): раскрыть нужный раздел и подсветить его

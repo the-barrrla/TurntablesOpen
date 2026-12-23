@@ -1,6 +1,7 @@
 """Триггеры событий подклассов: сайт сам делает или напоминает в нужный момент боя.
 
 Описание — в данных умения (subclasses_data.py, fx.trigger: TRIG), здесь — исполнение:
+- бросок инициативы в начале боя («Второй шанс» — счётчик снова полон);
 - начало своего хода («Уцелевший» — лечение, пока хитов не больше половины);
 - начало хода врага («Святой нимб», «Аура покорения» — урон, если враг в радиусе: с поля боя видно расстояние, без поля —
   напоминание Мастеру с числами);
@@ -135,6 +136,35 @@ def _res(st, ctx, key):
     return r
 
 
+# ------------------------------------------------------------------ бросок инициативы
+def rolled_initiative(hero_ids, chars, snap, notes):
+    """Герои впервые вписали инициативу в этом бою — счётчики, которые от неё возвращаются: «Второй шанс» — целиком,
+    умения с n («Неутомимая душа», «Совершенство») — только n и только если не осталось ничего."""
+    for hid in hero_ids:
+        ch = chars.get(hid)
+        ts = triggers(ch["calc"], "init") if ch else []
+        if not ts:
+            continue
+        snap.char(hid)
+        st, ctx = A.load_char_state(hid), A.char_ctx(ch)
+        back, some = [], []
+        for t in ts:
+            r = _res(st, ctx, t["res"])
+            if not r or r["cur"] >= r["max"]:
+                continue
+            if not t.get("n"):
+                r["cur"] = r["max"]
+                back.append(f"«{t['name']}»")
+            elif r["cur"] <= 0:
+                r["cur"] = min(t["n"], r["max"])
+                some.append(f"{r['name']} — {r['cur']} из {r['max']} («{t['name']}», бросок инициативы)")
+        if back or some:
+            A.save_char_state(hid, st)
+        if back:
+            notes.append(f"{ch['name']}: снова есть {', '.join(back)} — бросок инициативы")
+        notes += [f"{ch['name']}: {x}" for x in some]
+
+
 # ------------------------------------------------------------------ начало и конец хода
 def _key(row):
     return f"pc:{row['ref_id']}" if row["kind"] == "pc" else f"en:{row['id']}" if row["kind"] == "enemy" else f"npc:{row['ref_id']}"
@@ -210,6 +240,10 @@ def _foe_start(cid, cb, hero_row, calc, foe_row, chars, npc_names, snap, pc_note
         if not _awake(st, ctx):
             continue
         dmg, ft, limit = int(t.get("dmg") or 0), _ft(cid, hkey, fkey), int(t.get("ft") or 0)
+        if t.get("save"):
+            if ft is None or ft <= limit:
+                _aura_save(cid, t, hkey, h[1].name, fkey, foe_row["id"], ctx.name, ft, gm_notes if gm or ft is None else pc_notes)
+            continue
         what = f"{dmg} урона" + (f" ({t['dtype']})" if t.get("dtype") else "") + ("; скорость 0" if t.get("speed0") else "")
         if ft is None:
             gm_notes.append(f"«{t['name']}» ({h[1].name}): {ctx.name} начинает ход — если между ними не больше {limit} фт., "
@@ -228,6 +262,16 @@ def _foe_start(cid, cb, hero_row, calc, foe_row, chars, npc_names, snap, pc_note
         save()
         if amount and cb is not None and A.check_defeat(A.get_db(), cb, foe_row["id"], st, ctx, amount):
             pc_notes.append(f"{ctx.name} повержен")
+
+
+def _aura_save(cid, t, hkey, hero, fkey, foe_id, foe, ft, notes):
+    """«Аура водоворота»: начал ход рядом с героем — просьба о спасброске Мастеру; провал — скорость вдвое до его следующего хода.
+    Поля боя нет — расстояние решает Мастер: в названии просьбы сказано, когда её отменить."""
+    where = "" if ft is not None else f", если до героя не больше {t['ft']} фт."
+    mark = {"k": "other", "t": f"{t['name']}: скорость вдвое меньше", "sp": t["key"] + "_slow", "src": hkey, "src_name": hero, "spd": "half",
+            "until": {"who": f"cb:{foe_id}", "when": "start", "skip": 0}} if t.get("slow") else None
+    _, text = A.group_save_create(cid, hkey, hero, f"{t['name']}{where}", t["save"], int(t["dc"]), False, [], "", "", [fkey], True, mark=mark)
+    notes.append(f"«{t['name']}» ({hero}): {foe} начинает ход{where} — {text}." + (" Дальше — отмените просьбу." if where else ""))
 
 
 def _sanctuary(cid, hero_row, calc, t, who_row, chars, npc_names, snap, pc_notes):
@@ -249,6 +293,21 @@ def _sanctuary(cid, hero_row, calc, t, who_row, chars, npc_names, snap, pc_notes
     where = "в сфере" if ft is not None else f"— если между ними не больше {limit} фт.,"
     pc_notes.append(f"«{t['name']}» ({h[1].name}): {subj[1].name} заканчивает ход {where} {t['temp']} временных хитов"
                     + (f" или снять: {', '.join(conds)}" if conds else " (или снять очарование и испуг)") + ".")
+
+
+# ------------------------------------------------------------------ попадание по герою
+def thorns(cid, tkey, akey, attacker, notes):
+    """По герою попали рукопашной атакой, а на нём облик, который жжёт в ответ («Пламя Флегетоса»): урон напавшему ждёт
+    у Мастера рядом с «Применить», выпавшее вписывают там же. На поле боя дальние удары не считаются."""
+    c = A.combat_creature(tkey, cid) if tkey.startswith("pc:") and tkey != akey else None
+    for s in A.subclass_mech.active(c["calc"], c["marks"], tkey) if c else ():
+        t = s.get("thorns")
+        ft = _ft(cid, tkey, akey)
+        if not t or ft is not None and ft > int(t["ft"]):
+            continue
+        A.group_save_create(cid, tkey, c["name"], f"{s['name']} ({c['name']})", "con", 0, False, [], "", "", [akey], True, nosave=True,
+                            need=[{"dice": t["dice"], "dt": t["dt"]}])
+        notes.append(f"«{s['name']}» ({c['name']}): {attacker} получает {t['dice']} урона ({CR.DTYPE_RU[t['dt']]}).")
 
 
 # ------------------------------------------------------------------ спасбросок группы: «Мрачная жатва»

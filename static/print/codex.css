@@ -1,0 +1,40 @@
+/* «Рукопись»: поля средневековой книги. Характеристики — золотые медальоны на полях, портрет — буквица, рубрики красным и синим */
+[data-skin="codex"] { --paper: #f6ecd6; --ink: #2b1d12; --muted: #7a624a; --accent: #a3221c; --accent2: #1f4482; --gold: #c8962e; --leaf: #3f6b3a; --line: rgba(90, 55, 25, .26);
+  --head: 'Cormorant Unicase', 'PT Serif', serif; --head-weight: 700; --body: 'Alegreya', 'PT Serif', serif; --label: 'Alegreya', serif; --body-size: 9.6pt; --h: 14pt; }
+[data-skin="codex"] .page { padding: 21.6mm 14mm 5mm 52mm; background: radial-gradient(ellipse at 50% 45%, rgba(255, 252, 240, .8), transparent 65%), var(--paper); }
+[data-skin="codex"] .p1 { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; }
+[data-skin="codex"] .hero { gap: 6mm; align-items: flex-start; margin-bottom: calc(5mm * var(--sp)); }
+[data-skin="codex"] .p1 .cols, [data-skin="codex"] .flow .flow-body { margin-bottom: 10mm; }
+[data-skin="codex"] .col { gap: calc(4mm * (.35 + .65 * var(--sp))); } [data-skin="codex"] .sk { font-size: 8.2pt; line-height: 1.2; padding: calc(.55mm * var(--sp)) 0; } [data-skin="codex"] .sl-h { padding: .8mm 0 0; font-size: 11.6pt; }
+[data-skin="codex"] .medal { order: -1; width: 37mm; height: 37mm; padding: 1.5mm; background: var(--gold); box-shadow: 0 0 0 .5mm var(--ink), 0 0 0 1.1mm var(--accent2), 0 0 0 1.5mm var(--ink); margin: 1.5mm; }
+[data-skin="codex"] .medal .ph { background: #f7e7bd; }
+[data-skin="codex"] .medal-lvl { right: -4mm; bottom: -4mm; width: 14mm; height: 14mm; border-radius: 0; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); background: linear-gradient(var(--accent), var(--accent)) center / 9.6mm 9.6mm no-repeat, var(--gold); background: conic-gradient(var(--accent) 0 0); box-shadow: none; color: #fff3d6; font: 700 14pt var(--head); }
+[data-skin="codex"] .kicker { font: 400 9.5pt/1.2 var(--body); letter-spacing: 0; text-transform: none; color: var(--muted); }
+[data-skin="codex"] .name { font-size: 37pt; line-height: .95; color: var(--ink); margin: 1mm 0 3mm; letter-spacing: 0; }
+[data-skin="codex"] .name::first-letter { color: var(--accent); }
+[data-skin="codex"] .facts { grid-template-columns: repeat(3, auto); gap: 1.6mm 7mm; }
+[data-skin="codex"] .facts small { text-transform: none; font-size: 8.4pt; font-weight: 400; color: var(--accent); }
+[data-skin="codex"] .facts em { font-style: normal; }
+[data-skin="codex"] .p1 > .band { position: absolute; left: 9mm; top: 23mm; width: 29mm; padding: 0; display: grid; grid-template-columns: 1fr; gap: 3.2mm; justify-items: center; }
+[data-skin="codex"] .band .abil { width: 25mm; height: 31mm; grid-template-rows: 21.5mm auto; align-content: start; }
+[data-skin="codex"] .abil::before { content: ""; position: absolute; left: 50%; top: 0; width: 21.5mm; height: 21.5mm; margin-left: -10.75mm; border-radius: 50%; background: radial-gradient(circle, #f9eecb 0 56%, var(--ink) 57% 58.5%, var(--gold) 59.5% 78%, var(--ink) 79% 81%, var(--c) 82% 93%, var(--ink) 94% 98%, transparent 99%); }
+[data-skin="codex"] .abil:nth-of-type(odd) { --c: #a3221c; } [data-skin="codex"] .abil:nth-of-type(even) { --c: #1f4482; }
+[data-skin="codex"] .band .abil b { font: 700 19pt/21.5mm var(--body); order: 0; margin: 0; }
+[data-skin="codex"] .band .abil small { order: 1; font: 700 10.5pt/1 var(--head); letter-spacing: 0; color: var(--c); text-transform: none; max-width: none; margin: 1mm 0 0; }
+[data-skin="codex"] .band .abil .score { position: absolute; right: -.5mm; top: 14.5mm; min-width: 6.6mm; height: 6.6mm; border-radius: 50%; margin: 0; background: #f9eecb; border: .35mm solid var(--ink); font-size: 8.4pt; }
+[data-skin="codex"] .band-side { width: 100%; margin-top: 2mm; gap: 2mm; }
+[data-skin="codex"] .band-side .pill { flex-direction: column; gap: .4mm; text-align: center; }
+[data-skin="codex"] .band-side .pill b { border: 0; background: none; font: 700 15pt/1 var(--body); height: auto; }
+[data-skin="codex"] .band-side .pill small { font: 400 8pt/1.05 var(--body); } [data-skin="codex"] .band-side .pill small br { display: none; }
+[data-skin="codex"] .cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); gap: 8mm; }
+[data-skin="codex"] .box > h3, [data-skin="codex"] .sl-h { color: var(--accent2); } [data-skin="codex"] .col > :nth-child(odd) > h3, [data-skin="codex"] .col > :nth-child(odd) > .box > h3 { color: var(--accent); }
+[data-skin="codex"] .box > h3::first-letter { font-size: 1.5em; }
+[data-skin="codex"] .box > h3 { border-bottom: .5pt solid currentColor; }
+[data-skin="codex"] .stat b { font-size: 21pt; } [data-skin="codex"] :is(.stat, .hp-row, .hp-sub) small { text-transform: none; font-size: 8.6pt; font-weight: 400; letter-spacing: 0; }
+[data-skin="codex"] .in-skills { flex: none; } [data-skin="codex"] .in-skills .rows { columns: 2; column-gap: 3mm; display: block; } [data-skin="codex"] .in-skills .rows li { break-inside: avoid; }
+[data-skin="codex"] .in-saves .rows { grid-template-columns: 1fr 1fr; column-gap: 5mm; }
+[data-skin="codex"] .in-skills .rows span { font-size: 7.9pt; letter-spacing: -.015em; } [data-skin="codex"] .in-skills .rows li { grid-template-columns: 2.4mm 5mm 1fr; gap: .8mm; }
+[data-skin="codex"] .in-skills .rows small { display: none; }
+[data-skin="codex"] .sl-h { border-bottom: 0; }
+[data-skin="codex"] .hero.small { margin-bottom: calc(5mm * var(--sp)); } [data-skin="codex"] .hero.small .name { font-size: 24pt; margin: 0; }
+[data-skin="codex"] .page.flow { padding-left: 26mm; padding-top: 22mm; }

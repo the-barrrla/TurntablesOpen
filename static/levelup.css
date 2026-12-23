@@ -39,6 +39,7 @@
   color: var(--text); font: 600 var(--fs-sm) var(--font-ui); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .levelup .lu-left.done, .levelup .lu-pill.done, .levelup .lu-left-btn.done { border-color: color-mix(in srgb, var(--green) 70%, var(--border)); color: var(--green); background: transparent; }
 .levelup [data-debt] { scroll-margin-top: 4.6rem; }
+.cw2.levelup .lu-block.slot-pick { border: 0; background: none; }      /* блок выбора — как соседние: рамка уже есть у «Нужно выбрать» */
 
 /* карточки получаемого: название, откуда и почему */
 .levelup .lu-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: .5em; }
@@ -51,6 +52,16 @@
 .levelup .lu-src { padding: .05em .65em; border-radius: var(--r-chip); background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); color: var(--text); font-weight: 600; }
 .levelup .lu-note { display: flex; gap: .6em; align-items: flex-start; margin: 0; padding: .55em .8em; border: 1px dashed var(--border); border-radius: var(--r-lg); color: var(--muted); font-size: var(--fs-sm); }
 .levelup .lu-note .ic { flex: none; margin-top: .15em; }
+
+/* инфузии: три раскрывающиеся группы. Плитка целиком — кнопка (plates.css) */
+.levelup .lu-infs { display: grid; gap: .55em; }
+.levelup .lu-inf > summary { display: flex; align-items: center; gap: .6em; min-height: var(--touch); padding: .35em 1em; border: 1px solid var(--border); border-radius: var(--r-lg);
+  background: var(--bg2); font-family: var(--font-ui); font-weight: 600; cursor: pointer; }
+@media (hover: hover) { .levelup .lu-inf > summary:hover { border-color: var(--accent); } }
+.levelup .lu-inf > summary:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-off); }
+.levelup .lu-inf-lv { white-space: nowrap; }
+.levelup .lu-inf-n { color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+.cw2.levelup .lu-inf .lu-pick-list { margin: .55em 0 .4em; }
 
 /* список решений со счётчиками */
 .levelup .lu-debts { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr)); gap: .4em; }
@@ -77,6 +88,8 @@
 .levelup .lu-opt-h small { font: 500 var(--fs-sm) var(--font-ui); }
 /* длинные описания подклассов не раздвигают страницу на телефоне */
 .levelup .lu-option > span { min-width: 0; overflow-wrap: anywhere; }
+.levelup .lu-feat-gives { display: block; margin: var(--sp-2) 0; }
+.levelup .lu-feat-gives[hidden] { display: none; }
 @media (max-width: 1000px) { .cw2.levelup .cw-side > .lu-summary { margin-bottom: .9em; } }
 @media (max-width: 700px) {
   .levelup .lu-group { padding: .8em .7em .9em; gap: 1em; }

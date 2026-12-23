@@ -16,6 +16,7 @@ from flask import has_request_context, request
 
 from turntables import class_options
 from turntables import classes_data
+from turntables import multiclass
 from turntables import proficiencies
 
 REMOVED, GIVEN, LOCKED = "hero_removed", "hero_given", "hero_removed_gm"
@@ -94,8 +95,8 @@ def removed(data, race, sub, key=REMOVED):
     if not cut:
         return cut
     can = {x["id"] for x in racial(race, sub)}
-    cls = data.get("class") if data.get("class") in _D().CLASSES_BY_ID else None
-    if STYLE in cut and cls and any(map(is_style, classes_data.features_up_to(cls, data.get("subclass"), 20))):
+    if STYLE in cut and any(is_style(f) for c in multiclass.classes(data) if c["id"] in _D().CLASSES_BY_ID
+                            for f in classes_data.features_up_to(c["id"], c["sub"], 20)):
         can.add(STYLE)
     return cut & can
 
@@ -199,14 +200,15 @@ def nums(calc, sid, way=None):
     """Сл и атака данного Мастером или расового заклинания, если они не те, что у заклинаний класса: {"ability", "dc", "attack"}
     или None. way — выбранный способ: то же заклинание, наложенное ячейкой класса, идёт с числами класса."""
     x = next((x for x in (calc.get("gifts") or {}).get("given") or [] if x["kind"] == "spell" and x["ref"] == sid), None)
-    own = calc.get("spell")
+    own = multiclass.spell_part(calc, sid).get("spell")       # у мультикласса — числа класса, от которого заклинание
+    same = None if own is calc.get("spell") or not own else {k: own[k] for k in ("ability", "dc", "attack")}
     if not x:
         r = (calc.get("race_spells") or {}).get(sid)         # turntables/race_spells.py
-        return None if not r or own and (own["ability"] == r["ability"] or way in ("slot", "ritual") and not r.get("feat")) else dict(r)
+        return same if not r or own and (own["ability"] == r["ability"] or way in ("slot", "ritual") and not r.get("feat")) else dict(r)
     D = _D()
     ab = next(a for a in calc["abilities"] if a["id"] == x["ab"])
     if own and (own["ability"] == ab["name"] or way in ("slot", "ritual")):
-        return None
+        return same
     m = D.mod(ab["score"]) + calc["prof_n"]
     return {"ability": ab["name"], "dc": 8 + m, "attack": D.fmt_mod(m)}
 

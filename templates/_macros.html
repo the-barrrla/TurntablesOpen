@@ -46,7 +46,7 @@
     {% if ch.status != 'alive' %}<span class="status-badge status-{{ ch.status }}">{{ ch.status_name }}</span>{% endif %}
     {% if ch.approval != 'approved' %}<span class="appr-badge ap-{{ ch.approval }}">{{ approval_names[ch.approval] }}</span>{% endif %}
     <div class="charcard-line">{{ ch.race_name or 'Раса не выбрана' }}</div>
-    <div class="charcard-line">{% if ch.class_name %}{{ icon('k-' ~ ch.calc.cls.id) }} {{ ch.class_name }}, {{ ch.calc.level }} ур.{% if ch.calc.subclass %} ({{ ch.calc.subclass.name }}){% endif %}{% else %}Класс не выбран{% endif %}</div>
+    <div class="charcard-line">{% if ch.calc.classes %}{% for p in mc_parts(ch.calc) %}<span class="mcl-line">{{ icon('k-' ~ p.cls.id) }} {{ p.cls.name }} {{ p.level }}{% if p.subclass %} ({{ p.subclass.name }}){% endif %}</span>{% endfor %}{% elif ch.class_name %}{{ icon('k-' ~ ch.calc.cls.id) }} {{ ch.class_name }}, {{ ch.calc.level }} ур.{% if ch.calc.subclass %} ({{ ch.calc.subclass.name }}){% endif %}{% else %}Класс не выбран{% endif %}</div>
     {% if ch.data.age %}<div class="charcard-line muted">Возраст: {{ ch.data.age }}</div>{% endif %}
     <div class="charcard-player">Игрок: {{ ch.owner or '—' }}{% if show_campaign %} ({{ show_campaign }}){% endif %}</div>
     {% if np %}<span class="cc-problem">⚠ Не готов: {{ np|length }}</span>{% endif %}
@@ -68,7 +68,7 @@
   </span>
   <span class="ht-body">
     <b class="ht-name">{{ ch.name }}</b>
-    <span class="ht-sub">{% if ch.class_name %}{{ icon('k-' ~ ch.calc.cls.id) }}{% endif %}{{ ch.race_name or 'Раса не выбрана' }}, {{ ch.class_name or 'класс не выбран' }}{% if ch.calc.subclass %} <span class="muted">({{ ch.calc.subclass.name }})</span>{% endif %}</span>
+    <span class="ht-sub">{% if ch.class_name %}{% for p in mc_parts(ch.calc) %}{{ icon('k-' ~ p.cls.id) }}{% endfor %}{% endif %}{{ ch.race_name or 'Раса не выбрана' }}, {{ ch.class_name or 'класс не выбран' }}{% if ch.calc.subclass and not ch.calc.classes %} <span class="muted">({{ ch.calc.subclass.name }})</span>{% endif %}</span>
     {% if hp %}<span class="ht-hp"><span class="hpbar"><span style="width: {{ hp.pct }}%" class="{{ 'low' if hp.pct <= 30 }}"></span></span>{{ hp.hp }}/{{ hp.max }}{% if hp.temp %} <span class="temp-hp" data-tip="Временные хиты: {{ hp.temp }}|сгорают первыми">+{{ hp.temp }}</span>{% endif %}</span>{% endif %}
     {% if np %}<span class="ht-problem" data-tip="{{ np|map(attribute='text')|join('; ') }}">{{ icon('u-warning') }} Не готов: {{ np|length }}</span>{% endif %}
   </span>
@@ -282,7 +282,7 @@ data-fx-key="{{ key }}" data-fx-name="{{ name }}" data-fx="{{ hp if hp is not no
 {% macro cond_fields(conditions, active={}, exhaustion=0, exhaustion_levels=[]) -%}
 <div class="cond-grid">
   {% for c in conditions %}
-  <label class="cond-opt{{ ' incap' if c.incap }}" title="{{ c.desc }}">
+  <label class="cond-opt plate{{ ' incap' if c.incap }}" title="{{ c.desc }}">
     <input type="checkbox" name="cond" value="{{ c.id }}" {{ 'checked' if c.id in active }}>
     <span class="cond-name">{{ icon('c-' ~ c.id) }} {{ c.name }} {{ rules_q(c.name, c.full) }}</span>
     <input class="cond-rounds" type="number" min="1" name="cond_rounds_{{ c.id }}" value="{{ active[c.id] if active.get(c.id) }}" placeholder="раунды" inputmode="numeric" aria-label="Длительность в раундах">

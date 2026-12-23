@@ -32,13 +32,14 @@
     if (e) e.textContent = text || '';
     else if (text && window.Toast) Toast.error(text);
   }
-  function send(data, id, b) {
+  function send(data, id, b, done) {
     if (b) {
       if (b.getAttribute('aria-busy')) return Promise.resolve({ok: false});
       b.setAttribute('aria-busy', 'true');
     }
     return post(data).then(function (j) {
       if (b) b.removeAttribute('aria-busy');
+      if (j.ok && done) done();
       return refresh().then(function () {
         say(j.ok ? '' : j.error || 'Не получилось.', id);
         if (j.ok && j.text && window.Toast) Toast.ok(j.text);
@@ -60,6 +61,11 @@
       if (again) { again = false; return refresh(); }
     });
     return busy;
+  }
+  function roll(v) {               // бросок к100 живёт в адресе: окно перечитывает себя по нему
+    var u = new URL(location.href);
+    if (v) u.searchParams.set('roll', v); else u.searchParams.delete('roll');
+    history.replaceState(history.state, '', u);
   }
   function dirty(el) {
     if (el.type === 'checkbox') return el.checked !== el.defaultChecked;
@@ -166,6 +172,7 @@
       var n = $('input[type=number]', li);
       send({action: 'offer', hero: hero, item: li.dataset.item, n: n ? n.value : 1}, '', b);
     } else if (d.shpBack) send({action: 'withdraw', hero: hero, offer: d.shpBack}, '', b);
+    else if ('shpNoroll' in d) { roll(''); $('#shr-v').value = $('#shr-v').defaultValue; refresh(); }
     else if ('shpRefuse' in d) send({action: 'answer', v: 'refuse', offer: b.closest('form').dataset.shpOffer}, b.closest('form').id, b);
     else if ('shpDel' in d) send({action: 'del', good: li.dataset.good}, '', b);
     else if (d.shpAct) {
@@ -212,6 +219,12 @@
     if (f.dataset.shpOffer) {
       fd.set('action', 'answer'); fd.set('offer', f.dataset.shpOffer);
       send(fd, f.id, e.submitter);
+      return;
+    }
+    if (f.id === 'shp-roll') { roll(f.elements.roll.value.trim()); refresh(); return; }
+    if (f.id === 'shp-got') {
+      fd.set('action', 'roll'); fd.set('roll', f.dataset.roll);
+      send(fd, f.id, e.submitter, function () { roll(''); $('#shr-v').value = $('#shr-v').defaultValue; });
       return;
     }
     var add = f.id === 'shp-add', veil = f.dataset.veil;

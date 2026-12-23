@@ -5,7 +5,7 @@
 .own-spell-form label > select { display: block; width: 100%; margin-top: .25em; }   /* как поля ввода: подпись сверху */
 .own-spell-form .row > label:not(.check):not(.grow):not(.small-f) { min-width: 9em; }
 .own-spell-form .row { align-items: flex-end; }
-.own-spell-form label.check { margin-bottom: .55em; white-space: nowrap; }
+.own-spell-form label.check { margin-bottom: calc(var(--fs-md) * .6); white-space: nowrap; }
 .own-lbl { align-self: center; color: var(--muted); font-family: var(--font-ui); font-size: var(--fs-sm); margin-bottom: .55em; }
 .own-errors { list-style: none; }
 .own-errors li + li { margin-top: .25em; }
@@ -17,14 +17,15 @@
 .own-guide:empty { display: none; }
 
 /* вид: фигура, свой цвет и образец карточки для «▶ Показать» */
-.own-look input[type=color] { width: 2.6em; height: 2.2em; padding: 2px; margin-bottom: .45em; cursor: pointer; }
-.own-look .btn { margin-bottom: .5em; }
+.own-look input[type=color] { box-sizing: border-box; width: 2.8rem; height: 2.3rem; min-height: 0; padding: 2px; margin-bottom: calc(var(--fs-md) * .6); cursor: pointer; }
+.own-look .btn { min-height: 2.3rem; margin-bottom: calc(var(--fs-md) * .6); }
+@media (pointer: coarse) { .own-look input[type=color] { height: var(--touch); } }
 .own-fx-stage { display: flex; flex-direction: column; justify-content: center; gap: .2em; width: min(100%, 18em); min-height: 6.5em; margin: .3em 0 .4em;
   padding: .8em 1em; border: var(--border-w) solid var(--hairline); border-radius: var(--r-md); background: var(--bg2); overflow: hidden; }
 .own-access { max-width: 28em; }
 .own-classes { margin: .2em 0 .3em; }
-.own-classes .chip input { width: auto; margin: 0; }
-.own-classes .chip:has(input:checked) { border-color: var(--accent); color: var(--accent-text); }
+.own-classes .chip { --tick: 1.1rem; min-height: 2.2rem; padding-right: .6em; border-radius: var(--r-md); color: var(--text); }      /* вид плашки — plates.css */
+@media (pointer: coarse) { .own-classes .chip { min-height: var(--touch); } }
 .own-classes[hidden] { display: none; }
 
 /* список Мастера */

@@ -6,6 +6,7 @@ import re
 from common import A, client, ok, q, x
 import seed
 from PIL import Image
+seed.free_sheets()        # здесь проверяют другое: игрок правит своего героя сам
 
 gm, pl, pl2 = client("gm", admin=True, create=False), client("pl", create=False), client("pl2", create=False)
 cid = q("SELECT id FROM campaigns WHERE status='current'")[0]["id"]

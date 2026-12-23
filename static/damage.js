@@ -22,7 +22,7 @@
   function autoMax() {
     var k = kind();
     if (k !== 'attack') return k === 'spell' ? diceMax(f.dataset.spdice) : 0;
-    if (aim) return (vers && aim.vers ? aim.vers : aim.max) + (manualRows().length ? 0 : aim.extra);
+    if (aim) return (vers && aim.vers ? aim.vers : aim.max) + (manualRows().length || box.querySelector('[data-tag=wpn]') ? 0 : aim.extra);        // кости второго вида — своей строкой
     var w = document.getElementById('src-weapon'), m = document.getElementById('src-monster');
     if (w && w.value && w.selectedOptions[0].dataset.hint) return diceMax(w.selectedOptions[0].dataset.hint);
     if (m && m.value) return diceMax(m.selectedOptions[0].dataset.hint, true);
@@ -64,30 +64,36 @@
     var d = document.createElement('div');
     d.className = 'dmg-part';
     if (tag) d.dataset.tag = tag;
-    d.innerHTML = '<label class="small-f">Ещё урона <input name="part_n" type="number" min="0" inputmode="numeric" placeholder="0"></label>' +
-      '<label class="small-f part-cm" hidden>Максимум костей <input name="part_cm" type="number" min="0" max="999" inputmode="numeric" placeholder="0"></label>' +
-      '<label>Вид <input name="part_dt" list="dtypes" placeholder="излучение, огонь…"></label>' +
-      '<button type="button" class="linkbtn danger dmg-part-x" aria-label="Убрать вид урона">×</button>';
+    var kinds = Array.prototype.map.call(f.elements.dtype.options, function (o) { return o.value; }).filter(Boolean);
+    if (dt && kinds.indexOf(dt) < 0) kinds.push(dt);
+    d.className = 'dmg-part aw-eq';
+    d.innerHTML = '<label class="aw-f n"><span></span><input name="part_n" type="number" min="0" inputmode="numeric" autocomplete="off" placeholder="—"></label>' +
+      '<label class="aw-f n part-cm" hidden><span>Максимум костей</span><input name="part_cm" type="number" min="0" max="999" inputmode="numeric" placeholder="0"></label>' +
+      '<label class="aw-f"><span>Вид урона</span><select name="part_dt" data-ps-fluid><option value="">не важен</option></select></label>' +
+      '<button type="button" class="aw-rm dmg-part-x" aria-label="Убрать этот урон">' + window.ic('u-close') + '</button>';
+    var ks = d.querySelector('select'); kinds.forEach(function (k) { var o = document.createElement('option'); o.value = o.textContent = k; ks.appendChild(o); });
     box.appendChild(d);
-    if (dt) d.querySelector('input[name=part_dt]').value = dt;
-    if (hint) { d.querySelector('input[name=part_n]').placeholder = hint; d.querySelector('label').firstChild.textContent = hint + ' '; }
+    if (dt) ks.value = dt;
+    d.querySelector('label span').textContent = hint ? (/^\d/.test(hint) ? 'Выпало на ' : '') + hint : 'Ещё урона';
     var cm = tag ? diceMax(hint) : aimed() && manualRows().length === 1 ? aim.extra : 0;      // «+ ещё вид» забирает кости второго вида у основного урона
     if (cm) d.querySelector('input[name=part_cm]').value = cm;
-    crit();
+    crit(); said();
     if (!tag) d.querySelector('input').focus();
     return d;
   }
+  function said() { document.dispatchEvent(new CustomEvent('damage-parts')); }
   add.addEventListener('click', function () { row(); });
   // программно: окно действия добавляет строку урона своей добавки и убирает её по метке
   window.DamageParts = {
     add: function (dt, hint, tag) { var d = row(dt, hint, tag); return d; },
     drop: function (tag) { box.querySelectorAll('.dmg-part').forEach(function (d) { if (d.dataset.tag && (d.dataset.tag === tag || d.dataset.tag.indexOf(tag + ':') === 0)) d.remove(); }); crit(); schedule(); },
+    clear: function () { box.innerHTML = ''; touched = vers = false; crit(); clear(); },
     crit: function () { crit(); schedule(); },
     max: function (t) { return diceMax(t); },        // максимум костей добавки — для крита «кости + максимум» (attack.js)
     // из окна броска по тексту (dice-text.js): максимум костей вписан вместе с числом
     critMax: function (n) { if (cmInp) { cmInp.value = n; touched = true; } crit(); schedule(); }
   };
-  box.addEventListener('click', function (e) { var x = e.target.closest('.dmg-part-x'); if (x) { x.closest('.dmg-part').remove(); crit(); schedule(); } });
+  box.addEventListener('click', function (e) { var x = e.target.closest('.dmg-part-x'); if (x) { x.closest('.dmg-part').remove(); crit(); schedule(); said(); } });
 
   function clear() { f.querySelectorAll('.dmg-calc').forEach(function (s) { s.remove(); }); }
   function preview() {
@@ -96,21 +102,18 @@
     if (!eff || eff.value !== 'damage' || (f.hitmod && f.hitmod.value)) { clear(); return; }
     var fd = new FormData(f), my = ++seq;
     if (!fd.getAll('target').length) { clear(); return; }
-    var src = f.querySelector('#src_sel'), t = f.querySelector('input[name=type]:checked').value;
-    var sel = Array.prototype.filter.call(f.querySelectorAll('.act-src[data-for~="' + t + '"] select'), function (s) { return s.value; })[0];
-    var so = sel && sel.selectedOptions[0];        // у приёма без оружия свой адрес в data-src («src-melee=punch»)
-    fd.set('src_sel', sel ? (so && so.dataset.src) || sel.id + '=' + sel.value : (src ? src.value : ''));
+    fd.set('src_sel', window.actSrcNow ? window.actSrcNow() : '');
     fetch(url, {method: 'POST', body: fd, credentials: 'same-origin', headers: {'X-Requested-With': 'fetch'}})
       .then(function (r) { return r.json(); }).then(function (j) {
         if (my !== seq || !j.ok) return;
         clear();
         Object.keys(j.rows).forEach(function (k) {
-          var inp = Array.prototype.filter.call(f.querySelectorAll('input[name=target]'), function (i) { return i.value === k; })[0];
-          var r = j.rows[k], tr = inp && inp.closest('.target-row');
+          var r = j.rows[k], tr = Array.prototype.filter.call(f.querySelectorAll('.target-row'), function (i) { return i.dataset.k === k; })[0];
           if (!tr || (!r.changed && fd.getAll('part_n').filter(Boolean).length === 0)) return;
           var s = document.createElement('small'); s.className = 'dmg-calc' + (r.changed ? ' changed' : ''); s.textContent = 'Урон: ' + r.text;
           tr.appendChild(s);
         });
+        said();
       }).catch(function () {});
   }
   function schedule() { clearTimeout(timer); timer = setTimeout(preview, 350); }

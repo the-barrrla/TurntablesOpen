@@ -87,10 +87,9 @@ costs = [d.get("cost") for src in (inventory.WEAPONS, inventory.ARMOR, inventory
 ok(costs and all(G.parse_cost(c) for c in costs), "все цены справочника снаряжения понятны сайту")
 ok(G.parse_cost("1 зм за 20") == {"lo": 100, "hi": None, "per": 20} and G.parse_cost("5–20 зм") == {"lo": 500, "hi": 2000, "per": None}
    and G.parse_cost("даром") is None, "цена: «за 20», диапазон, непонятное — None")
-ok([G.haggle(v) for v in (None, 3, 7, 12, 17, 25)] == [0, 20, 10, 0, -10, -20], "торг: поправка по итогу Убеждения")
 ok(G.price_text(G.adjust(5000, -10)) == "45 зм" and G.price_text(G.adjust(100, 10)) == "1 зм 1 см" and G.price_text(G.adjust(1, -20)) == "1 мм"
    and G.price_text(G.adjust(150000, 10)) == "1\u00a0650 зм", "цены: округление и запись монетами")
-ok(G.cost_text(G.parse_cost("1 зм за 20"), 20) == "1 зм 2 см за 20" and G.cost_text(G.parse_cost("5–20 зм"), -10) == "4 зм 5 см – 18 зм", "цена за связку и диапазон")
+ok(G.cost_text(G.parse_cost("1 зм за 20")) == "1 зм за 20" and G.cost_text(G.parse_cost("5–20 зм")) == "5 зм – 20 зм", "цена за связку и диапазон")
 names = lambda rows: {g["name"] for g in rows}  # noqa: E731
 ok({"Длинный меч", "Латы", "Щит", "Стрелы"} <= names(G.shop_goods("smith", None, True)), "кузница: оружие, доспехи, щит, стрелы")
 ok("Латы" not in names(G.shop_goods("smith", 10000, True)) and "Дубинка" in names(G.shop_goods("smith", 500, True)), "размер лавки отсекает дорогое")
@@ -98,10 +97,10 @@ ok("Зелье лечения" in names(G.shop_goods("alchemy", None, True)) and
    and "Противоядие" in names(G.shop_goods("alchemy", None, False)), "без магии — даже зелий лечения нет")
 ok(all(G.shop_goods(k, None, True) for k, _, _ in G.SHOPS), "у каждого вида лавки есть товары из справочника")
 r = G.shop_magic([10, 70, 30], -10, ["wizard"])
-ok(r[0]["name"] == "Зелье лечения" and r[0]["qty"] == 3 and r[0]["price"] == "45 зм" and r[0]["base"] == "50 зм", "магический товар: зелье по цене справочника со скидкой")
+ok(r[0]["name"] == "Зелье лечения" and r[0]["qty"] == 3 and r[0]["price"] == "45 зм" and r[0]["base"] == "50 зм", "магический товар: зелье по цене справочника с поправкой")
 ok(r[1].get("own") and r[1]["rarity"] == "uncommon" and r[1]["base"] == "300 зм" and r[2]["spells"]["fit"], "предмет — редкость и цена сайта; свиток — со списком заклинаний")
-body = G.shop_body("alchemy", "shop", -10, [("Зелье лечения", 3, "45 зм")], G.shop_goods("alchemy", 10000, False, -10))
-ok("со скидкой 10%" in body and "- Зелье лечения × 3 — 45 зм" in body and "- Противоядие — 45 зм" in body, "текст материала: особые товары и обычные с ценами")
+body = G.shop_body("alchemy", "shop", [("Зелье лечения", 3, "45 зм")], G.shop_goods("alchemy", 10000, False))
+ok("скидк" not in body and "- Зелье лечения × 3 — 45 зм" in body and "- Противоядие — 50 зм" in body, "текст материала: особые товары и обычные с ценами")
 
 # ---------- без базы: встреча ----------
 srd = {m["name"]: m for m in B.SRD}
@@ -252,8 +251,8 @@ ok("Сохранить в материалы" not in page and 'name="rolls"' in 
 page = gm.get(shop + "?go=1&kind=alchemy&size=shop&magic=low&rolls=10&persuasion=17&title=Лавка+Гретты").get_data(as_text=True)
 f = fields(page, "gn-loot")
 d = dict(f)
-ok("Лавка Гретты" in page and "−10%" in page and "Противоядие" in page and d.get("m0_name") == "Зелье лечения" and d.get("m0_qty") == "3"
-   and d.get("m0_price") == "45 зм", "алхимик, Убеждение 17: цены −10%, зелье лечения × 3 по 45 зм")
+ok("Лавка Гретты" in page and "Убеждение" not in page and "Противоядие" in page and d.get("m0_name") == "Зелье лечения" and d.get("m0_qty") == "3"
+   and d.get("m0_price") == "50 зм", "алхимик: зелье лечения × 3 по 50 зм; Убеждения нет, старая ссылка с ним цен не меняет")
 ok(not q("SELECT 1 FROM handouts"), "показ лавки ничего не сохраняет")
 ok("не подходит" in gm.get(shop + "?go=1&rolls=сто").get_data(as_text=True), "непонятный бросок — подсказка")
 ok("Лишние броски" in gm.get(shop + "?go=1&magic=low&rolls=10+20").get_data(as_text=True), "лишние броски не учитываются, об этом сказано")
@@ -265,7 +264,7 @@ r = gm.post(shop + "/save", data=send)
 h = q("SELECT * FROM handouts")
 ok(r.status_code == 302 and r.headers["Location"].endswith("#handouts") and len(h) == 1 and h[0]["title"] == "Лавка Гретты" and h[0]["kind"] == "text",
    "лавка сохранена текстовым материалом")
-ok("со скидкой 10%" in h[0]["body"] and "- Зелье лечения × 3 — 45 зм" in h[0]["body"] and "- Противоядие — 45 зм" in h[0]["body"], "в материале — товары и цены с торгом")
+ok("- Зелье лечения × 3 — 50 зм" in h[0]["body"] and "- Противоядие — 50 зм" in h[0]["body"], "в материале — товары и цены")
 hid = h[0]["id"]
 seen = pl.get(f"/campaign/{cid}/party").get_data(as_text=True) + json.dumps(pl.get("/live?cid=%d" % cid).get_json(), ensure_ascii=False)
 ok("Лавка Гретты" not in seen and "Противоядие" not in seen and pl.get(f"/handout/{hid}/content").status_code == 403,

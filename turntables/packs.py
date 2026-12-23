@@ -58,7 +58,7 @@ def _icon(name, kind):
 def _mergeable(row, ident, name, kind):
     d = row["data"]
     return (d.get("srd") == ident and row["name"] == name and row["kind"] == kind and kind in MERGE_KINDS
-            and not d.get("unid") and not d.get("magic") and not d.get("mid"))
+            and not d.get("unid") and not d.get("magic") and not d.get("mid") and not d.get("daily"))
 
 
 def _fmt(w):

@@ -239,15 +239,7 @@
     }).catch(function () { /* без названий останутся id */ });
   }
 
-  /* ---------- финалы добивания: название и что происходит ---------- */
-  var FAMN = {claws: ['Когти — лоскуты', 'запасной финал без вида удара'], cut: ['Разрез', 'строка делится косыми линиями, части падают'], chop: ['Раскол', 'тяжёлая трещина сверху вниз'], strips: ['Полосы', 'горизонтальные полосы сматываются вбок'],
-    pierce: ['Укол', 'светящееся отверстие, строка оседает'], impale: ['Пригвождена', 'оружие пробивает строку, её уносит вбок'], rubble: ['Обломки', 'трещины от удара, рассыпается кусками'], squash: ['Смята', 'плющится в полосу, пыль'],
-    launch: ['Нокаут', 'выбита за край, вращается'], pixels: ['Пиксели', 'рассыпается квадратиками'], glass: ['Вдребезги', 'осколки, как стекло'], bite: ['Откушено', 'полукруглые «укусы»'], squeeze: ['Раздавлена', 'сжимается в комок и лопается'],
-    drag: ['Утащена', 'щупальце утаскивает за край'], ash: ['Сгорает', 'огонь идёт вдоль строки, остаётся пепел'], charred: ['Обуглена молнией', 'негатив-вспышка, чернеет, сажу сдувает'], blast: ['Взрыв волной', 'кольца и разлёт кусков'],
-    melt: ['Оплавлена', 'тает в лужу, пар'], wilt: ['Увяла', 'желтеет, оседает, туман и пузырьки'], wither: ['Иссушена', 'серея стареет, тёмные жилы, дымок души'], radiate: ['Рассеяна светом', 'добела и искрами вверх'],
-    implode: ['Схлопнута', 'сжимается в точку с кольцом'], crt: ['Помехи и выключение', 'сбои, затем гаснет, как экран'], hush: ['Тихо угасает', 'серая, без пыли и шума'], sink: ['Проваливается', 'уходит вниз'],
-    explode: ['Взрыв огненного шара', 'раздувается, пылающие обломки'], crater: ['Метеориты', 'падают, кратер, обломки'], holes: ['Дыры', 'пробитые и прожжённые отверстия'], rainbow: ['Радужные полосы', 'семь цветных полос разлетаются'],
-    storm: ['Гроза', 'молнии и осколки'], shatter: ['Раскол льда', 'замерзает и рассыпается осколками'], bleed: ['Кровотечение', 'краснеет, капли, плавно гаснет']};
+  /* ---------- финалы добивания ---------- */
   function finNew() { return FX.finishVersion ? FX.finishVersion() === 'new' : FX.finishPick !== 'old'; }
 
   /* ---------- что можно показать: сцены и эффекты, ролики урона, финалы ---------- */
@@ -285,15 +277,16 @@
       }).sort(byName));
     }).join('');
   }
+  // одна строка — одна сцена: названия и что видно — fin-list.js, где играет — по звуку сцены (у каждой он свой)
   function drawFin() {
-    $('#panel-fin').innerHTML = '<div class="lab-items wide">' + Object.keys(FX.FINAL_FAMILIES).map(function (k) {
-      var n = FAMN[k] || [k, ''];
-      return add({id: 'fin:' + k, tab: 'fin', name: n[0], desc: n[1], stage: 'fin', fam: k, ver: true, find: (FX.FINAL_FAMILIES[k] || []).map(keyName).join(' '),
-        about: function () {
-          var ks = FX.FINAL_FAMILIES[k] || [], nw = finNew() && (FX.FINAL_NOTES_NEXT || {})[k];
-          return [['Что видно', nw || n[1]], ['Где играет', ks.length ? ks.map(keyName).join('; ') : 'нигде']];
-        }, play: function () { playFin(k); }});
-    }).sort(byName).map(itemHTML).join('') + '</div>';
+    var by = {}; FX.FINALS_CATALOG.concat(['claws']).forEach(function (k) { var n = SoundStage.finSound(k); (by[n] = by[n] || []).push(k); });
+    $('#panel-fin').innerHTML = FIN_LIST.map(function (g) {
+      return groupHTML(g[0], g[1].map(function (x) {
+        var ks = by[x[4] ? 'fin-breath-fire' : x[0]] || [x[1]];
+        return add({id: 'fin:' + x[0].slice(4), tab: 'fin', name: x[2], desc: x[3], group: g[0], stage: 'fin', key: x[1], type: x[4], ver: true, find: ks.map(keyName).join(' '),
+          about: function () { return [['Что видно', finNew() ? x[3] : 'прежняя сцена — для сравнения'], ['Где играет', ks.map(keyName).join('; ')]]; }, play: function () { playFin(x[1], x[4]); }});
+      }));
+    }).join('');
   }
   add({id: 'site', tab: 'sim', name: 'Как на сайте', stage: 'tiles', play: function () { $('#sim').requestSubmit(); },
     about: function () { return [['Как', 'Меняете поля и нажимаете «Применить» — сайт сравнивает карточку с прошлым снимком и сам решает, что проиграть, точно как после обновления у игрока.']]; }});
@@ -321,10 +314,10 @@
   }
   // финал играет на строке сайта или на телевизоре (tv-stage.html в рамке): там свои стили, строки и размер эффектов
   var view = 'site', tvReady = null;
-  function playFin(k) {
-    var key = (FX.FINAL_FAMILIES[k] || [k])[0], go = function (F, row) {
+  function playFin(key, type) {
+    var go = function (F, row) {
       row.classList.remove('fallen', 'fallen-in');
-      F.finish(row, {k: '', s: '', t: ['fire']}, {recipe: key, onDone: function () { row.classList.add('fallen', 'fallen-in'); }});
+      F.finish(row, {k: '', s: '', t: [type || 'fire']}, {recipe: key, onDone: function () { row.classList.add('fallen', 'fallen-in'); }});
     };
     if (view === 'tv') tvStage().then(function (w) { if (view === 'tv') { syncTv(w); go(w.FX, w.document.getElementById('fin-row')); } }); else go(FX, $('#fin-row'));
   }

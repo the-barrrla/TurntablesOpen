@@ -1,12 +1,13 @@
 {# Числа заклинания: строка для всех; Мастеру — «✓ Проверено» и правка полей (turntables/spell_numbers.py). Нужны sp и nums. #}
 {% set n = nums.data %}
 {% set me = spell_viewer_caster() %}
+{% set sh = spell_nums_shown(n) %}
 <section class="spell-nums{{ ' checked' if nums.checked }}">
-  <h3>{{ icon('u-dice') }} Числа {% if nums.checked %}<span class="badge ok">✓ проверено</span>{% elif is_admin %}<span class="badge warn">не проверено</span>{% endif %}</h3>
+  <h3>{{ icon('u-dice') }} Числа {% if nums.checked %}<span class="badge ok">✓ проверено</span>{% elif n.note or spell_nums_line(n, sp.level) %}<span class="badge sn-raw">не проверено</span>{% if not is_admin %} <span class="help-wrap"><button type="button" class="help-q" aria-label="Почему не проверено" aria-expanded="false">?</button><span class="help-pop" role="note" hidden>Числа сайт взял с карточки, Мастер их ещё не сверял. Не сходится — верьте тексту.</span></span>{% endif %}{% endif %}</h3>
   {% set ln = spell_nums_line(n, sp.level, me.dc if me else none, me.attack if me else none, none, me.level if me else 1) %}
-  {% if ln and (nums.checked or is_admin) %}<p class="spell-nums-line">{{ ln }}</p>
-    {% if me %}<p class="muted small">Сл и бонус атаки взяты из листа: {{ me.name }}.</p>{% endif %}
-  {% elif not is_admin %}<p class="muted small">Числа ещё не заданы. Форму «{{ icon('u-action') }} Действие» заполняйте вручную.</p>
+  {% if ln or n.note %}{% if ln %}<p class="spell-nums-line">{{ ln }}</p>{% endif %}
+    {% if n.note %}<p class="sn-note">{{ n.note }}</p>{% endif %}
+    {% if me and ln %}<p class="muted small">Сл и бонус атаки взяты из листа: {{ me.name }}.</p>{% endif %}
   {% else %}<p class="muted small">В тексте нет чисел для формы (урона, лечения, спасброска, состояния).</p>{% endif %}
   {% if is_admin %}
   <form method="post" action="{{ url_for('spell_numbers_save', sid=sp.id) }}" class="spell-nums-form">
@@ -14,28 +15,26 @@
     {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
     <details{{ ' open' if open_form }}>
       <summary class="small">Сверить с текстом и исправить</summary>
-      <div class="row">
+      <div class="sn-grid plates">
         <label>Атака <select name="atk"><option value="">нет</option><option value="ranged" {{ 'selected' if n.atk == 'ranged' }}>дальнобойная</option><option value="melee" {{ 'selected' if n.atk == 'melee' }}>рукопашная</option></select></label>
         <label>Спасбросок <select name="save"><option value="">нет</option>{% for a in ['str','dex','con','int','wis','cha'] %}<option value="{{ a }}" {{ 'selected' if n.save == a }}>{{ {'str':'Сила','dex':'Ловкость','con':'Телосложение','int':'Интеллект','wis':'Мудрость','cha':'Харизма'}[a] }}</option>{% endfor %}</select></label>
-        <label class="check small"><input type="checkbox" name="half" value="1" {{ 'checked' if n.half }}> половина при успехе</label>
-      </div>
-      <div class="row">
-        <label class="small-f">Урон <input name="dmg" value="{{ n.dmg }}" placeholder="8к6"></label>
+        <label class="check"><input type="checkbox" name="half" value="1" {{ 'checked' if n.half }}> Успех — половина</label>
+        <label>{{ 'Урон стрелы' if n.darts else 'Урон луча' if n.rays else 'Урон' }} <input name="dmg" value="{{ sh.dmg }}" placeholder="8к6"></label>
         <label>Вид <input name="dt" value="{{ {'slash':'рубящий','pierce':'колющий','bludg':'дробящий','fire':'огонь','cold':'холод','lightning':'электричество','thunder':'звук','acid':'кислота','poison':'яд','necrotic':'некротический','radiant':'излучение','force':'силовое поле','psychic':'психический'}.get(n.dt, '') }}" list="dtypes-sn" placeholder="огонь"></label>
-        <label class="small-f">Лечение <input name="heal" value="{{ n.heal }}" placeholder="1к8+мод"></label>
-        <label class="small-f">За круг выше <input name="up" value="{{ n.up }}" placeholder="1к6"></label>
-        <label class="check small"><input type="checkbox" name="cantrip" value="1" {{ 'checked' if n.cantrip }}> заговор растёт на 5/11/17</label>
-      </div>
-      <div class="row">
+        <label>Лечение <input name="heal" value="{{ sh.heal }}" placeholder="1к8+мод"></label>
+        <label>Прибавка <input name="up" value="{{ n.up }}" placeholder="1к6"></label>
+        <label>За сколько кругов <select name="per"><option value="1">за каждый</option><option value="2" {{ 'selected' if n.step == 2 }}>за два</option></select></label>
+        <label class="check"><input type="checkbox" name="cantrip" value="1" {{ 'checked' if n.cantrip }}> Растёт на 5/11/17</label>
         <label>Область <select name="shape"><option value="">нет</option>{% for k, v in spell_shapes.items() %}<option value="{{ k }}" {{ 'selected' if n.shape == k }}>{{ v }}</option>{% endfor %}</select></label>
-        <label class="small-f">Футов <input name="ft" type="number" min="0" value="{{ n.ft or '' }}"></label>
+        <label>Футов <input name="ft" type="number" min="0" value="{{ n.ft or '' }}"></label>
         <label>Состояние <select name="cond"><option value="">нет</option>{% for c in conditions_all %}<option value="{{ c.id }}" {{ 'selected' if n.cond == c.id }}>{{ c.name }}</option>{% endfor %}</select></label>
+        <label class="sn-wide">Пометка для стола <input name="note" maxlength="160" value="{{ n.note or '' }}" placeholder="чего числами не сказать: «три луча, у каждого своя атака»"></label>
       </div>
       <datalist id="dtypes-sn">{% for t in ['рубящий','колющий','дробящий','огонь','холод','электричество','звук','кислота','яд','некротический','излучение','силовое поле','психический'] %}<option value="{{ t }}">{% endfor %}</datalist>
-      <div class="row"><button class="btn btn-small" name="action" value="save">Сохранить и отметить проверенным</button>
+      <div class="row"><button class="btn btn-small" name="action" value="save">Сохранить как проверенные</button>
         {% if nums.checked %}<button class="linkbtn small" name="action" value="reset" title="Снова взять числа из текста, без отметки">сбросить к тексту</button>{% endif %}</div>
     </details>
-    {% if not nums.checked %}<button class="btn btn-small" name="action" value="check">✓ Проверено — числа верны</button>{% endif %}
+    {% if not nums.checked %}<button class="btn btn-small btn-ghost" name="action" value="check">✓ Числа верны</button>{% endif %}
   </form>
   {% endif %}
 </section>

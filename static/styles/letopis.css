@@ -70,7 +70,7 @@
 /* Минимализм: фон — карточка, фокус — рамка 2 px акцентом и мягкое кольцо */
 
 /* Летопись: фокус — кольцо киноварью */
-:root[data-style="letopis"] :is(input, textarea, select):focus, :root[data-style="letopis"] .ps-btn:focus-visible { border-color: var(--kinovar); box-shadow: 0 0 0 3px color-mix(in srgb, var(--kinovar) 25%, transparent); }
+:root[data-style="letopis"] :is(input:not([type=checkbox]):not([type=radio]), textarea, select):focus, :root[data-style="letopis"] .ps-btn:focus-visible { border-color: var(--kinovar); box-shadow: 0 0 0 3px color-mix(in srgb, var(--kinovar) 25%, transparent); }
 
 /* Картограф: поле — пунктирная строка, ошибка — сплошная красная */
 

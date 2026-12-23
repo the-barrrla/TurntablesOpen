@@ -145,6 +145,9 @@ ok("Торин: попадание — 2" in last(), f"9 урона − 7 = 2: {
 
 # Космическое знамение: −к6 к броску атаки по союзнику
 become(elara, "druid", "stars", 6)
+d_ = json.loads(q("SELECT data FROM characters WHERE id=?", (elara,))[0]["data"])
+d_["choices"] = dict(d_.get("choices") or {}, cosmic_omen=["woe"])          # после отдыха выпало «Горе» (turntables/rest_choices.py)
+x("UPDATE characters SET data=? WHERE id=?", (json.dumps(d_, ensure_ascii=False), elara))
 eac = gm.get(f"/campaign/{cid}/attack/info?actor=en:{gob}&target=pc:{torin}&src=src-monster=1").get_json()["ac"]
 j = roll(torin, eac - 4)                # гоблин +4: ровно КД
 p = prompt(pl2)

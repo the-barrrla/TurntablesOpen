@@ -14,8 +14,10 @@
     <tr class="gs-{{ 'ok' if r.ok else 'fail' if r.ok == false else 'wait' }}">
       <td class="gs-who">{{ r.name }}{% if r.evasion and g.ab == 'dex' %} <span class="mark-chip" title="При успехе урона нет, при провале половина">Увёртливость</span>{% endif %}
         {% if r.adv %}<br><small class="muted">▲ {{ r.adv }}</small>{% endif %}
+        {% if r.dis %}<br><small class="muted">▼ {{ r.dis }}</small>{% endif %}
         {% if r.react %}<br><span class="mark-chip" data-tip="Реакция|урон в строке уже с ней">{{ icon('u-shield') }} {{ r.react }}</span>
-        {% elif r.react_wait %}<br><small class="muted">{{ icon('u-hourglass') }} решает, тратить ли реакцию</small>{% endif %}</td>
+        {% elif r.react_wait %}<br><small class="muted">{{ icon('u-hourglass') }} решает, тратить ли реакцию</small>{% endif %}
+        {% if r.react_ally %}<br><small class="muted">{{ icon('u-hourglass') }} может помочь: {{ r.react_ally }}</small>{% endif %}</td>
       {% if not g.nosave %}<td class="gs-bonus" data-label="Бонус">{{ '%+d'|format(r.bonus) if r.bonus is not none else '?' }}{% if r.cover and g.ab == 'dex' %} <small class="muted">+{{ r.cover }} укрытие</small>{% endif %}</td>
       <td class="gs-d20" data-label="к20">{% if r.auto_fail %}<small>{{ r.auto_fail }}</small>
         {% elif r.d is not none %}{{ r.d }}{% if r.d2 %} <small class="muted">({{ r.d1 }} и {{ r.d2 }})</small>{% endif %}{% if r.extra %} <small>+{{ r.extra }}</small>{% endif %}

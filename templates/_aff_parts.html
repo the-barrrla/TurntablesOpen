@@ -1,10 +1,10 @@
 {# Части окна «Недуги» (templates/_aff_win.html). #}
 {% from "_macros.html" import avatar with context %}
 {% macro pick(name, h, on=False, sub='', off=False, type='checkbox') -%}
-<label class="aff-pick-row{{ ' is-off' if off }}{{ ' aff-span' if sub and sub|length > 26 }}"><input type="{{ type }}" name="{{ name }}" value="{{ h.id }}"{{ ' checked' if on }}{{ ' disabled' if off }}>{{ avatar(h, 'mini-avatar') }}<span><b>{{ h.name }}</b>{% if sub %}<small>{{ sub }}</small>{% endif %}</span></label>
+<label class="aff-pick-row plate{{ ' is-off' if off }}{{ ' aff-span' if sub and sub|length > 26 }}"><input type="{{ type }}" name="{{ name }}" value="{{ h.id }}"{{ ' checked' if on }}{{ ' disabled' if off }}>{{ avatar(h, 'mini-avatar') }}<span><b>{{ h.name }}</b>{% if sub %}<small>{{ sub }}</small>{% endif %}</span></label>
 {%- endmacro %}
 {% macro opt(name, title, sub='', on=False, value='1', show='') -%}
-<label class="aff-opt"><input type="checkbox" name="{{ name }}" value="{{ value }}"{{ ' checked' if on }}{% if show %} data-aff-show="{{ show }}"{% endif %}><span><b>{{ title }}</b>{% if sub %}<small>{{ sub }}</small>{% endif %}</span></label>
+<label class="aff-opt plate"><input type="checkbox" name="{{ name }}" value="{{ value }}"{{ ' checked' if on }}{% if show %} data-aff-show="{{ show }}"{% endif %}><span><b>{{ title }}</b>{% if sub %}<small>{{ sub }}</small>{% endif %}</span></label>
 {%- endmacro %}
 {% macro toggle(name, text, on=False) -%}
 <label class="switch sw-line aff-switch"><input type="checkbox" name="{{ name }}" value="1"{{ ' checked' if on }}><span class="slider"></span> {{ text }}</label>

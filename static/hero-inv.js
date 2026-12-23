@@ -9,6 +9,7 @@
 
   // мгновенный отклик: остаток или заряды меняются сразу, сервер подтверждает перерисовкой блока
   function optimistic(b) {
+    if (b && b.matches('.day-chip')) { b.classList.toggle('is-used'); return; }
     var step = b && b.closest('.hi-step'), n = step && step.querySelector('.hi-n');
     if (!n) return;
     var d = b.name === 'd' ? +b.value : +(b.form.elements.delta.value || 0);

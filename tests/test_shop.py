@@ -272,6 +272,31 @@ ok("не знает" in j["text"], "Мастеру сказано, почему"
 edit("add", name="Змеиный яд", named="1")
 ok(good("Змеиный яд") is not None, "Мастер может назвать яд прямо")
 
+print("случайный магический предмет: сначала посмотреть, потом положить")
+total = lambda: q("SELECT COUNT(*) n FROM shop_goods WHERE shop_id=?", (shop,))[0]["n"]  # noqa: E731
+was = total()
+h = html(gm, page + "?roll=70").replace("\xa0", " ")
+ok('id="shp-got"' in h and "Необычный магический предмет" in h and 'value="300 зм"' in h and "Алебарда +1" in [i["v"] for i in json.loads(re.search(r'id="shp-magic-uncommon">(.*?)</script>', h, re.S)[1])["k"]], "к100 70: редкость, цена и список предметов")
+ok(total() == was and 'id="shp-got"' not in html(gm, page), "просмотр на прилавок ничего не кладёт")
+ok('id="shp-got"' not in html(pl, page + "?roll=70") and 'id="shp-got"' not in html(gm, f"{page}?roll=70&hero={torin}"), "игроку бросок не показан")
+for bad in ("101", "сто", "-5"):
+    h = html(gm, f"{page}?roll={bad}")
+    ok("от 1 до 100" in h and 'id="shp-got"' not in h, f"не бросок: {bad}")
+ok("Зелье" not in re.search(r'id="shp-got".*?</form>', html(gm, page + "?roll=00"), re.S)[0], "«00» — это 100, свиток")
+edit("markup", v="10")
+ok('value="330 зм"' in html(gm, page + "?roll=70").replace("\xa0", " "), "цена сразу с наценкой лавки")
+edit("markup", v="0")
+ok("Выберите предмет" in edit("roll", 409, roll="70", name="", price="300 зм", qty="1")["error"] and total() == was, "без предмета не кладётся")
+edit("roll", 409, roll="сто", name="Алебарда +1", price="1", qty="1")
+edit("roll", 409, roll="70", name="Алебарда +1", price="дорого", qty="1")
+ok(pl.post(f"{page}/edit", data={"csrf_token": pl.t, "action": "roll", "roll": "70", "name": "Алебарда +1"}).status_code == 403 and total() == was, "игрок сам не положит")
+edit("roll", roll="70", name="Алебарда +1", price="300 зм", qty="1")
+hal = good("Алебарда +1")
+ok(hal["price"] == 30000 and hal["qty"] == 1 and total() == was + 1 and "Алебарда +1" in html(pl, page), "«Положить» — предмет у игроков с ценой")
+edit("roll", roll="30", name="Свиток заклинания: Щит", price="", qty="1")
+scroll = good("Свиток заклинания: Щит")
+ok(scroll["price"] is None and json.loads(scroll["data"])["srd"] == "spell-scroll-1", "свиток с выбранным заклинанием; цену стёрли — её назовёт торговец")
+
 print("телевизор")
 s = screen()["shop"]
 ok(s["title"] == "Лавка старой Гретты" and len(s["goods"]) > 5, "витрина")

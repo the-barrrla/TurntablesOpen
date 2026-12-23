@@ -123,7 +123,9 @@ ok(any(x.startswith("холод") for x in c["fx"]["resist"]) and r["dc"] == 15 
    "«Неистовство ледяного»: сопротивление холоду и ответный удар со своей Сл")
 c = calc(giants["fire"], choices={"asi_ember_of_the_fire_giant": ["con"]}, ab={"con": 15})
 a = spec(c, "act", "fire_burst")
-ok((a["dice"], a["dt"], a["save"], a["dc"], a["half"], a["cond"]) == ("1к8+3", "fire", "dex", 14, True, "blinded"), "«Пылкость огненного»: взрыв с готовыми костями, Сл и слепотой")
+ok((a["dice"], a["dt"], a["save"], a["dc"], a["half"], a["cond"]) == ("1к8+3", "огонь", "dex", 14, True, "blinded"), "«Пылкость огненного»: взрыв с готовыми костями, Сл и слепотой")
+ok(not [s["name"] for f in D.FEATS for s in SM.specs(calc(f["id"]), ("act",)) if s.get("dt") and not CR.dtype_id(s["dt"])],
+   "вид урона у действий черт понятен бою: сопротивления целей считаются")
 c = calc(giants["hill"], ab={"con": 16})
 ok("ещё 6 хитов" in D.feat_numbers(c)[giants["hill"]][0], "«Стойкость холмового»: хиты за еду на коротком отдыхе")
 c = calc(giants["stone"], choices={"asi_keenness_of_the_stone_giant": ["wis"]}, ab={"wis": 17})
@@ -161,8 +163,9 @@ ok([r[0] for r in a["table"]] == [1, 2, 3, 4] and SM.check([a], {"mech_roll": "5
 c = calc(SC, "outlands_envoy", choices={"scion_plane": ["outlands"], "scion_ability": ["int"]}, ab={"int": 16, "wis": 18}, **{"class": "cleric"})
 ok(ways(c, "Misty Step") == ["res:envoy_step", "slot"] and G.nums(c, sid("Tongues"), "slot")["dc"] == 14, "«Посол Внешних земель»: «Туманный шаг» и «Языки» раз за отдых и ячейкой")
 c = calc(SC, "planar_wanderer", choices={"scion_plane": ["good"]})
-three = [s for s in SM.for_feature(c, "Планарный странник") if s["kind"] == "stance"]
-ok([s["resist"] for s in three] == ["acid", "cold", "fire"] and all(s["rounds"] == 14400 for s in three), "«Планарный странник»: одно из трёх сопротивлений на сутки")
+three = {k: calc(SC, "planar_wanderer", choices={"scion_plane": ["good"], "planar_adapt": [k]})["fx"].get("resist") or [] for k in ("acid", "cold", "fire")}
+ok(c["slots"]["planar_adapt"]["n"] == 1 and not any("Планарная" in s for s in c["fx"].get("resist") or []) and all(
+    [s for s in three[k] if "Планарная" in s] == [f"{w} (Планарная адаптация)"] for k, w in (("acid", "кислота"), ("cold", "холод"), ("fire", "огонь"))), "«Планарный странник»: одно из трёх сопротивлений, выбирают после отдыха")
 c = calc(SC, "righteous_heritor", choices={"scion_plane": ["good"]}, level=9)
 r = spec(c, "react", "soothe_pain")
 ok(r["die"] == "1к10+4" and RX.die_max(r["die"]) == 14 and RX.fits(r, {}, "ally", False) and RX.fits(r, {}, "me", False), "«Успокоить боль»: себе и союзнику, 1к10 + мастерство")
@@ -365,8 +368,12 @@ ok(econ.get("bonus") and "бонусное действие" in q("SELECT text F
 for _ in range(2):
     gm.post(f"/campaign/{cid}/combat", data={"csrf_token": gm.t, "action": "next"})
 ok(not marks(), "в начале следующего хода героя метки сняты")
+brew = {"csrf_token": pl.t, "actor": f"pc:{torin}", "type": "feature", "src_sel": "src-feature=Отравитель", "desc": "Дозы яда", "econ": "free", "effect": "none",
+        "mech_key": "potent_brew", "mech_opt": "have"}
+pl.post(f"/campaign/{cid}/action", data=brew)
 own = lambda: [m.get("sp") for m in json.loads(q("SELECT data FROM character_state WHERE character_id = ?", (torin,))[0]["data"] or "{}").get("marks") or []]      # noqa: E731
-pl.post(f"/campaign/{cid}/action", data={"csrf_token": pl.t, "actor": f"pc:{torin}", "type": "feature", "src_sel": "src-feature=Отравитель", "desc": "Отравитель", "econ": "bonus", "effect": "none"})
+pl.post(f"/campaign/{cid}/action", data={"csrf_token": pl.t, "actor": f"pc:{torin}", "type": "feature", "src_sel": "src-feature=Отравитель", "desc": "Отравитель", "econ": "bonus", "effect": "none",
+                                         "mech_key": "potent_poison"})
 ok("potent_poison" in own(), "сильнодействующий яд нанесён бонусным действием")
 got = strike(axe, "18", "fx:potent_poison")
 ok("fx:potent_poison" in got and "potent_poison" not in own(), "после попадания есть строка яда; яд сработал — метка на оружии снята сама")
@@ -398,7 +405,8 @@ def hit(item, addon, **more):
 for _, g_ in gsaves():        # от проверки выше
     ok(g_["cond"] == "poisoned" and g_["ab"] == "con" and g_["dc"] == 14, "«Отравитель»: у цели сразу просьба о спасброске ТЕЛ Сл 14")
 x("UPDATE group_saves SET status = 'cancelled'")
-pl.post(f"/campaign/{cid}/action", data={"csrf_token": pl.t, "actor": f"pc:{torin}", "type": "feature", "src_sel": "src-feature=Отравитель", "desc": "Отравитель", "econ": "bonus", "effect": "none"})
+pl.post(f"/campaign/{cid}/action", data={"csrf_token": pl.t, "actor": f"pc:{torin}", "type": "feature", "src_sel": "src-feature=Отравитель", "desc": "Отравитель", "econ": "bonus", "effect": "none",
+                                         "mech_key": "potent_poison"})
 row = hit(axe, "fx:potent_poison", **{"sv_fx:potent_poison": "9"})
 hp = lambda: q("SELECT hp FROM combatants WHERE id = ?", (gob,))[0]["hp"]      # noqa: E731
 ok(row["sv"] and row["on"] and hp() == 59, "урон яда ждёт спасброска: пока прошёл только удар")

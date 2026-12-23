@@ -270,6 +270,13 @@ def rules():
         if c['id'] == 'monk': choice(s, 'tools', 1, tool_ids('artisan') + tool_ids('music'), 'Инструмент ремесленника или музыкальный')
         if c['id'] == 'artificer': choice(s, 'tools', 1, tool_ids('artisan'), 'Инструмент ремесленника')
 
+    from turntables import multiclass as MC
+    for c in D.CLASSES:               # владения второго и следующих классов — свой, меньший набор (Книга игрока, стр. 164)
+        fixed, picks = MC.PROF[c['id']]
+        s = source('multiclass:' + c['id'], c['name'] + ' (новый класс)', fixed + MC.SECRET.get(c['id'], []))
+        for key, n, pool, label in picks:
+            choice(s, key, n, skills if pool == 'skill:*' else ids('skill', c['skill_list']) if pool == 'skill:class' else tool_ids(pool), label)
+
     expand = {'language': languages, 'skill': skills, 'tool': tools,
               'weapon': ['weapon:' + w['id'] for w in EQUIPMENT['weapons'] if w['category'] in PLAIN],
               'simple': ['weapon:' + w['id'] for w in EQUIPMENT['weapons'] if w['category'] == 'simple'],
@@ -317,6 +324,11 @@ def rules():
     for cls, sub, rows in feature_lists:
         for number, f in enumerate(rows):
             meta = f[3] if len(f) > 3 and isinstance(f[3], dict) else {}
+            if meta.get('prof_pick'):          # владение, которое меняют после отдыха («Шёпот мёртвых»): (ключ, сколько, из чего, подпись)
+                key, n, pool, label = meta['prof_pick']
+                s = source(f'feature:{cls}:{sub}:{key}', f[1])
+                s.update(cls=cls, sub=sub, level=f[0])
+                choice(s, key, n, pool_of(pool), label, True)
             fx = meta.get('fx') or {}
             if not isinstance(fx, dict): continue
             fixed = []
@@ -336,15 +348,16 @@ def rules():
 
 
 def active_sources(data):
+    from turntables import multiclass as MC
     base = [f"class:{data.get('class', '')}", f"race:{data.get('race', '')}",
             f"sub:{data.get('race', '')}:{data.get('subrace', '')}", f"bg:{data.get('background', '')}"] + [f'feat:{f}' for f in data.get('feats', [])]
-    try: level = int(data.get('level') or 1)
-    except (TypeError, ValueError): level = 1
+    of = {c['id']: c for c in MC.classes(data)}         # класс → его подкласс и уровень
+    more = [f'multiclass:{c}' for c in of if c != data.get('class')]
     spec = rules().get(base[3], {}).get('spec')
     base += [f'{base[3]}:{x}' for x in (data.get('choices') or {}).get(spec) or []] if spec else []
-    return base + [key for key, src in rules().items() if src.get('cls') and src['cls'] == data.get('class')
-                   and src.get('excludes') not in (data.get('choices') or {}).get('tce_ranger', [])
-                   and (not src['sub'] or src['sub'] == data.get('subclass')) and level >= src['level']]
+    return base + more + [key for key, src in rules().items() if src.get('cls') in of
+                          and src.get('excludes') not in (data.get('choices') or {}).get('tce_ranger', [])
+                          and (not src['sub'] or src['sub'] == of[src['cls']]['sub']) and of[src['cls']]['level'] >= src['level']]
 
 
 def clean_ids(value):

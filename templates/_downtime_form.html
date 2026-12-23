@@ -32,7 +32,7 @@
   </div>
   {% if all and (flex or x.done) %}{% set got = x.done + x.days %}
   <p class="dt-prog"><span style="--p: {{ (100 * got / all)|round|int }}%"></span><small>{% if got >= all %}Закончит за этот простой{% else %}{{ got }} из {{ all|dt_days }}, продолжит в следующий раз{% endif %}</small></p>{% endif %}
-  <dl class="dt-facts"><div><dt>Срок</dt><dd>{{ x.days|dt_days }}</dd></div><div><dt>Цена</dt><dd>{{ cost|dt_money if cost else 'бесплатно' }}</dd></div>{% if need %}<div><dt>Нужно</dt><dd>{{ need }}</dd></div>{% endif %}</dl>
+  <dl class="dt-facts"><div><dt>Срок</dt><dd>{{ x.days|dt_days }}</dd></div><div><dt>Цена</dt><dd>{{ cost|dt_money if cost else 'бесплатно' }}</dd></div>{% if need %}<div><dt>Нужно</dt><dd>{{ need }}</dd></div>{% endif %}{% if R.team_max(x) > 1 %}<div><dt>Вместе</dt><dd>до {{ R.RN.count_text(R.team_max(x), 'героя', 'героев', 'героев') }}</dd></div>{% endif %}</dl>
   {% if lacks %}<p class="dt-warn">{{ icon('u-warning') }} {{ lacks }}. Можно ли без него, решает Мастер.</p>{% endif %}
   {% if rolls %}<h3>Броски</h3><ul class="dt-rollnames">{% for r in rolls %}<li>{{ r.t }} <b>{{ R.sign(r.b) }}</b>{% if r.die %} и к{{ r.die }}{% endif %}</li>{% endfor %}</ul>{% endif %}
   {% if x.mode != 'days' %}<h3>Чем кончится</h3><ul class="dt-outs">{% for k, t_ in d.outs[x.mode] or d.out %}<li><b>{{ k }}</b><span>{{ t_ }}</span></li>{% endfor %}</ul>

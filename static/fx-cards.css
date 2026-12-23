@@ -221,6 +221,7 @@
 
 /* ---------- «остров»: у состояния свой цвет и сургучная печать со значком ---------- */
 .nxi.cond .nxi-body span { color: var(--ic); font-weight: 600; }
+.nxi.cond.own .nxi-body span { color: light-dark(color-mix(in srgb, var(--ic) 42%, #000), var(--ic)); }   /* свой жёлтый на светлой теме темнее, чтобы читался */
 .nxi-seal { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 47% 53% 50% 50% / 52% 47% 53% 48%; color: var(--panel);
   background: radial-gradient(circle, transparent 0 56%, color-mix(in srgb, var(--ic) 62%, #000) 58% 64%, transparent 67%),
     radial-gradient(circle at 38% 30%, color-mix(in srgb, var(--ic) 72%, #fff), var(--ic) 55%, color-mix(in srgb, var(--ic) 70%, #000));

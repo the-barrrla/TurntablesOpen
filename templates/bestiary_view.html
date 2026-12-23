@@ -32,6 +32,8 @@
     <div class="row sb-actions">
       {% if sb.my %}<a class="btn btn-small" href="{{ url_for('bestiary_edit', mid=sb.row_id) }}">✎ Изменить</a>{% endif %}
       <a class="btn btn-small btn-ghost" href="{{ url_for('bestiary_edit', **{'from': sb.ref}) }}">⧉ Сделать своего на основе</a>
+      {% for t in tpls or [] %}<a class="btn btn-small btn-ghost" href="{{ url_for('bestiary_edit', **{'from': sb.ref, 'tpl': t.id}) }}" data-tip="Шаблон «{{ t.name }}»|откроется форма своего врага, уже переделанного по правилам шаблона">{{ icon('u-skull') }} {{ t.button }}</a>{% endfor %}
+      {% if example %}<a class="btn btn-small btn-ghost" href="{{ url_for('bestiary_template', tid=example.id) }}">{{ icon('u-book') }} Шаблон «{{ example.name }}»</a>{% endif %}
       <a class="btn btn-small btn-ghost" href="{{ url_for('bestiary_print', ref=sb.ref, auto=1) }}" target="_blank" rel="noopener">{{ icon('u-scroll') }} Печать статблока</a>
       {% if sb.my %}
       <details class="menu sheet-more">

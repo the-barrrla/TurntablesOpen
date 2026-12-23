@@ -30,6 +30,7 @@
   var CARD_DATA = [
     ['damage', {amount: 7}], ['damage', {amount: 2, light: true}], ['damage', {amount: 14, heavy: true}],
     ['damage', {amount: 18, hit: {n: 1, k: '', s: '', t: [], c: true, m: ''}}],          // критический удар — свой звук (dmg-crit)
+    ['damage', {amount: 7, hit: {n: 1, k: 'n', s: 'claws', t: ['slash'], c: false, m: ''}}],      // «Когти» — прежний рисунок, свой звук
     ['shield', {amount: 4}], ['shield', {amount: 2, soft: true}], ['heal', {amount: 8}], ['down', {amount: 9}],
     ['death-ok', {s: 2, f: 1}], ['death-fail', {s: 1, f: 2}], ['death-crit-fail', {s: 1, f: 2}], ['revive', {amount: 1}],
     ['cond', {id: 'poisoned'}], ['cond-off', {name: 'Отравлен'}], ['level', {level: 5}],
@@ -43,11 +44,16 @@
     if (kv.length < 2) return {n: 1, k: '', s: '', t: [], c: false, m: ''};
     return {n: 1, k: kv[0] === 'type' ? 'm' : kv[0], s: kv[0] === 'type' ? '' : kv[1], t: ty ? [ty] : [], c: false, m: ''};
   }
+  // сцены со своим звуком, хотя семейство у них общее
+  var OWN = {'w:greatsword': 'cleave', 'w:dagger-thrown': 'fan', 'w:longbow': 'longbow', 'w:antimatter-rifle': 'antimatter', 's:eldritch-blast': 'eldritch', 'f:sneak-attack': 'sneak',
+    'w:grapple': 'grapple', 'w:kick': 'kick', 'n:kick': 'kick', 'w:headbutt': 'headbutt', 'w:shield': 'bash', 'e:lava': 'lava', 's:flame-strike': 'pillar', 'f:divine-smite': 'smite', 's:branding-smite': 'smite',
+    's:finger-of-death': 'skull', 's:moonbeam': 'moon', 's:spirit-guardians': 'spirits'};
   // какой звук издаёт финал добивания: по семейству, у некоторых — по параметрам (так же решают static/fx-finales*.js)
-  function finSound(key) {
+  function finSound(key, type) {
     var r = FX.FINALS[key], o = (r && r.opts) || {}, fam = (r && r.fam) || key;
-    if (/:breath$/.test(fam)) return 'fin-breath';
-    if (fam === 'pierce') return o.venom ? 'fin-sting' : o.n === 3 ? 'fin-rapier' : o.n > 3 ? 'fin-spikes' : 'fin-pierce';
+    if (/:breath$/.test(fam)) return 'fin-breath-' + (type || 'fire');
+    if (OWN[key]) return 'fin-' + OWN[key];
+    if (fam === 'pierce') return o.snd ? 'fin-' + o.snd : o.venom ? 'fin-sting' : o.n === 3 ? 'fin-rapier' : o.n > 3 ? 'fin-spikes' : 'fin-pierce';
     if (fam === 'impale' && o.prongs) return 'fin-trident';
     if (fam === 'rubble') return o.more === 2 ? 'fin-quake' : o.more === 1 ? 'fin-flail' : o.snd ? 'fin-rubble' : 'fin-sling';
     if (fam === 'strips') return 'fin-' + (o.snd || 'whip');
@@ -83,7 +89,10 @@
       });
     });
     if (FX.FINALS && FX.finish) {
-      Object.keys(FX.FINALS).forEach(function (k) { put(finSound(k), {t: 'fin', n: k}); });
+      Object.keys(FX.FINALS).forEach(function (k) {
+        if (/:breath$/.test(k)) TYPES.forEach(function (t) { put(finSound(k, t), {t: 'fin', n: k, type: t}); });      // дыхание: десять записей, по виду урона
+        else put(finSound(k), {t: 'fin', n: k});
+      });
     }
     return MAP;
   }
@@ -123,6 +132,11 @@
 
   window.SoundStage = {
     finSound: finSound,
+    // какой звук издаёт удар или добивание этим оружием (ключ реестра, w:pistol)
+    soundOf: function (key, fin) {
+      if (fin) return finSound(key);
+      var hit = hitFor(key), rec = FX.DMG && FX.DMG.recipe(hit), r = rec && rec({amount: 7, hit: hit}, 'normal', 0); return (r && r.sound) || '';
+    },
     has: function (key) { return !!map()[key]; },
     where: function (key) { var m = map()[key]; return m ? WHERE[m.t] : ''; },
     show: function (on) { mount().hidden = !on; if (!on) stop(); },
@@ -138,7 +152,11 @@
         FX.onSound = function (k, tier) { if (a.state !== 'closed' && FX.TUNES[k]) FX.TUNES[k](a, tier); };
       }
       if (m.t === 'scene') FX.scene(m.n, d);
-      else if (m.t === 'card') { stage.hidden = false; note(WHERE.card); FX.card(tile, m.n, d); }
+      else if (m.t === 'card') { stage.hidden = false; note(m.note || WHERE.card); FX.card(tile, m.n, m.n === 'damage' && m.key ? Object.assign({amount: 7}, d, {hit: hitFor(m.key)}) : d); }
+      else if (m.t === 'fin' && FX.finish) {
+        stage.hidden = false; note(m.note || WHERE.fin); var el = row, hit = hitFor(m.n), h; if (m.type) hit.t = [m.type];      // у дыхания — свой вид урона
+        h = fin = FX.finish(el, hit, {recipe: m.n, onDone: function () { if (fin === h) fin = null; el.classList.remove('fx-gone', 'fallen'); }});
+      }
       else if (m.t === 'float' && FX.float) FX.float(m.n, d, m.n === 'damage' ? '<div class="mini-avatar">Э</div>' : '', m.n === 'damage' ? 'Эйр' : '');
     },
     // a — AudioContext страницы звуков: в него идут и звук нажатой карточки, и звуки самой анимации
@@ -156,8 +174,9 @@
         // «оглушён»: враг жив, и строка такой и остаётся — приглушена, с пометкой у хитов, как в бою; остальные финалы возвращают обычную строку
         var ko = m.n === 'ko', el = row;
         if (ko) el.lastElementChild.innerHTML = KO_MARK;
+        var hit = hitFor(m.n); if (m.type) hit.t = [m.type];
         // слой финала поверх закреплённой сцены движок держит сам (fx-finish.js, pinned) — прокрутку здесь не вычитать
-        var h = fin = FX.finish(el, hitFor(m.n), {recipe: m.n, onDone: function () {
+        var h = fin = FX.finish(el, hit, {recipe: m.n, onDone: function () {
           if (fin === h) fin = null;
           el.classList.remove('fx-gone'); el.classList.toggle('fallen', ko); el.classList.toggle('knocked', ko);
         }});

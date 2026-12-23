@@ -163,7 +163,7 @@
   font-family: var(--font-ui); font-size: var(--fs-sm); white-space: nowrap; pointer-events: none;
   opacity: 0; visibility: hidden; transition: opacity var(--dur-2), visibility 0s linear var(--dur-2); }
 .sk-fab.sk-tip-on .sk-fab-tip { opacity: 1; visibility: visible; transition: opacity var(--dur-2); }
-@media (max-width: 560px) { .ly-dock > .sk-fab { width: 48px; height: 48px; } .sk-brush { width: 28px; height: 28px; } }
+@media (max-width: 560px) { .ly-dock > .sk-fab { width: 44px; height: 44px; } .sk-brush { width: 26px; height: 26px; } }
 
 /* ---------- листочки поверх страницы: место, поворот и размер задаёт скрипт ---------- */
 .sk-note { position: fixed; left: 0; top: 0; z-index: 790;      /* над страницей; под «Ваш ход!», чатом, нижней панелью и листом для рисования */

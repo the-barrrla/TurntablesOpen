@@ -1,5 +1,6 @@
 """Обновления: страница /updates, пункт меню и окно «Что нового» — только у тех, у кого сайт обновлялся."""
 import json
+import re
 import tempfile
 
 from common import *  # noqa: F401,F403
@@ -130,6 +131,16 @@ with A.app.test_request_context():
        "картинка не шире заданного, снимок телефона — узкий")
     ok('style="max-width: 800px"' in str(mod.upd_media({"src": "15/a.webp", "video": False, "w": 800, "h": 450, "alt": "", "caption": "", "poster": "", "phone": False, "max": 0})),
        "без заданной ширины картинка не крупнее себя самой: место под неё известно до загрузки")
+
+# своя страница патчноута целиком: шаблон из templates/
+own = U.page({"template": "updates_17.html", "chapters": 17, "clips": 6, "compares": True, "cover": ["17/a.webp"]})
+ok(own["template"] == "updates_17.html" and own["chapters"] == 17 and own["clips"] == 6 and own["compares"] and U.page({"template": "../app.html"}) is None,
+   "своя страница патчноута: только шаблон updates_<версия>.html")
+full = c.get("/updates/17").get_data(as_text=True)
+files = set(re.findall(r'(?:src|poster)="/static/(updates/17/[^"?]+)"', full))
+ok("Версия 17" in full and 'id="multiclass"' in full and 'href="/updates?v=17"' in full and "Черновик" not in full, "патчноут 17 открывается, есть путь назад")
+ok(len(files) > 180 and all(os.path.exists(os.path.join(A.BASE_DIR, "static", f)) for f in files), f"все снимки и ролики патчноута 17 на месте: {len(files)}")
+ok("17 глав · 6 роликов · «было / стало»" in c.get("/updates?v=17").get_data(as_text=True), "кнопка патчноута 17 считает главы")
 
 # страница патчноута
 with A.app.test_request_context():

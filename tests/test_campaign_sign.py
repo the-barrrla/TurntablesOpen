@@ -51,7 +51,7 @@ ok("#u-combat" in gm.get("/tv").text.split('class="tv-crest', 1)[1][:300], "на
 ok(gm.post(f"/campaign/{cid}/sign", data={"csrf_token": gm.t, "sign": "tree"}).status_code == 302 and sign_of(cid) == "tree", "знак выбран")
 ok(pl.post(f"/campaign/{cid}/sign", data={"csrf_token": pl.t, "sign": "moon"}).status_code in (302, 403) and sign_of(cid) == "tree",
    "игрок знак не меняет")
-for bad in ("nope", "<b>x</b>", "u77", " / "):
+for bad in ("nope", "learn-tower", "<b>x</b>", "u77", " / "):
     gm.post(f"/campaign/{cid}/sign", data={"csrf_token": gm.t, "sign": bad})
     ok(sign_of(cid) == "tree", f"незнакомый знак не сохраняется: {bad}")
 

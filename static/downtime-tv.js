@@ -169,10 +169,15 @@
     camera(SPOT[x.place] ? x.place : 'inn');
     light([SPOT[x.place] ? x.place : 'inn']);
     queueRow(h.id, new Set(q.concat(res ? [res] : []).map(r => r.hero)));
-    const slots = x.slots || [];
-    $('.dtv-spot').innerHTML = `${ava(h, 'xl')}<div><b class="nm">${esc(h.n)}</b><span class="do">${ic(x.ic)} ${esc(x.tv)}</span>
+    const slots = x.slots || [], el = $('.dtv-spot'), key = JSON.stringify([h.id, x.tv, slots.map(s => s.t)]);
+    if (el.dataset.wait === key) { delete el.dataset.wait; return true; }          // этот же бросок уже на экране и ждал костей — открываем числа, а не показываем всё заново
+    const same = el.dataset.hero === String(h.id) && !!el.firstElementChild;       // второе занятие того же героя: лицо и имя стоят на месте
+    el.innerHTML = `${ava(h, 'xl')}<div><b class="nm">${esc(h.n)}</b><span class="do">${ic(x.ic)} ${esc(x.tv)}</span>
       ${slots.length ? `<div class="slots n${Math.min(4, slots.length)}">${slots.map(s => `<div><small>${esc(s.t)}</small><b>?</b><i></i></div>`).join('')}</div>` : ''}<p class="res"></p></div>`;
-    const el = $('.dtv-spot'); el.classList.remove('in'); void el.offsetWidth; el.classList.add('in');
+    el.dataset.hero = h.id;
+    if (res) delete el.dataset.wait; else el.dataset.wait = key;
+    el.classList.remove('in'); el.classList.toggle('same', same); void el.offsetWidth; el.classList.add('in');
+    return false;
   }
   function openSlot(i, s) {
     const el = $('.dtv-spot').querySelectorAll('.slots > div')[i]; if (!el) return;
@@ -190,8 +195,7 @@
     const r = q.shift();
     if (!r) { rest(); return; }
     playing = true; shown = 'r:' + r.key;
-    spotlight(r, r);
-    const calm = reduced(), step = calm ? 0 : T.step, at = calm ? 0 : T.first;
+    const calm = reduced(), step = calm ? 0 : T.step, seen = spotlight(r, r), at = calm ? 0 : seen ? 250 : T.first;
     r.slots.forEach((s, i) => later(() => { openSlot(i, s); if (!calm || !i) sound('downtime-slot'); }, at + i * step));
     later(() => { verdict(r); sound(r.good > 0 ? 'downtime-good' : r.good < 0 ? 'downtime-bad' : 'downtime-lit'); }, at + r.slots.length * step + (calm ? 0 : 260));
     later(() => { playing = false; play(); }, at + r.slots.length * step + T.read);
@@ -206,6 +210,7 @@
     }
     shown = 'town';
     mode('town'); camera(null); drawTown();
+    delete $('.dtv-spot').dataset.hero;
   }
 
   /* ---------- итог: дни пролетают, наступает утро, герои с итогами ---------- */
@@ -220,7 +225,7 @@
   }
   function cards(live) {
     const n = D.heroes.length, cols = n > 4 ? Math.ceil(n / 2) : n;        // карточки внизу: над ними видно рассвет и крыши
-    $('.dtv-end').innerHTML = `<h2>${past(D.days)}<span class="cnt">${esc(D.span)}</span></h2>
+    $('.dtv-end').innerHTML = `<h2><span class="past">${past(D.days)}</span><span class="cnt">${esc(D.span)}</span></h2>
       <div class="cards${n > 4 ? ' two' : ''}" style="--c:${cols}">${D.heroes.map((h, i) => `<div class="card${live ? ' off' : ''}" style="--i:${i}"><div class="who">${ava(h, 'm')}<b class="nm">${esc(h.n)}</b></div>${(h.end || []).map(e =>
         `<p class="${goodCls(e.good)}">${ic(e.ic)}<span>${esc(e.t)}</span></p>`).join('')}</div>`).join('')}</div>`;
     $('.dtv-end').querySelectorAll('.nm').forEach(fitName);
@@ -240,13 +245,14 @@
     hush = Date.now() + 9000;
     mode('fly');
     sound('downtime-fly');
-    const cnt = $('.dtv-end .cnt'), span = D.span, last = D.days, turns = last < 2 ? 0 : last < 5 ? 1 : 2;       // не чаще полутора смен дня и ночи в секунду
+    const cnt = $('.dtv-end .cnt'), pastEl = $('.dtv-end .past'), span = D.span, last = D.days, turns = last < 2 ? 0 : last < 5 ? 1 : 2;       // не чаще полутора смен дня и ночи в секунду
     const from = 100, to = DAWN + 360 * turns, t0 = performance.now();
     const ease = x => x < .5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
     (function frame(t) {
       const x = Math.min(1, Math.max(0, (t - t0) / T.fly)), e = ease(x);
       sky(from + (to - from) * e);
-      cnt.textContent = x < 1 ? daysText(Math.max(1, Math.round(last * e))) : span;
+      const n = x < 1 ? Math.max(1, Math.round(last * e)) : last;                 // «Прошёл 1 день», «Прошло 2 дня», «Прошёл 21 день» — слово меняется вместе с числом
+      pastEl.textContent = past(n); cnt.textContent = x < 1 ? daysText(n) : span;
       if (x < 1) { raf = requestAnimationFrame(frame); return; }
       mode('end');
       sound('downtime-end');

@@ -130,7 +130,7 @@ def heal_max(nums, level, slot, char_level, mod):
         if mod is None:
             return None
         total += mod
-    return total
+    return total + (nums["mod"] if isinstance(nums.get("mod"), int) else 0)          # «Регенерация»: 4к8 + 15
 
 
 def install(a):

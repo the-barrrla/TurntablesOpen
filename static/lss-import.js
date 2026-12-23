@@ -18,4 +18,12 @@
     var inp = to.querySelector('input');
     if (val === 'alias' && !was && inp && !inp.value) inp.focus();
   });
+  document.addEventListener('change', function (e) {      // «не хватает характеристик» — о той кампании, что была выбрана
+    if (e.target.id !== 'lss-camp') return;
+    document.querySelectorAll('[data-lss-level]').forEach(function (x) { x.hidden = x.getAttribute('data-lss-level') !== e.target.value; });   // стартовый уровень у каждой кампании свой
+    var no = document.querySelector('[data-lss-refusal]');
+    if (!no) return;
+    no.hidden = no.getAttribute('data-lss-refusal') !== e.target.value;
+    document.querySelector('[data-lss-go]').disabled = !no.hidden;
+  });
 })();

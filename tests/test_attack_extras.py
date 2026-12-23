@@ -112,6 +112,41 @@ econ = json.loads(q("SELECT econ FROM combatants WHERE id=?", (cb_t,))[0]["econ"
 ok(r.status_code == 302 and "chain=" not in r.headers["Location"] and econ.get("atk") == 2 and econ.get("action"),
    "толчок второй атакой: цепочка закончена, действие одно")
 
+# «Ярость» умением — из окна «Действие» и с панели хода: включается по-настоящему, а не только списывается
+s0 = st()
+s0.update(toggles={}, marks=[], resources=[])
+x("UPDATE character_state SET data=? WHERE character_id=?", (json.dumps(s0, ensure_ascii=False), torin))
+x("UPDATE combatants SET econ='{}' WHERE id=?", (cb_t,))
+rages = lambda: next((r_["cur"] for r_ in st()["resources"] if r_["key"] == "rage"), None)
+rage_do = lambda **kw: pl.post(f"/campaign/{cid}/action", data=dict({"csrf_token": pl.t, "actor": f"pc:{torin}", "type": "feature", "desc": "Ярость",
+                                                                    "src_sel": "src-feature=Ярость", "econ": "bonus", "effect": "none"}, **kw))
+bonus = lambda: next(g for g in pl.get(f"/campaign/{cid}/turn/panel?actor=pc:{torin}").get_json()["groups"]["bonus"] if g["name"] == "Ярость")
+calm = dmod(info(g1)["dmg"])
+ok(bonus()["ok"] and "src-feature" in bonus()["href"], "панель хода: «Ярость» открывает окно на умении")
+rage_do()
+ok(st()["toggles"].get("rage") and any(m["k"] == "rage" and m["rounds"] == 10 for m in st()["marks"]) and rages() == 2,
+   "умение «Ярость»: ярость идёт, метка на 10 раундов, потрачена одна")
+ok(dmod(info(g1)["dmg"]) == calm + 2, "после записи умения +2 к урону уже в броске атаки")
+j = gm.post(f"/campaign/{cid}/damage/preview", data={"csrf_token": gm.t, "type": "attack", "amount": "10", "dtype": "рубящий", "target": f"pc:{torin}"}).get_json()
+ok(j["rows"][f"pc:{torin}"]["total"] == 5, "после записи умения есть сопротивление рубящему")
+line = q("SELECT text FROM log_entries WHERE kind='action' ORDER BY id DESC")[0]["text"]
+ok("Торин: впадает в ярость (Ярость −1), бонусным действием" in line, f"в логе — как у переключателя: {line}")
+ok(json.loads(q("SELECT econ FROM combatants WHERE id=?", (cb_t,))[0]["econ"]).get("bonus"), "бонусное действие потрачено")
+ok(not bonus()["ok"] and bonus()["why"] == "уже идёт", "панель хода: пока ярость идёт, пункт серый")
+n_log = q("SELECT COUNT(*) AS n FROM log_entries")[0]["n"]
+r = rage_do(res_idx="0", res_n="1")
+ok("/action" in r.headers["Location"] and rages() == 2 and q("SELECT COUNT(*) AS n FROM log_entries")[0]["n"] == n_log, "вторая ярость поверх первой не тратится и не пишется")
+gm.post(f"/campaign/{cid}/undo", data={"csrf_token": gm.t})
+ok(not st()["toggles"].get("rage") and not any(m["k"] == "rage" for m in st()["marks"]) and rages() in (None, 3), "«Отменить» снимает ярость и возвращает трату")
+s0 = st()
+s0["resources"] = [{"key": "rage", "name": "Ярость", "max": 3, "cur": 1, "reset": "long"}]
+x("UPDATE character_state SET data=? WHERE character_id=?", (json.dumps(s0, ensure_ascii=False), torin))
+rage_do(res_idx="0", res_n="1")
+ok(st()["toggles"].get("rage") and rages() == 0, "счётчик выбран в форме — списывается один раз, не два")
+pl.post(f"/campaign/{cid}/toggle", data={"csrf_token": pl.t, "actor": f"pc:{torin}", "key": "rage", "on": "0"})
+r = rage_do()
+ok("/action" in r.headers["Location"] and not st()["toggles"].get("rage") and rages() == 0, "яростей не осталось — не включается")
+
 # «После попадания»: Скрытая атака — раз в ход; кара тратит ячейку
 d.update({"class": "rogue", "level": 5, "feats": []})
 x("UPDATE characters SET data=? WHERE id=?", (json.dumps(d, ensure_ascii=False), torin))

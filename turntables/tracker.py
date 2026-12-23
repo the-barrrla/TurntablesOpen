@@ -12,12 +12,18 @@ import time
 from turntables import downtime_rules
 from turntables import fx_hits
 from turntables import contagion, marks as M
+from turntables import multiclass as MC
 from turntables import race_copy
+from turntables.rest_sets import ELIXIRS
 from turntables import rule_nums as RN
 
 from turntables import dnd_data as D
 
 SAVE_ABILITIES = {a["id"]: a["short"] for a in D.ABILITIES}
+WAIT_DICE = {"limited_wish": 4, "necrotic_husk": 4}          # умение возвращается через столько долгих отдыхов, сколько выпадет на к4
+
+# Броски, которые делают после долгого отдыха и тратят по одному в течение дня: {счётчик: (кость, название, как назвать выпавшее)}
+DAILY = {"portent": (20, "Знамение", str), "elixir": (6, "Эликсир", ELIXIRS.get)}
 
 # Что помнить в свой ход при состоянии (кратко, своими словами — полные правила в описании состояния)
 TURN_HINTS = {
@@ -64,6 +70,8 @@ def default_state():
         "works": [],           # начатое в простое: ремесло, свиток, учёба, прерванные дела (turntables/downtime.py)
         "marks": [],           # метки со сроком: Уклонение, Помощь, чужие кубики… (turntables/marks.py)
         "toggles": {},         # переключатели атак: {"gwm": True, "ss": True, "reckless": True, "rage": True}
+        "waits": {},           # умения, которые возвращаются через 1к4 долгих отдыха: {счётчик: сколько отдыхов осталось; 0 — игрок ещё не вписал бросок}
+        "daily": {},           # броски на день: {"portent": [[14, 0], [3, 1]]} — выпало и потрачено ли; до долгого отдыха
         "form": None,          # облик: «Дикий облик» или «Превращение» (turntables/shapes.py)
         "inj": [],             # длительные травмы: что ждёт решения или броска (turntables/injuries.py)
         "inj_cb": 0,           # в каком бою травма уже получена (настройка «Одна за бой»)
@@ -122,8 +130,10 @@ def normalize(raw):
                 item["until"] = {"who": u["who"][:40], "when": u["when"], "skip": _int(u.get("skip"), 0, 0, 1),
                                  "label": str(u.get("label", ""))[:60]}
             sv = c.get("save")
-            if isinstance(sv, dict) and sv.get("ab") in SAVE_ABILITIES and sv.get("when") in ("start", "end"):
+            if isinstance(sv, dict) and sv.get("ab") in SAVE_ABILITIES and sv.get("when") in SAVE_WHEN:
                 item["save"] = {"ab": sv["ab"], "dc": _int(sv.get("dc"), 10, 1, 40), "when": sv["when"]}
+            if c.get("brk") in ("harm", "cast"):
+                item.update(brk=c["brk"], by=str(c.get("by") or "")[:60])
             conds.append(item)
     st["conditions"] = conds
     st["ac_effects"] = ac_effects.clean(raw.get("ac_effects", []))
@@ -143,6 +153,12 @@ def normalize(raw):
     st["slots_pick"] = {str(k): list(dict.fromkeys(i for i in (_int(x, None, 0, 8) for x in v) if i is not None))
                         for k, v in sp.items() if (str(k) in "123456789" or k == "pact") and isinstance(v, list) and v}
     st["hd_used"] = _int(raw.get("hd_used"), 0, 0, 20)
+    by = _dice_map(raw.get("hd_used_by"))            # мультикласс: сколько потрачено костей каждого вида (turntables/multiclass.py)
+    if by and st["hd_used"]:
+        st["hd_used_by"] = by
+    back = raw.get("hd_back") if isinstance(raw.get("hd_back"), dict) else {}
+    if _int(back.get("n"), 0, 0, 20) and _dice_map(back.get("was")):
+        st["hd_back"] = {"n": _int(back["n"], 1, 1, 20), "was": _dice_map(back["was"])}      # игрок выбирает, какие вернулись после отдыха
     res = []
     for r in (raw.get("resources") or [])[:30]:
         if isinstance(r, dict) and str(r.get("name") or "").strip():
@@ -159,10 +175,19 @@ def normalize(raw):
         st["lodging"] = {"night": _int(lod["night"], 0, 0, 10**9), "n": _int(lod.get("n"), 1, 1, 10**6), "level": str(lod.get("level") or "")[:20]}
     st["works"] = downtime_rules.clean_works(raw.get("works"))
     st["prep_open"] = "gm" if raw.get("prep_open") == "gm" else raw.get("prep_open") is not False
+    if st["prep_open"] and isinstance(raw.get("prep_left"), list):       # мультикласс: какие классы ещё не меняли список после отдыха
+        st["prep_left"] = [str(x)[:40] for x in raw["prep_left"]][:13]
     st["marks"] = M.clean(raw.get("marks"))
+    M.tidy(st)
     contagion.tidy(st)
     tg = raw.get("toggles") if isinstance(raw.get("toggles"), dict) else {}
     st["toggles"] = {k: True for k in ("gwm", "ss", "reckless", "rage") if tg.get(k)}
+    w = raw.get("waits") if isinstance(raw.get("waits"), dict) else {}
+    st["waits"] = {k: _int(w[k], 0, 0, d) for k, d in WAIT_DICE.items() if k in w}
+    dl = raw.get("daily") if isinstance(raw.get("daily"), dict) else {}
+    dl = {k: [[_int(x[0], 1, 1, DAILY[k][0]), 1 if x[1] else 0] for x in dl[k][:9] if isinstance(x, (list, tuple)) and len(x) == 2]
+          for k in DAILY if isinstance(dl.get(k), list)}
+    st["daily"] = {k: v for k, v in dl.items() if v}
     f = raw.get("form") if isinstance(raw.get("form"), dict) and raw["form"].get("name") else None
     if f:
         f = dict(f, hp=_int(f.get("hp"), 1, 0, 9999), hp_max=_int(f.get("hp_max"), 1, 1, 9999), ac=_int(f.get("ac"), 10, 0, 40))
@@ -193,6 +218,11 @@ def normalize(raw):
     return st
 
 
+def _dice_map(raw):
+    """{"10": 2, "6": 1} — кости хитов по видам из сохранённого состояния."""
+    return {k: _int(raw.get(k), 0, 0, 20) for k in ("6", "8", "10", "12") if _int(raw.get(k), 0, 0, 20)} if isinstance(raw, dict) else {}
+
+
 def slot_mask(used, total, pick):
     """Какие из total ячеек показать потраченными: сначала те, что нажимали, остальные — справа."""
     used = max(0, min(used, total))
@@ -221,6 +251,7 @@ class Ctx:
     def __init__(self, name, hp_max=None, is_pc=True, level=1, con_save=None, war_caster=False,
                  presets=None, slots=None, pact=None, calc=None, dead=False, hook=None, nums=None):
         self.calc = calc or {}
+        self.dice = MC.calc_dice(self.calc)          # кости хитов по видам: у мультикласса их несколько
         self.dead = dead                  # статус «Погиб»: труп не лечат и не отдыхает — поднять может только воскрешение
         self.name = name
         self.hp_max = hp_max
@@ -342,6 +373,16 @@ def _end_conc(st, ctx, why, notes):
     st["conc_check"] = None
 
 
+def break_veil(st, ctx, attack, cast, harm, notes):
+    """Невидимость, которая кончается раньше срока. brk: harm — атаковал, нанёс урон или заставил пройти спасбросок
+    («Исчезновение»), cast — атаковал или наложил заклинание («Плащ теней», «Туманное исчезновение»)."""
+    for c in [x for x in st["conditions"] if x.get("brk") and (attack or (cast if x["brk"] == "cast" else harm))]:
+        _remove_condition(st, c["key"])
+        st["marks"] = [m for m in st.get("marks") or [] if not (c.get("by") and m.get("t") == c["by"] and m.get("sp"))]
+        why = "атака" if attack else "заклинание" if c["brk"] == "cast" else "урон или спасбросок"
+        notes.append(f"{ctx.name}: закончилось «{c.get('by') or D.CONDITIONS_BY_ID[c['key']]['name']}», невидимости больше нет: {why}.")
+
+
 def _add_condition(st, key, rounds=None, until=None, save=None):
     st["conditions"] = [c for c in st["conditions"] if c["key"] != key] if until or rounds or save else st["conditions"]
     if not any(c["key"] == key for c in st["conditions"]):
@@ -353,8 +394,11 @@ def _add_condition(st, key, rounds=None, until=None, save=None):
         st["conditions"].append(item)
 
 
+SAVE_WHEN = {"start": " в начале хода", "end": " в конце хода", "hurt": ", когда получит урон"}       # повторный спасбросок состояния
+
+
 def save_label(sv):
-    return f"спасбросок {SAVE_ABILITIES[sv['ab']]} Сл {sv['dc']} в {'начале' if sv['when'] == 'start' else 'конце'} хода"
+    return f"спасбросок {SAVE_ABILITIES[sv['ab']]} Сл {sv['dc']}{SAVE_WHEN[sv['when']]}"
 
 
 def immune_by_spell(st, key):
@@ -363,9 +407,10 @@ def immune_by_spell(st, key):
     return (m.get("t") or "").split(":")[0] if m else ""
 
 
-def add_condition(st, ctx, key, rounds, until, notes, save=None):
+def add_condition(st, ctx, key, rounds, until, notes, save=None, brk=None):
     """Наложить состояние (из окна «Действие»). Недееспособность обрывает концентрацию.
-    save = {"ab", "dc", "when"} — повторный спасбросок в начале/конце каждого хода цели, успех снимает состояние."""
+    save = {"ab", "dc", "when"} — повторный спасбросок в начале/конце каждого хода цели или когда её ранят, успех снимает состояние;
+    brk = (вид, название) — когда оно кончится раньше срока (break_veil)."""
     if key not in D.CONDITIONS_BY_ID:
         return
     imm = immune_by_spell(st, key)
@@ -373,6 +418,8 @@ def add_condition(st, ctx, key, rounds, until, notes, save=None):
         notes.append(f"{ctx.name}: иммунитет к состоянию «{D.CONDITIONS_BY_ID[key]['name'].lower()}» («{imm}»).")
         return
     _add_condition(st, key, rounds, until, save)
+    if brk and brk[0]:
+        next(c for c in st["conditions"] if c["key"] == key).update(brk=brk[0], by=brk[1])
     tail = f" ({rounds} р.)" if rounds else (f" ({until['label']})" if until and until.get("label") else "")
     if save:
         tail += f"; {save_label(save)}"
@@ -477,6 +524,53 @@ def sync_resources(st, ctx):
         r["cur"] = max(0, min(r["cur"], r["max"]))
 
 
+def wait_rest(st):
+    """Долгий отдых позади: умения «раз в 1к4 долгих отдыха». Бросок ещё не вписан — остаётся 0, его спросит окно отдыха (rest_day.py)."""
+    waits = st["waits"]
+    for r in st["resources"]:
+        k = r.get("key")
+        if k not in WAIT_DICE:
+            continue
+        if r["cur"] >= r["max"]:
+            waits.pop(k, None)
+        elif waits.get(k):
+            wait_set(st, r, waits[k] - 1)
+        else:
+            waits[k] = 0
+
+
+def wait_set(st, r, left):
+    """Осталось left долгих отдыхов; ни одного — умение вернулось."""
+    if left > 0:
+        st["waits"][r["key"]] = left
+    else:
+        r["cur"] = r["max"]
+        st["waits"].pop(r["key"], None)
+
+
+def wait_label(st, key):
+    """Когда вернётся: подпись счётчика вместо «вручную»."""
+    n = st["waits"].get(key)
+    return f"ещё {n} {'долгий отдых' if n == 1 else 'долгих отдыха'}" if n else "раз в 1к4 долгих отдыха"
+
+
+def daily_set(st, key, values):
+    """Броски на день вписаны: счётчик полон, все ещё не потрачены."""
+    st["daily"][key] = [[v, 0] for v in values]
+
+
+def daily_spent(st, key, v):
+    """Потрачено умением («Экспериментальный эликсир» в окне действия): гаснет первый целый с таким числом."""
+    one = next((x for x in st["daily"].get(key) or [] if x[0] == v and not x[1]), None)
+    if one:
+        one[1] = 1
+
+
+def daily_view(st, key):
+    """Жетоны счётчика вместо монет: [{"v": выпало, "n": название, "used", "i"}]; броски не вписаны — пусто."""
+    return [{"v": v, "n": DAILY[key][2](v), "used": bool(used), "i": i} for i, (v, used) in enumerate(st["daily"].get(key) or [])] if key in DAILY else []
+
+
 def table_damage(st, ctx, notes):
     """Урон и безумие из таблиц: «урон приводит в чувство» снимает оцепенение, «от урона — спасбросок МДР Сл 15»."""
     wake = [m for m in st.get("marks") or [] if m.get("sp") == "mad-wake"]
@@ -557,6 +651,7 @@ def zero_guard(st, ctx, n, notes):
         if t.get("do") == "one":
             r["cur"] -= 1
             notes.append(f"{ctx.name}: «{t['name']}» — вместо 0 остаётся 1 хит (осталось {r['cur']}/{r['max']}).")
+            ctx.tell("guard", st, {"res": t.get("res"), "name": t["name"]}, notes)          # «Орочье буйство»: удар в ответ
             return True
         if t.get("do") == "ask":
             notes.append(f"{ctx.name}: «{t['name']}» — " + t["ask"].format(dc=5 + n, dc_half=5 + n // 2, half=max(1, (max_hp(st, ctx) or 2) // 2)) + ".")
@@ -854,6 +949,11 @@ def chase_rested(st, ctx, notes):
         notes.append(f"{ctx.name}: истощение после погони прошло (−{n}).")
 
 
+def tireless(ctx):
+    """«Искусный исследователь» следопыта, «Неутомимый» (10): короткий отдых снимает уровень истощения."""
+    return MC.lv(ctx.calc, "ranger") >= 10 and "deft_explorer" in ((ctx.calc.get("chosen") or {}).get("tce_ranger") or [])
+
+
 def short_rest(st, ctx, notes):
     sync_resources(st, ctx)
     chase_rested(st, ctx, notes)
@@ -871,8 +971,17 @@ def short_rest(st, ctx, notes):
     st["pact_used"] = 0
     st["slots_pick"].pop("pact", None)
     M.end_rest(st, 60)
+    if tireless(ctx) and st["exhaustion"] and not any(m.get("noexh") for m in st["marks"]):
+        st["exhaustion"] -= 1
+        notes.append(f"{ctx.name}: истощение −1 («Неутомимый»).")
     notes.append(f"{ctx.name}: короткий отдых. Восстановлены ресурсы короткого отдыха"
                  + (" и ячейки договора" if ctx.pact else "") + ".")
+
+
+def rest_useless(st, ctx, hp0=None):
+    """Долгий отдых не даст сил. Книга игрока: преимущества — только с 1 хитом в начале отдыха; упал в ночной стычке и стабилен — отдыхал."""
+    hp = current_hp(st, ctx)
+    return hp0 == 0 if hp != 0 else hp0 in (0, None) or st["death"]["s"] < 3
 
 
 def long_rest(st, ctx, notes, minutes=8 * 60, hp0=None):
@@ -882,12 +991,12 @@ def long_rest(st, ctx, notes, minutes=8 * 60, hp0=None):
         notes.append(f"{ctx.name}: погибшего отдых не восстанавливает.")
         return
     hp = current_hp(st, ctx)
-    if hp0 == 0 and hp != 0:            # вылечили уже посреди отдыха: он начался с 0 хитов и сил не даёт
+    useless = rest_useless(st, ctx, hp0)
+    if useless and hp != 0:             # вылечили уже посреди отдыха: он начался с 0 хитов и сил не даёт
         pass_time(st, ctx, minutes, notes)
         notes.append(f"{ctx.name}: в начале отдыха было 0 хитов — долгий отдых ничего не восстановил.")
         return
-    # Книга игрока: преимущества долгого отдыха — только с 1 хитом в начале отдыха; упал в ночной стычке и стабилен — отдыхал
-    if hp == 0 and (hp0 in (0, None) or st["death"]["s"] < 3):
+    if useless:
         pass_time(st, ctx, minutes, notes)         # часы прошли, но отдыха не было: сроки идут, «до отдыха» — нет
         if st["death"]["s"] >= 3:                  # стабилизированный за 1к4 часа приходит в себя с 1 хитом
             st["hp"], st["death"] = 1, {"s": 0, "f": 0}
@@ -910,12 +1019,17 @@ def long_rest(st, ctx, notes, minutes=8 * 60, hp0=None):
     st.pop("bonus_slots", None)
     st["pact_used"] = 0
     st["slots_pick"] = {}
-    st["hd_used"] = max(0, st["hd_used"] - max(1, ctx.level // 2))
+    if len(ctx.dice) > 1:
+        MC.rest_back(st, ctx.dice, max(1, ctx.level // 2))
+    else:
+        st["hd_used"] = max(0, st["hd_used"] - max(1, ctx.level // 2))
     for r in st["resources"]:
         if r.get("key") == "power_surge":
             r["cur"] = min(1, r["max"])
         elif r["reset"] in ("short", "long"):
             r["cur"] = r["max"]
+    wait_rest(st)
+    st["daily"] = {}
     chase_rested(st, ctx, notes)
     had_exhaustion = st["exhaustion"] > 0 and not any(m.get("noexh") for m in st.get("marks") or [])
     if had_exhaustion:
@@ -924,6 +1038,7 @@ def long_rest(st, ctx, notes, minutes=8 * 60, hp0=None):
     st["conc_check"] = None
     pass_time(st, ctx, minutes, notes, rest=True)   # ночь прошла: состояния со сроком кончаются
     st["prep_open"] = True
+    st.pop("prep_left", None)
     M.end_rest(st, minutes)
     st["toggles"] = {}
     st.pop("overchannel", None)
@@ -1081,9 +1196,26 @@ def apply(st, ctx, form, notes):
                     f"осталось {max(0, total - st['pact_used'])}/{total}")
     elif op == "hd":
         before = st["hd_used"]
-        st["hd_used"] = _int(form.get("used"), 0, 0, ctx.level)
-        main.append(f"{name}: {'тратит' if st['hd_used'] > before else 'возвращает'} кость хитов → "
-                    f"осталось {ctx.level - st['hd_used']}/{ctx.level}")
+        die = _int(form.get("die"), 0, 0, 20)
+        if len(ctx.dice) > 1:
+            used, n = MC.rolls_used(st, ctx.dice), {d["die"]: d["n"] for d in ctx.dice}
+            if die in used:
+                used[die] = _int(form.get("used"), 0, 0, n[die])
+                MC.set_used(st, ctx.dice, used)
+                st.pop("hd_back", None)
+                main.append(f"{name}: {'тратит' if st['hd_used'] > before else 'возвращает'} кость хитов к{die} → "
+                            f"осталось {n[die] - used[die]}/{n[die]}")
+        else:
+            st["hd_used"] = _int(form.get("used"), 0, 0, ctx.level)
+            main.append(f"{name}: {'тратит' if st['hd_used'] > before else 'возвращает'} кость хитов → "
+                        f"осталось {ctx.level - st['hd_used']}/{ctx.level}")
+    elif op == "hd_back":          # какие кости хитов вернул долгий отдых — решает игрок (мультикласс)
+        die = _int(form.get("die"), 0, 0, 20)
+        if form.get("done"):
+            st.pop("hd_back", None)
+        elif MC.back_shift(st, ctx.dice, die):
+            main.append(f"{name}: после отдыха вернулись кости хитов: "
+                        + ", ".join(f"{r['got']}к{r['die']}" for r in MC.back_view(st, ctx.dice) or [] if r["got"]))
     elif op == "res_add":
         rname = (form.get("name") or "").strip()[:60]
         if rname:
@@ -1106,7 +1238,18 @@ def apply(st, ctx, form, notes):
             r = st["resources"][i]
             before = r["cur"]
             r["cur"] = _int(form.get("cur"), 0, 0, r["max"])
+            if r["cur"] >= r["max"]:
+                st["waits"].pop(r["key"], None)
             main.append(f"{name}: «{r['name']}» {'−' if r['cur'] < before else '+'}{abs(r['cur'] - before)} → {r['cur']}/{r['max']}")
+    elif op == "daily_use" and form.get("key") in DAILY:
+        key, i = form.get("key"), _int(form.get("idx"), -1, -1, 9)
+        rolls = st["daily"].get(key) or []
+        if 0 <= i < len(rolls):
+            one, r = rolls[i], next((x for x in st["resources"] if x["key"] == key), None)
+            one[1] = 0 if one[1] else 1
+            if r:
+                r["cur"] = max(0, min(r["max"], r["cur"] + (-1 if one[1] else 1)))
+            main.append(f"{name}: {DAILY[key][1]} — {DAILY[key][2](one[0])} {'потрачено' if one[1] else 'снова есть'}")
     elif op == "res_remove":
         i = _int(form.get("idx"), -1, -1, 99)
         if 0 <= i < len(st["resources"]):

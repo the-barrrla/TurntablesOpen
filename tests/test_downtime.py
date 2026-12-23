@@ -183,6 +183,9 @@ ok(all(r["t"] != "Сорвалось, но без погони" for r in screen(
 
 # ---------------------------------------------------------------- завершить и отменить
 before = {"cash": (cash(torin), cash(elara)), "st": (st(torin), st(elara)), "wt": wtime()}
+storm = x("INSERT INTO items (owner_kind, owner_id, name, kind, qty, data, created_at) VALUES ('pc', ?, 'Посох', 'weapon', 1, ?, '')",
+          (elara, json.dumps({"mid": "staff-of-thunder-and-lightning", "used": ["thunder"]})))
+used = lambda: json.loads(q("SELECT data FROM items WHERE id=?", (storm,))[0]["data"])["used"]  # noqa: E731
 do(pl, "finish", 403)
 do(gm, "finish")
 ok(row()["status"] == "done" and wtime() == EVENING + 14 * 1440, "простой закончен, дата сдвинута на 14 дней")
@@ -190,6 +193,7 @@ ok(cash(torin) == 10000, "Торин отдал всё (4600), остаток д
 ok(cash(elara) == 10000 - 1400 - 2500 - 5000 - 550, "Элара: жизнь, преступление, книги и доплата 5 зм 5 см")
 s = st(torin)
 ok(s["exhaustion"] == 0 and s["hd_used"] == 0 and s["hp"] != 5, "полный отдых: хиты, истощение и кости хитов")
+ok(used() == [], "свойства «раз в день» снова можно")
 ok(s["works"] == [dict(s["works"][0], a="craft", done=6, all=8)] and s["works"][0]["n"] == "Кольчуга", "кольчуга ждёт в листе: 6 из 8")
 ok(s["lodging"] == {"night": 100 + 13, "n": 14, "level": "modest"}, "все ночи оплачены: «Ночлег» второй раз не возьмёт")
 log = q("SELECT * FROM log_entries WHERE campaign_id=? ORDER BY sort DESC LIMIT 12", (cid,))
@@ -209,7 +213,7 @@ ok(screen() is None, "Мастер убрал итог с телевизора")
 njr = len(q("SELECT id FROM journal_events WHERE campaign_id=?", (cid,)))
 gm.post(f"/campaign/{cid}/undo", data={"csrf_token": gm.t})
 ok((cash(torin), cash(elara)) == before["cash"] and wtime() == EVENING and row()["status"] == "rolls", "отмена вернула монеты, дату и броски")
-ok({k: v for k, v in st(torin).items()} == before["st"][0] and st(torin)["works"] == [], "и всё состояние героя")
+ok({k: v for k, v in st(torin).items()} == before["st"][0] and st(torin)["works"] == [] and used() == ["thunder"], "и всё состояние героя")
 ok(len(q("SELECT id FROM journal_events WHERE campaign_id=?", (cid,))) < njr, "и записи журнала")
 gm.post(f"/campaign/{cid}/redo", data={"csrf_token": gm.t})
 ok(row()["status"] == "done" and cash(torin) == 10000, "повтор возвращает итог")
@@ -258,7 +262,7 @@ start(60)
 hero(pl, torin, "add", act="train", sent="1", p_what="tool:smiths-tools")
 hero(pl, torin, "add", act="recover", mode="week", sent="1", p_what="")
 hero(pl, torin, "ready"); hero(gm, elara, "simple"); do(gm, "rolls")
-ok([(x_["days"], bool(x_.get("out"))) for x_ in pick(torin)["acts"]] == [(45, True), (5, True)], "учёба 45 дней и неделя лечения — без бросков")
+ok([(x_["days"], bool(x_.get("out"))) for x_ in pick(torin)["acts"]] == [(45, True), (7, True)], "учёба 45 дней и полная неделя лечения — без бросков")
 do(gm, "finish")
 data = json.loads(q("SELECT data FROM characters WHERE id=?", (torin,))[0]["data"])
 ok("tool:smiths-tools" in data.get("proficiency_ids", []), "владение инструментами кузнеца — в листе")
@@ -280,4 +284,65 @@ x("UPDATE campaigns SET world_time=NULL WHERE id=?", (cid,))
 do(gm, "start", days="3", pc=[str(torin)])
 hero(gm, torin, "simple"); do(gm, "rolls"); do(gm, "finish")
 ok(row()["status"] == "done" and wtime() is None, "без часов мира простой тоже работает")
+# ---------------------------------------------------------------- «Что дал отдых» после простоя: одно окно за все дни
+def sheet(chid, **kw):
+    d = A.clean_character_data({"race": "human", "level": 6, "abilities_extra": {}, "abilities_base": {"str": 14, "dex": 14, "con": 14, "int": 16, "wis": 16, "cha": 12}, **kw})
+    x("UPDATE characters SET data=? WHERE id=?", (json.dumps(d, ensure_ascii=False), chid))
+    x("DELETE FROM character_state WHERE character_id=?", (chid,))
+    x("UPDATE rest_days SET status='done'")
+    x("DELETE FROM toasts")
+    purse(chid, 100)
+
+
+def days_off(n=7, chid=torin):
+    start(n, pc=(chid,))
+    hero(gm, chid, "simple"); do(gm, "rolls"); do(gm, "finish")
+
+
+def windows(c=None):
+    return (c or pl).get("/live").get_json()["rest_days"]
+
+
+chosen = lambda: json.loads(q("SELECT data FROM characters WHERE id=?", (torin,))[0]["data"]).get("choices", {})
+sheet(torin, **{"class": "wizard", "subclass": "divination"})
+s = st(torin); s.update(hp=5, exhaustion=3, daily={"portent": [[14, 1], [3, 0]]}); put(torin, s)
+days_off(7)
+w = windows()
+ok(len(w) == 1 and w[0]["days"] == "7 дней" and not w[0]["short"], "после простоя открывается одно окно за все семь дней")
+ok([(r["n"], r["s"]) for r in w[0]["res"]] == [("Монеты", "100 зм → 93 зм")], "сверху — итог: сколько было и осталось монет")
+ok(any(r.get("k") == "hp" and r["a"] == 5 and r["b"] == r["max"] for r in w[0]["back"]) and any(r.get("n") == "Истощение" and r["s"] == "3 → 0" for r in w[0]["back"]), "что вернулось: хиты и истощение за все дни")
+ok(any(r.get("id") == "portent" and not r.get("ok") for r in w[0]["todo"]), "«Знамение» ждёт новых чисел")
+ok(not q("SELECT 1 FROM toasts WHERE text LIKE 'Простой%'"), "всплывашки нет: итог уже в окне")
+ok(windows(pl2) == [], "кто в простое не участвовал, окна не получает")
+page = html(pl)
+ok("Дальше: что дал отдых" in page and w[0]["url"] in page and "Дальше: что дал отдых" not in html(gm, PAGE + f"?hero={torin}"), "на странице итога — кнопка к окну, у Мастера её нет")
+pl.post(w[0]["url"], data={"csrf_token": pl.t, "do": "later"})
+ok(windows() == [] and "Осталось после простоя" in html(pl, f"/campaign/{cid}/party"), "«Сделаю позже»: на «Отряде» остаётся строка")
+r = pl.post(w[0]["url"], data={"csrf_token": pl.t, "do": "set", "row": "portent", "v0": "11", "v1": "7"}, headers={"X-Requested-With": "fetch"})
+ok(r.status_code == 200 and st(torin)["daily"]["portent"] == [[11, 0], [7, 0]], "числа записаны")
+pl.post(w[0]["url"], data={"csrf_token": pl.t, "do": "done"})
+ok("Дальше: что дал отдых" not in html(pl), "окно закрыто — кнопки на странице больше нет")
+
+sheet(torin, **{"class": "druid", "subclass": "stars"}, choices={"cosmic_omen": ["woe"]})
+days_off(3)
+ok(not chosen().get("cosmic_omen") and any(r.get("id") == "cosmic_omen" and not r.get("ok") for r in windows()[0]["todo"]), "старое «Космическое знамение» кончилось, выбирают заново")
+d = json.loads(q("SELECT data FROM rest_days ORDER BY id DESC LIMIT 1")[0]["data"])
+x("UPDATE rest_days SET data=? WHERE id=(SELECT MAX(id) FROM rest_days)", (json.dumps(dict(d, at="2020-01-01 10:00:00")),))
+ok(windows() == [], "через годы окно само не выскочит")
+from datetime import datetime, timedelta  # noqa: E402
+x("UPDATE rest_days SET data=? WHERE id=(SELECT MAX(id) FROM rest_days)", (json.dumps(dict(d, at=(datetime.now() - timedelta(days=5)).strftime("%Y-%m-%d %H:%M:%S"))),))
+ok(len(windows()) == 1, "игрок зашёл через пять дней — окно его дождалось")
+gm.post(f"/campaign/{cid}/undo", data={"csrf_token": gm.t})
+ok(windows() == [] and chosen().get("cosmic_omen") == ["woe"] and row()["status"] == "rolls", "отменили простой — окна нет, прежний выбор на месте")
+do(gm, "cancel")
+
+sheet(torin, **{"class": "monk", "subclass": "open_hand", "level": 11})
+days_off(2)
+ok(any(m["t"] == "Убежище" for m in st(torin)["marks"]), "«Умиротворение» монаха: «Убежище» после простоя уже на нём")
+
+sheet(torin, **{"class": "fighter", "subclass": "champion"})
+days_off(2)
+x("DELETE FROM toasts")
+days_off(2)
+ok(windows() == [] and q("SELECT 1 FROM toasts WHERE text LIKE 'Простой закончен%'"), "полон сил и выбирать нечего — окна нет, итог приходит уведомлением")
 print("ALL OK")

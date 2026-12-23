@@ -46,6 +46,7 @@ from turntables import class_options as CO
 from turntables import classes_data as CD
 from turntables import dnd_data as D
 from turntables import inventory as I
+from turntables import multiclass
 from turntables import rules_screen as RS
 from turntables import rules_text
 from turntables import subclasses_data as SD
@@ -506,12 +507,11 @@ def hero_own(calc):
     """Своё героя — класс, подкласс и раса («class:cleric», «sub:cleric/life», «race:dwarf»): на листе на них ссылок нет,
     иначе «уровень жреца» стал бы ссылкой в каждом умении."""
     k = calc or {}
-    cls, sub, race = ((k.get(x) or {}) for x in ("cls", "subclass", "race"))
-    out = []
-    if cls.get("id"):
-        out.append("class:" + cls["id"])
-        if sub.get("id"):
-            out.append(f"sub:{cls['id']}/{sub['id']}")
+    race, out = k.get("race") or {}, []
+    for c in multiclass.of_calc(k):
+        out.append("class:" + c["id"])
+        if c["sub"]:
+            out.append(f"sub:{c['id']}/{c['sub']}")
     if race.get("id"):
         out.append("race:" + race["id"])
     return out

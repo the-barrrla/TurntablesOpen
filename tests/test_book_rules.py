@@ -7,6 +7,7 @@ from common import *  # noqa: F401,F403
 import seed  # noqa: F401
 from turntables import book_rules as B
 from turntables import dnd_data as D
+seed.free_sheets()        # здесь проверяют другое: игрок правит своего героя сам
 
 gm, cid = seed.gm, seed.cid
 pl = client("pl", create=False)

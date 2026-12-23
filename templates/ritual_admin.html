@@ -63,8 +63,8 @@
 <textarea name="hints" rows="4" {% if draft %}form="ritual-start"{% endif %} {% if r.phase not in ('draft','gather') %}readonly{% endif %} placeholder="Первому вошедшему — первая строка, второму — вторая…">{{ r.hints or '' }}</textarea></label>
 {% if r.phase == 'gather' %}<button>Сохранить подсказки</button>{% endif %}</form>
 <div class="ritual-actions ritual-controls"><a class="btn" href="{{ url_for('ritual_invites') }}">Свитки-приглашения с QR-кодом</a><button type="button" onclick="print()" title="Список с именами, только для вас">Распечатать список</button>
-{% if draft %}<label><input type="checkbox" form="ritual-start" name="hold"> Придержать переход</label>
-<label title="Ноты звёзд, вход и финал на планшетах беззвучны, звук идёт только с телевизора"><input type="checkbox" form="ritual-start" name="quiet" {{ 'checked' if r.quiet or sound_only }}> Тихие планшеты</label><button form="ritual-start" class="btn">Начать ритуал</button>
+{% if draft %}<label class="check"><input type="checkbox" form="ritual-start" name="hold"> Придержать переход</label>
+<label title="Ноты звёзд, вход и финал на планшетах беззвучны, звук идёт только с телевизора" class="check"><input type="checkbox" form="ritual-start" name="quiet" {{ 'checked' if r.quiet or sound_only }}> Тихие планшеты</label><button form="ritual-start" class="btn">Начать ритуал</button>
 <form method="post">{{ fields('rehearse') }}<button title="Тот же ритуал по-настоящему, но кампания и сессия не меняются, места возвращаются к подготовленному виду">Генеральная репетиция</button></form>
 {% else %}<form method="post">{{fields('hold')}}<button>{{'Разрешить переход' if r.hold else 'Придержать переход'}}</button></form>
 <form method="post">{{fields('quiet')}}<button title="Звук на планшетах участников">{{'Планшеты: звук выключен — включить' if r.quiet else 'Планшеты: звук включён — выключить'}}</button></form>{% endif %}

@@ -76,6 +76,11 @@ check(re.search(r'<article class="statblock">.*<span class="sb-line">[^<]*\d\s?�
 sb = page(gm, "/bestiary/m/srd:aboleth?frag=1")
 check('<article class="statblock">' in sb and "dice-text" not in sb, "статблок для окна в бою — тот же .statblock (размечает страница, куда он вставлен)")
 
+# ширма: окно броска называется по подразделу или карточке ловушки — разметка, по которой скрипт берёт имя
+fall = page(gm, "/ref/rules/environment?frag=1")
+check(re.search(r'<article class="ref-rec ref-rec-rules"', fall) and re.search(r'<section class="ref-part"[^>]*>\s*<p class="rt-h">Падение', fall), "ширма: название подраздела — первым в .ref-part")
+check(re.search(r'<div class="ref-card trp-card[^"]*">\s*<p class="ref-card-h"><b>', page(gm, "/ref/rules/traps?frag=1")), "ширма: имя ловушки — в .trp-card .ref-card-h b")
+
 torin = q("SELECT id FROM characters WHERE name = 'Торин'")[0]["id"]
 sheet = page(client("pl"), "/character/%d" % torin)
 check(linked(sheet), "лист героя: скрипт и стили подключены")

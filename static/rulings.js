@@ -25,7 +25,7 @@
     var a = Math.abs(n) % 100, b = a % 10;
     return a > 10 && a < 20 ? many : b === 1 ? one : b >= 2 && b <= 4 ? few : many;
   }
-  function word(n) { return n === 1 ? 'Новый вопрос от игрока: «не по правилам»' : n + ' ' + plural(n, 'новый вопрос', 'новых вопроса', 'новых вопросов') + ' от игроков'; }
+  function word(n) { return n === 1 ? 'Новый вопрос от игрока' : n + ' ' + plural(n, 'новый вопрос', 'новых вопроса', 'новых вопросов') + ' от игроков'; }
 
   function badge(r) {
     document.querySelectorAll('[data-rulings-badge]').forEach(function (el) {

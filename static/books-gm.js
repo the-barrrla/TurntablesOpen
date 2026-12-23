@@ -34,7 +34,7 @@
     return queue(function () { return B.get('/campaign/' + cid + '/books/state?full=' + ids.join(',')).then(function (s) { merge(cid, s, true); }); });
   }
   function act(cid, what, data, quiet) {
-    if (what !== 'page' || !data.typed) flush();
+    data = data || {}; if (what !== 'page' || !data.typed) flush();
     delete data.typed;
     return queue(function () { return B.act(cid, what, data, quiet).then(function (j) { if (j.state) merge(cid, j.state); return j; }); });
   }

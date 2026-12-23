@@ -36,6 +36,7 @@
       return function (d, tier, delay) {                    // два типа в одном ударе: главный полностью, второй — тоньше и без звука
         var a = main(d, tier, delay), b = second(d, 'light', delay + .05);
         a.html += b.html;
+        if (a.run || b.run) { var ra = a.run, rb = b.run; a.run = function (layer) { var s1 = ra && ra(layer), s2 = rb && rb(layer); return function () { if (s1) s1(); if (s2) s2(); }; }; }
         return a;
       };
     }

@@ -39,7 +39,11 @@ from turntables import classes_data
 from turntables import dnd_data as D
 from turntables import hero_limit
 from turntables import inventory as I
+from turntables import level_start
 from turntables import lss_skills
+from turntables import lss_spells
+from turntables import lss_values
+from turntables import multiclass as MC
 from turntables import magic_items as MI
 from turntables import proficiencies as P
 from turntables import homebrew as HB
@@ -275,12 +279,139 @@ def doc_paras(node):
 
 # ---------- справочники: класс, раса, предыстория, мировоззрение ----------
 
-def match_class(text):
-    """(класс, подсказка) по «Следопыт», «Следопыт 5», «Воин 3 / Плут 2» (берётся первый)."""
-    parts = [p for p in re.split(r"[/,;+]", text or "") if p.strip()]
-    main = re.sub(r"\d+|ур\.?|уровень", " ", parts[0] if parts else "")
-    cls = _Index([(c["name"], c) for c in D.CLASSES] + [(c["id"], c) for c in D.CLASSES]).find(main)
-    return cls, len(parts) > 1
+# Класс в LSS — одна свободная строка: пишут «Воин 3 / Плут 2», «Воин 3 Плут 2», «Воин-Плут», «Воин (Чемпион) 3, Плут 2».
+CLASS_ALIAS = {"жрица": "cleric", "клирик": "cleric", "волшебница": "wizard", "маг": "wizard", "чернокнижник": "warlock",
+               "чернокнижница": "warlock", "рейнджер": "ranger", "разбойник": "rogue", "разбойница": "rogue", "плутовка": "rogue",
+               "бардесса": "bard", "артифайсер": "artificer", "артефактор": "artificer", "изобретательница": "artificer",
+               "воительница": "fighter"}
+ROMAN = {r: n for n, r in enumerate(("I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV", "XV",
+                                     "XVI", "XVII", "XVIII", "XIX", "XX"), 1)}
+LEVEL_WORD = re.compile(r"(?:ур|уров[а-яё]*|й|го|lvl|lv|levels?|класс|мультикласс|multiclass)$", re.I)
+
+
+def class_word(raw):
+    """Класс, названный одним словом: «Плут», «плута», «Wizard», «Чародейка»; «войны» — не воин."""
+    low = raw.lower().replace("ё", "е")
+    if low in CLASS_ALIAS:
+        return D.CLASSES_BY_ID[CLASS_ALIAS[low]]
+    return next((c for c in D.CLASSES if low == c["id"] or _wm((low, False), (c["name"].lower().replace("ё", "е"), False))), None)
+
+
+def _subs_named():
+    """[(слова полного названия, класс)] всех подклассов — русских и английских (id)."""
+    if "subs" not in _IDX:
+        _IDX["subs"] = [(ws, c) for c in D.CLASSES for s in c.get("subclasses") or [] for ws in (_words(s["name"]), _words(s["id"].replace("_", " ")))]
+    return _IDX["subs"]
+
+
+def match_classes(text):
+    """[(класс, уровень или 0, текст, подкласс из этой же строки)]: «Следопыт», «Воин 3 / Плут 2», «Воин 3 Плут 2», «3 Воин, 2 Плут»,
+    «Воин (Чемпион) 3 — Плут II», «Вор 3 / Жрец 2» (подкласс вместо класса). Класс None — такого на сайте нет. Повтор класса
+    складывается: «Воин 1 / Плут 3 / Воин 1» — воин 2."""
+    text, toks, depth = text or "", [], 0
+    for m in re.finditer(r"[A-Za-zА-Яа-яЁё'’]+|\d+|[^\s\w]", text):
+        raw, kind, val = m[0], "word", None
+        if raw in "([":
+            depth += 1
+            continue
+        if raw in ")]":
+            depth = max(0, depth - 1)
+            continue
+        if raw.isdigit() or raw in ROMAN:
+            kind, val = "num", ROMAN.get(raw) or int(raw)
+            if val > 20:
+                continue
+        elif raw in "/,;+&|\\" or raw.lower() in ("и", "and"):
+            kind = "sep"
+        elif not raw[0].isalpha() or LEVEL_WORD.match(raw):
+            continue
+        toks.append({"kind": kind, "raw": raw, "val": val, "deep": depth, "at": m.span()})
+    words = [i for i, t in enumerate(toks) if t["kind"] == "word"]
+    for size in (4, 3, 2, 1):               # названия подклассов целиком: в «Путь тотемного воина» класса «воин» нет
+        for i in range(len(toks) - size + 1):
+            part = toks[i:i + size]
+            if any(t["kind"] != "word" for t in part) or (size == 1 and class_word(part[0]["raw"])):
+                continue
+            ws = _words(" ".join(t["raw"] for t in part))
+            own = [c for names, c in _subs_named() if len(names) == len(ws) and _same(ws, names)]
+            if own:
+                for t in part:
+                    t.update(kind="sub", own=own)
+    for i in words:
+        if toks[i]["kind"] == "word" and class_word(toks[i]["raw"]):
+            toks[i].update(kind="cls", val=class_word(toks[i]["raw"]))
+    if not any(t["kind"] == "cls" and not t["deep"] for t in toks):     # «(Воин 3 / Плут 2)» — всё в скобках
+        for t in toks:
+            t["deep"] = 0
+    chunks = [[]]
+    for t in toks:
+        if t["kind"] == "sep" and not t["deep"]:
+            chunks.append([])
+        else:
+            chunks[-1].append(t)
+    out = []
+
+    def said(part):
+        ts = [t for t in part if t["kind"] in ("word", "sub")]
+        return " ".join(text[ts[0]["at"][0]:ts[-1]["at"][1]].split()) if ts else ""
+
+    def add(cls, level, txt, sub=""):
+        old = next((r for r in out if cls and r[0] is cls), None)
+        if old:
+            old[1], old[3] = old[1] + level, old[3] or sub
+        else:
+            out.append([cls, level, txt, sub])
+
+    for ch in (c for c in chunks if c):
+        nums = [t["val"] for t in ch if t["kind"] == "num"]
+        marks = [i for i, t in enumerate(ch) if t["kind"] == "cls" and not t["deep"]]
+        whole = " ".join(text[ch[0]["at"][0]:ch[-1]["at"][1]].split())
+        if not marks:
+            last, level = out[-1] if out else None, nums[0] if nums else 0
+            if last and last[0] and (not said(ch) or (not last[3] and match_subclass(last[0], said(ch))[0])):   # «Воин, 3 ур.», «Воин, Чемпион 3»
+                last[1], last[3] = last[1] or level, last[3] or said(ch)
+            elif said(ch):
+                own = [t.get("own") for t in ch if t["kind"] in ("word", "sub")]
+                add(own[0][0] if all(o and len(o) == 1 for o in own) and len({o[0]["id"] for o in own}) == 1 else None, level, whole,
+                    said(ch) if all(own) else "")
+            continue
+        first = bool(nums) and ch[0]["kind"] == "num" and ch[-1]["kind"] != "num"      # «3 Воин 2 Плут»
+        for n, i in enumerate(marks):
+            before, after = ch[marks[n - 1] + 1 if n else 0:i], ch[i + 1:marks[n + 1] if n + 1 < len(marks) else len(ch)]
+            lv = [t["val"] for t in (before if first else after) if t["kind"] == "num"]
+            sub = said(after) or (said(before) if not n else "")
+            add(ch[i]["val"], (lv[-1] if first else lv[0]) if lv else 0, ch[i]["raw"] if len(marks) > 1 else whole, sub)
+    return [tuple(r) for r in out]
+
+
+def split_levels(found, level, dice=None):
+    """Уровни классов из файла: ([(класс, уровень)], угаданы ли). Названы у всех — как в файле. Не названы (или вместе не дают
+    уровень героя) — по костям хитов мультикласса ({10: 4, 6: 3}), если они есть; иначе недостающие — по одному, остальное первому."""
+    known = [[r[0], r[1]] for r in found if r[0]]
+    blank = [r for r in known if not r[1]]
+    if len(known) < 2:
+        return [(c, n) for c, n in known], False
+    if dice and set(dice) == {c["hit_die"] for c, _n in known} and (blank or (sum(n for _c, n in known) != level == sum(dice.values()))):
+        got, sure = [], True
+        for die, total in dice.items():
+            same = [r for r in known if r[0]["hit_die"] == die]
+            free = [r for r in same if not r[1]] or (same if len(same) == 1 else [])
+            rest = total - sum(n for _c, n in same if [_c, n] not in free)
+            if (not free and rest) or rest < len(free):
+                break
+            for r in free:
+                got.append((r[0]["id"], rest - len(free) + 1 if r is free[0] else 1))
+            sure = sure and len(free) < 2
+        else:
+            by = dict(got)
+            return [(c, by.get(c["id"], n)) for c, n in known], not sure
+    if not blank:
+        return [(c, n) for c, n in known], False
+    rest = max(len(blank), level - sum(n for _c, n in known))
+    for r in blank[1:]:
+        r[1] = 1
+    blank[0][1] = rest - (len(blank) - 1)
+    return [(c, n) for c, n in known], True
 
 
 SUB_GENERIC = {"путь", "коллегия", "домен", "круг", "клятва", "школа", "магия", "наследие", "архетип", "покровитель"}
@@ -291,15 +422,51 @@ def match_subclass(cls, text):
     if not cls or not _key(text):
         return None, False
     subs = cls.get("subclasses") or []
-    hit = _Index([(s["name"], s) for s in subs]).find(text)
+    hit = _Index([(s["name"], s) for s in subs] + [(s["id"].replace("_", " "), s) for s in subs]).find(text)
     if hit:
         return hit, True
     ws = [w for w in _words(text) if w[0] not in SUB_GENERIC]
+    if ws and all(re.fullmatch(r"[a-z0-9']+", w) for w, _d in ws):          # «Life Domain», «Battle Master», «Path of the Berserker»
+        solid = "".join(w for w, _d in ws)
+        return next((s for s in subs if solid == s["id"].replace("_", "") or _within(ws, _words(s["id"].replace("_", " ")))), None), False
     for s in subs:
         names = [n for n in _words(s["name"]) if n[0] not in SUB_GENERIC]
         if names and ws and (_within(ws, names) or _within(names, ws)):
             return s, False
     return None, False
+
+
+def read_subclasses(text, by_cls, inline=None):
+    """Подклассы из поля LSS: ({класс: (подкласс, точно?)}, [что не узнано]). by_cls — классы героя; у нескольких поле делится:
+    «Охотник / Воплощение», «Охотник и Воплощение», «Охотник Воплощение». inline — {класс: текст} из самой строки класса."""
+    got, inline = {}, inline or {}
+    if len(by_cls) < 2:
+        parts = [text] if text else []
+    else:
+        parts = [x.strip() for x in re.split(r"[/,;+&|\\]|\s+и\s+|\s[-–—]\s", text or "") if x.strip()]
+    left = list(parts)
+    for exact in (True, False):             # «Дикая магия» — чародею, а не варвару с «Путём дикой магии»
+        for c in by_cls:
+            for t in [] if c["id"] in got else list(left):
+                s, sure = match_subclass(c, t)
+                if s and (sure or not exact):
+                    got[c["id"]] = (s, sure)
+                    left.remove(t)
+                    break
+
+    def rest():                             # слова поля, которые ещё никому не достались: «Охотник Воплощение» без знаков между
+        used = [n for s, _sure in got.values() for n in _words(s["name"] + " " + s["id"].replace("_", " "))]
+        return " ".join(w for w in re.findall(r"[\w'’-]+", text or "") if not all(any(_wm(x, n) for n in used) for x in _words(w)))
+
+    for c in by_cls:
+        for own in (True, False):
+            t = "" if c["id"] in got else inline.get(c["id"]) if own else rest() if len(by_cls) > 1 else ""
+            s, sure = match_subclass(c, t) if t else (None, False)
+            if s:
+                got[c["id"]] = (s, sure)
+    names = " ".join(s["name"] + " " + s["id"].replace("_", " ") for s, _sure in got.values())
+    left = [t for t in left if not all(any(_wm(w, n) for n in _words(names)) for w in _words(t))]
+    return got, left + [t for k, t in inline.items() if t and k not in got and not any(_key(t) == _key(x) for x in left)]
 
 
 def _sub_marks(cls):
@@ -484,8 +651,31 @@ def spell_frags(para):
     return frags
 
 
+def read_cards(wrap):
+    """Карточки книги заклинаний LSS: {"found": [заклинание], "prepared": {id из них, что в «Подготовлено»}, "book": есть ли книга,
+    "named": [название, которого нет на сайте], "lost": сколько карточек без названия}."""
+    box, out, lost = wrap.get("spells"), {"found": [], "prepared": set(), "book": False, "named": []}, set()
+    for k in ("prepared", "book", "granted", "pending") if isinstance(box, dict) else ():
+        for x in box.get(k) if isinstance(box.get(k), list) else []:
+            ref = str((x.get("slug") or x.get("id") or "") if isinstance(x, dict) else x or "").strip()
+            if not ref:
+                continue
+            sp, name = lss_spells.card(ref)
+            sp, where = sp or (find_spell(ref) if "[" in ref else None), x.get("list") if k == "pending" and isinstance(x, dict) else k
+            out["book"] = out["book"] or where == "book"
+            if sp:
+                out["found"] += [sp] if sp not in out["found"] else []
+                if where == "prepared" and sp["level"]:
+                    out["prepared"].add(sp["id"])
+            elif name:
+                out["named"] += [name] if name not in out["named"] else []
+            else:
+                lost.add(ref)
+    return dict(out, lost=len(lost))
+
+
 def parse_spells(text, wrap):
-    """Заклинания из текста кругов и «pending» выгрузки сайта: (найденные [заклинание], не найденные [строка],
+    """Заклинания из текста кругов и карточек книги: (найденные [заклинание], не найденные [строка],
     текст, который не разобрался на названия)."""
     found, missing, rest, other = [], [], [], set()
     for key in sorted(text, key=lambda k: (len(k), k)):
@@ -517,11 +707,9 @@ def parse_spells(text, wrap):
                     if sp and sp not in found:
                         found.append(sp)
                         other.add(key)
-    for p in ((wrap.get("spells") or {}).get("pending") or []) if isinstance(wrap.get("spells"), dict) else []:
-        sp = D.SPELLS_BY_ID.get(p.get("slug")) if isinstance(p, dict) else None
-        if sp and sp not in found:
-            found.append(sp)
-    return found, list(dict.fromkeys(missing)), rest, sorted(other)
+    cards = read_cards(wrap)
+    found += [sp for sp in cards["found"] if sp not in found]
+    return found, list(dict.fromkeys(missing + cards["named"])), rest, sorted(other)
 
 
 # ---------- снаряжение ----------
@@ -816,9 +1004,9 @@ def read_drops(absent, form):
 def _feature_names(calc):
     """Названия умений, которые сайт показывает сам: класс и подкласс, раса, предыстория, черты."""
     names = set()
-    cls, sub = calc.get("cls") or {}, calc.get("subclass") or {}
-    if cls:
-        names |= {_key(f[1]) for f in classes_data.features_up_to(cls["id"], sub.get("id"), calc["level"])}
+    for p in MC.parts(calc):
+        if p.get("cls"):
+            names |= {_key(f[1]) for f in classes_data.features_up_to(p["cls"]["id"], (p.get("subclass") or {}).get("id"), p["level"])}
     for src in (calc.get("race") or {}, calc.get("subrace") or {}):
         names |= {_key(t[0]) for t in src.get("traits") or [] if isinstance(t, (list, tuple)) and t}
     bg = calc.get("background") or {}
@@ -872,15 +1060,19 @@ def _item_form(name, hit, qty, note, weapon=None):
     return form
 
 
-def build(h, clean, methods=("standard", "pointbuy", "manual"), pb_total=D.POINT_BUY_TOTAL):
+# строки, которые в «Атаки» файла пишет сам сайт (print_export.py) у героя с несколькими классами
+OWN_LINES = re.compile(r"Кости хитов: \d+к\d+|[А-ЯЁа-яё ]+ \d+: Сл заклинаний \d+, атака")
+
+
+def build(h, clean, methods=("standard", "pointbuy", "manual"), pb_total=D.POINT_BUY_TOTAL, multi=True):
     """Герой сайта из персонажа LSS (без базы): {"name", "data", "items", "coins", "report"}.
     clean — очистка листа, как у конструктора (app.clean_character_data)."""
     d, wrap = h["data"], h["wrap"]
     info, sub_info, text = d.get("info") or {}, d.get("subInfo") or {}, d.get("text") or {}
     rep = {"rows": [], "missing": [], "differs": [], "skipped": [], "texts": [], "unknown": []}
     miss = rep["missing"]
-    vit = d.get("vitality") or {}
-    speed_lss = _int(re.sub(r"\D.*", "", str(_val(vit.get("speed")))), 0, 0, 200)
+    val = lss_values.read(d)             # числа — как их показывает LSS: с бонусами, щитом и формулами
+    speed_lss, lss_saves = val["speed"], val["saves"]
 
     def unk(kind, name, guess=None, rec=None, hint=""):
         """Незнакомое из файла: Мастер решит на шаге предпросмотра — в справочник, «то же, что…» или только у героя."""
@@ -904,30 +1096,80 @@ def build(h, clean, methods=("standard", "pointbuy", "manual"), pb_total=D.POINT
                             "state": "ok" if ok is True else "approx" if ok == "approx" else "miss" if lss else "none"})
 
     # класс, уровень, подкласс
-    cls_text = _str(info.get("charClass"), 80)
-    cls, multi = match_class(cls_text)
-    row("Класс", cls_text, cls and cls["name"], bool(cls) or None)
-    if cls_text and not cls:
-        miss.append(("Класс", f"«{cls_text}» — такого класса на сайте нет, выберите класс в листе"))
-    if multi:
-        miss.append(("Класс", f"«{cls_text}» — мультикласс: на сайте один класс, взят первый"))
+    cls_text = _str(info.get("charClass"), 160)
+    found = match_classes(cls_text)
+    cls_id = str(info["charClass"].get("id") or "") if isinstance(info.get("charClass"), dict) else ""
+    if not any(r[0] for r in found) and cls_id in D.CLASSES_BY_ID:      # лист из мастера создания LSS помнит класс и по id
+        found = [(D.CLASSES_BY_ID[cls_id], 0, cls_text, "")]
+    dice = lss_values.dice(d)
     lvl_raw = _val(info.get("level"))
     level = _int(lvl_raw, 0, 0, 20) or 1
-    row("Уровень", str(lvl_raw or ""), str(level), True if _int(lvl_raw, 0) else None)
-    sub_text = _str(info.get("charSubclass"), 80)
-    sub, sub_ok = match_subclass(cls, sub_text)
-    if not sub_text and cls:            # поле пустое — ищем в тексте умений
-        sub, by, own_sub = guess_subclass(cls, level, [p for k in ("traits", "features", "attacks") for p in doc_paras(text.get(k))])
-        if sub:
-            said = ", ".join(f"«{x}»" for x in by[:3])
-            rep["guessed"] = {"name": sub["name"], "by": said}
-        sub_text = own_sub
-    if sub_text or sub or (cls and level >= cls["subclass_level"]):
-        row("Подкласс", "в тексте умений" if rep.get("guessed") else sub_text, sub and sub["name"], True if sub_ok else "approx" if sub else None)
-    if sub_text and not sub:
-        miss.append(("Подкласс", f"«{sub_text}» — на сайте такого нет, выберите подкласс в листе"))
+    mine_cls, split_guess = split_levels(found, level, dice)
+    named = {class_word(w)["id"] for w in re.findall(r"[A-Za-zА-Яа-яЁё]+", cls_text) if class_word(w)}
+    heads = [c for c, _n in mine_cls if set(c["saves"]) <= lss_saves]
+    lead = heads[0] if len(mine_cls) > 1 and heads and heads[0] is not mine_cls[0][0] else None
+    if lead:                    # спасброски даёт только самый первый класс: по ним видно, с какого герой начинал
+        mine_cls.sort(key=lambda r: r[0] is not lead)
+    whole = sum(n for _c, n in mine_cls)
+    path = [c["id"] for c, n in mine_cls for _ in range(n)] if len(mine_cls) > 1 and whole <= MC.MAX_LEVEL else []
+    if len(mine_cls) > 1 and not (multi and path):
+        miss.append(("Класс", f"«{cls_text}» — " + ("мультикласс в кампании выключен" if path else "уровней больше 20")
+                     + f": взят один класс — {mine_cls[0][0]['name'].lower()}, все уровни его"))
+        path = []
+    cls = mine_cls[0][0] if path else next((r[0] for r in found if r[0]), None)
+    by_cls = [(c, n) for c, n in mine_cls] if path else [(cls, level)] if cls else []
+    row("Класс", cls_text, MC.label([{"id": c["id"], "level": n} for c, n in by_cls]) if path else cls and cls["name"],
+        ("approx" if split_guess or any(c["id"] not in named for c, _n in by_cls) else True) if cls else None)
+    if cls_text and not cls:
+        miss.append(("Класс", f"«{cls_text}» — такого класса на сайте нет, выберите класс в листе"))
+    elif len(found) > 1:
+        for t in (r[2] for r in found if not r[0]):
+            miss.append(("Класс", f"«{t}» — такого класса на сайте нет"))
+    if path and split_guess:
+        rep["differs"].append("Уровни классов в файле не названы: " + MC.label([{"id": c["id"], "level": n} for c, n in by_cls])
+                              + " — так разложил сайт, поправьте в листе")
+    if path and [n for _c, n in mine_cls] != [r[1] for c, _n in mine_cls for r in found if r[0] is c] and not split_guess and all(r[1] for r in found if r[0]):
+        rep["differs"].append(f"Уровни классов: в поле «класс» — «{cls_text}», а уровень героя и кости хитов в файле другие — взято по ним")
+    if path and lead:
+        rep["differs"].append(f"Первый класс — {lead['name'].lower()}: в файле отмечены его спасброски, а их даёт только первый")
+    extra_dice = {k: n for k, n in dice.items() if k not in {c["hit_die"] for c, _n in mine_cls}}
+    if extra_dice and cls:
+        miss.append(("Класс", "кости хитов в файле — " + " + ".join(f"{n}к{k}" for k, n in sorted(dice.items(), reverse=True))
+                     + ", а класса с костью " + " и ".join(f"к{k}" for k in sorted(extra_dice, reverse=True)) + " в поле «класс» нет"))
+    if path:
+        if _int(lvl_raw, 0) and whole != level:
+            rep["differs"].append(f"Уровень: в LSS {level}, а у классов вместе {whole} — взято {whole}")
+        level = whole
+    row("Уровень", str(lvl_raw or ""), str(level), True if _int(lvl_raw, 0) == level else "approx" if path else None)
+    sub_text = _str(info.get("charSubclass"), 120)
+    got_subs, sub_left = read_subclasses(sub_text, [c for c, _n in by_cls], {r[0]["id"]: r[3] for r in found if r[0] and r[3]})
+    subs, sub_exact = {k: s for k, (s, _sure) in got_subs.items()}, all(sure for _s, sure in got_subs.values())
+    sub_said = sub_text or " / ".join(r[3] for r in found if r[3])
+    guessed = []
+    if not sub_said or path:            # поле пустое (или названы не все) — ищем в тексте умений
+        said_all = [p for k in ("traits", "features", "attacks") for p in doc_paras(text.get(k))]
+        for c, n in by_cls:
+            if c["id"] in subs:
+                continue
+            s, by, own_sub = guess_subclass(c, n, said_all)
+            if s:
+                subs[c["id"]] = s
+                guessed.append((s["name"], ", ".join(f"«{x}»" for x in by[:3])))
+            elif own_sub and not path:
+                sub_left.append(own_sub)
+    if guessed:
+        rep["guessed"] = {"name": " / ".join(n for n, _b in guessed), "by": ", ".join(b for _n, b in guessed)}
+    sub = subs.get(cls["id"]) if cls else None
+    sub_field, sub_said = bool(sub_said), sub_said or (sub_left[0] if sub_left else "")
+    if sub_said or subs or any(n >= c["subclass_level"] for c, n in by_cls):
+        row("Подкласс", "в тексте умений" if guessed and not sub_field else sub_said, " / ".join(subs[c["id"]]["name"] for c, _n in by_cls if c["id"] in subs),
+            True if subs and sub_exact and not guessed and not sub_left else "approx" if subs else None)
+    for t in sub_left:
+        miss.append(("Подкласс", f"«{t}» — на сайте такого нет, выберите подкласс в листе"))
 
-    race_text = _str(info.get("race"), 80)
+    race_text, sub_race = _str(info.get("race"), 80), _str(info.get("subrace"), 60)
+    if sub_race and _key(sub_race) not in _key(race_text):          # мастер создания LSS пишет разновидность отдельно
+        race_text = f"{race_text} ({sub_race})" if race_text else sub_race
     race, subrace, race_ok = match_race(race_text)
     race_name = race and (race["name"] + (f" ({subrace['name']})" if subrace and race["id"] != "human" else ""))
     row("Раса", race_text, race_name, True if race_ok else "approx" if race else None)
@@ -957,10 +1199,9 @@ def build(h, clean, methods=("standard", "pointbuy", "manual"), pb_total=D.POINT
         miss.append(("Мировоззрение", f"«{al_text}» — не разобрать, выберите в листе"))
 
     # характеристики (база подбирается так, чтобы итог совпал с LSS)
-    stats = d.get("stats") or {}
     lss_scores, no_score = {}, []
     for a in D.ABILITY_IDS:
-        v = _int((stats.get(a) or {}).get("score") if isinstance(stats.get(a), dict) else None, 0, 0, 30)
+        v = val["scores"].get(a, 0)
         lss_scores[a] = v or 10
         if not v:
             no_score.append(ABIL_NAME[a])
@@ -968,15 +1209,8 @@ def build(h, clean, methods=("standard", "pointbuy", "manual"), pb_total=D.POINT
         miss.append(("Характеристики", "нет в файле: " + ", ".join(no_score) + " — стоит 10"))
 
     # навыки и спасброски
-    skills, expert = [], []
-    for key, s in (d.get("skills") or {}).items():
-        sid = LSS_SKILL.get(key, key)
-        p = _int(s.get("isProf"), 0, 0, 2) if isinstance(s, dict) else 0
-        if sid in SKILL_NAME and p:
-            skills.append(sid)
-            if p == 2:
-                expert.append(sid)
-    lss_saves = {a for a, s in (d.get("saves") or {}).items() if isinstance(s, dict) and s.get("isProf") and a in ABIL_NAME}
+    skills = [s for s, p in val["skills"].items() if s in SKILL_NAME and p]
+    expert = [s for s in skills if val["skills"][s] == 2]
 
     # черты: «Черта: …» из выгрузки сайта и абзацы, озаглавленные названием черты
     feat_paras = doc_paras(text.get("features")) + [p for p, g in _by_group(doc_paras(text.get("traits"))) if g in ("", "Черты:")]
@@ -996,6 +1230,8 @@ def build(h, clean, methods=("standard", "pointbuy", "manual"), pb_total=D.POINT
            "background": bg["id"] if bg else "", "alignment": al["id"] if al else "",
            "abilities_base": dict(lss_scores), "abilities_extra": {a: 0 for a in D.ABILITY_IDS},
            "skills": [], "expertise": expert, "feats": feats, "proficiency_version": 1}      # навыки раздаст _share ниже
+    if path:
+        raw.update(class_path=path, subclasses={k: s["id"] for k, s in subs.items()})
     data0 = clean(raw)
     calc0 = D.compute(data0)
     # база = итог LSS − всё, что сайт прибавит сам (раса, черты, «Дикий чемпион»)
@@ -1026,6 +1262,7 @@ def build(h, clean, methods=("standard", "pointbuy", "manual"), pb_total=D.POINT
     for r, _f in prof_found:
         if r["id"] not in owned and r["id"] not in extra:
             extra.append(r["id"])
+    extra += [x for x in val["profs"] if x not in owned and x not in extra]        # галочки доспехов и оружия
     cls_saves = set((cls or {}).get("saves") or [])
     extra += [f"save:{a}" for a in D.ABILITY_IDS if a in lss_saves and a not in cls_saves
               and f"save:{a}" not in owned]
@@ -1076,11 +1313,23 @@ def build(h, clean, methods=("standard", "pointbuy", "manual"), pb_total=D.POINT
     raw["spell_ids"] = [sp["id"] for sp in mine]
     rep["spells"] = [{"name": sp["name"], "level": sp["level"]} for sp in sorted(mine, key=lambda x: (x["level"], x["name"]))]
     rep["spells_missing"] = spells_missing
+    cards = read_cards(wrap)
+    if cards["lost"]:
+        named = len([sp for sp in spells if sp not in cards["found"]] + [x for x in spells_missing if x not in cards["named"]])     # что пришло не карточкой, а текстом листа
+        miss.append(("Заклинания", f"не узнано карточек: {cards['lost']} — они не из основных правил, а в файле LSS у них только номер. "
+                     + ("Скорее всего, эти заклинания уже взяты из текста листа — сверьте список" if named >= cards["lost"]
+                        else "Добавьте эти заклинания в листе")))
     rep["spells_other"] = [TEXT_NOTES.get(re.sub(r"-\d+$", "", k), k) for k in spells_other]
     for f in spells_missing:
         miss.append(("Заклинание", f"«{f}» — нет в справочнике заклинаний сайта"))
-    if cls and cls["id"] == "wizard" and mine:
-        rep["differs"].append("Волшебник: все заклинания легли в книгу — подготовленные на день отметьте в листе")
+    wizard = next((n for c, n in by_cls if c["id"] == "wizard"), 0)
+    if wizard and mine:                 # в LSS у волшебника «Книга» и «Подготовлено» — разные списки карточек
+        ready = [sp["id"] for sp in mine if sp["id"] in cards["prepared"]]
+        limit = D.prepared_limit("wizard", wizard, {"int": lss_scores["int"] // 2 - 5})
+        if ready and (cards["book"] or len(ready) <= limit):
+            raw["prepared_ids"] = ready
+        else:
+            rep["differs"].append("Волшебник: все заклинания легли в книгу — подготовленные на день отметьте в листе")
 
     # тексты
     pers = {"traits": "personality", "ideals": "ideals", "bonds": "bonds", "flaws": "flaws"}
@@ -1186,7 +1435,7 @@ def build(h, clean, methods=("standard", "pointbuy", "manual"), pb_total=D.POINT
     for key in sorted(text):
         base_key = re.sub(r"-\d+$", "", key)
         if base_key in TEXT_NOTES:
-            paras = doc_paras(text[key])
+            paras = [p for p in doc_paras(text[key]) if base_key != "attacks" or not OWN_LINES.match(p)]
             if paras:
                 notes.append(TEXT_NOTES[base_key] + ":\n" + "\n".join(paras))
                 rep["texts"].append(TEXT_NOTES[base_key] + " — в «Заметки»")
@@ -1207,11 +1456,11 @@ def build(h, clean, methods=("standard", "pointbuy", "manual"), pb_total=D.POINT
     calc = D.compute(data)
 
     # хиты и КД: свои числа LSS — вручную, если сайт считает иначе
-    hp_lss = _int(_val(vit.get("hp-max")), 0, 0, 999)
+    hp_lss = val["hp"]
     if hp_lss and calc.get("hp_auto") and hp_lss != calc["hp_auto"]:
         data["hp_max"] = str(hp_lss)
         rep["differs"].append(f"Хиты: в LSS {hp_lss}, по правилам сайта {calc['hp_auto']} — записано {hp_lss} вручную")
-    ac_lss = _int(_val(vit.get("ac")), 0, 0, 40)
+    ac_lss = val["ac"]
     ac_auto, _how = I.armor_class(items, calc)
     if ac_lss and _int(ac_auto, 0) != ac_lss:
         data["ac"] = str(ac_lss)
@@ -1235,7 +1484,7 @@ def build(h, clean, methods=("standard", "pointbuy", "manual"), pb_total=D.POINT
     rep["expertise"] = [SKILL_NAME[s] for s in expert]
     rep["feats"] = [D.FEATS_BY_ID[f]["name"] for f in data.get("feats") or [] if f in D.FEATS_BY_ID]
     rep["name"] = name
-    rep["title"] = ", ".join(x for x in (f"{calc['class_name']} {level} ур." if calc["class_name"] else f"{level} ур.",
+    rep["title"] = ", ".join(x for x in (MC.line(calc) if path else f"{calc['class_name']} {level} ур." if calc["class_name"] else f"{level} ур.",
                                           calc["race_name"], (calc.get("background") or {}).get("name", "")) if x)
     return {"name": name, "data": data, "items": items, "coins": coins, "report": rep}
 
@@ -1364,7 +1613,8 @@ def install(a):
 
     def result_for(hero, cid):
         rules = a.campaign_rules(cid)
-        return build(hero, a.clean_character_data, rules["methods"], rules["pb_total"])
+        return build(hero, a.clean_character_data, rules["methods"], rules["pb_total"],
+                     multi=a.is_admin() or rules["multiclass"] != MC.OFF)
 
     def choices_for(u):
         """У игрока «В справочник» — «Предложить Мастеру»: запись ждёт его решения."""
@@ -1376,8 +1626,30 @@ def install(a):
             return u["hint"]
         return u["hint"].replace("допишете в справочнике", "допишет Мастер").replace("своя вещь справочника", "своя вещь")
 
+    def refused(cid, data):
+        """Почему игрок не создаст такого героя: записки нулевой сессии и «Мультикласс по правилам книги»."""
+        camp = next(c for c in a.allowed_campaigns() if c["id"] == cid)
+        return "" if a.is_admin() else a.zero_hero_refusal(camp, a.current_user()["id"], data, True) \
+            or a.class_path_refusal(None, data, a.campaign_rules(cid)) or ""
+
+    def levels_for(res):
+        """Уровень героя из файла не тот, с которого начинает кампания: [{"cid", "level", "start", "kind", "steps", "baked"}] — по строке на
+        кампанию, где он расходится. Мастеру и хозяину своей кампании предела нет."""
+        data, out = res["data"], []
+        if a.is_admin() or not data.get("class"):
+            return out
+        for c in a.allowed_campaigns():
+            start, level = a.campaign_rules(c["id"])["start_level"], data["level"]
+            if level != start and not c["sandbox_user"]:
+                out.append({"cid": c["id"], "level": level, "start": start, "kind": "low" if level < start else "high",
+                            "steps": " → ".join(str(n) for n in range(level, start + 1)), "baked": level_start.baked(data, start)})
+        return out
+
     def preview(cid, hero, res, payload, **kw):
         kw.setdefault("picks", {})
+        kw.setdefault("levels", levels_for(res))
+        kw.setdefault("level_picks", {})
+        kw.setdefault("refusal", refused(cid, res["data"]))
         return page(step="preview", campaign_id=cid, res=res, payload=payload, rk=secrets.token_hex(12),
                     unk_choices=choices_for, unk_hint=hint_for, unk_default=unk_default, unk_kind=UNK_KIND,
                     alias_lists=alias_lists() if res["report"]["unknown"] else {}, absent_kind=ABSENT_KIND, **kw)
@@ -1448,12 +1720,12 @@ def install(a):
         picks, pick_errs = read_picks(res["report"]["unknown"], request.form)
         if pick_errs:
             drops = read_drops(res["report"]["absent"], request.form)
-            return preview(cid, hero, res, raw, picks={i: p for i, p in enumerate(picks)}, pick_errs=pick_errs, drops=drops), 400
-        if not a.is_admin():
-            refusal = a.zero_hero_refusal(next(c for c in campaigns if c["id"] == cid), uid, res["data"], True)
-            if refusal:
-                flash(refusal, "error")
-                return redirect(url_for("character_import_lss", campaign=cid))
+            return preview(cid, hero, res, raw, picks={i: p for i, p in enumerate(picks)}, pick_errs=pick_errs, drops=drops,
+                           level_picks={x["cid"]: request.form.get(f"lv{x['cid']}", "") for x in levels_for(res)}), 400
+        refusal = refused(cid, res["data"])
+        if refusal:
+            flash(refusal, "error")
+            return redirect(url_for("character_import_lss", campaign=cid))
         db, ts = a.get_db(), a.now()
         added = apply_picks(db, picks, uid, a.is_admin(), res["name"])
         if any(p["pick"] in ("add", "alias") for p in picks):
@@ -1464,6 +1736,10 @@ def install(a):
         drops = read_drops(res["report"]["absent"], request.form)       # «Убрать у героя»: в файле этого нет
         if drops:
             data = a.clean_character_data({**data, "proficiency_removed": sorted(drops)})
+        gap = next((x for x in levels_for(res) if x["cid"] == cid), None)       # уровень не стартовый: что выбрал игрок
+        level_to = request.form.get(f"lv{cid}", "") if gap else ""
+        if level_to == "down" and gap["kind"] == "high":
+            data = a.clean_character_data(level_start.lowered(data, gap["start"]))
         blob = json.dumps(data, ensure_ascii=False)
         sandbox = db.execute("SELECT sandbox_user FROM campaigns WHERE id = ?", (cid,)).fetchone()[0]
         veiled, joined = a.hero_fresh(cid, uid, a.is_admin())
@@ -1487,7 +1763,8 @@ def install(a):
             a.hero_created(new_id)
             a.zero_master_saved(cid, uid, data)
             a.own_allow(db, new_id, cid, data)          # убранное Мастером при загрузке — его решение
-        a.add_character_revision(db, new_id, name, cid, uid, blob, "Загружен из Long Story Short")
+        a.add_character_revision(db, new_id, name, cid, uid, blob, "Загружен из Long Story Short" + (
+            f", уровень {gap['level']} → {gap['start']}." + level_start.baked_text(gap["baked"]) if gap and data["level"] != gap["level"] else ""))
         if not a.is_admin():
             HB.link_offers(db, [rid for _k, _n, fresh, rid in added if fresh], new_id)   # Мастер решит в карточке героя
         db.commit()
@@ -1500,8 +1777,12 @@ def install(a):
             HB.sync(db)
             a.notify_admins(f"{name}: новое из файла ждёт вас — {'; '.join(new)}", url_for("character_view", cid=new_id) + "#ref-offers", cid)
             db.commit()
-        flash(f"{name}: герой загружен из Long Story Short." + ("" if a.is_admin() or sandbox else
+        up = level_to == "up" and gap["kind"] == "low" and a.level_begin(a.get_character(new_id), gap["start"])   # сразу первое повышение
+        db.commit()
+        if gap and data["level"] != gap["level"] and gap["baked"]:
+            flash(level_start.baked_text(gap["baked"]).strip(), "info")
+        flash(f"{name}: герой загружен из Long Story Short." + (f" Теперь повышение до {gap['start']} уровня." if up else "" if a.is_admin() or sandbox else
               " Это черновик: проверьте лист и отправьте Мастеру на согласование.")
               + ((f" В справочник добавлено: {'; '.join(new)}." if a.is_admin() else
                   f" Ждёт Мастера: {'; '.join(new)}. Пока он не примет, это видите только вы и Мастер.") if new else ""), "ok")
-        return redirect(url_for("character_view", cid=new_id))
+        return redirect(url_for("levelup", lid=up) if up else url_for("character_view", cid=new_id))

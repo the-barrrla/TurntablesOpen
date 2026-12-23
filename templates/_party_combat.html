@@ -2,6 +2,12 @@
   {% include "_group_saves.html" %}
   {% include "_wild_magic.html" %}
   {% include "_injury_cards.html" %}
+  {# «Начать погоню» посреди боя нужна редко — она под боем; сама погоня, когда идёт, стоит над ним #}
+  {% if combat and not party_chase(c.id) %}
+  {% include "_combat.html" %}
+  {% include "_party_chase.html" %}
+  {% else %}
   {% include "_party_chase.html" %}
   {% include "_combat.html" %}
+  {% endif %}
 </section>

@@ -170,7 +170,7 @@
         <p class="ce-hint">Отмеченные живут по этому календарю. Время мира не теряется: дни считаются от начала первой эпохи и ложатся на новые месяцы.</p>
         <ul class="ce-camps">
           {% for c in camps %}
-          <li><label class="ce-camp" {% if c.locked %}title="Календарь кампании не выбран — она живёт по основному"{% endif %}>
+          <li><label class="ce-camp plate" {% if c.locked %}title="Календарь кампании не выбран — она живёт по основному"{% endif %}>
             <input type="checkbox" name="use" value="{{ c.id }}" {{ 'checked' if c.on }} {{ 'disabled' if c.locked }} data-ce-camp data-name="{{ c.name }}" data-t="{{ c.t if c.t is not none else '' }}" data-day="{{ c.day if c.on else '' }}">
             <span class="ce-camp-b"><b>{{ c.name }}</b><span class="ce-camp-d" data-ce-cdate>{% if c.t is none %}время мира не задано{% elif c.on %}{{ c.date }}{% endif %}</span></span>
             {% if c.locked %}<span class="ce-camp-tag">по основному</span>{% elif c.sandbox %}<span class="ce-camp-tag">учебная</span>{% elif c.status == 'finished' %}<span class="ce-camp-tag">завершена</span>{% endif %}

@@ -1,212 +1,404 @@
 /* ==========================================================================
-   Окно «Действие» (templates/action.html) — в одном ряду с новыми окнами хода на каркасе .cw2
-   (НПС, подготовка заклинаний, отдых, повышение): разделы — заголовок с линией, а не рамка с подписью;
-   подписи над полями; выбор — сегменты и строки-карточки; бросок атаки — отдельная карточка.
-   Только вид: id, имена полей и классы, к которым обращаются скрипты окна, attack.js и damage.js, не менялись.
+   Окно «Действие» (templates/action.html). Чем и кого — плитками; выбранное складывается в строку; бросок и урон — одна карточка;
+   справа (от 1000 px) — чем тратится ход, что уйдёт в лог и кнопки, на узком экране это нижняя полоса.
+   Цвета, скругления, отступы и шрифты — переменные сайта: окно само следует любой теме и стилю.
+   Что показать, решает static/action-win.js классом .nt («сейчас не нужно»); [hidden] — у полей, которыми управляет форма.
    ========================================================================== */
+.cw2.aw { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-5); max-width: 72rem; margin-inline: auto; font-family: var(--font-ui); }
+.aw .nt, .aw-res.nt { display: none; }
+.aw fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.aw .vh { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); opacity: 0; pointer-events: none; }
+.aw h1, .aw h2, .aw h3, .aw p, .aw ul { margin: 0; }
+.aw button { font-family: inherit; }
+.aw label { margin: 0; color: inherit; font-family: inherit; }
+.aw ul.plain, .aw .atk-reasons { list-style: none; padding: 0; }
+.aw .ic { flex: none; width: 1.25em; height: 1.25em; }
+.aw :is(button, input, select, a, summary):focus-visible { outline: var(--focus-w, 2px) solid var(--focus, var(--accent)); outline-offset: 2px; }
 
-.cw2.action-form .cw-main { gap: var(--sp-6); }
+.aw-top { display: flex; align-items: center; gap: var(--sp-4); min-width: 0; }
+.aw .aw-top h1 { flex: 0 1 auto; min-width: 0; font-size: clamp(var(--fs-2xl), 5.6vw, 2.2rem); line-height: 1.1; overflow-wrap: anywhere; }
+.aw-turn { flex: none; padding: .2em .7em; border: var(--border-w) solid color-mix(in srgb, var(--accent) 55%, var(--border)); border-radius: var(--r-chip); color: var(--accent-text); font-size: var(--fs-sm); font-weight: 600; }
+.aw-turn.is-wait { border-color: var(--border); color: var(--muted); font-weight: 500; }
+.aw-top .help-wrap { flex: none; }
+.aw .aw-sb { flex: none; display: inline-flex; align-items: center; gap: .4em; min-height: var(--touch); margin-left: auto; font-size: var(--fs-md); }
+@media (max-width: 560px) { .aw-top { flex-wrap: wrap; gap: var(--sp-2) var(--sp-4); } .aw .aw-sb { margin-left: 0; } }
+.aw-main { container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25em; min-width: 0; align-content: start; }
 
-/* ---------- разделы: заголовок с линией, как .stage-h у новых окон ---------- */
-.action-form .cw-main > fieldset { min-width: 0; margin: var(--sp-3) 0 0; padding: 0; border: 0; border-radius: 0; }
-.action-form .cw-main > fieldset > legend { float: left; width: 100%; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--sp-3); margin: 0 0 var(--sp-5); padding: 0;
-  font-family: var(--font-head); font-size: var(--fs-xl); line-height: 1.2; color: var(--accent2); }
-.action-form .cw-main > fieldset > legend::after { content: ""; flex: 1 1 0; min-width: 2em; align-self: center; height: 1px; margin-left: var(--sp-2); background: linear-gradient(90deg, var(--border), transparent); }
-.action-form .cw-main > fieldset > legend small { font-family: var(--font-ui); font-size: var(--fs-sm); font-weight: 500; color: var(--muted); }
-.action-form .cw-main > fieldset > legend .ic { width: 1em; height: 1em; align-self: center; }
-.action-form .cw-main > fieldset > legend ~ * { clear: both; }        /* первый блок раздела бывает скрыт — тогда под заголовок встаёт следующий */
-.action-form .cw-main > fieldset > :not(legend) ~ :not(legend) { margin-top: var(--sp-5); }
+/* вид действия: значок и слово в строку, плитки всегда заполняют ряд целиком */
+.aw-tabs { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.aw-tabs label { position: relative; flex: 1 1 26%; display: inline-flex; align-items: center; justify-content: center; gap: .4em; min-width: min-content; min-height: var(--touch); padding: 0 .4em; border: var(--border-w) solid var(--border); border-radius: var(--r-md);
+  background: var(--bg2); color: var(--muted); font-size: var(--fs-md); cursor: pointer; }
+.aw-tabs label > span { display: inline-flex; align-items: center; justify-content: center; gap: .4em; min-width: 0; }
+.aw-tabs b { font-weight: inherit; }
+.aw .aw-tabs label.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-text); font-weight: 700; }
 
-/* ---------- поля: подпись над полем, поля одной строки — по сетке ---------- */
-.action-form :is(.cw-main, .act-src, .ca, .row, .atk-box, .contest-cols > div, .dmg-part) > label:not(.check):not(.switch):not(.rq-die) {
-  display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-2); margin: 0; min-width: 0; }
-.action-form :is(.cw-main, .act-src, .ca, .row, .atk-box, .contest-cols > div, .dmg-part) > label:not(.check):not(.switch):not(.rq-die) > :is(input, select, .ps) { width: 100%; margin: 0; }
-.action-form .cw-main .row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-4) var(--sp-5); margin: 0; }
-.action-form .cw-main .row > label:not(.check):not(.switch) { flex: 1 1 9rem; max-width: 26rem; }
-.action-form .cw-main .row > label.small-f:not(.check) { flex: 0 1 7.5rem; min-width: 5rem; }
-/* «Захват», «Толчок» и «Выбить оружие»: две стороны состязания — две карточки; поля к20 у обеих на одной линии, по нижнему краю */
-.action-form .cw-main .row.contest-cols { align-items: stretch; }
-.action-form .cw-main .row.contest-cols > div { flex: 1 1 14rem; min-width: 0; padding: var(--sp-4); border: var(--border-w) solid var(--hairline); border-radius: var(--r-lg); background: var(--bg); line-height: 1.5; display: flex; flex-direction: column; gap: var(--sp-3); }
-.action-form .contest-cols > div > label.small-f { max-width: 8rem; }
-.action-form .contest-cols .ct-dice { display: flex; flex-wrap: wrap; gap: var(--sp-3) var(--sp-4); margin-top: auto; }
-.action-form .contest-cols .ct-dice > label:not([hidden]) { display: flex; flex-direction: column; gap: var(--sp-2); flex: 0 1 7rem; min-width: 0; margin: 0; }
-.action-form .contest-cols .ct-dice input { width: 100%; margin: 0; }
-.action-form .contest-cols :is(.ct-tmode, .atk-mode) { margin: 0; }
-.action-form .contest-cols p:empty { display: none; }
-.action-form .cw-main .row.ct-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
-.action-form .ca .dis-why { margin: 0; display: flex; flex-flow: row wrap; align-items: center; gap: var(--sp-3); }
-.action-form .ca .dis-why:not(:has(li, label:not([hidden]))) { display: none; }
-.action-form .ca .dis-why > .atk-reasons:empty { display: none; }
-.action-form .ca > p:empty { display: none; }
-.action-form .ca .ct-err { margin: 0; }
-.action-form .contest-cols .ct-a { font-weight: 600; color: var(--accent-text); font-variant-numeric: tabular-nums; }
-.action-form .dtype-field { flex-grow: 2; }
-.action-form :is(.act-src, .ca) > label.small-f { max-width: 16rem; }
+/* шесть вкладок: значок над словом — на планшете все в один ряд, на телефоне три и три */
+@container (max-width: 860px) { .aw-tabs:has(label:nth-of-type(6):not([hidden])):not(:has(label[hidden])) label { min-height: 3.3rem; padding: .2em .1em; font-size: var(--fs-sm); } .aw-tabs:not(:has(label[hidden])) label > span { flex-direction: column; gap: .1em; } }
 
-/* выбор «чем»: списки рядом, подсказки и вложенные блоки — на всю ширину */
-.action-form .act-src { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr)); align-items: end; gap: var(--sp-4) var(--sp-5); }
-.action-form .act-src > :not(label) { grid-column: 1 / -1; margin: 0; }
-.action-form .act-src > p:empty { display: none; }
-.action-form .ca { display: flex; flex-direction: column; gap: var(--sp-4); }
-.action-form .ca > p { margin: 0; }
+@container (max-width: 400px) { .aw-tabs label { padding: 0 .2em; gap: .3em; } .aw-tabs label > span { gap: .3em; } }
+/* четыре вкладки (существо, герой без вещей и заклинаний) на телефоне — две и две */
+@container (max-width: 400px) { .aw-tabs:has(label[hidden] ~ label[hidden]):not(:has(label[hidden] ~ label[hidden] ~ label[hidden])) label { flex-basis: 40%; } }
+@container (min-width: 520px) and (max-width: 860px) { .aw-tabs label:has(input[value=spell]) { flex-grow: 1.35; } }
 
-/* пояснения под полями — тихие и не шире строки для чтения */
-.action-form .cw-main p.small { max-width: 72ch; margin-bottom: 0; line-height: 1.5; }
-.action-form .cw-main > p { margin: 0; }
+.aw-last { display: flex; align-items: center; gap: var(--sp-4); min-height: var(--touch); padding: var(--sp-3) var(--sp-5); border: var(--border-w) dashed color-mix(in srgb, var(--accent) 60%, var(--border)); border-radius: var(--r-md); background: none; color: var(--muted); font-size: var(--fs-md); text-align: left; cursor: pointer; }
+.aw-last .ic { color: var(--accent-text); }
+.aw-last span { display: flex; flex-wrap: wrap; gap: 0 .5em; }
+.aw-last b { color: var(--text); }
 
-/* ---------- сегменты: «Атака · Заклинание…», «Чем тратится ход», «Урон · Без хитов» ---------- */
-.action-form .seg { flex-wrap: wrap; margin: 0; }
-.action-form .seg label { flex: 1 1 auto; margin: 0; min-width: 0; cursor: pointer; }
-.action-form .seg input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.action-form .seg span { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-1); height: 100%; box-sizing: border-box;
-  padding: var(--sp-3) var(--sp-4); text-align: center; border-radius: var(--r-sm); color: var(--muted); font-family: var(--font-ui); font-size: var(--fs-sm); line-height: 1.25; }
-@media (hover: hover) { .action-form .seg label:hover input:not(:checked) + span { color: var(--text); background: var(--hover); } }
-.action-form .seg input:checked + span { color: var(--accent-text); font-weight: 600; background: var(--panel); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, var(--border)); }
-/* ползунок под выбранным (motion.js, .seg-thumb) рисует выбор сам — у самой подписи рамки нет */
-.action-form .seg.has-thumb input:checked + span { background: transparent; box-shadow: none; }
-.action-form .seg input:focus-visible + span { outline: var(--focus-w) solid var(--focus); outline-offset: -2px; }
-.action-form .seg span small { font-size: var(--fs-2xs); font-weight: 400; color: var(--muted); }
-.action-form .seg label.spent span { opacity: .6; }
-@media (pointer: coarse) { .action-form .seg span { min-height: var(--touch); } }
+.aw-step { display: grid; gap: var(--sp-4); min-width: 0; }
+.aw .aw-h { font-family: var(--font-head); font-size: var(--fs-lg); line-height: 1.2; color: var(--accent2); }
+.aw-sep { display: inline-flex; align-items: center; gap: .6em; color: var(--muted); font-size: var(--fs-sm); font-weight: 600; }
+.aw-chips > .aw-sep { flex: 1 0 100%; margin-top: var(--sp-2); }
+.aw .aw-note { color: var(--muted); font-size: var(--fs-sm); line-height: 1.45; }
+.aw .aw-text { max-width: 68ch; font-size: var(--fs-base); line-height: 1.5; }
 
-/* «Урон · Лечение · Без хитов»: варианты появляются и пропадают с видом действия; группа по ширине содержимого,
-   чтобы ползунок motion.js (он следит за размером группы) вставал на выбранное */
-.action-form .effect-seg { width: fit-content; max-width: 100%; }
-.action-form .effect-seg:not(:has(> label:not([hidden]))) { display: none; }     /* у «Общего» вариантов нет */
-.action-form .effect-seg label { flex: 0 1 auto; }
-.action-form .effect-seg span { padding-inline: var(--sp-5); }
+/* чем: строки, у каждой справа числа */
+.aw-opts { display: grid; gap: var(--sp-3); }
+.aw-two { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3); }
+.aw-opt { display: flex; align-items: center; gap: var(--sp-4); min-width: 0; min-height: 3rem; padding: var(--sp-3) var(--sp-5); border: var(--border-w) solid var(--border); border-radius: var(--r-md); color: var(--text); font-size: var(--fs-base); text-align: left; cursor: pointer; }
+.aw-opt b { flex: 1 1 auto; min-width: 0; font-weight: 600; }
+.aw-opt small { display: block; color: var(--muted); font-size: var(--fs-xs); font-weight: 400; }
+.aw-opt.is-off { opacity: .6; }
+.aw .aw-opt .aw-ip { display: grid; place-items: center; width: 1.6em; color: var(--muted); }
+.aw-ip img { width: 1.9em; height: 1.9em; margin-block: -.2em; border-radius: var(--r-sm); object-fit: cover; }
+.aw-opt > span { flex: none; color: var(--muted); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; text-align: right; }
+.aw-opt .ic { color: var(--muted); }
 
-/* вид действия — плитки со значком над словом, все семь в ряд */
-.action-form .type-seg { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
-.action-form .type-seg span { --tile-px: var(--sp-2); padding: var(--sp-4) var(--tile-px); gap: var(--sp-2); }
-.action-form .type-seg span .ic { width: 1.35em; height: 1.35em; }
-/* подпись — в одну строку: на узкой плитке (телефон, узкое окно) слово мельчает по ширине плитки, а не рвётся («Заклинани / е»).
-   --tile-k — ширина жирного «Заклинание» в кеглях: 6.4 хватает самому широкому шрифту подписей (Literata); стиль с узким шрифтом задаёт своё.
-   Значки не мельчают; меньше трёх четвертей кегля подпись не становится — дальше (экран 320 px, широкий шрифт) переносится по слогам */
-.action-form .type-seg label { container-type: inline-size; }
-.action-form .type-seg span b { font-weight: inherit; overflow-wrap: anywhere; hyphens: auto;
-  font-size: clamp(.75em, (100cqi - 2 * var(--tile-px)) / var(--tile-k, 6.4), 1em); }
-/* форма уже 700 px (окно 1001–1200 px рядом с подсказкой, узкое окно) — плитки в два ряда, как на телефоне: семь в ряд там слишком узкие */
-@container (max-width: 700px) { .action-form .type-seg { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* цели и короткие варианты: плашки. Вид плашки, выбранной и недоступной — общий: класс plate, plates.css */
+.aw-chips { display: flex; flex-wrap: wrap; gap: var(--sp-3); align-items: center; }
+.aw-chip, .aw-more, .aw-add { display: inline-flex; align-items: center; gap: .4em; min-height: var(--touch); padding: 0 .95em; border: var(--border-w) solid var(--border); border-radius: var(--r-md); color: var(--text); font-size: var(--fs-base); cursor: pointer; }
+.aw-chip small { color: var(--muted); font-size: var(--fs-xs); }
+.aw-chip b { font-weight: inherit; }
+.aw :is(.aw-seg, .aw-tabs) label > input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; pointer-events: none; }
+.aw :is(.aw-seg, .aw-tabs) label:has(> input:focus-visible) { outline: var(--focus-w, 2px) solid var(--focus, var(--accent)); outline-offset: 2px; }
+.aw label.aw-chip { position: relative; }
+.aw .field-hint { max-width: 22em; }
+.aw-more, .aw-add { background: none; border-style: dashed; color: var(--muted); font-size: var(--fs-md); }
+.aw-add .ic { width: 1em; height: 1em; }
+.aw-chip:is([aria-checked=true], [aria-pressed=true], :has(> input:checked)) { font-weight: 600; }
+/* метка справа: квадрат — можно несколько, круг — кого-то одного (data-one); у вариантов-кнопок «Кому помогает» её рисуем сами */
+.aw :is(.plate, .aw-tog > label) > input { --tick: 1.15rem; order: 9; margin: 0 0 0 .15em; }
+.aw-chip[data-a=chip]::before { content: ""; order: 9; box-sizing: border-box; width: 1.15rem; height: 1.15rem; margin-left: .15em; border: calc(var(--border-w) + 1px) solid var(--tick-line, color-mix(in srgb, var(--key-tone) 62%, var(--panel))); border-radius: 50%;
+  background: light-dark(white, color-mix(in srgb, black 22%, var(--panel))); }
+.aw-chip[data-a=chip][aria-checked=true]::before { border-color: var(--tick-on, var(--accent)); background: var(--accent); }
+.aw-chip[data-a=chip][aria-checked=true]::after { content: ""; order: 10; width: 1.15rem; height: 1.15rem; margin-left: calc(-1.15rem - .4em); background: var(--on-accent); -webkit-mask: var(--tick-icon) center / 74% no-repeat; mask: var(--tick-icon) center / 74% no-repeat; }
+@media (hover: hover) { :is(.aw-more, .aw-add, .aw-last, .aw-tabs label):hover { border-color: color-mix(in srgb, var(--accent) 60%, var(--border)); } }
 
-/* ---------- бросок атаки — карточка, главное место окна ---------- */
-.action-form .cw-main > .atk-box { padding: var(--sp-5) var(--sp-6) var(--sp-6); border: var(--border-w) solid color-mix(in srgb, var(--accent) 40%, var(--border)); border-radius: var(--r-xl); background: var(--panel); }
-.action-form .cw-main > .atk-box > legend { margin-bottom: var(--sp-4); font-size: var(--fs-lg); }
-.action-form .atk-box > label { max-width: 22rem; }
-.action-form .atk-box .atk-foot { color: var(--muted); }
+/* выбранное одной строкой: «Секира → Гоблин 1»; каждую часть можно нажать отдельно */
+.aw-picked { display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-3) var(--sp-3) var(--sp-3) var(--sp-5); border: var(--border-w) solid var(--accent); border-radius: var(--r-md); background: var(--accent-soft); }
+.aw-picked .aw-pic { display: grid; place-items: center; }
+.aw-picked .aw-pic .ic { width: 1.6em; height: 1.6em; color: var(--accent-text); }
+.aw-picked .aw-pic img { width: 2.6em; height: 2.6em; border-radius: var(--r-sm); object-fit: cover; }
+.aw-picked > div { flex: 1 1 auto; min-width: 0; display: grid; }
+.aw-way { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .4em; font-size: var(--fs-lg); line-height: 1.2; }
+.aw-way i { font-style: normal; color: var(--muted); }
+.aw-way button { min-height: 2.1rem; padding: 0; border: 0; background: none; color: var(--text); font-size: inherit; font-weight: 700; text-align: left; text-decoration: underline; text-decoration-style: dotted; text-decoration-color: color-mix(in srgb, var(--accent) 70%, transparent); text-underline-offset: .25em; cursor: pointer; overflow-wrap: anywhere; }
+.aw-picked .m { color: color-mix(in srgb, var(--text) 35%, var(--muted)); font-size: var(--fs-sm); line-height: 1.35; }
+.aw .aw-picked .linkbtn { flex: none; min-height: var(--touch); margin: 0; padding: 0 .5em; font-size: var(--fs-md); }
+@container (max-width: 400px) { .aw-picked { gap: .55em; padding-left: .7em; } .aw-picked .aw-pic .ic { width: 1.35em; height: 1.35em; } .aw .aw-picked .linkbtn { padding: 0 .2em; } .aw-way { font-size: var(--fs-base); } }
 
-/* ---------- метки: «метнул», «критический удар», «спасся (½)» — чипы вместо голых галочек ---------- */
-.action-form input[type=checkbox]:not(.switch input) { appearance: none; -webkit-appearance: none; display: inline-grid; place-items: center; flex: none; width: 1.15em; height: 1.15em;
-  margin: 0; padding: 0; border: var(--border-w) solid color-mix(in srgb, var(--muted) 70%, transparent); border-radius: var(--r-xs); background: var(--input); color: var(--on-accent);
-  cursor: pointer; transition: background-color var(--dur-1), border-color var(--dur-1); }
-.action-form input[type=checkbox]:not(.switch input):checked { background: var(--accent); border-color: var(--accent); }
-.action-form input[type=checkbox]:not(.switch input):checked::before { content: ""; width: .5em; height: .28em; transform: translateY(-.07em) rotate(-45deg); border: solid currentColor; border-width: 0 0 2px 2px; }
-@media (hover: hover) { .action-form input[type=checkbox]:not(.switch input):not(:disabled):hover { border-color: var(--accent); } }
-.action-form input[type=checkbox]:not(.switch input):disabled { opacity: .5; cursor: not-allowed; }
-.action-form .cw-main label.check.small { display: inline-flex; align-items: center; gap: var(--sp-3); width: auto; margin: 0; min-height: 2.6em; padding: var(--sp-2) var(--sp-4);
-  border: var(--border-w) solid var(--border); border-radius: var(--r-chip); background: var(--bg); color: var(--text); font-size: var(--fs-sm); cursor: pointer;
-  transition: border-color var(--dur-1), background-color var(--dur-1); }
-@media (hover: hover) { .action-form .cw-main label.check.small:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); } }
-.action-form .cw-main label.check.small:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
-.action-form .cw-main label.check.small:has(input:disabled) { opacity: .6; cursor: not-allowed; }
-@media (pointer: coarse) { .action-form .cw-main label.check.small { min-height: var(--touch); } }
-.action-form .act-flags { display: flex; flex-wrap: wrap; gap: var(--sp-3); }
-.action-form .switch.sw-line { margin: 0; align-self: center; }
-.action-form .row > .switch.sw-line { flex: 0 1 auto; }
+/* «Что это» */
+.aw-q { position: relative; flex: none; display: inline-grid; place-items: center; width: 1.75rem; height: 1.75rem; padding: 0; border: var(--border-w) solid color-mix(in srgb, var(--accent) 60%, var(--border)); border-radius: 50%; background: none; color: var(--accent-text); font-size: var(--fs-sm); font-weight: 700; line-height: 1; cursor: pointer; }
+.aw-q::after { content: ""; position: absolute; inset: -.55rem; }
+.aw-q[aria-expanded=true] { background: var(--accent); color: var(--on-accent); }
+.aw-h .aw-q { margin-left: .2em; vertical-align: middle; font-family: var(--font-ui); }
+.aw-info { position: relative; display: grid; gap: var(--sp-2); padding: var(--sp-4) var(--sp-5); border-radius: var(--r-md); background: var(--bg); border: var(--border-w) solid color-mix(in srgb, var(--accent) 35%, var(--border)); }
+.aw-info b { padding-right: 2.2em; }
+.aw .aw-info p { max-width: 70ch; font-size: var(--fs-md); line-height: 1.5; white-space: pre-line; }
+.aw .aw-info .m { color: var(--muted); font-size: var(--fs-sm); }
+.aw .aw-info .linkbtn { justify-self: start; min-height: 2rem; padding: 0; font-size: var(--fs-md); }
 
-/* ---------- цели: строки-карточки, как список участников в «Начать бой» ---------- */
-.action-form .targets { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr)); gap: var(--sp-3); }
-.action-form .targets .trk-label { grid-column: 1 / -1; margin: var(--sp-3) 0 0; font-family: var(--font-ui); font-size: var(--fs-sm); font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--muted); }
-.action-form .targets > .trk-label:first-child { margin-top: 0; }
-.action-form .raise-targets { display: contents; }
-.action-form .target-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); min-width: 0; min-height: 3.2em; padding: var(--sp-2) var(--sp-3) var(--sp-2) var(--sp-4);
-  border: var(--border-w) solid var(--border); border-radius: var(--r-lg); background: var(--bg); transition: border-color var(--dur-1), background-color var(--dur-1); }
-@media (hover: hover) { .action-form .target-row:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); } }
-.action-form .target-row:has(input[name=target]:checked) { border-color: var(--accent); background: var(--accent-faint); }
-.action-form .target-row > label.check:first-child { flex: 1 1 8rem; min-width: 0; min-height: 2.4em; margin: 0; gap: var(--sp-3); color: var(--text); cursor: pointer; }
-.action-form .target-row .t-name { min-width: 0; overflow-wrap: anywhere; }
-.action-form .target-row .t-name small { margin-left: var(--sp-1); font-size: var(--fs-xs); color: var(--muted); }
-.action-form .target-row > label.check:first-child .ic { flex: none; color: var(--muted); }
-.action-form .target-row .t-amt { flex: none; width: 4.6em; margin: 0; text-align: center; font-variant-numeric: tabular-nums; }
-.action-form .cw-main .target-row label.check.small { min-height: 2.2em; padding: var(--sp-1) var(--sp-3); font-size: var(--fs-xs); }
-.action-form .target-row :is(.field-hint, .dmg-calc) { flex-basis: 100%; padding-left: 1.9em; }
-@media (pointer: coarse) { .action-form .target-row > label.check:first-child { min-height: var(--touch); } }
+.aw-seg { display: flex; gap: var(--sp-1); padding: 3px; border: var(--border-w) solid var(--border); border-radius: var(--r-md); background: var(--bg2); }
+.aw-seg.wrap { flex-wrap: wrap; }
+.aw-seg.sm { width: fit-content; }
+.aw-seg.four { display: grid; grid-template-columns: 1.05fr .85fr 1fr 1.15fr; }
+.aw-seg.four > :is(button, label) { padding-inline: .1em; font-size: var(--fs-sm); }
+.aw-seg > :is(button, label) { position: relative; flex: 1 1 auto; display: flex; align-items: center; justify-content: center; min-width: 0; min-height: calc(var(--touch) - 8px); padding: .2em .6em; border: 0; border-radius: calc(var(--r-md) - 3px); background: none; color: var(--muted); font-size: var(--fs-md); line-height: 1.15; text-align: center; cursor: pointer; }
+.aw-seg.sm > :is(button, label) { min-width: 3.2em; }
+.aw-seg small { display: block; font-size: var(--fs-2xs); white-space: nowrap; }
+#aw-slot:has(> :nth-child(6)) { flex-wrap: wrap; }
+.aw-seg > :is([aria-checked=true], :has(> input:checked)) { background: var(--accent-soft); color: var(--accent-text); font-weight: 700; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, var(--border)); }
+.aw-seg button:disabled { opacity: .45; cursor: not-allowed; }
 
-/* урон из нескольких видов (damage.js) — та же сетка полей */
-.action-form .dmg-part { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-3) var(--sp-5); }
-.action-form .dmg-part > label { flex: 1 1 9rem; }
-.action-form .dmg-part > label.small-f { flex: 0 1 6rem; min-width: 5rem; }
-.action-form .dmg-part > label.part-cm, .action-form .cw-main .row > label.crit-max:not(.check) { flex: 0 1 9rem; min-width: 8rem; }
-.action-form :is(.part-cm, .crit-max, .crit-sum)[hidden] { display: none; }
-.action-form .crit-sum { margin: var(--sp-2) 0 0; font-variant-numeric: tabular-nums; }
+/* бросок: карточка, поле и кнопка одной высоты */
+.aw-box, .atk-in, .atk-body { display: grid; gap: var(--sp-5); min-width: 0; }
+.aw-box:not(.is-roll) { display: contents; }
+.aw-box.is-roll, .contest-cols > div { padding: var(--sp-5); border: var(--border-w) solid color-mix(in srgb, var(--accent) 35%, var(--border)); border-radius: var(--r-lg); background: var(--panel); }
+.atk-in p:empty, .atk-in ul:empty, .atk-in :is(.atk-toggles, .atk-extras):empty, .atk-extras:not(:has(> .rx:not([hidden]))), .atk-why:not(:has(li, label:not([hidden]))), .aw-main p:empty { display: none; }
+.atk-in.is-man .atk-body { display: none; }
+.aw .atk-reasons, .atk-why { display: flex; flex-wrap: wrap; gap: var(--sp-3); margin: 0; }
+.aw .atk-notes { padding-left: 1.1em; color: var(--muted); font-size: var(--fs-sm); line-height: 1.45; }
+.atk-in > .atk-head { color: var(--gold-text); }
+.aw-pills { display: flex; }
+.aw-pills .rq-bonus { flex: 1 1 auto; min-width: 0; padding-inline: .5em; }
+.aw-pills .rq-bonus small { letter-spacing: .06em; }
+.aw-pills .rq-bonus b { font-size: var(--fs-lg); }
+.aw-togs { display: flex; flex-wrap: wrap; gap: var(--sp-3); }
+.aw-tog { display: inline-flex; align-items: center; min-height: var(--touch); padding-right: .5em; border: var(--border-w) solid var(--border); border-radius: var(--r-md); }
+.aw-tog > label { position: relative; display: inline-flex; align-items: center; gap: .5em; align-self: stretch; padding: 0 .55em 0 .75em; border: 0; background: none; color: var(--text); font-size: var(--fs-sm); text-align: left; cursor: pointer; }
+.aw-tog .aw-q { width: 1.55rem; height: 1.55rem; font-size: var(--fs-xs); }
+.aw-tog i { padding: .05em .45em; border-radius: var(--r-sm); background: var(--bg2); color: var(--muted); font-style: normal; font-size: var(--fs-xs); font-weight: 700; white-space: nowrap; }
+.aw-tog u { text-decoration: none; }
+.aw-tog.on > label { font-weight: 600; }
+.aw-tog.off { opacity: .6; }
+.aw-tog.off > label { cursor: not-allowed; }
+.aw .aw-tog .atk-tg-why::before { content: none; }
+.aw-tog small { display: block; color: var(--muted); font-size: var(--fs-2xs); font-weight: 400; }
+.aw-tick { position: relative; display: inline-flex; align-items: center; gap: .5em; min-height: var(--touch); box-sizing: border-box; padding: var(--sp-2) .75em; border: var(--border-w) solid var(--border); border-radius: var(--r-md); color: var(--text); font-size: var(--fs-sm); line-height: 1.3; cursor: pointer; }
+.aw-tog > .aw-tick { min-height: 0; border: 0; background: none; box-shadow: none; }
+.aw-tog.on i { background: var(--accent); color: var(--on-accent); }
+.aw-line { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); flex-wrap: wrap; color: var(--muted); font-size: var(--fs-md); }
+.aw-f { display: grid; gap: var(--sp-2); min-width: 0; margin: 0; color: var(--muted); font-size: var(--fs-sm); }
+.aw-f > span:first-child { display: flex; align-items: flex-end; gap: .35em; min-height: 1.5em; line-height: 1.2; white-space: nowrap; }
+.aw .aw-f :is(input, select), .aw-find input, .aw-row > .t-amt { box-sizing: border-box; width: 100%; height: 3rem; min-height: 0; margin: 0; padding: 0 .8em; border: var(--border-w) solid var(--border); border-radius: var(--r-md); background: var(--input); color: var(--text); font: 500 max(16px, var(--fs-base)) var(--font-ui); }
+.aw .aw-f.die input, .aw .aw-f.n input { font: 700 var(--fs-2xl) var(--font-head); color: var(--accent2); text-align: center; font-variant-numeric: tabular-nums; }
+.aw input[type=number] { appearance: textfield; -moz-appearance: textfield; }
+.aw input::-webkit-inner-spin-button, .aw input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.aw-f .ps { display: block; width: 100%; }
+.aw .aw-f .ps-btn { box-sizing: border-box; width: 100%; height: 3rem; min-height: 0; margin: 0; padding-block: 0; border-radius: var(--r-md); font-size: var(--fs-base); }
+.aw-roll { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: var(--sp-4); align-items: end; }
+.aw-roll:has(.atk-d2:not([hidden])) { grid-template-columns: 1fr 1fr; }
+.aw-roll:has(.atk-d2:not([hidden])) .btn, .aw-roll > .aw-pills { grid-column: 1 / -1; }
+.aw .aw-roll .btn { height: 3rem; width: auto; margin: 0; }
+.is-roll:has(.aw-res:not(.nt)) .atk-count { display: none; }
+/* число: слева пишут, что выпало, справа сайт сразу показывает прибавку и итог */
+.aw-cnt { display: grid; gap: var(--sp-2); min-width: 0; }
+.aw-eq { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-3) var(--sp-4); }
+.aw-eq > .aw-f.n { flex: 0 0 7.6rem; }
+.aw-eq > .aw-f:not(.n) { flex: 1 1 9rem; max-width: 13rem; }
+.aw-eq .op { display: inline-flex; align-items: center; gap: .35em; height: 3rem; color: var(--muted); font: 700 var(--fs-xl) var(--font-head); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.aw-eq .op b { min-width: 1.1em; color: var(--accent2); font-size: var(--fs-2xl); }
+.aw .aw-hint { color: var(--gold-text); font-size: var(--fs-sm); line-height: 1.4; }
+.aw-in { display: grid; gap: var(--sp-4); min-width: 0; }
+.aw-in:empty { display: none; }
+.aw-stp { display: inline-flex; align-items: center; border: var(--border-w) solid var(--border); border-radius: var(--r-md); background: var(--bg2); }
+.aw-stp button { width: var(--touch); height: var(--touch); border: 0; background: none; color: var(--accent-text); font-size: var(--fs-xl); cursor: pointer; }
+.aw-stp button:disabled { opacity: .35; cursor: default; }
+.aw-stp output { min-width: 1.6em; text-align: center; font: 700 var(--fs-xl) var(--font-head); color: var(--accent2); }
+.aw-res { display: contents; }
+.is-roll .aw-res:not(.nt) { display: grid; gap: var(--sp-4); }
+.is-roll .aw-res:is(.is-hit, .is-crit, .is-miss) { padding: var(--sp-4) var(--sp-5) var(--sp-5); border: var(--border-w) solid color-mix(in srgb, var(--green) 50%, var(--border)); border-radius: var(--r-md); background: color-mix(in srgb, var(--green) 12%, transparent); }
+.aw .atk-result { display: flex; flex-flow: row wrap; align-items: center; justify-content: flex-start; gap: var(--sp-2) var(--sp-4); margin: 0; padding: 0; border: 0; background: none; box-shadow: none; text-align: left; }
+.aw .atk-result:empty { display: none; }
+.aw .atk-result .atk-verdict { font: 700 var(--fs-xl) var(--font-head); }
+.aw .atk-result .small { color: var(--muted); font-size: var(--fs-sm); }
+.aw .atk-result .atk-gm { flex: 1 0 100%; }
+.aw .atk-result.atk-bad { color: var(--red); font-weight: 600; }
+.aw .atk-result .atk-redo { display: flex; align-items: flex-end; gap: var(--sp-4); flex: 1 0 100%; }
+.is-roll .aw-res.is-miss { padding-bottom: var(--sp-4); border-color: var(--border); background: var(--bg2); }
+.is-roll .aw-res.is-miss:not(:has(.atk-result:not(:empty))) { display: none; }
+.is-roll .aw-res.is-crit { border-color: var(--gold); background: color-mix(in srgb, var(--gold) 16%, transparent); }
+.is-roll #aw-ah { display: none; }
+.is-roll .aw-amount:not(.nt) { display: block; }
+.aw .aw-quiet { justify-self: start; min-height: 2rem; padding: 0; color: var(--muted); font-size: var(--fs-md); }
 
-/* ---------- телефон и узкие окна: подсказка «Как записать» — под формой, вид действия — в два ряда ---------- */
-@media (max-width: 1000px) {
-  .cw2.action-form .cw-layout { display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-6); }
-  .cw2.action-form .cw-side > .cw-sheet { order: 2; margin: 0; }
+.aw-boom { display: grid; gap: var(--sp-4); min-width: 0; }
+#boom-t { display: contents; }
+.aw-boom > .aw-eq > .aw-pills { flex: 1 1 18rem; }
+.aw-save { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4); }
+.aw-save > :is(.aw-pills, .aw-seg) { flex: 1 0 100%; }
+.aw-rows { display: grid; gap: var(--sp-2); }
+.aw-rows:not(:has(> :not([hidden]))) { display: none; }
+.aw-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3) var(--sp-4); padding: var(--sp-2) 0; border-top: var(--border-w) solid var(--hairline); }
+.aw-row > b { flex: 1 1 6rem; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.aw-row .aw-got { flex: none; min-width: 3.5rem; text-align: center; font: 700 var(--fs-xl) var(--font-head); color: var(--accent2); }
+.aw .aw-row > .t-amt { flex: none; width: 6rem; height: var(--touch); text-align: center; }
+.aw-row .aw-per { flex: 0 1 auto; }
+.aw-row .dmg-calc { flex: 1 0 100%; color: var(--muted); font-size: var(--fs-sm); }
+.aw-row .dmg-calc.changed { color: var(--gold-text); }
+.aw-chip.sm { padding: 0 .7em; font-size: var(--fs-sm); }
+
+.aw-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3); }
+.aw-tile { display: flex; align-items: center; gap: .55em; overflow-wrap: anywhere; min-width: 0; min-height: 3rem; padding: var(--sp-2) var(--sp-4); border: var(--border-w) solid var(--border); border-radius: var(--r-md); color: var(--text); font-size: var(--fs-md); line-height: 1.2; text-align: left; cursor: pointer; }
+.aw-tile b { font-weight: 600; min-width: 0; }
+.aw-tile .ic { color: var(--accent-text); }
+.aw-tile small { display: none; }
+
+.aw-find { position: relative; display: block; }
+.aw-find .ic { position: absolute; left: .8em; top: 50%; transform: translateY(-50%); color: var(--muted); }
+.aw .aw-find input { padding-left: 2.6em; }
+.aw-moreg > summary { min-height: var(--touch); display: flex; align-items: center; gap: .5em; color: var(--accent-text); font-size: var(--fs-md); cursor: pointer; }
+.aw-moreg > summary small { color: var(--muted); }
+.aw-lv { display: grid; gap: var(--sp-3); margin-top: var(--sp-2); }
+.aw-pips { display: inline-flex; gap: .25em; }
+.aw-pips b { width: .55em; height: .55em; border: 1px solid var(--accent); border-radius: 50%; }
+.aw-pips .on { background: var(--accent); }
+.aw .aw-does { display: flex; align-items: flex-start; gap: var(--sp-4); padding: var(--sp-4) var(--sp-5); border-radius: var(--r-md); background: var(--panel); font-size: var(--fs-md); line-height: 1.45; }
+.aw-does .ic { margin-top: .1em; color: var(--accent-text); }
+.aw-does ul { padding-left: 1.1em; }
+.aw .aw-go { justify-self: start; min-height: var(--touch); margin: 0; }
+
+/* необязательное */
+.aw-adds { display: grid; gap: var(--sp-4); }
+.aw-addrow { display: flex; flex-wrap: wrap; gap: var(--sp-3); align-items: center; padding-top: var(--sp-5); border-top: var(--border-w) solid var(--hairline); }
+.aw-addrow .aw-sep { flex: 1 0 100%; }
+.aw-all small { overflow: hidden; color: var(--muted); font-size: var(--fs-xs); text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 699px) { .aw-addrow { padding-top: 0; border-top: 0; } .aw-addrow .aw-sep, .aw-addrow:not(.open) > .aw-add:not(.aw-all) { display: none; } .aw-all { flex: 1 0 100%; min-width: 0; } .aw-addrow.open .aw-all small { display: none; } }
+@media (min-width: 700px) { .aw-all { display: none; } }
+.aw-adds:not(:has(> :not(.nt):not([hidden]))) { display: none; }
+.aw .aw-x { position: relative; display: grid; gap: var(--sp-4); padding: var(--sp-4) var(--sp-5) var(--sp-5); border: var(--border-w) solid var(--border); border-radius: var(--r-lg); background: var(--bg2); }
+.aw-xb { display: grid; gap: var(--sp-4); min-width: 0; }
+.aw .aw-x h3 { padding-right: 2.5em; font: 700 var(--fs-base) var(--font-ui); line-height: 1.6; }
+.aw-x p { padding-right: 1em; color: var(--text); font-size: var(--fs-md); line-height: 1.45; }
+.aw .aw-x.brief { gap: 0; padding-bottom: var(--sp-4); }
+.aw .aw-x.brief p { padding-right: 2em; color: var(--muted); }
+.aw .aw-x.brief .linkbtn { padding: 0; }
+.aw-rm { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: var(--touch); height: var(--touch); border: 0; background: none; color: var(--muted); cursor: pointer; }
+.aw-g { display: flex; flex-wrap: wrap; gap: var(--sp-4); align-items: flex-end; }
+.aw-g > * { flex: 1 1 11rem; max-width: 22rem; }
+.aw-g > .n { flex: 0 1 7.6rem; }
+.aw-g.two > * { flex: 1 1 15rem; max-width: none; }
+
+/* телефон: обёртки нет, нижняя полоса липнет к низу всей формы */
+.aw-right, .aw-card { display: contents; }
+.aw-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-5); align-content: start; }
+.aw-econ { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-3); }
+.aw-econ .aw-seg { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.aw-econ .aw-seg > label { padding-inline: .1em; font-size: var(--fs-sm); }
+.aw-econ .chain-econ { grid-column: 1 / -1; }
+.aw-econ .spent:not(:has(> input:checked)) { background: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, var(--muted) 18%, transparent) 6px 8px); }
+.aw-sum { display: none; }
+.aw-chain { display: flex; align-items: center; gap: .5em; padding: var(--sp-3) var(--sp-5); border-radius: var(--r-md); background: var(--accent-soft); font-weight: 600; }
+
+/* нижняя полоса: что запишется и одна главная кнопка */
+.cw2.aw .charwin-actions.aw-bar { position: sticky; bottom: var(--ly-bar, 0px); z-index: 6; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3) var(--sp-4); margin: 0; padding: var(--sp-3) var(--sp-5) var(--sp-4); border: var(--border-w) solid var(--border); border-radius: var(--r-lg); background: var(--panel); backdrop-filter: none; }
+.aw .aw-say { flex: 1 0 100%; display: flex; gap: .7em; min-width: 0; font-size: var(--fs-sm); line-height: 1.3; white-space: nowrap; }
+.aw-say b { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.aw-say span { flex: none; color: var(--muted); }
+.aw .todo { color: var(--accent-text); font-weight: 600; }
+.cw2.aw .charwin-actions.aw-bar .btn { min-height: var(--touch); margin: 0; padding-inline: 1em; white-space: nowrap; }
+.aw-bar #action-submit { flex: 1 1 0; }
+.aw-bar .btn:disabled { opacity: .5; }
+.aw-bar .btn.is-todo:not(:disabled) { opacity: .75; }
+
+/* что ещё можно в этот ход: тонкая строка из четырёх кнопок; потраченное и пустое заштриховано */
+.aw-tl { display: grid; grid-template-columns: 1fr 1fr 1fr 1.3fr; gap: var(--sp-2); }
+.aw-tl-slot.sm { flex: 1 0 100%; min-width: 0; }
+.aw-tl-slot:empty, .aw-turnbox { display: none; }
+.aw-tl button { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; min-height: var(--touch); padding: .1em; border: var(--border-w) solid var(--border); border-radius: var(--r-sm); background: var(--bg2); color: var(--text); line-height: 1.15; cursor: pointer; }
+.aw-tl small { color: var(--muted); font-size: var(--fs-2xs); white-space: nowrap; }
+.aw-tl b { font-size: var(--fs-md); font-variant-numeric: tabular-nums; }
+.aw-tl button[aria-expanded=true] { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+.aw-tl .off { color: var(--muted); background: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, var(--muted) 22%, transparent) 6px 8px), var(--bg); }
+.aw-tl .off b { font-weight: 500; }
+/* список стоит сбоку, у правого края, во всю высоту: место броска слева остаётся на виду */
+.aw-shade { position: fixed; inset: 0; z-index: 899; width: 100%; padding: 0; border: 0; background: color-mix(in srgb, #000 55%, transparent); cursor: pointer; }
+.aw-pan { position: fixed; top: 0; right: 0; bottom: 0; z-index: 900; display: flex; flex-direction: column; gap: var(--sp-4); width: min(23rem, 88vw); padding: var(--sp-5); overflow-y: auto; border-left: var(--border-w) solid var(--accent); background: var(--panel); }
+.aw-pan header { position: relative; padding: .3em 2.6rem .3em 0; }
+.aw-pan p { margin: 0; }
+.aw-pan ul { margin: 0; padding-left: 1.1em; }
+.aw-pan .aw-note { color: var(--muted); font-size: var(--fs-sm); line-height: 1.45; }
+.aw-pan header b { font: 700 var(--fs-xl) var(--font-head); color: var(--accent2); }
+.aw-pl { display: grid; gap: var(--sp-2); }
+.aw-pl > * { display: flex; align-items: center; justify-content: space-between; gap: .3em 1em; min-height: var(--touch); padding: var(--sp-2) var(--sp-4); border: var(--border-w) solid var(--border); border-radius: var(--r-md); background: var(--bg2); color: var(--text); font: 400 var(--fs-md)/1.3 var(--font-ui); text-align: left; text-decoration: none; cursor: pointer; }
+@media (hover: hover) { .aw-pl > *:hover { color: var(--text); text-decoration: none; } }
+.aw-pl b { font-weight: 600; }
+.aw-pl small { flex: 0 1 auto; color: var(--muted); font-size: var(--fs-xs); text-align: right; }
+.aw-pl > :is(.off, :disabled) { opacity: .55; cursor: default; }
+.aw-pan > .btn { flex: none; min-height: var(--touch); margin: auto 0 0; }
+@media (max-width: 560px) { .aw-box.is-roll { padding: var(--sp-4); gap: .75em; } .atk-in, .atk-body { gap: .75em; } .aw-togs { gap: .35em; } .aw-tog { padding-right: .35em; } .aw-tog > label { gap: .35em; padding: 0 .4em 0 .6em; } .aw-tog .aw-q { width: 1.4rem; height: 1.4rem; } .aw-tog u { display: none; } .cw2.aw .charwin-actions.aw-bar { bottom: var(--ly-bar, 0px); margin-inline: calc(50% - 50vw); padding-inline: 16px; border-width: var(--border-w) 0; border-radius: 0; } }
+
+@media (min-width: 700px) {
+  .aw-opts { grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); }
+  .aw-line { justify-content: flex-start; }
+  .aw-tabs label { flex-basis: 0; }
+  .aw-tiles { grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr)); }
+  /* бросок одной строкой: к20, кнопка и числа рядом */
+  .aw-roll { display: flex; flex-wrap: wrap; align-items: flex-end; }
+  .aw-roll > .aw-f { flex: 0 0 7.2rem; }
+  .aw .aw-roll > .btn { flex: 0 0 9.5rem; }
+  .aw-roll > .aw-pills { display: flex; }
+  .aw-roll > .aw-pills .rq-bonus { box-sizing: border-box; min-width: 0; height: 3rem; align-content: center; gap: 0; padding-block: 0; }
+  .aw-step.row { grid-template-columns: 7.6rem minmax(0, 1fr); align-items: start; gap: var(--sp-3) var(--sp-5); }
+  .aw-step.row > .aw-h { padding-top: .5em; }
+  .aw-step.lab > .aw-h { padding-top: 2em; }
+  .aw-step.row > :not(.aw-h) { grid-column: 2; }
+  .aw-step.row > .aw-seg { width: fit-content; min-width: min(20rem, 100%); max-width: 100%; }
+  .aw-step.row .aw-save .aw-seg { min-width: 0; flex: 0 1 15rem; }
+  .is-roll .aw-res.is-hit:has(.atk-result:not(:empty)):not(:has(.atk-gm, .atk-wait, .atk-redo)) { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--sp-4) var(--sp-6); }
+  .is-roll .aw-res .atk-addons { grid-column: 1 / -1; }
+  .aw-pills .rq-bonus { flex: 0 1 auto; min-width: 6.4em; }
+  .aw-main .aw-seg { width: fit-content; max-width: 100%; }
+  .aw-econ .aw-seg { width: auto; }
 }
-@media (max-width: 700px) {
-  .action-form .type-seg { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .action-form .cw-main .row > label.small-f:not(.check) { flex-basis: 6rem; }
-  .action-form .cw-main .row > label.crit-max:not(.check) { flex-grow: 1; }
-  .action-form .econ-seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .action-form .type-seg span { --tile-px: var(--sp-1); padding: var(--sp-3) var(--tile-px); font-size: var(--fs-xs); }
-  .action-form .cw-main > .atk-box { padding: var(--sp-4) var(--sp-4) var(--sp-5); }
-  .action-form .cw-main > fieldset > legend { font-size: var(--fs-lg); }
+/* компьютер: справа постоянная карточка записи — чем тратится ход, что уйдёт в лог и кнопки; нижней полосы нет */
+@media (min-width: 1000px) {
+  .cw2.aw { grid-template-columns: minmax(0, 1fr) clamp(17rem, 30vw, 21rem); gap: var(--sp-5) 2rem; }
+  .aw-top { grid-column: 1 / -1; }
+  .aw-main { grid-column: 1; }
+  .aw-right { display: grid; gap: var(--sp-5); grid-column: 2; align-self: start; position: sticky; top: calc(var(--topbar-h, 3.6rem) + var(--sp-5)); }
+  .aw-card { display: grid; gap: var(--sp-5); padding: var(--sp-5); border: var(--border-w) solid var(--border); border-radius: var(--r-lg); background: var(--panel); }
+  .aw-turnbox { display: grid; gap: var(--sp-3); }
+  .aw-tl-slot.sm { display: none; }
+  /* широкий экран: список занимает правую колонку, форма слева не затемняется и работает */
+  .aw-shade { display: none; }
+  .aw-pan { top: var(--topbar-h, 3.6rem); width: calc(clamp(17rem, 30vw, 21rem) + max(4.4rem, (100vw - 72rem) / 2 + 1.6rem)); }
+  .aw-side .aw-econ .aw-seg { grid-template-columns: 1fr 1fr; }
+  .aw-side .aw-econ .aw-seg > label { font-size: var(--fs-md); }
+  .aw-sum { display: grid; gap: var(--sp-2); }
+  .aw-sum b { font-size: var(--fs-lg); line-height: 1.25; overflow-wrap: anywhere; }
+  .aw-sum span { color: var(--muted); font-size: var(--fs-md); line-height: 1.4; }
+  .cw2.aw .charwin-actions.aw-bar { position: static; padding: 0; border: 0; background: none; box-shadow: none; }
+  .aw .aw-say { display: none; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .action-form :is(.target-row, label.check.small, input[type=checkbox]) { transition: none; }
-}
+@media (prefers-reduced-motion: no-preference) { :is(.aw-seg button, .aw-tabs label, .aw-tl button) { transition: background-color var(--dur-1), border-color var(--dur-1), color var(--dur-1); } }
 
-/* ---------- нижняя панель: в свой ход полоса хода — её первая строка (static/turn-panel.js, [data-turn-slot]) ---------- */
-.action-form .tp.in-bar { position: static; flex: 1 0 100%; box-sizing: border-box; width: 100%; min-width: 0; padding: 0 0 var(--sp-3); transform: none;
-  border: 0; border-bottom: var(--border-w) solid var(--hairline); border-radius: 0; background: none; box-shadow: none; }
-.action-form .tp.in-bar .tp-strip { min-height: var(--touch); }
-/* раскрытый список действий не выходит за шапку сайта: прокручивается сам список, на низком экране — вся панель */
-.action-form .tp.in-bar:not(.min, [hidden]) { display: flex; flex-direction: column; max-height: calc(100dvh - var(--topbar-h, 3.5rem) - var(--ly-bar, 0px) - 6rem); }
-.action-form .tp.in-bar .tp-bar { flex: 0 0 auto; }
-.action-form .tp.in-bar .tp-sheet { flex: 0 1 auto; min-height: 0; }
-@media (max-height: 480px) { .action-form .tp.in-bar:not(.min) { overflow-y: auto; } .action-form .tp.in-bar .tp-sheet { flex-shrink: 0; max-height: none; } }
-/* широкое окно: свёрнутая полоса — в одной строке с кнопками, справа */
-.action-form .tp.in-bar.min { order: 1; flex: 0 0 auto; width: auto; margin-left: auto; padding: 0; border-bottom: 0; }
-/* поле в фокусе (Tab) не прячется под панель */
-.action-form .cw-layout :is(input, select, textarea, button, a) { scroll-margin-bottom: calc(var(--ly-lift, 0px) + 1rem); }
-/* справа внизу на телефоне ничего не стоит — место под кружок чата не нужно, и полоса с кнопками помещаются в один ряд */
-@media (max-width: 700px) { .cw2.action-form .charwin-actions { padding-inline: var(--sp-4); } }
-/* телефон: панель во всю ширину вплотную к нижней панели сайта — поля уходят за её край, а не просвечивают вокруг неё;
-   полоса хода одной строкой с кружком-кистью (--ly-row ставит static/layers.js), под ней — кнопки в один ряд */
-@media (max-width: 560px) {
-  .cw2.action-form .charwin-actions { bottom: var(--ly-bar, 0px); margin-inline: calc(50% - 50vw); padding: var(--sp-3) var(--sp-5);
-    border-width: var(--border-w) 0; border-radius: 0; background: var(--panel); backdrop-filter: none; }
-  .cw2.action-form .charwin-actions .btn { min-height: var(--touch); margin: 0; }
-  .cw2.action-form #action-submit { flex: 1 1 0; }
-  .action-form .tp.in-bar.min { order: 0; flex: 1 0 100%; margin: 0; padding-left: var(--ly-row, 0px); }
-  .action-form .tp.in-bar .tp-strip { justify-content: space-between; width: 100%; }
-}
-
-/* «Источник магии», «Поток хаоса», «Подчинение удачи» прямо из «Умения» (.feat-do в templates/action.html): общие разделы окна
-   скрыты — у этих умений нет целей и урона. Поля — по общему правилу окна (подпись сверху, зазор --sp-2, ширины .row); переключатель
-   в div — с тем же зазором, чтобы подписи стояли на одной линии; у полей, своего списка и переключателя одна высота
-   (проверка — ROW_CHECK в tools/shots_combat_ui.py) */
-.action-form.feat-direct .cw-main > :not(.type-seg):not(.chain-banner):not(.act-src[data-for="feature"]) { display: none; }
-.feat-do[hidden], .feat-do [hidden] { display: none; }
-.feat-do { margin-top: var(--sp-4); }
-.feat-f { display: flex; flex-direction: column; gap: var(--sp-2); margin: 0; min-width: 0; color: var(--muted); font-family: var(--font-ui); font-size: var(--fs-md); }
-div.feat-f { flex: 0 0 auto; }
-.feat-l { line-height: 1.3; white-space: nowrap; }
-.feat-row select, .feat-row input, .feat-row .seg, .feat-row .ps-btn { box-sizing: border-box; height: var(--touch); min-height: 0; margin: 0; }
-.feat-row .ps-btn { padding-block: 0; }
-.action-form .feat-row .seg label { display: flex; }
-.action-form .feat-row .seg span { padding-block: 0; }
-.feat-d4 input { text-align: center; }
-.feat-note { margin: .7em 0 0; }
-/* облик и стойка подкласса (#feat-mech в templates/action.html): что сайт сделает сам — плашками, «Помнить» — строкой ниже */
-.feat-mech[hidden], .feat-mech [hidden] { display: none; }        /* (0,2,0) сильнее .feat-mech и .feat-f — без !important */
-.feat-mech { display: flex; flex-direction: column; gap: var(--sp-4); margin-top: var(--sp-4); }
-.feat-mech .feat-row:not(:has(> :not([hidden]))) { display: none; }
-.mech-does { display: flex; flex-direction: column; gap: var(--sp-2); color: var(--muted); font-family: var(--font-ui); font-size: var(--fs-md); }
-.mech-list { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-4); margin: 0; padding: 0; list-style: none; color: var(--text); }
-.mech-list li { display: inline-flex; align-items: baseline; gap: var(--sp-2); }
-.mech-list li::before { content: ""; flex: none; width: .4em; height: .4em; border-radius: 50%; background: var(--accent); transform: translateY(-.15em); }
-.mech-note { margin: 0; }
-.action-form.feat-direct #feature-hint { margin-top: var(--sp-5); padding-top: var(--sp-4); border-top: var(--border-w) solid var(--hairline); }
+/* ---------- шаги, которые были своими блоками: метамагия, умения подклассов и чародея, состязания, кубики к броску ---------- */
+.aw-tgs { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
+.aw-tg { display: grid; gap: var(--sp-2); }
+.aw-tmore { order: 2; }
+.aw-tmore:not(:has(:not([hidden]))) { display: none; }
+.aw-spell, .aw-feature, .aw-common, .aw-ab, .feat-mech, .ca { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25em; min-width: 0; }
+.aw .aw-spell:not(:has(> :not([hidden]):not(:empty))), .aw .aw-common:not(:has(> :not([hidden]))), .aw .aw-common > .ca:not(:has(> :not([hidden]):not(.nt))) { display: none; }
+.aw-ab, .feat-mech, .ca, .mm-in { gap: var(--sp-4); }
+.aw-ft { display: grid; gap: var(--sp-2); justify-items: start; }
+.aw .aw-ft p { white-space: pre-line; }
+.aw .aw-note.is-warn, .aw .is-warn .ic { color: var(--gold-text); }
+.aw .aw-note.is-ok { color: var(--green); font-weight: 600; }
+.aw .aw-note .ic { width: 1.1em; height: 1.1em; vertical-align: -.2em; }
+.aw .shape-act { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3) var(--sp-4); }
+.aw .shape-act .btn { min-height: var(--touch); margin: 0; }
+.mm-in { display: grid; min-width: 0; }
+#spell-feats:empty { display: none; }
+.mm-cost { white-space: nowrap; }
+.mm-more:not(:has(> :not([hidden]))), .feat-row:not(:has(> :not([hidden]))) { display: none; }
+.feat-f { display: grid; gap: var(--sp-2); min-width: 0; color: var(--muted); font-size: var(--fs-sm); }
+.aw-g > .feat-f { flex: 0 1 auto; max-width: none; }
+.feat-do { display: grid; gap: var(--sp-4); }
+.aw .feat-row .aw-seg { min-height: 3rem; }
+.aw.feat-direct .aw-does.feat-tip { display: none; }
+.aw-save > .aw-info, .aw-gs > .aw-info { flex: 1 0 100%; }
+.aw-save > .aw-g { flex: 1 0 100%; }
+.aw-cs > div { display: grid; }
+.aw .aw-cs { display: flex; align-items: center; gap: var(--sp-4); margin-bottom: var(--sp-4); padding: var(--sp-3) var(--sp-5); border-radius: var(--r-md); background: var(--panel); }
+.aw .aw-cs:has(> p) { padding: 0; background: none; }
+.aw-cs .ic { color: var(--accent-text); }
+#cs-note { margin-top: var(--sp-3); }
+.aw-cs small { color: var(--muted); font-size: var(--fs-sm); }
+#cs-chk:not([hidden]) { display: contents; }
+.contest-cols { display: grid; gap: var(--sp-4); }
+.contest-cols > div { display: grid; align-content: start; gap: var(--sp-4); }
+.ct-h .ct-a, .ct-h .ct-b { color: var(--muted); font-size: var(--fs-sm); }
+.ct-h .ct-a { color: var(--accent-text); font-weight: 700; }
+.aw .ct-info .bad { color: var(--red); }
+.aw .contest-cols p:empty { display: none; }
+.dmg-parts:empty { display: none; }
+.dmg-parts { display: grid; gap: var(--sp-4); }
+.aw .dmg-part .aw-rm { position: static; height: 3rem; }
+.aw .dmg-part[data-tag] .aw-rm { display: none; }
+.aw .crit-sum { color: var(--gold-text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.act-flags:not(:has(> :not([hidden]):not(.vh))) { display: none; }
+.aw .rx { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); font-size: var(--fs-sm); }
+.aw .rx .rx-title { color: var(--muted); }
+.aw .atk-extras .rx-btn, .aw .ct-extras .rx-btn { min-height: var(--touch); }
+.aw .rule-warns { display: grid; gap: var(--sp-3); }
+.aw .rule-warns:empty { display: none; }
+.aw .rule-warns .rule-warn { margin: 0; }
+.aw .off-turn-hint { display: flex; gap: .5em; }
+.aw-econ:not(:has([value=reaction]:checked)) .off-turn-hint { display: none; }
+.aw .atk-addons { margin: 0; }
+.aw .aw-info ul { padding-left: 1.1em; }
+@media (min-width: 700px) { .contest-cols { grid-template-columns: 1fr 1fr; } }
+/* поле в фокусе (Tab) не прячется под нижнюю полосу */
+.aw-main :is(input, select, button, a) { scroll-margin-bottom: calc(var(--ly-lift, 0px) + 1rem); scroll-margin-top: calc(var(--topbar-h, 3.6rem) + 1rem); }
+.aw-main > section, .aw-main > fieldset { scroll-margin-top: calc(var(--topbar-h, 3.6rem) + 1rem); }

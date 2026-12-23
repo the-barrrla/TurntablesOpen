@@ -245,8 +245,9 @@ def form_values(sp=None, nums=None, base=""):
 
 def full_line(sp, nums):
     """Строка чисел для списка: как у справочных, плюс второй вид урона."""
-    parts, p = [x for x in SN.line(nums or {}, sp["level"]).split(" | ") if x], sp.get("part2") or {}
-    if p:
+    boom = SN.burst_of(sp["id"]) if sp.get("id") else None
+    parts, p = [x for x in SN.line(dict(nums or {}, burst=boom), sp["level"]).split(" | ") if x], sp.get("part2") or {}
+    if p and not boom:
         extra = f"{p['dmg']} {CR.DTYPE_IN[p['dt']]}"
         i = next((i for i, x in enumerate(parts) if re.match(r"\d+к\d+ ", x)), None)
         if i is None:

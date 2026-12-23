@@ -12,6 +12,7 @@ import re
 from turntables import dnd_data as D
 from turntables import fx_hits
 from turntables import marks as M
+from turntables import multiclass as MC
 
 DTYPE_RU = {"slash": "рубящий", "pierce": "колющий", "bludg": "дробящий", "fire": "огонь", "cold": "холод",
             "lightning": "электричество", "thunder": "звук", "acid": "кислота", "poison": "яд", "necrotic": "некротический",
@@ -332,8 +333,13 @@ def pc_defenses(calc, conds=(), marks=(), raging=False):
             ids = set(DTYPE_RU) - {"psychic"}
         else:
             ids = set(types_all(low.split("(")[0]))
+        plain = ids & PHYS if "кроме магического" in low else set()      # «Устойчивость исчадия»: магическое и посеребрённое оружие её не замечает
+        if plain:
+            d["res"]["nonmagic"] |= plain
+            d["res"]["except"] = "silver"
         for i in ids:
-            d["res"]["all"].add(i)
+            if i not in plain:
+                d["res"]["all"].add(i)
             d["why"].setdefault(i, line)
     for line in fx.get("immune") or []:
         for i in types_all(str(line).split("(")[0]):
@@ -427,6 +433,8 @@ def cls_of(calc):
 
 def attacks_per_action(calc):
     """Сколько атак даёт действие «Атака»: «Дополнительная атака» (воину — до четырёх), «Жаждущий клинок» колдуна."""
+    if calc.get("classes"):                    # мультикласс: «Дополнительная атака» разных классов не складывается, берётся большее
+        return max(map(attacks_per_action, MC.parts(calc)))
     cid, sid, L = cls_of(calc)
     n = 1
     if cid in ("barbarian", "fighter", "monk", "paladin", "ranger") or (cid == "bard" and sid in ("valor", "swords")) or \
@@ -444,7 +452,7 @@ def rage_damage(level):
 
 def toggles_for(calc, src, state):
     """Тумблеры над атакой: [{key, name, on, ok, why}] — только те, что есть у героя."""
-    cid, sid, L = cls_of(calc)
+    L = MC.lv(calc, "barbarian")
     feats = set(calc.get("feat_ids") or [])
     on = state or {}
     out = []
@@ -456,7 +464,7 @@ def toggles_for(calc, src, state):
         ok = bool(src.get("ranged") and src.get("weapon"))
         out.append({"key": "ss", "name": D.feat_called(calc, "sharpshooter", "Меткий стрелок") + " (−5 / +10)", "on": bool(on.get("ss")), "ok": ok,
                     "why": "" if ok else "только дальнобойное оружие"})
-    if cid == "barbarian":
+    if L:
         out.append({"key": "rage", "name": f"Ярость (+{rage_damage(L)} к урону)", "on": bool(on.get("rage")), "ok": True, "why": ""})
         if L >= 2:
             ok = bool(src.get("melee") and src.get("ability", "str") == "str")
@@ -476,8 +484,9 @@ def apply_toggles(src, toggles, calc):
             dmg += 10
             notes.append(t["name"].split(" (")[0] + ": −5 к попаданию, +10 к урону")
         elif t["key"] == "rage" and src.get("melee") and src.get("ability", "str") == "str":
-            dmg += rage_damage(calc.get("level", 1))
-            notes.append(f"Ярость: +{rage_damage(calc.get('level', 1))} к урону")
+            n = rage_damage(MC.lv(calc, "barbarian"))
+            dmg += n
+            notes.append(f"Ярость: +{n} к урону")
     return bonus, dmg, notes
 
 
@@ -567,19 +576,118 @@ def data_addons(calc, src, res, target_type, used, ctx):
     return out
 
 
+def _charge_fits(h, src, ctx):
+    """Относится ли строка зарядов к этой атаке: чужую не показываем вовсе."""
+    if h.get("need") in ("crit", "nat20") and not ctx.get(h["need"]):
+        return False
+    if h.get("vs") and ctx.get("race") and ctx["race"] not in h["vs"]:
+        return False
+    if h.get("when") == "weapon":
+        return not src.get("spell")
+    return h.get("when") != "hilt" or bool(src.get("weapon") and src.get("melee") and not src.get("magical"))
+
+
+def _charge_rows(src):
+    return list(src.get("charge") or ()) + list(src.get("worn") or ())
+
+
+def _hit_ref(h):
+    """Какая это строка: вещь на герое и ключ свойства через двоеточие; у зарядов самого оружия — пусто."""
+    return ":".join(str(x) for x in (h.get("item"), h.get("k")) if x)
+
+
+def _charge_why(h, src, ctx, daily):
+    """Почему строка сейчас серая — или ""."""
+    if h.get("when") == "melee" and not src.get("melee"):
+        return "только рукопашная атака"
+    if h["asleep"]:
+        return "нужна настройка на предмет"
+    if h["left"] < 1:
+        return "Костей Хитов не осталось" if h.get("pay") else ("снова после сумерек" if h.get("till") == "dusk" else "снова после рассвета") if daily else "заряды кончились"
+    if h.get("need") == "hurt" and ctx.get("hurt") is False:
+        return "у цели полные хиты"
+    if h.get("under") and ctx.get("hp") is not None and ctx["hp"] >= h["under"]:
+        return f"у цели {h['under']} хитов или больше"
+    if h.get("scare") and ctx.get("fearless"):
+        return "эту цель нельзя испугать"
+    if ctx.get("race") in (h.get("not_vs") or ()):
+        return h["why"]
+    return "реакция уже потрачена" if h.get("react") and ctx.get("reacted") else ""
+
+
+def _charge_cost(h, ctx):
+    """Цена и условия строки словами. Чего сайт о цели не знает (хиты, вид, можно ли испугать), то пишется условием."""
+    left = f", осталось {h['left']}\u00a0из\u00a0{h['max']}" if h["left"] else ""
+    if h.get("free") or h.get("per"):
+        price = ""
+    elif h.get("all"):
+        price = f"все {h['all']} сразу"
+    elif h.get("pay"):
+        price = f"Кость Хитов, осталось {h['left']}" if h["left"] else "Кость Хитов"
+    elif h["max"] == 1:
+        price = "раз в день"
+    else:
+        price = (f"по {h['dice']} за заряд" if h["n"] > 1 else "1 заряд, если цель умрёт" if h.get("late") else "1 заряд") + left
+    return "; ".join(x for x in (
+        price, "реакция" if h.get("react") else "", f"если у цели меньше {h['under']} хитов" if h.get("under") and ctx.get("hp") is None else "",
+        h["who"] if h.get("who") and not ctx.get("race") else "", (h.get("ask") or "").replace("Сл ", "Сл\u00a0"),
+        "если цель можно испугать" if h.get("scare") and ctx.get("fearless") is None else "") if x)
+
+
+def charge_addons(src, ctx=None):
+    """Заряды в удар: самого оружия («Посох ударов»: до трёх за попадание, по 1к6 за каждый) и вещей на герое («Охотничье пальто») —
+    та же строка «После попадания». id — «charge:сколько», у вещи на герое — «charge:вещь:сколько», у строки с ключом — «charge:ключ:сколько».
+    of — сколько зарядов позволяет правило, n — сколько есть сейчас: окно предложит выбрать от 0 до n. ctx: crit, nat20, hurt (ранена ли
+    цель), hp (сколько у неё хитов), race (вид: undead, giant…), fearless (не боится ничего), reacted; None — неизвестно."""
+    ctx, out = ctx or {}, []
+    for h in _charge_rows(src):
+        if not _charge_fits(h, src, ctx):
+            continue
+        why = _charge_why(h, src, ctx, h["max"] == 1)
+        out.append({"id": ":".join(x for x in ("charge", _hit_ref(h), "1") if x), "name": h["name"], "dice": h.get("dice", ""),
+                    "dtype": src.get("dtype", "") if h.get("dt") == "weapon" else h.get("dt", ""), "cost": _charge_cost(h, ctx),
+                    "ok": not why, "why": why, "src": src.get("name", ""), "of": h["n"], "n": min(h["n"], h["left"]),
+                    **({"back": 1} if h.get("heal") else {}), **({"only": 1} if h.get("heal") == "only" else {}),       # only — это хиты герою, а не урон
+                    **({"on": 1} if h.get("on") and (ctx.get("race") or not h.get("vs")) else {}), **({"sv": 1} if (h.get("save") or {}).get("gate") else {}),
+                    **({"one": 1} if h.get("one") or (h.get("save") or {}).get("gate") else {})})          # урон решит спасбросок — крит его не удваивает
+    return out
+
+
+def charge_ref(aid):
+    """«charge:2» → ("", 2), «charge:41:1» → ("41", 1): какая строка (_hit_ref) и сколько зарядов."""
+    ref, _, n = aid.partition(":")[2].rpartition(":")
+    return ref, to_int(n, 0) or 0
+
+
+def charge_of(src, ref=""):
+    """Строка таблицы зарядов в этой атаке или None."""
+    return next((h for h in _charge_rows(src) if _hit_ref(h) == ref), None)
+
+
+def charge_problem(src, n, ref="", ctx=None):
+    """Почему столько зарядов за это попадание потратить нельзя — или ""."""
+    row = next((r for r in charge_addons(src or {}, ctx) if charge_ref(r["id"])[0] == ref), None)
+    if row is None:
+        return "Заряды этой вещи к такому удару не относятся." if ref or charge_of(src or {}) else "У этого оружия нет зарядов на удар."
+    name = row["name"] if ref else src["name"]
+    if row["why"]:
+        return f"«{name}»: {row['why']}."
+    return "" if 1 <= n <= row["n"] else f"«{name}»: за попадание можно потратить не больше {row['of']}, осталось {charge_of(src, ref)['left']}."
+
+
 def addons_for(calc, src, conc_spell="", slots=(), res=None, target_type="", target_hurt=None, used=(), ctx=None):
     """«После попадания можно»: [{id, name, dice, dtype, cost, ok, why}]. used — что уже было в этот ход (sneak, colossus, fx:…).
     ctx — для добавок из данных: {toggles, marks, tmarks, akey, round}."""
-    cid, sid, L = cls_of(calc)
+    L, has = MC.lv(calc, "rogue"), lambda c: MC.lv(calc, c)          # у каждого умения — уровень своего класса
     res = res or {}
     used = set(used or ())
     out = []
     finesse_or_ranged = src.get("ranged") or src.get("finesse")
-    if cid == "rogue":
+    if L:
         ok = bool(src.get("weapon") and finesse_or_ranged) and "sneak" not in used
         out.append({"id": "sneak", "name": "Скрытая атака", "dice": f"{(L + 1) // 2}к6", "dtype": src.get("dtype", ""), "cost": "раз в ход",
                     "ok": ok, "why": "уже была в этот ход" if "sneak" in used else "" if ok else "нужно фехтовальное или дальнобойное оружие"})
-    if cid == "paladin" and L >= 2:
+    if has("paladin") >= 2:
         for lvl in sorted(set(slots)):
             n = min(5, 1 + lvl) + (1 if target_type in ("undead", "fiend") else 0)
             out.append({"id": f"smite:{lvl}", "name": f"Божественная кара ({lvl} круг)", "dice": f"{n}к8", "dtype": "излучение",
@@ -588,7 +696,7 @@ def addons_for(calc, src, conc_spell="", slots=(), res=None, target_type="", tar
         if not slots:
             out.append({"id": "smite:0", "name": "Божественная кара", "dice": "2к8", "dtype": "излучение", "cost": "ячейка", "ok": False,
                         "why": "нет свободных ячеек"})
-    if cid == "monk" and L >= 5:
+    if has("monk") >= 5:
         ki = res.get("ki", 0)
         out.append({"id": "stun", "name": "Ошеломляющий удар", "dice": "", "dtype": "", "cost": "1 ци",
                     "ok": bool(src.get("melee")) and ki > 0, "why": "нет ци" if ki <= 0 else "" if src.get("melee") else "только рукопашная атака"})
@@ -598,17 +706,17 @@ def addons_for(calc, src, conc_spell="", slots=(), res=None, target_type="", tar
                     "ok": bool(src.get("weapon")), "why": "" if src.get("weapon") else "только атака оружием"})
     if conc in ("сглаз", "hex"):
         out.append({"id": "hex", "name": "Сглаз", "dice": "1к6", "dtype": "некротический", "cost": "по проклятой цели", "ok": True, "why": ""})
-    if cid == "ranger" and chosen(calc, "colossus"):
+    if has("ranger") and chosen(calc, "colossus"):
         ok = src.get("weapon") and "colossus" not in used and target_hurt is not False
         out.append({"id": "colossus", "name": "Убийца колоссов", "dice": "1к8", "dtype": src.get("dtype", ""), "cost": "раз в ход",
                     "ok": bool(ok), "why": "уже был в этот ход" if "colossus" in used else "у цели полные хиты" if target_hurt is False else ""})
     if "superiority" in res:
-        die = "к12" if cid == "fighter" and L >= 18 else "к10" if cid == "fighter" and L >= 10 else "к8"
+        die = "к12" if has("fighter") >= 18 else "к10" if has("fighter") >= 10 else "к8"
         out.append({"id": "maneuver", "name": "Приём мастера боевых искусств", "dice": "1" + die, "dtype": src.get("dtype", ""),
                     "cost": "кость превосходства", "ok": res["superiority"] > 0 and bool(src.get("weapon")),
                     "why": "" if res["superiority"] > 0 else "кости превосходства кончились"})
     out += data_addons(calc, src, res, target_type, used, ctx or {})
-    return out
+    return out + charge_addons(src, dict(ctx or {}, hurt=target_hurt))
 
 
 def add_mod(expr, n):

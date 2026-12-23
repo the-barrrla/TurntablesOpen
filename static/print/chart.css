@@ -1,0 +1,37 @@
+/* «Морская карта»: характеристики — острова, линий высот столько, каков модификатор; крест стоит у самой сильной */
+[data-skin="chart"] { --paper: #f1e6cb; --ink: #2a2418; --muted: #6d6046; --accent: #1f5a68; --accent2: #b23a26; --line: rgba(60, 48, 24, .28); --sea: #a9cbc6; --deep: #7fb0ae; --land: #f3e6c2;
+  --head: 'Kurale', 'PT Serif', serif; --head-weight: 400; --body: 'Spectral', 'PT Serif', serif; --label: 'Spectral', serif; --body-size: 8.8pt; --h: 13.5pt; --rowsize: 8.8pt; }
+[data-skin="chart"] .page { padding: 15mm 16mm 12.4mm; background: radial-gradient(ellipse at 50% 40%, rgba(255, 250, 232, .75), transparent 62%), var(--paper); }
+[data-skin="chart"] .hero { align-items: center; gap: 7mm; }
+[data-skin="chart"] .medal { width: 34mm; height: 40mm; order: -1; }
+[data-skin="chart"] .medal .ph { border-radius: 50%; --py: 20%; box-shadow: 0 0 0 .3mm var(--ink), 0 0 0 1.5mm var(--paper), 0 0 0 1.9mm var(--ink); background: #fff7e0; }
+[data-skin="chart"] .medal-lvl { background: var(--accent2); color: #fff7e0; font: 400 15pt var(--head); width: 10mm; height: 10mm; box-shadow: 0 0 0 .8mm var(--paper), 0 0 0 1.1mm var(--ink); right: -2mm; bottom: 0; }
+[data-skin="chart"] .kicker { font: 400 9.4pt/1.2 var(--body); letter-spacing: 0; text-transform: none; }
+[data-skin="chart"] .name { font: 400 38pt/1 var(--head); color: var(--ink); margin: 1mm 0 3mm; letter-spacing: 0; }
+[data-skin="chart"] .facts { gap: 1mm 7mm; }
+[data-skin="chart"] .facts small { text-transform: none; font-size: 8.2pt; font-weight: 400; }
+[data-skin="chart"] .facts em { font-style: normal; font-size: 8.4pt; }
+[data-skin="chart"] .band { grid-template-columns: repeat(6, minmax(0, 1fr)) 30mm; gap: 0; height: calc(43mm - 3mm * var(--d)); padding: 0 0 0 1mm; margin: calc(5mm * (.5 + .5 * var(--sp))) 0 calc(6mm * (.5 + .5 * var(--sp))); }
+[data-skin="chart"] .band .abil { height: 30mm; transform: translateY(var(--dy, 0)); }
+[data-skin="chart"] .abil:nth-of-type(1) { --dy: 4mm; }
+[data-skin="chart"] .abil:nth-of-type(2) { --dy: -4.6mm; }
+[data-skin="chart"] .abil:nth-of-type(3) { --dy: 3mm; }
+[data-skin="chart"] .abil:nth-of-type(4) { --dy: -4mm; }
+[data-skin="chart"] .abil:nth-of-type(5) { --dy: 4.4mm; }
+[data-skin="chart"] .abil:nth-of-type(6) { --dy: -3mm; }
+[data-skin="chart"] .band .abil small { font: 600 8.4pt/1 var(--body); letter-spacing: 0; text-transform: none; color: var(--ink); margin: 0; max-width: none; }
+[data-skin="chart"] .band .abil b { font: 400 19pt/1 var(--head); }
+[data-skin="chart"] .band .abil .score { border: 0; background: none; height: auto; min-width: 0; margin: 0; font: 400 8.4pt/1 var(--body); }
+[data-skin="chart"] .band-side { align-self: center; gap: 2.2mm; padding-left: 3mm; }
+[data-skin="chart"] .band-side .pill b { border: 0; background: none; font: 400 15pt/1 var(--head); min-width: 8mm; }
+[data-skin="chart"] .band-side .pill small { font: 400 7.8pt/1.05 var(--body); color: var(--ink); }
+[data-skin="chart"] .band-side .pill .tick { margin: 0 2.2mm; width: 3.6mm; height: 3.6mm; }
+[data-skin="chart"] .cols { grid-template-columns: 48mm minmax(0, 1fr) minmax(0, 1.08fr); gap: 6.5mm; }
+[data-skin="chart"] .box > h3 { color: var(--accent); border-bottom: .5pt solid var(--accent); padding-bottom: .5mm; }
+[data-skin="chart"] .sl-h { border-bottom: 0; color: var(--accent2); }
+[data-skin="chart"] .stat b { font: 400 23pt/1 var(--head); }
+[data-skin="chart"] :is(.stat, .hp-row, .hp-sub) small { text-transform: none; font-size: 8pt; font-weight: 400; letter-spacing: 0; }
+[data-skin="chart"] .hp-row b { font: 400 18pt/8mm var(--head); }
+[data-skin="chart"] .sk { font-size: 8.4pt; }
+[data-skin="chart"] .hero.small { margin-bottom: calc(4mm * var(--sp)); }
+[data-skin="chart"] .hero.small .name { font-size: 23pt; margin: 0; }

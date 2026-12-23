@@ -25,7 +25,7 @@
     </fieldset>
     {% if foes %}
     <fieldset class="aff-f" data-aff-if="how=open"><legend>Кто ещё в бою</legend>
-      <div class="aff-grid">{% for x in foes %}<label class="aff-opt"><input type="checkbox" name="foe" value="{{ x.key }}"><span><b>{{ x.name }}</b></span></label>{% endfor %}</div>
+      <div class="aff-grid">{% for x in foes %}<label class="aff-opt plate"><input type="checkbox" name="foe" value="{{ x.key }}"><span><b>{{ x.name }}</b></span></label>{% endfor %}</div>
     </fieldset>
     {% endif %}
     <div class="aff-foot"><button class="btn">{{ icon('u-poison') }} <span data-aff-text='at:{"now": "Попросить спасбросок", "midnight": "Отравить", "in": "Отравить"}'>Отравить</span></button><button type="button" class="btn btn-ghost" data-aff-go="now">Отмена</button></div>

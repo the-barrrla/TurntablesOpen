@@ -197,6 +197,179 @@ def flat(rec, var=None, base=None):
 KEEP = ("damage", "range", "props_add", "attack_bonus", "damage_bonus")
 
 
+# Заряды вещи, которые тратят, попав: строка «После попадания» в окне атаки (combat_rules.charge_addons). Строк может быть
+# несколько — тогда список, у каждой свой ключ k.
+# n — сколько зарядов можно за одно попадание, dice — кости за каждый; save — спасбросок цели, как у добавок умений (feats_data.SAVE),
+# ещё rounds — срок состояния и again — оно снимается спасброском в конце ходов цели. tmark — метка на цели без спасброска.
+# when: melee — рукопашная атака; у вещи, что не само оружие (worn), weapon — любая атака, кроме заклинаний, any — и заклинания,
+# hilt — немагическое рукопашное оружие. need: crit — только крит, nat20 — только «20» на к20, hurt — цель уже ранена;
+# under — у цели меньше стольких хитов; scare — не берёт тех, кого нельзя испугать; vs и not_vs — на кого действует и на кого нет
+# (вид существа), who — то же словами, если вид неизвестен; on — строка отмечена сама (с vs — когда вид цели подошёл). dt: weapon — вид урона самого оружия. react — уходит реакция. day — не заряд, а свойство k «раз в день» (DAILY),
+# free — без зарядов, late — заряд уйдёт, только если цель умрёт. title в спасброске — чем назвать его Мастеру, если имя строки не о том;
+# dread — при успехе цель испугана атакующим до until, если её вообще можно испугать. slay в спасброске — провал убивает: что записать Мастеру;
+# per — кости строки за каждый заряд внутри, all — нужны все столько зарядов, уходят разом и только если цель пережила удар; below — спасбросок
+# нужен, если после удара у цели меньше стольких хитов.
+# pay: hd — вместо заряда Кость Хитов (какая и сколько их, знает combat_plus.sources), one — крит кости строки не удваивает.
+# gate — кости строки решает спасбросок (при успехе урона нет), leech — половину прошедшего урона атакующий вернёт хитами.
+# heal: 1 — герой лечится на урон этой строки, "only" — на урон, который уже нанесло само оружие. skin — надевать не нужно, хватит настройки.
+# Ключ — запись справочника; таблица отдельно от записи, чтобы правка описания карандашом её не стёрла. Своя копия берёт её по like.
+CHARGE_HITS = {
+    "staff-of-striking": {"name": "Заряды посоха", "when": "melee", "n": 3, "dice": "1к6", "dt": "силовое поле"},
+    "staff-of-power": {"name": "Удар силы", "when": "melee", "n": 1, "dice": "1к6", "dt": "силовое поле"},
+    "staff-of-withering": {"name": "Увядание", "when": "melee", "n": 1, "dice": "2к10", "dt": "некротический", "ask": "цели — спасбросок Телосложения Сл 15",
+                           "save": {"ab": "con", "dc": 15, "fail": "час помехи на проверки и спасброски Силы и Телосложения",
+                                    "tmark": {"t": "Увядание: помеха на проверки и спасброски Силы и Телосложения", "rounds": 600,
+                                              "rf": "dis:ab:str,con dis:sv:str,con"}}},
+    "baba-yagas-mortar-and-pestle": {"name": "Заряды песта", "n": 3, "dice": "1к8", "dt": "силовое поле"},
+    "crystal-blade": {"name": "Хиты от излучения", "n": 1, "dice": "1к8", "dt": "излучение", "heal": "only", "ask": "вам столько хитов, сколько урона нанесло излучение"},
+    "lash-of-immolation": {"name": "Руна огня", "n": 1, "dice": "1к6", "dt": "огонь", "react": 1},
+    "ruinous-flail": {"name": "Отравление", "n": 1, "ask": "цели — спасбросок Телосложения Сл 15",
+                      "save": {"ab": "con", "dc": 15, "cond": "poisoned", "rounds": 10, "again": 1, "fail": "минута отравления и 2к4 некротического в начале каждого хода",
+                               "tmark": {"t": "Отравление от цепа: 2к4 некротического в начале каждого хода", "rounds": 10, "dot": "2к4 necrotic", "on": "poisoned"}}},
+    "stonemaker-war-pick": {"name": "Окаменение", "n": 1, "need": "crit", "under": 100, "ask": "цели — спасбросок Телосложения Сл 15",
+                            "save": {"ab": "con", "dc": 15, "cond": "petrified", "rounds": 4800, "fail": "окаменеет на 8 часов"}},
+    "nine-lives-stealer": {"name": "Вырвать жизнь", "n": 1, "need": "crit", "under": 100, "late": 1, "not_vs": ("undead", "construct"),
+                           "why": "на нежить и конструктов не действует", "who": "если это не нежить и не конструкт", "ask": "цели — спасбросок Телосложения Сл 15",
+                           "save": {"ab": "con", "dc": 15, "fail": "мгновенная смерть", "slay": "меч вырвал жизнь", "dt": "necrotic"}},
+    "hammer-of-thunderbolts": {"k": "giants", "name": "Погибель великанов", "n": 1, "need": "nat20", "free": 1, "vs": ("giant",),
+                               "who": "если это великан", "ask": "цели — спасбросок Телосложения Сл 17 или смерть",
+                               "save": {"ab": "con", "dc": 17, "fail": "мгновенная смерть", "slay": "погибель великанов", "dt": "thunder"}},
+    "dragon-slayer": {"k": "dragon", "name": "Урон дракону", "n": 1, "free": 1, "on": 1, "vs": ("dragon",), "who": "если это дракон",
+                      "dice": "3к6", "dt": "weapon", "ask": "при каждом попадании"},
+    "giant-slayer": {"k": "giant", "name": "Урон великану", "n": 1, "free": 1, "on": 1, "vs": ("giant",), "who": "если это великан",
+                     "dice": "2к6", "dt": "weapon", "ask": "при каждом попадании; цели — спасбросок Силы Сл 15 или падает",
+                     "save": {"ab": "str", "dc": 15, "cond": "prone", "title": "Убийца великанов", "fail": "сбит с ног"}},
+    "holy-avenger": {"k": "holy", "name": "Урон исчадиям и нежити", "n": 1, "free": 1, "on": 1, "vs": ("fiend", "undead"),
+                     "who": "если это исчадие или нежить", "dice": "2к10", "dt": "излучение", "ask": "при каждом попадании"},
+    "mace-of-disruption": {"k": "disrupt", "name": "Урон исчадиям и нежити", "n": 1, "free": 1, "on": 1, "vs": ("fiend", "undead"),
+                           "who": "если это исчадие или нежить", "dice": "2к6", "dt": "излучение",
+                           "ask": "осталось 25 хитов или меньше — спасбросок Мудрости Сл 15 или смерть",
+                           "save": {"ab": "wis", "dc": 15, "below": 26, "slay": "булава распада", "dt": "radiant", "dread": 1, "until": "end",
+                                    "title": "Булава распада", "fail": "мгновенная смерть"}},
+    "dagger-of-venom": {"k": "venom", "day": 1, "name": "Яд на клинке", "n": 1, "dice": "2к10", "dt": "яд",
+                        "ask": "яд нанесён заранее, действием; цели — спасбросок Телосложения Сл 15 или отравление",
+                        "save": {"ab": "con", "dc": 15, "gate": 1, "cond": "poisoned", "rounds": 10, "fail": "урон и минута отравления"}},
+    "acheron-blade": {"k": "dread", "day": 1, "name": "Тревога", "n": 1, "scare": 1, "ask": "следующий спасбросок цели с помехой",
+                      "tmark": {"t": "Помеха на следующий спасбросок: тревога от клинка Ахерона", "rf": "dis:sv", "uses": 1, "until": "end"}},
+    "staff-of-thunder-and-lightning": [
+        {"k": "lightning", "day": 1, "name": "Молния", "when": "melee", "n": 1, "dice": "2к6", "dt": "электричество"},
+        {"k": "thunder", "day": 1, "name": "Гром", "when": "melee", "n": 1, "ask": "цели — спасбросок Телосложения Сл 17 или ошеломление",
+         "save": {"ab": "con", "dc": 17, "cond": "stunned", "until": "end", "fail": "ошеломление до конца следующего хода"}}],
+    "rod-of-lordly-might": [
+        {"k": "drain", "day": 1, "name": "Вытягивание жизни", "when": "melee", "n": 1, "dice": "4к6", "dt": "некротический", "ask": "цели — спасбросок Телосложения Сл 17; вам половина урона хитами",
+         "save": {"ab": "con", "dc": 17, "gate": 1, "leech": 1, "fail": "урон, и половина его вернётся хитами владельцу жезла"}},
+        {"k": "paralysis", "day": 1, "name": "Паралич", "when": "melee", "n": 1, "ask": "цели — спасбросок Силы Сл 17",
+         "save": {"ab": "str", "dc": 17, "cond": "paralyzed", "rounds": 10, "again": 1, "fail": "паралич на минуту"}}],
+    "fate-cutter-shears": {"name": "Нить судьбы", "n": 1, "ask": "до долгого отдыха цели атаки по ней критические и на 19",
+                           "tmark": {"t": "Крит по цели на 19–20: нить судьбы перерезана", "until": ""}},
+    "donjons-sundering-sphere": {"name": "Сфера разрыва", "n": 1, "when": "hilt", "worn": 1, "skin": 1, "ask": "если шар в этой рукояти: цели — спасбросок Харизмы Сл 16",
+                                 "save": {"ab": "cha", "dc": 16, "until": "own", "fail": "изгнание до конца следующего хода цели",
+                                          "tmark": {"t": "В подпространстве: изгнание сферой разрыва"}}},
+    "rakdos-riteknife": [
+        {"k": "souls", "name": "Души в ноже", "n": 1, "per": "душу", "on": 1, "dice": "1к4", "dt": "некротический"},
+        {"k": "release", "name": "Отпустить все души", "n": 1, "all": 5, "react": 1, "ask": "если после удара у цели меньше 75 хитов, ей спасбросок Телосложения Сл 15 или смерть",
+         "save": {"ab": "con", "dc": 15, "below": 75, "slay": "Души из ритуального ножа", "dt": "necrotic", "fail": "мгновенная смерть"}}],
+    "hunters-coat": {"name": "Охотничье пальто", "n": 1, "dice": "1к10", "dt": "некротический", "when": "any", "worn": 1, "need": "hurt", "ask": "по раненой цели"},
+    "crown-of-the-wrath-bringer": {"k": "wrath", "name": "Гнев короны", "n": 1, "pay": "hd", "one": 1, "dt": "психический", "when": "any", "worn": 1},
+    "blood-fury-tattoo": {"name": "Кровавая ярость", "n": 1, "dice": "4к6", "dt": "некротический", "when": "weapon", "worn": 1, "skin": 1, "heal": 1, "ask": "вам столько же хитов"},
+}
+FATE_CUT = "fate-cutter-shears"          # метка «Ножниц, отсекающих судьбу»: любая атака по цели — крит с 19
+for _k, _h in CHARGE_HITS.items():       # дальше у каждой вещи — список строк
+    CHARGE_HITS[_k] = [dict(h, key=_k + (":" + h["k"] if h.get("k") else "")) for h in (_h if isinstance(_h, list) else [_h])]
+
+
+# Свойства «раз в день» без зарядов: у каждого свой счёт. Что уже было — data["used"] вещи; отметки снимает рассвет, у DAY_ENDS — сумерки
+# (items_plus.recharge_prompts). Нажимают их плашками на карточке вещи; те, что срабатывают от попадания, стоят и в окне атаки.
+DAILY = {
+    "staff-of-thunder-and-lightning": {"lightning": "Молния", "thunder": "Гром", "bolt": "Удар молнии", "clap": "Раскат грома", "both": "Гром и молния"},
+    "acheron-blade": {"temp": "Временные хиты", "dread": "Тревога"},
+    "dagger-of-venom": {"venom": "Яд на клинке"},
+    "rod-of-lordly-might": {"drain": "Вытягивание жизни", "paralysis": "Паралич", "fright": "Испуг"},
+}
+DAY_ENDS = {"acheron-blade": "dusk"}
+
+
+# Убитый этим оружием прибавляет ему заряд (turntables/item_powers.py): что сказать в логе.
+KILL_CHARGE = {"rakdos-riteknife": "душа убитого осталась внутри"}
+# К урону оружия — ещё один модификатор характеристики, не меньше 1 (inventory.weapon_attack).
+DAMAGE_ABIL = {"bloodshed-blade": "con"}
+
+
+# Последний заряд, на к20 выпала 1: plain — остаётся обычное оружие, bonus — остаётся только прибавка к атаке и урону. Прочие вещи гибнут.
+LAST_CHARGE = {"staff-of-striking": "plain", "staff-of-charming": "plain", "staff-of-the-woodlands": "plain", "staff-of-power": "bonus"}
+LAST_CHARGE_20 = {"staff-of-power": "1к8+2"}          # на 20 вещь возвращает часть зарядов
+CHARGED = ("mid", "rarity", "abil", "spell_atk", "spell_dc", "charges", "charges_max", "recharge", "recharge_when", "charge_risk")
+
+
+def rule_of(d, table):
+    """Строка таблицы для вещи героя: по записи справочника, у своей копии — по образцу (like)."""
+    for ident in (d.get("mid"), d.get("srd")):
+        hit = table.get(ident) or table.get(str((I.MAGIC.get(ident) or {}).get("like") or "").partition(":")[0])
+        if hit:
+            return hit
+    return None
+
+
+def last_charge_text(d):
+    """Чем грозит последний заряд — словами записи справочника: «на «1» посох становится обычным…»."""
+    return rule_of(d, {k: r["charge_risk"] for k, r in I.GEAR.items() if isinstance(r.get("charge_risk"), str)}) or "на 1 предмет разрушается"
+
+
+def last_charge_lost(name, d):
+    """Вещь после «1» на последнем заряде: (название, данные, строка для лога) или None — вещи больше нет."""
+    fate, base = rule_of(d, LAST_CHARGE), I.WEAPONS.get(d.get("srd") or "")
+    if not fate or not base:
+        return None
+    out = dict({k: v for k, v in d.items() if k not in CHARGED}, ac_bonus=0, save_bonus=0, notes="")
+    if fate == "bonus":
+        left = f"+{d.get('magic_bonus') or 0} к атаке и урону"
+        return name, dict(out, effect=left), f"посох теряет все свойства, кроме {left}"
+    out.update(magic=False, magic_bonus=0, effect="", attunement=False, attuned=False)
+    return base["name"] if name == (rule_of(d, I.GEAR) or {}).get("name") else name, out, "посох становится обычным боевым посохом"
+
+
+def day_ends(d):
+    """Когда свойства «раз в день» снова можно: dawn — на рассвете, dusk — в сумерки."""
+    return rule_of(d, DAY_ENDS) or "dawn"
+
+
+def daily(d):
+    """Свойства вещи «раз в день»: [{k, name, used}]. d — данные вещи героя."""
+    d = d or {}
+    return [] if d.get("unid") else [{"k": k, "name": n, "used": k in (d.get("used") or ())} for k, n in (rule_of(d, DAILY) or {}).items()]
+
+
+def charge_hits(d):
+    """Что даёт эта вещь при попадании: [{name, n, dice, dt, left, max, asleep, …}]. d — данные вещи героя."""
+    d = d or {}
+    if d.get("unid"):              # неопознанная о своих свойствах молчит
+        return []
+    asleep, out = bool(d.get("attunement") and not d.get("attuned")), []
+    for h in rule_of(d, CHARGE_HITS) or ():
+        if h.get("day"):
+            out.append(dict(h, left=int(h["k"] not in (d.get("used") or ())), max=1, till=day_ends(d), asleep=asleep))
+        elif h.get("per") or h.get("all"):
+            n = int(d.get("charges") or 0)
+            if n >= (h.get("all") or 1):
+                more = {"dice": f"{n}{h['dice'][1:]}", "ask": f"по {h['dice']} за {h['per']}, внутри {n}"} if h.get("per") else {}
+                out.append(dict(h, left=1, max=0, asleep=asleep, **more))
+        elif h.get("free") or h.get("pay"):
+            out.append(dict(h, left=1, max=0, asleep=asleep))
+        elif d.get("charges_max"):
+            out.append(dict(h, left=int(d.get("charges") or 0), max=int(d["charges_max"]), asleep=asleep))
+    return out
+
+
+def worn_hits(items):
+    """Вещи, которые добавляют заряды к удару любым оружием: пальто, татуировка, шар в рукояти. items — сумка героя."""
+    out = []
+    for i in items:
+        d = i["data"]
+        out += [dict(h, item=i["id"]) for h in (charge_hits(d) if i.get("qty", 1) > 0 else ())
+                if h.get("worn") and (d.get("equipped") or h.get("skin") and d.get("attuned"))]
+    return out
+
+
 def inherit(rec, source):
     """Своя копия (like = «id» или «id:вариант») берёт у образца то, чего в форме нет, — пока основа та же."""
     ident, _sep, k = str(rec.get("like") or "").partition(":")
@@ -208,6 +381,8 @@ def inherit(rec, source):
         for f in KEEP:
             if x.get(f):
                 rec[f] = x[f]
+    if "charges_start" in x and rec.get("charges"):          # копия ножа Ракдосов тоже начинает пустой
+        rec["charges_start"] = x["charges_start"]
 
 
 def as_magic(x):
@@ -275,7 +450,7 @@ def form_of(rec, var=None, base=None):
     if x.get("attune"):
         out["attunement"] = "1"
     if x.get("charges"):
-        out.update(charges_max=str(x["charges"]), charges=str(x["charges"]), recharge=x.get("recharge") or "",
+        out.update(charges_max=str(x["charges"]), charges=str(x.get("charges_start", x["charges"])), recharge=x.get("recharge") or "",
                    recharge_when=x.get("recharge_when") or "dawn", charge_risk="1" if x.get("charge_risk") else "")
     if x.get("abil"):
         out["abil"] = json.dumps(x["abil"], ensure_ascii=False)
@@ -362,7 +537,10 @@ def facts(x, rec=None):
     if x.get("charges"):
         when = {"long": "на долгом отдыхе", "short": "на коротком отдыхе"}.get(x.get("recharge_when") or whole.get("recharge_when"), "на рассвете")
         back = x.get("recharge") or whole.get("recharge")
-        s = f"{x['charges']}, " + (f"{when} возвращается {back}" if back else "не восстанавливаются")
+        roll = x.get("charges_roll") or whole.get("charges_roll")
+        s = (f"{roll} (бросает Мастер при находке), " if roll else f"{x['charges']}, ") + (f"{when} возвращается {back}" if back else "не восстанавливаются")
+        if whole.get("charges_start") == 0 or x.get("charges_start") == 0:
+            s = f"до {x['charges']}, сначала пусто: по одному за каждого убитого этим оружием"
         risk = x.get("charge_risk") or whole.get("charge_risk")
         out.append(("Заряды", s + ("; после последнего заряда — к20" + (f": {risk}" if isinstance(risk, str) else "") if risk else "")))
     if x.get("weight"):

@@ -1,0 +1,50 @@
+/* Что можно менять в каждом стиле: краски, детали, место портрета, обработка снимка по умолчанию.
+   details: id — метка рисунка (data-d), off — по умолчанию выключена, mv — можно двигать. */
+(function () {
+  var S = window.PrintSkins;
+  S.fonts = {
+    forum: {n: 'Форум', css: "'Forum', serif", w: 400}, prata: {n: 'Прата', css: "'Prata', serif", w: 400}, kurale: {n: 'Курале', css: "'Kurale', serif", w: 400}, unicase: {n: 'Рукопись', css: "'Cormorant Unicase', serif", w: 700},
+    ruslan: {n: 'Устав', css: "'Ruslan Display', serif", w: 400}, playfair: {n: 'Газета', css: "'Playfair Display', serif", w: 700}, caveat: {n: 'От руки', css: "'Caveat', cursive", w: 700}, ptmono: {n: 'Машинка', css: "'PT Mono', monospace", w: 400}, golos: {n: 'Прямой', css: "'Golos Text', sans-serif", w: 700}
+  };
+  function ink(n, v) { return {n: n, v: v || {}}; }
+  function d(id, n, mv, off) { return {id: id, n: n, mv: !!mv, off: !!off}; }
+  var M = S.meta;
+  M.old = {orn: {ins: [4, 4, 4, 4], k: .95}, n: 'Классика', say: 'Гербовые щиты и четыре вида бумаги', port: 'right', ph: {fx: 'raw'}, inks: [ink('Своя')], details: []};
+  M.night = {n: 'Созвездие', say: 'Характеристики — звёзды одного созвездия', ph: {fx: 'raw'}, port: 'right', tones: [['', 'Ночь'], ['light', 'Днём, на белом']],
+    inks: [ink('Золото'), ink('Лёд', {'--accent': '#a9dcf0', '--accent2': '#cfe6ff', '--sky1': '#17406b', '--sky2': '#123a50'}), ink('Заря', {'--accent': '#ffb199', '--accent2': '#f0c0d8', '--sky1': '#5a2350', '--sky2': '#4a2438'}), ink('Сияние', {'--accent': '#a6efc0', '--accent2': '#bfe9ea', '--sky1': '#0f4a4c', '--sky2': '#164a35'})],
+    details: [d('stars', 'Звёздная россыпь'), d('orbit', 'Орбиты у портрета', 1), d('link', 'Линия созвездия'), d('hills', 'Горы внизу'), d('tower', 'Башня', 1)]};
+  M.codex = {n: 'Рукопись', say: 'Поля средневековой книги, характеристики — золотые медальоны', ph: {fx: 'raw'}, port: 'left', inks: [ink('Киноварь и лазурь'), ink('Зелень', {'--accent': '#2f6a3c', '--accent2': '#7a3a12'}), ink('Пурпур', {'--accent': '#6b2a6e', '--accent2': '#8a5a12'}), ink('Сепия', {'--accent': '#6a3f1c', '--accent2': '#3a2a1a'})],
+    details: [d('vine', 'Лоза с листьями'), d('bar', 'Планка на поле')]};
+  M.gazette = {n: 'Газета', say: 'Имя героя — название газеты, портрет — снимок первой полосы', ph: {fx: 'dots', pow: 100}, perm: false, inks: [ink('Чёрная'), ink('Синяя', {'--ink': '#1b2a52', '--accent': '#1b2a52', '--accent2': '#1b2a52'}), ink('Бурая', {'--ink': '#3d2413', '--accent': '#3d2413', '--accent2': '#3d2413'})], details: [d('date', 'Строка с датой'), d('rules', 'Линейки между колонками')]};
+  M.blueprint = {n: 'Чертёж', say: 'Герой как изделие: выноски, оси, основная надпись', ph: {fx: 'tint', pow: 100}, tones: [['', 'Белая калька'], ['dark', 'Синька']], inks: [ink('Синяя'), ink('Чёрная тушь', {'--ink': '#1c1e22', '--accent': '#1c1e22', '--strong': '#1c1e22', '--muted': '#666b73', '--line': 'rgba(28,30,34,.32)', '--grid': 'rgba(28,30,34,.07)'}), ink('Зелёная', {'--ink': '#1d4d3a', '--accent': '#1d5c44', '--strong': '#1d4d3a', '--muted': '#5a8573', '--line': 'rgba(29,92,68,.34)', '--grid': 'rgba(29,92,68,.09)'})],
+    details: [d('grid', 'Миллиметровка'), d('leads', 'Выноски к портрету'), d('axis', 'Осевые линии'), d('side', 'Графы на поле')]};
+  M.dossier = {orn: {ins: [12.6, 9.2, 8.8, 18.4], k: .56}, n: 'Личное дело', say: 'Папка с машинописью, снимком на скрепке и печатью', ph: {fx: 'old', pow: 70}, port: 'right', inks: [ink('Красная печать'), ink('Синяя печать', {'--stamp': '#2a4d8f', '--accent2': '#2a4d8f'}), ink('Лиловая печать', {'--stamp': '#6a3a86', '--accent2': '#6a3a86'})],
+    details: [d('clip', 'Скрепка на снимке', 1), d('stamp', 'Печать с уровнем', 1), d('holes', 'Дырочки дырокола')]};
+  M.rose = {n: 'Витраж', say: 'Портрет в сердце розы, списки в стрельчатых окнах', ph: {fx: 'raw'}, inks: [ink('Цветное стекло')], details: [d('lancet', 'Окна вокруг списков'), d('pane', 'Цветное стекло в окнах'), d('mosaic', 'Мозаика второй страницы')]};
+  M.chart = {n: 'Морская карта', say: 'Характеристики — острова: линий высот столько, каков модификатор', ph: {fx: 'raw'}, port: 'left', inks: [ink('Бирюза'), ink('Шторм', {'--sea': '#a9b7c6', '--deep': '#7d90a5', '--accent': '#2c4562'}), ink('Закат', {'--sea': '#e9c3a4', '--deep': '#d79c78', '--accent': '#7a3a24', '--accent2': '#1f5a68'}), ink('Тушь', {'--sea': '#e6dcc2', '--deep': '#cbbd9a', '--accent': '#4a3c22', '--accent2': '#8a2a1a'})],
+    details: [d('mapframe', 'Градусная рамка'), d('rhumb', 'Румбы'), d('waves', 'Волны'), d('route', 'Маршрут'), d('cross', 'Крест у сильнейшей', 1), d('compass', 'Роза ветров', 1)]};
+  M.stitch = {n: 'Вышивка', say: 'Крестик по льну, характеристики — ромбы одной ленты', ph: {fx: 'raw'}, port: 'right', inks: [ink('Красная и чёрная'), ink('Синяя', {'--accent': '#1f4a8c', '--line': 'rgba(31,74,140,.3)'}), ink('Зелёная', {'--accent': '#23683f', '--line': 'rgba(35,104,63,.3)'}), ink('Чёрная с золотом', {'--accent': '#a87a1c', '--line': 'rgba(168,122,28,.34)'})],
+    details: [d('ribbons', 'Ленты сверху и снизу'), d('sides', 'Дорожки по бокам'), d('flowers', 'Цветки между ромбами'), d('weave', 'Полотно')]};
+  M.deco = {n: 'Ар-деко', say: 'Характеристики — башни, высота каждой по значению', ph: {fx: 'raw'}, inks: [ink('Золото'), ink('Серебро', {'--gold': '#c3ccd6', '--accent': '#5c6875', '--line': 'rgba(92,104,117,.36)', '--night': '#10141a'}), ink('Изумруд', {'--night': '#0c2a22', '--gold': '#dcb866'}), ink('Бордо', {'--night': '#33090f', '--gold': '#e0b070', '--accent': '#8a2430', '--line': 'rgba(138,36,48,.34)'})], details: [d('rays', 'Лучи'), d('base', 'Линия внизу')]};
+  M.field = {orn: {ins: [3.2, 3.2, 3.2, 14], k: .92}, n: 'Походный дневник', say: 'Тетрадь в клетку, запись от руки, хиты на жёлтом листке', ph: {fx: 'raw'}, port: 'right', inks: [ink('Синие чернила'), ink('Чёрные чернила', {'--ink': '#23211f', '--accent': '#23211f', '--muted': '#6a655e'}), ink('Карандаш', {'--ink': '#4b4a4c', '--accent': '#4b4a4c', '--muted': '#85838a', '--accent2': '#8c4a3c'})],
+    details: [d('spiral', 'Пружина'), d('grid', 'Клетка'), d('tape', 'Скотч на снимке', 1), d('pin', 'Кнопка на листке', 1), d('marker', 'Маркер на заголовках'), d('hot', 'Второй обвод сильной')]};
+  M.eclipse = {n: 'Затмение', say: 'Портрет закрывает багровое солнце, характеристики — чёрная аркада', ph: {fx: 'raw'}, port: 'left', tones: [['', 'Костяная бумага'], ['dark', 'Чёрная']],
+    inks: [ink('Багрянец'), ink('Ледяное', {'--blood': '#1f5f86', '--glow': '#b9ecff', '--sky1': '#070d14', '--sky2': '#0d2a40', '--accent': '#1b5a80', '--accent2': '#1b5a80'}), ink('Ядовитое', {'--blood': '#3d7a1f', '--glow': '#dcff9a', '--sky1': '#080d06', '--sky2': '#152c10', '--accent': '#376b1c', '--accent2': '#376b1c'}), ink('Золотое', {'--blood': '#a8701a', '--glow': '#ffe3a0', '--sky1': '#0f0a05', '--sky2': '#3a240a', '--accent': '#8a5a12', '--accent2': '#8a5a12'})],
+    details: [d('corona', 'Лучи затмения'), d('embers', 'Искры'), d('peaks', 'Горы'), d('castle', 'Замок', 1), d('birds', 'Птицы', 1), d('moon', 'Затмение второй страницы')]};
+  M.arcade = {orn: {k: .95}, n: 'Картридж', say: 'Экран карманной приставки: шкалы и хиты клетками', ph: {fx: 'pixel', pow: 100}, port: 'left', inks: [ink('Зелёный экран'), ink('Янтарь', {'--paper': '#f6e3bd', '--pix': '#fff6e0', '--ink': '#3a220c', '--muted': '#7a5a34', '--mid': '#d99a3c', '--accent': '#3a220c', '--accent2': '#3a220c', '--line': 'rgba(58,34,12,.26)', '--photo-ink': '#3a220c', '--photo-paper': '#fff6e0'}), ink('Сумерки', {'--paper': '#d9dcf2', '--pix': '#f5f6ff', '--ink': '#232350', '--muted': '#5c5f92', '--mid': '#8d8fd6', '--accent': '#232350', '--accent2': '#232350', '--line': 'rgba(35,35,80,.24)', '--photo-ink': '#232350', '--photo-paper': '#f5f6ff'}), ink('Чёрно-белый', {'--paper': '#fff', '--pix': '#fff', '--ink': '#111', '--muted': '#555', '--mid': '#b9b9b9', '--accent': '#111', '--accent2': '#111', '--line': 'rgba(0,0,0,.24)', '--photo-ink': '#111', '--photo-paper': '#fff'})],
+    details: [d('cells', 'Хиты клетками'), d('ground', 'Земля'), d('skull', 'Череп', 1), d('potion', 'Зелье', 1), d('slime', 'Слизень', 1), d('torch', 'Факел', 1), d('chest', 'Сундук', 1)]};
+  M.table = {orn: {ins: [2.8, 2.8, 2.8, 2.8], k: .85}, n: 'За столом', say: 'Лист лёжа, четыре колонки, крупные числа без украшений', land: true, ph: {fx: 'raw'}, port: 'left', inks: [ink('Цвет по разделам'), ink('Чёрно-белый', {'--def': '#14161a', '--chk': '#14161a', '--hit': '#14161a', '--abl': '#14161a'})], details: []};
+  S.order = ['night', 'codex', 'gazette', 'blueprint', 'dossier', 'rose', 'chart', 'stitch', 'deco', 'field', 'eclipse', 'arcade', 'table'];
+  /* готовые перестановки: колонки целиком, вещи на первой странице, заметки на первой */
+  S.presets = function (key) {
+    var L = S.lays[key] || S.lays.old, F = S.flow, n = L.length, out = [{id: 'own', n: 'Как в стиле', v: null}], perm = (S.meta[key] || {}).perm !== false;
+    function p(id, name, w) { out.push({id: id, n: name, v: {p1: w.map(function (j) { return L[j].slice(); }), w: w, flow: F.slice()}}); }
+    if (perm && n === 3) { p('mirror', 'Зеркально', [2, 1, 0]); p('fight', 'Бой слева', [1, 0, 2]); p('mid', 'Умения в середине', [0, 2, 1]); }
+    if (perm && n === 2) p('mirror', 'Зеркально', [1, 0]);
+    if (perm && n === 4) { p('mirror', 'Зеркально', [3, 2, 1, 0]); p('fight', 'Бой слева', [2, 0, 1, 3]); }
+    var at = L.map(function (a) { return a.indexOf('atk'); }).findIndex(function (i) { return i >= 0; });
+    function mod(id, name, take, put) { var q = L.map(function (a) { return a.filter(function (k) { return take.indexOf(k) < 0 && k !== 'vig'; }); }), fl = take.filter(function (k) { return F.indexOf(k) < 0; }).concat(F.filter(function (k) { return put.indexOf(k) < 0; })); q[at] = q[at].concat(put); if (take.length) { fl = F.filter(function (k) { return put.indexOf(k) < 0; }); var i = fl.indexOf('pers'); fl.splice(i < 0 ? 0 : i, 0, take[0]); } out.push({id: id, n: name, v: {p1: q, flow: fl}}); }
+    mod('gear', 'Вещи на первой', ['prof'], ['gear']); mod('notes', 'Заметки на первой', [], ['notes']);
+    return out;
+  };
+})();

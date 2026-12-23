@@ -14,6 +14,7 @@ _DIR = os.path.dirname(os.path.abspath(__file__))
 BOOKS = [
     ("mm", "Monster Manual"),
     ("dmg", "Dungeon Master's Guide"),
+    ("phb", "Player's Handbook"),                   # сокол: остальные звери книги — в SRD
     ("motm", "Monsters of the Multiverse"),
     ("sais", "Spelljammer: Adventures in Space"),
     ("ftod", "Fizban's Treasury of Dragons"),
@@ -35,7 +36,7 @@ PARTS = ("traits", "actions", "bonus", "reactions", "legendary")
 CORE = "Monster Manual"                    # книга существ SRD (static/monsters.json)
 # короткие подписи в списке; у книг приключений (существа из описаний заклинаний) — сокращения dnd.su
 SHORT = {
-    "Monster Manual": "MM", "Dungeon Master's Guide": "DMG", "Monsters of the Multiverse": "MotM",
+    "Monster Manual": "MM", "Dungeon Master's Guide": "DMG", "Player's Handbook": "PHB", "Monsters of the Multiverse": "MotM",
     "Spelljammer: Adventures in Space": "SAiS", "Fizban's Treasury of Dragons": "FToD", "Guildmasters' Guide to Ravnica": "GGR",
     "Explorer's Guide to Wildemount": "EGtW", "Bigby Presents: Glory of the Giants": "BGG",
     "Planescape: Adventures in the Multiverse": "PSA", "Mythic Odysseys of Theros": "MOT", "Acquisitions Incorporated": "AI",

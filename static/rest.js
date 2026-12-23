@@ -2,7 +2,8 @@
    Сумма кругов выбранных ячеек — не выше предела (data-limit); ячейка, которая не поместится, — серым с причиной; «Вернуть ячейки» — только с выбором. */
 (function () {
   'use strict';
-  var f = document.querySelector('.rest-recover'); if (!f) return;
+  // у мультикласса (волшебник и друид Круга земли) восстановлений два — каждая форма считает свою сумму
+  document.querySelectorAll('.rest-recover').forEach(function (f) {
   var lim = +f.dataset.limit, sumEl = f.querySelector('.rr-sum'), go = f.querySelector('.rr-go');
   function update() {
     var sum = 0;
@@ -18,4 +19,5 @@
   }
   f.addEventListener('change', update);
   update();
+  });
 })();

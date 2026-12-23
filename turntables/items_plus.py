@@ -2,7 +2,9 @@
 
 - Заряды: «Заряды 7/7», «Восстановление 1к6+1 на рассвете», «Риск разрушения»; заклинание из жезла тратит заряды;
   на рассвете по календарю (или на отдыхе) владелец видит окно «Жезл: впишите, сколько восстановилось (1к6+1)»;
-  потрачен последний заряд и есть риск — «Бросьте к20: на 1 предмет разрушается».
+  потрачен последний заряд и есть риск — «Бросьте к20: на 1 предмет разрушается» (у посохов — что сказано в книге).
+- «Раз в день» без зарядов («Посох грома и молний»): у каждого свойства своя плашка на карточке вещи — «ещё можно» или «уже было»
+  (data["used"]). Отметку снимает рассвет, у «Клинка Ахерона» — сумерки, без календаря — утро после долгого отдыха.
 - Неопознанный предмет: видимое название («Странный меч») и «вы не знаете его свойств»; «Опознать заклинанием»,
   «Изучить на коротком отдыхе», «Отпить» — просьба Мастеру; «Открыть свойства» — настоящее название и описание.
   Проклятие скрыто и после опознания; от настройки на проклятый предмет отказаться нельзя до «Снятия проклятия».
@@ -16,7 +18,7 @@ import re
 
 from flask import abort, g, redirect, request, url_for
 
-from turntables import medkit
+from turntables import magic_items, medkit
 from turntables import rule_nums as RN
 
 SCHEMA = """
@@ -32,6 +34,7 @@ CREATE TABLE IF NOT EXISTS item_prompts (        -- окна предметов 
 );
 """
 WHEN = {"dawn": "на рассвете", "long": "на долгом отдыхе", "short": "на коротком отдыхе"}
+DAY = {"dawn": 360, "dusk": 1080}          # минута суток: рассвет — 06:00, сумерки — 18:00
 # источник света по названию вещи; сколько горит — числа правил кампании (turntables/rule_nums.py: torch_h, candle_h…)
 LIGHTS = [("факел", "torch"), ("свеч", "candle"), ("бычий глаз", "bullseye"), ("фонар", "hooded"), ("ламп", "lamp")]
 OIL_LIGHTS = ("hooded", "bullseye", "lamp")          # горят на фляге масла, остальные сгорают сами
@@ -83,11 +86,16 @@ def ammo_stem(weapon_name, srd=""):
     return next((ammo for gun, ammo in GUN_STEMS if gun in low), "")
 
 
-def dawns_between(old, new):
-    """Сколько рассветов (06:00) прошло между двумя моментами календаря (минуты)."""
+def dawns_between(old, new, at=DAY["dawn"]):
+    """Сколько рассветов прошло между двумя моментами календаря (минуты); at — другая минута суток."""
     if old is None or new is None or new <= old:
         return 0
-    return (new - 360) // 1440 - (old - 360) // 1440
+    return (new - at) // 1440 - (old - at) // 1440
+
+
+def day_turns(old, new):
+    """Что наступило между двумя моментами календаря: («dawn», «dusk»), одно из них или ()."""
+    return tuple(k for k, at in DAY.items() if dawns_between(old, new, at))
 
 
 def veil(d):
@@ -114,6 +122,8 @@ def install(a):
     app, get_db = a.app, a.get_db
     app.jinja_env.globals["recharge_when_names"] = WHEN
     app.jinja_env.globals["light_minutes"] = light_minutes
+    app.jinja_env.globals["item_daily"] = magic_items.daily
+    app.jinja_env.globals["item_day_ends"] = magic_items.day_ends
 
     def item_and_char(iid):
         row = get_db().execute("SELECT * FROM items WHERE id = ? AND owner_kind = 'pc'", (iid,)).fetchone()
@@ -126,11 +136,12 @@ def install(a):
         sets = ", ".join(["data = ?"] + [f"{k} = ?" for k in cols])
         get_db().execute(f"UPDATE items SET {sets} WHERE id = ?", (json.dumps(data, ensure_ascii=False), *cols.values(), iid))
 
-    def prompt(cid, chid, iid, kind, data):
+    def prompt(cid, chid, iid, kind, data, snap=None):
         pid = get_db().execute("INSERT INTO item_prompts (campaign_id, character_id, item_id, kind, data, created_at) VALUES (?, ?, ?, ?, ?, ?)",
                                (cid, chid, iid, kind, json.dumps(data, ensure_ascii=False), a.now())).lastrowid
-        if g.get("clock_snap") is not None:       # окно открыл отдых или сдвиг часов: их отмена его и уберёт
-            g.clock_snap._add(f"row:item_prompts:{pid}", None)
+        for s in (g.get("clock_snap"), snap):       # окно открыл отдых, сдвиг часов или действие: их отмена его и уберёт
+            if s is not None:
+                s._add(f"row:item_prompts:{pid}", None)
         a.bump(cid)
 
     # ---------------- заряды ----------------
@@ -151,12 +162,38 @@ def install(a):
         store(iid, d, qty=qty)
         a.item_log(ch, f"«{row['name']}»: заряды {before} → {d['charges']}", snap)
         if delta < 0 and d["charges"] == 0 and before > 0 and d.get("charge_risk"):
-            prompt(ch["campaign_id"], ch["id"], iid, "break", {"name": row["name"]})
+            prompt(ch["campaign_id"], ch["id"], iid, "break", {"name": row["name"], "risk": magic_items.last_charge_text(d)})
         get_db().commit()
         return a.item_back(ch)
 
-    def spend_charges(row, n, notes):
-        """Из «⚡ Действия»: заклинание из жезла тратит заряды. Возвращает строку траты или None (у предмета нет зарядов)."""
+    def day_mark(row, k, on, snap=None):
+        """Отметить, что свойство «раз в день» уже было, или снять отметку."""
+        d = json.loads(row["data"] or "{}")
+        if snap is not None:
+            snap.item(row["id"])
+        d["used"] = [x for x in d.get("used") or [] if x != k] + ([k] if on else [])
+        store(row["id"], d)
+
+    a.item_day_mark = day_mark
+
+    @app.route("/item/<int:iid>/daily", methods=["POST"])
+    @a.login_required
+    def item_day(iid):
+        row, ch, d = item_and_char(iid)
+        if not a.can_edit(ch):
+            abort(403)
+        x = next((x for x in magic_items.daily(d) if x["k"] == request.form.get("k")), None)
+        if x is None:
+            abort(400)
+        snap = a.Snapshot()
+        day_mark(row, x["k"], not x["used"], snap)
+        a.item_log(ch, f"«{row['name']}»: {x['name']} — " + ("снова можно" if x["used"] else "уже было"), snap)
+        get_db().commit()
+        return a.item_back(ch)
+
+    def spend_charges(row, n, notes, snap=None):
+        """Из «⚡ Действия»: заклинание из жезла и удар посохом тратят заряды. Возвращает строку траты или None (у предмета нет
+        зарядов). snap — снимок действия: «Отменить» вернёт заряды и закроет окно последнего заряда."""
         d = json.loads(row["data"] or "{}")
         if not d.get("charges_max"):
             return None
@@ -165,20 +202,28 @@ def install(a):
             notes.append(f"«{row['name']}»: зарядов {before}, нужно {n}.")
             return f"«{row['name']}»: зарядов не хватило"
         d["charges"] = before - n
+        if snap is not None:
+            snap.item(row["id"])
         store(row["id"], d)
         if d["charges"] == 0 and d.get("charge_risk"):
             ch = a.get_character(row["owner_id"])
-            prompt(ch["campaign_id"], ch["id"], row["id"], "break", {"name": row["name"]})
-            notes.append(f"«{row['name']}»: последний заряд. Бросьте к20: на 1 предмет разрушается.")
+            risk = magic_items.last_charge_text(d)
+            prompt(ch["campaign_id"], ch["id"], row["id"], "break", {"name": row["name"], "risk": risk}, snap)
+            notes.append(f"«{row['name']}»: последний заряд. Бросьте к20: {risk}.")
         return f"{row['name']}: заряды −{n} → {d['charges']}/{d['charges_max']}"
 
     a.item_spend_charges = spend_charges
 
     def recharge_prompts(cid, chars, when):
-        """Отдых или рассвет: окна «впишите, сколько восстановилось» у владельцев предметов с зарядами."""
+        """Отдых, рассвет или сумерки: окна «впишите, сколько восстановилось» у владельцев предметов с зарядами, а отметки
+        «раз в день» снимаются сами."""
         for ch in chars:
             for i in a.load_items(ch["id"]):
                 d = i["data"]
+                if d.get("used") and magic_items.day_ends(d) in when:
+                    if g.get("clock_snap") is not None:
+                        g.clock_snap.item(i["id"])
+                    store(i["id"], dict(d, used=[]))
                 if d.get("charges_max") and d.get("recharge") and d.get("recharge_when") in when and int(d.get("charges") or 0) < d["charges_max"]:
                     prompt(cid, ch["id"], i["id"], "recharge", {"name": i["name"], "formula": d["recharge"]})
 
@@ -191,7 +236,7 @@ def install(a):
                                   " WHERE ch.owner_id = ? AND p.status = 'open' ORDER BY p.id", (uid,)):
             d = json.loads(r["data"] or "{}")
             text = {"recharge": f"«{d.get('name')}»: впишите, сколько зарядов восстановилось ({d.get('formula')}).",
-                    "break": f"«{d.get('name')}»: потрачен последний заряд. Бросьте к20: на 1 предмет разрушается.",
+                    "break": f"«{d.get('name')}»: потрачен последний заряд. Бросьте к20: {d.get('risk') or 'на 1 предмет разрушается'}.",
                     "pickup": f"После боя можно подобрать половину боеприпасов («{d.get('name')}»): {d.get('half')} из {d.get('spent')}."}[r["kind"]]
             out.append({"key": f"ip-{r['id']}", "type": "itemp", "kind": r["kind"], "text": text, "url": url_for("item_prompt", pid=r["id"])})
         return out
@@ -226,9 +271,16 @@ def install(a):
             v = request.form.get("value", type=int)
             if v is None or not 1 <= v <= 20:
                 return {"ok": False, "error": "Впишите число от 1 до 20."}, 400
-            if v == 1:
+            lost, more = magic_items.last_charge_lost(item["name"], d) if v == 1 else None, magic_items.rule_of(d, magic_items.LAST_CHARGE_20)
+            if lost:                    # посох ударов — уже обычный боевой посох, но он у героя в руках
+                store(item["id"], lost[1], name=lost[0])
+                text = f"«{item['name']}»: выпала 1, {lost[2]}"
+            elif v == 1:
                 db.execute("DELETE FROM items WHERE id = ?", (item["id"],))
                 text = f"«{item['name']}»: выпала 1, предмет рассыпается"
+            elif v == 20 and more:
+                prompt(r["campaign_id"], ch["id"], item["id"], "recharge", {"name": item["name"], "formula": more}, snap)
+                text = f"«{item['name']}»: к20 = 20, заряды возвращаются ({more})"
             else:
                 text = f"«{item['name']}»: к20 = {v}, предмет цел"
         elif r["kind"] == "pickup" and item:
@@ -350,15 +402,15 @@ def install(a):
                     qty = i["qty"] - 1 if light_of(i["name"]) not in (None, *OIL_LIGHTS) else i["qty"]
                     get_db().execute("UPDATE items SET data = ?, qty = ? WHERE id = ?", (json.dumps(d, ensure_ascii=False), max(0, qty), i["id"]))
                     a.notify_owner(ch, f"«{i['name']}» догорел" + ("" if qty == i["qty"] else " (сгорел один)"), url_for("character_view", cid=ch["id"]) + "#inventory")
-        if dawns_between(old, new):
-            recharge_prompts(cid, chars, ("dawn",))
+        if day_turns(old, new):
+            recharge_prompts(cid, chars, day_turns(old, new))
 
     a.world_time_moved = time_moved
 
     def dawn_passed(cid, old, new):
         """Рассвет в пути: переход по карте двигает часы мимо world_time_moved."""
-        if dawns_between(old, new):
-            recharge_prompts(cid, a.load_characters("c.campaign_id = ?", (cid,)), ("dawn",))
+        if day_turns(old, new):
+            recharge_prompts(cid, a.load_characters("c.campaign_id = ?", (cid,)), day_turns(old, new))
 
     a.items_dawn_passed = dawn_passed
 

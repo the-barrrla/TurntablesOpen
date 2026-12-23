@@ -12,6 +12,8 @@ gs = {"ab": "dex", "half": True, "parts": [{"n": 28, "dt": "fire"}]}
 ok(GS.outcome({"ok": True}, gs)[0][0]["n"] == 14 and GS.outcome({"ok": False}, gs)[0][0]["n"] == 28, "успех — половина, провал — полный")
 ok(GS.outcome({"ok": True, "evasion": True}, gs)[0][0]["n"] == 0 and GS.outcome({"ok": False, "evasion": True}, gs)[0][0]["n"] == 14,
    "Увёртливость: успех — 0, провал — половина")
+ok(all(GS.outcome({"ok": ok_, "evasion": True}, dict(gs, half=False, keep=True))[0][0]["n"] == 28 for ok_ in (True, False)),
+   "урон не зависит от спасброска — весь и при успехе, и «Увёртливость» его не делит")
 
 gm, pl, pl2 = client("gm", admin=True, create=False), client("pl", create=False), client("pl2", create=False)
 cid = q("SELECT id FROM campaigns WHERE status='current'")[0]["id"]
@@ -86,7 +88,23 @@ gm.post(f"/gsave/{gid}/gm", data={"csrf_token": gm.t, "action": "apply"})
 vs = json.loads(q("SELECT state FROM combatants WHERE id=?", (vamp,))[0]["state"])
 ok(any(c["key"] == "restrained" for c in vs["conditions"]), "«Все враги — провал»: вампир опутан")
 html = gm.get(f"/campaign/{cid}/action?actor=pc:{elara}").get_data(as_text=True)
-ok("цели делают спасбросок" in html, "в форме — «Спасбросок целей»")
+ok("Спасбросок целей" in html and 'name="gs_on"' in html, "в форме — «Спасбросок целей»")
+
+# «Луч болезни»: луч попал — урон весь, а спасбросок только от отравления
+x("UPDATE combatants SET hp=30, hp_max=30, state='{}' WHERE id IN (?, ?)", (g1, g2))
+pl2.post(f"/campaign/{cid}/action", data={"csrf_token": pl2.t, "actor": f"pc:{elara}", "type": "spell", "desc": "Луч болезни", "econ": "action",
+                                         "effect": "damage", "amount": "9", "dtype": "яд", "gs_on": "1", "gs_ab": "con", "gs_dc": "13", "gs_half": "all",
+                                         "cond": "poisoned", "target": [f"en:{g1}", f"en:{g2}"]})
+gid = q("SELECT id FROM group_saves ORDER BY id DESC")[0]["id"]
+data = json.loads(q("SELECT data FROM group_saves WHERE id=?", (gid,))[0]["data"])
+ok(data.get("keep") and not data["half"], "«При успехе: весь урон» дошло до спасброска, половины нет")
+ok("урон и при успехе" in gm.get(f"/campaign/{cid}/party").get_data(as_text=True), "Мастер видит это на карточке спасброска")
+gm.post(f"/gsave/{gid}/gm", data={"csrf_token": gm.t, "action": "ok", "row": f"en:{g1}"})
+gm.post(f"/gsave/{gid}/gm", data={"csrf_token": gm.t, "action": "fail", "row": f"en:{g2}"})
+gm.post(f"/gsave/{gid}/gm", data={"csrf_token": gm.t, "action": "apply"})
+sick = {i: "poisoned" in str(q("SELECT state FROM combatants WHERE id=?", (i,))[0]["state"]) for i in (g1, g2)}
+ok(hp(g1) == 21 and hp(g2) == 21, f"урон 9 получили оба: {hp(g1)}, {hp(g2)}")
+ok(sick == {g1: False, g2: True}, "отравлен только проваливший")
 
 # ================================================================ реакция на урон без броска атаки
 def pc(who, **kw):

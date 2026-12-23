@@ -11,7 +11,7 @@
     <div class="seg radio-seg"><label><input type="radio" name="fail" value=""{{ ' checked' if not soon }}><span>Решу по итогам</span></label><label><input type="radio" name="fail" value="short"{{ ' checked' if soon }}><span>Короткое<i class="aff-unit">, минуты</i></span></label><label><input type="radio" name="fail" value="long"><span>Долгое<i class="aff-unit">, часы</i></span></label></div>
     <small>Игроки увидят «Спасбросок: Харизма» и ваши слова. Что вышло, узнаете только вы.</small></div>
   <fieldset class="fear-f fear-who"><legend>Кому</legend>
-    {% for h in horror_heroes(c.id) %}<label class="fear-hero"><input type="checkbox" name="hero" value="{{ h.ch.id }}" checked>{{ avatar(h.ch, 'mini-avatar') }}<span><b>{{ h.ch.name }}</b><small>{{ h.sub }}</small></span></label>
+    {% for h in horror_heroes(c.id) %}<label class="fear-hero plate"><input type="checkbox" name="hero" value="{{ h.ch.id }}" checked>{{ avatar(h.ch, 'mini-avatar') }}<span><b>{{ h.ch.name }}</b><small>{{ h.sub }}</small></span></label>
     {% else %}<p class="muted">В кампании нет героев с игроками.</p>{% endfor %}
   </fieldset>
   <button class="btn rq-ask-btn">{{ icon('u-dice') }} Попросить бросок</button>

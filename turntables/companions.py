@@ -12,6 +12,7 @@ import re
 
 from turntables import bestiary
 from turntables import dnd_data as D
+from turntables import multiclass as MC
 
 fmt = bestiary.fmt
 DV60 = "тёмное зрение 60 фт."
@@ -384,8 +385,7 @@ MIGHTY_NOTE = ("Могущественный призыватель: призв�
 def mighty(calc, key, ref=""):
     """«Могущественный призыватель» друида-пастыря 6+: прибавка хитов существа, призванного заклинанием key
     (облик ref из бестиария), — 2 за кость хитов (у духов Таши костей нет — 0); None — не действует."""
-    cls, sub = (calc.get("cls") or {}).get("id"), (calc.get("subclass") or {}).get("id")
-    if cls != "druid" or sub != "shepherd" or calc.get("level", 0) < 6 or key not in MIGHTY_KEYS:
+    if MC.sub_lv(calc, "druid", "shepherd") < 6 or key not in MIGHTY_KEYS:
         return None
     mon = bestiary.SRD_BY_ID.get(ref) if ref else None
     if mon and mon.get("type") not in ("зверь", "фея"):
@@ -400,19 +400,10 @@ def _forms(ids, gm=()):
             for i in tuple(ids) + tuple(gm) if i in bestiary.SRD_BY_ID]
 
 
-def for_hero(calc, data=None):
-    """Спутники и призванные существа героя — по классу, подклассу, выбранным вариантам, инфузиям и заклинаниям.
-    data — сохранённые данные листа (для инфузий изобретателя)."""
-    if not calc.get("cls"):
-        return []
+def _of_class(calc, data, chosen, add):
+    """Спутники, которых даёт сам класс: calc — глазами этого класса."""
     c = _ctx(calc)
     cls, sub, lvl = calc["cls"]["id"], (calc.get("subclass") or {}).get("id"), calc["level"]
-    chosen = calc.get("chosen") or {}
-    spells = {sp["id"]: sp for sp in calc.get("spells") or []}
-    out = []
-
-    def add(key, source, sb=None, note="", forms=(), title=""):
-        out.append({"key": key, "title": title or sb["name"], "source": source, "note": note, "sb": sb, "forms": list(forms)})
     if cls == "artificer" and sub == "battlesmith" and lvl >= 3:
         add("steel-defender", "Боевой кузнец · 3 ур.", steel_defender(c))
     if cls == "artificer" and sub == "artillerist" and lvl >= 3:
@@ -447,6 +438,22 @@ def for_hero(calc, data=None):
                  "хитами сверх своих. Проходит сквозь существ и предметы как по труднопроходимой местности, всегда знает, "
                  "где цель, в начале своего хода появляется в 30 фт. от неё. Атакует только цель; пока гончая в 5 фт. от "
                  "цели, та совершает спасброски от ваших заклинаний с помехой.")
+
+
+def for_hero(calc, data=None):
+    """Спутники и призванные существа героя — по классу, подклассу, выбранным вариантам, инфузиям и заклинаниям.
+    data — сохранённые данные листа (для инфузий изобретателя)."""
+    if not calc.get("cls"):
+        return []
+    chosen = calc.get("chosen") or {}
+    spells = {sp["id"]: sp for sp in calc.get("spells") or []}
+    out = []
+
+    def add(key, source, sb=None, note="", forms=(), title=""):
+        out.append({"key": key, "title": title or sb["name"], "source": source, "note": note, "sb": sb, "forms": list(forms)})
+    for part in MC.parts(calc):                # спутники класса — по уровню и Сл своего класса
+        _of_class(part, data, chosen, add)
+    c_of = lambda sid: _ctx(MC.spell_part(calc, sid))
     fam = spells.get("find-familiar")
     if fam:
         chain = "chain" in (chosen.get("pact") or [])
@@ -465,7 +472,7 @@ def for_hero(calc, data=None):
                      "и на него, пока он в 5 фт. Когда хиты падают до 0, исчезает.")
     for sid in SUMMON_SPELLS:
         if sid in spells:
-            add(sid, f"Заклинание «{spells[sid]['name']}»", summon(sid, c))
+            add(sid, f"Заклинание «{spells[sid]['name']}»", summon(sid, c_of(sid)))
     for sid, kind, title, note in CONJURE:
         if sid in spells:
             add(sid, f"Заклинание «{spells[sid]['name']}»", title=title, forms=_forms(conjured(kind)), note=note)

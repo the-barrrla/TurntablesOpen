@@ -77,17 +77,54 @@
       (f.ready && f.done < f.total ? `<div class="row">${btn('land', 'Не ждать: выложить ' + (f.ready > 1 ? 'новые записки' : 'новую записку'), 'btn-ghost btn-small')}</div>` : '');
   }
 
+  // герой собран на другом уровне: Мастер сменил стартовый, когда лист уже был готов
+  function gapOf(h) {
+    const g = h.gap;
+    if (!g) return '';
+    return `<em class="zg-gap">${g.level} ур., старт ${g.start}</em>` + (g.up ? '<span class="zg-up">игрок повышает</span>'
+      : g.kind === 'low' ? `<button type="button" class="btn btn-small" data-gap="up" data-to="${esc(g.to)}">Поднять до ${g.start}</button>`
+      : `<button type="button" class="btn btn-small btn-ghost" data-gap="down" data-to="${esc(g.to)}" data-start="${g.start}" data-name="${esc(h.name)}">Понизить до ${g.start}</button>`);
+  }
+
   function room() {
     const list = (state.heroes || []).map(h => `<li class="zg-hero st-${h.state}"><b>${esc(h.player)}</b><span>${esc(HERO[h.state] || h.state)}` +
-      `${h.name ? ' (' + esc(h.name) + ')' : ''}</span>${h.url ? `<a class="btn btn-small btn-ghost" href="${esc(h.url)}">Открыть</a>` : ''}</li>`).join('');
+      `${h.name ? ' (' + esc(h.name) + ')' : ''}</span>${gapOf(h)}${h.url ? `<a class="btn btn-small btn-ghost" href="${esc(h.url)}">Открыть</a>` : ''}</li>`).join('');
     return strip() + `<section class="zg-card"><p class="zg-eyebrow">${state.phase === 'cards' ? 'Отряд представляется' : 'Игроки создают героев'}</p>` +
       '<p class="zg-lead">Класс и раса вписаны из записок: изменить их в листе можете только вы.</p>' +
       (list ? `<ul class="zg-heroes">${list}</ul>` : '<p class="muted">Записок не было — героев создают обычным путём.</p>') +
       (state.mystery ? '<p class="muted small">Новые герои — загадка: остальные игроки увидят «?», пока вы не покажете героя столу.</p>' : '') + '</section>';
   }
 
+  /* Стартовый уровень — одно число с настройками кампании. Пишется сам, через миг после последнего нажатия; пока Мастер
+     крутит число, опрос его не перебивает. */
+  const lvBox = document.getElementById('zg-level'), lvIn = document.getElementById('zg-lv'), lvText = document.getElementById('zg-level-t');
+  let lvTimer = 0;
+  function level() {
+    lvBox.hidden = state.phase === 'done';
+    if (!lvTimer && document.activeElement !== lvIn) lvIn.value = state.level;
+    lvText.textContent = state.phase === 'none' || state.kind ? 'Игроки увидят его до выбора класса.'
+      : 'У тех, кто ещё собирает героя, уровень сменится сразу. Готовых героев поднимете из списка.';
+  }
+  function setLevel(n, wait) {
+    clearTimeout(lvTimer);
+    lvTimer = setTimeout(function push() {
+      if (busy) { lvTimer = setTimeout(push, 200); return; }
+      lvTimer = 0;
+      if (n !== state.level) send({action: 'level', level: n}); else level();
+    }, wait);
+  }
+  lvBox.addEventListener('click', e => {
+    const b = e.target.closest('[data-lv-step]');
+    if (!b) return;
+    lvIn.value = Math.max(1, Math.min(20, (+lvIn.value || state.level) + +b.dataset.lvStep));
+    setLevel(+lvIn.value, 600);
+  });
+  lvIn.addEventListener('input', () => { const n = +lvIn.value; if (Number.isInteger(n) && n >= 1 && n <= 20) setLevel(n, 900); });
+  lvIn.addEventListener('change', () => { const n = Math.max(1, Math.min(20, Math.round(+lvIn.value) || state.level)); lvIn.value = n; setLevel(n, 0); });
+
   function render() {
     const p = state.phase, k = state.kind;
+    level();
     steps.querySelectorAll('li').forEach(li => {
       const order = ['class', 'race', 'room', 'cards'], cur = k || (p === 'cards' ? 'cards' : p === 'room' ? 'room' : '');
       li.classList.toggle('on', li.dataset.step === cur);
@@ -137,13 +174,25 @@
       const r = await fetch(root.dataset.state, {headers: {'X-Requested-With': 'fetch'}});
       if (!r.ok) return;
       const j = await r.json();
-      const moved = j.rev !== state.rev || j.phase !== state.phase || (state.reveal > 0) !== (j.reveal > 0) ||
+      const moved = j.rev !== state.rev || j.phase !== state.phase || j.level !== state.level || (state.reveal > 0) !== (j.reveal > 0) ||
         JSON.stringify(j.heroes || null) !== JSON.stringify(state.heroes || null);
       if (force || moved) { state = j; render(); }
     } catch (e) { /* связь вернётся — перечитаем */ }
   }
 
   root.addEventListener('click', async e => {
+    const g = e.target.closest('button[data-gap]');
+    if (g) {
+      if (g.dataset.gap === 'down' && !(await ask(`Понизить до ${g.dataset.start} уровня?`, `${g.dataset.name}: хиты, умения и ячейки пересчитаются. Лишние заклинания, черты и выборы ` +
+        'сайт перечислит в проверке листа, прежний лист останется в истории.', 'Понизить'))) return;
+      g.disabled = true;
+      try {
+        const r = await fetch(g.dataset.to, {method: 'POST', body: new URLSearchParams({csrf_token: (window.LIVE || {}).csrf || '', action: g.dataset.gap}), headers: {'X-Requested-With': 'fetch'}});
+        const j = await r.json().catch(() => ({error: 'Не удалось выполнить.'}));
+        if (window.Toast) { if (j.error) Toast.error(j.error); else if (g.dataset.gap === 'up') Toast.ok('Игроку открылось повышение.'); }
+      } catch (err) { if (window.Toast) Toast.error('Нет связи с сайтом. Попробуйте ещё раз.'); }
+      return poll(true);
+    }
     const b = e.target.closest('button[data-act]');
     if (!b || b.disabled) return;
     const act = b.dataset.act, d = b.dataset, k = state.kind, w = k ? WORD[k].rule : '';

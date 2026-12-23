@@ -576,7 +576,7 @@
 
     /* ---------- надписи ---------- */
     head(s) {
-      this.el.over.textContent = HEAD[s.kind][0];
+      this.el.over.textContent = HEAD[s.kind][0] + (s.level > 1 ? ' · герои ' + s.level + ' уровня' : '');
       this.el.title.textContent = HEAD[s.kind][1];
       if (this.signHtml !== s.sign) {       // разметку знака собирает сервер; пока знака нет — мечи, как на странице игрока
         this.signHtml = s.sign || '';

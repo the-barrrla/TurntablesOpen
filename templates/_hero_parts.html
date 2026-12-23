@@ -81,8 +81,8 @@
 
 {% macro hd_view(kind, hd, editable, max_html, tag='button') -%}
 {% set left = hd.max - hd.used %}
-{% set minus %}{% if editable %}<button type="button" class="cnt-btn" data-op="hd" data-used="{{ hd.used + 1 }}" {{ 'disabled' if hd.used >= hd.max }} title="Потратить кость (на коротком отдыхе)" aria-label="Потратить кость хитов">−</button>{% endif %}{% endset %}
-{% set plus %}{% if editable %}<button type="button" class="cnt-btn" data-op="hd" data-used="{{ hd.used - 1 }}" {{ 'disabled' if hd.used <= 0 }} aria-label="Вернуть кость хитов">+</button>{% endif %}{% endset %}
+{% set minus %}{% if editable %}<button type="button" class="cnt-btn" data-op="hd"{% if hd.who is defined %} data-die="{{ hd.die }}"{% endif %} data-used="{{ hd.used + 1 }}" {{ 'disabled' if hd.used >= hd.max }} title="Потратить кость (на коротком отдыхе)" aria-label="Потратить кость хитов">−</button>{% endif %}{% endset %}
+{% set plus %}{% if editable %}<button type="button" class="cnt-btn" data-op="hd"{% if hd.who is defined %} data-die="{{ hd.die }}"{% endif %} data-used="{{ hd.used - 1 }}" {{ 'disabled' if hd.used <= 0 }} aria-label="Вернуть кость хитов">+</button>{% endif %}{% endset %}
 {% if kind == 'counter' -%}
 <div class="counter">
   {{ minus }}
@@ -106,11 +106,21 @@
 {%- else -%}
 <div class="hdk-row hdk-{{ kind }}{{ ' hdk-many' if hd.max > 5 }}">
   {%- for i in range(hd.max) %}{% set full = i < left %}
-  <{{ tag }}{% if tag == 'button' %} type="button"{% endif %} class="hdk-die{{ ' used' if not full }}" {% if editable %}data-op="hd" data-used="{{ hd.used + 1 if full else hd.used - 1 }}" title="{{ 'Потратить кость (на коротком отдыхе)' if full else 'Вернуть кость' }}"{% elif tag == 'button' %}disabled{% endif %} aria-label="Кость хитов {{ i + 1 }}: {{ 'есть' if full else 'потрачена' }}">{{ hd_svg(kind) }}</{{ tag }}>
+  <{{ tag }}{% if tag == 'button' %} type="button"{% endif %} class="hdk-die{{ ' used' if not full }}" {% if editable %}data-op="hd"{% if hd.who is defined %} data-die="{{ hd.die }}"{% endif %} data-used="{{ hd.used + 1 if full else hd.used - 1 }}" title="{{ 'Потратить кость (на коротком отдыхе)' if full else 'Вернуть кость' }}"{% elif tag == 'button' %}disabled{% endif %} aria-label="Кость хитов {{ i + 1 }}: {{ 'есть' if full else 'потрачена' }}">{{ hd_svg(kind) }}</{{ tag }}>
   {%- endfor %}
   <span class="hdk-left"><b>{{ left }}</b> / {{ max_html }}</span>
 </div>
 {%- endif %}
+{%- endmacro %}
+
+{# ---------- мультикласс: долгий отдых вернул половину костей — какие именно, выбирает игрок (tv.hd_back, turntables/multiclass.py) ---------- #}
+{% macro hd_back_view(rows) -%}
+{% set n = rows|sum(attribute='got') %}
+<div class="mcl-back" role="group" aria-label="Какие кости хитов вернулись">
+  <p>Долгий отдых вернул {{ n }} {{ n|plural('кость', 'кости', 'костей') }} хитов. Какие — решаете вы: нажмите кость, она вернётся вместо другой.</p>
+  <div class="mcl-back-row">{% for r in rows %}<button type="button" class="btn btn-small btn-ghost" data-op="hd_back" data-die="{{ r.die }}" {{ 'disabled' if r.got >= r.was or r.got >= n }} title="Вернуть ещё одну к{{ r.die }} вместо другой кости">к{{ r.die }}: {{ r.got }} из {{ r.was }}{{ ' +' if r.got < r.was and r.got < n }}</button>{% endfor %}
+    <button type="button" class="btn btn-small" data-op="hd_back" data-done="1">Готово</button></div>
+</div>
 {%- endmacro %}
 
 {# ---------- спасброски от смерти: death = tv.death (s, f); кнопки — те же .pip.death-s / .death-f с data-op="death" ---------- #}
@@ -226,7 +236,12 @@
 {% set plus %}{% if editable %}<button type="button" class="cnt-btn" data-op="res_set" data-idx="{{ r.idx }}" data-cur="{{ r.cur + 1 }}" {{ 'disabled' if r.cur >= r.max }} aria-label="Вернуть: {{ r.name }}">+</button>{% endif %}{% endset %}
 {% set drop %}{% if editable %}<button type="button" class="chip-x" data-op="res_remove" data-idx="{{ r.idx }}" data-confirm="Убрать ресурс «{{ r.name }}»?" title="Убрать">×</button>{% endif %}{% endset %}
 {% set count %}<span class="cnt-val"><b>{{ r.cur }}</b> / {{ maxt }}</span>{% endset %}
-{% if kind == 'counter' -%}
+{% if r.day -%}{# «Знамение», эликсиры: вместо монет — то, что выпало после отдыха (tracker.daily_view); нажатие тратит именно этот #}
+<div class="res-row rs-row">
+  <span class="res-name"><span class="rs-when" title="{{ r.reset_label }}">{{ rest }}</span>{{ name_html }}</span>
+  <span class="rs-day">{% for x in r.day %}<{{ tag }}{% if tag == 'button' %} type="button"{% endif %} class="rs-dt{{ ' used' if x.used }}" {% if editable %}data-op="daily_use" data-key="{{ r.key }}" data-idx="{{ x.i }}" title="{{ 'Вернуть' if x.used else 'Потратить' }}"{% elif tag == 'button' %}disabled{% endif %} aria-label="{{ r.name }}: {{ x.n }}{{ ' (потрачено)' if x.used }}">{{ x.n }}</{{ tag }}>{% endfor %}</span>
+</div>
+{%- elif kind == 'counter' -%}
 <div class="res-row">
   <span class="res-name">{{ name_html }} <small class="muted">({{ r.reset_label }})</small></span>
   <span class="counter">{{ minus }}{{ count }}{{ plus }}{{ drop }}</span>
@@ -249,7 +264,7 @@
 </div>
 {%- else -%}
 <div class="res-row rs-row">
-  <span class="res-name"><span class="rs-when" title="{{ r.reset_label }}">{{ rest }}</span>{{ name_html }}</span>
+  <span class="res-name"><span class="rs-when" title="{{ r.reset_label }}">{{ rest }}</span>{{ name_html }}{% if r.wait %} <small class="muted">({{ r.reset_label }})</small>{% endif %}</span>
   <span class="rs-right">
   {% if inf or r.max > 10 %}<span class="counter rs-pack">{{ minus }}<span class="rs-tok{{ ' used' if not r.cur }}">{{ res_coin() }}</span>{{ count }}{{ plus }}</span>
   {% else %}<span class="rs-coins">{% for i in range(r.max) %}{% set on = i < r.cur %}<{{ tag }}{% if tag == 'button' %} type="button"{% endif %} class="rs-tok{{ '' if on else ' used' }}" {% if editable %}data-op="res_set" data-idx="{{ r.idx }}" data-cur="{{ r.cur - 1 if on else r.cur + 1 }}" title="{{ 'Потратить' if on else 'Вернуть' }}"{% elif tag == 'button' %}disabled{% endif %} aria-label="{{ r.name }} {{ i + 1 }}: {{ 'есть' if on else 'потрачено' }}">{{ res_coin() }}</{{ tag }}>{% endfor %}</span>{{ count }}{% endif %}

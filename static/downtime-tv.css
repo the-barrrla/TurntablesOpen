@@ -107,6 +107,7 @@
 .dtv-spot.in .dtv-ava { animation: dtv-hero .8s .1s var(--dtv-ease) backwards; }
 .dtv-spot.in :is(.nm, .do) { animation: dtv-side .8s .2s var(--dtv-ease) backwards; }
 .dtv-spot.in .slots > div { animation: dtv-rise .7s .35s var(--dtv-ease) backwards; }
+.dtv-spot.in.same :is(.dtv-ava, .nm) { animation: none; }
 @keyframes dtv-hero { from { opacity: 0; scale: .8; } }
 @keyframes dtv-side { from { opacity: 0; translate: -50px 0; } }
 @keyframes dtv-rise { from { opacity: 0; translate: 0 40px; } }

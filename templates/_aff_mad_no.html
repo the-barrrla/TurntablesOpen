@@ -3,7 +3,7 @@
   <fieldset class="aff-f"><legend>Что решаете</legend>
     <div class="aff-row2 mad-pick">
       {% for v, n, sub in [('again', 'Перекинуть', 'игрок бросит к100 ещё раз'), ('row', 'Другая строка', 'выберете сами из таблицы'), ('none', 'Без безумия', 'снимется совсем, остальные не узнают'), ('keep', 'Оставить', 'например, уже договорились голосом')] if ch.owner_id or v != 'again' %}
-      <label class="aff-opt"><input type="radio" name="what" value="{{ v }}"{{ ' checked' if loop.first }}><span><b>{{ n }}</b><small>{{ sub }}</small></span></label>
+      <label class="aff-opt plate"><input type="radio" name="what" value="{{ v }}"{{ ' checked' if loop.first }}><span><b>{{ n }}</b><small>{{ sub }}</small></span></label>
       {% endfor %}
     </div>
   </fieldset>

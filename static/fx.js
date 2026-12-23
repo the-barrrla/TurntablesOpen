@@ -959,8 +959,8 @@
     mute: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor" fill-opacity=".25"/><path d="M16 9l5 6M21 9l-5 6"/></svg>',
     wave: '<svg viewBox="0 0 20 40" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 4q12 16 0 32"/></svg>'
   };
-  function label(text, color, dur) {
-    return '<span class="fxc-label" style="--lc:' + (color || 'var(--accent)') + ';--ld:' + (dur || 2) + 's">' + esc(text) + '</span>';
+  function label(text, color, dur, own) {       // own — цвет не из темы: плашка под ним тёмная
+    return '<span class="fxc-label' + (own ? ' own' : '') + '" style="--lc:' + (color || 'var(--accent)') + ';--ld:' + (dur || 2) + 's">' + esc(text) + '</span>';
   }
   function num(text, color, size) { return '<span class="fxc-num' + (size ? ' ' + size : '') + '" style="--nc:' + color + '">' + esc(text) + '</span>'; }
   function burst(cls, n, dist, style) {
@@ -994,9 +994,9 @@
       if (d.hit && d.hit.c && FX.DMG) h += FX.DMG.crit(d);
       h += num('−' + (d.amount || ''), 'var(--red)', d.heavy ? 'big' : d.light ? 'small' : '');
       if (d.shield) h += label(d.broke ? 'Щит пробит' : 'Часть урона принял щит', 'var(--blue)', 1.7);
-      return {html: h, host: (r && r.host) || (d.heavy ? 'fx-shake-big' : d.light ? 'fx-nudge' : 'fx-shake'), tier: tier,
+      return {html: h, run: r && r.run, host: (r && r.host) || (d.heavy ? 'fx-shake-big' : d.light ? 'fx-nudge' : 'fx-shake'), tier: tier,
               // критический удар звучит своим звуком (выбор Мастера 18.12.2026), остальные — по оружию или по силе удара
-              sound: d.hit && d.hit.c ? 'dmg-crit' : (r && r.sound) || (d.heavy ? 'heavy' : d.light ? 'light-hit' : 'hit'),
+              sound: d.hit && d.hit.c ? 'dmg-crit' : (r && r.sound) || (d.hit && d.hit.k === 'n' && FX.TUNES['dmg-claws'] ? 'dmg-claws' : '') || (d.heavy ? 'heavy' : d.light ? 'light-hit' : 'hit'),
               pre: d.shield ? 'shield-soft' : '', lag: d.shield ? .18 : 0};          // сначала звякнул щит, потом прошёл удар
     }},
     heal: {dur: 1800, build: function (d) {
@@ -1016,16 +1016,16 @@
         label('Концентрация сорвана', 'var(--secret)', 1.5), host: 'fx-shake', sound: 'conc'};
     }},
     inspiration: {dur: 1900, build: function () {
-      return {html: '<span class="fxc-star">' + ICON.star4 + '</span>' + center(burst('fx-p fxc-glint', 8, 60)) +
-        sweep('var(--accent2)', .5) + label('Вдохновение', 'var(--accent2)', 1.9), sound: 'insp'};
+      return {html: '<span class="fxc-star">' + ICON.star4 + '</span>' + center(burst('fx-p fxc-glint', 8, 60, '--fx-c:var(--fx-insp);')) +
+        sweep('var(--fx-insp)', .5) + label('Вдохновение', 'var(--fx-insp)', 1.9, true), sound: 'insp'};
     }},
     'insp-spend': {dur: 1600, build: function () {
-      return {html: '<span class="fxc-star spend">' + ICON.star4 + '</span>' + center(burst('fx-p fxc-glint', 14, 95, '--d:.35s;')) +
-        '<span class="fxc-tint fxc-lvl" style="--td:1.2s"></span>' + label('Вдохновение использовано', 'var(--accent2)', 1.6), sound: 'insp-spend'};
+      return {html: '<span class="fxc-star spend">' + ICON.star4 + '</span>' + center(burst('fx-p fxc-glint', 14, 95, '--d:.35s;--fx-c:var(--fx-insp);')) +
+        '<span class="fxc-tint fxc-lvl" style="--td:1.2s;--lv:var(--fx-insp)"></span>' + label('Вдохновение использовано', 'var(--fx-insp)', 1.6, true), sound: 'insp-spend'};
     }},
     level: {dur: 1900, build: function (d) {
       return {html: '<span class="fxc-tint fxc-lvl"></span>' + times(3, function (i) { return '<i class="fxc-chev" style="--d:' + (i * .22) + 's"></i>'; }) +
-        sweep('var(--accent2)', .4) + label('Уровень ' + (d.level || '↑'), 'var(--accent2)', 1.9), sound: 'level'};
+        sweep('var(--fx-level)', .4) + label('Уровень ' + (d.level || '↑'), 'var(--fx-level)', 1.9, true), sound: 'level'};
     }},
     'exh-on': {dur: 2000, build: function () {
       return {html: '<span class="fxc-weight"></span>' + times(9, function () {
@@ -1117,6 +1117,7 @@
     layer.innerHTML = b.html;
     host.appendChild(layer);
     fitLines(layer);
+    var stop = b.run ? b.run(layer) : null;                  // рисунок на canvas (static/fx-strike.js)
     var own = host.dataset && host.dataset.fxZone && host.dataset.fxZone !== 'hp';   // свой блок трекера: трясётся он, а не вся карточка
     var shaker = b.host ? (el.matches('tr') || own ? host : el) : null;
     if (shaker) { shaker.classList.remove(b.host); void shaker.offsetWidth; shaker.classList.add(b.host); }
@@ -1131,6 +1132,7 @@
     }
     hold(reduced() ? 1800 : ms(c.dur + 100));
     setTimeout(function () {
+      if (stop) stop();
       layer.remove();
       if (shaker) shaker.classList.remove(b.host);
     }, reduced() ? 1800 : ms(c.dur + 100));

@@ -15,9 +15,12 @@
 (помеха и переброс — Мастер вписывает второй к20 в окне атаки; крит → обычное; половина урона; урон меньше на
 кость; −кость к броску; без преимущества и помехи; невидимость; урон обидчику; урон союзника — на себя).
 
-Урон без броска атаки (заклинание по области, дыхание, ловушка) тоже спрашивает: у реакций данных — any (сработает на
-любой урон) и dts (только эти виды), и «Поглощение стихий». Спасбросок по области — окно сразу после броска героя, до
-«Применить» Мастера (turntables/group_saves.py); урон, записанный сразу, — окно после него, и лишнее возвращается.
+Урон без броска атаки (заклинание по области, дыхание, ловушка) тоже спрашивает — самого героя и союзников, у которых
+реакция «по союзнику»: у реакций данных — any (по книге сработает на любой урон) и dts (только эти виды), «Поглощение
+стихий», «Адское возмездие» (урон нанесло существо, а не ловушка), «Нестабильная отдача», «Щит» от «Волшебной стрелы».
+Спасбросок по области — окно сразу после броска героя, до «Применить» Мастера (turntables/group_saves.py); урон,
+записанный сразу, — окно после него, и лишнее возвращается. Реакция у героя одна: ответил на одно окно — остальные его
+окна закрываются; несколько героев могут помочь одной цели, их ответы складываются.
 
 Подключение: install(app_module) из turntables/combat_plus.py.
 """
@@ -27,8 +30,10 @@ import time
 from flask import abort, request, url_for
 
 from turntables import combat_rules as CR
+from turntables import group_saves as GS
 from turntables import hero_gifts
 from turntables import marks as M
+from turntables import multiclass as MC
 from turntables import subclass_mech as SM
 
 SCHEMA = """
@@ -67,6 +72,7 @@ def bend_text(roll):
     need = total - ac + 1
     return ("−1к4 к броску атаки: " + ("станет промахом при любом результате" if need <= 1 else f"промах, если выпадет {need} или больше")
             + f" ({BEND_COST} единицы чародейства)")
+MISSILE = "magic-missile"  # «Щит» спасает от неё целиком
 NAMES = {k: n for k, n, _ in REACTIONS}
 TEXTS = {k: t for k, _, t in REACTIONS}
 SPELL_OF = {"shield": "shield", "absorb": "absorb-elements", "rebuke": "hellish-rebuke", "counterspell": "counterspell"}
@@ -91,7 +97,7 @@ def roll_after(roll, d):
 def fx_text(s, roll, calc=None):
     """Что сделает реакция подкласса s с этим броском — строка в окне «Использовать реакцию?»."""
     roll, e = roll or {}, s.get("effect")
-    ac, total = roll.get("ac"), roll.get("total")
+    ac, total, hurt = roll.get("ac"), roll.get("total"), roll.get("inst") is not None      # hurt — урон без броска атаки
     if e == "dis":
         out = "помеха к этой атаке — из двух к20 берётся меньший"
     elif e == "reroll":
@@ -101,9 +107,9 @@ def fx_text(s, roll, calc=None):
     elif e == "half" and s.get("dts"):
         out = "сопротивление этому урону"
     elif e == "half":
-        out = "половина урона от этой атаки"
+        out = f"половина этого урона: {roll['now'] // 2} вместо {roll['now']}" if hurt else "половина урона от этой атаки"
     elif e == "reduce":
-        out = f"урон меньше на {s['die']}" + (" — столько же силовым полем атаковавшему" if s.get("back_force") else "")
+        out = f"урон меньше на {s['die']}" + (" — столько же силовым полем атаковавшему" if s.get("back_force") and not hurt else "")
     elif e == "minus":
         need = total - ac + 1 if ac is not None and total is not None and not roll.get("crit") else None
         out = f"−{s['die']} к броску атаки" + ("" if need is None or need > die_max(s["die"]) else
@@ -117,23 +123,30 @@ def fx_text(s, roll, calc=None):
         out = "невидимость до " + ("конца вашего следующего хода" if s.get("till") == "end" else "начала вашего хода")
     elif e == "back":
         dc = s.get("dc") or ((calc or {}).get("spell") or {}).get("dc")       # у реакции черты — своя Сл
-        out = f"{s['dice']} {s.get('dt', '')} атаковавшему, спасбросок {SM.ABBR[s['save']]}" + (f" Сл {dc}" if dc else "") + \
+        out = f"{s['dice']} {s.get('dt', '')} {'обидчику' if hurt else 'атаковавшему'}, спасбросок {SM.ABBR[s['save']]}" + (f" Сл {dc}" if dc else "") + \
             (", при успехе половина" if s.get("half") else "")
     elif e == "ac":
         miss = ac is not None and total is not None and not roll.get("crit") and total < ac + s["add"]
         out = f"+{s['add']} к КД против этой атаки" + (": станет промахом" if miss else "")
     elif e == "take":
-        out = "урон этой атаки получаете вы вместо союзника"
+        out = f"этот урон ({roll['now']}) получаете вы вместо союзника" if hurt else "урон этой атаки получаете вы вместо союзника"
     elif e == "ward":
         out = "урон сначала принимает ваша Магическая защита"
+    elif e == "strike":
+        out = "одна атака оружием"
     else:
         out = s.get("name", "")
     return out + (f"; {s['note']}" if s.get("note") else "")
 
 
 def data_reacts(calc):
-    """Реакции подкласса из данных умений (fx.react)."""
-    return SM.specs(calc, ("react",))
+    """Реакции подкласса и черт из данных умений (fx.react); «Выносливость камня» голиафа узнаём по счётчику расы."""
+    out = SM.specs(calc, ("react",))
+    if any(r[0] == "stone_endurance" for src in (calc.get("race"), calc.get("subrace")) for r in (src or {}).get("res") or []):
+        con = next(((x["score"] - 10) // 2 for x in calc["abilities"] if x["id"] == "con"), 0)
+        out.append({"key": "stone_endurance", "name": "Выносливость камня", "effect": "reduce", "any": 1, "res": "stone_endurance",
+                    "die": "1к12" + (f"+{con}" if con > 0 else "")})
+    return out
 
 
 def fits(s, roll, whose, rage):
@@ -141,6 +154,8 @@ def fits(s, roll, whose, rage):
     need, hurt = (s.get("need") or "").split(), roll.get("inst") is not None      # hurt — урон без броска атаки
     if hurt and not s.get("any") or s.get("dts") and roll.get("dts") is not None and not set(s["dts"].split("+")) & set(roll["dts"]):
         return False
+    if hurt and s.get("effect") == "back" and not roll.get("src"):
+        return False                # ловушка: отвечать некому
     return (whose in (s.get("on") or "me").split() and ("crit" not in need or roll.get("crit"))
             and ("mode" not in need or roll.get("mode") in ("adv", "dis")) and ("rage" not in need or rage))
 
@@ -155,10 +170,9 @@ def owned(calc):
     Заклинание из книги, не подготовленное на сегодня, тоже считается: иначе галочка в листе пропадала бы и
     появлялась каждый день. Можно ли применить сейчас, решает offers."""
     spells = {sp["id"]: sp for sp in calc.get("spells") or []}
-    cls, sub, lvl = CR.cls_of(calc)
-    by_class = {"uncanny": cls == "rogue" and lvl >= 5, "deflect": cls == "monk" and lvl >= 3,
-                "backlash": cls == "barbarian" and sub == "wild_magic" and lvl >= 10,
-                "bend": cls == "sorcerer" and sub == "wild" and lvl >= 6}
+    by_class = {"uncanny": MC.lv(calc, "rogue") >= 5, "deflect": MC.lv(calc, "monk") >= 3,
+                "backlash": MC.sub_lv(calc, "barbarian", "wild_magic") >= 10,
+                "bend": MC.sub_lv(calc, "sorcerer", "wild") >= 6}
     out = []
     for key, name, _ in REACTIONS:
         sp = spells.get(SPELL_OF.get(key))
@@ -252,6 +266,20 @@ def install(a):
             out.append(o)
         return out
 
+    def ally(cid, key, by=""):
+        """Имя НПС отряда или спутника в бою, за которого герои могут вступиться реакцией, — или "": это враг, герой, фишка
+        спрятана на поле, или бьют свои. by — кто нанёс урон."""
+        def side(k):
+            if k.startswith("pc:"):
+                return "pc"
+            _, row = a.combat_row_of(cid, k) if k else (None, None)
+            return "" if row is None else "npc" if row["kind"] == "npc" or '"owner"' in (row["extra"] or "") else "foe"
+        if side(key) != "npc" or side(by) == "pc" or side(by) == "npc" and by.startswith("en:"):
+            return ""
+        return a.combat_public_name(cid, a.combat_creature(key, cid))
+
+    a.reaction_ally = ally
+
     def bend_asks(cid, tkey, roll_id, roll, attacker, target_name):
         """Попали по союзнику — окно у других героев в бою: «Подчинение удачи» чародея дикой магии и реакции подклассов
         «по союзнику» («Рунический щит», «Аура защитника», «Щит предков»…). Тот, по кому попали, видит свои в окне
@@ -265,12 +293,8 @@ def install(a):
             key = f"pc:{r['ref_id']}"
             if key == tkey:
                 continue
-            c = a.combat_creature(key, cid)
-            if c is None or c["kind"] != "pc":
-                continue
-            _, row = a.combat_row_of(cid, key)
-            if (row is None or json.loads(row["econ"] or "{}").get("reaction") or a.tracker.has_incap(c["st"])
-                    or a.marks_mod.no_reaction(c["st"].get("marks")) or a.tracker.current_hp(c["st"], a.char_ctx(c["ch"])) == 0):
+            c = ready(cid, key)
+            if c is None:
                 continue
             off = set(c["ch"]["data"].get("react_off") or [])
             offers_ = [{"id": "bend", "name": NAMES["bend"], "text": text}] if (
@@ -280,7 +304,7 @@ def install(a):
                 continue
             ask = "Подчинение удачи?" if [o["id"] for o in offers_] == ["bend"] else "Использовать реакцию?"
             data = {"offers": offers_, "name": c["name"], "at": time.time(), "victim": target_name,
-                    "text": f"{target_name} под ударом: {attacker} попадает ({roll['total']}" + (f" против КД {roll['ac']}" if roll.get("ac") is not None else "")
+                    "text": f"{target_name} под ударом: {attacker} попадает ({roll['total']}" + (f" против КД {roll['ac']}" if roll.get("ac") is not None and tkey.startswith("pc:") else "")
                             + (", критическое" if roll.get("crit") else "") + f"). {ask}",
                     "attacker": attacker, "spell": ""}
             rid = get_db().execute("INSERT INTO reaction_asks (campaign_id, target, owner_id, roll_id, data, created_at) VALUES (?, ?, ?, ?, ?, ?)",
@@ -292,98 +316,165 @@ def install(a):
 
     a.reaction_bend_asks = bend_asks
 
-    def hurt_offers(cid, tkey, inst, magical):
-        """Реакции героя на урон без броска атаки. inst — [{n, dt}] после спасброска, до защит; → [{id, name, text, …}]."""
+    def hurt_offers(cid, tkey, inst, magical, src=None):
+        """Кто и чем может ответить на урон герою, НПС отряда или спутнику tkey без броска атаки: он сам и другие герои в бою. inst — [{n, dt}] после
+        спасброска, до защит; src — чем нанесли: {key — существо или "", name, spell}. → [(ключ героя, [предложения])]."""
         inst = [{"n": int(p.get("n") or 0), "dt": p.get("dt") or ""} for p in inst or [] if p.get("n")]
-        if not inst or not tkey.startswith("pc:"):
+        if not inst or not tkey.startswith("pc:") and not ally(cid, tkey, (src or {}).get("key") or ""):
             return []
 
         def total(extra=()):
             d = a.target_damage(cid, tkey, [dict(p, dts=[p["dt"]] if p["dt"] else [], ru="") for p in inst], magical, extra=extra)
             return d["total"] if d else 0
-        return offers(cid, tkey, {"hit": True, "inst": inst, "dts": [p["dt"] for p in inst if p["dt"]], "with": total, "now": total()})
+        roll = {"hit": True, "inst": inst, "dts": [p["dt"] for p in inst if p["dt"]], "with": total, "now": total(),
+                "src": (src or {}).get("key") or "", "spell": (src or {}).get("spell") or ""}
+        if not roll["now"] or not a.combat_rules_of(cid)["ask_reactions"]:
+            return []
+        out = [(tkey, offers(cid, tkey, roll))]
+        cb, _ = a.combat_row_of(cid, tkey)
+        for r in get_db().execute("SELECT ref_id FROM combatants WHERE combat_id = ? AND kind = 'pc'", (cb["id"],)).fetchall() if cb else ():
+            key = f"pc:{r['ref_id']}"
+            c = ready(cid, key) if key != tkey else None
+            if c:
+                out.append((key, fx_offers(c, roll, "ally", set(c["ch"]["data"].get("react_off") or []))))
+        return [x for x in out if x[1]]
 
-    def hurt_ask(cid, tkey, found, inst, magical, label, foot, **more):
-        """Окно реакции на урон. more: gs и row — спасбросок по области; before — хиты до уже нанесённого урона."""
-        if not found:
-            return None
-        c = a.combat_creature(tkey, cid)
-        data = dict({"offers": found, "text": f"{label}.", "attacker": label, "name": c["name"], "spell": "", "at": time.time(), "foot": foot,
-                     "inst": [{"n": p["n"], "dt": p.get("dt") or ""} for p in inst if p.get("n")], "magical": bool(magical)}, **more)
-        rid = get_db().execute("INSERT INTO reaction_asks (campaign_id, target, owner_id, data, created_at) VALUES (?, ?, ?, ?, ?)",
-                               (cid, tkey, c["owner"], json.dumps(data, ensure_ascii=False), a.now())).lastrowid
-        a.bump(cid)
-        return rid
+    def hurt_ask(cid, tkey, found, inst, magical, label, foot, src=None, **more):
+        """Окна реакции на урон герою tkey, found — из hurt_offers. more: gs и row — спасбросок по области; before — хиты до
+        уже нанесённого урона. → номера окон."""
+        victim, out, hit = a.combat_creature(tkey, cid) if found else None, [], f"{tkey}@{time.time():.6f}"
+        vname = (victim["name"] if tkey.startswith("pc:") else a.combat_public_name(cid, victim)) if victim else ""
+        for key, offers_ in found:
+            c = victim if key == tkey else a.combat_creature(key, cid)
+            data = dict({"offers": offers_, "text": f"{label}." if key == tkey else f"Урон получает союзник ({vname}). {label}.",
+                         "attacker": (src or {}).get("key") and src.get("name") or label, "name": c["name"], "spell": "", "at": time.time(), "foot": foot,
+                         "of": tkey, "victim": vname, "hit": hit,
+                         "inst": [{"n": p["n"], "dt": p.get("dt") or ""} for p in inst if p.get("n")], "magical": bool(magical)}, **more)
+            out.append(get_db().execute("INSERT INTO reaction_asks (campaign_id, target, owner_id, data, created_at) VALUES (?, ?, ?, ?, ?)",
+                                        (cid, key, c["owner"], json.dumps(data, ensure_ascii=False), a.now())).lastrowid)
+        if out:
+            a.bump(cid)
+        return out
 
     a.hurt_offers = hurt_offers
 
     def hurt_save(cid, gid, gs, r, inst):
         """Герой бросил спасбросок по области — предложить реакцию, пока Мастер не применил урон."""
-        if r.get("react_ask") or r.get("kind") != "pc":
+        if r.get("react_asks"):
             return
-        found = hurt_offers(cid, r["key"], inst, gs.get("magical"))
+        src = GS.source(gs)
+        found = hurt_offers(cid, r["key"], inst, gs.get("magical"), src)
         n = sum(p["n"] for p in inst or [])
-        r["react_ask"] = hurt_ask(cid, r["key"], found, inst, gs.get("magical"), f"{gs['label']} — " + ("" if gs.get("nosave") else "успех, " if r["ok"] else "провал, ") + f"{n} урона",
-                                  "Мастер ещё не применил урон.", gs=gid, row=r["key"])
+        r["react_asks"] = hurt_ask(cid, r["key"], found, inst, gs.get("magical"), f"{gs['label']} — " + ("" if gs.get("nosave") else "успех, " if r["ok"] else "провал, ") + f"{n} урона",
+                                   "Мастер ещё не применил урон.", src, gs=gid, row=r["key"])
 
     a.hurt_save = hurt_save
 
-    def hurt_done(cid, tkey, found, inst, magical, label, before, amount, rid=None):
-        """Урон уже записан: окно с возвратом лишнего. rid — вопрос, заданный до «Применить»: он продолжается как возврат."""
-        if not amount:
-            return
+    def hurt_done(cid, tkey, found, inst, magical, label, before, amount, src=None, asked=()):
+        """Урон уже записан: окно с возвратом лишнего. asked — вопросы, заданные до «Применить»: кто не успел ответить,
+        отвечает уже на возврат; урона не вышло — отвечать не на что."""
         back = {"hp": before[0], "temp": before[1], "n": amount}
-        if rid:
+        for rid in asked:
             r = get_db().execute("SELECT * FROM reaction_asks WHERE id = ? AND status = 'wait'", (rid,)).fetchone()
             if r is None:
-                return
-            d = json.loads(r["data"])
-            d.pop("gs", None)
-            d.update(before=back, at=time.time(), foot="Урон уже записан: лишние хиты вернутся сами.")
-            get_db().execute("UPDATE reaction_asks SET data = ? WHERE id = ?", (json.dumps(d, ensure_ascii=False), rid))
+                continue
+            if amount:
+                d = json.loads(r["data"])
+                d.pop("gs", None)
+                d.update(before=back, at=time.time(), foot="Урон уже записан: лишние хиты вернутся сами.")
+                get_db().execute("UPDATE reaction_asks SET data = ? WHERE id = ?", (json.dumps(d, ensure_ascii=False), rid))
+            else:
+                get_db().execute("UPDATE reaction_asks SET status = 'skipped' WHERE id = ?", (rid,))
             a.bump(cid)
-            return
-        hurt_ask(cid, tkey, found, inst, magical, f"{label} — {amount} урона", "Урон уже записан: лишние хиты вернутся сами.", before=back)
+        if amount and not asked:
+            hurt_ask(cid, tkey, found, inst, magical, f"{label} — {amount} урона", "Урон уже записан: лишние хиты вернутся сами.", src, before=back)
 
     a.hurt_done = hurt_done
 
-    def hurt_answer(cid, d, rd, key, c, st):
-        """Ответ на окно урона: rd — что сделала реакция (resist, reduce). → строка для лога; st изменён."""
+    def hurt_answer(cid, d, rd, key, c, st, snap):
+        """Ответ на окно урона: rd — что сделала реакция (resist, reduce, half, void — без урона, ward — урон в Магическую
+        защиту, take — урон на себя). key, c, st — герой, который ответил; урон получил d["of"]. → строка для лога; st изменён."""
+        victim = d.get("of") or key
+        parts = [dict(p, dts=[p["dt"]] if p["dt"] else [], ru="") for p in d["inst"]]
+        dmg = lambda who, extra=(): a.target_damage(cid, who, parts, d.get("magical"), extra=extra)["total"]      # noqa: E731
+        notes = []
+        ward = lambda n: n - a.tracker.ward_take(st, c["calc"], n, f"{d.get('victim', '')} ← {c['name']}", notes)      # noqa: E731
         if d.get("gs"):
             row = get_db().execute("SELECT * FROM group_saves WHERE id = ? AND status = 'open'", (d["gs"],)).fetchone()
             gs = json.loads(row["data"]) if row else {"rows": []}
             r = next((x for x in gs["rows"] if x["key"] == d.get("row")), None)
             if r is not None:
-                r.update({k: rd[k] for k in ("resist", "reduce") if rd.get(k)})
-                r["react"] = rd.get("name", "")
+                if rd.get("resist"):
+                    r["resist"] = sorted(set(r.get("resist") or []) | set(rd["resist"]))
+                if rd.get("half"):
+                    r["halved"] = True
+                if rd.get("ward"):
+                    rd["reduce"] = ward(GS.with_react(dmg(victim, r.get("resist") or ()), r))
+                if rd.get("reduce"):
+                    r["reduce"] = int(r.get("reduce") or 0) + rd["reduce"]
+                if rd.get("take"):
+                    r["taken"] = {"key": key, "name": c["name"], "pure": rd["take"] == "pure"}
+                r["react"] = "; ".join(x for x in (r.get("react"), rd.get("name", "") + ("" if victim == key else f" ({c['name']})")) if x)
                 get_db().execute("UPDATE group_saves SET data = ? WHERE id = ?", (json.dumps(gs, ensure_ascii=False), d["gs"]))
-            return ""
+            return "; ".join(notes)
         b = d.get("before")
-        if not b or not (rd.get("resist") or rd.get("reduce")):
+        if not b or not any(rd.get(k) for k in ("resist", "reduce", "half", "void", "ward", "take")):
             return ""
-        parts = [dict(p, dts=[p["dt"]] if p["dt"] else [], ru="") for p in d["inst"]]
-        full, less = (a.target_damage(cid, key, parts, d.get("magical"), extra=x)["total"] for x in ((), rd.get("resist") or ()))
-        saved = min(b["n"], full - less + (rd.get("reduce") or 0))
-        left = b["n"] - saved
+        own = victim == key
+        vs = None if own else a.subject_by_key(victim, cid, snap)
+        if not own and vs is None:
+            return f"{d.get('victim', '')}: вернуть хиты уже некому"          # спутник исчез, как только хиты кончились
+        n = b["n"]
+        if rd.get("void") or rd.get("take"):
+            saved = n
+        elif rd.get("ward"):
+            saved = ward(n)
+        elif rd.get("half"):
+            saved = n - n // 2
+        else:
+            saved = (dmg(victim) - dmg(victim, rd["resist"]) if rd.get("resist") else 0) + (rd.get("reduce") or 0)
+        saved = min(n, saved)
+        left = n - saved
+        vst, vctx = (st, a.char_ctx(c["ch"])) if own else vs[:2]
         lost = lambda n: (min(b["temp"], n), min(b["hp"], max(0, n - b["temp"])))      # noqa: E731 — (временные, хиты)
         (t0, h0), (t1, h1) = lost(b["n"]), lost(left)
         if h0 > h1:
-            a.tracker.apply(st, a.char_ctx(c["ch"]), a._OpForm(op="heal", n=h0 - h1), [])
+            a.tracker.apply(vst, vctx, a._OpForm(op="heal", n=h0 - h1), [])
         if t0 > t1:
-            st["temp"] = int(st.get("temp") or 0) + t0 - t1
+            vst["temp"] = int(vst.get("temp") or 0) + t0 - t1
+        if not own:
+            vs[2]()
+            cb, _ = a.combat_row_of(cid, victim)
+            if cb is not None and vs[5]:
+                a.check_defeat(get_db(), cb, vs[5], vst, vctx)
+        for x in get_db().execute("SELECT id, data FROM reaction_asks WHERE campaign_id = ? AND status = 'wait'", (cid,)).fetchall():
+            other = json.loads(x["data"] or "{}")          # помочь той же цели могут и другие: им остался меньший урон
+            if other.get("hit") and other["hit"] == d.get("hit") and other.get("before"):
+                other["before"]["n"] = left
+                get_db().execute("UPDATE reaction_asks SET data = ? WHERE id = ?", (json.dumps(other, ensure_ascii=False), x["id"]))
+        if rd.get("take"):
+            mine = n if rd["take"] == "pure" else dmg(key)
+            a.tracker.apply(st, a.char_ctx(c["ch"]), a._OpForm(op="damage", n=mine), notes)
+            return "; ".join([f"урон {mine}"] + notes)
         least = a.campaign_rules(cid)["nums"]["conc_dc"]
-        return f"урон {left} вместо {b['n']}" + (f"; Сл концентрации теперь {max(least, left // 2)}" if b["n"] // 2 > least else "")
+        return "; ".join([("" if own else f"{d.get('victim', '')}: ") + f"урон {left} вместо {n}"
+                          + (f"; Сл концентрации теперь {max(least, left // 2)}" if left and n // 2 > least else "")] + notes)
+
+    def ready(cid, key):
+        """Герой в бою, который может потратить реакцию прямо сейчас, или None."""
+        c = a.combat_creature(key, cid)
+        if c is None or c["kind"] != "pc" or a.tracker.current_hp(c["st"], a.char_ctx(c["ch"])) == 0:
+            return None
+        _, row = a.combat_row_of(cid, key)
+        spent = row is None or json.loads(row["econ"] or "{}").get("reaction")
+        return None if spent or a.tracker.has_incap(c["st"]) or a.marks_mod.no_reaction(c["st"].get("marks")) else c
 
     def offers(cid, tkey, roll=None, spell_cast=False):
         """Какие реакции героя подходят: [{id, name, text}] — пусто, если реакция потрачена или спрашивать не нужно."""
         if not tkey.startswith("pc:") or not a.combat_rules_of(cid)["ask_reactions"]:
             return []
-        c = a.combat_creature(tkey, cid)
-        if c is None or c["kind"] != "pc" or a.tracker.current_hp(c["st"], a.char_ctx(c["ch"])) == 0:
-            return []
-        cb, row = a.combat_row_of(cid, tkey)
-        if (row is None or json.loads(row["econ"] or "{}").get("reaction") or a.tracker.has_incap(c["st"])
-                or a.marks_mod.no_reaction(c["st"].get("marks"))):
+        c = ready(cid, tkey)
+        if c is None:
             return []
         off = set(c["ch"]["data"].get("react_off") or [])
         calc = c["calc"]
@@ -412,6 +503,12 @@ def install(a):
             best = min(((roll["with"]([t]), t) for t in roll["dts"] if t in ELEMENTS), default=(roll["now"], ""))
             if best[0] < roll["now"]:
                 add("absorb", f"сопротивление урону «{CR.DTYPE_RU[best[1]]}» до начала вашего хода: {best[0]} вместо {roll['now']}")
+            if roll["spell"] == MISSILE:
+                add("shield", "«Волшебная стрела» не наносит вам урона, +5 к КД")
+            if "backlash" in own and c["st"].get("toggles", {}).get("rage"):
+                add("backlash")
+            if roll["src"]:
+                add("rebuke")
             return out + fx_offers(c, roll, "me", off)
         ac = roll.get("ac")
         miss = ac is not None and not roll.get("crit") and roll["total"] < ac + 5
@@ -447,8 +544,24 @@ def install(a):
 
     a.reaction_ask = ask
 
+    def strike_ask(cid, tkey, info):
+        """Умение info удержало героя на ногах («Непоколебимая стойкость») — реакция, которая открывается этим («Орочье буйство»)."""
+        c = ready(cid, tkey) if tkey.startswith("pc:") and a.combat_rules_of(cid)["ask_reactions"] else None
+        off = set(c["ch"]["data"].get("react_off") or []) if c else ()
+        o = [{"id": "fx:" + s["key"], "name": s["name"], "text": fx_text(s, {}, c["calc"])}
+             for s in (data_reacts(c["calc"]) if c else ()) if s.get("effect") == "strike" and s.get("guard") == info["res"] and "fx:" + s["key"] not in off]
+        if not o:
+            return
+        data = {"offers": o, "text": f"«{info['name']}»: вы остались на ногах с 1 хитом. Ударить в ответ?", "attacker": "", "name": c["name"], "at": time.time(),
+                "before": [1, 0]}           # отвечать можно дольше: Мастер этой реакции не ждёт
+        get_db().execute("INSERT INTO reaction_asks (campaign_id, target, owner_id, roll_id, data, created_at) VALUES (?, ?, ?, NULL, ?, ?)",
+                         (cid, tkey, c["owner"], json.dumps(data, ensure_ascii=False), a.now()))
+        a.bump(cid)
+
+    a.reaction_strike_ask = strike_ask
+
     def live_for(uid):
-        out = []
+        out, queue = [], {}
         for r in get_db().execute("SELECT * FROM reaction_asks WHERE owner_id = ? AND status = 'wait' ORDER BY id", (uid,)):
             d = json.loads(r["data"] or "{}")
             wait = WAIT_BACK if d.get("before") else WAIT if not d.get("spell") else 60
@@ -456,6 +569,12 @@ def install(a):
                 continue
             out.append({"key": f"ra-{r['id']}", "type": "reaction", "rid": r["id"], "name": d["name"], "text": d["text"],
                         "offers": d["offers"], "url": url_for("reaction_answer", rid=r["id"]), "left": max(1, int(wait - (time.time() - d["at"]))), "foot": d.get("foot", "")})
+            if d.get("inst") is not None:
+                queue.setdefault(r["target"], []).append((out[-1], d.get("victim", "")))
+        for asks in queue.values():           # урон задел нескольких, а реакция одна: сразу видно, кого ещё можно прикрыть
+            for i, (o, _) in enumerate(asks):
+                if asks[i + 1:]:
+                    o["foot"] += " Реакция у вас одна, а урон получают ещё: " + ", ".join(dict.fromkeys(v for _, v in asks[i + 1:])) + "."
         return out
 
     a.reactions_live = live_for
@@ -510,7 +629,7 @@ def install(a):
             return nm + ": урон вдвое меньше"
         if e == "reduce":
             rd["reduce"] = (rd.get("reduce") or 0) + dv
-            return f"{nm}: урон −{dv}" + (f"; {dv} силовым полем — {who}" if s.get("back_force") else "")
+            return f"{nm}: урон −{dv}" + (f"; {dv} силовым полем — {who}" if s.get("back_force") and rd.get("inst") is None else "")
         if e == "minus":
             if rd.get("total") is None:
                 return f"{nm}: −{dv} к броску атаки"
@@ -532,8 +651,8 @@ def install(a):
             return f"{nm}: без преимущества и помехи — к20 {rd['d1']}, итог {rd['total']}" + ("" if rd["hit"] else ", стало промахом")
         if e == "vanish":
             till = s.get("till") or "start"      # end — до конца следующего хода («Исчезновение» гнома)
-            until = {"who": f"cb:{row['id']}", "when": till, "skip": 0} if row else None
-            a.tracker.add_condition(st, a.char_ctx(c["ch"]), "invisible", None if until else 1, until, [], None)
+            until = {"who": f"cb:{row['id']}", "when": till, "skip": 1 if till == "end" and SM.turn_now(c["ch"]["campaign_id"]) == row["id"] else 0} if row else None
+            a.tracker.add_condition(st, a.char_ctx(c["ch"]), "invisible", None if until else 1, until, [], None, (s.get("brk"), s["name"]))
             if till == "end":
                 return nm + ": невидимость до конца следующего хода"
             return nm + ": невидимость до начала вашего хода, телепорт на 60 фт."
@@ -541,10 +660,18 @@ def install(a):
             dc = s.get("dc") or (c["calc"].get("spell") or {}).get("dc")
             return (f"{nm}: {s['dice']} {s.get('dt', '')} — {who}, спасбросок {SM.ABBR[s['save']]}" + (f" Сл {dc}" if dc else "")
                     + (", при успехе половина" if s.get("half") else ""))
+        if e == "strike":                    # сам удар — в окне действия, уже реакцией
+            return nm
+        if e == "ward" and rd.get("inst") is not None:
+            rd["ward"] = True
+            return f"{nm}: урон сначала принимает Магическая защита"
         if e == "ward":
             rd["ward_by"] = key
             _, ward = a.tracker.ward_of(st, c["calc"])
             return f"{nm}: урон по {d.get('victim') or 'союзнику'} сначала принимает защита {c['name']} ({ward['cur'] if ward else 0} хитов)"
+        if e == "take" and rd.get("inst") is not None:
+            rd["take"] = "pure" if s.get("pure") else "own"
+            return f"{nm}: вместо союзника ({d.get('victim', '')}) урон получает {c['name']}"
         if e == "take":
             rd["redirect"], rd["redirect_name"] = key, c["name"]
             return f"{nm}: урон по {d.get('victim') or 'союзнику'} получает {c['name']}"
@@ -610,7 +737,10 @@ def install(a):
             SM.on_spell(c["calc"], st, a.char_ctx(c["ch"]), SPELL_OF[choice], pay["level"] if pay["slot"] else 0, ward_notes)
         if choice == "shield":
             a.ac_effects.add(st, "shield", source=r["target"], who=f"cb:{row['id']}" if row else "")
-            if rd and rd.get("ac") is not None and not rd.get("crit") and rd["total"] < rd["ac"] + 5:
+            if rd.get("inst") is not None:
+                rd["void"] = True
+                note = "Щит: «Волшебная стрела» не наносит урона, +5 к КД"
+            elif rd and rd.get("ac") is not None and not rd.get("crit") and rd["total"] < rd["ac"] + 5:
                 rd["hit"] = False
                 note = "Щит: +5 к КД, стало промахом"
             else:
@@ -624,7 +754,7 @@ def install(a):
             except ValueError:
                 return {"ok": False, "error": "Впишите, что выпало на к10."}, 400
             mods = {x["id"]: a.dnd_data.mod(x["score"]) for x in c["calc"]["abilities"]}
-            rd["reduce"] = d10 + mods["dex"] + c["calc"]["level"]
+            rd["reduce"] = d10 + mods["dex"] + MC.lv(c["calc"], "monk")
             note = f"Отражение снарядов: урон −{rd['reduce']}"
         elif choice == "absorb":
             dt = CR.dtype_id(rd.get("dtype") or "")
@@ -635,15 +765,16 @@ def install(a):
                   until={"who": f"cb:{row['id']}", "when": "start", "skip": 0} if row else None, rounds=None if row else 1)
             note = "Поглощение стихий: сопротивление этому урону"
         elif choice == "rebuke":
-            dc = (c["calc"].get("spell") or {}).get("dc")
+            mine = MC.spell_part(c["calc"], SPELL_OF[choice]).get("spell")
+            dc = (mine or {}).get("dc")
             if str(pay["res"] or "").startswith("gift_"):       # дал Мастер: Сл от характеристики, выбранной при выдаче
-                dc = (hero_gifts.nums(c["calc"], SPELL_OF[choice], "gift") or c["calc"]["spell"])["dc"]
+                dc = (hero_gifts.nums(c["calc"], SPELL_OF[choice], "gift") or mine)["dc"]
             elif pay["res"] or dc is None:        # от расы или черты, а не от класса: Сл от характеристики расы, иначе от Харизмы
                 race = c["calc"]["race_spells"].get(SPELL_OF[choice])
                 dc = race["dc"] if race else 8 + c["calc"]["prof_n"] + next(a.dnd_data.mod(x["score"]) for x in c["calc"]["abilities"] if x["id"] == "cha")
             note = f"Адское возмездие: {1 + pay['level']}к10 огнём по {d['attacker']}, спасбросок ЛОВ Сл {dc}"
         elif choice == "counterspell":
-            href = url_for("action", cid=cid, actor=r["target"], ty="spell", pick="src-spell=counterspell", econ="reaction",
+            href = url_for("action", cid=cid, actor=r["target"], ty="spell", pick="src-spell=counterspell", econ="reaction", paid=1,
                            next=url_for("party", cid=cid) + "#combat")
             note = "Контрзаклинание: если круг заклинания выше ячейки, нужна проверка Сл 10 + круг"
         elif choice == "backlash":
@@ -665,6 +796,8 @@ def install(a):
                 if err:
                     return {"ok": False, "error": err}, 409
             note = fx_apply(s, dv, rd, d, c, st, row, r["target"])
+            if s.get("effect") == "strike":
+                note, href = "одна атака оружием", url_for("action", cid=cid, actor=r["target"], ty="attack", econ="reaction", paid=1, next=url_for("party", cid=cid) + "#combat")
         elif choice == "bend":
             try:
                 d4 = int(request.form.get("d4", ""))
@@ -688,7 +821,7 @@ def install(a):
         if choice in SPELL_OF and choice != "counterspell" and ward_notes:
             note = "; ".join([note] + [w.split(": ", 1)[-1] for w in ward_notes])
         if d.get("inst") is not None:
-            note = "; ".join(x for x in (note, hurt_answer(cid, d, rd, r["target"], c, st)) if x)
+            note = "; ".join(x for x in (note, hurt_answer(cid, d, rd, r["target"], c, st, snap)) if x)
         if row:
             econ = json.loads(row["econ"] or "{}")
             econ["reaction"] = True
@@ -700,6 +833,7 @@ def install(a):
             db.execute("UPDATE attack_rolls SET data = ? WHERE id = ?", (json.dumps(rd, ensure_ascii=False), roll_row["id"]))
         d.update(answer=choice, note=note)
         db.execute("UPDATE reaction_asks SET status = 'answered', data = ? WHERE id = ?", (json.dumps(d, ensure_ascii=False), rid))
+        db.execute("UPDATE reaction_asks SET status = 'skipped' WHERE campaign_id = ? AND target = ? AND status = 'wait'", (cid, r["target"]))      # реакция одна
         a.log_event(cid, f"{c['name']}: реакция «{name}»" + (f" ({spent})" if spent else "") + (f", {note}" if note else ""),
                     kind="action", undo=snap.dump())
         db.commit()

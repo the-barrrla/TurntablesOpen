@@ -33,7 +33,6 @@
 .kit-pick p { margin: .2em 0 .6em; font-family: var(--font-ui); }
 .kit-chips { display: flex; flex-wrap: wrap; gap: .5em; }
 .kit-chips .rr-chip { min-height: var(--touch); overflow-wrap: anywhere; font-family: var(--font-ui); color: var(--text); }
-.kit-chips input { flex: none; width: auto; min-height: 0; margin: 0 .2em 0 0; }
 
 /* ночлег в поселении */
 .night-lodge { margin: .9em 0; padding: 0; border: 0; min-width: 0; font-family: var(--font-ui); font-size: var(--fs-md); }

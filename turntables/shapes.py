@@ -19,16 +19,17 @@ import time
 from flask import abort, flash, g, has_request_context, redirect, render_template, request, url_for
 
 from turntables import bestiary
+from turntables import multiclass as MC
 
 _GUARD = set()
 
 
 def wild_limit(calc):
     """(наибольший ПО, без полёта, без плавания) для «Дикого облика» или None, если его нет."""
-    cls, sub, lvl = (calc.get("cls") or {}).get("id"), (calc.get("subclass") or {}).get("id"), calc.get("level", 1)
-    if cls != "druid" or lvl < 2:
+    lvl = MC.lv(calc, "druid")
+    if lvl < 2:
         return None
-    if sub == "moon":
+    if MC.sub_of(calc, "druid") == "moon":
         cr = 1.0 if lvl < 6 else float(lvl // 3)
     else:
         cr = 0.25 if lvl < 4 else 0.5 if lvl < 8 else 1.0
@@ -231,7 +232,7 @@ def install(a):
         if lim is None or not ch.get("campaign_id"):
             return {}
         st = a.load_char_state(ch["id"])
-        moon = (ch["calc"].get("subclass") or {}).get("id") == "moon"
+        moon = MC.sub_of(ch["calc"], "druid") == "moon"
         slot = "bonus" if moon else "action"
         if st.get("form"):
             return {"bonus": [{"name": f"Выйти из облика «{st['form']['name']}»", "sub": "бонусным действием, хиты друида вернутся", "ok": True, "why": "",
@@ -286,12 +287,12 @@ def install(a):
                 if err:
                     flash(err, "error")
                     return redirect(url_for("character_view", cid=chid))
-                st["form"] = make_form(mon, "wild", ends=wt + 60 * max(1, calc["level"] // 2) if wt is not None else None)
+                st["form"] = make_form(mon, "wild", ends=wt + 60 * max(1, MC.lv(calc, "druid") // 2) if wt is not None else None)
                 a.save_char_state(chid, st)
                 _, row = a.combat_row_of(cid, f"pc:{chid}")
                 if row:                   # в бою «Дикий облик» тратит действие, у Круга Луны — бонусное
                     econ = json.loads(row["econ"] or "{}")
-                    econ["bonus" if (calc.get("subclass") or {}).get("id") == "moon" else "action"] = True
+                    econ["bonus" if MC.sub_of(calc, "druid") == "moon" else "action"] = True
                     get_db().execute("UPDATE combatants SET econ = ? WHERE id = ?", (json.dumps(econ), row["id"]))
                 a.log_event(cid, f"{ch['name']}: Дикий облик «{mon['name']}» ({spent}; хиты формы {st['form']['hp']}, КД {st['form']['ac']})",
                             kind="action", undo=snap.dump())

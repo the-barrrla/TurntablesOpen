@@ -65,7 +65,7 @@
     /** opts.options — варианты записок, как их даёт сайт (zero_flow.options(): классы и расы с id и подрасами).
         С ними движок говорит с настоящей страницей игрока на планшете репетиции: она пишет id, а не слова. */
     constructor(opts = {}) {
-      this.opts = Object.assign({n: 4, classRepeat: false, raceRepeat: true, mystery: false, title: 'Тени над Невервинтером', sign: SIGN, room: 'masks'}, opts);
+      this.opts = Object.assign({n: 4, classRepeat: false, raceRepeat: true, mystery: false, title: 'Тени над Невервинтером', sign: SIGN, room: 'masks', level: 1}, opts);
       this.opts.n = Math.max(3, Math.min(CAST.length, +this.opts.n || 4));
       this.now = this.opts.now || (() => Date.now());
       this.rnd = this.opts.rnd || Math.random;
@@ -496,7 +496,7 @@
       const rows = this.slips[kind], ev = this.event;
       const out = {phase: this.phase, rev: this.rev, kind, title: this.opts.title, sign: this.opts.sign,
                    total: this.expected(kind).length, thrown: rows.filter(s => ON_TABLE.includes(s.state)).length, round: this.round[kind],
-                   strip: kind === 'race' ? this.slips.class.filter(s => s.state === 'accepted').map(s => s.label).sort((a, b) => a.localeCompare(b, 'ru')) : [],
+                   level: this.opts.level, strip: kind === 'race' ? this.slips.class.filter(s => s.state === 'accepted').map(s => s.label).sort((a, b) => a.localeCompare(b, 'ru')) : [],
                    event: ev ? ['n', 'type', 'pos', 'win', 'kind'].reduce((o, k) => { if (ev[k] !== undefined) o[k] = ev[k]; return o; }, {}) : null};
       if (OPEN[this.phase]) {
         const table = rows.filter(s => s.pos !== null).sort((a, b) => a.pos - b.pos), forbid = !this.allowed(kind);
@@ -547,7 +547,7 @@
       this.advance();
       if (!this.phase || this.phase === 'done' || !this.people[uid]) return {phase: 'done', rev: this.rev};
       const kind = this.kind(), phase = this.phase;
-      const out = {phase, rev: this.rev, kind, plays: phase === 'class' || !!this.slipOf('class', uid), sealed: {}};
+      const out = {phase, rev: this.rev, kind, plays: phase === 'class' || !!this.slipOf('class', uid), sealed: {}, level: this.opts.level};
       for (const k of ['class', 'race']) {
         const s = this.slipOf(k, uid);
         if (s && s.state === 'accepted') out.sealed[k] = Object.assign(this.ids(k, s.label), {label: s.label});

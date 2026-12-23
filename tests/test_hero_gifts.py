@@ -5,6 +5,7 @@ import subprocess
 
 from common import *
 import seed  # noqa: F401
+seed.free_sheets()        # здесь проверяют другое: игрок правит своего героя сам
 
 from turntables import class_options, classes_data, combat_rules as CR, dnd_data as D, hero_gifts as H, inventory as I
 
@@ -211,12 +212,12 @@ r = save(pl, dict(sheet(), hero_removed=["resist:огонь"]))
 ok(r.status_code == 302 and not pend() and sheet()["hero_removed"] == ["resist:огонь"], "своё убранное игрок возвращает без вопроса")
 
 # режим «ждать решения»: лист не меняется, пока Мастер не примет
-x("UPDATE campaigns SET rulings_mode='b:b' WHERE id=?", (cid,))
+x("UPDATE campaigns SET rulings_mode='b:b:free' WHERE id=?", (cid,))
 save(pl, dict(sheet(), hero_removed=[]), rules_ack="1")
 ok(len(pend()) == 1 and sheet()["hero_removed"] == ["resist:огонь"], "режим «ждать»: пока всё как было")
 decide("accept")
 ok("hero_removed" not in sheet() and "hero_removed_gm" not in sheet() and not seen(), "принял — возвращено")
-x("UPDATE campaigns SET rulings_mode='' WHERE id=?", (cid,))
+x("UPDATE campaigns SET rulings_mode='a:a:free' WHERE id=?", (cid,))
 x("DELETE FROM rule_allowances WHERE character_id=?", (torin,))
 
 # ---- игрок создаёт героя: вписать себе подарок в форму нельзя

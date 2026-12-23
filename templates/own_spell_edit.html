@@ -155,7 +155,7 @@
     <label><input type="radio" name="access" value="gift" {{ 'checked' if v.access == 'gift' }}><span>Только выдать</span></label>
   </div>
   <div class="chips own-classes" id="os-classes">
-    {% for c in casters %}<label class="chip"><input type="checkbox" name="classes" value="{{ c.id }}" {{ 'checked' if c.id in v.classes }}>{{ c.name }}</label>{% endfor %}
+    {% for c in casters %}<label class="chip plate"><input type="checkbox" name="classes" value="{{ c.id }}" {{ 'checked' if c.id in v.classes }}>{{ c.name }}</label>{% endfor %}
   </div>
   <p class="muted small" id="os-classes-note">Отмеченные классы увидят заклинание при создании героя, повышении уровня и подготовке.</p>
   <p class="muted small" id="os-gift-note" hidden>{% if offer %}В списках классов его нет: Мастер вручит его герою, если примет.{% else %}В списках классов его нет. Вручите его герою на странице заклинания — в листе оно будет с пометкой «дар Мастера» и не займёт места известных или подготовленных.{% endif %}</p>

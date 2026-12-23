@@ -31,8 +31,8 @@
 .prep-ritual-head h2{margin:0}
 .prep-ritual:has(#ritual-on:not(:checked)) .prep-ritual-body{display:none}
 .prep-ritual-body{margin-top:.8rem}
-.prep-ritual-checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,12rem),1fr));gap:.2rem 1.2rem}
-.prep-ritual-checks .check{min-height:var(--touch);display:flex;align-items:center;gap:.45rem;margin:0}
+.prep-ritual-checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,12rem),1fr));gap:.5rem}
+.prep-ritual-checks .check{width:auto;margin:0}
 .prep-ritual-count{margin:-.3rem 0 1rem}
 .prep-ritual-count.bad b{color:var(--danger,var(--accent))}
 .prep-ritual textarea{width:100%}

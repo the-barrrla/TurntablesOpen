@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{# «Обновить из LSS» (turntables/lss_update.py): файл → выбор героя, если их несколько → разница с галочками → применение. #}
+{# «Обновить из LSS» (turntables/lss_update.py): файл → выбор героя, если их несколько → разница с плашками → применение. #}
 {% block title %}{{ ch.name }}: обновить из LSS{% endblock %}
 {% block head_extra %}<link rel="stylesheet" href="{{ asset('lss-import.css') }}">{% endblock %}
 {% macro diff_row(r) %}
-<li><label class="lss-dif{{ ' is-text' if r.group == 'text' }}">
+<li><label class="lss-dif plate{{ ' is-text' if r.group == 'text' }}">
   <input type="checkbox" name="take" value="{{ r.key }}" {{ 'checked' if r.on }}>
   <span class="lss-dif-body">
     <b class="lss-dif-name">{{ r.label }}</b>{% if r.note %} <span class="lss-dif-note">{{ r.note }}</span>{% endif %}
@@ -38,7 +38,7 @@
   <h2 class="card-title">Персонажей в файле: {{ heroes|length }}. Из кого обновить?</h2>
   <div class="lss-pick" role="radiogroup" aria-label="Персонаж из файла">
     {% for h in heroes %}
-    <label class="lss-hero{{ ' empty' if h.empty }}">
+    <label class="lss-hero plate{{ ' empty' if h.empty }}">
       <input type="radio" name="pick" value="{{ loop.index0 }}" {{ 'checked' if loop.index0 == first }}>
       <span class="lss-hero-name">{{ h.name }}</span>
       <span class="lss-hero-sub">{{ h.sub or 'пустой лист' }}</span>

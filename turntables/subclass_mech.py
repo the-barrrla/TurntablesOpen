@@ -48,10 +48,18 @@ def dur_text(rounds):
     return "на час" if rounds == 600 else f"на {rounds // 600} ч"
 
 
+def dur_of(s):
+    """Срок облика словами: до начала или конца следующего хода (until), иначе раунды и минуты."""
+    return f"до {'конца' if s['until'] == 'end' else 'начала'} вашего следующего хода" if s.get("until") else dur_text(s.get("rounds"))
+
+
 def rf_text(rf):
     out = []
     for tok in (rf or "").split():
         side, _, rest = tok.partition(":")
+        if rest == "all":
+            out.append("атаки по вам с " + ("преимуществом" if side == "adv" else "помехой"))
+            continue
         kind, _, lst = rest.partition(":")
         what = ", ".join(SKILL.get(x, ABBR.get(x, x)) for x in lst.split(",")) if lst else ""
         word = ROLL_WORDS.get(kind, kind)
@@ -70,14 +78,14 @@ def cond_text(s):
     if s.get("until"):
         return c + " до " + ("конца" if s["until"] == "end" else "начала") + " вашего следующего хода"
     return c + (" " + dur_text(s["rounds"]) if s.get("rounds") else "") + \
-        (f", повторяет спасбросок в конце своих ходов" if s.get("resave") else "")
+        ({"": "", "hurt": ", повторяет спасбросок, когда получит урон"}.get(s.get("resave") or "", ", повторяет спасбросок в конце своих ходов"))
 
 
 def does(s, res_names=None):
     """Что сайт сделает сам — строки для окна действия и для проверки."""
     if s.get("kind", "stance") == "act":
         return does_act(s, res_names)
-    out = [f"метка «{s['name']}» {dur_text(s.get('rounds'))}" if not s.get("once") else f"метка «{s['name']}» до следующей атаки"]
+    out = [f"метка «{s['name']}» {dur_of(s)}" if not s.get("once") else f"метка «{s['name']}» до следующей атаки"]
     if s.get("res"):
         out.append(f"−{s.get('n', 1)} {(res_names or {}).get(s['res']) or s.get('res_name') or 'счётчик'}")
     if s.get("resist"):
@@ -100,6 +108,9 @@ def does(s, res_names=None):
         out.append(f"на вас: {COND_RU.get(s['cond'], s['cond'])} до конца следующего хода")
     if s.get("conc"):
         out.append("концентрация")
+    if s.get("thorns"):
+        t = s["thorns"]
+        out.append(f"кто попал по вам рукопашной атакой в {t['ft']} фт. — {t['dice']} урона ({CR.DTYPE_RU[t['dt']]})")
     return out
 
 
@@ -129,6 +140,8 @@ def does_act(s, res_names=None):
     if tm:
         what = f"метка на цели «{tm.get('t') or s['name']}»" + (f" {dur_text(tm.get('rounds'))}" if tm.get("rounds") else "")
         out.append(what + (" — при провале" if s.get("save") else ""))
+    if s.get("brew"):
+        out.append(f"доз сильнодействующего яда в сумку: +{s['brew']['n']}")
     if s.get("table"):
         out.append(f"исход по таблице — {s.get('table_die', 'к6')} в лог")
     if s.get("area"):
@@ -143,11 +156,12 @@ def public(calc, res_names=None, left=None):
     for s in specs(calc):
         one = {"key": s["key"], "name": s["name"], "kind": s["kind"], "econ": s.get("econ") or "", "res": s.get("res") or "",
                "opts": [list(o[:3]) for o in s.get("opts") or []], "temp_dice": s.get("temp_dice") or "",
-               "does": does(s, res_names), "note": s.get("note") or ""}
+               "does": does(s, res_names) + ([dose_text((left or {}).get("dose:" + s["dose"], 0))] if s.get("dose") else []),
+               "note": s.get("note") or ""}
         if s["kind"] == "act":
             one.update(effect=s.get("effect", "none"), dice=str(s.get("dice") or ""), dt=s.get("dt") or "", save=s.get("save") or "",
                        dc=s["dc"] if isinstance(s.get("dc"), int) else None, half=bool(s.get("half")), cond=s.get("cond") or "",
-                       rounds=s.get("rounds") or None, until=s.get("until") or "", resave=bool(s.get("resave")),
+                       rounds=s.get("rounds") or None, until=s.get("until") or "", resave=s.get("resave") or "",
                        table=[list(r) for r in s.get("table") or []], table_die=s.get("table_die") or "",
                        n_max=int(s["n_pick"]) if s.get("n_pick") else 0, pick_die=s.get("pick_die") or "",
                        left=(left or {}).get(s.get("res")) if s.get("n_pick") else None)
@@ -215,6 +229,14 @@ def _in_row(row, v):
     return lo <= v <= hi
 
 
+def turn_now(cid=None):
+    """Чей сейчас ход: id участника боя открытой кампании (cid — из адреса страницы) или None."""
+    cid = cid or (A.request.view_args or {}).get("cid")
+    cb = A.get_db().execute("SELECT id, turn FROM combats WHERE campaign_id = ?", (cid,)).fetchone()
+    order = A.combat_order(cb["id"]) if cb else []
+    return order[min(cb["turn"], len(order) - 1)]["id"] if order else None
+
+
 def apply(s, opt, form, st, ctx, akey, notes, cb_id=None):
     """После трат. Облик: метка на герое (старая та же — снимается), сопротивления, КД, временные хиты, концентрация.
     Заготовка: строка таблицы («Экспериментальный эликсир») — в лог; остальное — у целей (on_target, fail_mark)."""
@@ -225,18 +247,22 @@ def apply(s, opt, form, st, ctx, akey, notes, cb_id=None):
             v = _int(form.get("mech_roll"))
             row = next(r for r in s["table"] if _in_row(r, v))
             notes.append(f"{ctx.name}: «{s['name']}» — на {s.get('table_die', 'к6')} выпало {v}: {row[1]} — {row[2]}.")
+            if s.get("res"):
+                A.tracker.daily_spent(st, s["res"], v)          # бросок сделан после отдыха: этот эликсир выпит
         return
-    rounds = s.get("rounds")
+    rounds, until = s.get("rounds"), None
+    if s.get("until") and cb_id:          # «до конца следующего хода»: в свой ход его конец — ещё не следующий
+        rounds, until = None, {"who": f"cb:{cb_id}", "when": s["until"], "skip": 1 if s["until"] == "end" and turn_now() == cb_id else 0}
     title = s["name"] + (f": {opt[1]}" if opt else "")
     st["marks"] = [m for m in st.get("marks") or [] if not (m.get("sp") == s["key"] and m.get("src") == akey)]
     st["ac_effects"] = [e for e in st.get("ac_effects") or [] if not (e["key"] == "custom" and e.get("label") == s["name"]
                                                                        and e.get("source") == akey)]
     conc = {"src": akey, "spell": s["name"]} if s.get("conc") else None
     note = " ".join(x for x in (s.get("note") or "", opt[2] if opt and len(opt) > 2 else "") if x)
-    M.add(st, "other", title, sp=s["key"], src=akey, src_name=ctx.name, rounds=rounds, rf=s.get("rf"), spd=s.get("spd"),
+    M.add(st, "other", title, sp=s["key"], src=akey, src_name=ctx.name, rounds=rounds, until=until, rf=s.get("rf"), spd=s.get("spd"),
           note=note, conc=conc, uses=1 if s.get("once") else None, same=False)
     if s.get("resist"):
-        M.add(st, "resist", s["name"], dt=s["resist"], nm=1 if s.get("nm") else None, sp=s["key"], src=akey, rounds=rounds,
+        M.add(st, "resist", s["name"], dt=s["resist"], nm=1 if s.get("nm") else None, sp=s["key"], src=akey, rounds=rounds, until=dict(until) if until else None,
               conc=conc, same=False)
     if s.get("ac"):
         ac_effects.add(st, "custom", value=int(s["ac"]), label=s["name"], rounds=rounds or 0, source=akey)
@@ -245,12 +271,17 @@ def apply(s, opt, form, st, ctx, akey, notes, cb_id=None):
         A.tracker.apply(st, ctx, A._OpForm(op="temp", n=int(temp)), notes)
     if s.get("cond"):                     # «Плащ теней»: невидимость до конца вашего следующего хода
         until = {"who": f"cb:{cb_id}", "when": "end", "skip": 1} if cb_id else None
-        A.tracker.add_condition(st, ctx, s["cond"], None if until else 2, until, notes, None)
+        A.tracker.add_condition(st, ctx, s["cond"], None if until else 2, until, notes, None, (s.get("brk"), title))
     if s.get("conc") and (st.get("conc") or {}).get("spell") != s["name"]:
         A.tracker.start_concentration(st, ctx, s["name"], rounds, notes)
     what = [x for x in does(s)[1:] if not x.startswith("−") and "впишите" not in x]
-    notes.append(f"{ctx.name}: «{title}» " + ("до следующей атаки" if s.get("once") else dur_text(rounds))
+    notes.append(f"{ctx.name}: «{title}» " + ("до следующей атаки" if s.get("once") else dur_of(s).replace("вашего ", ""))
                  + (" — " + ", ".join(what) if what else "") + ".")
+
+
+def dose_text(n):
+    """«Отравитель»: сколько доз останется — или что делать, если их нет."""
+    return f"−1 доза яда, в сумке: {n}" if n else "доз яда нет — сначала «Изготовить дозы»"
 
 
 def _tmark(s, akey, a_name):
@@ -371,10 +402,16 @@ def use_once(st, calc, akey):
 
 
 def target_reasons(tgt_marks, akey):
-    """Причины ▲ из меток на цели: adv:by — для того, кто поставил («Обет вражды»), adv:all — для всех («Крушитель»)."""
-    return [CR.R(f"tmark-{m.get('id')}", "adv", f"{(m.get('t') or '').split(':')[0]}: атаки по цели с преимуществом")
-            for m in tgt_marks or () if "adv:all" in (m.get("rf") or "").split()
-            or m.get("src") == akey and "adv:by" in (m.get("rf") or "").split()]
+    """Причины ▲/▼ из меток на цели: adv:by — для того, кто поставил («Обет вражды»), adv:all — для всех («Крушитель»),
+    dis:all — помеха всем («Аура водоворота» на самом герое)."""
+    out = []
+    for m in tgt_marks or ():
+        rf, name = (m.get("rf") or "").split(), (m.get("t") or "").split(":")[0]
+        if "adv:all" in rf or m.get("src") == akey and "adv:by" in rf:
+            out.append(CR.R(f"tmark-{m.get('id')}", "adv", f"{name}: атаки по цели с преимуществом"))
+        if "dis:all" in rf:
+            out.append(CR.R(f"tmark-{m.get('id')}", "dis", f"{name}: атаки по цели с помехой"))
+    return out
 
 
 def install(a):
@@ -389,6 +426,7 @@ def install(a):
         left = {p[0]: p[2] for p in presets}
         if ch.get("id"):
             left.update({r["key"]: r["cur"] for r in a.load_char_state(ch["id"])["resources"] if r.get("key")})
+            left["dose:potent_poison"] = a.potent_left(ch["id"])
         return public(ch["calc"], names, left)
     a.app.add_template_global(feat_mech, "feat_mech")
     a.subclass_fail_mark = put_fail_mark

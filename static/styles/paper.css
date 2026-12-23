@@ -65,7 +65,7 @@
 /* Бумага: поле — строка на линейке (только нижняя черта чернилами) */
 :root[data-style="paper"] :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]), select, .ps-btn) { border: 0; border-bottom: 1.5px solid var(--text); border-radius: 0; background: transparent; }
 :root[data-style="paper"] textarea { border-color: color-mix(in srgb, var(--text) 40%, transparent); background: transparent; }
-:root[data-style="paper"] :is(input, select):focus, :root[data-style="paper"] .ps-btn:focus-visible { box-shadow: 0 2px 0 var(--text); }
+:root[data-style="paper"] :is(input:not([type=checkbox]):not([type=radio]), select):focus, :root[data-style="paper"] .ps-btn:focus-visible { box-shadow: 0 2px 0 var(--text); }
 :root[data-style="paper"] :is(input, select)[aria-invalid="true"] { border-bottom: 2.5px solid var(--red); }
 
 /* Чистый: скругление 10 px */

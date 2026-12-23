@@ -14,6 +14,7 @@ import json
 import sys
 
 from turntables import full_texts as FT
+from turntables import hero_lock
 from turntables import homebrew as HB
 from turntables import inventory as I
 from turntables import lss_skills
@@ -44,6 +45,9 @@ def _int(value, top):
     return min(top, int(s)) if s.isascii() and s.isdigit() else None
 
 
+SENT = "Отправлено Мастеру: на листе появится, когда он примет."
+
+
 def install(a):
     app, get_db = a.app, a.get_db
     from flask import abort, jsonify, request, url_for
@@ -56,6 +60,10 @@ def install(a):
         db = get_db()
         data = json.loads(db.execute("SELECT data FROM characters WHERE id = ?", (ch["id"],)).fetchone()["data"] or "{}")
         change(data)
+        if hero_lock.locked(ch):          # согласованный герой: правка уходит Мастеру
+            said = hero_lock.sheet(ch, a.clean_character_data(data), items=())
+            db.commit()
+            return SENT if said == "sent" else None
         blob = json.dumps(data, ensure_ascii=False)
         db.execute("UPDATE characters SET data = ?, updated_at = ?, updated_by = ? WHERE id = ?", (blob, a.now(), a.current_user()["id"], ch["id"]))
         if not a.is_admin() and ch["approval"] == "pending":
@@ -79,7 +87,7 @@ def install(a):
                 data["personality"] = dict(was, **{k: new[k].strip()[:LIMITS["pers"]] for k, _ in PERS if k in new})
                 if "backstory" in new:
                     data["backstory"] = new["backstory"].strip()[:LIMITS["backstory"]]
-            save_sheet(ch, change)
+            return save_sheet(ch, change)
         return view, save
 
     def lang(ch, _arg):
@@ -101,6 +109,9 @@ def install(a):
             snap, st = a.Snapshot().char(ch["id"]), a.load_char_state(ch["id"])
             was = dict(st.get("coins", {}))
             now = dict(was, **{k: _int(new[k], 10**7) for k, _ in a.COINS if k in new and _int(new[k], 10**7) is not None})
+            asked = hero_lock.coins_ask(ch, was, now)
+            if asked:
+                return SENT
             diff = [f"{label} {'+' if now[k] > was.get(k, 0) else '−'}{abs(now[k] - was.get(k, 0))}" for k, label in a.COINS if now.get(k, 0) != was.get(k, 0)]
             if diff:
                 st["coins"] = now
@@ -177,6 +188,13 @@ def install(a):
                 now["notes"] = new["notes"].strip()[:1000]
             n = _int(new["qty"], 9999) if "qty" in new else None
             n = row["qty"] if n is None else n
+            if hero_lock.locked(ch):
+                old = hero_lock.snapshot_of(row)
+                if n < old["qty"] and (title, now) == (row["name"], data):
+                    pass                  # потратить можно самому
+                elif (title, n, now) != (row["name"], row["qty"], data):
+                    hero_lock.ask(ch, [{"op": "edit", "iid": row["id"], "was": old, "now": dict(old, name=title, qty=n, data=now)}])
+                    return SENT
             if (title, n, now) != (row["name"], row["qty"], data):
                 snap = a.Snapshot().item(row["id"]).char(ch["id"])
                 db.execute("UPDATE items SET name = ?, qty = ?, data = ? WHERE id = ?", (title, n, json.dumps(now, ensure_ascii=False), row["id"]))
@@ -190,6 +208,9 @@ def install(a):
         row, _owner = a.get_item(int(iid) if iid.isascii() and iid.isdigit() else 0)
         if row["owner_id"] != ch["id"]:
             abort(404)
+        if hero_lock.locked(ch):
+            hero_lock.ask(ch, [{"op": "delete", "iid": row["id"], "name": row["name"]}])
+            return SENT
         snap = a.Snapshot().item(row["id"]).char(ch["id"])
         get_db().execute("DELETE FROM items WHERE id = ?", (row["id"],))
         a.item_log(ch, f"из инвентаря убрано «{row['name']}»", snap)
@@ -213,6 +234,9 @@ def install(a):
             name, kind, qty, weight, data = I.clean_item(MultiDict(form))
             if data["srd"] in I.WEAPONS:
                 data["proficient"] = I.proficient_with(data["srd"], ch["calc"])
+            if hero_lock.locked(ch):
+                hero_lock.ask(ch, [{"op": "add", "name": name, "kind": kind, "qty": qty, "weight": weight, "data": data}])
+                return SENT
             db = get_db()
             sort = (db.execute("SELECT MAX(sort) FROM items WHERE owner_kind = 'pc' AND owner_id = ?", (ch["id"],)).fetchone()[0] or 0) + 1
             iid = db.execute("INSERT INTO items (owner_kind, owner_id, name, kind, qty, weight, data, sort, created_at) VALUES ('pc', ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -242,8 +266,7 @@ def install(a):
             skip(ch, arg, kind == "print")
             return jsonify(ok=True)
         if request.method == "POST" and kind == "remove":
-            remove_item(ch, arg)
-            return jsonify(ok=True)
+            return jsonify(ok=True, note=remove_item(ch, arg))
         if kind not in kinds:
             abort(404)
         view, save = kinds[kind](ch, arg)
@@ -253,6 +276,8 @@ def install(a):
             abort(400)
         ids = {f["id"] for f in view["fields"]}
         err = save({k: v.replace("\r\n", "\n") for k, v in request.form.items() if k in ids})
+        if err == SENT:
+            return jsonify(ok=True, note=SENT)
         return (jsonify(ok=False, error=err), 400) if err else jsonify(ok=True)
 
     def skipped(ch):

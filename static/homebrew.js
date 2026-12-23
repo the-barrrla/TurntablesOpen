@@ -867,12 +867,37 @@
           usesFields(r)),
         shown(check(r, 'half', 'При успехе — половина урона'), is('back')),
         shown(field('Виды урона', chips(r, 'dts', O.damage, {label: 'Виды урона'}), {wide: true, help: 'Ничего не отмечено — любой урон.'}), is('resist')),
-        shown(check(r, 'any', 'И от урона без броска атаки: заклинание по области, дыхание, ловушка'), is('resist', 'reduce')),
+        shown(check(r, 'any', 'И от урона без броска атаки: заклинание по области, дыхание, ловушка'), is('resist', 'reduce', 'half', 'back', 'take', 'vanish')),
         field('Пояснение', inp(r, 'note', {max: 120, ph: 'Например: союзник в 30 фт., которого вы видите'}), {wide: true})];
     }, function () {
       return {key: '', name: '', effect: 'resist', on: 'me', dice: '', plus: '', dt: O.damage[0], dts: [], any: false, add: 2, save: 'dex',
         half: false, note: '', uses: '', reset: 'long'};
     }, 'Реакция', {removeText: 'Убрать реакцию', cls: 'hb-row-tall'});
+  }
+  function actsBox() {
+    return rows(st.acts, function (r) {
+      var number = function () { return r.effect !== 'none'; }, mayS = function () { return has(['damage', 'none'], r.effect); };
+      var saving = function () { return mayS() && !!r.save; };
+      r.half = r.half ? '1' : '';
+      return [h('div', {class: 'hb-grid'},
+          field('Название', inp(r, 'name', {max: 60, ph: 'Например: Огненное дыхание'}), {cls: 'hb-span2'}),
+          field('Чем тратится ход', sel(r, 'econ', O.fe.econ)), field('Что делает', sel(r, 'effect', O.fe.does)),
+          shown(field('Кости', inp(r, 'dice', {max: 12, ph: '2к6'})), number),
+          shown(field('Прибавить к ним', sel(r, 'plus', O.fe.plus)), number),
+          shown(field('Вид урона', sel(r, 'dt', O.damage)), function () { return r.effect === 'damage'; })),
+        shown(h('div', {class: 'hb-grid'},
+          field('Спасбросок цели', sel(r, 'save', [['', 'Не нужен']].concat(ABS.map(function (a) { return [a.id, a.name]; })))),
+          shown(field('При успехе', sel(r, 'half', [['1', 'Половина урона'], ['', 'Без урона']])), function () { return saving() && r.effect === 'damage'; })), mayS),
+        h('div', {class: 'hb-grid'},
+          field('Состояние цели', sel(r, 'cond', [['', 'Без состояния']].concat(O.fe.conds))),
+          shown(field('Как долго', sel(r, 'dur', O.fe.dur), {cls: 'hb-span2'}), function () { return !!r.cond; }),
+          shown(field('Повторный спасбросок', sel(r, 'again', O.fe.again)), function () { return saving() && !!r.cond && has(O.fe.long, r.dur); })),
+        h('div', {class: 'hb-grid'}, field('Кто цели', inp(r, 'area', {max: 80, ph: 'Например: все в конусе 15 фт.'}), {cls: 'hb-span2'}), usesFields(r)),
+        field('Пояснение', inp(r, 'note', {max: 120, ph: 'Например: провал — отброшены на 10 фт.'}), {wide: true})];
+    }, function () {
+      return {key: '', name: '', econ: 'action', effect: 'damage', dice: '', plus: '', dt: O.damage[0], save: '', half: true, cond: '', dur: 'start', again: '',
+        area: '', note: '', uses: '', reset: 'long'};
+    }, 'Действие', {removeText: 'Убрать действие', cls: 'hb-row-tall'});
   }
   function needBox() {
     var words = {race: 'Добавить расу', cls: 'Добавить класс', bg: 'Добавить предысторию', feat: 'Добавить черту'};
@@ -890,7 +915,8 @@
   }
   BUILD.feat = function () {
     var saves = function () {
-      return st.magic.length || st.hits.some(function (r) { return r.save; }) || st.reacts.some(function (r) { return r.effect === 'back'; });
+      return st.magic.length || st.hits.some(function (r) { return r.save; }) || st.reacts.some(function (r) { return r.effect === 'back'; }) ||
+        st.acts.some(function (r) { return r.save && has(['damage', 'none'], r.effect); });
     };
     return [card('Основное', [
       field('Название', inp(st, 'name', {max: 80}), {f: 'name', wide: true}),
@@ -908,8 +934,10 @@
         lead: 'Строка в окне атаки: игрок отмечает её, когда попал. Спасбросок у цели сайт попросит сам.'}),
       card('Реакции', reactsBox(), {f: 'reacts',
         lead: 'Когда по герою или союзнику попали, у игрока откроется окно «Использовать реакцию?».'}),
+      card('Действия', actsBox(), {f: 'acts',
+        lead: 'Игрок выбирает черту в окне «Действие», вид «Умение»: поля уже заполнены, счётчик спишется сам.'}),
       shown(card('Сложность спасброска', [field('Характеристика', sel(st, 'cast', O.fe.cast), {f: 'cast', wide: true,
-        help: 'Сл — 8 + бонус мастерства + модификатор. Для заклинаний, спасброска цели и урона обидчику.'})]), saves),
+        help: 'Сл — 8 + бонус мастерства + модификатор. Для заклинаний, спасбросков целей и урона обидчику.'})]), saves),
       card('Прибавки к листу', [grid(
         field('+ к скорости, фт.', inp(st, 'speed_add', {num: true, min: -30, max: 60, step: 5, cls: 'hb-num'}), {f: 'speed_add'}),
         field('+ к инициативе', inp(st, 'init_add', {num: true, min: -10, max: 20, cls: 'hb-num'}), {f: 'init_add'}),

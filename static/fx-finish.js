@@ -68,7 +68,7 @@
       box.style.cssText = 'left:' + rect.left + 'px;top:0;width:' + rect.width + 'px;height:' + rect.height + 'px';
       wide.appendChild(box); doc.body.appendChild(wide);
     }
-    if (pin) this.follow(rect);
+    this.follow(rect, pin);
     this.proto = this.makeProto(el, rect);
   }
   // строка внутри «липкого» или закреплённого блока (сцена лаборатории): при прокрутке она стоит на экране, а не едет со страницей
@@ -76,14 +76,21 @@
     for (var n = el.parentElement; n && n !== doc.body; n = n.parentElement) if (/^(sticky|fixed)$/.test(getComputedStyle(n).position)) return true;
     return false;
   }
-  // такой финал закреплён по экрану и каждый кадр догоняет строку (блок может отлипнуть, страница — сдвинуться)
-  Ctx.prototype.follow = function (r0) {
-    var self = this, root = this.root;
-    root.style.position = 'fixed';
+  // сцена каждый кадр стоит на своей строке: пока она идёт, страница выше может вырасти (упал ещё один враг, пришло обновление).
+  // pin — строка в закреплённом блоке: сцена закреплена по экрану; иначе едет вместе со страницей, и при прокрутке догонять строку не нужно
+  var STILL = 'matrix(1, 0, 0, 1, 0, 0)';       // так браузер называет список, который уже оттрясся
+  Ctx.prototype.follow = function (r0, pin) {
+    var self = this, root = this.root, key = this.el.getAttribute('data-fx-key'), x0 = r0.left + (pin ? 0 : window.pageXOffset || 0), y0 = r0.top + (pin ? 0 : window.pageYOffset || 0);
+    if (pin) root.style.position = 'fixed';
+    function row() {                            // обновление страницы могло заменить строку новой — с той же меткой
+      if (self.el.isConnected || !key) return self.el;
+      return [].slice.call(doc.querySelectorAll('[data-fx-key]')).filter(function (n) { return n.getAttribute('data-fx-key') === key && n.offsetWidth; })[0] || self.el;
+    }
     (function tick() {
-      if (self.el.isConnected) {
-        var r = self.el.getBoundingClientRect(), dx = r.left - r0.left, dy = r.top - r0.top;
-        root.style.transform = dx || dy ? 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px)' : '';
+      var el = row(), list = el.closest('table, ol, ul'), shake = list && getComputedStyle(list).transform;
+      if (el.isConnected && el.offsetWidth && (!shake || shake === 'none' || shake === STILL)) {      // список трясётся от удара (shakeList) — это не сдвиг, сцену за ним не ведём
+        var r = el.getBoundingClientRect(), dx = r.left + (pin ? 0 : window.pageXOffset || 0) - x0, dy = r.top + (pin ? 0 : window.pageYOffset || 0) - y0;
+        root.style.transform = Math.abs(dx) > .5 || Math.abs(dy) > .5 ? 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px)' : '';
       }
       self._follow = requestAnimationFrame(tick);
     })();
@@ -108,6 +115,7 @@
     wrap.classList.add('fxf-wrap');
     return wrap;
   };
+  FX.FinCtx = Ctx;                              // те же частицы рисуют и обычные удары (static/fx-strike.js)
   Ctx.prototype.by = function (a, b, c) { return [a, b, c][this.tier]; };
   Ctx.prototype.anim = function (node, frames, o) {
     o = o || {};
@@ -285,7 +293,7 @@
   // клубы взрыва, поток дыхания — уже рассчитано от строки: его не увеличиваем, иначе оно закрывает соседние строки (grown ниже).
   FX.FIN_TV = 1.8;
   FX.finZoom = function (el) { return el && el.closest && el.closest('.tv-body') ? FX.FIN_TV : 1; };
-  // цвет удара: [основной, искры] по семейству финала, без семейства — по типу урона
+  // цвет удара: [основной, искры] — свой у записи (acc), иначе по семейству финала, без семейства — по типу урона
   var ACC = {
     claws: ['#ff4a3a', '#ffd0c0'], cut: ['#dfe9ff', '#ffffff'], chop: ['#dfe9ff', '#ffd9a8'], strips: ['#ff6a4a', '#ffe0d0'], pierce: ['#dfe9ff', '#ffffff'], impale: ['#dfe9ff', '#ffffff'],
     rubble: ['#e0c89a', '#fff3d0'], squash: ['#e0c89a', '#fff3d0'], launch: ['#ffe9a0', '#ffffff'], pixels: ['#9fffc0', '#ffffff'], glass: ['#cfe6ff', '#ffffff'],
@@ -293,12 +301,14 @@
     ash: ['#ff8a2a', '#ffd27a'], explode: ['#ff7a1a', '#ffe08a'], crater: ['#ff6a1a', '#ffd27a'], holes: ['#b46cff', '#f0e2ff'],
     charred: ['#7fc8ff', '#ffffff'], storm: ['#7fc8ff', '#ffffff'], blast: ['#cfe0ff', '#ffffff'], melt: ['#b6e63a', '#eaffb0'], wilt: ['#7bc96f', '#d8ffb0'],
     wither: ['#b378e8', '#e6d2ff'], radiate: ['#ffe48a', '#fffbe0'], implode: ['#c58bff', '#f0e2ff'], crt: ['#ff7ad9', '#7affff'], hush: ['#b8b8c8', '#ffffff'],
+    flense: ['#ff4a34', '#ffd9c4'], twin: ['#ffcf74', '#e6eeff'], buckshot: ['#ffb45a', '#fff0d0'],
     sink: ['#8ab0ff', '#e0ecff'], rainbow: ['#ffffff', '#ffe0ff'], shatter: ['#9fe3ff', '#ffffff']
   };
   var BYTYPE = {fire: 'ash', cold: 'shatter', lightning: 'charred', thunder: 'blast', acid: 'melt', poison: 'wilt', necrotic: 'wither', radiant: 'radiate',
     force: 'implode', psychic: 'crt', slash: 'cut', pierce: 'pierce', bludg: 'squash'};
   function accentOf(recipe, hit) {
-    var f = recipe && recipe.fam;
+    var f = recipe && recipe.fam, own = recipe && recipe.opts && recipe.opts.acc;
+    if (own) return own;
     if (!f || !ACC[f]) f = BYTYPE[(hit && hit.t && hit.t[0]) || ''] || 'claws';
     return ACC[f];
   }
@@ -309,7 +319,9 @@
     var self = this, rc = this.el.getBoundingClientRect(), de = doc.documentElement, sy = window.pageYOffset || 0;
     var z = this.z || 1, pl = Math.max(0, Math.min(PAD.l * z, rc.left)), pr = Math.max(0, Math.min(PAD.r * z, de.clientWidth - rc.right)), pt = Math.max(0, Math.min(PAD.t * z, rc.top + sy));
     var pb = Math.max(0, Math.min(PAD.b * z, de.scrollHeight - (rc.bottom + sy)));
-    if (z !== 1) { pl = Math.max(0, rc.left); pr = Math.max(0, de.clientWidth - rc.right); }      // на телевизоре — до краёв экрана: у волны и пламени не срезаны бока
+    if (this.pad) {                               // обычный удар: canvas чуть больше карточки, а не на весь экран
+      pl = Math.max(0, Math.min(this.pad.l, rc.left)); pr = Math.max(0, Math.min(this.pad.r, de.clientWidth - rc.right)); pt = Math.max(0, Math.min(this.pad.t, rc.top + sy)); pb = Math.max(0, Math.min(this.pad.b, de.scrollHeight - (rc.bottom + sy)));
+    } else if (z !== 1) { pl = Math.max(0, rc.left); pr = Math.max(0, de.clientWidth - rc.right); }      // на телевизоре — до краёв экрана: у волны и пламени не срезаны бока
     var cv = doc.createElement('canvas'), dpr = Math.min(window.devicePixelRatio || 1, 2), W = this.w + pl + pr, HH = this.h + pt + pb;
     cv.className = 'fxf-cv'; cv.width = Math.round(W * dpr); cv.height = Math.round(HH * dpr);
     cv.style.cssText = 'left:' + (-pl) + 'px;top:' + (-pt) + 'px;width:' + W + 'px;height:' + HH + 'px';
@@ -434,16 +446,16 @@
   };
   Ctx.prototype.cvRing = function (x, y, r0, r1, ry, color, delay, life, w) { this.add({shape: 'ring', x: x, y: y, r0: r0, r1: r1, ry: ry, color: color, wait: delay || 0, life: life || .6, w: w || 3, add: true}); };
   // момент удара: вспышка по краю строки, толчок, волна вдоль строки, сноп искр, затемнение экрана цветом удара
-  Ctx.prototype.impact = function (acc) {
+  Ctx.prototype.impact = function (acc, plain, own) {                  // plain — без волн вдоль строки: сценарий рисует свой взмах, овалы ему мешают; own — и без общих искр
     var x = this.hitX != null ? this.hitX : this.w * r(.35, .65), y = this.h / 2, i, vig;      // hitX — куда пришёлся удар: ставит сценарий со своим impactAt
     var edge = this.node('fxf-edge', '--fx-c:' + acc[0]);
     this.anim(edge, [{opacity: 0}, {opacity: 1, offset: .1}, {opacity: 0}], {dur: .55});
     this.anim(this.box, [{translate: '0 0'}, {translate: '-7px 2px', offset: .12}, {translate: '6px -2px', offset: .3}, {translate: '-3px 1px', offset: .5}, {translate: '2px 0', offset: .7}, {translate: '0 0'}], {dur: .34, ease: 'linear'});
     vig = doc.createElement('div'); vig.className = 'fxf-vig'; vig.style.setProperty('--fx-c', acc[0]); doc.body.appendChild(vig); (this.extra = this.extra || []).push(vig);
     this.anim(vig, [{opacity: 0}, {opacity: 1, offset: .12}, {opacity: 0}], {dur: .75});
-    this.cvRing(x, y, 8, Math.max(this.w * .55, 140), Math.min(.35, this.h * 1.4 / Math.max(this.w * .55, 140)), acc[1], 0, .6, 3);
-    this.cvRing(x, y, 4, Math.max(this.w * .3, 90), .3, acc[0], .07, .55, 2);
-    for (i = 0; i < 26; i++) {
+    if (!plain) this.cvRing(x, y, 8, Math.max(this.w * .55, 140), Math.min(.35, this.h * 1.4 / Math.max(this.w * .55, 140)), acc[1], 0, .6, 3);
+    if (!plain) this.cvRing(x, y, 4, Math.max(this.w * .3, 90), .3, acc[0], .07, .55, 2);
+    for (i = 0; i < 26 && !own; i++) {
       var a = r(0, Math.PI * 2), v = r(380, 1100);
       this.add({x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * .55 - r(40, 160), k: 4.5, g: 520, life: r(.35, .7), s: r(1.6, 3), color: i % 3 ? acc[1] : acc[0], glow: true, add: true});
     }
@@ -491,8 +503,8 @@
       c.later(.35, end);
       return {end: end};
     }
-    var run = FX.finalRun(c, recipe), nx = c.next && recipe.fam && FX.FINALS_NEXT[recipe.fam], late = (nx && nx.impactAt) || 0;   // снаряд летит — вспышка удара в миг попадания
-    if (c.next) { c.acc = accentOf(recipe, hit); if (recipe.fam !== 'hush') { if (late) c.later(late, function () { c.impact(c.acc); }); else c.impact(c.acc); } }      // «тишина» — без вспышки и звона
+    var run = FX.finalRun(c, recipe), nx = c.next && recipe.fam && FX.FINALS_NEXT[recipe.fam], late = (nx && ((recipe.opts && recipe.opts.hitAt) || nx.impactAt)) || 0, plain = !!nx && nx.rings === false, own = !!nx && !!nx.own;   // снаряд летит — вспышка удара в миг попадания
+    if (c.next) { c.acc = accentOf(recipe, hit); if (recipe.fam !== 'hush') { if (late) c.later(late, function () { c.impact(c.acc, plain, own); }); else c.impact(c.acc, plain, own); } }      // «тишина» — без вспышки и звона
     try { run(c); } catch (e) { c.destroy(); el.classList.remove('fx-gone'); if (o.throwErrors) throw e; if (o.onDone) o.onDone(); return {end: function () {}}; }
     if (c.next && recipe.fam !== 'hush') c.later(Math.max(1.2, c.len - 2.6), function () { c.breath(); });
     c.later(c.len, end);

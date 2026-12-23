@@ -4,6 +4,7 @@
 не слетает: лишнее видно в снаряжении героя и в настройках кампании, решает игрок с Мастером.
 """
 from turntables import inventory
+from turntables import multiclass as MC
 
 BOOK, TOP = 3, 10
 
@@ -29,9 +30,9 @@ def explain_rows(calc, base):
     """(строки, пояснение) для «Откуда это число»."""
     bonus = inventory.attunement_limit(calc, 0)
     rows = [["По книге" if base == BOOK else "Настройки кампании", base]]
-    artificer = (calc.get("cls") or {}).get("id") == "artificer"
+    artificer = MC.lv(calc, "artificer")
     if bonus:
-        rows.append([f"Изобретатель, {calc['level']} уровень", f"+{bonus}"])
+        rows.append([f"Изобретатель, {artificer} уровень", f"+{bonus}"])
     if len(rows) > 1:
         rows.append(["Итого", base + bonus])
     text = "На столько предметов герой может быть настроен одновременно." + ("" if base == BOOK else " Число задал Мастер, по книге оно 3.")

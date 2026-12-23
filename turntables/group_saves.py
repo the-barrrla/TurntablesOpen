@@ -15,6 +15,7 @@ import re
 from flask import abort, flash, request
 
 from turntables import combat_rules as CR
+from turntables import multiclass as MC
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS group_saves (         -- спасброски по области: цели, броски, итог
@@ -44,8 +45,7 @@ def magic_resistant(mon):
 
 
 def evasion(calc):
-    cid, _, lvl = CR.cls_of(calc or {})
-    return cid in ("rogue", "monk") and lvl >= 7
+    return max(MC.lv(calc, "rogue"), MC.lv(calc, "monk")) >= 7
 
 
 def outcome(row, gs):
@@ -68,8 +68,13 @@ def outcome(row, gs):
 
 
 def with_react(total, r):
-    """«Успокоить боль»: урон меньше на выпавшее."""
-    return max(0, total - int(r.get("reduce") or 0))
+    """Урон строки после реакций: вдвое меньше, меньше на выпавшее («Успокоить боль»), весь — союзнику («Аура защитника»)."""
+    return 0 if r.get("taken") else max(0, (total // 2 if r.get("halved") else total) - int(r.get("reduce") or 0))
+
+
+def source(gs):
+    """Чем нанесён урон, для реакций: у ловушки и погоды существа нет — key пустой."""
+    return {"key": gs.get("actor") or "", "name": gs.get("actor_name") or "", "spell": gs.get("sp") or ""}
 
 
 def install(a):
@@ -78,7 +83,7 @@ def install(a):
     def react(cid, gid, gs):
         """Итог спасброска героя известен — окно реакции: «Мгновенное сопротивление», «Поглощение стихий» (turntables/reactions.py)."""
         for r in gs["rows"]:
-            if r.get("kind") == "pc" and r.get("ok") is not None and gs.get("parts"):
+            if r.get("ok") is not None and gs.get("parts"):          # враги отсеются сами: hurt_offers спрашивает за героев, НПС и спутников
                 a.hurt_save(cid, gid, gs, r, outcome(r, gs)[0])
 
     def load(gid, cid=None):
@@ -109,7 +114,7 @@ def install(a):
             r["ok"] = True
 
     def create(cid, actor_key, actor_name, label, ab, dc, half, parts, dtype_all, cond, target_keys, magical, spell=False, cover=None, sp="",
-               cond_opt=None, exh=0, mark=None, reap=0, keep=False, nosave=False, need=()):
+               cond_opt=None, exh=0, mark=None, reap=0, keep=False, nosave=False, need=(), tweak=None, ext=False, slay=None, leech=False):
         """Новая просьба о спасброске для целей; возвращает (id, строка для лога).
         cond_opt — (раунды, «до хода», повторный спасбросок) состояния из окна «Действие»: при провале оно ляжет с ними.
         exh — сколько уровней истощения при провале (таблицы случайностей: «Ледяной ветер»).
@@ -117,7 +122,11 @@ def install(a):
         reap — сколько лечит заклинателя «Мрачная жатва», если заклинание кого-то убьёт (turntables/subclass_triggers.py);
         keep — урон и при успехе (спасбросок только от состояния); nosave — ловушка без спасброска: урон и состояние всем целям;
         need — урон, который ещё не бросали: [{dice: «2к6», dt: «bludg»}] — Мастер впишет выпавшее рядом с «Применить»
-        (осложнения погони, turntables/chase_tables.py); число вместо костей сразу идёт в урон."""
+        (осложнения погони, turntables/chase_tables.py); число вместо костей сразу идёт в урон.
+        tweak — {цель: {"ok": сама проходит спасбросок, "dis": помеха}} и ext — сроки вдвое: метамагия (turntables/metamagic.py).
+        slay — провал убивает: {"why": что записать, "dt": вид урона для сцены, "item": вещь, что тратит на смерть заряд} («Вор девяти жизней»),
+        "dread": {"rounds", "until"} — а успех пугает («Булава распада»);
+        leech — половину прошедшего урона атакующий вернёт хитами («Жезл величественной мощи»)."""
         db = get_db()
         if nosave:
             ab, dc, half, keep = "con", 0, False, False
@@ -148,6 +157,11 @@ def install(a):
                     r["auto_fail"] = "автоматический провал: " + bad[0]
             if "dodge" in {m["k"] for m in c["marks"]} and ab == "dex":
                 r["adv"] = "; ".join(x for x in (r["adv"], "Уклонение: с преимуществом") if x)
+            t = (tweak or {}).get(tkey) or {}
+            if t.get("ok") and not r["auto_fail"]:
+                r.update(forced=True, spared=True, adv=f"{t['ok']}: успех")
+            if t.get("dis"):
+                r["dis"] = t["dis"]
             judge(r, {"ab": ab, "dc": dc})
             rows.append(r)
         data = {"actor": actor_key, "actor_name": actor_name, "label": label, "ab": ab, "dc": dc, "half": bool(half),
@@ -163,6 +177,12 @@ def install(a):
             data["reap"] = int(reap)
         if keep:
             data["keep"] = True
+        if slay:
+            data["slay"] = slay
+        if leech:
+            data["leech"] = True
+        if ext:
+            data["ext"] = True
         if nosave:
             data["nosave"] = True
         for p in need:
@@ -197,8 +217,9 @@ def install(a):
                     d = a.target_damage(cid, r["key"], [dict(p, dts=[p["dt"]], ru="") for p in parts], gs.get("magical"), extra=r.get("resist") or ())
                     r["dmg"] = with_react(d["total"] if d else sum(p["n"] for p in parts), r)
                     r["dmg_text"] = d["text"] if d and d["changed"] else ""
-                r["react_wait"] = bool(r.get("react_ask") and not r.get("react") and get_db().execute(
-                    "SELECT 1 FROM reaction_asks WHERE id = ? AND status = 'wait'", (r["react_ask"],)).fetchone())
+                asks = [get_db().execute("SELECT target, data FROM reaction_asks WHERE id = ? AND status = 'wait'", (i,)).fetchone() for i in r.get("react_asks") or []]
+                r["react_wait"] = any(x and x["target"] == r["key"] for x in asks)
+                r["react_ally"] = ", ".join(json.loads(x["data"])["name"] for x in asks if x and x["target"] != r["key"])      # решают союзники
             total = " + ".join(f"{p['n']} {CR.DTYPE_IN.get(p['dt'], '')}".strip() for p in gs.get("parts") or [])
             need = [f"{CR.DTYPE_RU[p['dt']]} урон, {p['dice']}" if p["dt"] in CR.DTYPE_RU else f"урон, {p['dice']}" for p in gs.get("need") or []]
             out.append(dict(gs, id=row["id"], total=total, need=[n[0].upper() + n[1:] for n in need], ab_short=AB_SHORT[gs["ab"]], pending=sum(1 for r in gs["rows"] if r["ok"] is None),
@@ -216,7 +237,7 @@ def install(a):
                 if r.get("owner") == uid and r.get("d") is None and not r.get("auto_fail") and r.get("forced") is None:
                     out.append({"key": f"gs-{row['id']}-{r['key']}", "type": "gsave", "gid": row["id"], "row": r["key"], "name": r["name"],
                                 "hero_id": r.get("hero_id"), "label": gs["label"], "ab": AB_NAME[gs["ab"]], "ab_short": AB_SHORT[gs["ab"]],
-                                "dc": gs["dc"], "bonus": r["bonus"] or 0, "adv": r.get("adv", ""), "evasion": r.get("evasion"),
+                                "dc": gs["dc"], "bonus": r["bonus"] or 0, "adv": r.get("adv", ""), "dis": r.get("dis", ""), "evasion": r.get("evasion"),
                                 "url": a.url_for("group_save_roll", gid=row["id"])})
         return out
 
@@ -274,7 +295,7 @@ def install(a):
             return a.combat_back(cid)
         if act == "all_fail":
             for x in gs["rows"]:
-                if x["kind"] != "pc" and x.get("d") is None:
+                if x["kind"] != "pc" and x.get("d") is None and not x.get("spared"):
                     x["forced"] = False
         elif act in ("ok", "fail") and r:
             r["forced"] = act == "ok"
@@ -293,8 +314,8 @@ def install(a):
         elif act == "cancel":
             db.execute("UPDATE group_saves SET status = 'cancelled' WHERE id = ?", (gid,))
             for x in gs["rows"]:
-                if x.get("react_ask"):
-                    db.execute("UPDATE reaction_asks SET status = 'skipped' WHERE id = ? AND status = 'wait'", (x["react_ask"],))
+                for i in x.get("react_asks") or []:
+                    db.execute("UPDATE reaction_asks SET status = 'skipped' WHERE id = ? AND status = 'wait'", (i,))
             a.log_event(cid, f"Спасбросок «{gs['label']}» отменён", kind="combat", gm_only=True)
             db.commit()
             return a.combat_back(cid)
@@ -333,9 +354,10 @@ def install(a):
     def apply(cid, gid, gs):
         """Урон и состояния всем целям сразу по итогам спасбросков; ждущие бросок считаются провалом."""
         db = get_db()
+        cast_before = a.cast_look(cid, [r["key"] for r in gs["rows"]] + [gs.get("actor") or ""])          # для «Контрзаклинания» (turntables/counterspell.py)
         snap = a.Snapshot().combat(cid)
         cb = db.execute("SELECT * FROM combats WHERE campaign_id = ?", (cid,)).fetchone()
-        pub, gm, pieces = [], [], []
+        pub, gm, pieces, drained = [], [], [], 0
         types = "+".join((CR.types_all(gs.get("dtype")) or [])[:2])        # для анимации удара на карточках
         for r in gs["rows"]:
             judge(r, gs)
@@ -347,26 +369,32 @@ def install(a):
                 continue
             st, ctx, save, is_gm, pub_name, t_cb = subj
             notes = gm if is_gm else pub
-            amount = 0
+            amount, guard = 0, None
             if gs.get("parts"):
                 d = a.target_damage(cid, r["key"], [dict(p, dts=[p["dt"]], ru="") for p in parts], gs.get("magical"), extra=r.get("resist") or ())
                 amount = with_react(d["total"] if d else sum(p["n"] for p in parts), r)
+                if r.get("taken"):          # урон принимает союзник: «Аура защитника» — как есть, иначе с его защитами
+                    t = r["taken"]
+                    own = d if t.get("pure") else a.target_damage(cid, t["key"], [dict(p, dts=[p["dt"]], ru="") for p in parts], gs.get("magical"))
+                    guard = (t["key"], with_react(own["total"] if own else sum(p["n"] for p in parts), dict(r, taken=None)))
                 if d and d["changed"]:
                     gm.append("Расчёт урона — " + d["text"])
-                if gs.get("sp") and getattr(a, "spell_on_save_damage", None):
+                if gs.get("sp") and not guard and getattr(a, "spell_on_save_damage", None):
                     amount = a.spell_on_save_damage(gs, st, ctx, amount, r["ok"])
                 if amount:
                     if types:
                         a.tracker.mark_hit(st, "m", types.split("+")[0], types, False, "h" if r["ok"] and gs.get("half") else (d or {}).get("mod", ""))
                     hurt = None
-                    if r["kind"] == "pc" and not r.get("react"):      # не успел ответить или не бросал сам — лишнее вернётся
-                        hurt = (a.hurt_offers(cid, r["key"], parts, gs.get("magical")) if not r.get("react_ask") else [],
+                    if r["kind"] == "pc" or a.reaction_ally(cid, r["key"], source(gs)["key"]):      # не успели ответить или герой не бросал сам — лишнее вернётся
+                        hurt = (a.hurt_offers(cid, r["key"], parts, gs.get("magical"), source(gs)) if not r.get("react_asks") else [],
                                 (a.tracker.current_hp(st, ctx), int(st.get("temp") or 0)))
                     a.tracker.apply(st, ctx, a._OpForm(op="damage", n=amount), notes)
                     if hurt:
-                        a.hurt_done(cid, r["key"], hurt[0], parts, gs.get("magical"), gs["label"], hurt[1], amount, r.get("react_ask"))
+                        a.hurt_done(cid, r["key"], hurt[0], parts, gs.get("magical"), gs["label"], hurt[1], amount, source(gs), r.get("react_asks") or [])
                     if getattr(a, "subclass_after_save", None):
                         a.subclass_after_save(gs, r["key"], st, ctx, pub_name)     # убитый — в счёт «Мрачной жатвы»
+                elif r.get("react_asks"):
+                    a.hurt_done(cid, r["key"], [], parts, gs.get("magical"), gs["label"], (0, 0), 0, None, r["react_asks"])
             if not r["ok"] and gs.get("cond") in a.dnd_data.CONDITIONS_BY_ID:
                 opt = gs.get("cond_opt") or {}       # срок и повторный спасбросок, если Мастер их задал
                 a.tracker.add_condition(st, ctx, gs["cond"], opt.get("rounds"), dict(opt["until"]) if opt.get("until") else None, notes,
@@ -377,18 +405,38 @@ def install(a):
             if not r["ok"] and gs.get("mark") and getattr(a, "subclass_fail_mark", None):
                 a.subclass_fail_mark(st, gs["mark"])
                 notes.append(f"{pub_name}: метка «{gs['mark'].get('t', '')}».")
+            slay, slain = gs.get("slay") or {}, False
+            if slay and not r["ok"] and a.tracker.current_hp(st, ctx) != 0:          # «Защита от смерти» спасает и здесь
+                slain = a.tracker.kill(st, ctx, f"{slay['why']} — мгновенная смерть.", notes)
+            if slay.get("dread") and r["ok"] and a.tracker.current_hp(st, ctx) != 0:
+                a.tracker.add_condition(st, ctx, "frightened", slay["dread"].get("rounds"), slay["dread"].get("until"), notes)
             if gs.get("sp") and getattr(a, "spell_on_save", None):
                 a.spell_on_save(gs, cid, r["key"], r["ok"], st, ctx, pub_name, notes, amount)
+                if gs.get("ext") and not r["ok"]:          # «Продлённое заклинание»
+                    a.metamagic_stretch(st, gs["sp"], (a.dnd_data.SPELLS_BY_ID.get(gs["sp"]) or {}).get("name", ""), gs["actor"])
             if not gs.get("nosave"):
                 a.tracker.mark_roll(st, "save", r.get("d"), bool(r["ok"]))
             save()
-            if t_cb and cb is not None and amount:
-                if a.check_defeat(db, cb, t_cb, st, ctx, amount):
+            if guard and guard[1]:
+                g_st, g_ctx, g_save, _, g_name, _ = a.subject_by_key(guard[0], cid, snap)
+                a.tracker.apply(g_st, g_ctx, a._OpForm(op="damage", n=guard[1]), pub)
+                g_save()
+                pub.append(f"{g_name}: {guard[1]} урона вместо союзника ({pub_name})")
+            if t_cb and cb is not None and (amount or slain):
+                if a.check_defeat(db, cb, t_cb, st, ctx, amount, {"k": "m", "s": slay["dt"], "t": slay["dt"]} if slain else None):
                     pub.append(f"{pub_name} повержен")
+            item = db.execute("SELECT * FROM items WHERE id = ?", (slay["item"],)).fetchone() if slain and slay.get("item") else None
+            if item:
+                pub.append(a.item_spend_charges(item, 1, pub, snap))
+            drained += amount if gs.get("leech") else 0
             word = [] if gs.get("nosave") else ["успех" if r["ok"] else "провал"]
             word += [str(amount)] if gs.get("parts") else []
             pieces.append(pub_name + (" — " + ", ".join(word) if word else "")
                           + (" (Легендарное сопротивление)" if r.get("lr_used") else ""))
+        subj = a.subject_by_key(gs.get("actor") or "", cid, snap) if drained > 1 else None
+        if subj:
+            a.tracker.apply(subj[0], subj[1], a._OpForm(op="heal", n=drained // 2), gm if subj[3] else pub)
+            subj[2]()
         if gs.get("sp") and getattr(a, "spell_saves_done", None):
             a.spell_saves_done(gs, cid, snap, pub, gm)      # после всех целей: лечение заклинателя за вампиризм
         if getattr(a, "subclass_saves_done", None):
@@ -397,6 +445,7 @@ def install(a):
         a.pass_turn_if_defeated(cid, snap, pub, gm)
         line = gs["label"] + (": " if gs.get("nosave") else f" — спасбросок {AB_SHORT[gs['ab']]} Сл {gs['dc']}: ") + "; ".join(pieces) + \
             (" урона" + (f" ({gs['dtype']})" if gs.get("dtype") else "") if gs.get("parts") else "")
-        a.log_event(cid, [line] + pub, kind="action", undo=snap.dump())
+        log_id = a.log_event(cid, [line] + pub, kind="action", undo=snap.dump())
+        a.cast_absorb(cid, gid, cast_before, log_id)
         if gm:
             a.log_event(cid, gm, kind="info", gm_only=True)

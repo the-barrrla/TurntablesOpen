@@ -140,7 +140,7 @@ ok("Так таблицу видят игроки" in hv and "Яд" not in book(
 # ---------- вставки в статье ----------
 hl = body(pl.get("/wiki/Лавка").get_data(as_text=True))
 ok('<figure class="xs-embed">' in hl and "Предмет" in hl and "Щит" in hl, "кусок таблицы вставлен в статью")
-ok("Яд" not in hl.split("Меч стоит")[0] and "100" not in hl, "во вставке нет скрытой строки")
+ok("Яд" not in hl.split("Меч стоит")[0] and "100" not in re.sub(r'\?v=\d+', '', hl), "во вставке нет скрытой строки")
 ok("Цены в золотых" not in hl, "вставка — только указанный диапазон")
 ok('<span class="xs-cell">15 зм</span>' in hl, "одна ячейка — прямо в тексте")
 ok('Яд: <span class="xs-cell"></span>' in hl, "ячейка из скрытой строки игроку пустая")

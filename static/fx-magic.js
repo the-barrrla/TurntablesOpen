@@ -1,149 +1,115 @@
-/* Ролики урона по магическому типу: огонь, холод, электричество, звук, кислота, яд, некротика, излучение, сила, психический
-  . Тип читается по цвету, форме и движению карточки, даже без звука.
-   Подключается после fx-ranged.js (берёт кирпичики из FX.DMG.p и пламя из fx-ranged.css). Все ролики: ключ «type:<тип>». */
+/* Ролики урона по виду: огонь, холод, электричество, звук, кислота, яд, некротика, излучение, силовое поле, психический. Рисует движок ударов
+   static/fx-strike.js. Вид читается по цвету, форме и движению карточки, даже без звука. Ключ — «type:<вид>»; те же ролики слабее звучат
+   вторым слоем под заклинаниями (fx-spells.js) и ловушками (fx-env.js): c.also(ролик, миг, сила). Подключается после fx-ranged.js. */
 (function () {
   'use strict';
   var FX = window.FX;
-  if (!FX || !FX.DMG || !FX.DMG.p) return;
-  var H = FX.h, DMG = FX.DMG, P = DMG.p, by = P.by, rnd = H.rnd, tn = FX.tone, noise = FX.noise, nz = FX.nz;
-  var COL = {fire: 'var(--fx-fire)', cold: 'var(--fx-cold)', lightning: 'var(--fx-lightning)', thunder: 'var(--fx-thunder)', acid: 'var(--fx-acid)', poison: 'var(--fx-poison)',
-             necrotic: 'var(--fx-necrotic)', radiant: 'var(--fx-radiant)', force: 'var(--fx-force)', psychic: 'var(--fx-psychic)'};
-  function f2(n) { return n.toFixed(2); }
+  if (!FX || !FX.DMG || !FX.DMG.strike) return;
+  var DMG = FX.DMG, S = DMG.strike, C = DMG.C, M = DMG.math, r = M.r, tn = FX.tone, noise = FX.noise, nz = FX.nz;
+  var ICE = ['#ffffff', '#cdeeff', '#8fd0f2'];
+  DMG.MAT.ice = ICE;
+  function by(t, a, b, c) { return t === 'light' ? a : t === 'normal' ? b : c; }
 
-  /* ---------- кирпичики ---------- */
-  function wash(c, t, pk, dur, flat) {              // цветная вспышка на всю карточку
-    return '<i class="fxd-wash' + (flat ? ' flat' : '') + '" style="--fx-c:' + c + ';--d:' + f2(t) + 's;--pk:' + pk + ';--dur:' + dur + 's"></i>';
-  }
-  function edge(c, t, dur, size, twice) {            // свечение по краям карточки
-    return '<i class="fxd-edge' + (twice ? ' twice' : '') + '" style="--fx-c:' + c + ';--d:' + f2(t) + 's;--dur:' + dur + 's;--sz:' + size + 'px"></i>';
-  }
-  function risers(n, c, t, size, dur, up, ring) {     // поднимающиеся частицы: искры, пузырьки, дымок
-    var h = '';
-    for (var i = 0; i < n; i++) h += '<i class="fxd-rise' + (ring ? ' ring' : '') + '" style="left:' + rnd(6, 94).toFixed(1) + '%;--fx-c:' + c + ';--s:' + Math.round(size * rnd(.7, 1.3)) + 'px;--d:' + f2(t + rnd(0, .5)) +
-      's;--dur:' + (dur * rnd(.8, 1.2)).toFixed(2) + 's;--up:' + up + 'px;--dx:' + Math.round(rnd(-14, 14)) + 'px"></i>';
-    return h;
-  }
-  function flame(x, bottom, size, t) { return '<i class="fxd-flame" style="left:' + x.toFixed(1) + '%;bottom:' + bottom + ';--s:' + size + 'px;--d:' + f2(t) + 's"></i>'; }
-  function zigPts(x0, y0, x1, y1, n, jx, jy) {
-    var pts = [[x0, y0]], i;
-    for (i = 1; i < n; i++) pts.push([x0 + (x1 - x0) * i / n + rnd(-jx, jx), y0 + (y1 - y0) * i / n + rnd(-jy, jy)]);
-    pts.push([x1, y1]);
-    return pts;
-  }
-  function pathOf(pts) { return 'M' + pts.map(function (p) { return p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join(' L'); }
-  function cornerPos(i) { return [[0, 0], [100, 0], [0, 100], [100, 100]][i]; }
-
-  /* ---------- огонь ---------- */
-  function fire(d, tier, sh) {
-    var C = COL.fire, h = wash(C, sh, by(tier, .4, .65, .9), by(tier, .5, .8, 1.1));
-    if (tier === 'heavy') h += wash('#fff6d0', sh, .75, .3, true) + wash('#000', sh + .3, .35, 1.2, true);
-    h += edge(C, sh, by(tier, .9, 1.5, 2.1), by(tier, 12, 20, 30));
-    var n = by(tier, 4, 10, 16), i;
-    for (i = 0; i < n; i++) h += flame(tier === 'light' ? rnd(6, 24) : rnd(5, 95), '-4px', Math.round(by(tier, 12, 18, 26) * rnd(.8, 1.3)), sh + .04 + rnd(0, .3));
-    if (tier === 'heavy') for (i = 0; i < 6; i++) h += flame(i % 2 ? rnd(0, 6) : rnd(94, 100), rnd(10, 60).toFixed(0) + '%', 20, sh + .15 + rnd(0, .4));
-    h += risers(by(tier, 3, 7, 12), '#ffb23a', sh + .1, 5, 1.1, 70) + (tier !== 'light' ? risers(by(tier, 0, 2, 4), 'rgba(70,70,70,.7)', sh + .4, 16, 1.6, 60) : '');
-    return {html: h, host: by(tier, 'fx-nudge', 'fx-tremble', 'fx-tremble'), sound: 'dmg-fire'};
-  }
-
-  /* ---------- холод ---------- */
-  function cold(d, tier, sh) {
-    var C = COL.cold, h = wash(C, sh, by(tier, .3, .45, .6), by(tier, .5, .8, 1)) + edge('#eaf8ff', sh + .05, by(tier, 1.2, 1.8, 2.4), by(tier, 8, 16, 26));
-    var corners = tier === 'light' ? [Math.floor(rnd(0, 4))] : [0, 1, 2, 3], names = ['tl', 'tr', 'bl', 'br'];
-    corners.forEach(function (c, i) { h += '<i class="fxd-ice ' + names[c] + '" style="--s:' + by(tier, 46, 64, 92) + 'px;--d:' + f2(sh + .05 + i * .06) + 's;--tot:' + by(tier, 1.3, 1.8, 2.4) + 's"></i>'; });
-    h += P.bits(50, 50, by(tier, 4, 8, 14), by(tier, 30, 44, 62), '#eaf8ff', sh + .1, 'fxc-glint');
-    if (tier === 'heavy') h += P.bits(50, 50, 12, 70, C, sh + 1.1);          // иней трескается, осколки сыплются
-    return {html: h, host: by(tier, 'fx-nudge', 'fx-shiver', 'fx-shiver'), sound: 'dmg-cold'};
-  }
-
-  /* ---------- электричество ---------- */
-  function lightning(d, tier, sh) {
-    var C = COL.lightning, w = by(tier, 2.2, 3.4, 4.6), bolts = tier === 'heavy' ? 2 : 1, paths = '', i;
-    for (i = 0; i < bolts; i++) {
-      var x = rnd(28, 72) + i * 16, pts = zigPts(x, -6, x + rnd(-16, 16), 106, 7, 7, 4), t = sh + .06 + i * .12;
-      paths += P.stroke(pathOf(pts), {c: C, w: w + 3, t: t, tot: .5}) + P.stroke(pathOf(pts), {c: '#fff', w: w, t: t, tot: .5});
-      if (tier !== 'light') { var b = pts[2 + (i % 2)]; paths += P.stroke(pathOf(zigPts(b[0], b[1], b[0] + rnd(-30, 30), b[1] + rnd(10, 30), 3, 4, 3)), {c: C, w: 2, t: t + .08, tot: .4}); }
-    }
-    var arcs = by(tier, 2, 5, 8);
-    for (i = 0; i < arcs; i++) {
-      var side = Math.floor(rnd(0, 4)), a = rnd(6, 80), q = [[a, 2, a + rnd(10, 24), 2], [a, 98, a + rnd(10, 24), 98], [2, a, 2, a + rnd(10, 24)], [98, a, 98, a + rnd(10, 24)]][side];
-      paths += P.stroke(pathOf(zigPts(q[0], q[1], q[2], q[3], 4, side < 2 ? 2 : 4, side < 2 ? 5 : 2)), {c: C, w: 1.8, t: sh + rnd(0, .4), tot: .35});
-    }
-    var h = '<i class="fxd-strobe" style="--fx-c:' + C + ';--d:' + f2(sh) + 's;--n:' + by(tier, 1, 2, 3) + '"></i>' + P.svg(paths) + wash(C, sh, .35, .5);
-    h += P.bits(50, 50, by(tier, 3, 6, 10), by(tier, 30, 46, 62), C, sh + .1, 'fxc-glint');
-    return {html: '<span class="fxd" style="inset:0">' + h + '</span>', host: by(tier, 'fx-nudge', 'fx-jitter', 'fx-jitter'), sound: 'dmg-lightning'};
-  }
-
-  /* ---------- звук ---------- */
-  function thunder(d, tier, sh) {
-    var C = COL.thunder, h = P.flash(50, 50, by(tier, 50, 80, 120), '#dfe6f2', sh, true), n = by(tier, 1, 2, 3), i, lines = '', k = by(tier, 4, 8, 12);
-    for (i = 0; i < n; i++) h += P.ring(50, 50, by(tier, 90, 140, 190) * (1 + i * .35), C, sh + .03 + i * .1, 4) + '<i class="fxd-ghost" style="--fx-c:' + C + ';--d:' + f2(sh + i * .07) + 's"></i>';
-    for (i = 0; i < k; i++) { var a = i / k * Math.PI * 2, r0 = 12, r1 = rnd(36, 48); lines += P.stroke('M' + (50 + Math.cos(a) * r0).toFixed(1) + ' ' + (50 + Math.sin(a) * r0 * .6).toFixed(1) + ' L' + (50 + Math.cos(a) * r1).toFixed(1) + ' ' + (50 + Math.sin(a) * r1 * .6).toFixed(1), {c: '#dfe6f2', w: 1.4, t: sh + .02, tot: .5}); }
-    h += P.svg(lines) + P.dust(50, 95, tier, sh + .05) + P.dust(5, 50, tier, sh + .05) + P.dust(95, 50, tier, sh + .05);
-    return {html: '<span class="fxd" style="inset:0">' + h + '</span>', host: by(tier, 'fx-nudge', 'fx-push', 'fx-shake-big'), sound: 'dmg-thunder'};
-  }
-
-  /* ---------- кислота ---------- */
-  function acid(d, tier, sh) {
-    var C = COL.acid, h = wash(C, sh, by(tier, .25, .35, .45), by(tier, .7, 1, 1.3)) + edge(C, sh, by(tier, 1, 1.6, 2.2), by(tier, 8, 14, 22)), n = by(tier, 2, 5, 8), i;
-    for (i = 0; i < n; i++) h += '<i class="fxd-blob" style="left:' + rnd(8, 92).toFixed(1) + '%;top:' + rnd(14, 86).toFixed(1) + '%;--s:' + Math.round(rnd(8, 16) * by(tier, 1, 1.2, 1.5)) + 'px;--d:' + f2(sh + rnd(0, .5)) + 's"></i>';
-    for (i = 0; i < by(tier, 2, 4, 7); i++) h += '<i class="fxd-drip" style="left:' + rnd(6, 94).toFixed(1) + '%;--len:' + Math.round(rnd(40, 90)) + '%;--d:' + f2(sh + .1 + rnd(0, .5)) + 's"></i>';
-    if (tier === 'heavy') h += risers(4, 'rgba(225,240,190,.7)', sh + .3, 14, 1.5, 50);
-    return {html: '<span class="fxd" style="inset:0">' + h + '</span>', host: by(tier, 'fx-nudge', 'fx-tremble', 'fx-tremble'), sound: 'dmg-acid'};
-  }
-
-  /* ---------- яд ---------- */
-  function poison(d, tier, sh) {
-    var C = COL.poison, h = wash(C, sh, by(tier, .25, .35, .45), by(tier, .8, 1.1, 1.4)), n = by(tier, 1, 3, 5), i;
-    for (i = 0; i < n; i++) h += '<i class="fxd-mist" style="left:' + rnd(0, 80).toFixed(1) + '%;--fx-c:' + C + ';--s:' + Math.round(rnd(50, 80) * by(tier, .8, 1, 1.2)) + 'px;--d:' + f2(sh + i * .12) + 's"></i>';
-    h += risers(by(tier, 4, 9, 14), C, sh + .05, 7, 1.3, 55, true) + P.bits(50, 55, by(tier, 3, 6, 10), by(tier, 24, 36, 50), C, sh + .05);
-    if (tier === 'heavy') h += edge(C, sh, 1.6, 26, true);
-    return {html: '<span class="fxd" style="inset:0">' + h + '</span>', host: by(tier, 'fx-nudge', 'fx-sway', 'fx-sway'), sound: 'dmg-poison'};
-  }
-
-  /* ---------- некротика ---------- */
-  function necrotic(d, tier, sh) {
-    var C = COL.necrotic, paths = '', i, n = tier === 'light' ? 1 : 4;
-    for (i = 0; i < n; i++) {
-      var c = cornerPos(tier === 'light' ? Math.floor(rnd(0, 4)) : i), m = [50 + rnd(-6, 6), 50 + rnd(-6, 6)], q = [c[0] + (m[0] - c[0]) * .35 + rnd(-10, 10), c[1] + (m[1] - c[1]) * .35 + rnd(-14, 14)];
-      var d1 = 'M' + c[0] + ' ' + c[1] + ' Q' + q[0].toFixed(1) + ' ' + q[1].toFixed(1) + ' ' + m[0].toFixed(1) + ' ' + m[1].toFixed(1);
-      paths += P.stroke(d1, {c: '#12061c', w: by(tier, 4, 5.5, 7), t: sh + i * .06, tot: 1.5}) + P.stroke(d1, {c: '#b378e8', w: by(tier, 1.6, 2.4, 3.2), t: sh + i * .06, tot: 1.5});
-      if (tier !== 'light') paths += P.stroke('M' + q[0].toFixed(1) + ' ' + q[1].toFixed(1) + ' l' + rnd(-14, 14).toFixed(0) + ' ' + rnd(-18, 18).toFixed(0), {c: '#b378e8', w: 1.5, t: sh + .2 + i * .06, tot: 1.2});
-    }
-    var h = '<i class="fxd-drain" style="--d:' + f2(sh) + 's;--dur:' + by(tier, .9, 1.4, 2) + 's;--g:' + by(tier, .5, .8, 1) + '"></i>' + edge(C, sh, by(tier, 1, 1.6, 2.2), by(tier, 16, 28, 44)) + P.svg(paths) +
-      risers(by(tier, 2, 4, 7), 'rgba(200,160,235,.85)', sh + .2, 7, 1.7, 80);
-    return {html: '<span class="fxd" style="inset:0">' + h + '</span>', host: by(tier, 'fx-nudge', 'fx-sag', 'fx-sag'), sound: 'dmg-necrotic'};
-  }
-
-  /* ---------- излучение ---------- */
-  function radiant(d, tier, sh) {
-    var C = COL.radiant, h = wash('#fff7d0', sh, by(tier, .55, .85, 1), by(tier, .6, .8, 1.1), true) + '<i class="fxd-rays" style="--fx-c:' + C + ';--d:' + f2(sh) + 's;--h:' + by(tier, 60, 110, 170) + '%"></i>';
-    if (tier === 'heavy') h += wash(C, sh + .25, .6, .9) + P.ring(50, 50, 140, C, sh + .1, 3);
-    h += P.bits(50, 40, by(tier, 5, 10, 16), by(tier, 34, 52, 72), C, sh + .05, 'fxc-glint') + P.flash(50, 50, by(tier, 40, 70, 110), C, sh + .03, true);
-    return {html: '<span class="fxd" style="inset:0">' + h + '</span>', host: by(tier, 'fx-nudge', 'fx-tremble', 'fx-tremble'), sound: 'dmg-radiant'};
-  }
-
-  /* ---------- силовое поле ---------- */
-  function force(d, tier, sh) {
-    var C = COL.force, h = wash(C, sh, by(tier, .3, .45, .6), .6) + P.flash(50, 50, by(tier, 40, 64, 96), '#f1e4ff', sh, true), n = by(tier, 1, 2, 3), i;
-    for (i = 0; i < n; i++) h += '<i class="fxd-sq" style="--fx-c:' + C + ';--d:' + f2(sh + .04 + i * .1) + 's"></i>';
-    h += '<i class="fxd-grid" style="--fx-c:' + C + ';--d:' + f2(sh + .02) + 's;--op:' + by(tier, .0, .5, .8) + '"></i>';
-    if (tier !== 'light') h += P.svg(P.cracks(50, 50, tier, sh + .06, '#e6d2ff'));
-    return {html: '<span class="fxd" style="inset:0">' + h + '</span>', host: by(tier, 'fx-nudge', 'fx-dent', 'fx-dent'), sound: 'dmg-force'};
-  }
-
-  /* ---------- психический ---------- */
-  function psychic(d, tier, sh) {
-    var C = COL.psychic, h = wash(C, sh, by(tier, .2, .3, .45), .8) + '<i class="fxd-scan" style="--d:' + f2(sh) + 's;--dur:' + by(tier, .6, .9, 1.3) + 's"></i>', n = by(tier, 2, 5, 8), i;
-    for (i = 0; i < n; i++) h += '<i class="fxd-slice ' + (i % 2 ? 'a' : 'b') + '" style="top:' + rnd(4, 90).toFixed(1) + '%;--h:' + Math.round(rnd(5, 14)) + '%;--dx:' + Math.round(rnd(6, 22) * (i % 2 ? 1 : -1)) + 'px;--d:' + f2(sh + rnd(0, .5)) + 's"></i>';
-    h += P.ring(50, 50, by(tier, 60, 90, 130), C, sh + .02, 1.5) + P.ring(50, 50, by(tier, 90, 130, 180), C, sh + .14, 1.5);
-    if (tier === 'heavy') h += edge(C, sh, 1.4, 30, true) + '<i class="fxd-noise" style="--d:' + f2(sh + .1) + 's"></i>';
-    return {html: '<span class="fxd" style="inset:0">' + h + '</span>', host: 'fx-none', sound: 'dmg-psychic'};
-  }
-
-  var R = {fire: fire, cold: cold, lightning: lightning, thunder: thunder, acid: acid, poison: poison, necrotic: necrotic, radiant: radiant, force: force, psychic: psychic};
+  var R = {
+    // огонь: вспышка, языки пламени по нижнему краю, копоть и дым
+    fire: S({host: ['fx-nudge', 'fx-tremble', 'fx-tremble'], sound: 'dmg-fire', c: C.fire[0]}, function (c) {
+      var span = c.by(.34, 1, 1), x0 = span < 1 ? Math.max(0, c.x - c.w * span / 2) : 0, x1 = span < 1 ? Math.min(c.w, c.x + c.w * span / 2) : c.w;
+      c.bloom(c.x, c.y, c.u * c.by(.7, 1.2, 1.7), C.fire[0], 0, .45, c.by(.7, .9, 1)); c.wash(C.fire[0], 0, c.by(.7, 1.1, 1.5), c.by(.25, .5, .7), true);
+      c.fire(Math.round((x1 - x0) / (c.u * .3)) + 2, {t: .03, x0: x0, x1: x1, h: c.u * c.by(.4, .72, 1.1), life: c.by(.8, 1.2, 1.5)});
+      c.sparks(c.x, c.y, c.by(6, 14, 24), {t: .02, col: C.fire, v: c.u * c.by(2.6, 3.8, 5), g: 120, life: .8});
+      if (c.tier) c.puff(c.x, c.h * .3, c.by(0, 5, 9), {t: .45, sx: c.w * .35, vy: -c.u * .5, v: 30, size: c.u * .2, grow: c.u * .3, rgb: '56,48,46', al: .34, jit: .5, life: 1});
+      if (c.tier === 2) { c.fire(5, {t: .1, x0: 0, x1: c.u * .3, y: c.h * .78, h: c.u * .9, life: 1.2, soft: 1}); c.fire(5, {t: .1, x0: c.w - c.u * .3, x1: c.w, y: c.h * .78, h: c.u * .9, life: 1.2, soft: 1}); c.wash('#1a0a04', .7, .9, .5, true); }
+    }),
+    // холод: иней ползёт от краёв, из точки удара и углов растут кристаллы, в конце тяжёлого удара лёд лопается
+    cold: S({host: ['fx-nudge', 'fx-shiver', 'fx-shiver'], sound: 'dmg-cold', c: C.cold[0]}, function (c) {
+      var L = c.u * c.by(.34, .5, .68), life = c.by(1, 1.3, 1.15), y = c.h + 2;
+      c.bloom(c.x, c.y, c.u * c.by(.6, .95, 1.3), C.cold[0], 0, .4, .8); c.wash(C.cold[0], 0, life, c.by(.2, .38, .55), true); c.rime(Math.round(c.w / c.u * c.by(1, 2.2, 3)) + 1, {life: life + .2});
+      c.ice(c.x, c.y, -Math.PI / 2, L * .9, {t: .02, n: c.by(5, 7, 9), fan: 2.6, life: life});
+      if (c.tier) { c.ice(c.u * .1, y, -.85, L, {t: .07, n: 5, life: life}); c.ice(c.w - c.u * .1, y, -2.3, L, {t: .1, n: 5, life: life}); c.ice(c.w * .3, y, -1.5, L * .7, {t: .13, n: 4, life: life}); c.ice(c.w * .72, y, -1.6, L * .75, {t: .15, n: 4, life: life}); }
+      if (c.tier === 2) { c.ice(0, -2, .8, L * .9, {t: .1, n: 5, life: life}); c.ice(c.w, -2, 2.35, L * .9, {t: .12, n: 5, life: life}); }
+      c.chips(c.x, c.y, c.by(4, 9, 14), {t: .03, v: c.u * 3.6, size: c.u * .045, cols: ICE, a: -1.57, s: 2, g: 500}); c.puff(c.x, c.h, c.by(3, 7, 10), {t: .1, sx: c.w * .4, v: 40, vy: -4, size: c.u * .22, grow: c.u * .25, rgb: '205,236,255', al: .26, life: 1.2, jit: .3});
+      c.motes(c.by(3, 8, 12), {t: .1, cols: ICE, size: c.u * .022, v: .4});
+      if (c.tier === 2) { c.cracks(c.x, c.y, {t: 1.0, n: 8, len: c.u * .9, glow: '#bfeaff', life: .35}); c.chips(c.x, c.y, 34, {t: 1.1, v: c.u * 5, size: c.u * .07, cols: ICE, a: -1.57, s: 2.4, life: .8}); c.bloom(c.x, c.y, c.u, C.cold[0], 1.08, .25, .7); }
+    }),
+    // электричество: разряд сквозь карточку, дуги по кромке, искры
+    lightning: S({host: ['fx-nudge', 'fx-jitter', 'fx-jitter'], sound: 'dmg-lightning', c: C.lightning[0]}, function (c) {
+      var n = c.by(1, 1, 2), i;
+      for (i = 0; i < n; i++) {
+        var t = i * .2, x = c.x + (i ? c.dir * c.u * .7 : 0);
+        c.bolt([[x + r(-.6, .6) * c.u, -c.u * .9], [x, c.y], [x + r(-.5, .5) * c.u, c.h + c.u * .1]], {t: t, w: c.u * c.by(.024, .038, .05), life: c.by(.24, .34, .38), forks: c.by(1, 3, 5)});
+        c.bloom(x, c.y, c.u * c.by(.7, 1.1, 1.5), C.lightning[0], t, .3); c.wash('#dff0ff', t, .16, c.by(.2, .42, .6)); c.star(x, c.y, c.u * c.by(.3, .46, .6), C.lightning, t, .13);
+        c.sparks(x, c.y, c.by(8, 16, 22), {t: t + .02, col: C.lightning, v: c.u * 6, life: .55});
+      }
+      for (i = 0; i < c.by(2, 5, 9); i++) { var top = Math.random() < .5, a = r(.05, .8) * c.w; c.bolt([[a, top ? 1 : c.h - 1], [a + c.u * r(.3, .6), top ? 1 : c.h - 1]], {t: r(.08, .75), w: c.u * .014, life: r(.1, .2), amp: c.u * .1}); }
+      c.wash(C.lightning[0], .1, .7, c.by(.15, .3, .4), true);
+    }),
+    // звук: волны давления, контур карточки дребезжит, пыль со всех краёв
+    thunder: S({host: ['fx-nudge', 'fx-push', 'fx-shake-big'], sound: 'dmg-thunder', c: C.thunder[0]}, function (c) {
+      var n = c.by(2, 3, 4), i, amp = c.by(1.5, 3.5, 6), life = c.by(.5, .75, 1);
+      c.dent(c.x, c.y, c.u * c.by(.4, .6, .85), 0, .9); c.bloom(c.x, c.y, c.u * c.by(.5, .8, 1.1), C.thunder[0], 0, .26, .8);
+      for (i = 0; i < n; i++) c.shock(c.x, c.y, c.u * c.by(1.1, 1.8, 2.6) * (1 + i * .16), {t: i * .085, col: C.thunder, w: c.u * .16, life: .55, ry: .75});
+      c.paint(function (g, s) {                                 // контур двоится и дрожит
+        var a = 1 - s / life, i2, q;
+        for (i2 = 0; i2 < 3; i2++) { q = Math.sin(s * 95 + i2 * 2.1) * amp * a * (i2 + 1) * .7; g.strokeStyle = rgbaT((.6 - i2 * .15) * a); g.lineWidth = 1.6; g.beginPath(); if (g.roundRect) g.roundRect(q, -q * .6, c.w, c.h, c.rad); else g.rect(q, -q * .6, c.w, c.h); g.stroke(); }
+      }, {life: life});
+      function rgbaT(a) { return M.rgba(c.pale ? '#5b6a86' : C.thunder[0], a); }
+      c.puff(c.x, c.h, c.by(4, 9, 14), {sx: c.w * .45, v: c.u * 1.2, vy: -c.u * .3, size: c.u * .16, al: .3}); c.puff(c.x, 0, c.by(2, 6, 9), {sx: c.w * .45, v: c.u, vy: 10, size: c.u * .12, al: .24});
+      c.chips(c.x, c.h, c.by(3, 9, 16), {v: c.u * 3.4, size: c.u * .035, cols: DMG.MAT.rock});
+    }),
+    // кислота: всплеск, пятна проедают карточку, сверху ползут потёки, шипит пар
+    acid: S({host: ['fx-nudge', 'fx-tremble', 'fx-tremble'], sound: 'dmg-acid', c: C.acid[0]}, function (c) {
+      var i, n = c.by(2, 4, 7);
+      c.bloom(c.x, c.y, c.u * c.by(.5, .8, 1.1), C.acid[0], 0, .35, .7); c.drops(c.x, c.y, c.by(8, 18, 30), {v: c.u * c.by(2.6, 3.6, 4.8), size: c.u * .075, cols: ['#a8dc28', '#d6f56a', '#7fb814'], life: .9});
+      c.eaten(c.x, c.y, c.u * c.by(.16, .24, .32), C.acid, 0, c.by(1.1, 1.4, 1.6));
+      for (i = 1; i < n; i++) c.eaten(c.x + r(-1, 1) * c.u * 1.1, c.h * r(.2, .85), c.u * r(.07, .16), C.acid, .06 + i * .05, r(.9, 1.3));
+      c.drips(c.by(2, 5, 8), {t: .05, col: C.acid, len: c.h * 1.05, w: c.u * .035}); c.bubbles(c.by(4, 9, 15), {t: .1, x: c.x, sx: c.u * .9, y: c.y + c.u * .1, sy: c.u * .25, size: c.u * .05, col: C.acid, v: .8, jit: .8});
+      c.puff(c.x, c.y, c.by(2, 5, 9), {t: .15, sx: c.u * .6, vy: -c.u * .55, size: c.u * .16, rgb: '214,240,150', al: .24, jit: .6}); c.wash(C.acid[0], 0, 1.1, c.by(.12, .28, .42), true);
+    }),
+    // яд: зелёный туман заволакивает, пузыри
+    poison: S({host: ['fx-nudge', 'fx-sway', 'fx-sway'], sound: 'dmg-poison', c: C.poison[0]}, function (c) {
+      c.puff(c.x, c.y, c.by(6, 14, 22), {sx: c.u * .5, sy: c.u * .2, v: c.u * c.by(1.4, 2.2, 3), vy: -c.u * .15, size: c.u * .26, grow: c.u * .5, rgb: '96,190,70', al: .3, life: 1.25, jit: .2});
+      c.puff(c.x, c.h, c.by(3, 8, 12), {t: .12, sx: c.w * .45, v: 40, vy: -c.u * .35, size: c.u * .26, grow: c.u * .35, rgb: '70,150,60', al: .3, life: 1.2, jit: .4});
+      c.drops(c.x, c.y, c.by(5, 11, 18), {v: c.u * 2.6, size: c.u * .055, cols: ['#8be06a', '#5aa84a', '#c8f79a']}); c.bubbles(c.by(5, 12, 20), {t: .08, size: c.u * .06, col: C.poison, jit: .8, y: c.h * .75, sy: c.h * .3, x: c.x, sx: c.w * .32});
+      c.wash(C.poison[0], 0, 1.4, c.by(.18, .4, .6), true); if (c.tier === 2) c.wash('#2c5a1e', .5, 1, .5, true);
+    }),
+    // некротика: карточка тускнеет, от краёв ползут чёрные жилы, наверх уходят бледные клочья жизни
+    necrotic: S({host: ['fx-nudge', 'fx-sag', 'fx-sag'], sound: 'dmg-necrotic', c: C.necrotic[0], html: function (t, sh) { return '<i class="fxd-drain" style="--d:' + sh.toFixed(2) + 's;--dur:' + by(t, .9, 1.4, 1.65) + 's;--g:' + by(t, .4, .6, .8) + '"></i>'; }}, function (c) {
+      var e = [[0, 0], [c.w, 0], [0, c.h], [c.w, c.h], [c.w * .5, 0], [c.w * .5, c.h]].slice(0, c.by(2, 4, 6)), life = c.by(1, 1.4, 1.6);
+      c.wash('#2a0f42', 0, life, c.by(.35, .55, .75), true);
+      e.forEach(function (p) { [['#0d0416', .034, 0], [C.necrotic[0], .014, .02]].forEach(function (q) { c.vein(p[0], p[1], c.x, c.y, {t: q[2], col: q[0], w: c.u * q[1] * c.by(.8, 1, 1.25), life: life, glow: q[0] !== '#0d0416'}); }); });
+      c.puff(c.x, c.y, c.by(4, 9, 14), {sx: c.u * .5, v: c.u * .8, vy: -c.u * .2, size: c.u * .2, grow: c.u * .3, rgb: '34,12,52', al: .5, life: 1.1, jit: .25});
+      c.motes(c.by(5, 12, 20), {t: .2, x: c.x, sx: c.u * .7, y: c.y, sy: c.u * .2, cols: ['#e2ccff', '#b78cf0', '#ffffff'], size: c.u * .03, v: 1.5, life: 1.1, jit: .6});
+      c.bloom(c.x, c.y, c.u * c.by(.35, .55, .8), C.necrotic[0], .02, .5, .8);
+    }),
+    // излучение: столп света, лучи, золотая пыльца
+    radiant: S({host: ['fx-nudge', 'fx-tremble', 'fx-tremble'], sound: 'dmg-radiant', c: C.radiant[0]}, function (c) {
+      c.pillar(c.x, c.u * c.by(.16, .28, .42), C.radiant, {life: c.by(.6, .85, 1.05), dur: .07}); c.bloom(c.x, c.y, c.u * c.by(.8, 1.3, 1.9), C.radiant[0], .06, .6);
+      c.rays(c.x, c.y, c.u * c.by(1, 1.7, 2.5), C.radiant, .06, c.by(.6, .9, 1.2), c.by(8, 12, 16)); c.wash('#fff1b8', .05, .5, c.by(.25, .5, .75)); c.star(c.x, c.y, c.u * c.by(.3, .44, .58), C.radiant, .06, .2);
+      c.motes(c.by(8, 18, 30), {t: .1, size: c.u * .03, jit: .6}); c.sparks(c.x, c.y, c.by(6, 12, 20), {t: .07, col: C.radiant, v: c.u * 4.4, g: 100, life: .6});
+      if (c.tier === 2) c.shock(c.x, c.y, c.u * 1.8, {t: .08, col: C.radiant, w: c.u * .1, life: .6});
+    }),
+    // силовое поле: невидимый толчок, гранёные волны, трещины светятся изнутри
+    force: S({host: ['fx-nudge', 'fx-dent', 'fx-dent'], sound: 'dmg-force', c: C.force[0]}, function (c) {
+      var i, n = c.by(2, 3, 4), rot = r(0, 1);
+      c.dent(c.x, c.y, c.u * c.by(.36, .56, .76), .02, 1); c.bloom(c.x, c.y, c.u * c.by(.5, .8, 1.1), C.force[0], 0, .36);
+      for (i = 0; i < n; i++) c.hex(c.x, c.y, c.u * c.by(.7, 1.15, 1.6) * (1 + i * .22), C.force, .02 + i * .09, .6, rot + i * .16);
+      c.cracks(c.x, c.y, {t: .03, n: c.by(5, 8, 11), len: c.u * c.by(.34, .6, .9), glow: C.force[0], life: c.by(.6, .9, 1.1)});
+      c.chips(c.x, c.y, c.by(4, 10, 16), {t: .03, v: c.u * 4, size: c.u * .05, cols: ['#f3e8ff', '#c99bff', '#9a5cff'], a: -1.57, s: 2.2, g: 300, add: !c.pale});
+    }),
+    // психический: карточка не движется, двоится и рябит изнутри
+    psychic: S({host: 'fx-none', sound: 'dmg-psychic', c: C.psychic[0]}, function (c) {
+      var i, n = c.by(2, 3, 5), life = c.by(.6, .95, 1.25);
+      for (i = 0; i < n; i++) c.warp(c.x, c.y, c.u * c.by(.5, .72, .92) * (1 + i * .06), C.psychic, i * .13, .5, 4 + i % 2);
+      c.glitch(c.by(6, 14, 24), {cols: ['#ff6ad0', '#5ae6ff', '#ffffff'], span: life});
+      c.paint(function (g, s) {                                 // тень карточки сбоит в два цвета
+        var a = Math.max(0, 1 - s / life), q = (Math.floor(s / .06) % 3 - 1) * c.u * .05 * (a + .3);
+        g.lineWidth = 2; [['#ff6ad0', q], ['#5ae6ff', -q]].forEach(function (z) { g.strokeStyle = M.rgba(z[0], .75 * a); g.beginPath(); if (g.roundRect) g.roundRect(z[1], z[1] * .4, c.w, c.h, c.rad); else g.rect(z[1], z[1] * .4, c.w, c.h); g.stroke(); });
+      }, {life: life, add: !c.pale});
+      c.bloom(c.x, c.y, c.u * c.by(.5, .8, 1.1), C.psychic[0], 0, .5, .7); c.wash('#7a1f66', 0, life, c.by(.3, .5, .7), true); if (c.tier === 2) c.wash('#7a1f66', .55, .7, .6, true);
+    })
+  };
   Object.keys(R).forEach(function (t) { DMG.add('type:' + t, R[t]); });
-
-  DMG.m = {COL: COL, wash: wash, edge: edge, risers: risers, flame: flame, zigPts: zigPts, pathOf: pathOf, cornerPos: cornerPos, f2: f2};    // для fx-spells.js
+  DMG.TYPE = R;                                                 // для заклинаний и ловушек
 
   /* ---------- звук ---------- */
   var TUNES = FX.TUNES;

@@ -14,7 +14,10 @@
       const keys = [`class:${st.class || ''}`, `race:${st.race || ''}`, `sub:${st.race || ''}:${st.subrace || ''}`, `bg:${st.background || ''}`].concat((st.feats || []).map(f => 'feat:' + f));
       const spec = (def.rules[keys[3]] || {}).spec;      // у предыстории свои владения за вариант (Дом Эберрона)
       if (spec) (st.choices?.[spec] || []).forEach(x => keys.push(`${keys[3]}:${x}`));
-      Object.entries(def.rules).forEach(([key, src]) => { if (src.cls && src.cls === st.class && !(st.choices?.tce_ranger || []).includes(src.excludes) && (!src.sub || src.sub === st.subclass) && (+st.level || 1) >= src.level) keys.push(key); });
+      const path = Array.isArray(st.class_path) && st.class_path.length > 1 ? st.class_path : null;        // мультикласс: turntables/multiclass.py
+      const own = path ? [...new Set(path)] : [st.class], lvlOf = c => path ? path.filter(x => x === c).length : +st.level || 1, subOf = c => path ? (st.subclasses || {})[c] : st.subclass;
+      own.forEach(c => { if (c && c !== st.class) keys.push('multiclass:' + c); });
+      Object.entries(def.rules).forEach(([key, src]) => { if (src.cls && own.includes(src.cls) && !(st.choices?.tce_ranger || []).includes(src.excludes) && (!src.sub || src.sub === subOf(src.cls)) && lvlOf(src.cls) >= src.level) keys.push(key); });
       const fixed = {}, choices = [], notes = [], taken = {}, cut = st.proficiency_removed;
       keys.forEach(key => {
         const src = def.rules[key]; if (!src) return;
@@ -52,17 +55,23 @@
       if (tool) st.choices.dwarf_tool = [dwarf[tool]];
       return p;
     }
+    // случайный выбор: сначала самые узкие выборы («Атлетика или Анализ»), иначе широкий выбор класса заберёт их варианты;
+    // не сошлось — бросаем заново
     function randomize(kind) {
-      let p = resolve();
-      p.choices.filter(c => !kind || byId[c.pool[0]].kind === kind).forEach(c => delete st.proficiency_choices[c.id]);
-      p = resolve();
-      p.choices.forEach(c => {
-        if (kind && byId[c.pool[0]].kind !== kind) return;
-        const owned = resolve().owned;
-        const pool = c.pool.filter(id => !owned[id] && (byId[id].kind !== 'language' || byId[id].group === 'обычный' || c.pool.length <= 2));
-        for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
-        st.proficiency_choices[c.id] = pool.slice(0, c.optional ? 0 : c.n);
-      });
+      const ours = c => !kind || byId[c.pool[0]].kind === kind, clear = () => resolve().choices.filter(ours).forEach(c => delete st.proficiency_choices[c.id]);
+      for (let tries = 0; tries < 12; tries++) {
+        clear();
+        const todo = resolve().choices.filter(c => ours(c) && !c.optional), mine = new Set(todo.map(c => c.id));
+        while (todo.length) {
+          const owned = resolve().owned, free = c => c.pool.filter(id => !owned[id]);
+          todo.sort((x, y) => (free(x).length - x.n) - (free(y).length - y.n));
+          const c = todo.shift(), all = free(c), usual = all.filter(id => byId[id].kind !== 'language' || byId[id].group === 'обычный');
+          const pool = usual.length >= c.n && c.pool.length > 2 ? usual : all;      // редкий язык — только когда обычных в выборе не хватает
+          for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+          st.proficiency_choices[c.id] = pool.slice(0, c.n);
+        }
+        if (!resolve().pending.some(x => mine.has(x.id))) break;
+      }
       return sync();
     }
     const link = id => byId[id].url ? `<a href="${byId[id].url}" target="_blank" rel="noopener" title="${esc(byId[id].description)}">${esc(byId[id].name)}</a>` : `<span title="${esc(byId[id].description)}">${esc(byId[id].name)}</span>`;

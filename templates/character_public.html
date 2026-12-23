@@ -10,7 +10,7 @@
     <div>
       <span class="cat">{{ campaign_title(campaign) if campaign else '—' }}</span>
       <h1>{{ ch.name }}{% if ch.status != 'alive' %} <span class="status-badge status-{{ ch.status }}">{{ ch.status_name }}</span>{% endif %}</h1>
-      <p class="sheet-sub">{{ k.race_name or 'Раса не указана' }}, {% if k.cls %}{{ icon('k-' ~ k.cls.id) }} {{ k.cls.name }}, {% endif %}{{ k.level }} уровень
+      <p class="sheet-sub">{{ k.race_name or 'Раса не указана' }}, {% if k.cls %}{% for p in mc_parts(k) %}{{ icon('k-' ~ p.cls.id) }} {{ p.cls.name }}{{ ' ' ~ p.level if k.classes }}, {% endfor %}{% endif %}{{ k.level }} уровень
         <br><span class="muted small">Игрок: {{ ch.owner or '—' }}</span></p>
     </div>
   </div>

@@ -81,7 +81,8 @@ def install(a):
     def fx_rows(rows, admin, combats, tv=False, uid=None):
         """События → то, что получит зритель. combats: {кампания: combat_state} — порядок ходов у каждого свой
         (без спрятанных); ключ gm — только Мастеру. uid — игрок: в дележе (loot-distributed) получает mine — номера своих
-        героев, и сцена показывает ему его долю; Мастер и телевизор видят общую ведомость. Владельцы (o) не уходят никому."""
+        героев, и сцена показывает ему его долю; Мастер и телевизор видят общую ведомость. В итоге привала (rest-done) так же:
+        что вернулось, кроме хитов, — только у своих героев. Владельцы (o) не уходят никому."""
         out = []
         for r in rows:
             data, key = json.loads(r["data"] or "{}"), f"fx-{r['id']}"
@@ -93,6 +94,11 @@ def install(a):
                 mine = [i for i, o in enumerate(owners) if uid and o == uid] if not admin and not tv else []
                 if mine:
                     data["mine"] = mine
+            if r["kind"] == "rest-done":              # чужие ячейки и умения — не наше дело: у остальных только хиты и кости
+                for h in data.get("heroes") or []:
+                    o, back = h.pop("o", None), h.pop("back", None)
+                    if uid and o == uid and not admin and not tv:
+                        h["mine"], h["back"] = 1, back or []
             if r["kind"] == "initiative":
                 cs = combats.get(r["campaign_id"])
                 if not cs or cs["row"]["id"] != data.get("cb"):
@@ -144,10 +150,12 @@ def install(a):
             st = a.load_char_state(chid)
             ctx = a.char_ctx(ch)
             die, con, left, durable = a.hit_dice_info(ch, st)
+            pools = a.hit_dice_pools(ch, st)
             hp, dice = a.tracker.current_hp(st, ctx), [d["heal"] for d in json.loads(r["dice"] or "[]") if d.get("locked")]      # с прибавками черт (feat_dice.py)
             hp0 = r["hp0"] if r["hp0"] is not None else max(0, (hp or 0) - sum(dice))
-            out.append({"id": chid, "owner": ch["owner_id"], "entry": r, "name": ch["name"], "av": photo(ch["portrait"]), "die": die, "con": con, "left": left,
-                        "min": 2 * con if durable else 0, "hp0": hp0, "hp1": hp, "max": ctx.hp_max, "dice": dice, "done": bool(r["done"]), "food": a.rest_food(rid, json.loads(r["dice"] or "[]"))})
+            out.append({"id": chid, "owner": ch["owner_id"], "entry": r, "name": ch["name"], "av": photo(ch["portrait"]), "die": die, "con": con, "left": left, "pools": pools if len(pools) > 1 else None,
+                        "min": 2 * con if durable else 0, "hp0": hp0, "hp1": hp, "max": ctx.hp_max, "dice": dice, "done": bool(r["done"]), "food": a.rest_food(rid, json.loads(r["dice"] or "[]")),
+                        "rec": a.rest_recovery(rid, ch, st, ctx), "back": json.loads(r["back"] or "[]")})
         return out
 
     def rest_live(cids, uid=None, admin=False):
@@ -158,14 +166,14 @@ def install(a):
         for r in get_db().execute("SELECT * FROM rests WHERE status = 'open' AND kind = 'short' AND campaign_id IN (%s)" % ",".join("?" * len(cids)), list(cids)):
             heroes = rest_heroes(r["id"])
             out.append({"key": f"rest-{r['id']}", "id": r["id"], "gm": admin, "close": url_for("rest_close", rid=r["id"]) if admin else "",
-                        "heroes": [dict({k: h[k] for k in ("id", "name", "av", "done")}, **({k: h[k] for k in ("die", "con", "left", "min", "food")} | {"url": url_for("rest_dice", rid=r["id"], chid=h["id"]), "kits": a.medkit_need(r["campaign_id"], h["entry"])}
+                        "heroes": [dict({k: h[k] for k in ("id", "name", "av", "done")}, **({k: h[k] for k in ("die", "con", "left", "min", "food", "rec", "pools")} | {"url": url_for("rest_dice", rid=r["id"], chid=h["id"]), "kits": a.medkit_need(r["campaign_id"], h["entry"])}
                                         if uid is not None and not admin and h["owner"] == uid else {})) for h in heroes]})
         return out
 
     def rest_done(cid, rid):
-        """Отдохнули все или Мастер завершил привал: итог у каждого героя."""
+        """Отдохнули все или Мастер завершил привал: итог у каждого героя. Что вернулось, кроме хитов (back), увидит только хозяин (fx_rows)."""
         a.fx_event(cid, "rest-done", rid=rid, heroes=[{"name": h["name"], "av": h["av"], "hp0": h["hp0"], "hp1": h["hp1"] or 0, "max": h["max"] or 1,
-                                                       "dice": h["dice"], "die": f"к{h['die']}"} for h in rest_heroes(rid)])
+                                                       "dice": h["dice"], "die": f"к{h['die']}", "o": h["owner"], "back": h["back"]} for h in rest_heroes(rid)])
 
     a.rest_live, a.rest_done_event = rest_live, rest_done
 

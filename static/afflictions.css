@@ -38,11 +38,7 @@ dialog.psn-dlg { width: min(32rem, calc(100vw - 20px)); }
 .psn-lead { margin: 0 0 1em; color: var(--muted); font-size: var(--fs-md); }
 .psn-q { margin: 0 0 .5em; font-weight: 700; }
 .psn-pick { display: grid; gap: .55em; margin: 0 0 1em; padding: 0; border: 0; min-inline-size: 0; }
-.psn-pick label { display: grid; grid-template-columns: 1.3rem minmax(0, 1fr); gap: .75em; align-items: center; min-height: var(--touch); margin: 0; padding: .6em .85em;
-  border: 1px solid var(--border); border-radius: var(--r-lg); background: color-mix(in srgb, var(--bg) 45%, var(--panel)); cursor: pointer; line-height: var(--lh-snug); }
-.psn-pick label:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
-.psn-pick label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
-.psn-pick input { width: 1.2rem; height: 1.2rem; margin: 0; }
+.psn-pick label { display: flex; align-items: center; gap: .75em; min-height: var(--touch); box-sizing: border-box; margin: 0; padding: .6em .85em; border: 1px solid; border-radius: var(--r-lg); color: var(--text); }      /* вид плашки — plates.css */
 .psn-pick small { display: block; color: var(--muted); }
 .psn-field { display: grid; gap: .45em; margin: 0 0 1em; }
 .psn-field .psn-q { margin: 0; }
@@ -107,11 +103,8 @@ dialog.psn-dlg { width: min(32rem, calc(100vw - 20px)); }
 }
 .fear-who { grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: .5em; }
 .fear-who legend { margin-bottom: .35em; }
-.fear-hero { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: center; gap: .7em; margin: 0; padding: .5em .8em; border: 1px solid var(--border); border-radius: var(--r-lg);
-  background: var(--panel); cursor: pointer; line-height: var(--lh-snug); }
-.fear-hero:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
-.fear-hero.is-off { cursor: default; opacity: .75; }
-.fear-hero input { width: 1.15rem; height: 1.15rem; margin: 0; }
+.fear-hero { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .7em; margin: 0; padding: .5em .8em; border: 1px solid; border-radius: var(--r-lg);
+  color: var(--text); line-height: var(--lh-snug); }
 .fear-hero small { display: block; }
 .fear-help summary { cursor: pointer; color: var(--accent-text); font-family: var(--font-ui); font-size: var(--fs-sm); }
 .fear-help table { width: 100%; margin-top: .6em; border-collapse: collapse; font-size: var(--fs-sm); }
@@ -207,15 +200,11 @@ dialog.aff-dialog:focus { outline: none; }          /* фокус стоит н�
 .aff-row3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .aff-grid, .aff-list { display: grid; gap: .5em; }
 .aff-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 12.5rem), 1fr)); }
-.aff-two .aff-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr)); }
-.aff-pick-row, .aff-opt { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: .7em; min-height: var(--touch); box-sizing: border-box; margin: 0; padding: .5em .85em;
-  border: 1px solid var(--border); border-radius: var(--r-lg); background: color-mix(in srgb, var(--bg) 45%, var(--panel)); color: var(--text); cursor: pointer; line-height: var(--lh-snug); }
-.aff-opt { grid-template-columns: auto minmax(0, 1fr); align-content: center; }
-:is(.aff-pick-row, .aff-opt):has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
-:is(.aff-pick-row, .aff-opt):has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
-@media (hover: hover) { :is(.aff-pick-row, .aff-opt):not(.is-off):hover { border-color: var(--accent); } }
-.aff-pick-row.is-off { cursor: default; opacity: .7; }
-:is(.aff-pick-row, .aff-opt) > input { width: 1.2rem; height: 1.2rem; margin: 0; }
+.aff-two .aff-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr)); }
+.aff-pick-row, .aff-opt { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: .7em; min-height: var(--touch); box-sizing: border-box; margin: 0; padding: .5em .85em;
+  border: 1px solid; border-radius: var(--r-lg); color: var(--text); line-height: var(--lh-snug); }      /* вид плашки и метки — plates.css */
+.aff-pick-row > input { grid-column: 4; grid-row: 1; }
+.aff-opt { grid-template-columns: minmax(0, 1fr) auto; align-content: center; }
 :is(.aff-pick-row, .aff-opt) small { display: block; color: var(--muted); font-size: var(--fs-sm); }
 :is(.aff-pick-row, .aff-opt) b { overflow-wrap: anywhere; }
 .aff-switch { margin: 0; }
@@ -353,8 +342,9 @@ dialog.aff-dialog:focus { outline: none; }          /* фокус стоит н�
   .aff-roll { grid-column: 1 / -1; }
   .aff-roll label { flex: 1; }
   .aff-roll input { width: 100%; }
-  .aff-list .aff-pick-row { grid-template-columns: auto auto minmax(0, 1fr); }
-  .aff-list .aff-tag { grid-column: 3; justify-self: start; }
+  .aff-list .aff-pick-row { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .aff-list .aff-pick-row > input { grid-column: 3; }
+  .aff-list .aff-tag { grid-column: 2; justify-self: start; }
   .aff-head > div { flex: 1 1 0; min-width: calc(100% - 9.5rem); }          /* название и крестик в одной строке, метка «видите только вы» под ними */
   .aff-only { order: 3; }
   .aff-track, .aff-track.n3 { grid-template-columns: minmax(0, 1fr); }

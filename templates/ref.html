@@ -31,7 +31,7 @@
       {% if groups or n_off %}
       <div class="ref-fpanel" id="ref-fpanel" data-ref-panel hidden>
         {% if n_off %}
-        <label class="ref-only"><input type="checkbox" data-ref-only> <span>Только разрешённое в кампании{% if camp %} «{{ camp.name }}»{% endif %}
+        <label class="check ref-only"><input type="checkbox" data-ref-only> <span>Только разрешённое в кампании{% if camp %} «{{ camp.name }}»{% endif %}
           <small class="muted">скрыть {{ n_off }} {{ word(n_off, meta.word) }}, выключенных Мастером</small></span></label>
         {% endif %}
         {% for g in groups %}

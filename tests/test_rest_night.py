@@ -216,4 +216,17 @@ rest()
 finish()
 ok(prompts() == 1, "без календаря рассвет — утро после отдыха")
 
+# ---------------------------------------------------------------- «раз в день»: отметки снимает рассвет, у клинка Ахерона — сумерки
+marked = [x("INSERT INTO items (owner_kind, owner_id, name, kind, qty, data, created_at) VALUES ('pc', ?, 'Вещь', 'weapon', 1, ?, '')", (torin, json.dumps(d)))
+          for d in ({"mid": "staff-of-thunder-and-lightning", "used": ["thunder"]}, {"mid": "acheron-blade", "used": ["dread"]})]
+used = lambda: [json.loads(q("SELECT data FROM items WHERE id = ?", (i,))[0]["data"])["used"] for i in marked]  # noqa: E731
+rest()
+finish()
+ok(used() == [[], []], "без календаря утро возвращает всё")
+undo()
+ok(used() == [["thunder"], ["dread"]], "отмена отдыха возвращает и отметки")
+x("UPDATE campaigns SET world_time = ? WHERE id = ?", (EVENING - 180, cid))            # 17:00 → 01:00
+finish()
+ok(clock() == EVENING + 300 and used() == [["thunder"], []], "за отдых прошли сумерки, рассвета не было")
+
 print("ALL OK")

@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Шаблон «{{ t.name }}» — бестиарий{% endblock %}
+{% block content %}
+<p class="crumbs muted small"><a href="{{ url_for('bestiary_list') }}">← Бестиарий</a></p>
+<div class="section-head">
+  <h1>{{ icon('u-skull') }} Шаблон «{{ t.name }}»</h1>
+  {% for o in others %}<a class="btn btn-small btn-ghost" href="{{ url_for('bestiary_template', tid=o.id) }}">Шаблон «{{ o.name }}»</a>{% endfor %}
+</div>
+<p class="muted small tip-line">{{ t.intro }} Правило из Monster Manual: <a href="{{ t.source_url }}" target="_blank" rel="noopener">страница на dnd.su</a></p>
+{# правила шаблона — как особенности в справочнике; ниже драконы: кнопка открывает форму своего врага, уже переделанного #}
+<section class="card">
+  <h2>Что меняется</h2>
+  {% for n, d in t.rules %}<div class="sb-feat"><b class="sb-fn">{{ n }}.</b> <span class="sb-line">{{ d }}</span></div>{% endfor %}
+  <p class="muted small">{{ t.cr_note }} Опасность шаблон не меняет: оцените её сами в форме.</p>
+  {% if example %}<p><a class="btn btn-small btn-ghost" href="{{ url_for('bestiary_view', ref='srd:' ~ example.id) }}">{{ icon('u-book') }} Пример из книги: {{ example.name }}</a></p>{% endif %}
+</section>
+<section class="card">
+  <h2>Применить к дракону</h2>
+  <p class="muted small">Может стать: {{ t.who }}. Выберите дракона — откроется форма своего врага, уже переделанного по шаблону; сохраните, и он появится в бестиарии со звёздочкой и в окне «+ Враги».</p>
+  <div class="chips">{% for id, name in dragons %}<a class="chip" href="{{ url_for('bestiary_edit', **{'from': 'srd:' ~ id, 'tpl': t.id}) }}">{{ name }}</a>{% endfor %}</div>
+</section>
+{% endblock %}

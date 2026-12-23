@@ -1,0 +1,38 @@
+/* «Затмение»: портрет закрывает багровое солнце, характеристики — чёрная аркада на горизонте. Ниже — костяная бумага, читать легко */
+[data-skin="eclipse"] { --paper: #efe8da; --ink: #1b1413; --muted: #6e5d55; --accent: #8c1518; --accent2: #8c1518; --line: rgba(60, 25, 20, .26); --night: #0c0708; --sky1: #14090c; --sky2: #3a0c10; --blood: #a01a1b; --glow: #ffb27a; --bone: #e9dfcb; --photo-paper: #f3dcc0; --photo-ink: #1a0809;
+  --head: 'Cormorant SC', 'PT Serif', serif; --head-weight: 700; --body: 'Alegreya', 'PT Serif', serif; --label: 'Alegreya', serif; --body-size: 9pt; --h: 13.4pt; --rowsize: 9pt; }
+[data-skin="eclipse"][data-tone="dark"] { --paper: #0f0a0b; --ink: #ece1cc; --muted: #a8968a; --accent: #e2604a; --accent2: #e2604a; --line: rgba(236, 225, 204, .2); }
+[data-skin="eclipse"] .page { padding: 10mm 14mm 8mm; background: radial-gradient(ellipse at 50% 70%, color-mix(in srgb, #fff 34%, transparent), transparent 65%), var(--paper); }
+[data-skin="eclipse"][data-tone="dark"] .page { background: var(--paper); }
+[data-skin="eclipse"] .p1 .hero { height: 78mm; align-items: center; gap: 24mm; padding: 0 4mm 0 10mm; }
+[data-skin="eclipse"] .medal { order: -1; width: 50mm; height: 50mm; }
+[data-skin="eclipse"][data-port="right"] .p1 .hero { padding: 0 10mm 0 4mm; }
+[data-skin="eclipse"] .medal .ph { border-radius: 50%; background: #1a0b0c; box-shadow: 0 0 0 .7mm var(--night), 0 0 0 1.1mm var(--glow); --py: 10%; }
+[data-skin="eclipse"] .medal .sign { color: var(--glow); }
+[data-skin="eclipse"] .medal-lvl { right: auto; left: 50%; margin-left: -6.5mm; bottom: -5.5mm; width: 13mm; height: 13mm; border-radius: 0; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); background: var(--night); color: var(--glow); font: 700 16pt/1 var(--body); box-shadow: none; }
+[data-skin="eclipse"] .p1 .hero-txt { margin-top: -10mm; }
+[data-skin="eclipse"] .kicker { font: 400 10pt/1.2 var(--body); letter-spacing: 0; text-transform: none; color: color-mix(in srgb, var(--bone) 75%, transparent); }
+[data-skin="eclipse"] .p1 .name { font: 700 36pt/.94 var(--head); color: var(--bone); margin: 1mm 0 4mm; letter-spacing: 0; }
+[data-skin="eclipse"] .p1 .facts { grid-template-columns: repeat(3, auto); gap: 2mm 7mm; color: var(--bone); }
+[data-skin="eclipse"] .facts span { font-size: 11pt; }
+[data-skin="eclipse"] .facts small { text-transform: none; font-size: 8.6pt; font-weight: 400; color: var(--glow); }
+[data-skin="eclipse"] .facts em { font-style: normal; font-size: 9pt; color: color-mix(in srgb, var(--bone) 78%, transparent); }
+[data-skin="eclipse"] .band { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0 1mm; padding: 0; margin: 2mm 0 calc(5mm * (.45 + .55 * var(--sp))); }
+[data-skin="eclipse"] .band .abil { height: 32mm; align-content: end; padding-bottom: 2mm; color: var(--bone); }
+[data-skin="eclipse"] .band .abil b { font: 700 24pt/1 var(--body); }
+[data-skin="eclipse"] .band .abil small { font: 700 9.6pt/1 var(--head); letter-spacing: .03em; color: inherit; margin: 0 0 .4mm; max-width: none; }
+[data-skin="eclipse"] .band .abil .score { border: 0; background: none; height: auto; min-width: 0; margin: 0; font: 400 9.4pt/1.1 var(--body); }
+[data-skin="eclipse"] .band-side { grid-column: 1 / -1; grid-template-columns: repeat(3, auto); justify-content: center; gap: 0 14mm; margin-top: calc(4mm * (.4 + .6 * var(--sp))); }
+[data-skin="eclipse"] .band-side .pill b { border: 0; background: none; font: 700 16pt/1 var(--body); min-width: 0; height: auto; color: var(--accent); }
+[data-skin="eclipse"] .band-side .pill small { font: 400 9.4pt/1 var(--body); color: var(--ink); } [data-skin="eclipse"] .band-side .pill small br { display: none; }
+[data-skin="eclipse"] .cols { grid-template-columns: 48mm minmax(0, 1fr) minmax(0, 1.12fr); gap: 7mm; }
+[data-skin="eclipse"] .box > h3 { display: flex; align-items: center; gap: 2mm; color: var(--accent); }
+[data-skin="eclipse"] .box > h3::after { content: ""; flex: 1; height: 2.4mm; background: linear-gradient(var(--accent), var(--accent)) 0 50% / calc(100% - 1.6mm) .25mm no-repeat, conic-gradient(from 45deg at 50% 50%, var(--accent) 0 0) 100% 50% / 0 0 no-repeat; }
+[data-skin="eclipse"] .sl-h { border-bottom: 0; color: var(--ink); font-size: 12pt; }
+[data-skin="eclipse"] .in-skills .rows { max-height: 105mm; }
+[data-skin="eclipse"] .stat b { font: 700 24pt/1 var(--body); } [data-skin="eclipse"] .stat + .stat { border-left: .4pt solid var(--line); }
+[data-skin="eclipse"] :is(.stat, .hp-row, .hp-sub) small { text-transform: none; font-size: 8.4pt; font-weight: 400; letter-spacing: 0; }
+[data-skin="eclipse"] .hp-row b { font: 700 18pt/8mm var(--body); }
+[data-skin="eclipse"] .sk { font-size: 8.7pt; line-height: 1.2; }
+[data-skin="eclipse"] .rows .pr { border-radius: 0; rotate: 45deg; width: 2.1mm; height: 2.1mm; }
+[data-skin="eclipse"] .hero.small { height: 20mm; align-items: center; margin-bottom: calc(10mm * (.55 + .45 * var(--sp))); margin-top: -6mm; } [data-skin="eclipse"] .hero.small .name { font: 700 23pt/1 var(--head); color: var(--bone); margin: 0; }

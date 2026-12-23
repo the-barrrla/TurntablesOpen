@@ -30,8 +30,16 @@
           : '<i class="ptab-badge" title="Количество: ' + b + '"><span class="sr-only">, количество: </span>' + b + '</i>') : '') + '</a>';
     }).join('');
     nav.hidden = list.length < 2;
-    spy();
+    spy(); edges();
   }
+  // край вкладок тает с той стороны, где не поместились ещё вкладки
+  function edges() {
+    var rest = nav.scrollWidth - nav.clientWidth;
+    nav.classList.toggle('more-l', rest > 4 && nav.scrollLeft > 4);
+    nav.classList.toggle('more-r', rest > 4 && nav.scrollLeft < rest - 4);
+  }
+  nav.addEventListener('scroll', edges, {passive: true});
+  window.addEventListener('resize', edges);
   function offset() { return barH() + nav.offsetHeight + 12; }
   var picked = null, pickedUntil = 0, pickedY = 0;     // раздел, выбранный нажатием, — пока страница до него докручивается
   function spy() {
@@ -261,7 +269,7 @@
     var r = laInput.getBoundingClientRect();
     var below = window.innerHeight - r.bottom, up = below < 220 && r.top > below;
     laPop.style.left = r.left + 'px';
-    laPop.style.width = r.width + 'px';
+    laPop.style.width = Math.max(r.width, Math.min(360, window.innerWidth - r.left - 20)) + 'px';      // поле на телефоне узкое: подсказка шире, иначе названия рвутся по слогам
     laPop.style.maxHeight = Math.max(140, Math.min(320, (up ? r.top : below) - 16)) + 'px';
     if (up) { laPop.style.top = 'auto'; laPop.style.bottom = (window.innerHeight - r.top + 4) + 'px'; }
     else { laPop.style.bottom = 'auto'; laPop.style.top = (r.bottom + 4) + 'px'; }

@@ -20,6 +20,7 @@ from flask import abort, request, url_for
 from turntables import combat_rules as CR
 from turntables import dnd_data as D
 from turntables import marks as M
+from turntables import multiclass as MC
 
 DEFAULTS = {"group_turns": False, "xp": "off", "xp_strict": False, "potion_bonus": False, "ask_reactions": True, "mob": False,
             "cleave": False, "disarm": False, "crit": "dice",
@@ -292,7 +293,7 @@ def install(a):
         pc_notes, gm_notes = [], []
         turn, rnd = turn_advance(cb, cb["turn"], cb["round"], prompts, chars, npc_names, snap, pc_notes, gm_notes)
         db.execute("UPDATE combats SET turn = ?, round = ?, events = ?, turn_started = ?, turn_hold = -1, updated_at = ? WHERE id = ?",
-                   (turn, rnd, json.dumps(prompts, ensure_ascii=False), a.now(), a.now(), cb["id"]))
+                   (turn, rnd, json.dumps(a.with_hurt_saves(prompts), ensure_ascii=False), a.now(), a.now(), cb["id"]))
         cs = a.combat_state(cid)
         who = cs["current"]["name"] if cs and cs["current"] else "—"
         if cs and cs["current"] and cs["current"].get("hidden"):
@@ -347,13 +348,20 @@ def install(a):
         bspell, aspell = econ.get("bspell"), econ.get("aspell")
         calc = opts["ch"]["calc"] if opts.get("is_pc") else {}
         lost = lambda sel: bool(getattr(a, "disarm_warn", None) and a.disarm_warn(cid, akey, sel))       # лежит на земле (turntables/disarm.py)
+        far = {i["id"] for i in a.load_items(opts["ch"]["id"]) if (i.get("data") or {}).get("ranged")} if opts.get("is_pc") else set()
         for w in opts.get("weapons") or []:
             sub = f"{w['to_hit']} | {w['damage']}" + (f" {w['dtype']}" if w.get("dtype") else "")
             gone = "выбито из рук" if lost(f"src-weapon={w['id']}") else "двуручное, а руки нет" if a.injury_arm(cid, akey, f"src-weapon={w['id']}") else ""
+            if w.get("res"):                # «Бросок камня»: своё бонусное действие и свой счётчик
+                left, mx, why = a.attack_left(a.load_char_state(opts["ch"]["id"]), a.char_ctx(opts["ch"]), w)
+                groups[w.get("econ") or "action"].append({"name": w["name"], "sub": f"осталось {left}/{mx} | {sub}", "ok": not why, "why": "кончилось" if why else "",
+                                                          "href": href(ty="attack", pick=f"src-weapon={w['id']}", econ=w.get("econ") or "action")})
+                continue
             groups["action"].append({"name": ("Атака " + chain_kw["chain"].replace("/", " из ") + ": " if in_chain else "Атака: ") + w["name"],
                                      "sub": sub, "ok": not gone, "why": gone, "href": href(ty="attack", pick=f"src-weapon={w['id']}", **chain_kw)})
-            groups["reaction"].append({"name": "Атака по возможности: " + w["name"], "sub": sub, "ok": not gone, "why": gone,
-                                       "href": href(ty="attack", pick=f"src-weapon={w['id']}", econ="reaction")})
+            if w["id"] not in far and not w.get("ranged"):          # атака по возможности — только рукопашная
+                groups["reaction"].append({"name": "Атака по возможности: " + w["name"], "sub": sub, "ok": not gone, "why": gone,
+                                           "href": href(ty="attack", pick=f"src-weapon={w['id']}", econ="reaction")})
         for i, m in enumerate(opts.get("monster_actions") or [], 1):
             slot = {"action": "action", "reaction": "reaction"}.get(m["econ"], "action")
             gone = "выбито из рук" if lost(f"src-monster={i}") else "двуручное, а руки нет" if a.injury_arm(cid, akey, f"src-monster={i}") else ""
@@ -382,6 +390,7 @@ def install(a):
             groups[slot].append({"name": sp["name"], "sub": sub, "ok": ok, "why": why,
                                  "href": href(ty="spell", pick=f"src-spell={sp['id']}", econ=slot)})
         res = {r["name"]: r for r in (tv or {}).get("resources") or []}
+        raging = bool(opts.get("is_pc") and a.load_char_state(opts["ch"]["id"])["toggles"].get("rage"))
         for ab in opts.get("abilities") or []:
             slot = {"action": "action", "bonus": "bonus", "reaction": "reaction"}.get(ab["econ"])
             if not slot:
@@ -390,6 +399,8 @@ def install(a):
             ok, why = True, ""
             if r is not None and r["cur"] <= 0:
                 ok, why = False, f"«{r['name']}» кончилось"
+            if raging and ab["name"] == "Ярость":
+                ok, why = False, "уже идёт"
             groups[slot].append({"name": ab["name"], "sub": (f"осталось {r['cur']}/{r['max']}" if r else ab["group"]), "ok": ok, "why": why,
                                  "href": href(ty="feature", pick=f"src-feature={ab['name']}", econ=slot)})
         for it in opts.get("items") or []:
@@ -444,7 +455,7 @@ def install(a):
         """«Источник магии» чародея (1.21) — прямо на панели: «Ячейка 2 круга за 3 ед.», «Разобрать ячейку 1 круга → 1 ед.».
         Нажатие сразу записывает (POST /character/<id>/font) и тратит бонусное действие."""
         calc = ch["calc"]
-        if (calc.get("cls") or {}).get("id") != "sorcerer" or calc.get("level", 1) < 2:
+        if MC.lv(calc, "sorcerer") < 2:
             return []
         from turntables.resources_plus import FONT_COST
         r = next((x for x in tv["resources"] if x.get("key") == "sorcery"), None)
@@ -473,7 +484,7 @@ def install(a):
     def bonus_attacks(calc, opts, econ):
         """Бонусные атаки с условием: вторая рука, «Шквал ударов», «Мастер древкового оружия», «Арбалетчик», «Мастер большого оружия»."""
         out, feats = [], set(calc.get("feat_ids") or [])
-        cls, sub, lvl = CR.cls_of(calc)
+        monk = MC.lv(calc, "monk")
         after_attack = bool(econ.get("action")) and int(econ.get("atk", 0)) > 0
         cond = lambda ok, why: (ok, "" if ok else why)
         weapons = [w for w in opts.get("weapons") or [] if isinstance(w.get("id"), int)]
@@ -483,11 +494,11 @@ def install(a):
             ok, why = cond(after_attack, "после атаки действием «Атака»")
             out.append({"name": "Удар второй рукой", "sub": "без модификатора к урону (если нет стиля)", "ok": ok, "why": why,
                         "href": url_for("action", cid=opts["ch"]["campaign_id"], actor=f"pc:{opts['ch']['id']}", ty="attack", econ="bonus")})
-        if cls == "monk":
+        if monk:
             ok, why = cond(after_attack, "после атаки действием «Атака»")
             out.append({"name": "Боевые искусства: безоружный удар", "sub": "бонусным действием", "ok": ok, "why": why,
                         "href": url_for("action", cid=opts["ch"]["campaign_id"], actor=f"pc:{opts['ch']['id']}", ty="attack", pick="src-melee=punch", econ="bonus")})
-            if lvl >= 2:
+            if monk >= 2:
                 out.append({"name": "Шквал ударов", "sub": "1 ци: два безоружных удара", "ok": ok, "why": why,
                             "href": url_for("action", cid=opts["ch"]["campaign_id"], actor=f"pc:{opts['ch']['id']}", ty="attack", pick="src-melee=flurry", econ="bonus")})
         for fid, name, what, sub_text in (("polearm_master", "Мастер древкового оружия", "удар древком", "к4 дробящего, после атаки глефой, алебардой, боевым посохом или копьём"),

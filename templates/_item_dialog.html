@@ -12,7 +12,7 @@
       <span class="id-ic">{{ icon('u-backpack') }}</span>
       <div>
         <h2 id="item-dialog-t" class="item-title">Новый предмет</h2>
-        <p class="muted small id-sub">Начните вводить название, и характеристики из справочника подставятся сами. Или опишите свой предмет.</p>
+        <p class="muted small id-sub">Начните вводить название, и характеристики из справочника подставятся сами. Или опишите свой предмет.{% if hero_locked(ch) %} <b>Герой согласован: вещь появится, когда примет Мастер.</b>{% endif %}</p>
       </div>
       <button type="button" class="shape-x" data-close-dialog aria-label="Закрыть">×</button>
     </header>
@@ -234,7 +234,7 @@
       });
     });
     pop.innerHTML = html;
-    var r = inp.getBoundingClientRect(), below = window.innerHeight - r.bottom, up = below < 220 && r.top > below;
+    var r = inp.parentNode.getBoundingClientRect(), below = window.innerHeight - r.bottom, up = below < 220 && r.top > below;
     pop.style.left = r.left + 'px'; pop.style.width = r.width + 'px';
     pop.style.maxHeight = Math.max(140, Math.min(320, (up ? r.top : below) - 16)) + 'px';
     if (up) { pop.style.top = 'auto'; pop.style.bottom = (window.innerHeight - r.top + 4) + 'px'; } else { pop.style.bottom = 'auto'; pop.style.top = (r.bottom + 4) + 'px'; }

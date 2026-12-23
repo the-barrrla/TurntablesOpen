@@ -169,4 +169,9 @@ for page, html in (("сайт", base), ("ТВ", open(A.os.path.join(A.BASE_DIR, 
 # «уменьшить движение»: на строке, где уже играет финал добивания, карточка («Без сознания») не рисуется — только её звук
 fxjs = open(A.os.path.join(A.BASE_DIR, "static", "fx.js"), encoding="utf-8").read().split("FX.card = function", 1)[1].split("function current", 1)[0]
 ok(0 < fxjs.find("if (reduced() && FX.finish && el.dataset && el.dataset.fxFinal)") < fxjs.find("host.appendChild(layer)"), "без движения карточка не ложится на павшую строку")
+# добивание стоит на своей строке, даже если страница выше выросла посреди сцены (упал ещё один враг, пришло обновление)
+fin = open(A.os.path.join(A.BASE_DIR, "static", "fx-finish.js"), encoding="utf-8").read()
+follow = fin.split("Ctx.prototype.follow = function", 1)[1].split("Ctx.prototype.makeProto", 1)[0]
+ok("    this.follow(rect, pin);" in fin and "pageYOffset" in follow, "сцена добивания следует за строкой на любой странице, а не только в закреплённом блоке")
+ok("shake === STILL" in follow and "data-fx-key" in follow, "тряска списка сцену не двигает, а заменённую обновлением строку она находит по метке")
 print("ALL OK")

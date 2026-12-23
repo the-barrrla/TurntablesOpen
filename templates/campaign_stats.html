@@ -129,7 +129,7 @@
 <div class="st-kpi">
   <div><b>{{ summary.sessions }}</b><span>{{ summary.sessions|plural('сессия сыграна', 'сессии сыграно', 'сессий сыграно') }}</span></div>
   {% if summary.time %}<div><b class="st-kpi-tx">{{ summary.time }}</b><span>за столом</span></div>{% endif %}
-  {% if summary.world %}<div><b class="st-kpi-tx">{{ summary.world }}</b><span>прошло в мире</span></div>{% endif %}
+  {% if summary.world %}<div><b class="st-kpi-tx">{{ summary.world }}</b><span>игрового времени</span></div>{% endif %}
   {% if summary.levels %}<div><b>{{ summary.levels }}</b><span>{{ summary.levels|plural('новый уровень', 'новых уровня', 'новых уровней') }} у героев</span></div>{% endif %}
   {% if summary.short or summary.long %}<div><b>{{ summary.short + summary.long }}</b><span>{{ (summary.short + summary.long)|plural('отдых', 'отдыха', 'отдыхов') }} (коротких {{ summary.short }}, долгих {{ summary.long }})</span></div>{% endif %}
 </div>

@@ -13,9 +13,8 @@
 .dice-card h2 { overflow-wrap: anywhere; }
 .dice-card .dice-f { white-space: nowrap; }
 .dice-card .dice-l { color: var(--muted); }
-.dice-card .dice-crit { display: flex; align-items: center; justify-content: center; gap: .5em; margin: 0 0 .8em; text-align: left; }
+.dice-card .dice-crit { margin: 0 auto .8em; text-align: left; }
 .dice-card .dice-crit span { flex: 0 1 auto; }
-.dice-card .dice-crit input { flex: none; margin: 0; }
 .dice-card .rq-sum { min-height: 1.6em; margin: .7em 0; }
 .dice-unit { display: inline-block; margin-left: .6em; color: var(--muted); font-family: var(--font-ui); font-size: var(--fs-sm); }
 .dice-card .dice-add { margin: .6em 0 0; text-align: center; }

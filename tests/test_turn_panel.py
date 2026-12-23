@@ -35,6 +35,8 @@ x("INSERT INTO items (owner_kind, owner_id, name, kind, qty, weight, data, sort,
   (torin, json.dumps({"effect": "лечение 2к4+2"}, ensure_ascii=False), A.now()))
 x("INSERT INTO items (owner_kind, owner_id, name, kind, qty, weight, data, sort, created_at) VALUES ('pc', ?, 'Длинный меч', 'weapon', 1, 3, ?, 0, ?)",
   (torin, json.dumps({"equipped": True, "srd": "longsword", "damage": "1к8", "dtype": "рубящий"}, ensure_ascii=False), A.now()))
+x("INSERT INTO items (owner_kind, owner_id, name, kind, qty, weight, data, sort, created_at) VALUES ('pc', ?, 'Длинный лук', 'weapon', 1, 2, ?, 0, ?)",
+  (torin, json.dumps({"equipped": True, "srd": "longbow", "damage": "1к8", "dtype": "колющий", "ranged": True}, ensure_ascii=False), A.now()))
 gm.post(f"/campaign/{cid}/session/live", data={"csrf_token": gm.t, "action": "start", "number": "1"})
 gm.post(f"/campaign/{cid}/players-act", data={"csrf_token": gm.t})
 gm.post(f"/campaign/{cid}/combat", data={"csrf_token": gm.t, "action": "start", "pc": [torin, elara],
@@ -64,6 +66,7 @@ ok(P["econ"]["action"] == {"left": 1, "total": 1} and P["econ"]["bonus"]["left"]
 names = [x_["name"] for x_ in P["groups"]["action"]]
 ok("Атака: Длинный меч" in names and "Уклонение" in names and "Захват" in names, "«Действие»: атаки оружием и общие действия")
 ok(any(x_["name"] == "Атака по возможности: Длинный меч" for x_ in P["groups"]["reaction"]), "«Реакция»: атака по возможности")
+ok("Атака: Длинный лук" in names and not any("Длинный лук" in x_["name"] for x_ in P["groups"]["reaction"]), "атака по возможности — только рукопашная: лука в реакциях нет")
 ok(any(x_["name"] == "Зелье лечения" for x_ in P["groups"]["bonus"]) and any(x_["name"].startswith("Напоить союзника") for x_ in P["groups"]["action"]),
    "хоумрул BG3: выпить — бонусным, напоить союзника — действием")
 href = next(x_["href"] for x_ in P["groups"]["action"] if x_["name"] == "Атака: Длинный меч")
@@ -196,6 +199,6 @@ ok(RS.campaign_notes({"combat": {"group_turns": False}}, "combat") == [], "хо�
 
 # окно «Действие»: полоса хода стоит в панели кнопок формы, а не отдельной плашкой над ней; на остальных страницах — сама
 act = pl.get(f"/campaign/{cid}/action?actor=pc:{torin}").get_data(as_text=True)
-ok(act.count("data-turn-slot") == 1 and '<div class="charwin-actions" data-turn-slot>' in act, "«Действие»: в панели кнопок есть место для полосы хода")
+ok(act.count('data-turn-slot="line"') == 2 and 'class="charwin-actions aw-bar"' in act, "«Действие»: место для строки хода — в нижней полосе и под карточкой записи")
 ok("data-turn-slot" not in pl.get(f"/character/{torin}/edit").get_data(as_text=True), "в редакторе героя полоса хода стоит сама")
 print("ALL OK")

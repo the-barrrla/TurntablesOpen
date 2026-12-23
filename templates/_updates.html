@@ -12,7 +12,7 @@
   {% if p.cover %}<span class="upd-cta-art" aria-hidden="true">{% for c in p.cover %}<img src="{{ url_for('static', filename='updates/' ~ c) }}" alt="" loading="lazy" decoding="async">{% endfor %}</span>{% endif %}
   <span class="upd-cta-row">
     <span class="upd-cta-text"><span class="upd-cta-title">Полный патчноут</span>
-      <span class="upd-cta-sub">{{ p.sections|length }} {{ p.sections|length|plural('раздел', 'раздела', 'разделов') }}{% if p.clips %} · {{ p.clips }} {{ p.clips|plural('ролик', 'ролика', 'роликов') }}{% endif %}{% if p.compares %} · «было / стало»{% endif %}</span></span>
+      <span class="upd-cta-sub">{% if p.template %}{{ p.chapters }} {{ p.chapters|plural('глава', 'главы', 'глав') }}{% else %}{{ p.sections|length }} {{ p.sections|length|plural('раздел', 'раздела', 'разделов') }}{% endif %}{% if p.clips %} · {{ p.clips }} {{ p.clips|plural('ролик', 'ролика', 'роликов') }}{% endif %}{% if p.compares %} · «было / стало»{% endif %}</span></span>
     <span class="upd-cta-go" aria-hidden="true">{{ icon('u-chev-r') }}</span>
   </span>
 </a>{% endmacro %}

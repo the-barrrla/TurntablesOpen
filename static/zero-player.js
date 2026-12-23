@@ -132,6 +132,9 @@
     const card = (cls, title, text, link, linkText) => `<div class="zp-hero ${cls}"><span class="zp-hero-mark" aria-hidden="true"></span>` +
       `<h2>${esc(h.name)}</h2><p class="zp-hero-t">${esc(title)}</p>${text ? `<p class="zp-note">${esc(text)}</p>` : ''}` +
       (link ? `<a class="btn" href="${esc(link)}">${esc(linkText)}</a>` : '') + '</div>';
+    if (h.gap && h.gap.up) return head + card('is-draft', `Повышение до ${h.gap.start} уровня`, `Сейчас ${h.gap.level} уровень. Уровни проходят по одному.`, h.gap.up, `Повысить: ${h.gap.level} → ${h.gap.level + 1}`);
+    if (h.gap && h.state !== 'approved') return head + card('is-rework', `Уровень героя ${h.gap.level}, старт кампании ${h.gap.start}`, h.gap.kind === 'low' ? 'Повысьте героя на его листе или оставьте решить Мастеру.'
+      : 'Понизьте героя на его листе или оставьте решить Мастеру.', h.url, 'Открыть героя');
     if (h.state === 'draft') return head + card('is-draft', 'Герой собран', 'Проверьте лист и отправьте героя Мастеру.', h.url, 'Открыть героя');
     if (h.state === 'rework') return head + card('is-rework', 'Мастер вернул на переделку', h.note || 'Поправьте героя и отправьте снова.', h.edit, 'Поправить героя');
     if (h.state === 'pending') return head + card('is-pending', 'Ждёт Мастера', 'Мастер читает ваш лист.', h.url, 'Посмотреть лист');
@@ -153,6 +156,13 @@
       `<button type="button" class="linkbtn zp-take" data-act="read">Листать ${KIND[kind].many}</button></p></div>`];
     if (kind === 'class' && state.round === 1 && me.state === 'none' && !entered) return ['plus', plus('Создать героя', 'Начнём с записки: кем вы будете.')];
     return ['pick', picker(kind, true)];
+  }
+
+  // с какого уровня начинают герои: наверху на всех экранах, до выбора класса тоже
+  const lv = document.getElementById('zp-level');
+  function level(was) {
+    lv.innerHTML = state.level ? `Герои начинают с <b>${state.level}</b> уровня` : '';
+    if (was && state.level && was !== state.level && window.Toast) Toast.ok(`Мастер сменил стартовый уровень: ${was} → ${state.level}.`);
   }
 
   function render(keepScroll) {
@@ -184,6 +194,7 @@
     state = next;
     if (state.phase === 'done') { location.replace(root.dataset.home); return; }
     syncSel(kindChanged || mine);
+    level(before && before.level);
     render(!kindChanged);
     if (window.ZeroRead) ZeroRead.refresh();
   }
@@ -271,6 +282,7 @@
 
   fetch('/art/map.json').then(r => r.json()).then(j => { ART = j; if (view === 'pick' || view === 'table') render(true); }).catch(() => {});
   syncSel(true);
+  level();
   render();
   setInterval(poll, 1500);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(true); });

@@ -146,8 +146,8 @@ window.VTTLight = function (api) {
       (t.light ? '<div class="row"><span class="chip on">' + ic('u-torch') + ' ' + esc(t.light.name) + ' (' + (t.light.dark ? 'тьма ' + t.light.b : t.light.b + ' + ' + t.light.d) + ' фт.)</span><button type="button" class="btn btn-small btn-ghost" data-vl="off">Погасить</button></div>'
         : '<div class="row"><select data-vl-preset aria-label="Источник света">' + options(viPreset) + '</select><button type="button" class="btn btn-small" data-vl="on">' + ic('u-torch') + ' Зажечь</button></div>') +
       '<div class="vi-senses">' + num('darkvision', 'Тёмное зрение') + num('blindsight', 'Слепое зрение') + num('truesight', 'Истинное зрение') +
-      '<label><input type="checkbox" data-vs-devil' + (s.devil ? ' checked' : '') + '> «Дьявольское зрение» (120 фт., и в магической тьме)</label>' +
-      (t.kind !== 'pc' ? '<label><input type="checkbox" data-vs-eyes' + (t.eyes ? ' checked' : '') + '> Видит за отряд (союзник, фамильяр)</label>' : '') + '</div></details>';
+      '<label class="check small"><input type="checkbox" data-vs-devil' + (s.devil ? ' checked' : '') + '> «Дьявольское зрение» (120 фт., и в магической тьме)</label>' +
+      (t.kind !== 'pc' ? '<label class="check small"><input type="checkbox" data-vs-eyes' + (t.eyes ? ' checked' : '') + '> Видит за отряд (союзник, фамильяр)</label>' : '') + '</div></details>';
   };
   /* вкладка «ТВ»: чьими глазами смотрит телевизор при тумане «по зрению» */
   api.tvExtra = function () {

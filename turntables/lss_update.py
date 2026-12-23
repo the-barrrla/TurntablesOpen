@@ -24,8 +24,12 @@ from flask import abort, flash, redirect, render_template, request, url_for
 
 from turntables import book_rules
 from turntables import dnd_data as D
+from turntables import hero_lock
 from turntables import inventory as I
 from turntables import lss_import as L
+from turntables import lss_values
+from turntables import passed_levels
+from turntables import multiclass as MC
 from turntables import proficiencies as P
 
 GROUPS = (("main", "Основное"), ("abil", "Характеристики"), ("prof", "Навыки и владения"), ("spell", "Заклинания"),
@@ -69,26 +73,17 @@ def _scores(calc):
 def file_facts(h):
     """То, чего нет в готовом герое lss_import.build: что именно записано в файле, а не досчитано сайтом."""
     d, wrap = h["data"], h["wrap"]
-    text, vit = d.get("text") or {}, d.get("vitality") or {}
-    stats = d.get("stats") or {}
-    scores = {a: L._int((stats.get(a) or {}).get("score") if isinstance(stats.get(a), dict) else None, 0, 0, 30) for a in D.ABILITY_IDS}
-    skills = {}
-    for key, s in (d.get("skills") or {}).items():
-        sid = L.LSS_SKILL.get(key, key)
-        if sid in L.SKILL_NAME and isinstance(s, dict):
-            skills[sid] = L._int(s.get("isProf"), 0, 0, 2)
+    text, val = d.get("text") or {}, lss_values.read(d)
     found, _rest, _feats = L.parse_prof(L.doc_paras(text.get("prof")))
-    speed = str(L._val(vit.get("speed")) or "").strip().split(" ")[0]
     raw_name = d.get("name")
     return {"name": L._str(raw_name.get("value") if isinstance(raw_name, dict) else raw_name, 80),
             "level": L._int(L._val((d.get("info") or {}).get("level")), 0, 0, 20),
-            "scores": {a: v for a, v in scores.items() if v}, "skills": skills,
-            "saves": [f"save:{a}" for a, s in (d.get("saves") or {}).items()
-                      if a in D.ABILITY_IDS and isinstance(s, dict) and s.get("isProf")],
-            "profs": list(dict.fromkeys(r["id"] for r, _f in found)),
-            "spells": [sp["id"] for sp in L.parse_spells(text, wrap)[0]],
-            "hp": L._int(L._val(vit.get("hp-max")), 0, 0, 999), "ac": L._int(L._val(vit.get("ac")), 0, 0, 40),
-            "speed": L._int(speed, 0, 0, 200)}
+            "scores": {a: v for a, v in val["scores"].items() if v},
+            "skills": {s: v for s, v in val["skills"].items() if s in L.SKILL_NAME},
+            "saves": [f"save:{a}" for a in D.ABILITY_IDS if a in val["saves"]],
+            "profs": list(dict.fromkeys([r["id"] for r, _f in found] + val["profs"])),
+            "spells": [sp["id"] for sp in L.parse_spells(text, wrap)[0]], "lost_cards": L.read_cards(wrap)["lost"],
+            "hp": val["hp"], "ac": val["ac"], "speed": val["speed"]}
 
 
 def _off_limits(it):
@@ -123,7 +118,45 @@ def armor_now(data, calc, items):
 
 # ---------- разница ----------
 
-def diff(name, data, items, coins, h, res):
+def class_rows(row, data, calc, new, f, state, split):
+    """Строки «Уровень», «Класс», «Подкласс». Есть мультикласс — у героя или в файле — раскладка идёт одной строкой, и только
+    тем, кому её можно менять (split): уровни готового героя по классам раскладывает Мастер."""
+    sure = state.get("Подкласс") == "ok"
+    if MC.is_multi(data) or MC.is_multi(new):
+        there, here = MC.classes(new), MC.classes(data)
+        count = lambda cls: {c["id"]: c["level"] for c in cls}       # noqa: E731
+        if split and new["class"] and count(there) != count(here):
+            row("path", "main", "Классы и уровни", MC.line(calc), MC.line(D.compute(new)), on=len(MC.full_path(new)) >= calc["level"],
+                note="вместе с подклассами" if len(MC.full_path(new)) >= calc["level"] else "в файле уровень ниже")
+        subs = {c["id"]: c["sub"] for c in here}
+        for c in there:
+            if split and c["sub"] and c["id"] in subs and c["sub"] != subs[c["id"]]:
+                cls = D.CLASSES_BY_ID[c["id"]]
+                names = {s["id"]: s["name"] for s in cls["subclasses"]}
+                row(f"subclass:{c['id']}", "main", f"Подкласс: {cls['name'].lower()}", names.get(subs[c["id"]]), names[c["sub"]],
+                    on=sure or not subs[c["id"]], note="" if sure else "похоже, но проверьте")
+        return
+    if f["level"] and f["level"] != calc["level"]:
+        row("level", "main", "Уровень", calc["level"], f["level"], on=f["level"] > calc["level"],
+            note="" if f["level"] > calc["level"] else "в файле уровень ниже")
+    if new["class"] and new["class"] != data.get("class"):
+        row("class", "main", "Класс", calc["class_name"], D.compute(new)["class_name"], note="вместе с подклассом")
+    elif new["class"] and new["subclass"] and new["subclass"] != data.get("subclass"):
+        subs = {s["id"]: s["name"] for s in D.CLASSES_BY_ID[new["class"]]["subclasses"]}
+        row("subclass", "main", "Подкласс", subs.get(data.get("subclass")), subs.get(new["subclass"]),
+            on=sure or not data.get("subclass"), note="" if sure else "похоже, но проверьте")
+
+
+def split_note(data, new):
+    """Раскладка в файле другая, а менять её может только Мастер: чем она отличается — или None."""
+    if (MC.is_multi(data) or MC.is_multi(new)) and new["class"]:
+        a, b = ({c["id"]: c["level"] for c in MC.classes(d)} for d in (new, data))
+        if a != b:
+            return "Классы и уровни", f"в файле {MC.line(D.compute(new))} — уровни готового героя по классам меняет Мастер"
+    return None
+
+
+def diff(name, data, items, coins, h, res, split=True):
     """Строки разницы: [{key, group, label, was, now, on, gone, note}]. gone — есть у героя, нет в файле."""
     f, new, rep = file_facts(h), res["data"], res["report"]
     calc, rows = D.compute(data), []
@@ -135,16 +168,7 @@ def diff(name, data, items, coins, h, res):
 
     if f["name"] and _flat(f["name"]) != _flat(name):
         row("name", "main", "Имя", name, f["name"], on=False)
-    if f["level"] and f["level"] != calc["level"]:
-        row("level", "main", "Уровень", calc["level"], f["level"], on=f["level"] > calc["level"],
-            note="" if f["level"] > calc["level"] else "в файле уровень ниже")
-    if new["class"] and new["class"] != data.get("class"):
-        row("class", "main", "Класс", calc["class_name"], D.compute(new)["class_name"], note="вместе с подклассом")
-    elif new["class"] and new["subclass"] and new["subclass"] != data.get("subclass"):
-        subs = {s["id"]: s["name"] for s in D.CLASSES_BY_ID[new["class"]]["subclasses"]}
-        sure = state.get("Подкласс") == "ok"
-        row("subclass", "main", "Подкласс", subs.get(data.get("subclass")), subs.get(new["subclass"]),
-            on=sure or not data.get("subclass"), note="" if sure else "похоже, но проверьте")
+    class_rows(row, data, calc, new, f, state, split)
     if new["race"] and (new["race"] != data.get("race") or (new["subrace"] and new["subrace"] != data.get("subrace"))):
         sure = state.get("Раса") == "ok"
         row("race", "main", "Раса", calc["race_name"], D.compute(new)["race_name"], on=sure or not data.get("race"),
@@ -191,7 +215,7 @@ def diff(name, data, items, coins, h, res):
     level_word = lambda sp: "заговор" if not sp["level"] else f"{sp['level']} круг"   # noqa: E731
     for x in sorted(set(f["spells"]) - auto - mine, key=lambda i: (D.SPELLS_BY_ID[i]["level"], D.SPELLS_BY_ID[i]["name"])):
         row(f"spell:{x}", "spell", D.SPELLS_BY_ID[x]["name"], "", "добавить", note=level_word(D.SPELLS_BY_ID[x]))
-    if f["spells"]:
+    if f["spells"] and not f["lost_cards"]:         # есть карточки без названия — «в файле нет» сказать нельзя
         for x in data.get("spell_ids") or []:
             if x not in f["spells"] and x in D.SPELLS_BY_ID:
                 row(f"spell:{x}", "spell", D.SPELLS_BY_ID[x]["name"], "", "", gone=True, note=level_word(D.SPELLS_BY_ID[x]))
@@ -253,6 +277,18 @@ def apply_sheet(data, items, h, res, rows, picked, clean):
     base_calc = D.compute(data)
     if "level" in picked:
         out["level"] = f["level"]
+    if "path" in picked:
+        went = MC.repath(MC.full_path(data), MC.full_path(new))
+        subs = {c["id"]: c["sub"] for c in MC.classes(new)}
+        subs.update({c["id"]: c["sub"] for c in MC.classes(data) if c["sub"] and not (f"subclass:{c['id']}" in picked and subs.get(c["id"]))})
+        out.update({"class": went[0], "subclass": subs.get(went[0], ""), "level": len(went), "class_path": went, "subclasses": subs})
+        if not MC.is_multi(data):       # всё прежнее — от прежнего класса
+            out.update(spells_by={data["class"]: list(data.get("spell_ids") or [])} if data.get("class") else {},
+                       prepared_by={data["class"]: list(data.get("prepared_ids") or [])} if data.get("class") else {})
+    elif MC.is_multi(data):
+        subs = dict(out.get("subclasses") or {})
+        subs.update({c["id"]: c["sub"] for c in MC.classes(new) if f"subclass:{c['id']}" in picked})
+        out.update(subclasses=subs, subclass=subs.get(out["class"], ""))
     if "class" in picked:
         out["class"], out["subclass"] = new["class"], new["subclass"]
     if "subclass" in picked:
@@ -325,7 +361,7 @@ def apply_sheet(data, items, h, res, rows, picked, clean):
         own = {k: v for k, v in (out.get("own_nums") or {}).items() if k != "speed"}
         auto = D.compute(clean(dict(out, own_nums=own)))["speed"]
         out["own_nums"] = own if auto == f["speed"] else dict(own, speed=f["speed"])
-    return clean(out)
+    return clean(passed_levels.adopt(out, data))
 
 
 def item_plan(items, res, picked):
@@ -369,6 +405,7 @@ def install(a):
     def compare(ch, hero):
         rules = a.campaign_rules(ch["campaign_id"])
         res = L.build(hero, a.clean_character_data, rules["methods"], rules["pb_total"])
+        split = a.can_class_path(ch, rules)
         # умения, варианты и свои строки, которые сайт сам записал в файл (turntables/lss_skills.py), — не новость
         mine = [r["name"] for g in a.lss_skills.groups(ch, a.class_passport(ch)) for r in g["rows"]]
         own = a.lss_skills.load_picks(a.get_db(), ch["id"])["own"].split("\n")
@@ -377,7 +414,11 @@ def install(a):
         res["data"]["features"] = L.drop_known(res["data"].get("features"), mine + ["Дал Мастер", "Убрано у этого героя"], own)
         items, coins = a.load_items(ch["id"]), a.load_char_state(ch["id"]).get("coins") or {}
         data = a.clean_character_data(ch["data"])
-        return res, items, coins, data, diff(ch["name"], data, items, coins, hero, res)
+        rows = diff(ch["name"], data, items, coins, hero, res, split)
+        if hero_lock.locked(ch):              # уровни согласованного героя растут только через «Повышение»
+            rows = [r for r in rows if r["key"] not in ("level", "path")]
+        res["split_note"] = None if split else split_note(data, res["data"])
+        return res, items, coins, data, rows
 
     def show(ch, payload, cmp, picked=None, **kw):
         res, items, coins, data, rows = cmp
@@ -385,7 +426,8 @@ def install(a):
             r["on"] = r["on"] if picked is None else r["key"] in picked
         groups = [(title, [r for r in rows if r["group"] == g and not r["gone"]]) for g, title in GROUPS]
         return page(ch, step="diff", res=res, payload=payload, seen=stamp(ch["name"], data, items, coins), total=len(rows),
-                    groups=[(t, r) for t, r in groups if r], gone=[r for r in rows if r["gone"]], stray=stray(res),
+                    groups=[(t, r) for t, r in groups if r], gone=[r for r in rows if r["gone"]],
+                    stray=stray(res) + ([res["split_note"]] if res["split_note"] else []),
                     other_name=any(r["key"] == "name" for r in rows), **kw)
 
     def refused(ch, data):
@@ -395,7 +437,7 @@ def install(a):
         db, uid, cid = a.get_db(), a.current_user()["id"], ch["campaign_id"]
         camp, rules = db.execute("SELECT * FROM campaigns WHERE id = ?", (cid,)).fetchone(), a.campaign_rules(cid)
         no = (camp and a.zero_hero_refusal(camp, uid, data, False)) \
-            or book_rules.refusal(rules, data, ch["data"], False, a.zero_lock(cid, uid))
+            or book_rules.refusal(rules, data, ch["data"], False, a.zero_lock(cid, uid)) or a.class_path_refusal(ch, data, rules)
         if not no and not rules["variant_feat"] and not a.rulings_mod.applies(ch) and len(data["feats"]) > len(ch["data"].get("feats", [])):
             no = a.extra_feats_problem(data, cid)
         return no or ""
@@ -462,6 +504,27 @@ def install(a):
 
         db, ts, uid = a.get_db(), a.now(), a.current_user()["id"]
         add, qty, gone = item_plan(items, res, picked)
+        if hero_lock.locked(ch):              # согласованный герой: всё из файла — просьба Мастеру
+            rows, had = {i["id"]: i for i in items}, a.load_char_state(cid).get("coins") or {}
+            ops = [{"op": "add", "name": it["name"], "kind": it["kind"], "qty": it["qty"], "weight": it["weight"],
+                    "data": dict(it["data"], equipped=False, attuned=False)} for it in add]
+            for op in ops:
+                if op["data"].get("srd"):
+                    op["data"]["proficient"] = I.proficient_with(op["data"]["srd"], ch["calc"])
+            for iid, was, now in qty:
+                row = {k: rows[iid][k] for k in ("name", "kind", "qty", "weight", "data")}
+                ops.append({"op": "edit", "iid": iid, "was": dict(row, qty=was), "now": dict(row, qty=now)})
+            ops += [{"op": "delete", "iid": iid, "name": rows[iid]["name"]} for iid in gone]
+            if "coins" in picked:
+                delta = {k: v - (had.get(k) or 0) for k, v in res["coins"].items() if v != (had.get(k) or 0)}
+                ops += [{"op": "coins", "delta": delta}] if delta else []
+            said = hero_lock.sheet(ch, data, name, "Обновление из LSS", problems) if sheet else "same"
+            if ops:
+                hero_lock.ask(ch, ops)
+            db.commit()
+            flash("Отправлено Мастеру. На листе это появится, когда он примет." if ops or said == "sent" else "Новое из файла — только ваши заметки: они сохранены."
+                  if said == "free" else "В файле нет ничего нового.", "ok")
+            return redirect(url_for("character_view", cid=cid) + "#rulings")
         if add or qty or gone or "coins" in picked:
             snap, said = a.Snapshot().char(cid), []
             calc, names = D.compute(data), {i["id"]: i["name"] for i in items}

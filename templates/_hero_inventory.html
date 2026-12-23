@@ -3,6 +3,8 @@
    Кнопки шлёт без перезагрузки static/hero-inv.js; блок перерисовывается вместе с #live-root (static/live.js).
    Окно «+ Предмет» — _item_dialog.html, оно вне #live-root (в конце party.html). Стили — static/hero-inv.css. #}
 {% import "_books.html" as tome with context %}
+{% from "_lock_rows.html" import lock_wait with context %}
+{% from "_day_chips.html" import day_chips %}
 {% set inv = hero_inv %}
 {% set n_items = inv['items']|length %}
 {% set money = inv.coins|selectattr('2')|list %}
@@ -46,6 +48,7 @@
     </span>
   </div>
 
+  {% if inv.editable %}{{ lock_wait(hero) }}{% endif %}
   {% for key, title, items in hero_inv_groups %}
   <section class="hi-group hi-{{ key }}" aria-label="{{ title }}">
     <h3 class="trk-label hi-h">{{ title }} <span class="hi-h-n">{{ items|length }}</span></h3>
@@ -90,6 +93,7 @@
           </div>
           {% endif %}
         </div>
+        {{ day_chips(it, 'hi-f-' ~ it.id if inv.editable) }}
 
         {% if inv.editable %}
         <form method="post" action="{{ url_for('item_edit', iid=it.id) }}" class="hi-act" id="hi-f-{{ it.id }}">
@@ -113,7 +117,7 @@
           <span class="hi-step" role="group" aria-label="Количество: {{ it.name }}">
             <button class="hi-sb" name="action" value="qty" onclick="this.form.delta.value=-1" aria-label="Использовать одну" title="Использовать: −1" {{ 'disabled' if it.qty <= 0 }}>−</button>
             <b class="hi-n">{{ it.qty }}</b>
-            <button class="hi-sb" name="action" value="qty" onclick="this.form.delta.value=1" aria-label="Добавить одну" title="Добавить: +1">+</button>
+            <button class="hi-sb" name="action" value="qty" onclick="this.form.delta.value=1" aria-label="{{ 'Попросить у Мастера ещё одну' if hero_locked(hero) else 'Добавить одну' }}" title="{{ 'Попросить у Мастера ещё одну' if hero_locked(hero) else 'Добавить: +1' }}">+</button>
           </span>
           {% endif %}
         </form>

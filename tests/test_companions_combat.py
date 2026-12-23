@@ -48,7 +48,7 @@ bonus = {g_["name"]: g_ for g_ in pl.get(f"/campaign/{cid}/turn/panel?actor=pc:{
 ok(bonus["Дикий облик"]["ok"] and bonus["Дикий облик"]["href"].endswith(f"/character/{torin}/shape"), "панель хода: «Дикий облик» (Круг Луны — бонусным)")
 ok("Дикий облик: выбрать зверя" in pl.get(f"/campaign/{cid}/action?actor=pc:{torin}").get_data(as_text=True), "«⚡ Действие»: «Дикий облик» во вкладке «Умение»")
 html = pl.get(f"/character/{torin}/shape").get_data(as_text=True)
-ok("Бурый медведь" in html and "опасности до <b>1</b>" in html, "у друида Круга Луны 2 ур. — звери до ПО 1")
+ok("Бурый медведь" in html and "<small>ПО до</small> 1</p>" in html, "у друида Круга Луны 2 ур. — звери до ПО 1")
 ok(pl2.get(f"/character/{torin}/shape").status_code == 403, "чужой облик не выбрать")
 pl.post(f"/character/{torin}/shape", data={"csrf_token": pl.t, "ref": "srd:brown-bear", "mode": "wild"})
 f = stt(torin)["form"]

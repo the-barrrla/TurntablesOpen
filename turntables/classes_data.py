@@ -5,9 +5,12 @@
 {"kind": "expertise", "n": 2}), выборы из наборов class_options ({"picks": [...]}), эффекты ({"fx": {...}})
 и ключ умения для опциональных замен ({"key": ...}). Подклассы — в subclasses_data.py.
 """
+import re
+import textwrap
+
 from turntables import class_options
 from turntables.class_options import P, FIGHTER_STYLES, PALADIN_STYLES, RANGER_STYLES
-from turntables import subclasses_data
+from turntables import infusion_texts, subclasses_data
 
 ASI = "Увеличение характеристик"
 ASI_DESC = "+2 к одной характеристике или +1 к двум (не выше 20) — или черта вместо этого."
@@ -26,7 +29,7 @@ FEATURES = {
         (7, "Вспышка гения", "Реакцией добавляете ИНТ к проверке или спасброску своему или союзника в 30 фт. ИНТ раз за долгий отдых."),
         (10, "Знаток магических предметов", "Настройка до 4 предметов; создание обычных и необычных предметов в 4 раза быстрее и вдвое дешевле."),
         (11, "Хранилище заклинаний", "Вкладываете заклинание 1–2 круга в предмет; его можно использовать 2×ИНТ раз.",
-         M(fx={"res": [("spell_storing", "Хранилище заклинаний (применения предмета)", lambda c: max(2, 2 * c.int), "long")]})),
+         M(picks=[P("stored_spell", 1)], fx={"res": [("spell_storing", "Хранилище заклинаний (применения предмета)", lambda c: max(2, 2 * c.int), "long")]})),
         (14, "Мастер магических предметов", "Настройка до 5 предметов; игнорируете требования класса, расы, заклинаний и уровня для настройки."),
         (18, "Повелитель магических предметов", "Настройка до 6 предметов."),
         (20, "Душа артефакта", "+1 к спасброскам за каждый настроенный предмет; при падении до 0 хитов можно погасить инфузию и остаться с 1 хитом.",
@@ -68,7 +71,8 @@ FEATURES = {
          "Они входят в число известных заклинаний по таблице.", M(picks=[P("magic_secrets", 2)])),
         (14, "Тайны магии", "Ещё два заклинания любого класса.", M(picks=[P("magic_secrets", 2)])),
         (18, "Тайны магии", "Ещё два заклинания любого класса.", M(picks=[P("magic_secrets", 2)])),
-        (20, "Превосходное вдохновение", "Если в начале инициативы вдохновения нет — получаете одно."),
+        (20, "Превосходное вдохновение", "Если в начале инициативы вдохновения нет — получаете одно.",
+         M(fx=subclasses_data.TRIG("init", "superior_inspiration", "Превосходное вдохновение", res="inspiration", n=1))),
     ],
     "cleric": [
         (1, "Использование заклинаний", "Заклинания жреца, базовая характеристика — Мудрость. Готовите МДР + уровень."),
@@ -122,7 +126,8 @@ FEATURES = {
         (18, "Пустое тело", "4 ци — невидимость на минуту с сопротивлением урону (кроме силового); 8 ци — проекция в астрал.",
          M(fx={"spells": {18: ["Astral Projection"]}, "spells_note": "за 8 ци, без материальных компонентов, только на себя",
                "spells_cast": [{"res": "ki", "n": 8}]})),
-        (20, "Совершенство", "Если в начале инициативы нет ци — получаете 4."),
+        (20, "Совершенство", "Если в начале инициативы нет ци — получаете 4.",
+         M(fx=subclasses_data.TRIG("init", "perfect_self", "Совершенство", res="ki", n=4))),
     ],
     "paladin": [
         (1, "Божественное чувство", "Действием чувствуете небожителей, исчадий и нежить в 60 фт. 1 + ХАР раз за долгий отдых."),
@@ -275,7 +280,7 @@ INFUSIONS = [
     {"id": "enhanced_defense", "name": "Улучшенная защита", "level": 2, "desc": "Доспех или щит: +1 к КД (+2 с 10 ур.)."},
     {"id": "enhanced_weapon", "name": "Улучшенное оружие", "level": 2, "desc": "Простое или воинское оружие: +1 к атаке и урону (+2 с 10 ур.)."},
     {"id": "homunculus", "name": "Слуга-гомункул", "level": 2, "desc": "Драгоценный камень становится гомункулом-помощником."},
-    {"id": "mind_sharpener", "name": "Усилитель разума", "level": 2, "desc": "Доспех или одежда: реакцией превращаете проваленную проверку концентрации в успех (4 заряда)."},
+    {"id": "mind_sharpener", "name": "Усилитель разума", "level": 2, "desc": "Доспех или мантия: реакцией превращаете проваленную проверку концентрации в успех (4 заряда)."},
     {"id": "repeating_shot", "name": "Повторный выстрел", "level": 2, "desc": "Стрелковое оружие: +1 к атаке и урону, без перезарядки и боеприпасов. Настройка."},
     {"id": "replicate_item", "name": "Копия магического предмета", "level": 2, "desc": "Воссоздаёте один из известных чертежей магических предметов (выбор растёт с уровнем).", "choice": True},
     {"id": "returning_weapon", "name": "Возвращающееся оружие", "level": 2, "desc": "Метательное оружие: +1 к атаке и урону, возвращается в руку."},
@@ -283,11 +288,14 @@ INFUSIONS = [
     {"id": "repulsion_shield", "name": "Отталкивающий щит", "level": 6, "desc": "+1 к КД; реакцией отталкиваете попавшего на 15 фт. (4 заряда). Настройка."},
     {"id": "resistant_armor", "name": "Доспех сопротивления", "level": 6, "desc": "Сопротивление одному виду урона. Настройка."},
     {"id": "spell_refueling_ring", "name": "Кольцо восстановления заклинаний", "level": 6, "desc": "Раз в день восстанавливаете ячейку до 3 круга. Настройка."},
-    {"id": "boots_winding_path", "name": "Сапоги извилистого пути", "level": 6, "desc": "Бонусным действием телепортация на место, где были в этот ход. Настройка."},
+    {"id": "boots_winding_path", "name": "Сапоги извилистого пути", "level": 6, "desc": "Бонусным действием телепортация до 15 фт. на место, где были в этот ход. Настройка."},
     {"id": "helm_awareness", "name": "Шлем осведомлённости", "level": 10, "desc": "Преимущество на инициативу, нельзя застать врасплох. Настройка."},
     {"id": "armor_magical_strength", "name": "Доспех магической силы", "level": 2, "desc": "Заряды: +ИНТ к проверкам и спасброскам СИЛ, не падаете ничком. Настройка."},
-    {"id": "arcane_propulsion", "name": "Движимый магией доспех", "level": 14, "desc": "+5 фт. скорости, рукавицы-оружие 1к8 силовым полем, которые нельзя выбить. Настройка."},
+    {"id": "arcane_propulsion", "name": "Движимый магией доспех", "level": 14, "desc": "+5 фт. скорости, рукавицы-оружие 1к8 силовым полем (можно метнуть), доспех не снять против воли. Настройка."},
 ]
+for _i in INFUSIONS:         # на что накладывается, настройка, полное описание и книга — infusion_texts.py; desc — краткая строка
+    _i["item"], _i["attune"], _i["full"] = infusion_texts.TEXTS[_i["id"]]
+    _i["src"] = infusion_texts.SRC
 INFUSIONS_BY_ID = {i["id"]: i for i in INFUSIONS}
 # «Копия магического предмета» (R22) — повторяемая инфузия, каждый раз со своим предметом; таблица из статьи
 # изобретателя: (id, название, с какого уровня изобретателя, нужна ли настройка). В листе — "replicate_item:<id>".
@@ -319,22 +327,69 @@ REPLICATE_ITEMS = [
     ("boots_of_speed", "Сапоги скорости", 14, True),
 ]
 REPLICATE_BY_ID = {r[0]: r for r in REPLICATE_ITEMS}
+# карточка предмета из таблицы в разделе магических предметов: тот же id через дефис, кроме этих; у пояса она общая
+# на всех великанов — нужен холмовой: (карточка, её вид)
+COPY_CARD = {"boots_of_winterlands": ("boots-of-the-winterlands", None), "eyes_of_eagle": ("eyes-of-the-eagle", None),
+             "belt_of_hill_giant_strength": ("belt-of-giant-strength", "hill")}
+COPY_LEVEL = 2                          # обычные предметы копируются с того же уровня, что и сама инфузия
+COPY_RARITY, COPY_NOT = "обычный", ("potion", "scroll")     # «любой обычный магический предмет, кроме зелий и свитков»
+INF_GROUPS = {"own": "Инфузии", "table": "Копии из таблиц", "common": "Копии обычной редкости"}
+
+
+def copy_card(rid):
+    """(карточка предмета из таблицы «Копии», её вид или None)."""
+    return COPY_CARD.get(rid) or (rid.replace("_", "-"), None)
+
+
+def _copyable(rec):
+    """Можно ли скопировать предмет справочника без таблицы: обычная редкость, не зелье и не свиток, не предложение игрока."""
+    from turntables import magic_items as MI        # раздел магии сам опирается на данные классов — только здесь
+    return bool(rec) and not rec.get("offer") and COPY_RARITY in MI.rarities_of(rec) and MI.mtype_of(rec) not in COPY_NOT
+
+
+def _first_phrase(text):
+    return textwrap.shorten(re.split(r"(?<=[.!?])\s", (text or "").strip(), maxsplit=1)[0], 200, placeholder="…")
+
+
+def _copy(entry, name, level, attune, group, card, rec, kinds):
+    """Копия предмета для выбора и листа: краткая строка — что предмет делает, full — текст его карточки."""
+    does = [v["effect"] for v in kinds if v.get("effect")] or [t for t in (rec.get("effect"), _first_phrase(rec.get("desc"))) if t][:1]
+    does = [t if not i else t[:1].lower() + t[1:] for i, t in enumerate(does)]
+    line = " Или ".join(t if t[-1] in ".!?…" else t + "." for t in does)
+    return {"id": entry, "name": f"Копия: {name}", "item_name": name, "level": level, "replicate": True, "group": group, "card": card,
+            "desc": " ".join(p for p in (line, attune and attune + ".") if p), "full": rec.get("desc") or ""}
 
 
 def infusion_info(entry):
-    """Инфузия героя по записи: обычная (id) или копия предмета ("replicate_item:<предмет>"); None — неизвестная."""
-    if isinstance(entry, str) and entry.startswith("replicate_item:"):
-        r = REPLICATE_BY_ID.get(entry.split(":", 1)[1])
-        if not r:
-            return None
-        return {"id": entry, "name": f"Копия: {r[1]}", "level": r[2], "replicate": True,
-                "desc": f"Копия магического предмета «{r[1]}»" + (" — нужна настройка." if r[3] else ".")}
-    return INFUSIONS_BY_ID.get(entry)
+    """Инфузия героя по записи: обычная (id) или копия предмета ("replicate_item:<предмет>": из таблиц — id таблицы,
+    обычный магический предмет — id карточки справочника); None — неизвестная."""
+    if not (isinstance(entry, str) and entry.startswith("replicate_item:")):
+        return INFUSIONS_BY_ID.get(entry)
+    from turntables import magic_items as MI
+    rid = entry.split(":", 1)[1]
+    if rid in REPLICATE_BY_ID:
+        _id, name, level, attune = REPLICATE_BY_ID[rid]
+        card, kind = copy_card(rid)
+        rec = MI.entry(card)[1]
+        return _copy(entry, name, level, "Настройка" if attune else "", "table", card if rec else "", rec or {},
+                     [v for v in (rec or {}).get("variants") or [] if v["k"] == kind])
+    rec = MI.entry(rid)[1]
+    if not _copyable(rec):
+        return None
+    # у предмета с видами разной редкости копируется обычный: «Чароткань (обычная)»
+    kinds = [v for v in rec.get("variants") or [] if v.get("rarity") == COPY_RARITY] if len(MI.rarities_of(rec)) > 1 else []
+    return _copy(entry, kinds[0]["name"] if len(kinds) == 1 else rec["name"], COPY_LEVEL,
+                 MI.attune_text(rec).replace("требуется настройка", "Настройка"), "common", rid, rec, kinds)
 
 
-# что можно выучить: обычные инфузии и копия каждого предмета отдельно (сама «Копия» без предмета — только в старых листах)
-INFUSION_CHOICES = [i for i in INFUSIONS if i["id"] != "replicate_item"] + \
-    [infusion_info("replicate_item:" + r[0]) for r in REPLICATE_ITEMS]
+def infusion_choices():
+    """Что можно выучить: свои инфузии и копия каждого предмета отдельно — из таблиц и любого обычного магического
+    (сама «Копия» без предмета — только в старых листах). Собирается заново: предметы справочника правит Мастер."""
+    from turntables import magic_items as MI
+    table = [infusion_info("replicate_item:" + r[0]) for r in REPLICATE_ITEMS]
+    cards = {i["card"] for i in table}
+    common = [infusion_info("replicate_item:" + r["id"]) for _s, r in MI.records() if r["id"] not in cards and _copyable(r)]
+    return [dict(i, group="own") for i in INFUSIONS if i["id"] != "replicate_item"] + table + sorted(common, key=lambda i: MI.key_of(i["item_name"]))
 
 
 def asi_levels(cls_id):
@@ -345,11 +400,11 @@ def _dice(n, d):
     return f"{n}к{d}"
 
 
-def scaling(cls_id, sub_id, level, ability_mods=None):
-    """Числа, которые растут с уровнем: [(название, значение)]."""
+def scaling(cls_id, sub_id, level, ability_mods=None, hero=None):
+    """Числа, которые растут с уровнем: [(название, значение)]. level — уровень класса, hero — уровень героя, если другой."""
     L = max(1, min(20, int(level)))
     mods = ability_mods or {}
-    out = [("Бонус мастерства", f"+{2 + (L - 1) // 4}")]
+    out = [("Бонус мастерства", f"+{2 + ((hero or L) - 1) // 4}")]
     if cls_id == "barbarian":
         rages = [2, 2, 3, 3, 3, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 6, 6, 6, "∞"][L - 1]
         out += [("Ярость", f"{rages} раз(а) за долгий отдых"), ("Урон ярости", "+2" if L < 9 else "+3" if L < 16 else "+4")]
@@ -427,7 +482,7 @@ def scaling(cls_id, sub_id, level, ability_mods=None):
             out.append((title, str(n)))
     sub = subclasses_data.SUBCLASSES_BY_KEY.get((cls_id, sub_id))
     if sub and sub.get("scale"):
-        c = class_options.context(L, mods)
+        c = class_options.context(L, mods, hero)
         out += [(k, str(v)) for k, v in sub["scale"](c)]
     return out
 
@@ -505,8 +560,10 @@ def activation(name, text, meta=None):
     return "special" if has_res or _SPEND.search(text) else "passive"
 
 
-def scaling_diff(cls_id, sub_id, level, mods=None):
-    """Что выросло при переходе level-1 → level: [(название, было, стало)]."""
-    before = dict(scaling(cls_id, sub_id, level - 1, mods)) if level > 1 else {}
-    after = scaling(cls_id, sub_id, level, mods)
+def scaling_diff(cls_id, sub_id, level, mods=None, hero=None):
+    """Что выросло при переходе level-1 → level: [(название, было, стало)]. hero — уровень героя после повышения, если другой."""
+    before = dict(scaling(cls_id, sub_id, level - 1, mods, hero and hero - 1)) if level > 1 else {}
+    if level < 2 and hero and hero > 1:         # новый класс героя: бонус мастерства — по уровню героя, он уже есть
+        before = {"Бонус мастерства": f"+{2 + (hero - 2) // 4}"}
+    after = scaling(cls_id, sub_id, level, mods, hero)
     return [(k, before.get(k, "—"), v) for k, v in after if before.get(k) != v]

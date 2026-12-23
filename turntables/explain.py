@@ -7,6 +7,8 @@ from turntables import attunement
 from turntables import classes_data
 from turntables import combat_rules as CR
 from turntables import dnd_data as D
+from turntables import multiclass as MC
+from turntables import passed_levels
 
 SHORT = {a["id"]: a["short"] for a in D.ABILITIES}
 NAMES = {a["id"]: a["name"] for a in D.ABILITIES}
@@ -62,7 +64,7 @@ def char(ch, inv=None, checks=None):
     if not calc.get("abilities"):
         return {}
     lvl, prof = calc["level"], calc["prof_n"]
-    race, sub, cls, subcls = calc.get("race"), calc.get("subrace"), calc.get("cls"), calc.get("subclass")
+    race, sub, cls = calc.get("race"), calc.get("subrace"), calc.get("cls")
     feats = calc.get("feats") or []
     fx = calc.get("fx") or {}
     mods = {a["id"]: D.mod(a["score"]) for a in calc["abilities"]}
@@ -84,8 +86,13 @@ def char(ch, inv=None, checks=None):
             lines.append([f"Черта «{name}»", "+1"])
         if a.get("bg"):
             lines.append([f"Предыстория «{calc['background']['name']}»", fm(a["bg"])])
-        if a["extra"]:
-            lines.append(["Увеличения характеристик и прочее (вписано вручную)", fm(a["extra"])])
+        for r in passed_levels.slots(data):
+            n = passed_levels.gain((data.get("asi_picks") or {}).get(r["key"]) or {"m": passed_levels.OLD}).get(a["id"])
+            if n:
+                lines.append([f"Повышение: {D.CLASSES_BY_ID[r['cls']]['name'].lower()}, {r['level']} уровень", fm(n)])
+        rest = a["extra"] - passed_levels.recorded(data).get(a["id"], 0)
+        if rest:
+            lines.append(["Увеличения характеристик и прочее (вписано вручную)", fm(rest)])
         if a.get("capstone"):
             lines.append(["Дикий чемпион (максимум 24)", fm(a["capstone"])])
         for name, v in a.get("item_src") or []:
@@ -98,9 +105,9 @@ def char(ch, inv=None, checks=None):
     lines = [["Модификатор ЛОВ", fm(mods["dex"])]]
     for name, n in D.feat_parts(calc, "init_add"):
         lines.append([f"Черта «{name}»", fm(n)])
-    if cls and cls["id"] == "bard" and lvl >= 2:
+    if MC.lv(calc, "bard") >= 2:
         lines.append(["Мастер на все руки (½ БМ)", fm(prof // 2)])
-    elif cls and cls["id"] == "fighter" and subcls and subcls["id"] == "champion" and lvl >= 7:
+    elif MC.sub_lv(calc, "fighter", "champion") >= 7:
         lines.append(["Выдающийся атлет (½ БМ, вверх)", fm((prof + 1) // 2)])
     for label, v in calc.get("init_fx", []):
         lines.append([label, fm(v)])
@@ -158,14 +165,18 @@ def char(ch, inv=None, checks=None):
         ex[key] = E(title, lines + [["Итого", calc[key]]])
 
     # заклинания
-    sp = calc.get("spell") or calc.get("race_spell")
-    if sp:
+    def spell_ex(sp, at="", of=""):
         ab = next(a["id"] for a in D.ABILITIES if a["name"] == sp["ability"])
         gear = sp.get("gear") or []
-        ex["spell_dc"] = E("Сл спасброска от заклинаний", [["База", 8], ["Бонус мастерства", fm(prof)], [f"Модификатор {SHORT[ab]}", fm(mods[ab])],
-                                                           *[[f"Предмет «{n}»", fm(dc)] for n, _atk, dc in gear if dc], ["Итого", sp["dc"]]])
-        ex["spell_atk"] = E("Бонус атаки заклинанием", [["Бонус мастерства", fm(prof)], [f"Модификатор {SHORT[ab]}", fm(mods[ab])],
-                                                        *[[f"Предмет «{n}»", fm(atk)] for n, atk, _dc in gear if atk], ["Итого", sp["attack"]]])
+        ex["spell_dc" + at] = E("Сл спасброска от заклинаний" + of, [["База", 8], ["Бонус мастерства", fm(prof)], [f"Модификатор {SHORT[ab]}", fm(mods[ab])],
+                                                                     *[[f"Предмет «{n}»", fm(dc)] for n, _atk, dc in gear if dc], ["Итого", sp["dc"]]])
+        ex["spell_atk" + at] = E("Бонус атаки заклинанием" + of, [["Бонус мастерства", fm(prof)], [f"Модификатор {SHORT[ab]}", fm(mods[ab])],
+                                                                  *[[f"Предмет «{n}»", fm(atk)] for n, atk, _dc in gear if atk], ["Итого", sp["attack"]]])
+    if calc.get("classes"):                  # у каждого класса со своей магией — своя Сл
+        for p in MC.casters(calc):
+            spell_ex(p["spell"], p["own_key"], f": {p['cls']['name'].lower()}")
+    if "spell_dc" not in ex and (calc.get("spell") or calc.get("race_spell")):
+        spell_ex(calc.get("spell") or calc.get("race_spell"))
 
     # хиты
     ex["hp"] = hp(calc, data, feats)
@@ -202,9 +213,36 @@ def char(ch, inv=None, checks=None):
 
     # паспорт класса
     if cls:
-        ex.update(class_scaling(ch, mods))
-    ex["hd"] = E("Кости хитов", [["Уровень персонажа", lvl], ["Кость", f"к{cls['hit_die']}" if cls else "—"]],
-                 "Тратятся на коротком отдыхе; на долгом возвращается половина от уровня (минимум одна).")
+        if calc.get("classes"):
+            ex["cls"] = {p["cls"]["id"]: class_scaling(dict(ch, calc=p), mods, calc) for p in MC.parts(calc)}
+            ex.update(shared_slots(calc))
+        else:
+            ex.update(class_scaling(ch, mods))
+    ex["hd"] = hit_dice(calc)
+    return ex
+
+
+def hit_dice(calc, die=None):
+    """Кости хитов: у мультикласса — сколько костей какого вида дал каждый класс. die — только этого вида."""
+    note = "Тратятся на коротком отдыхе; на долгом возвращается половина от уровня (минимум одна)."
+    if not calc.get("classes"):
+        return E("Кости хитов", [["Уровень персонажа", calc["level"]], ["Кость", f"к{calc['cls']['hit_die']}" if calc.get("cls") else "—"]], note)
+    rows = [[f"{p['class_name']} {p['level']}", f"{p['level']}к{p['cls']['hit_die']}"] for p in MC.parts(calc)
+            if die in (None, p["cls"]["hit_die"])]
+    return E(f"Кости хитов к{die}" if die else "Кости хитов", rows, note + " Какие вернуть — выбирает игрок.")
+
+
+def shared_slots(calc):
+    """Ячейки мультикласса: общая таблица по уровню заклинателя; ячейки договора колдуна — отдельно."""
+    ex, (slots, pact) = {}, MC.slots(calc)
+    why = MC.slots_note(calc)
+    for i, n in enumerate(slots):
+        ex[f"slot:{i + 1}"] = E(f"Ячейки {i + 1} круга", [["Есть у героя", n]], f"{why} Восстанавливаются на долгом отдыхе.")
+    if pact:
+        lvl = MC.lv(calc, "warlock")
+        ex["pact"] = E("Ячейки договора", [[f"Колдун {lvl}", f"{pact[0]} × {pact[1]} круг"]],
+                       "Считаются отдельно от общих ячеек, по уровню колдуна. Ими можно накладывать заклинания любого класса. "
+                       "Восстанавливаются на коротком отдыхе.")
     return ex
 
 
@@ -213,27 +251,30 @@ def hp(calc, data, feats):
     if not cls:
         return E("Максимум хитов", [["Класс не выбран", calc.get("hp") or "—"]])
     con = D.mod(next(a["score"] for a in calc["abilities"] if a["id"] == "con"))
-    die, lvl = cls["hit_die"], calc["level"]
+    lvl, path = MC.hero_level(calc), MC.full_path(data)
+    die, many = cls["hit_die"], len(set(path)) > 1
     rolls = data.get("hp_rolls") if isinstance(data.get("hp_rolls"), dict) else {}
-    lines = [["1 ур.", f"{die} (максимум к{die}) {fm(con)} ТЕЛ = {die + con}"]]
+    who = lambda L: f", {D.CLASSES_BY_ID[path[L - 1]]['name'].lower()}" if many else ""  # noqa: E731
+    lines = [["1 ур." + who(1), f"{die} (максимум к{die}) {fm(con)} ТЕЛ = {die + con}"]]
     for L in range(2, lvl + 1):
+        die = D.CLASSES_BY_ID[path[L - 1]]["hit_die"] if many else cls["hit_die"]
         try:
             r = max(0, min(die, int(rolls.get(str(L)) or 0)))
         except (TypeError, ValueError):
             r = 0
         v = r or die // 2 + 1
-        lines.append([f"{L} ур.", f"{'бросок ' + str(r) if r else 'среднее ' + str(v)} {fm(con)} ТЕЛ = {max(1, v + con)}"])
+        lines.append([f"{L} ур." + who(L), f"{'бросок ' + str(r) if r else 'среднее ' + str(v)} {fm(con)} ТЕЛ = {max(1, v + con)}"])
     per = []
     sub = calc.get("subrace")
     if (sub or {}).get("hp_per_level"):
-        per.append([sub["name"], sub["hp_per_level"]])
+        per.append([sub["name"], sub["hp_per_level"], lvl])
     for f in feats:
         if f.get("hp_per_level"):
-            per.append([f"Черта «{f['name']}»", f["hp_per_level"]])
-    for label, k in (calc.get("fx") or {}).get("hp_lvl", []):
-        per.append([label, k])
-    for name, k in per:
-        lines.append([f"{name}: +{k} × {lvl} ур.", f"+{k * lvl}"])
+            per.append([f"Черта «{f['name']}»", f["hp_per_level"], lvl])
+    for label, k in (calc.get("fx") or {}).get("hp_lvl", []):          # умение класса — за уровень своего класса
+        per.append([label, k, (calc.get("lvl_of") or {}).get(label, lvl)])
+    for name, k, n in per:
+        lines.append([f"{name}: +{k} × {n} ур.", f"+{k * n}"])
     lines.append(["Итого по расчёту", calc["hp_auto"]])
     note = None
     try:
@@ -371,26 +412,33 @@ def scaling_rule(name, fn, lvl, mods, cid, sid):
     return "Отдельной формулы нет, значение берётся из таблицы по уровню."
 
 
-def class_scaling(ch, mods):
+def class_scaling(ch, mods, whole=None):
+    """Пояснения к числам класса. whole — у мультикласса общий расчёт героя (ch["calc"] тогда — лист глазами одного класса)."""
     calc = ch["calc"]
     cid, sid, lvl = calc["cls"]["id"], (calc.get("subclass") or {}).get("id"), calc["level"]
     ex = {}
     cname = calc["cls"]["name"]
-    sc = lambda L, m: dict(classes_data.scaling(cid, sid, L, m))
-    for name, val in classes_data.scaling(cid, sid, lvl, mods):
+    hero = MC.hero_level(whole) if whole else None
+    sc = lambda L, m: dict(classes_data.scaling(cid, sid, L, m, hero))
+    for name, val in classes_data.scaling(cid, sid, lvl, mods, hero):
         lines = progression(lambda L: sc(L, mods).get(name), lvl)
         rule = scaling_rule(name, lambda L, m: sc(L, m).get(name), lvl, mods, cid, sid)
         ex[f"sc:{name}"] = E(name, lines, f"{rule} Класс «{cname}», у вас {lvl} уровень.")
 
     def presets_at(L, m=mods):
         scores = [dict(a, score=a["score"] + 2 * (m.get(a["id"], 0) - mods.get(a["id"], 0))) for a in calc["abilities"]]
-        c2 = dict(calc, level=L, abilities=scores, prof_n=2 + (L - 1) // 4)
+        c2 = dict(calc, level=L, hero_level=hero or L, abilities=scores, prof_n=2 + ((hero or L) - 1) // 4)
         return {p[1]: p[2] for p in D.resource_presets(ch["data"], c2)}
     for _, name, mx, _r in D.resource_presets(ch["data"], calc):
         lines = progression(lambda L: presets_at(L).get(name), lvl, lambda v: "∞" if v == 99 else v)
         rule = scaling_rule(name, lambda L, m: presets_at(L, m).get(name), lvl, mods, cid, sid)
         ex[f"use:{name}"] = E(name, lines, f"{rule} Сколько раз между отдыхами; у вас {lvl} уровень.")
 
+    asi = classes_data.asi_levels(cid)
+    ex["asi"] = E("Увеличения характеристик", [[f"{L} ур.", "✓" if L <= lvl else "", L == min([x for x in asi if x > lvl] or [0])] for L in asi],
+                  "+2 к одной характеристике, +1 к двум или черта.")
+    if whole:                       # ячейки у героя общие: shared_slots
+        return ex
     slots, pact = D.spell_slots(cid, sid, lvl)
     kind = "third" if sid in ("eldritch", "arcane_trickster") else cid
     for i in range(len(slots)):
@@ -403,7 +451,4 @@ def class_scaling(ch, mods):
             lambda L: (lambda p: f"{p[0]} × {p[1]} круг" if p else None)(D.spell_slots(cid, sid, L)[1]), lvl),
             "Число ячеек: 1, со 2 ур. 2, с 11 ур. 3, с 17 ур. 4. Круг всех ячеек = (уровень + 1) ÷ 2 вниз, не выше 5. "
             "Восстанавливаются на коротком отдыхе.")
-    asi = classes_data.asi_levels(cid)
-    ex["asi"] = E("Увеличения характеристик", [[f"{L} ур.", "✓" if L <= lvl else "", L == min([x for x in asi if x > lvl] or [0])] for L in asi],
-                  "+2 к одной характеристике, +1 к двум или черта.")
     return ex

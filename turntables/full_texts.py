@@ -3,15 +3,17 @@
 одно на двоих (static/briefs.js → /brief).
 
 Где лежит правка:
-  раса, черта, предыстория — в правках справочника (homebrew.save): там же «Изменено Мастером» и «Сбросить»;
+  раса, черта, предыстория, магический предмет — в правках справочника (homebrew.save): там же «Изменено Мастером» и «Сбросить»;
   своё заклинание — в нём самом (own_spells);
   умения классов и подклассов, варианты на выбор, инфузии, заклинания книг — в таблице text_edits: у них формы нет.
+У заклинаний и инфузий краткая строка — тоже поле этой таблицы (summary), а не пересказ из briefs.py.
 
 Правила игры сайт по-прежнему считает по справочному тексту: original(текст) возвращает то, что было до правки.
 Время, дистанция, компоненты и длительность заклинания — не текст, а данные: их правка действует и в игре (окно «Мой ход»,
 концентрация и её срок, предупреждения о материале, фильтры справочника).
 
-Ключи — те же, что у пересказов (c:, s:, t:, f:, o:, b:), и два своих: n:<инфузия>, p:<заклинание>. Ключ особенности
+Ключи — те же, что у пересказов (c:, s:, t:, f:, o:, b:), и свои: n:<инфузия>, p:<заклинание>, i:<магический предмет>
+(карандаш у «Копии» в листе изобретателя). Ключ особенности
 расы — хеш её текста, поэтому у поправленной запоминается прежний ключ (brief_alias): с ним остаются пересказ и галочки
 героев на странице «Умения».
 """
@@ -31,7 +33,7 @@ from turntables import subclasses_data as SD
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS text_edits (           -- полные тексты, которые поправил Мастер (turntables/full_texts.py)
     key        TEXT NOT NULL,                     -- ключ пересказа, n:<инфузия> или p:<заклинание>
-    field      TEXT NOT NULL DEFAULT 'full',      -- full; у заклинаний ещё summary, time, range, components, material, duration, higher
+    field      TEXT NOT NULL DEFAULT 'full',      -- full; у инфузий ещё summary, у заклинаний — summary, time, range, components, material, duration, higher
     text       TEXT NOT NULL DEFAULT '',          -- пусто — «Сбросить»: снова справочный текст
     rev        INTEGER NOT NULL DEFAULT 0,        -- номер правки: по нему sync видит изменения
     updated_by INTEGER,
@@ -42,11 +44,18 @@ CREATE TABLE IF NOT EXISTS brief_alias (          -- поправленная о
     key TEXT PRIMARY KEY,
     of  TEXT NOT NULL
 );
+-- до справочника инфузий (23.12.2026) их единственный текст был кратким, а правка лежала в поле full — один раз переносим
+UPDATE OR IGNORE text_edits SET field = 'summary' WHERE field = 'full' AND key LIKE 'n:%'
+    AND NOT EXISTS (SELECT 1 FROM wiki_seeds WHERE id = 'infusion-summary');
+INSERT OR IGNORE INTO wiki_seeds (id) VALUES ('infusion-summary');
 """
 LIMIT = 6000
 FACTS = {"time": "Время", "range": "Дистанция", "components": "Компоненты", "material": "Материал", "duration": "Длительность"}
 FIELDS = {"summary": "Кратко", **FACTS, "full": "Полное описание", "higher": "На больших уровнях"}       # порядок полей в окне
 SPELL = {f: "desc" if f == "full" else f for f in FIELDS}      # поле окна → поле заклинания
+INFUSION = {"summary": "desc", "full": "full"}                 # …и инфузии: desc у неё — краткая строка листа
+ITEM = {"summary": "effect", "full": "desc"}                   # …и магического предмета
+ITEM_LIMITS = {"summary": 120, "full": 4000}                   # длиннее форма предмета не хранит (homebrew.clean)
 LIMITS = {"summary": 300, "time": 200, "range": 80, "components": 20, "material": 500, "duration": 80}
 
 _lock = threading.Lock()
@@ -126,15 +135,33 @@ def _feature(key):
     return None if i is None else (rows, i, dom, who)
 
 
+def _item(rid):
+    """Магический предмет справочника в виде полей формы или None."""
+    from turntables import homebrew as HB, magic_items as MI
+    return HB.view("item", HB.record("item", rid)) if MI.entry(rid)[1] and HB.record("item", rid) else None
+
+
+def _item_text(v, field):
+    """Поле окна у предмета; «Кратко» — только где эффект записан словами: кости лечения и урона правят в форме предмета."""
+    return None if not v or field not in ITEM or field == "summary" and v.get("use") != "text" else v[ITEM[field]]
+
+
 def _holder(key):
-    """Словарь с текстом: вариант на выбор, инфузия, заклинание."""
+    """Словарь с текстом: вариант на выбор, инфузия, заклинание, магический предмет."""
     kind, _, rest = key.partition(":")
+    if kind == "i":
+        return _item(rest)
     if kind == "o":
         set_id, _, oid = rest.partition("/")
         return ((CO.OPTIONS.get(set_id) or {}).get("by_id") or {}).get(oid)
     if kind == "n":
         return CD.INFUSIONS_BY_ID.get(rest)
     return D.SPELLS_BY_ID.get(rest) if kind == "p" else None
+
+
+def _fields_of(key):
+    """Поля окна → поля записи: у заклинаний и инфузий их несколько, у остальных — только полный текст."""
+    return {"p": SPELL, "n": INFUSION, "i": ITEM}.get(key[:1]) or {"full": "desc"}
 
 
 def _traits(races, key):
@@ -166,10 +193,10 @@ def get(key, field="full"):
     if kind == "b" and field == "full":
         feat = (D.BACKGROUNDS_BY_ID.get(key[2:]) or {}).get("feature") or []
         return feat[1] if len(feat) > 1 else None
-    rec = _holder(key)
-    if not rec or kind != "p" and field != "full":
-        return None
-    return rec.get(SPELL[field] if kind == "p" else "desc") or ""
+    if kind == "i":
+        return _item_text(_item(key[2:]), field)
+    rec, names = _holder(key), _fields_of(key)
+    return rec.get(names[field]) or "" if rec and field in names else None
 
 
 def default(key, field="full"):
@@ -187,6 +214,8 @@ def default(key, field="full"):
         what, rid = _hb(key)
         base = HB.BASE[what].get(rid)
         return (base["desc"] if kind == "f" else (base.get("feature") or ["", ""])[1]) if base else None
+    if kind == "i":
+        return _item_text(HB.base_view("item", key[2:]), field)
     if kind == "p" and key[2:].startswith("own-"):
         return None
     return _state["was"].get((key, field), get(key, field))
@@ -195,14 +224,13 @@ def default(key, field="full"):
 def fields(key):
     """Поля окна правки: [{id, label, value, default, limit}]; у умений — только полный текст, пересказ добавит briefs."""
     from turntables import own_spells
-    ids = FIELDS if key[:1] == "p" else ("full",)
     out = []
-    for f in ids:
+    for f in _fields_of(key):
         value = get(key, f)
         if value is None or f == "higher" and not value and not default(key, f):
             continue
         row = {"id": f, "label": "Описание" if key[:1] == "p" and f == "full" else FIELDS[f], "value": value,
-               "default": default(key, f), "limit": LIMITS.get(f, LIMIT)}
+               "default": default(key, f), "limit": (ITEM_LIMITS if key[:1] == "i" else LIMITS).get(f, LIMIT)}
         if f in FACTS:
             row.update(type="comps" if f == "components" else "line", hints=own_spells.HINTS.get(f) or [])
         out.append(row)
@@ -211,11 +239,13 @@ def fields(key):
 
 def title(key):
     """(название, откуда) — для ключей, которых нет в списке пересказов."""
-    rec = _holder(key) if key[:1] in "np" else None
+    rec = _holder(key) if key[:1] in "npi" else None
     if not rec:
         return None
     if key[:1] == "n":
         return rec["name"], "инфузия изобретателя"
+    if key[:1] == "i":
+        return rec["name"], "магический предмет"
     return rec["name"], "заговор" if not rec.get("level") else f"заклинание, {rec['level']} круг"
 
 
@@ -264,7 +294,9 @@ def sync(db):
                 rec = _holder(key)
                 if not rec:
                     continue
-                name = SPELL[field] if key[:1] == "p" else "desc"
+                name = _fields_of(key).get(field)
+                if not name:
+                    continue
                 was = put(rec, name, text)
                 old[(key, field)] = was
                 if field not in FACTS:
@@ -312,6 +344,9 @@ def _ref_changed():
             key = f"{kind}:{x['id']}"
             if x.get("edited") and default(key) is not None and default(key) != get(key):
                 out.add(key)
+    for rid, x in HB.records("item").items():
+        if x.get("edited") and any(default(f"i:{rid}", f) not in (None, get(f"i:{rid}", f)) for f in ITEM):
+            out.add(f"i:{rid}")
     return out
 
 
@@ -351,6 +386,9 @@ def save(db, key, field, text, uid):
         else:
             v["feature"]["text"] = text
         HB.save(db, what, rid, v, uid)
+    elif kind == "i":
+        if save_item(db, key[2:], {ITEM[field]: text}, uid):
+            return False
     elif kind == "p" and key[2:].startswith("own-"):
         row = db.execute("SELECT data FROM own_spells WHERE id = ?", (int(key[6:]),)).fetchone()
         new = {"v": "В" in text, "s": "С" in text, "m": "М" in text} if field == "components" else {SPELL[field]: text}

@@ -12,8 +12,13 @@
 Что решил Мастер (22.12.2026): за не выбравшего игрока Мастер каждый раз решает сам; осложнение и дальние последствия — сначала
 Мастеру; тайное занятие (галочка «Не показывать отряду») остальным и телевизору не отдаёт ничего, кроме «по своим делам».
 
+Ремесло вместе (решение Мастера 23.12.2026): герой выбрал вещь — у тех, кто владеет инструментом и свободен, карточка «Присоединиться»
+(Table.offers). Помощь лежит в строке помощника ("of" — чья вещь), общий счёт дней выводится из строк (Table.team), сроки после каждого
+изменения сходятся заново (retune). Материалы платит и вещь получает тот, кто начал.
+
 Подключение: install(app_module) в конце app.py, после lodging и clock_effects.
 """
+import copy
 import json
 from datetime import datetime
 
@@ -21,7 +26,7 @@ from flask import abort, flash, g, has_app_context, redirect, render_template, r
 from werkzeug.datastructures import MultiDict
 
 from turntables import downtime_rules as R
-from turntables import inventory, lodging, money, packs
+from turntables import inventory, lodging, money, multiclass, packs
 from turntables import proficiencies as P
 from turntables import rule_nums as RN
 from turntables import world_calendar as wcal
@@ -108,13 +113,15 @@ def install(a):
         mod = {x["id"]: a.dnd_data.mod(x["score"]) for x in calc["abilities"]}
         tools = [k for k in own if k.startswith("tool:")]
         b["tools"] = mod["int"] + (prof if tools else 0)
+        if own & set(P.tool_ids("music")):
+            b["music"] = mod["cha"] + prof
         expert = any("воровск" in str(x).lower() or "thieves" in str(x).lower() for x in calc.get("tool_expertise") or [])
         b["thief"] = mod["dex"] + (prof * (2 if expert else 1) if "tool:thieves-tools" in own else 0)
         game = {"ins": mod["wis"] + prof, "dec": mod["cha"] + prof, "inti": mod["cha"] + prof} if own & set(P.tool_ids("games")) else None
         arms = [inventory.weapon_attack(i, calc) for i in a.load_items(ch["id"]) if i["kind"] == "weapon" and i["qty"] > 0]
         arm = max(arms, key=lambda w: int(w["to_hit"].replace("−", "-")), default=None)
         spells = {s["id"]: {"id": s["id"], "n": s["name"], "lvl": s["level"]} for s in calc["spells"] if s.get("mode") != "book"}
-        return {"id": ch["id"], "cp": money.total(st["coins"]), "int": mod["int"], "hd": (calc["cls"] or {}).get("hit_die") or 8, "b": b, "own": own,
+        return {"id": ch["id"], "cp": money.total(st["coins"]), "int": mod["int"], "hd": max((d["die"] for d in multiclass.calc_dice(calc)), default=8), "b": b, "own": own,
                 "weapon": {"n": arm["name"], "b": int(arm["to_hit"].replace("−", "-"))} if arm else None, "game": game,
                 "spells": sorted(spells.values(), key=lambda s: (s["lvl"], s["n"].casefold())), "ills": a.rest_ills(ch),
                 "works": st["works"], "lodging": st.get("lodging"), "level": calc["level"]}
@@ -133,10 +140,64 @@ def install(a):
             crowd = {ch["id"]: ch for ch in a.load_characters("c.campaign_id = ?", (self.cid,), everyone=True)}
             self.chars = [crowd[i] for i in self.picks if i in crowd]
             self.h = {ch["id"]: person(ch) for ch in self.chars}
+            if self.status in ("plan", "rolls"):
+                self.team()
             self.night = None if self.data.get("from") is None else self.data["from"] // wcal.DAY      # первая ночь простоя — ближайшая
 
         def ch(self, chid):
             return next((c for c in self.chars if c["id"] == chid), None) or abort(404)
+
+        def crew(self, chid, x):
+            """Кто помогает с этой вещью: [(id героя, его занятие)]."""
+            return [(i, y) for i in self.h for y in self.picks[i]["acts"] if y.get("of") == [chid, x["u"]]]
+
+        def host(self, y):
+            """Занятие, которому помогает y, или None: его уже убрали."""
+            i, u = y["of"]
+            return next((x for x in self.picks[i]["acts"] if x["u"] == u and x["id"] == "craft" and not x.get("of")), None) if i in self.h else None
+
+        def team(self):
+            """Общий счёт дней: у того, кто начал, — сколько добавили помощники, у помощников — сколько сделано всеми."""
+            for i in self.h:
+                for x in self.picks[i]["acts"]:
+                    if x["id"] != "craft" or x.get("of") or x.get("out"):
+                        continue
+                    crew = self.crew(i, x)
+                    x.pop("plus", None)
+                    if crew:
+                        x["plus"] = sum(y["days"] for _, y in crew)
+                    for _, y in crew:
+                        y.update(all=R.total_days(self.h[i], x, self.eq), sum=(x.get("done") or 0) + x["days"] + x["plus"])
+
+        def wants(self, rows):
+            """Сколько дней каждый может отдать вещи: сколько отвёл, но не больше свободных."""
+            return [min(y.get("want", y["days"]), y["days"] + self.free(i)) for i, y in rows]
+
+        def offers(self, chid):
+            """С какими вещами отряда герой может помочь: владеет инструментом, есть место и свободный день, и вместе выйдет быстрее."""
+            me, out = self.ch(chid), []
+            free = self.free(chid)
+            if self.status != "plan" or me["veiled"] or free < 1 or len(self.picks[chid]["acts"]) >= R.MAX_ACTS:       # тайный герой помощью выдал бы себя
+                return out
+            for ch in self.chars:
+                i = ch["id"]
+                if i == chid or ch["veiled"]:
+                    continue
+                for x in self.picks[i]["acts"]:
+                    crew = self.crew(i, x) if R.team_max(x) > 1 else []
+                    n = len(crew) + 1
+                    if n >= R.team_max(x) or any(k == chid for k, _ in crew) or not R.can_help(self.h[chid], x, self.eq):
+                        continue
+                    left, rows = R.total_days(self.h[i], x, self.eq) - x["done"], self.wants([(i, x)] + crew)
+                    want = min(free, rows[0])
+                    was, new = R.share(left, rows), R.share(left, rows + [want])
+                    if sum(was) >= left and new[0] >= was[0]:
+                        continue
+                    lab = R.label(x, self.eq, self.names)
+                    out.append({"host": i, "u": x["u"], "key": f"{i}-{x['u']}-{lab}", "names": [ch["name"]] + [self.ch(k)["name"] for k, _ in crew], "item": R.low(lab), "lab": lab, "p": x["p"],
+                                "want": want, "days": new[-1], "span": -(-left // n), "with": -(-left // (n + 1)), "n": n, "max": R.team_max(x), "begun": bool(x["done"]),
+                                "mat": R.cost(self.h[i], x, self.eq), "no": f"{i}-{x['u']}-{lab}" in (self.picks[chid].get("no") or [])})
+            return out
 
         def used(self, chid):
             return sum(x["days"] for x in self.picks[chid]["acts"])
@@ -233,6 +294,8 @@ def install(a):
                  if "secret" in f or f.get("sent") else work["secret"]}
             if work["a"] in ("craft", "scroll", "train"):
                 x["lab"] = work["n"]
+            if work.get("cal") is not None:
+                x["cal"] = work["cal"]
             x["all"] = work["all"]              # начатое помнит свой срок, даже если числа кампании сменились
             return R.fit_days(h, x, t.eq, free, f.get("days"))
         if f.get("act") not in R.BY:
@@ -269,7 +332,13 @@ def install(a):
             check_new(t, chid, x)
             if len(d["acts"]) >= R.MAX_ACTS:
                 raise Stop("Больше занятий в один простой не поместится.")
-            d["acts"].append(dict(x, u=next_u(d)))
+            d["acts"].append(dict(x, u=next_u(d), **({"want": x["days"]} if x["id"] == "craft" else {})))
+        elif op == "join":
+            join(t, chid, f)
+        elif op == "nohelp":        # «Нет»: карточка сворачивается в строку, строка разворачивает её обратно
+            key, no = next((o["key"] for o in t.offers(chid) if f"{o['host']}-{o['u']}" == f"{f.get('v')}-{f.get('u')}"), None), d.get("no") or []
+            if key:
+                d["no"] = [k for k in no if k != key] if key in no else (no + [key])[-40:]
         elif op == "del":
             d["acts"].remove(find(d, f.get("u")))
         elif op == "ready":
@@ -311,11 +380,76 @@ def install(a):
         else:
             raise Stop("Неизвестная команда.")
 
+    def join(t, chid, f):
+        """«Присоединиться» к чужому ремеслу."""
+        i, u, d = R.int_in(f.get("v"), 0, 10 ** 9, 0), f.get("u"), t.picks[chid]
+        o = next((o for o in t.offers(chid) if o["host"] == i and str(o["u"]) == str(u)), None)
+        if o is None:
+            x = next((x for x in t.picks[i]["acts"] if str(x["u"]) == str(u)), None) if i in t.h else None
+            if x is None or x["id"] != "craft" or x.get("secret") or t.ch(i)["veiled"]:
+                raise Stop("Этого дела уже нет.")
+            if any(k == chid for k, _ in t.crew(i, x)):
+                raise Stop("Герой уже помогает.")
+            if len(t.crew(i, x)) + 1 >= R.team_max(x):
+                raise Stop("Мест больше нет.")
+            raise Stop("Свободных дней не осталось." if t.free(chid) < 1 else "Помочь с этой вещью не получится.")
+        d["acts"].append({"id": "craft", "mode": "", "p": dict(o["p"]), "done": 0, "secret": False, "lab": o["lab"], "days": o["days"], "want": o["want"], "of": [i, o["u"]], "u": next_u(d)})
+        d["no"] = [k for k in d.get("no") or [] if k != o["key"]]
+
+    def tell(t, chid, text):
+        """Уведомление владельцу героя, если изменил не он сам."""
+        ch = t.ch(chid)
+        if ch["owner_id"] and ch["owner_id"] != a.current_user()["id"]:
+            get_db().execute("INSERT INTO toasts (user_id, text, url, created_at) VALUES (?, ?, ?, ?)",
+                             (ch["owner_id"], f"Простой. {ch['name']}, {text}"[:400], url_for("downtime", cid=t.cid, hero=chid), a.now()))
+
+    def crews(t):
+        """Кто с кем и по сколько дней — чтобы сказать людям, что изменилось: {(герой, номер): (вещь, дни, {помощник: дни})}."""
+        return {(i, x["u"]): (R.low(R.label(x, t.eq, t.names)), x["days"], {k: y["days"] for k, y in t.crew(i, x)})
+                for i in t.h for x in t.picks[i]["acts"] if x["id"] == "craft" and not x.get("of")}
+
+    def retune(t, was=None):
+        """План изменился — сроки общих вещей сходятся заново. Строки других героев сохраняет сам; was — что было (crews), тогда и уведомления."""
+        old = {i: dumps(d) for i, d in t.picks.items()}
+        for i in t.h:
+            for y in [y for y in t.picks[i]["acts"] if y.get("of") and t.host(y) is None]:
+                t.picks[i]["acts"].remove(y)
+                if was is not None:
+                    tell(t, i, f"{R.low(y['lab'])}: помогать больше не нужно, эти дни свободны.")
+        for _ in range(3):              # освободившиеся дни одной вещи могут пригодиться другой
+            moved = False
+            for i in t.h:
+                for x in t.picks[i]["acts"]:
+                    if x["id"] != "craft" or x.get("of"):
+                        continue
+                    x.setdefault("want", x["days"])
+                    rows = [(i, x)] + t.crew(i, x)
+                    for (_, y), n in zip(rows, R.share(R.total_days(t.h[i], x, t.eq) - x["done"], t.wants(rows))):
+                        moved, y["days"] = moved or y["days"] != n, n
+            if not moved:
+                break
+        t.team()
+        for i, d in t.picks.items():
+            if dumps(d) != old[i]:
+                save_pick(t.id, i, d)
+        for (i, u), (item, days, crew) in crews(t).items() if was is not None else ():
+            if (i, u) not in was:
+                continue
+            _, days0, crew0 = was[i, u]
+            now_ = "" if days == days0 else f" Теперь {R.days_text(days)} вместо {days0}."
+            for k in crew.keys() - crew0.keys():
+                tell(t, i, f"{item}: помогает {t.ch(k)['name']}.{now_}")
+            for k in crew0.keys() - crew.keys():
+                tell(t, i, f"{item}: {t.ch(k)['name']} больше не помогает.{now_}")
+            for k in crew.keys() & crew0.keys():
+                if crew[k] != crew0[k]:
+                    tell(t, k, f"{item}: теперь {R.days_text(crew[k])} вместо {crew0[k]}.")
+
     def fresh_all(t, chid, w):
         """Каким был бы срок начатого дела по числам этого простоя; учёба — ещё и цена дня. Для «Пересчитать»."""
         h, p = t.h[chid], {k: v for k, v in w["p"].items() if k not in ("all", "rate")}
         if w["a"] == "train":
-            p.update(all=max(1, R.N("train_w") - h["int"]) * R.N("week"), rate=round(R.N("train_gp") * R.GP / R.N("week")))
+            p.update(all=R.train_days(h), rate=round(R.N("train_gp") * R.GP / R.N("week")))
         return max(w["done"] + 1, R.total_days(h, {"id": w["a"], "mode": w["mode"], "p": p}, t.eq) or 1), p
 
     def rework(t, chid, wid):
@@ -383,6 +517,7 @@ def install(a):
     @a.login_required
     def downtime_hero(did, chid):
         """Одно действие с выбором или бросками героя: op — что сделать. Игрок — со своим героем, Мастер — с любым."""
+        get_db().execute("BEGIN IMMEDIATE")         # последнее место за общей вещью достаётся одному
         t = Table(row_of(did))
         a.get_campaign(t.cid)
         ch, admin, op = t.ch(chid), a.is_admin(), request.form.get("op", "")
@@ -390,7 +525,9 @@ def install(a):
             abort(403)
         try:
             if t.status == "plan":
+                was = crews(t)
                 hero_plan(t, chid, op, request.form, admin)
+                retune(t, was)
             elif t.status == "rolls":
                 hero_rolls(t, chid, op, request.form, admin)
             else:
@@ -473,6 +610,7 @@ def install(a):
     def to_rolls(t):
         if t.names_waiting():
             raise Stop("Осталось решить: " + ", ".join(t.names_waiting()) + ".")
+        retune(t)
         for ch in t.chars:
             for x in t.picks[ch["id"]]["acts"]:
                 settle(t, ch["id"], x)
@@ -505,6 +643,14 @@ def install(a):
                     x.update(days=n, part=not R.flex(x))
                 acts.append(x)
             d.update(life=life, acts=acts)
+        for i in t.h:               # помогали, только пока работал тот, кто начал
+            for y in [y for y in t.picks[i]["acts"] if y.get("of")]:
+                x = t.host(y)
+                if x is None:
+                    t.picks[i]["acts"].remove(y)
+                else:
+                    y["days"] = min(y["days"], x["days"])
+        t.team()
         t.days = days
         t.data.update(cut=True)
         for ch in t.chars:          # монет не хватило, а решать уже поздно: жизнь этих дней — бесплатно
@@ -515,7 +661,7 @@ def install(a):
                 settle(t, ch["id"], x)
             save_pick(t.id, ch["id"], t.picks[ch["id"]])
         save_row(t.row, t.data, status="rolls", days=days)
-        a.log_event(t.cid, f"⏳ Простой прерван: прошло {R.days_text(days)}", kind="rest")
+        a.log_event(t.cid, f"⏳ Простой прерван: {wcal.passed(R.days_text(days))}", kind="rest")
 
     # ------------------------------------------------------------------ завершить: одна запись, один снимок
     def add_item(ch, snap, name, kind, qty, weight, data):
@@ -563,27 +709,47 @@ def install(a):
         a.add_character_revision(db, ch["id"], raw["name"], raw["campaign_id"], raw["owner_id"], blob, note="Обучение в простое")
 
     def rest_fully(ch, st, days, notes, snap):
-        """Дни покоя: полный отдых, за каждый день −1 истощение, кости хитов, заряды предметов."""
+        """Дни покоя: полный отдых, за каждый день −1 истощение, кости хитов, заряды предметов. Возвращает состояние до отдыха."""
         ctx = a.char_ctx(ch)
         if a.tracker.current_hp(st, ctx) == 0:
             st["hp"], st["death"] = 1, {"s": 0, "f": 0}
             a.tracker._remove_condition(st, "unconscious")
-        lines = []
+        lines, old = [], copy.deepcopy(st)
         a.tracker.long_rest(st, ctx, lines, minutes=days * wcal.DAY)
         if not any(m.get("noexh") for m in st["marks"]):          # истощение от болезни отдых не снимает (turntables/diseases.py)
             st["exhaustion"] = max(0, st["exhaustion"] - (days - 1))
         if days > 1:
             st["hd_used"] = 0
+            for k in ("hd_used_by", "hd_back"):
+                st.pop(k, None)
         notes += [ln for ln in lines if not ln.startswith(f"{ch['name']}: долгий отдых")]
         for i in a.load_items(ch["id"]):
             d = i["data"]
             miss = int(d.get("charges_max") or 0) - int(d.get("charges") or 0)
-            if d.get("recharge") and d.get("recharge_when") in ("long", "dawn") and 0 < miss <= days:       # каждый рассвет возвращает хотя бы один
+            full = d.get("recharge") and d.get("recharge_when") in ("long", "dawn") and 0 < miss <= days       # каждый рассвет возвращает хотя бы один
+            if full or d.get("used"):                    # и «раз в день» снова можно
                 snap.item(i["id"])
-                d["charges"] = d["charges_max"]
+                d.update({"charges": d["charges_max"]} if full else {}, **({"used": []} if d.get("used") else {}))
                 get_db().execute("UPDATE items SET data = ? WHERE id = ?", (dumps(d), i["id"]))
             if d.get("lit"):
                 snap.item(i["id"])
+        return old
+
+    def rested(t, olds, snap):
+        """«Что дал отдых» (turntables/rest_day.py): одно окно на героя за весь простой — итоги, что вернулось и выбор на сегодня.
+        olds — {герой: состояние до отдыха}. Возвращает героев, у которых окно открылось."""
+        db, more = get_db(), {}
+        rid = db.execute("INSERT INTO rests (campaign_id, kind, status, created_at, closed_at) VALUES (?, 'long', 'closed', ?, ?)", (t.cid, a.now(), a.now())).lastrowid
+        snap._add(f"row:rests:{rid}", None)
+        for i in olds:
+            d = t.picks[i]
+            end = d["end"]
+            res = [{"i": R.BY[x["id"]]["ic"], "n": R.BY[x["id"]]["n"], "s": x["out"]["t"]} for x in d["acts"]]
+            if end["was"] != end["left"] or end["debt"]:
+                res.append({"i": "u-coins", "n": "Монеты", "s": f"{R.money(end['was'])} → {R.money(end['left'])}" + (f", долг {R.money(end['debt'])}" if end["debt"] else "")})
+            more[i] = {"days": R.days_text(t.days), "res": res}
+        nights = [(a.get_character(i), old, a.load_char_state(i), 1) for i, old in olds.items()]      # лист заново: за эти дни могли выучить новое
+        return a.rest_day_open(db.execute("SELECT * FROM rests WHERE id = ?", (rid,)).fetchone(), nights, None, snap, more)
 
     def keep_works(h, d, days_done):
         """Начатые дела героя после простоя: законченное убрано, новое и продолженное — с новым счётом дней."""
@@ -591,11 +757,12 @@ def install(a):
         for x in d["acts"]:
             old = next((w for w in works if w["id"] == x.get("work")), None)
             if x["out"].get("keep"):
+                done, cal = x["done"] + x["days"] + (x.get("plus") or 0), (x["cal"] if x.get("cal") is not None else x["done"]) + x["days"]
                 if old:
-                    old["done"] = x["done"] + x["days"]
+                    old.update(done=done, cal=cal)
                 else:
                     top += 1
-                    works.append({"id": top, "a": x["id"], "n": days_done["label"](x), "done": x["done"] + x["days"], "all": days_done["all"](x),
+                    works.append({"id": top, "a": x["id"], "n": days_done["label"](x), "done": done, "cal": cal, "all": days_done["all"](x),
                                   "mode": x["mode"], "p": x["p"], "secret": bool(x.get("secret"))})
             elif old:
                 works.remove(old)
@@ -622,7 +789,7 @@ def install(a):
             snap.char(ch["id"])
         for r in db.execute("SELECT npc_id FROM npc_state WHERE npc_id IN (SELECT id FROM npcs WHERE campaign_id = ?) AND data LIKE '%\"inj-%'", (cid,)).fetchall():
             snap.npc(r["npc_id"])           # травмы НПС тоже заживают за эти дни
-        public, private, healed, wt = [], [], [], world_time(cid)
+        public, private, healed, olds, wt = [], [], [], {}, world_time(cid)
         for ch in t.chars:
             i, d, h, b = ch["id"], t.picks[ch["id"]], t.h[ch["id"]], bills[ch["id"]]
             st = a.load_char_state(i)
@@ -639,7 +806,7 @@ def install(a):
             for k, v in (("gp", 100), ("sp", 10), ("cp", 1)):
                 coins[k] += b["gain"] // v % (10 if v < 100 else 10 ** 9)
             st["coins"] = money.pay(coins, b["fine"])
-            rest_fully(ch, st, days, notes, snap)
+            olds[i] = rest_fully(ch, st, days, notes, snap)
             for x in d["acts"]:             # сутки преимущества считаются с конца простоя: отдых их не съедает
                 if x["out"].get("rec") == "adv":
                     a.rest_edge(ch, x["p"]["what"], x["p"]["whatn"], st, wt if wt is None else wt + days * wcal.DAY)
@@ -664,13 +831,14 @@ def install(a):
         for ch in t.chars:
             if any(x["id"] == "recover" and x["mode"] == "week" and not x["out"].get("keep") for x in t.picks[ch["id"]]["acts"]):
                 a.rest_ease(ch, snap)
+        shown = rested(t, olds, snap)
         save_row(t.row, t.data, status="done", closed_at=a.now())
         head = f"⏳ Простой {'прерван' if t.data.get('cut') else 'закончен'}: {R.days_text(days)}" + (f", {t.row['place']}" if t.row["place"] else "")
         journal(t, snap, head)
         date = f". Теперь {wcal.date_text(new, a.cal_cfg(cid), year=False)}" if wt is not None else ""
-        # своё уведомление владельцу вместо «Мастер изменил — …»: итог и ссылка на него (app.notify_owner: одно на героя за действие)
+        # итоги — в окне «Что дал отдых»; кому оно не понадобилось — своё уведомление вместо «Мастер изменил — …»: итог и ссылка на него (app.notify_owner: одно на героя за действие)
         for ch, text, _ in private:
-            if ch["owner_id"] and ch["owner_id"] != a.current_user()["id"]:
+            if ch["owner_id"] and ch["owner_id"] != a.current_user()["id"] and ch["id"] not in shown:
                 tid = db.execute("INSERT INTO toasts (user_id, text, url, created_at) VALUES (?, ?, ?, ?)", (ch["owner_id"], f"{head[2:].split(':')[0]}. {ch['name']}: {text}"[:400],
                                                                                                             url_for("downtime", cid=cid), a.now())).lastrowid
                 g.setdefault("owner_toasts", {})[(ch["owner_id"], ch["id"])] = ("own", tid)
@@ -782,11 +950,16 @@ def install(a):
         rows = [{"k": r["k"], "t": r["t"], "b": R.sign(r["b"]), "die": r["die"], "v": (x.get("r") or {}).get(r["k"], ""), "vx": (x.get("r") or {}).get(r["k"] + "x", ""),
                  "total": R.total(x, r) if x.get("r") else None, "dc": dc, "ok": dc is not None and bool(x.get("r")) and R.total(x, r) >= dc} for r, dc in zip(rs, dcs)]
         all_ = R.total_days(h, x, t.eq)
-        done = x.get("done", 0) + x["days"]
-        return {"u": x["u"], "id": x["id"], "ic": d["ic"], "n": d["n"], "label": R.label(x, t.eq, t.names), "days": x["days"], "cost": R.cost(h, x, t.eq), "secret": bool(x.get("secret")),
+        done = x.get("sum") or 0 if x.get("of") else x.get("done", 0) + x["days"] + (x.get("plus") or 0)
+        first = x.get("of") or [chid, x["u"]]
+        top = t.host(x) if x.get("of") else x
+        crew = [i for i in [first[0]] + [k for k, _ in t.crew(first[0], top)] if i in t.h] if top and x["id"] == "craft" else []
+        team = {"names": [t.ch(i)["name"] for i in crew if i != chid], "n": len(crew), "max": max(len(crew), R.team_max(top)),
+                "gets": t.ch(first[0])["name"] if x.get("of") else ""} if len(crew) > 1 else None
+        return {"team": team, "helps": bool(x.get("of")), "mat": x["id"] == "craft" and not x.get("of"), "u": x["u"], "id": x["id"], "ic": d["ic"], "n": d["n"], "label": R.label(x, t.eq, t.names), "days": x["days"], "cost": R.cost(h, x, t.eq), "secret": bool(x.get("secret")),
                 "rolls": rows, "comp": R.comp_roll(x), "comp_v": x.get("comp") or "", "wrong": R.went_wrong(x), "dcs": bool(d.get("dcs")) and not x.get("part"), "dcv": x.get("dcs") or [], "rolled": R.rolled(h, x),
-                "out": out, "cst": x.get("cst") or "", "ct": x.get("ct") or "", "note": x.get("note") or "", "table": d["comp"] or [], "part": bool(x.get("part")),
-                "asks": bool(out and (out.get("facts") or out.get("who"))), "topic": x["p"].get("topic") or "", "long": all_ and f"{done} из {R.days_text(all_)}" if d.get("long") or x.get("part") or x.get("done") else "",
+                "out": out, "cst": x.get("cst") or "", "ct": x.get("ct") or "", "note": x.get("note") or "", "table": R.comp_table(x), "part": bool(x.get("part")),
+                "asks": bool(out and (out.get("facts") or out.get("who"))), "topic": x["p"].get("topic") or "", "long": all_ and f"{min(done, all_)} из {R.days_text(all_)}" if d.get("long") or x.get("part") or x.get("done") else "",
                 "lacks": R.lacks(h, x, t.eq)}
 
     def reworked(t, chid, w):
@@ -800,7 +973,7 @@ def install(a):
         out = {"ch": ch, "id": i, "d": d, "acts": [act_view(t, i, x, admin) for x in d["acts"]], "free": t.free(i), "bill": b, "cp": h["cp"], "ready": bool(d.get("ready")),
                "life": [dict(s, n=lodging.NAME[s["l"]], cp=R.life_cp(s)) for s in d["life"]], "unrolled": bool(t.unrolled(i)), "open": bool(t.open_acts(i)),
                "mine": ch["owner_id"] == a.current_user()["id"], "by_gm": bool(d.get("by_gm")), "waive": bool(t.data.get("waive") or d.get("free")),
-               "works": [], "asked": [], "cheap": None, "rich": [], "payer": ""}
+               "works": [], "asked": [], "cheap": None, "rich": [], "payer": "", "offers": t.offers(i)}
         if t.status == "plan":
             out["works"] = [dict(w, ic=R.BY[w["a"]]["ic"], left=w["all"] - w["done"], pct=round(100 * w["done"] / w["all"]), new=reworked(t, i, w) if admin else 0) for w in h["works"]
                             if not any(x.get("work") == w["id"] for x in d["acts"]) and out["free"] >= (1 if R.BY[w["a"]].get("long") else w["all"] - w["done"])]
@@ -839,9 +1012,10 @@ def install(a):
         mine = [ch for ch in t.chars if ch["owner_id"] == uid] if not admin else t.chars
         want, now = request.args.get("hero", type=int), t.now()
         todo = [ch["id"] for ch in mine if (not t.picks[ch["id"]].get("ready") if t.status == "plan" else now == ch["id"])]
-        hero = next((ch for ch in mine if ch["id"] == want), None) or (None if admin else next((ch for ch in mine if ch["id"] in todo), mine[0] if mine else None))
+        asks = [] if admin else [ch["id"] for ch in mine if any(not o["no"] for o in t.offers(ch["id"]))]      # кого зовут помочь с ремеслом
+        hero = next((ch for ch in mine if ch["id"] == want), None) or (None if admin else next((ch for ids in (todo, asks) for ch in mine if ch["id"] in ids), mine[0] if mine else None))
         ctx = {"c": c, "t": t, "when": when(cid, t.data.get("from"), t.days, admin), "ticks": ticks(t.days), "R": R, "now": now, "now_name": t.ch(now)["name"] if now and not t.ch(now)["unknown"] else "",
-               "mine": mine, "todo": todo, "hero": hero_view(t, hero, admin) if hero else None, "levels": lodging.levels(t.nums),
+               "mine": mine, "todo": todo, "asks": asks, "hero": hero_view(t, hero, admin) if hero else None, "levels": lodging.levels(t.nums),
                "waiting": [ch["name"] for ch in t.chars if not ch["unknown"] and (not t.picks[ch["id"]].get("ready") if t.status == "plan" else t.unrolled(ch["id"]))]}
         if admin:
             last = a.last_undoable(cid)
@@ -888,7 +1062,11 @@ def install(a):
             if t.status == "plan" and not t.picks[i].get("ready"):
                 out.append({"key": f"dt-{t.id}-{i}-plan", "icon": "⏳", "title": f"Простой: {R.days_text(t.days)}",
                             "text": f"{name}: решите, чем занят и как живёт.", "url": url, "button": "Выбрать"})
-            elif t.now() == i:
+            for o in t.offers(i):
+                if not o["no"]:
+                    out.append({"key": f"dt-{t.id}-{i}-help-{o['host']}-{o['u']}", "icon": "⏳", "title": f"{', '.join(o['names'])} {'мастерит' if o['n'] == 1 else 'мастерят'}: {o['item']}",
+                                "text": f"{name}: можно помочь. {'Осталось' if o['begun'] else 'Срок'} {R.days_text(o['span'])}, вместе {o['with']}.", "url": url, "button": "Посмотреть"})
+            if t.now() == i:
                 out.append({"key": f"dt-{t.id}-{i}-rolls", "icon": "🎲", "title": "Простой: ваши броски", "text": f"{name}: пора бросать кости.", "url": url, "button": "Бросать"})
         return out
 

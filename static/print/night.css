@@ -1,0 +1,43 @@
+/* «Созвездие»: характеристики — шесть звёзд одного созвездия, чем выше значение, тем крупнее звезда */
+[data-skin="night"] { --paper: #0a1024; --ink: #e9eefb; --muted: #9fb0d6; --accent: #f3d9a0; --accent2: #a7c1f0; --line: rgba(167, 193, 240, .24); --sky1: #2c2a5c; --sky2: #15405a; --hill1: #101a38; --hill2: #0a1128; --hill3: #050916; --star: #fff;
+  --head: 'Forum', 'PT Serif', serif; --head-weight: 400; --body: 'Alegreya', 'PT Serif', serif; --label: 'Alegreya Sans', sans-serif; --body-size: 9.4pt; --h: 13pt; }
+[data-skin="night"][data-tone="light"] { --paper: #fff; --ink: #11172d; --muted: #55608a; --accent: #3a3f86; --accent2: #3a3f86; --line: rgba(30, 40, 90, .26); --sky1: #dfe2f6; --sky2: #e4eef6; --hill1: #dfe3f2; --hill2: #c4cbe4; --hill3: #8d97c2; --star: #3a3f86; }
+[data-skin="night"] .page { padding: 13mm 14mm 9mm; background: radial-gradient(ellipse 130mm 70mm at 74% 9%, var(--sky1), transparent 72%), radial-gradient(ellipse 120mm 80mm at 6% 34%, color-mix(in srgb, var(--sky2) 55%, transparent), transparent 70%), radial-gradient(ellipse 190mm 60mm at 50% 98%, color-mix(in srgb, var(--sky2) 70%, transparent), transparent 75%), var(--paper); }
+[data-skin="night"] .hero { align-items: flex-start; min-height: calc(45mm - 4mm * var(--d)); }
+[data-skin="night"] .kicker { font: 500 9pt/1.2 var(--label); letter-spacing: 0; text-transform: none; color: var(--muted); }
+[data-skin="night"] .name { font-size: 42pt; letter-spacing: 0; margin: 1.5mm 0 4mm; color: var(--ink); }
+[data-skin="night"] .facts { gap: 1mm 7mm; }
+[data-skin="night"] .facts em { font-style: normal; font-size: 8.4pt; }
+[data-skin="night"] .medal { width: 40mm; height: 40mm; margin: 1mm 3mm 0 0; }
+[data-skin="night"] .medal .ph { border-radius: 50%; box-shadow: 0 0 0 .35mm var(--accent), 0 0 0 1.4mm var(--paper), 0 0 0 1.6mm color-mix(in srgb, var(--accent) 50%, transparent); }
+[data-skin="night"] .medal-lvl { background: var(--accent); color: var(--paper); font: 400 14pt var(--head); width: 9.5mm; height: 9.5mm; box-shadow: 0 0 0 1mm var(--paper); right: -1mm; bottom: 0; }
+[data-skin="night"] .band { grid-template-columns: repeat(6, minmax(0, 1fr)) 31mm; height: calc(44mm - 3mm * var(--d)); padding: 0; align-items: start; margin: calc(1mm * var(--sp)) 0 calc(6mm * var(--sp)); }
+[data-skin="night"] .band .abil { height: 34mm; align-content: start; justify-items: center; transform: translateY(var(--dy, 0)); }
+[data-skin="night"] .abil:nth-of-type(1) { --dy: 8mm; } [data-skin="night"] .abil:nth-of-type(2) { --dy: 0mm; } [data-skin="night"] .abil:nth-of-type(3) { --dy: 6mm; }
+[data-skin="night"] .abil:nth-of-type(4) { --dy: 1.5mm; } [data-skin="night"] .abil:nth-of-type(5) { --dy: 9mm; } [data-skin="night"] .abil:nth-of-type(6) { --dy: 3mm; }
+[data-skin="night"] .star { height: 15mm; width: 15mm; overflow: visible; }
+[data-skin="night"] .band .abil b { font: 400 21pt/1 var(--head); margin-top: .5mm; order: 2; }
+[data-skin="night"] .band .abil small { order: 3; font: 500 8pt/1.1 var(--label); letter-spacing: 0; text-transform: none; max-width: none; color: var(--muted); margin: .6mm 0 0; }
+[data-skin="night"] .band .abil .score { order: 4; border: 0; background: none; height: auto; min-width: 0; font: 500 8pt/1.1 var(--label); color: var(--muted); margin: 0; }
+[data-skin="night"] .band-side { gap: 2.6mm; align-self: center; }
+[data-skin="night"] .band-side .pill b { border: 0; background: none; font: 400 16pt/1 var(--head); min-width: 9mm; color: var(--accent); }
+[data-skin="night"] .band-side .pill small { font: 400 7.6pt/1.05 var(--label); }
+[data-skin="night"] .band-side .pill .tick { margin: 0 2.5mm; width: 3.8mm; height: 3.8mm; }
+[data-skin="night"] .cols { grid-template-columns: 47mm minmax(0, 1fr) minmax(0, 1.06fr); gap: 7mm; }
+[data-skin="night"] .box > h3 { display: flex; align-items: center; gap: 2mm; }
+[data-skin="night"] .box > h3::after { content: ""; flex: 1; height: .4pt; background: linear-gradient(90deg, var(--accent), transparent); opacity: .7; }
+[data-skin="night"] .trio { gap: 0; }
+[data-skin="night"] .stat { grid-template-rows: auto auto; }
+[data-skin="night"] .stat b { font: 400 24pt/1 var(--head); }
+[data-skin="night"] .stat small { text-transform: none; font-size: 8pt; font-weight: 400; letter-spacing: 0; }
+[data-skin="night"] .stat + .stat { border-left: .4pt solid var(--line); }
+[data-skin="night"] :is(.hp-row, .hp-sub) small { text-transform: none; font-size: 7.8pt; font-weight: 400; letter-spacing: 0; }
+[data-skin="night"] .hp-row b { font: 400 18pt/8mm var(--head); }
+[data-skin="night"] .atk { font-size: 9pt; }
+[data-skin="night"] .sl-h { border-bottom: 0; color: var(--accent); }
+[data-skin="night"] .sk { font-size: 8.8pt; border-bottom-color: transparent; padding: calc(.5mm * var(--sp)) 0; }
+[data-skin="night"] .page.flow { padding-bottom: 9mm; }
+[data-skin="night"] .hero.small { min-height: 0; margin-bottom: calc(4mm * var(--sp)); }
+[data-skin="night"] .hero.small .name { font-size: 24pt; margin: 0; }
+[data-skin="night"] .foot { color: var(--muted); }
+[data-skin="night"]:not([data-off~="hills"]) .p1 .cols { margin-bottom: calc(21mm - 9mm * var(--d)); } [data-skin="night"]:not([data-off~="hills"]) .flow .flow-body { margin-bottom: calc(17mm - 8mm * var(--d)); }

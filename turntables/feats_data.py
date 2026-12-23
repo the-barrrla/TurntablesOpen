@@ -98,6 +98,11 @@ def HIT(key, name, dice, **kw):
     return {"on_hit": [dict(key=key, name=name, dice=dice, **kw)]}
 
 
+def TRIG(on, key, name, **kw):
+    """Событие боя, на которое черта отзывается сама (turntables/subclass_triggers.py)."""
+    return {"trigger": [dict(on=on, key=key, name=name, **kw)]}
+
+
 def HD(key, name, when, **kw):
     """Кость хитов в черте (turntables/feat_dice.py): when — dodge, cast:<счётчик> или rest."""
     return {"hd": [dict(key=key, name=name, when=when, **kw)]}
@@ -260,8 +265,9 @@ F(B, "213-soul-of-the-storm-giant", "soul_of_the_storm_giant", "Душа што�
   "начала его следующего хода. Сл — 8 + бонус мастерства + поднятая этой чертой характеристика. Использований — столько, каков ваш бонус "
   "мастерства, они возвращаются после долгого отдыха.",
   **_giant("storm", "Штормовой удар"), asi=("str", "wis", "cha"), fx=R("storm_aura", "Аура водоворота"),
-  by=lambda a, name: STANCE("storm_aura", "Аура водоворота", name, econ="bonus", rounds=1, res="storm_aura", resist="lightning+thunder",
-                            note=lambda c: f"10 фт.: атаки по вам с помехой; начавший ход в ауре — спасбросок СИЛ Сл {dc(a)(c)}, провал — скорость вдвое меньше"),
+  by=lambda a, name: join(STANCE("storm_aura", "Аура водоворота", name, econ="bonus", rounds=1, until="start", res="storm_aura", resist="lightning+thunder",
+                                 rf="dis:all", note=lambda c: f"враг, начавший ход в 10 фт., — спасбросок СИЛ Сл {dc(a)(c)}, провал: скорость вдвое меньше"),
+                          TRIG("foe_turn_start", "storm_aura", "Аура водоворота", stance="storm_aura", ft=10, save="str", dc=dc(a), slow=1)),
   nums=lambda c, a: [dc_line(c, a)])
 
 F(B, "215-guile-of-the-cloud-giant", "guile_of_the_cloud_giant", "Коварство облачного великана", "Guile of the Cloud Giant",
@@ -291,7 +297,7 @@ F(B, "217-embar-of-the-fire-giant", "ember_of_the_fire_giant", "Пылкость
   **_giant("fire", "Огненный удар"), asi=("str", "con", "wis"), fx=R("fire_burst", "Пылающее воспламенение"),
   by=lambda a, name: join(resist(name, "огонь"),
                           ACT("fire_burst", "Пылающее воспламенение", name, econ="free", res="fire_burst", effect="damage", dice=lambda c: f"1к8+{c.prof}",
-                              dt="fire", save="dex", dc=dc(a), half=True, cond="blinded", until="start", area="выбранные существа в 15 фт. от вас",
+                              dt="огонь", save="dex", dc=dc(a), half=True, cond="blinded", until="start", area="выбранные существа в 15 фт. от вас",
                               note="вместо одной из атак действия Атака, раз в ход")),
   nums=lambda c, a: [dc_line(c, a), f"взрыв: 1к8 + {c.prof} огнём"])
 
@@ -312,7 +318,8 @@ F(B, "221-keenness-of-the-stone-giant", "keenness_of_the_stone_giant", "Чутк
   by=lambda a, name: {**HIT("stone_throw", "Бросок камня: сбить с ног", "", when="name:Бросок камня", per="hit", auto=1,
                             cost=lambda c: f"спасбросок СИЛ Сл {dc(a)(c)}, провал — сбита с ног", save=SAVE("str", dc(a), cond="prone", until="")),
                       "attacks": [{"name": "Бросок камня", "damage": "1к10", "dtype": "силовое поле", "ability": a, "flat": True, "range": "60", "ranged": True,
-                                   "note": lambda c: f"бонусным действием, тратит «Бросок камня»; при попадании спасбросок СИЛ Сл {dc(a)(c)} или цель сбита с ног"}]},
+                                   "res": "stone_throw", "econ": "bonus",
+                                   "note": lambda c: f"бонусным действием; при попадании спасбросок СИЛ Сл {dc(a)(c)} или цель сбита с ног"}]},
   nums=lambda c, a: [dc_line(c, a)])
 
 
@@ -384,8 +391,6 @@ F(B, "226-outlands-envoy", "outlands_envoy", "Посол Внешних земе
   fx=join(R("envoy_step", "Посол Внешних земель: Туманный шаг", 1), R("envoy_tongues", "Посол Внешних земель: Языки", 1),
           SP(ONCE_SLOT, Misty_Step=own("envoy_step"), Tongues=own("envoy_tongues"))))
 
-_adapt = lambda key, dt, ru: (lambda name: STANCE(f"planar_{key}", f"Планарная адаптация: {ru}", name, econ="free", rounds=14400, resist=dt,   # noqa: E731
-                                                  note="выбирается после долгого отдыха и действует до следующего"))
 F(B, "227-planar-wanderer", "planar_wanderer", "Планарный странник", "Planar Wanderer",
   "Планарная адаптация. После долгого отдыха вы выбираете сопротивление урону кислотой, холодом или огнём — оно действует до следующего долгого "
   "отдыха. Взломщик порталов. Действием вы воздействуете на известный вам портал в пределах 5 футов без ключа: проверка Интеллекта (Магия) Сл 20. "
@@ -393,9 +398,8 @@ F(B, "227-planar-wanderer", "planar_wanderer", "Планарный странн�
   "ключа, если его владелец действием не пройдёт такую же проверку. Чувство порталов. Вы знаете направление к последнему порталу, которым "
   "пользовались, пока вы на одном плане. Действием вы узнаёте, где находятся порталы в 30 футах, не скрытые полным укрытием; обнаружив портал, вы сможете "
   "повторить это только после долгого отдыха.",
-  **_scion(), fx=R("portal_sense", "Чувство порталов", 1),
-  by=lambda a, name: join(*[one(name) for one in (_adapt("acid", "acid", "кислота"), _adapt("cold", "cold", "холод"), _adapt("fire", "fire", "огонь"))],
-                          ACT("portal_sense", "Чувство порталов", name, econ="action", res="portal_sense", effect="none", area="порталы в 30 фт., не за полным укрытием"),
+  **_scion(), picks=[P("planar_adapt")], fx=R("portal_sense", "Чувство порталов", 1),
+  by=lambda a, name: join(ACT("portal_sense", "Чувство порталов", name, econ="action", res="portal_sense", effect="none", area="порталы в 30 фт., не за полным укрытием"),
                           ACT("portal_crack", "Взломщик порталов", name, econ="action", effect="none",
                               note="проверка Интеллекта (Магия) Сл 20; провал — 3к8 силовым полем вам, успех — портал открыт или закрыт на час")))
 
@@ -414,7 +418,7 @@ F("BMT", "224-cartomancer", "cartomancer", "Картомант", "Cartomancer",
   "а его слова и жесты выдать за болтовню и работу с картами. Туз в рукаве. После долгого отдыха вы вкладываете в карту одно заклинание из списка своего "
   "класса: время накладывания — 1 действие, круг — тот, для которого у вас есть ячейки. Карта хранит его 8 часов. За это время вы можете бонусным "
   "действием раскрыть карту и наложить это заклинание, после чего карта теряет магию.",
-  pre="4 уровень, умение «Использование заклинаний»", need={"all": [LVL4, CASTER]},
+  pre="4 уровень, умение «Использование заклинаний»", need={"all": [LVL4, CASTER]}, picks=[P("card_spell")],
   fx=join(R("ace_card", "Туз в рукаве", 1), SP("черта «Картомант»", Prestidigitation=["free"])),
   by=lambda a, name: ACT("ace_card", "Туз в рукаве", name, econ="bonus", res="ace_card", effect="none",
                          note="вложенное после долгого отдыха заклинание накладывается без ячейки; карта хранит его 8 часов"))
@@ -505,14 +509,15 @@ F(B, "143-bountiful-luck", "bountiful_luck", "Бездонная удача", "B
   "«1», вы реакцией даёте ему перебросить эту кость; новый результат обязателен. После этого ваша особенность «Везучий» не действует до конца вашего "
   "следующего хода.",
   pre="полурослик", need=HALFLING,
-  by=lambda a, name: STANCE("bountiful_luck", "Бездонная удача", name, econ="reaction", rounds=1,
+  by=lambda a, name: STANCE("bountiful_luck", "Бездонная удача", name, econ="reaction", rounds=1, until="end",
                             note="союзник в 30 фт. перебрасывает «1» на к20; ваш «Везучий» не действует до конца вашего следующего хода"))
 
 F(B, "144-second-chance", "second_chance", "Второй шанс", "Second Chance",
   "+1 к Ловкости, Телосложению или Харизме (не выше 20). Когда видимое существо попадает по вам атакой, вы реакцией заставляете его перебросить этот "
   "бросок. Повторить можно после броска инициативы в начале боя, короткого или долгого отдыха.",
   pre="полурослик", need=HALFLING, asi=("dex", "con", "cha"),
-  fx=join(R("second_chance", "Второй шанс", 1, "short"), REACT("second_chance", "Второй шанс", effect="reroll", res="second_chance")))
+  fx=join(R("second_chance", "Второй шанс", 1, "short"), REACT("second_chance", "Второй шанс", effect="reroll", res="second_chance"),
+          TRIG("init", "second_chance", "Второй шанс", res="second_chance")))
 
 SETS["prodigy_expert"] = {"name": "«Вундеркинд»: компетентность", "type": "skill", "mode": "expert"}
 F(B, "145-prodigy", "prodigy", "Вундеркинд", "Prodigy",
@@ -543,7 +548,7 @@ F(B, "148-dragon-fear", "dragon_fear", "Драконий страх", "Dragon Fe
   "повторяет спасбросок и при успехе перестаёт бояться. Сл — 8 + бонус мастерства + модификатор Харизмы.",
   pre="драконорождённый", need=DRAGONBORN, asi=("str", "con", "cha"),
   by=lambda a, name: ACT("dragon_fear", "Драконий страх", name, econ="action", res="breath", res_name="Оружие дыхания", effect="none", save="wis", dc=dc("cha"),
-                         cond="frightened", rounds=10, area="выбранные существа в 30 фт.", note="получив урон, цель повторяет спасбросок"),
+                         cond="frightened", rounds=10, resave="hurt", area="выбранные существа в 30 фт."),
   nums=lambda c, a: [dc_line(c, "cha")])
 
 F(B, "149-dragon-hide", "dragon_hide", "Драконья шкура", "Dragon Hide",
@@ -563,7 +568,7 @@ F(B, "151-fade-away", "fade_away", "Исчезновение", "Fade Away",
   "атакуете, нанесёте урон или заставите кого-то пройти спасбросок. Повторить можно после короткого или долгого отдыха.",
   pre="гном", need=GNOME, asi=("dex", "int"),
   fx=join(R("fade_away", "Исчезновение", 1, "short"),
-          REACT("fade_away", "Исчезновение", effect="vanish", till="end", any=1, res="fade_away", note="раньше — если атакуете, нанесёте урон или вызовете спасбросок")))
+          REACT("fade_away", "Исчезновение", effect="vanish", till="end", any=1, brk="harm", res="fade_away", note="раньше — если атакуете, нанесёте урон или вызовете спасбросок")))
 
 F(B, "152-wood-elf-magic", "wood_elf_magic", "Магия лесных эльфов", "Wood Elf Magic",
   "Вам открылась магия древних лесов. Вы знаете один заговор друида на ваш выбор, а ещё «Скороход» и «Бесследное передвижение»: каждое раз за долгий "
@@ -585,7 +590,8 @@ F(B, "154-orcish-fury", "orcish_fury", "Орочье буйство", "Orcish Fu
   "повторить это можно после короткого или долгого отдыха. А сразу после «Непоколебимой стойкости» вы можете реакцией совершить одну атаку оружием.",
   pre="полуорк", need={"race": "^half-orc/|полуорк"}, asi=("str", "con"),
   fx=join(R("orcish_fury", "Орочье буйство", 1, "short"),
-          HIT("orcish_fury", "Орочье буйство", "weapon", dt="weapon", res="orcish_fury", res_name="Орочье буйство", cost="раз за короткий отдых")))
+          HIT("orcish_fury", "Орочье буйство", "weapon", dt="weapon", res="orcish_fury", res_name="Орочье буйство", cost="раз за короткий отдых"),
+          REACT("orcish_revenge", "Орочье буйство: удар в ответ", effect="strike", on="guard", guard="relentless", note="сразу после «Непоколебимой стойкости»")))
 
 F(B, "155-flames-of-phlegethos", "flames_of_phlegethos", "Пламя Флегетоса", "Flames of Phlegethos",
   "+1 к Интеллекту или Харизме (не выше 20). Бросая урон огнём от своего заклинания, вы можете перебросить любые «1», новый результат обязателен. "
@@ -593,9 +599,8 @@ F(B, "155-flames-of-phlegethos", "flames_of_phlegethos", "Пламя Флеге�
   "на 30 футов и тусклый ещё на 30, а существо в 5 футах, попавшее по вам рукопашной атакой, получает 1к4 урона огнём.",
   pre="тифлинг", need=TIEFLING, asi=("int", "cha"),
   fx={"spell_notes": ["Пламя Флегетоса: «1» на костях урона огнём можно перебросить один раз"]},
-  by=lambda a, name: STANCE("phlegethos", "Пламя Флегетоса", name, econ="free", rounds=1,
-                            note="когда накладываете заклинание с уроном огнём; до конца вашего следующего хода: 1к4 огнём тому, кто попал по вам рукопашной атакой в 5 фт.; "
-                                 "яркий свет 30 фт., тусклый ещё 30"))
+  by=lambda a, name: STANCE("phlegethos", "Пламя Флегетоса", name, econ="free", rounds=1, until="end", thorns={"dice": "1к4", "dt": "fire", "ft": 5},
+                            note="когда накладываете заклинание с уроном огнём; яркий свет 30 фт., тусклый ещё 30"))
 
 F(B, "156-fey-teleportation", "fey_teleportation", "Телепортация фей", "Fey Teleportation",
   "+1 к Интеллекту или Харизме (не выше 20). Вы говорите, читаете и пишете на Сильване. Вы знаете заклинание «Туманный шаг» и накладываете его раз за "
@@ -661,7 +666,9 @@ F(B, "164-poisoner", "poisoner", "Отравитель", "Poisoner",
   grants={"fixed": ["tool:poisoners-kit"], "choices": []},
   fx=HIT("potent_poison", "Яд отравителя", "2к8", dt="яд", per="hit", need="mark:potent_poison", hide=1, burn=1, once=1, auto=1, save=SAVE("con", 14, cond="poisoned", until="end", gate=1),
          cost="цель: спасбросок ТЕЛ Сл 14; провал — этот урон и «отравлен» до конца вашего следующего хода"),
-  by=lambda a, name: STANCE("potent_poison", "Сильнодействующий яд на оружии", name, econ="bonus", rounds=10, note="держится минуту или до первого попадания; тратит дозу"),
+  by=lambda a, name: join(STANCE("potent_poison", "Яд на оружие", name, econ="bonus", rounds=10, dose="potent_poison", note="держится минуту или до первого попадания"),
+                          ACT("potent_brew", "Изготовить дозы", name, econ="free", effect="none", brew={"dose": "potent_poison", "n": lambda c: c.prof, "price": 5000},
+                              opts=[("buy", "Материалы за 50 зм", ""), ("have", "Материалы уже есть", "")], note="нужен час работы с набором отравителя")),
   nums=lambda c, a: [f"за час работы и 50 зм — доз сильнодействующего яда: {c.prof}"])
 
 F(B, "165-fighting-initiate", "fighting_initiate", "Посвящённый в боевое искусство", "Fighting Initiate",

@@ -74,7 +74,7 @@
 
 /* Латунь: утопленное поле в латунной рамке */
 :root[data-style="brass"] :is(input:not([type=checkbox]):not([type=radio]), textarea, select, .ps-btn) { border-color: var(--brass-lo); box-shadow: inset 0 2px 4px rgb(0 0 0 / .4); }
-:root[data-style="brass"] :is(input, textarea, select):focus { box-shadow: inset 0 2px 4px rgb(0 0 0 / .4), 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); }
+:root[data-style="brass"] :is(input:not([type=checkbox]):not([type=radio]), textarea, select):focus { box-shadow: inset 0 2px 4px rgb(0 0 0 / .4), 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); }
 
 /* Нуар: строка с нижней чертой, ввод машинописью */
 

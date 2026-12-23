@@ -5,6 +5,7 @@ from pathlib import Path
 
 import seed  # noqa: F401
 from common import A, client, ok, q, x
+seed.free_sheets()        # здесь проверяют другое: игрок правит своего героя сам
 
 cid = seed.cid
 pl2 = client("pl2", create=False)

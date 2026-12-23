@@ -67,7 +67,7 @@
   <div class="night-txt">
     <b class="night-title">Идёт долгий отдых</b>
     <span>{{ n.heroes|map(attribute='name')|join(', ') }}</span>
-    <span class="muted small">{% if n.passed %}Прошло {{ n.passed_text }} из 8{% else %}8 часов{% endif %}{% if n.until %}, до {{ n.until }}{% endif %}{% if n.lodging %}<span class="night-sep" aria-hidden="true"> · </span>Ночлег: {{ LODGING_NAME[n.lodging] }}{% endif %}{% if n.guards %}<span class="night-sep" aria-hidden="true"> · </span>На страже: {{ n.guards|join(', ') }}{% endif %}</span>
+    <span class="muted small">{% if n.passed %}{{ n.passed_text }} из 8{% else %}8 часов{% endif %}{% if n.until %}, до {{ n.until }}{% endif %}{% if n.lodging %}<span class="night-sep" aria-hidden="true"> · </span>Ночлег: {{ LODGING_NAME[n.lodging] }}{% endif %}{% if n.guards %}<span class="night-sep" aria-hidden="true"> · </span>На страже: {{ n.guards|join(', ') }}{% endif %}</span>
     {% if n.zero %}<span class="night-warn small">{{ icon('u-warning') }} 0 хитов в начале отдыха, силы не вернутся: {{ n.zero|join(', ') }}</span>{% endif %}
     {% if combat %}<span class="night-warn small">{{ icon('u-combat') }} Идёт бой, отдых продолжится после него</span>{% endif %}
   </div>

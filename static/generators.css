@@ -55,7 +55,6 @@
 .gn-price { white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
 .gn-table th:not(:first-child):last-child, .gn-goods th:nth-child(n+2) { text-align: right; }
 .gn-two .gn-table th:last-child { text-align: left; }
-.gn-n-wide { width: 7.5em; }
 
 /* встреча */
 .gn-party { margin: 0; max-width: 80ch; }

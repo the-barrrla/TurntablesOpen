@@ -157,8 +157,6 @@
 /* плитки окна «Действие» и выбор способа характеристик — ячейки помельче */
 :root[data-style="sukno"] :is(.action-form .seg, .cw2 .seg:has(> .seg-opt)) { border-radius: var(--r-lg); }
 :root[data-style="sukno"] .action-form .seg :is(span, .seg-thumb) { border-radius: var(--r-md) !important; }
-/* подписи плиток в наборах с Alegreya Sans и PT Sans узкие — на телефоне почти не мельчают (action-win.css, --tile-k) */
-:root[data-style="sukno"]:is([data-font="alegreya"], [data-font="prata"], [data-font="oranienbaum"], [data-font="kurale"]) .action-form .type-seg { --tile-k: 5.3; }
 
 /* Пульт: «ящики» прописными, активная — подложка зон и полоса акцента сверху; сегменты квадратные */
 

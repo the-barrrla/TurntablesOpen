@@ -1,7 +1,8 @@
 """Механика черты в форме Мастера (turntables/homebrew.py): то, что лист и бой считают сами.
 
 Поля: magic — заклинания (определённые или на выбор), cast — от какой характеристики их Сл и атака и Сл спасбросков черты,
-hits — добавки «После попадания», reacts — реакции в ответ на попадание или урон, need — условия, без которых черту не взять.
+hits — добавки «После попадания», reacts — реакции в ответ на попадание или урон, acts — свои действия в окне действия,
+need — условия, без которых черту не взять.
 Строки хранятся в том же виде, что в форме. У правки и копии черты книги они добавляются к её правилам.
 
 Здесь — проверка формы (clean), правила листа и боя (rule, options), условия (install_need) и подписи (describe).
@@ -16,8 +17,8 @@ from turntables import inventory as I
 from turntables import proficiencies as P
 from turntables import subclass_mech as SM
 
-FIELDS = ["magic", "cast", "hits", "reacts", "need"]
-LISTS = ["magic", "hits", "reacts", "need"]
+FIELDS = ["magic", "cast", "hits", "reacts", "acts", "need"]
+LISTS = ["magic", "hits", "reacts", "acts", "need"]
 WAYS = [("free", "Сколько угодно"), ("long", "Раз за долгий отдых"), ("short", "Раз за короткий отдых"),
         ("long_slot", "Раз за долгий отдых, дальше ячейками"), ("short_slot", "Раз за короткий отдых, дальше ячейками"),
         ("slot", "Только ячейками"), ("ritual", "Только ритуалом")]
@@ -27,11 +28,19 @@ WHEN = [("weapon", "Любым оружием"), ("melee", "Рукопашным
 PER = [("turn", "Раз в ход"), ("hit", "Каждое попадание")]
 PLUS = [("", "Ничего"), ("prof", "Бонус мастерства")] + [(a["id"], "Модификатор " + a["short"]) for a in D.ABILITIES]
 UNTIL = [("start", "До начала следующего хода героя"), ("end", "До конца следующего хода героя"), ("", "Пока не снимут")]
-EFFECTS = [("resist", "Сопротивление урону"), ("reduce", "Урон меньше на кость"), ("half", "Урон атаки вдвое меньше"),
+EFFECTS = [("resist", "Сопротивление урону"), ("reduce", "Урон меньше на кость"), ("half", "Урон вдвое меньше"),
            ("back", "Урон обидчику"), ("ac", "Выше КД против атаки"), ("minus", "Кость из броска атаки"),
            ("dis", "Помеха атаке"), ("reroll", "Переброс атаки"), ("uncrit", "Критическое — обычным"),
            ("take", "Урон союзника — на себя"), ("vanish", "Невидимость")]
+ANY = ("resist", "reduce", "half", "back", "take", "vanish")      # могут ответить и на урон без броска атаки (огненный шар, ловушка)
 ON = [("me", "По герою"), ("ally", "По союзнику"), ("me ally", "По герою или союзнику")]
+ECON = [("action", "Действие"), ("bonus", "Бонусное действие"), ("free", "Без действия")]
+DOES = [("damage", "Урон"), ("heal", "Лечение"), ("temp", "Временные хиты"), ("none", "Без чисел")]
+# сколько держится состояние от действия: до хода героя или раунды; "" — без срока. LONG — успеет повториться спасбросок
+DUR = [("start", "До начала следующего хода героя"), ("end", "До конца следующего хода героя"), ("10", "1 минуту"), ("100", "10 минут"),
+       ("600", "1 час"), ("", "Пока не снимут")]
+LONG = ("10", "100", "600", "")
+AGAIN = [("", "Нет"), ("end", "В конце своих ходов"), ("hurt", "Когда получит урон")]
 NEEDS = [("lvl", "Уровень"), ("ability", "Характеристика"), ("prof", "Владение"), ("race", "Раса"), ("cls", "Класс"),
          ("bg", "Предыстория"), ("feat", "Другая черта"), ("cast", "Магия класса")]
 SMART = ("int", "wis", "cha")
@@ -145,7 +154,7 @@ def _reacts(rows, errs):
             row.update(dice=_roll(r, "dice", errs, "reacts", what, need=True), plus=_one(r.get("plus"), PLUS, ""))
             if e != "back" and row["dice"] and ("к" not in row["dice"] or "-" in row["dice"]):
                 errs.append(("reacts", f"{what}: впишите кость, например 1к8"))
-        if e in ("reduce", "resist"):
+        if e in ANY:
             row["any"] = bool(r.get("any"))
         if e == "resist":
             row["dts"] = [d for d in I.DAMAGE_TYPES if d in (r.get("dts") if isinstance(r.get("dts"), list) else [])]
@@ -158,6 +167,33 @@ def _reacts(rows, errs):
             row["on"] = "ally"
         if e == "vanish":
             row["on"] = "me"
+        out.append(row)
+    return out
+
+
+def _acts(rows, errs):
+    hb, out, taken = _hb(), [], set()
+    for r in hb._list(rows, 8):
+        if not isinstance(r, dict) or not any(r.get(k) for k in ("name", "dice", "save", "cond", "note")):
+            continue
+        name, e = hb._line(r.get("name"), 60), _one(r.get("effect"), DOES, "damage")
+        what = f"«{name}»" if name else "Действие"
+        row = {"key": _key(r, taken, "a"), "name": name, "econ": _one(r.get("econ"), ECON, "action"), "effect": e, "dice": "", "plus": "", "dt": "",
+               "save": "", "half": False, "cond": r.get("cond") if r.get("cond") in _conds() else "", "dur": "start", "again": "",
+               "area": hb._line(r.get("area"), 80), "note": hb._line(r.get("note"), 120), **_uses(r)}
+        if e != "none":
+            row.update(dice=_roll(r, "dice", errs, "acts", what, need=True), plus=_one(r.get("plus"), PLUS, ""))
+        if e == "damage":
+            row["dt"] = r.get("dt") if r.get("dt") in I.DAMAGE_TYPES else I.DAMAGE_TYPES[0]
+        if e in ("damage", "none") and r.get("save") in ABIL:          # лечение и временные хиты спасброска не просят
+            row.update(save=r["save"], half=bool(e == "damage" and r.get("half")))
+        if row["cond"]:
+            row["dur"] = _one(r.get("dur"), DUR, "start")
+            if row["save"] and row["dur"] in LONG:
+                row["again"] = _one(r.get("again"), AGAIN, "")
+        if e == "none" and not (row["cond"] or row["note"]):
+            errs.append(("acts", f"{what}: укажите, что будет при провале спасброска: состояние или пояснение" if row["save"]
+                         else f"{what}: укажите, что оно делает: кости, состояние или пояснение"))
         out.append(row)
     return out
 
@@ -192,7 +228,7 @@ def _need(rows, errs):
 
 def clean(raw, errs):
     return {"magic": _magic(raw.get("magic"), errs), "cast": _one(raw.get("cast"), CAST, ""), "hits": _hits(raw.get("hits"), errs),
-            "reacts": _reacts(raw.get("reacts"), errs), "need": _need(raw.get("need"), errs)}
+            "reacts": _reacts(raw.get("reacts"), errs), "acts": _acts(raw.get("acts"), errs), "need": _need(raw.get("need"), errs)}
 
 
 # --------------------------------------------------------------------------------------------------------------
@@ -311,10 +347,29 @@ def _react(f, r):
     return res, lambda a, _name: FD.REACT(key, name, **kw, **({"dc": FD.dc(a)} if e == "back" else {}))
 
 
+def _act(f, r):
+    """Своё действие: заготовка окна действия (subclass_mech.py) — кости, спасбросок целей, состояние со сроком и счётчик."""
+    name, key = r["name"] or f["name"], _set_id(f, r)
+    res, kw = _counter(r, key, name)
+    kw.update({k: r[k] for k in ("econ", "effect", "dt", "save", "half", "cond", "area", "note") if r[k]})
+    if r["dice"]:
+        kw["dice"] = _dice(r["dice"], r["plus"])
+    if r["cond"] and r["dur"]:
+        kw.update({"until": r["dur"]} if r["dur"] in ("start", "end") else {"rounds": int(r["dur"])})
+    if r["again"]:
+        kw["resave"] = r["again"]
+    return res, lambda a, feat: FD.ACT(key, name, feat, **kw, **({"dc": FD.dc(a)} if r["save"] else {}))
+
+
+def _saves(f):
+    """Нужна ли черте своя Сл: спасбросок после удара, у обидчика или у целей действия."""
+    return any(r["save"] for k in ("hits", "reacts", "acts") for r in f.get(k) or [])
+
+
 def rule(f, out):
     """Добавляет к правилу черты out ({"picks", "fx", …}) заданное в форме."""
     more, picks = _spells(f)
-    parts = [_hit(f, r) for r in f.get("hits") or []] + [_react(f, r) for r in f.get("reacts") or []]
+    parts = [one(f, r) for k, one in (("hits", _hit), ("reacts", _react), ("acts", _act)) for r in f.get(k) or []]
     more += [dict(res, lvl=1) for res, _by in parts if res]
     if picks:
         out.setdefault("picks", []).extend(picks)
@@ -329,7 +384,7 @@ def rule(f, out):
     if parts:
         book = out.get("by")
         out["by"] = lambda a, name: FD.join(book(a, name) if book else {}, *[by(a, name) for _res, by in parts])
-    if f.get("magic") or any(r["save"] for r in (f.get("hits") or []) + (f.get("reacts") or [])):
+    if f.get("magic") or _saves(f):
         out["dc_line"] = lambda c, a: FD.dc_line(c, a)
     return out
 
@@ -424,6 +479,18 @@ def _react_text(r):
     return ", ".join(x for x in (text, "" if e in ("take", "vanish") else dict(ON)[r["on"]].lower(), _uses_text(r), r["note"]) if x)
 
 
+def _act_text(r):
+    e = r["effect"]
+    parts = [{"damage": f"урон {_plus(r)} {_hb()._DT_IN[r['dt']][0] if r['dt'] else ''}", "heal": f"лечение {_plus(r)}",
+              "temp": f"временные хиты: {_plus(r)}"}.get(e, "")]
+    cond = r["cond"] and SM.cond_text({"cond": r["cond"], **({"until": r["dur"]} if r["dur"] in ("start", "end") else {"rounds": int(r["dur"] or 0)}),
+                                       "resave": r["again"]}).replace("вашего следующего хода", "следующего хода героя")
+    if r["save"]:
+        parts.append(f"спасбросок {SHORT[r['save']]}" + (", при успехе половина" if r["half"] else ""))
+        cond = cond and f"при провале — {cond}"
+    return ", ".join(x for x in parts + [cond, r["area"], _uses_text(r), r["note"]] if x)
+
+
 def _spell_text(r):
     since = f", с {r['lvl']} уровня" if r["lvl"] > 1 else ""
     if r["kind"] == "one":
@@ -439,7 +506,8 @@ def describe(f):
     named = lambda r, text: (r["name"] + ": " if r["name"] else "") + text      # noqa: E731
     spells = "; ".join(_spell_text(r) for r in f.get("magic") or [])
     f["gives"] = [["Заклинания", spells]] * bool(spells) + [["Удар", named(r, _hit_text(r))] for r in f.get("hits") or []] \
-        + [["Реакция", named(r, _react_text(r))] for r in f.get("reacts") or []]
+        + [["Реакция", named(r, _react_text(r))] for r in f.get("reacts") or []] \
+        + [[dict(ECON)[r["econ"]] if r["econ"] != "free" else "Умение", named(r, _act_text(r))] for r in f.get("acts") or []]
 
 
 def _conds():
@@ -469,5 +537,6 @@ def need_lists():
 def form_options():
     names = {c["id"]: c["name"] for c in D.CONDITIONS}
     return {"ways": WAYS, "cast": CAST, "when": WHEN, "per": PER, "plus": PLUS, "until": UNTIL, "effects": EFFECTS, "on": ON, "needs": NEEDS,
+            "econ": ECON, "does": DOES, "dur": DUR, "long": LONG, "again": AGAIN,
             "conds": [[c, names[c]] for c in _conds()], "schools": _schools(), "classes": [[c["id"], c["name"]] for c in caster_classes()],
             "lists": need_lists()}

@@ -38,8 +38,10 @@ def install(a):
         dodge = next(iter(specs(ch["calc"], "dodge")), None)
         if not cast and not dodge:
             return None
-        die, con, left, _ = a.hit_dice_info(ch, a.load_char_state(ch["id"]))
-        return {"die": die, "con": con, "left": max(0, left), "dodge": dodge["name"] if dodge else "", "cast": cast["name"] if cast else "", "res": res}
+        st = a.load_char_state(ch["id"])
+        die, con, left, _ = a.hit_dice_info(ch, st)
+        pools = [p for p in a.hit_dice_pools(ch, st) if p["left"]]
+        return {"die": die, "pools": pools if len(pools) > 1 else None, "con": con, "left": max(0, left), "dodge": dodge["name"] if dodge else "", "cast": cast["name"] if cast else "", "res": res}
 
     app.jinja_env.globals["feat_hit_dice"] = view
 
@@ -55,11 +57,15 @@ def install(a):
             return s, CR.to_int(f.get("hd_cast"), 0)
         return None, None
 
+    def picked_die(f):
+        """Вид кости у мультикласса: у «Уклонения» и у заклинания в окне свои списки."""
+        return CR.to_int(f.get("hd_die_dodge" if f.get("type") == "common" else "hd_die"), 0) or None
+
     def problems(opts, f, way, st):
         s, v = chosen(opts, f, way)
         if s is None:
             return []
-        die, _, left, _ = a.hit_dice_info(opts["ch"], st)
+        die, _, left, _ = a.hit_dice_info(opts["ch"], st, picked_die(f))
         if left <= 0:
             return [f"«{s['name']}»: костей хитов не осталось."]
         return [] if 1 <= v <= die else [f"«{s['name']}»: на к{die} выпадает от 1 до {die}."]
@@ -71,8 +77,7 @@ def install(a):
         s, v = chosen(opts, f, way)
         if s is None:
             return
-        die, _, _, _ = a.hit_dice_info(opts["ch"], st)
-        st["hd_used"] += 1
+        die = a.hit_die_spend(opts["ch"], st, a.hit_dice_info(opts["ch"], st, picked_die(f))[0])
         head = f"{s['name']}: кость хитов к{die} — выпало {v}"
         if s["when"] == "dodge":
             heal, why = a.hit_die_heal(opts["ch"], st, v, low=1)

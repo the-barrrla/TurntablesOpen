@@ -1,5 +1,7 @@
 {# Инвентарь на листе персонажа: атаки, КД, деньги, предметы. inv — inventory_view(), eq — справочник. #}
 {% import "_books.html" as tome with context %}
+{% from "_lock_rows.html" import lock_wait with context %}
+{% from "_day_chips.html" import day_chips %}
 <section class="card inventory" id="inventory">
   <div class="section-head">
     <h2>Снаряжение</h2>
@@ -8,6 +10,7 @@
 
   {# обновляется сам, когда Мастер меняет деньги или предметы (live.js, data-live) #}
   <div id="inv-live" data-live>
+  {% if inv.editable %}{{ lock_wait(ch) }}{% endif %}
   <div class="inv-stats">
     <div><span class="trk-label">КД по снаряжению</span><b data-auto-ac="pc-{{ ch.id }}">{{ xv(inv.ac, ex.ac_inv) }}</b><small class="muted" data-ac-how="pc-{{ ch.id }}">{{ inv.ac_how }}</small></div>
     <div class="{{ 'inv-over' if inv.attuned > inv.attune_limit }}"><span class="trk-label">Настройка</span><b>{{ inv.attuned }} / {{ xv(inv.attune_limit, ex.attune) }}</b></div>
@@ -73,7 +76,7 @@
         {% if pk %}<div class="pk-contents">{{ pk.text }}</div>{% elif it.data.notes %}<div class="small pre">{{ it.data.notes }}</div>{% endif %}
       </div>
       {% if inv.editable %}
-      <form method="post" action="{{ url_for('item_edit', iid=it.id) }}" class="inv-actions">
+      <form method="post" action="{{ url_for('item_edit', iid=it.id) }}" class="inv-actions" id="inv-f-{{ it.id }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         {% if pk %}<button type="button" class="btn btn-small pk-unpack" data-iid="{{ it.id }}" data-pack-open="{{ url_for('item_unpack', iid=it.id) }}" data-pack-w="{{ 1 if inv.weight_show else 0 }}" data-pack='{{ pk|tojson }}'>{{ icon('u-backpack') }} Распаковать</button>{% endif %}
         {% if it.kind in ('consumable', 'ammo', 'treasure', 'gear', 'other') and not it.data.charges_max %}
@@ -97,6 +100,9 @@
         <button type="button" class="btn btn-small btn-ghost inv-edit" title="Изменить" aria-label="Изменить" data-item-edit='{{ {"id": it.id, "name": it.name, "kind": it.kind, "qty": it.qty, "weight": it.weight, "data": it.data}|tojson }}'>✎</button>
         <button class="li-del" name="action" value="delete" data-sure="Убрать «{{ it.name|e }}» из инвентаря?" title="Удалить" aria-label="Удалить">{{ icon('u-trash') }}</button>
       </form>
+      {% endif %}
+      {{ day_chips(it, 'inv-f-' ~ it.id if inv.editable) }}
+      {% if inv.editable %}
       {% if it.qty > 0 %}
       <details class="inv-deposit">
         <summary class="small">Положить в общую добычу</summary>

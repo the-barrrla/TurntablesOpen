@@ -1,0 +1,95 @@
+/* Общая основа стилей печатного листа: снимает рамки и щиты классического вида (sheet-print.css), дальше каждый стиль рисует своё.
+   --d — плотность 0…1 (ползунок «Компактность»): --sp сжимает отступы, --fs чуть уменьшает буквы. Работает и на классическом листе. */
+html { --d: 0; --fsu: 1; --sp: calc(1 - .68 * var(--d)); --fs: calc(var(--fsu) * (1 - .1 * var(--d))); }
+.p1 .cols, .flow-body { zoom: var(--fs); }
+.page { isolation: isolate; }
+.deco { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.deco > svg, .over { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.medal .ph { display: block; width: 100%; height: 100%; overflow: hidden; border-radius: 50%; }
+.medal .ph > img { display: block; width: 100%; height: 100%; border-radius: 0; object-fit: cover; object-position: var(--px, 50%) var(--py, 0%); background: none; transform: scale(var(--pz, 1)); transform-origin: var(--px, 50%) var(--py, 20%); }
+.medal .sign { display: grid; place-items: center; color: var(--accent); } .medal .sign svg { width: 66%; height: 66%; fill: none; stroke: currentColor; stroke-width: 1.4; } .medal .sign text { font: var(--head-weight, 700) 16px var(--head); fill: currentColor; stroke: none; text-anchor: middle; } html:not([data-skin]) .medal .sign, [data-skin="rose"] .medal .sign { background: var(--paper); } .medal .sign.let svg { width: 100%; height: 100%; }
+html[data-fade] .medal .ph > img { mask-image: linear-gradient(90deg, transparent, #000 var(--fade) calc(100% - var(--fade)), transparent), linear-gradient(transparent, #000 var(--fade) calc(100% - var(--fade)), transparent); mask-composite: intersect; }
+html[data-fade] .medal:not(.photo) { background: none !important; border-color: transparent !important; box-shadow: none !important; } html[data-fade] .medal:not(.photo) .ph { background: none !important; box-shadow: none !important; } html[data-fade] .medal:not(.photo)::after { display: none; }
+.cols.two.one { grid-template-columns: minmax(0, 1fr) !important; } .cols.two:has(> [hidden]) { grid-template-columns: minmax(0, 1fr) !important; }
+.fl.cols.two { row-gap: 4mm; }
+.col .gear { columns: 1 !important; } .col .pers { grid-template-columns: minmax(0, 1fr) !important; } .col .pers dd { min-height: 0; } .col .coins { gap: 1mm; }
+.col > .notes-fl { flex: 1 1 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+.fl.cols.two .in-skills .rows { max-height: none; } .fl.cols.two > * { min-width: 0; }
+/* те же приёмы плотности — классическому листу */
+html:not([data-skin]) .p1 { gap: calc(3mm * var(--sp)); } html:not([data-skin]) .page.flow { gap: calc(2mm * var(--sp)); }
+html:not([data-skin]) .band .abil { height: calc(27mm - 5mm * var(--d)); } html:not([data-skin]) .col { gap: calc(2.6mm * (.4 + .6 * var(--sp))); } html:not([data-skin]) .stat { height: calc(20mm - 5mm * var(--d)); }
+html:not([data-skin]) .box { padding-top: calc(3.6mm * (.6 + .4 * var(--sp))); } html:not([data-skin]) .flow-body { gap: calc(3.4mm * (.45 + .55 * var(--sp))); }
+.sk, .sp { padding-block: calc(.6mm * var(--sp)); } .rows li { padding-bottom: calc(.2mm * var(--sp)); } .atk td { padding-block: calc(.8mm * var(--sp)); } .pers dd { min-height: calc(6mm * var(--sp)); }
+.flow-body > .notes-fl { min-height: calc(26mm - 10mm * var(--d)); } .box.story { margin-top: calc(3mm * var(--sp)); } .prof dt { margin-top: calc(1mm * var(--sp)); }
+[data-skin] { --rule: .4pt solid var(--line); --rowsize: 8.8pt; --h: 11pt; --orn: var(--accent); }
+[data-skin] .page { background: var(--paper); gap: 0; }
+[data-skin] .page::before { display: none; }
+[data-skin] .page > :is(.hero, .band, .cols) { position: relative; }
+[data-skin] :is(.abil, .stat.ac) .sh, [data-skin] .divider { display: none; }
+[data-skin] .box { border: 0; border-radius: 0; background: none; padding: 0; }
+[data-skin] .col > .box.grow, [data-skin] .col > div.grow { padding-top: 0; }
+[data-skin] .box > h3 { position: static; transform: none; margin: 0 0 calc(1.4mm * var(--sp)); padding: 0; background: none; font: var(--head-weight) var(--h)/1.1 var(--head); letter-spacing: 0; }
+[data-skin] .box > h3 span::before, [data-skin] .box > h3 span::after { content: none; }
+[data-skin] .cols { padding: 0; gap: 6mm; }
+[data-skin] .col { gap: calc(4.5mm * (.35 + .65 * var(--sp))); }
+[data-skin] .stat { border: 0; border-radius: 0; background: none; height: auto; }
+[data-skin] .stat small, [data-skin] .hp-row small, [data-skin] .hp-sub small, [data-skin] .facts small { font-family: var(--label, var(--body)); letter-spacing: .04em; font-size: 6.6pt; }
+[data-skin] .rows { gap: 0; padding-left: .5mm; }
+[data-skin] .rows li { grid-template-columns: 2.6mm 6.4mm 1fr; padding: calc(.55mm * var(--sp)) 0; border-bottom: .3pt solid var(--line); }
+[data-skin] .rows li:last-child, [data-skin] .sk:last-child { border-bottom: 0; }
+[data-skin] .rows b { font-size: var(--rowsize); }
+[data-skin] .rows span { font-size: calc(var(--rowsize) - .3pt); overflow: visible; text-overflow: clip; letter-spacing: -.005em; }
+[data-skin] .rows small { font-size: 5.8pt; letter-spacing: 0; }
+[data-skin] .box.grow > .rows { flex: 1; align-content: space-between; }
+[data-skin] .in-skills .rows { max-height: 135mm; }
+[data-skin] .hp-row b { min-height: 8mm; line-height: 8mm; }
+[data-skin] .hp-sub { grid-template-columns: auto 1fr; gap: 4mm; border-top: 0; }
+[data-skin] .hp-sub .ds { grid-template-columns: auto auto; justify-content: start; gap: .4mm 3mm; }
+[data-skin] .hp-sub .ds small { grid-column: 1 / -1; width: auto; white-space: nowrap; }
+[data-skin] .atk td, [data-skin] .uses li, [data-skin] .sp, [data-skin] .sk, [data-skin] .gear li, [data-skin] .pers dd { border-bottom: .3pt solid var(--line); }
+[data-skin] .atk th { font-family: var(--label, var(--body)); letter-spacing: .02em; text-transform: none; font-size: 7pt; }
+[data-skin] .atk td { padding: calc(1mm * var(--sp)) .4mm; }
+[data-skin] .prof dt, [data-skin] .pers dt { font-family: var(--label, var(--body)); letter-spacing: 0; text-transform: none; font-size: 7.4pt; font-weight: 700; }
+[data-skin] .pers { grid-template-columns: 25mm 1fr; }
+[data-skin] .pill { border: 0; background: none; padding: 0; border-radius: 0; }
+[data-skin] .sl-h { font: var(--head-weight) calc(var(--h) - .6pt)/1.1 var(--head); border-bottom-width: .5pt; }
+[data-skin] .foot { font-style: normal; letter-spacing: 0; padding-top: calc(2mm * var(--sp)); }
+[data-skin] .vig { flex: 1 1 0; min-height: 0; background: center / contain no-repeat; }
+[data-skin] .medal { background: none; padding: 0; box-shadow: none; border-radius: 0; }
+[data-skin] .medal .ph { border-radius: 0; }
+[data-skin] .facts { justify-content: start; }
+[data-skin] .facts span { border-bottom: 0; }
+[data-skin] .flow-body { padding: 0; gap: calc(5mm * (.35 + .65 * var(--sp))); }
+[data-skin] .hero { padding: 0; }
+[data-skin] .coin { border-radius: 0; background: none; }
+[data-skin] .box.notes { margin: 0; }
+[data-skin] .gear { columns: 2; }
+[data-skin] .page .cols.two { grid-template-columns: 1fr 1fr; margin: 0; }
+[data-skin] .page * { font-variant-numeric: lining-nums !important; }
+[data-skin]:not([data-orn2]) .corner, [data-skin][data-orn2=""] .corner { display: none; }
+
+
+/* портрет с другой стороны; своя бумага без фона */
+[data-port="left"] .p1 .medal { order: -1; } [data-port="right"] .p1 .medal { order: 2; }
+/* своё украшение вместо родной рамки стиля: рамка прячется, поля подбираются под толщину узора */
+[data-orn2] :is(.corner, [data-d="mapframe"], [data-d="ribbons"], [data-d="sides"], [data-d="vine"], [data-d="mosaic"], [data-d="ground"], [data-d="side"], [data-d="base"], .gostframe) { display: none !important; }
+[data-orn2] .page::before { display: none; }
+.edge { color: var(--orn, var(--accent)); overflow: visible; }
+[data-skin="eclipse"] { --orn: #c04a33; --orn-2: #e0a070; } [data-skin="deco"] { --orn: #b98d35; --orn-2: #b98d35; } [data-skin="gazette"] { --orn-2: #15130f; } [data-skin="night"] { --orn-2: #cfe0ff; } [data-skin="dossier"] { --orn-gap: var(--sheet); } [data-skin="arcade"] { --orn-2: var(--mid); }
+[data-skin="stitch"][data-orn2] .page { padding: 14mm 14mm 11mm; } [data-skin="codex"][data-orn2] .page { padding-top: 15mm; padding-bottom: 11mm; } [data-skin="codex"][data-orn2] .p1 > .band { left: 11mm; }
+[data-skin="codex"][data-orn2] :is(.p1 .cols, .flow .flow-body) { margin-bottom: 2mm; } [data-skin="blueprint"][data-orn2] .page { padding: 12mm 13mm 10mm; } [data-skin="blueprint"][data-orn2] .p1 .hero-txt, [data-skin="blueprint"][data-orn2] .hero.small { margin-right: 0; } [data-skin="blueprint"][data-orn2] .page.flow > .foot { right: 16mm; bottom: 13mm; }
+[data-skin="gazette"][data-orn2] .page { padding: 12mm 13mm 10mm; } [data-skin="rose"][data-orn2] .page { padding: 10mm 12mm 9mm; } [data-skin="rose"][data-orn2] .page.flow { padding: 14mm 15mm 11mm; } [data-skin="table"][data-orn2] .page { padding: 11mm 12.5mm 9mm; }
+[data-skin="arcade"][data-orn2] .page { padding: 12mm 13mm 9mm; } [data-skin="arcade"][data-orn2] .foot { background: none !important; color: var(--ink) !important; margin: 0 !important; }
+[data-skin="night"][data-orn2] .foot, [data-skin="eclipse"][data-orn2] .foot, [data-skin="deco"][data-orn2] .foot { margin-bottom: 2mm; }
+[data-skin="field"][data-orn2] .page { padding: 13mm 12mm 11mm 27mm; }
+/* классический лист: «Инициатива» не касается рамки, навыки не обрезаются, «Привязанности» не налезают на текст */
+html:not([data-skin]) .stat small { letter-spacing: 0; font-size: 6.2pt; } html:not([data-skin]) .rows li { grid-template-columns: 3mm 6.4mm 1fr; } html:not([data-skin]) .rows span { letter-spacing: -.01em; overflow: visible; }
+html:not([data-skin]) .pers { grid-template-columns: 27mm 1fr; } html:not([data-skin]) .hp-sub .ds { grid-template-columns: auto auto; gap: .4mm 3mm; } html:not([data-skin]) .hp-sub .ds small { grid-column: 1 / -1; width: auto; white-space: nowrap; letter-spacing: .04em; }
+html:not([data-skin]) .in-skills > .rows { flex: 1; align-content: space-between; max-height: 135mm; } .box.story > p { font-size: 8.4pt; }
+/* высокая плотность: заклинание в одну строку, вещи и личность теснее */
+[data-tight] .fl-cols.spells { column-gap: 4mm; } [data-tight] .sp { flex-wrap: nowrap; gap: 0 1mm; } [data-tight] .sp b { flex: 0 1 auto; min-width: 0; line-height: 1.1; } [data-tight] .sp small { flex: 1 0 auto; text-align: right; font-size: 6.2pt; white-space: nowrap; } [data-tight] .sp .tag { flex: none; }
+[data-tight] .gear { column-gap: 3mm; } [data-tight] .gear li { font-size: 7.6pt; line-height: 1.15; gap: 1mm; } [data-tight] .pers { font-size: 7.8pt; line-height: 1.2; } [data-tight] .story-txt { font-size: 7.6pt; line-height: 1.25; max-height: 44mm; } [data-tight] .notes-fl .lines { min-height: 0; }
+.story-txt p { max-height: none; } .cols.two.three { grid-template-columns: 1.25fr 1fr 1fr; } .cols.two.three .pers { grid-template-columns: minmax(0, 1fr); } .cols.two.three .pers dd { min-height: 0; } .cols.two.three > * { min-width: 0; }
+/* последняя ступень, когда двух страниц не хватает: вещи, личность, владения и предыстория — тремя ровными колонками */
+.pack { columns: 3; column-gap: 5mm; } .pack > * { margin: 0 0 2mm; } .pack .box, .pack .gear, .pack > *, .pack .story-txt { break-inside: auto; box-decoration-break: clone; -webkit-box-decoration-break: clone; } .pack .gear { columns: 1; } .pack .box.story { margin: 0; } .pack h3 { break-after: avoid; } .pack .story-txt { max-height: none; } .pack .pers { display: block; } .pack .pers dd { min-height: 0; margin: 0 0 .6mm; } .pack .coins { break-inside: avoid; gap: 1mm; } .pack p { orphans: 2; widows: 2; }
+.col .hp-sub { flex-wrap: wrap; } .rows li > span { min-width: 0; }

@@ -13,6 +13,7 @@ from turntables import dnd_data as D
 from turntables import inventory as I
 from turntables import lss_import as L
 from turntables import proficiencies as P
+seed.free_sheets()        # здесь проверяют другое: игрок правит своего героя сам
 
 gm, pl = seed.gm, client("pl")
 cid = seed.cid

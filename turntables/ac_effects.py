@@ -1,4 +1,5 @@
 """Explicit temporary AC effects. Durations use game rounds/turns, never wall time."""
+from turntables import multiclass as MC
 from turntables import race_copy
 
 SPECS = {
@@ -103,19 +104,19 @@ def tick(st,who=None,when=None):
 
 
 def applies(key,calc,armor,shield,weapons,state):
-    cls=(calc.get('cls') or {}).get('id'); sub=(calc.get('subclass') or {}).get('id')
-    race=calc.get('race'); sr=calc.get('subrace') or {}; level=calc.get('level',1)
+    of=lambda cls,sub: MC.sub_lv(calc,cls,sub)          # уровень класса с этим подклассом, иначе 0
+    race=calc.get('race'); sr=calc.get('subrace') or {}
     incapacitated=any(c['key'] in ('incapacitated','unconscious','paralyzed','petrified','stunned') for c in state.get('conditions',[]))
-    if key=='bladesong': return cls=='wizard' and sub=='bladesinging' and level>=2 and not shield and (not armor or armor['data'].get('armor_cat')=='light') and not any('two_handed' in w['data'].get('props',[]) for w in weapons) and not incapacitated
-    if key=='agile-parry': return cls=='monk' and sub=='kensei' and level>=3 and not armor and not shield and any(w['data'].get('srd') in calc.get('fx',{}).get('kensei',[]) and not w['data'].get('ranged') for w in weapons) and not incapacitated
-    if key=='astral-body': return cls=='monk' and sub=='astral_self' and level>=17 and not incapacitated
+    if key=='bladesong': return of('wizard','bladesinging')>=2 and not shield and (not armor or armor['data'].get('armor_cat')=='light') and not any('two_handed' in w['data'].get('props',[]) for w in weapons) and not incapacitated
+    if key=='agile-parry': return of('monk','kensei')>=3 and not armor and not shield and any(w['data'].get('srd') in calc.get('fx',{}).get('kensei',[]) and not w['data'].get('ranged') for w in weapons) and not incapacitated
+    if key=='astral-body': return of('monk','astral_self')>=17 and not incapacitated
     if key=='brittle-shell': return race_copy.has(race,'isetsu','Хрупкий панцирь')
     if key.startswith('manikin-'):
         return race_copy.has(race,'manikin','Модульное золочение') and ('armor:heavy' if key=='manikin-heavy' else 'armor:medium') in calc['proficiencies']['owned']
     if key=='multiattack-defense': return 'multiattack_defense' in [x for v in calc.get('chosen',{}).values() for x in v]
     if key=='shell-defense': return race_copy.has(race,'tortle','Панцирная защита')
     if key=='shifting': return race_copy.has(race,'shifter','Смена формы') and sr.get('id')=='beasthide' and race_copy.kept(sr,'Особенности смены формы')
-    if key=='arcane-deflection': return cls=='wizard' and sub=='war_magic' and level>=2
+    if key=='arcane-deflection': return of('wizard','war_magic')>=2
     if key=='defensive-duelist':
         from turntables import inventory
         return 'defensive_duelist' in calc.get('feat_ids',[]) and any('finesse' in w['data'].get('props',[]) and inventory.proficient_with(w['data'].get('srd'),calc) for w in weapons)

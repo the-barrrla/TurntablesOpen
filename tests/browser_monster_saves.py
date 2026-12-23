@@ -47,10 +47,10 @@ def launch(p):
 
 STATE = """(() => { const f = document.getElementById('action-form'), v = (n) => { const e = f.elements[n]; return e ? (e.length !== undefined && !e.tagName ? '' : e.value) : null; };
   return {type: f.querySelector('input[name=type]:checked').value, gs: document.getElementById('gs_on').checked, gs_disabled: document.getElementById('gs_on').disabled,
-          ab: v('gs_ab'), dc: v('gs_dc'), half: document.getElementById('gs_half').checked, dtype: v('dtype'),
+          ab: v('gs_ab'), dc: v('gs_dc'), half: document.getElementById('gs_half').value === '1', dtype: v('dtype'),
           effect: (f.querySelector('input[name=effect]:checked') || {}).value, cond: v('cond'), rounds: v('cond_rounds'),
-          sab: v('cond_save_ab'), sdc: v('cond_save_dc'), hint: document.getElementById('monster-hint').textContent,
-          srcVisible: !!document.getElementById('src-monster').getClientRects().length, desc: v('desc')}; })()"""
+          sab: v('cond_save_ab'), sdc: v('cond_save_dc'), hint: document.getElementById('gs-pills').innerText + ' ' + document.getElementById('aw-nl').textContent, card: document.getElementById('aw-picked').innerText,
+          tab: f.querySelector('.aw-tabs label.on').innerText.trim(), desc: v('desc')}; })()"""
 
 with sync_playwright() as p:
     b = launch(p)
@@ -62,17 +62,23 @@ with sync_playwright() as p:
     pg.fill("[name=username]", "gm"); pg.fill("[name=password]", "secret12"); pg.press("[name=password]", "Enter")
     pg.wait_for_load_state("load")
     pg.goto(f"{BASE}/campaign/{cid}/action?actor=en:{snake}")
-    pg.wait_for_selector("#src-monster")
+    TILE = lambda n: f"[data-sel=src-monster][data-v='{n}']"      # noqa: E731
+    pg.wait_for_selector(TILE(1))
+    pick = lambda n: (pg.locator(TILE(n)).is_visible() or pg.click("[data-a=pick][data-v=all]"), pg.click(TILE(n)), pg.wait_for_timeout(250))      # noqa: E731
+    aim = lambda: pg.click(f".aw-t[data-k='pc:{torin}']")      # noqa: E731
 
-    pg.select_option("#src-monster", "2")
+    later = pg.locator("button", has_text="Позже")
+    if later.count() and later.first.is_visible():
+        later.first.click()                      # окно «Инициатива» в начале боя
+    pick(2); aim()
     s = pg.evaluate(STATE)
-    ok(s["type"] == "feature" and s["srcVisible"] and s["gs"] and not s["gs_disabled"] and s["ab"] == "dex" and s["dc"] == "14" and s["half"],
-       "«Дыхание»: вкладка «Умение», спасбросок ЛОВ Сл 14, половина при успехе")
-    ok(s["effect"] == "damage" and s["dtype"] == "огонь" and "10к6" in s["hint"] and "в среднем" not in s["hint"] and s["desc"].startswith("Дыхание"),
+    ok(s["type"] == "feature" and s["tab"] == "Действия" and s["gs"] and not s["gs_disabled"] and s["ab"] == "dex" and s["dc"] == "14" and s["half"],
+       "«Дыхание» — на той же вкладке «Действия»: спасбросок ЛОВ Сл 14, половина при успехе")
+    ok(s["effect"] == "damage" and s["dtype"] == "огонь" and "Выпало на 10к6" in s["hint"] and s["desc"].startswith("Дыхание"),
        "вид урона «огонь», подсказка: " + s["hint"])
-    ok(s["hint"].startswith("Спасбросок Ловкости Сл 14"), "подсказка начинается со «Спасбросок Ловкости Сл 14»")
+    ok("ЛОВ, Сл 14" in s["hint"] and "половина урона" in s["hint"], "плашки: кто бросает и что получит спасшийся")
 
-    pg.select_option("#src-monster", "3")
+    pick(3); aim()
     s = pg.evaluate(STATE)
     ok(s["type"] == "feature" and s["ab"] == "wis" and s["dc"] == "13" and not s["half"] and s["effect"] == "none", "«Ужасающее присутствие»: МДР Сл 13, без урона")
     ok(s["cond"] == "frightened" and s["rounds"] == "10" and s["sab"] == "wis" and s["sdc"] == "13",
@@ -82,21 +88,21 @@ with sync_playwright() as p:
     ok(shown[0].lower().startswith("испуган") and shown[1] == "Мудрость" and shown[2] == "Мудрость",
        f"выпадающие списки показывают подставленное: {shown}")
 
-    pg.select_option("#src-monster", "1")
+    pick(1); pg.wait_for_selector("#atk-d1")          # цель осталась прежней: сменили только действие
     s = pg.evaluate(STATE)
-    ok(s["type"] == "attack" and s["cond"] == "" and s["sab"] == "" and "+7 к попаданию" in s["hint"], "«Укус» — снова «Атака», подстановка спасброска убрана")
+    ok(s["type"] == "attack" and s["cond"] == "" and s["sab"] == "" and "+7" in s["card"], "«Укус» — снова «Атака», подстановка спасброска убрана")
     ok(pg.locator("#atk-box").is_visible(), "у «Укуса» — окно броска атаки")
 
     pg.goto(f"{BASE}/campaign/{cid}/action?actor=en:{snake}&ty=feature&econ=action&pick=src-monster%3D2")
-    pg.wait_for_selector("#src-monster")
+    pg.wait_for_selector("#aw-picked")
     pg.wait_for_timeout(200)
     s = pg.evaluate(STATE)
     ok(s["type"] == "feature" and s["gs"] and s["dc"] == "14" and s["dtype"] == "огонь", "ссылка панели хода открывает окно уже с «Дыханием»")
     if os.environ.get("VTT_SHOTS"):
         pg.screenshot(path=os.path.join(os.environ["VTT_SHOTS"], "monster-breath.png"), full_page=True)
 
-    pg.fill("#amount", "30")
-    pg.locator(f"#action-form input[name=target][value='pc:{torin}']").evaluate("i => { i.checked = true; i.dispatchEvent(new Event('change', {bubbles: true})); }")
+    aim()
+    pg.fill("#aw-n", "30")
     later = pg.locator("button", has_text="Позже")
     if later.count() and later.first.is_visible():
         later.first.click()                      # окно «Инициатива» в начале боя

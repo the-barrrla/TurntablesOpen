@@ -10,8 +10,8 @@ ok(len(RS.SURGE) == 50 and RS.surge_row(1)[0] == 1 and RS.surge_row(100)[0] == 5
 ok(RS.check_recovery([1, 2], 3, {1: 1, 2: 1}) == "" and "больше 3" in RS.check_recovery([2, 2], 3, {2: 2})
    and "6 круга" in RS.check_recovery([6], 9, {6: 1}) and "Потраченных ячеек 2" in RS.check_recovery([2], 3, {1: 1}),
    "восстановление: сумма кругов, не выше 5, только потраченные")
-ok(RS.recovery_limit({"cls": {"id": "wizard"}, "level": 5})[2] == 3 and RS.recovery_limit({"cls": {"id": "druid"}, "subclass": {"id": "land"}, "level": 2})[1] == "natural_recovery",
-   "у волшебника — Магическое, у друида Земли — Естественное")
+ok(RS.recoveries({"cls": {"id": "wizard"}, "level": 5})[0][2] == 3 and RS.recoveries({"cls": {"id": "druid"}, "subclass": {"id": "land"}, "level": 2})[0][1] == "natural_recovery"
+   and not RS.recoveries({"cls": {"id": "druid"}, "subclass": {"id": "moon"}, "level": 2}), "у волшебника — Магическое, у друида Земли — Естественное")
 
 gm, pl, pl2 = client("gm", admin=True, create=False), client("pl", create=False), client("pl2", create=False)
 cid = q("SELECT id FROM campaigns WHERE status='current'")[0]["id"]

@@ -6,6 +6,7 @@ import re
 
 from common import *
 import seed  # noqa: F401
+seed.free_sheets()        # здесь проверяют другое: игрок правит своего героя сам
 
 from turntables import rulings as R
 
@@ -16,7 +17,8 @@ ok(R.covered("Заговоры: выбрано лишнее — 5 вместо 4
 ok(not R.covered("Заговоры: выбрано лишнее — 5 вместо 3", ["Заговоры: выбрано лишнее — 4 вместо 3"]), "ещё больше лишнего — новый вопрос")
 ok(R.covered("Навыки без источника: Атлетика — уберите", ["Навыки без источника: Атлетика, Скрытность — уберите"]), "часть списка — покрыта")
 ok(not R.covered("Навыки без источника: Атлетика, Магия — уберите", ["Навыки без источника: Атлетика, Скрытность — уберите"]), "новое имя в списке")
-ok(R.mode_from("") == {"live": "a", "idle": "a"} and R.mode_from("a:b") == {"live": "a", "idle": "b"}, "режим кампании по умолчанию — сразу")
+ok(R.mode_from("") == {"live": "a", "idle": "a", "free": False} and R.mode_from("a:b:free") == {"live": "a", "idle": "b", "free": True},
+   "по умолчанию согласованный герой закрыт; режим очереди — для открытого листа")
 
 gm, pl, pl2 = client("gm", admin=True, create=False), client("pl", create=False), client("pl2", create=False)
 cid = q("SELECT id FROM campaigns WHERE status='current'")[0]["id"]
@@ -137,7 +139,7 @@ ok("4 вместо 3" in pl2.get(f"/character/{elara}").get_data(as_text=True)
    "пункт снова в чеке листа, игроку — уведомление")
 
 # ---- 7. режим (б): ждать решения
-x("UPDATE campaigns SET rulings_mode='a:b' WHERE id=?", (cid,))
+x("UPDATE campaigns SET rulings_mode='a:b:free' WHERE id=?", (cid,))
 now_spells = sheet(elara)["spell_ids"]
 ok(pl2.post(f"/character/{elara}/rules-check", data={"csrf_token": pl2.t, "data": json.dumps(five)}).get_json()["mode"] == "b",
    "между сессиями — режим (б)")
@@ -160,7 +162,7 @@ cform = gm.get(f"/campaign/{cid}/edit").get_data(as_text=True)
 ok('name="rul_live"' in cform and 'name="rul_idle"' in cform and "решаете вы" in cform, "настройка в «Настройках кампании»")
 
 # ---- 8. подготовка заклинаний: лишнее у игрока — вопрос, а не запрет
-x("UPDATE campaigns SET rulings_mode='a:a' WHERE id=?", (cid,))
+x("UPDATE campaigns SET rulings_mode='a:a:free' WHERE id=?", (cid,))
 d = sheet(elara)
 lim = None
 with A.app.test_request_context():

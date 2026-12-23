@@ -18,3 +18,8 @@ char("Элара", uid["pl2"], {"class": "wizard", "race": "elf", "abilities_bas
 for n, d in (("Гоблин-проводник", {"hp": "7", "race": "Гоблин", "occupation": "проводник"}), ("Старый мудрец", {"race": "Человек"})):
     x("INSERT INTO npcs (campaign_id, name, data, revealed, listed, created_at, updated_at) VALUES (?, ?, ?, ?, 1, ?, ?)",
       (cid, n, json.dumps(d, ensure_ascii=False), json.dumps(["name", "race"]), A.now(), A.now()))
+
+
+def free_sheets():
+    """Настройка кампании «Игрок правит сам»: для проверок, где игрок меняет согласованного героя без Мастера (замок — test_hero_lock.py)."""
+    x("UPDATE campaigns SET rulings_mode = 'a:a:free' WHERE sandbox_user IS NULL")

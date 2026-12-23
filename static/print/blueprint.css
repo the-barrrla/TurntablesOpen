@@ -1,0 +1,41 @@
+/* «Чертёж»: герой как изделие. Портрет — главный вид, характеристики — выноски, шапка — основная надпись внизу справа */
+[data-skin="blueprint"] { --paper: #f8fafd; --ink: #16356e; --muted: #5472a8; --accent: #1b4796; --accent2: #c23b22; --line: rgba(27, 71, 150, .34); --grid: rgba(27, 71, 150, .09); --strong: #16356e;
+  --head: 'Jura', 'Golos Text', sans-serif; --head-weight: 700; --body: 'Jura', 'Golos Text', sans-serif; --label: 'Jura', sans-serif; --body-size: 8.2pt; --h: 11pt; --rowsize: 8.2pt; }
+[data-skin="blueprint"][data-tone="dark"] { --paper: #123a78; --ink: #f0f6ff; --muted: #a9c6ee; --accent: #f0f6ff; --accent2: #ffd166; --line: rgba(220, 235, 255, .42); --grid: rgba(220, 235, 255, .1); --strong: #f0f6ff; }
+[data-skin="blueprint"] body { font-weight: 500; }
+[data-skin="blueprint"] .band .abil:nth-of-type(n+4) b { grid-column: 1; } [data-skin="blueprint"] .band .abil:nth-of-type(n+4) :is(small, .score) { grid-column: 2; justify-self: start; }
+[data-skin="blueprint"] .page { padding: 9mm 9mm 5mm 24mm; background: var(--paper); }
+[data-skin="blueprint"] .p1 { display: grid; grid-template-columns: minmax(0, 1fr) 62mm minmax(0, 1fr); grid-template-rows: repeat(3, calc(21mm - 2mm * var(--d))) auto minmax(0, 1fr) auto; gap: 0; }
+[data-skin="blueprint"] :is(.p1 .hero, .p1 .band) { display: contents; }
+[data-skin="blueprint"] .medal { grid-column: 2; grid-row: 1 / 4; width: 54mm; height: 54mm; justify-self: center; align-self: center; border: .35mm solid var(--strong); background: var(--paper); }
+[data-skin="blueprint"] .medal { background: color-mix(in srgb, var(--accent) 16%, #fff); }
+[data-skin="blueprint"] .medal-lvl { display: none; }
+[data-skin="blueprint"] .band .abil { height: auto; align-self: center; grid-template-columns: auto auto; grid-template-rows: auto auto; width: max-content; gap: 0 2.5mm; justify-self: end; margin-right: 7mm; text-align: right; }
+[data-skin="blueprint"] .abil:nth-of-type(n+4) { margin: 0 0 0 7mm; text-align: left; }
+[data-skin="blueprint"] .abil small { font-size: 0; } [data-skin="blueprint"] .abil small::after { content: attr(title); font: 700 9.4pt/1.1 var(--body); }
+[data-skin="blueprint"] .abil:nth-of-type(-n+3) { grid-column: 1; } [data-skin="blueprint"] .band .abil:nth-of-type(n+4) { grid-column: 3; justify-self: start; }
+[data-skin="blueprint"] .abil:nth-of-type(3n+1) { grid-row: 1; } [data-skin="blueprint"] .abil:nth-of-type(3n+2) { grid-row: 2; } [data-skin="blueprint"] .abil:nth-of-type(3n) { grid-row: 3; }
+[data-skin="blueprint"] .band .abil b { grid-row: 1 / 3; grid-column: 2; font: 700 15pt/13mm var(--body); width: 13mm; height: 13mm; border: .35mm solid var(--strong); border-radius: 50%; text-align: center; background: var(--paper); justify-self: center; }
+[data-skin="blueprint"] .band .abil small { grid-column: 1; grid-row: 1; align-self: end; justify-self: end; font-size: 0; letter-spacing: 0; text-transform: none; color: var(--ink); margin: 0; max-width: none; }
+[data-skin="blueprint"] .band .abil .score { grid-column: 1; grid-row: 2; align-self: start; justify-self: end; border: 0; background: none; min-width: 0; height: auto; font: 600 8.6pt/1.2 var(--body); color: var(--muted); margin: 0; } [data-skin="blueprint"] .score::before { content: "значение "; } [data-skin="blueprint"] .band .abil .score { display: block; }
+[data-skin="blueprint"] .band-side { grid-column: 1 / -1; grid-row: 4; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; margin: calc(3mm * var(--sp)) 0 calc(5mm * var(--sp)); border: .35mm solid var(--strong); background: var(--paper); }
+[data-skin="blueprint"] .band-side .pill { padding: 1.4mm 3mm; justify-content: center; } [data-skin="blueprint"] .band-side .pill + .pill { border-left: .35mm solid var(--strong); }
+[data-skin="blueprint"] .band-side .pill b { border: 0; background: none; font: 700 13pt/1 var(--body); height: auto; } [data-skin="blueprint"] .band-side .pill small { font: 600 8pt/1.1 var(--body); color: var(--ink); } [data-skin="blueprint"] .band-side .pill small br { display: none; }
+[data-skin="blueprint"] .cols { grid-column: 1 / -1; grid-row: 5; grid-template-columns: 45mm minmax(0, 1fr) minmax(0, 1.1fr); gap: 5mm; min-height: 0; }
+[data-skin="blueprint"] .col { gap: calc(4mm * (.4 + .6 * var(--sp))); }
+[data-skin="blueprint"] .box > h3 { border-bottom: .35mm solid var(--strong); padding-bottom: .8mm; color: var(--ink); }
+[data-skin="blueprint"] .rows b { font-weight: 700; } [data-skin="blueprint"] .rows .pr { border-radius: 0; } [data-skin="blueprint"] .rows .pr.on { background: linear-gradient(45deg, transparent 46%, var(--strong) 46% 54%, transparent 54%), linear-gradient(-45deg, transparent 46%, var(--strong) 46% 54%, transparent 54%); }
+[data-skin="blueprint"] .rows .pr.ex { background: var(--strong); box-shadow: none; }
+[data-skin="blueprint"] .trio { gap: 0; border: .35mm solid var(--strong); background: var(--paper); } [data-skin="blueprint"] .stat { padding: 1.6mm 0; } [data-skin="blueprint"] .stat + .stat { border-left: .35mm solid var(--strong); }
+[data-skin="blueprint"] .stat b { font-size: 19pt; } [data-skin="blueprint"] :is(.stat, .hp-row, .hp-sub) small { text-transform: none; letter-spacing: 0; font-size: 7.6pt; }
+[data-skin="blueprint"] .dot { border-radius: 0; } [data-skin="blueprint"] .sl-h { border-bottom: 0; } [data-skin="blueprint"] .sk { font-size: 8pt; line-height: 1.26; }
+[data-skin="blueprint"] .sk b, [data-skin="blueprint"] .sp b, [data-skin="blueprint"] td:nth-child(2) { font-weight: 700; }
+/* основная надпись */
+[data-skin="blueprint"] .p1 .hero-txt { grid-column: 1 / -1; grid-row: 6; margin: 4mm -4mm 0 0; justify-self: end; width: 150mm; display: grid; grid-template-columns: minmax(0, 1fr); border: .6mm solid var(--strong); background: var(--paper); }
+[data-skin="blueprint"] .p1 .kicker { order: 2; font: 600 8pt/1 var(--body); letter-spacing: 0; text-transform: none; padding: 1.4mm 3mm; border-top: .35mm solid var(--strong); display: flex; justify-content: space-between; color: var(--ink); } [data-skin="blueprint"] .kicker::after { content: attr(data-r); }
+[data-skin="blueprint"] .p1 .name { font: 700 24pt/1.05 var(--head); color: var(--ink); margin: 0; padding: 2mm 3mm; letter-spacing: .02em; }
+[data-skin="blueprint"] .p1 .facts { grid-template-columns: repeat(5, auto); justify-content: stretch; gap: 0; border-top: .35mm solid var(--strong); }
+[data-skin="blueprint"] .p1 .facts span { padding: .8mm 2.4mm 1mm; font-size: 8.4pt; font-weight: 700; } [data-skin="blueprint"] .p1 .facts span + span { border-left: .35mm solid var(--strong); } [data-skin="blueprint"] .p1 .facts small { text-transform: none; font-size: 6.8pt; font-weight: 600; letter-spacing: 0; } [data-skin="blueprint"] .facts em { font-style: normal; font-size: 7.6pt; }
+[data-skin="blueprint"] .p1 .foot { display: none; }
+[data-skin="blueprint"] .hero.small { order: 3; margin: 4mm -4mm 0 auto; width: 150mm; border: .6mm solid var(--strong); background: var(--paper); } [data-skin="blueprint"] .hero.small .name { font-size: 15pt; margin: 0; padding: 1.8mm 3mm; color: var(--ink); }
+[data-skin="blueprint"] .page.flow > .foot { order: 4; position: absolute; right: 9mm; bottom: 8.4mm; margin: 0; padding: 0; font-size: 7.6pt; background: none; }

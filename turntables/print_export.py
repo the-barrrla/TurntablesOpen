@@ -28,6 +28,8 @@ from markupsafe import Markup, escape
 
 from turntables import dnd_data as D
 from turntables import lss_skills
+from turntables import lss_spells
+from turntables import multiclass as MC
 
 FVTT_SKILL = {"acrobatics": "acr", "animal": "ani", "arcana": "arc", "athletics": "ath", "deception": "dec", "history": "his",
               "insight": "ins", "intimidation": "itm", "investigation": "inv", "medicine": "med", "nature": "nat",
@@ -95,10 +97,15 @@ def hero_sheet(ch, inv, ac):
     bg = D.BACKGROUNDS_BY_ID.get(d.get("background") or "") or {}
     al = D.ALIGNMENTS_BY_ID.get(d.get("alignment") or "") or {}
     spell = k.get("spell") or k.get("race_spell") or {}
+    dice = MC.calc_dice(k)
+    parts = [{"id": p["cls"]["id"], "name": p["cls"]["name"], "level": p["level"], "die": p["cls"]["hit_die"],
+              "sub": (p.get("subclass") or {}).get("name") or "", "ability": ABIL_BY_RU.get((p.get("spell") or {}).get("ability") or "", ""),
+              "dc": (p.get("spell") or {}).get("dc"), "attack": (p.get("spell") or {}).get("attack")} for p in MC.parts(k) if p.get("cls")]
     return {
+        "classes": parts if len(parts) > 1 else [], "dice": MC.dice_text(dice) if len(dice) > 1 else "",
         "name": ch["name"], "level": _int(k.get("level"), 1), "class_id": cls.get("id", ""), "class_name": k.get("class_name") or "",
-        "subclass": (k.get("subclass") or {}).get("name", "") if isinstance(k.get("subclass"), dict) else "",
-        "hit_die": _int(cls.get("hit_die"), 8), "race": k.get("race_name") or "",   # уже с подрасой: «Эльф (Лесной эльф)», у обычного человека — «Человек»
+        "subclass": " / ".join(p["sub"] for p in parts if p["sub"]),
+        "hit_die": max((d["die"] for d in dice), default=8), "race": k.get("race_name") or "",   # уже с подрасой: «Эльф (Лесной эльф)», у обычного человека — «Человек»
         "subrace": (k.get("subrace") or {}).get("name", "") if isinstance(k.get("subrace"), dict) else "",
         "background": bg.get("name", ""), "alignment": al.get("name", ""),
         "abilities": {a: {"score": abil[a]["score"], "mod": _int(abil[a]["mod"])} for a in ABIL_RU if a in abil},
@@ -125,7 +132,13 @@ def foundry_actor(h):
               "system": {"identifier": h["class_id"], "levels": h["level"], "hitDice": f"d{h['hit_die']}",
                          "hd": {"denomination": f"d{h['hit_die']}", "spent": 0},
                          "spellcasting": {"ability": h["spell_ability"]} if h["spell_ability"] else {}}}]
-    if h["subclass"]:
+    if h["classes"]:                    # мультикласс: в Foundry каждый класс — своя запись со своим уровнем и костью
+        items = [{"name": c["name"], "type": "class",
+                  "system": {"identifier": c["id"], "levels": c["level"], "hitDice": f"d{c['die']}",
+                             "hd": {"denomination": f"d{c['die']}", "spent": 0},
+                             "spellcasting": {"ability": c["ability"]} if c["ability"] else {}}} for c in h["classes"]]
+        items += [{"name": c["sub"], "type": "subclass", "system": {"classIdentifier": c["id"]}} for c in h["classes"] if c["sub"]]
+    elif h["subclass"]:
         items.append({"name": h["subclass"], "type": "subclass", "system": {"classIdentifier": h["class_id"]}})
     if h["race"]:
         items.append({"name": h["race"], "type": "race",
@@ -145,7 +158,8 @@ def foundry_actor(h):
             "properties": [p for p, on in (("ritual", sp.get("ritual") is True), ("concentration", sp.get("concentration") is True)) if on],
             "preparation": {"mode": "always" if mode in ("always", "granted") else "prepared",
                             "prepared": mode in ("prepared", "always", "known", "granted", "cantrip")},
-            "method": "spell", "prepared": 2 if mode in ("always", "granted") else 1 if mode != "book" else 0}})
+            "method": "spell", "prepared": 2 if mode in ("always", "granted") else 1 if mode != "book" else 0,
+            **({"sourceClass": sp["cls"]} if h["classes"] and sp.get("cls") else {})}})
     for it in h["items"]:
         data = it.get("data") or {}
         items.append({"name": it["name"], "type": FVTT_ITEM.get(it["kind"], "loot"), "system": {
@@ -224,13 +238,14 @@ def lss_pending(h):
     а названия всё равно есть текстом по кругам. Наши id — те же slug от английского названия. У волшебника
     книга — все его заклинания, подготовленные ещё и в «prepared»; у остальных не подготовленные не переносятся.
     Свои заклинания Мастера (turntables/own_spells.py) в базе LSS не найти — их не шлём."""
-    book, out = h.get("class_id") == "wizard", []
+    out = []
     for sp in h["spells"]:
         if not sp.get("id") or not sp.get("en") or sp.get("book_id") == "own":
             continue
         mode = sp.get("mode")
+        book = (sp.get("cls") if h.get("classes") else h.get("class_id")) == "wizard"
         lists = ["book"] if book and mode == "book" else [] if mode == "book" else ["book", "prepared"] if book and mode == "prepared" else ["prepared"]
-        out += [{"slug": sp["id"], "list": x} for x in lists]
+        out += [{"slug": lss_spells.lss_slug(sp["id"]), "list": x} for x in lists]
     return out
 
 
@@ -261,19 +276,28 @@ def lss_character(h):
         "prof": [(f"{n}: ", v) for n, v in h.get("prof_groups") or []] + _paras(h["proficiencies"])
                 + ([("Ещё языки: " if h.get("prof_groups") else "Языки: ", h["languages"])] if h["languages"] else []),
         "equipment": [f"{it['name']}" + (f" × {it['qty']}" if _int(it.get("qty"), 1) > 1 else "") for it in h["items"]],
-        "attacks": [(f"{at['name']}: ", f"{at.get('to_hit', '')}, {at.get('damage', '')} {at.get('dtype', '')}".strip()) for at in other_attacks] + notes_atk,
+        "attacks": [(f"{at['name']}: ", f"{at.get('to_hit', '')}, {at.get('damage', '')} {at.get('dtype', '')}".strip()) for at in other_attacks] + notes_atk
+                   # LSS знает одну Сл заклинаний: у нескольких классов числа каждого — строками (lss_import.OWN_LINES)
+                   + ([("Кости хитов: ", h["dice"])] if h["dice"] else [])
+                   + [(f"{c['name']} {c['level']}: ", f"Сл заклинаний {c['dc']}, атака {c['attack']}") for c in h["classes"] if c["dc"]],
     }
     for lv, lst in spells_by_lv.items():
         text[f"spells-level-{lv}"] = [sp["name"] for sp in lst]
-    slots = {}
+    slots, pact = {}, {}
     for i, n in enumerate(h.get("slots") or []):
         if n:
             slots[i + 1] = slots.get(i + 1, 0) + n
-    if h.get("pact"):
+    if h.get("pact"):                       # колдун и ещё один заклинатель — у LSS два отдельных набора ячеек
         pn, plv = h["pact"]
-        slots[plv] = slots.get(plv, 0) + pn
+        box = pact if len([c for c in h["classes"] if c["ability"]]) > 1 else slots
+        box[plv] = box.get(plv, 0) + pn
+    dice = {}                               # кости хитов по видам: {"d10": 4, "d6": 3}
+    for c in h["classes"]:
+        die = f"d{D.CLASSES_BY_ID[c['id']]['hit_die']}"
+        dice[die] = dice.get(die, 0) + c["level"]
     traits, resources = lss_skills.lss_text(*h["skills_section"], stamp)      # умения с пересказами, счётчики — под своими умениями
-    vit = {"hp-dice-current": {"value": h["level"]}, "hp-dice-multi": {}, "hit-die": {"value": f"к{h['hit_die']}"},
+    vit = {"hp-dice-current": {"value": h["level"]}, "hp-dice-multi": {k: {"max": n, "current": n} for k, n in dice.items()},
+           "hit-die": {"value": "multiclass" if dice else f"d{h['hit_die']}"},
            "hp-max": {"value": h["hp"]}, "hp-current": {"value": h["hp"]}, "hp-temp": {"value": 0}, "ac": {"value": h["ac"]},
            "speed": {"value": str(h["speed"])}, "isDying": False, "deathFails": 0, "deathSuccesses": 0}
     if h["darkvision"]:
@@ -288,8 +312,9 @@ def lss_character(h):
                     (("age", "возраст"), ("height", "рост"), ("weight", "вес"), ("eyes", "глаза"), ("skin", "кожа"), ("hair", "волосы"))},
         "spellsInfo": {"base": {"name": "base", "value": "", "label": "Базовая характеристика заклинаний", "code": h["spell_ability"]},
                        "save": f("save", "Сложность спасброска", ""), "mod": f("mod", "Бонус атаки заклинанием", ""),
-                       "available": {"classes": [h["class_id"]] if h["class_id"] in LSS_CLASSES else list(LSS_CLASSES)}},
-        "spells": {f"slots-{lv}": {"value": n} for lv, n in sorted(slots.items())}, "spellsPact": {}, "proficiency": h["prof"],
+                       "available": {"classes": [c["id"] for c in h["classes"] if c["ability"]] or
+                                     ([h["class_id"]] if h["class_id"] in LSS_CLASSES else list(LSS_CLASSES))}},
+        "spells": {f"slots-{lv}": {"value": n} for lv, n in sorted(slots.items())}, "spellsPact": {f"slots-{lv}": {"value": n} for lv, n in pact.items()}, "proficiency": h["prof"],
         "stats": {a: {"name": a, "score": v["score"], "label": ABIL_RU[a]} for a, v in h["abilities"].items()},
         "saves": {a: {"name": a, "isProf": bool(h["saves"].get(a))} for a in ABIL_RU},
         "skills": {LSS_SKILL.get(s, s): {"baseStat": skills_ru[s]["ability"], "name": LSS_SKILL.get(s, s), "label": skills_ru[s]["name"],
@@ -304,7 +329,7 @@ def lss_character(h):
         "createdAt": now.strftime("%Y-%m-%dT%H:%M:%S.") + f"{now.microsecond // 1000:03d}Z",
     }
     if h["spell_ability"]:
-        data["casterClass"] = {"value": h["class_name"]}
+        data["casterClass"] = {"value": next((c["name"] for c in h["classes"] if c["ability"]), h["class_name"])}
     return [{"tags": [], "disabledBlocks": {"info-left": [], "info-right": [], "notes-left": [], "notes-right": [],
                                             "subinfo-left": [], "subinfo-right": []},
              "spells": {"mode": "cards", "prepared": [], "book": [], "pending": lss_pending(h)}, "data": json.dumps(data, ensure_ascii=False),

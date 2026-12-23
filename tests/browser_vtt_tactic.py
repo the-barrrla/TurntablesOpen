@@ -116,8 +116,9 @@ with sync_playwright() as p:
 
     # ---------- «⚡ Действие»: подсказки поля у целей ----------
     gm.goto(f"{BASE}/campaign/{cid}/action?actor=pc:{torin}")
-    gm.wait_for_selector(".field-hint")
-    ok(gm.locator(".field-hint").count() >= 1 and "Поле: " in gm.inner_text(".field-hint >> nth=0") and "фт." in gm.inner_text(".field-hint >> nth=0"), "на странице «Действие» у цели с фишкой — «Поле: … фт.»")
+    gm.click("[data-sel=src-weapon][data-v=unarmed]")          # цели видны, когда выбрано, чем бить
+    gm.wait_for_selector(".aw-t:visible .field-hint")
+    ok("фт." in gm.inner_text(".aw-t:visible .field-hint >> nth=0"), "в окне «Действие» у цели с фишкой — расстояние с поля")
     ok(not errors, "ошибок JavaScript нет: " + "; ".join(errors)[:300])
     b.close()
 server.shutdown()

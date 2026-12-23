@@ -269,3 +269,6 @@
 :root[data-style="arcade"] .mainnav a { text-transform: uppercase; border-radius: 0; }
 :root[data-style="arcade"] .mainnav a.active { background: var(--accent); color: var(--on-accent); }
 :root[data-style="arcade"] .mainnav a.active::before { display: none; }
+
+/* Метка выбора (static/base.css): жёлтый и серый на белом не видны — контур тот же, что у кнопок */
+:root[data-style="arcade"] { --tick-line: var(--edge); --tick-on: var(--edge); }

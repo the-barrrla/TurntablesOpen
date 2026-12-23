@@ -17,6 +17,21 @@ ok(not extra, "в static/sounds нет записей, которые сайт �
 credits = (ROOT / "static" / "AUDIO_CREDITS.md").read_text(encoding="utf-8")
 ok(all("`sounds/%s.mp3`" % n in credits for n in names), "у каждого файла записан источник в AUDIO_CREDITS.md")
 
+# обычные удары: записи в static/sounds/hit, у каждой записи свой удар
+hits = set(re.findall(r"\['hit/([a-z0-9-]+)', -?[\d.]+\]", picks))
+have = {p.stem for p in (ROOT / "static" / "sounds" / "hit").glob("*.mp3")}
+ok(len(hits) >= 200 and hits == have, "записи ударов: все на месте, лишних нет" + (": " + ", ".join(sorted(hits ^ have)) if hits != have else ""))
+ok("`sounds/hit/*.mp3`" in credits, "источник записей ударов записан")
+sounds = set(re.findall(r"'(dmg-[a-z0-9-]+)': \[\[\['hit/", picks))
+used = set()
+for f in ("fx-melee.js", "fx-ranged.js", "fx-magic.js", "fx-spells.js", "fx-env.js"):
+    used |= set(re.findall(r"(?:sound|snd): '(dmg-[a-z0-9-]*[a-z0-9])'(?! *\+)", (ROOT / "static" / f).read_text(encoding="utf-8")))
+used |= {"dmg-sp-" + s for s in re.findall(r"'([a-z-]+)': \{m: '", (ROOT / "static" / "fx-spells.js").read_text(encoding="utf-8"))}
+used -= {"dmg-sp-divine-smite"}          # кара — свой файл, выбор Мастера 12.12.2026
+files = set(re.findall(r"'(dmg-[a-z0-9-]+)': \['", picks))          # выстрелы — отдельными файлами (eleven_guns.py)
+used -= files
+ok(len(used) > 100 and not used - sounds, "у каждого ролика удара есть запись" + (": нет " + ", ".join(sorted(used - sounds)) if used - sounds else ""))
+
 for tpl in ("base.html", "tv.html"):
     html = (ROOT / "templates" / tpl).read_text(encoding="utf-8")
     ok(0 < html.find("fx-moments.js") < html.find("fx-picks.js"), tpl + ": набор подключён после всех звуков анимаций")

@@ -369,6 +369,7 @@
   padding: .12em .65em; border-radius: var(--r-chip); font: 600 var(--fs-xs)/1.5 var(--font-ui); letter-spacing: .02em;
   color: var(--lc, var(--text)); background: color-mix(in srgb, var(--bg) 82%, transparent); border: 1px solid color-mix(in srgb, var(--lc, var(--accent)) 70%, transparent);
   box-shadow: 0 0 12px color-mix(in srgb, var(--lc, var(--accent)) 35%, transparent); animation: fxc-label var(--ld, 2s) ease-out both; }
+.fxc-label.own { background: rgba(23, 19, 15, .92); }   /* свой цвет вместо цвета темы: тёмная плашка, чтобы читался и на светлой */
 @keyframes fxc-label { 0% { opacity: 0; transform: translate(-50%, 8px); } 12%, 80% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; } }
 .fxc-num { right: 10%; top: 26%; z-index: 3; font: bold var(--fs-2xl)/1 var(--font-head); color: var(--nc, var(--red));
   text-shadow: 0 0 10px color-mix(in srgb, var(--nc, var(--red)) 70%, transparent), 0 2px 0 var(--bg); animation: fxc-num 1.5s cubic-bezier(.2, .8, .3, 1) both; }
@@ -442,17 +443,17 @@
   animation: fx-burst .8s ease-out var(--d, .42s) both; }
 
 /* вдохновение: звезда */
-.fxc-star { left: 50%; top: 50%; width: 48px; height: 48px; margin: -30px 0 0 -24px; z-index: 2; color: var(--accent2);
-  filter: drop-shadow(0 0 10px var(--accent2)); animation: fxc-star 1.9s cubic-bezier(.2, .8, .3, 1) both; }
+.fxc-star { left: 50%; top: 50%; width: 48px; height: 48px; margin: -30px 0 0 -24px; z-index: 2; color: var(--fx-insp);
+  filter: drop-shadow(0 0 1px #6b4a00) drop-shadow(0 0 1px #6b4a00) drop-shadow(0 0 10px var(--fx-insp)); animation: fxc-star 1.9s cubic-bezier(.2, .8, .3, 1) both; }
 @keyframes fxc-star { 0% { opacity: 0; transform: translate(60px, -40px) scale(.2) rotate(-180deg); } 35% { opacity: 1; transform: scale(1.2) rotate(0); }
   50% { transform: scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: scale(.6) translateY(-10px); } }
-.fxc-glint { left: 50%; top: 50%; width: 5px; height: 5px; margin: -9px 0 0 -2px; border-radius: 50%; background: var(--accent2); box-shadow: 0 0 8px 2px var(--accent2); opacity: 0;
+.fxc-glint { left: 50%; top: 50%; width: 5px; height: 5px; margin: -9px 0 0 -2px; border-radius: 50%; background: var(--fx-c, var(--accent2)); box-shadow: 0 0 8px 2px var(--fx-c, var(--accent2)); opacity: 0;
   animation: fx-burst .9s ease-out .6s both; }
 
 /* новый уровень: шевроны вверх */
-.fxc-lvl { --tint: linear-gradient(to top, color-mix(in srgb, var(--accent2) 45%, transparent), transparent 85%); --td: 1.8s; }
-.fxc-chev { left: 50%; bottom: 10%; width: 40px; height: 22px; margin-left: -20px; border: solid var(--accent2); border-width: 4px 4px 0 0; transform: rotate(-45deg);
-  box-shadow: 3px -3px 10px color-mix(in srgb, var(--accent2) 70%, transparent); opacity: 0; animation: fxc-chev 1.2s ease-out var(--d) both; }
+.fxc-lvl { --tint: linear-gradient(to top, color-mix(in srgb, var(--lv, var(--fx-level)) 45%, transparent), transparent 85%); --td: 1.8s; }
+.fxc-chev { left: 50%; bottom: 10%; width: 40px; height: 22px; margin-left: -20px; border: solid var(--fx-level); border-width: 4px 4px 0 0; transform: rotate(-45deg); filter: drop-shadow(0 0 1px #6b4a00) drop-shadow(0 0 1px #6b4a00);
+  box-shadow: 3px -3px 10px color-mix(in srgb, var(--fx-level) 70%, transparent); opacity: 0; animation: fxc-chev 1.2s ease-out var(--d) both; }
 @keyframes fxc-chev { 0% { opacity: 0; transform: translateY(20px) rotate(-45deg); } 30% { opacity: 1; } 100% { opacity: 0; transform: translateY(-60px) rotate(-45deg); } }
 
 /* ---------- состояния ---------- */
@@ -627,7 +628,7 @@
 
 /* вдохновение потрачено: звезда вспыхивает и рассыпается */
 .fxc-star.spend { animation: fxc-star-spend 1.3s ease-out both; }
-@keyframes fxc-star-spend { 0% { opacity: 0; transform: scale(.5); } 20% { opacity: 1; transform: scale(1); } 35% { transform: scale(1.5) rotate(45deg); filter: drop-shadow(0 0 20px var(--accent2)); }
+@keyframes fxc-star-spend { 0% { opacity: 0; transform: scale(.5); } 20% { opacity: 1; transform: scale(1); } 35% { transform: scale(1.5) rotate(45deg); filter: drop-shadow(0 0 20px var(--fx-insp)); }
   100% { opacity: 0; transform: scale(2.2) rotate(90deg); } }
 
 /* истощение: тяжесть сверху, пепел; на 5-й степени — красная тревога и песочные часы */

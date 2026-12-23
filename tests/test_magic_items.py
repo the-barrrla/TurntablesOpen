@@ -19,7 +19,8 @@ elara = q("SELECT id FROM characters WHERE name='Элара'")[0]["id"]
 
 
 def text(r):
-    return json.dumps(r.get_json(), ensure_ascii=False) if r.is_json else r.get_data(as_text=True)
+    """Неразрывные пробелы в ценах — обычными: иначе проверка «игрок цены не видит» утечку не заметит."""
+    return (json.dumps(r.get_json(), ensure_ascii=False) if r.is_json else r.get_data(as_text=True)).replace("\u00a0", " ")
 
 
 def give(name, chid=torin, **form):
@@ -162,14 +163,25 @@ ok(len(forms) == 12 and all(f["kind"] == "weapon" and f["damage"] == "1к6" and 
 ok({n: int(f.get("magic_bonus") or 0) for n, f in forms.items()} == STAFFS and STAFFS["Посох ударов"] == 3 and sorted(STAFFS.values()) == [0] * 7 + [2] * 4 + [3], "прибавка у пяти посохов")
 ok(gm.get("/ref/magic/form.json?name=Посох ударов").get_json()["f"]["magic_bonus"] == "3", "окно «+ Предмет» получает те же поля")
 staff = give("Посох ударов", torin)
-def swing():
+def swing(name="Посох ударов"):
     with A.app.test_request_context():
         ch = A.get_character(torin)
-        return next(w for w in A.char_attacks(A.load_items(torin), ch["calc"]) if w["name"] == "Посох ударов")
+        return next(w for w in A.char_attacks(A.load_items(torin), ch["calc"]) if w["name"] == name)
 w0 = swing()
 put(staff["id"], attuned=True, equipped=True)
 w1 = swing()
 ok(int(w1["to_hit"]) == int(w0["to_hit"]) + 3 and staff["d"]["charges_max"] == 10, f"посох ударов: {w0['to_hit']} без настройки, {w1['to_hit']} с ней")
+blood = "Клинок кровопролития (длинный меч)"
+sword = give(blood, torin)
+w0 = swing(blood)
+put(sword["id"], attuned=True, equipped=True)
+w1 = swing(blood)
+with A.app.test_request_context():
+    con = next(A.dnd_data.mod(z["score"]) for z in A.get_character(torin)["calc"]["abilities"] if z["id"] == "con")
+num = lambda w: int(w["damage"].partition("+")[2] or 0)
+ok(num(w1) == num(w0) + max(1, con) and w1["to_hit"] == w0["to_hit"] and ["Свойство меча: модификатор ТЕЛ, не меньше 1", f"+{max(1, con)}"] in w1["dmg_how"] and int(w1["versatile"].partition("+")[2]) == num(w1),
+   f"клинок кровопролития: {w0['damage']} без настройки, {w1['damage']} с ней — модификатор Телосложения {con}")
+ok(any("не настроен" in n for n in w0["notes"]), "без настройки — почему прибавки нет")
 drop(staff["id"])
 
 # ---------------------------------------------------------------- свой предмет из заготовки

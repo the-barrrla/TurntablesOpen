@@ -240,7 +240,7 @@
       dlg.innerHTML = '<h2 id="psn-dlg-t">' + window.ic('u-poison') + '<span>' + esc(j.name) + '</span></h2><p class="psn-lead">' + esc(j.text) + '</p>' +
         (j.targets.length || j.field ? '<form method="dialog">' + (j.field ? '<label class="psn-field"><span class="psn-q">' + esc(j.field) + '</span><input name="text" maxlength="200" autocomplete="off" required placeholder="' + esc(j.hold) + '"></label>'
           : '<fieldset class="psn-pick"><legend class="psn-q">' + esc(j.ask || 'На что нанести?') + '</legend>' + j.targets.map(function (t, i) {
-          return '<label><input type="radio" name="target" value="' + t.id + '"' + (i ? '' : ' checked') + '><span><b>' + esc(t.name) + '</b>' + (t.sub ? '<small>' + esc(t.sub) + '</small>' : '') + '</span></label>';
+          return '<label class="plate"><input type="radio" name="target" value="' + t.id + '"' + (i ? '' : ' checked') + '><span><b>' + esc(t.name) + '</b>' + (t.sub ? '<small>' + esc(t.sub) + '</small>' : '') + '</span></label>';
         }).join('') + '</fieldset>') + '<p class="psn-note">' + (j.combat ? 'В бою это действие. ' : '') + esc(j.note || 'Флакон потратится.') + '</p>' +
           '<div class="row"><button class="btn" value="ok">' + esc(j.btn || 'Нанести') + '</button><button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button></div></form>'
           : '<p class="psn-note">' + esc(j.none || 'Не на что: нужно рубящее или колющее оружие, стрелы, болты или иглы.') + '</p><div class="row"><button type="button" class="btn btn-ghost" data-close-dialog>Понятно</button></div>');

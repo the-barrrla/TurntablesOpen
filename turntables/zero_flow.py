@@ -29,7 +29,7 @@ import re
 import secrets
 import time
 
-from flask import abort, flash, jsonify, redirect, render_template, request, url_for
+from flask import abort, flash, g, jsonify, redirect, render_template, request, url_for
 
 from turntables import book_rules, dnd_data, people_names, race_copy, ritual_live, session_zero
 
@@ -51,7 +51,7 @@ DIVISIONS = len(STAGES) + 1
 SECTIONS = {
     "race": (0, "Изучает расу"), "background": (0, "Выбирает предысторию"),
     "class": (1, "Изучает класс"), "choices": (1, "Выбирает умения класса"), "feats": (1, "Выбирает черты"),
-    "abilities": (2, "Распределяет характеристики"), "skills": (2, "Выбирает навыки"), "prof": (2, "Выбирает владения и языки"),
+    "abilities": (2, "Распределяет характеристики"), "past": (2, "Вспоминает пройденные уровни"), "skills": (2, "Выбирает навыки"), "prof": (2, "Выбирает владения и языки"),
     "gifts": (2, "Решает, что убрать у героя"),
     "spells": (3, "Выбирает заклинания"), "infusions": (3, "Выбирает инфузии"), "equipment": (3, "Собирает снаряжение"),
     "combat": (3, "Считает хиты и защиту"), "own": (3, "Вписывает свои числа"),
@@ -430,13 +430,23 @@ def install(a):
         return row[0] if row else None
 
     # ---------- состояние для страниц ----------
+    def level_of(cid):
+        """Стартовый уровень героев — тот же, что в настройках кампании: второго числа у нулевой сессии нет."""
+        return a.campaign_rules(cid)["start_level"]
+
     def hero_state(cid, uid):
         """Как дела у героя игрока в этой кампании: new → started → draft / rework → pending → approved."""
-        ch = db().execute("SELECT id, name, approval, approval_note FROM characters WHERE campaign_id = ? AND owner_id = ?"
+        ch = db().execute("SELECT id, name, approval, approval_note, data FROM characters WHERE campaign_id = ? AND owner_id = ?"
                           " ORDER BY id DESC LIMIT 1", (cid, uid)).fetchone()
         if ch is not None:
-            return {"state": ch["approval"], "name": ch["name"], "note": ch["approval_note"],
-                    "url": url_for("character_view", cid=ch["id"]), "edit": url_for("character_edit", cid=ch["id"])}
+            out = {"state": ch["approval"], "name": ch["name"], "note": ch["approval_note"],
+                   "url": url_for("character_view", cid=ch["id"]), "edit": url_for("character_edit", cid=ch["id"])}
+            level, start = json.loads(ch["data"] or "{}").get("level") or 1, level_of(cid)
+            if level != start:          # Мастер сменил уровень, когда герой уже собран: turntables/level_start.py
+                wait = a.pending_levelup(ch["id"])
+                out["gap"] = {"level": level, "start": start, "kind": "low" if level < start else "high", "id": ch["id"],
+                              "up": url_for("levelup", lid=wait["id"]) if wait is not None and wait["target"] else ""}
+            return out
         draft = db().execute("SELECT name, campaign_id FROM character_drafts WHERE owner_id = ?", (uid,)).fetchone()
         new = url_for("character_edit", campaign=cid)
         if draft is not None and draft["campaign_id"] in (cid, None):
@@ -448,7 +458,7 @@ def install(a):
         if r is None or r["phase"] == "done":
             return {"phase": "done", "rev": r["rev"] if r is not None else 0}
         phase, kind = r["phase"], SLIP_PHASES.get(r["phase"])
-        out = {"phase": phase, "rev": r["rev"], "kind": kind, "plays": plays(r, uid), "sealed": {}}
+        out = {"phase": phase, "rev": r["rev"], "kind": kind, "plays": plays(r, uid), "sealed": {}, "level": level_of(cid)}
         for k in KINDS:
             s = slip_of(cid, k, uid)
             if s is not None and s["state"] == "accepted":
@@ -477,7 +487,7 @@ def install(a):
         cid, r = c["id"], run(c["id"])
         z = session_zero.settings(c)
         out = {"phase": r["phase"] if r is not None else "none", "rev": r["rev"] if r is not None else 0,
-               "members": len(members(cid)), "mystery": z["mystery"]}
+               "members": len(members(cid)), "mystery": z["mystery"], "level": level_of(cid)}
         if r is None or r["phase"] == "done":
             return out
         phase, kind = r["phase"], SLIP_PHASES.get(r["phase"])
@@ -552,7 +562,7 @@ def install(a):
         out = {"phase": r["phase"], "rev": r["rev"], "kind": kind, "title": a.campaign_title(c),
                "sign": str(app.jinja_env.globals["camp_sign"](c)),       # знак кампании — картинкой, как в шаблонах
                "total": len(expected(r)), "thrown": sum(1 for s in rows if s["state"] in ON_TABLE),
-               "round": (d.get("round") or {}).get(kind, 1),
+               "round": (d.get("round") or {}).get(kind, 1), "level": level_of(cid),
                "strip": sorted(label("class", s["value"]) for s in slips(cid, "class") if s["state"] == "accepted") if kind == "race" else [],
                "event": {k: v for k, v in (d.get("event") or {}).items() if k in ("n", "type", "pos", "win", "kind")} or None}
         if r["phase"] in OPEN:
@@ -576,7 +586,8 @@ def install(a):
                 " AND s.kind = 'class' AND s.state = 'accepted' ORDER BY u.username COLLATE NOCASE", (cid,)):
             h = hero_state(cid, row["id"])
             out.append({"player": row["username"], "state": h["state"], "name": h.get("name") or "",
-                        "url": h["url"] if h["state"] not in ("new", "started") else ""})
+                        "url": h["url"] if h["state"] not in ("new", "started") else "",
+                        "gap": dict(h["gap"], up=bool(h["gap"]["up"]), to=url_for("hero_to_start", cid=h["gap"]["id"])) if h.get("gap") else None})
         return out
 
     # ---------- страницы ----------
@@ -691,11 +702,22 @@ def install(a):
     @app.route("/campaign/<int:cid>/zero/gm", methods=["POST"])
     @a.admin_required
     def zero_gm(cid):
-        """Решения Мастера: start, shuffle, accept, accept_all, return, reroll, lot, force, land, next, finish, reset."""
+        """Решения Мастера: level (стартовый уровень героев), start, shuffle, accept, accept_all, return, reroll, lot, force, land, next, finish, reset."""
         c, act = a.get_campaign(cid), request.form.get("action", "")
         locked()
         r = run(cid)
-        if act == "start":
+        if act == "level":          # можно в любой миг: до записок, во время них и когда героев уже собирают
+            level = request.form.get("level", type=int)
+            if level is None or not 1 <= level <= 20:
+                return refuse("Уровень — от 1 до 20.", 400)
+            if level != level_of(cid):
+                db().execute("UPDATE campaigns SET start_level = ? WHERE id = ?", (level, cid))
+                if r is not None:
+                    write(r)
+                a.bump(cid)
+                g.pop("_camp_rules", None)          # настройки кампании помнятся на время запроса
+                a._PROBLEM_CACHE.clear()            # а проверка листа — до правки героя: уровень в ней уже другой
+        elif act == "start":
             if r is not None and r["phase"] != "done":
                 return refuse("Нулевая сессия уже идёт.")
             wipe(cid)

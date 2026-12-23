@@ -1,5 +1,6 @@
 from common import *
 import seed
+seed.free_sheets()        # здесь проверяют другое: игрок правит своего героя сам
 
 p = client('pl', create=False)
 gm = client('gm', admin=True, create=False)

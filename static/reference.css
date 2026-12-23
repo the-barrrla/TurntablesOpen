@@ -69,10 +69,8 @@
 .ref-fg .chip input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
 .ref-fg .chip:has(input:checked) { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
 .ref-fg .chip:has(input:focus-visible) { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-off); }
-.ref-only { color: var(--text); display: flex; gap: var(--sp-2); align-items: flex-start; margin: 0 0 var(--sp-3); padding-bottom: var(--sp-3);
-  border-bottom: var(--border-w) solid var(--hairline); cursor: pointer; font-family: var(--font-ui); }
+.ref-only { margin: 0 0 var(--sp-3); font-family: var(--font-ui); }
 .ref-only span { display: flex; flex-direction: column; }
-.ref-only input { flex: none; width: auto; margin: .25em 0 0; accent-color: var(--accent); }
 .ref-only small { font-size: var(--fs-sm); }
 .ref-fpanel-foot { display: flex; justify-content: flex-end; gap: var(--sp-2); margin: 0; position: sticky; bottom: calc(-1 * var(--sp-3));
   padding: var(--sp-2) 0; background: var(--panel); }
@@ -155,6 +153,11 @@
 .ref-ctable { font-size: var(--fs-sm); }
 .ref-ctable th, .ref-ctable td { padding: var(--sp-1) var(--sp-2); vertical-align: top; }
 .ref-ctable td:nth-child(3) { min-width: 12em; }
+/* «Копия магического предмета»: по таблице на уровень, парами; на телефоне — одна под другой */
+.ref-copies { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: var(--sp-3); align-items: start; clear: right; }
+.ref-copies caption { padding: var(--sp-3) var(--sp-3) var(--sp-1); text-align: left; font: 600 var(--fs-md) var(--font-ui); color: var(--text); }
+.ref-copies .table :is(th, td) { padding: var(--sp-2) var(--sp-3); }
+.ref-copies .table :is(th, td):last-child { width: 1%; white-space: nowrap; }
 
 /* Ширма: настройки кампании и карточки ловушек */
 .ref-camp { display: flow-root; margin: 0 0 var(--sp-4); padding: var(--sp-3) var(--sp-4); border-radius: var(--r-md); background: var(--accent-faint);
@@ -260,6 +263,7 @@
 .ref-price-head .ic { width: 1.1em; height: 1.1em; vertical-align: -.2em; }
 .ref-price-head .help-wrap { align-self: center; }
 .ref-price .ref-kv { margin: 0; }
+@media (max-width: 560px) { .ref-price .ref-kv { grid-template-columns: minmax(0, 1fr); gap: 0; } .ref-price .ref-kv dd { margin: 0 0 var(--sp-2); } }      /* подпись над ценой: рядом цене тесно */
 
 /* Закладка, ошибка Мастеру, заметка — внизу карточки (turntables/ref_marks.py, static/ref-marks.js) */
 .ref-tools { margin-top: var(--sp-4); padding-top: var(--sp-3); border-top: var(--border-w) dashed var(--hairline); }

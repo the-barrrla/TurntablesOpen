@@ -1,9 +1,9 @@
 """Числа у заклинаний: атака или спасбросок, кости и вид урона, лечение, рост ячейкой
-выше и на 5/11/17 уровнях, область, накладываемое состояние.
+выше и на 5/11/17 уровнях, область, накладываемое состояние и пометка — чего одной строкой чисел не сказать.
 
-Числа разбираются из русского текста карточки (static/spells.json) и ждут проверки Мастером: пока у заклинания нет
-проверенных чисел, форма «⚡ Действие» работает вручную с пометкой «числа не заданы». Проверенные и исправленные
-Мастером числа хранятся в базе (таблица spell_numbers) и заполняют форму сами.
+Числа разбираются из русского текста карточки (static/spells.json), там, где разбор не понимает текст, их правит
+turntables/spell_numbers_data.py: все 514 сверены. Окно «Действие» они заполняют всегда; на карточке до отметки Мастера стоит «не проверено».
+Проверенные и исправленные Мастером числа хранятся в базе (таблица spell_numbers) и заменяют разобранные.
 
 Подключение: install(app_module) — страница «Числа заклинаний» (/spells/numbers) и сохранение (/spell/<id>/numbers).
 """
@@ -14,6 +14,7 @@ from flask import abort, flash, redirect, render_template, request, url_for
 
 from turntables import combat_rules as CR
 from turntables import dnd_data as D
+from turntables import spell_numbers_data as SD
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS spell_numbers (       -- числа заклинаний, проверенные Мастером
@@ -24,13 +25,18 @@ CREATE TABLE IF NOT EXISTS spell_numbers (       -- числа заклинан�
 );
 """
 ABIL_RX = re.compile(r"спасброс\w*\s+(Сил[ыа]|Ловкост\w*|Телосложени\w*|Интеллект\w*|Мудрост\w*|Харизм\w*)")
+# «половину при успехе», «При успехе — половина», «вдвое меньше в случае успеха», «при успешном спасброске … половину»
+HALF_RX = re.compile(r"успе(?:х|ш|вш)\w*[^.]{0,70}(?:половин|вдвое)|(?:половин|вдвое)[^.]{0,70}успе(?:х|ш|вш)", re.I)
 ABIL_OF = {"Сил": "str", "Лов": "dex", "Тел": "con", "Инт": "int", "Муд": "wis", "Хар": "cha"}
 SHORT = {"str": "СИЛ", "dex": "ЛОВ", "con": "ТЕЛ", "int": "ИНТ", "wis": "МДР", "cha": "ХАР"}
 SHAPES = {"sphere": "сфера", "cone": "конус", "cube": "куб", "line": "линия", "cylinder": "цилиндр"}
 COND_STEMS = [("ослепл", "blinded"), ("очарован", "charmed"), ("оглох", "deafened"), ("испуган", "frightened"), ("схвачен", "grappled"),
               ("недееспособ", "incapacitated"), ("невидим", "invisible"), ("парализ", "paralyzed"), ("окамен", "petrified"),
-              ("отравлен", "poisoned"), ("сбит с ног", "prone"), ("ничком", "prone"), ("опутан", "restrained"), ("ошеломл", "stunned"),
+              ("отравлен", "poisoned"), ("ничком", "prone"), ("опутан", "restrained"), ("ошеломл", "stunned"),
               ("без сознания", "unconscious"), ("бессознат", "unconscious")]
+PRONE_RX = re.compile(r"сби(?:т\w*|ва\w+)\s+с\s+ног")
+UP_RX = [re.compile(r"увеличива(?:ет|ют)ся на (\d+к\d+)[^.]{0,60}?(?:за каждый|для каждого) (?:уров\w+|круг\w*)(?: ячейки)? выше"),
+         re.compile(r"дополнительно (\d+к\d+) (?:хит|урон)\w* за каждый (?:уровень|круг) ячейки")]
 AREA_RX = [
     (re.compile(r"(\d+)-футов\w*\s+(конус|куб|сфер|лини|цилиндр|радиус)"), None),
     (re.compile(r"сфер\w*\s+(?:с\s+)?радиус\w*\s+(\d+)\s*фут"), "sphere"),
@@ -42,6 +48,9 @@ AREA_RX = [
 ]
 WORD_SHAPE = {"конус": "cone", "куб": "cube", "сфер": "sphere", "лини": "line", "цилиндр": "cylinder", "радиус": "sphere"}
 FIELDS = ("atk", "save", "half", "dmg", "dt", "heal", "up", "cantrip", "shape", "ft", "cond")
+EXTRA = ("keep", "mod", "step", "darts", "dartup", "rays", "rayup", "alt", "parts", "again", "resave", "crounds", "until", "when", "aim", "side", "note", "ask", "each", "burst")      # сверка: spell_numbers_data.py
+TERM = r"(?:\d{1,2}к\d{1,3}|\d{1,3})"
+DICE_RX = re.compile(rf"{TERM}(?:\+{TERM})*(?:\+мод)?")          # «8к6», «10к6+40», «2к8+1к6», «1к8+мод», «20»
 
 
 def _dice_ctx(text):
@@ -68,7 +77,7 @@ def parse(sp):
     m = ABIL_RX.search(desc)
     if m:
         n["save"] = ABIL_OF.get(m.group(1)[:3], "")
-    if n["save"] and re.search(r"половин\w*[^.]{0,40}(при успехе|успешн)|(при успехе|успешн)[^.]{0,40}половин", desc):
+    if n["save"] and HALF_RX.search(desc):
         n["half"] = True
     dice = _dice_ctx(desc)
     if dice:
@@ -76,10 +85,9 @@ def parse(sp):
     m = re.search(r"восстанавлива\w+[^.]{0,80}?(\d+к\d+)(\s*\+\s*(?:ваш\s+)?модификатор)?", desc)
     if m:
         n["heal"] = m.group(1) + ("+мод" if m.group(2) else "")
-    m = re.search(r"(урон|лечение|восстанавлива\w+)[^.]{0,60}?увеличивается на (\d+к\d+) за каждый (?:уровень|круг) ячейки", higher) or \
-        re.search(r"увеличивается на (\d+к\d+) за каждый (?:уровень|круг) ячейки", higher)
+    m = next((x for x in (rx.search(higher) for rx in UP_RX) if x), None)
     if m:
-        n["up"] = m.groups()[-1]
+        n["up"] = m.group(1)
     if sp.get("level") == 0 and re.search(r"увеличивается на \d+к\d+,? когда вы достигаете 5", text):
         n["cantrip"] = True
     for rx, shape in AREA_RX:
@@ -90,6 +98,9 @@ def parse(sp):
             break
     low = desc.lower()
     best = None
+    m = PRONE_RX.search(low)
+    if m:
+        best = (m.start(), "prone")
     for stem, cid in COND_STEMS:
         i = low.find(stem)
         if i >= 0 and (best is None or i < best[0]):
@@ -100,7 +111,7 @@ def parse(sp):
 
 
 def has_numbers(n):
-    return bool(n and (n.get("atk") or n.get("save") or n.get("dmg") or n.get("heal") or n.get("cond")))
+    return bool(n and any(n.get(k) for k in ("atk", "save", "dmg", "heal", "cond", "note", "ask", "each")))
 
 
 def clean(form, base=None):
@@ -109,12 +120,16 @@ def clean(form, base=None):
     n["atk"] = form.get("atk") if form.get("atk") in ("ranged", "melee") else ""
     n["save"] = form.get("save") if form.get("save") in SHORT else ""
     n["half"] = bool(form.get("half"))
-    dice = lambda v: v if re.fullmatch(r"\d{1,2}к\d{1,3}", (v or "").replace(" ", "").replace("d", "к")) else ""
-    n["dmg"] = dice((form.get("dmg") or "").replace(" ", "").replace("d", "к"))
+    n["mod"] = 0
+    for k in ("dmg", "heal", "up"):
+        v = (form.get(k) or "").lower().replace(" ", "").replace("d", "к").replace("модификатор", "мод")
+        n[k] = v if DICE_RX.fullmatch(v) else ""
+        tail = re.fullmatch(r"(.*к\d+)\+(\d+|мод)", n[k]) if k != "up" else None
+        if tail and not (k == "heal" and tail.group(2) == "мод"):          # «10к6+40»: кости бросают, 40 прибавит сайт
+            n[k], n["mod"] = tail.group(1), "cast" if tail.group(2) == "мод" else int(tail.group(2))
     n["dt"] = CR.dtype_id(form.get("dt") or "") if form.get("dt") else ""
-    heal = (form.get("heal") or "").replace(" ", "").replace("d", "к")
-    n["heal"] = heal if re.fullmatch(r"\d{1,2}к\d{1,3}(\+мод)?", heal) else ""
-    n["up"] = dice((form.get("up") or "").replace(" ", "").replace("d", "к"))
+    n["step"] = 2 if str(form.get("per") or n.get("step") or 1) == "2" and n["up"] else 0
+    n["note"] = " ".join(str(form.get("note", n.get("note")) or "").split())[:160]
     n["cantrip"] = bool(form.get("cantrip"))
     n["shape"] = form.get("shape") if form.get("shape") in SHAPES else ""
     try:
@@ -122,35 +137,45 @@ def clean(form, base=None):
     except ValueError:
         n["ft"] = 0
     n["cond"] = form.get("cond") if form.get("cond") in D.CONDITIONS_BY_ID else ""
-    return {k: n.get(k) for k in FIELDS}
+    out = {k: n.get(k) for k in FIELDS}
+    out.update({k: n[k] for k in EXTRA if n.get(k)}, mod=n["mod"], step=n["step"], note=n["note"])        # стрелы, лучи, срок состояния форма не правит — остаются
+    if out["cond"] != (base or {}).get("cond"):
+        [out.pop(k, None) for k in ("again", "crounds", "until")]
+    return out
 
 
-def _sum_dice(a, b):
-    """«8к6» + «2к6» → «10к6»; разные кости — через плюс."""
-    ma, mb = re.fullmatch(r"(\d+)к(\d+)", a or ""), re.fullmatch(r"(\d+)к(\d+)", b or "")
-    if ma and mb and ma.group(2) == mb.group(2):
-        return f"{int(ma.group(1)) + int(mb.group(1))}к{ma.group(2)}"
-    return " + ".join(x for x in (a, b) if x)
+def grow(base, more="", k=1, times=1):
+    """Кости × times и прибавка more × k: «8к6» и «1к6» × 2 → «10к6», «3к4+3» и «1к4+1» → «4к4+4». Модификатор прибавляется один раз."""
+    dice, flat, mod = {}, 0, False
+    for text, mul in ((base or "", times), (more or "", k)):
+        for x in text.split("+"):
+            cnt, _, sides = x.strip().partition("к")
+            if sides:
+                dice[sides] = dice.get(sides, 0) + int(cnt) * mul
+            elif cnt.isdigit():
+                flat += int(cnt) * mul
+            elif x.strip() == "мод":
+                mod = True
+    return "+".join([f"{c}к{s}" for s, c in dice.items()] + ([str(flat)] if flat else []) + (["мод"] if mod else []))
 
 
-def _times(d, k):
-    m = re.fullmatch(r"(\d+)к(\d+)", d or "")
-    return f"{int(m.group(1)) * k}к{m.group(2)}" if m and k > 1 else d
+def spaced(d):
+    """«10к6+40» → «10к6 + 40», «1к8+мод» → «1к8 + модификатор»."""
+    return (d or "").replace("+мод", "+модификатор").replace("+", " + ")
 
 
 def dice_at(n, spell_level, slot=None, char_level=1):
     """Кости урона (и лечения) с учётом ячейки выше и роста заговора: {"dmg", "heal"}."""
-    dmg, heal = n.get("dmg") or "", (n.get("heal") or "").replace("+мод", "")
+    dmg, heal = n.get("dmg") or "", n.get("heal") or ""
     if n.get("cantrip") and spell_level == 0:
-        k = 1 + (char_level >= 5) + (char_level >= 11) + (char_level >= 17)
-        dmg = _times(dmg, k)
+        dmg = grow(dmg, times=1 + (char_level >= 5) + (char_level >= 11) + (char_level >= 17))
     if n.get("up") and slot and spell_level and slot > spell_level:
-        extra = _times(n["up"], slot - spell_level)
+        k = (slot - spell_level) // int(n.get("step") or 1)
         if dmg:
-            dmg = _sum_dice(dmg, extra)
+            dmg = grow(dmg, n["up"], k)
         elif heal:
-            heal = _sum_dice(heal, extra)
-    return {"dmg": dmg, "heal": heal + ("+мод" if "+мод" in (n.get("heal") or "") and heal else "")}
+            heal = grow(heal, n["up"], k)
+    return {"dmg": dmg, "heal": heal}
 
 
 def line(n, spell_level=0, dc=None, attack=None, slot=None, char_level=1):
@@ -164,33 +189,73 @@ def line(n, spell_level=0, dc=None, attack=None, slot=None, char_level=1):
     if n.get("save"):
         parts.append(f"Спасбросок {SHORT[n['save']]}" + (f" | Сл {dc}" if dc else ""))
     if d["dmg"]:
-        parts.append(f"{d['dmg']} {CR.DTYPE_IN.get(n.get('dt'), 'урона')}".strip())
+        plus = "+мод" if n.get("mod") == "cast" else f"+{n['mod']}" if n.get("mod") else ""
+        many = f"стрел: {n['darts']}, каждая " if n.get("darts") else f"лучей: {n['rays']}, каждый " if (n.get("rays") or 0) > 1 else ""
+        parts.append(many + " + ".join(f"{spaced(x)} {CR.DTYPE_IN.get(t, 'урона')}" for x, t in [(d["dmg"] + plus, n.get("dt"))] + (n.get("parts") or [])))
     if d["heal"]:
-        parts.append("лечение " + d["heal"].replace("+мод", " + модификатор"))
+        parts.append("лечение " + spaced(d["heal"] + (f"+{n['mod']}" if isinstance(n.get("mod"), int) and n["mod"] and not d["dmg"] else "")))
     if n.get("half"):
         parts.append("половина при успехе")
+    b = n.get("burst")
+    if b:
+        more = grow(b["dmg"], b["up"], slot - spell_level) if slot and spell_level and slot > spell_level else b["dmg"]
+        parts.append(f"взрыв {b['ft']} фт.: спасбросок {SHORT[b['save']]}" + (f", Сл {dc}" if dc else "") + f", {spaced(more)} {CR.DTYPE_IN[b['dt']]}")
+        parts.append(f"+{spaced(b['up'])} к взрыву за круг выше")
     if n.get("shape"):
         parts.append(f"{SHAPES[n['shape']]} {n['ft']} фт." if n.get("ft") else SHAPES[n["shape"]])
     if n.get("cond"):
         parts.append("состояние: " + D.CONDITIONS_BY_ID[n["cond"]]["name"].lower())
     if n.get("up"):
-        parts.append(f"+{n['up']} за круг выше")
+        parts.append(f"+{spaced(n['up'])} за " + ("два круга выше" if n.get("step") == 2 else "круг выше"))
+    if n.get("dartup") or n.get("rayup") == 1:
+        parts.append(("ещё стрела" if n.get("dartup") else "ещё луч") + " за круг выше")
+    if n.get("rayup") == "level":
+        parts.append("лучей больше на 5, 11 и 17 уровнях")
     if n.get("cantrip"):
         parts.append("растёт на 5, 11 и 17 уровнях")
     return " | ".join(parts)
 
 
-AUTO = {sp["id"]: parse(sp) for sp in D.SPELLS}
+def shown(n):
+    """Числа так, как их пишут в поля формы: «10к6+40», «1к8+мод»."""
+    plus = "+мод" if n.get("mod") == "cast" else f"+{n['mod']}" if n.get("mod") else ""
+    return {"dmg": n["dmg"] + plus if n.get("dmg") else "", "heal": n["heal"] + (plus if not n.get("dmg") else "") if n.get("heal") else ""}
+
+
+AUTO = {sp["id"]: SD.fixed(sp["id"], parse(sp)) for sp in D.SPELLS}
+
+
+def burst_of(sid):
+    """Взрыв сверх удара («Ледяной кинжал») или None. У своего заклинания на его основе кости взрыва — второй вид урона карточки."""
+    sp = D.SPELLS_BY_ID.get(sid) or {}
+    b, two = (AUTO.get(sp.get("base") or sid) or {}).get("burst"), sp.get("part2") or {}
+    return (dict(b, dmg=two["dmg"], dt=two["dt"]) if two else None) if b and sp.get("own") else b
+
+
 # урон наносит удар оружием («кары», «Громовой клинок», «Молниевая стрела»): крит удваивает и его. «Град шипов» — от спасброска
 HIT_RX = re.compile(r"\bвы[^.]{0,50}попад[аеё]\w*[^.]{0,60}атак|совершаете им рукопашную атаку|[Сс]овершите бросок атаки|"
                     r"следующей рукопашной атаки|совершаете бросок атаки")
-BY_HIT = {sp["id"] for sp in D.SPELLS if HIT_RX.search(sp.get("desc") or "")} - {"hail-of-thorns"}
+BY_HIT = {sp["id"] for sp in D.SPELLS if HIT_RX.search(sp.get("desc") or "") or parse(sp)["atk"]} - {"hail-of-thorns"}
 
 
 def can_crit(sid, nums=None):
-    """Бывает ли у заклинания критический удар: есть бросок атаки. nums — числа, проверенные Мастером; незнакомому — да."""
+    """Бывает ли у заклинания критический удар: есть бросок атаки. nums — числа с правкой Мастера; незнакомому — да."""
     n = nums or AUTO.get(sid)
     return n is None or bool(n.get("atk")) or sid in BY_HIT
+
+
+# урон наносит попадание или само заклинание, а спасбросок — только от отравления, ослепления, падения: при успехе урон весь
+KEEP = {"ray-of-sickness", "blinding-smite", "staggering-smite", "thunderous-smite", "wrathful-smite", "heat-metal", "feeblemind", "mental-prison"}
+
+
+def save_keeps(sid, nums=None):
+    """Получает ли цель весь урон и при успешном спасброске. Своё заклинание — по основе, а с нуля — если урон от броска атаки."""
+    n, sp = nums or AUTO.get(sid) or {}, D.SPELLS_BY_ID.get(sid) or {}
+    if n.get("half"):          # Мастер указал половину — слушаемся его
+        return False
+    if sp.get("own") and not sp.get("base"):
+        return bool(n.get("atk") and n.get("save") and n.get("dmg"))
+    return (sp.get("base") or sid) in KEEP
 
 
 def install(a):
@@ -206,16 +271,34 @@ def install(a):
         auto = AUTO.get(sid) or {}
         return {"data": data if data is not None else auto, "checked": checked, "auto": auto}
 
-    def checked_numbers(sid):
+    def cast_numbers(sid):
+        """Числа для окна «Действие» — и без отметки Мастера тоже: все сверены с карточкой. Без чисел — None."""
         n = numbers(sid)
-        return n["data"] if n["checked"] and has_numbers(n["data"]) else None
+        data = n["data"] or {}
+        if n["auto"] is not data:           # в правке Мастера нет стрел, лучей и сроков — они из сверки
+            data = dict({k: v for k, v in (n["auto"] or {}).items() if k in EXTRA}, **data)
+        if burst_of(sid):
+            data = dict(data, burst=burst_of(sid))
+        return data if has_numbers(data) else None
 
     a.spell_numbers = numbers
-    a.spell_numbers_checked = checked_numbers
+    a.spell_numbers_cast = cast_numbers
     a.spell_can_crit = can_crit
+    a.spell_save_keeps = save_keeps
+
+    def aim_of(sid):
+        """Кому достаётся заклинание — окну «Действие»: {"aim": self | one | many | area, "side": "ally" у помощи своим, "area": «сфера 20 фт.»}."""
+        sp, n = D.SPELLS_BY_ID.get(sid) or {}, (numbers(sid) or {}).get("data") or {}
+        shape = f"{SHAPES[n['shape']]} {n['ft']} фт." if n.get("shape") and n.get("ft") else ""
+        nobody = (sp.get("range") or "").startswith("На себя") and not n.get("save") or n.get("when") == "hit" or sid in SD.NOBODY
+        aim = n.get("aim") or ("many" if (n.get("rays") or 0) > 1 else "one" if n.get("atk") else "area" if n.get("save") and shape else "self" if nobody else "many")
+        return {"aim": aim, "side": n.get("side") or ("ally" if n.get("heal") else ""), "area": shape if aim == "area" else ""}
+
+    a.spell_aim_of = aim_of
     a.spell_kind_of = lambda sid: {k: ((numbers(sid) or {}).get("data") or {}).get(k) or "" for k in ("atk", "dt")}      # для подсказок черт: и непроверенные
     app.jinja_env.globals["spell_nums"] = numbers
     app.jinja_env.globals["spell_nums_line"] = line
+    app.jinja_env.globals["spell_nums_shown"] = shown
     app.jinja_env.globals["spell_shapes"] = SHAPES
     app.jinja_env.globals["conditions_all"] = D.CONDITIONS
     app.jinja_env.globals["dtype_ru"] = CR.DTYPE_RU
@@ -237,7 +320,7 @@ def install(a):
     @app.route("/spells/numbers")
     @a.admin_required
     def spell_numbers_list():
-        """Мастеру: числа всех заклинаний с фильтром «Числа не проверены» — сверить с текстом и нажать «✓ Проверено»."""
+        """Мастеру: числа всех заклинаний с фильтром «Числа не проверены»: сверять можно по желанию, работают они и так."""
         flt, qtxt = request.args.get("f", "todo"), (request.args.get("q") or "").strip().lower()
         rows = {r["spell_id"]: r for r in get_db().execute("SELECT * FROM spell_numbers")}
         out = []

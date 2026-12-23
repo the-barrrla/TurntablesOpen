@@ -45,9 +45,11 @@
   text-align: center; letter-spacing: 0; font-variant-numeric: tabular-nums; }
 .hi-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(27rem, 100%), 1fr)); gap: .45em; }
 
-.hi-item { --kind-c: var(--accent); position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto;
+.hi-item { --kind-c: var(--accent); position: relative; display: grid; align-content: start; grid-template-columns: auto minmax(0, 1fr) auto auto;
   grid-template-areas: "ic main act more"; align-items: center; gap: .25em .7em; margin: 0; padding: .55em .35em .55em .6em;
   border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--panel); transition: border-color var(--dur-1) var(--ease-out), opacity var(--dur-2) var(--ease-out); }
+.hi-item:has(> .day-row) { grid-template-areas: "ic main act more" "day day day day"; }          /* «раз в день» — строкой во всю карточку */
+.hi-item > .day-row { grid-area: day; }
 .hi-item.kind-weapon, .hi-item.kind-ammo { --kind-c: var(--red); }
 .hi-item.kind-armor, .hi-item.kind-shield { --kind-c: var(--blue); }
 .hi-item.kind-magic, .hi-item.is-magic { --kind-c: var(--secret); }
@@ -132,6 +134,7 @@
 /* ---------- телефон: счётчики под названием, «⋯» справа сверху ---------- */
 @media (max-width: 600px) {
   .hi-item { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "ic main more" "ic act act"; }
+  .hi-item:has(> .day-row) { grid-template-areas: "ic main more" "day day day" "act act act"; }
   .hi-act { justify-content: flex-start; }
   .hi-more { align-self: start; }
   .hi-act:not(:has(> :not(input))) { display: none; }      /* без кнопок — без пустой строки */
@@ -145,7 +148,7 @@
 
 /* компактный вид героя: только то, что тратится в бою */
 .hero.compact .hero-inv:not(:has(.hi-use)) { display: none; }
-.hero.compact .hero-inv :is(.hi-bar, .hi-group:not(.hi-use), .hi-sub, .hi-charges .hi-ch-t) { display: none; }
+.hero.compact .hero-inv :is(.hi-bar, .hi-group:not(.hi-use), .hi-sub, .hi-charges .hi-ch-t, .day-h) { display: none; }
 .hero.compact .hero-inv .hi-h { margin-top: .4em; }
 
 /* отклик: нажатая кнопка чуть сжимается, число — один короткий пульс; при «уменьшении движения» — без движения */

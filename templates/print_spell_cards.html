@@ -7,7 +7,7 @@
 <body>
 {# Карточки заклинаний героя: 63 × 88 мм, 9 на лист A4, пунктир — линии для вырезания (turntables/print_export.py) #}
 <header class="pr-bar"><div><h1>{{ ch.name }}: карточки заклинаний</h1>
-  <p>{{ n }} {{ n|plural('карточка', 'карточки', 'карточек') }}, {{ pages|length }} {{ pages|length|plural('лист', 'листа', 'листов') }} A4 · режьте по пунктиру{% if spell.dc %} · Сл {{ spell.dc }}, атака {{ spell.attack }}{% endif %}</p></div>
+  <p>{{ n }} {{ n|plural('карточка', 'карточки', 'карточек') }}, {{ pages|length }} {{ pages|length|plural('лист', 'листа', 'листов') }} A4 · режьте по пунктиру{% set cs = mc_casters(ch.calc) %}{% if cs|length > 1 %}{% for c in cs %} · {{ c.cls.name|lower }}: Сл {{ c.spell.dc }}, атака {{ c.spell.attack }}{% endfor %}{% elif spell.dc %} · Сл {{ spell.dc }}, атака {{ spell.attack }}{% endif %}</p></div>
   <div class="pr-acts">
     {% if only == 'ready' %}<a href="{{ url_for('character_spell_cards', cid=ch.id) }}">Все заклинания (с книгой)</a>
     {% else %}<a href="{{ url_for('character_spell_cards', cid=ch.id, only='ready') }}">Только готовые к накладыванию</a>{% endif %}
@@ -27,7 +27,7 @@
       {% if sp.higher %}<p class="sc-hi"><b>На больших уровнях.</b> {{ sp.higher }}</p>{% endif %}
     </div>
     <p class="sc-cut">Полный текст — в справочнике сайта.</p>
-    <footer class="sc-foot"><span>{{ ch.name }}</span><span>{{ sp.source or ch.calc.class_name }}</span></footer>
+    <footer class="sc-foot"><span>{{ ch.name }}</span><span>{{ sp.source or mc_names(ch.calc) }}</span></footer>
   </article>
   {% endfor %}
 </main>

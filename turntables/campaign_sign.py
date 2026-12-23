@@ -13,6 +13,7 @@ import re
 from flask import flash, redirect, request, url_for
 from markupsafe import Markup, escape
 
+from turntables.learn_marks import MARKS as LEARN
 from turntables.ritual_live import drawn_mark, drawn_signs, sign_id
 
 VIEWBOX = "-262 -252 524 500"           # рамка рисунка, как у RitualSigns.emblem
@@ -30,9 +31,10 @@ def upgrade(db):
 
 
 def mark_of(db, sid):
-    """Рисунок знака по имени: готовый из библиотеки или начерченный Мастером; None — знака нет или рисунок ещё не прислан."""
-    if sid in LIBRARY:
-        return LIBRARY[sid]
+    """Рисунок знака по имени: готовый из библиотеки, учебной кампании или начерченный Мастером; None — знака нет или
+    рисунок ещё не прислан."""
+    if sid in LIBRARY or sid in LEARN:
+        return LIBRARY.get(sid) or LEARN[sid]
     if sid and DRAWN.fullmatch(sid):
         row = db.execute("SELECT mark FROM ritual_sign WHERE id = ?", (int(sid[1:]),)).fetchone()
         return drawn_mark(row["mark"]) if row and row["mark"] else None
@@ -40,7 +42,7 @@ def mark_of(db, sid):
 
 
 def known(db, sid):
-    """Такой знак есть: в библиотеке или среди начерченных."""
+    """Такой знак можно выбрать: он в библиотеке или среди начерченных. Знаки учебных кампаний не выбирают."""
     return sid in LIBRARY or bool(sid and DRAWN.fullmatch(sid)
                                   and db.execute("SELECT 1 FROM ritual_sign WHERE id = ?", (int(sid[1:]),)).fetchone())
 

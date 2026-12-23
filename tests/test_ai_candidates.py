@@ -20,7 +20,7 @@ files = [f for v in cand.values() for f, _db in v]
 ok(all(re.fullmatch(r"[a-z0-9-]+/(moss|sa3|jingle|motif|mix|sync|redo|fresh|synth|eleven)-\d+", f) and f.split("/")[0] in cand for f in files), "имена файлов вида hit/moss-1")
 # где выбор сделан («done» в sounds.js), невыбранные записи уходят в archive/sounds-old: остаются только копии играющих
 picks = (ROOT / "static" / "fx-picks.js").read_text(encoding="utf-8")
-table = re.sub(r"//[^\n]*", "", picks[picks.index("var FILES = {"):picks.index("var BEFORE")])
+table = re.sub(r"//[^\n]*", "", picks[picks.index("var FILES = {"):picks.index("var HITS")])
 playing = {m.group(1): len(re.findall(r"\['[a-z0-9-]+',", m.group(2)))
            for m in re.finditer(r"'?([a-z0-9-]+)'?:\s*(\[\[.*?\]\]|\['[^\[\]]*\])", table, re.S)}
 opened = set(re.findall(r"'([a-z-]+)'", re.search(r"const OPEN = new Set\(\[(.*?)\]\)", (LAB / "sounds.js").read_text(encoding="utf-8")).group(1)))
@@ -40,7 +40,8 @@ wn = wn[wn.index("window.LAB_GROUPS = ["):]
 cut = wn.index("Уже на сайте")
 first = re.findall(r"\['([a-z0-9-]+)', '[^']*', '(?!Просили:)", wn[:cut])   # «Просили: … Сделано: …» — новые анимации, не выбор звука
 fin_js = (LAB / "fin-candidates.js").read_text(encoding="utf-8")
-ok(first and all(any(re.search(r"/(fresh|synth|eleven)-", f) for f, _db in cand.get(k, [])) or (k.startswith("fin-") and (k + "/fresh-1" in fin_js or k + "/eleven-1" in fin_js)) for k in first),
+# обычные удары лежат в static/sounds/hit, их записи — версии самого звука (take-N), а не файлы лаборатории
+ok(first and all(k.startswith("dmg-") and "'%s': [[" % k in picks or any(re.search(r"/(fresh|synth|eleven)-", f) for f, _db in cand.get(k, [])) or (k.startswith("fin-") and (k + "/fresh-1" in fin_js or k + "/eleven-1" in fin_js)) for k in first),
    "«Что нового»: у каждого звука для выбора есть новые варианты")
 site = re.findall(r"\['([a-z0-9-]+)', '", wn[cut:])
 picks = (ROOT / "static" / "fx-picks.js").read_text(encoding="utf-8")

@@ -271,6 +271,13 @@ def span_text(minutes, cfg=None):
     return " ".join(parts[:2])
 
 
+def passed(span):
+    """Готовый срок со словом «прошло» в нужном роде: «прошёл 1 день», «прошла 1 минута», «прошло 2 дня 4 часа», «прошёл 21 день»."""
+    m = re.match(r"(\d+) (\w+)", span)
+    one = m and int(m[1]) % 10 == 1 and int(m[1]) % 100 != 11
+    return ("прошло" if not one else "прошла" if m[2] == "минута" else "прошёл") + " " + span
+
+
 def month_grid(cfg, year, month):
     """Сетка месяца для страницы календаря: недели по cfg['week'] клеток, пустые клетки — None."""
     first = absday_of(cfg, year, month, 1)

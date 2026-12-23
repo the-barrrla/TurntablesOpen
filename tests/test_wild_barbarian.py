@@ -103,6 +103,13 @@ rage(True)
 rage(False)
 ok(surge()["stage"] == "skipped" and not prompts(), "ярость окончена до броска — окна нет")
 
+# «Ярость» записали умением в окне «Действие», а не переключателем — всплеск спрашивается так же
+refill()
+pl.post(f"/campaign/{cid}/action", data={"csrf_token": pl.t, "actor": f"pc:{torin}", "type": "feature", "src_sel": "src-feature=Ярость", "desc": "Ярость",
+                                        "econ": "bonus", "effect": "none"})
+ok(st()["toggles"].get("rage") and surge()["stage"] == "d8" and prompts(), "ярость умением: окно «бросьте к8» открылось")
+rage(False)
+
 # Мастер вписывает за игрока
 refill()
 rage(True)

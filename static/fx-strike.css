@@ -1,0 +1,51 @@
+/* Обычные удары на canvas (static/fx-strike.js). Рисунок выходит за край карточки: искры и пламя не срезаются рамкой. */
+.fxc.fxk { overflow: visible; }
+.fxk > .fxf-cv { z-index: 1; animation: fxk-out .3s linear 1.5s both; }              /* карточка живёт 1,8 с: к концу рисунок гаснет, а не обрывается */
+@keyframes fxk-out { to { opacity: 0; } }
+.fxk > .fxd { border-radius: inherit; }
+.fxk > .fxd::before { border-radius: inherit; }
+/* «уменьшение движения»: вместо рисунка — свечение цвета удара */
+.fx-reduced .fxk-still { opacity: .55; box-shadow: inset 0 0 24px 4px var(--fx-c); border-radius: inherit; }
+@media (prefers-reduced-motion: reduce) { .fxk-still { opacity: .55; box-shadow: inset 0 0 24px 4px var(--fx-c); border-radius: inherit; } }
+
+/* слои внутри карточки */
+.fxd > * { position: absolute; }
+
+/* движения карточки */
+.fx-push { animation: fx-push .5s cubic-bezier(.3, 1.4, .5, 1) both; }
+@keyframes fx-push { 0% { transform: none; } 25% { transform: translateX(10px); } 60% { transform: translateX(-2px); } 100% { transform: none; } }
+.fx-hop { animation: fx-hop .55s cubic-bezier(.3, 1.2, .5, 1) both; }
+@keyframes fx-hop { 0% { transform: none; } 30% { transform: translateY(-7px) rotate(-.8deg); } 70% { transform: translateY(1px); } 100% { transform: none; } }
+.fx-none { }
+.fx-swell { animation: fx-swell .5s cubic-bezier(.3, 1.4, .5, 1) both; }
+@keyframes fx-swell { 0% { transform: none; } 30% { transform: scale(1.07); } 100% { transform: none; } }
+.fx-shiver-long { animation: fx-shiver .06s linear 26 alternate; }
+
+/* карточка выцветает: некротика, увядание */
+.fxd-drain { inset: 0; border-radius: inherit; opacity: 0; background: rgba(10, 0, 20, calc(var(--g, .6) * .4));
+  -webkit-backdrop-filter: grayscale(calc(var(--g, .6) * .9)) brightness(calc(1 - var(--g, .6) * .35)); backdrop-filter: grayscale(calc(var(--g, .6) * .9)) brightness(calc(1 - var(--g, .6) * .35));
+  animation: fxd-drain var(--dur, 1.2s) ease-in-out var(--d, 0s) both; }
+@keyframes fxd-drain { 0% { opacity: 0; } 25%, 65% { opacity: 1; } 100% { opacity: 0; } }
+
+/* язык пламени, столп и обломки — для прежних финалов (fx-finales.js, fx-finish.js) */
+.fxd-flame { bottom: -4px; width: calc(var(--s) * .7); height: var(--s); clip-path: polygon(50% 0, 70% 28%, 92% 58%, 100% 82%, 76% 100%, 24% 100%, 0 82%, 8% 58%, 30% 28%); opacity: 0; transform: translateX(-50%);
+  background: radial-gradient(ellipse at 50% 80%, #fff3b0 0 20%, #ffb23a 45%, #ff6a1a 75%, transparent 100%); filter: blur(.4px);
+  animation: fxd-flame .9s ease-out var(--d, 0s) both; }
+@keyframes fxd-flame { 0% { opacity: 0; transform: translateX(-50%) translateY(6px) scale(.4); } 25% { opacity: 1; transform: translateX(-50%) translateY(-4px) scale(1); }
+  100% { opacity: 0; transform: translateX(-50%) translateY(-26px) scale(.5); } }
+.fxd-col { left: var(--x, 50%); top: -10%; width: var(--w, 20%); height: 120%; translate: -50% 0; transform-origin: 50% 0; opacity: 0;
+  background: linear-gradient(90deg, transparent, var(--fx-c) 28%, var(--c2, #fff) 50%, var(--fx-c) 72%, transparent); animation: fxd-col .9s ease-out var(--d, 0s) both; }
+@keyframes fxd-col { 0% { opacity: 0; transform: scaleY(0); } 18% { opacity: 1; transform: scaleY(1); } 60% { opacity: 1; } 100% { opacity: 0; transform: scaleY(1) scaleX(.5); } }
+.fxd-col.up { top: auto; bottom: -10%; transform-origin: 50% 100%; }
+.fxd-fall { top: -30%; opacity: 0; animation: fxd-fall .38s cubic-bezier(.5, 0, 1, .7) var(--d, 0s) both; }
+@keyframes fxd-fall { 0% { top: -30%; opacity: 1; } 99% { top: var(--y, 60%); opacity: 1; } 100% { top: var(--y, 60%); opacity: 0; } }
+.fxd-fall.hail { width: var(--s, 8px); height: var(--s, 8px); border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, var(--fx-c, #cfeaff) 70%); }
+.fxd-fall.rubble { border-radius: 2px; background: #8a8480; }
+.fxd-fall.meteor { width: var(--s, 18px); height: var(--s, 18px); border-radius: 50%; background: radial-gradient(circle, #fff 0 25%, #ffd27a 40%, #ff6a1a 70%, transparent);
+  box-shadow: -16px -46px 20px 7px rgba(255, 120, 30, .5), -8px -24px 12px 4px rgba(255, 200, 100, .6); animation-name: fxd-meteor; animation-duration: .4s; }
+@keyframes fxd-meteor { 0% { top: -30%; left: var(--x0); opacity: 1; } 99% { top: var(--y, 60%); left: var(--x1); opacity: 1; } 100% { top: var(--y, 60%); opacity: 0; } }
+
+/* поле «источник урона» в простой форме */
+.trk-dsrc { max-width: 9.5em; }
+
+.fx-reduced .fx-push, .fx-reduced .fx-hop, .fx-reduced .fx-swell, .fx-reduced .fx-shiver-long { animation: none; }

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {# Загрузка героя из Long Story Short (turntables/lss_import.py): файл → выбор героя, если их несколько → предпросмотр → создание. #}
 {% block title %}Загрузить героя из LSS{% endblock %}
-{% block head_extra %}<link rel="stylesheet" href="{{ asset('lss-import.css') }}"><script src="{{ asset('lss-import.js') }}" defer></script>{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('lss-import.css') }}"><link rel="stylesheet" href="{{ asset('level-start.css') }}"><script src="{{ asset('lss-import.js') }}" defer></script>{% endblock %}
 {% block content %}
 <p class="crumbs muted small"><a href="{{ url_for('my_characters') }}">← {{ 'Все персонажи' if is_admin else 'Мои персонажи' }}</a></p>
 <h1 class="lss-h1">{{ icon('u-download') }} Загрузить героя из Long Story Short</h1>
@@ -27,7 +27,7 @@
   <h2 class="card-title">Персонажей в файле: {{ heroes|length }}. Кого загрузить?</h2>
   <div class="lss-pick" role="radiogroup" aria-label="Персонаж из файла">
     {% for h in heroes %}
-    <label class="lss-hero{{ ' empty' if h.empty }}">
+    <label class="lss-hero plate{{ ' empty' if h.empty }}">
       <input type="radio" name="pick" value="{{ loop.index0 }}" {{ 'checked' if loop.index0 == first }}>
       <span class="lss-hero-name">{{ h.name }}</span>
       <span class="lss-hero-sub">{{ h.sub or 'пустой лист' }}</span>
@@ -50,6 +50,25 @@
     <p class="lss-head-sub">{{ r.title }}</p>
   </div>
 </section>
+
+{# уровень не тот, с которого начинает кампания (turntables/level_start.py): строка на каждую кампанию, видна выбранная #}
+{% for g in levels %}{% set cur = level_picks.get(g.cid) or ('up' if g.kind == 'low' else 'keep') %}
+{% set hints = {'up': 'После создания откроются повышения: ' ~ g.steps ~ '. На каждом — хиты, умения и выборы.',
+                'keep': 'Герой останется ' ~ g.level ~ ' уровня. Мастер увидит это при согласовании и решит.',
+                'down': 'Хиты, умения и ячейки пересчитаются. Лишние заклинания, черты и выборы сайт перечислит в проверке листа.' ~ (' Повышения характеристик со снятых уровней (' ~ g.baked ~ ') уберёте сами.' if g.baked else '')} %}
+<section class="card lss-unk lss-level" aria-label="Уровень героя и кампании" data-lss-level="{{ g.cid }}"{% if g.cid != campaign_id %} hidden{% endif %}>
+  <div class="lss-unk-row" data-unk-row>
+    <input type="hidden" name="lv{{ g.cid }}" value="{{ cur }}" form="lss-create" data-unk-pick>
+    <div class="lss-unk-what">
+      <dl class="lvs-nums"><div><dt>Уровень в файле</dt><dd>{{ g.level }}</dd></div><div><dt>Старт кампании</dt><dd>{{ g.start }}</dd></div></dl>
+      <p class="lss-unk-hint" data-unk-hint{% for k, v in hints.items() %} data-hint-{{ k }}="{{ v }}"{% endfor %}>{{ hints[cur] }}</p>
+    </div>
+    <div class="seg lss-unk-seg is-two" role="group" aria-label="Уровень героя: что сделать">
+      {%- for val, label in ((('up', 'Повысить до ' ~ g.start), ('keep', 'Оставить ' ~ g.level)) if g.kind == 'low' else (('keep', 'Оставить ' ~ g.level), ('down', 'Понизить до ' ~ g.start))) %}<button type="button" data-unk-val="{{ val }}" aria-pressed="{{ 'true' if val == cur else 'false' }}">{{ label }}</button>{% endfor -%}
+    </div>
+  </div>
+</section>
+{% endfor %}
 
 {% set unk = r.unknown %}
 {% if unk %}
@@ -205,8 +224,9 @@
   </div>
   {% else %}<input type="hidden" name="campaign_id" value="{{ campaign_id }}">{% endif %}
   <p class="lss-help">{% if is_admin %}Герой будет ваш: игрока можно назначить потом в листе, кнопкой «Редактировать».{% else %}Герой появится у вас черновиком: проверьте лист и отправьте его Мастеру на согласование, как обычно.{% endif %}</p>
+  {% if refusal %}<p class="field-err" role="alert" data-lss-refusal="{{ campaign_id }}">{{ icon('u-warning') }} {{ refusal }}</p>{% endif %}
   <div class="lss-actions">
-    <button class="btn">Создать героя</button>
+    <button class="btn" data-lss-go{{ ' disabled' if refusal }}>Создать героя</button>
     {% if many %}<button class="btn btn-ghost" form="lss-again">Другой герой из файла</button>{% endif %}
     <a class="btn btn-ghost" href="{{ url_for('character_import_lss', campaign=campaign_id) }}">Другой файл</a>
   </div>

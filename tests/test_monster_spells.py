@@ -107,18 +107,18 @@ ok(o["spell_attack"]["dc"] == 14 and any(s_["id"] == "cone-of-cold" for s_ in o[
    "Маг из бестиария в бою: Сл 14, «Конус холода», ячейка 5 круга")
 
 h = gm.get(f"/campaign/{cid}/action?actor={en}").get_data(as_text=True)
-ok('<optgroup label="Заклинания существа">' in h and '<optgroup label="Ещё — сайт применяет сам">' in h, "во вкладке «Заклинание» — сначала заклинания существа")
+ok(0 < h.find('data-sel="src-spell" data-v="fireball"') < h.find("<summary>Сайт применяет сам"), "во вкладке «Заклинание» — сначала заклинания существа")
 ok(re.search(r'<option value="fireball"[^>]*>Огненный шар \(3 круг, свободно ячеек: 2\)</option>', h), "«Огненный шар (3 круг, свободно ячеек: 2)»")
 ok(re.search(r'<option value="misty-step"[^>]*>Туманный шаг \(1/день, осталось 1\)</option>', h), "«Туманный шаг (1/день, осталось 1)»")
 ok("Атака заклинанием +5 | Сл спасброска 13" in h and 'name="gs_dc" id="gs_dc" type="number" min="1" max="40" inputmode="numeric" value="13"' in h,
    "Сл и атака заклинаний жреца — в окне и в спасброске целей")
-ok(re.search(r'<select name="slot" id="slot">\s*<option value="">не тратить</option>\s*<option value="1">1 круг \(свободно 4\)</option>\s*<option value="3">3 круг \(свободно 2\)</option>', h),
+ok(re.search(r'<select name="slot" id="slot"[^>]*>\s*<option value="">не тратить</option>\s*<option value="1"[^>]*>1 круг \(свободно 4\)</option>\s*<option value="3"[^>]*>3 круг \(свободно 2\)</option>', h),
    "у врага — выбор ячейки его кругов")
 spj = json.loads(re.search(r"SP = (\[.*?\]);", h).group(1))
 fbj = next(s_ for s_ in spj if s_["id"] == "fireball")
 ok(fbj["nums"] and fbj["nums"]["dmg"] == "8к6" and next(s_ for s_ in spj if s_["id"] == "misty-step")["ways"][0]["slot"] == "",
    "числа «Огненного шара» подставятся; «Туманный шаг» — без ячейки")
-ok("CLVL = 5" in h, "заговоры усиливаются по уровню заклинателя врага (5)")
+ok("clvl: 5," in h, "заговоры усиливаются по уровню заклинателя врага (5)")
 
 tp = gm.get(f"/campaign/{cid}/turn/panel?actor={en}").get_json()
 items = {x_["name"]: x_ for g in tp["groups"].values() for x_ in g}

@@ -65,6 +65,7 @@ SAFE_SRC = re.compile(r"^(?!.*\.\.)[\w-][\w.-]*(?:/[\w.-]+)+$")
 LINK = re.compile(r"\[([^\]\n]+)\]\((/[\w\-./~?=&;%#]*)\)")
 BOLD = re.compile(r"\*\*([^*\n]+)\*\*")
 SAFE_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,40}$")
+OWN_PAGE = re.compile(r"^updates_\d+(?:_\d+)?\.html$")
 
 
 def _src(v):
@@ -140,9 +141,14 @@ def _block(b):
 
 def page(p):
     """Полный патчноут версии: {"title", "lead", "cover": [до трёх картинок для кнопки], "sections": [
-    {"id", "tag", "title", "lead", "soon": "пометка «Готовится»", "blocks": [...]}]}. Нет разделов — нет страницы (None)."""
+    {"id", "tag", "title", "lead", "soon": "пометка «Готовится»", "blocks": [...]}]}. Нет разделов — нет страницы (None).
+    Или своя страница целиком: {"template": "updates_17.html", "chapters": 17, "clips": 6, "compares": true} — шаблон из templates/."""
     if not isinstance(p, dict):
         return None
+    if OWN_PAGE.match(str(p.get("template") or "")):
+        n = lambda k: int(p[k]) if isinstance(p.get(k), int) else 0      # noqa: E731
+        return {"title": str(p.get("title") or ""), "lead": "", "sections": [], "template": p["template"], "chapters": n("chapters"),
+                "cover": [c for c in (_src(x) for x in (p.get("cover") or [])[:3]) if c], "clips": n("clips"), "compares": n("compares")}
     secs = []
     for i, s in enumerate(p.get("sections") or []):
         if not isinstance(s, dict) or not s.get("title"):
@@ -289,4 +295,4 @@ def install(a):
         i = with_page.index(r)
         newer = with_page[i - 1] if i > 0 else None
         older = with_page[i + 1] if i + 1 < len(with_page) else None
-        return a.render_template("updates_full.html", r=r, p=r["page"], newer=newer, older=older)
+        return a.render_template(r["page"].get("template") or "updates_full.html", r=r, p=r["page"], newer=newer, older=older)

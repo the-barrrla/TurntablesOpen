@@ -65,11 +65,30 @@ input[type=checkbox]:focus-visible, input[type=radio]:focus-visible, input[type=
 }
 input[type=number] { -moz-appearance: textfield; appearance: textfield; }
 input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
+input[type=range] { accent-color: var(--accent); }      /* ползунок без своего рисунка — цветом темы, а не синий */
+/* ---- Метка выбора: любая галочка и кружок на сайте нарисованы здесь, вида браузера нет нигде.
+   Круг — выбрать один, квадрат — можно несколько ([data-need="1"], [data-one] — квадрат по разметке, но выбор один: тоже круг).
+   Плашка вокруг метки — plates.css. Тумблеры (.switch), сегменты и чипы прячут поле сами. ---- */
+input[type=checkbox], input[type=radio] {
+  appearance: none; -webkit-appearance: none; box-sizing: border-box; display: inline-grid; place-content: center; flex: none; width: var(--tick, 1.4rem); height: var(--tick, 1.4rem); min-height: 0;
+  margin: 0; padding: 0; border: calc(var(--border-w) + 1px) solid var(--tick-line, color-mix(in srgb, color-mix(in srgb, var(--accent) 45%, var(--text)) 62%, var(--panel))); border-radius: min(var(--r-sm), .38rem);
+  background: light-dark(white, color-mix(in srgb, black 22%, var(--panel))); color: var(--on-accent); vertical-align: middle; cursor: pointer; transition: background-color var(--dur-1), border-color var(--dur-1);
+}
+input[type=checkbox][hidden], input[type=radio][hidden] { display: none; }
+input[type=radio], [data-need="1"] input[type=checkbox], [data-one] input[type=checkbox] { border-radius: 50%; }
+input[type=checkbox]::before, input[type=radio]::before { content: ""; width: calc(var(--tick, 1.4rem) * .74); height: calc(var(--tick, 1.4rem) * .74); background: currentColor; opacity: 0; transition: opacity var(--dur-1);
+  -webkit-mask: var(--tick-icon) center / contain no-repeat; mask: var(--tick-icon) center / contain no-repeat; }
+input[type=checkbox]:checked, input[type=radio]:checked { border-color: var(--tick-on, var(--accent)); background: var(--accent); }
+input[type=checkbox]:checked::before, input[type=radio]:checked::before { opacity: 1; }
+@media (hover: hover) { input[type=checkbox]:hover:not(:disabled), input[type=radio]:hover:not(:disabled) { border-color: var(--tick-on, var(--accent)); } }
+input[type=checkbox]:focus:not(:focus-visible), input[type=radio]:focus:not(:focus-visible) { box-shadow: none; }
+/* метка без подписи (таблицы, шапки карточек): нажимается с запасом до 44 px */
+@media (pointer: coarse) { :is(td, th, .adm-card-h) > input[type=checkbox] { position: relative; } :is(td, th, .adm-card-h) > input[type=checkbox]::after { content: ""; position: absolute; inset: calc((var(--tick, 1.4rem) - var(--touch)) / 2); } }
+@media (prefers-reduced-motion: reduce) { input[type=checkbox], input[type=radio], input[type=checkbox]::before, input[type=radio]::before { transition: none; } }
 label { display: block; margin: .6em 0; color: var(--muted); font-family: var(--font-ui); font-size: var(--fs-md); }
 label input, label textarea { margin-top: .25em; }
 label.check { display: flex; gap: .5em; align-items: center; color: var(--text); }
-label.check input { width: auto; margin: 0; }
+label.check input { margin: 0; }
 ::placeholder { color: var(--muted); opacity: 1; }
 :is(input, select, textarea)[aria-invalid="true"] { border-color: var(--red); }
 

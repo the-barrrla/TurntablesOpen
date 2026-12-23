@@ -31,7 +31,7 @@ def register(app, core):
             return {k: native(v) for k, v in value.items()}
         if isinstance(value, (list, tuple, set)):
             return [native(v) for v in value]
-        return value
+        return None if callable(value) else value          # правила умений хранят функции — наружу им незачем
 
     @bp.get('/characters/<int:chid>')
     def character(chid):
@@ -41,8 +41,11 @@ def register(app, core):
             abort(403)
         inv = A.inventory_view(ch, A.can_edit(ch))
         inv['effective_ac'] = A.character_ac(ch)['value']
+        passport = A.class_passport(ch)
+        for p in [passport, *passport.get('parts', [])] if passport else []:
+            p.pop('k', None)                                 # расчёт уже есть в calc
         return native({'id': chid, 'name': ch['name'], 'data': ch['data'], 'calc': ch['calc'],
-                'inventory': inv, 'checks': A.check_payload(ch), 'passport': A.class_passport(ch),
+                'inventory': inv, 'checks': A.check_payload(ch), 'passport': passport,
                 'editable': A.can_edit(ch), 'can_act': A.can_act_char(ch)})
 
     def without_secrets(v):
@@ -125,9 +128,11 @@ def register(app, core):
     @bp.get('/rests/<int:rid>/<int:chid>')
     def rest(rid, chid):
         r, entry, ch = A.rest_entry(rid, chid)
-        die, con, left, durable = A.hit_dice_info(ch, A.load_char_state(chid))
+        st = A.load_char_state(chid)
+        die, con, left, durable = A.hit_dice_info(ch, st)
         return {'name': ch['name'], 'status': r['status'], 'done': bool(entry['done']),
-                'dice': json.loads(entry['dice'] or '[]'), 'die': die, 'con': con, 'left': left, 'durable': durable}
+                'dice': json.loads(entry['dice'] or '[]'), 'die': die, 'con': con, 'left': left, 'durable': durable,
+                'pools': A.hit_dice_pools(ch, st)}
 
     @bp.get('/live')
     def live():

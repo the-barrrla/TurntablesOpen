@@ -1,0 +1,19 @@
+/* Герой не на стартовом уровне кампании (turntables/level_start.py): блок на листе героя и ход цепочки повышений. */
+.lvs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4) var(--sp-6); margin: 0 0 var(--sp-5); padding: var(--sp-4) var(--sp-5);
+  border: var(--border-w) solid var(--warn-line); border-radius: var(--r-xl); background: var(--warn-soft); }
+.lvs-nums { display: flex; flex-wrap: wrap; gap: var(--sp-3) var(--sp-6); margin: 0; }
+.lvs-nums > div { display: grid; gap: var(--sp-1); }
+.lvs-nums dt { color: var(--muted); font: 600 var(--fs-sm)/1.2 var(--font-ui); }
+.lvs-nums dd { margin: 0; font: 700 var(--fs-3xl)/1 var(--font-head); color: var(--accent2); font-variant-numeric: tabular-nums; }
+.lvs-act { flex: 1 1 18rem; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3) var(--sp-5); }
+.lvs-act form, .lvs-act p { margin: 0; }
+.lvs-act .btn { display: inline-flex; align-items: center; gap: var(--sp-3); min-height: var(--touch); }
+.lvs-act .btn-ghost { border-color: var(--warn-line); background: var(--panel); }
+.lvs-steps { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-4); margin: var(--sp-3) 0 0; color: var(--muted); font: 600 var(--fs-md)/1.3 var(--font-ui); }
+.lvs-steps b { color: var(--text); }
+.lvs-steps .btn { min-width: var(--touch); min-height: var(--touch); }
+.lvs-pips { display: inline-flex; gap: var(--sp-1); }
+.lvs-pips i { width: 1.5rem; height: .45rem; border-radius: var(--r-pill); background: color-mix(in srgb, var(--text) 18%, transparent); }
+.lvs-pips i.on { background: var(--accent); }
+.lvs-pips i.now { background: var(--accent2); box-shadow: 0 0 .5rem color-mix(in srgb, var(--accent2) 60%, transparent); }
+.lvs-throw { display: inline-flex; align-items: center; gap: var(--sp-2); min-height: var(--touch); margin: 0; }

@@ -18,6 +18,7 @@ import random
 import time
 
 from flask import abort, flash, redirect, request, url_for
+from turntables import multiclass
 
 TTL = 90               # секунд событие ждёт экран, который ещё не открыл страницу
 REVEAL_TTL = 600       # раскрытого героя планшет покажет, даже если проснулся позже (один раз: static/hero-reveal.js)
@@ -46,7 +47,7 @@ def install(a):
     def face(ch, full=False):
         """Лицо карточки: портрет, имя, раса и класс. full — ещё и описание внешности (карточка на планшете).
         Характеристик, заклинаний и снаряжения на карточке нет."""
-        out = {"name": ch["name"], "race": ch["race_name"], "cls": ch["class_name"], "letter": (ch["name"] or "?").strip()[:1].upper() or "?",
+        out = {"name": ch["name"], "race": ch["race_name"], "cls": multiclass.names(ch["calc"]), "letter": (ch["name"] or "?").strip()[:1].upper() or "?",
                "img": a.url_for("portrait_file", name=ch["portrait"]) if ch["portrait"] else ""}
         if full:
             look = ch["data"].get("appearance") if isinstance(ch["data"].get("appearance"), dict) else {}

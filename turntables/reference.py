@@ -33,6 +33,7 @@ from turntables import inventory
 from turntables import magic_items as MI
 from turntables import proficiencies as PROF
 from turntables import magic_prices as MP
+from turntables import multiclass as MC
 from turntables import ref_links
 from turntables import full_texts as FT
 from turntables import ref_marks
@@ -62,7 +63,7 @@ SET_CLASS = {
     "totem_spirit": ("barbarian",), "totem_aspect": ("barbarian",), "totem_attune": ("barbarian",), "storm_env": ("barbarian",),
     "favored_enemy": ("ranger",), "favored_terrain": ("ranger",), "hunter_prey": ("ranger",), "hunter_defense": ("ranger",),
     "hunter_multi": ("ranger",), "hunter_superior": ("ranger",), "primal_companion": ("ranger",), "drake_type": ("ranger",),
-    "land_terrain": ("druid",), "transmuter_stone": ("wizard",), "armor_model": ("artificer",),
+    "land_terrain": ("druid",), "transmuter_stone": ("wizard",), "armor_model": ("artificer",), "infusion": ("artificer",),
 }
 
 SECTIONS = [
@@ -74,7 +75,7 @@ SECTIONS = [
     {"id": "languages", "title": "Языки", "icon": "u-chat", "word": ("язык", "языка", "языков"),
      "lead": "Языки мира: справочные и свои Мастера"},
     {"id": "options", "title": "Варианты умений", "icon": "u-feature", "word": ("вариант", "варианта", "вариантов"),
-     "lead": "Приёмы, воззвания, метамагия, боевые стили…"},
+     "lead": "Приёмы, воззвания, метамагия, инфузии, боевые стили…"},
     {"id": "weapons", "title": "Оружие", "icon": "u-combat", "word": ("оружие", "оружия", "оружия")},
     {"id": "armor", "title": "Доспехи", "icon": "u-shield", "word": ("доспех", "доспеха", "доспехов")},
     {"id": "gear", "title": "Снаряжение", "icon": "u-backpack", "word": ("предмет", "предмета", "предметов"),
@@ -315,8 +316,27 @@ def _background_skill_ids(b):
     return dict.fromkeys(list(b.get("skills") or []) + own + [x[6:] for x in pools if x.startswith("skill:")])
 
 
+# Инфузии изобретателя — тоже варианты на выбор, но набором class_options они не станут: герой хранит их отдельно
+# (infusions), и в «Выборы» конструктора и повышения они попасть не должны. Здесь — тот же список classes_data.INFUSIONS.
+INFUSION_SET = "infusion"
+
+
+def infusions_set():
+    return {"name": "Инфузии", "items": sorted(CD.INFUSIONS, key=lambda i: (i["level"], i["name"]))}
+
+
 def _option_sets():
-    return [(k, s) for k, s in CO.OPTIONS.items() if s.get("type") == "opt" and s.get("items") and s.get("ref", True)]
+    out = []
+    for k, s in CO.OPTIONS.items():
+        if s.get("type") == "opt" and s.get("items") and s.get("ref", True):
+            out += [(INFUSION_SET, infusions_set())] if k == "armor_model" else []       # рядом с моделью доспеха: тоже изобретатель
+            out.append((k, s))
+    return out
+
+
+def option_key(set_id, oid):
+    """Ключ карандаша; у инфузии он общий с листом героя (full_texts.py)."""
+    return f"n:{oid}" if set_id == INFUSION_SET else briefs.key_option(set_id, oid)
 
 
 def options_items(ctx):
@@ -324,7 +344,8 @@ def options_items(ctx):
     for k, s in _option_sets():
         for it in s["items"]:
             f = ["set:" + k, "src:" + (it.get("src") or "PHB")] + ["cls:" + c for c in SET_CLASS.get(k, ())]
-            out.append(_item(f"{k}/{it['id']}", it["name"], f, "", it.get("desc", "")[:110], [it.get("src") or "PHB"], s["name"], changed=FT.changed(briefs.key_option(k, it["id"]))))
+            cols = ([f"{it['level']} ур."] if k == INFUSION_SET else []) + [it.get("src") or "PHB"]
+            out.append(_item(f"{k}/{it['id']}", it["name"], f, "", it.get("desc", "")[:110], cols, s["name"], changed=FT.changed(option_key(k, it["id"]))))
     return out
 
 
@@ -617,7 +638,9 @@ def class_record(cid, ctx=None):
     if not c:
         return None
     on = not (ctx or {}).get("tv")              # на телевизоре и при печати — без ссылок
-    subs, closed = [], ((ctx or {}).get("rules") or {}).get("subs_banned") or ()
+    rules = (ctx or {}).get("rules") or {}
+    multi = (ctx or {}).get("gm") or MC.mode_of(rules.get("multiclass")) != MC.OFF        # выключен в кампании — игрокам не показываем
+    subs, closed = [], rules.get("subs_banned") or ()
     for s in SD.SUBCLASSES.get(cid, []):
         meta = next((x for x in c.get("subclasses") or [] if x["id"] == s["id"]), {})
         subs.append({"id": s["id"], "name": s["name"], "off": f"{cid}/{s['id']}" in closed, "src": CO.SOURCES.get(s.get("src") or "PHB", s.get("src") or "PHB"),
@@ -625,7 +648,7 @@ def class_record(cid, ctx=None):
                      "features": _features("subclasses", f"{cid}/{s['id']}", s.get("features") or [],
                                            here={("class", cid), ("sub", f"{cid}/{s['id']}")}, links=on)})
     return {"c": c, "saves": [ABIL[a] for a in c.get("saves") or []], "skills": [SKILL.get(s, s) for s in c.get("skill_list") or []],
-            "table": class_table(cid), "subs": subs,
+            "table": class_table(cid), "subs": subs, "multi": {"need": MC.need_text(cid), "gives": MC.gives_text(cid)} if multi else None,
             "features": _features("classes", cid, CD.FEATURES.get(cid, []), here={("class", cid)}, links=on),
             "spells_n": sum(1 for sp in D.SPELLS if cid in (sp.get("classes") or []))}
 
@@ -690,6 +713,8 @@ def record(sec, rid, ctx):
                       "grants": grants_lines("bg", b), "gives": b.get("gives") or [], "auto": b.get("auto") or {}, "more": [(n, rules_text.render(t, links)) for n, t in b.get("more") or []]}
     if sec == "options":
         set_id, _, oid = rid.partition("/")
+        if set_id == INFUSION_SET:
+            return infusion_record(oid, links)
         spec = CO.OPTIONS.get(set_id) or {}
         it = next((x for x in spec.get("items") or [] if x["id"] == oid), None) if spec.get("type") == "opt" else None
         if not it:
@@ -762,6 +787,30 @@ def record(sec, rid, ctx):
                       "section": RS.section(t["section"], None, rules_full(ctx)),
                       "cond": t["id"][5:] if t["id"].startswith("cond-") else ""}
     return None
+
+
+def from_level(n):
+    return f"{'со' if n == 2 else 'с'} {n} уровня изобретателя"
+
+
+def replicate_table():
+    """Что можно скопировать «Копией магического предмета»: [(уровень, [{name, attune, id — карточка предмета или ""}])]."""
+    out = {}
+    for rid, name, level, attune in CD.REPLICATE_ITEMS:
+        card = CD.copy_card(rid)[0]
+        out.setdefault(level, []).append({"name": name, "attune": attune, "id": card if MI.entry(card)[1] else ""})
+    return sorted(out.items())
+
+
+def infusion_record(oid, links):
+    it = CD.INFUSIONS_BY_ID.get(oid)
+    if not it:
+        return None
+    need = it["attune"] if isinstance(it["attune"], str) else "нужна" if it["attune"] else "не нужна"
+    return {"it": it, "set": infusions_set()["name"], "src": CO.SOURCES[it["src"]], "classes": [CLASS[c] for c in SET_CLASS[INFUSION_SET]],
+            "facts": [("Доступна", from_level(it["level"])), ("Предмет", it["item"]), ("Настройка", need)],
+            "html": rules_text.render(it["full"], links), "key": option_key(INFUSION_SET, oid), "brief": it["desc"],
+            "copies": [(from_level(n), rows) for n, rows in replicate_table()] if it.get("choice") else []}
 
 
 def record_title(sec, rid, rec):
@@ -901,6 +950,7 @@ def install(a):
     app.jinja_env.globals["gm_screen_sections"] = screen_sections
     app.jinja_env.globals["gm_screen_summary"] = screen_summary
     app.jinja_env.globals["ref_sections"] = visible_sections
+    app.jinja_env.filters["coins"] = MP.coins
     app.jinja_env.globals["magic_sell"] = MP.for_loot        # «можно продать за ~» в добыче — шаблон зовёт только для Мастера
     a.ref_record = record
     a.ref_record_title = record_title

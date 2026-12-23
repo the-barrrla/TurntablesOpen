@@ -18,6 +18,7 @@ from turntables import class_options as CO
 from turntables import classes_data as CD
 from turntables import dnd_data as D
 from turntables import inventory
+from turntables import multiclass as MC
 from turntables import hero_gifts
 from turntables import reference
 from turntables import rule_nums as RN
@@ -169,13 +170,14 @@ def _catalog(calc):
             for r in one.get("res") or []:
                 by_key.setdefault(r[0], name)
 
-    lvl = calc.get("level") or 1
-    cls, sub = calc.get("cls"), calc.get("subclass")
-    if cls:
-        sub_id = (sub or {}).get("id")
+    for part in MC.parts(calc):
+        lvl, cls, sub = part.get("level") or 1, part.get("cls"), part.get("subclass")
+        if not cls:
+            continue
+        sub_id, mine = (sub or {}).get("id"), briefs.numbers(part) if part is not calc else nums
         for f_lvl, name, text, meta, is_sub in CD.features_up_to(cls["id"], sub_id, lvl):
             owner = sub["name"] if is_sub and sub else cls["name"]
-            brief = briefs.text(briefs.key_class(cls["id"], sub_id if is_sub else None, f_lvl, name), nums)
+            brief = briefs.text(briefs.key_class(cls["id"], sub_id if is_sub else None, f_lvl, name), mine)
             put(_entry(name, f"{owner} · {f_lvl} уровень", text, brief, ("classes", cls["id"])))
             meta = meta or {}
             keys_of(meta.get("fx"), name)

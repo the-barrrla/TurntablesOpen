@@ -25,6 +25,7 @@ from datetime import datetime
 from flask import abort, render_template, request, url_for
 
 from turntables import dnd_data as D
+from turntables import multiclass
 from turntables import world_calendar as wcal
 
 MIN_ROLLS = 5                 # меньше бросков — среднее по к20 не сравниваем
@@ -484,7 +485,7 @@ def install(a):
         """Счёт героев по сессиям: ({(id героя, номер сессии): счёт}, герои, бои). Номер None — вне сессий."""
         db = get_db()
         heroes = [{"id": ch["id"], "name": ch["name"], "portrait": ch.get("portrait") or "", "status": ch["status"],
-                   "cls": (ch["calc"].get("cls") or {}).get("name", ""), "level": ch["calc"].get("level")}
+                   "cls": multiclass.names(ch["calc"]), "level": ch["calc"].get("level")}
                   for ch in a.load_characters("c.campaign_id = ?", (cid,))]
         buckets, parties = {}, {}
 
@@ -532,7 +533,7 @@ def install(a):
                 if s["world_start"] is not None:
                     w = wcal.date_text(s["world_start"], cfg, year=False)
                     if s["world_end"] is not None:
-                        w += f" → {wcal.date_text(s['world_end'], cfg, year=False)}, прошло {wcal.span_text(s['world_end'] - s['world_start'], cfg)}"
+                        w += f" → {wcal.date_text(s['world_end'], cfg, year=False)}, {wcal.passed(wcal.span_text(s['world_end'] - s['world_start'], cfg))}"
                     facts.append(("В мире", w))
             fs = [f for f in fights if f["session_number"] == n]
             if fs:

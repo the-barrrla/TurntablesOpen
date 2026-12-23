@@ -18,6 +18,7 @@ import re
 from turntables import class_options
 from turntables import dnd_data
 from turntables import homebrew
+from turntables import multiclass
 
 RACE_PROBLEM = "Не по правилам кампании — раса выключена Мастером"
 SUB_PROBLEM = "Не по правилам кампании — подкласс выключен Мастером"
@@ -265,15 +266,17 @@ def refusal(rules, data, old=None, moved=False, held=None):
     """Почему игрок не может сохранить лист: выбрано выключенное. Выбранное раньше (old) в той же кампании и вписанное
     запиской нулевой сессии (held) не мешает — об этом скажет чек. Пустая строка — можно."""
     old = {} if moved else old or {}
-    race, cls, sub = data.get("race"), data.get("class"), data.get("subclass")
+    race = data.get("race")
     folk = data.get("subrace") or ""
     if race_off(rules, race) and race != old.get("race") and race != (held or {}).get("race"):
         return f"Мастер выключил эту расу в кампании: {_race_name(race)}. Выберите другую."
     if race_off(rules, race, folk) and not race_off(rules, race) and all((race, folk) != (x.get("race"), x.get("subrace")) for x in (old, held or {})):
         return f"Мастер выключил эту подрасу в кампании: {_race_name(race, folk)}. Выберите другую."
-    if sub_off(rules, cls, sub) and (cls, sub) != (old.get("class"), old.get("subclass")):
-        name = next(s["name"] for s in dnd_data.CLASSES_BY_ID[cls]["subclasses"] if s["id"] == sub)
-        return f"Мастер выключил этот подкласс в кампании: {name}. Выберите другой."
+    had = {(c["id"], c["sub"]) for c in multiclass.classes(old)} | {(old.get("class"), old.get("subclass"))}
+    for c in multiclass.classes(data):
+        if sub_off(rules, c["id"], c["sub"]) and (c["id"], c["sub"]) not in had:
+            name = next(s["name"] for s in dnd_data.CLASSES_BY_ID[c["id"]]["subclasses"] if s["id"] == c["sub"])
+            return f"Мастер выключил этот подкласс в кампании: {name}. Выберите другой."
     bg = data.get("background")
     if bg_off(rules, bg) and bg != old.get("background"):
         return f"Мастер выключил эту предысторию в кампании: {dnd_data.BACKGROUNDS_BY_ID[bg]['name']}. Выберите другую."

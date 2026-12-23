@@ -106,8 +106,8 @@ ok(ld["stats"]["int"]["score"] == 16 and "modifier" not in ld["stats"]["int"] an
    and ld["saves"]["int"]["isProf"] is True, "LSS: характеристики (модификатор LSS считает сам) и спасброски")
 ok("sleight of hand" in ld["skills"] and "animal handling" in ld["skills"] and len(ld["skills"]) == 18, "LSS: 18 навыков")
 v = ld["vitality"]
-ok(v["hp-max"]["value"] > 0 and v["hit-die"]["value"] == "к6" and isinstance(v["speed"]["value"], str) and v["hp-temp"] == {"value": 0},
-   "LSS: хиты, кость хитов «к6», скорость строкой")
+ok(v["hp-max"]["value"] > 0 and v["hit-die"]["value"] == "d6" and isinstance(v["speed"]["value"], str) and v["hp-temp"] == {"value": 0},
+   "LSS: хиты, кость хитов «d6», скорость строкой")
 ok(ld["spellsInfo"]["base"]["code"] == "int" and ld["spellsInfo"]["save"]["value"] == "" and ld["spellsInfo"]["available"]["classes"] == ["wizard"]
    and ld["casterClass"] == {"value": "Волшебник"}, "LSS: характеристика заклинаний, класс заклинателя по-русски")
 ok(ld["spells"].get("slots-1") == {"value": 4} and ld["spells"].get("slots-2") == {"value": 2}, f"LSS: ячейки 3 уровня — 4 и 2 ({ld['spells']})")
