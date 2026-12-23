@@ -458,7 +458,10 @@ if ($env:DND_HOST -notin '127.0.0.1', 'localhost') {
 # а запрет (его ставит окно Windows, если отказаться или отметить не ту сеть) сильнее любого разрешения.
 # Тогда окно предлагает открыть доступ: одно окно Windows «Разрешить изменения?», правило — только для этого Python,
 # порта сайта и устройств той же сети (LocalSubnet), запреты этого Python убираются. DND_FIREWALL=0 — не проверять.
-$fwSkip = Join-Path $data 'lan_firewall_skip.txt'
+# Проверяются только правила Windows: дошли ли телефоны на самом деле и что делает антивирус, отсюда не видно.
+# Поэтому спрашиваем один раз: ответ «n» и неудачная попытка запоминаются и вопрос не повторяется.
+$fwSkip = Join-Path $data 'lan_firewall_skip.txt'          # ответили «n»
+$fwFailed = Join-Path $data 'lan_firewall_failed.txt'      # правило ставили, а проверка всё равно не прошла
 $fwAsked = $false
 
 function Get-SitePython {
@@ -469,32 +472,59 @@ function Get-SitePython {
     return $VenvPy
 }
 
+# Что не сходится: по строке на закрытый адаптер (Alias, Kind, Why: 'block' — есть запрет, 'noallow' — нет разрешения).
+# Пусто — открыто или проверить нельзя: если правила не читаются, это не «закрыто».
 function Get-ClosedNetworks([string]$Program, [string[]]$Aliases) {
-    # адаптеры, через которые брандмауэр не пустит к сайту; пусто — открыто или проверить нельзя
     $kinds = @{}
     foreach ($a in $Aliases) {
         try {
             $cat = "$((Get-NetConnectionProfile -InterfaceAlias $a -ErrorAction Stop | Select-Object -First 1).NetworkCategory)"
             $cat = $cat -replace 'Authenticated$', ''                     # DomainAuthenticated — профиль Domain
-            if ($cat -and (Get-NetFirewallProfile -Name $cat -ErrorAction Stop).Enabled) { $kinds[$a] = $cat }
+            if ($cat -and "$((Get-NetFirewallProfile -Name $cat -ErrorAction Stop).Enabled)" -eq 'True') { $kinds[$a] = $cat }
         } catch {}
     }
     if (-not $kinds.Count) { return @() }
     try {
-        $rules = @(Get-NetFirewallApplicationFilter -Program $Program -ErrorAction SilentlyContinue | Get-NetFirewallRule |
+        $filters = @()
+        try { $filters = @(Get-NetFirewallApplicationFilter -Program $Program -ErrorAction Stop) }
+        catch { if ("$($_.CategoryInfo.Category)" -ne 'ObjectNotFound') { throw } }     # «нет ни одного правила» — не ошибка
+        $rules = @($filters | ForEach-Object { $_ | Get-NetFirewallRule -ErrorAction Stop } |
             Where-Object { "$($_.Enabled)" -eq 'True' -and "$($_.Direction)" -eq 'Inbound' })
         $allow = @($rules | Where-Object { "$($_.Action)" -eq 'Allow' } | Where-Object {
-            $pf = $_ | Get-NetFirewallPortFilter
+            $pf = $_ | Get-NetFirewallPortFilter -ErrorAction Stop
             "$($pf.Protocol)" -in 'TCP', 'Any' -and (@($pf.LocalPort) -contains 'Any' -or @($pf.LocalPort) -contains "$Port")
         })
         $block = @($rules | Where-Object { "$($_.Action)" -eq 'Block' })
     } catch { return @() }
     $covers = { param($list, $cat) @($list | Where-Object { "$($_.Profile)" -eq 'Any' -or "$($_.Profile)" -match $cat }).Count -gt 0 }
-    return @($kinds.Keys | Where-Object { (& $covers $block $kinds[$_]) -or -not (& $covers $allow $kinds[$_]) })
+    foreach ($name in $kinds.Keys) {
+        $why = if (& $covers $block $kinds[$name]) { 'block' } elseif (-not (& $covers $allow $kinds[$name])) { 'noallow' }
+        if ($why) { [pscustomobject]@{ Alias = $name; Kind = $kinds[$name]; Why = $why } }
+    }
 }
 
+# сторонние брандмауэры, которые назвались Windows (антивирусы): у них свои правила, наши на них не действуют
+function Get-OtherFirewall {
+    try {
+        return @(Get-CimInstance -Namespace 'root/SecurityCenter2' -ClassName FirewallProduct -ErrorAction Stop |
+            ForEach-Object { "$($_.displayName)".Trim() } | Where-Object { $_ } | Select-Object -Unique) -join ', '
+    } catch { return '' }
+}
+
+function Format-Closed($Closed) {
+    $kindNames = @{ Public = 'общественная'; Private = 'частная'; Domain = 'рабочая' }
+    foreach ($c in $Closed) {
+        $why = if ($c.Why -eq 'block') { 'остался запрет для Python сайта' } else { "не видно разрешения на порт $Port" }
+        "сеть «$($c.Alias)» ($($kindNames[$c.Kind])): $why"
+    }
+}
+
+# '' — правило добавлено; $null — в окне Windows ответили «Нет»; иначе текст ошибки
 function Open-Firewall([string]$Program) {
     $p = $Program.Replace("'", "''")
+    $log = Join-Path $data 'lan_firewall_error.txt'
+    $l = $log.Replace("'", "''")
+    Remove-Item -LiteralPath $log -Force -ErrorAction SilentlyContinue
     $script = @"
 `$ErrorActionPreference = 'Stop'
 try {
@@ -504,37 +534,82 @@ try {
     New-NetFirewallRule -DisplayName 'Turntables: сайт для устройств домашней сети' -Group 'Turntables' -Direction Inbound ``
         -Action Allow -Program '$p' -Protocol TCP -LocalPort $Port -RemoteAddress LocalSubnet -Profile Any | Out-Null
     exit 0
-} catch { exit 1 }
+} catch { Set-Content -LiteralPath '$l' -Value `$_.Exception.Message -Encoding utf8; exit 1 }
 "@
     $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($script))
     try {
+        New-Item -ItemType Directory -Force -Path $data | Out-Null
         $proc = Start-Process -FilePath 'powershell.exe' -Verb RunAs -Wait -PassThru -WindowStyle Hidden `
             -ArgumentList '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', $enc
-        return ($proc.ExitCode -eq 0)
-    } catch { return $false }                                             # «Нет» в окне Windows
+    } catch { return $null }
+    if ($proc.ExitCode -eq 0) { return '' }
+    $why = if (Test-Path -LiteralPath $log) { "$(Get-Content -LiteralPath $log -Raw -Encoding UTF8)".Trim() } else { '' }
+    Remove-Item -LiteralPath $log -Force -ErrorAction SilentlyContinue
+    return $(if ($why) { $why } else { "код $($proc.ExitCode)" })
+}
+
+function Save-FirewallMark([string]$Path, [string]$Text) {
+    New-Item -ItemType Directory -Force -Path $data | Out-Null
+    Set-Content -LiteralPath $Path -Value $Text -Encoding utf8
+}
+
+function Show-FirewallHelp([string[]]$What, [string]$Other) {
+    Say ''
+    Say '   Не получилось проверить, что телефоны зайдут. Что не сошлось:' 'Yellow'
+    foreach ($line in $What) { Say "     • $line" 'Yellow' }
+    Say '   Попробуйте открыть адрес сайта на телефоне (он ниже). Открывается — всё в порядке.' 'White'
+    if ($Other) {
+        Say "   Не открывается — у вас свой брандмауэр: $Other. Разрешите в нём сайт или отметьте домашнюю сеть доверенной." 'White'
+    } else {
+        Say '   Не открывается — проверьте брандмауэр антивируса, если он есть, и что телефон в той же сети Wi-Fi.' 'White'
+    }
+    Say '   Больше об этом спрашивать не буду.' 'DarkGray'
+}
+
+function Invoke-FirewallCheck([string[]]$Aliases) {
+    $sitePy = Get-SitePython
+    $closed = @(Get-ClosedNetworks $sitePy $Aliases)
+    if (-not $closed) { Remove-Item -LiteralPath $fwFailed -Force -ErrorAction SilentlyContinue; return }
+    # уже пробовали с этим же Python и портом — не спрашиваем (папку перенесли или порт другой — спросим снова)
+    $key = "$sitePy|$Port"
+    if ((Test-Path -LiteralPath $fwFailed) -and "$(Get-Content -LiteralPath $fwFailed -TotalCount 1 -Encoding UTF8)" -eq $key) {
+        Say "Если телефоны не заходят, разрешите сайт в брандмауэре (чтобы окно попробовало ещё раз, удалите $fwFailed)." 'DarkGray'
+        return
+    }
+    $script:fwAsked = $true
+    $other = Get-OtherFirewall
+    $lines = @(
+        'Похоже, брандмауэр Windows не пустит к сайту телефоны, планшеты и телевизор из вашей сети.',
+        'Могу открыть доступ только для устройств этой же сети: из интернета сайт виден не будет.',
+        'Windows спросит «Разрешить этому приложению вносить изменения?» — нажмите «Да».')
+    if ($other) { $lines += "У вас ещё стоит свой брандмауэр: $other. Возможно, сайт придётся разрешить и в нём." }
+    if (-not (Ask 'ТЕЛЕФОНЫ МОГУТ НЕ ЗАЙТИ: открыть им доступ?' $lines)) {
+        Save-FirewallMark $fwSkip 'Не спрашивать про брандмауэр. Удалите этот файл, чтобы окно запуска спросило снова.'
+        Say 'Хорошо, больше не спрошу. Передумаете — удалите файл data\lan_firewall_skip.txt.' 'Yellow'
+        return
+    }
+    $err = Open-Firewall $sitePy
+    if ($null -eq $err) {
+        Say 'Доступ не открыт: в окне Windows не нажали «Да». Спрошу при следующем запуске.' 'Yellow'
+        return
+    }
+    if ($err) {
+        Save-FirewallMark $fwFailed $key
+        Show-FirewallHelp @("Windows не добавила правило: $err") $other
+        return
+    }
+    $still = @(Get-ClosedNetworks $sitePy @($closed | ForEach-Object { $_.Alias }))
+    if ($still) {
+        Save-FirewallMark $fwFailed $key
+        Show-FirewallHelp (@('разрешение добавлено, но проверка всё равно не прошла') + @(Format-Closed $still)) $other
+        return
+    }
+    Say 'Готово: правило добавлено, телефоны, планшеты и телевизор из этой сети должны заходить.' 'Green'
+    if ($other) { Say "Не зайдут — разрешите сайт и в $other." 'White' }
 }
 
 if ($lanNames -and $env:DND_FIREWALL -ne '0' -and -not (Test-Path -LiteralPath $fwSkip)) {
-    $sitePy = Get-SitePython
-    $closed = @(Get-ClosedNetworks $sitePy $lanNames)
-    if ($closed) {
-        $fwAsked = $true
-        $answer = Ask 'ТЕЛЕФОНЫ НЕ ЗАЙДУТ: открыть им доступ?' @(
-            'Брандмауэр Windows не пустит к сайту телефоны, планшеты и телевизор из вашей сети.',
-            'Могу открыть доступ только для устройств этой же сети: из интернета сайт виден не будет.',
-            'Windows спросит «Разрешить этому приложению вносить изменения?» — нажмите «Да».')
-        if (-not $answer) {
-            New-Item -ItemType Directory -Force -Path $data | Out-Null
-            Set-Content -LiteralPath $fwSkip -Value 'Не спрашивать про брандмауэр. Удалите этот файл, чтобы окно запуска спросило снова.' -Encoding utf8
-            Say 'Хорошо, больше не спрошу. Передумаете — удалите файл data\lan_firewall_skip.txt.' 'Yellow'
-        } elseif (-not (Open-Firewall $sitePy)) {
-            Say 'Доступ не открыт: Windows не дала разрешения. Спрошу при следующем запуске.' 'Yellow'
-        } elseif (@(Get-ClosedNetworks $sitePy $closed)) {
-            Say 'Разрешение добавлено, но сеть всё ещё закрыта: похоже, у антивируса свой брандмауэр — разрешите сайт в нём.' 'Yellow'
-        } else {
-            Say 'Готово: телефоны, планшеты и телевизор из этой сети теперь зайдут.' 'Green'
-        }
-    }
+    Invoke-FirewallCheck $lanNames
 }
 
 Say ''
