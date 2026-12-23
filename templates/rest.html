@@ -25,8 +25,8 @@
             <b>{{ left }}</b> из {{ ch.calc.level }} · к{{ die }}
           </div>
         </div>
-        {% set spent = dice|selectattr('locked')|list %}
-        {% if spent %}<p class="rest-sum">Потрачено костей: <b>{{ spent|length }}</b> · восстановлено хитов: <b>{{ spent|sum(attribute='heal') }}</b></p>{% endif %}
+        {% set spent = dice|selectattr('locked')|rejectattr('x', 'defined')|list %}{% set extra = dice|selectattr('x', 'defined')|list %}
+        {% if spent %}<p class="rest-sum">Потрачено костей: <b>{{ spent|length }}</b> · восстановлено хитов: <b>{{ (spent + extra)|sum(attribute='heal') }}</b></p>{% endif %}
         </div>
       </details>
     </aside>
@@ -55,7 +55,13 @@
     {% if not dice and (kits is none or kits) %}<p class="muted small">Кубиков пока нет. Бросьте к{{ die }} и нажмите «+ кубик» внизу.</p>{% endif %}
     <ol class="hd-dice">
       {% for d in dice %}
-      {% if d.locked %}
+      {% if d.x is defined %}
+      <li class="hd-die locked">
+        <span class="die-face">{{ icon('u-heart') }}</span>
+        <span>{{ d.name }}</span>
+        <span class="die-heal">+{{ d.heal }} хитов</span>
+      </li>
+      {% elif d.locked %}
       <li class="hd-die locked">
         <span class="die-face">к{{ die }}</span>
         <span class="die-val">{{ d.v }}</span>
@@ -75,6 +81,15 @@
       {% endif %}
       {% endfor %}
     </ol>
+    {% if food %}
+    <form method="post" class="hd-die open rest-food">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <span class="die-face">к{{ food.die }}</span>
+      <label class="die-input">{{ food.name }} ({{ food.who }}): выпало
+        <input name="value" type="number" min="1" max="{{ food.die }}" step="1" inputmode="numeric" required></label>
+      <button class="btn btn-ghost" name="action" value="food">{{ icon('u-heart') }} Поесть</button>
+    </form>
+    {% endif %}
     </section>
 
     {% set rl = recovery_limit(ch.calc) %}

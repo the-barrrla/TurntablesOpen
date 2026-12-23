@@ -7,7 +7,7 @@
 </header>
 {% if error %}<p class="dt-callout">{{ error }}</p>{% endif %}
 {% if not x %}
-  {% for t_, acts in groups %}<h3>{{ t_ }}</h3>
+  {% for t_, acts in groups if acts %}<h3>{{ t_ }}</h3>
   <div class="dt-picks">{% for d in acts %}
     <button type="button" class="dt-pick" data-dt-act="{{ d.id }}"{{ ' disabled' if d.why }}>{{ icon(d.ic) }}<span><b>{{ d.n }}</b><small>{{ d.why or d.gain }}</small></span><em>{{ d.short }}</em></button>
   {% endfor %}</div>{% endfor %}
@@ -35,7 +35,7 @@
   <dl class="dt-facts"><div><dt>Срок</dt><dd>{{ x.days|dt_days }}</dd></div><div><dt>Цена</dt><dd>{{ cost|dt_money if cost else 'бесплатно' }}</dd></div>{% if need %}<div><dt>Нужно</dt><dd>{{ need }}</dd></div>{% endif %}</dl>
   {% if lacks %}<p class="dt-warn">{{ icon('u-warning') }} {{ lacks }}. Можно ли без него, решает Мастер.</p>{% endif %}
   {% if rolls %}<h3>Броски</h3><ul class="dt-rollnames">{% for r in rolls %}<li>{{ r.t }} <b>{{ R.sign(r.b) }}</b>{% if r.die %} и к{{ r.die }}{% endif %}</li>{% endfor %}</ul>{% endif %}
-  {% if x.mode != 'days' %}<h3>Чем кончится</h3><ul class="dt-outs">{% for k, t_ in d.out %}<li><b>{{ k }}</b><span>{{ t_ }}</span></li>{% endfor %}</ul>
+  {% if x.mode != 'days' %}<h3>Чем кончится</h3><ul class="dt-outs">{% for k, t_ in d.outs[x.mode] or d.out %}<li><b>{{ k }}</b><span>{{ t_ }}</span></li>{% endfor %}</ul>
   {% if d.note %}<p class="muted small">{{ d.note }}</p>{% endif %}{% endif %}
   <div class="dt-secret"><label class="check"><input type="checkbox" name="secret" value="1"{{ ' checked' if x.secret }}> <span>Не показывать отряду</span></label>{{ help_q('downtime_secret') }}</div>
   <div class="dt-sheet-f"><p class="dt-err" role="alert"></p><button class="btn"{{ ' disabled' if x.days > free }}>Добавить</button></div>

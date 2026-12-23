@@ -13,10 +13,10 @@
       <dl class="mq-nums">
         <div><dt>КД</dt><dd><b>{{ sb.ac }}</b></dd></div>
         <div><dt>Хиты</dt><dd><b>{{ sb.hp }}</b>{% if sb.hd %}<small>{{ sb.hd }}</small>{% endif %}</dd></div>
-        <div class="mq-cr"><dt>Опасность</dt><dd><b>{{ sb.cr }}</b>{% if sb.xp %}<small>{{ '{:,}'.format(sb.xp)|replace(',', ' ') if sb.xp is number else sb.xp }} опыта</small>{% endif %}</dd></div>
-        {% if pp %}<div><dt>Пасс. восп.</dt><dd><b>{{ pp }}</b></dd></div>{% endif %}
+        {% if sb.cr is not none %}<div class="mq-cr"><dt>Опасность</dt><dd><b>{{ sb.cr }}</b>{% if sb.xp %}<small>{{ '{:,}'.format(sb.xp)|replace(',', ' ') if sb.xp is number else sb.xp }} опыта</small>{% endif %}</dd></div>{% endif %}
+        {% if pp and sb.abilities %}<div><dt>Пасс. восп.</dt><dd><b>{{ pp }}</b></dd></div>{% endif %}
         {% if sb.pb %}<div><dt>Мастерство</dt><dd><b>+{{ sb.pb }}</b></dd></div>{% endif %}
-        <div><dt>Спас ТЕЛ</dt><dd><b>{{ sb.con_save }}</b></dd></div>
+        {% if sb.con_save %}<div><dt>Спас ТЕЛ</dt><dd><b>{{ sb.con_save }}</b></dd></div>{% endif %}
         {% if sb.speed %}<div class="mq-wide"><dt>Скорость</dt><dd>{{ sb.speed }}</dd></div>{% endif %}
       </dl>
       {% if fight %}

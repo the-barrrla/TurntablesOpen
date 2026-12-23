@@ -73,21 +73,18 @@
   });
 
   /* ---------- взять из бестиария: хиты и КД ---------- */
-  var beast = document.getElementById('npc-beast'), list = document.getElementById('npc-beasts'), beasts = null;
+  var beast = document.getElementById('npc-beast'), beasts = null;
   function loadBeasts() {
     if (beasts || !me) return;
     beasts = [];
     fetch(me.dataset.beasts, {credentials: 'same-origin'}).then(function (r) { return r.json(); }).then(function (j) {
       beasts = j.monsters || [];
-      list.innerHTML = beasts.map(function (m) {
-        var o = document.createElement('option'); o.value = m.name; o.label = 'хиты ' + (m.hp || '?') + ' · КД ' + (m.ac || '?'); return o.outerHTML;
-      }).join('');
     }).catch(function () { beasts = null; });
   }
   if (beast) {
     beast.addEventListener('focus', loadBeasts);
-    beast.addEventListener('change', function () {
-      var m = (beasts || []).filter(function (x) { return x.name === beast.value; })[0]; if (!m) return;
+    beast.addEventListener('suggest-pick', function (e) {
+      var m = (beasts || []).filter(function (x) { return x.ref === e.detail.ref; })[0]; if (!m) return;
       [['hp', m.hp], ['ac', m.ac]].forEach(function (p) {
         var f = form.querySelector('[name=' + p[0] + ']'); if (f && p[1] != null) { f.value = p[1]; f.dispatchEvent(new Event('input', {bubbles: true})); }
       });

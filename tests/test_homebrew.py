@@ -93,11 +93,29 @@ ok("Великаний" not in text(pl.get("/ref/languages")) and pl.get("/ref/l
 ok("нет в мире" in text(gm.get("/ref/languages")), "Мастер видит с меткой «нет в мире»")
 post("/ref/languages/giant/hide", hidden="0")
 ok("language:giant" in fixed("race:goliath"), "«Вернуть в мир»")
+# таблица языков ширмы — из справочника; «Кто говорит» и «Письменность» правятся в записи и таблицей
+lt = lambda c=pl: text(c.get("/ref/rules/languages?frag=1"))
+ok("Кобольдский" in lt() and "Куори" in lt() and "великаны, огры" in lt(), "ширма: свой язык и все справочные")
+ok("Править таблицу" in lt(gm) and "Править таблицу" not in lt(), "«Править таблицу» — только Мастеру")
+ok(pl.get("/ref/languages/table").status_code in (302, 403) and gm.get("/ref/languages/table").status_code == 200, "таблица правки закрыта игроку")
+ok(post("/ref/languages/table", pl, **{"who-giant": "взлом"}).status_code in (302, 403) and "взлом" not in lt(), "игрок таблицу не сохраняет")
+r = post("/ref/languages/table", **{"who-giant": "великаны <Севера>", "script-giant": "руны", "script-" + lid: "когти"})
+ok(r.status_code == 302 and "великаны &lt;Севера&gt;" in lt() and "руны" in lt() and "когти" in lt(), "таблица сохранена и видна на ширме")
+ok([x["rid"] for x in q("SELECT rid FROM ref_edits WHERE kind='language' AND own=0")] == ["giant"], "нетронутые языки не помечены изменёнными")
+post("/ref/languages/giant/reset", field="who")
+ok("великаны, огры" in lt() and "руны" in lt(), "«Кто говорит» вернулось к справочному, письменность осталась")
+post("/ref/languages/table", **{"who-goblin": ""})
+ok("багбир" in lt(), "пусто — расы, которые знают язык")
+post("/ref/languages/giant/hide", hidden="1")
+ok("Великаний" not in lt(gm), "«Нет в мире» — нет и на ширме")
+for z in ("giant", "goblin"):
+    post(f"/ref/languages/{z}/reset")
+ok("великаны, огры" in lt() and not q("SELECT 1 FROM ref_edits WHERE kind='language' AND own=0"), "языки снова справочные")
 
 # ---------------------------------------------------------------- своя раса
 race = HB.new_record("race")
 v = HB.view("race", race)
-v.update(name="Кобольд", speed=30, darkvision=60, asi={"dex": 2, "str": -2}, size="Маленький")
+v.update(name="Кобольд-горец", speed=30, darkvision=60, asi={"dex": 2, "str": -2}, size="Маленький")
 v["grants"] = {"fixed": ["language:common", "language:" + lid], "choices": []}
 v["traits"] = [{"name": "Стайная тактика", "text": "Преимущество, если рядом союзник."}]
 v["res"] = [{"key": "", "name": "Мольба о пощаде", "max": 1, "reset": "short", "lvl": 1}]
@@ -105,7 +123,7 @@ r = save("/ref/races/new", v)
 ok(r.status_code == 302, "своя раса добавлена")
 rid = r.headers["Location"].rsplit("/", 1)[1]
 k = D.RACES_BY_ID[rid]
-ok(k["name"] == "Кобольд" and k["speed"] == 30 and k["darkvision"] == 60 and k["asi"] == {"dex": 2, "str": -2}, "числа расы")
+ok(k["name"] == "Кобольд-горец" and k["speed"] == 30 and k["darkvision"] == 60 and k["asi"] == {"dex": 2, "str": -2}, "числа расы")
 ok(fixed("race:" + rid) == ["language:common", "language:" + lid], "раса выдаёт языки")
 ok(k["res"][0][1] == "Мольба о пощаде" and k["res"][0][3] == "short", "запас расы")
 ok("своё" in text(gm.get("/ref/races")) and "Своё Мастера" in text(gm.get("/ref/races/" + rid)), "в справочнике — метка «своё»")

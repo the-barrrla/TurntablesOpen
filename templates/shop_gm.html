@@ -43,6 +43,7 @@
 
     <section>
       <h2 class="stage-h">Прилавок <small>{{ count }} {{ count|plural('товар', 'товара', 'товаров') }}</small></h2>
+      {% from "_item_pic_field.html" import pic_field with context %}
       <form class="shp-add" id="shp-add" autocomplete="off">
         <div class="shp-f shp-wide"><label for="sha-n">Что положить</label><input id="sha-n" name="name" maxlength="80" placeholder="Длинный меч, змеиный яд или своё" data-suggest="goods" data-suggest-list="shp-goods" data-suggest-typed></div>
         <div class="shp-f shp-pr"><label for="sha-p">Цена</label><input id="sha-p" name="price" maxlength="60" placeholder="по наценке"></div>
@@ -54,6 +55,7 @@
             <div class="shp-f"><label for="sha-k">Вид своей вещи</label><select id="sha-k" name="kind">{% for k, n in kinds %}<option value="{{ k }}"{{ ' selected' if k == 'gear' }}>{{ n }}</option>{% endfor %}</select></div>
             <div class="shp-f"><label for="sha-r">Редкость</label><select id="sha-r" name="rarity"><option value="">Не указана</option>{% for k, n in rarities %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select></div>
             <div class="shp-f"><label for="sha-w">Вес, фнт.</label><input id="sha-w" name="weight" inputmode="decimal" placeholder="0"></div>
+            {{ pic_field('', 'sha-pic') }}
             <div class="shp-f shp-all"><label for="sha-d">Описание</label><textarea id="sha-d" name="notes" maxlength="1000" rows="2"></textarea></div>
             <div class="shp-checks shp-all"><label class="check"><input type="checkbox" id="sha-m" name="magic" value="1"> Магическая</label><label class="check"><input type="checkbox" id="sha-c" name="cursed" value="1"> Проклята (знает только Мастер)</label></div>
           </div>
@@ -67,7 +69,7 @@
       <ul class="shp-rows">
         {% for x in rows %}
         <li data-good="{{ x.id }}"{% if x.left == 0 %} class="out"{% endif %}>
-          {{ icon(x.icon) }}
+          <span class="shp-ic">{{ item_tile(x, x.icon, 'good', True) }}</span>
           <div class="shp-what"><b>{{ x.name }}</b><small>{{ x.tip }}</small></div>
           <div class="shp-f shp-pr"><label for="shg-p-{{ x.id }}">Цена{% if x.per > 1 %} за {{ x.per }} шт.{% endif %}</label><input id="shg-p-{{ x.id }}" data-shp-set="price" value="{{ x.own }}" placeholder="{{ x.auto }}" autocomplete="off"{% if x.wait %} class="wait"{% endif %}></div>
           <div class="shp-f shp-qty"><label for="shg-q-{{ x.id }}">Осталось</label><input id="shg-q-{{ x.id }}" data-shp-set="left" value="{{ x.left if x.left is not none }}" inputmode="numeric" maxlength="4" placeholder="∞" autocomplete="off"></div>

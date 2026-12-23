@@ -12,7 +12,7 @@
   var content = dlg.querySelector('[data-gms-content]'), pinBtn = dlg.querySelector('[data-gms-pin]');
   var list = dlg.querySelector('[data-gms-list]'), pinned = dlg.querySelector('[data-gms-pinned]'), pinnedH = dlg.querySelector('[data-gms-pinned-h]');
   var termsUl = dlg.querySelector('[data-gms-terms]'), termsH = dlg.querySelector('[data-gms-terms-h]'), emptyP = dlg.querySelector('[data-gms-empty]');
-  var rulesBase = dlg.dataset.rules, glossBase = dlg.dataset.glossUrl;
+  var rulesBase = dlg.dataset.rules, glossBase = dlg.dataset.glossUrl, camp = dlg.dataset.camp;
   var KEY = 'gms:pinned', LAST = 'gms:last', current = '', terms = null;
 
   function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
@@ -40,7 +40,7 @@
     if (open) {
       if (!dlg.open) dlg.show();
       var last = store(LAST);
-      if (last && !current && pins().indexOf(last) >= 0) show('rules/' + last, false);
+      if (last && !current && pins().indexOf(last) >= 0 && list.querySelector('[data-gms-sec="' + last + '"]')) show('rules/' + last, false);
       setTimeout(function () { (view.hidden ? q : content.querySelector('.ref-title') || q).focus({ preventScroll: true }); }, 0);
     } else if (dlg.open) dlg.close();
     Array.prototype.forEach.call(toggles, function (b) { b.setAttribute('aria-expanded', open ? 'true' : 'false'); });
@@ -53,11 +53,11 @@
     view.hidden = false; index.hidden = true;
     content.setAttribute('aria-busy', 'true');
     var isRule = path.indexOf('rules/') === 0, id = path.slice(path.indexOf('/') + 1);
-    pinBtn.hidden = !isRule;
+    pinBtn.hidden = !isRule || id === 'changes';
     pinBtn.setAttribute('aria-pressed', pins().indexOf(id) >= 0 ? 'true' : 'false');
     pinBtn.textContent = pins().indexOf(id) >= 0 ? '★ Закреплено' : 'Закрепить раздел';
     if (isRule) store(LAST, id);
-    return fetch(url + '?frag=1', { credentials: 'same-origin' }).then(function (r) { return r.text(); }).then(function (html) {
+    return fetch(url + '?frag=1&c=' + camp, { credentials: 'same-origin' }).then(function (r) { return r.text(); }).then(function (html) {
       content.innerHTML = html;
       content.removeAttribute('aria-busy');
       document.dispatchEvent(new CustomEvent('gloss:scan', { detail: content }));
@@ -106,6 +106,16 @@
     });
   }
 
+  document.addEventListener('screen:saved', function (e) {      // текст поправили карандашом (static/screen-edit.js)
+    terms = null; if (e.detail.gloss) glossUrl = e.detail.gloss;
+    var n = dlg.querySelector('[data-gms-changed]');
+    if (n) { n.textContent = e.detail.changed; n.hidden = !e.detail.changed; }
+    if (!e.detail.list) return;                                   // свой раздел или хоумрул: список и рамка — заново
+    list.innerHTML = e.detail.list; dlg.querySelector('[data-gms-camp]').innerHTML = e.detail.camp; filter();
+    if (!dlg.open || !e.detail.kind || e.detail.kind !== 'sec') return;
+    if (e.detail.open) show('rules/' + e.detail.open, true);
+    else if (!view.hidden && !/changes$/.test(current)) back();
+  });
   Array.prototype.forEach.call(toggles, function (b) { b.addEventListener('click', function () { setOpen(!dlg.open); }); });
   dlg.querySelector('[data-gms-close]').addEventListener('click', function () { setOpen(false); });
   dlg.querySelector('[data-gms-back]').addEventListener('click', back);

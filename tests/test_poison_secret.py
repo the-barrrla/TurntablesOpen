@@ -349,7 +349,23 @@ ok(not any(m.get("sp") == "antitoxin" for m in state(mirra)["marks"]), "чере
 ok("Масло таггита" in party() and 'value="psn:oil-of-taggit"' in party(), "яд можно спрятать в сцене")
 post(gm, f"/campaign/{cid}/afflictions/flask", psn="serpent-venom", to="loot", qty="1")
 ok("Змеиный яд" in party(pl), "флакон в общей добыче")
-ok(len(P.POISONS) == 15 and all(P.FEEL.get(p["id"]) for p in P.POISONS if p["kind"] != "injury"), "у каждого тайного яда есть самочувствие")
+ok(len(P.POISONS) == 16 and all(P.FEEL.get(p["id"]) for p in P.POISONS if p["kind"] != "injury"), "у каждого тайного яда есть самочувствие")
+
+# ---------- «Шёпот Иваны»: ни урона, ни состояний, но яд действует ----------
+x("UPDATE afflictions SET stage = 'past'")
+seen(pl2)
+was = hp(mirra)
+page = win("psn:ivanas-whisper")
+ok("Шёпот Иваны" in page and "«Вещий сон»" in page, "яд есть в «Отравить»")
+post(gm, f"/campaign/{cid}/afflictions/poison", psn="ivanas-whisper", at="now", hero=[mirra], src="Букет", way="inhaled")
+answer(rid(), mirra, 2)
+page = win(f"save:{rid()}")
+ok("в ближайшем сне" in page.lower() and "Что чувствует герой" in page and "не подействовал" not in page, "провал: Мастер видит, что будет во сне")
+post(gm, f"/campaign/{cid}/afflictions/save/{rid()}", do="apply", feel="Во сне пахнет духами.")
+c = prompts(pl2, "affnote")
+raw = json.dumps(c, ensure_ascii=False)
+ok(c and c[-1]["title"] == "Что-то не так" and "пахнет духами" in raw and "Иван" not in raw and hp(mirra) == was, "игроку — сон без названия яда, хиты целы")
+ok(aff(mirra)["stage"] == "cured" and data(mirra)["end"] == "подействовал", "яд отработал")
 
 # ---------- «Известные яды и болезни»: рассказанное остаётся в листе ----------
 x("UPDATE afflictions SET stage = 'past'")

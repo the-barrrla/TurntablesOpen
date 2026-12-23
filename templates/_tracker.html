@@ -61,7 +61,7 @@
       {% endif %}
       {% if tv.down %}{% set dead = tv.death.f >= 3 or tv.status == 'dead' %}
       <div class="death-saves dsv-{{ ui.deathsv }}{{ ' is-dead' if dead }}">
-        <div class="trk-label">Спасброски от смерти{% if not dead %} <span class="muted small">(Сл 10; на 1 два провала, на 20 встаёт с 1 хитом)</span>{% endif %}</div>
+        <div class="trk-label">Спасброски от смерти{% if not dead %} <span class="muted small">(Сл {{ tv.death_dc }}; на 1 два провала, на 20 встаёт с 1 хитом)</span>{% endif %}</div>
         {{ death_view(ui.deathsv, tv.death, tv.editable and not dead) }}
         {% if dead %}<p class="small dead-note">{{ icon('u-skull') }} <b>Погиб</b>{% if tv.dust %} (обращён в прах){% endif %}</p>
         {% elif tv.death.s >= 3 %}<p class="small stable-note">{{ icon('u-heart') }} <b>Стабилизирован.</b> Без сознания, спасброски больше не нужны. Если раньше не вылечат, через <b>1к4 часа</b> придёт в себя с 1 хитом.</p>{% endif %}
@@ -136,7 +136,8 @@
         {% if tv.editable %}<button type="button" class="btn btn-small btn-ghost" data-dialog="cond-dialog-{{ tv.uid }}">Изменить состояния</button>{% endif %}
         {% if is_admin and combat_rules_of(tv.cid).inj %}{{ inj_btn(tv.uid|replace('-', ':'), tv.name, tv.wounds, tv.cid, 'btn btn-small btn-ghost') }}{% endif %}
       </div>
-      {% if tv.exhaustion %}{{ exh_view(ui.exh, tv.exhaustion, tv.exhaustion_fx, tv.exhaustion_text) }}{% endif %}
+      {% if tv.exhaustion %}{{ exh_view(ui.exh, tv.exhaustion, tv.exhaustion_fx, tv.exhaustion_text) }}
+      {% if tv.exh_chase %}<p class="muted small">{% if tv.exh_chase == tv.exhaustion %}Истощение от погони, пройдёт за короткий отдых.{% else %}Из них от погони: {{ tv.exh_chase }}, пройдёт за короткий отдых.{% endif %}</p>{% endif %}{% endif %}
     </div>
   </div>
   {% endif %}

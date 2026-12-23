@@ -82,10 +82,14 @@ def char(ch, inv=None, checks=None):
             lines.append(["Раса: на выбор", fm(chosen[a["id"]])])
         for name in a.get("feat_src", []):
             lines.append([f"Черта «{name}»", "+1"])
+        if a.get("bg"):
+            lines.append([f"Предыстория «{calc['background']['name']}»", fm(a["bg"])])
         if a["extra"]:
             lines.append(["Увеличения характеристик и прочее (вписано вручную)", fm(a["extra"])])
         if a.get("capstone"):
             lines.append(["Дикий чемпион (максимум 24)", fm(a["capstone"])])
+        for name, v in a.get("item_src") or []:
+            lines.append([f"Предмет «{name}»", v])
         lines.append(["Итого", a["score"]])
         ex[f"ab:{a['id']}"] = E(a["name"], lines, "Максимум 24 (Дикий чемпион)." if a.get("capstone") else "Максимум обычно 20.")
         ex[f"mod:{a['id']}"] = E(f"Модификатор: {a['name']}", [["Значение", a["score"]], ["(значение − 10) ÷ 2, вниз", a["mod"]]])
@@ -139,6 +143,9 @@ def char(ch, inv=None, checks=None):
     lines = [["База", 10], ["Навык Восприятие", per["bonus"]]]
     for name, n in D.feat_parts(calc, "passive_add"):
         lines.append([f"Черта «{name}»", fm(n)])
+    bg_pas = int((calc.get("background") or {}).get("passive_add") or 0)
+    if bg_pas:
+        lines.append([f"Предыстория «{calc['background']['name']}»", fm(bg_pas)])
     ex["passive"] = E("Пассивное Восприятие", lines + [["Итого", calc["passive"]]])
     for key, sid, title in (("passive_insight", "insight", "Пассивная Проницательность"),
                             ("passive_investigation", "investigation", "Пассивный Анализ")):
@@ -146,16 +153,19 @@ def char(ch, inv=None, checks=None):
         lines = [["База", 10], [f"Навык {sk['name']}", sk["bonus"]]]
         for name, n in D.feat_parts(calc, "passive_add") if sid == "investigation" else ():
             lines.append([f"Черта «{name}»", fm(n)])
+        if bg_pas and sid == "investigation":
+            lines.append([f"Предыстория «{calc['background']['name']}»", fm(bg_pas)])
         ex[key] = E(title, lines + [["Итого", calc[key]]])
 
     # заклинания
     sp = calc.get("spell") or calc.get("race_spell")
     if sp:
         ab = next(a["id"] for a in D.ABILITIES if a["name"] == sp["ability"])
-        ex["spell_dc"] = E("Сл спасброска от заклинаний", [["База", 8], ["Бонус мастерства", fm(prof)],
-                                                           [f"Модификатор {SHORT[ab]}", fm(mods[ab])], ["Итого", sp["dc"]]])
-        ex["spell_atk"] = E("Бонус атаки заклинанием", [["Бонус мастерства", fm(prof)],
-                                                        [f"Модификатор {SHORT[ab]}", fm(mods[ab])], ["Итого", sp["attack"]]])
+        gear = sp.get("gear") or []
+        ex["spell_dc"] = E("Сл спасброска от заклинаний", [["База", 8], ["Бонус мастерства", fm(prof)], [f"Модификатор {SHORT[ab]}", fm(mods[ab])],
+                                                           *[[f"Предмет «{n}»", fm(dc)] for n, _atk, dc in gear if dc], ["Итого", sp["dc"]]])
+        ex["spell_atk"] = E("Бонус атаки заклинанием", [["Бонус мастерства", fm(prof)], [f"Модификатор {SHORT[ab]}", fm(mods[ab])],
+                                                        *[[f"Предмет «{n}»", fm(atk)] for n, atk, _dc in gear if atk], ["Итого", sp["attack"]]])
 
     # хиты
     ex["hp"] = hp(calc, data, feats)
@@ -169,7 +179,7 @@ def char(ch, inv=None, checks=None):
     if inv:
         ex["ac_inv"] = E("КД по снаряжению", [[p.strip(), ""] for p in inv["ac_how"].split(" + ")] + [["Итого", inv["ac"]]])
         ex["carry"] = E("Грузоподъёмность", [["Сила", next(a["score"] for a in calc["abilities"] if a["id"] == "str")],
-                                             ["× 15 фунтов", inv["carry"]]])
+                                             [f"× {inv.get('carry_mul', 15)} фунтов", inv["carry"]]])
         for a in inv.get("attacks", []):
             ex[f"atk:{a['id']}"] = E(f"{a['name']}: попадание", a.get("hit_how", []) + [["Итого", a["to_hit"]]])
             ex[f"dmg:{a['id']}"] = E(f"{a['name']}: урон", a.get("dmg_how", []) + [["Итого", a["damage"]]], crit_note(a, inv.get("crit")))

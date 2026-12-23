@@ -5,6 +5,7 @@
   1) "items" — очень короткие пункты, по одному на тему;
   2) "more" у пункта — по пунктам, что и где сделано (раскрывается нажатием на пункт);
   3) "page" — полный патчноут отдельной страницей: разделы с текстом, картинками, роликами без звука и «было / стало».
+Номер версии — целый (16) или с точкой для небольшого обновления (16.1); порядок: 16, 16.1, 16.2, … 16.10, 17.
 Номер стоящей версии — файл VERSION рядом с app.py (его кладёт в архив tools/build_release.py); без него
 (сайт запущен из папки с кодом) версией считается самая новая из списка.
 
@@ -20,15 +21,21 @@ import sqlite3
 
 from markupsafe import Markup, escape
 
+from .site_update import parse_version
+
 MONTHS = ("января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря")
-PRE_WINDOW = 9          # последняя версия без окна: базу, заведённую до неё, считаем обновлённой с 9
+PRE_WINDOW = (9, 0)     # последняя версия без окна: базу, заведённую до неё, считаем обновлённой с 9
 
 
 def _num(v):
-    try:
-        return int(str(v).strip())
-    except (TypeError, ValueError):
-        return 0
+    """Номер версии для сравнения: «16» → (16, 0), «16.1» → (16, 1); не номер и старые выпуски-даты — (), меньше любого."""
+    n = parse_version(v)
+    return n if n and n[0] < 2000 else ()
+
+
+def _text(n):
+    """Обратно в надпись: (16, 0) → «16», (16, 1) → «16.1», () → пустая строка."""
+    return ".".join(str(p) for p in (n[:1] if n[1:] == (0,) else n))
 
 
 def _date_text(iso):
@@ -54,7 +61,7 @@ def item(it):
     return {"text": str(it), "more": [], "about": "", "media": [], "soon": ""}
 
 
-SAFE_SRC = re.compile(r"^(?!.*\.\.)[\w-]+(?:/[\w.-]+)+$")
+SAFE_SRC = re.compile(r"^(?!.*\.\.)[\w-][\w.-]*(?:/[\w.-]+)+$")
 LINK = re.compile(r"\[([^\]\n]+)\]\((/[\w\-./~?=&;%#]*)\)")
 BOLD = re.compile(r"\*\*([^*\n]+)\*\*")
 SAFE_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,40}$")
@@ -187,8 +194,8 @@ def installed_version(base_dir, releases):
         with open(os.path.join(base_dir, "VERSION"), encoding="ascii") as f:
             v = _num(f.read())
     except OSError:
-        v = 0
-    return v or (releases[0]["n"] if releases else 0)
+        v = ()
+    return v or (releases[0]["n"] if releases else ())
 
 
 def _had_users(db_path):
@@ -218,7 +225,7 @@ def remember(data_dir, current, db_path):
         state = None
     if not isinstance(state, dict):
         state = None
-    version, frm = (_num(state.get("version")), _num(state.get("from"))) if state else (0, 0)
+    version, frm = (_num(state.get("version")), _num(state.get("from"))) if state else ((), ())
     if state is None:
         frm = min(PRE_WINDOW, current) if _had_users(db_path) else current
     elif not version:                    # {"fresh": true} или испорченный файл
@@ -229,7 +236,7 @@ def remember(data_dir, current, db_path):
         try:
             os.makedirs(data_dir, exist_ok=True)
             with open(path, "w", encoding="utf-8") as f:
-                json.dump({"version": current, "from": frm}, f)
+                json.dump({"version": _text(current), "from": _text(frm)}, f)
         except OSError:
             pass
     return frm
@@ -260,7 +267,7 @@ def install(a):
 
     @app.context_processor
     def _updates_ctx():
-        return {"updates_list": shown, "updates_current": current,
+        return {"updates_list": shown, "updates_current": _text(current),
                 "updates_popup": updated_from < current and bool(a.current_user()) and not a.g.get("tv_view")}
 
     @app.route("/updates")

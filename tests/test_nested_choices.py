@@ -60,4 +60,26 @@ ok(code == 302 and saved["feats"] == ["magic_initiate"] and saved["choices"]["mi
 ft = make({"class": "fighter", "subclass": "champion", "level": 3, "choices": {"fstyle": ["defense"]}})
 code, saved, msg, _ = levelup(ft, {"asi_mode": "feat", "feat": "martial_adept", "pick:maneuver": ["riposte", "parry"]})
 ok(code == 302 and saved["choices"]["maneuver"] == ["riposte", "parry"], "R05: «Боевой адепт» — приёмы выбраны в том же повышении")
+
+# --- навык и инструмент от черты — сразу при повышении, а не потом в конструкторе
+fighter = lambda: make({"class": "fighter", "subclass": "champion", "level": 3, "choices": {"fstyle": ["defense"]}})      # noqa: E731
+ft = fighter()
+form = {"asi_mode": "feat", "feat": "skill_expert", "feat_asi": "str"}
+code, saved, msg, html = levelup(ft, form, page=True)
+for fid in ("skill_expert", "squat_nimbleness", "artificer_initiate", "prodigy", "skilled", "linguist"):
+    ok(f'data-parent="feat={fid}"' in html, f"на странице есть выбор владений черты {fid}")
+ok('data-needs="skill:stealth"' in html, "компетентность — и в навыке, который даёт эта же черта")
+ok(code == 200 and saved["level"] == 3 and "Навык эксперта: выберите ещё 1" in msg, "без навыка черта не сохраняется")
+code, saved, msg, _ = levelup(ft, dict(form, **{"pick:prof:feat:skill_expert:skills": "skill:stealth", "pick:skill_expert_expert": "survival"}))
+ok(code == 200 and saved["level"] == 3, "компетентность в навыке без владения — отклонено")
+code, saved, msg, _ = levelup(ft, dict(form, **{"pick:prof:feat:skill_expert:skills": "skill:stealth", "pick:skill_expert_expert": "stealth"}))
+sk = next(s for s in D.compute(saved)["skills"] if s["id"] == "stealth")
+ok(code == 302 and saved["proficiency_choices"]["feat:skill_expert:skills"] == ["skill:stealth"] and sk["prof"] and sk["expert"], "навык и компетентность в нём взяты одним повышением")
+ok("Навык эксперта: Скрытность" in q("SELECT text FROM log_entries ORDER BY id DESC")[0]["text"], "и записаны в журнал")
+ft = fighter()
+form = {"asi_mode": "feat", "feat": "skilled"}
+code, saved, msg, _ = levelup(ft, dict(form, **{"pick:prof:feat:skilled:training": ["skill:stealth", "skill:history", "tool:thieves-tools"]}))
+ok(code == 200, "навык, которым герой уже владеет (предыстория), не засчитывается")
+code, saved, msg, _ = levelup(ft, dict(form, **{"pick:prof:feat:skilled:training": ["skill:stealth", "tool:lute", "tool:thieves-tools"]}))
+ok(code == 302 and set(saved["proficiency_choices"]["feat:skilled:training"]) == {"skill:stealth", "tool:lute", "tool:thieves-tools"}, "«Одарённый»: навык и два инструмента")
 print("ALL OK")

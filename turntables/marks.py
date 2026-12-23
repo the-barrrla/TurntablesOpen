@@ -274,7 +274,7 @@ def apply_speed(base, marks, lines=None):
         if v != "half":
             base = max(0, base + v)
             if lines is not None:
-                lines.append(f"{why}: {v:+d} → {base}")
+                lines.append(f"{why}: {v:+d} → {base}" if v > -900 else f"{why} → 0")         # −999 — «скорость 0»
     for v, why in speed_mods(marks):
         if v == "half":
             base //= 2

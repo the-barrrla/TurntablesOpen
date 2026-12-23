@@ -108,8 +108,8 @@ raw = json.dumps(d, ensure_ascii=False)
 ok("Погибели" not in raw and "проклят" not in raw and "cursed" not in raw and d["items"][2]["s"] == "Свойства неизвестны",
    "неопознанный и проклятый предмет: настоящего названия, свойств и проклятия в сцене нет")
 saved = {x["name"]: json.loads(x["data"]) for x in q("SELECT name, data FROM loot WHERE campaign_id = ?", (cid,))}
-ok(saved["Клинок Рассвета"].get("rarity") == "legendary" and "rarity" not in saved["Верёвка"] and "rarity" not in saved["Кольцо тепла"],
-   "выбранная редкость хранится у предмета в добыче; не выбрана — ничего не добавляется")
+ok(saved["Клинок Рассвета"].get("rarity") == "legendary" and "rarity" not in saved["Верёвка"] and saved["Кольцо тепла"].get("rarity") == "uncommon",
+   "выбранная редкость хранится у предмета в добыче; не выбрана — берётся из раздела магических предметов, а у прочих вещей не добавляется")
 ok(q("SELECT COUNT(*) n FROM toasts")[0]["n"] > toasts and q("SELECT text FROM toasts ORDER BY id DESC LIMIT 1")[0]["text"].startswith("В общей добыче новые находки"),
    "уведомление о новой добыче приходит, как и раньше")
 

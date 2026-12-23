@@ -70,16 +70,23 @@ let checks = 30;
 if (process.argv[2]) {
   const idx = (cr) => C.rows.findIndex((r) => r.cr === String(cr));
   // у духов заклинаний призыва опасности нет («—»): сравнивать не с чем
-  const ms = JSON.parse(fs.readFileSync(process.argv[2], 'utf8')).filter((m) => idx(m.cr) >= 0);
-  let exact = 0, near1 = 0, near2 = 0;
-  for (const m of ms) {
-    const d = Math.abs(C.estimate(m).row.i - idx(m.cr));
-    exact += d === 0; near1 += d <= 1; near2 += d <= 2;
-  }
-  const n = ms.length, pct = (k) => Math.round(100 * k / n);
-  assert.ok(n > 300, 'существ в бестиарии: ' + n);
-  console.log(`бестиарий: ${n} существ, опасность совпала у ${pct(exact)}%, ±1 ступень — ${pct(near1)}%, ±2 — ${pct(near2)}%`);
-  assert.ok(pct(exact) >= 33 && pct(near1) >= 80 && pct(near2) >= 90, 'расчёт по бестиарию не стал хуже');
-  checks += 2;
+  const all = JSON.parse(fs.readFileSync(process.argv[2], 'utf8')).filter((m) => idx(m.cr) >= 0);
+  const compare = (ms, what) => {
+    let exact = 0, near1 = 0, near2 = 0;
+    for (const m of ms) {
+      const d = Math.abs(C.estimate(m).row.i - idx(m.cr));
+      exact += d === 0; near1 += d <= 1; near2 += d <= 2;
+    }
+    const pct = (k) => Math.round(100 * k / ms.length);
+    console.log(`${what}: ${ms.length} существ, опасность совпала у ${pct(exact)}%, ±1 ступень — ${pct(near1)}%, ±2 — ${pct(near2)}%`);
+    return [pct(exact), pct(near1), pct(near2)];
+  };
+  const srd = all.filter((m) => !m.from_book), books = all.filter((m) => m.from_book);
+  assert.ok(srd.length > 300, 'существ в бестиарии: ' + srd.length);
+  const [exact, near1, near2] = compare(srd, 'бестиарий');
+  assert.ok(exact >= 33 && near1 >= 80 && near2 >= 90, 'расчёт по бестиарию не стал хуже');
+  // среди существ из книг много заклинателей и тех, кто опасен не уроном: их урон калькулятор просит вписать самому
+  assert.ok(compare(books, 'из книг')[2] >= 80, 'у существ из книг расчёт в целом рядом');
+  checks += 3;
 }
 console.log('проверок калькулятора: ' + checks);

@@ -3,6 +3,7 @@
    - «Везунчик (2/3)»: впишите второй к20 и выберите, какой взять (очко тратится);
    - чужие кубики: «к8 Вдохновения от Лиры», «Благословение (+к4)», «Указание (к4)» — вписанное прибавляется к итогу;
    - полурослику при 1 на к20 — «Удачливый: перебросьте».
+   - подсказки черт (turntables/feat_hints.py): «Бездонная удача» союзника при 1, «Хаотическая вспышка» при 1 и 20.
    RollExtras.mount(место, {hero, kind: 'atk'|'save'|'check', label, d1: () => поле к20, onSum(сумма, строки), onD1(новое значение)}) */
 (function () {
   'use strict';
@@ -28,9 +29,13 @@
       });
       box.innerHTML = (parts.length ? '<span class="rx-title small">Можно добавить:</span> ' + parts.join(' ') : '') +
         '<div class="rx-input" hidden></div><p class="rx-halfling small" hidden>' + window.ic('u-clover') + ' Удачливый: выпала 1, перебросьте к20 и впишите новое: <input class="rx-reroll" type="number" min="1" max="20" inputmode="numeric"> <button type="button" class="btn btn-small rx-take">Взять</button></p>' +
+        (x.hints || []).map(function (h, i) {
+          return '<p class="rx-hint feat-tip small" data-i="' + i + '" hidden>' + window.ic(h.reroll ? 'u-clover' : 'u-feature') + ' <span>' + esc(h.text) + '</span>' +
+            (h.reroll ? '<label class="small">новое <input class="rx-reroll" type="number" min="1" max="20" inputmode="numeric"></label><button type="button" class="btn btn-ghost btn-small rx-take">Взять</button>' : '') + '</p>';
+        }).join('') +
         '<ul class="rx-applied small">' + st.done.map(function (t) { return '<li>✓ ' + esc(t) + '</li>'; }).join('') + '</ul><p class="rx-err small bad" hidden></p>';
       box.hidden = !parts.length && !x.halfling && !st.done.length;
-      st.halfling = x.halfling;
+      st.halfling = x.halfling; st.hints = x.hints || [];
       watch();
     }
     function err(t) { var e = box.querySelector('.rx-err'); e.textContent = t || ''; e.hidden = !t; }
@@ -81,8 +86,17 @@
     function watch() {
       var el = o.d1 && o.d1(), hf = box.querySelector('.rx-halfling');
       if (!el || !hf) return;
-      var show = function () { hf.hidden = !(st.halfling && +el.value === 1); if (!hf.hidden) box.hidden = false; };
-      if (!el.dataset.rxWatch) { el.dataset.rxWatch = 1; el.addEventListener('input', show); }
+      var el2 = o.d2 && o.d2();
+      function dice() { return [el, el2].filter(function (x) { return x && x.offsetParent !== null; }).map(function (x) { return +x.value; }); }
+      var show = function () {
+        if (!hf.isConnected) return;
+        hf.hidden = !(st.halfling && +el.value === 1); if (!hf.hidden) box.hidden = false;
+        var got = dice();
+        box.querySelectorAll('.rx-hint').forEach(function (p) {
+          var h = st.hints[+p.dataset.i]; p.hidden = !(got.indexOf(1) >= 0 || h.on === 'edge' && got.indexOf(20) >= 0); if (!p.hidden) box.hidden = false;
+        });
+      };
+      el.addEventListener('input', show); if (el2) el2.addEventListener('input', show);
       show();
       hf.querySelector('.rx-take').onclick = function () {
         var v = +hf.querySelector('.rx-reroll').value;
@@ -90,6 +104,15 @@
         if (o.onD1) o.onD1(v);
         applied('Удачливый: переброс 1 → ' + v); hf.hidden = true;
       };
+      box.querySelectorAll('.rx-hint .rx-take').forEach(function (b) {
+        b.onclick = function () {
+          var p = b.closest('.rx-hint'), v = +p.querySelector('.rx-reroll').value, second = +el.value !== 1 && el2;
+          if (!(v >= 1 && v <= 20)) { err('Впишите число от 1 до 20.'); return; }
+          err('');
+          if (second) { el2.value = v; el2.dispatchEvent(new Event('input', {bubbles: true})); } else if (o.onD1) o.onD1(v);
+          applied(st.hints[+p.dataset.i].name + ': переброс 1 → ' + v); p.hidden = true;
+        };
+      });
     }
     fetch('/character/' + o.hero + '/roll-extras?kind=' + encodeURIComponent(o.kind || ''), {credentials: 'same-origin'})
       .then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && j.ok) render(j); }).catch(function () {});

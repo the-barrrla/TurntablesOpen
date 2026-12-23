@@ -56,9 +56,9 @@
     {% if bk %}{{ tome.inv_row(bk, it.id, ch.id, inv.editable) }}{% else %}
     {% set pk = pack_view(it, inv['items']) %}{# целый набор: состав и «Распаковать» (turntables/packs.py) #}
     <li class="inv-item kind-{{ it.kind }}{{ ' equipped' if it.data.equipped }}{{ ' attuned' if it.data.attuned }}{{ ' is-magic' if it.data.magic }}{{ ' pk-pack' if pk }}" data-iid="{{ it.id }}">
-      <span class="li-ic">{{ icon({'weapon': 'u-combat', 'armor': 'u-shield', 'shield': 'u-shield', 'consumable': 'u-potion', 'magic': 'u-magic', 'treasure': 'u-coins', 'ammo': 'u-combat', 'tool': 'u-gear', 'gear': 'u-backpack'}.get(it.kind, 'u-chest')) }}</span>
+      <span class="li-ic">{{ item_tile(it, {'weapon': 'u-combat', 'armor': 'u-shield', 'shield': 'u-shield', 'consumable': 'u-potion', 'magic': 'u-magic', 'treasure': 'u-coins', 'ammo': 'u-combat', 'tool': 'u-gear', 'gear': 'u-backpack'}.get(it.kind, 'u-chest'), 'item', inv.editable) }}</span>
       <div class="inv-main">
-        <b>{% if it.data.srd %}<a href="{{ url_for('equipment_detail', ident=it.data.srd) }}" target="_blank" rel="noopener">{{ it.name }}</a>{% else %}{{ it.name }}{% endif %}</b>{% if it.data.magic %} <span class="badge">маг.</span>{% endif %}
+        <b>{% if it.data.srd %}<a href="{{ url_for('equipment_detail', ident=it.data.mid or it.data.srd) }}" target="_blank" rel="noopener">{{ it.name }}</a>{% else %}{{ it.name }}{% endif %}</b>{% if it.data.magic %} <span class="badge">маг.</span>{% endif %}
         {% if it.qty != 1 %}<span class="inv-qty">×{{ it.qty }}</span>{% endif %}
         {% if it.data.equipped %}<span class="tag-on">надето</span>{% endif %}
         {% if it.data.attuned %}<span class="tag-on att">настроено</span>{% elif it.data.attunement %}<span class="muted small">требует настройки</span>{% endif %}

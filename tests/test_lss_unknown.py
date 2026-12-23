@@ -61,7 +61,7 @@ def row_of(page, kind, name):
     raise AssertionError(f"нет строки {kind} {name}")
 
 
-KOBOLD = hero("Хрум", {"charClass": "Плут", "level": 2, "race": "Кобольд", "background": "Чужеземец"},
+KOBOLD = hero("Хрум", {"charClass": "Плут", "level": 2, "race": "Гремлин", "background": "Чужеземец"},
               {"prof": doc("Языки: Общий, Кобольдский", "Инструменты: музыкальные ложки"),
                "equipment": doc("Кинжал, ложка, расчёска")},
               weapons=[("Кистень-змея", "1к6 колющий")], speed="25 фт.")
@@ -72,7 +72,7 @@ with A.app.app_context():
 res = L.build(L.read_file(KOBOLD)[0], A.clean_character_data)
 rep = res["report"]
 unk = {(u["kind"], u["name"]) for u in rep["unknown"]}
-ok({("race", "Кобольд"), ("language", "Кобольдский"), ("tool", "Музыкальные ложки"), ("item", "Ложка"),
+ok({("race", "Гремлин"), ("language", "Кобольдский"), ("tool", "Музыкальные ложки"), ("item", "Ложка"),
     ("item", "Расчёска"), ("item", "Кистень-змея")} <= unk, f"незнакомое — списком «Нового для сайта» ({unk})")
 ok(not any(cat in ("Раса", "Вещь") or "Кобольдский" in t for cat, t in rep["missing"]),
    f"незнакомое не дублируется в «Не нашлось» ({rep['missing']})")
@@ -99,12 +99,12 @@ r = create(gm, V)
 ok(r.status_code == 302 and "/character/" in r.headers["Location"], f"герой создан ({r.status_code})")
 hid = int(re.search(r"/character/(\d+)", r.headers["Location"]).group(1))
 flash_page = gm.get(r.headers["Location"]).get_data(as_text=True)
-ok("В справочник добавлено" in flash_page and "раса «Кобольд»" in flash_page, "сообщение: что добавлено в справочник")
+ok("В справочник добавлено" in flash_page and "раса «Гремлин»" in flash_page, "сообщение: что добавлено в справочник")
 rows = {(x["kind"], json.loads(x["data"]).get("name")): x for x in q("SELECT * FROM ref_edits WHERE own = 1")}
-ok(("race", "Кобольд") in rows and ("language", "Кобольдский") in rows and ("item", "Музыкальные ложки") in rows
+ok(("race", "Гремлин") in rows and ("language", "Кобольдский") in rows and ("item", "Музыкальные ложки") in rows
    and ("item", "Ложка") in rows and ("item", "Кистень-змея") in rows, f"свои записи созданы ({list(rows)})")
 ok(all(x["status"] == "ready" and "Хрум" in x["note"] for x in rows.values()), "у Мастера — сразу в справочнике, с пометкой, откуда")
-race_id = rows[("race", "Кобольд")]["rid"]
+race_id = rows[("race", "Гремлин")]["rid"]
 lang_id = rows[("language", "Кобольдский")]["rid"]
 tool_id = rows[("item", "Музыкальные ложки")]["rid"]
 tool_rec = json.loads(rows[("item", "Музыкальные ложки")]["data"])
@@ -125,13 +125,13 @@ ok(items.get("Ложка", {}).get("srd") == rows[("item", "Ложка")]["rid"]
 ok(items.get("Кистень-змея", {}).get("damage") == "1к6", "своё оружие у героя с уроном")
 ok(gm.get(f"/character/{hid}").status_code == 200, "лист героя открывается")
 R = gm.get(f"/ref/races/{race_id}").get_data(as_text=True)
-ok("Кобольд" in R and "Из файла LSS героя «Хрум»" in R, "своя раса — в справочнике, у Мастера видно, откуда")
+ok("Гремлин" in R and "Из файла LSS героя «Хрум»" in R, "своя раса — в справочнике, у Мастера видно, откуда")
 ok("Кобольдский" in gm.get("/ref/languages").get_data(as_text=True), "свой язык — в разделе «Языки»")
 
 # повторная загрузка того же файла: всё уже знакомо
 r, V2 = preview(gm, KOBOLD)
-ok("Новое для сайта" not in V2 and "Кобольд" in V2, "второй раз тот же файл — всё нашлось само")
-ok(L.match_race("Кобольд")[0]["id"] == race_id, "своя раса находится по названию")
+ok("Новое для сайта" not in V2 and "Гремлин" in V2, "второй раз тот же файл — всё нашлось само")
+ok(L.match_race("Гремлин")[0]["id"] == race_id, "своя раса находится по названию")
 
 # ---------------------------------------------------------------- «то же, что…» и ошибки
 DRAKE = hero("Искра", {"charClass": "Воин", "level": 1, "race": "Фьёрнский тифлинг"},

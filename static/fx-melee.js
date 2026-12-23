@@ -199,7 +199,7 @@
   /* ---------- привязка к оружию и названиям ---------- */
   var BUILD = {blade: blade, chop: chop, whip: whip, stab: stab, lance: lance, pick: pick, flail: flail, bash: bash, maul: maul, punch: punch};
   var WEAPONS = {
-    longsword: ['blade', {curve: .3}], scimitar: ['blade', {curve: .9}], greatsword: ['blade', {curve: .2, wide: 1, double: 1}], glaive: ['blade', {curve: .5}], sickle: ['blade', {curve: 1.3, short: 1}],
+    longsword: ['blade', {curve: .3}], scimitar: ['blade', {curve: .9}], 'double-bladed-scimitar': ['blade', {curve: .9, double: 1}], 'flensing-claws': ['blade', {curve: 1.3, short: 1, double: 1}], greatsword: ['blade', {curve: .2, wide: 1, double: 1}], glaive: ['blade', {curve: .5}], sickle: ['blade', {curve: 1.3, short: 1}],
     handaxe: ['chop', {small: 1}], battleaxe: ['chop', {}], greataxe: ['chop', {big: 1}], halberd: ['chop', {diag: 1}], whip: ['whip', {}],
     dagger: ['stab', {n: 2}], shortsword: ['stab', {n: 1}], rapier: ['stab', {n: 3, thin: 1}],
     spear: ['lance', {}], pike: ['lance', {long: 1}], trident: ['lance', {prongs: 1}], lance: ['lance', {charge: 1}],

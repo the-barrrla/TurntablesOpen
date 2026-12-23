@@ -68,8 +68,17 @@ def install(a):
         return {"adv": [t for t in res["adv"] if t not in base], "dis": [t for t in res["dis"] if t not in base], "note": note, "share": share, "conds": not res["cond"],
                 "immune": f"яд не берёт: {res['why']}" if immune else ""}
 
-    def people(cid, p, chars):
-        return a.aff_people(cid, p.get("ab", "con"), chars, lambda ch: holds(cid, ch["id"], p))
+    def people(cid, p, chars, rest=lambda chid: []):
+        """rest — преимущество от «Восстановления» в простое: только против яда, который уже в крови."""
+        def more(ch):
+            h = holds(cid, ch["id"], p)
+            return dict(h, adv=h["adv"] + rest(ch["id"]))
+        return a.aff_people(cid, p.get("ab", "con"), chars, more)
+
+    def unblock(x, st, ctx):
+        """Урон от яда снова лечится, сам яд действует дальше («Восстановление» в простое)."""
+        x["d"].update(mhp=0, heals=1)
+        lay(x, st, ctx, rule(x))
 
     # ---------------- описание вида для окна «Недуги» ----------------
     def acting(x):
@@ -193,6 +202,7 @@ def install(a):
         "icon": "u-poison", "gone": GONE, "log": "яд больше не действует", "public": "Отравлен", "unnamed": "Отравлен", "back": "Вернуть яд",
         "steps": ["Принят", "Действует", "Раскрыт", "Прошёл"], "reveal": ("раскрыть яд", "яд"), "due_text": "Когда подействует, игрок до этого не узнает.",
         "label": lambda x: x["name"], "tag": tag, "card": card, "cured": cured, "told": told, "sheet": sheet,
+        "blocks": lambda x: bool(x["d"].get("mhp")), "unblock": unblock,
         "was": lambda x: ("Вам плохо", "название скрыто") if x["d"].get("on") and x["d"].get("hit") else None,
     }
 
@@ -284,7 +294,8 @@ def install(a):
         p = rule(xs[0])
         told_all = all(x["stage"] == "known" and (x["d"].get("told") or {}).get("name") and (x["d"].get("tv") or x["chid"] in (x["d"].get("who") or [])) for x in xs)
         note = f"Яд: {p['name']}" if told_all else "Вам всё ещё плохо" if all(x["d"].get("on") for x in xs) else ""
-        folk = people(cid, p, [a.aff_hero(cid, x["chid"]) for x in xs])
+        of = {x["chid"]: x for x in xs}
+        folk = people(cid, p, [a.aff_hero(cid, x["chid"]) for x in xs], lambda chid: a.rest_adv(of[chid]))
         return a.aff_ask(cid, folk, p.get("ab", "con"), p["dc"],
                          {"act": "poison", "ids": {str(x["chid"]): x["id"] for x in xs}, "name": p["name"], "im": [q["ch"]["id"] for q in folk if q["immune"]]}, note=note, self_=self_)
 
@@ -327,6 +338,8 @@ def install(a):
         hard = not q["ok"] and not again and bool(p.get("low")) and h["conds"] and q["total"] is not None and p["dc"] - q["total"] >= 5
         if h["share"] == 0 and p.get("dice"):
             cut, why = [0], ["урон ядом не берёт"]
+        if P.quiet(p) and not q["ok"] and not again:
+            why.append(p["note"])
         if conds or hard:
             why.append(", ".join(P.COND_NAMES[c] for c in conds + ([p["low"]] if hard else [])) + (" " + P.span(p.get("mins")) if p.get("mins") else ""))
         return cut, "; ".join(w for w in why if w), conds + ([p["low"]] if hard else []), hard
@@ -335,7 +348,7 @@ def install(a):
         rows, dice, p, sick, again = [], "", {}, False, False
         for q, x, p, dice, again in rows_of(m, folk):
             cut, why, conds, _ = toll(q, p, holds(cid, x["chid"], p), again)
-            sick = sick or bool(conds)
+            sick = sick or bool(conds) or P.quiet(p) and not q["ok"] and not again
             rows.append({"ch": q["ch"], "ok": q["ok"], "hurt": bool(dice) and cut is not None and cut != [0], "cut": ",".join(map(str, cut or [])), "why": upper(why or ("весь урон" if dice else ""))})
         hurt = any(r["hurt"] for r in rows)
         touched = hurt or sick
@@ -372,6 +385,7 @@ def install(a):
         snap.row("afflictions", x["id"])
         d["on"] = 1
         d.pop("later", None)
+        d.pop("eased", None)
         tell = a.aff_knob(cid, "af_tell")
         if amount:
             T.mark_hit(st, *(("e", "", "") if tell == "loss" else ("m", "poison", "poison")), False, "h" if q["ok"] else "")
@@ -391,7 +405,7 @@ def install(a):
         if not again:
             d["conds"] = conds
         if p.get("days"):
-            if amount:
+            if amount and not d.get("heals"):
                 d["mhp"] = (d.get("mhp") or 0) + amount
             x["due"] = t + wcal.DAY if t is not None else None
         elif conds and not p.get("rep"):
@@ -405,7 +419,8 @@ def install(a):
             a.poison_conds(cid, st, ctx, dict(p, name="Яд", id="sec", note="", also=""), conds, p.get("mins"), [], wake=bool(p.get("wake")))
         if p.get("rep") == "start" and p.get("more") and not q["ok"]:
             fume_start(st, p, "Яд")
-        touched = bool(amount or conds)
+        quiet = P.quiet(p) and not q["ok"] and not again          # «Шёпот Иваны»: ни урона, ни состояний, но яд сработал
+        touched = bool(amount or conds or quiet)
         d["text"] = feel if touched and not again else d.get("text", "")
         named = tell == "name" and x["stage"] != "known" and touched and not again and ch is not None
         if named:                                          # настройка «Сразу название»: герой узнаёт яд вместе с уроном
@@ -422,9 +437,9 @@ def install(a):
         for c in d.get("conds") or [] if not again else []:
             lines.append((upper(P.COND_NAMES[c]), "чем, пока неизвестно" if c == "poisoned" and x["stage"] != "known" else ""))
         if touched:
-            a.hero_notice(cid, ch, "Вам хуже" if again else x["name"] if named else "Вы теряете хиты" if tell == "loss" and amount else "Вам плохо", d["text"] if not again else "", lines,
+            a.hero_notice(cid, ch, "Вам хуже" if again else x["name"] if named else "Вы теряете хиты" if tell == "loss" and amount else "Что-то не так" if quiet else "Вам плохо", d["text"] if not again else "", lines,
                           icon="hurt" if tell == "loss" else "psn", snap=snap)
-            if not amount:
+            if not amount and not quiet:
                 pub.append(f"🧪 {name}: стало плохо")
         elif again:
             a.hero_notice(cid, ch, "Сегодня легче", "", [("Яд ещё в крови", "")], icon="psn", tone="good", snap=snap)

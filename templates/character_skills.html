@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{# «Умения для LSS и печати» (turntables/lss_skills.py): галочки у умений и счётчиков, свои строки, живой вид раздела.
+   Выбор сохраняется сам и действует в файле LSS и в печатном листе. Карандаш — только у Мастера (static/briefs.js). #}
+{% from "_brief_pen.html" import brief_pen with context %}
+{% block title %}{{ ch.name }}: умения для LSS и печати{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('hero-skills.css') }}">{% endblock %}
+{% block content %}
+<p class="crumbs muted small"><a href="{{ url_for('character_view', cid=ch.id) }}">← {{ ch.name }}</a></p>
+<header class="hsk-head">
+  <h1>Умения для LSS и печати</h1>
+  <p class="hsk-sum muted" data-hsk-sum aria-live="polite"></p>
+</header>
+{% if not groups %}
+<p class="card">У героя пока нет умений: выберите класс и расу в <a href="{{ url_for('character_edit', cid=ch.id) }}">редакторе листа</a>.</p>
+{% else %}
+<div class="hsk" id="hsk" data-url="{{ url_for('character_skills', cid=ch.id) }}" data-brief-char="{{ ch.id }}">
+  <section class="card hsk-list" aria-label="Что взять">
+    {% for g in groups %}
+    <div class="hsk-grp">
+    <h2 class="hsk-g">{{ g.title }}</h2>
+    <ul class="hsk-rows" role="list">
+      {% for r in g.rows %}
+      <li class="hsk-row{{ ' is-sub' if r.sub }}{{ ' is-off' if not r.on }}" data-hsk-row="{{ r.id }}">
+        <label class="hsk-main"><input type="checkbox" data-hsk-on{{ ' checked' if r.on }}><span><b>{{ r.name }}</b><span class="hsk-t">{{ r.text }}</span></span></label>
+        {% if r.key %}{{ brief_pen(r.key, r.name) }}{% endif %}
+        {% if r.counters %}
+        <label class="hsk-cnt"><input type="checkbox" data-hsk-cnt{{ ' checked' if r.id not in picks.noc }}{{ ' disabled' if not r.on }}><span>{{ 'Счётчики' if r.counters|length > 1 else 'Счётчик' }}: {% for c in r.counters %}{{ ', ' if not loop.first }}{{ c.name if r.counters|length == 1 else (c.label or c.name) }} <b>{{ c.max }}</b>{% endfor %}{% if r.counters[0].rest %} · {{ r.counters[0].rest }}{% endif %}{% if r.counters|selectattr('max', 'ge', lss_max)|list %} · только на печати: в LSS счётчик до {{ lss_max - 1 }}{% endif %}</span></label>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    </div>
+    {% endfor %}
+    <div class="hsk-own">
+      <label class="hsk-lab" for="hsk-own">Свои строки, только у этого героя</label>
+      <textarea id="hsk-own" rows="2" maxlength="{{ own_limit }}" placeholder="ДАР ФЕИ - раз в день можно задать вопрос озеру">{{ picks.own }}</textarea>
+    </div>
+  </section>
+  <section class="hsk-side" aria-labelledby="hsk-side-t">
+    <h2 class="hsk-lab" id="hsk-side-t">Так будет в LSS</h2>
+    <div class="hsk-paper" id="hsk-prev" tabindex="0" role="region" aria-labelledby="hsk-side-t"></div>
+  </section>
+  <footer class="hsk-foot">
+    <span class="muted hsk-state" role="status" data-hsk-state>Выбор запоминается у героя.</span>
+    <button type="button" class="btn btn-ghost" data-hsk-copy>{{ icon('u-copy') }} Скопировать<span class="hsk-wide">текст</span></button>
+    <a class="btn btn-ghost" href="{{ url_for('character_print', cid=ch.id) }}" target="_blank" rel="noopener" data-hsk-go>{{ icon('u-scroll') }} Печатный лист</a>
+    <a class="btn" href="{{ url_for('character_export', cid=ch.id, fmt='lss') }}" download data-hsk-go data-tip="Файл для Long Story Short|в LSS: «Мои персонажи» → «Загрузить .json»">{{ icon('u-download') }} Скачать для LSS</a>
+  </footer>
+</div>
+<script type="application/json" id="hsk-data">{{ {'groups': groups, 'picks': picks, 'max': lss_max, 'icons': asset('icons.svg')}|tojson }}</script>
+<script src="{{ asset('hero-skills.js') }}" defer></script>
+{% endif %}
+{% endblock %}

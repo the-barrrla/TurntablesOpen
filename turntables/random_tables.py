@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS random_tables (      -- свои таблицы сл�
     note        TEXT NOT NULL DEFAULT '',
     rows        TEXT NOT NULL DEFAULT '[]',          -- [{lo, hi, text, act}]
     src         TEXT NOT NULL DEFAULT '',            -- ключ встроенной таблицы, с которой скопирована
+    chase       INTEGER NOT NULL DEFAULT 0,          -- «Для погони»: есть в выборе местности (turntables/chase_tables.py)
     created_at  TEXT NOT NULL,
     updated_at  TEXT NOT NULL
 );
@@ -70,6 +71,16 @@ COIN_NAMES = {v: k for k, v in COIN_WORDS.items()}
 DICE_RE = r"\d*\s*к\s*\d+(?:\s*[+−-]\s*\d+)?|\d+"
 
 
+CHASE_SRC = ("chase-city", "chase-wild")      # копии этих встроенных таблиц сразу «Для погони»
+
+
+def upgrade(db):
+    db.executescript(SCHEMA)
+    if "chase" not in {r[1] for r in db.execute("PRAGMA table_info(random_tables)")}:
+        db.execute("ALTER TABLE random_tables ADD COLUMN chase INTEGER NOT NULL DEFAULT 0")
+        db.execute("UPDATE random_tables SET chase = 1 WHERE src IN (?, ?)", CHASE_SRC)
+
+
 def _s(v, n=400):
     return " ".join(str(v or "").split())[:n]
 
@@ -96,8 +107,9 @@ def row_for(rows, n):
     return next((r for r in rows if r["lo"] <= n <= r["hi"]), None)
 
 
-def check_rows(rows, die):
-    """Что не так с диапазонами: непокрытые числа и числа, попавшие в несколько строк (тексты для Мастера)."""
+def check_rows(rows, die, chase=False):
+    """Что не так с диапазонами: непокрытые числа и числа, попавшие в несколько строк (тексты для Мастера).
+    У таблицы «Для погони» непокрытые числа — это «без осложнений»."""
     hits = [0] * (die + 1)
     for r in rows:
         for n in range(max(1, r["lo"]), min(die, r["hi"]) + 1):
@@ -116,7 +128,7 @@ def check_rows(rows, die):
     twice = spans([n for n in range(1, die + 1) if hits[n] > 1])
     out = []
     if gaps:
-        out.append("Ни в одну строку не попадают: " + ", ".join(gaps[:8]) + ("…" if len(gaps) > 8 else "") + ".")
+        out.append(("Без осложнений: " if chase else "Ни в одну строку не попадают: ") + ", ".join(gaps[:8]) + ("…" if len(gaps) > 8 else "") + ".")
     if twice:
         out.append("Попадают в несколько строк (сработает верхняя): " + ", ".join(twice[:8]) + ("…" if len(twice) > 8 else "") + ".")
     return out
@@ -469,7 +481,7 @@ def install(a):
     def own_dict(r):
         die = r["die"] if r["die"] in DICE else 20
         return {"key": str(r["id"]), "id": r["id"], "name": r["name"], "die": die, "cat": r["cat"], "note": r["note"],
-                "rows": clean_rows(json.loads(r["rows"] or "[]"), die), "builtin": False, "src": r["src"],
+                "rows": clean_rows(json.loads(r["rows"] or "[]"), die), "builtin": False, "src": r["src"], "chase": bool(r["chase"]),
                 "dur": (BUILT.get(r["src"]) or {}).get("dur")}         # копия таблицы безумия — со сроком, как у встроенной
 
     def table(tkey):
@@ -539,7 +551,7 @@ def install(a):
         data = payload(cid, t)
         if request.args.get("format") == "json":
             return {"ok": True, "table": data, "ctx": context(cid)}
-        return render_template("rtable_view.html", c=c, t=t, data=data, ctx=context(cid), problems=check_rows(t["rows"], t["die"]),
+        return render_template("rtable_view.html", c=c, t=t, data=data, ctx=context(cid), problems=check_rows(t["rows"], t["die"], t.get("chase")),
                                recent=[r for r in recent(cid, 40) if r["tkey"] == t["key"]][:8])
 
     @app.route("/campaign/<int:cid>/tables/<tkey>/roll", methods=["POST"])
@@ -825,30 +837,33 @@ def install(a):
     @a.admin_required
     def rtable_edit(cid, tid):
         c, db = a.get_campaign(cid), get_db()
-        t = own_dict(own(tid)) if tid else {"key": "", "name": "", "die": 20, "cat": "", "note": "", "rows": [], "builtin": False, "src": ""}
+        t = own_dict(own(tid)) if tid else {"key": "", "name": "", "die": 20, "cat": "", "note": "", "rows": [], "builtin": False, "src": "",
+                                                "chase": request.args.get("chase") == "1"}
+        if not tid and t["chase"]:
+            t["cat"] = "Погоня"
         if request.method == "POST":
             f = request.form
             die = _int(f.get("die"), 20)
             die = die if die in DICE else 20
             name = _s(f.get("name"), 120)
-            rows = rows_from_form(f, die)
+            rows, chase = rows_from_form(f, die), f.get("chase") == "1"
             if not name:
                 flash("Назовите таблицу.", "error")
             elif not rows:
                 flash("Добавьте хотя бы одну строку с номером и текстом.", "error")
             else:
-                vals = (name, die, _s(f.get("cat"), 40), f.get("note", "").strip()[:1000], json.dumps(rows, ensure_ascii=False), now())
+                vals = (name, die, _s(f.get("cat"), 40), f.get("note", "").strip()[:1000], json.dumps(rows, ensure_ascii=False), int(chase), now())
                 if tid:
-                    db.execute("UPDATE random_tables SET name = ?, die = ?, cat = ?, note = ?, rows = ?, updated_at = ? WHERE id = ?", vals + (tid,))
+                    db.execute("UPDATE random_tables SET name = ?, die = ?, cat = ?, note = ?, rows = ?, chase = ?, updated_at = ? WHERE id = ?", vals + (tid,))
                 else:
-                    tid = db.execute("INSERT INTO random_tables (name, die, cat, note, rows, updated_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    tid = db.execute("INSERT INTO random_tables (name, die, cat, note, rows, chase, updated_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                                      vals + (now(),)).lastrowid
                 db.commit()
-                for p in check_rows(rows, die):
+                for p in check_rows(rows, die, chase):
                     flash(p, "info")
                 flash(f"Таблица «{name}» сохранена.", "ok")
                 return redirect(url_for("rtable_view", cid=cid, tkey=str(tid)))
-            t = dict(t, name=name or t["name"], die=die, cat=_s(f.get("cat"), 40), note=f.get("note", ""), rows=rows)
+            t = dict(t, name=name or t["name"], die=die, cat=_s(f.get("cat"), 40), note=f.get("note", ""), rows=rows, chase=chase)
         rows = [dict(r, kind=(r["act"] or {}).get("t", ""), param=act_param(r["act"])) for r in t["rows"]]
         cats = sorted(set(RD.CATS) | {r["cat"] for r in db.execute("SELECT DISTINCT cat FROM random_tables") if r["cat"]})
         return render_template("rtable_edit.html", c=c, t=t, rows=rows, dice=DICE, kinds=ACT_KINDS, act_types=ACT_TYPES,
@@ -869,11 +884,12 @@ def install(a):
         """Скопировать таблицу (встроенную или свою) в свои — её можно править."""
         a.get_campaign(cid)
         t = table(tkey)
-        tid = get_db().execute("INSERT INTO random_tables (name, die, cat, note, rows, src, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        chase = t["key"] in CHASE_SRC or bool(t.get("chase"))
+        tid = get_db().execute("INSERT INTO random_tables (name, die, cat, note, rows, src, chase, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                                (t["name"] + " (своя)", t["die"], t["cat"], t["note"], json.dumps(t["rows"], ensure_ascii=False),
-                                t["key"] if t["builtin"] else t.get("src", ""), now(), now())).lastrowid
+                                t["key"] if t["builtin"] else t.get("src", ""), int(chase), now(), now())).lastrowid
         get_db().commit()
-        flash("Копия готова. Поправьте её как нужно.", "ok")
+        flash("Копия готова. Поправьте её как нужно." + (" Она уже есть в выборе местности для погони." if chase else ""), "ok")
         return redirect(url_for("rtable_edit", cid=cid, tid=tid))
 
     @app.route("/campaign/<int:cid>/tables/<int:tid>/delete", methods=["POST"])

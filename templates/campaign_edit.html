@@ -30,7 +30,7 @@
     <h1>{{ c.name if c else 'Новая кампания' }}</h1>
   </header>
 
-  <nav class="cs-toc" aria-label="Разделы настроек"><a href="#main-rules">Основное</a><a href="#sign-rules">Знак</a><a href="#create-rules">Герои</a><a href="#zero-rules">Пролог</a><a href="#feat-rules">Черты</a><a href="#tce-rules">Tasha</a><a href="#dmg-rules">Доп. правила</a><a href="#aff-rules">Недуги</a><a href="#book-rules">Расы и подклассы</a><a href="#spell-rules">Заклинания</a><a href="#weight-rules">Предметы</a><a href="#vis-rules">Бой</a><a href="#vtt-rules">Поле</a><a href="#rulings-rules">«Не по правилам»</a></nav>
+  <nav class="cs-toc" aria-label="Разделы настроек"><a href="#main-rules">Основное</a><a href="#sign-rules">Знак</a><a href="#create-rules">Герои</a><a href="#zero-rules">Пролог</a><a href="#feat-rules">Черты</a><a href="#tce-rules">Tasha</a><a href="#dmg-rules">Доп. правила</a><a href="#aff-rules">Недуги</a><a href="#book-rules">Книги</a><a href="#spell-rules">Заклинания</a><a href="#weight-rules">Предметы</a><a href="#vis-rules">Бой</a><a href="#vtt-rules">Поле</a>{% if not rules.book %}<a href="#nums-rules">Числа правил</a>{% endif %}<a href="#rulings-rules">«Не по правилам»</a></nav>
 
   <section class="cs-card" id="main-rules">
     <h2>Основное</h2>
@@ -366,7 +366,7 @@
     {% if attune_over %}<p class="warn small cs-over">{{ icon('u-warning') }} Настроены сверх предела: {% for name, have, limit in attune_over %}{{ name }} ({{ have }} из {{ limit }}){{ ', ' if not loop.last }}{% endfor %}.</p>{% endif %}
     <h3 class="cs-sub">Вес</h3>
     <p class="muted small">Насколько важен вес снаряжения. Мастер всегда видит вес у всех героев.</p>
-    {{ sw('weight_show', rules.weight_show, 'Показывать игрокам вес', 'На листе героя видны вес снаряжения и сколько можно нести (Сила × 15), в окне предмета есть поле веса. Выключено: игроки веса не видят.') }}
+    {{ sw('weight_show', rules.weight_show, 'Показывать игрокам вес', 'На листе героя видны вес снаряжения и сколько можно нести (Сила × ' ~ rules.nums.carry ~ '), в окне предмета есть поле веса. Выключено: игроки веса не видят.') }}
     {{ sw('weight_warn', rules.weight_warn, 'Предупреждать о перегрузе', 'Если герой несёт слишком много, на листе появится красное предупреждение. Если вес скрыт, игрок увидит только слово «перегруз», без чисел.') }}
   </section>
 
@@ -454,6 +454,14 @@
     {{ sw('vtt_number_on_reveal', rules.vtt.number_on_reveal, 'Спрятанные враги получают номер, когда показались', 'Иначе по номерам «Гоблин 1» и «Гоблин 4» игроки поймут, что 2 и 3 где-то прячутся.') }}
     {{ sw('vtt_tv_on_combat', rules.vtt.tv_on_combat, 'Бой начат с поля — поле на телевизоре', 'Телевизор сам переходит на поле, с которого начат бой.') }}
   </section>
+
+  {% if not rules.book %}{% with rn = rule_nums_form(c.id if c else None) %}{% with rn_themes = rn.rn_themes, rn_from = rn.rn_from, rn_was = rn.rn_was, rn_common = rn.rn_common, camp = c, rn_pre = 'rns' %}
+  <section class="cs-card" id="nums-rules" data-rn>
+    <h2>Числа правил</h2>
+    <p class="muted small">Сайт считает по этим числам, и ширма показывает их же. Пустое поле — как в книге.</p>
+    {% include "_rule_nums.html" %}
+  </section>
+  {% endwith %}{% endwith %}{% endif %}
 
   <section class="cs-card" id="rulings-rules">
     <input type="hidden" name="rulings_form" value="1">

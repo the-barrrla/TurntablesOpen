@@ -32,6 +32,7 @@ from flask import abort, flash, has_request_context, jsonify, redirect, render_t
 from turntables import campaign_stats
 from turntables import combat_rules as CR
 from turntables import dnd_data as D
+from turntables import full_texts
 from turntables import own_spell_rules as R
 from turntables import spell_numbers as SN
 
@@ -163,6 +164,10 @@ def sync(db, force=False):
         _state.update(fp=fp, ver=_state["ver"] + 1, all=spells)
 
 
+def version():
+    return _state["ver"]
+
+
 def all_own():
     return list(_state["all"])
 
@@ -276,7 +281,7 @@ def install(a):
 
     def asset_own(filename):
         url = asset(filename)
-        return url + ("&" if "?" in url else "?") + f"own={_state['ver']}" if filename in ("spells.json", FX_FILE) else url
+        return url + ("&" if "?" in url else "?") + f"own={_state['ver']}.{full_texts.version()}" if filename in ("spells.json", FX_FILE) else url
 
     app.jinja_env.globals["asset"] = asset_own
 
@@ -301,7 +306,8 @@ def install(a):
             return app.response_class(js, mimetype="text/javascript", headers={"Cache-Control": "no-cache"})
         if ep == "static":
             live = [{k: v for k, v in s.items() if k not in OFFER_KEYS} for s in _state["all"] if s["status"] == "ready"]
-            r = jsonify(dict(base_json, spells=base_json["spells"] + live))
+            full_texts.sync(get_db())
+            r = jsonify(dict(base_json, spells=full_texts.spells_json(base_json["spells"]) + live))
             r.headers["Cache-Control"] = "no-cache"
             return r
         sid = args.get("sid") if ep == "spell_view" else args.get("rid") if ep == "ref_section" and args.get("sec") == "spells" else None

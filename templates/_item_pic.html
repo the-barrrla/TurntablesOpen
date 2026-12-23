@@ -1,0 +1,6 @@
+{#- Место картинки в строке вещи (turntables/item_pics.py, tile): значок или картинка; нажатие — static/item-pic.js: картинка крупно, у значка — окно выбора -#}
+{%- macro art(p, fallback) -%}
+{%- if p and p.s %}<img src="{{ p.s }}" alt="" loading="lazy" draggable="false">{% elif p and p.i %}<svg class="ic ip-svg" aria-hidden="true" focusable="false"><use href="{{ p.i }}"></use></svg>{% else %}{{ icon(fallback) }}{% endif -%}
+{%- endmacro -%}
+{%- if ctx %}<button type="button" class="ip-b{{ ' ip-pic' if p and p.s }}" data-ip='{{ ctx|tojson }}' aria-label="{{ 'Картинка' if edit or (p and p.s) }}: {{ name }}"{% if edit %} title="Картинка"{% endif %}>{{ art(p, fallback) }}</button>
+{%- else %}{{ art(p, fallback) }}{% endif -%}

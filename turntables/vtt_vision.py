@@ -52,6 +52,7 @@ PRESETS = {"candle": ("Свеча", 5, 5, 60, False), "torch": ("Факел", 20
            "flame": ("«Сотворение пламени»", 10, 10, 10, False), "dancing": ("«Пляшущие огоньки»", 0, 10, 1, False),
            "daylight": ("«Дневной свет»", 60, 60, 60, False), "eternal": ("«Вечный огонь»", 20, 20, 0, False),
            "darkness": ("«Тьма»", 15, 0, 10, True)}
+REAL = {"candle": "candle", "torch": "torch", "lamp": "lamp", "lantern": "hooded"}      # обычный огонь: радиусы и срок — числа правил кампании
 AMBIENT = {"bright": "Ярко", "dim": "Сумрак", "dark": "Темно", "calendar": "По календарю"}
 VMODES = ("vision", "both")
 LIGHT_COLS = ("id", "map_id", "x", "y", "bright", "dim", "kind", "name", "color", "lit", "src", "rev")
@@ -505,9 +506,16 @@ def install(a, K):
 
     K.light_restore = restore
 
-    def read_light(f):
+    def presets(cid):
+        """Готовые источники с числами кампании: {ключ: (название, яркий, тусклый, минут горит, тьма)}."""
+        n = a.campaign_rules(cid)["nums"]
+        return {**PRESETS, **{k: (PRESETS[k][0], n[x + "_b"], n[x + "_d"], max(1, round(n[x + "_h"] * 60)), False) for k, x in REAL.items()}}
+
+    a.app.jinja_env.globals["light_radii"] = lambda cid: {k: [v[1], v[2]] for k, v in presets(cid).items()}
+
+    def read_light(f, cid):
         """Источник из формы: готовый (preset) или свои радиусы. → (название, яркий, тусклый, минут горит, тьма) или None."""
-        p = PRESETS.get(f.get("preset") or "")
+        p = presets(cid).get(f.get("preset") or "")
         if p:
             return p
         b, d = f.get("b", type=int), f.get("d", type=int)
@@ -580,7 +588,7 @@ def install(a, K):
                     return K.fail("Свет можно зажечь только на своей фишке.", 403, "foreign")
                 if not a.players_can_act(c):
                     return K.fail("Сессия не идёт или Мастер не включил «Игроки сами вносят данные», поэтому свет зажигает Мастер.", 403, "frozen")
-            lt = None if f.get("off") == "1" else read_light(f)
+            lt = None if f.get("off") == "1" else read_light(f, m["campaign_id"])
             if lt is None and f.get("off") != "1":
                 return K.fail("Выберите источник света.")
             wt = c["world_time"] if "world_time" in c.keys() else None
@@ -643,7 +651,7 @@ def install(a, K):
             return K.done(m, c, since)
         if act == "add":
             x, y = f.get("x", type=float), f.get("y", type=float)
-            lt = read_light(f)
+            lt = read_light(f, m["campaign_id"])
             if x is None or y is None or not (-100 <= x <= m["w"] + 100 and -100 <= y <= m["h"] + 100) or lt is None:
                 return K.fail("Не удалось прочитать источник света.")
             if len(light_rows(mid)) >= MAX_LIGHTS:
@@ -669,7 +677,7 @@ def install(a, K):
             if x is not None and y is not None and -100 <= x <= m["w"] + 100 and -100 <= y <= m["h"] + 100:
                 sets += ["x = ?", "y = ?"]
                 args += [round(x, 1), round(y, 1)]
-            lt = read_light(f)
+            lt = read_light(f, m["campaign_id"])
             if lt is not None:
                 sets += ["name = ?", "bright = ?", "dim = ?", "kind = ?"]
                 args += [lt[0], lt[1], lt[2], "dark" if lt[4] else "light"]

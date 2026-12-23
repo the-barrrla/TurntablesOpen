@@ -43,7 +43,8 @@
     <div class="lodge-fields">
       <label class="lodge-f"><span>Уровень</span>
         <select name="lodging"><option value="">Монеты не списывать</option>{% for l in v.levels %}<option value="{{ l.id }}"{{ ' selected' if l.id == v.last }}>{{ l.n }}, {{ l.price }}</option>{% endfor %}</select></label>
-      <label class="lodge-f lodge-aristo" hidden><span>С героя, зм</span><input type="number" name="aristo_gp" min="10" max="100000" value="10" inputmode="numeric"></label>
+      {% set ar = [1, (v.levels|selectattr('id', 'eq', 'aristo')|first).cp // 100]|max %}
+      <label class="lodge-f lodge-aristo" hidden><span>С героя, зм</span><input type="number" name="aristo_gp" min="{{ ar }}" max="100000" value="{{ ar }}" inputmode="numeric"></label>
     </div>
     <p class="lodge-sum small" role="status"></p>
     <div class="lodge-short"></div>

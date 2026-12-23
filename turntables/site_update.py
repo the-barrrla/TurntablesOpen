@@ -38,7 +38,7 @@ DELTA_MAX_SHARE = 0.5     # если изменённое весит больш�
 
 
 def parse_version(text):
-    """«11» → (11, 0); старые выпуски-даты «2026.12.18.2» → (2026, 12, 18, 2); не номер — None."""
+    """«11» → (11, 0), «16.1» → (16, 1); старые выпуски-даты «2026.12.18.2» → (2026, 12, 18, 2); не номер — None."""
     text = str(text or "").strip().lstrip("vV")
     if not re.fullmatch(r"\d+(\.\d+)*", text):
         return None
@@ -316,10 +316,11 @@ class Updater:
         code, remote = self._git("show", "@{u}:turntables/updates.json")
         if not code:
             try:
-                local_top = 0
+                def number(r):
+                    return parse_version(r["version"]) or ()
                 with open(os.path.join(self.root, "turntables", "updates.json"), encoding="utf-8") as f:
-                    local_top = max((int(r["version"]) for r in json.load(f)), default=0)
-                fresh = sorted((r for r in json.loads(remote) if int(r["version"]) > local_top), key=lambda r: -int(r["version"]))
+                    local_top = max((number(r) for r in json.load(f)), default=())
+                fresh = sorted((r for r in json.loads(remote) if number(r) > local_top), key=number, reverse=True)
                 if fresh:
                     title = version_title(fresh[0]["version"])
                     items = [item(i) for r in fresh for i in r.get("items", [])]

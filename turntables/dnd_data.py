@@ -10,8 +10,10 @@ import json
 import os
 import re
 
+from turntables import backgrounds_data
 from turntables import bestiary
 from turntables import class_options
+from turntables import feats_data
 from turntables import classes_data
 from turntables import hero_gifts
 from turntables import races_data
@@ -114,7 +116,8 @@ def feat_slots(data, off=(), both=True):
     """Сколько черт положено персонажу: бесплатная на 1 уровне (если Мастер её не выключил), черта варианта человека
     и по одной вместо каждого повышения характеристик на разрешённых уровнях. «free» — черты, от которых нечем
     отказываться (их нужно выбрать), «asi» — уровни, на которых черта берётся вместо +2 к характеристикам (по желанию).
-    both=False (настройка кампании) — у варианта человека черта одна: бесплатная 1 уровня, а где она выключена — от расы."""
+    both=False (настройка кампании) — у варианта человека черта одна: бесплатная 1 уровня, а где она выключена — от расы.
+    «bg» — черты, одну из которых сверх прочих даёт предыстория, «bg_got» — какая из них у героя; её место входит в «total»."""
     off = set(off)
     level = _int(data.get("level"), 1, 1, 20)
     free1 = 0 if 1 in off else 1
@@ -123,7 +126,9 @@ def feat_slots(data, off=(), both=True):
     if free1 and not both:
         variant = 0
     asi = [l for l in classes_data.asi_levels(data.get("class")) if l <= level and l not in off]
-    return {"free1": free1, "variant": variant, "free": free1 + variant, "asi": asi, "total": free1 + variant + len(asi)}
+    own = [f for f in (BACKGROUNDS_BY_ID.get(data.get("background")) or {}).get("feats") or [] if f in FEATS_BY_ID]
+    return {"free1": free1, "variant": variant, "free": free1 + variant, "asi": asi, "total": free1 + variant + len(asi) + bool(own),
+            "bg": own, "bg_got": next((f for f in data.get("feats") or [] if f in own), None)}
 FULL_CASTERS = ["bard", "cleric", "druid", "sorcerer", "warlock", "wizard"]
 HALF_CASTERS = ["paladin", "ranger"]
 HALF_UP_CASTERS = ["artificer"]          # полукастер с ячейками с 1 уровня (округление вверх)
@@ -473,6 +478,8 @@ RACES = [
 RACES += races_data.RACES
 from turntables.reference_texts import apply_race_texts as _apply_race_texts
 _apply_race_texts(RACES)
+from turntables import races_more
+races_more.install(RACES)      # расы и подрасы дополнений (races_more.py)
 
 # варианты рас из статей, пока недоступные для выбора: их можно прочитать, но не взять в героя
 from turntables import races_unavailable
@@ -486,10 +493,11 @@ RARITY = {"common": "Основные", "uncommon": "Необычные", "rare"
 RACE_ORDER = ["human", "elf", "dwarf", "gnome", "halfling", "tiefling", "half-orc", "half-elf",
               "dragonborn", "goliath", "hobgoblin"]
 for _r in RACES:
-    _r.setdefault("rarity", "common" if _r["id"] in RACE_ORDER[:4] else "uncommon" if _r["id"] in RACE_ORDER[4:8]
-                  else "rare" if _r["id"] in RACE_ORDER[8:] else "very_rare")
+    _id = _r.get("of") or _r["id"]
+    _r.setdefault("rarity", "common" if _id in RACE_ORDER[:4] else "uncommon" if _id in RACE_ORDER[4:8]
+                  else "rare" if _id in RACE_ORDER[8:] else "very_rare")
 _rk = list(RARITY)
-RACES.sort(key=lambda r: (_rk.index(r["rarity"]), RACE_ORDER.index(r["id"]) if r["id"] in RACE_ORDER else 99))
+RACES.sort(key=lambda r: (_rk.index(r["rarity"]), RACE_ORDER.index(r.get("of") or r["id"]) if (r.get("of") or r["id"]) in RACE_ORDER else 99))
 
 # --------------------------------------------------------------------------
 # Классы
@@ -885,12 +893,31 @@ for _background in BACKGROUNDS:
     _source = _background_reference[_background['id']]
     assert _source['name'] == _background['name']
     _background.update(_source)
+    _background["src"] = "PHB"
+BACKGROUNDS += backgrounds_data.RECORDS      # предыстории из дополнений
+for _code, _title in backgrounds_data.BOOKS.items():
+    class_options.SOURCES.setdefault(_code, _title)
+
+
+def bg_spec_ids(bg):
+    """id вариантов предыстории: по порядку в книге; у правленых Мастером — свои, чтобы выбор героев не съехал."""
+    return bg.get("spec_ids") or [f"s{i}" for i in range(len(bg["spec"][1]))]
+
+
+def bg_spec_set(bg):
+    """Набор вариантов предыстории; у копии с нетронутыми вариантами — набор основы."""
+    return bg.get("spec_set") or f"bg_spec_{bg.get('like') or bg['id']}"
+
+
+def bg_spec_option(bg):
+    notes = bg.get("spec_notes") or [""] * len(bg["spec"][1])
+    items = [class_options.O(i, n, notes[k], bg.get("src") or "PHB") for k, (i, n) in enumerate(zip(bg_spec_ids(bg), bg["spec"][1]))]
+    return {"name": bg["spec"][0], "type": "opt", "items": items, "optional": not bg.get("spec_required"), "by_id": {x["id"]: x for x in items}}
+
 
 for _b in BACKGROUNDS:   # специализация предыстории — необязательный выбор (раздел «Выборы» в конструкторе)
     if _b.get("spec"):
-        _items = [class_options.O(f"s{_i}", _n, "", "PHB") for _i, _n in enumerate(_b["spec"][1])]
-        class_options.OPTIONS[f"bg_spec_{_b['id']}"] = {"name": _b["spec"][0], "type": "opt", "items": _items,
-                                                         "optional": True, "by_id": {_x["id"]: _x for _x in _items}}
+        class_options.OPTIONS[f"bg_spec_{_b['id']}"] = bg_spec_option(_b)
 
 # --------------------------------------------------------------------------
 # Черты (опциональное правило)
@@ -939,6 +966,10 @@ FEATS = [
     {"id": "war_caster", "name": "Боевой заклинатель", "pre": "Умение накладывать хотя бы одно заклинание", "desc": "Вы научились накладывать заклинания в пылу сражения и узнали техники, дающие следующие преимущества: Вы совершаете с преимуществом спасброски Телосложения для поддержания концентрации на заклинании при получении урона. Вы можете выполнять соматический компонент заклинаний, даже если используете оружие или щит в одной или обеих руках. Если перемещение враждебного существа провоцирует от вас атаку, вы можете вместо совершения провоцированной атаки реакцией наложить на это существо заклинание. Время накладывания этого заклинания должно быть «1 действие», и оно должно нацеливаться только на это существо."},
     {"id": "weapon_master", "name": "Мастер оружия", "pre": "", "desc": "Вы знаете как пользоваться множеством видов оружия и получаете следующие преимущества: Увеличьте значение Силы или Ловкости на 1 при максимуме 20. Вы получаете владение четырьмя выбранными видами оружия. Выбранное оружие должно быть или простым, или воинским."},
 ]
+
+for _f in FEATS:
+    _f["src"] = "PHB"
+FEATS += feats_data.FEATS      # черты дополнительных книг
 
 ALIGNMENTS = [
     {"id": "lg", "name": "Законно-добрый", "desc": "Поступает правильно, как того ждёт общество. Честь, долг, сострадание."},
@@ -1025,11 +1056,12 @@ def client_data():
         "spell_counts": {"cantrips": classes_data.CANTRIPS, "known": classes_data.KNOWN_REGULAR,
                          "third_cantrips": classes_data.THIRD_CANTRIPS, "third_known": classes_data.THIRD_KNOWN,
                          "prepared": {k: list(v) for k, v in PREPARED_CLASSES.items()}},
+        "feat_needs": feats_data.NEEDS,
         "options": class_options.client_options(spell_fx), "class_picks": client_picks(),
         "extra_picks": client_extra_picks(),
         "sources": class_options.SOURCES,
         "weapons": [{k: w[k] for k in ("id", "name", "category", "ranged", "props", "damage", "dtype")}
-                    for w in HB.seen_equipment()["weapons"]],          # со своим оружием Мастера
+                    for w in HB.seen_equipment()["weapons"] if w["category"] in ("simple", "martial")],          # со своим оружием Мастера
         "casters": {"full": FULL_CASTERS, "half": HALF_CASTERS, "third": THIRD_CASTER_SUBCLASSES,
                     "half_up": HALF_UP_CASTERS},
         "third_schools": {"schools": THIRD_CASTER_SCHOOLS, "free_levels": THIRD_FREE_LEVELS},
@@ -1068,11 +1100,15 @@ def client_extra_picks():
     out = {}
 
     def rows(meta, name):
-        res = [{"lvl": 1, "set": p["set"], "n": p["n"], "only": p.get("only"), "feature": name} for p in meta.get("picks", [])]
+        res = [{"lvl": p.get("lvl") or 1, "set": p["set"], "n": p["n"], "only": p.get("only"), "free_for": p.get("free_for"), "feature": name} for p in meta.get("picks", [])]
         innate = (meta.get("fx") or {}).get("innate")
         if innate:
             res.append({"lvl": 1, "set": None, "n": 0, "feature": name,
                         "always": {str(k): _ids(v) for k, v in innate.items()}})
+        if (meta.get("fx") or {}).get("hp_lvl"):
+            res.append({"lvl": 1, "set": None, "n": 0, "feature": name, "hp_lvl": meta["fx"]["hp_lvl"]})
+        if (meta.get("fx") or {}).get("expanded"):
+            res.append(dict(spell_fx({"expanded": meta["fx"]["expanded"]}), lvl=1, set=None, n=0, feature=name))
         return res
     for r in RACES:
         for src, key in [(r, f"race:{r['id']}")] + [(x, f"sub:{r['id']}:{x['id']}") for x in r.get("subraces", [])]:
@@ -1081,9 +1117,13 @@ def client_extra_picks():
     for b in BACKGROUNDS:
         for f in other_features(None, None, b, []):
             out.setdefault(f"bg:{b['id']}", []).extend(rows(f[3], f[1]))
+            if (f[3].get("fx") or {}).get("spells"):     # заклинания, которые даёт сама предыстория
+                out[f"bg:{b['id']}"].append(dict(spell_fx({"spells": f[3]["fx"]["spells"]}), lvl=1, set=None, n=0, feature=f[1]))
     for ft in FEATS:
         for f in other_features(None, None, None, [ft]):
             out.setdefault(f"feat:{ft['id']}", []).extend(rows(f[3], f[1]))
+            if f[3]["fx"].get("spells"):                 # заклинания самой черты
+                out[f"feat:{ft['id']}"].append(dict(spell_fx({"spells": f[3]["fx"]["spells"]}), lvl=1, set=None, n=0, feature=f[1]))
     return out
 
 
@@ -1186,8 +1226,11 @@ def clean_own_nums(raw):
     return out
 
 
-def compute(data):
-    """Считает производные значения листа персонажа из сохранённых данных."""
+def compute(data, worn=None):
+    """Считает производные значения листа персонажа из сохранённых данных.
+    worn — характеристики от надетых магических предметов (inventory.item_abilities): {"str": [(предмет, 19 или "+2")]},
+    в "spell" — их прибавки к атаке и Сл заклинаний класса [(предмет, атака, Сл)]."""
+    from turntables import background_edit
     race = RACES_BY_ID.get(data.get("race"))
     sub = None
     if race:
@@ -1213,6 +1256,7 @@ def compute(data):
         if a:
             racial[a] += amount
     feat_asi = feat_ability_bonus(data, feats)
+    bg_asi = background_edit.ability_bonus(bg, data.get("choices")) if bg else {}
     # «Дикий чемпион» варвара 20-го уровня: +4 к СИЛ и ТЕЛ, максимум для них — 24
     capstone = {"str": 4, "con": 4} if cls and cls["id"] == "barbarian" and level >= 20 else {}
     abilities = []
@@ -1221,12 +1265,20 @@ def compute(data):
         b = _int(base.get(a["id"]), 10, 1, 30)
         e = _int(extra.get(a["id"]), 0, -10, 10)
         fa = sum(1 for _, x in feat_asi if x == a["id"])
-        total = b + racial[a["id"]] + e + fa
+        total = b + racial[a["id"]] + e + fa + bg_asi.get(a["id"], 0)
         cb = max(0, min(capstone.get(a["id"], 0), 24 - total))
         total += cb
+        # магические предметы: «+2» — не выше 20, «становится 19» — только если своё значение меньше
+        own_total, item_src = total, []
+        for name, v in sorted((worn or {}).get(a["id"], ()), key=lambda x: not isinstance(x[1], str)):
+            up = max(total, min(20, total + int(v))) if isinstance(v, str) else max(total, v)
+            if up > total:
+                item_src.append([name, fmt_mod(up - total) if isinstance(v, str) else f"становится {v}"])
+                total = up
         scores[a["id"]] = total
-        abilities.append({**a, "base": b, "racial": racial[a["id"]], "extra": e, "feat": fa,
+        abilities.append({**a, "base": b, "racial": racial[a["id"]], "extra": e, "feat": fa, "bg": bg_asi.get(a["id"], 0),
                           "feat_src": [n for n, x in feat_asi if x == a["id"]], "capstone": cb,
+                          "own_score": own_total, "item_src": item_src,
                           "score": total, "mod": fmt_mod(mod(total))})
 
     mods = {a: mod(scores[a]) for a in ABILITY_IDS}
@@ -1234,7 +1286,8 @@ def compute(data):
     known_en = {SPELLS_BY_ID[i]["en"] for i in data.get("spell_ids", []) if i in SPELLS_BY_ID}
     cut = hero_gifts.removed(data, race, sub)         # «Дать или убрать» у этого героя (turntables/hero_gifts.py)
     feat_rows = hero_gifts.class_rows(classes_data.features_up_to(cls_id, sub_id, level) if cls else [], cut) + \
-        other_features(*hero_gifts.strip(race, sub, cut), bg, feats) + hero_gifts.rows(data)
+        other_features(*hero_gifts.strip(race, sub, cut), bg, feats, data.get("choices") if isinstance(data.get("choices"), dict) else {}, mods) + \
+        hero_gifts.rows(data)
     g = class_options.gather(data, cls_id, sub_id, level, mods, feat_rows, known_en)
     fx = g["fx"]
     # у каждого бесплатного заклинания свой счётчик (R32): фирменные заклинания, таинственный арканум
@@ -1315,7 +1368,7 @@ def compute(data):
         if f"sk:{s['id']}" in own_in:           # своё число навыка — и пассивные чувства от него
             skills[-1]["bonus_n"] = own_set(f"sk:{s['id']}", total)
             skills[-1].update(bonus=fmt_mod(skills[-1]["bonus_n"]), own=True)
-    observant = feat_num(feats, "passive_add")
+    observant = feat_num(feats, "passive_add") + int((bg or {}).get("passive_add") or 0)
     passive = 10 + next(x["bonus_n"] for x in skills if x["id"] == "perception") + observant
     passive_insight = 10 + next(x["bonus_n"] for x in skills if x["id"] == "insight")
     passive_investigation = 10 + next(x["bonus_n"] for x in skills if x["id"] == "investigation") + observant
@@ -1368,13 +1421,19 @@ def compute(data):
         sa = None
     if sa:
         m = mod(scores[sa]) + prof
+        gear = (worn or {}).get("spell") or []
+        dc, atk = 8 + m + sum(x[2] for x in gear), m + sum(x[1] for x in gear)
         spell = {"ability": next(a["name"] for a in ABILITIES if a["id"] == sa),
-                 "dc": 8 + m, "attack": fmt_mod(m)}
+                 "dc": dc, "attack": fmt_mod(atk), "gear": gear}
         if "spell_dc" in own_in:
-            spell["dc"] = own_set("spell_dc", 8 + m)
+            spell["dc"] = own_set("spell_dc", dc)
         if "spell_atk" in own_in:
-            spell["attack"] = fmt_mod(own_set("spell_atk", m))
+            spell["attack"] = fmt_mod(own_set("spell_atk", atk))
     race_nums = race_spells.build(*hero_gifts.strip(race, sub, cut), level, g["chosen"], scores, prof, spell, data.get("spell_ids") or [])
+    for i, n in feat_spell_nums(data, feats, g, scores, prof, spell).items():
+        race_nums.setdefault(i, n)
+    for i, n in background_edit.spell_nums(bg, level, scores, prof, spell, data.get("spell_ids") or []).items():
+        race_nums.setdefault(i, n)
     if not spell and race_nums:         # без магии класса свои Сл и атака — для заклинаний расы; нет и их — вписанное не действует
         first = dict(next(iter(race_nums.values())))
         mine = {}
@@ -1389,7 +1448,7 @@ def compute(data):
     if race:
         race_name = race["name"]
         if sub:
-            race_name += f" ({sub['name']})" if race_copy.kind_of(race) != "human" or sub["id"] == "variant" else ""
+            race_name = (race.get("title") or race_name) + ("" if race_copy.kind_of(race) == "human" and sub["id"] == "standard" else f" ({sub['name']})")
     class_name = cls["name"] if cls else ""
 
     return {
@@ -1429,19 +1488,41 @@ FEAT_REQ = {
 }
 
 
+FEAT_REQ.update({k: ("needs", v) for k, v in feats_data.NEEDS.items()})      # черты дополнительных книг
 FEAT_PRE = {f["id"]: f["pre"] for f in FEATS}        # требования справочника, как в книге
 
 
 def feat_req_kind(feat):
     """Чьё требование сайт проверяет у черты сам: "" — ничьё. У копии и у правки — пока Мастер не изменил его текст."""
     kind = feat_kind(feat)
-    return kind if kind in FEAT_REQ and feat.get("pre") == FEAT_PRE[kind] else ""
+    return kind if kind in FEAT_REQ and feat.get("pre_own", feat.get("pre")) == FEAT_PRE[kind] else ""
 
 
-def feat_requirement(feat_id, calc):
-    """Выполнено ли требование черты для персонажа: (True | False, текст требования). Без требования — (True, "")."""
+def feat_facts(calc, level=None):
+    """Что нужно знать о герое, чтобы проверить требования черт дополнительных книг (feats_data.check; в конструкторе — needFacts)."""
+    race, sub, bg = calc.get("race") or {}, calc.get("subrace") or {}, calc.get("background") or {}
+    owned = (calc.get("proficiencies") or {}).get("owned", {})
+    inv = _inventory()
+    with_like = lambda x: {v for v in (x.get("id"), x.get("like")) if v}      # noqa: E731  (копия расы или черты — тоже она)
+    races = with_like(race) | {race_copy.kind_of(race) or ""}
+    return {"scores": {a["id"]: a["score"] for a in calc["abilities"]}, "cls_ids": {(calc.get("cls") or {}).get("id")}, "bg_ids": with_like(bg),
+            "owned": set(owned) | {"weapon:" + k for k in inv.WEAPONS if inv.proficient_with(k, calc)},
+            "race_ids": races | {f"{r}/{sub.get('id')}" for r in races}, "feat_any": {v for f in calc.get("feats") or [] for v in with_like(f)},
+            "lvl": level or calc["level"], "small": "маленьк" in str(sub.get("size") or race.get("size") or "").lower(),
+            "race": f"{race_copy.kind_of(race) or ''}/{sub.get('id') or ''}|{race.get('name') or ''}|{sub.get('name') or ''}".lower(),
+            "bg": f"{bg.get('like') or bg.get('id') or ''}|{bg.get('name') or ''}".lower(),
+            "martial": any(w["category"] == "martial" and inv.proficient_with(k, calc) for k, w in inv.WEAPONS.items())
+            or "weapon:martial" in owned,
+            "cast": bool(calc.get("max_spell_level")), "feats": calc.get("feat_ids") or [], "chosen": calc.get("chosen") or {}}
+
+
+def feat_requirement(feat_id, calc, level=None):
+    """Выполнено ли требование черты для персонажа: (True | False, текст требования). Без требования — (True, "").
+    level — уровень, на котором берут черту (повышение), если он выше нынешнего. Чего сайт не знает — решает Мастер, это True."""
     feat = FEATS_BY_ID.get(feat_id) or {"id": feat_id}
     req = FEAT_REQ.get(feat_req_kind(feat))
+    if feat.get("need_spec") and feats_data.check(feat["need_spec"], feat_facts(calc, level)) is False:      # условия из формы Мастера
+        return False, feat["pre"]
     if not req:
         return True, feat.get("pre", "")
     if req[0] == "ability":
@@ -1449,6 +1530,8 @@ def feat_requirement(feat_id, calc):
         return any(score[a] >= req[2] for a in req[1]), feat["pre"]
     if req[0] == "prof":
         return req[1] in (calc.get("proficiencies") or {}).get("owned", {}), feat["pre"]
+    if req[0] == "needs":
+        return feats_data.check(req[1], feat_facts(calc, level)) is not False, feat["pre"]
     # умение накладывать заклинание: ячейки класса или заклинания от расы, черт и умений
     return bool(calc.get("max_spell_level") or calc.get("spells")), feat["pre"]
 
@@ -1489,12 +1572,67 @@ def feat_numbers(calc):
         "tough": tough,
         "war_caster": ["спасброски концентрации — с преимуществом (подсказка в окне проверки)"],
     }
-    out = {}
+    out, c = {}, class_options.context(lvl, mods)
     for f in calc.get("feats") or []:
-        row = rows.get(feat_kind(f)) or []
+        extra = (class_options.FEAT_RULES.get(f["id"]) or {}).get("nums")       # черты дополнительных книг
+        row = rows.get(feat_kind(f)) or (extra(c, feat_ability(f, calc.get("chosen"), mods)) if extra
+                                          else lambda f: plus(f, "speed_add", "фт. к скорости"))
         row = row(f) if callable(row) else row
+        own = (class_options.FEAT_RULES.get(f["id"]) or {}).get("dc_line")      # Сл того, что задал Мастер
+        row = list(row or []) + ([own(c, feat_ability(f, calc.get("chosen"), mods))] if own else [])
         if row:
             out[f["id"]] = row
+    return out
+
+
+def feat_ability(feat, choices, mods):
+    """Характеристика, от которой черта дополнительной книги считает свои Сл и заклинания: поднятая ею, выбранная для неё или
+    названная в правиле. Игрок ещё не выбрал — лучшая из возможных."""
+    rule = class_options.FEAT_RULES.get(feat["id"]) or {}
+    src = rule.get("ab") or f"asi_{feat['id']}"
+    if src in ABILITY_IDS:
+        return src
+    spec = class_options.OPTIONS.get(src) or {}
+    allowed = spec.get("from") or [i["id"] for i in spec.get("items") or []] or feats_data.ASI.get(feat_kind(feat)) \
+        or rule.get("ab_from") or ABILITY_IDS
+    picked = ((choices or {}).get(src) or [None])[0]
+    return picked if picked in allowed else max(allowed, key=lambda a: (mods or {}).get(a, 0))
+
+
+def feat_fx(feat, choices=None, mods=None):
+    """Эффекты черты вместе с теми, что зависят от её характеристики (rule["by"], turntables/feats_data.py)."""
+    rule = class_options.FEAT_RULES.get(feat["id"]) or {}
+    fx = rule.get("fx", {})
+    return feats_data.join(fx, rule["by"](feat_ability(feat, choices, mods), feat["name"])) if rule.get("by") else fx
+
+
+def feat_spell_nums(data, feats, g, scores, prof, spell):
+    """Сл и атака заклинаний от черт дополнительных книг: {id заклинания: {"ability", "dc", "attack", "feat"}}. feat — черта
+    считает по своей характеристике и при трате ячейки; если это же заклинание герой знает и от класса — только без ячейки."""
+    choices = data.get("choices") if isinstance(data.get("choices"), dict) else {}
+    picked = set(data.get("spell_ids") or []) | set(data.get("prepared_ids") or [])
+    out = {}
+    for f in feats:
+        rule = class_options.FEAT_RULES.get(f["id"]) or {}
+        book = feat_kind(f) in feats_data.RULES
+        if not book and not rule.get("own_magic"):
+            continue
+        ids, names = [], [n for fx in [rule.get("fx") or {}] * book + rule.get("more", []) for lst in fx.get("spells", {}).values() for n in lst]
+        for set_id in {p["set"] for p in rule.get("picks", []) if book or p["set"].startswith("hb_")}:
+            spec = class_options.OPTIONS.get(set_id) or {}
+            if g["slots"].get(set_id, {}).get("from") != [f"Черта «{f['name']}»"]:       # тот же набор есть и у класса
+                continue
+            vals = g["chosen"].get(set_id) or []
+            if spec.get("type") == "spell":
+                ids += vals
+            elif spec.get("type") == "opt":
+                names += [n for x in vals for one in class_options._fx_list(spec["by_id"][x].get("fx"))
+                          for lst in one.get("spells", {}).values() for n in lst]
+        ab = feat_ability(f, choices, {a: mod(scores[a]) for a in ABILITY_IDS})
+        m = mod(scores[ab]) + prof
+        for i in ids + _ids(names):
+            if i in SPELLS_BY_ID and i not in out and not (spell and i in picked and SPELLS_BY_ID[i]["level"] == 0):
+                out[i] = {"ability": feats_data.AB_NAME[ab], "dc": 8 + m, "attack": fmt_mod(m), "feat": i not in picked}
     return out
 
 
@@ -1510,8 +1648,9 @@ def feat_ability_bonus(data, feats):
     return out
 
 
-def other_features(race, sub, bg, feats):
-    """Выборы и эффекты расы, предыстории и черт — в том же виде, что умения класса (для class_options.gather)."""
+def other_features(race, sub, bg, feats, choices=None, mods=None):
+    """Выборы и эффекты расы, предыстории и черт — в том же виде, что умения класса (для class_options.gather).
+    choices и mods — выборы и модификаторы героя: от них зависят Сл некоторых черт (feat_ability)."""
     out = []
     for src in (race, sub):
         if not src:
@@ -1527,13 +1666,23 @@ def other_features(race, sub, bg, feats):
             fx["atk"] = {"extra": [("melee", t) for t in src["atk"]]}
         if fx or src.get("picks"):
             out.append((1, src["name"], "", {"picks": [dict(p) for p in src.get("picks", [])], "fx": fx}))
-    spec = f"bg_spec_{bg.get('like') or bg['id']}" if bg else ""       # у копии предыстории — специализация основы
+        for one in src.get("fx") or []:          # эффекты особенностей: иммунитеты, скорости, список заклинаний (races_more.py)
+            out.append((1, src["name"], "", {"fx": {k: v for k, v in one.items() if k != "trait"}}))
+    spec = bg_spec_set(bg) if bg and bg.get("spec") else ""
     if spec in class_options.OPTIONS:
         out.append((1, bg["name"], "", {"picks": [class_options.P(spec, bg.get("spec_count", 1))]}))
+    if bg and bg.get("spells"):                      # гильдии Равники расширяют список заклинаний класса
+        out.append((1, bg["name"], "", {"fx": {"expanded": bg["spells"]}}))
+    if bg:                                           # прибавки, сопротивления, счётчики и заклинания, заданные Мастером
+        from turntables import background_edit
+        out += [(1, bg["name"], "", one) for one in background_edit.effects(bg)]
+    if bg and any(f["id"] in bg.get("feats", ()) for f in feats):      # чем предыстория ограничивает выборы своей черты
+        out += [(1, bg["name"], "", {"picks": [class_options.P(k, 0, only=v)]}) for k, v in (bg.get("feat_picks") or {}).items()]
     for f in feats:
         rule = class_options.FEAT_RULES.get(f["id"])
         if rule:
-            out.append((1, f"Черта «{f['name']}»", "", {"picks": rule.get("picks", []), "fx": rule.get("fx", {})}))
+            out.append((1, f"Черта «{f['name']}»", "", {"picks": rule.get("picks", []), "fx": feat_fx(f, choices, mods)}))
+            out += [(1, f"Черта «{f['name']}»", "", {"fx": one}) for one in rule.get("more", [])]      # заданное в форме Мастера
     return out
 
 
@@ -1804,7 +1953,7 @@ CONDITIONS = [
               "Любые броски атаки по нему — с преимуществом (с любого расстояния).",
               "Любое попадание — критическое, если атакующий в пределах 5 футов от него (ближняя или дальняя атака, заклинание — неважно)."]},
     {"id": "petrified", "name": "Окаменевший", "icon": "🗿", "incap": True, "brief": "каменный, без действий",
-     "desc": "Превращён в камень: недееспособен, проваливает спасброски СИЛ и ЛОВ, атаки по нему с преимуществом, сопротивление всему урону.",
+     "desc": "Превращён в камень: недееспособен, проваливает спасброски СИЛ и ЛОВ, атаки по нему с преимуществом, сопротивление всему урону, иммунитет к яду и болезням.",
      "full": ["Существо и всё немагическое, что оно несёт и носит, превращается в твёрдое неживое вещество (обычно камень). "
               "Вес — в 10 раз больше, существо перестаёт стареть.",
               "Недееспособно, не может перемещаться и говорить, не осознаёт происходящее вокруг.",

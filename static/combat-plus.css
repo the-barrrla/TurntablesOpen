@@ -108,6 +108,13 @@
 .rx-input, .rx-halfling { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: .4em; margin: .2em 0; }
 .rx-input label, .rx-halfling label { flex-direction: row; align-items: center; gap: .35em; margin: 0; }
 .rx-input input, .rx-halfling input { width: 4.5em; }
+.feat-tip { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: .4em; margin: .3em 0; color: var(--accent); }      /* подсказка черты к броску или заклинанию */
+.feat-tip > span { flex: 1 1 12em; min-width: 0; }
+.feat-tip[hidden] { display: none; }
+.feat-tip .ic { flex: none; }
+.feat-tip label { display: inline-flex; flex-direction: row; align-items: center; gap: .35em; margin: 0; }
+.feat-tip input { width: 4.5em; min-height: var(--touch); }
+.feat-tip .btn { min-height: var(--touch); }
 .rx-applied { flex-basis: 100%; list-style: none; padding: 0; margin: 0; color: var(--green); }
 .rx-applied:empty { display: none; }
 .rx-err.bad { flex-basis: 100%; color: var(--red); }
@@ -133,6 +140,10 @@
 .gs-mark { white-space: nowrap; }
 .gs-mark.ok { color: var(--green); } .gs-mark.fail { color: var(--red); }
 .gs-actions { margin-top: .5em; gap: .5em; align-items: center; }
+.gs-actions:has(.gs-need) { align-items: end; }       /* урон, который Мастер бросает сам: подпись над полем, кнопки вровень с ним */
+.gs-need { display: grid; gap: .2em; margin: 0; font-size: var(--fs-sm); color: var(--muted); }
+.gs-need input { width: 8em; margin: 0; font-size: var(--fs-md); }
+.gs-actions:has(.gs-need) :is(input, .btn, .linkbtn) { min-height: var(--touch); box-sizing: border-box; }
 form.gs-roll { display: inline-flex; gap: .3em; align-items: center; flex-wrap: nowrap; }
 .gs-roll .mini { width: 4.5em; }
 .gs-set { display: inline-flex; margin-left: .2em; border: 1px solid var(--border); border-radius: var(--r-md); overflow: hidden; vertical-align: middle; }
@@ -588,9 +599,11 @@ form.chase-ctl .btn { min-height: 2.3em; }
 .chase-opt .mini { width: 4.6em; padding: .3em .4em; margin: 0; }
 .chase-opt label.check { display: inline-flex; gap: .25em; margin: 0; }
 .chase-last { margin: .5em 0 0; padding: .45em .7em; border-radius: var(--r-lg); background: var(--warn-soft); border: 1px solid var(--warn-line); }
+.chase-last p { margin: 0; }
+.chase-do { margin-top: .5em; white-space: normal; text-align: left; border-color: var(--accent); }
 .chase-foot { flex-wrap: wrap; }
 .chase-terrain { display: inline-flex; gap: .3em; align-items: center; }
-.chase-terrain select { width: auto; margin: 0; }
+.chase-terrain select { width: auto; max-width: min(18rem, 60vw); margin: 0; }
 .chase-rules { margin-top: .4em; color: var(--muted); }
 .chase-rules p { margin: .3em 0; }
 .chase-start { margin: .6em 0; }
@@ -602,6 +615,11 @@ form.chase-ctl .btn { min-height: 2.3em; }
 .chase-pick-row .cf-pos, .chase-foe-row .cf-pos { display: inline-flex; align-items: center; gap: .35em; margin: 0; font-size: var(--fs-sm); }
 .chase-pick-row .cf-pos input, .chase-foe-row .cf-pos input { width: 4.6em; margin: 0; }
 .chase-start-note { margin: .3em 0 .5em; }
+.chase-own { margin: .5em 0; }
+.chase-foe { align-items: end; }
+.chase-foe label { display: grid; gap: .2em; margin: 0; }
+.chase-foe :is(input, select, .ps-btn) { width: 100%; margin: 0; min-height: var(--touch); box-sizing: border-box; }
+.chase-foe label { flex: 0 1 15rem; min-width: 0; }
 /* погоня (1.3): проверка Телосложения за лишний рывок и подсказка «Осложнение» в конце хода */
 .chase-con { display: inline-flex; gap: .3em; align-items: center; }
 .chase-con input { width: 4em; margin: 0; }
@@ -609,8 +627,11 @@ form.chase-ctl .btn { min-height: 2.3em; }
 .chase-ask { display: flex; flex-wrap: wrap; align-items: center; gap: .5em .8em; margin: .5em 0 0; padding: .5em .7em; border-radius: var(--r-lg);
   border: 1px solid var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--panel)); animation: chase-ask-in .35s ease-out; }
 .chase-ask-t { flex: 1 1 14em; }
-.chase-ask-ctl { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .4em; }
-.chase-ask-ctl input { width: 4em; margin: 0; }
+.chase-ask-ctl { display: inline-flex; flex-wrap: wrap; align-items: end; gap: .4em .5em; }
+.chase-ask-ctl label { display: grid; gap: .2em; align-content: end; margin: 0; font-size: var(--fs-sm); color: var(--muted); }
+.chase-ask-ctl :is(input, select) { width: auto; margin: 0; font-size: var(--fs-md); }
+.chase-ask-ctl input { width: 6em; }
+.chase-ask-ctl :is(input, select, .btn, .linkbtn) { min-height: var(--touch); box-sizing: border-box; }
 @keyframes chase-ask-in { from { opacity: 0; transform: translateY(-4px); } }
 @media (prefers-reduced-motion: reduce) { .chase-ask { animation: none; } }
 .chase-foes { display: flex; flex-direction: column; gap: .4em; margin-bottom: .6em; }
@@ -687,13 +708,20 @@ form.chase-ctl .btn { min-height: 2.3em; }
 .secret-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5em), 1fr)); gap: .45em .7em; align-items: end; }
 .secret-grid > label > * { min-width: 0; max-width: 100%; }
 .secret-grid > label { margin: 0; display: flex; flex-direction: column; align-items: stretch; gap: .2em; }
-.secret-grid select { width: 100%; margin: 0; }
+.secret-grid :is(select, input:not([type=checkbox])) { width: 100%; min-height: var(--touch); margin: 0; }
 .secret-grid > label.check { flex-direction: row; align-items: center; }
 .secret-grid .secret-title { grid-column: 1 / -1; }
 .secret-grid label.check { align-self: center; }
-.secret-trap { margin: 0; padding: .4em .7em .6em; border: 1px solid var(--border); border-radius: var(--r-lg); }
+.secret-trap { min-width: 0; margin: 0; padding: .4em .7em .6em; border: 1px solid var(--border); border-radius: var(--r-lg); }
 .secret-trap legend { display: inline-flex; align-items: center; gap: .3em; padding: 0 .3em; font-size: var(--fs-md); color: var(--red); }
-.secret-add:not(:has(select[data-secret-kind] option[value=trap]:checked)) .secret-trap { display: none; }
+.secret-add:not(:has(select[data-secret-kind] option:is([value=trap], [value=hazard]):checked)) .secret-trap { display: none; }
+.secret-add:has(select[data-secret-kind] option[value=hazard]:checked) .secret-disarm, .secret-add:has(select[data-secret-ab] option[value=none]:checked) .secret-save { display: none; }
+.secret-trap .secret-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.secret-trap .secret-wide { grid-column: 1 / -1; }
+.secret-more { margin: .5em 0 0; }
+.secret-more > summary { padding: .3em 0; cursor: pointer; }
+.secret-note { display: block; margin: .5em 0 0; }
+.secret-amount { display: inline-flex; align-items: center; gap: .35em; margin: 0; }
 .secret-add:not(:has(select[data-secret-kind] option[value=harm]:checked)) .secret-harm { display: none; }
 @media (max-width: 640px) { .secret-grid .secret-title { grid-column: 1 / -1; } .secret-close { margin-left: 0; } }
 /* «Бросок»: групповая, «Скрытность отряда против…», «Сл просьб у НПС» — одним блоком «дополнительно»; итоги — плашками */

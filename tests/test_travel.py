@@ -125,4 +125,11 @@ ok(line(miles="10", x1="1.5", y1="0.1", x2="0.2", y2="0.1").status_code == 400, 
 ok(pl.post(f"/map/{mid}/scale", data={"csrf_token": pl.t, "mode": "line", "miles": "50", **L}).status_code in (302, 403), "линейка — только Мастеру")
 gm.post(f"/map/{mid}/scale", data={"csrf_token": gm.t, "clear": "1"}, headers=FETCH)
 ok(tr(x="0.5", y="0.5").get_json()["scale"] is False, "масштаб можно убрать")
+# ---------- своя навигация с ширмы ----------
+gm.post(f"/map/{mid}/scale", data={"csrf_token": gm.t, "width": "700"}, headers=FETCH)
+step(x="0.2", y="0.2")
+nav = lambda: [n for n in tr(x="0.5", y="0.5").get_json()["notes"] if n.startswith("Навигация")]
+ok(len(nav()) == 1 and "Сл 5" in nav()[0], "навигация по книге")
+gm.post("/screen/text", data={"csrf_token": gm.t, "c": cid, "data": json.dumps([{"key": "travel/nav", "text": "**Следопыт** ведёт без проверки.", "rev": 0}])})
+ok(nav() == ["Навигация. Следопыт ведёт без проверки."], "Мастер поправил ширму — новый текст и в окне «Отряд сюда»")
 print("ALL OK")

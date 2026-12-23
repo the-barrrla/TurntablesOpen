@@ -8,22 +8,15 @@
 
 **Sound Lab** ([reactbits.dev/tools/sound-lab](https://reactbits.dev/tools/sound-lab)) — звуки выгружены кнопкой «Export» в MP3. Лицензия React Bits: MIT + Commons Clause — можно в любом сайте и приложении, нельзя продавать сами звуки как набор. Ссылка на звук: `https://reactbits.dev/tools/sound-lab#sound=<имя>`.
 
-- `sounds/turn.mp3` — Sound Lab «cue»: «Ваш ход!». До 18 декабря 2026 года, теперь на сайте не звучит: заменён на `beckon.mp3`.
 - `sounds/ping.mp3` — Sound Lab «tine»: уведомление.
 - `sounds/message.mp3` — Sound Lab «enigma»: тайное послание от Мастера.
 - `sounds/reveal.mp3` — Sound Lab «reveal»: раздаточный материал, начало сессии.
 - `sounds/finale.mp3` — Sound Lab «finale»: конец сессии (конец боя — до 17 декабря 2026 года, теперь `victory-1…3.mp3`).
 - `sounds/whip.mp3` — Sound Lab «whip»: удар оружием. С 18 декабря 2026 года — только рубящий удар (`dmg-blade`); обычный удар — `thud.mp3`.
-- `sounds/slam.mp3` — Sound Lab «slam»: сильный удар. До 17 декабря 2026 года, теперь на сайте не звучит: заменён на `crush.mp3`.
 - `sounds/stardust.mp3` — Sound Lab «stardust»: лечение.
-- `sounds/plunge.mp3` — Sound Lab «plunge»: герой упал (0 хитов).
-- `sounds/dread.mp3` — Sound Lab «dread»: гибель героя. До 18 декабря 2026 года, теперь на сайте не звучит: заменён на `requiem.mp3`.
-- `sounds/herald.mp3` — Sound Lab «herald»: натуральная 20.
-- `sounds/punchline.mp3` — Sound Lab «punchline»: натуральная 1. До 17 декабря 2026 года, теперь на сайте не звучит: заменён на `flop.mp3`.
 - `sounds/nocturne.mp3` — Sound Lab «nocturne»: долгий отдых.
 - `sounds/treasure.mp3` — Sound Lab «treasure»: добыча.
 - `sounds/stamp.mp3` — Sound Lab «stamp»: печать «Выполнено».
-- `sounds/uplift.mp3` — Sound Lab «uplift»: перерыв окончен.
 - `sounds/streak.mp3` — Sound Lab «streak»: бросок вписан.
 - `sounds/bubble.mp3` — Sound Lab «bubble»: сообщение в чате.
 - `sounds/dispatch.mp3` — Sound Lab «dispatch»: своё сообщение отправлено.
@@ -36,7 +29,6 @@
 - `sounds/drawer.mp3` — Sound Lab «drawer»: шторка на телефоне.
 - `sounds/advance.mp3` — Sound Lab «advance»: «Далее».
 - `sounds/retreat.mp3` — Sound Lab «retreat»: «Назад».
-- `sounds/vanish.mp3` — Sound Lab «vanish»: удалено.
 - `sounds/rebound.mp3` — Sound Lab «rebound»: «Вернуть».
 - `sounds/level.mp3` — Sound Lab «level»: ± хиты и цифровая панель.
 - `sounds/pickup.mp3` — Sound Lab «pickup»: фишку взяли.
@@ -48,17 +40,7 @@
 - `sounds/heart.mp3` — Sound Lab «heart»: оценка сессии.
 **Джинглы событий** — выбор Мастера 12 декабря 2026 года из вариантов вкладки «Звуки»:
 
-- `sounds/lucky.mp3` — натуральная 20 на карточке героя («По мотиву 1»). Stable Audio 3 Small Music (локально, Stability AI Community License); в лаборатории — `ai-sounds/crit/motif-1.mp3`. До 17 декабря 2026 года, теперь на сайте не звучит: заменён на `fortune.mp3`.
-- `sounds/triumph.mp3` — натуральная 20, сцена на весь экран («Джингл 2»). Stable Audio 3 Small Music (локально, Stability AI Community License); в лаборатории — `ai-sounds/nat20/jingle-2.mp3`. До 18 декабря 2026 года, теперь на сайте не звучит: заменён на `jubilee-1…5.mp3`.
-- `sounds/falling.mp3` — падение до 0 хитов («По мотиву 1»). Stable Audio 3 Small Music (локально, Stability AI Community License); в лаборатории — `ai-sounds/down/motif-1.mp3`. До 18 декабря 2026 года, теперь на сайте не звучит: заменён на `collapse.mp3`.
-- `sounds/hope.mp3` — спасбросок от смерти: успех («Джингл 2»). Stable Audio 3 Small Music (локально, Stability AI Community License); в лаборатории — `ai-sounds/death-ok/jingle-2.mp3`. До 18 декабря 2026 года, теперь на сайте не звучит: заменён на `glimmer.mp3`.
-- `sounds/omen.mp3` — спасбросок от смерти: провал («Джингл 2»). Stable Audio 3 Small Music (локально, Stability AI Community License); в лаборатории — `ai-sounds/death-fail/jingle-2.mp3`. До 18 декабря 2026 года, теперь на сайте не звучит: заменён на `gloom-1…3.mp3`.
-- `sounds/doom.mp3` — спасбросок от смерти: 1 («Джингл 3»). Stable Audio 3 Small Music (локально, Stability AI Community License); в лаборатории — `ai-sounds/death-crit-fail/jingle-3.mp3`. До 18 декабря 2026 года, теперь на сайте не звучит: заменён на `abyss.mp3`.
-- `sounds/mercy.mp3` — герой стабилизирован («Джингл 2»). Stable Audio 3 Small Music (локально, Stability AI Community License); в лаборатории — `ai-sounds/stable/jingle-2.mp3`.
-- `sounds/revival.mp3` — воскрешение («По мотиву 1»). Stable Audio 3 Small Music (локально, Stability AI Community License); в лаборатории — `ai-sounds/resurrect/motif-1.mp3`. До 18 декабря 2026 года, теперь на сайте не звучит: заменён на `rebirth.mp3`.
 - `sounds/legend.mp3` — легендарная карта добычи («Джингл 2»). Stable Audio 3 Small Music (локально, Stability AI Community License); в лаборатории — `ai-sounds/card-flip-legendary/jingle-2.mp3`.
-- `sounds/stumble.mp3` — натуральная 1 на карточке героя («Новый 1»). Stable Audio 3 Small Music (локально, Stability AI Community License); в лаборатории — `ai-sounds/fumble/fresh-1.mp3`. До 17 декабря 2026 года, теперь на сайте не звучит: заменён на `blunder.mp3`.
-- `sounds/second-wind.mp3` — спасбросок от смерти: 20 («Новый 2»). Stable Audio 3 Small Music (локально, Stability AI Community License); в лаборатории — `ai-sounds/death-crit/fresh-2.mp3`. До 18 декабря 2026 года, теперь на сайте не звучит: заменён на `rally.mp3`.
 - `sounds/relief.mp3` — герой стабилизирован («Новый 1»). Stable Audio 3 Small Music (локально, Stability AI Community License); в лаборатории — `ai-sounds/stable/fresh-1.mp3`. С 18 декабря 2026 года — одна из трёх записей стабилизации, вразнобой с `calm-1.mp3` и `calm-2.mp3`.
 - `sounds/resume.mp3` — перерыв окончен («Новый 1»). Stable Audio 3 Small Music (локально, Stability AI Community License); в лаборатории — `ai-sounds/break-end/fresh-1.mp3`.
 - `sounds/sweep.mp3` — удалено («Новый 2»). Stable Audio 3 Small Music (локально, Stability AI Community License); в лаборатории — `ai-sounds/ui-delete/fresh-2.mp3`.
@@ -69,8 +51,6 @@
 - `sounds/meteors.mp3` — финал «Метеориты» («Новый 2»): взрыв, удары и обвал — Stable Audio 3 (локально, Stability AI Community License), треск огня — MOSS-SoundEffect v2.0 (Apache-2.0), свист на подлёте — синтез; в лаборатории — `fin-sounds/fin-crater/fresh-2.mp3`.
 - `sounds/smite.mp3` — божественная кара («Новый 4»): низкий удар с добавленным басом. Stable Audio 3 Small SFX (локально, Stability AI Community License) и синтезированный низкий тон; в лаборатории — `ai-sounds/dmg-sp-divine-smite/fresh-4.mp3`.
 
-- `sounds/battle.mp3` — начало боя: полный джингл под сцену «Бой!», 10 с. Музыка — Stable Audio 3 Small Music (локально, Stability AI Community License), звон мечей на 1,98 с — MOSS-SoundEffect v2.0 (Apache-2.0). До 17 декабря 2026 года, теперь на сайте не звучит: заменён на `clash-1…3.mp3`.
-- `sounds/combat.mp3` — прежнее короткое начало боя (до 12 декабря 2026), на сайте не звучит: сборка из Sound Lab «slam», «slam», «herald» (удары на 0 и 0,32 с, фанфара с 0,62 с).
 - `sounds/signal-x3.mp3` — перерыв: осталась минута — Sound Lab «signal» три раза с паузой 0,2 с.
 - `sounds/steps-grass.mp3` — отряд шагнул по карте: четыре шага по траве из набора Kenney «Impact Sounds» (footstep_grass_000…003.ogg), лицензия CC0 — https://kenney.nl/assets/impact-sounds.
 
@@ -104,7 +84,6 @@
 - `sounds/haven.mp3` — стабилизация закреплена («ElevenLabs 3»). Sound Effects v3; в лаборатории — `ai-sounds/stable-set/eleven-3.mp3`.
 - `sounds/rise-1.mp3`, `sounds/rise-2.mp3`, `sounds/rise-3.mp3` — снова в строю («ElevenLabs 1–3»), вразнобой. Sound Effects v3; в лаборатории — `ai-sounds/rise/eleven-1…3.mp3`.
 - `sounds/requiem.mp3` — гибель героя («ElevenLabs 3»). Eleven Music v2.5; в лаборатории — `ai-sounds/death/eleven-3.mp3`.
-- `sounds/rebirth.mp3` — воскрешение («ElevenLabs 3»): вспышка на 1,46 с, когда сердце взрывается светом. Eleven Music v2.5; в лаборатории — `ai-sounds/resurrect/eleven-3.mp3`. До 18 декабря 2026 года (несколько часов), теперь на сайте не звучит: заменён на `rebirth-1.mp3` … `rebirth-7.mp3`.
 - `sounds/rebirth-1.mp3`, `sounds/rebirth-2.mp3`, `sounds/rebirth-3.mp3`, `sounds/rebirth-4.mp3`, `sounds/rebirth-5.mp3`, `sounds/rebirth-6.mp3`, `sounds/rebirth-7.mp3` — воскрешение, вразнобой («ElevenLabs 6, 7, 10, 12, 13, 14, 15», второй выбор Мастера 18 декабря 2026 года): торжественные, вспышка на 1,46 с, когда сердце взрывается светом. Первые три — Eleven Music v2.5 (6 и 7 — орган, хор и медь, 10 — фанфара меди, обрезана после первых труб на 4,4 с), остальные — Sound Effects v3; в 13 и 14 перед вспышкой дописаны три удара сердца (`HEART` в `eleven_battle.py`). В лаборатории — `ai-sounds/resurrect/eleven-6.mp3` и т. д.
 - `sounds/hex-1.mp3`, `sounds/hex-2.mp3`, `sounds/hex-3.mp3`, `sounds/hex-4.mp3`, `sounds/hex-5.mp3` — наложено состояние («ElevenLabs 1, 3, 5, 6, 8» в лаборатории). Сгенерировано ElevenLabs, text-to-sound v3, 18 декабря 2026 года, по выбору Мастера. На сайте звучат вразнобой.
 - `sounds/cleanse-1.mp3`, `sounds/cleanse-2.mp3`, `sounds/cleanse-3.mp3`, `sounds/cleanse-4.mp3` — состояние снято («ElevenLabs 1, 2, 4, 7» в лаборатории). Сгенерировано ElevenLabs, text-to-sound v3, 18 декабря 2026 года, по выбору Мастера. На сайте звучат вразнобой.

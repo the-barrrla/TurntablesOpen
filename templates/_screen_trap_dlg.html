@@ -1,0 +1,42 @@
+{# Окно карточки ловушки или опасности (turntables/screen_traps.py → /screen/trap, static/screen-traps.js).
+   c — карточка, d — её поля, advice — совет книги по каждому уровню опасности. #}
+{% set trap, new = c.kind == 'trap', c.key == 'new' %}
+{% macro sel(name, opts, val, empty='') %}<select name="{{ name }}">{% if empty %}<option value="">{{ empty }}</option>{% endif %}{% for k, n in opts %}<option value="{{ k }}"{{ ' selected' if k == val }}>{{ n }}</option>{% endfor %}</select>{% endmacro %}
+{% macro num(name, hi, ph='') %}<input name="{{ name }}" type="number" min="0" max="{{ hi }}" inputmode="numeric" value="{{ d[name] or '' }}"{% if ph %} placeholder="{{ ph }}"{% endif %}>{% endmacro %}
+<dialog class="modal brf-dlg scr-dlg trp-dlg" aria-labelledby="trp-t" data-trp-key="{{ c.key }}">
+  <form method="post" novalidate>
+    <input type="hidden" name="id" value="{{ c.key }}"><input type="hidden" name="kind" value="{{ c.kind }}"><input type="hidden" name="rev" value="{{ c.rev }}">
+    <h2 id="trp-t">{{ ('Своя ловушка' if trap else 'Своя опасность') if c.own else d.name }}</h2>
+    <p class="brf-where muted">Видите только вы.{% if not c.own %} Менять можно всё: «Сбросить» вернёт карточку сайта.{% endif %}</p>
+    <div class="trp-grid">
+      <label class="trp-w">Название <input name="name" maxlength="80" value="{{ d.name }}" placeholder="{{ 'Гнилой мостик' if trap else 'Едкий туман' }}"></label>
+      {% if trap %}
+      <label class="trp-2">Какая {{ sel('how', trap_rules.HOW.items(), d.how) }}</label>
+      <label class="trp-2">Насколько опасна {{ sel('level', levels.items(), d.level) }}</label>
+      {% endif %}
+      <label class="trp-a{{ ' trp-lead' if trap }}">Чем заметить {{ sel('find', trap_rules.FIND.items(), d.find) }}</label>
+      <label class="{{ '' if trap else 'trp-2' }}">Сл заметить {{ num('dc', 40, 'не заметить') }}</label>
+      {% if trap %}<label>Сл обезвредить {{ num('disarm', 40, 'никак') }}</label>{% endif %}
+      <label class="trp-a trp-lead">Спасбросок {{ sel('ab', (trap_rules.AB.items()|list) + [('none', 'без спасброска')], d.ab) }}</label>
+      <label data-trp-save>Сл спасброска {{ num('save_dc', 40) }}</label>
+      <label data-trp-save>При успехе {{ sel('ok', trap_rules.ON_OK.items(), d.ok) }}</label>
+      <label class="trp-a">Урон <input name="dmg" maxlength="20" value="{{ d.dmg }}" placeholder="2к10"></label>
+      <label class="trp-2">Вид урона {{ sel('dt', dtypes.items(), d.dt, 'не важен') }}</label>
+      <label class="trp-a">Ещё урон <input name="dmg2" maxlength="20" value="{{ d.dmg2 }}" placeholder="нет"></label>
+      <label class="trp-2">Его вид {{ sel('dt2', dtypes.items(), d.dt2, 'не важен') }}</label>
+      <label class="trp-a">Глубина ямы, фт. <input name="depth" type="number" min="0" max="5000" step="5" inputmode="numeric" value="{{ d.depth or '' }}" placeholder="нет"></label>
+      <label class="trp-2">Состояние {{ sel('cond', trap_rules.CONDS, d.cond, 'нет') }}</label>
+      <label class="trp-w">Что увидит заметивший <textarea name="see" rows="2" maxlength="600" placeholder="Доски посередине темнее остальных">{{ d.see }}</textarea></label>
+      <label class="trp-w">Что происходит <textarea name="text" rows="4" maxlength="1200" placeholder="Доски держат одного. Второй проваливается в ледяную воду.">{{ d.text }}</textarea></label>
+    </div>
+    {% if trap %}<p class="scr-note">{{ icon('u-info') }}{% for k, line in advice.items() %}<span data-trp-advice="{{ k }}"{{ ' hidden' if k != d.level }}>{{ line }}</span>{% endfor %}</p>{% endif %}
+    {% if camp %}<label class="check scr-all"><input type="checkbox" name="all" value="1"{{ ' checked' if c.scope == 'all' }}> <span>Для всех кампаний<small class="muted">Без галочки — только «{{ camp.name }}».</small></span></label>{% endif %}
+    <p class="warn trp-err" role="alert" hidden></p>
+    <div class="brf-foot">
+      {% if c.own and not new %}<button type="button" class="btn btn-ghost" data-trap-act="drop" data-id="{{ c.key }}" data-sure="Удалить «{{ d.name }}»? Вернуть карточку будет нельзя.">Удалить</button>{% endif %}
+      {% if not c.own %}{% if c.scope %}<button type="button" class="btn btn-ghost" data-trap-act="reset" data-id="{{ c.key }}" data-sure="Вернуть карточку, как на сайте?" data-sure-yes="Вернуть">Сбросить</button>{% endif %}
+      <button type="button" class="btn btn-ghost" data-trap-act="hide" data-id="{{ c.key }}">Скрыть</button>{% endif %}
+      <span class="brf-gap"></span><button type="button" class="btn btn-ghost" data-trp-close>Отмена</button><button class="btn" data-trp-save-btn>Сохранить</button>
+    </div>
+  </form>
+</dialog>

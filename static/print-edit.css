@@ -1,0 +1,47 @@
+/* Правка на печатном листе (static/print-edit.js). Здесь нет tokens.css и тем сайта: окно в цветах панели слева, раскладка
+   окна — общая, из briefs.css. На бумаге ничего этого нет. */
+.brf-dlg, .pe-toast, .pe-tools { --panel: #221c16; --bg: #17120d; --input: #17120d; --text: #efe3cc; --muted: #bfae90; --accent: #d9a547; --accent-text: #f0c46a; --link: #f0c46a;
+  --border: #5a4a36; --hover: #342a20; --red: #f0897b; --focus: #f0c46a; --focus-w: 2px; --focus-off: 2px; --touch: 44px; --font-ui: 'Golos Text', system-ui, sans-serif;
+  --fs-sm: 14px; --fs-md: 16px; --fs-lg: 22px; --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 22px; --sp-6: 26px; --r-sm: 8px; --r-md: 10px; --r-xl: 16px; --r-chip: 999px; }
+.brf-dlg { width: min(620px, calc(100vw - 20px)); max-height: calc(100dvh - 30px); overflow-y: auto; padding: var(--sp-5) var(--sp-6); border: 1px solid var(--border); border-radius: var(--r-xl);
+  background: var(--panel); color: var(--text); color-scheme: dark; font: 400 var(--fs-md)/1.5 var(--font-ui); box-shadow: 0 24px 70px rgba(0, 0, 0, .6); }
+.brf-dlg::backdrop { background: rgba(10, 7, 4, .66); }
+.brf-dlg h2 { color: var(--accent-text); font: 700 var(--fs-lg)/1.25 'PT Serif', serif; }
+.brf-dlg .muted { color: var(--muted); }
+.brf-dlg :is(input, textarea) { display: block; width: 100%; min-height: var(--touch); margin: 0; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--border); border-radius: var(--r-sm);
+  background: var(--input); color: var(--text); font: inherit; }
+.brf-dlg :is(input, textarea, button, a):focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-off); }
+.brf-dlg .btn { padding: var(--sp-2) var(--sp-4); border: 1px solid var(--accent); border-radius: var(--r-sm); background: var(--accent); color: #1d150a; font: 600 var(--fs-md)/1.3 var(--font-ui); cursor: pointer; }
+.brf-dlg .btn-ghost { border-color: var(--border); background: none; color: var(--text); font-weight: 500; }
+.brf-dlg .btn-danger { border-color: color-mix(in srgb, var(--red) 45%, var(--border)); background: none; color: var(--red); }
+.brf-dlg .btn:disabled { opacity: .5; }
+.brf-dlg .chip { padding: var(--sp-1) var(--sp-3); border: 1px solid var(--border); border-radius: var(--r-chip); background: none; color: var(--text); font: 400 var(--fs-sm)/1.3 var(--font-ui); }
+.brf-dlg .brf-check { color: var(--text); font-size: var(--fs-sm); cursor: pointer; }
+.brf-dlg .brf-check input { width: 1.15em; height: 1.15em; min-height: 0; accent-color: var(--accent); }
+.brf-dlg a { color: var(--link); }
+.pe-fields.row { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 0 var(--sp-3); }
+.pe-number input { max-width: 180px; }
+.pe-text { margin: var(--sp-3) 0 0; }
+.pe-link { margin: var(--sp-2) 0 0; font-size: var(--fs-sm); }
+.pe-toast { position: fixed; z-index: 9; left: 50%; bottom: 28px; transform: translateX(-50%); max-width: calc(100vw - 32px); padding: var(--sp-3) var(--sp-5); border: 1px solid var(--accent);
+  border-radius: var(--r-md); background: var(--panel); color: var(--text); font: 500 var(--fs-md)/1.4 var(--font-ui); box-shadow: 0 12px 40px rgba(0, 0, 0, .5); }
+.pe-toast.bad { border-color: var(--red); }
+
+/* панель слева: что делать и что снято с печати */
+.pe-tools { margin: 0 0 var(--sp-4); padding: var(--sp-3); border: 1px solid var(--border); border-radius: var(--r-md); }
+.pe-tools p { margin: 0 0 var(--sp-2); font-size: var(--fs-sm); }
+.pe-tools .pp-group { margin: 0; }
+.pe-off { flex-basis: 100%; margin: 0; padding: 0; list-style: none; }
+.pe-off li { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); padding: var(--sp-1) 0; font-size: var(--fs-sm); }
+.pe-tools .pe-off-h { margin: var(--sp-3) 0 0; color: var(--muted); }
+
+@media screen {
+  .sheet :is([data-pe], [data-brief-edit]) { cursor: pointer; border-radius: 3px; }
+  .sheet :is([data-pe], [data-brief-edit]):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+}
+@media screen and (hover: hover) {
+  .sheet :is([data-pe], [data-brief-edit]):hover:not(:has([data-pe]:hover, [data-brief-edit]:hover)) { background-color: color-mix(in srgb, var(--accent) 16%, transparent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 16%, transparent); }
+}
+@media (max-width: 480px) { .brf-dlg { --brf-pad: 16px; padding: 16px; } }
+@media (pointer: coarse) { .pe-tools button { min-height: var(--touch); } }
+@media print { .brf-dlg, .pe-toast { display: none; } }

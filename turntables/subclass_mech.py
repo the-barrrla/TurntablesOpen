@@ -371,9 +371,10 @@ def use_once(st, calc, akey):
 
 
 def target_reasons(tgt_marks, akey):
-    """Причины ▲ из меток на цели, поставленных этим атакующим («Обет вражды»): для окна броска атаки."""
+    """Причины ▲ из меток на цели: adv:by — для того, кто поставил («Обет вражды»), adv:all — для всех («Крушитель»)."""
     return [CR.R(f"tmark-{m.get('id')}", "adv", f"{(m.get('t') or '').split(':')[0]}: атаки по цели с преимуществом")
-            for m in tgt_marks or () if m.get("src") == akey and "adv:by" in (m.get("rf") or "").split()]
+            for m in tgt_marks or () if "adv:all" in (m.get("rf") or "").split()
+            or m.get("src") == akey and "adv:by" in (m.get("rf") or "").split()]
 
 
 def install(a):

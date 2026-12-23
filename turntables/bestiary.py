@@ -1,4 +1,4 @@
-"""Бестиарий: монстры SRD (static/monsters.json) и свои враги Мастера.
+"""Бестиарий: монстры SRD (static/monsters.json), существа из книг (turntables/monster_books) и свои враги Мастера.
 
 Ничего не бросает — только показывает статблок, чтобы было что бросать за столом.
 """
@@ -9,13 +9,16 @@ import re
 
 from markupsafe import Markup, escape
 
+from turntables import monster_books
 from turntables.monsters_extra import EXTRA
 
 _PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "static", "monsters.json")
 with open(_PATH, encoding="utf-8") as _f:
     _DATA = json.load(_f)
-# существа SRD и существа из описаний заклинаний, которых в SRD нет (turntables/monsters_extra.py)
-SRD = sorted(_DATA["monsters"] + EXTRA, key=lambda m: m["name"])
+for _m in _DATA["monsters"]:
+    _m["book"] = monster_books.CORE
+# все готовые существа: SRD, из описаний заклинаний (turntables/monsters_extra.py) и из книг (turntables/monster_books)
+SRD = sorted(_DATA["monsters"] + EXTRA + monster_books.MONSTERS, key=lambda m: m["name"])
 SRD_BY_ID = {m["id"]: m for m in SRD}
 SRD_BY_EN = {m["en"].lower(): m for m in SRD if m.get("en")}      # ссылки из описаний заклинаний: «[bearded devil]»
 SOURCE = _DATA["source"]
@@ -24,7 +27,8 @@ ABIL_SHORT = ["СИЛ", "ЛОВ", "ТЕЛ", "ИНТ", "МДР", "ХАР"]
 TYPE_FILTER = [("", "Все типы"), ("aberration", "Аберрации"), ("beast", "Звери"), ("celestial", "Небожители"),
                ("construct", "Конструкты"), ("dragon", "Драконы"), ("elemental", "Элементали"), ("fey", "Феи"),
                ("fiend", "Исчадия"), ("giant", "Великаны"), ("humanoid", "Гуманоиды"), ("monstrosity", "Чудовища"),
-               ("ooze", "Слизи"), ("plant", "Растения"), ("undead", "Нежить")]
+               ("ooze", "Слизи"), ("plant", "Растения"), ("undead", "Нежить"), ("object", "Орудия и предметы")]
+TYPE_FILTER = [t for t in TYPE_FILTER if not t[0] or any(m["type_key"] == t[0] for m in SRD)]
 SIZES = ["Крошечный", "Маленький", "Средний", "Большой", "Огромный", "Громадный"]
 CR_STEPS = ["0", "1/8", "1/4", "1/2"] + [str(i) for i in range(1, 31)]
 
@@ -124,11 +128,12 @@ def form_values(m):
         (f"{x[0]} {fmt(x[1])}" if isinstance(x, list) else str(x)) for x in (v or []))
     return {
         "name": m.get("name", ""), "size": m.get("size", "Средний"), "type": m.get("type", ""), "align": m.get("align", ""),
-        "ac": m.get("ac", 10), "ac_note": m.get("ac_note", ""), "hp": m.get("hp", 1), "hd": m.get("hd", ""),
-        "speed": m.get("speed", ""), "ab": m.get("ab", [10] * 6), "saves": j(m.get("saves")), "skills": j(m.get("skills")),
+        "ac": m.get("ac", 10), "ac_note": m.get("ac_note", ""), "hp": m.get("hp", 1) or "", "hd": m.get("hd", ""),
+        "speed": m.get("speed", ""), "ab": m.get("ab") or [10] * 6, "saves": j(m.get("saves")), "skills": j(m.get("skills")),
         "vuln": j(m.get("vuln")), "res": j(m.get("res")), "imm": j(m.get("imm")), "cimm": j(m.get("cimm")),
         "senses": m.get("senses", ""), "langs": m.get("langs", ""), "cr": m.get("cr", "0"),
-        "traits": lines_text(m.get("traits")), "actions": lines_text(m.get("actions")),
+        "traits": lines_text(m.get("traits")),
+        "actions": lines_text((m.get("actions") or []) + [dict(a, n=f"{a['n']} (бонусное действие)") for a in m.get("bonus") or []]),
         "reactions": lines_text(m.get("reactions")), "legendary": lines_text(m.get("legendary")),
         "lair": lines_text(m.get("lair")),
         "notes": m.get("notes", ""), "base": m.get("base") or (m["id"] if not m.get("my") and m.get("id") else ""),
@@ -241,14 +246,30 @@ def all_monsters(db):
     return customs, SRD
 
 
-def search(db, q="", typ="", cr_min="", cr_max=""):
+def books():
+    """Книги для фильтра: [(название, сколько в ней существ)] — в порядке monster_books.BOOKS, за ними остальные."""
+    n = {}
+    for m in SRD:
+        n[m["book"]] = n.get(m["book"], 0) + 1
+    order = [b for _, b in monster_books.BOOKS if b in n]
+    return [(b, n[b]) for b in order + sorted(set(n) - set(order))]
+
+
+def fold(s):
+    """Строка для поиска: без регистра, «ё» и «е» — одна буква."""
+    return (s or "").replace("★", "").strip().lower().replace("ё", "е")
+
+
+def search(db, q="", typ="", cr_min="", cr_max="", book=""):
     customs, srd = all_monsters(db)
-    q = (q or "").strip().lower()
+    q = fold(q)
     lo = cr_value(cr_min) if cr_min not in ("", None) else None
     hi = cr_value(cr_max) if cr_max not in ("", None) else None
 
     def ok(m):
-        if q and q not in (m["name"] + " " + m.get("en", "")).lower():
+        if q and q not in fold(m["name"] + " " + m.get("en", "")):
+            return False
+        if book and m.get("book") != book:       # у своих врагов книги нет — при выбранной книге их не видно
             return False
         if typ and not m.get("my") and m.get("type_key") != typ:
             return False
@@ -372,6 +393,7 @@ def statblock(m, links=True):
     """Статблок в едином виде для шаблона. links=False — заметки без ссылок на справочник (печать)."""
     from turntables import ref_links          # здесь, а не наверху: ref_links сам читает бестиарий
     ab = m.get("ab") or [10] * 6
+    thing = m.get("type_key") == "object" and not m.get("ab")      # осадное орудие: ни характеристик, ни опасности, ни спасбросков
     here = {("monster", m["id"])} if m.get("id") and not m.get("my") else set()
     secs = note_sections(m.get("notes"), ref_links.linker(here, on=links))
     leg_intro = []
@@ -383,22 +405,24 @@ def statblock(m, links=True):
                 break
     return {
         "ref": ref_of(m), "name": m["name"], "en": m.get("en", ""), "my": m.get("my", False), "row_id": m.get("row_id"),
+        "book": "" if m.get("my") else m.get("book", ""), "source_url": "" if m.get("my") else m.get("source_url", ""),
         "meta": ", ".join(x for x in [" ".join(x for x in [m.get("size", ""), m.get("type", "")] if x), m.get("align", "")] if x),
-        "ac": m.get("ac"), "ac_note": m.get("ac_note", ""), "hp": m.get("hp"), "hd": m.get("hd", ""),
+        "ac": m.get("ac"), "ac_note": m.get("ac_note", ""), "hp": "—" if m.get("hp") is None else m["hp"],
+        "hd": m.get("hd") or m.get("hp_note", ""),                 # hp_note — хиты считаются от чужих, числа нет («Образ смерти»)
         "speed": m.get("speed", ""),
-        "abilities": [(ABIL_SHORT[i], ab[i], fmt(mod(ab[i]))) for i in range(6)],
+        "abilities": [] if thing else [(ABIL_SHORT[i], ab[i], fmt(mod(ab[i]))) for i in range(6)],
         "props": [(k, v) for k, v in [
             ("Спасброски", _join(m.get("saves"))), ("Навыки", _join(m.get("skills"))),
             ("Уязвимость к урону", _join(m.get("vuln"))), ("Сопротивление урону", _join(m.get("res"))),
             ("Иммунитет к урону", _join(m.get("imm"))), ("Иммунитет к состояниям", _join(m.get("cimm"))),
             ("Чувства", m.get("senses", "")), ("Языки", m.get("langs", "")),
         ] if v],
-        "cr": m.get("cr", "0"), "xp": m.get("xp"), "pb": m.get("pb"),
+        "cr": None if thing else m.get("cr", "0"), "xp": m.get("xp"), "pb": m.get("pb"),
         "traits": m.get("traits") or [], "actions": m.get("actions") or [], "bonus": m.get("bonus") or [],
         "reactions": m.get("reactions") or [], "legendary": m.get("legendary") or [],
         "notes": m.get("notes", ""), "notes_secs": secs, "leg_intro": leg_intro,
         "lair": [x if isinstance(x, dict) else {"n": "", "l": x} for x in m.get("lair") or []],
-        "con_save": fmt(con_save(m)),
+        "con_save": "" if thing else fmt(con_save(m)),
     }
 
 

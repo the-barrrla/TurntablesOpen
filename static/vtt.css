@@ -104,6 +104,9 @@ body:has(.vtt-page) .turn-banner { display: none; }       /* чей ход — �
 .vtt-chase .vc-last { opacity: .9; } .tv-field .vtt-chase { left: 1.2rem; right: 1.2rem; bottom: 5rem; font-size: var(--fs-xl); } .tv-field .vc-run i { width: 3rem; height: 3rem; font-size: var(--fs-2xl); } .tv-field .vc-run em, .tv-field .vc-gap { font-size: var(--fs-lg); } .tv-field .vtt-chase .vc-lane { height: 5.4rem; }
 .vtt-chaseflash { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); z-index: 72; width: min(52rem, 86%); padding: 1rem 1.4rem; border-radius: var(--r-xl); background: rgba(12, 10, 8, .92); border: 2px solid var(--vtt-turn, #ffd35a);
   box-shadow: 0 18px 50px rgba(0, 0, 0, .7); display: grid; gap: .4rem; text-align: center; pointer-events: none; } .vtt-chaseflash b { font: 700 1.3em var(--font-head); color: var(--vtt-turn, #ffd35a); } .tv-field .vtt-chaseflash { font-size: var(--fs-2xl); }
+.vtt-chcomp { margin: .6rem 0; padding: .6rem .8rem; border: 1px solid var(--accent); border-radius: var(--r-lg); background: color-mix(in srgb, var(--accent) 10%, var(--panel)); }
+.vtt-chasedlg .vtt-chcomp .row { align-items: end; } .vtt-chasedlg .vtt-chcomp label { margin: .4em 0 0; align-content: end; font-size: var(--fs-sm); } .vtt-chcomp :is(input, select) { margin: 0; font-size: var(--fs-md); }
+.vtt-chcomp input { width: 6em; } .vtt-chcomp :is(input, select, .btn) { min-height: var(--touch); box-sizing: border-box; } .vtt-chasedlg .vtt-chlist .nm { flex: 1 1 14rem; }
 dialog.vtt-chasedlg { width: min(48rem, 96vw); max-width: min(48rem, 96vw); } .vtt-chlist li { flex-wrap: wrap; } .vtt-chlist li.out { opacity: .55; } .vtt-chlist .vc-acts { display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; } .vtt-chlist input[type=number] { width: 4.2em; }
 .vc-side { display: inline-block; width: max-content; justify-self: start; font-style: normal; font-size: var(--fs-2xs); padding: .05em .5em; border-radius: var(--r-chip); border: 1px solid #569cd6; } .vc-side.s-quarry { border-color: #d6564a; } .vc-over { color: #ff8a7a; }
 @media (max-width: 820px) { .vtt-chase { right: .7rem; bottom: 7.2rem; } }
@@ -124,7 +127,7 @@ dialog.vtt-chasedlg { width: min(48rem, 96vw); max-width: min(48rem, 96vw); } .v
 .vtt-wxform { display: grid; gap: .6rem; } .vtt-wxform ul { margin: .3rem 0 0; padding-left: 1.1em; } .vtt-wxform label { display: grid; gap: .2rem; } .vtt-wxform label.switch { display: flex; }
 /* «Проверить поле» и сложность встречи (фаза 10) */
 .vtt-enc { margin: .5rem 0 0; padding: .45em .7em; border-radius: var(--r-lg); border-left: 4px solid var(--accent); background: color-mix(in srgb, var(--panel) 80%, transparent); display: grid; gap: .2em; font-size: var(--fs-sm); }
-.vtt-enc b { display: flex; align-items: center; gap: .35em; } .vtt-enc b .ic { width: 1.1em; height: 1.1em; flex: none; } .vtt-enc small { opacity: .8; }
+.vtt-enc b { display: flex; align-items: center; gap: .35em; } .vtt-enc b .ic { width: 1.1em; height: 1.1em; flex: none; } .vtt-enc small { opacity: .8; } .vtt-enc .btn { justify-self: start; white-space: normal; text-align: left; } .vtt-chown { margin: .5rem 0 .8rem; font-size: var(--fs-sm); } .vtt-chasedlg select[data-ch-terrain] { min-width: 12rem; max-width: 18rem; } .vtt-chasedlg .row { align-items: end; } .vtt-chasedlg .row > label { display: grid; gap: .2em; margin: 0; } .vtt-chasedlg .row > label :is(input, select, .ps-btn) { margin: 0; min-height: var(--touch); box-sizing: border-box; }
 .vtt-check { margin: .2rem 0 .6rem; padding: 0; list-style: none; display: grid; gap: .35rem; } .vtt-check li { padding: .4em .7em; border-radius: var(--r-lg); border-left: 4px solid var(--border); background: color-mix(in srgb, var(--panel) 80%, transparent); }
 .vtt-check li.w { border-left-color: #e0a23a; } .vtt-check-ok { display: flex; align-items: center; gap: .4em; font-weight: 600; } .vtt-check-ok .ic { width: 1.2em; height: 1.2em; color: #6fbf73; }
 /* телевизор на столе (фаза 9): подставки под миниатюры, плашки у краёв, стрелка сдвига, экран калибровки */
@@ -219,8 +222,8 @@ dialog.vtt-chasedlg { width: min(48rem, 96vw); max-width: min(48rem, 96vw); } .v
 @media (prefers-reduced-motion: reduce) { .vsec.mine, .vdoor.mine { animation: none; } }
 .vtt-seczones .vsz { fill: rgba(232, 201, 138, .16); stroke: #e8c98a; stroke-width: calc(2px / var(--pz-z)); } .vtt-seczones .vsz.k-trap { fill: rgba(217, 98, 74, .2); stroke: #ff8a70; }
 .vtt-seczones .vsz.hid { stroke-dasharray: calc(6px / var(--pz-z)) calc(5px / var(--pz-z)); } .vtt-seczones .vsz.mine { stroke: #ffe08a; } .vtt-seczones .vsz.prev { fill: rgba(255, 255, 255, .2); stroke: #fff; }
-.vtt-secform { display: grid; gap: .6rem; } .vtt-secform label { display: grid; gap: .2rem; font-size: var(--fs-sm); } .vtt-secform .row { display: flex; flex-wrap: wrap; gap: .6rem; align-items: end; }
-.vtt-secform .sw-line { display: flex; align-items: center; gap: .5em; } .vtt-coins label { width: 4.6rem; } .vtt-links ul { margin: .3rem 0; padding-left: 1.2rem; }
+.vtt-secform { display: grid; gap: .6rem; } .vtt-secform label { display: grid; gap: .2rem; font-size: var(--fs-sm); } .vtt-secform .row { display: flex; flex-wrap: wrap; gap: .6rem; align-items: end; } .vtt-secform label > :is(select, input:not([type=checkbox]):not([type=radio])) { min-height: var(--touch); margin: 0; }
+.vtt-secform .sw-line { display: flex; align-items: center; gap: .5em; min-height: var(--touch); } .vtt-coins label { width: 4.6rem; } .vtt-links ul { margin: .3rem 0; padding-left: 1.2rem; }
 .vtt-secdlg { max-width: 34rem; }
 /* свет (фаза 5): источники на поле у Мастера, кольца радиусов, блок «Свет и зрение» в инспекторе */
 .vtt-lights { position: absolute; inset: 0; pointer-events: none; }

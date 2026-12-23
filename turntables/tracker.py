@@ -13,6 +13,7 @@ from turntables import downtime_rules
 from turntables import fx_hits
 from turntables import contagion, marks as M
 from turntables import race_copy
+from turntables import rule_nums as RN
 
 from turntables import dnd_data as D
 
@@ -44,6 +45,7 @@ def default_state():
         "death": {"s": 0, "f": 0},
         "conditions": [],      # [{"key": "prone", "rounds": None | int}]
         "exhaustion": 0,
+        "exh_chase": 0,        # сколько из них — от погони: эти уровни снимает и короткий отдых
         "conc": None,          # {"spell": str, "rounds": None | int, "of": None | int — раундов в начале}
         "conc_check": None,    # Сл проверки концентрации, которую нужно сделать
         "conc_check_id": 0,    # метка конкретной проверки (для всплывающего окна)
@@ -126,6 +128,7 @@ def normalize(raw):
     st["conditions"] = conds
     st["ac_effects"] = ac_effects.clean(raw.get("ac_effects", []))
     st["exhaustion"] = _int(raw.get("exhaustion"), 0, 0, 6)
+    st["exh_chase"] = min(st["exhaustion"], _int(raw.get("exh_chase"), 0, 0, 6))
     c = raw.get("conc")
     if isinstance(c, dict) and str(c.get("spell") or "").strip():
         st["conc"] = {"spell": str(c["spell"]).strip()[:80], "rounds": _int(c.get("rounds"), None, 1, 99999),
@@ -216,7 +219,7 @@ DEAD_NO_HEAL = "{name}: лечение на мёртвых не действуе
 class Ctx:
     """Что трекеру нужно знать о существе."""
     def __init__(self, name, hp_max=None, is_pc=True, level=1, con_save=None, war_caster=False,
-                 presets=None, slots=None, pact=None, calc=None, dead=False, hook=None):
+                 presets=None, slots=None, pact=None, calc=None, dead=False, hook=None, nums=None):
         self.calc = calc or {}
         self.dead = dead                  # статус «Погиб»: труп не лечат и не отдыхает — поднять может только воскрешение
         self.name = name
@@ -229,6 +232,8 @@ class Ctx:
         self.slots = slots or []          # [кол-во ячеек 1 круга, 2 круга, …]
         self.pact = pact                  # (кол-во, круг) или None
         self.hook = hook                  # fn(событие, st, ctx, сведения, notes) — правила о ранах кампании (turntables/wounds.py)
+
+        self.nums = nums or RN.BOOK       # числа правил кампании: Сл концентрации, спасбросок от смерти (turntables/rule_nums.py)
 
     def tell(self, event, st, info, notes):
         if self.hook:
@@ -436,7 +441,8 @@ def turn_hints(st, ctx, when):
                                 + ". При уроне спасбросок ТЕЛ.")
         if st["exhaustion"]:
             eff = "; ".join(D.EXHAUSTION[i].lower() for i in range(1, st["exhaustion"] + 1))
-            out["hints"].append(f"Истощение {st['exhaustion']}: {eff}.")
+            out["hints"].append(f"Истощение {st['exhaustion']}: {eff}."
+                                + (f" От погони: {st['exh_chase']}, пройдёт за короткий отдых." if st.get("exh_chase") else ""))
         if ctx.is_pc and st["inspiration"] and not down:
             out["private"].append("Есть вдохновение: можно потратить на преимущество в одном броске.")
         for m in st.get("marks") or []:          # заклинания на существе: «Маяк надежды», «Аура живучести»…
@@ -640,7 +646,7 @@ def _damage(st, ctx, n, notes):
                 return n
             st["hp"] = new
     if st["conc"]:
-        dc = max(10, n // 2)
+        dc = max(ctx.nums["conc_dc"], n // 2)
         st["conc_check"] = max(dc, st["conc_check"] or 0)
         st["conc_check_id"] = int(time.time() * 1000)
         notes.append(f"{ctx.name}: получен урон {n}. Спасбросок Телосложения Сл {st['conc_check']}, "
@@ -831,8 +837,26 @@ def pass_time(st, ctx, minutes, notes, rest=False):
     return gone
 
 
+def chase_tire(st, d=1):
+    """Истощение в погоне: +1 уровень (−1 — Мастер отменил). Помнится отдельно от обычного: Руководство Мастера, с. 252."""
+    if d < 0 and not st["exh_chase"]:
+        return
+    was = st["exhaustion"]
+    st["exhaustion"] = max(0, min(6, was + d))
+    st["exh_chase"] = max(0, min(st["exhaustion"], st["exh_chase"] + st["exhaustion"] - was))
+
+
+def chase_rested(st, ctx, notes):
+    """Короткий или долгий отдых целиком снимает истощение, полученное в погоне."""
+    n, st["exh_chase"] = min(st.get("exh_chase", 0), st["exhaustion"]), 0
+    if n:
+        st["exhaustion"] -= n
+        notes.append(f"{ctx.name}: истощение после погони прошло (−{n}).")
+
+
 def short_rest(st, ctx, notes):
     sync_resources(st, ctx)
+    chase_rested(st, ctx, notes)
     for effect in st.get('ac_effects',[]):
         if effect.get('rounds'): effect['rounds']=max(0,effect['rounds']-600)
     st['ac_effects']=[e for e in st.get('ac_effects',[]) if not e.get('until') and (e.get('rounds') or ac_effects.SPECS[e['key']][2]==0)]
@@ -872,7 +896,7 @@ def long_rest(st, ctx, notes, minutes=8 * 60, hp0=None):
                          "Стабилизированный, за эти часы пришёл в себя с 1 хитом.")
         else:
             notes.append(f"{ctx.name}: 0 хитов, при смерти — долгий отдых ничего не восстановил. "
-                         "Сначала стабилизируйте (Медицина Сл 10, лечение), отдых — с хотя бы 1 хитом.")
+                         f"Сначала стабилизируйте (Медицина Сл {ctx.nums['stab_dc']}, лечение), отдых — с хотя бы 1 хитом.")
         return
     sync_resources(st, ctx)
     sick = [m for m in st.get("marks") or [] if m.get("nohp")]          # сточная чума: отдых без хитов, истощение держится
@@ -892,6 +916,7 @@ def long_rest(st, ctx, notes, minutes=8 * 60, hp0=None):
             r["cur"] = min(1, r["max"])
         elif r["reset"] in ("short", "long"):
             r["cur"] = r["max"]
+    chase_rested(st, ctx, notes)
     had_exhaustion = st["exhaustion"] > 0 and not any(m.get("noexh") for m in st.get("marks") or [])
     if had_exhaustion:
         st["exhaustion"] -= 1
@@ -965,8 +990,9 @@ def apply(st, ctx, form, notes):
         bonus = _int(form.get("bonus"), 0, -20, 20)   # «Алмазная душа», Благословение, аура паладина рядом…
         if roll is not None and current_hp(st, ctx) == 0 and st["death"]["f"] < 3 and not ctx.dead:     # погибший не бросает: 20 его не поднимет
             # 1 и 20 — по выпавшему на кубике; остальное — по сумме с бонусом
+            need = ctx.nums["death_dc"]
             got = f"{roll} {'+' if bonus > 0 else '−'} {abs(bonus)} = {roll + bonus}" if bonus else str(roll)
-            mark_roll(st, "death", roll, roll == 20 or (roll != 1 and roll + bonus >= 10))
+            mark_roll(st, "death", roll, roll == 20 or (roll != 1 and roll + bonus >= need))
             if roll == 20:
                 heal(st, ctx, 1, after)
                 main.append(f"{name}: спасбросок от смерти, выпало 20! Приходит в себя с 1 хитом")
@@ -974,7 +1000,7 @@ def apply(st, ctx, form, notes):
                 if roll == 1:
                     st["death"]["f"] = min(3, st["death"]["f"] + 2)
                     res = "1: два провала"
-                elif roll + bonus < 10:
+                elif roll + bonus < need:
                     st["death"]["f"] = min(3, st["death"]["f"] + 1)
                     res = f"{got}: провал"
                 else:
@@ -985,7 +1011,7 @@ def apply(st, ctx, form, notes):
                     after.append(f"{name}: три успеха, состояние стабилизировано. Без лечения через 1к4 часа приходит в себя с 1 хитом.")
                 if st["death"]["f"] >= 3:
                     after.append(f"{name}: три провала, персонаж погибает.")
-                if roll == 1 or roll + bonus < 10:
+                if roll == 1 or roll + bonus < need:
                     ctx.tell("death", st, {"total": 1 if roll == 1 else roll + bonus}, after)
     elif op == 'ac_add':
         key=form.get('ac_key')

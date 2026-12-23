@@ -34,7 +34,7 @@
       <ul class="shp-rows">
         {% for x in rows %}
         <li data-good="{{ x.id }}" data-name="{{ x.name }}" data-p="{{ x.cp if x.cp is not none }}" data-per="{{ x.per }}"{% if x.left == 0 %} class="out"{% endif %}>
-          {{ icon(x.icon) }}
+          <span class="shp-ic">{{ item_tile(x, x.icon) }}</span>
           {% if x.notes and not x.unid %}<details class="shp-what" id="shd-{{ x.id }}"><summary><b>{{ x.name }}</b>{% if x.sum %}<small>{{ x.sum }}</small>{% endif %}</summary><p>{{ x.notes }}</p></details>
           {% else %}<div class="shp-what"><b>{{ x.name }}</b>{% if x.sum %}<small>{{ x.sum }}</small>{% endif %}</div>{% endif %}
           <div class="shp-price">{% if x.cp is not none %}<b>{{ x.price }}</b>{% if x.per > 1 %}<small>за {{ x.per }} шт.</small>{% endif %}{% else %}<small>цену назовёт торговец</small>{% endif %}
@@ -63,7 +63,7 @@
     <ul class="shp-rows shp-bag">
       {% for i in bag %}{% set on = i.offer and i.offer.status == 'open' %}
       <li data-item="{{ i.id }}"{% if on or i.no %} class="{{ 'asked' if on else 'no' }}"{% endif %}>
-        {{ icon(i.icon) }}
+        <span class="shp-ic">{{ item_tile(i, i.icon) }}</span>
         <div class="shp-what"><b>{{ i.name }}{% if i.qty > 1 %} ×{{ i.qty }}{% endif %}</b><small>{% if on %}торговец смотрит{% if i.qty > 1 %}: {{ i.offer.qty }} шт.{% endif %}{% elif i.offer %}торговец не взял{% else %}{{ i.sum }}{% endif %}</small></div>
         {% if on %}<button type="button" class="btn btn-ghost" data-shp-back="{{ i.offer.id }}">Забрать</button>
         {% elif i.no %}<small class="shp-no">{{ i.no }}</small>

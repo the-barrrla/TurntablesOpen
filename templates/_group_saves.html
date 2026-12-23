@@ -3,18 +3,20 @@
 {% for g in group_saves_open(c.id) %}
 <div class="card gs-card" id="gs-{{ g.id }}">
   <div class="gs-head">
-    <div class="gs-title">{{ icon('u-dice') }} <b>{{ g.label }}</b> — спасбросок {{ g.ab_short }} <span class="gs-dc">Сл {{ g.dc }}</span></div>
-    <div class="small gs-meta"><span class="muted">{{ g.actor_name }}{% if g.total %} | {{ g.total }}{% endif %}{% if g.half %} | половина при успехе{% endif %}{% if g.cond_name %} | при провале: {{ g.cond_name|lower }}{% endif %}{% if g.exh %} | при провале: истощение +{{ g.exh }}{% endif %}</span>
+    <div class="gs-title">{{ icon('u-dice') }} <b>{{ g.label }}</b> — {% if g.nosave %}без спасброска{% else %}спасбросок {{ g.ab_short }} <span class="gs-dc">Сл {{ g.dc }}</span>{% endif %}</div>
+    <div class="small gs-meta"><span class="muted">{{ g.actor_name }}{% if g.total %} | {{ g.total }}{% endif %}{% for n in g.need %} | {{ n[:1]|lower }}{{ n[1:] }}{% endfor %}{% if g.half %} | половина при успехе{% elif g.keep %} | урон и при успехе{% endif %}{% if g.cond_name %} | {{ 'состояние' if g.nosave else 'при провале' }}: {{ g.cond_name|lower }}{% endif %}{% if g.exh %} | при провале: истощение +{{ g.exh }}{% endif %}</span>
       {% if g.pending %}<span class="gs-pending" aria-live="polite">{{ icon('u-hourglass') }} ждём бросков: {{ g.pending }}</span>{% endif %}</div>
   </div>
   <div class="table-wrap">
   <table class="table gs-table">
-    <tr class="gs-th"><th>Цель</th><th>Бонус</th><th>к20</th><th>Итог</th><th>Урон</th><th></th></tr>
+    <tr class="gs-th"><th>Цель</th>{% if not g.nosave %}<th>Бонус</th><th>к20</th><th>Итог</th>{% endif %}<th>Урон</th><th></th></tr>
     {% for r in g.rows %}
     <tr class="gs-{{ 'ok' if r.ok else 'fail' if r.ok == false else 'wait' }}">
       <td class="gs-who">{{ r.name }}{% if r.evasion and g.ab == 'dex' %} <span class="mark-chip" title="При успехе урона нет, при провале половина">Увёртливость</span>{% endif %}
-        {% if r.adv %}<br><small class="muted">▲ {{ r.adv }}</small>{% endif %}</td>
-      <td class="gs-bonus" data-label="Бонус">{{ '%+d'|format(r.bonus) if r.bonus is not none else '?' }}{% if r.cover and g.ab == 'dex' %} <small class="muted">+{{ r.cover }} укрытие</small>{% endif %}</td>
+        {% if r.adv %}<br><small class="muted">▲ {{ r.adv }}</small>{% endif %}
+        {% if r.react %}<br><span class="mark-chip" data-tip="Реакция|урон в строке уже с ней">{{ icon('u-shield') }} {{ r.react }}</span>
+        {% elif r.react_wait %}<br><small class="muted">{{ icon('u-hourglass') }} решает, тратить ли реакцию</small>{% endif %}</td>
+      {% if not g.nosave %}<td class="gs-bonus" data-label="Бонус">{{ '%+d'|format(r.bonus) if r.bonus is not none else '?' }}{% if r.cover and g.ab == 'dex' %} <small class="muted">+{{ r.cover }} укрытие</small>{% endif %}</td>
       <td class="gs-d20" data-label="к20">{% if r.auto_fail %}<small>{{ r.auto_fail }}</small>
         {% elif r.d is not none %}{{ r.d }}{% if r.d2 %} <small class="muted">({{ r.d1 }} и {{ r.d2 }})</small>{% endif %}{% if r.extra %} <small>+{{ r.extra }}</small>{% endif %}
         {% else %}<form method="post" action="{{ url_for('group_save_roll', gid=g.id) }}" class="inline gs-roll" data-fetch-form>
@@ -23,7 +25,7 @@
           <button class="btn btn-small">OK</button></form>{% endif %}</td>
       <td class="gs-total" data-label="Итог">{% if r.total is not none %}{{ r.total }}{% endif %} {% if r.ok %}<b class="gs-mark ok">✓ успех</b>{% elif r.ok == false %}<b class="gs-mark fail">✗ провал</b>{% endif %}
         {% if r.lr_used %}<br><small class="muted">Легендарное сопротивление</small>{% endif %}</td>
-      <td class="gs-dmg" data-label="Урон">{% if r.dmg is not none %}<b>{{ r.dmg }}</b>{% if r.why %}<br><small class="muted">{{ r.why }}</small>{% endif %}{% if r.dmg_text %}<br><small class="muted">{{ r.dmg_text }}</small>{% endif %}{% endif %}</td>
+      {% endif %}<td class="gs-dmg" data-label="Урон">{% if r.dmg is not none %}<b>{{ r.dmg }}</b>{% if r.why %}<br><small class="muted">{{ r.why }}</small>{% endif %}{% if r.dmg_text %}<br><small class="muted">{{ r.dmg_text }}</small>{% endif %}{% endif %}</td>
       <td class="row-tools">
         <form method="post" action="{{ url_for('group_save_gm', gid=g.id) }}" class="inline">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="row" value="{{ r.key }}">
@@ -40,9 +42,10 @@
   </div>
   <form method="post" action="{{ url_for('group_save_gm', gid=g.id) }}" class="row gs-actions">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% for n in g.need %}<label class="gs-need">{{ n }} <input name="need_{{ loop.index0 }}" type="number" min="0" max="999" inputmode="numeric" data-keep="gs-{{ g.id }}-{{ loop.index0 }}"></label>{% endfor %}
     <button class="btn btn-small" name="action" value="apply" data-tip="Применить|урон и состояния всем сразу. Кто ещё не бросал, получает провал">{{ icon('u-action') }} Применить</button>
-    <button class="btn btn-small btn-ghost" name="action" value="all_fail" data-tip="Все враги — провал|кому бросок ещё не вписан">Все враги — провал</button>
-    <button class="linkbtn small danger" name="action" value="cancel" data-sure="Отменить спасбросок «{{ g.label }}»? Урон и состояния не применятся." data-sure-yes="Отменить">отменить</button>
+    {% if not g.nosave %}<button class="btn btn-small btn-ghost" name="action" value="all_fail" data-tip="Все враги — провал|кому бросок ещё не вписан">Все враги — провал</button>{% endif %}
+    <button class="linkbtn small danger" name="action" value="cancel" data-sure="Отменить {{ '' if g.nosave else 'спасбросок ' }}«{{ g.label }}»? Урон и состояния не применятся." data-sure-yes="Отменить">отменить</button>
   </form>
 </div>
 {% endfor %}

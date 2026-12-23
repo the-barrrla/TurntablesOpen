@@ -15,6 +15,8 @@ ok(SU.is_newer("11", "10") and not SU.is_newer("10", "10") and not SU.is_newer("
 ok(SU.is_newer("12", "9") and SU.is_newer("v11", "10"), "11 и 12 новее 9 и 10, приставка v не мешает")
 ok(SU.is_newer("11", "2026.12.18.2") and not SU.is_newer("2026.12.18.2", "11"), "выпуски-даты старше любого номера")
 ok(SU.is_newer("11", "") and not SU.is_newer("", "10") and not SU.is_newer("бета", "10"), "без своей версии — обновиться; не номер — не обновление")
+ok(SU.is_newer("16.1", "16") and SU.is_newer("16.10", "16.9") and SU.is_newer("17", "16.10") and not SU.is_newer("16", "16.1")
+   and not SU.is_newer("16.1", "16.1"), "номера с точкой: 16 < 16.1 < 16.9 < 16.10 < 17")
 body = "## Что нового\n\n- Первое\n- Второе\n\n## Как поставить\n\n- не это"
 ok(SU.whats_new(body) == [{"text": "Первое", "more": []}, {"text": "Второе", "more": []}],
    "пункты «Что нового» берутся из описания выпуска до следующего заголовка")
@@ -22,6 +24,10 @@ import importlib.util  # noqa: E402
 _spec = importlib.util.spec_from_file_location("build_release", os.path.join(A.BASE_DIR, "tools", "build_release.py"))
 BR = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(BR)
+ok(BR.next_number({"v2026.12.18.3"}) == "4" and BR.next_number({"v15", "v9", "v2026.12.18.3"}) == "16"
+   and BR.next_number({"v16", "v16.1"}) == "17", "следующий выпуск — целый номер")
+ok(BR.next_number({"v15", "v16"}, minor=True) == "16.1" and BR.next_number({"v16", "v16.9", "v16.10"}, minor=True) == "16.11",
+   "--minor — номер с точкой")
 listed = ["Генераторы", {"text": "Исправление анимаций", "more": ["Меню «⋯» плавное", "Окна не дёргаются"]}, {"text": "Пусто"}]
 notes = "## Что нового\n\n" + "".join(BR.note_item(i) for i in listed) + "\n## Как установить\n\n1. Скачайте"
 ok("- Исправление анимаций\n  - Меню «⋯» плавное\n  - Окна не дёргаются\n" in notes, "в описании выпуска подробности — вложенным списком")

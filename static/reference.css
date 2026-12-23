@@ -157,7 +157,7 @@
 .ref-ctable td:nth-child(3) { min-width: 12em; }
 
 /* Ширма: настройки кампании и карточки ловушек */
-.ref-camp { margin: 0 0 var(--sp-4); padding: var(--sp-3) var(--sp-4); border-radius: var(--r-md); background: var(--accent-faint);
+.ref-camp { display: flow-root; margin: 0 0 var(--sp-4); padding: var(--sp-3) var(--sp-4); border-radius: var(--r-md); background: var(--accent-faint);
   border: var(--border-w) solid color-mix(in srgb, var(--accent) 35%, var(--hairline)); }
 .ref-camp-h { margin: 0 0 var(--sp-1); font: 600 var(--fs-sm) var(--font-ui); color: var(--accent-text); }
 .ref-camp-h .ic { width: 1em; height: 1em; vertical-align: -.15em; }
@@ -166,6 +166,23 @@
 .ref-home-badge { display: inline-block; padding: 0 .45em; border-radius: var(--r-chip); background: var(--accent); color: var(--on-accent);
   font: 700 var(--fs-2xs) var(--font-ui); letter-spacing: .02em; vertical-align: .1em; }
 .ref-rules .rt-table { min-width: min(100%, 26em); }
+.ref-rules .rt-table td:first-child { white-space: normal; }
+.ref-langs { width: 100%; table-layout: fixed; }
+.ref-langs :is(th, td) { overflow-wrap: break-word; vertical-align: top; text-align: left; }
+.ref-langs td:first-child { font-weight: 600; }
+@media (max-width: 560px) {
+  /* три колонки не помещаются: письменность — строкой под «Кто говорит» */
+  .ref-langs, .ref-langs :is(thead, tbody) { display: block; }
+  .ref-langs tr { display: grid; grid-template-columns: 7.6em minmax(0, 1fr); grid-template-rows: auto 1fr; padding: var(--sp-2) var(--sp-3); column-gap: var(--sp-2); border-bottom: var(--border-w) solid var(--hairline); }
+  .ref-langs tbody tr:last-child { border-bottom: 0; }
+  .ref-langs :is(th, td) { padding: 0; border: 0; }
+  .ref-langs th:nth-child(3), .ref-langs .ref-lang-no { display: none; }
+  .ref-langs td:nth-child(3) { grid-column: 2; color: var(--muted); font-size: var(--fs-sm); }
+  .ref-langs td:nth-child(3)::before { content: "Письмо: "; }
+  .ref-langs td:first-child { grid-row: span 2; }
+}
+/* таблица не встаёт в щель рядом с фото записи (.md-float), а идёт под ним во всю ширину */
+.ref-rec :is(.rt-table-wrap, .table-wrap, .ref-h:has(+ .table-wrap), .rt-h:has(+ .rt-table-wrap)) { clear: right; }
 .ref-cards { display: grid; gap: var(--sp-2); grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); }
 .ref-card { padding: var(--sp-3); border: var(--border-w) solid var(--hairline); border-radius: var(--r-md); background: var(--bg2); }
 .ref-card-h { margin: 0 0 var(--sp-1); }

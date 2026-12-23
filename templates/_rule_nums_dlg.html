@@ -1,0 +1,11 @@
+{# Окно «Числа правил» с ширмы (turntables/rule_nums.py → /screen/nums, static/rule-nums.js): открывается на нужном числе. #}
+{% set rn_pre = 'rnd' %}
+<dialog class="modal brf-dlg scr-dlg rn-dlg" aria-labelledby="rn-t" data-rn data-focus="{{ focus }}">
+  <form method="post" novalidate>
+    <h2 id="rn-t">Числа правил</h2>
+    <p class="brf-where muted">{{ camp.name if camp else 'Для всех кампаний' }}. Сайт считает по этим числам, и ширма показывает их же.</p>
+    {% include "_rule_nums.html" %}
+    <p class="warn rn-err" role="alert" hidden></p>
+    <div class="brf-foot"><span class="brf-gap"></span><button type="button" class="btn btn-ghost" data-rn-close>Отмена</button><button class="btn" data-rn-save>Сохранить</button></div>
+  </form>
+</dialog>

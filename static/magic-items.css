@@ -1,0 +1,49 @@
+/* Магические предметы: карточка справочника (templates/_ref_record.html), «Выдать герою» (_magic_give.html) и выбор
+   заготовки своего предмета (ref_magic_new.html). Только переменные style/tokens.css. */
+
+/* ---------- карточка ---------- */
+.mg-vars { display: grid; gap: var(--sp-1); margin: 0; padding: 0; list-style: none; }
+.mg-vars li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--sp-2); padding: var(--sp-2) 0; border-top: var(--border-w) solid var(--hairline); }
+.mg-vars li:first-child { border-top: 0; }
+.mg-rar { color: var(--muted); font: 500 var(--fs-sm) var(--font-ui); }
+.mg-vf { flex-basis: 100%; font-size: var(--fs-sm); }
+.mg-bases { margin: var(--sp-3) 0 0; font-size: var(--fs-sm); }
+.mg-src { margin: var(--sp-3) 0 0; }
+.mg-pr { margin: var(--sp-2) 0 0; font: 600 var(--fs-sm) var(--font-ui); }
+
+/* ---------- «Выдать герою» ---------- */
+.mg-give { margin: var(--sp-4) 0 0; }
+.mg-give > summary { list-style: none; }
+.mg-give > summary::before { content: none; }
+.mg-give[open] > summary { margin-bottom: var(--sp-3); }
+.mg-give > form { display: grid; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4) var(--sp-4); border: var(--border-w) solid var(--hairline);
+  border-radius: var(--r-md); background: var(--bg2); }
+.mg-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: var(--sp-3); align-items: end; }
+.mg-f { display: grid; gap: var(--sp-1); min-width: 0; margin: 0; color: var(--muted); font: 500 var(--fs-sm) var(--font-ui); }
+.mg-f[hidden] { display: none; }
+.mg-f input, .mg-f select, .mg-f .ps { width: 100%; margin: 0; }
+.mg-checks { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-5); }
+.mg-checks .check { margin: 0; }
+.mg-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); margin: 0; }
+
+/* ---------- заготовки ---------- */
+.mg-tpls { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: var(--sp-3); margin: 0 0 var(--sp-5); padding: 0; list-style: none; }
+.mg-tpl { display: flex; align-items: flex-start; gap: var(--sp-3); height: 100%; box-sizing: border-box; padding: var(--sp-4); border: var(--border-w) solid var(--border);
+  border-radius: var(--r-md); background: var(--panel); color: var(--text); text-decoration: none; transition: border-color var(--dur-1), background-color var(--dur-1); }
+@media (hover: hover) { .mg-tpl:hover { border-color: var(--accent); background: var(--hover); } }
+.mg-tpl:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-off); }
+.mg-tpl-ic { flex: none; color: var(--accent-text); }
+.mg-tpl-ic .ic { width: 1.6em; height: 1.6em; }
+.mg-tpl-txt { display: grid; gap: var(--sp-1); min-width: 0; }
+.mg-tpl-txt b { font-size: var(--fs-md); }
+.mg-tpl-txt small { color: var(--muted); font-size: var(--fs-sm); }
+.mg-from { padding: var(--sp-5); }
+.mg-from .card-title { margin: 0; font-size: var(--fs-lg); }
+.mg-from p { margin: var(--sp-1) 0 var(--sp-3); }
+.mg-from-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-3); align-items: end; }
+@media (max-width: 460px) { .mg-from-row { grid-template-columns: minmax(0, 1fr); } }
+.mg-blank { margin: var(--sp-4) 0 0; }
+
+/* ---------- форма: варианты образца ---------- */
+.mg-pick { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin: var(--sp-3) 0 0; }
+.mg-pick > span { color: var(--muted); font: 500 var(--fs-sm) var(--font-ui); }

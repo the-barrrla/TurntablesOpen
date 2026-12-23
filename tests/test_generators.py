@@ -289,7 +289,10 @@ ok("Случайная встреча" in gm.get(f"/campaign/{cid}/generators").
 page = gm.get(enc).get_data(as_text=True)
 ok("Торин (3)" in page and "Элара (3)" in page and ">выбрать</a>" in page and 'class="card gn-res"' not in page and "Свои существа" not in page,
    "таблица — на отряд кампании; без броска встреча не выбрана; своих существ нет — нет и такой местности")
-table = G.encounter_table(forest, [3, 3], 2)
+wood = [{"name": m["name"], "ref": B.ref_of(m), "cr": m["cr"], "xp": G.mon_xp(m)} for m in G.terrain_creatures("forest")]
+ok(wood[:len(forest)] == forest and any(m["name"] == "Дриада" for m in wood) and any("env" in m for m in G.terrain_creatures("forest")),
+   "существа из книг — в своей местности, вместе с прежним списком")
+table = G.encounter_table(wood, [3, 3], 2)
 row = RT.row_for(table, 7)
 page = gm.get(enc + "?terrain=forest&diff=medium&roll=7").get_data(as_text=True)
 url = H.unescape(re.search(r'href="([^"]*[?&]enemies=[^"]*)"', page).group(1))

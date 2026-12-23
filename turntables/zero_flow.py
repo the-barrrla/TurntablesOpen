@@ -125,6 +125,11 @@ def label(kind, value, sub=""):
     return f"{race['name']} ({sub_short(race, found)})" if found else race["name"]
 
 
+def top(kind, value):
+    """По чему сверять повторы: у варианта расы («Тифлинг (кровь архидьявола)») — основная раса, у класса — он сам."""
+    return kind == "race" and (dnd_data.RACES_BY_ID.get(value) or {}).get("of") or value
+
+
 def valid(kind, value, sub):
     if kind == "class":
         return value in dnd_data.CLASSES_BY_ID and not sub
@@ -143,7 +148,7 @@ def options(rules=None):
         "race": [{"id": r["id"], "name": r["name"], "desc": r["desc"], "group": dnd_data.RARITY[r["rarity"]],
                   "sub_title": r.get("subraces_label") or "Подраса",
                   "subs": [{"id": s["id"], "name": s["name"], "short": sub_short(r, s), "desc": s.get("desc", "")}
-                           for s in r["subraces"]]} for r in dnd_data.RACES if not (rules and book_rules.race_off(rules, r["id"]))],
+                           for s in r["subraces"] if not (rules and book_rules.race_off(rules, r["id"], s["id"]))]} for r in dnd_data.RACES if not (rules and book_rules.race_off(rules, r["id"]))],
     }
 
 
@@ -316,7 +321,7 @@ def install(a):
         groups = {}
         for s in rows:
             if s["pos"] is not None and s["state"] in ON_TABLE:
-                groups.setdefault(s["value"], []).append(s)
+                groups.setdefault(top(s["kind"], s["value"]), []).append(s)
         return {v: g for v, g in groups.items() if len(g) > 1 and any(s["state"] == "thrown" for s in g)}
 
     def back_of(s):
@@ -329,11 +334,11 @@ def install(a):
     def blocked(r, kind, uid):
         """Что этому игроку сейчас не выбрать: {значение: почему}. Занятое — только когда записки уже на столе."""
         out, mine = {}, slip_of(r["cid"], kind, uid)
-        own = mine["value"] if mine is not None and mine["state"] in ON_TABLE else None     # своя записка на столе — не «занято»
+        own = top(kind, mine["value"]) if mine is not None and mine["state"] in ON_TABLE else None     # своя записка на столе — не «занято»
         if r["phase"] in OPEN and not allowed(r, kind) and reveal_left(r) <= 0:     # пока экран раскрывает — чужих слов не выдаём
             for s in slips(r["cid"], kind):
-                if s["uid"] != uid and s["pos"] is not None and s["state"] in ON_TABLE and s["value"] != own:
-                    out[s["value"]] = "занято"
+                if s["uid"] != uid and s["pos"] is not None and s["state"] in ON_TABLE and top(kind, s["value"]) != own:
+                    out.update(dict.fromkeys(race_copy.group(s["value"]) if kind == "race" else [s["value"]], "занято"))
         for v in back_of(mine) if mine else []:
             out[v] = "вернул Мастер"
         return out
@@ -353,7 +358,7 @@ def install(a):
         return out or None
 
     def taken(cid, kind, uid):
-        """Занятые классы (расы) кампании для героя игрока uid: живые герои других игроков и их принятые записки."""
+        """Занятые классы (основные расы) кампании для героя игрока uid: живые герои других игроков и их принятые записки."""
         out, key = set(), "class" if kind == "class" else "race"
         for row in db().execute(
                 "SELECT ch.data FROM characters ch JOIN users u ON u.id = ch.owner_id WHERE ch.campaign_id = ?"
@@ -366,7 +371,7 @@ def install(a):
                 out.add(value)
         if active(cid) is not None:
             out.update(s["value"] for s in slips(cid, kind) if s["uid"] != uid and s["state"] == "accepted")
-        return out
+        return {top(kind, v) for v in out}
 
     def waits(cid, uid):
         """Идут записки, и этот игрок в них участвует: конструктор героя ему пока закрыт."""
@@ -402,7 +407,7 @@ def install(a):
             z = session_zero.settings(c)
             if not z["class_repeat"] and "class" not in held and data.get("class") in taken(c["id"], "class", uid):
                 return "Этот класс в отряде уже занят: в кампании классы не повторяются."
-            if not z["race_repeat"] and "race" not in held and data.get("race") in taken(c["id"], "race", uid):
+            if not z["race_repeat"] and "race" not in held and top("race", data.get("race")) in taken(c["id"], "race", uid):
                 return "Эта раса в отряде уже занята: в кампании расы не повторяются."
         return ""
 
@@ -486,9 +491,9 @@ def install(a):
                 table, groups = [s for s in rows if s["pos"] is not None], conflicts(rows) if out["forbid"] else {}
                 out.update(
                     slips=[{"pos": s["pos"], "state": s["state"] if s["state"] in ON_TABLE else "empty",
-                            "value": s["value"] if s["state"] in ON_TABLE else "",
+                            "value": top(kind, s["value"]) if s["state"] in ON_TABLE else "",
                             "label": label(kind, s["value"], s["sub"]) if s["state"] in ON_TABLE else "",
-                            "clash": s["value"] in groups and s["state"] in ON_TABLE} for s in table],
+                            "clash": top(kind, s["value"]) in groups and s["state"] in ON_TABLE} for s in table],
                     rows=rows_for(len(table)),
                     groups=[{"value": v, "label": label(kind, v), "pos": sorted(s["pos"] for s in g)} for v, g in sorted(groups.items())],
                     waiting=sum(1 for s in table if s["state"] in WAIT),
@@ -557,7 +562,7 @@ def install(a):
                 forbid=forbid, rows=rows_for(len(table)),
                 slips=[{"pos": s["pos"], "state": s["state"] if s["state"] in ON_TABLE else "empty",
                         "label": label(kind, s["value"], s["sub"]) if s["state"] in ON_TABLE else "",
-                        "clash": s["value"] in groups and s["state"] in ON_TABLE} for s in table],
+                        "clash": top(kind, s["value"]) in groups and s["state"] in ON_TABLE} for s in table],
                 groups=[sorted(s["pos"] for s in g) for _v, g in sorted(groups.items())], fold=folding(r, kind),
                 since=int((time.time() - ((d.get("opened") or {}).get(kind) or 0)) * 1000),
                 shuffle_ms=SHUFFLE_MS, step_ms=REVEAL_STEP_MS, lot_ms=LOT_MS)
@@ -659,7 +664,7 @@ def install(a):
         value, sub = request.form.get("value", ""), request.form.get("sub", "")
         if not valid(kind, value, sub):
             return refuse("Такой записки не бывает: выберите " + ("класс" if kind == "class" else "расу и её разновидность") + ".", 400)
-        if kind == "race" and book_rules.race_off(a.campaign_rules(cid), value):
+        if kind == "race" and book_rules.race_off(a.campaign_rules(cid), value, sub):
             return refuse("Эту расу Мастер в кампании выключил: выберите другую.", 400)
         if opened and mine is not None and mine["state"] == "folded":
             return refuse("Новая записка уже сложена: она ляжет на стол, когда сложат все.")
@@ -738,12 +743,12 @@ def install(a):
                     s = at.get(pos)
                     if s is None or s["state"] != "thrown":
                         return refuse("Этой записки на столе уже нет.")
-                    if s["value"] in groups:
+                    if top(kind, s["value"]) in groups:
                         return refuse("Эта записка совпала с другой: решите совпадение — перебросить, жребий или принять всё равно.")
                     db().execute("UPDATE zero_slip SET state = 'accepted' WHERE id = ?", (s["id"],))
                     write(r, event={"type": "accept", "pos": [pos]})
                 elif act == "accept_all":
-                    ok = [s for s in rows if s["pos"] is not None and s["state"] == "thrown" and s["value"] not in groups]
+                    ok = [s for s in rows if s["pos"] is not None and s["state"] == "thrown" and top(kind, s["value"]) not in groups]
                     if not ok:
                         return refuse("Принимать нечего: остались только совпавшие записки." if groups else "Все записки уже приняты.")
                     db().executemany("UPDATE zero_slip SET state = 'accepted' WHERE id = ?", [(s["id"],) for s in ok])

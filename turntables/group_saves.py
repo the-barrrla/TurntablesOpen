@@ -12,7 +12,7 @@
 import json
 import re
 
-from flask import abort, request
+from flask import abort, flash, request
 
 from turntables import combat_rules as CR
 
@@ -54,6 +54,10 @@ def outcome(row, gs):
     if ok is None:
         return None, ""
     full = [dict(p) for p in gs.get("parts") or []]
+    if gs.get("nosave"):
+        return full, ""
+    if ok and gs.get("keep"):
+        return full, "урон и при успехе"
     if row.get("evasion") and gs["ab"] == "dex" and gs.get("half"):
         if ok:
             return [dict(p, n=0) for p in full], "Увёртливость: успех — без урона"
@@ -63,8 +67,19 @@ def outcome(row, gs):
     return full, "провал — полный урон"
 
 
+def with_react(total, r):
+    """«Успокоить боль»: урон меньше на выпавшее."""
+    return max(0, total - int(r.get("reduce") or 0))
+
+
 def install(a):
     app, get_db = a.app, a.get_db
+
+    def react(cid, gid, gs):
+        """Итог спасброска героя известен — окно реакции: «Мгновенное сопротивление», «Поглощение стихий» (turntables/reactions.py)."""
+        for r in gs["rows"]:
+            if r.get("kind") == "pc" and r.get("ok") is not None and gs.get("parts"):
+                a.hurt_save(cid, gid, gs, r, outcome(r, gs)[0])
 
     def load(gid, cid=None):
         row = get_db().execute("SELECT * FROM group_saves WHERE id = ?" + (" AND campaign_id = ?" if cid else ""),
@@ -94,13 +109,18 @@ def install(a):
             r["ok"] = True
 
     def create(cid, actor_key, actor_name, label, ab, dc, half, parts, dtype_all, cond, target_keys, magical, spell=False, cover=None, sp="",
-               cond_opt=None, exh=0, mark=None, reap=0):
+               cond_opt=None, exh=0, mark=None, reap=0, keep=False, nosave=False, need=()):
         """Новая просьба о спасброске для целей; возвращает (id, строка для лога).
         cond_opt — (раунды, «до хода», повторный спасбросок) состояния из окна «Действие»: при провале оно ляжет с ними.
         exh — сколько уровней истощения при провале (таблицы случайностей: «Ледяной ветер»).
         mark — метка на цели при провале (умение подкласса: «Изгнание нечистого», turntables/subclass_mech.py);
-        reap — сколько лечит заклинателя «Мрачная жатва», если заклинание кого-то убьёт (turntables/subclass_triggers.py)."""
+        reap — сколько лечит заклинателя «Мрачная жатва», если заклинание кого-то убьёт (turntables/subclass_triggers.py);
+        keep — урон и при успехе (спасбросок только от состояния); nosave — ловушка без спасброска: урон и состояние всем целям;
+        need — урон, который ещё не бросали: [{dice: «2к6», dt: «bludg»}] — Мастер впишет выпавшее рядом с «Применить»
+        (осложнения погони, turntables/chase_tables.py); число вместо костей сразу идёт в урон."""
         db = get_db()
+        if nosave:
+            ab, dc, half, keep = "con", 0, False, False
         rows = []
         for tkey in target_keys:
             c = a.combat_creature(tkey, cid)
@@ -120,6 +140,8 @@ def install(a):
                 if lmax:
                     extra = json.loads(c["row"]["extra"] or "{}")
                     r.update(lr_max=lmax, lr_left=max(0, lmax - int(extra.get("lr_used", 0))))
+            if nosave:
+                r.update(auto_fail="без спасброска", lr_max=0, adv="")
             if ab in ("str", "dex"):
                 bad = [w for k, w in AUTO_FAIL.items() if k in c["conds"]]
                 if bad:
@@ -139,10 +161,23 @@ def install(a):
             data["mark"] = mark
         if reap:
             data["reap"] = int(reap)
+        if keep:
+            data["keep"] = True
+        if nosave:
+            data["nosave"] = True
+        for p in need:
+            if str(p["dice"]).strip().isdigit():
+                data["parts"].append({"n": int(p["dice"]), "dt": p["dt"]})
+            else:
+                data.setdefault("need", []).append({"dice": p["dice"], "dt": p["dt"]})
+        if need and not dtype_all:
+            data["dtype"] = ", ".join(dict.fromkeys(CR.DTYPE_RU[p["dt"]] for p in need if p["dt"] in CR.DTYPE_RU))
         gid = db.execute("INSERT INTO group_saves (campaign_id, data, created_at) VALUES (?, ?, ?)",
                          (cid, json.dumps(data, ensure_ascii=False), a.now())).lastrowid
+        react(cid, gid, data)
+        store(gid, data)
         a.bump(cid)
-        text = f"спасбросок {AB_SHORT[ab]} Сл {dc}: " + ", ".join(r["name"] for r in rows)
+        text = ("без спасброска: " if nosave else f"спасбросок {AB_SHORT[ab]} Сл {dc}: ") + ", ".join(r["name"] for r in rows)
         return gid, text
 
     a.group_save_create = create
@@ -159,11 +194,14 @@ def install(a):
                 r["why"] = why
                 r["dmg"] = None
                 if parts is not None and gs.get("parts"):
-                    d = a.target_damage(cid, r["key"], [dict(p, dts=[p["dt"]], ru="") for p in parts], gs.get("magical"))
-                    r["dmg"] = d["total"] if d else sum(p["n"] for p in parts)
+                    d = a.target_damage(cid, r["key"], [dict(p, dts=[p["dt"]], ru="") for p in parts], gs.get("magical"), extra=r.get("resist") or ())
+                    r["dmg"] = with_react(d["total"] if d else sum(p["n"] for p in parts), r)
                     r["dmg_text"] = d["text"] if d and d["changed"] else ""
+                r["react_wait"] = bool(r.get("react_ask") and not r.get("react") and get_db().execute(
+                    "SELECT 1 FROM reaction_asks WHERE id = ? AND status = 'wait'", (r["react_ask"],)).fetchone())
             total = " + ".join(f"{p['n']} {CR.DTYPE_IN.get(p['dt'], '')}".strip() for p in gs.get("parts") or [])
-            out.append(dict(gs, id=row["id"], total=total, ab_short=AB_SHORT[gs["ab"]], pending=sum(1 for r in gs["rows"] if r["ok"] is None),
+            need = [f"{CR.DTYPE_RU[p['dt']]} урон, {p['dice']}" if p["dt"] in CR.DTYPE_RU else f"урон, {p['dice']}" for p in gs.get("need") or []]
+            out.append(dict(gs, id=row["id"], total=total, need=[n[0].upper() + n[1:] for n in need], ab_short=AB_SHORT[gs["ab"]], pending=sum(1 for r in gs["rows"] if r["ok"] is None),
                             cond_name=a.dnd_data.CONDITIONS_BY_ID[gs["cond"]]["name"] if gs.get("cond") in a.dnd_data.CONDITIONS_BY_ID else ""))
         return out
 
@@ -215,6 +253,7 @@ def install(a):
             r.update(d=d, d1=d1, d2=d2, mode=mode, extra=max(-20, min(40, request.form.get("extra", type=int) or 0)))
         r.pop("forced", None)
         judge(r, gs)
+        react(row["campaign_id"], gid, gs)
         store(gid, gs)
         tot = row_total(r, gs)
         a.log_event(row["campaign_id"], f"🎲 {r['name']}: спасбросок {AB_SHORT[gs['ab']]} ({gs['label']}) — итог {tot}"
@@ -253,19 +292,43 @@ def install(a):
                                      f"(осталось {r['lr_left']}/{r['lr_max']})", kind="combat", gm_only=True)
         elif act == "cancel":
             db.execute("UPDATE group_saves SET status = 'cancelled' WHERE id = ?", (gid,))
+            for x in gs["rows"]:
+                if x.get("react_ask"):
+                    db.execute("UPDATE reaction_asks SET status = 'skipped' WHERE id = ? AND status = 'wait'", (x["react_ask"],))
             a.log_event(cid, f"Спасбросок «{gs['label']}» отменён", kind="combat", gm_only=True)
             db.commit()
             return a.combat_back(cid)
         elif act == "apply":
+            if not fill(gs):
+                if request.headers.get("X-Requested-With") == "fetch":
+                    return {"ok": False, "error": "Впишите выпавший урон."}, 400
+                flash(f"«{gs['label']}»: впишите выпавший урон рядом с «Применить».", "error")
+                return a.combat_back(cid)
             apply(cid, gid, gs)
             db.commit()
             return a.combat_back(cid)
         for x in gs["rows"]:
             judge(x, gs)
+        react(cid, gid, gs)
         store(gid, gs)
         a.bump(cid)
         db.commit()
         return a.combat_back(cid)
+
+    def fill(gs):
+        """Урон, который Мастер бросает сам, — из полей need_N. Не вписан, а кому-то достанется — False."""
+        need = gs.pop("need", None)
+        if not need:
+            return True
+        got = [request.form.get(f"need_{i}", type=int) for i in range(len(need))]
+        if None in got:
+            for r in gs["rows"]:
+                judge(r, gs)
+            if gs.get("half") or gs.get("keep") or any(not r["ok"] for r in gs["rows"]):
+                return False
+            return True              # все устояли, урона никому нет
+        gs["parts"] = (gs.get("parts") or []) + [{"n": max(0, min(999, n)), "dt": p["dt"]} for n, p in zip(got, need)]
+        return True
 
     def apply(cid, gid, gs):
         """Урон и состояния всем целям сразу по итогам спасбросков; ждущие бросок считаются провалом."""
@@ -286,8 +349,8 @@ def install(a):
             notes = gm if is_gm else pub
             amount = 0
             if gs.get("parts"):
-                d = a.target_damage(cid, r["key"], [dict(p, dts=[p["dt"]], ru="") for p in parts], gs.get("magical"))
-                amount = d["total"] if d else sum(p["n"] for p in parts)
+                d = a.target_damage(cid, r["key"], [dict(p, dts=[p["dt"]], ru="") for p in parts], gs.get("magical"), extra=r.get("resist") or ())
+                amount = with_react(d["total"] if d else sum(p["n"] for p in parts), r)
                 if d and d["changed"]:
                     gm.append("Расчёт урона — " + d["text"])
                 if gs.get("sp") and getattr(a, "spell_on_save_damage", None):
@@ -295,7 +358,13 @@ def install(a):
                 if amount:
                     if types:
                         a.tracker.mark_hit(st, "m", types.split("+")[0], types, False, "h" if r["ok"] and gs.get("half") else (d or {}).get("mod", ""))
+                    hurt = None
+                    if r["kind"] == "pc" and not r.get("react"):      # не успел ответить или не бросал сам — лишнее вернётся
+                        hurt = (a.hurt_offers(cid, r["key"], parts, gs.get("magical")) if not r.get("react_ask") else [],
+                                (a.tracker.current_hp(st, ctx), int(st.get("temp") or 0)))
                     a.tracker.apply(st, ctx, a._OpForm(op="damage", n=amount), notes)
+                    if hurt:
+                        a.hurt_done(cid, r["key"], hurt[0], parts, gs.get("magical"), gs["label"], hurt[1], amount, r.get("react_ask"))
                     if getattr(a, "subclass_after_save", None):
                         a.subclass_after_save(gs, r["key"], st, ctx, pub_name)     # убитый — в счёт «Мрачной жатвы»
             if not r["ok"] and gs.get("cond") in a.dnd_data.CONDITIONS_BY_ID:
@@ -310,12 +379,15 @@ def install(a):
                 notes.append(f"{pub_name}: метка «{gs['mark'].get('t', '')}».")
             if gs.get("sp") and getattr(a, "spell_on_save", None):
                 a.spell_on_save(gs, cid, r["key"], r["ok"], st, ctx, pub_name, notes, amount)
-            a.tracker.mark_roll(st, "save", r.get("d"), bool(r["ok"]))
+            if not gs.get("nosave"):
+                a.tracker.mark_roll(st, "save", r.get("d"), bool(r["ok"]))
             save()
             if t_cb and cb is not None and amount:
                 if a.check_defeat(db, cb, t_cb, st, ctx, amount):
                     pub.append(f"{pub_name} повержен")
-            pieces.append(f"{pub_name} — {'успех' if r['ok'] else 'провал'}" + (f", {amount}" if gs.get("parts") else "")
+            word = [] if gs.get("nosave") else ["успех" if r["ok"] else "провал"]
+            word += [str(amount)] if gs.get("parts") else []
+            pieces.append(pub_name + (" — " + ", ".join(word) if word else "")
                           + (" (Легендарное сопротивление)" if r.get("lr_used") else ""))
         if gs.get("sp") and getattr(a, "spell_saves_done", None):
             a.spell_saves_done(gs, cid, snap, pub, gm)      # после всех целей: лечение заклинателя за вампиризм
@@ -323,7 +395,7 @@ def install(a):
             a.subclass_saves_done(gs, cid, snap, pub, gm)   # «Мрачная жатва»: заклинатель лечится за убитых
         db.execute("UPDATE group_saves SET status = 'applied', data = ? WHERE id = ?", (json.dumps(gs, ensure_ascii=False), gid))
         a.pass_turn_if_defeated(cid, snap, pub, gm)
-        line = f"{gs['label']} — спасбросок {AB_SHORT[gs['ab']]} Сл {gs['dc']}: " + "; ".join(pieces) + \
+        line = gs["label"] + (": " if gs.get("nosave") else f" — спасбросок {AB_SHORT[gs['ab']]} Сл {gs['dc']}: ") + "; ".join(pieces) + \
             (" урона" + (f" ({gs['dtype']})" if gs.get("dtype") else "") if gs.get("parts") else "")
         a.log_event(cid, [line] + pub, kind="action", undo=snap.dump())
         if gm:

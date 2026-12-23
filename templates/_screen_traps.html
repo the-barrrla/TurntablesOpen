@@ -1,0 +1,24 @@
+{# Карточки ловушек и опасностей в разделе ширмы (turntables/screen_traps.py, static/screen-traps.js). Нужен rec.traps — cards(rules);
+   кнопки — у Мастера на сайте (rec.pens): на бумаге их нет, на телевизор раздел не выводится. #}
+{% set go = trap_go(rec.camp) if rec.pens else none %}
+{% macro trap_card(t) %}
+<div class="ref-card trp-card{{ ' is-own' if t.own }}">
+  <p class="ref-card-h"><b>{{ t.name }}</b>{% if rec.pens and (t.own or t.scope) %} <span class="scr-mark">{{ 'ваша' if t.own else 'изменена' }}</span>{% endif %}{% if t.head %} <small class="muted">{{ t.head }}</small>{% endif %}</p>
+  {% if t.rows %}<dl class="ref-mini">{% for name, v in t.rows %}<dt>{{ name }}</dt><dd>{{ v }}</dd>{% endfor %}</dl>{% endif %}
+  {% for para in t.text.split('\n') if para %}<p class="small" data-gloss>{{ para|reflinks }}</p>{% endfor %}
+  {% if rec.pens %}<div class="trp-acts">
+    {% if go %}<button type="button" class="btn btn-small btn-ghost" data-trap-scene="{{ t.put.scene|tojson|forceescape }}">{{ icon('u-eye-off') }} В сцену</button>
+    <button type="button" class="btn btn-small btn-ghost" data-trap-field="{{ t.put.field|tojson|forceescape }}">{{ icon('u-grid') }} На поле</button>{% endif %}
+    <button type="button" class="btn btn-small btn-ghost" data-trap-edit="{{ t.key }}" aria-label="Править: {{ t.name }}">{{ icon('u-edit') }} Править</button>
+  </div>{% endif %}
+</div>
+{% endmacro %}
+<div class="trp"{% if go %} data-trap-go="{{ go|tojson|forceescape }}"{% endif %}>
+  {% for kind, title, add in (('trap', 'Готовые ловушки', 'Своя ловушка'), ('hazard', 'Опасности', 'Своя опасность')) %}
+  <div class="trp-h"><h3 class="ref-h">{{ title }}</h3>{% if rec.pens %}<button type="button" class="btn btn-small btn-ghost" data-trap-edit="new" data-kind="{{ kind }}">{{ icon('u-plus') }} {{ add }}</button>{% endif %}</div>
+  <div class="ref-cards">{% for t in rec.traps[kind] %}{{ trap_card(t) }}{% else %}<p class="muted small">Все карточки скрыты.</p>{% endfor %}</div>
+  {% endfor %}
+  {% if rec.pens and rec.traps.hidden %}
+  <p class="trp-hidden"><span class="muted small">{{ icon('u-eye-off') }} Скрыты:</span>{% for t in rec.traps.hidden %} <button type="button" class="chip" data-trap-act="show" data-id="{{ t.key }}" aria-label="Вернуть: {{ t.name }}">{{ icon('u-undo') }} {{ t.name }}</button>{% endfor %}</p>
+  {% endif %}
+</div>

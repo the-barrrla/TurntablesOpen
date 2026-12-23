@@ -126,7 +126,8 @@ def install(a):
         resp.headers["Cache-Control"] = "private, max-age=86400"
         return resp
 
-    def save_image(file):
+    def save_image(file, prefix="m", center=(0.5, 0.35)):
+        """Три размера картинки в DATA_DIR/media → (имя без окончания, размер). Ею же пользуются картинки вещей (item_pics.py)."""
         from PIL import Image, ImageOps
         file.stream.seek(0, os.SEEK_END)
         size = file.stream.tell()
@@ -139,14 +140,14 @@ def install(a):
         except Exception:  # noqa: BLE001
             raise ValueError(f"«{file.filename}» — не картинка. Подойдут JPG, PNG, WebP или GIF.")
         src = src.convert("RGBA" if "A" in src.getbands() or src.mode == "P" else "RGB")
-        base = "m" + secrets.token_hex(5)
+        base = prefix + secrets.token_hex(5)
         full = src.copy()
         full.thumbnail((1600, 1600))
         full.save(os.path.join(media_dir, base + ".f.webp"), "WEBP", quality=86)
         view = src.copy()
         view.thumbnail((900, 900))
         view.save(os.path.join(media_dir, base + ".v.webp"), "WEBP", quality=84)
-        ImageOps.fit(src, (256, 256), Image.LANCZOS, centering=(0.5, 0.35)).save(os.path.join(media_dir, base + ".s.webp"), "WEBP", quality=84)
+        ImageOps.fit(src, (256, 256), Image.LANCZOS, centering=center).save(os.path.join(media_dir, base + ".s.webp"), "WEBP", quality=84)
         return base, full.size
 
     def remove_files(base):
@@ -154,6 +155,8 @@ def install(a):
             p = os.path.join(media_dir, f"{base}.{ext}.webp")
             if os.path.isfile(p):
                 os.remove(p)
+
+    a.media_dir, a.media_save_image, a.media_remove_files = media_dir, save_image, remove_files
 
     # ---------- правка (Мастер) ----------
     def parts(target, st=""):

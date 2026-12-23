@@ -1,7 +1,8 @@
 """Background rule conditions and the entertainer's one-to-three specialties."""
 from common import *
 from turntables import dnd_data as D
-assert len(D.BACKGROUNDS)==18
+PHB=[b for b in D.BACKGROUNDS if b['src']=='PHB']      # предыстории дополнений — tests/test_backgrounds_books.py
+assert len(PHB)==18
 ent=D.BACKGROUNDS_BY_ID['entertainer']
 assert 'каждый вечер' in ent['feature'][1]
 assert 'комфортным' in ent['feature'][1]

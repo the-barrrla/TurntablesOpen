@@ -133,7 +133,7 @@
 .dt-outs li { display: grid; grid-template-columns: minmax(6.5rem, max-content) minmax(0, 1fr); gap: .8em; padding: .35em 0; border-top: 1px solid var(--hairline); line-height: 1.35; }
 .dt-secret { display: flex; align-items: center; gap: .5em; margin-top: .8em; }
 .dt-secret .check { min-height: var(--touch); margin: 0; }
-.dt-sheet-f { position: sticky; bottom: 0; display: flex; align-items: center; justify-content: flex-end; gap: 1em; margin: .6em calc(-1 * var(--sp-6)) calc(-1 * var(--sp-5)); padding: .7em var(--sp-6) .9em; background: var(--panel); border-top: 1px solid var(--border); }
+.dt-sheet-f { position: sticky; bottom: calc(-1 * var(--sp-5)); display: flex; align-items: center; justify-content: flex-end; gap: 1em; margin: .6em calc(-1 * var(--sp-6)) calc(-1 * var(--sp-5)); padding: .7em var(--sp-6) .9em; background: var(--panel); border-top: 1px solid var(--border); }
 .dt-sheet-f .btn { min-height: var(--touch); min-width: 9em; }
 .dt-sheet-f .dt-err { flex: 1; margin: 0; }
 
@@ -237,7 +237,7 @@
 @media (max-width: 520px) {
   .modal.dt-sheet { width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; border: 0; border-radius: 0; padding: 0 1em 1em; }
   .dt-sheet-h { margin: 0 -1em 1em; }
-  .dt-sheet-f { margin: .6em -1em -1em; padding: .7em 1em .9em; }
+  .dt-sheet-f { bottom: -1em; margin: .6em -1em -1em; padding: .7em 1em .9em; }
   .dt-sheet-f .btn { flex: 1; }
   .dt-row2 { grid-template-columns: minmax(0, 1fr) 8.6rem; }
   .dt-when { gap: .8em; padding-inline: .8em; }
@@ -258,3 +258,7 @@
   .dt-dcs .dt-f, .dt-dcs .dt-f .dt-die, .dt-dcs .btn { width: 100%; max-width: none; }
   .dt-note { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Мастер поменял числа правил: начатое дело живёт по старым, пока не пересчитать */
+.dt-rework { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2) var(--sp-4); margin: var(--sp-3) 0 var(--sp-4); }
+.dt-rework .btn { margin: 0; }

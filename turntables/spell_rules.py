@@ -78,7 +78,8 @@ def _forced():
     for feat in dnd_data.FEATS:
         rule = class_options.FEAT_RULES.get(feat["id"])
         if rule:
-            add(rule.get("fx"), f"черта «{feat['name']}»")
+            for fx in [rule.get("fx")] + rule.get("more", []):
+                add(fx, f"черта «{feat['name']}»")
     for spec in class_options.OPTIONS.values():
         for item in spec.get("items", []):
             add(item.get("fx"), f"{item['name']} ({spec['name'].lower()})")

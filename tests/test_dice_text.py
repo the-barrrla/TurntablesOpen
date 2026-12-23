@@ -79,7 +79,7 @@ check('<article class="statblock">' in sb and "dice-text" not in sb, "статб
 torin = q("SELECT id FROM characters WHERE name = 'Торин'")[0]["id"]
 sheet = page(client("pl"), "/character/%d" % torin)
 check(linked(sheet), "лист героя: скрипт и стили подключены")
-check(re.search(r'<p class="feat-brief small">[^<]*\d\s?к\d', sheet), "лист героя: краткое описание умения с костями — в .feat-brief")
+check(re.search(r'<p class="feat-brief small"><span[^>]*>[^<]*\d\s?к\d', sheet), "лист героя: краткое описание умения с костями — в .feat-brief")
 check(re.search(r'<details class="feat-full">\s*<summary>[^<]*</summary>\s*<div class="rt small">', sheet), "лист героя: полное описание умения — в .rt")
 check(re.search(r'id="chk-%d"' % torin, sheet) and re.search(r"cid: %d\b" % seed.cid, sheet), "лист героя: известны герой и кампания — можно открыть «Действие»")
 

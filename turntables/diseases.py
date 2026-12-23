@@ -13,6 +13,7 @@ from flask import abort, g, request, url_for
 
 from turntables import classes_data, diseases_data as D, poisons_data as PD, tracker as T, world_calendar as wcal
 from turntables.combat_rules import to_int
+from turntables.reference_texts import original
 
 MINS = (1, 60, wcal.DAY)
 SICK = re.compile(r"болезн", re.I)
@@ -49,13 +50,13 @@ def install(a):
         kin = [r for r in (calc.get("race"), calc.get("subrace")) if isinstance(r, dict)]
         if p and p.get("not") and any(p["not"] in str(r.get("id") or "") for r in kin):
             return kin[0].get("name", "")
-        own = next((t[0] for r in kin for t in r.get("traits") or [] if len(t) > 1 and PROOF.search(str(t[1]))), "")
+        own = next((t[0] for r in kin for t in r.get("traits") or [] if len(t) > 1 and PROOF.search(original(str(t[1])))), "")
         if own:
             return own
         if any(SICK.search(str(line)) for line in (calc.get("fx") or {}).get("immune") or []):
             cls, sub = calc.get("cls"), calc.get("subclass")
             feats = classes_data.features_up_to(cls.get("id") if isinstance(cls, dict) else cls, sub.get("id") if isinstance(sub, dict) else sub, calc.get("level") or 1) if cls else []
-            return next((f[1] for f in feats if PROOF.search(str(f[2]))), "иммунитет к болезням")
+            return next((f[1] for f in feats if PROOF.search(original(str(f[2])))), "иммунитет к болезням")
         return ""
 
     a.ill_proof = proof
@@ -70,6 +71,15 @@ def install(a):
         return more
 
     a.ill_against = against
+
+    def rested(xs, ab):
+        """То же для болезней, которые уже есть (xs), — с преимуществом от «Восстановления» в простое."""
+        more, of = against(None, ab), {x["chid"]: x for x in xs}
+
+        def add(ch):
+            m = more(ch)
+            return dict(m, adv=m["adv"] + a.rest_adv(of[ch["id"]]))
+        return add
 
     # ---------------- что болезнь делает ----------------
     def acting(x):
@@ -205,10 +215,17 @@ def install(a):
                 out["note"] = ""
         return out
 
+    def unblock(x, st, ctx):
+        """Болезнь больше не мешает восстанавливать хиты, остальное в силе («Восстановление» в простое)."""
+        fx = x["d"].get("fx") or []
+        x["d"]["fx"] = [e for e in fx if D.split(e)[0] not in D.NO_HEAL] + (["dry"] if "water" in fx else [])
+        a.aff_lay(x, st, ctx, acting(x), [])
+
     a.AFF_KINDS["ill"] = {
         "icon": "u-ill", "gone": "Болезнь прошла", "log": "болезнь прошла", "public": "Болен", "unnamed": "Болен", "back": "Вернуть болезнь",
         "steps": ["Заражение", "Симптомы", "Раскрыта", "Прошла"], "reveal": ("раскрыть болезнь", "болезнь"), "due_text": "Когда покажутся симптомы.",
         "label": lambda x: x["name"], "tag": tag, "card": card, "told": told, "sheet": sheet,
+        "blocks": lambda x: any(D.split(e)[0] in D.NO_HEAL for e in x["d"].get("fx") or []), "unblock": unblock,
         "need": lambda x: 6 if rule(x).get("hard") and x["stage"] != "hidden" else 0,        # какого круга нужна магия (turntables/cures.py)
     }
 
@@ -389,6 +406,7 @@ def install(a):
     def passed(x, p):
         """Этот раз отработан: утро снято, сутки сдвинуты на следующие."""
         x["d"].pop("pend", None)
+        x["d"].pop("eased", None)
         t = a.aff_wtime(x["cid"])
         if p.get("again") == "day" and x["due"] is not None and t is not None and x["due"] <= t:
             x["due"] += wcal.DAY
@@ -410,7 +428,7 @@ def install(a):
             skip(cid, [x["id"] for x in xs], a.Snapshot())
         elif xs:
             p, dc = rule(xs[0]), dc_now(xs[0], rule(xs[0]))
-            people = a.aff_people(cid, p["ab"], [c for c in (a.aff_hero(cid, x["chid"]) for x in xs) if c], against(None, p["ab"]))
+            people = a.aff_people(cid, p["ab"], [c for c in (a.aff_hero(cid, x["chid"]) for x in xs) if c], rested(xs, p["ab"]))
             if dc and people:
                 rid = a.aff_ask(cid, people, p["ab"], dc, {"act": "day", "ids": {str(x["chid"]): x["id"] for x in xs}, "name": xs[0]["name"]}, note=FROM_ILL, self_=f.get("do") == "self")
                 return done(cid, f"save:{rid}")
@@ -529,7 +547,7 @@ def install(a):
         ch = a.aff_hero(x["cid"], x["chid"])
         if not mine(x["cid"], [aid]) or ch is None:
             return done(x["cid"])
-        rid = a.aff_ask(x["cid"], a.aff_people(x["cid"], "con", [ch], against(None, "con")), "con", 13, {"act": "fit", "aid": aid, "name": x["name"]}, note=FROM_ILL)
+        rid = a.aff_ask(x["cid"], a.aff_people(x["cid"], "con", [ch], rested([x], "con")), "con", 13, {"act": "fit", "aid": aid, "name": x["name"]}, note=FROM_ILL)
         return done(x["cid"], f"save:{rid}")
 
     def fit_form(cid, m, people):

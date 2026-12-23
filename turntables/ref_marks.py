@@ -32,7 +32,7 @@ CREATE TABLE IF NOT EXISTS ref_keys (             -- номер записи с�
 );
 """
 NO_GROUP = "Без папки"
-EQUIP_SECS = ("weapons", "armor", "gear")
+EQUIP_SECS = ("weapons", "armor", "gear", "magic")
 
 
 def install(a, sections, record, record_title):

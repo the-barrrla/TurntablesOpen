@@ -2,8 +2,9 @@
 
 Мастер отмечает беглецов и преследователей и стартовое расстояние — у всех и на телевизоре дорожка: фишки бегут слева
 направо, между ними — расстояние в футах. «Ход» и «Рывок»: бесплатных рывков 3 + модификатор Телосложения («Бесплатных
-рывков: 2 из 4»), дальше — подсказка «проверка Телосложения Сл 10, провал — истощение». Осложнение по к20 (город или
-дикая местность, таблицы — как в погоне на поле); если в нём спасбросок героя — «Открыть спасбросок». Беглец вне
+рывков: 2 из 4»), дальше — подсказка «проверка Телосложения Сл 10, провал — истощение». Осложнение по таблице (город,
+дикая местность или своя таблица Мастера, turntables/chase_tables.py): бросает тот, кто сходил, достаётся следующему по очереди
+(turntables/chase_rules.py); если в нём спасбросок героя — «Открыть спасбросок». Беглец вне
 видимости — «Попробовать скрыться»: его Скрытность против пассивного Восприятия преследователей, видно, кто его потерял.
 «Закончить» — итог «ушли / пойманы» и запись в лог. На поле — та же дорожка по клеткам (turntables/vtt_chase.py).
 
@@ -15,6 +16,8 @@ import re
 from flask import abort, flash, redirect, request, url_for
 
 from turntables import chase_rules as CR
+from turntables import chase_tables as CT
+from turntables import rule_nums as RN
 from turntables import vtt_chase as VC
 
 SCHEMA = """
@@ -24,11 +27,7 @@ CREATE TABLE IF NOT EXISTS chases (              -- погоня без поля
 );
 """
 AB_RX, AB, check_options = CR.AB_RX, CR.AB, CR.check_options     # общий разбор осложнений (turntables/chase_rules.py)
-DASH_DC = 10
-
-
-def free_dashes(con_mod):
-    return max(0, 3 + con_mod)
+free_dashes = CR.free_dashes
 
 
 def lost_by(stealth, pursuers):
@@ -72,23 +71,21 @@ def install(a):
         hi = max([r["pos"] for r in d["runners"]] + [lo + 1])
         for r in rs:
             r["x"] = round(4 + 92 * (r["pos"] - lo) / max(1, hi - lo), 1)
-        return {"round": d.get("round", 1), "terrain": d.get("terrain", "city"), "terrain_name": VC.TERRAINS.get(d.get("terrain"), "Город"),
-                "runners": rs, "last": d.get("last"), "notes": {"dash": VC.DASH_NOTE, "escape": VC.ESCAPE_NOTE} if admin else {},
-                "ask": d.get("ask") if admin else None}
+        last = d.get("last")
+        if last and not admin:            # кнопка действия строки и номер спасброска — только Мастеру
+            last = {k: last.get(k) for k in ("who", "by", "roll", "text", "die")}
+        return {"round": d.get("round", 1), "terrain": d.get("terrain", "city"), "terrain_name": CT.name(d), "die": CT.die(d),
+                "own": CT.options(get_db(), d) if admin else [],
+                "runners": rs, "last": last, "notes": VC.notes(CR.nums(d), d.get("table")) if admin else {}, "dash_dc": CR.nums(d)["dash_dc"],
+                "ask": dict(d["ask"], next=CR.next_id(d, d["ask"]["id"])) if admin and d.get("ask") else None}
 
     app.jinja_env.globals["party_chase"] = view
+    app.jinja_env.globals["chase_own"] = lambda: CT.own(get_db()) if a.is_admin() else []
     a.party_chase_view = view
 
-    def add_exhaustion(cid, r, notes):
+    def add_exhaustion(d, r, notes):
         """Провал проверки Телосложения после лишнего рывка: уровень истощения бегущему (и герою в его листе)."""
-        r["exh"] = max(0, min(6, r.get("exh", 0) + 1))
-        if r["exh"] >= 5:
-            r["out"] = True
-        if r.get("key", "").startswith("pc:"):
-            chid = int(r["key"][3:])
-            st = a.load_char_state(chid)
-            st["exhaustion"] = min(6, int(st.get("exhaustion") or 0) + 1)
-            a.save_char_state(chid, st)
+        CR.tire(a, r, out=CR.nums(d)["chase_out"])
         notes.append(f"🏃 {r['name']}: истощение {r['exh']}" + (", выбывает из погони" if r.get("out") else ""))
 
     def roll_answered(cid, meta, total, dc, chid):
@@ -101,9 +98,9 @@ def install(a):
             return
         r.pop("con_wait", None)
         notes = []
-        if total < (dc or DASH_DC):
+        if total < (dc or CR.nums(d)["dash_dc"]):
             notes.append(f"🏃 {r['name']}: проверка Телосложения {total} — провал")
-            add_exhaustion(cid, r, notes)
+            add_exhaustion(d, r, notes)
         else:
             notes.append(f"🏃 {r['name']}: проверка Телосложения {total} — выдержана, истощения нет")
         save(cid, d)
@@ -127,7 +124,7 @@ def install(a):
     @app.route("/campaign/<int:cid>/chase", methods=["POST"])
     @a.admin_required
     def party_chase(cid):
-        """Погоня без поля: start, move, dash, exh, out, comp, hide, round, terrain, end."""
+        """Погоня без поля: start, move, dash, exh, out, comp, trouble, hide, round, terrain, end."""
         a.get_campaign(cid)
         f = request.form
         act, d = f.get("action"), load(cid)
@@ -136,7 +133,7 @@ def install(a):
         if act == "start":
             chars = {ch["id"]: ch for ch in a.load_characters("c.campaign_id = ?", (cid,))}
             gap = max(5, min(2000, f.get("gap", type=int) or 60))
-            runners, n = [], 0
+            runners, n, nums = [], 0, a.campaign_rules(cid)["nums"]
             for v in f.getlist("pc"):
                 if not v.isdigit() or int(v) not in chars:
                     continue
@@ -145,8 +142,8 @@ def install(a):
                 con = next((a.dnd_data.mod(x["score"]) for x in ch["calc"]["abilities"] if x["id"] == "con"), 0)
                 n += 1
                 runners.append({"id": n, "key": f"pc:{ch['id']}", "owner": ch["owner_id"], "name": ch["name"], "side": side,
-                                "pos": start_pos(f.get(f"pos_pc_{v}"), side, gap), "speed": int(ch["calc"].get("speed") or 30), "free": free_dashes(con),
-                                "dashes": 0, "exh": 0, "out": False, "pp": int(ch["calc"].get("passive") or 10), "con": con})
+                                "pos": start_pos(f.get(f"pos_pc_{v}"), side, gap), "speed": int(ch["calc"].get("speed") or 30), "free": free_dashes(con, nums),
+                                "dashes": 0, "exh": CR.tired_already(a, f"pc:{ch['id']}"), "out": False, "pp": int(ch["calc"].get("passive") or 10), "con": con})
             for i, name in enumerate(f.getlist("foe_name")):
                 name = " ".join(name.split())[:60]
                 if not name:
@@ -161,12 +158,16 @@ def install(a):
                     walk = int(re.search(r"(\d+)", (mon or {}).get("speed") or "30").group(1))
                     from turntables.monsters_plus import passive_perception
                     runners.append({"id": n, "key": "", "owner": None, "name": name + (f" {k + 1}" if count > 1 else ""), "side": side,
-                                    "pos": start_pos((f.getlist("foe_pos") + [""] * 99)[i], side, gap), "speed": walk, "free": free_dashes(con),
+                                    "pos": start_pos((f.getlist("foe_pos") + [""] * 99)[i], side, gap), "speed": walk, "free": free_dashes(con, nums),
                                     "dashes": 0, "exh": 0, "out": False, "pp": passive_perception(mon) if mon else 10, "con": con})
             if not any(r["side"] == "quarry" for r in runners) or not any(r["side"] == "pursuer" for r in runners):
                 flash("Для погони нужны хотя бы один беглец и один преследователь.", "error")
                 return back
-            d = {"on": True, "terrain": f.get("terrain") if f.get("terrain") in VC.TERRAINS else "city", "round": 1, "runners": runners, "last": None}
+            where = CT.take(get_db(), f.get("terrain"))
+            if where is None:
+                flash("Этой таблицы для погони больше нет. Выберите местность заново.", "error")
+                return back
+            d = dict({"on": True, "round": 1, "runners": runners, "last": None, "nums": RN.snap(nums)}, **where)
             save(cid, d)
             usual = all(r["pos"] == (gap if r["side"] == "quarry" else 0) for r in runners)
             a.log_event(cid, "🏃 Погоня: " + ", ".join(r["name"] for r in runners if r["side"] == "quarry") + " убегает от "
@@ -190,60 +191,62 @@ def install(a):
         if act == "round":
             d["round"] = int(d.get("round", 1)) + 1
             d["ask"] = None
-        elif act == "terrain" and f.get("terrain") in VC.TERRAINS:
-            d["terrain"] = f.get("terrain")
+        elif act == "terrain":
+            where = CT.take(get_db(), f.get("terrain"))
+            if where is None:
+                flash("Этой таблицы для погони больше нет.", "error")
+                return back
+            d.update(where)
         else:
-            r = next((x for x in d["runners"] if x["id"] == f.get("id", type=int)), None)
+            r, nums = next((x for x in d["runners"] if x["id"] == f.get("id", type=int)), None), CR.nums(d)
             if r is None:
                 abort(404)
+            dash_dc = nums["dash_dc"]
             if act in ("move", "dash"):
                 step = r["speed"] * (2 if act == "dash" else 1)
                 r["pos"] += step
                 if act == "dash":
                     r["dashes"] += 1
-                    if r["dashes"] > r["free"]:          # сверх бесплатных — проверка Телосложения Сл 10, провал — истощение (1.3)
+                    if r["dashes"] > r["free"]:          # сверх бесплатных — проверка Телосложения, провал — истощение (1.3)
                         ch = a.get_character(int(r["key"][3:])) if r.get("key", "").startswith("pc:") else None
-                        asked = CR.ask_roll(a, cid, ch, "ability", "con", DASH_DC, f"Погоня: рывок сверх бесплатных ({r['dashes']} из {r['free']}). Провал — уровень истощения.",
+                        asked = CR.ask_roll(a, cid, ch, "ability", "con", dash_dc, f"Погоня: рывок сверх бесплатных ({r['dashes']} из {r['free']}). Провал — уровень истощения.",
                                          {"chase_exh": r["id"]}) if ch else None
                         if asked:
                             r["con_wait"] = True
-                            flash(f"{r['name']}: рывок сверх бесплатных — у игрока окно проверки Телосложения Сл {DASH_DC}.", "ok")
+                            flash(f"{r['name']}: рывок сверх бесплатных — у игрока окно проверки Телосложения Сл {dash_dc}.", "ok")
                         else:
                             r["con_due"] = True
                             flash(f"{r['name']}: рывок сверх бесплатных — впишите к20 проверки Телосложения в строке.", "ok")
-                d["ask"] = {"id": r["id"], "name": r["name"]}      # конец хода бегущего — «Осложнение: попросить к20»
+                CR.turn_done(d, r)             # конец хода бегущего — «Осложнение: попросить к20»
             elif act == "exh":
                 notes = []
-                add_exhaustion(cid, r, notes)
+                add_exhaustion(d, r, notes)
                 a.log_event(cid, notes, kind="combat")
-            elif act == "con":             # проверка Телосложения существа после лишнего рывка: к20 + Тел против Сл 10
+            elif act == "con":             # проверка Телосложения существа после лишнего рывка: к20 + Тел против Сл
                 roll = f.get("con_roll", type=int)
                 if roll is None or not 1 <= roll <= 20:
                     flash("Проверка Телосложения: впишите число от 1 до 20.", "error")
                     return back
                 r.pop("con_due", None)
                 total, notes = roll + int(r.get("con") or 0), []
-                notes.append(f"🏃 {r['name']}: проверка Телосложения {total} — " + ("провал" if total < DASH_DC else "выдержана"))
-                if total < DASH_DC:
-                    add_exhaustion(cid, r, notes)
+                notes.append(f"🏃 {r['name']}: проверка Телосложения {total} — " + ("провал" if total < dash_dc else "выдержана"))
+                if total < dash_dc:
+                    add_exhaustion(d, r, notes)
                 a.log_event(cid, notes, kind="combat")
             elif act == "noask":
                 d["ask"] = None
             elif act == "out":
                 r["out"] = not r.get("out")
-            elif act == "comp":
-                roll = f.get("roll", type=int)
-                if roll is None or not 1 <= roll <= 20:
-                    flash("Осложнение: впишите число от 1 до 20.", "error")
+            elif act in ("comp", "trouble"):      # comp — к20 сходившего, осложнение следующему (или to); trouble — самому участнику
+                roll, die = f.get("roll", type=int), CT.die(d)
+                if roll is None or not 1 <= roll <= die:
+                    flash(f"Осложнение: впишите число от 1 до {die}.", "error")
                     return back
-                text = VC.complication(d.get("terrain", "city"), roll) or "Без осложнений."
-                d["last"] = {"who": r["name"], "roll": roll, "text": text, "rid": r["id"], "n": int((d.get("last") or {}).get("n") or 0) + 1}
-                d["ask"] = None
-                if f.get("open") != "0":      # спасбросок или проверка героя — сразу окном у игрока (из вариантов — лучший)
-                    asked = CR.open_for_player(a, cid, r.get("key", ""), r["name"], text, {"chase": r["id"]})
-                    if asked:
-                        d["last"]["asked"] = asked
-                a.log_event(cid, f"🏃 Осложнение у {r['name']} (к20: {roll}): {text}", kind="combat")
+                clear = CT.row(d, roll) is None
+                # спасбросок или проверка героя — сразу окном у игрока (из вариантов — лучший)
+                hit = CT.strike(a, cid, d, r, roll, r["id"] if act == "trouble" else f.get("to", type=int), f.get("open") != "0")
+                a.log_event(cid, f"🏃 {r['name']}: к{die} {roll}, без осложнений" if clear else
+                            f"🏃 Осложнение, {hit['name']}: {d['last']['text']} (к{die}: {roll}" + (f", бросок: {r['name']})" if hit is not r else ")"), kind="combat")
             elif act == "hide":
                 stealth = f.get("stealth", type=int)
                 if stealth is None:

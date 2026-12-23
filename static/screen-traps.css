@@ -1,0 +1,40 @@
+/* Карточки ловушек на ширме и их окно (templates/_screen_traps.html, _screen_trap_dlg.html, static/screen-traps.js). Только у Мастера.
+   Сама карточка — .ref-card (static/reference.css), окно — .brf-dlg и .scr-dlg. */
+.trp-h { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2) var(--sp-4); margin: var(--sp-5) 0 var(--sp-3); }
+.trp-h > .ref-h, .trp-h > .btn { margin: 0; }
+.trp .ref-cards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); }
+.trp-card { display: flex; flex-direction: column; }
+.trp-card.is-own { border-color: var(--accent); }
+.trp-card .scr-mark { margin-left: var(--sp-1); }
+.trp-acts { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: auto; padding-top: var(--sp-3); }
+.trp-acts .btn { margin: 0; }
+.trp-hidden { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin: var(--sp-4) 0 0; }
+.trp-hidden .chip { min-height: 2.2rem; margin: 0; cursor: pointer; }
+.trp-hidden .ic { width: 1em; height: 1em; vertical-align: -.15em; }
+
+.secret-add { scroll-margin-top: 9rem; }      /* «В сцену»: форма «Отряда» встаёт под липкой шапкой */
+
+.trp-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-4) var(--sp-3); }
+.trp-grid > label { display: flex; flex-direction: column; justify-content: flex-end; gap: var(--sp-2); min-width: 0; margin: 0; color: var(--text); font: 600 var(--fs-sm)/1.3 var(--font-ui); }
+.trp-grid > label[hidden] { display: none; }
+.trp-grid > .trp-2 { grid-column: span 2; }
+.trp-grid > .trp-a { grid-column: 1 / span 2; }      /* с этого поля начинается строка */
+.trp-grid > .trp-w { grid-column: 1 / -1; }
+.trp-grid :is(input, select, textarea) { width: 100%; min-height: var(--touch); margin: 0; }
+.trp-dlg .trp-grid textarea { resize: vertical; overflow: auto; }
+.trp-dlg .scr-note span[hidden] { display: none; }
+.trp-err { margin: var(--sp-4) 0 0; }
+.trp-err[hidden] { display: none; }
+.trp-pick { width: min(26rem, calc(100vw - 1.5rem)); }
+.trp-pick h2 { margin-top: 0; }
+.trp-list { display: grid; gap: var(--sp-2); }
+.trp-list .btn { justify-content: flex-start; min-height: var(--touch); margin: 0; text-align: left; }
+@media (max-width: 600px) {
+  .trp-acts { flex-wrap: nowrap; }
+  .trp-acts .btn { flex: 1; padding-inline: var(--sp-2); }
+  .trp-acts .ic { display: none; }
+  .trp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .trp-grid > :is(.trp-2, .trp-a) { grid-column: auto; }
+  .trp-grid > .trp-lead { grid-column: 1 / -1; }
+}
+@media (pointer: coarse) { .trp-hidden .chip { min-height: var(--touch); } }

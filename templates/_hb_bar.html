@@ -6,7 +6,7 @@
     {%- if hb.offer %}<span class="hb-tag hb-tag-offer">{{ icon('u-chat') }} Ждёт Мастера</span>
     {%- elif hb.own %}<span class="hb-tag hb-tag-own">{{ icon('u-quill') }} Своё Мастера</span>
     {%- elif hb.hidden %}<span class="hb-tag hb-tag-hidden">{{ icon('u-eye-off') }} Нет в мире</span>
-    {%- elif hb.fields %}<span class="hb-tag hb-tag-edit">{{ icon('u-edit') }} Изменено Мастером</span>
+    {%- elif hb.fields or text_changed_short(sec, rid) %}<span class="hb-tag hb-tag-edit">{{ icon('u-edit') }} Изменено Мастером</span>{% if not hb.fields %} <span class="hb-note">кратко</span>{% endif %}
     {%- endif %}
     {%- if hb.row and hb.row.note and is_admin %}<span class="hb-note">{{ hb.row.note }}
       {%- if hb.offer and hb.row.for_char %} · <a href="{{ url_for('character_view', cid=hb.row.for_char) }}#ref-offers">решить в карточке героя</a>{% endif %}</span>{% endif %}

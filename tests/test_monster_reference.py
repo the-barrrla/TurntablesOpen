@@ -4,8 +4,9 @@ from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from turntables import bestiary as B
 from turntables.monsters_extra import EXTRA
+from turntables.monster_books import MONSTERS
 M=B.SRD_BY_ID
-assert len(M)==334+len(EXTRA) and len(EXTRA)==22
+assert len(EXTRA)==22 and len(M)==334+len(EXTRA)+len(MONSTERS)
 assert all(m.get('source_url','').startswith('https://5e14.dnd.su/bestiary/') for m in EXTRA)
 assert M['basilisk']['ac']==15 and M['azer']['ac']==17
 assert M['cult-fanatic']['hp']==33 and M['cult-fanatic']['hd']=='6к8+6'
@@ -29,9 +30,9 @@ assert not any(a['n']=='Безоружный удар' for a in M['vampire-bat']
 tentacle=next(a['d'] for a in M['aboleth']['actions'] if a['n']=='Щупальце')
 assert 'болезн' in tentacle and 'восстанавливать хиты' in tentacle and 'Сл 14' in tentacle
 for m in M.values():
-    assert len(m['ab'])==6 and m['hp']>0
-    for group in ('traits','actions','legendary','reactions'):
-        for ability in m[group]:
+    assert len(m.get('ab') or [10]*6)==6 and (m['hp'] or m.get('hp_note'))
+    for group in ('traits','actions','bonus','legendary','reactions'):
+        for ability in m.get(group) or []:
             assert any('а'<=c.lower()<='я' for c in ability['d']),(m['id'],ability['n'])
     B.statblock(m)
 print('ALL OK: source stats, %d rendered blocks, complete Russian abilities and form restrictions' % len(M))

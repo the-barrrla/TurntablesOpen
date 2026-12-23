@@ -16,6 +16,7 @@ import secrets as pysecrets
 
 from flask import abort, g, request
 
+from . import trap_rules as TR
 from . import vtt_geom as G
 
 SCHEMA = """
@@ -52,8 +53,11 @@ def clean_props(kind, f, old):
     text("name", 60)
     text("text", 600)
     num("dc", 0, 40)
+    if f.get("find") in TR.FIND:
+        p["find"] = f.get("find")
     if kind == "trap":
         text("effect", 300)
+        text("note", 1200)
         num("dc_disarm", 0, 40)
         if f.get("stop") is not None:
             p["stop"] = f.get("stop") == "1"
@@ -128,12 +132,12 @@ def install(a, K):
                     return 0
         return 255
 
-    def passive_of(cid, chid):
+    def passive_of(cid, chid, find="per"):
         cache = g.setdefault("_vtt_passive", {})
         if chid not in cache:
             chars = a.load_characters("c.id = ? AND c.campaign_id = ?", (chid, cid), everyone=True)      # расчёт: число наружу не идёт
-            cache[chid] = int(chars[0]["calc"].get("passive") or 10) if chars else 10
-        return cache[chid]
+            cache[chid] = {k: TR.passive(chars[0]["calc"] if chars else {}, k) for k in TR.FIND}
+        return cache[chid].get(find, cache[chid]["per"])
 
     def whisper(cid, uid, body):
         """Тайное послание игроку — существующим механизмом сайта."""
@@ -145,14 +149,14 @@ def install(a, K):
         db.execute("INSERT INTO gm_message_to (message_id, user_id) VALUES (?, ?)", (mid, uid))
 
     def targets(m):
-        """Всё скрытое, что можно заметить: [(вид записи, id, название, Сл, текст, точки)]."""
+        """Всё скрытое, что можно заметить: [(вид записи, id, название, Сл, текст, точки, чем — Восприятие или Анализ)]."""
         out = []
         for o in objs(m["id"]):
             p = jload(o["props"])
             if o["vis"] == "gm" and p.get("dc"):
-                out.append(("shape", o["id"], p.get("name") or KINDS[o["layer"]], p["dc"], p.get("text", ""), centers(m, o)))
+                out.append(("shape", o["id"], p.get("name") or KINDS[o["layer"]], p["dc"], p.get("text", ""), centers(m, o), p.get("find", "per")))
         for w in get_db().execute("SELECT * FROM vtt_walls WHERE map_id = ? AND kind = 'secret' AND dc_find > 0", (m["id"],)):
-            out.append(("wall", w["id"], "Тайная дверь", w["dc_find"], "Вы замечаете тайную дверь.", [((w["x1"] + w["x2"]) / 2, (w["y1"] + w["y2"]) / 2)]))
+            out.append(("wall", w["id"], "Тайная дверь", w["dc_find"], "Вы замечаете тайную дверь.", [((w["x1"] + w["x2"]) / 2, (w["y1"] + w["y2"]) / 2)], "per"))
         return out
 
     def check(m, c, only=None, anywhere=False):
@@ -169,7 +173,7 @@ def install(a, K):
         have = {(r["kind"], r["obj_id"], r["character_id"]) for r in db.execute("SELECT kind, obj_id, character_id FROM vtt_noticed WHERE map_id = ?", (m["id"],))}
         per_ft = (m["grid_ft"] or 5) / (m["grid_px"] or 70.0)
         made = 0
-        for kind, oid, name, dc, text, pts in tg:
+        for kind, oid, name, dc, text, pts, find in tg:
             res = []
             for t, chid, hname, owner in hs:
                 if (kind, oid, chid) in have:
@@ -181,17 +185,18 @@ def install(a, K):
                         best = max(best, 255 if anywhere and K.fog_mode(m) not in ("vision", "both") else sees(m, t, x, y, oid if kind == "wall" else None))
                 if not best:
                     continue                      # ещё не подошёл или не видит: проверка впереди
-                total = passive_of(cid, chid) - (5 if best < 255 else 0)
+                dim = best < 255 and find != "inv"          # сумрак мешает смотреть, а не соображать
+                total = passive_of(cid, chid, find) - (5 if dim else 0)
                 ok = total >= dc
                 db.execute("INSERT OR REPLACE INTO vtt_noticed (map_id, kind, obj_id, character_id, ok, total, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
                            (m["id"], kind, oid, chid, int(ok), total, now()))
-                res.append((hname, total, ok, owner, best < 255))
+                res.append((hname, total, ok, owner, dim))
                 made += 1
             if not res:
                 continue
             yes = [f"{n} ({v} ≥ {dc}{', в сумраке −5' if dim else ''})" for n, v, ok, _, dim in res if ok]
             no = [f"{n} ({v}{', в сумраке −5' if dim else ''})" for n, v, ok, _, dim in res if not ok]
-            K.write_op(m, "note", [], label=f"⚠ {name} (Сл {dc}): " + "; ".join(x for x in ("заметили — " + ", ".join(yes) if yes else "", "не заметили — " + ", ".join(no) if no else "") if x))
+            K.write_op(m, "note", [], label=f"⚠ {name} ({'Анализ ' if find == 'inv' else ''}Сл {dc}): " + "; ".join(x for x in ("заметили — " + ", ".join(yes) if yes else "", "не заметили — " + ", ".join(no) if no else "") if x))
             for n, v, ok, owner, dim in res:
                 if ok:
                     whisper(cid, owner, f"{n} замечает: {text}" if text else f"{n} замечает что-то необычное: {name.lower()}.")
@@ -243,7 +248,7 @@ def install(a, K):
                 rows.append(d)
                 continue
             d = {"id": o["id"], "k": o["layer"], "cells": [list(x) for x in cells], "vis": o["vis"], "seen": seen.get(("shape", o["id"]), [])}
-            d.update({k: p.get(k) for k in ("name", "dc", "text", "state", "effect", "dc_disarm", "stop", "locked", "dc_pick", "coins", "items", "links") if p.get(k) is not None})
+            d.update({k: p.get(k) for k in ("name", "dc", "find", "text", "state", "effect", "note", "dc_disarm", "stop", "locked", "dc_pick", "coins", "items", "links") if p.get(k) is not None})
             rows.append(d)
         out["secrets"] = rows
         if role == "gm":

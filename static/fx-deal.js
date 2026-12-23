@@ -30,11 +30,13 @@
   function rgb(hex) { var n = parseInt(hex.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
   function plural(n, a, b, c) { var m = n % 10, h = n % 100; return m === 1 && h !== 11 ? a : m >= 2 && m <= 4 && (h < 12 || h > 14) ? b : c; }
   function itemText(it) { return it.n + (it.q > 1 ? ' ×' + it.q : ''); }
+  // картинка вещи перед названием (turntables/item_pics.py)
+  function picOf(it) { var p = it.p; return p ? '<span class="fxld-pic">' + (p.i ? '<svg aria-hidden="true"><use href="' + esc(p.i) + '"></use></svg>' : '<img src="' + esc(p.s) + '" alt="">') + '</span>' : ''; }
   function best(h) { return (h.items || []).reduce(function (m, it) { return Math.max(m, +it.r || 0); }, -1); }
   function chips(h, max) {
     max = max || MAXI;
     var its = h.items || [], out = its.slice(0, max).map(function (it, j) {
-      return '<i class="fxld-chip r' + (+it.r || 0) + '" data-j="' + j + '">' + esc(itemText(it)) + '</i>';
+      return '<i class="fxld-chip r' + (+it.r || 0) + '" data-j="' + j + '">' + picOf(it) + esc(itemText(it)) + '</i>';
     });
     if (its.length > max) out.push('<i class="fxld-chip more">+' + (its.length - max) + '</i>');
     if (h.coins) out.push('<i class="fxld-chip coin">' + esc(h.coins) + '</i>');

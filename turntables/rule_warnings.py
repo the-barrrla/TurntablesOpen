@@ -15,6 +15,8 @@ import re
 
 from flask import abort, request
 
+from turntables.reference_texts import original
+
 STEMS_SKIP = {"стоящ", "стоим", "общей", "котор", "кажды", "немно", "расхо", "минимум", "как", "заклин"}
 
 
@@ -41,7 +43,7 @@ def coin_material(sp, slot_lvl):
     if not m:
         return None
     gp = int(m.group(1))
-    up = COIN_UP.search(sp.get("higher") or "")
+    up = COIN_UP.search(original(sp.get("higher") or ""))
     if up and slot_lvl > sp["level"]:
         gp += int(up.group(1)) * (slot_lvl - sp["level"])
     return gp
@@ -76,7 +78,7 @@ def unproficient_armor(items, calc):
         if not d.get("equipped") or i["kind"] not in ("armor", "shield"):
             continue
         cat = "shield" if i["kind"] == "shield" else d.get("armor_cat") or ""
-        if cat and f"armor:{cat}" not in owned:
+        if cat and cat != "cloth" and f"armor:{cat}" not in owned:
             return i["name"]
     return ""
 

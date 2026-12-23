@@ -245,6 +245,12 @@
     return t ? things(t) + (c ? ' и монеты' : '') : 'монеты';
   }
   function artOf(it) { return it.k === 'coins' ? (rk(it) >= 1 ? ART.hoard : ART.coins) : ART[it.k] || ART.other; }
+  // у вещи своя картинка или значок (turntables/item_pics.py) — на карте они, крупно
+  function faceOf(it) {
+    var p = it.p;
+    if (p && p.v) return '<i class="fxg-pic-bg" style="background-image:url(&quot;' + esc(p.s) + '&quot;)"></i><img class="fxg-pic" src="' + esc(p.v) + '" alt="">';
+    return p && p.i ? '<svg class="fxg-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="' + esc(p.i) + '"></use></svg>' : '<svg viewBox="0 0 64 64" aria-hidden="true">' + artOf(it) + '</svg>';
+  }
   function rk(it) { var r = Math.round(+it.r || 0); return r < 0 ? 0 : r > 4 ? 4 : r; }
   function many(n, one, few, lots) { var m = n % 100, k = n % 10; return n + ' ' + (m > 10 && m < 20 ? lots : k === 1 ? one : k >= 2 && k <= 4 ? few : lots); }
   function things(n) { return many(n, 'предмет', 'предмета', 'предметов'); }
@@ -282,7 +288,7 @@
     return '<div class="fxg-slot r' + r + '" data-i="' + i + '" style="--i:' + i + '"><i class="fxg-halo"></i>' +
       '<div class="fxg-fly" style="--z:' + H.rnd(-40, 40).toFixed(0) + 'deg"><button type="button" class="fxg-card" aria-label="Карта ' + (i + 1) + ' из ' + n + ', закрыта">' +
       '<span class="fxg-face fxg-back">' + backHTML(r) + '</span>' +
-      '<span class="fxg-face fxg-front">' + frameHTML(r) + '<span class="fxg-art"><svg viewBox="0 0 64 64" aria-hidden="true">' + artOf(it) + '</svg></span>' +
+      '<span class="fxg-face fxg-front">' + frameHTML(r) + '<span class="fxg-art">' + faceOf(it) + '</span>' +
       '<small>' + (it.k === 'coins' ? 'Монеты' : RAR[r][1]) + '</small><b style="--fz:' + sizeOf(name, [[14, 1.7], [26, 1.42], [44, 1.18], [999, 1]]) + 'em">' + esc(name) + (it.q > 1 ? ' <em>×' + (+it.q) + '</em>' : '') + '</b>' +
       (it.s ? '<span class="fxg-desc' + (it.k === 'coins' ? ' sum' : '') + '"' + (name.length > 26 ? ' style="--dl:2"' : '') + '>' + esc(it.s) + '</span>' : '') + '<i class="fxg-shine"></i></span></button></div>' +
       '<i class="fxg-flash"></i><i class="fxg-shock"></i></div>';

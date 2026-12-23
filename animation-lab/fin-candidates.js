@@ -41,7 +41,7 @@
     "fin-bleed": [["fin-bleed/eleven-1", -6.5], ["fin-bleed/eleven-2", -6.5], ["fin-bleed/moss-1", 0], ["fin-bleed/moss-2", -0.2], ["fin-bleed/sa3-1", 0], ["fin-bleed/sa3-2", -3.9], ["fin-bleed/moss-3", 0]],
     "fin-sink": [["fin-sink/eleven-2", -12.7], ["fin-sink/eleven-1", -10.7], ["fin-sink/moss-1", -11.0], ["fin-sink/sa3-1", -6.5], ["fin-sink/sa3-2", -9.4], ["fin-sink/moss-2", -8.4], ["fin-sink/moss-3", -10.1]],
     "fin-explode": [["fin-explode/eleven-1", -10.8], ["fin-explode/eleven-2", -11.3], ["fin-explode/sa3-1", -7.5], ["fin-explode/sa3-2", -7.6], ["fin-explode/moss-1", -7.6], ["fin-explode/moss-2", -7.6], ["fin-explode/moss-3", -7.7]],
-    "fin-crater": [["fin-crater/fresh-2", -4.6], ["fin-crater/fresh-1", -4.5], ["fin-crater/fresh-3", -3.7]],
+    "fin-crater": [["fin-crater/fresh-2", -4.6]],
     "fin-holes": [["fin-holes/eleven-1", -11.7], ["fin-holes/eleven-2", -13.4], ["fin-holes/sa3-1", -9.4], ["fin-holes/sa3-2", -9.5], ["fin-holes/moss-1", -9.1], ["fin-holes/moss-2", -8.9], ["fin-holes/moss-3", -7.2]],
     "fin-rainbow": [["fin-rainbow/eleven-1", -14.9], ["fin-rainbow/eleven-2", -15.9], ["fin-rainbow/sa3-1", -8.9], ["fin-rainbow/sa3-2", -8.9], ["fin-rainbow/moss-1", -8.9], ["fin-rainbow/moss-2", -9.1], ["fin-rainbow/moss-3", -8.6]],
     "fin-disintegrate": [["fin-disintegrate/eleven-2", -12.5], ["fin-disintegrate/eleven-1", -13.6], ["fin-disintegrate/moss-1", -6.2], ["fin-disintegrate/moss-2", -8.6], ["fin-disintegrate/moss-3", -8.6]],

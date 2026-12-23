@@ -35,6 +35,8 @@
     </div>
     <label>Заметка для себя <span class="muted small">(когда бросать, что учесть)</span>
       <textarea name="note" rows="2" maxlength="1000">{{ t.note }}</textarea></label>
+    <div class="rte-chase"><label class="check"><input type="checkbox" name="chase" value="1"{{ ' checked' if t.chase }}> Для погони</label>
+      <p class="muted small">Таблица появится в выборе местности, когда вы начинаете погоню. Название увидят игроки. Число, которого нет ни в одной строке, — без осложнений. Спасбросок и проверку из действия строки сайт сам откроет у игрока.</p></div>
   </section>
 
   <section class="card">

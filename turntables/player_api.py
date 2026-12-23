@@ -61,7 +61,7 @@ def register(app, core):
         options.pop('ch', None)
         options = without_secrets(options)
         return native({'options': options, 'targets': A.action_participants(c),
-                       'conditions': A.dnd_data.CONDITIONS, 'effects': A.EFFECTS})
+                       'conditions': A.conds_for(c['id'])['conditions'], 'effects': A.EFFECTS})
 
     def track(chid):
         allowed = {'conc_start', 'conc_end', 'conc_ok', 'conc_fail', 'death_roll', 'exhaustion',

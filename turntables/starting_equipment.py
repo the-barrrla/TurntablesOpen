@@ -7,13 +7,13 @@ this schema. Equipment is granted only by the new-character transaction.
 import random
 from collections import Counter
 from werkzeug.datastructures import MultiDict
-from turntables import dnd_data as D, inventory as I
+from turntables import backgrounds_data, dnd_data as D, inventory as I
 from turntables.proficiencies import MUSIC
 
 CATALOG = {**I.WEAPONS, **I.ARMOR, **I.GEAR}
-SIMPLE = [k for k, v in I.WEAPONS.items() if v['category'] == 'simple']
-MARTIAL = [k for k, v in I.WEAPONS.items() if v['category'] == 'martial']
-MELEE = [k for k, v in I.WEAPONS.items() if not v.get('ranged')]
+SIMPLE = [k for k, v in I.WEAPONS.items() if v['category'] == 'simple' and not v.get('book')]
+MARTIAL = [k for k, v in I.WEAPONS.items() if v['category'] == 'martial' and not v.get('book')]
+MELEE = [k for k, v in I.WEAPONS.items() if not v.get('ranged') and not v.get('book')]
 ARCANE = ['focus-crystal', 'focus-orb', 'focus-rod', 'focus-staff', 'focus-wand']
 HOLY = ['holy-amulet', 'holy-emblem', 'holy-reliquary']
 DRUID = ['druid-mistletoe', 'druid-totem', 'druid-staff', 'druid-wand']
@@ -160,29 +160,36 @@ BACKGROUND_KIT = {
     'noble': (25, ['clothes-fine', 'signet-ring', _own('Свиток с генеалогическим древом'), 'pouch']),
     'knight': (25, ['clothes-fine', 'signet-ring', _own('Свиток с родословной'), _own('Знак расположения', note='от дамы сердца или покровителя'), 'pouch']),
     'outlander': (10, ['quarterstaff', 'hunting-trap', _own('Трофей с убитого животного'), 'clothes-travelers', 'pouch']),
-    'sage': (10, ['ink', 'ink-pen', _own('Небольшой нож'), _own('Письмо от мёртвого коллеги', note='с вопросом, на который вы пока не можете ответить'), 'clothes-common', 'pouch']),
+    'sage': (10, ['ink', 'ink-pen', 'small-knife', _own('Письмо от мёртвого коллеги', note='с вопросом, на который вы пока не можете ответить'), 'clothes-common', 'pouch']),
     'sailor': (10, ['club', 'rope-silk', _own('Талисман', note='кроличья лапка, камень с дыркой или безделушка'), 'clothes-common', 'pouch']),
     'soldier': (10, [_own('Знак отличия'), _own('Трофей с убитого врага', note='кинжал, сломанный клинок или кусок знамени'), {'pick': 'tools'}, 'clothes-common', 'pouch']),
     'urchin': (10, [_own('Маленький нож'), _own('Карта родного города'), _own('Ручная мышь'), _own('Безделушка в память о родителях'), 'clothes-common', 'pouch']),
 }
 BACKGROUND_KIT['spy'] = BACKGROUND_KIT['criminal']
 BACKGROUND_KIT['pirate'] = BACKGROUND_KIT['sailor']
+BACKGROUND_KIT.update(backgrounds_data.KITS)      # предыстории из дополнений
 
 
 def background_kit(bg_id, data):
-    """Что даёт предыстория: (золото, [(id справочника | None, название, количество, заметка)]). Инструмент «на выбор» —
+    """Что даёт предыстория: (монеты — золотые числом или {"sp": 1}, [(id справочника | None, название, количество, заметка)]). Инструмент «на выбор» —
     тот, владение которым игрок выбрал у предыстории; если выбор ещё не сделан — предмет-напоминание. Копия предыстории
     («Своя на основе») даёт то же, что основа, пока Мастер не очистил у неё поле «Снаряжение»."""
     rec = D.BACKGROUNDS_BY_ID.get(bg_id) or {}
-    kit = rec['like'] if rec.get('like') and rec.get('equipment') else bg_id
-    if kit not in BACKGROUND_KIT:
-        return 0, []
-    gold, items = BACKGROUND_KIT[kit]
+    if 'kit' in rec:                              # вещи и монеты задал Мастер (turntables/background_edit.py)
+        gold, items = rec['kit']['coins'], rec['kit']['items']
+        gold = gold.get('gp', 0) if set(gold) <= {'gp'} else dict(gold)
+    else:
+        kit = rec['like'] if rec.get('like') and rec.get('equipment') else bg_id
+        if kit not in BACKGROUND_KIT:
+            return 0, []
+        gold, items = BACKGROUND_KIT[kit]
     picks = (data.get('proficiency_choices') or {}) if isinstance(data, dict) else {}
     out = []
     for it in items:
         if isinstance(it, str):
             out.append((it, CATALOG[it]['name'], 1, ''))
+        elif it.get('id') in CATALOG:
+            out.append((it['id'], CATALOG[it['id']]['name'], it['qty'], it['note']))
         elif 'pick' in it:
             chosen = [x[5:] for x in picks.get(f"bg:{bg_id}:{it['pick']}", []) if x.startswith('tool:') and x[5:] in CATALOG]
             if chosen:
@@ -195,13 +202,14 @@ def background_kit(bg_id, data):
 
 
 def grant_background(db, character_id, bg_id, data, calc, timestamp, sort_from=100):
-    """Кладёт вещи предыстории в инвентарь нового героя; возвращает золото из кошеля (его добавляют к монетам)."""
+    """Кладёт вещи предыстории в инвентарь нового героя; возвращает монеты кошеля {"gp": 10} (их добавляют к монетам)."""
     import json
     gold, items = background_kit(bg_id, data)
     for number, (ident, name, qty, note) in enumerate(items):
         if ident:
             form = I.catalog_form(CATALOG[ident]['name'])
             form['qty'] = str(qty)
+            if note: form['notes'] = note
         else:
             form = dict(name=name, kind='other', qty=str(qty), weight='0', notes=note)
         iname, kind, iqty, weight, d = I.clean_item(MultiDict(form))
@@ -210,4 +218,4 @@ def grant_background(db, character_id, bg_id, data, calc, timestamp, sort_from=1
         d['from_background'] = True
         db.execute("INSERT INTO items (owner_kind,owner_id,name,kind,qty,weight,data,sort,created_at) VALUES ('pc',?,?,?,?,?,?,?,?)",
                    (character_id, iname, kind, iqty, weight, json.dumps(d, ensure_ascii=False), sort_from + number, timestamp))
-    return gold
+    return gold if isinstance(gold, dict) else {'gp': gold}

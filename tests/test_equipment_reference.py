@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from turntables import inventory as I
-assert len(I.WEAPONS)==37 and len(I.ARMOR)==13 and len(I.GEAR)==221
+assert len([w for w in I.WEAPONS.values() if not w.get('opt') and not w.get('book')])==37 and len([a for a in I.ARMOR.values() if not a.get('book')])==13 and len([g for g in I.GEAR.values() if not g.get('opt') and not g.get('book')])==221
 # наборы: у каждого — состав из вещей справочника, и вместе они весят ровно столько, сколько набор
 packs=[g for g in I.GEAR.values() if g['id'].startswith('pack-')]
 assert len(packs)==7 and all(g.get('contents') for g in packs)
@@ -38,7 +38,7 @@ form=I.catalog_form('Палочка огненных шаров')
 assert form['charges_max']=='7' and form['recharge']=='1к6+1' and form['charge_risk']=='1' and form['attunement']=='1'
 assert 'charges_max' not in I.catalog_form('Зелье полёта') and I.catalog_form('Палочка секретов').get('attunement') is None
 form=I.catalog_form('Посох лечения')
-assert form['charges_max']=='10' and form['recharge']=='1к6+4' and form['attunement']=='1' and form['kind']=='magic' and form['notes']
+assert form['charges_max']=='10' and form['recharge']=='1к6+4' and form['attunement']=='1' and form['kind']=='weapon' and form['notes']
 assert 'notes' not in I.catalog_form('Посох магов') and I.catalog_form('Посох магов')['charge_risk']==''   # 2000+ знаков — по ссылке
 print('ALL OK: 264 entries, bundle units, tool identity, full net rules, SRD potions, scrolls, wands and staffs')
 print('ALL OK')

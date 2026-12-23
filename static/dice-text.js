@@ -167,7 +167,11 @@
       if (named0) return {title: named0.slice(0, 70), sub: ''};
     }
     var holder = btn.closest('article, section, dialog, .card, main'), dd = btn.closest('dd');
-    sub = headText(holder && holder.querySelector('.ref-title, h1, h2, h3')) || headText(doc.querySelector('main h1')) || clean(doc.title).slice(0, 70);
+    // заголовки чужих окон внутри записи («Фото» у Мастера стоит раньше названия) не в счёт
+    var head = holder && Array.prototype.filter.call(holder.querySelectorAll('.ref-title, h1, h2, h3'), function (h) {
+      var d = h.closest('dialog'); return !d || d.contains(btn);
+    })[0];
+    sub = headText(head) ||headText(doc.querySelector('main h1')) || clean(doc.title).slice(0, 70);
     var named = btn.closest('details.spell, details.ref-feat, .sheet-features > li');
     if (named) title = headText(named.querySelector('summary b, .sheet-feature-title > b'));
     else if (dd && dd.previousElementSibling && dd.previousElementSibling.tagName === 'DT') title = headText(dd.previousElementSibling);

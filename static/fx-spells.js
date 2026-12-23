@@ -259,6 +259,11 @@
   DMG.spells = Object.keys(SPELLS);
   DMG.spellType = function (id) { return SPELLS[id] ? SPELLS[id].t.split('+') : null; };      // типы урона заклинания (для финала)
 
+  // лучевое оружие из «Руководства Мастера» — тем же лучом, что у заклинаний
+  DMG.add('w:laser-pistol', build({m: 'beam', t: 'radiant', color: '#ff5a4a', thin: 1, sound: 'dmg-sp-ray-of-frost'}));
+  DMG.add('w:laser-rifle', build({m: 'beam', t: 'radiant', color: '#ff5a4a', sound: 'dmg-sp-ray-of-frost'}));
+  DMG.add('w:antimatter-rifle', build({m: 'beam', t: 'necrotic', color: '#8f6bff', dust: 1, min: 'normal', sound: 'dmg-sp-disintegrate'}));
+
   /* ---------- умения ---------- */
   DMG.add('f:divine-smite', build({m: 'smite', t: 'radiant', sound: 'dmg-sp-divine-smite', min: 'normal'}));
   DMG.add('f:sneak-attack', function (d, tier, sh) {

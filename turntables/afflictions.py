@@ -254,6 +254,7 @@ def install(a):
         calm = x["d"].pop("calm", None) or {}          # подавлено «Умиротворением»: метки лежат в самом недуге
         x["d"]["back"] = {"stage": x["stage"], "due": x["due"], "marks": lift(x, st) or calm.get("marks") or []}
         x["d"]["how"], x["due"] = how, None
+        st["marks"] = [m for m in st.get("marks") or [] if m.get("sp") != f"rec-adv:aff:{x['id']}"]          # «Восстановление» (turntables/cures.py)
         put(x, snap, "cured")
         hush(x)
 

@@ -119,6 +119,11 @@ h1 .rt-die, h3 .rt-die { font-size: .55em; vertical-align: middle; }
 .rte-act [hidden] { display: none; }
 .rte-x { font-size: var(--fs-xl); line-height: 1; padding: 4px 6px; }
 .rte-row-tools { margin-bottom: 8px; }
+.rte .card > .row { align-items: end; }
+.rte .card > .row > label { display: grid; gap: 4px; }
+.rte .card > .row > label :is(input, select, .ps-btn) { margin: 0; min-height: var(--touch); box-sizing: border-box; }
+.rte-chase { margin-top: 12px; }
+.rte-chase p { margin: 4px 0 0; }
 .rte-paste textarea { width: 100%; }
 @media (max-width: 720px) {
   .rte-row { grid-template-columns: minmax(0, 1fr) auto; }

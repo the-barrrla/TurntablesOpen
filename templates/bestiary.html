@@ -32,6 +32,11 @@
     <div class="seg bf-sort" role="group" aria-label="Сортировка">
       {% for k, n in SORTS %}<button type="button" data-sort="{{ k }}" aria-pressed="{{ 'true' if sort[0] == k else 'false' }}">{{ n }} <span class="bf-dir" aria-hidden="true">{{ '↓' if sort[0] == k and sort|length > 1 else '↑' }}</span></button>{% endfor %}
     </div>
+    <label class="bf-book"><span class="bf-lbl">Книга</span>
+      <select name="book" data-ps-fluid>
+        <option value="">Все книги</option>
+        {% for b, n in books %}<option value="{{ b }}"{{ ' selected' if args.get('book', '') == b }}>{{ b }}&nbsp;·&nbsp;{{ n }}</option>{% endfor %}
+      </select></label>
   </div>
   <div class="chips bf-types" role="radiogroup" aria-label="Тип">
     {% for k, n in types %}<label class="chip"><input type="radio" name="type" value="{{ k }}" {{ 'checked' if args.get('type', '') == k }}>{{ n }} <span class="n" data-bf-t="{{ k }}"></span></label>{% endfor %}
@@ -42,12 +47,12 @@
 {% macro mrow(m) %}
 {% set key = ('my', m.id) if m.my else ('srd', m.id) %}
 {% set t = 1 if m.cr_n <= 1 else 2 if m.cr_n <= 4 else 3 if m.cr_n <= 10 else 4 if m.cr_n <= 16 else 5 %}
-<a class="mon-row" href="{{ url_for('bestiary_view', ref=m.id if m.my else 'srd:' ~ m.id) }}" data-n="{{ (m.name ~ ' ' ~ (m.en or ''))|lower }}" data-cr="{{ m.cr_n }}"{{ ' data-nocr' if m.cr == '—' }} data-hp="{{ m.hp or 0 }}"
+<a class="mon-row" href="{{ url_for('bestiary_view', ref=m.id if m.my else 'srd:' ~ m.id) }}" data-n="{{ (m.name ~ ' ' ~ (m.en or ''))|lower|replace('ё', 'е') }}" data-cr="{{ m.cr_n }}"{{ ' data-nocr' if m.cr == '—' }} data-hp="{{ m.hp or 0 }}"{% if not m.my %} data-book="{{ m.book }}"{% endif %}
    data-t="{% if m.my %}{% for k, n in types if k and k in (m.type or '')|lower %}{{ k }} {% endfor %}{% else %}{{ m.type_key }}{% endif %}"{{ ' hidden' if key not in shown }}>
   <span class="mon-cr cr-t{{ t }}" data-tip="Опасность {{ m.cr }}">{{ m.cr }}</span>
   <span class="mon-name"><b>{{ m.name }}</b>{% if m.en %} <span class="muted small">{{ m.en }}</span>{% endif %}<br>
     <span class="muted small">{{ m.size }} {{ m.type }}</span></span>
-  <span class="mon-stats"><span data-tip="Класс доспеха">{{ icon('u-shield') }} {{ m.ac }}</span> <span data-tip="Хиты">{{ icon('u-heart') }} {{ m.hp }}</span></span>
+  <span class="mon-stats"><span data-tip="Класс доспеха">{{ icon('u-shield') }} {{ m.ac }}</span> <span data-tip="Хиты">{{ icon('u-heart') }} {{ m.hp or '—' }}</span>{% if not m.my %}<small class="mon-src" data-tip="{{ m.book }}">{{ book_short[m.book] }}</small>{% endif %}</span>
 </a>
 {% endmacro %}
 
@@ -61,6 +66,7 @@
 <h2>Готовые существа <span class="muted small" data-bf-sn>{{ n_srd }}</span></h2>
 <div class="mon-list">{% for m in srd %}{{ mrow(m) }}{% endfor %}</div>
 </section>
+<div data-bf-end></div>
 {% import "_scenes.html" as sc %}
 <div class="empty2 bf-empty" data-bf-empty{{ ' hidden' if n_found }}>
   {{ sc.magnifier() }}
@@ -71,11 +77,33 @@
 <script>
 (function () {
   var f = document.querySelector('[data-bf]'); if (!f) return;
-  var rows = Array.prototype.slice.call(document.querySelectorAll('.mon-row'));
-  var q = f.elements.q, lo = f.elements.cr_min, hi = f.elements.cr_max, srt = f.elements.sort;
+  var q = f.elements.q, lo = f.elements.cr_min, hi = f.elements.cr_max, srt = f.elements.sort, book = f.elements.book;
   var rng = f.querySelector('[data-bf-range]'), rLo = rng.querySelector('[data-bf-lo]'), rHi = rng.querySelector('[data-bf-hi]');
   var steps = rng.dataset.steps.split(' '), last = steps.length - 1, out = f.querySelector('[data-bf-cr-out]');
-  var lists = Array.prototype.slice.call(document.querySelectorAll('.mon-list')), sortSeg = f.querySelector('.bf-sort');
+  var sortSeg = f.querySelector('.bf-sort'), abc = new Intl.Collator('ru');
+  // В разметке стоит только начало общего списка, остальное добавляется при прокрутке: полторы тысячи строк сразу
+  // тормозят телефон. Сколько строк открыто, помнит history.state — «Назад» возвращает на то же место.
+  var PAGE = 90, limit = Math.max(PAGE, (history.state || {}).bfRows || 0);
+  var groups = Array.prototype.map.call(document.querySelectorAll('.mon-list'), function (l) {
+    return {el: l, sec: l.closest('[data-bf-sec]'), ok: [], items: Array.prototype.map.call(l.children, function (r) {
+      var d = r.dataset;
+      return {el: r, n: d.n, cr: +d.cr, hp: +d.hp, book: d.book, t: d.t.trim().split(/\s+/), nocr: r.hasAttribute('data-nocr')};
+    })};
+  }), main = groups[groups.length - 1];
+  function put(g, from, to) {
+    return g.ok.slice(from, to).map(function (m) { m.el.hidden = false; return m.el; });
+  }
+  function keep() { return Object.assign({}, history.state, {bfRows: limit}); }
+  function draw() {
+    groups.forEach(function (g) { g.el.replaceChildren.apply(g.el, put(g, 0, g === main ? limit : g.ok.length)); });
+    watch();
+  }
+  var end = document.querySelector('[data-bf-end]'), eye = new IntersectionObserver(function (es) {
+    if (!es[es.length - 1].isIntersecting) return;
+    main.el.append.apply(main.el, put(main, limit, limit + PAGE)); limit += PAGE;
+    history.replaceState(keep(), ''); watch();
+  }, {rootMargin: '1200px 0px'});
+  function watch() { eye.disconnect(); if (main.ok.length > limit) eye.observe(end); }
   // ползунок «от–до»: ручки не заходят друг за друга; крайние положения — «любая»
   function slide(e) {
     var a = +rLo.value, b = +rHi.value;
@@ -96,13 +124,8 @@
   // сортировка: по имени, опасности, хитам; повторное нажатие — в обратную сторону
   function sortRows() {
     var p = (srt.value || 'name').split('-'), key = p[0], dir = p[1] ? -1 : 1;
-    lists.forEach(function (l) {
-      var rs = Array.prototype.slice.call(l.children);
-      rs.sort(function (x, y) {
-        var d = key === 'name' ? 0 : (+x.dataset[key] - +y.dataset[key]);
-        return dir * (d || x.dataset.n.localeCompare(y.dataset.n, 'ru'));
-      });
-      rs.forEach(function (r) { l.appendChild(r); });
+    groups.forEach(function (g) {
+      g.items.sort(function (x, y) { return dir * ((key === 'name' ? 0 : x[key] - y[key]) || abc.compare(x.n, y.n)); });
     });
     sortSeg.querySelectorAll('button').forEach(function (b) {
       var on = b.dataset.sort === key; b.setAttribute('aria-pressed', String(on));
@@ -119,34 +142,35 @@
   function crv(s) { if (s === '') return null; if (s.indexOf('/') > 0) { var p = s.split('/'); return p[0] / p[1]; } return +s; }
   function word(n) { var a = n % 10, b = n % 100; return a === 1 && b !== 11 ? 'существо' : a >= 2 && a <= 4 && (b < 12 || b > 14) ? 'существа' : 'существ'; }
   function apply(push) {
-    var s = q.value.trim().toLowerCase(), t = (f.querySelector('input[name=type]:checked') || {}).value || '';
+    var s = q.value.trim().toLowerCase().replace(/ё/g, 'е'), bk = book.value, t = (f.querySelector('input[name=type]:checked') || {}).value || '';
     var l = crv(lo.value), h = crv(hi.value), per = {}, total = 0;
-    rows.forEach(function (r) {
-      var cr = +r.dataset.cr, base = (!s || r.dataset.n.indexOf(s) >= 0) &&
-        (r.hasAttribute('data-nocr') ? l === null && h === null : (l === null || cr >= l) && (h === null || cr <= h));   // у духов призыва опасности нет
-      if (base) { per[''] = (per[''] || 0) + 1; r.dataset.t.split(' ').forEach(function (k) { if (k) per[k] = (per[k] || 0) + 1; }); }
-      var ok = base && (!t || (' ' + r.dataset.t + ' ').indexOf(' ' + t + ' ') >= 0);
-      r.hidden = !ok; if (ok) total++;
+    groups.forEach(function (g) {
+      g.ok = g.items.filter(function (m) {
+        var base = (!s || m.n.indexOf(s) >= 0) && (!bk || m.book === bk) &&
+          (m.nocr ? l === null && h === null : (l === null || m.cr >= l) && (h === null || m.cr <= h));   // у духов призыва опасности нет
+        if (base) { per[''] = (per[''] || 0) + 1; m.t.forEach(function (k) { if (k) per[k] = (per[k] || 0) + 1; }); }
+        return base && (!t || m.t.indexOf(t) >= 0);
+      });
+      total += g.ok.length; g.sec.hidden = !g.ok.length; g.sec.querySelector('[data-bf-sn]').textContent = g.ok.length;
     });
-    document.querySelectorAll('[data-bf-sec]').forEach(function (sec) {
-      var n = sec.querySelectorAll('.mon-row:not([hidden])').length; sec.hidden = !n; sec.querySelector('[data-bf-sn]').textContent = n;
-    });
+    if (push !== false) limit = PAGE;
+    draw();
     f.querySelectorAll('[data-bf-t]').forEach(function (el) { var n = per[el.dataset.bfT] || 0; el.textContent = n; el.closest('.chip').classList.toggle('zero', !n); });
     f.querySelector('[data-bf-n]').textContent = total; f.querySelector('[data-bf-word]').textContent = word(total);
     document.querySelector('[data-bf-empty]').hidden = total > 0;
     if (push !== false) {
       var u = new URLSearchParams();
       if (q.value.trim()) u.set('q', q.value.trim()); if (t) u.set('type', t); if (lo.value) u.set('cr_min', lo.value); if (hi.value) u.set('cr_max', hi.value);
-      if (srt.value) u.set('sort', srt.value);
-      history.replaceState(history.state, '', location.pathname + (u.toString() ? '?' + u : ''));
+      if (bk) u.set('book', bk); if (srt.value) u.set('sort', srt.value);
+      history.replaceState(keep(), '', location.pathname + (u.toString() ? '?' + u : ''));
     }
   }
   q.addEventListener('input', apply);
-  f.addEventListener('change', function (e) { if (e.target.name === 'type') apply(); });
+  f.addEventListener('change', function (e) { if (e.target.name === 'type' || e.target === book) apply(); });
   f.addEventListener('submit', function (e) { e.preventDefault(); apply(); });
   document.addEventListener('click', function (e) {
     if (!e.target.closest('[data-bf-reset]')) return;
-    q.value = ''; f.querySelector('input[name=type][value=""]').checked = true;
+    q.value = book.value = ''; f.querySelector('input[name=type][value=""]').checked = true;
     rLo.value = 0; rHi.value = last; slide();
     apply(); q.focus();
   });

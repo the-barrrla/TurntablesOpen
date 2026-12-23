@@ -1,0 +1,41 @@
+{# «Что изменено» на ширме — только Мастеру: все его тексты, у каждого «Открыть» и «Сбросить» (turntables/screen_edit.py → changes).
+   Нужны groups — [(раздел, [правка])], camp. frag — подгружено скриптом. #}
+<article class="ref-rec ref-rec-changes" data-ref-rid="changes" data-scr-rec="{{ url_for('ref_section', sec='rules', rid='changes', frag=1, c=request.args.get('c')) }}" data-scr-camp="{{ request.args.get('c', '') }}">
+  <a class="ref-back" href="{{ url_for('ref_section', sec='rules') }}" data-ref-back>← Ширма Мастера</a>
+  <p class="ref-kicker">{{ icon('u-edit') }} Ширма{% if camp %} · {{ camp.name }}{% endif %}</p>
+  <h2 class="ref-title">Что изменено</h2>
+  <p class="scr-add-row"><button type="button" class="btn btn-small btn-ghost scr-add" data-scr-own="rule">{{ icon('u-plus') }} Хоумрул</button>
+    <button type="button" class="btn btn-small btn-ghost scr-add" data-scr-own="sec">{{ icon('u-plus') }} Свой раздел</button>
+    <button type="button" class="btn btn-small btn-ghost scr-add" data-rule-nums>{{ icon('u-dice') }} Числа правил</button></p>
+  {% if not groups %}
+  <p class="muted">Пока всё по книге. Чтобы поправить текст, нажмите карандаш рядом с ним: в разделе ширмы, у состояния или у термина. Чтобы поменять число, нажмите на само число.</p>
+  {% endif %}
+  {% for where, items in groups %}
+  <section class="scr-group">
+    <h3 class="ref-h">{{ where }}</h3>
+    <ul class="scr-list">
+      {% for x in items %}
+      <li class="scr-item">
+        <div class="scr-item-main">
+          <p class="scr-item-h"><b>{{ x.title }}</b> <span class="scr-mark">{{ 'все кампании' if x.all else 'эта кампания' }}</span>
+            {%- if x.gm %} <span class="scr-mark">{{ icon('u-eye-off') }} видите только вы</span>{% endif %}
+            {%- if x.fresh %} <span class="scr-mark is-fresh">сайт обновил свой текст</span>{% endif %}
+            {%- if x.covered %} <span class="muted small">{{ 'здесь действует карточка этой кампании' if x.trap else 'здесь действует текст этой кампании' }}</span>{% endif %}</p>
+          <p class="scr-item-t{{ ' is-lost' if x.lost }}">{{ x.text }}</p>
+        </div>
+        <div class="scr-item-acts">
+          {% if x.nums %}<button type="button" class="btn btn-small btn-ghost" data-rule-nums="{{ x.nums }}">{{ icon('u-edit') }} Открыть</button>
+          {% elif x.trap %}{% if x.act != 'show' and not x.lost %}<button type="button" class="btn btn-small btn-ghost" data-trap-edit="{{ x.trap }}">{{ icon('u-edit') }} Открыть</button>{% endif %}
+          <button type="button" class="btn btn-small btn-ghost" data-trap-act="{{ x.act }}" data-id="{{ x.trap }}" data-cid="{{ x.cid }}"
+            {%- if x.act != 'show' %} data-sure="{{ 'Вернуть карточку, как на сайте: «' ~ x.title ~ '»?' if x.act == 'reset' and not x.lost else 'Удалить «' ~ x.title ~ '»? Вернуть карточку будет нельзя.' }}" data-sure-yes="{{ 'Вернуть' if x.act == 'reset' and not x.lost else 'Удалить' }}"{% endif %}>{{ 'Вернуть' if x.act == 'show' else 'Сбросить' if x.act == 'reset' and not x.lost else 'Удалить' }}</button>
+          {% elif x.own %}<button type="button" class="btn btn-small btn-ghost" data-scr-own-id="{{ x.own }}">{{ icon('u-edit') }} Открыть</button>
+          <button type="button" class="btn btn-small btn-ghost" data-scr-own-drop="{{ x.own }}" data-sure="{{ x.ask }}">Удалить</button>
+          {% else %}{% if not x.lost %}<button type="button" class="btn btn-small btn-ghost" data-scr-edit="{{ x.key }}">{{ icon('u-edit') }} Открыть</button>{% endif %}
+          <button type="button" class="btn btn-small btn-ghost" data-scr-drop="{{ x.key }}" data-cid="{{ x.cid }}" data-sure="{{ 'Удалить этот текст?' if x.lost else 'Вернуть текст сайта: «' ~ x.title ~ '»?' }}">{{ 'Удалить' if x.lost else 'Сбросить' }}</button>{% endif %}
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endfor %}
+</article>

@@ -113,7 +113,7 @@ ok(ld["spellsInfo"]["base"]["code"] == "int" and ld["spellsInfo"]["save"]["value
 ok(ld["spells"].get("slots-1") == {"value": 4} and ld["spells"].get("slots-2") == {"value": 2}, f"LSS: ячейки 3 уровня — 4 и 2 ({ld['spells']})")
 ok("spells-level-1" in ld["text"] and ld["text"]["spells-level-1"]["value"]["data"]["type"] == "doc", "LSS: заклинания по кругам — текстом")
 tr = json.dumps(ld["text"].get("traits", {}), ensure_ascii=False)
-ok("Магическое восстановление" in tr, "LSS: умения класса — в «traits», как в листах LSS")
+ok("МАГИЧЕСКОЕ ВОССТАНОВЛЕНИЕ" in tr and "Классовые способности:" in tr, "LSS: умения класса — в «traits», как в листах LSS")
 ok(ld["createdAt"].endswith("Z") and "." in ld["createdAt"], "LSS: дата создания как у LSS")
 pf = json.dumps(ld["text"].get("prof", {}), ensure_ascii=False)
 ok("Оружие: " in pf and "Боевой посох" in pf and "Языки: " in pf and "Эльфийский" in pf, f"LSS: владения и языки, которые сайт считает сам ({pf[:200]})")

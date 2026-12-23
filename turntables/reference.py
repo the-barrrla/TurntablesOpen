@@ -20,22 +20,27 @@ import json
 import re
 from pathlib import Path
 
-from flask import abort, render_template, request, url_for
+from flask import abort, redirect, render_template, request, url_for
 from markupsafe import Markup
 
+from turntables import briefs
 from turntables import class_options as CO
 from turntables import classes_data as CD
 from turntables import combat_rules as CR
 from turntables import dnd_data as D
 from turntables import homebrew as HB
 from turntables import inventory
+from turntables import magic_items as MI
 from turntables import proficiencies as PROF
 from turntables import magic_prices as MP
 from turntables import ref_links
+from turntables import full_texts as FT
 from turntables import ref_marks
 from turntables import reference_texts
+from turntables import rule_nums as RN
 from turntables import rules_screen as RS
 from turntables import rules_text
+from turntables import screen_traps
 from turntables import spell_numbers as SN
 from turntables import subclasses_data as SD
 
@@ -73,7 +78,8 @@ SECTIONS = [
     {"id": "weapons", "title": "Оружие", "icon": "u-combat", "word": ("оружие", "оружия", "оружия")},
     {"id": "armor", "title": "Доспехи", "icon": "u-shield", "word": ("доспех", "доспеха", "доспехов")},
     {"id": "gear", "title": "Снаряжение", "icon": "u-backpack", "word": ("предмет", "предмета", "предметов"),
-     "lead": "Снаряжение, инструменты, расходники и зелья"},
+     "lead": "Снаряжение, инструменты, расходники и боеприпасы"},
+    {"id": "magic", "title": "Магические предметы", "icon": "u-magic", "word": ("предмет", "предмета", "предметов")},
     {"id": "conditions", "title": "Состояния", "icon": "u-concentration", "word": ("состояние", "состояния", "состояний")},
     {"id": "rules", "title": "Правила", "icon": "u-book", "word": ("раздел", "раздела", "разделов"),
      "lead": "Ширма: шпаргалки по бою, отдыху, путешествию…"},
@@ -203,8 +209,9 @@ def _short_val(v):
 # --------------------------------------------------------------------------------------------------------------
 # Сборка разделов: items(ctx) → записи списка, groups → группы фильтра, record(rid, ctx) → данные записи
 # --------------------------------------------------------------------------------------------------------------
-def _item(id_, name, f=(), en="", sub="", cols=(), grp="", off=False, aliases=(), kind=None):
-    mark = HB.mark(kind, id_) if kind else ""      # своё Мастера, правка справочного, предложено игроком (turntables/homebrew.py)
+def _item(id_, name, f=(), en="", sub="", cols=(), grp="", off=False, aliases=(), kind=None, changed=False):
+    # своё Мастера, правка справочного, предложено игроком (turntables/homebrew.py); changed — поправлено карандашом (full_texts.py)
+    mark = kind and HB.mark(kind, id_) or ("edit" if changed else "")
     if mark:
         f = list(f) + ["hb:" + ("own" if mark in ("own", "offer") else mark)]
     return {"id": id_, "name": name, "en": en or "", "sub": sub, "cols": list(cols), "f": " ".join(f), "grp": grp,
@@ -222,7 +229,7 @@ def spells_items(ctx):
         flags = [w for w, on in (("ритуал", sp.get("ritual")), ("концентрация", sp.get("concentration"))) if on]
         sub = sp["school"] + ("; " + ", ".join(flags) if flags else "")
         out.append(_item(sp["id"], sp["name"], spell_facets(sp, nums.get(sp["id"])), sp.get("en"), sub,
-                         [sp["book_id"].upper()], LEVEL_NAME[sp["level"]], sp["id"] in banned, sp.get("aliases") or ()))
+                         [sp["book_id"].upper()], LEVEL_NAME[sp["level"]], sp["id"] in banned, sp.get("aliases") or (), changed=FT.changed("p:" + sp["id"])))
     return out
 
 
@@ -231,7 +238,7 @@ def classes_items(ctx):
     for c in D.CLASSES:
         magic = "full" if c["id"] in D.FULL_CASTERS and c["id"] != "warlock" else "pact" if c["id"] == "warlock" else \
             "half" if c["id"] in D.HALF_CASTERS or c["id"] in D.HALF_UP_CASTERS else "none"
-        out.append(_item(c["id"], c["name"], ["hd:%d" % c["hit_die"], "magic:" + magic], "", c["primary"], ["к%d" % c["hit_die"]]))
+        out.append(_item(c["id"], c["name"], ["hd:%d" % c["hit_die"], "magic:" + magic], "", c["primary"], ["к%d" % c["hit_die"]], changed=FT.changed_class(c["id"])))
     return out
 
 
@@ -246,7 +253,7 @@ def races_items(ctx):
         size = "small" if r["size"].startswith("Маленьк") else "medium" if r["size"].startswith("Средн") else "other"
         f = ["size:" + size, "dv:" + ("yes" if r.get("darkvision") else "no"), "rar:" + (r.get("rarity") or "common")]
         sub = ", ".join(s["name"] for s in r.get("subraces") or []) or r["size"].split(" (")[0]
-        out.append(_item(r["id"], r["name"], f, r.get("en"), sub, [f"{r['speed']} фт."], kind="race",
+        out.append(_item(r["id"], r["name"], f, r.get("en"), sub, [f"{r['speed']} фт."], kind="race", changed=FT.changed_short("races", r["id"]),
                          off=r["id"] in ((ctx.get("rules") or {}).get("races_banned") or ())))
     return out
 
@@ -259,26 +266,57 @@ RACE_GROUPS = [{"key": "size", "title": "Размер", "opts": [("small", "Ма
 def feats_items(ctx):
     out = []
     for f in sorted(D.FEATS, key=lambda f: f["name"]):
-        tags = ["pre:" + ("yes" if f.get("pre") else "no")] + ["asi:" + a for a in CO.FEAT_ASI.get(f["id"], [])]
-        out.append(_item(f["id"], f["name"], tags, "", f.get("pre") and "Требование: " + f["pre"] or "", kind="feat"))
+        tags = ["pre:" + ("yes" if f.get("pre") else "no")] + ["asi:" + a for a in CO.FEAT_ASI.get(f["id"], [])] + ["src:" + feat_book(f)]
+        out.append(_item(f["id"], f["name"], tags, f.get("en"), f.get("pre") and "Требование: " + f["pre"] or "", [feat_book(f)], kind="feat", changed=FT.changed_short("feats", f["id"]),
+                         off=f["id"] in ((ctx.get("rules") or {}).get("feats_banned") or ())))
     return out
+
+
+def feat_book(f):
+    """Код книги черты («XGtE»); "" — своя запись Мастера."""
+    return "" if f.get("own") else f.get("src") or ""
 
 
 FEAT_GROUPS = [{"key": "pre", "title": "Требование", "opts": [("no", "Без требований"), ("yes", "С требованием")]},
                {"key": "asi", "title": "+1 к характеристике", "opts": [(a["id"], a["name"]) for a in D.ABILITIES]}]
 
 
+def feat_groups():
+    books = dict.fromkeys(filter(None, map(feat_book, D.FEATS)))
+    return FEAT_GROUPS + [{"key": "src", "title": "Книга", "opts": [(k, CO.SOURCES.get(k, k)) for k in books]}]
+
+
 def backgrounds_items(ctx):
-    return [_item(b["id"], b["name"], ["sk:" + s for s in b.get("skills") or []], "",
-                  ", ".join(SKILL.get(s, s) for s in b.get("skills") or []), kind="background")
+    return [_item(b["id"], b["name"], ["sk:" + s for s in _background_skill_ids(b)] + ["src:" + background_book(b)], b.get("en"),
+                  background_skills(b), [background_book(b)], kind="background", changed=FT.changed_short("backgrounds", b["id"]),
+                  off=b["id"] in ((ctx.get("rules") or {}).get("bgs_banned") or ()))
             for b in sorted(D.BACKGROUNDS, key=lambda b: b["name"])]
 
 
-BG_GROUPS = [{"key": "sk", "title": "Навык", "opts": sorted(((s["id"], s["name"]) for s in D.SKILLS), key=lambda x: x[1])}]
+BG_GROUPS = [{"key": "sk", "title": "Навык", "opts": sorted(((s["id"], s["name"]) for s in D.SKILLS), key=lambda x: x[1])},
+             {"key": "src", "title": "Книга", "opts": [(k, CO.SOURCES.get(k, k)) for k in dict.fromkeys(b["src"] for b in D.BACKGROUNDS)]}]
+
+
+def background_book(b):
+    """Код книги предыстории («SCAG»); "" — своя запись Мастера."""
+    return "" if b.get("own") else b.get("src") or ""
+
+
+def background_skills(b):
+    """Навыки предыстории одной строкой: у части книг один или два — на выбор."""
+    return b.get("skills_text") or ", ".join(SKILL.get(s, s) for s in b.get("skills") or [])
+
+
+def _background_skill_ids(b):
+    """Навыки, которые предыстория даёт или предлагает на выбор, — для фильтра."""
+    g = PROF.grants_of("bg", b)
+    own = [x[6:] for one in b.get("spec_grants") or [] for x in one.get("fixed") or [] if x.startswith("skill:")]
+    pools = [x for c in g.get("choices") or [] for x in (c["pool"] if isinstance(c["pool"], list) else [c["pool"]])]
+    return dict.fromkeys(list(b.get("skills") or []) + own + [x[6:] for x in pools if x.startswith("skill:")])
 
 
 def _option_sets():
-    return [(k, s) for k, s in CO.OPTIONS.items() if s.get("type") == "opt" and s.get("items")]
+    return [(k, s) for k, s in CO.OPTIONS.items() if s.get("type") == "opt" and s.get("items") and s.get("ref", True)]
 
 
 def options_items(ctx):
@@ -286,7 +324,7 @@ def options_items(ctx):
     for k, s in _option_sets():
         for it in s["items"]:
             f = ["set:" + k, "src:" + (it.get("src") or "PHB")] + ["cls:" + c for c in SET_CLASS.get(k, ())]
-            out.append(_item(f"{k}/{it['id']}", it["name"], f, "", it.get("desc", "")[:110], [it.get("src") or "PHB"], s["name"]))
+            out.append(_item(f"{k}/{it['id']}", it["name"], f, "", it.get("desc", "")[:110], [it.get("src") or "PHB"], s["name"], changed=FT.changed(briefs.key_option(k, it["id"]))))
     return out
 
 
@@ -300,13 +338,16 @@ def options_groups():
 
 DT_SHORT = {"дробящий": "дроб.", "колющий": "кол.", "рубящий": "руб."}
 WEAPON_CAT = {("simple", False): "Простое рукопашное", ("simple", True): "Простое дальнобойное",
-              ("martial", False): "Воинское рукопашное", ("martial", True): "Воинское дальнобойное"}
+              ("martial", False): "Воинское рукопашное", ("martial", True): "Воинское дальнобойное",
+              ("special", False): "Особое", ("special", True): "Особое",
+              ("firearm", False): "Огнестрельное, необязательное правило", ("firearm", True): "Огнестрельное, необязательное правило"}
+WEAPON_ORDER = ("simple", "martial", "special", "firearm")
 
 
 def weapons_items(ctx):
     out = []
-    for w in sorted(EQUIP["weapons"], key=lambda w: (w["category"] != "simple", w["ranged"], w["name"])):
-        cat = f"{w['category']}-{'ranged' if w['ranged'] else 'melee'}"
+    for w in sorted(EQUIP["weapons"], key=lambda w: (WEAPON_ORDER.index(w["category"]), w["ranged"], "" if w.get("opt") else w["name"])):       # огнестрельное — по эпохам, как в книге
+        cat = w["category"] if w["category"] in ("special", "firearm") else f"{w['category']}-{'ranged' if w['ranged'] else 'melee'}"
         f = ["cat:" + cat, "dt:" + w["dtype"]] + ["prop:" + p for p in w.get("props") or []]
         dmg = f"{w['damage']} {DT_SHORT.get(w['dtype'], w['dtype'])}" if w.get("damage") else "—"
         out.append(_item(w["id"], w["name"], f, w.get("en"), ", ".join(inventory.PROP_NAMES.get(p, p) for p in w.get("props") or []),
@@ -315,11 +356,12 @@ def weapons_items(ctx):
 
 
 WEAPON_GROUPS = [{"key": "cat", "title": "Вид", "opts": [("simple-melee", "Простое рукопашное"), ("simple-ranged", "Простое дальнобойное"),
-                                                       ("martial-melee", "Воинское рукопашное"), ("martial-ranged", "Воинское дальнобойное")]},
+                                                       ("martial-melee", "Воинское рукопашное"), ("martial-ranged", "Воинское дальнобойное"),
+                                                       ("special", "Особое"), ("firearm", "Огнестрельное")]},
                  {"key": "prop", "title": "Свойство", "opts": [(k, v.capitalize()) for k, v in inventory.PROP_NAMES.items()]},
                  {"key": "dt", "title": "Вид урона", "opts": [(d, d.capitalize()) for d in ("дробящий", "колющий", "рубящий")]}]
 
-ARMOR_CAT = {"light": "Лёгкие доспехи", "medium": "Средние доспехи", "heavy": "Тяжёлые доспехи", "shield": "Щиты"}
+ARMOR_CAT = {"light": "Лёгкие доспехи", "medium": "Средние доспехи", "heavy": "Тяжёлые доспехи", "shield": "Щиты", "cloth": "Одежда"}
 
 
 def armor_ac(a):
@@ -348,22 +390,85 @@ ARMOR_GROUPS = [{"key": "cat", "title": "Вид", "opts": [(k, v) for k, v in AR
 
 GEAR_KIND = {"gear": "Снаряжение", "tool": "Инструменты", "consumable": "Расходники", "ammo": "Боеприпасы",
              "magic": "Магические предметы"}
+GEAR_OPT = "Порох, взрывчатка и патроны, необязательное правило"
+
+
+def in_gear(g):
+    """Вещь раздела «Снаряжение»: магические живут в «Магических предметах», кроме зелья лечения — у него есть цена в книге."""
+    return bool(g.get("cost")) or not MI.is_magic(g)
 
 
 def gear_items(ctx):
     order = list(GEAR_KIND)
     out = []
-    for g in sorted(EQUIP["gear"], key=lambda g: (order.index(g["kind"]) if g["kind"] in order else 9, g["name"])):
-        f = ["kind:" + g["kind"]] + (["magic:yes"] if g.get("magic") else [])
+    for g in sorted(filter(in_gear, EQUIP["gear"]), key=lambda g: (bool(g.get("opt")), 0 if g.get("opt") else order.index(g["kind"]) if g["kind"] in order else 9, g["name"])):
+        f = ["kind:" + ("opt" if g.get("opt") else g["kind"])]
         w = g.get("weight")
         cost = (g.get("cost") or "—") if ctx.get("gm") or not MP.is_magic(g) else "—"   # цены магии — только Мастеру
         out.append(_item(g["id"], g["name"], f, g.get("en"), g.get("effect") or "",
-                         [cost, f"{w:g} фнт." if w else "—"], GEAR_KIND.get(g["kind"], "Другое"), kind="item"))
+                         [cost, f"{w:g} фнт." if w else "—"], GEAR_OPT if g.get("opt") else GEAR_KIND.get(g["kind"], "Другое"), kind="item"))
     return out
 
 
-GEAR_GROUPS = [{"key": "kind", "title": "Вид", "opts": list(GEAR_KIND.items())},
-               {"key": "magic", "title": "Магия", "opts": [("yes", "Магические")]}]
+GEAR_GROUPS = [{"key": "kind", "title": "Вид", "opts": [(k, v) for k, v in GEAR_KIND.items() if k != "magic"] + [("opt", "Порох и взрывчатка")]}]
+
+
+# ---------- магические предметы (turntables/magic_items.py) ----------
+NO_RAR = "none"
+
+
+def magic_items(ctx):
+    order = list(MI.MTYPE)
+    out = []
+    for sec, x in sorted(MI.records(), key=lambda r: (order.index(MI.mtype_of(r[1])), MI.key_of(r[1]["name"]))):
+        m, rars, books = MI.mtype_of(x), MI.rarities_of(x), MI.books_of(x)
+        f = ["t:" + m, "at:" + ("yes" if x.get("attune") else "no")] + ["b:" + b for b in books]
+        f += ["r:" + MI.RARITY_CODE[r] for r in rars] or ["r:" + NO_RAR]
+        # поиск находит и готовые вещи: «пояс силы огненного великана», «длинный меч +1»
+        names = [v["name"] for v in x.get("variants") or []]
+        if any(re.fullmatch(r"\+\d", n) for n in names):
+            names += [b["name"] for b in MI.bases(x)]
+        sub = ", ".join(p for p in (MI.rarity_text(x), "настройка" if x.get("attune") else "") if p)
+        out.append(_item(x["id"], x["name"], f, x.get("en"), sub, [" ".join(books)], MI.MTYPE_MANY[m], aliases=names, kind="item"))
+    return out
+
+
+def magic_groups():
+    have = {b for _s, x in MI.records() for b in MI.books_of(x)}
+    return [{"key": "t", "title": "Тип", "opts": [(k, MI.MTYPE_MANY[k]) for k, _n in MI.MTYPES]},
+            {"key": "r", "title": "Редкость", "opts": [(MI.RARITY_CODE[r], r.capitalize()) for r in MI.RARITIES] + [(NO_RAR, "Без редкости")]},
+            {"key": "at", "title": "Настройка", "opts": [("yes", "Нужна"), ("no", "Не нужна")]},
+            {"key": "b", "title": "Источник", "opts": [(c, t) for c, t in MI.BOOKS if c in have]}]
+
+
+def magic_card(sec, e, ctx):
+    """Карточка магического предмета: строка «что это», числа, варианты, источник; цены — только Мастеру (не на ТВ)."""
+    m, base = MI.mtype_of(e), e.get("base") or ""
+    label = MI.base_label(base) if base in MI.GROUPS or (m in ("weapon", "armor") and base) else ""
+    kick = [MI.MTYPE[m] + (f" ({label[:1].lower()}{label[1:]})" if label else ""), MI.rarity_text(e), MI.attune_text(e)]
+    group = MI.bases(e) if base in MI.GROUPS else []
+    variants = [{"name": v["name"], "rarity": v.get("rarity") or e.get("rarity") or "", "facts": MI.facts(v, e)}
+                for v in e.get("variants") or []]
+    prices = []
+    if ctx.get("gm") and not ctx.get("tv"):
+        single = MI.kind_of(MI.flat(e) if sec == MI.SECTION else e) == "consumable" or MP.is_consumable(e)
+        prices = [(r, MP.price(r, single)) for r in (MI.rarities_of(e) or ["необычный"]) if r != "артефакт"]
+    return {"kicker": ", ".join(k for k in kick if k), "facts": MI.facts(e), "variants": variants, "bases": [b["name"] for b in group],
+            "wide": base in ("any-weapon", "any-armor", "any-melee"), "books": [MI.BOOK.get(b, b) for b in MI.books_of(e)], "url": e.get("source_url") or "",
+            "prices": prices, "artifact": "артефакт" in MI.rarities_of(e)}
+
+
+def magic_give(e, sec, camp, heroes):
+    """«Выдать герою» в карточке: из чего выбирать — варианты, основы и готовые названия {«вариант|основа»: название}."""
+    opts = MI.options(e) if sec == MI.SECTION else [{"name": e["name"], "v": "", "b": ""}]
+    seen_v, seen_b = [], []
+    for o in opts:
+        if o["v"] and o["v"] not in [v for v, _n in seen_v]:
+            seen_v.append((o["v"], next(v["name"] for v in e["variants"] if v["k"] == o["v"])))
+        if o["b"] and o["b"] not in [b for b, _n in seen_b]:
+            seen_b.append((o["b"], MI.base_of(o["b"])[1]["name"]))
+    return {"camp": camp, "heroes": heroes, "vars": seen_v if len(seen_v) > 1 else [], "bases": seen_b if len(seen_b) > 1 else [],
+            "names": {f"{o['v']}|{o['b']}": o["name"] for o in opts}, "first": opts[0]["name"], "v0": opts[0]["v"], "b0": opts[0]["b"]}
 
 
 LANG_GROUP_TITLE = {"обычный": "Обычные", "экзотический": "Экзотические", "диалект первичного": "Диалекты первичного",
@@ -400,17 +505,41 @@ def language_speakers(lid):
     return {"fixed": fixed, "choice": choice}
 
 
+def languages_table():
+    """Таблица «Языки» ширмы из записей справочника: [(вид, [{id, name, who, auto, script}])]. Скрытых и предложений игроков нет.
+    who — что вписал Мастер или стоит в справочнике; auto — расы, которые знают язык сразу: для пустого «Кто говорит»."""
+    groups = {}
+    for l in sorted(HB.languages(), key=lambda l: (l["id"] != "common", l["name"])):
+        if l.get("hidden") or l.get("offer"):
+            continue
+        races = dict.fromkeys(n.split(" (")[0].split(": ")[-1].lower() for n in language_speakers(l["id"])["fixed"])
+        groups.setdefault(LANG_GROUP_TITLE.get(l["group"], "Другие"), []).append(
+            {"id": l["id"], "name": l["name"], "who": l.get("who") or "", "script": l.get("script") or "",
+             "auto": ", ".join(list(races)[:6]) + ("…" if len(races) > 6 else "")})
+    return [(t, groups[t]) for t in [*LANG_GROUP_TITLE.values(), "Другие"] if t in groups]
+
+
 LANG_GROUPS_FILTER = [{"key": "grp", "title": "Вид", "opts": list(LANG_GROUP_TITLE.items())}]
 
 
 def conditions_items(ctx):
-    out = [_item(c["id"], c["name"], [], "", c["desc"]) for c in D.CONDITIONS]
+    out = [_item(c["id"], c["name"], [], "", c["desc"]) for c in RS.conditions(ctx.get("rules"))]
     out.append(_item("exhaustion", "Истощение", [], "", "Шесть уровней, эффекты накапливаются."))
     return out
 
 
+def rules_full(ctx):
+    """Ширма целиком (с ловушками и порогами сложности) — только Мастеру; на телевизоре — как у игроков (full=False)."""
+    return bool(ctx.get("full", ctx.get("gm")))
+
+
+def pens(ctx):
+    """Карандаши ширмы: у Мастера, не на телевизоре и не на бумаге; учебная кампания всегда по книге."""
+    return bool(ctx.get("gm") and not ctx.get("tv") and not (ctx.get("rules") or {}).get("book"))
+
+
 def rules_items(ctx):
-    return [_item(s["id"], s["title"], ["grp:" + s["group"]], "", s["lead"], [], RS.GROUPS[s["group"]]) for s in RS.SECTIONS]
+    return [_item(s["id"], s["title"], ["grp:" + s["group"]], "", s["lead"], [], RS.GROUPS[s["group"]]) for s in RS.sections(rules_full(ctx), ctx.get("rules"))]
 
 
 RULES_GROUPS = [{"key": "grp", "title": "Раздел", "opts": list(RS.GROUPS.items())}]
@@ -418,7 +547,7 @@ RULES_GROUPS = [{"key": "grp", "title": "Раздел", "opts": list(RS.GROUPS.i
 
 def glossary_items(ctx):
     order = list(RS.GLOSS_GROUPS)
-    return [_item(t["id"], t["term"], ["grp:" + t["group"]], "", t["text"][:110], [], RS.GLOSS_GROUPS[t["group"]])
+    return [_item(t["id"], t["term"], ["grp:" + t["group"]], "", RS.term(t["id"], ctx.get("rules"))["text"][:110], [], RS.GLOSS_GROUPS[t["group"]])
             for t in sorted(RS.GLOSSARY, key=lambda t: (order.index(t["group"]), t["term"]))]
 
 
@@ -426,11 +555,11 @@ GLOSS_GROUP_FILTER = [{"key": "grp", "title": "Группа", "opts": list(RS.GL
 
 BUILDERS = {
     "spells": (spells_items, lambda: SPELL_GROUPS), "classes": (classes_items, lambda: CLASS_GROUPS),
-    "races": (races_items, lambda: RACE_GROUPS), "feats": (feats_items, lambda: FEAT_GROUPS),
+    "races": (races_items, lambda: RACE_GROUPS), "feats": (feats_items, feat_groups),
     "backgrounds": (backgrounds_items, lambda: BG_GROUPS), "options": (options_items, options_groups),
     "languages": (languages_items, lambda: LANG_GROUPS_FILTER),
     "weapons": (weapons_items, lambda: WEAPON_GROUPS), "armor": (armor_items, lambda: ARMOR_GROUPS),
-    "gear": (gear_items, lambda: GEAR_GROUPS), "conditions": (conditions_items, lambda: []),
+    "gear": (gear_items, lambda: GEAR_GROUPS), "magic": (magic_items, magic_groups), "conditions": (conditions_items, lambda: []),
     "rules": (rules_items, lambda: RULES_GROUPS), "glossary": (glossary_items, lambda: GLOSS_GROUP_FILTER),
 }
 
@@ -465,20 +594,20 @@ def class_table(cid):
     return {"cols": cols, "rows": rows, "max_slot": max_slot, "pact": has_pact}
 
 
-def _features(domain, prefix, features, cid=None, here=(), links=True):
-    """Умения с полным текстом из статей (если сверка не сошлась — с тем, что есть) и краткой строкой для заголовка:
-    у классов — пересказ из classes_data.BRIEF, у подклассов — описание, если оно короткое. В тексте — ссылки на
-    справочник (turntables/ref_links.py); here — эта страница (класс, подкласс): на неё ссылок нет."""
+def _features(domain, prefix, features, here=(), links=True):
+    """Умения с полным текстом из статей (если сверка не сошлась — с тем, что есть) и пересказом для заголовка
+    (turntables/briefs.py). В тексте — ссылки на справочник (turntables/ref_links.py); here — эта страница (класс,
+    подкласс): на неё ссылок нет."""
     try:
         full = reference_texts.feature_texts(domain, prefix, features)
     except (ValueError, KeyError):
         full = features
     out = []
+    cid, _, sid = prefix.partition("/")
     for f in full:
-        brief = CD.BRIEF.get((cid, None, f[0], f[1]), "") if cid else ""
-        if not brief and len(f[2]) <= 160:
-            brief = f[2]
-        out.append({"lvl": f[0], "name": f[1], "brief": brief if brief != f[2] or len(f[2]) <= 160 else "",
+        key = briefs.key_class(cid, sid or None, f[0], f[1])
+        brief = briefs.text(key) or (f[2] if len(f[2]) <= 160 else "")
+        out.append({"lvl": f[0], "name": f[1], "key": key, "brief": brief if brief != f[2] or len(f[2]) <= 160 else "",
                     "html": rules_text.render(f[2], ref_links.linker(here, on=links))})
     return out
 
@@ -492,12 +621,12 @@ def class_record(cid, ctx=None):
     for s in SD.SUBCLASSES.get(cid, []):
         meta = next((x for x in c.get("subclasses") or [] if x["id"] == s["id"]), {})
         subs.append({"id": s["id"], "name": s["name"], "off": f"{cid}/{s['id']}" in closed, "src": CO.SOURCES.get(s.get("src") or "PHB", s.get("src") or "PHB"),
-                     "desc": meta.get("desc") or s.get("desc", ""),
+                     "desc": meta.get("desc") or s.get("desc", ""), "changed": FT.changed_sub(cid, s["id"]),
                      "features": _features("subclasses", f"{cid}/{s['id']}", s.get("features") or [],
                                            here={("class", cid), ("sub", f"{cid}/{s['id']}")}, links=on)})
     return {"c": c, "saves": [ABIL[a] for a in c.get("saves") or []], "skills": [SKILL.get(s, s) for s in c.get("skill_list") or []],
             "table": class_table(cid), "subs": subs,
-            "features": _features("classes", cid, CD.FEATURES.get(cid, []), cid, here={("class", cid)}, links=on),
+            "features": _features("classes", cid, CD.FEATURES.get(cid, []), here={("class", cid)}, links=on),
             "spells_n": sum(1 for sp in D.SPELLS if cid in (sp.get("classes") or []))}
 
 
@@ -552,12 +681,13 @@ def record(sec, rid, ctx):
                       "locked": r.get("locked_subraces") or []}
     if sec == "feats":
         f = D.FEATS_BY_ID.get(rid)
-        return f and {"f": f, "asi": [ABIL[a] for a in CO.FEAT_ASI.get(rid, [])], "html": rules_text.render(f["desc"], links),
-                      "grants": grants_lines("feat", f), "nums": feat_nums_line(f)}
+        return f and {"f": f, "off": rid in ((ctx.get("rules") or {}).get("feats_banned") or ()), "book": CO.SOURCES.get(feat_book(f), ""), "asi": [ABIL[a] for a in CO.FEAT_ASI.get(rid, [])], "html": rules_text.render(f["desc"], links),
+                      "grants": grants_lines("feat", f), "nums": feat_nums_line(f), "gives": f.get("gives") or []}
     if sec == "backgrounds":
         b = D.BACKGROUNDS_BY_ID.get(rid)
-        return b and {"b": b, "skills": [SKILL.get(s, s) for s in b.get("skills") or []], "html": rules_text.render(b.get("desc"), links),
-                      "grants": grants_lines("bg", b)}
+        return b and {"b": b, "off": rid in ((ctx.get("rules") or {}).get("bgs_banned") or ()), "skills": background_skills(b), "book": CO.SOURCES.get(background_book(b), ""), "html": rules_text.render(b.get("desc"), links),
+                      "feats": [(x, D.FEATS_BY_ID[x]["name"]) for x in b.get("feats") or [] if x in D.FEATS_BY_ID],
+                      "grants": grants_lines("bg", b), "gives": b.get("gives") or [], "auto": b.get("auto") or {}, "more": [(n, rules_text.render(t, links)) for n, t in b.get("more") or []]}
     if sec == "options":
         set_id, _, oid = rid.partition("/")
         spec = CO.OPTIONS.get(set_id) or {}
@@ -567,23 +697,33 @@ def record(sec, rid, ctx):
         full = (OPTION_TEXT.get(rid) or {}).get("text") or ""
         return {"it": it, "set": spec["name"], "src": CO.SOURCES.get(it.get("src") or "PHB", it.get("src")),
                 "classes": [CLASS[c] for c in SET_CLASS.get(set_id, ()) if c in CLASS],
-                "html": rules_text.render(full or it.get("desc", ""), links), "brief": it.get("desc", "") if full else ""}
+                "html": rules_text.render(full or it.get("desc", ""), links), "key": briefs.key_option(set_id, oid),
+                "brief": briefs.text(briefs.key_option(set_id, oid)) if full or briefs.edited(briefs.key_option(set_id, oid)) else ""}
+    if sec == MI.SECTION:
+        src, e = MI.entry(rid)
+        if not e:
+            return None
+        if src in ("weapons", "armor"):         # своё оружие Мастера с бонусом: карточка — его раздела
+            return dict(record(src, rid, ctx), sec=src)
+        return {"e": e, "sec": src, "mg": magic_card(src, e, ctx)}
     if sec in ("weapons", "armor", "gear"):
         key = {"weapons": "weapons", "armor": "armor", "gear": "gear"}[sec]
         e = next((x for x in EQUIP[key] if x["id"] == rid), None)
         if not e:
             return None
-        out = {"e": e}
+        out = {"e": e, "sec": sec}
         if sec == "weapons":
             out["cat"] = WEAPON_CAT[(e["category"], bool(e["ranged"]))]
-            out["props"] = [(inventory.PROP_NAMES.get(p, p), RS.PROP_TEXT.get(p, "")) for p in e.get("props") or []]
+            out["props"] = [(inventory.PROP_NAMES.get(p, p), RS.GUN_AMMO if p == "ammunition" and e["category"] == "firearm" else RS.text("prop/" + p, ctx["rules"]) if RS.site_text("prop/" + p) else "") for p in e.get("props") or []]
         elif sec == "armor":
             out["cat"], out["ac"] = ARMOR_CAT.get(e["category"], ""), armor_ac(e)
         else:
-            out["cat"] = GEAR_KIND.get(e["kind"], "")
+            out["cat"] = GEAR_KIND.get(e["kind"], "") + (", необязательное правило" if e.get("opt") else "")
             out["attune"] = inventory.attune_text(e)
             out["magic"] = MP.is_magic(e)
             out["price"] = MP.for_entry(e)          # шаблон показывает только Мастеру
+            if MI.is_magic(e):                      # та же карточка, что в «Магических предметах»
+                out["mg"] = magic_card(sec, e, ctx)
         return out
     if sec == "languages":
         lang = HB.record("language", rid)
@@ -596,20 +736,30 @@ def record(sec, rid, ctx):
     if sec == "conditions":
         if rid == "exhaustion":
             return {"cond": {"id": "exhaustion", "name": "Истощение", "desc": "Шесть уровней, эффекты накапливаются."},
-                    "levels": D.EXHAUSTION[1:]}
+                    "levels": RS.exhaustion(ctx["rules"])[1:], "pen": pens(ctx) and "conditions/exhaustion"}
         c = D.CONDITIONS_BY_ID.get(rid)
-        return c and {"cond": c}
+        full = c and c.get("full") and RS.text("condfull/" + rid, ctx["rules"])
+        return c and {"cond": dict(c, desc=RS.text("cond/" + rid, ctx["rules"])), "full": rules_text.render(full) if full else "",
+                      "pen": pens(ctx) and "cond/" + rid, "own": any(RS.changed(k + rid, ctx["rules"]) for k in ("cond/", "condfull/"))}
     if sec == "rules":
-        s = RS.SECTIONS_BY_ID.get(rid)
+        full = rules_full(ctx)
+        if rid == "changes" and pens(ctx):            # «Что изменено» — только Мастеру
+            return {"changes": True, "s": {"title": "Что изменено", "icon": "u-edit", "gm": True}}
+        s = RS.section(rid, ctx["rules"], full, marks=pens(ctx))       # с правками Мастера и настройками кампании
         if not s:
             return None
-        return {"s": s, "group": RS.GROUPS[s["group"]], "html": rules_text.render(s["body"], links),
-                "notes": RS.campaign_notes(ctx["rules"], rid),
-                "camp": ctx["camp"], "traps": RS.TRAPS if rid == "traps" else [], "hazards": RS.HAZARDS if rid == "traps" else []}
+        show = (lambda md: RN.buttons(rules_text.render(md, links), ctx["rules"])) if pens(ctx) else (lambda md: rules_text.render(md, links))
+        return {"s": s, "group": RS.GROUPS[s["group"]], "pens": pens(ctx),
+                "parts": [dict(p, html=show(p["md"])) for p in s["parts"]],
+                "lines": [dict(x, html=rules_text.line(x["text"], links)) for x in RS.own_lines(ctx["rules"], full, rid)],
+                "notes": RS.campaign_notes(ctx["rules"], rid, full), "langs": languages_table() if rid == "languages" else [],
+                "camp": ctx["camp"], "traps": screen_traps.cards(ctx["rules"]) if rid == "traps" else None,
+                "chase": rid == "chase"}
     if sec == "glossary":
-        t = RS.GLOSSARY_BY_ID.get(rid)
+        t = RS.term(rid, ctx["rules"])
         return t and {"t": t, "group": RS.GLOSS_GROUPS[t["group"]],
-                      "section": RS.SECTIONS_BY_ID.get(t["section"]),
+                      "pen": pens(ctx) and (RS.text_key(t) or "conditions/exhaustion"), "own": RS.text_key(t) and RS.changed(RS.text_key(t), ctx["rules"]),
+                      "section": RS.section(t["section"], None, rules_full(ctx)),
                       "cond": t["id"][5:] if t["id"].startswith("cond-") else ""}
     return None
 
@@ -618,6 +768,7 @@ def record_title(sec, rid, rec):
     return {"spells": lambda: rec["sp"]["name"], "classes": lambda: rec["c"]["name"], "races": lambda: rec["r"]["name"],
             "feats": lambda: rec["f"]["name"], "backgrounds": lambda: rec["b"]["name"], "options": lambda: rec["it"]["name"],
             "weapons": lambda: rec["e"]["name"], "armor": lambda: rec["e"]["name"], "gear": lambda: rec["e"]["name"],
+            "magic": lambda: rec["e"]["name"],
             "conditions": lambda: rec["cond"]["name"], "rules": lambda: rec["s"]["title"], "glossary": lambda: rec["t"]["term"],
             "languages": lambda: rec["l"]["name"]}[sec]()
 
@@ -641,8 +792,9 @@ def install(a):
                 out[sid] = auto
         return out, {sid for sid, r in rows.items() if r["checked"]}
 
-    def context(sec):
-        camp = a.preferred_campaign()
+    def context(sec, cid=None):
+        cid = cid or request.args.get("c", type=int)  # боковая ширма «Отряда» и телевизор — о своей кампании
+        camp = a.get_campaign(cid) if cid else a.preferred_campaign()
         rules = a.campaign_rules(camp["id"]) if camp else None
         ctx = {"gm": a.is_admin(), "camp": camp, "rules": rules, "banned": set(rules["spells_banned"]) if rules else set(), "spell_nums": {},
                "spell_checked": set()}
@@ -658,7 +810,7 @@ def install(a):
     def ref_home():
         hide = HB.unseen()          # предложения игроков «ждёт Мастера» — не в общем справочнике
         counts = {s["id"]: sum(1 for i in BUILDERS[s["id"]][0]({"spell_nums": {}, "spell_checked": set(), "banned": set(),
-                                                                "rules": None, "camp": None})
+                                                                "rules": None, "camp": None, "full": a.is_admin()})
                                if (HB.SECTION_KIND.get(s["id"]), i["id"]) not in hide)
                   for s in SECTIONS}
         return render_template("ref_home.html", sections=visible_sections(), counts=counts, word=_word)
@@ -666,7 +818,38 @@ def install(a):
     @app.route("/ref/glossary.json")
     @a.login_required
     def ref_glossary_json():
-        return {"terms": RS.glossary_client(), "url": url_for("ref_section", sec="glossary")}
+        return {"terms": RS.glossary_client(context("glossary")["rules"]), "url": url_for("ref_section", sec="glossary")}
+
+    def gloss_url(cid=None):
+        """Адрес терминов с меткой содержимого: сменили правило крита или текст — браузер не возьмёт запомненное старое."""
+        rules = a.campaign_rules(cid) if cid else context("glossary")["rules"]
+        return url_for("ref_glossary_json", v=RS.glossary_rev(rules), c=cid)
+
+    app.jinja_env.globals["gloss_url"] = gloss_url
+
+    @app.route("/ref/magic/names.json")
+    @a.login_required
+    def ref_magic_names():
+        """Готовые названия магических предметов — для подсказок окон «+ Предмет», добычи и лавки."""
+        hide = {rid for kind, rid in HB.unseen() if kind == "item"}
+        return {"items": MI.ready_names(hide)}
+
+    @app.route("/ref/magic/form.json")
+    @a.login_required
+    def ref_magic_form():
+        """Поля вещи по готовому названию («Длинный меч +1») — окно «+ Предмет» подставляет их само."""
+        hit = MI.ready(request.args.get("name") or "")
+        if not hit or ("item", hit[0]["id"]) in HB.unseen():
+            return {"f": None}
+        return {"f": MI.form_of(*hit) if hit[0]["id"] in inventory.MAGIC else inventory.catalog_form(hit[0]["name"])}
+
+    def give(ctx, rec):
+        """Герои кампании для «Выдать герою» — только Мастеру."""
+        camp = ctx["camp"]
+        if not ctx["gm"] or not camp or not rec or not rec.get("mg"):
+            return None
+        heroes = [(ch["id"], ch["name"]) for ch in a.load_characters("c.campaign_id = ?", (camp["id"],))]
+        return magic_give(rec["e"], rec["sec"], camp, heroes)
 
     @app.route("/ref/<sec>", defaults={"rid": None})
     @app.route("/ref/<sec>/<path:rid>")
@@ -681,24 +864,40 @@ def install(a):
         rec = record(sec, rid, ctx) if rid and (kind, rid) not in hide else None
         if rid and rec is None:
             abort(404)
+        changes = a.screen_changes(ctx["rules"]) if sec == "rules" and pens(ctx) else None       # «Что изменено» на ширме
+        if request.args.get("frag") and rid == "changes":
+            return render_template("_screen_changes.html", groups=changes, camp=ctx["camp"], frag=True)
         if request.args.get("frag"):
-            return render_template("_ref_record.html", sec=sec, rid=rid, rec=rec, meta=meta, frag=True)
+            return render_template("_ref_record.html", sec=sec, rid=rid, rec=rec, meta=meta, frag=True, give=give(ctx, rec))
+        if sec == "gear" and rec and not in_gear(rec["e"]):      # зелья, палочки и посохи — в «Магических предметах»
+            return redirect(url_for("ref_section", sec=MI.SECTION, rid=rid))
         items_fn, groups_fn = BUILDERS[sec]
         items = [i for i in items_fn(ctx) if (kind, i["id"]) not in hide]
         groups = groups_fn()
+        if sec == "rules":          # «Мастеру» — только там, где такие разделы видны
+            groups = [dict(g, opts=[o for o in g["opts"] if any(f"{g['key']}:{o[0]}" in i["f"].split() for i in items)]) for g in groups]
         if any(i.get("mark") for i in items):
             groups = groups + [HB_GROUP]
         return render_template("ref.html", sec=sec, meta=meta, sections=visible_sections(), items=items, groups=groups,
-                               rid=rid, rec=rec, rec_title=record_title(sec, rid, rec) if rec else "",
+                               rid=rid, rec=rec, changes=changes, give=give(ctx, rec), rec_title=record_title(sec, rid, rec) if rec else "",
                                n_off=sum(1 for i in items if i["off"]), camp=ctx["camp"], word=_word)
 
-    def screen_sections():
+    def screen_sections(cid=None):
         return [{"id": s["id"], "title": s["title"], "icon": s["icon"], "lead": s["lead"], "group": RS.GROUPS[s["group"]]}
-                for s in RS.SECTIONS]
+                for s in RS.sections(True, a.campaign_rules(cid) if cid else None)]
 
     def screen_summary(cid):
-        return RS.campaign_summary(a.campaign_rules(cid)) if cid else []
+        if not cid:
+            return []
+        rules = a.campaign_rules(cid)
+        return RS.campaign_summary(rules) + [(rules_text.plain(x["text"]), x["sec"]) for x in RS.own_lines(rules, True)]
 
+    def screen_changed(cid):
+        """Сколько текстов ширмы поправлено; None — карандашей нет (учебная кампания)."""
+        rules = a.campaign_rules(cid)
+        return None if rules["book"] else a.screen_changed(rules)
+
+    app.jinja_env.globals["gm_screen_changed"] = screen_changed
     app.jinja_env.globals["gm_screen_sections"] = screen_sections
     app.jinja_env.globals["gm_screen_summary"] = screen_summary
     app.jinja_env.globals["ref_sections"] = visible_sections
@@ -708,16 +907,17 @@ def install(a):
     ref_marks.install(a, SECTIONS_BY_ID, record, record_title)   # закладки, заметки и «Сообщить Мастеру об ошибке»
     ref_links.install(a)        # ссылки в текстах на справочник: заклинания, классы, подклассы, расы, существа (Мастеру)
 
-    def tv_card(arg):
-        """Запись справочника для телевизора: {title, kicker, html} или None. arg — «раздел/id»."""
+    def tv_card(arg, cid=None):
+        """Запись справочника для телевизора: {title, kicker, html} или None. arg — «раздел/id», cid — кампания на экране."""
         sec, _, rid = (arg or "").partition("/")
         if sec not in SECTIONS_BY_ID or not rid:
             return None
-        ctx = dict(context(sec), tv=True)
+        ctx = dict(context(sec, cid), tv=True, full=False)        # экран видят все: ширма — как у игроков
         rec = record(sec, rid, ctx)
         if rec is None:
             return None
         html = render_template("_ref_record.html", sec=sec, rid=rid, rec=rec, meta=SECTIONS_BY_ID[sec], frag=True, tv=True)
-        return {"title": record_title(sec, rid, rec), "kicker": SECTIONS_BY_ID[sec]["title"], "html": Markup(html)}
+        kicker = SECTIONS_BY_ID[MI.SECTION if rec.get("mg") else sec]["title"]
+        return {"title": record_title(sec, rid, rec), "kicker": kicker, "html": Markup(html)}
 
     a.ref_tv_card = tv_card

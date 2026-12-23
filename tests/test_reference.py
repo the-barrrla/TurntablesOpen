@@ -5,6 +5,7 @@ from common import *
 import seed  # noqa: F401  (Мастер gm, игроки pl и pl2, текущая кампания)
 from turntables import reference as R
 from turntables import rules_screen as RS
+from turntables import screen_traps as ST
 from turntables import rules_text
 
 gm, pl = client("gm", admin=True, create=False), client("pl", create=False)
@@ -77,9 +78,17 @@ ok("Черта на 1 уровне" in xp and "ref-home-badge" in xp, "хоум�
 ok("бонусным действием" in gm.get("/ref/rules/actions?frag=1").get_data(as_text=True).split('class="ref-camp"')[1].split("ref-rules")[0], "зелье бонусным действием")
 x("UPDATE campaigns SET feats_off='1' WHERE id=?", (cid,))
 ok("Черта на 1 уровне" not in gm.get("/ref/rules/xp?frag=1").get_data(as_text=True), "черты на 1 уровне выключены — пометки нет")
-ok("355 000" in xp and "12 700" in xp and "155 000" in xp, "таблицы опыта берутся из расчётов сайта")
+ok("355\u00a0000" in xp and "12\u00a0700" in xp and "155\u00a0000" in xp, "таблицы опыта берутся из расчётов сайта")
 T = gm.get("/ref/rules/traps?frag=1").get_data(as_text=True)
 ok("Катящийся шар" in T and "Жёлтая плесень" in T, "карточки ловушек и опасностей")
+# сверка с книгами 23.12.2026: то, что было переврано, не должно вернуться
+net, ball, needle = (ST.SITE[k] for k in ("net", "ball", "needle"))
+ok((net["ab"], net["save_dc"]) == ("str", 10) and "20 хитов" in net["text"] and ball["ok"] == "none", "сеть и шар — по Руководству Мастера")
+ok(needle["ok"] == "full" and needle["dmg2"] == "2к10" and "15 хитов" in ST.SITE["web"]["text"], "игла: урон и при успехе; у паутины 15 хитов")
+CH = RS.section("chase", RS.BOOK)["body"]
+ok("следующему по инициативе" in CH and "короткий или долгий отдых" in CH and "проверка Телосложения Сл 10" in CH, "погоня: осложнение — следующему, истощение снимает любой отдых")
+ok("| Луга, поля, пастбища | 5 |" in RS.section("travel", RS.BOOK)["body"], "навигация: луга и поля — Сл 5")
+ok("взять 10" not in RS.SECTIONS_BY_ID["checks"]["body"], "проверка без броска: в десять раз дольше, а не «взять 10»")
 
 # ---------- глоссарий ----------
 G = pl.get("/ref/glossary.json").get_json()["terms"]
@@ -90,6 +99,47 @@ for c in A.dnd_data.CONDITIONS:
 ok(not by["dc"]["forms"] and by["dash"]["forms"] == ["рывок=", "рывка=", "рывком=", "рывку="], "общие слова не подсвечиваются, «Рывок» — целым словом")
 ok('data-gloss' in pl.get("/spell/fireball").get_data(as_text=True), "текст заклинания размечен для терминов")
 ok("glossary.js" in pl.get("/").get_data(as_text=True), "скрипт терминов подключён")
+
+# ---------- ловушки, пороги сложности и опыт за врагов — только Мастеру ----------
+ok("rules/traps" not in pl.get("/ref/rules").get_data(as_text=True) and "rules/traps" in gm.get("/ref/rules").get_data(as_text=True), "раздел ловушек игрок не видит")
+for url in ("/ref/rules/traps", "/ref/rules/traps?frag=1", "/ref/rules/traps/print"):
+    ok(pl.get(url).status_code == 404 and gm.get(url).status_code == 200, f"{url}: игроку — нет, Мастеру — да")
+for url in ("/ref/rules/xp", "/ref/rules/xp?frag=1", "/ref/rules/xp/print"):
+    P, M = pl.get(url).get_data(as_text=True), gm.get(url).get_data(as_text=True)
+    ok("355\u00a0000" in P and "Уровни и опыт" in P and "Смертельный" not in P and "12\u00a0700" not in P and "155\u00a0000" not in P and "Сложность встречи" not in P,
+       f"{url}: у игрока — только опыт по уровням")
+    ok("Смертельный" in M and "155\u00a0000" in M, f"{url}: у Мастера — всё")
+P = pl.get("/ref/rules").get_data(as_text=True)
+ok('value="grp:gm"' not in P and "сложности" not in P and 'value="grp:gm"' in gm.get("/ref/rules").get_data(as_text=True), "в списке и фильтрах игрока нет «Мастеру»")
+ok("Уровни и опыт" in pl.get("/ref/glossary/proficiency?frag=1").get_data(as_text=True), "«Бонус мастерства» ведёт игрока в его раздел")
+x("UPDATE campaigns SET combat_rules=? WHERE id=?", (json.dumps({"xp": "hint"}), cid))
+ok("сложность встречи" not in pl.get("/ref/rules/xp?frag=1").get_data(as_text=True) and "сложность встречи" in gm.get("/ref/rules/xp?frag=1").get_data(as_text=True), "заметка о сложности встреч — только Мастеру")
+x("UPDATE campaigns SET combat_rules='' WHERE id=?", (cid,))
+tv = lambda arg: gm.post("/tv/remote", data={"csrf_token": gm.t, "action": "page", "page": "ref", "arg": arg}, headers={"X-Requested-With": "fetch"})
+ok(tv("rules/traps").status_code == 400 and 'class="ref-tv"' not in gm.get("/ref/rules/traps?frag=1").get_data(as_text=True), "ловушки на телевизор не отправить")
+ok(tv("rules/xp").status_code == 200 and "Смертельный" not in gm.get("/tv/frame").get_json()["html"], "на телевизоре — как у игроков: без порогов сложности")
+heads = [s["group"] for s in RS.sections()]
+ok(heads == sorted(heads, key=list(RS.GROUPS).index), "разделы идут по группам, заголовок группы не повторяется")
+
+# ---------- криты и диагонали в текстах — по настройкам кампании ----------
+def rule(url):
+    return pl.get(url + "?frag=1").get_data(as_text=True)
+
+
+SEEN = set()
+for crit, line in (("dice", "кости урона бросаются дважды"), ("max", "прибавляется максимум тех же костей"), ("double", "весь итог удваивается")):
+    x("UPDATE campaigns SET combat_rules=? WHERE id=?", (json.dumps({"crit": crit}), cid))
+    body = rule("/ref/rules/attack").split("ref-rules")[1]
+    ok(line in body and (crit == "dice" or "бросаются дважды" not in body), f"крит «{crit}»: строка и пример в разделе «Атака и урон»")
+    text = next(t for t in pl.get("/ref/glossary.json").get_json()["terms"] if t["id"] == "critical")["text"]
+    ok(text == RS.term("critical", {"combat": {"crit": crit}})["text"] and text in rule("/ref/glossary/critical"), f"крит «{crit}»: карточка термина")
+    SEEN.add(re.search(r"/ref/glossary\.json\?v=(\w+)", pl.get("/ref").get_data(as_text=True)).group(1))
+ok(len(SEEN) == 3, "сменили правило крита — у терминов новый адрес, старое из памяти вкладки не покажется")
+x("UPDATE campaigns SET combat_rules='' WHERE id=?", (cid,))
+for diag, line in RS.DIAGONALS.items():
+    x("UPDATE campaigns SET vtt=? WHERE id=?", (json.dumps({"diag": diag}), cid))
+    ok(re.sub(r"<[^>]+>", "", rule("/ref/rules/movement")).count(line) == 1, f"диагонали {diag} — в «Перемещении»")
+x("UPDATE campaigns SET vtt='{}' WHERE id=?", (cid,))
 
 # ---------- ширма на «Отряде» ----------
 P = gm.get(f"/campaign/{cid}/party").get_data(as_text=True)

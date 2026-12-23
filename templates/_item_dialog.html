@@ -1,11 +1,13 @@
 {# Окно «+ Предмет» / «Предмет: …»: лист героя (_inventory.html) и «Отряд → Герой» (_hero_inventory.html).
    ch — герой, inv — inventory_view(); eq — справочник в странице (на листе) или ничего: тогда он грузится при открытии. #}
 {% set kind_icons = {'weapon': 'u-combat', 'armor': 'u-shield', 'shield': 'u-shield', 'consumable': 'u-potion', 'magic': 'u-magic', 'treasure': 'u-coins', 'ammo': 'u-combat', 'tool': 'u-gear', 'gear': 'u-backpack', 'other': 'u-chest'} %}
+{% from "_item_pic_field.html" import pic_field with context %}
 <dialog class="modal item-dialog" id="item-dialog" aria-labelledby="item-dialog-t">
   <form method="post" action="{{ url_for('item_add', cid=ch.id) }}" data-add-url="{{ url_for('item_add', cid=ch.id) }}" data-edit-url="{{ url_for('item_edit', iid=0) }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="srd" value="">
     <input type="hidden" name="auto_prof" value="">
+    <input type="hidden" name="mid" value=""><input type="hidden" name="rarity" value=""><input type="hidden" name="abil" value="">
     <header class="id-head">
       <span class="id-ic">{{ icon('u-backpack') }}</span>
       <div>
@@ -17,7 +19,7 @@
 
     <div class="srd-pick id-srd">
       <span class="id-srd-ic">{{ icon('u-book') }}</span>
-      <input id="srd-input" autocomplete="off" placeholder="Поиск в справочнике: длинный меч, кольчуга, зелье…" aria-label="Поиск предмета в справочнике (SRD)">
+      <input id="srd-input" autocomplete="off" placeholder="Поиск в справочнике: длинный меч +1, кольчуга, зелье…" aria-label="Поиск предмета в справочнике (SRD)">
       <span class="la-cat id-srd-ok" hidden>✓ из справочника</span>
     </div>
 
@@ -30,6 +32,7 @@
       <div class="id-kinds" role="radiogroup" aria-label="Тип предмета">
         {% for k, n in item_kinds %}<label class="kd-chip"><input type="radio" name="kind" value="{{ k }}"{{ ' checked' if loop.first }}><span>{{ icon(kind_icons.get(k, 'u-chest')) }} {{ n }}</span></label>{% endfor %}
       </div>
+      {{ pic_field() }}
     </div>
 
     {# выбран набор из справочника: что в нём и «Сразу разложить» (turntables/packs.py, add_unpacked) #}
@@ -59,7 +62,7 @@
       <legend>{{ icon('u-shield') }} Доспех / щит</legend>
       <div class="id-row">
         <label class="id-f small-f">КД <input name="ac" type="number" min="0" max="30" inputmode="numeric"></label>
-        <label class="id-f grow">Тип доспеха <select name="armor_cat"><option value="">—</option><option value="light">лёгкий</option><option value="medium">средний</option><option value="heavy">тяжёлый</option></select></label>
+        <label class="id-f grow">Тип доспеха <select name="armor_cat"><option value="">—</option><option value="light">лёгкий</option><option value="medium">средний</option><option value="heavy">тяжёлый</option><option value="cloth">одежда, не доспех</option></select></label>
         <label class="id-f small-f">Сила не меньше <input name="str_min" type="number" min="0" inputmode="numeric"></label>
         <label class="la-chip"><input type="checkbox" name="stealth_dis" value="1"><span>помеха Скрытности</span></label>
       </div>
@@ -75,11 +78,15 @@
         <label class="id-f small-f" title="Ко всем спасброскам, включая спасброски от смерти. Например, плащ защиты или кольцо защиты: +1. Действует, пока предмет надет (и настроен, если требует настройки)">+ к спасброскам <input name="save_bonus" type="number" min="0" max="5" inputmode="numeric" value="0"></label>
       </div>
       <details class="id-more">
-        <summary>Дополнительно: бонусы к атаке и урону, инфузии</summary>
+        <summary>Дополнительно: бонусы к атаке, урону и заклинаниям, инфузии</summary>
         <div class="id-row">
           <label class="id-f small-f">+ к атаке <input name="attack_bonus" type="number" inputmode="numeric" value="0"></label>
           <label class="id-f small-f">+ к урону <input name="damage_bonus" type="number" inputmode="numeric" value="0"></label>
           <label class="id-f grow">Доп. урон <input name="extra_damage" placeholder="напр. 1к6 огнём"></label>
+        </div>
+        <div class="id-row">
+          <label class="id-f small-f">+ к атаке заклинаниями <input name="spell_atk" type="number" min="0" max="5" inputmode="numeric" value="0"></label>
+          <label class="id-f small-f">+ к Сл заклинаний <input name="spell_dc" type="number" min="0" max="5" inputmode="numeric" value="0"></label>
         </div>
         <div class="id-row">
           <label class="id-f grow">Инфузия защиты (на немагическом предмете)<select name="ac_infusion"><option value="">Нет</option><option value="enhanced_defense">Улучшенная защита</option><option value="repulsion_shield">Отталкивающий щит (нужна настройка)</option></select></label>
@@ -104,6 +111,7 @@
     </fieldset>
 
     <textarea class="la-notes id-notes" name="notes" rows="2" maxlength="1000" placeholder="Описание или заметки (необязательно): светится в темноте, гравировка «Для М.»…" aria-label="Заметки"></textarea>
+    {% if is_admin %}<label class="check id-all" hidden><input type="checkbox" name="for_all" value="1" checked> Название и описание из справочника менять у всех</label>{% endif %}
     <datalist id="dtypes">{% for t in damage_types %}<option value="{{ t }}">{% endfor %}</datalist>
     <div class="la-foot">
       <span class="la-summary id-summary"></span>
@@ -112,15 +120,16 @@
     </div>
   </form>
 </dialog>
+<script src="{{ asset('magic-names.js') }}"></script>
 <script>
 (function () {
   var EQ = {{ eq|tojson if eq else 'null' }}, dlg = document.getElementById('item-dialog'), f = dlg.querySelector('form');
   var byName = {}, byId = {}, list = [], eqLoad = null;
   function build() {
     EQ.gear.forEach(function (g) { byId[g.id] = g; });
-    EQ.weapons.forEach(function (w) { byName[w.name] = {kind: 'weapon', d: w}; list.push({n: w.name, g: 'w', m: w.damage ? w.damage + ' ' + (w.dtype || '') : ''}); });
+    EQ.weapons.forEach(function (w) { byName[w.name] = {kind: 'weapon', d: w}; list.push({n: w.name, g: w.opt ? 'e' : 'w', m: w.damage ? w.damage + ' ' + (w.dtype || '') : ''}); });
     EQ.armor.forEach(function (a) { byName[a.name] = {kind: a.category === 'shield' ? 'shield' : 'armor', d: a}; list.push({n: a.name, g: 'a', m: a.ac ? 'КД ' + a.ac : ''}); });
-    EQ.gear.forEach(function (g) { byName[g.name] = {kind: g.kind, d: g}; list.push({n: g.name, g: 'g', m: ''}); });
+    EQ.gear.forEach(function (g) { byName[g.name] = {kind: g.kind, d: g}; list.push({n: g.name, g: g.opt ? 'e' : 'g', m: ''}); });
   }
   if (EQ) build();
   // «Отряд → Герой»: справочник (static/equipment.json) грузится при первом открытии окна — страницу перечитывает живое обновление
@@ -130,13 +139,31 @@
       .then(function (j) { EQ = j; build(); if (document.activeElement === inp) open(); })
       .catch(function () { eqLoad = null; });
   }
-  var GROUPS = {w: 'Оружие', a: 'Доспехи и щиты', g: 'Снаряжение'};
+  // магические предметы справочника: названия — при открытии окна, числа выбранного — по названию (turntables/magic_items.py)
+  var magicOn = false;
+  function needMagic() {
+    if (magicOn || !window.magicNames) return;
+    magicOn = true;
+    window.magicNames().then(function (all) {
+      all.forEach(function (x) { if (!byName[x.n]) list.push({n: x.n, g: 'm', m: x.m}); });
+      if (document.activeElement === inp) open();
+    });
+  }
+  function pickMagic(name) {
+    fetch('/ref/magic/form.json?name=' + encodeURIComponent(name), {credentials: 'same-origin'}).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j.f) return;
+      if (j.f.kind === 'weapon') j.f.auto_prof = '1';
+      fill(j.f.kind, j.f); inp.value = name; close();
+      dlg.querySelector('.id-srd-ok').hidden = false; f.elements.qty.focus(); f.elements.qty.select();
+    });
+  }
+  var GROUPS = {w: 'Оружие', a: 'Доспехи и щиты', g: 'Снаряжение', e: 'Огнестрел и взрывчатка', m: 'Магические предметы'};
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); }
   function showFields() {
     var k = f.kind.value;
     f.querySelector('.f-weapon').hidden = k !== 'weapon';
     f.querySelector('.f-armor').hidden = !(k === 'armor' || k === 'shield');
-    f.querySelector('.f-use').hidden = !(k === 'consumable' || k === 'magic' || k === 'other' || k === 'gear');
+    f.querySelector('.f-use').hidden = !(k === 'consumable' || k === 'magic' || k === 'other' || k === 'gear' || f.elements.effect.value || +f.elements.charges_max.value);
     sum();
   }
   function sum() {
@@ -174,6 +201,8 @@
   pkSw.addEventListener('change', packSave);
   function fill(kind, d, extra) {
     f.reset(); setVal('kind', kind); packUi(null);
+    ['srd', 'auto_prof', 'mid', 'rarity', 'abil'].forEach(function (k) { f.elements[k].value = ''; });     // reset() скрытые поля не трогает
+    if (d.abil && typeof d.abil === 'object') d = Object.assign({}, d, {abil: JSON.stringify(d.abil)});
     Object.keys(d).forEach(function (k) { if (k !== 'action') setVal(k, d[k]); });
     if (extra) Object.keys(extra).forEach(function (k) { setVal(k, extra[k]); });
     showFields();
@@ -186,7 +215,7 @@
   function close() { if (pop) { pop.remove(); pop = null; } idx = -1; }
   function open() {
     var q = inp.value.trim().toLowerCase();
-    var hits = list.filter(function (o) { return !q || o.n.toLowerCase().indexOf(q) >= 0; });
+    var hits = list.filter(function (o) { return q ? o.n.toLowerCase().indexOf(q) >= 0 : o.g !== 'e'; });      // огнестрел — только по поиску
     hits.sort(function (a, b) { return (a.n.toLowerCase().indexOf(q) !== 0) - (b.n.toLowerCase().indexOf(q) !== 0); });
     if (q && hits.length === 1 && hits[0].n.toLowerCase() === q) hits = [];
     if (!hits.length) { close(); return; }
@@ -195,7 +224,7 @@
       dlg.appendChild(pop); if (pop.showPopover) pop.showPopover();
     }
     idx = -1; var html = '', k = 0;
-    ['w', 'a', 'g'].forEach(function (grp) {
+    ['w', 'a', 'g', 'e', 'm'].forEach(function (grp) {
       var part = hits.filter(function (o) { return o.g === grp; }).slice(0, 40); if (!part.length) return;
       html += '<div class="la-pop-h">' + GROUPS[grp] + '</div>';
       part.forEach(function (o) {
@@ -211,7 +240,7 @@
     if (up) { pop.style.top = 'auto'; pop.style.bottom = (window.innerHeight - r.top + 4) + 'px'; } else { pop.style.bottom = 'auto'; pop.style.top = (r.bottom + 4) + 'px'; }
   }
   function pick(name) {
-    var x = byName[name]; if (!x) return;
+    var x = byName[name]; if (!x || x.d.base) { pickMagic(name); return; }       // посох из снаряжения — боевой посох с магией, поля собирает сервер
     var d = x.d, data = {name: d.name, weight: d.weight || 0, srd: d.id, qty: x.kind === 'ammo' ? 20 : 1};
     if (x.kind === 'weapon') Object.assign(data, {damage: d.damage, dtype: d.dtype, versatile: d.versatile, range: d.range, props: d.props, ranged: d.ranged, auto_prof: '1'});
     if (x.kind === 'armor') Object.assign(data, {ac: d.ac, armor_cat: d.category, str_min: d.str_min, stealth_dis: d.stealth_dis});
@@ -220,7 +249,7 @@
     if (d.magic_bonus && (x.kind === 'weapon' || x.kind === 'armor' || x.kind === 'shield')) Object.assign(data, {magic: '1', magic_bonus: d.magic_bonus});
     if (d.extra_damage && x.kind === 'weapon') data.extra_damage = d.extra_damage;
     if (d.ac_bonus) data.ac_bonus = d.ac_bonus;
-    if (d.save_bonus) data.save_bonus = d.save_bonus;
+    ['save_bonus', 'spell_atk', 'spell_dc'].forEach(function (k) { if (d[k]) data[k] = d[k]; });
     if (d.attune) data.attunement = '1';
     if (d.charges) Object.assign(data, {charges: d.charges, charges_max: d.charges, recharge: d.recharge || '', recharge_when: 'dawn', charge_risk: !!d.charge_risk});
     if (d.desc && d.desc.length <= 1000) data.notes = d.desc;   // состав набора, описание; длинное (посох магов) — по ссылке на справочник
@@ -260,13 +289,17 @@
     if (nb) {
       f.setAttribute('action', f.dataset.addUrl); dlg.querySelector('.item-title').textContent = 'Новый предмет';
       dlg.querySelector('.srd-pick').hidden = false; fill('weapon', {}); inp.value = '';
+      if (dlg.querySelector('.id-all')) dlg.querySelector('.id-all').hidden = true;
+      if (window.ItemPic) ItemPic.sync(f, {}, false);
     } else {
       var it = JSON.parse(eb.dataset.itemEdit);
       f.setAttribute('action', f.dataset.editUrl.replace(/0$/, it.id)); dlg.querySelector('.item-title').textContent = 'Предмет: ' + it.name;
       dlg.querySelector('.srd-pick').hidden = true;
       fill(it.kind, Object.assign({}, it.data, {use_action: it.data.action}), {name: it.name, qty: it.qty, weight: it.weight});
+      var all = dlg.querySelector('.id-all'); if (all) all.hidden = !(it.data.srd || it.data.mid) || !!it.data.unid;
+      if (window.ItemPic) ItemPic.sync(f, it.data, {{ 'true' if is_admin else 'false' }});
     }
-    needEq();
+    needEq(); needMagic();
     dlg.showModal();
     if (nb) inp.focus(); else f.elements.name.focus();
   });

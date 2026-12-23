@@ -43,7 +43,9 @@ def beasts(max_cr, no_fly=False, no_swim=False):
     """Звери бестиария: [{ref, name, cr, ok, why}] — подходящие первыми."""
     out = []
     for m in bestiary.SRD:
-        if m.get("type_key") != "beast" or m.get("summon"):     # дух зверя из «Призыва духа зверя» — не зверь для облика
+        # дух зверя из «Призыва духа зверя» — не зверь для облика, как и именной зверь (Старый Квакун);
+        # без опасности (муха из статуэтки) её не сравнить с пределом
+        if m.get("type_key") != "beast" or m.get("summon") or m.get("unique") or m.get("cr") == "—":
             continue
         cr = bestiary.cr_value(m.get("cr"))
         sp = (m.get("speed") or "").lower()
@@ -64,7 +66,7 @@ def beasts(max_cr, no_fly=False, no_swim=False):
 # «гигантский паук-волк» — паук, «морской конёк» — не конь.
 GLYPHS = [("sea-horse", "🐠"), ("killer-whale", "🐋"), ("spider", "🕷"), ("scorpion", "🦂"), ("crab", "🦀"), ("octopus", "🐙"),
           ("shark", "🦈"), ("quipper", "🐟"), ("snake", "🐍"), ("crocodile", "🐊"), ("lizard", "🦎"), ("frog", "🐸"), ("toad", "🐸"),
-          ("tyrannosaurus", "🦖"), ("triceratops", "🦕"), ("plesiosaurus", "🦕"), ("wasp", "🐝"), ("insects", "🐝"), ("beetle", "🪲"),
+          ("tyrannosaurus", "🦖"), ("allosaurus", "🦖"), ("triceratops", "🦕"), ("plesiosaurus", "🦕"), ("ankylosaurus", "🦕"), ("pteranodon", "🦅"), ("wasp", "🐝"), ("insects", "🐝"), ("beetle", "🪲"),
           ("centipede", "🐛"), ("bat", "🦇"), ("stirge", "🦟"), ("owl", "🦉"), ("eagle", "🦅"), ("hawk", "🦅"), ("vulture", "🦅"),
           ("raven", "🐦"), ("axe-beak", "🐦"), ("bear", "🐻"), ("wolf", "🐺"), ("mastiff", "🐕"), ("jackal", "🐕"), ("hyena", "🐕"),
           ("lion", "🦁"), ("tiger", "🐅"), ("panther", "🐆"), ("cat", "🐈"), ("horse", "🐎"), ("pony", "🐎"), ("mule", "🫏"),

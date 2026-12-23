@@ -43,7 +43,7 @@
     var rolled = 0, mx = 0, any = false;
     function count(v, m) { if (v === '') return; any = true; rolled += Math.max(0, +v || 0); mx += Math.max(0, +m || 0); }
     count(f.amount.value, cmInp.value);
-    f.querySelectorAll('.dmg-part, .atk-ad.on:not(.is-psn):not(.no-dice)').forEach(function (d) { count(d.querySelector('[name=part_n]').value, d.querySelector('[name=part_cm]').value); });
+    f.querySelectorAll('.dmg-part, .atk-ad.on:not(.is-psn):not(.is-sv):not(.no-dice)').forEach(function (d) { count(d.querySelector('[name=part_n]').value, d.querySelector('[name=part_cm]').value); });
     sumEl.hidden = !(on && any) && !(max && aim && aim.vers);
     sumEl.textContent = '';
     if (on && any) {

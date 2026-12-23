@@ -51,19 +51,28 @@ def find_spell(text):
 
 
 def spell_blocks(mon):
-    """Блоки колдовства существа: [(заголовок, текст)] — заголовок и идущие за ним особенности-списки."""
-    traits = (mon or {}).get("traits") or []
+    """Блоки колдовства существа: [(заголовок, текст)] — заголовок и идущие за ним особенности-списки.
+    В Monster Manual колдовство — особенность, в сборниках после 2021 года — действие (иногда бонусное)."""
     out = []
-    for i, t in enumerate(traits):
-        if not HEAD_RX.search(t.get("n") or ""):
-            continue
-        parts = [t.get("l") or t.get("d") or ""]
-        for nxt in traits[i + 1:]:
-            if not GROUP_RX.match((nxt.get("n") or "").strip()):
-                break
-            parts.append(f"{nxt['n']}: {nxt.get('l') or nxt.get('d') or ''}")
-        out.append((t.get("n") or "", " ".join(parts)))
+    for part in ("traits", "actions", "bonus"):
+        rows = (mon or {}).get(part) or []
+        for i, t in enumerate(rows):
+            if not HEAD_RX.search(t.get("n") or "") or part != "traits" and not is_list(rows, i):
+                continue
+            parts = [t.get("l") or t.get("d") or ""]
+            for nxt in rows[i + 1:]:
+                if not GROUP_RX.match((nxt.get("n") or "").strip()):
+                    break
+                parts.append(f"{nxt['n']}: {nxt.get('l') or nxt.get('d') or ''}")
+            out.append((t.get("n") or "", " ".join(parts)))
     return out
+
+
+def is_list(rows, i):
+    """Строка i — часть списка заклинаний: заголовок, за которым идёт «Неограниченно» / «1/день каждое», или сама такая группа."""
+    head = lambda k: 0 <= k < len(rows) and bool(HEAD_RX.search(rows[k].get("n") or ""))
+    group = lambda k: 0 <= k < len(rows) and bool(GROUP_RX.fullmatch((rows[k].get("n") or "").strip()))
+    return head(i) and group(i + 1) or group(i)
 
 
 def suggest(name):

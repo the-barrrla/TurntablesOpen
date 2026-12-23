@@ -1,12 +1,18 @@
 """Осложнения погони: разбор строки и окно у игрока — общее для погони без поля (turntables/party_chase.py)
 и на поле (turntables/vtt_chase.py).
 
-В строке осложнения бывает спасбросок героя («спасбросок Ловкости Сл 10») или проверка с вариантами
-(«Сила (Атлетика) или Ловкость (Акробатика) Сл 10»). Спасбросок открывается окном группового спасброска, проверка —
-окном «Мастер просит бросок»; из нескольких вариантов навыка сайт берёт лучший для героя. Сл игроку не видна.
+В строке осложнения бывает спасбросок героя или проверка с вариантами. Они записаны действием строки (turntables/chase_tables.py),
+а без него ищутся в тексте: «спасбросок Ловкости Сл 10», «Сила (Атлетика) или Ловкость (Акробатика) Сл 10».
+Спасбросок открывается окном группового спасброска, проверка — окном «Мастер просит бросок»; из нескольких вариантов навыка
+сайт берёт лучший для героя. Сл игроку не видна.
+
+Осложнение получает не тот, кто бросал к20, а следующий по очереди (Руководство Мастера, с. 253). Инициативы у погони нет:
+сайт запоминает, кто за кем ходил (seq — давно не ходивший впереди), и предлагает следующего; Мастер может выбрать другого.
 """
 import json
 import re
+
+from . import rule_nums as RN
 
 AB_RX = re.compile(r"(спасбросок|проверк\w*)\s+(Силы|Ловкости|Телосложения|Интеллекта|Мудрости|Харизмы)[^С]*?Сл\s*(\d+)")
 AB = {"Силы": "str", "Ловкости": "dex", "Телосложения": "con", "Интеллекта": "int", "Мудрости": "wis", "Харизмы": "cha"}
@@ -15,6 +21,68 @@ CHECK_RX = re.compile(r":\s*([^:;]*?)\s+Сл\s*(\d+)")
 OPTION_RX = re.compile(r"(Сила|Ловкость|Телосложение|Интеллект|Мудрость|Харизма)(?:\s*\(([^)]+)\))?")
 AB_NOM = {"Сила": "str", "Ловкость": "dex", "Телосложение": "con", "Интеллект": "int", "Мудрость": "wis", "Харизма": "cha"}
 AB_GEN = {v: k for k, v in AB.items()}
+
+
+NONE = "Без осложнений."
+
+
+def nums(ch):
+    """Числа правил, с которыми погоня началась (turntables/rule_nums.py): идущую правка чисел не меняет."""
+    return RN.unsnap(ch.get("nums"))
+
+
+def free_dashes(con_mod, n=RN.BOOK):
+    """Рывков без усталости."""
+    return max(0, n["dash_free"] + con_mod)
+
+
+def _order(ch):
+    """Номера участников по очереди: кто ходил давнее всех — первый."""
+    ids = [r["id"] for r in ch["runners"]]
+    seq = [i for i in ch.get("seq") or [] if i in ids]
+    return seq + [i for i in ids if i not in seq]
+
+
+def turn_done(ch, r):
+    """Участник сходил: он уходит в конец очереди и кончает ход — пора бросать на осложнение."""
+    ch["seq"] = [i for i in _order(ch) if i != r["id"]] + [r["id"]]
+    ch["ask"] = {"id": r["id"], "name": r["name"]}
+
+
+def next_id(ch, rid=None):
+    """Кто ходит после участника rid (без rid — кто ходит следующим); выбывшие не в счёт. Больше никого — None."""
+    ids = _order(ch)
+    k = ids.index(rid) + 1 if rid in ids else 0
+    live = {r["id"] for r in ch["runners"] if not r.get("out")}
+    return next((i for i in ids[k:] + ids[:k] if i in live and i != rid), None)
+
+
+def trouble(ch, r, roll, text, to=None):
+    """Осложнение на к20 участника r: кому досталось. to — выбор Мастера, иначе следующий по очереди. text — None: пусто."""
+    by_id = {x["id"]: x for x in ch["runners"]}
+    hit = r if text is None else by_id.get(to) or by_id.get(next_id(ch, r["id"])) or r
+    ch["last"] = {"rid": hit["id"], "who": hit["name"], "by": r["name"] if hit is not r else "", "roll": roll, "text": text or NONE,
+                  "n": int((ch.get("last") or {}).get("n") or 0) + 1}
+    ch["ask"] = None
+    return hit
+
+
+def tire(a, r, d=1, out=5):
+    """Истощение бегущему: +1 или −1 уровень, у героя — сразу и в листе (там помнится, что оно от погони). На уровне out выбывает."""
+    was = r.get("exh", 0)
+    r["exh"] = max(0, min(6, was + d))
+    key = r.get("key") or ""
+    if r["exh"] != was and key.startswith("pc:") and key[3:].isdigit():
+        st = a.load_char_state(int(key[3:]))
+        a.tracker.chase_tire(st, d)
+        a.save_char_state(int(key[3:]), st)
+    if d > 0 and r["exh"] >= out:
+        r["out"] = True
+
+
+def tired_already(a, key):
+    """Сколько истощения у героя было до погони."""
+    return a.load_char_state(int(key[3:]))["exhaustion"] if (key or "").startswith("pc:") and key[3:].isdigit() else 0
 
 
 def save_of(text):
@@ -55,18 +123,26 @@ def best_check(a, ch, opts):
     return max(cand, key=lambda kr: (a.roll_spec(ch["calc"], *kr) or ("", -99))[1])
 
 
-def open_for_player(a, cid, key, name, text, meta, label="Погоня"):
-    """Осложнение у героя (key «pc:ID») — окно у его игрока. Что открылось («спасбросок Ловкости», «Ловкость (Акробатика)»)
-    или None, если в строке нет ни спасбросков, ни проверок (или это не герой)."""
+def open_for_player(a, cid, key, name, text, meta, label="Погоня", act=None):
+    """Осложнение у героя (key «pc:ID») — окно у его игрока: (что открылось, номер спасброска). Открылось — «спасбросок
+    Ловкости», «Акробатика» или None, если в строке нет ни спасбросков, ни проверок (или это не герой).
+    act — действие строки: спасбросок с уроном и состоянием или проверка; без него бросок ищется в тексте."""
     if not (key or "").startswith("pc:") or not key[3:].isdigit():
-        return None
-    sv = save_of(text)
+        return None, None
+    title, kind = f"Осложнение погони: {name}", (act or {}).get("t")
+    if kind == "save":             # урон на костях Мастер впишет в самом спасброске, когда бросит
+        dmg = act.get("dmg") or []
+        gid, _ = a.group_save_create(cid, "", label, title, act["ab"], act["dc"], act.get("half"), [], "", act.get("cond") or "", [key], False,
+                                     cond_opt=(act["rounds"], None, None) if act.get("cond") and act.get("rounds") else None,
+                                     exh=act.get("exh") or 0, need=dmg)
+        return "спасбросок " + AB_GEN[act["ab"]], gid
+    sv = save_of(text) if kind != "check" else None
     if sv:
-        a.group_save_create(cid, "", label, f"Осложнение погони: {name}", sv[0], sv[1], False, [], "", "", [key], False)
-        return "спасбросок " + AB_GEN[sv[0]]
-    chk = check_options(text)
-    if chk:
-        ch = a.get_character(int(key[3:]))
-        if ch:
-            return ask_roll(a, cid, ch, *best_check(a, ch, chk[0]), chk[1], f"Осложнение погони: {text}", meta)
-    return None
+        gid, _ = a.group_save_create(cid, "", label, title, sv[0], sv[1], False, [], "", "", [key], False)
+        return "спасбросок " + AB_GEN[sv[0]], gid
+    names = {s["id"]: s["name"] for s in a.dnd_data.SKILLS}
+    chk = ([(ab, names.get(sk)) for ab, sk in act["opts"]], act["dc"]) if kind == "check" else check_options(text)
+    ch = a.get_character(int(key[3:])) if chk else None
+    if ch:
+        return ask_roll(a, cid, ch, *best_check(a, ch, chk[0]), chk[1], f"Осложнение погони: {text}", meta), None
+    return None, None

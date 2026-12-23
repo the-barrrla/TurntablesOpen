@@ -722,7 +722,7 @@ def chase_trouble(w):
     """Осложнение, в котором герою нужен бросок: перебираем к20, пока не попадётся такое."""
     before = w.count("SELECT COUNT(*) FROM roll_requests WHERE campaign_id = ?", w.cid) + w.count("SELECT COUNT(*) FROM group_saves WHERE campaign_id = ?", w.cid)
     for n in range(1, 21):
-        w.gm("party_chase", {"action": "comp", "id": chase_runner(w), "roll": n, "open": 1})
+        w.gm("party_chase", {"action": "comp", "id": chase_runner(w, False), "to": chase_runner(w), "roll": n, "open": 1})
         if w.count("SELECT COUNT(*) FROM roll_requests WHERE campaign_id = ?", w.cid) \
                 + w.count("SELECT COUNT(*) FROM group_saves WHERE campaign_id = ?", w.cid) > before:
             return

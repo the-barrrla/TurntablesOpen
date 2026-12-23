@@ -18,8 +18,14 @@ known = {k for _t, items, *_intro in json.loads(line[len("const groups = "):].rs
 ok(all(k in known and not k.startswith("fin-") for k in cand), "варианты — только у звуков вкладки, финалы — отдельно")
 files = [f for v in cand.values() for f, _db in v]
 ok(all(re.fullmatch(r"[a-z0-9-]+/(moss|sa3|jingle|motif|mix|sync|redo|fresh|synth|eleven)-\d+", f) and f.split("/")[0] in cand for f in files), "имена файлов вида hit/moss-1")
-ok(not cand or all(any("/jingle-" in f for f, _db in cand.get(k, [])) for k in ("combat", "nat20", "crit", "death-ok", "death-crit", "stable", "stable-set")),
-   "у событий и больших сцен есть джинглы, а не только реалистичные шумы")
+# где выбор сделан («done» в sounds.js), невыбранные записи уходят в archive/sounds-old: остаются только копии играющих
+picks = (ROOT / "static" / "fx-picks.js").read_text(encoding="utf-8")
+table = re.sub(r"//[^\n]*", "", picks[picks.index("var FILES = {"):picks.index("var BEFORE")])
+playing = {m.group(1): len(re.findall(r"\['[a-z0-9-]+',", m.group(2)))
+           for m in re.finditer(r"'?([a-z0-9-]+)'?:\s*(\[\[.*?\]\]|\['[^\[\]]*\])", table, re.S)}
+opened = set(re.findall(r"'([a-z-]+)'", re.search(r"const OPEN = new Set\(\[(.*?)\]\)", (LAB / "sounds.js").read_text(encoding="utf-8")).group(1)))
+spare = sorted(k for k, v in cand.items() if k in playing and k not in opened and len(v) > playing[k])
+ok(len(playing) >= 80 and not spare, "у выбранных звуков в лаборатории нет лишних записей" + (": перенести в archive/sounds-old — " + ", ".join(spare) if spare else ""))
 ok(all(-30 <= db <= 6 for v in cand.values() for _f, db in v), "громкость вариантов в разумных пределах")
 
 for page in ("sounds.html", "index.html", "whats-new.html"):

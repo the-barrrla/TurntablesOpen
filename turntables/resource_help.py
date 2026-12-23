@@ -13,12 +13,14 @@
 import functools
 import re
 
+from turntables import briefs
 from turntables import class_options as CO
 from turntables import classes_data as CD
 from turntables import dnd_data as D
 from turntables import inventory
 from turntables import hero_gifts
 from turntables import reference
+from turntables import rule_nums as RN
 from turntables import rules_text
 
 # ресурсы класса и расы из dnd_data.resource_presets: ключ → умение (особенность), которое их даёт
@@ -143,10 +145,21 @@ def suggestions():
     return {"res": out}
 
 
+def suggestions_for(nums):
+    """suggestions() с числами кампании: сколько и как светят факел и свеча (turntables/rule_nums.py)."""
+    own = {}
+    for k in ("torch", "candle"):
+        b, d, h = (nums[f"{k}_{x}"] for x in "bdh")
+        if (b, d, h) != tuple(RN.BOOK[f"{k}_{x}"] for x in "bdh"):
+            own[ITEM_HINT[k]] = f"Свет на {RN.count_text(h, 'час', 'часа', 'часов')}: яркий {b} фт. и тусклый ещё {d} фт."
+    got = suggestions()
+    return {"res": [dict(x, h=own[x["h"]]) if x["h"] in own else x for x in got["res"]]} if own else got
+
+
 def _catalog(calc):
     """Всё, откуда у героя может взяться ресурс.
     Возвращает (записи по названию в нижнем регистре, ключ ресурса → название записи)."""
-    by_name, by_key = {}, {}
+    by_name, by_key, nums = {}, {}, briefs.numbers(calc)
 
     def put(e):
         by_name.setdefault(_low(e["name"]), e)
@@ -162,7 +175,7 @@ def _catalog(calc):
         sub_id = (sub or {}).get("id")
         for f_lvl, name, text, meta, is_sub in CD.features_up_to(cls["id"], sub_id, lvl):
             owner = sub["name"] if is_sub and sub else cls["name"]
-            brief = CD.BRIEF.get((cls["id"], sub_id if is_sub else None, f_lvl, name), "")
+            brief = briefs.text(briefs.key_class(cls["id"], sub_id if is_sub else None, f_lvl, name), nums)
             put(_entry(name, f"{owner} · {f_lvl} уровень", text, brief, ("classes", cls["id"])))
             meta = meta or {}
             keys_of(meta.get("fx"), name)
@@ -179,7 +192,7 @@ def _catalog(calc):
         ref = ("races", race["id"]) if race else None
         traits = src.get("traits") or []
         for name, text in traits:
-            put(_entry(name, f"Особенность расы: {label}", text, ref=ref, of="особенности"))
+            put(_entry(name, f"Особенность расы: {label}", text, briefs.text(briefs.key_trait(name, text), nums), ref, "особенности"))
         for key, rname, *_rest in src.get("res") or []:
             by_key.setdefault(key, _race_trait(key, rname, traits + ((race.get("traits") or []) if src is subrace else [])))
 
@@ -187,8 +200,11 @@ def _catalog(calc):
         put(_entry(name, "Дар Мастера", text))
 
     for f in calc.get("feats") or []:
-        put(_entry(f["name"], "Черта", f.get("desc", ""), ref=("feats", f["id"]), of="черты"))
-        keys_of((CO.FEAT_RULES.get(f["id"]) or {}).get("fx"), f["name"])
+        put(_entry(f["name"], "Черта", f.get("desc", ""), briefs.text(briefs.key_feat(f["id"]), briefs.with_feat(nums, f, calc)),
+                   ("feats", f["id"]), "черты"))
+        rule = CO.FEAT_RULES.get(f["id"]) or {}
+        for fx in [rule.get("fx")] + rule.get("more", []):
+            keys_of(fx, f["name"])
 
     for set_id, vals in (calc.get("chosen") or {}).items():
         spec = CO.OPTIONS.get(set_id) or {}
@@ -199,7 +215,7 @@ def _catalog(calc):
             if not it:
                 continue
             full = (reference.OPTION_TEXT.get(f"{set_id}/{x}") or {}).get("text") or ""
-            put(_entry(it["name"], spec["name"], full or it.get("desc", ""), it.get("desc", "") if full else "",
+            put(_entry(it["name"], spec["name"], full or it.get("desc", ""), briefs.text(briefs.key_option(set_id, x), nums),
                        ("options", f"{set_id}/{x}"), "варианта"))
             keys_of(it.get("fx"), it["name"])
     return by_name, by_key

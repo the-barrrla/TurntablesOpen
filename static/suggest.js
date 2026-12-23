@@ -14,7 +14,8 @@
    курсором, уже вписанные не предлагает (k пункта — начало, по которому значение считается вписанным, например
    «ЛОВ» у «ЛОВ +5»), выбранное ставит на его место и дописывает «, » для следующего; sep пункта — свой разделитель
    перед ним («; » перед «… от немагических атак», как в бестиарии). Лишняя запятая в конце уходит, когда поле
-   теряет фокус. data-suggest-max="N" — показать больше восьми пунктов (список прокручивается).
+   теряет фокус. data-suggest-blank="текст" — заготовка вместо пустого поля («Магический предмет (редкий)»): в фокусе она
+   выделяется целиком, а список показывается весь. data-suggest-max="N" — показать больше восьми пунктов (список прокручивается).
    data-suggest-typed — список только по введённому: пустое поле в фокусе ничего не показывает (поиск заклинания для
    своего врага — список не закрывает соседние кнопки). */
 (function () {
@@ -94,10 +95,10 @@
       return;
     }
     var list = lists(input.dataset.suggestList)[input.dataset.suggest] || [],
-        multi = input.hasAttribute('data-suggest-multi'), p = multi ? part(input) : {q: input.value};
+        multi = input.hasAttribute('data-suggest-multi'), p = multi ? part(input) : {q: input.value === input.dataset.suggestBlank ? '' : input.value};
     if (!p.q.trim() && input.hasAttribute('data-suggest-typed')) { hide(); return; }
     items = match(list, p.q, input.hasAttribute('data-suggest-start'), +input.dataset.suggestMax || MAX, multi ? taken(input, p) : null);
-    if (items.length === 1 && items[0].o.v.toLowerCase() === p.q.trim().toLowerCase() && !items[0].via) items = [];
+    if (items.length === 1 && items[0].o.v.toLowerCase() === p.q.trim().toLowerCase() && !items[0].via && !input.hasAttribute('data-suggest-keep')) items = [];
     render(input);
   }
   // подсказки с сервера (поле поиска шапки): до трёх совпадений, выбор ведёт по ссылке
@@ -170,7 +171,11 @@
     box.querySelectorAll('.suggest-item').forEach(function (el, k) { el.classList.toggle('active', k === active); });
   }
   var SEL = 'input[data-suggest], input[data-suggest-url], input[data-suggest-src]';
-  document.addEventListener('focusin', function (e) { if (e.target.matches && e.target.matches(SEL)) show(e.target); });
+  document.addEventListener('focusin', function (e) {
+    if (!e.target.matches || !e.target.matches(SEL)) return;
+    if (e.target.dataset.suggestBlank && e.target.value === e.target.dataset.suggestBlank) e.target.select();
+    show(e.target);
+  });
   document.addEventListener('input', function (e) { if (e.target === cur && e.target.matches(SEL)) show(e.target); });
   document.addEventListener('focusout', function (e) {
     var el = e.target;

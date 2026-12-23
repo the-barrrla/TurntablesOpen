@@ -82,12 +82,12 @@ with sync_playwright() as p:
     gap = 60 - 2 * sp
     pl.wait_for_function(f"document.querySelector('.vtt-chase').textContent.indexOf('{abs(gap)} фт.') >= 0")
     ok(True, f"«Рывок»: герой пробежал {2 * sp} футов, на дорожке у игрока — {abs(gap)} фт. между участниками")
-    hero_row = gm.locator(".vtt-chlist li").filter(has_text="Торин")
-    hero_row.locator("input[type=number]").fill("5")
-    hero_row.locator("[data-ch=comp]").click()
+    ok("Конец хода: Торин" in gm.inner_text(".vtt-chcomp") and gm.locator("[data-ch-to]").evaluate("s => s.selectedOptions[0].textContent") != "Торин", "сходил герой — осложнение предлагается следующему")
+    gm.locator("[data-ch-roll]").fill("5")
+    gm.locator(".vtt-chcomp [data-ch=comp]").click()
     gm.wait_for_function("(document.querySelector('#vtt-chase').textContent || '').indexOf('Скользко') >= 0")
     pl.wait_for_selector(".vtt-chaseflash:not([hidden])"); tv.wait_for_selector(".vtt-chaseflash:not([hidden])")
-    ok("Скользко" in pl.inner_text(".vtt-chaseflash") and "Торин" in tv.inner_text(".vtt-chaseflash") and "Скользко" in tv.inner_text(".vtt-chase .vc-last"), "осложнение по к20 всплывает у игрока и крупно на телевизоре")
+    ok("Скользко" in pl.inner_text(".vtt-chaseflash") and "Гоблин" in tv.inner_text(".vtt-chaseflash") and "бросок: Торин" in gm.inner_text("#vtt-chase") and "Скользко" in tv.inner_text(".vtt-chase .vc-last"), "осложнение по к20 всплывает у игрока и крупно на телевизоре")
     shot(gm, "p12-chase-gm"); shot(tv, "p12-chase-tv")
 
     # ---------- раунд и конец ----------

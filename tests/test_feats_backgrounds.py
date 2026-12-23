@@ -21,19 +21,20 @@ def calc(**data):
 
 
 # ---------------------------------------------------------------- 42 черты: требования и +1 к характеристике — по тексту
-ok(len(D.FEATS) == 42 and len({f["id"] for f in D.FEATS}) == 42, "42 черты Книги игрока")
+PHB = [f for f in D.FEATS if f["src"] == "PHB"]      # черты дополнительных книг — в test_feats_books.py
+ok(len(PHB) == 42 and len({f["id"] for f in PHB}) == 42, "42 черты Книги игрока")
 AB = {"Силы": "str", "Ловкости": "dex", "Телосложения": "con", "Интеллекта": "int", "Мудрости": "wis", "Харизмы": "cha"}
-for f in D.FEATS:
+for f in PHB:
     m = re.search(r"Увеличьте значение ([^.]*?) на 1", f["desc"])
     want = sorted(D.ABILITY_IDS) if m and "выбранной" in m.group(1) else sorted(v for k, v in AB.items() if m and k in m.group(1))
     assert sorted(O.FEAT_ASI.get(f["id"], [])) == want, (f["id"], "прибавка к характеристике", want)
     assert bool(f["pre"]) == (f["id"] in D.FEAT_REQ), (f["id"], "требование")
-ok(len(O.FEAT_ASI) == 13, "прибавка +1 к характеристике у 13 черт — как в текстах статей")
+ok(sum(f["id"] in O.FEAT_ASI for f in PHB) == 13, "прибавка +1 к характеристике у 13 черт — как в текстах статей")
 REQ = {"defensive_duelist": "Ловкость 13", "skulker": "Ловкость 13", "grappler": "Сила 13", "inspiring_leader": "Харизма 13",
        "ritual_caster": "Интеллект или Мудрость 13", "heavily_armored": "средними доспехами", "medium_armor_master": "средними доспехами",
        "heavy_armor_master": "тяжёлыми доспехами", "moderately_armored": "лёгкими доспехами", "elemental_adept": "заклинание",
        "spell_sniper": "заклинание", "war_caster": "заклинание"}
-ok(set(REQ) == set(D.FEAT_REQ) and all(REQ[k] in D.FEATS_BY_ID[k]["pre"] for k in REQ), "требования есть у 12 черт и совпадают с текстом")
+ok(set(REQ) == set(D.FEAT_REQ) & {f["id"] for f in PHB} and all(REQ[k] in D.FEATS_BY_ID[k]["pre"] for k in REQ), "требования есть у 12 черт и совпадают с текстом")
 need = lambda feat, **data: D.feat_requirement(feat, calc(**data))[0]      # noqa: E731
 ok(not need("grappler", ab={"str": 12}) and need("grappler", ab={"str": 13}), "«Борец»: Сила 13")
 ok(need("ritual_caster", ab={"int": 8, "wis": 13}) and not need("ritual_caster", ab={"int": 12, "wis": 12}), "«Ритуальный заклинатель»: Интеллект или Мудрость 13")
@@ -121,8 +122,9 @@ BG = {  # (навыки, обязательные инструменты, выб
     "soldier": (["athletics", "intimidation"], ["vehicles-land"], "game", 0), "urchin": (["sleight", "stealth"], ["disguise-kit", "thieves-tools"], None, 0),
 }
 POOL = {"game": P.GAMES, "music": P.MUSIC, "artisan": P.ARTISAN}
-ok(set(BG) == {b["id"] for b in D.BACKGROUNDS} and len(BG) == 18, "18 предысторий: 13 из Книги игрока и 5 разновидностей")
-for b in D.BACKGROUNDS:
+PHB = [b for b in D.BACKGROUNDS if b["src"] == "PHB"]                # предыстории дополнений — tests/test_backgrounds_books.py
+ok(set(BG) == {b["id"] for b in PHB} and len(BG) == 18, "18 предысторий Книги игрока: 13 и 5 разновидностей")
+for b in PHB:
     skills, tools, pick, langs = BG[b["id"]]
     src = R["bg:" + b["id"]]
     ch = {c["key"]: c for c in src["choices"]}
@@ -157,7 +159,7 @@ ok({s["id"]: s["source"] for s in c["skills"] if s["prof"]} == {"athletics": "п
    "навыки предыстории — в листе с подписью источника")
 
 # ---------------------------------------------------------------- снаряжение предыстории: вещи в инвентарь, монеты в кошелёк
-ok(set(S.BACKGROUND_KIT) == set(BG) and all(g in (5, 10, 15, 25) for g, _items in S.BACKGROUND_KIT.values())
+ok(set(S.BACKGROUND_KIT) == {b["id"] for b in D.BACKGROUNDS} and all(S.BACKGROUND_KIT[b][0] in (5, 10, 15, 25) for b in BG)
    and all(isinstance(i, dict) or i in S.CATALOG for _g, items in S.BACKGROUND_KIT.values() for i in items),
    "у каждой предыстории — набор вещей из справочника снаряжения и монеты кошеля")
 ok({b: S.BACKGROUND_KIT[b][0] for b in ("acolyte", "hermit", "noble", "sage")} == {"acolyte": 15, "hermit": 5, "noble": 25, "sage": 10},

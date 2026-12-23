@@ -79,6 +79,7 @@
     });
     open.forEach(function (id) { var d = doc.getElementById(id); if (d) d.open = true; });
     ready();
+    if (window.ItemPic) window.ItemPic.paint(root);
     var f = focus && doc.getElementById(focus);
     if (f && !f.disabled) f.focus({preventScroll: true});
     if (Math.abs(window.scrollY - y) > 1) window.scrollTo({left: window.scrollX, top: y, behavior: 'instant'});
@@ -227,6 +228,7 @@
     });
   });
 
+  doc.addEventListener('item-pic:saved', function (e) { e.preventDefault(); refresh(); });      // картинку товара сменили (static/item-pic.js)
   doc.addEventListener('live-data', function (e) {
     var v = ((e.detail || {}).v || {})[root.dataset.cid];
     if (v !== undefined && String(v) !== root.dataset.v) refresh();

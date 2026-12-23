@@ -9,6 +9,8 @@
 пешком. Итог — дни пути и время прибытия по календарю мира; «Отряд сюда» с отметкой «перевести время» сдвигает часы мира
 и отмечает шаг пути временем прибытия.
 
+Темп, часы в день, сложности и множители — числа правил кампании (turntables/rule_nums.py); без них — книга.
+
 Сайт только считает и подсказывает: спасброски форсированного марша, навигацию и встречи Мастер ведёт сам.
 
 Подключается из app.py: install(app_module).
@@ -18,10 +20,12 @@ import math
 
 from flask import flash, redirect, request, url_for
 
+from . import rule_nums as RN
+from . import rules_screen as RS
+from . import rules_text
 from . import world_calendar as wcal
 
-PACES = {"fast": ("быстрый", 4, "−5 к пассивному Восприятию"), "normal": ("обычный", 3, ""), "slow": ("медленный", 2, "можно двигаться скрытно")}
-DAY_HOURS = 8
+PACES = {"fast": "быстрый", "normal": "обычный", "slow": "медленный"}
 MAX_SPEED = 1000                                   # миль в час — потолок для своей скорости транспорта
 
 
@@ -40,44 +44,53 @@ def miles_text(m):
     return s + " " + (wcal.plural(int(n), "миля", "мили", "миль") if n == int(n) else "мили")
 
 
-def plan(miles, pace="normal", hours=DAY_HOURS, difficult=False, high=False, speed=None):
+def paces(nums):
+    """[(темп, «Быстрый — 4 мили в час»)] для списка в окне «Отряд сюда»."""
+    return [(k, f"{name.capitalize()}: {miles_text(nums['pace_' + k])} в час") for k, name in PACES.items()]
+
+
+def plan(miles, pace="normal", hours=None, difficult=False, high=False, speed=None, nums=RN.BOOK):
     """Расчёт перехода: часы пути, дни, минуты до прибытия (с ночёвками), спасброски форсированного марша.
     speed — миль в час транспорта: тогда темп, местность и форсированный марш не учитываются (отряд не идёт пешком)."""
     pace = pace if pace in PACES else "normal"
-    hours = max(1, min(24, int(hours or DAY_HOURS)))
+    usual = nums["day_hours"]
+    hours = max(1, min(24, int(hours or usual)))
     if speed:
         difficult = high = False
         t = max(0.0, miles) / speed
     else:
-        t = max(0.0, miles) / PACES[pace][1] * (2 if difficult else 1) * (2 if high else 1)    # часов в пути
+        t = max(0.0, miles) / nums["pace_" + pace] * (nums["rough_mul"] if difficult else 1) * (nums["high_mul"] if high else 1)    # часов в пути
     days = int(math.ceil(t / hours - 1e-9)) if t > 0 else 0
     last = t - (days - 1) * hours if days else 0.0                                              # часов пути в последний день
     minutes = int(round(((days - 1) * 24 + last) * 60)) if days else 0
-    saves = [] if speed else [{"hour": h, "dc": 10 + h - DAY_HOURS} for h in range(DAY_HOURS + 1, hours + 1)]  # в каждый полный день марша
+    saves = [] if speed else [{"hour": h, "dc": nums["march_dc"] + (h - usual) * nums["march_step"]} for h in range(usual + 1, hours + 1)]  # в каждый полный день марша
     return {"miles": round(miles, 1), "pace": pace, "hours": hours, "time": round(t, 2), "days": days, "last": round(last, 2),
             "minutes": minutes, "nights": max(0, days - 1), "saves": saves, "difficult": bool(difficult), "high": bool(high),
             "mode": "vehicle" if speed else "walk", "speed": speed or None}
 
 
-def notes(p):
-    """Подсказки правил к расчёту — строки для Мастера."""
+def notes(p, nav="", nums=RN.BOOK):
+    """Подсказки правил к расчёту — строки для Мастера. nav — своя навигация Мастера с ширмы (кусок travel/nav)."""
+    traits = {"fast": f"−{nums['fast_perc']} к пассивному Восприятию" if nums["fast_perc"] else "", "slow": "можно двигаться скрытно"}
     out = []
     if p.get("speed"):
         out.append("Транспорт: отряд не идёт пешком, поэтому темп, местность и форсированный марш не учитываются.")
-    elif PACES[p["pace"]][2]:
-        out.append(f"{PACES[p['pace']][0].capitalize()} темп: {PACES[p['pace']][2]}.")
-    # форсированный марш: в полный день пути — все часы сверх восьми; если весь путь — один неполный день, только пройденные
+    elif traits.get(p["pace"]):
+        out.append(f"{PACES[p['pace']].capitalize()} темп: {traits[p['pace']]}.")
+    # форсированный марш: в полный день пути — все часы сверх обычных; если весь путь — один неполный день, только пройденные
     sv = p["saves"] if p["days"] > 1 else [s for s in p["saves"] if s["hour"] <= math.ceil(p["last"] - 1e-9)]
     if sv:
         out.append("Форсированный марш: спасбросок Телосложения " + ", ".join(f"Сл {s['dc']} после {s['hour']}-го часа" for s in sv)
                    + (" (в каждый полный день пути)" if p["days"] > 1 else "") + "; при провале уровень истощения.")
     if p["difficult"]:
-        out.append("Труднопроходимая местность: темп вдвое ниже.")
+        out.append(f"Труднопроходимая местность: темп {RN.times_text(nums['rough_mul'])} ниже." if nums["rough_mul"] != 1 else "Труднопроходимая местность в этой кампании не замедляет.")
     if p["high"]:
-        out.append("Высокогорье (от 10 000 фт.): каждый час пути считается за два.")
+        out.append("Высокогорье (от 10 000 фт.): каждый час пути считается за " + ("два" if nums["high_mul"] == 2 else RN.num_text(nums["high_mul"])) + ".")
     if p["nights"]:
         out.append(f"В пути {nights_text(p['nights'])}: столько же долгих отдыхов?")
-    out.append("Навигация, Мудрость (Выживание). Сл 5: луга и поля; Сл 10: арктика, пустыня, холмы, море при ясном небе; Сл 15: лес, джунгли, болото, горы, море в непогоду.")
+    out.append("Навигация. " + nav if nav else f"Навигация, Мудрость (Выживание). Сл {nums['nav1']}: луга и поля; Сл {nums['nav2']}: арктика, пустыня, холмы, море при ясном небе; Сл {nums['nav3']}: лес, джунгли, болото, горы, море в непогоду. "
+               + ({} if p.get("speed") or not nums["nav_pace"] else {"fast": f"Быстрый темп: −{nums['nav_pace']} к проверке. ", "slow": f"Медленный темп: +{nums['nav_pace']} к проверке. "}).get(p["pace"], "")
+               + "Точная карта, солнце или звёзды: преимущество.")
     return out
 
 
@@ -93,7 +106,7 @@ def summary(p, arrival=""):
     if not p["days"]:
         return "Отряд уже здесь."
     span = days_text(p["days"]) if p["time"] >= p["hours"] or p["days"] > 1 else span_hours(p["time"])
-    how = f"на транспорте ({miles_text(p['speed'])} в час)" if p.get("speed") else f"{PACES[p['pace']][0]} темп"
+    how = f"на транспорте ({miles_text(p['speed'])} в час)" if p.get("speed") else f"{PACES[p['pace']]} темп"
     return f"{miles_text(p['miles'])}, {how}: {span}" + (f"; прибытие {arrival}" if arrival else "")
 
 
@@ -138,17 +151,20 @@ def install(a):
         if f.get("mode") == "vehicle" and speed is None:
             return {"miles": round(d, 1), "days": 0, "minutes": 0, "notes": [], "clock": wt is not None, "mode": "vehicle",
                     "text": f"{miles_text(d)}. Впишите скорость транспорта: сколько миль в час он проходит."}
-        p = plan(d, f.get("pace") or "normal", f.get("hours", type=int) or DAY_HOURS, f.get("difficult") == "1", f.get("high") == "1", speed)
+        rules = a.campaign_rules(c["id"])
+        nums = rules["nums"]
+        p = plan(d, f.get("pace") or "normal", f.get("hours", type=int), f.get("difficult") == "1", f.get("high") == "1", speed, nums)
         cfg = a.cal_cfg(c["id"])
         if wt is not None and p["days"]:
             at = wt + p["minutes"]
             p["arrival"] = wcal.date_text(at, cfg, year=False) + ", к " + wcal.time_text(at)
         p["text"] = summary(p, p.get("arrival", ""))
-        p["notes"] = notes(p)
+        p["notes"] = notes(p, rules_text.plain(RS.text("travel/nav", rules)) if RS.own("travel/nav", rules) else "", nums)
         p["clock"] = wt is not None
         return p
 
     a.travel_compute = compute
+    app.jinja_env.globals["travel_paces"] = lambda cid: (paces(a.campaign_rules(cid)["nums"]), a.campaign_rules(cid)["nums"]["day_hours"])
     a.travel_scale = mpp
 
     @app.route("/map/<int:mid>/travel")

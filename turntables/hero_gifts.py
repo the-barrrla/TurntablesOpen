@@ -202,7 +202,7 @@ def nums(calc, sid, way=None):
     own = calc.get("spell")
     if not x:
         r = (calc.get("race_spells") or {}).get(sid)         # turntables/race_spells.py
-        return None if not r or own and (own["ability"] == r["ability"] or way in ("slot", "ritual")) else dict(r)
+        return None if not r or own and (own["ability"] == r["ability"] or way in ("slot", "ritual") and not r.get("feat")) else dict(r)
     D = _D()
     ab = next(a for a in calc["abilities"] if a["id"] == x["ab"])
     if own and (own["ability"] == ab["name"] or way in ("slot", "ritual")):

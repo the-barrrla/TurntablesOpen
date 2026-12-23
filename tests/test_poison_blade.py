@@ -7,7 +7,7 @@ import seed  # noqa: F401
 from turntables import poisons_data as P
 
 # ---------- справочник и разбор строк бестиария ----------
-ok(len(P.POISONS) == 15 and all(p["dc"] and p["kind"] in P.KIND_NAMES and P.brief(p) for p in P.POISONS), "15 ядов книги: у каждого способ, Сл и итог")
+ok(len(P.POISONS) == 16 and all(p["dc"] and p["kind"] in P.KIND_NAMES and P.brief(p) for p in P.POISONS), "16 ядов книг: у каждого способ, Сл и итог")
 sp = P.parse_hit_save("Попадание: 4 (1к4 + 2) колющего урона, и цель должна совершить спасбросок Телосложения Сл 11, получая 10 (3к6) урона ядом "
                       "при провале, или половину этого урона при успехе.", "Укус")
 ok(sp and sp["ab"] == "con" and sp["dc"] == 11 and sp["dice"] == "3к6" and sp["half"], f"строка укуса разобрана: {sp}")

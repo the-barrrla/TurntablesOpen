@@ -238,7 +238,7 @@
 <script src="{{ asset('vtt-play.js') }}" defer></script>
 <script src="{{ asset('vtt-fog.js') }}" defer></script>
 <script src="{{ asset('vtt-walls.js') }}" defer></script>
-<script src="{{ asset('vtt-light.js') }}" defer></script>
+<script src="{{ asset('vtt-light.js') }}" data-radii="{{ light_radii(c.id)|tojson|forceescape }}" defer></script>
 <script src="{{ asset('vtt-secret.js') }}" defer></script>
 <script src="{{ asset('vtt-aoe.js') }}" defer></script>
 <script src="{{ asset('sketch.js') }}" defer></script>

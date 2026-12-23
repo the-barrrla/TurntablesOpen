@@ -10,10 +10,11 @@ from turntables import proficiencies as P
 from turntables import dnd_data as D
 from turntables import inventory
 
+from turntables import backgrounds_data, races_more
 gm, pl = client('gm', admin=True, create=False), client('pl', create=False)
 known = P.index()
 counts = Counter(r['kind'] for r in P.catalog())
-ok(counts == {'language': 30, 'tool': 39, 'armor': 4, 'weapon': 40, 'skill': 18, 'save': 6}, 'полный каталог базовых владений и языков имеющихся рас')
+ok(counts == {'language': 30 + len(races_more.LANGUAGES) + len(backgrounds_data.LANGUAGES), 'tool': 39 + len(backgrounds_data.VEHICLES), 'armor': 4, 'weapon': 42, 'skill': 18, 'save': 6}, 'полный каталог базовых владений и языков имеющихся рас')
 ok(len(q('SELECT * FROM proficiency_catalog')) == len(known), 'каталог сохранён в SQLite')
 ok(not q('SELECT 1 FROM proficiency_catalog WHERE article_id IS NOT NULL') and
    not q("SELECT 1 FROM articles WHERE category IN ('Народы / Языки', 'Ресурсы / Правила / Владения')"),
@@ -57,7 +58,7 @@ ok('armor:heavy' not in P.resolve({'class':'artificer','subclass':'armorer','lev
 for background in D.BACKGROUNDS:
     p = P.resolve({'background':background['id']})
     assert all('skill:' + s in p['fixed'] for s in background['skills'])
-ok(True, 'навыки всех 18 предысторий автоматические')
+ok(True, f'навыки всех {len(D.BACKGROUNDS)} предысторий автоматические')
 
 # Прежние статьи справочника: нетронутая стирается при запуске, правленная Мастером остаётся.
 def old_article(pid, title):

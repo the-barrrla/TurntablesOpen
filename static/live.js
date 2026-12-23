@@ -203,24 +203,24 @@
   /* ---------- «+ Враги»: выбор из бестиария, стандартные или свои хиты ---------- */
   var monsters = null;
   function initEnemy(dlg) {
-    var f = dlg.querySelector('form'), list = document.getElementById('monster-list');
+    var f = dlg.querySelector('form'), picked = f.enemy_pick;
     var load = monsters ? Promise.resolve(monsters) : fetch(f.dataset.picker, {credentials: 'same-origin'})
       .then(function (r) { return r.json(); }).then(function (j) { monsters = j.monsters; return monsters; });
     load.then(function (ms) {
-      if (!list.options.length) list.innerHTML = ms.map(function (m) { return '<option value="' + esc(m.name) + '">'; }).join('');
-      if (!f.dataset.bound) { f.dataset.bound = 1; f.addEventListener('input', function () { enemyUpdate(f, ms); }); f.addEventListener('change', function () { enemyUpdate(f, ms); }); }
+      if (!f.dataset.bound) { f.dataset.bound = 1; picked.addEventListener('suggest-pick', function (e) { f.dataset.picked = e.detail.ref || ''; enemyUpdate(f, ms); }); f.addEventListener('input', function () { enemyUpdate(f, ms); }); f.addEventListener('change', function () { enemyUpdate(f, ms); }); }
       enemyUpdate(f, ms);
       setTimeout(function () { f.enemy_pick.focus(); }, 30);
     });
   }
   function enemyUpdate(f, ms) {
-    var v = f.enemy_pick.value.trim().toLowerCase();
-    var m = ms.filter(function (x) { return x.name.toLowerCase() === v || x.name.replace(/ ★$/, '').toLowerCase() === v; })[0];
+    var low = function (s) { return s.replace(/ ★$/, '').trim().toLowerCase().replace(/ё/g, 'е'); }, v = low(f.enemy_pick.value);
+    var same = ms.filter(function (x) { return low(x.name) === v; });      // свой и книжный могут зваться одинаково — тогда тот, что выбран в подсказках
+    var m = same.filter(function (x) { return x.ref === f.dataset.picked; })[0] || same[0];
     f.enemy_ref.value = m ? m.ref : '';
     var info = f.querySelector('.enemy-info'), stdLabel = f.querySelector('.std-label'), std = f.querySelector('input[value=std]');
     if (m) {
-      info.innerHTML = ic('u-shield') + ' КД <b>' + m.ac + '</b> · ' + ic('u-heart') + ' хиты <b>' + m.hp + '</b>' + (m.hd ? ' (' + esc(m.hd) + ')' : '') + ' · опасность ' + esc(m.cr);
-      stdLabel.textContent = 'Стандартные: ' + m.hp;
+      info.innerHTML = ic('u-shield') + ' КД <b>' + m.ac + '</b> · ' + ic('u-heart') + ' хиты <b>' + (m.hp == null ? '—' : m.hp) + '</b>' + (m.hd ? ' (' + esc(m.hd) + ')' : '') + ' · опасность ' + esc(m.cr);
+      stdLabel.textContent = 'Стандартные: ' + (m.hp == null ? 'нет числа' : m.hp);
       std.disabled = false;
     } else {
       info.textContent = v ? 'Такого нет в бестиарии. Будет свой враг, впишите хиты.' : 'Выберите из бестиария (★ отмечены ваши) или впишите своё название.';
@@ -236,7 +236,7 @@
     if (custom && have !== n) {
       var old = Array.prototype.map.call(box.querySelectorAll('input'), function (i) { return i.value; });
       var h = '';
-      for (var i = 1; i <= n; i++) h += '<label class="small-f">' + (n > 1 ? '№' + i : 'Хиты') + '<input name="enemy_hp_' + i + '" type="number" min="1" max="9999" inputmode="numeric" value="' + esc(old[i - 1] || '') + '" placeholder="' + (m ? m.hp : '') + '"></label>';
+      for (var i = 1; i <= n; i++) h += '<label class="small-f">' + (n > 1 ? '№' + i : 'Хиты') + '<input name="enemy_hp_' + i + '" type="number" min="1" max="9999" inputmode="numeric" value="' + esc(old[i - 1] || '') + '" placeholder="' + (m && m.hp || '') + '"></label>';
       box.innerHTML = h;
     }
   }
@@ -815,7 +815,7 @@
             (o.die ? '<label class="rq-die react-d10"><span>' + esc(o.die[2]) + '</span><input type="number" min="1" max="' + o.die[1] + '" inputmode="numeric" name="' + esc(o.die[0]) + '" data-for="' + esc(o.id) + '" placeholder="—"></label>' : '');
         }).join('') + '<button type="button" class="btn btn-ghost react-opt react-no" data-choice="no">Нет, не использовать</button></div>' +
         '<p class="roll-err flash flash-error" role="alert" hidden></p>' +
-        '<p class="muted small rq-foot" aria-live="polite">' + ic('u-hourglass') + ' Мастер ждёт ответа ещё ' + c.left + ' с.</p></div>';
+        '<p class="muted small rq-foot" aria-live="polite">' + ic('u-hourglass') + ' ' + (c.foot ? esc(c.foot) : 'Мастер ждёт ответа ещё ' + c.left + ' с.') + '</p></div>';
       after = null;
       setTimeout(function () {
         box.querySelectorAll('.react-opt').forEach(function (b) {

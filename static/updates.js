@@ -40,14 +40,24 @@
     show(false);
   }
 
+  // номера версий бывают с точкой: 16 < 16.1 < 16.9 < 16.10 < 17, поэтому сравниваются по частям, а не как дроби
+  function newer(a, b) {
+    var x = String(a || '').split('.'), y = String(b || '').split('.');
+    for (var i = 0; i < Math.max(x.length, y.length); i++) {
+      var d = (parseInt(x[i], 10) || 0) - (parseInt(y[i], 10) || 0);
+      if (d) return d > 0;
+    }
+    return false;
+  }
+
   function popup() {
     var dlg = document.getElementById('updates-dialog');
     if (!dlg || typeof dlg.showModal !== 'function') return;
-    var now = Number(dlg.dataset.updVersion) || 0, seen = 0;
-    try { seen = Number(localStorage.getItem(KEY)) || 0; } catch (e) { /* без хранилища — покажем, как в первый раз */ }
-    if (seen >= now) return;
-    if (document.querySelector('.upd-page')) { try { localStorage.setItem(KEY, String(now)); } catch (e) { /* ничего */ } return; }   // уже на странице «Обновления»
-    function done() { try { localStorage.setItem(KEY, String(now)); } catch (e) { /* ничего */ } }
+    var now = dlg.dataset.updVersion || '', seen = '';
+    try { seen = localStorage.getItem(KEY) || ''; } catch (e) { /* без хранилища — покажем, как в первый раз */ }
+    if (!newer(now, seen)) return;
+    if (document.querySelector('.upd-page')) { try { localStorage.setItem(KEY, now); } catch (e) { /* ничего */ } return; }   // уже на странице «Обновления»
+    function done() { try { localStorage.setItem(KEY, now); } catch (e) { /* ничего */ } }
     dlg.addEventListener('close', done);
     dlg.querySelectorAll('[data-close-dialog]').forEach(function (b) { b.addEventListener('click', function () { dlg.close(); }); });
     dlg.querySelectorAll('.upd-all, .upd-cta').forEach(function (a) { a.addEventListener('click', done); });

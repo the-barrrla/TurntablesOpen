@@ -4,10 +4,10 @@
 from turntables import race_copy
 
 # (раса, подраса) → характеристика из текста особенности. Где раса предлагает выбрать самому (грацеза, флорены) или молчит,
-# и у своих рас Мастера берётся лучшая из Интеллекта, Мудрости и Харизмы
+# и у своих рас Мастера берётся лучшая из Интеллекта, Мудрости и Харизмы. У рас из races_more.py характеристика — в записи, поле cast
 AB = {("tiefling", ""): "cha", ("elf", "high"): "int", ("elf", "drow"): "cha", ("gnome", "forest"): "int", ("aasimar", ""): "cha",
       ("triton", ""): "cha", ("firbolg", ""): "wis", ("gobbok", ""): "cha", **{("genasi", s): "con" for s in ("air", "earth", "fire", "water")}}
-NAMES = {"con": "Телосложение", "int": "Интеллект", "wis": "Мудрость", "cha": "Харизма"}
+NAMES = {"dex": "Ловкость", "con": "Телосложение", "int": "Интеллект", "wis": "Мудрость", "cha": "Харизма"}
 
 
 def build(race, sub, level, chosen, scores, prof, spell, picked):
@@ -17,10 +17,10 @@ def build(race, sub, level, chosen, scores, prof, spell, picked):
     out = {}
     for src in filter(None, (race, sub)):
         ids = [s["id"] for lv, names in (src.get("innate") or {}).items() if int(lv) <= level for s in map(D.spell_by_en, names) if s]
-        ids += [i for p in src.get("picks") or [] if p["set"] == "race_cantrip" for i in chosen.get(p["set"]) or []]
+        ids += [i for p in src.get("picks") or [] if p["set"].startswith("race_") for i in chosen.get(p["set"]) or []]
         if not ids:
             continue
-        ab = AB.get((race_copy.kind_of(race), src["id"] if src is sub else ""))
+        ab = src["cast"] if "cast" in src else AB.get((race_copy.kind_of(race), src["id"] if src is sub else ""))
         if not ab:
             ab = max(("int", "wis", "cha"), key=lambda a: (scores[a], bool(spell) and spell["ability"] == NAMES[a]))
         m = D.mod(scores[ab]) + prof

@@ -11,6 +11,7 @@ from flask import abort, request, url_for
 from turntables import marks as M
 from turntables import spell_effects as SE
 from turntables import tracker as T
+from turntables import world_calendar as wcal
 from turntables.combat_rules import to_int
 
 KINDS = {"ill": ("если болезнь была, она прошла", "болезнь", "болезни"), "psn": ("если яд был, он обезврежен", "яд", "яды"),
@@ -19,6 +20,7 @@ NONE = {"ill": "болезни нет", "psn": "яда нет"}          # от�
 SEEK = {"detect-poison-and-disease": ("ill", "psn")}          # заклинания, которые находят недуги рядом
 LAY = {"disease": "ill", "poison": "psn"}
 LAY_COST = 5
+EDGE = "rec-adv:"          # sp метки «Восстановления»: дальше — от чего преимущество («aff:5», «poisoned»)
 
 
 def install(a):
@@ -130,26 +132,61 @@ def install(a):
 
     # ---------------- «Восстановление» в простое (turntables/downtime.py) ----------------
     def rest_ills(ch):
-        """От чего герой может лечиться: недуги, о которых он знает, — [(ключ, название)]."""
-        out = []
+        """Что герою даст «Восстановление»: «heal:aff:5» — недуг перестанет мешать лечению, «adv:aff:5» — сутки преимущества на спасброски
+        от него, «adv:poisoned» — от отравления без записи в «Недугах». Только то, о чём герой знает, — [(ключ, название)]."""
+        heal, adv = [], []
         for k, noun in (("ill", "Болезнь"), ("psn", "Яд")):
             for x in a.aff_rows(ch["campaign_id"], ("shown", "known"), chid=ch["id"], kind=k):
                 knows = x["stage"] == "known" and (x["d"].get("tv") or ch["id"] in (x["d"].get("who") or []))
-                out.append((f"aff:{x['id']}", x["name"] if knows else noun))
-        return out
+                name = x["name"] if knows else noun
+                if a.AFF_KINDS[k]["blocks"](x):
+                    heal.append((f"heal:aff:{x['id']}", name))
+                adv.append((f"adv:aff:{x['id']}", name))
+        st = a.load_char_state(ch["id"])
+        held = any(m.get("cnd") == "poisoned" and str(m.get("src") or "").startswith("aff:") for m in st["marks"])
+        if not held and any(c["key"] == "poisoned" for c in st["conditions"]):
+            adv.append(("adv:poisoned", "Отравление"))
+        return heal + adv
 
-    def rest_cure(ch, what, st, snap, gm_notes):
-        """Неделя лечения прошла: снять выбранное, а без выбора — одно из того, что есть, даже тайное."""
-        cid = ch["campaign_id"]
-        if not what:
-            magic(cid, f"pc:{ch['id']}", st, ch["name"], ("ill", "psn"), [], gm_notes, snap, who="Лечение в простое", level=9, quiet=True)
+    def rest_aff(ch, what):
+        """Недуг из ключа «heal:aff:5», если он ещё у героя."""
+        ref = what.partition(":aff:")[2]
+        x = a.aff_get(int(ref)) if ref.isdigit() else None
+        return x if x and x["chid"] == ch["id"] and x["stage"] not in ("cured", "past") else None
+
+    def rest_heal(ch, what, st, snap, gm_notes):
+        """«Окончите один эффект, не дающий восстанавливать хиты»: сам недуг остаётся. До отдыха — хиты вернутся уже за эти дни."""
+        x = rest_aff(ch, what)
+        if x and a.AFF_KINDS[x["kind"]]["blocks"](x):
+            snap.row("afflictions", x["id"])
+            a.AFF_KINDS[x["kind"]]["unblock"](x, st, a.char_ctx(ch))
+            a.aff_put(x)
+            gm_notes.append(f"{ch['name']}: {x['name']} больше не мешает лечиться")
+
+    def rest_edge(ch, what, name, st, wt):
+        """Сутки преимущества на спасброски от одного недуга: метка до срока, видят хозяин и Мастер. wt — часы мира после простоя."""
+        if what != "adv:poisoned" and rest_aff(ch, what) is None:
             return
-        x = a.aff_get(int(what[4:])) if what[4:].isdigit() else None
-        if x and x["chid"] == ch["id"] and x["stage"] not in ("cured", "past"):
-            a.aff_cure(x, st, snap, "Лечение в простое")
-            gm_notes.append(f"{ch['name']}: снято — {x['name']}")
+        M.add(st, "other", f"Преимущество на спасброски: {name}", same=False, sp=EDGE + what[4:], src="rest", eye="own", mins=wcal.DAY, **({"ends": wt + wcal.DAY} if wt is not None else {}))
 
-    a.rest_ills, a.rest_cure = rest_ills, rest_cure
+    def rest_ease(ch, snap):
+        """Неделя отдыха: спасброски от болезней и ядов, которые накопились за эти дни, — с преимуществом."""
+        t = a.aff_wtime(ch["campaign_id"])
+        for k in ("ill", "psn"):
+            for x in a.aff_rows(ch["campaign_id"], chid=ch["id"], kind=k):
+                if k == "ill" and x["stage"] == "hidden":          # от болезни без симптомов спасбросков нет
+                    continue
+                if x["d"].get("pend") or x["due"] is not None and t is not None and x["due"] <= t:
+                    snap.row("afflictions", x["id"])
+                    x["d"]["eased"] = 1
+                    a.aff_put(x)
+
+    def rest_adv(x):
+        """Преимущество от «Восстановления» на спасбросок от этого недуга: [причина] или []."""
+        marks = a.load_char_state(x["chid"])["marks"]
+        return ["Восстановление"] if x["d"].get("eased") or any(m.get("sp") == f"{EDGE}aff:{x['id']}" for m in marks) else []
+
+    a.rest_ills, a.rest_heal, a.rest_edge, a.rest_ease, a.rest_adv = rest_ills, rest_heal, rest_edge, rest_ease, rest_adv
 
     # ---------------- полосы Мастеру ----------------
     def strips(cid):

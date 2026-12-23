@@ -31,7 +31,7 @@
     <header class="upd-head">
       <h3 id="upd-h-{{ r.version }}">Версия {{ r.version }}</h3>
       {% if r.date %}<span class="upd-date">{{ r.date }}</span>{% endif %}
-      {% if r.n == current %}<span class="badge">у вас</span>{% endif %}
+      {% if r.version == current %}<span class="badge">у вас</span>{% endif %}
     </header>
     {% if r.page %}{{ upd_cta(r) }}
     <details class="upd-short"><summary><span>Коротко</span> <span class="upd-count">{{ r['items']|length }} {{ r['items']|length|plural('пункт', 'пункта', 'пунктов') }}</span></summary>{{ upd_items(r['items']) }}</details>

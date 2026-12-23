@@ -1,13 +1,13 @@
 {% extends "base.html" %}
 {% block title %}{{ rec_title ~ ' — ' if rec_title }}{{ meta.title }} · Справочник{% endblock %}
-{% block head_extra %}<link rel="stylesheet" href="{{ asset('reference.css') }}"><link rel="stylesheet" href="{{ asset('homebrew.css') }}">{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('reference.css') }}"><link rel="stylesheet" href="{{ asset('homebrew.css') }}"><link rel="stylesheet" href="{{ asset('magic-items.css') }}">{% endblock %}
 {% block mainclass %}container ref-page{% endblock %}
 {% block content %}
 {# Справочник-каталог (turntables/reference.py): слева список с поиском и фильтрами, справа запись; static/reference.js #}
 <div class="ref-head">
   <div class="ref-h1row">
     <h1><a class="ref-home" href="{{ url_for('ref_home') }}">Справочник</a> <span class="ref-sep" aria-hidden="true">/</span> {{ meta.title }}</h1>
-    {% if is_admin and hb_kind(sec) %}<a class="btn btn-small hb-new" href="{{ url_for('hb_new', sec=sec) }}">{{ icon('u-plus') }} Своё</a>{% endif %}
+    {% if is_admin and hb_kind(sec) %}<a class="btn btn-small hb-new" href="{{ url_for('hb_new', sec=sec) }}">{{ icon('u-plus') }} {{ 'Свой предмет' if sec == 'magic' else 'Своё' }}</a>{% endif %}
   </div>
   <nav class="ref-secnav" aria-label="Разделы справочника">
     {% for s in sections %}<a class="chip{{ ' active' if s.id == sec }}" href="{{ url_for('ref_section', sec=s.id) }}"{% if s.id == sec %} aria-current="page"{% endif %}>{{ s.title }}</a>{% endfor %}
@@ -45,6 +45,7 @@
       </div>
       {% endif %}
     </form>
+    {% if changes is not none and changes is defined %}<a class="scr-changed-link" href="{{ url_for('ref_section', sec='rules', rid='changes') }}"{% if rid == 'changes' %} aria-current="true"{% endif %}>{{ icon('u-edit') }} Что изменено{% if changes %} <span class="count">{{ changes|map(attribute=1)|map('length')|sum }}</span>{% endif %}</a>{% endif %}
     <ul class="ref-list" role="list" data-ref-list>
       {%- for it in items %}
       {%- if it.grp and (loop.first or it.grp != items[loop.index0 - 1].grp) %}
@@ -67,7 +68,7 @@
     </div>
   </aside>
   <section class="ref-rec-col" data-ref-rec tabindex="-1" aria-label="Запись">
-    {% if rec %}{% include "_ref_record.html" %}{% else %}
+    {% if rec and not rec.changes %}{% include "_ref_record.html" %}{% elif changes and (rec or not rid) or rec %}{% with groups = changes %}{% include "_screen_changes.html" %}{% endwith %}{% else %}
     <div class="ref-placeholder">
       <span class="ref-placeholder-ic" aria-hidden="true">{{ icon(meta.icon) }}</span>
       <p>Выберите запись в списке{% if groups %}. Сузить его помогут поиск и «Фильтр»{% endif %}.</p>
@@ -77,4 +78,5 @@
 </div>
 <script src="{{ asset('reference.js') }}" defer></script>
 <script src="{{ asset('ref-marks.js') }}" defer></script>
+{% if is_admin %}<script src="{{ asset('magic-items.js') }}" defer></script>{% endif %}
 {% endblock %}

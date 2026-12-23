@@ -44,7 +44,9 @@
 .shv-shelf::before { content: ""; position: absolute; left: -30px; right: -30px; top: calc(var(--ico) + 12px); height: 16px; background: #1a100b; border-top: 3px solid #a06c3c; box-shadow: 0 16px 26px rgb(0 0 0 / .5); }
 .shv-good { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 0 12px; text-align: center; }
 .shv-good .shv-stand { position: relative; display: grid; place-items: end center; height: calc(var(--ico) + 12px); color: #ffe3ae; filter: drop-shadow(0 0 22px rgb(255 178 84 / .5)); }
-.shv-good .shv-stand .ic { width: var(--ico); height: var(--ico); }
+.shv-good .shv-stand .ic { width: var(--ico); height: var(--ico); --it-w: 1.5; }
+.shv-good .shv-stand img { display: block; width: calc(var(--ico) * 1.25); height: calc(var(--ico) + 8px); object-fit: cover; border-radius: var(--r-lg); box-shadow: 0 0 0 3px #e0b568; }
+.shv-good.magic .shv-stand img { box-shadow: 0 0 0 3px #b98cff; }
 .shv-good.magic .shv-stand { color: #d9c2ff; filter: drop-shadow(0 0 26px rgb(176 128 255 / .85)); }
 .shv-good .shv-stand em { position: absolute; right: -34px; bottom: 6px; min-width: 40px; padding: 2px 8px; box-sizing: border-box; border-radius: 20px; background: #0f0a07; color: #f9eeda; font: 700 26px/1.3 var(--font-ui); }
 .shv-good .shv-nm { width: 100%; margin-top: 24px; font-size: var(--nm); line-height: 1.12; font-weight: 600; text-shadow: 0 2px 6px #000; overflow-wrap: break-word; }

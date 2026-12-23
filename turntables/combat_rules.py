@@ -69,7 +69,7 @@ def parse_monster_attack(line):
     melee, ranged = "рукопашн" in head, "дальнобойн" in head
     reach = re.search(r"досягаемость\s*(\d+)", line.lower())
     out = {"bonus": to_int(m.group(1).replace(" ", ""), 0), "melee": melee or not ranged, "ranged": ranged,
-           "both": melee and ranged, "reach": int(reach.group(1)) if reach else 5, "dmg": "", "dtype": "", "extra": []}
+           "both": melee and ranged, "reach": int(reach.group(1)) if reach else 5, "dmg": "", "dtype": "", "extra": [], "alt": []}
     hit = line.split("Попадание:", 1)[1] if "Попадание:" in line else line
     prev = 0
     for i, mm in enumerate(re.finditer(r"\d+\s*\((\d+к\d+(?:\s*[+−-]\s*\d+)?)\)", hit)):
@@ -81,6 +81,8 @@ def parse_monster_attack(line):
         dice = mm.group(1).replace(" ", "").replace("−", "-")
         if i == 0:
             out["dmg"], out["dtype"] = dice, DTYPE_RU.get(t, "")
+        elif re.search(r"\bили$", pre.lower()):         # «или 8 (1к10 + 3) двумя руками» — вместо основного урона, не вдобавок
+            out["alt"].append({"dice": dice, "dtype": DTYPE_RU.get(t, "")})
         elif t or "урон" in (pre + post).lower():
             out["extra"].append({"dice": dice, "dtype": DTYPE_RU.get(t, "")})
         # иначе это не урон удара: «максимум хитов уменьшается на 10 (3к6)», «теряет 5 (1к10) хитов» — по тексту, не к урону
@@ -118,6 +120,8 @@ def parse_monster_save(line):
            "dtype": "", "extra": [], "cond": "", "repeat": False, "when": "end", "dur": "", "rounds": 0}
     prev = 0
     for mm in re.finditer(r"(\d+)\s*\((\d+\s*к\s*\d+(?:\s*[+−-]\s*\d+)?)\)", after):
+        if out["dmg"] and re.search(r"[;:\n]|\.\s+(?=[А-ЯЁ•\d])", after[prev:mm.start()]):
+            break                        # дальше другая фраза: горение в следующие ходы, урон проглоченным, второй луч
         pre = " ".join(after[prev:mm.start()].split()[-3:])
         post = re.split(r"плюс|,|\.|;|\sпри\s|\sи\s", after[mm.end():], maxsplit=1)[0]
         prev = mm.end()
@@ -492,26 +496,37 @@ def hit_hints(calc):
     return [h.get("hint") or h["name"] for h in on_hit_specs(calc)]
 
 
+BLOWS = ("slash", "pierce", "bludg")      # when — вид урона атаки («Рубака», «Пронзатель», «Крушитель»)
+
+
 def _hit_kind(src):
     unarmed = src.get("srd") == "unarmed" or src.get("name") == "Безоружный удар" or not src.get("weapon")
-    return {"weapon": not unarmed, "melee": not unarmed and bool(src.get("melee")), "ranged": not unarmed and bool(src.get("ranged")),
+    kind = str(src.get("dtype") or "")
+    return {**{k: DTYPE_RU[k] in kind for k in BLOWS}, "weapon": not unarmed, "melee": not unarmed and bool(src.get("melee")), "ranged": not unarmed and bool(src.get("ranged")),
             "unarmed": unarmed and bool(src.get("melee")), "melee_any": bool(src.get("melee")), "any": True}
 
 
 def _need_ok(need, ctx):
-    """Условие добавки: rage — в ярости; mark:X — на себе метка X; tmark:X — на цели ваша метка X; round1 — первый раунд боя."""
+    """Условие добавки: rage — в ярости; mark:X — на себе метка X (mark:X_* — любая из X_…); crit — критическое попадание; tmark:X — на цели ваша метка X; round1 — первый раунд боя."""
     if not need:
         return True
     if need == "rage":
         return bool((ctx.get("toggles") or {}).get("rage"))
+    if need == "crit":
+        return bool(ctx.get("crit"))
     if need == "round1":
         return ctx.get("round") == 1
     kind, _, sp = need.partition(":")
     if kind == "mark":
-        return any(m.get("sp") == sp for m in ctx.get("marks") or ())
+        return any(m.get("sp") == sp for m in ctx.get("marks") or ()) or sp.endswith("*") and bool(_mark_tail(sp, ctx))
     if kind == "tmark":
         return any(m.get("sp") == sp and m.get("src") == ctx.get("akey") for m in ctx.get("tmarks") or ())
     return True
+
+
+def _mark_tail(sp, ctx):
+    """Какой из вариантов X_* сейчас действует: «chromatic_*» и метка chromatic_fire → «fire»."""
+    return next((str(m["sp"])[len(sp) - 1:] for m in ctx.get("marks") or () if str(m.get("sp") or "").startswith(sp[:-1])), "")
 
 
 def data_addons(calc, src, res, target_type, used, ctx):
@@ -525,9 +540,13 @@ def data_addons(calc, src, res, target_type, used, ctx):
         elif dt == "genie":
             kind = next((i for i in ((calc.get("chosen") or {}).get("genie_kind") or [])), "")
             dt = GENIE_DT.get(kind, "")
+        elif dt == "mark":                     # вид урона выбран вместе с меткой: «Цветная инфузия»
+            dt = DTYPE_RU.get(_mark_tail(h["need"].partition(":")[2], ctx), "")
         cost = h.get("cost") or ("раз в ход" if per_turn else "при каждом попадании")
         why = ""
         when = h.get("when", "weapon")
+        if when in BLOWS and not kinds[when] or when.startswith("name:") and when[5:] != src.get("name") or (h.get("hide") or h.get("need") == "crit") and not _need_ok(h.get("need"), ctx):
+            continue                               # к этой атаке не относится — строкой не показываем
         if not kinds.get(when, True):
             why = HIT_WHEN_WHY.get(when, "не подходит к этой атаке")
         elif not _need_ok(h.get("need"), ctx):
@@ -538,8 +557,13 @@ def data_addons(calc, src, res, target_type, used, ctx):
             why = "уже был в этот ход"
         elif h.get("res") and (res or {}).get(h["res"], 0) < h.get("n", 1):
             why = "кончилось: " + (h.get("res_name") or "нужный счётчик")
-        out.append({"id": aid, "name": h["name"], "dice": str(h.get("dice") or ""), "dtype": dt, "cost": cost, "ok": not why, "why": why,
-                    "src": h.get("src", "")})
+        dice = str(h.get("dice") or "")
+        if dice == "weapon":                       # одна кость урона оружия («Орочье буйство»): 2к6+3 → 1к6
+            die = re.search(r"к(\d+)", str(src.get("dmg") or ""))
+            dice = f"1к{die.group(1)}" if die else ""
+        out.append({"id": aid, "name": h["name"], "dice": dice, "dtype": dt, "cost": cost, "ok": not why, "why": why,
+                    "src": h.get("src", ""), **({"one": 1} if h.get("once") else {}), **({"on": True} if h.get("auto") else {}),
+                    **({"sv": 1} if (h.get("save") or {}).get("gate") else {}), **({"back": 1} if h.get("heal") else {})})      # one — крит эту кость не удваивает; sv — урон решит спасбросок цели; back — атакующий лечится на столько же
     return out
 
 

@@ -2,7 +2,8 @@
    - Блок броска (.rt-widget на странице таблицы и в окне «Бросок по таблице»): поле «Выпало», результат, действие строки
      (в добычу, вещь, состояние, эффект, хиты до 0, спасбросок, проверка, атака, пассивное Восприятие, начать бой, форма действия)
      и «Показать всем» / «Только мне».
-   - Окно из других мест: кнопка data-rtable="ключ" (или «ключ1,ключ2» — выбор из них; пусто — все таблицы), data-cid.
+   - Окно из других мест: кнопка data-rtable="ключ" (или «ключ1,ключ2» — выбор из них; пусто — все таблицы), data-cid;
+     data-roll и data-who — сразу на нужной строке и с отмеченной целью (осложнение погони).
    - Редактор своей таблицы (form.rte) и поиск на списке таблиц. */
 (function () {
   'use strict';
@@ -271,7 +272,7 @@
       var s = body().querySelector('[data-rt-dsearch]'); if (s) { s.addEventListener('input', function () { filter(body(), s.value); }); s.focus(); }
     }).catch(function () { body().innerHTML = '<p class="muted">Не получилось загрузить таблицы.</p>'; });
   }
-  function openTable(cid, key) {
+  function openTable(cid, key, at) {
     body().innerHTML = '<p class="muted">Загружаю…</p>';
     getJSON('/campaign/' + cid + '/tables/' + encodeURIComponent(key) + '?format=json').then(function (j) {
       var t = j.table;
@@ -279,6 +280,10 @@
         '<h3>' + esc(t.name) + ' <span class="rt-die">к' + t.die + '</span></h3><a class="small" href="' + esc(t.url) + '">страница таблицы →</a></div>' +
         (t.note ? '<p class="muted small">' + esc(t.note) + '</p>' : '') + '<div class="rt-widget-dlg"></div>';
       var inp = widget(body().querySelector('.rt-widget-dlg'), t, j.ctx);
+      if (at && at.roll) {
+        inp.value = at.roll; inp.dispatchEvent(new Event('input'));
+        body().querySelectorAll('.rt-res input[name=who]').forEach(function (x) { if (at.who) x.checked = x.value === at.who; });
+      }
       setTimeout(function () { try { inp.focus({preventScroll: true}); } catch (e) { inp.focus(); } }, 40);
     }).catch(function () { body().innerHTML = '<p class="muted">Не получилось загрузить таблицу.</p>'; });
   }
@@ -288,7 +293,7 @@
     var cid = b.dataset.cid || (window.LIVE && window.LIVE.cid), d = dialog(), keys = b.dataset.rtable || '';
     if (!cid) return;
     d.dataset.cid = cid; d.dataset.only = keys;
-    if (keys && keys.indexOf(',') < 0 && keys.indexOf('cat:') !== 0) { d.dataset.single = '1'; openTable(cid, keys); } else { delete d.dataset.single; chooser(cid, keys); }
+    if (keys && keys.indexOf(',') < 0 && keys.indexOf('cat:') !== 0) { d.dataset.single = '1'; openTable(cid, keys, {roll: b.dataset.roll, who: b.dataset.who}); } else { delete d.dataset.single; chooser(cid, keys); }
     if (d.showModal) { if (!d.open) d.showModal(); } else d.setAttribute('open', '');
   });
 

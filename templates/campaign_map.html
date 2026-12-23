@@ -166,9 +166,9 @@
       <legend>{{ icon('u-compass') }} Переход</legend>
       <div class="cm-travel-ctl" data-tr-ctl>
         <label class="cm-travel-wide">Способ перемещения <select name="mode"><option value="walk" selected>Пешком</option><option value="vehicle">Транспорт: своя скорость</option></select></label>
-        <label data-tr-walk>Темп <select name="pace"><option value="fast">Быстрый — 4 мили в час</option><option value="normal" selected>Обычный — 3 мили в час</option><option value="slow">Медленный — 2 мили в час</option></select></label>
+        <label data-tr-walk>Темп {% set tr_paces, tr_hours = travel_paces(c.id) %}<select name="pace">{% for k, t_ in tr_paces %}<option value="{{ k }}"{{ ' selected' if k == 'normal' }}>{{ t_ }}</option>{% endfor %}</select></label>
         <label data-tr-ride hidden>Скорость, миль в час <input type="number" name="speed" min="0.1" max="1000" step="any" inputmode="decimal" placeholder="Например, 8"></label>
-        <label>Часов пути в день <input type="number" name="hours" min="1" max="24" value="8"></label>
+        <label>Часов пути в день <input type="number" name="hours" min="1" max="24" value="{{ tr_hours }}"></label>
         <label class="switch sw-line" data-tr-walk><input type="checkbox" name="difficult"><span class="slider"></span> Труднопроходимая местность</label>
         <label class="switch sw-line" data-tr-walk><input type="checkbox" name="high"><span class="slider"></span> Высокогорье</label>
         <p class="muted small cm-travel-wide" data-tr-ride hidden>Корабль, повозка, скакун: штрафов пешего пути нет. <span class="help-wrap"><button type="button" class="help-q" aria-label="Подробнее" aria-expanded="false">?</button><span class="help-pop" role="note" hidden>Скорости судов по «Руководству Мастера», миль в час: воздушный корабль 8, галера 4, ладья 3, военный корабль 2,5, парусный корабль 2, гребная лодка 1,5, килевая лодка 1. Судно с командой идёт круглые сутки: 24 часа пути в день. Способ и скорость сайт запомнит для этой карты.</span></span></p>

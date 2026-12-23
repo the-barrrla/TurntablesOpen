@@ -1,0 +1,4 @@
+{# Карандаш у текста ширмы — только у Мастера (static/screen-edit.js, turntables/screen_edit.py). own — чей текст: camp, all или пусто.
+   Подключать with context. #}
+{% macro scr_pen(key, name, own='') %}<button type="button" class="brf-pen scr-pen{{ ' is-changed' if own }}" data-scr-edit="{{ key }}" data-gloss-skip aria-label="Править текст: {{ name }}{{ ' (ваш текст)' if own }}" data-tip="{{ 'Ваш текст|в окне можно сбросить' if own else 'Править текст' }}">{{ icon('u-edit') }}</button>{% endmacro %}
+{% macro scr_mark(p) %}{% if p.own %}<span class="scr-mark{{ ' is-fresh' if p.fresh }}" data-gloss-skip>{{ 'сайт обновил свой текст' if p.fresh else 'ваш текст' }}</span>{% endif %}{% endmacro %}

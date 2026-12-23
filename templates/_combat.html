@@ -10,8 +10,7 @@
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="enemy_ref" value="">
       <h2 id="enemy-dialog-t">+ Враги {{ 'к началу боя' if setup else 'в бой' }}</h2>
-      <label>Кто <input name="enemy_pick" list="monster-list" placeholder="Начните вводить: гоблин, волк, огр…" autocomplete="off" required></label>
-      <datalist id="monster-list"></datalist>
+      <label>Кто <input name="enemy_pick" data-suggest-src="{{ url_for('bestiary_picker') }}" placeholder="Начните вводить: гоблин, волк, огр…" autocomplete="off" required></label>
       <p class="muted small enemy-info">Выберите из бестиария (★ отмечены ваши) или впишите своё название.</p>
       <div class="row">
         <label class="grow">Имя в бою <input name="enemy_name" maxlength="60" placeholder="как в списке"></label>

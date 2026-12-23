@@ -144,10 +144,10 @@ def install(a):
             st = a.load_char_state(chid)
             ctx = a.char_ctx(ch)
             die, con, left, durable = a.hit_dice_info(ch, st)
-            hp, dice = a.tracker.current_hp(st, ctx), [d["heal"] for d in json.loads(r["dice"] or "[]") if d.get("locked")]
+            hp, dice = a.tracker.current_hp(st, ctx), [d["heal"] for d in json.loads(r["dice"] or "[]") if d.get("locked")]      # с прибавками черт (feat_dice.py)
             hp0 = r["hp0"] if r["hp0"] is not None else max(0, (hp or 0) - sum(dice))
             out.append({"id": chid, "owner": ch["owner_id"], "entry": r, "name": ch["name"], "av": photo(ch["portrait"]), "die": die, "con": con, "left": left,
-                        "min": 2 * con if durable else 0, "hp0": hp0, "hp1": hp, "max": ctx.hp_max, "dice": dice, "done": bool(r["done"])})
+                        "min": 2 * con if durable else 0, "hp0": hp0, "hp1": hp, "max": ctx.hp_max, "dice": dice, "done": bool(r["done"]), "food": a.rest_food(rid, json.loads(r["dice"] or "[]"))})
         return out
 
     def rest_live(cids, uid=None, admin=False):
@@ -158,7 +158,7 @@ def install(a):
         for r in get_db().execute("SELECT * FROM rests WHERE status = 'open' AND kind = 'short' AND campaign_id IN (%s)" % ",".join("?" * len(cids)), list(cids)):
             heroes = rest_heroes(r["id"])
             out.append({"key": f"rest-{r['id']}", "id": r["id"], "gm": admin, "close": url_for("rest_close", rid=r["id"]) if admin else "",
-                        "heroes": [dict({k: h[k] for k in ("id", "name", "av", "done")}, **({k: h[k] for k in ("die", "con", "left", "min")} | {"url": url_for("rest_dice", rid=r["id"], chid=h["id"]), "kits": a.medkit_need(r["campaign_id"], h["entry"])}
+                        "heroes": [dict({k: h[k] for k in ("id", "name", "av", "done")}, **({k: h[k] for k in ("die", "con", "left", "min", "food")} | {"url": url_for("rest_dice", rid=r["id"], chid=h["id"]), "kits": a.medkit_need(r["campaign_id"], h["entry"])}
                                         if uid is not None and not admin and h["owner"] == uid else {})) for h in heroes]})
         return out
 

@@ -21,6 +21,9 @@ from flask import abort, flash, redirect, request, url_for
 
 from turntables import explain
 from turntables import race_copy
+from turntables import combat_rules as CR
+from turntables import rule_nums as RN
+from turntables import trap_rules as TR
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS scene_secrets (       -- «Скрытое в сцене» без поля
@@ -31,15 +34,19 @@ CREATE TABLE IF NOT EXISTS scene_secrets (       -- «Скрытое в сцен
     created_at  TEXT NOT NULL
 );
 """
-SECRET_KINDS = {"trap": "Ловушка", "cache": "Тайник", "door": "Тайная дверь", "ambush": "Засада", "harm": "Болезнь или яд", "other": "Другое"}
+TRAPS = ("trap", "hazard")          # у них есть спасбросок, урон и «Сработала»
+SECRET_KINDS = {"trap": "Ловушка", "hazard": "Опасность", "cache": "Тайник", "door": "Тайная дверь", "ambush": "Засада", "harm": "Болезнь или яд", "other": "Другое"}
 ATTITUDES = {"hostile": "Враждебен", "indifferent": "Безразличен", "friendly": "Дружелюбен"}
 ATTITUDE_FIELD = {"hostile": "Враждебно", "indifferent": "Безразлично", "friendly": "Дружелюбно"}   # поле «Отношение к отряду»
-# Сл просьбы по ступени отношения (Руководство Мастера, «Социальное взаимодействие») — своими словами
-REQUEST_DC = {
-    "friendly": [("без риска и жертв", 0), ("небольшой риск или жертва", 10), ("серьёзный риск или жертва", 20)],
-    "indifferent": [("без риска и жертв", 10), ("небольшой риск или жертва", 20), ("серьёзный риск или жертва", None)],
-    "hostile": [("помочь хоть чем-то", 20), ("небольшой риск или жертва", None), ("серьёзный риск или жертва", None)],
-}
+
+
+def request_dc(n=RN.BOOK):
+    """Сл просьбы по ступени отношения (Руководство Мастера, «Социальное взаимодействие») — своими словами; числа — кампании."""
+    return {
+        "friendly": [("без риска и жертв", 0), ("небольшой риск или жертва", n["ask_f1"]), ("серьёзный риск или жертва", n["ask_f2"])],
+        "indifferent": [("без риска и жертв", n["ask_i1"]), ("небольшой риск или жертва", n["ask_i2"]), ("серьёзный риск или жертва", None)],
+        "hostile": [("помочь хоть чем-то", n["ask_h1"]), ("небольшой риск или жертва", None), ("серьёзный риск или жертва", None)],
+    }
 
 
 def attitude_from_text(text):
@@ -95,8 +102,9 @@ def group_result(passes):
     return {"ok": ok, "total": len(passes), "done": len(done), "success": bool(passes) and ok * 2 >= len(passes) and len(done) == len(passes)}
 
 
-def body_numbers(calc, feats=(), notes_on=None, jump=False):
-    """Числа тела героя: [(название, значение, E-пояснение)]. jump — на герое действует «Прыжок»: прыжки ×3."""
+def body_numbers(calc, feats=(), notes_on=None, jump=False, nums=RN.BOOK):
+    """Числа тела героя: [(название, значение, E-пояснение)]. jump — на герое действует «Прыжок»: прыжки ×3; nums — числа правил."""
+    base, cm, pm, fall, most = nums["jump_hi"], nums["carry"], nums["push"], nums["fall_ft"], nums["fall_max"]
     sc = {a["id"]: a["score"] for a in calc["abilities"]}
     mod = lambda k: (sc[k] - 10) // 2  # noqa: E731
     size = ((calc.get("race") or {}).get("size") or "Средний").lower()
@@ -110,34 +118,34 @@ def body_numbers(calc, feats=(), notes_on=None, jump=False):
         ["Сила", sc["str"]], ["С разбега (10 фт.)" if not athlete else "С разбега (5 фт., Атлет)", f"{sc['str']} фт."]] + tail +
         [["С места (половина)", f"{long_run // 2} фт."]], "Действует «Прыжок»: расстояние утроено, пока не кончится заклинание." if jump
         else "«Прыжок» утраивает расстояние на минуту.")))
-    hi0 = max(0, 3 + mod("str"))
+    hi0 = max(0, base + mod("str"))
     hi = hi0 * k
     out.append(("Прыжок в высоту", f"{hi} фт. с разбега, {hi // 2} фт. с места", explain.E("Прыжок в высоту", [
-        ["3 + модификатор Силы", f"3 {'+' if mod('str') >= 0 else '−'} {abs(mod('str'))} = {hi0} фт."]] +
+        [f"{base} + модификатор Силы", f"{base} {'+' if mod('str') >= 0 else '−'} {abs(mod('str'))} = {hi0} фт."]] +
         ([["«Прыжок» (действует): ×3", f"{hi0} × 3 = {hi} фт."]] if jump else []) + [["С места (половина)", f"{hi // 2} фт."]],
         "Дотянуться можно ещё на полтора своих роста вверх.")))
-    carry = sc["str"] * 15 * (2 if big else 1)
+    carry = sc["str"] * cm * (2 if big else 1)
     out.append(("Грузоподъёмность", f"{carry} фнт.", explain.E("Грузоподъёмность", [
-        ["Сила × 15", sc["str"] * 15]] + ([["×2 за большой размер или «Мощное телосложение»", carry]] if big else []))))
-    push = sc["str"] * 30 * (2 if big else 1)
+        [f"Сила × {cm}", sc["str"] * cm]] + ([["×2 за большой размер или «Мощное телосложение»", carry]] if big else []))))
+    push = sc["str"] * pm * (2 if big else 1)
     out.append(("Толкать, тащить, поднять", f"{push} фнт.", explain.E("Толкать, тащить, поднять", [
-        ["Сила × 30", sc["str"] * 30]] + ([["×2 за размер", push]] if big else []), "Если груз больше грузоподъёмности, скорость 5 фт.")))
-    breath = 1 + mod("con")
+        [f"Сила × {pm}", sc["str"] * pm]] + ([["×2 за размер", push]] if big else []), "Если груз больше грузоподъёмности, скорость 5 фт.")))
+    breath = nums["breath"] + mod("con")
     out.append(("Задержка дыхания", f"{breath} мин." if breath >= 1 else "30 с", explain.E("Задержка дыхания", [
-        ["1 + модификатор Телосложения", f"{breath} мин."], ["Не меньше", "30 секунд"]])))
+        [f"{nums['breath']} + модификатор Телосложения", f"{breath} мин."], ["Не меньше", "30 секунд"]])))
     rounds = max(1, mod("con"))
     out.append(("Удушье", f"{rounds} р. до 0 хитов", explain.E("Удушье", [
         ["Раундов после того, как кончилось дыхание", f"модификатор Телосложения, не меньше 1 = {rounds}"]], "Затем хиты падают до 0, нужна стабилизация.")))
-    out.append(("Падение", "1к6 за каждые 10 фт., не больше 20к6", explain.E("Урон от падения", [
-        ["1к6 дробящего за каждые 10 футов", ""], ["Наибольший урон", "20к6 (200 футов)"]], "Падает ничком, если не избежал урона.")))
+    out.append(("Падение", f"1к6 за каждые {fall} фт., не больше {most}к6", explain.E("Урон от падения", [
+        [f"1к6 дробящего за каждые {fall} фт.", ""], ["Наибольший урон", f"{most}к6 ({fall * most} фт.)"]], "Падает ничком, если не избежал урона.")))
     return out
 
 
 def install(a):
     app, get_db = a.app, a.get_db
-    app.jinja_env.globals["secret_kinds"] = SECRET_KINDS
+    app.jinja_env.globals.update(secret_kinds=SECRET_KINDS, trap_rules=TR, dtype_names=CR.DTYPE_RU)
     app.jinja_env.globals["attitude_names"] = ATTITUDES
-    app.jinja_env.globals["request_dc"] = REQUEST_DC
+    app.jinja_env.globals["request_dc"] = lambda cid: request_dc(a.campaign_rules(cid)["nums"])
 
     def jump_on(ch):
         """На герое действует «Прыжок» (метка заклинания, turntables/spell_effects.py) и срок по часам мира не вышел."""
@@ -150,7 +158,8 @@ def install(a):
         return any(m.get("ends") is None or wt is None or wt < m["ends"] for m in jm)
 
     a.jump_on = jump_on
-    app.jinja_env.globals["body_numbers"] = lambda ch: body_numbers(ch["calc"], ch["calc"].get("feat_ids") or [], jump=jump_on(ch))
+    app.jinja_env.globals["body_numbers"] = lambda ch: body_numbers(ch["calc"], ch["calc"].get("feat_ids") or [], jump=jump_on(ch),
+                                                                    nums=a.campaign_rules(ch.get("campaign_id"))["nums"])
 
     # ---------------- «Скрытое в сцене» ----------------
     def heroes(cid):
@@ -158,17 +167,17 @@ def install(a):
 
     def view(cid):
         out = []
-        hs = heroes(cid)
+        hs, nums = heroes(cid), a.campaign_rules(cid)["nums"]
         for r in get_db().execute("SELECT * FROM scene_secrets WHERE campaign_id = ? AND status = 'open' ORDER BY id", (cid,)):
             d = json.loads(r["data"] or "{}")
-            pen = 5 if d.get("fast") else 0
             seen, unseen = [], []
             for ch in hs:
-                pp = int(ch["calc"].get("passive") or 10) - pen
+                pp = TR.passive(ch["calc"], d.get("find"), d.get("fast"))
                 (seen if d["dc"] and pp >= d["dc"] else unseen).append({"id": ch["id"], "name": ch["name"], "pp": pp, "owner": ch["owner_id"]})
             told = set(d.get("told_to") or ([h["id"] for h in seen] if d.get("told") else []))
             harm = a.aff_scene_one(cid, d.get("harm"), d.get("title")) if d.get("kind") == "harm" else None
-            out.append(dict(d, id=r["id"], kind_name=SECRET_KINDS.get(d.get("kind"), ""), seen=seen, unseen=unseen, harm_is=harm,
+            trap = {"line": TR.effect(d, nums), "parts": TR.parts(d, nums), "cond": TR.cond_name(d)} if d.get("kind") in TRAPS else None
+            out.append(dict(d, id=r["id"], kind_name=SECRET_KINDS.get(d.get("kind"), ""), seen=seen, unseen=unseen, harm_is=harm, trap=trap,
                             untold=[h for h in seen if h["id"] not in told]))
         return out
 
@@ -204,15 +213,24 @@ def install(a):
         if act == "add":
             raw = (f.get("dc") or "").strip()
             dc = min(40, int(raw)) if raw.isdigit() else 0
-            if not dc and f.get("kind") != "harm":          # болезнь или яд часто не заметить вовсе
+            if not dc and f.get("kind") not in ("harm", "hazard"):          # болезнь, яд или тонкий лёд часто не заметить вовсе
                 flash("Укажите Сл обнаружения.", "error")
                 return back
             d = {"kind": f.get("kind") if f.get("kind") in SECRET_KINDS else "other", "dc": dc, "fast": bool(f.get("fast")),
                  "title": " ".join((f.get("title") or "").split())[:80], "text": (f.get("text") or "").strip()[:600]}
-            if d["kind"] == "trap":
-                d.update(disarm=f.get("disarm", type=int), ab=f.get("ab") if f.get("ab") in a.tracker.SAVE_ABILITIES else "dex",
-                         save_dc=f.get("save_dc", type=int) or dc, dmg=" ".join((f.get("dmg") or "").split())[:20],
-                         dt=" ".join((f.get("dt") or "").split())[:20], half=bool(f.get("half")))
+            if f.get("find") == "inv":
+                d["find"] = "inv"
+            if d["kind"] in TRAPS:
+                word = lambda k, n=20: " ".join((f.get(k) or "").split())[:n]  # noqa: E731
+                num = lambda k, hi: max(0, min(hi, f.get(k, type=int) or 0))  # noqa: E731
+                ab = f.get("ab") if f.get("ab") in a.tracker.SAVE_ABILITIES or f.get("ab") == "none" else "dex"
+                d.update(disarm=num("disarm", 40) or None, how="magic" if f.get("how") == "magic" else "mech", ab=ab, save_dc=num("save_dc", 40) or dc,
+                         ok=f.get("ok") if f.get("ok") in TR.ON_OK else "half" if f.get("half") else "none", dmg=word("dmg"), dt=word("dt"),
+                         dmg2=word("dmg2"), dt2=word("dt2"), depth=num("depth", 5000), cond=f.get("cond") if f.get("cond") in a.dnd_data.CONDITIONS_BY_ID else "",
+                         note=(f.get("note") or "").strip()[:1200])
+                if ab != "none" and not d["save_dc"]:
+                    flash("Укажите Сл спасброска или выберите «без спасброска».", "error")
+                    return back
             if d["kind"] == "harm":
                 d["harm"] = f.get("harm") if a.aff_scene_one(cid, f.get("harm"), "") else ""
                 if not d["harm"]:
@@ -235,26 +253,27 @@ def install(a):
             if not tell(cid, r["id"], d, sec["untold"]):
                 flash("Новых заметивших нет или нет текста для них.", "error")
                 return back
-        elif act == "trigger" and d.get("kind") == "trap":
+        elif act == "trigger" and d.get("kind") in TRAPS:
             keys = [f"pc:{x}" for x in f.getlist("pc") if x.isdigit()] or [f"pc:{h['id']}" for h in sec["seen"] + sec["unseen"]]
-            try:
-                amount = int(f.get("amount") or 0)
-            except ValueError:
-                amount = 0
-            from turntables import combat_rules as CR
-            ids = CR.types_all(d.get("dt") or "")
-            parts = [{"n": amount, "dt": ids[0] if ids else ""}] if amount else []
-            a.group_save_create(cid, "", "Ловушка", "Ловушка: " + (d.get("title") or "сработала"), d.get("ab", "dex"), d.get("save_dc") or d["dc"],
-                                d.get("half", True), parts, d.get("dt", ""), "", keys, False)
-            a.log_event(cid, "⚠ Ловушка «" + (d.get("title") or "—") + "» сработала", kind="action")
-        elif act == "disarm" and d.get("kind") == "trap":
+            types = [p[1] for p in sec["trap"]["parts"]] or [TR.dt_id(d.get("dt"))]
+            got = [(max(0, f.get("amount" + (str(i + 1) if i else ""), type=int) or 0), t) for i, t in enumerate(types)]
+            parts, what = [{"n": n, "dt": t} for n, t in got if n], SECRET_KINDS[d["kind"]]
+            ok = TR.on_ok(d)
+            a.group_save_create(cid, "", what, f"{what}: " + (d.get("title") or "сработала"), d.get("ab", "dex"), d.get("save_dc") or d["dc"],
+                                ok == "half", parts, ", ".join(dict.fromkeys(CR.DTYPE_RU[p["dt"]] for p in parts if p["dt"])), d.get("cond", ""), keys,
+                                d.get("how") == "magic", keep=ok == "full", nosave=d.get("ab") == "none")
+            a.log_event(cid, f"⚠ {what} «" + (d.get("title") or "—") + "» сработала", kind="action")
+        elif act == "disarm" and d.get("kind") in TRAPS:
             ch = next((h for h in heroes(cid) if h["id"] == f.get("hero", type=int)), None)
             if ch is None or not d.get("disarm"):
                 flash("Выберите героя; у ловушки должна быть Сл обезвреживания.", "error")
                 return back
-            bonus, how = disarm_bonus(ch["calc"])
+            if d.get("how") == "magic":          # магическую ловушку разбирает знание магии, а не отмычки
+                bonus, how, label = (a.check_lookup(ch, "sk:arcana") or {}).get("bonus_n") or 0, "Магия", "Проверка: Интеллект (Магия)"
+            else:
+                (bonus, how), label = disarm_bonus(ch["calc"]), "Проверка: Ловкость"
             rid = db.execute("INSERT INTO roll_requests (campaign_id, label, adv, dc, note, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-                             (cid, "Проверка: Ловкость", "", d["disarm"], f"Обезвредить «{d.get('title') or 'ловушку'}» ({how})", a.now())).lastrowid
+                             (cid, label, "", d["disarm"], f"Обезвредить «{d.get('title') or 'ловушку'}» ({how})", a.now())).lastrowid
             db.execute("INSERT INTO roll_request_to (request_id, character_id, bonus) VALUES (?, ?, ?)", (rid, ch["id"], bonus))
             a.log_event(cid, f"🎲 {ch['name']} обезвреживает «{d.get('title') or 'ловушку'}» (Сл {d['disarm']}, {how})", kind="scene", gm_only=True)
             a.bump(cid)
@@ -316,7 +335,7 @@ def install(a):
             d = json.loads(r["data"] or "{}")
             k = attitude_of(d) or "indifferent"
             per = {str(h): v for h, v in (d.get("attitudes") or {}).items() if h != "all" and v != k}
-            out.append({"id": r["id"], "name": r["name"], "att": k, "att_name": ATTITUDES[k], "rows": REQUEST_DC[k],
+            out.append({"id": r["id"], "name": r["name"], "att": k, "att_name": ATTITUDES[k], "rows": request_dc(a.campaign_rules(cid)["nums"])[k],
                         "per": [(ch["name"], ATTITUDES[per[str(ch["id"])]]) for ch in heroes(cid) if str(ch["id"]) in per]})
         return out
 

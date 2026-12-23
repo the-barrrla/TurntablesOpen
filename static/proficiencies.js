@@ -12,6 +12,8 @@
     st.proficiency_version = 1;
     function resolve() {
       const keys = [`class:${st.class || ''}`, `race:${st.race || ''}`, `sub:${st.race || ''}:${st.subrace || ''}`, `bg:${st.background || ''}`].concat((st.feats || []).map(f => 'feat:' + f));
+      const spec = (def.rules[keys[3]] || {}).spec;      // у предыстории свои владения за вариант (Дом Эберрона)
+      if (spec) (st.choices?.[spec] || []).forEach(x => keys.push(`${keys[3]}:${x}`));
       Object.entries(def.rules).forEach(([key, src]) => { if (src.cls && src.cls === st.class && !(st.choices?.tce_ranger || []).includes(src.excludes) && (!src.sub || src.sub === st.subclass) && (+st.level || 1) >= src.level) keys.push(key); });
       const fixed = {}, choices = [], notes = [], taken = {}, cut = st.proficiency_removed;
       keys.forEach(key => {

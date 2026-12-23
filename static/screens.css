@@ -1157,6 +1157,7 @@ form.econ-pips { display: inline-flex; gap: inherit; margin: 0; }
 .mon-cr { flex: none; display: inline-grid; place-items: center; min-width: 2.4em; height: 2.4em; border-radius: 50%; background: var(--accent-soft); color: var(--accent2); font-family: var(--font-ui); font-weight: bold; font-size: var(--fs-xs); }
 .mon-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .mon-stats { flex: none; font-size: var(--fs-sm); white-space: nowrap; color: var(--muted); }
+.mon-src { display: block; text-align: right; font-size: var(--fs-xs); }
 .statblock { background: var(--panel); border: 1px solid var(--border); border-top: 4px solid var(--accent); border-radius: var(--radius); padding: 1em 1.2em; max-width: 46em; }
 .sb-name { margin: 0; color: var(--accent2); }
 .sb-badge { font-size: var(--fs-2xs); vertical-align: middle; padding: .1em .5em; border-radius: var(--r-chip); background: var(--accent-soft); color: var(--accent2); font-family: var(--font-ui); }
@@ -1186,6 +1187,7 @@ form.econ-pips { display: inline-flex; gap: inherit; margin: 0; }
 .sb-pre { white-space: pre-wrap; }
 .sb-intro { margin-bottom: .5em; color: var(--muted); font-style: italic; }
 .sb-intro p { margin: .2em 0; }
+.sb-rows { white-space: pre-line; }      /* список внутри способности: лучи бехолдера, броски к8 */
 .sb-src { margin: -.1em 0 .3em; font-family: var(--font-ui); font-size: var(--fs-xs); color: var(--muted); }
 /* необязательные правила (Опционально, Вариант…) — свёрнуты под заголовком */
 .sb-opt { margin: .6em 0 0; border-top: 1px solid var(--accent-soft); }
@@ -3963,6 +3965,10 @@ img.lp-ava { background: transparent; }
 .bf-sort button { display: inline-flex; align-items: center; gap: .3em; padding: .4em .8em; font-size: var(--fs-sm); white-space: nowrap; }
 .bf-sort .bf-dir { opacity: 0; font-size: .9em; }
 .bf-sort button[aria-pressed="true"] .bf-dir { opacity: 1; }
+.bf-book { display: flex; align-items: center; gap: .5em .8em; flex: 1 1 16rem; min-width: 0; max-width: 24rem; margin: 0; }
+.bf-book > .ps, .bf-book > select { flex: 1; min-width: 0; margin: 0; }
+.bf-book .ps-list { width: max-content; }      /* названия книг длинные: ширину списка считаем до того, как он встанет у края */
+.bf-row:has(.bf-book) > .bf-sort { align-self: stretch; }
 .bf-count { margin-left: auto; font-family: var(--font-ui); color: var(--muted); font-size: var(--fs-md); }
 .bf-count b { color: var(--accent2); font-size: var(--fs-lg); font-variant-numeric: tabular-nums; }
 .bf-types { margin: 0; }

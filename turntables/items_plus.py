@@ -17,6 +17,7 @@ import re
 from flask import abort, g, redirect, request, url_for
 
 from turntables import medkit
+from turntables import rule_nums as RN
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS item_prompts (        -- окна предметов у владельца: восстановление зарядов, разрушение, сбор стрел
@@ -31,9 +32,13 @@ CREATE TABLE IF NOT EXISTS item_prompts (        -- окна предметов 
 );
 """
 WHEN = {"dawn": "на рассвете", "long": "на долгом отдыхе", "short": "на коротком отдыхе"}
-LIGHTS = [("факел", 60), ("свеч", 60), ("фонар", 360), ("ламп", 360)]
-AMMO_STEMS = [("лук", "стрел"), ("арбалет", "болт"), ("праща", "снаряд"), ("пращ", "пул"), ("духов", "игл")]
-HIDDEN_KEYS = ("true_name", "true_notes", "cursed", "true_srd", "true_effect", "true_psn")
+# источник света по названию вещи; сколько горит — числа правил кампании (turntables/rule_nums.py: torch_h, candle_h…)
+LIGHTS = [("факел", "torch"), ("свеч", "candle"), ("бычий глаз", "bullseye"), ("фонар", "hooded"), ("ламп", "lamp")]
+OIL_LIGHTS = ("hooded", "bullseye", "lamp")          # горят на фляге масла, остальные сгорают сами
+GUN_STEMS = [("пистоль", "пул"), ("мушкет", "пул"), ("пистолет", "патрон"), ("револьвер", "патрон"), ("винтовк", "патрон"), ("дробовик", "патрон")]
+HIDDEN_KEYS = ("true_name", "true_notes", "cursed", "true_srd", "true_effect", "true_psn", "true_img", "true_mid", "true_rarity", "true_abil",
+               "true_spell_atk", "true_spell_dc")
+VEILED = ("mid", "rarity", "abil", "spell_atk", "spell_dc")      # запись справочника магии и её числа: у неопознанного — у Мастера
 
 
 def clean_charges(form, data):
@@ -53,9 +58,16 @@ def clean_charges(form, data):
     return data
 
 
-def light_minutes(name):
+def light_of(name):
+    """Что за источник света — ключ чисел — или None."""
     low = (name or "").lower()
-    return next((m for stem, m in LIGHTS if stem in low), None)
+    return next((k for stem, k in LIGHTS if stem in low), None)
+
+
+def light_minutes(name, nums=RN.BOOK):
+    """Сколько минут горит; не светит — None."""
+    k = light_of(name)
+    return max(1, round(nums[k + "_h"] * 60)) if k else None
 
 
 def ammo_stem(weapon_name, srd=""):
@@ -65,10 +77,10 @@ def ammo_stem(weapon_name, srd=""):
     if "bow" in low or "лук" in low:
         return "стрел"
     if "sling" in low or "пращ" in low:
-        return "пул"
+        return "пращ"          # «Снаряды для пращи», «Пули для пращи»
     if "blowgun" in low or "духов" in low:
         return "игл"
-    return ""
+    return next((ammo for gun, ammo in GUN_STEMS if gun in low), "")
 
 
 def dawns_between(old, new):
@@ -76,6 +88,14 @@ def dawns_between(old, new):
     if old is None or new is None or new <= old:
         return 0
     return (new - 360) // 1440 - (old - 360) // 1440
+
+
+def veil(d):
+    """Предмет становится неопознанным: поля VEILED — в true_*, их вернёт unveil."""
+    for k in VEILED:
+        if d.get(k):
+            d["true_" + k] = d.pop(k)
+    return d
 
 
 def public_data(d):
@@ -245,9 +265,11 @@ def install(a):
         """Предмет опознан: настоящее название, описание и действие. → название."""
         name = d.pop("true_name", None) or name
         d["notes"] = d.pop("true_notes", d.get("notes", ""))
-        for k in ("srd", "effect", "psn"):
+        for k in ("srd", "effect", "psn") + VEILED:
             if d.get("true_" + k) is not None:
                 d[k] = d.pop("true_" + k)
+        if d.get("true_img"):           # «Настоящая» картинка (turntables/item_pics.py) сменяет «Как выглядит»
+            d.update(img=d.pop("true_img"), img_gm=True)
         for k in ("unid", "id_request", "is_psn", "psn_fx", "assayed"):
             d.pop(k, None)
         store(iid, d, name=name)
@@ -289,7 +311,8 @@ def install(a):
         row, ch, d = item_and_char(iid)
         if not a.can_edit(ch):
             abort(403)
-        mins = light_minutes(row["name"])
+        nums = a.campaign_rules(ch["campaign_id"])["nums"]
+        mins = light_minutes(row["name"], nums)
         if not mins:
             abort(400)
         wt = get_db().execute("SELECT world_time FROM campaigns WHERE id = ?", (ch["campaign_id"],)).fetchone()["world_time"]
@@ -299,7 +322,7 @@ def install(a):
             d.pop("lit_until", None)
             text = f"гасит «{row['name']}»"
         else:
-            if mins == 360:              # фонарь горит на фляге масла
+            if light_of(row["name"]) in OIL_LIGHTS:              # фонарь горит на фляге масла
                 oil = next((i for i in a.load_items(ch["id"]) if "масл" in i["name"].lower() and i["qty"] > 0), None)
                 if oil is None:
                     return a.item_back(ch, "Для фонаря нужна фляга масла.")
@@ -307,7 +330,7 @@ def install(a):
             d["lit"] = True
             if wt is not None:
                 d["lit_until"] = wt + mins
-            text = f"зажигает «{row['name']}» на {mins // 60} ч." + ("" if wt is not None else " (календарь не ведётся, погасите сами)")
+            text = f"зажигает «{row['name']}» на {RN.num_text(nums[light_of(row['name']) + '_h'])} ч." + ("" if wt is not None else " (календарь не ведётся, погасите сами)")
         store(iid, d)
         a.item_log(ch, text, snap)
         get_db().commit()
@@ -324,7 +347,7 @@ def install(a):
                 if d.get("lit") and d.get("lit_until") is not None and new >= d["lit_until"]:
                     d["lit"] = False
                     d.pop("lit_until", None)
-                    qty = i["qty"] - 1 if (light_minutes(i["name"]) or 0) == 60 else i["qty"]
+                    qty = i["qty"] - 1 if light_of(i["name"]) not in (None, *OIL_LIGHTS) else i["qty"]
                     get_db().execute("UPDATE items SET data = ?, qty = ? WHERE id = ?", (json.dumps(d, ensure_ascii=False), max(0, qty), i["id"]))
                     a.notify_owner(ch, f"«{i['name']}» догорел" + ("" if qty == i["qty"] else " (сгорел один)"), url_for("character_view", cid=ch["id"]) + "#inventory")
         if dawns_between(old, new):
@@ -363,6 +386,8 @@ def install(a):
             snap.item(pick["id"])
         db.execute("UPDATE items SET qty = qty - 1 WHERE id = ?", (pick["id"],))
         spends.append(f"{pick['name']} −1")
+        if pick["name"].lower().startswith(("пул", "патрон")) and "пращ" not in pick["name"].lower():      # пуля и патрон при выстреле пропадают
+            return
         cb, row = a.combat_row_of(cid, actor_key)
         if row:
             ex = json.loads(row["extra"] or "{}")

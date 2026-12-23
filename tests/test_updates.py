@@ -19,17 +19,41 @@ def state(d):
 
 # с какой версии обновились
 d = tempfile.mkdtemp()
-ok(U.remember(d, 10, os.path.join(d, "нет.db")) == 10, "свежая установка без людей в базе: окна нет")
-ok(U.remember(d, 10, os.path.join(d, "нет.db")) == 10 and state(d) == {"version": 10, "from": 10}, "повторный запуск ничего не меняет")
-ok(U.remember(d, 11, os.path.join(d, "нет.db")) == 10 and state(d) == {"version": 11, "from": 10}, "поставили 11 — обновились с 10")
-ok(U.remember(d, 11, os.path.join(d, "нет.db")) == 10, "после перезапуска это помнится")
+ok(U.remember(d, (10, 0), os.path.join(d, "нет.db")) == (10, 0), "свежая установка без людей в базе: окна нет")
+ok(U.remember(d, (10, 0), os.path.join(d, "нет.db")) == (10, 0) and state(d) == {"version": "10", "from": "10"}, "повторный запуск ничего не меняет")
+ok(U.remember(d, (11, 0), os.path.join(d, "нет.db")) == (10, 0) and state(d) == {"version": "11", "from": "10"}, "поставили 11 — обновились с 10")
+ok(U.remember(d, (11, 0), os.path.join(d, "нет.db")) == (10, 0), "после перезапуска это помнится")
 d = tempfile.mkdtemp()
 with open(os.path.join(d, "updates_state.json"), "w") as f:
     f.write('{"fresh": true}')
-ok(U.remember(d, 10, A.DB_PATH) == 10, "окно запуска отметило свежую установку: тестовые герои окна не вызывают")
+ok(U.remember(d, (10, 0), A.DB_PATH) == (10, 0), "окно запуска отметило свежую установку: тестовые герои окна не вызывают")
 d = tempfile.mkdtemp()
 client("старожил")
-ok(U.remember(d, 10, A.DB_PATH) == U.PRE_WINDOW, "база от версии без окна: обновились с 9")
+ok(U.remember(d, (10, 0), A.DB_PATH) == U.PRE_WINDOW, "база от версии без окна: обновились с 9")
+
+# номера с точкой: 16 < 16.1 < 16.9 < 16.10 < 17
+d = tempfile.mkdtemp()
+with open(os.path.join(d, "updates.json"), "w", encoding="utf-8") as f:
+    json.dump([{"version": v, "date": "2026-12-22", "items": ["Пункт"]} for v in ("16.9", "17", "16", "16.10", "16.1")], f)
+dotted = U.load(os.path.join(d, "updates.json"))
+ok([r["version"] for r in dotted] == ["17", "16.10", "16.9", "16.1", "16"], "версии с точкой стоят по порядку")
+with open(os.path.join(d, "VERSION"), "w") as f:
+    f.write("16.1\n")
+ok(U.installed_version(d, dotted) == (16, 1) and [r["version"] for r in dotted if r["n"] <= (16, 1)] == ["16.1", "16"],
+   "стоит 16.1: видны 16.1 и всё, что раньше")
+with open(os.path.join(d, "updates_state.json"), "w") as f:
+    f.write('{"version": 15, "from": 14}')            # так файл записывали версии до 16
+ok(U.remember(d, (16, 0), "нет.db") == (15, 0) and state(d) == {"version": "16", "from": "15"}, "прежний файл с числами читается: 15 → 16")
+ok(U.remember(d, (16, 1), "нет.db") == (16, 0) and state(d) == {"version": "16.1", "from": "16"}, "16 → 16.1: окно «Что нового» будет")
+ok(U.remember(d, (16, 1), "нет.db") == (16, 0) and U.remember(d, (17, 0), "нет.db") == (16, 1), "после перезапуска помнится, дальше — 17")
+ok(U._num("2026.12.18.2") == () and U._num("бета") == () and U._text((16, 10)) == "16.10", "дата и слово — не номер")
+ok(U.item({"text": "x", "media": [{"src": "16.1/a.webp"}, {"src": "16..1/a.webp"}]})["media"][0]["src"] == "16.1/a.webp"
+   and len(U.item({"text": "x", "media": [{"src": "16.1/a.webp"}, {"src": "../a.webp"}, {"src": "16..1/a.webp"}]})["media"]) == 1,
+   "картинки из папки 16.1 показываются, выход из папки — нет")
+with A.app.test_request_context("/"):
+    html = str(A.app.jinja_env.get_template("_updates.html").module.updates_dialog(dotted, "16.1"))
+ok('data-upd-version="16.1"' in html and html.count(">у вас<") == 1 and html.index('data-upd-ver="16.1"') < html.index(">у вас<") < html.index('data-upd-ver="16"'),
+   "«у вас» — только у 16.1, номер окна — с точкой")
 
 # страница и меню
 c = client("читатель")
@@ -89,7 +113,7 @@ with A.app.test_request_context():
                      U.item({"text": "Исправление анимаций", "more": ["Меню «⋯» <плавное>"]}),
                      U.item({"text": "Простой", "soon": "готовится"}),
                      U.item({"text": "Погода", "about": "На «Генераторах» <за ширмой>",
-                             "media": [{"src": "14/w.webp", "w": 800, "h": 450, "alt": "Погода"}, {"src": "14/o.webm", "poster": "14/o.webp"}]})]}], "11", 11))
+                             "media": [{"src": "14/w.webp", "w": 800, "h": 450, "alt": "Погода"}, {"src": "14/o.webm", "poster": "14/o.webp"}]})]}], "11", "11"))
     ok('<li>Генераторы</li>' in html and '<details class="upd-about"><summary>Исправление анимаций</summary><div class="upd-full"><ul class="upd-points"><li>Меню «⋯» &lt;плавное&gt;</li></ul>' in html,
        "у общего пункта по нажатию — список, что и где сделано, текст экранирован")
     ok('<li>Простой <span class="upd-soon">готовится</span></li>' in html, "недоделанный пункт — с пометкой")
@@ -98,7 +122,7 @@ with A.app.test_request_context():
        and 'src="/static/updates/14/o.webm" poster="/static/updates/14/o.webp"' in html and 'preload="none"' in html,
        "пункт с пояснением раскрывается нажатием: пояснение экранировано, картинка с размерами, ролик с кадром-обложкой")
     ok("upd-cta" not in html and "upd-short" not in html, "версия без полного патчноута — просто список")
-    html = str(mod.updates_view([{"version": "15", "n": 15, "date": "", "page": pg, "items": [U.item("Генераторы")]}], "15", 15))
+    html = str(mod.updates_view([{"version": "15", "n": 15, "date": "", "page": pg, "items": [U.item("Генераторы")]}], "15", "15"))
     ok('class="upd-cta" href="/updates/15"' in html and "2 раздела · 2 ролика · «было / стало»" in html
        and html.count('class="upd-cta-art"') == 1 and '<details class="upd-short"><summary>' in html
        and '<details class="upd-short" open' not in html, "у версии с патчноутом — большая кнопка на страницу, короткий список свёрнут")

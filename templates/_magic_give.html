@@ -1,0 +1,27 @@
+{# «Выдать герою» в карточке магического предмета (turntables/reference.py → magic_give): вариант и основа складываются
+   в готовое название (static/magic-items.js), дальше — обычная выдача добычи: справочник сам подставит числа. #}
+<details class="mg-give" data-mg-give>
+  <summary class="btn btn-small btn-ghost">{{ icon('u-backpack') }} Выдать герою</summary>
+  {% if give.heroes %}
+  <form method="post" action="{{ url_for('loot_action', cid=give.camp.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="gift">
+    <input type="hidden" name="back" value="{{ url_for('ref_section', sec='magic', rid=rid) }}">
+    <input type="hidden" name="name" value="{{ give.first }}" data-mg-name>
+    <script type="application/json" data-mg-names>{{ give.names|tojson }}</script>
+    <div class="mg-form">
+      <label class="mg-f">Герой<select name="chid" data-ps-fluid>{% for i, n in give.heroes %}<option value="{{ i }}">{{ n }}</option>{% endfor %}</select></label>
+      {% if give.vars %}<label class="mg-f">Вариант<select data-mg-v data-ps-fluid>{% for k, n in give.vars %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select></label>
+      {% else %}<input type="hidden" value="{{ give.v0 }}" data-mg-v>{% endif %}
+      {% if give.bases %}<label class="mg-f">На чём сделан<select data-mg-b data-ps-fluid>{% for k, n in give.bases %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select></label>
+      {% else %}<input type="hidden" value="{{ give.b0 }}" data-mg-b>{% endif %}
+      <label class="mg-f mg-qty">Сколько<input name="qty" type="number" min="1" max="999" value="1" inputmode="numeric"></label>
+    </div>
+    <div class="mg-checks">
+      <label class="check"><input type="checkbox" name="unid" value="1" data-mg-unid> <span>Не опознан</span></label>
+      <label class="check"><input type="checkbox" name="cursed" value="1"{{ ' checked' if e.cursed }}> <span>Проклят</span></label>
+    </div>
+    <label class="mg-f" data-mg-shown hidden>Что видят игроки<input name="unid_name" maxlength="80" placeholder="Например: Странный меч" autocomplete="off"></label>
+    <p class="mg-foot"><button class="btn btn-small">Выдать</button> <span class="muted small" data-mg-line>{{ give.first }}</span></p>
+  </form>
+  {% else %}<p class="muted small">В кампании «{{ give.camp.name }}» пока нет героев.</p>{% endif %}
+</details>

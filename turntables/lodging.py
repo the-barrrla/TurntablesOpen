@@ -12,7 +12,8 @@ lodging = {"night": последняя оплаченная ночь, "n": ск�
 не списывается. «Простой», когда появится, должен ставить ту же отметку на свои дни: mark(st, ночь, уровень, n).
 Без календаря отметки нет.
 
-LEVELS — единственный список уровней на сайте: его же показывает справочник (rules_screen.py).
+LEVELS — единственный список уровней на сайте: его же показывает справочник (rules_screen.py). Цены — числа правил кампании
+(turntables/rule_nums.py, life_…): levels(nums), price(nums); без nums — книга.
 Подключение: install(app_module) в конце app.py, до rest_night.
 """
 import json
@@ -31,10 +32,29 @@ SETTLED = {"city": True, "village": True, "camp": False, "dungeon": False, "dang
 NEAR = .04          # доля ширины карты: ближе — отряд в этом месте (то же число в static/campmap.js)
 
 
-def table():
+def levels(nums=None):
+    """LEVELS с ценами кампании."""
+    return LEVELS if nums is None else [(k, n, round(nums["life_" + k] * 100), s) for k, n, _, s in LEVELS]
+
+
+def price(nums=None):
+    return {k: cp for k, _, cp, _ in levels(nums)}
+
+
+def cp_text(cp):
+    """Цена словами: «1 зм 5 см»."""
+    parts = [f"{n} {name}" for n, name in ((cp // 100, "зм"), (cp % 100 // 10, "см"), (cp % 10, "мм")) if n]
+    return " ".join(parts) or "—"
+
+
+def prices(nums=None):
+    """[(число правил, цена словами)] — для таблицы ширмы."""
+    return [("life_" + k, ("от " if k == "aristo" and cp else "") + cp_text(cp)) for k, _, cp, _ in levels(nums)]
+
+
+def table(nums=None):
     """Уровни и цены для справочника: [("Убогий", "1 см"), …]."""
-    text = lambda cp: "—" if not cp else f"{cp // 100} зм" if cp >= 100 else f"{cp // 10} см"      # noqa: E731
-    return [(n, ("от " if k == "aristo" else "") + text(cp)) for k, n, cp, _ in LEVELS]
+    return [(NAME[k[5:]], text) for k, text in prices(nums)]
 
 
 def night_of(wt):
@@ -89,7 +109,7 @@ def install(a):
                 st = a.load_char_state(ch["id"])
                 heroes.append({"id": ch["id"], "n": ch["name"], "cp": money.total(st["coins"]), "paid": paid(st, night_of(wt))})
         return {"place": where, "town": bool(where and where["settled"]), "last": last_level(cid, where["title"]) if where else "",
-                "levels": [{"id": k, "n": n, "cp": cp, "s": s, "price": price_text(k, cp)} for k, n, cp, s in LEVELS], "heroes": heroes}
+                "levels": [{"id": k, "n": n, "cp": cp, "s": s, "price": price_text(k, cp)} for k, n, cp, s in levels(a.campaign_rules(cid)["nums"])], "heroes": heroes}
 
     def price_text(level, cp):
         return "бесплатно" if not cp else ("от " if level == "aristo" else "") + a.coins_value_text(cp)
@@ -99,7 +119,9 @@ def install(a):
         level = form.get("lodging")
         if not form.get("town") or level not in NAME:
             return None, [], ""
-        price = PRICE[level]
+        table_ = levels(a.campaign_rules(cid)["nums"])
+        prices_ = {k: cp for k, _, cp, _ in table_}
+        price = prices_[level]
         if level == "aristo":
             gp = str(form.get("aristo_gp") or "")
             price = max(price, min(10 ** 6, int(gp) if gp.isdecimal() else 0) * 100)
@@ -119,9 +141,12 @@ def install(a):
             elif how.startswith("pc:") and how[3:].isdigit() and int(how[3:]) in crowd and int(how[3:]) != i:
                 others.append((int(how[3:]), i, level, price))
             else:           # уровень ниже: выбранный или лучший, на который хватает
-                fits = [k for k, _, cp, _ in LEVELS if cp <= purse and cp < price]
+                fits = sorted((k for k, _, cp, _ in table_ if cp <= purse and cp < price), key=prices_.get)
+                if not fits:            # в кампании нет ничего дешевле: эту ночь — бесплатно
+                    own.append((i, i, level, 0))
+                    continue
                 lower = how[4:] if how.startswith("lvl:") and how[4:] in fits else fits[-1]
-                own.append((i, i, lower, PRICE[lower]))
+                own.append((i, i, lower, prices_[lower]))
         names, touched = {ch["id"]: ch["name"] for ch in [*crowd.values(), *chars]}, set()
         for payer, guest, lv, cp in own + others:
             left = money.pay(states[payer]["coins"], cp)

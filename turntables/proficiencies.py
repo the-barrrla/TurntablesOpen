@@ -9,6 +9,8 @@ import json
 from functools import lru_cache
 from pathlib import Path
 
+from turntables import backgrounds_data, feats_data
+
 EQUIPMENT = json.loads((Path(__file__).resolve().parent.parent / 'static' / 'equipment.json').read_text(encoding='utf-8'))
 GROUPS = [('language', 'Языки'), ('tool', 'Инструменты и наборы'), ('armor', 'Доспехи'),
           ('weapon', 'Оружие'), ('skill', 'Навыки'), ('save', 'Спасброски')]
@@ -28,11 +30,27 @@ LANGUAGES = [
     ('loxodon', 'Язык локсодонов', 'расовый'), ('grung', 'Язык грунгов', 'расовый'),
     ('slimee', 'Язык склизышей', 'авторский'), ('mousefolk', 'Мышиный', 'авторский'),
     ('north', 'Северный', 'авторский'), ('shadow', 'Теневой', 'авторский'),
-]
+] + backgrounds_data.LANGUAGES
 ARTISAN = ['alchemists-supplies', 'brewers-supplies', 'calligraphers-supplies', 'carpenters-tools',
            'cartographers-tools', 'cobblers-tools', 'cooks-utensils', 'glassblowers-tools',
            'jewelers-tools', 'leatherworkers-tools', 'masons-tools', 'painters-supplies',
            'potters-tools', 'smiths-tools', 'tinkers-tools', 'weavers-tools', 'woodcarvers-tools']
+# Кто говорит и чем пишут — таблица «Языки» на ширме и страница языка. Нет «кто говорит» — сайт пишет расы, которые знают
+# язык сразу. Мастер меняет оба поля в справочнике (turntables/homebrew.py)
+LANGUAGE_USE = {
+    'common': ('люди и почти все', 'общая'), 'giant': ('великаны, огры', 'дварфийская'), 'gnomish': ('гномы', 'дварфийская'),
+    'goblin': ('гоблиноиды', 'дварфийская'), 'dwarvish': ('дварфы', 'дварфийская'), 'orc': ('орки', 'дварфийская'),
+    'halfling': ('полурослики', 'общая'), 'elvish': ('эльфы', 'эльфийская'), 'abyssal': ('демоны', 'инфернальная'),
+    'deep-speech': ('иллитиды, бехолдеры', ''), 'draconic': ('драконы, драконорождённые', 'драконья'),
+    'infernal': ('дьяволы', 'инфернальная'), 'celestial': ('небожители', 'небесная'), 'primordial': ('элементали', 'дварфийская'),
+    'undercommon': ('торговцы Подземья', 'эльфийская'), 'sylvan': ('феи', 'эльфийская'),
+    'aquan': ('элементали воды', 'дварфийская'), 'auran': ('элементали воздуха', 'дварфийская'),
+    'ignan': ('элементали огня', 'дварфийская'), 'terran': ('элементали земли', 'дварфийская'),
+    'druidic': ('друиды', ''), 'thieves-cant': ('плуты и преступный мир', 'тайные знаки'),
+    'aarakocra': ('ааракокры', ''), 'leonin': ('леонины', ''), 'loxodon': ('локсодоны', ''), 'grung': ('грунги', ''),
+    'minotaur': ('минотавры', ''), 'vedalken': ('ведалкены', ''), 'gith': ('гитъянки и гитцераи', ''),
+    'slimee': ('склизыши', ''), 'mousefolk': ('мышинцы', ''), 'kraul': ('краулы', ''), 'quori': ('куори, калаштары', ''),
+}
 LANGUAGE_DESC = {}     # своё описание языка (правка Мастера, turntables/homebrew.py)
 LANGUAGE_OWN = set()   # свои языки Мастера: у них страница в справочнике, а не статья вики
 MUSIC = ['bagpipes', 'drum', 'dulcimer', 'flute', 'lute', 'lyre', 'horn', 'pan-flute', 'shawm', 'viol']
@@ -140,6 +158,8 @@ def default_grants(kind, rec, race=None):
         if rec.get('languages'):
             choices.append(_grant_choice('languages', 2 if rid in ('acolyte', 'sage') else 1, 'language', 'Языки предыстории'))
     elif kind == 'feat':
+        if rid in feats_data.GRANTS:            # черты дополнительных книг
+            return feats_data.GRANTS[rid]
         if rid == 'skilled':
             choices.append(_grant_choice('training', 3, ['skill', 'tool'], 'Три навыка или инструмента в любой комбинации'))
         if rid == 'linguist':
@@ -153,6 +173,9 @@ def grants_of(kind, rec, race=None):
     """Выдачи записи: правка Мастера или своя запись (поле grants) — иначе справочные."""
     g = rec.get('grants')
     return g if isinstance(g, dict) else default_grants(kind, rec, race)
+
+
+PLAIN = ('simple', 'martial')       # огнестрельным владеют целиком (weapon:firearm), по видам его не выбирают
 
 
 @lru_cache(maxsize=1)
@@ -178,20 +201,22 @@ def catalog():
         add('language', ident, name, LANGUAGE_DESC.get(ident) or desc, group,
             'Свой язык Мастера' if ident in LANGUAGE_OWN
             else 'Правила языков D&D 5e 2014' if group in ('обычный', 'экзотический', 'диалект первичного', 'тайный')
+            else backgrounds_data.BOOKS['GGtR'] if ident in {x[0] for x in backgrounds_data.LANGUAGES}
             else 'Описание соответствующей расы в справочнике проекта' + (' (homebrew)' if group == 'авторский' else ''))
     for it in EQUIPMENT['gear']:
         if it.get('kind') != 'tool':
             continue
         group = TOOL_GROUPS[tool_group_of(it)]
         add('tool', it['id'], it['name'], 'Бонус мастерства к проверкам с этим инструментом или набором. Характеристику определяет задача. Сам предмет приобретается отдельно.', group)
-    for ident, name in [('vehicles-land', 'Наземный транспорт'), ('vehicles-water', 'Водный транспорт')]:
+    for ident, name in [('vehicles-land', 'Наземный транспорт'), ('vehicles-water', 'Водный транспорт')] + backgrounds_data.VEHICLES:
         add('tool', ident, name, 'Бонус мастерства к проверкам управления этим видом транспорта в сложных условиях.', 'Транспорт')
     for ident, name in [('light', 'Лёгкие доспехи'), ('medium', 'Средние доспехи'), ('heavy', 'Тяжёлые доспехи'), ('shield', 'Щиты')]:
         add('armor', ident, name, 'Позволяет использовать эту категорию защиты без штрафов за отсутствие владения. Не выдаёт доспех или щит.')
-    for ident, name in [('simple', 'Простое оружие'), ('martial', 'Воинское оружие'), ('improvised', 'Импровизированное оружие')]:
+    for ident, name in [('simple', 'Простое оружие'), ('martial', 'Воинское оружие'), ('firearm', 'Огнестрельное оружие'), ('improvised', 'Импровизированное оружие')]:
         add('weapon', ident, name, 'Бонус мастерства к броскам атаки оружием этой категории.')
     for w in EQUIPMENT['weapons']:
-        add('weapon', w['id'], w['name'], 'Бонус мастерства к броскам атаки этим оружием.', w['category'])
+        if w['category'] in PLAIN:
+            add('weapon', w['id'], w['name'], 'Бонус мастерства к броскам атаки этим оружием.', w['category'])
     for s in D.SKILLS:
         ability = next(a['name'] for a in D.ABILITIES if a['id'] == s['ability'])
         add('skill', s['id'], s['name'], f'Навык. Обычно используется характеристика «{ability}». Владение добавляет бонус мастерства; компетентность удваивает его.')
@@ -246,7 +271,7 @@ def rules():
         if c['id'] == 'artificer': choice(s, 'tools', 1, tool_ids('artisan'), 'Инструмент ремесленника')
 
     expand = {'language': languages, 'skill': skills, 'tool': tools,
-              'weapon': ['weapon:' + w['id'] for w in EQUIPMENT['weapons']],
+              'weapon': ['weapon:' + w['id'] for w in EQUIPMENT['weapons'] if w['category'] in PLAIN],
               'simple': ['weapon:' + w['id'] for w in EQUIPMENT['weapons'] if w['category'] == 'simple'],
               'martial': ['weapon:' + w['id'] for w in EQUIPMENT['weapons'] if w['category'] == 'martial'],
               'games': tool_ids('games'), 'music': tool_ids('music'), 'artisan': tool_ids('artisan')}
@@ -265,7 +290,11 @@ def rules():
         return s
 
     for b in D.BACKGROUNDS:
-        granted('bg:' + b['id'], b['name'], grants_of('bg', b))
+        s = granted('bg:' + b['id'], b['name'], grants_of('bg', b))
+        if b.get('spec_grants'):               # свои владения у каждого варианта (Дом Эберрона, фракция Сигила)
+            s['spec'] = D.bg_spec_set(b)
+            for ident, name, g in zip(D.bg_spec_ids(b), b['spec'][1], b['spec_grants']):
+                granted(f"bg:{b['id']}:{ident}", name, g)
     for r in D.RACES:
         s = granted('race:' + r['id'], r['name'], grants_of('race', r))
         s['note'] = r['languages']
@@ -311,6 +340,8 @@ def active_sources(data):
             f"sub:{data.get('race', '')}:{data.get('subrace', '')}", f"bg:{data.get('background', '')}"] + [f'feat:{f}' for f in data.get('feats', [])]
     try: level = int(data.get('level') or 1)
     except (TypeError, ValueError): level = 1
+    spec = rules().get(base[3], {}).get('spec')
+    base += [f'{base[3]}:{x}' for x in (data.get('choices') or {}).get(spec) or []] if spec else []
     return base + [key for key, src in rules().items() if src.get('cls') and src['cls'] == data.get('class')
                    and src.get('excludes') not in (data.get('choices') or {}).get('tce_ranger', [])
                    and (not src['sub'] or src['sub'] == data.get('subclass')) and level >= src['level']]

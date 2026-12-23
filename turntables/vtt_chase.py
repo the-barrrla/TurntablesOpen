@@ -3,9 +3,9 @@
 Погоня — помощник Мастера на поле: дорожка с расстояниями в футах. Мастер выделяет фишки, отмечает беглецов и начинает
 погоню; дальше по ходам двигает участников («Ход» — на скорость, «Рывок» — на две скорости), сайт считает Рывки
 (бесплатных — 3 + модификатор Телосложения, дальше подсказывает проверку Телосложения Сл 10 — провал даёт истощение),
-показывает осложнение по выпавшему к20 (город или дикая местность, своими словами) и расстояния между участниками.
-Спасбросок или проверка героя из строки осложнения сразу открывается окном у игрока (разбор строки —
-turntables/chase_rules.py, общий с погоней без поля).
+показывает осложнение по выпавшему на кости (город, дикая местность или своя таблица Мастера) и расстояния между участниками.
+Спасбросок или проверка героя из строки осложнения сразу открывается окном у игрока (turntables/chase_tables.py и
+chase_rules.py, общие с погоней без поля).
 Игроки и телевизор видят дорожку — «бегущие фишки» — и последнее осложнение. Бой при этом не меняется: порядок ходов
 Мастер ведёт сам (или по инициативе идущего боя).
 
@@ -16,6 +16,7 @@ import json
 from flask import request
 
 from . import bestiary, chase_rules
+from . import rule_nums as RN
 
 TERRAINS = {"city": "Город", "wild": "Дикая местность"}
 # осложнения по к20: 1–10 — строка таблицы, 11–20 — без осложнений (своими словами по таблицам Руководства Мастера)
@@ -40,20 +41,37 @@ COMPLICATIONS = {
         "В лицо летит песок, пепел, снег или пыльца: спасбросок Телосложения Сл 10; провал — ослеплён до конца своего хода, скорость при этом вдвое меньше.",
         "Внезапный обрыв: спасбросок Ловкости Сл 10; провал — падение на 1к4 × 5 футов (1к6 дробящего за каждые 10 футов) и приземление ничком.",
         "Угодил в охотничий силок: спасбросок Ловкости Сл 15; провал — пойман в сеть и опутан.",
-        "Попал в стадо перепуганных животных: спасбросок Ловкости Сл 10; провал — помят в давке, 1к4 дробящего и 1к4 колющего.",
+        "Попал в стадо перепуганных животных: спасбросок Ловкости Сл 10; провал — сбит с ног и помят в давке, 1к4 дробящего и 1к4 колющего.",
         "Рядом заросли бритволиста: спасбросок Ловкости Сл 15 или потратить 10 футов движения, чтобы обойти; провал — 1к10 рубящего.",
         "За бегущим увязалось местное существо — какое, решает Мастер.",
     ],
 }
-DASH_NOTE = "Рывок сверх бесплатных: проверка Телосложения Сл 10 в конце хода; провал — уровень истощения."
-ESCAPE_NOTE = "Уйти: когда беглеца не видит ни один преследователь — его Ловкость (Скрытность) против их пассивного Восприятия (в конце раунда)."
+ESCAPE_NOTE = ("Скрыться: в конце раунда, когда походили все, — Ловкость (Скрытность) беглеца против пассивного Восприятия преследователей. "
+               "Ближайший преследователь ни разу не терял его из виду — не выйдет. Преимущество: есть где спрятаться, людно или шумно. "
+               "Помеха: прятаться негде, безлюдно или тихо, погоню ведёт следопыт, владеющий Выживанием.")
 MAX_RUNNERS = 24
 
 
-def complication(terrain, roll):
-    """Строка осложнения по выпавшему к20 или None (11–20 — без осложнений)."""
+def dash_note(n=RN.BOOK):
+    return f"Рывок сверх бесплатных: проверка Телосложения Сл {n['dash_dc']} в конце хода; провал — уровень истощения. Его снимет короткий или долгий отдых."
+
+
+def comp_note(n=RN.BOOK, table=None):
+    upto = f"1–{n['chase_comp']}" if n["chase_comp"] > 1 else "1"
+    roll = f"к{table['die']} по таблице «{table['name']}», выпавшая строка" if table else f"к20, на {upto} оно"
+    return (f"Осложнение: в конце хода участник бросает {roll} достаётся следующему по очереди. Любой из двоих может потратить "
+            "вдохновение, чтобы осложнения не было. Участники погони не бьют друг друга атаками по возможности.")
+
+
+def notes(n=RN.BOOK, table=None):
+    """Подсказки Мастеру к погоне с её числами и её таблицей."""
+    return {"dash": dash_note(n), "escape": ESCAPE_NOTE, "comp": comp_note(n, table)}
+
+
+def complication(terrain, roll, limit=10):
+    """Строка осложнения по выпавшему к20 или None (больше limit — без осложнений). Свой limit делит строки таблицы поровну."""
     rows = COMPLICATIONS.get(terrain) or COMPLICATIONS["city"]
-    return rows[roll - 1] if 1 <= roll <= len(rows) else None
+    return rows[(roll - 1) * len(rows) // limit] if 1 <= roll <= limit else None
 
 
 def gaps(runners):
@@ -63,6 +81,8 @@ def gaps(runners):
 
 
 def install(a, K):
+    from . import chase_tables as CT        # здесь, а не сверху: таблицы случайностей сами берут отсюда COMPLICATIONS
+
     app, get_db, jload = a.app, a.get_db, K.jload
 
     def load(m):
@@ -84,12 +104,9 @@ def install(a, K):
         if kind == "pc" and ref.isdigit() and int(ref) in chars:
             return next(((int(ab["score"]) - 10) // 2 for ab in chars[int(ref)]["calc"]["abilities"] if ab["id"] == "con"), 0)
         mon = bestiary.get(t["monster"], get_db()) if t["monster"] else None
-        score = (mon or {}).get("con")
-        if score is None and isinstance((mon or {}).get("abilities"), dict):
-            score = mon["abilities"].get("con")
         try:
-            return (int(score) - 10) // 2
-        except (TypeError, ValueError):
+            return (int(mon["ab"][2]) - 10) // 2
+        except (TypeError, ValueError, KeyError, IndexError):
             return 0
 
     def view(m, role):
@@ -99,9 +116,10 @@ def install(a, K):
             return None
         hidden = {r["id"] for r in get_db().execute("SELECT id FROM vtt_tokens WHERE map_id = ? AND hidden = 1", (m["id"],))}
         rs = ch["runners"] if role == "gm" else [r for r in ch["runners"] if r.get("tok") not in hidden]
-        out = {"on": True, "round": ch.get("round", 1), "terrain": ch.get("terrain", "city"), "terrain_name": TERRAINS.get(ch.get("terrain"), TERRAINS["city"])}
+        out = {"on": True, "round": ch.get("round", 1), "terrain": ch.get("terrain", "city"), "terrain_name": CT.name(ch), "die": CT.die(ch)}
         if role == "gm":
-            out.update(runners=rs, order=[r["id"] for r in gaps(rs)], last=ch.get("last"), notes={"dash": DASH_NOTE, "escape": ESCAPE_NOTE})
+            out.update(runners=rs, order=[r["id"] for r in gaps(rs)], last=ch.get("last"), notes=notes(chase_rules.nums(ch), ch.get("table")),
+                       ask=ch.get("ask"), next=chase_rules.next_id(ch, (ch.get("ask") or {}).get("id")))
         else:
             out["runners"] = [{"id": r["id"], "name": r["name"], "side": r["side"], "pos": r["pos"], "out": bool(r.get("out")), "tok": r.get("tok")} for r in rs]
             last = ch.get("last")
@@ -110,6 +128,7 @@ def install(a, K):
         return out
 
     K.chase_view = view
+    K.chase_own = lambda m: CT.options(get_db(), load(m))
 
     @app.route("/map/<int:mid>/chase", methods=["POST"])
     @a.admin_required
@@ -129,13 +148,16 @@ def install(a, K):
             gap = max(5, min(2000, f.get("gap", type=int) or 60))
             info = K.actors(m["campaign_id"], "gm")["info"]
             chars = {x["id"]: x for x in a.load_characters("c.campaign_id = ?", (m["campaign_id"],))}
-            runners = []
+            runners, nums = [], a.campaign_rules(m["campaign_id"])["nums"]
             for n, (tid, t) in enumerate(rows.items(), 1):
                 sp = (info.get(t["actor"]) or {}).get("speed") or jload(t["data"]).get("speed") or {"walk": 30}
                 runners.append({"id": n, "tok": tid, "name": K.token_name(t), "side": "quarry" if tid in quarry else "pursuer",
-                                "pos": gap if tid in quarry else 0, "speed": int(sp.get("walk") or 30), "free": max(0, 3 + con_mod(t, chars)),
-                                "dashes": 0, "exh": 0, "out": False, "key": t["actor"] or ""})
-            ch = {"on": True, "terrain": f.get("terrain") if f.get("terrain") in TERRAINS else "city", "round": 1, "runners": runners, "last": None}
+                                "pos": gap if tid in quarry else 0, "speed": int(sp.get("walk") or 30), "free": chase_rules.free_dashes(con_mod(t, chars), nums),
+                                "dashes": 0, "exh": chase_rules.tired_already(a, t["actor"]), "out": False, "key": t["actor"] or ""})
+            where = CT.take(get_db(), f.get("terrain"))
+            if where is None:
+                return K.fail("Этой таблицы для погони больше нет. Выберите местность заново.", 409, "gone")
+            ch = dict({"on": True, "round": 1, "runners": runners, "last": None, "nums": RN.snap(nums)}, **where)
             save(m, ch, "Погоня началась: " + ", ".join(r["name"] for r in runners if r["side"] == "quarry")[:80] + " убегает")
             return K.done(m, c, since)
         if ch is None:
@@ -144,14 +166,15 @@ def install(a, K):
             save(m, None, "Погоня закончена")
             return K.done(m, c, since)
         if act == "round":
-            ch["round"] = int(ch.get("round", 1)) + 1
+            ch["round"], ch["ask"] = int(ch.get("round", 1)) + 1, None
             save(m, ch, f"Погоня: раунд {ch['round']}")
             return K.done(m, c, since)
         if act == "terrain":
-            if f.get("terrain") not in TERRAINS:
-                return K.fail("Местность погони: город или дикая местность.")
-            ch["terrain"] = f.get("terrain")
-            save(m, ch, "Погоня: " + TERRAINS[ch["terrain"]].lower())
+            where = CT.take(get_db(), f.get("terrain"))
+            if where is None:
+                return K.fail("Этой таблицы для погони больше нет.", 409, "gone")
+            ch.update(where)
+            save(m, ch, "Погоня: " + CT.name(ch))
             return K.done(m, c, since)
         r = next((x for x in ch["runners"] if x["id"] == f.get("id", type=int)), None)
         if r is None:
@@ -163,19 +186,20 @@ def install(a, K):
             ft = f.get("ft", type=int)
             step = ft if ft is not None and -2000 <= ft <= 2000 else r["speed"] * (2 if act == "dash" else 1)
             r["pos"] = max(-100000, min(100000, r["pos"] + step))
+            chase_rules.turn_done(ch, r)
             if act == "dash":
                 r["dashes"] += 1
                 if r["dashes"] > r["free"]:
-                    note = DASH_NOTE
+                    note = dash_note(chase_rules.nums(ch))
             label = f"Погоня: {r['name']} — " + ("рывок" if act == "dash" else "ход") + f", {step:+d} фт."
         elif act == "exh":
             d = f.get("d", type=int)
             if d not in (-1, 1):
                 return K.fail("Истощение меняется на один уровень.")
-            r["exh"] = max(0, min(6, r.get("exh", 0) + d))
-            if r["exh"] >= 5:
-                r["out"] = True                       # пятый уровень истощения: скорость 0 — выбывает
-                note = f"{r['name']}: пятый уровень истощения, скорость 0, выбывает из погони."
+            limit = chase_rules.nums(ch)["chase_out"]
+            chase_rules.tire(a, r, d, limit)
+            if d > 0 and r["exh"] >= limit:           # по книге пятый: скорость 0
+                note = f"{r['name']}: истощение {r['exh']}, выбывает из погони."
             label = f"Погоня: {r['name']}, истощение {r['exh']}"
         elif act == "out":
             r["out"] = f.get("on") == "1"
@@ -189,21 +213,22 @@ def install(a, K):
                 r["side"] = f.get("side")
             label = f"Погоня: {r['name']}, правка"
         elif act == "comp":
-            roll = f.get("roll", type=int)
-            if roll is None or not (1 <= roll <= 20):
-                return K.fail("Осложнение: впишите число от 1 до 20.")
-            text = complication(ch.get("terrain", "city"), roll) or "Без осложнений."
-            ch["last"] = {"rid": r["id"], "who": r["name"], "roll": roll, "text": text, "n": int((ch.get("last") or {}).get("n") or 0) + 1}
-            note = text
-            if f.get("open") != "0":         # спасбросок или проверка героя — сразу окном у игрока (из вариантов — лучший)
-                key = r.get("key")
-                if key is None:              # погоня начата до того, как участник запомнил, чья он фишка
-                    key = ((K.token_rows(mid, [r["tok"]]) or {}).get(r["tok"]) or {"actor": ""})["actor"] or ""
-                asked = chase_rules.open_for_player(a, m["campaign_id"], key, r["name"], text, {"chase_map": m["id"], "chase": r["id"]})
-                if asked:
-                    ch["last"]["asked"] = asked
-                    note = text + " У игрока окно: " + asked + "."
-            label = f"Погоня: осложнение у {r['name']} (к20: {roll})"
+            roll, die = f.get("roll", type=int), CT.die(ch)
+            if roll is None or not (1 <= roll <= die):
+                return K.fail(f"Осложнение: впишите число от 1 до {die}.")
+
+            def key_of(hit):
+                if hit.get("key") is not None:
+                    return hit["key"]
+                # погоня начата до того, как участник запомнил, чья он фишка
+                return ((K.token_rows(mid, [hit["tok"]]) or {}).get(hit["tok"]) or {"actor": ""})["actor"] or ""
+            # осложнение — следующему по очереди или тому, кого выбрал Мастер (to); спасбросок или проверка героя — сразу окном у игрока
+            hit = CT.strike(a, m["campaign_id"], ch, r, roll, f.get("to", type=int), f.get("open") != "0", {"chase_map": m["id"]}, key_of)
+            text = ch["last"]["text"]
+            note = text if hit is r else f"{hit['name']}. {text}"
+            if ch["last"].get("asked"):
+                note += " У игрока окно: " + ch["last"]["asked"] + "."
+            label = f"Погоня: осложнение, {hit['name']} (к{die}: {roll})"
         else:
             return K.fail("Неизвестное действие.")
         save(m, ch, label)

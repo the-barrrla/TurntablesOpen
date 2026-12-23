@@ -1,11 +1,13 @@
 {% extends "base.html" %}
 {% from "_notes.html" import note_box with context %}
 {% from "_media.html" import media_box with context %}
+{% from "_brief_pen.html" import changed_tag with context %}
 {% block title %}{{ sp.name }} — заклинание{% endblock %}
-{% block head_extra %}<link rel="stylesheet" href="{{ asset('own-spells.css') }}">{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('homebrew.css') }}"><link rel="stylesheet" href="{{ asset('own-spells.css') }}">{% endblock %}
 {% block content %}
 <article class="card spell-page">
   {{ media_box('ref:spells:' ~ sp.id, cls='md-float') }}
+  {{ changed_tag('p:' ~ sp.id) }}
   <h1>{{ '★ ' if sp.own }}{{ sp.name }}{% if sp.en %} <span class="muted small">[{{ sp.en }}]</span>{% endif %}</h1>
   <p class="muted">{{ sp|spell_book }}, {{ 'заговор' if sp.level == 0 else sp.level ~ ' круг' }}, {{ sp.school|lower }}{% if sp.ritual or sp.concentration %}; {{ ['ритуал' if sp.ritual, 'концентрация' if sp.concentration]|select|join(', ') }}{% endif %}</p>
   <p><i>{{ sp.summary }}</i></p>
@@ -16,6 +18,7 @@
     {% if classes %}<dt>Классы</dt><dd>{{ classes|join(', ') }}</dd>{% endif %}
     {% if sp.subclasses %}<dt>Подклассы</dt><dd>{% for s in sp.subclasses %}{{ s.name }}{{ ', ' if not loop.last }}{% endfor %}</dd>{% endif %}
   </dl>
+  {% if is_admin and not sp.own %}<p><button type="button" class="btn btn-small btn-ghost" data-brief-edit="p:{{ sp.id }}">{{ icon('u-edit') }} Изменить</button></p>{% endif %}
   <div id="nums">{% set nums = spell_nums(sp.id) %}{% include "_spell_numbers_form.html" %}</div>
   {% if is_admin %}<p class="small"><a href="{{ url_for('spell_numbers_list') }}">Все числа заклинаний →</a></p>{% endif %}
   {% include "_own_spell_panel.html" %}

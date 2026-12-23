@@ -67,7 +67,8 @@ ok("Трессим" in h and "Видит невидимое" in h and "Storm Kin
 h = gm.get("/bestiary/m/srd:fey-spirit").get_data(as_text=True)
 ok("Дух феи" in h and "Бонусные действия" in h and "Шаг феи" in h, "страница духа феи: бонусное действие")
 h = gm.get("/bestiary").get_data(as_text=True)
-ok("Курица Бездны" in h and h.count(" data-nocr data-hp=") == 11, "в списке бестиария новые существа, у 11 духов нет опасности")
+ok("Курица Бездны" in h and h.count(" data-nocr data-hp=") == sum(m["cr"] == "—" for m in A.bestiary.SRD) and sum(bool(m.get("summon")) for m in A.bestiary.SRD) == 11,
+   "в списке бестиария новые существа; у духов призыва и у орудий нет опасности")
 h = gm.get("/ref/spells/find-familiar").get_data(as_text=True)
 ok('href="/bestiary/m/srd:tressym"' in h and 'href="/bestiary/m/srd:abyssal-chicken"' in h, "«Поиск фамильяра» у Мастера ведёт на трессима")
 h = gm.get("/ref/spells/summon-draconic-spirit").get_data(as_text=True)

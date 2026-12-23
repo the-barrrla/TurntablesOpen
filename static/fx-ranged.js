@@ -25,6 +25,7 @@
     axe: ['0 0 30 18', '<rect x="1" y="8" width="21" height="2.2" rx="1" fill="#7a5a36"/><polygon points="19,2 29,0 29,18 19,16 23.5,9" fill="#cfd6df"/>'],
     hammer: ['0 0 28 16', '<rect x="1" y="7" width="20" height="2.2" rx="1" fill="#7a5a36"/><rect x="19" y="1" width="9" height="14" rx="1.6" fill="#9aa3ad"/><rect x="19" y="1" width="2" height="14" fill="#c8ccd2"/>'],
     flask: ['0 0 12 16', '<path d="M4 1h4v3l3 5v5.5a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V9l3-5z" fill="var(--liq)" stroke="#e8eef5" stroke-width=".8"/><rect x="3.6" y="0" width="4.8" height="2" fill="#b08850"/>'],
+    bullet: ['0 0 46 6', '<polygon points="0,3 36,1.4 36,4.6" fill="#ffd98a" opacity=".55"/><rect x="34" y="1" width="10" height="4" rx="2" fill="#ffe9b8"/>'],
     torch: ['0 0 32 10', '<rect x="0" y="4" width="20" height="2.4" rx="1" fill="#7a5a36"/><ellipse cx="26" cy="5" rx="6" ry="4" fill="#ffb23a"/><ellipse cx="27" cy="5" rx="3.4" ry="2.2" fill="#fff3b0"/>']
   };
   // fly — время полёта (с), arc — высота дуги (% высоты карточки), spin — оборотов в градусах, hold — сколько снаряд остаётся в цели,
@@ -35,6 +36,14 @@
     'crossbow-light': {spr: 'bolt', w: 30, fly: .14, arc: 0, stick: 1, wob: 0, dust: 1, sound: 'dmg-bolt'},
     'crossbow-hand': {spr: 'boltH', w: 20, fly: .12, arc: 0, stick: 1, wob: 0, small: 1, sound: 'dmg-bolt-hand'},
     'crossbow-heavy': {spr: 'boltV', w: 38, fly: .10, arc: 0, stick: 1, wob: 0, dust: 1, ring: 1, knock: 1, sound: 'dmg-bolt-heavy'},
+    // огнестрел: пуля со светящимся следом; more — сколько ещё пуль догоняет (очередь, дробь)
+    pistol: {spr: 'bullet', w: 40, fly: .08, arc: 0, stick: 0, dust: 1, small: 1, sound: 'dmg-gun'},
+    musket: {spr: 'bullet', w: 50, fly: .08, arc: 0, stick: 0, dust: 1, ring: 1, knock: 1, sound: 'dmg-gun-big'},
+    'pistol-automatic': {spr: 'bullet', w: 40, fly: .08, arc: 0, stick: 0, small: 1, more: 1, gap: .09, sound: 'dmg-gun'},
+    revolver: {spr: 'bullet', w: 44, fly: .08, arc: 0, stick: 0, dust: 1, sound: 'dmg-gun'},
+    'rifle-hunting': {spr: 'bullet', w: 56, fly: .07, arc: 0, stick: 0, dust: 1, ring: 1, knock: 1, sound: 'dmg-gun-big'},
+    'rifle-automatic': {spr: 'bullet', w: 46, fly: .07, arc: 0, stick: 0, more: 2, gap: .09, sound: 'dmg-gun-burst'},
+    shotgun: {spr: 'bullet', w: 28, fly: .08, arc: 0, stick: 0, more: 3, gap: .015, knock: 1, sound: 'dmg-gun-big'},
     dart: {spr: 'dart', w: 30, fly: .26, arc: 22, stick: 1, wob: .4, sound: 'dmg-dart'},
     blowgun: {spr: 'needle', w: 24, fly: .12, arc: 0, stick: 1, wob: 0, small: 1, venom: 1, sound: 'dmg-needle'},
     sling: {spr: 'stone', w: 10, fly: .20, arc: 28, stick: 0, crack: 1, sound: 'dmg-sling'},
@@ -102,6 +111,7 @@
     return function (d, tier, sh) {
       var shots = [flight(c, tier, sh)];
       if (tier === 'heavy' && c.second) shots.push(flight(c, tier, sh + .14, rnd(-12, 12)));       // длинный лук: догоняющая вторая стрела
+      for (var i = 0; i < (c.more || 0); i++) shots.push(flight(c, tier === 'heavy' ? 'normal' : tier, sh + c.gap * (i + 1), rnd(-20, 20)));
       var h = '<span class="fxd" style="inset:0">' + shots.map(function (s) { return s.html + impact(c, tier, s); }).join('') + '</span>';
       var hostName = c.flask || c.torch ? by(tier, 'fx-nudge', 'fx-shake', 'fx-shake-big') : c.knock ? by(tier, 'fx-shake', 'fx-push', 'fx-push') :
         c.dent || c.crack ? by(tier, 'fx-nudge', 'fx-dent', 'fx-dent') : by(tier, 'fx-nudge', 'fx-shake', c.small ? 'fx-shake' : 'fx-shake-big');
@@ -123,6 +133,11 @@
   TUNES['dmg-bolt'] = function (a, t) { var k = v(t); noise(a, 0, .03, .35 * k, 3500); nz(a, .02, .08, .1 * k, 3000, 1500); tn(a, 110, .14, .12, 'sine', .25 * k, 60); noise(a, .14, .05, .15 * k, 1000); };
   TUNES['dmg-bolt-hand'] = function (a, t) { var k = v(t); noise(a, 0, .03, .15 * k, 4200); tn(a, 130, .12, .06, 'sine', .12 * k, 80); noise(a, .12, .03, .08 * k, 2500); };
   TUNES['dmg-bolt-heavy'] = function (a, t) { var k = v(t); noise(a, 0, .05, .4 * k, 2500); tn(a, 85, .1, .22, 'sine', .5 * k, 40); noise(a, .1, .08, .3 * k, 700); if (t === 'heavy') tn(a, 60, .12, .4, 'sine', .4, 35); };
+  // выстрел: сухой хлопок, низкий толчок и короткий раскат; пуля долетает почти сразу
+  function shot(a, at, k) { noise(a, at, .035, .5 * k, 1800); tn(a, 150, at, .14, 'sine', .45 * k, 45); nz(a, at + .02, .28, .2 * k, 1400, 180, 'lowpass'); }
+  TUNES['dmg-gun'] = function (a, t) { shot(a, 0, .8 * v(t)); };
+  TUNES['dmg-gun-big'] = function (a, t) { var k = v(t); shot(a, 0, k); tn(a, 70, .02, .35, 'sine', .4 * k, 32); nz(a, .06, .6, .12 * k, 700, 90, 'lowpass'); };
+  TUNES['dmg-gun-burst'] = function (a, t) { for (var i = 0; i < 3; i++) shot(a, i * .09, .7 * v(t)); };
   TUNES['dmg-dart'] = function (a, t) { var k = v(t); nz(a, 0, .12, .1 * k, 2200, 1500); noise(a, .26, .03, .12 * k, 3000); tn(a, 200, .26, .06, 'sine', .1 * k, 120); quiver(a, .27, 520, .02 * k, .25); };
   TUNES['dmg-needle'] = function (a, t) { var k = v(t); nz(a, 0, .06, .1 * k, 1200, 900); noise(a, .12, .02, .1 * k, 4000); };
   TUNES['dmg-sling'] = function (a, t) { var k = v(t); tn(a, 300, 0, .14, 'sine', .06 * k, 500); tn(a, 340, .1, .12, 'sine', .06 * k, 700); tn(a, 130, .2, .1, 'sine', .3 * k, 70); noise(a, .2, .04, .2 * k, 1500); if (t === 'heavy') noise(a, .22, .05, .2, 2800); };

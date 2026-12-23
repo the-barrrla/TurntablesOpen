@@ -23,7 +23,7 @@ from flask import abort, flash, g, redirect, render_template, request, url_for
 from werkzeug.datastructures import MultiDict
 
 from turntables import generators as G
-from turntables import inventory, loot_cards, magic_prices, money, packs
+from turntables import inventory, items_plus, loot_cards, magic_items, magic_prices, money, packs
 from turntables import poisons_data as P
 
 SCHEMA = """
@@ -169,6 +169,7 @@ def disguise(name, data, shown):
     data.update(unid=True, true_name=name, true_notes=data.get("notes", ""), true_srd=data.get("srd", ""), true_effect=data.get("effect", ""))
     if data.get("psn"):
         data["true_psn"] = data.pop("psn")
+    items_plus.veil(data)
     data.update(notes="", srd="", effect="")
     return shown
 
@@ -239,7 +240,7 @@ def install(a):
         look = {"name": x["name"], "kind": x["kind"], "data": d}
         return {"id": x["id"], "name": x["name"], "icon": icon_of(x), "group": group_of(x), "per": x["per"], "left": x["left"], "cp": cp, "price": (G.price_text(cp) if cp else "бесплатно") if cp is not None else "",
                 "sum": "Свойства неизвестны" if d.get("unid") else inventory.summary(look), "notes": d.get("notes") or "",
-                "unid": bool(d.get("unid")), "magic": bool(not d.get("unid") and secret(x["kind"], d))}
+                "unid": bool(d.get("unid")), "magic": bool(not d.get("unid") and secret(x["kind"], d)), "data": d, "pic": a.item_pic(d)}
 
     def grouped(goods):
         return [(k, n, ic, rows) for k, n, ic in GROUPS for rows in [[x for x in goods if x["group"] == k]] if rows]
@@ -294,6 +295,7 @@ def install(a):
             data["cursed"] = True
         if shown and shown.casefold() != name.casefold():
             name = disguise(name, data, shown)
+        a.item_pic_take(f.get, data)
         n = words(f.get("qty"))
         if n and not (n.isdigit() and 1 <= int(n) <= 9999):
             raise Stop("Сколько товара: от 1 до 9999. Пусто — без счёта.")
@@ -565,9 +567,15 @@ def install(a):
         out, seen = [], set()
         for src in (inventory.WEAPONS, inventory.ARMOR, inventory.GEAR):
             for x in src.values():
-                if x["name"] not in seen:
+                if x["name"] not in seen and not magic_items.is_magic(x):
                     seen.add(x["name"])
-                    out.append({"v": x["name"], "note": x.get("cost") or ("магический предмет" if magic_prices.is_magic(x) else ""), "f": {"shown": ""}})
+                    out.append({"v": x["name"], "note": x.get("cost") or "", "f": {"shown": ""}})
+        rar = dict(loot_cards.RARITIES)
+        for x in magic_items.ready_names():         # магические предметы справочника и свои
+            if x["n"] not in seen:
+                seen.add(x["n"])
+                kind = magic_items.MTYPE[x["t"]].lower()
+                out.append({"v": x["n"], "note": f"{kind}, {rar[x['r']].lower()}" if x["r"] in rar else kind, "f": {"shown": ""}})
         known = known_poisons(cid)
         for p in a.psn_all(cid):
             if p["name"] not in seen and p.get("id") != "poison-basic":
@@ -580,6 +588,7 @@ def install(a):
         d, cp = x["data"], price_of(x, markup)
         srd = d.get("srd") or d.get("true_srd")
         entry = inventory.GEAR.get(srd) or inventory.WEAPONS.get(srd) or inventory.ARMOR.get(srd) if srd else None
+        rarity = d.get("rarity") or d.get("true_rarity")
         tip = []
         if d.get("unid"):
             tip.append(f"на самом деле: {d.get('true_name')}")
@@ -589,7 +598,7 @@ def install(a):
             _, _, fork = book_cost(d.get("true_name") or x["name"])
             tip.append(f"в справочнике {fork or G.price_text(x['base'])}" + (f" за {x['per']}" if x["per"] > 1 else ""))
         elif secret(x["kind"], d):
-            guide = magic_prices.for_entry(entry) or magic_prices.price(d.get("rarity") or "uncommon", x["kind"] == "consumable")
+            guide = magic_prices.for_entry(entry) or magic_prices.price(rarity or "uncommon", x["kind"] == "consumable")
             tip.append(f"по книге {guide['dmg']}" if guide and not d.get("true_psn") else "цены в справочнике нет")
         else:
             tip.append("цены в справочнике нет")
@@ -638,7 +647,7 @@ def install(a):
                 if i["qty"] > 0:
                     d = a.item_public_data(i["data"])
                     bag.append({"id": i["id"], "name": i["name"], "qty": i["qty"], "icon": icon_of(i), "sum": "Свойства неизвестны" if d.get("unid") else inventory.summary(dict(i, data=d)),
-                                "no": why_not(i["data"]), "offer": offers.get(i["id"])})
+                                "no": why_not(i["data"]), "offer": offers.get(i["id"]), "data": d})
             bag.sort(key=lambda i: (not (i["offer"] and i["offer"]["status"] == "open"), bool(i["no"])))
         return render_template("shop.html", c=c, shop=shop, hero=hero, mine=mine, tab=tab, groups=grouped(goods), count=len(goods), cp=money.total(coins), bag=bag, waiting=sum(1 for o in offers.values() if o["status"] == "open"),
                                coins=[(label, coins.get(k) or 0) for k, label in a.COINS if coins.get(k)])
@@ -776,7 +785,7 @@ def install(a):
             d["items"].append(r["name"] + (f" ×{n}" if n > 1 else ""))
             if r["good_id"]:
                 d["goods"].append(r["good_id"])
-        return {"id": s["id"], "title": s["title"], "goods": [{k: x[k] for k in ("id", "name", "icon", "per", "left", "price", "magic", "unid")} for x in goods],
+        return {"id": s["id"], "title": s["title"], "goods": [{k: x[k] for k in ("id", "name", "icon", "pic", "per", "left", "price", "magic", "unid")} for x in goods],
                 "deals": [{"key": d["key"], "kind": d["kind"], "items": d["items"], "goods": d["goods"], "who": face(d["who"]), "sum": G.price_text(d["cp"]) if d["cp"] else ""} for d in list(deals.values())[-5:]]}
 
     a.shop_tv = tv

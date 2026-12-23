@@ -87,4 +87,81 @@ vs = json.loads(q("SELECT state FROM combatants WHERE id=?", (vamp,))[0]["state"
 ok(any(c["key"] == "restrained" for c in vs["conditions"]), "«Все враги — провал»: вампир опутан")
 html = gm.get(f"/campaign/{cid}/action?actor=pc:{elara}").get_data(as_text=True)
 ok("цели делают спасбросок" in html, "в форме — «Спасбросок целей»")
+
+# ================================================================ реакция на урон без броска атаки
+def pc(who, **kw):
+    d_ = json.loads(q("SELECT data FROM characters WHERE id=?", (who,))[0]["data"])
+    d_.update(kw)
+    x("UPDATE characters SET data=? WHERE id=?", (json.dumps(d_, ensure_ascii=False), who))
+    x("UPDATE character_state SET data='{\"hp\": 30}' WHERE character_id=?", (who,))
+    x("UPDATE combatants SET econ='{}'")
+    A._PROBLEM_CACHE.clear()
+
+
+state = lambda who: json.loads(q("SELECT data FROM character_state WHERE character_id=?", (who,))[0]["data"])      # noqa: E731
+react = lambda c: next((p for p in c.get("/live").get_json()["prompts"] if p["type"] == "reaction"), None)      # noqa: E731
+answer = lambda c, p, choice, **kw: c.post(p["url"], data=dict({"csrf_token": c.t, "choice": choice}, **kw), headers={"X-Requested-With": "fetch"}).get_json()      # noqa: E731
+
+
+def breath(n, dtype, *who, save=True):
+    """Мастер наносит урон без броска атаки: со спасброском по области или сразу."""
+    x("UPDATE group_saves SET status='cancelled' WHERE status='open'")
+    x("UPDATE reaction_asks SET status='skipped' WHERE status='wait'")
+    gm.post(f"/campaign/{cid}/action", data=dict({"csrf_token": gm.t, "actor": f"en:{vamp}", "type": "feature", "desc": "Дыхание", "econ": "action", "effect": "damage",
+                                                  "amount": str(n), "dtype": dtype, "target": [f"pc:{w}" for w in who]},
+                                                 **({"gs_on": "1", "gs_ab": "dex", "gs_dc": "15", "gs_half": "1"} if save else {})))
+    return q("SELECT id FROM group_saves ORDER BY id DESC")[0]["id"]
+
+
+throw = lambda c, g, who, d1: c.post(f"/gsave/{g}/roll", data={"csrf_token": c.t, "row": f"pc:{who}", "d1": str(d1)}, headers={"X-Requested-With": "fetch"})      # noqa: E731
+apply_ = lambda g: gm.post(f"/gsave/{g}/gm", data={"csrf_token": gm.t, "action": "apply"})      # noqa: E731
+pc(torin, **{"class": "fighter", "level": 5, "race": "human", "feats": ["gift_of_the_chromatic_dragon"]})
+gid = breath(20, "огонь", torin)
+ok(react(pl) is None, "до спасброска о реакции не спрашивают")
+throw(pl, gid, torin, 1)
+p = react(pl)
+ok([o["id"] for o in p["offers"]] == ["fx:chromatic_resist"] and "10 вместо 20" in p["offers"][0]["text"] and "провал, 20 урона" in p["text"],
+   "провал: «Мгновенное сопротивление» предлагают с готовым числом")
+ok("решает, тратить ли реакцию" in gm.get(f"/campaign/{cid}/party").get_data(as_text=True), "Мастер видит, что герой решает")
+answer(pl, p, "fx:chromatic_resist")
+html = gm.get(f"/campaign/{cid}/party").get_data(as_text=True)
+ok("Мгновенное сопротивление" in html and "решает, тратить" not in html and state(torin)["hp"] == 30, "ответ виден в строке, урон ещё не нанесён")
+apply_(gid)
+ok(state(torin)["hp"] == 20 and next(r_["cur"] for r_ in state(torin)["resources"] if r_["key"] == "chromatic_resist") == 2, "нанесена половина, применение потрачено")
+ok(json.loads(q("SELECT econ FROM combatants WHERE kind='pc' AND ref_id=?", (torin,))[0]["econ"])["reaction"], "реакция потрачена")
+throw(pl, breath(20, "огонь", torin), torin, 1)
+ok(react(pl) is None, "второй раз за раунд не спрашивают")
+pc(torin)
+throw(pl, breath(20, "некротическая энергия", torin), torin, 1)
+ok(react(pl) is None, "урон не из пяти видов — не спрашивают")
+pc(torin)
+gid = breath(20, "холод", torin)
+throw(pl, gid, torin, 1)
+apply_(gid)
+ok(state(torin)["hp"] == 10 and "уже записан" in react(pl)["foot"], "Мастер применил раньше ответа — вопрос остался")
+r = answer(pl, react(pl), "fx:chromatic_resist")
+ok(state(torin)["hp"] == 20 and "10 вместо 20" in r["note"], "и лишние хиты вернулись")
+pc(torin)
+x("UPDATE character_state SET data='{\"hp\": 12, \"temp\": 5}' WHERE character_id=?", (torin,))
+breath(20, "огонь", torin, save=False)
+ok(state(torin)["hp"] == 0, "урон без спасброска записан сразу")
+answer(pl, react(pl), "fx:chromatic_resist")
+ok(state(torin)["hp"] == 7 and not state(torin).get("temp"), "урон без спасброска: 10 вместо 20, сперва временные хиты")
+pc(torin)
+x("UPDATE reaction_asks SET status='skipped' WHERE status='wait'")
+src = "src-monster=1"
+gm.post(f"/campaign/{cid}/attack/roll", data={"csrf_token": gm.t, "actor": f"en:{g1}", "target": f"pc:{torin}", "src": src, "d1": "19"})
+ok(q("SELECT dts FROM (SELECT json_extract(data, '$.dts') dts FROM attack_rolls ORDER BY id DESC LIMIT 1)")[0]["dts"] == '["slash"]' and react(pl) is None,
+   "удар мечом: «Мгновенное сопротивление» не предлагают")
+pc(elara, **{"class": "wizard", "level": 5, "spell_ids": ["absorb-elements"], "prepared_ids": ["absorb-elements"], "react_off": []})
+gid = breath(20, "огонь", elara)
+throw(pl2, gid, elara, 1)
+ok([o["id"] for o in react(pl2)["offers"]] == ["absorb"], "«Поглощение стихий» предлагают и на урон по области")
+full = 20
+x("UPDATE character_state SET data=json_set(data, '$.hp', 20) WHERE character_id=?", (elara,))
+answer(pl2, react(pl2), "absorb")
+apply_(gid)
+ok(json.loads(q("SELECT data FROM group_saves WHERE id=?", (gid,))[0]["data"])["rows"][0]["resist"] == ["fire"] and full - state(elara)["hp"] == 10,
+   "и оно делит урон один раз, а не дважды")
+pc(torin, feats=["gift_of_the_metallic_dragon"])
 print("ALL OK")

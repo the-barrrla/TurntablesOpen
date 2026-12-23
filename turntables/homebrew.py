@@ -25,10 +25,15 @@ from datetime import datetime
 
 from flask import g, has_request_context
 
+from turntables import background_edit as BE
 from turntables import class_options as CO
 from turntables import combat_rules as CR
 from turntables import dnd_data as D
+from turntables import feat_edit as FE
+from turntables import full_texts as FT
 from turntables import inventory as I
+from turntables import magic_items as MI
+from turntables import magic_templates as MT
 from turntables import proficiencies as P
 from turntables import race_copy
 
@@ -61,8 +66,8 @@ OWN = "my-"
 KINDS = ("race", "background", "feat", "item", "language")
 KIND_NAMES = {"race": "раса", "background": "предыстория", "feat": "черта", "item": "вещь", "language": "язык"}
 SECTION_KIND = {"races": "race", "backgrounds": "background", "feats": "feat", "weapons": "item", "armor": "item",
-                "gear": "item", "languages": "language"}
-ITEM_SECTIONS = ("weapons", "armor", "gear")
+                "gear": "item", "magic": "item", "languages": "language"}
+ITEM_SECTIONS = ("weapons", "armor", "gear", "magic")
 GEAR_KINDS = [("gear", "Снаряжение"), ("tool", "Инструменты"), ("consumable", "Расходник"), ("ammo", "Боеприпасы"),
               ("magic", "Магический предмет")]
 LANG_GROUPS = ["обычный", "экзотический", "диалект первичного", "тайный", "расовый", "авторский"]
@@ -76,13 +81,13 @@ FEAT_NUMS = {"alert": {"init_add": 5}, "mobile": {"speed_add": 10}, "observant":
 ABIL_IDS = [a["id"] for a in D.ABILITIES]
 
 FIELDS = {
-    "language": ["name", "group", "desc"],
+    "language": ["name", "group", "who", "script", "desc"],
     "race": ["name", "desc", "size", "speed", "darkvision", "age", "languages", "rarity", "asi", "asi_choice", "traits",
              "resist", "res", "innate", "grants", "subraces_label", "subraces", "like"],
     "sub": ["id", "name", "desc", "asi", "speed", "darkvision", "traits", "resist", "res", "innate", "grants"],
-    "background": ["name", "desc", "feature", "tools", "languages", "equipment", "grants", "like"],
+    "background": ["name", "desc", "feature", "tools", "languages", "equipment", "grants", "like"] + BE.FIELDS,
     "feat": ["name", "pre", "desc", "asi_from", "grants", "speed_add", "init_add", "passive_add", "hp_per_level", "resist", "res",
-             "like"],
+             "like"] + FE.FIELDS,
 }
 ITEM_FIELDS = {
     "weapons": ["name", "en", "desc", "cost", "weight", "category", "ranged", "damage", "dtype", "versatile", "props", "range",
@@ -91,7 +96,12 @@ ITEM_FIELDS = {
               "magic_bonus", "attune"],
     "gear": ["name", "en", "desc", "cost", "weight", "kind", "tool_group", "use", "use_dice", "use_dtype", "effect", "action",
              "charges", "recharge", "charge_risk", "ac_bonus", "save_bonus", "attune"],
+    # раздел «Магические предметы» (turntables/magic_items.py): база — оружие или доспех справочника либо группа («любой меч»)
+    "magic": ["name", "en", "mtype", "rarity", "base", "weight", "desc", "magic_bonus", "extra_damage", "dtype", "quiet", "ac_bonus",
+              "ac_condition", "save_bonus", "spell_atk", "spell_dc", "abil", "use", "use_dice", "use_dtype", "effect", "action", "single", "charges",
+              "recharge", "recharge_when", "charge_risk", "attune", "attune_by", "cursed", "like"],
 }
+AC_WHEN = [("always", "Всегда"), ("unarmored", "Без доспеха"), ("unarmored-no-shield", "Без доспеха и щита"), ("armor", "В доспехе")]
 # Что вещь делает при использовании (окно «Действие»): эффект строкой «1к4+1 лечения», «2к6 урона огнём», «1к8 временных хитов»
 # — её читают инвентарь и окно «Действие» (и у книжных зелий тоже); «другое» — только текст, сайт его не считает
 USE_KINDS = [("", "Ничего"), ("heal", "Лечит"), ("damage", "Наносит урон"), ("temp", "Временные хиты"), ("text", "Другое")]
@@ -146,10 +156,13 @@ def _use_view(rec):
 # Нетронутый справочник
 # --------------------------------------------------------------------------------------------------------------
 def _capture():
-    langs = {ident: {"id": ident, "name": name, "group": group, "desc": ""} for ident, name, group in P.LANGUAGES}
+    langs = {}
+    for ident, name, group in P.LANGUAGES:
+        who, script = P.LANGUAGE_USE.get(ident, ("", ""))
+        langs[ident] = {"id": ident, "name": name, "group": group, "who": who, "script": script, "desc": ""}
     items = {}
     for sec in ITEM_SECTIONS:
-        for x in I.EQUIPMENT[sec]:
+        for x in I.EQUIPMENT[sec] if sec != MI.SECTION else I.MAGIC.values():
             items[x["id"]] = dict(copy.deepcopy(x), section=sec)
     return {"race": {r["id"]: copy.deepcopy(r) for r in D.RACES},
             "background": {b["id"]: copy.deepcopy(b) for b in D.BACKGROUNDS},
@@ -197,7 +210,7 @@ def _res_view(res):
     out = []
     for r in res or []:
         key, name, mx, reset, *since = list(r) + [None] * max(0, 4 - len(r))
-        out.append({"key": key or "", "name": name or "", "max": mx if isinstance(mx, str) else int(mx or 1),
+        out.append({"key": key or "", "name": name or "", "max": "prof" if mx is CO.PROF_LONG else mx if isinstance(mx, str) else int(mx or 1),
                     "reset": reset or "long", "lvl": int(since[0]) if since and since[0] else 1})
     return out
 
@@ -248,7 +261,8 @@ def view(kind, rec):
     """Поля записи для формы правки — в простом виде (справочной, правленой или своей)."""
     rec = rec or {}
     if kind == "language":
-        return {"name": rec.get("name", ""), "group": rec.get("group") or "авторский", "desc": rec.get("desc", "")}
+        return {"name": rec.get("name", ""), "group": rec.get("group") or "авторский", "who": rec.get("who", ""),
+                "script": rec.get("script", ""), "desc": rec.get("desc", "")}
     if kind == "item":
         out = {"section": rec.get("section") or "gear"}
         use = _use_view(rec)
@@ -256,9 +270,15 @@ def view(kind, rec):
             v = rec.get(f)
             if f in use:
                 v = use[f]
-            elif f in ("ranged", "dex", "stealth_dis", "charge_risk", "attune"):
+            elif f in ("ranged", "dex", "stealth_dis", "charge_risk", "attune", "single", "quiet", "cursed"):
                 v = bool(v)
-            elif f in ("charges", "ac_bonus", "save_bonus", "magic_bonus"):
+            elif f == "abil":               # {"str": 19} — станет 19; {"con": "+2"} — прибавка
+                v = {a: x for a, x in (v or {}).items() if a in ABIL_IDS}
+            elif f in ("ac_condition", "recharge_when"):
+                v = v or ("always" if f == "ac_condition" else "dawn")
+            elif f == "mtype":
+                v = v or "wondrous"
+            elif f in ("charges", "ac_bonus", "save_bonus", "magic_bonus", "spell_atk", "spell_dc"):
                 v = int(v or 0)
             elif f == "action":
                 v = v if v in I.ACTION_NAMES else "action"
@@ -298,11 +318,11 @@ def view(kind, rec):
         return _with_like(kind, rec, {
             "name": rec.get("name", ""), "desc": rec.get("desc", ""), "feature": {"name": feat[0], "text": feat[1]},
             "tools": rec.get("tools", ""), "languages": rec.get("languages", ""), "equipment": rec.get("equipment", ""),
-            "grants": _grants_view(P.grants_of("bg", rec))})
+            "grants": _grants_view(P.grants_of("bg", rec)), **BE.view(rec)})
     if kind == "feat":
         nums, rules = FEAT_NUMS.get(rec.get("id"), {}), (FEAT_RULES_BASE.get(rec.get("id")) or {}).get("fx") or {}
         return _with_like(kind, rec, {
-            "name": rec.get("name", ""), "pre": rec.get("pre", ""), "desc": rec.get("desc", ""),
+            "name": rec.get("name", ""), "pre": rec.get("pre_own", rec.get("pre", "")), "desc": rec.get("desc", ""), **FE.view(rec),
             "asi_from": list(rec["asi_from"] if "asi_from" in rec else FEAT_ASI_BASE.get(rec.get("id"), [])),
             "grants": _grants_view(P.grants_of("feat", rec)),
             **{k: int(rec.get(k, nums.get(k, 0)) or 0) for k in ("speed_add", "init_add", "passive_add")},
@@ -418,7 +438,7 @@ def merge(kind, base, data, rid):
     """Запись справочника с правкой (base — справочная, data — изменённые поля) или своя (base=None); своя на основе
     справочной берёт у неё и то, чего в форме нет: у расы — race_copy, у предыстории — специализацию, у черты —
     правила листа и боя (_feat_rule)."""
-    if base is None and data.get("like"):
+    if base is None and data.get("like") and kind != "item":
         base = BASE[kind].get(data["like"])
     rec = copy.deepcopy(base) if base else new_record(kind, data.get("section"))
     rec["id"] = rid
@@ -427,18 +447,28 @@ def merge(kind, base, data, rid):
             _merge_subraces(rec, val, base)
         elif kind == "background" and key == "feature":
             rec["feature"] = [val["name"], val["text"]]
+        elif kind == "background" and key in BE.FIELDS:
+            BE.apply(rec, key, val, base)
         elif kind == "feat" and key == "asi_from":
             rec["asi_from"] = list(val)
         elif kind == "feat" and key == "res":          # пустой список — счётчики справочной черты убраны
             rec["res"] = _res_rec(val)
+        elif kind == "feat" and key in FE.FIELDS:
+            rec[key] = copy.deepcopy(val)
         elif kind == "item" and key == "section":
             rec["section"] = val
         else:
             _apply_common(rec, key, val)
+    if kind == "item" and rec.get("section") == MI.SECTION and rec.get("like"):
+        MI.inherit(rec, BASE["item"])
     if kind in ("race", "background"):
         _derive_grants(rec, base, "race" if kind == "race" else "bg")
+    if kind == "background":
+        BE.finish(rec, base, data)
     if kind == "race" and base and rid != base["id"]:
         race_copy.finish(rec, base)
+    if kind == "feat" and base and rid != base["id"]:
+        rec.update(en="", src="")
     return rec
 
 
@@ -456,6 +486,10 @@ def new_record(kind, section=None):
     if kind == "item":
         sec = section if section in ITEM_SECTIONS else "gear"
         rec = {"name": "", "section": sec, "cost": "", "weight": None, "source_url": ""}
+        if sec == MI.SECTION:
+            rec.pop("cost")             # цен у магических предметов в записи нет: ориентир по редкости (magic_prices)
+            rec.update(mtype="wondrous", rarity="необычный", base="")
+            return rec
         if sec == "weapons":
             rec.update(category="simple", ranged=False, damage="1к4", dtype="дробящий", versatile="", props=[], range="")
         elif sec == "armor":
@@ -464,7 +498,7 @@ def new_record(kind, section=None):
             rec.update(kind="gear")
         return rec
     if kind == "language":
-        return {"name": "", "group": "авторский", "desc": ""}
+        return {"name": "", "group": "авторский", "who": "", "script": "", "desc": ""}
     raise ValueError(kind)
 
 
@@ -558,16 +592,16 @@ def _feat_rule(f):
     if f.get("resist"):
         fx["resist"] = fx.get("resist", []) + [f"{r} (черта «{f['name']}»)" for r in f["resist"]]
     if "res" in f:
-        fx["res"] = [(k, n, CO.PROF_LONG if m == "prof" else (lambda c, _a=m: max(1, getattr(c, _a, 0)))
-                      if m in ABIL_IDS else (lambda c: max(1, c.prof // 2)) if m == "half_prof" else int(m), rs)
-                     for k, n, m, rs, *_l in f["res"]]
+        rows = [((k, n, FE.res_max(m), rs), lvl[0] if lvl else 1) for k, n, m, rs, *lvl in f["res"]]
+        fx["res"] = [r for r, lvl in rows if lvl <= 1]
         if not fx["res"]:
             del fx["res"]
+        rule["more"] = [{"lvl": lvl, "res": [r]} for r, lvl in rows if lvl > 1]
     if base and "grants" in f and _grants_view(f["grants"]) != _grants_view(P.default_grants("feat", base)):
         fx.pop("prof", None)          # владения Мастер задал сам
     if not fx:
         del rule["fx"]
-    return rule
+    return FE.rule(f, rule)
 
 
 def _publish(recs):
@@ -591,13 +625,19 @@ def _publish(recs):
             rule["picks"].insert(0, CO.P(set_id, 1))
         else:
             options.pop(set_id, None)
-        if rule["picks"] or rule.get("fx") or fid in FEAT_RULES_BASE:
+        if rule["picks"] or rule.get("fx") or rule.get("by") or rule.get("nums") or rule.get("more") or fid in FEAT_RULES_BASE:
             feat_rules[fid] = rule
+    FE.options(feats, options)
+    BE.options(bgs, options)
 
     # снаряжение
-    equip = {"source": EQUIP_SOURCE, "weapons": [], "armor": [], "gear": []}
+    equip, magic = {"source": EQUIP_SOURCE, "weapons": [], "armor": [], "gear": []}, {}
     for rec in recs["item"].values():
-        equip[rec.get("section") or "gear"].append({k: v for k, v in rec.items() if k != "section"})
+        x = {k: v for k, v in rec.items() if k != "section"}
+        if rec.get("section") == MI.SECTION:      # магические предметы — отдельно: equipment.json и подсказки листа не растут
+            magic[rec["id"]] = x
+        else:
+            equip[rec.get("section") or "gear"].append(x)
 
     langs = [r for r in recs["language"].values() if not r.get("hidden")]
 
@@ -609,6 +649,7 @@ def _publish(recs):
     I.WEAPONS = {w["id"]: w for w in equip["weapons"]}
     I.ARMOR = {a["id"]: a for a in equip["armor"]}
     I.GEAR = {g["id"]: g for g in equip["gear"]}
+    I.MAGIC = magic
     P.EQUIPMENT = equip
     P.LANGUAGES = [(r["id"], r["name"], r["group"]) for r in langs]
     P.LANGUAGE_DESC = {r["id"]: r["desc"] for r in langs if r.get("desc")}
@@ -617,12 +658,20 @@ def _publish(recs):
     reference.EQUIP = equip
     starting_equipment.CATALOG = {**I.WEAPONS, **I.ARMOR, **I.GEAR}
     _clear_caches()
+    for b in bgs:
+        if b.get("own") or b.get("edited"):
+            BE.describe(b)
+    FE.install_need(feats)
+    for f in feats:
+        if f.get("own") or f.get("edited"):
+            FE.describe(f)
 
 
 def _clear_caches():
     from turntables import lss_import, resource_help, spell_rules
     P.catalog.cache_clear()
     P.rules.cache_clear()
+    MI.clear()
     lss_import._IDX.clear()
     spell_rules._forced.cache_clear()
     spell_rules.book_counts.cache_clear()
@@ -765,7 +814,8 @@ def pending_for(cid):
     except ValueError:
         used = set()
     for r in db.execute("SELECT data FROM items WHERE owner_kind = 'pc' AND owner_id = ? AND data LIKE '%\"srd\"%'", (cid,)):
-        used.add(("item", json.loads(r["data"] or "{}").get("srd")))
+        d = json.loads(r["data"] or "{}")
+        used |= {("item", d.get("srd")), ("item", d.get("mid"))}
     out = []
     for kind, rid, row in offers:
         if _for_char(row) != cid and (kind, rid) not in used:
@@ -844,11 +894,10 @@ def relink(db, kind, rid, to, note):
     if kind == "item":
         for r in db.execute("SELECT id, data FROM items WHERE data LIKE ?", (f'%"{rid}"%',)).fetchall():
             d = json.loads(r["data"] or "{}")
-            if d.get("srd") == rid:
-                if to:
-                    d["srd"] = to
-                else:
-                    d.pop("srd")
+            hit = [k for k in ("srd", "mid") if d.get(k) == rid]
+            for k in hit:
+                d.pop(k) if not to else d.update({k: to})
+            if hit:
                 db.execute("UPDATE items SET data = ? WHERE id = ?", (json.dumps(d, ensure_ascii=False), r["id"]))
     return done
 
@@ -912,6 +961,8 @@ def save(db, kind, rid, v, uid=None):
         if not row:
             raise KeyError(rid)
         data = {k: v[k] for k in fields_of(kind, v) if k in v}
+        if kind == "background":
+            BE.move_choice(db, rid, D.bg_spec_set(record(kind, rid) or {"id": rid}), D.bg_spec_set(merge(kind, None, data, rid)))
     payload = json.dumps(data, ensure_ascii=False)
     if row:
         db.execute("UPDATE ref_edits SET data = ?, rev = ?, updated_by = ?, updated_at = ? WHERE id = ?",
@@ -1202,10 +1253,10 @@ def _taken_names(kind, rid):
 
 
 # Пределы чисел верхнего уровня: вне их — ошибка у поля (а не молчаливая обрезка)
-RANGES = {"race": {"speed": (0, 120), "darkvision": (0, 300)},
+RANGES = {"background": BE.RANGES, "race": {"speed": (0, 120), "darkvision": (0, 300)},
           "feat": {"speed_add": (-30, 60), "init_add": (-10, 20), "passive_add": (-10, 20), "hp_per_level": (0, 10)},
           "item": {"ac": (0, 30), "dex_max": (0, 10), "str_min": (0, 30), "charges": (0, 50), "ac_bonus": (0, 5),
-                   "save_bonus": (0, 5), "magic_bonus": (0, 3)}}
+                   "save_bonus": (0, 5), "magic_bonus": (0, 3), "spell_atk": (0, 3), "spell_dc": (0, 3)}}
 
 
 def _range_errs(kind, raw):
@@ -1224,12 +1275,13 @@ def _range_errs(kind, raw):
     return out
 
 
-def _use_clean(raw, errs):
-    """Поля «Когда её используют»: вид, кости, вид урона, строка эффекта, чем тратится, заряды."""
+def _use_clean(raw, errs, always=False):
+    """Поля «Когда её используют»: вид, кости, вид урона, строка эффекта, чем тратится, заряды.
+    always — заряды бывают и у вещи без эффекта (магические предметы)."""
     use = raw.get("use") if raw.get("use") in dict(USE_KINDS) else ""
     out = {"use": use, "use_dice": "", "use_dtype": "", "effect": "",
            "action": raw.get("action") if raw.get("action") in I.ACTION_NAMES else "action",
-           "charges": _int(raw.get("charges"), 0, 50) if use else 0, "recharge": "", "charge_risk": False}
+           "charges": _int(raw.get("charges"), 0, 50) if use or always else 0, "recharge": "", "charge_risk": False}
     if use in ("heal", "damage", "temp"):
         dice = _dice(raw.get("use_dice"))
         if not re.fullmatch(DICE_RE, dice):
@@ -1239,7 +1291,7 @@ def _use_clean(raw, errs):
             out["use_dtype"] = raw.get("use_dtype") if raw.get("use_dtype") in I.DAMAGE_TYPES else ""
         out["effect"] = use_effect(use, dice, out["use_dtype"])
     elif use == "text":
-        out["effect"] = _line(raw.get("effect"), 160)
+        out["effect"] = _line(raw.get("effect"), 120 if always else 160)
         if not out["effect"]:
             errs.append(("effect", "Коротко напишите, что делает вещь"))
     if out["charges"]:
@@ -1248,6 +1300,45 @@ def _use_clean(raw, errs):
             errs.append(("recharge", "На рассвете возвращается — кости или число, например 1к6+1"))
         out.update(recharge=rc, charge_risk=bool(raw.get("charge_risk")))
     return out
+
+
+def _abil_clean(raw, errs):
+    """Характеристики от предмета: {"str": 19} — станет 19, {"con": "+2"} — прибавка."""
+    out = {}
+    for a, x in (raw if isinstance(raw, dict) else {}).items():
+        s = str(x if x is not None else "").strip().replace("−", "-")
+        if a not in ABIL_IDS or not s:
+            continue
+        if re.fullmatch(r"\+[1-9]", s):
+            out[a] = s
+        elif re.fullmatch(r"\d{1,2}", s) and 1 <= int(s) <= 30:
+            out[a] = int(s)
+        else:
+            errs.append(("abil", "Характеристика — число от 1 до 30 или прибавка вида +2"))
+    return {a: out[a] for a in ABIL_IDS if a in out}
+
+
+def _magic_clean(raw, errs, rid=None):
+    """Поля записи раздела «Магические предметы»."""
+    base = raw.get("base") if raw.get("base") in MI.GROUPS or MI.base_of(raw.get("base"))[0] else ""
+    mtype = raw.get("mtype") if raw.get("mtype") in MI.MTYPE else "wondrous"
+    like = raw["like"][:80] if isinstance(raw.get("like"), str) and raw["like"].partition(":")[0] in BASE["item"] else ""
+    src = BASE["item"].get(rid) or BASE["item"].get(like.partition(":")[0]) or {}
+    if mtype in ("weapon", "armor") and not base and not (src.get("mtype") == mtype and not src.get("base")):      # огнестрельное и копия с него
+        errs.append(("base", "Выберите, на чём сделан предмет: оружие или доспех"))
+    v = {"mtype": mtype, "rarity": raw.get("rarity") if raw.get("rarity") in MI.RARITIES else "", "base": base,
+         "magic_bonus": _int(raw.get("magic_bonus"), 0, 3), "extra_damage": _line(raw.get("extra_damage"), 40).replace("d", "к"),
+         "ac_bonus": _int(raw.get("ac_bonus"), 0, 5), "save_bonus": _int(raw.get("save_bonus"), 0, 5),
+         "spell_atk": _int(raw.get("spell_atk"), 0, 3), "spell_dc": _int(raw.get("spell_dc"), 0, 3),
+         "ac_condition": raw.get("ac_condition") if raw.get("ac_condition") in dict(AC_WHEN) else "always",
+         "abil": _abil_clean(raw.get("abil"), errs), **_use_clean(raw, errs, always=True), "single": bool(raw.get("single")),
+         "recharge_when": raw.get("recharge_when") if raw.get("recharge_when") in ("dawn", "long", "short") else "dawn",
+         "attune": bool(raw.get("attune")), "attune_by": _line(raw.get("attune_by"), 80) if raw.get("attune") else "",
+         "dtype": raw.get("dtype") if raw.get("dtype") in I.DAMAGE_TYPES else "", "quiet": bool(raw.get("quiet")),
+         "cursed": bool(raw.get("cursed")), "like": like}
+    if v["extra_damage"] and not re.match(r"\d+к\d+|\d+", v["extra_damage"]):
+        errs.append(("extra_damage", "Ещё урон — начните с костей, например 1к6 огонь"))
+    return v
 
 
 def clean(kind, raw, rid=None):
@@ -1261,7 +1352,8 @@ def clean(kind, raw, rid=None):
         errs.append(("name", f"Такое название уже есть: «{_taken_names(kind, rid)[key_of(name)]}»"))
     if kind == "language":
         group = raw.get("group") if raw.get("group") in LANG_GROUPS else "авторский"
-        return {"name": name, "group": group, "desc": _text(raw.get("desc"), 3000)}, errs
+        return {"name": name, "group": group, "who": _line(raw.get("who"), 160), "script": _line(raw.get("script"), 60),
+                "desc": _text(raw.get("desc"), 3000)}, errs
     if kind == "item":
         base = BASE["item"].get(rid) or record("item", rid) or {}
         sec = base.get("section") or (raw.get("section") if raw.get("section") in ITEM_SECTIONS else "gear")
@@ -1273,8 +1365,11 @@ def clean(kind, raw, rid=None):
         except ValueError:
             v["weight"] = None
             errs.append(("weight", "Вес — число фунтов, например 0.5"))
-        if sec == "weapons":
-            v.update(category=raw.get("category") if raw.get("category") in ("simple", "martial") else "simple",
+        if sec == MI.SECTION:
+            v.pop("cost")
+            v.update(_magic_clean(raw, errs, rid))
+        elif sec == "weapons":
+            v.update(category=raw.get("category") if raw.get("category") in ("simple", "martial", "special", "firearm") else "simple",
                      ranged=bool(raw.get("ranged")), damage=_line(raw.get("damage"), 20), dtype=raw.get("dtype")
                      if raw.get("dtype") in I.DAMAGE_TYPES + [""] else "дробящий", versatile=_line(raw.get("versatile"), 20),
                      props=[p for p, _ in I.PROPS if p in (raw.get("props") or [])], range=_line(raw.get("range"), 30))
@@ -1286,7 +1381,7 @@ def clean(kind, raw, rid=None):
             if v["extra_damage"] and not re.match(r"\d+(к|d)\d+|\d+", v["extra_damage"]):
                 errs.append(("extra_damage", "Ещё урон — начните с костей, например 1к6 огнём"))
         elif sec == "armor":
-            cat = raw.get("category") if raw.get("category") in ("light", "medium", "heavy", "shield") else "light"
+            cat = raw.get("category") if raw.get("category") in ("light", "medium", "heavy", "shield", "cloth") else "light"
             dmax = raw.get("dex_max")
             v.update(category=cat, ac=_int(raw.get("ac"), 0, 30, 10), dex=bool(raw.get("dex")),
                      dex_max=None if dmax in (None, "") else _int(dmax, 0, 10), str_min=_int(raw.get("str_min"), 0, 30),
@@ -1306,14 +1401,16 @@ def clean(kind, raw, rid=None):
             "asi_from": _abils(raw.get("asi_from")), "grants": _grants(raw.get("grants"), errs, "grants"),
             "speed_add": _int(raw.get("speed_add"), -30, 60), "init_add": _int(raw.get("init_add"), -10, 20),
             "passive_add": _int(raw.get("passive_add"), -10, 20), "hp_per_level": _int(raw.get("hp_per_level"), 0, 10),
-            "resist": _resist(raw.get("resist")), "res": _res(raw.get("res"), errs, "res", set())}, rid), errs
+            "resist": _resist(raw.get("resist")), "res": _res(raw.get("res"), errs, "res", set()), **FE.clean(raw, errs)}, rid), errs
     if kind == "background":
         feat = raw.get("feature") if isinstance(raw.get("feature"), dict) else {}
+        grants = _grants(raw.get("grants"), errs, "grants")
+        cur = view(kind, record(kind, rid) or BASE[kind].get(like_of(kind, raw)) or new_record(kind))
         return _with_like(kind, raw, {
             "name": name, "desc": _text(raw.get("desc"), 6000),
             "feature": {"name": _line(feat.get("name"), 100), "text": _text(feat.get("text"), 4000)},
             "tools": _line(raw.get("tools"), 300), "languages": _line(raw.get("languages"), 300),
-            "equipment": _text(raw.get("equipment"), 2000), "grants": _grants(raw.get("grants"), errs, "grants")}, rid), errs
+            "equipment": _text(raw.get("equipment"), 2000), "grants": grants, **BE.clean(raw, errs, grants, cur)}, rid), errs
     if kind == "race":
         res_keys, like = set(), like_of("race", raw, rid)
         ac = raw.get("asi_choice") if isinstance(raw.get("asi_choice"), dict) else {}
@@ -1363,22 +1460,38 @@ FIELD_NAMES = {
     "age": "возраст", "languages": "языки (текст)", "rarity": "насколько часто встречается", "asi": "прибавки к характеристикам",
     "asi_choice": "прибавки на выбор", "traits": "особенности", "resist": "сопротивления", "res": "ресурсы",
     "innate": "расовые заклинания", "grants": "владения и языки", "subraces_label": "название подрас", "subraces": "подрасы",
+    "more": "ещё особенности", "feats": "черта", "magic": "заклинания", "cast": "характеристика заклинаний",
+    "spells": "дополнительный список заклинаний", "spec": "варианты на выбор", "kit": "стартовые вещи и монеты",
     "feature": "особенность", "tools": "инструменты (текст)", "equipment": "снаряжение", "pre": "требование",
+    "hits": "после попадания", "reacts": "реакции", "need": "условия",
     "asi_from": "+1 к характеристике", "speed_add": "прибавка к скорости", "init_add": "прибавка к инициативе",
-    "passive_add": "прибавка к пассивному Восприятию", "hp_per_level": "хиты за уровень", "group": "вид", "en": "английское название", "cost": "цена", "weight": "вес",
+    "passive_add": "прибавка к пассивному Восприятию", "hp_per_level": "хиты за уровень", "group": "вид", "who": "кто говорит", "script": "письменность", "en": "английское название", "cost": "цена", "weight": "вес",
     "category": "категория", "ranged": "дальнобойное", "damage": "урон", "dtype": "вид урона", "versatile": "универсальное",
     "props": "свойства", "range": "дистанция", "ac": "КД", "dex": "Ловкость к КД", "dex_max": "предел Ловкости",
     "str_min": "Сила", "stealth_dis": "помеха Скрытности", "kind": "вид", "effect": "что делает (текст)", "tool_group": "вид инструмента",
     "use": "что делает при использовании", "use_dice": "сколько при использовании", "use_dtype": "вид урона при использовании",
     "action": "чем тратится", "charges": "заряды", "recharge": "сколько зарядов возвращается", "charge_risk": "риск на последнем заряде",
     "ac_bonus": "прибавка к КД", "save_bonus": "прибавка к спасброскам", "attune": "настройка", "magic_bonus": "магическая прибавка",
-    "extra_damage": "ещё урон при попадании",
+    "extra_damage": "ещё урон при попадании", "mtype": "тип", "base": "на чём сделан", "ac_condition": "когда действует прибавка к КД",
+    "abil": "характеристики", "single": "одноразовый", "recharge_when": "когда возвращаются заряды", "attune_by": "кто может настроиться",
+    "spell_atk": "прибавка к атаке заклинаниями", "spell_dc": "прибавка к Сл заклинаний", "quiet": "без помехи и требования Силы", "cursed": "проклятый",
 }
 NEW_TITLE = {"race": "Своя раса", "background": "Своя предыстория", "feat": "Своя черта", "item": "Своя вещь",
              "language": "Свой язык"}
 EDIT_TITLE = {"race": "Изменить расу", "background": "Изменить предысторию", "feat": "Изменить черту",
               "item": "Изменить вещь", "language": "Изменить язык"}
-ITEM_SEC_NAMES = {"weapons": "Оружие", "armor": "Доспех или щит", "gear": "Снаряжение"}
+NEW_MAGIC, EDIT_MAGIC = "Свой магический предмет", "Изменить магический предмет"
+ITEM_SEC_NAMES = {"weapons": "Оружие", "armor": "Доспех или щит", "gear": "Снаряжение", "magic": "Магический предмет"}
+
+
+def magic_bases():
+    """На чём сделан магический предмет — для формы: [{group, opts: [(id, подпись)]}]; своё оружие и доспехи Мастера тоже."""
+    own = lambda src: [(x["id"], x["name"]) for x in sorted(src.values(), key=lambda x: key_of(x["name"])) if not x.get("offer")]
+    groups = [(k, t) for k, (t, _f) in MI.GROUPS.items()]
+    arm = [g for g in groups if g[0].endswith("-armor")]
+    return [{"group": "Группой", "opts": [g for g in groups if g not in arm] + arm}, {"group": "Оружие", "opts": own(I.WEAPONS)},
+            {"group": "Доспехи и щиты", "opts": own(I.ARMOR)},
+            {"group": "Боеприпасы", "opts": [(g["id"], g["name"]) for g in I.GEAR.values() if g.get("kind") == "ammo"]}]
 
 
 def sec_of(kind, rec):
@@ -1404,19 +1517,21 @@ def state_of(kind, rid):
             "fields": [(f, FIELD_NAMES.get(f, f)) for f in rec.get("edited") or []], "row": row_of(kind, rid)}
 
 
-def form_options():
+def form_options(kind=""):
     """Списки для формы правки: каталог владений, наборы, заклинания, виды урона, характеристики."""
     cat = [{"id": r["id"], "kind": r["kind"], "name": r["name"], "group": r.get("group", "")} for r in P.catalog()
            if r["kind"] != "save"]
-    return {"catalog": cat, "pools": [{"id": k, "name": v} for k, v in P.POOL_NAMES.items()],
+    return {**({"bg": BE.form_options()} if kind == "background" else {"fe": FE.form_options()} if kind == "feat" else {}), "catalog": cat, "pools": [{"id": k, "name": v} for k, v in P.POOL_NAMES.items()],
             "spells": [{"v": s["name"], "h": ("заговор" if s["level"] == 0 else f"{s['level']} круг") + " · " + s["school"].lower()}
                        for s in sorted(D.SPELLS, key=lambda s: (s["level"], s["name"])) if not s.get("own") or s.get("status") == "ready"],
             "damage": list(I.DAMAGE_TYPES), "abilities": [{"id": a["id"], "name": a["name"], "short": a["short"]} for a in D.ABILITIES],
             "rarity": list(D.RARITY.items()), "sizes": SIZES, "langGroups": LANG_GROUPS, "gearKinds": GEAR_KINDS,
             "props": I.PROPS, "resMax": list(RES_MAX.items()), "resets": list(RESETS.items()), "toolGroups": list(P.TOOL_GROUPS.items()),
-            "weaponCats": [("simple", "Простое"), ("martial", "Воинское")], "useKinds": USE_KINDS, "dtIn": _DT_IN,
-            "actions": [(k, n[:1].upper() + n[1:]) for k, n in I.ACTIONS],
-            "armorCats": [("light", "Лёгкий"), ("medium", "Средний"), ("heavy", "Тяжёлый"), ("shield", "Щит")]}
+            "weaponCats": [("simple", "Простое"), ("martial", "Воинское"), ("firearm", "Огнестрельное")], "useKinds": USE_KINDS, "dtIn": _DT_IN,
+            "actions": [(k, n[:1].upper() + n[1:]) for k, n in I.ACTIONS], "acWhen": AC_WHEN,
+            "mtypes": MI.MTYPES, "magicRarity": [("", "Без редкости")] + [(r, r[:1].upper() + r[1:]) for r in MI.RARITIES],
+            "magicBases": magic_bases(), "rechargeWhen": [("dawn", "На рассвете"), ("long", "На долгом отдыхе"), ("short", "На коротком отдыхе")],
+            "armorCats": [("light", "Лёгкий"), ("medium", "Средний"), ("heavy", "Тяжёлый"), ("shield", "Щит"), ("cloth", "Одежда")]}
 
 
 def install_pages(a):
@@ -1437,8 +1552,11 @@ def install_pages(a):
         return url_for("ref_section", sec=sec, rid=rid) if rid else url_for("ref_section", sec=sec)
 
     def page(kind, sec, rid, v, base, errors=(), title="", src=None):
+        magic = sec == MI.SECTION
         return render_template("ref_edit.html", kind=kind, sec=sec, rid=rid, v=v, base=base, errors=list(errors),
-                               title=title, src=src, opts=form_options(), field_names=FIELD_NAMES,
+                               title=title or (NEW_MAGIC, EDIT_MAGIC)[bool(rid)] if magic else title, src=src, opts=form_options(kind),
+                               field_names=FIELD_NAMES, tpl=MT.BY_ID.get(request.args.get("tpl")) if magic and not rid else None,
+                               variants=(record(kind, rid) or {}).get("variants") if magic and rid else None,
                                item_sec=ITEM_SEC_NAMES, own=is_own(rid) if rid else True,
                                cur_name=(record(kind, rid) or {}).get("name", "") if rid else "",
                                row=row_of(kind, rid) if rid else None)
@@ -1455,6 +1573,8 @@ def install_pages(a):
         kind = kind_of(sec)
         src = request.values.get("from") or ""
         src_rec = record(kind, src) if src else None
+        if sec == MI.SECTION and request.method == "GET":
+            return magic_new(src_rec)
         if request.method == "POST":
             raw = posted()
             if kind == "item":
@@ -1479,6 +1599,33 @@ def install_pages(a):
             v = view(kind, new_record(kind, sec if kind == "item" else None))
         return page(kind, sec, None, v, None, title=NEW_TITLE[kind], src=src_rec)
 
+    def magic_new(src_rec):
+        """Свой магический предмет: заготовка (?tpl=), готовый предмет (?name= / ?from=&v=&b=) или страница выбора."""
+        tpl, name = request.args.get("tpl") or "", request.args.get("name") or ""
+        if tpl == "blank" or tpl in MT.BY_ID:
+            rec = dict(new_record("item", MI.SECTION), **(MT.BY_ID[tpl]["v"] if tpl in MT.BY_ID else {}))
+            return page("item", MI.SECTION, None, view("item", rec), None, title=NEW_MAGIC)
+        var = base = None
+        if name.strip():
+            src_rec, var, base = MI.ready(name) or (None, None, None)
+            if not src_rec:
+                flash(f"«{name.strip()[:80]}» нет среди магических предметов: выберите из подсказок.", "error")
+        elif src_rec:
+            var = next((x for x in src_rec.get("variants") or [] if x["k"] == request.args.get("v")), None)
+            base = MI.base_of(request.args.get("b"))[1]
+        if not src_rec:
+            rar = {code: r for r, code in MI.RARITY_CODE.items()}
+            return render_template("ref_magic_new.html", templates=MT.TEMPLATES,
+                                   names=[{"v": x["n"], "h": rar.get(x["r"], "")} for x in MI.ready_names()])
+        if not var and src_rec.get("variants"):
+            var = src_rec["variants"][0]
+        rec = MI.flat(src_rec, var, base) if src_rec.get("mtype") else MI.as_magic(src_rec)
+        v = view("item", dict(rec, section=MI.SECTION))
+        v["name"] = f"{rec['name']} (своё)"[:80]
+        if src_rec["id"] in BASE["item"] and src_rec.get("mtype"):
+            v["like"] = src_rec["id"] + (":" + var["k"] if var else "")
+        return page("item", MI.SECTION, None, v, None, title=NEW_MAGIC, src=dict(src_rec, var=var, base_id=base["id"] if base else ""))
+
     @app.route("/ref/<sec>/<rid>/edit", methods=["GET", "POST"])
     @a.admin_required
     def hb_edit(sec, rid):
@@ -1492,12 +1639,35 @@ def install_pages(a):
             if errors:
                 return page(kind, sec, rid, v, base, errors, EDIT_TITLE[kind]), 400
             db = get_db()
+            was = FT.item_texts(rid) if kind == "item" else None
             save(db, kind, rid, v, uid())
-            db.commit()
             sync(db)
+            FT.spread_item(db, rid, was)            # у героев, в добыче и в лавках лежат копии названия и описания
+            db.commit()
             flash("Сохранено. Правка действует на всём сайте." if base else "Сохранено.", "ok")
             return redirect(back_url(sec, rid))
         return page(kind, sec, rid, view(kind, rec), base, title=EDIT_TITLE[kind])
+
+    @app.route("/ref/languages/table", methods=["GET", "POST"])
+    @a.admin_required
+    def hb_lang_table():
+        """Вся таблица языков ширмы разом: «Кто говорит» и «Письменность». Меняются только тронутые строки."""
+        from turntables import reference
+        if request.method == "POST":
+            db, n = get_db(), 0
+            for _title, rows in reference.languages_table():
+                for r in rows:
+                    old = view("language", record("language", r["id"]))
+                    new = dict(old, who=_line(request.form.get("who-" + r["id"], old["who"]), 160),
+                               script=_line(request.form.get("script-" + r["id"], old["script"]), 60))
+                    if new != old:
+                        save(db, "language", r["id"], new, uid())
+                        n += 1
+            db.commit()
+            sync(db)
+            flash("Таблица языков сохранена." if n else "В таблице ничего не изменилось.", "ok")
+            return redirect(url_for("ref_section", sec="rules", rid="languages"))
+        return render_template("ref_languages.html", groups=reference.languages_table())
 
     @app.route("/ref/<sec>/<rid>/reset", methods=["POST"])
     @a.admin_required
@@ -1505,9 +1675,11 @@ def install_pages(a):
         kind = kind_of(sec)
         field = request.form.get("field") or None
         db = get_db()
+        was = FT.item_texts(rid) if kind == "item" else None
         reset(db, kind, rid, field)
-        db.commit()
         sync(db)
+        FT.spread_item(db, rid, was)
+        db.commit()
         flash(f"Вернул справочное: {FIELD_NAMES.get(field, field)}." if field else "Запись снова как в справочнике.", "ok")
         return redirect(back_url(sec, rid))
 

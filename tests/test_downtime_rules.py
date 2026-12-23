@@ -70,7 +70,12 @@ ok(crime["secret"] and not R.comp_roll(crime), "преступление по у
 ok(play(dict(crime), 1, 1, 1)["fine"] == 10000 and play(dict(crime), 20, 1, 1)["comp"], "поймали — штраф; один успех — осложнение")
 ok(play(dict(crime), 20, 20, 1)["gp"] == 5000 and play(dict(crime), 20, 20, 20)["gp"] == 10000, "два успеха — половина, три — вся добыча")
 ok(R.rolls(hero(), act("research", "week", extra="300"))[0]["b"] == 9, "исследование: +1 за каждые лишние 50 зм")
-ok(play(act("recover", "d3"), 11)["cure"] and not play(act("recover", "d3"), 10).get("cure"), "восстановление: спасбросок против 15")
+sick = hero(ills=[("heal:aff:5", "Болезнь"), ("adv:aff:5", "Болезнь"), ("adv:poisoned", "Отравление")])
+rec = lambda mode, what: act("recover", mode, h=sick, what=what)      # noqa: E731
+ok(play(rec("d3", "heal:aff:5"), 11)["rec"] == "heal" and play(rec("d3", "heal:aff:5"), 10)["t"] == "Не помогло", "восстановление: спасбросок против 15")
+ok(play(rec("d3", "adv:aff:5"), 20)["rec"] == "adv" and "Болезнь" in play(rec("d3", "adv:aff:5"), 20)["note"], "или сутки преимущества от одной болезни")
+ok("rec" not in play(rec("d3", ""), 20) and "решите с Мастером" in play(rec("d3", ""), 20)["note"], "другое решает Мастер")
+ok([k for k, _ in R.options(R.fields(sick, rec("week", ""), EQ, NAMES)[0])] == ["heal:aff:5", ""] and rec("week", "adv:aff:5")["p"]["what"] == "heal:aff:5", "неделя: сутки преимущества не выбирают")
 ok(R.make(hero(), "train", "", {"what": "language:elvish"}, EQ, NAMES, 14)["p"]["all"] == 45, "обучение: 10 недель минус модификатор Интеллекта")
 ok(not any(k == "language:elvish" for k, _ in R.options(R.fields(hero(own={"language:elvish"}), {"id": "train", "mode": "", "p": {}}, EQ, NAMES)[0])), "знакомому языку не учат")
 part = dict(act("pit"), days=3, part=True)

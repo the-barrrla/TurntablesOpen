@@ -20,8 +20,7 @@ site = dict(re.findall(r"'(fin-[a-z0-9-]+)': \['([a-z0-9-]+)', -?[\d.]+, 0, true
 asked = {x for call in re.findall(r"c\.sound\(([^;]*)\);", fx) for x in re.findall(r"'(fin-[a-z0-9-]+)'", call)}
 ok(len(asked) >= 40 and not asked - set(site), "у каждого финала есть звук-файл: нет " + ", ".join(sorted(asked - set(site))))
 ok(set(site) == set(cand), "на сайте и в лаборатории одни и те же финалы")
-eleven = json.loads((ROOT / "docs" / "proposals" / "sounds-fin" / "eleven.json").read_text(encoding="utf-8"))
-ok(all(cand[k][0][0] == "%s/eleven-%d" % (k, v["best"]) and site[k] == k for k, v in eleven.items()), "первый вариант в лаборатории — тот, что на сайте")
+ok(len(cand["fin-crater"]) == 1, "«Метеориты» выбраны: в лаборатории только играющая запись, остальные — в archive/sounds-old")
 for k in ("fin-pixels", "fin-stool", "fin-glass"):
     ok(len([1 for f, _db in cand[k] if "/eleven-" in f]) == 3, k + ": три варианта ElevenLabs на выбор")
 

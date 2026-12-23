@@ -39,10 +39,10 @@
   <link rel="stylesheet" href="{{ asset('audioplayer.css') }}">
   <link rel="stylesheet" href="{{ asset('intro.css') }}">
   {% if is_admin %}<link rel="stylesheet" href="{{ asset('rtables.css') }}">{% endif %}
-  {% if is_admin %}<link rel="stylesheet" href="{{ asset('vault.css') }}">{% endif %}
+  {% if is_admin %}<link rel="stylesheet" href="{{ asset('vault.css') }}"><link rel="stylesheet" href="{{ asset('briefs.css') }}"><link rel="stylesheet" href="{{ asset('screen-edit.css') }}"><link rel="stylesheet" href="{{ asset('rule-nums.css') }}"><link rel="stylesheet" href="{{ asset('screen-traps.css') }}">{% endif %}
   {% if current_user %}<link rel="stylesheet" href="{{ asset('music.css') }}">{% endif %}
   <link rel="stylesheet" href="{{ asset('search.css') }}">
-  {% if current_user %}<link rel="stylesheet" href="{{ asset('media.css') }}">{% endif %}{# фото к статьям справочника и вики #}
+  {% if current_user %}<link rel="stylesheet" href="{{ asset('media.css') }}"><link rel="stylesheet" href="{{ asset('item-pic.css') }}">{% endif %}{# фото к статьям справочника и вики, картинки вещей #}
   <link rel="stylesheet" href="{{ asset('chat-ui.css') }}">
   <link rel="stylesheet" href="{{ asset('mappins.css') }}">
   <link rel="stylesheet" href="{{ asset('combat-plus.css') }}">
@@ -122,7 +122,7 @@
   })();
   </script>
   {% if current_user %}<link rel="stylesheet" href="{{ asset('glossary.css') }}">
-  <script src="{{ asset('glossary.js') }}" data-url="{{ url_for('ref_glossary_json') }}" defer></script>{% endif %}
+  <script src="{{ asset('glossary.js') }}" data-url="{{ gloss_url() }}" defer></script>{% endif %}
   {% block head_extra %}{% endblock %}
   <link rel="stylesheet" href="{{ asset('fonts/style-' ~ ui.style ~ '.css') }}">
   {% include "_font_roles.html" %}
@@ -403,7 +403,7 @@ document.addEventListener('keydown', function (e) { if (e.key === 'Escape') docu
 <script src="{{ asset('dice-text.js') }}" defer></script>
 <script src="{{ asset('books.js') }}" defer></script>{# книги: читалка, полка, кнопки в сумке (turntables/books.py) #}
 {% if is_admin %}<script src="{{ asset('books-gm.js') }}" defer></script>{% endif %}
-{% if is_admin %}<script src="{{ asset('rulings.js') }}" defer></script>{% endif %}
+{% if is_admin %}<script src="{{ asset('rulings.js') }}" defer></script><script src="{{ asset('briefs.js') }}" data-url="{{ url_for('brief_edit') }}" defer></script><script src="{{ asset('screen-edit.js') }}" data-url="{{ url_for('screen_text') }}" data-drop="{{ url_for('screen_drop') }}" data-own="{{ url_for('screen_own') }}" defer></script><script src="{{ asset('rule-nums.js') }}" data-url="{{ url_for('rule_nums_edit') }}" data-from="{{ url_for('rule_nums_from') }}" defer></script><script src="{{ asset('screen-traps.js') }}" data-url="{{ url_for('screen_trap') }}" data-act="{{ url_for('screen_trap_act') }}" defer></script>{% endif %}{# briefs.js — карандаш у пересказов умений (turntables/briefs.py) #}
 <script src="{{ asset('push.js') }}" defer></script>
 <script src="{{ asset('motion.js') }}" defer></script>
 <script src="{{ asset('livebg.js') }}" data-more="{{ asset('livebg-more.js') }}" defer></script>
@@ -416,6 +416,7 @@ document.addEventListener('keydown', function (e) { if (e.key === 'Escape') docu
 <script src="{{ asset('menu-float.js') }}" defer></script>{# выпадающие меню не прячутся под краем карточки и экрана #}
 <script src="{{ asset('files.js') }}" defer></script>
 <script src="{{ asset('media.js') }}" defer></script>{# фото к статьям: альбом, во весь экран, окно «Фото» (turntables/media.py) #}
+<script src="{{ asset('item-pic.js') }}" data-sprite="{{ asset('item-icons.svg') }}" data-list="{{ asset('item-icons.json') }}" defer></script>{# картинка вещи: значок или своя (turntables/item_pics.py) #}
 <script src="{{ asset('audioplayer.js') }}" defer></script>
 <script src="{{ asset('search.js') }}" defer></script>
 <script src="{{ asset('mappins.js') }}" defer></script>

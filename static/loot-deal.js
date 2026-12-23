@@ -8,6 +8,12 @@
   function summary(d) {
     return d.data.pool.items.map(function (i) { return i.name + ' ×' + i.qty; }).concat(d.coins.filter(function (c) { return d.data.coin_pool[c[0]]; }).map(function (c) { return d.data.coin_pool[c[0]] + ' ' + c[1]; })).join(', ');
   }
+  // картинка находки (turntables/item_pics.py): значок или своя
+  function pic(d, id) {
+    var all = d.pics || {}, p = all[id];
+    if (!p) return Object.keys(all).length ? '<span class="deal-pic"></span>' : '';           // названия в столбце стоят ровно
+    return '<span class="deal-pic" aria-hidden="true">' + (p.i ? '<svg><use href="' + esc(p.i) + '"></use></svg>' : '<img src="' + esc(p.s) + '" alt="">') + '</span>';
+  }
   function button(action, label) { return '<button type="button" class="btn btn-ghost" data-action="' + action + '">' + label + '</button>'; }
   var LY = window.Layers || {may: function () { return true; }, show: function () {}, hide: function () {}, dialog: function () { return null; }};
   function close() { if (shown) dismissed[shown.data.id] = true; dialog.close(); dirty = false; LY.hide('deal'); }
@@ -36,7 +42,7 @@
       if (members.length) {
         h += '<div class="deal-table-wrap"><table class="deal-table"><thead><tr><th>Находка / в сундуке</th>' + members.map(function (c) { return '<th>' + esc(c.name) + '</th>'; }).join('') + '</tr></thead><tbody>';
         p.pool.items.forEach(function (i) {
-          h += '<tr><th>' + esc(i.name) + '<small>Доступно: ' + i.qty + '</small></th>';
+          h += '<tr><th>' + pic(d, i.id) + esc(i.name) + '<small>Доступно: ' + i.qty + '</small></th>';
           members.forEach(function (c) { h += '<td>' + field('deal-item', i.id, c.id, (p.items[i.id] || {})[c.id], i.name + ' — ' + c.name) + '</td>'; }); h += '</tr>';
         });
         d.coins.forEach(function (coin) {

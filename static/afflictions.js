@@ -260,11 +260,11 @@
       dlg.showModal();
     }).catch(function () { btn.disabled = false; if (window.Toast) Toast.error('Нет связи. Попробуйте ещё раз.'); });
   }
-  /* «Скрытое в сцене»: болезнь или яд может быть вовсе не заметить, Сл обнаружения тогда пустая */
+  /* «Скрытое в сцене»: болезнь, яд или опасность может быть вовсе не заметить, Сл обнаружения тогда пустая */
   document.addEventListener('change', function (e) {
     if (!e.target.matches || !e.target.matches('select[data-secret-kind]')) return;
-    var dc = e.target.form && e.target.form.elements.dc, harm = e.target.value === 'harm';
-    if (dc) { dc.required = !harm; dc.placeholder = harm ? 'не заметить' : ''; }
+    var dc = e.target.form && e.target.form.elements.dc, harm = e.target.value === 'harm', free = harm || e.target.value === 'hazard';
+    if (dc) { dc.required = !free; dc.placeholder = free ? 'не заметить' : ''; }
     [['title', 'Сточный канал'], ['text', 'Вода цветёт, у берега дохлая рыба…']].forEach(function (x) {
       var i = e.target.form && e.target.form.elements[x[0]]; if (!i) return;
       if (!i.dataset.ph) i.dataset.ph = i.placeholder;

@@ -178,7 +178,9 @@ body { margin: 0; color: var(--ink); font: var(--body-size)/1.32 var(--body); -w
 }
 
 /* ---------- раскладка v2: щиты характеристик полосой, колонки ниже, страницы 2+ складываются сами ---------- */
-.facts { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.facts { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.4fr) minmax(0, .95fr) minmax(0, 1.1fr) minmax(0, .8fr); column-gap: 3.5mm; }      /* «Драконорождённый» помещается в свою графу */
+.facts span { overflow-wrap: anywhere; }
+.facts small { overflow-wrap: normal; white-space: nowrap; letter-spacing: .06em; }      /* «Мировоззрение» — в одну строку */
 .band { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)) 30mm; gap: 2mm; align-items: center; padding: 0 3mm; }
 .band .abil { height: 27mm; }
 .band .abil small { font-size: 6.4pt; letter-spacing: .06em; text-transform: uppercase; max-width: 80%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -230,3 +232,18 @@ body { margin: 0; color: var(--ink); font: var(--body-size)/1.32 var(--body); -w
 .col > div.grow { display: flex; flex-direction: column; min-height: 0; padding-top: 0; }
 .box.grow, .box.fill { display: flex; flex-direction: column; min-height: 0; }
 .box.grow > :not(h3), .box.fill > :not(h3) { min-height: 0; overflow: hidden; }
+
+/* ---------- умения с пересказами и счётчиками: правая колонка первой страницы, дальше — колонками ---------- */
+.sk-list { flex: 1; min-height: 0; overflow: hidden; }
+.sk-list .sl-h:first-child { padding-top: 0; }
+.sk { padding: .7mm 0; border-bottom: .3pt dotted var(--line); break-inside: avoid; font-size: 8.4pt; line-height: 1.24; }
+.sk.sub { padding-left: 3mm; }
+.sk b { font-weight: 700; }
+.sk b::after { content: "."; }
+.sk-c { display: flex; flex-wrap: wrap; align-items: center; gap: .4mm 1.6mm; padding: .5mm 0 .2mm; font-size: 7.8pt; }
+.sk-c small { color: var(--muted); font-size: 6.8pt; }
+.sk-dots { white-space: nowrap; }
+.sk-pen { display: inline-block; width: 9mm; border-bottom: .7pt solid var(--accent); }
+.fl-cols.skills { columns: 2; column-gap: 6mm; column-fill: auto; column-rule: .3pt dotted var(--line); }
+.fl-cols.skills.done { column-fill: balance; }
+.pp-link { color: #f0c46a; }

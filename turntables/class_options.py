@@ -32,6 +32,8 @@
 """
 from types import SimpleNamespace
 
+from turntables import feats_data
+
 SOURCES = {
     "PHB": "Книга игрока", "DMG": "Руководство Мастера", "SCAG": "Sword Coast Adventurer's Guide",
     "XGtE": "Xanathar's Guide to Everything", "TCoE": "Tasha's Cauldron of Everything",
@@ -61,7 +63,7 @@ def res(key, name, mx, reset="long"):
     return {"res": [(key, name, mx, reset)]}
 
 
-PROF_LONG = lambda c: c.prof   # noqa: E731
+PROF_LONG = feats_data.PROF
 _m1 = lambda v: max(1, v)      # noqa: E731
 
 # --------------------------------------------------------------------------
@@ -645,6 +647,7 @@ FEAT_RULES = {
     "tavern_brawler": {"fx": {"atk": {"brawler": True}, "prof": ["Импровизированное оружие"]}},
     "weapon_master": {"picks": [P("weapon_master_w", 4)]},
 }
+feats_data.install(FEAT_ASI, FEAT_RULES, SOURCES, {"fighter": FIGHTER_STYLES, "invocation": [i["id"] for i in INVOCATIONS if not i.get("req")]})      # черты дополнительных книг
 for _f, _abs in FEAT_ASI.items():
     FEAT_RULES.setdefault(_f, {}).setdefault("picks", []).insert(0, P(f"asi_{_f}", 1))
 
@@ -836,6 +839,7 @@ OPTIONS = {
                                  "Thorn Whip"]},
     "weapon_master_w": {"name": "«Мастер оружия»: виды оружия", "type": "weapon", "filter": "any"},
     **{f"asi_{f}": {"name": "+1 к характеристике от черты", "type": "ability", "from": a, "optional": True} for f, a in FEAT_ASI.items()},
+    **feats_data.SETS,
 }
 
 import json as _json
@@ -873,12 +877,12 @@ def _ev(v, c):
     return v
 
 
-NUM_KEYS = {"init", "speed", "hp_lvl", "ac_armor", "ac_heavy", "ac_dual", "darkvision", "dv_plus"}   # [(источник, значение)]
+NUM_KEYS = {"init", "speed", "hp_lvl", "ac_armor", "ac_heavy", "ac_dual", "ac_twin", "ac_light", "darkvision", "dv_plus"}   # [(источник, значение)]
 LIST_KEYS = {"skills", "expert", "saves", "save_or", "senses", "move", "resist", "immune", "prof", "spell_notes",
              "ac_unarmored", "res", "cantrips", "weapons", "attacks", "spell_list"}
 DICT_KEYS = {"notes", "adv", "always", "innate", "expanded", "check_add"}
 # механика умений: список описаний, у каждого — откуда оно (src)
-MECH_KEYS = {"on_hit", "stance", "react", "act", "pool", "trigger"}
+MECH_KEYS = {"on_hit", "stance", "react", "act", "pool", "trigger", "hd"}       # hd — кости хитов в чертах (feat_dice.py)
 
 
 def empty_fx():
@@ -996,7 +1000,7 @@ def gather(data, cls_id, sub_id, level, mods, features, spells_en=()):
             s["n"] = None
         else:
             s["n"] += p["n"]
-        if p.get("only"):
+        if p.get("only") and p.get("free_for") != cls_id:
             s["only"] = (s["only"] or set()) | set(p["only"])
         if src not in s["from"]:
             s["from"].append(src)

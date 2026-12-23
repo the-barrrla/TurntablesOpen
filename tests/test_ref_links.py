@@ -175,19 +175,19 @@ with A.app.test_request_context():
 h = text(pl.get("/character/new"))
 ok('id="ref-peek"' in h and "/ref/links.json" in h and "ref_monsters" not in h and "spellLinks" not in h,
    "экран создания: окно справочника и общие ссылки вместо старых «по скобкам»")
-j = pl.get("/ref/links.json?k=race:tiefling").get_json()["links"]
-tief = next(r for r in D.client_data()["races"] if r["id"] == "tiefling")
+j = pl.get("/ref/links.json?k=race:tiefling-nine").get_json()["links"]
+tief = next(r for r in D.client_data()["races"] if r["id"] == "tiefling-nine")
 texts = {RL.text_key(t): t for t in RL._strings(tief, [])}
 spans = [(texts[k][a:b], tag) for k, marks in j.items() if k in texts for a, b, tag in marks]
 ok(len(spans) >= 10 and len(spans) == sum(len(m) for m in j.values()), "ключи текстов совпадают с текстами расы")
-ok(any(s == "очарование личности [charm person]" and 'href="/ref/spells/charm-person"' in tag for s, tag in spans),
+ok(any("Очарование личности" in s and 'href="/ref/spells/charm-person"' in tag for s, tag in spans),
    "места ссылок указывают ровно на название в тексте")
 ok(RL.text_key("Ёж и «ёлка»") == RL.text_key("Ёж и «ёлка»") != RL.text_key("Ёж и «ёлки»"), "ключ текста")
 ok(pl.get("/ref/links.json?k=spell:animate-dead").get_json()["links"] == {}
    and "srd:zombie" in json.dumps(gm.get("/ref/links.json?k=spell:animate-dead").get_json()), "существа — только Мастеру")
 ok(pl.get("/ref/links.json?k=race:nope").get_json() == {"links": {}} and pl.get("/ref/links.json").get_json() == {"links": {}},
    "неизвестная запись — пусто")
-ok(A.app.test_client().get("/ref/links.json?k=race:tiefling").status_code in (302, 401), "без входа — нет")
+ok(A.app.test_client().get("/ref/links.json?k=race:tiefling-nine").status_code in (302, 401), "без входа — нет")
 
 # ---------------------------------------------------------------- 11. черновик своего заклинания — не ссылается
 FORM = {"name": "Ледяной шар", "level": "3", "school": "Воплощение", "time": "1 действие", "range": "150 фт.",

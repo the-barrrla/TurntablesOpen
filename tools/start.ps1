@@ -141,9 +141,9 @@ $VersionFile = Join-Path $Root 'VERSION'
 $MyVersion = if (Test-Path -LiteralPath $VersionFile) { (Get-Content -LiteralPath $VersionFile -Raw).Trim() } else { '' }
 $data = if ($env:DND_DATA_DIR) { $env:DND_DATA_DIR } else { Join-Path $Root 'data' }
 
-# номер выпуска: «4» → «версия 4»; старые выпуски-даты: 2026.12.18.2 → «версия от 18.12.2026, выпуск 2»
+# номер выпуска: «4» → «версия 4», «16.1» → «версия 16.1»; старые выпуски-даты: 2026.12.18.2 → «версия от 18.12.2026, выпуск 2»
 function Format-Version([string]$V) {
-    if ($V -match '^\d+$') { return "версия $V" }
+    if ($V -match '^\d{1,3}(\.\d{1,3}){0,2}$') { return "версия $V" }
     if ($V -match '^(\d{4})\.(\d{2})\.(\d{2})(?:\.(\d+))?$') {
         $text = "версия от $($Matches[3]).$($Matches[2]).$($Matches[1])"
         if ($Matches[4]) { $text += ", выпуск $($Matches[4])" }

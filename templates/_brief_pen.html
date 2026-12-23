@@ -1,0 +1,6 @@
+{# Карандаш Мастера у текста правил: окно с пересказом и полным текстом (static/briefs.js, turntables/briefs.py и full_texts.py).
+   Подключать with context: {% from "_brief_pen.html" import brief_pen with context %}. На ТВ и в старой версии листа карандаша нет. #}
+{% macro brief_pen(key, name) %}{% if is_admin and not tv and not revision and brief_known(key) %}{% set was = text_changed(key) %}<button type="button" class="brf-pen{{ ' is-changed' if was }}" data-brief-edit="{{ key }}" aria-label="Править текст: {{ name }}{{ ' (изменено Мастером)' if was }}" data-tip="{{ 'Изменено Мастером' if was else 'Править текст' }}|{{ 'в окне можно сбросить' if was else 'изменится на всём сайте' }}">{{ icon('u-edit') }}</button>{% endif %}{% endmacro %}
+{# пометки в справочнике — всем, как у рас и вещей (_hb_bar.html): над записью и у строки #}
+{% macro changed_tag(key) %}{% if not tv and text_changed(key) %}<p class="hb-state ref-changed"><span class="hb-tag hb-tag-edit">{{ icon('u-edit') }} Изменено Мастером</span> <span class="hb-note">{{ text_changed_fields(key) }}</span></p>{% endif %}{% endmacro %}
+{% macro changed_mark(on) %}{% if on and not tv %} <span class="hb-mark hb-mark-edit">изменено</span>{% endif %}{% endmacro %}

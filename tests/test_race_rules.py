@@ -84,7 +84,7 @@ def result(rid, sub, **kw):
     with A.app.test_request_context():
         A.session["uid"] = 1
         ch = A.get_character(torin)
-        out = {k: v for k, v in c.items() if k not in ("race", "subrace")}
+        out = {k: v for k, v in c.items() if k not in ("race", "subrace", "race_name")}
         mail = {"id": 1, "kind": "armor", "name": "Кольчуга", "qty": 1, "data": {"equipped": True, "ac": 16, "armor_cat": "heavy", "dex_max": 0}}
         out.update(ac=[I.armor_class(x_, c) for x_ in ([], [mail])], fx_ac=[k for k in AE.SPECS if AE.applies(k, c, None, None, [], {})],
                    body=EP.body_numbers(c), special=I.special_attacks(c), heavy=I.armor_str_short(c, {"name": "Латы", "data": {"str_min": 18}}),
@@ -104,7 +104,7 @@ with A.app.app_context():
     db.commit()
     HB.sync(db)
 lost = [f"{rid}/{s}" for rid in refs for s in [""] + [x["id"] for x in D.RACES_BY_ID[rid]["subraces"]] if result(rid, s) != result(made[rid], s)]
-ok(len(made) == 42 and not lost, f"42 расы со всеми разновидностями: копия считает то же, что основа ({lost})")
+ok(len(made) == len(refs) and not lost, f"{len(refs)} рас со всеми разновидностями: копия считает то же, что основа ({lost})")
 free = [(r["id"], t) for r in HB.BASE["race"].values() for o in [r] + r["subraces"] for _f, _p, t in RC.pieces(o)
         if t not in {n for n, _t in (o.get("traits") or []) + r["traits"]}]
 ok(not free, f"каждый такой расчёт привязан к особенности, которая есть в тексте расы ({free})")

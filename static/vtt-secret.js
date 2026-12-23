@@ -45,7 +45,7 @@ window.VTTSecret = function (api) {
   if (!EDIT) { api.on('state', function () { draw(); }); api.on('field', function () { draw(true); }); draw(true); return; }
 
   /* ================= дальше — только Мастер: инструмент «Тайное» ================= */
-  var kind = 'trap', linking = null, cur = null;
+  var kind = 'trap', linking = null, cur = null, preset = null;      // preset — ловушка с карточки ширмы: осталось провести по клеткам
   function on() { return api.tool && api.tool() === 'secret'; }
   function sure(text, yes) { return window.sure ? window.sure(text, yes) : Promise.resolve(confirm(text)); }
   var dlg = document.createElement('dialog'); dlg.className = 'modal vtt-secdlg'; dlg.id = 'vtt-secret'; document.body.appendChild(dlg);
@@ -60,10 +60,12 @@ window.VTTSecret = function (api) {
     var isNew = !o.id, k = o.k, st = o.state || '';
     var h = '<h2>' + ic(ICON[k]) + ' ' + KIND[k] + (isNew ? ': новая запись' : '') + '</h2><form class="vtt-secform">' +
       field('Название', '<input name="name" maxlength="60" value="' + esc(o.name || '') + '" placeholder="' + KIND[k] + '">') +
-      '<div class="row">' + field('Сл заметить (пассивное Восприятие)', '<input name="dc" type="number" min="0" max="40" inputmode="numeric" value="' + (o.dc || '') + '" placeholder="0 — не проверять">') +
+      '<div class="row">' + field('Сл заметить', '<input name="dc" type="number" min="0" max="40" inputmode="numeric" value="' + (o.dc || '') + '" placeholder="не проверять">') +
+      field('Чем', '<select name="find"><option value="per">пассивное Восприятие</option><option value="inv"' + (o.find === 'inv' ? ' selected' : '') + '>пассивный Анализ</option></select>') +
       '<label class="switch sw-line"><input type="checkbox" name="vis"' + (o.vis === 'all' ? ' checked' : '') + '><span class="slider"></span> Видят все</label></div>' +
       field('Что видит заметивший (уйдёт ему тайным посланием)', '<textarea name="text" rows="2" maxlength="600" placeholder="Плита чуть выше соседних">' + esc(o.text || '') + '</textarea>');
-    if (k === 'trap') h += field('Эффект (подсказка вам, когда сработает)', '<input name="effect" maxlength="300" value="' + esc(o.effect || '') + '" placeholder="спасбросок ЛОВ Сл 15, 2к10 колющего">') +
+    if (k === 'trap') h += field('Эффект (подсказка вам, когда сработает)', '<textarea name="effect" rows="2" maxlength="300" placeholder="спасбросок Ловкости Сл 15, 2к10 колющего">' + esc(o.effect || '') + '</textarea>') +
+      field('Что происходит (видите только вы)', '<textarea name="note" rows="' + (o.note ? 4 : 2) + '" maxlength="1200" placeholder="Плита опускается, из стен летят дротики">' + esc(o.note || '') + '</textarea>') +
       '<div class="row">' + field('Сл обезвредить', '<input name="dc_disarm" type="number" min="0" max="40" inputmode="numeric" value="' + (o.dc_disarm || '') + '">') +
       '<label class="switch sw-line"><input type="checkbox" name="stop"' + (o.stop === false ? '' : ' checked') + '><span class="slider"></span> Останавливает фишку</label></div>' +
       '<p class="muted small">Сл и урон по опасности (Руководство Мастера): помеха — Сл 10–11, 1к10 на 1–4 уровнях; опасная — 12–15, 2к10; смертельная — 16–20, 4к10.</p>';
@@ -88,7 +90,7 @@ window.VTTSecret = function (api) {
   }
   function formData() {
     var f = dlg.querySelector('form'), d = {};
-    ['name', 'dc', 'text', 'effect', 'dc_disarm', 'dc_pick', 'items'].forEach(function (n) { if (f.elements[n]) d[n] = f.elements[n].value; });
+    ['name', 'dc', 'find', 'text', 'effect', 'note', 'dc_disarm', 'dc_pick', 'items'].forEach(function (n) { if (f.elements[n]) d[n] = f.elements[n].value; });
     COINS.forEach(function (c) { var el = f.elements['c_' + c[0]]; if (el) d['c_' + c[0]] = el.value || '0'; });
     ['stop', 'locked'].forEach(function (n) { if (f.elements[n]) d[n] = f.elements[n].checked ? '1' : '0'; });
     d.vis = f.elements.vis.checked ? 'all' : 'gm';
@@ -102,7 +104,7 @@ window.VTTSecret = function (api) {
     else if (a === 'save') {
       var d = formData();
       if (o.id) { d.action = 'edit'; d.id = o.id; } else { d.action = 'add'; d.kind = o.k; d.cells = JSON.stringify(o.cells); }
-      post(d).then(function (j) { if (j && j.ok) { dlg.close(); cur = null; toast('ok', o.id ? 'Сохранено.' : KIND[o.k] + ': на поле. Игроки её не видят, пока не заметят или вы не покажете.'); } });
+      post(d).then(function (j) { if (j && j.ok) { dlg.close(); cur = null; preset = null; if (api.redrawSub) api.redrawSub(); toast('ok', o.id ? 'Сохранено.' : KIND[o.k] + ': на поле. Игроки её не видят, пока не заметят или вы не покажете.'); } });
     }
     else if (a === 'del') sure('Убрать «' + (o.name || KIND[o.k]) + '» с поля? Это можно вернуть отменой поля.', 'Убрать').then(function (ok) { if (ok) post({action: 'del', id: o.id}).then(function (j) { if (j && j.ok) { dlg.close(); cur = null; } }); });
     else if (a === 'check') post({action: 'check', id: o.id}).then(done);
@@ -121,6 +123,7 @@ window.VTTSecret = function (api) {
     if (tool !== 'secret') return prevSub ? prevSub(tool) : null;
     if (linking != null) return '<span class="btn btn-small btn-ghost" style="cursor: default">Связь рычага: коснитесь двери, света, комнаты тумана или ловушки</span><button type="button" class="btn btn-small" data-sx="nolink">Готово</button>';
     var n = api.selected().length;
+    if (preset) return '<span class="btn btn-small btn-ghost" style="cursor: default">' + ic('u-trap') + ' «' + esc(preset.name) + '»: проведите по клеткам, где она спрятана</span><button type="button" class="btn btn-small btn-ghost" data-sx="nopreset">Не ставить</button>';
     return '<div class="seg">' + Object.keys(KIND).map(function (k) { return '<button type="button" data-sk="' + k + '" aria-pressed="' + (k === kind) + '">' + ic(ICON[k]) + ' ' + KIND[k] + '</button>'; }).join('') + '</div>' +
       '<span class="btn btn-small btn-ghost" style="cursor: default">Проведите по клеткам, чтобы поставить; коснитесь значка, чтобы открыть карточку</span>' +
       (n ? '<button type="button" class="btn btn-small" data-sx="ambush">Засада: Скрытность выбранных (' + n + ')</button>' : '<span class="btn btn-small btn-ghost" style="cursor: default">Засада: сначала выделите спрятанные фишки («Выбор»)</span>');
@@ -154,7 +157,7 @@ window.VTTSecret = function (api) {
     if (!paint || paint.pid !== e.pointerId) return;
     var d = paint; paint = null; draw(true);
     if (d.two || e.type !== 'pointerup' || !d.cells.length) return;
-    openDlg({k: kind, cells: d.cells, vis: 'gm', stop: true});
+    openDlg(Object.assign({k: preset ? 'trap' : kind, cells: d.cells, vis: 'gm', stop: true}, preset));
   }
   stage.addEventListener('pointerup', pEnd); stage.addEventListener('pointercancel', pEnd);
   root.addEventListener('click', function (e) {
@@ -163,6 +166,7 @@ window.VTTSecret = function (api) {
     b = e.target.closest('[data-sk], [data-sx]'); if (!b || !on()) return;
     if (b.dataset.sk) kind = b.dataset.sk;
     else if (b.dataset.sx === 'nolink') linking = null;
+    else if (b.dataset.sx === 'nopreset') preset = null;
     else if (b.dataset.sx === 'ambush') { post({action: 'ambush', ids: JSON.stringify(api.selected())}).then(function (j) {
       if (!j || !j.ok) return;
       cur = null; dlg.innerHTML = '<h2>' + ic('u-eye-off') + ' Засада</h2><p>' + esc(j.report.text) + '</p><p class="muted small">Скрытность каждого сравнивается с пассивным Восприятием героя: если прошла хотя бы половина засады, герой застигнут врасплох (в первом раунде не действует и не реагирует). Отметьте это в бою сами.</p>' +
@@ -177,4 +181,8 @@ window.VTTSecret = function (api) {
   api.on('tool', function () { linking = null; paint = null; draw(true); });
   api.on('select', function () { if (on() && api.redrawSub) api.redrawSub(); });
   draw(true);
+  try {      // «На поле» с карточки ловушки (static/screen-traps.js): инструмент уже выбран, поля заполнены
+    var put = JSON.parse(sessionStorage.getItem('trap:field') || 'null');
+    if (put && put.f === S.field.id) { sessionStorage.removeItem('trap:field'); preset = put.trap; if (api.setTool) api.setTool('secret'); }
+  } catch (e) { /* хранилище закрыто — Мастер выберет инструмент сам */ }
 };

@@ -35,7 +35,7 @@
     <span class="hi-stat{{ ' is-over' if inv.attuned > inv.attune_limit }}" title="{{ 'Лишняя настройка: ' if inv.attuned > inv.attune_limit }}настроено предметов — из скольких можно">{{ icon('u-warning' if inv.attuned > inv.attune_limit else 'u-magic') }} Настройка <b>{{ inv.attuned }}/{{ inv.attune_limit }}</b></span>
     {% endif %}
     {% if inv.weight_show %}
-    <span class="hi-stat{{ ' is-over' if inv.overload }}" title="{{ 'Перегруз: ' if inv.overload }}несёт {{ '%g'|format(inv.weight) }} фнт., можно {{ inv.carry }} (Сила × 15)">{{ icon('u-warning' if inv.overload else 'u-backpack') }} Вес <b>{{ '%g'|format(inv.weight) }}</b>/{{ inv.carry }} фнт.</span>
+    <span class="hi-stat{{ ' is-over' if inv.overload }}" title="{{ 'Перегруз: ' if inv.overload }}несёт {{ '%g'|format(inv.weight) }} фнт., можно {{ inv.carry }} (Сила × {{ inv.carry_mul }})">{{ icon('u-warning' if inv.overload else 'u-backpack') }} Вес <b>{{ '%g'|format(inv.weight) }}</b>/{{ inv.carry }} фнт.</span>
     {% elif inv.overload %}
     <span class="hi-stat is-over" title="Герой несёт слишком много">{{ icon('u-warning') }} Перегруз</span>
     {% endif %}
@@ -60,7 +60,7 @@
       {% set equip_inline = it.kind in ('weapon', 'armor', 'shield') or (it.kind == 'magic' and not d.charges_max) %}
       {% set pk = pack_view(it, inv['items']) %}{# целый набор: состав и «Распаковать» (turntables/packs.py) #}
       <li class="hi-item kind-{{ it.kind }}{{ ' is-magic' if d.magic }}{{ ' equipped' if d.equipped }}{{ ' is-out' if qty_kind and it.qty <= 0 }}{{ ' pk-pack' if pk }}" data-iid="{{ it.id }}">
-        <span class="hi-ic">{{ icon(it.icon) }}</span>
+        <span class="hi-ic">{{ item_tile(it, it.icon, 'item', inv.editable) }}</span>
         <div class="hi-main">
           <div class="hi-name">
             {%- if it.summary or d.notes or d.srd %}<button type="button" class="gl-term hi-term" data-gl-card aria-haspopup="dialog" aria-expanded="false">{{ it.name }}</button>
@@ -68,7 +68,7 @@
             <template class="gl-card"><p class="gl-pop-k">{{ it.kind_name }}{{ ' (магический предмет)' if d.magic and it.kind != 'magic' }}</p><p class="gl-pop-h">{{ it.name }}</p>
               {%- if it.atk %}<p class="gl-pop-from">{{ it.atk.to_hit }} к попаданию | урон {{ it.atk.damage }} {{ it.atk.dtype }}</p>{% elif it.summary %}<p class="gl-pop-from">{{ it.summary }}</p>{% endif %}
               {%- if d.notes %}<p class="gl-pop-t hi-pop-notes">{{ d.notes }}</p>{% endif %}
-              <p class="gl-pop-a">{% if d.srd %}<a href="{{ url_for('equipment_detail', ident=d.srd) }}" target="_blank" rel="noopener">В справочнике →</a>{% else %}<span></span>{% endif %}<button type="button" class="gl-pop-x" aria-label="Закрыть">×</button></p></template>
+              <p class="gl-pop-a">{% if d.srd %}<a href="{{ url_for('equipment_detail', ident=d.mid or d.srd) }}" target="_blank" rel="noopener">В справочнике →</a>{% else %}<span></span>{% endif %}<button type="button" class="gl-pop-x" aria-label="Закрыть">×</button></p></template>
             {%- else %}<span class="hi-term">{{ it.name }}</span>{% endif %}
             {% if (d.charges_max or not qty_kind) and it.qty != 1 %}<span class="hi-x">×{{ it.qty }}</span>{% endif %}
             {% if d.equipped %}<span class="hi-tag on">надето</span>{% endif %}
@@ -122,6 +122,7 @@
           <div class="dropdown hi-menu">
             {% if pk %}<button type="button" class="linkbtn pk-menu-first" data-pack-ref="{{ it.id }}">{{ icon('u-backpack') }} Распаковать набор</button>{% endif %}
             <button type="button" class="linkbtn" data-item-edit='{{ {"id": it.id, "name": it.name, "kind": it.kind, "qty": it.qty, "weight": it.weight, "data": d}|tojson }}'>{{ icon('u-edit') }} Изменить</button>
+            {% if is_admin or not d.img_gm %}<button type="button" class="linkbtn" data-ip-menu>{{ icon('u-portrait') }} Картинка</button>{% endif %}
             {% if not equip_inline and it.kind == 'magic' %}<button class="linkbtn" form="hi-f-{{ it.id }}" name="action" value="equip">{{ icon('u-hand') }} {{ 'Снять' if d.equipped else 'Надеть / взять в руки' }}</button>{% endif %}
             {% if d.attunement %}{% if d.attuned and d.cursed %}<button type="button" class="linkbtn" disabled title="Нельзя — нужно «Снятие проклятия»">{{ icon('u-lock') }} Разнастроить</button>{% else %}<button class="linkbtn" form="hi-f-{{ it.id }}" name="action" value="attune">{{ icon('u-magic') }} {{ 'Разнастроить' if d.attuned else 'Настроиться' }}</button>{% endif %}{% endif %}
             {% if anti %}<button type="button" class="linkbtn" data-poison="{{ url_for('item_antidote', iid=it.id) }}">{{ icon('u-hand') }} Дать другому</button>{% endif %}

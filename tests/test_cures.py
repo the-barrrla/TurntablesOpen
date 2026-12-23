@@ -3,6 +3,7 @@ import json
 
 from common import *
 import seed  # noqa: F401
+from turntables.poisons_data import POISONS
 
 gm, pl, pl2 = client("gm", admin=True, create=False), client("pl", create=False), client("pl2", create=False)
 cid = q("SELECT id FROM campaigns WHERE status='current'")[0]["id"]
@@ -160,39 +161,99 @@ PAGE = f"/campaign/{cid}/downtime"
 exh = lambda: json.loads(q("SELECT data FROM character_state WHERE character_id = ?", (torin,))[0]["data"])["exhaustion"]
 
 
-def week(what=None, days="7"):
-    """Простой Торина: лечение (what — ключ недуга) или просто жизнь. Возвращает страницу игрока до выбора."""
+def rest(what=None, mode="week", die=None, days="7"):
+    """Простой Торина: «Восстановление» (what — что выбрано, die — спасбросок) или просто жизнь. Возвращает окно занятия у игрока."""
     assert post(gm, PAGE, action="start", days=days, place="Морвен", pc=[str(torin)]).status_code == 200
     did = q("SELECT MAX(id) m FROM downtimes")[0]["m"]
     h = lambda op, **kw: post(pl, f"/downtime/{did}/hero/{torin}", op=op, **kw)
-    text = pl.get(PAGE).get_data(as_text=True)
+    text = pl.get(f"/downtime/{did}/hero/{torin}/form?act=recover&mode={mode}").get_data(as_text=True)
     if what is not None:
-        r = h("add", act="recover", mode="week", sent="1", p_what=what)
-        assert r.status_code == 200, r.get_data(as_text=True)[:200]
-        r = h("ready")
-        assert r.status_code == 200, r.get_data(as_text=True)[:200]
+        assert f'<option value="{what}"' in text, text
+        for kw in (dict(op="add", act="recover", mode=mode, sent="1", p_what=what), dict(op="ready")):
+            r = h(**kw)
+            assert r.status_code == 200, r.get_data(as_text=True)[:200]
     else:
         post(gm, f"/downtime/{did}/hero/{torin}", op="simple")
-    for act in ("rolls", "finish"):
-        r = post(gm, PAGE, action=act)
+    r = post(gm, PAGE, action="rolls")
+    assert r.status_code == 200, r.get_data(as_text=True)[:200]
+    if die:
+        u = json.loads(q("SELECT data FROM downtime_heroes WHERE downtime_id = ?", (did,))[0]["data"])["acts"][0]["u"]
+        r = h("roll", u=u, r_consv=die)
         assert r.status_code == 200, r.get_data(as_text=True)[:200]
+    r = post(gm, PAGE, action="finish")
+    assert r.status_code == 200, r.get_data(as_text=True)[:200]
     return text
 
 
-aid = sick(torin)
-page = week("")
-ok("чума" not in page.lower() and "Болезнь" not in page.split("Восстановление", 1)[-1][:900], "о тайной болезни страница простоя молчит")
-ok(stage(aid) == "cured" and len(hints("cured")) == 1, "неделя лечения сняла её, Мастеру — полоса")
-ok(not any("чума" in r["text"].lower() for r in q("SELECT text FROM log_entries WHERE gm_only = 0 AND private_to IS NULL ORDER BY id DESC LIMIT 5")), "в общем логе её нет")
+hero = lambda: json.loads(q("SELECT data FROM character_state WHERE character_id = ?", (torin,))[0]["data"])
+fx = lambda: json.loads(q("SELECT data FROM afflictions WHERE id = ?", (aid,))[0]["data"])
+edge = lambda: [m for m in hero()["marks"] if str(m.get("sp")).startswith("rec-adv:")]
+
+
+def morning(kind="day"):
+    """Мастер просит спасбросок от болезни: с чем бросает Торин."""
+    post(gm, f"/campaign/{cid}/afflictions/{kind}", ids=str(aid))
+    r = q("SELECT * FROM roll_requests ORDER BY id DESC LIMIT 1")[0]
+    x("UPDATE roll_requests SET closed = 1")
+    return json.loads(r["meta"])["said"][str(torin)]
+
 
 aid = sick(torin)
-post(gm, f"/affliction/{aid}/symptoms", fx=["exh", "nohp"], vis="all")
+page = rest("")
+ok("чума" not in page.lower() and "Болезнь" not in page, "о тайной болезни окно занятия молчит")
+ok(stage(aid) == "hidden" and not hints("cured"), "неделя отдыха тайную болезнь не лечит")
+
+post(gm, f"/affliction/{aid}/symptoms", fx=["exh", "nohp", "hdh"], vis="all")
 ok(exh() == 1, "симптомы: истощение 1")
-week()
+rest()
 ok(exh() == 1 and stage(aid) == "shown", "простая жизнь болезнь не лечит, и истощение от неё не проходит")
-ok(json.loads(q("SELECT data FROM afflictions WHERE id = ?", (aid,))[0]["data"]).get("pend"), "после простоя ждёт утренний спасбросок")
-week(f"aff:{aid}")
-ok(stage(aid) == "cured", "выбрал болезнь — она снята")
+said = morning()
+ok(fx().get("pend") and "преимущество" not in said, "после простоя ждёт утренний спасбросок, обычный")
+
+x("UPDATE character_state SET data = json_set(data, '$.hp', 1) WHERE character_id = ?", (torin,))
+page = rest(f"heal:aff:{aid}")
+ok("Болезнь: снова лечиться" in page and "преимущество на сутки" not in page, "неделя: на выбор только то, что мешает лечиться")
+ok(stage(aid) == "shown" and fx()["fx"] == ["exh"] and hero()["hp"] is None, f"болезнь осталась, а хиты вернулись: {fx()['fx']}")
+ok(any(m.get("noexh") for m in hero()["marks"]) and not any(m.get("nohp") or m.get("hdh") for m in hero()["marks"]), "остальные её штрафы в силе")
+ok("преимущество" in morning() and "восстановление" in morning(), "спасбросок за эту неделю — с преимуществом")
+post(gm, f"/campaign/{cid}/afflictions/day", ids=str(aid), do="skip")
+ok("eased" not in fx() and "преимущество" not in morning(), "следующий — уже обычный")
 gm.post(f"/campaign/{cid}/undo", data={"csrf_token": gm.t})
-ok(stage(aid) == "shown", "отмена простоя её вернула")
+ok(fx()["fx"] == ["exh", "hdh", "nohp"] and hero()["hp"] == 1, "отмена простоя вернула всё как было")
+post(gm, PAGE, action="cancel")
+
+rest(f"adv:aff:{aid}", "d3", 1, "3")
+ok(not edge() and fx()["fx"] == ["exh", "hdh", "nohp"], "провал спасброска ничего не даёт")
+page = rest(f"adv:aff:{aid}", "d3", 20, "3")
+ok("Болезнь: преимущество на сутки" in page and "Болезнь: снова лечиться" in page, "три дня: на выбор и то и другое")
+now = q("SELECT world_time w FROM campaigns WHERE id = ?", (cid,))[0]["w"]
+ok(len(edge()) == 1 and edge()[0].get("ends") == (now + 1440 if now is not None else None) and stage(aid) == "shown", f"сутки преимущества с конца простоя: {edge()}")
+ok("преимущество" in morning(), "спасбросок от этой болезни — с преимуществом")
+ok("чума" not in json.dumps(edge(), ensure_ascii=False).lower(), "названия, которого герой не знает, в метке нет")
+post(gm, f"/campaign/{cid}/afflictions/cure", item=f"aff:{aid}")
+ok(stage(aid) == "cured" and not edge(), "болезнь прошла — метка ушла вместе с ней")
+
+aid = sick(torin)
+post(gm, f"/affliction/{aid}/symptoms", fx=["exh", "nohp", "hdh"], vis="all")
+rest(f"heal:aff:{aid}", "d3", 20, "3")
+ok(fx()["fx"] == ["exh"] and not fx().get("eased") and not edge(), "три дня: снова лечится, преимущества нет")
+page = rest("", "d3", 20, "3")
+ok("снова лечиться" not in page, "снятое второй раз не предлагают")
+
+# яд, урон от которого не лечится: снимается только это
+x("UPDATE afflictions SET stage = 'past'")
+x("UPDATE character_state SET data = json_set(data, '$.marks', json('[]'), '$.conditions', json('[]')) WHERE character_id = ?", (torin,))
+pid = next(p["id"] for p in POISONS if p.get("days"))
+x("INSERT INTO afflictions (campaign_id, character_id, kind, key, name, stage, due, data, created_at) VALUES (?, ?, 'psn', ?, 'Бледная настойка', 'shown', 1, ?, '2026-01-01 00:00:00')",
+  (cid, torin, pid, json.dumps({"on": 1, "mhp": 4, "hit": 4, "conds": ["poisoned"], "vis": "all"})))
+aid = q("SELECT MAX(id) m FROM afflictions")[0]["m"]
+rest(f"heal:aff:{aid}")
+ok(stage(aid) == "shown" and not fx()["mhp"] and fx()["heals"] == 1 and not any(m.get("mhp") for m in hero()["marks"]), "яд остался, но урон от него лечится")
+ok(any(c["key"] == "poisoned" for c in hero()["conditions"]), "и отравление держится")
+ok("восстановление" in morning("dose") and fx()["eased"], "спасбросок от яда за эти дни — с преимуществом")
+rid = q("SELECT MAX(id) m FROM roll_requests")[0]["m"]
+x("UPDATE roll_requests SET closed = 0 WHERE id = ?", (rid,))
+x("UPDATE roll_request_to SET die1 = 1, rolled = 1 WHERE request_id = ?", (rid,))
+r = post(gm, f"/campaign/{cid}/afflictions/save/{rid}", **{"do": "apply", f"a{torin}": "3"})
+ok(r.status_code == 200 and fx()["hit"] == 7 and not fx()["mhp"] and "eased" not in fx(), "новый урон от яда тоже лечится, преимущество потрачено")
 print("ALL OK")

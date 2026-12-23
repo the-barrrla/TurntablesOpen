@@ -78,7 +78,8 @@ ok(Z.label("class", "fighter") == "Воин" and Z.label("race", "elf", "wood") 
 ok([Z.rows_for(n) for n in range(2, 9)] == [[2], [2, 1], [2, 2], [3, 2], [3, 3], [2, 3, 2], [3, 3, 2]] and sum(Z.rows_for(11)) == 11,
    "записки ложатся плитками: 3 → 2+1, 5 → 3+2, 7 → 2+3+2, 8 → 3+3+2")
 ok(Z.valid("class", "fighter", "") and not Z.valid("class", "fighter", "wood") and not Z.valid("class", "elf", "")
-   and Z.valid("race", "elf", "wood") and not Z.valid("race", "elf", "") and Z.valid("race", "tiefling", "") and not Z.valid("race", "elf", "pale"),
+   and Z.valid("race", "elf", "wood") and not Z.valid("race", "elf", "") and Z.valid("race", "tiefling", "") and Z.valid("race", "elf", "pale")
+   and Z.valid("race", "goliath", "") and not Z.valid("race", "goliath", "desert"),
    "у расы с подрасами записка без подрасы не принимается, закрытые подрасы — тоже")
 
 # ---------- пока нулевая сессия не начата ----------

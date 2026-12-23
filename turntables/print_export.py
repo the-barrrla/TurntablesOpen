@@ -12,7 +12,8 @@
 Решение Мастера 20.12.2026: «делай экспорт героя так, как получится, хорошо». Формат LSS сверен 20.12.2026 с файлом,
 который LSS сам отдаёт по «Скачать .json»: список персонажей; у каждого обёртка и вложенный JSON строкой в «data».
 В LSS бонус атаки и урон оружия считаются от характеристики и мастерства: в «mod» и в урон идёт только добавка сверх
-них (магия, стили); кость хитов — «к8»; черты характера — «personality», умения класса — «traits», расы и черты — «features».
+них (магия, стили); кость хитов — «к8»; черты характера — «personality»; все умения с пересказами и счётчиками — «traits»
+(turntables/lss_skills.py), полный текст расы, предыстории и черт — «features».
 Заклинания в LSS — карточки из его собственной базы, их номера сайту неизвестны: заклинания идут текстом по кругам,
 ячейки — числами.
 
@@ -26,6 +27,7 @@ from flask import Response, abort, render_template, request, url_for
 from markupsafe import Markup, escape
 
 from turntables import dnd_data as D
+from turntables import lss_skills
 
 FVTT_SKILL = {"acrobatics": "acr", "animal": "ani", "arcana": "arc", "athletics": "ath", "deception": "dec", "history": "his",
               "insight": "ins", "intimidation": "itm", "investigation": "inv", "medicine": "med", "nature": "nat",
@@ -182,7 +184,7 @@ RACE_SKIP = {"Возраст", "Размер", "Скорость", "Языки",
 
 
 def lss_extras(ch, passport):
-    """Что нужно только LSS: умения класса, черты расы и предыстории, ресурсы, ячейки заклинаний."""
+    """Что нужно только LSS: черты расы и предыстории, ячейки заклинаний. Умения с пересказами и счётчиками — turntables/lss_skills.py."""
     k = ch["calc"]
     race_traits = []
     for src in (k.get("race") or {}, k.get("subrace") or {}):
@@ -196,10 +198,8 @@ def lss_extras(ch, passport):
     bg = D.BACKGROUNDS_BY_ID.get(ch["data"].get("background") or "") or {}
     feat = bg.get("feature")
     slots, pact = list((passport or {}).get("slots") or []), (passport or {}).get("pact")
-    return {"class_features": [(f["lvl"], f["name"], f.get("brief") or "") for f in (passport or {}).get("feature_cards") or []],
-            "race_traits": race_traits, "bg_feature": (feat[0], feat[1]) if isinstance(feat, (list, tuple)) and len(feat) >= 2 else None,
+    return {"race_traits": race_traits, "bg_feature": (feat[0], feat[1]) if isinstance(feat, (list, tuple)) and len(feat) >= 2 else None,
             "feats": [f.get("name", "") for f in k.get("feats") or [] if f.get("name")],
-            "uses": [(n, m, r) for _, n, m, r in D.resource_presets(ch["data"], k)],
             "slots": slots, "pact": pact}
 
 
@@ -257,7 +257,6 @@ def lss_character(h):
     text = {
         "personality": pers.get("traits", ""), "ideals": pers.get("ideals", ""), "bonds": pers.get("bonds", ""), "flaws": pers.get("flaws", ""),
         "background": h["backstory"], "notes-1": h["notes"],
-        "traits": [(f"{name} ", f"(ур. {lvl})" + (f" — {brief}" if brief else "")) for lvl, name, brief in h.get("class_features") or []],
         "features": features,
         "prof": [(f"{n}: ", v) for n, v in h.get("prof_groups") or []] + _paras(h["proficiencies"])
                 + ([("Ещё языки: " if h.get("prof_groups") else "Языки: ", h["languages"])] if h["languages"] else []),
@@ -273,15 +272,7 @@ def lss_character(h):
     if h.get("pact"):
         pn, plv = h["pact"]
         slots[plv] = slots.get(plv, 0) + pn
-    resources = {}
-    for i, (name, mx, reset) in enumerate(h.get("uses") or []):
-        if 0 < mx < 99:
-            rid = f"resource-{stamp + i}"
-            r = {"id": rid, "name": name, "current": mx, "max": mx, "location": "traits"}
-            if reset in ("short", "long"):
-                r["isShortRest" if reset == "short" else "isLongRest"] = True
-                r["icon"] = f"{reset}-rest"
-            resources[rid] = r
+    traits, resources = lss_skills.lss_text(*h["skills_section"], stamp)      # умения с пересказами, счётчики — под своими умениями
     vit = {"hp-dice-current": {"value": h["level"]}, "hp-dice-multi": {}, "hit-die": {"value": f"к{h['hit_die']}"},
            "hp-max": {"value": h["hp"]}, "hp-current": {"value": h["hp"]}, "hp-temp": {"value": 0}, "ac": {"value": h["ac"]},
            "speed": {"value": str(h["speed"])}, "isDying": False, "deathFails": 0, "deathSuccesses": 0}
@@ -307,7 +298,7 @@ def lss_character(h):
         "attunementsList": [{"id": f"attunement-{stamp + i}", "checked": True, "value": it["name"]}
                             for i, it in enumerate(x for x in h["items"] if (x.get("data") or {}).get("attuned"))],
         "weaponsList": [_lss_weapon(at, h, i, stamp) for i, at in enumerate(attacks)], "weapons": {},
-        "text": {k: {"value": _doc(v)} for k, v in text.items() if v},
+        "text": dict({k: {"value": _doc(v)} for k, v in text.items() if v}, **({"traits": {"value": traits}} if traits else {})),
         "coins": {c: {"value": h["coins"].get(c, 0)} for c in COINS if c == "gp" or h["coins"].get(c)},   # в файлах LSS — золото, прочее по наличию
         "resources": resources, "bonusesSkills": {}, "bonusesStats": {}, "conditions": [], "inspiration": False,
         "createdAt": now.strftime("%Y-%m-%dT%H:%M:%S.") + f"{now.microsecond // 1000:03d}Z",
@@ -362,6 +353,7 @@ def install(a):
         camp = a.preferred_campaign()
         rules = a.campaign_rules(camp["id"]) if camp else None
         ctx = {"gm": False, "camp": camp, "rules": rules, "banned": set(), "spell_nums": {}, "spell_checked": set(),
+               "full": a.is_admin(),            # ширма Мастеру — целиком, игрокам без ловушек и порогов сложности
                "tv": True}                      # на бумаге ссылки на справочник не нужны (turntables/ref_links.py)
         rec = a.ref_record(sec, rid, ctx)
         if rec is None:
@@ -400,7 +392,7 @@ def install(a):
         h = hero_sheet(ch, inv, a.character_ac(ch, a.load_char_state(ch["id"])))
         if fmt == "foundry":
             return _download(foundry_actor(h), _filename(ch["name"], "foundry"))
-        h.update(lss_extras(ch, a.class_passport(ch)))
+        h.update(lss_extras(ch, a.class_passport(ch)), skills_section=lss_skills.section(ch, lss_skills.LSS_MAX))
         return _download(lss_character(h), _filename(ch["name"], "lss"))
 
     app.jinja_env.globals["print_spell_level"] = spell_level_text

@@ -1,0 +1,30 @@
+{# «Свой предмет»: выбор заготовки (turntables/magic_templates.py) или готового предмета за основу. Дальше — форма ref_edit.html. #}
+{% extends "base.html" %}
+{% block title %}Свой магический предмет · Справочник{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('homebrew.css') }}"><link rel="stylesheet" href="{{ asset('magic-items.css') }}">{% endblock %}
+{% block mainclass %}container hb-page{% endblock %}
+{% block content %}
+<header class="hb-head">
+  <a class="hb-back" href="{{ url_for('ref_section', sec='magic') }}">← Справочник: Магические предметы</a>
+  <h1>Свой магический предмет</h1>
+  <p class="hb-lead">Выберите заготовку: числа в ней уже стоят, останется поправить поля и сохранить.</p>
+</header>
+<ul class="mg-tpls" role="list">
+  {% for t in templates %}
+  <li><a class="mg-tpl" href="{{ url_for('hb_new', sec='magic', tpl=t.id) }}">
+    <span class="mg-tpl-ic" aria-hidden="true">{{ icon(t.icon) }}</span>
+    <span class="mg-tpl-txt"><b>{{ t.name }}</b><small>{{ t.hint }}</small></span></a></li>
+  {% endfor %}
+</ul>
+<form class="card mg-from" method="get" action="{{ url_for('hb_new', sec='magic') }}">
+  <h2 class="card-title">На основе готового</h2>
+  <p class="muted small">Любой предмет справочника станет заготовкой, сам он не изменится.</p>
+  <div class="mg-from-row">
+    <label class="mg-f">Предмет<input name="name" required maxlength="80" placeholder="Например: Язык пламени (рапира)" autocomplete="off"
+      data-suggest="k" data-suggest-list="magic-names" data-suggest-max="12" data-suggest-typed></label>
+    <button class="btn">Взять за основу</button>
+  </div>
+</form>
+<p class="mg-blank"><a class="btn btn-ghost" href="{{ url_for('hb_new', sec='magic', tpl='blank') }}">{{ icon('u-plus') }} С чистого листа</a></p>
+<script type="application/json" id="magic-names">{{ {'k': names}|tojson }}</script>
+{% endblock %}

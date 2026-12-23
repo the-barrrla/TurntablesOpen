@@ -2,12 +2,15 @@
    у Мастера — инструмент «Свет» (общий свет поля, источники на поле, предел обзора), блок «Свет и зрение» в инспекторе фишки
    (зажечь готовый источник, чувства), выбор «чьими глазами смотрит телевизор»; у игрока — «Зажечь факел / Погасить» на своей фишке.
    Игрокам источники не приходят: что освещено и что видно, решает сервер (turntables/vtt_vision.py), туман рисует static/vtt-fog.js. */
+var ME = document.currentScript;
 window.VTTLight = function (api) {
   'use strict';
   var G = window.VTTGeom, S = api.S, root = api.root, stage = api.stage, U = api.urls, ic = api.ic, esc = api.esc, toast = api.toast, over = api.over;
   var GM = api.mode === 'gm', VIEW = api.mode === 'tv' || root.dataset.as === 'tv', EDIT = GM && !VIEW;
   var PRESETS = [['torch', 'Факел (20 + 20 фт.)'], ['candle', 'Свеча (5 + 5 фт.)'], ['lamp', 'Лампа (15 + 30 фт.)'], ['lantern', 'Фонарь (30 + 30 фт.)'], ['light', '«Свет» (20 + 20 фт.)'],
     ['flame', '«Сотворение пламени» (10 + 10 фт.)'], ['dancing', '«Пляшущие огоньки» (тусклый 10 фт.)'], ['daylight', '«Дневной свет» (60 + 60 фт.)'], ['eternal', '«Вечный огонь» (20 + 20 фт.)'], ['darkness', '«Тьма» (магическая, 15 фт.)']];
+  var radii = JSON.parse((ME && ME.dataset.radii) || '{}');            // радиусы по числам кампании (turntables/vtt_vision.py, light_radii)
+  PRESETS.forEach(function (p) { var r = radii[p[0]]; if (r && /\(\d+ \+ \d+/.test(p[1])) p[1] = p[1].replace(/\(.*\)/, '(' + r[0] + ' + ' + r[1] + ' фт.)'); });
   function post(f) { return api.post(U.light, f); }
   function fog() { return S.fog || {}; }
   function ids(list) { return JSON.stringify(list); }

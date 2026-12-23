@@ -29,6 +29,7 @@ RARITIES = (("common", "Обычный"), ("uncommon", "Необычный"), ("
 RANK = {k: i for i, (k, _) in enumerate(RARITIES)}
 CATALOG_RARITY = {"potion-healing": "common", "potion-greater-healing": "uncommon", "potion-superior-healing": "rare",
                   "potion-supreme-healing": "veryrare"}
+PIC = lambda data: None     # noqa: E731 — картинка вещи: ставит turntables/item_pics.py
 MAX_CARDS = 8           # больше карт на экране телефона не разобрать: остальные (самые простые) идут строкой «и ещё N»
 KIND_NAMES = {"weapon": "Оружие", "armor": "Доспех", "shield": "Щит", "consumable": "Расходник", "ammo": "Боеприпасы",
               "magic": "Магический предмет", "tool": "Инструменты", "gear": "Снаряжение", "treasure": "Ценности", "other": "Находка",
@@ -80,6 +81,10 @@ def cards(rows):
     """Строки добычи [(name, kind, qty, weight, data)] → (карты от обычных к редким, сколько предметов осталось без карты)."""
     out = [{"n": name, "q": max(1, qty), "k": kind if kind in KIND_NAMES else "other", "r": rank_of(kind, data), "s": sub_of(kind, data)}
            for name, kind, qty, _weight, data in rows]
+    for c, row in zip(out, rows):
+        p = PIC(row[4])
+        if p:
+            c["p"] = p
     out.sort(key=lambda c: c["r"])
     more = max(0, len(out) - MAX_CARDS)
     return out[more:], more

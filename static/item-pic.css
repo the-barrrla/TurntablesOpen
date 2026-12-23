@@ -1,0 +1,111 @@
+/* Картинка вещи (templates/_item_pic.html, static/item-pic.js, turntables/item_pics.py): место в строке вещи, поле в формах, окно выбора. */
+
+/* ---------- место картинки в строке ---------- */
+.ip-b { position: relative; display: grid; place-items: center; width: 100%; height: 100%; min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: inherit;
+  background: none; box-shadow: none; color: inherit; font: inherit; cursor: pointer; }
+.ip-b:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-off); }
+.ip-b.ip-pic { cursor: zoom-in; }
+:is(.hi-ic, .li-ic, .shp-ic) img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+/* одна величина у всех вещей списка: названия стоят ровно, со своей картинкой вещь или нет */
+:is(.hi-item > .hi-ic, .inv-item > .li-ic, .party-page .loot-item > .li-ic):not(.tome-ic) { width: 2.8rem; height: 2.8rem; }
+:is(.hi-item > .hi-ic, .inv-item > .li-ic, .loot-item > .li-ic):not(.tome-ic) .ic { width: 1.5rem; height: 1.5rem; }
+:is(.hi-item > .hi-ic, .inv-item > .li-ic, .loot-item > .li-ic):not(.tome-ic) .ip-svg { width: 1.9rem; height: 1.9rem; }
+:is(.hi-ic, .li-ic):has(img) { padding: 0; overflow: hidden; background: none; }
+@media (hover: hover) { .ip-b:not(.ip-pic):hover { color: var(--accent2); } .ip-b.ip-pic:hover img { filter: brightness(1.08); } }
+
+.shp-ic { display: grid; place-items: center; width: 2.8rem; height: 2.8rem; border-radius: var(--r-md); color: var(--accent); overflow: hidden; }
+.shp-ic .ic { width: 1.5rem; height: 1.5rem; }
+.shp-ic .ip-svg { width: 2rem; height: 2rem; }
+.out > .shp-ic { color: var(--muted); }
+.out > .shp-ic img { filter: grayscale(.8); opacity: .6; }
+
+/* ведомость дележа */
+.deal-pic { display: inline-grid; place-items: center; width: 1.9em; height: 1.9em; margin-right: .45em; border-radius: var(--r-sm); vertical-align: middle; overflow: hidden; color: var(--accent2); }
+.deal-pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.deal-pic svg { width: 1.5em; height: 1.5em; }
+
+/* ---------- поле «Картинка» в формах ---------- */
+.ipf { display: flex; flex-direction: column; gap: .2em; min-width: 0; }
+.ipf-l { font: 600 var(--fs-2xs) var(--font-ui); letter-spacing: .03em; text-transform: uppercase; color: var(--muted); }
+.ipf-b { display: inline-flex; align-items: center; align-self: flex-start; gap: .55em; min-height: var(--touch); padding: .2em .9em .2em .3em; border: 1px solid var(--border); border-radius: var(--r-md);
+  background: var(--panel); color: var(--text); font: var(--fs-sm) var(--font-ui); cursor: pointer; }
+.ipf-b:disabled { cursor: default; color: var(--muted); }
+.ipf-b:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-off); }
+.ipf-t { display: grid; place-items: center; width: 2.1rem; height: 2.1rem; border: 1px dashed var(--border); border-radius: var(--r-sm); overflow: hidden; color: var(--muted); }
+.ipf-t.has { border-style: solid; color: var(--accent2); }
+.ipf-t img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ipf-t .ic { width: 1rem; height: 1rem; }
+.ipf-t .ip-svg { width: 1.5rem; height: 1.5rem; }
+/* строка «В общую добычу»: у соседей подписей сверху нет — здесь она на самой кнопке, ростом со строку */
+.la-sub .ipf-l { display: none; }
+.la-sub .ipf-b { min-height: 2.35rem; padding: 0 .7em 0 .25em; font-size: var(--fs-xs); }
+.la-sub .ipf-t { width: 1.75rem; height: 1.75rem; }
+@media (hover: hover) { .ipf-b:enabled:hover { border-color: var(--accent); } }
+
+/* ---------- окно выбора ---------- */
+.ip-dlg[open] { display: flex; flex-direction: column; gap: var(--sp-4); overflow: hidden; height: min(46rem, calc(100dvh - 30px)); }
+.ip-dlg > * { flex: none; margin: 0; }
+.ip-dlg [hidden] { display: none; }
+.ip-head { display: flex; align-items: flex-start; gap: var(--sp-4); }
+.ip-head h2 { flex: 1; min-width: 0; margin: 0; }
+.ip-head small { display: block; font: var(--fs-sm) var(--font-ui); color: var(--muted); overflow-wrap: anywhere; }
+
+.ip-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--bg2); }
+.ip-tabs button { min-height: var(--touch); padding: 0 .8em; border: 0; border-radius: var(--r-sm); background: none; color: var(--muted); font: 600 var(--fs-sm) var(--font-ui); cursor: pointer; }
+.ip-tabs button[aria-pressed="true"] { background: var(--accent-strong); color: var(--text); }
+.ip-note { font: var(--fs-sm) var(--font-ui); color: var(--muted); }
+
+.ip-top { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--sp-5); align-items: center; }
+.ip-prev { display: grid; place-items: center; width: 7.5rem; height: 7.5rem; border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border)); border-radius: var(--r-lg); background: var(--accent-faint); color: var(--accent2); overflow: hidden; }
+.ip-prev.is-none { border-style: dashed; color: var(--muted); }
+.ip-prev img { display: block; width: 100%; height: 100%; object-fit: cover; user-select: none; }
+.ip-prev .ic { width: 4.6rem; height: 4.6rem; --it-w: 1.4; }
+.ip-prev.is-none .ic { width: 2.6rem; height: 2.6rem; opacity: .6; }
+.ip-prev.can-move { cursor: grab; touch-action: none; }
+.ip-prev.can-move:active { cursor: grabbing; }
+.ip-prev:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-off); }
+.ip-acts { display: flex; flex-wrap: wrap; gap: .5em; min-width: 0; }
+.ip-file { position: relative; margin: 0; cursor: pointer; overflow: hidden; }
+.ip-file input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.ip-file:focus-within { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-off); }
+.ip-hint { flex: 1 0 100%; margin: 0; font: var(--fs-sm) var(--font-ui); color: var(--muted); }
+.ip-hint:empty, .ip-err:empty { display: none; }
+
+.ip-find { display: grid; gap: .25em; }
+.ip-find label { margin: 0; font: var(--fs-sm) var(--font-ui); color: var(--muted); }
+.ip-find input { width: 100%; box-sizing: border-box; min-height: var(--touch); margin: 0; }
+
+/* разделы: одна строка, листается вбок; край тает, чтобы было видно продолжение */
+.ip-jump { display: flex; gap: .4em; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding: 2px; margin: 0 -2px;
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 2.5rem), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 2.5rem), transparent); }
+.ip-jump::-webkit-scrollbar { display: none; }
+.ip-jump::after { content: ""; flex: none; width: 2rem; }
+.ip-jump button { flex: none; min-height: 2.2rem; padding: 0 .85em; border: 1px solid var(--border); border-radius: var(--r-chip); background: none; color: var(--muted); font: var(--fs-sm) var(--font-ui); white-space: nowrap; cursor: pointer; }
+.ip-jump button:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: -2px; }
+@media (hover: hover) { .ip-jump button:hover { color: var(--text); border-color: var(--accent); } }
+.ip-dlg > .ip-list { flex: 1 1 0; min-height: 9rem; overflow-y: auto; overscroll-behavior: contain; margin: 0 calc(var(--sp-3) * -1); padding: 0 var(--sp-3); scrollbar-gutter: stable; }
+.ip-list h3 { margin: .2em 0 .45em; font: 600 var(--fs-xs) var(--font-ui); letter-spacing: .04em; color: var(--muted); }
+.ip-list section + section h3 { margin-top: 1.2em; }
+.ip-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.4rem, 1fr)); gap: .35em; }
+.ip-grid button { display: grid; justify-items: center; align-content: start; gap: .35em; min-width: 0; padding: .6em .25em .5em; border: 1px solid transparent; border-radius: var(--r-md); background: none; color: var(--text); cursor: pointer; }
+.ip-grid .ic { width: 2.2rem; height: 2.2rem; color: var(--accent2); }
+.ip-grid span { max-width: 100%; font: var(--fs-xs) / 1.2 var(--font-ui); color: var(--muted); text-align: center; overflow-wrap: anywhere; }
+.ip-grid button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-strong); }
+.ip-grid button[aria-pressed="true"] span { color: var(--text); }
+.ip-grid button:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: -2px; }
+@media (hover: hover) { .ip-grid button:hover { background: var(--accent-soft); } }
+.ip-none { font: var(--fs-sm) var(--font-ui); color: var(--muted); }
+.ip-err { font: var(--fs-sm) var(--font-ui); color: var(--red); }
+.ip-foot { display: flex; justify-content: flex-end; gap: .6em; }
+
+/* крупно: основа — окно «Фото» справочника (static/media.css) */
+.ip-lb .ip-lb-ch { position: absolute; left: 50%; bottom: var(--sp-5); transform: translateX(-50%); }
+.ip-lb .ip-lb-ch[hidden] { display: none; }
+
+@media (max-width: 720px) { .shp-ic { width: 2.4rem; height: 2.4rem; } }
+@media (max-width: 560px) {
+  .ip-dlg[open] { height: calc(100dvh - 20px); max-height: calc(100dvh - 20px); gap: var(--sp-3); }
+  .ip-prev { width: 6.2rem; height: 6.2rem; }
+  .ip-prev .ic { width: 3.8rem; height: 3.8rem; }
+  .ip-foot .btn { flex: 1; }
+}

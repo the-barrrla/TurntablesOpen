@@ -31,6 +31,6 @@ assert bonuses(human)['con'] == 0
 halfelf = dict(race='half-elf', race_ability_choices=['cha', 'dex'])
 assert bonuses(halfelf)['cha'] == 2 and bonuses(halfelf)['dex'] == 1
 assert D.compute({'race':'giff','race_ability_choices':[{},'str']})
-assert len(D.client_data()['races']) == 42
+assert len(D.client_data()['races']) == len(D.RACES)
 print('ALL OK: flexible racial bonuses, old saves, exclusions and tampered input')
 print('ALL OK')

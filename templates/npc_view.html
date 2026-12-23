@@ -44,7 +44,7 @@
     {% endfor %}
   </table>
   <details><summary class="small">Сл просьб по отношению (Руководство Мастера)</summary>
-    <div class="table-wrap"><table class="table small">{% for k, rows in request_dc.items() %}<tr><th>{{ attitude_names[k] }}</th>{% for t, dc in rows %}<td>{{ t }}: <b>{{ 'Сл ' ~ dc if dc is not none else 'не согласится' }}</b></td>{% endfor %}</tr>{% endfor %}</table></div>
+    <div class="table-wrap"><table class="table small">{% for k, rows in request_dc(npc.campaign_id).items() %}<tr><th>{{ attitude_names[k] }}</th>{% for t, dc in rows %}<td>{{ t }}: <b>{{ 'Сл ' ~ dc if dc is not none else 'не согласится' }}</b></td>{% endfor %}</tr>{% endfor %}</table></div>
     <p class="muted small">Сл подставляйте в «Бросок»: проверка Харизмы (Убеждение, Обман или Запугивание).</p></details>
   {% if nd.get('attitude_log') %}<details><summary class="small">История изменений ({{ nd.attitude_log|length }})</summary><ul class="small">
     {% for e in nd.attitude_log|reverse %}<li>{% if e.session %}{{ e.session|ses_name }}, {% endif %}{{ e.name }}: {{ attitude_names.get(e['from'], '—') }} → {{ attitude_names.get(e.to) }}{% if e.why %} — {{ e.why }}{% endif %}</li>{% endfor %}</ul></details>{% endif %}

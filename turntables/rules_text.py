@@ -115,6 +115,14 @@ def render(text, links=None):
     return Markup("".join(html))
 
 
+def line(text, links=None):
+    """Одна строка правил без абзаца вокруг — для пункта списка."""
+    if links is not None:
+        links.scope(text)
+        links.para()
+    return Markup(_inline(str(text), True, links))
+
+
 def plain(text):
     """Текст правил без разметки — для подсказок и полей ввода."""
     if not text:

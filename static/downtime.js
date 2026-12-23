@@ -149,7 +149,7 @@
       left.splice(at, 1);
       lifeSave(left, true);
     } else if (d.dt) {
-      sure(b).then(function (ok) { if (ok) send(b, {op: d.dt, u: d.u || '', v: d.v || '', guest: d.guest || ''}); });
+      sure(b).then(function (ok) { if (ok) send(b, {op: d.dt, u: d.u || '', v: d.v || '', guest: d.guest || '', work: d.work || ''}); });
     } else if (d.dtGo) {
       sure(b).then(function (ok) { if (ok) go(b); });
     }

@@ -166,8 +166,9 @@ def install(a):
         if crow is not None:
             snap.combat(cid)
             econ = jl(crow["econ"])
-            tail = ", действие" + (" (уже было потрачено)" if econ.get("action") else "")
-            econ["action"] = True
+            what_econ = "bonus" if "poisoner" in map(a.dnd_data.feat_kind, ch["calc"].get("feat_ids") or []) else "action"     # черта «Отравитель»
+            tail = (", бонусное действие" if what_econ == "bonus" else ", действие") + (" (уже было потрачено)" if econ.get(what_econ) else "")
+            econ[what_econ] = True
             get_db().execute("UPDATE combatants SET econ = ? WHERE id = ?", (json.dumps(econ), crow["id"]))
         a.log_event(cid, f"{ch['name']}: яд на оружии — «{rec['name']}», {what}{tail}", kind="item", undo=snap.dump(),
                     private_to=None if a.aff_knob(cid, "af_blade") == "all" else ch["owner_id"])

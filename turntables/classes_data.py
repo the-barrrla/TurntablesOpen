@@ -212,7 +212,7 @@ FEATURES = {
     ],
 }
 
-from turntables.reference_texts import feature_texts as _feature_texts
+from turntables.reference_texts import feature_texts as _feature_texts, original as _original_text
 # краткие строки умений: пересказ в одну-две фразы остаётся рядом с полным текстом из статей
 BRIEF = {(_cid, None, _f[0], _f[1]): _f[2] for _cid, _features in FEATURES.items() for _f in _features}
 BRIEF.update(subclasses_data.BRIEF)
@@ -495,7 +495,7 @@ def activation(name, text, meta=None):
                 return spec["econ"]
             if spec.get("econ"):
                 return "special"
-    text = text or ""
+    text = _original_text(text or "")          # Мастер переписал описание — умение применяется как прежде
     found = [(m.start(), k) for k, rx in (("bonus", _BONUS), ("reaction", _REACT), ("action", _ACTION))
              for m in [rx.search(text)] if m]
     if found:

@@ -1,0 +1,51 @@
+/* Карандаш у текста правил и окно правки (static/briefs.js, turntables/briefs.py, full_texts.py). Только у Мастера. */
+.brf-pen { display: inline-grid; place-items: center; width: 2rem; height: 2rem; margin: 0; padding: 0; border: 0; border-radius: var(--r-sm);
+  background: none; color: var(--muted); cursor: pointer; vertical-align: middle; flex: none; }
+.brf-pen .ic { width: 1rem; height: 1rem; }
+.brf-pen:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-off); }
+@media (hover: hover) { .brf-pen:hover { background: var(--hover); color: var(--accent2); } }
+@media (pointer: coarse) { .brf-pen { width: var(--touch); height: var(--touch); } }
+.brf-pen.is-changed { background: var(--accent-faint); color: var(--accent-text); }      /* текст поправлен Мастером */
+.ref-feat > summary > .brf-pen { align-self: center; }
+.feat-brief .brf-pen { margin-block: -.4rem; }
+/* карандаш справа от текста: сам текст остаётся на месте */
+.has-pen { position: relative; }
+.has-pen:has(> .brf-pen) { padding-right: 2.25rem; }
+.has-pen > .brf-pen { position: absolute; top: -.3rem; right: 0; }
+@media (pointer: coarse) { .has-pen:has(> .brf-pen) { padding-right: calc(var(--touch) + var(--sp-1)); min-height: var(--touch); } }
+.brf-line { margin: var(--sp-2) 0; padding: var(--sp-2) var(--sp-3); border-radius: var(--r-md); background: var(--accent-faint); font-size: var(--fs-sm); }
+.ref-traits .brf-line { margin-bottom: var(--sp-3); }
+
+.brf-dlg h2 { margin: 0; overflow-wrap: anywhere; }
+.brf-where { margin: 0 0 var(--sp-4); }
+.brf-was { margin-left: var(--sp-2); color: var(--accent-text); font-size: var(--fs-sm); font-weight: 600; }
+.brf-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--sp-4); }
+.brf-fields > :not(.brf-cell), .brf-cell.wide { grid-column: 1 / -1; }
+.brf-cell { display: flex; flex-direction: column; justify-content: flex-end; }      /* «Время» и «Дистанция» — вровень, даже если «Сбросить» есть у одного */
+.brf-cell > :is(input, textarea) { width: 100%; margin: 0; }
+.brf-cell[data-f="duration"] { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--sp-5); }
+.brf-cell[data-f="duration"] > .brf-f { grid-column: 1 / -1; }
+.brf-cell[hidden] { display: none; }
+.brf-comps { display: flex; flex-wrap: wrap; gap: 0 var(--sp-5); }
+.brf-check { display: inline-flex; align-items: center; gap: var(--sp-2); min-height: 2.4rem; margin: 0; }
+@media (pointer: coarse) { .brf-check { min-height: var(--touch); } }
+@media (max-width: 480px) { .brf-fields, .brf-cell[data-f="duration"] { grid-template-columns: minmax(0, 1fr); } }
+.brf-f { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--sp-3); margin: var(--sp-4) 0 var(--sp-2); }
+.brf-f .brf-lab { margin: 0; }
+.brf-reset { margin: 0; padding: var(--sp-1) 0; border: 0; background: none; color: var(--link); font-family: var(--font-ui); font-size: var(--fs-sm); cursor: pointer; }
+.brf-reset:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-off); }
+@media (hover: hover) { .brf-reset:hover { text-decoration: underline; } }
+@media (pointer: coarse) { .brf-reset { min-height: var(--touch); } }
+.brf-lab { display: block; margin: var(--sp-4) 0 var(--sp-2); color: var(--text); font-family: var(--font-ui); font-size: var(--fs-sm); font-weight: 600; }
+.brf-dlg textarea { width: 100%; margin: 0; resize: vertical; }
+.brf-tok { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-2); }
+.brf-tok .chip { min-height: 2.2rem; margin: 0; cursor: pointer; }
+.brf-tok .chip b { color: var(--accent-text); }
+.brf-prev { margin: 0; padding: var(--sp-3) var(--sp-4); border-radius: var(--r-md); background: var(--bg); overflow-wrap: anywhere; }
+.brf-note { margin: var(--sp-3) 0 0; font-size: var(--fs-sm); }
+.brf-foot { position: sticky; bottom: calc(-1 * var(--brf-pad, 1.4em)); display: flex; flex-wrap: wrap; gap: var(--sp-3); margin: var(--sp-3) 0 calc(-1 * var(--brf-pad, 1.4em));
+  padding: var(--sp-3) 0 var(--brf-pad, 1.4em); background: var(--panel); }      /* текст длинный — кнопки остаются на виду */
+.brf-foot .btn { min-height: var(--touch); margin: 0; }
+.brf-gap { flex: 1; }
+@media (pointer: coarse) { .brf-tok .chip { min-height: var(--touch); } }
+@media (max-width: 420px) { .brf-gap { display: none; } .brf-foot .btn { flex: 1 1 40%; } .brf-foot:has(.brf-save) :is(.pe-skip, .pe-remove) { flex-basis: 100%; } }

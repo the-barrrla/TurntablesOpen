@@ -219,7 +219,7 @@
     <span>{{ icon('u-rest-short') }} Идёт короткий отдых:</span>
     {% for ch in chars if ch.id in rest_rows %}{% set rr = rest_rows[ch.id] %}{% set rd = rr.dice|fromjson %}
     <a class="rest-chip {{ 'done' if rr.done }}" href="{{ url_for('rest_dice', rid=rest.id, chid=ch.id) }}" title="Открыть окно костей хитов">
-      {{ ch.name }}: {{ rd|selectattr('locked')|list|length }} к.{{ ' ✓' if rr.done else ' …' }}</a>
+      {{ ch.name }}: {{ rd|selectattr('locked')|rejectattr('x', 'defined')|list|length }} к.{{ ' ✓' if rr.done else ' …' }}</a>
     {% endfor %}
     <form method="post" action="{{ url_for('rest_close', rid=rest.id) }}" class="inline" data-sure="Завершить короткий отдых? Кто не успел потратить кости хитов, уже не сможет." data-sure-yes="Завершить отдых">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -719,7 +719,7 @@
     {% set bk = book_item(it) if book_item is defined %}{# книга или лист: обложка, «Читать», у Мастера «Править» (templates/_books.html) #}
     {% set lpk = pack_view(it) %}{# целый набор: состав «фишками», у Мастера — «Разложить в сундуке» (turntables/packs.py) #}
     <li class="loot-item kind-{{ it.kind }}{{ ' is-magic' if it.data.magic }}{{ ' tome-loot' if bk }}">
-      {% if bk %}<span class="li-ic tome-ic">{{ bk.pic }}</span>{% else %}<span class="li-ic">{{ icon({'weapon': 'u-combat', 'armor': 'u-shield', 'shield': 'u-shield', 'consumable': 'u-potion', 'magic': 'u-magic', 'treasure': 'u-coins', 'ammo': 'u-combat', 'tool': 'u-gear', 'gear': 'u-backpack'}.get(it.kind, 'u-chest')) }}</span>{% endif %}
+      {% if bk %}<span class="li-ic tome-ic">{{ bk.pic }}</span>{% else %}<span class="li-ic">{{ item_tile(it, {'weapon': 'u-combat', 'armor': 'u-shield', 'shield': 'u-shield', 'consumable': 'u-potion', 'magic': 'u-magic', 'treasure': 'u-coins', 'ammo': 'u-combat', 'tool': 'u-gear', 'gear': 'u-backpack'}.get(it.kind, 'u-chest'), 'loot', is_admin) }}</span>{% endif %}
       <div class="li-main">
         <span class="li-kind party-item-kind">{{ ('Книга' if bk.kind == 'book' else 'Лист') if bk else it.kind_name }}</span>
         <div class="li-title"><b>{{ it.name }}</b>{% if it.qty > 1 %} <span class="li-qty">×{{ it.qty }}</span>{% endif %}{% if it.data.magic %} <span class="li-magic" title="Магический">{{ icon('u-magic') }}</span>{% endif %}{% if lpk %} <span class="pk-tag">набор · {{ lpk.kinds }} {{ lpk.kinds|plural('вещь', 'вещи', 'вещей') }}</span>{% endif %}</div>
@@ -758,6 +758,7 @@
   {% if loot or ns.pool or loot_deal %}{{ deal_lobby }}{% endif %}
 
   {% if is_admin %}
+  {% from "_item_pic_field.html" import pic_field with context %}
   <dialog class="modal loot-add-dlg" id="loot-add" aria-labelledby="loot-add-t">
     <form method="post" action="{{ url_for('loot_action', cid=c.id) }}" class="loot-add-form" data-mode="add">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -788,6 +789,7 @@
             <input name="r___unid_name" maxlength="80" placeholder="видимое: «Странный меч»" aria-label="Видимое название неопознанного предмета" class="la-unid">
             <label class="la-chip" title="Скрыто от игроков и после опознания"><input type="checkbox" name="r___cursed" value="1"><span>проклят</span></label>
             <span class="la-cat" hidden>✓ из справочника</span>
+            {{ pic_field('r___') }}
           </div>
           <textarea class="la-notes" name="r___notes" maxlength="1000" rows="1" placeholder="Описание (необязательно): светится в темноте, гравировка «Для М.»…"></textarea>
         </fieldset>
@@ -896,7 +898,8 @@
 {% include "_pack_dialog.html" %}{# «Распаковать набор» (static/packs.js) #}
 <script src="{{ asset('hero-inv.js') }}" defer></script>
 {% endif %}
-<script type="application/json" id="res-suggest-data">{{ res_suggest()|tojson }}</script>{# «Свой ресурс» трекера: зелья, расходники, боеприпасы (suggest.js) #}
+<script type="application/json" id="res-suggest-data">{{ res_suggest(c.id)|tojson }}</script>{# «Свой ресурс» трекера: зелья, расходники, боеприпасы (suggest.js) #}
+<script src="{{ asset('magic-names.js') }}" defer></script>
 <script src="{{ asset('party.js') }}" defer></script>
 {% if is_admin %}<script src="{{ asset('night.js') }}" defer></script><script src="{{ asset('downtime.js') }}" defer></script>{% endif %}
 <script src="{{ asset('chapter.js') }}" defer></script>

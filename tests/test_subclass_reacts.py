@@ -86,7 +86,7 @@ eac = gm.get(f"/campaign/{cid}/attack/info?actor=en:{gob}&target=pc:{torin}&src=
 j = roll(torin, 19)
 p = prompt(pl)
 ok(j["wait"] and p and [o["id"] for o in p["offers"]] == ["fx:warding_flare"], f"по жрецу света попали — «Защищающая вспышка?»: {p and p['offers']}")
-ok("помеха" in p["offers"][0]["text"] and "Защищающая вспышка" in p["offers"][0]["text"], "в окне — что сделает и чем платит")
+ok("помеха" in p["offers"][0]["text"] and "осталось применений: " in p["offers"][0]["text"], "в окне — что сделает и чем платит")
 answer(pl, p, "fx:warding_flare")
 s = gm.get(j["wait"]["url"]).get_json()
 ok(s["status"] == "answered" and s["redo"] == "dis" and s.get("redo_url"), f"Мастеру — «второй к20»: {s}")

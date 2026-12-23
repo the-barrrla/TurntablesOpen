@@ -115,7 +115,7 @@
       pop.querySelector('.gl-pop-h').textContent = t.term;
       pop.querySelector('.gl-pop-t').textContent = t.text;
       var a = pop.querySelector('a');
-      a.href = (terms && url.replace(/\.json$/, '')) + '/' + encodeURIComponent(t.id);
+      a.href = (terms && url.replace(/\.json.*$/, '')) + '/' + encodeURIComponent(t.id);
       a.textContent = 'В справочнике →';
     }
     pop.querySelector('.gl-pop-x').addEventListener('click', function () { close(true); });
@@ -147,6 +147,10 @@
   window.addEventListener('resize', function () { close(false); });
   window.addEventListener('scroll', function () { if (pop) place(); }, true);
   document.addEventListener('gloss:scan', function (e) { scanAll(e.detail); });
+  document.addEventListener('screen:saved', function (e) {       // Мастер поправил текст: подсказки берём заново
+    if (!e.detail.gloss) return;
+    close(false); url = e.detail.gloss; loading = null; forms = []; rx = null;
+  });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { scanAll(); });
   else scanAll();
 })();

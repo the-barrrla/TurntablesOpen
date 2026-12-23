@@ -8,7 +8,7 @@
 <article class="updp" data-updp>
   <nav class="updp-crumbs" aria-label="Навигация"><a href="{{ url_for('updates_page', v=r.version) }}">{{ icon('u-chev-l') }} Все обновления</a></nav>
   <header class="updp-hero">
-    <p class="updp-kicker"><span>Версия {{ r.version }}</span>{% if r.date %}<span>{{ r.date }}</span>{% endif %}{% if r.n == updates_current %}<span class="badge">у вас</span>{% endif %}</p>
+    <p class="updp-kicker"><span>Версия {{ r.version }}</span>{% if r.date %}<span>{{ r.date }}</span>{% endif %}{% if r.version == updates_current %}<span class="badge">у вас</span>{% endif %}</p>
     <h1>{{ p.title or ('Что нового в версии ' ~ r.version) }}</h1>
     {% if p.lead %}<p class="updp-lead">{{ p.lead|upd_inline }}</p>{% endif %}
     <nav class="updp-toc" aria-label="Разделы">{% for s in p.sections %}<a href="#{{ s.id }}"{% if s.soon %} class="updp-toc-soon"{% endif %}>{{ s.title }}</a>{% endfor %}</nav>

@@ -241,8 +241,8 @@ def install(a):
         for e in foes[:20]:
             ref = e.get("enemy_ref") or ""
             if not ref and e.get("enemy_pick"):
-                want = (e.get("enemy_pick") or "").replace("★", "").strip().lower()
-                ref = next((p["ref"] for p in a.bestiary.picker(get_db()) if p["name"].replace("★", "").strip().lower() == want), "")
+                want = a.bestiary.fold(e.get("enemy_pick"))
+                ref = next((p["ref"] for p in a.bestiary.picker(get_db()) if a.bestiary.fold(p["name"]) == want), "")
             xp = mon_xp(ref)
             n = max(1, min(20, int(e.get("enemy_count") or 1)))
             if xp:

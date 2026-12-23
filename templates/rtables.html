@@ -20,7 +20,7 @@
     <a class="rt-card" href="{{ url_for('rtable_view', cid=c.id, tkey=t.key) }}" data-name="{{ t.name|lower }}">
       <span class="rt-die" aria-label="кость">к{{ t.die }}</span>
       <span class="rt-card-main"><b>{{ t.name }}</b>
-        <small class="muted">{{ t.rows|length }} {{ t.rows|length|plural('строка', 'строки', 'строк') }}, {{ 'встроенная' if t.builtin else ('копия' if t.src else 'своя') }}</small></span>
+        <small class="muted">{{ t.rows|length }} {{ t.rows|length|plural('строка', 'строки', 'строк') }}, {{ 'встроенная' if t.builtin else ('копия' if t.src else 'своя') }}{{ ', для погони' if t.chase }}</small></span>
     </a>
     {% endfor %}
   </div>

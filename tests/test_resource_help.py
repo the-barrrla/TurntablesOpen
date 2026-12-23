@@ -131,13 +131,13 @@ ok(json.loads(raw) == RH.suggestions() and 'data-suggest="res" data-suggest-list
    "на «Отряде» — поле «Свой ресурс» с поиском и список предметов для него")
 
 # справочник: у палочки — редкость, настройка и заряды; ссылка из карточки ведёт на её страницу
-ref = pl2.get("/ref/gear/wand-of-fireballs").get_data(as_text=True)
-ok("Палочка огненных шаров" in ref and "редкий, требует настройки заклинателем" in ref and "<dt>Заряды</dt>" in ref
+ref = pl2.get("/ref/gear/wand-of-fireballs", follow_redirects=True).get_data(as_text=True)
+ok("Палочка огненных шаров" in ref and "редкий, требуется настройка заклинателем" in ref and "<dt>Заряды</dt>" in ref
    and "на рассвете возвращается 1к6+1" in ref, "страница палочки в справочнике: редкость, настройка, заряды")
-lst = pl2.get("/ref/gear").get_data(as_text=True)
+lst = pl2.get("/ref/magic").get_data(as_text=True)
 ok("Зелье невидимости" in lst and "Свиток заклинания (9 круг)" in lst and "Магические предметы" in lst
-   and "Посох магов" in lst, "новые предметы — в списке справочника снаряжения")
-ref = pl2.get("/ref/gear/staff-of-power").get_data(as_text=True)
+   and "Посох магов" in lst, "новые предметы — в списке магических предметов")
+ref = pl2.get("/ref/magic/staff-of-power").get_data(as_text=True)
 ok("<dt>Заряды</dt><dd>20, на рассвете возвращается 2к8+4; после последнего заряда — к20: на «1» посох теряет" in ref
    and ref.count('<p class="ref-text" data-gloss>') == 5, "посох силы: заряды, что будет на «1», описание по абзацам")
 

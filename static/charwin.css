@@ -111,6 +111,8 @@
 .cw2 .picker-list .pk-name { font-size: var(--fs-base); }
 .cw2 .picker-detail { top: 5rem; padding: 1.1em 1.3em 1.2em; border-radius: var(--r-xl); background: var(--panel); border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
   box-shadow: 0 1.2em 2.4em -1.6em #000; animation: cw-in .2s ease-out; }
+/* список черт длинный: описание едет рядом с нажатой строкой (overflow: hidden раздела мешал ему прилипать) */
+.cw2 #sec-feats { overflow: clip; }
 .cw2 .picker-detail .x { top: .55em; right: .6em; width: 2rem; height: 2rem; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--border); background: var(--bg); line-height: 1; }
 @media (hover: hover) { .cw2 .picker-detail .x:hover { color: var(--text); border-color: var(--accent); } }
 .cw2 .picker-detail h3 { font-size: var(--fs-xl); }
@@ -393,7 +395,7 @@
   .cw2 .rl.cur { border-color: var(--accent); }
   .cw2 .acc-item { scroll-margin-top: 7.2rem; }
   .cw2 .picker.has-detail, .cw2 .pk-cards.has-detail { grid-template-columns: minmax(0, 1fr); }
-  .cw2 .picker-detail { position: static; }
+  .cw2 .picker-detail { position: relative; top: auto; }      /* relative — крестик держится за карточку */
   .cw2 .pk-act { bottom: .4em; }
 }
 @media (max-width: 700px) {

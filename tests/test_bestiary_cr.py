@@ -18,7 +18,7 @@ STATIC = HERE.parent / "static"
 gm, pl = client("gm", admin=True, create=False), client("pl", create=False)
 
 # 1. расчёт — в Node, на всех существах бестиария
-forms = [A.bestiary.form_values(m) for m in A.bestiary.SRD]
+forms = [dict(A.bestiary.form_values(m), from_book="env" in m) for m in A.bestiary.SRD]      # из turntables/monster_books
 dump = HERE / "mon_cr_srd.json"
 dump.write_text(json.dumps(forms, ensure_ascii=False), encoding="utf-8")
 try:

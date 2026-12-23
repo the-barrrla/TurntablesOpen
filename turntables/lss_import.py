@@ -39,6 +39,8 @@ from turntables import classes_data
 from turntables import dnd_data as D
 from turntables import hero_limit
 from turntables import inventory as I
+from turntables import lss_skills
+from turntables import magic_items as MI
 from turntables import proficiencies as P
 from turntables import homebrew as HB
 
@@ -161,6 +163,8 @@ def _idx(name):
             rows += [(re.split(r"\s*[(,]", x["name"])[0], x) for x in src if re.search(r"[(,]", x["name"])]
             rows += [(x["en"], x) for x in src if x.get("en")]
             _IDX[name] = _Index(rows)
+        elif name == "magic":               # магические предметы — готовыми названиями: «Длинный меч +1», «Плащ защиты»
+            _IDX[name] = _Index(MI.lookup_rows())
         elif name == "prof":
             known = P.index()
             _IDX[name] = {k: _Index([(r["name"].replace("Спасброски: ", ""), r) for r in known.values() if r["kind"] == k]
@@ -543,10 +547,13 @@ def _catalog(name):
     idx = _idx("items")
     name = str(name or "").strip().rstrip(".").strip()
     rid = HB.alias_rid("item", name)
-    if rid and (rid in I.WEAPONS or rid in I.ARMOR or rid in I.GEAR):
-        return I.WEAPONS.get(rid) or I.ARMOR.get(rid) or I.GEAR[rid]
+    if rid and (rid in I.WEAPONS or rid in I.ARMOR or rid in I.GEAR or rid in I.MAGIC):
+        return I.WEAPONS.get(rid) or I.ARMOR.get(rid) or I.GEAR.get(rid) or I.MAGIC[rid]
     hit = idx.find(name) or idx.find(re.sub(r"\bброн[а-яё]*", "доспех", name, flags=re.I))
     if hit or not _key(name):
+        return hit
+    hit = _idx("magic").find(name)
+    if hit:
         return hit
     low = _plain(name)
     for f in FILLERS:
@@ -822,11 +829,31 @@ def _feature_names(calc):
 
 
 def _para_title(p):
+    own = lss_skills.caps_title(p)              # «БОЖЕСТВЕННЫЙ КАНАЛ: СИЯНИЕ РАССВЕТА - …» — так пишет сам сайт
+    if own:
+        return own
     p = re.sub(r"^(умение предыстории|черта)\s*:\s*", "", p.strip(), flags=re.I)
     caps = re.match(r"^((?:[А-ЯЁ]{2,}[ -]?){2,})\s+(?:\d|[А-ЯЁ]?[а-яё])", p)      # «СЖАТИЕ МАГИИ При накладывании…» — заголовок без знака
     if caps:
         return caps.group(1).strip()
     return re.split(r"\.\s|\s\((?=ур|\d)|\s[—–-]\s|:", p, maxsplit=1)[0]        # «Могильные вопли (3к6)»
+
+
+def _by_group(paras):
+    """[(абзац, группа)]: группа — заголовок раздела, который сайт сам пишет в файл («Черты:», «Раса (Тифлинг):»), или ""."""
+    out, group = [], ""
+    for p in paras:
+        if lss_skills.is_group_title(p):
+            group = p.strip()
+        else:
+            out.append((p, group))
+    return out
+
+
+def drop_known(text, names, own=()):
+    """«Выбранные умения» из файла без того, что у героя уже есть: names — названия его умений, own — его свои строки."""
+    names, own = {_key(n) for n in names}, {_key(x) for x in own}
+    return "\n".join(p for p in str(text or "").split("\n") if _key(p) not in own and _key(_para_title(p)) not in names)
 
 
 def _item_form(name, hit, qty, note, weapon=None):
@@ -952,7 +979,7 @@ def build(h, clean, methods=("standard", "pointbuy", "manual"), pb_total=D.POINT
     lss_saves = {a for a, s in (d.get("saves") or {}).items() if isinstance(s, dict) and s.get("isProf") and a in ABIL_NAME}
 
     # черты: «Черта: …» из выгрузки сайта и абзацы, озаглавленные названием черты
-    feat_paras = doc_paras(text.get("features")) + doc_paras(text.get("traits"))
+    feat_paras = doc_paras(text.get("features")) + [p for p, g in _by_group(doc_paras(text.get("traits"))) if g in ("", "Черты:")]
     feats = []
     for p in feat_paras:
         t = _para_title(p)
@@ -1072,11 +1099,11 @@ def build(h, clean, methods=("standard", "pointbuy", "manual"), pb_total=D.POINT
     # умения: то, что сайт знает сам, не повторяем
     calc_names = _feature_names(D.compute(clean(raw)))
     kept, known_n = [], 0
-    paras = doc_paras(text.get("traits")) + doc_paras(text.get("features"))
+    paras = [p for p, _g in _by_group(doc_paras(text.get("traits")))] + doc_paras(text.get("features"))
     titles = [_key(_para_title(p)) for p in paras]
     for i, p in enumerate(paras):
         # за умением идёт абзац без своего названия («Если вы потратите 1 минуту…») — его пояснение: не отрываем от заголовка
-        tail = i + 1 < len(paras) and titles[i + 1] not in calc_names and len(titles[i + 1].split()) > 5
+        tail = i + 1 < len(paras) and titles[i + 1] not in calc_names and len(titles[i + 1].split()) > 5 and not lss_skills.caps_title(p)
         if titles[i] in calc_names and not tail:
             known_n += 1
         else:
@@ -1244,7 +1271,8 @@ def alias_targets(kind):
     if kind in ("language", "tool"):
         return {r["name"]: r["id"].split(":", 1)[1] for r in HB.seen_catalog(list(P.index().values())) if r["kind"] == kind}
     eq = HB.seen_equipment()
-    return {x["name"]: x["id"] for src in ("weapons", "armor", "gear") for x in eq[src]}
+    return {**{x["name"]: x["id"] for x in HB.seen("item", I.MAGIC.values())},
+            **{x["name"]: x["id"] for src in ("weapons", "armor", "gear") for x in eq[src]}}
 
 
 def alias_lists():
@@ -1257,7 +1285,7 @@ def alias_lists():
                      if r["kind"] == kind]
     eq = HB.seen_equipment()
     out["item"] = [{"v": x["name"], "h": h} for src, h in (("weapons", "оружие"), ("armor", "доспех"), ("gear", "снаряжение"))
-                   for x in eq[src]]
+                   for x in eq[src]] + [{"v": x["name"], "h": "магический предмет"} for x in HB.seen("item", I.MAGIC.values())]
     return out
 
 

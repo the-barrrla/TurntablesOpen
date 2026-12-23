@@ -110,7 +110,15 @@
         <label id="cast-way-field" hidden>Как накладывает
           <select name="cast_way" id="cast_way"></select></label>
         <p class="muted small" id="cast-way-hint" hidden></p>
+        {% set hd = feat_hit_dice(opts.ch) if opts.is_pc else None %}
+        {% if hd and hd.cast %}{# «Искажённая метка»: кость хитов вместе с заклинанием метки (turntables/feat_dice.py) #}
+        <div class="row" id="hd-cast" data-res="{{ hd.res }}" hidden>
+          <label class="small-f">Кость хитов к{{ hd.die }} <input name="hd_cast" type="number" min="1" max="{{ hd.die }}" inputmode="numeric" autocomplete="off" placeholder="—"{{ ' disabled' if not hd.left }}></label>
+          <label>Кому урон, если нечётное <select name="hd_who"{{ ' disabled' if not hd.left }}><option value="random">случайному в 30 фт.</option>{% for p in parts if p.key != actor_key %}<option value="{{ p.key }}">{{ p.name }}</option>{% endfor %}<option value="self">рядом никого — мне</option></select></label>
+        </div>
+        <p class="muted small" id="hd-cast-hint" hidden>{{ hd.cast }}, по желанию{{ ' (осталось костей: ' ~ hd.left ~ ')' if hd.left else ': костей хитов не осталось' }}. Чётное — столько временных хитов вам, нечётное — столько урона силовым полем.</p>{% endif %}
         <p class="small spell-nums-hint" id="spell-nums-hint"></p>
+        {% if opts.is_pc %}<div class="small" id="spell-feats" data-tips='{{ feat_spell_tips(opts.ch)|tojson }}'></div>{% endif %}
         <p class="small spell-auto-hint" id="spell-auto-hint" hidden></p>
         <div class="row spell-extra" id="spell-extra" hidden>{# поля заклинаний, которые сайт применяет сам (turntables/spell_effects.py) #}
           <label id="restore-field" hidden>Что снять <select name="restore" id="restore"></select></label>
@@ -214,6 +222,10 @@
           {% for k, n, rule in common_actions if k != 'disarm' or dis_on %}<option value="{{ k }}" data-rule="{{ rule }}">{{ n }}</option>{% endfor %}
         </select></label>
         <p class="muted small" id="common-rule"></p>
+        {% set hd = feat_hit_dice(opts.ch) if opts.is_pc else None %}
+        {% if hd and hd.dodge %}<div class="ca" data-ca="dodge" hidden>
+          <label class="small-f">Кость хитов к{{ hd.die }} <input name="hd_dodge" type="number" min="1" max="{{ hd.die }}" inputmode="numeric" autocomplete="off" placeholder="—"{{ ' disabled' if not hd.left }}></label>
+          <p class="muted small">{{ hd.dodge }}, по желанию{{ ' (осталось костей: ' ~ hd.left ~ ')' if hd.left else ': костей хитов не осталось' }}. Вернётся выпавшее {{ '%+d'|format(hd.con) }}, не меньше 1 хита.</p></div>{% endif %}
         <div class="ca" data-ca="help" hidden><div class="row">
           <label>Кому помогает <select name="help_ally">{% for p in parts if p.key != actor_key %}<option value="{{ p.key }}">{{ p.name }}</option>{% endfor %}</select></label>
           <label>Против кого <select name="help_vs"><option value="">— в проверке, не в атаке —</option>{% for p in parts if p.key != actor_key %}<option value="{{ p.key }}">{{ p.name }}</option>{% endfor %}</select></label></div></div>
@@ -702,6 +714,8 @@
     var sel = document.getElementById('cast_way'), slot = document.getElementById('slot'), hint = document.getElementById('cast-way-hint');
     var w = s && (s.ways || []).filter(function (x) { return x.id === sel.value; })[0];
     var manual = !w || w.slot === 'manual', bySlot = w && w.slot === 'any';
+    var hd = document.getElementById('hd-cast');       // «Искажённая метка»: поле — только когда заклинание идёт через метку
+    if (hd) { hd.hidden = document.getElementById('hd-cast-hint').hidden = !w || w.res !== hd.dataset.res; if (hd.hidden) f.hd_cast.value = ''; }
     if (slot) {
       var best = Array.prototype.find.call(slot.options, function (op) { return /^\d$/.test(op.value) && +op.value >= s.level; });
       var pact = Array.prototype.some.call(slot.options, function (op) { return op.value === 'pact'; });
@@ -726,8 +740,15 @@
     if (dc && own) { dc.value = A.dc; dc.dataset.gift = '1'; }
     return A;
   }
+  // черты и умения, которые меняют выбранное заклинание (turntables/feat_hints.py)
+  function spellTips(s) {
+    var box = document.getElementById('spell-feats'); if (!box) return;
+    var n = s && s.nums || s && s.kind || {}, on = !s ? [] : JSON.parse(box.dataset.tips).filter(function (t) { return t.en ? s.en === t.en : t.dt ? n.dt === t.dt : !!n.atk; });
+    box.innerHTML = on.map(function () { return '<p class="feat-tip">' + window.ic('u-feature') + ' <span></span></p>'; }).join('');
+    box.querySelectorAll('.feat-tip span').forEach(function (e, i) { e.textContent = on[i].t; });
+  }
   function applyNums(s) {
-    spellNums(s); critFlag();
+    spellNums(s); critFlag(); spellTips(s);
     f.dataset.spdice = '';                     // кости урона с учётом ячейки: для крита (static/damage.js)
     var h = document.getElementById('spell-nums-hint'); if (!h) return;
     if (!s) { h.textContent = ''; return; }

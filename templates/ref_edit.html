@@ -3,7 +3,7 @@
    Отправляется одно поле data — JSON вида; сервер проверяет его (homebrew.clean) и хранит только отличия. #}
 {% extends "base.html" %}
 {% block title %}{{ title }}{% if v.name %} — {{ v.name }}{% endif %} · Справочник{% endblock %}
-{% block head_extra %}<link rel="stylesheet" href="{{ asset('homebrew.css') }}">{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('homebrew.css') }}">{% if sec == 'magic' %}<link rel="stylesheet" href="{{ asset('magic-items.css') }}">{% endif %}{% endblock %}
 {% block mainclass %}container hb-page{% endblock %}
 {% block content %}
 {% set back = url_for('ref_section', sec=sec, rid=rid) if rid else url_for('ref_section', sec=sec) %}
@@ -16,9 +16,15 @@
   </div>
   <p class="hb-lead">
     {%- if rid and not own %}Изменения действуют на всём сайте: лист героя, конструктор, повышение уровня, экспорт. У изменённого поля появляется «↺» — вернуть справочное значение.
-    {%- elif src %}Своя запись на основе «{{ src.name }}». Справочная остаётся как была.{% if kind == 'race' %} Числа, которые сайт считает сам, переходят вместе с особенностями: уберёте особенность — пропадёт и её расчёт. Правка текста числа не меняет.{% elif kind == 'background' and v.like and src.spec %} Выбор специализации тоже остаётся.{% elif kind == 'feat' and v.like %} Правила, которые сайт считает сам (бонусы в бою, КД, подсказки к броскам, выборы), остаются и после правки описания. Не нужны — создайте черту с нуля.{% endif %}
+    {%- elif src %}Своя запись на основе «{{ src.name }}». Справочная остаётся как была.{% if kind == 'race' %} Числа, которые сайт считает сам, переходят вместе с особенностями: уберёте особенность — пропадёт и её расчёт. Правка текста числа не меняет.{% elif kind == 'background' %} Всё, что даёт основа, уже стоит в форме — меняйте что угодно.{% elif kind == 'feat' and v.like %} Правила, которые сайт считает сам (бонусы в бою, КД, подсказки к броскам, выборы), остаются и после правки описания. Не нужны — создайте черту с нуля.{% endif %}
+    {%- elif tpl %}{{ tpl.name }}. {{ tpl.hint }}
     {%- else %}Своя запись появится в справочнике и в выборе у героев — во всех кампаниях.{% endif %}
+    {%- if variants %} У этого предмета есть варианты ({{ variants|map(attribute='name')|join(', ') }}): здесь правится общее для всех, свои числа варианта остаются.{% endif %}
   </p>
+  {% if sec == 'magic' and src and src.variants %}
+  <nav class="mg-pick" aria-label="Вариант образца"><span>Вариант:</span>
+    {% for x in src.variants %}<a class="chip{{ ' active' if src.var and x.k == src.var.k }}" href="{{ url_for('hb_new', sec='magic', v=x.k, b=src.base_id or none, **{'from': src.id}) }}"{% if src.var and x.k == src.var.k %} aria-current="true"{% endif %}>{{ x.name }}</a>{% endfor %}
+  </nav>{% endif %}
 </header>
 
 {% if errors %}
@@ -40,6 +46,6 @@
   </div>
 </form>
 <script type="application/json" id="hb-init">{{ {'kind': kind, 'section': v.section if kind == 'item' else '', 'v': v, 'base': base,
-  'errors': errors, 'opts': opts, 'names': field_names, 'own': own, 'isNew': not rid, 'itemSec': item_sec}|tojson }}</script>
+  'errors': errors, 'opts': opts, 'names': field_names, 'own': own, 'isNew': not rid, 'itemSec': item_sec, 'auto': (tpl or {}).get('auto', false)}|tojson }}</script>
 <script src="{{ asset('homebrew.js') }}" defer></script>
 {% endblock %}

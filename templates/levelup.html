@@ -9,7 +9,7 @@
     {% if pk.options|length > 10 %}<input type="search" class="lu-search lu-pick-q" placeholder="Поиск">{% endif %}
     <div class="lu-pick-list" data-max="{{ pk.need if pk.need else 0 }}">
       {% for o in pk.options %}{% if o.group and (loop.first or o.group != pk.options[loop.index0 - 1].group) %}<div class="trk-label" style="grid-column: 1 / -1">{{ o.group }}</div>{% endif %}
-      <label class="check" data-name="{{ (o.name ~ ' ' ~ o.desc)|lower }}"{% if o.classes %} data-classes="{{ o.classes|join(' ') }}"{% endif %}><input type="checkbox" name="pick:{{ pk.set }}" value="{{ o.id }}" {{ 'checked' if o.id in form.getlist('pick:' ~ pk.set) }}>
+      <label class="check" data-name="{{ (o.name ~ ' ' ~ o.desc)|lower }}"{% if o.classes %} data-classes="{{ o.classes|join(' ') }}"{% endif %}{% if o.needs %} data-needs="{{ o.needs }}" hidden{% endif %}><input type="checkbox" name="pick:{{ pk.set }}" value="{{ o.id }}" {{ 'checked' if o.id in form.getlist('pick:' ~ pk.set) }}>
         <span><b>{{ o.name }}</b>{% if o.src and o.src != 'PHB' %} <span class="src-tag" title="{{ sources[o.src] }}">{{ o.src }}</span>{% endif %}{% if o.req %} <span class="muted small">({{ o.req }})</span>{% endif %}<span class="opt-desc">{{ o.desc }}</span></span></label>
       {% else %}<p class="muted small">Подходящих вариантов нет.</p>{% endfor %}
     </div>
@@ -371,6 +371,12 @@
       }
       d.hidden = !on;
       if (!on) d.querySelectorAll('input[type=checkbox]').forEach(function (c) { c.checked = false; });
+      d.querySelectorAll('label[data-needs]').forEach(function (l) {   // компетентность в навыке, взятом этой же чертой
+        var got = d.querySelector('input[value="' + l.dataset.needs + '"]:checked');
+        if (!got) { l.hidden = true; l.querySelector('input').checked = false; }
+        else if (l.dataset.shown !== '1') l.hidden = false;
+        l.dataset.shown = got ? '1' : '';
+      });
     });
   }
   syncNested();
@@ -522,6 +528,7 @@
     if (!e.target.classList.contains('lu-pick-q')) return;
     var v = e.target.value.trim().toLowerCase();
     e.target.nextElementSibling.querySelectorAll('label').forEach(function (l) { l.hidden = v && l.dataset.name.indexOf(v) < 0; });
+    syncNested();
   });
 })();
 </script>

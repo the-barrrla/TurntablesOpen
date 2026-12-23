@@ -1,8 +1,8 @@
 {# Ширма Мастера: боковая панель на «Отряде» — разделы-шпаргалки и глоссарий, не уходя со страницы.
    Разделы — turntables/rules_screen.py, содержимое подгружается из справочника (/ref/rules/<id>?frag=1); static/gm-screen.js.
    Нужна c (кампания). #}
-{% set gms_home = gm_screen_summary(c.id) %}
-<dialog class="gms" id="gm-screen" aria-labelledby="gms-t" data-gms
+{% import "_gm_screen_list.html" as gl %}
+<dialog class="gms" id="gm-screen" aria-labelledby="gms-t" data-gms data-camp="{{ c.id }}"
         data-rules="{{ url_for('ref_section', sec='rules') }}" data-gloss-url="{{ url_for('ref_section', sec='glossary') }}">
   <div class="gms-head">
     {{ icon('u-book') }}<h2 id="gms-t">Ширма</h2>
@@ -12,25 +12,14 @@
   <div class="gms-search">
     <label class="wk-search">{{ icon('u-search') }}<input type="search" placeholder="Раздел или термин: укрытие, схвачен…" aria-label="Поиск по ширме" autocomplete="off" data-gms-q></label>
   </div>
-  <div class="gms-body">
+  <div class="gms-body" data-scr-camp="{{ c.id }}">
     <div class="gms-index" data-gms-index>
-      {% if gms_home %}
-      <div class="ref-camp gms-camp">
-        <p class="ref-camp-h">{{ icon('u-flag') }} Хоумрулы кампании</p>
-        <ul>{% for text, sid in gms_home %}<li>{{ text }}</li>{% endfor %}</ul>
-      </div>
-      {% endif %}
+      <div data-gms-camp>{{ gl.camp_box(c.id) }}</div>
+      {% if gm_screen_changed(c.id) is not none %}<button type="button" class="gms-item gms-changed" data-gms-open="rules/changes">{{ icon('u-edit') }}<span><b>Что изменено</b><small>Ваши тексты, хоумрулы и разделы</small></span><span class="count" data-gms-changed{{ ' hidden' if not gm_screen_changed(c.id) }}>{{ gm_screen_changed(c.id) }}</span></button>{% endif %}
       <p class="gms-grp" data-gms-pinned-h hidden>Закреплено</p>
       <ul class="gms-list gms-pinned" data-gms-pinned></ul>
-      {% set ns = namespace(g='') %}
-      <ul class="gms-list" data-gms-list>
-        {% for s in gm_screen_sections() %}
-        {% if s.group != ns.g %}{% set ns.g = s.group %}<li class="gms-grp" data-gms-grp>{{ s.group }}</li>{% endif %}
-        <li data-n="{{ (s.title ~ ' ' ~ s.lead)|lower }}" data-gms-sec="{{ s.id }}">
-          <button type="button" class="gms-item" data-gms-open="rules/{{ s.id }}">{{ icon(s.icon) }}<span><b>{{ s.title }}</b><small>{{ s.lead }}</small></span><i class="gms-pin-ic" aria-label="закреплено" hidden>★</i></button>
-        </li>
-        {% endfor %}
-      </ul>
+      <ul class="gms-list" data-gms-list>{{ gl.items(c.id) }}</ul>
+      {% if gm_screen_changed(c.id) is not none %}<button type="button" class="btn btn-small btn-ghost gms-add" data-scr-own="sec">{{ icon('u-plus') }} Свой раздел</button>{% endif %}
       <p class="gms-grp" data-gms-terms-h hidden>Термины</p>
       <ul class="gms-list" data-gms-terms></ul>
       <p class="muted small" data-gms-empty hidden>Ничего не нашлось.</p>
@@ -44,4 +33,4 @@
     </div>
   </div>
 </dialog>
-<script src="{{ asset('gm-screen.js') }}" data-gloss-json="{{ url_for('ref_glossary_json') }}" defer></script>
+<script src="{{ asset('gm-screen.js') }}" data-gloss-json="{{ gloss_url(c.id) }}" defer></script>

@@ -73,7 +73,7 @@
             <optgroup label="{{ 'Остальные' if r.spells.fit else 'Заклинания этого круга' }}">{% for s in r.spells.rest %}<option value="Свиток заклинания: {{ s }}">{{ s }}</option>{% endfor %}</optgroup>
           </select>
           {% else %}
-          <input type="text" name="r{{ loop.index0 }}_name" value="{{ r.name }}" maxlength="80"{% if r.own %} data-own{% endif %}>
+          <input type="text" name="r{{ loop.index0 }}_name" value="{{ r.name }}" maxlength="80"{% if r.own %} data-own autocomplete="off" data-suggest="k" data-suggest-list="gn-magic-{{ r.rarity }}" data-suggest-max="200" data-suggest-blank="{{ r.name }}"{% endif %}>
           {% endif %}
         </label>
         <label class="gn-row-qty"><span aria-hidden="true">×</span><span class="sr-only">Количество</span>
@@ -82,6 +82,7 @@
       </li>
       {% endfor %}
     </ul>
+    {% for g in res.rows|selectattr('pick', 'defined')|groupby('rarity') %}<script type="application/json" id="gn-magic-{{ g.grouper }}">{{ {'k': g.list[0].pick}|tojson }}</script>{% endfor %}
     {% endif %}
     {% if res.coins %}
     <div class="gn-coins" role="group" aria-label="Монеты">

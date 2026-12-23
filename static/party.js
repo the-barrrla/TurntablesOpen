@@ -215,9 +215,17 @@
   // окошко подсказок из справочника под полем названия (вместо системного списка браузера)
   function laCat(f) {
     if (!f._cat) { var el = f.querySelector('.la-cat-data'); try { f._cat = el ? JSON.parse(el.textContent) : []; } catch (e) { f._cat = []; } }
+    if (!f._magic && window.magicNames && f.closest('dialog[open]')) {     // магические предметы справочника — при открытии окна
+      f._magic = true;
+      window.magicNames().then(function (all) {
+        var have = {}; f._cat.forEach(function (o) { have[o.n] = 1; });
+        all.forEach(function (x) { if (!have[x.n]) f._cat.push({n: x.n, g: 'm', i: x.m, w: 0}); });
+        laSum(f); if (laInput && document.activeElement === laInput) laOpen(laInput);
+      });
+    }
     return f._cat;
   }
-  var LA_GROUPS = {w: ['Оружие', 'u-combat'], a: ['Доспехи и щиты', 'u-shield'], g: ['Снаряжение', 'u-backpack']};
+  var LA_GROUPS = {w: ['Оружие', 'u-combat'], a: ['Доспехи и щиты', 'u-shield'], g: ['Снаряжение', 'u-backpack'], e: ['Огнестрел и взрывчатка', 'u-combat'], m: ['Магические предметы', 'u-magic']};
   var laPop = null, laInput = null, laIdx = -1;
   function laClose() { if (laPop) { laPop.remove(); laPop = null; } laInput = null; laIdx = -1; }
   function laHi(s, q) {
@@ -226,7 +234,7 @@
   }
   function laOpen(inp) {
     var f = inp.closest('.loot-add-form'), q = inp.value.trim().toLowerCase();
-    var all = laCat(f), hits = all.filter(function (o) { return !q || o.n.toLowerCase().indexOf(q) >= 0; });
+    var all = laCat(f), hits = all.filter(function (o) { return q ? o.n.toLowerCase().indexOf(q) >= 0 : o.g !== 'e'; });
     hits.sort(function (a, b) { return (a.n.toLowerCase().indexOf(q) !== 0) - (b.n.toLowerCase().indexOf(q) !== 0); });
     if (q && hits.length === 1 && hits[0].n.toLowerCase() === q) hits = [];
     if (!hits.length) { laClose(); return; }
@@ -236,7 +244,7 @@
       if (laPop.showPopover) laPop.showPopover(); }
     laInput = inp; laIdx = -1;
     var html = '', g = null, k = 0;
-    ['w', 'a', 'g'].forEach(function (grp) {
+    ['w', 'a', 'g', 'e', 'm'].forEach(function (grp) {
       var part = hits.filter(function (o) { return o.g === grp; }).slice(0, 40);
       if (!part.length) return;
       html += '<div class="la-pop-h">' + LA_GROUPS[grp][0] + '</div>';
@@ -356,6 +364,12 @@
         if (b && b.name) { var h = document.createElement('input'); h.type = 'hidden'; h.name = b.name; h.value = b.value; f.appendChild(h); }
         f.submit();
       });
+  });
+  // [data-keep] — вписанное, но ещё не отправленное (урон рядом с «Применить») живое обновление страницы не стирает
+  var kept = {};
+  document.addEventListener('input', function (e) { if (e.target.dataset && e.target.dataset.keep) kept[e.target.dataset.keep] = e.target.value; });
+  document.addEventListener('live:refreshed', function () {
+    document.querySelectorAll('[data-keep]').forEach(function (x) { if (!x.value && kept[x.dataset.keep]) x.value = kept[x.dataset.keep]; });
   });
   document.addEventListener('live:refreshed', hideNudges);
   hideNudges();

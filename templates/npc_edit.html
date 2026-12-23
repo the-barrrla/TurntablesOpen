@@ -99,8 +99,7 @@
           {% for key, label, kind in fields if key in ('hp', 'ac') %}
           <label>{{ label }}{{ npc_input(key, form[key], genders) }}</label>
           {% endfor %}
-          <label class="grow">Взять из бестиария <input id="npc-beast" list="npc-beasts" placeholder="начните вводить: гоблин, волк…" autocomplete="off"></label>
-          <datalist id="npc-beasts"></datalist>
+          <label class="grow">Взять из бестиария <input id="npc-beast" data-suggest-src="{{ url_for('bestiary_picker') }}" placeholder="начните вводить: гоблин, волк…" autocomplete="off"></label>
         </div>
         <p class="muted small">Из бестиария берутся хиты и КД. Атаки будут в бою, у врага того же вида.</p>
       </section>

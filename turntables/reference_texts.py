@@ -2,6 +2,20 @@
 import json
 from pathlib import Path
 
+EDITS = {}          # (раздел, приставка, уровень, умение) → текст, который поправил Мастер (turntables/full_texts.py)
+_ORIGINAL = {}      # поправленный текст → справочный: правила сайт считает по справочному
+
+
+def set_originals(texts):
+    global _ORIGINAL
+    _ORIGINAL = texts
+
+
+def original(text):
+    """Справочный текст, что бы Мастер ни написал вместо него."""
+    return _ORIGINAL.get(text, text)
+
+
 _FEATURES = json.loads((Path(__file__).resolve().parent.parent / 'static' / 'class_reference.json').read_text(encoding='utf-8'))
 
 def feature_texts(domain, prefix, features):
@@ -10,7 +24,8 @@ def feature_texts(domain, prefix, features):
         record = _FEATURES[domain].get(f'{prefix}/{i}')
         if record is None or (record['local_level'], record['local_name']) != tuple(feature[:2]):
             raise ValueError(f'Source mapping must be reviewed: {domain}/{prefix}/{i}')
-        result.append((feature[0], feature[1], record['text'], *feature[3:]))
+        text = EDITS.get((domain, prefix, feature[0], feature[1])) or record['text']
+        result.append((feature[0], feature[1], text, *feature[3:]))
     return result
 
 

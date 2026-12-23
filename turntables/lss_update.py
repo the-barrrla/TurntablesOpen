@@ -111,9 +111,9 @@ def match_items(mine, theirs):
         k = L._key(f["name"])
         take(n, lambda i: L._key(i["name"]) == k)
     for n, f in enumerate(theirs):
-        srd = f["data"].get("srd")
+        srd, mid = f["data"].get("srd"), f["data"].get("mid")       # «Длинный меч +1» — не просто «Длинный меч»
         if srd and n not in pairs:
-            take(n, lambda i: i["data"].get("srd") == srd and not i["data"].get("unid"))
+            take(n, lambda i: (i["data"].get("srd"), i["data"].get("mid")) == (srd, mid) and not i["data"].get("unid"))
     return [(f, pairs.get(n, [])) for n, f in enumerate(theirs)], left
 
 
@@ -369,6 +369,12 @@ def install(a):
     def compare(ch, hero):
         rules = a.campaign_rules(ch["campaign_id"])
         res = L.build(hero, a.clean_character_data, rules["methods"], rules["pb_total"])
+        # умения, варианты и свои строки, которые сайт сам записал в файл (turntables/lss_skills.py), — не новость
+        mine = [r["name"] for g in a.lss_skills.groups(ch, a.class_passport(ch)) for r in g["rows"]]
+        own = a.lss_skills.load_picks(a.get_db(), ch["id"])["own"].split("\n")
+        for src in (ch["calc"].get("race"), ch["calc"].get("subrace")):         # полный текст особенностей расы — на второй странице файла
+            own += [p for t in (src or {}).get("traits") or [] for p in str(t[1]).split("\n")]
+        res["data"]["features"] = L.drop_known(res["data"].get("features"), mine + ["Дал Мастер", "Убрано у этого героя"], own)
         items, coins = a.load_items(ch["id"]), a.load_char_state(ch["id"]).get("coins") or {}
         data = a.clean_character_data(ch["data"])
         return res, items, coins, data, diff(ch["name"], data, items, coins, hero, res)

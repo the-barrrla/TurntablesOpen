@@ -21,7 +21,7 @@
   <div class="dt-liferow" data-row>
     <div class="dt-f"><label for="dtl-{{ n }}">{{ 'Уровень жизни' if not many else 'Сначала' if loop.first else 'Остальные дни' if loop.last else 'Потом' }}</label>
       <select id="dtl-{{ n }}" data-life="l">{% for lv in levels %}<option value="{{ lv[0] }}"{{ ' selected' if lv[0] == s.l }}>{{ lv[1] }} · {{ (lv[2]|dt_money ~ ' в день') if lv[2] else 'бесплатно' }}</option>{% endfor %}</select></div>
-    {% if s.l == 'aristo' %}<div class="dt-f dt-num"><label for="dtg-{{ n }}">Зм в день</label><input type="number" id="dtg-{{ n }}" data-life="gp" min="10" max="100000" value="{{ s.cp // 100 }}" inputmode="numeric"></div>{% endif %}
+    {% if s.l == 'aristo' %}<div class="dt-f dt-num"><label for="dtg-{{ n }}">Зм в день</label><input type="number" id="dtg-{{ n }}" data-life="gp" min="{{ R.life_price('aristo') // 100 }}" max="100000" value="{{ s.cp // 100 }}" inputmode="numeric"></div>{% endif %}
     {% if many and not loop.last %}<div class="dt-f dt-num"><label for="dtd-{{ n }}">Дней</label>{{ dt.stepper('', s.d, 1, t.days, id='dtd-' ~ n, attrs='data-life="d"') }}</div>
     {% elif many %}<div class="dt-f dt-num"><span class="dt-lab">Дней</span><output class="dt-rest" data-life="rest">{{ s.d }}</output></div>{% endif %}
     {% if many %}<button type="button" class="icon-btn" data-dt-lifedel aria-label="Убрать строку">{{ icon('u-close') }}</button>{% endif %}
@@ -45,7 +45,8 @@
     </div>
     {% else %}<p class="muted">Пока ничем: просто живёт все {{ t.days|dt_days }}. Так тоже можно.</p>{% endif %}
     {% if can %}
-    {% for w in v.works %}<button type="button" class="dt-ongo" data-dt-work="{{ w.id }}">{{ icon(w.ic) }}<span><b>Продолжить: {{ w.n }}</b><small>{{ w.done }} из {{ w['all']|dt_days }}</small></span>{{ icon('u-chev-r') }}<i style="--p: {{ w.pct }}%"></i></button>{% endfor %}
+    {% for w in v.works %}<button type="button" class="dt-ongo" data-dt-work="{{ w.id }}">{{ icon(w.ic) }}<span><b>Продолжить: {{ w.n }}</b><small>{{ w.done }} из {{ w['all']|dt_days }}</small></span>{{ icon('u-chev-r') }}<i style="--p: {{ w.pct }}%"></i></button>
+      {% if w.new %}<p class="dt-rework small"><span class="muted">По числам кампании теперь {{ w.new|dt_days }}{% if w.a == 'train' %}, цена дня тоже может смениться{% endif %}.</span> <button type="button" class="btn btn-small btn-ghost" data-dt="rework" data-work="{{ w.id }}">Пересчитать</button></p>{% endif %}{% endfor %}
     {% if v.free %}<button type="button" class="btn btn-ghost dt-add" data-dt-open>{{ icon('u-plus') }} Добавить занятие</button>{% elif v.acts %}<p class="muted small">Все дни заняты.</p>{% endif %}
     {% endif %}
   </section>
@@ -76,7 +77,7 @@
   {% elif x.rolls or x.comp %}
   <div class="dt-rlines">
     {% for r in x.rolls %}<div class="dt-rline"><span>{{ r.t }}</span><b{% if r.dc %} class="{{ 'good' if r.ok else 'bad' }}"{% endif %}>{{ r.total }}{% if r.dc %} <small>против {{ r.dc }}</small>{% endif %}</b></div>{% endfor %}
-    {% if x.comp %}<div class="dt-rline"><span>Осложнение</span><b{% if x.comp_v == 1 %} class="bad"{% endif %}>{{ x.comp_v }}{% if x.comp_v != 1 %} <small>обошлось</small>{% endif %}</b></div>{% endif %}
+    {% if x.comp %}<div class="dt-rline"><span>Осложнение</span><b{% if x.wrong %} class="bad"{% endif %}>{{ x.comp_v }}{% if not x.wrong %} <small>обошлось</small>{% endif %}</b></div>{% endif %}
   </div>
   {% endif %}
   {% if x.out %}{{ dt.outcome(x) }}{% elif x.rolled %}<p class="muted dt-hint">Записано. Мастер бросает за соперников.</p>{% endif %}

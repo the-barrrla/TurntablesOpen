@@ -13,8 +13,8 @@
 сцена добычи работают как при ручном добавлении. Структура добычи не менялась.
 
 Таблицы клада — простые правила этого сайта (не из книг): числа рассчитаны на четверых героев и
-пересчитываются на размер отряда. Списка магических предметов с редкостью в данных сайта нет (кроме зелий
-лечения), поэтому генератор называет редкость, а сам предмет Мастер вписывает; свитки берутся из
+пересчитываются на размер отряда. Магический предмет генератор называет редкостью, а сам предмет Мастер выбирает из
+раздела «Магические предметы» той же редкости (pick_magic) или вписывает свой; свитки берутся из
 справочника заклинаний сайта, зелья — из справочника снаряжения.
 
 Лавка: обычные товары — справочник снаряжения сайта (static/equipment.json) с его ценами, по виду и размеру
@@ -23,8 +23,9 @@
 он лежит у Мастера на «Отряде → Материалы», игроки видят его только после «Показать». Цены на магические
 товары и поправка за торг — простые правила этого сайта.
 
-Встреча: существа бестиария сайта по местности, уровню отряда и сложности. В данных бестиария мест обитания
-нет, поэтому списки «кто где водится» (TERRAINS) составлены здесь, простыми словами и по названиям бестиария.
+Встреча: существа бестиария сайта по местности, уровню отряда и сложности. У существ SRD мест обитания нет,
+поэтому списки «кто где водится» (TERRAINS) составлены здесь, простыми словами и по названиям бестиария; у существ
+из книг (turntables/monster_books) местность записана у них самих — TERRAIN_ENV.
 Сколько существ — считает прежний расчёт сложности встречи (turntables/vtt_prep.py: опыт врагов × множитель
 против порогов отряда). Получается таблица к20: Мастер вписывает бросок или выбирает строку сам. «Начать бой»
 открывает прежнее окно начала боя с этими врагами; «На поле» сохраняет группу врагов (таблица vtt_groups) —
@@ -55,6 +56,7 @@ from flask import flash, redirect, render_template, request, url_for
 from turntables import bestiary
 from turntables import dnd_data as D
 from turntables import inventory
+from turntables import magic_items as MI
 from turntables import random_tables as RT
 from turntables import vtt_prep as VP
 
@@ -252,7 +254,7 @@ def hoard(tier, heroes, coin_rolls, val_roll, item_roll, classes=()):
                              "spells": scroll_choices(s[1], classes)})
             else:
                 rows.append({"name": f"Магический предмет ({RARITY[s[1]]})", "kind": "magic", "qty": 1, "rarity": s[1], "magic": True,
-                             "notes": "", "hint": "впишите название: списка магических предметов на сайте нет", "own": True})
+                             "notes": "", "hint": "выберите предмет этой редкости или впишите свой", "own": True, "pick": pick_magic(s[1])})
     return {"coins": coins, "rows": rows, "notes": notes}
 
 
@@ -329,7 +331,7 @@ def cost_text(cost, pct=0):
 
 
 def shop_goods(kind, cap, magic_ok, pct=0):
-    """Обычные товары лавки из справочника снаряжения: [{name, base, price}] по названию."""
+    """Обычные товары лавки из справочника снаряжения: [{name, base, price}] по названию. Огнестрел, взрывчатку (opt) и вещи других книг (book) Мастер кладёт сам."""
     gear = list(inventory.GEAR.values())
     src = {"general": [g for g in gear if g["kind"] in ("gear", "ammo")],
            "smith": list(inventory.WEAPONS.values()) + list(inventory.ARMOR.values()) + [g for g in gear if g["kind"] == "ammo"],
@@ -339,7 +341,7 @@ def shop_goods(kind, cap, magic_ok, pct=0):
     out = []
     for d in src:
         cost = parse_cost(d.get("cost"))
-        if not cost or (cap is not None and cost["lo"] > cap) or (d.get("magic") and not magic_ok):
+        if not cost or d.get("opt") or d.get("book") or (cap is not None and cost["lo"] > cap) or (d.get("magic") and not magic_ok):
             continue
         out.append({"name": d["name"], "base": cost_text(cost), "price": cost_text(cost, pct)})
     return sorted(out, key=lambda g: g["name"].casefold())
@@ -351,6 +353,11 @@ def shop_magic_rows():
         what = inventory.GEAR[s[1]]["name"] if s[0] == "potion" else f"Свиток заклинания {s[1]} круга" if s[0] == "scroll" else f"{RARITY[s[1]].capitalize()} магический предмет"
         out.append({"lo": lo, "hi": hi, "label": RT.label(lo, hi, 100), "what": s, "n": n, "text": what + (f" × {n}" if n > 1 else "")})
     return out
+
+
+def pick_magic(rarity):
+    """Магические предметы справочника этой редкости — подсказки поля: [{v: название, h: тип}]."""
+    return [{"v": n, "h": MI.MTYPE[t].lower()} for t, names in MI.by_rarity(rarity).items() for n in names]
 
 
 def shop_magic(rolls, pct=0, classes=()):
@@ -368,7 +375,7 @@ def shop_magic(rolls, pct=0, classes=()):
             row = {"name": f"Свиток заклинания ({s[1]} круг)", "rarity": scroll_rarity(s[1]), "spells": scroll_choices(s[1], classes)}
         else:
             cp = MAGIC_GP[s[1]] * 100
-            row = {"name": f"Магический предмет ({RARITY[s[1]]})", "rarity": s[1], "own": True}
+            row = {"name": f"Магический предмет ({RARITY[s[1]]})", "rarity": s[1], "own": True, "pick": pick_magic(s[1])}
         row.update(qty=r["n"], roll=roll, base=price_text(cp), price=price_text(adjust(cp, pct)), text=r["text"], rarity_name=RARITY[row["rarity"]])
         out.append(row)
     return out
@@ -443,6 +450,11 @@ TERRAINS = [
         Кобольд; Гоблин"""),
 ]
 TERRAIN_NAMES = {k: name for k, name, _ in TERRAINS}
+# существа из книг (turntables/monster_books) знают свою местность сами — поле env; во встречи идут только основные книги:
+# остальные привязаны к своим мирам, и Мастер берёт их сам
+TERRAIN_ENV = {"forest": {"лес"}, "mountain": {"горы"}, "plain": {"луг", "холмы"}, "swamp": {"болото"}, "coast": {"побережье", "под водой"},
+               "desert": {"пустыня"}, "arctic": {"арктика"}, "dungeon": {"подземье"}, "city": {"город"}}
+ENV_BOOKS = ("Monster Manual", "Dungeon Master's Guide")
 OWN = "own"                                # «местность» из своих существ Мастера
 DIFFS = [("easy", "Лёгкий", 1), ("medium", "Средний", 2), ("hard", "Сложный", 3), ("deadly", "Смертельный", 4)]   # ступень расчёта vtt_prep (слова — как на поле)
 DIFF_BY = {k: (name, rank) for k, name, rank in DIFFS}
@@ -453,6 +465,14 @@ TABLE_DIE = 20
 def terrain_names(key):
     text = next(t for k, _, t in TERRAINS if k == key)
     return [" ".join(n.split()) for n in text.split(";") if n.strip()]
+
+
+def terrain_creatures(key):
+    """Существа местности: из списка TERRAINS и те из основных книг, у кого эта местность записана (поле env)."""
+    by = {m["name"]: m for m in bestiary.SRD}
+    names = dict.fromkeys(n for n in terrain_names(key) if n in by)
+    names.update(dict.fromkeys(m["name"] for m in bestiary.SRD if m["book"] in ENV_BOOKS and TERRAIN_ENV[key] & set(m.get("env") or ())))
+    return [by[n] for n in names]
 
 
 def mon_xp(m):
@@ -967,8 +987,7 @@ def install(a):
         if key == OWN:
             src = bestiary.all_monsters(db)[0]
         else:
-            by = {m["name"]: m for m in bestiary.SRD}
-            src = [by[n] for n in terrain_names(key) if n in by]
+            src = terrain_creatures(key)
         return [{"name": m["name"], "ref": bestiary.ref_of(m), "cr": str(m.get("cr", "")), "xp": mon_xp(m)} for m in src]
 
     def encounter_params(f, party):

@@ -22,11 +22,15 @@ def _named(label):
 def pieces(rec):
     """Что сайт считает сам по записи расы или подрасы: [(поле, часть или None, особенность)]."""
     out = [(k, None, FIELD[k]) for k in FIELD if rec.get(k) and k != "ac_unarmored"]
-    out += [("ac_unarmored", x, ALIAS.get((x[3:] or [""])[0], FIELD["ac_unarmored"])) for x in rec.get("ac_unarmored") or []]
+    own = {t[0] for t in rec.get("traits") or []} | set(rec.get("trait_src") or [])
+    for x in rec.get("ac_unarmored") or []:
+        label = (x[3:] or [""])[0]
+        out.append(("ac_unarmored", x, label if label in own else ALIAS.get(label, FIELD["ac_unarmored"])))
     out += [(k, x, _named(x[0])) for k in ("ac_bonus", "init") for x in rec.get(k) or []]
     out += [("atk", x, _named(x)) for x in rec.get("atk") or []]
-    out += [("picks", x, PICKS.get(x["set"], "")) for x in rec.get("picks") or []]
+    out += [("picks", x, x.get("trait") or PICKS.get(x["set"], "")) for x in rec.get("picks") or []]
     out += [("notes", (key, x), _named(x)) for key, v in (rec.get("notes") or {}).items() for x in v]
+    out += [("fx", x, x["trait"]) for x in rec.get("fx") or []]
     if rec.get("skill_choices") and rec["id"] in SKILLS:
         out.append(("skill_choices", None, SKILLS[rec["id"]]))
     return out
@@ -57,7 +61,9 @@ def _gone(rec, base):
 
 def finish(rec, base):
     """Копия собрана из основы и правок (homebrew.merge): лишнее от справочной записи и от удалённых особенностей убрать."""
-    rec.update(en="", src="Своё", locked_subraces=[])
+    rec.update(en="", src="Своё", locked_subraces=[], kin=rec.pop("of", "") or rec.get("kin", ""))      # копия варианта — отдельная раса той же крови
+    for key in ("ver", "title", "also", "source_url"):
+        rec.pop(key, None)
     lost = _gone(rec, base)
     _drop(rec, lost)
     subs = {s["id"]: s for s in base.get("subraces") or []}
@@ -91,8 +97,16 @@ def view(v, rec, base):
 
 
 def kind_of(race):
-    """Для правил «только для дварфов»: копия дварфа — тоже дварф."""
-    return (race or {}).get("like") or (race or {}).get("id")
+    """Для правил «только для дварфов»: копия дварфа — тоже дварф, вариант тифлинга из дополнения (of) — тоже тифлинг."""
+    race = race or {}
+    return race.get("kin") or race.get("of") or race.get("like") or race.get("id")
+
+
+def group(race_id):
+    """Раса вместе с вариантами: {id} — для правила «расы в отряде не повторяются»."""
+    from turntables import dnd_data as D
+    top = (D.RACES_BY_ID.get(race_id) or {}).get("of") or race_id
+    return {race_id, top} | {r["id"] for r in D.RACES if r.get("of") == top}
 
 
 def kept(rec, trait):

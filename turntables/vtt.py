@@ -400,13 +400,13 @@ def install(a):
                 "tok": a.token_info("pc", ch["id"], ch["portrait"], ch.get("portrait_crop") or "") if ch["portrait"] else None,
                 "size": size_key((calc.get("race") or {}).get("size")) or "medium",
                 "speed": {"walk": calc.get("speed") or 30}, "senses": {"darkvision": calc["darkvision"]} if calc.get("darkvision") else {},
-                "live": {"hp": hp, "max": ctx.hp_max, "temp": st["temp"], "conds": conds_of(a.condition_view(st)), "exh": st["exhaustion"],
+                "live": {"hp": hp, "max": ctx.hp_max, "temp": st["temp"], "conds": conds_of(a.condition_view(st, cid)), "exh": st["exhaustion"],
                          "conc": (st["conc"] or {}).get("spell", ""), "down": hp == 0, "death": st["death"] if hp == 0 else None,
                          "dead": ch["status"] == "dead", "dodge": dodging(st, cid),
                          "spd": M.speed_mods(st.get("marks"))}}          # нет ноги — вдвое, хромота −5 (таблицы случайностей)
         for r in db.execute("SELECT * FROM npcs WHERE campaign_id = ?", (cid,)):
             n, st, ctx = a.npc_info(r), a.load_npc_state(r["id"]), a.npc_ctx(r)
-            live = {"conds": conds_of(a.condition_view(st)), "exh": st["exhaustion"], "dodge": dodging(st, cid)}
+            live = {"conds": conds_of(a.condition_view(st, cid)), "exh": st["exhaustion"], "dodge": dodging(st, cid)}
             if (gm or "hp" in n["revealed"]) and ctx.hp_max:      # хиты НПС игрокам — только если Мастер открыл поле «Хиты»
                 live.update(hp=tracker.current_hp(st, ctx), max=ctx.hp_max, temp=st["temp"])
             if gm and st["conc"]:
@@ -534,6 +534,7 @@ def install(a):
             d["chase"] = chase
         K.tiles_view(m, camp, role, d)            # под туманом игроку и ТВ — плитки вместо картинки целиком (turntables/vtt_tiles.py)
         if role == "gm":
+            d["chase_own"] = K.chase_own(m)       # свои таблицы «Для погони» — в выбор местности
             d.update(published=bool(m["published"]), folder=m["folder"], prepared=bool(m["prepared"]),
                      aligned=bool(st.get("grid_aligned")), grid_auto=bool(st.get("grid_auto")),
                      grid_show={k: bool(show.get(k, True)) for k in ("gm", "pl", "tv")})

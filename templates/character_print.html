@@ -9,15 +9,21 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,700;1,500&family=Cormorant+SC:wght@600;700&family=Marck+Script&display=swap">
 <link rel="stylesheet" href="{{ asset('fonts/fonts.css') }}">
 <link rel="stylesheet" href="{{ asset('sheet-print.css') }}">
+{% if can_edit %}<link rel="stylesheet" href="{{ asset('briefs.css') }}"><link rel="stylesheet" href="{{ asset('print-edit.css') }}">{% endif %}
 <style id="pagesize">@page { size: A4; margin: 0; }</style>
 <script>(function () { try { var s = JSON.parse(localStorage.getItem('sheetprint') || '{}'); for (var k in s) document.documentElement.setAttribute('data-' + k, s[k]); } catch (e) {} })();</script>
 </head>
-<body>
+<body data-brief-char="{{ ch.id }}">
 {% set k = ch.calc %}{% set d = ch.data %}
+{# Правка прямо на листе (static/print-edit.js, turntables/print_edit.py): pe('item:5') — окно этой строки; без права правки — ничего #}
+{% macro pe(what, focus='') %}{% if can_edit %} data-pe="{{ what }}"{% if focus %} data-pe-focus="{{ focus }}"{% endif %}{% endif %}{% endmacro %}
+{% macro pe_rule(key) %}{% if is_admin and key and brief_known(key) %} data-brief-edit="{{ key }}"{% endif %}{% endmacro %}
+{% set item_ids = inv['items']|map(attribute='id')|list %}
 {% macro orn_corner(cls) %}<svg class="corner {{ cls }}" viewBox="0 0 140 140" aria-hidden="true"><use href="#orn-corner"/></svg>{% endmacro %}
 {% macro divider() %}<svg class="divider" viewBox="0 0 400 16" preserveAspectRatio="none" aria-hidden="true"><use href="#orn-divider"/></svg>{% endmacro %}
 {% macro box(title, cls='') %}<section class="box {{ cls }}"><h3><span>{{ title }}</span></h3>{{ caller() }}</section>{% endmacro %}
 {% macro dots(n, cls='') %}{% for i in range(n) %}<i class="dot {{ cls }}"></i>{% endfor %}{% endmacro %}
+{% macro counter(c) %}<span class="sk-c">{% if c.label %}<span>{{ c.label }}</span> {% endif %}{% if c.max <= 12 %}<span class="sk-dots">{{ dots(c.max) }}</span>{% else %}<span class="sk-dots"><i class="sk-pen"></i> из {{ c.max }}</span>{% endif %}{% if c.rest %} <small>{{ c.rest }}</small>{% endif %}</span>{% endmacro %}
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
@@ -64,6 +70,14 @@
   <a class="pp-back" href="{{ url_for('character_view', cid=ch.id) }}">← К листу</a>
   <h1>Лист для печати</h1>
   <p class="pp-note">Нажмите «Печать / PDF» и выберите «Сохранить как PDF». В настройках печати поставьте поля «нет» или «по умолчанию» и включите фон.</p>
+  {% if can_edit %}
+  <section class="pe-tools" aria-label="Правка листа">
+    <p>Нажмите на любой текст листа, чтобы изменить его.</p>
+    <div class="pp-group"><button type="button" data-pe="new">+ Вещь</button><button type="button" data-pe="own">+ Своя строка</button><button type="button" data-pe="story">Личность</button></div>
+    {% if skipped %}<p class="pe-off-h">Не печатаются:</p>
+    <ul class="pe-off pp-group">{% for r in skipped %}<li><span>{{ r.name }}</span><button type="button" data-pe-back="{{ r.id }}" aria-label="Печатать снова: {{ r.name }}">Вернуть</button></li>{% endfor %}</ul>{% endif %}
+  </section>
+  {% endif %}
   <div class="pp-group" data-opt="style"><b>Бумага</b>
     <button data-v="parchment">Пергамент</button><button data-v="royal">Королевский</button><button data-v="grimoire">Гримуар</button><button data-v="clean">Чистый лист</button></div>
   <div class="pp-group" data-opt="orn"><b>Орнамент</b>
@@ -74,7 +88,8 @@
   <div class="pp-group pp-checks"><b>Что печатать</b>
     <label><input type="checkbox" data-sec="portrait" checked> Портрет</label>
     <label><input type="checkbox" data-sec="spells" checked> Заклинания</label>
-    <label><input type="checkbox" data-sec="features" checked> Умения класса</label>
+    <label><input type="checkbox" data-sec="features" checked> Умения с пересказами</label>
+    <a class="pp-link" href="{{ url_for('character_skills', cid=ch.id) }}">Какие умения печатать</a>
     <label><input type="checkbox" data-sec="gear" checked> Снаряжение</label>
     <label><input type="checkbox" data-sec="story" checked> Личность и предыстория</label>
     <label><input type="checkbox" data-pencil> Поля для карандаша (хиты и ячейки пустые)</label>
@@ -89,9 +104,9 @@
   <header class="hero">
     <div class="hero-txt">
       <div class="kicker">{{ campaign_title(campaign) if campaign else '' }}</div>
-      <h1 class="name">{{ ch.name }}</h1>
+      <h1 class="name"{{ pe('num:about') }}>{{ ch.name }}</h1>
       {{ divider() }}
-      <div class="facts">
+      <div class="facts"{{ pe('num:about') }}>
         <span><small>Класс</small>{{ ch.class_name or '—' }}{% if k.level %}, {{ k.level }} ур.{% endif %}{% if k.subclass %}<em>{{ k.subclass.name }}</em>{% endif %}</span>
         <span><small>Раса</small>{{ ch.race_name or '—' }}</span>
         <span><small>Предыстория</small>{{ k.background.name if k.background else '—' }}</span>
@@ -107,7 +122,7 @@
 
   <div class="band">
     {% for a in k.abilities %}
-    <div class="abil"><svg class="sh" viewBox="0 0 100 116" aria-hidden="true"><use href="#shield"/></svg>
+    <div class="abil"{{ pe('num:abil') }}><svg class="sh" viewBox="0 0 100 116" aria-hidden="true"><use href="#shield"/></svg>
       <small title="{{ a.name }}">{{ a.short }}</small><b>{{ a.mod }}</b><span class="score">{{ a.score }}</span></div>
     {% endfor %}
     <div class="band-side">
@@ -120,21 +135,21 @@
   <div class="cols">
     <div class="col col-a">
       {% call box('Спасброски') %}
-        <ul class="rows">{% for s in k.saves %}<li><i class="pr{{ ' on' if s.prof }}"></i><b>{{ s.bonus }}</b><span>{{ s.name }}</span></li>{% endfor %}</ul>
+        <ul class="rows"{{ pe('num:prof') }}>{% for s in k.saves %}<li><i class="pr{{ ' on' if s.prof }}"></i><b>{{ s.bonus }}</b><span>{{ s.name }}</span></li>{% endfor %}</ul>
       {% endcall %}
       {% call box('Навыки', 'grow') %}
-        <ul class="rows skills">{% for s in k.skills %}<li><i class="pr{{ ' on' if s.prof }}{{ ' ex' if s.expert }}"></i><b>{{ s.bonus }}</b><span>{{ s.name }} <small>{{ s.ability }}</small></span></li>{% endfor %}</ul>
+        <ul class="rows skills"{{ pe('num:prof') }}>{% for s in k.skills %}<li><i class="pr{{ ' on' if s.prof }}{{ ' ex' if s.expert }}"></i><b>{{ s.bonus }}</b><span>{{ s.name }} <small>{{ s.ability }}</small></span></li>{% endfor %}</ul>
       {% endcall %}
     </div>
 
     <div class="col col-b">
-      <div class="trio">
+      <div class="trio"{{ pe('num:fight') }}>
         <div class="stat ac"><svg class="sh" viewBox="0 0 100 116" aria-hidden="true"><use href="#shield"/></svg><b>{{ ac.value if ac else '—' }}</b><small>КД</small></div>
         <div class="stat"><b>{{ k.initiative }}</b><small>Инициатива</small></div>
         <div class="stat"><b>{{ k.speed }}</b><small>Скорость</small></div>
       </div>
       {% call box('Хиты', 'hp') %}
-        <div class="hp-row"><div><small>Максимум</small><b>{{ k.hp or '—' }}</b></div>
+        <div class="hp-row"{{ pe('num:fight') }}><div><small>Максимум</small><b>{{ k.hp or '—' }}</b></div>
           <div class="pen"><small>Сейчас</small><b>{{ tv.hp if tv and tv.hp is not none else '' }}</b></div>
           <div class="pen"><small>Временные</small><b>{{ tv.temp if tv and tv.temp else '' }}</b></div></div>
         <div class="hp-sub"><span><small>Кости хитов</small><b>{{ k.level }}{{ ('к' ~ k.cls.hit_die) if k.cls else '' }}</b></span>
@@ -142,36 +157,29 @@
       {% endcall %}
       {% call box('Атаки и оружие') %}
         <table class="atk"><thead><tr><th>Оружие</th><th>Атака</th><th>Урон</th></tr></thead><tbody>
-          {% for a in inv.attacks %}<tr><td>{{ a.name }}</td><td>{{ a.to_hit }}</td><td>{{ a.damage }}{% if a.versatile %} <small>/ {{ a.versatile }}</small>{% endif %}</td></tr>{% endfor %}
-          {% for i in range([0, 3 - inv.attacks|length]|max) %}<tr class="blank"><td></td><td></td><td></td></tr>{% endfor %}
+          {% for a in inv.attacks %}<tr{{ pe('item:' ~ a.id if a.id in item_ids else 'num:attack') }}><td>{{ a.name }}</td><td>{{ a.to_hit }}</td><td>{{ a.damage }}{% if a.versatile %} <small>/ {{ a.versatile }}</small>{% endif %}</td></tr>{% endfor %}
+          {% for i in range([0, 3 - inv.attacks|length]|max) %}<tr class="blank"{{ pe('new') }}><td></td><td></td><td></td></tr>{% endfor %}
         </tbody></table>
         {% set spn = k.spell or k.race_spell %}
         {% if spn %}<p class="spellline">Заклинания: <b>{{ spn.ability }}</b> | Сл <b>{{ spn.dc }}</b> | атака <b>{{ spn.attack }}</b></p>{% endif %}
       {% endcall %}
-      {% if passport and passport.uses %}
-      {% call box('Особые силы', 'grow') %}
-        <ul class="uses">{% for u in passport.uses %}<li><span>{{ u.name }} <small>{{ u.reset }}</small></span><span class="boxes">{{ dots(u.max if u.max < 10 else 10, 'sq') }}</span></li>{% endfor %}</ul>
+      {% call box('Владения и языки', 'grow') %}
+        <dl class="prof"{{ pe('num:prof') }}>{% for group in k.proficiencies.groups if group['items'] %}<dt>{{ group.name }}</dt><dd>{{ group['items']|map(attribute='name')|join(', ') }}</dd>{% endfor %}
+          {% if d.languages %}<dt>Ещё языки</dt><dd{{ pe('lang') }}>{{ d.languages }}</dd>{% endif %}{% if k.darkvision %}<dt>Чувства</dt><dd>Тёмное зрение {{ k.darkvision }} фт.</dd>{% endif %}</dl>
       {% endcall %}
-      {% endif %}
     </div>
 
     <div class="col col-c">
       <div class="grow" data-sec="features">
-      {% call box('Умения и черты', 'fill') %}
-        <ul class="feat">
-          {% if passport %}{% for f in passport.features if f[0] <= k.level %}<li><b>{{ f[1] }}</b> <small>{{ f[0] }} ур.</small></li>{% endfor %}{% endif %}
-          {% for f in k.feats %}<li><b>{{ f.name }}</b> <small>черта</small></li>{% endfor %}
-          {% set skip = ['Увеличение характеристик', 'Возраст', 'Размер', 'Скорость', 'Языки', 'Мировоззрение', 'Подрасы', 'Разновидности'] %}
-          {% for src in [k.race, k.subrace] if src and src.traits %}{% for t in src.traits if t[0] not in skip %}<li><b>{{ t[0] }}</b> <small>раса</small></li>{% endfor %}{% endfor %}
-          {% if k.gifts and k.gifts.removed %}<li><b>Убрано:</b> {{ k.gifts.removed|map(attribute='text')|join(', ') }}</li>{% endif %}
-          {% if k.gifts and k.gifts.given %}<li><b>Дал Мастер:</b> {{ k.gifts.given|map(attribute='text')|join(', ') }}</li>{% endif %}
-        </ul>
+      {% call box('Умения', 'fill') %}<div class="sk-list" id="sk-first"></div>{% endcall %}{# наполняет скрипт: сколько влезет, остальное — на следующих страницах #}
+      </div>
+      {% if passport and passport.uses %}
+      <div class="grow" data-sec-off="features" hidden>{# умения не печатаются — счётчики остаются отдельным списком #}
+      {% call box('Особые силы', 'fill') %}
+        <ul class="uses">{% for u in passport.uses %}<li><span>{{ u.name }} <small>{{ u.reset }}</small></span><span class="boxes">{% if u.max <= 12 %}{{ dots(u.max, 'sq') }}{% else %}<i class="sk-pen"></i> из {{ u.max }}{% endif %}</span></li>{% endfor %}</ul>
       {% endcall %}
       </div>
-      {% call box('Владения и языки') %}
-        <dl class="prof">{% for group in k.proficiencies.groups if group['items'] %}<dt>{{ group.name }}</dt><dd>{{ group['items']|map(attribute='name')|join(', ') }}</dd>{% endfor %}
-          {% if d.languages %}<dt>Ещё языки</dt><dd>{{ d.languages }}</dd>{% endif %}{% if k.darkvision %}<dt>Чувства</dt><dd>Тёмное зрение {{ k.darkvision }} фт.</dd>{% endif %}</dl>
-      {% endcall %}
+      {% endif %}
     </div>
   </div>
   <footer class="foot">{{ world_name }} · лист героя · {{ today }}</footer>
@@ -188,6 +196,18 @@
   </article>
 </template>
 <div id="flow-src" hidden>
+  {# умения с пересказами и счётчиками: turntables/lss_skills.py, выбор — на странице «Умения» #}
+  <div class="fl-cols skills" data-sec="features">
+    {% for g in skills[0] %}
+    <h4 class="sl-h">{{ g.title }}</h4>
+    {% for r in g.rows %}<div class="sk{{ ' sub' if r.sub }}"{% if is_admin and r.key %}{{ pe_rule(r.key) }} data-pe-skip="{{ r.id }}"{% else %}{{ pe('skill:' ~ r.id) }}{% endif %}><b>{{ r.name }}</b>{% if r.say %} {{ r.say }}{% endif %}{% for c in r.counters %}{{ counter(c) }}{% endfor %}</div>
+    {% endfor %}{% endfor %}
+    {% if skills[1] or (k.gifts and k.gifts.removed) %}
+    <h4 class="sl-h">Ещё</h4>
+    {% if k.gifts and k.gifts.removed %}<div class="sk"><b>Убрано</b> {{ k.gifts.removed|map(attribute='text')|join(', ') }}</div>{% endif %}
+    {% for x in skills[1] %}<div class="sk"{{ pe('own') }}>{{ x }}</div>{% endfor %}
+    {% endif %}
+  </div>
   {% set spn = k.spell or k.race_spell %}
   {% if k.spells and spn %}
   <div class="fl spell-head" data-sec="spells"><span>Базовая характеристика <b>{{ spn.ability }}</b></span><span>Сл спасброска <b>{{ spn.dc }}</b></span><span>Бонус атаки <b>{{ spn.attack }}</b></span>
@@ -197,7 +217,7 @@
     {% for lvl in by|sort %}
     <h4 class="sl-h" data-head="{{ 'Заговоры' if lvl == 0 else lvl ~ ' круг' }}">{% if lvl == 0 %}Заговоры{% else %}{{ lvl }} круг{% endif %}
       {% if lvl > 0 and passport and passport.slots and passport.slots|length >= lvl and passport.slots[lvl - 1] %}<span class="slots">{{ dots(passport.slots[lvl - 1], 'sq') }}</span>{% endif %}</h4>
-    {% for s in by[lvl]|sort(attribute='name') %}<div class="sp"><b>{{ s.name }}</b>{% if s.mode in ('prepared', 'always') %}<i class="tag">✓</i>{% endif %}{% if s.concentration %}<i class="tag">К</i>{% endif %}{% if s.ritual %}<i class="tag">Р</i>{% endif %}
+    {% for s in by[lvl]|sort(attribute='name') %}<div class="sp"{{ pe_rule('p:' ~ s.id) }}><b>{{ s.name }}</b>{% if s.mode in ('prepared', 'always') %}<i class="tag">✓</i>{% endif %}{% if s.concentration %}<i class="tag">К</i>{% endif %}{% if s.ritual %}<i class="tag">Р</i>{% endif %}
       <small>{{ s.time.split(',')[0]|replace('1 бонусное действие', 'бонус')|replace('1 действие', 'действие')|replace('1 реакция', 'реакция') }} · {{ s.range.split('(')[0]|trim }}</small></div>{% endfor %}
     {% endfor %}
   </div>
@@ -205,19 +225,19 @@
   <div class="fl cols two">
     <div data-sec="gear">
     {% call box('Снаряжение') %}
-      <ul class="gear">{% for it in inv['items'] %}<li><span>{{ it.name }}{% if it.qty and it.qty > 1 %} ×{{ it.qty }}{% endif %}</span><small>{{ (it.weight * (it.qty or 1))|round(1) if it.weight else '' }}</small></li>{% else %}<li class="muted">—</li>{% endfor %}</ul>
-      <div class="coins">{% for c in inv.coins %}<span class="coin c-{{ c[0] }}"><b>{{ c[2] }}</b><small>{{ c[1] }}</small></span>{% endfor %}</div>
+      <ul class="gear">{% for it in inv['items'] %}<li{{ pe('item:' ~ it.id) }}><span>{{ it.name }}{% if it.qty and it.qty > 1 %} ×{{ it.qty }}{% endif %}</span><small>{{ (it.weight * (it.qty or 1))|round(1) if it.weight else '' }}</small></li>{% else %}<li class="muted"{{ pe('new') }}>—</li>{% endfor %}</ul>
+      <div class="coins"{{ pe('coins') }}>{% for c in inv.coins %}<span class="coin c-{{ c[0] }}"><b>{{ c[2] }}</b><small>{{ c[1] }}</small></span>{% endfor %}</div>
     {% endcall %}
     </div>
     <div data-sec="story">
     {% call box('Личность') %}
       {% set pers = d.personality or {} %}
-      <dl class="pers"><dt>Черты</dt><dd>{{ pers.traits or '' }}</dd><dt>Идеалы</dt><dd>{{ pers.ideals or '' }}</dd><dt>Привязанности</dt><dd>{{ pers.bonds or '' }}</dd><dt>Слабости</dt><dd>{{ pers.flaws or '' }}</dd></dl>
+      <dl class="pers"{{ pe('story') }}><dt>Черты</dt><dd>{{ pers.traits or '' }}</dd><dt>Идеалы</dt><dd>{{ pers.ideals or '' }}</dd><dt>Привязанности</dt><dd>{{ pers.bonds or '' }}</dd><dt>Слабости</dt><dd>{{ pers.flaws or '' }}</dd></dl>
     {% endcall %}
     </div>
   </div>
   {% if backstory_html or (d.appearance and (d.appearance is not mapping or d.appearance.values()|select|list)) %}
-  <div class="fl" data-sec="story">{% call box('Предыстория', 'story') %}<div class="story-txt">{{ backstory_html or '' }}</div>{% set ap = d.appearance %}{% if ap is mapping %}{% set bits = [] %}{% for key, lab in [('gender', 'пол'), ('height', 'рост'), ('weight', 'вес'), ('eyes', 'глаза'), ('hair', 'волосы'), ('skin', 'кожа')] if ap[key] %}{% set _ = bits.append(lab ~ ': ' ~ ap[key]) %}{% endfor %}{% if bits or ap.description %}<p><b>Внешность.</b> {{ bits|join(', ') }}{{ '. ' if bits and ap.description }}{{ ap.description or '' }}</p>{% endif %}{% elif ap %}<p><b>Внешность.</b> {{ ap }}</p>{% endif %}{% endcall %}</div>
+  <div class="fl" data-sec="story">{% call box('Предыстория', 'story') %}<div class="story-txt"{{ pe('story', 'backstory') }}>{{ backstory_html or '' }}</div>{% set ap = d.appearance %}{% if ap is mapping %}{% set bits = [] %}{% for key, lab in [('gender', 'пол'), ('height', 'рост'), ('weight', 'вес'), ('eyes', 'глаза'), ('hair', 'волосы'), ('skin', 'кожа')] if ap[key] %}{% set _ = bits.append(lab ~ ': ' ~ ap[key]) %}{% endfor %}{% if bits or ap.description %}<p><b>Внешность.</b> {{ bits|join(', ') }}{{ '. ' if bits and ap.description }}{{ ap.description or '' }}</p>{% endif %}{% elif ap %}<p><b>Внешность.</b> {{ ap }}</p>{% endif %}{% endcall %}</div>
   {% endif %}
   <div class="fl notes-fl">{% call box('Заметки', 'notes') %}<div class="lines"></div>{% endcall %}</div>
 </div>
@@ -234,13 +254,26 @@
     });
     var hide = (st.hide || '').split(',');
     document.querySelectorAll('[data-sec]').forEach(function (el) { if (el.tagName !== 'INPUT') el.hidden = hide.indexOf(el.dataset.sec) >= 0; });
+    document.querySelectorAll('[data-sec-off]').forEach(function (el) { el.hidden = hide.indexOf(el.dataset.secOff) < 0; });
     document.querySelectorAll('input[data-sec]').forEach(function (i) { i.checked = hide.indexOf(i.dataset.sec) < 0; });
     document.querySelector('input[data-pencil]').checked = root.getAttribute('data-pencil') === '1';
     document.querySelectorAll('.corner').forEach(function (c) { c.querySelector('use').setAttribute('href', '#orn-' + root.getAttribute('data-orn')); });
     document.getElementById('pagesize').textContent = '@page { size: ' + (root.getAttribute('data-paper') === 'letter' ? 'letter' : 'A4') + '; margin: 0; }';
     paginate();
   }
-  /* Страницы 2, 3…: блоки (заклинания, снаряжение, личность, предыстория, заметки) раскладываются по страницам сами.
+  /* Умения начинаются в правой колонке первой страницы; возвращает, сколько строк туда поместилось. */
+  function firstSkills(blk) {
+    var box = document.getElementById('sk-first'), n = 0;
+    box.textContent = '';
+    if (!blk || box.closest('[hidden]')) return 0;
+    for (; n < blk.children.length; n++) {
+      box.appendChild(blk.children[n].cloneNode(true));
+      if (box.scrollHeight > box.clientHeight + 1) { box.removeChild(box.lastElementChild); break; }
+    }
+    while (n && n < blk.children.length && box.lastElementChild.classList.contains('sl-h')) { box.removeChild(box.lastElementChild); n--; }
+    return n;
+  }
+  /* Страницы 2, 3…: блоки (умения, заклинания, снаряжение, личность, предыстория, заметки) раскладываются по страницам сами.
      Список заклинаний — колонками; не поместился — продолжается на новой странице с тем же заголовком круга. */
   function paginate() {
     var sheet = document.getElementById('sheet'), tpl = document.getElementById('flow-page'), src = document.getElementById('flow-src');
@@ -255,12 +288,17 @@
     function fit(cols) { cols.style.height = Math.max(40, body.clientHeight - (cols.offsetTop - body.offsetTop)) + 'px'; }
     function colsOver(cols) { return cols.scrollWidth > cols.clientWidth + 2; }
     function settle(cols) { cols.style.height = ''; cols.classList.add('done'); }
+    var skills = src.querySelector('.skills'), from = firstSkills(skills);
     newPage();
     [].forEach.call(src.children, function (blk) {
       if (blk.dataset.sec && hide.indexOf(blk.dataset.sec) >= 0) return;
       if (blk.classList.contains('fl-cols')) {
+        var skip = blk === skills ? from : 0;
+        if (skip >= blk.children.length) return;        // всё уже на предыдущих страницах
         var cols = blk.cloneNode(false), head = null; body.appendChild(cols); fit(cols);
-        [].forEach.call(blk.children, function (it) {
+        [].slice.call(blk.children, 0, skip).forEach(function (it) { if (it.classList.contains('sl-h')) head = it; });
+        if (head && !blk.children[skip].classList.contains('sl-h')) { var h0 = head.cloneNode(true); h0.classList.add('cont'); cols.appendChild(h0); }
+        [].slice.call(blk.children, skip).forEach(function (it) {
           var c = it.cloneNode(true);
           if (c.classList.contains('sl-h')) head = c;
           cols.appendChild(c);
@@ -279,6 +317,7 @@
     });
     var all = sheet.querySelectorAll('.page');
     sheet.querySelectorAll('.page.flow .pg').forEach(function (el, i) { el.textContent = 'стр. ' + (i + 2) + ' из ' + all.length; });
+    document.dispatchEvent(new Event('sheet:laid'));
   }
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { paginate(); });
   window.addEventListener('beforeprint', paginate);
@@ -297,5 +336,7 @@
   paint();
 })();
 </script>
+{% if can_edit %}<script src="{{ asset('print-edit.js') }}" data-url="{{ url_for('print_edit', cid=ch.id) }}" data-csrf="{{ csrf_token() }}"></script>
+{% if is_admin %}<script src="{{ asset('briefs.js') }}" data-url="{{ url_for('brief_edit') }}" data-csrf="{{ csrf_token() }}"></script>{% endif %}{% endif %}
 </body>
 </html>

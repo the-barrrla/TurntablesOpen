@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ 'Персонаж: ' ~ ch.name if ch else 'Новый персонаж' }}{% endblock %}
-{% block head_extra %}<link rel="stylesheet" href="{{ asset('charwin.css') }}"><link rel="stylesheet" href="{{ asset('packs.css') }}"><link rel="stylesheet" href="{{ asset('reference.css') }}"><link rel="stylesheet" href="{{ asset('ref-peek.css') }}"><link rel="stylesheet" href="{{ asset('hero-gifts.css') }}">{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('charwin.css') }}"><link rel="stylesheet" href="{{ asset('packs.css') }}"><link rel="stylesheet" href="{{ asset('reference.css') }}"><link rel="stylesheet" href="{{ asset('homebrew.css') }}"><link rel="stylesheet" href="{{ asset('ref-peek.css') }}"><link rel="stylesheet" href="{{ asset('hero-gifts.css') }}">{% endblock %}
 {# Раздел-карточка: значок, название, краткий итог выбора, состояние и стрелка раскрытия #}
 {% macro sec(key, title, ic, hint='', hidden=False, help='', more='') %}
 <section class="acc-item" data-sec="{{ key }}" id="sec-{{ key }}"{{ ' hidden' if hidden }}>
@@ -129,6 +129,10 @@
             <div class="sec-tools">{{ rnd('race', 'Случайная раса') }}</div>
             <p class="muted small zero-note" id="zero-race-note" hidden></p>
             <div id="pk-race"></div>
+            <div id="var-wrap" hidden>
+              <h4 class="sub-title">Вариант расы</h4>
+              <div id="pk-variant"></div>
+            </div>
             <div id="sub-wrap" hidden>
               <h4 class="sub-title" id="sub-title">Подраса</h4>
               <div id="pk-subrace"></div>
@@ -411,6 +415,12 @@
   const FRESH = {{ 'true' if fresh else 'false' }}, LOCK_LEVEL = {{ 'true' if (not ch and not is_admin) else 'false' }};
 
   const race = () => R[st.race];
+  // варианты расы из дополнений (of — основная раса): в списке одна карточка, вариант выбирается под ней
+  const topRace = id => (R[id] || {}).of || id;
+  const kindRace = () => (race() || {}).kin || (race() || {}).of || (race() || {}).like || st.race;
+  const raceKin = id => D.races.filter(r => topRace(r.id) === topRace(id) && !raceOff(r.id));
+  const openSubraces = r => r.subraces.filter(s => !raceOff(r.id + '/' + s.id));
+  const verName = r => r.ver || (r.src ? r.src : 'Книга игрока');
   const sub = () => { const r = race(); return r && (r.subraces || []).find(s => s.id === st.subrace); };
   const cls = () => C[st.class];
   const subcls = () => { const c = cls(); return c && c.subclasses.find(s => s.id === st.subclass); };
@@ -432,8 +442,8 @@
     return out;
   }
   function scores() {
-    const rc = racial(), fa = featAsi();
-    return Object.fromEntries(AB.map(a => [a.id, (+st.abilities_base[a.id] || 0) + rc[a.id] + fa[a.id] + (+st.abilities_extra[a.id] || 0)]));
+    const rc = racial(), fa = featAsi(), ba = bgAsi();
+    return Object.fromEntries(AB.map(a => [a.id, (+st.abilities_base[a.id] || 0) + rc[a.id] + fa[a.id] + ba[a.id] + (+st.abilities_extra[a.id] || 0)]));
   }
   const prof = () => 2 + Math.floor((st.level - 1) / 4);
   function fixedSkills() {
@@ -454,8 +464,17 @@
 
   // ---- универсальный список с описанием справа ----
   const pickers = [];
+  const NARROW = matchMedia('(max-width: 1000px)');      // как в charwin.css: описание уже не помещается справа
   function picker(el, cfg) {
     let preview = null;
+    const item = id => el.querySelector(`button[data-id="${CSS.escape(id)}"]`);
+    // длинный список перерисован — нажатая строка остаётся под пальцем
+    function hold(id, fn) {
+      const was = item(id), y = was && was.getBoundingClientRect().top;
+      fn();
+      const now = cfg.near && was && item(id);
+      if (now) window.scrollBy({top: now.getBoundingClientRect().top - Math.max(y, 130), behavior: 'instant'});      // 130 — ниже шапки
+    }
     function draw() {
       const items = cfg.items(), sel = cfg.selected();
       if (preview && !items.find(i => i.id === preview)) preview = null;
@@ -483,13 +502,19 @@
             : '<button type="button" class="btn" data-pick>Выбрать</button>') + '</div></div>';
       }
       el.innerHTML = html;
+      if (cfg.near && preview && NARROW.matches) {      // на телефоне описание — сразу под нажатой строкой, а не под всем списком
+        const ul = el.querySelector('.picker-list'), rest = ul.cloneNode(false), li = item(preview).parentElement;
+        while (li.nextSibling) rest.append(li.nextSibling);
+        ul.after(el.querySelector('.picker-detail'), rest);
+      }
     }
     el.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b || !el.contains(b)) return;
-      if (b.dataset.id) { preview = preview === b.dataset.id ? null : b.dataset.id; draw(); }
-      else if (b.hasAttribute('data-close')) { preview = null; draw(); }
-      else if (b.hasAttribute('data-pick')) { cfg.onPick(preview); preview = null; refresh(); }
+      if (b.dataset.id) hold(b.dataset.id, () => { preview = preview === b.dataset.id ? null : b.dataset.id; draw(); });
+      else if (b.hasAttribute('data-close')) hold(preview, () => { preview = null; draw(); });
+      else if (b.hasAttribute('data-pick')) hold(preview, () => { cfg.onPick(preview); preview = null; refresh(); });
     });
+    if (cfg.near) NARROW.addEventListener('change', draw);
     pickers.push(draw);
     return draw;
   }
@@ -547,11 +572,12 @@
   fetch('/art/map.json').then(r => r.json()).then(j => { ART = j; pickers.forEach(d => d()); }).catch(() => {});
   picker($('#pk-race'), {
     className: 'pk-cards', card: artBox,
-    items: () => zeroLock().race ? D.races.filter(r => r.id === zeroLock().race) : D.races.filter(r => !raceOff(r.id) || r.id === st.race), selected: () => [st.race], group: r => D.rarity[r.rarity],
+    items: () => zeroLock().race ? D.races.filter(r => r.id === topRace(zeroLock().race)) : D.races.filter(r => !r.of && (raceKin(r.id).length || r.id === topRace(st.race))),
+    selected: () => [topRace(st.race)], group: r => D.rarity[r.rarity],
     itemClass: r => zeroTaken('race', r.id) ? 'locked' : '', locked: r => zeroTaken('race', r.id), lockText: () => 'занято',
     blocked: r => zeroTaken('race', r.id) ? 'Эта раса в отряде уже занята: в кампании расы не повторяются.' : '',
     meta: r => r.en || '',
-    problem: r => raceOff(r.id) ? 'выключена в кампании' : '',
+    problem: r => r.id === topRace(st.race) && raceOff(st.race) ? 'выключена в кампании' : '',
     summary: r => asiText(r.asi, r.asi_choice) + ' · ' + r.speed + ' фт.',
     render: r => `<div class="pk-hero">${artBox(r)}<div><p>${rlText('race:' + r.id, r.desc)}</p></div></div>` + raceLore(r) + raceVariants(r) +
       `<details class="pk-more"><summary>Характеристики и особенности</summary>` + dl([
@@ -560,16 +586,28 @@
       ['Характеристики', esc(asiText(r.asi, r.asi_choice))],
       ['Возраст', esc(r.age)], ['Языки', esc(r.languages)],
       ['Навыки', r.skills ? esc(skillNames(r.skills)) : (r.skill_choices ? r.skill_choices + ' на выбор' : '')],
-      [r.subraces_label || 'Подрасы', r.subraces.length ? esc(r.subraces.map(s => s.name).join(', ')) : ''],
+      [r.subraces_label || 'Подрасы', r.subraces.length ? esc(openSubraces(r).map(s => s.name).join(', ')) : ''],
+      ['Варианты', raceKin(r.id).length > 1 ? esc(raceKin(r.id).map(verName).join(', ')) : ''],
     ]) + traitList(r.traits, 'race:' + r.id) + '</details>',
+    onPick: id => { if (topRace(st.race) !== id) { st.race = (raceKin(id)[0] || R[id]).id; st.subrace = ''; st.race_ability_choices = []; } },
+  });
+  picker($('#pk-variant'), {
+    items: () => (st.race ? D.races.filter(r => r.id === st.race || !zeroLock().race && raceKin(st.race).includes(r)) : []).map(r => Object.assign({}, r, {name: verName(r)})),
+    selected: () => [st.race],
+    problem: r => raceOff(r.id) ? 'выключен в кампании' : '',
+    meta: r => asiText(r.asi, r.asi_choice) || (r.subraces_label || 'Подраса') + ': ' + r.subraces.length,
+    render: r => `<p>${rlText('race:' + r.id, r.desc)}</p>` + dl([['Источник', esc(r.src || 'Книга игрока')], ['Характеристики', esc(asiText(r.asi, r.asi_choice))],
+      ['Скорость', r.speed + ' фт.'], ['Тёмное зрение', r.darkvision ? r.darkvision + ' фт.' : 'нет'], ['Языки', esc(r.languages)],
+      [r.subraces_label || 'Подрасы', r.subraces.length ? esc(openSubraces(r).map(s => s.name).join(', ')) : '']]) + traitList(r.traits, 'race:' + r.id),
     onPick: id => { if (st.race !== id) { st.race = id; st.subrace = ''; st.race_ability_choices = []; } },
   });
   picker($('#pk-subrace'), {
-    items: () => { const all = ((race() || {}).subraces || []).concat((race() || {}).locked_subraces || []), lk = zeroLock();
+    problem: s => !s.locked && raceOff(st.race + '/' + s.id) ? 'выключена в кампании' : '',
+    items: () => { const lk = zeroLock(), all = ((race() || {}).subraces || []).filter(s => s.id === st.subrace || !raceOff(st.race + '/' + s.id)).concat((race() || {}).locked_subraces || []);
       return lk.race && lk.subrace ? all.filter(s => s.id === lk.subrace) : all; }, selected: () => [st.subrace],
     itemClass: s => s.locked ? 'locked' : '', locked: s => !!s.locked,
-    meta: s => s.locked ? asiText(s.asi, s.asi_choice) : s.breath ? s.desc : asiText(s.asi, s.asi_choice),
-    render: s => `<p>${rlText('race:' + race().id, s.desc)}</p>` + (s.breath && !s.locked ? '' : dl([['Источник', esc(s.src || '')], ['Характеристики', esc(asiText(s.asi, s.asi_choice))],
+    meta: s => s.locked ? asiText(s.asi, s.asi_choice) : s.breath || !Object.keys(s.asi || {}).length && !s.asi_choice ? s.desc : asiText(s.asi, s.asi_choice),
+    render: s => `<p>${rlText('race:' + race().id, s.desc)}</p>` + (s.breath && !s.locked ? '' : dl([['Источник', esc(s.src || '')], ['Характеристики', Object.keys(s.asi || {}).length || s.asi_choice ? esc(asiText(s.asi, s.asi_choice)) : ''],
       ['Скорость', s.speed ? s.speed + ' фт.' : ''], ['Тёмное зрение', s.darkvision ? s.darkvision + ' фт.' : '']])) + traitList(s.traits, 'race:' + race().id),
     onPick: id => { if (st.subrace !== id) { st.subrace = id; st.race_ability_choices = []; } },
   });
@@ -599,15 +637,26 @@
       (subFeatures(s.id).length ? '<h4>Умения</h4><ul class="traits">' + subFeatures(s.id).map(f => `<li><b>${esc(f.feature)}</b> (${f.lvl} ур.)</li>`).join('') + '</ul>' : ''),
     onPick: id => { st.subclass = id; },
   });
+  // предыстория может давать черту сверх положенных: единственную ставим сразу, прежнюю убираем вместе с прежней предысторией
+  function setBackground(id) {
+    const old = featSlots().own, next = B[id] || {}, ids = next.feats || [];
+    if (old && !ids.includes(old)) st.feats.splice(st.feats.indexOf(old), 1);
+    st.background = id;
+    if (ids.length === 1 && F[ids[0]] && !st.feats.includes(ids[0])) st.feats.unshift(ids[0]);
+    Object.entries(next.feat_picks || {}).forEach(([set, vals]) => { if (vals.length === 1) st.choices[set] = vals.slice(); });
+  }
   picker($('#pk-background'), {
-    items: () => D.backgrounds, selected: () => [st.background],
-    meta: b => skillNames(b.skills),
+    items: () => D.backgrounds.filter(b => b.id === st.background || !bgOff(b.id)), selected: () => [st.background],
+    problem: b => bgOff(b.id) ? 'выключена в кампании' : '',
+    group: b => b.own || !b.src ? 'Своё' : D.sources[b.src] || b.src,
+    meta: b => b.skills_text || skillNames(b.skills),
     render: b => `<p>${rlText('bg:' + b.id, b.desc)}</p>` + (b.variant_of && B[b.variant_of] ? `<p class="muted small">Разновидность предыстории «${esc(B[b.variant_of].name)}».</p>` : '') + dl([
-      ['Навыки', esc(skillNames(b.skills))], ['Инструменты', esc(b.tools)], ['Языки', esc(b.languages)],
-      ['Снаряжение', esc(b.equipment)],
-      [b.spec ? b.spec[0] : '', b.spec ? esc(b.spec[1].join(', ')) + ' <span class="muted small">(можно отметить в «Выборах класса»)</span>' : ''],
-    ]) + `<h4>Умение</h4>` + traitList([b.feature], 'bg:' + b.id),
-    onPick: id => { st.background = id; },
+      ['Навыки', esc(b.skills_text || skillNames(b.skills))], ['Инструменты', esc(b.tools || (b.auto || {}).tools || '')], ['Языки', esc(b.languages || (b.auto || {}).languages || '')],
+      ['Снаряжение', esc(b.equipment || (b.auto || {}).equipment || '')],
+      [b.spec ? b.spec[0] : '', b.spec ? esc(b.spec[1].join(', ')) + ' <span class="muted small">(' + (b.spec_required ? 'выбирается' : 'можно отметить') + ' в «Выборах класса»)</span>' : ''],
+      ['Черта', featNames(b.feats || [])],
+    ].concat((b.gives || []).filter(x => !b.spec || x[0] !== b.spec[0]).map(x => [x[0], esc(x[1])]))) + `<h4>Умение</h4>` + traitList([b.feature].concat(b.more || []), 'bg:' + b.id),
+    onPick: setBackground,
   });
   // ---- черты: сколько положено (по настройкам кампании) и какие у них требования ----
   const CAMP = {{ camp_rules|tojson }};       // {id кампании: настройки Мастера: выключенные уровни черт, стартовый уровень и золото, способы, бюджет}
@@ -626,7 +675,7 @@
       st.race = lk.race; st.subrace = lk.subrace || '';
     }
     if (lk.class && st.class !== lk.class) { st.class = lk.class; st.subclass = ''; st.choices = {}; rehomeSpells(); }
-    if (st.race && zeroTaken('race', st.race)) { st.race = ''; st.subrace = ''; st.race_ability_choices = []; }
+    if (st.race && zeroTaken('race', topRace(st.race))) { st.race = ''; st.subrace = ''; st.race_ability_choices = []; }
     if (st.class && zeroTaken('class', st.class)) { st.class = ''; st.subclass = ''; st.choices = {}; }
     [['race', 'Раса выбрана запиской нулевой сессии. Изменить её может только Мастер.'],
      ['class', 'Класс выбран запиской нулевой сессии. Изменить его может только Мастер.']].forEach(([kind, text]) => {
@@ -643,25 +692,30 @@
   const tceOk = (s, cid) => tceOn() || !(s.optional_classes || []).includes(cid);
   // запреты кампании: выключенные Мастером книги и заклинания не предлагаются (уже выбранное остаётся — о нём скажет чек)
   const banned = () => new Set(campRules().spells_banned || []);
-  // выключенные Мастером расы и подклассы (turntables/book_rules.py): новых не предлагаем, выбранное раньше видно с пометкой
+  // выключенные Мастером расы, подклассы и предыстории (turntables/book_rules.py): новых не предлагаем, выбранное раньше видно с пометкой
   const raceOff = id => (campRules().races_banned || []).includes(id);
   const subOff = (cid, id) => (campRules().subs_banned || []).includes(cid + '/' + id);
+  const bgOff = id => (campRules().bgs_banned || []).includes(id);
+  const featOff = id => (campRules().feats_banned || []).includes(id) && !((B[st.background] || {}).feats || []).includes(id);      // черту от предыстории запрет не трогает
   const openSubs = c => c.subclasses.filter(s => !subOff(c.id, s.id));
-  const subFits = s => !s.only || s.only === (race() || {}).like || s.only === st.race;
-  // та же логика, что dnd_data.feat_slots на сервере
+  const subFits = s => !s.only || s.only === kindRace();
+  const featNames = ids => ids.filter(id => F[id]).map(id => '«' + esc(F[id].name) + '»').join(' или ');
+  // та же логика, что dnd_data.feat_slots на сервере; bg — черты, одну из которых даёт предыстория, own — какая из них взята
   function featSlots() {
     const off = campOff(), c = cls();
     const free1 = off.has(1) ? 0 : 1, extra = (sub() || {}).free_feat || 0;
     const one = !!(extra && free1 && campRules().variant_feat === false), variant = one ? 0 : extra;      // у варианта человека черта одна
     const asi = (D.asi_levels[c ? c.id : ''] || D.asi_levels.default).filter(l => l <= st.level && !off.has(l));
-    return {free1, variant, free: free1 + variant, asi, total: free1 + variant + asi.length, off, one};
+    const bg = ((B[st.background] || {}).feats || []).filter(id => F[id]);
+    return {free1, variant, free: free1 + variant, asi, total: free1 + variant + asi.length + (bg.length ? 1 : 0), off, one,
+      bg, own: st.feats.find(id => bg.includes(id)) || ''};
   }
   const ownsProf = key => !!profPicker.resolve().owned[key];
   function canCast() {
     if (!cls()) return false;
     if (maxSpellLevel() > 0) return true;
     // врождённая магия расы (тифлинг, дроу, высший эльф…): ищем её по названиям особенностей
-    return [race(), sub()].filter(Boolean).some(x => (x.traits || []).some(t => /магия|заговор|колдовство|наследие|заклинани/i.test(t[0])));
+    return [race(), sub()].filter(Boolean).some(x => x.innate || (x.traits || []).some(t => /магия|заговор|колдовство|наследие|заклинани/i.test(t[0])));
   }
   const FEAT_REQ = {
     defensive_duelist: () => scores().dex >= 13, skulker: () => scores().dex >= 13, grappler: () => scores().str >= 13,
@@ -671,18 +725,55 @@
     elemental_adept: () => canCast() || null, spell_sniper: () => canCast() || null, war_caster: () => canCast() || null,
   };
   // true — выполнено, false — нет, null — программа не может проверить (решает Мастер)
-  const featReq = f => { if (!f.pre) return true; const fn = FEAT_REQ[f.req]; return fn ? fn() : null; };
-  const featsLeft = () => featSlots().total - st.feats.length;
+  // требования черт дополнительных книг: те же записи и факты, что на сервере (turntables/feats_data.py, dnd_data.feat_facts)
+  function needFacts() {
+    const r = race() || {}, s = sub() || {}, b = B[st.background] || {}, low = x => String(x || '').toLowerCase();
+    const races = [r.id, r.like, r.kin, r.of].filter(Boolean);
+    return {races: races.concat(races.map(id => id + '/' + s.id)), bgs: [b.id, b.like], small: low(s.size || r.size).includes('маленьк'), race: low(`${r.like || r.id || ''}/${s.id || ''}|${r.name || ''}|${s.name || ''}`),
+      bg: low(`${b.like || b.id || ''}|${b.name || ''}`), cast: maxSpellLevel() > 0,
+      martial: ownsProf('weapon:martial') || D.weapons.some(w => w.category === 'martial' && ownsProf('weapon:' + w.id))};
+  }
+  function needOk(n, x) {
+    if (n.any || n.all) { const got = (n.any || n.all).map(m => needOk(m, x)), win = !!n.any; return got.includes(win) ? win : got.includes(null) ? null : !win; }
+    if (n.lvl) return st.level >= n.lvl;
+    if (n.race) return new RegExp(n.race).test(x.race);
+    if (n.no_race) return !new RegExp(n.no_race).test(x.race);
+    if (n.bg) return new RegExp(n.bg).test(x.bg);
+    if (n.feat) {
+      const got = (st.choices || {})[n.set] || [];
+      return !st.feats.some(f => F[f] && F[f].kind === n.feat) ? false : !n.opt ? true : got.length ? got.includes(n.opt) : null;
+    }
+    // условия из формы Мастера (turntables/feat_edit.py)
+    if (n.ab) return n.ab.some(a => scores()[a] >= n.min);
+    if (n.owned) return n.owned.some(k => ownsProf(k) || k.startsWith('weapon:') && D.weapons.some(w => 'weapon:' + w.id === k && ownsProf('weapon:' + w.category)));
+    if (n.cls_ids) return n.cls_ids.includes(st.class);
+    if (n.race_ids) return n.race_ids.some(id => x.races.includes(id));
+    if (n.bg_ids) return n.bg_ids.some(id => x.bgs.includes(id));
+    if (n.feat_any) return st.feats.some(f => F[f] && (n.feat_any.includes(f) || n.feat_any.includes(F[f].like)));
+    return n.ask ? null : !!x[Object.keys(n)[0]];
+  }
+  const featReq = f => {
+    if (!f.pre) return true;
+    const fn = FEAT_REQ[f.req], need = D.feat_needs[f.req], own = !f.need_spec || needOk(f.need_spec, needFacts());
+    if (own !== true) return own;
+    return fn ? fn() : need ? needOk(need, needFacts()) : f.need_spec && !f.pre_own ? true : null;
+  };
+  // место предыстории занимает только её черта
+  const featsLeft = () => { const sl = featSlots(); return sl.total - (sl.bg.length && !sl.own ? 1 : 0) - st.feats.length; };
   picker($('#pk-feats'), {
-    items: () => D.feats, selected: () => st.feats, multi: true,
+    items: () => D.feats.filter(f => st.feats.includes(f.id) || !featOff(f.id)), selected: () => st.feats, multi: true, near: true,
+    group: f => f.own || !f.src ? 'Своё' : D.sources[f.src] || f.src,
     meta: f => f.pre ? 'Требование: ' + f.pre : '',
-    problem: f => featReq(f) === false && !st.feats.includes(f.id) ? 'требование не выполнено' : '',
+    problem: f => featOff(f.id) ? 'выключена в кампании' : featReq(f) === false && !st.feats.includes(f.id) ? 'требование не выполнено' : '',
     blocked: f => {
-      if (!IS_ADMIN && featsLeft() <= 0) return featSlots().total ? 'Все положенные черты уже выбраны. Чтобы взять другую, уберите одну крестиком в плашке выше.' : 'Мастер не разрешил черты этому герою.';
+      const sl = featSlots(), forBg = sl.bg.length && !sl.own;
+      if (!IS_ADMIN && featsLeft() <= 0 && forBg && !sl.bg.includes(f.id)) return `Осталось место только для черты от предыстории: ${sl.bg.map(id => '«' + F[id].name + '»').join(' или ')}.`;
+      if (!IS_ADMIN && featsLeft() <= 0 && !forBg) return sl.total ? 'Все положенные черты уже выбраны. Чтобы взять другую, уберите одну крестиком в плашке выше.' : 'Мастер не разрешил черты этому герою.';
       if (!IS_ADMIN && featReq(f) === false) return 'Требование не выполнено: ' + f.pre + '. Чтобы выбрать черту, поднимите характеристику или возьмите нужное владение.';
       return '';
     },
-    render: f => (f.pre ? `<p class="${featReq(f) === false ? 'warn-text' : 'muted'}">Требование: ${esc(f.pre)}${featReq(f) === true ? ' (выполнено)' : featReq(f) === false ? ' (не выполнено)' : ' (проверьте у Мастера)'}</p>` : '') + `<p>${rlText('feat:' + f.id, f.desc)}</p>`,
+    render: f => (f.pre ? `<p class="${featReq(f) === false ? 'warn-text' : 'muted'}">Требование: ${esc(f.pre)}${featReq(f) === true ? ' (выполнено)' : featReq(f) === false ? ' (не выполнено)' : ' (проверьте у Мастера)'}</p>` : '') + `<p>${rlText('feat:' + f.id, f.desc)}</p>`
+      + ((f.gives || []).length ? dl(f.gives.map(x => [x[0], esc(x[1])])) : ''),
     onPick: id => { st.feats = st.feats.includes(id) ? st.feats.filter(f => f !== id) : st.feats.concat(id); },
   });
   // «Стихийный адепт» (и черту на его основе) можно брать несколько раз — каждый раз с другим видом урона (выбирается в «Выборах»)
@@ -703,24 +794,26 @@
   function drawFeatSlots() {
     const sl = featSlots(), box = $('#feat-slots');
     const tickets = [];
+    if (sl.bg.length) tickets.push({cls: 'free', lab: 'Предыстория', sub: sl.own ? 'черта от предыстории' : featNames(sl.bg), at: st.feats.indexOf(sl.own), fixed: sl.bg.length === 1});
     if (sl.free1) tickets.push({cls: 'free', lab: '1 уровень', sub: sl.one ? 'бесплатная черта, она же от расы' : 'бесплатная черта'});
     if (sl.variant) tickets.push({cls: 'free', lab: 'Раса', sub: 'черта варианта человека'});
     sl.asi.forEach(l => tickets.push({cls: 'asi', lab: l + ' уровень', sub: 'вместо повышения характеристик'}));
-    const n = Math.max(tickets.length, st.feats.length);
+    const rest = st.feats.map((_, i) => i).filter(i => !sl.own || i !== st.feats.indexOf(sl.own));      // остальные — по порядку
+    tickets.forEach(t => { if (t.at === undefined) t.at = rest.length ? rest.shift() : -1; });
+    rest.forEach(at => tickets.push({cls: 'extra', lab: 'Лишняя', sub: 'сверх положенного', at}));
     let h = '<div class="ft-slots">';
-    for (let i = 0; i < n; i++) {
-      const t = tickets[i] || {cls: 'extra', lab: 'Лишняя', sub: 'сверх положенного'};
-      const f = F[st.feats[i]];
+    tickets.forEach(t => {
+      const f = F[st.feats[t.at]];
       const bad = f && featReq(f) === false;
       h += `<div class="ft-slot ${t.cls} ${f ? 'filled' : 'empty'}${bad ? ' bad' : ''}"><span class="ft-lab">${esc(t.lab)}</span>` +
-        `<b>${f ? esc(f.name) : (t.cls === 'free' ? 'нужно выбрать' : 'по желанию')}</b><small>${esc(t.sub)}${bad ? ' (требование не выполнено)' : ''}</small>` +
-        (f ? `<button type="button" class="ft-x" data-unfeat="${i}" title="Убрать черту «${esc(f.name)}»" aria-label="Убрать черту ${esc(f.name)}">×</button>` : '') + '</div>';
-    }
+        `<b>${f ? esc(f.name) : (t.cls === 'free' ? 'нужно выбрать' : 'по желанию')}</b><small>${t.sub}${bad ? ' (требование не выполнено)' : ''}</small>` +
+        (f && !t.fixed ? `<button type="button" class="ft-x" data-unfeat="${t.at}" title="Убрать черту «${esc(f.name)}»" aria-label="Убрать черту ${esc(f.name)}">×</button>` : '') + '</div>';
+    });
     h += '</div>';
     const off = [...sl.off].sort((a, b) => a - b);
     box.innerHTML = (sl.total || st.feats.length
       ? `<p class="sec-hint">Выбрано <b>${st.feats.length}</b> из <b>${sl.total}</b>: ` +
-        (sl.free ? `<b>${sl.free}</b> ${plural(sl.free, 'бесплатная', 'бесплатные', 'бесплатных')}` : 'бесплатных нет') +
+        (sl.free ? `<b>${sl.free}</b> ${plural(sl.free, 'бесплатная', 'бесплатные', 'бесплатных')}` : 'бесплатных нет') + (sl.bg.length ? ', <b>1</b> от предыстории' : '') +
         (sl.asi.length ? `, ${sl.asi.length} по желанию вместо повышения характеристик (+2 к одной или +1 к двум).` : '.') + '</p>'
       : '<p class="sec-hint">В этой кампании Мастер не разрешил черты на текущем уровне героя.</p>') +
       (st.feats.length || sl.total ? h : '') +
@@ -744,7 +837,7 @@
 
   // ---- характеристики ----
   function drawAbilities() {
-    const m = st.ability_method, rc = racial(), rule = asiRule(), fa = featAsi(), c = cls();
+    const m = st.ability_method, rc = racial(), rule = asiRule(), fa = featAsi(), ba = bgAsi(), c = cls();
     const okMethods = campRules().methods, budget = campRules().pb_total;
     let h = '<div class="seg methods" role="radiogroup" aria-label="Способ распределения характеристик">' +
       [['standard', 'Стандартный набор', '15, 14, 13, 12, 10, 8'], ['pointbuy', 'Покупка очков', budget + ' очков, от 8 до 15'], ['manual', 'Вручную', 'броски или свои числа']]
@@ -775,6 +868,7 @@
         `<div class="ab-ctl"><span class="ab-lab">Основа</span>${ctl}</div>` +
         `<div class="ab-bon"><span title="Бонус от расы">Раса <b>${rc[a.id] ? fmt(rc[a.id]) : '—'}</b></span>` +
         (fa[a.id] ? `<span title="От черты (выбрано в разделе «Выборы класса»)">Черта <b>+${fa[a.id]}</b></span>` : '') +
+        (ba[a.id] ? `<span title="От предыстории">Предыстория <b>${fmt(ba[a.id])}</b></span>` : '') +
         `<label title="Повышения уровня, предметы и всё остальное">Прочее <input type="number" min="-10" max="10" class="mini" data-extra="${a.id}" value="${+st.abilities_extra[a.id] || 0}"></label></div></div>`;
     }).join('') + '</div><p id="ab-warn" class="warn-text" hidden></p>';
     $('#abil').innerHTML = h;
@@ -978,7 +1072,7 @@
   function headers() {
     const REQ = ['race', 'class', 'background', 'alignment', 'choices', 'skills', 'prof'];
     const fs = featSlots(), sp = spellStatus();
-    if (fs.free > 0) REQ.push('feats');
+    if (fs.free > 0 || fs.bg.length) REQ.push('feats');
     if (sp) REQ.push('spells');
     const set = (k, v, filled) => {
       const el = document.querySelector(`[data-head="${k}"]`); el.textContent = v; el.classList.toggle('empty', !filled);
@@ -987,10 +1081,10 @@
       item.dataset.state = need ? 'need' : filled ? 'ok' : 'opt';
     };
     const r = race(), s = sub(), c = cls(), sc = scores();
-    set('race', r ? r.name + (s ? ` (${s.name})` : (r.subraces.length ? ` (${r.subraces_label.toLowerCase()} не выбран(а)` : '')) : 'не выбрана', !!r && (!r.subraces.length || !!s));
+    set('race', r ? (s && r.title || r.name) + (s ? ` (${s.name})` : (r.subraces.length ? ` (${r.subraces_label.toLowerCase()} не выбран(а)` : '')) : 'не выбрана', !!r && (!r.subraces.length || !!s));
     set('class', c ? `${c.name}, ${st.level} ур.` + (subcls() ? ` (${subcls().name})` : (st.level >= c.subclass_level ? ' (подкласс не выбран)' : '')) : 'не выбран', !!c && (st.level < c.subclass_level || !!subcls() || !openSubs(c).filter(subFits).length));
     set('background', bg() ? bg().name : 'не выбрана', !!bg());
-    set('feats', st.feats.length ? st.feats.map(f => F[f].name).join(', ') : (fs.total ? 'не выбрана' : 'не используются'), st.feats.length >= fs.free && (st.feats.length > 0 || !fs.free));
+    set('feats', st.feats.length ? st.feats.map(f => F[f].name).join(', ') : (fs.total ? 'не выбрана' : 'не используются'), st.feats.length - (fs.own ? 1 : 0) >= fs.free && (!fs.bg.length || !!fs.own) && (st.feats.length > 0 || !fs.free));
     set('alignment', AL[st.alignment] ? AL[st.alignment].name : 'не выбрано', !!AL[st.alignment]);
     set('abilities', AB.map(a => `${a.short} ${sc[a.id]}`).join(' · '), true);
     const pp = profPicker.resolve(), skillMissing = pp.pending.filter(x => x.id.includes(':skills') || x.id.includes(':skill:')).reduce((n, x) => n + x.missing, 0);
@@ -1030,8 +1124,9 @@
   function drawSummary() {
     const r = race(), s = sub(), c = cls(), sc = scores(), p = prof(), plan = profPicker.resolve(), name = $('#f-name').value.trim();
     $('#sh-sub').textContent = [r && r.name, c && `${c.name} ${st.level} ур.`].filter(Boolean).join(', ') || 'собирается по ходу';
-    const hp = nz(st.hp_max) || hpAuto(), speed = (s && s.speed) || (r && r.speed), dv = (s && s.darkvision) || (r && r.darkvision);
-    const per = 10 + mod(sc.wis) + (plan.owned['skill:perception'] ? p * (st.expertise.includes('perception') ? 2 : 1) : 0);
+    const hp = nz(st.hp_max) || hpAuto(), b = bg() || {}, speed = ((s && s.speed) || (r && r.speed) || 0) && ((s && s.speed) || r.speed) + (b.speed_add || 0),
+      dv = Math.max((s && s.darkvision) || (r && r.darkvision) || 0, b.darkvision || 0);
+    const per = 10 + mod(sc.wis) + (plan.owned['skill:perception'] ? p * (st.expertise.includes('perception') ? 2 : 1) : 0) + (b.passive_add || 0);
     const fs = featSlots();
     const abil = AB.map(a => `<div class="sh-ab"><small>${a.short}</small><b>${sc[a.id]}</b><span>${fmt(mod(sc[a.id]))}</span></div>`).join('');
     const stat = (lab, val, hint) => `<div><dt${hint ? ` title="${esc(hint)}"` : ''}>${lab}</dt><dd>${val}</dd></div>`;
@@ -1043,7 +1138,7 @@
     const saves = AB.map(a => { const on = !!plan.owned['save:' + a.id]; return `<span class="sh-sv${on ? ' on' : ''}" title="Спасбросок: ${esc(a.name)}${on ? ' (владение)' : ''}">${a.short} <b>${ov('sv:' + a.id, fmt(mod(sc[a.id]) + (on ? p : 0)))}</b></span>`; }).join('');
     $('#sheet-box').innerHTML = `<div class="sh-who"><b>${esc(name || 'Без имени')}</b><span>${esc([bg() && bg().name, AL[st.alignment] && AL[st.alignment].name].filter(Boolean).join(', ') || 'предыстория и мировоззрение не выбраны')}</span></div>` +
       `<div class="sh-abs">${abil}</div><dl class="sh-stats">` +
-      stat('Хиты', hp || '—', 'Если поле «Максимум хитов» пусто, считается по среднему значению кости хитов') + stat('Мастерство', '+' + p) + stat('Инициатива', ov('init', fmt(mod(sc.dex))), 'Модификатор Ловкости') +
+      stat('Хиты', hp || '—', 'Если поле «Максимум хитов» пусто, считается по среднему значению кости хитов') + stat('Мастерство', '+' + p) + stat('Инициатива', ov('init', fmt(mod(sc.dex) + (b.init_add || 0))), 'Модификатор Ловкости') +
       stat('Скорость', ov('speed', speed ? speed + ' фт.' : '—', ' фт.')) + stat('Зрение', own.dv != null && String(own.dv).trim() ? ov('dv', dv ? 'тёмное ' + dv + ' фт.' : 'обычное', ' фт.') : (dv ? 'тёмное ' + dv + ' фт.' : 'обычное')) +
       stat('Пасс. внимание', ov('passive', per), '10 + Мудрость + мастерство при владении Восприятием') + '</dl>' +
       `<div class="sh-saves"><small>Спасброски</small>${saves}</div>` +
@@ -1211,12 +1306,14 @@
   // ---- выборы внутри класса (стили, приёмы, воззвания…) — так же, как class_options.gather на сервере ----
   const OPT = D.options, CPK = D.class_picks;
   const WPN = idx(D.weapons);
+  // чем предыстория ограничивает выборы своей черты («Посвящённый в магию» — только жрец)
+  const bgLimits = () => { const b = B[st.background] || {}; return featSlots().own ? Object.entries(b.feat_picks || {}).map(([set, only]) => ({lvl: 1, set, n: 0, only, free_for: null, feature: b.name})) : []; };
   function classRows(subId) {
     const c = cls(), XP = D.extra_picks;
     const s = subId === undefined ? st.subclass : subId;
     const own = gifts.classRows(c ? (CPK[c.id][''] || []).concat(s ? (CPK[c.id][s] || []) : []) : []);
     const other = gifts.raceRows((XP['race:' + st.race] || []).concat(XP[`sub:${st.race}:${st.subrace}`] || [])).concat(XP['bg:' + st.background] || [],
-      ...st.feats.map(f => XP['feat:' + f] || []), gifts.rows());
+      ...st.feats.map(f => XP['feat:' + f] || []), bgLimits(), gifts.rows());
     return own.concat(other).filter(r => r.lvl <= st.level && r.set !== 'dwarf_tool');
   }
   // места боевого стиля от класса и подкласса на этом уровне — раздел «Дать или убрать» (static/hero-gifts.js)
@@ -1226,6 +1323,13 @@
   function featAsi() {
     const out = Object.fromEntries(AB.map(a => [a.id, 0]));
     st.feats.forEach(f => { const sp = D.options['asi_' + f], v = ((st.choices || {})['asi_' + f] || [])[0]; if (sp && sp.from.includes(v)) out[v] += 1; });
+    return out;
+  }
+  // прибавки к характеристикам от предыстории: заданные Мастером и «+1 на выбор» (turntables/background_edit.py)
+  function bgAsi() {
+    const out = Object.fromEntries(AB.map(a => [a.id, 0])), b = bg() || {}, v = ((st.choices || {})['asi_bg_' + b.id] || [])[0];
+    Object.entries(b.asi || {}).forEach(([a, n]) => { if (a in out) out[a] += n; });
+    if ((b.asi_from || []).includes(v)) out[v] += 1;
     return out;
   }
   function subFeatures(subId) {
@@ -1258,7 +1362,7 @@
       if (!p.set || (p.lvl && st.level < p.lvl)) return;
       const s = slots[p.set] = slots[p.set] || {n: 0, only: null, from: []};
       s.n = (p.n == null || s.n == null) ? null : s.n + p.n;
-      if (p.only) s.only = new Set([...(s.only || []), ...p.only]);
+      if (p.only && p.free_for !== (cls() || {}).id) s.only = new Set([...(s.only || []), ...p.only]);
       if (!s.from.includes(src)) s.from.push(src);
     };
     classRows().forEach(r => { if (!replaced.has(r.key)) add(r, r.feature); });
@@ -1304,7 +1408,7 @@
       return (spec.from || SK.map(s => s.id)).filter(id => {
         if (chosen.includes(id)) return true;
         const has = fixed[id] || st.skills.includes(id);
-        return spec.mode === 'expert' && !spec.from ? has : spec.mode === 'expert' || !has;
+        return spec.mode === 'expert' && !spec.from ? has && !st.expertise.includes(id) : spec.mode === 'expert' || !has;
       }).map(id => ({id, name: SKI[id].name, desc: short[SKI[id].ability]}));
     }
     if (spec.type === 'spell') {
@@ -1384,6 +1488,7 @@
     } else st.infusions = [];
     if (!scopeTouched) $('#sp-scope').value = spellClass() ? 'avail' : 'all';
     const r = race();
+    $('#var-wrap').hidden = !r || !!zeroLock().race || raceKin(r.id).length + raceOff(r.id) < 2;
     $('#sub-wrap').hidden = !(r && (r.subraces.length || (r.locked_subraces || []).length));
     if (r) $('#sub-title').textContent = r.subraces_label || 'Подраса';
     const c = cls();
@@ -1532,9 +1637,9 @@
   }
   const RND = {
     race() {
-      const free = D.races.filter(x => !zeroTaken('race', x.id)), open = free.filter(x => !raceOff(x.id));
+      const open = D.races.filter(x => !x.of && !zeroTaken('race', x.id) && raceKin(x.id).length);
       if (!open.length) return;       // Мастер выключил всё, что не занято: случайной расы нет
-      const r = pick(open); st.race = r.id; st.subrace = r.subraces.length ? pick(r.subraces).id : '';
+      const r = pick(raceKin(pick(open).id)); st.race = r.id; st.subrace = r.subraces.length ? pick(openSubraces(r)).id : '';
       st.race_ability_choices = [];
       const rule = asiRule();
       if (rule) st.race_ability_choices = prio().filter(a => !rule.exclude.includes(a)).slice(0, asiAmounts(rule).length);
@@ -1560,10 +1665,10 @@
         if (!changed) break;
       }
     },
-    background() { st.background = pick(D.backgrounds).id; },
+    background() { const open = D.backgrounds.filter(b => !bgOff(b.id)); if (open.length) setBackground(pick(open).id); },
     feats() {   // только бесплатные черты, без требований: остальные по желанию игрока
-      const n = featSlots().free;
-      st.feats = shuffle(D.feats.filter(f => !f.pre)).slice(0, n).map(f => f.id);
+      const sl = featSlots(), own = sl.bg.length ? [pick(sl.bg)] : [];
+      st.feats = own.concat(shuffle(D.feats.filter(f => !f.pre && !own.includes(f.id) && !featOff(f.id))).slice(0, sl.free).map(f => f.id));
     },
     alignment() { st.alignment = pick(D.alignments.filter(a => !EVIL.includes(a.id))).id; },
     abilities() {
@@ -1604,7 +1709,7 @@
     name() {
       if (!NAMES) return;
       const chosen = $('#name-style').value;
-      const ids = chosen ? [chosen] : (NAMES.race_styles[st.race] || NAMES.race_styles.human);
+      const ids = chosen ? [chosen] : (NAMES.race_styles[topRace(st.race)] || NAMES.race_styles.human);
       const sid = pick(ids), style = NAMES.styles.find(s => s.id === sid) || NAMES.styles[0];
       const g = (st.appearance.gender || '').toLowerCase();
       const female = /жен/.test(g) ? true : /муж/.test(g) ? false : Math.random() < 0.5;
@@ -1613,7 +1718,7 @@
     },
     appearance() {
       if (!NAMES) return;
-      const r = (race() || {}).like || st.race || 'human', sp = (st.subrace === 'drow' ? 'drow' : r), N = NAMES;
+      const r = kindRace() || 'human', sp = (st.subrace === 'drow' ? 'drow' : r), N = NAMES;
       const special = (key, k) => (N[key + '_special'] || {})[k];
       const age = N.age[r] || [18, 60], h = N.height[r] || [150, 190], w = N.weight[r] || [50, 90];
       st.appearance.gender = pick(['мужской', 'женский']);

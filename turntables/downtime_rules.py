@@ -1,6 +1,7 @@
 """Правила простоя между приключениями — без базы и Flask.
 
-Числа — «Руководство Занатара», глава 2 (рабочая неделя — 5 дней по 8 часов), на короткий срок — Книга игрока, глава 8.
+Числа по умолчанию — «Руководство Занатара», глава 2 (рабочая неделя — 5 дней по 8 часов), на короткий срок — Книга игрока,
+глава 8. У кампании они могут быть свои: turntables/rule_nums.py; идущий простой считает по тем, с которыми начался (numbers).
 Осложнения пересказаны своими словами. Деньги — в медных монетах (100 мм = 1 зм). Кости бросают за столом: сайт только
 складывает вписанное.
 
@@ -9,18 +10,34 @@ own (владения вида «tool:smiths-tools»), weapon ({"n", "b"} или
 spells ([{"id", "n", "lvl"}]), ills ([(ключ, название)]).
 eq — справочник вещей: (оружие, доспехи, снаряжение), каждый — {id: запись}; names — владения {id: запись}.
 
-Занятие героя (a): {"u", "id", "mode", "p": параметры, "days", "done": дней сделано раньше, "work": номер начатого дела,
+Занятие героя (a): {"u", "id", "mode", "p": параметры, "days", "done": дней сделано раньше, "work": номер начатого дела, "all": его срок,
 "secret", "part": True — прервали, "r": вписанные кости, "dcs": 2к10 соперников, "comp": к10 на осложнение,
 "out": итог, "cst": судьба осложнения ("gm" ждёт Мастера, "shown", "later", "drop"), "ct": его текст, "note": слова Мастера}.
 """
-import math
 import re
+from collections.abc import Mapping
 
 from turntables import lodging
+from turntables import rule_nums as RN
 
-WEEK, GP = 5, 100
-LIFE = lodging.LEVELS
-LIFE_CP = lodging.PRICE
+GP = 100
+LIFE_KEYS = [x[0] for x in lodging.LEVELS]
+
+
+def numbers():
+    """Числа, по которым идёт счёт. downtime.py подставляет числа открытого простоя, без него — книга."""
+    return RN.BOOK
+
+
+def N(ident):
+    return numbers()[ident]
+
+
+def life_price(key):
+    """Цена жизни за день в медных монетах."""
+    return round(N("life_" + key) * GP)
+
+
 HOW = {"wretched": "на улице", "squalid": "убого", "poor": "бедно", "modest": "скромно", "comfortable": "комфортно",
        "wealthy": "богато", "aristo": "по-аристократически"}
 MAX_DAYS, MAX_ACTS = 365, 12
@@ -34,11 +51,9 @@ SKILL = {"ath": ("sk:athletics", "Атлетика"), "acr": ("sk:acrobatics", "
          "consv": ("sv:con", "Спасбросок Телосложения"), "tools": ("tools", "Инструменты"), "thief": ("thief", "Воровские инструменты")}
 
 # ---------------------------------------------------------------- ремесло
-RARITY = [("common", "Обычная", 1, 50), ("uncommon", "Необычная", 2, 200), ("rare", "Редкая", 10, 2000),
-          ("veryrare", "Очень редкая", 25, 20000), ("legendary", "Легендарная", 50, 100000)]      # недель, зм
-POTIONS = {"potion-healing": (1, 25), "potion-greater-healing": (5, 100), "potion-superior-healing": (15, 1000),
-           "potion-supreme-healing": (20, 10000)}                                                  # дней, зм
-SCROLL = [(1, 15), (1, 25), (3, 250), (5, 500), (10, 2500), (20, 5000), (40, 15000), (80, 25000), (160, 50000), (240, 250000)]
+# сроки и цены — числа rar_<ключ>_t (недель) и _gp, pot<n>_t (дней) и _gp, scr<круг>_t (дней) и _gp
+RARITY = [("common", "Обычная"), ("uncommon", "Необычная"), ("rare", "Редкая"), ("veryrare", "Очень редкая"), ("legendary", "Легендарная")]
+POTIONS = {"potion-healing": "pot1", "potion-greater-healing": "pot2", "potion-superior-healing": "pot3", "potion-supreme-healing": "pot4"}
 CRAFT_KINDS = [("weapon", "Оружие и боеприпасы"), ("armor", "Доспех или щит"), ("gear", "Снаряжение"), ("potion", "Зелье лечения"),
                ("poison", "Яд"), ("magic", "Магическая вещь"), ("own", "Своя вещь")]
 WOOD = {"club", "greatclub", "quarterstaff", "crossbow-light", "crossbow-hand", "crossbow-heavy", "shortbow", "longbow", "blowgun",
@@ -77,13 +92,13 @@ def good(eq, ident):
     """Вещь из справочника, которую можно смастерить: {"id", "n", "k" — вид ремесла, "cp" — цена, "per" — штук за неё} или None."""
     if ident in POTIONS:
         it = eq[2].get(ident)
-        return it and {"id": ident, "n": it["name"], "k": "potion", "cp": POTIONS[ident][1] * 2 * GP, "per": 1}
+        return it and {"id": ident, "n": it["name"], "k": "potion", "cp": N(POTIONS[ident] + "_gp") * 2 * GP, "per": 1}
     for i, book in enumerate(eq):
         it = book.get(ident)
         if not it:
             continue
         m = COST.match(" ".join(str(it.get("cost") or "").split()))
-        if not m or it.get("magic") or ident.startswith("pack-") or ident in NOT_CRAFT:
+        if not m or it.get("magic") or it.get("opt") or ident.startswith("pack-") or ident in NOT_CRAFT:
             return None
         kind = "poison" if ident == "poison-basic" or it.get("group") == "poison" else "weapon" if i == 0 or it.get("kind") == "ammo" else \
             "armor" if i == 1 else "gear"
@@ -129,70 +144,141 @@ def int_in(v, lo, hi, default=None):
 # ---------------------------------------------------------------- занятия
 def _act(ident, g, ic, place, n, tv, gain, when, price, need, roll, out, comp, **kw):
     return dict({"id": ident, "g": g, "ic": ic, "place": place, "n": n, "tv": tv, "gain": gain, "time": when, "price": price, "need": need,
-                 "roll": roll, "out": out, "comp": comp, "note": "", "comp_when": "", "modes": [], "short": when.lower(), "secret": False}, **kw)
+                 "roll": roll, "out": out, "comp": comp, "note": "", "comp_when": "", "modes": [], "outs": {}, "short": when.lower(), "secret": False}, **kw)
 
 
-ACTS = [
+def _acts():
+    """Занятия с действующими числами в подписях."""
+    n, num = numbers(), RN.num_text
+    t = lambda name: RN.INSERTS[name][1](n)      # noqa: E731    # те же слова, что на ширме
+    foe, half, best = f"Каждый против {t('сложность соперника')}", n["craft_mat"] == 50, max(n[k] for k in ("loot10", "loot15", "loot20", "loot25"))
+    weeks = lambda v: "раз в неделю" if v == 1 else "раз в " + RN.count_text(v, "неделю", "недели", "недель")      # noqa: E731
+    rec, scroll_from = days_text(n["rec_days"]), t("свиток от")
+    return [
     _act("work", "earn", "u-coins", "market", "Работа", "работает", "Жильё и еда за счёт заработка", "Неделя", "Бесплатно", "",
          "Атлетика, Акробатика, инструменты или Выступление",
-         [("до 9", "бедная жизнь на неделю"), ("10–14", "скромная"), ("15–20", "комфортная"), ("21+", "комфортная и ещё 25 зм")],
+         [(t("работа: бедно"), "бедная жизнь на неделю"), (t("работа: скромно"), "скромная"), (t("работа: комфортно"), "комфортная"),
+          (t("работа: с прибылью"), f"комфортная и ещё {num(n['work_gp'])} зм")],
          ["Хозяин задержал плату", "Поссорился с влиятельным клиентом", "Мастера обвинили в порче товара", "Местная гильдия требует долю",
           "Нанял человек с дурной славой", "Конкурент распускает слухи"],
          modes=[("week", "Неделя, с броском"), ("days", "По дням, без броска")]),
-    _act("pit", "earn", "u-combat", "pit", "Бои в яме", "дерётся в яме", "До 200 зм за неделю", "Неделя", "Бесплатно", "",
-         "Атлетика, Акробатика и Телосложение + кость хитов. Каждый против 5 + 2к10",
-         [("0 успехов", "ничего"), ("1", "50 зм"), ("2", "100 зм"), ("3", "200 зм")],
+    _act("pit", "earn", "u-combat", "pit", "Бои в яме", "дерётся в яме", f"До {num(max(n['pit1'], n['pit2'], n['pit3']))} зм за неделю", "Неделя", "Бесплатно", "",
+         "Атлетика, Акробатика и Телосложение + кость хитов. " + foe,
+         [("0 успехов", "ничего")] + [(str(i), num(n[f"pit{i}"]) + " зм") for i in (1, 2, 3)],
          ["Побеждённый хочет отомстить", "Хозяин ямы предлагает лечь под ставку", "Публика требует боя со зверем", "Прежний чемпион бросил вызов",
           "Противник тяжело ранен, его родня зла", "Героя узнали: заявился старый враг"], dcs=True),
-    _act("gamble", "earn", "u-dice", "tavern", "Азартные игры", "играет на деньги", "Удвоить ставку или потерять её", "Неделя",
-         "Ставка 10–1000 зм", "", "Проницательность, Обман, Запугивание. Каждый против 5 + 2к10",
-         [("0 успехов", "ставка потеряна, и долг на столько же"), ("1", "потеряна половина ставки"), ("2", "выигрыш: полторы ставки"),
-          ("3", "выигрыш: две ставки")],
+    _act("gamble", "earn", "u-dice", "tavern", "Азартные игры", "играет на деньги", "Удвоить ставку или потерять её" if n["game3"] == 200 else "Выиграть или потерять ставку", "Неделя",
+         f"Ставка {t('ставка')} зм", "", "Проницательность, Обман, Запугивание. " + foe,
+         [("0 успехов", "ставка потеряна, и долг на столько же"), ("1", "потеряна половина ставки"), ("2", "выигрыш: " + t("игра, 2 успеха")),
+          ("3", "выигрыш: " + t("игра, 3 успеха"))],
          ["Обвинили в шулерстве", "Проигравший ставит семейную вещь", "Выиграл у знатного: тот запомнил", "Игорный дом больше не пускает",
           "Игра шла на чужие деньги", "Зовут на закрытую игру"], dcs=True),
-    _act("crime", "earn", "u-eye-off", "alley", "Преступление", "занимается своими делами", "50–1000 зм, но можно сесть в тюрьму", "Неделя", "25 зм", "",
+    _act("crime", "earn", "u-eye-off", "alley", "Преступление", "занимается своими делами", f"До {num(best)} зм, но можно сесть в тюрьму", "Неделя", f"{num(n['crime_gp'])} зм", "",
          "Скрытность, воровские инструменты и третий навык на выбор",
          [("0 успехов", "поймали: штраф размером с добычу и тюрьма"), ("1", "сорвалось, но без погони"), ("2", "половина добычи"), ("3", "вся добыча")],
          ["За сведения о воре назначена награда", "Обокрали не того: это люди гильдии", "Среди добычи чужая тайна", "Свидетель просит денег за молчание",
           "Стражник узнал почерк", "Сообщник попался"], secret=True, comp_when="ровно один успех"),
-    _act("craft", "make", "u-wrench", "forge", "Ремесло", "мастерит", "Своя вещь за полцены", "50 зм цены вещи за неделю", "Материалы: полцены",
+    _act("craft", "make", "u-wrench", "forge", "Ремесло", "мастерит", "Своя вещь за полцены" if half else f"Своя вещь за {num(n['craft_mat'])} % цены", f"{num(n['craft_gp'])} зм цены вещи за неделю",
+         "Материалы: " + ("полцены" if half else f"{num(n['craft_mat'])} % цены"),
          "владение инструментами", "Нет",
          [("готово", "вещь ложится в сумку"), ("не хватило дней", "дело ждёт в листе до следующего раза")],
          ["Материал оказался краденым", "Гильдия ремесленников требует взнос", "Вещь хочет купить кто-то неприятный", "Мастерскую обыскали ночью"],
-         comp_when="раз в 5 недель", every=25, long=True, short="по цене вещи"),
-    _act("scroll", "make", "u-scroll", "library", "Свиток заклинания", "пишет свиток", "Свиток своего заклинания", "От 1 дня до 48 недель",
-         "От 15 зм", "владение Магией, заклинание подготовлено", "Нет",
+         comp_when=weeks(n["comp_craft"]), every=n["comp_craft"] * n["week"], long=True, short="по цене вещи"),
+    _act("scroll", "make", "u-scroll", "library", "Свиток заклинания", "пишет свиток", "Свиток своего заклинания", f"От {scroll_from} до {t('свиток до')}",
+         f"От {t('свиток, зм')} зм", "владение Магией, заклинание подготовлено", "Нет",
          [("готово", "свиток ложится в сумку"), ("не хватило дней", "дело ждёт в листе до следующего раза")],
          ["Чернила скупил соперник", "Кто-то скопировал записи", "Маг-коллега требует объяснений", "Неудачный оттиск ожил и сбежал"],
-         comp_when="раз в 5 недель", every=25, long=True, short="от 1 дня"),
-    _act("train", "learn", "u-book", "library", "Обучение", "учится", "Новый язык или инструмент", "10 недель минус модификатор Интеллекта",
-         "25 зм в неделю", "учитель", "Нет",
+         comp_when=weeks(n["comp_craft"]), every=n["comp_craft"] * n["week"], long=True, short="от " + scroll_from),
+    _act("train", "learn", "u-book", "library", "Обучение", "учится", "Новый язык или инструмент", t("обучение, недель") + " минус модификатор Интеллекта",
+         f"{t('обучение, зм')} зм в неделю", "учитель", "Нет",
          [("готово", "владение само ложится в лист"), ("не хватило дней", "учёба ждёт в листе до следующего раза")],
          ["Учитель пропал", "Учитель не тот, за кого себя выдавал", "Учёба задела чужую тайну", "Учитель просит плату услугой"],
-         comp_when="раз в 10 недель", every=50, long=True, short="10 недель"),
-    _act("research", "learn", "u-search", "library", "Исследование", "копается в книгах", "До трёх ответов от Мастера", "Неделя", "50 зм, можно больше",
-         "библиотека или знающий человек", "Анализ, +1 за каждые лишние 50 зм (до +6)",
-         [("до 5", "ничего"), ("6–10", "один факт"), ("11–20", "два"), ("21+", "три")],
+         comp_when=weeks(n["comp_train"]), every=n["comp_train"] * n["week"], long=True, short=t("обучение, недель")),
+    _act("research", "learn", "u-search", "library", "Исследование", "копается в книгах", "До трёх ответов от Мастера", "Неделя", f"{t('исследование, зм')} зм, можно больше",
+         "библиотека или знающий человек", f"Анализ, +1 за каждые лишние {t('исследование: шаг, зм')} зм (до {t('исследование: прибавка')})",
+         [(f"до {n['res1'] - 1}", "ничего"), (t("один факт"), "один факт"), (t("два факта"), "два"), (t("три факта"), "три")],
          ["Вырвана нужная страница", "Тем же вопросом занят кто-то ещё", "Библиотекарь донёс", "Нашёлся ложный след, и он убедителен", "Книга просит платы",
           "Ответ касается самого героя"], note="В хорошей библиотеке: преимущество.",
          modes=[("week", "Неделя, с броском"), ("days", "По дням, без броска")]),
-    _act("carouse", "live", "u-potion", "tavern", "Кутёж", "кутит", "Новые знакомства", "Неделя", "10, 50 или 250 зм", "", "Убеждение",
-         [("до 5", "новый недруг"), ("6–10", "ничего"), ("11–15", "один друг"), ("16–20", "два друга"), ("21+", "три друга")],
+    _act("carouse", "live", "u-potion", "tavern", "Кутёж", "кутит", "Новые знакомства", "Неделя", f"{t('кутёж 1, зм')}, {t('кутёж 2, зм')} или {t('кутёж 3, зм')} зм", "", "Убеждение",
+         [(t("недруг"), "новый недруг"), (RN.span(n["car0"], n["car1"] - 1), "ничего"), (t("один друг"), "один друг"), (t("два друга"), "два друга"), (t("три друга"), "три друга")],
          ["Проснулся с чужой вещью", "Обещал то, чего не помнит", "Драка: таверна ждёт денег", "Обокрали спящего", "Помолвлен",
           "Наговорил лишнего о планах отряда"], note="В высший свет пускают не всякого: нужен повод или приглашение."),
     _act("temple", "live", "u-magic", "temple", "Служба в храме", "служит в храме", "Храм будет должен услугу", "Неделя", "Бесплатно", "храм своей веры",
-         "Религия или Убеждение", [("до 10", "ничего"), ("11–20", "храм должен услугу"), ("21+", "две услуги")],
+         "Религия или Убеждение", [(f"до {n['temple1'] - 1}", "ничего"), (t("одна услуга"), "храм должен услугу"), (t("две услуги"), "две услуги")],
          ["Оскорбил верного прихожанина", "Храм просит о тайном деле", "Соперничающий культ заметил героя", "Пропала реликвия",
           "Жрец видел о герое дурной сон", "В храме прячется беглец"], note="Копить можно не больше 1 + модификатор Харизмы."),
-    _act("recover", "live", "u-heart", "inn", "Восстановление", "лечится", "Снять болезнь, яд или слабость", "Неделя или 3 дня", "Бесплатно",
-         "жизнь не ниже скромной", "Неделя: нет; 3 дня: спасбросок Телосложения Сл 15",
-         [("неделя", "снят один эффект; всю неделю преимущество против болезней и ядов"), ("3 дня, успех", "снят один эффект")], None,
-         modes=[("week", "Неделя, без броска"), ("d3", "3 дня, с броском")], comp_when="никогда", short="от 3 дней"),
-]
-BY = {a["id"]: a for a in ACTS}
+    _act("recover", "live", "u-heart", "inn", "Восстановление", "лечится", "Снова лечиться или легче перенести болезнь и яд", f"Неделя или {rec}", "Бесплатно",
+         "жизнь не ниже скромной", f"Неделя: нет; {rec}: спасбросок Телосложения Сл {n['rec_dc']}",
+         [], None, note="Сами болезнь и яд от этого не проходят.",
+         outs={"week": [("в конце", "снят один эффект, который мешал восстанавливать хиты (кроме магии), или вернулась сниженная характеристика"),
+                        ("спасброски", "от болезней и ядов за эти дни с преимуществом")],
+               "d3": [(f"до {n['rec_dc'] - 1}", "ничего"),
+                      (f"{n['rec_dc']}+", "снят один эффект, который мешал восстанавливать хиты, или сутки преимущества на спасброски от одной болезни или яда")]},
+         modes=[("week", "Неделя, без броска"), ("d3", f"{rec}, с броском")], comp_when="никогда", short="от " + RN.count_text(n["rec_days"], "дня", "дней", "дней")),
+    ]
 
-LOOT = {10: 50, 15: 100, 20: 200, 25: 1000}
-CLASSES = [("10", "Простой люд, 10 зм"), ("50", "Горожане, 50 зм"), ("250", "Высший свет, 250 зм")]
+
+_LAST = (None, [])
+
+
+def acts():
+    """Занятия по действующим числам: собираются заново, только когда числа сменились."""
+    global _LAST
+    got, nums = _LAST, numbers()
+    if got[0] is not nums:
+        got = _LAST = (nums, _acts())
+    return got[1]
+
+
+class _By(Mapping):
+    """Занятие по ключу — с действующими числами."""
+    def __getitem__(self, ident):
+        return acts()[ACT_IDS[ident]]
+
+    def __contains__(self, ident):
+        return ident in ACT_IDS
+
+    def __iter__(self):
+        return iter(ACT_IDS)
+
+    def __len__(self):
+        return len(ACT_IDS)
+
+
+ACT_IDS = {a["id"]: i for i, a in enumerate(_acts())}
+BY = _By()
+CLASSES = [("10", "Простой люд", "car_gp1"), ("50", "Горожане", "car_gp2"), ("250", "Высший свет", "car_gp3")]      # ключ — для записи, цена — число правил
+
+
+def loot():
+    """Добыча преступления: {сложность: зм}."""
+    return {dc: N(f"loot{dc}") for dc in (10, 15, 20, 25)}
+
+
+def allowed(ident):
+    """Есть ли занятие в этой кампании."""
+    return bool(N("act_" + ident))
+
+
+def scroll_of(p):
+    """Свиток круга из параметров: (дней, зм)."""
+    lv = int_in(p.get("lvl"), 0, 9, 1)
+    return N(f"scr{lv}_t"), N(f"scr{lv}_gp")
+
+
+def craft_days(cp):
+    """Сколько дней мастерить вещь такой цены."""
+    return max(1, -(-cp * N("week") // (GP * N("craft_gp"))))
+
+
+def materials(cp):
+    return -(-cp * N("craft_mat") // 100)
+
+
+def extra_max():
+    """Больше этого в исследование вкладывать незачем."""
+    return N("res_step") * N("res_max")
 
 
 def flex(a):
@@ -204,22 +290,23 @@ def craft_info(a, eq):
     """Ремесло: {"label", "days", "mat" — материалы, "tool" — (владение, название), "form"}."""
     p, kind = a["p"], a["p"].get("kind") or "weapon"
     if kind == "magic":
-        _, rn, weeks, gp = next((r for r in RARITY if r[0] == p.get("rar")), RARITY[1])
-        half = 2 if p.get("cons") else 1
-        return {"label": p.get("name") or f"{rn} магическая вещь", "days": math.ceil(weeks * WEEK / half), "mat": gp * GP // half,
+        key, rn = next((r for r in RARITY if r[0] == p.get("rar")), RARITY[1])
+        weeks, gp, half = N(f"rar_{key}_t"), N(f"rar_{key}_gp"), 2 if p.get("cons") else 1
+        return {"label": p.get("name") or f"{rn} магическая вещь", "days": -(-weeks * N("week") // half), "mat": gp * GP // half,
                 "tool": (None, "формула и редкая часть от Мастера")}
     qty = int_in(p.get("qty"), 1, 99, 1)
     times = f" ×{qty}" if qty > 1 else ""
     if kind == "own":
         cp = int_in(p.get("gp"), 1, 10 ** 6, 10) * GP * qty
-        return {"label": (p.get("name") or "Своя вещь") + times, "days": max(1, math.ceil(cp / GP / 10)), "mat": cp // 2, "tool": (None, "подходящие инструменты")}
+        return {"label": (p.get("name") or "Своя вещь") + times, "days": craft_days(cp), "mat": cp * N("craft_mat") // 100, "tool": (None, "подходящие инструменты")}
     it = good(eq, p.get("item")) or {"id": "", "n": "Вещь", "cp": 0, "per": 1}
     label = it["n"] + (f" ×{qty * it['per']}" if qty * it["per"] > 1 else "")
     if kind == "potion":
-        d, gp = POTIONS.get(it["id"], (1, 25))
+        key = POTIONS.get(it["id"], "pot1")
+        d, gp = N(key + "_t"), N(key + "_gp")
         return {"label": label, "days": d * qty, "mat": gp * GP * qty, "tool": craft_tool(it["id"], kind)}
     cp = it["cp"] * qty
-    return {"label": label, "days": max(1, math.ceil(cp / GP / 10)), "mat": math.ceil(cp / 2), "tool": craft_tool(it["id"], kind)}
+    return {"label": label, "days": craft_days(cp), "mat": materials(cp), "tool": craft_tool(it["id"], kind)}
 
 
 def label(a, eq, names=None):
@@ -236,40 +323,46 @@ def label(a, eq, names=None):
 
 
 def total_days(h, a, eq):
-    """Сколько всего дней занимает дело; None — сколько угодно (по дням)."""
+    """Сколько всего дней занимает дело; None — сколько угодно (по дням). Начатое помнит свой срок."""
+    if a.get("all") and a["mode"] != "days":
+        return a["all"]
     if a["id"] == "craft":
         return craft_info(a, eq)["days"]
     if a["id"] == "scroll":
-        return SCROLL[int_in(a["p"].get("lvl"), 0, 9, 1)][0]
+        return scroll_of(a["p"])[0]
     if a["id"] == "train":
-        return a["p"].get("all") or max(1, 10 - h["int"]) * WEEK
+        return a["p"].get("all") or max(1, N("train_w") - h["int"]) * N("week")
     if a["mode"] == "days":
         return None
-    return 3 if a["mode"] == "d3" else WEEK
+    return N("rec_days") if a["mode"] == "d3" else N("week")
 
 
 def cost(h, a, eq):
     """Плата за этот простой. Продолжение оплаченного дела — бесплатно; учёба платится по дням."""
     ident, p = a["id"], a["p"]
     if ident == "train":
-        return a["days"] * 5 * GP
+        return a["days"] * p.get("rate", 5 * GP)            # цена дня записана при начале учёбы
     if ident == "research" and a["mode"] == "days":
-        return a["days"] * GP
+        return a["days"] * N("res_day") * GP
     if a.get("work"):
         return 0
     if ident == "craft":
         return craft_info(a, eq)["mat"]
     if ident == "scroll":
-        return SCROLL[int_in(p.get("lvl"), 0, 9, 1)][1] * GP
+        return scroll_of(p)[1] * GP
     if ident == "gamble":
-        return int_in(p.get("stake"), 10, 1000, 10) * GP
+        return stake(p) * GP
     if ident == "crime":
-        return 25 * GP
+        return N("crime_gp") * GP
     if ident == "research":
-        return (50 + int_in(p.get("extra"), 0, 300, 0)) * GP
+        return (N("res_gp") + int_in(p.get("extra"), 0, extra_max(), 0)) * GP
     if ident == "carouse":
-        return int_in(p.get("cls"), 10, 250, 10) * GP
+        return N(next((num for k, _, num in CLASSES if k == str(p.get("cls"))), "car_gp1")) * GP
     return 0
+
+
+def stake(p):
+    return int_in(p.get("stake"), N("stake_lo"), N("stake_hi"), N("stake_lo"))
 
 
 def lacks(h, a, eq):
@@ -305,15 +398,15 @@ def fields(h, a, eq, names):
     if ident == "pit" and h.get("weapon"):
         return [_pick("swap", f"Заменить атакой: {h['weapon']['n']} {sign(h['weapon']['b'])}", [("", "Не заменять")] + with_b(["ath", "acr", "con"]))]
     if ident == "gamble":
-        return [_num("stake", "Ставка, зм", 10, 1000, 10)]
+        return [_num("stake", "Ставка, зм", N("stake_lo"), N("stake_hi"), 10)]
     if ident == "crime":
-        return [_pick("dc", "Цель", [(str(dc), f"Сл {dc}: {gp} зм") for dc, gp in LOOT.items()]), _pick("third", "Третий навык", with_b(["dec", "perc", "inv"]))]
+        return [_pick("dc", "Цель", [(str(dc), f"Сл {dc}: {money(gp * GP)}") for dc, gp in loot().items()]), _pick("third", "Третий навык", with_b(["dec", "perc", "inv"]))]
     if ident == "craft":
         kind = p.get("kind") if p.get("kind") in dict(CRAFT_KINDS) else "weapon"
         out = [_pick("kind", "Что мастерит", CRAFT_KINDS)]
         if kind == "magic":
             return out + [{"k": "name", "t": "Название", "text": 80, "ph": "Например, Плащ защиты"},
-                          _pick("rar", "Редкость", [(k, f"{n} · {w} {plural(w, 'неделя', 'недели', 'недель')}, {money(gp * GP)}") for k, n, w, gp in RARITY], dv="uncommon"),
+                          _pick("rar", "Редкость", [(k, f"{n} · {RN.count_text(N(f'rar_{k}_t'), 'неделя', 'недели', 'недель')}, {money(N(f'rar_{k}_gp') * GP)}") for k, n in RARITY], dv="uncommon"),
                           {"k": "cons", "t": "Расходуется: вдвое быстрее и дешевле", "check": True}]
         if kind == "own":
             return out + [{"k": "name", "t": "Название", "text": 80, "ph": "Например, чучело совы"}, _num("gp", "Цена вещи, зм", 1, 10 ** 6, 10, dv=10)]
@@ -324,7 +417,7 @@ def fields(h, a, eq, names):
     if ident == "scroll":
         lv = lambda n: "Заговоры" if not n else f"{n} круг"      # noqa: E731
         levels = sorted({s["lvl"] for s in h["spells"]})
-        return [{"k": "sp", "t": "Заклинание", "groups": [(f"{lv(n)}: {days_text(SCROLL[n][0])}, {money(SCROLL[n][1] * GP)}",
+        return [{"k": "sp", "t": "Заклинание", "groups": [(f"{lv(n)}: {days_text(N(f'scr{n}_t'))}, {money(N(f'scr{n}_gp') * GP)}",
                                                          [(s["id"], s["n"]) for s in h["spells"] if s["lvl"] == n]) for n in levels]}]
     if ident == "train":
         rows = [r for r in names.values() if r["kind"] in ("language", "tool") and r.get("group") != "тайный" and r["id"] not in h["own"]]
@@ -332,14 +425,20 @@ def fields(h, a, eq, names):
                                                             for k, t in (("language", "Языки"), ("tool", "Инструменты и наборы"))]}]
     if ident == "research":
         out = [{"k": "topic", "t": "Что хочет узнать", "text": 160, "ph": "Кто построил маяк?"}]
-        return out + ([_num("extra", "Потратить сверх, зм", 0, 300, 50, dv=0)] if mode == "week" else [])
+        return out + ([_num("extra", "Потратить сверх, зм", 0, extra_max(), N("res_step"), dv=0)] if mode == "week" and extra_max() else [])
     if ident == "carouse":
-        return [_pick("cls", "С кем кутит", CLASSES)]
+        return [_pick("cls", "С кем кутит", [(k, f"{name}, {money(N(num) * GP)}") for k, name, num in CLASSES])]
     if ident == "temple":
         return [_pick("how", "Проверка", with_b(["rel", "pers"]))]
     if ident == "recover":
-        return [_pick("what", "От чего лечится", list(h["ills"]) + [("", "Другое: решит Мастер")])]
+        return [_pick("what", "К концу недели" if mode == "week" else "При успехе", rec_options(h, mode) + [("", "Другое: решит Мастер")])]
     return []
+
+
+def rec_options(h, mode):
+    """Что даёт «Восстановление» этому герою: [(ключ, подпись)]. h["ills"] — [("heal:…" | "adv:…", название)]; преимущество на сутки — только за спасбросок."""
+    say = {"heal": "снова лечиться", "adv": "преимущество на сутки"}
+    return [(k, f"{name}: {say[k.partition(':')[0]]}") for k, name in h["ills"] if mode != "week" or k.startswith("heal:")]
 
 
 def options(f):
@@ -369,7 +468,7 @@ def clean_params(h, ident, mode, raw, eq, names):
         sp = next((s for s in h["spells"] if s["id"] == p["sp"]), None)
         p.update(n=sp["n"] if sp else "", lvl=sp["lvl"] if sp else 1)
     if ident == "train":
-        p["all"] = max(1, 10 - h["int"]) * WEEK
+        p.update(all=max(1, N("train_w") - h["int"]) * N("week"), rate=round(N("train_gp") * GP / N("week")))
     if ident == "recover":
         p["whatn"] = dict(h["ills"]).get(p["what"], "")
     return p
@@ -378,7 +477,7 @@ def clean_params(h, ident, mode, raw, eq, names):
 def why_not(h, ident, free):
     """Почему занятие сейчас нельзя выбрать: строка или пусто."""
     d = BY[ident]
-    least = 1 if d.get("long") or any(k == "days" for k, _ in d["modes"]) else 3 if ident == "recover" else WEEK
+    least = 1 if d.get("long") or any(k == "days" for k, _ in d["modes"]) else min(N("rec_days"), N("week")) if ident == "recover" else N("week")
     if free < least:
         return f"Нужно {days_text(least)}, свободно {free}"
     if ident == "scroll" and not h["spells"]:
@@ -434,7 +533,7 @@ def rolls(h, a, eq=None):
     if ident == "crime":
         return [_roll(h, "stealth"), _roll(h, "thief"), _roll(h, p.get("third") if p.get("third") in ("inv", "perc", "dec") else "dec")]
     if ident == "research":
-        return [_roll(h, "inv", plus=int_in(p.get("extra"), 0, 300, 0) // 50)]
+        return [_roll(h, "inv", plus=int_in(p.get("extra"), 0, extra_max(), 0) // N("res_step"))]
     if ident == "carouse":
         return [_roll(h, "pers")]
     if ident == "temple":
@@ -445,14 +544,19 @@ def rolls(h, a, eq=None):
 
 
 def comp_roll(a):
-    """Нужен ли бросок на осложнение (к10, на 1). Долгие дела — раз в 5 (учёба — в 10) недель, преступление — по числу успехов."""
+    """Нужен ли бросок на осложнение (к10, по книге — на 1). Долгие дела — раз в 5 (учёба — в 10) недель, преступление — по числу успехов."""
     d = BY[a["id"]]
-    if not d["comp"] or a["id"] == "crime" or a.get("part") and not d.get("every") or a["mode"] == "days":
+    if not d["comp"] or not N("dt_comp") or a["id"] == "crime" or a.get("part") and not d.get("every") or a["mode"] == "days":
         return False
     if d.get("every"):
         done = a.get("done") or 0
         return (done + a["days"]) // d["every"] > done // d["every"]
     return True
+
+
+def went_wrong(a):
+    """Случилось ли осложнение: по броску или у преступления — по числу успехов. 0 в числах кампании — не бывает вовсе."""
+    return bool(N("dt_comp") and ((a.get("comp") and a["comp"] <= N("dt_comp")) or (a.get("out") or {}).get("comp")))
 
 
 def total(a, r):
@@ -467,13 +571,13 @@ def rolled(h, a):
 
 
 def dcs_of(a, n):
-    """Сложности проверок: преступление — по цели, яма и игры — 5 + 2к10 Мастера (None — ещё не вписано), восстановление — 15."""
+    """Сложности проверок: преступление — по цели, яма и игры — 5 + 2к10 Мастера (None — ещё не вписано), восстановление — 15 (по книге)."""
     if a["id"] == "crime":
         return [int_in(a["p"].get("dc"), 10, 25, 10)] * n
     if a["id"] == "recover":
-        return [15] * n
+        return [N("rec_dc")] * n
     if BY[a["id"]].get("dcs"):
-        return [(5 + v if v else None) for v in ((a.get("dcs") or []) + [None] * n)[:n]]
+        return [(N("foe") + v if v else None) for v in ((a.get("dcs") or []) + [None] * n)[:n]]
     return [None] * n
 
 
@@ -503,48 +607,53 @@ def resolve(h, a, eq, names=None):
     if ident == "work":
         if a["mode"] == "days":
             rich = a["p"].get("how") == "perf"
-            return {"t": "Заработка хватило на богатую жизнь" if rich else "Заработка хватило на скромную жизнь", "cover": LIFE_CP["wealthy" if rich else "modest"], "good": 0}
-        if x < 10:
-            return {"t": "Заработка хватило на бедную жизнь", "cover": LIFE_CP["poor"], "good": 0}
-        if x < 15:
-            return {"t": "Заработка хватило на скромную жизнь", "cover": LIFE_CP["modest"], "good": 1}
-        if x < 21:
-            return {"t": "Заработка хватило на комфортную жизнь", "cover": LIFE_CP["comfortable"], "good": 1}
-        return {"t": "Комфортная жизнь и ещё 25 зм", "cover": LIFE_CP["comfortable"], "gp": 25 * GP, "good": 1}
+            return {"t": "Заработка хватило на богатую жизнь" if rich else "Заработка хватило на скромную жизнь", "cover": life_price("wealthy" if rich else "modest"), "good": 0}
+        if x < N("work1"):
+            return {"t": "Заработка хватило на бедную жизнь", "cover": life_price("poor"), "good": 0}
+        if x < N("work2"):
+            return {"t": "Заработка хватило на скромную жизнь", "cover": life_price("modest"), "good": 1}
+        if x < N("work3") or not N("work_gp"):
+            return {"t": "Заработка хватило на комфортную жизнь", "cover": life_price("comfortable"), "good": 1}
+        return {"t": f"Комфортная жизнь и ещё {money(N('work_gp') * GP)}", "cover": life_price("comfortable"), "gp": N("work_gp") * GP, "good": 1}
     if ident == "pit":
-        gp = (0, 50, 100, 200)[s]
-        return {"s": s, "t": f"Выигрыш {gp} зм" if gp else "Из ямы ни с чем", "gp": gp * GP, "good": 1 if s else -1}
+        gp = N(f"pit{s}") if s else 0
+        return {"s": s, "t": f"Выигрыш {money(gp * GP)}" if gp else "Из ямы ни с чем", "gp": gp * GP, "good": 1 if s else -1}
     if ident == "gamble":
-        k = int_in(a["p"].get("stake"), 10, 1000, 10) * GP
+        k = stake(a["p"]) * GP
+        two, three = k * N("game2") // 100, k * N("game3") // 100
         return [{"s": s, "t": f"Проиграно всё, и долг {money(k)}", "debt": k, "good": -1},
                 {"s": s, "t": f"Проиграна половина: {money(k // 2)}", "gp": k - k // 2, "good": -1},
-                {"s": s, "t": f"Выигрыш {money(k * 3 // 2)}", "gp": k + k * 3 // 2, "good": 1},
-                {"s": s, "t": f"Выигрыш {money(k * 2)}", "gp": k * 3, "good": 1}][s]
+                {"s": s, "t": f"Выигрыш {money(two)}", "gp": k + two, "good": 1},
+                {"s": s, "t": f"Выигрыш {money(three)}", "gp": k + three, "good": 1}][s]
     if ident == "crime":
-        loot = LOOT[dcs_of(a, 1)[0]] * GP
-        weeks = max(1, loot // GP // 25)
-        return [{"s": s, "t": f"Поймали: штраф {money(loot)}", "note": f"И тюрьма: {weeks} {plural(weeks, 'неделя', 'недели', 'недель')}", "fine": loot, "good": -1},
+        got = loot()[dcs_of(a, 1)[0]] * GP
+        weeks = max(1, got // GP // N("jail"))
+        return [{"s": s, "t": f"Поймали: штраф {money(got)}", "note": f"И тюрьма: {weeks} {plural(weeks, 'неделя', 'недели', 'недель')}", "fine": got, "good": -1},
                 {"s": s, "t": "Сорвалось, но без погони", "good": 0, "comp": True},
-                {"s": s, "t": f"Половина добычи: {money(loot // 2)}", "gp": loot // 2, "good": 1},
-                {"s": s, "t": f"Вся добыча: {money(loot)}", "gp": loot, "good": 1}][s]
+                {"s": s, "t": f"Половина добычи: {money(got // 2)}", "gp": got // 2, "good": 1},
+                {"s": s, "t": f"Вся добыча: {money(got)}", "gp": got, "good": 1}][s]
     if ident == "research":
         if a["mode"] == "days":
             return {"t": "Что удалось узнать, расскажет Мастер", "facts": 1, "good": 0}
-        n = 0 if x < 6 else 1 if x < 11 else 2 if x < 21 else 3
+        n = sum(x >= N(k) for k in ("res1", "res2", "res3"))
         return {"t": ("Ничего не нашлось", "Один факт", "Два факта", "Три факта")[n], "note": "Расскажет Мастер" if n else "", "facts": n, "good": 1 if n else -1}
     if ident == "carouse":
-        if x < 6:
+        if x < N("car0"):
             return {"t": "Новый недруг", "note": "Кто это, решит Мастер", "who": True, "good": -1}
-        if x < 11:
+        if x < N("car1"):
             return {"t": "Без последствий", "good": 0}
-        return {"t": "Новый друг" if x < 16 else "Двое новых друзей" if x < 21 else "Трое новых друзей", "note": "Кто это, решите вместе с Мастером", "who": True, "good": 1}
+        return {"t": "Новый друг" if x < N("car2") else "Двое новых друзей" if x < N("car3") else "Трое новых друзей", "note": "Кто это, решите вместе с Мастером", "who": True, "good": 1}
     if ident == "temple":
-        return {"t": "Храм поблагодарил, и только", "good": 0} if x < 11 else {"t": "Храм должен услугу" if x < 21 else "Храм должен две услуги", "good": 1}
+        return {"t": "Храм поблагодарил, и только", "good": 0} if x < N("temple1") else {"t": "Храм должен услугу" if x < N("temple2") else "Храм должен две услуги", "good": 1}
     if ident == "recover":
-        what = a["p"].get("whatn") or ""
+        what, kind = a["p"].get("whatn") or "", (a["p"].get("what") or "").partition(":")[0]
         if a["mode"] == "d3" and not s:
             return {"t": "Не помогло", "good": -1}
-        return {"t": f"Прошло: {what[:1].lower() + what[1:]}" if what else "Снят один эффект", "note": "" if what else "Какой, решите с Мастером", "good": 1, "cure": True}
+        if what and kind == "heal":
+            return {"t": "Хиты снова восстанавливаются", "note": f"{what}: лечиться больше не мешает, но остаётся", "good": 1, "rec": "heal"}
+        if what and kind == "adv":
+            return {"t": "Сутки преимущества на спасброски", "note": f"От чего: {what}", "good": 1, "rec": "adv"}
+        return {"t": "Помогло", "note": "Что именно, решите с Мастером", "good": 1}
     return {"t": d["n"], "good": 0}
 
 
@@ -552,14 +661,14 @@ def resolve(h, a, eq, names=None):
 def fit_life(life, days):
     """Строки жизни на все дни: у последней строки — остаток. Мусор и лишние строки отбрасываются."""
     out, left = [], days
-    rows = [x for x in (life or []) if isinstance(x, dict) and x.get("l") in LIFE_CP][:20] or [{"l": "modest"}]
+    rows = [x for x in (life or []) if isinstance(x, dict) and x.get("l") in LIFE_KEYS][:20] or [{"l": "modest"}]
     for i, x in enumerate(rows):
         if left < 1:
             break
         d = left if i == len(rows) - 1 else min(left, int_in(x.get("d"), 1, MAX_DAYS, 1))
         row = {"l": x["l"], "d": d}
         if x["l"] == "aristo":
-            row["cp"] = max(LIFE_CP["aristo"], int_in(x.get("cp"), 0, 10 ** 7, 0))
+            row["cp"] = max(life_price("aristo"), int_in(x.get("cp"), 0, 10 ** 7, 0))
         out.append(row)
         left -= d
     if left > 0:
@@ -568,7 +677,7 @@ def fit_life(life, days):
 
 
 def life_cp(x):
-    return x.get("cp") or LIFE_CP[x["l"]]
+    return x["cp"] if x.get("cp") is not None else life_price(x["l"])
 
 
 def sure_cover(h, a):
@@ -577,7 +686,7 @@ def sure_cover(h, a):
         return 0
     if a.get("out"):
         return a["out"].get("cover") or 0
-    return LIFE_CP["wealthy" if a["p"].get("how") == "perf" else "modest"] if a["mode"] == "days" else LIFE_CP["poor"]
+    return life_price(("wealthy" if a["p"].get("how") == "perf" else "modest") if a["mode"] == "days" else "poor")
 
 
 def life_cost(h, life, acts, free=False, paid=0):
@@ -597,7 +706,7 @@ def cheaper(life, days, have):
         return None
     top = max(life, key=life_cp)
     hi = life_cp(top)
-    for key, _, lo, _ in reversed([x for x in LIFE if x[2] < hi]):
+    for lo, key in sorted(((life_price(k), k) for k in LIFE_KEYS if life_price(k) < hi), key=lambda x: -x[0]):
         k = (have - lo * days) // (hi - lo)
         if k >= 0:
             k = min(k, days)

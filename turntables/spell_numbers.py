@@ -213,6 +213,7 @@ def install(a):
     a.spell_numbers = numbers
     a.spell_numbers_checked = checked_numbers
     a.spell_can_crit = can_crit
+    a.spell_kind_of = lambda sid: {k: ((numbers(sid) or {}).get("data") or {}).get(k) or "" for k in ("atk", "dt")}      # для подсказок черт: и непроверенные
     app.jinja_env.globals["spell_nums"] = numbers
     app.jinja_env.globals["spell_nums_line"] = line
     app.jinja_env.globals["spell_shapes"] = SHAPES

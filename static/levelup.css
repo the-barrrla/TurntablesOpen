@@ -71,7 +71,8 @@
 .levelup .lu-pill { padding: .15em .7em; border-radius: var(--r-chip); border: 1px solid var(--border); color: var(--accent2); font: 600 var(--fs-xs) var(--font-ui); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .levelup .lu-pill:empty { display: none; }
 .levelup .lu-left-btn { margin-left: auto; padding: .25em .9em; border-radius: var(--r-chip); border: 1px solid var(--accent); color: var(--text); font: 600 var(--fs-sm) var(--font-ui); text-decoration: none; white-space: nowrap; }
-.levelup .lu-left-btn[hidden] { display: none; }
+.levelup .lu-left-btn[hidden], .levelup .lu-pick-list label.check[hidden], .levelup .lu-spells label.check[hidden] { display: none; }
+.levelup :is(.lu-nested, .lu-sub-picks):not([hidden]) { display: grid; gap: var(--sp-6); }     /* несколько выборов одной черты не слипаются */
 .levelup .lu-opt-h { display: flex; align-items: baseline; gap: .6em; margin: .4em 0 0; padding-top: .9em; border-top: 1px dashed var(--border); font-size: var(--fs-lg); color: var(--muted); }
 .levelup .lu-opt-h small { font: 500 var(--fs-sm) var(--font-ui); }
 /* длинные описания подклассов не раздвигают страницу на телефоне */

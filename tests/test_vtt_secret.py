@@ -88,6 +88,13 @@ J(gm, f"/map/{mid}/fog", action="mode", mode="vision")
 J(gm, L, action="global", ambient="dim")
 dimtrap = new("clue", [[5, 17]], name="Следы", dc=str(pE - 4))
 ok(sec(gm, dimtrap)["seen"] == [{"n": "Элара", "ok": False, "v": pE - 5}], "в сумраке: пассивное −5 — не хватило (на свету хватило бы)")
+with A.app.test_request_context():
+    inv = A.load_characters("c.id = ?", (elara,), everyone=True)[0]["calc"]["passive_investigation"]
+runes = new("trap", [[5, 18]], name="Руны", find="inv", dc="1", text="Резьба недавняя.", note="Из стен летят дротики.")
+o, mine = sec(gm, runes), sec(pl2, runes)
+ok(o["seen"] == [{"n": "Элара", "ok": True, "v": inv}] and o["find"] == "inv" and o["note"] == "Из стен летят дротики.", "«Анализ»: пассивный Анализ, и сумрак ему не мешает")
+ok(mine["text"] == "Резьба недавняя." and "note" not in mine and "дротики" not in text_of(state(pl2, mid)), "«Что происходит» игроку не уходит")
+J(gm, SEC, action="del", id=runes)
 J(gm, L, action="global", ambient="dark")
 darktrap = new("clue", [[4, 17]], name="Кровь", dc="5")
 ok(sec(gm, darktrap)["seen"] == [], "во тьме без тёмного зрения заметить глазами нельзя — проверки нет")

@@ -8,7 +8,7 @@
 {% for f in items %}
 <div class="sb-feat">
   {% if f.n %}<b class="sb-fn">{{ f.n }}{% if f.u %} <span class="sb-use">({{ f.u }})</span>{% endif %}.</b>{% endif %}
-  {% if f.l %}<span class="sb-line">{{ f.l|reflinks(sb.ref or 'none:') }}</span>{% endif %}
+  {% if f.l %}<span class="sb-line{% if '\n•' in f.l %} sb-rows{% endif %}">{{ f.l|reflinks(sb.ref or 'none:') }}</span>{% endif %}
   {% if f.sp %}<ul class="sb-spells">{% for line in f.sp %}<li>{{ line|reflinks(sb.ref or 'none:') }}</li>{% endfor %}</ul>{% endif %}
   {% if f.d and f.d != f.l %}
     {% if f.l or f.sp %}<details class="sb-en"><summary>полный текст</summary><p>{{ f.d|reflinks(sb.ref or 'none:') }}</p></details>
@@ -29,13 +29,13 @@
     <div><dt>Хиты</dt><dd><b>{{ sb.hp }}</b>{% if sb.hd %} <span class="muted">({{ sb.hd }})</span>{% endif %}</dd></div>
     {% if sb.speed %}<div><dt>Скорость</dt><dd>{{ sb.speed }}</dd></div>{% endif %}
   </dl>
-  <div class="sb-abilities">
+  {% if sb.abilities %}<div class="sb-abilities">
     {% for short, score, m in sb.abilities %}<div><span>{{ short }}</span><b>{{ score }}</b><small>{{ m }}</small></div>{% endfor %}
-  </div>
+  </div>{% endif %}
   <dl class="sb-props">
     {% for k, v in sb.props %}<div><dt>{{ k }}</dt><dd>{{ v }}</dd></div>{% endfor %}
     {% if sb.cr is not none %}<div><dt>Опасность</dt><dd>{{ sb.cr }}{% if sb.xp %} ({{ sb.xp }} опыта){% endif %}{% if sb.pb %} · бонус мастерства +{{ sb.pb }}{% endif %}</dd></div>{% endif %}
-    <div><dt>Спасбросок ТЕЛ</dt><dd>{{ sb.con_save }} <span class="muted small">(для концентрации)</span></dd></div>
+    {% if sb.con_save %}<div><dt>Спасбросок ТЕЛ</dt><dd>{{ sb.con_save }} <span class="muted small">(для концентрации)</span></dd></div>{% endif %}
   </dl>
   {{ feat_list('Особенности', sb.traits) }}
   {{ feat_list('Действия', sb.actions) }}
@@ -50,5 +50,6 @@
   {% else %}<h3 class="sb-h">{{ s.title or 'Заметки' }}</h3>{% if s.src %}<p class="sb-src">{{ s.src }}</p>{% endif %}<div class="sb-notes">{{ note_body(s.body) }}</div>{% endif %}
   {% endfor %}
   {% elif sb.notes %}<h3 class="sb-h">Заметки</h3><div class="sb-notes sb-pre">{{ sb.notes }}</div>{% endif %}
+  {% if sb.book %}<p class="sb-src">Источник: {% if sb.source_url and sb.ref and not tv %}<a href="{{ sb.source_url }}" target="_blank" rel="noopener">{{ sb.book }}</a>{% else %}{{ sb.book }}{% endif %}</p>{% endif %}
   {% if frag and sb.ref %}<p class="sb-links"><a class="small" href="{{ url_for('bestiary_view', ref=sb.ref) }}" target="_blank" rel="noopener">Открыть отдельно ↗</a></p>{% endif %}
 </article>

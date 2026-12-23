@@ -455,6 +455,9 @@
 .nxc-form .nxw-kit .nxw-kc { flex-direction: row; display: inline-flex; align-items: center; gap: .4em; min-height: 44px; margin: 0; padding: 0 .9em; border: 1px solid rgba(255, 214, 160, .35); border-radius: var(--r-pill); color: #fff3d6; font: var(--fs-md) var(--font-ui); cursor: pointer; }
 .nxc-form .nxw-kit .nxw-kc:has(input:checked) { border-color: #ffd27a; background: rgba(255, 210, 122, .18); }
 .nxc-form .nxw-kit .nxw-kc input { flex: none; width: auto; height: auto; min-height: 0; padding: 0; accent-color: #ffd27a; margin: 0; }
+.nxw-food:not(:empty) { margin: 2px 0 6px; }
+.nxw-eat { min-height: 44px; padding: 0 1em; border: 1px solid rgba(255, 214, 160, .45); border-radius: var(--r-lg); background: rgba(255, 255, 255, .06); cursor: pointer; font: 600 var(--fs-md) var(--font-ui); color: #fff3d6; }
+.nxw-eat:focus-visible { background: rgba(255, 255, 255, .14); }
 .nxw-spent { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; min-height: 0; }
 .nxw-spent:not(:empty) { margin: 2px 0 6px; }
 .nxw-die { display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px 2px 4px; border-radius: var(--r-pill); background: rgba(140, 240, 120, .14); border: 1px solid rgba(160, 240, 140, .4);

@@ -11,6 +11,7 @@ from flask import abort, flash, redirect, render_template, request, url_for
 
 from turntables import generators as G
 from turntables import random_tables as RT
+from turntables import rule_nums as RN
 from turntables import vtt_weather as VW
 from turntables import world_calendar as wcal
 
@@ -51,9 +52,9 @@ TEMP_BASE = {"temperate": {"spring": 10, "summer": 22, "autumn": 8, "winter": -5
              "coast": {"spring": 11, "summer": 20, "autumn": 10, "winter": 2}, "mountains": {"spring": 3, "summer": 14, "autumn": 2, "winter": -12}}
 NIGHT_DROP = {"temperate": 7, "cold": 8, "hot": 6, "desert": 18, "coast": 5, "mountains": 10}
 KEEP = {"sky": 4, "wind": 3, "temp": 5}        # из десяти: как часто вчерашнее держится и сегодня
-COLD_AT, HEAT_AT = -18, 38                     # с каких градусов холод и жара опасны
-COLD = ("без тёплой одежды и без защиты от холода — раз в час спасбросок Телосложения Сл 10, провал — степень истощения.")
-HEAT = ("без воды — раз в час спасбросок Телосложения: Сл 5 и +1 за каждый следующий час, провал — степень истощения; "
+# с каких градусов холод и жара опасны и какой Сл — числа правил кампании (turntables/rule_nums.py)
+COLD = "без тёплой одежды и без защиты от холода — раз в час спасбросок Телосложения Сл {cold_dc}, провал — степень истощения."
+HEAT = ("без воды — раз в час спасбросок Телосложения: Сл {heat_dc} и +{heat_step} за каждый следующий час, провал — степень истощения; "
         "в среднем и тяжёлом доспехе — с помехой.")
 SNOW = "Свежий глубокий снег: путь по нему — труднопроходимая местность (в «Отряд сюда» на карте — отметка «труднопроходимая»)."
 
@@ -121,7 +122,7 @@ def field_weather(kind, t, climate, wind):
     return VW.clean(dict(w, wind=wind == "strong"))
 
 
-def day_of(climate, season, got, jitter=0):
+def day_of(climate, season, got, jitter=0, nums=RN.BOOK):
     """Погода одного дня по трём броскам к20: got — {sky, wind, temp: (число, бросок Мастера?)}; jitter — мелкий разброс градусов."""
     tb = tables(climate, season)
     t = TEMP_BASE[climate][season] + RT.row_for(tb["temp"], got["temp"][0])["dev"] + jitter
@@ -132,10 +133,10 @@ def day_of(climate, season, got, jitter=0):
     rules = list(VW.rules_of(fw))
     if kind in ("heavy", "storm") and t <= 0:
         rules.append(SNOW)
-    if t <= COLD_AT or night <= COLD_AT:
-        rules.append(("Лютый холод: " if t <= COLD_AT else "Ночью лютый холод: ") + COLD)
-    if t >= HEAT_AT:
-        rules.append("Сильная жара: " + HEAT)
+    if t <= nums["cold_at"] or night <= nums["cold_at"]:
+        rules.append(("Лютый холод: " if t <= nums["cold_at"] else "Ночью лютый холод: ") + COLD.format(**nums))
+    if t >= nums["heat_at"]:
+        rules.append("Сильная жара: " + HEAT.format(**nums))
     sky = sky_text(kind, t, climate)
     return {"rolls": got, "kind": kind, "wind": wind, "t": t, "night": night, "t_text": degrees(t), "night_text": degrees(night),
             "sky_text": sky, "wind_text": WIND_NAMES[wind],
@@ -143,7 +144,7 @@ def day_of(climate, season, got, jitter=0):
             "text": f"{sky}, {WIND_NAMES[wind]}, {temp_word(t)}: днём около {degrees(t)}, ночью около {degrees(night)}."}
 
 
-def forecast(climate, season, days, rolls, again, seed):
+def forecast(climate, season, days, rolls, again, seed, nums=RN.BOOK):
     """Погода на days дней. Первый день — по броскам Мастера (чего нет — бросает сайт); дальше бросает сайт, и вчерашнее
     часто держится. Один и тот же seed даёт одну и ту же погоду."""
     out = []
@@ -153,7 +154,7 @@ def forecast(climate, season, days, rolls, again, seed):
         else:
             got = {k: (out[-1]["rolls"][k][0] if G.site_roll(seed, f"keep-{k}-{d}", 10) <= KEEP[k] else G.site_roll(seed, f"{k}-{d}", die), False)
                    for k, _, die in DEFS}
-        day = day_of(climate, season, got, G.site_roll(seed, f"jitter-{d}", 5) - 3)
+        day = day_of(climate, season, got, G.site_roll(seed, f"jitter-{d}", 5) - 3, nums)
         day["d"] = d
         out.append(day)
     return out
@@ -197,7 +198,7 @@ def install(a, K):
         """Погода: броски Мастера и то, что дополнил сайт. Только читает — в лог пишет gen_weather_tell, на поле ставит gen_weather_field."""
         c = a.get_campaign(cid)
         p = params(request.args, c)
-        days = forecast(p["climate"], p["season"], p["days"], p["rolls"], p["again"], p["seed"]) if not p["errors"] else []
+        days = forecast(p["climate"], p["season"], p["days"], p["rolls"], p["again"], p["seed"], a.campaign_rules(cid)["nums"]) if not p["errors"] else []
         picked = days[p["day"] - 1] if days else None
         _, wt, cfg = world_now(c)
         for d in days:

@@ -1,0 +1,14 @@
+{# Список боковой ширмы: хоумрулы кампании и разделы. Макросами — чтобы после своего раздела или хоумрула
+   список обновился без перезагрузки (turntables/screen_own.py → saved). #}
+{% macro camp_box(cid) %}{% set home = gm_screen_summary(cid) %}{% if home %}
+<div class="ref-camp gms-camp">
+  <p class="ref-camp-h">{{ icon('u-flag') }} Хоумрулы кампании</p>
+  <ul>{% for text, sid in home %}<li>{{ text }}</li>{% endfor %}</ul>
+</div>{% endif %}{% endmacro %}
+{% macro items(cid) %}{% set ns = namespace(g='') %}
+{% for s in gm_screen_sections(cid) %}
+{% if s.group != ns.g %}{% set ns.g = s.group %}<li class="gms-grp" data-gms-grp>{{ s.group }}</li>{% endif %}
+<li data-n="{{ (s.title ~ ' ' ~ s.lead)|lower }}" data-gms-sec="{{ s.id }}">
+  <button type="button" class="gms-item" data-gms-open="rules/{{ s.id }}">{{ icon(s.icon) }}<span><b>{{ s.title }}</b><small>{{ s.lead }}</small></span><i class="gms-pin-ic" aria-label="закреплено" hidden>★</i></button>
+</li>
+{% endfor %}{% endmacro %}

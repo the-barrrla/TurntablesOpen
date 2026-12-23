@@ -485,6 +485,11 @@
   /* ---------- привязка к оружию, снарядам, типам, заклинаниям ---------- */
   var cutBlade = cutP({}), cutBig = cutP({extra: 1});
   var A = {
+    // огнестрел: сквозные отверстия; лазер испепеляет, антиматерия стирает
+    'w:pistol': pierce({}), 'w:musket': pierce({}), 'w:revolver': pierce({}), 'w:rifle-hunting': pierce({}), 'w:pistol-automatic': pierce({n: 3}), 'w:rifle-automatic': pierce({n: 6}), 'w:shotgun': pierce({n: 7}),
+    'w:laser-pistol': ashP({fire: '#ff5a4a', char: '#2a0c0a'}), 'w:laser-rifle': ashP({fire: '#ff5a4a', char: '#2a0c0a'}),
+    'w:antimatter-rifle': pixels({color: '#8f6bff', flash: 'rgba(143,107,255,.5)', sweep: 1, wind: 1, snd: 'disintegrate', ladder: 'force'}),
+    'w:double-bladed-scimitar': cutBig, 'w:flensing-claws': strips(),
     // рубящее и колющее
     'w:longsword': cutBlade, 'w:scimitar': cutBlade, 'w:glaive': cutBlade, 'w:sickle': cutBlade, 'w:greatsword': cutBig, 'w:slash': cutBlade, 'type:slash': cutBlade,
     'w:handaxe': chop({}), 'w:battleaxe': chop({}), 'w:greataxe': chop({}), 'w:halberd': chop({diag: 1}), 'w:handaxe-thrown': chop({}), 'w:whip': strips(),

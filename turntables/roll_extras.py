@@ -82,7 +82,8 @@ def install(a):
                  "uses": m.get("uses"), "from": m.get("src_name", ""), "neg": bool(m.get("neg"))}
                 for m in live_marks(st, ch["campaign_id"]) if m["k"] == "die" and m.get("die") and applies(m, kind)]
         return {"luck": {"cur": luck["cur"], "max": luck["max"]} if luck else None,
-                "halfling": bool((calc.get("race") or {}).get("lucky")), "dice": dice, "insp": bool(st.get("inspiration"))}
+                "halfling": bool((calc.get("race") or {}).get("lucky")), "dice": dice, "insp": bool(st.get("inspiration")),
+                "hints": a.feat_roll_hints(ch, kind)}
 
     a.roll_extras_of = extras
 

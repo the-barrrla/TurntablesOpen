@@ -62,13 +62,18 @@
     if (x.left === 0) return '<span class="shv-tag gone">Продано</span>';
     return x.price ? `<span class="shv-tag">${tie(x.price)}${x.per > 1 ? `<small>за ${x.per} шт.</small>` : ''}</span>` : '<span class="shv-tag ask">цену назовёт торговец</span>';
   }
+  // картинка товара (turntables/item_pics.py): своя или значок из набора; нет — прежний значок вида
+  function face(x) {
+    const p = x.pic;
+    return !p ? ic(x.icon) : p.i ? `<svg class="ic" aria-hidden="true"><use href="${p.i}"></use></svg>` : `<img src="${p.v}" alt="">`;
+  }
   function shelves(move) {
     const n = D.goods.length, [rows, cols] = plan(n), per = rows * cols;
     page = Math.min(page, pages() - 1);
     const now = D.goods.slice(page * per, page * per + per), box = $('.shv-shelves'), h = Math.floor((FLOOR - TOP) / rows);
     box.dataset.rows = rows;
     box.innerHTML = n ? Array.from({length: Math.ceil(now.length / cols)}, (_, r) => `<div class="shv-shelf" style="--h:${h}px;--c:${cols}">${now.slice(r * cols, r * cols + cols).map((x, i) =>
-      `<div class="shv-good${x.left === 0 ? ' out' : ''}${x.magic ? ' magic' : ''}${move ? ' come' : ''}" data-g="${x.id}" style="--i:${r + i}"><div class="shv-stand">${ic(x.icon)}${x.left > 0 && x.left <= 99 && x.left !== null ? `<em>${x.left}</em>` : ''}</div>
+      `<div class="shv-good${x.left === 0 ? ' out' : ''}${x.magic ? ' magic' : ''}${move ? ' come' : ''}" data-g="${x.id}" style="--i:${r + i}"><div class="shv-stand">${face(x)}${x.left > 0 && x.left <= 99 && x.left !== null ? `<em>${x.left}</em>` : ''}</div>
         <b class="shv-nm">${tie(x.name)}</b>${tag(x)}</div>`).join('')}</div>`).join('') : '<p class="shv-none">Торговец раскладывает товар</p>';
     box.querySelectorAll('.shv-nm').forEach(fitName);
     const p = pages();

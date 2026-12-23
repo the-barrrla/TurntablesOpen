@@ -73,7 +73,7 @@ for b in BG:
     for k in a:
         assert same(a[k], b, twins[b]) == same(m[k], b, twins[b]), (b, k, a[k], m[k])
 SPEC = [b["id"] for b in D.BACKGROUNDS if b.get("spec") and not b.get("own")]
-ok(len(BG) == 18 and len(SPEC) == 9, "все 18 копий дают герою то же, что основа: владения, специализацию (у 9), вещи и монеты")
+ok(len(BG) >= 18 and len(SPEC) >= 9, f"все {len(BG)} копий дают герою то же, что основа: владения, специализацию (у {len(SPEC)}), вещи и монеты")
 ok(D.compute(hero(twins["sage"], choices={"bg_spec_sage": ["s1"]}))["chosen"]["bg_spec_sage"] == ["s1"], "специализация мудреца выбирается и у копии")
 
 # ---------------------------------------------------------------- вещи и монеты в инвентаре нового героя
@@ -92,8 +92,8 @@ v = form(f"/ref/backgrounds/{mine}/edit")
 ok(v["like"] == "folk_hero", "форма помнит основу копии")
 post(f"/ref/backgrounds/{mine}/edit", dict(v, equipment="Лопата и кошель"))
 ok(S.background_kit(mine, data)[0] == 10, "правка текста «Снаряжение» выдачу вещей не меняет")
-post(f"/ref/backgrounds/{mine}/edit", dict(v, equipment=""))
-ok(S.background_kit(mine, data) == (0, []), "пустое «Снаряжение» — вещей и монет нет")
+post(f"/ref/backgrounds/{mine}/edit", dict(v, equipment="", kit={"coins": {}, "items": []}))
+ok(S.background_kit(mine, data) == (0, []), "убрали стартовые вещи и монеты — герой их не получает")
 again = copy_of("background", twins["sage"], name="Летописец")
 ok(D.BACKGROUNDS_BY_ID[again]["like"] == "sage" and D.client_extra_picks()["bg:" + again][0]["set"] == "bg_spec_sage", "копия копии: основа та же")
 
@@ -142,7 +142,7 @@ def sheet(fid, cls="fighter"):
            "КД с двумя клинками": I.armor_class(TWO, c), "требование": D.feat_requirement(fid, weak), "слабый": D.feat_req_kind(D.FEATS_BY_ID[fid]),
            "тумблеры": CR.toggles_for(c, {"melee": 1, "heavy": 1, "ranged": 1, "weapon": 1}, {}), "тело": EP.body_numbers(c, c["feat_ids"]),
            "ресурсы": D.resource_presets(data, c), "выборы": D.client_extra_picks().get("feat:" + fid) or [], "концентрация": A.conc_advantage(c),
-           "справочник": {k: v for k, v in reference.record("feats", fid, {}).items() if k != "f"}}
+           "справочник": {k: v for k, v in reference.record("feats", fid, {}).items() if k not in ("f", "book")}}
     with A.app.test_request_context():
         A.session["uid"] = seed.uid["gm"]
         ch = A.get_character(torin)
@@ -155,7 +155,7 @@ for f in FEATS:
         a, m = sheet(f, cls), sheet(twin[f], cls)
         for k in a:
             assert same(a[k], f, twin[f]) == same(m[k], f, twin[f]), (f, cls, k, same(a[k], f, twin[f])[:1500], same(m[k], f, twin[f])[:1500])
-ok(len(FEATS) == 42, "все 42 копии дают герою то же, что основа")
+ok(len(FEATS) == len(D.FEATS_BY_ID) - len(twin) >= 42, "все копии дают герою то же, что основа")
 ok(D.compute(with_feat(twin["resilient"]))["fx"]["saves"] == ["str"] and I.armor_class(TWO, D.compute(with_feat(twin["dual_wielder"])))[0]
    == I.armor_class(TWO, D.compute(with_feat("actor")))[0] + 1, "спасбросок «Устойчивого» и +1 к КД за два клинка — и у копий")
 

@@ -66,17 +66,18 @@
             <optgroup label="{{ 'Остальные' if r.spells.fit else 'Заклинания этого круга' }}">{% for s in r.spells.rest %}<option value="Свиток заклинания: {{ s }}">{{ s }}</option>{% endfor %}</optgroup>
           </select>
           {% else %}
-          <input type="text" name="m{{ loop.index0 }}_name" value="{{ r.name }}" maxlength="80"{% if r.own %} data-own{% endif %}>
+          <input type="text" name="m{{ loop.index0 }}_name" value="{{ r.name }}" maxlength="80"{% if r.own %} data-own autocomplete="off" data-suggest="k" data-suggest-list="gn-magic-{{ r.rarity }}" data-suggest-max="200" data-suggest-blank="{{ r.name }}"{% endif %}>
           {% endif %}
         </label>
         <label class="gn-row-qty"><span aria-hidden="true">×</span><span class="sr-only">Сколько в наличии</span>
           <input type="number" name="m{{ loop.index0 }}_qty" value="{{ r.qty }}" min="1" max="999" inputmode="numeric"></label>
         <label class="gn-row-price"><span class="sr-only">Цена</span>
           <input type="text" name="m{{ loop.index0 }}_price" value="{{ r.price }}" maxlength="40"></label>
-        <small class="gn-row-hint muted">к100: {{ r.roll }}, {{ r.rarity_name }}{% if r.price != r.base %}, обычная цена {{ r.base }}{% endif %}{% if r.own %} · впишите название: списка магических предметов на сайте нет{% endif %}</small>
+        <small class="gn-row-hint muted">к100: {{ r.roll }}, {{ r.rarity_name }}{% if r.price != r.base %}, обычная цена {{ r.base }}{% endif %}{% if r.own %} · выберите предмет этой редкости или впишите свой{% endif %}</small>
       </li>
       {% endfor %}
     </ul>
+    {% for g in res.magic|selectattr('pick', 'defined')|groupby('rarity') %}<script type="application/json" id="gn-magic-{{ g.grouper }}">{{ {'k': g.list[0].pick}|tojson }}</script>{% endfor %}
     {% endif %}
     <h3>Товары <small class="muted">— {{ res.goods|length }}</small></h3>
     {% if res.goods %}

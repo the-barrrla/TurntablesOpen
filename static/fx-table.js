@@ -478,13 +478,13 @@
     }
     function spend(h) {               // форма своего героя: кость за костью, потом «Хватит»
       if (!h) return;
-      var first = !slot.firstChild, die = +h.die || 8, con = whole(h.con), left = +h.left || 0, spent = [], kits = h.kits || null, f = document.createElement('form');
+      var first = !slot.firstChild, die = +h.die || 8, con = whole(h.con), left = +h.left || 0, spent = [], kits = h.kits || null, food = h.food || null, f = document.createElement('form');
       open = h.id;
       f.className = 'nxc-form nxw-form'; f.noValidate = true;
       f.innerHTML = '<label for="nxw-d"><b>' + esc(h.name) + '</b>: кость хитов к' + die + ' <span class="nxw-left"></span></label>' +
         '<div class="nxw-kit"></div><div class="nxc-entry"><input id="nxw-d" name="d" type="number" min="1" max="' + die + '" step="1" inputmode="numeric" autocomplete="off">' +
         '<span class="nxc-bonus">' + sgn(con) + '</span><span class="nxc-total" aria-live="polite"></span><button type="submit" class="nxc-go">Потратить</button></div>' +
-        '<p class="nxc-err" role="alert"></p><div class="nxw-spent" role="status"></div><button type="button" class="nxw-done">Хватит, отдыхаю</button>';
+        '<p class="nxc-err" role="alert"></p><div class="nxw-spent" role="status"></div><div class="nxw-food"></div><button type="button" class="nxw-done">Хватит, отдыхаю</button>';
       slot.textContent = ''; slot.appendChild(f);
       var inp = f.elements.d, go = f.querySelector('.nxc-go'), done = f.querySelector('.nxw-done'), err = f.querySelector('.nxc-err'), tot = f.querySelector('.nxc-total');
       function val() { var n = Number(inp.value); return inp.value && n >= 1 && n <= die && Math.floor(n) === n ? n : 0; }
@@ -502,6 +502,28 @@
             return '<label class="nxw-kc"><input type="radio" name="kit" value="' + k.id + '"' + (k.id === pick ? ' checked' : '') + '><b>' + esc(k.n) + '</b> ' + k.left + '</label>';
           }).join('');
       }
+      // «Особая еда» повара (turntables/feat_dice.py): после первой кости — ещё 1к8 хитов, раз за отдых
+      function foodPaint() {
+        var box = f.querySelector('.nxw-food');
+        if (!food) { box.innerHTML = ''; return; }
+        if (box.firstChild) return;
+        box.innerHTML = '<label for="nxw-f">' + esc(food.name) + ' (' + esc(food.who) + '): выпало на к' + food.die + '</label><div class="nxc-entry"><input id="nxw-f" type="number" min="1" max="' + food.die +
+          '" step="1" inputmode="numeric" autocomplete="off"><button type="button" class="nxw-eat">Поесть</button></div>';
+        var fi = box.querySelector('input'), eat = box.querySelector('button');
+        fi.addEventListener('input', function () { err.textContent = ''; });
+        fi.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); eat.click(); } });
+        eat.addEventListener('click', function () {
+          var n = Number(fi.value);
+          if (!(n >= 1 && n <= food.die && Math.floor(n) === n)) { err.textContent = 'На к' + food.die + ' выпадает число от 1 до ' + food.die + '.'; fi.focus(); return; }
+          eat.disabled = true;
+          d.send(h, {action: 'food', value: n}).then(function (r) {
+            eat.disabled = false;
+            if (!r || !r.ok) { err.textContent = (r && r.error) || FAIL; return; }
+            spent.push(r.heal); food = null; foodPaint(); H.sound('heal', true); paint(); done.focus();
+          });
+        });
+      }
+      foodPaint();
       kitSync = function (now) { if (spent.length || JSON.stringify(now) === JSON.stringify(kits)) return; kits = now; kitPaint(); paint(); };
       kitPaint(); paint(); focus(inp, first ? 3900 : 60);
       inp.addEventListener('input', function () { err.textContent = ''; tot.textContent = val() ? '= +' + Math.max(+h.min || 0, 0, val() + con) : ''; });
@@ -514,7 +536,8 @@
           go.disabled = done.disabled = false;
           if (!r || !r.ok) { err.textContent = (r && r.error) || FAIL; if (r && r.kits) kitSync(r.kits); return; }
           if (kits) { kits = null; kitPaint(); }
-          spent.push(r.heal); left = r.left; inp.value = ''; tot.textContent = '';
+          spent.push(r.heal); (r.extra || []).forEach(function (x) { spent.push(x.heal); });
+          left = r.left; inp.value = ''; tot.textContent = ''; food = r.food || null; foodPaint();
           H.sound('heal', true); paint();
           if (left > 0) inp.focus(); else done.focus();
         });

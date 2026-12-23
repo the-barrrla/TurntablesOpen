@@ -1,0 +1,37 @@
+{# Поля «Числа правил»: раздел в настройках кампании и окно на ширме (turntables/rule_nums.py → form_ctx, static/rule-nums.js).
+   Нужны rn_themes, rn_from, rn_was, rn_common, camp; rn_pre — начало id полей; block — какой блок раскрыть (окно). #}
+<input type="hidden" name="rn_form" value="1">
+<input type="hidden" name="rn_was" value="{{ rn_was|tojson|forceescape }}">
+<div class="rn-top">
+  <label class="rn-find"><span class="brf-lab">Найти число</span><input type="search" data-rn-find placeholder="Например, факел или игры" autocomplete="off"></label>
+  {% if rn_from %}<div class="rn-take"><label class="brf-lab" for="{{ rn_pre }}-from">Взять из другой кампании</label>
+    <span class="rn-take-row"><select id="{{ rn_pre }}-from" data-rn-src>{% for x in rn_from %}<option value="{{ x.id }}">{{ x.name }}</option>{% endfor %}</select><button type="button" class="btn btn-ghost" data-rn-take>Взять</button></span></div>{% endif %}
+</div>
+<p class="muted" data-rn-none hidden>Такого числа нет. Попробуйте другое слово.</p>
+{% for theme, rows in rn_themes.items() %}
+<section class="rn-theme">
+  <h3 class="rn-theme-h">{{ theme }}</h3>
+  {% for b in rows %}
+  <details class="rn-block" data-rn-block="{{ b.id }}"{% if block is defined and block == b.id %} open{% endif %}>
+    <summary><b>{{ b.title }}</b><span class="rn-count" data-rn-count{% if not b.changed %} hidden{% endif %}>изменено: {{ b.changed }}</span></summary>
+    <div class="rn-in">
+      <div class="rn-head">{% if b.note %}<p class="muted">{{ b.note }}</p>{% endif %}<button type="button" class="brf-reset" data-rn-reset hidden>{{ 'Сбросить свои' if camp else 'Вернуть как в книге' }}</button></div>
+      <div class="rn-grid{{ ' rn-pairs' if b.id == 'dt-make' }}{{ ' rn-checks' if b['items'][0].kind == 'bool' }}">
+        {% for n in b['items'] %}
+        {% if n.kind == 'bool' %}
+        <label class="check rn-f rn-check{{ ' is-changed' if n.changed }}" data-rn-f="{{ n.id }}" data-name="{{ n.label|lower }}" data-base="{{ '1' if n.base else '0' }}" data-book="{{ '1' if n.book else '0' }}"><input type="checkbox" name="rn_{{ n.id }}" value="1"{{ ' checked' if n.on }}> <span>{{ n.label }}</span></label>
+        {% else %}
+        <div class="rn-f{{ ' is-changed' if n.changed }}" data-rn-f="{{ n.id }}" data-name="{{ n.label|lower }}" data-base="{{ n.base }}" data-book="{{ n.book_t }}" data-lo="{{ n.lo }}" data-hi="{{ n.hi }}" data-kind="{{ n.kind }}">
+          <label for="{{ rn_pre }}-{{ n.id }}">{{ n.label }}</label>
+          <input id="{{ rn_pre }}-{{ n.id }}" name="rn_{{ n.id }}" value="{{ n.value }}" placeholder="{{ n.base }}" autocomplete="off" maxlength="12" inputmode="{{ 'text' if n.lo < 0 else 'numeric' if n.kind == 'int' else 'decimal' }}" aria-describedby="{{ rn_pre }}-{{ n.id }}-h">
+          <small id="{{ rn_pre }}-{{ n.id }}-h">по книге {{ n.book_t }}{{ ', ' ~ n.more if n.more }}{{ '; для всех кампаний ' ~ n.common_t if n.common_t and camp }}</small>
+        </div>
+        {% endif %}
+        {% endfor %}
+      </div>
+    </div>
+  </details>
+  {% endfor %}
+</section>
+{% endfor %}
+{% if camp %}<label class="check rn-all"><input type="checkbox" name="{{ 'all' if rn_pre == 'rnd' else 'rn_all' }}" value="1"{{ ' checked' if rn_common }}> <span>Сделать числами для всех кампаний<small class="muted">Всё, что настроено здесь, станет общим. Кампании со своими числами их сохранят.</small></span></label>{% endif %}

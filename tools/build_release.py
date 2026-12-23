@@ -2,11 +2,12 @@
 
     python tools/build_release.py                       # только архив
     python tools/build_release.py --publish             # архив и выпуск; «Что нового» — из turntables/updates.json
+    python tools/build_release.py --minor --publish     # небольшое обновление: номер с точкой (после 16 — 16.1, потом 16.2)
 
 Результат — release/Turntables-<версия>.zip. Нужны интернет (Python с python.org и библиотеки) и Windows:
 Turntables.exe собирается компилятором C#, который есть в каждой Windows (.NET Framework 4).
 
-Версия — номер выпуска: 4, 5, 6… (следующий после самого большого тега v<номер>). Она ложится в архив файлом
+Версия — номер выпуска: 4, 5, 6… (следующий после самого большого тега v<номер>), а с --minor — 16.1, 16.2… Она ложится в архив файлом
 VERSION, а выпуск на GitHub получает тег v<версия>. По нему Turntables.exe при запуске узнаёт, что вышло обновление,
 поэтому каждое обновление — новый выпуск: старый архив заменять (gh release upload --clobber) нельзя, его никто не увидит.
 --publish выкладывает выпуск сам (нужен gh с входом); коммит должен быть запушен в main, правок без коммита быть не должно.
@@ -25,6 +26,7 @@ import urllib.request
 import zipfile
 
 PY_VERSION = "3.13.17"
+NUMBER = r"\d{1,3}(?:\.\d{1,3})?"        # номер выпуска: 16 или 16.1
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / "release"
 CACHE = OUT / "cache"
@@ -95,14 +97,21 @@ def git(*args):
     return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
 
 
-def next_version():
-    """Следующий номер выпуска: 4, 5, 6… Первые выпуски были датами (v2026.12.18.3) — номера идут после них с 4."""
+def next_number(tags, minor=False):
+    """Номер после самого большого из тегов: целый (16, 16.1 → 17), а с minor — с точкой (16 → 16.1, 16.1 → 16.2).
+    Первые выпуски были датами (v2026.12.18.3): это не номера, номера идут после них с 4."""
+    numbers = [tuple(int(p) for p in t[1:].split(".")) for t in tags if re.fullmatch(r"v" + NUMBER, t)]
+    top = max(numbers, default=(3,))
+    return f"{top[0]}.{(top[1] if len(top) > 1 else 0) + 1}" if minor else str(top[0] + 1)
+
+
+def next_version(minor=False):
+    """Следующий номер выпуска по тегам — своим и на GitHub."""
     tags = set(git("tag", "--list").stdout.split())
     remote = git("ls-remote", "--tags", "origin")
     if remote.returncode == 0:
         tags |= {line.split("refs/tags/", 1)[1].removesuffix("^{}") for line in remote.stdout.splitlines() if "refs/tags/" in line}
-    numbers = [int(t[1:]) for t in tags if t.startswith("v") and t[1:].isdigit()]
-    return str(max(numbers, default=3) + 1)
+    return next_number(tags, minor)
 
 
 def github_repo(required):
@@ -182,13 +191,16 @@ def main():
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description="Готовый архив для Windows и выпуск на GitHub")
-    parser.add_argument("--version", help="свой номер выпуска вместо следующего, например 7")
+    parser.add_argument("--version", help="свой номер выпуска вместо следующего, например 7 или 16.1")
+    parser.add_argument("--minor", action="store_true", help="небольшое обновление: номер с точкой, 16.1 после 16")
     parser.add_argument("--publish", action="store_true", help="выложить выпуск на GitHub (gh release create)")
     parser.add_argument("--whats-new", action="append", default=[], metavar="СТРОКА", help="строка раздела «Что нового»")
     args = parser.parse_args()
+    if args.version and not re.fullmatch(NUMBER, args.version):
+        sys.exit(f"Номер выпуска — целый или с точкой (16 или 16.1), а не «{args.version}».")
     commit = check_publishable() if args.publish else None
     repo = github_repo(required=args.publish)
-    version = args.version or next_version()
+    version = args.version or next_version(args.minor)
     say(f"Версия {version}")
     whats_new = args.whats_new or listed_items(version)
     if args.publish and not whats_new:

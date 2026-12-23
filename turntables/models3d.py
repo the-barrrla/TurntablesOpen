@@ -101,7 +101,7 @@ def install(a):
         return [
             ("НПС", [(f"npc:{r['id']}", f"{r['name']} ({r['cname']})") for r in npcs]),
             ("Бестиарий: свои", [(f"monster:{m['id']}", m["name"]) for m in customs]),
-            ("Бестиарий: SRD", [(f"monster:srd:{m['id']}", m["name"]) for m in srd]),
+            ("Бестиарий", [(f"monster:srd:{m['id']}", m["name"]) for m in srd]),
             ("Статьи вики", [(f"article:{r['id']}", r["title"]) for r in arts]),
         ]
 

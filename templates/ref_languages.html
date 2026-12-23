@@ -1,0 +1,36 @@
+{# Таблица языков ширмы целиком: «Кто говорит» и «Письменность» (turntables/homebrew.py → hb_lang_table).
+   Название, вид и описание языка — в его записи (ref_edit.html). #}
+{% extends "base.html" %}
+{% block title %}Таблица языков · Справочник{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('homebrew.css') }}">{% endblock %}
+{% block mainclass %}container hb-page{% endblock %}
+{% block content %}
+{% set back = url_for('ref_section', sec='rules', rid='languages') %}
+<header class="hb-head">
+  <a class="hb-back" href="{{ back }}">← Ширма: Языки</a>
+  <div class="hb-titlerow"><h1>Таблица языков</h1>
+    <a class="btn btn-small btn-ghost" href="{{ url_for('hb_new', sec='languages') }}">{{ icon('u-plus') }} Свой язык</a></div>
+  <p class="hb-lead">Видна всем на ширме и в справочнике. Если «Кто говорит» пусто, сайт подставит расы, которые знают язык сразу.</p>
+</header>
+<form method="post" class="hb-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="hb-root">
+  {% for title, rows in groups %}
+  <section class="card hb-card" aria-labelledby="lt-{{ loop.index }}">
+    <div class="hb-card-head"><h2 class="card-title" id="lt-{{ loop.index }}">{{ title }}</h2></div>
+    <div class="hb-langs">
+      <div class="hb-langs-h" aria-hidden="true"><span>Язык</span><span>Кто говорит</span><span>Письменность</span></div>
+      {% for l in rows %}
+      <div class="hb-lang" role="group" aria-label="{{ l.name }}">
+        <a href="{{ url_for('hb_edit', sec='languages', rid=l.id) }}">{{ l.name }}</a>
+        <input name="who-{{ l.id }}" value="{{ l.who }}" maxlength="160" autocomplete="off" aria-label="Кто говорит: {{ l.name }}" placeholder="{{ l.auto or 'кто говорит' }}">
+        <input name="script-{{ l.id }}" value="{{ l.script }}" maxlength="60" autocomplete="off" aria-label="Письменность: {{ l.name }}" placeholder="письменность">
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+  {% endfor %}
+  </div>
+  <div class="hb-foot"><a class="btn btn-ghost" href="{{ back }}">Отмена</a><button class="btn">Сохранить</button></div>
+</form>
+{% endblock %}

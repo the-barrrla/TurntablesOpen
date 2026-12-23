@@ -26,8 +26,9 @@ ok('id="starting-equipment"' not in ed, 'при редактировании с�
 
 # настройки кампании доходят до редактора
 x("UPDATE campaigns SET feats_off='1,6' WHERE id=?", (cid,))
-page = squash(pl.get('/character/new').get_data(as_text=True))
-ok(f'"{cid}":{{"feats_off":[1,6]' in page, 'редактор знает, на каких уровнях Мастер выключил черты')
+page = pl.get('/character/new').get_data(as_text=True)
+camp = json.loads(re.search(r'const CAMP = (\{.*?\});', page).group(1))
+ok(camp[str(cid)]["feats_off"] == [1, 6], 'редактор знает, на каких уровнях Мастер выключил черты')
 x("UPDATE campaigns SET feats_off='' WHERE id=?", (cid,))
 
 # создание героя игроком: сохраняется черновиком, портрет не обязателен

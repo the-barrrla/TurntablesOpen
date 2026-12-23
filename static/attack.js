@@ -31,6 +31,7 @@
     var m = adv && dis ? 'normal' : adv ? 'adv' : dis ? 'dis' : 'normal';
     $('.atk-mode').innerHTML = adv && dis ? 'Обычный бросок: преимущество и помеха отменяют друг друга. Бросьте один к20.'
       : m === 'adv' ? '<b class="atk-side adv">▲ Преимущество</b>: бросьте два к20, берётся больший.' : m === 'dis' ? '<b class="atk-side dis">▼ Помеха</b>: бросьте два к20, берётся меньший.' : 'Бросьте один к20.';
+    if (m === 'adv' && info.feat_adv) $('.atk-mode').innerHTML += '<span class="feat-tip">' + window.ic('u-feature') + ' <span>' + esc(info.feat_adv) + '</span></span>';      // «Эльфийская точность» (turntables/feat_hints.py)
     $('.atk-d2').hidden = m === 'normal';
     $('.atk-dice').classList.toggle('two', m !== 'normal');
     $('.atk-d1-l').textContent = m === 'normal' ? 'Выпало на к20' : 'Первый к20';
@@ -83,7 +84,7 @@
         '<small class="atk-mark-sub">' + (/^pc:/.test(cfg.actor) ? 'Если цель отойдёт от вас, ударите вслед с преимуществом и без траты реакции' : 'Если цель отойдёт, ударит вслед с преимуществом и без траты реакции') + '</small></span></label>');
       var ex = $('.atk-extras'); ex.innerHTML = ''; extra = 0;
       if (/^pc:/.test(cfg.actor) && window.RollExtras) {        // «Везунчик», «Благословение», чужие кубики — к этой атаке
-        RollExtras.mount(ex, {hero: cfg.actor.slice(3), kind: 'atk', label: 'атака: ' + j.name, d1: function () { return $('#atk-d1'); },
+        RollExtras.mount(ex, {hero: cfg.actor.slice(3), kind: 'atk', label: 'атака: ' + j.name, d1: function () { return $('#atk-d1'); }, d2: function () { return $('#atk-d2'); },
           onSum: function (s) { extra = s; clearResult(); }, onD1: function (v) { $('#atk-d1').value = v; clearResult(); }});
       }
       var cnt = j.attacks || {};
@@ -208,6 +209,8 @@
     inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); go(); } });
   }
   // «После попадания можно»: отметка и своё поле «выпало» справа; отмеченное уходит отдельной строкой урона и списывает ресурс при записи.
+  // Кость x.one крит тоже не удваивает («Пронзатель»).
+  // x.sv — урон решит спасбросок цели («Отравитель»): число уходит отдельно (sv_…), а не в урон удара; x.back — атакующий на столько же лечится
   // Яд (x.psn) отмечен сразу; его кости крит не удваивает, а урон решит спасбросок цели — поэтому поле у него своё, psn_n (turntables/poisons.py)
   function addons(list, crit) {
     var box = $('.atk-addons'); box.innerHTML = '';
@@ -215,24 +218,26 @@
     if (window.DamageParts) DamageParts.crit();
     if (!list.length) return;
     box.innerHTML = '<div class="atk-ad-h"><b>После попадания можно добавить</b><span>выпало</span></div>' + list.map(function (x) {
-      var dice = x.dice ? (!x.psn && crit && (f.dataset.crit || 'dice') === 'dice' ? x.dice.replace(/^(\d*)к/, function (m0, n) { return (2 * (+n || 1)) + 'к'; }) : x.dice) : '';
-      return '<div class="atk-ad' + (x.ok ? '' : ' is-off') + (x.psn ? ' is-psn' : '') + (dice ? '' : ' no-dice') + '">' +
+      var dice = x.dice ? (!x.psn && !x.one && crit && (f.dataset.crit || 'dice') === 'dice' ? x.dice.replace(/^(\d*)к/, function (m0, n) { return (2 * (+n || 1)) + 'к'; }) : x.dice) : '';
+      return '<div class="atk-ad' + (x.ok ? '' : ' is-off') + (x.psn ? ' is-psn' : '') + (x.sv ? ' is-sv' : '') + (dice ? '' : ' no-dice') + '">' +
         '<label class="atk-ad-card"><input type="checkbox" class="atk-addon" value="' + esc(x.id) + '" data-dice="' + esc(dice) +
-        '" data-dt="' + esc(x.dtype) + '" data-name="' + esc(x.name) + '"' + (x.psn ? ' data-psn="1"' : '') + (x.ok ? '' : ' disabled') + '><span class="atk-add-t">' +
+        '" data-dt="' + esc(x.dtype) + '" data-name="' + esc(x.name) + '"' + (x.psn ? ' data-psn="1"' : '') + (x.sv ? ' data-sv="1"' : '') + (x.back ? ' data-back="1"' : '') + (x.ok ? '' : ' disabled') + '><span class="atk-add-t">' +
         (x.psn ? window.ic('u-poison') : '') + '<span>' + esc(x.name) + (dice ? ' <b>' + esc(dice) + '</b>' : '') + '<small>' + esc(x.cost) + (x.why ? ' — ' + esc(x.why) : '') + '</small></span></span></label>' +
         (dice ? '<input type="number" class="atk-ad-n" min="0" max="999" inputmode="numeric" autocomplete="off" placeholder="—" aria-label="Выпало: ' + esc(x.name + ' ' + dice) + '"' + (x.ok ? '' : ' disabled') + '>' +
-          (x.psn ? '' : '<input type="hidden" class="atk-ad-dt" value="' + esc(x.dtype) + '"><input type="hidden" class="atk-ad-cm" value="' + (window.DamageParts ? DamageParts.max(dice) : 0) + '">') : '') + '</div>';
+          (x.back ? '<input type="hidden" class="atk-ad-back">' : '') +
+          (x.psn || x.sv ? '' : '<input type="hidden" class="atk-ad-dt" value="' + esc(x.dtype) + '"><input type="hidden" class="atk-ad-cm" value="' + (window.DamageParts && !x.one ? DamageParts.max(dice) : 0) + '">') : '') + '</div>';
     }).join('');
     box.hidden = false;
     list.forEach(function (x, i) { if (x.on && x.ok) { var c = box.querySelectorAll('.atk-addon')[i]; c.checked = true; adSync(c); } });
   }
   // имена полей — только у отмеченных строк: в форму уходит то, что добавили
   function adSync(x) {
-    var row = x.closest('.atk-ad'), n = row.querySelector('.atk-ad-n'), on = x.checked, psn = !!x.dataset.psn;
+    var row = x.closest('.atk-ad'), n = row.querySelector('.atk-ad-n'), on = x.checked, psn = !!x.dataset.psn, sv = !!x.dataset.sv, bk = row.querySelector('.atk-ad-back');
     row.classList.toggle('on', on);
     x.name = on ? 'addon' : '';
-    if (n) { n.name = on ? (psn ? 'psn_n' : 'part_n') : ''; n.required = on && psn; }
+    if (n) { n.name = on ? (psn ? 'psn_n' : sv ? 'sv_' + x.value : 'part_n') : ''; n.required = on && (psn || sv); }
     if (n && on && n.value === '' && /^\d+$/.test(x.dataset.dice)) n.value = x.dataset.dice;        // «+3 к урону»: бросать нечего
+    if (bk) { bk.name = on ? 'back_' + x.value : ''; bk.value = n.value; }
     var dt = row.querySelector('.atk-ad-dt'), cm = row.querySelector('.atk-ad-cm');
     if (dt) { dt.name = on ? 'part_dt' : ''; cm.name = on ? 'part_cm' : ''; }
     if (window.DamageParts) DamageParts.crit();
@@ -240,6 +245,7 @@
   f.addEventListener('input', function (e) {
     if (!e.target.classList.contains('atk-ad-n')) return;
     var c = e.target.closest('.atk-ad').querySelector('.atk-addon');        // вписали число — значит, добавляют
+    var bk = e.target.closest('.atk-ad').querySelector('.atk-ad-back'); if (bk) bk.value = e.target.value;
     if (!c.checked && !c.disabled && e.target.value !== '') { c.checked = true; adSync(c); } else if (window.DamageParts) DamageParts.crit();
   });
   f.addEventListener('change', function (e) {
