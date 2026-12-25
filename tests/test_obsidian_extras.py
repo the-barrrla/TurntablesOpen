@@ -136,8 +136,8 @@ ok(r.headers["Content-Type"] == "application/pdf" and "attachment" not in r.head
 r.close()
 with A.app.test_request_context("/"):
     A.g.user = None
-    ok("<img" in str(A.render_content("![x](javascript:alert(1).mp3)")) and "<audio" not in str(A.render_content("![x](javascript:alert(1).mp3)")),
-       "чужой адрес javascript: — не плеер")
+    ok("<img" not in str(A.render_content("![x](javascript:alert(1).mp3)")) and "<audio" not in str(A.render_content("![x](javascript:alert(1).mp3)")),
+       "чужой адрес javascript: — не плеер и не картинка: остаётся подпись")
 # страница «Картинки и файлы»
 r = gm.post("/images", data={"csrf_token": gm.t, "file": (io.BytesIO(PDF), "Свиток.pdf")}, content_type="multipart/form-data",
             follow_redirects=True)

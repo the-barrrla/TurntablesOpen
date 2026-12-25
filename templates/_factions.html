@@ -1,0 +1,137 @@
+{# Общие куски раздела «Фракции» (turntables/factions.py) #}
+
+{% macro crest(src, name='', cls='') -%}
+<img class="fcn-crest{{ ' ' ~ cls if cls }}" src="{{ src }}" alt="{{ name }}" width="100" height="116" loading="lazy">
+{%- endmacro %}
+
+{# шкала из семи ступеней: одно деление на ступень, так её видят игроки #}
+{% macro notches(t, word) -%}
+<span class="fcn-notches" role="img" aria-label="Отношение: {{ word }}">{% for i in range(-3, 4) %}<i class="t{{ i }}{{ ' on' if i == t }}"></i>{% endfor %}</span>
+{%- endmacro %}
+
+{% macro word(t, text) -%}<b class="fcn-word t{{ t }}">{{ text }}</b>{%- endmacro %}
+
+{# шкала Мастера: двадцать одно деление, нажатое — новое значение #}
+{% macro scale(score, tiers) -%}
+<div class="fcn-scale" data-fcn-scale role="group" aria-label="Шкала от −10 до +10">
+  {% for t in range(-3, 4) %}<div class="fcn-tier t{{ t }}"><span class="fcn-pips">{% for n in range(t * 3 - 1, t * 3 + 2) %}<button type="button" data-to="{{ n }}" class="{{ 'on' if n == score }}" aria-label="{{ '+' if n > 0 }}{{ n|string|replace('-', '−') }}, {{ tiers[t] }}"></button>{% endfor %}</span><small>{{ tiers[t] }}</small></div>{% endfor %}
+</div>
+{%- endmacro %}
+
+{# «Изменить отношение»: в окне на списке и прямо на странице фракции #}
+{% macro change_form(f, heroes, shows, tiers, scores=None) -%}
+<form class="fcn-change" data-fcn-form data-url="{{ f.edit if f }}" data-score="{{ f.score if f else 0 }}"{% if scores %} data-scores="{{ scores|tojson|forceescape }}"{% endif %} autocomplete="off">
+  <input type="hidden" name="action" value="change"><input type="hidden" name="to" value="">
+  {{ scale(f.score if f else 0, tiers) }}
+  <div class="fcn-row">
+    <div class="fcn-f fcn-delta"><span class="fcn-lab">На сколько</span>
+      <div class="seg radio-seg" role="radiogroup" aria-label="На сколько">{% for d in (-3, -2, -1, 1, 2, 3) %}<label><input type="radio" name="delta" value="{{ d }}"><span>{{ '−' if d < 0 else '+' }}{{ d|abs }}</span></label>{% endfor %}</div></div>
+    {% if heroes %}<div class="fcn-f fcn-who"><label for="fcn-who">К кому</label><select id="fcn-who" name="who"><option value="">Ко всему отряду</option>{% for h in heroes %}<option value="{{ h.id }}">{{ h.name }}</option>{% endfor %}</select></div>{% endif %}
+  </div>
+  <div class="fcn-f"><label for="fcn-why">Почему</label><input id="fcn-why" name="why" maxlength="200" placeholder="Отпустили пленного стражника"></div>
+  <div class="fcn-row fcn-send">
+    <div class="fcn-f fcn-show"><span class="fcn-lab">Игроки увидят</span>
+      <div class="seg radio-seg" role="radiogroup" aria-label="Игроки увидят">{% for k, n in shows.items() %}<label><input type="radio" name="show" value="{{ k }}"{{ ' checked' if k == 'all' }}><span>{{ n }}</span></label>{% endfor %}</div></div>
+    <button class="btn" disabled>Изменить</button>
+  </div>
+  <p class="fcn-will" data-fcn-will aria-live="polite"></p>
+  <p class="fcn-err" role="alert"></p>
+</form>
+{%- endmacro %}
+
+{# подсказки «кому ещё это важно» #}
+{% macro hint_list(hints, one=False) -%}
+{{ hint_rows(hints[:3], one) }}{% if hints|length > 3 %}<details><summary>Ещё {{ hints|length - 3 }}</summary>{{ hint_rows(hints[3:], one) }}</details>{% endif %}
+{%- endmacro %}
+{% macro hint_rows(hints, one=False) -%}
+<ul class="fcn-hints">
+  {% for h in hints %}
+  <li data-url="{{ h.url }}" data-event="{{ h.event }}" data-to="{{ h.to.id }}">
+    {{ crest(h.to.crest) }}
+    <div class="fcn-what"><b>{{ h.to.name }}</b><small>{{ h.kind }}: {{ h.of }} {{ h.did }}{% if h.why and not one %}. {{ h.why }}{% endif %}</small></div>
+    <b class="fcn-num t{{ 1 if h.d > 0 else -2 }}">{{ h.sign }}</b>
+    <div class="fcn-btns"><button type="button" class="btn" data-fcn-hint="yes">Принять</button><button type="button" class="btn btn-ghost" data-fcn-hint="no">Нет</button></div>
+  </li>
+  {% endfor %}
+</ul>
+{%- endmacro %}
+
+{# схема связей: гербы по кругу, отряд в середине #}
+{% macro net_map(net, gm=False, sign='') -%}
+<div class="fcn-net s-{{ net.size }}" data-fcn-net{{ ' data-gm' if gm }}>
+  <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+    {% for n in net.nodes %}<line class="party t{{ n.t }}" x1="50" y1="48" x2="{{ n.x }}" y2="{{ n.y }}"/>{% endfor %}
+    {% for l in net.lines %}<line class="bond {{ l.kind }}{{ ' secret' if gm and not l.shown }}" x1="{{ l.x1 }}" y1="{{ l.y1 }}" x2="{{ l.x2 }}" y2="{{ l.y2 }}"/>{% endfor %}
+  </svg>
+  <span class="fcn-node fcn-party" style="left:50%;top:48%"><span>{{ sign or icon('u-shield') }}</span><small>Отряд</small></span>
+  {% for n in net.nodes %}
+  <{{ 'button type="button" aria-pressed="false" data-node="%s"'|format(n.id)|safe if gm else ('a href="%s"'|format(n.url)|safe) }} class="fcn-node" style="left:{{ n.x }}%;top:{{ n.y }}%">{{ crest(n.crest) }}<small>{{ n.name }}</small></{{ 'button' if gm else 'a' }}>
+  {% endfor %}
+</div>
+{%- endmacro %}
+{% macro legend() -%}
+<p class="fcn-legend"><span><i class="ally"></i>Союз</span><span><i class="rival"></i>Соперничество</span><span><i class="war"></i>Вражда</span></p>
+{%- endmacro %}
+
+{# круг плана: деления, заполненные — цветом #}
+{% macro ring(p) %}<svg class="fcn-ring{{ ' full' if p.filled >= p.size }}" viewBox="0 0 100 100" role="img" aria-label="{{ p.filled }} из {{ p.size }}">{% for i in range(p.size) %}<circle cx="50" cy="50" r="41" pathLength="{{ p.size * 10 }}" stroke-dasharray="8.4 {{ p.size * 10 - 8.4 }}" stroke-dashoffset="{{ 0 - (i * 10 + 0.8) }}"{% if i < p.filled %} class="on"{% endif %}></circle>{% endfor %}<text x="50" y="59" font-size="26">{{ p.filled }}/{{ p.size }}</text></svg>{% endmacro %}
+
+{% macro plans_seen(plans) %}<ul class="fcn-plans one">{% for p in plans %}<li class="fcn-plan">{{ ring(p) }}<div class="fcn-what"><b>{{ p.title }}</b>{% if p.full %}<small>{{ p.what or 'Свершилось' }}</small>{% endif %}</div></li>{% endfor %}</ul>{% endmacro %}
+
+{# строка плана у Мастера: круг, название, «−» и «+», меню. f — фракция, если список общий #}
+{% macro plan_row(p, url, f=none) %}
+<li class="fcn-plan gm" data-do-url="{{ url }}">{{ ring(p) }}
+  <div class="fcn-what">{% if f %}<a href="{{ f.url }}"><b>{{ p.title }}</b></a>{% else %}<b>{{ p.title }}</b>{% endif %}<small>{% if f %}{{ f.name }} · {% endif %}{{ icon('u-eye' if p.shown else 'u-lock') }} {{ 'Отряд видит' if p.shown else 'Скрыт' }}{% if p.full %} · свершилось{% endif %}</small>{% if p.what and not f %}<small>{{ p.what }}</small>{% endif %}</div>
+  <div class="fcn-log-acts">
+    {% if p.full %}<button type="button" class="btn btn-ghost" data-fcn-do='{{ {"action": "plan_tv", "plan": p.id}|tojson }}'>{{ icon('u-tv') }} На телевизор</button>
+    {% else %}<button type="button" class="btn btn-ghost fcn-pm" data-fcn-do='{{ {"action": "plan_step", "plan": p.id, "v": "-1"}|tojson }}' aria-label="{{ p.title }}: убрать деление"{{ ' disabled' if not p.filled }}>{{ icon('u-minus') }}</button>
+    <button type="button" class="btn btn-ghost fcn-pm" data-fcn-do='{{ {"action": "plan_step", "plan": p.id, "v": "1"}|tojson }}' aria-label="{{ p.title }}: прибавить деление">{{ icon('u-plus') }}</button>{% endif %}
+    <details class="menu"><summary class="icon-btn" aria-label="Ещё" title="Ещё">⋯</summary><div class="dropdown">
+      <button type="button" class="linkbtn" data-fcn-fill="fcn-plan" data-url="{{ url }}" data-title="План" data-fields='{{ p.fill|tojson }}'>{{ icon('u-edit') }} Изменить</button>
+      <button type="button" class="linkbtn" data-fcn-do='{{ {"action": "plan_shown", "plan": p.id}|tojson }}'>{{ icon('u-lock' if p.shown else 'u-eye') }} {{ 'Скрыть от отряда' if p.shown else 'Показать отряду' }}</button>
+      <button type="button" class="linkbtn danger" data-fcn-do='{{ {"action": "plan_gone", "plan": p.id}|tojson }}'>{{ icon('u-close') }} Убрать</button></div></details></div>
+</li>{% endmacro %}
+
+{% macro plan_dialog(sizes) %}
+<dialog class="modal fcn" id="fcn-plan" aria-labelledby="fcn-plan-t">
+  <form data-fcn-form data-url="" autocomplete="off"><input type="hidden" name="action" value="plan"><input type="hidden" name="plan">
+    <h2 id="fcn-plan-t" data-fcn-title>Новый план</h2>
+    <div class="fcn-two">
+      <div class="fcn-f fcn-all"><label for="fcp-t">Чего добиваются</label><input id="fcp-t" name="title" maxlength="80" required placeholder="Вскрыть печать под храмом"></div>
+      <div class="fcn-f fcn-all"><label for="fcp-w">Что случится, когда круг замкнётся</label><input id="fcp-w" name="what" maxlength="160" placeholder="Мёртвые выходят из крипты"></div>
+      <div class="fcn-f"><span class="fcn-lab">Делений</span><div class="seg radio-seg" role="radiogroup" aria-label="Делений">{% for n in sizes %}<label><input type="radio" name="size" value="{{ n }}"{{ ' checked' if n == 6 }}><span>{{ n }}</span></label>{% endfor %}</div></div>
+      <div class="fcn-f"><span class="fcn-lab">Отряд</span><label class="switch"><input type="checkbox" name="shown" value="1"><span class="slider"></span> Видит план и круг</label></div>
+    </div>
+    <p class="fcn-err" role="alert"></p>
+    <div class="fcn-foot"><button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button><button class="btn">Сохранить</button></div>
+  </form>
+</dialog>{% endmacro %}
+
+{# строка долга у Мастера; f — фракция, если список общий #}
+{% macro debt_row(d, url, f=none) %}
+<li class="fcn-debt{{ ' asks' if d.asked }}" data-do-url="{{ url }}">{% if f %}{{ crest(f.crest) }}{% else %}<span class="fcn-log-ic">{{ icon('u-hand') }}</span>{% endif %}
+  <div class="fcn-what">{% if f %}<a href="{{ f.url }}"><b>{{ d.what }}</b></a>{% else %}<b>{{ d.what }}</b>{% endif %}<small>{% if f %}{{ f.name }} · {% endif %}{{ d.side_name }}{% if not d.shown %} · {{ icon('u-lock') }} Скрыт{% endif %}</small>{% if d.asked %}<small class="fcn-ask">{{ d.asked }}: просит вернуть{% if d.note %}. «{{ d.note }}»{% endif %}</small>{% endif %}</div>
+  <div class="fcn-log-acts">{% if d.asked %}<button type="button" class="btn btn-ghost" data-fcn-do='{{ {"action": "debt_later", "debt": d.id}|tojson }}'>Не сейчас</button>{% endif %}
+    <button type="button" class="btn{{ '' if d.asked else ' btn-ghost' }}" data-fcn-do='{{ {"action": "debt_done", "debt": d.id}|tojson }}'>{{ 'Исполнено' if d.asked else 'Закрыть' }}</button>
+    <details class="menu"><summary class="icon-btn" aria-label="Ещё" title="Ещё">⋯</summary><div class="dropdown">
+      <button type="button" class="linkbtn" data-fcn-fill="fcn-debt" data-url="{{ url }}" data-title="Долг" data-fields='{{ d.fill|tojson }}'>{{ icon('u-edit') }} Изменить</button>
+      <button type="button" class="linkbtn danger" data-fcn-do='{{ {"action": "debt_gone", "debt": d.id}|tojson }}'>{{ icon('u-close') }} Убрать</button></div></details></div>
+</li>{% endmacro %}
+
+{% macro debt_dialog(sides) %}
+<dialog class="modal fcn" id="fcn-debt" aria-labelledby="fcn-debt-t">
+  <form data-fcn-form data-url="" autocomplete="off"><input type="hidden" name="action" value="debt"><input type="hidden" name="debt">
+    <h2 id="fcn-debt-t" data-fcn-title>Новый долг</h2>
+    <div class="fcn-two">
+      <div class="fcn-f fcn-all"><span class="fcn-lab">Кто должен</span><div class="seg radio-seg" role="radiogroup" aria-label="Кто должен">{% for k, n in sides.items() %}<label><input type="radio" name="side" value="{{ k }}"{{ ' checked' if k == 'they' }}><span>{{ n }}</span></label>{% endfor %}</div></div>
+      <div class="fcn-f fcn-all"><label for="fcd-w">Что именно</label><input id="fcd-w" name="what" maxlength="160" required placeholder="Одна услуга, без вопросов"></div>
+      <label class="switch fcn-all"><input type="checkbox" name="shown" value="1"><span class="slider"></span> Отряд видит</label>
+    </div>
+    <p class="fcn-err" role="alert"></p>
+    <div class="fcn-foot"><button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button><button class="btn">Сохранить</button></div>
+  </form>
+</dialog>{% endmacro %}
+
+{# долги глазами игрока #}
+{% macro debts_seen(debts, preview) %}<ul class="fcn-debts">{% for d in debts %}<li class="fcn-debt"><span class="fcn-log-ic">{{ icon('u-hand') }}</span><div class="fcn-what"><b>{{ d.what }}</b><small>{{ d.side_name }}{% if d.asked %} · {{ d.asked }}: просьба у Мастера{% endif %}</small></div>
+  {% if d.ask and not d.asked and not preview %}<button type="button" class="btn btn-ghost" data-fcn-fill="fcn-call" data-url="{{ d.ask }}" data-title="{{ d.what }}" data-fields="{}">Попросить вернуть</button>{% endif %}</li>{% endfor %}</ul>{% endmacro %}

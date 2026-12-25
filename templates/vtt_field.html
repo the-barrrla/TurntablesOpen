@@ -3,14 +3,14 @@
    игрок — только смотрит. Данные и опрос — static/vtt.js, сервер — turntables/vtt.py. Областей data-live здесь нет:
    live.js нужен ради окон «Ваш ход!» и «Бросок», но страницу поля он перезагружать не должен. #}
 {% block title %}{{ m.title }} · Поле{% endblock %}
-{% block head_extra %}<link rel="stylesheet" href="{{ asset('vtt.css') }}">{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('vtt.css') }}"><link rel="stylesheet" href="{{ asset('mapdive.css') }}">{% if is_admin %}<link rel="stylesheet" href="{{ asset('maplabels.css') }}">{% endif %}{% endblock %}
 {% block live_cid %}{{ c.id }}{% endblock %}
 {% block content %}
 {% set gm = mode == 'gm' %}
 <div class="vtt-page mode-{{ mode }}" data-vtt data-mode="{{ mode }}"{% if view_as %} data-as="tv"{% endif %} data-csrf="{{ csrf_token() }}" data-urls='{{ urls|tojson }}'
      data-cid="{{ c.id }}" data-mid="{{ m.id }}">
   <script type="application/json" data-vtt-json>{{ data|tojson }}</script>
-  {% if gm %}<script type="application/json" data-vtt-meta>{{ {"sizes": sizes, "sides": sides, "limits": turn_limits, "fields": fields}|tojson }}</script>{% endif %}
+  {% if gm %}<script type="application/json" data-vtt-meta>{{ {"sizes": sizes, "sides": sides, "limits": turn_limits, "fields": fields, "many": many}|tojson }}</script>{% endif %}
 
   <h1 class="sr-only">Поле «{{ m.title }}»</h1>
   <header class="vtt-top">
@@ -39,9 +39,13 @@
         <button type="button" class="linkbtn only-s" data-vtt-menu="publish">{{ icon('u-eye') }} <span data-vtt-publabel>{{ 'Скрыть от игроков' if m.published else 'Показать игрокам' }}</span></button>
         <a class="only-s" href="{{ urls.page }}&as=tv">Глазами игрока</a>
         <button type="button" class="linkbtn" data-vtt-menu="rename">{{ icon('u-edit') }} Название и папка</button>
+        {% if plan %}<a href="{{ plan.edit }}">{{ icon('u-map') }} Изменить план</a>
+        {% if plan.roam %}<button type="button" class="linkbtn" data-plan-roam data-tip="к20: при 18 и выше по ходам кто-то идёт">{{ icon('u-dice') }} Бродячие чудовища</button>{% endif %}{% endif %}
         <button type="button" class="linkbtn" data-vtt-menu="wizard">{{ icon('u-grid') }} Выровнять сетку</button>
         <button type="button" class="linkbtn" data-vtt-menu="grid">{{ icon('u-gear') }} Сетка вручную</button>
+        <button type="button" class="linkbtn" data-vtt-menu="video" data-tip="Живая карта: вода течёт, огонь горит. Файл mp4 или webm поверх картинки поля">{{ icon('u-image') }} Видео поля</button>
         <button type="button" class="linkbtn" data-vtt-menu="weather" data-tip="Дождь, снег, туман, ветер: частицы на поле и подсказки правил">{{ icon('u-sun') }} Погода</button>
+        <button type="button" class="linkbtn" data-vtt-menu="sound" data-tip="Водопад шумит, когда отряд рядом. Звук идёт туда же, куда музыка: на ТВ, из окна плеера, на телефоны">{{ icon('u-sound') }} Звук мест</button>
         <button type="button" class="linkbtn" data-vtt-menu="chase" data-tip="Дорожка с расстояниями, Рывки, осложнения по к20">{{ icon('u-flag') }} Погоня</button>
         <button type="button" class="linkbtn" data-vtt-menu="check" data-tip="Что стоит поправить перед игрой: сетка, двери, туман, фишки">{{ icon('u-search') }} Проверить поле</button>
         <button type="button" class="linkbtn" data-vtt-menu="duplicate">{{ icon('u-layers') }} Дублировать поле</button>
@@ -150,6 +154,7 @@
     <h2 id="vtt-fight-t">{{ icon('u-combat') }} Начать бой на поле</h2>
     <p class="muted small">Участники — фишки на поле. Инициативу бросают настоящими кубиками: игроки впишут свою, а вы впишете врагам, каждому свою.</p>
     <ul class="vtt-list" data-vtt-fight-list></ul>
+    <div class="setup-difficulty" data-vtt-fight-diff role="status" hidden></div>
     <label>Таймер хода
       <select name="turn_limit"><option value="0">Без таймера</option>{% for s in turn_limits %}<option value="{{ s }}">{{ s }} с</option>{% endfor %}</select></label>
     <div class="foot"><button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button><button type="button" class="btn" data-vtt-fight-go>Начать бой</button></div>
@@ -159,6 +164,8 @@
   <form method="dialog">
     <h2 id="vtt-rename-t">Поле</h2>
     <label>Название <input name="title" maxlength="80" required></label>
+    <label class="check"><input type="checkbox" name="hide"> <span>Скрыть название от игроков</span></label>
+    <label data-vtt-alias hidden>Что они видят вместо него <input name="alias" maxlength="80" placeholder="Неизвестное место"></label>
     <label>Папка <span class="muted small">например «Глава 2» или «Логово культа»</span><input name="folder" maxlength="60" list="vtt-folders"></label>
     <datalist id="vtt-folders">{% for x in fields|map(attribute='folder')|unique if x %}<option value="{{ x }}">{% endfor %}</datalist>
     <div class="foot"><button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button><button type="button" class="btn" data-vtt-rename-go>Сохранить</button></div>
@@ -215,6 +222,7 @@
     <kbd>Ctrl+S</kbd><span>открыть черновик тумана игрокам</span>
     <kbd>W</kbd><span>Стены: касание ставит точку, двойное касание или Enter заканчивает, Backspace убирает последнюю точку</span>
     <kbd>L</kbd><span>Свет: касание поля ставит источник, Del убирает выбранный</span>
+    <kbd>U</kbd><span>Звук мест: касание поля ставит звук, Del убирает выбранный</span>
     <kbd>X</kbd><span>Тайное: проведите по клеткам, чтобы поставить ловушку, тайник, улику или рычаг</span>
     <kbd>A</kbd><span>Прицел: коснитесь атакующего, затем цели, и появятся расстояние, укрытие и подсказки</span>
     <kbd>O</kbd><span>Область заклинания: тяните по полю от точки начала в нужную сторону</span>
@@ -235,17 +243,30 @@
 {% endif %}
 <script src="{{ asset('panzoom.js') }}" defer></script>
 <script src="{{ asset('vtt-geom.js') }}" defer></script>
+<script src="{{ asset('vtt-high.js') }}" defer></script>
+{% if gm %}<script src="{{ asset('vtt-many.js') }}" defer></script>{% endif %}
 <script src="{{ asset('vtt-play.js') }}" defer></script>
+<script src="{{ asset('vtt-mount.js') }}" defer></script>
+<script src="{{ asset('vtt-reach.js') }}" defer></script>
 <script src="{{ asset('vtt-fog.js') }}" defer></script>
+{% if gm %}<script src="{{ asset('vtt-upload.js') }}" defer></script>{% endif %}
+<script src="{{ asset('vtt-video.js') }}" defer></script>
 <script src="{{ asset('vtt-walls.js') }}" defer></script>
+{% if gm %}{% include "_breakables_dialog.html" %}{% endif %}<script src="{{ asset('vtt-break.js') }}" defer></script>
 <script src="{{ asset('vtt-light.js') }}" data-radii="{{ light_radii(c.id)|tojson|forceescape }}" defer></script>
+{% if gm %}<script src="{{ asset('vtt-sound.js') }}" defer></script>{% endif %}
 <script src="{{ asset('vtt-secret.js') }}" defer></script>
 <script src="{{ asset('vtt-aoe.js') }}" defer></script>
+<script src="{{ asset('vtt-aura.js') }}" defer></script>
+{% if gm %}<script src="{{ asset('vtt-saves.js') }}" defer></script>{% endif %}
+<script src="{{ asset('vtt-fx.js') }}" defer></script>
 <script src="{{ asset('sketch.js') }}" defer></script>
-<script src="{{ asset('vtt-draw.js') }}" defer></script>
+<script src="{{ asset('mapfonts.js') }}" defer></script>{% if is_admin %}<script src="{{ asset('mapfonts-pick.js') }}" defer></script>{% endif %}<script src="{{ asset('vtt-draw.js') }}" defer></script>
 <script src="{{ asset('vtt-table.js') }}" defer></script>
 <script src="{{ asset('vtt-weather.js') }}" defer></script>
 <script src="{{ asset('vtt-floors.js') }}" defer></script>
+{% if plan %}<script type="application/json" data-vtt-plan>{{ plan|tojson }}</script><script src="{{ asset('vtt-plan.js') }}" defer></script>{% endif %}
+{% set out = up or (plan and plan.home) %}{% if out %}<script type="application/json" data-dip-up>{{ {"title": out.title, "url": out.url}|tojson }}</script>{% endif %}<script src="{{ asset('mapup.js') }}" defer></script>
 <script src="{{ asset('vtt-chase.js') }}" defer></script>
 <script src="{{ asset('vtt-tactic.js') }}" defer></script>
 {% if gm %}<script src="{{ asset('vtt-tools.js') }}" defer></script>{% endif %}

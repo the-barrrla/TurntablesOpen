@@ -18,6 +18,7 @@ import threading
 from datetime import datetime
 
 from turntables import briefs_data as BD
+from turntables import class_links
 from turntables import class_options as CO
 from turntables import classes_data as CD
 from turntables import dnd_data as D
@@ -53,6 +54,7 @@ def _squash(s):
 # ---------- ключи ----------
 
 def key_class(cid, sid, lvl, name):
+    cid = class_links.HOME.get((cid, sid), cid)         # книжный подкласс у своего класса: текст и правка — книжные
     return f"s:{cid}/{sid}:{lvl}:{name}" if sid else f"c:{cid}:{lvl}:{name}"
 
 
@@ -133,6 +135,7 @@ def _feat_default(f):
 
 
 def _build():
+    from turntables import class_edits as CE
     reg = {}
 
     def put(key, name, where, tpl, plain=None):
@@ -142,7 +145,7 @@ def _build():
     for (cid, sid, lvl, name), brief in CD.BRIEF.items():
         c = cls.get(cid) or {}
         sub = next((s["name"] for s in c.get("subclasses") or [] if s["id"] == sid), "") if sid else ""
-        own = BD.CLASS.get((f"{cid}/{sid}:{lvl}" if sid else f"{cid}:{lvl}", name))
+        own = None if CE.fresh(cid, sid, lvl, name) else BD.CLASS.get((f"{cid}/{sid}:{lvl}" if sid else f"{cid}:{lvl}", name))
         put(key_class(cid, sid, lvl, name), name, f"{sub or c.get('name', '')}, {lvl} уровень", own or brief, brief)
     for label, src in _race_sources():
         for t in src.get("traits") or []:
@@ -410,7 +413,7 @@ def tokens(nums=None, cid=None):
     else:
         subs = [None] + [s["id"] for s in (D.CLASSES_BY_ID.get(cid) or {}).get("subclasses") or []] if cid else []
         names = [(n, "") for n in dict.fromkeys(n for s in subs for n, _v in CD.scaling(cid, s, 20, {a: 0 for a in SHORT_OF}))]
-    if not cid or nums is not None or cid in CD.CANTRIPS or cid in ("paladin", "ranger"):
+    if not cid or nums is not None or cid in CD.CANTRIPS or cid in CD.KNOWN_REGULAR or cid in D.PREPARED_CLASSES:
         out += [{"t": "Сл", "v": str((nums or {}).get("dc") or "")}, {"t": "атака", "v": str((nums or {}).get("atk") or "")}]
     out += [{"t": k, "v": D.fmt_mod(nums["mods"][a]) if nums else ""} for k, a in ABIL.items()]
     out += [{"t": "мастерство", "v": f"+{nums['prof']}" if nums else ""}, {"t": "уровень", "v": str(nums["lvl"]) if nums else ""}]

@@ -84,6 +84,7 @@
   function kill(el) { try { el.pause(); el.removeAttribute('src'); el.load(); } catch (e) { /* уже */ } }
 
   /* ---------- состояние, роль ---------- */
+  var PLACE_EASE = .7, places = {}, placeEls = {}, placeT = 0;      // звук мест на поле: за сколько секунд громкость догоняет новую
   var data = null, role = null, voices = {}, layers = {}, sfxDone = {}, spare = {}, reported = {};
   try { sfxDone = JSON.parse(sessionStorage.getItem('music:sfx') || '{}'); } catch (e) { sfxDone = {}; }
   function plays() { return role === 'tv' ? !!CFG.tvOut : role === 'win' || role === 'pl'; }
@@ -196,13 +197,28 @@
       Object.keys(spare).forEach(function (s) { kill(spare[s].el); delete spare[s]; });
       spare[d.next] = voiceEl(d.next);
     }
-    tickLayers(on ? d.layers || [] : [], t, on ? duckK(d.duck, t) * hold(d, t) * introMute() * myVol() : 0);
+    tickLayers(on ? d.layers || [] : [], t, on ? duckK(d.duck, t) * hold(d, t) * introMute() * myVol() : 0, layers);
+    tickPlaces(on ? d.places || [] : [], t, on ? duckK(d.duck, t) * hold(d, t) * introMute() * myVol() : 0);
     if (on) tickSfx(d.sfx || [], t);
     paintFab(t);
     paintProgress(t);
   }
 
-  function tickLayers(list, t, mix) {
+  /* звук мест на поле (turntables/vtt_sound.py): громкость приходит с опросом и меняется плавно, круг файла — как у фона */
+  function tickPlaces(list, t, mix) {
+    var want = {}, dt = Math.min(1, Math.max(0, t - placeT)); placeT = t;
+    list.forEach(function (p) { want[p.id] = p; if (!places[p.id]) places[p.id] = {t: 'p' + p.id, on: true, at: 0, v: 0}; });
+    var out = Object.keys(places).map(function (id) {
+      var o = places[id], p = want[id];
+      if (p) { o.src = p.src; o.g = p.g; }
+      o.v += ((p ? p.v : 0) - o.v) * Math.min(1, dt / PLACE_EASE);
+      if (!p && o.v < 1) { delete places[id]; return null; }
+      return o;
+    }).filter(Boolean);
+    tickLayers(out, t, mix, placeEls);
+  }
+
+  function tickLayers(list, t, mix, layers) {
     var seen = {};
     list.forEach(function (l) {
       var k = clamp((t - (l.at || 0)) / XF_LAYER), lv = l.on ? k : 1 - k;
@@ -288,6 +304,7 @@
     function one(n) { return {src: n.el.src, paused: n.el.paused, time: +n.el.currentTime.toFixed(2), gain: n.g ? +n.g.gain.value.toFixed(3) : n.el.volume}; }
     return {ctx: ctx && ctx.state, locked: locked, role: role,
             voices: Object.keys(voices).map(function (k) { return Object.assign({id: +k}, one(voices[k])); }),
+            places: Object.keys(placeEls).map(function (k) { return {id: +k.slice(1), v: +((places[k.slice(1)] || {}).v || 0).toFixed(1), els: placeEls[k].els.map(one)}; }),
             layers: Object.keys(layers).map(function (k) { return {t: +k, els: layers[k].els.map(one)}; })};
   };
 

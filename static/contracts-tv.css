@@ -1,0 +1,16 @@
+/* Договор на телевизоре (static/contracts-tv.js): лист на столе в ожидании подписей. Сцены печати — .ctq.tv в contract-paper.css. */
+.ctv { position: fixed; inset: 0; z-index: 884; overflow: hidden; background: #050308; color: #fff6e6; opacity: 0; transition: opacity .9s ease; }          /* над простоем, лавкой и аукционом, под заставками (890) */
+.ctv.in { opacity: 1; }
+.ctv.out { opacity: 0; }
+.ctv::before { content: ""; position: absolute; inset: 0; background: radial-gradient(60% 75% at 36% 50%, color-mix(in srgb, var(--ca) 42%, transparent), color-mix(in srgb, var(--ca) 13%, transparent) 55%, transparent 85%); animation: ctv-breath 5s ease-in-out infinite alternate; }
+@keyframes ctv-breath { from { opacity: .75; } to { opacity: 1; } }
+.ctv-in { position: absolute; inset: 0; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); align-items: center; gap: 3vw; padding: 3.5vh 4vw; }
+.ctv-hold { height: 100%; min-height: 0; display: grid; place-items: center; }
+.ctv .ctp { box-shadow: 0 0 5em -.6em var(--ca), 0 1.6em 3em -1em #000; }
+.ctv-say b { display: block; font: 400 3.4vw/1.12 var(--f-t), Georgia, serif; text-shadow: 0 0 .5em var(--ca); }
+.ctv-say ul { list-style: none; margin: 2vw 0 0; padding: 0; display: grid; gap: .8vw; font: 400 2vw/1.25 'Ctp Text', Georgia, serif; }
+.ctv-say li { display: grid; padding-bottom: .7vw; border-bottom: 1px solid rgb(255 255 255 / .2); }
+.ctv-say li > span { font-size: 1.5vw; opacity: .8; }
+.ctv-say li.s-signed > span { opacity: 1; color: #ffe0a0; }
+body.contract-on .ctq.tv { z-index: 885; }
+@media (prefers-reduced-motion: reduce) { .ctv, .ctv::before { transition: none; animation: none; } }

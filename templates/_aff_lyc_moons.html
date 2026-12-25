@@ -1,0 +1,1 @@
+<select name="moon">{% for m in moons %}<option value="{{ m.id }}"{{ ' selected' if m.id == picked_moon }}>{{ m.name }}</option>{% endfor %}<option value="any"{{ ' selected' if picked_moon == 'any' }}>Любая луна</option></select>

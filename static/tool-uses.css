@@ -1,0 +1,169 @@
+/* Инструменты: кнопки листа, карточка с делами, вкладка просьбы о броске, «Ремесло за отдых» (static/tool-uses.js). */
+.tlu-chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14.5rem), 1fr)); gap: var(--sp-2); }
+.tlu-chip > span { flex: 1; min-width: 0; }
+.tlu-chip { display: flex; align-items: center; gap: .55em; min-height: var(--touch); margin: 0; padding: .3em .8em; box-sizing: border-box; border: 1px solid var(--border); border-radius: var(--r-lg);
+  background: var(--accent-faint); color: var(--text); font: 500 var(--fs-base) var(--font-ui); text-align: left; cursor: pointer; }
+.tlu-chip .ic { flex: none; width: 1.15rem; height: 1.15rem; color: var(--accent-text); }
+.tlu-chip small { display: block; color: var(--muted); font-size: var(--fs-xs); }
+.tlu-chip b { color: var(--accent-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (hover: hover) { .tlu-chip:hover, .tlu-ab:hover, .tlu-sk:hover, button.tlu-deed:hover, .tla-hit:hover, .tlw-tile:hover, .tlw-opt:hover { border-color: var(--accent); } }
+:is(.tlu-chip, .tlu-ab, .tlu-sk, button.tlu-deed, .tla-hit, .tlw-tile, .tlw-opt, .tlw-go):focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-off); }
+
+/* ---- карточка ---- */
+dialog.tlu-dlg { width: min(720px, calc(100vw - 20px)); }
+.tlu-head { display: flex; align-items: center; gap: var(--sp-3); margin-bottom: var(--sp-3); }
+.tlu-head > div { flex: 1; min-width: 0; }
+.tlu-head h2 { margin: 0; }
+.tlu-ic { display: grid; place-items: center; flex: none; width: 3rem; height: 3rem; border-radius: var(--r-lg); background: var(--accent-soft); color: var(--accent-text); }
+.tlu-ic .ic { width: 1.6rem; height: 1.6rem; }
+.tlu-sub, .tlu-who { margin: .15em 0 0; color: var(--muted); font: var(--fs-sm) var(--font-ui); }
+.tlu-who { margin-bottom: var(--sp-3); }
+.tlu-who b { color: var(--text); }
+.tlu-nobag { color: var(--red); }
+.tlu-x { align-self: flex-start; }
+.tlu-h { margin: var(--sp-5) 0 var(--sp-2); font-size: var(--fs-md); }
+.tlu-deeds, .tlu-list { display: grid; gap: var(--sp-2); margin: 0; padding: 0; list-style: none; }
+.tlu-deeds > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; margin: 0; }
+.tlu-deeds .brf-pen { margin-left: var(--sp-2); }
+.tlu-deeds > li.is-off { opacity: .7; }
+.tlu-deed { display: grid; grid-template-columns: minmax(0, 1fr) 5.5rem 6.5rem; align-items: center; gap: var(--sp-3); width: 100%; min-height: var(--touch); margin: 0; padding: .4em .9em; box-sizing: border-box;
+  border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--accent-faint); color: var(--text); font: var(--fs-base) var(--font-ui); text-align: left; }
+div.tlu-deed { grid-template-columns: minmax(0, 1fr) 7.5rem 6.5rem; background: none; }
+button.tlu-deed { cursor: pointer; }
+.tlu-n b { font-weight: 600; }
+.tlu-n small { display: block; color: var(--muted); font-size: var(--fs-xs); }
+.tlu-n .tlu-adv { color: var(--green); }
+.tlu-n .ic, .tlu-dc .ic { width: .95em; height: .95em; vertical-align: -.12em; }
+.tlu-b { color: var(--muted); }
+.tlu-b b { color: var(--accent-text); font-size: var(--fs-md); font-variant-numeric: tabular-nums; }
+.tlu-dc { text-align: right; }
+.tlu-dc b { font-size: var(--fs-md); font-variant-numeric: tabular-nums; }
+.tlu-dc small { color: var(--muted); font-size: var(--fs-xs); }
+.tlu-abs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--sp-2); }
+.tlu-ab { display: grid; justify-items: center; gap: .1em; min-height: var(--touch); margin: 0; padding: .4em .2em; border: 1px solid var(--border); border-radius: var(--r-lg); background: none; color: var(--text); font: var(--fs-md) var(--font-ui); cursor: pointer; }
+.tlu-ab small { color: var(--muted); font-size: var(--fs-xs); }
+.tlu-item { display: grid; grid-template-columns: 11.5rem minmax(0, 1fr) auto; align-items: center; gap: var(--sp-3); }
+.tlu-kit .tlu-item { grid-template-columns: minmax(0, 1fr) auto; }
+.tlu-sn small { display: block; color: var(--muted); font: var(--fs-xs) var(--font-ui); }
+.tlu-sk { display: flex; justify-content: space-between; gap: .5em; min-height: var(--touch); align-items: center; margin: 0; padding: .3em .8em; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--accent-faint); color: var(--text);
+  font: var(--fs-base) var(--font-ui); text-align: left; cursor: pointer; }
+.tlu-sk b { color: var(--accent-text); white-space: nowrap; }
+.tlu-sk.has-adv { border-color: color-mix(in srgb, var(--green) 55%, var(--border)); }
+.tlu-kit { margin-top: var(--sp-5); }
+.tlu-kit summary { min-height: var(--touch); align-content: center; cursor: pointer; }
+.tlu-add { margin-top: var(--sp-2); }
+.tlu-form { grid-column: 1 / -1; display: grid; gap: var(--sp-3); margin: var(--sp-2) 0; padding: var(--sp-4); border: 1px solid var(--accent); border-radius: var(--r-lg); }
+.tlu-form[hidden] { display: none; }
+.tlu-form label:not(.check) { display: grid; gap: .3em; margin: 0; color: var(--muted); font: var(--fs-sm) var(--font-ui); }
+.tlu-form :is(input:not([type=checkbox]), textarea) { width: 100%; margin: 0; box-sizing: border-box; }
+.tlu-line { flex-wrap: wrap; }
+.tlu-grow { flex: 1 1 14rem; }
+.tlu-num, .tla-dc { flex: 0 0 5.5rem; }
+.tla-hard { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); flex: 1 1 20rem; align-self: end; gap: var(--sp-2); }
+.tla-hard button { min-height: var(--touch); margin: 0; padding: .2em .5em; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--accent-faint); color: var(--text); font: var(--fs-base) var(--font-ui); cursor: pointer; }
+.tla-hard b { color: var(--accent-text); font-variant-numeric: tabular-nums; }
+.tla-hard button[aria-pressed=true] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.tla-hard button:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-off); }
+.tlu-marks { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.tlu-marks label.check { margin: 0; }
+.tlu-err, .tlw-err { margin: 0; color: var(--red); font-size: var(--fs-sm); }
+
+.bkt-who { margin: 0 0 var(--sp-4); }
+.bkt-say { margin: var(--sp-2) 0 0; color: var(--muted); font: var(--fs-sm) var(--font-ui); }
+.bkt-say + :is(.tlu-deeds, .bkt-mend, .bkt-ask) { margin-top: var(--sp-4); }
+.bkt-mend .bkt-need { margin: 0 0 var(--sp-3); }
+.bkt-line { flex-wrap: wrap; gap: var(--sp-3); }
+.bkt-f { display: grid; gap: var(--sp-1); margin: 0; color: var(--muted); font: var(--fs-sm) var(--font-ui); }
+.bkt-f[hidden] { display: none; }
+.bkt-f .radio-seg { min-width: 14rem; }
+.bkt-d input { width: 7rem; box-sizing: border-box; margin: 0; text-align: center; }
+.bkt-line > .btn { flex: 1 1 auto; justify-content: center; }
+.bkt-hp { margin: 0; color: var(--muted); font: var(--fs-md) var(--font-ui); font-variant-numeric: tabular-nums; }
+.bkt-hp b { color: var(--text); font-size: var(--fs-lg); }
+.bkt-mend .bkt-hp { margin-bottom: var(--sp-3); }
+/* просьба к Мастеру: на карточке предмета и в окне у самого игрока */
+.bkt-ask { display: grid; gap: var(--sp-2); margin: 0; padding: var(--sp-3); border: 1px solid var(--accent); border-radius: var(--r-lg); background: var(--accent-faint); }
+.tlu-card .bkt-ask { margin-top: var(--sp-3); }
+.bkt-ask .bkt-say { margin: 0; }
+.bkt-ask .check { justify-self: start; margin: 0; }
+.bkt-ask .acts-even { display: flex; gap: var(--sp-2); margin-top: var(--sp-1); }
+.bkt-ask .acts-even .btn { flex: 1 1 auto; justify-content: center; margin: 0; white-space: nowrap; }
+.bkt-facts { display: grid; flex: 1 0 100%; justify-items: start; gap: var(--sp-2); }
+.bkt-facts :is(.bkt-say, .check) { margin: 0; }
+.bkt-who-asks { display: flex; gap: var(--sp-2); margin: 0; font: var(--fs-md)/1.35 var(--font-ui); }
+.bkt-who-asks .ic { flex: none; margin-top: .15em; color: var(--accent-text); }
+
+/* ---- таблица ширмы ---- */
+.tlu-table td:first-child { white-space: nowrap; }
+.tlu-table .tlu-tw { display: block; color: var(--muted); font-size: var(--fs-sm); white-space: normal; }
+.tlu-table .tlu-td { display: inline-block; margin-right: .9em; }
+
+/* ---- просьба о броске ---- */
+.tla-row { flex-wrap: wrap; }
+.tla-row > label { display: grid; gap: .35em; color: var(--muted); font: var(--fs-sm) var(--font-ui); }
+.tla-grow { flex: 1 1 12rem; min-width: 0; }
+.tla-row .ps, .tla-row input { width: 100%; box-sizing: border-box; margin: 0; }
+.tla-found { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: var(--sp-2); }
+.tla-found[hidden] { display: none; }
+.tla-hit { display: grid; min-height: var(--touch); margin: 0; padding: .4em .8em; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--accent-faint); color: var(--text); font: var(--fs-base) var(--font-ui); text-align: left; cursor: pointer; }
+.tla-hit small { color: var(--muted); font-size: var(--fs-sm); }
+
+/* ---- окно броска: Сл и помощь инструмента (static/checks.js, live.js) ---- */
+.rq-said { margin: var(--sp-3) 0 0; font-size: var(--fs-lg); font-weight: 600; text-align: center; }
+.rq-who:has(.tlu-rdc) { display: flex; justify-content: center; gap: var(--sp-6); }
+.tlu-aid { display: flex; flex-wrap: wrap; gap: var(--sp-2); justify-content: center; margin: var(--sp-2) 0; }
+.tlu-aid button { min-height: var(--touch); margin: 0; padding: .3em .9em; border: 1px dashed var(--border); border-radius: var(--r-lg); background: none; color: inherit; font: var(--fs-sm) var(--font-ui); text-align: left; cursor: pointer; }
+.tlu-aid button small { display: block; color: var(--muted); }
+.tlu-aid button[aria-pressed=true] { border: 1px solid var(--green); }
+.tlu-aid button:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-off); }
+
+/* ---- «Ремесло за отдых»: страница — цвета темы, сцены отдыха — ночные ---- */
+.tlw { --tlw-line: var(--border); --tlw-ink: var(--text); --tlw-soft: var(--muted); --tlw-on: var(--accent); --tlw-fill: var(--accent-faint); --tlw-well: var(--input);
+  display: grid; gap: var(--sp-3); color: var(--tlw-ink); font-family: var(--font-ui); text-align: left; }
+:is(.rsm, .nxw-form) .tlw { --tlw-line: rgba(255, 214, 160, .3); --tlw-ink: #fff3d6; --tlw-soft: #cfc7e6; --tlw-on: #ffd27a; --tlw-fill: rgba(255, 255, 255, .05); --tlw-well: rgba(0, 0, 0, .38); }
+.rsm .tlw { margin-top: var(--sp-2); }
+.tlw p { margin: 0; }
+.tlw-tiles, .tlw-opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: var(--sp-2); }
+.tlw-tile, .tlw-opt { display: flex; align-items: center; gap: .7em; min-height: 3.2rem; margin: 0; padding: .4em .8em; box-sizing: border-box; border: 1px solid var(--tlw-line); border-radius: var(--r-lg); background: var(--tlw-fill); color: var(--tlw-ink);
+  font: var(--fs-base) var(--font-ui); text-align: left; cursor: pointer; }
+.tlw-opt { justify-content: space-between; min-height: var(--touch); }
+.tlw-tile .ic { flex: none; width: 1.5rem; height: 1.5rem; color: var(--tlw-on); }
+.tlw-tile b, .tlw-opt b { font-weight: 600; }
+.tlw-tile small { display: block; }
+.tlw :is(small, .tlw-hint, .tlw-say) { color: var(--tlw-soft); font-size: var(--fs-sm); }
+.tlw :is(.tlw-tile, .tlw-opt)[aria-pressed=true] { border-color: var(--tlw-on); box-shadow: inset 0 0 0 1px var(--tlw-on); }
+.tlw-opt:disabled { border-style: dashed; background: none; color: var(--tlw-soft); cursor: default; }
+.tlw-need { display: flex; align-items: center; gap: .5em; }
+.tlw-need .ic { flex: none; width: 1.2rem; height: 1.2rem; color: var(--tlw-on); }
+.tlw-need.no { font-weight: 600; }
+.tlw-line { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-2); }
+.tlw-line label { display: grid; gap: .3em; margin: 0; color: var(--tlw-soft); font-size: var(--fs-sm); }
+.tlw-grow { flex: 1 1 12rem; }
+.tlw-num { flex: 0 0 8rem; }
+.tlw-line :is(input, .tlw-go) { box-sizing: border-box; height: 48px; margin: 0; border-radius: var(--r-lg); font: 600 var(--fs-base) var(--font-ui); }
+.tlw-line input { width: 100%; padding: 0 .7em; border: 1px solid var(--tlw-line); background: var(--tlw-well); color: var(--tlw-ink); }
+.tlw-num input { text-align: center; }
+.tlw-go { flex: 0 0 auto; padding: 0 1.4em; border: 1px solid var(--tlw-on); background: var(--tlw-on); color: var(--on-accent); cursor: pointer; }
+:is(.rsm, .nxw-form) .tlw-go { color: #2a0e04; }
+.tlw-go:disabled { opacity: .5; cursor: default; }
+.tlw :is(.tlw-meal, .tlw-done) { display: flex; align-items: center; gap: .6em; color: var(--tlw-ink); }
+.tlw :is(.tlw-meal, .tlw-done) .ic { flex: none; width: 1.3rem; height: 1.3rem; color: var(--tlw-on); }
+.tlw-done > b { color: var(--tlw-on); }
+.nxw-work:not(:empty) { margin: 10px 0 12px; padding: 12px 0; border-top: 1px solid rgba(255, 214, 160, .2); }
+
+@media (max-width: 640px) {
+  .tlu-deed, div.tlu-deed { grid-template-columns: minmax(0, 1fr) auto; gap: .1em var(--sp-3); }
+  .tlu-n { grid-row: span 2; }
+  .tlu-b { text-align: right; }
+  .tlu-abs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tlu-item { grid-template-columns: minmax(0, 1fr) auto; }
+  .tlu-item > :first-child { grid-column: 1 / -1; }
+  .tlu-kit .tlu-item > :first-child { grid-column: auto; }
+}
+
+/* ---- телевизор: крупно, размер задаёт карточка справочника ---- */
+.ref-tv .tlu-card :is(.tlu-deed, .tlu-deed b, .tlu-dc small, .tlu-n small) { font-size: inherit; }
+.ref-tv .tlu-card div.tlu-deed { grid-template-columns: minmax(0, 1fr) 9em 9em; }
+.ref-tv .tlu-card .tlu-item { grid-template-columns: 10em minmax(0, 1fr); }
+.ref-tv .tlu-card .tlu-sn small { font-size: .8em; }
+.ref-tv .tlu-table .tlu-td b { color: var(--accent-text); }

@@ -41,7 +41,7 @@
   function say() {
     var l = leaves(), s = spread(), t, end, cap = host.querySelector('.tome-tv-cap');
     if (!at) t = 'Обложка'; else if (mode === 'text') t = B.name(l[at - 1]); else t = [l[2 * s - 2], l[2 * s - 1]].filter(Boolean).map(B.name).join(' · ');
-    host.querySelector('.tome-tv-foot b').textContent = book.title; cap.textContent = at ? t : '';
+    host.querySelector('.tome-tv-foot b').textContent = B.named(book.title); cap.textContent = at ? t : '';
     end = mode === 'text' ? at >= l.length && part >= parts - 1 : s >= Math.ceil(l.length / 2);
     post({book: cur, leaf: idAt(), part: part, step: done, label: t + (mode === 'text' && parts > 1 ? ' · ' + (part + 1) + ' из ' + parts : ''), start: at ? 0 : 1, end: end ? 1 : 0});
   }

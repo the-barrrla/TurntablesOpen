@@ -48,7 +48,8 @@ ok(c["step"] == 2 and c["note"] == "три луча" and N.shown(N.clean({"dmg":
    and N.clean({"heal": "1к8 + модификатор"})["heal"] == "1к8+мод" and not N.clean({"up": "восемь", "per": "2"})["step"], "…и «10к6 + 40», «1к8 + мод», прибавка за два круга, пометка")
 
 keep = sorted(i for i in A_ if N.save_keeps(i))
-ok(keep == ["blinding-smite", "feeblemind", "heat-metal", "mental-prison", "ray-of-sickness", "staggering-smite", "thunderous-smite", "wrathful-smite"]
+ok(keep == ["blinding-smite", "cloying-darkness", "deadly-sting", "feeblemind", "heat-metal", "ley-leech", "ley-whip", "mental-prison", "ray-of-sickness", "ringstrike",
+            "staggering-smite", "stellar-bodies", "thunderous-smite", "wrathful-smite"]
    and all((A_[i]["save"] or i == "heat-metal") and A_[i]["dmg"] and not A_[i]["half"] for i in keep), f"урон и при успехе — где спасбросок только от эффекта: {keep}")
 ok(not N.save_keeps("ray-of-sickness", dict(A_["ray-of-sickness"], half=True)), "Мастер указал половину — слушаемся его")
 N.D.SPELLS_BY_ID.update({"own-901": {"own": True, "base": "ray-of-sickness"}, "own-902": {"own": True, "base": ""}, "own-903": {"own": True, "base": "ice-knife"}})

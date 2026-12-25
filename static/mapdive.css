@@ -1,0 +1,50 @@
+/* Вход в место с карты мира и выход обратно: кольцо, место поверх карты, плашка «Ещё дальше» (static/mapdive.js, static/mapup.js) */
+.dip-ring { position: absolute; z-index: 5; width: 7.5rem; height: 7.5rem; margin: -3.75rem 0 0 -3.75rem; pointer-events: none; }
+.dip-ring svg { display: block; width: 100%; height: 100%; overflow: visible; transform: rotate(-90deg); }
+.dip-ring circle { fill: none; stroke: rgba(20, 12, 6, .62); stroke-width: 7; }
+.dip-ring .go { stroke: #ffe9b8; stroke-width: 4; stroke-linecap: round; stroke-dasharray: calc(var(--k, 0) * 100) 100; }
+.dip-ring.wait .go { stroke-dasharray: 26 74; animation: dip-turn 1.1s linear infinite; }
+@keyframes dip-turn { to { stroke-dashoffset: -100; } }
+.dip-ring button { position: absolute; left: 50%; bottom: calc(100% + .5rem); transform: translateX(-50%); min-height: var(--touch); padding: 0 1em; border: 0; border-radius: var(--r-lg); background: rgba(20, 12, 6, .84); color: #fff4dc;
+  font: 600 var(--fs-sm) var(--font-ui); white-space: nowrap; pointer-events: auto; cursor: pointer; }
+.dip-ring.wait button { pointer-events: none; }
+.dip-ring button:focus-visible { outline: var(--focus-w) solid #fff; outline-offset: 2px; }
+@media (hover: hover) { .dip-ring button:hover { background: var(--accent); color: var(--on-accent); } }
+
+.dip { position: absolute; inset: 0; z-index: 9; overflow: hidden; background: #14100d; outline: none; touch-action: none; cursor: grab; }
+.dip.dragging { cursor: grabbing; }
+.dip-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+.dip-world canvas { display: block; width: 100%; height: 100%; }
+.dip :is(.dip-bar, .dip-floors, .dip-act) { cursor: auto; }
+.dip-bar { position: absolute; left: .7rem; top: .7rem; display: flex; align-items: center; gap: .8rem; max-width: calc(100% - 1.4rem); padding: .4rem 1rem .4rem .4rem; border: var(--border-w) solid var(--border); border-radius: var(--r-lg);
+  background: color-mix(in srgb, var(--panel) 92%, transparent); }
+.dip-bar .btn { flex: none; min-height: var(--touch); max-width: 14rem; }
+.dip-bar .btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dip-bar div { display: grid; min-width: 0; }
+.dip-bar b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 var(--fs-lg) var(--font-head); color: var(--accent2); }
+.dip-bar small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font: var(--fs-xs) var(--font-ui); }
+.dip-act { position: absolute; left: .7rem; bottom: .7rem; display: flex; flex-wrap: wrap; gap: .5rem; }
+.dip-act .btn { min-height: var(--touch); }
+.dip-act .btn-ghost { background: color-mix(in srgb, var(--panel) 92%, transparent); }
+.dip-act .ic { width: 1em; height: 1em; }
+.dip-floors { position: absolute; right: .7rem; top: .7rem; display: grid; gap: .25rem; padding: .25rem; border: var(--border-w) solid var(--border); border-radius: var(--r-lg); background: color-mix(in srgb, var(--panel) 92%, transparent); }
+.dip-floors button { min-height: var(--touch); padding: 0 .9em; border: 0; border-radius: var(--r-md); background: none; color: var(--text); font: 500 var(--fs-sm) var(--font-ui); cursor: pointer; }
+.dip-floors button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+@media (hover: hover) { .dip-floors button:not([aria-pressed="true"]):hover { background: var(--hover); } }
+
+.dip-out { position: absolute; z-index: 24; left: 50%; bottom: 3.8rem; transform: translateX(-50%); overflow: hidden; max-width: calc(100% - 2rem); padding: .6em 1.2em; border-radius: var(--r-lg); background: rgba(20, 12, 6, .86); color: #fff4dc;
+  font: 600 var(--fs-sm) var(--font-ui); pointer-events: none; }
+.dip-out[hidden], .dip-ring[hidden] { display: none; }
+.dip-out i { position: absolute; left: 0; bottom: 0; width: 100%; height: .22rem; background: #ffe9b8; transform: scaleX(var(--k, 0)); transform-origin: 0 50%; transition: transform .15s; }
+
+@media (max-width: 700px) {
+  .dip-bar { right: .7rem; }
+  .dip-bar .btn { min-width: var(--touch); padding: 0; }
+  .dip-bar .btn span, .dip-wide { display: none; }
+  .dip-act { right: .7rem; flex-wrap: nowrap; }
+  .dip-act .btn { flex: 1 1 auto; padding-inline: .6em; }
+  .dip .cm-zoom { bottom: calc(var(--touch) + 1.4rem); }
+  .dip-floors { top: auto; bottom: calc(var(--touch) + 1.4rem); left: .7rem; right: auto; }
+  .dip > .dip-out { top: calc(var(--touch) + 2.4rem); bottom: auto; }
+}
+@media (prefers-reduced-motion: reduce) { .dip-ring.wait .go { animation: none; } .dip-out i { transition: none; } }

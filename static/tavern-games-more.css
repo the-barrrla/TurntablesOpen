@@ -1,0 +1,98 @@
+/* Игры в таверне, продолжение (static/tavern-games-more.js): карты, три доски, дорожка, напёрстки, кулачный круг. Подключается вместе с tavern-games.css */
+.tg .tg-src { display: flex; gap: .6em; margin-top: .9em; padding-top: .8em; border-top: 1px solid var(--hairline); color: var(--muted); font-size: var(--fs-sm); line-height: 1.4; }
+.tg-src .ic { width: 1.2rem; height: 1.2rem; flex: none; }
+.tg-dots i.win { border-color: var(--green); background: var(--green); }
+.tg-note i { font-style: normal; font-weight: 700; }
+.tg-note b { color: var(--text); }
+
+/* карты */
+.tga-card { display: block; width: 100%; height: auto; }
+.tgm-cards { display: flex; flex-wrap: wrap; gap: .5em; min-width: 0; }
+.tgm-cards > * { width: 5.4rem; flex: none; }
+.tg-my .tgm-cards > * { width: min(6.6rem, calc(20% - .5rem)); min-width: 4.2rem; }
+.tg[data-game=ante] .tg-bigs { grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: .8em 1em; }
+.tg[data-game=ante] .tg-my { order: -1; }          /* рука важнее стола: она нужна каждый ход */
+.tg[data-game=ante] :is(#tg-asks, #tg-last, #tg-seats) { order: -2; }
+.tgm-cards > button { padding: 0; border: 0; background: none; border-radius: var(--r-md); cursor: pointer; transition: transform .16s; }
+.tgm-cards > button[aria-pressed=true] { transform: translateY(-.5rem); outline: 3px solid var(--accent); outline-offset: 2px; }
+.tg-mid .tgm-cards > * { width: 3.2rem; }
+.tgm-ante { display: grid; gap: .4em; margin-top: 1em; }
+.tg-mid > .tg-note { margin-top: .9em; }
+.tgm-flights { display: grid; margin: 1em 0 0; padding: 0; list-style: none; }
+.tgm-flights > li { display: grid; grid-template-columns: 9rem minmax(0, 1fr) 3.4rem; align-items: center; gap: 1em; min-height: 5.3rem; padding: .3em 0; border-top: 1px solid var(--hairline); }
+.tgm-flights > li > span { display: grid; line-height: 1.3; overflow-wrap: anywhere; }
+.tgm-flights > li > .tg-num { text-align: right; }
+.tgm-flights > .on b { color: var(--accent-text); }
+.tgm-flights > .out { opacity: .5; }
+
+/* три доски */
+.tgm-tiers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1em; margin-top: 1em; }
+.tgm-tier { display: grid; gap: .35em; min-width: 0; }
+.tgm-tier.big { grid-column: 1 / -1; }
+.tgm-tier > p { display: flex; align-items: baseline; justify-content: space-between; gap: 1em; }
+.tgm-tier > p > small { color: var(--accent-text); font-weight: 700; }
+.tgm-board { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); box-sizing: border-box; width: 100%; padding: .3rem; border: 0; border-radius: var(--r-md); background: var(--tier); }
+button.tgm-board { cursor: pointer; }
+.tgm-tier { --tier: #5b4a2c; --l: #e3cf9f; --d: #a98a55; }
+.tgm-tier[data-l="2"] { --tier: #2c5672; --l: #d9edf7; --d: #86b4cf; }
+.tgm-tier[data-l="0"] { --tier: #3a2320; --l: #b8a19a; --d: #6e524c; }
+.tgm-board > * { position: relative; display: grid; place-items: center; box-sizing: border-box; aspect-ratio: 1; min-width: 0; min-height: 0; padding: 4%; border: 0; border-radius: 0; background: var(--l); cursor: inherit; }
+.tgm-board > button { cursor: pointer; }
+.tgm-board > .d { background: var(--d); }
+.tgm-board > .last { background: color-mix(in srgb, #ffd84a 58%, var(--l)); }
+.tgm-board > .check { background: #ff7a5c; }
+.tgm-board > .from { background: #7ed07a; }
+.tgm-board > .go::after { content: ""; position: absolute; width: 38%; height: 38%; border-radius: 50%; background: #1d8a3e; box-shadow: 0 0 0 2px #ffffffb0; }
+.tgm-board > .hit::after { content: ""; position: absolute; inset: 4%; border: 3px solid #d3202a; border-radius: 50%; box-shadow: 0 0 0 2px #ffffffb0; }
+.tga-piece { display: block; width: 100%; height: 100%; }
+.tgm-taken { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1em; margin-top: 1em; }
+.tgm-taken span { display: flex; flex-wrap: wrap; gap: .1em; min-height: 1.7rem; }
+.tgm-taken .tga-piece { width: 1.7rem; height: 1.7rem; }
+.tgm-king { width: 2.6rem; height: 2.6rem; }
+
+/* дорожка */
+.tgm-track { display: grid; gap: .5em; margin: 1.1em 0 0; padding: 0; list-style: none; }
+.tgm-track > li { display: grid; grid-template-columns: 8.500rem minmax(0, 1fr) 8.500rem; align-items: center; gap: .8em; }
+.tgm-track b { overflow-wrap: anywhere; line-height: 1.2; }
+.tgm-track small { font-variant-numeric: tabular-nums; }
+.tgm-track .out { opacity: .45; }
+.tgm-track .lane { position: relative; height: 2.9rem; border-radius: var(--r-md); background: linear-gradient(90deg, transparent calc(100% - .9rem), var(--gold) 0) , color-mix(in srgb, var(--gold) 18%, var(--panel)); }
+.tgm-track .lane > i { position: absolute; bottom: .3rem; left: calc((100% - 5.200rem) * var(--at)); width: 4.600rem; transition: left .9s cubic-bezier(.4, 0, .2, 1); }
+.tga-rat { display: block; width: 100%; height: auto; }
+
+/* напёрстки */
+.tgm-cups { display: grid; grid-template-columns: repeat(3, minmax(0, 9rem)); justify-content: center; gap: 1em; }
+.tgm-cups > * { display: grid; justify-items: center; gap: .3em; padding: 1.6em .6em .7em; border: var(--border-w) solid transparent; border-radius: var(--r-lg); background: none; color: var(--text); font: 600 var(--fs-md) var(--font-ui); }
+.tgm-cups > button { border-color: var(--border); background: var(--input); cursor: pointer; }
+.tgm-cups > button[aria-pressed=true] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, var(--panel)); }
+.tga-cup { width: min(100%, 5.600rem); height: auto; overflow: visible; }
+.tg-mid .tgm-cups { margin-top: 1.4em; }
+.tgm-picks { display: grid; margin: 1em 0 0; padding: 0; list-style: none; }
+.tgm-picks li { display: flex; justify-content: space-between; gap: 1em; padding: .45em 0; border-top: 1px solid var(--hairline); }
+
+/* круг */
+.tg[data-game=fist] .tg-choice { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tgm-ring { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: start; gap: 1.4em; }
+.tgm-side { display: grid; justify-items: center; gap: .4em; text-align: center; overflow-wrap: anywhere; }
+.tgm-ring .tg-bigs { grid-template-columns: repeat(2, auto); }
+.tgm-ring + .tg-note { text-align: center; }
+
+@media (hover: hover) {
+  .tgm-cards > button:hover:not([aria-pressed=true]) { transform: translateY(-.25rem); }
+  .tgm-cups > button:hover, button.tgm-board:hover { border-color: var(--accent); }
+}
+@media (max-width: 720px) {
+  .tgm-flights > li { grid-template-columns: minmax(0, 1fr) auto; gap: .4em 1em; min-height: 0; padding: .7em 0; }
+  .tgm-flights > li > .tgm-cards { grid-column: 1 / -1; grid-row: 2; }
+  .tgm-track > li { grid-template-columns: minmax(0, 1fr) auto; gap: .2em 1em; }
+  .tgm-track .lane { grid-column: 1 / -1; grid-row: 2; }
+  .tgm-board { padding: .15rem; }
+  .tg[data-game=ante] .tg-bigs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tgm-cups { gap: .5em; }
+  .tgm-cups > * { padding-inline: .3em; }
+  .tgm-ring { gap: .8em; }
+  .tgm-ring .tg-bigs { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tgm-track .lane > i, .tgm-cards > button { transition: none; }
+}

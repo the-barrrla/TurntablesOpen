@@ -570,6 +570,24 @@ def install(a):
 
     app.jinja_env.globals["stats_sessions"] = session_numbers
 
+    def session_brief(cid, number):
+        """Итоги одной сессии для титров на телевизоре (turntables/stage.py): звания, названия находок, строки летописи.
+        Глазами игроков: урон врагам числом — только если их хиты открыты."""
+        buckets, heroes, fights, parties = gather(cid)
+        rows = [(h, total([b for (hid, ses), b in buckets.items() if hid == h["id"] and ses == number])) for h in heroes]
+        rows = [(h, s) for h, s in rows if s["any"]]
+        known = {s["number"]: s for s in get_db().execute("SELECT number, title, date, status, started_at, finished_at, world_start, world_end"
+                                                           " FROM sessions WHERE campaign_id = ? AND status != 'planned' AND number = ?", (cid, number))}
+        found = []
+        for r in get_db().execute("SELECT text FROM log_entries WHERE campaign_id = ? AND session_number = ? AND gm_only = 0 AND private_to IS NULL"
+                                  " AND COALESCE(undone, 0) = 0 AND text LIKE 'В общую добычу: %' ORDER BY sort", (cid, number)):
+            found += [name + (f" × {n}" if n > 1 else "") for name, n in items_of(r["text"])]
+        story = chronicle(known, set(), buckets, heroes, fights, parties, number, _ts(a.now()), cid)
+        return {"titles": titles(rows, "сессии", a.campaign_rules(cid)["enemy_hp"] == "numbers", False),
+                "found": list(dict.fromkeys(found)), "facts": story[0]["facts"] if story else []}
+
+    a.stats_session = session_brief
+
     @app.route("/campaign/<int:cid>/stats")
     @a.login_required
     def campaign_stats(cid):

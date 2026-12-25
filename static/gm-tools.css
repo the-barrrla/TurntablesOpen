@@ -1,0 +1,175 @@
+/* Инструменты «За ширмой Мастера» (turntables/gm_tools.py): полки, меню, вкладки, своя строка и выбор вида.
+   Значки одного цвета у всех кнопок; цветом выделяются только счётчики «ждут вас» и «Завершить». */
+.gm-panel :is(.gmt-it, .gmt-q, .gmt-tiles, .gmt-row, .gmt-cols > section, .gmt-none)[hidden] { display: none; }
+.gm-tools { display: contents; }      /* кнопки, меню и вкладки стоят в одном ряду с переключателем игроков */
+.party-gm-actions { font-family: var(--font-ui); }
+.party-page .party-gm-actions > .switch-form { margin-left: auto; }
+.party-page .gm-panel .switch-form .switch { font-size: var(--fs-sm); }
+.gm-count { display: inline-grid; flex: none; place-items: center; min-width: 1.5em; height: 1.5em; padding: 0 .35em; border-radius: var(--r-pill); background: var(--accent); color: var(--on-accent); font: 700 var(--fs-2xs)/1 var(--font-ui); }
+.gm-panel .btn .ic { flex: none; }
+
+/* ---------- шапка: «Вид», перерыв и тихая сессия ---------- */
+.party-page .party-command-head { justify-content: flex-start; }
+.party-page .gm-session { white-space: nowrap; }
+.gmt-ses { display: inline-flex; gap: .4em; }
+.gmt-ses .btn, .gmt-view > .btn, .gm-tools .btn { display: inline-flex; align-items: center; justify-content: center; gap: .5em; min-height: var(--touch); padding-block: 0; white-space: nowrap; }
+.gmt-ses .btn { padding-inline: .8em; }
+.gmt-view > .btn { padding-inline: .6em .7em; border-color: transparent; color: var(--muted); font-size: var(--fs-sm); }
+@media (hover: hover) { .gmt-view > .btn:hover { border-color: var(--border); color: var(--text); } }
+.gmt-view[open] > .btn { color: var(--text); }
+.gmt-view .ic { width: 1.3em; height: 1.3em; }
+.gmt-ses .ic, .gmt-q .ic, .gmt-all .ic { width: 1.25em; height: 1.25em; color: var(--accent2); }
+.party-page .gm-panel .menu[open] > summary .camp-chev { transform: rotate(225deg); margin-top: .2em; }
+.gmt-views { left: 0; right: auto; width: min(21rem, calc(100vw - 32px)); padding: .4em; }
+.gmt-vw { display: flex; align-items: center; gap: .8em; width: 100%; min-height: 3.6rem; padding: .4em .7em; border: 1px solid transparent; border-radius: var(--r-md); background: none; color: var(--text); font: inherit; font-family: var(--font-ui); font-size: var(--fs-md); text-align: left; cursor: pointer; }
+.gmt-vw svg { flex: none; width: 3.4rem; height: auto; padding: .25rem; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--bg2); fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.gmt-vw svg .on { stroke: var(--accent2); }
+.gmt-vw[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.gm-panel .gmt-vw[aria-pressed="true"] small { color: inherit; }
+@media (hover: hover) { .gmt-vw:not([aria-pressed="true"]):hover { background: var(--bg2); } }
+
+/* ---------- один инструмент: значок, название, пояснение, счётчик ---------- */
+.gmt-t { display: grid; min-width: 0; line-height: 1.25; }
+.gmt-t b { font-weight: 500; }
+.gmt-t small { color: var(--muted); font-size: var(--fs-xs); }
+.gm-panel .gmt-it { display: flex; align-items: center; gap: .7em; width: 100%; min-height: 2.75rem; padding: .35em .6em; border: 1px solid transparent; border-radius: var(--r-md); background: none; color: var(--text); font: inherit; font-family: var(--font-ui); font-size: var(--fs-md); text-align: left; text-decoration: none; cursor: pointer; }
+.gmt-it > .ic { flex: none; width: 1.3em; height: 1.3em; color: var(--accent2); }
+.gmt-it > .gmt-t { flex: 1 1 auto; }
+.gm-panel .gmt-it:disabled { opacity: .5; cursor: not-allowed; }
+@media (hover: hover) { .gm-panel .gmt-it:not(:disabled):hover { background: var(--accent-soft); } }
+.gm-panel :is(.gmt-it, .gmt-vw, .gmt-pin, .gmt-hb):focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: 1px; }
+
+/* ---------- 1. Полки ---------- */
+.gmt-shelves { flex: 1 1 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.gmt-shelf { min-width: 0; padding: 0 .4em; border-left: 1px solid var(--border); }
+.gmt-shelf:first-child { padding-left: 0; border-left: 0; }
+.gmt-shelf:last-child { padding-right: 0; }
+.gm-panel .gmt-h { margin: 0; padding: 0 .6em .3em; color: var(--accent2); font: 600 var(--fs-sm)/1.4 var(--font-ui); }
+.gm-panel .gmt-hb { display: none; }
+.gmt-list { display: grid; grid-template-columns: max-content minmax(0, 1fr); }
+.gm-panel .gmt-list .gmt-it { gap: .5em; min-height: 2.6rem; padding-inline: .6em .2em; }
+.gmt-list .gmt-it > .gmt-t { flex: 0 1 auto; }
+.gmt-list .gmt-it:last-child:nth-child(odd), .gmt-list .gmt-it[data-gmt="patron"] { grid-column: 1 / -1; }
+
+/* ---------- 2. Меню и 4. Своя строка ---------- */
+.gmt-quick, .gmt-menus { display: flex; flex-wrap: wrap; gap: .4em; }
+.gmt-menus { padding-left: .5em; border-left: 1px solid var(--border); }
+.gm-tools .gmt-q { padding-inline: .8em .95em; }
+.gm-tools :is(.gmt-menu > .btn, .gmt-all) { background: var(--bg2); }
+.gmt-menu .camp-chev, .gmt-view .camp-chev { flex: none; margin-left: .15em; }
+.gmt-menu[open] > .btn { border-color: var(--accent); background: var(--accent-soft); }
+.gmt-drop { left: 0; right: auto; width: max-content; min-width: 16rem; max-width: calc(100vw - 32px); padding: .4em; }
+.gm-panel:has(.menu[open]) { z-index: 3; }
+
+/* ---------- 3. Вкладки ---------- */
+.gmt-tabs { overflow: visible; }
+.gmt-tabs button { display: inline-flex; align-items: center; justify-content: center; gap: .45em; min-height: 2.5rem; padding-inline: 1.1em; font-size: var(--fs-md); white-space: nowrap; }
+.gmt-tiles { flex: 1 1 100%; order: 1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .5em; }
+.gm-panel .gmt-tiles .gmt-it { min-height: 4rem; padding: .6em .8em; border-color: var(--border); background: var(--bg2); }
+.gmt-tiles .gmt-it > .ic { width: 1.6em; height: 1.6em; }
+.gmt-tiles .gmt-t b { font-weight: 600; }
+@media (hover: hover) { .gm-panel .gmt-tiles .gmt-it:not(:disabled):hover { border-color: var(--accent); background: var(--accent-soft); } }
+
+/* ---------- 4. Окно «Все инструменты» ---------- */
+.modal.gmt-dlg { width: min(76rem, calc(100vw - 2rem)); }
+.gmt-dhead { display: flex; align-items: center; gap: 1em; margin-bottom: .9em; }
+.gmt-dhead h2 { margin: 0; outline: 0; }
+.gmt-dhead small { display: block; color: var(--muted); font-size: var(--fs-sm); }
+.gmt-find { position: relative; flex: 1 1 14rem; max-width: 24rem; margin: 0 0 0 auto; }
+.gmt-find .ic { position: absolute; left: .8em; top: 50%; width: 1.1em; height: 1.1em; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.gmt-find input { width: 100%; min-height: var(--touch); margin: 0; padding-left: 2.5em; }
+.gmt-dhead .icon-btn { flex: none; width: var(--touch); height: var(--touch); }
+.gmt-cols { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 1.2em; }
+.gm-panel .gmt-cols .gmt-h { margin-bottom: .3em; border-bottom: 1px solid var(--border); font-size: var(--fs-md); }
+.gmt-row { display: flex; align-items: center; }
+.gm-panel .gmt-row .gmt-it { flex: 1; min-height: 3.4rem; }
+.gmt-pin { flex: none; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border: 1px solid transparent; border-radius: var(--r-md); background: none; color: var(--muted); cursor: pointer; }
+@media (hover: hover) { .gmt-pin:hover { background: var(--accent-soft); color: var(--text); } }
+.gmt-pin .ic { width: 1.5em; height: 1.5em; }
+.gmt-pin[aria-pressed="true"] { border-color: color-mix(in srgb, var(--accent) 55%, transparent); background: var(--accent-soft); color: var(--accent2); }
+.gmt-none { margin: .8em .6em 0; }
+
+/* ---------- планшет ---------- */
+@media (max-width: 1300px) {
+  .party-page .party-gm-actions, .gmt-quick, .gmt-menus { gap: .4em; }
+  .gm-tools .gmt-q { padding-inline: .5em .6em; }
+  .gm-tools .gmt-menu > .btn { padding-inline: .7em; }
+  .party-command-head .w-wide, .gm-panel:has(.gmt-shelves) .gm-session:not(.day) .gmt-w, .gm-panel:has(.gmt-shelves) .gmt-vt { display: none; }
+  /* сессия со вчера: места мало, поэтому «Сессия 7 · с 24 дек» — дата важнее часов, что идёт, видно по зелёной точке */
+  .gm-panel:has(.gmt-shelves) .gm-session.day :is(.gmt-go, .gmt-tm) { display: none; }
+  .gm-panel:has(.gmt-shelves) .gm-session.day > span:last-child::first-letter { text-transform: uppercase; }
+  .gmt-ses .btn { width: var(--touch); padding: 0; }
+  .gmt-ses .btn > span { display: none; }
+  .gmt-list { grid-template-columns: minmax(0, 1fr); }
+  .gmt-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1em 1.4em; }
+}
+/* «Полки»: переключатель игроков стоит в шапке, поэтому перерыв и тихая сессия всегда одними значками */
+.gm-panel:has(.gmt-shelves) .gmt-ses .btn { width: var(--touch); padding: 0; }
+.gm-panel:has(.gmt-shelves) .gmt-ses .btn > span { display: none; }
+@media (max-width: 900px) {
+  .party-page .party-command-head { gap: .4em; }
+  .gm-session:not(.day) .gmt-w, .gm-session.day :is(.gmt-go, .gmt-tm), .party-page .gmt-view .camp-chev { display: none; }
+  .gm-session.day > span:last-child::first-letter { text-transform: uppercase; }
+  .gm-panel:has(.gm-session.day) .gmt-m { display: none; }
+  .gmt-view > .btn { width: var(--touch); padding: 0; border-color: var(--border); }
+  .party-page .party-command-head > .gm-row { gap: .3em; }
+  .party-command-head .w-wide, .gmt-vt { display: none; }
+  .party-command-head .btn-danger { padding-inline: .7em; }
+  .party-command-head > .switch-form { order: 3; flex: 1 1 100%; }
+  .gmt-ses { gap: .3em; }
+  .gmt-menus { padding: 0; border: 0; }
+  .gmt-own { display: contents; }
+  .gmt-shelf { padding-inline: .35em; }
+  .gm-panel .gmt-list .gmt-it { gap: .45em; padding-inline: .35em .1em; font-size: var(--fs-sm); }
+  .gm-panel .gmt-shelf h3 { padding-inline: .4em; }
+  .gm-panel .gmt-tiles .gmt-it { position: relative; flex-direction: column; justify-content: center; gap: .4em; padding: .7em .3em; text-align: center; }
+  .gmt-tiles .gmt-it > .gmt-t { flex: none; }
+  .gmt-tiles .gmt-t small { display: none; }
+  .gmt-tiles .gm-count { position: absolute; top: .4em; right: .4em; }
+}
+
+/* ---------- телефон ---------- */
+@media (max-width: 600px) {
+  .party-page .party-command-head > .gm-row > .gmt-ses { flex: none; }
+  .party-command-head .gmt-m { display: none; }
+  .party-page .gm-session { margin-left: auto; }
+  .gmt-view { margin-block: -.35rem; }
+  .party-page :is(.party-gm-actions, .party-command-head) > .switch-form { order: 3; flex: 1 1 100%; margin: .3em 0 0; }
+  .gmt-shelves { display: block; border: 1px solid var(--border); border-radius: var(--r-md); }
+  .gmt-shelf, .gmt-shelf:first-child, .gmt-shelf:last-child { padding: 0; border: 0; }
+  .gmt-shelf + .gmt-shelf { border-top: 1px solid var(--border); }
+  .gm-panel .gmt-shelf h3 { display: none; }
+  .gm-panel .gmt-hb { display: flex; align-items: center; gap: .5em; width: 100%; min-height: var(--touch); padding: 0 .9em; border: 0; background: none; color: var(--text); font-size: var(--fs-md); text-align: left; cursor: pointer; }
+  .gmt-hb .camp-chev { flex: none; margin-left: auto; }
+  .gm-panel .gmt-shelf.open .gmt-hb { color: var(--accent2); }
+  .party-page .gmt-shelf.open .camp-chev { transform: rotate(225deg); margin-top: .2em; }
+  .gmt-list { display: none; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0 .4em .4em; }
+  .gmt-shelf.open .gmt-list { display: grid; }
+  .gmt-quick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; }
+  .gmt-own { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .gm-tools .gmt-q { position: relative; flex-direction: column; gap: .3em; min-width: 0; min-height: 3.9rem; padding: .5em .1em; font-size: var(--fs-xs); white-space: normal; }
+  .gmt-q .gmt-t { text-align: center; }
+  .gmt-q .ic { width: 1.6em; height: 1.6em; }
+  .gmt-q .gm-count { position: absolute; top: .3em; right: .3em; }
+  .gmt-menus { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
+  .gmt-menu { position: static; }
+  .gm-tools .gmt-menu > .btn { width: 100%; gap: .35em; padding-inline: .3em; font-size: var(--fs-sm); }
+  .gmt-menu .camp-chev { margin-left: 0; }
+  .gmt-drop { width: 100%; min-width: 0; }
+  .gm-tools .gmt-all { width: 100%; }
+  .gmt-tabs { width: 100%; }
+  .gmt-tabs button { flex: 1 1 auto; gap: .3em; min-height: var(--touch); padding-inline: .3em; font-size: var(--fs-sm); }
+  .gmt-tiles { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4em; }
+  .gmt-tiles[data-n="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gm-panel .gmt-tiles .gmt-it { min-height: 4.4rem; font-size: var(--fs-xs); }
+  .gmt-dhead { flex-wrap: wrap; gap: .6em; }
+  .gmt-dhead > div { flex: 1; }
+  .gmt-find { order: 3; flex-basis: 100%; max-width: none; }
+  .gmt-cols { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* вид сменили — новая раскладка мягко проявляется */
+@media (prefers-reduced-motion: no-preference) {
+  .gmt-in > .gm-tools > * { animation: gmt-in .22s ease-out; }
+  @keyframes gmt-in { from { opacity: 0; transform: translateY(4px); } }
+}

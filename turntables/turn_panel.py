@@ -3,7 +3,8 @@
 - Панель хода: «Действие 1 · Бонусное 1 · Реакция 1 · Движение 30 фт.»; нажатие показывает только то, что тратит этот
   ресурс (атаки, заклинания с ячейками, умения с остатком, предметы, общие действия), недоступное — серым с причиной;
   выбор открывает «⚡ Действие» уже заполненным. На телефоне панель сворачивается в полоску «Д Б Р 30».
-- Движение без поля: скорость, Рывок, «встать — половина», 0 при захвате и неподвижности, истощение, «Ускорение».
+- Движение без поля: ходьба, полёт, плавание, лазание и копание (turntables/speeds.py), Рывок, «встать — половина», 0 при захвате и
+  неподвижности, истощение, «Ускорение». Пройденное игрок отмечает сам (/turn/move): при смене скорости оно вычитается из новой.
 - «Закончить ход» (если игроки вносят данные) и хоумрул «ходят вместе»: участники одной стороны, идущие по инициативе подряд
   (герои со спутниками и скакунами, враги с врагами), ходят одновременно — «Ваш ход!» у всех сразу, ход переходит, когда
   закончили все; у Мастера — «✓ закончил / ⏳ ходит». По умолчанию выключен: по правилам каждый ходит по одному.
@@ -17,13 +18,16 @@ from textwrap import shorten
 
 from flask import abort, request, url_for
 
+from turntables import boon_band
 from turntables import combat_rules as CR
 from turntables import dnd_data as D
 from turntables import marks as M
 from turntables import multiclass as MC
+from turntables import speeds as S
 
-DEFAULTS = {"group_turns": False, "xp": "off", "xp_strict": False, "potion_bonus": False, "ask_reactions": True, "mob": False,
+DEFAULTS = {"group_turns": False, "xp": "hint", "xp_strict": False, "potion_bonus": False, "ask_reactions": True, "mob": False,
             "cleave": False, "disarm": False, "crit": "dice",
+            "pass": False, "aside": False, "climb": False,                   # манёвры (turntables/stunts.py): сквозь врага, толчок в сторону, взобраться
             "shock": False, "shock_lvl": 5, "shock_who": "heroes",          # «Массивный урон» (turntables/wounds.py)
             "mark": False, "mark_who": "all",                                # «Пометка» (turntables/marking.py)
             "kit_rest": False,                                              # кости хитов — только с набором целителя (turntables/medkit.py)
@@ -34,7 +38,7 @@ DEFAULTS = {"group_turns": False, "xp": "off", "xp_strict": False, "potion_bonus
             # список ядов; какое безумие, что видят остальные, срок, причуда, напоминание, «Не хочу это играть»
             "af_due": "ask", "af_adv": "die", "af_cure": "same", "af_ammo": "1", "af_blade": "own", "af_tell": "feel", "af_list": "known",
             "af_sev": "ask", "af_saw": "mark", "af_term": "short", "af_quirk": "own", "af_remind": True, "af_no": True}
-XP_MODES = {"off": "выключено", "hint": "подсказка сложности", "award": "подсказка и начисление опыта"}
+XP_MODES = {"off": "выключено", "hint": "сложность боя", "award": "сложность боя и начисление опыта"}
 CRIT_MODES = ("dice", "max", "double")       # кости дважды (по правилам) / максимум + бросок / удвоить итог
 CHOICES = {"xp": tuple(XP_MODES), "crit": CRIT_MODES, "shock_who": ("heroes", "big", "all"), "mark_who": ("heroes", "all"),
            "w_who": ("heroes", "npc", "all"), "w_cap": ("1", "0"), "w_loss": ("ask", "book"),
@@ -42,8 +46,7 @@ CHOICES = {"xp": tuple(XP_MODES), "crit": CRIT_MODES, "shock_who": ("heroes", "b
            "af_tell": ("feel", "name", "loss"), "af_list": ("known", "all", "none"), "af_sev": ("ask", "five", "short"), "af_saw": ("mark", "all", "none"),
            "af_term": ("short", "all"), "af_quirk": ("own", "all")}      # настройки-выборы; остальные — да/нет
 NUMBERS = {"shock_lvl": (1, 20)}
-STOP = {"grappled": "Схвачен", "restrained": "Опутан", "paralyzed": "Парализован", "stunned": "Ошеломлён",
-        "unconscious": "Без сознания", "petrified": "Окаменел", "incapacitated": None}
+KIND_RU = {"полёт": "fly", "плавание": "swim", "лазание": "climb", "копание": "burrow"}
 
 
 def rules_from(raw):
@@ -81,61 +84,41 @@ def clean_rules(form):
     return out
 
 
-def other_speeds(texts):
-    """«Плавание 30 фт. (…)», «летая 80 фт.» → [("полёт", 80), …]."""
-    out = []
-    for t in texts or []:
-        low = str(t).lower()
-        m = re.search(r"(\d+)\s*фт", low)
-        if not m:
-            continue
-        kind = "полёт" if ("полёт" in low or "лета" in low) else "плавание" if "плава" in low else "лазание" if "лаза" in low else \
-            "копание" if "копа" in low else None
-        if kind:
-            out.append((kind, int(m.group(1))))
-    return out
+def movement(speed, others, conds, exhaustion, marks, dashes=0, haste=False, slow=False, saddle=0, moved=0, rage=False, mode="", profile=None):
+    """Сколько можно пройти в этот ход: {"ft" — осталось выбранной скоростью, "mode", "modes" — все скорости (speeds.reckon), "lines" —
+    строки разбора, "why" — причина нуля, "other": [(вид, футы)]}. others — [(вид, футы)] сверх ходьбы, profile — готовый набор вместо
+    speed и others. saddle — сколько раз в этот ход сел верхом или слез (1.33): каждый раз — половина скорости. moved — уже пройдено."""
+    p = profile or S.profile(speed, [S.grant(KIND_RU[k], ft) for k, ft in others])
+    r = S.reckon(p, conds, exhaustion, marks, dashes, haste, slow, saddle, moved, rage)
+    ways = [m for m in r["modes"] if not m["off"]]
+    lost = "" if mode != "fly" else "полёт закончился" if not any(m["k"] == "fly" for m in ways) else "сбили с ног" if r["fall"] and r["stand"] else ""
+    if lost:                                        # летел и больше не держится в воздухе: дальше — пешком
+        mode = "walk"
+    cur = next((m for m in ways if m["k"] == mode), None) or next((m for m in ways if m["ft"]), None) or r["modes"][0]
+    tail = []                                       # что изменил этот ход: одно на все скорости
+    if not r["stop"]:
+        if dashes:
+            tail.append(["Рывок", f"+{cur['ft']}" + (f" ×{dashes}" if dashes > 1 else "")])
+        if r["stand"]:
+            tail.append(["встать", f"−{r['stand']}"])
+        if saddle:
+            tail.append(["сел верхом или слез" if saddle == 1 else f"сел или слез ×{saddle}", f"−{r['half'] * saddle}"])
+        elif any(m.get("k") == "mount" for m in marks or ()):
+            tail.append(["слезть", "половина скорости"])
+        if r["moved"]:
+            tail.append(["пройдено", f"−{r['moved']}"])
+    first = "скорость" if cur["k"] == "walk" else cur["name"].lower()
+    lines = [f"{first} {cur['how'][0][1]}"] + [f"{x}: {v}" for x, v in cur["how"][1:]] + [f"{x} {v}" for x, v in tail]
+    return {"ft": cur["left"], "mode": cur["k"], "modes": r["modes"], "tail": tail, "lines": [f"0 фт. ({r['stop'].lower()})"] if r["stop"] else lines,
+            "why": r["stop"], "other": [] if r["stop"] else [(m["name"].lower(), m["ft"]) for m in S.owned(ways) if m["k"] != "walk"],
+            "moved": r["moved"], "stand": r["stand"], "fall": r["fall"], "lost": lost, "notes": r["notes"],
+            "easy": r["easy"]}
 
 
-def monster_speeds(text):
-    """«40 фт., летая 80 фт., лазая 40 фт.» → (ходьба, [(вид, футы)])."""
-    parts = [p.strip() for p in (text or "").split(",")]
-    walk = next((int(re.search(r"(\d+)", p).group(1)) for p in parts if re.match(r"^\d+\s*фт", p)), 30)
-    return walk, other_speeds(parts[1:])
-
-
-def movement(speed, others, conds, exhaustion, marks, dashes=0, haste=False, slow=False, saddle=0):
-    """Сколько можно пройти в этот ход: {"ft", "lines": [строки разбора], "why": причина нуля, "other": [(вид, футы)]}.
-    saddle — сколько раз в этот ход сел верхом или слез (1.33): каждый раз — половина скорости."""
-    conds = set(conds or ())
-    lines = [f"скорость {speed}"]
-    stop = next((STOP[k] or "Недееспособен" for k in STOP if k in conds), None)
-    if stop:
-        return {"ft": 0, "lines": [f"0 фт. ({stop.lower()})"], "why": stop, "other": []}
-    if exhaustion >= 5:
-        return {"ft": 0, "lines": [f"0 фт. (истощение {exhaustion})"], "why": f"Истощение {exhaustion}", "other": []}
-    base = M.apply_speed(speed, marks, lines)          # нет ноги — вдвое, хромота −5 (таблицы случайностей)
-    if exhaustion >= 2:
-        base //= 2
-        lines.append(f"истощение {exhaustion}: половина → {base}")
-    if haste:
-        base *= 2
-        lines.append(f"«Ускорение»: ×2 → {base}")
-    if slow:
-        base //= 2
-        lines.append(f"«Замедление»: ½ → {base}")
-    total = base * (1 + max(0, dashes))
-    if dashes:
-        lines.append(f"Рывок +{base}" + (f" ×{dashes}" if dashes > 1 else ""))
-    if "prone" in conds:
-        total -= base // 2
-        lines.append(f"встать −{base // 2}")
-    if saddle:
-        total -= (base // 2) * saddle
-        lines.append(("сел верхом или слез" if saddle == 1 else f"сел или слез ×{saddle}") + f" −{(base // 2) * saddle}")
-    elif any(m.get("k") == "mount" for m in marks or ()):
-        lines.append("слезть: половина скорости")
-    other = [(k, (v // 2 if exhaustion >= 2 else v) * (2 if haste else 1)) for k, v in others]
-    return {"ft": max(0, total), "lines": lines, "why": "", "other": other}
+def fresh_econ(row):
+    """Счётчики хода с начала: всё потраченное сброшено, выбранная скорость остаётся — летел, значит и дальше летит."""
+    mode = json.loads(row["econ"] or "{}").get("mode") if "econ" in row.keys() else ""
+    return json.dumps({"mode": mode}) if mode and mode != "walk" else "{}"
 
 
 def brief(text, n=90):
@@ -174,7 +157,7 @@ def install(a):
         ex = row_extra(r)
         if ex.get("lair") is not None:
             return None
-        if r["kind"] == "pc" or str(ex.get("owner") or "").startswith("pc:"):
+        if r["kind"] == "pc" or str(ex.get("owner") or "").startswith("pc:") or r["kind"] == "npc" and a.pal_by_key(f"npc:{r['ref_id']}"):
             return "heroes"
         lead = by_id.get(ex.get("after"))           # скакун и спутник «сразу после хозяина» — на стороне хозяина
         if lead is not None and depth < 3:
@@ -182,18 +165,26 @@ def install(a):
         return "foes" if r["kind"] == "enemy" else None
 
     def group_at(cid, order, idx):
+        """Кто ходит сейчас: общий ход стороны и воины одного отряда — вместе (turntables/boon_band.py)."""
+        return boon_band.fill(order, group_of(cid, order, idx), lambda r: a.defeated_info(r) is not None)
+
+    def group_of(cid, order, idx):
         """Кто ходит вместе с тем, чей сейчас ход. По правилам — каждый по одному. С хоумрулом «ходят вместе» — участники
         одной стороны подряд по инициативе, пока между ними нет чужой инициативы; поверженные очередь не прерывают."""
         if not order:
             return []
         idx = min(idx, len(order) - 1)
         first = order[idx]
-        if not crules(cid)["group_turns"] or first["initiative"] is None:
+        if first["initiative"] is None:
             return [first]
+        # верхом: управляемый скакун ходит вместе со всадником, одним ходом (Книга игрока, с. 198)
+        pair = [first] + [r for r in order[idx + 1:idx + 2] if a.steered(row_extra(r)) and row_extra(r)["rider"] == first["id"] and a.defeated_info(r) is None]
+        if not crules(cid)["group_turns"]:
+            return pair
         by_id = {r["id"]: r for r in order}
         side = side_of(first, by_id)
         if side is None:
-            return [first]
+            return pair
         g = []
         for r in order[idx:]:
             if r["initiative"] is None:
@@ -203,7 +194,7 @@ def install(a):
             if side_of(r, by_id) != side:
                 break
             g.append(r)
-        return g or [first]
+        return g if len(g) > 1 else pair
 
     a.turn_group_at = group_at
 
@@ -227,7 +218,7 @@ def install(a):
             ex = json.loads(r["extra"] or "{}") if "extra" in r.keys() else {}
             if ex.get("surprised"):              # застигнутый: после его первого хода реакция снова доступна
                 ex.pop("surprised")
-                db.execute("UPDATE combatants SET extra = ?, econ = '{}' WHERE id = ?", (json.dumps(ex), r["id"]))
+                db.execute("UPDATE combatants SET extra = ?, econ = ? WHERE id = ?", (json.dumps(ex), fresh_econ(r), r["id"]))
         last = order.index(next(o for o in order if o["id"] == group[-1]["id"]))
         turn, rnd = a.step_turn(order, last, rnd, 1, lambda: a.tick_combat_round(cb["id"], chars, npc_names, snap, pc_notes, gm_notes))
         order = a.combat_order(cb["id"])
@@ -236,7 +227,7 @@ def install(a):
             if ex.get("la_used"):              # легендарные действия восстанавливаются в начале его хода
                 ex["la_used"] = 0
                 db.execute("UPDATE combatants SET extra = ? WHERE id = ?", (json.dumps(ex), r["id"]))
-            db.execute("UPDATE combatants SET econ = '{}' WHERE id = ?", (r["id"],))
+            db.execute("UPDATE combatants SET econ = ? WHERE id = ?", (fresh_econ(r), r["id"]))
             a.fire_turn_event(r, "start", a.combat_order(cb["id"]), chars, npc_names, snap, pc_notes, gm_notes)
             a.add_turn_prompts(prompts, r, "start", chars, npc_names)
         ex = extra_of(cb)
@@ -249,6 +240,8 @@ def install(a):
     def can_end(c, row):
         if a.is_admin():
             return True
+        if row["kind"] == "npc":                               # напарник: ход кончает игрок, который его ведёт
+            return a.can_act_key(f"npc:{row['ref_id']}", c)
         owner = str(row_extra(row).get("owner") or "")          # спутник своего героя — тоже свой
         ref = row["ref_id"] if row["kind"] == "pc" else int(owner[3:]) if owner.startswith("pc:") and owner[3:].isdigit() else None
         if ref is None:
@@ -278,9 +271,14 @@ def install(a):
         ex = extra_of(cb)
         done = set(ex.get("done") or []) | {row["id"]}
         if row["kind"] == "pc":          # герой закончил — с ним и его спутники и скакун в этом общем ходе
-            done |= {r["id"] for r in group if row_extra(r).get("owner") == f"pc:{row['ref_id']}" or row_extra(r).get("after") == row["id"]}
+            done |= {r["id"] for r in group if row_extra(r).get("owner") == f"pc:{row['ref_id']}" and not boon_band.band_of(r) or row_extra(r).get("after") == row["id"]}
+        elif boon_band.band_of(row):          # отряд заканчивает ход целиком
+            done |= {r["id"] for r in group if boon_band.band_of(r) == boon_band.band_of(row)}
+        else:
+            done |= {r["id"] for r in group if row_extra(r).get("rider") == row["id"]}
         chars = {x["id"]: x for x in a.load_characters("c.campaign_id = ?", (cid,))}
-        name = chars[row["ref_id"]]["name"] if row["kind"] == "pc" and row["ref_id"] in chars else row["name"]
+        name = chars[row["ref_id"]]["name"] if row["kind"] == "pc" and row["ref_id"] in chars else a.combat_public_name(cid, dict(row, key=f"npc:{row['ref_id']}")) if row["kind"] == "npc" else row["name"]
+        name = boon_band.name_of(row) or name
         if not {r["id"] for r in group if not row_extra(r).get("surprised")} <= done:      # застигнутый пропускает ход — его не ждём
             ex["done"] = sorted(done)
             db.execute("UPDATE combats SET extra = ? WHERE id = ?", (json.dumps(ex), cb["id"]))
@@ -296,7 +294,7 @@ def install(a):
                    (turn, rnd, json.dumps(a.with_hurt_saves(prompts), ensure_ascii=False), a.now(), a.now(), cb["id"]))
         cs = a.combat_state(cid)
         who = cs["current"]["name"] if cs and cs["current"] else "—"
-        if cs and cs["current"] and cs["current"].get("hidden"):
+        if cs and cs["current"] and (cs["current"].get("hidden") or cs["current"].get("turn_done")):          # у игрока спрятанный — это «закончивший» предыдущий
             who = "Кто-то"
         pc_notes.insert(0, (f"— Раунд {rnd} — " if rnd != cb["round"] else "") + f"{name} заканчивает ход · Ход: {who}")
         a.log_event(cid, pc_notes, kind="combat", undo=snap.dump())
@@ -307,27 +305,68 @@ def install(a):
         return a.combat_back(cid)
 
     # ---------------- панель «Мой ход» (1.4) и движение (1.26) ----------------
+    def speed_profile(c):
+        """Скорости существа: у героя — с листа (раса, класс, доспех, предметы), у врага, спутника и облика — из статблока."""
+        form = c["st"].get("form")
+        if form and form.get("speed"):
+            walk, grants = S.statblock(form["speed"])
+            plus = max(0, c["calc"].get("speed_plus") or 0) if c["kind"] == "pc" and form.get("kind") == "wild" else 0      # в «Диком облике» умения класса остаются
+            return S.profile(walk, grants, [("walk", "+", plus, "умения класса и черты")] if plus else [], plus, src=form.get("name") or "")
+        if c["kind"] == "pc":
+            return c["calc"].get("speed_profile") or S.profile(c["calc"].get("speed") or 30)
+        sb = c.get("mon") or c.get("sb")          # sb — спутник со статблоком из листа героя
+        walk, grants = S.statblock(sb.get("speed")) if sb else (30, [])
+        return S.profile(walk, grants)
+
+    a.speed_profile = speed_profile
+
     def move_of(cid, key):
         c = a.combat_creature(key, cid)
         if c is None:
             return None
         cb, row = a.combat_row_of(cid, key)
         econ = json.loads(row["econ"] or "{}") if row else {}
+        on_map = field_move(cid, key) if row is not None else {}          # пройденное фишкой по полю боя — в тот же счёт
         st = c["st"]
-        haste = any(e.get("key") == "haste" for e in st.get("ac_effects") or [])
-        slow = any(m.get("k") == "other" and "Замедление" in (m.get("t") or "") for m in c["marks"])
-        if c["kind"] == "pc":
-            speed, others = c["calc"].get("speed", 30), other_speeds((c["calc"].get("fx") or {}).get("move"))
-        elif c.get("mon"):
-            speed, others = monster_speeds(c["mon"].get("speed"))
-        else:
-            speed, others = 30, []
-        form = st.get("form")
-        if form and form.get("speed"):
-            speed, others = monster_speeds(form["speed"])
-        return movement(speed, others, c["conds"], st["exhaustion"], c["marks"], int(econ.get("dash", 0)), haste, slow, int(econ.get("saddle", 0)))
+        marks, acs = a.live_marks(st, cid), {e.get("key") for e in a.live_ac(st, cid)}          # чужая концентрация кончилась — «Полёта» уже нет
+        haste = "haste" in acs
+        slow = "slow" in acs or any(m.get("k") == "other" and "Замедление" in (m.get("t") or "") for m in marks)
+        mv = movement(0, [], c["conds"], st["exhaustion"], marks, int(econ.get("dash", 0)) + on_map.get("dash", 0), haste, slow, int(econ.get("saddle", 0)),
+                      int(econ.get("moved", 0)) + on_map.get("used", 0), bool((st.get("toggles") or {}).get("rage")),
+                      on_map.get("mode") or econ.get("mode") or "", speed_profile(c))
+        return dict(mv, url=url_for("turn_move", cid=cid) if row is not None else "", give=url_for("turn_move", cid=cid),
+                    hand=[{"sp": m["sp"], "t": M.label(m)} for m in marks if str(m.get("sp") or "").startswith("hand:") and m.get("go")])
 
     a.movement_of = move_of
+
+    def field_move(cid, key):
+        return a.field_move(cid, key) if getattr(a, "field_move", None) else {}         # turntables/vtt_play.py
+
+    def speeds_now(cid, key):
+        """{вид: футы} — скорости существа прямо сейчас, с предметами, заклинаниями, состояниями и травмами: для поля.
+        pace — то же доводами speeds.reckon: поле само прибавит Рывки и вычтет пройденное (vtt_play.budget)."""
+        c = a.combat_creature(key, cid)
+        if c is None:
+            return None
+        st, marks = c["st"], a.live_marks(c["st"], cid)
+        acs = {e.get("key") for e in a.live_ac(st, cid)}
+        slow = "slow" in acs or any(m.get("k") == "other" and "Замедление" in (m.get("t") or "") for m in marks)
+        pace = {"profile": speed_profile(c), "conds": set(c["conds"]), "exh": st["exhaustion"], "marks": marks, "haste": "haste" in acs, "slow": slow,
+                "rage": bool((st.get("toggles") or {}).get("rage"))}
+        r = S.reckon(pace["profile"], pace["conds"], pace["exh"], marks, 0, pace["haste"], slow, 0, 0, pace["rage"])
+        return {"go": S.as_dict(r["modes"]), "half": r["half"], "stop": r["stop"], "pace": pace}
+
+    a.speeds_now = speeds_now
+
+    def attack_kw(cid, akey, econ, n_atk=None):
+        """Чем тратится следующая атака: началось действие «Атака» и удары остались — та же цепочка (1.17), иначе — действие."""
+        if n_atk is None:
+            c = a.combat_creature(akey, cid)
+            n_atk = CR.attacks_per_action(c["calc"]) if c and c["kind"] == "pc" else c["sidekick"]["n_atk"] if c and c.get("sidekick") else 1
+        made = int(econ.get("atk", 0))
+        return {"econ": "attack", "chain": f"{made + 1}/{n_atk}"} if econ.get("action") and 0 < made < n_atk else {"econ": "action"}
+
+    a.attack_kw = attack_kw
 
     def panel(cid, akey):
         c = a.get_campaign(cid)
@@ -339,10 +378,10 @@ def install(a):
         href = lambda **kw: url_for("action", cid=cid, actor=akey, next=url_for("party", cid=cid) + "#combat", **kw)
         surge = bool(econ.get("surge"))
         actions_total = 2 if surge else 1
-        n_atk = CR.attacks_per_action(opts["ch"]["calc"]) if opts.get("is_pc") else 1
-        made = int(econ.get("atk", 0))
-        in_chain = bool(econ.get("action")) and 0 < made < n_atk        # идёт действие «Атака»: следующая — та же цепочка (1.17)
-        chain_kw = {"econ": "attack", "chain": f"{made + 1}/{n_atk}"} if in_chain else {"econ": "action"}
+        pal = opts.get("pal")                  # напарник: атаки и заклинания статблока, счётчики и бонусные действия класса
+        n_atk = CR.attacks_per_action(opts["ch"]["calc"]) if opts.get("is_pc") else pal["n_atk"] if pal else 1
+        chain_kw = attack_kw(cid, akey, econ, n_atk)
+        in_chain = "chain" in chain_kw
         actions_used = int(bool(econ.get("action"))) + int(bool(econ.get("action2")))
         groups = {"action": [], "bonus": [], "reaction": []}
         bspell, aspell = econ.get("bspell"), econ.get("aspell")
@@ -365,8 +404,13 @@ def install(a):
         for i, m in enumerate(opts.get("monster_actions") or [], 1):
             slot = {"action": "action", "reaction": "reaction"}.get(m["econ"], "action")
             gone = "выбито из рук" if lost(f"src-monster={i}") else "двуручное, а руки нет" if a.injury_arm(cid, akey, f"src-monster={i}") else ""
-            groups[slot].append({"name": m["name"], "sub": (m.get("hint") or "")[:80], "ok": not gone, "why": gone,          # со спасброском — «Умение»
-                                 "href": href(ty="feature" if m.get("save") else "attack", pick=f"src-monster={i}", econ=slot)})
+            hit = CR.parse_monster_attack(m.get("hint")) if pal else None
+            kw = chain_kw if hit and slot == "action" else {"econ": slot}          # вторая атака напарника-бойца — та же цепочка
+            groups[slot].append({"name": ("Атака " + kw["chain"].replace("/", " из ") + ": " if "chain" in kw else "") + m["name"], "sub": (m.get("hint") or "")[:80], "ok": not gone, "why": gone,          # со спасброском — «Умение»
+                                 "href": href(ty="feature" if m.get("save") else "attack", pick=f"src-monster={i}", **kw)})
+            if hit and slot == "action" and hit["melee"]:
+                groups["reaction"].append({"name": "Атака по возможности: " + m["name"], "sub": (m.get("hint") or "")[:80], "ok": not gone, "why": gone,
+                                           "href": href(ty="attack", pick=f"src-monster={i}", econ="reaction")})
         tv = a.tracker_view(opts["ch"]) if opts.get("is_pc") else None
         free = {x["level"]: x["max"] - x["used"] for x in (tv["slots"] if tv else opts.get("slots") or [])}      # у врага — ячейки статблока
         pact = (tv or {}).get("pact")
@@ -389,13 +433,16 @@ def install(a):
             sub = sp["note"] if mon else ("заговор" if not sp["level"] else f"{sp['level']} круг · свободно ячеек: {left}")
             groups[slot].append({"name": sp["name"], "sub": sub, "ok": ok, "why": why,
                                  "href": href(ty="spell", pick=f"src-spell={sp['id']}", econ=slot)})
-        res = {r["name"]: r for r in (tv or {}).get("resources") or []}
+        res = (tv or {}).get("resources") or (opts.get("res_all") if pal else None) or []
         raging = bool(opts.get("is_pc") and a.load_char_state(opts["ch"]["id"])["toggles"].get("rage"))
+        if pal:
+            for k, n, sub in a.pal_bonus(pal):         # «Помощь» и «Хитрое действие» — общие действия бонусным
+                groups["bonus"].append({"name": n, "sub": sub, "ok": True, "why": "", "href": href(ty="common", pick=f"src-common={k}", econ="bonus")})
         for ab in opts.get("abilities") or []:
             slot = {"action": "action", "bonus": "bonus", "reaction": "reaction"}.get(ab["econ"])
             if not slot:
                 continue
-            r = next((v for k, v in res.items() if k.lower().startswith(ab["name"].lower()[:10])), None)
+            r = D.counter_for(res, ab["name"])
             ok, why = True, ""
             if r is not None and r["cur"] <= 0:
                 ok, why = False, f"«{r['name']}» кончилось"
@@ -414,11 +461,12 @@ def install(a):
                 groups["action"].append({"name": "Напоить союзника: " + it["name"], "sub": "действием", "ok": True, "why": "",
                                          "href": href(ty="item", pick=f"src-item={it['id']}", econ="action")})
         from turntables.common_actions import CONTESTS
-        for k, n, rule in a.common_actions_for(cid):
+        for k, n, rule in a.common_actions_for(cid, akey, row is not None):
             instead = in_chain and k in CONTESTS       # вместо одной из атак — в той же цепочке
-            groups["action"].append({"name": n + (" вместо атаки " + chain_kw["chain"].replace("/", " из ") if instead else ""), "sub": brief(rule),
+            slot = a.stunt_econ(k, econ)               # пробежать сквозь и кувырок — бонусным, пока оно есть
+            groups[slot].append({"name": n + (" вместо атаки " + chain_kw["chain"].replace("/", " из ") if instead else ""), "sub": brief(rule),
                                      "ok": True, "why": "", "common": not instead, "key": k,
-                                     "href": href(ty="common", pick=f"src-common={k}", **(chain_kw if instead else {"econ": "action"}))})
+                                     "href": href(ty="common", pick=f"src-common={k}", **(chain_kw if instead else {"econ": slot}))})
         if calc:
             font = font_items(opts["ch"], tv, econ)
             if font:          # общий пункт умения «Источник магии» заменён точными: какую ячейку сделать или разобрать
@@ -431,12 +479,17 @@ def install(a):
         if row is not None and getattr(a, "ground_panel", None):       # «Выбить оружие»: лежащее на земле — первым пунктом
             groups["action"] = a.ground_panel(cid, akey) + groups["action"]
         mv = move_of(cid, akey) or {"ft": 0, "lines": [], "other": []}
-        if row is not None and json.loads(row["extra"] or "{}").get("rider"):      # управляемый скакун (1.33)
+        if row is not None and a.steered(json.loads(row["extra"] or "{}")):      # управляемый скакун (1.33)
             why = "управляемый скакун: только Рывок, Отход или Уклонение"
             for slot in ("action", "bonus"):
                 for x in groups[slot]:
                     if x.get("key") not in ("dash", "disengage", "dodge"):
                         x.update(ok=False, why=why)
+        seat = json.loads(row["extra"] or "{}").get("mount") if row is not None else None          # верхом: идёт скакун, свои футы — чтобы слезть
+        steed = get_db().execute("SELECT * FROM combatants WHERE id = ?", (seat,)).fetchone() if seat else None
+        if steed is not None and not json.loads(steed["extra"] or "{}").get("self"):
+            key = f"pc:{steed['ref_id']}" if steed["kind"] == "pc" else f"npc:{steed['ref_id']}" if steed["kind"] == "npc" else f"en:{steed['id']}"
+            mv["ride"] = {"name": (a.combat_creature(key, cid) or {}).get("name", ""), "left": (move_of(cid, key) or {}).get("ft", 0)}
         me = a.combat_creature(akey, cid)
         no_react = M.no_reaction((me["st"] or {}).get("marks"))          # массивный урон: реакций нет до конца хода
         for x in groups["reaction"] if no_react else ():
@@ -455,7 +508,7 @@ def install(a):
         """«Источник магии» чародея (1.21) — прямо на панели: «Ячейка 2 круга за 3 ед.», «Разобрать ячейку 1 круга → 1 ед.».
         Нажатие сразу записывает (POST /character/<id>/font) и тратит бонусное действие."""
         calc = ch["calc"]
-        if MC.lv(calc, "sorcerer") < 2:
+        if MC.lv(calc, "sorcerer", "Источник магии") < 2:
             return []
         from turntables.resources_plus import FONT_COST
         r = next((x for x in tv["resources"] if x.get("key") == "sorcery"), None)
@@ -484,7 +537,7 @@ def install(a):
     def bonus_attacks(calc, opts, econ):
         """Бонусные атаки с условием: вторая рука, «Шквал ударов», «Мастер древкового оружия», «Арбалетчик», «Мастер большого оружия»."""
         out, feats = [], set(calc.get("feat_ids") or [])
-        monk = MC.lv(calc, "monk")
+        monk, ki = MC.lv(calc, "monk", "Боевые искусства"), MC.lv(calc, "monk", "Ци")
         after_attack = bool(econ.get("action")) and int(econ.get("atk", 0)) > 0
         cond = lambda ok, why: (ok, "" if ok else why)
         weapons = [w for w in opts.get("weapons") or [] if isinstance(w.get("id"), int)]
@@ -498,7 +551,7 @@ def install(a):
             ok, why = cond(after_attack, "после атаки действием «Атака»")
             out.append({"name": "Боевые искусства: безоружный удар", "sub": "бонусным действием", "ok": ok, "why": why,
                         "href": url_for("action", cid=opts["ch"]["campaign_id"], actor=f"pc:{opts['ch']['id']}", ty="attack", pick="src-melee=punch", econ="bonus")})
-            if monk >= 2:
+            if ki >= 2:
                 out.append({"name": "Шквал ударов", "sub": "1 ци: два безоружных удара", "ok": ok, "why": why,
                             "href": url_for("action", cid=opts["ch"]["campaign_id"], actor=f"pc:{opts['ch']['id']}", ty="attack", pick="src-melee=flurry", econ="bonus")})
         for fid, name, what, sub_text in (("polearm_master", "Мастер древкового оружия", "удар древком", "к4 дробящего, после атаки глефой, алебардой, боевым посохом или копьём"),
@@ -520,3 +573,66 @@ def install(a):
         if a.combat_creature(akey, cid) is None:
             abort(404)
         return panel(cid, akey)
+
+    @app.route("/campaign/<int:cid>/turn/move", methods=["POST"])
+    @a.login_required
+    def turn_move(cid):
+        """«Прошли 15 фт.»: счёт движения без поля. op: give, drop — скорость на время вручную (speed_effects.hand_speed), и вне боя;
+        mode — чем двигаемся; add — ft футов движения (со знаком); stand — встать."""
+        c, f = a.get_campaign(cid), request.form
+        akey, op, db = f.get("actor", ""), f.get("op"), get_db()
+        if not a.can_act_key(akey, c):
+            abort(403)
+        if op in ("give", "drop"):
+            kind, ft, mins = f.get("kind"), f.get("ft", type=int), f.get("mins", type=int)
+            if op == "give" and (kind not in S.NAMES or ft is None or not 5 <= ft <= 300 or mins not in (0, 1, 10, 60, 480)):
+                return {"ok": False, "error": "Сколько футов: от 5 до 300."}, 400
+            got = a.hand_speed(cid, akey, kind, ft, mins) if op == "give" else a.hand_drop(cid, akey, f.get("sp") or "")
+            if not got:
+                return {"ok": False, "error": "Этой скорости уже нет."}, 409
+            a.log_event(cid, got[0], kind="track", gm_only=got[1], undo=got[2].dump())
+            a.bump(cid)
+            db.commit()
+            return {"ok": True, "move": move_of(cid, akey)}
+        cb, row = a.combat_row_of(cid, akey)
+        if row is None:
+            return {"ok": False, "error": "Сейчас нет боя, движение не считается."}, 409
+        econ, mv = json.loads(row["econ"] or "{}"), move_of(cid, akey)
+        if op == "mode":
+            if not any(m["k"] == f.get("mode") and not m["off"] for m in mv["modes"]):
+                return {"ok": False, "error": "Такой скорости сейчас нет."}, 409
+            econ["mode"] = f.get("mode")
+            if getattr(a, "field_mode", None):
+                a.field_mode(cid, akey, econ["mode"])
+        elif op == "add":
+            ft = f.get("ft", type=int)
+            if ft is None or not -600 <= ft <= 600:
+                return {"ok": False, "error": "Сколько футов пройдено?"}, 400
+            top = max(m["max"] for m in mv["modes"]) - mv["stand"]
+            econ["moved"] = max(0, min(max(top, mv["moved"]), mv["moved"] + ft)) - field_move(cid, akey).get("used", 0)
+        elif op == "stand":
+            if not mv["stand"] or mv["why"]:
+                return {"ok": False, "error": f"Встать нельзя: {mv['why'].lower()}." if mv["why"] else "Вы и так на ногах."}, 409
+            if max(m["max"] for m in mv["modes"]) < mv["moved"] + mv["stand"]:
+                return {"ok": False, "error": f"Чтобы встать, нужно {mv['stand']} фт. движения."}, 409
+            snap, notes = a.Snapshot().combat(cid), []
+            chars = {ch["id"]: ch for ch in a.load_characters("c.campaign_id = ?", (cid,))}
+            names = {r["id"]: r["name"] for r in db.execute("SELECT id, name FROM npcs WHERE campaign_id = ?", (cid,))}
+            sub = a.combatant_subject(row, chars, names, snap)
+            if not sub:
+                abort(404)
+            st, ctx, save, gm_only = sub[:4]
+            a.tracker.set_effects(st, ctx, [(x["key"], x["rounds"]) for x in st["conditions"] if x["key"] != "prone"], None, notes)
+            save()
+            econ["moved"] = mv["moved"] + mv["stand"] - field_move(cid, akey).get("used", 0)
+            if mv["lost"]:                                   # летел и упал — встаёт уже на земле
+                econ["mode"] = "walk"
+                if getattr(a, "field_mode", None):
+                    a.field_mode(cid, akey, "walk")
+            a.log_event(cid, notes, kind="track", gm_only=gm_only, undo=snap.dump())
+        else:
+            abort(400)
+        db.execute("UPDATE combatants SET econ = ? WHERE id = ?", (json.dumps(econ), row["id"]))
+        a.bump(cid)
+        db.commit()
+        return {"ok": True, "move": move_of(cid, akey)}

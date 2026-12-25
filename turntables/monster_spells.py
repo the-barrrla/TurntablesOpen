@@ -86,15 +86,17 @@ def suggest(name):
 
 
 def parse(mon):
-    """Колдовство существа → {"ability", "dc", "attack", "level", "slots": {круг: ячеек}, "spells": [...], "unknown": [...]}
+    """Колдовство существа → {"ability", "dc", "attack", "mod", "level", "slots": {круг: ячеек}, "spells": [...], "unknown": [...]}
     или None. Заклинание: {"id", "name", "level", "use": "will" | "slot" | "day", "per_day"}; unknown — названия из
     списков, которых нет в справочнике (подсказка в форме своего врага). Блоков может быть два: «Использование
-    заклинаний» и «Врождённое колдовство» — Сл и бонус берутся из первого, где они есть."""
+    заклинаний» и «Врождённое колдовство» — Сл и бонус берутся из первого, где они есть; mod — модификатор характеристики
+    того блока, где стоит «Контрзаклинание» (к его проверке он и прибавляется), а без него — первого блока."""
     blocks = spell_blocks(mon)
     if not blocks:
         return None
     out = {"ability": "", "dc": None, "attack": "", "level": 0, "slots": {}, "spells": [], "unknown": []}
     seen = set()
+    cur = {"mod": None, "cs": None, "all": []}          # модификатор характеристики блока; cs — блока с «Контрзаклинанием»
 
     def items(chunk):
         for item in re.split(r"[,;]", chunk):
@@ -118,6 +120,8 @@ def parse(mon):
             if sid in seen:
                 continue
             seen.add(sid)
+            if sid == "counterspell":
+                cur["cs"] = cur["mod"]
             sp = D.SPELLS_BY_ID[sid]
             out["spells"].append({"id": sid, "name": sp["name"], "level": sp["level"],
                                   "use": "will" if use == "slot" and sp["level"] == 0 else use, "per_day": per_day})
@@ -135,6 +139,9 @@ def parse(mon):
             out["attack"] = re.sub(r"\s", "", atk.group(1)).replace("−", "-")
         if not out["level"] and lvl:
             out["level"] = int(lvl.group(1))
+        cur["mod"] = caster_mod(mon, ABIL.get(ab.group(1).lower(), "") if ab else "",
+                                int(re.sub(r"\s", "", atk.group(1)).replace("−", "-")) if atk else None, int(dc.group(1)) if dc else None)
+        cur["all"].append(cur["mod"])
         heads = list(GROUP_RX.finditer(text))
         head_day = re.search(r"\((\d)\s*/\s*день\)", head)
         if head_day:                     # «Врождённое колдовство (1/день)»: заклинание прямо в тексте, обычно с [английским]
@@ -152,7 +159,21 @@ def parse(mon):
         out["attack"] = "+" + out["attack"]
     if not out["spells"] and not out["unknown"]:
         return None
+    out["mod"] = cur["cs"] if cur["cs"] is not None else next((m for m in cur["all"] if m is not None), 0)
     return out
+
+
+def caster_mod(mon, ability, attack, dc):
+    """Модификатор базовой характеристики заклинателя — его прибавляют к проверке «Контрзаклинания». Характеристика названа
+    в блоке колдовства — по её значению; свой враг без неё — из бонуса атаки заклинаниями или Сл минус бонус мастерства."""
+    ab = (mon or {}).get("ab") or []
+    if ability and len(ab) == 6:
+        return D.mod(ab[list(ABIL.values()).index(ability)])
+    cr = (mon or {}).get("cr_n") or 0
+    pb = (mon or {}).get("pb") or 2 + max(0, (int(-(-cr // 1)) - 1) // 4)
+    if attack is not None:
+        return attack - pb
+    return dc - 8 - pb if dc is not None else None
 
 
 def cast_info(ms, st):

@@ -113,6 +113,7 @@ ok(travel.plan(40, nums=N)["days"] < travel.plan(41, nums=N)["days"], "доро�
 ok(chase_rules.free_dashes(2, N) == 7, "погоня: 5 рывков плюс Телосложение")
 hero = client("pl", create=False).get(f"/character/{torin}").get_data(as_text=True)
 ok("Сила × 10" in hero and "1к6 за каждые 5 фт." in hero, "лист героя: грузоподъёмность и падение")
+ok('class="trk-fall" data-ft="5" data-max="20" hidden' in gm.get(f"/campaign/{cid}/party").get_data(as_text=True), "калькулятор падения у «вида урона» — по тем же числам")
 ok(EP.request_dc(N)["friendly"][1][1] == 13, "просьбы к НПС")
 ok(IP.light_minutes("Факел", N) == 120 and IP.light_minutes("Свеча", N) == 30 and IP.light_minutes("Лампа", N) == 360, "свет в сумке")
 sug = json.dumps(resource_help.suggestions_for(N), ensure_ascii=False)

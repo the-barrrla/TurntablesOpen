@@ -236,7 +236,8 @@
   function arrange(stack) {
     var els = toastEls(stack), all = stack.classList.contains('ly-all');
     var keys = els.map(function (el) { return L.toastKey(el.classList.contains('fb-toast') ? 'fb' : 't', toastText(el)); });
-    var plan = L.toastPlan(keys.map(function (k) { return {key: k}; }), TOAST_MAX, all);
+    var max = doc.querySelector('.vtt-page:not(.mode-gm)') ? 1 : TOAST_MAX;       // на поле у игрока — одна строка в шапке, карта и карточка открыты
+    var plan = L.toastPlan(keys.map(function (k) { return {key: k}; }), max, all);
     els.forEach(function (el, i) {
       el.dataset.lyKey = keys[i];
       el.classList.toggle('ly-off', plan.off.indexOf(i) >= 0);
@@ -245,7 +246,7 @@
       else if (b) b.remove();
     });
     var more = stack.querySelector(':scope > .ly-more');
-    if (plan.more || (all && els.length > TOAST_MAX)) {
+    if (plan.more || (all && els.length > max)) {
       if (!more) {
         more = doc.createElement('button'); more.type = 'button'; more.className = 'ly-more';
         more.onclick = function () { stack.classList.toggle('ly-all'); arrange(stack); };

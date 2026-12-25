@@ -113,7 +113,7 @@
     {% if is_admin %}{% set gm = c.gm %}
     <section class="gp" aria-label="Панель Мастера">
       <div class="gp-status">
-        {% if gm.ses %}<span class="gp-badge running"><i class="gp-dot"></i> {{ gm.ses.number|ses_name }} идёт с {{ gm.ses.started_at[11:16] }}</span>
+        {% if gm.ses %}<span class="gp-badge running"><i class="gp-dot"></i> {{ gm.ses.number|ses_name }} идёт с {{ gm.ses.started_at|since_dt }}</span>
         {% elif gm.last %}<span class="gp-badge">{{ gm.last.number|ses_name }} ({{ 'завершён' if gm.last.number == 0 else 'завершена' }})</span>
         {% else %}<span class="gp-badge">Сессий ещё не было</span>{% endif %}
         {% if gm.waiting %}<a class="gp-alert" href="{{ url_for('my_characters') }}" title="Герои, которых игроки отправили на согласование">{{ icon('u-user') }} На согласовании: <b>{{ gm.waiting }}</b></a>{% endif %}
@@ -136,9 +136,12 @@
         <a class="gp-tile" href="{{ url_for('rtables', cid=c.row.id) }}"><span class="gp-ic">{{ icon('u-dice') }}</span><span class="gp-tx"><b>Таблицы случайностей</b><small>встречи, сокровища, безумие, травмы, свои таблицы</small></span></a>
         <a class="gp-tile" href="{{ url_for('generators', cid=c.row.id) }}"><span class="gp-ic">{{ icon('u-chest') }}</span><span class="gp-tx"><b>Генераторы</b><small>клад, встреча, НПС, погода, названия и другие</small></span></a>
         <a class="gp-tile" href="{{ url_for('journal', cid=c.row.id) }}"><span class="gp-ic">{{ icon('u-flag') }}</span><span class="gp-tx"><b>Журнал отряда</b><small>задания и зацепки</small></span></a>
+        <a class="gp-tile" href="{{ url_for('factions', cid=c.row.id) }}"><span class="gp-ic">{{ icon('u-crest') }}</span><span class="gp-tx"><b>Фракции</b><small>гербы, отношение к отряду, кто с кем</small></span></a>
         <a class="gp-tile" href="{{ url_for('campaign_map', cid=c.row.id) }}"><span class="gp-ic">{{ icon('u-map') }}</span><span class="gp-tx"><b>Карта и поля</b><small>места и путь отряда, поля боя с фишками, показ на ТВ</small></span></a>
         <a class="gp-tile" href="{{ url_for('calendar_page', cid=c.row.id) }}"><span class="gp-ic">{{ icon('u-hourglass') }}</span><span class="gp-tx"><b>Календарь</b><small>{% set wc = world_clock(c.row) %}{{ (wc.date_short ~ ', ' ~ wc.time) if wc else 'дата и время в мире' }}</small></span></a>
         <a class="gp-tile" href="{{ url_for('tv_remote') }}"><span class="gp-ic">{{ icon('u-eye') }}</span><span class="gp-tx"><b>Пульт ТВ</b><small>показ и сцена на экране</small></span></a>
+        <a class="gp-tile" href="{{ url_for('stage', cid=c.row.id) }}"><span class="gp-ic">{{ icon('u-tv') }}</span><span class="gp-tx"><b>Сцены за столом</b><small>появление врага, прибытие, отсчёт, титры</small></span></a>
+        <a class="gp-tile" href="{{ url_for('boss_list', cid=c.row.id) }}"><span class="gp-ic">{{ icon('u-swirl') }}</span><span class="gp-tx"><b>Фазы босса</b><small>другой облик, имя и силы на пороге хитов</small></span></a>
         <a class="gp-tile" href="{{ url_for('session_ratings', cid=c.row.id) }}"><span class="gp-ic">{{ icon('u-celebrate') }}</span><span class="gp-tx"><b>Оценки сессий</b><small>как игралось: настроение и отзывы</small></span></a>
         <a class="gp-tile" href="{{ url_for('combat_reports', cid=c.row.id) }}"><span class="gp-ic">{{ icon('u-combat') }}</span><span class="gp-tx"><b>Итоги боёв</b><small>раунды, урон, лечение, разбор по ходам</small></span></a>
         <a class="gp-tile" href="{{ url_for('campaign_stats', cid=c.row.id) }}"><span class="gp-ic">{{ icon('u-dice') }}</span><span class="gp-tx"><b>Статистика кампании</b><small>урон, криты, броски к20, звания — для рекапа</small></span></a>
@@ -171,6 +174,7 @@
       </div>
       {% if not (is_admin and c.row.status == 'current') %}<p class="ht-links"><a href="{{ url_for('party', cid=c.row.id) }}">{{ icon('u-shield') }} Весь отряд, бой и НПС <span aria-hidden="true">→</span></a>
         <a href="{{ url_for('journal', cid=c.row.id) }}">{{ icon('u-flag') }} Журнал отряда <span aria-hidden="true">→</span></a>
+        {% if factions_n(c.row.id) %}<a href="{{ url_for('factions', cid=c.row.id) }}">{{ icon('u-crest') }} Фракции <span aria-hidden="true">→</span></a>{% endif %}
         <a href="{{ url_for('campaign_stats', cid=c.row.id) }}">{{ icon('u-dice') }} Статистика кампании <span aria-hidden="true">→</span></a></p>{% endif %}
     </details>
     {% endif %}
@@ -211,6 +215,8 @@
             {% if replay %}<p><button type="button" class="btn btn-small btn-ghost" data-intro-replay="{{ replay }}">▶ Пересмотреть вступление</button></p>{% endif %}
             {% if s.recap_html %}<div class="wiki">{{ s.recap_html }}</div>{% else %}<p class="muted">Рекап ещё не написан.</p>{% endif %}
             {% if s.npcs_html %}<h5>Встреченные НПС</h5><div class="wiki">{{ s.npcs_html }}</div>{% endif %}
+            {% set fm = faction_moves(c.row.id, s.row.number) if c.member or is_admin else [] %}
+            {% if fm %}{% from "_faction_moves.html" import faction_moves_list %}<h5>Фракции</h5>{{ faction_moves_list(fm) }}{% endif %}
             {% set hs = c.handouts.get(s.row.number, []) %}
             {% if hs %}<h5>{{ icon('u-portrait') }} Раздаточные материалы</h5>
               {% if is_admin %}<ul class="ho-list compact">{% for it in hs %}<li class="ho-item"><span class="ho-ic">{{ icon(it.icon) }}</span><span class="ho-main"><b>{{ it.title }}</b> <span class="muted small">({{ it.kind_name }}, {{ 'показан ' ~ it.shown ~ ' ' ~ it.shown|plural('раз', 'раза', 'раз') if it.shown else 'ещё не показан' }})</span></span></li>{% endfor %}</ul>
@@ -257,7 +263,7 @@ data-fx-key="{{ key }}" data-fx-name="{{ name }}" data-fx="{{ hp if hp is not no
 {% for m in marks or [] if m.aff and m.icon != 'u-poison' %}<span class="cond-chip" title="{{ m.label }}">{{ icon(m.icon) }} {{ m.short }}</span>{% endfor %}
 {%- endmacro %}
 {% macro cond_chips(conds, removable=False, conc=None) -%}
-{% for c in conds %}<span class="cond-chip{{ ' incap' if c.incap }}{{ ' last' if c.last }}" title="{{ c.name }}: {{ c.desc }}{{ ' · ' ~ c.until if c.until }}{{ ' · повторный ' ~ c.save if c.save }}{{ ' · последний раунд' if c.last }}">{{ icon('c-' ~ c.id) }} {{ c.name }}{% if c.rounds %} <small>{{ 'последний раунд' if c.last else c.rounds|time_left }}</small>{% elif c.until %} <small>{{ 'до начала хода' if 'начала' in c.until else 'до конца хода' }}</small>{% endif %}{% if c.save %} <small class="chip-save">{{ icon('u-dice') }}{{ c.save.split(' ')[1] }}</small>{% endif %}{% if c.full %}{{ rules_q(c.name, c.full) }}{% endif %}{% if removable %}<button type="button" class="chip-x" data-op="cond_remove" data-key="{{ c.id }}" title="Снять">×</button>{% endif %}</span>{% endfor %}
+{% for c in conds %}<span class="cond-chip{{ ' incap' if c.incap }}{{ ' last' if c.last }}" title="{{ c.name }}: {{ c.desc }}{{ ' · ' ~ c.until if c.until }}{{ ' · повторный ' ~ c.save if c.save }}{{ ' · пока держится «' ~ c.held ~ '»' if c.held }}{{ ' · последний раунд' if c.last }}">{{ icon('c-' ~ c.id) }} {{ c.name }}{% if c.rounds %} <small>{{ 'последний раунд' if c.last else c.rounds|time_left }}</small>{% elif c.until %} <small>{{ 'до начала хода' if 'начала' in c.until else 'до конца хода' }}</small>{% endif %}{% if c.save %} <small class="chip-save">{{ icon('u-dice') }}{{ c.save.split(' ')[1] }}</small>{% endif %}{% if c.full %}{{ rules_q(c.name, c.full) }}{% endif %}{% if removable %}<button type="button" class="chip-x" data-op="cond_remove" data-key="{{ c.id }}" title="Снять">×</button>{% endif %}</span>{% endfor %}
 {%- endmacro %}
 
 {# Состояния в трекере героя — вид на выбор (ui.cond, «Все настройки оформления» → «Трекер и бой»): печати, карты, ленты;
@@ -267,7 +273,7 @@ data-fx-key="{{ key }}" data-fx-name="{{ name }}" data-fx="{{ hp if hp is not no
 <div class="cond-{{ kind }}s">
 {%- for c in conds %}
 {% set left = ('последний раунд' if c.last else c.rounds|time_left) if c.rounds else (('до начала хода' if 'начала' in c.until else 'до конца хода') if c.until else '') %}
-<span class="cv-{{ kind }}{{ ' incap' if c.incap }}{{ ' last' if c.last }}" style="--h: var(--cond-{{ c.id }})" title="{{ c.name }}: {{ c.desc }}{{ ' · ' ~ c.until if c.until }}{{ ' · повторный ' ~ c.save if c.save }}{{ ' · последний раунд' if c.last }}">
+<span class="cv-{{ kind }}{{ ' incap' if c.incap }}{{ ' last' if c.last }}" style="--h: var(--cond-{{ c.id }})" title="{{ c.name }}: {{ c.desc }}{{ ' · ' ~ c.until if c.until }}{{ ' · повторный ' ~ c.save if c.save }}{{ ' · пока держится «' ~ c.held ~ '»' if c.held }}{{ ' · последний раунд' if c.last }}">
   {%- if kind == 'card' %}{% if c.incap %}<span class="cc-flag">недееспособен</span>{% endif %}<span class="cc-ic">{{ icon('c-' ~ c.id) }}</span><b>{{ c.name }}</b><small>{{ c.brief }}</small><span class="cc-left">{{ ('ещё ' ~ left) if c.rounds and not c.last else (left or 'пока не снимут') }}</span>
   {%- elif kind == 'ribbon' %}<span class="cr-medal">{{ icon('c-' ~ c.id) }}</span><b>{{ c.name }}</b>{% if left %}<span class="cr-tail">{{ left }}</span>{% endif %}
   {%- else %}<span class="cs-wax">{{ COND_WAX|safe }}{{ icon('c-' ~ c.id) }}</span><b>{{ c.name }}</b><small>{{ left or 'пока не снимут' }}</small>

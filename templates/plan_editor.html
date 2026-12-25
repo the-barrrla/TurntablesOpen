@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{# Подземелья, пещеры, дома, корабли: окно начала и редактор. Во весь экран, оболочка — как у карты мира (static/worldmap.css, townmap.css), своё — static/planmap.css.
+   Данные — static/plan/plan.js, генераторы — gen.js и соседи, правка — ops.js, рисование — things.js и draw.js, холст — editor.js, начало — start.js.
+   Сервер — turntables/plan_map.py: из плана получаются поля боя. #}
+{% block title %}{{ p.title if p else 'Новое место' }} · План{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('worldmap.css') }}"><link rel="stylesheet" href="{{ asset('townmap.css') }}"><link rel="stylesheet" href="{{ asset('planmap.css') }}">{% endblock %}
+{% block content %}
+<div class="wm-page pm-page" data-pm>
+  <script type="application/json" data-pm-cfg>{{ cfg|tojson }}</script>
+  <h1 class="sr-only">Редактор мест</h1>
+  <header class="wm-top">
+    <a class="icon-btn" href="{{ cfg.back }}" data-wm-back aria-label="Назад" data-tip="Назад">←</a>
+    <input class="wm-name" data-wm-name maxlength="70" value="{{ cfg.title }}" placeholder="Название места" aria-label="Название места" autocomplete="off">
+    <span class="wm-state" data-wm-state role="status"></span>
+    <button type="button" class="icon-btn" data-wm-undo aria-label="Отменить" data-tip="Отменить (Ctrl+Z)" disabled>{{ icon('u-undo') }}</button>
+    <button type="button" class="icon-btn wm-redo" data-wm-redo aria-label="Вернуть" data-tip="Вернуть (Ctrl+Shift+Z)" disabled>{{ icon('u-undo') }}</button>
+    <button type="button" class="btn btn-small" data-wm-done>На поле</button>
+  </header>
+  <nav class="wm-rail" data-wm-rail role="tablist" aria-label="Инструменты"></nav>
+  <div class="wm-opts" data-wm-opts></div>
+  <div class="wm-stage" data-wm-stage tabindex="0" aria-label="План: рисуйте мышью, пальцем или пером; масштаб колесом или двумя пальцами">
+    <div class="wm-world"><canvas class="wm-map"></canvas></div>
+    <canvas class="wm-over"></canvas>
+    <div class="pm-floors" data-pm-floors role="group" aria-label="Этажи" hidden></div>
+    <div class="wm-zoom">
+      <button type="button" class="icon-btn" data-wm-hand aria-pressed="false" aria-label="Двигать план" data-tip="Двигать план (пробел)">{{ icon('u-hand') }}</button>
+      <button type="button" class="icon-btn" data-wm-z="in" aria-label="Приблизить">+</button>
+      <button type="button" class="icon-btn" data-wm-z="out" aria-label="Отдалить">−</button>
+      <button type="button" class="icon-btn" data-wm-z="fit" aria-label="Весь план" data-tip="Весь план">⤢</button>
+    </div>
+    <p class="wm-hint" data-wm-hint role="status"></p>
+    <section class="wm-pop" data-wm-pop hidden aria-label="Свойства"></section>
+    <aside class="wm-side" data-wm-side hidden></aside>
+  </div>
+  <dialog class="modal modal-lg wm-dlg tm-start pm-start" data-pm-start aria-labelledby="pm-start-t">
+    <h2 id="pm-start-t">Что построить</h2>
+    <div class="wm-seg pm-kinds" role="group" aria-label="Что построить" data-pm-kinds></div>
+    <div class="tm-set" data-pm-set></div>
+    <div class="wm-tiles tm-tiles" role="radiogroup" aria-label="Варианты" data-pm-tiles></div>
+    <div class="wm-start-row">
+      <button type="button" class="btn btn-ghost" data-pm-again>{{ icon('u-dice') }} Другие варианты</button>
+      <button type="button" class="btn btn-ghost" data-pm-empty>Пустой план</button>
+      <button type="button" class="btn btn-ghost" data-pm-file>{{ icon('u-folder') }} Из файла</button>
+    </div>
+    <div class="pm-fill">
+      <div class="tm-f"><span>Что положить внутрь</span><div class="pm-sws">
+        <label class="switch"><input type="checkbox" data-want="foes" checked><span class="slider"></span> Враги</label>
+        <label class="switch"><input type="checkbox" data-want="loot" checked><span class="slider"></span> Клад</label>
+        <label class="switch"><input type="checkbox" data-want="traps" checked><span class="slider"></span> Ловушки</label></div></div>
+      <label class="pm-num">Героев <input type="number" min="1" max="12" inputmode="numeric" data-pm-heroes value="{{ cfg.party.n }}"></label>
+      <label class="pm-num">Уровень <input type="number" min="1" max="20" inputmode="numeric" data-pm-level value="{{ cfg.party.level }}"></label>
+      <label class="pm-title">Название <span class="tm-with"><input data-pm-title maxlength="70" autocomplete="off"><button type="button" class="icon-btn" data-pm-name aria-label="Придумать название" data-tip="Придумать название">{{ icon('u-dice') }}</button></span></label>
+    </div>
+    <p class="wm-err" data-pm-err role="alert" hidden></p>
+    <div class="row cm-dlg-foot"><button type="button" class="btn btn-ghost" data-pm-no>Отмена</button><button type="button" class="btn btn-ghost" data-pm-edit>Сначала поправить</button><button type="button" class="btn" data-pm-go>Построить</button></div>
+  </dialog>
+  <input type="file" data-pm-pick accept=".plan,.json,.gz" hidden>
+  <div class="wm-wait" data-wm-wait hidden role="status"><div class="wm-wait-in"><b data-wm-wait-t></b><progress max="1" value="0" data-wm-wait-p></progress></div></div>
+</div>
+<script src="{{ asset('panzoom.js') }}"></script>
+{% if cfg.site or cfg.towns %}<script src="{{ asset('townmap/town.js') }}"></script>{% endif %}
+{% for n in cfg.files %}<script src="{{ asset('plan/' ~ n ~ '.js') }}"></script>
+{% endfor %}{% endblock %}

@@ -4,6 +4,8 @@
 В шаблоне его показывает макрос xv(): число становится жирным с пунктиром, по нажатию — всплывающая подсказка.
 """
 from turntables import attunement
+from turntables import class_edits
+from turntables import class_links
 from turntables import classes_data
 from turntables import combat_rules as CR
 from turntables import dnd_data as D
@@ -86,6 +88,8 @@ def char(ch, inv=None, checks=None):
             lines.append([f"Черта «{name}»", "+1"])
         if a.get("bg"):
             lines.append([f"Предыстория «{calc['background']['name']}»", fm(a["bg"])])
+        for name, v in a.get("boon_src") or []:
+            lines.append([name, v])
         for r in passed_levels.slots(data):
             n = passed_levels.gain((data.get("asi_picks") or {}).get(r["key"]) or {"m": passed_levels.OLD}).get(a["id"])
             if n:
@@ -98,16 +102,16 @@ def char(ch, inv=None, checks=None):
         for name, v in a.get("item_src") or []:
             lines.append([f"Предмет «{name}»", v])
         lines.append(["Итого", a["score"]])
-        ex[f"ab:{a['id']}"] = E(a["name"], lines, "Максимум 24 (Дикий чемпион)." if a.get("capstone") else "Максимум обычно 20.")
+        ex[f"ab:{a['id']}"] = E(a["name"], lines, "Максимум 24 (Дикий чемпион)." if a.get("capstone") else "Максимум обычно 20. Дар поднимает его." if a.get("boon_src") else "Максимум обычно 20.")
         ex[f"mod:{a['id']}"] = E(f"Модификатор: {a['name']}", [["Значение", a["score"]], ["(значение − 10) ÷ 2, вниз", a["mod"]]])
 
     # инициатива
     lines = [["Модификатор ЛОВ", fm(mods["dex"])]]
     for name, n in D.feat_parts(calc, "init_add"):
         lines.append([f"Черта «{name}»", fm(n)])
-    if MC.lv(calc, "bard") >= 2:
+    if MC.lv(calc, "bard", "Мастер на все руки") >= 2:
         lines.append(["Мастер на все руки (½ БМ)", fm(prof // 2)])
-    elif MC.sub_lv(calc, "fighter", "champion") >= 7:
+    elif MC.sub_lv(calc, "fighter", "champion", "Выдающийся атлет") >= 7:
         lines.append(["Выдающийся атлет (½ БМ, вверх)", fm((prof + 1) // 2)])
     for label, v in calc.get("init_fx", []):
         lines.append([label, fm(v)])
@@ -133,9 +137,15 @@ def char(ch, inv=None, checks=None):
         if calc.get("speed_armor"):
             name, need, have = calc["speed_armor"]
             lines.append([f"{name}: нужна Сила {need}, у героя {have}", "−10 фт."])
+        for m in calc.get("speeds") or []:           # надетые предметы: «Сапоги странника» +10
+            if m["k"] == "walk":
+                lines += [[a, f"{b} фт."] for a, b in m["how"][1:]]
         lines.append(["Итого", f"{calc['speed']} фт."])
         ex["speed"] = E("Скорость", lines, "Бонусы «без доспехов» учитывают надетые доспех и щит. Доспех без нужной "
                                            "Силы — −10 фт. (дварфам тяжёлые доспехи скорость не снижают).")
+    for m in calc.get("speeds") or []:               # полёт, плавание, лазание, копание (turntables/speeds.py)
+        if m["k"] != "walk" and m["cost"] == 1:
+            ex[m["k"]] = E(m["name"], speed_lines(m), SPEED_NOTE[m["k"]])
     if calc.get("darkvision"):
         base = (sub or {}).get("darkvision") or (race or {}).get("darkvision")
         lines = [[sub["name"] if (sub or {}).get("darkvision") else race["name"], f"{base} фт."]] if base else []
@@ -189,8 +199,10 @@ def char(ch, inv=None, checks=None):
         ex["ac"] = E("Класс доспеха", [[p.strip(), ""] for p in inv["ac_how"].split(" + ")] + [["Итого", inv["ac"]]])
     if inv:
         ex["ac_inv"] = E("КД по снаряжению", [[p.strip(), ""] for p in inv["ac_how"].split(" + ")] + [["Итого", inv["ac"]]])
+        more = inv.get("carry_boost", 1)                 # большой размер или «Мощное телосложение» расы: вдвое, как в блоке «Тело»
         ex["carry"] = E("Грузоподъёмность", [["Сила", next(a["score"] for a in calc["abilities"] if a["id"] == "str")],
-                                             [f"× {inv.get('carry_mul', 15)} фунтов", inv["carry"]]])
+                                             [f"× {inv.get('carry_mul', 15)} фунтов", inv["carry"] // more]] +
+                        ([[f"×{more}: {inv.get('carry_why', '')}", inv["carry"]]] if more > 1 else []))
         for a in inv.get("attacks", []):
             ex[f"atk:{a['id']}"] = E(f"{a['name']}: попадание", a.get("hit_how", []) + [["Итого", a["to_hit"]]])
             ex[f"dmg:{a['id']}"] = E(f"{a['name']}: урон", a.get("dmg_how", []) + [["Итого", a["damage"]]], crit_note(a, inv.get("crit")))
@@ -220,6 +232,27 @@ def char(ch, inv=None, checks=None):
             ex.update(class_scaling(ch, mods))
     ex["hd"] = hit_dice(calc)
     return ex
+
+
+SPEED_NOTE = {
+    "fly": "Летающий падает, если его сбили с ног или скорость стала 0, а парить он не умеет. Скорость можно менять посреди хода: из новой вычитается уже пройденное.",
+    "swim": "Со своей скоростью плавания фут по воде стоит фут движения, без неё — два.",
+    "climb": "Со своей скоростью лазания фут вверх стоит фут движения, без неё — два.",
+    "burrow": "Сквозь песок, землю, грязь и лёд; сквозь камень — только если так сказано в умении."}
+
+
+def speed_lines(m):
+    """Строки пояснения одной скорости: из чего сложилась, почему сейчас не действует и что ещё её даёт."""
+    ft = lambda v: f"{v} фт." if str(v).lstrip("+−").isdigit() else v  # noqa: E731
+    lines = [[a, ft(b)] for a, b in m["how"]]
+    if m["hover"]:
+        lines.append(["Парит", "да"])
+    if m["note"]:
+        lines.append(["Когда", m["note"]])
+    lines.append(["Сейчас не действует", m["why"]] if m["off"] else ["Итого", f"{m['ft']} фт."])
+    for x in m["more"]:
+        lines.append([x["src"] or "Ещё", f"{x['ft']} фт." + (f", {x['why']}" if x["why"] and x["src"] not in x["why"] else "")])
+    return lines
 
 
 def hit_dice(calc, die=None):
@@ -274,7 +307,7 @@ def hp(calc, data, feats):
     for label, k in (calc.get("fx") or {}).get("hp_lvl", []):          # умение класса — за уровень своего класса
         per.append([label, k, (calc.get("lvl_of") or {}).get(label, lvl)])
     for name, k, n in per:
-        lines.append([f"{name}: +{k} × {n} ур.", f"+{k * n}"])
+        lines.append([f"{name}: {fm(k)} × {n} ур.", fm(k * n)])
     lines.append(["Итого по расчёту", calc["hp_auto"]])
     note = None
     try:
@@ -284,29 +317,44 @@ def hp(calc, data, feats):
     if manual:
         lines.append(["Указано вручную", manual])
         note = "Используется значение, указанное на листе вручную."
+    plus = (calc.get("boon") or {}).get("hp") or ()
+    lines += [[name, fm(v)] for name, v in plus]
+    if plus:
+        lines.append(["Итого", calc["hp"]])
     return E("Максимум хитов", lines, note)
 
 
+def hp_now(x, base, full, exhaustion, top):
+    """Расчёт максимума хитов с тем, что действует сейчас. base — по листу, full — с заклинаниями, ранами и болезнями,
+    top — нынешний: с 4-й степени истощения он вдвое меньше."""
+    if base and full != base:
+        x["l"].append(["Заклинания, раны и болезни", f"{fm(full - base)} = {full}"])
+    if top != full:
+        x["l"].append([f"Истощение {exhaustion}: вдвое меньше", top])
+    return x
+
+
 # Как получается число класса — коротко. Строка или функция (уровень, модификаторы, класс, подкласс) → строка.
-PREP_RULE = {"cleric": ("wis", "уровень жреца", lambda L: L), "druid": ("wis", "уровень друида", lambda L: L),
-             "wizard": ("int", "уровень волшебника", lambda L: L),
-             "paladin": ("cha", "половина уровня паладина (вниз)", lambda L: L // 2),
-             "artificer": ("int", "половина уровня изобретателя (вверх)", lambda L: (L + 1) // 2)}
+CLASS_OF = {"cleric": "жреца", "druid": "друида", "wizard": "волшебника", "paladin": "паладина", "artificer": "изобретателя"}
 
 
 def _prep(L, m, cid, sid):
-    ab, what, fn = PREP_RULE[cid]
-    return (f"Модификатор {SHORT[ab]} + {what}, минимум 1: {fm(m.get(ab, 0))} + {fn(L)} = "
-            f"{max(1, m.get(ab, 0) + fn(L))}. Список можно менять после долгого отдыха.")
+    ab, step = D.PREPARED_CLASSES[D.prep_of(cid, sid)]
+    what = D.PREP_PART[step] + f" {CLASS_OF.get(cid, 'класса')}" + (" (вниз)" if step > 1 else "")
+    return (f"Модификатор {SHORT[ab]} + {what}, минимум 1: {fm(m.get(ab, 0))} + {L // step} = "
+            f"{max(1, m.get(ab, 0) + L // step)}. Список можно менять после долгого отдыха.")
 
 
 def _attacks(L, m, cid, sid):
-    start = 6 if cid in ("bard", "wizard") else 5
-    return f"1 + Дополнительная атака с {start} ур." + (" Воин: ещё +1 на 11 ур. и +1 на 20 ур." if cid == "fighter" else "")
+    at = [x for x in range(2, 21) if classes_data.attacks(cid, sid, x) > classes_data.attacks(cid, sid, x - 1)]
+    if not at:
+        return "1: дополнительных атак класс не даёт."
+    more = " и ".join(f"+1 на {x} ур." for x in at[1:])
+    return f"1 + Дополнительная атака с {at[0]} ур." + (f" {'Воин' if cid == 'fighter' else 'Дальше'}: ещё {more}" if more else "")
 
 
 def _wild_shape(L, m, cid, sid):
-    if sid == "moon":
+    if class_links.level(cid, sid or "", L, "druid", "Облики круга", "moon"):
         return "Круг Луны: ПО до 1, с 6 ур. до уровня друида ÷ 3 (вниз)."
     return "ПО до ¼, без плавания и полёта; с 4 ур. до ½, без полёта; с 8 ур. до 1."
 
@@ -378,6 +426,7 @@ SCALING_RULES = {
 SLOT_RULE = {"paladin": "Полузаклинатель: ячейки как у полного заклинателя половины уровня (вниз), начиная со 2 ур.",
              "ranger": "Полузаклинатель: ячейки как у полного заклинателя половины уровня (вниз), начиная со 2 ур.",
              "artificer": "Полузаклинатель: ячейки как у полного заклинателя половины уровня с округлением вверх, уже с 1 ур.",
+             "own": "Своя таблица ячеек этого класса.",
              "third": "Треть заклинателя: ячейки как у полного заклинателя трети уровня (вниз), начиная с 3 ур."}
 
 
@@ -385,7 +434,7 @@ def scaling_rule(name, fn, lvl, mods, cid, sid):
     """Краткое правило для числа. fn(L, mods) — значение на уровне L при данных модификаторах.
     Для чисел без записанного правила пробует угадать: зависимость от характеристики, «= уровень», «= бонус мастерства»."""
     r = SCALING_RULES.get(name)
-    if r:
+    if r and (callable(r) and r in (_prep, _attacks) or name == "Бонус мастерства" or not class_edits.other_numbers(cid, sid)):
         return r(lvl, mods, cid, sid) if callable(r) else r
     val = fn(lvl, mods)
     num = lambda v: int(str(v).lstrip("+")) if str(v).lstrip("+").isdigit() else None
@@ -440,7 +489,8 @@ def class_scaling(ch, mods, whole=None):
     if whole:                       # ячейки у героя общие: shared_slots
         return ex
     slots, pact = D.spell_slots(cid, sid, lvl)
-    kind = "third" if sid in ("eldritch", "arcane_trickster") else cid
+    kind = "own" if D.own_slots(cid, sid, 1) is not None else "third" if sid in D.THIRD_CASTER_SUBCLASSES and cid not in D.FULL_CASTERS else \
+        "paladin" if cid in D.HALF_CASTERS else "artificer" if cid in D.HALF_UP_CASTERS else ""
     for i in range(len(slots)):
         ex[f"slot:{i + 1}"] = E(f"Ячейки {i + 1} круга", progression(
             lambda L: (lambda s: s[i] if len(s) > i else 0)(D.spell_slots(cid, sid, L)[0]), lvl),

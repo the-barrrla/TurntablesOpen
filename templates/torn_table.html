@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{# Стол, на котором складывают карту (turntables/torn_map.py → torn_table). Рисует static/torn-table.js, страница — static/torn-page.js #}
+{% block title %}{{ state.title }}{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('charwin.css') }}">{% endblock %}
+{% block live_cid %}{{ c.id }}{% endblock %}
+{% block content %}
+<section class="charwin cw2 turn-win trm trm-desk" id="trm-desk" data-act="{{ url_for('torn_act', tid=t.id) }}" data-state="{{ url_for('torn_state', tid=t.id) }}" data-gm="{{ 1 if who == 'gm' else '' }}">
+  <header class="cw-head"><div class="cw-headline"><h1><span data-title>{{ state.title }}</span> {{ help_q('torn') }}</h1><p class="cw-meta" data-meta></p></div>
+    <div class="cw-head-acts"><a class="btn btn-ghost" href="{{ url_for('torn_map', tid=t.id) if who == 'gm' else url_for('party', cid=c.id) }}">{{ icon('u-chev-l') }} {{ 'К карте' if who == 'gm' else 'К отряду' }}</a></div></header>
+  <div class="trm-play">
+    <div class="trm-hold" data-desk></div>
+    <div class="trm-side">
+      <div class="trm-turn" data-turn><button type="button" class="btn btn-ghost" data-spin="-30" disabled>{{ icon('u-undo') }} Влево</button><button type="button" class="btn btn-ghost" data-spin="30" disabled>Вправо {{ icon('u-undo') }}</button></div>
+      <p class="trm-say" role="status" data-say></p>
+      <div data-bag></div>
+    </div>
+  </div>
+</section>
+<script type="application/json" id="trm-data">{{ state|tojson }}</script>
+<script src="{{ asset('torn-page.js') }}" defer></script>
+{% endblock %}

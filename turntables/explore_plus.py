@@ -20,7 +20,7 @@ import json
 from flask import abort, flash, redirect, request, url_for
 
 from turntables import explain
-from turntables import race_copy
+from turntables import inventory
 from turntables import combat_rules as CR
 from turntables import rule_nums as RN
 from turntables import trap_rules as TR
@@ -107,8 +107,7 @@ def body_numbers(calc, feats=(), notes_on=None, jump=False, nums=RN.BOOK):
     base, cm, pm, fall, most = nums["jump_hi"], nums["carry"], nums["push"], nums["fall_ft"], nums["fall_max"]
     sc = {a["id"]: a["score"] for a in calc["abilities"]}
     mod = lambda k: (sc[k] - 10) // 2  # noqa: E731
-    size = ((calc.get("race") or {}).get("size") or "Средний").lower()
-    big = size.startswith(("большой", "огром")) or any("Мощное телосложение" in n for n in race_copy.names(calc.get("race"), calc.get("subrace")))
+    more, why = inventory.carry_boost(calc)            # большой размер или особенность расы: вдвое — то же число, что в «Снаряжении»
     athlete = "athlete" in set(feats or ())
     out = []
     k = 3 if jump else 1
@@ -124,12 +123,12 @@ def body_numbers(calc, feats=(), notes_on=None, jump=False, nums=RN.BOOK):
         [f"{base} + модификатор Силы", f"{base} {'+' if mod('str') >= 0 else '−'} {abs(mod('str'))} = {hi0} фт."]] +
         ([["«Прыжок» (действует): ×3", f"{hi0} × 3 = {hi} фт."]] if jump else []) + [["С места (половина)", f"{hi // 2} фт."]],
         "Дотянуться можно ещё на полтора своих роста вверх.")))
-    carry = sc["str"] * cm * (2 if big else 1)
+    carry = sc["str"] * cm * more
     out.append(("Грузоподъёмность", f"{carry} фнт.", explain.E("Грузоподъёмность", [
-        [f"Сила × {cm}", sc["str"] * cm]] + ([["×2 за большой размер или «Мощное телосложение»", carry]] if big else []))))
-    push = sc["str"] * pm * (2 if big else 1)
+        [f"Сила × {cm}", sc["str"] * cm]] + ([[f"×{more}: {why}", carry]] if more > 1 else []))))
+    push = sc["str"] * pm * more
     out.append(("Толкать, тащить, поднять", f"{push} фнт.", explain.E("Толкать, тащить, поднять", [
-        [f"Сила × {pm}", sc["str"] * pm]] + ([["×2 за размер", push]] if big else []), "Если груз больше грузоподъёмности, скорость 5 фт.")))
+        [f"Сила × {pm}", sc["str"] * pm]] + ([[f"×{more}: {why}", push]] if more > 1 else []), "Если груз больше грузоподъёмности, скорость 5 фт.")))
     breath = nums["breath"] + mod("con")
     out.append(("Задержка дыхания", f"{breath} мин." if breath >= 1 else "30 с", explain.E("Задержка дыхания", [
         [f"{nums['breath']} + модификатор Телосложения", f"{breath} мин."], ["Не меньше", "30 секунд"]])))
@@ -146,6 +145,7 @@ def install(a):
     app.jinja_env.globals.update(secret_kinds=SECRET_KINDS, trap_rules=TR, dtype_names=CR.DTYPE_RU)
     app.jinja_env.globals["attitude_names"] = ATTITUDES
     app.jinja_env.globals["request_dc"] = lambda cid: request_dc(a.campaign_rules(cid)["nums"])
+    app.jinja_env.globals["fall_nums"] = lambda cid: {k: a.campaign_rules(cid)["nums"]["fall_" + k] for k in ("ft", "max")}          # калькулятор падения у «вида урона»
 
     def jump_on(ch):
         """На герое действует «Прыжок» (метка заклинания, turntables/spell_effects.py) и срок по часам мира не вышел."""
@@ -407,6 +407,8 @@ def install(a):
         from turntables.monsters_plus import passive_perception
         if isinstance(d.get("pp"), int):
             return d["pp"], ""
+        if isinstance(d.get("pal_pp"), int):          # напарник: с его навыками и мастерством (turntables/sidekicks.py)
+            return d["pal_pp"], "лист напарника"
         mon = a.bestiary.get(d["statblock"], get_db()) if d.get("statblock") else None
         return (passive_perception(mon), "статблок «" + mon["name"] + "»") if mon else (None, "")
 

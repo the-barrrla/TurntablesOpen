@@ -27,6 +27,10 @@ ok(G.feet(sq, G.gap(sq, ogre, G.space_cells(sq, *C(4, 4), "small"))) == 5, "го
 ok(G.gap(sq, ogre, G.space_cells(sq, *C(3, 3), "medium")) == 0, "пересекающиеся пространства — 0")
 ok(G.space_cells(sq, 17.5, 17.5, "tiny") == [(0, 0)] and len(G.space_cells(sq, *C(4, 4), "huge")) == 9 and len(G.space_cells(sq, 280, 280, "gargantuan")) == 16,
    "Крошечный — в одной клетке, Огромный — 3 × 3, Громадный — 4 × 4")
+frac = dict(sq, px=47.333, py=47.333, ox=10.4, oy=8.2)
+ok(all(len(G.space_cells(frac, *(round(v + d, 2) for v in G.snap(frac, 11 * cx + 60, 13 * cy + 60, s)), s)) == max(1, int(G.SIZES[s])) ** 2
+       for s in ("tiny", "small", "medium", "large", "huge", "gargantuan") for cx in range(40) for cy in range(30) for d in (-.01, 0, .01)),
+   "клетка дробного размера: округлённое место фишки соседних клеток не цепляет")
 sq10 = dict(sq, ft=10)
 ok(G.feet(sq10, G.cells_dist(sq10, (0, 0), (3, 0))) == 30, "клетка 10 фт.: три клетки — 30 фт.")
 

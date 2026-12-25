@@ -12,6 +12,9 @@ import re
 
 from turntables import backgrounds_data
 from turntables import bestiary
+from turntables import boons
+from turntables import class_links
+from turntables import class_numbers
 from turntables import class_options
 from turntables import feats_data
 from turntables import classes_data
@@ -23,6 +26,7 @@ from turntables import subclasses_data
 from turntables import proficiencies
 from turntables import race_copy
 from turntables import race_spells
+from turntables import speeds
 from turntables.spell_catalog import load_catalog
 
 _STATIC = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "static")
@@ -139,7 +143,23 @@ HALF_UP_CASTERS = ["artificer"]          # полукастер с ячейка�
 THIRD_CASTER_SUBCLASSES = ["eldritch", "arcane_trickster"]   # используют список волшебника
 # школы заклинаний 1+ круга Мистического рыцаря и Мистического ловкача; заговоры школой не ограничены
 THIRD_CASTER_SCHOOLS = {"eldritch": ("Ограждение", "Воплощение"), "arcane_trickster": ("Очарование", "Иллюзия")}
+PACT_CLASSES = ["warlock"]            # магия договора: ячейки одного круга, возвращаются на коротком отдыхе
+BOOK_CLASSES = ["wizard"]             # готовят из своей книги, а не из всего списка класса
+SUB_MAGIC = {"eldritch": ("int", "wizard"), "arcane_trickster": ("int", "wizard")}      # магия от подкласса: характеристика и чей список
+INNATE_CAST = {"monk": "wis", "barbarian": "wis", "psi_warrior": "int", "arcane_archer": "int", "blade_of_radiance": "wis", "misfortune": "cha", "living_nightmare": "con"}      # класс без магии, а подкласс даёт заклинания: от чего их Сл и атака
+OWN_SLOTS = {}                        # своя таблица ячеек (turntables/class_forge.py): {класс или подкласс: 20 строк — сколько ячеек каждого круга}
 THIRD_FREE_LEVELS = (3, 8, 14, 20)    # на этих уровнях одно заклинание можно взять из любой школы
+
+
+def innate_spell(calc):
+    """Сл и атака заклинаний умения у класса без магии: «Огненный шар» монаха за ци — от Мудрости. Нет таких — None."""
+    sub = (calc.get("subclass") or {}).get("id")
+    ab = INNATE_CAST.get(sub) or INNATE_CAST.get((calc.get("cls") or {}).get("id"))
+    if calc.get("spell") or not ab or not calc.get("spells"):
+        return calc.get("spell")
+    a = next(x for x in calc["abilities"] if x["id"] == ab)
+    m = mod(a["score"]) + calc["prof_n"]
+    return {"ability": a["name"], "dc": 8 + m, "attack": fmt_mod(m), "gear": []}
 
 
 def third_school_status(sub_id, level, spell_ids):
@@ -149,17 +169,26 @@ def third_school_status(sub_id, level, spell_ids):
     число «свободных» выборов (3, 8, 14, 20 ур.); считаем по самим заклинаниям, поэтому при замене правило держится само.
     """
     schools = THIRD_CASTER_SCHOOLS.get(sub_id)
-    if not schools:
+    if not schools or sub_id in PREPARED_CLASSES:       # кто готовит, выбирает только из своих школ (prepare_pool)
         return None
     free = sum(1 for lv in THIRD_FREE_LEVELS if level >= lv)
     off = [i for i in dict.fromkeys(spell_ids or [])
-           if i in SPELLS_BY_ID and SPELLS_BY_ID[i]["level"] >= 1 and "wizard" in SPELLS_BY_ID[i]["classes"]
+           if i in SPELLS_BY_ID and SPELLS_BY_ID[i]["level"] >= 1 and SUB_MAGIC[sub_id][1] in SPELLS_BY_ID[i]["classes"]
            and SPELLS_BY_ID[i]["school"] not in schools]
     return {"schools": list(schools), "free": free, "off": off, "left": max(0, free - len(off))}
 
 
+def own_slots(cls_id, subcls_id, level):
+    """Строка своей таблицы ячеек для уровня или None, если таблица обычная."""
+    table = OWN_SLOTS.get(cls_id) or OWN_SLOTS.get(subcls_id)
+    return (table[min(20, level) - 1] if level > 0 else []) if table else None
+
+
 def max_spell_level(cls_id, subcls_id, level):
-    if cls_id == "warlock":
+    mine = own_slots(cls_id, subcls_id, level)
+    if mine is not None:
+        return len(mine)
+    if cls_id in PACT_CLASSES:
         return min(5, (level + 1) // 2)
     if cls_id in FULL_CASTERS:
         return min(9, (level + 1) // 2)
@@ -1042,11 +1071,16 @@ def feat_parts(calc, key):
     return [(f["name"], feat_num([f], key)) for f in feats if feat_num([f], key)]
 
 
+def with_speeds(r):
+    """Раса для конструктора: строкой все её скорости и скорости подрас («25 фт., летая 50 фт.»)."""
+    return dict(r, moves=speeds.of_race(r), subraces=[dict(s, moves=speeds.of_race(r, s)) for s in r.get("subraces") or []])
+
+
 def client_data():
     """Всё, что нужно JS-конструктору. Без чужих предложений игроков («ждёт Мастера», turntables/homebrew.py)."""
     from turntables import homebrew as HB
     return {
-        "abilities": ABILITIES, "skills": SKILLS, "races": HB.seen("race", RACES), "rarity": RARITY, "classes": CLASSES,
+        "abilities": ABILITIES, "skills": SKILLS, "races": [with_speeds(r) for r in HB.seen("race", RACES)], "rarity": RARITY, "classes": CLASSES,
         "backgrounds": HB.seen("background", BACKGROUNDS), "alignments": ALIGNMENTS,
         "feats": [dict(f, kind=feat_kind(f), req=feat_req_kind(f)) for f in HB.seen("feat", FEATS)],
         "standard_array": STANDARD_ARRAY, "point_buy_cost": POINT_BUY_COST,
@@ -1056,19 +1090,24 @@ def client_data():
         "infusions": [{k: v for k, v in i.items() if k != "full"} for i in classes_data.infusion_choices()],     # полный текст — в справочнике и листе
         "inf_groups": classes_data.INF_GROUPS,
         # компетентность от умений класса: {класс: [[уровень, сколько навыков]]} — предел ★ в конструкторе (R23)
-        "expertise_levels": {cid: [[f[0], f[3]["n"]] for f in feats if len(f) > 3 and f[3] and f[3].get("kind") == "expertise"]
-                             for cid, feats in classes_data.FEATURES.items()},
+        "expertise_levels": {place: [[f[0], f[3]["n"]] for f in feats if len(f) > 3 and f[3] and f[3].get("kind") == "expertise"]
+                             for place, feats in [*classes_data.FEATURES.items(), *((f"{c}/{s}", v) for (c, s), v in classes_data.SUBFEATURES.items())]},
         "spell_counts": {"cantrips": classes_data.CANTRIPS, "known": classes_data.KNOWN_REGULAR,
-                         "third_cantrips": classes_data.THIRD_CANTRIPS, "third_known": classes_data.THIRD_KNOWN,
+                         "subs": {k: [list(x) for x in v] for k, v in classes_data.SUB_KNOWN.items()},
                          "prepared": {k: list(v) for k, v in PREPARED_CLASSES.items()}},
         "feat_needs": feats_data.NEEDS,
+        "kin": class_links.KIN,
         "options": class_options.client_options(spell_fx), "class_picks": client_picks(),
         "extra_picks": client_extra_picks(),
         "sources": class_options.SOURCES,
         "weapons": [{k: w[k] for k in ("id", "name", "category", "ranged", "props", "damage", "dtype")}
                     for w in HB.seen_equipment()["weapons"] if w["category"] in ("simple", "martial")],          # со своим оружием Мастера
         "casters": {"full": FULL_CASTERS, "half": HALF_CASTERS, "third": THIRD_CASTER_SUBCLASSES,
-                    "half_up": HALF_UP_CASTERS},
+                    "half_up": HALF_UP_CASTERS, "pact": PACT_CLASSES, "book": BOOK_CLASSES, "sub_list": {k: v[1] for k, v in SUB_MAGIC.items()},
+                    "sub_ability": {k: v[0] for k, v in SUB_MAGIC.items()},
+                    "own": {k: [len(row) for row in v] for k, v in OWN_SLOTS.items()}},
+        "taken": {k: {f: list(v) for f, v in t.items()} for k, t in class_links.TAKEN.items()},      # книжные умения у своих классов
+        "class_columns": class_links.COLUMNS,
         "third_schools": {"schools": THIRD_CASTER_SCHOOLS, "free_levels": THIRD_FREE_LEVELS},
         "feat_levels": list(FEAT_LEVELS), "asi_levels": {"default": classes_data.DEFAULT_ASI, **classes_data.ASI_LEVELS},
         "third_free_cantrips": {f"{c}:{s}": n for (c, s), n in classes_data.THIRD_FREE_CANTRIPS.items()},
@@ -1081,7 +1120,7 @@ def _ids(names):
 
 def spell_fx(fx, lvl=0):
     """Заклинания из эффектов для JS: {"lvl", "always": {ур: [id]}, "granted": {ур: [id]}, "expanded": [id],
-    "cantrips": [id], "lists": [...]}; granted — накладываются за счёт умения, не подготавливаются."""
+    "cantrips": [id], "lists": [...], "instead": {id: id}}; granted — накладываются за счёт умения, не подготавливаются."""
     out = {}
     for one in (fx if isinstance(fx, list) else [fx] if fx else []):
         at = max(lvl, one.get("lvl") or 0)
@@ -1095,6 +1134,8 @@ def spell_fx(fx, lvl=0):
             out.setdefault("cantrips", []).extend(_ids(one["cantrips"]))
         if one.get("spell_list"):
             out.setdefault("lists", []).extend(one["spell_list"])
+        if one.get("instead"):          # замена доменного заклинания: {прежнее: новое}
+            out.setdefault("instead", {}).update({a: b for old, new in one["instead"].items() for a, b in zip(_ids([old]), _ids([new]))})
         if out:
             out["lvl"] = at
     return out
@@ -1110,8 +1151,9 @@ def client_extra_picks():
         if innate:
             res.append({"lvl": 1, "set": None, "n": 0, "feature": name,
                         "always": {str(k): _ids(v) for k, v in innate.items()}})
-        if (meta.get("fx") or {}).get("hp_lvl"):
-            res.append({"lvl": 1, "set": None, "n": 0, "feature": name, "hp_lvl": meta["fx"]["hp_lvl"]})
+        hp = class_options.hp_web(meta.get("fx"))
+        if hp:
+            res.append({"lvl": 1, "set": None, "n": 0, "feature": name, "hp_lvl": hp})
         if (meta.get("fx") or {}).get("expanded"):
             res.append(dict(spell_fx({"expanded": meta["fx"]["expanded"]}), lvl=1, set=None, n=0, feature=name))
         return res
@@ -1146,7 +1188,7 @@ def client_picks():
             sp = spell_fx(meta.get("fx"), f[0])
             if sp:
                 out.append(dict(sp, set=None, n=0, feature=f[1]))
-            hp = sum(one.get("hp_lvl", 0) for one in (meta.get("fx") if isinstance(meta.get("fx"), list) else [meta.get("fx") or {}]))
+            hp = class_options.hp_web(meta.get("fx"), f[0])
             if hp:
                 out.append({"lvl": f[0], "set": None, "n": 0, "feature": f[1], "hp_lvl": hp})
         return out
@@ -1200,7 +1242,8 @@ def race_asi_selection(data, race, sub=None):
 
 
 # Свои числа героя: ключ → (название, нижняя граница, верхняя, вид показа). Ключи — как у объяснений листа (explain.py).
-OWN_NUMS = {"speed": ("Скорость", 0, 200, "ft"), "init": ("Инициатива", -10, 30, "mod"),
+OWN_NUMS = {"speed": ("Скорость", 0, 200, "ft"), "fly": ("Полёт", 0, 300, "ft"), "swim": ("Плавание", 0, 300, "ft"),
+            "climb": ("Лазание", 0, 300, "ft"), "burrow": ("Копание", 0, 300, "ft"), "init": ("Инициатива", -10, 30, "mod"),
             "passive": ("Пассивное Восприятие", 0, 50, "n"), "dv": ("Тёмное зрение", 0, 300, "ft"),
             "spell_dc": ("Сл заклинаний", 0, 40, "n"), "spell_atk": ("Атака заклинанием", -10, 30, "mod")}
 _OWN_SV_OF = {"str": "Силы", "dex": "Ловкости", "con": "Телосложения", "int": "Интеллекта", "wis": "Мудрости", "cha": "Харизмы"}
@@ -1233,11 +1276,17 @@ def clean_own_nums(raw):
     return out
 
 
+def hp_by_level(calc):
+    """Хиты от умений, которые дают их за каждый уровень: число умения × уровень его класса. Меняется число — меняется вся сумма."""
+    return sum(v * (calc.get("lvl_of") or {}).get(label, calc["level"]) for label, v in calc["fx"].get("hp_lvl", []))
+
+
 def compute(data, worn=None):
     """Считает производные значения листа персонажа из сохранённых данных.
     worn — характеристики от надетых магических предметов (inventory.item_abilities): {"str": [(предмет, 19 или "+2")]},
     в "spell" — их прибавки к атаке и Сл заклинаний класса [(предмет, атака, Сл)]."""
     from turntables import background_edit
+    data, bn = boons.merge(data), boons.nums(data)          # дары (turntables/boons.py)
     mc = multiclass.classes(data)
     if len(mc) > 1:
         data = multiclass.sync(dict(data, level=sum(c["level"] for c in mc)))
@@ -1254,7 +1303,6 @@ def compute(data, worn=None):
     level = _int(data.get("level"), 1, 1, 20)
     prof = 2 + (level - 1) // 4
     lv_of = {c["id"]: c["level"] for c in mc}            # уровень класса; level — уровень героя
-    subs_of = {c["id"]: c["sub"] for c in mc}
 
     base = data.get("abilities_base") or {}
     extra = data.get("abilities_extra") or {}
@@ -1270,7 +1318,10 @@ def compute(data, worn=None):
     feat_asi = feat_ability_bonus(data, feats)
     bg_asi = background_edit.ability_bonus(bg, data.get("choices")) if bg else {}
     # «Дикий чемпион» варвара 20-го уровня: +4 к СИЛ и ТЕЛ, максимум для них — 24
-    capstone = {"str": 4, "con": 4} if lv_of.get("barbarian", 0) >= 20 else {}
+    has = lambda book, feat, sub="": max([class_links.level(c["id"], c["sub"], c["level"], book, feat, sub) for c in mc] or [0])   # noqa: E731
+    champion = next((c for c in mc if class_links.level(c["id"], c["sub"], c["level"], "barbarian", "Дикий чемпион") >= 20), None)
+    champ = champion and [class_numbers.value(champion["id"], champion["sub"], champion["level"], "barbarian", "Дикий чемпион", x) for x in ("plus", "cap")]
+    capstone = {"str": champ[0], "con": champ[0]} if champ else {}
     abilities = []
     scores = {}
     for a in ABILITIES:
@@ -1278,8 +1329,14 @@ def compute(data, worn=None):
         e = _int(extra.get(a["id"]), 0, -10, 20)          # воин 20 уровня поднимает 8 до 20 — это +12
         fa = sum(1 for _, x in feat_asi if x == a["id"])
         total = b + racial[a["id"]] + e + fa + bg_asi.get(a["id"], 0)
-        cb = max(0, min(capstone.get(a["id"], 0), 24 - total))
+        cb = max(0, min(capstone.get(a["id"], 0), (champ or [0, 24])[1] - total))
         total += cb
+        boon_src = []
+        for name, ab, plus, cap in bn["ab"]:          # дар: «Телосложение +2, но не выше 22»
+            up = max(total, min(cap, total + plus)) if ab == a["id"] else total
+            if up > total:
+                boon_src.append([name, fmt_mod(up - total)])
+                total = up
         # магические предметы: «+2» — не выше 20, «становится 19» — только если своё значение меньше
         own_total, item_src = total, []
         for name, v in sorted((worn or {}).get(a["id"], ()), key=lambda x: not isinstance(x[1], str)):
@@ -1289,7 +1346,7 @@ def compute(data, worn=None):
                 total = up
         scores[a["id"]] = total
         abilities.append({**a, "base": b, "racial": racial[a["id"]], "extra": e, "feat": fa, "bg": bg_asi.get(a["id"], 0),
-                          "feat_src": [n for n, x in feat_asi if x == a["id"]], "capstone": cb,
+                          "feat_src": [n for n, x in feat_asi if x == a["id"]], "capstone": cb, "boon_src": boon_src,
                           "own_score": own_total, "item_src": item_src,
                           "score": total, "mod": fmt_mod(mod(total))})
 
@@ -1298,7 +1355,7 @@ def compute(data, worn=None):
     known_en = {SPELLS_BY_ID[i]["en"] for i in data.get("spell_ids", []) if i in SPELLS_BY_ID}
     cut = hero_gifts.removed(data, race, sub)         # «Дать или убрать» у этого героя (turntables/hero_gifts.py)
     feat_rows = other_features(*hero_gifts.strip(race, sub, cut), bg, feats, data.get("choices") if isinstance(data.get("choices"), dict) else {}, mods) + \
-        hero_gifts.rows(data)
+        hero_gifts.rows(data) + boons.rows(data)
     of_class = [(c["id"], c["sub"], c["level"], hero_gifts.class_rows(classes_data.features_up_to(c["id"], c["sub"], c["level"]), cut)) for c in mc] if cls else []
     if len(of_class) > 1:
         g = class_options.gather(data, cls_id, sub_id, level, mods, feat_rows, known_en, of_class)
@@ -1328,10 +1385,10 @@ def compute(data, worn=None):
     removed = prof_sheet["removed"]                 # «Убрать у этого героя» (proficiencies.resolve)
     saves_prof = {a for a in saves_prof if f"save:{a}" not in removed}
     # «Аура защиты» паладина с 6 ур.: +ХАР (минимум +1) ко всем его спасброскам, пока он в сознании (R33)
-    aura = max(1, mod(scores["cha"])) if lv_of.get("paladin", 0) >= 6 else 0
+    aura = max(1, mod(scores["cha"])) if has("paladin", "Аура защиты") >= 6 else 0
     saves = [{"id": a["id"], "name": a["name"], "prof": a["id"] in saves_prof, "aura": aura,
-              "bonus_n": mod(scores[a["id"]]) + (prof if a["id"] in saves_prof else 0) + aura,
-              "bonus": fmt_mod(mod(scores[a["id"]]) + (prof if a["id"] in saves_prof else 0) + aura)}
+              "bonus_n": mod(scores[a["id"]]) + (prof if a["id"] in saves_prof else 0) + aura + boons.save_add(bn, a["id"]),
+              "bonus": fmt_mod(mod(scores[a["id"]]) + (prof if a["id"] in saves_prof else 0) + aura + boons.save_add(bn, a["id"]))}
              for a in ABILITIES]
     # свои числа героя: вписанное — поверх расчёта, «по правилам» — в own (лист, explain.py, проверка «не по правилам»)
     own_in, own = clean_own_nums(data.get("own_nums")), {}
@@ -1354,19 +1411,25 @@ def compute(data, worn=None):
             skill_src.setdefault(s, "раса")
     for s in data.get("skills", []):
         skill_src.setdefault(s, "выбор")
+    for s, name in bn["skills"].items():
+        skill_src.setdefault(s, name)
     for ident, sources in prof_sheet["owned"].items():
         if ident.startswith("skill:"):
             skill_src.setdefault(ident[6:], ", ".join(sources))
     for s in fx.get("skills", []) + fx.get("expert", []):
         if s in SKILLS_BY_ID:
             skill_src.setdefault(s, "класс")
+    twice = {s for s in fx.get("up_skills") or [] if s in skill_src}          # «Виртуоз»: уже владеете — бонус удваивается
+    for s in fx.get("up_skills") or []:
+        skill_src.setdefault(s, "класс")
     skill_src = {s: v for s, v in skill_src.items() if f"skill:{s}" not in removed}
-    expertise = (set(data.get("expertise") or []) | set(fx.get("expert", []))) & set(skill_src)
+    expertise = (set(data.get("expertise") or []) | set(fx.get("expert", [])) | twice) & set(skill_src)
     tool_expertise = [{"id": i, "name": TOOL_EXPERTISE[i][1], "bonus": fmt_mod(mod(scores[TOOL_EXPERTISE[i][2]]) + prof * 2)}
                       for i in dict.fromkeys(data.get("expertise") or [])
-                      if i in TOOL_EXPERTISE and TOOL_EXPERTISE[i][0] in lv_of and i in prof_sheet["owned"]]
-    jack = cls and lv_of.get("bard", 0) >= 2
-    athlete = bool(subs_of.get("fighter") == "champion" and lv_of["fighter"] >= 7)
+                      if i in TOOL_EXPERTISE and has(TOOL_EXPERTISE[i][0], "Компетентность") and i in prof_sheet["owned"]]
+    tool_expertise += [{"id": x["id"], "name": x["name"], "bonus": fmt_mod(mod(scores[x["ab"]]) + prof * 2)} for x in fx.get("tool2") or [] if x["id"] not in {t["id"] for t in tool_expertise}]
+    jack = cls and has("bard", "Мастер на все руки") >= 2
+    athlete = has("fighter", "Выдающийся атлет", "champion") >= 7
     half_prof = lambda ab: prof // 2 if jack else ((prof + 1) // 2 if athlete and ab in ("str", "dex", "con") else 0)  # noqa: E731
     skills = []
     for s in SKILLS:
@@ -1396,7 +1459,7 @@ def compute(data, worn=None):
         path = multiclass.full_path(data)                     # какой класс рос на каждом уровне: у каждого своя кость
         # прибавка за уровень: раса и черты — за уровень героя, умение класса — за уровень этого класса
         lvl_bonus = ((sub or {}).get("hp_per_level", 0) + sum(f.get("hp_per_level", 0) for f in feats)) * level + \
-            sum(v * g.get("lvl_of", {}).get(label, level) for label, v in fx.get("hp_lvl", []))
+            hp_by_level({"fx": fx, "level": level, "lvl_of": g.get("lvl_of")})
         rolls = data.get("hp_rolls") if isinstance(data.get("hp_rolls"), dict) else {}
         hp_auto = cls["hit_die"] + con
         for lv in range(2, level + 1):
@@ -1405,13 +1468,16 @@ def compute(data, worn=None):
             hp_auto += max(1, (r or hd // 2 + 1) + con)
         hp_auto = max(hp_auto + lvl_bonus, level)
     hp = _int(data.get("hp_max"), 0, 0, 999) or hp_auto
+    if hp:
+        hp += sum(v for _, v in bn["hp"])           # дар прибавляется и к вписанному вручную
 
-    speed = (sub or {}).get("speed") or (race or {}).get("speed")
+    speed = speed_base = (sub or {}).get("speed") or (race or {}).get("speed")
     if speed:
         speed += feat_num(feats, "speed_add")
     if speed:
         # бонусы с условием по доспехам (монах, варвар) входят, пока снаряжение не известно: см. inventory.apply_speed
         speed += sum(v for _, v in fx.get("speed", [])) + sum(v for _, v, _c in fx.get("speed_if", []))
+    speed_plus = (speed or 0) - (speed_base or 0) - (bn["walk"] if speed else 0)       # общая прибавка: растит и врождённые полёт, плавание, лазание (speeds.py)
     darkvision = (sub or {}).get("darkvision") or (race or {}).get("darkvision") or 0
     if fx.get("dv_plus"):
         darkvision = darkvision + max(v for _, v in fx["dv_plus"]) if darkvision else 60
@@ -1433,8 +1499,8 @@ def compute(data, worn=None):
         """Сл и атака заклинаниями класса или None. at — пометка своих чисел второго класса ("@wizard")."""
         if cls and cls.get("spellcasting"):
             sa = cls["spellcasting"]
-        elif subcls and subcls["id"] in ("eldritch", "arcane_trickster"):
-            sa = "int"
+        elif subcls and subcls["id"] in SUB_MAGIC:
+            sa = SUB_MAGIC[subcls["id"]][0]
         else:
             return None
         m = mod(scores[sa]) + prof
@@ -1461,6 +1527,8 @@ def compute(data, worn=None):
         race_nums.setdefault(i, n)
     for i, n in background_edit.spell_nums(bg, level, scores, prof, spell, data.get("spell_ids") or []).items():
         race_nums.setdefault(i, n)
+    for i, n in boons.spell_nums(data, bn, scores, prof, spell).items():
+        race_nums.setdefault(i, n)
     if not spell and race_nums:         # без магии класса свои Сл и атака — для заклинаний расы; нет и их — вписанное не действует
         first = dict(next(iter(race_nums.values())))
         mine = {}
@@ -1470,6 +1538,7 @@ def compute(data, worn=None):
             mine["attack"] = fmt_mod(own_set("spell_atk", int(first["attack"].replace("−", "-"))))
         for n in race_nums.values():
             n.update(mine)
+        boons.fixed_nums(race_nums, bn)
 
     race_name = ""
     if race:
@@ -1485,7 +1554,7 @@ def compute(data, worn=None):
         "feats": feats, "alignment": ALIGNMENTS_BY_ID.get(data.get("alignment")),
         "level": level, "prof": fmt_mod(prof), "abilities": abilities, "saves": saves,
         "skills": skills, "tool_expertise": tool_expertise, "passive": passive, "hp": hp, "hp_auto": hp_auto,
-        "prof_n": prof, "con_save_n": mod(scores["con"]) + (prof if "con" in saves_prof else 0) + (
+        "prof_n": prof, "con_save_n": mod(scores["con"]) + (prof if "con" in saves_prof else 0) + boons.save_add(bn, "con") + (
             own["sv:con"]["v"] - own["sv:con"]["auto"] if "sv:con" in own else 0),
         "own": own, "gifts": hero_gifts.sheet(data, race, sub, cut),
         # бонус к спасброску от смерти (у него нет характеристики): владение всеми спасбросками — «Алмазная душа»
@@ -1500,14 +1569,23 @@ def compute(data, worn=None):
         "expanded": sorted({sp["id"] for lv, names in (fx.get("expanded") or {}).items()
                             for sp in map(spell_by_en, names) if sp}),
         "max_spell_level": max(r["max_spell_level"] for r in recs) if recs else max_spell_level(data.get("class"), data.get("subclass"), level),
-        "speed": speed, "speed_lost": [], "darkvision": darkvision, "initiative": fmt_mod(initiative),
+        "speed": speed, "speed_plus": speed_plus, "speed_lost": [], "darkvision": darkvision, "initiative": fmt_mod(initiative),
         "spell": spell, "race_spells": race_nums, "race_spell": None if spell else next(iter(race_nums.values()), None),
         "race_name": race_name, "class_name": class_name,
         "subclass_available": bool(cls and lv_of[cls_id] >= cls["subclass_level"]),
         "hero_level": level,
+        "boon": dict({k: bn[k] for k in ("hp", "ac", "save", "slot9", "hd2")}, list=boons.given(data)),
     }
+    boons.finish(out, data)
     if recs:
         out.update(classes=recs, class_path=multiclass.path(data), lvl_of=g["lvl_of"], set_of=g["set_of"])
+    speeds.sheet(out)           # полёт, плавание, лазание, копание; доспехи и предметы добавит inventory.apply_speed
+    if any(k in own_in for k in speeds.ORDER[1:]):
+        auto = {m["k"]: m["ft"] for m in speeds.owned(out["speeds"], off=False)}
+        for k in speeds.ORDER[1:]:
+            if k in own_in:
+                own_set(k, auto.get(k))
+        speeds.sheet(out)
     return out
 
 
@@ -1757,15 +1835,22 @@ def other_features(race, sub, bg, feats, choices=None, mods=None):
 # Подготовка заклинаний (R24): характеристика и на что делится уровень в формуле «модификатор + уровень».
 # Волшебник готовит из своей книги, остальные — из всего списка класса; «всегда подготовленные» в лимит не входят.
 PREPARED_CLASSES = {"cleric": ("wis", 1), "druid": ("wis", 1), "wizard": ("int", 1), "paladin": ("cha", 2), "artificer": ("int", 2)}
+PREP_PART = {1: "уровень", 2: "половина уровня", 3: "треть уровня"}
 SPELL_MODES = {"cantrip": "заговор", "known": "известно", "book": "в книге", "prepared": "подготовлено",
                "always": "всегда подготовлено", "granted": "от умения"}
 
 
-def prepared_limit(cls_id, level, mods):
+def prep_of(cls_id, sub_id=None):
+    """Чья запись о подготовке действует: класса или подкласса, который даёт магию классу без неё (свои подклассы, class_forge.py).
+    None — заклинания не готовят."""
+    return cls_id if cls_id in PREPARED_CLASSES else sub_id if cls_id and sub_id in PREPARED_CLASSES else None
+
+
+def prepared_limit(cls_id, level, mods, sub_id=None):
     """Сколько заклинаний класс готовит на день: модификатор + уровень (паладин и изобретатель — половина уровня),
     минимум 1. None — класс заклинания не готовит (или паладин 1 уровня)."""
-    spec = PREPARED_CLASSES.get(cls_id)
-    if not spec or (cls_id == "paladin" and level < 2):
+    spec = PREPARED_CLASSES.get(prep_of(cls_id, sub_id))
+    if not spec or not max_spell_level(cls_id, sub_id, max(1, level)):
         return None
     return max(1, mods.get(spec[0], 0) + level // spec[1])
 
@@ -1777,14 +1862,14 @@ def split_prepared(data):
     подготовленное должно быть в книге; у остальных классов подготовки нет."""
     if multiclass.is_multi(data):
         return multiclass.sync(data)
-    cls_id = data.get("class")
+    cls_id = prep_of(data.get("class"), data.get("subclass"))
     lev = lambda i: i in SPELLS_BY_ID and SPELLS_BY_ID[i]["level"] > 0      # noqa: E731
     raw = data.get("prepared_ids") if isinstance(data.get("prepared_ids"), list) else []
     prep = [i for i in dict.fromkeys(x for x in raw if isinstance(x, str)) if lev(i)]
     ids = data.get("spell_ids") if isinstance(data.get("spell_ids"), list) else []
-    if cls_id not in PREPARED_CLASSES:
+    if not cls_id:
         prep = []
-    elif cls_id == "wizard":
+    elif cls_id in BOOK_CLASSES:
         prep = [i for i in prep if i in ids]
     else:
         prep += [i for i in dict.fromkeys(ids) if lev(i) and i not in prep]
@@ -1794,17 +1879,21 @@ def split_prepared(data):
 
 
 def prepared_info(data, g, level, cls_id, mods):
-    """Подготовка заклинаний героя: {limit, have, ids, book, ability, half} или None, если класс заклинания не готовит.
-    have — без «всегда подготовленных» (они в лимит не входят)."""
-    if cls_id not in PREPARED_CLASSES:
+    """Подготовка заклинаний героя: {limit, have, ids, book, ability, step, part, list} или None, если класс заклинания не готовит.
+    have — без «всегда подготовленных» (они в лимит не входят); step и part — на что делится уровень и как это назвать;
+    list — чей список, если магию даёт подкласс."""
+    sub_id = data.get("subclass")
+    key = prep_of(cls_id, sub_id)
+    if not key:
         return None
-    d = split_prepared({"class": cls_id, "spell_ids": data.get("spell_ids"), "prepared_ids": data.get("prepared_ids")})
+    d = split_prepared({"class": cls_id, "subclass": sub_id, "spell_ids": data.get("spell_ids"), "prepared_ids": data.get("prepared_ids")})
     always = {sp["id"] for lv, names in (g["fx"].get("always") or {}).items() if lv <= level
               for sp in map(spell_by_en, names) if sp}
     ids = [i for i in d["prepared_ids"] if i not in always]
-    ab = PREPARED_CLASSES[cls_id][0]
-    return {"limit": prepared_limit(cls_id, level, mods), "have": len(ids), "ids": ids, "book": cls_id == "wizard",
-            "ability": next(a["name"] for a in ABILITIES if a["id"] == ab), "half": PREPARED_CLASSES[cls_id][1] == 2}
+    ab, step = PREPARED_CLASSES[key]
+    return {"limit": prepared_limit(cls_id, level, mods, sub_id), "have": len(ids), "ids": ids, "book": key in BOOK_CLASSES,
+            "ability": next(a["name"] for a in ABILITIES if a["id"] == ab), "step": step, "part": PREP_PART[step],
+            "list": "" if key == cls_id else CLASSES_BY_ID[SUB_MAGIC[key][1]]["name"]}
 
 
 def prepare_pool(data, calc, tce=True, banned=()):
@@ -1812,17 +1901,18 @@ def prepare_pool(data, calc, tce=True, banned=()):
     открытыми умениями списками) до доступного круга. «Всегда подготовленные» и выданные умениями не предлагаются.
     tce=False — Мастер выключил дополнительные списки Tasha: их заклинания не предлагаются.
     banned — заклинания, запрещённые в кампании (выключенные книги и отдельные заклинания): тоже не предлагаются."""
-    cls_id = (calc.get("cls") or {}).get("id")
-    if cls_id not in PREPARED_CLASSES:
+    cls_id = prep_of((calc.get("cls") or {}).get("id"), (calc.get("subclass") or {}).get("id"))
+    if not cls_id:
         return []
     fixed = {sp["id"] for sp in calc["spells"] if sp["mode"] in ("always", "granted")}
     top = calc.get("max_spell_level") or 0
-    if cls_id == "wizard":
+    if cls_id in BOOK_CLASSES:
         pool = [SPELLS_BY_ID[i] for i in dict.fromkeys(data.get("spell_ids") or []) if i in SPELLS_BY_ID]
     else:
-        lists, expanded = {cls_id} | set(calc.get("spell_lists") or []), set(calc.get("expanded") or [])
-        pool = [sp for sp in SPELLS if (lists & set(sp["classes"]) or sp["id"] in expanded)
-                and (tce or not tce_spell(sp, cls_id) or sp["id"] in expanded)]
+        own, schools = SUB_MAGIC[cls_id][1] if cls_id in SUB_MAGIC else cls_id, THIRD_CASTER_SCHOOLS.get(cls_id)
+        lists, expanded = {own} | set(calc.get("spell_lists") or []), set(calc.get("expanded") or [])
+        pool = [sp for sp in SPELLS if sp["id"] in expanded or lists & set(sp["classes"]) and (tce or not tce_spell(sp, own))
+                and (not schools or sp["school"] in schools)]
     return sorted((sp for sp in pool if 1 <= sp["level"] <= top and sp["id"] not in fixed and sp["id"] not in banned),
                   key=lambda x: (x["level"], x["name"]))
 
@@ -1841,7 +1931,8 @@ def _plural(n, forms):
 def cast_way(spec, sp, each_key=None):
     """Способ накладывания из краткой записи данных: {"id", "label", "slot": None | "any" | "pact" | "manual",
     "res": ключ ресурса или None, "n": сколько списать, "note", "econ": чем тратится ход, если не временем заклинания}. each_key — ключ собственного счётчика заклинания
-    (запись "each"). slot="manual" — способ не размечен: траты игрок указывает сам."""
+    (запись "each"). slot="manual" — способ не размечен: траты игрок указывает сам.
+    spec["up"] — на сколько кругов выше своего заклинание сработает без ячейки: в ответе id с «+N» и "lv" — круг."""
     if spec == "slot":
         return {"id": "slot", "label": "ячейкой", "slot": "any", "res": None, "n": 0, "note": ""}
     if spec == "free":
@@ -1857,12 +1948,25 @@ def cast_way(spec, sp, each_key=None):
     key, n = spec["res"], spec.get("n", 1)
     n = max(1, sp["level"]) if n == "level" else n
     pact = spec.get("slot") == "pact"
+    up = spec.get("up", 0)
     if key in RES_UNITS:
-        label = f"за {n} {_plural(n, RES_UNITS[key])}"
+        label = f"за {n} {_plural(n, RES_UNITS[key])}" + (f", {sp['level'] + up} кругом" if up else "")
     else:
         label = "ячейкой договора, свой счётчик" if pact else "без ячейки, свой счётчик"
-    return {"id": ("pact+" if pact else "") + f"res:{key}", "label": label, "slot": "pact" if pact else None,
-            "res": key, "n": n, "note": spec.get("note", ""), **({"econ": spec["econ"]} if spec.get("econ") else {})}
+    return {"id": ("pact+" if pact else "") + f"res:{key}" + (f"+{up}" if up else ""), "label": label, "slot": "pact" if pact else None,
+            "res": key, "n": n, "note": spec.get("note", ""), **({"econ": spec["econ"]} if spec.get("econ") else {}), **({"lv": sp["level"] + up} if up else {})}
+
+
+def ki_ups(specs, sp, level):
+    """Заклинание монаха за ци крепнет от лишних ци («grow» в способе): по кругу за каждое, если само растёт с кругом.
+    Всего на заклинание — 3 ци с 5 уровня, 4 с 9, 5 с 13, 6 с 17."""
+    out = []
+    for x in specs:
+        out.append(x)
+        if isinstance(x, dict) and x.get("grow") and sp.get("higher") and level >= 5:
+            top = min(6, 3 + (level - 5) // 4)
+            out += [dict(x, n=n, up=n - x["n"]) for n in range(x["n"] + 1, top + 1) if sp["level"] + n - x["n"] <= 9]
+    return out
 
 
 def class_spells(data, g, level, cls_id=None, gifts=True):
@@ -1874,7 +1978,8 @@ def class_spells(data, g, level, cls_id=None, gifts=True):
     ways — способы накладывания (cast_way): чем платить за заклинание в окне действия; source — источник для подписи.
     gifts=False — без данного этому герою: у мультикласса оно не от класса."""
     out, seen = [], {}
-    d = split_prepared({"class": cls_id, "spell_ids": data.get("spell_ids"), "prepared_ids": data.get("prepared_ids")})
+    prepares = bool(prep_of(cls_id, data.get("subclass")))
+    d = split_prepared({"class": cls_id, "subclass": data.get("subclass"), "spell_ids": data.get("spell_ids"), "prepared_ids": data.get("prepared_ids")})
     prepared = set(d["prepared_ids"])
     fx_cast = g["fx"].get("spells_cast") or {}
     always_src = g["fx"].get("always_src") or {}
@@ -1897,21 +2002,21 @@ def class_spells(data, g, level, cls_id=None, gifts=True):
     def from_fx(sp, default):
         """Способы из данных умения (spells_cast) или default, если умение их не задаёт."""
         specs = fx_cast.get(sp["en"].lower()) if sp else None
-        return [cast_way(x, sp) for x in (specs or default)] if sp else []
+        return [cast_way(x, sp) for x in ki_ups(specs or default, sp, level)] if sp else []
 
     for set_id, ids in g["chosen"].items():
         spec = class_options.OPTIONS.get(set_id, {})
         if spec.get("type") == "spell":
             tag = spec["name"]
             cf = (g["chosen"].get(spec.get("class_from")) or [None])[0]
-            if cf in CLASSES_BY_ID:      # R21: характеристика заклинаний черты — по выбранному классу
+            if cf in CLASSES_BY_ID and not spec.get("own_ab"):      # R21: характеристика заклинаний черты — по выбранному классу
                 ab = CLASSES_BY_ID[cf].get("spellcasting")
                 tag += f" — {CLASSES_BY_ID[cf]['name'].lower()}, " + next((a["name"] for a in ABILITIES if a["id"] == ab), "")
             for i in ids:
                 sp = SPELLS_BY_ID.get(i)
                 if sp:
                     cast = spec.get("cast") or (["free"] if sp["level"] == 0 else ["slot"])
-                    add(sp, tag, [cast_way(x, sp, f"{set_id}_{i}") for x in cast])
+                    add(sp, tag, [cast_way(x, sp, f"{set_id}_{i}") for x in cast if not isinstance(x, dict) or level >= x.get("lvl", 0)])
     for name in g["fx"].get("cantrips", []):
         add(spell_by_en(name), "умение класса", [cast_way("free", None)])
     swaps = data.get("subclass_swaps") or {}
@@ -1955,7 +2060,7 @@ def class_spells(data, g, level, cls_id=None, gifts=True):
             sp["mode"] = "always" if sp["tag"].startswith("всегда подготовлено") else "granted"
         elif sp["level"] == 0:
             sp["mode"] = "cantrip"
-        elif cls_id in PREPARED_CLASSES:
+        elif prepares:
             sp["mode"] = "prepared" if sp["id"] in prepared else "book"
         else:
             sp["mode"] = "known"
@@ -1965,7 +2070,7 @@ def class_spells(data, g, level, cls_id=None, gifts=True):
         # не подготовленный ритуал из книги — только ритуалом
         if sp["id"] in regular or not sp["ways"]:
             own = "free" if sp["level"] == 0 else "ritual" if sp["ritual_only"] else "slot" if sp["castable"] else None
-            if sp["tag"] and sp["level"] > 0 and cls_id in PREPARED_CLASSES and sp["id"] not in prepared:
+            if sp["tag"] and sp["level"] > 0 and prepares and sp["id"] not in prepared:
                 own = None      # заклинание умения, которое игрок сам не подготовил: только способом умения
             if own and all(w["id"] != own for w in sp["ways"]):
                 sp["ways"].insert(0, cast_way(own, sp))
@@ -2089,7 +2194,10 @@ FULL_CASTER_SLOTS = [
 def spell_slots(cls_id, subcls_id, level):
     """Ячейки заклинаний: (список количеств по кругам, ячейки договора (кол-во, круг) или None)."""
     level = max(1, min(20, int(level or 1)))
-    if cls_id == "warlock":
+    mine = own_slots(cls_id, subcls_id, level)
+    if mine is not None:
+        return mine, None
+    if cls_id in PACT_CLASSES:
         count = 1 if level == 1 else 2 if level <= 10 else 3 if level <= 16 else 4
         return [], (count, min(5, (level + 1) // 2))
     if cls_id in FULL_CASTERS:
@@ -2106,39 +2214,55 @@ def spell_slots(cls_id, subcls_id, level):
 def class_resources(calc):
     """Счётчики самого класса: [(ключ, название, максимум, отдых)] — calc глазами этого класса (multiclass.parts)."""
     lvl = calc["level"]
-    cls = (calc["cls"] or {}).get("id")
+    cls, sub = (calc["cls"] or {}).get("id"), (calc.get("subclass") or {}).get("id") or ""
     score = {a["id"]: a["score"] for a in calc["abilities"]}
-    cha = max(1, mod(score["cha"]))
-    out = []
-    if cls == "barbarian":
-        rage = 2 if lvl < 3 else 3 if lvl < 6 else 4 if lvl < 12 else 5 if lvl < 17 else 6 if lvl < 20 else 99
-        out.append(("rage", "Ярость", rage, "long"))
-    if cls == "bard":
-        out.append(("inspiration", "Вдохновение барда", cha, "short" if lvl >= 5 else "long"))
-    if cls == "cleric" and lvl >= 2:
-        out.append(("channel", "Божественный канал", 1 if lvl < 6 else 2 if lvl < 18 else 3, "short"))
-    if cls == "druid" and lvl >= 2:
-        out.append(("wildshape", "Дикий облик", 99 if lvl >= 20 else 2, "short"))   # Архидруид — без ограничений
-    if cls == "fighter":
-        out.append(("second_wind", "Второе дыхание", 1, "short"))
-        if lvl >= 2:
-            out.append(("action_surge", "Всплеск действий", 2 if lvl >= 17 else 1, "short"))
-        if lvl >= 9:
-            out.append(("indomitable", "Упорство", 1 if lvl < 13 else 2 if lvl < 17 else 3, "long"))
-    if cls == "monk" and lvl >= 2:
-        out.append(("ki", "Ци", lvl, "short"))
-    if cls == "paladin":
-        out.append(("lay_on_hands", "Наложение рук (хиты)", 5 * lvl, "long"))
-        out.append(("divine_sense", "Божественное чувство", 1 + max(0, mod(score["cha"])), "long"))
-        if lvl >= 3:
-            out.append(("channel", "Божественный канал", 1, "short"))
-    if cls == "sorcerer" and lvl >= 2:
-        out.append(("sorcery", "Единицы чародейства", lvl, "long"))
-    if cls == "wizard":
-        out.append(("arcane_recovery", "Магическое восстановление", 1, "long"))
-    if cls == "artificer" and lvl >= 7:
-        out.append(("flash_of_genius", "Вспышка гения", max(1, mod(score["int"])), "long"))
+    out, top = [], lvl
+    c = class_numbers.numbers(top, {a: mod(n) for a, n in score.items()}, calc.get("prof_n"))
+
+    def has(book, feat, since=1):
+        """Есть ли умение книжного класса — у него самого или у своего класса, который его взял; lvl — уровень для его чисел."""
+        nonlocal lvl
+        lvl = class_links.level(cls, sub, top, book, feat)
+        return lvl >= since
+
+    def add(key, name, book, feat, since=1):
+        """Счётчик умения: сколько раз и когда вернётся — книжное или то, что поставил Мастер."""
+        if has(book, feat, since):
+            out.append((key, name, *(class_numbers.value(cls, sub, top, book, feat, x, c=c) for x in ("uses", "reset"))))
+    add("rage", "Ярость", "barbarian", "Ярость")
+    add("inspiration", "Вдохновение барда", "bard", "Вдохновение барда")
+    add("channel", "Божественный канал", "cleric", "Божественный канал", 2)
+    add("wildshape", "Дикий облик", "druid", "Дикий облик", 2)            # Архидруид — без ограничений
+    add("second_wind", "Второе дыхание", "fighter", "Второе дыхание")
+    add("action_surge", "Всплеск действий", "fighter", "Всплеск действий", 2)
+    add("indomitable", "Упорство", "fighter", "Упорство", 9)
+    add("ki", "Ци", "monk", "Ци", 2)
+    add("lay_on_hands", "Наложение рук (хиты)", "paladin", "Наложение рук")
+    add("divine_sense", "Божественное чувство", "paladin", "Божественное чувство")
+    add("channel", "Божественный канал", "paladin", "Священная клятва", 3)
+    add("sorcery", "Единицы чародейства", "sorcerer", "Источник магии", 2)
+    add("arcane_recovery", "Магическое восстановление", "wizard", "Магическое восстановление")
+    add("flash_of_genius", "Вспышка гения", "artificer", "Вспышка гения", 7)
     return out
+
+
+def counter_for(rows, name, title=lambda r: r["name"]):
+    """Счётчик умения среди rows: сперва точное имя, потом «Удача» → «Удача плута» и «Божественный канал (жрец)» → «Божественный канал».
+    Только целыми словами: у «Божественной кары» запаса «Божественного чувства» нет."""
+    name = name.lower()
+
+    def head(whole, part):
+        return bool(part) and whole.startswith(part) and not whole[len(part):len(part) + 1].isalnum()
+    for fits in (lambda t: t == name, lambda t: head(t, name), lambda t: head(name, t)):
+        found = next((r for r in rows if fits(title(r).lower())), None)
+        if found is not None:
+            return found
+    return None
+
+
+def filled(p):
+    """Сколько в счётчике, пока его никто не трогал: полный запас, а у копилки (reset «zero», «Эссенция рун») — 0."""
+    return 0 if len(p) > 3 and p[3] == "zero" else p[2]
 
 
 def resource_presets(data, calc):

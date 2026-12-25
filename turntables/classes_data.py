@@ -10,13 +10,12 @@ import textwrap
 
 from turntables import class_options
 from turntables.class_options import P, FIGHTER_STYLES, PALADIN_STYLES, RANGER_STYLES
-from turntables import infusion_texts, subclasses_data
+from turntables import class_links, class_numbers as CN, infusion_texts, subclasses_data
 
 ASI = "Увеличение характеристик"
 ASI_DESC = "+2 к одной характеристике или +1 к двум (не выше 20) — или черта вместо этого."
 TEXT = lambda hint: {"kind": "text", "hint": hint}   # noqa: E731
 M = lambda **kw: kw   # noqa: E731
-MONK_SPEED = [0, 10, 10, 10, 10, 15, 15, 15, 15, 20, 20, 20, 20, 25, 25, 25, 25, 30, 30, 30]
 
 FEATURES = {
     "artificer": [
@@ -38,7 +37,7 @@ FEATURES = {
     "barbarian": [
         (1, "Ярость", "Бонусным действием: преимущество на проверки и спасброски СИЛ, бонус к урону атак СИЛ, сопротивление дробящему, колющему и рубящему урону. 1 минута.",
          M(fx={"notes": {"ab:str": "в ярости — с преимуществом", "sv:str": "в ярости — с преимуществом"},
-               "atk": {"extra": [("str_melee", lambda c: f"в ярости +{2 if c.lvl < 9 else 3 if c.lvl < 16 else 4} к урону")]},
+               "atk": {"extra": [("str_melee", lambda c: f"в ярости +{CN.die_of(c, 'barbarian', 'Ярость', field='dmg')} к урону")]},
                "resist": ["в ярости — дробящий, колющий, рубящий (Ярость)"]})),
         (1, "Защита без доспехов", "Без доспехов КД = 10 + ЛОВ + ТЕЛ (щит можно)."),
         (2, "Безрассудная атака", "Решаете перед первой атакой хода: в этот ход все ваши рукопашные атаки по Силе — с преимуществом, "
@@ -108,7 +107,7 @@ FEATURES = {
         (1, "Боевые искусства", "Безоружные удары и оружие монаха с ЛОВ; кость боевых искусств; бонусный безоружный удар после атаки."),
         (2, "Ци", "Очки ци = уровень, восстанавливаются на коротком отдыхе: шквал ударов, терпеливая оборона, шаг ветра."),
         (2, "Движение без доспехов", "Бонус к скорости без доспехов и щита (растёт с уровнем).",
-         M(fx={"speed_if": (lambda c: MONK_SPEED[c.lvl - 1], "no_armor_shield")})),
+         M(fx={"speed_if": (lambda c: CN.die_of(c, "monk", "Движение без доспехов", field="speed_if"), "no_armor_shield")})),
         (3, "Монастырская традиция", "Выбор монастырской традиции."),
         (3, "Отражение снарядов", "Реакцией уменьшаете урон от дальнобойной атаки на 1к10 + ЛОВ + уровень; если до 0 — можно метнуть снаряд обратно за 1 ци."),
         (4, "Медленное падение", "Реакцией уменьшаете урон от падения на 5 × уровень."),
@@ -268,12 +267,25 @@ THIRD_KNOWN = [0, 0, 3, 4, 4, 4, 5, 6, 6, 7, 8, 8, 9, 10, 10, 11, 11, 11, 12, 13
 THIRD_FREE_CANTRIPS = {("rogue", "arcane_trickster"): 1}
 
 
+# магия от подкласса: сколько заговоров и заклинаний игрок выбирает на каждом уровне класса
+SUB_KNOWN = {"eldritch": (THIRD_CANTRIPS, THIRD_KNOWN), "arcane_trickster": (THIRD_CANTRIPS, THIRD_KNOWN)}
+
+
+def spell_table(cls_id, sub_id, level):
+    """Сколько заговоров и заклинаний 1+ круга игрок выбирает по таблицам: (заговоры | None, заклинания | None). У класса с
+    книгой (волшебник) второе число — самое малое в книге; None — выбора нет: заклинания готовят или магии нет."""
+    from turntables import dnd_data as D
+    if sub_id in D.THIRD_CASTER_SUBCLASSES and cls_id not in CANTRIPS:
+        return tuple(t[level - 1] or None for t in SUB_KNOWN[sub_id])
+    known = KNOWN_REGULAR[cls_id][level - 1] if cls_id in KNOWN_REGULAR else 6 + 2 * (level - 1) if cls_id in D.BOOK_CLASSES else None
+    return CANTRIPS[cls_id][level - 1] if cls_id in CANTRIPS else None, known
+
+
 def free_cantrips(cls_id, sub_id, level):
     """Сколько заговоров из таблицы класса игрок не выбирает (они даны умением подкласса)."""
     return THIRD_FREE_CANTRIPS.get((cls_id, sub_id), 0) if level >= 3 else 0
 
 
-INVOCATIONS = [0, 2, 2, 2, 3, 3, 4, 4, 5, 5, 5, 6, 6, 6, 7, 7, 7, 8, 8, 8]
 
 INFUSIONS = [
     {"id": "enhanced_focus", "name": "Улучшенная магическая фокусировка", "level": 2, "desc": "Жезл, посох или палочка: +1 к броскам атаки заклинаниями (+2 с 10 ур.), игнорирует половинное укрытие. Настройка."},
@@ -396,83 +408,110 @@ def asi_levels(cls_id):
     return ASI_LEVELS.get(cls_id, DEFAULT_ASI)
 
 
+# «Дополнительная атака» книжных классов и подклассов: [(с какого уровня, сколько атак действием «Атака»)]
+ATTACKS = {**{c: ((5, 2),) for c in ("barbarian", "monk", "paladin", "ranger", "artificer/armorer", "artificer/battlesmith")},
+           **{c: ((6, 2),) for c in ("bard/valor", "bard/swords", "wizard/bladesinging")}, "fighter": ((5, 2), (11, 3), (20, 4))}
+
+
+def attacks(cls_id, sub_id, level):
+    """Сколько атак даёт действие «Атака» по умениям класса и подкласса; своим классам их задаёт Мастер (class_links.ATTACKS)."""
+    return max([class_links.attacks(cls_id, sub_id, level)] +
+               [n for place in class_links.own(cls_id, sub_id) if place not in class_links.ATTACKS for at, n in ATTACKS.get(place, ()) if level >= at])
+
+
 def _dice(n, d):
     return f"{n}к{d}"
 
 
 def scaling(cls_id, sub_id, level, ability_mods=None, hero=None):
     """Числа, которые растут с уровнем: [(название, значение)]. level — уровень класса, hero — уровень героя, если другой."""
-    L = max(1, min(20, int(level)))
+    from turntables import dnd_data as D
+    top = L = max(1, min(20, int(level)))
     mods = ability_mods or {}
+    c = class_options.context(top, mods, hero, cls_id, sub_id)
     out = [("Бонус мастерства", f"+{2 + ((hero or L) - 1) // 4}")]
-    if cls_id == "barbarian":
-        rages = [2, 2, 3, 3, 3, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 6, 6, 6, "∞"][L - 1]
-        out += [("Ярость", f"{rages} раз(а) за долгий отдых"), ("Урон ярости", "+2" if L < 9 else "+3" if L < 16 else "+4")]
-        if L >= 9:
-            out.append(("Сильный критический удар", f"+{1 if L < 13 else 2 if L < 17 else 3} кость"))
-    if cls_id == "bard":
-        out.append(("Кость вдохновения", "к6" if L < 5 else "к8" if L < 10 else "к10" if L < 15 else "к12"))
-        if L >= 2:
-            out.append(("Песнь отдыха", "к6" if L < 9 else "к8" if L < 13 else "к10" if L < 17 else "к12"))
-    if cls_id == "cleric" and L >= 2:
-        out.append(("Божественный канал", f"{1 if L < 6 else 2 if L < 18 else 3} раз(а) за отдых"))
-        if L >= 5:
-            out.append(("Уничтожение нежити", "ПО ≤ " + ("1/2" if L < 8 else "1" if L < 11 else "2" if L < 14 else "3" if L < 17 else "4")))
-    if cls_id == "druid" and L >= 2:
-        if sub_id == "moon":
-            cr = "1" if L < 6 else str(L // 3)
-        else:
-            cr = "1/4" if L < 4 else "1/2" if L < 8 else "1"
-        out.append(("Дикий облик", f"ПО ≤ {cr}" + ("" if L >= 8 else ", без полёта" + ("" if L >= 4 else " и плавания"))))
-    if cls_id == "fighter":
-        if L >= 2:
-            out.append(("Всплеск действий", f"{2 if L >= 17 else 1} за короткий отдых"))
-        if L >= 9:
-            out.append(("Упорство", f"{1 if L < 13 else 2 if L < 17 else 3} за долгий отдых"))
-    if cls_id in ("barbarian", "fighter", "monk", "paladin", "ranger") or (cls_id == "bard" and sub_id in ("valor", "swords")) or \
-            (cls_id == "artificer" and sub_id in ("armorer", "battlesmith")) or (cls_id == "wizard" and sub_id == "bladesinging"):
-        start = 6 if cls_id in ("bard", "wizard") else 5
-        attacks = 1 + (L >= start) + (cls_id == "fighter" and L >= 11) + (cls_id == "fighter" and L >= 20)
-        out.append(("Атак за действие «Атака»", str(attacks)))
-    if cls_id == "monk":
-        out.append(("Кость боевых искусств", "к4" if L < 5 else "к6" if L < 11 else "к8" if L < 17 else "к10"))
-        if L >= 2:
-            out += [("Ци", str(L)), ("Движение без доспехов", f"+{[0, 10, 10, 10, 10, 15, 15, 15, 15, 20, 20, 20, 20, 25, 25, 25, 25, 30, 30, 30][L - 1]} фт.")]
-    if cls_id == "paladin":
-        out.append(("Наложение рук", f"{5 * L} хитов за долгий отдых"))
-        if L >= 6:
-            out.append(("Радиус аур", "10 фт." if L < 18 else "30 фт."))
-    if cls_id == "rogue":
-        out.append(("Скрытая атака", _dice((L + 1) // 2, 6)))
-    if cls_id == "sorcerer" and L >= 2:
-        out += [("Единицы чародейства", str(L)), ("Вариантов метамагии", str(0 if L < 3 else 2 if L < 10 else 3 if L < 17 else 4))]
-    if cls_id == "warlock":
-        out.append(("Таинственных воззваний", str(INVOCATIONS[L - 1])))
-        if L >= 11:
-            out.append(("Таинственный арканум", ", ".join(f"{c} круг" for c, lv in ((6, 11), (7, 13), (8, 15), (9, 17)) if L >= lv)))
-    if cls_id == "artificer" and L >= 2:
-        known = 4 if L < 6 else 6 if L < 10 else 8 if L < 14 else 10 if L < 18 else 12
-        out += [("Известных инфузий", str(known)), ("Предметов с инфузией", str(known // 2))]
-        out.append(("Предметов для настройки", str(3 if L < 10 else 4 if L < 14 else 5 if L < 18 else 6)))
-        if L >= 7:
-            out.append(("Вспышка гения", f"{max(1, mods.get('int', 0))} за долгий отдых"))
-    if cls_id in CANTRIPS:
-        out.append(("Известных заговоров", str(CANTRIPS[cls_id][L - 1])))
-    elif (cls_id, sub_id) in (("fighter", "eldritch"), ("rogue", "arcane_trickster")) and L >= 3:
-        out.append(("Известных заговоров", str(THIRD_CANTRIPS[L - 1] + free_cantrips(cls_id, sub_id, L))))
-    if cls_id in SPELLS_KNOWN:
-        out.append(("Известных заклинаний", str(KNOWN_REGULAR[cls_id][L - 1])))
+
+    def has(book, feat, since=1, sub=""):
+        """Есть ли умение книжного класса — у него самого или у своего, который его взял; L — уровень для его чисел."""
+        nonlocal L
+        L = class_links.level(cls_id, sub_id or "", top, book, feat, sub)
+        return L >= since
+    num = lambda book, feat, field, sub="": CN.value(cls_id, sub_id or "", top, book, feat, field, sub, c)          # noqa: E731
+    die = lambda *a: CN.short(num(*a))                                                                         # noqa: E731
+    rest = lambda *a: {"short": "короткий отдых", "long": "долгий отдых"}[num(*a, "reset")]                    # noqa: E731
+    if has("barbarian", "Ярость"):
+        uses = num("barbarian", "Ярость", "uses")
+        out += [("Ярость", f"{'∞' if uses == 99 else uses} раз(а) за {rest('barbarian', 'Ярость')}"), ("Урон ярости", f"+{num('barbarian', 'Ярость', 'dmg')}")]
+    if has("barbarian", "Сильный критический удар", 9):
+        out.append(("Сильный критический удар", f"+{num('barbarian', 'Сильный критический удар', 'n')} кость"))
+    if has("bard", "Вдохновение барда"):
+        out.append(("Кость вдохновения", die("bard", "Вдохновение барда", "die")))
+    if has("bard", "Песнь отдыха", 2):
+        out.append(("Песнь отдыха", die("bard", "Песнь отдыха", "die")))
+    if has("cleric", "Божественный канал", 2):
+        out.append(("Божественный канал", f"{num('cleric', 'Божественный канал', 'uses')} раз(а) за отдых"))
+    if has("cleric", "Уничтожение нежити", 5):
+        out.append(("Уничтожение нежити", "ПО ≤ " + num("cleric", "Уничтожение нежити", "cr")))
+    if has("druid", "Дикий облик", 2):
+        moon = class_links.level(cls_id, sub_id or "", top, "druid", "Облики круга", "moon")
+        cr = num("druid", "Облики круга", "cr", "moon") if moon else num("druid", "Дикий облик", "cr")
+        no = [w for w, f in (("полёта", "fly"), ("плавания", "swim")) if L < num("druid", "Дикий облик", f)]
+        out.append(("Дикий облик", f"ПО ≤ {cr}" + (", без " + " и ".join(no) if no else "")))
+    if has("fighter", "Всплеск действий", 2):
+        out.append(("Всплеск действий", f"{num('fighter', 'Всплеск действий', 'uses')} за {rest('fighter', 'Всплеск действий')}"))
+    if has("fighter", "Упорство", 9):
+        out.append(("Упорство", f"{num('fighter', 'Упорство', 'uses')} за {rest('fighter', 'Упорство')}"))
+    if any(table.get(place) for place in class_links.own(cls_id, sub_id) for table in (ATTACKS, class_links.ATTACKS)):
+        out.append(("Атак за действие «Атака»", str(attacks(cls_id, sub_id, top))))
+    if has("monk", "Боевые искусства"):
+        out.append(("Кость боевых искусств", die("monk", "Боевые искусства", "die")))
+    if has("monk", "Ци", 2):
+        out.append(("Ци", str(num("monk", "Ци", "uses"))))
+    if has("monk", "Движение без доспехов", 2):
+        out.append(("Движение без доспехов", f"+{num('monk', 'Движение без доспехов', 'speed_if')} фт."))
+    if has("paladin", "Наложение рук"):
+        out.append(("Наложение рук", f"{num('paladin', 'Наложение рук', 'uses')} хитов за {rest('paladin', 'Наложение рук')}"))
+    if has("paladin", "Аура защиты", 6):
+        out.append(("Радиус аур", f"{num('paladin', 'Аура защиты', 'ft')} фт."))
+    if has("rogue", "Скрытая атака"):
+        out.append(("Скрытая атака", num("rogue", "Скрытая атака", "dice")))
+    if has("sorcerer", "Источник магии", 2):
+        out.append(("Единицы чародейства", str(num("sorcerer", "Источник магии", "uses"))))
+    chosen = {}                                             # метамагия, воззвания: сколько выбирает игрок — из описаний умений
+    for f in features_up_to(cls_id, sub_id, top):
+        for p in (f[3] or {}).get("picks", []):
+            if not p.get("lvl") or top >= p["lvl"]:
+                chosen[p["set"]] = chosen.get(p["set"], 0) + (p["n"] or 0)
+    if has("sorcerer", "Метамагия") and L >= 2:
+        out.append(("Вариантов метамагии", str(chosen.get("metamagic", 0))))
+    if has("warlock", "Таинственные воззвания"):
+        out.append(("Таинственных воззваний", str(chosen.get("invocation", 0))))
+    if has("warlock", "Таинственный арканум", 11):
+        out.append(("Таинственный арканум", ", ".join(f"{n} круг" for n, lv in ((6, 11), (7, 13), (8, 15), (9, 17)) if L >= lv)))
+    if has("artificer", "Инфузии", 2):
+        plus = sum(class_options._ev(one.get("inf_plus"), c) or 0 for f in features_up_to(cls_id, sub_id, top) for one in [(f[3] or {}).get("fx")] if isinstance(one, dict))          # «Улучшенный боевой кулак»
+        out += [("Известных инфузий", str(num("artificer", "Инфузии", "known"))), ("Предметов с инфузией", str(int(num("artificer", "Инфузии", "items")) + plus))]
+        more = [num("artificer", f, "attune") for f, lv in (("Знаток магических предметов", 10), ("Мастер магических предметов", 14),
+                                                            ("Повелитель магических предметов", 18)) if has("artificer", f, lv)]
+        out.append(("Предметов для настройки", str(3 + sum(more))))
+    if has("artificer", "Вспышка гения", 7):
+        out.append(("Вспышка гения", f"{num('artificer', 'Вспышка гения', 'uses')} за {rest('artificer', 'Вспышка гения')}"))
+    L = top
+    by_sub = sub_id in D.THIRD_CASTER_SUBCLASSES and cls_id not in CANTRIPS
+    want_c, want_s = spell_table(cls_id, sub_id, L)
+    if want_c is not None:
+        out.append(("Известных заговоров", str(want_c + (free_cantrips(cls_id, sub_id, L) if by_sub else 0))))
+    if want_s is not None and cls_id not in D.BOOK_CLASSES:
+        out.append(("Известных заклинаний", str(want_s)))
         if cls_id == "bard" and MAGIC_SECRETS[L - 1]:
             out.append(("Тайны магии (входят в известные по таблице)", str(MAGIC_SECRETS[L - 1])))
-    elif (cls_id, sub_id) in (("fighter", "eldritch"), ("rogue", "arcane_trickster")) and L >= 3:
-        out.append(("Известных заклинаний", str(THIRD_KNOWN[L - 1])))
-    if cls_id == "wizard":
-        out.append(("Заклинаний в книге (минимум)", str(6 + 2 * (L - 1))))
-    prep = {"cleric": ("wis", L), "druid": ("wis", L), "wizard": ("int", L), "paladin": ("cha", L // 2),
-            "artificer": ("int", L // 2)}
-    if cls_id in prep and (cls_id != "paladin" or L >= 2):
-        ab, add = prep[cls_id]
-        out.append(("Готовите заклинаний", str(max(1, mods.get(ab, 0) + add))))
+    if cls_id in D.BOOK_CLASSES:
+        out.append(("Заклинаний в книге (минимум)", str(want_s)))
+    prep = D.prepared_limit(cls_id, L, mods, sub_id)
+    if prep is not None:
+        out.append(("Готовите заклинаний", str(prep)))
+    for place in class_links.own(cls_id, sub_id):           # свои столбцы таблицы уровней
+        out += [(name, vals[L - 1]) for name, vals in class_links.COLUMNS.get(place, ()) if vals[L - 1]]
     # сколько вариантов известно (из выборов умений) и особые числа подкласса
     feats = features_up_to(cls_id, sub_id, L)
     for set_id, title in PICK_COUNTS:
@@ -482,7 +521,6 @@ def scaling(cls_id, sub_id, level, ability_mods=None, hero=None):
             out.append((title, str(n)))
     sub = subclasses_data.SUBCLASSES_BY_KEY.get((cls_id, sub_id))
     if sub and sub.get("scale"):
-        c = class_options.context(L, mods, hero)
         out += [(k, str(v)) for k, v in sub["scale"](c)]
     return out
 
@@ -509,11 +547,11 @@ def features_at(cls_id, sub_id, level):
 import re as _re
 ACT_NAMES = {"action": "действие", "bonus": "бонусное действие", "reaction": "реакция", "special": "особое",
              "passive": "пассивное"}
-_BONUS = _re.compile(r"бонусн\w* действи\w*")
-_REACT = _re.compile(r"\bреакци(ей|ю)\b")
-_ACTION = _re.compile(r"(?<!бонусным )\bдействием\b|\b(1|одно) действие\b(?! «)")
+_BONUS = _re.compile(r"бонусн\w* действи\w*", _re.I)                 # «Бонусным действием» часто стоит в начале фразы
+_REACT = _re.compile(r"\bреакци(ей|ю)\b", _re.I)
+_ACTION = _re.compile(r"(?<!бонусным )\bдействием\b|\b(1|одно) действие\b(?! «)", _re.I)
 _SPEND = _re.compile(r"потрат\w+ (\w+ )?(ячейк|единиц|ци\b|очк|кост|использован)|можете использовать (это|данное) умение|"
-                     r"количество раз|раз(а)? (до|за) (окончания )?(коротк|продолжительн)|не можете (снова|повторно)")
+                     r"количество раз|раз(а)? (до|за) (окончания )?(коротк|продолжительн)|не можете (снова|повторно)", _re.I)
 # умения-«владения» и выборы: в окне действия им не место, даже если в тексте есть «действием»
 _PASSIVE_PREFIX = ("Увеличение характеристик", "Использование заклинаний", "Магия договора", "Дополнительная атака",
                    "Тайны магии", "Дополнительные тайны магии", "Компетентность", "Боевой стиль", "Дополнительный боевой стиль",
@@ -525,7 +563,7 @@ _PASSIVE_PREFIX = ("Увеличение характеристик", "Испо�
                    "Происхождение чародея", "Путь дикости", "Коллегия бардов", "Воинский архетип",
                    "Монастырская традиция", "Архетип следопыта", "Архетип плута")
 # разобранные вручную: решения игрока без слова «действие» в тексте и умения с ним, но пассивные по сути
-ACT_OVERRIDES = {"Безрассудная атака": "special", "Магическое восстановление": "special", "Божественная кара": "special",
+ACT_OVERRIDES = {"Песнь отдыха": "passive", "Безрассудная атака": "special", "Магическое восстановление": "special", "Божественная кара": "special",
                  "Разрушительные заклинания": "passive",      # не своё действие: галочка в заклинании (окно «Действие», resources_plus.py)
                  "Скрытая атака": "special", "Ошеломляющий удар": "special", "Защита без доспехов": "passive",
                  "Движение без доспехов": "passive", "Энергетические удары": "passive", "Надёжный талант": "passive",
@@ -539,6 +577,8 @@ CONC_RX = _re.compile(r"(как если бы|как при)\s+(вы\s+)?кон�
 
 def activation(name, text, meta=None):
     """Как умение применяется: action / bonus / reaction / special (с ресурсом или по решению) / passive."""
+    if (meta or {}).get("econ"):               # сказано прямо (мастерская классов): гадать по тексту не нужно
+        return meta["econ"]
     if name in ACT_OVERRIDES:
         return ACT_OVERRIDES[name]
     if name.startswith(_PASSIVE_PREFIX):

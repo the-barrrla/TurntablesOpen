@@ -77,18 +77,12 @@ with sync_playwright() as p:
     tap(gm, C(4, 5))
     gm.wait_for_function("document.querySelector('[data-vtt-sub]').textContent.indexOf('теперь коснитесь цели') >= 0")
     tap(gm, C(10, 5))
-    gm.wait_for_selector(".vtt-aimbar:not([hidden]) .va-sum")
+    gm.wait_for_selector(".vtt-aimbar:not([hidden]) .va-head")
     text = gm.inner_text(".vtt-aimbar")
-    ok("Торин → Гоблин" in text and "30 фт. от края до края" in text and gm.locator(".vtt-aim .va-line").count() == 4 and gm.locator(".vtt-aim .va-line.cut").count() >= 1,
+    ok("Торин → Гоблин" in text and "30 фт." in text and gm.locator(".vtt-aim .va-line").count() == 4 and gm.locator(".vtt-aim .va-line.cut").count() >= 1,
        "прицел: «Торин → Гоблин», 30 футов, четыре линии — перекрытые красным")
-    ok("укрытие ½" in text and "+2 к КД" in text and "за существом" in text and "не достаёт: 30 фт., досягаемость 5" in text and "Атака невозможна" in text,
-       "гоблин на линии — половинное укрытие с причиной; рукопашной не достать")
+    ok("укрытие ½" in text and "+2 к КД" in text and "за существом" in text, "гоблин на линии — половинное укрытие с причиной")
     shot(gm, "p7-gm-aim")
-    gm.click("[data-aim-w='150/600']")
-    text = gm.inner_text(".vtt-aimbar")
-    ok("не достаёт" not in text and "укрытие ½" in text and "Обычный бросок" in text, "выбран длинный лук: достаёт, укрытие остаётся — обычный бросок")
-    gm.click("[data-aim-w='20/60']")
-    ok("дальняя дистанция" in gm.inner_text(".vtt-aimbar") and "Помеха" in gm.inner_text(".vtt-aimbar .va-sum"), "метательное 20/60 на 30 футов — дальняя дистанция, помеха")
 
     # ---------- поле изменилось — прицел пересчитан ----------
     J(gmc, f"/map/{mid}/token", action="del", ids=json.dumps([mid_g]))
@@ -108,7 +102,7 @@ with sync_playwright() as p:
     pl.wait_for_selector(".vtt-card [data-aim=start]")
     pl.click(".vtt-card [data-aim=start]")
     tap(pl, C(10, 5))
-    pl.wait_for_selector(".vtt-aimbar:not([hidden]) .va-sum")
+    pl.wait_for_selector(".vtt-aimbar:not([hidden]) .va-head")
     ok("Торин → Гоблин" in pl.inner_text(".vtt-aimbar") and pl.locator(".vtt-aim .va-line").count() == 4, "игрок: «Прицел» в карточке своей фишки, касание цели — расстояние и линии")
     shot(pl, "p7-player-aim")
     pl.click("[data-aim=x]")

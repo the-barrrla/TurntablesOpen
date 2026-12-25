@@ -69,6 +69,13 @@ uid.update({r["username"]: r["id"] for r in q("SELECT id, username FROM users")}
 # --- новая книга лежит у Мастера, игроки её не видят ---
 bid = gmdo("newBook")["made"]["id"]
 gmdo("bookSet", book=bid, set={"title": "Дневник смотрителя", "author": "Орсо", "cover": {"c": "ink", "ic": "u-eye"}})
+for col in ("#c8a24b", "violet"):
+    gmdo("bookSet", book=bid, set={"cover": {"c": col}})
+    ok(q("SELECT color FROM books WHERE id = ?", (bid,))[0]["color"] == col, "цвет обложки сохранён: " + col)
+for col in ("#fff", "#12345G", '#123456"><b>', "red;x", 5):
+    gmdo("bookSet", book=bid, set={"cover": {"c": col}})
+    ok(q("SELECT color FROM books WHERE id = ?", (bid,))[0]["color"] == "violet", f"чужое вместо цвета не принимается: {col}")
+gmdo("bookSet", book=bid, set={"cover": {"c": "ink", "ic": "u-eye"}})
 c1, im = upload(gm)
 ok(c1 == 200 and BK.IMG.match(im["img"]) and im["t"] == "Лист 7", "картинка страницы загружена, имя файла стало названием")
 ITEMS = [{"t": "Начало", "text": "ОТКРЫТОЕ-1"}, {"t": "ВЫРВАНО-А", "text": "СЕКРЕТ-А", "st": "torn"}, {"t": "ВЫРВАНО-Б", "text": "СЕКРЕТ-Б", "st": "torn"},

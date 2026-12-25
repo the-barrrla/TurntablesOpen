@@ -1,0 +1,95 @@
+/* Игры в таверне на телевизоре, продолжение (static/tavern-tv-more.js): карты, три доски, дорожка, напёрстки, кулачный круг.
+   Холст тот же, 1920×1080 (tavern-games-tv.css), поэтому размеры в px. */
+.tgv-n { line-height: 1; }
+.tgv-dots i.win { border-color: var(--tgv-ok); background: var(--tgv-ok); }
+.tgv-target .now { fill: none; stroke: #fff3c4; stroke-width: 5; stroke-dasharray: 9 6; }
+.tgv-mid .tgv-aim { position: absolute; bottom: 22px; font-size: 40px; font-weight: 700; color: #fff0d2; }
+.tgv-mugs .tgv-n { align-self: center; }
+
+/* карты */
+.tgv-card { display: block; width: 68px; height: auto; filter: drop-shadow(0 6px 10px rgb(0 0 0 / .6)); animation: tgv-pop .5s var(--tgv-ease) backwards; }
+.tgv-flight { display: flex; justify-content: center; }
+.tgv-flight:not([style*="--n:1"], [style*="--n:2"], [style*="--n:3"]) > * + * { margin-left: -26px; }
+.tgv[data-game=ante] .tgv-big { grid-auto-flow: column; gap: 12px; }
+.tgv-ante { display: grid; justify-items: center; gap: 20px; }
+.tgv-ante .pot { display: grid; gap: 4px; }
+.tgv-ante .pot small { font-size: 32px; color: #f0d9b4; }
+.tgv-ante .pot b { font: 700 110px/1 var(--font-num, var(--font-head)); color: var(--tgv-gold); }
+.tgv-hand { display: flex; gap: 14px; }
+.tgv-hand > .tgv-card { width: 92px; }
+.tgv[data-game=ante]:not([data-phase=lobby]) .tgv-mid { top: 520px; height: 330px; }
+
+.tgv[data-game=ante]:not([data-phase=lobby]) .tgv-bank { top: 884px; }
+
+/* три доски */
+.tgv[data-game=chess]:not([data-phase=lobby]) .table, .tgv[data-game=rats]:not([data-phase=lobby]) .table { display: none; }
+.tgv[data-game=chess]:not([data-phase=lobby]) .tgv-mid { left: 0; top: 116px; width: 1920px; height: auto; gap: 40px; }
+.tgv-tiers { display: grid; grid-template-columns: repeat(3, 612px); gap: 22px; }
+.tgv-tiers p { margin-bottom: 8px; font: 700 40px/1.1 var(--font-head); color: var(--h); }
+.tgv-tiers > div { --l: #e3cf9f; --d: #a5824a; --f: #6b4a24; --h: #ffd98a; }
+.tgv-tiers > [data-l="2"] { --l: #dceef8; --d: #7fb0ce; --f: #2f6c92; --h: #a9dcff; }
+.tgv-tiers > [data-l="0"] { --l: #bba39c; --d: #6b4f4a; --f: #57271e; --h: #ffab8f; }
+.tgv-board { display: grid; grid-template-columns: repeat(12, 49px); padding: 10px 12px; border-radius: 14px; background: var(--f); box-shadow: 0 18px 40px rgb(0 0 0 / .6); }
+.tgv-board > i { display: grid; place-items: center; height: 49px; background: var(--l); }
+.tgv-board > .d { background: var(--d); }
+.tgv-board > .last { background: #ffd84a; }
+.tgv-board > .check { background: #ff6d4d; }
+.tgv-board .tgv-pc { width: 44px; height: 44px; }
+.tgv-took { display: flex; flex-wrap: wrap; justify-content: center; max-width: 420px; }
+.tgv[data-game=chess] .tgv-big:has(.tgv-took:empty) { display: none; }
+.tgv-took .tgv-pc { width: 38px; height: 38px; margin: -2px; }
+.tgv[data-game=chess]:not([data-phase=lobby]) .tgv-seat { width: 440px; margin-left: -220px; }
+
+/* крысиная дорожка */
+.tgv[data-game=rats]:not([data-phase=lobby]) .tgv-mid { left: 90px; top: 120px; width: 1740px; height: 770px; }
+.tgv[data-game=rats]:not([data-phase=lobby]) .tgv-bank { top: 900px; }
+.tgv-track { display: grid; align-content: center; gap: 18px; width: 100%; height: 100%; }
+.tgv-track > div { position: relative; display: grid; grid-template-columns: 400px 1fr 130px; align-items: center; gap: 26px; }
+.tgv-track .who { display: flex; align-items: center; gap: 18px; min-width: 0; text-align: left; font-size: 34px; line-height: 1.1; }
+.tgv-track .tgv-ava { flex: none; width: 104px; height: 104px; }
+.tgv-track .tgv-ava > b { font-size: 50px; }
+.tgv-track .lane { position: relative; height: 122px; border-radius: 16px; background: repeating-linear-gradient(90deg, transparent 0 calc(12.5% - 3px), rgb(255 224 170 / .2) 0 12.5%), linear-gradient(#7a4b28, #57331a); box-shadow: inset 0 6px 14px rgb(0 0 0 / .45); }
+.tgv-track .lane::after { content: ""; position: absolute; right: 0; top: 0; width: 26px; height: 100%; border-radius: 0 16px 16px 0; background: repeating-conic-gradient(#fff6e2 0 25%, #20140c 0 50%) 0 0 / 26px 26px; }
+.tgv-track .lane i { position: absolute; bottom: 12px; left: calc((100% - 210px) * var(--at, 0)); width: 190px; transition: left 1.2s cubic-bezier(.45, 0, .25, 1); }
+.tgv-rat { display: block; width: 100%; height: auto; overflow: visible; filter: drop-shadow(0 8px 6px rgb(0 0 0 / .5)); }
+.tgv-track .go .tgv-rat { animation: tgv-hop .24s ease-in-out infinite alternate; }
+.tgv-track .go .leg { animation: tgv-leg .16s linear infinite alternate; transform-origin: 50% 0; transform-box: fill-box; }
+.tgv-track .go .leg:is(.f, .b2) { animation-direction: alternate-reverse; }
+.tgv-track .ft { font: 700 58px/1 var(--font-num, var(--font-head)); text-align: right; font-variant-numeric: tabular-nums; }
+.tgv-track .turn .who b, .tgv-track .luck .who b { color: var(--tgv-gold); }
+.tgv-track .luck .lane { outline: 5px solid var(--tgv-gold); }
+.tgv-track .out { opacity: .4; }
+.tgv-track[data-n=many] { gap: 8px; }
+.tgv-track[data-n=many] .lane { height: 84px; }
+.tgv-track[data-n=many] .lane i { width: 140px; bottom: 8px; left: calc((100% - 160px) * var(--at, 0)); }
+.tgv-track[data-n=many] .tgv-ava { width: 76px; height: 76px; }
+@keyframes tgv-hop { to { transform: translateY(-9px) rotate(-3deg); } }
+@keyframes tgv-leg { from { transform: rotate(-34deg); } to { transform: rotate(34deg); } }
+
+/* напёрстки */
+.tgv[data-game=shell]:not([data-phase=lobby]) .tgv-mid { top: 500px; height: 290px; }
+.tgv-shell { position: relative; isolation: isolate; width: 960px; height: 280px; }
+.tgv-shell > * { position: absolute; left: 375px; top: 22px; width: 210px; transition: transform .3s linear; text-decoration: none; }
+.tgv-shell > u { z-index: 0; transition: none; }
+.tgv-shell > u .lid { display: none; }
+.tgv-shell > u[hidden] { display: none; }
+.tgv-cupx { display: block; width: 100%; height: auto; overflow: visible; }
+.tgv-shell .lid { transition: transform .45s var(--tgv-ease); }
+.tgv-shell .up .lid { transform: translate(6px, -52px) rotate(12deg); }
+
+/* кулачный круг */
+.tgv[data-game=fist]:not([data-phase=lobby]) .tgv-mid { top: 420px; height: 420px; }
+.tgv[data-game=fist]:not([data-phase=lobby]) .tgv-ava { width: 260px; height: 260px; }
+.tgv[data-game=fist]:not([data-phase=lobby]) .tgv-ava > b { font-size: 130px; }
+.tgv[data-game=fist]:not([data-phase=lobby]) .tgv-seat { width: 440px; margin-left: -220px; margin-top: -130px; }
+.tgv[data-game=fist]:not([data-phase=lobby]) .tgv-nm { margin-top: 14px; }
+.tgv-fight { position: relative; display: grid; place-items: center; align-content: center; gap: 8px; width: 760px; height: 400px; }
+.tgv-fight .burst { position: absolute; left: 180px; top: -20px; width: 400px; height: 400px; animation: tgv-land .45s var(--tgv-ease); }
+.tgv-fight .burst path { fill: #a8431f; }
+.tgv-fight .burst.hard { left: 110px; top: -90px; width: 540px; height: 540px; }
+.tgv-fight .burst.hard path { fill: #d8401f; }
+.tgv-fight .sums { position: relative; display: flex; align-items: center; gap: 28px; font: 700 150px/1 var(--font-num, var(--font-head)); color: #fff3dc; }
+.tgv-fight .sums i { font-style: normal; font-size: 90px; }
+.tgv-fight .sums .best { color: #ffe27a; }
+.tgv-fight p { position: relative; font-size: 46px; font-weight: 700; }
+.tgv-seat.ko .tgv-ava { rotate: 78deg; }

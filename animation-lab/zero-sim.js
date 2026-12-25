@@ -65,7 +65,7 @@
     /** opts.options — варианты записок, как их даёт сайт (zero_flow.options(): классы и расы с id и подрасами).
         С ними движок говорит с настоящей страницей игрока на планшете репетиции: она пишет id, а не слова. */
     constructor(opts = {}) {
-      this.opts = Object.assign({n: 4, classRepeat: false, raceRepeat: true, mystery: false, title: 'Тени над Невервинтером', sign: SIGN, room: 'masks', level: 1}, opts);
+      this.opts = Object.assign({n: 4, classRepeat: false, raceRepeat: true, mystery: false, title: 'Тени над Невервинтером', sign: SIGN, room: 'masks', vessel: 'bowl', back: 'moons', level: 1}, opts);
       this.opts.n = Math.max(3, Math.min(CAST.length, +this.opts.n || 4));
       this.now = this.opts.now || (() => Date.now());
       this.rnd = this.opts.rnd || Math.random;
@@ -222,7 +222,7 @@
       const opened = !!OPEN[this.phase], mine = this.slipOf(kind, uid);
       if (opened && mine && mine.state === 'folded') return this.refuse('Новая записка уже сложена: она ляжет на стол, когда сложат все.');
       if (opened && (!mine || !(mine.state === 'burnt' || mine.state === 'returned'))) return this.refuse('Записка уже на столе.');
-      if (!opened && mine && mine.state === 'thrown') return this.refuse('Записка уже в чаше. Чтобы переписать, сначала достаньте её.');
+      if (!opened && mine && mine.state === 'thrown') return this.refuse('Записка уже брошена. Чтобы переписать, сначала достаньте её.');
       if (opened && this.lotLeft() > 0) return this.refuse('Экран ещё тянет жребий.');
       if (label !== undefined) {
         if (!this.byLabel[kind].has(label)) return this.refuse('Такой записки не бывает: выберите ' + (kind === 'class' ? 'класс' : 'расу и её разновидность') + '.');
@@ -244,7 +244,7 @@
     /** Игрок достаёт записку из чаши, пока её не перемешали, — чтобы переписать. */
     takeSlip(uid) {
       const kind = this.kind(), mine = kind ? this.slipOf(kind, uid) : null;
-      if (!kind || OPEN[this.phase] || !mine || mine.state !== 'thrown') return this.refuse('Записку уже не достать: чашу перемешали.');
+      if (!kind || OPEN[this.phase] || !mine || mine.state !== 'thrown') return this.refuse('Записку уже не достать: записки перемешали.');
       mine.state = 'draft';
       this.write(null, {type: 'take'});
       return {ok: true};
@@ -305,7 +305,7 @@
       if (act === 'shuffle') {
         if (OPEN[phase]) return this.refuse('Чашу уже перемешали.');
         const thrown = rows.filter(s => s.state === 'thrown');
-        if (!thrown.length) return this.refuse('В чаше пока нет ни одной записки.');
+        if (!thrown.length) return this.refuse('Пока не брошено ни одной записки.');
         this.slips[kind] = thrown;
         shuffled(thrown.map((_, i) => i), this.rnd).forEach((pos, i) => { thrown[i].pos = pos; });
         this.rules[kind] = this.opts[kind + 'Repeat']; this.opened[kind] = this.now(); this.count[kind] = thrown.length;
@@ -313,7 +313,7 @@
         this.write(kind + '_open', {type: 'shuffle', kind});
         return {ok: true};
       }
-      if (!OPEN[phase]) return this.refuse('Сначала перемешайте чашу.');
+      if (!OPEN[phase]) return this.refuse('Сначала перемешайте записки.');
       if (this.revealLeft() > 0) return this.refuse('Записки ещё раскрываются на экране.');
       const forbid = !this.allowed(kind), groups = forbid ? this.conflicts(rows) : {};
       const at = pos => rows.find(s => s.pos === pos) || null;
@@ -494,7 +494,7 @@
         return out;
       }
       const rows = this.slips[kind], ev = this.event;
-      const out = {phase: this.phase, rev: this.rev, kind, title: this.opts.title, sign: this.opts.sign,
+      const out = {phase: this.phase, rev: this.rev, kind, title: this.opts.title, sign: this.opts.sign, vessel: this.opts.vessel,
                    total: this.expected(kind).length, thrown: rows.filter(s => ON_TABLE.includes(s.state)).length, round: this.round[kind],
                    level: this.opts.level, strip: kind === 'race' ? this.slips.class.filter(s => s.state === 'accepted').map(s => s.label).sort((a, b) => a.localeCompare(b, 'ru')) : [],
                    event: ev ? ['n', 'type', 'pos', 'win', 'kind'].reduce((o, k) => { if (ev[k] !== undefined) o[k] = ev[k]; return o; }, {}) : null};
@@ -525,7 +525,7 @@
         if (veiled && !h.veiled) item.cell = 'tv-pc-' + h.id;
         out.push(item);
       });
-      return out.length ? {sign: this.opts.sign, list: out} : null;
+      return out.length ? {sign: this.opts.sign, back: this.opts.back, list: out} : null;
     }
     /** Строка отряда на экране: известные герои и «?» на месте тайных. */
     party() {
@@ -554,7 +554,7 @@
       }
       if (kind) {
         const who = this.expected(kind), rows = this.slips[kind];
-        Object.assign(out, {total: who.length, turn: who.includes(uid), round: this.round[kind], thrown: rows.filter(s => ON_TABLE.includes(s.state)).length});
+        Object.assign(out, {total: who.length, turn: who.includes(uid), vessel: this.opts.vessel, round: this.round[kind], thrown: rows.filter(s => ON_TABLE.includes(s.state)).length});
         if (out.turn) {
           const s = this.slipOf(kind, uid), open = !!OPEN[phase];
           let state = s ? s.state : 'none';

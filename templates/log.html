@@ -13,7 +13,7 @@
 <div class="section-head log-page-head">
   <h1>Лог</h1>
   <span class="muted small">{{ campaign_title(c) }} ({{ total }} {{ total|plural('запись', 'записи', 'записей') }})</span>
-  <span class="lp-acts">
+  <span class="lp-acts acts-even">
     <a class="btn btn-small btn-ghost" data-log-export href="{{ url_for('log_export', cid=c.id, session=sel, who=flt.who, kind=flt.kind, q=flt.q) }}">{{ icon('u-download') }} Скачать .txt</a>
     <details class="menu lp-more">
       <summary class="icon-btn" aria-label="Ещё" title="Ещё">⋯</summary>

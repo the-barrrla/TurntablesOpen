@@ -15,8 +15,8 @@ from turntables import world_calendar as wcal
 from turntables.combat_rules import to_int
 
 KINDS = {"ill": ("если болезнь была, она прошла", "болезнь", "болезни"), "psn": ("если яд был, он обезврежен", "яд", "яды"),
-         "mad": ("если безумие было, оно прошло", "безумие", "безумие")}
-NONE = {"ill": "болезни нет", "psn": "яда нет"}          # ответ, если в настройках кампании выбрано «Правду»
+         "mad": ("если безумие было, оно прошло", "безумие", "безумие"), "lyc": ("если проклятие было, оно снято", "проклятие", "проклятия")}
+NONE = {"ill": "болезни нет", "psn": "яда нет", "lyc": "проклятия нет"}          # ответ, если в настройках кампании выбрано «Правду»
 SEEK = {"detect-poison-and-disease": ("ill", "psn")}          # заклинания, которые находят недуги рядом
 LAY = {"disease": "ill", "poison": "psn"}
 LAY_COST = 5
@@ -197,7 +197,7 @@ def install(a):
                 continue
             url = url_for("cure_tell", hid=hid)
             acts = [{"label": f"Сказать: {by['name']}", "url": url, "fields": {"to": "by"}, "quiet": True}] if by else []
-            what = "тайная болезнь прошла" if h["kind"] == "ill" else "тайный яд обезврежен"
+            what = {"ill": "тайная болезнь прошла", "lyc": "тайное проклятие снято"}.get(h["kind"], "тайный яд обезврежен")
             out.append({"icon": h["kind"], "title": f"{ch['name']}: {what}", "text": f"{h['what']}. {h['how']}. Игроки об этом не знают.",
                         "acts": acts + [{"label": "Сказать всем", "url": url, "fields": {"to": "all"}, "quiet": True},
                                         {"label": "Промолчать", "url": url_for("gm_hint_dismiss", hid=hid)}]})

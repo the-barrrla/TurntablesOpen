@@ -1,6 +1,6 @@
 """Удар и взрыв («Ледяной кинжал»): атака бьёт одну цель, а взрыв — всех рядом, попала она или нет.
 
-Числа взрыва — поле burst в turntables/spell_numbers_data.py: {"save", "dmg", "dt", "up", "ft"}. В окне «Действие» это отдельный
+Числа взрыва — поле burst в turntables/spell_numbers_data.py: {"save", "dmg", "dt", "up", "ft"}, "half" — спасся, но половина. В окне «Действие» это отдельный
 шаг после броска: кого задело и сколько выпало (static/action-win.js). Здесь из него получается просьба о спасброске
 (turntables/group_saves.py) — урон от взрыва придёт после бросков, а крит удара на него не влияет.
 """
@@ -23,7 +23,7 @@ def install(a):
         dt = f.get("mm_dt") if meta and "transmuted" in meta["keys"] and f.get("mm_dt") in CR.DTYPE_RU else b["dt"]
         n = max(0, min(999, CR.to_int(f.get("boom_n"), 0) or 0))
         dc = CR.to_int(f.get("gs_dc"), 0) or (opts.get("spell_attack") or {}).get("dc") or 10
-        gid, text = a.group_save_create(cid, actor_key, who, f"{title}: взрыв", b["save"], max(1, min(40, dc)), False, [{"n": n, "dt": dt}] if n else [], CR.DTYPE_RU[dt], "",
+        gid, text = a.group_save_create(cid, actor_key, who, f"{title}: взрыв", b["save"], max(1, min(40, dc)), bool(b.get("half")), [{"n": n, "dt": dt}] if n else [], CR.DTYPE_RU[dt], "",
                                         keys, True, spell=True, sp=sid, need=[] if n else [{"dice": dice(sid, slot), "dt": dt}],       # кости не вписаны — Мастер впишет их сам
                                         tweak=a.metamagic_tweak(meta))
         return gid, "взрыв, " + text

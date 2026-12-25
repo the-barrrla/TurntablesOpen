@@ -20,7 +20,7 @@
 /* Мастер: включено видно на любой странице, одно нажатие — выключить */
 .calm-chip { display: inline-flex; align-items: center; gap: .45em; white-space: nowrap; border: 1px solid var(--accent); background: var(--accent-soft); color: var(--text); }
 .calm-chip[hidden], .calm-line[hidden] { display: none; }
-.gm-tools > .btn[data-calm][aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent); }
+.gmt-ses > .btn[data-calm][aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent); }
 .calm-line { display: flex; align-items: center; gap: .5em; margin: 0 0 .8em; padding: .55em .8em; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--bg2); font-size: var(--fs-sm); }
 .calm-line .ic { flex: none; }
 @media (max-width: 700px) { .calm-chip span { display: none; } .calm-chip { padding: 0; justify-content: center; min-width: var(--touch); }

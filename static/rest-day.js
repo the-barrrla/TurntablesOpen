@@ -204,6 +204,10 @@
       if (p) { l.q = i.value; at.querySelector('.rsm-list').innerHTML = RP.lines(p, l); }
     } else if (i.closest('.rsm-die')) named(i);
   });
+  doc.addEventListener('toolwork:go', function (e) {          // «Чем заняться на привале» (static/tool-uses.js)
+    var at = cur && cur.el.contains(e.target) && e.target.closest('.rsm-todo');
+    if (at) send(Object.assign({'do': 'set', row: at.dataset.row}, e.detail), at, function (ui) { delete ui.open[at.dataset.row]; });
+  });
   doc.addEventListener('submit', function (e) {
     var f = e.target.closest && e.target.closest('.rsm form');
     if (!f || !cur) return;

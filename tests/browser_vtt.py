@@ -50,7 +50,7 @@ def scr(page, x, y):
 
 def quiet(page):
     """Убирает штатные окна сайта («Бой!», просьбы о бросках), которые перекрывают поле во время проверки."""
-    page.evaluate("document.querySelectorAll('#check-modal, .cb-start, .fx-scene').forEach(function (e) { e.remove(); })")
+    page.add_style_tag(content="#check-modal, .cb-start, .fxs { display: none !important; }")          # и те, что придут позже
 
 
 im = Image.new("RGB", (1500, 1000), (70, 62, 50))

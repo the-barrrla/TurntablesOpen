@@ -24,6 +24,8 @@ import shutil
 from flask import abort, g, has_request_context, render_template, request, send_from_directory, url_for
 from markupsafe import Markup
 
+from turntables import inventory
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS item_pics (            -- свои картинки вещей (turntables/item_pics.py)
     base       TEXT PRIMARY KEY,                   -- имя файлов без окончания: p<hex>
@@ -71,7 +73,10 @@ def install(a):
         if v and good(v):
             return {"i": f"{a.asset('item-icons.svg')}#it-{v[2:]}"} if v.startswith("i:") else urls("item_pic_file", v)
         base = None if d.get("unid") else ref_photos().get(d.get("mid")) or ref_photos().get(d.get("srd"))
-        return urls("media_file", base) if base else None
+        if base:
+            return urls("media_file", base)
+        ic = None if d.get("unid") else (inventory.GEAR.get(d.get("srd") or "") or {}).get("icon")          # еда из справочника — со своим значком
+        return {"i": f"{a.asset('item-icons.svg')}#it-{ic}"} if ic in ICONS else None
 
     def tile(it, fallback, where="", edit=False):
         """Место картинки в строке вещи. where: item | loot | good; edit — этот зритель может её менять."""
@@ -132,7 +137,8 @@ def install(a):
         """Где лежат вещи: (данные, id кампании) — всё, что могут увидеть игроки."""
         return ("SELECT i.data AS data, c.campaign_id AS cid FROM items i JOIN characters c ON c.id = i.owner_id WHERE i.owner_kind = 'pc' AND i.data LIKE :v",
                 "SELECT data, campaign_id AS cid FROM loot WHERE data LIKE :v",
-                "SELECT x.data AS data, s.campaign_id AS cid FROM shop_goods x JOIN shops s ON s.id = x.shop_id WHERE s.status = 'open' AND x.data LIKE :v")
+                "SELECT x.data AS data, s.campaign_id AS cid FROM shop_goods x JOIN shops s ON s.id = x.shop_id WHERE s.status = 'open' AND x.data LIKE :v",
+                "SELECT x.data AS data, u.campaign_id AS cid FROM auction_lots x JOIN auctions u ON u.id = x.auction_id WHERE u.status = 'open' AND (u.catalog = 1 OR x.status != 'wait') AND x.data LIKE :v")
 
     def can_see(base):
         if a.is_admin() or bases().get(base) == a.current_user()["id"]:
@@ -159,7 +165,7 @@ def install(a):
         for r in old:
             like = (f"%{r['base']}%",)
             if any(db.execute(f"SELECT 1 FROM {t} WHERE {c} LIKE ? LIMIT 1", like).fetchone()
-                   for t, c in (("items", "data"), ("loot", "data"), ("shop_goods", "data"), ("log_entries", "undo"), ("log_entries", "redo"))):
+                   for t, c in (("items", "data"), ("loot", "data"), ("shop_goods", "data"), ("auction_lots", "data"), ("log_entries", "undo"), ("log_entries", "redo"))):
                 continue
             db.execute("DELETE FROM item_pics WHERE base = ?", (r["base"],))
             a.media_remove_files(r["base"])
@@ -214,11 +220,12 @@ def install(a):
         if where == "item":
             row, ch = a.get_item(iid)
             cid, table = ch["campaign_id"], "items"
-        elif where in ("loot", "good"):
+        elif where in ("loot", "good", "lot"):
             if not a.is_admin():
                 abort(403)
-            table = "loot" if where == "loot" else "shop_goods"
+            table = {"loot": "loot", "good": "shop_goods", "lot": "auction_lots"}[where]
             row = db.execute("SELECT * FROM loot WHERE id = ?" if where == "loot" else
+                             "SELECT x.*, u.campaign_id FROM auction_lots x JOIN auctions u ON u.id = x.auction_id WHERE x.id = ?" if where == "lot" else
                              "SELECT x.*, s.campaign_id FROM shop_goods x JOIN shops s ON s.id = x.shop_id WHERE x.id = ?", (iid,)).fetchone()
             if row is None:
                 abort(404)
@@ -226,6 +233,8 @@ def install(a):
         else:
             abort(400)
         data = json.loads(row["data"] or "{}")
+        if data.get("torn"):
+            return {"ok": False, "error": "На обрывке уже есть картинка: сама карта."}, 400
         if a.book_locked(data):
             return {"ok": False, "error": "У книги своя обложка: откройте «Книги»."}, 400
         for slot in ("img", "true_img"):

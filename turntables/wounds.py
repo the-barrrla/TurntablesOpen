@@ -16,7 +16,7 @@ import time
 
 from flask import abort, request
 
-from turntables import bestiary
+from turntables import auras
 from turntables import marks as M
 from turntables import tracker
 from turntables.random_tables import drop_to_zero
@@ -56,6 +56,20 @@ def install(a):
             if event == "guard":
                 a.reaction_strike_ask(camp, akey, info)
                 return
+            if event == "zero_stance":          # вместо 0 хитов — облик («Вуаль смерти»)
+                s = next((x for x in a.subclass_mech.specs(ctx.calc, ("stance",)) if x["key"] == info["key"]), None)
+                if s:
+                    a.subclass_mech.apply(s, None, {}, st, ctx, akey, notes)
+                return
+            if event == "zero_flip":            # ярость сменяется на обратное: идёт — кончается, нет — начинается, применение не тратится
+                if st["toggles"].pop("rage", None):
+                    st["marks"] = [m for m in st["marks"] if m["k"] != "rage"]
+                    a.tracker.untie(st)
+                    notes.append(f"{ctx.name}: «{info['name']}» — ярость кончилась.")
+                else:
+                    a.rage_on(camp, a.get_character(int(akey[3:])), akey, st, notes)
+                    notes.append(f"{ctx.name}: «{info['name']}» — ярость началась, применение не потрачено.")
+                return
             rules = a.combat_rules_of(camp)
             if event == "hurt":
                 shock_ask(camp, rules, st, ctx, info, notes)
@@ -94,13 +108,9 @@ def install(a):
         st["shock"].append({"id": nid, "n": info["n"], "max": info["max"], "stage": "save"})
         notes.append(f"{ctx.name}: массивный урон — спасбросок Телосложения Сл {SHOCK_DC}.")
 
-    def con_bonus(akey):
-        """Бонус спасброска Телосложения врага из бестиария; None — неизвестен."""
-        if not akey.startswith("en:"):
-            return None
-        row = get_db().execute("SELECT monster FROM combatants WHERE id = ?", (akey[3:],)).fetchone()
-        mon = bestiary.get(row["monster"], get_db()) if row and row["monster"] else None
-        return bestiary.con_save(mon) if mon else None
+    def con_bonus(cid, akey):
+        """Бонус спасброска Телосложения существа — из бестиария или статблока спутника, с аурами героев рядом; None — неизвестен."""
+        return auras.creature_save(cid, akey, (a.combat_creature(akey, cid) or {}).get("sb"), "con")[0] if akey.startswith("en:") or a.pal_by_key(akey, cid) else None
 
     def shock_view(akey, cid, st):
         """Первый ждущий бросок потрясения для строки боя и листа: {id, n, max, half, dc, stage, more, url, akey} или None."""
@@ -108,7 +118,7 @@ def install(a):
         if not s:
             return None
         return dict(s, half=-(-s["max"] // 2), dc=SHOCK_DC, more=len(st["shock"]) - 1, akey=akey, url=a.url_for("wound_shock", cid=cid),
-                    conc=bool(st.get("conc_check")), bonus=con_bonus(akey))
+                    conc=bool(st.get("conc_check")), bonus=con_bonus(cid, akey))
 
     a.wound_shock_view = shock_view
 
@@ -120,6 +130,7 @@ def install(a):
         conc = (st.get("conc") or {}).get("spell", "") if s["conc"] else ""
         return {"type": "shock", "key": f"shock-{akey}-{s['id']}-{s['stage']}", "cid": cid, "name": name, "sid": s["id"], "stage": s["stage"],
                 "n": s["n"], "max": s["max"], "half": s["half"], "dc": s["dc"], "bonus": bonus if bonus is not None else s["bonus"], "akey": akey,
+                "hint": auras.hint(auras.mate(cid, akey), "con") if s["stage"] == "save" else "",
                 "queue": 1 + s["more"] + (1 if conc else 0), "conc": conc, "can_enter": can_enter, "url": s["url"]}
 
     a.wound_live = shock_live

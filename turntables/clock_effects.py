@@ -62,7 +62,7 @@ def conc_linked_gone(st, conc_of):
     keep, ac_gone = [], []
     for e in st.get("ac_effects") or []:
         src = e.get("source") or ""
-        if e["key"] in ac_effects.CONCENTRATION and src.startswith("pc:"):
+        if e["key"] in ac_effects.CONCENTRATION and src.startswith("pc:") and "#" not in src:
             spell = D.SPELLS_BY_ID.get(e["key"]) or {}
             if (conc_of(src) or "") not in (spell.get("name"), spell.get("en")):
                 ac_gone.append(e)
@@ -234,7 +234,7 @@ def install(a):
             if not subj:
                 continue
             st = subj[0]
-            if any(m["k"] == "spell" and m.get("sp") == spell_id for m in st.get("marks") or []) \
+            if any(m["k"] in ("spell", "die") and m.get("sp") == spell_id for m in st.get("marks") or []) \
                     or any(e["key"] == spell_id for e in st.get("ac_effects") or []) \
                     or (st.get("form") or {}).get("sp") == spell_id:
                 return          # сайт уже применил заклинание сам — у его метки свой срок

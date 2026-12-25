@@ -80,6 +80,9 @@ def install(a, K):
             d = {"id": r["id"], "t": r["shape"], "g": jload(r["geom"]), "color": p.get("color", "gold"), "w": p.get("w", 4)}
             if p.get("text"):
                 d["text"] = p["text"]
+                font = p.get("f") and a.map_font(p["f"])        # свой шрифт могли удалить: тогда обычный
+                if font:
+                    d["font"] = font
             if p.get("exp"):
                 d["left"] = round(p["exp"] - t, 1)
             if r["owner_id"] == uid and role != "tv":
@@ -204,6 +207,8 @@ def install(a, K):
                      "exp": round(time.time() + TTL, 1) if f.get("ttl") == "60" else 0}
             if text:
                 props["text"] = text
+                if gm and f.get("font") and a.map_font(f["font"]):
+                    props["f"] = f["font"]
             sid = db.execute("INSERT INTO vtt_shapes (map_id, layer, shape, geom, props, vis, owner_id, created_at, updated_at) VALUES (?, 'draw', ?, ?, ?, ?, ?, ?, ?)",
                              (mid, t, json.dumps(geom), json.dumps(props, ensure_ascii=False), vis, u["id"], now(), now())).lastrowid
             forget(mid)

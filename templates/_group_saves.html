@@ -15,16 +15,17 @@
       <td class="gs-who">{{ r.name }}{% if r.evasion and g.ab == 'dex' %} <span class="mark-chip" title="При успехе урона нет, при провале половина">Увёртливость</span>{% endif %}
         {% if r.adv %}<br><small class="muted">▲ {{ r.adv }}</small>{% endif %}
         {% if r.dis %}<br><small class="muted">▼ {{ r.dis }}</small>{% endif %}
+        {% if r.hint %}<br><small class="muted">{{ r.hint }}</small>{% endif %}
         {% if r.react %}<br><span class="mark-chip" data-tip="Реакция|урон в строке уже с ней">{{ icon('u-shield') }} {{ r.react }}</span>
         {% elif r.react_wait %}<br><small class="muted">{{ icon('u-hourglass') }} решает, тратить ли реакцию</small>{% endif %}
         {% if r.react_ally %}<br><small class="muted">{{ icon('u-hourglass') }} может помочь: {{ r.react_ally }}</small>{% endif %}</td>
-      {% if not g.nosave %}<td class="gs-bonus" data-label="Бонус">{{ '%+d'|format(r.bonus) if r.bonus is not none else '?' }}{% if r.cover and g.ab == 'dex' %} <small class="muted">+{{ r.cover }} укрытие</small>{% endif %}</td>
+      {% if not g.nosave %}<td class="gs-bonus" data-label="Бонус">{{ '%+d'|format(r.bonus) if r.bonus is not none else '? %+d'|format(r.plus) if r.plus else '?' }}{% if r.cover and g.ab == 'dex' %} <small class="muted">+{{ r.cover }} укрытие</small>{% endif %}</td>
       <td class="gs-d20" data-label="к20">{% if r.auto_fail %}<small>{{ r.auto_fail }}</small>
-        {% elif r.d is not none %}{{ r.d }}{% if r.d2 %} <small class="muted">({{ r.d1 }} и {{ r.d2 }})</small>{% endif %}{% if r.extra %} <small>+{{ r.extra }}</small>{% endif %}
+        {% elif r.d is not none %}{{ r.d }}{% if r.omen %} <small class="muted">Знамение</small>{% endif %}{% if r.d2 %} <small class="muted">({{ r.d1 }} и {{ r.d2 }})</small>{% endif %}{% if r.extra %} <small>+{{ r.extra }}</small>{% endif %}
         {% else %}<form method="post" action="{{ url_for('group_save_roll', gid=g.id) }}" class="inline gs-roll" data-fetch-form>
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="row" value="{{ r.key }}">
           <input class="mini" name="d1" type="number" min="1" max="20" inputmode="numeric" placeholder="{{ 'ждём…' if r.kind == 'pc' else 'к20' }}" aria-label="к20: {{ r.name }}">
-          <button class="btn btn-small">OK</button></form>{% endif %}</td>
+          <button class="btn btn-small">OK</button>{% for o in portents_for(c.id, r.key) %}<button class="rx-btn gs-omen" name="portent" value="{{ o.id }}" formnovalidate data-tip="Знамение{{ ': ' ~ o.from if o.from }}|{{ o.v }} вместо к20" aria-label="Знамение{{ ', ' ~ o.from if o.from }}: {{ o.v }} вместо к20, {{ r.name }}">{{ icon('u-eye') }} {{ o.v }}</button>{% endfor %}</form>{% endif %}</td>
       <td class="gs-total" data-label="Итог">{% if r.total is not none %}{{ r.total }}{% endif %} {% if r.ok %}<b class="gs-mark ok">✓ успех</b>{% elif r.ok == false %}<b class="gs-mark fail">✗ провал</b>{% endif %}
         {% if r.lr_used %}<br><small class="muted">Легендарное сопротивление</small>{% endif %}</td>
       {% endif %}<td class="gs-dmg" data-label="Урон">{% if r.dmg is not none %}<b>{{ r.dmg }}</b>{% if r.why %}<br><small class="muted">{{ r.why }}</small>{% endif %}{% if r.dmg_text %}<br><small class="muted">{{ r.dmg_text }}</small>{% endif %}{% endif %}</td>

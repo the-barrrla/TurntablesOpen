@@ -1,0 +1,38 @@
+/* Печать договора (templates/contract_print.html): шапка с настройками на экране, на бумагу уходит только лист.
+   Страница не берёт темы сайта. Размеры листа — в миллиметрах, всё на нём — в em, шрифт подбирает contract-print.js. */
+* { box-sizing: border-box; }
+:root { --fs-lg: 1.125rem; --fs-sm: .9rem; }
+body { margin: 0; background: #5b5750; font: 100%/1.4 system-ui, sans-serif; color: #1c1813; }
+.cpr-top { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: end; gap: .75rem 1rem; padding: .75rem 1.25rem; background: #f4efe4; box-shadow: 0 .1rem .75rem rgb(0 0 0 / .35); }
+.cpr-top label { display: grid; gap: .25rem; font-size: var(--fs-sm); font-weight: 600; }
+.cpr-top :is(select, .cpr-go, .cpr-back) { min-height: 2.75rem; padding: 0 .9rem; border: thin solid #b9ad97; border-radius: .5em; background: #fff; color: inherit; font: inherit; }
+.cpr-top label > select { font-weight: 400; }
+.cpr-top .cpr-back { display: inline-flex; align-items: center; text-decoration: none; }
+.cpr-top .cpr-go { border-color: transparent; background: #7a3b1c; color: #fff; font-weight: 700; cursor: pointer; }
+.cpr-top :focus-visible { outline: .2rem solid #2f6fb5; outline-offset: .15rem; }
+main { display: grid; justify-content: center; padding: 1.5rem; }
+.cpr-sheet { width: var(--pw, 210mm); height: var(--ph, 297mm); padding: 9mm; overflow: hidden; background: #fff; box-shadow: 0 .4rem 1.5rem rgb(0 0 0 / .4); }
+.cpr-sheet.a5 { padding: 7mm; }
+.cpr-sheet > .ctp { display: flex; flex-direction: column; box-shadow: none; }
+.cpr-sheet > .ctp > footer { margin-top: auto; padding-top: 1.4em; }
+.cpr-sheet .ctp-vec { position: absolute; left: -6%; top: -20%; width: 112%; }
+.cpr-sheet > .nx::before { content: none; }
+/* белая бумага: рисунок бледный, буквы тёмные, краски мало */
+.cpr-sheet.plain > .ctp { --cp: #fff; --cp2: #fff; --ct: #1b1815; --ch: #1b1815; --cl: #8a8378; --ca: #d9d4ca; --ca2: #c4beb2; --chg: #5a4a30; --wx: #fff; --wx2: #1b1815; --we: #1b1815; --ok: #1b1815; --bad: #1b1815; background: #fff; color: #1b1815; text-shadow: none; }
+.cpr-sheet.plain > .ctp * { text-shadow: none; }
+.cpr-sheet.plain .ctp-bg { background: none; filter: none; }
+.cpr-sheet.plain .ctp-bg::before, .cpr-sheet.plain .ctp-bg::after { content: none; }
+.cpr-sheet.plain :is(.ctp-art, .ctp-mid) { fill: #cfc9bd; color: #cfc9bd; opacity: .35; filter: grayscale(1); }
+.cpr-sheet.plain h3 { color: #1b1815; }
+.cpr-sheet.plain li::before { background-color: #1b1815; }
+.cpr-sheet.plain .ctp-seal .wax { stroke: #1b1815; stroke-width: 2; }
+.cpr-sheet.plain .ctp-seal { filter: none; }
+.cpr-sheet.plain :is(.ctp-heap, .ctp-c, .ctp-knife) { filter: grayscale(1); }
+.cpr-sheet.plain .ctp-frame { filter: grayscale(1) opacity(.65); }
+@media screen { .cpr-sheet { zoom: var(--z, 1); } }
+@media print {
+  body { background: none; }
+  .cpr-top { display: none; }
+  main { display: block; padding: 0; }
+  .cpr-sheet { box-shadow: none; break-inside: avoid; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}

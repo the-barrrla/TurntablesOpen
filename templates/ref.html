@@ -8,6 +8,7 @@
   <div class="ref-h1row">
     <h1><a class="ref-home" href="{{ url_for('ref_home') }}">Справочник</a> <span class="ref-sep" aria-hidden="true">/</span> {{ meta.title }}</h1>
     {% if is_admin and hb_kind(sec) %}<a class="btn btn-small hb-new" href="{{ url_for('hb_new', sec=sec) }}">{{ icon('u-plus') }} {{ 'Свой предмет' if sec == 'magic' else 'Своё' }}</a>{% endif %}
+    {% if is_admin and sec == 'classes' %}<a class="btn btn-small hb-new" href="{{ url_for('forge_home') }}">{{ icon('u-quill') }} Мастерская классов</a>{% endif %}
   </div>
   <nav class="ref-secnav" aria-label="Разделы справочника">
     {% for s in sections %}<a class="chip{{ ' active' if s.id == sec }}" href="{{ url_for('ref_section', sec=s.id) }}"{% if s.id == sec %} aria-current="page"{% endif %}>{{ s.title }}</a>{% endfor %}

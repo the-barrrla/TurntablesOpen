@@ -24,6 +24,12 @@
     const mine = () => multi() ? uniq(path()).map(id => ({id, sub: (on === id ? st.subclass : obj('subclasses')[id]) || '', level: count(path(), id)}))
       : st.class ? [{id: st.class, sub: st.subclass || '', level: st.level}] : [];
     const lv = id => (mine().find(c => c.id === id) || {level: 0}).level;
+    // уровень, с которым действует книжное умение: у самого класса или у своего, который его взял (turntables/class_links.py)
+    const has = (book, feat, sub) => Math.max(0, ...mine().map(c => {
+      if (c.id === book && (!sub || c.sub === sub)) return c.level;
+      const k = book + (sub ? '/' + sub : '') + '|' + feat;
+      return Math.max(0, ...[c.id, c.id + '/' + c.sub].map(p => { const at = ((o.taken || {})[p] || {})[k]; return at && c.level >= at[0] ? Math.max(c.level, at[1]) : 0; }));
+    }));
     const key = (set, id, one) => SHARED.includes(set) && id && id !== (one || first()) ? `${set}@${id}` : set;
     const label = () => multi() ? mine().map(c => `${C[c.id].name} ${c.level}`).join(' / ') : '';
 
@@ -163,7 +169,7 @@
       el.addEventListener('drop', e => { const b = e.target.closest('[data-mc-lv]'); if (!b || grab < 0) return; e.preventDefault(); const i = +b.dataset.mcLv; if (i !== grab) swap(grab, i); grab = -1; o.changed(); });
       el.addEventListener('dragend', () => { if (grab >= 0) { grab = -1; o.changed(); } });
     }
-    return {multi, path, mine, first, lv, heroLv, key, label, lens, each, spells, add, step, drop, swap, single, setTotal, missing, lacks, bad, need: id => (o.req[id] || []).map(need).join(', '), draw, bind};
+    return {multi, path, mine, first, lv, has, heroLv, key, label, lens, each, spells, add, step, drop, swap, single, setTotal, missing, lacks, bad, need: id => (o.req[id] || []).map(need).join(', '), draw, bind};
   }
   root.MultiClass = {create};
 })(typeof window !== 'undefined' ? window : globalThis);

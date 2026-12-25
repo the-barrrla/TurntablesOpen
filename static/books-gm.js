@@ -9,7 +9,8 @@
   var esc = B.esc, ic = B.ic, doc = document;
   function q(s, r) { return (r || doc).querySelector(s); }
   function qa(s, r) { return [].slice.call((r || doc).querySelectorAll(s)); }
-  var COLORS = {wine: 'Вино', umber: 'Кожа', ink: 'Чернила', pine: 'Хвоя', plum: 'Слива', slate: 'Сланец', black: 'Ночь'};
+  var COLORS = {wine: 'Вино', umber: 'Кожа', ink: 'Чернила', pine: 'Хвоя', plum: 'Слива', slate: 'Сланец', black: 'Ночь',
+    rose: 'Роза', copper: 'Медь', gold: 'Золото', olive: 'Олива', sea: 'Море', violet: 'Фиалка'};
   var SIGNS = {'u-book': 'Книга', 'u-eye': 'Глаз', 'u-flame': 'Пламя', 'u-leaf': 'Лист', 'u-moon': 'Луна', 'u-sun': 'Солнце', 'u-skull': 'Череп', 'u-door-secret': 'Дверь', 'u-coins': 'Монеты', 'u-torch': 'Факел', 'u-crown': 'Корона', 'u-gem': 'Самоцвет'};
   var ST = {on: 'Есть', torn: 'Вырвана', hidden: 'Скрыта'};
   var DATA = {}, eds = [], page = null;             // состояние по кампаниям, открытые правки, раздел «Книги»
@@ -156,7 +157,7 @@
       if (E.want && b.pages.some(function (p) { return p.id === E.want; })) { E.page = E.want; E.want = null; }
       if (!E.cur()) E.page = b.pages.length ? (b.pages.filter(function (p) { return p.st !== 'on'; })[0] || b.pages[0]).id : null;
       var rd = readers(S, b.id).map(function (r) { return r.name + (r.t ? ' · ' + r.t.split(/\.\s/)[0] : ''); }).join(', ');
-      put(E.head, '<button type="button" class="tome-cov-btn" data-e="cover" aria-label="Обложка и правила">' + B.cover(b) + '<span class="tome-cov-ed">' + ic('u-edit') + '</span></button><div class="tome-ed-tt"><h2>' + esc(b.title) + '</h2><p class="muted">' + esc(b.author || 'Автор не указан') + '</p>' +
+      put(E.head, '<button type="button" class="tome-cov-btn" data-e="cover" aria-label="Обложка и правила">' + B.cover(b) + '<span class="tome-cov-ed">' + ic('u-edit') + '</span></button><div class="tome-ed-tt"><h2>' + esc(b.title) + '</h2><p class="muted">' + esc(b.author || 'Автор не указан') + '</p>' + (b.hid ? '<p class="muted tome-hid">' + ic('u-eye-off') + ' Игроки видят: ' + esc(b.alias || 'обложку без названия') + '</p>' : '') +
         (rd ? '<p class="tome-live" title="Читает ' + esc(rd) + '"><span class="tome-dot"></span><span>Читает ' + esc(rd) + '</span></p>' : '') + '</div>' +
         '<div class="tome-ed-ctl"><div class="tome-f"><span class="tome-l">Где книга</span><button type="button" class="ps-btn tome-ps" data-e="where" aria-haspopup="menu"><span class="ps-val">' + esc(where(b.loc)) + '</span><span class="ps-chev" aria-hidden="true"></span></button></div>' +
         '<div class="tome-f"><span class="tome-l">Кто может читать</span><div class="seg" role="group" aria-label="Кто может читать"><button type="button" data-acc="owner" aria-pressed="' + (b.access !== 'party') + '">У кого она</button><button type="button" data-acc="party" aria-pressed="' + (b.access === 'party') + '">Весь отряд</button></div></div>' +
@@ -308,21 +309,29 @@
     q('[data-y]', d).onclick = function () { d.close(); cb(); };
   }
   function coverDlg(cid, id) {
-    var S = DATA[cid], b = S.full[id] || S.books[id], c = Object.assign({}, b.cover);
-    var d = dialog('tome-cover-dlg', '<h2>Обложка и правила</h2><div class="tome-cd"><div class="tome-cd-pv"></div><div class="tome-cd-f"><label class="tome-f"><span class="tome-l">Название</span><input name="title" maxlength="80" autocomplete="off" value="' + esc(b.title) + '"></label>' +
+    var S = DATA[cid], b = S.full[id] || S.books[id], c = Object.assign({}, b.cover), last = '';
+    var d = dialog('tome-cover-dlg', '<h2>Обложка и правила</h2><div class="tome-cd"><div class="tome-cd-l"><div class="tome-cd-pv"></div><div class="tome-cd-b"><button type="button" class="btn btn-ghost" data-ci>' + ic('u-image') + ' <span></span></button><button type="button" class="btn btn-ghost" data-cn>' + ic('u-trash') + ' Убрать</button></div></div><div class="tome-cd-f"><label class="tome-f"><span class="tome-l">Название</span><input name="title" maxlength="80" autocomplete="off" value="' + esc(b.title) + '"></label>' +
+      '<label class="check tome-chk"><input type="checkbox" name="hide"' + (b.hid ? ' checked' : '') + '> Скрыть название и автора от игроков</label>' +
+      '<label class="tome-f" data-alias><span class="tome-l">Что они видят вместо названия</span><input name="alias" maxlength="80" autocomplete="off" placeholder="Пусто: обложка без надписи" value="' + esc(b.alias || '') + '"></label>' +
       '<label class="tome-f"><span class="tome-l">Автор</span><input name="author" maxlength="80" autocomplete="off" value="' + esc(b.author) + '"></label>' +
-      '<div class="tome-f"><span class="tome-l">Цвет</span><div class="tome-sw">' + Object.keys(COLORS).map(function (k) { return '<button type="button" class="tome-c-' + k + '" data-c="' + k + '" title="' + COLORS[k] + '" aria-label="' + COLORS[k] + '"></button>'; }).join('') + '</div></div>' +
+      '<div class="tome-f"><span class="tome-l">Цвет</span><div class="tome-sw">' + Object.keys(COLORS).map(function (k) { return '<button type="button" class="tome-c-' + k + '" data-c="' + k + '" title="' + COLORS[k] + '" aria-label="' + COLORS[k] + '"></button>'; }).join('') +
+        '<label class="tome-own" title="Свой цвет"><input type="color" data-cown aria-label="Свой цвет">' + ic('u-palette') + '</label></div></div>' +
       '<div class="tome-f"><span class="tome-l">Знак</span><div class="tome-sg">' + Object.keys(SIGNS).map(function (k) { return '<button type="button" data-g="' + k + '" title="' + SIGNS[k] + '" aria-label="' + SIGNS[k] + '">' + ic(k) + '</button>'; }).join('') + '</div></div>' +
-      '<div class="tome-f"><span class="tome-l">Своя картинка</span><div class="tome-imgrow"><button type="button" class="btn btn-ghost" data-ci>' + ic('u-image') + ' Выбрать</button><button type="button" class="btn btn-ghost" data-cn>Убрать</button></div></div>' +
       '<label class="check tome-chk"><input type="checkbox" name="tear"' + (b.tear ? ' checked' : '') + '> Игроки могут вырывать листы</label></div></div>' +
       '<div class="tome-dlg-foot"><button type="button" class="btn btn-ghost" data-close>Отмена</button><button type="button" class="btn" data-ok>Сохранить</button></div>', 'Обложка и правила');
     function val(n) { return q('[name=' + n + ']', d).value.trim(); }
     function pv() {
-      q('.tome-cd-pv', d).innerHTML = B.cover({title: val('title') || 'Без названия', cover: c}); q('[data-cn]', d).hidden = !c.img;
+      var hide = q('[name=hide]', d).checked; q('[data-alias]', d).hidden = !hide;
+      q('.tome-cd-pv', d).innerHTML = B.cover({title: hide ? val('alias') : val('title'), cover: c}); q('[data-cn]', d).hidden = !c.img; q('[data-ci] span', d).textContent = c.img ? 'Заменить' : 'Своя обложка';
+      var own = q('[data-cown]', d), mine = c.c && c.c[0] === '#' ? c.c : ''; own.parentNode.classList.toggle('on', !!mine); own.parentNode.style.cssText = B.skin(mine || 'slate').css; if (mine) own.value = last = mine;
       qa('[data-c]', d).forEach(function (x) { x.setAttribute('aria-pressed', String(x.getAttribute('data-c') === c.c)); }); qa('[data-g]', d).forEach(function (x) { x.setAttribute('aria-pressed', String(x.getAttribute('data-g') === c.ic)); });
     }
-    function save() { act(cid, 'bookSet', {book: id, set: {title: val('title'), author: val('author'), cover: c, tear: q('[name=tear]', d).checked}}).then(function () { d.close(); }, nothing); }
-    pv(); d.addEventListener('input', pv); if (b.title === 'Новая книга') q('[name=title]', d).select();
+    function save() { act(cid, 'bookSet', {book: id, set: {title: val('title'), author: val('author'), hide: q('[name=hide]', d).checked, alias: val('alias'), cover: c, tear: q('[name=tear]', d).checked}}).then(function () { d.close(); }, nothing); }
+    q('[data-cown]', d).value = '#7a4a2b';
+    function mix(e) { if (e.target.matches('[data-cown]')) c.c = e.target.value.toLowerCase(); pv(); }      // цвет меняется на обложке, пока его выбирают
+    pv(); d.addEventListener('input', mix);
+    q('[data-cown]', d).addEventListener('click', function () { if (last) { c.c = last; pv(); } });      // вернуться к своему цвету после готового
+    if (b.title === 'Новая книга') q('[name=title]', d).select();
     d.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.matches('input:not([type=checkbox])')) { e.preventDefault(); save(); } });
     d.addEventListener('click', function (e) {
       var x = e.target.closest('button'), v; if (!x) return;

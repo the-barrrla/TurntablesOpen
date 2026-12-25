@@ -1,0 +1,15 @@
+/* Покровитель отряда на телевизоре (static/group-patron-tv.js): герб и слова поверх холста; размеры — доли ширины сцены, как в tv-stage.css */
+.gpt-tv { position: absolute; inset: 15% 8% auto; display: grid; justify-items: center; text-align: center; }
+.gpt-sign { display: grid; width: 15cqw; height: 17.4cqw; filter: drop-shadow(0 1cqw 1.4cqw rgb(0 0 0 / .6)); }
+.gpt-sign img { grid-area: 1 / 1; width: 100%; height: 100%; object-fit: contain; animation-duration: 1.6s; animation-timing-function: cubic-bezier(.3, .8, .3, 1); animation-fill-mode: both; animation-delay: calc(1.6s - var(--age, 0s)); }
+.gpt-tv.in img { animation-name: gpt-lit; }
+.gpt-tv.out img { opacity: .3; filter: grayscale(.9) brightness(.55); animation-name: gpt-dim; animation-duration: 2.4s; animation-delay: calc(2s - var(--age, 0s)); }
+.gpt-tv.betray img { clip-path: polygon(0 0, 56% 0, 44% 28%, 58% 50%, 42% 74%, 52% 100%, 0 100%); translate: -.9cqw .5cqw; rotate: -7deg; animation-name: gpt-left; animation-duration: .7s; animation-delay: calc(2s - var(--age, 0s)); }
+.gpt-tv.betray img + img { clip-path: polygon(56% 0, 100% 0, 100% 100%, 52% 100%, 42% 74%, 58% 50%, 44% 28%); translate: .9cqw .9cqw; rotate: 8deg; animation-name: gpt-right; }
+.gpt-tv .stg-sub { margin-top: 1.2cqw; }
+.gpt-tv .stg-rule { margin: .8cqw auto 0; }
+@keyframes gpt-lit { from { opacity: 0; scale: .86; filter: brightness(2.6) blur(.5cqw); } }
+@keyframes gpt-dim { from { opacity: 1; filter: none; } }
+@keyframes gpt-left { from { translate: 0 0; rotate: 0deg; } }
+@keyframes gpt-right { from { translate: 0 0; rotate: 0deg; } }
+.stg.still .gpt-sign img { animation: none; }

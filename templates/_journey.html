@@ -1,0 +1,9 @@
+{# Маршрут и день пути — окна Мастера на карте мира. Наполняет static/journey-gm.js, сервер — turntables/journey.py. #}
+<script type="application/json" id="journey-opts">{{ journey_options(c)|tojson }}</script>
+<dialog class="modal cm-dlg jr-dlg" id="jr-plan" aria-labelledby="jr-plan-t" data-cm-live>
+  <div class="jr-day-h"><h2 id="jr-plan-t">{{ icon('u-footprints') }} <span data-jr-title>Маршрут</span></h2><button type="button" class="icon-btn" data-close-dialog aria-label="Закрыть">{{ icon('u-close') }}</button></div>
+  <div data-jr-plan></div>
+</dialog>
+<dialog class="modal cm-dlg jr-dlg" id="jr-day" aria-labelledby="jr-day-t" data-cm-live>
+  <div data-jr-day></div>
+</dialog>

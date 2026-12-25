@@ -2,10 +2,10 @@
    К заклинанию один вариант, «Усиленное» и «Ищущее» — вместе с любым. Цена «Удвоенного» — круг ячейки. Списывает и считает сервер. */
 (function () {
   var f = document.getElementById('action-form'), box = document.getElementById('mm'); if (!f || !box) return;
-  var left = +box.dataset.left, spell = null, pact = 0;
+  var left = +box.dataset.left, spell = null, pact = 0, held = 0;
   var opts = Array.prototype.slice.call(box.querySelectorAll('input[name=mm]')), does = document.getElementById('mm-does');
   var high = document.getElementById('mm_high'), dt = document.getElementById('mm_dt');
-  function level() { var v = (document.getElementById('slot') || {}).value || ''; return /^\d$/.test(v) ? +v : v === 'pact' ? pact : spell ? spell.level : 0; }
+  function level() { var v = (document.getElementById('slot') || {}).value || ''; return /^\d$/.test(v) ? +v : v === 'pact' ? pact : held || (spell ? spell.level : 0); }
   function cost(i) { return +i.dataset.cost || Math.max(1, level()); }
   function on(key) { return opts.some(function (i) { return i.value === key && i.checked; }); }
   function econ(from, to) {
@@ -41,7 +41,7 @@
   }
   function pick(d) {
     var s = d.spell, other = s !== spell;
-    spell = s; pact = d.pact || 0;
+    spell = s; pact = d.pact || 0; held = d.held || 0;
     var fit = s && !s.ritual_only ? s.mm || [] : [];
     opts.forEach(function (i) {
       var yes = fit.indexOf(i.value) >= 0;

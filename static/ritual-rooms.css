@@ -86,3 +86,8 @@
 .ritual-room-masks .ritual-seat-name { -webkit-line-clamp: 1; text-shadow: 0 1px 3px #03040c, 0 0 12px #03040c; }
 .ritual-room-masks .ritual-seat-step { text-shadow: 0 1px 2px #03040c, 0 0 10px #03040c; }
 .ritual-room-masks .ritual-seat-icon { will-change: transform; }
+
+/* «Личные созвездия», «Воздушные шары», «Песок из света»: names lie on the water, the meadow and the polished floor. */
+:is(.ritual-room-constel, .ritual-room-balloons, .ritual-room-sand, .ritual-room-worlds, .ritual-room-doors, .ritual-room-eggs, .ritual-room-crystals, .ritual-room-tomes) .ritual-seat-name { -webkit-line-clamp: 1; text-shadow: 0 1px 3px #05040c, 0 0 12px #05040c; }
+:is(.ritual-room-constel, .ritual-room-balloons, .ritual-room-sand, .ritual-room-worlds, .ritual-room-doors, .ritual-room-eggs, .ritual-room-crystals, .ritual-room-tomes) .ritual-seat-step { text-shadow: 0 1px 2px #05040c, 0 0 10px #05040c; }
+:is(.ritual-room-constel, .ritual-room-balloons, .ritual-room-sand, .ritual-room-worlds, .ritual-room-doors, .ritual-room-eggs, .ritual-room-crystals, .ritual-room-tomes) .ritual-seat-icon { will-change: transform; }

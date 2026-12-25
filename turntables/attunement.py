@@ -30,7 +30,7 @@ def explain_rows(calc, base):
     """(строки, пояснение) для «Откуда это число»."""
     bonus = inventory.attunement_limit(calc, 0)
     rows = [["По книге" if base == BOOK else "Настройки кампании", base]]
-    artificer = MC.lv(calc, "artificer")
+    artificer = MC.lv(calc, "artificer", "Знаток магических предметов")
     if bonus:
         rows.append([f"Изобретатель, {artificer} уровень", f"+{bonus}"])
     if len(rows) > 1:

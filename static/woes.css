@@ -1,0 +1,37 @@
+/* Беда на карте мира (static/woes.js, turntables/woes.py): область, подпись, окно и список у Мастера. Подключается и на /tv. */
+.woe-defs { position: absolute; width: 0; height: 0; }
+.woe-war { --woe: #a3211a; }
+.woe-plague { --woe: #55700f; }
+.woe-famine { --woe: #95590c; }
+.woe-revolt { --woe: #6d3a8c; }
+.woe-flood { --woe: #1c5f94; }
+.woe-svg path { stroke-linejoin: round; }
+.woe-f { fill: var(--woe); fill-opacity: .2; stroke: rgb(255 244 214 / .75); stroke-width: calc(.44rem / var(--pz-z)); }
+.woe-h { stroke: var(--woe); stroke-width: calc(.2rem / var(--pz-z)); }
+.woe-svg .quiet { opacity: .7; }
+.woe-svg .quiet .woe-h { stroke-dasharray: calc(.7rem / var(--pz-z)) calc(.45rem / var(--pz-z)); }
+.woe-draw { fill: rgb(255 244 214 / .25); stroke: #fff4d6; stroke-width: calc(.25rem / var(--pz-z)); stroke-dasharray: calc(.6rem / var(--pz-z)) calc(.35rem / var(--pz-z)); }
+.woe-tags { position: absolute; inset: 0; pointer-events: none; container-type: size; }
+.woe-t { position: absolute; --wide: calc(var(--w) * 1cqw * var(--pz-z)); display: grid; grid-template-columns: auto auto; align-items: center; width: max-content; margin: 0; padding: .4em .55em; border: 0; border-radius: var(--r-chip); background: var(--woe); color: #fff; font: 700 var(--fs-md) / 1.15 var(--font-ui); text-align: left; transform: translate(-50%, -50%) scale(calc(1 / var(--pz-z))); }
+.woe-t .ic { grid-row: 1 / span 2; width: 1.2em; height: 1.2em; }
+.woe-t :is(b, small) { grid-column: 2; overflow: hidden; white-space: nowrap; }
+.woe-t b { max-width: clamp(0px, calc((var(--wide) - 5.5rem) * 99), 20rem); }
+.woe-t small { max-width: clamp(0px, calc((var(--wide) - 10rem) * 99), 28rem); max-height: clamp(0px, calc((var(--wide) - 10rem) * 99), 1.5em); font-weight: 400; font-size: var(--fs-sm); }
+.woe-t b:last-child { grid-row: 1 / span 2; }
+.woe-t :is(b, small)::before { content: ''; display: inline-block; width: .4em; }
+button.woe-t { cursor: pointer; pointer-events: auto; }
+button.woe-t::after { content: ''; position: absolute; top: 50%; left: 50%; width: 100%; height: 100%; min-width: var(--touch); min-height: var(--touch); transform: translate(-50%, -50%); }      /* знак мал, а попасть пальцем легко */
+button.woe-t:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cm-stage.picking button.woe-t { pointer-events: none; }
+.woe-t.quiet { opacity: .85; }
+.cm-stage.woeing { cursor: crosshair; }
+.woe-row { display: inline-flex; align-items: center; gap: .5em; }
+.woe-row .ic { flex: none; width: 1.1em; height: 1.1em; }
+.tv-map-box .woe-svg path { vector-effect: non-scaling-stroke; }
+.tv-map-box .woe-f { stroke-width: .7rem; }
+.tv-map-box .woe-h { stroke-width: .34rem; }
+.tv-map-box .woe-tags { --pz-z: 1; }
+.tv-map-box .woe-t { font-size: var(--fs-2xl); }
+.tv-map-box .woe-t b { max-width: none; }
+.tv-map-box .woe-t small { max-width: clamp(0px, calc((var(--wide) - 14rem) * 99), 44rem); max-height: clamp(0px, calc((var(--wide) - 14rem) * 99), 1.5em); }
+.tv-map-box .woe-t small { font-size: var(--fs-lg); }

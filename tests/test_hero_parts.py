@@ -89,7 +89,8 @@ gm.post(f"/campaign/{cid}/combat", data={"csrf_token": gm.t, "action": "start", 
                                          "enemies": json.dumps([{"enemy_pick": "Гоблин", "enemy_count": "1", "hp_mode": "std"}])})
 T(op="conc_start", spell="Огненный щит", rounds="10")
 st = json.loads(q("SELECT data FROM character_state WHERE character_id = ?", (elara,))[0]["data"])
-ok(st["conc"] == {"spell": "Огненный щит", "rounds": 10, "of": 10}, "концентрация помнит, сколько раундов было в начале")
+ok({k: st["conc"][k] for k in ("spell", "rounds", "of")} == {"spell": "Огненный щит", "rounds": 10, "of": 10} and st["conc"].get("id"),
+   "концентрация помнит, сколько раундов было в начале, и несёт свою метку (по ней её узнают состояния, которые она держит)")
 st["conc"]["rounds"] = 8      # как после двух раундов боя
 x("UPDATE character_state SET data = ? WHERE character_id = ?", (json.dumps(st, ensure_ascii=False), elara))
 T(op="slot", level="1", idx="3")

@@ -33,11 +33,13 @@
   <div class="msg-sign">
     <span class="msg-k">Подпись</span>
     <div class="seg radio-seg msg-signseg">
-      <label><input type="radio" name="sign_mode" value="gm" checked><span>«Мастер»</span></label>
+      <label><input type="radio" name="sign_mode" value="gm"{{ ' checked' if not (request.args.get('faction') or request.args.get('sign')) }}><span>«Мастер»</span></label>
       <label><input type="radio" name="sign_mode" value="none"><span>Без подписи</span></label>
-      <label><input type="radio" name="sign_mode" value="npc"><span>От лица…</span></label>
+      <label><input type="radio" name="sign_mode" value="npc"{{ ' checked' if request.args.get('sign') }}><span>От лица…</span></label>
+      {% set lf = faction_letters(c.id) %}{% if lf %}<label><input type="radio" name="sign_mode" value="faction"{{ ' checked' if request.args.get('faction') }}><span>Фракция</span></label>{% endif %}
     </div>
-    <input name="sign" list="msg-npcs" maxlength="80" placeholder="— Трактирщик Бром" aria-label="От чьего лица">
+    <input name="sign" list="msg-npcs" maxlength="80" value="{{ request.args.get('sign', '') }}" placeholder="— Трактирщик Бром" aria-label="От чьего лица">
+    {% if lf %}<select name="faction" aria-label="От какой фракции">{% for x in lf %}<option value="{{ x.id }}" data-face="{{ x.face }}" data-crest="{{ x.crest }}"{{ ' selected' if x.id|string == request.args.get('faction') }}>{{ x.name }}{% if not x.known %} (отряд не знает){% elif x.face != x.name %} (подпись «{{ x.face }}»){% endif %}</option>{% endfor %}</select>{% endif %}
     <datalist id="msg-npcs">{% for n in npc_names %}<option value="— {{ n }}">{% endfor %}</datalist>
   </div>
   <div class="msg-opts">

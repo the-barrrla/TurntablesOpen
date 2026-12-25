@@ -1,0 +1,33 @@
+{# Спасброски рядом с картой поля (turntables/vtt_saves.py, static/vtt-saves.js): те же строки, что в _group_saves.html, но для узкой колонки.
+   Мастер вписывает к20 столбиком: Enter — дальше; герои заполняются сами. Урон одним числом, половину и укрытие считает сайт. #}
+{% for g in group_saves_open(c.id) %}
+<section class="vg-card" data-gid="{{ g.id }}" aria-label="Спасброски: {{ g.label }}">
+  <header class="vg-head"><b>{{ g.label }}</b>{% if not g.nosave %}<span class="gs-dc">{{ g.ab_short }}, Сл {{ g.dc }}</span>{% endif %}</header>
+  <p class="vg-meta">{{ [g.total, 'спасся — половина' if g.half else 'урон и при успехе' if g.keep else 'спасся — ничего' if g.parts or g.need else '',
+    ('провал: ' ~ g.cond_name|lower) if g.cond_name else '']|select|join(' · ') }}</p>
+  <ul class="vg-rows">
+    {% for r in g.rows %}
+    <li class="vg-row is-{{ 'ok' if r.ok else 'fail' if r.ok == false else 'wait' }}" data-key="{{ r.key }}">
+      <span class="vg-who"><b>{{ r.name.split(' (спутник')[0] }}</b>{% if not g.nosave %}<small>{{ '%+d'|format(r.bonus) if r.bonus is not none else '? %+d'|format(r.plus) if r.plus else 'бонус ?' }}{% if r.cover and g.ab == 'dex' %}, укрытие +{{ r.cover }}{% endif %}</small>{% endif %}</span>
+      {% if r.auto_fail or g.nosave %}<span></span>
+      {% elif r.d is none and r.ok is none %}<input class="vg-d" type="number" min="1" max="20" inputmode="numeric" data-vg-roll="{{ r.key }}" placeholder="{{ 'ждём' if r.kind == 'pc' else 'к20' }}" aria-label="к20: {{ r.name }}">
+      {% else %}<b class="vg-tot">{{ r.total if r.total is not none else '—' }}</b>{% endif %}
+      {% if not r.auto_fail and not g.nosave %}<span class="gs-set" role="group" aria-label="Итог вручную: {{ r.name }}"><button type="button" class="gs-ok" data-vg="ok" aria-pressed="{{ 'true' if r.ok else 'false' }}" aria-label="Успех: {{ r.name }}">✓</button><button type="button" class="gs-fail" data-vg="fail" aria-pressed="{{ 'true' if r.ok == false else 'false' }}" aria-label="Провал: {{ r.name }}">✗</button></span>{% else %}<span></span>{% endif %}
+      <b class="vg-dmg">{{ r.dmg if r.dmg is not none else '' }}</b>
+      {% set notes = [r.auto_fail if not g.nosave else '', ('▲ ' ~ r.adv) if r.adv else '', ('▼ ' ~ r.dis) if r.dis else '', r.dmg_text or '', 'Увёртливость' if r.evasion and g.ab == 'dex' else '',
+        r.hint or '', r.react or '', 'решает, тратить ли реакцию' if r.react_wait else '', ('может помочь: ' ~ r.react_ally) if r.react_ally else '', 'Легендарное сопротивление' if r.lr_used else '']|select|list %}
+      {% if r.d is none and r.ok is none and not r.auto_fail and not g.nosave %}{% set omens = portents_for(c.id, r.key) %}{% if omens %}<span class="vg-omens"><small>Знамение</small>{% for o in omens %}<button type="button" class="rx-btn" data-vg="omen" data-omen="{{ o.id }}" aria-label="Знамение{{ ', ' ~ o.from if o.from }}: {{ o.v }} вместо к20, {{ r.name }}">{{ o.v }}</button>{% endfor %}</span>{% endif %}{% endif %}
+      {% if notes %}<small class="vg-note">{{ notes|join(' · ') }}</small>{% endif %}
+      {% if r.ok == false and r.lr_max and not r.lr_used and r.lr_left %}<button type="button" class="btn btn-small btn-ghost vg-lr" data-vg="lr">Превратить в успех ({{ r.lr_left }}/{{ r.lr_max }})</button>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% if g.need %}<div class="vg-need">{% for n in g.need %}<label>{{ n }}<input type="number" min="0" max="999" inputmode="numeric" data-vg-need="{{ loop.index0 }}"></label>{% endfor %}</div>{% endif %}
+  <div class="vg-acts">
+    <button type="button" class="btn" data-vg="apply">Применить</button>
+    {% if not g.nosave and g.rows|selectattr('kind', 'ne', 'pc')|selectattr('ok', 'none')|list %}<button type="button" class="btn btn-ghost" data-vg="all_fail">Враги — провал</button>{% endif %}
+    <button type="button" class="btn btn-ghost" data-vg="cancel">Отменить</button>
+  </div>
+  {% if g.pending %}<p class="vg-wait" aria-live="polite">Без броска: {{ g.pending }}. «Применить» засчитает им провал.</p>{% endif %}
+</section>
+{% endfor %}

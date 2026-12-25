@@ -1,0 +1,14 @@
+{# «Итоги боя»: фазы босса по раундам (turntables/boss_more.py: boss_report). Игрокам уходит то же, но без порогов в хитах #}
+{% macro blow(h) %}{{ h.a }}{% if h.l %}, {{ h.l }}{% endif %}{% if h.n %}, {{ h.n }} урона{% endif %}{% if h.c %} <em class="cr-tag crit">крит</em>{% endif %}{% endmacro %}
+{% for b in bosses %}
+<section class="card cr-boss"><h2>{{ icon('u-swirl') }} Фазы: {{ b.name }}</h2>
+  <div class="cr-boss-line" aria-hidden="true">{% for p in b.rows %}<span style="flex-grow:{{ p.share }}"><b>{{ p.n }}</b></span>{% endfor %}</div>
+  <ol class="cr-boss-rows">{% for p in b.rows %}
+    <li><span class="cr-boss-n">{{ p.n }}</span>
+      <span class="cr-boss-t"><b>{{ p.name }}</b>
+        {%- if p.why %}<small>{{ p.why[0]|upper }}{{ p.why[1:] }}</small>{% endif %}
+        {%- if p.by %}<small>{{ p.broke[0]|upper }}{{ p.broke[1:] }}: {{ blow(p.by) }}</small>{% endif %}
+        {%- if loop.last and b.kill %}<small>Добит: {{ blow(b.kill) }}</small>{% endif %}</span>
+      <span class="cr-boss-r">{{ 'Раунд ' ~ p.r1 if p.r1 == p.r2 else 'Раунды ' ~ p.r1 ~ '–' ~ p.r2 }}</span></li>{% endfor %}
+  </ol>
+</section>{% endfor %}

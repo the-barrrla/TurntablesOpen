@@ -26,12 +26,16 @@
     var xv = JSON.stringify({t: 'Бонус ' + fmt(c.bonus_n), l: c.parts.map(function (p) { return [p[0], fmt(p[1])]; }).concat([['Итого к броску', fmt(c.bonus_n)]])});
     // тот же вид, что у всех окон бросков: кто и бонус → ▲/▼ → причины → к20 → «Можно добавить» → итог → кнопки
     var h = '<div class="check-card roll-card rq-card chk-card"><button type="button" class="roll-x" aria-label="Закрыть">×</button>' +
-      '<div class="rq-eyebrow">' + ic('u-dice') + '<span>' + (/^sv:/.test(c.key) ? 'Спасбросок' : 'Проверка') + '</span></div><h2>' + esc(c.name) + '</h2>' +
-      '<p class="rq-hero">' + esc(data.name) + '</p><div class="rq-who"><span class="rq-bonus"><small>Бонус</small><b class="xv" tabindex="0" role="button" data-xv="' + esc(xv) + '" aria-label="Бонус ' + fmt(c.bonus_n) + ': из чего он">' + fmt(c.bonus_n) + '</b></span></div>' +
+      '<div class="rq-eyebrow">' + ic('u-dice') + '<span>' + (/^sv:/.test(c.key) ? 'Спасбросок' : 'Проверка') + '</span></div><h2>' + esc(c.both ? c.short : c.name) + '</h2>' +
+      '<p class="rq-hero">' + esc(data.name) + (c.both ? ' · ' + esc(c.tool) : '') + '</p><div class="rq-who"><span class="rq-bonus"><small>Бонус</small><b class="xv" tabindex="0" role="button" data-xv="' + esc(xv) + '" aria-label="Бонус ' + fmt(c.bonus_n) + ': из чего он">' + fmt(c.bonus_n) + '</b></span>' +
+      (c.dc ? '<span class="rq-bonus tlu-rdc"><small>' + (c.dc_sure ? 'Сл' : 'Обычно Сл') + '</small><b>' + c.dc + '</b></span>' : c.dc_secret ? '<span class="rq-bonus tlu-rdc"><small>Сл знает</small><b>Мастер</b></span>' : '') + '</div>' +
       '<div class="rq-modes seg radio-seg chk-mode" role="radiogroup" aria-label="Как бросаете">' +
       [['normal', 'Обычный'], ['adv', '▲ Преимущество'], ['dis', '▼ Помеха']].map(function (m) {
         return '<label><input type="radio" name="roll-mode" value="' + m[0] + '"' + (m[0] === mode ? ' checked' : '') + '><span>' + m[1] + '</span></label>';
       }).join('') + '</div>' +
+      // проверка навыка: подходит инструмент, которым герой владеет, — преимущество, если Мастер согласен (turntables/tool_uses.py)
+      (c.tools ? '<div class="tlu-aid" role="group" aria-label="Поможет инструмент">' + c.tools.map(function (t, i) {
+        return '<button type="button" data-aid="' + i + '" aria-pressed="false">▲ ' + esc(t.n) + '<small>' + esc(t.t) + '. Если Мастер согласен</small></button>'; }).join('') + '</div>' : '') +
       '<p class="roll-how"></p>' +
       list(ic('u-blocked') + ' Автоматический провал', c.fail, 'fail') +
       list('▼ Помеха', c.dis, 'dis') + list('▲ Преимущество', c.adv, 'adv') +
@@ -54,7 +58,7 @@
     if (window.Layers && Layers.holdToasts) Layers.holdToasts();       // уведомления от других подождут, пока окно открыто
     var card = box.querySelector('.roll-card'), f = box.querySelector('.roll-form'), extra = 0;
     if (f && hero && window.RollExtras) {       // «Везунчик», «Указание», «Вдохновение барда» — прямо в этом окне
-      RollExtras.mount(box.querySelector('.chk-extras'), {hero: hero, kind: /^sv:/.test(c.key) ? 'save' : 'check', label: c.name,
+      RollExtras.mount(box.querySelector('.chk-extras'), {hero: hero, kind: /^sv:/.test(c.key) ? 'save' : 'check', key: c.key, label: c.name,
         d1: function () { return f.d1; }, onSum: function (s) { extra = s; update(); }, onD1: function (v) { f.d1.value = v; update(); }});
     }
     var cur = function () { return box.querySelector('input[name=roll-mode]:checked').value; };
@@ -64,6 +68,7 @@
         ? 'Бросьте <b>один к20</b>.'
         : 'Бросьте <b>два к20</b>: в зачёт пойдёт <b>' + (m === 'adv' ? 'больший' : 'меньший') + '</b>.';
       if (!f) return;
+      box.querySelector('.roll-how').hidden = f.d1.readOnly;          // «Знамение» уже встало вместо броска
       var two = m !== 'normal', sum = box.querySelector('.rq-sum');
       f.querySelector('.d2').hidden = !two;
       f.querySelector('.rq-dice').classList.toggle('two', two);
@@ -75,6 +80,13 @@
       sum.innerHTML = '<span class="rq-eq">' + d + ' <i>' + fmt(c.bonus_n) + '</i>' + (extra ? ' <i>+' + extra + '</i>' : '') + '</span> = <b>' + (d + c.bonus_n + extra) + '</b>' +
         (d === 20 ? '<span class="rq-verdict ok">натуральная 20!</span>' : d === 1 ? '<span class="rq-verdict bad">натуральная 1</span>' : '');
     }
+    card.querySelectorAll('[data-aid]').forEach(function (b) { b.onclick = function () {
+      var on = b.getAttribute('aria-pressed') !== 'true';
+      card.querySelectorAll('[data-aid]').forEach(function (x) { x.setAttribute('aria-pressed', String(on && x === b)); });
+      var r = box.querySelector('input[name=roll-mode][value=' + (on ? c.dis.length ? 'normal' : 'adv' : mode) + ']');
+      r.checked = true; r.dispatchEvent(new Event('change', {bubbles: true}));
+      if (f) f.note.value = on ? c.tools[b.dataset.aid].n : '';
+    }; });
     card.addEventListener('input', update);
     card.addEventListener('change', update);
     card.querySelectorAll('.roll-close, .roll-x').forEach(function (b) { b.onclick = close; });
@@ -88,20 +100,21 @@
         .then(function (r) { return r.json().catch(function () { return {error: r.status === 403 ? 'Сейчас записывать нельзя: сессия не идёт или данные вносит Мастер.' : 'Не удалось записать.'}; }); })
         .then(function (j) {
           if (j.error) { msg.textContent = j.error; msg.className = 'small roll-msg bad'; return; }
-          msg.textContent = '✓ Записано: ' + j.text; msg.className = 'small roll-msg ok';
+          msg.textContent = j.say || '✓ Записано: ' + j.text; msg.className = j.say ? 'roll-msg ok rq-said' : 'small roll-msg ok'; msg.scrollIntoView({block: 'nearest'});
           var m = cur(), d1 = +f.d1.value, d2 = +f.d2.value;       // натуральные 20 и 1 — сцена с костью (static/live.js, natural)
           var nat = m !== 'normal' && d2 >= 1 && d2 <= 20 ? (m === 'adv' ? Math.max(d1, d2) : Math.min(d1, d2)) : d1;
           if (nat !== 20 && nat !== 1 && window.FX && FX.sig) FX.sig('dice');      // натуральные 20 и 1 звучат своей сценой
           if (window.liveNatural) window.liveNatural(m !== 'normal' && d2 >= 1 && d2 <= 20 ? (m === 'adv' ? Math.max(d1, d2) : Math.min(d1, d2)) : d1, data.name, c.name);
           f.querySelector('button.btn').disabled = true;
           if (window.livePoll) window.livePoll(true);
-          setTimeout(close, 1400);
+          setTimeout(close, j.say ? 2200 : 1400);
         });
     });
     update();
     setTimeout(function () { (f ? f.d1 : card.querySelector('.roll-close')).focus(); }, 30);
   }
   function close() { if (box) { box.hidden = true; box.innerHTML = ''; } }
+  window.Checks = {open: open};          // окно инструмента (static/tool-uses.js)
 
   document.addEventListener('click', function (e) {
     var b = e.target.closest('[data-chk][data-key]');

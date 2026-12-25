@@ -5,6 +5,7 @@
 Сетка g — словарь {type: square | hex_flat | hex_pointy | none, px, py, ox, oy, ft}. Клетка — пара целых:
 у квадратов (столбец, ряд), у гексов — осевые координаты (q, r). У гексов px — расстояние между центрами соседей.
 """
+import heapq
 import math
 
 EPS = 1e-6
@@ -110,6 +111,9 @@ def snap(g, x, y, size):
     return (ox + _rnd((x - ox) / px) * px, oy + _rnd((y - oy) / py) * py)
 
 
+SLACK = .02          # место фишки ходит по сети округлённым: на дробной клетке край не должен цеплять соседнюю
+
+
 def space_cells(g, x, y, size):
     """Клетки, которые занимает существо с центром в (x, y)."""
     if is_hex(g):
@@ -123,13 +127,33 @@ def space_cells(g, x, y, size):
                     out.append(c)
         return out or [c0]
     n, px, py = SIZES.get(size, 1), g["px"], _py(g)
-    x0, x1 = math.floor((x - n * px / 2 - g["ox"]) / px + EPS), math.floor((x + n * px / 2 - g["ox"]) / px - EPS)
-    y0, y1 = math.floor((y - n * py / 2 - g["oy"]) / py + EPS), math.floor((y + n * py / 2 - g["oy"]) / py - EPS)
+    x0, x1 = math.floor((x - n * px / 2 - g["ox"]) / px + SLACK), math.floor((x + n * px / 2 - g["ox"]) / px - SLACK)
+    y0, y1 = math.floor((y - n * py / 2 - g["oy"]) / py + SLACK), math.floor((y + n * py / 2 - g["oy"]) / py - SLACK)
     return [(cx, cy) for cy in range(y0, max(y0, y1) + 1) for cx in range(x0, max(x0, x1) + 1)]
 
 
-def gap(g, a, b, diag="555"):
-    """Расстояние в клетках между двумя пространствами (списки клеток) «от края до края»: соседние — 1, пересекаются — 0."""
+def rise(g, e1, s1, e2, s2):
+    """Разница высот двух существ в клетках, тоже «от края до края»: e — футы над землёй, s — размер (рост — столько же клеток, сколько
+    ширина). 0 — на одной высоте, 1 — одно прямо над другим."""
+    ft = g.get("ft") or 5
+    a, b = (e1 or 0) / ft, (e2 or 0) / ft
+    return max(0, b - a - max(1, SIZES.get(s1, 1)) + 1, a - b - max(1, SIZES.get(s2, 1)) + 1)
+
+
+def lift(d, up, diag="555"):
+    """Расстояние d по земле вместе с разницей высот up: высота считается как ещё одна диагональ."""
+    if not up:
+        return d
+    if diag == "5105":
+        return max(d, up) + min(d, up) // 2
+    return math.sqrt(d * d + up * up) if diag == "euclid" else max(d, up)
+
+
+def gap(g, a, b, diag="555", up=0):
+    """Расстояние в клетках между двумя пространствами (списки клеток) «от края до края»: соседние — 1, пересекаются — 0.
+    up — разница высот (rise)."""
+    if up:
+        return lift(gap(g, a, b, diag), up, diag)
     if is_hex(g):
         return min(cells_dist(g, p, q) for p in a for q in b)
     ax0, ax1, ay0, ay1 = min(c[0] for c in a), max(c[0] for c in a), min(c[1] for c in a), max(c[1] for c in a)
@@ -183,6 +207,34 @@ def path_cost(g, cells, diag="555", dd="x2", used_diag=0, difficult=(), extra=0)
         total = math.floor(total / 5 + .5 + EPS) * 5
         steps = [round(s, 3) for s in steps]
     return {"ft": int(round(total)), "diag": nd, "steps": steps}
+
+
+def reach(g, start, limit, step, diag="555", dd="x2", used_diag=0, extra=0):
+    """Куда можно дойти за limit футов: {клетка: футы}. Шаги стоят столько же, сколько в path_cost.
+    step(a, b) — 1, если вход в клетку b вдвое дороже, 0 — обычный, None — туда не шагнуть."""
+    ft, hexg, best, out = g.get("ft") or 5, is_hex(g), {}, {}
+    euclid, alt = diag == "euclid" and not hexg, diag == "5105" and not hexg
+    whole = (lambda v: math.floor(v / 5 + .5 + EPS) * 5) if euclid else (lambda v: int(round(v)))
+    heap = [(0.0, tuple(start), used_diag % 2 if alt else 0)]
+    best[heap[0][1:]] = 0.0
+    while heap:
+        total, c, odd = heapq.heappop(heap)
+        if total > best[(c, odd)]:
+            continue
+        out.setdefault(c, whole(total))
+        for b in neighbors(g, c):
+            hard = step(c, b)
+            if hard is None:
+                continue
+            is_diag = not hexg and c[0] != b[0] and c[1] != b[1]
+            nd = odd ^ 1 if is_diag and alt else odd
+            base = ft * math.sqrt(2) if is_diag and euclid else ft * 2 if is_diag and alt and not nd else ft
+            add = extra + hard
+            cost = total + (base + ft * add if dd == "+5" and diag == "5105" else base * (1 + add))
+            if whole(cost) <= limit and cost < best.get((b, nd), math.inf):
+                best[(b, nd)] = cost
+                heapq.heappush(heap, (cost, b, nd))
+    return out
 
 
 # ---------------- туман: фигуры и «закрыта ли точка» ----------------
@@ -294,6 +346,7 @@ def seg_dist(px, py, ax, ay, bx, by):
 # ---------------- области заклинаний: фигуры и задетые клетки ----------------
 def aoe_px(g, s):
     """Область в пикселях: {t, x, y, dx, dy, r | l, hw}. Размеры (size, w) — в футах, угол a — в градусах.
+    pad — область ездит с фишкой: радиус считается от края её пространства (половина его стороны, футы).
     Конус: ширина на расстоянии d от вершины равна d (конец плоский); куб: точка начала — середина одной грани."""
     k = g["px"] / (g.get("ft") or 5)
     t = s.get("t")
@@ -301,7 +354,7 @@ def aoe_px(g, s):
     out = {"t": t, "x": s["x"], "y": s["y"], "dx": round(math.cos(a) * 1e12) / 1e12, "dy": round(math.sin(a) * 1e12) / 1e12}
     size = (s.get("size") or 0) * k
     if t in ("sphere", "cylinder"):
-        out["r"] = size
+        out["r"] = size + (s.get("pad") or 0) * k
     elif t == "line":
         out["l"], out["hw"] = size, (s.get("w") or 5) * k / 2
     elif t == "cube":

@@ -10,6 +10,7 @@
 from flask import abort, flash, redirect, render_template, request, url_for
 
 from turntables import generators as G
+from turntables import journey_rules as JR
 from turntables import random_tables as RT
 from turntables import rule_nums as RN
 from turntables import vtt_weather as VW
@@ -237,8 +238,12 @@ def install(a, K):
         a.log_event(cid, line, kind="info", gm_only=not everyone)
         if everyone:
             a.notify_campaign(cid, line, url_for("party", cid=cid))
+            p = params(f, a.get_campaign(cid))
+            w = forecast(p["climate"], p["season"], p["day"], p["rolls"], p["again"], p["seed"], a.campaign_rules(cid)["nums"])[-1]
+            snow = w["field"] and w["field"]["k"] in ("snow", "blizzard")
+            a.sky_put(cid, w["field"], f"{JR.sky_word(w)}, {w['t_text']}", "u-frozen" if snow else JR.SKY_ICON[w["kind"]])       # сутки на телевизоре (sky.py)
         a.get_db().commit()
-        flash("Погода объявлена: строка в логе, игрокам пришло уведомление." if everyone else "Погода записана в лог — эту строку видите только вы.", "ok")
+        flash("Погода объявлена: строка в логе, уведомление игрокам, на телевизоре она сутки." if everyone else "Погода записана в лог — эту строку видите только вы.", "ok")
         return redirect(back(cid, f))
 
     @app.route("/campaign/<int:cid>/generators/weather/field", methods=["POST"])

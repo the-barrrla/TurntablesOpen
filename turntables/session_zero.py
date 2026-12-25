@@ -9,15 +9,33 @@
   class_repeat  — классы в отряде могут повторяться (иначе совпавшие записки решает Мастер);
   race_repeat   — то же про расы (совпадение считается по основной расе, без подрасы);
   mystery       — новые герои появляются загадкой: остальные игроки видят «?», пока Мастер не раскроет героя;
-  room          — комната создания героев на телевизоре (одна из HERO_ROOMS).
+  room          — комната создания героев на телевизоре (одна из hero_rooms);
+  vessel        — куда бросают записки (VESSELS): чаша, мимик, колодец звёзд, костёр, вороны;
+  back          — рубашка карточек героев (BACKS).
+У трёх последних есть «Случайно» (RANDOM) — так у кампании, где ничего не выбирали. Случай один на проведение: комната
+и место для записок не меняются, пока нулевую сессию не начали заново, рубашка — вся кампания (pick).
 
 Подключение: install(app_module) в конце app.py; upgrade(db) вызывает init_db.
 """
 import json
+import random
 
 from turntables import ritual_live
 
-DEFAULTS = {"prologue": False, "class_repeat": True, "race_repeat": True, "mystery": False, "room": "masks"}
+RANDOM = "random"
+DEFAULTS = {"prologue": False, "class_repeat": True, "race_repeat": True, "mystery": False, "room": RANDOM, "vessel": RANDOM, "back": RANDOM}
+# Куда бросают записки: id → (название, что на экране). Чаша — static/zero-scene.js, остальное — static/zero-vessels.js,
+# слова у игрока и на экране — static/zero-words.js.
+VESSELS = {
+    "bowl": ("Чаша", "Записки падают в чашу и вылетают из неё вихрем"),
+    "mimic": ("Мимик", "Сундук ловит записки языком, жуёт и выплёвывает на стол"),
+    "well": ("Колодец звёзд", "Записка падает звездой, звёзды кружат над водой"),
+    "fire": ("Костёр", "Записки сгорают, а слова поднимаются из огня искрами"),
+    "ravens": ("Вороны", "Ворон приносит записку и ждёт на ветке"),
+}
+# Рубашка карточек героев: id → название. «Решётка» нарисована в static/hero-cards.css, остальные — static/backs/<id>.svg
+# (tools/card_backs.py). Знак кампании есть на каждой.
+BACKS = {"lattice": "Решётка", "moons": "Луны", "rose": "Роза", "compass": "Компас", "sand": "Песок", "eye": "Око", "tree": "Древо"}
 # Комнаты с фигурками людей не годятся: фигурка не совпадёт с расой героя (тени, путник, барды, жильцы, портреты).
 FIGURE_ROOMS = ("shadows", "pass", "bards", "inn", "portraits")
 
@@ -36,8 +54,19 @@ def clean(raw):
     """Настройки из сохранённого JSON или словаря: только известные поля, с умолчаниями."""
     r = raw if isinstance(raw, dict) else {}
     out = {key: bool(r.get(key, DEFAULTS[key])) for key in ("prologue", "class_repeat", "race_repeat", "mystery")}
-    out["room"] = r.get("room") if r.get("room") in hero_rooms() else DEFAULTS["room"]
+    for key, known in looks().items():
+        out[key] = r.get(key) if r.get(key) in known else DEFAULTS[key]
     return out
+
+
+def looks():
+    """Настройки вида и что в них можно выбрать (кроме «Случайно»)."""
+    return {"room": hero_rooms(), "vessel": VESSELS, "back": BACKS}
+
+
+def pick(value, known, *seed):
+    """Что показать: сам выбор или, если стоит «Случайно», — один из known. seed держит случай на месте между опросами."""
+    return value if value in known else random.Random(":".join(map(str, seed))).choice(list(known))
 
 
 def settings(c):
@@ -53,7 +82,7 @@ def from_form(f):
     """Блок «Нулевая сессия» формы настроек кампании → JSON для campaigns.zero."""
     return json.dumps({"prologue": bool(f.get("zero_prologue")), "class_repeat": f.get("zero_class") != "diff",
                        "race_repeat": f.get("zero_race") != "diff", "mystery": f.get("zero_heroes") == "mystery",
-                       "room": f.get("zero_room") if f.get("zero_room") in hero_rooms() else DEFAULTS["room"]})
+                       **{key: f.get("zero_" + key) if f.get("zero_" + key) in known else DEFAULTS[key] for key, known in looks().items()}})
 
 
 def session_name(number, case="nom", lower=False):
@@ -86,3 +115,5 @@ def install(a):
     app.jinja_env.filters["ses_name"] = session_name
     app.jinja_env.globals["zero_settings"] = settings
     app.jinja_env.globals["zero_rooms"] = lambda: ritual_live.scene_tiles(hero_rooms())
+    app.jinja_env.globals["zero_vessels"] = lambda: [{"id": key, "name": name, "note": note} for key, (name, note) in VESSELS.items()]
+    app.jinja_env.globals["zero_backs"] = lambda: [{"id": key, "name": name} for key, name in BACKS.items()]

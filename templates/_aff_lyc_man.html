@@ -1,0 +1,7 @@
+{# Вернуть облик. #}
+<form class="aff-form" data-aff-form action="{{ url_for('lyc_form', aid=x.id) }}">
+  <input type="hidden" name="do" value="man">
+  <label class="aff-f"><span>Слова игроку (по желанию)</span><textarea name="words" rows="3" maxlength="300" placeholder="Вы просыпаетесь в сырой траве. Во рту привкус железа"></textarea></label>
+  {% if gear %}{{ ap.toggle('wear', 'Надеть обратно: ' ~ gear|join(', '), True) }}{% endif %}
+  <div class="aff-foot"><button class="btn">Вернуть облик</button><button type="button" class="btn btn-ghost" data-aff-go="now">Отмена</button></div>
+</form>

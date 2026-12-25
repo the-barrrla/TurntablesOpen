@@ -1,0 +1,53 @@
+{# Обрывок карты среди вещей: сумка героя, лист героя, общая добыча. Правила — turntables/torn_map.py.
+   t — torn_item(it): {u, tid, cid, title, img, note, can, new, act, url}. Кнопки работают через static/torn.js: data-torn="look|give".
+   Вид строк — как у книг (static/books.css: tome-*). #}
+
+{% macro pic(t) -%}
+{% if t.img %}<img class="trm-th" src="{{ t.img }}" alt="" loading="lazy">{% else %}<span class="trm-th none">{{ icon('u-map') }}</span>{% endif %}
+{%- endmacro %}
+
+{% macro data(t) %} data-u="{{ t.u }}" data-post="{{ t.act }}"{% endmacro %}
+
+{% macro look(t) -%}
+<button type="button" class="btn btn-small btn-ghost" data-torn="look"{{ data(t) }} data-img="{{ t.img }}" data-title="{{ t.title }}" data-note="{{ t.note }}" data-url="{{ t.url }}">Рассмотреть</button>
+{%- endmacro %}
+
+{% macro move_menu(t, chid) %}
+{% set to = torn_heroes(t.cid, chid) %}
+{% if to %}<p class="tome-mh">Отдать</p>
+{% for h in to %}<button type="button" class="linkbtn" data-torn="give"{{ data(t) }} data-to="hero" data-hero="{{ h.id }}">{{ icon('u-user') }} {{ h.name }}</button>
+{% endfor %}{% endif %}
+<button type="button" class="linkbtn" data-torn="give"{{ data(t) }} data-to="loot">{{ icon('u-chest') }} В общую добычу</button>
+{% if is_admin %}<button type="button" class="linkbtn" data-torn="give"{{ data(t) }} data-to="gm">{{ icon('u-undo') }} Забрать к себе</button>{% endif %}
+{% endmacro %}
+
+{% macro name(it, t, cls) %}<span class="{{ cls }}">{{ it.name }}</span>{% if t.new %} <span class="tome-tag">новое</span>{% endif %}{% endmacro %}
+
+{# настоящее название, скрытое от игроков, — только Мастеру #}
+{% macro real(t, cls) %}{% if t.real %}<div class="{{ cls }}">{{ icon('u-eye-off') }} {{ t.real }}</div>{% endif %}{% endmacro %}
+
+{# «Отряд → Герой → Инвентарь» #}
+{% macro bag_row(t, it, chid, editable) %}
+<li class="hi-item kind-gear tome-item" data-iid="{{ it.id }}">
+  <span class="hi-ic tome-ic">{{ pic(t) }}</span>
+  <div class="hi-main"><div class="hi-name">{{ name(it, t, 'hi-term') }}</div>{{ real(t, 'hi-sub') }}{% if t.note %}<div class="hi-sub">{{ t.note }}</div>{% endif %}</div>
+  <div class="hi-act">{% if t.can %}{{ look(t) }}{% endif %}{% if editable %}<button type="button" class="btn btn-small" data-torn="give"{{ data(t) }} data-to="table">На стол</button>{% endif %}</div>
+  {% if editable %}<details class="menu hi-more"><summary class="hi-more-btn" aria-label="Ещё: {{ it.name }}" title="Ещё">⋯</summary><div class="dropdown hi-menu">{{ move_menu(t, chid) }}</div></details>{% endif %}
+</li>
+{% endmacro %}
+
+{# «Снаряжение» на листе героя #}
+{% macro inv_row(t, it, chid, editable) %}
+<li class="inv-item kind-gear tome-inv" data-iid="{{ it.id }}">
+  <span class="li-ic tome-ic">{{ pic(t) }}</span>
+  <div class="inv-main"><div class="tome-inv-n">{{ name(it, t, 'tome-inv-b') }}</div>{{ real(t, 'small muted') }}{% if t.note %}<div class="small muted">{{ t.note }}</div>{% endif %}</div>
+  <div class="inv-actions">{% if t.can %}{{ look(t) }}{% endif %}
+    {% if editable %}<button type="button" class="btn btn-small" data-torn="give"{{ data(t) }} data-to="table">На стол</button><details class="menu tome-more"><summary class="icon-btn" aria-label="Ещё: {{ it.name }}" title="Ещё">⋯</summary><div class="dropdown">{{ move_menu(t, chid) }}</div></details>{% endif %}
+  </div>
+</li>
+{% endmacro %}
+
+{# общая добыча: рассмотреть и сразу на стол #}
+{% macro loot_act(t, free) -%}
+{% if t.can %}{{ look(t) }}{% if free %}<button type="button" class="btn btn-small btn-ghost" data-torn="give"{{ data(t) }} data-to="table">На стол</button>{% endif %}{% endif %}
+{%- endmacro %}

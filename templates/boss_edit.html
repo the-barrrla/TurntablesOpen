@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{# «Фазы босса»: одна форма для заготовки и для врага, который уже стоит в бою (turntables/boss_phases.py, static/boss-edit.js) #}
+{% block title %}Фазы босса{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('tv-stage.css') }}"><link rel="stylesheet" href="{{ asset('boss-tv.css') }}"><link rel="stylesheet" href="{{ asset('stage.css') }}">{% endblock %}
+{% block live_cid %}{{ c.id }}{% endblock %}
+{% block content %}
+{% set back = url_for('party', cid=c.id) ~ '#combat' if foe else url_for('boss_list', cid=c.id) %}
+<p class="crumbs muted small"><a href="{{ back }}">← {{ 'Бой' if foe else 'Фазы босса' }}</a></p>
+<div class="section-head bph-head"><h1>{{ icon('u-swirl') }} {{ 'Фазы: ' ~ foe.name if foe else 'Фазы босса' }}</h1>{{ help_q('boss') }}</div>
+
+<form class="bph sgm" id="bph" autocomplete="off" data-preview="{{ url_for('boss_preview', cid=c.id) }}" data-pics="{{ url_for('boss_pics', cid=c.id) }}" data-csrf="{{ csrf_token() }}" data-back="{{ back }}" data-mode="{{ mode }}" data-hp="{{ who.hp or '' }}" data-now="{{ who.now if who.now is defined and who.now is not none else '' }}" data-ref="{{ mon_ref }}">
+  <section class="card sgm-form bph-who">
+    {% if not foe %}
+    <div class="sgm-2">
+      <div class="sgm-f"><label for="bph-mon">Существо</label><input id="bph-mon" value="{{ mon.name if mon }}" data-suggest-src="{{ url_for('bestiary_picker') }}" data-pick="{{ url_for('boss_plan', cid=c.id) }}" placeholder="Для любого врага"></div>
+      <div class="sgm-f"><label for="bph-title">Название заготовки</label><input id="bph-title" data-top="title" maxlength="60" value="{{ plan.name if plan }}" placeholder="{{ mon.name if mon else 'Барон-оборотень' }}"></div>
+    </div>
+    {% elif saved %}
+    <div class="sgm-f"><label for="bph-from">Взять заготовку</label><select id="bph-from"><option value="">Без заготовки</option>{% for i, n in saved %}<option value="{{ url_for('boss_foe', cid=c.id, cbid=foe.id, plan=i) }}"{{ ' selected' if request.args.get('plan') == i|string }}>{{ n }}</option>{% endfor %}</select></div>
+    {% endif %}
+    <div class="bph-strip" id="bph-strip"></div>
+    <div class="bph-presets" id="bph-presets" role="group" aria-label="Готовые наборы"></div>
+  </section>
+
+  <div id="bph-list" class="bph-list"></div>
+  <button type="button" class="btn btn-ghost bph-add" id="bph-add">{{ icon('u-plus') }} Ещё одна смена</button>
+
+  <section class="card sgm-form bph-how"><h2>Как идёт смена</h2>
+    <div class="bph-how-row">
+      <div class="sgm-f"><label for="bph-auto">На пороге</label><select id="bph-auto" data-top="auto"><option value="0">Спросить меня</option><option value="1">Сменить сразу</option></select></div>
+      <div class="sgm-f"><label for="bph-carry">Лишний урон</label><select id="bph-carry" data-top="carry"><option value="0">Сгорает</option><option value="1">В новую фазу</option></select></div>
+      <div class="sgm-f"><label for="bph-scene">Сцена на телевизоре</label><select id="bph-scene" data-top="scene"><option value="1">Показать</option><option value="0">Без сцены</option></select></div>
+      <div class="sgm-f"><label for="bph-bar">Полоса на телевизоре</label><select id="bph-bar" data-top="bar">{% for k, n in bars %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select></div>
+      <div class="sgm-f" id="bph-step-f"><label for="bph-step">Шаг полосы</label><select id="bph-step" data-top="step"><option value="5">5 %</option><option value="10">10 %</option><option value="15">15 %</option></select></div>
+    </div>
+    <div class="bph-checks">
+      <label class="check"><input type="checkbox" data-top="ahead"> Отметить на полосе фазы впереди</label>
+      <label class="check"><input type="checkbox" data-top="pics" checked> Показывать в сцене фото существа</label>
+      {% if not foe %}<label class="check" id="bph-attach-l"><input type="checkbox" data-top="attach"{{ ' checked' if not plan or plan.attach }}> Подключать, когда существо входит в бой одно</label>{% endif %}
+    </div>
+  </section>
+
+  <div class="bph-save">
+    <p class="sgm-err" id="bph-err" role="alert"></p>
+    <div class="row acts-even">
+      <button type="submit" class="btn">Сохранить</button>
+      {% if foe %}<button type="button" class="btn btn-ghost" data-save="keep">Сохранить и в заготовки</button>{% endif %}
+      <a class="btn btn-ghost" href="{{ back }}">Отмена</a>
+      {% if plan %}<button type="button" class="btn btn-danger" data-kill="delete" data-sure="Удалить заготовку «{{ plan.name }}»?">{{ icon('u-trash') }} Удалить</button>{% endif %}
+      {% if foe and boss and foe.boss %}<button type="button" class="btn btn-danger" data-kill="off" data-sure="Убрать фазы? Облик останется таким, как сейчас.">{{ icon('u-trash') }} Убрать фазы</button>{% endif %}
+    </div>
+  </div>
+</form>
+
+<dialog class="modal bph-look" id="bph-look" aria-labelledby="bph-look-t"><h2 id="bph-look-t">Сцена на телевизоре</h2>
+  <div class="sgm-screen" id="bph-screen"></div>
+  <div class="row acts-even"><button type="button" class="btn btn-ghost" id="bph-again">{{ icon('u-restart') }} Ещё раз</button><button type="button" class="btn" data-close-dialog>Закрыть</button></div>
+</dialog>
+<script type="application/json" id="mon-suggest">{{ mon_hints()|tojson }}</script>
+<script type="application/json" id="bph-data">{{ {'boss': boss, 'opts': opts, 'who': who, 'forms': forms}|tojson }}</script>
+{% for file in ('scene-kit.js', 'scenes-foe.js', 'foes-art.js', 'foes-art-2.js', 'foes-art-3.js', 'tv-stage.js', 'boss-tv.js', 'boss-edit.js') %}<script src="{{ asset(file) }}" defer></script>
+{% endfor %}
+{% endblock %}

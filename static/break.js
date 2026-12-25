@@ -3,7 +3,7 @@
    Игрок: окно поверх любой страницы — подпись, отсчёт, «Продолжим в 20:40», «Я вернулся», «Свернуть» → пилюля с чашкой и «12:34» в шапке.
    Мастер: то же окно с ±минутами, «Закончить сейчас» и отметками, кто вернулся; окно «Начать перерыв» (кнопка с data-brk-start
    на «Отряде» и напоминание «Перерыв?» в шапке) открывается на той же странице и начинает перерыв без перезагрузки.
-   ТВ: экран у костра с портретами героев или, если Мастер выбрал на пульте, ночные сцены вместо костра (static/tv-scenes.js). */
+   ТВ: отсчёт, портреты героев и заставка, выбранная на пульте (static/tv-scenes.js): сюжеты или костёр. */
 (function () {
   'use strict';
   var CFG = window.LIVE || {};
@@ -217,7 +217,7 @@
   // старые ссылки «?brk=1» (напоминание из прежней версии): открыть окно на «Отряде» и убрать метку из адреса
   if (/[?&]brk=1/.test(location.search)) {
     try { var u = new URL(location.href); u.searchParams.delete('brk'); history.replaceState(history.state, '', u.pathname + u.search + u.hash); } catch (e) {}
-    var opener = document.querySelector('.party-gm-actions [data-brk-start]');
+    var opener = document.querySelector('.gm-panel [data-brk-start]');
     if (opener && !opener.disabled && CFG.admin) setTimeout(function () { startForm(opener.getAttribute('data-brk-start')); }, 300);
   }
   function apply(list, nudges) {
@@ -262,7 +262,7 @@
         b.facts.map(function (f, i) { return '<p class="brk-fact' + (i === factI % b.facts.length ? ' on' : '') + '"><b>' + esc(f.t) + '</b> ' + esc(f.v) + '</p>'; }).join('') + '</div>' : '') + '</div>';
     clockSet(tvClock, tvBox.querySelector('.brk-tv-left'), b.left);
     tvBox.hidden = false;
-    if (window.TVScenes) TVScenes.want('brk', true);      // ночные сцены вместо костра, если выбраны на пульте (static/tv-scenes.js)
+    if (window.TVScenes) TVScenes.want('brk', true);      // заставка с пульта позади отсчёта (static/tv-scenes.js)
     tvBox.classList.toggle('soon', b.left < 60);
     if (!tvTimer) tvTimer = setInterval(function () {
       var left = (tvEnd - Date.now()) / 1000, el = tvBox.querySelector('.brk-tv-left');

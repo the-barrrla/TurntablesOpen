@@ -1,0 +1,7 @@
+{#- Кто торгуется (turntables/auction.py, person): портрет в рамке героя, буква или силуэт соперника. Телевизор рисует то же сам — static/auction-tv.js -#}
+{% macro ava(p, cls='') -%}
+<span class="auc-ava pm-{{ p.mask }}{{ ' ' ~ cls if cls }}">{% if p.many is defined and p.many %}<b>{{ icon('u-users') }}</b>{% elif p.src %}<img src="{{ p.src }}" alt="">{% elif p.look %}<b><svg class="ic" aria-hidden="true"><use href="{{ asset('auction-faces.svg') }}#af-{{ p.look }}"></use></svg></b>{% else %}<b>{% if p.n and p.n != 'Кто-то из отряда' %}{{ p.n[:1]|upper }}{% else %}{{ icon('u-user') }}{% endif %}</b>{% endif %}</span>
+{%- endmacro %}
+{% macro counter() -%}
+<ol class="auc-count" data-auc-count aria-label="Счёт ведущего"><li>Раз</li><li>Два</li><li>Три</li></ol>
+{%- endmacro %}

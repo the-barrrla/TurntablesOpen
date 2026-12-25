@@ -1,0 +1,28 @@
+{# Печать карты мира: лист A4 или A3 либо плакат из нескольких листов (static/worldmap/print.js, turntables/map_extra.py) #}
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ m.title }}</title>
+<link rel="stylesheet" href="{{ asset('mapprint.css') }}">
+{% if drawn %}{% for f in world_fonts() %}<link rel="stylesheet" href="{{ f }}">{% endfor %}{% endif %}
+<style id="pagesize">@page { size: A4 landscape; margin: 0; }</style>
+</head>
+<body data-mpr data-w="{{ m.w }}" data-h="{{ m.h }}" data-src="{{ src }}" data-eyes="{{ eyes }}" data-world="{{ world }}" data-season="{{ season }}" data-title="{{ m.title }}">
+<header class="mpr-top">
+  <a class="mpr-back" href="{{ url_for('campaign_map', cid=c.id, m=m.id) }}">← К карте</a>
+  <label>Бумага <select data-paper><option value="A4">A4</option><option value="A3">A3</option></select></label>
+  <label>Листов <select data-n><option value="1">Один</option><option value="2">4, плакат 2 × 2</option><option value="3">9, плакат 3 × 3</option></select></label>
+  {% if drawn %}<label>Стиль <select data-style>{% for k, n in styles %}<option value="{{ k }}"{{ ' selected' if k == style }}>{{ n }}</option>{% endfor %}</select></label>{% endif %}
+  {% if eyes %}<label>Что печатать <select data-eyes-on><option value="">Вся карта</option><option value="1">Что видят игроки</option></select></label>{% endif %}
+  <button type="button" class="mpr-go" data-go>Печать</button>
+  <span class="mpr-state" data-state role="status"></span>
+</header>
+<main data-sheets></main>
+<script type="application/json" data-spots>{{ spots|tojson }}</script>
+<script type="application/json" data-labels>{{ labels|tojson }}</script>
+<script src="{{ asset('mapfonts.js') }}"></script><script src="{{ asset('maplabels.js') }}"></script>
+{% if drawn %}<script src="{{ asset('worldmap/world.js') }}"></script><script src="{{ asset('worldmap/draw.js') }}"></script><script src="{{ asset('worldmap/styles.js') }}"></script><script src="{{ asset('worldmap/under.js') }}"></script>{% endif %}
+<script src="{{ asset('worldmap/print.js') }}"></script>
+</body>
+</html>

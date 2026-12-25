@@ -614,6 +614,7 @@ RACES = [
                                        "по попавшему вблизи, число раз = бонус мастерства за долгий отдых."],
         ],
         "notes": {"sv:wis": ["Забвение: преимущество"]},
+        "picks": [{"set": "lotol", "n": 2, "trait": "Адаптивный полиморфизм"}],
         "subraces": [],
     },
     {
@@ -888,3 +889,54 @@ for _race in RACES:
         if (_race["id"], _sub) in RACE_RESIST:
             _target = _race if _sub is None else next(x for x in _race["subraces"] if x["id"] == _sub)
             _target["resist"] = list(dict.fromkeys(list(_target.get("resist", [])) + RACE_RESIST[(_race["id"], _sub)]))
+
+
+# Полёт, плавание, лазание и копание, названные в статьях о расах (turntables/speeds.py): строки листа и облики на минуту.
+def _wings(name, go, lvl=1, feat=None, econ="action", rounds=10, res=None, **kw):
+    """Облик расы со скоростью: умение выбрали в окне «Действие» — на героя ложится метка со сроком."""
+    return {"trait": feat or name, "lvl": lvl, "stance": [dict({"key": res or "race_speed", "name": name, "econ": econ, "rounds": rounds, "go": go},
+                                                              **({"feat": feat} if feat else {}), **({"res": res} if res else {}), **kw)]}
+
+
+RACE_MOVE = {
+    ("aarakocra", None): [{"trait": "Полёт", "move": ["Полёт 50 фт. без среднего и тяжёлого доспеха (Ааракокра)"]}],
+    ("owlin", None): [{"trait": "Полёт", "move": ["Полёт — как ходьба, без среднего и тяжёлого доспеха (Совлин)"]}],
+    ("triton", None): [{"trait": "Скорость", "move": ["Плавание 30 фт., дышит под водой (Тритон)"]}],
+    ("graceza", None): [{"trait": "Скорость", "move": ["Плавание 30 фт. (Грацеза)"]}],
+    ("giff", None): [{"trait": "Скорость", "move": ["Плавание — как ходьба (Гифф)"]}],
+    ("slimee", None): [{"trait": "Скорость", "move": ["Плавание 25 фт. (Склизыш)"]}],
+    ("ratfolk", None): [{"trait": "Пловцы", "move": ["Плавание 10 фт. (Людокрыс)"]}],
+    ("isetsu", None): [{"trait": "Водоплавающий", "move": ["Дышит под водой (Исецу)"]}],
+    ("genasi", "water"): [{"trait": "Пловец", "move": ["Плавание 30 фт., дышит под водой (Дженази воды)"]}],
+    ("florene", "aquatic"): [{"trait": "Дитя морей", "move": ["Плавание — как ходьба, дышит под водой (Дитя морей)"]}],
+    ("tabaxi", None): [{"trait": "Кошачьи когти", "move": ["Лазание 20 фт. (Табакси)"]}],
+    ("grung", None): [{"trait": "Скорость", "move": ["Лазание 25 фт. (Грунг)"]}],
+    ("mousefolk", "town"): [{"trait": "Цепкие лапы", "move": ["Лазание — как ходьба (Цепкие лапы)"]}],
+    ("florene", "rock"): [{"trait": "Хождение по земле", "move": ["Лазание — как ходьба (Хождение по земле)",
+                                                                   "Труднопроходимая земля и камень не замедляют (Хождение по земле)"]}],
+    ("enkoh", "mighty"): [{"trait": "Скорость", "move": ["Лазание — как ходьба (Энко)"]}],
+    ("enkoh", "springtail"): [{"trait": "Скорость", "move": ["Лазание — как ходьба (Энко)"]}],
+    ("golynn", None): [{"trait": "Лопатообразные руки", "move": ["Копание 15 фт. в мягкой земле и гравии (Голинн)"]}],
+    ("centaur", None): [{"trait": "Лошадиное телосложение", "move": ["Лазание: фут за пять (Кентавр)"]}],
+    ("aasimar", "protector"): [_wings("Сияющая душа", "fly:30", 3, res="aasimar_transform")],
+    ("aasimar-mpmm", "protector"): [_wings("Сияющая душа", "fly:w", 3, feat="Небесное откровение", econ="bonus", res="aasimar_transform")],
+    ("shifter", "swiftstride"): [_wings("Смена формы", "walk:+10", res="shifting", econ="bonus")],
+}
+RACE_SPRINT = {"trait": "Кошачье проворство", "stance": [{"key": "tabaxi_sprint", "name": "Кошачье проворство", "econ": "special", "rounds": 1, "go": "all:x2",
+                                                          "note": "до конца хода; снова — после хода, в который вы не двигались"}]}
+RACE_MOVE[("tabaxi", None)].append(RACE_SPRINT)
+RACE_MOVE[("tabaxi-mpmm", None)] = [RACE_SPRINT]
+RACE_MOVE[("shifter-mpmm", "swiftstride")] = RACE_MOVE[("shifter", "swiftstride")]
+
+
+def add_moves(races):
+    """Дописать скорости рас из RACE_MOVE (зовут здесь и races_more.py — для рас, которые добавляет он)."""
+    for race in races:
+        for sub in [None] + list(race.get("subraces", [])):
+            rows = RACE_MOVE.pop((race["id"], sub and sub["id"]), None)
+            if rows:
+                target = sub or race
+                target["fx"] = list(target.get("fx") or []) + rows
+
+
+add_moves(RACES)

@@ -31,8 +31,9 @@ MAX_OPS, MAX_ROOMS, MAX_POINTS, MAX_CELLS = 2000, 200, 200, 4000
 FOG_COLS = ("id", "map_id", "op", "shape", "draft", "user_id", "created_at")
 
 
-def clean_shape(raw, m):
-    """Проверяет фигуру из запроса и приводит числа; None — если это не фигура."""
+def clean_shape(raw, m, points=MAX_POINTS):
+    """Проверяет фигуру из запроса и приводит числа; None — если это не фигура. Многоугольник длиннее points точек — тоже
+    отказ: лишнее не отрезается, обрезанный контур замкнулся бы прямой через всё поле."""
     try:
         s = json.loads(raw) if isinstance(raw, str) else raw
         t = s.get("t")
@@ -56,8 +57,8 @@ def clean_shape(raw, m):
             r = num(s["r"])
             return {"t": "circle", "x": num(s["x"]), "y": num(s["y"]), "r": r} if r >= 2 else None
         if t == "poly":
-            p = [[num(q[0]), num(q[1])] for q in s["p"]][:MAX_POINTS]
-            return {"t": "poly", "p": p} if len(p) >= 3 else None
+            p = [[num(q[0]), num(q[1])] for q in s["p"][:points + 1]]
+            return {"t": "poly", "p": p} if 3 <= len(p) <= points else None
         if t == "cells":
             px, py = num(s["px"]), num(s["py"])
             cells = sorted({(int(q[0]), int(q[1])) for q in s["c"] if abs(int(q[0])) < 5000 and abs(int(q[1])) < 5000})[:MAX_CELLS]
@@ -99,8 +100,8 @@ def install(a, K):
 
     def token_hidden(t, m):
         """Скрывает ли туман фишку от игроков: существо видно, если открыт его центр или хотя бы один из углов пространства.
-        Герои видны всегда — отряд знает, где он сам."""
-        if mode_of(m) == "none" or t["actor"].startswith("pc:"):
+        Герои и их спутники видны всегда — отряд знает, где он сам."""
+        if mode_of(m) == "none" or t["actor"].startswith("pc:") or jload(t["data"]).get("pal"):
             return False
         ops = ops_of(m["id"], True)
         half = G.SIZES.get(t["size"], 1) * (m["grid_px"] or 70.0) * .4
@@ -136,7 +137,7 @@ def install(a, K):
         ops = ops_of(m["id"], not gm)
         d = {"mode": mode_of(m), "ops": [{"op": o["op"], "s": o["s"], **({"draft": True} if gm and o["draft"] else {})} for o in ops]}
         if gm:
-            d.update(instant=bool(st.get("fog_instant")), drafts=sum(1 for o in ops if o["draft"]),
+            d.update(instant=bool(st.get("fog_instant")), auto=bool(st.get("fog_rooms")), drafts=sum(1 for o in ops if o["draft"]),
                      rooms=[{"id": r["id"], "name": jload(r["props"]).get("name", ""), "s": jload(r["geom"])} for r in rooms(m["id"])])
         return d
 
@@ -160,6 +161,61 @@ def install(a, K):
         return {k: before.get(k) for k in after}, after
 
     WORDS = {"show": "открыто", "hide": "закрыто"}
+
+    # ---------------- «Вошли в комнату — она открылась» ----------------
+    def walkers(m):
+        """Где на поле стоят герои и их спутники."""
+        rows = get_db().execute("SELECT x, y FROM vtt_tokens WHERE map_id = ? AND hidden = 0 AND (actor LIKE 'pc:%' OR json_extract(data, '$.pal') IS NOT NULL)", (m["id"],))
+        return [(r["x"], r["y"]) for r in rows]
+
+    def room_enter(m, pts):
+        """Комнаты, в которых есть хоть одна из этих точек, открываются целиком и сразу у игроков. Каждая сама — один раз: закрытую рукой
+        Мастера не открываем, пока герои из неё не вышли. Возвращает названия открытых."""
+        st = jload(m["settings"])
+        if not pts or not st.get("fog_rooms") or mode_of(m) not in ("manual", "both"):
+            return []
+        got = []
+        for r in rooms(m["id"]):
+            p = jload(r["props"])
+            if p.get("seen"):
+                continue
+            s = jload(r["geom"])
+            if any(G.in_shape(s, x, y) for x, y in pts):
+                add_op(m, "show", s, draft=False)
+                room_seen(r, 1)
+                got.append(p.get("name") or "комната")
+        if got:
+            bump(m, True)
+            K.write_op(m, "note", [], label="Герои вошли: " + ", ".join(f"«{n}»" for n in got[:4]) + (f" и ещё {len(got) - 4}" if len(got) > 4 else ""))
+            a.bump(m["campaign_id"])
+        return got
+
+    def room_seen(r, on):
+        """Помнит, что комната уже открывалась. Возвращает (строка до, строка после) — для отмены."""
+        p = jload(r["props"])
+        p.pop("seen", None)
+        if on:
+            p["seen"] = 1
+        get_db().execute("UPDATE vtt_shapes SET props = ? WHERE id = ?", (json.dumps(p, ensure_ascii=False), r["id"]))
+        return dict(r), dict(get_db().execute("SELECT * FROM vtt_shapes WHERE id = ?", (r["id"],)).fetchone())
+
+    def room_closed(m, rs):
+        """Мастер закрыл комнаты: герои ещё внутри — ждём, пока выйдут, иначе откроется, когда войдут снова."""
+        pts, before, after = walkers(m), {}, {}
+        for r in rs:
+            s = jload(r["geom"])
+            before[f"s{r['id']}"], after[f"s{r['id']}"] = room_seen(r, any(G.in_shape(s, x, y) for x, y in pts))
+        return before, after
+
+    def room_scan(m, c=None):
+        """При запросе состояния поля: герой стоит в закрытой комнате — она открывается. Возвращает свежую строку поля."""
+        if not jload(m["settings"]).get("fog_rooms") or not room_enter(m, walkers(m)):
+            return m
+        get_db().commit()
+        return get_db().execute("SELECT * FROM campaign_maps WHERE id = ?", (m["id"],)).fetchone()
+
+    K.room_enter, K.room_scan = room_enter, room_scan
+    K.leads = lambda t: not t["hidden"] and (t["actor"].startswith("pc:") or bool(jload(t["data"]).get("pal")))
 
     @app.route("/map/<int:mid>/fog", methods=["POST"])
     @a.admin_required
@@ -185,6 +241,12 @@ def install(a, K):
             K.write_op(m, "field", [], label="")
             bump(m, False)
             return K.done(m, c, since)
+        if act == "auto":
+            st["fog_rooms"] = 1 if f.get("on") == "1" else 0
+            db.execute("UPDATE campaign_maps SET settings = ? WHERE id = ?", (json.dumps(st, ensure_ascii=False), mid))
+            K.write_op(m, "field", [], label="Туман: комната " + ("открывается, когда герой вошёл" if st["fog_rooms"] else "открывается только рукой"))
+            bump(m, False)
+            return K.done(m, c, since)
         if mode_of(m) == "none":
             return K.fail("На этом поле туман выключен. Включите «Ручной» в инструменте «Туман».", 409, "off")
         if mode_of(m) == "vision" and act not in ("room_add", "room_del"):
@@ -198,6 +260,10 @@ def install(a, K):
                 return K.fail("В тумане слишком много мазков. Нажмите «Открыть всё» или «Закрыть всё», чтобы начать заново.", 409, "many")
             before, after = add_op(m, op, shape, draft=not instant)
             published = instant
+            if act == "none":
+                b2, a2 = room_closed(m, rooms(mid))
+                before.update(b2)
+                after.update(a2)
             label = ("Туман: всё " if shape["t"] == "all" else "Туман: ") + WORDS[op] + ("" if instant else " (черновик)")
             K.write_op(m, "edit", [], before, after, label)
         elif act == "room":
@@ -209,6 +275,12 @@ def install(a, K):
             op = "show" if G.fog_closed(ops_of(mid, False), cx, cy) else "hide"          # по текущему виду у Мастера (с черновиком)
             before, after = add_op(m, op, shape, draft=not instant)
             published = instant
+            if op == "hide":
+                b2, a2 = room_closed(m, [r])
+            else:
+                b2, a2 = ({f"s{r['id']}": x} for x in room_seen(r, 1))
+            before.update(b2)
+            after.update(a2)
             name = jload(r["props"]).get("name") or "комната"
             K.write_op(m, "edit", [], before, after, f"Туман: «{name}» — {WORDS[op]}" + ("" if instant else " (черновик)"))
         elif act == "room_add":

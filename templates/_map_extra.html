@@ -1,0 +1,70 @@
+{# Окна карты мира у Мастера: «Обрывок карты» (static/mapscrap.js), «Скопировать в кампанию» (turntables/map_extra.py), «Другое время» и «Другой слой» (turntables/map_links.py) #}
+<dialog class="modal modal-lg cm-dlg ms-dlg" id="cm-scrap" aria-labelledby="cm-scrap-t">
+  <h2 id="cm-scrap-t">Обрывок карты</h2>
+  <form data-ms-form>
+    <div class="ms-pic"><canvas data-ms-cv></canvas></div>
+    <div class="ms-side">
+      <label>Название <input name="title" maxlength="120" autocomplete="off"></label>
+      {% if drawn %}<label>Стиль <select name="style">{% for k, n in map_styles() %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select></label>{% endif %}
+      <div class="ms-f">Край
+        <div class="seg" role="group" aria-label="Край обрывка">
+          <button type="button" data-ms-edge="torn" aria-pressed="true">Рваный</button>
+          <button type="button" data-ms-edge="burnt" aria-pressed="false">Обгоревший</button>
+        </div>
+      </div>
+      <div class="ms-f">Кому показать
+        <div class="plates ms-who">
+          {% for p in map_people(c.id) %}<label class="check"><input type="checkbox" name="uid" value="{{ p.id }}" checked> {{ p.chars|join(', ') or p.username }}</label>
+          {% else %}<span class="muted small">В кампании пока нет игроков.</span>{% endfor %}
+        </div>
+      </div>
+    </div>
+    <div class="row cm-dlg-foot"><button type="button" class="linkbtn" data-ms-again>{{ icon('u-undo') }} Другой кусок</button>
+      <button type="button" class="btn btn-ghost" data-ms-keep>В материалы</button><button class="btn" data-ms-show>Показать</button></div>
+  </form>
+</dialog>
+<dialog class="modal cm-dlg" id="cm-copy" aria-labelledby="cm-copy-t">
+  <form method="post" action="{{ url_for('map_copy', mid=m.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <h2 id="cm-copy-t">Скопировать карту</h2>
+    <label>В кампанию <select name="cid">{% for k in map_campaigns() if k.id != c.id %}<option value="{{ k.id }}">{{ k.title }}</option>{% endfor %}<option value="{{ c.id }}">Эта же: вторая копия</option></select></label>
+    <p class="muted small">Места переедут вместе с картой. Путь отряда, туман и метки игроков останутся здесь.</p>
+    <div class="row cm-dlg-foot"><button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button><button class="btn">Скопировать</button></div>
+  </form>
+</dialog>
+{% if drawn %}
+{% macro names(rel) %}
+  {% if ln[rel] %}<div class="cm-kin-n">{% for x in ln[rel] %}<label>{{ x.title }} <input name="n_{{ x.id }}" maxlength="60" value="{{ x.name }}" autocomplete="off"></label>{% endfor %}</div>
+  {% else %}<label>Как назвать эту карту <input name="n_{{ m.id }}" maxlength="60" value="{{ {'epoch': 'Сейчас', 'plane': 'Поверхность'}[rel] }}" autocomplete="off"></label>{% endif %}
+{% endmacro %}
+<dialog class="modal cm-dlg cm-kin-dlg" id="cm-epoch" aria-labelledby="cm-epoch-t">
+  <form method="post" action="{{ url_for('map_link', mid=m.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="rel" value="epoch">
+    <h2 id="cm-epoch-t">Другое время</h2>
+    <div class="cm-kin-new">
+      <label>Новая карта <input name="name" maxlength="60" placeholder="До войны" autocomplete="off"></label>
+      <div class="ms-f">Когда это было
+        <div class="plates"><label class="check"><input type="radio" name="when" value="before" checked> Раньше</label><label class="check"><input type="radio" name="when" value="after"> Позже</label></div>
+      </div>
+    </div>
+    {{ names('epoch') }}
+    <p class="muted small">Карта скопируется вместе с местами, дальше её можно перерисовать. Над картой появится переключатель времён.</p>
+    <div class="row cm-dlg-foot"><button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button><button class="btn" data-kin-go="Создать|Сохранить">Создать</button></div>
+  </form>
+</dialog>
+<dialog class="modal cm-dlg cm-kin-dlg" id="cm-plane" aria-labelledby="cm-plane-t">
+  <form method="post" action="{{ url_for('map_link', mid=m.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="rel" value="plane">
+    <h2 id="cm-plane-t">Другой слой</h2>
+    <label>Новая карта <input name="name" maxlength="60" value="Подземье" autocomplete="off"></label>
+    <div class="plates cm-kin-how">
+      <label class="check"><input type="radio" name="how" value="under" checked> Пещеры под этой картой</label>
+      <label class="check"><input type="radio" name="how" value="same"> Та же земля в другом облике</label>
+      <label class="check"><input type="radio" name="how" value="new"> Другой мир с чистого листа</label>
+    </div>
+    <label data-kin-style hidden>Стиль <select name="style">{% for k, n in map_styles() %}<option value="{{ k }}"{{ ' selected' if k == 'dark' }}>{{ n }}</option>{% endfor %}</select></label>
+    {{ names('plane') }}
+    <div class="row cm-dlg-foot"><button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button><button class="btn" data-kin-go="Создать|Сохранить">Создать</button></div>
+  </form>
+</dialog>
+{% endif %}

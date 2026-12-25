@@ -78,16 +78,22 @@
   }
 
   // ---------- поля ----------
+  // Одно поле — плитка (static/hb-tile.js): подпись, значение и черта под ним; единица из подписи встаёт рядом с числом.
   // field(подпись, элемент, {f: поле для «↺» и ошибок, help, wide, cls})
   function field(label, control, o) {
     o = o || {};
     var id = control.id || (control.querySelector && (control.querySelector('input, textarea, select') || {}).id) || '';
-    var labEl = id ? h('label', {for: id, text: label}) : h('span', {class: 'hb-lab-t', text: label});
-    return h('div', {class: 'hb-f' + (o.wide ? ' hb-wide' : '') + (o.cls ? ' ' + o.cls : ''), id: o.f ? 'hb-f-' + o.f : null},
-      h('div', {class: 'hb-lab'}, labEl, o.f ? rev(o.f) : null),
+    var t = HBTile.read(label, control), text = t.unit ? [t.name, h('span', {class: 'sr-only', text: ', ' + t.unit})] : t.name;
+    var labEl = id ? h('label', {for: id}, text) : h('span', {class: 'hb-lab-t'}, text);
+    var box = h('div', {class: 'hb-f' + t.cls + (o.wide ? ' hb-wide' : '') + (o.cls ? ' ' + o.cls : '') + (o.f && errs[o.f] ? ' is-bad' : ''),
+      id: o.f ? 'hb-f-' + o.f : null},
+      h('div', {class: 'hb-lab'}, labEl, o.f ? rev(o.f) : null, t.sign ? icon(t.sign) : null),
       control,
+      t.unit ? h('span', {class: 'hb-unit', 'aria-hidden': 'true', text: t.short}) : null,
       o.help ? h('p', {class: 'f-help', text: o.help}) : null,
       o.f ? errBox(o.f) : null);
+    HBTile.bind(box, control);
+    return box;
   }
   function inp(obj, key, o) {
     o = o || {};
@@ -95,7 +101,7 @@
     var n = h('input', {id: nid(), type: o.num ? 'number' : 'text', value: obj[key] == null || (o.zb && !obj[key]) ? '' : obj[key], inputmode: o.num ? 'numeric' : null,
       min: o.min, max: o.max, step: o.step, maxlength: o.max && !o.num ? o.max : (o.num ? null : 200), placeholder: o.ph,
       'aria-invalid': o.f && errs[o.f] ? 'true' : null, 'data-suggest': o.suggest ? 'k' : null, 'data-suggest-list': o.suggest || null,
-      'data-suggest-typed': o.suggest ? true : null, autocomplete: 'off', class: o.cls,
+      'data-suggest-typed': o.suggest && !o.all ? true : null, autocomplete: 'off', class: o.cls,
       oninput: function () {
         var v = n.value;
         if (o.num) v = v === '' ? (o.blank === undefined ? 0 : o.blank) : Number(v);
@@ -431,7 +437,7 @@
       field('+ к Сл заклинаний', inp(st, 'spell_dc', {num: true, min: 0, max: 3, cls: 'hb-num', ph: 'нет', zb: true}), {f: 'spell_dc'}), when));
     whenOn();
     nums.push(field('Характеристики', abilBox(), {f: 'abil', wide: true, help: '19 — станет 19, если своя ниже. +2 — прибавка, но не выше 20.'}));
-    var by = field('Кто может настроиться', inp(st, 'attune_by', {max: 80, ph: 'любой; например: жрецом или паладином'}), {f: 'attune_by', wide: true});
+    var by = field('Кто может настроиться', inp(st, 'attune_by', {max: 80, ph: 'любой; например: жрецом'}), {f: 'attune_by', wide: true});
     by.hidden = !st.attune;
     var att = check(st, 'attune', 'Нужна настройка: числа действуют, только пока герой настроен');
     att.querySelector('input').addEventListener('change', function () { by.hidden = !st.attune; });
@@ -476,8 +482,8 @@
     out.push(card(init.itemSec[sec] || 'Вещь', main));
     if (sec === 'weapons') {
       out.push(card('Урон и свойства', [grid(
-        field('Категория', seg(st, 'category', O.weaponCats, {label: 'Категория'}), {f: 'category'}),
-        field('Дальность', seg(st, 'ranged', [[false, 'Рукопашное'], [true, 'Дальнобойное']], {label: 'Дальность'}), {f: 'ranged'}),
+        field('Категория', seg(st, 'category', O.weaponCats, {label: 'Категория'}), {f: 'category', cls: 'hb-span2'}),
+        field('Дальность', seg(st, 'ranged', [[false, 'Рукопашное'], [true, 'Дальнобойное']], {label: 'Дальность'}), {f: 'ranged', cls: 'hb-span2'}),
         field('Урон', inp(st, 'damage', {max: 20, ph: '1к6'}), {f: 'damage'}),
         field('Вид урона', sel(st, 'dtype', [['', '—']].concat(O.damage)), {f: 'dtype'}),
         field('Двумя руками', inp(st, 'versatile', {max: 20, ph: '1к8'}), {f: 'versatile', help: 'Для универсального оружия.'}),
@@ -491,6 +497,14 @@
         field('Нужна Сила', inp(st, 'str_min', {num: true, min: 0, max: 30, cls: 'hb-num'}), {f: 'str_min'})),
         h('div', {class: 'hb-checks'}, h('div', {class: 'hb-checkrow'}, check(st, 'dex', 'Ловкость прибавляется к КД'), rev('dex')),
           h('div', {class: 'hb-checkrow'}, check(st, 'stealth_dis', 'Помеха к Скрытности'), rev('stealth_dis')))]));
+    }
+    if (sec === 'gear') {                        // еда (turntables/food_rules.py): 0 очков — вещь не съедобна
+      var fd = st.food = st.food || {pts: 0, days: 0, q: 2}, own = [
+        field('Срок хранения, дней', inp(fd, 'days', {num: true, min: 0, max: 9999, cls: 'hb-num', ph: 'не портится', zb: true})),
+        field('Качество', sel(fd, 'q', O.foodQ, {num: true}))], drink = h('div', {class: 'hb-checks'}, check(fd, 'drink', 'Напиток: в котёл сам не попадает'));
+      var eats = function () { own.concat([drink]).forEach(function (x) { x.hidden = !(Number(fd.pts) > 0); }); };
+      out.push(card('Еда', [grid(field('Сытость, очков', inp(fd, 'pts', {num: true, min: 0, max: 999, cls: 'hb-num', ph: 'не еда', zb: true, after: eats}), {f: 'food', help: 'Герою нужно 10 в день.'}), own), drink]));
+      eats();
     }
     out.push(itemMech(sec));
     return out;
@@ -555,9 +569,10 @@
     var out = [card('Основное', [grid(
       field('Название', inp(st, 'name', {max: 80}), {f: 'name', cls: 'hb-span2'}),
       field('Размер', inp(st, 'size', {max: 80, suggest: sizeList()}), {f: 'size'}),
-      field('Насколько часто встречается', sel(st, 'rarity', O.rarity), {f: 'rarity'}),
+      field('Встречается', sel(st, 'rarity', O.rarity), {f: 'rarity'}),
       field('Скорость, фт.', inp(st, 'speed', {num: true, min: 0, max: 120, step: 5, cls: 'hb-num'}), {f: 'speed'}),
       field('Тёмное зрение, фт.', inp(st, 'darkvision', {num: true, min: 0, max: 300, step: 10, cls: 'hb-num', ph: 'нет', zb: true}), {f: 'darkvision'})),
+      moveBox(st, 'нет', 'move'),
       field('Описание', area(st, 'desc', 4), {f: 'desc', wide: true}),
       field('Возраст', area(st, 'age', 2, {max: 1500}), {f: 'age', wide: true}),
       field('Языки — текст в листе', area(st, 'languages', 2, {max: 1500}), {f: 'languages', wide: true,
@@ -581,6 +596,22 @@
       subsBox()], {f: 'subraces'}));
     return out;
   };
+  // полёт, плавание, лазание, копание (turntables/race_moves.py): число футов или «как ходьба»; у полёта — доспех и зависание
+  function moveBox(obj, ph, f) {
+    var mv = obj.move = obj.move || {fly: '', swim: '', climb: '', burrow: '', armor: '', hover: false};
+    window.SUGGEST_LISTS = window.SUGGEST_LISTS || {};
+    window.SUGGEST_LISTS['hb-moves'] = function () { return {k: ['как ходьба', '15', '20', '25', '30', '40', '50', '60'].map(function (v) { return {v: v}; })}; };
+    var more = grid(field('Полёт в доспехе', sel(mv, 'armor', O.fly_armor), {cls: 'hb-span2'}), h('div', {class: 'hb-f'}, check(mv, 'hover', 'Парит')));
+    more.classList.add('hb-fly');
+    more.hidden = !mv.fly;
+    var one = function (k, label) {
+      var n = inp(mv, k, {suggest: 'hb-moves', all: true, ph: ph, max: 14, after: k === 'fly' ? function (v) { more.hidden = !v; } : null});
+      if (k === 'fly') n.addEventListener('suggest-pick', function () { more.hidden = false; });
+      return field(label, n);
+    };
+    return h('div', {class: 'hb-moves', id: f ? 'hb-f-' + f : null, role: 'group', 'aria-label': 'Другие скорости'},
+      grid(one('fly', 'Полёт, фт.'), one('swim', 'Плавание, фт.'), one('climb', 'Лазание, фт.'), one('burrow', 'Копание, фт.')), more, f ? rev(f) : null, f ? errBox(f) : null);
+  }
   function sizeList() {
     window.SUGGEST_LISTS = window.SUGGEST_LISTS || {};
     window.SUGGEST_LISTS['hb-sizes'] = window.SUGGEST_LISTS['hb-sizes'] || function () { return {k: O.sizes.map(function (s) { return {v: s}; })}; };
@@ -598,6 +629,7 @@
           grid(field('Название', inp(s, 'name', {max: 80, after: function (v) { d.querySelector('summary b').textContent = v || 'Новая подраса'; }}), {cls: 'hb-span2'}),
             field('Скорость, фт.', inp(s, 'speed', {num: true, min: 0, max: 120, step: 5, cls: 'hb-num', ph: 'как у расы', zb: true})),
             field('Тёмное зрение, фт.', inp(s, 'darkvision', {num: true, min: 0, max: 300, step: 10, cls: 'hb-num', ph: 'как у расы', zb: true}))),
+          moveBox(s, 'как у расы'),
           field('Описание', area(s, 'desc', 3), {wide: true}),
           field('Прибавки', asiBox(s), {wide: true}),
           h('div', {class: 'hb-sub-h', text: 'Владения и языки'}), grantsBox(s),

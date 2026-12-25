@@ -13,6 +13,7 @@
 import functools
 import re
 
+from turntables import boons
 from turntables import briefs
 from turntables import class_options as CO
 from turntables import classes_data as CD
@@ -200,6 +201,8 @@ def _catalog(calc):
 
     for name, text in hero_gifts.counters(calc):          # заклинание, данное Мастером этому герою
         put(_entry(name, "Дар Мастера", text))
+    for name, text in boons.counter_texts(calc):          # чары, благословения, эпические дары
+        put(_entry(name, "Дар", text))
 
     for f in calc.get("feats") or []:
         put(_entry(f["name"], "Черта", f.get("desc", ""), briefs.text(briefs.key_feat(f["id"]), briefs.with_feat(nums, f, calc)),

@@ -98,28 +98,43 @@
     h.hidden = !a; h.textContent = '';
     function say(t) { h.innerHTML = window.ic('u-feature') + '<span></span>'; h.lastChild.textContent = t; h.hidden = false; }
     if (a) say('Сайт сделает сам: ' + a.text);
-    var rf = $('restore-field'), rs = $('restore'), pf = $('pe-field'), cg = $('contagion-field');
+    var rf = $('restore-field'), rs = $('restore'), pf = $('pe-field'), cg = $('contagion-field'), gf = $('go-field'), gs = $('go_opt'), was = gs.value;
+    gs.innerHTML = '';
+    ((a && a.go) || []).forEach(function (o) { var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; op.selected = o[0] === was; gs.appendChild(op); });
+    gf.hidden = !(a && a.go); gs.disabled = gf.hidden;
     rs.innerHTML = '';
     ((a && a.restore) || []).forEach(function (o) { var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; rs.appendChild(op); });
     rf.hidden = !(a && a.restore); rs.disabled = rf.hidden;
     pf.hidden = !(a && a.energy); $('pe_dt').disabled = pf.hidden;
     cg.hidden = !(a && a.ills); $('contagion').disabled = cg.hidden; contagionDoes();
-    box.hidden = rf.hidden && pf.hidden && cg.hidden;
+    box.hidden = rf.hidden && pf.hidden && cg.hidden && gf.hidden;
     if (window.DamageParts) { DamageParts.drop('own-part'); if (a && a.part) DamageParts.add(a.part.dt, a.part.dice, 'own-part'); }    // второй вид урона своего заклинания
-    var again = !!(s && s.conc && D.conc && s.name.toLowerCase() === D.conc);      // повтор под своей концентрацией — без ячейки
+    var fired = isFired(s), again = fired || !!(s && s.conc && D.conc && s.name.toLowerCase() === D.conc);      // сработало подготовленное или повтор под своей концентрацией — без ячейки
+    if ($('fired')) $('fired').disabled = !fired;
     f.dataset.again = again ? '1' : '';
     if (a || again) setTimeout(function () {
-      if (a) { setRadio('effect', a.effect); if (a.amount && !f.amount.value) setAmount(a.amount); }
       if (again) {
-        var slot = $('slot'), cc = $('conc');
-        if (slot) slot.value = '';
+        var slot = $('slot'), cc = $('conc'), wf = $('cast-way-field'), wh = $('cast-way-hint');
         if (cc) cc.checked = false;
+        if (wf) wf.hidden = wh.hidden = true;                    // заплачено, когда накладывали
+        if (slot && slot.value) { slot.value = ''; fire(slot); }          // кости — по кругу, которым наложили (heldLevel)
+      }
+      if (a) setRadio('effect', a.effect);
+      if (again) {
         if (sp.value === 'aura-of-vitality') setRadio('econ', 'bonus');
-        say((a ? 'Сайт сделает сам: ' + a.text + ' ' : '') + 'Вы уже концентрируетесь на «' + s.name + '»: повтор без ячейки и без новой концентрации.');
+        say((a ? 'Сайт сделает сам: ' + a.text.replace(/[;.] повтор[^.]*\./i, '.') + ' ' : '') + (fired ? 'Подготовленное заклинание сработало' + (D.fired.lv ? ': ячейка ' + D.fired.lv + ' круга уже потрачена.' : '.') : 'Вы уже концентрируетесь на «' + s.name + '»' + (D.conclv > s.level ? ' (' + D.conclv + ' круг)' : '') + ': повтор без ячейки и без новой концентрации.'));
       }
       AW();
     }, 0);
   }
+  // «Полное исцеление»: 70 хитов, круг выше — ещё по 10, и прибавка умения; вписанное руками не трогаем
+  var amtWas = '';
+  function autoAmount() {
+    var s = curSpell(), a = s && type() === 'spell' ? D.auto[s.id] : null, v = a && a.amount ? a.amount + (a.up || 0) * Math.max(0, slotLevel(s) - s.level) + healPlus(s) : '';
+    if (v !== '' && (f.amount.value === '' || f.amount.value === String(amtWas))) { setAmount(v); AW(); }
+    amtWas = v;
+  }
+  function healPlus(s) { return adds(s).reduce(function (t, a) { return t + (a.to === 'heal' && !a.up ? (a.n || 0) + (a.per || 0) * slotLevel(s) : 0); }, 0); }
   function setAmount(v) { f.amount.value = v; f.amount.dispatchEvent(new Event('input', {bubbles: true})); }
 
   /* Действие со спасброском («Дыхание», «Ужасающее присутствие», оружие дыхания героя): вид записи — «Умение», спасбросок
@@ -248,8 +263,10 @@
       if (f.use_n) f.use_n.value = 1;
       itemUse(o.value ? JSON.parse(o.dataset.use) : null);
       if (o.value) setRadio('econ', o.dataset.econ);
+      itemGo(o.value ? (JSON.parse(o.dataset.use) || {}).go : null);
     }
     laySync(el);
+    if (el.name === 'item_go' && el.checked && f.dataset.goEcon) setRadio('econ', f.dataset.goEcon);
     if (el.id === 'contagion') contagionDoes();
     if (el.id === 'cast_way') {
       var ws = curSpell(), was = f.dataset.wayEcon;
@@ -260,12 +277,23 @@
     if (el.id === 'ct_target' || el.id === 'dis_src' || el.id === 'dis_bonus' || el.id === 'dis_thrown') contestInfo();
     if (el.id === 'dis_hold') disHold();
     if (el.name === 'ct_r') disMode();
-    if (el.id === 'src-spell' || el.id === 'slot' || el.id === 'cast_way') applyNums(curSpell());
+    if (el.id === 'src-spell' || el.id === 'slot' || el.id === 'cast_way' || el.name === 'spadd') applyNums(curSpell());
+    else if ((el.name === 'dtype' || el.name === 'mm' || el.id === 'mm_dt') && type() === 'spell' && tally) setTimeout(function () { if (tally) { tally(); AW(); } }, 0);          // другой вид урона — другие прибавки
     if (el.id === 'src-spell' || el.id === 'src-feature' || el.name === 'type') updateAcEffect();
     if (el.id === 'src-feature' || el.name === 'type' || el.closest('.feat-do')) featDirect();
     if (el.id === 'src-feature' || el.name === 'type' || el.name === 'mech_key' || el.name === 'mech_opt') featMech(el.name === 'mech_key' || el.name === 'mech_opt');
     if (el.classList.contains('conc-pick') && el.value) $('conc').checked = true;
   });
+  // вещь даёт скорость на время (turntables/speed_effects.py): строка «Сайт сделает сам» или отметка, если у вещи есть и другие применения
+  function itemGo(g) {
+    var say = $('item-go'), ask = $('item-go-ask'), box = ask && ask.querySelector('input'); if (!say) return;
+    var bx = $('item-go-box'); bx.dataset.need = g ? 'item' : ''; bx.hidden = !g;
+    say.hidden = !g || !!g.ask; ask.hidden = !g || !g.ask; box.disabled = ask.hidden; box.checked = false;
+    if (!g) return;
+    (g.ask ? ask : say).querySelector('span').textContent = g.ask || 'Сайт сделает сам: ' + g.text.charAt(0).toLowerCase() + g.text.slice(1);
+    f.dataset.goEcon = g.econ || '';
+    if (g.econ && !g.ask) setRadio('econ', g.econ);
+  }
   // что делает вещь (turntables/action_win.py item_use): вид эффекта, вид урона, спасбросок
   function itemUse(u) {
     var on = $('gs_on');
@@ -336,45 +364,115 @@
     return A;
   }
   // черты и умения, которые меняют выбранное заклинание (turntables/feat_hints.py)
+  function counted(s, t) { return (s && s.adds || []).some(function (a) { return t.indexOf('(' + a.name + ')') >= 0; }); }          // это умение окно считает само (addNums) — второй раз не говорим
   function spellTips(s) {
     var box = $('spell-feats'); if (!box) return;
-    var n = s && s.nums || s && s.kind || {}, on = !s ? [] : JSON.parse(box.dataset.tips).filter(function (t) { return t.en ? s.en === t.en : t.dt ? n.dt === t.dt : !!n.atk; });
+    var n = s && s.nums || s && s.kind || {}, on = !s ? [] : JSON.parse(box.dataset.tips).filter(function (t) { return !counted(s, t.t) && (t.en ? s.en === t.en : t.dt ? n.dt === t.dt : !!n.atk); });
     box.innerHTML = on.map(function () { return '<p class="aw-does feat-tip">' + window.ic('u-feature') + ' <span></span></p>'; }).join('');
     box.querySelectorAll('.feat-tip span').forEach(function (e, i) { e.textContent = on[i].t; });
   }
   function DTIN(k) { return D.dtin[k] || ''; }
   function condName(k) { var o = f.querySelector('select[name=cond] option[value="' + k + '"]'); return o ? o.textContent.toLowerCase() : k; }
   var AB = {str: 'СИЛ', dex: 'ЛОВ', con: 'ТЕЛ', int: 'ИНТ', wis: 'МДР', cha: 'ХАР'};
-  function slotLevel(s) { var v = ($('slot') || {}).value || ''; return /^\d$/.test(v) ? +v : v === 'pact' ? D.pact : s.level; }
+  function isFired(s) { return !!(s && D.fired && s.name.toLowerCase() === D.fired.n); }
+  function heldLevel(s) { return !s || !f.dataset.again ? 0 : isFired(s) ? D.fired.lv : s.name.toLowerCase() === D.conc ? D.conclv : 0; }          // повтор под концентрацией и подготовленное: круг, которым заплатили
+  function wayLevel(s) { var id = ($('cast_way') || {}).value, w = (s.ways || []).filter(function (x) { return x.id === id; })[0]; return w && w.lv || 0; }       // усилено лишними ци
+  function slotLevel(s) { var v = ($('slot') || {}).value || ''; return Math.min(9, (/^\d$/.test(v) ? +v : v === 'pact' ? D.pact : heldLevel(s) || wayLevel(s) || s.level) + adds(s).reduce(function (t, a) { return t + (a.up || 0); }, 0)); }
+  // прибавки подкласса к этому заклинанию (turntables/spell_adds.py): сами или по отметке
+  function adds(s) { return (s && s.adds || []).filter(function (a) { if (!a.opt) return true; var i = f.querySelector('[data-spadd="' + a.k + '"] input'); return i && i.checked && !i.disabled; }); }
+  function addTicks(s) {
+    var mine = (type() === 'spell' && s && s.adds || []).map(function (a) { return a.k; });
+    f.querySelectorAll('[data-spadd]').forEach(function (l) {
+      var was = l.hidden, i = l.querySelector('input'); l.hidden = mine.indexOf(l.dataset.spadd) < 0;
+      if (l.hidden) i.checked = false; else if (was && l.dataset.pre && !i.disabled) i.checked = true;          // «цель из плоти и крови»: отметка стоит, снимают, когда не так
+    });
+  }
   // сколько лучей: у «Палящего луча» — за круг ячейки, у «Мистического заряда» — с уровнем героя
   function rays(s) { var n = s && s.nums; if (!n || !n.rays) return 0; return n.rayup === 'level' ? 1 + (D.clvl >= 5) + (D.clvl >= 11) + (D.clvl >= 17) : n.rays + Math.max(0, slotLevel(s) - s.level) * (n.rayup || 0); }
+  // вид урона сейчас: выбранный в поле («Цветной шарик») и сменённый «Преобразованным заклинанием»
+  function dtNow(n) {
+    var ru = f.elements.dtype.value, id = Object.keys(D.dt).filter(function (k) { return D.dt[k] === ru; })[0] || n.dt || '';
+    return swapDt(id);
+  }
+  function swapDt(id) {
+    var on = f.querySelector('input[name=mm][value=transmuted]:checked'), to = $('mm_dt');
+    return on && to && Array.prototype.some.call(to.options, function (o) { return o.value === id; }) ? to.value : id;
+  }
+  /* Прибавки умений к этому заклинанию. Числа — в форму: spmod — к каждому броску, spone с именем — одному лучу или одной цели
+     (кому — выбирают в action-win.js), spdie — кости одному лучу. У стрел бросок общий, поэтому всё — каждой. Кости того же вида — в общий бросок, чужой вид — отдельной строкой.
+     → что сказать под заклинанием. */
+  var tally = null;
+  function noParts() { if (window.DamageParts) DamageParts.drop('sp-part'); f.dataset.sprows = ''; }
+  function retally() { if (tally && type() === 'spell' && curSpell()) tally(); setTimeout(autoAmount, 0); }          // числа стёрли (сменили цель) — прибавки и готовое число вернуть
+  function addNums(s, n, base, dmg, heal, slot, rn) {
+    var healing = !dmg && !!heal, main = dtNow(n), kinds = [main].concat((n.parts || []).map(function (x) { return swapDt(x[1]); })), say = [], mod = base, one = 0, oneN = [], die = [], rows = (n.parts || []).map(function (x) { return [x[0], x[1], x[0], '']; });
+    adds(s).forEach(function (a) {
+      if (a.up) return;
+      var p = (a.n || 0) + (a.per || 0) * slot, dt = a.dt || '';
+      if ((a.to === 'heal') !== healing) { if (a.to === 'heal' && s.id === 'life-transference' && p) say.push(a.name + ': цели ещё ' + p + ', сайт прибавит сам.'); return; }
+      if (a.dts) {
+        var hit = kinds.filter(function (k) { return a.dts.indexOf(k) >= 0; })[0];
+        if (!hit) { if (!main && !n.dt) say.push(a.name + ': ' + (p ? sgn(p) : '+' + a.dice) + ', если вид урона — ' + a.dts.map(function (k) { return D.dt[k]; }).join(', ').replace(/, ([^,]*)$/, ' или $1') + '.'); return; }
+        if (hit !== main) dt = dt || hit;
+      }
+      if (dt === main) dt = '';
+      var ray = rn > 1 || n.darts, first = a.one && (rn > 1 || a.one === 'target');
+      if (p && dt && !ray && !healing) rows.push(['', dt, a.name, p]);
+      else if (p && first) { one += p; oneN.push(a.name); }
+      else if (p) mod += p;
+      if (a.dice && (ray || healing || !dt)) die.push(a.dice); else if (a.dice) rows.push([a.dice, dt, a.dice + ' — ' + a.name, '']);
+      if (p) say.push(a.name + ': ' + sgn(p) + (first ? (rn > 1 ? ' одному лучу' : ' одной цели') : rn > 1 ? ' каждому лучу' : n.darts ? ' каждой стреле' : ', уже прибавлено') + '.');
+      if (a.dice && ray) say.push(a.name + ': ещё ' + a.dice + (rn > 1 ? ' одному лучу.' : ' каждой стреле.'));
+    });
+    f.dataset.spmod = mod; f.dataset.spone = one; f.dataset.sponame = oneN.join(', '); f.dataset.spdie = rn > 1 ? die.reduce(plus, '') : '';
+    f.dataset.heal = healing ? die.reduce(plus, heal) : heal; if (!healing) f.dataset.spdice = rn > 1 ? dmg : die.reduce(plus, dmg);          // того же вида — в тот же бросок; у стрел он один на все
+    var sig = healing ? '[]' : JSON.stringify(rows);
+    if (window.DamageParts && (f.dataset.sprows !== sig || rows.length && !f.querySelector('.dmg-part[data-tag=sp-part]'))) {
+      DamageParts.drop('sp-part');
+      if (!healing) rows.forEach(function (r) { var d = DamageParts.add(D.dt[r[1]], r[2], 'sp-part'); d.dataset.dice = r[0]; d.dataset.more = r[2] === r[0] ? '' : r[2].slice(r[0].length); if (r[3]) d.querySelector('[name=part_n]').value = r[3]; });
+      if (rows.some(function (r) { return r[3]; })) DamageParts.crit();
+    }
+    f.dataset.sprows = sig;
+    return say;
+  }
   var numsCond = false;
   function applyNums(s) {
-    spellNums(s); critFlag(); spellTips(s);
-    f.spellPick = {spell: s, pact: D.pact}; document.dispatchEvent(new CustomEvent('spell-pick', {detail: f.spellPick}));       // метамагия (static/metamagic.js)
+    tally = null; f.dataset.spone = f.dataset.spdie = f.dataset.sponame = ''; f.dataset.eachplus = '';
+    addTicks(s); spellNums(s); critFlag(); spellTips(s);
+    f.spellPick = {spell: s, pact: D.pact, held: heldLevel(s)}; document.dispatchEvent(new CustomEvent('spell-pick', {detail: f.spellPick}));       // метамагия (static/metamagic.js)
     f.dataset.spdice = ''; f.dataset.heal = '';                    // кости урона с учётом ячейки: для крита (static/damage.js)
     var h = $('spell-nums-hint'), cs = f.elements.cond; if (!h) return;
     h.textContent = ''; h.className = 'aw-note spell-nums-hint';
     if (numsCond) { numsCond = false; ['cond', 'cond_save_ab', 'cond_save_dc', 'cond_rounds'].forEach(function (n) { monSet(n, ''); }); f.elements.cond_dur.value = 'rounds'; }
-    if (!s || !s.nums) { if ($('gs_on') && type() === 'spell') $('gs_on').checked = false; if (type() === 'spell') setRadio('effect', D.auto[(s || {}).id] ? D.auto[s.id].effect : 'none'); return; }
+    var plusHeal = s ? healPlus(s) : 0;
+    if (s && plusHeal && (s.nums ? s.nums.each : (D.auto[s.id] || {}).amount)) {          // «Полное исцеление» — 70 и прибавка, «Множественное полное» — прибавка каждой доле
+      if (s.nums) f.dataset.eachplus = plusHeal;
+      h.className += ' ok'; h.textContent = adds(s).filter(function (a) { return a.to === 'heal' && !a.up; }).map(function (a) { return a.name + ': ' + sgn((a.n || 0) + (a.per || 0) * slotLevel(s)) + (s.nums ? ' каждому, кому досталось.' : ', уже прибавлено.'); }).join(' ');
+    }
+    setTimeout(autoAmount, 0);
+    if (!s || !s.nums) { noParts(); if ($('gs_on') && type() === 'spell') $('gs_on').checked = false; if (type() === 'spell') setRadio('effect', D.auto[(s || {}).id] ? D.auto[s.id].effect : 'none'); return; }
     var n = s.nums, slot = slotLevel(s), dmg = n.dmg || n.ask || '', heal = (n.heal || '').replace('+мод', ''), A = spellNums(s);
     if (n.cantrip && s.level === 0) dmg = times(dmg, 1 + (D.clvl >= 5) + (D.clvl >= 11) + (D.clvl >= 17));
     if (n.up && slot > s.level && s.level) { var ex = times(n.up, Math.floor((slot - s.level) / (n.step || 1))); if (Math.floor((slot - s.level) / (n.step || 1)) < 1) ex = ''; if (dmg) dmg = plus(dmg, ex); else if (heal) heal = plus(heal, ex); }
     var mod = n.mod === 'cast' ? +A.mod || 0 : +n.mod || 0;
     if ((n.heal || '').indexOf('+мод') >= 0) mod = +A.mod || 0;
+    var dcT = A.dc ? ' Сл ' + A.dc : '', say = [], rn = rays(s), plain = n.dmg || n.ask || n.heal || !n.each;
+    if (n.dt) setDt(D.dt[n.dt]);
     f.dataset.spdice = dmg; f.dataset.heal = heal; f.dataset.spmod = mod;
-    h.className += ' ok';
-    var dcT = A.dc ? ' Сл ' + A.dc : '', say = [], rn = rays(s);
-    if (window.DamageParts) { DamageParts.drop('sp-part'); }
+    if (plain) h.className += ' ok';
     if (n.when === 'hit') {              // «Громовая кара»: сработает вместе с ударом оружием, сейчас — только концентрация
       if (!n.note || n.note.indexOf(n.dmg) < 0) say.push('Сработает, когда попадёте оружием: ещё ' + dmg + (DTIN(n.dt) ? ' ' + DTIN(n.dt) : ' урона') + (n.save ? '. Спасбросок ' + AB[n.save] + dcT + (n.cond ? ', провал — ' + condName(n.cond) : '') : '') + '.');
+      noParts();
+      adds(s).forEach(function (a) { var p = (a.n || 0) + (a.per || 0) * slot; if (a.to !== 'heal' && !a.up && !a.opt && p && (!a.dts || a.dts.indexOf(n.dt) >= 0)) say.push(a.name + ': к этому урону ' + sgn(p) + '.'); });
       f.dataset.spdice = ''; setRadio('effect', 'none'); $('gs_on').checked = false;
       h.textContent = say.concat(n.note || []).join(' '); return;
     }
-    if (rn > 1) say.push((n.rays === 5 ? 'До пяти целей' : 'Лучей: ' + rn) + '. Каждому свой к20 ' + (A.attack || '') + ', попал — ' + dmg + (mod ? sgn(mod) : '') + '. Впишите урон тем, в кого попали.');
+    var each = h.textContent, lead = say; say = [];
+    if (rn > 1) lead.push((n.rays === 5 ? 'До пяти целей' : 'Лучей: ' + rn) + '. Каждому свой к20 ' + (A.attack || '') + '.');
     if (n.when === 'later' && (n.save || dmg) && !n.atk) say.push((n.note || 'Урон и спасбросок — кто окажется в области, на своём ходу.') + ' Отметьте, кого задело сейчас, или запишите без целей.');
     else if (n.note) say.push(n.note);
-    h.textContent = say.join(' ');
+    tally = function () { h.textContent = [each].concat(lead, plain ? addNums(s, n, mod, dmg, heal, slot, rn) : [], say).filter(Boolean).join(' '); };
+    tally();
     if (n.cond) {
       numsCond = true; monSet('cond', n.cond);
       if (n.again && (n.save || n.resave)) { monSet('cond_save_ab', n.resave || n.save); monSet('cond_save_dc', A.dc || ''); monSet('cond_save_when', n.again === true ? 'end' : n.again); }
@@ -382,7 +480,7 @@
       else if (n.until && Array.prototype.some.call(f.elements.cond_dur.options, function (o) { return o.value === n.until; })) f.elements.cond_dur.value = n.until;
     }
     if (n.ask) setRadio('effect', D.auto[s.id] ? D.auto[s.id].effect : 'none');
-    else if (dmg) { setRadio('effect', 'damage'); if (n.dt) setDt(D.dt[n.dt]); if (window.DamageParts) (n.parts || []).forEach(function (x) { DamageParts.add(D.dt[x[1]], x[0], 'sp-part'); }); }
+    else if (dmg) setRadio('effect', 'damage');
     else if (heal) setRadio('effect', 'heal');
     else setRadio('effect', D.auto[s.id] ? D.auto[s.id].effect : 'none');
     document.dispatchEvent(new CustomEvent('spell-nums', {detail: {spell: s, nums: n, dmg: dmg, heal: heal}}));
@@ -427,15 +525,30 @@
     var dis = k === 'disarm';        // «Выбить оружие»: то же состязание, но ваш бросок — атака (turntables/disarm.py)
     f.querySelectorAll('.ca-dis').forEach(function (b) { b.hidden = !dis; });
     if (!dis && f.dis_item) { f.querySelector('.dis-item').hidden = true; if (f.dis_hold) f.querySelector('.dis-hold').hidden = true; }
-    f.querySelector('.ct-foot').hidden = dis;
-    f.querySelector('.ct-a-name').textContent = dis ? 'бросок атаки' : 'Атлетика';
+    var foot = f.querySelector('.ct-foot'); foot.hidden = dis; foot.textContent = foot.dataset.pre + (o && o.dataset.foot || '');
+    f.querySelector('.ct-a-name').textContent = dis ? 'бросок атаки' : o && o.dataset.a === 'acrobatics' ? 'Акробатика' : 'Атлетика';
+    ctSkills(o); if (!dis) ctMode(null);
     ctBonus(null); f.querySelector('.ct-info').textContent = '';
     if (type() !== 'common') return;
-    f.desc.value = o ? o.textContent : ''; setRadio('econ', 'action');
-    if (k === 'grapple' || k === 'shove' || dis) { contestExtras(dis ? 'atk' : 'check'); contestInfo(); }
+    f.desc.value = o ? o.textContent : ''; setRadio('econ', o && o.dataset.econ || 'action');          // напарник-эксперт помогает бонусным
+    if (o && o.dataset.a || dis) { contestExtras(dis ? 'atk' : 'check'); contestInfo(); }
+  }
+  var SKN = {athletics: 'Атлетика', acrobatics: 'Акробатика'};
+  // манёвры (turntables/stunts.py): какими навыками бросает начавший и чем отвечает цель; когда навык один, выбирать нечего
+  function ctSkills(o) {
+    var mine = f.querySelector('.ct-askill'), his = f.querySelector('.ct-tskill'), a = (o && o.dataset.a || 'athletics').split(' '), t = (o && o.dataset.t || 'athletics acrobatics').split(' ');
+    if (mine) { mine.hidden = a.length < 2; f.querySelectorAll('input[name=ct_askill]').forEach(function (i) { i.checked = false; }); }
+    if (his) { his.hidden = t.length < 2; if (t.length < 2 || t.indexOf((f.querySelector('input[name=ct_tskill]:checked') || {}).value) < 0) setRadio('ct_tskill', t[0]); }
+    ctB.dataset.say = t.map(function (k) { return SKN[k]; }).join(' или ') + (his || t.length < 2 ? '' : ' (выбирает Мастер)'); ctB.textContent = ctB.dataset.say;
+  }
+  // два к20 своей проверки: размер решает, крупнее вы или мельче; толчок в сторону — всегда с помехой
+  function ctMode(j) {
+    var p = f.querySelector('.ct-mode'), d2 = f.querySelector('.ct-d2'), m = j && j.mode || ''; if (!d2) return;
+    f.dataset.ctmode = m; d2.hidden = !m; f.querySelector('.ct-d1-l').textContent = m ? 'Первый к20' : 'Выпало на к20';
+    if (p) { p.hidden = !m; p.innerHTML = m ? '<b class="atk-side ' + m + '">' + (m === 'adv' ? '▲ Преимущество' : '▼ Помеха') + '</b>: ' + esc(j.why) + '.' : ''; }
   }
   function sgn(n) { return (n >= 0 ? '+' : '−') + Math.abs(n); }
-  var ctB = f.querySelector('.ct-b'), ctA = null; ctB.dataset.say = ctB.textContent;
+  var ctB = f.querySelector('.ct-b'), ctA = null;
   // свой бонус состязания: «14 + 7 = 21» рядом с к20
   function ctBonus(n) { ctA = n; f.querySelector('.ct-a').textContent = n === null ? '?' : sgn(n); ctSum(); }
   function ctSum() {
@@ -445,10 +558,12 @@
     if (on) { $('ct-op').textContent = (ctA + ex < 0 ? '− ' : '+ ') + Math.abs(ctA + ex); $('ct-tot').textContent = a ? d + ctA + ex : '?'; }
   }
   f.addEventListener('input', function (e) { if (e.target.name === 'ct_d1' || e.target.name === 'ct_d2') ctSum(); });
+  f.addEventListener('change', function (e) { if ((e.target.name === 'shove_mode' || e.target.name === 'ct_askill') && f.common.value !== 'disarm') contestInfo(); });
   var ctBusy = 0, disInfo = null;
   function contestInfo() {
     var t = $('ct_target').value, box = f.querySelector('.ct-info'), url = $('aw-common').dataset.contest;
-    var dis = $('src-common').value === 'disarm', q = '', my = ++ctBusy;
+    var kind = $('src-common').value, dis = kind === 'disarm', my = ++ctBusy, sk = f.querySelector('input[name=ct_askill]:checked');
+    var q = '&kind=' + kind + (kind === 'shove' ? '&shove=' + f.shove_mode.value : '') + (sk ? '&skill=' + sk.value : '');
     if (dis) {
       disShow(null);
       q = '&kind=disarm&src=' + encodeURIComponent(f.dis_src ? f.dis_src.value : '') + (f.dis_bonus ? '&bonus=' + encodeURIComponent(f.dis_bonus.value || 0) : '') + (f.dis_thrown.checked ? '&thrown=1' : '');
@@ -458,10 +573,13 @@
     fetch(url + '?actor=' + encodeURIComponent(f.actor.value) + '&target=' + encodeURIComponent(t) + q, {credentials: 'same-origin'})
       .then(function (r) { return r.json(); }).then(function (j) {
         if (!j.ok || my !== ctBusy) return;
-        if (dis) disShow(j);
+        if (dis) disShow(j); else {
+          ctMode(j); f.querySelector('.ct-a-name').textContent = j.a_name;
+          if (!sk && f.querySelector('.ct-askill:not([hidden])')) setRadio('ct_askill', j.skill);
+        }
         ctBonus(j.a_bonus);
         box.innerHTML = j.warn ? '<b class="bad">' + window.ic('u-warning') + ' ' + esc(j.warn) + '</b>' : '';
-        if (j.t_ath !== undefined) ctB.textContent = 'Атлетика ' + sgn(j.t_ath) + ', Акробатика ' + sgn(j.t_acr);      // бонусы цели — только Мастеру
+        if (j.t_ath !== undefined) ctB.textContent = (j.t_skills || ['athletics', 'acrobatics']).map(function (k) { return SKN[k] + ' ' + sgn(k === 'athletics' ? j.t_ath : j.t_acr); }).join(', ');      // бонусы цели — только Мастеру
       }).catch(function () { box.textContent = 'Нет связи: бонус не посчитан, впишите к20 как есть.'; });
   }
   // «Выбить оружие»: причины ▲/▼, как в окне броска атаки; что держит цель — списком (только Мастеру)
@@ -500,12 +618,12 @@
     f.querySelector('.ct-d1-l').textContent = two ? 'Первый к20' : 'Выпало на к20';
     ctSum();
   }
-  if (f.ct_r_set) f.addEventListener('submit', function (e) {
-    var er = f.querySelector('.ct-err'); er.hidden = true;
-    if (f.classList.contains('feat-direct') || type() !== 'common' || f.common.value !== 'disarm') return;
+  if (f.querySelector('.ct-err')) f.addEventListener('submit', function (e) {
+    var er = f.querySelector('.ct-err'), o = $('src-common').selectedOptions[0], dis = f.common.value === 'disarm'; er.hidden = true;
+    if (f.classList.contains('feat-direct') || type() !== 'common' || !dis && !(o && o.dataset.a)) return;
     var ok = function (i) { return +i.value >= 1 && +i.value <= 20; }, two = !f.querySelector('.ct-d2').hidden, bad = null, say = '';
-    if (!f.ct_target.value) { bad = f.querySelector('.aw-t input'); say = 'Выберите, у кого выбить оружие.'; }
-    else if (!ok(f.ct_d1)) { bad = f.ct_d1; say = 'Впишите, что выпало на к20 вашей атаки.'; }
+    if (!f.ct_target.value) { bad = f.querySelector('.aw-t input'); say = dis ? 'Выберите, у кого выбить оружие.' : 'Выберите цель.'; }
+    else if (!ok(f.ct_d1)) { bad = f.ct_d1; say = dis ? 'Впишите, что выпало на к20 вашей атаки.' : 'Впишите, что выпало на к20.'; }
     else if (two && !ok(f.ct_d2)) { bad = f.ct_d2; say = 'Впишите второй к20.'; }
     if (bad) { e.preventDefault(); er.textContent = say; er.hidden = false; bad.focus(); }
   });
@@ -525,8 +643,9 @@
   function contestExtras(kind) {        // у «Выбить оружие» добавки те же, что у броска атаки («Благословение» — к атаке, а не к проверке)
     var cx = f.querySelector('.ct-extras'); if (!cx || !window.RollExtras || cxKind === kind) return;
     cxKind = kind; cx.innerHTML = ''; f.ct_extra.value = 0;
-    RollExtras.mount(cx, {hero: cx.dataset.hero, kind: kind, label: kind === 'atk' ? 'выбить оружие' : 'захват или толчок', d1: function () { return f.ct_d1; },
-      onSum: function (s) { f.ct_extra.value = s; ctSum(); }, onD1: function (v) { f.ct_d1.value = v; ctSum(); AW(); }});
+    RollExtras.mount(cx, {hero: cx.dataset.hero, kind: kind, label: kind === 'atk' ? 'выбить оружие' : 'состязание', d1: function () { return f.ct_d1; },
+      onSum: function (s) { f.ct_extra.value = s; ctSum(); }, onD1: function (v) { f.ct_d1.value = v; ctSum(); AW(); },
+      onFix: function (v) { [f.ct_d1, f.ct_d2].forEach(function (i) { if (i) { i.value = v; i.readOnly = true; } }); ctSum(); AW(); }});          // «Знамение» заменяет весь бросок: обе кости — оно
   }
 
   /* «Источник магии», «Поток хаоса», «Подчинение удачи» (turntables/resources_plus.py): выбраны в «Умении» — у них свои поля,
@@ -559,7 +678,8 @@
       return;
     }
     var curKey = keep && (f.querySelector('input[name=mech_key]:checked') || {}).value;
-    if (!keep || !curKey) wseg.innerHTML = list.length > 1 ? list.map(function (m, i) { return '<label><input type="radio" name="mech_key" value="' + esc(m.key) + '"' + (i ? '' : ' checked') + '><span>' + esc(m.name) + '</span></label>'; }).join('') : '';
+    var want = new URLSearchParams(location.search).get('mech'), at = Math.max(0, list.findIndex(function (m) { return m.key === want; }));      // реакция открыла готовое умение
+    if (!keep || !curKey) wseg.innerHTML = list.length > 1 ? list.map(function (m, i) { return '<label><input type="radio" name="mech_key" value="' + esc(m.key) + '"' + (i === at ? ' checked' : '') + '><span>' + esc(m.name) + '</span></label>'; }).join('') : '';
     which.hidden = list.length < 2;
     var key = (f.querySelector('input[name=mech_key]:checked') || {}).value, m = list.filter(function (x) { return x.key === key; })[0] || list[0];
     var oseg = document.querySelector('#mech-opt .aw-seg'), curOpt = keep && (f.querySelector('input[name=mech_opt]:checked') || {}).value;
@@ -574,14 +694,16 @@
     box.querySelector('.mech-does').hidden = !does.length;
     var note = [m.note, opt && opt[2]].filter(Boolean).join('; '), np = box.querySelector('.mech-note');
     np.textContent = note ? 'Помнить: ' + note.replace(/\.$/, '') + '.' : ''; np.hidden = !note;
-    var rp = $('mech-roll'), rin = rp.querySelector('input'), tb = m.table && m.table.length;
-    rp.hidden = !tb; rin.required = !!tb; rin.disabled = !tb;
+    var rp = $('mech-roll'), rin = rp.querySelector('input'), tb = m.table && m.table.length, ro = !tb && m.roll && m.roll.length ? m.roll : null;
+    rp.hidden = !tb && !ro; rin.required = !!(tb || ro) && !m.auto; rin.disabled = !tb && !ro;
+    rin.placeholder = m.auto ? 'бросит сайт' : '—'; rin.min = m.auto ? m.auto[0] : 1; rp.classList.toggle('wide', !!m.auto);
+    if (ro) { rp.querySelector('.feat-l').textContent = (ro[1] || 'Выпало') + ' (' + ro[0] + ')'; rin.max = m.auto ? m.auto[1] : 999; }        // бросок самого умения: урон себе, вернувшийся счётчик
     if (tb) { rp.querySelector('.feat-l').textContent = 'Выпало на ' + (m.table_die || 'к6'); rin.max = m.table.length; }
     if (tb) np.textContent = [np.textContent, m.table.map(function (r) { return r[0] + ' — ' + r[1] + ': ' + r[2]; }).join('; ') + '.'].filter(Boolean).join(' ');
     if (tb) np.hidden = false;
     var npk = $('mech-n'), nin = npk.querySelector('input'), pk = m.n_max > 0;     // запас костей: сколько тратить
     npk.hidden = !pk; nin.required = pk; nin.disabled = !pk;
-    f.dataset.mechdice = m.kind === 'act' ? m.dice || '' : '';
+    f.dataset.mechdice = m.kind === 'act' ? opt && opt[3] || m.dice || '' : '';           // у «ячейки 3 круга» кости свои
     if (pk) {
       nin.max = m.left != null ? Math.min(m.n_max, m.left) : m.n_max;
       npk.querySelector('.feat-l').textContent = 'Сколько ' + m.pick_die + ' (до ' + nin.max + ')';
@@ -609,11 +731,11 @@
     presetOn = true;
     setRadio('effect', m.effect || 'none'); setDt(m.dt || '');
     gs.checked = !!m.save;
-    if (m.save) { $('gs_ab').value = m.save; $('gs_dc').value = m.dc || GS_DC; $('gs_half').value = m.half ? '1' : ''; }
+    if (m.save) { $('gs_ab').value = m.save; $('gs_dc').value = m.dc || GS_DC; $('gs_half').value = m.full ? 'all' : m.half ? '1' : ''; }
     monSet('cond', m.cond || '');
     var until = m.until && f.querySelector('select[name=cond_dur] option[value=' + m.until + ']') ? m.until : 'rounds';
     monSet('cond_dur', until); monSet('cond_rounds', until === 'rounds' && m.rounds ? m.rounds : (m.until && until === 'rounds' ? 1 : ''));
-    monSet('cond_save_ab', m.resave ? m.save : ''); monSet('cond_save_dc', m.resave ? (m.dc || GS_DC) : '');
+    monSet('cond_save_ab', m.endsave || (m.resave ? m.save : '')); monSet('cond_save_dc', m.endsave || m.resave ? (m.dc || GS_DC) : '');
     monSet('cond_save_when', m.resave === 'hurt' ? 'hurt' : 'end');
   }
 
@@ -686,6 +808,6 @@
     document.dispatchEvent(new CustomEvent('action-repeat', {detail: LAST}));
   });
 
-  window.ActionForm = {f: f, D: D, spells: spells, type: type, setRadio: setRadio, setDt: setDt, setAmount: setAmount, srcSelect: srcSelect, curSpell: curSpell, slotLevel: slotLevel, rays: rays, times: times, plus: plus, showType: showType,
+  window.ActionForm = {f: f, D: D, spells: spells, type: type, setRadio: setRadio, setDt: setDt, setAmount: setAmount, srcSelect: srcSelect, curSpell: curSpell, slotLevel: slotLevel, rays: rays, times: times, plus: plus, retally: retally, showType: showType,
     fire: fire, sgn: sgn, esc: esc, saveOf: saveOf, contestInfo: contestInfo, warnSoon: warnSoon, econAuto: function () { econByHand = false; }};
 })();

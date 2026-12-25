@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{# Аукционы кампании (turntables/auction.py → auctions): Мастер — все и новый; игрок попадает сразу в зал, сюда — только когда торгов нет #}
+{% block title %}Аукционы{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('charwin.css') }}"><link rel="stylesheet" href="{{ asset('shop.css') }}"><link rel="stylesheet" href="{{ asset('auction.css') }}">{% endblock %}
+{% block live_cid %}{{ c.id }}{% endblock %}
+{% block content %}
+<section class="charwin cw2 turn-win shp auc">
+  <header class="cw-head"><div class="cw-headline"><h1>{{ icon('u-gavel') }} Аукционы</h1></div>
+    <div class="cw-head-acts"><a class="btn btn-ghost" href="{{ url_for('party', cid=c.id) }}">{{ icon('u-chev-l') }} К отряду</a></div></header>
+  <div class="cw-main">
+    {% if rows %}
+    <ul class="shp-list">
+      {% for r in rows %}
+      <li><a href="{{ url_for('auction', aid=r.a.id) }}">{{ icon('u-gavel') }}
+        <span><b>{{ r.a.title }}</b><small>{{ r.n }} {{ r.n|plural('лот', 'лота', 'лотов') }}{% if r.sold %}, продано: {{ r.sold }}{% endif %}</small></span>
+        <em class="shp-st{{ ' on' if r.a.status == 'open' }}">{{ {'draft': 'черновик', 'open': 'открыт', 'closed': 'закрыт'}[r.a.status] }}</em></a></li>
+      {% endfor %}
+    </ul>
+    {% elif not is_admin %}<p class="muted">Сейчас торгов нет. Когда Мастер их откроет, они появятся здесь.</p>{% endif %}
+    {% if is_admin %}
+    <section>
+      <h2 class="stage-h">Новый аукцион</h2>
+      <form method="post" class="shp-new">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="shp-f"><label for="aun-t">Название</label><input id="aun-t" name="title" maxlength="120" placeholder="Распродажа дома Вельтов" autocomplete="off"></div>
+        <div class="shp-f"><label for="aun-h">Кто ведёт</label><input id="aun-h" name="host" maxlength="60" placeholder="Мастер Орвик" autocomplete="off"></div>
+        <button class="btn">Создать</button>
+      </form>
+    </section>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

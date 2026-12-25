@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{# Договоры кампании (turntables/contracts.py → contracts): Мастеру все и заготовки, игроку свои и открытые отряду #}
+{% block title %}Договоры{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('charwin.css') }}">{% endblock %}
+{% block live_cid %}{{ c.id }}{% endblock %}
+{% macro rows(list) %}
+<ul class="ctr-list">
+  {% for r in list %}
+  <li><a href="{{ r.url }}"><i class="ctr-sw lk-{{ r.look }}" aria-hidden="true"></i>
+    <span><b>{{ r.title }}</b><small>{{ [r.party, r.who]|select|join(' · ') or 'подписанты не выбраны' }}</small>
+      {% for n in r.needs %}<small class="ctr-need">{{ n }}</small>{% endfor %}
+      {% if r.reply %}<small class="ctr-need">Мастер: {{ r.reply }}</small>{% endif %}
+      {% if r.left %}<small>{{ r.left }}</small>{% endif %}</span>
+    <em class="ctr-st st-{{ r.status }}">{% if r.secret and is_admin %}{{ icon('u-eye-off') }}<span class="sr-only">тайный, </span>{% endif %}{% if r.wait %}ждёт подписи{% else %}{{ names[r.status] }}{% endif %}</em></a></li>
+  {% endfor %}
+</ul>
+{% endmacro %}
+{% block content %}
+<section class="charwin cw2 turn-win ctr" id="ctr-list" data-live data-cid="{{ c.id }}">
+  <header class="cw-head"><div class="cw-headline"><h1>{{ icon('u-quill') }} Договоры {{ help_q('contract') }}</h1></div>
+    <div class="cw-head-acts"><a class="btn btn-ghost" href="{{ url_for('party', cid=c.id) }}">{{ icon('u-chev-l') }} К отряду</a></div></header>
+  <div class="cw-main">
+    {% if mine %}
+    <form method="post" class="ctr-new"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="wish" value="1">
+      {% if mine|length > 1 %}<div class="ctr-f"><span id="ctr-by">От чьего имени</span><div class="seg radio-seg" role="radiogroup" aria-labelledby="ctr-by">{% for h in mine %}<label><input type="radio" name="hero" value="{{ h.id }}"{% if h.id == hero or not hero and loop.first %} checked{% endif %}><span>{{ h.name }}</span></label>{% endfor %}</div></div>
+      {% else %}<input type="hidden" name="hero" value="{{ mine[0].id }}">{% endif %}
+      <button class="btn">{{ icon('u-quill') }} Предложить договор</button></form>
+    {% endif %}
+    {% if live %}{{ rows(live) }}{% elif not is_admin %}<p class="muted">Действующих договоров нет. Когда Мастер положит перед вами лист, он откроется сам.</p>{% endif %}
+    {% if is_admin %}
+    <section>
+      <h2 class="stage-h">Новый договор</h2>
+      <form method="post" class="ctr-pre">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% if hero %}<input type="hidden" name="hero" value="{{ hero }}">{% endif %}
+        <button class="ctr-preset" name="preset" value="{{ blank.key }}"><i class="ctr-sw lk-{{ blank.look }}" aria-hidden="true">{{ icon(blank.icon) }}</i><span><b>{{ blank.name }}</b><small>{{ blank.note }}</small></span></button>
+        {% for name, list in groups %}
+        <h3>{{ name }}</h3>
+        {% for p in list %}
+        <button class="ctr-preset" name="preset" value="{{ p.key }}"><i class="ctr-sw lk-{{ p.look }}" aria-hidden="true"></i><span><b>{{ p.name }}</b><small>{{ p.note }}</small></span></button>
+        {% endfor %}{% endfor %}
+      </form>
+    </section>
+    {% endif %}
+    {% if closed %}<section><h2 class="stage-h">Закрытые</h2>{{ rows(closed) }}</section>{% endif %}
+  </div>
+</section>
+{% endblock %}

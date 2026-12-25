@@ -1,0 +1,49 @@
+/* Редактор подземелий, домов и кораблей (templates/plan_editor.html): то, чего нет у карты мира (worldmap.css) и города (townmap.css) —
+   этажи, полка обстановки, окно начала. Там же — полоска плана на поле боя (static/vtt-plan.js). */
+.pm-page .wm-opts[hidden] { display: none; }
+.pm-page .wm-world { background: #15100d; }
+.pm-page .wm-map { inset: auto; left: 0; top: 0; width: 100%; height: 100%; }
+.pm-floors { position: absolute; left: .7rem; top: .7rem; z-index: 4; display: flex; flex-wrap: wrap; gap: .3rem; max-width: calc(100% - 1.4rem); padding: .3rem; border: var(--border-w) solid var(--border); border-radius: var(--r-lg); background: color-mix(in srgb, var(--panel) 94%, transparent); cursor: auto; }
+.pm-floors[hidden] { display: none; }
+.pm-floors button { min-height: var(--touch); padding: 0 .9em; border: var(--border-w) solid transparent; border-radius: var(--r-md); background: none; color: var(--text); font: 500 var(--fs-sm) var(--font-ui); cursor: pointer; }
+.pm-floors button[aria-pressed=true] { background: var(--accent-strong); border-color: var(--accent); font-weight: 600; }
+
+/* полка обстановки: картинка и имя вещи */
+.pm-shelf { flex: 1 1 100%; display: flex; gap: .3rem; min-width: 0; padding: .1rem; overflow-x: auto; scrollbar-width: thin; }
+.pm-shelf button { flex: none; display: grid; justify-items: center; gap: .1rem; width: 5.4rem; align-content: start; padding: .25rem; border: var(--border-w) solid var(--hairline); border-radius: var(--r-md); background: transparent; color: var(--text); font: 500 var(--fs-xs)/1.2 var(--font-ui); cursor: pointer; }
+.pm-shelf canvas { width: 44px; height: 44px; border-radius: var(--r-sm); background: #7d7466; }
+.pm-shelf span { max-width: 100%; min-height: 2.4em; display: grid; align-items: center; text-align: center; hyphens: auto; overflow-wrap: anywhere; }
+.pm-shelf button[aria-checked=true] { background: var(--accent-strong); border-color: var(--accent); font-weight: 600; }
+.pm-page .wm-opts:has(.pm-shelf) { flex-wrap: wrap; row-gap: .3rem; }
+.pm-page .wm-pop select, .pm-page .wm-side select { width: 100%; min-height: var(--touch); margin: .25em 0 0; }
+.pm-page .wm-pop .btn { min-height: var(--touch); }
+.pm-turn { display: flex; gap: .35rem; }
+.pm-turn .btn { flex: 1; }
+.pm-list { display: grid; gap: .3rem; margin: 0; padding: 0; list-style: none; }
+.pm-list li { display: flex; gap: .35rem; }
+.pm-list input { flex: 1; min-width: 0; }
+.pm-page .wm-side .pm-list input { margin: 0; }
+.pm-list .icon-btn { flex: none; min-width: var(--touch); min-height: var(--touch); color: var(--red); }
+
+/* окно начала */
+.modal.pm-start { width: min(74rem, calc(100% - 1.5rem)); max-width: none; }
+.modal.pm-start[open] { gap: var(--sp-4); }
+.pm-start .pm-kinds button { flex: none; font-weight: 600; }
+.pm-start .wm-tile canvas { background: #1b1512; }
+.pm-start .wm-tile span { color: var(--muted); font-weight: 500; }
+.pm-fill { display: flex; flex-wrap: wrap; align-items: end; gap: var(--sp-4) var(--sp-5); }
+.pm-fill label { margin: 0; font-size: var(--fs-sm); }
+.pm-fill > label > input { display: block; min-height: var(--touch); margin: .25em 0 0; }
+.pm-num input { width: 5rem; }
+.pm-title { flex: 1 1 15rem; }
+.tm-set .pm-of { margin: 0; color: var(--muted); font-size: var(--fs-sm); font-weight: 600; }
+.tm-set .pm-of select { display: block; min-width: 13rem; min-height: var(--touch); margin: .25em 0 0; }
+.pm-sws { display: flex; flex-wrap: wrap; gap: 0 var(--sp-5); }
+.pm-sws .switch, .tm-set .switch { display: flex; align-items: center; gap: .5em; min-height: var(--touch); margin: 0; }
+@media (hover: hover) { .pm-floors button:hover:not([aria-pressed=true]), .pm-shelf button:hover:not([aria-checked=true]) { background: var(--hover); } }
+@media (max-width: 40rem) {
+  .pm-start .pm-kinds button { flex: 1 0 auto; }
+  .pm-num { flex: 1; }
+  .pm-num input { width: 100%; }
+  .pm-start .cm-dlg-foot [data-pm-go] { flex: 1 1 100%; order: -1; }
+}

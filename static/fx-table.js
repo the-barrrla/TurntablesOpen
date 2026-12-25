@@ -242,7 +242,7 @@
       function paint() { f.querySelector('.nxc-bonus').textContent = sgn(plus + extra); tot.textContent = val() ? '= ' + (val() + plus + extra) : ''; }
       settled(function () { focus(inp, 60); });
       inp.addEventListener('input', function () { err.textContent = ''; paint(); });
-      if (window.RollExtras && next.hero_id) RollExtras.mount(f.querySelector('.nxc-extras'), {hero: next.hero_id, kind: 'check', label: 'инициатива', d1: function () { return inp; },      // «Везунчик», чужие кубики
+      if (window.RollExtras && next.hero_id) RollExtras.mount(f.querySelector('.nxc-extras'), {hero: next.hero_id, kind: 'check', key: 'init', label: 'инициатива', d1: function () { return inp; },      // «Везунчик», чужие кубики
         onSum: function (s) { extra = s; paint(); }, onD1: function (v) { inp.value = v; paint(); }});
       f.addEventListener('submit', function (e) {
         e.preventDefault();
@@ -459,7 +459,7 @@
       (d.gm ? '<button type="button" class="nxc-go nxw-end">Завершить привал</button>' : '') +
       (d.tv ? '' : '<button type="button" class="nxc-hide">' + (mine ? 'Скрыть — потрачу позже' : 'Скрыть') + '</button>') + '</div>')};
   }, bind: function (el, end, d) {
-    var over = false, heroes = d.heroes || [], list = roster(el, ['Закончили отдых', 'Все отдохнули']), slot = el.querySelector('.nxc-slot'), open = 0, ended = {}, kitSync = null, recSync = null;
+    var over = false, heroes = d.heroes || [], list = roster(el, ['Закончили отдых', 'Все отдохнули']), slot = el.querySelector('.nxc-slot'), open = 0, ended = {}, kitSync = null, recSync = null, workSync = null;
     dialog(el, 'Короткий отдых');
     el.dataset.key = d.key || '';
     function finish(result) {
@@ -481,19 +481,34 @@
     function spend(h) {               // форма своего героя: кость за костью, потом «Хватит»
       if (!h) return;
       var first = !slot.firstChild, die = +h.die || 8, con = whole(h.con), left = +h.left || 0, spent = [], pools = h.pools || null, kits = h.kits || null, food = h.food || null, f = document.createElement('form');
+      var me = {name: h.name, die: die, con: con, left: left, spent: spent}, who = me;        // кому кость: герою или его напарнику (turntables/sidekicks.py)
       open = h.id;
       f.className = 'nxc-form nxw-form'; f.noValidate = true;
-      f.innerHTML = '<label for="nxw-d"><b>' + esc(h.name) + '</b>: кость хитов <span class="nxw-kind">к' + die + '</span> <span class="nxw-left"></span></label>' +
+      f.innerHTML = '<div class="nxw-kit nxw-pals"></div><label for="nxw-d"><b>' + esc(h.name) + '</b>: кость хитов <span class="nxw-kind">к' + die + '</span> <span class="nxw-left"></span></label>' +
         '<div class="nxw-kit nxw-pools"></div><div class="nxw-kit nxw-heal"></div><div class="nxc-entry"><input id="nxw-d" name="d" type="number" min="1" max="' + die + '" step="1" inputmode="numeric" autocomplete="off">' +
         '<span class="nxc-bonus">' + sgn(con) + '</span><span class="nxc-total" aria-live="polite"></span><button type="submit" class="nxc-go">Потратить</button></div>' +
-        '<p class="nxc-err" role="alert"></p><div class="nxw-spent" role="status"></div><div class="nxw-food"></div><div class="nxw-rec"></div><button type="button" class="nxw-done">Хватит, отдыхаю</button>';
+        '<p class="nxc-err" role="alert"></p><div class="nxw-spent" role="status"></div><div class="nxw-food"></div><div class="nxw-rec"></div><div class="nxw-work"></div><button type="button" class="nxw-done">Хватит, отдыхаю</button>';
       slot.textContent = ''; slot.appendChild(f);
       var inp = f.elements.d, go = f.querySelector('.nxc-go'), done = f.querySelector('.nxw-done'), err = f.querySelector('.nxc-err'), tot = f.querySelector('.nxc-total');
       function val() { var n = Number(inp.value); return inp.value && n >= 1 && n <= die && Math.floor(n) === n ? n : 0; }
       function paint() {
         f.querySelector('.nxw-left').textContent = left > 0 ? '· осталось ' + left : '· кончились';
         f.querySelector('.nxw-spent').innerHTML = spent.map(function (v) { return '<span class="nxw-die">' + DIE + '<b>+' + v + '</b></span>'; }).join('');
-        inp.disabled = go.disabled = left <= 0 || !!(kits && !kits.length);
+        inp.disabled = go.disabled = left <= 0 || who === me && !!(kits && !kits.length);
+      }
+      if ((h.pals || []).length) {
+        f.querySelector('.nxw-pals').innerHTML = [me].concat(h.pals).map(function (p, i) {
+          return '<label class="nxw-kc"><input type="radio" name="who" value="' + i + '"' + (i ? '' : ' checked') + '><b>' + esc(p.name) + '</b></label>';
+        }).join('');
+        f.querySelector('.nxw-pals').addEventListener('change', function (e) {
+          who.die = die; who.left = left;
+          who = +e.target.value ? h.pals[+e.target.value - 1] : me;
+          die = +who.die || 8; con = whole(who.con); left = +who.left || 0; spent = who.spent = who.spent || [];
+          f.querySelector('label[for=nxw-d] b').textContent = who.name; f.querySelector('.nxw-kind').textContent = 'к' + die; f.querySelector('.nxc-bonus').textContent = sgn(con);
+          inp.max = die; inp.value = ''; tot.textContent = ''; err.textContent = '';
+          ['.nxw-pools', '.nxw-heal', '.nxw-food', '.nxw-rec', '.nxw-work'].forEach(function (s) { f.querySelector(s).hidden = who !== me; });
+          paint(); inp.focus();
+        });
       }
       // мультикласс: кости хитов разных видов — какую бросить, решает игрок
       function poolPaint() {
@@ -578,14 +593,29 @@
       recSync = function (now) { if (picked.length || JSON.stringify(now) === JSON.stringify(rec)) return; rec = now; recPaint(); };
       recPaint();
       foodPaint();
-      kitSync = function (now) { if (spent.length || JSON.stringify(now) === JSON.stringify(kits)) return; kits = now; kitPaint(); paint(); };
+      // «Чем заняться на привале» (turntables/tool_works.py): еда повара, ловушка, стрелы
+      var work = h.work || null, wbox = f.querySelector('.nxw-work');
+      workSync = function (now) { if (JSON.stringify(now) === JSON.stringify(work) && wbox.firstChild) return; work = now; wbox.innerHTML = work && window.ToolWork ? window.ToolWork.html(work, 'rest' + h.id) : ''; };
+      if (work) workSync(work);
+      wbox.addEventListener('toolwork:done', function (e) { work = e.detail.work; if (e.detail.heal) { me.spent.push(e.detail.heal); H.sound('heal', true); paint(); } });
+      kitSync = function (now) { if (me.spent.length || JSON.stringify(now) === JSON.stringify(kits)) return; kits = now; kitPaint(); paint(); };
       poolPaint(); kitPaint(); paint(); focus(inp, first ? 3900 : 60);
-      inp.addEventListener('input', function () { err.textContent = ''; tot.textContent = val() ? '= +' + Math.max(+h.min || 0, 0, val() + con) : ''; });
+      inp.addEventListener('input', function () { err.textContent = ''; tot.textContent = val() ? '= +' + Math.max(who === me && +h.min || 0, 0, val() + con) : ''; });
       f.addEventListener('submit', function (e) {
         e.preventDefault();
         if (left <= 0 || go.disabled) return;
         if (!val()) { err.textContent = 'На к' + die + ' выпадает число от 1 до ' + die + '.'; inp.focus(); return; }
         go.disabled = done.disabled = true;
+        if (who !== me) {
+          d.send({url: who.url}, {action: 'spend', value: val()}).then(function (r) {
+            go.disabled = done.disabled = false;
+            if (!r || !r.ok) { err.textContent = (r && r.error) || FAIL; return; }
+            spent.push(r.heal); left = r.left; inp.value = ''; tot.textContent = '';
+            H.sound('heal', true); paint();
+            if (left > 0) inp.focus();
+          });
+          return;
+        }
         d.send(h, {action: 'spend', value: val(), die: pools ? die : '', kit: kits && f.elements.kit ? f.elements.kit.value : ''}).then(function (r) {
           go.disabled = done.disabled = false;
           if (!r || !r.ok) { err.textContent = (r && r.error) || FAIL; if (r && r.kits) kitSync(r.kits); return; }
@@ -602,6 +632,7 @@
         d.send(h, {action: 'done'}).then(function (r) {
           done.disabled = false; go.disabled = inp.disabled;
           if (!r || !r.ok) { err.textContent = (r && r.error) || FAIL; return; }
+          spent = me.spent;
           var sum = spent.reduce(function (s, v) { return s + v; }, 0);
           ended[h.id] = 1; open = 0;
           slot.textContent = '';
@@ -618,6 +649,7 @@
       if (list.sync(heroes.map(function (h) { return {id: h.id, name: h.name, av: h.av, done: h.done || ended[h.id]}; })) && s.live) H.sound('ping', true);
       if (open && heroes.some(function (h) { return h.id === open && h.done; })) { open = 0; slot.textContent = ''; }      // закончил в обычном окне отдыха
       if (open && kitSync) heroes.forEach(function (h) { if (h.id === open) kitSync(h.kits || null); });      // заряд ушёл на другого героя
+      if (open && workSync) heroes.forEach(function (h) { if (h.id === open) workSync(h.work || null); });      // отряд накормили
       if (open && recSync) heroes.forEach(function (h) { if (h.id === open) recSync(h.rec || null); });      // ячейки вернули в обычном окне отдыха
       mine();
     }
@@ -690,9 +722,16 @@
     var A = [(ax - x0) * k, (ay - y0) * k], B = [(bx - x0) * k, (by - y0) * k], dx = B[0] - A[0], dy = B[1] - A[1];
     function at(t, off) { return (A[0] + dx * t - dy * off).toFixed(1) + ' ' + (A[1] + dy * t + dx * off).toFixed(1); }       // лёгкий изгиб: дорога не бывает прямой
     return {a: A, b: B, path: 'M' + at(0, 0) + 'C' + at(.2, .13) + ' ' + at(.36, .1) + ' ' + at(.52, 0) + 'S' + at(.8, -.12) + ' ' + at(1, 0),
-      art: '<image href="' + esc(d.src) + '" x="' + (-x0 * k).toFixed(1) + '" y="' + (-y0 * k).toFixed(1) + '" width="' + (w * k).toFixed(1) + '" height="' + (h * k).toFixed(1) + '" preserveAspectRatio="none"/>'};
+      art: '<image href="' + esc(d.src) + '" x="' + (-x0 * k).toFixed(1) + '" y="' + (-y0 * k).toFixed(1) + '" width="' + (w * k).toFixed(1) + '" height="' + (h * k).toFixed(1) + '" preserveAspectRatio="none"/>' +
+      (d.labels ? '<g class="nxt-words" transform="translate(' + (-x0 * k).toFixed(1) + ' ' + (-y0 * k).toFixed(1) + ') scale(' + k + ')"></g>' : '')};
   }
-  N.travel = {dur: 6200, read: true, sound: 'turn', build: function (d) {
+  function words(el, d) {                  // надписи Мастера поверх карты (static/maplabels.js): файлы нужны только этой сцене
+    var g = el.querySelector('.nxt-words'); if (!g) return;
+    (d.labels.js || []).reduce(function (p, src) {
+      return p.then(function () { return window[/mapfonts/.test(src) ? 'MapFonts' : 'MapLabels'] || new Promise(function (ok, no) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); });
+    }, Promise.resolve()).then(function () { MapFonts.add(d.labels.fonts); MapLabels.show(g, d.labels.rows, +d.w || 1, +d.h || 1); }).catch(function () { /* без надписей */ });
+  }
+  N.travel = {dur: 6200, read: true, sound: 'turn', start: words, build: function (d) {
     var m = d.src && d.a && d.b ? real(d) : drawn(), id = 'nxt-m' + (++routeId), days = Math.round(+d.days || 0), from = d.from || '', to = d.to || 'Новое место';
     var steps = (d.date || []).slice(0, 6), len = 2.9 / (steps.length || 1), dayHtml = steps.map(function (t, k) {
       var last = k === steps.length - 1;

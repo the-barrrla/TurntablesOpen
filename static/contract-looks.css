@@ -1,0 +1,239 @@
+/* Тематики договора: цвета, шрифты, узор и рамка каждой бумаги. Устройство листа — static/contract-paper.css, рисунки — static/contract-looks.js.
+   Токенов темы здесь нет: бумага от стиля сайта не меняется. Размеры — в em листа. */
+@font-face { font-family: 'Ctp Caveat'; font-weight: 400 700; font-display: swap; src: url('fonts/caveat-400-700-cyrillic.woff2') format('woff2'); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: 'Ctp Caveat'; font-weight: 400 700; font-display: swap; src: url('fonts/caveat-400-700-latin.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212; }
+@font-face { font-family: 'Ctp Forum'; font-weight: 400; font-display: swap; src: url('fonts/forum-400-cyrillic.woff2') format('woff2'); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: 'Ctp Forum'; font-weight: 400; font-display: swap; src: url('fonts/forum-400-latin.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212; }
+@font-face { font-family: 'Ctp Oranien'; font-weight: 400; font-display: swap; src: url('fonts/oranienbaum-400-cyrillic.woff2') format('woff2'); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: 'Ctp Oranien'; font-weight: 400; font-display: swap; src: url('fonts/oranienbaum-400-latin.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212; }
+@font-face { font-family: 'Ctp Prata'; font-weight: 400; font-display: swap; src: url('fonts/prata-400-cyrillic.woff2') format('woff2'); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: 'Ctp Prata'; font-weight: 400; font-display: swap; src: url('fonts/prata-400-latin.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212; }
+@font-face { font-family: 'Ctp Yeseva'; font-weight: 400; font-display: swap; src: url('fonts/yesevaone-400-cyrillic.woff2') format('woff2'); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: 'Ctp Yeseva'; font-weight: 400; font-display: swap; src: url('fonts/yesevaone-400-latin.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212; }
+@font-face { font-family: 'Ctp Underdog'; font-weight: 400; font-display: swap; src: url('fonts/underdog-400-cyrillic.woff2') format('woff2'); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: 'Ctp Underdog'; font-weight: 400; font-display: swap; src: url('fonts/underdog-400-latin.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212; }
+@font-face { font-family: 'Ctp Amatic'; font-weight: 700; font-display: swap; src: url('fonts/amaticsc-700-cyrillic.woff2') format('woff2'); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: 'Ctp Amatic'; font-weight: 700; font-display: swap; src: url('fonts/amaticsc-700-latin.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212; }
+@font-face { font-family: 'Ctp Russo'; font-weight: 400; font-display: swap; src: url('fonts/russoone-400-cyrillic.woff2') format('woff2'); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: 'Ctp Russo'; font-weight: 400; font-display: swap; src: url('fonts/russoone-400-latin.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212; }
+@font-face { font-family: 'Ctp Podkova'; font-weight: 400 700; font-display: swap; src: url('fonts/podkova-400-700-cyrillic.woff2') format('woff2'); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: 'Ctp Podkova'; font-weight: 400 700; font-display: swap; src: url('fonts/podkova-400-700-latin.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212; }
+@font-face { font-family: 'Ctp Tektur'; font-weight: 400 700; font-display: swap; src: url('fonts/tektur-400-700-cyrillic.woff2') format('woff2'); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: 'Ctp Tektur'; font-weight: 400 700; font-display: swap; src: url('fonts/tektur-400-700-latin.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212; }
+@font-face { font-family: 'Ctp Mono'; font-weight: 400; font-display: swap; src: url('fonts/ptmono-400-cyrillic.woff2') format('woff2'); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: 'Ctp Mono'; font-weight: 400; font-display: swap; src: url('fonts/ptmono-400-latin.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212; }
+@font-face { font-family: 'Ctp Unicase'; font-weight: 700; font-display: swap; src: url('fonts/cormorantunicase-700-cyrillic.woff2') format('woff2'); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: 'Ctp Unicase'; font-weight: 700; font-display: swap; src: url('fonts/cormorantunicase-700-latin.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212; }
+@font-face { font-family: 'Ctp Jura'; font-weight: 400 700; font-display: swap; src: url('fonts/jura-400-700-cyrillic.woff2') format('woff2'); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: 'Ctp Jura'; font-weight: 400 700; font-display: swap; src: url('fonts/jura-400-700-latin.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212; }
+@font-face { font-family: 'Ctp Ledger'; font-weight: 400; font-display: swap; src: url('fonts/ledger-400-cyrillic.woff2') format('woff2'); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: 'Ctp Ledger'; font-weight: 400; font-display: swap; src: url('fonts/ledger-400-latin.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212; }
+
+/* ---------- цвета ---------- */
+.lk-crypt { --cp: #141a17; --cp2: #2b352f; --ct: #dde6d8; --ch: #b9f0bf; --cl: rgb(170 220 180 / .4); --ca: #39473f; --ca2: #1f2823; --wx: #4d5a4c; --wx2: #9db39a; --we: #e6f3df; --chg: #ffdc8a; --ok: #a6e8a0; --bad: #ff9d90; --f-t: 'Ctp Oranien'; --f-b: 'Ctp Text'; --tk: 1.14; }
+.lk-deep { --cp: #05070f; --cp2: #122a3c; --ct: #d3eeec; --ch: #7ff5dc; --cl: rgb(100 240 210 / .3); --ca: #0c3440; --ca2: #0f5a5c; --wx: #0b3b40; --wx2: #4fd8c0; --we: #c9fff2; --chg: #ffd98a; --ok: #a6e8a0; --bad: #ff9d90; --f-t: 'Ctp Forum'; --f-b: 'Ctp Text'; --tk: 1.16; }
+.lk-vamp { --cp: #0d0507; --cp2: #3a0914; --ct: #f3d9d6; --ch: #ff6a72; --cl: rgb(230 60 80 / .5); --ca: #2a0510; --ca2: #4f0e1e; --wx: #7d0a1a; --wx2: #e0384c; --we: #ffd9d4; --chg: #ffd08a; --ok: #a6e8a0; --bad: #ff9d90; --f-t: 'Ctp Prata'; --f-b: 'Ctp Text'; --tk: 0.94; }
+.lk-drow { --cp: #150d26; --cp2: #38235c; --ct: #e6dcfa; --ch: #d3b4ff; --cl: rgb(200 170 255 / .4); --ca: #0e0720; --ca2: #251345; --wx: #c3bcd8; --wx2: #fbf8ff; --we: #2b1650; --chg: #ffdf8f; --ok: #a6e8a0; --bad: #ff9d90; --f-t: 'Ctp Unicase'; --f-b: 'Ctp Text'; --tk: 1.08; }
+.lk-witch { --cp: #d8cbb0; --cp2: #efe7d4; --ct: #33271a; --ch: #3d5a1c; --cl: rgb(80 60 35 / .6); --ca: #a9976f; --ca2: #6f7f3c; --wx: #4d7a24; --wx2: #a9d86a; --we: #f3ffd9; --chg: #8a3f00; --ok: #1f6b2d; --bad: #a81f18; --f-t: 'Ctp Underdog'; --f-b: 'Ctp Text'; --tk: 1; }
+.lk-frost { --cp: #bfe0f2; --cp2: #f4fbff; --ct: #17344f; --ch: #0f5c94; --cl: rgb(30 110 170 / .4); --ca: #8fc4e2; --ca2: #6caed6; --wx: #5fb2dc; --wx2: #e9f8ff; --we: #0d4a78; --chg: #8a3f00; --ok: #1f6b2d; --bad: #a81f18; --f-t: 'Ctp Unicase'; --f-b: 'Ctp Text'; --tk: 1.12; }
+.lk-storm { --cp: #18222f; --cp2: #3d5168; --ct: #e2ecf5; --ch: #a8dcff; --cl: rgb(160 210 255 / .4); --ca: #101823; --ca2: #9fd8ff; --wx: #2b4d74; --wx2: #9fd8ff; --we: #f4fbff; --chg: #ffe07a; --ok: #a6e8a0; --bad: #ff9d90; --f-t: 'Ctp Russo'; --f-b: 'Ctp Text'; --tk: 0.86; }
+.lk-wild { --cp: #b98a58; --cp2: #e0b782; --ct: #33180b; --ch: #7d1f0c; --cl: rgb(90 35 12 / .55); --ca: #8f5a30; --ca2: #5e3216; --wx: #d3a26c; --wx2: #7d1f0c; --we: #7d1f0c; --chg: #5a2a00; --ok: #1f6b2d; --bad: #a81f18; --f-t: 'Ctp Amatic'; --f-b: 'Ctp Text'; --tk: 1.5; }
+.lk-sea { --cp: #d5cbb1; --cp2: #efe8d4; --ct: #1f3547; --ch: #14506e; --cl: rgb(20 70 100 / .5); --ca: #7ea6b4; --ca2: #3d7a90; --wx: #16222c; --wx2: #5b7c92; --we: #f0ead8; --chg: #8a3a00; --ok: #1f6b2d; --bad: #a81f18; --f-t: 'Ctp Ledger'; --f-b: 'Ctp Text'; --tk: 1; }
+.lk-thief { --cp: #1b1a1c; --cp2: #353236; --ct: #e6e1d6; --ch: #f2e9cf; --cl: rgb(230 220 200 / .3); --ca: #0c0b0d; --ca2: #6d675f; --wx: #1b1a1c; --wx2: #c9a227; --we: #c9a227; --chg: #ffcf70; --ok: #a6e8a0; --bad: #ff9d90; --f-t: 'Ctp Caveat'; --f-b: 'Ctp Caveat'; --tk: 1.22; }
+.lk-bank { --cp: #d9e4cb; --cp2: #f5f8ea; --ct: #1c3a2c; --ch: #125238; --cl: rgb(18 82 56 / .55); --ca: #6f9d7f; --ca2: #4d8163; --wx: #b98a26; --wx2: #f3d488; --we: #5a3d08; --chg: #8a3f00; --ok: #1f6b2d; --bad: #a81f18; --f-t: 'Ctp Old'; --f-b: 'Ctp Old'; --tk: 1; }
+.lk-court { --cp: #d6d7d6; --cp2: #f1f1ee; --ct: #23252b; --ch: #111318; --cl: rgb(20 22 30 / .6); --ca: #a7abb0; --ca2: #7d828a; --wx: #d6d7d6; --wx2: #8f1d1d; --we: #8f1d1d; --chg: #8a3a00; --ok: #1f6b2d; --bad: #a81f18; --f-t: 'Ctp Mono'; --f-b: 'Ctp Mono'; --tk: 0.84; }
+.lk-tavern { --cp: #1a2420; --cp2: #2c3a34; --ct: #f1eee0; --ch: #ffe3a0; --cl: rgb(240 235 215 / .4); --ca: #e8e4d2; --ca2: #e8e4d2; --wx: #1a2420; --wx2: #d9a657; --we: #f1d9a6; --chg: #ffd27a; --ok: #a6e8a0; --bad: #ff9d90; --f-t: 'Ctp Caveat'; --f-b: 'Ctp Caveat'; --tk: 1.3; }
+.lk-royal { --cp: #f3ecec; --cp2: #fffdfb; --ct: #3a1c3e; --ch: #6d1450; --cl: rgb(170 125 40 / .8); --ca: #e3cfdc; --ca2: #d9b765; --wx: #7b1257; --wx2: #e7b84a; --we: #ffe9b8; --chg: #8a3f00; --ok: #1f6b2d; --bad: #a81f18; --f-t: 'Ctp Prata'; --f-b: 'Ctp Text'; --tk: 0.94; }
+.lk-dwarf { --cp: #3b3c3f; --cp2: #5d5e60; --ct: #f2ece0; --ch: #ffd790; --cl: rgb(255 215 150 / .35); --ca: #2b2c2f; --ca2: #222326; --wx: #8a5a1e; --wx2: #ffcf7a; --we: #fff1cf; --chg: #ffdf8a; --ok: #a6e8a0; --bad: #ff9d90; --f-t: 'Ctp Podkova'; --f-b: 'Ctp Podkova'; --tk: 1.02; }
+.lk-dragon { --cp: #190808; --cp2: #4a1210; --ct: #fbe3bd; --ch: #ffca5e; --cl: rgb(255 200 90 / .5); --ca: #c8861e; --ca2: #7d2412; --wx: #b07a12; --wx2: #ffe08a; --we: #3b1404; --chg: #ffd98a; --ok: #a6e8a0; --bad: #ff9d90; --f-t: 'Ctp Yeseva'; --f-b: 'Ctp Text'; --tk: 0.96; }
+.lk-wed { --cp: #fbeaea; --cp2: #fffaf8; --ct: #4d2434; --ch: #a02c5a; --cl: rgb(200 100 135 / .55); --ca: #e79ab3; --ca2: #9cb58d; --wx: #cf4f78; --wx2: #ffd3df; --we: #fff4f7; --chg: #8a3f00; --ok: #1f6b2d; --bad: #a81f18; --f-t: 'Ctp Forum'; --f-b: 'Ctp Text'; --tk: 1.2; }
+.lk-arena { --cp: #d9ad6a; --cp2: #f3d9a4; --ct: #422010; --ch: #8a2a10; --cl: rgb(120 50 15 / .55); --ca: #a86c34; --ca2: #6f3b18; --wx: #8f5a22; --wx2: #f2c67c; --we: #fff0cc; --chg: #6a2a00; --ok: #1f6b2d; --bad: #a81f18; --f-t: 'Ctp Forum'; --f-b: 'Ctp Text'; --tk: 1.2; }
+.lk-gnome { --cp: #123a6b; --cp2: #1f5590; --ct: #e6f1ff; --ch: #ffd98a; --cl: rgb(200 225 255 / .5); --ca: #cfe3ff; --ca2: #cfe3ff; --wx: #b5762a; --wx2: #ffdf9f; --we: #3a2006; --chg: #ffd27a; --ok: #a6e8a0; --bad: #ff9d90; --f-t: 'Ctp Tektur'; --f-b: 'Ctp Jura'; --tk: 0.92; }
+.lk-arcane { --cp: #140c30; --cp2: #37226e; --ct: #e8defc; --ch: #d7b8ff; --cl: rgb(200 160 255 / .45); --ca: #b58cff; --ca2: #8a5cf0; --wx: #4a22a0; --wx2: #c9a4ff; --we: #fff6ff; --chg: #ffe08a; --ok: #a6e8a0; --bad: #ff9d90; --f-t: 'Ctp Unicase'; --f-b: 'Ctp Text'; --tk: 1.08; }
+.lk-djinn { --cp: #073c44; --cp2: #0f6a70; --ct: #f6ecd0; --ch: #ffd878; --cl: rgb(255 215 120 / .55); --ca: #0a4f56; --ca2: #042c33; --wx: #c8931a; --wx2: #fff0b0; --we: #0a3d44; --chg: #ffdf8a; --ok: #a6e8a0; --bad: #ff9d90; --f-t: 'Ctp Forum'; --f-b: 'Ctp Text'; --tk: 1.22; }
+.lk-clock { --cp: #e4dccb; --cp2: #fdfaf2; --ct: #2f2a24; --ch: #6a4a16; --cl: rgb(120 90 40 / .5); --ca: #9b7a3c; --ca2: #c2a15c; --wx: #a5772a; --wx2: #f5dc9a; --we: #3a2608; --chg: #8a3f00; --ok: #1f6b2d; --bad: #a81f18; --f-t: 'Ctp Oranien'; --f-b: 'Ctp Text'; --tk: 1.08; }
+.lk-circus { --cp: #fbe9c4; --cp2: #fff8e4; --ct: #2c2550; --ch: #b01f38; --cl: rgb(176 31 56 / .5); --ca: #e2576a; --ca2: #f0b83c; --wx: #d0283f; --wx2: #ffe08a; --we: #fff6d8; --chg: #7a3300; --ok: #1f6b2d; --bad: #a81f18; --f-t: 'Ctp Yeseva'; --f-b: 'Ctp Text'; --tk: 0.98; }
+.lk-east { --cp: #e9dfc6; --cp2: #f8f2e2; --ct: #211d1c; --ch: #1b1817; --cl: rgb(40 30 28 / .4); --ca: #8d8a84; --ca2: #4f4c49; --wx: #b3261e; --wx2: #f6d9cc; --we: #fbeee2; --chg: #8a3000; --ok: #1f6b2d; --bad: #a81f18; --f-t: 'Ctp Kurale'; --f-b: 'Ctp Kurale'; --tk: 1.1; }
+
+/* ---------- общее: бумага лежит отдельным слоем, у неё своя форма ---------- */
+.ctp.nx { overflow: visible; border-radius: 0; background: none; box-shadow: none; }
+.nx::before { content: ""; position: absolute; z-index: -2; inset: 1.2em 1em -.5em; border-radius: 1em; background: #000; opacity: .5; filter: blur(1.1em); }
+:is(.ctq, .ctv) .nx::before { inset: .4em; background: var(--glow, var(--ch)); opacity: .55; filter: blur(2.4em); transition: opacity .8s ease; }
+.ctq.k-broken.crack .nx::before { opacity: 0; }
+.ctq-bits .nx::before { content: none; }
+:is(.ctq, .ctv) .ctp.nx { box-shadow: none; }
+.ctp-bg { position: absolute; z-index: -1; inset: 0; overflow: hidden; background: var(--pat, linear-gradient(transparent, transparent)), radial-gradient(120% 90% at 50% 28%, var(--cp2), var(--cp) 78%); }
+.nx .ctp-art { color: var(--ca); opacity: var(--ao, .5); }
+.nx .ctp-art .b { fill: var(--ca2); }
+.nx .ctp-art .cut { fill: var(--cp2); }
+:is(.ctp, .ctr-sw) .ln { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+.ctp-em, .ctr-sw > svg { color: var(--ch); overflow: visible; }
+.ctp-mid { position: absolute; left: 50%; top: 50%; width: min(94%, 34em); translate: -50% -50%; color: var(--ca); fill: var(--ca); opacity: var(--mo, .3); }
+.ctp-c { position: absolute; width: var(--cs, 4em); height: var(--cs, 4em); color: var(--ch); fill: var(--ch); opacity: .75; }
+.ctp-c .a { fill: var(--ca); }
+.ctp-c .b { fill: var(--ca2); }
+:is(.ctp-c.c3, .ctp-c.c4) { --cs: 2.2em; --ci: .8em; }
+.ctp-c.c1 { left: var(--ci, .9em); top: var(--ci, .9em); }
+.ctp-c.c2 { right: var(--ci, .9em); top: var(--ci, .9em); scale: -1 1; }
+.ctp-c.c3 { right: var(--ci, .9em); bottom: var(--ci, .9em); scale: -1 -1; }
+.ctp-c.c4 { left: var(--ci, .9em); bottom: var(--ci, .9em); scale: 1 -1; }
+.nx .ctp-seal .em { color: var(--we); }
+.nx .ctp-seal .ln { stroke: var(--wx2); }
+.nx .ctp-seal .em .ln { stroke: currentColor; }
+.ctp-seal .facet { fill: #fff; opacity: .28; }
+.ctp-seal .tail { fill: color-mix(in srgb, var(--wx) 78%, #000); }
+.nx li::before { rotate: var(--lr, 45deg); border-radius: var(--lo, 0); clip-path: var(--lc, none); }
+@container (max-width: 26em) { .ctp-c { width: calc(var(--cs, 4em) * .72); height: calc(var(--cs, 4em) * .72); } }
+
+/* ---------- тьма ---------- */
+.lk-crypt { --ao: .85; --cs: 3.6em; --lo: 50%; --pat: radial-gradient(60% 40% at 50% 104%, rgb(120 220 140 / .2), transparent), radial-gradient(100% 100% at 50% 50%, transparent 55%, rgb(0 0 0 / .55)); }
+.lk-crypt > .ctp-frame { border-width: .09em 0; inset: 1.1em 5.2em; }
+.lk-crypt > .ctp-frame::after { content: none; }
+.lk-crypt .ctp-c { opacity: .55; }
+.lk-crypt h2 { text-shadow: 0 0 .7em rgb(110 230 140 / .55); }
+.lk-deep { --ao: .8; --mo: .12; --lo: 50%; --pat: radial-gradient(40% 24% at 50% 12%, rgb(60 230 190 / .2), transparent), radial-gradient(90% 90% at 50% 45%, transparent 40%, rgb(0 0 4 / .75)); }
+.lk-deep > .ctp-bg { border-radius: 3em 3em 1em 1em; }
+.lk-deep > .ctp-frame { display: none; }
+.lk-deep .ctp-mid { color: #4fd8c0; }
+.lk-deep .tn { fill: none; stroke: #0a2630; stroke-linecap: round; }
+.lk-deep .tn > :nth-child(even) { stroke: #10444c; }
+.lk-deep h2 { text-shadow: 0 0 .7em rgb(60 230 190 / .8); }
+.lk-deep h3 { border-bottom-style: dotted; }
+.lk-vamp { --ao: .9; --cs: 5.2em; --ci: 1.3em; --pat: repeating-linear-gradient(60deg, rgb(255 60 80 / .045) 0 .08em, transparent .08em 1.5em), repeating-linear-gradient(-60deg, rgb(255 60 80 / .045) 0 .08em, transparent .08em 1.5em); }
+.lk-vamp > .ctp-frame { inset: 1.9em .7em; border-width: 0 .1em; }
+.lk-vamp > .ctp-frame::after { content: none; }
+.lk-vamp .ctp-c { color: #c22a3e; fill: #c22a3e; opacity: 1; }
+.lk-vamp .ctp-art .cut { fill: #ffb27a; }
+.lk-vamp h2 { text-shadow: 0 0 .7em rgb(230 20 50 / .7); }
+.lk-vamp li::before { rotate: 45deg; border-radius: 0 50% 50%; }
+.lk-drow { --ao: .75; --cs: 9em; --ci: 0; --pat: repeating-linear-gradient(115deg, rgb(255 255 255 / .035) 0 .5em, transparent .5em 1.3em), radial-gradient(70% 40% at 78% 6%, rgb(200 120 255 / .25), transparent); }
+.lk-drow > .ctp-frame { display: none; }
+.lk-drow .ctp-c { opacity: .42; }
+.lk-drow :is(.ctp-c.c3, .ctp-c.c4) { --cs: 5em; --ci: 0; opacity: .22; }
+.lk-drow h2 { font-weight: 700; text-shadow: 0 0 .6em rgb(190 120 255 / .8); }
+.lk-witch { --ao: .42; --cs: 5.4em; --ci: 1.3em; --lo: 50%; --pat: radial-gradient(1.5em .13em at 0 30%, rgb(60 45 30 / .6) 98%, transparent) 0 0 / 2.6em 5.2em repeat-y, radial-gradient(1em .1em at 70% 68%, rgb(60 45 30 / .45) 98%, transparent) 0 0 / 2.4em 7.1em repeat-y, radial-gradient(1.7em .15em at 100% 52%, rgb(60 45 30 / .6) 98%, transparent) 100% 0 / 2.6em 6.3em repeat-y, radial-gradient(.9em .1em at 30% 20%, rgb(60 45 30 / .45) 98%, transparent) 100% 0 / 2.4em 4.6em repeat-y; }
+.lk-witch > .ctp-frame { inset: 1em; border: .16em dashed #7a2f1c; border-radius: 1em; }
+.lk-witch > .ctp-frame::after { content: none; }
+.lk-witch .ctp-c { color: #54702a; }
+.lk-witch :is(.ctp-c.c1, .ctp-c.c3, .ctp-c.c4) { display: none; }
+
+/* ---------- природа и стихии ---------- */
+.lk-frost { --ao: .55; --cs: 4.2em; --ci: 1.4em; --lc: polygon(50% 0, 95% 25%, 95% 75%, 50% 100%, 5% 75%, 5% 25%); --lr: 0deg; --pat: linear-gradient(118deg, rgb(255 255 255 / .55) 0 14%, transparent 14.2% 38%, rgb(255 255 255 / .35) 38.2% 46%, transparent 46.2% 74%, rgb(90 170 220 / .2) 74.2% 88%, transparent 88.2%), linear-gradient(64deg, rgb(90 170 220 / .22) 0 20%, transparent 20.2% 60%, rgb(255 255 255 / .4) 60.2% 66%, transparent 66.2%); --glow: #8fd8ff; }
+.lk-frost > .ctp-frame { display: none; }
+.lk-frost h2 { font-weight: 700; }
+.lk-storm { --ao: .8; --cs: 3.4em; --lc: polygon(60% 0, 10% 58%, 45% 58%, 30% 100%, 95% 38%, 55% 38%); --lr: 0deg; --pat: radial-gradient(45% 16% at 20% 0, rgb(8 12 20 / .85), transparent), radial-gradient(50% 20% at 78% 2%, rgb(8 12 20 / .8), transparent), radial-gradient(40% 14% at 50% 9%, rgb(150 190 230 / .22), transparent), repeating-linear-gradient(104deg, rgb(200 230 255 / .05) 0 .07em, transparent .07em 1.1em); }
+.lk-storm > .ctp-frame { inset: .7em; border-width: .14em; clip-path: polygon(0 0, 34% 0, 36% 100%, 64% 100%, 62% 0, 100% 0, 100% 100%, 0 100%); }
+.lk-storm > .ctp-frame::after { content: none; }
+.lk-storm .ctp-c { display: none; }
+.lk-storm .ctp-art .b { opacity: .22; }
+.lk-storm h2 { text-shadow: 0 0 .6em rgb(110 190 255 / .9); }
+.lk-wild { --ao: .5; --cs: 4.4em; --ci: 2em; --pat: radial-gradient(80% 78% at 50% 48%, transparent 58%, rgb(80 35 10 / .55)), radial-gradient(30% 14% at 24% 22%, rgb(255 230 190 / .35), transparent), radial-gradient(26% 20% at 82% 62%, rgb(120 60 20 / .2), transparent); }
+.lk-wild > .ctp-frame { display: none; }
+.lk-wild .ctp-c { opacity: .6; }
+.lk-wild h2 { font-weight: 700; letter-spacing: .03em; }
+.lk-wild li::before { width: .55em; height: .22em; rotate: -58deg; border-radius: .1em; }
+.lk-wild.ctp { padding-inline: 3em; }
+.lk-sea { --ao: .6; --cs: 3.8em; --ci: 1.6em; --pat: repeating-linear-gradient(0deg, rgb(90 80 50 / .1) 0 .05em, transparent .05em .26em), repeating-linear-gradient(90deg, rgb(90 80 50 / .1) 0 .05em, transparent .05em .26em); }
+.lk-sea > .ctp-frame { inset: .9em; border: .42em solid transparent; border-radius: .6em; background: repeating-linear-gradient(56deg, #8d6b3c 0 .22em, #c9a468 .22em .5em, #6d4f28 .5em .58em) border-box; mask: linear-gradient(#000 0 0) padding-box, linear-gradient(#000 0 0); mask-composite: exclude; }
+.lk-sea > .ctp-frame::after { content: none; }
+.lk-sea .ctp-c { display: none; }
+
+/* ---------- город ---------- */
+.lk-thief, .lk-tavern { font-size-adjust: .5; }
+:is(.lk-thief, .lk-tavern) :is(h3, .ctp-m, .ctp-sign b) { font-size-adjust: .5; }
+.lk-thief { --ao: .9; --lr: 0deg; --pat: linear-gradient(90deg, transparent 49.8%, rgb(255 255 255 / .09) 50%, rgb(0 0 0 / .28) 50.3%, transparent 53%), linear-gradient(0deg, transparent 49.8%, rgb(255 255 255 / .07) 50%, rgb(0 0 0 / .3) 50.2%, transparent 52%), radial-gradient(16% 10% at 80% 74%, rgb(0 0 0 / .3), transparent); }
+.lk-thief > .ctp-frame { display: none; }
+.lk-thief h2 { font-weight: 700; rotate: -2deg; }
+.lk-thief h3 { width: fit-content; border-bottom-width: .1em; }
+.lk-thief li::before { height: .1em; top: .7em; width: .6em; }
+.lk-thief .ctp-em { opacity: 0; height: 1em; }
+.ctp-knife { position: absolute; z-index: 1; left: 50%; top: -1.5em; height: 5em; translate: -50% 0; rotate: 11deg; filter: drop-shadow(.25em .3em .2em rgb(0 0 0 / .6)); pointer-events: none; }
+.ctp-knife .k1 { fill: #4a2c1a; } .ctp-knife .k2 { fill: #b08a3a; } .ctp-knife .k3 { fill: #dfe4e8; } .ctp-knife .k4 { fill: #98a2ab; }
+.lk-bank { --mo: .26; --cs: 5em; --ci: .9em; --pat: repeating-radial-gradient(circle at 0 50%, rgb(18 82 56 / .07) 0 .06em, transparent .06em .5em), repeating-radial-gradient(circle at 100% 50%, rgb(18 82 56 / .07) 0 .06em, transparent .06em .5em); }
+.lk-bank > .ctp-frame { inset: 1em; border-width: .12em; }
+.lk-bank > .ctp-frame::after { inset: .3em; }
+.lk-bank h2 { font-weight: 700; letter-spacing: .02em; }
+.lk-court { --ao: .3; font-size-adjust: .43; --pat: repeating-linear-gradient(0deg, transparent 0 1.7em, rgb(20 30 60 / .05) 1.7em 1.76em); }
+.lk-court > .ctp-frame { inset: .9em; border: 0; border-block: .3em solid var(--ch); }
+.lk-court > .ctp-frame::after { inset: .3em 0; border-inline: 0; opacity: 1; }
+.lk-court h2 { text-transform: uppercase; }
+.lk-court li::before { rotate: 0deg; }
+.lk-court .ctp-art { height: 100%; opacity: .16; }
+.lk-tavern { --ao: .4; --lo: 50%; --pat: radial-gradient(34% 12% at 30% 34%, rgb(255 255 255 / .07), transparent), radial-gradient(40% 10% at 74% 60%, rgb(255 255 255 / .06), transparent), radial-gradient(26% 16% at 40% 84%, rgb(255 255 255 / .05), transparent); }
+.lk-tavern > .ctp-frame { inset: 0; border: .8em solid #7a4a22; border-color: #8a5628 #6b3f1b #59330f #74461f; border-radius: .3em; box-shadow: inset 0 0 0 .1em rgb(0 0 0 / .55), inset 0 .3em 1em rgb(0 0 0 / .5); }
+.lk-tavern > .ctp-frame::after { content: none; }
+.lk-tavern .ctp-art { bottom: .8em; }
+.lk-tavern h2 { font-weight: 700; }
+.lk-tavern h3 { border-bottom: .12em dashed var(--cl); }
+
+/* ---------- власть и честь ---------- */
+.lk-royal { --ao: .55; --cs: 5em; --ci: 1.3em; --pat: radial-gradient(50% 30% at 50% 0, rgb(231 184 74 / .24), transparent); --glow: #e7b84a; }
+.lk-royal > .ctp-frame { inset: 0; border: .55em solid #6d1450; }
+.lk-royal > .ctp-frame::after { inset: .18em; border: .12em solid #d9a83a; opacity: 1; }
+.lk-royal .ctp-c { color: #b8862a; fill: #b8862a; opacity: 1; }
+.lk-royal h3 { color: #8a5f0c; }
+.lk-dwarf { --ao: .7; --cs: 4em; --ci: 1em; --lr: 0deg; --pat: linear-gradient(150deg, rgb(255 255 255 / .1), transparent 34%, rgb(0 0 0 / .28)), radial-gradient(24% 9% at 24% 18%, rgb(255 255 255 / .06), transparent), radial-gradient(30% 12% at 74% 70%, rgb(0 0 0 / .16), transparent); }
+.lk-dwarf > .ctp-frame { inset: 1.2em 5.2em; border-width: .12em 0; }
+.lk-dwarf > .ctp-frame::after { content: none; }
+.lk-dwarf :is(h2, h3) { font-weight: 700; text-shadow: 0 -.05em 0 rgb(0 0 0 / .7), 0 0 .8em rgb(255 170 60 / .4); }
+.lk-dragon { --ao: .16; --cs: 4.6em; --ci: .5em; --pat: radial-gradient(60% 26% at 50% 104%, rgb(255 110 20 / .5), transparent); }
+.lk-dragon .ctp-art { height: 100%; }
+.lk-dragon > .ctp-frame { inset: 1.3em; border: .12em solid #b07a12; }
+.lk-dragon .ctp-c { color: #dca02c; fill: #dca02c; opacity: 1; }
+.lk-dragon h2 { text-shadow: 0 0 .6em rgb(255 130 20 / .8); }
+.lk-wed { --ao: .8; --cs: 5.4em; --ci: 1.4em; --lo: 50%; --pat: radial-gradient(60% 40% at 50% 30%, rgb(255 255 255 / .8), transparent); }
+.lk-wed > .ctp-frame { inset: .55em; border: .3em dotted rgb(214 120 150 / .5); }
+.lk-wed > .ctp-frame::after { inset: .35em; }
+.lk-wed .ctp-c { color: #c2577f; opacity: .95; }
+.lk-wed .ctp-art .ln, .lk-wed .ctp-c .rose .ln { stroke: #b9486f; }
+.lk-arena { --ao: .42; --cs: 6em; --ci: 1em; --pat: radial-gradient(70% 20% at 50% 0, rgb(255 246 214 / .8), transparent), radial-gradient(100% 100% at 50% 40%, transparent 60%, rgb(110 50 10 / .3)); }
+.lk-arena > .ctp-frame { inset: .6em; border-width: .1em; }
+.lk-arena > .ctp-frame::after { content: none; }
+.lk-arena .ctp-c { fill: #8a4a16; color: #8a4a16; }
+.lk-arena .ctp-c .b { fill: #8a4a16; }
+.lk-arena .ctp-c.c3, .lk-arena .ctp-c.c4 { display: none; }
+.lk-arena h2 { letter-spacing: .04em; }
+
+/* ---------- диковины ---------- */
+.lk-gnome { --mo: .24; --cs: 4em; --ci: .7em; --lr: 0deg; --pat: linear-gradient(rgb(200 225 255 / .16) .06em, transparent .06em) 0 0 / 100% 4em, linear-gradient(90deg, rgb(200 225 255 / .16) .06em, transparent .06em) 0 0 / 4em 100%, linear-gradient(rgb(200 225 255 / .07) .05em, transparent .05em) 0 0 / 100% .8em, linear-gradient(90deg, rgb(200 225 255 / .07) .05em, transparent .05em) 0 0 / .8em 100%; font-size-adjust: .47; }
+.lk-gnome > .ctp-frame { inset: .7em; }
+.lk-gnome > .ctp-frame::after { content: none; }
+.lk-gnome .ctp-c { color: #cfe3ff; fill: #cfe3ff; }
+.lk-gnome h2 { font-weight: 600; }
+.lk-arcane { --mo: .3; --cs: 3em; --ci: 1em; --lr: 0deg; --lc: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); --pat: radial-gradient(46% 34% at 50% 50%, rgb(150 90 255 / .3), transparent); }
+.lk-arcane > .ctp-bg, .lk-arcane > .ctp-frame { border-radius: 1.6em; }
+.lk-arcane > .ctp-frame::after { border-radius: 1.4em; }
+.lk-arcane li::before { width: .62em; height: .62em; left: 0; top: .38em; }
+.lk-arcane h2 { font-weight: 700; text-shadow: 0 0 .6em rgb(170 90 255 / .9); }
+.lk-djinn { --ao: .85; --cs: 5.4em; --ci: 1.1em; --pat: conic-gradient(from 45deg at 50% 50%, rgb(255 220 130 / .07) 25%, transparent 0 50%, rgb(255 220 130 / .07) 0 75%, transparent 0) 0 0 / 2.4em 2.4em; }
+.lk-djinn > .ctp-frame { inset: .75em 2.5em; border-width: .12em 0; }
+.lk-djinn > .ctp-frame::after { content: none; }
+.lk-djinn .ctp-c { opacity: .95; }
+.lk-djinn h2 { text-shadow: 0 0 .7em rgb(60 230 230 / .6); }
+.lk-clock { --mo: .2; --cs: 5.4em; --ci: .4em; --lo: 50%; --pat: radial-gradient(50% 36% at 50% 50%, rgb(255 255 255 / .9), transparent); }
+.lk-clock > .ctp-bg { border-radius: 2.6em; }
+.lk-clock > .ctp-frame { inset: .35em; border: .16em solid #a5772a; border-radius: 2.3em; }
+.lk-clock > .ctp-frame::after { inset: .22em; border-radius: 2em; }
+.lk-clock .ctp-c { color: #a5772a; fill: #a5772a; opacity: .5; }
+.lk-clock .ctp-c .cut { fill: var(--cp); }
+.lk-circus { --ao: .32; --lo: 50%; --pat: repeating-conic-gradient(from 0deg at 50% 9em, rgb(226 60 80 / .1) 0 7.5deg, transparent 7.5deg 15deg); }
+.lk-circus > .ctp-frame { inset: 0; border: .8em solid #b01f38; border-radius: .5em; }
+.lk-circus > .ctp-frame::after { inset: -.62em; border: .42em dotted #ffe08a; border-radius: .4em; opacity: 1; filter: drop-shadow(0 0 .25em #ffb52e); }
+.lk-circus > .ctp-bg { border-radius: .6em; }
+.lk-circus li:nth-child(3n + 2)::before { background: #2c62b0; }
+.lk-circus li:nth-child(3n)::before { background: #d98a00; }
+.lk-east { --ao: .5; --lo: 50% 40% 60% 45%; --pat: radial-gradient(circle at 86% 7.4em, rgb(207 63 44 / .82) 0 2.3em, transparent 2.36em), repeating-linear-gradient(90deg, rgb(120 90 40 / .05) 0 .08em, transparent .08em .7em); }
+.lk-east > .ctp-frame { inset: -.35em -.8em; border: 0; border-block: 1em solid #5a1d18; border-radius: .5em; }
+.lk-east > .ctp-frame::after { inset: -.72em .8em; border: 0; border-block: .1em solid #c9973a; opacity: 1; }
+.lk-east .ctp-seal { rotate: -3deg; }
+
+/* рисованные оттиски лежат на листе плоско */
+:is(.lk-wild, .lk-thief, .lk-court, .lk-tavern) .ctp-seal { filter: none; }
+.lk-wild .ctp-seal { opacity: .88; }
+.lk-thief .ctp-seal .rim { stroke-width: 3; }
+.lk-court .ctp-seal { opacity: .85; }
+
+/* сцены: куски листа */
+.ctq-bits { position: absolute; pointer-events: none; }
+.ctq .ctq-bits > .ctp { position: absolute; inset: 0; width: 100%; opacity: 1; translate: 0 0; transition: none; will-change: transform; }
+.ctq-bits img { position: absolute; left: -6%; top: -20%; width: 112%; }

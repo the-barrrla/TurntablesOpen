@@ -15,7 +15,7 @@ window.VTTDraw = function (api) {
   var pinBox = document.createElement('div'); pinBox.className = 'vtt-pins'; over.appendChild(pinBox);
   var card = document.createElement('div'); card.className = 'vtt-ui vtt-pincard'; card.hidden = true; stage.appendChild(card);
   var bar = document.createElement('div'); bar.className = 'vtt-ui vtt-drawbar'; bar.hidden = true; stage.appendChild(bar);
-  var mode = false, tool = 'pen', color = 'gold', width = 4, vis = 'all', ttl = '0', text = '', pd = null, live = null, got = Date.now(), key = '', openPin = null;
+  var mode = false, tool = 'pen', color = 'gold', width = 4, vis = 'all', ttl = '0', text = '', font = '', pd = null, live = null, got = Date.now(), key = '', openPin = null;
   function post(f) { return api.post(U.draw, f); }
   function draws() { return S.draws || []; }
   function pins() { return S.pins || []; }
@@ -27,7 +27,9 @@ window.VTTDraw = function (api) {
     if (d.t === 'path') { a.d = K.pathD(d.g.p); return el('path', a); }
     if (d.t === 'arrow') { a.d = K.arrowD(d.g.a, d.g.b, 10 + (d.w || 4) * 3); return el('path', a); }
     if (d.t === 'circle') { a.cx = d.g.x; a.cy = d.g.y; a.r = d.g.r; return el('circle', a); }
-    var t = el('text', {'class': 'vd-text' + (d.vis && d.vis !== 'all' ? ' private' : ''), x: d.g.x, y: d.g.y, fill: INK[d.color] || INK.gold, 'font-size': 14 + (d.w || 4) * 3, 'data-id': d.id || ''}); t.textContent = d.text || ''; return t;
+    var t = el('text', {'class': 'vd-text' + (d.vis && d.vis !== 'all' ? ' private' : ''), x: d.g.x, y: d.g.y, fill: INK[d.color] || INK.gold, 'font-size': 14 + (d.w || 4) * 3, 'data-id': d.id || ''}); t.textContent = d.text || '';
+    if (d.font && window.MapFonts) { MapFonts.add([d.font]); MapFonts.load([d.font.id]); t.style.fontFamily = MapFonts.stack(d.font.id); if (!d.font.b) t.style.fontWeight = 400; }        // жирного в шрифте нет — подделка грязная
+    return t;
   }
   function alive(d) { return d.left == null || d.left - (Date.now() - got) / 1000 > 0; }
   function draw(force) {
@@ -93,7 +95,7 @@ window.VTTDraw = function (api) {
     if (canDraw() && tool !== 'pin' && tool !== 'erase') {
       h += '<div class="row">' + seg(Object.keys(INK).map(function (k) { return [k, '●', 'color:' + INK[k]]; }), color, 'data-dc') + seg([[2, 'тонко'], [4, 'средне'], [8, 'жирно']], width, 'data-dw') + '</div>' +
         '<div class="row">' + seg([['all', 'Всем'], [EDIT ? 'gm' : 'self', 'Только мне']], vis, 'data-dv') + seg([['60', 'На минуту'], ['0', 'Насовсем']], ttl, 'data-dl') + '</div>';
-      if (tool === 'text') h += '<label class="vtt-sel">Надпись <input data-dtext maxlength="80" value="' + esc(text) + '" placeholder="Обрыв 30 фт."></label><p class="vtt-muted">Впишите текст и коснитесь поля.</p>';
+      if (tool === 'text') h += '<div class="vd-words"><label>Надпись <input data-dtext maxlength="80" value="' + esc(text) + '" placeholder="Обрыв 30 фт."></label>' + (EDIT && window.MapFontPick ? '<div class="ml-l"><span>Шрифт</span>' + MapFontPick.button(font, 'Как на сайте') + '</div>' : '') + '</div><p class="vtt-muted">Впишите текст и коснитесь поля.</p>';
     }
     if (tool === 'pin') h += '<p class="vtt-muted">Коснитесь поля, чтобы поставить метку с названием и заметкой.</p>';
     if (tool === 'erase') h += '<p class="vtt-muted">Коснитесь рисунка, чтобы убрать его' + (EDIT ? ' (любой)' : ' (свой)') + '.</p>';
@@ -129,6 +131,7 @@ window.VTTDraw = function (api) {
     drawBar();
   });
   bar.addEventListener('input', function (e) { if (e.target.matches('[data-dtext]')) text = e.target.value; });
+  bar.addEventListener('click', function (e) { if (e.target.closest('[data-mf-font]')) MapFontPick.open({value: font, text: text, none: 'Как на сайте', done: function (id) { font = id; drawBar(); }}); });
 
   /* ---------- рисование ---------- */
   function mp(e) { var p = api.toMap(e.clientX, e.clientY); return [Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10]; }
@@ -165,11 +168,11 @@ window.VTTDraw = function (api) {
     if (tool === 'pin') { pinDialog(null, d.a); draw(true); return; }
     if (tool === 'erase') { var hit = nearest(d.a); if (hit) post({action: 'del', id: hit.id}); draw(true); return; }
     if (!canDraw()) { draw(true); return; }
-    if (tool === 'text') { if (!text.trim()) { toast('info', 'Сначала впишите текст надписи.'); draw(true); return; } f = {t: 'text', g: JSON.stringify({x: d.a[0], y: d.a[1]}), text: text}; }
+    if (tool === 'text') { if (!text.trim()) { toast('info', 'Сначала впишите текст надписи.'); draw(true); return; } f = {t: 'text', g: JSON.stringify({x: d.a[0], y: d.a[1]}), text: text, font: font}; }
     else if (l && d.moved) f = {t: l.t, g: JSON.stringify(l.t === 'path' ? {p: K.simplify(d.pts, 1.5 / api.pz.z).slice(0, 400)} : l.g)};
     if (!f) { draw(true); return; }
     f.action = 'add'; f.color = color; f.w = width; f.vis = vis; f.ttl = ttl;
-    S.draws = draws().concat([Object.assign({id: 'tmp', mine: true, vis: vis}, l || {t: 'text', g: {x: d.a[0], y: d.a[1]}, text: text, color: color, w: width})]);        // сразу на экране; сервер подтвердит
+    S.draws = draws().concat([Object.assign({id: 'tmp', mine: true, vis: vis}, l || {t: 'text', g: {x: d.a[0], y: d.a[1]}, text: text, color: color, w: width, font: font ? MapFonts.get(font) : null})]);        // сразу на экране; сервер подтвердит
     draw(true);
     post(f).then(function (j) { if (!j || !j.ok) api.poll('full'); });
   }

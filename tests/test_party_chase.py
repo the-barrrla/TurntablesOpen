@@ -182,4 +182,24 @@ gm.post(f"/campaign/{cid}/chase", data={"csrf_token": gm.t, "action": "start", "
 pos = {x_["name"]: x_["pos"] for x_ in chase()["runners"]}
 ok(pos == {"Торин": 25, "Гоблин": 0, "Волк": 10}, f"старт у каждого свой: {pos}")
 ok("старт: Торин 25 фт., Гоблин 0 фт., Волк 10 фт." in last_log(), "в логе — где кто стартовал")
+gm.post(f"/campaign/{cid}/chase", data={"csrf_token": gm.t, "action": "end"})
+
+# разные скорости: летун бежит или летит — переключатель в строке; у кого скорость одна, выбирать нечего
+gm.post(f"/campaign/{cid}/chase", data={"csrf_token": gm.t, "action": "start", "pc": str(torin), f"side_pc_{torin}": "pursuer",
+                                        "foe_name": ["Гарпия", "Акула"], "foe_ref": ["srd:harpy", "srd:hunter-shark"], "foe_count": ["1", "1"],
+                                        "foe_side": ["quarry", "quarry"], "foe_pos": ["", ""], "gap": "60"})
+run = lambda name: next(r_ for r_ in chase()["runners"] if r_["name"].startswith(name))
+go = lambda name, **kw: gm.post(f"/campaign/{cid}/chase", data=dict({"csrf_token": gm.t, "id": str(run(name)["id"])}, **kw), follow_redirects=True).get_data(as_text=True)
+h, s_ = run("Гарпия"), run("Акула")
+ok(h["ways"] == {"walk": 20, "fly": 40} and (h["mode"], h["speed"]) == ("walk", 20), "у гарпии ходьба и полёт, начинает пешком")
+ok((s_["mode"], s_["speed"]) == ("swim", 40), "акула не ходит — сразу плывёт")
+ok(set(run("Торин")["ways"]) == {"walk"}, "у Торина только ходьба")
+page = go("Гарпия", mode="fly")
+ok((run("Гарпия")["mode"], run("Гарпия")["speed"]) == ("fly", 40) and "Ход 40" in page and "летая" in page, "полетела: ход теперь 40 футов")
+ok(page.count("chase-ways") == 1, "переключатель — только у гарпии")
+p0 = run("Гарпия")["pos"]; go("Гарпия", action="dash")
+ok(run("Гарпия")["pos"] == p0 + 80, "рывок в полёте — две скорости полёта")
+ok("такой скорости нет" in go("Торин", mode="fly") and run("Торин")["mode"] == "walk", "Торин не полетит")
+pg = pl.get(f"/campaign/{cid}/party").get_data(as_text=True)
+ok("летая" in pg and "chase-ways" not in pg and "Ход 40" not in pg, "игрок видит, что гарпия летит, но не её скорость")
 print("ALL OK")

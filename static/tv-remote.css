@@ -39,7 +39,9 @@
 .tvr-camp { flex: 0 1 17rem; min-width: min(100%, 13rem); }
 .tvr-camp label { display: grid; gap: var(--sp-2); margin: 0; font-size: var(--fs-sm); }
 .tvr-camp select { width: 100%; margin: 0; }
-.tvr-open { flex: none; min-height: var(--touch); }
+.tvr-open { flex: none; }
+.tvr-camp, .tvr-camp ~ .tvr-open { align-self: flex-end; }      /* кнопка — вровень с полем, а не с подписью над ним */
+:root .tvr .tvr-hero :is(.ps-btn, .tvr-open) { min-height: var(--touch); padding-block: 0; margin-block: 0; }
 @media (max-width: 699px) { .tvr-camp, .tvr-open { flex: 1 1 100%; } }
 
 /* ---- «Что показать»: две главные страницы и строки показов ---- */
@@ -105,6 +107,22 @@
 /* выбранный — ещё и галочкой, не только цветом */
 .tvr-opt[aria-pressed="true"]::after { content: ""; flex: none; width: .35em; height: .7em; margin: -.15em 0 0 auto; border: solid var(--accent-text); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .tvr-dot { flex: none; width: 1.1em; height: 1.1em; border-radius: 50%; border: 3px solid; box-shadow: 0 0 0 1px var(--hairline); }
+
+/* ---- Заставка: картинки сюжетов ---- */
+.tvr-sv-now { flex: none; width: 5rem; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--r-sm); }
+.tvr-sv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 6.2rem), 1fr)); gap: var(--sp-3); padding: var(--sp-2) var(--sp-4) var(--sp-4); }
+@media (min-width: 700px) { .tvr-sv-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr)); } }
+.tvr-sv { display: grid; grid-template-rows: auto 1fr; gap: 0; min-width: 0; padding: 0; overflow: hidden; border: var(--border-w) solid var(--hairline); border-radius: var(--r-md); background: var(--panel); color: var(--text); font: 500 var(--fs-sm)/1.25 var(--font-ui); text-align: left; cursor: pointer; }
+.tvr-sv img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; }
+.tvr-sv > span { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); min-height: var(--touch); padding: var(--sp-2) var(--sp-3); }
+.tvr-sv[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent); font-weight: 600; }
+.tvr-sv[aria-pressed="true"] > span::after { content: ""; flex: none; width: .35em; height: .7em; margin: -.15em .1em 0 0; border: solid var(--accent-text); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.tvr-sv:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-off); }
+a.tvr-sv { color: var(--text); text-decoration: none; }
+#tvr-stage-off:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2) var(--sp-4); margin: 0 0 var(--sp-4); }
+.tvr-stage-grid { padding: 0; }
+@media (min-width: 700px) { .tvr-stage-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (hover: hover) { .tvr-sv:hover { border-color: var(--accent); } }
 
 /* ---- «Как открыть на телевизоре» ---- */
 .tvr-setup { padding-block: var(--sp-3); }

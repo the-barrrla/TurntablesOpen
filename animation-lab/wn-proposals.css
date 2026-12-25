@@ -149,6 +149,16 @@
 .wn-dt-x { position: fixed; right: 20px; bottom: 20px; z-index: 990; min-height: var(--touch); opacity: .7; }
 .wn-dt-x:is(:hover, :focus-visible) { opacity: 1; }
 
+/* ---------- Красота для телевизора: картинка — кнопка, играет сцену на весь экран (wn-stage.js) ---------- */
+.wn-st { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(46%, 170px), 1fr)); gap: 10px; margin-bottom: 6px; }
+.wn-st-b { display: grid; grid-template-rows: auto 1fr; padding: 0; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--panel); color: var(--text); font: 600 .95rem/1.25 var(--font-ui); text-align: left; overflow: hidden; cursor: pointer; }
+.wn-st-b img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; }
+.wn-st-b span { padding: 9px 12px 10px; overflow-wrap: anywhere; }
+.wn-st-b.plain { grid-template-rows: 1fr; align-items: center; min-height: var(--touch); }
+.wn-st-b:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (hover: hover) { .wn-st-b:hover { border-color: var(--accent); } }
+@media (min-width: 1100px) { .wn-st { padding-inline-end: max(0px, calc(956px - 50vw)); } }
+
 /* новое оружие: карточка на каждое — удар и добивание рядом, под кнопкой — что видно */
 .wn-weapons { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 10px; }
 /* справа на широком экране всегда висит сцена (sounds-stage) — место под неё, чтобы не закрывала кнопки */
@@ -187,3 +197,25 @@
 .wn-again i.now { top: calc(50% + 8px); color: #f0c869; }
 .wn-again-b { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .wn-again-b .btn { min-height: var(--touch); }
+
+/* договор: переключатель «Что показать» над бумагами и поле подписи */
+.wn-ct-bar { margin-top: 12px; font: 600 .9rem var(--font-ui); }
+.wn-ct-bar .seg { flex-wrap: wrap; }
+.wn-ct-bar .seg button { flex: 1 0 auto; min-height: var(--touch); white-space: nowrap; }
+.ctq.tv { z-index: 885; }              /* ниже кнопки «Закрыть», как на самом телевизоре */
+.wn-ct-pad { max-width: 36rem; margin: 6px 0 8px; }
+
+/* справа на широком экране висит сцена — кнопки не должны уходить под неё */
+@media (min-width: 1100px) { :is(#wn-factions, #wn-town, #wn-world) .pp-bar { padding-inline-end: max(0px, calc(956px - 50vw)); } }
+
+/* карта города и мира: экран телевизора поверх вкладки */
+.wn-map { position: fixed; inset: 0; z-index: 980; box-sizing: border-box; display: flex; flex-direction: column; padding: 0 1.6rem; background: radial-gradient(circle at 50% 30%, #241c13, #0d0a07); color: #f3ead8; }
+.wn-map .tv-map { grid-template-columns: minmax(0, 1fr); }
+.wn-map .tv-map-box { width: min(100%, calc((100vh - 2rem) * var(--ar))); height: auto; }        /* карта целиком и на планшете, и на телефоне */
+.wn-map + .wn-dt-x { right: 50%; translate: 50% 0; }        /* в углах карты — её подписи */
+@media (max-width: 600px) { .wn-map + .wn-dt-x { bottom: auto; top: 20px; } .wn-map .tv-map-box .woe-t { font-size: .7rem; } }
+.wn-map-wait { margin: auto; font: 600 1.4rem/1.4 var(--font-head); }
+
+/* снимки обычных экранов — по два в ряд, где хватает места */
+.wn-tv { grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); align-items: start; }
+.wn-tv video { display: block; width: 100%; height: auto; border: 1px solid var(--border); border-radius: var(--r-md); background: #14110d; }

@@ -193,6 +193,23 @@
     if (dlg && t.contains(dlg)) dlg.close();
     send(t, fd);
   });
+  /* вид урона «Падение»: высота → сколько костей (числа правил кампании); что выпало, вписывают в поле хитов */
+  function fallCalc(box) {
+    var inp = box.querySelector('[data-fall]'), n = box.closest('form').elements.n, ft = +box.dataset.ft, top = +box.dataset.max, v = parseFloat(inp.value), on = !box.hidden && v >= 0,
+      d = on ? Math.min(top, Math.floor(v / ft)) : 0, dice = d ? d + 'к6' : '';
+    box.querySelector('b').textContent = on ? dice || 'Без урона' : '1к6';
+    box.querySelector('small').textContent = !on ? 'за каждые ' + ft + ' фт., не больше ' + top + 'к6' : d ? 'дробящего, затем ничком' + (v / ft >= top + 1 ? ' (это предел)' : '') : 'ниже ' + ft + ' фт.';
+    n.placeholder = dice || '0';
+  }
+  document.addEventListener('change', function (e) {
+    if (!e.target.matches('.trk-dsrc')) return;
+    var box = e.target.form.querySelector('.trk-fall'); if (!box) return;
+    box.hidden = e.target.value !== 'fall'; box.querySelector('[data-fall]').disabled = box.hidden; fallCalc(box);
+  });
+  document.addEventListener('input', function (e) { if (e.target.matches('[data-fall]')) fallCalc(e.target.closest('.trk-fall')); });
+  document.addEventListener('keydown', function (e) {        // Enter в высоте ведёт к полю хитов, а не отправляет урон
+    if (e.key === 'Enter' && e.target.matches('[data-fall]')) { e.preventDefault(); e.target.form.elements.n.focus(); }
+  });
   document.addEventListener('change', function (e) {
     var p = e.target.closest('select.conc-pick');
     if (!p || !p.value) return;
@@ -222,10 +239,15 @@
       info.innerHTML = ic('u-shield') + ' КД <b>' + m.ac + '</b> · ' + ic('u-heart') + ' хиты <b>' + (m.hp == null ? '—' : m.hp) + '</b>' + (m.hd ? ' (' + esc(m.hd) + ')' : '') + ' · опасность ' + esc(m.cr);
       stdLabel.textContent = 'Стандартные: ' + (m.hp == null ? 'нет числа' : m.hp);
       std.disabled = false;
+      // «Свои» включил сайт, пока имени не было, — у существа с хитами возвращаем «Стандартные»; выбор Мастера и вписанные хиты не трогаем
+      var typed = Array.prototype.some.call(f.querySelectorAll('.enemy-hps input'), function (i) { return i.value; });
+      if (f.dataset.autoHp && m.hp != null && !typed) std.checked = true;
+      if (m.hp != null) delete f.dataset.autoHp;
     } else {
       info.textContent = v ? 'Такого нет в бестиарии. Будет свой враг, впишите хиты.' : 'Выберите из бестиария (★ отмечены ваши) или впишите своё название.';
       stdLabel.textContent = 'Стандартные хиты';
       std.disabled = true;
+      if (std.checked) f.dataset.autoHp = 1;
       f.querySelector('input[value=custom]').checked = true;
     }
     var custom = f.querySelector('input[value=custom]').checked;
@@ -267,6 +289,7 @@
         ' <span class="muted small">(' + esc(hp) + ')</span></span>' +
         '<button type="button" class="linkbtn danger setup-enemy-x" data-i="' + i + '" title="Убрать">×</button></li>';
     }).join('');
+    document.dispatchEvent(new CustomEvent('setup-enemies'));   // шкала сложности (static/combat-setup.js)
   }
   // «Начать бой с…» из таблицы случайностей (static/rtables.js): ?enemies=[…] — окно «Начать бой» с врагами в очереди;
   // ?add_enemies=[…] в идущем бою — окно «+ Враги» с первой группой (остальные — по одной, после добавления)
@@ -294,6 +317,7 @@
     var f = dlg.querySelector('form');
     dlg.querySelector('.fx-name').textContent = fx.name;
     dlg.querySelector('.fx-save').value = 'fx:' + fx.id;
+    if (f.elements.was) f.elements.was.value = JSON.stringify(fx);      // что было в окне: сайт запишет только изменённое
     f.querySelectorAll('input[name=cond]').forEach(function (i) {
       i.checked = i.value in fx.conds;
       f.elements['cond_rounds_' + i.value].value = fx.conds[i.value] || '';
@@ -359,7 +383,7 @@
         var f = fdoc.getElementById(t.id), a = document.activeElement;
         if (!f || f.dataset.fx === t.dataset.fx || t.classList.contains('busy') || t.querySelector('dialog[open], details[open]')) return;
         if (a && t.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !/^(checkbox|radio|button|submit)$/.test(a.type)) return;
-        if ([].some.call(t.querySelectorAll('input[name=n], textarea'), function (i) { return i.value; })) return;
+        if ([].some.call(t.querySelectorAll('input[name=n], [data-fall], textarea'), function (i) { return i.value; })) return;
         t.replaceWith(document.importNode(f, true));
       });
       liveRoots().forEach(function (root) {
@@ -417,7 +441,7 @@
   // Только публичные эффекты. Личные приглашения, сообщения, проверки и стабилизация сохраняют звук.
   var COMMON_SOUNDS = new Set(['combat', 'combat-end', 'session', 'session-end', 'rest-short', 'rest-long', 'loot',
     'death', 'resurrect', 'level', 'level-flag', 'quest-seal', 'hit', 'heavy', 'light-hit', 'heal', 'shield', 'shield-soft', 'down', 'rise',
-    'death-ok', 'death-fail', 'death-crit', 'death-crit-fail', 'exh', 'exh-warn', 'exh-off', 'clear', 'cond', 'ko', 'crit-hit', 'nat20', 'nat1', 'shape-enter', 'shape-revert',
+    'death-ok', 'death-fail', 'death-crit', 'death-crit-fail', 'exh', 'exh-warn', 'exh-off', 'clear', 'cond', 'ko', 'crit-hit', 'nat20', 'nat1', 'shape-enter', 'shape-revert', 'valhalla',
     'chest-open', 'chest-open-rare', 'chest-open-legendary', 'card-wait', 'card-flip-common', 'card-flip-uncommon', 'card-flip-rare', 'card-flip-veryrare', 'card-flip-legendary', 'loot-stow', 'coins-count', 'deal-seal']);
   if (window.FX) FX.onSound = function (kind, tier) { signal(kind, COMMON_SOUNDS.has(kind) || kind.indexOf('dmg-') === 0 || kind.indexOf('fin-') === 0, tier); };     // звуки анимаций — с теми же настройками, что и остальные сигналы
   // переключатели в меню оформления
@@ -541,6 +565,7 @@
     // quiet — «Рассечение», записанное игроком: Мастеру окно открывает только кнопка «Выбрать» в бою;
     // у игрока — заряды, которые уже стоят строкой в окне «Что дал отдых» (static/rest-day.js)
     (j.prompts || []).forEach(function (c) {
+      if (c.aoo && (new URLSearchParams(location.search).get('ao') === c.pid || document.querySelector('.vtt-aoo[data-map="' + c.map + '"]'))) return;       // уже бьёт; у Мастера на этом поле — своя полоса
       if (c.type === 'markhit' && document.querySelector('#action-form input[name=mh][value="' + c.pid + '"]')) return;       // уже бьёт вслед: это окно «Действие» его удара
       if (!c.quiet || opened[c.key]) list.push(c);
     });
@@ -562,14 +587,54 @@
   window.liveNatural = natural;
   window.liveIc = ic;
   window.liveSkip = function (key) { handled[key] = 1; close(); };          // окно отвечено своим модулем (static/wounds.js)
+  // Окно закрывается сразу, ответ уходит следом. Сервер его не принял или пропала связь — окно возвращается с тем же
+  // вписанным и с причиной: иначе бросок терялся молча, а запрос не показывался до перезагрузки страницы.
+  var unsent = {};
+  function formVals(f) {
+    return [].map.call(f.elements, function (el) {
+      return !el.name || el.type === 'hidden' || el.type === 'submit' || el.type === 'button' ? null
+        : {name: el.name, value: el.value, on: el.type === 'checkbox' || el.type === 'radio' ? el.checked : null};
+    }).filter(Boolean);
+  }
+  function refusal(text) {          // причина отказа: {error: …} или страница ошибки сайта (templates/error.html)
+    try { var j = JSON.parse(text); if (j && (j.error || j.message)) return String(j.error || j.message); } catch (e) { /* не JSON */ }
+    var p = new DOMParser().parseFromString(text, 'text/html').querySelector('.err-page p');
+    return p ? p.textContent.trim() : '';
+  }
+  function rollError(box, msg) {
+    var err = box.querySelector('.roll-err'), btns = box.querySelector('.check-btns');
+    if (!err) {
+      err = document.createElement('p'); err.className = 'roll-err flash flash-error'; err.setAttribute('role', 'alert');
+      if (btns) btns.parentNode.insertBefore(err, btns); else (box.querySelector('.check-card') || box).appendChild(err);
+    }
+    err.textContent = msg; err.hidden = false;
+  }
+  function restore(box, f, back) {       // окно открыто заново после неудачной отправки: вернуть вписанное и сказать, что случилось
+    if (f && back.vals) {
+      back.vals.forEach(function (v) {
+        [].forEach.call(f.elements, function (el) {
+          if (el.name !== v.name || el.type === 'hidden') return;
+          if (v.on === null) el.value = v.value; else if (el.value === v.value) el.checked = v.on;
+        });
+      });
+      f.dispatchEvent(new Event('change')); f.dispatchEvent(new Event('input'));
+    }
+    rollError(box, back.msg);
+  }
   function post(url, fd, key, nat) {            // nat — {d, who, what}: вписанная кость, если это бросок к20 героя
     fd.set('csrf_token', CFG.csrf);
+    var box = $('#check-modal'), form = box && !box.hidden && current === key ? box.querySelector('form') : null, vals = form ? formVals(form) : null;
     handled[key] = 1; close();
+    function back(msg, now) {
+      delete handled[key]; unsent[key] = {vals: vals, msg: msg};
+      if (now && lastJ) showQueue(lastJ);          // без связи свежего списка не будет: открыть из последнего
+    }
     return fetch(url, {method: 'POST', body: fd, credentials: 'same-origin', headers: {'X-Requested-With': 'fetch'}})
       .then(function (r) {
         if (r.status === 403) alert('Сейчас вносить нельзя: данные вносит Мастер или сессия не идёт.');
-        else if (r.ok && nat) natural(nat.d, nat.who, nat.what);
-      })
+        else if (r.ok) { if (nat) natural(nat.d, nat.who, nat.what); }
+        else return r.text().then(function (t) { back((refusal(t) || 'Сервер не принял ответ.') + ' Ничего не записано: проверьте вписанное и запишите ещё раз.'); });
+      }, function () { back('Нет связи с сервером: ответ не записан. Когда связь вернётся, запишите его ещё раз.', true); })
       .then(function () { pending = true; refresh(); poll(true); });
   }
   var deathDialog = $('#death-save-dialog'), activeDeath = null;
@@ -632,9 +697,9 @@
   // выпавшее с учётом ▲/▼; null — ещё не вписано или вне границ кубика
   function dieOf(f) {
     var lo = +f.d1.min, hi = +f.d1.max || 20, d1 = +f.d1.value, d2 = f.d2 ? +f.d2.value : 0;
-    if (f.d1.value === '' || !(d1 >= lo && d1 <= hi)) return null;
+    if (f.d1.value === '' || !(d1 >= lo && d1 <= hi) || d1 % 1) return null;          // дробного на кубике не бывает
     if (!twoDice(f)) return d1;
-    if (f.d2.value === '' || !(d2 >= 1 && d2 <= 20)) return null;
+    if (f.d2.value === '' || !(d2 >= 1 && d2 <= 20) || d2 % 1) return null;
     return f.mode.value === 'adv' ? Math.max(d1, d2) : Math.min(d1, d2);
   }
   function syncDice(box, f) {
@@ -673,8 +738,10 @@
   var OKFAIL = '<button class="btn" value="ok">✓ Выдержал</button><button class="btn btn-danger" value="fail">✗ Провалил</button>';
   function render(c, box) {
     var h = '', after = null, own = window.Wounds && Wounds.win[c.type];
+    // ауры героев рядом (turntables/auras.py): что уже в бонусе НПС и существа и что добавится, если герой не дальше 10 фт.
+    var win = function (o) { if (c.hint) o.what = (o.what ? o.what + '<br>' : '') + esc(c.hint); return rollWin(o); };
     if (own) {                       // раны (static/wounds.js): окно собирает свой модуль из тех же частей
-      own = own(c, box, {rollWin: rollWin, bindRoll: bindRoll, dieOf: dieOf, post: post, later: later, esc: esc, sgn: sgn, OKFAIL: OKFAIL});
+      own = own(c, box, {rollWin: win, bindRoll: bindRoll, dieOf: dieOf, post: post, later: later, esc: esc, sgn: sgn, OKFAIL: OKFAIL});
       h = own.h; after = own.after;
     } else if (c.type === 'conc') {
       var bonus = c.bonus === null || c.bonus === undefined ? '' : c.bonus;
@@ -682,7 +749,7 @@
       if (c.spell) cw.push('Удерживает «' + esc(c.spell) + '»');
       if (c.adv) cw.push('▲ ' + esc(c.adv));
       if (bonus === '') cw.push('бонус Телосложения возьмите из листа существа');
-      h = rollWin({cls: 'save-card', icon: 'u-concentration', eyebrow: 'Проверка концентрации', title: 'Спасбросок Телосложения', dc: c.dc, bonus: bonus,
+      h = win({cls: 'save-card', icon: 'u-concentration', eyebrow: 'Проверка концентрации', title: 'Спасбросок Телосложения', dc: c.dc, bonus: bonus,
         who: '<b>' + esc(c.name) + '</b>', what: cw.join('; '), enter: c.can_enter, modes: true, adv: c.adv ? 'adv' : '', btns: c.can_enter ? OKFAIL : later(c),
         away: 'Бросьте к20 за столом и назовите результат Мастеру, он его внесёт.'});
       after = function (f) {
@@ -694,7 +761,7 @@
       };
     } else if (c.type === 'save') {
       var sb = c.bonus === null || c.bonus === undefined ? '' : c.bonus;
-      h = rollWin({cls: 'save-card', icon: 'u-dice', eyebrow: 'Повторный спасбросок', title: 'Спасбросок ' + c.ab, dc: c.dc, bonus: sb,
+      h = win({cls: 'save-card', icon: 'u-dice', eyebrow: 'Повторный спасбросок', title: 'Спасбросок ' + c.ab, dc: c.dc, bonus: sb,
         who: '<b>' + esc(c.name) + '</b>', what: c.vs ? esc(c.vs) + '. Решают три успеха или три провала' : 'Пытается сбросить «' + esc(c.cond) + '», успех снимает состояние',
         enter: c.can_enter, modes: true, btns: c.can_enter ? OKFAIL + later(c) : later(c)});
       after = function (f) {
@@ -705,10 +772,10 @@
       };
     } else if (c.type === 'gsave') {
       // спасбросок по области (turntables/group_saves.py): итог считает сайт, урон применяет Мастер
-      h = rollWin({cls: 'save-card gs-prompt', icon: 'u-dice', eyebrow: 'Спасбросок по области', title: 'Спасбросок ' + c.ab, dc: c.dc, bonus: +c.bonus || 0,
+      h = win({cls: 'save-card gs-prompt', icon: 'u-dice', eyebrow: c.solo ? 'Спасбросок' : 'Спасбросок по области', title: 'Спасбросок ' + c.ab, dc: c.dc, bonus: +c.bonus || 0,
         who: '<b>' + esc(c.name) + '</b>', what: esc(c.label) + (c.adv ? ' (▲ ' + esc(c.adv) + ')' : '') + (c.dis ? ' (▼ ' + esc(c.dis) + ')' : '') + (c.evasion && c.ab_short === 'ЛОВ' ? ' · Увёртливость: при успехе урона нет' : ''),
         enter: true, modes: true, adv: c.adv && !c.dis ? 'adv' : c.dis && !c.adv ? 'dis' : '', btns: '<button class="btn">Записать</button>' + later(c),
-        note: 'Урон и состояние Мастер применит ко всем целям сразу.'});
+        note: c.solo ? 'Итог применит Мастер.' : 'Урон и состояние Мастер применит ко всем целям сразу.'});
       after = function (f) {
         bindRoll(box, f, c.dc, function () {
           var fd = new FormData(); fd.set('row', c.row); fd.set('d1', f.d1.value);
@@ -720,7 +787,7 @@
     } else if (c.type === 'contest') {
       // «Захват» или «Толчок» (turntables/common_actions.py): бросок цели. Бонус выбранного навыка — ячейкой (у героя — пунктир
       // с разбором) и в строке итога «14 +2 = 16»; итог считает и сервер, исхода окно не знает — итог нападающего игроку не виден
-      var sk = c.skills || null;
+      var sk = c.skills || null, can = c.can || ['athletics', 'acrobatics'], SKN = {athletics: 'Атлетика', acrobatics: 'Акробатика'};      // манёврам отвечают одним навыком (stunts.py)
       var skB = function (k) {
         var s = sk[k], name = k === 'acrobatics' ? 'Акробатика' : 'Атлетика';
         return s.parts ? '<b class="xv" tabindex="0" role="button" aria-label="' + name + ' ' + sgn(s.n) + ': из чего бонус" data-xv="' + esc(JSON.stringify({t: name + ' ' + sgn(s.n),
@@ -729,16 +796,16 @@
       // «Выбить оружие» (turntables/disarm.py): то же окно; по размеру цели — ▲/▼, и список, что у неё в руках
       var dis = c.kind === 'disarm', hold = c.hold || [], said = (c.item || '').toLowerCase();
       var pickHold = hold.filter(function (x) { return said && x.name.toLowerCase().indexOf(said) >= 0; })[0] || (said ? null : hold[0]);
-      h = rollWin({cls: 'save-card' + (dis ? ' disarm-card' : ''), icon: 'u-combat', eyebrow: 'Состязание', title: dis ? 'Выбить оружие' : c.kind === 'grapple' ? 'Захват' : 'Толчок',
+      h = rollWin({cls: 'save-card' + (dis ? ' disarm-card' : ''), icon: 'u-combat', eyebrow: 'Состязание', title: dis ? 'Выбить оружие' : c.title || (c.kind === 'grapple' ? 'Захват' : 'Толчок'),
         who: '<b>' + esc(c.name) + '</b>', what: dis ? esc(c.actor_name) + ' выбивает ' + (c.item ? '«' + esc(c.item) + '»' : 'оружие') + '.' + (c.adv ? '<br>' + (c.adv === 'adv' ? '▲ Преимущество' : '▼ Помеха') + ': ' + esc(c.adv_why) + '.' : '')
-          : esc(c.actor_name) + ' ' + (c.kind === 'grapple' ? 'хватает' : 'толкает') + ' вас.',
+          : esc(c.actor_name) + ' ' + (c.say || (c.kind === 'grapple' ? 'хватает' : 'толкает') + ' вас') + '.',
         modes: dis, adv: c.adv,
-        stats: sk ? '<span class="rq-bonus ct-bonus"><small>Бонус</small>' + skB('athletics') + '</span>' : undefined,
-        enter: c.can_enter, sum: !!sk, away: 'Бросьте Атлетику или Акробатику за столом и назовите итог Мастеру.',
+        stats: sk ? '<span class="rq-bonus ct-bonus"><small>' + (can.length > 1 ? 'Бонус' : SKN[can[0]]) + '</small>' + skB(can[0]) + '</span>' : undefined,
+        enter: c.can_enter, sum: !!sk, away: 'Бросьте ' + can.map(function (k) { return k === 'athletics' ? 'Атлетику' : 'Акробатику'; }).join(' или ') + ' за столом и назовите итог Мастеру.',
         pre: (hold.length ? '<label class="ct-hold"><span>Что в руках</span><select name="hold">' + hold.map(function (x) { return '<option value="' + esc(x.id) + '"' + (x === pickHold ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') +
           '<option value=""' + (pickHold ? '' : ' selected') + '>' + (c.item ? esc(c.item) : 'Другое') + '</option></select></label>' : '') +
-          '<div class="rq-modes seg radio-seg" role="radiogroup" aria-label="Навык"><label><input type="radio" name="skill" value="athletics" checked><span>Атлетика</span></label>' +
-          '<label><input type="radio" name="skill" value="acrobatics"><span>Акробатика</span></label></div>',
+          '<div class="rq-modes seg radio-seg" role="radiogroup" aria-label="Навык"' + (can.length > 1 ? '' : ' hidden') + '>' + can.map(function (k, i) {
+            return '<label><input type="radio" name="skill" value="' + k + '"' + (i ? '' : ' checked') + '><span>' + SKN[k] + '</span></label>'; }).join('') + '</div>',
         btns: '<button class="btn">Записать</button>' + later(c), note: sk ? 'При равенстве у начавшего не выходит.' : 'Бонус навыка сайт прибавит сам; при равенстве у начавшего не выходит.'});
       after = function (f) {
         var sumEl = box.querySelector('.rq-sum');
@@ -765,7 +832,7 @@
           var fd = new FormData(); fd.set('pid', c.pid); fd.set('d', f.d1.value); fd.set('skill', f.skill.value); fd.set('extra', f.dataset.extra || 0);
           if (twoDice(f)) { fd.set('d2', f.d2.value); fd.set('mode', f.mode.value); }
           if (f.hold) fd.set('hold', f.hold.value);
-          post(c.url, fd, c.key, {d: dieOf(f), who: c.name, what: dis ? 'состязание: выбить оружие' : c.kind === 'grapple' ? 'состязание: захват' : 'состязание: толчок'});
+          post(c.url, fd, c.key, {d: dieOf(f), who: c.name, what: 'состязание: ' + (dis ? 'выбить оружие' : c.title ? c.title.toLowerCase() : c.kind === 'grapple' ? 'захват' : 'толчок')});
         });
       };
     } else if (c.type === 'cleave') {
@@ -807,12 +874,13 @@
       }, 0);
     } else if (c.type === 'reaction') {
       // «Использовать реакцию?» (turntables/reactions.py): Мастер ждёт ответа несколько секунд; не бросок — выбор
-      h = '<div class="check-card roll-card rq-card save-card react-card"><div class="rq-eyebrow">' + ic('u-shield') + '<span>Реакция</span></div>' +
-        '<h2>Использовать реакцию?</h2><p class="rq-hero">' + esc(c.name) + '</p><p class="rq-what">' + esc(String(c.text).replace(/\s*(Использовать реакцию|Подчинение удачи)\?\s*$/, '')) + '</p>' +
+      h = '<div class="check-card roll-card rq-card save-card react-card"><div class="rq-eyebrow">' + ic(c.title ? 'u-heart' : 'u-shield') + '<span>' + (c.title ? 'Умение' : 'Реакция') + '</span></div>' +
+        '<h2>' + (c.title ? esc(c.title) : 'Использовать реакцию?') + '</h2><p class="rq-hero">' + esc(c.name) + '</p><p class="rq-what">' + esc(String(c.text).replace(/\s*(Использовать реакцию|Подчинение удачи)\?\s*$/, '')) + '</p>' +
         '<div class="react-opts">' + c.offers.map(function (o) {
           return '<button type="button" class="btn react-opt" data-choice="' + esc(o.id) + '"><b>' + esc(o.name) + '</b><small>' + esc(o.text) + '</small></button>' +
             (o.id === 'deflect' ? '<label class="rq-die react-d10"><span>к10 для «Отражения снарядов»</span><input type="number" min="1" max="10" inputmode="numeric" name="d10" placeholder="—"></label>' : '') +
             (o.id === 'bend' ? '<label class="rq-die react-d10"><span>к4 для «Подчинения удачи»</span><input type="number" min="1" max="4" inputmode="numeric" name="d4" placeholder="—"></label>' : '') +
+            (o.n ? '<label class="rq-die react-d10"><span>' + esc(o.n[1]) + ' (до ' + o.n[0] + ')</span><input type="number" min="1" max="' + o.n[0] + '" value="1" inputmode="numeric" name="cnt" data-cnt="' + esc(o.id) + '"></label>' : '') +
             (o.die ? '<label class="rq-die react-d10"><span>' + esc(o.die[2]) + '</span><input type="number" min="1" max="' + o.die[1] + '" inputmode="numeric" name="' + esc(o.die[0]) + '" data-for="' + esc(o.id) + '" placeholder="—"></label>' : '');
         }).join('') + '<button type="button" class="btn btn-ghost react-opt react-no" data-choice="no">Нет, не использовать</button></div>' +
         '<p class="roll-err flash flash-error" role="alert" hidden></p>' +
@@ -830,9 +898,17 @@
             }
             var fd = new FormData(); fd.set('choice', b.dataset.choice); fd.set('csrf_token', CFG.csrf);
             if (inp) fd.set(die[0], inp.value);
+            var cnt = box.querySelector('input[data-cnt="' + b.dataset.choice + '"]'); if (cnt) fd.set('cnt', cnt.value || 1);
             handled[c.key] = 1; close();
             fetch(c.url, {method: 'POST', body: fd, credentials: 'same-origin', headers: {'X-Requested-With': 'fetch'}})
-              .then(function (r) { return r.json(); }).then(function (j) { if (j && j.href) location.href = j.href; pending = true; refresh(); poll(true); });
+              .then(function (r) { return r.json(); }).then(function (j) {
+                if (j && j.href) location.href = j.href;
+                if (j && j.ok === false && j.error && b.dataset.choice !== 'no') {      // отказ: окно вернётся, если ответа ещё ждут
+                  delete handled[c.key];
+                  if (window.Toast) window.Toast.warn(j.error, 8000);
+                }
+                pending = true; refresh(); poll(true);
+              });
           };
         });
       }, 0);
@@ -874,7 +950,7 @@
       after = function (f) {
         f.addEventListener('submit', function (e) {
           e.preventDefault();
-          var hi = t12 ? 12 : 8, bad = [f.d1].concat(pair ? [f.d2] : []).filter(function (i) { return !(+i.value >= 1 && +i.value <= hi); });
+          var hi = t12 ? 12 : 8, bad = [f.d1].concat(pair ? [f.d2] : []).filter(function (i) { return !(+i.value >= 1 && +i.value <= hi) || +i.value % 1; });
           if (bad.length) { var er = box.querySelector('.roll-err'); er.textContent = 'Впишите число от 1 до ' + hi + (pair ? ' на обеих костях.' : '.'); er.hidden = false; bad[0].focus(); return; }
           var fd = new FormData(); fd.set('value', f.d1.value); if (pair) fd.set('value2', f.d2.value); fd.set('action', 'roll'); post(c.url, fd, c.key);
         });
@@ -890,7 +966,7 @@
       after = function (f) {
         f.addEventListener('submit', function (e) {
           e.preventDefault();
-          var lo = heal ? 2 : 1, hi = big ? 100 : 20, bad = [f.d1].concat(two ? [f.d2] : []).filter(function (i) { return !(+i.value >= lo && +i.value <= hi); });
+          var lo = heal ? 2 : 1, hi = big ? 100 : 20, bad = [f.d1].concat(two ? [f.d2] : []).filter(function (i) { return !(+i.value >= lo && +i.value <= hi) || +i.value % 1; });
           if (bad.length) { var er = box.querySelector('.roll-err'); er.textContent = 'Впишите число от ' + lo + ' до ' + hi + (two ? ' на обоих к100.' : '.'); er.hidden = false; bad[0].focus(); return; }
           var fd = new FormData(); fd.set('value', f.d1.value); if (two) fd.set('value2', f.d2.value); fd.set('action', 'roll'); post(c.url, fd, c.key);
         });
@@ -1003,15 +1079,21 @@
       'inj-dash': ['save', 'спасбросок Ловкости'], 'inj-act': ['save', 'спасбросок Телосложения'], 'inj-med': ['check', 'Медицина'], ini: ['check', 'инициатива']};
     if (f && f.bonus && f.d1 && c.hero_id && window.RollExtras && XK[c.type] && f.querySelector('.rq-extras')) {
       var base = +f.bonus.value || 0, slot = f.querySelector('.rq-extras');
-      RollExtras.mount(slot, {hero: c.hero_id, kind: XK[c.type][0], label: XK[c.type][1], d1: function () { return f.d1; },
+      RollExtras.mount(slot, {hero: c.hero_id, kind: XK[c.type][0], key: c.type === 'ini' ? 'init' : c.type === 'conc' ? 'conc' : '', label: XK[c.type][1], d1: function () { return f.d1; },
         onSum: function (s) { f.bonus.value = base + s; f.dispatchEvent(new Event('input')); }, onD1: function (v) { f.d1.value = v; f.dispatchEvent(new Event('input')); }});
     }
     if (f && f.d1 && c.type === 'contest' && c.hero_id && window.RollExtras && f.querySelector('.rq-extras')) {     // состязание: бонус навыка прибавит сайт
       RollExtras.mount(f.querySelector('.rq-extras'), {hero: c.hero_id, kind: 'check', label: c.kind === 'disarm' ? 'удержать оружие' : c.kind === 'grapple' ? 'захват' : 'толчок', d1: function () { return f.d1; },
         onSum: function (s) { f.dataset.extra = s; f.dispatchEvent(new Event('input')); }, onD1: function (v) { f.d1.value = v; f.dispatchEvent(new Event('input')); }});
     }
+    // бросает не герой: добавок нет, но «Знамение» прорицателя заменит и его к20 (turntables/portents.py)
+    var foe = c.who || c.akey;
+    if (f && f.d1 && !c.hero_id && foe && c.cid && window.RollExtras && f.querySelector('.rq-extras')) {
+      RollExtras.mount(f.querySelector('.rq-extras'), {who: foe, camp: c.cid, kind: 'save', d1: function () { return f.d1; }, onD1: function (v) { f.d1.value = v; f.dispatchEvent(new Event('input')); }});
+    }
     var te = box.querySelector('.turn-end');
     if (te) te.onclick = function () { var fd = new FormData(); fd.set('cb', c.cb); post(c.end_url, fd, c.key); };
+    if (unsent[c.key]) { restore(box, f, unsent[c.key]); delete unsent[c.key]; }
     var lt = box.querySelector('.later');
     if (lt) lt.onclick = function () { dismiss(c.key); close(); if (lastJ) showQueue(lastJ); };
     if (f && f.d1) setTimeout(function () { f.d1.focus(); }, 30);
@@ -1091,6 +1173,7 @@
           l: r.parts.map(function (p) { return [p[0], sgn(+p[1])]; }).concat([['Итого к броску', r.bonus]])})) + '">' + esc(r.bonus) + '</b>'
         : '<b>' + esc(r.bonus) + '</b>') + '</span></div>') +
       (r.note ? '<blockquote class="rq-note">' + esc(r.note) + '</blockquote>' : '') +
+      (r.tools && !r.hidden ? '<p class="rq-what">Поможет: ' + esc(r.tools.map(function (t) { return t.n; }).join(', ')) + '. Спросите Мастера о преимуществе</p>' : '') +
       '<form class="rq-form" novalidate>' + (r.hidden ? '<input type="hidden" name="mode" value="' + esc(r.adv || '') + '">' : '<div class="rq-modes seg radio-seg" role="radiogroup" aria-label="Как бросаете">' +
       ROLL_MODES.map(function (m) { return '<label><input type="radio" name="mode" value="' + m[0] + '"' + (m[0] === (r.adv || '') ? ' checked' : '') + '><span>' + m[2] + m[1] + '</span></label>'; }).join('') + '</div>') +
       '<div class="rq-dice"><label class="rq-die"><span class="rq-d1"></span><input name="die1" type="number" min="1" max="20" inputmode="numeric" autocomplete="off" placeholder="—"></label>' +
@@ -1371,6 +1454,14 @@
     vision: '<div class="msg-haze"><i></i><i></i><i></i></div>',
     voice: '<div class="msg-pulse"></div>'
   };
+  // письмо от фракции (turntables/faction_letters.py): её герб вдавлен в печать на конверте и под текстом; у записки он рядом с подписью
+  function msgScene(st, seal) {
+    var h = MSG_SCENE[st] || '';
+    return seal && st === 'letter' ? h.replace('class="msg-seal"', 'class="msg-seal own"').replace(/<i><\/i>/g, '<i><img src="' + esc(seal) + '" alt=""></i>') : h;
+  }
+  function msgSign(st, sign, seal) {
+    return (!seal ? '' : st === 'letter' ? '<span class="msg-wax"><img src="' + esc(seal) + '" alt=""></span>' : st === 'note' ? '<img class="msg-by" src="' + esc(seal) + '" alt="">' : '') + esc(sign);
+  }
   var still = function () { return matchMedia('(prefers-reduced-motion: reduce)').matches; };
   function msgClose(markRead) {
     if (!msg) return;
@@ -1426,9 +1517,9 @@
     el.className = 'msg-overlay style-' + st + (info.vanish && !opts.replay ? ' timed' : '');
     el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
     el.setAttribute('aria-label', 'Тайное послание' + (info.sign ? ': ' + info.sign : ''));
-    var scene = MSG_SCENE[st] || '';
+    var scene = msgScene(st, info.seal);
     el.innerHTML = scene + '<div class="msg-paper"><div class="msg-text"></div>' +
-      (info.sign ? '<p class="msg-sign-line">' + esc(info.sign) + '</p>' : '') +
+      (info.sign ? '<p class="msg-sign-line">' + msgSign(st, info.sign, info.seal) + '</p>' : '') +
       '<div class="msg-bar">' + (info.vanish && !opts.replay ? '<span class="msg-timer" title="Послание исчезнет"><i></i></span>' : '') +
       ((st === 'letter' || st === 'note') && !info.vanish && !opts.replay ? '<span class="msg-keep">' + (st === 'letter' ? 'Письмо' : 'Записка') + ' останется у вас в инвентаре</span>' : '') +
       '<button type="button" class="btn msg-ok">' + (opts.preview ? 'Закрыть просмотр' : info.vanish && !opts.replay ? 'Закрыть' : 'Прочитано') + '</button></div></div>';
@@ -1527,7 +1618,8 @@
     var body = g ? g.querySelector('textarea').value.trim() : '';
     var st = (f.querySelector('input[name=style]:checked') || {}).value || 'letter';
     var mode = (f.querySelector('input[name=sign_mode]:checked') || {}).value;
-    var sign = mode === 'gm' ? 'Мастер' : mode === 'npc' ? f.sign.value.trim() : '';
+    var sign = mode === 'gm' ? 'Мастер' : mode === 'npc' ? f.sign.value.trim() : '', own = mode === 'faction' ? f.faction.selectedOptions[0].dataset : null;
+    if (own) sign = own.face;
     var vanish = f.vanish.checked;
     var who = g ? [].map.call(g.querySelectorAll('input[type=checkbox]:checked'), function (c) { return c.closest('.msg-chip').dataset.name; }) : [];
     f.querySelector('[data-msg-pv-cap]').textContent = who.length ? 'Так увидит ' + who[0] + (who.length > 1 ? ' и ещё ' + (who.length - 1) : '') : 'Так увидит игрок';
@@ -1546,7 +1638,7 @@
       stage._type = setInterval(function () { n = Math.min(text.length, n + step); box.textContent = text.slice(0, n); if (n >= text.length) clearInterval(stage._type); }, 32);
     } else box.textContent = text;
     var line = stage.querySelector('.msg-sign-line');
-    line.textContent = sign; line.hidden = !sign;
+    line.innerHTML = msgSign(st, sign, own && own.crest); line.hidden = !sign;
     stage.querySelector('.msg-bar').innerHTML = (vanish ? '<span class="msg-timer" title="Послание исчезнет через ' + Math.max(3, +f.vanish_sec.value || 20) + ' с"><i></i></span>' : '') +
       ((st === 'letter' || st === 'note') && !vanish ? '<span class="msg-keep">' + (st === 'letter' ? 'Письмо' : 'Записка') + ' останется у вас в инвентаре</span>' : '');
   }

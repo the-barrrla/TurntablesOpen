@@ -1,0 +1,19 @@
+{# Просьба игрока починить или укрепить предмет (turntables/break_tools.py): числа видит только Мастер. ask_facts — внутри формы решения, ask_card — своя форма на карточке предмета #}
+{% macro ask_facts(q) %}
+{% if q.gone %}<p class="bkt-say">Предмета уже нет.</p>{% elif q.job == 'brace' %}
+<p class="bkt-hp">Сл выбить {% if q.dc %}<b>{{ q.dc }}</b> → <b>{{ q.dc + 5 }}</b>{% else %}<b>+5</b>{% endif %}</p>
+<p class="bkt-say">{{ q.tool }}. Нужны материалы</p>
+{% else %}
+<p class="bkt-hp"><b>{{ q.hp }}</b> → <b>{{ q.to }}</b> из {{ q.top }}{% if q.unmagic %}. Магия не вернётся{% endif %}</p>
+<p class="bkt-say">{{ q.tool }}{% if q.roll %}, {{ q.roll }}{% endif %}{% if q.job == 'mend' %}. {{ 'Нужны материалы и жаркий огонь' if q.mats and q.fire else 'Нужны материалы' if q.mats else 'Нужен жаркий огонь' }}{% endif %}</p>
+{% if q.clock is not none %}<label class="check"><input type="checkbox" name="clock" value="1"{{ ' checked' if q.clock }}> Часы мира: +{{ q.hours }} ч</label>{% endif %}
+{% endif %}
+{% endmacro %}
+{% macro ask_card(q, next) %}
+<form class="bkt-ask" method="post" action="{{ url_for('ruling_decide', rid=q.id) }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ next }}">
+  <p class="bkt-who-asks">{{ icon('u-wrench') }} <span><b>{{ q.hero }}</b> просит: {{ q.text }}</span></p>
+  {{ ask_facts(q) }}
+  <div class="row acts-even"><button class="btn" name="action" value="accept">Разрешить</button><button class="btn btn-ghost" name="action" value="reject">Не разрешать</button></div>
+</form>
+{% endmacro %}

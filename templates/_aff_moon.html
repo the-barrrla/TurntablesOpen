@@ -1,0 +1,15 @@
+{# Луны кампании: список или форма одной («moon:3», «moon:new»). #}
+{% if not mt.clock %}<p class="aff-sum">Сначала задайте время мира: луну считать не от чего. <a href="{{ url_for('calendar_page', cid=c.id) }}">Открыть календарь</a></p>
+{% elif mf %}
+<form class="aff-form" data-aff-form action="{{ url_for('moon_set', cid=c.id) }}">
+  {% include "_moon_fields.html" %}
+  <div class="aff-foot"><button class="btn">{{ 'Сохранить' if mf.m.id else 'Задать луну' }}</button>{% if mf.m.id %}<button type="button" class="btn btn-ghost aff-drop" data-aff-post="{{ url_for('moon_set', cid=c.id) }}" data-fields='{"do": "off", "id": {{ mf.m.id }}}'>{{ icon('u-trash') }} Убрать</button>{% endif %}<button type="button" class="btn btn-ghost" data-aff-go="{{ 'moon' if mt.rows else 'now' }}">Отмена</button></div>
+</form>
+{% else %}
+{% if mt.meets %}<p class="aff-sum"><b>{{ mt.meets.names }}</b> полны в одну ночь {{ mt.meets.ahead }}, {{ mt.meets.when }}</p>{% endif %}
+<ul class="aff-items moon-list">
+  {% for r in mt.rows %}<li><div class="moon-li">{{ r.pic }}<div><h3>{{ r.m.name }}{% if r.m.gm %} {{ icon('u-lock') }}{% endif %}</h3><p class="aff-note-s">{{ r.facts }}</p></div></div>
+    <div class="aff-acts"><button type="button" class="btn btn-small btn-ghost" data-aff-go="moon:{{ r.m.id }}">Изменить</button></div></li>{% endfor %}
+</ul>
+<div class="aff-foot"><button type="button" class="btn" data-aff-go="moon:new">{{ icon('u-plus') }} Ещё одна луна</button><button type="button" class="btn btn-ghost" data-aff-go="now">К недугам</button></div>
+{% endif %}

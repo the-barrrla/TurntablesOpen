@@ -1,0 +1,18 @@
+{# Принять проклятие или бороться: вопрос игроку, а последствия — за Мастером. #}
+{% if wait %}<p class="aff-sum">Вопрос у игрока. Можно решить и не дожидаясь ответа.</p>
+{% elif said %}<p class="aff-sum">Ответ игрока: <b>{{ 'принять проклятие' if said == 'accept' else 'бороться' }}</b></p>{% endif %}
+<form class="aff-form" data-aff-form action="{{ url_for('lyc_pact', aid=x.id) }}">
+  {% set yes = said == 'accept' or not said and x.d.stance == 'accept' %}
+  <fieldset class="aff-f"><legend>Чем кончилось</legend>
+    <div class="aff-list">
+      <label class="aff-opt plate"><input type="radio" name="stance" value="fight"{{ ' checked' if not yes }}><span><b>Сопротивляется</b><small>Личность прежняя. В полнолуние превращается против воли</small></span></label>
+      <label class="aff-opt plate"><input type="radio" name="stance" value="accept"{{ ' checked' if yes }}><span><b>Принимает</b><small>Луна больше не принуждает{% if p.align %}. По книге мировоззрение становится {{ p.align }}{% endif %}</small></span></label>
+    </div>
+  </fieldset>
+  <fieldset class="aff-f" data-aff-if="stance=accept"><legend>Кто ведёт героя</legend>
+    <div class="seg radio-seg aff-seg"><label><input type="radio" name="lead" value="self"{{ ' checked' if not x.d.kept }}><span>Игрок</span></label><label><input type="radio" name="lead" value="gm"{{ ' checked' if x.d.kept }}><span>Мастер, пока проклятие не снято</span></label></div>
+  </fieldset>
+  <div data-aff-if="stance=accept"><div data-aff-if="lead=self">{{ ap.toggle('will', 'Уже умеет менять облик сам: действие в бою, кнопка в листе', x.d.will) }}</div></div>
+  <label class="aff-f"><span>Слова игроку (по желанию)</span><textarea name="words" rows="2" maxlength="300"></textarea></label>
+  <div class="aff-foot"><button class="btn">Решить так</button>{% if ch.owner_id and not wait %}<button class="btn btn-ghost" name="do" value="ask">Сначала спросить игрока</button>{% endif %}<button type="button" class="btn btn-ghost" data-aff-go="now">Отмена</button></div>
+</form>

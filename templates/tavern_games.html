@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{# Игры в таверне (turntables/tavern_games.py): один экран для Мастера и игрока. Состояние приходит уже без чужих тайн, рисует его static/tavern-games.js #}
+{% block title %}Игры в таверне{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('charwin.css') }}"><link rel="stylesheet" href="{{ asset('tavern-games.css') }}"><link rel="stylesheet" href="{{ asset('tavern-games-more.css') }}">{% endblock %}
+{% block live_cid %}{{ c.id }}{% endblock %}
+
+{% block content %}
+<section class="charwin cw2 turn-win tg{{ ' tg-master' if is_admin }}" id="tg-root" data-cid="{{ c.id }}" data-v="{{ c.live_version }}" data-url="{{ url_for('tavern_table', cid=c.id) }}" data-place="{{ place.title if place else '' }}">
+  <header class="cw-head"><div class="cw-headline" id="tg-head"></div>
+    <div class="cw-head-acts">{{ help_q('tavern_games') }}<a class="btn btn-ghost" href="{{ url_for('party', cid=c.id) }}">{{ icon('u-chev-l') }} К отряду</a></div></header>
+  <div class="tg-layout">
+    <div class="tg-main">
+      <div id="tg-asks" hidden></div>
+      <div id="tg-last" hidden></div>
+      <div id="tg-seats" hidden></div>
+      <div id="tg-tune" hidden></div>
+      <div id="tg-mid" class="tg-mid" hidden></div>
+      <div id="tg-res" hidden></div>
+      <div id="tg-my" class="tg-my" hidden></div>
+      <div id="tg-setup" hidden></div>
+      <div id="tg-invite" hidden></div>
+    </div>
+    <aside class="tg-aside" id="tg-feed" hidden></aside>
+  </div>
+  <div class="charwin-actions tg-foot" id="tg-foot" hidden></div>
+</section>
+<template id="tg-help-sly">{{ help_q('tavern_sly') }}</template>
+<script type="application/json" id="tg-data">{{ {'state': state, 'stat': stat}|tojson }}</script>
+<script src="{{ asset('tavern-art.js') }}" defer></script>
+<script src="{{ asset('tavern-games-more.js') }}" defer></script>
+<script src="{{ asset('tavern-games.js') }}" defer></script>
+{% endblock %}

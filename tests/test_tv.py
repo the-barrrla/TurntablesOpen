@@ -1,6 +1,7 @@
 """Режим наблюдателя (экран на телевизоре): права, вход по коду, пульт и — главное — что ничего тайного не утекает."""
 import io
 import json
+import os
 import re
 from common import *
 import seed  # noqa: F401  (Мастер gm, игроки pl и pl2 с героями Торин и Элара, НПС «Гоблин-проводник» и «Старый мудрец»)
@@ -220,8 +221,8 @@ ok('data-style="neon" data-theme="synth"' in tv.get("/tv").get_data(as_text=True
 ok(pl.post("/tv/remote", data={"csrf_token": pl.t, "action": "look", "style": "paper"}).status_code in (302, 403), "игрок не меняет стиль телевизора")
 ok(pl.post("/tv/theme", data={"csrf_token": pl.t, "theme": "synth"}).status_code == 403, "игрок не меняет тему телевизора")
 remote(style="sukno")
-# заставка перерыва и простоя: костёр, как раньше, или ночные сцены — выбирает Мастер на пульте
-ok(tv.get("/tv/state").get_json()["screen"]["look"]["saver"] == "fire", "заставка по умолчанию — костёр")
+# заставка перерыва и простоя: по умолчанию сюжеты сменяются сами, Мастер на пульте может выбрать один
+ok(tv.get("/tv/state").get_json()["screen"]["look"]["saver"] == "mix", "заставка по умолчанию — сюжеты сменяются")
 r = remote(action="saver", saver="winter")
 ok(r.status_code == 200 and r.get_json()["screen"]["look"]["saver"] == "winter" and tv.get("/tv/state").get_json()["screen"]["look"]["saver"] == "winter",
    "пульт: заставка «Зимние сцены» доходит до ТВ опросом")
@@ -229,7 +230,12 @@ ok(remote(action="saver", saver="nope").status_code == 400 and tv.get("/tv/state
 ok(remote(theme="tavern").status_code == 200 and tv.get("/tv/state").get_json()["screen"]["look"]["saver"] == "winter", "смена темы заставку не сбрасывает")
 ok(pl.post("/tv/remote", data={"csrf_token": pl.t, "action": "saver", "saver": "scenes"}).status_code in (302, 403), "игрок заставку не меняет")
 remote_html = gm.get("/tv/remote").get_data(as_text=True)
-ok('data-look-saver="winter" aria-pressed="true"' in remote_html and remote_html.count("data-look-saver=") >= 3, "на пульте — три заставки, выбранная отмечена")
+ok('data-look-saver="winter" aria-pressed="true"' in remote_html and remote_html.count("data-look-saver=") == len(A.TV_SAVERS), "на пульте — все заставки, выбранная отмечена")
+ok(all(os.path.isfile(os.path.join(A.BASE_DIR, "static", "img", "savers", sid + ".webp")) for sid, _ in A.TV_SAVERS), "у каждой заставки на пульте есть картинка")
+scenes_js = open(os.path.join(A.BASE_DIR, "static", "scenes-savers.js"), encoding="utf-8").read()
+turn = open(os.path.join(A.BASE_DIR, "static", "tv-scenes.js"), encoding="utf-8").read().split("var ART = [", 1)[1].split("]", 1)[0]
+ok(all(f"S('{sid}'" in scenes_js and f"'{sid}'" in turn for sid, _ in A.TV_SAVERS if sid not in ("mix", "fire", "scenes", "winter")), "каждый сюжет нарисован и стоит в смене")
+ok(remote(action="saver", saver="whale").get_json()["screen"]["look"]["saver"] == "whale", "пульт: один выбранный сюжет")
 tv_html = tv.get("/tv").get_data(as_text=True)
 ok("/static/tv-scenes.js" in tv_html and "/static/tv-scenes.css" in tv_html, "ТВ подключает сцены заставки")
 remote(action="saver", saver="fire")

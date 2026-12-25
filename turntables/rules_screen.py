@@ -27,6 +27,8 @@ import re
 
 from turntables import attunement
 from turntables import book_rules
+from turntables import breakables_data
+from turntables import class_edits
 from turntables import hero_limit
 from turntables import dnd_data as D
 from turntables import inventory
@@ -148,6 +150,8 @@ SECTIONS = [
 - **Труднопроходимая местность** (заросли, обломки, лестница, глубокий снег): каждый фут стоит 2 фута скорости.
 - **Диагонали на поле:** {диагонали}
 - **Лежать ничком:** упасть — бесплатно, встать — половина скорости. Ползти — каждый фут стоит 2.
+- **Несколько скоростей** (ходьба, полёт, плавание…): их можно менять по ходу. Из новой скорости вычитается всё, что уже пройдено; вышло 0 или меньше — ею в этот ход не двинуться.
+- **Полёт:** сбили с ног или скорость стала 0 — существо падает, если не парит и не держится магией.
 - **Лазание, плавание, ползание:** каждый фут стоит 2 (если нет своей скорости лазания или плавания). Сложный подъём или бурная вода — проверка Силы (Атлетика).
 - Сквозь союзника пройти можно. Сквозь врага — только если он на два размера больше или меньше вас. Пространство другого существа — труднопроходимая местность, остановиться в нём нельзя.
 [[jumps]]
@@ -165,7 +169,7 @@ SECTIONS = [
 | Огромный | 15 × 15 фт. | великан |
 | Громадный | 20 × 20 фт. и больше | древний дракон |
 Существо может протиснуться в проход для существа на размер меньше: каждый фут стоит 2, атаки и спасброски Ловкости — с помехой, атаки по нему — с преимуществом."""},
-    {"id": "attack", "group": "combat", "icon": "u-dice", "title": "Атака и урон", "camp": ("crit", "cleave", "disarm", "mark"),
+    {"id": "attack", "group": "combat", "icon": "u-dice", "title": "Атака и урон", "camp": ("crit", "cleave", "disarm", "pass", "aside", "climb", "mark"),
      "lead": "Бросок атаки, крит, преимущество, сопротивление",
      "body": """[[roll]]
 **Бросок атаки**
@@ -460,6 +464,8 @@ SECTIONS = [
 | Уровень | Цена |
 """ + "\n".join(f"| {name} | {price} |" for name, price in lodging.table()),
      "auto": ("life",)},
+    {"id": "objects", "group": "gm", "icon": "u-smash", "title": "Предметы и преграды", "gm": True,
+     "lead": "КД по материалу, хиты по размеру, порог урона", "body": breakables_data.screen_body()},
     {"id": "traps", "group": "gm", "icon": "u-trap", "title": "Ловушки и опасности", "gm": True,
      "lead": "Сл и урон по опасности, готовые ловушки и опасности",
      "body": """[[dc]]
@@ -521,6 +527,12 @@ SECTIONS = [
      "lead": "Какие языки есть, кто на них говорит и чем пишет",
      # сама таблица — из записей справочника: reference.languages_table
      "body": "[[note|Языки]]\nАкван, ауран, игнан и терран — наречия первичного: кто знает одно из них, поймёт и остальные."},
+    {"id": "tools", "group": "adventure", "icon": "u-wrench", "title": "Инструменты",
+     "lead": "Что делают инструментами и какая Сл",
+     # сама таблица — из записей справочника: turntables/tool_uses.py
+     "body": "[[note|Проверка]]\n- к20, характеристика и мастерство, если герой владеет инструментом.\n"
+             "- Подходят и навык, и инструмент, и герой владеет обоими — преимущество или больше пользы, решает Мастер.\n"
+             "- Воровские инструменты: Сл у замка и ловушки своя."},
 ]
 
 PROP_TEXT = {
@@ -742,6 +754,42 @@ def exhaustion(rules=None):
     return [D.EXHAUSTION[0]] + [text(f"exh/{i}", rules) for i in range(1, len(D.EXHAUSTION))]
 
 
+def _own_classes(rules):
+    """Свои классы, которые есть в кампании: опубликованные и не выключенные."""
+    closed = (rules or {}).get("classes_banned") or ()
+    return sorted((c for c in D.CLASSES if c.get("own") and not c.get("off") and c["id"] not in closed), key=lambda c: c["name"])
+
+
+def _own_share(cid, sub=""):
+    """Сколько уровней своего класса или подкласса идёт в общий уровень заклинателя; "" — магии нет или она договорная."""
+    n = multiclass.caster_level({"id": cid, "sub": sub, "level": 20})[0]
+    return {20: "все уровни", 10: "половина уровней", 6: "треть уровней"}.get(n, "") + (" с округлением вверх" if n and cid in D.HALF_UP_CASTERS else "")
+
+
+def _own_casters(rules):
+    """«Страж маяка — половина уровней, Песнь стали (Воин) — треть уровней» — свои классы и подклассы с магией."""
+    out = [(c["name"], _own_share(c["id"])) for c in _own_classes(rules)] + [(c["name"], _own_share(c["id"])) for c in D.CLASSES if class_edits.touched(c["id"], "magic")]
+    shut, closed = (rules or {}).get("subs_banned") or (), (rules or {}).get("classes_banned") or ()
+    out += [(f"{s['name']} ({c['name']})", _own_share(c["id"], s["id"])) for c in D.CLASSES if not c.get("off") and c["id"] not in closed and not c.get("spellcasting")
+            for s in c["subclasses"] if s.get("own") and not s.get("off") and f"{c['id']}/{s['id']}" not in shut]
+    return ", ".join(f"{name} — {share}" for name, share in out if share)
+
+
+def _with_own_classes(key, body, rules):
+    """Свои классы Мастера в карточке «Мультикласс»: строками в конце таблицы требований и строкой про уровень заклинателя."""
+    lines = body.split("\n")
+    if key == "multiclass/need":
+        rows = [f"| {_cell(c['name'])} | {multiclass.need_text(c['id'])} | {multiclass.gives_text(c['id']) or 'Нет'} |" for c in _own_classes(rules)]
+        at = next((i for i in range(len(lines), 0, -1) if lines[i - 1].startswith("|")), 0)          # правку Мастера без таблицы не трогаем
+        for c in D.CLASSES:                     # книжный класс, изменённый в мастерской: его строка — из правки
+            if class_edits.touched(c["id"], "name", "main", "mc_req", "mc_any", "mc_fixed", "mc_skills"):
+                name = c.get("book_name") or c["name"]
+                lines = [f"| {_cell(c['name'])} | {multiclass.need_text(c['id'])} | {multiclass.gives_text(c['id']) or 'Нет'} |" if x.startswith("|") and x.split("|")[1].strip() == name else x for x in lines]
+        return "\n".join(lines[:at] + [r for r in rows if r.split("|")[1] not in {x.split("|")[1] for x in lines if x.startswith("|")}] + lines[at:]) if at else body
+    casters = _own_casters(rules) if key == "multiclass/spells" else ""
+    return body + (f"\n- Свои классы в уровне заклинателя: {casters}." if casters else "")
+
+
 def _camp_rows(key, rules):
     """Строки, которые таблица получает от включённых правил кампании."""
     if key != "actions/list":
@@ -749,6 +797,10 @@ def _camp_rows(key, rules):
     who = "Помечают только герои." if ((rules or {}).get("combat") or {}).get("mark_who") == "heroes" else ""
     rows = [("cleave", "Рассечение", "Не отдельное действие: рукопашный удар свалил нетронутое существо — остаток урона получает другое в досягаемости, если тот же бросок пробивает его КД."),
             ("disarm", "Выбить оружие", "Вместо одной из атак: бросок атаки против Атлетики или Акробатики цели. Успех — урона нет, предмет падает на землю."),
+            ("pass", "Пробежать сквозь", "Действием или бонусным действием: Атлетика против Атлетики врага. Крупнее врага — с преимуществом, мельче — с помехой. Успех — один раз за ход можно пройти через его место."),
+            ("pass", "Кувырок", "Действием или бонусным действием: Акробатика против Акробатики врага. Успех — один раз за ход можно пройти через его место."),
+            ("aside", "Толчок в сторону", "Вид толчка: Атлетика с помехой. Успех — цель сдвинута на 5 фт. вбок и остаётся в досягаемости толкнувшего."),
+            ("climb", "Взобраться", "Действием, на существо крупнее себя: Атлетика или Акробатика против его Акробатики. Успех — держится на нём, ездит с ним и бьёт его с преимуществом. Сбросить: действием, Атлетика против Атлетики или Акробатики."),
             ("mark", "Пометка", ("Вместе с рукопашной атакой: цель помечена до конца следующего хода атаковавшего и не может спокойно уйти. " + who).strip())]
     return "".join(f"\n| {name} | {t} |" for k, name, t in rows if _on(rules, k))
 
@@ -774,6 +826,8 @@ def _part(sec, p, rules, marks=False):
     scope = ("camp" if edits[0][1] else "all") if edits else ""
     fresh = any(x[2] for x in edits)
     body = AUTO[p["key"]](rules, marks) if p["key"] in AUTO else fill(mine[0] if mine else p["text"], rules, marks) + _camp_rows(p["key"], rules)
+    if sec["id"] == "multiclass":
+        body = _with_own_classes(p["key"], body, rules)
     return dict(p, md="\n".join(x for x in (body, _rows_table(rows, rules) if rows else "") if x), own=scope, fresh=fresh)
 
 
@@ -878,6 +932,14 @@ def campaign_notes(rules, section_id, full=True):
             out.append(("Рассечение: рукопашный удар свалил нетронутое существо — остаток урона получает другое в досягаемости, если тот же бросок атаки пробивает его КД.", False))
         elif key == "disarm" and combat.get("disarm"):
             out.append(("Выбить оружие: вместо одной из атак — бросок атаки против Атлетики или Акробатики цели. Успех — урона нет, предмет падает на землю. Предмет держат двумя руками — атака с помехой; цель крупнее бросает с преимуществом, мельче — с помехой.", False))
+        elif key == "pass" and combat.get("pass"):
+            out.append(("Пробежать сквозь врага и кувырок: действием или бонусным действием. Атлетика против Атлетики (крупнее врага — с преимуществом, мельче — с помехой) или Акробатика против Акробатики. "
+                        "Успех — один раз за этот ход можно пройти через его место.", False))
+        elif key == "aside" and combat.get("aside"):
+            out.append(("Толчок в сторону: Атлетика с помехой. Успех — цель сдвинута на 5 фт. вбок и остаётся в досягаемости толкнувшего.", False))
+        elif key == "climb" and combat.get("climb"):
+            out.append(("Взобраться на существо крупнее себя: действием, Атлетика или Акробатика против его Акробатики. Успех — взобравшийся держится на нём, ездит с ним и бьёт его с преимуществом. "
+                        "Существо действием может сбросить его: Атлетика против Атлетики или Акробатики.", False))
         elif key == "mark" and combat.get("mark"):
             out.append(("Пометка: рукопашной атакой цель можно пометить до конца следующего хода атаковавшего. Помеченный выходит из досягаемости без «Отхода» — "
                         "атака по возможности с преимуществом, реакция не тратится, один раз за ход. "

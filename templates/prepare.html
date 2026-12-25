@@ -31,7 +31,7 @@
           <div class="cw-num" id="prep-num">
             <p class="cw-big"><b id="prep-n">{{ chosen|length }}</b> <small>из {{ limit }}</small></p>
             <div class="cw-pips" aria-hidden="true">{% for i in range(limit) %}<i{{ ' class="on"'|safe if i < chosen|length }}></i>{% endfor %}</div>
-            <p class="cw-why">{{ prep.ability }} {{ mod }} и {{ 'половина уровня' if prep.half else 'уровень' }}{{ ' класса' if tabs }}&nbsp;{{ level // 2 if prep.half else level }}</p>
+            <p class="cw-why">{{ prep.ability }} {{ mod }} и {{ prep.part }}{{ ' класса' if tabs }}&nbsp;{{ level // prep.step }}</p>
           </div>
           <ul class="cw-notes">
             {% if is_admin %}
@@ -49,7 +49,7 @@
     </aside>
     <div class="cw-main">
       <section class="lu-block lu-magic turn-stage">
-        <h2 class="stage-h">{{ 'Книга заклинаний' if prep.book else 'Список класса' }}</h2>
+        <h2 class="stage-h">{{ 'Книга заклинаний' if prep.book else 'Список: ' ~ prep.list|lower if prep.list else 'Список класса' }}</h2>
         {% if pool or off %}
         <input type="search" placeholder="Поиск по названию" class="lu-search" id="prep-q">
         <label class="check small"><input type="checkbox" id="prep-only"> Только подготовленные</label>

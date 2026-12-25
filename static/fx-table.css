@@ -460,6 +460,7 @@
 .nxw-left b { color: #fff3d6; }
 .nxw-kit { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; }
 .nxw-kit:not(:empty) { margin: 6px 0; }
+.nxw-kit[hidden] { display: none; }
 .nxw-kit p { margin: 0; color: #ffc9a8; }
 .nxw-kt { flex-basis: 100%; color: #d9d3ee; font-size: var(--fs-md); text-align: center; }
 .nxc-form .nxw-kit .nxw-kc { flex-direction: row; display: inline-flex; align-items: center; gap: .4em; min-height: 44px; margin: 0; padding: 0 .9em; border: 1px solid rgba(255, 214, 160, .35); border-radius: var(--r-pill); color: #fff3d6; font: var(--fs-md) var(--font-ui); cursor: pointer; }

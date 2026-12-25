@@ -51,7 +51,7 @@ def gets(data, cid, sub, new):
     return out
 
 
-def class_cards(ch, mode, asked=""):
+def class_cards(ch, mode, asked="", closed=()):
     """Блок «Какой класс растёт» (мультикласс): {"cid" — кто растёт, "show" — показывать ли блок, "own" — классы героя, "all" — какие можно
     взять новыми, "fresh" — выбранный новый, "why" — почему спрошенный класс взять нельзя, "note"}. mode — настройка кампании."""
     data, calc = ch["data"], ch["calc"]
@@ -66,13 +66,13 @@ def class_cards(ch, mode, asked=""):
                          for g in map(tuple, multiclass.REQ.get(cid) or []))
     weak = [p["cls"]["name"] for p in mine if book and multiclass.missing(p["cls"]["id"], scores)]
     rest = [{"id": c["id"], "name": c["name"], "why": need(c["id"]), "ok": not weak and not (book and multiclass.missing(c["id"], scores))}
-            for c in dnd_data.CLASSES if c["id"] not in have] if mode != multiclass.OFF else []
+            for c in dnd_data.CLASSES if c["id"] not in have and c["id"] not in closed] if mode != multiclass.OFF else []
     last = multiclass.full_path(data)[-1:] or have[:1]
     free = {o["id"] for o in rest if o["ok"]}
     cid = asked if asked in have or asked in free else last[0]
     why = ""
     if asked and asked != cid and asked in dnd_data.CLASSES_BY_ID and mode != multiclass.OFF:
-        why = f"{dnd_data.CLASSES_BY_ID[asked]['name']}: по правилам книги не хватает характеристик ({need(asked)})."
+        why = f"{dnd_data.CLASSES_BY_ID[asked]['name']}: " + ("этот класс в кампании выключен." if asked in closed else f"по правилам книги не хватает характеристик ({need(asked)}).")
     if weak:
         why = "По правилам книги новый класс взять нельзя: характеристик не хватает и для нынешнего класса (" + ", ".join(weak) + ")."
     own = [{"id": p["cls"]["id"], "name": p["cls"]["name"], "old": p["level"], "new": p["level"] + 1, "on": p["cls"]["id"] == cid,
@@ -216,7 +216,10 @@ def gist(calc, plan):
 
 
 # ---------- итог применённого повышения: хранится в levelups.summary, показывается карточкой после сохранения ----------
-PREPARED = ("cleric", "druid", "paladin", "artificer")
+def prepares(cls_id, sub_id=None):
+    """Готовит ли класс заклинания из всего своего списка (жрец, друид, паладин, изобретатель и такие же свои классы и подклассы)."""
+    key = dnd_data.prep_of(cls_id, sub_id)
+    return bool(key) and key not in dnd_data.BOOK_CLASSES
 
 
 def upgrade(db):
@@ -257,12 +260,12 @@ def result(ch, plan, calc_new, rows, parts, hp):
         if sp["id"] in had:
             continue
         if sp.get("tag"):
-            c = spell_card(sp, calc_new, cls_id in PREPARED, plan["hero_new"] if sp["tag"] == "раса" else plan["new"])
+            c = spell_card(sp, calc_new, prepares(cls_id, sub.get("id")), plan["hero_new"] if sp["tag"] == "раса" else plan["new"])
             spells.append({"id": sp["id"], "auto": True, "src": c["src"], "why": c["why"]})
         else:
             spells.append({"id": sp["id"], "auto": False, "src": "ваш выбор", "why": ""})
     multi = {"cls": cls_id, "cls_from": plan["old"], "cls_to": plan["new"], "class_name": all_new["class_name"]} if plan["multi"] else {}
-    return {"v": 1, "from": plan["hero_old"], "to": plan["hero_new"], **multi,
+    return {"v": 1, "from": plan["hero_old"], "to": plan["hero_new"], "of": cls_id, **multi,          # of — какой класс рос: gains() сверяет с нынешним
             "hp": {"old": hp["old"], "new": hp["new"], "gain": hp["new"] - hp["old"], "roll": hp["roll"], "avg": bool(hp["avg"])},
             "rows": out_rows, "features": feats, "spells": spells, "chosen": list(parts)}
 
@@ -308,6 +311,22 @@ def seen_of(row):
     return set(seen) if isinstance(seen, list) else set()
 
 
+def _still(done, calc, full):
+    """Итог повышения глазами нынешнего листа: умения, которые у героя есть и сейчас, или None — итог записан при другом
+    классе (класс потом сменили в редакторе) и листу не годится: он называет умения, которых у героя уже нет."""
+    lv = done["to"]
+    now = full[lv - 1] if 0 < lv <= len(full) else (calc.get("cls") or {}).get("id")
+    was = done.get("of") or done.get("cls")
+    if was and was != now:
+        return None
+    own = multiclass.part(calc, now) or calc
+    have = {(f[0], f[1], bool(f[4])) for f in classes_data.features_up_to(now, (own.get("subclass") or {}).get("id"), 20)} if now else set()
+    feats = [f for f in done.get("features", []) if (f["lvl"], f["name"], bool(f["sub"])) in have]
+    if not was and done.get("features") and not feats:          # старые итоги класс не называют: ни одного умения в таблице нет — класс другой
+        return None
+    return feats
+
+
 def gains(db, ch):
     """Для листа героя: {"new": последнее повышение, которое принесло умения или заклинания, или None, "history": всё по уровням}.
     new — {"lid", "from", "to", "features", "spells", "unread", "total"}; у умений и заклинаний read — отмечено ли прочитанным.
@@ -316,12 +335,16 @@ def gains(db, ch):
     calc = ch["calc"]
     if not calc.get("cls"):
         return None
-    level, by_level = calc["level"], {}
+    level, by_level, path = calc["level"], {}, multiclass.full_path(ch["data"])
+    mine = {sp["id"] for p in multiclass.parts(calc) for sp in p.get("spells") or []} | {sp["id"] for sp in calc.get("spells") or []}
     for row in db.execute("SELECT * FROM levelups WHERE character_id = ? AND status = 'done' ORDER BY id DESC", (ch["id"],)):
         done = load(row)
         if not done or done["to"] > level or done["to"] in by_level:
             continue
-        view = done_view(done, calc)
+        feats = _still(done, calc, path)
+        if feats is None:          # класс с тех пор сменили: уровень показывается по таблице нынешнего класса
+            continue
+        view = done_view({**done, "features": feats, "spells": [s for s in done.get("spells", []) if s["id"] in mine]}, calc)
         view["lid"], view["seen"] = row["id"], seen_of(row)
         by_level[done["to"]] = view
     new = None

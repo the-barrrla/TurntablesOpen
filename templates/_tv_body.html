@@ -1,6 +1,7 @@
 {# Содержимое экрана телевизора (режим наблюдателя). Только то, что известно всем игрокам сразу.
    Перерисовывается целиком при каждом изменении в кампании (static/tv.js). #}
 {% from "_macros.html" import avatar, npc_avatar, fx_attrs with context %}
+{% import "_boon_band.html" as bb with context %}{# «Воины Валгаллы»: деления отряда #}
 {% macro chips(conds, exhaustion=0, conc=None, marks=()) -%}
 {% if conds or exhaustion or conc or marks %}<div class="tv-chips">
   {% for x in conds %}<span class="cond-chip{{ ' incap' if x.incap }}{{ ' last' if x.last }}">{{ icon('c-' ~ x.id) }} {{ x.name }}{% if x.rounds %} <small>{{ 'последний раунд' if x.last else x.rounds|time_left }}</small>{% endif %}</span>{% endfor %}
@@ -20,6 +21,7 @@
   <span class="tv-where">{% if c %}{{ campaign_title(c) }}{% else %}{{ world_name }}{% endif %}{% if ses %} <span class="tv-where-icon">{{ icon('u-combat') }}</span> {{ ses.number|ses_name }}{{ ': ' ~ ses.title if ses.title }}{% endif %}</span>
   {%- set wc = world_clock(c) if c else none %}
   {% if wc %}<span class="world-clock tv-world sky-{{ wc.part.key }}" data-sky="{{ wc.part.key }}" aria-label="В мире: {{ wc.date }}, {{ wc.time }}, {{ wc.part.name }}"><span class="wc-ic" aria-hidden="true">{{ wc.part.icon }}</span><b>{{ wc.date_short }}</b><span class="wc-time">{{ wc.time }}</span></span>{% endif %}{# часы мира — справа, у обычных: слева кнопка «Тема»; фон экрана — по времени суток (static/tv.js → #tv-sky) #}
+  {% set wx = sky_now(c) if c else none %}{% if wx and page in ('party', 'map') %}<span class="tv-wx">{{ icon(wx.icon) }} {{ wx.text }}</span>{% endif %}
   <time class="tv-clock"></time>
 </header>
 {% if not c %}
@@ -59,12 +61,13 @@
     {% endfor %}
     {% if not heroes and not mystery %}<p class="tv-muted">{{ icon('u-shield') }} В отряде пока никого.</p>{% endif %}
     {% for n in companions %}
-    <article class="tv-hero companion" {{ fx_attrs('tv-npc-' ~ n.id, n.name, n.hp, n.hp_max, n.temp, n.conditions, n.conc, false, false, none, '', '', false, n.exhaustion, n.roll, n.hit) }}>
+    <article class="tv-hero companion{{ ' down' if n.down and n.death }}" {{ fx_attrs('tv-npc-' ~ n.id, n.name, n.hp, n.hp_max, n.temp, n.conditions, n.conc, false, false, n.death, '', '', false, n.exhaustion, n.roll, n.hit) }}>
       <span class="tv-av-wrap">{{ npc_avatar(n, 'tv-avatar') }}{% if n.dodge %}<span class="tv-dodge" title="Уклоняется">{{ icon('u-shield') }}</span>{% endif %}</span>
       <div class="tv-hero-body">
         <div class="tv-hero-name">{{ n.name }}</div>
         <div class="tv-hero-sub muted">{{ n.sub }}</div>
         {{ hpbar(n) }}
+        {% if n.down and n.death %}<div class="tv-down">{{ icon('u-skull') }} {% if n.death.f >= 3 %}Погиб{% else %}Без сознания: ✓{{ n.death.s }} ✗{{ n.death.f }}{% endif %}</div>{% endif %}
         {{ chips(n.conditions, n.exhaustion, n.conc, n.marks) }}
       </div>
     </article>
@@ -74,6 +77,7 @@
   {# ---------- центр: бой или сцена ---------- #}
   <section class="tv-col tv-center">
     {% with tv_mode = true %}{% include "_party_chase.html" %}{% endwith %}
+    {% include "_breakables_tv.html" %}
     {% if combat %}
     <div class="tv-combat">
       <header class="tv-combat-head">
@@ -81,19 +85,20 @@
         <span class="tv-pill">Раунд <b>{{ combat.round }}</b></span>
         <span class="tv-pill">в игре <b>{{ combat.game_time }}</b></span>
       </header>
+      <div class="boss-bars" data-boss-bars></div>{# полоса босса: static/boss-tv.js #}
       {% if combat.waiting %}<p class="tv-wait">{{ icon('u-dice') }} Бросаем инициативу: {{ combat.waiting|join(', ') }}</p>{% endif %}
       <ol class="tv-order">
         {% for r in combat.rows %}
-        <li class="tv-cb-row kind-{{ r.kind }}{{ ' current' if r.current and r.initiative is not none and not r.fallen }}{{ ' fallen' if r.fallen and not r.final }}{{ ' dying' if r.final }}{{ ' knocked' if r.knocked }}" data-cb="{{ r.id }}"{% if r.final %} data-fx-final="{{ r.final }}"{% endif %}
+        <li class="tv-cb-row kind-{{ r.kind }}{{ ' is-band' if r.band }}{{ ' current' if r.current and r.initiative is not none and not r.fallen }}{{ ' fallen' if r.fallen and not r.final }}{{ ' dying' if r.final }}{{ ' knocked' if r.knocked }}" data-cb="{{ r.id }}"{% if r.final %} data-fx-final="{{ r.final }}"{% endif %}
             {{ fx_attrs('tv-cb-' ~ r.id, r.name, r.hp, r.hp_max, r.temp, r.conds, r.conc, false, false, r.death, '', '', false, r.exhaustion, r.roll, r.hit) }}>
           <span class="tv-ini">{{ r.initiative if r.initiative is not none else '—' }}</span>
           <span class="tv-mini-wrap">{% if r.portrait %}<img class="tv-mini" src="{{ url_for('portrait_file', name=r.portrait) }}" alt="">{% else %}<span class="tv-mini letter">{{ (r.name or '?')[:1]|upper }}</span>{% endif %}{% if r.dodge %}<span class="tv-dodge" title="Уклоняется">{{ icon('u-shield') }}</span>{% endif %}</span>
           <div class="tv-cb-main">
-            <div class="tv-cb-name">{{ r.name }}{% if r.kind != 'pc' %} <span class="kind-tag">{{ 'НПС' if r.kind == 'npc' else 'враг' }}</span>{% endif %}{% if r.ac_pub %} <span class="ac-tag" title="Класс доспеха">{{ icon('u-shield') }} {{ r.ac_pub }}</span>{% endif %}</div>
+            <div class="tv-cb-name">{{ r.name }}{% if r.kind != 'pc' %} <span class="kind-tag">{{ 'НПС' if r.kind == 'npc' else 'духи-воины' if r.band else 'враг' }}</span>{% endif %}{% if r.ac_pub %} <span class="ac-tag" title="Класс доспеха">{{ icon('u-shield') }} {{ r.ac_pub }}</span>{% endif %}</div>
             {{ chips(r.conds, r.exhaustion, r.conc, r.marks) }}
             {% if r.death %}<div class="tv-down">{{ icon('u-skull') }} спасброски: ✓{{ r.death.s }} ✗{{ r.death.f }}</div>{% endif %}
           </div>
-          <div class="tv-cb-hp">{% if r.knocked %}<span class="ko-mark" title="Оглушён: без сознания, стабилен">{{ icon('u-ko') }} оглушён</span>{% elif r.fallen %}<span class="fallen-skull">{{ icon('u-skull') }}</span>{% elif r.hp_visible and r.hp is not none and r.hp_max %}
+          <div class="tv-cb-hp">{% if r.knocked %}<span class="ko-mark" title="Оглушён: без сознания, стабилен">{{ icon('u-ko') }} оглушён</span>{% elif r.fallen %}<span class="fallen-skull">{{ icon('u-skull') }}</span>{% elif r.band %}{{ bb.pips(r.band) }} <b>{{ r.band.left }}</b><span class="muted">из {{ r.band.n }}</span>{% elif r.hp_visible and r.hp is not none and r.hp_max %}
             {% set pct = [[(r.hp / r.hp_max * 100)|round|int, 0]|max, 100]|min %}
             <span class="hpbar"><span style="width: {{ pct }}%" class="{{ 'low' if pct <= 30 else ('mid' if pct <= 60) }}"></span></span>
             <b>{{ r.hp }}</b><span class="muted">/ {{ r.hp_max }}</span>{% if r.temp %} <span class="temp-hp">+{{ r.temp }}</span>{% endif %}
@@ -174,17 +179,32 @@
 </div>
 {% elif page == 'map' %}
 {% if cmap %}
-{% set last = cmap.path[-1] if cmap.path else none %}
-{% set pts = cmap.path|map(attribute='x')|list %}
+{% set road = cmap.road|default(none) %}{# отряд в пути: где он сегодня и куда идёт — глазами игроков (turntables/journey.py) #}
+{% set walked = cmap.path + ([{'x': road.x, 'y': road.y, 'way': road.trail, 'label': '', 'short': ''}] if road else []) %}
+{% set last = walked[-1] if walked else none %}
 <div class="tv-map">
-  <div class="tv-map-box" style="--ar: {{ cmap.w }} / {{ cmap.h }}; --pz-z: 1">
+  {% set fc = cmap.focus|default(none) %}{# подлёт к дому: Мастер нажал «На ТВ» (turntables/town_focus.py, static/townmap/tv.js) #}
+  <div class="tv-map-box" data-map="{{ cmap.id }}"{% if fc %} data-focus='{{ fc.view|tojson }}'{% endif %}{% if cmap.live|default(none) %} data-live='{{ cmap.live|tojson }}'{% endif %} style="--ar: {{ cmap.w }} / {{ cmap.h }}; --pz-z: 1">
     <img src="{{ cmap.src }}" alt="">
-    {% if cmap.path|length > 1 %}{% set poly %}{% for s in cmap.path %}{{ '%.1f'|format(s.x * cmap.w) }},{{ '%.1f'|format(s.y * cmap.h) }} {% endfor %}{% endset %}
+    {% if fc and fc.pic %}{% set r = fc.rect %}<img class="tvm-close" src="{{ fc.pic }}" alt="" style="left: {{ r[0] * 100 }}%; top: {{ r[1] * 100 }}%; width: {{ (r[2] - r[0]) * 100 }}%; height: {{ (r[3] - r[1]) * 100 }}%">{% endif %}
+    {% if cmap.lands|default(none) %}<img class="cm-lands" src="{{ cmap.lands.src }}" alt="">{% for l in cmap.lands.list %}<span class="cm-pin cm-land" style="left: {{ l.x * 100 }}%; top: {{ l.y * 100 }}%"><img src="{{ l.own.crest }}" alt="">{% if l.title and not l.country|default(false) %}<span class="cm-pin-t">{{ l.title }}</span>{% endif %}</span>{% endfor %}{% endif %}
+    {% if cmap.labels.rows %}<svg class="cm-labels" viewBox="0 0 {{ cmap.w }} {{ cmap.h }}" preserveAspectRatio="none" aria-hidden="true" data-map-labels='{{ cmap.labels|tojson }}'></svg>{% endif %}{# надписи Мастера: static/maplabels.js #}
+    {% if cmap.woes_all|default(none) %}{% import "_woes.html" as WO with context %}{{ WO.woe_tv(cmap) }}{% endif %}{# беда на карте мира: turntables/woes.py #}
+    {% if cmap.reach_all|default(none) %}<svg class="rch-svg" viewBox="0 0 {{ cmap.w }} {{ cmap.h }}" preserveAspectRatio="none" aria-hidden="true">{% for day, ls in cmap.reach_all.rings %}{% set dd %}{% for l in ls %}M{% for q in l %}{{ '%.1f'|format(q[0] * cmap.w) }} {{ '%.1f'|format(q[1] * cmap.h) }}{{ 'L' if not loop.last }}{% endfor %}{% endfor %}{% endset %}<path class="rch-under" d="{{ dd }}"/><path class="rch-l d{{ day }}" d="{{ dd }}"/>{% endfor %}</svg>
+    {% for day, x, y in cmap.reach_all.tags %}<span class="rch-t d{{ day }}" style="left: {{ x * 100 }}%; top: {{ y * 100 }}%">{{ day }} {{ day|plural('день', 'дня', 'дней') }}</span>{% endfor %}{% endif %}{# куда дойдём за день, два и три: turntables/reach.py #}
+    {% if road and road.route %}<svg class="tvm-road" viewBox="0 0 {{ cmap.w }} {{ cmap.h }}" preserveAspectRatio="none" aria-hidden="true"><polyline points="{{ '%.1f'|format(road.x * cmap.w) }},{{ '%.1f'|format(road.y * cmap.h) }} {% for p in road.route %}{{ '%.1f'|format(p[0] * cmap.w) }},{{ '%.1f'|format(p[1] * cmap.h) }} {% endfor %}"/></svg>
+    <span class="tvm-goal" style="left: {{ road.route[-1][0] * 100 }}%; top: {{ road.route[-1][1] * 100 }}%"></span>{% endif %}
+    {% if walked|length > 1 %}{% set poly %}{% for s in walked %}{% if not loop.first %}{% for q in s.way|default([]) %}{{ '%.1f'|format(q[0] * cmap.w) }},{{ '%.1f'|format(q[1] * cmap.h) }} {% endfor %}{% endif %}{{ '%.1f'|format(s.x * cmap.w) }},{{ '%.1f'|format(s.y * cmap.h) }} {% endfor %}{% endset %}
     <svg viewBox="0 0 {{ cmap.w }} {{ cmap.h }}" preserveAspectRatio="none" aria-hidden="true"><polyline class="tvm-draw" pathLength="1" points="{{ poly }}"/><polyline class="tvm-trail" points="{{ poly }}"/></svg>{% endif %}
-    {% for p in cmap.places %}<span class="cm-pin k-{{ p.kind }}" style="left: {{ p.x * 100 }}%; top: {{ p.y * 100 }}%"><span class="cm-pin-ic">{{ icon(p.icon) }}</span><span class="cm-pin-t">{{ p.title }}</span></span>{% endfor %}
+    {% if cmap.walk|default(none) %}{% set wk = cmap.walk %}{% set wpts %}{% for q in wk.pts %}{{ '%.1f'|format(q[0] * cmap.w) }},{{ '%.1f'|format(q[1] * cmap.h) }} {% endfor %}{% endset %}{# путь по городу показал Мастер (turntables/town_life.py) #}
+    <svg class="tw-line" viewBox="0 0 {{ cmap.w }} {{ cmap.h }}" preserveAspectRatio="none" aria-hidden="true"><polyline class="tw-l2" pathLength="1" points="{{ wpts }}"/><polyline class="tw-l1" pathLength="1" points="{{ wpts }}"/></svg>
+    <span class="tw-dot" style="left: {{ wk.pts[0][0] * 100 }}%; top: {{ wk.pts[0][1] * 100 }}%"></span><span class="tw-flag" style="left: {{ wk.pts[-1][0] * 100 }}%; top: {{ wk.pts[-1][1] * 100 }}%"><b>{{ wk.text }}</b></span>{% endif %}
+    {% if fc and fc.d %}<svg class="tvm-mark" viewBox="0 0 {{ cmap.w }} {{ cmap.h }}" preserveAspectRatio="none" aria-hidden="true"><path d="{{ fc.d }}"/></svg>{% endif %}
+    {% for p in cmap.places if not p.drawn|default(false) and not (fc and fc.id == p.id) %}<span class="cm-pin k-{{ p.kind }}{{ ' shut' if p.open and not p.open.on }}" style="left: {{ p.x * 100 }}%; top: {{ p.y * 100 }}%"><span class="cm-pin-ic">{{ icon(p.icon) }}</span><span class="cm-pin-t">{{ p.title }}</span>{% if p.own|default(none) %}<img class="cm-own" src="{{ p.own.crest }}" alt="">{% endif %}</span>{% endfor %}
     {% if last %}<span class="cm-party" style="left: {{ last.x * 100 }}%; top: {{ last.y * 100 }}%"><span class="cm-party-ring"></span><span class="cm-party-ic">{{ icon('u-shield') }}</span></span>{% endif %}
+    {% if fc %}<span class="tvm-spot" style="left: {{ fc.x * 100 }}%; top: {{ fc.y * 100 }}%">{{ icon(fc.icon) }}<b>{{ fc.title or cmap.title }}</b>{% if fc.sub %}<small>{{ fc.sub }}</small>{% endif %}</span>{% endif %}
   </div>
-  <div class="tv-map-cap"><b>{{ cmap.title }}</b>{% if last %}<span>Отряд: {{ last.label or 'в пути' }}{{ ', ' ~ last.short if last.short }}</span>{% elif clock %}<span>{{ clock.date }}</span>{% endif %}</div>
+  {% set named = town_titled(cmap.id) %}{% set ev = cmap.ev|default(none) %}{% if ev or not (named and not road and not last) %}<div class="tv-map-cap{{ ' is-ev' if ev }}">{% if ev %}<b>{{ ev.t }}</b>{% if ev.where %}<span>{{ ev.where }}</span>{% endif %}{% elif not named %}<b>{{ cmap.title }}</b>{% endif %}{% if road %}<span>В пути, день {{ road.day }}{{ ' · куда: ' ~ road.goal if road.goal }}</span>{% elif last %}<span>Отряд: {{ last.label or 'в пути' }}{{ ', ' ~ last.short if last.short }}</span>{% elif clock and not ev %}<span>{{ clock.date }}</span>{% endif %}</div>{% endif %}
 </div>
 {% else %}<div class="tv-empty"><p>Карта не найдена</p></div>{% endif %}
 {% elif page == 'show' %}
@@ -208,6 +228,7 @@
   <h1>{{ recap.row.number|ses_name }}{{ ': ' ~ recap.row.title if recap.row.title }}</h1>
   {% if recap.html %}<div class="wiki">{{ recap.html }}</div>{% else %}<p class="tv-muted">Рекапа этой сессии пока нет.</p>{% endif %}
   {% if recap.npcs_html %}<h2>Кого встретили</h2><div class="wiki">{{ recap.npcs_html }}</div>{% endif %}
+  {% set fm = faction_moves(c.id, recap.row.number) %}{% if fm %}{% from "_faction_moves.html" import faction_moves_list %}<h2>Фракции</h2>{{ faction_moves_list(fm) }}{% endif %}
   {% else %}<p class="tv-muted">Такой сессии нет.</p>{% endif %}
 </div>
 

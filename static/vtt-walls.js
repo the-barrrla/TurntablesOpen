@@ -210,6 +210,7 @@ window.VTTWalls = function (api) {
     }
     h += '<label class="vtt-sel">КД <input type="number" min="1" max="40" inputmode="numeric" data-wdc="ac" value="' + (w.ac || '') + '"></label><label class="vtt-sel">Хиты <input type="number" min="1" max="10000" inputmode="numeric" data-wdc="hp" value="' + (w.hpm || '') + '" placeholder="нет"></label>';
     if (w.hpm) h += note(w.d === 'broken' ? 'сломана' : 'осталось ' + w.hp + ' из ' + w.hpm) + '<label class="vtt-sel">Урон <input type="number" min="1" inputmode="numeric" data-whit></label><button type="button" class="btn btn-small" data-w="hit">Ударить</button>';
+    if (api.toughBtn) h += api.toughBtn(w);                 // материал, порог и защита — static/vtt-break.js
     return h + '<button type="button" class="btn btn-small btn-ghost" data-w="del">' + ic('u-trash') + ' Удалить</button>';
   }
   api.subFor = function (tool) {

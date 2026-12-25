@@ -237,7 +237,8 @@
 .ml-tag { padding: .05em .55em; border-radius: var(--r-chip); font: var(--fs-2xs) var(--font-ui); background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--text); }
 .ml-dur { font: var(--fs-xs) var(--font-ui); color: var(--muted); font-variant-numeric: tabular-nums; }
 .ml-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .6rem .9rem; padding: .4rem .9rem .9rem; border-top: 1px solid var(--border); }
-.ml-form label { display: grid; gap: .25rem; font-size: var(--fs-sm); color: var(--muted); }
+.ml-form label { display: grid; align-content: end; gap: .25rem; margin: 0; font-size: var(--fs-sm); color: var(--muted); }
+.ml-form :is(input, .ps-btn) { min-height: var(--touch); margin-block: 0; padding-block: 0; }
 .ml-form .wide { grid-column: 1 / -1; }
 .ml-actions { grid-column: 1 / -1; display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
 .ml-pls { display: grid; gap: .6rem; }

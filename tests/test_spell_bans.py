@@ -44,8 +44,8 @@ def save(books_on=None, spells_on=None, marker=True):
 
 
 # ---------------------------------------------------------------- данные и настройки
-ok(len(D.SPELLS) == 514 and sum(n for n, _ in R.book_counts().values()) == 514 and R.book_counts()["scag"] == (0, 0),
-   "справочник: 514 заклинаний в 11 книгах, SCAG — без своих записей")
+ok(len(D.SPELLS) == 760 and sum(n for n, _ in R.book_counts().values()) == 760 and R.book_counts()["scag"] == (0, 0),
+   "справочник: 760 заклинаний в 18 книгах с заклинаниями, SCAG — без своих записей")
 ok(R.banned_ids({"xge"}, set()) == {s["id"] for s in D.SPELLS if s["book_id"] == "xge"} and R.banned_ids(set(), {"shield", "нет-такого"}) == {"shield"},
    "запрещённые: все заклинания выключенной книги и выключенные по одному (неизвестные ID отбрасываются)")
 forced = R.forced_grants()
@@ -55,9 +55,9 @@ ok("тифлинг" in forced["hellish-rebuke"] and any("Клятвопрест�
 c = camp()
 ok(c["spell_books_off"] == "" and c["spells_off"] == "" and not A.rules_of(c)["spells_banned"], "по умолчанию всё разрешено")
 html = gm.get(f"/campaign/{cid}/edit").get_data(as_text=True)
-ok('name="spell_rules"' in html and html.count('name="book_on"') == len(books_with_spells) and html.count('name="spell_on"') == 514
+ok('name="spell_rules"' in html and html.count('name="book_on"') == len(books_with_spells) and html.count('name="spell_on"') == 760
    and "выдаётся автоматически: тифлинг" in html and "всё равно будут выданы умениями" in html,
-   "в настройках кампании — книги, все 514 заклинаний и пометки о выдаваемых умениями")
+   "в настройках кампании — книги, все 760 заклинаний и пометки о выдаваемых умениями")
 
 ok(save(books_on=[b for b in books_with_spells if b != "xge"],
         spells_on=[i for i in D.SPELLS_BY_ID if i not in ("shield", "scorching-ray", "true-seeing", "hellish-rebuke", "thaumaturgy",

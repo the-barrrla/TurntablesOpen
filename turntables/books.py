@@ -27,6 +27,7 @@ from flask import abort, g, render_template, request, send_from_directory, url_f
 from markupsafe import Markup, escape
 
 from turntables import book_texts, gen_book, inventory
+from turntables.veils import BLANK
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS books (                 -- книги кампании
@@ -105,7 +106,8 @@ CREATE TABLE IF NOT EXISTS book_rev (              -- растёт при люб
     v           INTEGER NOT NULL DEFAULT 0
 );
 """
-COLORS = ("wine", "umber", "ink", "pine", "plum", "slate", "black")
+COLORS = ("wine", "umber", "ink", "pine", "plum", "slate", "black", "rose", "copper", "gold", "olive", "sea", "violet")
+OWN_COLOR = re.compile(r"#[0-9a-f]{6}")          # свой цвет обложки
 SIGNS = ("u-book", "u-eye", "u-flame", "u-leaf", "u-moon", "u-sun", "u-skull", "u-door-secret", "u-coins", "u-torch", "u-crown", "u-gem")
 STATES = ("on", "torn", "hidden")
 TITLE_MAX, AUTHOR_MAX, PAGE_TITLE_MAX, TEXT_MAX = 80, 80, 90, 40000
@@ -205,6 +207,26 @@ def install(a):
         """Имя героя для чужих глаз; тайного (загадка) не называем."""
         return "" if row is None or a.hero_secret(row) else row["name"]
 
+    # ---------- скрытое название (turntables/veils.py) ----------
+    def veiled(b):
+        """Книга глазами игроков: скрыто название — скрыт и автор."""
+        return b if a.veil_of("book", b["id"]) is None else dict(b, title=a.veil_name("book", b["id"], b["title"]), author="")
+
+    def tail(b):
+        """Для фразы после слова «книга»: «Название» или «без названия»."""
+        t = veiled(b)["title"]
+        return "без названия" if t == BLANK["book"] else f"«{t}»"
+
+    def quoted(b):
+        t = veiled(b)["title"]
+        return t if t == BLANK["book"] else f"«{t}»"
+
+    def name_by_id(bid):
+        b = get_db().execute("SELECT * FROM books WHERE id = ?", (bid,)).fetchone()
+        return veiled(b)["title"] if b else None
+
+    a.book_item_name = name_by_id
+
     # ---------- где что лежит ----------
     def refs():
         """{("book", номер) или ("sheet", uid): [где]} — вещи героев и общая добыча. На один запрос, до первой правки."""
@@ -294,7 +316,7 @@ def install(a):
 
     def player_view(b, w, preview=False):
         """Книга глазами игрока. preview — «Как видит игрок» у Мастера и телевизор: без закладок и своих листов."""
-        db, uid = get_db(), me()
+        b, db, uid = veiled(b), get_db(), me()
         fresh = set() if preview else {r[0] for r in db.execute(
             "SELECT f.page_id FROM book_fresh f JOIN book_pages p ON p.id = f.page_id WHERE p.book_id = ? AND f.user_id = ?", (b["id"], uid))}
         own, leaves = not preview and w["k"] == "hero" and w["uid"] == uid, []
@@ -329,7 +351,8 @@ def install(a):
 
     def gm_book(b, full=False):
         w, pages = where("book", b["id"]), pages_of(b["id"])
-        out = {"id": b["id"], "title": b["title"], "author": b["author"], "cover": cover(b), "access": b["access"], "tear": bool(b["tear"]),
+        v = a.veil_of("book", b["id"])
+        out = {"id": b["id"], "title": b["title"], "hid": v is not None, "alias": v or "", "author": b["author"], "cover": cover(b), "access": b["access"], "tear": bool(b["tear"]),
                "loc": {"k": w["k"], "id": w["id"], "name": w.get("name", "")}, "n": len(pages), "on": sum(p["st"] == "on" for p in pages)}
         if full:
             out["pages"] = [gm_page(p, True) for p in pages]
@@ -355,6 +378,7 @@ def install(a):
                 who.setdefault(r["b"], []).append(r["name"])
         books = []
         for r in db.execute("SELECT b.*, i.take FROM book_shelf_items i JOIN books b ON b.id = i.book_id WHERE i.shelf_id = ? ORDER BY i.sort, b.id", (s["id"],)):
+            r = dict(r, **{k: veiled(r)[k] for k in ("title", "author")})
             if where("book", r["id"])["k"] == "shelf":
                 books.append({"id": r["id"], "title": r["title"], "author": r["author"], "cover": cover(r), "take": bool(r["take"]), "who": who.get(r["id"], [])})
         return {"id": s["id"], "cid": s["campaign_id"], "name": s["name"], "place": s["place"], "books": books,
@@ -499,7 +523,7 @@ def install(a):
                              (cid, name, ikind, qty, weight, data, a.now())).lastrowid
             snap._add(f"row:loot:{lid}", None)
             loot = True
-            a.fx_event(cid, "loot", sub=f"«{name}»" if kind == "book" else name, **a.loot_card_one([(name, ikind, 1, weight, json.loads(data))]))
+            a.fx_event(cid, "loot", sub=f"«{name}»" if kind == "book" and name != BLANK["book"] else name, **a.loot_card_one([(name, ikind, 1, weight, json.loads(data))]))
         elif to["k"] == "shelf":
             sort = (db.execute("SELECT MAX(sort) FROM book_shelf_items WHERE shelf_id = ?", (to["id"],)).fetchone()[0] or 0) + 1
             db.execute("INSERT INTO book_shelf_items (book_id, shelf_id, take, sort) VALUES (?, ?, 1, ?)", (ref, to["id"], sort))
@@ -798,7 +822,7 @@ def install(a):
         if st == "on" and p["st"] != "on" and who:
             db.executemany("INSERT OR IGNORE INTO book_fresh (page_id, user_id) VALUES (?, ?)", [(p["id"], u) for u in who])
             if w["k"] != "shelf":
-                toast(who, f"«{b['title']}»: новая страница", f"{home(cid)}#tome-read-{b['id']}-{p['uid']}", hero=w["id"])
+                toast(who, f"{quoted(b)}: новая страница", f"{home(cid)}#tome-read-{b['id']}-{p['uid']}", hero=w["id"])
         if back:
             log(cid, f"«{b['title']}»: лист возвращён Мастеру", snap, gm_only=True)
         elif who:
@@ -858,7 +882,7 @@ def install(a):
         if "tear" in s:
             cols["tear"] = int(bool(s["tear"]))
         cv = s.get("cover") or {}
-        if cv.get("c") in COLORS:
+        if cv.get("c") in COLORS or OWN_COLOR.fullmatch(str(cv.get("c"))):
             cols["color"] = cv["c"]
         if cv.get("ic") in SIGNS:
             cols["icon"] = cv["ic"]
@@ -866,13 +890,16 @@ def install(a):
             cols["img"] = clean_img(cv["img"])
         if cols:
             db.execute("UPDATE books SET " + ", ".join(f"{k} = ?" for k in cols) + ", updated_at = ? WHERE id = ?", (*cols.values(), a.now(), b["id"]))
-        if cols.get("title", b["title"]) != b["title"]:          # вещь зовётся так же, как книга
+        if "hide" in s:
+            a.veil_set("book", b["id"], bool(s["hide"]), s.get("alias"))
+        was, b = b, get_book(b["id"])
+        if refs().get(("book", b["id"])):                        # вещь зовётся так же, как книга
             for w in refs().get(("book", b["id"]), []):
                 db.execute("UPDATE items SET name = ? WHERE id = ?" if w["k"] == "hero" else "UPDATE loot SET name = ? WHERE id = ?",
-                           (cols["title"], w.get("iid") or w.get("lid")))
+                           (veiled(b)["title"], w.get("iid") or w.get("lid")))
         w = where("book", b["id"])
-        if cols.get("access") == "party" and b["access"] != "party" and w["k"] == "hero":
-            toast([u for u in players(cid) if u != w["uid"]], f"Можно читать: «{cols.get('title', b['title'])}»", f"{home(cid)}#tome-read-{b['id']}")
+        if cols.get("access") == "party" and was["access"] != "party" and w["k"] == "hero":
+            toast([u for u in players(cid) if u != w["uid"]], f"Можно читать: книга {tail(b)}", f"{home(cid)}#tome-read-{b['id']}")
         touch(cid)
         return {"full": b["id"]}
 
@@ -882,14 +909,14 @@ def install(a):
         w, to, snap = where("book", b["id"]), target(cid, m.get("loc")), a.Snapshot()
         if (w["k"], w["id"]) == (to["k"], to["id"]):
             return {"full": b["id"]}
-        put(cid, "book", b["id"], b["title"], to, snap)
-        found_toast(cid, to, f"Вам: книга «{b['title']}»", f"{home(cid)}#tome-read-{b['id']}")
+        put(cid, "book", b["id"], veiled(b)["title"], to, snap)
+        found_toast(cid, to, f"Вам: книга {tail(b)}", f"{home(cid)}#tome-read-{b['id']}")
         if to["k"] == "hero":
-            log(cid, f"{to['row']['name']}: получена книга «{b['title']}»", snap)
+            log(cid, f"{to['row']['name']}: получена книга {tail(b)}", snap)
         elif to["k"] == "loot":
-            log(cid, f"В общую добычу: книга «{b['title']}»", snap)
+            log(cid, f"В общую добычу: книга {tail(b)}", snap)
         else:
-            log(cid, f"Книга «{b['title']}»: " + ("убрана к Мастеру" if to["k"] == "gm" else "поставлена на полку"), snap, gm_only=w["k"] != "hero")
+            log(cid, (f"Книга {tail(b)}: " if w["k"] == "hero" else f"Книга «{b['title']}»: ") + ("убрана к Мастеру" if to["k"] == "gm" else "поставлена на полку"), snap, gm_only=w["k"] != "hero")
         touch(cid)
         return {"full": b["id"]}
 
@@ -924,6 +951,7 @@ def install(a):
         for p in pages_of(b["id"]):
             get_db().execute("INSERT INTO book_pages (book_id, uid, sort, title, text, img, st) VALUES (?, ?, ?, ?, ?, ?, ?)",
                              (bid, "p" + secrets.token_hex(8), p["sort"], p["title"], p["text"], p["img"], p["st"]))
+        a.veil_copy("book", b["id"], bid)
         touch(to, heavy=False)
         return {"made": {"k": "book", "id": bid}} if away else {"full": bid, "made": {"k": "book", "id": bid}}
 
@@ -1048,20 +1076,20 @@ def install(a):
             raise Refused("Этой книги на полке уже нет.")
         if not w["take"]:
             raise Refused("Эта книга остаётся на полке.")
-        put(cid, "book", b["id"], b["title"], {"k": "hero", "id": hero["id"]}, snap)
+        put(cid, "book", b["id"], veiled(b)["title"], {"k": "hero", "id": hero["id"]}, snap)
         tell_gm(cid, f"{hero['name']}: взята книга «{b['title']}»")
         name = open_name(hero)
-        toast(players(cid), f"{name}: книга «{b['title']}» снята с полки" if name else f"С полки снята книга «{b['title']}»", home(cid))
-        log(cid, f"{hero['name']}: с полки взята книга «{b['title']}»", snap)
+        toast(players(cid), f"{name}: книга {tail(b)} снята с полки" if name else f"С полки снята книга {tail(b)}", home(cid))
+        log(cid, f"{hero['name']}: с полки взята книга {tail(b)}", snap)
         touch(cid)
-        return {"say": f"«{b['title']}» теперь в вашей сумке"}
+        return {"say": f"{quoted(b)} теперь в вашей сумке"}
 
     def pl_move(cid, m):
         """Отдать книгу или лист другому герою или положить в общую добычу."""
         kind = "sheet" if m.get("sheet") else "book"
         if kind == "book":
             b = in_campaign(cid, m.get("book"))
-            ref, name, what = b["id"], b["title"], f"книга «{b['title']}»"
+            ref, name, what = b["id"], veiled(b)["title"], f"книга {tail(b)}"
             link = f"{home(cid)}#tome-read-{ref}"
         else:
             p = get_page(m["sheet"])
@@ -1095,7 +1123,7 @@ def install(a):
         db.execute("UPDATE book_pages SET st = 'on' WHERE id = ?", (p["id"],))
         db.executemany("INSERT OR IGNORE INTO book_fresh (page_id, user_id) VALUES (?, ?)", [(p["id"], u) for u in readers(b, bw) if u != me()])
         tell_gm(cid, f"{hero['name']}: лист вложен в «{b['title']}»", f"{url_for('books_page', cid=cid)}#tome-book-{b['id']}-{p['uid']}")
-        log(cid, f"{hero['name']}: лист вложен в книгу «{b['title']}»", snap)
+        log(cid, f"{hero['name']}: лист вложен в книгу {tail(b)}", snap)
         touch(cid)
         return {}
 
@@ -1112,7 +1140,7 @@ def install(a):
         put(cid, "sheet", p["uid"], SHEET, {"k": "hero", "id": w["id"]}, snap)
         tell_gm(cid, f"{hero['name']}: вырван лист" + (f" «{p['title']}»" if p["title"] else "") + f" из «{b['title']}»",
                 f"{url_for('books_page', cid=cid)}#tome-book-{b['id']}-{p['uid']}")
-        log(cid, f"{hero['name']}: вырван лист из книги «{b['title']}»", snap)
+        log(cid, f"{hero['name']}: вырван лист из книги {tail(b)}", snap)
         touch(cid)
         return {"say": "Лист теперь в вашей сумке"}
 
@@ -1172,10 +1200,16 @@ def install(a):
         if b["img"]:
             face = Markup('<img class="tome-c-img" src="{}" alt="">').format(img_url(b["img"], "mini" in cls))
         else:
-            longest = max((len(x) for x in b["title"].split()), default=1)
-            face = Markup('<span class="tome-c-frame"></span><span class="tome-c-sign">{}</span><span class="tome-c-title" style="font-size:{:.1f}cqw">{}</span>').format(
-                a.icon(b["icon"]), max(6, min(11, 112 / longest)), b["title"])
-        return Markup('<span class="tome-cover tome-c-{} {}" aria-hidden="true"><span class="tome-c-in">{}</span></span>').format(b["color"], cls, face)
+            title = "" if b["title"] in (BLANK["book"], "Без названия") else b["title"]        # названия нет или оно скрыто — обложка без надписи
+            longest = max((len(x) for x in title.split()), default=1)
+            face = Markup('<span class="tome-c-frame"></span><span class="tome-c-sign">{}</span>').format(a.icon(b["icon"]))
+            if title:
+                face += Markup('<span class="tome-c-title" style="font-size:{:.1f}cqw">{}</span>').format(max(6, min(11, 112 / longest)), title)
+        skin, css = b["color"], ""
+        if OWN_COLOR.fullmatch(skin):          # свой цвет; знак тёмный или светлый — как B.skin
+            r, g_, b_ = (int(skin[i:i + 2], 16) for i in (1, 3, 5))
+            skin, css = "own", Markup(' style="--cv:{};--cink:{}"').format(skin, "#2a1b10" if r * .299 + g_ * .587 + b_ * .114 > 140 else "#fbeed3")
+        return Markup('<span class="tome-cover tome-c-{} {}"{} aria-hidden="true"><span class="tome-c-in">{}</span></span>').format(skin, cls, css, face)
 
     def thumb_html(p):
         """Миниатюра страницы; та же разметка — B.thumb."""
@@ -1190,12 +1224,15 @@ def install(a):
             b = db.execute("SELECT * FROM books WHERE id = ?", (data["book"],)).fetchone()
             if b is None:
                 return None
+            hid = admin and a.veil_of("book", b["id"]) is not None
+            b = b if admin else veiled(b)
             can = admin or can_read(b)       # чужую сумку видно, но книгу в ней не открыть: и своя картинка обложки закрыта
-            out = {"kind": "book", "id": b["id"], "cid": b["campaign_id"], "name": b["title"], "sub": b["author"], "read": can, "new": 0,
+            out = {"kind": "book", "id": b["id"], "cid": b["campaign_id"], "name": b["title"], "sub": "Название скрыто от игроков" if hid else b["author"], "read": can, "new": 0,
                    "pic": cover_html(b if can else dict(b, img=""), "mini")}
             if admin:
                 n, on = db.execute("SELECT COUNT(*), COALESCE(SUM(st = 'on'), 0) FROM book_pages WHERE book_id = ?", (b["id"],)).fetchone()
                 out["pages"] = "пустая" if not n else f"{n} {plural(n, 'страница', 'страницы', 'страниц')}" if n == on else f"{on} из {n} открыто"
+                out["pages"] += " · название скрыто" if hid else ""
             else:
                 out["new"] = db.execute("SELECT COUNT(*) FROM book_fresh f JOIN book_pages p ON p.id = f.page_id WHERE p.book_id = ? AND f.user_id = ? AND p.st = 'on'",
                                         (b["id"], me())).fetchone()[0]
@@ -1222,7 +1259,7 @@ def install(a):
         for b in db.execute("SELECT * FROM books WHERE campaign_id = ? AND access = 'party' ORDER BY title COLLATE NOCASE", (cid,)).fetchall():
             w = where("book", b["id"])
             if w["k"] == "hero" and w["uid"] != me():
-                row = hero_row(w["id"])
+                row, b = hero_row(w["id"]), veiled(b)
                 n = db.execute("SELECT COUNT(*) FROM book_fresh f JOIN book_pages p ON p.id = f.page_id WHERE p.book_id = ? AND f.user_id = ?", (b["id"], me())).fetchone()[0]
                 out.append({"k": "book", "id": b["id"], "name": b["title"], "sub": ("Книга: " + open_name(row)) if open_name(row) else b["author"], "pic": cover_html(b, "mini"), "new": n})
         return out

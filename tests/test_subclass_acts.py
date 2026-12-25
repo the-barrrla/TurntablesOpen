@@ -136,6 +136,13 @@ uw = next((m for m in gst().get("marks") or [] if m.get("sp") == "unsettling_wor
 ok(uw and uw["k"] == "die" and uw["die"] == "к6" and uw.get("neg") and uw.get("scope") == "save" and uw.get("uses") == 1,
    f"на цели — −к6 к одному спасброску: {uw}")
 ok(spent("inspiration") == 1, "потрачено Вдохновение барда")
+# кость ждёт спасброска только до начала следующего хода барда («Котёл Таши», с. 30), а не минуту
+ok((uw.get("until") or {}).get("when") == "start" and not uw.get("rounds"), f"метка — до начала следующего хода барда: {uw}")
+gm.post(f"/campaign/{cid}/combat", data={"csrf_token": gm.t, "action": "next"})
+ok(any(m.get("sp") == "unsettling_words" for m in gst().get("marks") or []), "в ход цели метка ещё на ней")
+gm.post(f"/campaign/{cid}/combat", data={"csrf_token": gm.t, "action": "next"})
+ok(q("SELECT turn FROM combats")[0]["turn"] == 0 and not any(m.get("sp") == "unsettling_words" for m in gst().get("marks") or []),
+   f"начался ход барда, спасброска не было — кость сгорела: {gst().get('marks')}")
 
 # Направленный удар: +10 к одной атаке, после броска метка снята
 become("cleric", "war", 6)

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ru" class="print-page">
+<head>
+{% include "_print_head.html" %}
+<title>{{ row.name }} — печать</title>
+<style>.sb-page .small { font-size: 1em; }</style>
+</head>
+<body>
+{# Лист напарника на бумагу (turntables/sidekicks.py): статблок, умения класса, заклинания #}
+<header class="pr-bar"><div><h1>{{ row.name }}</h1><p>Лист напарника</p></div>
+  <div class="pr-acts"><a href="{{ url_for('pal_sheet', nid=row.id) }}">← лист напарника</a><button type="button" class="pr-btn" data-print>Печать</button></div></header>
+<main class="pr-sheet pr-flow sb-page">
+  {% with frag=True, tv=True, sb=sb if pal.magic else dict(sb, con_save='') %}{% include "_statblock.html" %}{% endwith %}
+  <article class="statblock">
+    <h3 class="sb-h">Умения класса</h3>
+    {% for f in pal.features %}<div class="sb-feat"><b class="sb-fn">{{ f.n }}{% if f.econ %} <span class="sb-use">({{ {'bonus': 'бонусное действие', 'reaction': 'реакция', 'action': 'действие'}[f.econ] }})</span>{% endif %}.</b> <span class="sb-line">{{ f.l }}</span></div>{% endfor %}
+    <div class="sb-feat"><b class="sb-fn">Кости хитов.</b> <span class="sb-line">{{ pal.dice }}к{{ pal.die }}</span></div>
+    {% if pal.presets %}{% for r in pal.presets %}<div class="sb-feat"><b class="sb-fn">{{ r.name }}.</b> <span class="sb-line">{{ '○ ' * r.max }}</span></div>{% endfor %}{% endif %}
+    {% if spells %}
+    <h3 class="sb-h">Заклинания: Сл {{ pal.magic.dc }}, атака {{ pal.magic.attack|replace('-', '−') }}</h3>
+    {% for lv, list in spells %}<div class="sb-feat"><b class="sb-fn">{{ 'Заговоры' if not lv else lv ~ ' круг' }}{% if lv and pal.slots|length >= lv %} <span class="sb-use">{{ '○ ' * pal.slots[lv - 1] }}</span>{% endif %}.</b> <span class="sb-line">{{ list|map(attribute='name')|join(', ') }}</span></div>{% endfor %}
+    {% endif %}
+  </article>
+</main>
+</body>
+</html>

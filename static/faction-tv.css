@@ -1,0 +1,8 @@
+/* «Новое звание» (static/faction-tv.js): слова и герб поверх холста; размеры — доли ширины сцены, как в tv-stage.css */
+.fct-rank { position: absolute; inset: 14% 8% auto; display: grid; justify-items: center; }
+.fct-crest { width: 17cqw; height: 19.7cqw; object-fit: contain; filter: drop-shadow(0 1cqw 1.4cqw rgb(0 0 0 / .6)); animation: fct-crest 1.5s cubic-bezier(.3, .9, .35, 1) both; animation-delay: calc(.4s - var(--age, 0s)); }
+.fct-rank .stg-sub { margin-top: 1cqw; }
+.fct-rank .stg-rule { margin: .7cqw auto .6cqw; }
+.fct-title { display: block; font-size: calc(var(--fs) * 1cqw); line-height: 1.1; font-weight: 700; color: #ffd89a; text-wrap: balance; overflow-wrap: anywhere; animation: stg-word .9s cubic-bezier(.2, .8, .3, 1) both; animation-delay: calc(var(--at, 0s) - var(--age, 0s)); }
+@keyframes fct-crest { from { opacity: 0; translate: 0 -26cqw; } 60% { opacity: 1; } }
+.stg.still :is(.fct-crest, .fct-title) { animation: none; }

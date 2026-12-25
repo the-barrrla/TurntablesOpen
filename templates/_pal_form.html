@@ -1,0 +1,72 @@
+{# Окно «Сделать напарником» (turntables/sidekicks.py, static/pals.js): любой выбор — форма уходит на /pal/form и приходит заново, числа считает сервер. #}
+{% set K = R.CLASSES %}
+<form class="pal-form plates" method="post" action="{{ url_for('pal_make') }}" data-pal-form="{{ url_for('pal_form') }}" autocomplete="off">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% if npc %}<input type="hidden" name="npc" value="{{ npc.id }}">{% endif %}
+  <input type="hidden" name="ref" value="{{ ref }}"><input type="hidden" name="pick_was" value="{{ pick }}">
+  <header class="pal-h">{{ icon('u-users') }}<h2 id="pal-dlg-t">{{ 'Изменить напарника' if was else 'Сделать напарником' }}</h2>{% if npc %}<span>{{ npc.name }}</span>{% endif %}
+    <button type="button" class="rq-dlg-x" data-close-dialog aria-label="Закрыть">×</button></header>
+
+  {% if not npc %}
+  <div class="pal-2">
+    <label>Имя<input name="name" maxlength="80" value="{{ name }}" required></label>
+    <label>Кампания<select name="campaign">{% for c in camps %}<option value="{{ c.id }}"{{ ' selected' if c.id == cid }}>{{ campaign_title(c) }}</option>{% endfor %}</select></label>
+  </div>
+  {% endif %}
+
+  {% if not s %}
+  <label class="pal-pick">Существо из бестиария<input name="pick" value="{{ pick }}" data-suggest-src="{{ url_for('bestiary_picker') }}" placeholder="Гоблин, волк, разведчик…"></label>
+  {% if why %}<p class="pal-err">{{ icon('u-warning') }} {{ why }}</p>{% endif %}
+  <div class="row pal-foot"><button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button></div>
+  {% else %}
+  <input type="hidden" name="cls_was" value="{{ s.cls }}">
+  <div class="pal-cls" role="radiogroup" aria-label="Класс напарника">
+    {% for k, c in K.items() %}{% set no = k not in fits %}
+    <label class="pal-card plate{{ ' off' if no }}"><input type="radio" name="cls" value="{{ k }}"{{ ' checked' if k == s.cls }}{{ ' disabled' if no }}>
+      {{ icon(c.icon) }}<b>{{ c.name }}</b><span>{{ 'Не говорит ни на одном языке' if no else c.about }}</span></label>
+    {% endfor %}
+  </div>
+  {% if K[s.cls].roles %}
+  <div class="pal-role" role="radiogroup" aria-label="Роль">
+    {% for k, n, about in K[s.cls].roles %}<label class="plate"><input type="radio" name="role" value="{{ k }}"{{ ' checked' if k == s.role }}><span><b>{{ n }}</b><small>{{ about }}</small></span></label>{% endfor %}
+  </div>
+  {% endif %}
+
+  {% set taken = s.skills|length %}{% set free = K[s.cls].skills|reject('in', known)|list %}{% set need = [K[s.cls].n_skills, free|length]|min %}
+  <div class="pal-2 three">
+    <label>Уровень<select name="lv">{% for i in range(1, 21) %}<option value="{{ i }}"{{ ' selected' if i == s.lv }}>{{ i }}{{ ', средний по отряду' if i == mean }}</option>{% endfor %}</select></label>
+    <label>Ведёт игрок<select name="lead"><option value="">Никто, ходит Мастер</option>{% for i, n in leads %}<option value="{{ i }}"{{ ' selected' if i == s.lead }}>{{ n }}</option>{% endfor %}</select></label>
+    <label>Спасбросок<select name="save">{% for k in K[s.cls].saves %}<option value="{{ k }}"{{ ' selected' if k == s.save }}>{{ R.AB_NAME[k] }}</option>{% endfor %}</select></label>
+    <div class="pal-f"><span class="pal-lbl">Навыки</span>
+      <details class="pal-sel" data-pal-keep="skills"><summary><span data-pal-sum>{{ taken }} из {{ need }}{% if taken %}: {% for k in s.skills %}{{ R.SKILLS[k].name }}{{ ', ' if not loop.last }}{% endfor %}{% endif %}</span></summary></details></div>
+  </div>
+  <div class="pal-chips" data-pal-body="skills" data-pal-max="{{ need }}">
+    {% for k in free|sort %}<label class="plate"><input type="checkbox" name="skills" value="{{ k }}"{{ ' checked' if k in s.skills }}><span>{{ R.SKILLS[k].name }}</span></label>{% endfor %}
+    {% if known %}<p class="muted small">Уже владеет: {% for k in known %}{{ R.SKILLS[k].name }}{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+  </div>
+
+  <dl class="pal-sum">
+    {% set hp0 = R.hp_of(base) %}
+    <div><dt>Хиты</dt><dd>{% if hp0 != pal.hp %}{{ hp0 }} <i>→</i> {% endif %}{{ pal.hp }}</dd></div>
+    <div><dt>КД</dt><dd>{% if base.ac|string != pal.ac|string %}{{ base.ac }} <i>→</i> {% endif %}{{ pal.ac }}</dd></div>
+    <div><dt>Мастерство</dt><dd>{% if pal.prof != 2 %}+2 <i>→</i> {% endif %}+{{ pal.prof }}</dd></div>
+    <div><dt>Кости хитов</dt><dd>{% if hd0[0] != pal.dice %}{{ hd0[0] }} <i>→</i> {% endif %}{{ pal.dice }}<small>к{{ pal.die }}</small></dd></div>
+  </dl>
+
+  <details class="pal-gear" data-pal-keep="gear"><summary>Снаряжение{{ ' и существо' if npc }}</summary>
+    <div class="pal-2">
+      {% if npc %}<label>Существо из бестиария<input name="pick" value="{{ pick }}" data-suggest-src="{{ url_for('bestiary_picker') }}"></label>{% else %}<input type="hidden" name="pick" value="{{ pick }}">{% endif %}
+      <label>Доспех<select name="armor"><option value="">Как в статблоке{{ ': ' ~ base.ac_note if base.ac_note }}</option>{% for a in armors %}<option value="{{ a.id }}"{{ ' selected' if a.id == s.armor }}>{{ a.name }}</option>{% endfor %}</select></label>
+    </div>
+    <div class="pal-chips">
+      {% if R.can_shield(s) %}<label class="plate"><input type="checkbox" name="shield" value="1"{{ ' checked' if s.shield }}><span>Щит</span></label>{% endif %}
+      {% for cat, title in (('simple', 'Простое оружие'), ('martial', 'Воинское оружие'), ('special', 'Особое оружие')) %}{% set part = arms|selectattr('category', 'eq', cat)|list %}{% if part %}<h3>{{ title }}</h3>{% endif %}
+      {% for w in part %}<label class="plate"><input type="checkbox" name="weapons" value="{{ w.id }}"{{ ' checked' if w.id in s.weapons }}><span>{{ w.name }}</span></label>{% endfor %}{% endfor %}
+    </div>
+  </details>
+  <label class="switch sw-line pal-show"><input type="checkbox" name="show" value="1"{{ ' checked' if show }}><span class="slider"></span> Открыть всем имя и портрет</label>
+
+  <p class="pal-err" role="alert" data-pal-err hidden></p>
+  <div class="row pal-foot"><button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button><button class="btn">{{ 'Сохранить' if was else 'Взять в отряд' }}</button></div>
+  {% endif %}
+</form>

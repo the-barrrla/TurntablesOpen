@@ -214,3 +214,37 @@
 - `sounds/quill.mp3` — журнал: новая запись («ElevenLabs 3»).
 - `sounds/setaside.mp3` — журнал: запись отложена («ElevenLabs 4»).
 - `sounds/reopen.mp3` — журнал: запись снова открыта («ElevenLabs 3»).
+
+«Сцены за столом» на телевизоре, 24 декабря 2026 года, ElevenLabs: звуки — Sound Effects v3, мелодии прибытия, павших и титров — Eleven Music v2.5. Описания — `docs/proposals/sounds-ai/tools/prompts_eleven13.json`, сборка по мигам сцены — `eleven_stage.py`.
+
+- `sounds/stage-foe-dragon.mp3` — появление врага: дракон и гидра.
+- `sounds/stage-foe-beast.mp3` — зверь, птица, ящер.
+- `sounds/stage-foe-crawl.mp3` — змея, паук, рой, слизь.
+- `sounds/stage-foe-mind.mp3` — бехолдер и пожиратель разума.
+- `sounds/stage-foe-deep.mp3` — кракен и морские чудовища.
+- `sounds/stage-foe-giant.mp3` — великан и тролль.
+- `sounds/stage-foe-fiend.mp3` — демон и чёрт.
+- `sounds/stage-foe-dead.mp3` — нежить.
+- `sounds/stage-foe-holy.mp3` — ангел и сфинкс.
+- `sounds/stage-foe-fey.mp3` — феи, древни, ведьмы.
+- `sounds/stage-foe-iron.mp3` — голем и механизмы.
+- `sounds/stage-foe-storm.mp3` — элементали.
+- `sounds/stage-foe-folk.mp3` — разбойники, рыцари, маги.
+- `sounds/stage-arrive.mp3` — прибытие в новое место.
+- `sounds/stage-timer.mp3` — отсчёт начался.
+- `sounds/stage-tick.mp3` — последние десять секунд отсчёта.
+- `sounds/stage-over-candle.mp3` — свеча погасла.
+- `sounds/stage-over-glass.mp3` — песок кончился.
+- `sounds/stage-over-fuse.mp3` — бочка взорвалась.
+- `sounds/stage-over-flood.mp3` — вода дошла до потолка.
+- `sounds/stage-over-dawn.mp3` — взошло солнце.
+- `sounds/stage-doom.mp3` — часы беды: новое деление.
+- `sounds/stage-doom-full.mp3` — часы беды: полный круг.
+- `sounds/stage-voice-ghost.mp3` — голос из темноты: призрак.
+- `sounds/stage-voice-hell.mp3` — преисподняя.
+- `sounds/stage-voice-holy.mp3` — божество.
+- `sounds/stage-voice-wild.mp3` — лес.
+- `sounds/stage-voice-deep.mp3` — бездна.
+- `sounds/stage-fallen.mp3` — небо павших.
+- `sounds/stage-credits.mp3` — титры сессии.
+- `sounds/valhalla.mp3` — «Воины Валгаллы»: рог и ответ рога (ElevenLabs, круг 14, `eleven_band.py`).

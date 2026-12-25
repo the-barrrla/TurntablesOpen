@@ -2,6 +2,7 @@
 {% block title %}На решение{% endblock %}
 {% macro when(ts) %}{{ ts[8:10] }}.{{ ts[5:7] }} {{ ts[11:16] }}{% endmacro %}
 {% from "_lock_rows.html" import lock_rows with context %}
+{% from "_break_ask.html" import ask_facts with context %}
 {% block content %}
 <div class="rul-page" id="rulings-page" data-ids="{{ ids|join(',') }}">
   <header class="rul-head">
@@ -37,13 +38,13 @@
       <article class="rul-q" id="q-{{ qn.id }}">
         <div class="rq-meta">
           <span class="rul-chip">{{ qn.place or qn.kind_name }}</span>
-          {% if qn.mode and not qn.lock %}<span class="rul-chip rc-{{ qn.mode }}">{{ qn.mode_name }}</span>{% endif %}
+          {% if qn.mode and not qn.lock and qn.kind != 'tool' %}<span class="rul-chip rc-{{ qn.mode }}">{{ qn.mode_name }}</span>{% endif %}
           <span class="muted small">{{ when(qn.created_at) }}</span>
         </div>
         {% if qn.lock %}<div class="lk-box">{{ lock_rows(qn, open=qn.head|length <= 3) }}</div>{% endif %}
         {% if qn.lock and qn.kind == 'edit' and qn.pts %}<p class="small lk-bad">После этого в листе будет не по правилам:</p>{% endif %}
         <ul class="rq-items"{{ ' hidden' if qn.lock and (qn.kind != 'edit' or not qn.pts) }}>
-          {% for p in qn.pts %}<li>{{ icon('u-warning') }}<span>{{ p.text }}{% if qn.kind == 'ref' and '/' in p.sec %} <a class="small" href="{{ url_for('ref_section', sec=p.sec.split('/', 1)[0], rid=p.sec.split('/', 1)[1]) }}">к карточке →</a>{% elif gr.hero and p.sec %} <a class="small" href="{{ url_for('character_edit', cid=gr.hero.id) }}#sec-{{ p.sec }}">к разделу листа →</a>{% endif %}</span></li>{% endfor %}
+          {% for p in qn.pts %}<li>{{ icon('u-levelup' if qn.kind == 'pal' else 'u-wrench' if qn.kind == 'tool' else 'u-warning') }}<span>{{ p.text }}{% if qn.kind == 'ref' and '/' in p.sec %} <a class="small" href="{{ url_for('ref_section', sec=p.sec.split('/', 1)[0], rid=p.sec.split('/', 1)[1]) }}">к карточке →</a>{% elif gr.hero and p.sec %} <a class="small" href="{{ url_for('character_edit', cid=gr.hero.id) }}#sec-{{ p.sec }}">к разделу листа →</a>{% endif %}</span></li>{% endfor %}
         </ul>
         {% if qn.changes %}
         <details class="rq-diff"{% if qn.changes|length <= 4 %} open{% endif %}><summary>Было → стало</summary>
@@ -53,13 +54,14 @@
         {% if qn.kind == 'action' %}<p class="muted small">Действие уже записано в лог. Если не разрешаете, отмените его там (↶), и игрок получит ваш комментарий.</p>{% endif %}
         <form method="post" action="{{ url_for('ruling_decide', rid=qn.id) }}" class="rq-form">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          {% if qn.kind == 'tool' %}<div class="bkt-facts">{{ ask_facts(break_ruling(qn.id)) }}</div>{% endif %}
           <input name="comment" maxlength="400" placeholder="Комментарий игроку (необязательно)" aria-label="Комментарий игроку">
           <div class="rq-btns">
             {% if qn.kind == 'ref' %}<button class="btn" name="action" value="accept">✓ Спасибо, поправлю</button>
             <button class="btn btn-ghost" name="action" value="return">Это не ошибка</button>
             {% else %}
             {% if qn.lock %}<button class="btn" name="action" value="accept"{% if qn.allows %} data-tip="Принять правку|нарушения правил станут хоумрулом и больше не всплывут"{% endif %}>✓ Принять</button>
-            {% else %}<button class="btn" name="action" value="accept" data-tip="Навсегда|больше не всплывёт, даже если после повышения лишнего останется столько же">✓ {{ 'Принять и применить' if qn.held else 'Принять' }}{{ ' навсегда' if qn.allows }}</button>{% endif %}
+            {% else %}<button class="btn" name="action" value="accept"{% if qn.kind not in ('pal', 'tool') %} data-tip="Навсегда|больше не всплывёт, даже если после повышения лишнего останется столько же"{% endif %}>✓ {{ 'Принять и применить' if qn.held else 'Принять' }}{{ ' навсегда' if qn.allows }}</button>{% endif %}
             {% if qn.allows %}<button class="btn btn-ghost" name="action" value="accept_once" data-tip="Разово|только ровно этот пункт; если он изменится (новое число, новое имя), игрок спросит снова">Разово</button>{% endif %}
             {% if qn.held %}<button class="btn btn-danger" name="action" value="reject">{{ 'Не принимать' if qn.lock else 'Отклонить' }}</button>
             {% else %}<button class="btn btn-ghost" name="action" value="return">{{ 'Не разрешаю' if qn.kind == 'action' else 'Вернуть на исправление' }}</button>

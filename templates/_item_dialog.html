@@ -24,10 +24,10 @@
     </div>
 
     <div class="id-card">
-      <div class="la-line">
-        <input class="la-name" name="name" required maxlength="80" placeholder="Название предмета" aria-label="Название" autocomplete="off">
-        <label class="la-qty" title="Сколько штук"><span>×</span><input name="qty" type="number" min="0" value="1" inputmode="numeric" aria-label="Количество"></label>
-        <label class="la-w" title="Вес одной штуки"{{ '' if inv.weight_show else ' hidden' }}><input name="weight" inputmode="decimal" value="0" aria-label="Вес"><span>фнт.</span></label>
+      <div class="id-row id-main">
+        <label class="id-f grow">Название <input class="la-name" name="name" required maxlength="80" placeholder="Название предмета" autocomplete="off"></label>
+        <label class="id-f id-num">Количество <input name="qty" type="number" min="0" value="1" inputmode="numeric"></label>
+        <label class="id-f id-num id-w" title="Вес одной штуки"{{ '' if inv.weight_show else ' hidden' }}>Вес, фнт. <input name="weight" inputmode="decimal" value="0"></label>
       </div>
       <div class="id-kinds" role="radiogroup" aria-label="Тип предмета">
         {% for k, n in item_kinds %}<label class="kd-chip"><input type="radio" name="kind" value="{{ k }}"{{ ' checked' if loop.first }}><span>{{ icon(kind_icons.get(k, 'u-chest')) }} {{ n }}</span></label>{% endfor %}
@@ -110,6 +110,21 @@
       </div>
     </fieldset>
 
+    {% if food_on(ch.campaign_id) %}{# еда (turntables/food.py): сытость, срок хранения и сколько дней уже прошло #}
+    <fieldset class="id-card f-food">
+      <legend>{{ icon('u-food') }} Еда</legend>
+      <input type="hidden" name="food_form" value="1">
+      <label class="switch sw-line"><input type="checkbox" name="food_on" value="1"><span class="slider"></span> Это можно съесть</label>
+      <div class="id-row" data-food-row>
+        <label class="id-f small-f">Сытость <input name="food_pts" type="number" min="1" max="999" inputmode="numeric" value="10"></label>
+        <label class="id-f small-f">Хранится дней <input name="food_days" type="number" min="0" max="9999" inputmode="numeric" placeholder="не портится"></label>
+        <label class="id-f small-f">Прошло дней <input name="food_age" type="number" min="0" max="9999" inputmode="numeric" placeholder="0"></label>
+        <label class="id-f grow">Качество <select name="food_q">{% for k, n in food_quality %}<option value="{{ k }}"{{ ' selected' if k == 2 }}>{{ n }}</option>{% endfor %}</select></label>
+      </div>
+      <p class="muted small" data-food-now></p>
+    </fieldset>
+    {% endif %}
+
     <textarea class="la-notes id-notes" name="notes" rows="2" maxlength="1000" placeholder="Описание или заметки (необязательно): светится в темноте, гравировка «Для М.»…" aria-label="Заметки"></textarea>
     {% if is_admin %}<label class="check id-all" hidden><input type="checkbox" name="for_all" value="1" checked> Название и описание из справочника менять у всех</label>{% endif %}
     <datalist id="dtypes">{% for t in damage_types %}<option value="{{ t }}">{% endfor %}</datalist>
@@ -164,7 +179,29 @@
     f.querySelector('.f-weapon').hidden = k !== 'weapon';
     f.querySelector('.f-armor').hidden = !(k === 'armor' || k === 'shield');
     f.querySelector('.f-use').hidden = !(k === 'consumable' || k === 'magic' || k === 'other' || k === 'gear' || f.elements.effect.value || +f.elements.charges_max.value);
+    foodUi();
     sum();
+  }
+  // «Еда»: поля видны, когда вещь съедобна; строка под ними говорит, сколько ей осталось
+  var foodBox = f.querySelector('.f-food'), foodHome = foodBox && foodBox.nextElementSibling, foodTop = f.querySelector('.id-card').nextElementSibling;
+  function foodUi() {
+    if (!foodBox) return;
+    var on = f.elements.food_on.checked, k = f.kind.value, days = +f.elements.food_days.value || 0, left = days - (+f.elements.food_age.value || 0);
+    foodBox.hidden = !on && !(k === 'consumable' || k === 'gear' || k === 'other');
+    foodBox.querySelector('[data-food-row]').hidden = !on;
+    f.elements.food_age.closest('label').hidden = !days;
+    foodBox.querySelector('[data-food-now]').textContent = !on ? '' : !days ? 'Не портится.' : left <= 0 ? 'Испорчено.' : left === 1 ? 'Последний день.' : 'Съедобно ещё ' + left + ' ' + plural(left, 'день', 'дня', 'дней') + '.';
+  }
+  function foodFill(x) {                        // своя сытость вещи или из справочника; возраст уходит на сервер, только если его поправили
+    if (!foodBox) return;
+    setVal('food_on', !!x); setVal('food_pts', x ? x.pts : 10); setVal('food_days', x && x.days || ''); setVal('food_q', x ? x.q : 2); setVal('food_age', x && x.age || '');
+    f.insertBefore(foodBox, x ? foodTop : foodHome);       // у съедобного — сразу под названием
+    f.elements.food_age.disabled = false; f.elements.food_age._was = f.elements.food_age.value;
+    foodUi();
+  }
+  if (foodBox) {
+    foodBox.addEventListener('input', foodUi); foodBox.addEventListener('change', foodUi);
+    f.addEventListener('submit', function () { var a = f.elements.food_age; a.disabled = a.value === a._was; setTimeout(function () { a.disabled = false; }, 0); });
   }
   function sum() {
     var q = Math.max(0, +f.elements.qty.value || 0), w = parseFloat(String(f.elements.weight.value || '0').replace(',', '.')) || 0, n = f.elements.name.value.trim();
@@ -192,7 +229,7 @@
     if (!pkBox.hidden) {
       pkBox.dataset.n = cont.length; pkSw.checked = true;
       pkBox.querySelector('.pk-ap-n').textContent = 'Это набор: ' + cont.length + ' ' + plural(cont.length, 'вещь', 'вещи', 'вещей');
-      var showW = !f.querySelector('.la-w').hidden;
+      var showW = !f.querySelector('.id-w').hidden;
       pkBox.querySelector('.pk-ap-m').textContent = [showW && d.weight ? String(d.weight).replace('.', ',') + ' фнт.' : '', d.cost || ''].filter(Boolean).join(' · ');
       pkBox.querySelector('.pk-chips').innerHTML = cont.map(function (c) { return '<li>' + esc(byId[c[0]].name) + (c[1] > 1 ? ' <b>×' + c[1] + '</b>' : '') + '</li>'; }).join('');
     }
@@ -205,7 +242,7 @@
     if (d.abil && typeof d.abil === 'object') d = Object.assign({}, d, {abil: JSON.stringify(d.abil)});
     Object.keys(d).forEach(function (k) { if (k !== 'action') setVal(k, d[k]); });
     if (extra) Object.keys(extra).forEach(function (k) { setVal(k, extra[k]); });
-    showFields();
+    foodFill(null); showFields();
   }
   f.addEventListener('change', function (e) { if (e.target.name === 'kind') showFields(); });
   f.addEventListener('input', function (e) { if (e.target.name === 'name' || e.target.name === 'qty' || e.target.name === 'weight') sum(); });
@@ -253,7 +290,7 @@
     if (d.attune) data.attunement = '1';
     if (d.charges) Object.assign(data, {charges: d.charges, charges_max: d.charges, recharge: d.recharge || '', recharge_when: 'dawn', charge_risk: !!d.charge_risk});
     if (d.desc && d.desc.length <= 1000) data.notes = d.desc;   // состав набора, описание; длинное (посох магов) — по ссылке на справочник
-    fill(x.kind, data); packUi(d); inp.value = name; close();
+    fill(x.kind, data); foodFill(d.food); packUi(d); inp.value = name; close();
     dlg.querySelector('.id-srd-ok').hidden = false; f.elements.qty.focus(); f.elements.qty.select();
   }
   function move(d) {
@@ -295,7 +332,7 @@
       var it = JSON.parse(eb.dataset.itemEdit);
       f.setAttribute('action', f.dataset.editUrl.replace(/0$/, it.id)); dlg.querySelector('.item-title').textContent = 'Предмет: ' + it.name;
       dlg.querySelector('.srd-pick').hidden = true;
-      fill(it.kind, Object.assign({}, it.data, {use_action: it.data.action}), {name: it.name, qty: it.qty, weight: it.weight});
+      fill(it.kind, Object.assign({}, it.data, {use_action: it.data.action}), {name: it.name, qty: it.qty, weight: it.weight}); foodFill(it.food);
       var all = dlg.querySelector('.id-all'); if (all) all.hidden = !(it.data.srd || it.data.mid) || !!it.data.unid;
       if (window.ItemPic) ItemPic.sync(f, it.data, {{ 'true' if is_admin else 'false' }});
     }

@@ -36,14 +36,14 @@ def install(a, K):
     def player_api_field(cid):
         if not user():
             return NEED_LOGIN
-        a.get_campaign(cid)
+        a.my_campaign(cid)
         fid = app.jinja_env.globals["field_for_user"](cid)
         if not fid:
             return {"field": None}
         m = get_db().execute("SELECT * FROM campaign_maps WHERE id = ? AND campaign_id = ? AND kind = 'field' AND published = 1", (fid, cid)).fetchone()
         if m is None:
             return {"field": None}
-        return {"field": {"id": m["id"], "title": m["title"], "w": m["w"], "h": m["h"],              # без ревизии: ответ не меняется, пока поле то же — приложение не перестраивает экран
+        return {"field": {"id": m["id"], "title": a.map_name(m), "w": m["w"], "h": m["h"],              # без ревизии: ответ не меняется, пока поле то же — приложение не перестраивает экран
                           "image": url_for("player_api_field_image", mid=m["id"]), "masked": K.tiles_protected(m),      # под туманом закрытые плитки закрашены
                           "state": url_for("player_api_field_state", mid=m["id"]), "token": url_for("player_api_field_token", mid=m["id"]),
                           "ping": url_for("player_api_field_ping", mid=m["id"]), "fog": url_for("player_api_field_fog", mid=m["id"]),

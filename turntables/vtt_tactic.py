@@ -94,7 +94,7 @@ def install(a, K):
 
     def rules(c):
         r = K.vtt_rules(c)
-        return {"flank": bool(r.get("flank")), "aoo": r.get("aoo", True) is not False}
+        return {"flank": bool(r.get("flank")), "aoo": r["aoo"]}
 
     def cover_walls(m):
         out = []
@@ -162,17 +162,29 @@ def install(a, K):
         v = jload(t["data"]).get("reach")
         return v if isinstance(v, int) and 5 <= v <= 60 else 5
 
+    def between(g, at, tt, o):
+        """На высоте ли линии удара стоит третий: летящий над головами укрытия не даёт, и над стоящим удар проходит свободно."""
+        if not (at["elev"] or tt["elev"] or o["elev"]):
+            return True
+        mid = lambda t: t["elev"] + 2.5 * max(1, G.SIZES.get(t["size"], 1))  # noqa: E731
+        dx, dy = tt["x"] - at["x"], tt["y"] - at["y"]
+        k = max(0, min(1, ((o["x"] - at["x"]) * dx + (o["y"] - at["y"]) * dy) / (dx * dx + dy * dy))) if dx or dy else 0
+        return o["elev"] <= mid(at) + k * (mid(tt) - mid(at)) <= o["elev"] + 5 * max(1, G.SIZES.get(o["size"], 1))
+
     def aim(m, c, at, tt, role):
         """Факты о паре «атакующий — цель» для подсказок атаки."""
         g, r = K.gdict(m), K.vtt_rules(c)
         info = K.actors(m["campaign_id"], "gm")["info"]
         a_cells, t_cells = G.space_cells(g, at["x"], at["y"], at["size"]), G.space_cells(g, tt["x"], tt["y"], tt["size"])
-        ft = G.feet(g, G.gap(g, a_cells, t_cells, r.get("diag", "555")))
+        ft = G.feet(g, G.gap(g, a_cells, t_cells, r.get("diag", "555"), K.up(g, at, tt)))
         out = {"ft": ft, "from": at["id"], "to": tt["id"], "reach": reach_of(at), "hints": []}
+        if tt["elev"] != at["elev"]:
+            out["up"] = tt["elev"] - at["elev"]
         rest = others(m, (at["id"], tt["id"]), role)
         alive = [o for o in rest if not live_of(o, info).get("dead")]
+        same = K.shares(at) | K.shares(tt)          # всадник и скакун делят одно место: друг другу и своим целям они не препятствие
         if g["type"] == "square":
-            cv = cover_of(g, a_cells, t_cells, cover_walls(m), [(K.token_name(o), box_of(g, o)) for o in alive])
+            cv = cover_of(g, a_cells, t_cells, cover_walls(m), [(K.token_name(o), box_of(g, o)) for o in alive if o["id"] not in same and between(g, at, tt, o)])
             out["cover"] = {"level": cv["level"], "name": COVER[cv["level"]][0], "ac": COVER[cv["level"]][1], "why": cv["why"], "lines": [[round(v, 1) if i < 4 else v for i, v in enumerate(ln)] for ln in cv["lines"]]}
         sight = sight_walls(m)
         sees, seen = can_see(m, at, tt["x"], tt["y"], info, sight), can_see(m, tt, at["x"], at["y"], info, sight)
@@ -184,7 +196,7 @@ def install(a, K):
             hints.append({"k": "unseen", "sign": "adv", "text": "цель не видит атакующего — преимущество"})
         if "prone" in conds_of(tt, info):
             hints.append({"k": "prone", "sign": "adv" if ft <= 5 else "dis", "text": "цель ничком: " + ("в 5 футах — преимущество" if ft <= 5 else "дальше 5 футов — помеха")})
-        near = [o for o in alive if hostile(at, o) and not is_out(o, info) and G.gap(g, a_cells, G.space_cells(g, o["x"], o["y"], o["size"])) <= 1 and can_see(m, o, at["x"], at["y"], info, sight)]
+        near = [o for o in alive if hostile(at, o) and not is_out(o, info) and K.gap(m, o, at) <= 1 and can_see(m, o, at["x"], at["y"], info, sight)]
         if hostile(at, tt) and ft <= 5 and not is_out(tt, info) and seen:
             near.append(tt)
         if near:
@@ -193,7 +205,7 @@ def install(a, K):
             tx, ty = tt["x"], tt["y"]
             lim = .3 * g["px"]
             for o in alive:
-                if hostile(o, tt) and not hostile(o, at) and not is_out(o, info) and G.gap(g, G.space_cells(g, o["x"], o["y"], o["size"]), t_cells) <= 1:
+                if hostile(o, tt) and not hostile(o, at) and not is_out(o, info) and K.gap(m, o, tt) <= 1:
                     # линия между центрами союзников проходит через центр врага — противоположные стороны или углы
                     if G.seg_dist(tx, ty, at["x"], at["y"], o["x"], o["y"]) <= lim and (at["x"] - tx) * (o["x"] - tx) + (at["y"] - ty) * (o["y"] - ty) < 0:
                         hints.append({"k": "flank", "sign": "adv", "melee": True, "text": "фланг (" + K.token_name(o) + " напротив) — преимущество рукопашным атакам"})
@@ -203,7 +215,7 @@ def install(a, K):
 
     def text_of(d):
         """Одна строка для «⚡ Действия»: «30 фт. · укрытие ½ (+2 к КД) — за существом: Гоблин 2 · не видит цель — помеха»."""
-        parts = [f"{d['ft']} фт."]
+        parts = [f"{d['ft']} фт."] + ([f"цель {'выше' if d['up'] > 0 else 'ниже'} на {abs(d['up'])} фт."] if d.get("up") else [])
         cv = d.get("cover")
         if cv and cv["level"]:
             parts.append("укрытие " + cv["name"] + (f" (+{cv['ac']} к КД и спасброскам Ловкости)" if cv["ac"] else " — цель нельзя выбрать напрямую") + (" — " + cv["why"] if cv["why"] else ""))
@@ -212,7 +224,7 @@ def install(a, K):
 
     def my_token(m, uid, info, tid=None):
         for t in get_db().execute("SELECT * FROM vtt_tokens WHERE map_id = ?" + (" AND id = ?" if tid else ""), (m["id"],) + ((tid,) if tid else ())):
-            if t["actor"].startswith("pc:") and (info.get(t["actor"]) or {}).get("owner") == uid:
+            if t["actor"].startswith(("pc:", "en:") if tid else "pc:") and (info.get(t["actor"]) or {}).get("owner") == uid:
                 return t
         return None
 
@@ -234,14 +246,14 @@ def install(a, K):
             if mine is None or not K.visible(tt, m, role):
                 return K.fail("Прицел можно вести только от своей фишки к видимой цели.", 403, "foreign")
         d = aim(m, c, at, tt, role)
-        d.update(ok=True, text=text_of(d), rules=rules(c))
+        d.update(ok=True, text=text_of(d), rules=rules(c), strike=K.strike(m, c, at, tt, role, d))
         return d
 
     @app.route("/campaign/<int:cid>/field-aim")
     @a.login_required
     def vtt_field_aim(cid):
         """Подсказки поля для «⚡ Действия»: {ключ цели: строка} — от фишки действующего ко всем видимым фишкам того же поля."""
-        c = a.get_campaign(cid)
+        c = a.my_campaign(cid)
         actor = request.args.get("actor", "")
         db = get_db()
         at = db.execute("SELECT t.* FROM vtt_tokens t JOIN campaign_maps m ON m.id = t.map_id WHERE m.campaign_id = ? AND t.actor = ?", (cid, actor)).fetchone()
@@ -262,8 +274,8 @@ def install(a, K):
             out[tt["actor"]] = text_of(aim(m, c, at, tt, role))
         return {"ok": True, "hints": out, "field": m["title"]}
 
-    def pair_aim(cid, akey, tkey):
-        """Факты поля для окна броска атаки (turntables/combat_plus.py): пара фишек на одном поле или None."""
+    def pair(cid, akey, tkey):
+        """Две фишки одного поля, обе видны смотрящему: (поле, фишка, фишка, роль) или None."""
         db = get_db()
         at = db.execute("SELECT t.* FROM vtt_tokens t JOIN campaign_maps m ON m.id = t.map_id WHERE m.campaign_id = ? AND t.actor = ?",
                         (cid, akey)).fetchone()
@@ -274,9 +286,21 @@ def install(a, K):
         role = "gm" if a.is_admin() else "pl"
         if role != "gm" and (not m["published"] or not K.visible(tt, m, role)):
             return None
-        return aim(m, a.get_campaign(cid), at, tt, role)
+        return m, at, tt, role
 
-    a.vtt_pair_aim = pair_aim
+    def pair_aim(cid, akey, tkey):
+        """Факты поля для окна броска атаки (turntables/combat_plus.py): пара фишек на одном поле или None."""
+        p = pair(cid, akey, tkey)
+        return aim(p[0], a.get_campaign(cid), *p[1:]) if p else None
+
+    def pair_ft(cid, akey, tkey):
+        """Только футы между двумя участниками или None. Список боя не нужен: его самого считают вместе с аурами (turntables/auras.py)."""
+        p = pair(cid, akey, tkey)
+        if p is None:
+            return None
+        return G.feet(K.gdict(p[0]), K.gap(*p[:3], K.vtt_rules(a.get_campaign(cid)).get("diag", "555")))
+
+    a.vtt_pair_aim, a.vtt_pair_ft = pair_aim, pair_ft
 
     def token_at(cid, key):
         return get_db().execute("SELECT t.* FROM vtt_tokens t JOIN campaign_maps m ON m.id = t.map_id WHERE m.campaign_id = ? AND t.actor = ?",
@@ -309,13 +333,17 @@ def install(a, K):
 
     def aoo_on_path(m, c, t, cells, info, role):
         """У кого из врагов фишка выходит из досягаемости на этом пути: [(название, видит ли его игрок)]."""
-        if not rules(c)["aoo"]:
+        if rules(c)["aoo"] == "off":
             return []
         return [(K.token_name(o), not o["hidden"] and K.visible(o, m, "pl")) for o in leaving(m, t, cells, info)
                 if not reaction_spent(o, info)]
 
     def leaving(m, t, cells, info):
         """Из досягаемости каких врагов фишка выходит на этом пути (и они её видят) — их фишки."""
+        return [o for o, _ in leaving_at(m, t, cells, info)]
+
+    def leaving_at(m, t, cells, info):
+        """То же с номером последней клетки пути, где фишку ещё достают: [(фишка врага, номер)]."""
         if len(cells) < 2:
             return []
         g, out = K.gdict(m), []
@@ -325,33 +353,48 @@ def install(a, K):
         for o in get_db().execute("SELECT * FROM vtt_tokens WHERE map_id = ? AND id != ?", (m["id"], t["id"])):
             if o["actor"].startswith("obj:") or not hostile(t, o) or is_out(o, info):
                 continue
-            sp, reach = G.space_cells(g, o["x"], o["y"], o["size"]), reach_of(o)
+            sp, reach, high = G.space_cells(g, o["x"], o["y"], o["size"]), reach_of(o), K.up(g, t, o)
             prev = None
-            for cc in cells:
+            for n, cc in enumerate(cells):
                 here = [(b[0] + cc[0] - c0[0], b[1] + cc[1] - c0[1]) for b in base]
-                d = G.feet(g, G.gap(g, here, sp))
+                d = G.feet(g, G.gap(g, here, sp, up=high))
                 if prev is not None and prev[0] <= reach < d:
                     px, py = G.cell_center(g, prev[1])
                     if can_see(m, o, px, py, info, sight):
-                        out.append(o)
+                        out.append((o, n - 1))
                     break
                 prev = (d, cc)
         return out
 
-    def marked_on_path(m, t, cells, info):
-        """«Пометка» (turntables/marking.py): кто из пометивших ударит вслед на этом пути: [(ключ, имя, имя фишки)]."""
+    def leaving_up(m, t, to, info):
+        """Из чьей досягаемости фишка уходит, поднявшись или спустившись на высоту to: [(фишка врага, 0)]."""
+        g, out, sight = K.gdict(m), [], sight_walls(m)
+        for o in get_db().execute("SELECT * FROM vtt_tokens WHERE map_id = ? AND id != ?", (m["id"], t["id"])):
+            if o["actor"].startswith("obj:") or not hostile(t, o) or is_out(o, info):
+                continue
+            if G.feet(g, K.gap(m, t, o)) <= reach_of(o) < G.feet(g, K.gap(m, dict(t, elev=to), o)) and can_see(m, o, t["x"], t["y"], info, sight):
+                out.append((o, 0))
+        return out
+
+    def marked_of(m, t, foes):
+        """«Пометка» (turntables/marking.py): кто из этих врагов пометил существо и ударит вслед: [(ключ, имя, имя фишки)]."""
         who = {k: n for k, n, why in a.mark_hunters(m["campaign_id"], t["actor"]) if not why}
-        return [(o["actor"], who[o["actor"]], K.token_name(o)) for o in leaving(m, t, cells, info) if o["actor"] in who] if who else []
+        return [(o["actor"], who[o["actor"]], K.token_name(o)) for o in foes if o["actor"] in who]
 
-    K.aoo_on_path, K.marked_on_path = aoo_on_path, marked_on_path
+    def marked_on_path(m, t, cells, info):
+        return marked_of(m, t, leaving(m, t, cells, info))
 
-    def cover_point(m, x, y, tt, role):
+    K.aoo_on_path, K.marked_on_path, K.leaving_at, K.reaction_spent = aoo_on_path, marked_on_path, leaving_at, reaction_spent
+    K.aoo_on, K.leaving_up, K.marked_of = (lambda c: rules(c)["aoo"]), leaving_up, marked_of
+
+    def cover_point(m, x, y, tt, role, z=0):
         """Укрытие существа от точки начала области (бонус к спасброску Ловкости): {level, name, ac} или None."""
         g = K.gdict(m)
         if g["type"] != "square":
             return None
         info = K.actors(m["campaign_id"], "gm")["info"]
-        alive = [o for o in others(m, (tt["id"],), role) if not live_of(o, info).get("dead")]
+        at = {"x": x, "y": y, "elev": z, "size": "medium"}
+        alive = [o for o in others(m, {tt["id"]} | K.shares(tt), role) if not live_of(o, info).get("dead") and between(g, at, tt, o)]          # скакун всадника не укрывает, и наоборот
         boxes = [(K.token_name(o), b) for o, b in ((o, box_of(g, o)) for o in alive) if not (b[0] <= x <= b[2] and b[1] <= y <= b[3])]
         cv = cover_of(g, [], G.space_cells(g, tt["x"], tt["y"], tt["size"]), cover_walls(m), boxes, point=(x, y))
         return {"level": cv["level"], "name": COVER[cv["level"]][0], "ac": COVER[cv["level"]][1]}

@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{# Порванная карта у Мастера (turntables/torn_map.py → torn_map): где каждый кусок, метки, что открыто. Рисует static/torn-gm.js #}
+{% block title %}{{ t.title }}{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('charwin.css') }}">{% endblock %}
+{% block live_cid %}{{ c.id }}{% endblock %}
+{% block content %}
+<section class="charwin cw2 turn-win trm trm-wide" id="trm-map" data-act="{{ url_for('torn_act', tid=t.id) }}" data-state="{{ url_for('torn_state', tid=t.id) }}">
+  <header class="cw-head"><div class="cw-headline"><h1><span data-title>{{ t.title }}</span> {{ help_q('torn') }}</h1><p class="cw-meta" data-meta></p></div>
+    <div class="cw-head-acts"><a class="btn btn-ghost" href="{{ url_for('torn_maps', cid=c.id) }}">{{ icon('u-chev-l') }} Все карты</a>
+      <a class="btn" href="{{ url_for('torn_table', tid=t.id) }}">{{ icon('u-hand') }} Стол</a></div></header>
+  <div class="trm-cols">
+    <div class="trm-prev"><div class="trm-sheet" data-sheet></div><p class="muted trm-tip" data-hint></p></div>
+    <div class="trm-form" data-side></div>
+  </div>
+  <h2 class="stage-h" data-ph>Обрывки</h2>
+  <p class="muted trm-tip">Где спрятан, видите только вы. Надпись на обороте прочтёт нашедший.</p>
+  <ul class="trm-rows" data-rows></ul>
+  <div class="trm-end"><button type="button" class="btn btn-ghost bad" data-remove>{{ icon('u-trash') }} Убрать карту</button></div>
+</section>
+<script type="application/json" id="trm-data">{{ {'state': state, 'heroes': heroes}|tojson }}</script>
+<script src="{{ asset('torn-gm.js') }}" defer></script>
+{% endblock %}

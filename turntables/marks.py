@@ -1,6 +1,6 @@
 """Метки на существе: правило со сроком, которое видно в бою и учитывается в окнах бросков.
 
-«Уклоняется — до начала его хода», «Помощь: преимущество на первую атаку по орку — от Торина», «к8 Вдохновения от Лиры»,
+«Уклоняется — до начала его хода», «Помощь: преимущество на первую атаку по орку — от Торина», «к8 Вдохновения, Лира»,
 «Благословение (+к4) — пока Лира концентрируется», «Безрассудная атака — атаки по нему с преимуществом до его хода».
 
 Метка живёт в состоянии трекера (st["marks"]) и снимается сама:
@@ -11,7 +11,8 @@
 - uses — после использования (чужой кубик, Помощь на первую атаку);
 - on — вместе с состоянием: отравление прошло — и «2к4 в начале хода» от цепа тоже (tidy).
 
-dot — урон в начале хода самого существа: «2к4 necrotic» (turntables/item_powers.py).
+end — «hurt»: снимается, как только существо получит урон (свои облики Мастера, turntables/subclass_mech.py).
+dot — урон в начале хода самого существа: «2к4 necrotic», в конце — «2к6 necrotic end» (turntables/item_powers.py).
 
 Метки из таблиц случайностей (src «table:…»: травмы, безумие) отдых не снимает; у безумия срок — mins и ends.
 Их правила: rf — помехи и преимущества бросков («dis:sk:perception dis:atk:ranged», «dis:ab:*», «adv:sk:intimidation»,
@@ -19,15 +20,19 @@ dot — урон в начале хода самого существа: «2к4 
 У длительных травм (turntables/injuries.py) ещё frm — откуда рана, days — дней покоя, med — успехов Медицины, pr — протез.
 У «Недугов» (turntables/afflictions.py, src «aff:N»): t — что видят все, me — что видят хозяин и Мастер, eye — «own»: чип только
 у них, «none»: чипа нет, nt — срок не показываем (1 — чужим, 2 — и хозяину), pl — число к броску («atk:-1 sk:perception:-1»),
+go — скорости (turntables/speeds.py: «fly:60h», «climb:w», «walk:+10»),
 mhp — поправка к максимуму хитов, hdh — кости хитов лечат вполовину, nohp — долгий отдых без хитов, noexh — он не снимает истощение.
 """
 import secrets
 
+from turntables.speeds import clean_go
+
 KINDS = {
-    "dodge": "Уклонение", "reckless": "Безрассудная атака", "help": "Помощь", "ready": "Подготовка", "dash": "Рывок",
+    "dodge": "Уклонение", "reckless": "Безрассудная атака", "help": "Помощь", "ready": "Подготовка", "fired": "Сработало", "dash": "Рывок",
     "disengage": "Отход", "hide": "Прячется", "search": "Поиск", "die": "Кубик", "resist": "Сопротивление",
     "rage": "Ярость", "other": "Эффект", "mount": "Верхом", "spell": "Заклинание",
-    "marked": "Помечен",
+    "marked": "Помечен", "portent": "Знамение",                     # число прорицателя вместо следующего к20 (turntables/portents.py)
+    "pass": "Путь сквозь врага", "cling": "Держится на враге",      # манёвры Руководства Мастера (turntables/stunts.py)
 }
 SCOPES = ("any", "atk", "save", "check", "atk-save")
 MAX = 40
@@ -50,13 +55,15 @@ def clean(raw):
         if not isinstance(m, dict) or m.get("k") not in KINDS:
             continue
         x = {"id": _s(m.get("id"), 12) or secrets.token_hex(3), "k": m["k"], "t": _s(m.get("t"), 160)}
-        for key, n in (("src", 40), ("src_name", 60), ("vs", 40), ("vs_name", 60), ("die", 8), ("dt", 120), ("note", 200), ("spell", 80),
-                       ("sp", 40), ("ci", 80), ("cs", 160), ("rf", 160), ("spd", 8), ("cnd", 20), ("frm", 160), ("me", 160), ("eye", 4), ("pl", 80), ("on", 20), ("dot", 24)):
+        for key, n in (("src", 40), ("src_name", 60), ("vs", 40), ("vs_name", 60), ("die", 8), ("dt", 120), ("note", 200), ("spell", 80), ("sid", 60),
+                       ("sp", 40), ("ci", 80), ("cs", 160), ("rf", 160), ("spd", 8), ("cnd", 20), ("frm", 160), ("me", 160), ("eye", 4), ("pl", 80), ("on", 20), ("dot", 24), ("end", 8), ("sv", 16)):
             if m.get(key):
                 x[key] = _s(m[key], n)
+        if clean_go(m.get("go")):
+            x["go"] = clean_go(m["go"])
         if m.get("scope") in SCOPES:
             x["scope"] = m["scope"]
-        for key in ("rounds", "ends", "uses", "add", "mins", "nm", "imm", "neg", "nr", "days", "med", "pr", "nt", "vul", "wins", "fails", "mhp", "hdh", "nohp", "noexh"):
+        for key in ("rounds", "ends", "uses", "add", "mins", "nm", "imm", "neg", "nr", "days", "med", "pr", "nt", "vul", "wins", "fails", "lv", "mhp", "hdh", "nohp", "noexh", "tire", "tl", "long"):          # long — до долгого отдыха, короткий её не снимает; tire — истощение, когда кончится; tl — с ней пропадут временные хиты
             v = _int(m.get(key))
             if v is not None:
                 x[key] = v
@@ -66,6 +73,9 @@ def clean(raw):
         c = m.get("conc")
         if isinstance(c, dict) and c.get("src") and c.get("spell"):
             x["conc"] = {"src": _s(c["src"], 40), "spell": _s(c["spell"], 80)}
+        mote = m.get("mote")          # кость Вдохновения с «Частицей потенциала»: Сл и ХАР барда (turntables/roll_extras.py)
+        if isinstance(mote, dict):
+            x["mote"] = {"dc": _int(mote.get("dc"), 1, 40) or 10, "cha": _int(mote.get("cha"), -5, 15) or 0}
         out.append(x)
     return out
 
@@ -94,7 +104,7 @@ def shadow(marks, m):
     """Сопротивление облика («Аура водоворота», «Непобедимый покоритель») — вторая метка под тем же именем: показываем и снимаем
     её вместе с самим обликом."""
     return m["k"] == "resist" and bool(m.get("sp")) and any(
-        x["k"] == "other" and x.get("sp") == m["sp"] and x.get("src") == m.get("src") for x in marks or ())
+        x["k"] in ("other", "spell") and x.get("sp") == m["sp"] and x.get("src") == m.get("src") for x in marks or ())
 
 
 def remove(st, mid):
@@ -199,7 +209,7 @@ def end_rest(st, minutes=0):
     в minutes минут его уменьшает, и метка снимается, только когда срок вышел."""
     keep, gone = [], []
     for m in st.get("marks") or []:
-        if m["k"] == "mount":
+        if m["k"] == "mount" or m.get("long") and minutes < 240:
             keep.append(m)
         elif m.get("mins") and m["mins"] > minutes:
             m["mins"] -= minutes
@@ -356,17 +366,23 @@ def seen(m, eye="other"):
     return m.get("eye") != "none" and (m.get("eye") != "own" or eye != "other")
 
 
-AFF_ICONS = {"contagion": "u-ill", "contagion-try": "u-poison", "aff-ill": "u-ill", "aff-psn": "u-poison", "aff-mad": "u-mad"}
+AFF_ICONS = {"contagion": "u-ill", "contagion-try": "u-poison", "aff-ill": "u-ill", "aff-psn": "u-poison", "aff-mad": "u-mad", "aff-lyc": "u-moon"}
 
 
 def view(m, eye="other"):
     """Метка для чипа: id, подпись целиком, вид; у последствий ран — ещё короткая подпись, значок и срок (их видно и на ТВ)."""
     out = {"id": m["id"], "label": label(m, eye), "k": m["k"]}
+    if m["k"] == "fired":               # подготовленное заклинание сработало: ссылка в окно «Действие» (turntables/common_actions.py)
+        out["sid"] = m.get("sid", "")
     short = CHIPS.get(m.get("sp"))
     if m["k"] == "marked":              # «Пометка» (turntables/marking.py): от кого и до конца чьего хода
         out.update(short=m.get("t", ""), icon="u-flag", tone="mark", by=m.get("src", ""),
                    left="до конца его след. хода" if (m.get("until") or {}).get("skip") else "до конца его хода",
                    label=f"{m.get('src_name', '')} бьёт вслед с преимуществом, если помеченный уйдёт из досягаемости без «Отхода». Реакция не тратится.")
+    elif m["k"] in ("pass", "cling"):
+        out.update(short=m.get("t", ""), icon="u-run" if m["k"] == "pass" else "u-climb", tone="mark", vs=m.get("vs", ""), left=tail_of(m).strip(" ()"),
+                   label=(f"Один раз за этот ход можно пройти сквозь: {m.get('vs_name', '')}" if m["k"] == "pass" else
+                          f"Держится на существе: {m.get('vs_name', '')}. Ездит с ним, атаки по нему с преимуществом"))
     elif short:
         out.update(short=short[0], icon=short[1], tone="bad", left=tail_of(m).strip(" ()"))
         if m["sp"].startswith("inj-"):          # длительная травма: чип коротко, эффекты — в подсказке и в листе

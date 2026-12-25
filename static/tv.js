@@ -487,7 +487,7 @@
   var tvz = null;
   function applyScreen(s) {
     applyLook(s.look);
-    if (window.TVScenes && s.look) TVScenes.set(s.look.saver);      // заставка перерыва и простоя: костёр или ночные сцены (static/tv-scenes.js)
+    if (window.TVScenes && s.look) TVScenes.set(s.look.saver);      // заставка перерыва и простоя (static/tv-scenes.js)
     var b = doc.body;
     b.className = b.className.replace(/\b(layout|page)-[\w-]+/g, '').replace(/\s+/g, ' ').trim() + ' page-' + s.page;
     var z = (s.zoom || 100) / 100;
@@ -688,13 +688,21 @@
         if (command.id > lastNavId) { navigate(command.direction); lastNavId = command.id; }
       });
       cur.key = s.key; cur.v = j.v; cur.seq = s.seq; cur.logMinute = j.log_minute;
+      if (window.TVWeather) TVWeather.update(j.brk || !idleEl.hidden ? null : j.sky || null, s.page);       // погода кампании за карточками и поверх карты (static/tv-weather.js)
       if (window.Break) Break.tv(j.brk || null);       // перерыв: экран у костра (static/break.js)
       if (window.BookTV && BookTV.update(j.book || null, (s.zoom || 100) / 100)) changed();       // книга: листает Мастер (static/books-tv.js)
+      if (window.TavernTV && TavernTV.update(j.tavern || null)) changed();       // игры в таверне: круглый стол (static/tavern-games-tv.js)
       if (window.PartyVote && PartyVote.tv(j.vote || null)) changed();       // голосование отряда: столбики (static/vote.js)
       if (window.ShopTV && ShopTV.update(j.shop || null)) changed();       // лавка: витрина и покупки (static/shop-tv.js)
+      if (window.AuctionTV && AuctionTV.update(j.auction || null)) changed();       // аукцион: зал, лот, молоток (static/auction-tv.js)
       if (window.DowntimeTV && DowntimeTV.update(j.downtime || null)) changed();       // простой: город, броски, итог (static/downtime-tv.js)
+      if (window.ContractTV && ContractTV.update(j.contract || null)) changed();       // договор: лист на столе, печать, расплата (static/contracts-tv.js)
+      if (window.BoonTV && BoonTV.update(j.boon || null)) changed();       // дар герою: общая сцена (static/boon-scene.js)
+      if (window.TornTV && TornTV.update(j.torn || null)) changed();       // «Карта по кускам»: стол и сборка (static/torn-tv.js)
+      if (window.Stage && Stage.tv(j.stage || null)) changed();       // «Сцены за столом»: их показывает Мастер (static/tv-stage.js)
       var zeroUp = !!(window.ZeroTV && ZeroTV.update(j.zero || null));       // нулевая сессия: сцена записок (static/zero-tv.js)
       if (zeroUp) changed();
+      if (window.BossTV) BossTV.update(j.boss);       // полоса босса (static/boss-tv.js)
       // карточки героев (static/hero-cards.js) — раньше «Бой!»: бой раскрывает своих участников до заставки
       if (window.HeroCards && HeroCards.tv(j.cards || null, zeroUp)) changed();
       if (window.FX) {
@@ -714,6 +722,8 @@
           FX.scene(e.kind.replace(/^tv-/, ''), d);      // tv-level — только здесь
         });
       }
+      // плашка фракции (static/faction-note.js) ждёт показов, голосования, торгов и сцен
+      if (window.FactionNote && FactionNote.update(j.factions, !!(j.brk || j.handout || j.vote || j.intro || j.auction || j.contract || j.torn || j.boon || zeroUp || window.Stage && Stage.busy()))) changed();
       if (j.handout && (!ho || ho.key !== j.handout.key)) changed();
       showHandout(j.handout);
       if (window.Intro) { if (j.intro && !Intro.active()) changed(); Intro.update(j.intro || null, 'tv'); }   // вступление сессии: static/intro.js

@@ -26,7 +26,7 @@ MONSTERS = {
     "ettercap": "Эттеркап", "ettin": "Эттин", "fire-elemental": "Огненный элементаль", "fire-giant": "Огненный великан",
     "flesh-golem": "Плотяной голем", "flying-snake": "Летучая змея", "flying-sword": "Летающий меч", "frog": "Лягушка",
     "frost-giant": "Ледяной великан", "gargoyle": "Горгулья", "gelatinous-cube": "Желатиновый куб", "ghast": "Вурдалак",
-    "ghost": "Призрак", "ghoul": "Гуль", "giant-ape": "Гигантская обезьяна", "giant-badger": "Гигантский барсук",
+    "ghost": "Привидение", "ghoul": "Гуль", "giant-ape": "Гигантская обезьяна", "giant-badger": "Гигантский барсук",
     "giant-bat": "Гигантская летучая мышь", "giant-boar": "Гигантский кабан", "giant-centipede": "Гигантская многоножка",
     "giant-constrictor-snake": "Гигантский удав", "giant-crab": "Гигантский краб", "giant-crocodile": "Гигантский крокодил",
     "giant-eagle": "Гигантский орёл", "giant-elk": "Гигантский лось", "giant-fire-beetle": "Гигантский огненный жук",
@@ -80,7 +80,7 @@ MONSTERS = {
     "weretiger-human": "Тигр-оборотень (человек)", "weretiger-hybrid": "Тигр-оборотень (гибрид)", "weretiger-tiger": "Тигр-оборотень (тигр)",
     "werewolf-human": "Волк-оборотень (человек)", "werewolf-hybrid": "Волк-оборотень (гибрид)", "werewolf-wolf": "Волк-оборотень (волк)",
     "wight": "Умертвие", "will-o-wisp": "Блуждающий огонёк", "winter-wolf": "Зимний волк", "wolf": "Волк", "worg": "Ворг",
-    "wraith": "Привидение", "wyvern": "Виверна", "xorn": "Зорн", "zombie": "Зомби",
+    "wraith": "Призрак", "wyvern": "Виверна", "xorn": "Зорн", "zombie": "Зомби",
 }
 
 FEATURES = {

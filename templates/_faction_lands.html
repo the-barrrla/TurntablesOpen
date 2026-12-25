@@ -1,0 +1,13 @@
+{# Владения фракций на карте, только Мастеру: окно земли (turntables/faction_lands.py, static/faction-lands.js). Нужны c, m #}
+<dialog class="modal cm-dlg" id="fcl-dlg" aria-labelledby="fcl-t">
+  <form data-url="{{ url_for('map_land', mid=m.id) }}">
+    <h2 id="fcl-t">Новая земля</h2>
+    <label>Чья земля <select name="owner">{% for k, n in faction_owners(c.id) %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select></label>
+    <label>Название <span class="muted small">необязательно</span><input name="title" maxlength="80" placeholder="Портовый район, Северные холмы…" autocomplete="off"></label>
+    <label class="switch sw-line"><input type="checkbox" name="hidden" value="1"><span class="slider"></span> Скрыто от игроков</label>
+    <label class="switch sw-line"><input type="checkbox" name="tell" value="1"><span class="slider"></span> Сообщить отряду о новом хозяине</label>
+    <div class="row cm-dlg-foot"><button type="button" class="linkbtn cm-danger" data-fcl-del hidden>{{ icon('u-trash') }} Удалить</button>
+      <button type="button" class="btn btn-ghost" data-fcl-re hidden>{{ icon('u-undo') }} Обвести заново</button>
+      <button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button><button class="btn">Сохранить</button></div>
+  </form>
+</dialog>

@@ -1,0 +1,9 @@
+{# Список: чьи бывают проклятия. #}
+<ul class="aff-items">
+  {% for o in kinds %}
+  <li><div><h3>{{ o.p.name }}{% if o.p.id.startswith('own-') %} <span class="aff-tag seen">{{ icon('u-edit') }} свой</span>{% endif %}</h3>
+    <p class="aff-note-s">{{ o.brief }}</p></div>
+    <div class="aff-acts">{% if o.p.id.startswith('own-') %}<button type="button" class="btn btn-small btn-ghost" data-aff-go="own-lyc:{{ o.p.id[4:] }}">Изменить</button>{% endif %}<button type="button" class="btn btn-small btn-ghost" data-aff-go="lyc:{{ o.p.id }}">Проклясть</button></div></li>
+  {% endfor %}
+</ul>
+<div class="aff-foot"><button type="button" class="btn" data-aff-go="own-lyc">{{ icon('u-plus') }} Свой вид</button><button type="button" class="btn btn-ghost" data-aff-go="moon">{{ icon('u-moon') }} {{ 'Луны' if moons|length > 1 else 'Луна' }}</button></div>

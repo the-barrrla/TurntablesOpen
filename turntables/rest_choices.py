@@ -46,12 +46,15 @@ def named(rx):
     return lambda i: bool(rx.search(i["name"])) and i["kind"] not in ("consumable", "ammo")
 
 
+SKILLS = {s["id"]: s for s in D.SKILLS}
 INF_FITS = {
     "enhanced_focus": named(FOCUS), "enhanced_defense": lambda i: I.is_armor(i) or i["kind"] == "shield", "enhanced_weapon": simple_weapon, "radiant_weapon": simple_weapon,
     "mind_sharpener": lambda i: i["kind"] == "armor" or named(ROBES)(i), "repeating_shot": lambda i: simple_weapon(i) and "ammunition" in (i["data"].get("props") or []),
     "returning_weapon": lambda i: simple_weapon(i) and "thrown" in (i["data"].get("props") or []), "repulsion_shield": lambda i: i["kind"] == "shield",
     "resistant_armor": I.is_armor, "armor_magical_strength": I.is_armor, "arcane_propulsion": I.is_armor,
     "spell_refueling_ring": named(RINGS), "boots_winding_path": named(BOOTS), "helm_awareness": named(HELMS)}
+SKILLS = {s["id"]: s for s in D.SKILLS}
+GUNS = {k for k, w in I.WEAPONS.items() if w.get("category") == "firearm"}
 INF_NEW = {"spell_refueling_ring": "gear", "boots_winding_path": "gear", "helm_awareness": "gear"}          # простое кольцо, сапоги и шлем в сумку обычно не записывают
 
 
@@ -69,12 +72,12 @@ def install(a):
             self.prof = self.calc.get("prof_n") or 2
             self._items = self._st = self._away = None
 
-        def lvl(self, cls):
-            """Уровень этого класса; у героя с одним классом — его уровень."""
-            return MC.lv(self.calc, cls)
+        def lvl(self, cls, feat="", sub=""):
+            """Уровень этого класса; у героя с одним классом — его уровень. feat — умение, о котором речь (multiclass.lv)."""
+            return MC.sub_lv(self.calc, cls, sub, feat)
 
-        def is_(self, cls, sub="", lvl=1):
-            return (MC.sub_lv(self.calc, cls, sub) if sub else self.lvl(cls)) >= lvl
+        def is_(self, cls, sub="", lvl=1, feat=""):
+            return self.lvl(cls, feat, sub) >= lvl
 
         def tce(self, cls, key):
             return self.is_(cls) and key in ((self.calc.get("chosen") or {}).get("tce_" + cls) or [])
@@ -133,7 +136,7 @@ def install(a):
             r = next((r for r in self.st["resources"] if r.get("key") == key), None)
             p = r is None and next((p for p in a.char_ctx(self.ch).presets if p[0] == key), None)
             if p:
-                r = {"key": key, "name": p[1], "max": p[2], "cur": p[2], "reset": p[3]}
+                r = {"key": key, "name": p[1], "max": p[2], "cur": 0 if p[3] == "zero" else p[2], "reset": p[3]}
                 self.st["resources"].append(r)
             return r
 
@@ -194,6 +197,10 @@ def install(a):
         h._items = h._away = None
         return ""
 
+    def skill_kind(h, sid):
+        x = next((x for x in h.calc["skills"] if x["id"] == sid), None)
+        return f"{x['ability']}, сейчас {x['bonus']}" if x else ""
+
     def sheet_kind(set_id, oid, h):
         """Короткий текст варианта: своя краткая строка справочника или описание из набора."""
         key = briefs.key_option(set_id, oid)
@@ -242,17 +249,22 @@ def install(a):
         def value(self, h):
             return h.chosen(self.id)
 
+        def items(self, h):
+            """Варианты, до которых герой дорос."""
+            level = h.own(self.id)[0]["level"]
+            return [o for o in class_options.OPTIONS[self.id]["items"] if (o.get("req") or {}).get("lvl", 0) <= level]
+
         def view(self, h, m):
             spec, now = class_options.OPTIONS[self.id], self.value(h)
             on = now if self.done(h, m) else ""
             old = spec["by_id"].get(now if not on else "") or {}
             told = on or now
-            return {"set": self.id, "opts": [{"id": o["id"], "n": o["name"]} for o in spec["items"]], "on": on, "was": old.get("id") or "",
+            return {"set": self.id, "opts": [{"id": o["id"], "n": o["name"], **{k: o[k] for k in ("art", "icon") if o.get(k)}} for o in self.items(h)], "on": on, "was": old.get("id") or "",
                     "s": spec["by_id"][on]["name"] if on else f"Вчера: {old['name']}" if old else self.ask, "note": sheet_kind(self.id, told, h) if told else ""}
 
         def put(self, h, m, form, snap):
             v = form.get("v")
-            if v not in class_options.OPTIONS[self.id]["by_id"]:
+            if v not in {o["id"] for o in self.items(h)}:
                 return "Такого варианта нет."
             if v != self.value(h):
                 choose(h, snap, self.id, [v])
@@ -405,7 +417,7 @@ def install(a):
             return [i for i in map(classes_data.infusion_info, h.data.get("infusions") or []) if i and i["id"] != "replicate_item"]
 
         def limit(self, h):
-            return a.infusions_known(h.lvl("artificer")) // 2 + (2 if h.is_("artificer", "armorer", 9) else 0)
+            return sum(v for _, v in (h.calc.get("fx") or {}).get("inf_plus") or []) + (MC.num(h.calc, "artificer", "Инфузии", "items") if h.lvl("artificer", "Инфузии") >= 2 else 0) + (2 if h.is_("artificer", "armorer", 9, "Модификации доспеха") else 0)
 
         def value(self, h):
             return h.tagged("inf:")
@@ -428,7 +440,7 @@ def install(a):
 
         def view(self, h, m):
             n, top = len(h.tagged("inf:")), self.limit(h)
-            more = "Две — только на части доспеха. " if h.is_("artificer", "armorer", 9) else ""
+            more = "Две — только на части доспеха. " if h.is_("artificer", "armorer", 9, "Модификации доспеха") else ""
             return {"parts": self.parts(h, m), "s": f"Действует {n} из {top}. {more}" + ("Новая снимет самую старую." if n >= top else ""), "any": 1}
 
         def options(self, h, m, part):
@@ -444,7 +456,7 @@ def install(a):
             return out
 
         def tag_of(self, h, x):
-            n, by = 2 if h.lvl("artificer") >= 10 else 1, x["id"]
+            n, by = 2 if h.lvl("artificer", "Инфузии") >= 10 else 1, x["id"]
             t = {"k": "inf:" + by, "n": x["name"], "att": 1 if x.get("attune") is True else 0, "t": INF_TEXT.get(by, ""), "charges": INF_CHARGES.get(by)}
             if by == "enhanced_focus":
                 t["sp"] = n
@@ -566,6 +578,51 @@ def install(a):
 
         def same(self, h, m, snap):
             return self.put(h, m, {"v": h.chosen(self.id) or m.get("was") or ""}, snap)
+
+    class Several(Form):
+        """Выбор своего класса (turntables/class_forge.py) из нескольких мест или из заклинаний: место — строка со списком."""
+        need = "keep"
+
+        def has(self, h):
+            return bool(h.slot(self.id))
+
+        def now(self, h):
+            return list((h.calc.get("chosen") or {}).get(self.id) or [])
+
+        def parts(self, h, m):
+            spec, got, n = class_options.OPTIONS[self.id], self.now(h), h.slot(self.id)["n"] or 0
+            by = D.SPELLS_BY_ID if spec["type"] == "spell" else SKILLS if spec["type"] == "skill" else spec["by_id"]
+            word = "Навык" if by is SKILLS else "Вариант" if by is not D.SPELLS_BY_ID else "Заговор" if spec.get("level") == 0 else "Заклинание"
+            out = []
+            for i in range(n):
+                x = by.get(got[i]) if i < len(got) else None
+                out.append({"id": str(i), "n": word + (f" {i + 1}" if n > 1 else ""), "v": x["id"] if x else "", "t": x["name"] if x else "",
+                            "s": "" if not x else sp_text(x) if by is D.SPELLS_BY_ID else skill_kind(h, x["id"]) if by is SKILLS else sheet_kind(self.id, x["id"], h), "off": 1 if i > len(got) else 0})
+            return out
+
+        def options(self, h, m, part):
+            got, i = self.now(h), int(part) if str(part).isdigit() else 99
+            if i > len(got) or i >= (h.slot(self.id)["n"] or 0):
+                return []
+            busy = {x for n, x in enumerate(got) if n != i}
+            if class_options.OPTIONS[self.id]["type"] == "skill":          # навыки по порядку списка; нынешний — среди них
+                ids = {o["id"] for o in a.pick_options(self.id, h.slot(self.id), *h.own(self.id))} | set(got[i:i + 1])
+                return [{"id": k, "n": s["name"], "s": skill_kind(h, k)} for k, s in SKILLS.items() if k in ids - busy]
+            if class_options.OPTIONS[self.id]["type"] != "spell":
+                return [{"id": o["id"], "n": o["name"], "s": sheet_kind(self.id, o["id"], h)} for o in Pick.items(self, h) if o["id"] not in busy]
+            ids = {o["id"] for o in a.pick_options(self.id, h.slot(self.id), *h.own(self.id), banned=a.campaign_spells_banned(h.ch))} | set(got[i:i + 1])
+            pool = sorted((D.SPELLS_BY_ID[x] for x in ids - busy if x in D.SPELLS_BY_ID), key=lambda s: (s["level"], s["name"]))
+            return [{"id": s["id"], "n": s["name"], "s": sp_text(s), "g": f"{s['level']} круг" if s["level"] else "Заговоры"} for s in pool]
+
+        def put(self, h, m, form, snap):
+            part, v = form.get("part"), form.get("v")
+            if v not in {o["id"] for o in self.options(h, m, part)}:
+                return "Такого варианта нет."
+            got = self.now(h)
+            got[int(part):int(part) + 1] = [v]
+            choose(h, snap, self.id, got)
+            self.after(h, m)
+            return ""
 
     class Stored(Spell):
         """«Хранилище заклинаний» изобретателя: предмет и заклинание в нём."""
@@ -694,10 +751,10 @@ def install(a):
             return [c for c in a.load_characters("c.campaign_id = ? AND c.status = 'alive'", (h.ch["campaign_id"],)) if c["id"] != h.id and not c.get("unknown")]
 
         def has(self, h):
-            return h.is_("warlock", "celestial", 10) and bool(self.people(h))
+            return h.is_("warlock", "celestial", 10, "Небесное сопротивление") and bool(self.people(h))
 
         def amount(self, h):
-            return max(0, h.lvl("warlock") // 2 + h.mods["cha"])
+            return max(0, h.lvl("warlock", "Небесное сопротивление", "celestial") // 2 + h.mods["cha"])
 
         def done(self, h, m):
             return bool(m.get("ok"))
@@ -750,22 +807,22 @@ def install(a):
         Pick("primal_companion", "Первичный спутник", "u-footprints", need="keep"),
         Pick("fey_season", "Время года", "u-clover", need="keep"),
         # вещи
-        ItemTag("hex", "Проклятый воитель", "u-combat", label="Оружие", ask="Это оружие бьёт с Харизмой", has=lambda h: h.is_("warlock", "hexblade"),
+        ItemTag("hex", "Проклятый воитель", "u-combat", label="Оружие", ask="Это оружие бьёт с Харизмой", has=lambda h: h.is_("warlock", "hexblade", 1, "Проклятый воитель"),
                 fits=lambda h, i: skilled(h, i) and not prop(i, "two_handed"), tag=lambda h, i: {"n": "Проклятый воитель", "ab": "cha", "t": "бьёт с Харизмой"},
                 need_text="Нужно оружие без свойства «двуручное», которым вы владеете"),
-        ItemTag("forge", "Благословение кузницы", "u-wrench", label="Оружие или доспех", ask="+1 к КД доспеха или к атаке и урону оружия", has=lambda h: h.is_("cleric", "forge"),
+        ItemTag("forge", "Благословение кузницы", "u-wrench", label="Оружие или доспех", ask="+1 к КД доспеха или к атаке и урону оружия", has=lambda h: h.is_("cleric", "forge", 1, "Благословение кузницы"),
                 fits=lambda h, i: plain(i) and (I.is_armor(i) or simple_weapon(i)), tag=forge, gives=lambda h, i: "+1 к КД" if i["kind"] == "armor" else "+1 к атаке и урону",
                 need_text="Нужен обычный, не магический, доспех или оружие в сумке"),
         ItemTag("dedicated", "Выбранное оружие", "u-combat", when="any", need="free", label="Оружие", ask="Считается оружием монаха", has=lambda h: h.tce("monk", "dedicated_weapon"),
                 fits=lambda h, i: skilled(h, i) and not prop(i, "heavy", "special"), tag=lambda h, i: {"n": "Выбранное оружие", "monk": 1, "t": "оружие монаха"},
                 need_text="Нужно простое или воинское оружие, которым вы владеете, не тяжёлое"),
         ItemTag("arcane_firearm", "Мистическое огнестрельное оружие", "u-magic", need="keep", label="Жезл, посох или палочка", ask="+1к8 к одному броску урона заклинания изобретателя",
-                has=lambda h: h.is_("artificer", "artillerist", 5), fits=lambda h, i: named(FOCUS)(i), tag=lambda h, i: {"n": "Мистическое огнестрельное оружие", "t": "+1к8 к урону заклинания"},
+                has=lambda h: h.is_("artificer", "artillerist", 5, "Мистическое огнестрельное оружие"), fits=lambda h, i: named(FOCUS)(i), tag=lambda h, i: {"n": "Мистическое огнестрельное оружие", "t": "+1к8 к урону заклинания"},
                 need_text="Нужен жезл, посох или палочка в сумке"),
-        Runes("runes", "Руны", "u-magic", ask="Каждая руна — на свой предмет", has=lambda h: h.is_("fighter", "rune_knight", 3) and h.slot("rune") and h.chosen("rune")),
+        Runes("runes", "Руны", "u-magic", ask="Каждая руна — на свой предмет", has=lambda h: h.slot("rune") and h.chosen("rune")),
         ItemTag("rune_shaper", "Ваятель рун", "u-magic", label="Предмет с рунами", ask="Пока он при вас, работают заклинания рун", has=lambda h: h.feat("rune_shaper"),
                 fits=lambda h, i: plain(i) and i["kind"] in HOLD, tag=lambda h, i: {"n": "Руны великанов", "t": "заклинания рун, пока предмет при вас"}, need_text="Нужна обычная, не магическая, вещь в сумке"),
-        Infusions("infusions", "Инфузии", "u-gear", need="keep", ask="", has=lambda h: h.is_("artificer", "", 2) and any(i != "replicate_item" for i in h.data.get("infusions") or [])),
+        Infusions("infusions", "Инфузии", "u-gear", need="keep", ask="", has=lambda h: h.is_("artificer", "", 2, "Инфузии") and any(i != "replicate_item" for i in h.data.get("infusions") or [])),
         Stored("stored_spell", "Хранилище заклинаний", "u-gem", need="keep", ask="Заклинание 1–2 круга, которое наложит любой, кто держит предмет", fits=one_action),
         # заклинания
         Spell("seance_spell", "Спиритический сеанс", "u-spell", when="any", need="day", ask="Ритуал во время отдыха: заклинание до следующего долгого отдыха", cost="seance",
@@ -780,7 +837,32 @@ def install(a):
         # союзники
         Allies("celestial", "Небесное сопротивление", "u-heart", when="any"),
     ]
-    BY_ID = {r.id: r for r in ROWS}
+
+    def tag_for(t, i):
+        """Свойства вещи от умения; top — бонус не складывается со своим бонусом вещи, действует больший («Гаал’шаарат»)."""
+        own = int(i["data"].get("magic_bonus") or 0) if t.get("top") and i["data"].get("magic") else 0
+        return {k: v for k, v in dict(t["tag"], n=t["name"], **{k: max(0, t["tag"][k] - own) for k in ("hit", "dmg") if own and t["tag"].get(k)}).items() if v}
+
+    # какая вещь годится умению с fx.tags
+    FITS = {"weapon": lambda h, i: simple_weapon(i), "melee": lambda h, i: simple_weapon(i) and not i["data"].get("ranged"),
+            "ranged": lambda h, i: simple_weapon(i) and bool(i["data"].get("ranged")), "plain_weapon": lambda h, i: plain(i) and simple_weapon(i),
+            "blade": lambda h, i: simple_weapon(i) and not i["data"].get("ranged") and (i["data"].get("dtype") or "") in ("колющий", "рубящий"), "gun": lambda h, i: simple_weapon(i) and i["data"].get("srd") in GUNS,
+            "armor": lambda h, i: I.is_armor(i), "any": lambda h, i: i["kind"] in HOLD}
+
+    def rows_of(h):
+        """Строки этого героя: книжные и выборы своих классов, которые можно менять после отдыха (spec["again"], с уровня again_lvl; forge_rules.AGAIN);
+        вещь, которой умение даёт свойства (fx.tags: {"key", "name", "icon", "label", "ask", "fits", "tag", "need_text"})."""
+        own = [ItemTag(t["key"], t["name"], t.get("icon") or "u-combat", need="keep", label=t.get("label") or "Оружие", ask=t.get("ask") or "", has=lambda h: True,
+                       fits=lambda h, i, t=t: FITS[t["fits"]](h, i), tag=lambda h, i, t=t: tag_for(t, i), need_text=t.get("need_text") or "Подходящей вещи в сумке нет",
+                       gives=lambda h, i, t=t: DT.label(dict(tag_for(t, i), n="")).lstrip(": "))
+               for t in (h.calc.get("fx") or {}).get("tags") or []]
+        for s, slot in (h.calc.get("slots") or {}).items():
+            spec = class_options.OPTIONS.get(s) or {}
+            if spec.get("again") and h.own(s)[0]["level"] >= spec.get("again_lvl", 1):
+                one = spec["type"] == "opt" and slot["n"] == 1
+                own.append((Pick if one else Several)(s, spec["name"], "u-spell" if spec["type"] == "spell" else "u-feature", when=spec["again"], need="keep",
+                                                      ask=spec.get("again_ask") or "Выбор действует, пока его не сменят"))
+        return ROWS + own
 
     # ------------------------------------------------------------------ для окна (rest_day.py)
     def expire(ch, snap):
@@ -798,7 +880,7 @@ def install(a):
     def start(ch, kind, was=()):
         """Строки нового окна: {id: память}. kind — short | long."""
         h, out = Hero(ch), {}
-        for r in ROWS:
+        for r in rows_of(h):
             if (kind == "long" or r.when == "any") and r.has(h):
                 now = bool(r.value(h))
                 more = r.need == "free" or r.need == "keep" and now
@@ -810,7 +892,7 @@ def install(a):
     def views(ch, picks):
         """Строки окна: сначала «На сегодня», потом «Можно сменить» (more)."""
         h, out = Hero(ch), []
-        for r in ROWS:
+        for r in rows_of(h):
             m = picks.get(r.id)
             if m is None or not (r.has(h) or m.get("ok")):
                 continue
@@ -828,13 +910,14 @@ def install(a):
 
     def asks(ch, picks):
         """Открывать ли окно после короткого отдыха: есть невыбранное или то, что меняют именно на отдыхе («free» — не повод)."""
-        return any(BY_ID[v["id"]].need != "free" and not v.get("idle") for v in views(ch, picks))
+        need = {r.id: r.need for r in rows_of(Hero(ch))}
+        return any(need[v["id"]] != "free" and not v.get("idle") for v in views(ch, picks))
 
     def put(ch, picks, form, snap):
-        r, m = BY_ID.get(form.get("row") or ""), picks.get(form.get("row") or "")
+        h, ident = Hero(ch), form.get("row") or ""
+        r, m = next((r for r in rows_of(h) if r.id == ident), None), picks.get(ident)
         if r is None or m is None:
             return "Этого выбора уже нет.", ""
-        h = Hero(ch)
         if not r.has(h) and not m.get("ok"):
             return "Этого выбора уже нет.", ""
         error = r.same(h, m, snap) if form.get("same") else r.put(h, m, form, snap)
@@ -848,13 +931,17 @@ def install(a):
         return "", f"{r.name.lower()} — {said}" if said else r.name.lower()
 
     def options(ch, picks, row, part):
-        r, m = BY_ID.get(row), picks.get(row)
-        return r.options(Hero(ch), m, part) if r and m is not None else []
+        h, m = Hero(ch), picks.get(row)
+        r = next((r for r in rows_of(h) if r.id == row), None)
+        return r.options(h, m, part) if r and m is not None else []
 
-    def resilience(ch, st):
-        """«Небесное сопротивление» себе: временные хиты после любого отдыха даются сами. → сколько."""
-        h = Hero(ch)
-        n = max(0, h.lvl("warlock") + h.mods["cha"]) if h.is_("warlock", "celestial", 10) else 0
+    def resilience(ch, st, group=()):
+        """«Небесное сопротивление»: временные хиты после любого отдыха даются сами — себе и тем, кто отдыхал вместе (group). → сколько."""
+        n = 0
+        for who in [ch] + [x for x in group if x["id"] != ch["id"]]:
+            for t in ((who["calc"] or {}).get("fx") or {}).get("trigger") or ():
+                if t.get("on") == "rested" and t.get("temp") and (who is ch or ch["id"] in [x["id"] for x in group if x["id"] != who["id"]][:t["most"]]):
+                    n = max(n, int(t["temp" if who is ch else "ally"]))
         if n > st["temp"]:
             st["temp"] = n
             return n
@@ -863,7 +950,12 @@ def install(a):
     def morning(ch, st):
         """«Умиротворение» монаха открытой ладони: «Убежище» на себя после долгого отдыха — метка до следующего. → строка окна или None."""
         h = Hero(ch)
-        if not h.is_("monk", "open_hand", 11):
+        t = next((t for t in ((ch["calc"] or {}).get("fx") or {}).get("trigger") or () if t.get("on") == "rested" and t.get("do") == "refill"), None)
+        r = a.subclass_triggers._res(st, a.char_ctx(ch), t["res"]) if t else None
+        if r and not r["cur"]:          # «Друг смерти»: безделушек души нет — утром появляется одна
+            r["cur"] = 1
+            return {"i": "u-heart", "n": r["name"], "s": f"{t['name']}: появилась одна"}
+        if not h.is_("monk", "open_hand", 11, "Умиротворение"):
             return None
         dc = 8 + h.prof + h.mods["wis"]
         rule = f"атака и вредоносное заклинание по герою — сперва спасбросок Мудрости Сл {dc}"

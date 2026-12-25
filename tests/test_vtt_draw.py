@@ -39,6 +39,12 @@ ok(set(g0) == {a1, a2, a3, a4} and g0[a1]["color"] == "red" and g0[a1]["w"] == 8
 ok(ids(pl) == {a1, a3, a4} and ids(tv) == {a1, a3, a4} and "vis" not in json.dumps(st(pl)["draws"]), "игроки и телевизор видят общие рисунки; «только Мастеру» им не уходит")
 ok(draw(gm, "path", {"p": [[1, 1]]}).status_code == 400 and draw(gm, "text", {"x": 5, "y": 5}).status_code == 400 and draw(gm, "circle", {"x": 5, "y": 5, "r": 1}).status_code == 400
    and draw(gm, "blob", {}).status_code == 400, "точка вместо линии, надпись без текста, крошечный круг, неизвестный вид — не принимаются")
+f1 = draw(gm, "text", {"x": 300, "y": 640}, text="Склеп", font="kurale").get_json()["id"]
+f2 = draw(gm, "text", {"x": 500, "y": 640}, text="Без шрифта", font="../../app").get_json()["id"]
+f0 = [{d["id"]: d.get("font") for d in st(c)["draws"]} for c in (gm, pl, tv)]
+ok(all(g_[f1]["id"] == "kurale" and "fam-kurale.css" in g_[f1]["href"] and not g_[f2] for g_ in f0), "шрифт надписи видят Мастер, игроки и телевизор; неизвестный не запоминается")
+for i in (f1, f2):
+    P(gm, D, action="del", id=i)
 x("UPDATE vtt_shapes SET props = json_set(props, '$.exp', ?) WHERE id = ?", (time.time() - 5, a3))
 ok(a3 not in ids(gm) and a3 not in ids(pl), "рисунок «на минуту» по истечении срока исчезает у всех")
 

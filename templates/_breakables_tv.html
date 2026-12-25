@@ -1,0 +1,3 @@
+{# Телевизор: предметы сцены — слово о прочности и полоска в три ступени, без чисел (turntables/breakables.py) #}
+{% set things = break_list(c.id, true) %}
+{% if things %}<ul class="tv-bkb" aria-label="Предметы">{% for t in things[:8] %}<li class="s{{ t.stage }}">{{ icon(t.icon) }}<b>{{ t.name }}</b><span class="bkb-bar"><i style="--part: {{ [100, 60, 25, 0][t.stage] }}%"></i></span><em>{{ t.word }}{% if t.weak %}, слабое место ×2{% endif %}</em></li>{% endfor %}</ul>{% endif %}

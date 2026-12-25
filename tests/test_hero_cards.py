@@ -8,6 +8,7 @@ import os
 from common import *
 import seed  # noqa: F401
 from turntables import hero_cards as HC
+from turntables import session_zero as SZ
 from turntables import zero_flow as Z
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -109,6 +110,7 @@ ok(set(first) == {"key", "kind", "veil", "cell", "hero"} and first["kind"] == "j
    and (first["hero"]["race"], first["hero"]["cls"], first["hero"]["letter"]) == ("Полурослик (Легконогий)", "Плут", "Т"),
    "карточка открытого героя: имя, раса с подрасой, класс, портрет — и ячейка отряда, куда ей лететь")
 ok("<svg" in cards["sign"], "рубашке карточки приходит знак кампании (своего нет — мечи)")
+ok(cards["back"] in SZ.BACKS and screen()[0]["back"] == cards["back"], "рубашка «Случайно» — одна на всю кампанию, между опросами не меняется")
 ok(not any(w in json.dumps(cards, ensure_ascii=False) for w in ("Ярослава", "Светозар", "Доброгнев", "owner", "level", "hp")),
    "ни игрока, ни характеристик на карточке нет")
 ok(q("SELECT page FROM tv_screen WHERE id = 1")[0]["page"] == "party", "к финалу экран сам возвращается к отряду: карточкам есть куда лететь")

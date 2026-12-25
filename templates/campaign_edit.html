@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ 'Кампания: ' ~ c.name if c else 'Новая кампания' }}{% endblock %}
-{% block head_extra %}<link rel="stylesheet" href="{{ asset('ritual-sign-editor.css') }}"><link rel="stylesheet" href="{{ asset('ritual-sign-picker.css') }}"><link rel="stylesheet" href="{{ asset('session-zero.css') }}">{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('ritual-sign-editor.css') }}"><link rel="stylesheet" href="{{ asset('ritual-sign-picker.css') }}"><link rel="stylesheet" href="{{ asset('hero-cards.css') }}"><link rel="stylesheet" href="{{ asset('session-zero.css') }}">{% endblock %}
 {% from "_sign_picker.html" import sign_picker, sign_picker_scripts %}
 {% macro feat_tile(lv, name, hint) %}
   <label class="fl" data-lv="{{ lv }}">
@@ -30,7 +30,7 @@
     <h1>{{ c.name if c else 'Новая кампания' }}</h1>
   </header>
 
-  <nav class="cs-toc" aria-label="Разделы настроек"><a href="#main-rules">Основное</a><a href="#sign-rules">Знак</a><a href="#create-rules">Герои</a><a href="#zero-rules">Пролог</a><a href="#feat-rules">Черты</a><a href="#tce-rules">Tasha</a><a href="#dmg-rules">Доп. правила</a><a href="#aff-rules">Недуги</a><a href="#book-rules">Книги</a><a href="#spell-rules">Заклинания</a><a href="#weight-rules">Предметы</a><a href="#vis-rules">Бой</a><a href="#vtt-rules">Поле</a>{% if not rules.book %}<a href="#nums-rules">Числа правил</a>{% endif %}<a href="#rulings-rules">«Не по правилам»</a></nav>
+  <nav class="cs-toc" aria-label="Разделы настроек"><a href="#main-rules">Основное</a><a href="#sign-rules">Знак</a><a href="#create-rules">Герои</a><a href="#zero-rules">Пролог</a><a href="#feat-rules">Черты</a><a href="#tce-rules">Tasha</a><a href="#dmg-rules">Доп. правила</a><a href="#aff-rules">Недуги</a><a href="#book-rules">Книги</a><a href="#spell-rules">Заклинания</a><a href="#weight-rules">Предметы</a><a href="#vis-rules">Бой</a><a href="#vtt-rules">Поле</a><a href="#road-rules">Дорога</a><a href="#food-rules">Еда</a><a href="#pals-rules">Напарники</a>{% if not rules.book %}<a href="#nums-rules">Числа правил</a>{% endif %}<a href="#rulings-rules">«Не по правилам»</a></nav>
 
   <section class="cs-card" id="main-rules">
     <h2>Основное</h2>
@@ -102,11 +102,14 @@
   {% set z_race = (request.form.get('zero_race') != 'diff') if zposted else zs.race_repeat %}
   {% set z_mystery = (request.form.get('zero_heroes') == 'mystery') if zposted else zs.mystery %}
   {% set z_room = request.form.get('zero_room') if zposted else zs.room %}
+  {% set z_vessel = request.form.get('zero_vessel') if zposted else zs.vessel %}
+  {% set z_back = request.form.get('zero_back') if zposted else zs.back %}
   <section class="cs-card" id="zero-rules">
     <input type="hidden" name="zero_form" value="1">
     <h2>Нулевая сессия</h2>
     <p class="muted small">Знакомство отряда до первой главы: игроки тайно выбирают классы и расы записками, потом создают героев, а телевизор показывает, как идёт дело. Правила записок можно менять, пока записки не раскрыты.</p>
     {{ sw('zero_prologue', z_prologue, 'Начать с пролога', 'Первая сессия получит номер 0 и будет называться «Пролог»: на заставке, в конце сессии и в списках. После ритуала сбора игроки сразу попадут к запискам. Без ритуала записки откроются, когда вы начнёте пролог.') }}
+    {% if c %}<p><a class="btn btn-ghost" href="{{ url_for('patrons', cid=c.id) }}">{{ icon('u-flag') }} Покровитель отряда</a></p>{% endif %}
     <h3 class="cs-sub">Классы в отряде</h3>
     <div class="cs-seg">
       {{ opt('radio', 'zero_class', 'any', z_class, 'Могут повторяться', 'Два воина — значит, два воина. Записки вы всё равно принимаете сами.') }}
@@ -122,12 +125,36 @@
       {{ opt('radio', 'zero_heroes', 'open', not z_mystery, 'Открыты', 'Согласованного героя сразу видят все: в «Отряде», на телевизоре и на карточке, которая вылетает к столу.') }}
       {{ opt('radio', 'zero_heroes', 'mystery', z_mystery, 'Загадка', 'Пока вы не раскроете героя, остальные игроки видят вместо него «?»: ни портрета, ни имени, ни расы, ни класса. Раскрыть можно когда захотите, в любой главе — кнопкой «Показать столу» у героя в «Отряде» и на пульте телевизора. Герой, который вступил в бой, раскрывается сам. Правило действует на всех новых героев кампании.') }}
     </div>
+    <h3 class="cs-sub">Куда бросают записки</h3>
+    <div class="zr-rooms">
+      <label class="zr-room"><input type="radio" name="zero_vessel" value="random" {{ 'checked' if z_vessel == 'random' }}>
+        <span class="zr-shot zr-mix">{% for it in zero_vessels()[1:] %}<img src="{{ url_for('animation_lab', name='ritual-previews/zero-' ~ it.id ~ '.webp') }}" alt="" width="480" height="270" loading="lazy" decoding="async">{% endfor %}</span>
+        <span class="zr-name">Случайно</span><small>При каждом проведении — новое место</small></label>
+      {% for it in zero_vessels() %}<label class="zr-room"><input type="radio" name="zero_vessel" value="{{ it.id }}" {{ 'checked' if it.id == z_vessel }}>
+        <span class="zr-shot"><img src="{{ url_for('animation_lab', name='ritual-previews/zero-' ~ it.id ~ '.webp') }}" alt="" width="480" height="270" loading="lazy" decoding="async"></span>
+        <span class="zr-name">{{ it.name }}</span><small>{{ it.note }}</small></label>{% endfor %}
+    </div>
     <h3 class="cs-sub">Комната создания героев на телевизоре</h3>
     <p class="muted small">Пока игроки собирают героев, телевизор показывает комнату. У каждого в ней своё место, и оно меняется с каждым этапом: происхождение, призвание, способности, магия и снаряжение, личность, «ждёт Мастера». Комнат с фигурками людей здесь нет: фигурка не совпала бы с расой героя.</p>
     <div class="zr-rooms">
+      <label class="zr-room"><input type="radio" name="zero_room" value="random" {{ 'checked' if z_room == 'random' }}>
+        <span class="zr-shot zr-mix">{% for it in zero_rooms()[-4:] %}<img src="{{ url_for('animation_lab', name='ritual-previews/room-' ~ it.id ~ '.webp') }}" alt="" width="480" height="270" loading="lazy" decoding="async">{% endfor %}</span>
+        <span class="zr-name">Случайно</span><small>При каждом проведении — новая комната</small></label>
       {% for it in zero_rooms() %}<label class="zr-room"><input type="radio" name="zero_room" value="{{ it.id }}" {{ 'checked' if it.id == z_room }}>
         <span class="zr-shot"><img src="{{ url_for('animation_lab', name='ritual-previews/room-' ~ it.id ~ '.webp') }}" alt="" width="480" height="270" loading="lazy" decoding="async"></span>
         <span class="zr-name">{{ it.name }}</span><small>{{ it.note }}</small></label>{% endfor %}
+    </div>
+    <h3 class="cs-sub">Рубашка карточек героев</h3>
+    <p class="muted small">Рубашкой вверх карточка вылетает на экран, когда герой встаёт в отряд. Знак кампании есть на каждой.</p>
+    {% set z_sign = (camp_sign(c) if c else '') or icon('u-combat') %}
+    <div class="zr-rooms zr-backs">
+      <label class="zr-room"><input type="radio" name="zero_back" value="random" {{ 'checked' if z_back == 'random' }}>
+        <span class="zr-card zr-mix">{% for it in zero_backs()[1:] %}<img src="{{ asset('backs/' ~ it.id ~ '.svg') }}" alt="" width="240" height="336" loading="lazy">{% endfor %}</span>
+        <span class="zr-name">Случайно</span></label>
+      {% for it in zero_backs() %}<label class="zr-room"><input type="radio" name="zero_back" value="{{ it.id }}" {{ 'checked' if it.id == z_back }}>
+        <span class="zr-card">{% if loop.first %}<span class="hc-back"><i class="hc-rim"></i><i class="hc-rings"></i><span class="hc-sign">{{ z_sign }}</span></span>
+          {%- else %}<span class="hc-back is-art"><img src="{{ asset('backs/' ~ it.id ~ '.svg') }}" alt="" width="240" height="336" loading="lazy"><span class="hc-sign">{{ z_sign }}</span><span class="hc-sign is-low">{{ z_sign }}</span></span>{% endif %}</span>
+        <span class="zr-name">{{ it.name }}</span></label>{% endfor %}
     </div>
     <p class="muted small"><a href="{{ url_for('animation_lab', name='ritual.html') }}" target="_blank" rel="noopener">Посмотреть комнаты в движении</a> — в лаборатории, вкладка «Ритуал сбора».</p>
     <p class="muted small"><a href="{{ url_for('animation_lab', name='zero.html') }}" target="_blank" rel="noopener">Репетиция нулевой сессии</a> — там же, вкладка «Нулевая сессия»: записки, совпадения, комната, карточки и раскрытие на вымышленных игроках.</p>
@@ -183,6 +210,9 @@
     {{ sw('cb_mob', rules.combat.mob, 'Атаки толпы', 'Когда много одинаковых врагов бьют одну цель, вы не бросаете за каждого. В бою, только вам: выберите толпу, атаку и цель — сайт по таблице скажет, сколько попадёт («нужно 14 → по 3 на попадание → 2 из 6»), и подскажет урон. Без критов.') }}
     {{ sw('cb_cleave', rules.combat.cleave, 'Рассечение', 'Рукопашный удар свалил нетронутое существо, а урон ещё остался: атаковавший выбирает другое существо в досягаемости. Если тот же бросок атаки пробивает его КД, оно получает остаток. Свалил и второго нетронутого — остаток идёт дальше. КД сверяет сайт.') }}
     {{ sw('cb_disarm', rules.combat.disarm, 'Выбить оружие', 'Новое общее действие вместо одной из атак: бросок атаки против Атлетики или Акробатики цели. Успех — урона нет, предмет падает на землю. Он виден всем в карточке боя, и его можно подобрать. Предмет держат двумя руками — атака с помехой. Крупная цель бросает с преимуществом, мелкая — с помехой.') }}
+    {{ sw('cb_pass', rules.combat['pass'], 'Пробежать сквозь врага и кувырок', 'Два новых общих действия, действием или бонусным действием. Пробежать сквозь: Атлетика против Атлетики, крупный с преимуществом, мелкий с помехой. Кувырок: Акробатика против Акробатики. Успех один раз за ход пропускает через место врага, на поле фишка пройдёт сама.') }}
+    {{ sw('cb_aside', rules.combat.aside, 'Толчок в сторону', 'У «Толчка» появляются «Влево» и «Вправо»: Атлетика с помехой, успех сдвигает цель на 5 фт. вбок, в досягаемости толкнувшего. На поле фишка сдвинется сама.') }}
+    {{ sw('cb_climb', rules.combat.climb, 'Взобраться на большое существо', 'Новое общее действие против существа крупнее себя: Атлетика или Акробатика против его Акробатики. Успех: взобравшийся держится, ездит с существом и бьёт его с преимуществом. Существо действием может сбросить его с себя.') }}
     {{ sw('cb_kit_rest', rules.combat.kit_rest, 'Кости хитов — только с набором целителя', 'На коротком отдыхе герой тратит кости хитов, если на него ушёл заряд набора: один за отдых, можно и из чужого набора. В наборе 10 зарядов, окно костей хитов считает их само.') }}
     {{ sw('cb_mark', rules.combat.mark, 'Пометка', 'После рукопашной атаки цель можно пометить до конца следующего хода атаковавшего. Помеченный уходит: атака по возможности с преимуществом, реакция не тратится.') }}
     <div class="wd-sub">
@@ -329,9 +359,11 @@
     <input type="hidden" name="spell_rules" value="1">
     <h2>Заклинания</h2>
     <p class="muted small tip-line">Какие книги и заклинания можно выбирать в этой кампании. <span class="help-wrap"><button type="button" class="help-q" aria-label="Подробнее" aria-expanded="false">?</button><span class="help-pop" role="note" hidden>Запрет действует в конструкторе, при повышении уровня, замене и подготовке заклинаний, в выборах черт и умений. Уже выбранное у героев не удаляется: чек готовности пометит его «не по правилам кампании». Заклинания, которые выдают подкласс, раса, черта или вариант умения, остаются в листе с пометкой о запрете.</span></span></p>
-    <h3 class="cs-sub">Книги</h3>
+    {% for title, hb in [('Книги', False), ('Заклинания homebrew', True)] %}
+    <h3 class="cs-sub">{{ title }}</h3>
+    {% if hb %}<p class="muted small">Их получают только герои с архетипом homebrew. Архетип выключен — закрыты и его заклинания.</p>{% endif %}
     <div class="cs-books">
-      {% for b in spell_books if b.total %}
+      {% for b in spell_books if b.total and b.id.startswith('hb-') == hb %}
       <label class="cs-sw sb-book" data-book="{{ b.id }}" data-forced="{{ b.forced }}">
         <input type="checkbox" name="book_on" value="{{ b.id }}" {{ 'checked' if b.id not in rules.spell_books_off }}><span class="slider"></span>
         <span><b>{{ b.name }}</b><small>{{ b.total }} {{ b.total|plural('заклинание', 'заклинания', 'заклинаний') }}{% if b.forced %}, из них {{ b.forced }} выдают умения{% endif %}</small>
@@ -339,11 +371,12 @@
       </label>
       {% endfor %}
     </div>
+    {% endfor %}
     {% set ns = namespace(gone=[]) %}
     {% for b in spell_books if not b.total %}{% set ns.gone = ns.gone + [b.name] %}{% endfor %}
     {% if ns.gone %}<p class="muted small">Без своих заклинаний в справочнике: {{ ns.gone|join(', ') }}. Заклинания оттуда отнесены к другим книгам.</p>{% endif %}
     <h3 class="cs-sub">Отдельные заклинания</h3>
-    <div class="sb-tools">
+    <div class="sb-tools ctl-row">
       <input type="search" id="sb-q" data-unsaved-skip placeholder="Поиск по названию" aria-label="Поиск заклинания">
       <select id="sb-book" data-unsaved-skip aria-label="Книга"><option value="">Все книги</option>{% for b in spell_books if b.total %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}</select>
       <select id="sb-lvl" data-unsaved-skip aria-label="Круг"><option value="">Все круги</option><option value="0">Заговоры</option>{% for l in range(1, 10) %}<option value="{{ l }}">{{ l }} круг</option>{% endfor %}</select>
@@ -353,11 +386,11 @@
     </div>
     <p class="cs-sum" id="sb-sum" role="status"></p>
     <div class="sb-list" id="sb-list">
-      {% for sp in spell_list %}{% set by = spell_forced.get(sp.id) %}
+      {% for sp in spell_list %}{% set by = spell_forced.get(sp.id) %}{% set hb = spell_givers.get(sp.id) if sp.hb %}
       <label class="sb-row" data-book="{{ sp.book_id }}" data-lvl="{{ sp.level }}" data-name="{{ (sp.name ~ ' ' ~ sp.en)|lower }}"{% if by %} data-forced="1"{% endif %}>
         <input type="checkbox" name="spell_on" value="{{ sp.id }}" {{ 'checked' if sp.id not in rules.spells_off }}>
         <span class="sb-main"><b>{{ sp.name }}</b> <small class="muted">{{ sp.en }} ({{ sp|spell_book }}, {{ 'заговор' if sp.level == 0 else sp.level ~ ' круг' }})</small>
-          {% if by %}<small class="sb-forced" title="Выдаётся автоматически: {{ by|join(', ') }}">выдаётся автоматически: {{ by[:3]|join(', ') }}{% if by|length > 3 %} и ещё {{ by|length - 3 }}{% endif %}</small>{% endif %}</span>
+          {% if hb %}<small class="sb-forced">{{ 'открывает архетип' if hb|length == 1 else 'открывают архетипы' }}: {{ hb|map(attribute='name')|join(', ') }}</small>{% elif by %}<small class="sb-forced" title="Выдаётся автоматически: {{ by|join(', ') }}">выдаётся автоматически: {{ by[:3]|join(', ') }}{% if by|length > 3 %} и ещё {{ by|length - 3 }}{% endif %}</small>{% endif %}</span>
       </label>
       {% endfor %}
     </div>
@@ -413,11 +446,11 @@
       {{ opt('radio', 'cb_crit', 'max', rules.combat.crit == 'max', 'Максимум + бросок', 'Хоумрул: урон как обычно, и сайт прибавит максимум тех же костей. Кинжал: 4 + 1к4 + мод.') }}
       {{ opt('radio', 'cb_crit', 'double', rules.combat.crit == 'double', 'Удвоить итог', 'Хоумрул: урон как обычно, и сайт удвоит всё вместе с модификатором. Кинжал: (1к4 + мод.) × 2.') }}
     </div>
-    <h3 class="cs-sub">Опыт</h3>
+    <h3 class="cs-sub">Сложность боя и опыт</h3>
     <div class="cs-seg">
-      {{ opt('radio', 'cb_xp', 'off', rules.combat.xp == 'off', 'Выключено', 'Уровни повышает Мастер, без подсчёта опыта.') }}
-      {{ opt('radio', 'cb_xp', 'hint', rules.combat.xp == 'hint', 'Подсказка', 'В окне «Начать бой» только вам видны сложность встречи и пороги отряда (Руководство Мастера).') }}
-      {{ opt('radio', 'cb_xp', 'award', rules.combat.xp == 'award', 'Начисление', 'Всё из «Подсказки», а ещё «Раздать опыт» после боя и «Дать опыт» на «Отряде». В листе появятся полоса опыта и «Готов к повышению».') }}
+      {{ opt('radio', 'cb_xp', 'off', rules.combat.xp == 'off', 'Выключено', 'Сайт не считает ни сложность, ни опыт. Уровни повышает Мастер.') }}
+      {{ opt('radio', 'cb_xp', 'hint', rules.combat.xp == 'hint', 'Сложность боя', 'В окне «Начать бой» видна шкала: от пустякового до смертельного (Руководство Мастера). Видите её только вы. Уровни повышает Мастер, без подсчёта опыта.') }}
+      {{ opt('radio', 'cb_xp', 'award', rules.combat.xp == 'award', 'Сложность и опыт', 'Шкала сложности, а ещё «Раздать опыт» после боя и «Дать опыт» на «Отряде». В листе появятся полоса опыта и «Готов к повышению».') }}
     </div>
     {{ sw('cb_xp_strict', rules.combat.xp_strict, 'Строгий режим опыта', 'Повысить уровень можно, только когда опыта хватает.') }}
   </section>
@@ -449,18 +482,104 @@
       {{ opt('radio', 'vtt_moves', 'request', rules.vtt.player_moves == 'request', 'По заявке', 'Игрок показывает, куда хочет встать; фишка двигается, когда вы примете заявку.') }}
       {{ opt('radio', 'vtt_moves', 'gm', rules.vtt.player_moves == 'gm', 'Только Мастер', 'Игроки говорят вслух, фишки переставляете вы.') }}
     </div>
+    <h3 class="cs-sub">Атаки по возможности</h3>
+    <div class="cs-seg">
+      {{ opt('radio', 'vtt_aoo', 'all', rules.vtt.aoo == 'all', 'Спрашивать всех', 'Фишка уходит из досягаемости без «Отхода» и останавливается на краю. Кто может ударить, выбирает «Ударить» или «Пропустить», потом фишка идёт дальше сама.') }}
+      {{ opt('radio', 'vtt_aoo', 'gm', rules.vtt.aoo == 'gm', 'Только за врагов', 'Останавливает, когда ударить могут ваши существа. Об атаках героев сайт только напоминает.') }}
+      {{ opt('radio', 'vtt_aoo', 'hint', rules.vtt.aoo == 'hint', 'Подсказывать', 'Фишка не останавливается, вам и игроку приходит напоминание: «атака по возможности: Гоблин 2».') }}
+      {{ opt('radio', 'vtt_aoo', 'off', rules.vtt.aoo == 'off', 'Выключено', 'Сайт об атаках по возможности молчит.') }}
+    </div>
     {{ sw('vtt_ruler_pl_share', rules.vtt.ruler_pl_share, 'Линейки игроков видны всем', 'Когда игрок меряет путь, линейку видят все и телевизор. Игрок может переключить её на «Только мне».') }}
     {{ sw('vtt_ruler_gm_share', rules.vtt.ruler_gm_share, 'Линейка Мастера видна всем', 'Выключено: вашу линейку видите только вы, пока не включите «Всем» на самой линейке.') }}
     {{ sw('vtt_doors_players', rules.vtt.doors_players, 'Игроки открывают двери', 'Игрок касается значка двери рядом со своей фишкой (в бою только в свой ход). Запертую дверь открываете вы: на поле появится «пробует дверь».') }}
     {{ sw('vtt_aoe_players', rules.vtt.aoe_players, 'Игроки предлагают области заклинаний', 'Игрок ставит шаблон своего заклинания на поле, его видят все. Применяете область вы, кнопкой «Открыть действие».') }}
+    {{ sw('vtt_zones_auto', rules.vtt.zones_auto, 'Зоны заклинаний срабатывают сами', 'Существо вошло в зону, начало или закончило в ней ход — в списке рядом с картой появляется спасбросок или урон, у героя открывается окно спасброска. Выключено: сайт только напоминает словами.') }}
+    {{ sw('vtt_reach', rules.vtt.reach, 'Клетки, куда можно дойти', 'В свой ход герой видит на поле клетки, до которых хватает движения: стены, враги и труднопроходимая местность учтены, пунктиром — с Рывком. На телевизоре, который лежит на столе, они светятся под миниатюрой. Вам — у выбранной фишки, чей ход.') }}
     {{ sw('vtt_quiet', rules.vtt.quiet, 'Погода без частиц', 'Дождь, снег и туман на поле без движения, только лёгкая тонировка. Для слабых устройств и когда движение на экране отвлекает.') }}
-    {{ sw('vtt_encounter', rules.vtt.encounter, 'Подсказка сложности встречи', 'У выбранных врагов на поле и в «Проверить поле» видно, например, «Сложный: 1 200 × 2 = 2 400 опыта» и пороги отряда (Руководство Мастера). Видна только вам и ничего не запрещает.') }}
+    {{ sw('vtt_encounter', rules.vtt.encounter, 'Подсказка сложности встречи', 'В окне «Начать бой на поле» видна шкала сложности, а у выбранных врагов и в «Проверить поле» — строка, например «Сложный: 1 200 × 2 = 2 400 опыта» и пороги отряда (Руководство Мастера). Видна только вам и ничего не запрещает.') }}
     {{ sw('vtt_draw_players', rules.vtt.draw_players, 'Игроки рисуют на поле', 'Перо, стрелки и надписи у игроков. Выключено: рисуете только вы (за живым столом общая карта быстро превращается в кашу). Метки игроки ставят всегда.') }}
-    {{ sw('vtt_aoo', rules.vtt.aoo, 'Подсказывать атаки по возможности', 'Если фишка в бою уходит из досягаемости врага без «Отхода», сайт напомнит вам и игроку: «атака по возможности: Гоблин 2».') }}
     {{ sw('vtt_flank', rules.vtt.flank, 'Фланг (Руководство Мастера, с. 251)', 'Дополнительное правило: если два союзника стоят на противоположных сторонах или углах врага, у них преимущество на рукопашные атаки. «Прицел» покажет это сам.') }}
     {{ sw('vtt_pause_off_on_combat', rules.vtt.pause_off_on_combat, 'Начало боя снимает паузу движения', 'Если вы поставили «Паузу» и начали бой на поле, пауза снимется сама.') }}
     {{ sw('vtt_number_on_reveal', rules.vtt.number_on_reveal, 'Спрятанные враги получают номер, когда показались', 'Иначе по номерам «Гоблин 1» и «Гоблин 4» игроки поймут, что 2 и 3 где-то прячутся.') }}
     {{ sw('vtt_tv_on_combat', rules.vtt.tv_on_combat, 'Бой начат с поля — поле на телевизоре', 'Телевизор сам переходит на поле, с которого начат бой.') }}
+  </section>
+
+  {# дорога (turntables/party_rules.py → rules.road): путь по дням на карте мира — turntables/journey.py #}
+  <section class="cs-card" id="road-rules">
+    <input type="hidden" name="pr_road_form" value="1">
+    <h2>Дорога</h2>
+    <p class="muted small">Путь по дням на карте мира: кнопка «Маршрут». Сбился ли отряд, знаете только вы.</p>
+    <h3 class="cs-sub">Что игроки видят на карте</h3>
+    <div class="cs-seg">
+      {{ opt('radio', 'pr_road_show', 'goal', rules.road.show == 'goal', 'Путь и цель', 'Пройденный путь, где отряд сейчас и куда он идёт.') }}
+      {{ opt('radio', 'pr_road_show', 'path', rules.road.show == 'path', 'Только пройденный путь', 'Куда идёт отряд, видите вы один.') }}
+    </div>
+    <h3 class="cs-sub">Когда искать дорогу</h3>
+    <div class="cs-seg">
+      {{ opt('radio', 'pr_road_nav', 'leg', rules.road.nav == 'leg', 'На каждом отрезке', 'Одна проверка Выживания при выходе на отрезок. Сбились — ещё одна назавтра.') }}
+      {{ opt('radio', 'pr_road_nav', 'day', rules.road.nav == 'day', 'Каждый день', 'Проверка каждое утро, пока отряд не на дороге.') }}
+    </div>
+    <h3 class="cs-sub">Ночёвки</h3>
+    <div class="cs-seg">
+      {{ opt('radio', 'pr_road_rest', 'auto', rules.road.rest == 'auto', 'Отдыхают сами', 'Между днями пути отряд получает долгий отдых. Встать лагерем с дежурством можно в любой вечер.') }}
+      {{ opt('radio', 'pr_road_rest', 'ask', rules.road.rest == 'ask', 'Решаю каждый раз', 'Хиты и ячейки за ночь не возвращаются, пока вы не дадите отдых.') }}
+    </div>
+    <h3 class="cs-sub">Ещё в пути</h3>
+    {{ sw('pr_road_jobs', rules.road.jobs, 'Дела и порядок движения', 'Игрок сам выбирает герою место в строю и занятие: дозор, проводник, еда, карта, следы.') }}
+    {{ sw('pr_road_weather', rules.road.weather, 'Погода каждого дня', 'Видна на карте, телевизоре и на поле встречи. Замедляет отряд, только когда вы согласитесь.') }}
+    {% if not rules.book %}<p class="muted small">С какого числа на к20 случается встреча — в <a href="#nums-rules">«Числах правил»</a>.</p>{% endif %}
+  </section>
+
+  {# еда и вода (turntables/party_rules.py → rules.food): котёл, голод, порча — turntables/food.py #}
+  <section class="cs-card" id="food-rules">
+    <input type="hidden" name="pr_food_form" value="1">
+    <h2>Еда и вода</h2>
+    <h3 class="cs-sub">Как считать еду</h3>
+    <div class="cs-seg">
+      {{ opt('radio', 'pr_food_mode', 'pot', rules.food.mode == 'pot', 'Общий котёл', 'Очки сытости на весь отряд. Сайт сам собирает ужин из сумок, любой игрок его меняет.') }}
+      {{ opt('radio', 'pr_food_mode', 'own', rules.food.mode == 'own', 'Каждый сам', 'Очки сытости у каждого героя, еду можно передать.') }}
+      {{ opt('radio', 'pr_food_mode', 'rations', rules.food.mode == 'rations', 'Рационы', 'По книге: рацион в день, у каждого свои.') }}
+      {{ opt('radio', 'pr_food_mode', 'off', rules.food.mode == 'off', 'Не считать', 'Еда просто лежит в сумке.') }}
+    </div>
+    <h3 class="cs-sub">Когда считать воду</h3>
+    <div class="cs-seg">
+      {{ opt('radio', 'pr_food_water', 'none', rules.food.water == 'none', 'Где её нет', 'Пустыня, море, подземелье. Место сайт берёт с карты, поправить можно у часов на «Отряде».') }}
+      {{ opt('radio', 'pr_food_water', 'hot', rules.food.water == 'hot', 'Где нет и в жару', 'То же, и в жару пьют вдвое больше.') }}
+      {{ opt('radio', 'pr_food_water', 'day', rules.food.water == 'day', 'Каждый день', 'Запас воды виден всегда, в жару пьют вдвое больше.') }}
+      {{ opt('radio', 'pr_food_water', 'off', rules.food.water == 'off', 'Не считать', '') }}
+    </div>
+    <h3 class="cs-sub">Недоели</h3>
+    {{ sw('pr_food_short_days', rules.food.short_days, 'Дни без еды', 'По книге: 3 дня и модификатор Телосложения, дальше истощение. Меньше нормы — полдня, меньше половины — день.') }}
+    {{ sw('pr_food_short_rest', rules.food.short_rest, 'Неполный отдых', 'Долгий отдых возвращает половину хитов и ячеек.') }}
+    <p class="muted small">Последствия записываются, только когда вы нажмёте «Записать».</p>
+    <h3 class="cs-sub">Порча и качество</h3>
+    {{ sw('pr_food_rot', rules.food.rot, 'Еда портится', 'У каждой еды срок хранения, возраст считает календарь мира.') }}
+    {{ sw('pr_food_rot_sky', rules.food.rot_sky, 'Погода влияет на порчу', 'В жару вдвое быстрее, в мороз не портится.') }}
+    {{ sw('pr_food_quality', rules.food.quality, 'Качество блюд', 'Простое, обычное, хорошее, отличное.') }}
+    {{ sw('pr_food_good', rules.food.good, 'Отличная еда бодрит', 'Временные хиты, равные бонусу мастерства. Домашнее правило.') }}
+    <h3 class="cs-sub">Испорченная еда</h3>
+    <div class="cs-seg">
+      {{ opt('radio', 'pr_food_bad', 'save', rules.food.bad == 'save', 'Спасбросок', 'Телосложение. Провал: отравление до утра.') }}
+      {{ opt('radio', 'pr_food_bad', 'no', rules.food.bad == 'no', 'Есть нельзя', 'Её можно только выбросить или очистить заклинанием.') }}
+      {{ opt('radio', 'pr_food_bad', 'ask', rules.food.bad == 'ask', 'Решаю сам', 'Сайт скажет вам, кто съел испорченное.') }}
+    </div>
+    <h3 class="cs-sub">Кто ещё ест</h3>
+    {{ sw('pr_food_pals', rules.food.pals, 'Напарники', '') }}
+    {{ sw('pr_food_npcs', rules.food.npcs, 'НПС в отряде', '') }}
+    {% if not rules.book %}<p class="muted small">Норма, дни без еды, галлоны воды и сложности — в <a href="#nums-rules">«Числах правил»</a>.</p>{% endif %}
+  </section>
+
+  {# напарники (turntables/party_rules.py → rules.pals): «Котёл Таши», глава 4 — turntables/sidekicks.py #}
+  <section class="cs-card" id="pals-rules">
+    <input type="hidden" name="pr_pals_form" value="1">
+    <h2>Напарники</h2>
+    {{ sw('pr_pals_on', rules.pals.on, 'Напарники из «Котла Таши»', 'Существо с опасностью до 1/2 идёт с отрядом бойцом, экспертом или заклинателем и растёт вместе с героями. Кнопка — на странице НПС и существа.') }}
+    <h3 class="cs-sub">Когда ходит в бою</h3>
+    <div class="cs-seg">
+      {{ opt('radio', 'pr_pals_turn', 'own', rules.pals.turn == 'own', 'Своя инициатива', 'Инициативу напарника вписывает игрок, который его ведёт.') }}
+      {{ opt('radio', 'pr_pals_turn', 'after', rules.pals.turn == 'after', 'Сразу после своего игрока', 'Ход напарника идёт следом за ходом героя.') }}
+      {{ opt('radio', 'pr_pals_turn', 'ask', rules.pals.turn == 'ask', 'Выбираю в начале боя', 'Выбор в окне «Начать бой».') }}
+    </div>
   </section>
 
   {% if not rules.book %}{% with rn = rule_nums_form(c.id if c else None) %}{% with rn_themes = rn.rn_themes, rn_from = rn.rn_from, rn_was = rn.rn_was, rn_common = rn.rn_common, camp = c, rn_pre = 'rns' %}

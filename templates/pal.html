@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% from "_macros.html" import npc_avatar with context %}
+{% from "_pal_parts.html" import pal_nums, pal_state, pal_hd, pal_acts with context %}
+{# Лист напарника (turntables/sidekicks.py): Мастеру и игроку, который его ведёт. Заметок Мастера и закрытых полей НПС здесь нет. #}
+{% block title %}{{ v.name }}{% endblock %}
+{% block live_cid %}{{ c.id }}{% endblock %}
+{% macro pm(n) %}{{ '%+d'|format(n)|replace('-', '−') }}{% endmacro %}
+{% block content %}
+<div id="live-root" class="pal-page">
+<p class="muted small"><a href="{{ url_for('party', cid=c.id) }}#members">Отряд · {{ campaign_title(c) }}</a>{% if is_admin %}&emsp;<a href="{{ url_for('npc_view', nid=v.id) }}">Карточка НПС</a>{% endif %}</p>
+<header class="pal-head">
+  {{ npc_avatar(v.row, 'pal-ava') }}
+  <div class="pal-who"><h1>{{ v.name }}</h1>
+    <p>Напарник · {{ pal.cls_name }}{% if pal.role_name %} ({{ pal.role_name|lower }}){% endif %}, {{ pal.lv }} уровень{% if v.mine %} · ведёте вы{% elif v.lead %} · ведёт {{ v.lead.username }}{% endif %}{% if not v.row.companion %} · не в отряде{% endif %}</p></div>
+  <div class="pal-btns">
+    {% if v.act and not v.dead %}<a class="btn" href="{{ url_for('action', cid=c.id, actor='npc:' ~ v.id) }}">{{ icon('u-action') }} Действие</a>{% endif %}
+    <a class="btn btn-ghost" href="{{ url_for('pal_print', nid=v.id, auto=1) }}" target="_blank" rel="noopener">{{ icon('u-scroll') }} Печать</a>
+    {% if is_admin %}<button type="button" class="btn btn-ghost" data-pal-open="{{ url_for('pal_form', npc=v.id) }}">{{ icon('u-edit') }} Изменить</button>
+    <details class="menu"><summary class="icon-btn" aria-label="Ещё" title="Ещё">⋯</summary><div class="dropdown">
+      {% if v.dead %}<form method="post" action="{{ url_for('pal_revive', nid=v.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="linkbtn">{{ icon('u-heart') }} Вернуть к жизни, 1 хит</button></form>{% endif %}
+      <form method="post" action="{{ url_for('pal_release', nid=v.id) }}" data-sure="{{ v.name }}: больше не напарник? Класс и уровень пропадут, НПС останется." data-sure-yes="Больше не напарник"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="linkbtn danger-link">{{ icon('u-trash') }} Больше не напарник</button></form></div></details>{% endif %}
+  </div>
+</header>
+{{ pal_state(v) }}
+{{ pal_nums(v) }}
+
+{% if v.ask or v.step %}
+<section class="card pal-up" id="up">
+  {% if v.ask %}
+  <h2 class="card-title">{{ icon('u-hourglass') }} Ждёт Мастера</h2>
+  <ul class="pal-lines">{% for t in v.ask.texts %}<li>{{ t }}</li>{% endfor %}</ul>
+  {% if is_admin %}<a class="btn" href="{{ url_for('rulings_page') }}#q-{{ v.ask.id }}">Решить</a>
+  {% else %}<form method="post" action="{{ url_for('pal_withdraw', nid=v.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-ghost">Отозвать</button></form>{% endif %}
+  {% else %}{% include "_pal_up.html" %}{% endif %}
+</section>
+{% endif %}
+{{ pal_hd(v) }}
+
+<div class="pal-live">{% with tv = v.tv %}{% include "_tracker.html" %}{% endwith %}</div>
+
+<div class="pal-grid">
+  <section class="card"><h2 class="card-title">Характеристики</h2>
+    <div class="table-wrap"><table class="table pal-ab"><tr><th></th><th>Значение</th><th>Проверка</th><th>Спас&shy;бросок</th></tr>
+    {% for k in R.AB %}<tr><th scope="row">{{ R.AB_NAME[k] }}</th><td>{{ pal.ab[loop.index0] }}</td><td>{{ pm(pal.mods[k]) }}</td><td{{ ' class="own"'|safe if k in pal.own_saves }}>{{ pm(pal.saves[k]) }}</td></tr>{% endfor %}</table></div>
+    <dl class="pal-kv"><div><dt>Бонус мастерства</dt><dd>+{{ pal.prof }}</dd></div><div><dt>Скорость</dt><dd>{{ sb.speed }}</dd></div>{% for n, t in sb.props if n not in ('Спасброски', 'Навыки') %}<div><dt>{{ n }}</dt><dd>{{ t }}</dd></div>{% endfor %}
+      <div><dt>КД</dt><dd>{{ v.ac }}{% if v.ac_how %} <span class="muted">{{ v.ac_how }}</span>{% endif %}</dd></div></dl></section>
+  <section class="card"><h2 class="card-title">Навыки</h2>
+    <ul class="pal-skills">{% for k, s in R.SKILLS.items()|sort(attribute='1.name') %}<li{{ ' class="own"'|safe if k in pal.skills }}><span>{{ s.name }}{% if k in pal.double %} <small>×2</small>{% endif %}</span><b>{{ pm(pal.all_skills[k]) }}</b></li>{% endfor %}</ul></section>
+</div>
+<section class="card"><h2 class="card-title">В бою</h2>{{ pal_acts(v, c.id) }}</section>
+<section class="card"><h2 class="card-title">Умения класса</h2>
+  <ul class="pal-feats">{% for f in pal.features %}<li><b>{{ f.n }}</b>{% if f.econ %} <span class="pal-tag">{{ {'bonus': 'бонусное действие', 'reaction': 'реакция', 'action': 'действие'}[f.econ] }}</span>{% endif %}<p>{{ f.l }}</p></li>{% endfor %}</ul></section>
+{% set rows = pal_spells(pal) %}
+{% if rows %}
+<section class="card"><h2 class="card-title">Заклинания <small>Сл {{ pal.magic.dc }} · атака {{ pal.magic.attack|replace('-', '−') }}{% if pal.slots %} · ячейки {% for n in pal.slots %}{{ loop.index }} круг: {{ n }}{{ ', ' if not loop.last }}{% endfor %}{% endif %}</small></h2>
+  {% for lv, list in rows %}<h3 class="pal-h3">{{ 'Заговоры' if not lv else lv ~ ' круг' }}</h3><ul class="pal-spells">{% for s in list %}<li><a href="{{ url_for('ref_section', sec='spells', rid=s.id) }}">{{ s.name }}</a></li>{% endfor %}</ul>{% endfor %}</section>
+{% endif %}
+{% if sb.traits %}<section class="card"><h2 class="card-title">Особенности существа</h2>
+  <ul class="pal-feats">{% for f in sb.traits %}<li><b>{{ f.n }}</b><p>{{ f.l or f.d }}</p>{% if f.sp %}{% for t in f.sp %}<p>{{ t }}</p>{% endfor %}{% endif %}</li>{% endfor %}</ul></section>{% endif %}
+</div>
+{% endblock %}

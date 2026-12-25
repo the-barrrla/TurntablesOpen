@@ -50,7 +50,8 @@
     const got = ['class', 'race'].filter(k => state.sealed && state.sealed[k]);
     return got.length ? '<div class="zp-seals">' + got.map(k => `<span class="zp-seal"><small>${KIND[k].word}</small>${esc(state.sealed[k].label)}</span>`).join('') + '</div>' : '';
   };
-  const count = () => state.total ? `<p class="zp-count">В чаше <b>${state.thrown}</b> из <b>${state.total}</b></p>` : '';
+  const words = () => ZeroWords.of(state);         // куда бросают записку: чаша, мимик, колодец звёзд, костёр, вороны
+  const count = () => state.total ? `<p class="zp-count">${ZeroWords.count(state)}</p>` : '';
 
   function plus(title, note, href) {
     const tag = href ? 'a' : 'button', attr = href ? `href="${esc(href)}"` : 'type="button" data-act="enter"';
@@ -111,7 +112,7 @@
       subs.map(s => `<button type="button" class="zp-sub${s.id === sel.sub ? ' on' : ''}" role="radio" aria-checked="${s.id === sel.sub}" data-sub="${esc(s.id)}"${active ? '' : ' aria-disabled="true"'}>${esc(s.name)}</button>`).join('') + '</div>' : '';
     const slip = `<span class="zp-slip${ready ? '' : ' empty'}${me.folded ? ' is-folded' + (justFolded ? ' is-folding' : '') : ''}">${ready ? esc(labelOf(kind, sel.value, sel.sub)) : 'Записка пуста'}</span>`;
     // складывают все: выбирающий заново и тот, у кого выбор остался, жмут одну и ту же кнопку
-    const btn = active ? `<button type="button" class="btn zp-throw" data-act="throw"${ready ? '' : ' aria-disabled="true"'}>${fold ? 'Сложить записку' : 'Бросить в чашу'}</button>`
+    const btn = active ? `<button type="button" class="btn zp-throw" data-act="throw"${ready ? '' : ' aria-disabled="true"'}>${fold ? 'Сложить записку' : words().do}</button>`
       : me.fold ? '<button type="button" class="btn zp-throw" data-act="fold">Сложить записку</button>'
       : me.folded ? '<button type="button" class="btn zp-throw" data-act="folded" aria-disabled="true">Записка сложена</button>'
       : '<button type="button" class="btn zp-throw" data-act="still">Записка на столе</button>';
@@ -151,7 +152,7 @@
       `<button type="button" class="btn btn-ghost zp-read-open" data-act="read">${ic('u-book')}Листать ${KIND[state.kind].many}</button></div>`];
     const kind = state.kind;
     if (OPEN.includes(state.phase)) return ['table', picker(kind, me.need)];
-    if (me.state === 'thrown') return ['bowl', seals() + `<div class="zp-bowl">${BOWL}<h2>Записка в чаше</h2><p class="zp-mine">${esc(me.label)}</p>${count()}` +
+    if (me.state === 'thrown') return ['bowl', seals() + `<div class="zp-bowl">${ZeroWords.small(state) || BOWL}<h2>${words().in}</h2><p class="zp-mine">${esc(me.label)}</p>${count()}` +
       '<p class="zp-links"><button type="button" class="linkbtn zp-take" data-act="take">Достать и переписать</button>' +
       `<button type="button" class="linkbtn zp-take" data-act="read">Листать ${KIND[kind].many}</button></p></div>`];
     if (kind === 'class' && state.round === 1 && me.state === 'none' && !entered) return ['plus', plus('Создать героя', 'Начнём с записки: кем вы будете.')];
@@ -175,7 +176,7 @@
     }
     view = name;
     justFolded = false;
-    say(name === 'bowl' ? `Записка в чаше. В чаше ${state.thrown} из ${state.total}.` : name === 'table' || name === 'pick' ? statusLine() : '');
+    say(name === 'bowl' ? `${words().in}. ${words().count} ${state.thrown} из ${state.total}.` : name === 'table' || name === 'pick' ? statusLine() : '');
   }
 
   // выбор на экране следует за записью на сервере: своя записка подставляется, чужой запрет — снимает выбор

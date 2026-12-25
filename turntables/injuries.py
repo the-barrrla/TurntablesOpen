@@ -176,7 +176,7 @@ def install(a):
             tracker.add_condition(st, ctx, "blinded", None, None, [])
         if cb_id:
             st["inj_cb"] = a.combat_row_of(cid, akey)[0]["id"]
-        if ctx.is_pc:
+        if ctx.is_pc and not akey.startswith("npc:"):          # напарнику своего окна «Вы получили травму» нет: она видна на его листе
             st["inj"] = [x for x in st["inj"] if x["stage"] != "got"]
             wait(st, "got", mid=m["id"])
             if w["sp"] != "inj-small":
@@ -437,7 +437,7 @@ def install(a):
                 econ = json.loads(row["econ"] or "{}")
                 out.append({"key": f"inj-act-{row['id']}-{a.combat_turn_key(a.combat_row_of(cid, act)[0])}-{int(bool(econ.get('action')))}",
                             "type": "inj-act", "cid": cid, "akey": act, "name": ch["name"] if ch else row["name"] or "", "wound": need["name"], "dc": need["dc"],
-                            "bonus": ch["calc"]["con_save_n"] if ch else None, "url": need["url"], "can_enter": admin or enter, "pc": ch is not None,
+                            "bonus": a.con_bonus_of(ch) if ch else None, "url": need["url"], "can_enter": admin or enter, "pc": ch is not None,
                             **({"hero_id": ch["id"]} if ch else {})})
         return out
 
@@ -487,7 +487,7 @@ def install(a):
         if not admin:
             if do == "seen":                    # «Понятно» — не бросок: закрыть своё окно можно и без права вносить данные
                 own = db.execute("SELECT owner_id FROM characters WHERE id = ?", (key[3:],)).fetchone() if key.startswith("pc:") else None
-                ok = own is not None and own["owner_id"] == a.current_user()["id"]
+                ok = own is not None and own["owner_id"] == a.current_user()["id"] or (a.pal_by_key(key, cid) or {}).get("lead") == a.current_user()["id"]
             else:
                 ok = a.can_act_key(f"pc:{healer['id']}" if healer else key, c)
             if not ok:

@@ -8,6 +8,7 @@ from pathlib import Path
 from common import *  # noqa: F401,F403
 import seed  # noqa: F401  (Мастер gm, игроки pl и pl2 с героями)
 from turntables import class_options as O
+from turntables.homebrew_archetypes import BOOKS as HB
 from turntables import classes_data as C
 from turntables import dnd_data as D
 from turntables import inventory as I
@@ -29,7 +30,8 @@ def slots(**data):
 
 
 def ids(set_id):
-    return [i["id"] for i in O.OPTIONS[set_id]["items"]]
+    """Книжные варианты набора: воззвания покровителей homebrew сверяет tests/test_homebrew_engine.py."""
+    return [i["id"] for i in O.OPTIONS[set_id]["items"] if i.get("src") not in HB]
 
 
 # ---------------------------------------------------------------- состав наборов
@@ -122,7 +124,7 @@ ok(True, f"число выборов по уровням 1–20 — как в с
 # ---------------------------------------------------------------- требования: воззвания — по тексту статьи
 PACT = {"клинка": "blade", "цепи": "chain", "гримуара": "tome", "талисмана": "talisman"}
 with_req = 0
-for it in O.OPTIONS["invocation"]["items"]:
+for it in [i for i in O.OPTIONS["invocation"]["items"] if i.get("src") not in HB]:
     m = re.match(r"Требование: ([^\n]*)", REF[f"invocation/{it['id']}"]["text"])
     want = {}
     if m:

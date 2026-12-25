@@ -121,10 +121,9 @@ def install(a):
 
     # ---------------- данные ----------------
     def seed(db):
-        if db.execute("SELECT 1 FROM music_state WHERE id = 1").fetchone():
-            return
         st = C.default_state()
-        db.execute("INSERT INTO music_state (id, data) VALUES (1, ?)", (json.dumps(st),))
+        if not db.execute("INSERT OR IGNORE INTO music_state (id, data) VALUES (1, ?)", (json.dumps(st),)).rowcount:
+            return              # строка уже есть: её создал другой запрос, пришедший в ту же секунду
         if not db.execute("SELECT 1 FROM music_playlists").fetchone():
             for i, (name, icon) in enumerate(DEFAULT_PLAYLISTS):
                 db.execute("INSERT INTO music_playlists (name, icon, tags, pos, created_at) VALUES (?, ?, ?, ?, ?)",
@@ -297,7 +296,7 @@ def install(a):
         ids = {v["t"] for v in st["voices"]} | {l["t"] for l in st["layers"]} | {s["t"] for s in st["sfx"]}
         if st["cur"] and st["cur"].get("next"):
             ids.add(st["cur"]["next"])
-        return ids
+        return ids | a.vtt_heard()           # и звук мест на поле (turntables/vtt_sound.py)
 
     def gain(r):
         return round(max(0, min(GAIN_MAX, r["gain"])) / 100, 2)
@@ -337,6 +336,7 @@ def install(a):
                              for l in st["layers"] if l["t"] in tr]
             out["sfx"] = [{"id": s["id"], "src": src(tr[s["t"]]), "at": s["at"], "v": s["v"], "g": gain(tr[s["t"]])}
                           for s in st["sfx"] if s["t"] in tr]
+            out["places"] = [{"id": p["id"], "src": src(tr[p["t"]]), "v": p["v"], "g": gain(tr[p["t"]])} for p in a.vtt_places() if p["t"] in tr]
             nxt = st["cur"].get("next") if st["cur"] else None
             out["next"] = src(tr[nxt]) if nxt in tr else ""
         if role != "gm":
@@ -373,6 +373,8 @@ def install(a):
         return None
 
     a.music_payload = payload
+    a.music_play = lambda pid: change(lambda st, t, tr: play_playlist(st, t, tr, pid))          # плейлист фазы босса (turntables/boss_phases.py)
+    a.music_tv_live = lambda: time.time() - seen.get("tv", 0) < 10
 
     def library():
         tr = rows()

@@ -30,6 +30,7 @@
   <link rel="stylesheet" href="{{ asset('multiclass.css') }}">
   <link rel="stylesheet" href="{{ asset('feedback.css') }}">
   <link rel="stylesheet" href="{{ asset('calm.css') }}">
+  <link rel="stylesheet" href="{{ asset('faction-note.css') }}">
   <link rel="stylesheet" href="{{ asset('break.css') }}">
   <link rel="stylesheet" href="{{ asset('vote.css') }}">
   <link rel="stylesheet" href="{{ asset('sketchpad.css') }}">
@@ -38,6 +39,7 @@
   <link rel="stylesheet" href="{{ asset('audioplayer.css') }}">
   <link rel="stylesheet" href="{{ asset('intro.css') }}">
   {% if is_admin %}<link rel="stylesheet" href="{{ asset('rtables.css') }}">{% endif %}
+  {% if is_admin %}<link rel="stylesheet" href="{{ asset('boss-phases.css') }}">{% endif %}{# «Фазы босса»: форма, строка боя, карточка порога #}
   {% if is_admin %}<link rel="stylesheet" href="{{ asset('vault.css') }}"><link rel="stylesheet" href="{{ asset('briefs.css') }}"><link rel="stylesheet" href="{{ asset('screen-edit.css') }}"><link rel="stylesheet" href="{{ asset('rule-nums.css') }}"><link rel="stylesheet" href="{{ asset('screen-traps.css') }}">{% endif %}
   {% if current_user %}<link rel="stylesheet" href="{{ asset('music.css') }}">{% endif %}
   <link rel="stylesheet" href="{{ asset('search.css') }}">
@@ -45,9 +47,18 @@
   <link rel="stylesheet" href="{{ asset('chat-ui.css') }}">
   <link rel="stylesheet" href="{{ asset('mappins.css') }}">
   <link rel="stylesheet" href="{{ asset('combat-plus.css') }}">
+  <link rel="stylesheet" href="{{ asset('speeds.css') }}">
+  {% if current_user %}<link rel="stylesheet" href="{{ asset('pals.css') }}"><link rel="stylesheet" href="{{ asset('food.css') }}">{% endif %}
   <link rel="stylesheet" href="{{ asset('wounds.css') }}">
+  {% if current_user %}<link rel="stylesheet" href="{{ asset('tool-uses.css') }}">{% endif %}
   <link rel="stylesheet" href="{{ asset('afflictions.css') }}">
+  <link rel="stylesheet" href="{{ asset('valhalla.css') }}">
+  <link rel="stylesheet" href="{{ asset('lycanthropy.css') }}">
   <link rel="stylesheet" href="{{ asset('rulings.css') }}">
+  {% if current_user %}<link rel="stylesheet" href="{{ asset('boons.css') }}"><link rel="stylesheet" href="{{ asset('boon-scene.css') }}"><link rel="stylesheet" href="{{ asset('contract-paper.css') }}"><link rel="stylesheet" href="{{ asset('contract-looks.css') }}"><link rel="stylesheet" href="{{ asset('contracts.css') }}">{% endif %}{# договор: лист, подпись, сцена (turntables/contracts.py) #}
+  {% if current_user %}<link rel="stylesheet" href="{{ asset('boon-band.css') }}">{% endif %}{# «Воины Валгаллы»: строка отряда, «Удар отряда» #}
+  {% if current_user %}<link rel="stylesheet" href="{{ asset('torn-table.css') }}"><link rel="stylesheet" href="{{ asset('torn.css') }}">{% endif %}
+  {% if current_user %}<link rel="stylesheet" href="{{ asset('breakables.css') }}">{% endif %}
   <link rel="stylesheet" href="{{ asset('layers.css') }}">
   {% if current_user %}<link rel="stylesheet" href="{{ asset('updates.css') }}">{% endif %}
   {% if site_upd %}<link rel="stylesheet" href="{{ asset('site-update.css') }}">{% endif %}
@@ -386,6 +397,7 @@ document.addEventListener('keydown', function (e) { if (e.key === 'Escape') docu
 <script src="{{ asset('fx-table.js') }}" defer></script>
 <script src="{{ asset('fx-wounds.js') }}" defer></script>
 <script src="{{ asset('fx-picks.js') }}" defer></script>
+<script src="{{ asset('faction-note.js') }}" defer></script>{# плашка фракции: turntables/factions.py #}
 <script src="{{ asset('calm.js') }}" defer></script>{# «Тихая сессия»: сообщения вместо сцен (turntables/calm.py) #}
 <script src="{{ asset('intro.js') }}" defer></script>
 {% if is_admin %}<script src="{{ asset('sfile-pick.js') }}" defer></script><script src="{{ asset('rtables.js') }}" defer></script>{% endif %}
@@ -397,9 +409,15 @@ document.addEventListener('keydown', function (e) { if (e.key === 'Escape') docu
 <script src="{{ asset('combat-setup.js') }}" defer></script>
 <script src="{{ asset('wounds.js') }}" defer></script>{# «Массивный урон»: окна бросков (turntables/wounds.py) #}
 <script src="{{ asset('afflictions.js') }}" defer></script>{# «Недуги»: яды, болезни, безумие — после wounds.js (turntables/afflictions.py) #}
+<script src="{{ asset('valhalla.js') }}" defer></script>{# «Воины Валгаллы»: сцена призыва #}
+<script src="{{ asset('lycanthropy.js') }}" defer></script>{# ликантропия: сцены превращения и выбор игрока #}
 {% if current_user and not is_admin %}<script src="{{ asset('rest-picks.js') }}" defer></script><script src="{{ asset('rest-day.js') }}" defer></script>{% endif %}{# «Что дал отдых»: своё окно после отдыха (turntables/rest_day.py) и строки выбора в нём #}
+{% if is_admin %}<script src="{{ asset('boss-phases.js') }}" defer></script>{% endif %}{# «Фазы босса»: карточка порога #}
 <script src="{{ asset('live.js') }}" defer></script>
 {% if current_user and not is_admin %}<script src="{{ asset('hero-cards.js') }}" defer></script><script src="{{ asset('hero-reveal.js') }}" defer></script>{% endif %}{# раскрытый герой: карточка на весь экран #}
+{% if current_user %}<script src="{{ asset('boon-scene.js') }}" defer></script><script src="{{ asset('boons.js') }}" defer></script><script src="{{ asset('contract-looks.js') }}" defer></script><script src="{{ asset('contract-paper.js') }}" defer></script><script src="{{ asset('contracts.js') }}" defer></script>{% endif %}{# договоры: лист, окно подписи, страница #}
+{% if current_user %}<script src="{{ asset('boon-band.js') }}" defer></script>{% endif %}{# «Воины Валгаллы»: turntables/boon_band.py #}
+{% if current_user %}<script src="{{ asset('torn-table.js') }}" defer></script><script src="{{ asset('torn.js') }}" defer></script>{% endif %}{# «Карта по кускам»: найденный обрывок, собранная карта (turntables/torn_map.py) #}
 <script src="{{ asset('break.js') }}" defer></script>
 <script src="{{ asset('vote.js') }}" defer></script>
 <script src="{{ asset('sketchpad.js') }}" defer></script>
@@ -425,9 +443,11 @@ document.addEventListener('keydown', function (e) { if (e.key === 'Escape') docu
 <script src="{{ asset('mappins.js') }}" defer></script>
 <script src="{{ asset('loot-deal.js') }}" defer></script>
 <script src="{{ asset('checks.js') }}" defer></script>
+{% if current_user %}<script src="{{ asset('tool-uses.js') }}" defer></script>{% endif %}{# инструменты: окно, просьба о броске, ремесло за отдых (turntables/tool_uses.py) #}
 <script src="{{ asset('cropper.js') }}" defer></script>
 <script src="{{ asset('suggest.js') }}" defer></script>
 <script src="{{ asset('chase-start.js') }}" defer></script>
+{% if current_user %}<script src="{{ asset('pals.js') }}" defer></script>{% endif %}{# напарники (turntables/sidekicks.py) #}
 <script src="{{ asset('unsaved.js') }}" defer></script>
 <script src="{{ asset('anchors.js') }}" defer></script>
 {% if current_user %}<script>window.CHAT = {api: {{ url_for('chat_api')|tojson }}, icons: {{ asset('icons.svg')|tojson }}, messages: {{ url_for('my_messages')|tojson }}};</script>

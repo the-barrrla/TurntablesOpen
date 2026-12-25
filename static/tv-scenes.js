@@ -1,8 +1,8 @@
-/* Сюжетная заставка телевизора: три ночные сцены, которые медленно растворяются одна в другой.
-   Показывается позади экрана перерыва (.brk-tv, static/break.js) и заставки простоя (#tv-idle, static/tv.js), если Мастер
-   выбрал на пульте «Ночные сцены» или «Зимние сцены»; при выборе «Костёр» файл ничего не делает.
-   Всё нарисовано кодом: силуэты — SVG, живые слои (звёзды, дым, светлячки, туман, снег) — на холсте. Оформление — tv-scenes.css.
-     TVScenes.set(mode)      — '' (костёр, как раньше) | 'scenes' | 'winter'; приходит с пульта вместе со стилем экрана
+/* Сюжетная заставка телевизора. Показывается позади экрана перерыва (.brk-tv, static/break.js) и заставки
+   простоя (#tv-idle, static/tv.js). Два набора: восемь сюжетов на холсте (static/scene-kit.js и scenes-savers.js) — по одному или
+   все по очереди, случайно, — и три прежние ночные сцены, летом и зимой; при выборе «Костёр» файл ничего не делает.
+   Прежние сцены: силуэты — SVG, живые слои (звёзды, дым, светлячки, туман, снег) — на холсте. Оформление — tv-scenes.css.
+     TVScenes.set(mode)      — 'mix' (сменяются) | id сюжета | 'scenes' | 'winter' | '' или 'fire' (костёр); приходит с пульта вместе со стилем экрана
      TVScenes.want(who, on)  — кому сейчас нужен фон: 'brk' (перерыв) или 'idle' (простой)
    «Меньше движения» (настройка устройства или класс .fx-reduced): одна неподвижная сцена. */
 (function () {
@@ -35,10 +35,13 @@
     el('path', {d: 'M' + x + ' 604V' + (600 - h) + 'L' + (x + w * .3) + ' ' + (600 - h - 14) + 'L' + (x + w * .55) + ' ' + (600 - h + 10) + 'L' + (x + w) + ' ' + (600 - h - 6) + 'V604H' + (x + w - c) + 'V' + sy + 'A' + r + ' ' + r + ' 0 0 0 ' + (x + c) + ' ' + sy + 'V604Z', 'class': cls}, fr);
     el('path', {d: 'M' + (x + w) + ' ' + (600 - h - 6) + 'V600', 'class': 'rim', 'stroke-width': 2.5, opacity: .35}, fr);
   }
+  function makeHost(id) {
+    var h = doc.getElementById(id);
+    if (!h) { h = doc.createElement('div'); h.id = id; h.hidden = true; h.setAttribute('aria-hidden', 'true'); doc.body.appendChild(h); }
+    h.className = 'tvs'; return h;
+  }
   function construct() {
-    host = doc.getElementById('tv-scenes');
-    if (!host) { host = doc.createElement('div'); host.id = 'tv-scenes'; host.hidden = true; host.setAttribute('aria-hidden', 'true'); doc.body.appendChild(host); }
-    host.className = 'tvs';
+    host = makeHost('tv-scenes');
     host.innerHTML = MARKUP + '<div class="tvs-veil"></div>';
     seed = 7;
     host.querySelectorAll('[data-pines]').forEach(function (g) {                // ёлки вдоль берега
@@ -157,9 +160,37 @@
     last = 0; raf = requestAnimationFrame(frame); timer = setTimeout(next, HOLD * 1000);
   }
 
+  /* ---------- сюжеты на холсте ---------- */
+  var ART = ['whale', 'drake', 'castle', 'caravan', 'deep', 'isles', 'gate', 'eye'], ART_HOLD = 60, ART_FADE = 4;      // сюжет идёт минуту
+  var art = null, artNow = '', artMode = '', artT = 0, artHide = 0, bag = [];
+  function isArt(m) { return !!window.SceneKit && (m === 'mix' || ART.indexOf(m) >= 0); }
+  function draw1() {                                                         // мешочек: пока не прошли все восемь, ни один не повторится
+    if (!bag.length) { bag = ART.slice(); for (var i = bag.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), x = bag[i]; bag[i] = bag[j]; bag[j] = x; } if (bag[bag.length - 1] === artNow) bag.unshift(bag.pop()); }
+    return bag.pop();
+  }
+  function artShow(id, first) { artNow = id; art.play(id, {fade: ART_FADE, from: Math.random() * 40, fadeIn: first}); }
+  function artTurn() { clearTimeout(artT); artT = setTimeout(function () { if (artMode === 'mix' && !reduced()) artShow(draw1()); artTurn(); }, ART_HOLD * 1000); }
+  function artSync(m, who) {                                                 // m — '' или что показывать
+    var box = doc.getElementById('tv-art');
+    if (m) {
+      if (!art) { box = makeHost('tv-art'); box.innerHTML = '<div class="tvs-cams"></div><div class="tvs-veil"></div>'; art = new SceneKit.Player(box.firstChild); }
+      clearTimeout(artHide); box.classList.remove('out'); box.hidden = false;
+      box.classList.toggle('for-brk', who === 'brk'); box.classList.toggle('for-idle', who === 'idle');
+      if (artMode !== m) { var first = !artMode; artMode = m; if (m !== artNow || first) artShow(m === 'mix' ? draw1() : m, first); artTurn(); }
+    } else if (artMode) {
+      artMode = ''; clearTimeout(artT); box.classList.add('out');
+      artHide = setTimeout(function () { box.hidden = true; box.classList.remove('out'); art.clear(); }, 900);
+    }
+    doc.documentElement.classList.toggle('tvs-art', !!m);
+  }
+
   var hideT = 0;
   function sync() {
-    var who = wants.brk ? 'brk' : wants.idle ? 'idle' : '', on = !!(mode && who);
+    var who = wants.brk ? 'brk' : wants.idle ? 'idle' : '', on = !!(mode && who), drawn = on && isArt(mode);
+    artSync(drawn ? mode : '', who);
+    doc.documentElement.classList.toggle('tvs-on', on);
+    doc.documentElement.classList.toggle('tvs-brk', on && who === 'brk');
+    if (drawn) on = false;                                                    // прежние сцены в это время не нужны
     if (on) {
       if (!built) construct();
       clearTimeout(hideT); host.classList.remove('out');
@@ -172,14 +203,12 @@
       host.classList.add('out');
       hideT = setTimeout(function () { host.hidden = true; host.classList.remove('out'); }, 900);
     }
-    doc.documentElement.classList.toggle('tvs-on', on);
-    doc.documentElement.classList.toggle('tvs-brk', on && who === 'brk');
   }
   if (sysRM.addEventListener) sysRM.addEventListener('change', function () { if (active) run(); });
 
   window.TVScenes = {
-    set: function (m) { m = (m === 'scenes' || m === 'winter') ? m : ''; if (m !== mode) { mode = m; sync(); } },
+    set: function (m) { m = (m === 'scenes' || m === 'winter' || isArt(m)) ? m : ''; if (m !== mode) { mode = m; sync(); } },
     want: function (who, on) { on = !!on; if (!!wants[who] !== on) { wants[who] = on; sync(); } },
-    state: function () { return {mode: mode, active: active, scene: cur, reduced: reduced()}; }
+    state: function () { return {mode: mode, active: active || !!artMode, scene: artMode ? artNow : cur, reduced: reduced()}; }
   };
 })();

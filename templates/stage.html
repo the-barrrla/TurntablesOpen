@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{# «Сцены за столом» (turntables/stage.py): что показать на весь экран телевизора. Слева окошко — та же сцена, что увидит стол. #}
+{% block title %}Сцены за столом{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('tv-stage.css') }}"><link rel="stylesheet" href="{{ asset('stage.css') }}">{% endblock %}
+{% block live_cid %}{{ c.id }}{% endblock %}
+{% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="scene" value="{{ scene }}">{% endmacro %}
+{% macro go(text='Показать на ТВ', hold=False) %}
+<div class="sgm-go">
+  <label class="check"><input type="checkbox" name="hold" value="1"{{ ' checked' if hold }}> Держать, пока не уберу</label>
+  <button class="btn sgm-show" name="action" value="show">{{ icon('u-tv') }} {{ text }}</button>
+</div>
+{% endmacro %}
+{# картинки видов стоят под окошком, а поля — в форме справа: их связывает form= #}
+{% macro pics(name, rows, chosen) %}
+<div class="sgm-pics" role="radiogroup" aria-label="Вид">
+  {% for r in rows %}<label class="sgm-pic"><input type="radio" form="sgm-form" name="{{ name }}" value="{{ r[0] }}"{{ ' checked' if r[0] == chosen }}><img src="{{ asset('img/stage/' ~ r[0] ~ '.webp') }}" width="320" height="180" alt="" loading="lazy"><span>{{ r[1] }}</span></label>{% endfor %}
+</div>
+{% endmacro %}
+{% block content %}
+<p class="crumbs muted small"><a href="{{ url_for('tv_remote') }}">← Пульт телевизора</a></p>
+<div class="sgm-head"><h1>{{ icon('u-tv') }} Сцены за столом</h1><p class="muted">{{ campaign_title(c) }}</p></div>
+
+<div class="sgm" id="sgm" data-url="{{ url_for('stage', cid=c.id) }}" data-now="{{ url_for('stage_now', cid=c.id) }}" data-preview="{{ url_for('stage_preview', cid=c.id) }}" data-foe="{{ url_for('stage_foe', cid=c.id) }}" data-scene="{{ scene }}" data-csrf="{{ csrf_token() }}">
+  <section class="card sgm-now" id="sgm-now" aria-live="polite"{{ ' hidden' if not now }}>
+    <span class="sgm-dot" aria-hidden="true"></span>
+    <span class="sgm-now-t"><small>Сейчас на экране</small><b id="sgm-now-name">{{ now.name if now }}</b></span>
+    <span class="sgm-now-left" id="sgm-now-left"></span>
+    <span class="sgm-now-acts">
+      <span class="sgm-tm-acts" id="sgm-tm" hidden><button type="button" class="btn btn-ghost" data-act="minus">−30 с</button><button type="button" class="btn btn-ghost" data-act="pause" id="sgm-pause">Пауза</button><button type="button" class="btn btn-ghost" data-act="plus">+30 с</button></span>
+      <button type="button" class="btn btn-ghost" data-act="hold" id="sgm-hold">Держать</button>
+      <button type="button" class="btn" data-act="off">Убрать с экрана</button>
+    </span>
+  </section>
+
+  <nav class="sgm-tiles" aria-label="Сцены">
+    {% for k, name, ic in kinds %}<a class="sgm-tile" href="{{ url_for('stage', cid=c.id, scene=k) }}"{% if k == scene %} aria-current="page"{% endif %}><img src="{{ asset('img/stage/' ~ k ~ '.webp') }}" width="320" height="180" alt=""><span>{{ name }}</span></a>{% endfor %}
+  </nav>
+
+  <div class="sgm-main">
+    <div class="sgm-view">
+      <div class="sgm-screen" id="sgm-screen" aria-label="Так сцену увидит стол"></div>
+      <div class="sgm-view-b"><button type="button" class="btn btn-ghost btn-small" id="sgm-again">{{ icon('u-restart') }} Проиграть ещё раз</button><span class="sgm-err" id="sgm-err" role="alert"></span></div>
+      {% if scene == 'arrive' %}{{ pics('view', views, arrive.view) }}{% elif scene == 'timer' %}{{ pics('view', timers, timers[0][0]) }}{% endif %}
+    </div>
+
+    <section class="card sgm-form">
+      <h2>{{ scene_name }}</h2>
+      {% if scene == 'foe' %}
+      <form method="post" id="sgm-form" data-stage data-preview-form autocomplete="off">{{ csrf() }}<input type="hidden" name="kind" value="foe"><input type="hidden" name="ref" id="sgm-ref" value="{{ foe.ref }}">
+        {% if foes %}
+        <div class="sgm-f"><span class="sgm-lab">Сейчас в бою</span>
+          <div class="sgm-chips">{% for f in foes %}<button type="button" class="chip" data-foe-who="{{ f.ref or f.name }}" data-foe-name="{{ f.name }}">{{ f.name }}</button>{% endfor %}</div></div>
+        {% endif %}
+        <div class="sgm-f"><label for="sgm-who">Существо</label><input id="sgm-who" name="who" value="{{ foe.who }}" data-suggest-src="{{ url_for('bestiary_picker') }}" placeholder="Дракон, лич, гоблин…"></div>
+        <div class="sgm-2">
+          <div class="sgm-f"><label for="sgm-name">Имя на экране</label><input id="sgm-name" name="name" maxlength="80" value="{{ foe.name }}"></div>
+          <div class="sgm-f"><label for="sgm-title">Строка под именем</label><input id="sgm-title" name="title" maxlength="90" value="{{ foe.title }}" placeholder="Гроза трёх королевств"></div>
+        </div>
+        <div class="sgm-2">
+          <div class="sgm-f"><label for="sgm-look">Облик</label><select id="sgm-look" name="look"><option value="">По бестиарию</option>{% for group, rows in looks %}{% set g = loop.index0 %}<optgroup label="{{ group }}">{% for r in rows %}<option value="{{ g }}.{{ loop.index0 }}"{{ ' selected' if foe.look.pick == g ~ '.' ~ loop.index0 }}>{{ r[1] }}</option>{% endfor %}</optgroup>{% endfor %}</select></div>
+          <div class="sgm-f"><label for="sgm-place">Место</label><select id="sgm-place" name="place">{% for k, n in places %}<option value="{{ k }}"{{ ' selected' if k == foe.look.place }}>{{ n }}</option>{% endfor %}</select></div>
+          <div class="sgm-f"><label for="sgm-hue">Свет</label><select id="sgm-hue" name="hue">{% for k, n in hues %}<option value="{{ k }}"{{ ' selected' if k == foe.look.hue }}>{{ n }}</option>{% endfor %}</select></div>
+          <div class="sgm-f"><label for="sgm-eye">Глаза</label><select id="sgm-eye" name="eye">{% for k, n in eyes %}<option value="{{ k }}"{{ ' selected' if k == foe.look.eye }}>{{ n }}</option>{% endfor %}</select></div>
+        </div>
+        {{ go() }}
+      </form>
+
+      {% elif scene == 'arrive' %}
+      <form method="post" id="sgm-form" data-stage data-preview-form autocomplete="off">{{ csrf() }}<input type="hidden" name="kind" value="arrive">
+        <div class="sgm-2">
+          <div class="sgm-f"><label for="sgm-name">Куда пришли</label><input id="sgm-name" name="name" maxlength="80" value="{{ arrive.name }}" placeholder="Невервинтер"></div>
+          <div class="sgm-f"><label for="sgm-sub">Строка под названием</label><input id="sgm-sub" name="sub" maxlength="90" value="{{ arrive.sub }}" placeholder="Город искусных рук"></div>
+        </div>
+        {{ go() }}
+      </form>
+
+      {% elif scene == 'timer' %}
+      <form method="post" id="sgm-form" data-stage data-preview-form autocomplete="off">{{ csrf() }}<input type="hidden" name="kind" value="timer">
+        <div class="sgm-f"><label for="sgm-min">Сколько минут</label>
+          <div class="sgm-min"><input id="sgm-min" name="minutes" inputmode="decimal" maxlength="5" value="3"><div class="seg" data-minutes role="group" aria-label="Готовое время">{% for m in minutes %}<button type="button" data-min="{{ m }}" aria-pressed="{{ 'true' if m == 3 else 'false' }}">{{ m }}</button>{% endfor %}</div></div></div>
+        <div class="sgm-2">
+          <div class="sgm-f"><label for="sgm-title">Что решает отряд</label><input id="sgm-title" name="title" maxlength="120" placeholder="Мост рушится. Куда бежать?"></div>
+          <div class="sgm-f"><label for="sgm-over">Когда время вышло</label><input id="sgm-over" name="over" maxlength="60" placeholder="{{ timers[0][2] }}" data-overs="{% for t in timers %}{{ t[0] }}={{ t[2] }}{{ ';' if not loop.last }}{% endfor %}"></div>
+        </div>
+        {{ go('Начать отсчёт') }}
+      </form>
+
+      {% elif scene == 'doom' %}
+      {% if clocks %}
+      <ul class="sgm-clocks">
+        {% for k in clocks %}
+        <li class="sgm-clock{{ ' full' if k.filled >= k.size }}" data-clock="{{ k.id }}">
+          <svg class="sgm-ring" viewBox="0 0 100 100" aria-hidden="true">{% for i in range(k.size) %}<circle cx="50" cy="50" r="42" pathLength="{{ k.size * 10 }}" stroke-dasharray="8.6 {{ k.size * 10 - 8.6 }}" stroke-dashoffset="{{ 0 - (i * 10 + 0.7) }}" class="{{ 'on' if i < k.filled }}"></circle>{% endfor %}<text x="50" y="59" font-size="25">{{ k.filled }}/{{ k.size }}</text></svg>
+          <div class="sgm-clock-t"><b>{{ k.title }}</b>{% if k.what %}<span>{{ k.what }}</span>{% endif %}</div>
+          <form method="post" data-stage class="sgm-clock-a">{{ csrf() }}<input type="hidden" name="id" value="{{ k.id }}">
+            <button class="btn btn-ghost sgm-sq" name="action" value="clock_minus" aria-label="Убрать деление"{{ ' disabled' if not k.filled }}>−</button>
+            <button class="btn btn-ghost sgm-sq" name="action" value="clock_plus" aria-label="Прибавить деление молча" title="Прибавить деление молча, без показа на ТВ"{{ ' disabled' if k.filled >= k.size }}>+</button>
+            <button class="btn" name="action" value="clock_tick"{{ ' disabled' if k.filled >= k.size }}>{{ icon('u-tv') }} Деление на ТВ</button>
+            <button class="btn btn-ghost" name="action" value="clock_show">Показать</button>
+            <button class="btn btn-ghost sgm-sq" name="action" value="clock_del" aria-label="Удалить часы" data-sure="Удалить часы «{{ k.title }}»?">{{ icon('u-trash') }}</button>
+          </form>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="muted">Счётчик беды, которая надвигается. Прибавляете деление, и тень закрывает солнце. Полное затмение — беда случилась.</p>
+      {% endif %}
+      <form method="post" data-stage class="sgm-new" autocomplete="off">{{ csrf() }}
+        <h3>Новые часы</h3>
+        <div class="sgm-2">
+          <div class="sgm-f"><label for="sgm-title">Что надвигается</label><input id="sgm-title" name="title" maxlength="80" placeholder="Ритуал культа" required></div>
+          <div class="sgm-f"><label for="sgm-what">Что случится в конце</label><input id="sgm-what" name="what" maxlength="120" placeholder="Тиамат войдёт в мир"></div>
+        </div>
+        <div class="sgm-f"><span class="sgm-lab">Делений</span><div class="sgm-radios four">{% for n in sizes %}<label class="check"><input type="radio" name="size" value="{{ n }}"{{ ' checked' if n == 8 }}> {{ n }}</label>{% endfor %}</div></div>
+        <div class="sgm-go"><button class="btn{{ ' btn-ghost' if clocks }}" name="action" value="clock_new">{{ icon('u-plus') }} Завести часы</button></div>
+      </form>
+
+      {% elif scene == 'voice' %}
+      <form method="post" id="sgm-form" data-stage data-preview-form autocomplete="off">{{ csrf() }}<input type="hidden" name="kind" value="voice">
+        <div class="sgm-f"><label for="sgm-text">Что звучит</label><textarea id="sgm-text" name="text" rows="4" maxlength="300" placeholder="Один из вас уже обещан мне…"></textarea></div>
+        <div class="sgm-f"><label for="sgm-voice-who">Чей голос</label><input id="sgm-voice-who" name="who" maxlength="60" placeholder="Можно не подписывать"></div>
+        <div class="sgm-f"><span class="sgm-lab">Характер</span><div class="sgm-radios">{% for k, n in tones %}<label class="check"><input type="radio" name="tone" value="{{ k }}"{{ ' checked' if loop.first }}> {{ n }}</label>{% endfor %}</div></div>
+        {{ go() }}
+      </form>
+
+      {% elif scene == 'fallen' %}
+      {% if fallen %}
+      <ul class="sgm-fallen">
+        {% for x in fallen %}<li><span><b>{{ x.name }}</b>{% if x.note %} <small class="muted">{{ x.note }}</small>{% endif %}</span>
+          {% if not x.hero %}<form method="post" data-stage class="inline">{{ csrf() }}<input type="hidden" name="id" value="{{ x.id }}"><button class="btn btn-ghost sgm-sq" name="action" value="fallen_del" aria-label="Убрать {{ x.name }}">{{ icon('u-close') }}</button></form>{% endif %}</li>{% endfor %}
+      </ul>
+      {% if fallen|length > 8 %}<p class="muted small">На небе помещаются восемь последних.</p>{% endif %}
+      <form method="post" id="sgm-form" data-stage data-preview-form>{{ csrf() }}<input type="hidden" name="kind" value="fallen">{{ go() }}</form>
+      {% else %}<p class="muted">Павших пока нет. Погибшие герои появятся здесь сами.</p>{% endif %}
+      <form method="post" data-stage class="sgm-new" autocomplete="off">{{ csrf() }}
+        <h3>Вписать павшего</h3>
+        <div class="sgm-2"><div class="sgm-f"><label for="sgm-fn">Имя</label><input id="sgm-fn" name="name" maxlength="60" required></div>
+          <div class="sgm-f"><label for="sgm-fw">Кем был</label><input id="sgm-fw" name="note" maxlength="90" placeholder="Капитан «Морской девы»"></div></div>
+        <div class="sgm-go"><button class="btn btn-ghost" name="action" value="fallen_add">{{ icon('u-plus') }} Добавить</button></div>
+      </form>
+
+      {% elif scene == 'credits' %}
+      {% if sessions %}
+      <form method="post" id="sgm-form" data-stage data-preview-form>{{ csrf() }}<input type="hidden" name="kind" value="credits">
+        <div class="sgm-f"><label for="sgm-ses">Сессия</label><select id="sgm-ses" name="session">{% for s in sessions %}<option value="{{ s.number }}">{{ s.number|ses_name }}{{ ': ' ~ s.title if s.title }}{{ ' (идёт)' if s.status == 'running' }}</option>{% endfor %}</select></div>
+        <p class="muted small">Кто играл, звания сессии, побеждённые враги, находки и летопись. Собирается само из лога и боёв, только то, что видели игроки.</p>
+        {{ go() }}
+      </form>
+      {% else %}<p class="muted">Титры собираются из сыгранной сессии. Пока не началась ни одна.</p>{% endif %}
+      {% endif %}
+    </section>
+  </div>
+</div>
+{% if now %}<script type="application/json" id="sgm-live">{{ now|tojson }}</script>{% endif %}
+{% for f in ('scene-kit.js', 'scenes-savers.js', 'scenes-foe.js', 'foes-art.js', 'foes-art-2.js', 'foes-art-3.js', 'scenes-arrive.js', 'scenes-table.js', 'tv-stage.js', 'stage.js') %}<script src="{{ asset(f) }}" defer></script>
+{% endfor %}
+{% endblock %}

@@ -1,0 +1,41 @@
+{# Окно Мастера «Предмет»: готовые одним нажатием или свои числа (static/breakables.js). То же окно на поле — для двери и других преград #}
+{% set bm = break_meta() %}
+<dialog class="modal bkb-dlg" id="bkb-dialog" aria-labelledby="bkb-dialog-t" data-url="{{ url_for('breakable_edit', cid=c.id) }}">
+  <form method="dialog" novalidate>
+    <div class="section-head"><h2 id="bkb-dialog-t">{{ icon('u-smash') }} <span data-bkb-title>Предмет в сцену</span></h2></div>
+    <div class="bkb-presets" data-bkb-presets>
+      {% for p in bm.presets %}<button type="button" class="bkb-pre" data-preset="{{ p.key }}" data-p='{{ p|tojson|forceescape }}'>{{ icon(p.icon) }}<b>{{ p.name }}</b>
+        <small>КД {{ p.ac }}, хиты {{ p.hp }}{% if p.thr %}, порог {{ p.thr }}{% endif %}</small></button>{% endfor %}
+    </div>
+    <details class="bkb-own"><summary>Свои числа</summary>
+      <div class="bkb-grid">
+        <label class="bkb-f w2"><span>Название</span><input name="name" maxlength="60" autocomplete="off" placeholder="Витраж"></label>
+        <label class="bkb-f w2"><span>Материал</span><select name="mat" data-ps-fluid>{% for k, n, ac in bm.mats %}<option value="{{ k }}" data-ac="{{ ac }}">{{ n }}</option>{% endfor %}</select></label>
+        <label class="bkb-f w2"><span>Размер</span><select name="size" data-ps-fluid>{% for k, n, ex, lo, hi in bm.sizes %}<option value="{{ k }}" data-lo="{{ lo }}" data-hi="{{ hi }}">{{ n }}: {{ ex }}</option>{% endfor %}</select></label>
+        <div class="bkb-f w2"><span id="bkb-tough-l">Прочность</span><div class="seg radio-seg" role="radiogroup" aria-labelledby="bkb-tough-l"><label><input type="radio" name="tough" value="0"><span>Хрупкий</span></label><label><input type="radio" name="tough" value="1" checked><span>Прочный</span></label></div></div>
+        <label class="bkb-f"><span>КД</span><input name="ac" type="number" min="1" max="40" inputmode="numeric"></label>
+        <label class="bkb-f"><span>Хиты</span><input name="hp" type="number" min="1" max="10000" inputmode="numeric"></label>
+        <label class="bkb-f"><span>Порог урона</span><input name="thr" type="number" min="0" max="1000" inputmode="numeric" placeholder="нет"></label>
+        <label class="bkb-f"><span>Силой, Сл</span><input name="dc" type="number" min="1" max="40" inputmode="numeric" placeholder="нет"></label>
+        <label class="bkb-f" data-bkb-left hidden><span>Осталось</span><input name="left" type="number" min="0" max="10000" inputmode="numeric"></label>
+        <div class="bkb-f w3" data-bkb-left hidden><span id="bkb-weak-l">Слабое место</span><div class="seg radio-seg" role="radiogroup" aria-labelledby="bkb-weak-l"><label><input type="radio" name="weak" value="" checked><span>Не искали</span></label><label><input type="radio" name="weak" value="1"><span>Нашли, ×2</span></label><label><input type="radio" name="weak" value="no"><span>Не нашли</span></label></div></div>
+      </div>
+      <div class="bkb-f"><span>Защита: нажимайте, чтобы сменить</span><div class="bkb-types">{% for k, n in bm.types %}<button type="button" data-type="{{ k }}" data-v="" data-n="{{ n }}" aria-label="{{ n }}: обычный урон">{{ n }}<b></b></button>{% endfor %}</div></div>
+      <div class="bkb-flags"><label class="check"><input type="checkbox" name="build" value="1"> <span>Постройка: каменщик бьёт вдвое</span></label>
+        <label class="check"><input type="checkbox" name="magic" value="1"> <span>Магический: любой урон ½</span></label>
+        <label class="check" data-bkb-brace hidden><input type="checkbox" name="brace" value="1"> <span>Укрепление плотника: Сл силой +5</span></label></div>
+    </details>
+    <div class="plates bkb-flags">
+      <label class="check"><input type="checkbox" name="seen" value="1" checked> <span>Игроки видят</span></label>
+      <label class="check"><input type="checkbox" name="open" value="1"> <span>Числа открыты игрокам</span></label>
+      <label class="check"><input type="checkbox" name="area" value="1"> <span>Урон по области задевает</span></label>
+    </div>
+    <div class="row acts-even bkb-foot">
+      <button type="button" class="btn" data-bkb-save>Поставить</button>
+      <button type="button" class="btn btn-ghost" data-bkb-wall="mend" hidden>Починить</button>
+      <button type="button" class="btn btn-ghost" data-bkb-wall="off" hidden>Снять прочность</button>
+      <button type="button" class="btn btn-ghost" data-close-dialog>Закрыть</button>
+    </div>
+  </form>
+</dialog>
+<script src="{{ asset('breakables.js') }}" data-csrf="{{ csrf_token() }}" defer></script>

@@ -1,0 +1,28 @@
+/* Сцена вручения дара (static/boon-scene.js): на планшете героя и на телевизоре. */
+.bns-box { position: fixed; inset: 0; width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 0; border: 0; background: none; overflow: hidden; }
+.bns-box::backdrop { background: none; }
+.bns { --u: min(1vw, 1.55vh); position: absolute; inset: 0; overflow: hidden; background: #05060d; color: #fff8ea; opacity: 0; transition: opacity .45s ease; cursor: pointer; font-size: calc(var(--u) * 2.1); }
+.bns.tv { position: fixed; z-index: 886; cursor: none; }          /* над договором, под заставками (890) */
+.bns.in { opacity: 1; }
+.bns canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.bns-t { position: absolute; left: 50%; top: 41%; box-sizing: border-box; width: min(92vw, calc(var(--u) * 78)); translate: -50% 0; display: grid; justify-items: center; gap: .35em; text-align: center; text-shadow: 0 0 .7em #05060d, 0 .08em .3em #05060d; }
+.bns-t > * { margin: 0; opacity: 0; transform: translateY(.5em); overflow-wrap: anywhere; }
+.bns.say .bns-t > * { opacity: 1; transform: none; transition: opacity .7s ease, transform .9s cubic-bezier(.2, .8, .25, 1); }
+.bns.say .bns-t > :nth-child(2) { transition-delay: .12s; }
+.bns.say .bns-t > :nth-child(3) { transition-delay: .4s; }
+.bns.say .bns-t > :nth-child(4) { transition-delay: .7s; }
+.bns.say .bns-t > :nth-child(n + 5) { transition-delay: 1s; }
+.bns-w { color: rgb(var(--c)); font: 600 1.15em/1.2 var(--font-ui, sans-serif); }
+.bns-n { font: 700 max(var(--fs-2xl), 2.5em)/1.08 var(--font-head, Georgia, serif); color: inherit; }
+.bns-l { font: 500 max(var(--fs-lg), 1.35em)/1.35 var(--font-ui, sans-serif); }
+.bns-g { color: rgb(255 248 234 / .82); font: 400 max(var(--fs-md), 1.1em)/1.4 var(--font-ui, sans-serif); }
+.bns-a { position: absolute; inset: auto 0 max(1rem, 1.6vh); display: flex; justify-content: center; gap: .8rem; opacity: 0; transition: opacity .7s ease 1.2s; }
+.bns.say .bns-a { opacity: 1; }
+.bns-a > * { box-sizing: border-box; display: grid; place-items: center; min-height: 3rem; margin: 0; padding: .5rem 1.6rem; border: 1px solid rgb(var(--c) / .75); border-radius: 2rem; background: rgb(5 6 13 / .5); color: #fff8ea; font: 600 var(--fs-md)/1.2 var(--font-ui, sans-serif); text-decoration: none; cursor: pointer; }
+.bns-a > a { background: rgb(var(--c)); color: #14100a; text-shadow: none; }
+.bns-a > :focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.bns.tv .bns-n { font-size: 3.1em; }
+.bns.tv .bns-l { font-size: 1.7em; }
+.bns.tv .bns-g { font-size: 1.4em; }
+.bns.tv .bns-w { font-size: 1.5em; }
+@media (prefers-reduced-motion: reduce) { .bns, .bns-a, .bns .bns-t > * { transition: none; transform: none; } }

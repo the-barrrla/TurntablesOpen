@@ -1,0 +1,23 @@
+{# Договор на бумагу (turntables/contracts.py → contract_print): один лист A4 или A5. Рисует static/contract-print.js из sheet() #}
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ title }}</title>
+<link rel="stylesheet" href="{{ asset('contract-paper.css') }}"><link rel="stylesheet" href="{{ asset('contract-looks.css') }}"><link rel="stylesheet" href="{{ asset('contract-print.css') }}">
+<style id="pagesize">@page { size: A4 portrait; margin: 0; }</style>
+</head>
+<body>
+<header class="cpr-top">
+  <a class="cpr-back" href="{{ url_for('contract', ct_id=ct.id) }}">← К договору</a>
+  <label>Размер <select data-size><option>A4</option><option>A5</option></select></label>
+  <label>Бумага <select data-ink><option value="">Как на сайте</option><option value="plain">Белая, меньше краски</option></select></label>
+  <label>Подписи <select data-signs><option value="">Как на листе</option><option value="blank">Пустые, под ручку</option></select></label>
+  {% if dark %}<label>Мелкий шрифт <select data-who><option value="player">Как видит игрок</option><option value="full">Весь, с тайными строками</option></select></label>{% endif %}
+  <button type="button" class="cpr-go" data-go>Печать</button>
+</header>
+<main><div class="cpr-sheet" data-sheet></div></main>
+<script type="application/json" id="cpr-data">{{ sheets|tojson }}</script>
+<script src="{{ asset('contract-looks.js') }}"></script><script src="{{ asset('contract-paper.js') }}"></script><script src="{{ asset('contract-print.js') }}"></script>
+</body>
+</html>

@@ -219,6 +219,9 @@ def form_hints():
 # --------------------------------------------------------------------------
 # Поиск и показ
 # --------------------------------------------------------------------------
+PHASED = None          # статблок босса после смены фазы — «ph:<участник>:<n>» (turntables/boss_phases.py)
+
+
 def get(ref, db):
     kind, _, key = (ref or "").partition(":")
     if kind == "srd":
@@ -226,6 +229,8 @@ def get(ref, db):
     if kind == "my" and key.isdigit():
         row = db.execute("SELECT * FROM monsters WHERE id = ?", (int(key),)).fetchone()
         return custom_from_row(row) if row else None
+    if kind == "ph" and PHASED:
+        return PHASED(ref, db)
     return None
 
 
@@ -238,7 +243,7 @@ def table_name(m):
 
 
 def ref_of(m):
-    return m["id"] if m.get("my") else f"srd:{m['id']}"
+    return m["ph"] if m.get("ph") else m["id"] if m.get("my") else f"srd:{m['id']}"
 
 
 def all_monsters(db):

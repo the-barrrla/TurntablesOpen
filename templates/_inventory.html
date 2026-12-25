@@ -1,5 +1,6 @@
 {# Инвентарь на листе персонажа: атаки, КД, деньги, предметы. inv — inventory_view(), eq — справочник. #}
 {% import "_books.html" as tome with context %}
+{% import "_torn.html" as torn with context %}
 {% from "_lock_rows.html" import lock_wait with context %}
 {% from "_day_chips.html" import day_chips %}
 <section class="card inventory" id="inventory">
@@ -14,7 +15,7 @@
   <div class="inv-stats">
     <div><span class="trk-label">КД по снаряжению</span><b data-auto-ac="pc-{{ ch.id }}">{{ xv(inv.ac, ex.ac_inv) }}</b><small class="muted" data-ac-how="pc-{{ ch.id }}">{{ inv.ac_how }}</small></div>
     <div class="{{ 'inv-over' if inv.attuned > inv.attune_limit }}"><span class="trk-label">Настройка</span><b>{{ inv.attuned }} / {{ xv(inv.attune_limit, ex.attune) }}</b></div>
-    {% if inv.weight_show %}<div class="{{ 'inv-over' if inv.overload }}"><span class="trk-label">Вес</span><b>{{ inv.weight }} фнт.</b><small class="muted">можно нести {{ xv(inv.carry, ex.carry) }}</small></div>
+    {% if inv.weight_show %}<div class="{{ 'inv-over' if inv.overload }}"><span class="trk-label">Вес</span><b>{{ inv.weight|wt }} фнт.</b><small class="muted">можно нести {{ xv(inv.carry, ex.carry) }}</small></div>
     {% elif inv.overload %}<div class="inv-over"><span class="trk-label">Вес</span><b>Перегруз</b><small class="muted">слишком много вещей</small></div>{% endif %}
     <div class="coins-box">
       <span class="trk-label">Деньги</span>
@@ -30,7 +31,7 @@
     </div>
   </div>
 
-  {% if inv.overload %}<p class="warn inv-over-note">{{ icon('u-warning') }} {% if inv.weight_show %}Перегруз: герой несёт <b>{{ inv.weight }} фнт.</b>, а может нести <b>{{ inv.carry }} фнт.</b> (Сила × 15). Что-то придётся оставить или переложить.{% else %}Перегруз: герой несёт слишком много. Что-то придётся оставить или переложить.{% endif %}</p>{% endif %}
+  {% if inv.overload %}<p class="warn inv-over-note">{{ icon('u-warning') }} <span>{% if inv.weight_show %}Перегруз: герой несёт <b>{{ inv.weight|wt }} фнт.</b>, а может нести <b>{{ inv.carry }} фнт.</b> ({{ inv.carry_how }}). Что-то придётся оставить или переложить.{% else %}Перегруз: герой несёт слишком много. Что-то придётся оставить или переложить.{% endif %}</span></p>{% endif %}
   {% if inv.attuned > inv.attune_limit %}<p class="warn inv-over-note">{{ icon('u-warning') }} <span>Лишняя настройка: предметов <b>{{ inv.attuned }}</b>, а можно <b>{{ inv.attune_limit }}</b>. Сайт ничего не снял: от какой настройки отказаться, решите с Мастером.</span></p>{% endif %}
   {% if inv.attacks %}
   <div class="trk-label">Атаки</div>
@@ -56,7 +57,8 @@
   <ul class="inv-list">
     {% for it in packs_first(items) %}
     {% set bk = book_item(it) if book_item is defined %}{# книга или лист из книги (templates/_books.html) #}
-    {% if bk %}{{ tome.inv_row(bk, it.id, ch.id, inv.editable) }}{% else %}
+    {% set tn = torn_item(it) %}{# обрывок карты (templates/_torn.html) #}
+    {% if bk %}{{ tome.inv_row(bk, it.id, ch.id, inv.editable) }}{% elif tn %}{{ torn.inv_row(tn, it, ch.id, inv.editable) }}{% else %}
     {% set pk = pack_view(it, inv['items']) %}{# целый набор: состав и «Распаковать» (turntables/packs.py) #}
     <li class="inv-item kind-{{ it.kind }}{{ ' equipped' if it.data.equipped }}{{ ' attuned' if it.data.attuned }}{{ ' is-magic' if it.data.magic }}{{ ' pk-pack' if pk }}" data-iid="{{ it.id }}">
       <span class="li-ic">{{ item_tile(it, {'weapon': 'u-combat', 'armor': 'u-shield', 'shield': 'u-shield', 'consumable': 'u-potion', 'magic': 'u-magic', 'treasure': 'u-coins', 'ammo': 'u-combat', 'tool': 'u-gear', 'gear': 'u-backpack'}.get(it.kind, 'u-chest'), 'item', inv.editable) }}</span>
@@ -97,7 +99,7 @@
           {% if it.kind == 'consumable' %}<button class="btn btn-small btn-ghost" formaction="{{ url_for('item_identify', iid=it.id) }}" name="how" value="sip">Отпить</button>{% if it.data.is_psn != 'fx' and poison_has_kit(ch) %}<button class="btn btn-small btn-ghost" formaction="{{ url_for('item_assay', iid=it.id) }}">Опознать набором отравителя</button>{% endif %}{% endif %}{% endif %}
         {% if it.data.unid and is_admin %}<button class="btn btn-small" formaction="{{ url_for('item_reveal', iid=it.id) }}">Открыть свойства</button>{% endif %}
         {% if is_admin and it.data.cursed %}<button class="btn btn-small btn-ghost" formaction="{{ url_for('item_reveal', iid=it.id) }}" name="action" value="uncurse">Снять проклятие</button>{% endif %}
-        <button type="button" class="btn btn-small btn-ghost inv-edit" title="Изменить" aria-label="Изменить" data-item-edit='{{ {"id": it.id, "name": it.name, "kind": it.kind, "qty": it.qty, "weight": it.weight, "data": it.data}|tojson }}'>✎</button>
+        <button type="button" class="btn btn-small btn-ghost inv-edit" title="Изменить" aria-label="Изменить" data-item-edit='{{ {"id": it.id, "name": it.name, "kind": it.kind, "qty": it.qty, "weight": it.weight, "data": it.data, "food": food_form(it, ch)}|tojson }}'>✎</button>
         <button class="li-del" name="action" value="delete" data-sure="Убрать «{{ it.name|e }}» из инвентаря?" title="Удалить" aria-label="Удалить">{{ icon('u-trash') }}</button>
       </form>
       {% endif %}
@@ -106,7 +108,7 @@
       {% if it.qty > 0 %}
       <details class="inv-deposit">
         <summary class="small">Положить в общую добычу</summary>
-        <form method="post" action="{{ url_for('item_deposit', iid=it.id) }}" class="row">
+        <form method="post" action="{{ url_for('item_deposit', iid=it.id) }}" class="row ctl-row has-lab">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <input type="hidden" name="expected_qty" value="{{ it.qty }}">
           <label>Количество <input type="number" name="qty" value="1" min="1" max="{{ it.qty }}" step="1" required inputmode="numeric" aria-label="Количество: {{ it.name }}"></label>

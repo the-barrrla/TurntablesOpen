@@ -7,6 +7,7 @@ import json
 from common import *
 import seed  # noqa: F401
 
+from turntables import bestiary
 from turntables import combat_rules as CR
 from turntables import marks as M
 from turntables import tracker
@@ -15,6 +16,10 @@ from turntables import tracker
 p = CR.parse_monster_attack("Рукопашная атака оружием: +14 к попаданию, досягаемость 10 фт., одна цель. Попадание: Колющий урон 19 (2к10 + 8) плюс урон огнём 7 (2к6).")
 ok(p["bonus"] == 14 and p["melee"] and not p["ranged"] and p["reach"] == 10 and p["dmg"] == "2к10+8" and p["dtype"] == "колющий"
    and p["extra"] == [{"dice": "2к6", "dtype": "огонь"}], "строка атаки существа: бонус, досягаемость, урон и дополнительный урон по видам")
+# удар без костей: раньше сайт брал первые кости в строке, а то и вовсе ничего
+flat = {k: CR.parse_monster_attack(bestiary.SRD_BY_ID[k]["actions"][0]["l"]) for k in ("raven", "cat", "spider", "homunculus", "flying-snake")}
+ok({k: (v["dmg"], v["dtype"], [e["dice"] for e in v["extra"]]) for k, v in flat.items()} == {"raven": ("1", "колющий", []), "cat": ("1", "рубящий", []), "spider": ("1", "колющий", ["1к4"]),
+   "homunculus": ("1", "колющий", []), "flying-snake": ("1", "колющий", ["3к4"])}, "ворон, кошка, паук, гомункул, летучая змея: 1 урона, яд — добавкой")
 p = CR.parse_monster_attack("Рукопашная или дальнобойная атака оружием: +3 к попаданию, досягаемость 5 фт. или дистанция 20/60 фт., одна цель. "
                             "Попадание: 4 (1к6 + 1) колющего урона плюс 7 (2к6) урона ядом.")
 ok(p["both"] and p["extra"][0]["dtype"] == "яд", "рукопашная или дальнобойная; «плюс 7 (2к6) урона ядом» — яд")

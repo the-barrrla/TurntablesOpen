@@ -1,0 +1,302 @@
+/* Мастерская классов (turntables/class_forge.py): список templates/class_forge.html и форма templates/class_forge_edit.html,
+   которую рисует static/class-forge.js. Поля, метки и подвал — общие с правкой справочника (homebrew.css, .hb-*). */
+
+.forge-page { max-width: 78rem; }
+.forge-home { max-width: 58rem; }
+.forge-page .hb-lab { min-height: 1.75rem; }
+
+/* форма и «Как увидит игрок» рядом; на планшете стоя и телефоне — под формой */
+.forge-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(17rem, 21rem); gap: var(--sp-5); align-items: start; }
+.forge-look { position: sticky; top: calc(var(--topbar-h, 3.6rem) + var(--sp-4)); max-height: calc(100dvh - var(--topbar-h, 3.6rem) - 6rem); overflow-y: auto; margin: 0; padding: var(--sp-5); }
+.forge-look > .card-title { margin: 0 0 var(--sp-3); font-size: var(--fs-lg); }
+.forge-look[aria-busy=true] [data-look] { opacity: .72; transition: opacity var(--dur-1) .25s; }
+.forge-foot { grid-column: 1 / -1; margin-top: 0; padding-right: 4.6rem; }        /* справа внизу — плавающая кнопка «Написать» */
+@media (max-width: 900px) { .forge-foot { padding-right: 0; } }        /* на телефоне и планшете стоя она в шапке */
+@media (max-width: 460px) { .forge-foot > a { display: none; } }       /* уйти можно по ссылке над заголовком */
+@media (max-width: 1000px) {
+  .forge-layout { grid-template-columns: minmax(0, 1fr); }
+  .forge-look { position: static; max-height: none; }
+}
+
+/* сетка полей: сколько влезет */
+.forge-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr)); gap: var(--sp-3) var(--sp-4); align-items: start; }
+.forge-grid > .hb-f { margin-top: 0; }
+.forge-grid + .forge-grid, .forge-grid + .hb-f, .forge-half + .hb-f, .hb-f + .forge-grid, .hb-f + .forge-half { margin-top: var(--sp-4); }
+.forge-two { grid-column: span 2; }
+.forge-grid > .hb-f { display: grid; grid-template-rows: auto auto; align-content: start; }
+.forge-wide { grid-column: 1 / -1; }
+.forge-half { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: var(--sp-3) var(--sp-5); align-items: start; }
+.forge-half > .hb-f { margin-top: 0; }
+.forge-bool { align-self: end; display: flex; align-items: center; min-height: var(--touch); }
+.forge-bool .hb-check { margin: 0; }
+.forge-pair { display: grid; grid-template-columns: minmax(0, 1fr) 5.5rem; gap: var(--sp-2); }
+.forge-pair .ps, .forge-pair input { width: 100%; }
+@media (max-width: 460px) { .forge-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* поля-плитки (.hb-tile, вид — homebrew.css): ряд заполнен целиком, плитки в нём одного роста, значения на одной черте.
+   :is(#forge-root, .hb-tiles) — вес, как у самих плиток */
+.hb-tiles .forge-grid, .hb-tiles .forge-line-f { display: flex; flex-wrap: wrap; align-items: stretch; gap: var(--sp-3); }
+.hb-tiles .forge-grid > .hb-f { flex: 1 1 10.5rem; }
+.hb-tiles .forge-grid > .forge-two { flex: 2 1 16rem; }
+/* список — не уже своего значения: «До начала следующего хода героя» видно целиком в любом шрифте */
+.hb-tiles .forge-grid:not(.forge-top) > .hb-tile:not(.forge-wide):has(> .ps) { flex: 1 1 max-content; min-width: min(100%, 10.5rem); }
+.hb-tiles .forge-grid:not(.forge-top) > .forge-two.hb-tile:not(.forge-wide):has(> .ps) { flex: 2 1 max-content; min-width: min(100%, 16rem); }
+.hb-tiles .forge-grid > .forge-wide, .hb-tiles .forge-line-f > .forge-wide { flex: 1 1 100%; }
+.hb-tiles .forge-top > .hb-f { flex: 1 1 6.5rem; }
+.hb-tiles .forge-top > .hb-f:last-child { flex: 2 1 14rem; }
+.hb-tiles .forge-top > .forge-two:first-child { flex: 3 1 15rem; }
+.hb-tiles .forge-line-f > .hb-f { flex: 1 1 11rem; }
+.hb-tiles .forge-line-f > .hb-tile-num { flex: 1 1 6.5rem; }
+.hb-tiles .forge-line-f > .forge-two { flex: 3 1 14rem; }
+.hb-tiles .forge-line-f > .forge-wide:has(> .hb-tokens) { flex: 4 1 14rem; }
+.hb-tiles .forge-half { align-items: stretch; gap: var(--sp-3); }
+:is(#forge-root, .hb-tiles) .hb-tile { box-sizing: border-box; min-width: 0; max-width: 100%; }
+:is(#forge-root, .hb-tiles) :is(.forge-grid, .forge-line-f) > .hb-tile:not(.hb-tile-num) { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; }
+:is(#forge-root, .hb-tiles) :is(.forge-grid, .forge-line-f):not(:has(> .hb-f > :is(.f-help, .field-err, .forge-back:not([hidden])))) > .hb-tile { align-content: space-between; }
+:is(#forge-root, .hb-tiles) .hb-tile-num > .forge-back { grid-column: 1 / -1; }
+.hb-tiles .hb-tile > .forge-back { position: relative; z-index: 1; margin: var(--sp-1) 0 calc(-1 * var(--sp-2)) calc(-1 * var(--sp-3)); }
+.hb-tiles .hb-tile .forge-grows { position: relative; z-index: 1; margin-block: calc((1.5rem - 1.75rem) / 2); }
+.hb-tiles :is(.forge-ft-body, .forge-item-body) { gap: var(--sp-3); }
+.hb-tiles :is(.forge-ft-body, .forge-item-body) > * { margin-top: 0; }
+.hb-tiles .forge-sub { margin-top: var(--sp-2); }
+/* в части механики полей много: значения мельче, чем у самого умения */
+:is(#forge-root, .hb-tiles) .forge-block .hb-tile:not(.hb-tile-num) :is(input, .ps-btn) { font-size: var(--fs-md); }
+:is(#forge-root, .hb-tiles) .forge-block .hb-tile.hb-tile-num:not(.is-word, .is-empty) > input { font-size: var(--fs-xl); }
+.hb-tiles .forge-grid > .forge-bool { align-self: stretch; grid-template-rows: 1fr; align-content: stretch; align-items: stretch; min-height: 0; }
+.hb-tiles .forge-grid > .forge-bool > .hb-check { width: 100%; }
+/* одна плитка в ряду — не во всю карточку */
+.hb-tiles .forge-grid:not(.forge-top) > .hb-tile:not(.forge-wide):only-child { flex: 0 1 20rem; min-width: 0; }
+/* соседние плитки — вплотную, между плитками и метками воздуха больше */
+.hb-tiles .hb-card > :is(.forge-grid, .forge-half, .hb-f) + :is(.forge-grid, .forge-half, .hb-f) { margin-top: var(--sp-4); }
+.hb-tiles .hb-card > :is(.forge-grid, .hb-tile) + :is(.forge-grid, .hb-tile) { margin-top: var(--sp-3); }
+.hb-tiles .forge-half > .hb-f:has(> .hb-check) { padding-top: calc(1.75rem + var(--sp-1)); }
+.hb-tiles .forge-half > .hb-f > .hb-check { margin: 0; }
+/* число от основы: «Бонус мастерства | +1» — две черты в одной плитке */
+.hb-tiles .forge-pair { grid-template-columns: minmax(0, 1fr) 3.6rem; gap: var(--sp-4); }
+:is(#forge-root, .hb-tiles) .forge-pair > input { font-variant-numeric: lining-nums tabular-nums; }
+/* «По формуле книги» — нажимается вся плитка */
+:is(#forge-root, .hb-tiles) .hb-tile > .forge-add { width: 100%; height: var(--ctl); min-height: 0; padding: 0; border: 0; border-bottom: 2px dashed var(--line); border-radius: 0; }
+:is(#forge-root, .hb-tiles) .hb-tile > .forge-add::after { content: ""; position: absolute; inset: 0; }
+
+/* «по уровням», «из таблицы» — у числа, которое может расти */
+.forge-grows { display: inline-flex; gap: var(--sp-1); }
+.forge-grow { min-height: 1.75rem; margin: 0; padding: 0 var(--sp-3); border: var(--border-w) solid var(--hairline); border-radius: var(--r-chip); background: transparent;
+  color: var(--muted); font: 500 var(--fs-xs) var(--font-ui); white-space: nowrap; cursor: pointer; transition: background-color var(--dur-1), border-color var(--dur-1); }
+.forge-grow[aria-pressed=true] { background: var(--accent-strong); border-color: var(--accent); color: var(--text); }
+@media (hover: hover) { .forge-grow:hover { border-color: var(--accent); color: var(--text); } }
+@media (pointer: coarse) { .forge-grow { min-height: var(--touch); margin-block: calc((1.75rem - var(--touch)) / 2); } .forge-steps { margin-top: var(--sp-2); } }
+.forge-steps { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); }
+.forge-step { display: inline-flex; align-items: center; gap: var(--sp-2); padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-4); border: var(--border-w) solid var(--hairline); border-radius: var(--r-md);
+  background: var(--bg2); color: var(--muted); font: 500 var(--fs-sm) var(--font-ui); }
+.forge-step input { width: 3.6rem; min-width: 0; text-align: center; padding-inline: var(--sp-2); }
+.forge-step .forge-step-v { width: 5.4rem; color: var(--text); font-weight: 600; }
+.forge-step .chip-x { min-width: 1.8em; min-height: var(--touch); padding: 0; color: var(--muted); }
+/* в плитке ступени стоят столбцами, без своих рамок: «с 3 ур. 1к6» с чертой под каждым числом */
+.hb-tiles .forge-steps { display: grid; grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr)); gap: var(--sp-2) var(--sp-5); }
+.hb-tiles .forge-step { display: grid; grid-template-columns: auto 2.2rem auto minmax(0, 1fr) auto; width: auto; padding: 0; border: 0; border-radius: 0; background: none; }
+.hb-tiles .forge-step input, .hb-tiles .forge-step .forge-step-v { width: 100%; }
+.hb-tiles .forge-steps > .btn { justify-self: start; }
+
+@media (max-width: 460px) {          /* на телефоне ступень — во всю ширину, значение занимает остаток */
+  .forge-step { width: 100%; box-sizing: border-box; padding-left: var(--sp-3); }
+  .forge-step input { width: 3rem; }
+  .forge-step .forge-step-v { flex: 1 1 3rem; width: 3rem; }
+}
+
+/* знак класса */
+.forge-icons { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.forge-icon { display: inline-grid; place-items: center; width: var(--touch); height: var(--touch); margin: 0; padding: 0; border: var(--border-w) solid var(--hairline); border-radius: var(--r-md);
+  background: transparent; color: var(--muted); cursor: pointer; transition: background-color var(--dur-1), border-color var(--dur-1); }
+.forge-icon .ic { width: 1.5rem; height: 1.5rem; }
+.forge-icon[aria-pressed=true] { border-color: var(--accent); background: var(--accent-strong); color: var(--accent-text); }
+@media (hover: hover) { .forge-icon:hover { border-color: var(--accent); color: var(--text); } }
+
+/* умения лесенкой: слева уровень, справа умения этого уровня */
+.forge-ladder { display: grid; gap: var(--sp-3); margin-bottom: var(--sp-4); }
+.forge-rung { display: grid; grid-template-columns: 3.2rem minmax(0, 1fr); gap: var(--sp-3); align-items: start; position: relative; }
+.forge-rung:not(:last-child)::before { content: ""; position: absolute; left: 1.6rem; top: 3.4rem; bottom: calc(-1 * var(--sp-3)); width: var(--border-w); background: var(--hairline); }
+.forge-lv { display: grid; place-content: center; justify-items: center; min-height: 3.4rem; border: var(--border-w) solid color-mix(in srgb, var(--accent) 50%, var(--hairline)); border-radius: var(--r-md);
+  color: var(--muted); font: 500 var(--fs-xs)/1.1 var(--font-ui); }
+.forge-lv b { color: var(--accent-text); font-size: var(--fs-xl); font-variant-numeric: tabular-nums; }
+.forge-rung-list, .forge-items { display: grid; gap: var(--sp-3); min-width: 0; }
+.forge-ft, .forge-item { border: var(--border-w) solid var(--hairline); border-radius: var(--r-md); background: var(--bg2); }
+.forge-item { background: var(--panel); }
+.forge-ft > summary, .forge-item > summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); min-height: 3.4rem; box-sizing: border-box; padding: var(--sp-3) var(--sp-4);
+  list-style: none; cursor: pointer; border-radius: var(--r-md); }
+.forge-item > summary { min-height: var(--touch); }
+.forge-ft > summary::-webkit-details-marker, .forge-item > summary::-webkit-details-marker { display: none; }
+.forge-ft > summary::before, .forge-item > summary::before { content: ""; flex: none; width: .5em; height: .5em; margin: 0 var(--sp-2) 0 var(--sp-1); border: solid var(--muted); border-width: 0 2px 2px 0;
+  transform: rotate(-45deg); transition: transform var(--dur-1); }
+.forge-ft[open] > summary::before, .forge-item[open] > summary::before { transform: rotate(45deg); }
+.forge-ft > summary:focus-visible, .forge-item > summary:focus-visible, .forge-kind:focus-visible, .forge-add:focus-visible, .forge-icon:focus-visible, .forge-grow:focus-visible, .forge-link:focus-visible, button.forge-tag:focus-visible {
+  outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-off); }
+.forge-ft-n { flex: 1 1 9rem; min-width: 0; overflow-wrap: anywhere; font-size: var(--fs-base); }
+.forge-tags { display: inline-flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); }
+.forge-tag { display: inline-flex; align-items: center; min-height: 1.6rem; padding: 0 var(--sp-3); border: var(--border-w) solid var(--hairline); border-radius: var(--r-chip); background: transparent; color: var(--muted);
+  font: 500 var(--fs-xs)/1.3 var(--font-ui); }
+.forge-tag-econ { border-color: color-mix(in srgb, var(--accent) 50%, var(--hairline)); background: var(--accent-faint); color: var(--accent-text); }
+.forge-tag-book { border-color: color-mix(in srgb, var(--blue) 45%, var(--hairline)); color: var(--text); }
+.forge-tag-err { border-color: color-mix(in srgb, var(--red) 55%, var(--hairline)); color: var(--red); }
+button.forge-tag { margin: 0; cursor: pointer; }
+@media (pointer: coarse) { button.forge-tag { min-height: 2.2rem; } }
+.forge-ft-body, .forge-item-body { display: grid; gap: var(--sp-4); padding: var(--sp-2) var(--sp-4) var(--sp-4); }
+.forge-ft-body > *, .forge-item-body > * { margin-top: 0; min-width: 0; }
+.forge-ft-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-2); }
+.forge-from { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); margin: 0; font-size: var(--fs-sm); }
+.forge-from span { flex: 1 1 14rem; }
+.forge-nums-in { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-3); }
+.forge-nums-in > * { margin-top: 0; }
+.forge-nums-in > .f-help { margin: 0; color: var(--muted); font-size: var(--fs-sm); }
+.forge-num-g { padding-top: var(--sp-3); border-top: var(--border-w) solid var(--hairline); color: var(--accent-text); font: 600 var(--fs-md) var(--font-ui); }
+.forge-back { display: inline-flex; align-items: center; justify-self: start; gap: var(--sp-2); min-height: 2.2rem; margin: 0; padding: 0 var(--sp-3); border: 0; border-radius: var(--r-md); background: transparent;
+  color: var(--accent-text); font: 500 var(--fs-sm) var(--font-ui); text-align: left; cursor: pointer; }
+.forge-back[hidden] { display: none; }
+.forge-ft-acts > .forge-back { margin-right: auto; }
+.forge-back .ic { flex: none; width: 1em; height: 1em; }
+.forge-back:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-off); }
+@media (hover: hover) { .forge-back:hover { background: var(--accent-faint); } }
+@media (pointer: coarse) { .forge-back { min-height: var(--touch); } }
+.forge-gone { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-4); }
+.forge-gone > span { color: var(--muted); font: 500 var(--fs-sm) var(--font-ui); }
+.forge-sub { color: var(--text); font: 600 var(--fs-md) var(--font-ui); }
+.forge-undo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); margin: 0 0 var(--sp-3); padding: var(--sp-2) var(--sp-4); border-radius: var(--r-md); background: var(--accent-faint); }
+
+/* кирпич механики */
+.forge-blocks { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-3); }
+.forge-block { padding: var(--sp-3) var(--sp-4) var(--sp-4); border: var(--border-w) solid color-mix(in srgb, var(--accent) 28%, var(--hairline)); border-radius: var(--r-md); background: var(--panel); }
+.forge-item .forge-block { background: var(--bg2); }
+.forge-block-h { display: flex; align-items: center; gap: var(--sp-2) var(--sp-3); margin-bottom: var(--sp-2); }
+.forge-block-h > .ic { flex: none; color: var(--accent-text); }
+.forge-block-h b { flex: 1; }
+.forge-block-h .hb-row-x { flex: none; margin: 0; }
+.forge-more { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-4); }
+.forge-add { display: inline-flex; align-items: center; gap: var(--sp-2); min-height: 2.2rem; margin: 0; padding: 0 var(--sp-4) 0 var(--sp-3); border: var(--border-w) dashed var(--hairline); border-radius: var(--r-chip); background: transparent;
+  color: var(--muted); font: 500 var(--fs-sm) var(--font-ui); cursor: pointer; transition: border-color var(--dur-1), color var(--dur-1); }
+.forge-add .ic { width: 1em; height: 1em; }
+@media (hover: hover) { .forge-add:hover { border-color: var(--accent); color: var(--text); } }
+@media (pointer: coarse) { .forge-add { min-height: var(--touch); } }
+.forge-six { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--sp-2); }
+.forge-six label { display: grid; justify-items: center; gap: var(--sp-1); margin: 0; color: var(--muted); font: 500 var(--fs-xs) var(--font-ui); }
+.forge-six input { width: 100%; min-width: 0; text-align: center; }
+@media (max-width: 600px) { .forge-six { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.forge-kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: var(--sp-2); }
+.forge-kind { display: flex; align-items: flex-start; gap: var(--sp-3); min-height: var(--touch); margin: 0; padding: var(--sp-3) var(--sp-4); border: var(--border-w) solid var(--hairline); border-radius: var(--r-md); background: var(--panel);
+  color: var(--text); font: 400 var(--fs-md)/1.35 var(--font-ui); text-align: left; cursor: pointer; transition: background-color var(--dur-1), border-color var(--dur-1); }
+.forge-kind .ic { flex: none; width: 1.3em; height: 1.3em; margin-top: .1em; color: var(--accent-text); }
+.forge-kind b { display: block; }
+.forge-kind small { color: var(--muted); font-size: var(--fs-sm); }
+@media (hover: hover) { .forge-kind:hover { border-color: var(--accent); background: var(--accent-faint); } }
+.forge-rows { display: grid; gap: var(--sp-3); }
+.forge-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-3); align-items: start; }
+.forge-line + .forge-line { padding-top: var(--sp-3); border-top: var(--border-w) solid var(--hairline); }
+.forge-line-f { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: var(--sp-3); }
+.forge-line-f > .hb-f { margin-top: 0; }
+@media (max-width: 460px) { .forge-line-f { grid-template-columns: minmax(0, 1fr); } .forge-line-f > .hb-f { grid-column: auto; } }
+/* корзина — посередине первой плитки строки */
+.forge-line .hb-row-x { margin-top: calc(var(--sp-3) + (3.7rem + var(--sp-1) - 2.1em) / 2); }
+@media (pointer: coarse) { .forge-line .hb-row-x { margin-top: calc(var(--sp-3) + (3.7rem + var(--sp-1) - var(--touch)) / 2); } }
+
+/* таблица уровней */
+.forge-tablebox { overflow-x: auto; }
+.forge-table { width: 100%; border-collapse: collapse; font-size: var(--fs-md); }
+.forge-table :is(th, td) { padding: var(--sp-2) var(--sp-3); border-bottom: var(--border-w) solid var(--hairline); text-align: left; vertical-align: middle; }
+.forge-table thead th { color: var(--muted); font: 600 var(--fs-sm) var(--font-ui); vertical-align: bottom; }
+.forge-table tbody th { width: 2.6rem; color: var(--accent-text); font-variant-numeric: tabular-nums; }
+.forge-table td:nth-child(2) { width: 3rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.forge-col { width: 8.5rem; min-width: 7.5rem; }
+.forge-col-h { display: flex; align-items: center; gap: var(--sp-1); }
+.forge-col input { width: 100%; min-width: 0; margin: 0; text-align: center; }
+.forge-col .chip-x { flex: none; min-width: 1.6em; min-height: var(--touch); padding: 0; color: var(--muted); }
+/* ячейка — та же черта под значением, без рамки; где значение прежнее, черта бледнее */
+:is(#forge-root, .hb-tiles) .forge-col input { min-height: var(--touch); padding: 0; border: 0; border-bottom: 2px solid var(--line); border-radius: 0; background: none; box-shadow: none; outline: 0; font: 600 var(--fs-md) var(--font-ui); }
+:is(#forge-root, .hb-tiles) .forge-col input:placeholder-shown { border-bottom-color: var(--rule); font-weight: 400; }
+@media (hover: hover) { :is(#forge-root, .hb-tiles) .forge-col input:hover { border-bottom-color: var(--accent); background: var(--accent-faint); } }
+:is(#forge-root, .hb-tiles) .forge-col input:focus { border-bottom-color: var(--accent); background: var(--accent-faint); box-shadow: var(--ring); }
+
+/* «Как увидит игрок» */
+.forge-look [data-look] { display: grid; gap: var(--sp-4); }
+.forge-look [data-look] > * { margin: 0; }
+.forge-stepper { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; border: var(--border-w) solid var(--hairline); border-radius: var(--r-md); background: var(--bg2); }
+.forge-stepper span { display: grid; justify-items: center; padding: var(--sp-2) 0; text-align: center; }
+.forge-stepper small { color: var(--muted); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.forge-stepper .icon-btn { min-width: var(--touch); min-height: var(--touch); border: 0; background: transparent; }
+.forge-nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-3); }
+.forge-nums > div { display: grid; align-content: start; justify-items: center; gap: var(--sp-1); text-align: center; }
+.forge-nums dt { order: 2; color: var(--muted); font: 500 var(--fs-xs)/1.2 var(--font-ui); }
+.forge-nums dd { margin: 0; font: 700 var(--fs-xl)/1.1 var(--font-ui); font-variant-numeric: tabular-nums; }
+.forge-grow-list { display: grid; }
+.forge-grow-list > div { display: flex; justify-content: space-between; gap: var(--sp-3); padding: var(--sp-2) 0; border-bottom: var(--border-w) solid var(--hairline); font-size: var(--fs-sm); }
+.forge-grow-list dt { color: var(--muted); }
+.forge-grow-list dd { margin: 0; font-weight: 600; text-align: right; }
+.forge-slots { font-size: var(--fs-sm); }
+.forge-seen { padding-top: var(--sp-3); border-top: var(--border-w) solid var(--hairline); }
+.forge-seen-h { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); }
+.forge-seen-h b { flex: 1 1 auto; }
+.forge-seen p { margin: var(--sp-1) 0 0; color: var(--muted); font-size: var(--fs-sm); }
+.forge-seen .forge-dots span { color: var(--accent); letter-spacing: .12em; }
+.forge-seen .forge-desc { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.forge-todo { padding: var(--sp-3) var(--sp-4); border: var(--border-w) solid var(--warn-line); border-radius: var(--r-md); background: var(--warn-soft); font-size: var(--fs-sm); }
+.forge-todo ul { margin: var(--sp-1) 0 0; padding-left: 1.1em; }
+.forge-link { margin: 0; padding: var(--sp-1) 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; text-decoration: underline; text-underline-offset: .15em; cursor: pointer; }
+
+/* окна «Взять из книги» и «Вставить из текста» */
+.modal.forge-dlg { width: min(44rem, calc(100vw - 20px)); overflow: hidden; }
+.modal.forge-dlg[open] { display: flex; flex-direction: column; gap: var(--sp-4); }
+.forge-dlg-h { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
+.forge-dlg-h h2 { margin: 0; }
+.forge-pick { display: grid; align-content: start; flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+.forge-dlg-book .forge-pick { flex: 1 1 24rem; }
+.forge-pick { gap: var(--sp-2); grid-auto-rows: max-content; }
+label.check.forge-pick-row { width: 100%; height: auto; margin: 0; padding: var(--sp-3) var(--sp-4); }
+.forge-pick-row > span { display: grid; gap: var(--sp-1); }
+.forge-pick-row small { color: var(--muted); font-size: var(--fs-sm); }
+.forge-dlg-f { display: flex; justify-content: flex-end; gap: var(--sp-3); }
+
+/* список мастерской */
+.forge-start { display: flex; flex-wrap: wrap; align-items: stretch; gap: var(--sp-3); }
+.forge-start .hb-seg { min-height: var(--ctl); }
+.forge-start > .btn { align-self: stretch; }
+.forge-start > .hb-f { margin: 0; }
+.forge-start > [data-for] { flex: 1 1 15rem; }
+.forge-start > [hidden] { display: none; }
+.forge-h2 { margin: var(--sp-6) 0 var(--sp-3); font-size: var(--fs-xl); }
+.forge-list { display: grid; gap: var(--sp-3); }
+.forge-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: var(--sp-3) var(--sp-4); margin: 0; padding: var(--sp-4) var(--sp-5); }
+.forge-card-ic { display: grid; place-items: center; color: var(--accent-text); }
+.forge-card-ic .ic { width: 2.2rem; height: 2.2rem; }
+.forge-card h3 { margin: 0; font-size: var(--fs-lg); }
+.forge-card h3 a { color: var(--text); overflow-wrap: anywhere; }
+.forge-card p { margin: var(--sp-1) 0 0; color: var(--muted); font-size: var(--fs-sm); }
+.forge-card-a { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.forge-card-a form { display: contents; }
+@media (max-width: 700px) {
+  .forge-card { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .forge-card-a { grid-column: 1 / -1; }
+}
+
+/* телефон: уровень строкой над умениями, части механики — во всю ширину, поля одно под другим */
+@media (max-width: 600px) {
+  .forge-rung { grid-template-columns: minmax(0, 1fr); gap: var(--sp-2); }
+  .forge-rung:not(:last-child)::before { content: none; }
+  .forge-lv { display: flex; justify-content: flex-start; align-items: baseline; gap: .35em; min-height: 0; padding: var(--sp-2) 0 0; border: 0; font-size: var(--fs-md); }
+  .forge-ft-body, .forge-item-body { padding-inline: var(--sp-3); }
+  .forge-block { padding-inline: var(--sp-3); }
+  .forge-block-h b { min-width: 0; overflow-wrap: anywhere; line-height: 1.2; }
+  .forge-kinds { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 460px) {
+  .forge-block .forge-grid { grid-template-columns: minmax(0, 1fr); }
+  .forge-block .forge-grid > * { grid-column: auto; }
+  .hb-tiles .forge-line-f > .hb-tile-num { flex-basis: 5.5rem; }
+  /* длинное значение списка — в две строки, а не с многоточием */
+  :is(#forge-root, .hb-tiles) .hb-tile .ps-btn { height: auto; min-height: var(--ctl); padding-block: var(--sp-2); }
+  :is(#forge-root, .hb-tiles) .hb-tile .ps-val { white-space: normal; overflow-wrap: anywhere; }
+  /* «по уровням» и «из таблицы» не помещаются рядом с подписью — встают под ней */
+  :is(#forge-root, .hb-tiles) .hb-tile .hb-lab:has(> .forge-grows) { flex-wrap: wrap; row-gap: calc((var(--touch) - 1.75rem) / 2 + var(--sp-2)); }
+  .hb-tiles .forge-line-f > .hb-tile:has(.forge-grows) { flex-basis: 100%; }
+  .hb-tiles .hb-tile .forge-grows { flex-wrap: wrap; row-gap: calc(var(--touch) - 1.75rem + var(--sp-2)); margin-block: 0; }          /* кнопка под палец выше своей строки — промежуток с запасом на это */
+  .hb-tiles .forge-pair { grid-template-columns: minmax(0, 1fr) 3.2rem; gap: var(--sp-3); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .forge-grow, .forge-icon, .forge-kind, .forge-add, .forge-look[aria-busy=true] [data-look], .forge-ft > summary::before, .forge-item > summary::before { transition: none; }
+}

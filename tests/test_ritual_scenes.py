@@ -31,7 +31,8 @@ ok("stars" not in R.THEMED_PHRASES, "у созвездия фразы прежн
 for key in intros[1:]:
     name = f"ritual-intro-{key}.js"
     text = open(os.path.join(static, name), encoding="utf-8").read() if os.path.isfile(os.path.join(static, name)) else ""
-    ok(f"registerIntro('{key}'" in text, f"{name}: заставка есть и называет себя так же, как сервер")
+    painted = f"P.intro('{key}'" in text      # заставка из рисунков SceneKit регистрируется через общую часть
+    ok(painted or f"registerIntro('{key}'" in text, f"{name}: заставка есть и называет себя так же, как сервер")
     ok(f"../static/{name}" in lab, f"{name}: подключена в лаборатории")
     ok(f"scrolls.{key} = " in scrolls, f"у заставки «{R.INTROS[key][0]}» свой рисунок на свитке")
 # касание на планшете игрока: у каждой заставки свой предмет; в лаборатории его можно потрогать на планшете рядом с телевизором
@@ -47,7 +48,7 @@ ok('value="phone"' in lab and 'value="desk"' in lab and 'id="wide"' in lab, "э�
 for key in rooms[1:]:
     name = f"ritual-room-{key}.js"
     text = open(os.path.join(static, name), encoding="utf-8").read() if os.path.isfile(os.path.join(static, name)) else ""
-    ok(f"registerRoom('{key}'" in text, f"{name}: комната есть и называет себя так же, как сервер")
+    ok(f"registerRoom('{key}'" in text or f"P.room('{key}'" in text, f"{name}: комната есть и называет себя так же, как сервер")
     ok(f"../static/{name}" in lab, f"{name}: подключена в лаборатории")
 # Плитки лаборатории: кадр каждой сцены и тот же список названий, описаний и значков, что у Мастера.
 previews = os.path.join(os.path.dirname(static), "animation-lab", "ritual-previews")
@@ -60,6 +61,10 @@ ok("ritual-previews/scenes.js" in lab, "лаборатория подключа�
 missing = [f"{kind}-{key}.webp" for kind, keys in (("intro", intros), ("room", rooms)) for key in keys
            if not os.path.isfile(os.path.join(previews, f"{kind}-{key}.webp"))]
 ok(not missing, f"у каждой заставки и комнаты есть кадр для плитки (снять: python tools/ritual_previews.py {' '.join(m.split('-', 1)[1][:-5] for m in missing)})")
+live = open(os.path.join(os.path.dirname(static), "templates", "tv.html"), encoding="utf-8").read()
+for where, page in (("лаборатория", lab), ("телевизор", live)):
+    order = [page.index(f) for f in ("scene-kit.js", "ritual.js", "ritual-paint.js", "ritual-intro-orrery.js" if page is lab else "ritual_scene_files")]
+    ok(order == sorted(order), f"{where}: общая часть рисованных заставок подключена раньше самих заставок")
 ok("../static/ritual-geo.js" in lab and "ritual-geo.js" in gm.get("/admin/ritual/invites").text + open(os.path.join(os.path.dirname(static), "templates", "ritual_invites.html"), encoding="utf-8").read(),
    "общая геометрия сцен подключена в лаборатории и на странице свитков")
 ok(R.scene_files() == [f"ritual-intro-{k}.js" for k in intros[1:]] + [f"ritual-room-{k}.js" for k in rooms[1:]], "телевизор грузит все сцены, кроме встроенных")

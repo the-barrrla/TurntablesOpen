@@ -327,7 +327,7 @@ def install(a):
         r = get_db().execute("SELECT name, monster FROM combatants WHERE id = ?", (int(akey[3:]),)).fetchone()
         if r is None:
             return
-        key, ch = D.BEASTS.get((r["monster"] or "").removeprefix("srd:"), ""), a.aff_hero(cid, int(tkey[3:]))
+        key, ch = D.BEASTS.get(str((r["monster"] and a.bestiary.get(r["monster"], get_db()) or {}).get("id") or ""), ""), a.aff_hero(cid, int(tkey[3:]))
         p = spec_of(cid, key) if key else None
         if ch is None or p and (a.ill_proof(ch, p) or any(x["key"] == key for x in a.aff_rows(cid, chid=ch["id"], kind="ill"))):
             return                              # не болеет вовсе или этой уже болен

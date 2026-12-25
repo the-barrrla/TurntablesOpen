@@ -8,6 +8,7 @@
 for_hero(calc) → [{"key", "title", "source", "note", "sb": статблок для _statblock.html или None,
                    "forms": [{"ref": id существа бестиария, "name"}]}] — forms раскрываются статблоком из бестиария.
 """
+import json
 import re
 
 from turntables import bestiary
@@ -30,6 +31,7 @@ def _block(name, en, meta, ac, hp, speed, ab, ac_note="", hd="", saves=(), skill
          "notes": notes, "cr": None}
     sb = bestiary.statblock(m)
     sb.update(ref=None, meta=meta, cr=None, bonus=[{"n": n, "l": t} for n, t in bonus])
+    sb.update({k: m[k] for k in ("res", "imm", "cimm", "ab", "saves")})          # числами — для боя: защиты и спасброски выведенного спутника
     return sb
 
 
@@ -385,13 +387,50 @@ MIGHTY_NOTE = ("Могущественный призыватель: призв�
 def mighty(calc, key, ref=""):
     """«Могущественный призыватель» друида-пастыря 6+: прибавка хитов существа, призванного заклинанием key
     (облик ref из бестиария), — 2 за кость хитов (у духов Таши костей нет — 0); None — не действует."""
-    if MC.sub_lv(calc, "druid", "shepherd") < 6 or key not in MIGHTY_KEYS:
+    if MC.sub_lv(calc, "druid", "shepherd", "Могущественный призыватель") < 6 or key not in MIGHTY_KEYS:
         return None
     mon = bestiary.SRD_BY_ID.get(ref) if ref else None
     if mon and mon.get("type") not in ("зверь", "фея"):
         return None
     m = re.match(r"(\d+)к", (mon or {}).get("hd") or "")
     return 2 * int(m.group(1)) if m else 0
+
+
+def harder(line, n):
+    """Строка атаки, у которой удар сильнее на n: «Попадание: 5 (1к6 + 2)…» → «8 (1к6 + 5)…», «1 рубящего…» → «4 рубящего…»; и удар двумя руками: «или 6 (1к8 + 2) рубящего…»."""
+    head, hit, tail = line.partition("Попадание:")
+
+    def dice(x):
+        k = int((x[3] or "+").replace("−", "-") + (x[4] or "0")) + n
+        return f"{int(x[1]) + n} ({x[2]}{f' {chr(43) if k > 0 else chr(8722)} {abs(k)}' if k else ''})"
+    flat = re.match(r"\s*(?:[А-Яа-яё]+ урон )?\d+\b(?!\s*\()", tail)
+    tail = re.sub(r"\d+\b", lambda x: str(int(x[0]) + n), tail, count=1) if flat else re.sub(r"(\d+)\s*\((\d+к\d+)(?:\s*([+−-])\s*(\d+))?\)", dice, tail, count=1)
+    tail = re.sub(r"(?<=или )(\d+)\s*\((\d+к\d+)(?:\s*([+−-])\s*(\d+))?\)(?= (?:рубящ|колющ|дробящ))", dice, tail)
+    return head + hit + tail
+
+
+def boosted(ref, plus):
+    """Статблок существа бестиария с прибавками спутника (fx.mate: plus = {"hp", "ac", "atk", "save"}): верховой грифон, спектр преследуемого.
+    У зверя следопыта ещё dmg — к урону атак, own — к навыкам и спасброскам, которыми он владеет, hp_min — хитов не меньше, twice — бьёт дважды."""
+    m = json.loads(json.dumps(bestiary.SRD_BY_ID[ref], ensure_ascii=False))
+    m["hp"], m["ac"] = (m.get("hp") or 0) + plus.get("hp", 0), (m.get("ac") or 10) + plus.get("ac", 0)
+    if plus.get("hp_min", 0) > m["hp"]:
+        m["hp"], m["hd"] = plus["hp_min"], "4 × уровень следопыта"
+    if plus.get("own"):
+        m["skills"], m["saves"] = ([[name, v + plus["own"]] for name, v in m.get(k) or []] for k in ("skills", "saves"))
+        if any(name == "Восприятие" for name, _v in m["skills"]):
+            m["senses"] = re.sub(r"(пассивное Восприятие )(\d+)", lambda x: x[1] + str(int(x[2]) + plus["own"]), m.get("senses") or "")
+    if plus.get("save"):
+        m["saves"] = [[short, bestiary.save_bonus(m, ab) + plus["save"]] for ab, short in bestiary.SAVE_SHORT.items()]
+    for a in m.get("actions") or [] if plus.get("atk") else ():
+        for k in ("d", "l"):
+            hits = "к попаданию" in (a.get(k) or "")
+            a[k] = re.sub(r"\+(\d+) к попаданию", lambda x: f"+{int(x[1]) + plus['atk']} к попаданию", a.get(k) or "")
+            if hits and plus.get("dmg"):
+                a[k] = harder(a[k], plus["dmg"])
+    if plus.get("twice") and not any(a.get("n") == "Мультиатака" for a in m["actions"]):
+        m["actions"].insert(0, {"n": "Мультиатака", "l": "", "d": f"По вашей команде «Атака» зверь атакует дважды («{plus['twice']}»)."})
+    return m
 
 
 def _forms(ids, gm=()):
@@ -403,41 +442,55 @@ def _forms(ids, gm=()):
 def _of_class(calc, data, chosen, add):
     """Спутники, которых даёт сам класс: calc — глазами этого класса."""
     c = _ctx(calc)
-    cls, sub, lvl = calc["cls"]["id"], (calc.get("subclass") or {}).get("id"), calc["level"]
-    if cls == "artificer" and sub == "battlesmith" and lvl >= 3:
+    has = lambda cls, sub, feat: MC.sub_lv(calc, cls, sub, feat)      # noqa: E731  (уровень класса, у которого есть это умение)
+    lvl = calc["level"]
+    if has("artificer", "battlesmith", "Стальной защитник") >= 3:
         add("steel-defender", "Боевой кузнец · 3 ур.", steel_defender(c))
-    if cls == "artificer" and sub == "artillerist" and lvl >= 3:
-        add("eldritch-cannon", "Артиллерист · 3 ур.", eldritch_cannon(c))
-    if cls == "artificer" and "homunculus" in ((data or {}).get("infusions") or []):
+    if has("artificer", "artillerist", "Мистическая пушка") >= 3:
+        add("eldritch-cannon", "Артиллерист · 3 ур.", eldritch_cannon(c), many=2 if lvl >= 15 else 0)
+    if has("artificer", "", "Инфузии") and "homunculus" in ((data or {}).get("infusions") or []):
         add("homunculus", "Инфузия «Слуга-гомункул»", homunculus(c))
-    if cls == "ranger" and sub == "beastmaster" and lvl >= 3:
+    if has("ranger", "beastmaster", "Спутник следопыта") >= 3:
         kinds = chosen.get("primal_companion") or []
         if "primal_companion" in (chosen.get("tce_ranger") or []):
             for k in kinds or ["land", "sea", "sky"]:      # вид не выбран — показываем все три
                 add(f"primal-{k}", "Повелитель зверей · Первичный спутник", primal_companion(k, c))
         else:
             pb = c["pb"]
-            add("ranger-companion", "Повелитель зверей · 3 ур.", title="Спутник следопыта", forms=_forms(BEAST_COMPANIONS),
-                note=f"Зверь не крупнее Среднего с показателем опасности не выше 1/4. К его КД, броскам атаки и урона, "
-                     f"спасброскам и навыкам, которыми он владеет, прибавляется ваш бонус мастерства ({fmt(pb)}). Максимум "
-                     f"хитов — обычный для зверя или {4 * lvl} (4 × уровень следопыта), если это больше. Ниже — подходящие "
-                     "звери из бестиария; числа в их статблоках — без этих прибавок.")
-    if cls == "ranger" and sub == "drakewarden" and lvl >= 3:
+            magic = has("ranger", "beastmaster", "Исключительная дрессировка") >= 7
+            add("ranger-companion", "Повелитель зверей · 3 ур.", title="Спутник следопыта", forms=_forms(BEAST_COMPANIONS), after=1,
+                plus={"ac": pb, "atk": pb, "dmg": pb, "own": pb, "hp_min": 4 * lvl, **({"twice": "Звериная ярость"} if has("ranger", "beastmaster", "Звериная ярость") >= 11 else {})},
+                note=f"Зверь не крупнее Среднего с показателем опасности не выше 1/4. Ваш бонус мастерства ({fmt(pb)}) уже прибавлен "
+                     f"к его КД, атакам, урону и навыкам, хитов у него не меньше {4 * lvl} (4 × уровень следопыта). Ходит по вашей "
+                     "инициативе, атакует по вашей команде." + (" Его атаки — магические." if magic else ""), **({"magic": "Исключительная дрессировка"} if magic else {}))
+    if has("ranger", "drakewarden", "Дрейк-компаньон") >= 3:
         ess = (chosen.get("drake_type") or [None])[0]
         names = {"acid": "кислота", "cold": "холод", "fire": "огонь", "lightning": "электричество", "poison": "яд"}
         add("drake", "Наездник на дрейке · 3 ур.", drake(c, names.get(ess, "")))
-    if cls == "druid" and sub == "wildfire" and lvl >= 2:
+    if has("druid", "wildfire", "Призыв духа дикого огня") >= 2:
         add("wildfire-spirit", "Круг дикого огня · 2 ур.", wildfire_spirit(c))
-    if cls == "bard" and sub == "creation" and lvl >= 6:
+    if has("bard", "creation", "Оживляющее выступление") >= 6:
         add("dancing-item", "Коллегия созидания · 6 ур.", dancing_item(c))
-    if cls == "fighter" and sub == "echo_knight" and lvl >= 3:
+    if has("fighter", "echo_knight", "Манифест эха") >= 3:
         add("echo", "Рыцарь Эха · 3 ур.", echo(c))
-    if cls == "sorcerer" and sub == "shadow" and lvl >= 6:
+    if has("sorcerer", "shadow", "Гончая дурного знамения") >= 6:
         add("hound", "Теневая магия · 6 ур.", title="Гончая дурного знамения", forms=_forms(("dire-wolf",)),
             note=f"За 3 единицы чародейства: лютый волк Среднего размера (чудовище, не зверь) с {lvl // 2} временными "
                  "хитами сверх своих. Проходит сквозь существ и предметы как по труднопроходимой местности, всегда знает, "
                  "где цель, в начале своего хода появляется в 30 фт. от неё. Атакует только цель; пока гончая в 5 фт. от "
                  "цели, та совершает спасброски от ваших заклинаний с помехой.")
+
+
+def _own_mate(m, c):
+    """Статблок спутника из мастерской классов. В текстах подставляются числа героя: {атака}, {Сл}, {БМ}, {ур}."""
+    def put(s):
+        for k, v in (("атака", c["atk"]), ("Сл", c["dc"]), ("БМ", c["pb"]), ("ур", c["lvl"])):
+            s = re.sub(r"\{" + k + r"\}", str(v), s, flags=re.I)
+        return s
+    acts = [(x["name"] or "Атака", (f"рукопашная атака оружием: {c['atk']} к попаданию, досягаемость 5 фт., одна цель. Попадание: {x['dice']} урона ({x['dt']}). " if x["dice"] else "") + put(x["text"]))
+            for x in m["acts"]]
+    return _block(m["name"], "", m["kind"] or "Спутник", m["ac"], m["hp"], m["speed"] or "30 фт.", m["ab"], res=m["resist"], imm=m["immune"], senses=m["senses"],
+                  traits=[(x["name"] or "Особенность", put(x["text"]) or " ") for x in m["traits"]], reactions=[(n, put(t)) for n, t in m.get("reacts") or ()], saves=m.get("saves") or (), skills=m.get("skills") or (), actions=[(n, t.strip() or " ") for n, t in acts], notes=put(m["note"]))
 
 
 def for_hero(calc, data=None):
@@ -449,10 +502,21 @@ def for_hero(calc, data=None):
     spells = {sp["id"]: sp for sp in calc.get("spells") or []}
     out = []
 
-    def add(key, source, sb=None, note="", forms=(), title=""):
-        out.append({"key": key, "title": title or sb["name"], "source": source, "note": note, "sb": sb, "forms": list(forms)})
+    def add(key, source, sb=None, note="", forms=(), title="", many=0, **more):
+        out.append({"key": key, "title": title or sb["name"], "source": source, "note": note, "sb": sb, "forms": list(forms), "many": int(many or 0), **more})
     for part in MC.parts(calc):                # спутники класса — по уровню и Сл своего класса
         _of_class(part, data, chosen, add)
+    for one in (calc.get("fx") or {}).get("mate") or []:      # спутник своего класса Мастера (turntables/forge_rules.py)
+        if one.get("pact") and one["pact"] not in (chosen.get("pact") or []):          # фамильяр договора: только у Договора цепи
+            continue
+        if one.get("hp") == "half" or one.get("ab") == "own":          # «Возрождающая личинка»: половина хитов героя и его же характеристики
+            one = dict(one, hp=max(1, calc["hp"] // 2) if one.get("hp") == "half" else one["hp"], ab=[x["score"] for x in calc["abilities"]] if one.get("ab") == "own" else one["ab"])
+        if one.get("forms"):                   # существо из бестиария
+            add(one["key"], f"Умение «{one['from']}»", title=one["name"], forms=_forms(one["forms"]), note=one.get("note") or "", many=one.get("many"))
+            out[-1].update({k: 1 for k in ("after", "rage") if one.get(k)}, plus={k: v for k, v in (one.get("plus") or {}).items() if v})
+            continue
+        add(one["key"], f"Умение «{one['from']}»", _own_mate(one, dict(_ctx(calc), dc=one["dc"], atk=fmt(one["dc"] - 8))), many=one.get("many"))
+        out[-1].update({k: 1 for k in ("after", "rage") if one.get(k)})          # ходит сразу после хозяина; разделяет его ярость
     c_of = lambda sid: _ctx(MC.spell_part(calc, sid))
     fam = spells.get("find-familiar")
     if fam:
@@ -486,11 +550,6 @@ def for_hero(calc, data=None):
             if it["key"] in MIGHTY_KEYS:
                 it["note"] = (it["note"] + " " if it["note"] else "") + MIGHTY_NOTE
     return out
-
-
-def form_refs(calc, data=None):
-    """Какие статблоки бестиария можно открыть из листа этого героя."""
-    return {f["ref"] for item in for_hero(calc, data) for f in item["forms"]}
 
 
 def bestiary_item(calc, data, ref):

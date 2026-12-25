@@ -101,7 +101,8 @@ ok(cards["Защита без доспехов"]["act"] == "пассивное" 
 calc = D.compute({"class": "artificer", "subclass": "armorer", "level": 3})
 ok(all(C.feature_card("artificer", calc["subclass"], f)["src"] == "TCoE" for f in C.features_up_to("artificer", "armorer", 3)),
    "источник умений изобретателя — Tasha's Cauldron of Everything")
-ok(sum(1 for k, v in C.BRIEF.items() if v) == 766, "краткая строка есть у всех 766 умений классов и подклассов")
+every = [(c, None, f[0], f[1]) for c, fs in C.FEATURES.items() for f in fs] + [(c, s["id"], f[0], f[1]) for c, subs in C.subclasses_data.SUBCLASSES.items() for s in subs for f in s["features"]]
+ok(len(every) >= 766 and all(C.BRIEF.get(k) for k in every), f"краткая строка есть у всех {len(every)} умений классов и подклассов")
 x("UPDATE characters SET data = ? WHERE id = ?", (json.dumps({"race": "human", "class": "barbarian", "subclass": "berserker", "level": 3}), hero))
 html = gm.get(f"/character/{hero}").get_data(as_text=True)
 ok('class="feat-brief' in html and "Полное описание" in html and 'class="src-tag"' in html and "act-tag" in html,

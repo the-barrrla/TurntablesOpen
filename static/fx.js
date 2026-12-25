@@ -992,7 +992,7 @@
         if (d.heavy) h += center(burst('fx-p fxc-shard', 12, 80, '--fx-c:var(--red);--d:.1s;'));
       }
       if (d.hit && d.hit.c && FX.DMG) h += FX.DMG.crit(d);
-      h += num('−' + (d.amount || ''), 'var(--red)', d.heavy ? 'big' : d.light ? 'small' : '');
+      if (!d.bare) h += num('−' + (d.amount || ''), 'var(--red)', d.heavy ? 'big' : d.light ? 'small' : '');          // bare — хиты врага от зрителя скрыты: удар без числа
       if (d.shield) h += label(d.broke ? 'Щит пробит' : 'Часть урона принял щит', 'var(--blue)', 1.7);
       return {html: h, run: r && r.run, host: (r && r.host) || (d.heavy ? 'fx-shake-big' : d.light ? 'fx-nudge' : 'fx-shake'), tier: tier,
               // критический удар звучит своим звуком (выбор Мастера 18.12.2026), остальные — по оружию или по силе удара

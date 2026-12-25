@@ -34,14 +34,14 @@
   function ruleNote(kind) {
     const w = WORD[kind].rule;
     return `<p class="muted small zg-rule">${state.forbid ? `В кампании ${w} не повторяются: совпавшие записки решаете вы.` : `В кампании ${w} могут повторяться.`} ` +
-      (OPEN.includes(state.phase) ? '' : `<a href="${esc(root.dataset.settings)}">Изменить правило</a> можно, пока чашу не перемешали.`) + '</p>';
+      (OPEN.includes(state.phase) ? '' : `<a href="${esc(root.dataset.settings)}">Изменить правило</a> можно, пока записки не раскрыты.`) + '</p>';
   }
 
   function collect() {
-    const k = state.kind, all = state.total > 0 && state.thrown >= state.total;
+    const k = state.kind, all = state.total > 0 && state.thrown >= state.total, w = ZeroWords.of(state);
     return strip() + `<section class="zg-card zg-bowl"><p class="zg-eyebrow">${WORD[k].many}${state.round > 1 ? ' (круг ' + state.round + ')' : ''}</p>` +
       `<p class="zg-count"><b>${state.thrown}</b><span>из ${state.total}</span></p>` +
-      `<p class="zg-lead">${all ? 'Все записки в чаше.' : state.thrown ? 'Записки падают в чашу. Что на них — не видно никому.' : 'Чаша пуста: игроки выбирают.'}</p>` +
+      `<p class="zg-lead">${all ? w.all : state.thrown ? w.some + ' Что на них — не видно никому.' : w.none}</p>` +
       `<div class="row zg-actions">${btn('shuffle', 'Перемешать и раскрыть', '', state.thrown ? '' : ' disabled')}</div>` +
       (state.thrown && !all ? '<p class="muted small">Можно не ждать всех: кто не успел бросить записку, создаст героя позже обычным путём.</p>' : '') +
       ruleNote(k) + '</section>';
@@ -197,14 +197,14 @@
     if (!b || b.disabled) return;
     const act = b.dataset.act, d = b.dataset, k = state.kind, w = k ? WORD[k].rule : '';
     if (act === 'shuffle' && state.thrown < state.total &&
-        !(await ask('Бросили не все', `В чаше ${state.thrown} из ${state.total}. Кто не успел, создаст героя позже обычным путём.`, 'Перемешать'))) return;
+        !(await ask('Бросили не все', `${ZeroWords.of(state).count} ${state.thrown} из ${state.total}. Кто не успел, создаст героя позже обычным путём.`, 'Перемешать'))) return;
     if (act === 'reroll' && !(await ask('Перебросить круг?', 'Выбирать заново будут все игроки, а не только совпавшие: иначе стало бы видно, кто совпал. Каждый сам решит, уступить или настоять на своём.', 'Перебросить'))) return;
     if (act === 'lot' && !(await ask(`Жребий: ${d.label}`, 'Одна из совпавших записок получит печать, остальные сгорят. Их авторы выберут заново — занятое будет для них серым, а все остальные сложат свои записки ещё раз: так не видно, кто выбирает.', 'Бросить жребий'))) return;
     if (act === 'force' && !(await ask('Принять всё равно?', `В правилах кампании ${w} не повторяются. Принять совпавшие записки «${d.label}» вопреки правилу?`, 'Принять всё равно', true))) return;
     if (act === 'land' && !(await ask('Не ждать остальных?', 'Готовые записки лягут на стол сейчас. Если место на столе ещё пустует, складывать будут снова все.', 'Выложить'))) return;
     if (act === 'finish' && !(await ask('Завершить нулевую сессию?', 'Игроки вернутся на обычный сайт. Кто не успел создать героя, создаст его обычным путём.', 'Завершить'))) return;
-    if (act === 'reset' && !(await ask('Начать заново?', 'Все записки будут выброшены, чаша опустеет. Уже созданные герои останутся.', 'Начать заново', true))) return;
-    if (act === 'start' && state.phase === 'done' && !(await ask('Провести заново?', 'Откроется новая чаша: игроки снова бросят записки.', 'Открыть записки'))) return;
+    if (act === 'reset' && !(await ask('Начать заново?', 'Все записки будут выброшены. Уже созданные герои останутся.', 'Начать заново', true))) return;
+    if (act === 'start' && state.phase === 'done' && !(await ask('Провести заново?', 'Игроки снова бросят записки.', 'Открыть записки'))) return;
     send({action: act, pos: d.pos || '', value: d.value || ''});
   });
 

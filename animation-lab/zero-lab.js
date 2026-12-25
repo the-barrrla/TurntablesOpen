@@ -17,14 +17,16 @@
   const plural = (n, one, few, many) => (n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many);
 
   /* ---------- правила репетиции: запоминаются на этом устройстве ---------- */
-  const rules = {n: 4, cls: 'diff', race: 'diff', heroes: 'mystery', sound: true, tablet: 0};
+  const rules = {n: 4, cls: 'diff', race: 'diff', heroes: 'mystery', vessel: 'mimic', back: 'moons', sound: true, tablet: 0};
   try { Object.assign(rules, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* по умолчанию */ }
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(rules)); } catch { /* не запомнится */ } };
   const CHOICES = {
     count: ['n', [3, 4, 5, 6, 7, 8].map(n => [n, String(n)])],
     'rule-class': ['cls', [['any', 'Могут повторяться'], ['diff', 'Только разные']]],
     'rule-race': ['race', [['any', 'Могут повторяться'], ['diff', 'Только разные']]],
-    'rule-heroes': ['heroes', [['open', 'Открыты'], ['mystery', 'Загадка']]]
+    'rule-heroes': ['heroes', [['open', 'Открыты'], ['mystery', 'Загадка']]],
+    'look-vessel': ['vessel', [['bowl', 'Чаша'], ['mimic', 'Мимик'], ['well', 'Колодец'], ['fire', 'Костёр'], ['ravens', 'Вороны']]],
+    'look-back': ['back', [['lattice', 'Решётка'], ['moons', 'Луны'], ['rose', 'Роза'], ['compass', 'Компас'], ['sand', 'Песок'], ['eye', 'Око'], ['tree', 'Древо']]]
   };
   for (const [id, [field, list]] of Object.entries(CHOICES)) {
     if (!list.some(([v]) => String(v) === String(rules[field]))) rules[field] = list[0][0];
@@ -45,7 +47,7 @@
 
   function restart() {
     sim = new ZeroSim({n: rules.n, classRepeat: rules.cls === 'any', raceRepeat: rules.race === 'any', mystery: rules.heroes === 'mystery',
-                       options: OPTIONS, now: LabClock.now});
+                       vessel: rules.vessel, back: rules.back, options: OPTIONS, now: LabClock.now});
     fresh();
   }
   // экран и планшет — с чистого листа: сцены прошлого прогона сняты, страница игрока открыта заново
@@ -83,12 +85,12 @@
     if (g.phase === 'class' || g.phase === 'race') {
       const lead = WORD[k].many + (g.round > 1 ? ', круг ' + g.round : '') + ': ';
       if (others.length) return {text: g.thrown || mine ? 'Остальные бросают записки' : 'Игроки бросают записки', run: () => sim.throwAll(me),
-                                 say: lead + 'игроки тайно пишут и бросают записки в чашу. Что на них, не видно никому.' + (mine ? ' ' + who + ' выбирает на планшете.' : '')};
+                                 say: lead + 'игроки тайно пишут и бросают записки. Что на них, не видно никому.' + (mine ? ' ' + who + ' выбирает на планшете.' : '')};
       if (mine) return Object.assign({}, onTablet, {say: lead + onTablet.say});
-      return {text: 'Перемешать и раскрыть', run: () => sim.gmAct('shuffle'), say: lead + 'все записки в чаше. Перемешайте её — экран раскроет записки по одной.'};
+      return {text: 'Перемешать и раскрыть', run: () => sim.gmAct('shuffle'), say: lead + 'все записки брошены. Перемешайте их — экран раскроет записки по одной.'};
     }
     if (k) {
-      if (g.revealLeft > 0) return {wait: 'Экран раскрывает записки', say: 'Чаша перемешана: записки ложатся на стол и раскрываются по одной. Пока идёт раскрытие, решать нельзя.'};
+      if (g.revealLeft > 0) return {wait: 'Экран раскрывает записки', say: 'Записки перемешаны: они ложатся на стол и раскрываются по одной. Пока идёт раскрытие, решать нельзя.'};
       if (g.lotLeft > 0) return {wait: 'Экран тянет жребий', say: 'Жребий: одна из совпавших записок получит печать, остальные сгорят.'};
       if (g.clashes.length) {
         const c = g.clashes[0];
@@ -140,7 +142,7 @@
     if (!g.phase) return '<p class="zl-lead">Игроки тайно выберут классы, потом расы, а затем создадут героев.</p><div class="zl-row">' + btn('start', 'Открыть записки') + '</div>';
     if (g.phase === 'class' || g.phase === 'race') {
       return '<p class="zl-eyebrow">' + WORD[k].many + (g.round > 1 ? ' · круг ' + g.round : '') + '</p>' +
-        '<p class="zl-lead">В чаше <b>' + g.thrown + '</b> из <b>' + g.total + '</b>.</p>' +
+        '<p class="zl-lead">' + ZeroWords.count({vessel: rules.vessel, thrown: g.thrown, total: g.total}) + '.</p>' +
         '<div class="zl-row">' + btn('shuffle', 'Перемешать и раскрыть', '', g.thrown ? '' : ' disabled') + '</div>' +
         (g.thrown && g.need.length ? '<p class="rl-hint">Можно не ждать всех: кто не успел бросить записку, создаст героя позже обычным путём.</p>' : '');
     }
@@ -200,12 +202,12 @@
       if (slips) {
         const needs = g.need.includes(p.id), open = g.phase.endsWith('_open'), folds = g.toFold.includes(p.id), folded = !!g.fold && g.folded.includes(p.id);
         state = needs ? (open ? 'пишет заново' : g.round > 1 ? 'пишет заново' : 'выбирает') : folds ? 'складывает записку' : folded ? 'записка сложена' :
-          open ? 'записка на столе' : 'записка в чаше';
+          open ? 'записка на столе' : 'записка брошена';
         if (needs) {
           act = btn('throw', g.fold ? 'Сложить новую' : 'Бросить записку', 'btn-small', ' data-uid="' + p.id + '"' + (g.lotLeft > 0 ? ' disabled' : ''));
           pick = pickHtml(k, p);
         } else if (folds) act = btn('fold', 'Сложить записку', 'btn-small', ' data-uid="' + p.id + '" title="Свою же записку: выбор остаётся"');
-        else if (!open && sim.slipOf(k, p.id)) act = btn('take', 'Достать', 'btn-small btn-ghost', ' data-uid="' + p.id + '" title="Достать записку из чаши и переписать"');
+        else if (!open && sim.slipOf(k, p.id)) act = btn('take', 'Достать', 'btn-small btn-ghost', ' data-uid="' + p.id + '" title="Достать записку и переписать"');
       } else if (room) {
         state = p.step || 'герой согласован';
         if (!['pending', 'approved'].includes(p.seat)) act = btn('work', p.seat === 'draft' || p.seat === 'rework' ? 'Отправить Мастеру' : 'Шаг дальше', 'btn-small', ' data-uid="' + p.id + '"');

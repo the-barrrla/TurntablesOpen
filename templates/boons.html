@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{# Дары кампании (turntables/boons.py → boons_page): только Мастеру. Окна строит static/boons.js. #}
+{% block title %}Дары{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('charwin.css') }}">{% endblock %}
+{% block live_cid %}{{ c.id }}{% endblock %}
+{% macro why(b) %}{% if b.giver or b.why %}<small>{% if b.giver %}{{ icon(b.giver_icon) }} {{ b.giver }}{% endif %}{% if b.giver and b.why %} · {% endif %}{{ b.why }}</small>{% endif %}{% endmacro %}
+{% block content %}
+<section class="charwin cw2 turn-win bn" id="bn-page" data-live data-act="{{ url_for('boons_act', cid=c.id) }}" data-options="{{ url_for('boons_options', cid=c.id) }}">
+  <header class="cw-head"><div class="cw-headline"><h1>{{ icon('u-sun') }} Дары {{ help_q('boons') }}</h1></div>
+    <div class="cw-head-acts"><a class="btn btn-ghost" href="{{ url_for('party', cid=c.id) }}">{{ icon('u-chev-l') }} К отряду</a></div></header>
+  <div class="cw-main">
+    {% if drafts %}
+    <section>
+      <h2 class="stage-h">Приготовлены <small>видите только вы</small></h2>
+      <ul class="bn-list">
+        {% for b in drafts %}
+        <li class="bn-row k-{{ b.kind }}"><i class="bn-ic" aria-hidden="true">{{ icon(b.icon) }}</i>
+          <div class="bn-what"><b>{{ b.name }}</b><small>{{ b.who or 'герой не выбран' }}{% if b.secret %} · втайне от отряда{% elif b.tv %} · с показом на телевизоре{% endif %}</small>{{ why(b) }}</div>
+          <div class="bn-acts"><button type="button" class="btn btn-ghost" data-bn-edit='{{ b.form|tojson }}'>Изменить</button>
+            <button type="button" class="btn btn-ghost icon-btn" data-bn-act="drop" data-id="{{ b.id }}" aria-label="Убрать заготовку: {{ b.name }}" data-tip="Убрать заготовку">{{ icon('u-close') }}</button>
+            <button type="button" class="btn" data-bn-act="deliver" data-id="{{ b.id }}"{% if not b.who %} disabled{% endif %}>Вручить</button></div></li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+    {% if live %}
+    <section>
+      <h2 class="stage-h">У героев</h2>
+      {% for h in live %}
+      <h3 class="bn-hero"><a href="{{ url_for('character_view', cid=h.id) }}#boons">{{ h.name }}</a></h3>
+      <ul class="bn-list">
+        {% for b in h.rows %}
+        <li class="bn-row k-{{ b.kind }}{{ ' off' if not b.on }}"><i class="bn-ic" aria-hidden="true">{{ icon(b.icon) }}</i>
+          <div class="bn-what"><b>{{ b.name }}{% if b.secret %} <span class="bn-sec">{{ icon('u-eye-off') }} втайне</span>{% endif %}</b>
+            <small>{{ b.line }}{% if b.chosen %} · {{ b.chosen }}{% endif %}</small>{{ why(b) }}
+            {% if not b.ready %}<small class="bn-need">Не выбрано: {{ b.pick_name|lower }}</small>{% endif %}</div>
+          <div class="bn-state">{% if b.max %}<span class="bn-num"><b>{{ b.cur }}</b> из {{ b.max }}</span>{% endif %}{% if b.left %}<span>{{ b.left }}</span>{% endif %}{% if b.empty %}<span>Истрачены</span>{% endif %}</div>
+          <div class="bn-acts">
+            {% if b.max and b.cur < b.max %}<button type="button" class="btn btn-ghost" data-bn-act="refill" data-id="{{ b.id }}">Вернуть применения</button>{% endif %}
+            {% if b.on and not b.secret %}<button type="button" class="btn btn-ghost icon-btn" data-bn-act="tv" data-id="{{ b.id }}" aria-label="Показать на телевизоре: {{ b.name }}" data-tip="Показать на телевизоре">{{ icon('u-tv') }}</button>{% endif %}
+            <button type="button" class="btn btn-ghost" data-bn-act="take" data-id="{{ b.id }}" data-sure="{{ h.name }}: {{ b.name }}. Забрать дар? Числа героя станут прежними.">Забрать</button></div></li>
+        {% endfor %}
+      </ul>
+      {% endfor %}
+    </section>
+    {% endif %}
+    <section>
+      <h2 class="stage-h">Справочник</h2>
+      <div class="bn-tabs"><div class="seg radio-seg" role="radiogroup" aria-label="Вид дара">
+        {% for k, n in kinds.items() %}<label><input type="radio" name="bn-tab" value="{{ k }}"{{ ' checked' if loop.first }}><span>{{ n }}</span></label>{% endfor %}
+        <label><input type="radio" name="bn-tab" value="own"><span>Свои</span></label></div></div>
+      {% for k, n in kinds.items() %}
+      <div class="bn-tab" data-tab="{{ k }}"{{ ' hidden' if not loop.first }}>
+        <p class="muted">{{ notes[k] }}</p>
+        <div class="bn-book">{% for b in book if b.kind == k and not b.own %}
+          <button type="button" class="bn-card k-{{ b.kind }}" data-bn-give="{{ b.key }}"><i class="bn-ic" aria-hidden="true">{{ icon(b.icon) }}</i><span><b>{{ b.name }}</b><small>{{ b.line }}</small>{% if b.uses and k != 'charm' %}<small class="bn-uses">{{ b.uses }}</small>{% endif %}</span></button>
+        {% endfor %}</div></div>
+      {% endfor %}
+      <div class="bn-tab" data-tab="own" hidden>
+        <p class="muted">Дар, собранный из готовых частей. Числа сайт посчитает сам.</p>
+        <div class="bn-book">
+          <button type="button" class="bn-card bn-new" data-bn-own=""><i class="bn-ic" aria-hidden="true">{{ icon('u-plus') }}</i><span><b>Новый дар</b></span></button>
+          {% for b in book if b.own %}
+          <div class="bn-own"><button type="button" class="bn-card k-{{ b.kind }}" data-bn-give="{{ b.key }}"><i class="bn-ic" aria-hidden="true">{{ icon(b.icon) }}</i><span><b>{{ b.name }}</b><small>{{ b.line }}</small>{% if b.uses %}<small class="bn-uses">{{ b.uses }}</small>{% endif %}</span></button>
+            <button type="button" class="btn btn-ghost icon-btn" data-bn-own="{{ b.own }}" aria-label="Изменить: {{ b.name }}" data-tip="Изменить">{{ icon('u-edit') }}</button></div>
+          {% endfor %}
+        </div></div>
+    </section>
+  </div>
+  <script type="application/json" id="bn-data">{{ forms|tojson }}</script>
+</section>
+{% endblock %}

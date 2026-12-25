@@ -21,9 +21,9 @@
     {% for r in chv.runners %}
     <li class="chase-row {{ r.side }}{{ ' out' if r.out }}">
       <span class="chase-num {{ r.side }}" aria-hidden="true">{{ '—' if r.out else loop.index }}</span>
-      <div class="chase-who"><b>{{ r.name }}</b> <span class="chase-side small">{{ 'беглец' if r.side == 'quarry' else 'преследователь' }}</span>
+      <div class="chase-who"><b>{{ r.name }}</b>{% if r.by %} <span class="chase-by small">{{ icon(r.by_icon) }} {{ r.by }}</span>{% endif %} <span class="chase-side small">{{ 'беглец' if r.side == 'quarry' else 'преследователь' }}</span>
         <span class="chase-gap small">{% if r.result == 'escaped' %}ушёл{% elif r.out %}выбыл{% elif r.gap is not none %}{{ r.gap }} фт. до бегущего впереди{% else %}впереди всех{% endif %}</span>
-        {% if r.free is defined and r.free is not none and not r.out %}<span class="small chase-dash{{ ' none' if r.free - r.dashes <= 0 }}">Бесплатных рывков: {{ [r.free - r.dashes, 0]|max }} из {{ r.free }}{% if r.exh %} · истощение {{ r.exh }}{% endif %}</span>{% endif %}
+        {% if r.free is defined and r.free is not none and not r.out %}<span class="small chase-dash{{ ' none' if r.free - r.dashes <= 0 }}">Бесплатных рывков: {{ [r.free - r.dashes, 0]|max }} из {{ r.free }}{% if r.exh %} · истощение {{ r.exh }}{{ ': скорость вдвое меньше' if r.exh >= 2 }}{% endif %}</span>{% endif %}
         {% if r.con_wait and not r.out %}<span class="small chase-con-wait">{{ icon('u-hourglass') }} ждём проверку Телосложения Сл {{ chv.dash_dc }} за лишний рывок</span>{% endif %}
       </div>
       {% if is_admin and not r.out and not tv_mode %}
@@ -32,6 +32,7 @@
         {% if r.con_due %}<span class="chase-con" data-tip="Рывок сверх бесплатных|проверка Телосложения Сл {{ chv.dash_dc }}, провал — уровень истощения">
           <input class="mini" name="con_roll" type="number" min="1" max="20" inputmode="numeric" placeholder="к20" aria-label="Проверка Телосложения: к20">
           <button class="btn btn-small btn-warn" name="action" value="con">ТЕЛ Сл {{ chv.dash_dc }}</button></span>{% endif %}
+        {% if r.modes %}<span class="seg chase-ways" role="group" aria-label="Чем движется: {{ r.name }}">{% for m in r.modes %}<button name="mode" value="{{ m.k }}" aria-pressed="{{ 'true' if m.on else 'false' }}" aria-label="{{ m.name }}, {{ m.ft }} фт." data-tip="{{ m.name }}|{{ m.ft }} фт. за ход">{{ icon(m.icon) }} {{ m.ft }}</button>{% endfor %}</span>{% endif %}
         <button class="btn btn-small" name="action" value="move">Ход {{ r.speed }}</button>
         <button class="btn btn-small btn-ghost" name="action" value="dash">{{ icon('u-dash') }} Рывок</button>
         <details class="row-more chase-more"><summary aria-label="Ещё: {{ r.name }}" data-tip="Ещё|осложнение{{ ', скрыться' if r.side == 'quarry' }}, истощение, выбыл">⋯</summary><div class="row-more-menu">

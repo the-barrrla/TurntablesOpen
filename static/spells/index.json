@@ -66,6 +66,48 @@
       "name": "Xanathar's Guide to Everything",
       "file": "xge.json",
       "count": 95
+    },
+    {
+      "id": "hb-scpc",
+      "name": "Sprouting Chaos Player's Companion",
+      "file": "hb-scpc.json",
+      "count": 12
+    },
+    {
+      "id": "hb-sgeh",
+      "name": "Steinhardt's Guide to the Eldritch Hunt",
+      "file": "hb-sgeh.json",
+      "count": 16
+    },
+    {
+      "id": "hb-ghpg",
+      "name": "Grim Hollow: The Players Guide",
+      "file": "hb-ghpg.json",
+      "count": 19
+    },
+    {
+      "id": "hb-hcs",
+      "name": "Humblewood Campaign Setting",
+      "file": "hb-hcs.json",
+      "count": 3
+    },
+    {
+      "id": "hb-coe",
+      "name": "Chronicles of Eberron",
+      "file": "hb-coe.json",
+      "count": 2
+    },
+    {
+      "id": "hb-mhh",
+      "name": "Midgard Heroes Handbook",
+      "file": "hb-mhh.json",
+      "count": 192
+    },
+    {
+      "id": "hb-tdcsr",
+      "name": "Tal'Dorei Campaign Setting Reborn",
+      "file": "hb-tdcsr.json",
+      "count": 2
     }
   ]
 }

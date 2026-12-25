@@ -1,0 +1,22 @@
+{# Луны кампании на странице календаря: настраивает Мастер (turntables/moon.py). #}
+{% set mt = moon_table(c.id) %}
+{% macro moon_edit(mid) %}{% set mf = moon_form(c.id, mid) %}
+<form method="post" action="{{ url_for('moon_set', cid=c.id) }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% include "_moon_fields.html" %}
+  <div class="aff-foot"><button class="btn">{{ 'Сохранить' if mid else 'Добавить луну' }}</button>{% if mid %}<button class="btn btn-ghost aff-drop" name="do" value="off" formnovalidate data-sure="Убрать луну «{{ mf.m.name }}» у кампании?">{{ icon('u-trash') }} Убрать</button>{% endif %}</div>
+</form>
+{% endmacro %}
+{% if mt.clock %}
+<section class="card moon-card" id="moon" aria-labelledby="moon-h">
+  <h2 id="moon-h">{{ icon('u-moon') }} {{ 'Луны' if mt.rows|length > 1 else 'Луна' }}</h2>
+  {% if mt.meets %}<p class="moon-meets"><b>{{ mt.meets.names }}</b> полны в одну ночь {{ mt.meets.ahead }}, {{ mt.meets.when }}</p>{% endif %}
+  {% for r in mt.rows %}
+  <details class="moon-one">
+    <summary>{{ r.pic }}<span class="moon-one-t"><b>{{ r.m.name }}{% if r.m.gm %} {{ icon('u-lock', 'ic-lock') }}{% endif %}</b><small>{{ r.facts }}</small></span></summary>
+    {{ moon_edit(r.m.id) }}
+  </details>
+  {% else %}<p class="muted small">Луны у кампании пока нет. Задайте её, и фаза появится в календаре у всех.</p>{% endfor %}
+  {% if mt.rows %}<details class="moon-one moon-new"><summary>{{ icon('u-plus') }}<span class="moon-one-t"><b>Ещё одна луна</b></span></summary>{{ moon_edit(none) }}</details>{% else %}{{ moon_edit(none) }}{% endif %}
+</section>
+{% endif %}

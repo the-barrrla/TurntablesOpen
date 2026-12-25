@@ -188,7 +188,7 @@
   };
   // вспышка поверх строки
   Ctx.prototype.flash = function (color, peak, delay, dur, grow) {
-    var n = this.node('fxf-flash', 'background:' + color + ';' + (grow ? 'inset:' + (-grow) + 'px;border-radius:12px' : ''));
+    var n = this.node('fxf-flash', 'background:' + color + ';' + (grow ? 'inset:' + (-grow) + 'px;border-radius:var(--fx-round, 12px)' : ''));
     this.anim(n, [{opacity: 0}, {opacity: peak, offset: .15}, {opacity: 0}], {delay: delay, dur: dur});
     return n;
   };

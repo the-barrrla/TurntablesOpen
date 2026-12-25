@@ -23,11 +23,12 @@ mins — остаток в минутах (для отдыха), ends — по �
 import json
 import re
 
-from turntables import combat_rules as CR
+from turntables import combat_rules as CR, spell_adds
 from turntables import contagion
 from turntables import dnd_data as D
 from turntables import marks as M
 from turntables import race_copy
+from turntables import speed_effects, spell_marks_homebrew
 from turntables import tracker as T
 
 # что сделает сайт — подсказка в окне «Действие»; effect — что выбрать в «Урон / Лечение / Без хитов»
@@ -49,6 +50,7 @@ HINTS = {
                                     "уменьшение максимума хитов."),
     "heal": ("heal", "70 хитов, снимает слепоту, глухоту и болезни."),
     "remove-curse": ("none", "снимает проклятия с цели (например, «Проклятие»)."),
+    "wish": ("none", "что сбудется, решает Мастер."),
     "contagion": ("none", "атака заклинанием попала — запишите действие: цель отравлена, в конце каждого её хода спасбросок Телосложения. "
                           "После трёх провалов — болезнь на 7 дней, после трёх успехов заклинание кончилось."),
     "bestow-curse": ("none", "на цели метка «Проклятие», пока заклинатель концентрируется; эффект впишите в заметку."),
@@ -69,8 +71,7 @@ HINTS = {
     "regenerate": ("heal", "впишите выпавшее на 4к8 + 15. Потом цель сама восстанавливает 1 хит в начале каждого хода, 1 час."),
     "aura-of-vitality": ("heal", "впишите выпавшее на 2к6. Повторное лечение бонусным действием — снова это заклинание: "
                                  "пока вы концентрируетесь, ячейка не тратится."),
-    "healing-spirit": ("heal", "впишите выпавшее на 1к6. Сайт считает, сколько лечений осталось у духа (1 + модификатор, "
-                               "не меньше 2); повтор без ячейки."),
+    "healing-spirit": ("heal", "посчитает, сколько лечений осталось у духа (1 + модификатор, не меньше 2); повтор без ячейки."),
     "vampiric-touch": ("damage", "вы восстанавливаете половину нанесённого некротического урона. Повтор, пока вы "
                                  "концентрируетесь, — без ячейки."),
     "enervation": ("damage", "вы восстанавливаете половину нанесённого некротического урона. Повтор, пока вы "
@@ -84,6 +85,7 @@ HINTS = {
     "chill-touch": ("damage", "при попадании цель не может восстанавливать хиты до начала вашего следующего хода."),
     "beacon-of-hope": ("none", "лечение целей — максимальное, спасброски Мудрости и от смерти — с преимуществом, пока вы концентрируетесь."),
     "jump": ("none", "прыжки цели в длину и в высоту утраиваются на минуту: числа в листе (блок «Тело») меняются сами."),
+    **speed_effects.HINTS,          # «Полёт», «Паук», «Скороход»…: метку со скоростью кладёт turntables/speed_effects.py
 }
 
 # что можно снять «Малым» и «Высшим восстановлением»: (значение, подпись)
@@ -145,6 +147,8 @@ def install(a):
 
     def caster_mod(opts):
         """Модификатор базовой характеристики заклинателя-героя (Сл − 8 − бонус мастерства) или None."""
+        if opts.get("pal"):
+            return opts["pal"].get("mod")
         if not opts.get("is_pc"):
             return None
         calc = opts["ch"]["calc"]
@@ -189,7 +193,7 @@ def install(a):
             amount = int(str(f.get("amount") or "0").strip() or 0)
         except ValueError:
             amount = 0
-        dc = (opts.get("spell_attack") or {}).get("dc") if opts.get("is_pc") else None
+        dc = (opts.get("spell_attack") or {}).get("dc") if opts.get("is_pc") or opts.get("pal") else None
         for k in ("cond_save_dc", "gs_dc"):
             if not dc and str(f.get(k) or "").strip().isdigit():
                 dc = int(f.get(k))
@@ -302,11 +306,15 @@ def install(a):
                 notes.append(f"{pub}: прибавку к хитам (2к10) впишите в «Сколько» — сейчас максимум хитов не изменился.")
         elif sp in RESTORE:
             restore(c, tkey, st, ctx, pub, notes)
+        elif sp == "wish":
+            a.lyc_wish(c["cid"], tkey, c["snap"])          # врождённую ликантропию снимает только оно: решает Мастер
         elif sp in ("remove-curse",):
             gone = [m for m in st.get("marks") or [] if m["k"] == "spell" and m.get("sp") in CURSES]
             st["marks"] = [m for m in st.get("marks") or [] if m not in gone]
-            notes.append(f"{pub}: " + (f"проклятие снято ({', '.join((m.get('t') or '').split(':')[0] for m in gone)})" if gone
-                                       else "проклятий на цели сайт не отмечал") + "; настройка на проклятые предметы разорвана — их можно снять.")
+            if gone:
+                notes.append(f"{pub}: проклятие снято ({', '.join((m.get('t') or '').split(':')[0] for m in gone)}).")
+            cure(c, tkey, st, pub, notes, ("lyc",), every=True, quiet=bool(gone))          # ответ одинаков, проклят герой или нет
+            notes.append(f"{pub}: настройка на проклятые предметы разорвана — их можно снять.")
             a.mad_doubt(c["cid"], tkey, f"«{name}»", c["snap"])          # если безумие от проклятия, решает Мастер
         elif sp == "contagion":
             who = a.combat_creature(tkey, c["cid"])
@@ -482,7 +490,10 @@ def install(a):
             amount = max(0, (mx or 0) - (cur or 0))
         if sp == "life-transference" and effect == "heal":
             c["self_dmg"] = amount
-            amount *= 2
+            plus, names = c.get("plus") or (0, [])
+            amount = amount * 2 + plus
+            if plus:
+                notes.append(f"{pub}: «{'», «'.join(names)}» — лечение больше на {plus}.")
         if effect == "heal" and amount and a.live_beacon(st, c["cid"] if c else None):
             mx = c.get("heal_max") if c else None
             if mx and mx > amount:
@@ -587,8 +598,14 @@ def install(a):
         sp = D.SPELLS_BY_ID.get(src_spell)
         if not sp:
             return None
-        lvl = opts["ch"]["calc"]["level"] if opts.get("is_pc") else 1
+        lvl = opts["ch"]["calc"]["level"] if opts.get("is_pc") else opts["pal"]["lv"] if opts.get("pal") else 1
         return heal_max(a.spell_numbers(src_spell)["data"], sp["level"], slot_lvl, lvl, caster_mod(opts))
+
+    def heal_plus(opts, src_spell, slot_lvl, on):
+        """Прибавки умений к лечению этим заклинанием («Поборник жизни»): (сколько, названия)."""
+        if not opts.get("is_pc"):
+            return 0, []
+        return spell_adds.flat(opts["ch"]["calc"], D.SPELLS_BY_ID[src_spell], a.spell_numbers_cast(src_spell), a.load_char_state(opts["ch"]["id"]), slot_lvl, on)
 
     def spell_cast(cid, f, opts, actor_key, a_pub, a_cb, cur_turn_cb, slot, src_spell, target_keys, names, snap):
         """Начало заклинания в окне «Действие» (зовёт app.action); heal_max — для «Маяка надежды» у любой лечилки."""
@@ -596,11 +613,12 @@ def install(a):
         sp = D.SPELLS_BY_ID.get(src_spell)
         if sp:
             lvl = int(slot) if str(slot).isdigit() else (opts["pact"]["level"] if slot == "pact" and opts.get("pact") else sp["level"])
-            hm = heal_max_of(c, opts, src_spell, lvl)
+            hm, plus = heal_max_of(c, opts, src_spell, lvl), heal_plus(opts, src_spell, lvl, f.getlist("spadd"))
+            hm = hm and hm + plus[0]
             if c is None and hm:
                 c = {"sp": "", "cid": cid, "heal_max": hm}
             elif c is not None:
-                c["heal_max"] = hm
+                c.update(heal_max=hm, plus=plus)
         return c
 
     def guard(fn):
@@ -615,8 +633,9 @@ def install(a):
     a.spell_adjust = adjust
     a.spell_force_heal = ("power-word-heal", "life-transference", "heal", "mass-heal", "regenerate")     # лечат всегда
     a.spell_hints = {k: {"effect": v[0], "text": v[1], "restore": RESTORE.get(k), "energy": k == "protection-from-energy", "ills": k == "contagion",
-                         "amount": 70 if k == "heal" else None} for k, v in HINTS.items()}
+                         "amount": 70 if k == "heal" else None, "go": speed_effects.CHOICES.get(k)} for k, v in HINTS.items()} | spell_marks_homebrew.hints()
     a.spell_fallen_only = FALLEN_ONLY
+    a.spell_hints["heal"]["up"] = 10          # «Полное исцеление»: круг выше — ещё 10 хитов
 
     def npc_spells():
         """Заклинания с автоматикой для врагов и НПС в окне «Действие» (у них нет листа заклинаний)."""

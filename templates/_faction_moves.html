@@ -1,0 +1,4 @@
+{# «Что изменилось за сессию» (turntables/faction_session.py): на главной и на телевизоре. Вид — static/faction-note.css, он есть и там, и там. #}
+{% macro faction_moves_list(rows) %}<ul class="fcm">{% for x in rows %}<li><img src="{{ x.crest }}" alt="" width="100" height="116" loading="lazy"><span><b>{{ x.name }}</b>
+  {% if x.word %}{% if x.text %}<i>{{ x.text }}: </i>{% endif %}{% if x.was %}<em class="t{{ x.t0 }}">{{ x.was }}</em> <i aria-label="стало">→</i> {% endif %}<em class="t{{ x.t }}">{{ x.word }}</em>{% if not x.was and x.dir and not x.text %} <i>{{ 'стало лучше' if x.dir > 0 else 'стало хуже' }}</i>{% endif %}
+  {% else %}<i>{{ x.text }}</i>{% endif %}</span></li>{% endfor %}</ul>{% endmacro %}

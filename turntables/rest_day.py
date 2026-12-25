@@ -181,7 +181,7 @@ def install(a):
             useless, was = T.rest_useless(old, a.char_ctx(ch), hp0), {}
             temp, calm = 0, None
             if not useless and ch["status"] != "dead":
-                temp = a.rest_choices.resilience(ch, new)          # «Небесное сопротивление»: временные хиты себе
+                temp = a.rest_choices.resilience(ch, new, [x[0] for x in nights if x[0]["status"] != "dead"])          # «Небесное сопротивление»: временные хиты
                 calm = a.rest_choices.morning(ch, new)            # «Умиротворение» монаха
                 if temp or calm:
                     a.save_char_state(ch["id"], new)

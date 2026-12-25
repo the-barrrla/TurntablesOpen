@@ -164,13 +164,39 @@
   box-shadow: 0 .4em 1.2em var(--shadow), inset 0 0 0 .35em color-mix(in srgb, var(--red) 50%, var(--slip-text)), 0 0 3em 1em color-mix(in srgb, var(--accent2) 55%, transparent); }
 .zs-big-seal.is-melt .zs-wax { animation: zs-melt 1.1s ease-in both; }
 
+/* вместо чаши — рисованная картина (static/zero-vessels.js): мимик, колодец звёзд, костёр, вороны.
+   Картина тёмная в любой теме, поэтому надписи над ней всегда светлые; на столе её приглушает вуаль. */
+.zs.has-art { --text: #f6eedd; --muted: #d3cbdf; --accent2: #ffdc94; --bg: #090713; background: #090713; }
+.zs-art, .zs-art > .scene-cv, .zs-veil, .zs-sparks { position: absolute; inset: 0; width: 100%; height: 100%; }
+.zs-art > .scene-cv { object-fit: cover; }
+.zs-veil { opacity: 0; transition: opacity 1.4s ease; background: radial-gradient(ellipse 80% 74% at 50% 54%, rgba(8, 6, 18, .8), rgba(8, 6, 18, .6)); }
+.zs.has-art.bowl-away .zs-veil { opacity: 1; }
+.zs.has-art .zs-bg, .zs.has-art .zs-bowl { display: none; }
+.zs-slip.is-held { visibility: hidden; }      /* не display: none — иначе записка не вылетит плавно */
+.zs.has-art .zs-over, .zs.has-art .zs-title, .zs.has-art .zs-count, .zs.has-art .zs-note, .zs.has-art .zs-strip span { text-shadow: 0 .06em .5em rgba(6, 4, 14, .95), 0 0 1.4em rgba(6, 4, 14, .8); }
+.zs.has-art .zs-count { top: auto; bottom: 7.4%; }
+.zs-sparks { z-index: 7; pointer-events: none; }
+/* костёр: листа нет, слово светится само */
+.zs.is-ghost .zs-veil { background: rgba(14, 6, 16, .5); }
+.zs.is-ghost .zs-half, .zs.is-ghost .zs-flap { display: none; }
+.zs.is-ghost .zs-slip .zs-slip-in { transform: none; }
+.zs.is-ghost .zs-slip .zs-word { color: #ffe2ae; text-shadow: 0 0 .22em rgba(255, 168, 74, .95), 0 0 .9em rgba(255, 110, 40, .75); }
+.zs.is-ghost .zs-slip.is-clash .zs-word { color: #ffb3a0; text-shadow: 0 0 .22em rgba(255, 84, 60, .95), 0 0 .9em rgba(255, 50, 40, .8); }
+.zs.is-ghost .zs-slip .zs-slip-in::before { inset: -14% -8%; border-radius: 50%; opacity: 0; transition: opacity 1.2s; box-shadow: none;
+  background: radial-gradient(closest-side, rgba(255, 140, 60, .34), transparent); }
+.zs.is-ghost .zs-slip.is-open .zs-slip-in::before { opacity: .5; }
+.zs.is-ghost .zs-slip.is-clash .zs-slip-in::before { opacity: 1; box-shadow: none; background: radial-gradient(closest-side, rgba(255, 70, 50, .42), transparent); }
+.zs.is-ghost .zs-slip.is-lot.is-pick .zs-slip-in::before { opacity: 1; box-shadow: none; background: radial-gradient(closest-side, rgba(255, 176, 84, .5), transparent); }
+.zs.is-ghost .zs-seal { right: 5%; bottom: 3%; }
+.zs.is-ghost .zs-slip.is-burn .zs-slip-in::after { content: none; }
+
 /* без движения: записки встают на места сразу, слова и печати появляются без анимации */
 .zs.zs-calm, .zs-calm .zs-haze, .zs-calm .zs-motes i, .zs-calm .zs-bowl, .zs-calm .zs-seal, .zs-calm .zs-threads path, .zs-calm .zs-threads circle,
 .zs-calm .zs-strip b, .zs-calm .zs-strip b.is-land, .zs-calm .zs-slip.is-merged, .zs-calm .zs-big-seal .zs-wax, .zs-calm .zs-note, .zs-calm .zs-slip.is-clash .zs-word, .zs-calm .zs-slip.is-pressed .zs-slip-in, .zs-calm .zs-bowl-glow { animation: none; }
 .zs-calm .zs-threads path { stroke-dashoffset: 0; }
 .zs-calm .zs-threads circle { opacity: 1; }
 .zs-calm .zs-big-seal.is-on .zs-wax { opacity: 1; transform: rotate(-6deg); }
-.zs-calm .zs-bowl, .zs-calm .zs-head, .zs-calm .zs-title, .zs-calm .zs-sign, .zs-calm .zs-slip .zs-slip-in, .zs-calm .zs-slip .zs-flap,
+.zs-calm .zs-veil, .zs-calm .zs-bowl, .zs-calm .zs-head, .zs-calm .zs-title, .zs-calm .zs-sign, .zs-calm .zs-slip .zs-slip-in, .zs-calm .zs-slip .zs-flap,
 .zs-calm .zs-slip.zs-slip .zs-word i, .zs-slip.zs-snap .zs-slip-in, .zs-slip.zs-snap .zs-flap, .zs-slip.zs-snap.zs-snap .zs-word i { transition: none; }
 
 @keyframes zs-in { from { opacity: 0; } }

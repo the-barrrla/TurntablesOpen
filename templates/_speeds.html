@@ -1,0 +1,7 @@
+{# Скорости героя: значок и число у каждой (turntables/speeds.py). k — расчёт листа, ex — разборы чисел (explain.py): нажатие
+   на число показывает, из чего оно. Скорость, которая сейчас не действует (доспех, «только в ярости»), — бледнее, причина в подсказке.
+   Одна ходьба — «30 фт.» без значка: выбирать не из чего. #}
+{% macro speed_row(k, ex) %}{% set L = speeds_own(k.speeds) %}{% set ex = ex or {} %}
+{%- if L|length < 2 %}{{ xv(k.speed ~ ' фт.' if k.speed else '—', ex.speed) }}
+{%- else %}<span class="spd-row">{% for m in L %}<span class="spd-n{{ ' is-off' if m.off }}" title="{{ m.name }}{{ ', парит' if m.hover }}{{ ' — ' ~ m.why if m.off and m.why }}">{{ icon(m.icon) }}{{ xv(m.ft, ex['speed' if m.k == 'walk' else m.k]) }}</span>{% endfor %}</span>
+{%- endif %}{% endmacro %}

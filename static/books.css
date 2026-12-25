@@ -12,14 +12,23 @@ html.tome-lock :is(.mu-fab, .mu-line, .ly-dock) { display: none; }   /* плав
 .tome-c-plum  { --cv: light-dark(color-mix(in oklab, var(--secret) 68%, var(--text)), color-mix(in oklab, var(--secret) 34%, var(--bg))); }
 .tome-c-slate { --cv: light-dark(color-mix(in oklab, var(--muted) 74%, var(--text)), color-mix(in oklab, var(--muted) 34%, var(--bg))); }
 .tome-c-black { --cv: light-dark(color-mix(in oklab, var(--text) 90%, var(--bg)), color-mix(in oklab, var(--text) 9%, var(--bg))); }
+/* эти шесть одинаковы во всех темах: «Золото» не должно краснеть вслед за главным цветом темы */
+.tome-c-rose   { --cv: oklch(.43 .08 355); }
+.tome-c-copper { --cv: oklch(.46 .085 48); }
+.tome-c-gold   { --cv: oklch(.52 .09 84); }
+.tome-c-olive  { --cv: oklch(.43 .06 115); }
+.tome-c-sea    { --cv: oklch(.43 .055 190); }
+.tome-c-violet { --cv: oklch(.41 .09 285); }
+/* свой цвет: --cv и --cink приходят в style обложки (B.skin, cover_html) */
 .tome-cover { display: block; position: relative; width: 100%; aspect-ratio: 888 / 1264; container-type: inline-size; border-radius: 2px var(--r-xs) var(--r-xs) 2px; background: var(--cv);
   box-shadow: 0 1px 2px color-mix(in srgb, var(--shadow) 60%, transparent), 0 .5em 1.1em -.5em var(--shadow); }
 .tome-c-in { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7cqw; padding: 10cqw 11cqw 10cqw 17cqw; text-align: center;
   background: linear-gradient(90deg, light-dark(color-mix(in srgb, var(--text) 34%, transparent), color-mix(in srgb, var(--bg) 46%, transparent)) 0 6.5%, light-dark(color-mix(in srgb, var(--bg) 22%, transparent), color-mix(in srgb, var(--text) 10%, transparent)) 6.5% 7.5%, transparent 9%); }
 .tome-c-frame { position: absolute; inset: 5cqw 5cqw 5cqw 12cqw; border: max(1px, .7cqw) solid light-dark(color-mix(in srgb, var(--bg) 46%, transparent), color-mix(in srgb, var(--accent) 60%, transparent)); border-radius: 2px; }
-.tome-c-sign { color: light-dark(var(--bg), var(--accent2)); line-height: 0; }
-.tome-c-sign .ic { width: 34cqw; height: 34cqw; }
-.tome-c-title { max-width: 100%; font: 600 11cqw/1.12 var(--font-head); color: light-dark(var(--bg), var(--accent2)); overflow-wrap: anywhere; text-wrap: balance; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.tome-c-own .tome-c-frame { border-color: color-mix(in srgb, var(--cink) 55%, transparent); }
+.tome-c-sign { color: var(--cink, light-dark(var(--bg), var(--accent2))); line-height: 0; }
+.tome-cover .tome-c-sign .ic { width: 34cqw; height: 34cqw; }
+.tome-c-title { max-width: 100%; font: 600 11cqw/1.12 var(--font-head); color: var(--cink, light-dark(var(--bg), var(--accent2))); overflow-wrap: anywhere; text-wrap: balance; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 .tome-c-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .tome-cover.mini .tome-c-title, .tome-cover.mini .tome-c-frame { display: none; }
 .tome-cover.mini .tome-c-in { padding: 0 0 0 8cqw; }
@@ -226,7 +235,7 @@ button.tome-gh { width: 100%; display: flex; align-items: center; justify-conten
 .tome-none { margin: 0; padding: .3em .5em; color: var(--muted); font: var(--fs-md) var(--font-ui); }
 .tome-pane { margin: 0; padding: 1.2em 1.3em; min-width: 0; }
 
-.tome-f { display: block; margin: 0; } .tome-l { display: block; margin: 0 0 .3em; color: var(--muted); font: var(--fs-sm)/1.35 var(--font-ui); }
+.tome-f { display: block; margin: 0; } .tome-f[hidden] { display: none; } .tome-ed-tt .tome-hid { flex: 1 0 100%; } .tome-l { display: block; margin: 0 0 .3em; color: var(--muted); font: var(--fs-sm)/1.35 var(--font-ui); }
 .tome-f input, .tome-f textarea { width: 100%; margin: 0; box-sizing: border-box; } .tome-f input { height: 42px; }
 .tome-ed { display: grid; grid-template-columns: minmax(0, 1fr) 322px; grid-template-rows: auto 1fr; gap: 1.1em 1.4em; }
 .tome-ed-head { grid-column: 1; display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: .8em 1.2em; align-items: start; }
@@ -266,6 +275,10 @@ button.tome-gh { width: 100%; display: flex; align-items: center; justify-conten
 
 .tome-dlg.modal { width: min(1240px, calc(100vw - 40px)); padding: 1.1em 1.4em 1.4em; } .tome-dlg-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: .8em; } .tome-dlg-top h2 { margin: 0; } .tome-dlg-foot { display: flex; justify-content: flex-end; gap: .6em; margin-top: 1.3em; } .tome-ask-dlg p { font-family: var(--font-ui); }
 .tome-cover-dlg.modal { width: min(660px, calc(100vw - 20px)); } .tome-cd { display: grid; grid-template-columns: 200px 1fr; gap: 1.5em; } .tome-cd-f { display: grid; gap: .8em; align-content: start; min-width: 0; }
+.tome-cd-l, .tome-cd-b { display: grid; gap: .8em; align-content: start; } .tome-cd-b { gap: .5em; } .tome-cd-b .btn:not([hidden]) { display: flex; align-items: center; justify-content: center; gap: .5em; min-height: var(--touch); }
+.tome-sw .tome-own { position: relative; display: grid; margin: 0; padding: 0; place-items: center; box-sizing: border-box; width: 42px; height: 42px; border: 1px dashed var(--border); border-radius: var(--r-md); background: var(--cv, var(--bg2)); color: var(--cink, var(--text)); cursor: pointer; }
+.tome-own input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0; cursor: pointer; } .tome-own .ic { width: 1.3em; height: 1.3em; pointer-events: none; }
+.tome-sw .tome-own.on { border: 1px solid var(--accent2); box-shadow: 0 0 0 2px var(--accent); } .tome-own:has(input:focus-visible) { outline: var(--focus-w) solid var(--focus); outline-offset: 3px; }
 .tome-sw, .tome-sg { display: flex; flex-wrap: wrap; gap: .4em; } .tome-sw button, .tome-sg button { width: 42px; height: 42px; padding: 0; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--cv, var(--bg2)); color: var(--text); display: grid; place-items: center; cursor: pointer; } .tome-sg .ic { width: 1.3em; height: 1.3em; } :is(.tome-sw, .tome-sg) [aria-pressed="true"] { border-color: var(--accent2); box-shadow: 0 0 0 2px var(--accent); }
 .tome-chk { min-height: 42px; margin: 0; }
 
@@ -281,7 +294,7 @@ button.tome-gh { width: 100%; display: flex; align-items: center; justify-conten
   .tome-pgs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .9em .8em; } .tome-ins { display: none; } .tome-pg > .tome-open-btn { padding: .3em .6em; min-height: 36px; }
   .tome-insp { position: fixed; inset: 0; z-index: 856; background: var(--panel); padding: .7em .9em 1em; border: 0; overflow-y: auto; display: none; } .insp-open > .tome-ed > .tome-ed-body > .tome-insp { display: flex; } .tome-insp-x { display: grid; } .tome-insp-top .icon-btn { width: 44px; height: 44px; } .tome-insp.none { position: static; display: block; padding: 0; background: none; }
   .tome-tvbar { flex-wrap: wrap; bottom: 80px; margin-top: 1em; padding: .7em; } .tome-tvbar-t { flex: 1 1 60%; } .tome-tvbar-t span { display: block; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .tome-tvbar .tome-tvoff { order: 1; } .tome-tvbar .seg { order: 2; flex: 1; } .tome-tvbar .seg button { flex: 1; padding: 0 .3em; font-size: var(--fs-md); } .tome-tvnav .btn { min-width: 46px; padding-inline: .5em; } .tome-tvnav { order: 3; }
-  .tome-she-top { grid-template-columns: minmax(0, 1fr); } .tome-she-act .btn { flex: 1; } .tome-she-act { flex-direction: row-reverse; } .tome-she-books { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.4em 1em; } .tome-cd { grid-template-columns: minmax(0, 1fr); } .tome-cd-pv { width: 120px; margin: 0 auto; }
+  .tome-she-top { grid-template-columns: minmax(0, 1fr); } .tome-she-act .btn { flex: 1; } .tome-she-act { flex-direction: row-reverse; } .tome-she-books { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.4em 1em; } .tome-cd { grid-template-columns: minmax(0, 1fr); } .tome-cd-l { grid-template-columns: 120px minmax(0, 15rem); align-items: center; align-content: center; justify-content: start; gap: 1em; }
   .tome-dlg.modal { padding: 1em .9em; }
   .hi-item.tome-item .hi-act .btn { min-height: 40px; } dialog:has(.insp-open) { overflow: hidden; }
 }
@@ -296,8 +309,8 @@ button.tome-gh { width: 100%; display: flex; align-items: center; justify-conten
 @media (max-width: 899px) { .tome-head { flex-wrap: nowrap; gap: .6em; } .tome-head h1 { font-size: var(--fs-2xl); } .tome-head-act .btn { padding-inline: .75em; min-height: 44px; } }
 @media (max-width: 899px) { .tome-pg-note .ic { display: none; } .tome-ed-tt h2 { font-size: var(--fs-xl); } .tome-ed-tt .tome-live { flex: 1 0 100%; } }
 .tome-more > .dropdown .linkbtn { display: flex; align-items: center; justify-content: flex-start; gap: .6em; }
-@media (max-width: 899px) { .tome-sw { display: grid; grid-template-columns: repeat(7, minmax(0, 44px)); gap: 6px; } .tome-sw button { width: auto; height: auto; aspect-ratio: 1; } .tome-sg { display: grid; grid-template-columns: repeat(6, minmax(0, 44px)); } }
-@media (max-width: 359px) { .tome-head { flex-wrap: wrap; } }
+@media (max-width: 899px) { .tome-sw { display: grid; grid-template-columns: repeat(7, minmax(0, 44px)); gap: 6px; } .tome-sw :is(button, .tome-own) { width: auto; height: auto; aspect-ratio: 1; } .tome-sg { display: grid; grid-template-columns: repeat(6, minmax(0, 44px)); } }
+@media (max-width: 480px) { .tome-head { flex-wrap: wrap; } .tome-head-act { flex: 1 0 100%; } .tome-head-act .btn { flex: 1 1 0; } }
 .toast-link.linkbtn { justify-self: start; text-align: start; padding: 0; min-height: 38px; } .toast:has(> .toast-link.linkbtn) > .toast-x { grid-row: 1 / 3; grid-column: 2; }
 html.tome-lock .toast.tome-aside { display: none; }      /* то, что пришло раньше, не лежит на странице, которую читают */
 /* одна высота в ряду: кнопка ростом с поле */

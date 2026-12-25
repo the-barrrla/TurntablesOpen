@@ -217,51 +217,58 @@ def install(a):
     a.combat_start_hook = on_start
 
     # ---------------- опыт ----------------
-    def mon_xp(ref):
+    def mon_xp(ref, unknown=0):
+        """Опыт за существо бестиария; unknown — ответ, когда существа нет или его опасность не указана."""
         mon = a.bestiary.get(ref, get_db()) if ref else None
         if not mon:
-            return 0
+            return unknown
         xp = mon.get("xp")
         if xp is None:
-            xp = VP.CR_XP.get(str(mon.get("cr", "")).strip(), 0)
+            xp = VP.CR_XP.get(str(mon.get("cr", "")).strip())
         try:
             return max(0, int(xp))
         except (TypeError, ValueError):
-            return 0
+            return unknown
 
     @app.route("/campaign/<int:cid>/encounter")
     @a.admin_required
     def campaign_encounter(cid):
-        """Подсказка сложности для окна «Начать бой»: враги из очереди и отмеченные герои."""
+        """Шкала сложности для окна «Начать бой»: враги из очереди и отмеченные герои."""
         try:
             foes = json.loads(request.args.get("enemies") or "[]")
         except ValueError:
             foes = []
-        xps = []
+        xps, unknown = [], []
         for e in foes[:20]:
             ref = e.get("enemy_ref") or ""
             if not ref and e.get("enemy_pick"):
                 want = a.bestiary.fold(e.get("enemy_pick"))
                 ref = next((p["ref"] for p in a.bestiary.picker(get_db()) if a.bestiary.fold(p["name"]) == want), "")
-            xp = mon_xp(ref)
+            xp = mon_xp(ref, None)
             n = max(1, min(20, int(e.get("enemy_count") or 1)))
             if xp:
                 xps += [xp] * n
+            elif xp is None:
+                unknown.append(str(e.get("enemy_name") or e.get("enemy_pick") or "Враг")[:60])
         ids = {int(x) for x in request.args.get("pc", "").split(",") if x.isdigit()}
         levels = [int(ch["calc"].get("level") or 1) for ch in a.load_characters("c.campaign_id = ?", (cid,)) if ch["id"] in ids]
+        npcs = {int(x) for x in request.args.get("npc", "").split(",") if x.isdigit()}
+        levels += [p["lv"] for r, p in a.party_pals(cid) if r["id"] in npcs]          # «Котёл Таши»: напарник считается за персонажа
         d = VP.difficulty(xps, levels)
+        bar = VP.scale(d, levels, unknown) if xps or unknown else None
         if not xps:
-            return {"ok": True, "text": ""}
+            return {"ok": True, "text": "", "scale": bar}
         th = ", ".join(f"{VP.LEVELS[i + 1].lower()} {VP.spaced(t)}" for i, t in enumerate(d["thresholds"])) if levels else ""
         return {"ok": True, "text": f"{d['word'] or 'Опыт'}: {VP.spaced(d['total'])} × {VP.fmt_mult(d['mult'])} = {VP.spaced(d['adjusted'])} опыта",
-                "thresholds": ("Пороги отряда: " + th) if th else "", "rank": d["rank"]}
+                "thresholds": ("Пороги отряда: " + th) if th else "", "rank": d["rank"], "scale": bar}
 
     def on_end(cid, cb):
         """«Завершить бой» в режиме начисления опыта: опыт побеждённых — в «Раздать опыт»."""
         if a.combat_rules_of(cid)["xp"] != "award":
             return None
         rows = get_db().execute("SELECT * FROM combatants WHERE combat_id = ? AND kind = 'enemy'", (cb["id"],)).fetchall()
-        foes = [(r["name"], mon_xp(r["monster"])) for r in rows if a.defeated_info(r) is not None and r["monster"]]
+        foes = [(r["name"], mon_xp(r["monster"])) for r in rows if a.defeated_info(r) is not None and r["monster"]
+                and not json.loads(r["extra"] or "{}").get("owner")]          # спутник и призванный — не враг
         total = sum(x for _, x in foes)
         if not total:
             return None

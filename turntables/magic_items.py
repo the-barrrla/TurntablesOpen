@@ -345,7 +345,8 @@ def charge_hits(d):
     if d.get("unid"):              # неопознанная о своих свойствах молчит
         return []
     asleep, out = bool(d.get("attunement") and not d.get("attuned")), []
-    for h in rule_of(d, CHARGE_HITS) or ():
+    slay = [CHARGE_HITS[t["slayer"]] for t in d.get("daily") or [] if isinstance(t, dict) and t.get("slayer") in CHARGE_HITS]          # «Чары убийцы» (turntables/boons.py)
+    for h in list(rule_of(d, CHARGE_HITS) or ()) + [h for x in slay for h in (x if isinstance(x, (list, tuple)) else [x])]:
         if h.get("day"):
             out.append(dict(h, left=int(h["k"] not in (d.get("used") or ())), max=1, till=day_ends(d), asleep=asleep))
         elif h.get("per") or h.get("all"):
@@ -544,7 +545,7 @@ def facts(x, rec=None):
         risk = x.get("charge_risk") or whole.get("charge_risk")
         out.append(("Заряды", s + ("; после последнего заряда — к20" + (f": {risk}" if isinstance(risk, str) else "") if risk else "")))
     if x.get("weight"):
-        out.append(("Вес", f"{x['weight']:g} фнт.".replace(".", ",", 1) if x["weight"] % 1 else f"{x['weight']:g} фнт."))
+        out.append(("Вес", I.weight_text(x["weight"]) + " фнт."))
     return out
 
 

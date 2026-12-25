@@ -93,7 +93,7 @@ ok({"skill:nature", "language:elvish", "skill:survival", "tool:smiths-tools"} <=
 ok("tool:navigators-tools" in P.resolve(hero(rid, choices={key: ["s1"]}))["owned"], "другой вариант — другие владения")
 rows = D.client_extra_picks()["bg:" + rid]
 granted = {i for r in rows for v in (r.get("granted") or {}).values() for i in v}
-ok({"shocking-grasp", "misty-step", "fly"} <= granted and {key, f"asi_bg_{rid}"} <= {r["set"] for r in rows} and any(r.get("hp_lvl") == 1 for r in rows),
+ok({"shocking-grasp", "misty-step", "fly"} <= granted and {key, f"asi_bg_{rid}"} <= {r["set"] for r in rows} and any(r.get("hp_lvl") == [[0, 1]] for r in rows),
    "конструктор знает выборы, заклинания и хиты")
 ok({"thunderwave", "call-lightning"} <= set(calc["expanded"]), "дополнительный список заклинаний")
 coins, items = S.background_kit(rid, hero(rid, proficiency_choices={f"bg:{rid}:tools": ["tool:smiths-tools"]}))

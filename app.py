@@ -14,9 +14,11 @@ import threading
 import time
 import uuid
 import zipfile
+from contextlib import closing
 from datetime import datetime, timedelta
 import functools
 from functools import wraps
+from html import unescape as html_unescape
 
 import markdown
 import xml.etree.ElementTree as etree
@@ -31,17 +33,23 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from werkzeug.utils import secure_filename
 
 from turntables import accounts     # имя и логин: правила и поиск аккаунта при входе
+from turntables import login_guard  # предел попыток входа: пауза после неверных паролей подряд
+from turntables import md_budget    # предел времени на разбор разметки одного текста
 from turntables import bestiary
 from turntables import dragon_templates   # шаблоны драколича и теневого дракона: кнопка у дракона в бестиарии
 from turntables import site_addr    # адрес сайта для ТВ и телефонов: вместо 127.0.0.1 — адрес компьютера в сети
+from turntables import spell_adds as combat_spell_adds    # что держат концентрацией и каким кругом
 from turntables import spell_effects    # заклинания, которые сайт применяет сам (окно «Действие», начало хода)
 from turntables import monster_spells   # заклинания врагов из статблока: «Использование заклинаний», «Врождённое колдовство»
+from turntables import class_numbers      # числа книжных умений: одна таблица на лист, бой и справочник
+from turntables import class_links        # книжные умения у своих классов и подклассов
 from turntables import class_options
 from turntables import multiclass         # несколько классов у героя: путь по уровням, лист глазами каждого класса
 from turntables import level_start        # герой не на стартовом уровне кампании: цепочка повышений, понизить, проверка листа
 from turntables import passed_levels      # старт не с 1 уровня: повышения характеристик и хиты за пройденные уровни
 from turntables import combat_rules
 from turntables import contagion          # «Заражение»: счёт спасбросков и шесть болезней
+from turntables import conc_holds         # состояние цели живёт, пока заклинатель держит концентрацию
 from turntables import explain
 from turntables import classes_data
 from turntables import levelup_view      # подача повышения уровня: шапка, блоки, итог, «Последние приобретения»
@@ -51,11 +59,22 @@ from turntables import proficiencies
 from turntables import race_copy
 from turntables import rune_item          # «Ваятель рун»: заклинания рун — пока предмет с рунами при герое
 from turntables import inventory
+from turntables import homebrew_spells     # homebrew-заклинания: какой архетип открывает
 from turntables import hero_limit         # предел героев на игрока
 from turntables import attunement         # предел настройки на магические предметы: число кампании
 from turntables import ac_effects
+from turntables import auras               # ауры на союзников: спасброски, КД, урон, сопротивление
 from turntables import travel as travel_mod
+from turntables import journey as journey_mod
+from turntables import party_rules, sky as sky_mod, stage as stage_mod
+from turntables import boss_more, boss_phases
+from turntables import food as food_mod, food_tavern      # еда и голод: котёл отряда, вода, порча, меню таверны
 from turntables import spell_rules
+from turntables import page_cache          # собранные шаблоны страниц
+from turntables import db_copies           # копия базы: запись с проверкой
+from turntables import table_seen          # таблица боя: пишем только то, что Мастер изменил сам
+from turntables import speeds              # ходьба, полёт, плавание, лазание, копание
+from turntables import sidekicks           # напарники: НПС с классом бойца, эксперта или заклинателя
 from turntables import book_rules         # допуск книг для рас, подклассов и предысторий
 from turntables import fonts as fonts_mod
 from turntables import starting_equipment
@@ -760,7 +779,7 @@ CREATE TABLE IF NOT EXISTS tv_screen (        -- что сейчас на тел
     updated_at  TEXT NOT NULL DEFAULT '',
     style       TEXT NOT NULL DEFAULT '',        -- стиль и тема экрана — с пульта Мастера; пусто — стиль по умолчанию
     theme       TEXT NOT NULL DEFAULT '',
-    saver       TEXT NOT NULL DEFAULT ''         -- заставка перерыва и простоя: пусто — костёр, scenes / winter — ночные сцены (TV_SAVERS)
+    saver       TEXT NOT NULL DEFAULT ''         -- заставка перерыва и простоя (TV_SAVERS): пусто — сюжеты сменяются случайно
 );
 CREATE TABLE IF NOT EXISTS tv_keys (          -- одноразовые коды входа наблюдателя на телевизоре
     code        TEXT PRIMARY KEY,
@@ -956,7 +975,7 @@ def init_db():
     # журнал WAL: чтение не ждёт записи, частые записи поля не тормозят опросы; режим запоминается в файле базы
     db.execute("PRAGMA journal_mode = WAL")
     had_members = db.execute("SELECT 1 FROM sqlite_master WHERE name = 'campaign_members'").fetchone()
-    db.executescript(SCHEMA + ritual_live.SCHEMA + vtt.SCHEMA + session_prep.SCHEMA + music.SCHEMA + combat_plus.SCHEMA
+    db.executescript(SCHEMA + ritual_live.SCHEMA + vtt.SCHEMA + session_prep.SCHEMA + music.SCHEMA + combat_plus.SCHEMA + auras.SCHEMA
                      + rulings_mod.SCHEMA + reference_mod.ref_marks.SCHEMA   # закладки и заметки справочника
                      + tokens_mod.SCHEMA                                      # фишки героев и НПС (токенатор)
                      + media_mod.SCHEMA                                       # фото к статьям справочника и вики
@@ -972,17 +991,51 @@ def init_db():
     calendars_mod.upgrade(db)    # календари мира: таблица calendars и свой календарь у кампании
     random_tables.upgrade(db)                    # таблицы случайностей: свои таблицы и результаты
     db.executescript(party_vote.SCHEMA)          # голосование отряда: вопрос, варианты, голоса
+    boons.upgrade(db)                            # дары: чары, благословения, эпические дары
+    db.executescript(contracts_mod.SCHEMA)       # договоры: листы, подписи, показ на телевизоре
+    torn_mod.upgrade(db, DATA_DIR)               # «Карта по кускам»: порванные карты, куски и уборка картинок без строк
     db.executescript(downtime.SCHEMA)            # простой между приключениями: дни отряда и выбор героев
     db.executescript(rest_day.SCHEMA)            # «Что дал отдых»: окно игрока после долгого отдыха
     db.executescript(shop_mod.SCHEMA)            # лавка торговца: товары, продажи, предложения игроков
+    db.executescript(tavern_games.SCHEMA)        # игры в таверне: один стол на кампанию
+    db.executescript(tool_uses.SCHEMA)           # инструменты: правки Мастера и свои применения
+    db.executescript(auction_mod.SCHEMA)         # аукцион: лоты, ставки, соперники, складчины
     db.executescript(rule_nums.SCHEMA + screen_edit.SCHEMA + screen_own.SCHEMA + screen_traps.SCHEMA)     # правки Мастера на ширме: тексты, прежние версии, свои разделы, хоумрулы, ловушки
-    db.executescript(briefs.SCHEMA + full_texts.SCHEMA + lss_skills.SCHEMA)      # правки пересказов и полных текстов, выбор героя для LSS и печати
+    db.executescript(briefs.SCHEMA + full_texts.SCHEMA + lss_skills.SCHEMA + class_forge.SCHEMA)      # правки пересказов и полных текстов, выбор героя для LSS и печати
     sketchpad.upgrade(db, DATA_DIR)              # листок для рисования: таблицы и уборка файлов без строк
     books_mod.upgrade(db, DATA_DIR)              # книги для игроков: страницы, полки и уборка картинок без строк
+    veils.upgrade(db)                            # скрытые от игроков названия карт и книг
+    gm_tools.upgrade(db)                         # вид панели Мастера и закреплённые кнопки: users.gm_tools
     boards.upgrade(db)                           # доски вики (холсты Obsidian): kind у статей
     vtt.upgrade(db)          # поле: новые колонки карт, боя и телевизора
     combat_plus.upgrade(db)  # бой по разделу 23: extra у участников и боя
+    sidekicks.upgrade(db)    # напарники: npcs.sidekick
     rulings_mod.upgrade(db)  # «Не по правилам»: режим очереди в настройках кампании
+    party_rules.upgrade(db)  # настройки «Дорога» у кампании
+    sky_mod.upgrade(db)      # погода кампании: campaigns.sky
+    boss_phases.upgrade(db)  # «Фазы босса»: combatants.boss, заготовки
+    breakables.upgrade(db)   # разрушаемые предметы: таблица breakables, прочность преград
+    stage_mod.upgrade(db)    # «Сцены за столом»: что идёт на телевизоре, часы беды, павшие
+    world_map.upgrade(db)    # нарисованные карты мира: map_worlds, столицы у мест
+    town_map.upgrade(db)     # карты городов и деревень: map_towns, жильцы домов
+    town_talk.upgrade(db)    # слухи жильцов и связи между домами: map_ties
+    town_look.upgrade(db)    # вид города вечером и ночью: map_town_pics, часы работы домов
+    plan_map.upgrade(db)     # планы подземелий, домов и кораблей: map_plans, этажи
+    map_fog.upgrade(db)      # туман на карте мира: map_fog
+    map_marks.upgrade(db)    # метки игроков на карте мира: map_marks
+    map_labels.upgrade(db)   # надписи поверх карты: map_labels
+    own_fonts.upgrade(db)    # свои шрифты для карт: own_fonts
+    db.executescript(journey_mod.SCHEMA)         # дорога по дням: маршруты на карте мира
+    db.executescript(food_mod.SCHEMA + food_tavern.SCHEMA)       # еда и вода отряда, меню таверн
+    db.executescript(factions_mod.SCHEMA)        # фракции: герб, события отношения, члены, связи
+    db.executescript(faction_deeds.SCHEMA)       # фракции: вопросы «Кому это важно?»
+    faction_plans.upgrade(db)                    # фракции: планы с кругом делений
+    faction_ranks.upgrade(db)                    # фракции: что даёт звание
+    faction_debts.upgrade(db)                    # фракции: долги и услуги
+    faction_trade.upgrade(db)                    # фракции: чья лавка
+    faction_letters.upgrade(db)                  # фракции: письмо с печатью
+    faction_lands.upgrade(db)                    # фракции: владения на картах
+    group_patron.upgrade(db)                     # покровитель отряда: плата, поручения, доверие
     level_start.upgrade(db)      # target: до какого уровня идёт цепочка повышений
     levelup_view.upgrade(db)     # итог повышения: summary и seen у заявок на повышение
     if not had_members:
@@ -1206,6 +1259,7 @@ def asset(filename):
 
 app.jinja_env.globals["asset"] = asset
 app.jinja_env.filters["tight"] = multiclass.tight           # «Следопыт 4» не разрывается
+app.jinja_env.filters["wt"] = inventory.weight_text         # вес: «219», «4,5» — без «.0» и с запятой
 app.jinja_env.globals["mc_line"] = lambda calc: multiclass.tight(multiclass.line(calc))          # «Следопыт 7» или «Следопыт 4 / Волшебник 3»
 app.jinja_env.globals["mc_names"] = multiclass.names
 app.jinja_env.globals["mc_parts"] = multiclass.parts
@@ -1234,8 +1288,14 @@ def tojson_u_filter(value):
     return Markup(out)
 
 
+def icon_of(name):
+    """Знак класса «k-<id>»: у своего класса — тот, что выбрал Мастер (turntables/class_forge.py)."""
+    return (dnd_data.CLASSES_BY_ID.get(name[2:]) or {}).get("icon") or name if name.startswith("k-") else name
+
+
 def icon(name, cls=""):
     """SVG-иконка из спрайта static/icons.svg; рисуется цветом текста."""
+    name = icon_of(str(name))
     return Markup(f'<svg class="ic {escape(cls)}" aria-hidden="true" focusable="false">'
                   f'<use href="{asset("icons.svg")}#{escape(name)}"></use></svg>')
 
@@ -1243,6 +1303,7 @@ def icon(name, cls=""):
 
 def icon_symbol(name, new_id):
     """Рисунок из спрайта прямо в странице, под своим id: печатный лист ставит его в печать, рамку и медальон."""
+    name = icon_of(str(name))
     with open(os.path.join(app.static_folder, "icons.svg"), encoding="utf-8") as f:
         m = re.search(r'<symbol [^>]*?\bid="%s"[^>]*>.*?</symbol>' % re.escape(name), f.read(), re.S)
     return Markup(m.group(0).replace(f'id="{name}"', f'id="{escape(new_id)}"', 1)) if m else ""
@@ -1257,7 +1318,7 @@ EMOJI_ICONS = {
     "⚙": "u-gear", "📝": "u-quill", "❄": "u-frozen", "☠": "u-skull", "🏁": "u-flag",
     "🎒": "u-backpack", "📱": "u-phone", "⛔": "u-blocked", "🔔": "u-bell", "✦": "u-magic",
     "✎": "u-edit", "↶": "u-undo", "⬇": "u-download", "🎉": "u-celebrate",
-    "🏃": "u-run", "🌀": "u-swirl", "✉": "u-mail", "⏳": "u-hourglass",
+    "🏃": "u-run", "🌀": "u-swirl", "✉": "u-mail", "⏳": "u-hourglass", "🍲": "u-food", "💧": "u-water",
 }
 _EMOJI_RE = re.compile("(" + "|".join(map(re.escape, EMOJI_ICONS)) + ")️?")
 
@@ -1273,6 +1334,8 @@ app.jinja_env.globals["wiki_tone"] = wiki_tone
 app.jinja_env.globals["res_suggest"] = lambda cid: resource_help.suggestions_for(campaign_rules(cid)["nums"])     # список для «Свой ресурс» трекера
 TURN_LIMITS = [30, 60, 90, 120, 180, 300]       # варианты таймера хода для Мастера, секунды
 app.jinja_env.globals["turn_limits"] = TURN_LIMITS
+app.jinja_env.globals["table_seen"] = table_seen.stamp
+page_cache.install(app, DATA_DIR)         # собранные шаблоны — между запусками, в data/cache
 app.jinja_env.globals["cp_text"] = lambda v: coins_value_text(int(v))      # медные → «2 зм 5 см»
 
 
@@ -1291,6 +1354,8 @@ app.jinja_env.globals["mc_req"] = {"req": multiclass.REQ, "min": multiclass.REQ_
 
 
 app.jinja_env.globals["xv"] = xv
+app.jinja_env.globals["speeds_own"] = speeds.owned
+app.jinja_env.globals["race_speeds"] = speeds.of_race
 app.jinja_env.globals["emoji_icons"] = EMOJI_ICONS
 app.jinja_env.filters["iconize"] = iconize
 
@@ -1441,8 +1506,15 @@ def appearance():
     return resp
 
 
+def own_path(target):
+    """Адрес этого сайта: путь с «/», а не «//чужой.сайт». Не проходят знаки, которые пропадают или меняют смысл по дороге к браузеру:
+    табуляция и перевод строки («/<таб>/чужой.сайт» в заголовке Location становится «//чужой.сайт»), обратная черта (её читают как «/»)."""
+    return (isinstance(target, str) and target.startswith("/") and not target.startswith("//") and "\\" not in target
+            and not any(ord(ch) < 32 or ord(ch) == 127 for ch in target))
+
+
 def safe_next(target):
-    if target and target.startswith("/") and not target.startswith("//"):
+    if own_path(target):
         return target
     return url_for("index")
 
@@ -1512,6 +1584,33 @@ def account_by_password(login, password):
     return None
 
 
+def client_addr():
+    """Адрес того, кто пришёл. За своим Caddy (он стоит на этом же компьютере) сосед по соединению — сам компьютер, а настоящий
+    адрес Caddy дописывает последним в X-Forwarded-For. Заголовку от любого другого соседа веры нет."""
+    addr = request.remote_addr or ""
+    if addr in ("127.0.0.1", "::1", "::ffff:127.0.0.1"):
+        sent = [part.strip() for part in request.headers.get("X-Forwarded-For", "").split(",") if part.strip()]
+        if sent:
+            return sent[-1][:64]
+    return addr
+
+
+def sign_in(login, password):
+    """Вход по паролю с пределом попыток: (аккаунт, 0) — подошло; (None, 0) — не подошло; (None, секунд) — пауза после ошибок подряд.
+    Во время паузы пароль не проверяется вовсе — и верный тоже."""
+    addr = client_addr()
+    keys = [("login", accounts.fold(login)[:64], addr), ("addr", addr)]
+    pause = login_guard.wait(keys)
+    if pause:
+        return None, pause
+    user = account_by_password(login, password)
+    if user:
+        login_guard.clear(keys[:1])
+        return user, 0
+    login_guard.fail(keys)
+    return None, login_guard.wait(keys)
+
+
 TV_DEFAULT_USER = "tvuser"
 TV_DEFAULT_PASSWORD = "tvuser_password"
 
@@ -1536,8 +1635,17 @@ def register():
         password2 = request.form.get("password2", "")
         invite = request.form.get("invite", "").strip()
         error = account_error(username, login_name, password, password2)
-        if not error and INVITE_CODE and not first_user and invite != INVITE_CODE:
-            error = "invite", "Неверный код приглашения."
+        if not error and INVITE_CODE and not first_user:
+            tries = [("invite", client_addr())]          # код тоже не подобрать перебором: после ошибок подряд — пауза
+            pause = login_guard.wait(tries)
+            if not pause and invite != INVITE_CODE:
+                login_guard.fail(tries)
+                pause = login_guard.wait(tries)
+                error = "invite", login_guard.text(pause) if pause else "Неверный код приглашения."
+            elif pause:
+                error = "invite", login_guard.text(pause)
+            else:
+                login_guard.clear(tries)
         if error:
             db.rollback()
             flash_field(error[1], error[0])
@@ -1587,7 +1695,10 @@ def login():
     if not has_users():
         return redirect(url_for("register"))
     if request.method == "POST":
-        user = account_by_password(request.form.get("username", ""), request.form.get("password", ""))
+        user, pause = sign_in(request.form.get("username", ""), request.form.get("password", ""))
+        if pause:
+            flash(login_guard.text(pause), "error")
+            return render_template("ritual_login.html" if app.jinja_env.globals["ritual_active"]() else "login.html"), 429
         if user:
             if ritual_live.too_early(get_db(), user["id"]):
                 flash("Сбор ещё не начался. Приглашение заработает, когда Мастер начнёт ритуал.", "error")
@@ -1673,11 +1784,40 @@ WIKILINK_RE = re.compile(r"\[\[([^\[\]|]+?)(?:\\?\|([^\[\]]+?))?\]\]")     # \| 
 
 
 class _NoRawHtml(markdown.Extension):
-    """Запрещаем сырой HTML в статьях (он будет показан как текст)."""
+    """Запрещаем сырой HTML в статьях (он будет показан как текст) и ссылки, которые исполняют код (_SafeLinks)."""
 
     def extendMarkdown(self, md):
         md.preprocessors.deregister("html_block")
         md.inlinePatterns.deregister("html")
+        md.treeprocessors.register(_SafeLinks(md), "safe_links", 12)   # после разбора строк (20), до оглавления (5)
+
+
+MD_LINK_SCHEMES = ("http", "https", "mailto")
+MD_LINK_JUNK_RE = re.compile("[\x00-\x20\x7f-\xa0\xad\u1680\u2000-\u200f\u2028-\u202f\u205f-\u2064\u3000\ufeff]+")
+MD_LINK_ESC_RE = re.compile("\x02(\\d{1,3})\x03")           # так Markdown хранит «\_» и подобные до конца разбора
+
+
+def safe_link(url):
+    """Годится ли адрес из текста человека в href и src. Свой адрес без схемы, http, https и mailto — да; javascript:,
+    data:, vbscript: и любая другая схема — нет. Адрес читается так, как его прочтёт браузер: «&#106;» и «&colon;»
+    раскрыты, пробелы и невидимые знаки выброшены, регистр букв не важен."""
+    url = MD_LINK_ESC_RE.sub(lambda m: chr(int(m.group(1))), (url or "").replace(markdown.util.AMP_SUBSTITUTE, "&"))
+    scheme = re.match(r"([a-z][a-z0-9+.\-]*):", MD_LINK_JUNK_RE.sub("", html_unescape(url)).lower())
+    return not scheme or scheme.group(1) in MD_LINK_SCHEMES
+
+
+class _SafeLinks(markdown.treeprocessors.Treeprocessor):
+    """[текст](javascript:…) и картинка с таким адресом остаются текстом: щелчок по ссылке выполнил бы код автора
+    на странице читателя и с его правами (игрок пишет в журнал отряда — Мастер щёлкает)."""
+
+    def run(self, root):
+        for el in root.iter():
+            if el.tag == "a" and not safe_link(el.get("href")):
+                el.tag = "span"
+                el.attrib.clear()
+            elif el.tag == "img" and not safe_link(el.get("src")):
+                el.tag, el.text = "span", el.get("alt") or ""
+                el.attrib.clear()
 
 
 MD_QUOTE_RE = re.compile(r"(?: {0,3}>[ ]?)*")
@@ -1692,7 +1832,7 @@ MD_SAFE_TAG_RE = r"(?i)<(/?)(br|u|sub|sup|mark|kbd|s|ins|del|small|b|i|em|strong
 MD_TASK_RE = re.compile(r"<li>(\s*<p>)?\[([ xX])\][ \t]+")
 MD_NOTE_ID_RE = re.compile(r'((?:id|href)="#?)(fn|fnref\d*):')
 MD_CALLOUT_RE = re.compile(r"\[!([^\]\s]+)\]([-+]?)[ \t]*(.*)$")
-CALLOUT_HEAD_RE = re.compile(r"\s*<p>CALLOUTMK(\d+)X[ \t]*(.*?)(?:<br />)?\s*</p>\s*", re.S)
+CALLOUT_HEAD_RE = re.compile(r"\s*<p>CALLOUTMK(\d{1,6})X[ \t]*(.*?)(?:<br />)?\s*</p>\s*", re.S)
 # Выноски Obsidian: вид → (цвет и значок, заголовок по умолчанию). Свои виды ([!слухи]) — как заметка, заголовок — имя вида.
 CALLOUT_KINDS = {
     "note": ("note", "Заметка"), "заметка": ("note", "Заметка"),
@@ -1759,7 +1899,7 @@ def callouts_html(html, found):
             out.append(stack.pop() if stack else m.group(0))
             continue
         head = CALLOUT_HEAD_RE.match(html, pos)
-        if not head:
+        if not head or int(head.group(1)) >= len(found):      # не выноска, или метку напечатал человек
             out.append(m.group(0))
             stack.append("</blockquote>")
             continue
@@ -1893,8 +2033,9 @@ class _ObsidianSyntax(markdown.Extension):
         md.inlinePatterns.register(_BareUrl(MD_URL_RE, md), "obsidian_url", 115)
         md.inlinePatterns.register(_TagInline(wtags.INLINE_RE, md), "obsidian_tag", 150)   # после ссылок (160) и \\# (180)
         md.inlinePatterns.register(_SafeTag(MD_SAFE_TAG_RE, md), "obsidian_html", 90)
-        md.inlinePatterns.register(SimpleTagInlineProcessor(r"(~~)(?=\S)(.+?)(?<=\S)~~", "del"), "obsidian_del", 68)
-        md.inlinePatterns.register(SimpleTagInlineProcessor(r"(==)(?=\S)(.+?)(?<=\S)==", "mark"), "obsidian_mark", 67)
+        # конец ищется не дальше 2 000 знаков: без предела тысячи «~~а » без пары разбирались за квадрат длины текста
+        md.inlinePatterns.register(SimpleTagInlineProcessor(r"(~~)(?=\S)(.{1,2000}?)(?<=\S)~~", "del"), "obsidian_del", 68)
+        md.inlinePatterns.register(SimpleTagInlineProcessor(r"(==)(?=\S)(.{1,2000}?)(?<=\S)==", "mark"), "obsidian_mark", 67)
 
 
 class _BareUrl(InlineProcessor):
@@ -2114,7 +2255,35 @@ def _parse_meta(raw):
         return {}, None
     if not isinstance(data, dict):
         return {}, "шапка — не список «свойство: значение»"
+    try:
+        data = _tame_meta(data)
+    except RecursionError:
+        return {}, "шапка вложена слишком глубоко"
     return {str(k): v for k, v in data.items()}, None
+
+
+INT_TEXT_BITS = 13000       # целое длиннее 4 300 цифр Python в строку не превращает (ValueError); столько бит — около 3 900 цифр
+_SUP = str.maketrans("0123456789", "⁰¹²³⁴⁵⁶⁷⁸⁹")
+
+
+def big_int_text(v):
+    """Огромное целое коротко: «1,21·10⁴³⁰⁰». Такое число приходит из шапки заметки: YAML читает 0xFFF… целым любой длины."""
+    e = int((abs(v).bit_length() - 1) * 0.30102999566398)
+    m = abs(v) / 10 ** e
+    if m >= 9.995:
+        m, e = m / 10, e + 1
+    return ("−" if v < 0 else "") + f"{m:.3g}".replace(".", ",") + "·10" + str(e).translate(_SUP)
+
+
+def _tame_meta(v):
+    """Значения шапки, которые можно показать: огромные целые (и такие же ключи) заменены текстом big_int_text."""
+    if isinstance(v, int) and not isinstance(v, bool):
+        return v if v.bit_length() <= INT_TEXT_BITS else big_int_text(v)
+    if isinstance(v, list):
+        return [_tame_meta(i) for i in v]
+    if isinstance(v, dict):
+        return {_tame_meta(k) if isinstance(k, int) else k: _tame_meta(val) for k, val in v.items()}
+    return v
 
 
 def parse_meta(content):
@@ -2164,7 +2333,9 @@ def num_ru(v):
     """Число по-русски: 1,5 и 12 000."""
     if isinstance(v, float) and not v.is_integer():
         return f"{v:,.6g}".replace(",", "\u00a0").replace(".", ",") if abs(v) < 1e15 else str(v)
-    return f"{int(v):,}".replace(",", "\u00a0") if abs(v) < 1e18 else str(v)
+    if abs(v) < 1e18:
+        return f"{int(v):,}".replace(",", "\u00a0")
+    return big_int_text(v) if isinstance(v, int) and v.bit_length() > INT_TEXT_BITS else str(v)
 
 
 def prop_date(v):
@@ -2275,9 +2446,31 @@ def article_aliases(content):
 
 
 def render_content(content):
+    """HTML текста: статьи, записи журнала, предыстории, заметки Мастера. Что бы ни было в тексте, страница с ним
+    открывается: текст, который не удалось показать, выводится как есть — без разметки и, у игрока, без тайного."""
+    try:
+        return _render_md(content)
+    except Exception as e:                             # ошибка в правиле показа; глубокая вложенность вне разбора разметки
+        app.logger.warning("Текст показан без разметки: %s: %s", type(e).__name__, str(e)[:200])
+        admin = is_admin() and not g.get("as_player")
+        return Markup(md_budget.plain(str(content or "") if admin else player_text(str(content or ""))))
+
+
+def _sub_part(parts, m, pick=lambda part: part):
+    """Подстановка вместо метки сайта (WIKILINKPH3X…). Номера нет в списке — метку напечатал человек: остаётся как набрана."""
+    n = int(m.group(1))
+    return pick(parts[n]) if n < len(parts) else m.group(0)
+
+
+def _render_md(content):
     known = visible_articles_by_key()
     admin = is_admin() and not g.get("as_player")      # «как видят игроки» — предпросмотр для Мастера
-    props = props_html(content, known, admin) if FRONTMATTER_RE.match(content or "") else ""   # шапка Obsidian — карточкой
+    try:
+        props = props_html(content, known, admin) if FRONTMATTER_RE.match(content or "") else ""   # шапка Obsidian — карточкой
+    except Exception as e:                             # значение, которое не удалось показать: без карточки, текст — как обычно
+        app.logger.warning("Свойства заметки не показаны: %s: %s", type(e).__name__, str(e)[:200])
+        props = (f'<div class="props props-bad">{icon("u-warning")} Свойства не прочитаны: не удалось показать значение. '
+                 f'Игроки их не видят.</div>') if admin else ""
     content = FRONTMATTER_RE.sub("", content or "", count=1)
     placeholders = []
     secret_parts = []
@@ -2329,12 +2522,15 @@ def render_content(content):
         return f"WIKILINKPH{len(placeholders) - 1}X"
 
     text = WIKILINK_RE.sub(repl, content)
+    budget = md_budget.Budget(text)                    # мусорный текст не вешает страницу: turntables/md_budget.py
     md = markdown.Markdown(extensions=[
         "tables", "fenced_code", "sane_lists", "nl2br", "toc", "footnotes", _NoRawHtml(), _ObsidianSyntax()],
-        extension_configs={"toc": {"title": "Содержание", "slugify": slugify_unicode},     # id заголовков по-русски: для [[Статья#Раздел]]
+        extension_configs={"toc": {"title": "Содержание", "slugify": budget.wrap(slugify_unicode)},     # id заголовков по-русски: для [[Статья#Раздел]]
                            "footnotes": {"BACKLINK_TITLE": "Назад к тексту", "BACKLINK_TEXT": "&#8617;&#xFE0E;"}})
-    html = md.convert(text)
-    if md.__dict__.get("obs_callouts"):
+    html = budget.convert(md)
+    if html is None:                                   # разбор не уложился в предел: текст как есть, остальное (ссылки вики, тайное) — как обычно
+        html = md_budget.plain(text)
+    elif md.__dict__.get("obs_callouts"):
         html = callouts_html(html, md.obs_callouts)
     if "QUOTESEPMK" in html:
         html = re.sub(r"\s*<p>QUOTESEPMK</p>", "", html)
@@ -2346,18 +2542,20 @@ def render_content(content):
     if 'class="footnote' in html:                     # у сносок разных текстов на одной странице — разные id
         n = g.md_notes = g.get("md_notes", 0) + 1
         html = MD_NOTE_ID_RE.sub(lambda m: f"{m.group(1)}{m.group(2)}-{n}-", html)
-    html = re.sub(r"WIKILINKPH(\d+)X", lambda m: placeholders[int(m.group(1))], html)
+    html = re.sub(r"WIKILINKPH(\d{1,6})X", lambda m: _sub_part(placeholders, m), html)
 
     def secret_html(m):
+        if int(m.group(1)) >= len(secret_parts):       # метку напечатал человек
+            return m.group(0)
         kind, title, text = secret_parts[int(m.group(1))]
         if kind == "inline":
             return f'<span class="gm-secret-inline" title="Видит только Мастер">{escape(text)}</span>'
         return (f'<div class="gm-secret"><div class="gm-secret-label">{icon("u-lock")} Только Мастеру'
                 f'{": " + str(escape(title)) if title else ""}</div>{render_content(text)}</div>')
-    html = re.sub(r"(?:<p>)?GMSECRETPH(\d+)X(?:</p>)?", secret_html, html)
+    html = re.sub(r"(?:<p>)?GMSECRETPH(\d{1,6})X(?:</p>)?", secret_html, html)
     if sheet_parts:                                   # таблица одна в абзаце — блоком, одна ячейка или в тексте — в строку
-        html = re.sub(r"<p>SHEETPH(\d+)X</p>", lambda m: sheet_parts[int(m.group(1))][0], html)
-        html = re.sub(r"SHEETPH(\d+)X", lambda m: sheet_parts[int(m.group(1))][0], html)
+        html = re.sub(r"<p>SHEETPH(\d{1,6})X</p>", lambda m: _sub_part(sheet_parts, m, lambda part: part[0]), html)
+        html = re.sub(r"SHEETPH(\d{1,6})X", lambda m: _sub_part(sheet_parts, m, lambda part: part[0]), html)
     return Markup(props + html)
 
 
@@ -2393,6 +2591,19 @@ def full_dt(value):
     except ValueError:
         return value
     return f"{d.day} {MONTHS_FULL[d.month - 1]} {d.year}, {d:%H:%M}"
+
+
+@app.template_filter("since_dt")
+def since_dt(value):
+    """Начало идущей сессии: сегодня — «21:40», а после полуночи с датой — «24 дек, 21:40» (другой год — «31 дек 2026, 21:40»)."""
+    try:
+        d = datetime.strptime(str(value)[:19], "%Y-%m-%d %H:%M:%S")
+    except ValueError:
+        return str(value or "")[11:16]
+    today = datetime.now().date()
+    if d.date() == today:
+        return f"{d:%H:%M}"
+    return f"{d.day} {MONTHS_SHORT[d.month - 1]}" + ("" if d.year == today.year else f" {d.year}") + f", {d:%H:%M}"
 
 
 @app.template_global("when")
@@ -2439,7 +2650,7 @@ def spell_book_filter(sp):
     book = dnd_data.SPELL_BOOKS.get(sp.get("book_id") if hasattr(sp, "get") else sp) or {}
     if not book:
         return ""
-    return Markup('<abbr class="spell-book" title="{}">{}</abbr>').format(book["name"], book["id"].upper())
+    return Markup('<abbr class="spell-book" title="{}">{}</abbr>').format(book["name"], book["id"].removeprefix("hb-").upper())
 
 
 # Ссылки в текстах на справочник (turntables/ref_links.py): описание заклинания — «рассеиванием магии [dispel magic]»,
@@ -2734,10 +2945,10 @@ def history(title):
     art = get_article(title)
     if art is None:
         abort(404)
-    revs = get_db().execute(
+    revs = get_db().execute(       # версии, сохранённые пока статья была тайной, — только Мастеру: в них прежние название и текст
         "SELECT r.id, r.title, r.edited_at, r.comment, length(r.content) AS size,"
         " u.username FROM revisions r LEFT JOIN users u ON u.id = r.edited_by"
-        " WHERE r.article_id = ? ORDER BY r.id DESC", (art["id"],)).fetchall()
+        " WHERE r.article_id = ?" + ("" if is_admin() else " AND r.is_secret = 0") + " ORDER BY r.id DESC", (art["id"],)).fetchall()
     return render_template("history.html", art=art, revs=revs)
 
 
@@ -2749,7 +2960,7 @@ def revision(rev_id):
         "SELECT r.*, u.username, a.title AS current_title, a.is_secret AS art_secret, a.kind AS art_kind"
         " FROM revisions r JOIN articles a ON a.id = r.article_id"
         " LEFT JOIN users u ON u.id = r.edited_by WHERE r.id = ?", (rev_id,)).fetchone()
-    if rev is None or (rev["art_secret"] and not is_admin()):
+    if rev is None or ((rev["art_secret"] or rev["is_secret"]) and not is_admin()):       # тайной была сама версия — тоже нет
         abort(404)
     if request.method == "POST":  # откат к этой версии
         if not is_admin():
@@ -2819,7 +3030,7 @@ def search():
             n = npc_info(r)
             if n["name"] and needle in n["name"].casefold():
                 npcs.append(n)
-    return render_template("search.html", q=q, results=results, characters=characters, npcs=npcs,
+    return render_template("search.html", q=q, results=results, characters=characters, npcs=npcs, factions=factions_search(q) if q else [],
                            exists=bool(q and get_article(q)))
 
 
@@ -2849,6 +3060,8 @@ def search_suggest():
         n = npc_info(r)
         if n["name"]:
             add(n["name"], "НПС", url_for("npc_view", nid=n["id"]))
+    for f in factions_search(q):
+        add(f["name"], "фракция", f["url"])
     found.sort(key=lambda f: (f[0], f[1]))
     return jsonify([f[2] for f in found[:6]])
 
@@ -3125,7 +3338,7 @@ def publish():
             db.executemany("DELETE FROM articles WHERE id = ?", [(i,) for i in ids])
             db.commit()
             flash(f"Удалено статей: {len(ids)}.", "ok")
-        return redirect(request.form.get("back") or url_for("publish"))
+        return redirect(safe_next(request.form.get("back")) if request.form.get("back") else url_for("publish"))
     status = request.args.get("status", "hidden")
     sql = "SELECT id, title, category, is_secret, updated_at, source, content, kind FROM articles WHERE 1=1"
     args = []
@@ -3195,6 +3408,7 @@ def rules_of(c):
             "vtt": dict(vtt.VTT_DEFAULTS, **vtt.jload(get("vtt", "{}"))),          # настройки поля (раздел «Поле»)
             "combat": turn_panel.rules_from(get("combat_rules", "{}")),              # настройки боя (раздел «Бой»)
             "rulings": rulings_mod.mode_from(get("rulings_mode", "")),             # «Не по правилам»: сразу или ждать
+            **party_rules.rules_from(get("party_rules", "{}")),                      # «Дорога»: rules["road"] (turntables/party_rules.py)
             "nums": rule_nums.current(get("id", None), bool(get("sandbox_user", None)))}     # числа правил (turntables/rule_nums.py)
 
 
@@ -3346,7 +3560,8 @@ def gm_panel(c, sessions):
     next_number = ((ses or last)["number"] + (0 if ses else 1)) if (ses or last) else \
         ((max(numbers) + 1) if numbers else session_zero.first_number(c))       # кампания с прологом начинает с сессии 0
     waiting = db.execute("SELECT COUNT(*) FROM characters WHERE campaign_id = ? AND approval = 'pending'", (cid,)).fetchone()[0]
-    levels = db.execute("SELECT COUNT(*) FROM levelups WHERE campaign_id = ? AND status = 'pending'", (cid,)).fetchone()[0]
+    levels = db.execute("SELECT COUNT(*) FROM levelups l JOIN characters ch ON ch.id = l.character_id WHERE l.campaign_id = ? AND " + LEVELUP_LIVE,
+                        (cid,)).fetchone()[0]
     hp_words = {"hidden": "скрыты", "bar": "шкала", "numbers": "числа"}
     return {"ses": ses, "last": last, "next_number": next_number, "waiting": waiting, "levels": levels,
             # (текст, включено / None — настройка кампании, на какой переключатель «Отряда» вести)
@@ -3359,7 +3574,9 @@ def gm_panel(c, sessions):
                if rules["heroes_max"] else [])
             + ([(f"Рас{' и подрас' if any('/' in x for x in rules['races_banned']) else ''} под запретом: {len(rules['races_banned'])}", None, "")]
                if rules["races_banned"] else [])
-            + ([(f"Подклассов под запретом: {len(rules['subs_banned'])}", None, "")] if rules["subs_banned"] else [])
+            + ([(f"Классов под запретом: {len(rules['classes_off'])}", None, "")] if rules["classes_off"] else [])
+            + ([(f"Подклассов под запретом: {len(rules['subs_closed'])}", None, "")] if rules["subs_closed"] else [])
+            + ([(f"Архетипов homebrew: {len(rules['hb_on'])}", None, "")] if rules["hb_on"] else [])
             + ([(f"Предысторий под запретом: {len(rules['bgs_banned'])}", None, "")] if rules["bgs_banned"] else [])
             + ([(f"Черт под запретом: {len(rules['feats_banned'])}", None, "")] if rules["feats_banned"] else [])
             + ([(f"Заклинаний под запретом: {len(rules['spells_banned'])}", None, "")] if rules["spells_banned"] else [])}
@@ -3422,6 +3639,7 @@ def campaign_edit(cid):
             else (c["vtt"] if c else "{}"),
             "combat_rules": json.dumps(turn_panel.clean_rules(f)) if f.get("combat_rules_form") else (c["combat_rules"] if c else "{}"),
             "rulings_mode": rulings_mod.mode_text(f) if f.get("rulings_form") else (c["rulings_mode"] if c else ""),
+            "party_rules": party_rules.clean_form(f, c["party_rules"] if c else "{}"),
             # раздел «Заклинания» есть в форме — отмеченные книги и заклинания разрешены; нет (старая форма) — не меняем
             "spell_books_off": spell_rules.ids_text({b for b, (n, _) in spell_rules.book_counts().items() if n} - set(f.getlist("book_on")))
             if f.get("spell_rules") else spell_rules.ids_text(shown["spell_books_off"]),
@@ -3439,7 +3657,7 @@ def campaign_edit(cid):
                               "break_nudge": values["break_nudge"], "break_nudge_min": values["break_nudge_min"],
                               "tce_optional": values["tce_optional"], "spell_books_off": values["spell_books_off"],
                               "spells_off": values["spells_off"], "books_off": values["books_off"], "vtt": values["vtt"], "combat_rules": values["combat_rules"],
-                              "rulings_mode": values["rulings_mode"]})
+                              "rulings_mode": values["rulings_mode"], "party_rules": values["party_rules"]})
             shown["cid"] = cid
         else:
             if c:
@@ -3479,7 +3697,7 @@ def campaign_spell_page():
     counts, forced = spell_rules.book_counts(), spell_rules.forced_grants()
     books = [dict(b, total=counts[b["id"]][0], forced=counts[b["id"]][1]) for b in dnd_data.SPELL_BOOKS.values()]
     spells = sorted(dnd_data.SPELLS, key=lambda s: (s["level"], s["name"]))
-    return {"spell_books": books, "spell_list": spells, "spell_forced": forced}
+    return {"spell_books": books, "spell_list": spells, "spell_forced": forced, "spell_givers": homebrew_spells.givers()}
 
 
 @app.route("/campaign/<int:cid>/delete", methods=["POST"])
@@ -3783,26 +4001,60 @@ def clean_character_data(raw):
     for key in ("proficiency_ids", "proficiency_choices", "proficiency_removed", "proficiency_version", "proficiency_skills_snapshot"):
         if key in raw:
             out[key] = raw[key]
+    sheet_extras(raw, out)
     return proficiencies.clean(out)
+
+
+# Ключи листа, которых нет в редакторе: их пишут свои страницы — опыт («Дать опыт», turntables/monsters_plus.py) и
+# «О каких реакциях спрашивать» (turntables/reactions.py). Лист при каждом сохранении собирается заново, поэтому чистильщик
+# переносит их сам; раньше они молча пропадали при правке листа, повышении уровня, выборах после отдыха, решении Мастера.
+SHEET_EXTRAS = ("xp", "react_off")
+SHEET_FROM_BROWSER = ("character_edit", "rules_check", "own_auto")       # здесь лист прислал браузер
+
+
+def sheet_extras(raw, out):
+    """Переносит SHEET_EXTRAS в лист out. Обычно — из листа raw, который чистят. Когда лист прислал браузер, — из
+    сохранённого: копия в открытой форме могла устареть (опыт выдали, пока лист правили), и сам игрок их не меняет.
+    Чего в источнике нет, того не будет и в out."""
+    src = raw
+    if has_request_context() and request.endpoint in SHEET_FROM_BROWSER:
+        row = get_db().execute("SELECT data FROM characters WHERE id = ?", ((request.view_args or {}).get("cid") or 0,)).fetchone()
+        try:
+            src = json.loads(row["data"] or "{}") if row else {}
+        except ValueError:
+            src = {}
+    src = src if isinstance(src, dict) else {}
+    for key in SHEET_EXTRAS:
+        out.pop(key, None)
+    xp = src.get("xp")
+    if isinstance(xp, int) and not isinstance(xp, bool) and xp > 0:
+        out["xp"] = min(xp, 10**9)
+    off = src.get("react_off")
+    off = list(dict.fromkeys(k for k in off if isinstance(k, str) and 0 < len(k) <= 80))[:200] if isinstance(off, list) else []
+    if off:
+        out["react_off"] = off
 
 
 def character_info(row, everyone=False):
     unknown = not hero_known(row)       # загадка (turntables/hero_veil.py): чужой тайный герой
     if unknown and not everyone:        # прочитан мимо load_characters — наружу уходит пустая заглушка
         return hero_mask(row)
-    data = dnd_data.split_prepared(json.loads(row["data"] or "{}"))     # прежние листы: подготовленные — отдельно (R24)
+    data = dnd_data.split_prepared(json.loads(row["data"] or "{}"))
+    boons.load(get_db(), row, data)     # действующие дары (turntables/boons.py); выше — прежние листы: подготовленные — отдельно (R24)
     # доспехи — скорость; предметы с характеристикой (рукавицы силы огра) или прибавкой к магии (амулет благочестия) — сами числа
     gear = [{"name": g["name"], "kind": g["kind"], "qty": g["qty"], "data": json.loads(g["data"] or "{}")} for g in get_db().execute(
         "SELECT name, kind, qty, data FROM items WHERE owner_kind = 'pc' AND owner_id = ?"
-        " AND (kind IN ('armor', 'shield') OR data LIKE '%\"abil\"%' OR data LIKE '%\"spell_%' OR data LIKE '%\"daily\"%')", (row["id"],))]
-    calc = dnd_data.compute(data, inventory.item_abilities(gear))
-    rune_item.settle(get_db(), row["id"], data, calc, lambda d: dnd_data.compute(d, inventory.item_abilities(gear)))       # «Ваятель рун»
-    armor = [g for g in gear if g["kind"] in ("armor", "shield")]
-    if armor:       # бонусы «без доспехов» и доспех без нужной Силы (inventory.apply_speed)
+        " AND (kind IN ('armor', 'shield') OR data LIKE '%\"abil\"%' OR data LIKE '%\"spell_%' OR data LIKE '%\"daily\"%' OR data LIKE '%\"mid\": \"_%')", (row["id"],))]
+    cursed = lyc_traits(row)            # ликантропия (turntables/lycanthropy.py): скрытая не меняет ничего
+    calc = dnd_data.compute(data, lyc_worn(gear, cursed))
+    rune_item.settle(get_db(), row["id"], data, calc, lambda d: dnd_data.compute(d, lyc_worn(gear, cursed)))       # «Ваятель рун»
+    armor = [g for g in gear if g["kind"] in ("armor", "shield") or g["data"].get("mid")]
+    if armor:       # бонусы «без доспехов», доспех без нужной Силы, предметы с полётом и плаванием (inventory.apply_speed)
         inventory.apply_speed(calc, armor)
     resist = inventory.daily_resist(gear)
     if resist:      # «Доспех сопротивления»: наравне с сопротивлениями расы и умений
         calc["fx"] = dict(calc["fx"], resist=list(calc["fx"].get("resist") or []) + resist)
+    lyc_apply(calc, cursed)
     keys = row.keys()
     return {
         "id": row["id"], "name": row["name"], "campaign_id": row["campaign_id"],
@@ -3840,6 +4092,13 @@ def get_character(cid):
     if not rows:       # и чужого тайного героя по прямому адресу тоже нет
         abort(404)
     return rows[0]
+
+
+def hero_whole(cid):
+    """Герой целиком, кто бы ни смотрел, в том числе вне запроса: только для расчётов при записи его состояния.
+    Показывать такого нельзя: тайного героя (turntables/hero_veil.py) он отдаёт как есть."""
+    row = get_db().execute("SELECT c.*, u.username AS owner FROM characters c LEFT JOIN users u ON u.id = c.owner_id WHERE c.id = ?", (cid,)).fetchone()
+    return character_info(row, everyone=True) if row else None
 
 
 def can_edit(ch):
@@ -4042,6 +4301,17 @@ APPROVAL_NAMES = {"draft": "Черновик", "pending": "На согласов
 app.jinja_env.globals["approval_names"] = APPROVAL_NAMES
 
 
+def hero_moved(chid, campaign_id, owner_id):
+    """Игрок перенёс героя в другую кампанию. Согласие Мастера осталось в прежней: здесь герой — как только что созданный,
+    черновик, которого отряд ещё не видел (в учебной кампании, как и при создании, согласован сразу). Возвращает новый статус."""
+    db = get_db()
+    sandbox = db.execute("SELECT sandbox_user FROM campaigns WHERE id = ?", (campaign_id,)).fetchone()[0]
+    veiled, joined = hero_fresh(campaign_id, owner_id, False)
+    approval = "approved" if sandbox else "draft"
+    db.execute("UPDATE characters SET approval = ?, approval_note = '', veiled = ?, joined = ? WHERE id = ?", (approval, veiled, joined, chid))
+    return approval
+
+
 @app.route("/character/<int:cid>/approval", methods=["POST"])
 @login_required
 def character_approval(cid):
@@ -4226,7 +4496,7 @@ def own_auto():
     data["own_nums"] = {}
     calc = dnd_data.compute(data)
     sp = calc.get("spell") or calc.get("race_spell") or {}
-    nums = {"speed": calc.get("speed"), "init": calc["initiative"], "passive": calc["passive"], "dv": calc.get("darkvision"),
+    nums = {"speed": calc.get("speed"), **{k: speeds.as_dict(calc.get("speeds")).get(k) for k in speeds.ORDER[1:]}, "init": calc["initiative"], "passive": calc["passive"], "dv": calc.get("darkvision"),
             "spell_dc": sp.get("dc"), "spell_atk": sp.get("attack")}
     for p in multiclass.casters(calc) if calc.get("classes") else []:       # Сл и атака второго и следующих классов
         if p["own_key"]:
@@ -4234,7 +4504,7 @@ def own_auto():
     nums.update({f"sv:{s['id']}": s["bonus"] for s in calc["saves"]})
     nums.update({f"sk:{s['id']}": s["bonus"] for s in calc["skills"]})
     out = {k: ("нет" if v is None else f"{v} фт." if dnd_data.OWN_NUMS[k][3] == "ft" else str(v)) for k, v in nums.items()}
-    return jsonify(auto=out, caster=bool(sp))
+    return jsonify(auto=out, caster=bool(sp), speeds=[[m["name"], m["ft"], m["icon"]] for m in speeds.owned(calc.get("speeds"), off=False)])
 
 
 def can_class_path(ch, rules):
@@ -4305,13 +4575,14 @@ def character_edit(cid):
         campaign_id = ch["campaign_id"] if lock else int_field("campaign_id", 0, 0, 10**9)
         if not any(c["id"] == campaign_id for c in campaigns):
             campaign_id = ch["campaign_id"] if ch else campaigns[0]["id"]
+        moved = bool(ch) and campaign_id != ch["campaign_id"]      # перенос в другую кампанию: игроку герой там — как только что созданный
         rules = campaign_rules(campaign_id)
         if not is_admin():
             keep_class_path(ch, data, rules)
         if not is_admin():      # нулевая сессия: пока идут записки, героя не создают; класс и раса из записок — только Мастеру
-            if ch is None and zero_waits(campaign_id, current_user()["id"]):
+            if (ch is None or moved) and zero_waits(campaign_id, current_user()["id"]):
                 abort(400, "Сначала записки: герой создаётся после них.")
-            refusal = zero_hero_refusal(next(c for c in campaigns if c["id"] == campaign_id), current_user()["id"], data, ch is None)
+            refusal = zero_hero_refusal(next(c for c in campaigns if c["id"] == campaign_id), current_user()["id"], data, ch is None or moved)
             if refusal:
                 abort(400, refusal)
         if ch is None and not is_admin():       # новый герой игрока: стартовый уровень и разрешённые способы — как задал Мастер
@@ -4340,9 +4611,10 @@ def character_edit(cid):
         if seen and seen != rules["start_level"] and not book_no:       # уровень сменили, пока лист был открыт: сперва показать игроку новый
             book_no = f"Мастер сменил стартовый уровень: было {seen}, теперь {rules['start_level']}. Герой не сохранён: проверьте новые выборы и сохраните ещё раз."
         book_no = heroes_full.get(campaign_id) or book_no       # мест нет: лист остаётся в форме, герой не создан и не перенесён
+        if data.get("class") and data["class"] not in dnd_data.CLASSES_BY_ID:      # свой класс убрали в черновик или удалили, пока лист был открыт; лист откатили к версии с ним
+            book_no = "Такого класса больше нет. Выберите другой класс и сохраните ещё раз."
         starter_counts = None
-        if ch is None and data.get('class'):
-            if data['class'] not in starting_equipment.RULES: abort(400, 'Неизвестный класс.')
+        if ch is None and data.get('class') in starting_equipment.RULES:
             calc = dnd_data.compute(data)
             selections = raw.get('starting_equipment')
             if selections is None:  # Older API clients still receive real equipment.
@@ -4351,6 +4623,8 @@ def character_edit(cid):
                 starter_counts = starting_equipment.resolve(data['class'], selections, calc)
             except ValueError as exc:
                 abort(400, str(exc))
+        elif ch is None and data.get('class') in dnd_data.CLASSES_BY_ID:      # свой класс из мастерской: готового набора у него нет — выдаётся снаряжение предыстории
+            calc, selections, starter_counts = dnd_data.compute(data), [], {}
         if isinstance(raw, dict) and raw.get("proficiency_version") == 1:
             errors = proficiencies.resolve(dict(data, proficiency_choices=raw.get("proficiency_choices")))["errors"]
             if errors:
@@ -4381,13 +4655,16 @@ def character_edit(cid):
         else:
             ts, uid, blob = now(), current_user()["id"], json.dumps(data, ensure_ascii=False)
             status = request.form.get("status") if is_admin() else None
+            arrived = ""        # игрок перенёс героя: кем тот стал в новой кампании
             if ch and rules_hold:
                 rulings_mod.submit(ch, rules_new, "sheet", "Лист героя", "b", ch["data"], data, ch["name"], name)
                 new_id = ch["id"]
             elif ch:
                 db.execute("UPDATE characters SET name=?, campaign_id=?, owner_id=?, data=?, updated_at=?,"
                            " updated_by=? WHERE id=?", (name, campaign_id, owner_id, blob, ts, uid, ch["id"]))
-                if not is_admin() and ch["approval"] == "pending":      # правка после отправки — отправить заново
+                if not is_admin() and moved:
+                    arrived = hero_moved(ch["id"], campaign_id, owner_id)
+                elif not is_admin() and ch["approval"] == "pending":      # правка после отправки — отправить заново
                     db.execute("UPDATE characters SET approval = 'draft' WHERE id = ?", (ch["id"],))
                 new_id = ch["id"]
             else:
@@ -4446,6 +4723,8 @@ def character_edit(cid):
                 flash("Изменения отправлены Мастеру на решение. В листе они появятся, когда он их примет.", "ok")
             elif rules_new:
                 flash("Персонаж сохранён. Всё, что не по правилам, ушло Мастеру на решение (в листе помечено «на рассмотрении»).", "ok")
+            elif arrived == "draft":
+                flash("Персонаж сохранён и перенесён в другую кампанию. Там он черновик: отправьте его Мастеру на согласование.", "ok")
             else:
                 flash("Персонаж сохранён.", "ok")
             if is_admin():      # Мастеру предел героев не указ, но о лишнем он узнаёт сразу
@@ -4494,11 +4773,12 @@ def character_edit(cid):
                             "start_gold": rules_of(c)["start_gold"], "methods": rules_of(c)["methods"], "pb_total": rules_of(c)["pb_total"],
                             "tce": rules_of(c)["tce"], "variant_feat": rules_of(c)["variant_feat"], "spells_banned": sorted(rules_of(c)["spells_banned"]),
                             "races_banned": sorted(rules_of(c)["races_banned"]), "subs_banned": sorted(rules_of(c)["subs_banned"]),
+                            "classes_banned": sorted(rules_of(c)["classes_banned"]),
                             "bgs_banned": sorted(rules_of(c)["bgs_banned"]),
                             "feats_banned": sorted(rules_of(c)["feats_banned"]), "multiclass": rules_of(c)["multiclass"],
                             "hp_mode": rules_of(c)["hp_mode"], "mc_can": can_class_path(ch, rules_of(c))}
                   for c in campaigns}
-    return render_template("character_edit.html", ch=ch, form=ch_form, draft=draft, campaigns=campaigns, camp_rules=camp_rules, heroes_full=heroes_full,
+    return render_template("character_edit.html", ch=ch, form=ch_form, draft=draft, campaigns=campaigns, camp_rules=camp_rules, hb_closed=sorted(rules_of({})["subs_banned"]), heroes_full=heroes_full,
                            rules_warn=rules_warn, rules_check=bool(ch and rulings_mod.applies(ch)),
                            rules_mode=rulings_mod.mode_for(ch["campaign_id"]) if ch and rulings_mod.applies(ch) else "",
                            ruled_secs=sorted({p["sec"] for p in character_problems(ch)} - {p["sec"] for p in problems_of(ch)}) if ch else [],
@@ -4562,7 +4842,7 @@ def class_passport(ch):
         taken |= keys
         parts.append(dict(one_passport(ch, p, own), k=p, id=cid_, choices=[c for c in choices if set_of.get(c["set"]) == cid_],
                           uses=[use_row(*r) for r in presets if r[0] in keys],
-                          infusions=[x for x in map(classes_data.infusion_info, ch["data"].get("infusions", [])) if x] if cid_ == "artificer" else []))
+                          infusions=[x for x in map(classes_data.infusion_info, ch["data"].get("infusions", [])) if x] if class_links.level(cid_, "", p["level"], "artificer", "Инфузии") else []))
     slots, pact = multiclass.slots(calc)
     fx = calc.get("fx") or {}
     return dict(parts[0], parts=parts, slots=slots, pact=pact, k=calc, id="", slots_note=multiclass.slots_note(calc),
@@ -4582,6 +4862,7 @@ def one_passport(ch, calc, fx=None):
     cid_, sid, lvl = calc["cls"]["id"], (calc["subclass"] or {}).get("id"), calc["level"]
     mods = {a["id"]: dnd_data.mod(a["score"]) for a in calc["abilities"]}
     slots, pact = dnd_data.spell_slots(cid_, sid, lvl) if fx is None else ([], None)
+    slots = boons.slot9(calc, slots)
     asi = [x for x in classes_data.asi_levels(cid_) if x > lvl]
     replaced = {r for x in calc.get("chosen", {}).get(f"tce_{cid_}", [])
                 for r in class_options.OPTIONS[f"tce_{cid_}"]["by_id"][x].get("replaces", [])}
@@ -4618,23 +4899,14 @@ def spell_counts(calc, data):
     if not cls:
         return out
     lvl, cid_, sid = calc["level"], cls["id"], (calc["subclass"] or {}).get("id")
-    third = sid in dnd_data.THIRD_CASTER_SUBCLASSES and cid_ not in classes_data.CANTRIPS
     # выданные умениями не считаются выбором игрока; заклинания «из книги» (Мастерство заклинателя, фирменные) — считаются
     book = {i for set_id, ids in (data.get("choices") or {}).items() if class_options.OPTIONS.get(set_id, {}).get("book") for i in ids}
     granted = {sp["id"] for sp in calc["spells"] if sp.get("tag")} - book
     mine = [dnd_data.SPELLS_BY_ID[i] for i in dict.fromkeys(data.get("spell_ids", [])) if i in dnd_data.SPELLS_BY_ID and i not in granted]
     out["have_c"] = sum(1 for sp in mine if sp["level"] == 0)
     out["have_s"] = sum(1 for sp in mine if sp["level"] > 0)
-    out["wizard"] = cid_ == "wizard"
-    if third:
-        if lvl >= 3:
-            out["want_c"] = classes_data.THIRD_CANTRIPS[lvl - 1]     # Волшебная рука ловкача — сверх выбора, она дана умением
-            out["want_s"] = classes_data.THIRD_KNOWN[lvl - 1]
-    elif cid_ in classes_data.CANTRIPS:
-        out["want_c"] = classes_data.CANTRIPS[cid_][lvl - 1]
-        out["want_s"] = classes_data.KNOWN_REGULAR[cid_][lvl - 1] if cid_ in classes_data.KNOWN_REGULAR else 6 + 2 * (lvl - 1) if cid_ == "wizard" else None
-    elif cid_ in classes_data.KNOWN_REGULAR:
-        out["want_s"] = classes_data.KNOWN_REGULAR[cid_][lvl - 1]
+    out["wizard"] = cid_ in dnd_data.BOOK_CLASSES
+    out["want_c"], out["want_s"] = classes_data.spell_table(cid_, sid, lvl)     # Волшебная рука ловкача — сверх выбора, она дана умением
     return out
 
 
@@ -4648,8 +4920,10 @@ def expertise_of(calc):
     return sum(expertise_allowed(p["cls"]["id"], (p["subclass"] or {}).get("id"), p["level"]) for p in multiclass.parts(calc) if p["cls"])
 
 
-def infusions_known(level):
-    return 0 if level < 2 else 4 if level < 6 else 6 if level < 10 else 8 if level < 14 else 10 if level < 18 else 12
+def infusions_known(level, cid="artificer", sid="", field="known"):
+    """Сколько инфузий знает изобретатель; field «items» — в скольких предметах держит разом."""
+    has = class_links.level(cid, sid or "", level, "artificer", "Инфузии") >= 2
+    return class_numbers.value(cid, sid or "", level, "artificer", "Инфузии", field) if has else 0
 
 
 OWN_PROBLEM = "Свои числа вместо расчёта: "
@@ -4741,7 +5015,9 @@ def character_problems(ch):
     for p, _, of in each:
         c_ = p["cls"]
         if p["level"] >= c_["subclass_level"] and not p["subclass"]:
-            if book_rules.class_closed(campaign_rules(ch["campaign_id"]), c_):
+            if not c_["subclasses"]:          # свой класс, к которому подклассов не сделали: выбирать нечего, отправке это не мешает
+                bad(f"Не выбран подкласс{of} ({c_['subclass_label'].lower()}) — у класса «{c_['name']}» их пока нет, решает Мастер", "class", "warn")
+            elif book_rules.class_closed(campaign_rules(ch["campaign_id"]), c_):
                 bad(f"Не выбран подкласс{of} ({c_['subclass_label'].lower()}) — в кампании они все выключены, решает Мастер", "class", "warn")
             else:
                 bad(f"Не выбран подкласс{of} ({c_['subclass_label'].lower()}) — он нужен с {c_['subclass_level']} уровня", "class")
@@ -4787,7 +5063,8 @@ def character_problems(ch):
         if vals != sorted(dnd_data.STANDARD_ARRAY):
             bad("Стандартный набор характеристик не соответствует 15, 14, 13, 12, 10, 8 — выберите другой способ или поправьте значения", "abilities", "warn")
     # характеристика выше предела 20 (у варвара 20 уровня Сила и Телосложение — до 24): «не по правилам», решает Мастер
-    caps = {"str": 24, "con": 24} if multiclass.lv(calc, "barbarian") >= 20 else {}
+    top_score = multiclass.num(calc, "barbarian", "Дикий чемпион", "cap") if multiclass.lv(calc, "barbarian", "Дикий чемпион") >= 20 else 20
+    caps = {"str": top_score, "con": top_score}
     short = {a["id"]: a["short"] for a in dnd_data.ABILITIES}
     high = [f"{short.get(a['id'], a['id'])} {a['score']}" for a in calc["abilities"] if a["score"] > caps.get(a["id"], 20)]
     if high:
@@ -4843,7 +5120,7 @@ def character_problems(ch):
         cid_, lvl_ = p["cls"]["id"], p["level"]
         cnt = spell_counts(p, v)
         for label, have, want in ((f"Заговоры{of}", cnt["have_c"], cnt["want_c"]),
-                                  (("Известные заклинания" if cid_ != "wizard" else "Заклинания в книге") + of, cnt["have_s"], cnt["want_s"])):
+                                  (("Известные заклинания" if cid_ not in dnd_data.BOOK_CLASSES else "Заклинания в книге") + of, cnt["have_s"], cnt["want_s"])):
             if want is None or (not want and not have):
                 continue
             if have < want:
@@ -4867,15 +5144,16 @@ def character_problems(ch):
                 bad(f"Подготовлены заклинания не из списка класса или выше доступного круга{of}: " + ", ".join(off)
                     + " — уберите или согласуйте с Мастером", "spells", "warn")
         # инфузии изобретателя и компетентность плута и барда — тоже долги, если недобраны при повышении
-        if cid_ == "artificer" and lvl_ >= 2:
-            have_i, want_i = len(data.get("infusions", [])), infusions_known(lvl_)
+        inf_lv = class_links.level(cid_, (calc["subclass"] or {}).get("id") or "", lvl_, "artificer", "Инфузии")
+        if inf_lv >= 2:
+            have_i, want_i = len(data.get("infusions", [])), infusions_known(lvl_, cid_, (calc["subclass"] or {}).get("id"))
             if have_i < want_i:
                 bad(f"Инфузии: выбрано {have_i} из {want_i}", "class")
             elif have_i > want_i:
                 bad(f"Инфузии: выбрано лишнее — {have_i} вместо {want_i}", "class")
             if "replicate_item" in data.get("infusions", []):
                 bad("«Копия магического предмета»: не выбран предмет — выберите копию конкретного предмета", "class", "warn")
-            late = [i["name"] for i in map(classes_data.infusion_info, data.get("infusions", [])) if i and i["level"] > lvl_]
+            late = [i["name"] for i in map(classes_data.infusion_info, data.get("infusions", [])) if i and i["level"] > inf_lv]
             if late:
                 bad("Инфузии не по уровню: " + ", ".join(late), "class")
     if cls:
@@ -5000,15 +5278,28 @@ def character_view(cid):
 
 
 @app.route("/character/<int:cid>/companion/<ref>")
+@app.route("/character/<int:cid>/companion/<ref>/<key>")
 @login_required
-def character_companion(cid, ref):
+def character_companion(cid, ref, key=""):
     """Статблок существа из бестиария для листа героя: форма фамильяра, зверь-спутник, призванное существо.
     Открывается только тем, кто видит лист целиком, и только для существ, положенных этому герою."""
     ch = get_character(cid)
-    if not sees_all(ch) or ref not in companions.form_refs(ch["calc"], ch["data"]):
+    mine = [x for x in companions.for_hero(ch["calc"], ch["data"]) if any(f["ref"] == ref for f in x["forms"]) or ref == "own" and x["sb"] and x["key"] == key] if sees_all(ch) else []
+    if not mine:
         abort(404)
-    sb = bestiary.statblock(bestiary.SRD_BY_ID[ref])
+    if ref == "own":          # статблок посчитан по листу: стальной защитник, дух дикого огня
+        return render_template("_statblock.html", sb=mine[0]["sb"], frag=True)
+    plus = next((x.get("plus") for x in mine if x["key"] == key), None)          # зверь следопыта и верховой грифон сильнее обычных
+    sb = bestiary.statblock(companions.boosted(ref, plus) if plus else bestiary.SRD_BY_ID[ref])
     return render_template("_statblock.html", sb=dict(sb, ref=None), frag=True)
+
+
+def companion_sheet(ex, ref=""):
+    """Адрес статблока спутника с числами его хозяина: ex — extra участника боя, ref — существо бестиария. None — обычный враг."""
+    owner = str(ex.get("owner") or "")
+    if not (ex.get("sb") and ex.get("comp") and owner.startswith("pc:")):
+        return None
+    return url_for("character_companion", cid=int(owner[3:]), ref=(ref or "").removeprefix("srd:") or "own", key=ex["comp"])
 
 
 def companion_heroes(ref):
@@ -5034,7 +5325,11 @@ def character_print(cid):
     camp = get_campaign(ch["campaign_id"]) if ch["campaign_id"] else None
     st = load_char_state(ch["id"])
     d = datetime.now()
-    return render_template("character_print.html", ch=ch, campaign=camp, inv=inventory_view(ch, False), passport=class_passport(ch),
+    # кольцо и плащ защиты: в расчёте героя их нет (они в «Проверках» листа), а на бумаге нужны те же числа, что на листе.
+    # Временное — «Замедление», аура союзника рядом, травмы — на бумагу не идёт
+    worn = sum(v for _, v in inventory.save_bonuses(load_items(ch["id"])))
+    saves = [{**s, "bonus": dnd_data.fmt_mod(s["bonus_n"] + worn)} for s in ch["calc"]["saves"]]
+    return render_template("character_print.html", ch=ch, campaign=camp, inv=inventory_view(ch, False), passport=class_passport(ch), saves=saves,
                            skills=lss_skills.section(ch), can_edit=can_edit(ch), skipped=print_edit_mod.skipped(ch), ac=character_ac(ch, st), tv=tracker_view(ch),
                            backstory_html=render_content(ch["data"].get("backstory", "")),
                            today=f"{d.day} {MONTHS_FULL[d.month - 1]} {d.year}")
@@ -5189,11 +5484,19 @@ def character_revision(rid):
     if r is None:
         abort(404)
     current = get_character(r["character_id"])
-    if request.method == "POST":  # откат к этой версии
+    if request.method == "POST":  # откат к этой версии: набранный опыт и «О каких реакциях спрашивать» — нынешние
+        try:
+            old = json.loads(r["data"] or "{}")
+        except ValueError:
+            old = None
+        blob = r["data"]
+        if isinstance(old, dict):
+            sheet_extras(current["data"], old)
+            blob = json.dumps(old, ensure_ascii=False)
         db.execute("UPDATE characters SET name = ?, data = ?, updated_at = ?, updated_by = ? WHERE id = ?",
-                   (r["name"], r["data"], now(), current_user()["id"], current["id"]))
+                   (r["name"], blob, now(), current_user()["id"], current["id"]))
         add_character_revision(db, current["id"], r["name"], current["campaign_id"], current["owner_id"],
-                               r["data"], note=f"Откат к версии от {r['edited_at']}")
+                               blob, note=f"Откат к версии от {r['edited_at']}")
         notify_owner(current, f"{r['name']}: лист возвращён к версии от {r['edited_at']}",
                      url_for("character_view", cid=current["id"]))
         db.commit()
@@ -5292,7 +5595,7 @@ def world_time_set(cid):
                            request.form.get("day", type=int) or 1, *[int(x) for x in (request.form.get("time") or "12:00").split(":")[:2]])
         except (TypeError, ValueError):
             flash("Не получилось разобрать дату.", "error")
-            return redirect(request.form.get("next") or url_for("calendar_page", cid=cid))
+            return redirect(safe_next(request.form.get("next")) if request.form.get("next") else url_for("calendar_page", cid=cid))
     elif action == "clear":
         wt = None
     old_wt = db.execute("SELECT world_time FROM campaigns WHERE id = ?", (cid,)).fetchone()["world_time"]
@@ -5304,13 +5607,13 @@ def world_time_set(cid):
     db.commit()
     if request.headers.get("X-Requested-With") == "fetch":
         return {"ok": True}
-    return redirect(request.form.get("next") or url_for("calendar_page", cid=cid))
+    return redirect(safe_next(request.form.get("next")) if request.form.get("next") else url_for("calendar_page", cid=cid))
 
 
 @app.route("/campaign/<int:cid>/calendar")
 @login_required
 def calendar_page(cid):
-    c = get_campaign(cid)
+    c = my_campaign(cid)
     cfg = cal_cfg(cid)
     admin = is_admin()
     clock = world_clock(c)
@@ -5364,7 +5667,7 @@ def calendar_page(cid):
 def calendar_event(cid):
     get_campaign(cid)
     db = get_db()
-    back = request.form.get("next") or url_for("calendar_page", cid=cid)
+    back = safe_next(request.form.get("next")) if request.form.get("next") else url_for("calendar_page", cid=cid)
     if request.form.get("action") == "delete":
         db.execute("DELETE FROM calendar_events WHERE id = ? AND campaign_id = ?", (request.form.get("id", type=int), cid))
     else:
@@ -5385,6 +5688,7 @@ def calendar_event(cid):
 # --------------------------------------------------------------------------
 MAP_KINDS = {"city": ("Город", "u-home"), "village": ("Деревня", "u-leaf"), "castle": ("Крепость", "u-shield"),
              "dungeon": ("Подземелье", "u-skull"), "camp": ("Лагерь", "u-rest-short"), "temple": ("Храм", "u-magic"),
+             "port": ("Порт", "u-anchor"), "tower": ("Башня", "u-tower"), "ruins": ("Руины", "u-ruins"),
              "danger": ("Опасность", "u-warning"), "treasure": ("Сокровище", "u-gem"), "poi": ("Место", "u-map")}
 app.jinja_env.globals["MAP_KINDS"] = MAP_KINDS
 
@@ -5394,7 +5698,9 @@ def hidden_combatants(cid):
     return set()
 
 
-vtt_map_page = vtt_field_edit = vtt_tv_field = None      # страницы и правки поля — подставляет turntables/vtt.py
+vtt_map_page = vtt_field_edit = vtt_tv_field = vtt_area_done = None      # страницы и правки поля — подставляет turntables/vtt.py
+fog_payload = fog_file = fog_drop = None                    # туман на карте мира — подставляет turntables/map_fog.py
+world_payload = world_file = world_drop = None           # нарисованная карта: данные, картинка, уборка — подставляет turntables/world_map.py
 
 
 def campaign_has_map(cid):
@@ -5411,10 +5717,10 @@ def get_map(mid):
     m = get_db().execute("SELECT * FROM campaign_maps WHERE id = ?", (mid,)).fetchone()
     if m is None:
         abort(404)
-    get_campaign(m["campaign_id"])
+    my_campaign(m["campaign_id"])        # карта чужой кампании постороннему закрыта
     if not (is_admin() or m["published"]):
         abort(404)
-    return m
+    return eyes(m)                       # скрытое название игроку не уходит (turntables/veils.py)
 
 
 def map_payload(m):
@@ -5436,25 +5742,32 @@ def map_payload(m):
                        "excerpt": plain_excerpt(art["content"], 220) if art else ""})
     path = []
     for r in db.execute("SELECT * FROM map_path WHERE map_id = ? ORDER BY id", (m["id"],)):
-        path.append({"id": r["id"], "x": r["x"], "y": r["y"], "label": r["label"],
+        path.append({"id": r["id"], "x": r["x"], "y": r["y"], "label": r["label"], "way": json.loads(r["via"] or "[]"),
                      "when": (wcal.date_text(r["world_time"], cfg) + ", " + wcal.time_text(r["world_time"])) if r["world_time"] is not None else "",
                      "short": wcal.date_text(r["world_time"], cfg, year=False) if r["world_time"] is not None else ""})
     # версия — отпечаток всего, что видит зритель: меняется и при перетаскивании, и при правке места (раньше — только при добавлении)
-    ver = hashlib.md5(json.dumps([m["title"], places, path], ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()[:12]
-    return {"id": m["id"], "title": m["title"], "w": m["w"], "h": m["h"], "published": bool(m["published"]),
-            "src": url_for("map_file", mid=m["id"]), "places": places, "path": path, "ver": ver,
-            "mpp": travel_scale(m) if admin else None}            # масштаб карты, миль в пикселе (turntables/travel.py)
+    trip = journey_payload(m)            # маршрут и день пути: Мастеру — всё, игрокам и ТВ — без того, что знает только он (turntables/journey.py)
+    data = world_payload(m, {"id": m["id"], "title": eyes(m)["title"], "w": m["w"], "h": m["h"], "published": bool(m["published"]),
+                             "places": places, "path": path, **trip,
+                             "mpp": travel_scale(m) if admin else None})            # масштаб карты, миль в пикселе (turntables/travel.py)
+    data = fog_payload(m, data)          # неизведанное игрокам не уходит: ни картинкой, ни местами
+    clock = world_clock(get_campaign(m["campaign_id"]))
+    if clock:                            # часы мира в карточке «Где отряд» идут вместе с картой
+        data["clock"] = {"sky": clock["part"]["key"], "icon": clock["part"]["icon"], "date": clock["date_short"], "time": clock["time"]}
+    data["ver"] = hashlib.md5(json.dumps(data, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()[:12]
+    return data
 
 
 @app.route("/campaign/<int:cid>/map")
 @login_required
 def campaign_map(cid):
-    c = get_campaign(cid)
+    c = my_campaign(cid)
     if request.args.get("f", type=int) or request.args.get("tab") == "fields":
         return vtt_map_page(c)             # поле или библиотека полей (turntables/vtt.py)
     admin = is_admin()
     maps = get_db().execute("SELECT * FROM campaign_maps WHERE campaign_id = ? AND kind = 'world'" + ("" if admin else " AND published = 1")
                             + " ORDER BY id", (cid,)).fetchall()
+    maps = [eyes(x) for x in maps]
     m = next((x for x in maps if x["id"] == request.args.get("m", type=int)), maps[0] if maps else None)
     titles = [r["title"] for r in get_db().execute("SELECT title FROM articles a WHERE 1=1" + visible_filter() + " ORDER BY title COLLATE NOCASE")] if admin else []
     tv_on = False
@@ -5464,7 +5777,7 @@ def campaign_map(cid):
     fields_n = get_db().execute("SELECT COUNT(*) FROM campaign_maps WHERE campaign_id = ? AND kind = 'field'"
                                 + ("" if admin else " AND published = 1"), (cid,)).fetchone()[0]
     return render_template("campaign_map.html", c=c, maps=maps, m=m, data=map_payload(m) if m else None, titles=titles, tv_on=tv_on,
-                           clock=world_clock(c), fields_n=fields_n)
+                           clock=world_clock(c), fields_n=fields_n, veil=veil_of("map", m["id"]) if admin and m else None)
 
 
 @app.route("/campaign/<int:cid>/map/upload", methods=["POST"])
@@ -5475,11 +5788,10 @@ def map_upload(cid):
     if not (f and f.filename):
         f = picked_session_file(request.form, cid, ("image",)) or f     # «Из файлов сессий» (session_prep.py)
     title = (request.form.get("title") or "").strip()[:80] or "Карта"
-    ext = (f.filename.rsplit(".", 1)[-1].lower() if f and "." in f.filename else "")
-    if not f or ext not in ALLOWED_IMAGE_EXT:
-        flash("Выберите картинку: " + ", ".join(sorted(ALLOWED_IMAGE_EXT)) + ".", "error")
+    data, ext, err = picture_in(f)          # PSD, TIFF и BMP приходят уже картинкой для браузера (turntables/pic_import.py)
+    if err:
+        flash(err, "error")
         return redirect(url_for("campaign_map", cid=cid))
-    data = f.read()
     if len(data) > 40 * 1024 * 1024:
         flash("Карта больше 40 МБ. Уменьшите картинку.", "error")
         return redirect(url_for("campaign_map", cid=cid))
@@ -5498,8 +5810,12 @@ def map_upload(cid):
     db = get_db()
     mid = db.execute("INSERT INTO campaign_maps (campaign_id, title, file, w, h, published, created_at) VALUES (?, ?, ?, ?, ?, 0, ?)",
                      (cid, title, name, w, h, now())).lastrowid
+    try:
+        words = len(labels_add(mid, json.loads(request.form.get("labels") or "[]")))    # названия из SVG — сразу надписями (static/mapimport.js)
+    except ValueError:
+        words = 0
     db.commit()
-    flash("Карта загружена. Пока её видите только вы: отметьте места и включите «Видна игрокам».", "ok")
+    flash("Карта загружена." + (f" Названий из файла стало надписями: {words}." if words else "") + " Пока её видите только вы: отметьте места и включите «Видна игрокам».", "ok")
     return redirect(url_for("campaign_map", cid=cid, m=mid))
 
 
@@ -5517,13 +5833,18 @@ def map_file(mid):
         get_map(mid)
     if not is_admin() and m["kind"] == "field" and vtt.jload(m["settings"]).get("fog", "none") != "none":
         abort(404)                         # под туманом картинку целиком (и миниатюру) игроку и ТВ не отдаём — только открытые плитки (turntables/vtt_tiles.py)
+    fogged = fog_file(m) if request.args.get("fog") or not is_admin() else None      # карта мира под туманом: игрокам всегда, Мастеру — на телевизоре
+    if fogged:
+        resp = send_from_directory(MAP_DIR, fogged, conditional=True)
+        resp.headers["Cache-Control"] = "private, max-age=3600"
+        return resp
     # экранные копии и миниатюра поля (?v=screen2048 | screen4096 | thumb); нет копии — отдаём оригинал
     derived = json.loads(m["files"] or "{}").get(vtt.FILE_KEYS.get(request.args.get("v"), ""))
     if derived and os.path.isfile(os.path.join(MAP_DIR, derived)):
         resp = send_from_directory(MAP_DIR, derived, conditional=True)
         resp.headers["Cache-Control"] = "private, max-age=86400"
         return resp
-    resp = send_from_directory(MAP_DIR, m["file"], conditional=True)
+    resp = send_from_directory(MAP_DIR, world_file(m), conditional=True)
     resp.headers["Cache-Control"] = "private, max-age=3600"
     return resp
 
@@ -5544,11 +5865,15 @@ def map_edit(mid):
     act = request.form.get("action")
     if act == "rename":
         db.execute("UPDATE campaign_maps SET title = ? WHERE id = ?", ((request.form.get("title") or "").strip()[:80] or m["title"], mid))
+        if veil_map_form(m, request.form) and m["published"]:
+            log_event(m["campaign_id"], f"🗺 Известно название карты: «{get_map(mid)['title']}»", kind="note")
     elif act == "publish":
         db.execute("UPDATE campaign_maps SET published = ? WHERE id = ?", (1 if request.form.get("on") == "1" else 0, mid))
         if request.form.get("on") == "1":
-            log_event(m["campaign_id"], f"🗺 Мастер открыл карту «{m['title']}»", kind="note")
+            log_event(m["campaign_id"], f"🗺 Мастер открыл карту «{map_name(m)}»", kind="note")
     elif act == "delete":
+        world_drop(m)
+        fog_drop(mid)
         db.execute("DELETE FROM campaign_maps WHERE id = ?", (mid,))
         try:
             os.remove(os.path.join(MAP_DIR, m["file"]))
@@ -5589,20 +5914,22 @@ def map_place(mid):
         article = (f.get("article") or "").strip()[:200]
         note = (f.get("note") or "").strip()[:500]
         hidden = 1 if f.get("hidden") else 0
+        secret = f["secret"].strip()[:1000] if "secret" in f else None          # тайна места — только для Мастера
         if not title:
             return {"ok": False, "error": "Впишите название места."}, 400
         if act == "edit":
-            db.execute("UPDATE map_places SET title = ?, kind = ?, article = ?, note = ?, hidden = ? WHERE id = ? AND map_id = ?",
-                       (title, kind, article, note, hidden, f.get("id", type=int), mid))
+            db.execute("UPDATE map_places SET title = ?, kind = ?, article = ?, note = ?, hidden = ?, secret = COALESCE(?, secret) WHERE id = ? AND map_id = ?",
+                       (title, kind, article, note, hidden, secret, f.get("id", type=int), mid))
         else:
             x, y = _frac(f.get("x")), _frac(f.get("y"))
             if x is None or y is None:
                 return {"ok": False, "error": "Не удалось определить место на карте."}, 400
-            db.execute("INSERT INTO map_places (map_id, x, y, title, kind, article, note, hidden, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                       (mid, x, y, title, kind, article, note, hidden, now()))
+            db.execute("INSERT INTO map_places (map_id, x, y, title, kind, article, note, hidden, secret, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                       (mid, x, y, title, kind, article, note, hidden, secret or "", now()))
+    told = faction_place(m, f) if act not in ("delete", "move") else ""          # чьё место: turntables/faction_lands.py
     bump(m["campaign_id"])
     db.commit()
-    return {"ok": True, "data": map_payload(m)}
+    return {"ok": True, "note": told, "data": map_payload(m)}
 
 
 @app.route("/map/<int:mid>/path", methods=["POST"])
@@ -5637,6 +5964,7 @@ def map_path(mid):
         db.execute("INSERT INTO map_path (map_id, x, y, label, world_time, created_at) VALUES (?, ?, ?, ?, ?, ?)",
                    (mid, x, y, label, wt, now()))
         travel_event(m, prev, label, x, y, c["world_time"], trip)         # сцена «Отряд в пути» (turntables/fx_table.py)
+        journey_moved(m, x, y)           # отряд был в дороге — маршрут продолжится отсюда
         if label or trip:
             log_event(m["campaign_id"], "🗺 Отряд: " + (label or "в пути") + (f", {trip['text']}" if trip else ""), kind="note")
     bump(m["campaign_id"])
@@ -5915,6 +6243,10 @@ class Snapshot:
         self._add(f"place:{nid}", dict(row) if row else None)
         return self
 
+    def pal(self, nid):
+        """Напарник: класс, числа карточки и место НПС (turntables/sidekicks.py)."""
+        return pal_snap(self, nid)
+
     def row(self, table, rid):
         row = get_db().execute(f"SELECT * FROM {table} WHERE id = ?", (rid,)).fetchone()
         self._add(f"row:{table}:{rid}", dict(row) if row else None)
@@ -5950,8 +6282,11 @@ def restore_snapshot(raw):
         elif kind == "row":
             table, _, rid = key.partition(":")
             assert table in ("levelups", "items", "rests", "rest_dice", "loot", "item_prompts", "downtimes", "downtime_heroes", "journal_events") + affliction_tables
-            db.execute(f"DELETE FROM {table} WHERE id = ?", (int(rid),))
-            if v:
+            if not v:
+                db.execute(f"DELETE FROM {table} WHERE id = ?", (int(rid),))
+            elif db.execute(f"SELECT 1 FROM {table} WHERE id = ?", (int(rid),)).fetchone():          # строка на месте — правим: удаление унесло бы всё, что к ней привязано
+                db.execute(f"UPDATE {table} SET {', '.join(k + ' = ?' for k in v)} WHERE id = ?", (*v.values(), int(rid)))
+            else:
                 db.execute(f"INSERT INTO {table} ({', '.join(v)}) VALUES ({', '.join('?' * len(v))})", tuple(v.values()))
         elif kind == "lootc":
             db.execute("INSERT INTO loot_coins (campaign_id, data) VALUES (?, ?) ON CONFLICT(campaign_id)"
@@ -5959,12 +6294,16 @@ def restore_snapshot(raw):
         elif kind == "place" and v:
             db.execute("UPDATE npcs SET companion = ?, in_scene = ? WHERE id = ?",
                        (v["companion"], v["in_scene"], int(key)))
+        elif kind == "pal":
+            sidekicks.restore(db, key, v)
         elif kind == "sheet" and v:
             db.execute("UPDATE characters SET name = ?, data = ? WHERE id = ?", (v["name"], v["data"], int(key)))
         elif kind == "wtime":
             db.execute("UPDATE campaigns SET world_time = ? WHERE id = ?", (v, int(key)))
         elif kind in ("bookpage", "bookshelf"):          # книги: состояние страницы, место на полке (turntables/books.py)
             books_restore(kind, key, v)
+        elif kind == "brkw":          # преграда поля, по которой били (turntables/breakables.py)
+            break_restore(key, v)
         elif kind == "life" and v in CHARACTER_STATUSES:
             db.execute("UPDATE characters SET status = ? WHERE id = ?", (v, int(key)))
 
@@ -5980,12 +6319,14 @@ def capture_like(raw):
         elif kind == "item": snap.item(int(key))
         elif kind == "sheet": snap.data(int(key))
         elif kind == "place": snap.place(int(key))
+        elif kind == "pal": snap.pal(int(key))
         elif kind == "row":
             table, _, rid = key.partition(":")
             snap.row(table, int(rid))
         elif kind == "lootc": snap._add(it["k"], loot_raw(int(key)))
         elif kind == "wtime": snap.wtime(int(key))
         elif kind in ("bookpage", "bookshelf"): books_capture(snap, kind, key)
+        elif kind == "brkw": break_capture(snap, key)
     return snap.dump()
 
 
@@ -6083,7 +6424,7 @@ def can_act_char(ch, campaign=None):
 # --------------------------------------------------------------------------
 # Трекер состояния (персонажи и НПС)
 # --------------------------------------------------------------------------
-RESET_LABELS = {"short": "короткий отдых", "long": "долгий отдых", "none": "вручную"}
+RESET_LABELS = {"short": "короткий отдых", "long": "долгий отдых", "none": "вручную", "zero": "копится в деле, после долгого отдыха пуст"}
 
 
 def load_char_state(cid):
@@ -6095,7 +6436,13 @@ def load_char_state(cid):
 
 
 def save_char_state(cid, st):
+    conc_holds.saving(f"pc:{cid}", st)          # концентрация кончилась — с целей уходит то, что она держала
     row = get_db().execute('SELECT data FROM characters WHERE id=?', (cid,)).fetchone()
+    if row and st["exhaustion"] >= tracker.EXH_HALF:          # истощение меняют многие окна (еда, дорога, болезни): что оно делает с хитами и жизнью, считается здесь
+        who, said = hero_whole(cid), []
+        tracker.exhausted(st, char_ctx(who), said)
+        if said and has_request_context():
+            log_event(who["campaign_id"], said)
     if st["hp"] == 0 and st["death"]["f"] >= 3:
         # третий провал или мгновенная смерть: герой погибает сразу, «Отменить» в журнале вернёт статус
         old = get_db().execute("SELECT data FROM character_state WHERE character_id = ?", (cid,)).fetchone()
@@ -6129,6 +6476,13 @@ def load_npc_state(nid):
 
 
 def save_npc_state(nid, st):
+    conc_holds.saving(f"npc:{nid}", st)
+    if (st.get("exhaustion") or 0) >= tracker.EXH_HALF:       # как у героя (save_char_state): половина максимума хитов, на шестой степени смерть
+        row, said = get_db().execute("SELECT * FROM npcs WHERE id = ?", (nid,)).fetchone(), []
+        if row:
+            tracker.exhausted(st, npc_ctx(row), said)
+        if said and has_request_context():
+            log_event(row["campaign_id"], said, gm_only=True)          # кому видно имя НПС, здесь неизвестно — строка только Мастеру
     if st.get("form_end"):               # облик только что спал — сцена «Облик спал» (turntables/shapes.py)
         old_st = get_db().execute("SELECT data FROM npc_state WHERE npc_id = ?", (nid,)).fetchone()
         shape_revert_check(f"npc:{nid}", json.loads(old_st["data"]) if old_st else {}, st)
@@ -6149,17 +6503,25 @@ def char_ctx(ch):
     return tracker.Ctx(ch["name"], hp_max=calc["hp"], is_pc=True, level=calc["level"], con_save=calc["con_save_n"],
                        war_caster=conc_advantage(calc), presets=dnd_data.resource_presets(ch["data"], calc),
                        slots=slots, pact=pact, calc=calc, dead=ch.get("status") == "dead",
-                       hook=wound_hook(f"pc:{ch['id']}", ch.get("campaign_id")), nums=campaign_rules(ch.get("campaign_id"))["nums"])
+                       hook=wound_hook(f"pc:{ch['id']}", ch.get("campaign_id")), nums=campaign_rules(ch.get("campaign_id"))["nums"],
+                       guard=auras.guard(lambda: ch), key=f"pc:{ch['id']}")
 
 
 def npc_ctx(row):
+    pal = pal_of(row)
+    if pal:                                  # напарник: спасброски от смерти, кости хитов, ячейки и счётчики — как у героя
+        ctx = tracker.Ctx(row["name"], hp_max=pal["hp"], level=pal["dice"], con_save=pal["saves"]["con"], presets=pal["presets"], slots=pal["slots"],
+                          dead=pal_dead(row["id"]), hook=wound_hook(pal["key"], row["campaign_id"]), nums=campaign_rules(row["campaign_id"])["nums"],
+                          guard=auras.guard(lambda: auras.mate(row["campaign_id"], pal["key"])))
+        ctx.keep_conc = pal["keep_conc"]
+        return ctx
     data = json.loads(row["data"] or "{}")
     try:
         hp = int(str(data.get("hp", "")).strip())
     except ValueError:
         hp = None
     return tracker.Ctx(row["name"], hp_max=hp, is_pc=False, hook=wound_hook(f"npc:{row['id']}", row["campaign_id"]),
-                       nums=campaign_rules(row["campaign_id"])["nums"])
+                       nums=campaign_rules(row["campaign_id"])["nums"], guard=auras.guard(lambda: auras.mate(row["campaign_id"], f"npc:{row['id']}")))
 
 
 def conds_for(cid):
@@ -6171,7 +6533,7 @@ def conds_for(cid):
 def condition_view(st, cid=None):
     rules = campaign_rules(cid) if st["conditions"] else None
     return [dict(dnd_data.CONDITIONS_BY_ID[c["key"]], desc=rules_screen.text("cond/" + c["key"], rules), rounds=c["rounds"], last=c["rounds"] == 1,
-                 until=(c.get("until") or {}).get("label", ""),
+                 until=(c.get("until") or {}).get("label", ""), held=(c.get("conc") or {}).get("spell", ""),
                  save=tracker.save_label(c["save"]) if c.get("save") else "") for c in st["conditions"]]
 
 
@@ -6199,12 +6561,13 @@ def recent_track_notes(ch):
     return [r["text"] for r in rows if not r["text"].startswith(others)]
 
 
-def mark_views(st, cid, owner_id=None):
-    """Чипы меток глазами смотрящего: о недуге (болезнь, безумие) чужие видят меньше, чем хозяин героя и Мастер."""
+def mark_views(st, cid, owner_id=None, ch=None, sure=False):
+    """Чипы меток глазами смотрящего: о недуге (болезнь, безумие) чужие видят меньше, чем хозяин героя и Мастер.
+    ch — герой или auras.mate(): к меткам прибавятся ауры, которые до него достают (sure — только с известным расстоянием)."""
     me = current_user()
     eye = "gm" if is_admin() else "own" if me and owner_id and me["id"] == owner_id else "other"
     live = live_marks(st, cid)
-    return [marks_mod.view(m, eye) for m in live if marks_mod.seen(m, eye) and not marks_mod.shadow(live, m)]
+    return [marks_mod.view(m, eye) for m in live if marks_mod.seen(m, eye) and not marks_mod.shadow(live, m)] + (auras.chips(ch, st, sure) if ch else [])
 
 
 def tracker_view(ch=None, st=None, editable=False, notes=None, npc=None):
@@ -6213,11 +6576,12 @@ def tracker_view(ch=None, st=None, editable=False, notes=None, npc=None):
         st = st or load_npc_state(npc["id"])
         ctx = npc_ctx(npc)
         uid, url, name, spells = f"npc-{npc['id']}", url_for("npc_track", nid=npc["id"]), npc["name"], []
-        level, die = None, None
+        pal = pal_of(npc)                       # напарник (turntables/sidekicks.py): кости хитов, ячейки, спасброски от смерти
+        level, die = (pal["dice"], pal["die"]) if pal else (None, None)
     else:
         st = st or (tracker.normalize({}) if ch.get("masked") else load_char_state(ch["id"]))      # заглушка тайного героя — без состояния
         ctx = char_ctx(ch)
-        calc = ch["calc"]
+        calc, pal = ch["calc"], None
         uid, url, name, spells = f"pc-{ch['id']}", url_for("character_track", cid=ch["id"]), ch["name"], calc["spells"]
         level, die = calc["level"], (calc["cls"]["hit_die"] if calc["cls"] else None)
     tracker.sync_resources(st, ctx)
@@ -6232,23 +6596,23 @@ def tracker_view(ch=None, st=None, editable=False, notes=None, npc=None):
     return {
         "uid": uid, "url": url, "name": name, "is_npc": npc is not None,
         "ac_result": ac_res, "ac_x": ac_explain(ac_res) if ac_res else None,
-        "ac_effects": st.get('ac_effects', []), "ac_specs": ac_effects.SPECS,
-        "owner_id": ch["owner_id"] if npc is None else None, "level": level or "",
-        "status": ch.get("status", "") if npc is None else "",
+        "ac_effects": st.get('ac_effects', []), "ac_specs": {k: v for k, v in ac_effects.SPECS.items() if not k.startswith("spell-")},
+        "owner_id": ch["owner_id"] if npc is None else (pal or {}).get("lead"), "level": (pal["lv"] if pal else level) or "", "pal": bool(pal),
+        "status": ch.get("status", "") if npc is None else "dead" if pal and ctx.dead else "",
         "hp": hp, "hp_max": tracker.max_hp(st, ctx), "temp": st["temp"],
         "pct": max(0, min(100, round(100 * (hp or 0) / tracker.max_hp(st, ctx)))) if ctx.hp_max else 100,
-        "down": hp == 0 and npc is None, "death": st["death"], "death_dc": ctx.nums["death_dc"], "dust": bool(st.get("dust")),
+        "down": hp == 0 and (npc is None or pal is not None), "death": st["death"], "death_dc": ctx.nums["death_dc"], "dust": bool(st.get("dust")),
         "conditions": condition_view(st, (npc or ch)["campaign_id"]), "active": {c["key"]: c["rounds"] for c in st["conditions"]},
         "form": st.get("form"), "form_end": time.time() - (st.get("form_end") or 0) < 8,
         "form_end_age": round(max(0.0, time.time() - (st.get("form_end") or 0)), 2),
         "cid": (npc or ch)["campaign_id"],
-        "marks": mark_views(st, (npc or ch)["campaign_id"], None if npc else ch["owner_id"]),
+        "marks": mark_views(st, (npc or ch)["campaign_id"], (pal or {}).get("lead") if npc else ch["owner_id"], auras.mate(npc["campaign_id"], f"npc:{npc['id']}") if npc else ch),
         "shock": wound_shock_view(f"npc:{npc['id']}" if npc else f"pc:{ch['id']}", (npc or ch)["campaign_id"], st),
         "wounds": injury_view(st, f"npc:{npc['id']}" if npc else f"pc:{ch['id']}", (npc or ch)["campaign_id"]),      # длительные травмы
         "exhaustion": st["exhaustion"], "exhaustion_text": exh_levels[st["exhaustion"]],
         "exhaustion_fx": exh_levels[1:st["exhaustion"] + 1], "exh_chase": st.get("exh_chase", 0),
         "conc": st["conc"], "conc_check": st["conc_check"], "roll": st.get("roll"), "hit": st.get("hit"),
-        "con_save": dnd_data.fmt_mod(ctx.con_save if ctx.con_save is not None else 0), "war_caster": ctx.war_caster,
+        "con_save": dnd_data.fmt_mod(pal_save(pal, "con") if pal else con_bonus_of(ch) if npc is None and (st["conc_check"] or st.get("shock")) else ctx.con_save or 0), "war_caster": ctx.war_caster,
         "inspiration": st["inspiration"],
         "slots": [{"level": i + 1, "max": n + (st.get("bonus_slots") or {}).get(str(i + 1), 0), "used": min(n + (st.get("bonus_slots") or {}).get(str(i + 1), 0), st["slots_used"].get(str(i + 1), 0)),
                    "mask": tracker.slot_mask(st["slots_used"].get(str(i + 1), 0), n, st["slots_pick"].get(str(i + 1)))}
@@ -6260,12 +6624,13 @@ def tracker_view(ch=None, st=None, editable=False, notes=None, npc=None):
         "hd_back": multiclass.back_view(st, ctx.dice) if pools and editable else None,    # какие вернулись после отдыха — решает игрок
         "resources": [dict(r, idx=i, reset_label=tracker.wait_label(st, r["key"]) if r["key"] in tracker.WAIT_DICE else RESET_LABELS[r["reset"]], help=res_help[i], wait=r["key"] in tracker.WAIT_DICE,
                            day=tracker.daily_view(st, r["key"]))
-                      for i, r in enumerate(st["resources"])],
+                      for i, r in enumerate(st["resources"]) if not boons.is_boon(r["key"]) or any(p[0] == r["key"] for p in ctx.presets)],          # дар ушёл — и счётчика нет
         "presets_missing": [p[1] for p in ctx.presets if p[0] not in have_keys],
         "conc_choices": conc_choices(ch) if npc is None else [],
         "editable": editable, "notes": notes or [],
-        "x_hp": explain.hp(ch["calc"], ch["data"], ch["calc"].get("feats") or []) if npc is None else None,
-        "x_hd": explain.hit_dice(ch["calc"]) if level and die else None,
+        "x_hp": explain.hp_now(explain.hp(ch["calc"], ch["data"], ch["calc"].get("feats") or []), ctx.hp_max, tracker.max_hp(dict(st, exhaustion=0), ctx),
+                               st["exhaustion"], tracker.max_hp(st, ctx)) if npc is None else None,
+        "x_hd": explain.hit_dice(ch["calc"]) if level and die and npc is None else None,
     }
 
 
@@ -6317,9 +6682,11 @@ def character_track(cid):
 
 
 @app.route("/npc/<int:nid>/track", methods=["POST"])
-@admin_required
+@login_required
 def npc_track(nid):
     row = get_npc(nid)
+    if not pal_may(row) or not is_admin() and request.form.get("op") in ("short_rest", "long_rest"):      # напарника ведёт игрок, отдых — у Мастера
+        abort(403)
     if g.get("rk_dup"):     # повтор уже выполненного запроса: показываем, как есть сейчас
         return tracker_response({"tv": tracker_view(npc=row, st=load_npc_state(nid), editable=True, notes=[])},
                                 url_for("party", cid=row["campaign_id"]))
@@ -6330,7 +6697,9 @@ def npc_track(nid):
         tracker.mark_hit(st, *hit)
     tracker.apply(st, npc_ctx(row), request.form, notes)
     save_npc_state(nid, st)
-    log_event(row["campaign_id"], notes, kind="track", gm_only=not row["listed"], undo=snap.dump())
+    lead = pal_lead(row)
+    log_event(row["campaign_id"], notes, kind="track", gm_only=not row["listed"] and lead is None, undo=snap.dump(),
+              private_to=lead if lead and (request.form.get("op") in PRIVATE_OPS or not row["listed"] or "name" not in json.loads(row["revealed"] or "[]")) else None)
     get_db().commit()
     return tracker_response({"tv": tracker_view(npc=row, st=st, editable=True, notes=notes)},
                             url_for("party", cid=row["campaign_id"]))
@@ -6357,7 +6726,8 @@ def session_begin(cid, form):
     else:
         sid, resumed = row["id"], row["status"] == "finished"
     if not c["sandbox_user"]:           # учебные сессии (turntables/learn.py) копий не заводят: иначе они вытеснят настоящие
-        backup_db(f"сессия {number}")  # копия базы перед каждой сессией — если что-то пойдёт не так
+        if backup_db(f"сессия {number}") is None:  # копия базы перед каждой сессией — если что-то пойдёт не так
+            log_event(cid, "Копия базы перед сессией не сохранилась", kind="session", gm_only=True)
     db.execute("UPDATE sessions SET status = 'running', started_at = ?, finished_at = '' WHERE id = ?", (now(), sid))
     if c_wt is not None:
         db.execute("UPDATE sessions SET world_start = COALESCE(world_start, ?) WHERE id = ?", (c_wt, sid))
@@ -6473,7 +6843,7 @@ def undo_last(cid):
             if json.loads(row["data"])["pool"] != deal_pool(cid):
                 deal_open(cid)
         get_db().execute("UPDATE log_entries SET undone = 1, redo = ? WHERE id = ?", (after, e["id"]))
-        log_event(cid, f"↶ Отменено: {e['text']}", kind="undo", gm_only=bool(e["gm_only"]))
+        log_event(cid, f"↶ Отменено: {e['text']}", kind="undo", gm_only=bool(e["gm_only"]), private_to=e["private_to"])
         get_db().commit()
         flash(f"Отменено: {e['text']}", "ok")
     return redirect(safe_next(request.form.get("next")) if request.form.get("next") else url_for("party", cid=cid))
@@ -6499,7 +6869,7 @@ def redo_last(cid):
             notify_changed(e["undo"], [f"↷ Повторено: {e['text']}"])
         restore_snapshot(e["redo"])
         get_db().execute("UPDATE log_entries SET undone = 0, redo = NULL WHERE id = ?", (e["id"],))
-        log_event(cid, f"↷ Повторено: {e['text']}", kind="undo", gm_only=bool(e["gm_only"]))
+        log_event(cid, f"↷ Повторено: {e['text']}", kind="undo", gm_only=bool(e["gm_only"]), private_to=e["private_to"])
         get_db().commit()
         flash(f"Повторено: {e['text']}", "ok")
     return redirect(safe_next(request.form.get("next")) if request.form.get("next") else url_for("party", cid=cid))
@@ -6700,12 +7070,13 @@ def log_recap(cid, number):
 
 
 def recap_draft(cid, number):
-    """Черновик рекапа: ключевые события сессии из лога."""
+    """Черновик рекапа: ключевые события сессии из лога. Рекап читают игроки, поэтому в него идут только общие строки:
+    строк «только Мастеру» (хиты и КД врагов, спрятанные участники) и личных строк игроков в черновике нет."""
     keep = ("note", "session", "combat", "levelup", "rest", "action")
     keywords = ("без сознания", "погибает", "Бой", "уровень")
     out = []
     for r in log_rows(cid, number, gm=True):
-        if r["undone"] or r["kind"] == "undo":
+        if r["undone"] or r["kind"] == "undo" or r["gm_only"] or r["private_to"]:
             continue
         if r["kind"] in keep or any(k in r["text"] for k in keywords):
             out.append(f"- {r['ts'][11:16]} — {r['text']}")
@@ -6725,9 +7096,12 @@ def load_items(chid, kind="pc"):
     for r in rows:
         it = dict(r)
         it["data"] = json.loads(r["data"] or "{}")
-        it["summary"] = inventory.summary(it)
-        it["kind_name"] = inventory.KIND_NAMES.get(r["kind"], "")
         out.append(it)
+    if kind == "pc":
+        boons.bless_items(get_db(), chid, out)          # оружие, которое усилил дар
+    for it in out:
+        it["summary"] = inventory.summary(it)
+        it["kind_name"] = inventory.KIND_NAMES.get(it["kind"], "")
     return out
 
 
@@ -6776,20 +7150,28 @@ def end_combat_ac(cid, snap):
 
 def character_ac(ch, state=None):
     state = dict(state if state is not None else load_char_state(ch['id']))
-    if state.get('form'):         # «Дикий облик» или «Превращение»: КД — зверя
-        f = state['form']
-        return {'value': str(f['ac']), 'auto': f['ac'], 'how': f"облик «{f['name']}»: КД зверя", 'manual': False}
+    aura, aura_how = auras.armor(ch, state)
+    if state.get('form'):         # «Дикий облик» или «Превращение»: КД — зверя, и прибавки умений, которые включились с ним
+        f, tied = state['form'], {f"{m.get('src')}#{m.get('sp')}"[:40] for m in state.get('marks') or [] if m.get('end') == 'wild'}
+        plus = [e for e in state.get('ac_effects') or [] if e['key'] == 'custom' and e.get('source') in tied]
+        ac = f['ac'] + sum(e['value'] for e in plus) + aura
+        return {'value': str(ac), 'auto': ac, 'how': ''.join([f"облик «{f['name']}»: КД зверя"] + [f", {e['label']} {e['value']:+d}" for e in plus]) + aura_how, 'manual': False}
     effects = []
     for effect in state.get('ac_effects', []):
         source = effect.get('source', '')
-        if source.startswith('pc:') and effect['key'] in ac_effects.CONCENTRATION:
+        if source.startswith('pc:') and '#' not in source and effect['key'] in ac_effects.CONCENTRATION:
             try: source_state = state if int(source[3:]) == ch['id'] else load_char_state(int(source[3:]))
             except ValueError: continue
             spell = dnd_data.SPELLS_BY_ID[effect['key']]
             if (source_state.get('conc') or {}).get('spell') not in (spell['name'], spell['en']): continue
+        elif source.startswith(('pc:', 'npc:', 'en:')) and '#' in source and not source.startswith(f"pc:{ch['id']}#") \
+                and not live_ac({'marks': state.get('marks'), 'ac_effects': [effect]}, ch['campaign_id']):
+            continue            # чужая концентрация кончилась: «Вуаль сумерек» союзника уже не держит
         effects.append(effect)
     state['ac_effects'] = effects
-    auto, how = inventory.armor_class(load_items(ch['id']), ch['calc'], state)
+    items = load_items(ch['id'])
+    auto, how = ac_effects.of_features(*inventory.armor_class(items, ch['calc'], state), ch['calc'], items)
+    auto, how = auto + aura, how + aura_how
     manual = ch['data'].get('ac', '').strip()
     return {'value': manual or auto, 'auto': auto, 'how': how, 'manual': bool(manual)}
 
@@ -6815,13 +7197,15 @@ def inventory_view(ch, editable):
     weight = round(sum(i["weight"] * i["qty"] for i in items), 1)
     carry = next(a["score"] for a in calc["abilities"] if a["id"] == "str")
     rules = campaign_rules(ch["campaign_id"])         # Мастер решает, видят ли игроки вес и предупреждать ли о перегрузе
-    carry *= rules["nums"]["carry"]
+    carry_more, carry_why = inventory.carry_boost(calc)          # большой размер или «Мощное телосложение»: вдвое, как в блоке «Тело»
+    carry *= rules["nums"]["carry"] * carry_more
     return {
         "items": items, "editable": editable,
         "groups": [(name, [i for i in items if i["kind"] == k]) for k, name in inventory.KINDS if any(i["kind"] == k for i in items)],
         "attacks": char_attacks(items, calc), "crit": rules["combat"]["crit"],
         "ac": ac, "ac_how": ac_how, "attuned": attuned, "attune_limit": inventory.attunement_limit(calc, rules["attune_base"]), "attune_base": rules["attune_base"],
-        "weight": weight, "carry": carry, "carry_mul": rules["nums"]["carry"], "weight_show": is_admin() or rules["weight_show"], "overload": rules["weight_warn"] and weight > carry,
+        "weight": weight, "carry": carry, "carry_mul": rules["nums"]["carry"], "carry_boost": carry_more, "carry_why": carry_why,
+        "carry_how": f"Сила × {rules['nums']['carry']}" + (f" × {carry_more}" if carry_more > 1 else ""), "weight_show": is_admin() or rules["weight_show"], "overload": rules["weight_warn"] and weight > carry,
         "coins": [(k, label, st.get("coins", {}).get(k, 0)) for k, label in COINS],
     }
 
@@ -6871,7 +7255,7 @@ def inventory_play(inv):
 
 TOAST_TTL = 180   # секунд
 FX_TTL = 90       # секунд: столько событие для анимации ждёт тех, кто ещё не открыл страницу
-FX_MOMENTS = ("crit-hit", "tv-nat20", "tv-nat1", "tv-session-start", "shape-enter", "shape-revert", "tv-shock", "tv-wound")      # сцены одного мгновения (static/fx-moments.js): опоздавшим их показывать поздно
+FX_MOMENTS = ("crit-hit", "tv-nat20", "tv-nat1", "tv-session-start", "shape-enter", "shape-revert", "tv-shock", "tv-wound", "lyc-turn", "lyc-back", "valhalla")      # сцены одного мгновения (static/fx-moments.js): опоздавшим их показывать поздно
 FX_MOMENT_TTL = 20              # секунд: столько ждёт сцена мгновения
 FX_MOMENT_SQL = (" AND (kind NOT IN (%s) OR created_at >= datetime('now', 'localtime', '-%d seconds'))"
                  % (", ".join("'%s'" % k for k in FX_MOMENTS), FX_MOMENT_TTL))
@@ -6927,6 +7311,7 @@ def item_add(cid):
     if data["srd"] in inventory.WEAPONS and "proficient" not in request.form and request.form.get("auto_prof"):
         data["proficient"] = inventory.proficient_with(data["srd"], ch["calc"])
     item_pic_take(request.form.get, data)
+    food_aged(ch["campaign_id"], request.form, data)
     if hero_lock.locked(ch):
         return item_back(ch, ok=hero_lock.ask(ch, [{"op": "add", "name": name, "kind": kind, "qty": qty, "weight": weight, "data": data,
                                                     "unpack": bool(request.form.get("unpack") and packs_mod.contents_of(data))}]))
@@ -6985,6 +7370,7 @@ def item_edit(iid):
     else:
         name, kind, qty, weight, new = inventory.clean_item(request.form, data)
         item_pic_take(request.form.get, new)
+        food_aged(ch["campaign_id"], request.form, new)
         if name and is_admin() and request.form.get("for_all"):      # текст из справочника Мастер правит сразу у всех
             error = full_texts.item_for_all(db, row, data, name, new["notes"], current_user()["id"])
         if name and lock:
@@ -7082,19 +7468,37 @@ def npc_display(row):
     return row["name"] if "name" in revealed and row["listed"] else "???"
 
 
+def lair_name(key, cid):
+    """Название строки «Логово» в бою кампании по ключу участника, иначе None. Логово — действующее лицо окна «Действие»
+    (его ход на инициативе 20), но не цель: в список участников оно не входит."""
+    kind, _, ref = key.partition(":")
+    row = get_db().execute("SELECT m.name, m.extra FROM combatants m JOIN combats b ON b.id = m.combat_id WHERE m.id = ? AND b.campaign_id = ?"
+                           " AND m.kind = 'enemy'", (int(ref), cid)).fetchone() if kind == "en" and ref.isdigit() else None
+    return row["name"] if row and "lair" in json.loads(row["extra"] or "{}") else None
+
+
 def action_participants(c):
-    """Все, на кого можно направить действие (и кто может действовать)."""
+    """Все, на кого можно направить действие (и кто может действовать). Участников боя, спрятанных на поле, игрок не получает:
+    в таблице боя их для него нет — нет и здесь, ни именем, ни ключом. Отряд (герои, спутники, напарники) не прячется."""
     cid, admin, db = c["id"], is_admin(), get_db()
     ses = running_session(cid)
     out, seen = [], set()
+    hid = set() if admin else hidden_combatants(cid)
+    hid_npc = {r["ref_id"] for r in db.execute("SELECT m.id, m.ref_id FROM combatants m JOIN combats b ON b.id = m.combat_id"
+                                               " WHERE b.campaign_id = ? AND m.kind = 'npc'", (cid,)) if r["id"] in hid} if hid else set()
     for ch in load_characters("c.campaign_id = ?", (cid,)):
         if ch["status"] != "dead":
             out.append({"key": f"pc:{ch['id']}", "name": ch["name"], "group": "Отряд"})
             seen.add(f"pc:{ch['id']}")
     for r in db.execute("SELECT * FROM npcs WHERE campaign_id = ? ORDER BY name COLLATE NOCASE", (cid,)):
-        name = r["name"] if admin else npc_display(r)
-        if r["companion"] and (admin or r["listed"]):
+        own = pal_mine(r)
+        name = r["name"] if admin or own else npc_display(r)
+        if r["companion"] and pal_of(r) and pal_dead(r["id"]):          # погибший напарник: цель только для воскрешения, как и герой
+            seen.add(f"npc:{r['id']}")
+        elif r["companion"] and (admin or r["listed"] or own):
             out.append({"key": f"npc:{r['id']}", "name": name, "group": "Отряд"})
+            seen.add(f"npc:{r['id']}")
+        elif r["id"] in hid_npc:
             seen.add(f"npc:{r['id']}")
         elif r["in_scene"] and (admin or (r["listed"] and ses)):
             out.append({"key": f"npc:{r['id']}", "name": name, "group": "НПС в сцене"})
@@ -7102,6 +7506,8 @@ def action_participants(c):
     cb = db.execute("SELECT * FROM combats WHERE campaign_id = ?", (cid,)).fetchone()
     if cb:
         for r in combat_order(cb["id"]):
+            if r["id"] in hid and '"owner"' not in (r["extra"] or ""):        # спутник героя — из отряда, остальных спрятанных нет
+                continue
             if r["kind"] == "enemy" and '"lair"' not in (r["extra"] or ""):     # логово — не цель
                 out.append({"key": f"en:{r['id']}", "name": r["name"], "group": "Отряд" if '"owner"' in (r["extra"] or "") else "Враги в бою"})
             elif r["kind"] == "npc" and f"npc:{r['ref_id']}" not in seen:
@@ -7119,7 +7525,7 @@ DUST_RAISE = ("true-resurrection", "wish")        # после «Распада�
 
 def raise_from_dead(db, cb, t_cb, spell, t_st, t_ctx, tkey, t_pub, label, notes):
     """Заклинание воскрешения на цель. True — погибший вернулся к жизни (другие эффекты действия к нему не применяются)."""
-    if not (tkey.startswith("pc:") and (t_ctx.dead or (tracker.current_hp(t_st, t_ctx) == 0 and t_st["death"]["f"] >= 3))):
+    if not ((tkey.startswith("pc:") or pal_by_key(tkey)) and (t_ctx.dead or (tracker.current_hp(t_st, t_ctx) == 0 and t_st["death"]["f"] >= 3))):
         notes.append(f"{t_pub}: «{label}» не сработало — цель не погибла.")
         return False
     if t_st.get("dust") and spell not in DUST_RAISE:
@@ -7138,7 +7544,8 @@ def raise_from_dead(db, cb, t_cb, spell, t_st, t_ctx, tkey, t_pub, label, notes)
     if spell == "reincarnate":
         notes.append(f"{t_pub}: новое тело — раса может измениться. Мастер бросает к100 по таблице «Реинкарнации» "
                      "или выбирает сам; поправьте расу на листе героя.")
-    db.execute("UPDATE characters SET status = 'alive' WHERE id = ? AND status = 'dead'", (int(tkey[3:]),))
+    if tkey.startswith("pc:"):
+        db.execute("UPDATE characters SET status = 'alive' WHERE id = ? AND status = 'dead'", (int(tkey[3:]),))
     if spell in ("raise-dead", "resurrection"):
         notes.append(f"{t_pub}: возвращение с того света — штраф −4 к броскам атаки, спасброскам и проверкам; "
                      "после каждого долгого отдыха он уменьшается на 1.")
@@ -7195,7 +7602,7 @@ def char_abilities(ch):
     def add(name, desc, group, meta=None, of=""):
         if of and name in seen and desc not in {o["src"] for o in out if o["name"] == name}:
             name = f"{name} ({of})"          # «Божественный канал» жреца и паладина
-        if not name or name in seen or name.startswith(PASSIVE_FEATURES):
+        if not name or name in seen or name.startswith(PASSIVE_FEATURES) and not (meta or {}).get("econ"):          # «как применяется» указано прямо — умение активное
             return
         text = rules_text.plain(desc or "")
         act = classes_data.activation(name, text, meta)
@@ -7222,6 +7629,8 @@ def char_abilities(ch):
             add(t[0], t[1], "Черты расы")
     for ft in calc.get("feats") or []:
         add(ft.get("name"), ft.get("desc"), "Черты", {"fx": dnd_data.feat_fx(ft)})
+    for x in boons.actions(ch):          # дары, которые применяют сами (turntables/boons.py)
+        add(x["name"], x["desc"], boons.GROUP, {"fx": x["fx"], "econ": x["econ"]})
     for o in out:
         o.pop("src")
     return out
@@ -7274,20 +7683,57 @@ def spell_ways(ch, st=None):
     return out
 
 
+def is_hd(key):
+    """Счётчик ли это «Кости Хитов»: hd8 — сначала к8 (кость своего класса), hd — любая; ими платят умения своих классов."""
+    return bool(key) and re.fullmatch(r"hd\d*", key) is not None
+
+
+def hd_left(calc, st):
+    """Сколько Костей Хитов осталось — всех видов вместе."""
+    return sum(p["left"] for p in hit_dice_pools({"calc": calc}, st)) if calc else 0
+
+
 def spend_resource(st, ctx, key, n):
     """Списывает n единиц счётчика по ключу (счётчик класса добавляется в трекер, если его там ещё нет).
     Возвращает (подпись траты, None) или (None, текст ошибки)."""
+    if is_hd(key):
+        left, die = hd_left(ctx.calc, st), int(key[2:] or 0)
+        if left < n:
+            return None, f"Кости Хитов: осталось {left}, нужно {n}."
+        spent = [hit_die_spend({"calc": ctx.calc}, st, die) for _ in range(n)]
+        return "Кость Хитов " + ", ".join(f"к{d}" for d in spent) + f", осталось {left - n}", None
     r = next((x for x in st["resources"] if x.get("key") == key), None)
     if r is None:
         p = next((x for x in ctx.presets if x[0] == key), None)
         if p is None:
             return None, "У героя нет нужного счётчика для этого способа."
-        r = {"key": key, "name": p[1], "max": p[2], "cur": p[2], "reset": p[3]}
+        r = {"key": key, "name": p[1], "max": p[2], "cur": dnd_data.filled(p), "reset": p[3]}
         st["resources"].append(r)
     if r["cur"] < n:
         return None, f"«{r['name']}»: осталось {r['cur']}, нужно {n}."
     r["cur"] -= n
-    return f"{r['name']} −{n}", None
+    more = subclass_mech.on_spend(st, ctx, key, n) if n > 0 else ""          # «Танец огня», «Разбухшее эго»: трата сама что-то включает
+    return f"{r['name']} −{n}" + (f"; {more}" if more else ""), None
+
+
+def monster_options(out, mon, ms, st):
+    """Действия и заклинания статблока — в списки окна «Действие»: враг, спутник, напарник. ms — его колдовство (monster_spells)."""
+    from turntables.action_win import monster_line
+    for group, lst in (("", mon.get("actions")), ("легендарное: ", mon.get("legendary")),
+                       ("бонусное: ", mon.get("bonus")), ("реакция: ", mon.get("reactions"))):
+        for i, a in enumerate(lst or []):
+            if a.get("n") in ("Мультиатака", "Multiattack") and not a.get("l") or monster_spells.is_list(lst, i):
+                out["multi"] = out["multi"] or (a.get("d") or a.get("t") or "" if a.get("n") in ("Мультиатака", "Multiattack") else "")
+                continue                         # список заклинаний — на вкладке «Заклинание»
+            line, save, text = monster_line(a, mon.get("actions"))          # «Атака хвостом» дракона — числа его «Хвоста»
+            dt = re.findall(r"\) ([а-яё ]+?)(?: плюс| ·|$)", line)
+            out["monster_actions"].append({"name": group + (a.get("n") or "Действие"), "hint": line,
+                                           "dtype": dt[0].strip() if dt else "",
+                                           "econ": {"": "action", "бонусное: ": "bonus", "реакция: ": "reaction"}.get(group, "free"),
+                                           "save": save, "text": text})   # «Дыхание»: спасбросок по области; text — действие без чисел: «Телепортация»
+    if ms and ms["spells"]:                # «Использование заклинаний», «Врождённое колдовство»
+        out["spells"], out["slots"], out["spell_attack"] = monster_spells.cast_info(ms, st)
+        out["mon_spells"] = ms
 
 
 def actor_options(key, cid):
@@ -7298,28 +7744,13 @@ def actor_options(key, cid):
                "monster_actions": [], "statblock": None, "multi": ""}
         if kind == "en" and ref.isdigit():
             row = get_db().execute("SELECT monster, extra, state FROM combatants WHERE id = ?", (int(ref),)).fetchone()
-            mon = bestiary.get(row["monster"], get_db()) if row and row["monster"] else None
-            if mon is None and row is not None and row["extra"]:
-                mon = json.loads(row["extra"]).get("sb")          # спутник со статблоком из листа героя
+            ex = json.loads(row["extra"] or "{}") if row else {}
+            mon = ex.get("sb") or (bestiary.get(row["monster"], get_db()) if row and row["monster"] else None)          # sb — спутник со статблоком из листа героя
             if mon:
-                from turntables.action_win import monster_line
-                out["statblock"] = url_for("bestiary_view", ref=row["monster"])
-                for group, lst in (("", mon.get("actions")), ("легендарное: ", mon.get("legendary")),
-                                   ("бонусное: ", mon.get("bonus")), ("реакция: ", mon.get("reactions"))):
-                    for i, a in enumerate(lst or []):
-                        if a.get("n") in ("Мультиатака", "Multiattack") and not a.get("l") or monster_spells.is_list(lst, i):
-                            out["multi"] = out["multi"] or (a.get("d") or a.get("t") or "" if a.get("n") in ("Мультиатака", "Multiattack") else "")
-                            continue                         # список заклинаний — на вкладке «Заклинание»
-                        line, save, text = monster_line(a, mon.get("actions"))          # «Атака хвостом» дракона — числа его «Хвоста»
-                        dt = re.findall(r"\) ([а-яё ]+?)(?: плюс| ·|$)", line)
-                        out["monster_actions"].append({"name": group + (a.get("n") or "Действие"), "hint": line,
-                                                       "dtype": dt[0].strip() if dt else "",
-                                                       "econ": {"": "action", "бонусное: ": "bonus", "реакция: ": "reaction"}.get(group, "free"),
-                                                       "save": save, "text": text})   # «Дыхание»: спасбросок по области; text — действие без чисел: «Телепортация»
-                ms = monster_spells.parse(mon)        # «Использование заклинаний», «Врождённое колдовство»
-                if ms and ms["spells"]:
-                    out["spells"], out["slots"], out["spell_attack"] = monster_spells.cast_info(ms, tracker.normalize(json.loads(row["state"] or "{}")))
-                    out["mon_spells"] = ms
+                out["statblock"] = companion_sheet(ex, row["monster"]) or url_for("bestiary_view", ref=row["monster"])
+                monster_options(out, mon, monster_spells.parse(mon), tracker.normalize(json.loads(row["state"] or "{}")))
+        elif kind == "npc":
+            pal_options(out, key, cid)            # напарник: его статблок, умения класса, заклинания, счётчики
         return out
     ch = get_character(int(ref))
     tv = tracker_view(ch)
@@ -7332,7 +7763,7 @@ def actor_options(key, cid):
                             for x in (beast or {}).get("actions") or [] if x.get("n") not in ("Мультиатака", "Multiattack") or x.get("l")],
         "form": form,
         "is_pc": True, "ch": ch,
-        "weapons": char_attacks(items, ch["calc"]),
+        "weapons": lyc_weapons(ch, char_attacks(items, ch["calc"])),
         # R24: только то, что можно наложить сейчас — заговоры, известные, подготовленные, «всегда подготовленные»,
         # заклинания умений и ритуалы из книги волшебника; остальная книга и неподготовленный список класса — нет
         "spells": [dict(sp, ways=ways[sp["id"]]) for sp in ch["calc"]["spells"] if sp["castable"]],
@@ -7342,7 +7773,7 @@ def actor_options(key, cid):
         "bag": [i for i in medkit_show(items) if i["qty"] > 0 and (i["kind"] != "weapon" or i["data"].get("charges_max"))],
         "resources": [r for r in tv["resources"] if r["cur"] > 0], "res_all": tv["resources"],
         "slots": [x for x in tv["slots"] if x["max"] - x["used"] > 0], "pact": tv["pact"],
-        "spell_attack": ch["calc"]["spell"], "atk_minus": marks_mod.plain_mods(load_char_state(ch["id"]).get("marks"), "atk"),     # глазная гниль: −1 к атакам
+        "spell_attack": dnd_data.innate_spell(ch["calc"]), "atk_minus": marks_mod.plain_mods(load_char_state(ch["id"]).get("marks"), "atk"),     # глазная гниль: −1 к атакам
         "abilities": char_abilities(ch), "conc_choices": conc_choices(ch, items),
     }
 
@@ -7355,6 +7786,9 @@ def can_act_key(key, c):
         r = get_db().execute("SELECT * FROM combatants WHERE id = ?", (int(ref),)).fetchone()
         ch = companion_owner(c["id"], r) if r is not None else None
         return bool(ch and ch["owner_id"] == current_user()["id"] and players_can_act(c))
+    if kind == "npc" and ref.isdigit():         # напарник: действует игрок, который его ведёт
+        r = get_db().execute("SELECT * FROM npcs WHERE id = ? AND campaign_id = ?", (int(ref), c["id"])).fetchone()
+        return bool(r is not None and pal_mine(r) and players_can_act(c))
     if kind != "pc" or not ref.isdigit():
         return False
     row = get_db().execute("SELECT owner_id, campaign_id FROM characters WHERE id = ?", (int(ref),)).fetchone()
@@ -7369,18 +7803,21 @@ def action(cid):
     if not can_act_key(actor_key, c):
         abort(403)
     if not is_admin():
-        ch = get_character(int(actor_key.split(":")[1]))
-        if tracker.current_hp(load_char_state(ch["id"]), char_ctx(ch)) == 0:
+        who = subject_by_key(actor_key, cid, Snapshot())
+        if who and tracker.current_hp(who[0], who[1]) == 0:
             abort(403, "Персонаж без сознания и не может действовать.")
     back = safe_next(request.values.get("next")) if request.values.get("next") else url_for("party", cid=cid) + "#combat"
     parts = action_participants(c)
     names = {p["key"]: p["name"] for p in parts}
-    if actor_key not in names:
+    actor_name = names.get(actor_key) or lair_name(actor_key, cid)      # логово действует само, но целью не бывает: в names его нет
+    if not actor_name:
         abort(404)
     fallen = [{"key": f"pc:{ch['id']}", "name": ch["name"]}          # павшие — цели только для заклинаний воскрешения
               for ch in load_characters("c.campaign_id = ?", (cid,)) if ch["status"] == "dead"]
+    fallen += [{"key": p["key"], "name": r["name"] if is_admin() or pal_mine(r) else npc_display(r)} for r, p in party_pals(cid)
+               if pal_dead(r["id"]) and (is_admin() or r["listed"] or pal_mine(r))]
     opts = actor_options(actor_key, cid)
-    if not opts["is_pc"]:            # у врагов и НПС нет листа заклинаний: заклинания, которые сайт применяет сам
+    if not opts["is_pc"] and not opts.get("pal"):            # у врагов и НПС нет листа заклинаний: заклинания, которые сайт применяет сам
         own = {sp["id"] for sp in opts["spells"]}           # и заклинания из статблока врага (turntables/monster_spells.py)
         opts["spells"] = opts["spells"] + [sp for sp in spell_npc_list() if sp["id"] not in own]
     if request.method == "GET":
@@ -7404,9 +7841,14 @@ def action(cid):
         for w in opts["weapons"]:              # «Оружие дыхания» и подобное: не бросок атаки, а спасбросок целей
             w["save"] = action_weapon_save(w)
         cast_mod = action_cast_numbers(opts)   # модификатор заклинателя — прибавку к лечению считает сайт
-        return render_template("action.html", c=c, mh=mh, mh_name=names.get(request.args.get("t", ""), "") if mh else "", actor_key=actor_key, actor_name=names[actor_key], parts=parts,
+        me_st = (subject_by_key(actor_key, cid, Snapshot()) or [{}])[0]
+        conc_name = str((me_st.get("conc") or {}).get("spell") or "")
+        conc_sp = next((sp for sp in opts["spells"] if sp["name"].lower() == conc_name.lower()), None)
+        fired = next((dict(m, sp=sp["name"]) for sp in opts["spells"] for m in [combat_spell_adds.fired(me_st, sp)] if m), None) if off_turn or request.args.get("paid") == "1" else None
+        sa_st = load_char_state(opts["ch"]["id"]) if opts.get("is_pc") and (opts["ch"]["calc"].get("fx") or {}).get("spell_add") else None
+        return render_template("action.html", c=c, mh=mh, mh_name=names.get(request.args.get("t", ""), "") if mh else "", actor_key=actor_key, actor_name=actor_name, parts=parts,
                                fallen=fallen, raise_spells=list(RAISE_SPELLS) + list(spell_fallen_only), spell_auto=spell_hints, contagion_ills=contagion.ILLS,
-                               actor_conc=((subject_by_key(actor_key, cid, Snapshot()) or [{}])[0].get("conc") or {}).get("spell", ""),
+                               actor_conc=conc_name, fired=fired, conc_level=combat_spell_adds.held_level(me_st, conc_sp),
                                last={"label": last["label"], "data": json.loads(last["data"])} if last else None,
                                opts=opts, econ=econ, in_combat=bool(cb), off_turn=off_turn, back=back, paid=request.args.get("paid") == "1" and bool(econ.get("reaction")), effects=EFFECTS, ko_hp=ko_hp,
                                chain=request.args.get("chain", "") if re.fullmatch(r"\d/\d", request.args.get("chain", "")) else "",
@@ -7416,13 +7858,14 @@ def action(cid):
                                                               "conc": sp["concentration"], "time": sp["time"],
                                                               "ritual_only": bool(sp.get("ritual_only")),
                                                               "ways": [{"id": w["id"], "text": w["text"], "slot": w["slot"],
-                                                                        "left": w.get("cur"), "n": w["n"], "res": w["res"], "econ": w.get("econ", "")} for w in sp["ways"]],
+                                                                        "left": w.get("cur"), "n": w["n"], "res": w["res"], "econ": w.get("econ", ""), "lv": w.get("lv", 0)} for w in sp["ways"]],
                                                               "rounds": dnd_data.concentration_rounds(sp["duration"]),
-                                                              "gift": action_with_mod(opts, hero_gifts.nums(opts["ch"]["calc"], sp["id"], "gift")) if opts.get("is_pc") else None,
-                                                              "cls": action_with_mod(opts, hero_gifts.nums(opts["ch"]["calc"], sp["id"], "slot")) if opts.get("is_pc") and opts["ch"]["calc"].get("classes") else None,
+                                                              "gift": action_with_mod(opts, hero_gifts.nums(opts["ch"]["calc"], sp["id"], "gift", sa_st)) if opts.get("is_pc") else None,
+                                                              "cls": action_with_mod(opts, hero_gifts.nums(opts["ch"]["calc"], sp["id"], "slot", sa_st)) if opts.get("is_pc") and (opts["ch"]["calc"].get("classes") or (opts["ch"]["calc"].get("fx") or {}).get("spell_add")) else None,
+                                                              "adds": spell_adds(opts["ch"]["calc"], dnd_data.SPELLS_BY_ID[sp["id"]], spell_numbers_cast(sp["id"]), sa_st) if opts.get("is_pc") and (opts["ch"]["calc"].get("fx") or {}).get("spell_add") else pal_spell_adds(opts["pal"], dnd_data.SPELLS_BY_ID[sp["id"]], spell_numbers_cast(sp["id"])) if opts.get("pal") else [],
                                                               "crit": spell_can_crit(sp["id"], spell_numbers_cast(sp["id"])),
                                                               "keep": spell_save_keeps(sp["id"], spell_numbers_cast(sp["id"])),
-                                                              "nums": spell_numbers_cast(sp["id"]),
+                                                              "nums": spell_marks_homebrew.hd_nums(sp["id"], spell_numbers_cast(sp["id"]), opts["ch"]["calc"] if opts.get("is_pc") else None),
                                                               "mm": metamagic_fits(sp, spell_numbers_cast(sp["id"])) if opts.get("is_pc") else []}
                                                              for sp in opts["spells"]],
                                caster_level=opts["ch"]["calc"]["level"] if opts.get("is_pc") else (opts.get("mon_spells") or {}).get("level") or 1,
@@ -7434,6 +7877,8 @@ def action(cid):
     if not actor:
         abort(404)
     a_st, a_ctx, a_save, a_gm, a_pub, a_cb = actor
+    if opts.get("pal"):
+        tracker.sync_resources(a_st, a_ctx)          # счётчики напарника — в том же порядке, что в окне
     # чем цели отличались до заклинания: «Контрзаклинание» вернёт разницу (turntables/counterspell.py)
     cast_before = cast_look(cid, [actor_key] + [k for k in f.getlist("target") if k in names]) if f.get("type") == "spell" and a_cb else {}
     def toi(v, d=0):
@@ -7475,9 +7920,21 @@ def action(cid):
     # ци; ячейка тратится, только если способ её требует
     cast_sp = next((sp for sp in opts["spells"] if sp["id"] == src_spell), None) if opts["is_pc"] and src_spell else None
     way = next((w for w in cast_sp["ways"] if w["id"] == f.get("cast_way")), None) if cast_sp and f.get("cast_way") else None
-    gift_nums = hero_gifts.nums(opts["ch"]["calc"], src_spell, way and way["id"]) if cast_sp else None
+    gift_nums = hero_gifts.nums(opts["ch"]["calc"], src_spell, way and way["id"], load_char_state(opts["ch"]["id"])) if cast_sp else None
     if gift_nums:
         opts["spell_attack"] = gift_nums        # Сл и атака — от характеристики, с которой Мастер дал заклинание
+    # повтор под своей концентрацией (следующий ход «Лунного луча»): заплачено при накладывании, круг — тот же
+    # или подготовленное заклинание, которое сработало: ячейка ушла ещё при подготовке («fired» — метка, с которой открыли окно)
+    any_sp = dnd_data.SPELLS_BY_ID.get(src_spell) if kind == "spell" and not slot and not f.get("conc") else None
+    fired, holds = combat_spell_adds.fired(a_st, any_sp), bool(any_sp and any_sp["concentration"] and combat_spell_adds.held(a_st, any_sp))
+    if fired and not holds and f.get("fired") != fired["id"]:
+        fired = None
+    again, fired_lv = bool(fired or holds), (fired or {}).get("lv") or 0
+    again_lv = (fired_lv if fired else combat_spell_adds.held_level(a_st, any_sp)) if again else 0
+    if fired:
+        marks_mod.remove(a_st, fired["id"])
+    if again:
+        way = None
     if way and way["slot"] != "manual":
         if way["slot"] == "pact":
             slot = "pact"
@@ -7491,10 +7948,11 @@ def action(cid):
                 problems.append(err)
             else:
                 spends.append(spent)
+    way_lv = (way or {}).get("lv") or 0          # заклинание монаха, усиленное лишними ци: круг без ячейки
     msp = next((sp for sp in opts["spells"] if sp["id"] == src_spell and sp.get("mon")), None) if not opts["is_pc"] and src_spell else None
     if msp and msp["mon"]["use"] != "slot":
         slot = ""                    # заклинание существа «неограниченно» или «N/день»: ячейка не тратится
-        if msp["mon"]["use"] == "day":
+        if msp["mon"]["use"] == "day" and not again:
             spent, err = monster_spells.spend_day(a_st, msp)
             (problems if err else spends).append(err or spent)
     if slot == "pact" and opts.get("pact"):
@@ -7511,10 +7969,12 @@ def action(cid):
         else:
             a_st["slots_used"][str(lvl)] = a_st["slots_used"].get(str(lvl), 0) + 1
             spends.append(f"ячейка {lvl} круга")
+    if cast_sp and not problems:             # магия крови: заклинание берёт ещё и кости хитов
+        spell_blood(cast_sp, slot or str(fired_lv or ""), way, opts, a_st, a_ctx, spends, problems)
     meta = None
     if cast_sp and f.get("mm"):              # метамагия (turntables/metamagic.py): дальше действует форма с её поправками
         meta, m_problems, m_spends = metamagic_read(cid, opts, f, cast_sp, int(slot) if slot.isdigit() else opts["pact"]["level"] if slot == "pact" and opts.get("pact")
-                                                    else cast_sp["level"], a_st, a_ctx)
+                                                    else again_lv or cast_sp["level"], a_st, a_ctx)
         f = meta["form"] if meta else f
         problems += m_problems
         spends += m_spends
@@ -7524,7 +7984,7 @@ def action(cid):
     rage_paid = False
     if raging and a_st["toggles"].get("rage"):
         problems.append("Ярость уже идёт, вторая не потрачена. Закончить её можно переключателем «Ярость» в броске атаки.")
-    if f.get("res_idx", "") != "" and opts["is_pc"]:
+    if f.get("res_idx", "") != "" and (opts["is_pc"] or opts.get("pal")):
         i, n = toi(f.get("res_idx"), -1), max(1, toi(f.get("res_n"), 1))
         if 0 <= i < len(a_st["resources"]):
             r = a_st["resources"][i]
@@ -7563,6 +8023,8 @@ def action(cid):
             spends.append(f"{row['name']} −{n}")
     if kind == "common" and f.get("common") == "disarm":        # «Выбить оружие»: проверить форму до записи (turntables/disarm.py)
         problems += [e_ for e_ in (disarm_attempt(cid, actor_key, f)[1],) if e_]
+    elif kind == "common":                                      # манёвры и толчок вбок: включены ли, есть ли цель и кости (turntables/stunts.py)
+        problems += [e_ for e_ in (stunt_problem(cid, actor_key, f),) if e_]
     if kind == "attack" and f.get("atk_id"):        # яд на клинке или в укусе отмечен, а кости не вписаны (turntables/poisons.py)
         problems += poison_problems(cid, actor_key, f)
         problems += charge_problems(cid, actor_key, f)       # заряды посоха: не больше, чем осталось
@@ -7618,15 +8080,19 @@ def action(cid):
         subclass_mech.apply(mech, mech_opt, f, a_st, a_ctx, actor_key, gm_notes if a_gm else pub_notes, a_cb)
     if kind == "spell" and opts["is_pc"] and not problems:      # ограждение — «Магическая защита» создаётся или восполняется
         subclass_mech.on_spell(opts["ch"]["calc"], a_st, a_ctx, src_spell,
-                               int(slot) if slot.isdigit() else opts["pact"]["level"] if slot == "pact" and opts.get("pact") else 0,
-                               gm_notes if a_gm else pub_notes)
+                               int(slot) if slot.isdigit() else opts["pact"]["level"] if slot == "pact" and opts.get("pact") else fired_lv,
+                               gm_notes if a_gm else pub_notes, by_slot=bool(slot))
     hd_use(cid, actor_key, opts, f, way, a_st, a_ctx, a_pub, names, snap, pub_notes, gm_notes, gm_notes if a_gm else pub_notes)
-    if raging and rage_on(cid, opts["ch"], actor_key, a_st):         # Путь дикой магии
+    if raging and rage_on(cid, opts["ch"], actor_key, a_st, pub_notes):         # Путь дикой магии
         pub_notes.append(f"{a_pub}: всплеск дикости — ждём к8")
     # --- концентрация ---
     if f.get("conc") and f.get("conc_spell"):
         tracker.start_concentration(a_st, a_ctx, f.get("conc_spell"), toi(f.get("conc_rounds"), None) or None,
                                     gm_notes if a_gm else pub_notes)
+        if kind == "spell" and (slot or way_lv) and (a_st["conc"] or {}).get("spell") == f.get("conc_spell"):          # круг ячейки: урон зоны на поле растёт с ним
+            a_st["conc"]["lvl"] = int(slot) if slot.isdigit() else way_lv or (opts.get("pact") or {}).get("level") or 0
+    held = conc_holds.link(actor_key, a_st, src_spell) if f.get("conc") and (a_st["conc"] or {}).get("spell") == (f.get("conc_spell") or "").strip()[:80] \
+        else None          # состояние цели от этого заклинания держится, пока держится концентрация (turntables/conc_holds.py)
     # --- экономия действий ---
     econ_slot = f.get("econ", "action")
     behind = kind == "attack" and mark_strike(cid, actor_key, f.get("mh"), done=True)        # «Пометка»: удар вслед реакцию не тратит
@@ -7659,6 +8125,7 @@ def action(cid):
     crit_mode = combat_rules_of(cid)["crit"] if effect == "damage" and (f.get("crit") or atk and atk["crit"]) else "dice"      # как считать крит — настройка кампании
     dmg_parts = damage_parts(f, toi(f.get("amount")), crit_mode) if effect == "damage" else []       # «+ ещё вид»: урон из частей
     dmg_total = sum(p["n"] for p in dmg_parts)
+    one_key, one_more = spell_one_add(cid, f, dmg_parts, src_spell) if kind == "spell" and dmg_parts and f.get("one_to") else ("", [])       # «Сияющая душа»: одной из целей
     dmg_magic = source_magical(actor_key, cid, f.get("src_sel", ""), kind)
     dtype_all = ", ".join(dict.fromkeys([dtype] * bool(dtype) + [p["ru"] for p in dmg_parts[1:] if p["ru"]]))[:60]
     cond = f.get("cond", "")
@@ -7692,6 +8159,7 @@ def action(cid):
             atk["target"] = atk["redirect"]
         if atk["target"] not in target_keys:              # и промах тоже — в лог «промах»
             target_keys.append(atk["target"])
+    things, target_keys = break_split(f, atk, target_keys)          # предметы и преграды — отдельно (turntables/breakables.py)
     if ac_key and not target_keys:
         target_keys=[actor_key]
     if spell_key == 'shield': target_keys=[actor_key]
@@ -7712,7 +8180,7 @@ def action(cid):
 
     gs_text, gs_id = "", None
     cast_lvl = (int(slot) if slot.isdigit() else opts["pact"]["level"] if slot == "pact" and opts.get("pact")
-                else (dnd_data.SPELLS_BY_ID.get(src_spell) or {}).get("level", 0)) if kind == "spell" else 0
+                else way_lv or again_lv or (dnd_data.SPELLS_BY_ID.get(src_spell) or {}).get("level", 0)) if kind == "spell" else 0
     spell_keys = [k for k in target_keys if k in names]          # цели заклинания — для триггеров подкласса после него
     if f.get("gs_on") and f.get("gs_ab") in tracker.SAVE_ABILITIES and kind != "attack" and effect in ("damage", "none"):
         gs_keys = [k for k in target_keys if k in names]          # спасброски по области (1.9): урон и состояние — после бросков
@@ -7728,20 +8196,24 @@ def action(cid):
             gs_id, gs_text = group_save_create(cid, actor_key, a_pub, label or what_of(kind), f.get("gs_ab"), max(1, min(40, dc)),
                                            gs_half and not gs_keep, dmg_parts, dtype_all, cond if cond in dnd_data.CONDITIONS_BY_ID else "",
                                            gs_keys, dmg_magic or kind == "spell", spell=kind == "spell", sp=src_spell,
-                                           cond_opt=cond_terms() if cond in dnd_data.CONDITIONS_BY_ID else None,
-                                           mark=subclass_mech.fail_mark(mech, actor_key, a_pub),      # «Изгнание нечистого» — при провале
+                                           cond_opt=cond_terms() + (held,) if cond in dnd_data.CONDITIONS_BY_ID else None,
+                                           mark=subclass_mech.fail_mark(mech, actor_key, a_pub) or speed_effects.fail_mark(src_spell, actor_key, a_pub),      # «Изгнание нечистого» — при провале
                                            reap=subclass_triggers.reap(opts["ch"]["calc"], src_spell, cast_lvl)
                                            if kind == "spell" and opts["is_pc"] else 0,       # «Мрачная жатва»
-                                           tweak=metamagic_tweak(meta), ext=bool(meta and meta["ext"]), keep=gs_keep and bool(dmg_parts))
+                                           tweak=spell_adds_tweak(metamagic_tweak(meta), one_key, one_more), ext=bool(meta and meta["ext"]), keep=gs_keep and bool(dmg_parts), area=toi(f.get("aoe"), 0))
             target_keys = []
+            if kind == "spell":
+                spell_save_note(gs_id, src_spell, f, cast_lvl, a_ctx)
+    if toi(f.get("aoe"), 0) and not gs_id:          # область с поля применена сразу, без списка спасбросков
+        vtt_area_done(cid, toi(f.get("aoe"), 0))
     boom_id, boom_text = spell_burst_ask(cid, f, opts, actor_key, a_pub, label or "Заклинание", src_spell, cast_lvl, names, meta) if kind == "spell" else (None, "")
     if src_spell in RAISE_SPELLS or src_spell in spell_fallen_only:
         names.update({p["key"]: p["name"] for p in fallen})
-    se = spell_cast(cid, f, opts, actor_key, a_pub, a_cb, cur_turn_cb, slot, src_spell, target_keys, names, snap) \
+    se = spell_cast(cid, f, opts, actor_key, a_pub, a_cb, cur_turn_cb, slot or str(way_lv or again_lv or ""), src_spell, target_keys, names, snap) \
         if kind == "spell" else None          # заклинание, которое сайт применяет сам (turntables/spell_effects.py)
     if se and se.get("sp") in spell_force_heal:
         effect = "heal"
-    killed, healed = [], []          # для «Мрачной жатвы», «Благословенного целителя» (turntables/subclass_triggers.py) и ножа Ракдосов
+    killed, healed, foes_down = [], [], []          # для «Мрачной жатвы», «Благословенного целителя» (turntables/subclass_triggers.py) и ножа Ракдосов
     for tkey in target_keys:
         if tkey not in names:
             continue
@@ -7774,13 +8246,15 @@ def action(cid):
         half = bool(f.get(f"half_{tkey}")) and f.get("gs_half") != "all"
         t_mod, t_knocked = hit_mod, False
         own_amount = f.get(f"amt_{tkey}") not in (None, "")
-        dcalc = target_damage(cid, tkey, dmg_parts, dmg_magic, half, extra=atk.get("resist") or () if atk and tkey == atk["target"] else ()) if dmg_parts and not own_amount and not hit_manual else None
+        t_parts = spell_adds_grown(dmg_parts, one_more) if tkey == one_key else dmg_parts
+        dcalc = target_damage(cid, tkey, t_parts, dmg_magic, half, extra=atk.get("resist") or () if atk and tkey == atk["target"] else subclass_triggers.peace_resist(cid, tkey, actor_key) if effect == "damage" else (),
+                               spell=kind == "spell") if dmg_parts and not own_amount and not hit_manual else None
         if dcalc:            # сопротивления, уязвимости и иммунитеты цели (1.10)
             amount, t_mod = dcalc["total"], dcalc["mod"]
             if dcalc["changed"] or len(dmg_parts) > 1 or dcalc["warn"]:
                 gm_notes.append("Расчёт урона — " + dcalc["text"] + (f" ⚠ {dcalc['warn']}" if dcalc["warn"] else ""))
         else:
-            amount = max(0, toi(f.get(f"amt_{tkey}"), dmg_total if dmg_parts else toi(f.get("amount"))))
+            amount = max(0, toi(f.get(f"amt_{tkey}"), sum(p["n"] for p in t_parts) if dmg_parts else toi(f.get("amount"))))
             if own_amount:
                 amount = combat_rules.crit_total(amount, crit_mode, sum(crit_maxes(f)))
             if half:
@@ -7805,6 +8279,9 @@ def action(cid):
         cleave_need = cleave_room(t_st, t_ctx) if melee_hit and (tkey == atk["target"] if atk else len(target_keys) == 1) else None      # «Рассечение»
         if effect == "damage" and hit_kind and t_mod == "i" and not amount:      # иммунитет: хитов не убыло, но анимации «удар отражён» нужен след удара
             tracker.mark_hit(t_st, hit_kind, hit_sub, hit_types, hit_crit, "i")
+        echo = atk.get("echo") if atk and tkey == atk["target"] and effect == "damage" and amount else None      # реакция цели, которой нужен сам урон
+        if echo:
+            amount = subclass_mech.echo_before(cid, echo, amount, t_st, t_ctx, notes)
         if effect == "damage" and amount:
             if kind == 'attack': t_st['ac_effects']=[e for e in t_st.get('ac_effects',[]) if e['key']!='brittle-shell']
             if hit_kind:      # чем нанесён удар — для анимаций карточки (fx_hits.py)
@@ -7812,9 +8289,22 @@ def action(cid):
             hurt = None
             if not atk and tkey != actor_key and (t_ctx.is_pc or reaction_ally(cid, tkey, actor_key)):      # урон без броска атаки: реакция героя вернёт лишнее (reactions.hurt_done)
                 hurt = [{"n": p["n"], "dt": p["dt"]} for p in dcalc["rows"]] if dcalc else [{"n": amount, "dt": combat_rules.dtype_id(dtype_all)}]
-                hurt_by = {"key": actor_key, "name": a_pub, "spell": src_spell}
+                hurt_by = {"key": actor_key, "name": a_pub, "spell": src_spell, "magic": kind == "spell"}
                 hurt = (hurt_offers(cid, tkey, hurt, dmg_magic, hurt_by), hurt, (tracker.current_hp(t_st, t_ctx), int(t_st.get("temp") or 0)))
-            tracker.apply(t_st, t_ctx, _OpForm(op="damage", n=amount), notes)
+            mine = not atk or tkey == atk["target"]          # крит известен про цель броска атаки; без броска — только отмеченный
+            tracker.apply(t_st, t_ctx, _OpForm(op="damage", n=amount, crit=True if hit_crit and mine else False if atk and mine else None), notes)
+            for d_name, part in (opts.get("drain") or ()) if atk and tkey == atk["target"] else ():          # «Вытягивание жизни»: лечение на нанесённый урон
+                if int(amount * part):
+                    d_notes = []
+                    tracker.apply(a_st, a_ctx, _OpForm(op="heal", n=int(amount * part)), d_notes)
+                    pub_notes.append(f"{a_pub}: «{d_name}» — лечение {int(amount * part)}.")
+                    a_save()
+            if echo and subclass_mech.echo_after(echo, amount, t_st, t_ctx, (a_st, a_ctx, a_pub), notes):
+                a_save()
+                if a_cb and cb is not None:
+                    check_defeat(db, cb, a_cb, a_st, a_ctx)
+            if t_ctx.is_pc:
+                subclass_mech.hurt_kinds(t_st, t_ctx, dcalc["rows"] if dcalc else [{"n": amount, "dt": combat_rules.dtype_id(dtype_all)}], notes)
             if hurt and hurt[0]:
                 hurt_done(cid, tkey, hurt[0], hurt[1], dmg_magic, label or what_of(kind), hurt[2], amount, hurt_by)
             if hit_crit:     # крит — повод для «Длительной травмы» (turntables/injuries.py)
@@ -7823,14 +8313,21 @@ def action(cid):
                 t_knocked = knock_out(t_st, t_ctx, t_ctx.is_pc, notes)
             if hp_before and not t_knocked and tkey != actor_key and subclass_triggers.dead_now(t_st, t_ctx):
                 killed.append(t_pub)
+                foes_down.append(subclass_triggers.foe_kind(combat_creature(tkey, cid)))
         elif effect == "heal" and amount:
+            if kind == "spell" and t_ctx.is_pc and combat_rules.fx_of(t_ctx.calc).get("healed"):          # «Гуще, чем вода»: магия лечит вас сильнее
+                plus = sum(x["n"] for x in t_ctx.calc["fx"]["healed"])
+                amount += plus
+                notes.append(f"{t_pub}: «{t_ctx.calc['fx']['healed'][0]['name']}» — лечение больше на {plus}.")
             tracker.apply(t_st, t_ctx, _OpForm(op="heal", n=amount), notes)
             healed.append(tkey)
         elif effect == "temp" and amount:
             tracker.apply(t_st, t_ctx, _OpForm(op="temp", n=amount), notes)
+        if amount and effect in ("damage", "heal"):      # временные хиты вслед за уроном или лечением (turntables/subclass_triggers.py)
+            mech_after(opts, mech, kind, effect, amount, t_st, t_ctx, healed == [tkey], notes)
         if cond in dnd_data.CONDITIONS_BY_ID and tkey not in saved_keys:
             rounds, until, save = cond_terms()
-            tracker.add_condition(t_st, t_ctx, cond, rounds, until, notes, save)
+            tracker.add_condition(t_st, t_ctx, cond, rounds, until, notes, save, None, held)
         spell_after(se, tkey, t_st, t_ctx, t_pub, effect, amount, half, notes)      # «Распад», «Поражение», «Полное исцеление»…
         if lay_on:
             lay_on = False                      # одно касание — одно существо
@@ -7862,35 +8359,55 @@ def action(cid):
         elif half or tkey in saved_keys:
             piece += " (спасся)"
         tparts.append(piece)
+    if things:
+        break_strike(cid, things, f, {"actor": actor_key, "kind": kind, "effect": effect, "parts": dmg_parts, "magic": dmg_magic, "atk": atk, "spell": src_spell,
+                                      "one": (one_key, one_more), "grown": spell_adds_grown, "miss": man_miss, "mode": crit_mode}, snap, tparts, pub_notes, gm_notes)
     if addon_names and opts["is_pc"] and atk["target"] in names:
         if hit_heal(cid, f, opts, atk["target"], dmg_magic, a_st, a_ctx, gm_notes if a_gm else pub_notes):      # «Хватка алчности»
             a_save()
+        opts["struck"] = dmg_parts          # «Смертельный удар»: провал — весь этот урон ещё раз
         pub_notes += hit_saves(cid, actor_key, a_pub, f, opts, atk["target"], a_cb, cur_turn_cb, dmg_magic, snap)      # «Удар великанов»: спасбросок цели
     venom_ask = poison_ask(cid, atk["target"], venom, snap, pub_notes, gm_notes) if venom and atk["target"] in names else None      # спасбросок цели
     if atk and atk["hit"] and atk["target"] in names:
+        group_save_counter(cid, actor_key, atk["target"], pub_notes)          # «Контратака убийцы»: попал — спасбросок успешен
         ill_bite(cid, actor_key, f.get("src_sel", ""), atk["target"], snap)          # заразный укус: полоса Мастеру
         if killed:
             kill_charge(cid, actor_key, atk, pub_notes, snap)          # ритуальный нож Ракдосов: душа убитого остаётся внутри
-    if (atk["hit"] and atk.get("melee")) if atk else (melee_hit and dmg_total):        # «Пламя Флегетоса»: попавший рядом обжигается
+    if atk["hit"] if atk else (melee_hit and dmg_total):        # «Пламя Флегетоса»: попавший рядом обжигается
         for tkey in [atk["target"]] if atk else target_keys:
-            subclass_triggers.thorns(cid, tkey, actor_key, a_pub, pub_notes)
+            subclass_triggers.thorns(cid, tkey, actor_key, a_pub, pub_notes, melee=bool(atk.get("melee")) if atk else True)
+    if opts["is_pc"] and (kind in ("attack", "spell") or effect == "damage"):        # «Эмиссар искупления»: кого тронули сами, от того не защищены
+        subclass_triggers.peace_break(cid, actor_key, target_keys, pub_notes)
     give_dice(cid, actor_key, a_pub, kind, f.get("src_sel", ""), [k for k in target_keys if k in names], opts, snap, pub_notes)   # чужие кубики (1.16)
     spell_finish(se, a_st, a_ctx, a_save, a_gm, a_cb, cb, pub_notes, gm_notes)     # лечение заклинателя, «Исцеляющий дух»
     if kind == "spell" and opts.get("is_pc") and subclass_triggers.after_spell(      # триггеры подкласса
             opts["ch"]["calc"], src_spell, cast_lvl, effect, spell_keys, actor_key, killed, healed, a_st, a_ctx, a_pub, names,
             gm_notes if a_gm else pub_notes, overchannel=f.get("overchannel") == "1"):
         a_save()
+    if killed and opts.get("is_pc") and subclass_triggers.slain(opts["ch"]["calc"], a_st, a_ctx, killed, gm_notes if a_gm else pub_notes,
+                                                                     src=next((s for s in attack_sources(actor_key, cid) if s["sel"] == f.get("src_sel")), None) if kind == "attack" else None, foes=foes_down):      # «герой добил врага»
+        a_save()
     if kind == "spell":
         cure_sought(cid, actor_key, a_pub, src_spell, snap)          # «Обнаружение болезней и яда»: ответ Мастеру
-    if kind == "spell":          # «Скороход», «Тёмное зрение»…: сайт сам не применяет — метка со сроком (turntables/clock_effects.py)
+    if kind == "spell":          # «Полёт», «Паук», «Скороход»: скорость на время (turntables/speed_effects.py)
+        spell_speed(cid, src_spell, f, cast_lvl, actor_key, (a_st, a_ctx, a_save, a_gm, a_pub, a_cb), target_keys, names, snap, gm_notes if a_gm else pub_notes,
+                    miss=set(target_keys) if man_miss else {atk["target"]} if atk and not atk["hit"] else (),
+                    nums=dict(opts.get("spell_attack") or {}, mod=action_cast_numbers(opts)))
+    elif kind == "item" and opts["is_pc"]:          # «Зелье полёта», «Крылья полёта», «Сапоги скорости»
+        item_speed(cid, f, opts["ch"], actor_key, (a_st, a_ctx, a_save, a_gm, a_pub, a_cb), target_keys, names, snap, gm_notes if a_gm else pub_notes)
+    if kind == "spell":          # «Свет», «Тёмное зрение»…: сайт сам не применяет — метка со сроком (turntables/clock_effects.py)
         spell_timer(cid, src_spell, actor_key, (a_st, a_ctx, a_save, a_gm, a_pub, a_cb), target_keys, names, atk, effect,
                     cond in dnd_data.CONDITIONS_BY_ID, snap, gm_notes if a_gm else pub_notes)
     if meta:
         metamagic_after(cid, meta, cast_sp, actor_key, (a_st, a_ctx, a_save, a_gm, a_pub, a_cb), spell_keys, names, a_pub, bool(gs_text or boom_text), snap, pub_notes)
     if kind == "spell" and opts.get("is_pc") and f.get("bombard") == "1":      # «Разрушительные заклинания»: кость урона — раз в ход
         addon_names += spell_bombard(cid, actor_key, gm_notes)
+    if kind == "spell" and opts.get("is_pc") and cast_sp and f.getlist("spadd"):          # прибавки подкласса по отметке (turntables/spell_adds.py)
+        addon_names += spell_adds_apply(cid, actor_key, opts, cast_sp, f, a_st, a_ctx, a_save, gm_notes if a_gm else pub_notes)
+    if kind == "spell" and opts.get("is_pc") and cast_sp and spell_adds_used(opts["ch"]["calc"], cast_sp, spell_numbers_cast(src_spell), a_st, f):
+        a_save()          # «Родство со стихией» у «Пылающей сферы»: одному броску, а не каждый ход
     if kind == "spell" and opts.get("is_pc") and cast_sp:                # чародей дикой магии: «Попросить к20 на волну?»
-        wild_on_spell(cid, opts["ch"], int(slot) if slot.isdigit() else (opts["pact"]["level"] if slot == "pact" and opts.get("pact") else cast_sp["level"]), src_spell)
+        wild_on_spell(cid, opts["ch"], int(slot) if slot.isdigit() else (opts["pact"]["level"] if slot == "pact" and opts.get("pact") else way_lv or cast_sp["level"]), src_spell)
     injury_heal(cid, kind, src_spell, cast_lvl, label, healed, spell_keys, (actor_key, actor), names, snap, pub_notes, gm_notes)     # магия снимает излечимые травмы
     kind_word = {"attack": "атакует", "spell": "колдует", "heal": "лечит", "item": "использует", "feature": "использует"}.get(kind, "")
     addon_names = addon_names + (meta["names"] if meta else [])
@@ -7912,7 +8429,7 @@ def action(cid):
     note = " ".join(f.get("note", "").split())[:200]
     if note:
         line += f" — {note}"
-    if kind == "spell" and actor_key.split(":")[0] in ("en", "npc") and cb is not None:      # враг колдует — «Контрзаклинание?»
+    if kind == "spell" and actor_key.split(":")[0] in ("en", "npc") and not opts.get("pal") and cb is not None:      # враг колдует — «Контрзаклинание?»
         for r_ in combat_order(cb["id"]):
             if r_["kind"] == "pc":
                 reaction_ask(cid, f"pc:{r_['ref_id']}", None, None, a_pub, spell_name=label or "—")
@@ -7920,6 +8437,8 @@ def action(cid):
         line += " → " + cast_counter(cid, actor_key, f, cast_lvl, action_cast_numbers(opts), snap, pub_notes, gm_notes)
     pass_turn_if_defeated(cid, snap, pub_notes, gm_notes)       # добили того, чей сейчас ход, — ход переходит дальше
     log_id = log_event(cid, [line] + pub_notes, kind="action", undo=snap.dump())
+    break_after(cid, log_id)                     # удар по преграде — шаг истории поля
+    stunt_after(cid, log_id)                     # удачный толчок сдвигает фишку на поле (turntables/vtt_stunt.py)
     if kind == "spell" and a_cb and cb is not None:
         cast_remember(cid, cb, actor_key, a_pub, label or "заклинание", src_spell, cast_lvl if src_spell else None, cast_before, log_id, gs_id or boom_id)
     for ev in filter(None, cev_ids):      # отмена этой записи убирает её удары из итогов боя и статистики (log_id)
@@ -7959,7 +8478,7 @@ def what_of(kind):
 REPEAT_FIELDS = ("type", "src_sel", "desc", "econ", "cast_way", "slot", "res_idx", "res_n", "use_item", "use_n", "effect", "dtype",
                  "cond", "cond_dur", "cond_rounds", "cond_save_ab", "cond_save_dc", "cond_save_when",
                  "conc", "conc_spell", "conc_rounds",
-                 "help_ally", "help_vs", "ct_target", "shove_mode", "dis_src", "dis_bonus", "dis_item")        # «Помощь» и состязания
+                 "help_ally", "help_vs", "ct_target", "shove_mode", "ct_askill", "dis_src", "dis_bonus", "dis_item")        # «Помощь» и состязания
 
 
 def remember_action(cid, actor_key, form, what, target_names):
@@ -7992,9 +8511,10 @@ def check_sheet(ch, st=None, items=None):
     feats = set(calc.get("feat_ids", []))
     conds = {c["key"] for c in st["conditions"]}
     exh = st["exhaustion"]
+    sped = {e.get("key") for e in live_ac(st, ch.get("campaign_id"))} & {"haste", "slow"}          # «Ускорение» и «Замедление» меняют и спасброски Ловкости
     cn = lambda k: dnd_data.CONDITIONS_BY_ID[k]["name"]  # noqa: E731
-    jack = multiclass.lv(calc, "bard") >= 2
-    athlete = multiclass.sub_lv(calc, "fighter", "champion") >= 7
+    jack = multiclass.lv(calc, "bard", "Мастер на все руки") >= 2
+    athlete = multiclass.sub_lv(calc, "fighter", "champion", "Выдающийся атлет") >= 7
     fx = calc.get("fx") or {}
     race_notes = {}   # подсказки рас из данных: {"sv:*": [...], "sk:stealth": [...]}
     for src in (calc.get("race"), calc.get("subrace")):
@@ -8066,7 +8586,7 @@ def check_sheet(ch, st=None, items=None):
 
     # --- спасброски
     rows = []
-    aura = max(1, mods["cha"]) if multiclass.lv(calc, "paladin") >= 6 else 0
+    aura = max(1, mods["cha"]) if multiclass.lv(calc, "paladin", "Аура защиты") >= 6 else 0
     item_saves = inventory.save_bonuses(items)      # плащ и кольцо защиты, инфузии изобретателя — пока надеты и настроены
     for sv in calc["saves"]:
         a = sv["id"]
@@ -8087,6 +8607,10 @@ def check_sheet(ch, st=None, items=None):
                     fail.append(cn(k))
         if a == "dex" and "restrained" in conds:
             dis.append(cn("restrained"))
+        if a == "dex" and "haste" in sped:          # Книга игрока, с. 285: спасброски Ловкости с преимуществом
+            adv.append("Ускорение")
+        if a == "dex" and "slow" in sped:           # там же, с. 225: штраф −2 к КД и спасброскам Ловкости
+            parts.append(("Замедление", -2))
         n2, a2, add = fx_for(f"sv:{a}", "sv:*") if a != "con" else fx_for(f"sv:{a}", "sv:*", "conc")
         notes += n2
         adv += a2
@@ -8099,8 +8623,9 @@ def check_sheet(ch, st=None, items=None):
 
     # --- навыки
     rows = []
+    quiet = (calc.get("fx") or {}).get("quiet_armor") or []          # доспехи этих видов не мешают Скрытности: «Благоволение луны»
     stealth_dis = [i["name"] for i in items if i["kind"] == "armor" and i["data"].get("equipped") and i["data"].get("stealth_dis")
-                   and not (i["data"].get("armor_cat") == "medium" and "medium_armor_master" in feats)]
+                   and not (i["data"].get("armor_cat") == "medium" and "medium_armor_master" in feats) and i["data"].get("armor_cat") not in quiet]
     for sk in calc["skills"]:
         ab = sk["ability_id"]
         parts = [(f"Модификатор {shorts[ab]}", mods[ab])]
@@ -8128,7 +8653,7 @@ def check_sheet(ch, st=None, items=None):
 
     halfling_lucky = bool((calc.get("race") or {}).get("lucky"))
     skill_ab = {s["id"]: s["ability"] for s in dnd_data.SKILLS}
-    own = calc.get("own") or {}
+    own, near = calc.get("own") or {}, auras.reaching(ch, st)
     for _, rows_ in groups:
         for r in rows_:
             o = own.get(r["key"])
@@ -8138,6 +8663,7 @@ def check_sheet(ch, st=None, items=None):
             r["parts"] += marks_mod.plain_mods(st.get("marks"), *(r["key"] + ":").split(":")[:2], skill_ab.get(r["key"][3:]))     # глазная гниль: −1
             r["adv"] += t_adv
             r["dis"] += t_dis
+            auras.rolls(near, r, skill_ab.get(r["key"][3:]))          # ауры — своя и союзников рядом
             r["bonus_n"] = sum(v for _, v in r["parts"])
             r["bonus"] = dnd_data.fmt_mod(r["bonus_n"])
             if halfling_lucky:
@@ -8152,10 +8678,14 @@ def check_payload(ch, st=None, items=None, campaign=None):
     out.update(id=ch["id"], name=ch["name"], url=url_for("character_check", chid=ch["id"]),
                can_log=can_act_char(ch, campaign),
                flat={r["key"]: r for _, rows in out["groups"] for r in rows})
+    for sk, helps in tool_for_skills(ch, items).items():          # «▲ Инструменты каменщика» в окне навыка
+        out["flat"][f"sk:{sk}"]["tools"] = helps
     return out
 
 
 def check_lookup(ch, key):
+    if key.startswith(("tl:", "ts:")):          # инструменты: turntables/tool_uses.py
+        return tool_check(ch, key)
     for _, rows in check_sheet(ch)["groups"]:
         for r in rows:
             if r["key"] == key:
@@ -8173,6 +8703,24 @@ def character_check(chid):
     chk = check_lookup(ch, request.form.get("key", ""))
     if chk is None:
         abort(400)
+    msg, text, _ = check_rolled(ch, chk)
+    if msg:
+        if request.headers.get("X-Requested-With") == "fetch":
+            return {"error": msg}, 400
+        flash(msg, "error")
+        return redirect(url_for("character_view", cid=chid))
+    if chk.get("dc") and not chk.get("secret"):          # дело с инструментом: Сл обычная, исход решает Мастер
+        text += f". Обычно Сл {chk['dc']}"
+    log_event(ch["campaign_id"], text, kind="check")
+    get_db().commit()
+    if request.headers.get("X-Requested-With") == "fetch":
+        return {"ok": True, "text": text}
+    flash("Записано в лог: " + text, "ok")
+    return redirect(url_for("character_view", cid=chid))
+
+
+def check_rolled(ch, chk):
+    """Бросок из окна проверки (к20 игрок бросил за столом): (что не так, строка журнала, итог)."""
     mode = request.form.get("mode") if request.form.get("mode") in ("adv", "dis") else "normal"
 
     def d20(name):
@@ -8183,11 +8731,7 @@ def character_check(chid):
         return v if 1 <= v <= 20 else None
     d1, d2 = d20("d1"), d20("d2")
     if d1 is None:
-        msg = "Впишите, что выпало на к20 (от 1 до 20)."
-        if request.headers.get("X-Requested-With") == "fetch":
-            return {"error": msg}, 400
-        flash(msg, "error")
-        return redirect(url_for("character_view", cid=chid))
+        return "Впишите, что выпало на к20 (от 1 до 20).", "", 0
     mode_txt = {"adv": " с преимуществом", "dis": " с помехой", "normal": ""}[mode]
     if mode != "normal" and d2 is not None:
         d = max(d1, d2) if mode == "adv" else min(d1, d2)
@@ -8200,12 +8744,7 @@ def character_check(chid):
     extra = " ".join((request.form.get("note") or "").split())[:120]
     text = f"🎲 {ch['name']}: {chk['name']}{mode_txt} — {dice} {chk['bonus']}" + (f" {dnd_data.fmt_mod(plus)} (добавки)" if plus else "") + f" = {total}" + \
         (" (натуральная 20!)" if d == 20 else " (натуральная 1)" if d == 1 else "") + (f"; {extra}" if extra else "")
-    log_event(ch["campaign_id"], text, kind="check")
-    get_db().commit()
-    if request.headers.get("X-Requested-With") == "fetch":
-        return {"ok": True, "text": text}
-    flash("Записано в лог: " + text, "ok")
-    return redirect(url_for("character_view", cid=chid))
+    return "", text, total
 
 
 # --------------------------------------------------------------------------
@@ -8242,9 +8781,10 @@ def rest_start(cid):
         snap.char(ch["id"])
         old, st = load_char_state(ch["id"]), load_char_state(ch["id"])
         tracker.short_rest(st, char_ctx(ch), notes)
-        temp = rest_choices.resilience(ch, st)          # «Небесное сопротивление»
+        temp = rest_choices.resilience(ch, st, chars)          # «Небесное сопротивление»
         save_char_state(ch["id"], st)
         back[ch["id"]] = json.dumps(rest_day.short_back(old, st, char_ctx(ch)) + ([f"временные хиты +{temp}"] if temp else []), ensure_ascii=False)
+    pals = pal_rest(cid, "short", snap, pal_picked(request.form))           # напарники отдыхают вместе с отрядом
     rid = db.execute("INSERT INTO rests (campaign_id, kind, created_at) VALUES (?, 'short', ?)", (cid, now())).lastrowid
     snap._add(f"row:rests:{rid}", None)
     for ch in chars:
@@ -8257,13 +8797,14 @@ def rest_start(cid):
     if wt is not None:                  # календарь: короткий отдых — час
         snap.wtime(cid)
         db.execute("UPDATE campaigns SET world_time = ? WHERE id = ?", (wt + 60, cid))
-        g.clock_skip = {ch["id"] for ch in chars}     # отдыхавшие этот срок уже прожили в самом отдыхе (tracker.pass_time)
+        g.clock_skip = {ch["id"] for ch in chars} | {f"npc:{i}" for i in pals}     # отдыхавшие этот срок уже прожили в самом отдыхе (tracker.pass_time)
         world_time_moved(cid, wt, wt + 60)             # сроки остальных, свет догорает, рассвет
         notes.append(f"🕯 В мире {wcal.passed(wcal.span_text(60))}: теперь {wcal.date_text(wt + 60, cal_cfg(cid), year=False)}, {wcal.time_text(wt + 60)}")
     g.pop("clock_snap", None)
     log_event(cid, ["☕ Короткий отдых: " + ", ".join(ch["name"] for ch in chars)] + notes, kind="rest", undo=snap.dump())
+    pal_rest_tell(cid)
     span = {"from": wcal.time_text(wt), "to": wcal.time_text(wt + 60)} if wt is not None else {}
-    db.execute("UPDATE rests SET data = ? WHERE id = ?", (json.dumps(span), rid))
+    db.execute("UPDATE rests SET data = ? WHERE id = ?", (json.dumps(dict(span, pals=pals)), rid))
     fx_event(cid, "short-rest", rid=rid, **span)
     db.commit()
     flash("☕ Короткий отдых начат. Игроки увидят окно с костями хитов.", "ok")
@@ -8329,7 +8870,9 @@ def hit_die_spend(ch, st, die=None):
 def hit_die_heal(ch, st, v, low=0):
     """Сколько лечит кость хитов, на которой выпало v: + ТЕЛ, не меньше low (с «Выносливым» — 2 × ТЕЛ). → (хиты, почему меньше)."""
     _, con, _, durable = hit_dice_info(ch, st)
-    heal = max(low, v + con, 2 * con if durable else 0)
+    heal = max(low, v + con, 2 * con if durable else 0) + sum(max(0, r.get("hd") or 0) for r in tracker.rest_rows(ch["calc"]))
+    if ch["calc"]["boon"]["hd2"]:          # «Благословение затягивающихся ран»
+        heal *= 2
     ill = max((m.get("hdh") or 0 for m in st.get("marks") or []), default=0)        # болезнь: 1 — половина, 2 — кости не лечат (turntables/diseases.py)
     if not ill:
         return heal, ""
@@ -8347,6 +8890,7 @@ def rest_lock(ch, st, dice, v):
     tracker.heal(st, ctx, heal, [])
     dice[-1] = {"v": v, "locked": True, "heal": heal, **({"die": die} if ch["calc"].get("classes") else {})}
     more = "".join(f", {n} +{x}" for n, x in rest_auto(ch, st, dice))        # «Железный желудок» — вместе с первой костью
+    more += tracker.rest_die(st, ctx, first=len([d for d in dice if d.get("v")]) == 1)
     save_char_state(ch["id"], st)
     return heal, (f"{ch['name']}: кость хитов к{die} — выпало {v}{' ' + dnd_data.fmt_mod(con) + ' ТЕЛ' if con else ''}"
                   f"{why} = +{heal} хитов{more} ({before} → {tracker.hp_str(st, ctx)})")
@@ -8396,7 +8940,7 @@ def rest_dice(rid, chid):
             db.commit()
             return {"ok": True, "heal": heal, "left": sum(p["left"] for p in hit_dice_pools(ch, st)), "food": rest_food(rid, dice),
                     "pools": hit_dice_pools(ch, st) if many else None,
-                    "extra": [{"name": d["name"], "heal": d["heal"]} for d in dice[-1:] if d.get("x")]}       # «Железный желудок»
+                    "extra": [{"name": d["name"], "heal": d["heal"]} for d in dice[max(i for i, d in enumerate(dice) if not d.get("x")) + 1:]]}       # «Железный желудок», горячая еда
         if action == "food":            # «Особая еда» повара (turntables/feat_dice.py)
             heal, text, error = ((0, "", "Вы уже закончили отдых.") if entry["done"] or ch["status"] == "dead" else
                                  rest_eat(rid, ch, st, dice, request.form.get("value", type=int)))
@@ -8469,8 +9013,16 @@ def spell_class_id(calc):
     cls = (calc["cls"] or {}).get("id")
     sub = (calc["subclass"] or {}).get("id")
     if sub in dnd_data.THIRD_CASTER_SUBCLASSES:
-        return "wizard"
-    return cls if cls in dnd_data.FULL_CASTERS + dnd_data.HALF_CASTERS + dnd_data.HALF_UP_CASTERS else None
+        return dnd_data.SUB_MAGIC[sub][1]
+    return cls if cls in dnd_data.FULL_CASTERS + dnd_data.HALF_CASTERS + dnd_data.HALF_UP_CASTERS + list(dnd_data.OWN_SLOTS) else None
+
+
+def open_choice(need, calc):
+    """Требование варианта («к своей стихии»): набор need[0] ещё не выбран, но выбирают его сейчас. → «Стихия: Огонь» или ""."""
+    slot = (calc.get("slots") or {}).get(need[0]) if need else None
+    if not slot or slot["n"] is None or len(calc["chosen"].get(need[0], [])) >= slot["n"]:
+        return ""
+    return f"{class_options.OPTIONS[need[0]]['name']}: {class_options.OPTIONS[need[0]]['by_id'][need[1]]['name']}"
 
 
 def pick_options(set_id, slot, calc, data, exclude=(), banned=()):
@@ -8486,18 +9038,17 @@ def pick_options(set_id, slot, calc, data, exclude=(), banned=()):
         for it in spec["items"]:
             if it["id"] in chosen or (slot.get("only") and it["id"] not in slot["only"]):
                 continue
-            if not class_options.item_req_ok(it, info):
-                continue
             req = it.get("req") or {}
-            if req.get("sub") and req["sub"] != info["sub"]:
+            late = open_choice(req.get("chosen"), calc)          # «стихия огня», а стихию берут тут же: вариант появится вслед за ней
+            if not class_options.item_req_ok(dict(it, req={k: v for k, v in req.items() if k != "chosen"}) if late else it, info):
                 continue
-            note = []
+            note = [late] if late else []
             if req.get("lvl"):
                 note.append(f"с {req['lvl']} ур.")
             if req.get("pact"):
                 note.append(class_options.OPTIONS["pact"]["by_id"][req["pact"]]["name"])
             out.append({"id": it["id"], "name": it["name"], "desc": it["desc"], "src": it["src"], "group": "",
-                        "req": ", ".join(note)})
+                        "req": ", ".join(note), **({"needs_set": req["chosen"][0], "needs": req["chosen"][1]} if late else {})})
     elif spec["type"] == "skill":
         have = {x["id"]: x for x in calc["skills"]}
         pool = spec.get("from") or [x["id"] for x in dnd_data.SKILLS]
@@ -8508,7 +9059,7 @@ def pick_options(set_id, slot, calc, data, exclude=(), banned=()):
             if spec.get("mode") == "expert" and not spec.get("from"):
                 if not sk["prof"] or sk["expert"]:
                     continue        # компетентность — только во владеемом навыке
-            elif sk["prof"] and spec.get("mode") != "expert":
+            elif sk["expert"] if spec.get("mode") == "up" else sk["prof"] and spec.get("mode") != "expert":          # up — владение, а у владеющего — удвоенный бонус
                 continue
             out.append({"id": sid, "name": sk["name"], "desc": f"{sk['ability']}, сейчас {sk['bonus']}", "src": "", "group": "", "req": ""})
     elif spec["type"] == "spell":
@@ -8517,8 +9068,11 @@ def pick_options(set_id, slot, calc, data, exclude=(), banned=()):
         lv = spec.get("level")
         maxl = dnd_data.max_spell_level((calc["cls"] or {}).get("id"), (calc["subclass"] or {}).get("id"), level)
         classes = spec.get("classes")
-        if spec.get("class_from") and (data.get("choices") or {}).get(spec["class_from"]):
-            classes = (data.get("choices") or {})[spec["class_from"]][:1]      # R21: класс, выбранный для черты
+        picked = (data.get("choices") or {}).get(spec.get("class_from")) or []
+        if picked and not spec.get("class_all"):
+            classes = picked[:1]      # R21: класс, выбранный для черты
+        elif picked and len(picked) >= (((calc.get("slots") or {}).get(spec["class_from"]) or {}).get("n") or 0):
+            classes = picked          # class_all — списки всех выбранных классов («Открытия в магии»); класс ещё выбирают — покажем все, лишнее скроет форма
         names = {n.lower() for n in spec.get("names", [])}
         for sp in dnd_data.SPELLS:
             if sp["id"] in banned:
@@ -8530,6 +9084,8 @@ def pick_options(set_id, slot, calc, data, exclude=(), banned=()):
                 continue
             if names and sp["en"].lower() not in names:
                 continue
+            if sp.get("hb") and not (names or classes or spec.get("book") or sp["id"] in calc.get("expanded", [])):
+                continue          # homebrew-заклинание — только из списка архетипа, в «любое заклинание» не попадает
             if lv == "max":
                 if not 1 <= sp["level"] <= max(1, maxl) and sp["level"] != 0:
                     continue
@@ -8634,7 +9190,7 @@ def plan_picks(ch, new_level, sub_id):
         if spec["type"] == "ability":
             continue      # +1 от черты выбирается рядом с самой чертой (блок «Увеличение характеристик»)
         out.append({"set": set_id, "name": spec["name"], "type": spec["type"], "need": need, "class_from": spec.get("class_from"),
-                    "optional": bool(spec.get("optional")), "options": pick_options(set_id, slot, calc, data, banned=banned),
+                    "class_all": " ".join(calc["chosen"].get(spec["class_from"], [])) if spec.get("class_all") else None, "optional": bool(spec.get("optional")), "options": pick_options(set_id, slot, calc, data, banned=banned),
                     "from": slot["from"], "swap": [option_name(set_id, x) for x in chosen] if swap else [],
                     "known": [option_name(set_id, x) for x in chosen]})
     return out, calc
@@ -8645,7 +9201,7 @@ def apply_picks(data, picks, form, errors):
     parts = []
     choices = data.setdefault("choices", {})
     for pk in picks:
-        allowed = {o["id"]: o for o in pk["options"]}
+        allowed = {o["id"]: o for o in pk["options"] if not o.get("needs_set") or o["needs"] in form.getlist(f"pick:{o['needs_set']}")}
         vals = [v for v in dict.fromkeys(form.getlist(f"pick:{pk['set']}")) if v in allowed]
         limit = pk["need"] if pk["need"] else (None if pk["optional"] and pk["type"] == "opt" else 0)
         if limit is not None:
@@ -8756,8 +9312,8 @@ def nested_picks(ch, plan):
     return out
 
 
-SWAP_CLASSES = ("bard", "ranger", "sorcerer", "warlock")      # при каждом повышении можно заменить известное заклинание
 SUB_SWAP_SCHOOLS = {"aberrant_mind": ("Прорицание", "Очарование"), "clockwork": ("Ограждение", "Преобразование")}
+SUB_SWAP_LISTS = {"greenblood": ("sorcerer", "druid")}          # заклинание архетипа — на любое того же круга из этих списков
 
 
 def levelup_magic(ch, sid, new):
@@ -8773,7 +9329,7 @@ def levelup_magic(ch, sid, new):
     cnt = spell_counts(calc_new, data_new)
     new_cantrips = max(0, (cnt["want_c"] or 0) - cnt["have_c"])
     new_spells = max(0, (cnt["want_s"] or 0) - cnt["have_s"])
-    if cid_ == "wizard":
+    if cid_ in dnd_data.BOOK_CLASSES:
         new_spells = max(2, new_spells)      # два бесплатных в книгу на каждом уровне, даже если переписано больше
     sc = spell_class_id(calc_new)
     max_lvl = dnd_data.max_spell_level(cid_, sid, new)
@@ -8799,7 +9355,7 @@ def levelup_magic(ch, sid, new):
     # R18: замена одного известного заклинания (бард, следопыт, чародей, колдун, мистические рыцарь и ловкач) — на
     # заклинание своего списка доступного круга; у рыцаря и ловкача итог проверяется по школам
     swap_from, swap_to = [], []
-    if (cid_ in SWAP_CLASSES or sid in dnd_data.THIRD_CASTER_SUBCLASSES) and sid == (calc["subclass"] or {}).get("id"):
+    if (cid_ in classes_data.SPELLS_KNOWN or sid in dnd_data.THIRD_CASTER_SUBCLASSES) and sid == (calc["subclass"] or {}).get("id"):
         granted = {sp["id"] for sp in calc["spells"] if sp["tag"]}
         swap_from = sorted((dnd_data.SPELLS_BY_ID[i] for i in dict.fromkeys(data.get("spell_ids", []))
                             if i in dnd_data.SPELLS_BY_ID and dnd_data.SPELLS_BY_ID[i]["level"] > 0 and i not in granted),
@@ -8815,6 +9371,9 @@ def levelup_magic(ch, sid, new):
         sub_from = [sp for sp in calc["spells"] if sp["tag"].startswith("всегда подготовлено") and sp["level"] > 0]
         sub_to = [sp for sp in dnd_data.SPELLS if 1 <= sp["level"] <= max_lvl and sp["id"] not in known and sp["id"] not in banned
                   and sp["school"] in SUB_SWAP_SCHOOLS[sid] and {"sorcerer", "warlock", "wizard"} & set(sp["classes"])]
+    if sid in SUB_SWAP_LISTS and sid == (calc["subclass"] or {}).get("id"):
+        sub_from = [sp for sp in calc["spells"] if sp["tag"].startswith("всегда подготовлено") and sp["level"] > 0]
+        sub_to = [sp for sp in dnd_data.SPELLS if 1 <= sp["level"] <= max_lvl and sp["id"] not in known and sp["id"] not in banned and set(SUB_SWAP_LISTS[sid]) & set(sp["classes"])]
     return {"new_cantrips": new_cantrips, "new_spells": new_spells, "spells": spells, "school": school,
             "max_spell_level": max_lvl, "auto": auto, "swap_from": swap_from, "swap_to": swap_to,
             "sub_swap_from": sub_from, "sub_swap_to": sub_to,
@@ -8829,8 +9388,7 @@ def levelup_plan(ch):
     cid_, sid = cls["id"], (calc["subclass"] or {}).get("id")
     mods = {a["id"]: dnd_data.mod(a["score"]) for a in calc["abilities"]}
     die = cls["hit_die"]
-    per_level = (calc["subrace"] or {}).get("hp_per_level", 0) + sum(f.get("hp_per_level", 0) for f in calc["feats"]) + \
-        sum(v for _, v in (calc["fx_own"] if "fx_own" in calc else calc.get("fx") or {}).get("hp_lvl", []))
+    per_level = (calc["subrace"] or {}).get("hp_per_level", 0) + sum(f.get("hp_per_level", 0) for f in calc["feats"])
     needs_sub = not sid and new >= cls["subclass_level"]
     race_id = race_copy.kind_of(calc["race"])
     camp = campaign_rules(ch["campaign_id"]) if ch.get("campaign_id") else rules_of({})      # выключенные Мастером подклассы не предлагаются
@@ -8844,16 +9402,18 @@ def levelup_plan(ch):
     picks, calc_new = plan_picks(ch, new, sid) if not needs_sub else ([], None)
     feats_new = classes_data.features_at(cid_, sid, new)
     whole, (full, _own, all_new) = ch.get("whole_calc") or calc, grown(ch, data)
+    per_level += dnd_data.hp_by_level(all_new) - dnd_data.hp_by_level(whole)         # умения: число может вырасти за все уровни сразу
     if all_new.get("classes"):          # ячейки общие для всех классов
         (s_old, pact_old), (s_new, pact_new) = multiclass.slots(whole), multiclass.slots(all_new)
     else:
         s_old, pact_old = dnd_data.spell_slots(cid_, sid, old)
         s_new, pact_new = dnd_data.spell_slots(cid_, sid, new)
-    new_inf = max(0, infusions_known(new) - len(data.get("infusions", []))) if cid_ == "artificer" else 0
+    inf_lv = class_links.level(cid_, sid or "", new, "artificer", "Инфузии")
+    new_inf = max(0, infusions_known(new, cid_, sid) - len(data.get("infusions", []))) if inf_lv else 0
     magic = levelup_magic(ch, sid, new)
     max_lvl = magic["max_spell_level"]
     have_inf = set(data.get("infusions", []))
-    inf_can = [i for i in classes_data.infusion_choices() if i["level"] <= new and i["id"] not in have_inf] if cid_ == "artificer" else []
+    inf_can = [i for i in classes_data.infusion_choices() if i["level"] <= inf_lv and i["id"] not in have_inf] if inf_lv else []
     hero_old = multiclass.hero_level(calc) if old else multiclass.hero_level(whole)
     expertise_n = max(0, expertise_of(all_new) - len(set(data.get("expertise", []))))
     fresh = not old                     # новый класс героя: владения второго класса и навык
@@ -8876,16 +9436,17 @@ def levelup_plan(ch):
         "features": feats_new, "scaling": classes_data.scaling_diff(cid_, sid, new, mods, min(20, hero_old + 1)),
         "slots_old": s_old, "slots_new": s_new, "pact": pact_new, "max_spell_level": max_lvl,
         "needs_sub": needs_sub, "no_subs": no_subs, "sub_options": sub_options, "sub_label": cls["subclass_label"],
+        "subs_none": no_subs and not cls["subclasses"],          # у класса их нет вовсе, а не выключены в кампании
         "hp_policy": campaign_rules(ch["campaign_id"])["hp_mode"] if ch.get("campaign_id") else "choice",
         "asi": new in classes_data.asi_levels(cid_), "feat_ok": new not in (campaign_feats_off(ch["campaign_id"]) if ch.get("campaign_id") else ()),
         "new_cantrips": magic["new_cantrips"], "new_spells": magic["new_spells"], "school": magic["school"],
-        "spells": magic["spells"], "auto_spells": magic["auto"], "prepared": cid_ in ("cleric", "druid", "paladin", "artificer"),
+        "spells": magic["spells"], "auto_spells": magic["auto"], "prepared": levelup_view.prepares(cid_, sid), "book": cid_ in dnd_data.BOOK_CLASSES,
         "swap_from": magic["swap_from"], "swap_to": magic["swap_to"], "sub_swap_from": magic["sub_swap_from"],
         "sub_swap_to": magic["sub_swap_to"], "sub_swap_schools": magic["sub_swap_schools"],
         "new_inf": new_inf, "infusions": inf_can,
         "inf_groups": [(g, t, rows) for g, t in classes_data.INF_GROUPS.items() if (rows := [i for i in inf_can if i["group"] == g])],
         # R22: каждое повышение изобретателя — можно заменить одну известную инфузию другой
-        "inf_swap_from": [x for x in map(classes_data.infusion_info, data.get("infusions", [])) if x] if cid_ == "artificer" else [],
+        "inf_swap_from": [x for x in map(classes_data.infusion_info, data.get("infusions", [])) if x] if inf_lv else [],
         "expertise_n": expertise_n, "prof_skills": prof_skills,
         "text_choices": [f for f in feats_new if f[3] and f[3].get("kind") == "text"],
         "picks": picks,
@@ -8929,16 +9490,22 @@ def levelup_summary(ch, plan, after=None):
     own_old, own_new = ch["calc"], multiclass.part(all_new, plan["cls_id"])
     c_old = spell_counts(own_old, data) if plan["old"] else {"want_c": None, "want_s": None}
     c_new = spell_counts(own_new, multiclass.view(full, plan["cls_id"]))
-    row("Заговоров известно", c_old["want_c"], c_new["want_c"])
-    row("Заклинаний в книге (не меньше)" if c_new["wizard"] else "Заклинаний известно", c_old["want_s"], c_new["want_s"])
-    row("Можно подготовить заклинаний", (own_old.get("prep") or {}).get("limit"), (own_new.get("prep") or {}).get("limit"))
+    # названия — те же, что в таблице класса (classes_data.scaling): иначе то же число встало бы второй строкой
+    free = [classes_data.free_cantrips(plan["cls_id"], (o["subclass"] or {}).get("id"), o["level"]) if o else 0 for o in (own_old if plan["old"] else None, own_new)]
+    row("Известных заговоров", *(n and n + more for n, more in zip((c_old["want_c"], c_new["want_c"]), free)))          # с «Волшебной рукой» ловкача, как в таблице
+    row("Заклинаний в книге (минимум)" if c_new["wizard"] else "Известных заклинаний", c_old["want_s"], c_new["want_s"])
+    row("Готовите заклинаний", (own_old.get("prep") or {}).get("limit"), (own_new.get("prep") or {}).get("limit"))
     res_old = {k: (n, m) for k, n, m, _r in dnd_data.resource_presets(ch.get("whole") or data, calc)}
     cap = lambda m: "∞" if m >= 99 else m      # noqa: E731
     for k, n, m, _r in dnd_data.resource_presets(full, new):
         row(n, cap(res_old[k][1]) if k in res_old else None, cap(m))
     for name, before, after in plan["scaling"]:
         row(name, None if before == "—" else before, after)
-    row("Скорость", calc.get("speed"), new.get("speed"))
+    # скорости — в том же снаряжении, что и на листе: сапоги и доспех не выглядят переменой от уровня
+    ways_old, ways_new = ({m["k"]: m["ft"] for m in speeds.owned((x if "speeds" in x else inventory.apply_speed(dict(x), load_items(ch["id"])))["speeds"])}
+                          for x in (calc, new))
+    for k, ft in ways_new.items():      # полёт, плавание, лазание «как ходьба» растут вместе с ней
+        row("Скорость" if k == "walk" else speeds.NAMES[k], ways_old.get(k), ft)
     row("Тёмное зрение", calc.get("darkvision"), new.get("darkvision"))
     choose = [f"{pk['name'].lower()}: {pk['need']}" for pk in plan["prof_picks"]]
     if plan["needs_sub"]:
@@ -8963,9 +9530,17 @@ def levelup_summary(ch, plan, after=None):
     }
 
 
+# Заявка на повышение ждёт, пока герой на том уровне, с которого она выдана: другую страница повышения не откроет. Уровень
+# сменили мимо окна повышения (правка листа, откат версии, загрузка файла) — такая заявка спит: ждущей её не считает никто,
+# иначе окно «Новый уровень!» висит у игрока без конца, а Мастер не может выдать следующий уровень. Вернули уровень —
+# заявка снова ждёт. Уровень в запросе — то же число, что dnd_data._int(data["level"], 1, 1, 20) в расчёте листа.
+LEVELUP_LIVE = ("l.status = 'pending' AND l.from_level = MAX(1, MIN(20, CAST(COALESCE("
+                "CASE WHEN json_valid(ch.data) THEN json_extract(ch.data, '$.level') END, 1) AS INTEGER)))")
+
+
 def pending_levelup(chid):
-    return get_db().execute("SELECT * FROM levelups WHERE character_id = ? AND status = 'pending' ORDER BY id LIMIT 1",
-                            (chid,)).fetchone()
+    return get_db().execute("SELECT l.* FROM levelups l JOIN characters ch ON ch.id = l.character_id WHERE l.character_id = ? AND "
+                            + LEVELUP_LIVE + " ORDER BY l.id LIMIT 1", (chid,)).fetchone()
 
 
 @app.route("/campaign/<int:cid>/levelup", methods=["POST"])
@@ -8980,6 +9555,8 @@ def levelup_start(cid):
             continue
         if str(ch["id"]) in request.form.getlist("pc") and ch["calc"]["cls"] and ch["calc"]["level"] < 20 \
                 and not pending_levelup(ch["id"]):
+            # новая заявка заменяет те, что остались от другого уровня героя: проснуться позже им незачем
+            db.execute("UPDATE levelups SET status = 'cancelled' WHERE character_id = ? AND status = 'pending'", (ch["id"],))
             db.execute("INSERT INTO levelups (campaign_id, character_id, from_level, created_at) VALUES (?, ?, ?, ?)",
                        (cid, ch["id"], ch["calc"]["level"], now()))
             names.append(f"{ch['name']} ({ch['calc']['level']} → {ch['calc']['level'] + 1})")
@@ -9021,7 +9598,8 @@ def levelup(lid):
         return redirect(url_for("character_view", cid=ch["id"]))
     # какой класс растёт (мультикласс): из адреса или формы; недоступный — остаётся тот, что рос последним
     hero = ch
-    cards = levelup_view.class_cards(ch, campaign_rules(ch["campaign_id"])["multiclass"], request.values.get("as") or "")
+    camp_ = campaign_rules(ch["campaign_id"])
+    cards = levelup_view.class_cards(ch, camp_["multiclass"], request.values.get("as") or "", camp_["classes_banned"])
     ch = levelup_as(ch, cards["cid"])
     plan = levelup_plan(ch)
     errors, rules_warn, rules_new = [], [], []
@@ -9185,8 +9763,8 @@ def levelup(lid):
             fr = {s["id"]: s for s in magic.get("sub_swap_from", [])}
             to = {s["id"]: s for s in magic.get("sub_swap_to", [])}
             if u_from not in fr or u_to not in to or fr[u_from]["level"] != to[u_to]["level"]:
-                errors.append("Замена заклинания подкласса: нужно заклинание того же круга из школ " +
-                              ", ".join(magic.get("sub_swap_schools", ())).lower() + ".")
+                schools = ", ".join(magic.get("sub_swap_schools", ())).lower()
+                errors.append("Замена заклинания подкласса: нужно заклинание того же круга" + (f" из школ {schools}." if schools else "."))
             else:
                 swaps = data.setdefault("subclass_swaps", {})
                 orig = next((k for k, v in swaps.items() if v == u_from), u_from)
@@ -9278,7 +9856,7 @@ def levelup(lid):
     return render_template("levelup.html", ch=ch, plan=plan, lid=lid, cards=cards, abilities=dnd_data.ABILITIES, nested=nested_picks(ch, plan),
                            rules_warn=rules_warn, rules_soft=rulings_mod.applies(ch), chain=level_steps(row),
                            summary=levelup_summary(ch, plan), gist=levelup_view.gist(ch["calc"], plan),
-                           auto=levelup_view.auto_cards(ch["calc"], plan), debts=levelup_view.debts(plan, ch["calc"]["cls"]["id"] == "wizard"),
+                           auto=levelup_view.auto_cards(ch["calc"], plan), debts=levelup_view.debts(plan, plan["book"]),
                            feats=[dict(f, req_ok=dnd_data.feat_requirement(f["id"], hero["calc"], plan["hero_new"])[0], elem=dnd_data.feat_repeatable(f["id"])) for f in dnd_data.FEATS
                                   if (f["id"] not in ch["data"].get("feats", []) or dnd_data.feat_repeatable(f["id"]))
                                   and f["id"] not in campaign_rules(ch["campaign_id"])["feats_banned"]],
@@ -9374,9 +9952,11 @@ def npc_info(row):
     data = json.loads(row["data"] or "{}")
     data["name"] = row["name"]
     revealed = set(json.loads(row["revealed"] or "[]"))
+    pal = pal_of(row)
+    own = pal_mine(row)              # ведущему игроку — имя, портрет, хиты и КД напарника; остальное НПС — как всем
     fields = []
     for key, label, kind in NPC_FIELDS:
-        shown = key in revealed
+        shown = key in revealed or own and key in ("hp", "ac")
         value = (data.get(key) or "").strip()
         if not admin and (not shown or (key in NPC_ALWAYS and not value)):
             value = None
@@ -9389,8 +9969,8 @@ def npc_info(row):
         "id": row["id"], "campaign_id": row["campaign_id"], "listed": row["listed"],
         "companion": row["companion"], "in_scene": row["in_scene"], "place": npc_place(row),
         "fields": fields, "f": by, "revealed": revealed,
-        "name": row["name"] if (admin or "name" in revealed) else None,
-        "portrait": row["portrait"] if (admin or portrait_shown) else "",
+        "name": row["name"] if (admin or own or "name" in revealed) else None, "pal": pal_brief(row, pal) if pal else None,
+        "portrait": row["portrait"] if (admin or own or portrait_shown) else "",
         "portrait_shown": portrait_shown, "gm_notes": data.get("gm_notes", "") if admin else "",
     }
 
@@ -9403,8 +9983,10 @@ def load_npcs(cid):
 
 def get_npc(nid):
     row = get_db().execute("SELECT * FROM npcs WHERE id = ?", (nid,)).fetchone()
-    if row is None or (not row["listed"] and not is_admin()):
+    if row is None or (not row["listed"] and not is_admin() and not pal_mine(row)):
         abort(404)
+    if not campaign_open(row["campaign_id"]):          # НПС чужой кампании постороннему закрыт
+        abort(403)
     return row
 
 
@@ -9440,13 +10022,19 @@ def combatant_subject(r, chars, npc_names, snap=None):
         shape_prune(st)
     camp = db.execute("SELECT campaign_id FROM combats WHERE id = ?", (r["combat_id"],)).fetchone()
     ctx = tracker.Ctx(r["name"], hp_max=r["hp_max"], is_pc=False, hook=wound_hook(f"en:{r['id']}", None, r["combat_id"]),
-                      nums=campaign_rules(camp["campaign_id"])["nums"] if camp else None)
+                      nums=campaign_rules(camp["campaign_id"])["nums"] if camp else None,
+                      guard=auras.guard(lambda: auras.mate(camp["campaign_id"], f"en:{r['id']}")) if camp else None)
     mx = tracker.max_hp(st, ctx)             # с «Подмогой» и «Поражением»
     st["hp"] = None if (r["hp"] is not None and mx is not None and r["hp"] >= mx) else r["hp"]
     if r["hp"] is None and r["hp_max"] is None:
         st["hp"] = None
+    gate = ctx.gate = boss_gate(r, st, ctx, camp["campaign_id"]) if camp and "boss" in r.keys() and r["boss"] else None      # «Фазы босса» (turntables/boss_phases.py)
 
     def save():
+        conc_holds.saving(f"en:{r['id']}", st)
+        if gate:
+            gate.check([])
+            gate.flush()
         hp = st["hp"] if st["hp"] is not None else tracker.max_hp(st, ctx)
         keep = {k: v for k, v in st.items() if k != "hp"}
         if st.get("form_end"):           # облик врага спал — сцена «Облик спал» (turntables/shapes.py)
@@ -9495,7 +10083,7 @@ def mark_defeated(db, cbrow, amount=None, hit=None):
 def check_defeat(db, cb, cbid, st, ctx, amount=None, hit=None):
     """После урона: враг или НПС в бою упал до 0 хитов — автоматически ставим метку «повержен»; хиты выше нуля её снимают."""
     row = db.execute("SELECT * FROM combatants WHERE id = ?", (cbid,)).fetchone()
-    if not row or row["kind"] == "pc":
+    if not row or row["kind"] == "pc" or row["kind"] == "npc" and pal_by_key(f"npc:{row['ref_id']}"):      # напарник с 0 хитов бросает от смерти, как герой
         return False
     hp = tracker.current_hp(st, ctx)
     was = defeated_info(row) is not None
@@ -9549,7 +10137,7 @@ def pass_turn_if_defeated(cid, snap, pc_notes, gm_notes):
                           lambda: tick_combat_round(cb["id"], chars, npc_names, snap, pc_notes, gm_notes))
     new_cur = order[turn]
     prompts = combat_prompts(cb)
-    db.execute("UPDATE combatants SET econ = '{}' WHERE id = ?", (new_cur["id"],))
+    db.execute("UPDATE combatants SET econ = ? WHERE id = ?", (turn_panel.fresh_econ(new_cur), new_cur["id"]))
     fire_turn_event(new_cur, "start", combat_order(cb["id"]), chars, npc_names, snap, pc_notes, gm_notes)
     add_turn_prompts(prompts, new_cur, "start", chars, npc_names)
     db.execute("UPDATE combats SET turn = ?, round = ?, events = ?, turn_started = ?, turn_hold = -1, updated_at = ? WHERE id = ?",
@@ -9621,8 +10209,9 @@ def combat_state(cid):
                 "conds": [], "conc": None, "conc_check": None, "temp": 0, "death": None, "exhaustion": 0,
                 "details_visible": admin or r["kind"] == "pc",
                 "ac": r["ac"] if "ac" in r.keys() else None,
-                "statblock": url_for("bestiary_view", ref=r["monster"]) if admin and "monster" in r.keys() and r["monster"] else None}
-        item["ills"] = ill_carrier(r["monster"]) if item["statblock"] else ""          # что разносит — только Мастеру
+                "stage_ref": (r["monster"] or "") if admin and "monster" in r.keys() else "",      # «Появление на ТВ»: только Мастеру
+                "statblock": (companion_sheet(json.loads(r["extra"] or "{}"), r["monster"]) or r["monster"] and url_for("bestiary_view", ref=r["monster"])) or None if admin and "monster" in r.keys() else None}
+        item["ills"] = ill_carrier(r["monster"]) if item["statblock"] and r["monster"] else ""          # что разносит — только Мастеру
         if not admin and r["kind"] != "pc":      # КД и хиты врагов видны игрокам только так, как разрешил Мастер (настройки кампании)
             item["ac"] = None
             if r["kind"] == "enemy":
@@ -9633,11 +10222,19 @@ def combat_state(cid):
                     item["hp_pct"], item["hp_word"] = dnd_data.hp_state(r["hp"], r["hp_max"])
                 if rules["enemy_ac"] and "ac" in r.keys() and r["ac"] is not None:
                     item["ac_pub"] = r["ac"]
+        pal = auras.mate(cid, f"npc:{r['ref_id']}" if r["kind"] == "npc" else f"en:{r['id']}") if r["kind"] != "pc" else None      # свой: на него действуют ауры героев
+        for k in ("ac", "ac_pub") if pal else ():
+            if item.get(k) is not None:
+                item[k] = auras.armored(item[k], pal)
+        if r["kind"] == "enemy" and '"ac_effects": [{' in (r["state"] or ""):          # «Щит веры» или «Замедление» на враге
+            for k in ("ac", "ac_pub"):
+                if item.get(k) is not None:
+                    item[k] = foe_ac(item[k], bestiary.get(r["monster"], get_db()) if r["monster"] else None, tracker.normalize(json.loads(r["state"])), cid)
         if r["kind"] == "pc" and r["ref_id"] in chars:
             ch = chars[r["ref_id"]]
             item.update(name=ch["name"], portrait=ch["portrait"], link=url_for("character_view", cid=ch["id"]),
                         char_id=ch["id"], can_resolve=admin or ch["owner_id"] == uid,
-                        ini_bonus=ch["calc"]["initiative"], mine=ch["owner_id"] == uid)
+                        ini_bonus=auras.initiative(ch), mine=ch["owner_id"] == uid)
             if admin:
                 item["ac"] = character_ac(ch)["value"]
         elif r["kind"] == "npc":
@@ -9649,7 +10246,8 @@ def combat_state(cid):
         if r["kind"] == "enemy" and admin and r["monster"]:
             mon = bestiary.get(r["monster"], db)
             if mon:
-                item["ini_bonus"] = bestiary.fmt(bestiary.mod((mon.get("ab") or [10] * 6)[1]))
+                item["ini_bonus"] = bestiary.fmt(bestiary.mod((mon.get("ab") or [10] * 6)[1]) + auras.plus(pal, "init"))
+        side = pal_entry(cid, item, r)              # напарник: его ведёт игрок (turntables/sidekicks.py)
         subj = combatant_subject(r, chars, npc_names)
         if subj:
             st, ctx, _, _ = subj
@@ -9658,17 +10256,20 @@ def combat_state(cid):
                 item["hints_start"] = hs["hints"] + (hs["private"] if item["can_resolve"] else [])
                 item["hints_end"] = he["hints"]
             hp = tracker.current_hp(st, ctx)
-            item["marks"] = mark_views(st, cid, (chars.get(r["ref_id"]) or {}).get("owner_id") if r["kind"] == "pc" else None)
+            item["marks"] = mark_views(st, cid, (chars.get(r["ref_id"]) or {}).get("owner_id") if r["kind"] == "pc" else (side or {}).get("lead"),
+                                       chars.get(r["ref_id"]) if r["kind"] == "pc" else pal, r["kind"] == "pc")          # у НПС и спутника «Торин рядом» — здесь
             if marks_mod.no_reaction(st.get("marks")):          # «Массивный урон»: реакций нет — кружок «Р» погашен
                 item["econ"] = dict(econ, reaction=True)
             item.update(hp=hp, hp_max=tracker.max_hp(st, ctx), temp=st["temp"], conds=condition_view(st, cid), roll=st.get("roll"), hit=st.get("hit"),
-                        exhaustion=st["exhaustion"], death=st["death"] if (r["kind"] == "pc" and hp == 0) else None)
+                        exhaustion=st["exhaustion"], death=st["death"] if ((r["kind"] == "pc" or side) and hp == 0) else None)
             if item["details_visible"]:
                 item.update(conc=st["conc"], conc_check=st["conc_check"],
                             shock=wound_shock_view({"pc": f"pc:{r['ref_id']}", "npc": f"npc:{r['ref_id']}"}.get(r["kind"], f"en:{r['id']}"), cid, st))
                 if r["kind"] == "pc" and item["can_resolve"]:      # бонус спасброска — только своим и Мастеру
-                    item["con_save"] = dnd_data.fmt_mod(ctx.con_save or 0)
+                    item["con_save"] = dnd_data.fmt_mod(con_bonus_of(chars[r["ref_id"]]) if st["conc_check"] or item["shock"] else ctx.con_save or 0)
                     item["war_caster"] = ctx.war_caster
+                elif side and item["can_resolve"]:
+                    item["con_save"] = dnd_data.fmt_mod(pal_save(side, "con"))
             if admin or item["can_resolve"] and st.get("marks"):      # длительные травмы (turntables/injuries.py)
                 inj_key = {"pc": f"pc:{r['ref_id']}", "npc": f"npc:{r['ref_id']}"}.get(r["kind"], f"en:{r['id']}")
                 item["wounds"], item["inj_act"] = injury_view(st, inj_key, cid), injury_act(cid, inj_key, st, r)
@@ -9685,8 +10286,8 @@ def combat_state(cid):
     for it in items:
         it["key"] = f"cb:{it['id']}"
         it["akey"] = {"pc": f"pc:{it['char_id']}", "npc": f"npc:{rows[items.index(it)]['ref_id']}"}.get(it["kind"], f"en:{it['id']}")
-        it["can_act"] = admin or (it["kind"] == "pc" and it["can_resolve"] and pact) or bool(it.get("owner_name") and it.get("mine") and pact)
-        it["can_ini"] = admin or (it["kind"] == "pc" and it.get("mine") and pact)
+        it["can_act"] = admin or (it["kind"] == "pc" and it["can_resolve"] and pact) or bool((it.get("owner_name") or it.get("pal")) and it.get("mine") and pact)
+        it["can_ini"] = admin or bool((it["kind"] == "pc" or it.get("pal") and not it.get("follows")) and it.get("mine") and pact)
     by_id = {it["id"]: it for it in items}
     prompts = []
     for p in combat_prompts(cb):
@@ -9713,7 +10314,7 @@ def combat_state(cid):
             "group": [it for it in items if it["id"] in gids], "players_act": pact, "acting": acting,
             "current": items[turn] if items else None, "prompts": prompts, "timer": turn_timer(cb), "ground": ground_items(cid, cb, items),
             "game_time": f"{secs // 60}:{secs % 60:02d}",
-            "waiting_ini": [it for it in items if it["initiative"] is None]}
+            "waiting_ini": [it for it in items if it["initiative"] is None and not it.get("follows")]}      # напарник «сразу после своего игрока» не бросает
 
 
 def combat_prompts(cb):
@@ -9732,19 +10333,17 @@ def prompt_text(p):
     if p["type"] == "cleave":       # «Рассечение» (turntables/cleave.py)
         return f"рассечение, остаток урона {p.get('left')}: кому?"
     if p["type"] == "markhit":      # «Пометка» (turntables/marking.py)
-        return f"{p.get('target_name', '')} уходит — удар вслед с преимуществом, реакция не тратится"
+        return f"{p.get('target_name', '')} уходит — " + ("атака по возможности" if p.get("aoo") else "удар вслед с преимуществом, реакция не тратится")
     if p["type"] == "contest":      # цель — герой: итог нападающего до своего броска игрок не видит (его видит Мастер в логе)
         hid = str(p.get("target", "")).startswith("pc:")
         if p.get("kind") == "disarm":
             total = "" if hid else f" (атака {p.get('a_total')})"
             return f"{p.get('actor_name', '')} выбивает оружие{total} — бросьте Атлетику или Акробатику"
-        total = "" if hid else f" (Атлетика {p.get('a_total')})"
-        return (f"{p.get('actor_name', '')} {'хватает' if p.get('kind') == 'grapple' else 'толкает'}{total} — "
-                "бросьте Атлетику или Акробатику")
+        return stunt_say(p, hid)
     if p.get("vs"):
         return f"спасбросок {tracker.SAVE_ABILITIES.get(p['ab'], '?')} Сл {p['dc']}, {p['vs']}"
     return (f"спасбросок {tracker.SAVE_ABILITIES.get(p['ab'], '?')} Сл {p['dc']} против "
-            f"«{dnd_data.CONDITIONS_BY_ID[p['cond']]['name']}»" if p.get("cond") in dnd_data.CONDITIONS_BY_ID else "спасбросок")
+            f"«{p.get('mark') or dnd_data.CONDITIONS_BY_ID[p['cond']]['name']}»" if p.get("mark") or p.get("cond") in dnd_data.CONDITIONS_BY_ID else "спасбросок")
 
 
 def add_turn_prompts(prompts, row, when, chars, npc_names):
@@ -9760,11 +10359,12 @@ def add_turn_prompts(prompts, row, when, chars, npc_names):
         prompts[:] = [p for p in prompts if not (p["cb"] == row["id"] and p["type"] == "save" and p.get("cond") == key)]
         sick = contagion.trying(subj[0], key)
         prompts.append({"id": secrets.token_hex(4), "type": "save", "cb": row["id"], "cond": key,
-                        "ab": sv["ab"], "dc": sv["dc"], "when": when, **({"vs": f"«Заражение»: {contagion.score(sick)}"} if sick else {})})
+                        "ab": sv["ab"], "dc": sv["dc"], "when": when, **({"mark": sv["name"]} if sv.get("name") else {}), **({"vs": f"«Заражение»: {contagion.score(sick)}"} if sick else {})})
 
 
 def ask_hurt_saves(akey, cid, st, ctx, info, notes):
     """Существо получило урон, а его состояние снимает спасбросок «когда получит урон» («Драконий страх») — просьба в бой."""
+    notes += [f"{ctx.name}: получен урон — «{name}» кончается." for name in subclass_mech.hurt(st)]
     saves = [(x["key"], x["save"]) for x in st["conditions"] if (x.get("save") or {}).get("when") == "hurt"] if info["now"] and not ctx.dead else []
     if not saves:
         return
@@ -9801,43 +10401,47 @@ def save_bonus_of(row, chars, ab):
     if row["kind"] == "pc" and row["ref_id"] in chars:
         chk = check_lookup(chars[row["ref_id"]], f"sv:{ab}")
         return chk["bonus_n"] if chk else None
-    if row["kind"] == "enemy" and row["monster"]:
-        mon = bestiary.get(row["monster"], get_db())
-        return bestiary.save_bonus(mon, ab) if mon else None
-    return None
+    key, cid = row_key(row), row_camp(row)
+    return auras.creature_save(cid, key, (combat_creature(key, cid) or {}).get("sb"), ab)[0]
 
 
-def death_save_bonus(ch, party=()):
+def row_key(row):
+    """Ключ участника боя: pc:1 | npc:2 | en:3."""
+    return f"{row['kind']}:{row['ref_id']}" if row["kind"] in ("pc", "npc") else f"en:{row['id']}"
+
+
+def row_camp(row):
+    r = get_db().execute("SELECT campaign_id FROM combats WHERE id = ?", (row["combat_id"],)).fetchone()
+    return r["campaign_id"] if r else None
+
+
+def con_bonus_of(ch):
+    """Спасбросок Телосложения героя целиком: с надетыми предметами и аурами — для концентрации и «Массивного урона»."""
+    chk = check_lookup(ch, "sv:con")
+    return chk["bonus_n"] if chk else ch["calc"]["con_save_n"]
+
+
+def death_save_bonus(ch, _party=()):
     """Бонус к спасброску от смерти: {"bonus": итог, "parts": [{label, value, opt}], "off": [подсказки]}.
-    Складываются владение всеми спасбросками («Алмазная душа»), надетые предметы и «Аура защиты» союзного паладина
-    6+ уровня, пока он в сознании (opt — зависит от расстояния: игрок снимает отметку, если паладин далеко).
-    Своя аура не действует: у героя 0 хитов. party — герои той же кампании."""
-    calc, parts, off = ch["calc"], [], []
+    Складываются владение всеми спасбросками («Алмазная душа»), надетые предметы и ауры союзников (turntables/auras.py):
+    opt — сайт не знает, рядом ли хозяин ауры, и игрок снимает отметку, если тот далеко. Своя аура не действует: у героя 0 хитов."""
+    calc, parts = ch["calc"], []
     if calc.get("death_save_n"):
         parts.append({"label": "Алмазная душа (владение)", "value": calc["death_save_n"], "opt": False})
     for name, v in inventory.save_bonuses(load_items(ch["id"])):
         parts.append({"label": f"Предмет: {name}", "value": v, "opt": False})
-    auras = []
-    for p in party:
-        pc = p["calc"]
-        if p["id"] == ch["id"] or p.get("status", "alive") != "alive" or multiclass.lv(pc, "paladin") < 6:
-            continue
-        value = max(1, dnd_data.mod(next(a["score"] for a in pc["abilities"] if a["id"] == "cha")))
-        st = load_char_state(p["id"])
-        if tracker.current_hp(st, char_ctx(p)) == 0 or any(c["key"] == "unconscious" for c in st["conditions"]):
-            off.append(f"Аура защиты не действует: {p['name']} без сознания")
-        else:
-            auras.append((value, f"Аура защиты: {p['name']} (в {30 if multiclass.lv(pc, 'paladin') >= 18 else 10} фт.)"))
-    if auras:           # ауры разных паладинов не складываются — действует сильнейшая
-        value, label = max(auras)
-        parts.append({"label": label, "value": value, "opt": True})
-    return {"bonus": sum(p["value"] for p in parts), "parts": parts, "off": off}
+    parts += [{"label": name, "value": v, "opt": False} for name, ab, v in ch["calc"]["boon"]["save"] if ab == "*"]          # дар: ко всем спасброскам
+    parts += auras.death(ch)
+    return {"bonus": sum(p["value"] for p in parts), "parts": parts, "off": auras.silent(ch)}
 
 
 def can_roll_for(row, c, chars):
     """Может ли текущий пользователь вносить броски за участника боя (инициатива, спасброски)."""
     if is_admin():
         return True
+    if row["kind"] == "npc":                  # напарник: бросает игрок, который его ведёт
+        n = get_db().execute("SELECT * FROM npcs WHERE id = ?", (row["ref_id"],)).fetchone()
+        return bool(n is not None and pal_mine(n) and players_can_act(c))
     ch = chars.get(row["ref_id"]) if row["kind"] == "pc" else None
     return bool(ch and ch["owner_id"] == current_user()["id"] and players_can_act(c))
 
@@ -9883,7 +10487,7 @@ def party_description(cid):
 @app.route("/campaign/<int:cid>/party")
 @login_required
 def party(cid):
-    c = get_campaign(cid)
+    c = my_campaign(cid)
     db = get_db()
     admin, uid = is_admin(), current_user()["id"]
     chars = load_characters("c.campaign_id = ?", (cid,))
@@ -9899,11 +10503,12 @@ def party(cid):
             tvs[cid_]["roll_mark"] = mark
     npc_rows = db.execute("SELECT * FROM npcs WHERE campaign_id = ? ORDER BY name COLLATE NOCASE", (cid,)).fetchall()
     def npc_tv(r):
-        tv = tracker_view(npc=r, editable=admin)
-        if not admin and "hp" not in json.loads(r["revealed"] or "[]"):     # хиты НПС — только если Мастер открыл поле «Хиты»
+        own = pal_mine(r)
+        tv = tracker_view(npc=r, editable=admin or own and pal_may(r, c))
+        if not admin and not own and "hp" not in json.loads(r["revealed"] or "[]"):     # хиты НПС — только если Мастер открыл поле «Хиты»
             tv.update(hp=None, hp_max=None, temp=0, pct=100, down=False, hp_hidden=True)
         return tv
-    companions = [(npc_info(r), npc_tv(r)) for r in npc_rows if r["companion"] and (admin or r["listed"])]
+    companions = [(npc_info(r), npc_tv(r)) for r in npc_rows if r["companion"] and (admin or r["listed"] or pal_mine(r))]
     # НПС в сцене игроки видят всегда, если Мастер отметил «Игроки знают об этом НПС» (и вне сессии тоже)
     scene = [npc_info(r) for r in npc_rows if r["in_scene"] and not r["companion"] and (admin or r["listed"])]
     undo = last_undoable(cid)
@@ -9930,7 +10535,7 @@ def party(cid):
         night=night_view(cid), rest=open_rest(cid), rest_rows={r["character_id"]: r for r in db.execute(
             "SELECT d.* FROM rest_dice d JOIN rests r ON r.id = d.rest_id WHERE r.campaign_id = ? AND r.status = 'open'", (cid,))},
         levelups={r["character_id"]: r for r in db.execute(
-            "SELECT * FROM levelups WHERE campaign_id = ? AND status = 'pending'", (cid,))},
+            "SELECT l.* FROM levelups l JOIN characters ch ON ch.id = l.character_id WHERE l.campaign_id = ? AND " + LEVELUP_LIVE + " ORDER BY l.id DESC", (cid,))},
         players_act=bool(c["players_act"]),
         journal=journal_summary(cid),
         loot=loot_items(cid), loot_deal=deal_payload(cid), loot_money=loot_coins(cid), loot_got=loot_got(cid), coin_value=COIN_VALUE, can_loot=can_take_loot(c), coin_names=COINS,
@@ -9948,21 +10553,31 @@ def party(cid):
         handout_sessions=[r["number"] for r in sessions][::-1])
 
 
+def npc_form_fields(data, whole=False):
+    """Поля НПС из формы — поверх того, что уже хранится: отношения к героям, Восприятие и существо бестиария не стираются.
+    Новое слово в «Отношение к отряду» заменяет прежнюю ступень отряда; отношения к отдельным героям остаются."""
+    was = data.get("attitude") or ""
+    for key, _, kind in NPC_FIELDS:
+        if key != "name" and (whole or key in request.form):
+            data[key] = request.form.get(key, "")[: (4000 if kind == "text" else 120)]
+    if (data.get("attitude") or "") != was:
+        (data.get("attitudes") or {}).pop("all", None)
+    return data
+
+
 @app.route("/npc/<int:nid>/quick", methods=["POST"])
 @admin_required
 def npc_quick(nid):
     """Быстрая правка НПС прямо из «Отряда»: поля и что из них знают игроки."""
     row = get_npc(nid)
     db = get_db()
-    data = json.loads(row["data"] or "{}")
+    data = npc_form_fields(json.loads(row["data"] or "{}"))
     name = " ".join(request.form.get("name", row["name"]).split())[:80] or row["name"]
-    for key, _, kind in NPC_FIELDS:
-        if key != "name" and key in request.form:
-            data[key] = request.form.get(key, "")[: (4000 if kind == "text" else 120)]
     revealed = [k for k in NPC_REVEALABLE if request.form.get("show_" + k)]
     db.execute("UPDATE npcs SET name = ?, data = ?, revealed = ?, listed = ?, updated_at = ? WHERE id = ?",
                (name, json.dumps(data, ensure_ascii=False), json.dumps(revealed), int(bool(request.form.get("listed"))),
                 now(), nid))
+    pal_resync(nid)          # хиты и КД напарника считает его лист
     bump(row["campaign_id"])
     db.commit()
     flash(f"НПС «{name}» сохранён.", "ok")
@@ -10453,25 +11068,13 @@ def live_handout(uid, cids):
 ROLL_ADV = {"": "обычный бросок", "adv": "с преимуществом", "dis": "с помехой"}
 
 
-def roll_spec(calc, kind, ref):
-    """(название проверки, бонус героя) или None."""
-    if kind == "skill":
-        s = next((x for x in calc["skills"] if x["id"] == ref), None)
-        return (s["name"], int(s["bonus_n"])) if s else None
-    if kind == "init":
-        try:
-            return "Инициатива", int(str(calc.get("initiative") or 0).replace("−", "-").replace("+", ""))
-        except ValueError:
-            return "Инициатива", 0
-    a = next((x for x in calc["abilities"] if x["id"] == ref), None)
-    if not a:
-        return None
-    if kind == "save":
-        sv = next((x for x in calc["saves"] if x["id"] == ref), None)
-        return "Спасбросок: " + a["name"], int(sv["bonus_n"]) if sv else dnd_data.mod(a["score"])
-    if kind == "ability":
-        return "Проверка: " + a["name"], dnd_data.mod(a["score"])
-    return None
+def roll_spec(ch, kind, ref):
+    """(название проверки, бонус героя ch) или None. Число — то самое, что на листе (check_sheet): с кольцом и плащом защиты,
+    аурой паладина, половиной мастерства барда и чемпиона, своим числом героя. Свой счёт здесь расходился с листом: игрок видел
+    в окне просьбы «+2», на листе «+3», а «успех / провал» у Мастера считался по меньшему."""
+    key = {"skill": f"sk:{ref}", "init": "init", "save": f"sv:{ref}", "ability": f"ab:{ref}"}.get(kind)
+    row = check_lookup(ch, key) if key else None
+    return (row["name"], int(row["bonus_n"])) if row else None
 
 
 def roll_choices():
@@ -10488,7 +11091,7 @@ def roll_kind(label):
     return "save" if label.startswith("Спасбросок") else "ability" if label.startswith("Проверка:") else "other" if label == "Инициатива" else "skill"
 
 
-ROLL_KIND_NAMES = [("skill", "Навыки"), ("save", "Спасброски"), ("ability", "Проверки характеристик"), ("other", "Другое")]
+ROLL_KIND_NAMES = [("skill", "Навыки"), ("save", "Спасброски"), ("ability", "Проверки характеристик"), ("tool", "Инструменты"), ("other", "Другое")]
 
 
 def roll_rows(cid, closed=None, limit=30):
@@ -10515,7 +11118,7 @@ def roll_rows(cid, closed=None, limit=30):
                        "bonus_txt": "", "mode_name": "", "two": False, "crit": "", "delivered_at": "1",
                        "pass": None if t["total"] is None or r["dc"] is None else t["total"] >= r["dc"],
                        "url": url_for("roll_npc_answer", rid=r["id"], nid=t["npc_id"])})
-        out.append({**dict(r), "to": to, "adv_name": ROLL_ADV.get(r["adv"], ""), "kind": roll_kind(r["label"]), "m": m, "anon": roll_anon(r["label"])})
+        out.append({**dict(r), "to": to, "adv_name": ROLL_ADV.get(r["adv"], ""), "kind": "tool" if m.get("tl") else roll_kind(r["label"]), "m": m, "anon": roll_anon(r["label"])})
     return roll_group_rows(out)          # групповая: «справились 3 из 5»; «Скрытность отряда против…» — кто замечен
 
 
@@ -10572,10 +11175,12 @@ def live_rolls(uid):
                         "url": url_for("roll_answer", rid=t["request_id"], chid=t["character_id"])})
             continue
         why = (meta.get("why") or {}).get(str(t["character_id"]))
-        chk = check_lookup(get_character(t["character_id"]), keys[t["label"]]) if t["label"] in keys else None
+        ref = keys.get(t["label"]) or (meta.get("tl") or {}).get(str(t["character_id"]))
+        chk = check_lookup(get_character(t["character_id"]), ref) if ref else None
         out.append({"key": f"roll-{t['request_id']}-{t['character_id']}", "label": t["label"], "hero": t["hero"], "hero_id": t["character_id"],
                     "bonus": dnd_data.fmt_mod(t["bonus"]), "bonus_n": t["bonus"], "adv": mode, "note": t["note"],
                     "why": ("▲ " if mode == "adv" else "▼ ") + ", ".join(why) if why else "",
+                    "tools": tool_for_skills(get_character(t["character_id"])).get(ref[3:]) if ref and ref.startswith("sk:") and not why else None,
                     # разбор — только если бонус с тех пор не изменился: иначе он не сойдётся с числом в окне
                     "parts": [[n, v] for n, v in chk["parts"]] if chk and chk["bonus_n"] == t["bonus"] else None,
                     "url": url_for("roll_answer", rid=t["request_id"], chid=t["character_id"])})
@@ -10613,7 +11218,7 @@ def gm_rolls(cid):
                 raw = (f.get(f"dc:{v}") or f.get("dc") or "").strip()      # у каждой проверки своя Сл; общая «dc» — запасная
                 checks.append((kind, ref, label, int(raw) if raw.isdigit() and 1 <= int(raw) <= 40 else None))
         adv = f.get("adv") if f.get("adv") in ("adv", "dis") else ""
-        plan = [(k, r_, lab, dc, [(ch, roll_spec(ch["calc"], k, r_)) for ch in chosen]) for k, r_, lab, dc in checks]
+        plan = [(k, r_, lab, dc, [(ch, roll_spec(ch, k, r_)) for ch in chosen]) for k, r_, lab, dc in checks]
         if not checks or not (chosen or chosen_npcs) or any(s is None for *_, specs in plan for _, s in specs):
             if request.headers.get("X-Requested-With") == "fetch":
                 return {"ok": False, "error": "Выберите хотя бы одну проверку и хотя бы одного героя или НПС."}, 400
@@ -10802,6 +11407,8 @@ def gm_messages(cid):
         f = request.form
         style = f.get("style") if f.get("style") in MESSAGE_STYLE_IDS else "letter"
         sign = {"gm": "Мастер", "none": ""}.get(f.get("sign_mode"), " ".join(f.get("sign", "").split())[:80])
+        own = faction_sign(cid, f)               # от лица фракции: turntables/faction_letters.py
+        sign = sign if own is None else own
         try:
             vanish = max(3, min(600, int(f.get("vanish_sec") or 20))) if f.get("vanish") else 0
         except ValueError:
@@ -10829,6 +11436,7 @@ def gm_messages(cid):
                              (cid, batch, body, style, sign, vanish, int(bool(f.get("typewriter"))), int(bool(f.get("sound"))), ts)).lastrowid
             db.executemany("INSERT INTO gm_message_to (message_id, user_id) VALUES (?, ?)", [(mid, u) for u in to])
             whos.append(", ".join(" / ".join(byid[u]["chars"]) or byid[u]["username"] for u in to))
+            faction_seal(cid, mid, f, whos[-1])
         log_event(cid, "✉ Тайное послание — " + "; ".join(whos), kind="scene", gm_only=True)
         db.commit()
         flash("Послание отправлено: " + "; ".join(whos) + ".", "ok")
@@ -10865,7 +11473,7 @@ def keep_message_item(mid, uid):
                     (m["campaign_id"], uid)).fetchone()
     if ch is None:
         return None
-    name = KEPT_STYLES[m["style"]] + (f" {m['sign'].lstrip('— ').strip()}" if m["sign"] and m["sign"] != "Мастер" else "")
+    name = KEPT_STYLES[m["style"]] + (f"{':' if m['faction_id'] else ''} {m['sign'].lstrip('— ').strip()}" if m["sign"] and m["sign"] != "Мастер" else "")
     data = {"notes": m["body"], "message_id": m["id"]}
     sort = (db.execute("SELECT MAX(sort) FROM items WHERE owner_kind = 'pc' AND owner_id = ?", (ch["id"],)).fetchone()[0] or 0) + 1
     return db.execute("INSERT INTO items (owner_kind, owner_id, name, kind, qty, weight, data, sort, created_at) VALUES ('pc', ?, ?, 'other', 1, 0, ?, ?, ?)",
@@ -10933,6 +11541,20 @@ def can_see_campaign(cid):
     uid = current_user()["id"]
     return cid in member_campaign_ids(uid) or bool(get_db().execute(
         "SELECT 1 FROM characters WHERE campaign_id = ? AND owner_id = ?", (cid, uid)).fetchone())
+
+
+def campaign_open(cid):
+    """Можно ли этому человеку открыть страницы кампании: «Отряд», бой, карту, поля, НПС. Постороннему аккаунту — нет.
+    Телевизор и «Глазами игрока» приходят только за тем, что показывает пульт: их адреса ограждены отдельно (spectator_fence, tv_allowed)."""
+    return bool(g.get("tv_view")) or is_spectator() or can_see_campaign(cid)
+
+
+def my_campaign(cid):
+    """Кампания cid — или 403 тому, кто в ней не состоит."""
+    c = get_campaign(cid)
+    if not campaign_open(cid):
+        abort(403)
+    return c
 
 
 def author_name(cid, uid=None):
@@ -11069,6 +11691,7 @@ def journal_thread(tid):
         journal_event(cid, f"«{t['title']}» → {JS[f.get('status')].lower()}", tid)
         if f.get("status") == "done" and t["status"] != "done":     # печать-штамп «Выполнено» у всего стола
             fx_event(cid, "journal-done", title=t["title"], kind=JK[t["kind"]][0])
+        faction_quest(t, f.get("status"))           # «Кому это важно?» — Мастеру (turntables/faction_deeds.py)
     elif action == "track":
         # Закрепить у себя; у кого ничего не закреплено — закрепится само; остальным — уведомление «Закрепить и мне»
         me = current_user()["id"]
@@ -11806,7 +12429,7 @@ def loot_action(cid):
         save_loot_coins(cid, loot_coins(cid), {})
         lines.append("Счёт «кто сколько получил из добычи» обнулён")
     elif action == "split":
-        if not can_take_loot(c):
+        if not can_take_loot(c) or (not admin and cid not in member_campaign_ids()):          # чужой аккаунт деньги кампании не делит
             abort(403)
         p = split_plan(cid, [int(x) for x in dict.fromkeys(f.getlist("chid")) if x.isdigit()], bool(f.get("exchange")))
         if p is None:
@@ -11840,6 +12463,11 @@ def loot_action(cid):
 # Подсказки «?» у заголовков: что здесь можно сделать. Текст для Мастера и для игрока (если отличается).
 # --------------------------------------------------------------------------
 HELP = {
+    "breakables": {"gm": "Числа по материалу и размеру, Руководство Мастера, с. 246–247. Порог урона подобрал сайт.\n"
+                         "Игроки видят название и слово о прочности. КД и хиты им откроете вы.\n"
+                         "Чтобы ударить самому, впишите урон на карточке.\n"
+                         "Герой чинит и укрепляет кнопкой «Инструмент», вы разрешаете на карточке или в «На решение».",
+                   "pl": "Выберите предмет целью в окне «Действие». Чем ниже полоска, тем ближе он к поломке."},
     "night_watch": {"gm": "Если ночью начнётся бой, сайт напомнит вам, кто не спал. Игроки отметку не видят."},
     "lodging": {"gm": "Цена за сутки с героя, Книга игрока, глава 5.\n"
                       "Одна ночь оплачивается один раз. Отмена отдыха вернёт монеты."},
@@ -11858,6 +12486,11 @@ HELP = {
                           "<b>«Действие»</b>: атака, заклинание, предмет.\n"
                           "<b>«Компактно»</b>: только нужное в бою.\n"
                           "Если кнопок нет, данные сейчас вносит Мастер: бросайте за столом и называйте результат.")},
+    "boss": {"gm": "Порог: босс держится на нём, вы решаете, пустить ли сцену. Удар через два порога сработает на каждом по очереди.\n"
+                   "Фаза может ждать не хитов, а раунда боя или гибели союзника. Подмога встаёт рядом с боссом, инициативу ей бросаете вы.\n"
+                   "Пустое поле оставляет прежнее значение. «Отменить» возвращает прежний облик, числа и хиты.\n"
+                   "Игроки и телевизор узнают о фазе, только когда она началась. «Повержен» убивает сразу, мимо фаз.\n"
+                   "Полосу на телевизоре скрывает и огрубляет меню «⋯» в строке босса: шаг 5, 10 или 15 %."},
     "combat": {"gm": "Нажмите «Начать бой» и отметьте героев, НПС и врагов (врагов добавляет «+ Враги»). Инициативу впишите в окне или в таблице.\n"
                      "Хиты: «−7» снимает, «+5» лечит, просто число ставит точное значение. Урон сначала снимает временные хиты "
                      "и сохраняется в листах героев. У того, кто держит концентрацию, появится напоминание о проверке.\n"
@@ -12488,13 +13121,14 @@ def live():
             ch = chars.get(row["character_id"])
             if not ch or not (admin or ch["owner_id"] == uid):
                 continue
-            hurt = wound_live(cid, f"pc:{ch['id']}", ch["name"], st, admin or player_enter, ch["calc"]["con_save_n"])
+            con, near = con_bonus_of(ch), auras.hint(ch, "con")
+            hurt = wound_live(cid, f"pc:{ch['id']}", ch["name"], st, admin or player_enter, con)
             if hurt:                    # массивный урон: сначала потрясение, концентрация — после него (turntables/wounds.py)
                 out["checks"].append(dict(hurt, hero_id=ch["id"]))
                 continue
             out["checks"].append({
                 "key": f"pc-{ch['id']}-{st.get('conc_check_id', 0)}", "cid": cid, "name": ch["name"],
-                "dc": st["conc_check"], "bonus": ch["calc"]["con_save_n"], "spell": (st.get("conc") or {}).get("spell", ""),
+                "dc": st["conc_check"], "bonus": con, "hint": near, "spell": (st.get("conc") or {}).get("spell", ""),
                 "adv": conc_advantage(ch["calc"]), "can_enter": admin or player_enter, "hero_id": ch["id"],
                 "url": url_for("character_track", cid=ch["id"]), "mode": "track"})
         out["checks"] += injury_live(cid, uid, admin, player_enter, request.args.get("act", ""))      # длительные травмы: по очереди после потрясения и концентрации
@@ -12504,13 +13138,14 @@ def live():
                                   " WHERE n.campaign_id = ?", (cid,)):
                 st = json.loads(row["data"])
                 hurt = wound_live(cid, f"npc:{row['id']}", row["name"], st, True)
+                side = pal_by_key(f"npc:{row['id']}", cid) if st.get("conc_check") else None
                 if hurt:
                     out["checks"].append(hurt)
                 elif st.get("conc_check"):
                     out["checks"].append({
                         "key": f"npc-{row['id']}-{st.get('conc_check_id', 0)}", "cid": cid, "name": row["name"],
-                        "dc": st["conc_check"], "bonus": None, "spell": (st.get("conc") or {}).get("spell", ""),
-                        "adv": False, "can_enter": True, "url": url_for("npc_track", nid=row["id"]), "mode": "track"})
+                        "dc": st["conc_check"], "bonus": pal_save(side, "con") if side else None, "hint": auras.hint(auras.mate(cid, f"npc:{row['id']}"), "con"), "spell": (st.get("conc") or {}).get("spell", ""),
+                        "adv": False, "can_enter": True, "who": f"npc:{row['id']}", "url": url_for("npc_track", nid=row["id"]), "mode": "track"})
             if cb:
                 for r in db.execute("SELECT * FROM combatants WHERE combat_id = ? AND kind = 'enemy'", (cb["id"],)):
                     st = json.loads(r["state"] or "{}")
@@ -12518,12 +13153,13 @@ def live():
                     if hurt:
                         out["checks"].append(hurt)
                     elif st.get("conc_check"):
-                        mon = bestiary.get(r["monster"], db) if r["monster"] else None
                         out["checks"].append({
                             "key": f"en-{r['id']}-{st.get('conc_check_id', 0)}", "cid": cid, "name": r["name"],
-                            "dc": st["conc_check"], "bonus": bestiary.con_save(mon) if mon else None, "spell": (st.get("conc") or {}).get("spell", ""),
-                            "adv": False, "can_enter": True, "url": url_for("combat", cid=cid), "mode": "combat",
+                            "dc": st["conc_check"], "bonus": save_bonus_of(r, {}, "con"), "hint": auras.hint(auras.mate(cid, f"en:{r['id']}"), "con"), "spell": (st.get("conc") or {}).get("spell", ""),
+                            "adv": False, "can_enter": True, "who": f"en:{r['id']}", "url": url_for("combat", cid=cid), "mode": "combat",
                             "target": r["id"]})
+        else:
+            out["checks"] += pal_checks(cid, uid, player_enter)           # концентрация и потрясение напарника — тому, кто его ведёт
         if cb:
             cs = combat_state(cid)
             cur = cs["current"] if cs else None
@@ -12531,6 +13167,7 @@ def live():
                 group = cs.get("group") or [cur]            # хоумрул «ходят вместе»: своя сторона подряд по инициативе
                 my = next((e for e in group if e.get("mine") and not e.get("turn_done")), None) or \
                     next((e for e in group if e.get("mine")), None)          # свой герой или спутник; у кого два героя — ещё не закончивший
+                my = band_face(cs, my)          # отряд: следующий, кто ещё не бил
                 mine = my is not None and not my.get("turn_done") and not my.get("surprised")     # застигнутый пропускает ход
                 me = my or cur
                 # панель «Мой ход» видна весь бой: свой герой (не в свой ход — тусклая отметка «не ваш ход», реакция тратится и в чужие ходы)
@@ -12539,12 +13176,12 @@ def live():
                     next((e for e in cs["entries"] if e.get("mine") and e.get("can_act") and not e.get("fallen")), None)
                 pstate = ("turn" if mine else "skip" if my is not None and my.get("surprised") else
                           "done" if my is not None and my.get("turn_done") else "wait") if pe else None
-                out["turns"].append({"cid": cid, "name": me["name"], "mine": mine, "round": cs["round"],
-                                     "p_actor": pe.get("akey") if pe else None, "p_name": pe["name"] if pe else None, "p_state": pstate,
+                out["turns"].append({"cid": cid, "name": me.get("band_name") or me["name"], "mine": mine, "round": cs["round"],
+                                     "p_actor": pe.get("akey") if pe else None, "p_name": (pe.get("band_name") or pe["name"]) if pe else None, "p_state": pstate,
                                      "p_cb": pe["id"] if pe else None, "p_url": url_for("turn_panel", cid=cid) if pe else None,
                                      "key": f"{cb['id']}-{cs['round']}-{cs['turn']}", "timer": cs["timer"],
                                      "hints": (cur.get("hints_start") or []) + (cur.get("hints_end") or []) if mine and me is cur else [],
-                                     "with": [e["name"] for e in group if e is not me] if len(group) > 1 else [],
+                                     "with": band_names(group, me),
                                      "actor": me.get("akey") if mine else None, "cb": me["id"] if mine else None,
                                      "can_end": bool(mine and cs.get("players_act")), "end_url": url_for("turn_end", cid=cid),
                                      "panel_url": url_for("turn_panel", cid=cid) if mine else None,
@@ -12561,8 +13198,7 @@ def live():
                 if p["type"] == "contest":          # «Захват» или «Толчок»: бросок цели (common_actions.py)
                     item.update(url=url_for("contest_answer", cid=cid), kind=p.get("kind"), actor_name=p.get("actor_name"),   # итог нападающего окну не нужен
                                 skills=contest_bonuses(cid, p.get("target", "")))      # свои бонусы цели: ячейка «Бонус» и строка итога
-                    if p.get("kind") == "disarm":
-                        item.update(disarm_live(cid, p))
+                    item.update(disarm_live(cid, p) if p.get("kind") == "disarm" else stunt_live(p))
                 if p["type"] == "cleave":           # «Рассечение»: кому остаток урона (cleave.py)
                     if not p["can_enter"]:
                         continue
@@ -12573,15 +13209,17 @@ def live():
                     item.update(mark_live(cid, p))
                 if p["type"] in ("contest", "death") and p["cb"] in crow and crow[p["cb"]]["kind"] == "pc":
                     item["hero_id"] = crow[p["cb"]]["ref_id"]        # «Везунчик» и «Удачливый» в окне (1.35)
+                if p["type"] in ("contest", "save", "death") and p["cb"] in crow:
+                    item["who"] = row_key(crow[p["cb"]])             # чьё «Знамение» подставлять (turntables/portents.py)
                 if p["type"] == "save" and p["cb"] in crow:
                     if crow[p["cb"]]["kind"] == "pc":
                         item["hero_id"] = crow[p["cb"]]["ref_id"]
                     item.update(dc=p["dc"], ab=tracker.SAVE_ABILITIES.get(p["ab"], ""),
-                                cond=dnd_data.CONDITIONS_BY_ID.get(p.get("cond"), {}).get("name", ""), vs=p.get("vs", ""),
-                                bonus=save_bonus_of(crow[p["cb"]], cchars, p["ab"]))
+                                cond=p.get("mark") or dnd_data.CONDITIONS_BY_ID.get(p.get("cond"), {}).get("name", ""), vs=p.get("vs", ""),
+                                bonus=save_bonus_of(crow[p["cb"]], cchars, p["ab"]), hint=auras.hint(auras.mate(cid, row_key(crow[p["cb"]])), p["ab"]))
                 elif p["type"] == "death" and p["cb"] in crow:
                     r = crow[p["cb"]]
-                    dsb = death_save_bonus(cchars[r["ref_id"]], cchars.values())
+                    dsb = death_save_bonus(cchars[r["ref_id"]], cchars.values()) if r["kind"] == "pc" else pal_death_bonus(cid, r["ref_id"])
                     item.update(
                         bonus=dsb["bonus"], parts=dsb["parts"], off=dsb["off"],
                         successes=e["death"]["s"], failures=e["death"]["f"],
@@ -12626,7 +13264,7 @@ def live():
     if not admin:
         out.setdefault("notices", []).extend(downtime_notices(uid))       # простой: выбрать занятия, бросить кости (turntables/downtime.py)
     for lu in db.execute("SELECT l.id, l.from_level, l.target, l.character_id, ch.name, ch.owner_id FROM levelups l JOIN characters ch"
-                         " ON ch.id = l.character_id WHERE l.status = 'pending'"):
+                         " ON ch.id = l.character_id WHERE " + LEVELUP_LIVE):
         if lu["owner_id"] == uid and lu["target"]:       # герой догоняет стартовый уровень: одно окно на всю цепочку, без заставки
             out.setdefault("notices", []).append({
                 "key": f"lu-to-{lu['character_id']}-{lu['target']}", "icon": "⬆", "title": f"Повышение до {lu['target']} уровня",
@@ -12655,11 +13293,16 @@ def live():
         "SELECT * FROM fx_events WHERE created_at >= datetime('now', 'localtime', ?) AND kind NOT LIKE 'tv-%%'"
         " AND campaign_id IN (%s)"
         % ",".join("?" * len(seen_cids)) + FX_MOMENT_SQL + " ORDER BY id", [f"-{FX_TTL} seconds"] + seen_cids).fetchall(), admin, combats, uid=uid) if seen_cids else []
+    if admin:          # день пути Мастер ведёт в своём окне: сцена «Отряд в пути» — столу, а не ему
+        out["fx"] = [e for e in out["fx"] if not (e.get("data") or {}).get("road")]
     out["rest"] = rest_live(seen_cids, uid, admin)                    # короткий отдых: кто ещё тратит кости хитов
     out["intro"] = intro_live(seen_cids, "gm" if admin else "pl")      # вступление сессии: static/intro.js
+    out["factions"] = factions_live(seen_cids)                       # плашка «Отношение изменилось»: turntables/factions.py, static/factions-tv.js
     out["calm"] = calm_live(seen_cids)                               # «Тихая сессия»: turntables/calm.py, static/calm.js
     out["music"] = music_payload("gm" if admin else "pl")             # фоновая музыка: turntables/music.py, static/music.js
     out["handout"] = None if admin else live_handout(uid, sorted({c["id"] for c in camps} | member_campaign_ids(uid)))
+    if admin:
+        out["boss"] = boss_live(seen_cids)          # босс на пороге фазы: карточка Мастеру (turntables/boss_phases.py, static/boss-phases.js)
     out["hero_cards"] = hero_cards_live(seen_cids, uid, admin)        # раскрытый герой: карточка на весь экран (static/hero-reveal.js)
     out["message"] = None if admin else live_message(uid, sorted({c["id"] for c in camps} | member_campaign_ids(uid)))
     out["rolls"] = [] if admin else live_rolls(uid)
@@ -12677,6 +13320,9 @@ def live():
         left = TOAST_TTL - (datetime.now() - datetime.strptime(t["created_at"], "%Y-%m-%d %H:%M:%S")).total_seconds()
         if left > 0:
             out["toasts"].append({"id": t["id"], "text": t["text"], "url": t["url"], "left": int(left)})
+    out["boons"] = boons_live(uid)          # дары, которые герой ещё не видел: сцена (turntables/boons.py, static/boon-scene.js)
+    out["torn"] = torn_live(seen_cids, uid, admin)                # «Карта по кускам»: новый обрывок и собранная карта (turntables/torn_map.py, static/torn.js)
+    out["contracts"] = contracts_live(seen_cids, uid, admin)      # договоры: лист на подпись и сцены (turntables/contracts.py, static/contracts.js)
     out["brk"] = [b for b in (session_break(c, uid) for c in sorted({c["id"] for c in camps} | (set() if admin else member_campaign_ids(uid)))) if b]
     out["brk_nudge"] = break_nudges() if admin else []
     out["vote"] = party_vote_live(seen_cids, uid, admin)      # голосование отряда: turntables/party_vote.py, static/vote.js
@@ -12699,7 +13345,11 @@ def combat_econ(cid):
     if row is None or slot not in dict((k, n) for k, _, n in ECON):
         abort(404)
     owner = db.execute("SELECT owner_id FROM characters WHERE id = ?", (row["ref_id"],)).fetchone() if row["kind"] == "pc" else None
-    if not is_admin():
+    if row["kind"] == "npc" and not is_admin():          # напарник: отмечает игрок, который его ведёт
+        who = subject_by_key(f"npc:{row['ref_id']}", cid, Snapshot())
+        if not can_act_key(f"npc:{row['ref_id']}", c) or not who or tracker.current_hp(who[0], who[1]) == 0:
+            abort(403)
+    elif not is_admin():
         if not (owner and owner["owner_id"] == current_user()["id"] and players_can_act(c)):
             abort(403)
         ch = get_character(row["ref_id"])
@@ -12707,7 +13357,7 @@ def combat_econ(cid):
             abort(403, "Персонаж без сознания и не может действовать.")
     econ = json.loads(row["econ"] or "{}")
     if slot == "reaction" and not econ.get(slot) and not is_admin():
-        ban = reaction_ban(f"pc:{row['ref_id']}" if owner else f"en:{row['id']}")
+        ban = reaction_ban(row_key(row))
         if ban:
             flash(f"Реакций сейчас нет: {ban}.", "error")
             return {"ok": False} if request.headers.get("X-Requested-With") == "fetch" else redirect(url_for("party", cid=cid) + "#combat")
@@ -12806,27 +13456,32 @@ def add_enemy_group(db, combat_id, get, pos):
         hps.append(v if v is not None and v > 0 else std)
     ref = bestiary.ref_of(mon) if mon else ""
     for i in range(n):
-        db.execute("INSERT INTO combatants (combat_id, kind, name, hp, hp_max, position, monster, ac)"
-                   " VALUES (?, 'enemy', ?, ?, ?, ?, ?, ?)",
-                   (combat_id, f"{name} {i + 1}" if n > 1 else name, hps[i], hps[i], pos + i, ref,
-                    mon["ac"] if mon else None))
+        eid = db.execute("INSERT INTO combatants (combat_id, kind, name, hp, hp_max, position, monster, ac)"
+                         " VALUES (?, 'enemy', ?, ?, ?, ?, ?, ?)",
+                         (combat_id, f"{name} {i + 1}" if n > 1 else name, hps[i], hps[i], pos + i, ref,
+                          mon["ac"] if mon else None)).lastrowid
+        bossy = boss_attach(eid, get("enemy_boss"), ref, n == 1)          # «Фазы босса» (turntables/boss_phases.py)
     gm = None
     if mon:
         gm = (f"{typed or mon['name']}: хиты " + ", ".join(str(h) if h is not None else "?" for h in hps)
               + (" (стандартные)" if not custom else " (свои)") + f", КД {mon['ac']}")
+    if bossy:
+        gm = f"{gm}. {bossy}" if gm else bossy
     return n, f"В бой вступает: {name}" + (f" ×{n}" if n > 1 else ""), gm
 
 
 @app.route("/campaign/<int:cid>/combat", methods=["GET", "POST"])
 @login_required
 def combat(cid):
-    c = get_campaign(cid)
+    c = my_campaign(cid)
     if request.method == "GET":   # фрагмент для автообновления у игроков
         return render_template("_combat.html", c=c, combat=combat_state(cid),
                                **conds_for(cid))
     if not is_admin():
         abort(403)
     db = get_db()
+    if not db.in_transaction:                # до чтения: удар игрока в ту же секунду не потеряется
+        db.execute("BEGIN IMMEDIATE")
     action = request.form.get("action", "save")
     cb = db.execute("SELECT * FROM combats WHERE campaign_id = ?", (cid,)).fetchone()
     snap = Snapshot().combat(cid)
@@ -12872,6 +13527,7 @@ def combat(cid):
                 gm_notes.append(gm)
         names = [ch["name"] for ch in pcs] + [n["name"] for n in npcs]
         surprised = combat_start_hook(cid, cb_id, request.form, enemies)       # застигнутые врасплох, логово
+        pal_join(cid, cb_id, request.form.get("pals_turn"))                    # напарники «сразу после своего игрока»
         if surprised:
             pub_notes.append("Застигнуты врасплох: " + ", ".join(surprised))
         log_event(cid, ["⚔ Бой начат" + (": " + ", ".join(names) if names else "")] + pub_notes,
@@ -12898,17 +13554,23 @@ def combat(cid):
             return redirect(url_for("xp_give", cid=cid))
         return redirect(url_for("party", cid=cid))
 
-    # сохранение инициативы и хитов. В поле хитов: «-7» — урон, «+5» — лечение, «12» — точное значение.
+    # сохранение инициативы и хитов — только полей, которые Мастер изменил сам (turntables/table_seen.py).
+    # В поле хитов: «-7» — урон, «+5» — лечение, «12» — точное значение.
     # Урон идёт через трекер: временные хиты, проверка концентрации, 0 хитов — всё по правилам.
     chars = {c["id"]: c for c in load_characters("c.campaign_id = ?", (cid,))}
     npc_names = {r["id"]: r["name"] for r in db.execute("SELECT id, name FROM npcs WHERE campaign_id = ?", (cid,))}
     rows = db.execute("SELECT * FROM combatants WHERE combat_id = ?", (cb["id"],)).fetchall()
     pc_notes, gm_notes = [], []
     ini_changes, waited, ini_first = [], ini_missing(cb["id"]), []
+    seen = table_seen.Seen(request.form)
+    late = action in ("next", "prev") and seen.turn_passed(cb, combat_order(cb["id"]))
+    if late:          # ход уже сменился (игрок закончил его сам): второй раз не передаём, следующего не пропускаем
+        action = "save"
     for r in rows:
-        if f"ini_{r['id']}" not in request.form:   # строки не было в отправленной форме — не трогаем
+        if not seen.has(r["id"]):   # строки не было в отправленной форме — не трогаем
             continue
-        new_ini = to_int(request.form.get(f"ini_{r['id']}"))
+        ini_raw = seen.changed("ini", r["id"])
+        new_ini = to_int(ini_raw) if ini_raw is not None else r["initiative"]
         if new_ini != r["initiative"]:
             disp = r["name"] if r["kind"] != "npc" else npc_names.get(r["ref_id"], r["name"])
             if r["kind"] == "pc" and r["ref_id"] in chars:
@@ -12916,9 +13578,10 @@ def combat(cid):
             ini_changes.append(f"{disp} {new_ini if new_ini is not None else '—'}")
             if r["kind"] == "pc" and r["initiative"] is None:
                 ini_first.append(r["ref_id"])
-        db.execute("UPDATE combatants SET initiative = ? WHERE id = ?", (new_ini, r["id"]))
-        if r["kind"] != "pc":
-            hp_max = to_int(request.form.get(f"hpmax_{r['id']}"))
+            db.execute("UPDATE combatants SET initiative = ? WHERE id = ?", (new_ini, r["id"]))
+        max_raw = seen.changed("hpmax", r["id"]) if r["kind"] != "pc" else None
+        if max_raw is not None:
+            hp_max = to_int(max_raw)
             if hp_max != r["hp_max"]:
                 db.execute("UPDATE combatants SET hp_max = ? WHERE id = ?", (hp_max, r["id"]))
                 r = db.execute("SELECT * FROM combatants WHERE id = ?", (r["id"],)).fetchone()
@@ -12926,7 +13589,9 @@ def combat(cid):
         if not subj:
             continue
         st, ctx, save, gm = subj
-        hp_raw = (request.form.get(f"hp_{r['id']}") or "").strip().replace("−", "-")
+        hp_raw = seen.changed("hp", r["id"])
+        touched = hp_raw is not None
+        hp_raw = (hp_raw or "").replace("−", "-")
         notes = gm_notes if gm else pc_notes
         val = to_int(hp_raw)
         if hp_raw[:1] == "-" and val is not None:
@@ -12935,11 +13600,14 @@ def combat(cid):
             tracker.apply(st, ctx, _OpForm(op="heal", n=val), notes)
         elif val is not None and val != tracker.current_hp(st, ctx):
             tracker.apply(st, ctx, _OpForm(op="set_hp", n=val), notes)
-        elif hp_raw == "" and r["kind"] != "pc":
+        elif touched and hp_raw == "" and r["kind"] != "pc":
             st["hp"] = None
-        save()
+        if touched or max_raw is not None:
+            save()
         if r["kind"] != "pc":
             check_defeat(db, cb, r["id"], st, ctx, -val if hp_raw[:1] == "-" and val is not None else None)
+
+    band_ini(cb, request.form, ini_changes)          # одна инициатива на отряд (turntables/boon_band.py)
 
     def subject_by_id(combatant_id):
         r = db.execute("SELECT * FROM combatants WHERE id = ? AND combat_id = ?", (combatant_id, cb["id"])).fetchone()
@@ -12952,15 +13620,15 @@ def combat(cid):
             st, ctx, save, gm = subj
             notes = gm_notes if gm else pc_notes
             if name == "fx":
-                f = request.form
-                tracker.set_effects(st, ctx, [(k, to_int(f.get(f"cond_rounds_{k}"))) for k in f.getlist("cond")],
-                                    max(0, min(6, to_int(f.get("exhaustion")) or 0)), notes)
-                temp = to_int(f.get("temp"))
-                if temp is not None:
-                    st["temp"] = max(0, temp)
-                spell = (f.get("conc_spell") or "").strip()
-                if spell and (not st["conc"] or st["conc"]["spell"] != spell):
-                    tracker.start_concentration(st, ctx, spell, to_int(f.get("conc_rounds")), notes)
+                fx = table_seen.SeenEffects(request.form)       # пишем только то, что Мастер изменил в окне
+                tracker.set_effects(st, ctx, fx.conds(st), fx.exhaustion(st), notes)
+                st["temp"] = fx.temp(st)
+                conc = fx.conc(st)
+                spell, conc_rounds = conc or ("", None)
+                if conc is None:
+                    pass
+                elif spell and (not st["conc"] or st["conc"]["spell"] != spell):
+                    tracker.start_concentration(st, ctx, spell, conc_rounds, notes)
                 elif spell and st["conc"]:
                     st["conc"]["rounds"] = to_int(f.get("conc_rounds"))
                     if st["conc"]["rounds"] and st["conc"]["rounds"] > (st["conc"].get("of") or 0):
@@ -12991,6 +13659,8 @@ def combat(cid):
             subj = combatant_subject(row, chars, npc_names, snap)
             if subj:
                 st, ctx, save, gm = subj
+                if ctx.gate:
+                    ctx.gate.die()          # Мастер объявил врага павшим: фазы больше не держат
                 tracker.apply(st, ctx, _OpForm(op="set_hp", n=0), gm_notes)
                 save()
             mark_defeated(db, row, None, None)
@@ -13043,6 +13713,7 @@ def combat(cid):
                 db.execute("INSERT INTO combatants (combat_id, kind, ref_id, name, position)"
                            " VALUES (?, 'pc', ?, ?, ?)", (cb["id"], ch["id"], ch["name"], pos))
                 pc_notes.append(f"{ch['name']} вступает в бой")
+                turn = band_join(cid, turn)          # отряд, который ждал его вне боя (turntables/boon_band.py)
         elif kind == "npc":
             n = db.execute("SELECT * FROM npcs WHERE id = ? AND campaign_id = ?", (ref, cid)).fetchone()
             if n:
@@ -13050,6 +13721,7 @@ def combat(cid):
                 db.execute("INSERT INTO combatants (combat_id, kind, ref_id, name, hp, hp_max, position)"
                            " VALUES (?, 'npc', ?, ?, ?, ?, ?)", (cb["id"], n["id"], n["name"], hp, hp, pos))
                 gm_notes.append(f"{n['name']} (НПС) вступает в бой")
+                pal_join(cid, cb["id"])
     elif action == "add_enemy":
         _, pub, gm = add_enemy_group(db, cb["id"], request.form.get, pos)
         pc_notes.append(pub)
@@ -13062,6 +13734,7 @@ def combat(cid):
     if action in ("next", "prev"):       # у нового хода таймер идёт заново
         db.execute("UPDATE combats SET turn_started = ?, turn_hold = -1 WHERE id = ?", (now(), cb["id"]))
     if ini_changes:
+        pal_follow(cb["id"])
         ini_done(cid, cb, waited)
         pc_notes.insert(0, "Инициатива: " + ", ".join(ini_changes))
         subclass_triggers.rolled_initiative(ini_first, chars, snap, pc_notes)          # «Второй шанс» снова готов
@@ -13079,6 +13752,13 @@ def combat(cid):
         log_event(cid, gm_notes, kind="combat", gm_only=True, undo=undo)
     bump(cid)
     db.commit()
+    if late:
+        cs = combat_state(cid)
+        names = cs.get("acting_names") or [e["name"] for e in cs["acting"]]
+        note = f"Ход уже сменился: сейчас ходит {names[0]}{f' и ещё {len(names) - 1}' if len(names) > 1 else ''}." if names else "Ход уже сменился."
+        if request.headers.get("X-Requested-With") == "fetch":
+            return {"ok": True, "note": note}
+        flash(note, "info")
     return redirect(url_for("party", cid=cid) + "#combat")
 
 
@@ -13102,6 +13782,7 @@ def combat_initiative(cid):
     npc_rows = {r["id"]: r for r in db.execute("SELECT * FROM npcs WHERE campaign_id = ?", (cid,))}
     snap = Snapshot().combat(cid)
     changes, waited, first = [], ini_missing(cb["id"]), []
+    hid, unseen = hidden_combatants(cid), []         # спрятанные на поле: их инициатива — отдельной строкой только Мастеру
     for key, raw in request.form.items():
         if not key.startswith("ini_") or not key[4:].isdigit():
             continue
@@ -13122,15 +13803,22 @@ def combat_initiative(cid):
         name = chars[r["ref_id"]]["name"] if r["kind"] == "pc" and r["ref_id"] in chars else \
             npc_display(npc_rows[r["ref_id"]]) if r["kind"] == "npc" and r["ref_id"] in npc_rows else r["name"]
         roll = (request.form.get(f"roll_{r['id']}") or "").strip()
-        changes.append(f"{name} {v}" + (f" (к20: {roll})" if roll.isdigit() else ""))
-    if changes:
+        if r["id"] in hid and r["kind"] == "npc" and r["ref_id"] in npc_rows:
+            name = npc_rows[r["ref_id"]]["name"]
+        (unseen if r["id"] in hid else changes).append(f"{name} {v}" + (f" (к20: {roll})" if roll.isdigit() else ""))
+    if changes or unseen:
+        pal_follow(cb["id"])                 # напарник «сразу после своего игрока» — с той же инициативой
         prompts = combat_prompts(cb)
         npc_names = {nid: r["name"] for nid, r in npc_rows.items()}
         queue_first_turn(prompts, cb, rows.values(), chars, npc_names)
         db.execute("UPDATE combats SET events = ? WHERE id = ?", (json.dumps(prompts, ensure_ascii=False), cb["id"]))
         back = []
         subclass_triggers.rolled_initiative(first, chars, snap, back)          # «Второй шанс» снова готов
-        log_event(cid, ["Инициатива: " + ", ".join(changes)] + back, kind="combat", undo=snap.dump())
+        if changes:
+            log_event(cid, ["Инициатива: " + ", ".join(changes)] + back, kind="combat", undo=snap.dump())
+        if unseen:
+            log_event(cid, ["Инициатива спрятанных: " + ", ".join(unseen)] + ([] if changes else back), kind="combat", gm_only=True,
+                      undo=None if changes else snap.dump())
         ini_done(cid, cb, waited)            # вписал последний — всем порядок ходов
         db.commit()
     return combat_back(cid)
@@ -13155,7 +13843,7 @@ def combat_prompt(cid):
     if row is not None and not can_roll_for(row, c, chars):
         abort(403)
     snap = Snapshot().combat(cid)
-    notes, gm = [], True
+    notes, gm, held = [], True, None
     subj = combatant_subject(row, chars, npc_names, snap) if row is not None else None
     result = request.form.get("result")
     if subj and result != "skip":
@@ -13167,7 +13855,7 @@ def combat_prompt(cid):
                     abort(400, "Укажите число от 1 до 20.")
                 bonus = request.form.get("bonus", type=int)
                 if bonus is None:
-                    bonus = death_save_bonus(chars[row["ref_id"]], chars.values())["bonus"]
+                    bonus = (death_save_bonus(chars[row["ref_id"]], chars.values()) if row["kind"] == "pc" else pal_death_bonus(cid, row["ref_id"]))["bonus"]
                 tracker.apply(st, ctx, _OpForm(op="death_roll", roll=roll, bonus=bonus), notes)
         elif p.get("cond") in dnd_data.CONDITIONS_BY_ID:
             cname = dnd_data.CONDITIONS_BY_ID[p["cond"]]["name"]
@@ -13177,21 +13865,33 @@ def combat_prompt(cid):
             if sick:                                 # «Заражение»: счёт до трёх (turntables/contagion.py)
                 contagion.save(st, ctx, sick, result == "ok", what, notes, ill_proof(chars[row["ref_id"]]) if row["kind"] == "pc" else "")
             elif result == "ok":
+                held = next((x.get("conc") for x in st["conditions"] if x["key"] == p["cond"]), None)          # кто держал это состояние концентрацией
                 tracker.set_effects(st, ctx, [(x["key"], x["rounds"]) for x in st["conditions"] if x["key"] != p["cond"]],
                                     None, [])
                 poison_saved(st, p["cond"])          # от того же яда уходят и остальные состояния
                 notes.append(f"{what} выдержан{tracker.check_str(request.form)} — «{cname}» снято.")
             else:
                 notes.append(f"{what} провален{tracker.check_str(request.form)} — «{cname}» остаётся.")
+        elif str(p.get("cond") or "").startswith("mark:"):          # метка умения со спасброском в конце хода: «Глиф кровопотери»
+            m = next((x for x in st.get("marks") or [] if x["id"] == p["cond"][5:]), None)
+            if m:
+                tracker.mark_roll(st, "save", request.form.get("roll"), result == "ok")
+                if result == "ok":
+                    subclass_mech.off(st, m.get("src"), {m.get("sp")})
+                notes.append(f"{ctx.name}: спасбросок {tracker.SAVE_ABILITIES.get(p['ab'], '')} Сл {p['dc']} {'выдержан' if result == 'ok' else 'провален'}"
+                             f"{tracker.check_str(request.form)} — «{p.get('mark', '')}» {'больше не действует' if result == 'ok' else 'действует дальше'}.")
         save()
     elif result == "skip" and not is_admin():
         abort(403)
+    over = conc_holds.freed(cid, held, snap) if held else None          # заклинание больше никого не держит — концентрация кончилась
     prompts = [x for x in prompts if x["id"] != p["id"]]
     db.execute("UPDATE combats SET events = ? WHERE id = ?", (json.dumps(prompts, ensure_ascii=False), cb["id"]))
     if notes:
         log_event(cid, notes, kind="combat", gm_only=gm, undo=snap.dump())
     else:
         bump(cid)
+    if over:
+        log_event(cid, over[0], kind="combat", gm_only=over[1])
     db.commit()
     return combat_back(cid)
 
@@ -13226,8 +13926,9 @@ def spell_view(sid):
     sp = dnd_data.SPELLS_BY_ID.get(sid)
     if sp is None:
         abort(404)
-    classes = [c["name"] for c in dnd_data.CLASSES if c["id"] in sp["classes"]]
-    return render_template("spell.html", sp=sp, classes=classes)
+    classes = [c["name"] for c in dnd_data.CLASSES if c["id"] in sp["classes"] and not c.get("off")]
+    camp = preferred_campaign() if sp.get("hb") else None
+    return render_template("spell.html", sp=sp, classes=classes, hb=homebrew_spells.card(sp, rules_of(camp) if camp else None))
 
 
 @app.route("/bestiary/m/<ref>")
@@ -13238,6 +13939,8 @@ def bestiary_view(ref):
         if own:
             return render_template("bestiary_companion.html", sb=dict(bestiary.statblock(bestiary.SRD_BY_ID[ref[4:]]), ref=None), heroes=own)
         return render_template("bestiary_locked.html", m=bestiary.get(ref, get_db()) if ref.startswith("srd:") else None), 403
+    if ref.startswith("ph:") and not request.args.get("frag"):          # босс после смены фазы: отдельной страницы у него нет
+        return boss_home(ref)
     m = bestiary.get(ref, get_db())
     if m is None:
         abort(404)
@@ -13249,11 +13952,13 @@ def bestiary_view(ref):
     camp, fight = preferred_campaign(), None
     if camp:
         fight = {"party": url_for("party", cid=camp["id"]), "name": campaign_title(camp),
+                 "stage": url_for("stage", cid=camp["id"], scene="foe", who=ref),
+                 "boss": boss_link(camp["id"], ref),
                  "combat": bool(get_db().execute("SELECT 1 FROM combats WHERE campaign_id = ?", (camp["id"],)).fetchone()),
                  "pick": m["name"] + (" ★" if m.get("my") else "")}
     tpls = [dragon_templates.TEMPLATES[t] for t in dragon_templates.eligible(m)]
     example = next((t for t in dragon_templates.TEMPLATES.values() if m.get("id") == t["example"] and not m.get("my")), None)
-    return render_template("bestiary_view.html", sb=sb, fight=fight, pp=passive_perception(m), tpls=tpls, example=example)
+    return render_template("bestiary_view.html", sb=sb, fight=fight, pp=passive_perception(m), tpls=tpls, example=example, pal_ok=pal_can(m))
 
 
 @app.route("/bestiary/template/<tid>")
@@ -13344,8 +14049,7 @@ def npc_edit(nid):
         cid = int_field("campaign_id", 0, 0, 10**9)
         if not any(c["id"] == cid for c in campaigns):
             abort(400)
-        data = {key: request.form.get(key, "")[: (4000 if kind == "text" else 120)] for key, _, kind in NPC_FIELDS
-                if key != "name"}
+        data = npc_form_fields(json.loads(row["data"] or "{}") if row else {}, whole=True)
         data["gm_notes"] = request.form.get("gm_notes", "")[:8000]
         revealed = [k for k in NPC_REVEALABLE if request.form.get("show_" + k)]
         listed = int(bool(request.form.get("listed")))
@@ -13363,6 +14067,7 @@ def npc_edit(nid):
                 new_id = db.execute("INSERT INTO npcs (campaign_id, name, data, revealed, listed, companion, in_scene,"
                                     " created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                                     (cid, name, blob, rev, listed, companion, in_scene, now(), now())).lastrowid
+            pal_resync(new_id)
             bump(cid)
             db.commit()
             if request.form.get("portrait_delete") and row:
@@ -13423,6 +14128,7 @@ def npc_view(nid):
 def npc_delete(nid):
     row = get_npc(nid)
     db = get_db()
+    pal_gone(row)            # вопрос Мастеру о его уровне больше не ждёт
     db.execute("DELETE FROM combatants WHERE kind = 'npc' AND ref_id = ?", (nid,))
     db.execute("DELETE FROM npcs WHERE id = ?", (nid,))
     db.commit()
@@ -13504,7 +14210,7 @@ TV_LOG_LINES = 14
 # что наблюдателю можно открыть; остальное — перенаправление на экран телевизора (POST — 403)
 TV_OPEN_ENDPOINTS = {"static", "login", "logout", "manifest", "service_worker", "offline", "vtt_tile",
                      "portrait_file", "uploaded", "tv", "tv_frame", "tv_state", "tv_theme", "tv_handout_file", "tv_key", "map_file",
-                     "vtt_state", "vtt_vision"}
+                     "vtt_state", "vtt_vision", "vtt_video", "vtt_reach"}
 
 
 @app.before_request
@@ -13615,8 +14321,11 @@ def tv_screen_public(scr):
     return out
 
 
-# Заставка перерыва и простоя на телевизоре: выбирает Мастер на пульте; сцены — static/tv-scenes.js
-TV_SAVERS = (("fire", "Костёр"), ("scenes", "Ночные сцены"), ("winter", "Зимние сцены"))
+# Заставка перерыва и простоя на телевизоре: выбирает Мастер на пульте; сцены — static/tv-scenes.js и scenes-savers.js.
+# «mix» — сюжеты сменяются сами в случайном порядке, это по умолчанию; картинки для пульта — static/img/savers/<id>.webp
+TV_SAVERS = (("mix", "Сменяются сами"), ("whale", "Небесный кит"), ("drake", "Спящий хребет"), ("castle", "Замок на скале"), ("caravan", "Караван"),
+             ("deep", "Затонувший город"), ("isles", "Парящие острова"), ("gate", "Врата между мирами"), ("eye", "Луна, которая смотрит"),
+             ("fire", "Костёр"), ("scenes", "Ночные сцены"), ("winter", "Зимние сцены"))
 
 
 def tv_look(scr):
@@ -13624,7 +14333,7 @@ def tv_look(scr):
     шрифт — основной шрифт стиля. Пусто или устарело — «Сукно и свечи» и его первая тема."""
     style = STYLES_BY_ID.get(scr.get("style") or "") or STYLES_BY_ID[DEFAULT_STYLE]
     theme = style_theme(style, scr.get("theme") or "")
-    saver = scr.get("saver") if scr.get("saver") in ("scenes", "winter") else "fire"
+    saver = scr.get("saver") if scr.get("saver") in dict(TV_SAVERS) else "mix"
     return {"style": style["id"], "theme": theme["id"], "font": style["fonts"][0][0], "scheme": theme["scheme"], "bg": theme["c"][0], "saver": saver,
             "css": asset("styles/" + style["id"] + ".css"), "fonts": asset("fonts/style-" + style["id"] + ".css"),
             "themes": [{"id": t["id"], "name": t["name"], "scheme": t["scheme"], "bg": t["c"][0], "accent": t["c"][2]} for t in style["themes"]]}
@@ -13645,14 +14354,15 @@ def tv_ui(scr):
 
 def tv_hero(ch):
     t = tracker_view(ch)
+    beast = lyc_tv(ch["id"]) or ()          # облик ликантропа: силуэт, хиты свои
     return {"id": ch["id"], "name": ch["name"], "portrait": ch["portrait"], "portrait_mask": ch.get("portrait_mask", -1), "race_name": ch["race_name"],
             "class_name": multiclass.tight(ch["class_name"]), "many": bool(ch["calc"].get("classes")), "level": ch["calc"]["level"], "owner": ch["owner"],
             "status": ch["status"], "status_name": ch["status_name"],
             "hp": t["hp"], "hp_max": t["hp_max"], "temp": t["temp"], "pct": t["pct"], "down": t["down"],
             "death": t["death"] if t["down"] else None, "conditions": t["conditions"], "exhaustion": t["exhaustion"],
-            "conc": t["conc"], "roll": t["roll"], "hit": t["hit"], "form": (t.get("form") or {}).get("name"),
-            "form_glyph": shapes_glyph((t.get("form") or {}).get("ref")) if t.get("form") else "",
-            "form_end": t["form_end"], "form_end_age": t["form_end_age"], "marks": tv_marks(t["marks"]),
+            "conc": t["conc"], "roll": t["roll"], "hit": t["hit"], "form": (t.get("form") or {}).get("name") or (beast[0] if beast else None),
+            "form_glyph": shapes_glyph((t.get("form") or {}).get("ref")) if t.get("form") else beast[1] if beast else "",
+            "form_end": t["form_end"], "form_end_age": t["form_end_age"], "marks": tv_marks([m for m in t["marks"] if not beast or not str(m.get("short") or "").startswith("Облик: ")]),
             "dodge": any(m["k"] == "dodge" for m in t["marks"])}
 
 
@@ -13661,10 +14371,11 @@ def tv_companion(r):
     n, t = npc_info(r), tracker_view(npc=r)
     shown = "hp" in n["revealed"]         # хиты НПС — только если Мастер открыл поле «Хиты»
     who = ", ".join(v for v in (n["f"]["race"]["value"], n["f"]["occupation"]["value"]) if v)
+    word = "напарник" if t["pal"] else "спутник"
     return {"id": r["id"], "name": n["name"] or "???", "portrait": n["portrait"], "portrait_shown": True, "hp_shown": shown,
-            "sub": f"{who} · спутник" if who else "Спутник",
+            "sub": f"{who} · {word}" if who else word.capitalize(),
             "hp": t["hp"] if shown else None, "hp_max": t["hp_max"] if shown else None, "temp": t["temp"] if shown else 0,
-            "pct": t["pct"] if shown else 100, "down": False, "death": None, "status": "", "level": "",
+            "pct": t["pct"] if shown else 100, "down": t["down"], "death": t["death"] if t["down"] else None, "status": "", "level": "",
             "conditions": t["conditions"], "exhaustion": t["exhaustion"], "conc": t["conc"], "roll": t["roll"], "hit": t["hit"],
             "marks": tv_marks(t["marks"]),
             "dodge": any(m["k"] == "dodge" for m in t["marks"])}
@@ -13789,6 +14500,8 @@ def tv_context(scr):
             ctx["cmap"] = None
         else:
             ctx["cmap"] = map_payload(m) if m else None
+            if m is not None:
+                ctx["cmap"]["live"] = map_live(m)          # волны, облака и дым поверх карты (static/worldmap/live.js)
         ctx["clock"] = world_clock(get_campaign(m["campaign_id"])) if m else None
     else:
         ctx.update(tv_party(cid))
@@ -13883,11 +14596,20 @@ def tv_state():
     out["book"] = books_tv(cid) if scr["page"] == "book" and cid else None      # книга: листает Мастер (static/books-tv.js)
     out["vote"] = party_vote_payload(cid) if cid else None      # голосование отряда: столбики (static/vote.js)
     out["calm"] = calm_on(cid)              # «Тихая сессия»: без звуков и сцен (static/calm.js)
+    out["sky"] = sky_now(c) if c is not None and scr["page"] in ("party", "map") else None      # погода кампании (turntables/sky.py, static/tv-weather.js)
     out["music"] = music_payload("tv")       # фоновая музыка: turntables/music.py, static/music.js
     out["zero"] = zero_tv(c)                 # нулевая сессия: сцена записок (turntables/zero_flow.py, static/zero-scene.js)
+    out["contract"] = contracts_tv(cid) if c is not None and scr["page"] in ("party", "map") and not cb else None      # договор: лист и печать (static/contracts-tv.js)
+    out["boon"] = boons_tv(cid) if c is not None else None      # дар герою: общая сцена (static/boon-scene.js)
+    out["torn"] = torn_tv_state(cid) if c is not None and scr["page"] in ("party", "map") and not cb else None      # «Карта по кускам»: стол и сборка (static/torn-tv.js)
     out["downtime"] = downtime_tv(cid) if c is not None and scr["page"] == "party" and not cb else None      # простой: город, броски, итог (static/downtime-tv.js)
     out["shop"] = shop_tv(cid) if c is not None and scr["page"] == "party" and not cb else None      # витрина лавки (static/shop-tv.js)
+    out["tavern"] = tavern_tv(cid) if c is not None and scr["page"] == "party" and not cb else None      # игры в таверне: стол (static/tavern-games-tv.js)
+    out["auction"] = auction_tv(cid) if c is not None and scr["page"] == "party" and not cb else None      # зал торгов (static/auction-tv.js)
+    out["stage"] = stage_live(cid) if c is not None else None      # «Сцены за столом» (turntables/stage.py, static/tv-stage.js)
+    out["factions"] = factions_tv(cid) if c is not None else None      # плашка фракции (static/factions-tv.js)
     out["cards"] = hero_cards_tv(c)          # карточки героев: отряд после нулевой сессии, новый герой, раскрытие (static/hero-cards.js)
+    out["boss"] = boss_bar(cid) if cb else []          # полоса босса: доля без чисел (turntables/boss_phases.py, static/boss-tv.js)
     db.commit()
     return out
 
@@ -13963,9 +14685,9 @@ def tv_remote():
                 error = "Неизвестная тема."
             else:
                 tv_screen_set(style=style["id"], theme=theme if theme in themes else themes[0])
-        elif action == "saver":           # заставка перерыва и простоя: костёр или ночные сцены
+        elif action == "saver":           # заставка перерыва и простоя: одна выбранная или все по очереди
             if f.get("saver") in dict(TV_SAVERS):
-                tv_screen_set(saver="" if f.get("saver") == "fire" else f.get("saver"))
+                tv_screen_set(saver=f.get("saver"))
             else:
                 error = "Неизвестная заставка."
         elif action == "zoom":
@@ -14080,7 +14802,7 @@ def race_card_summary(r):
     elif rule:
         parts.append(f"+{rule['amount']} к " + ("одной характеристике" if rule["count"] == 1 else f"{rule['count']} характеристикам")
                      + " на выбор" + (f" (кроме {', '.join(short[e] for e in rule['exclude'])})" if rule.get("exclude") else ""))
-    return (", ".join(parts) or "—") + f" · {r['speed']} фт."
+    return (", ".join(parts) or "—") + f" · {speeds.of_race(r)}"
 
 
 def class_card_meta(c):
@@ -14335,17 +15057,19 @@ def backup_db(reason="", auto=True):
         os.makedirs(BACKUP_DIR, exist_ok=True)
         slug = re.sub(r"[^\w-]+", "-", reason.strip().lower(), flags=re.UNICODE).strip("-")[:40]
         name = ("auto-" if auto else "manual-") + datetime.now().strftime("%Y%m%d-%H%M%S") + (f"-{slug}" if slug else "") + ".db"
-        src, dst = sqlite3.connect(DB_PATH), sqlite3.connect(os.path.join(BACKUP_DIR, name))
-        with dst:
-            src.backup(dst)
-        src.close()
-        dst.close()
-        autos = sorted(f for f in os.listdir(BACKUP_DIR) if f.startswith("auto-") and f.endswith(".db"))
+        db_copies.save(DB_PATH, os.path.join(BACKUP_DIR, name))
+        autos = sorted(f for f in os.listdir(BACKUP_DIR) if f.startswith("auto-") and f.endswith(".db")
+                       and db_copies.whole(os.path.join(BACKUP_DIR, f)))          # негодные места среди двадцати не занимают
         for old in autos[:-BACKUP_KEEP]:
             os.remove(os.path.join(BACKUP_DIR, old))
         return name
     except (OSError, sqlite3.Error) as e:      # копия не должна мешать игре
         app.logger.warning("Не удалось сделать копию базы: %s", e)
+        if has_request_context():
+            g.backup_why = db_copies.why(e)
+            if auto:           # копию делал сайт, а не Мастер: сам он о сбое не узнал бы
+                notify_admins(f"Копия базы не сохранилась: {g.backup_why}. Пока её нет, вернуться к этому моменту нельзя: сделайте копию вручную.",
+                              url_for("admin") + "#backup")
         return None
 
 
@@ -14373,7 +15097,7 @@ def list_backups():
             when = f"{m.group(4)}.{m.group(3)}.{m.group(2)} {m.group(5)}:{m.group(6)}"
             ts = f"{m.group(2)}-{m.group(3)}-{m.group(4)} {m.group(5)}:{m.group(6)}:00"
             size = st.st_size
-            out.append({"name": f, "auto": m.group(1) == "auto", "size": size, "when": when,
+            out.append({"name": f, "auto": m.group(1) == "auto", "size": size, "when": when, "ok": db_copies.whole(p),
                         "when_text": backup_when_text(ts), "reason": m.group(7).replace("-", " "),
                         "size_text": (f"{size / 1048576:.1f} МБ" if size >= 1048576 else f"{max(1, round(size / 1024))} КБ").replace(".", ",")})
     return out
@@ -14391,25 +15115,30 @@ def backup_action():
     action = request.form.get("action")
     if action == "make":
         name = backup_db(request.form.get("reason", "") or "вручную", auto=False)
-        flash(f"Копия базы сохранена: {name}." if name else "Не удалось сохранить копию. Подробности в консоли сервера.",
+        flash(f"Копия базы сохранена: {name}." if name else f"Не удалось сохранить копию: {g.backup_why}.",
               "ok" if name else "error")
     elif action == "delete":
         os.remove(backup_path(request.form.get("name")))
         flash("Копия удалена.", "ok")
     elif action == "restore":
         path = backup_path(request.form.get("name"))
+        if not db_copies.whole(path, deep=True):
+            flash("Эта копия повреждена, восстановить из неё нельзя. База осталась прежней.", "error")
+            return redirect(url_for("admin") + "#backup")
         before = backup_db("перед восстановлением", auto=False)
         if not before:
-            flash("Не удалось сохранить текущее состояние перед восстановлением, поэтому восстановление отменено.", "error")
+            flash(f"Восстановление отменено: не удалось сохранить текущее состояние, {g.backup_why}.", "error")
             return redirect(url_for("admin") + "#backup")
         db = g.pop("db", None)
         if db is not None:
             db.close()
-        src, dst = sqlite3.connect(path), sqlite3.connect(DB_PATH)
-        with dst:
-            src.backup(dst)
-        src.close()
-        dst.close()
+        try:
+            with closing(sqlite3.connect(path)) as src, closing(sqlite3.connect(DB_PATH)) as dst, dst:
+                src.backup(dst)
+        except sqlite3.Error as e:
+            app.logger.warning("Не удалось восстановить базу из копии: %s", e)
+            flash(f"Восстановить не удалось: {db_copies.why(e)}. База осталась прежней.", "error")
+            return redirect(url_for("admin") + "#backup")
         init_db()        # копия могла быть сделана старой версией сайта — добавим новые таблицы и колонки
         flash(f"База восстановлена из копии {request.form.get('name')}. Текущее состояние до восстановления "
               f"сохранено как {before}, к нему можно вернуться.", "ok")
@@ -14425,24 +15154,15 @@ def backup_download(name):
 @app.route("/admin/backup.zip")
 @admin_required
 def backup_zip():
-    """Полный архив: база (согласованная копия), картинки вики, портреты, раздаточные материалы, карты и арт."""
+    """Полный архив: база (согласованная копия) и все файлы Мастера из папки data/ (turntables/db_copies.py)."""
     tmp = tempfile.NamedTemporaryFile(suffix=".zip", delete=False)
     tmp.close()
-    dbcopy = tmp.name + ".db"
-    src, dst = sqlite3.connect(DB_PATH), sqlite3.connect(dbcopy)
-    with dst:
-        src.backup(dst)
-    src.close()
-    dst.close()
-    with zipfile.ZipFile(tmp.name, "w", zipfile.ZIP_DEFLATED) as z:
-        z.write(dbcopy, "wiki.db")
-        for sub in ("uploads", "portraits", "handouts", "maps", "art", "session_files", "sketches", "books"):
-            root = os.path.join(DATA_DIR, sub)
-            for dirpath, _, files in os.walk(root):
-                for fn in files:
-                    full = os.path.join(dirpath, fn)
-                    z.write(full, os.path.relpath(full, DATA_DIR))
-    os.remove(dbcopy)
+    try:
+        db_copies.pack(DB_PATH, DATA_DIR, tmp.name)
+    except (OSError, sqlite3.Error) as e:
+        app.logger.warning("Не удалось собрать полный архив: %s", e)
+        flash(f"Архив не собрался: {db_copies.why(e)}.", "error")
+        return redirect(url_for("admin") + "#backup")
 
     @after_this_request
     def _cleanup(resp):
@@ -14485,7 +15205,9 @@ def too_large(_e):
 def player_api_session():
     """Начало сессии для нативного клиента; используются обычные cookie и CSRF сайта."""
     if request.method == "POST":
-        user = account_by_password(request.form.get("username", ""), request.form.get("password", ""))
+        user, pause = sign_in(request.form.get("username", ""), request.form.get("password", ""))
+        if pause:
+            return {"error": login_guard.text(pause), "retry_after": pause}, 429, {"Retry-After": str(pause)}
         if not user:
             return {"error": "Неверный логин или пароль."}, 401
         if user["is_admin"] or is_spectator(user):
@@ -14522,7 +15244,7 @@ def player_api_party(cid):
     user = player_api_user()
     if not user:
         return {"error": "Войдите как игрок."}, 401
-    c = get_campaign(cid)
+    c = my_campaign(cid)
     chars = load_characters("c.campaign_id = ?", (cid,))
     heroes = []
     for ch in chars:
@@ -14663,6 +15385,8 @@ from turntables import fx_moments
 fx_moments.install(sys.modules[__name__])    # сцены больших моментов: натуральные 20 и 1 — /fx/natural
 from turntables import fx_table
 fx_table.install(sys.modules[__name__])      # сцены с данными: «Бой!» и порядок ходов, итоги боя, привал, путь по карте
+from turntables import lycanthropy
+lycanthropy.scenes(sys.modules[__name__])    # сцена превращения: хозяину героя своя
 rulings_mod.install(sys.modules[__name__])   # «Не по правилам» — решает Мастер: /rulings, очередь, хоумрулы
 from turntables import reference as reference_mod
 reference_mod.install(sys.modules[__name__])  # справочник-каталог и ширма Мастера: /ref, /ref/<раздел>/<id>
@@ -14699,8 +15423,11 @@ learn.install(sys.modules[__name__])         # обучение: главы по
 spell_effects.install(sys.modules[__name__])  # заклинания, которые сайт применяет сам: после боя, облика и часов мира
 from turntables import own_spells
 own_spells.install(sys.modules[__name__])     # свои заклинания Мастера (/spells/my): в общем списке заклинаний
+conc_holds.install(sys.modules[__name__])     # состояние держится, пока держится концентрация того, кто его наложил
 from turntables import homebrew
 homebrew.install(sys.modules[__name__])       # своё и правки справочника: расы, предыстории, черты, вещи, языки — /ref/<раздел>/new, …/<id>/edit
+from turntables import class_forge
+class_forge.install(sys.modules[__name__])    # мастерская классов: свои классы и подклассы Мастера — /ref/forge; после homebrew, он пересобирает наборы вариантов
 from turntables import full_texts
 full_texts.install(sys.modules[__name__])     # полные тексты правил, поправленные карандашом: поверх справочника, после homebrew и own_spells
 from turntables import rule_nums
@@ -14724,7 +15451,12 @@ wgraph.install(sys.modules[__name__])          # граф статей вики 
 from turntables import packs as packs_mod
 packs_mod.install(sys.modules[__name__])       # наборы снаряжения: «Распаковать», «Разложить в сундуке», «Вернуть набор»
 from turntables import clock_effects
+from turntables import speed_effects
 clock_effects.install(sys.modules[__name__])   # одни часы для всех сроков: время в мире съедает эффекты КД, состояния, концентрацию
+speed_effects.install(sys.modules[__name__])   # скорость на время: «Полёт», «Паук», зелья, крылья и сапоги
+from turntables import spell_marks_homebrew
+
+spell_marks_homebrew.install(sys.modules[__name__])   # homebrew-заклинания: что они делают сами
 from turntables import afflictions
 afflictions.install_clock(sys.modules[__name__])     # «Недуги»: сроки болезней и ядов по тем же часам
 from turntables import lodging
@@ -14733,21 +15465,90 @@ from turntables import medkit
 medkit.install(sys.modules[__name__])          # хоумрул «Кости хитов — только с набором целителя»: заряды набора на коротком отдыхе
 from turntables import books as books_mod
 books_mod.install(sys.modules[__name__])       # книги для игроков: /campaign/<id>/books, читалка, полки, книга на телевизоре
-from turntables import calm
+from turntables import calm, gm_tools
 calm.install(sys.modules[__name__])            # «Тихая сессия»: /campaign/<id>/calm
+gm_tools.install(sys.modules[__name__])        # вид панели «За ширмой Мастера»: /campaign/<id>/gm-tools
 from turntables import rest_choices as _rest_choices
 _rest_choices.install(sys.modules[__name__])        # что герой выбирает заново после отдыха: строки окна «Что дал отдых»
 from turntables import rest_day
 rest_day.install(sys.modules[__name__])        # «Что дал отдых»: своё окно игрока утром — /rest-day/<id>
 from turntables import rest_night
 rest_night.install(sys.modules[__name__])      # долгий отдых в два шага: «Завершить», «Отдых прерван», «Кто на страже» — /rest/<id>/stop
+from turntables import tool_uses
+tool_uses.install(sys.modules[__name__])       # инструменты: окно на листе, просьбы Мастера, справочник — /tools/<инструмент>
 from turntables import vault_watch
 vault_watch.install(sys.modules[__name__])     # слежение за папкой Obsidian: /wiki/publish/obsidian, плашка у Мастера
 level_start.install(sys.modules[__name__])     # «Повысить до стартового»: /character/<id>/to-start
 from turntables import downtime
+auras.install(sys.modules[__name__])
+sidekicks.install(sys.modules[__name__])       # напарники: /npc/<id>/pal, окно «Сделать напарником», бой, отдых
 downtime.install(sys.modules[__name__])        # простой между приключениями: /campaign/<id>/downtime
 from turntables import shop as shop_mod
 shop_mod.install(sys.modules[__name__])        # лавка торговца: /campaign/<id>/shops, /shop/<id>, витрина на телевизоре
+from turntables import auction as auction_mod
+auction_mod.install(sys.modules[__name__])     # аукцион: /campaign/<id>/auctions, /auction/<id>, зал на телевизоре
+sky_mod.install(sys.modules[__name__])         # погода кампании для телевизора; дальше её дополняет дорога
+journey_mod.install(sys.modules[__name__])     # дорога по дням: маршрут, день пути, «До ближайшего события» — /map/<id>/journey
+from turntables import boons
+boons.install(sys.modules[__name__])           # дары: /campaign/<id>/boons, раздел «Дары» на листе, сцена на телевизоре
+from turntables import boon_duty
+boon_duty.install(sys.modules[__name__])       # дары: стабилизация в начале хода и напоминания Мастеру на ширме
+from turntables import contracts as contracts_mod
+contracts_mod.install(sys.modules[__name__])   # договоры: /campaign/<id>/contracts, /contract/<id>, печать на телевизоре
+from turntables import veils
+veils.install(sys.modules[__name__])          # «Скрыть название от игроков»: карты, поля, книги
+from turntables import torn_map as torn_mod
+torn_mod.install(sys.modules[__name__])        # «Карта по кускам»: /campaign/<id>/torn, /torn/<id>, стол на телевизоре
+from turntables import breakables
+breakables.install(sys.modules[__name__])      # разрушаемые предметы: /campaign/<id>/breakable, /map/<id>/tough
+from turntables import break_tools
+break_tools.install(sys.modules[__name__])     # инструменты у предмета: снос построек, слабое место — /campaign/<id>/thing/<ключ>/tools
+food_mod.install(sys.modules[__name__])        # еда и голод: котёл отряда, вода, порча — /campaign/<id>/food
+food_tavern.install(sys.modules[__name__])     # меню таверны: /campaign/<id>/taverns, /tavern/<id>
+from turntables import tavern_games
+tavern_games.install(sys.modules[__name__])    # игры в таверне: /campaign/<id>/table, стол на телевизоре
+from turntables import tool_works
+tool_works.install(sys.modules[__name__])      # ремесло за отдых: еда повара, алхимия, стрелы — /rest/<id>/<герой>/work
+stage_mod.install(sys.modules[__name__])       # «Сцены за столом» на телевизоре: /campaign/<id>/stage
+from turntables import map_extra, map_fog, map_fonts, map_labels, map_dive, map_links, map_marks, own_fonts, pic_import, plan_map, town_event, town_focus, town_life, town_look, town_map, town_talk, world_map
+world_map.install(sys.modules[__name__])       # нарисованные карты: редактор /campaign/<id>/world/new, /map/<id>/draw
+map_fog.install(sys.modules[__name__])         # туман на карте мира: /map/<id>/veil, картинка для игроков
+from turntables import faction_debts, faction_deeds, faction_lands, faction_letters, faction_plans, faction_ranks, faction_session, faction_trade, factions as factions_mod
+factions_mod.install(sys.modules[__name__])    # фракции: /campaign/<id>/factions, /faction/<id>, герб /crest/…, плашка на телевизоре
+faction_deeds.install(sys.modules[__name__])   # «Кому это важно?» после дела, боя и договора
+faction_plans.install(sys.modules[__name__])   # планы фракций и «Прошла неделя»
+faction_ranks.install(sys.modules[__name__])   # новое звание героя: сцена с гербом
+faction_debts.install(sys.modules[__name__])   # долги и услуги
+faction_session.install(sys.modules[__name__])   # что изменилось за сессию
+faction_trade.install(sys.modules[__name__])     # ступень в лавке и в договоре
+faction_letters.install(sys.modules[__name__])   # письмо от фракции: герб на печати
+faction_lands.install(sys.modules[__name__])     # владения на картах: /map/<id>/land, /map/<id>/lands.png
+from turntables import faction_realms
+faction_realms.install(sys.modules[__name__])    # страны нарисованной карты и фракции: /campaign/<id>/world/realm
+from turntables import group_patron
+group_patron.install(sys.modules[__name__])      # покровитель отряда: /campaign/<id>/patrons, /patron/<id>/edit
+map_marks.install(sys.modules[__name__])       # метки игроков на карте мира: /map/<id>/marks
+boss_phases.install(sys.modules[__name__])     # «Фазы босса»: пороги, смена облика — /campaign/<id>/boss
+boss_more.install(sys.modules[__name__])       # картинка босса, подмога, смена по раунду и гибели союзника, фазы в итогах боя
+from turntables import boon_band
+boon_band.install(sys.modules[__name__])       # «Воины Валгаллы»: отряд духов, «Удар отряда» — /band/<id>/strike
+map_extra.install(sys.modules[__name__])       # копия, обрывок и печать карты мира: /map/<id>/copy, /scrap, /print
+pic_import.install(sys.modules[__name__])      # PSD, TIFF и BMP картой или полем: /maps/convert
+own_fonts.install(sys.modules[__name__])       # свои шрифты: /fonts/own, data/fonts
+map_fonts.install(sys.modules[__name__])       # шрифты для карт: /fonts/maps
+map_labels.install(sys.modules[__name__])      # надписи поверх карты: /map/<id>/labels
+map_links.install(sys.modules[__name__])       # регионы, другое время и слои карты мира: /map/<id>/link
+town_map.install(sys.modules[__name__])        # города и деревни: редактор /campaign/<id>/town/new, /map/<id>/town
+map_dive.install(sys.modules[__name__])        # вход в место с карты мира: /map/<id>/dive/<место>
+town_look.install(sys.modules[__name__])       # город днём, вечером и ночью: картинка по часам мира
+town_life.install(sys.modules[__name__])       # город живёт: путь по улицам, /map/<id>/life
+town_focus.install(sys.modules[__name__])      # подлёт к дому на телевизоре: /map/<id>/focus
+town_event.install(sys.modules[__name__])      # беда и праздник в городе: /map/<id>/event
+town_talk.install(sys.modules[__name__])       # слухи жильцов и связи между домами: /map/<id>/talk
+from turntables import reach
+reach.install(sys.modules[__name__])           # куда дойдём за день, два и три: /map/<id>/reach
+from turntables import woes
+woes.install(sys.modules[__name__])            # война, чума, голод, мятеж и потоп на карте мира: /map/<id>/woe
 init_db()
 
 if __name__ == "__main__":

@@ -18,7 +18,7 @@
   --bg: #17130f; --bg2: #211b15; --panel: #2a221a; --border: #4a3b2a;
   --text: #e9dfcc; --muted: #a8977c; --accent: #d4a04c; --accent2: #f0c674; --on-accent: #1a1209;
   --link: #8fc1e3; --red: #e0675a; --green: #6fae5f; --blue: #6b9cc2; --secret: #b27ad6;
-  --input: #120f0b; --glow: #2b2118; --topbar: rgba(20, 16, 12, .92); --mystery: #a69fbd; --dv: #7b84c8;
+  --input: #120f0b; --field-line: var(--border); --well: var(--input); --glow: #2b2118; --topbar: rgba(20, 16, 12, .92); --mystery: #a69fbd; --dv: #7b84c8;
   --shadow: rgba(0, 0, 0, .5);
   color-scheme: dark;
 }
@@ -1522,7 +1522,7 @@
   --border: color-mix(in srgb, var(--panel) 68%, var(--text));
   --muted: color-mix(in srgb, var(--text) 77%, var(--panel));
   --link: var(--accent2);
-  --input: var(--bg);
+  --input: color-mix(in srgb, var(--accent) 6%, var(--panel)); --well: var(--bg);
   --glow: color-mix(in srgb, var(--bg) 90%, var(--accent));
   --topbar: var(--bg2);
   /* служебные цвета — из своих цветов, а не из темы-основы: держат контраст и на светлом, и на тёмном фоне */
@@ -1540,7 +1540,9 @@
   --bg2: color-mix(in srgb, var(--panel) 50%, var(--bg));
   --accent2: color-mix(in oklab, var(--accent) 75%, var(--text));
   --link: color-mix(in srgb, var(--accent2) 72%, var(--text));
-  --input: light-dark(var(--panel), color-mix(in srgb, var(--bg) 80%, #000));
+  --input: light-dark(var(--panel), color-mix(in srgb, var(--accent) 6%, var(--panel)));        /* поле ввода: тёплое, как плитка формы */
+  --field-line: color-mix(in srgb, var(--accent) 26%, var(--border));                           /* рамка поля */
+  --well: light-dark(var(--panel), color-mix(in srgb, var(--bg) 80%, #000));                    /* углубление: полоса, код, рисунок — не поле */
   --glow: color-mix(in srgb, var(--accent) 8%, var(--panel));
   --topbar: color-mix(in srgb, var(--bg) 92%, transparent);
   --shadow: light-dark(rgb(30 40 60 / .16), rgb(0 0 0 / .5));

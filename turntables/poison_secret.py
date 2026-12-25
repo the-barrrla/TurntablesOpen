@@ -391,7 +391,7 @@ def install(a):
             T.mark_hit(st, *(("e", "", "") if tell == "loss" else ("m", "poison", "poison")), False, "h" if q["ok"] else "")
             T.apply(st, ctx, a._OpForm(op="damage", n=amount), pub)
             d["hit"] = (d.get("hit") or 0) + amount
-            lines.append(("Урон" if tell == "loss" else "Урон ядом", f"−{amount}, хиты {T.current_hp(st, ctx)} из {ctx.hp_max}"))
+            lines.append(("Урон" if tell == "loss" else "Урон ядом", f"−{amount}, хиты {T.current_hp(st, ctx)} из {T.max_hp(st, ctx)}"))
         gm.append(f"🧪 {name}: {x['name']}, " + ("успех" if q["ok"] else "провал") + f" ({q['total']})" + (f", {amount} урона" if amount else "")
                   + (", " + ", ".join(P.COND_NAMES[c] for c in conds) if conds else ""))
         if again and q["ok"]:

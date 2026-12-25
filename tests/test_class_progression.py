@@ -9,6 +9,7 @@ import time
 from common import *  # noqa: F401,F403
 from turntables import classes_data as C
 from turntables import dnd_data as D
+from turntables.book_rules import is_hb
 
 gm = client("gm", admin=True)
 cid = q("SELECT id FROM campaigns LIMIT 1")[0]["id"]
@@ -64,7 +65,7 @@ def form_for(plan, sub):
     for pk in picks:
         if pk["need"]:
             known = {k["id"] if isinstance(k, dict) else k for k in pk.get("known", [])}
-            form[f"pick:{pk['set']}"] = [o["id"] for o in pk["options"] if o["id"] not in known][:pk["need"]]
+            form[f"pick:{pk['set']}"] = [o["id"] for o in pk["options"] if o["id"] not in known and (not o.get("needs_set") or o["needs"] in form.get(f"pick:{o['needs_set']}", []))][:pk["need"]]
     if plan["asi"]:
         score = {a["id"]: a["score"] for a in plan["_calc"]["abilities"]}
         form.update(asi_mode="plus2", a1=next((a for a in ORDER if score[a] <= 18), "str"))
@@ -120,7 +121,7 @@ def choice_debts(data):
     # место — это возможность выбрать другое, а не долг повышения
     granted = {sp["id"] for sp in calc["spells"] if sp.get("tag")}
     freed = sum(1 for i in set(data.get("spell_ids", [])) & granted if D.SPELLS_BY_ID[i]["level"] > 0)
-    cnt["have_s"] += freed if cnt["want_s"] is not None and cnt["have_s"] < cnt["want_s"] else 0
+    cnt["have_s"] += min(freed, max(0, cnt["want_s"] - cnt["have_s"])) if cnt["want_s"] is not None else 0
     for label, have, want in (("заговоры", cnt["have_c"], cnt["want_c"]), ("заклинания", cnt["have_s"], cnt["want_s"])):
         if want is not None and (have < want or (have > want and not cnt["wizard"])):
             out.append(f"{label} {have} из {want}")
@@ -139,15 +140,22 @@ def choice_debts(data):
     return out
 
 
-t0 = time.time()
-total = 0
-for cls in D.CLASSES:
-    for sub in cls["subclasses"]:
-        data = walk(cls["id"], sub["id"])
-        calc = D.compute(data)
-        assert calc["level"] == 20 and calc["subclass"]["id"] == sub["id"], (cls["id"], sub["id"])
-        assert D.resource_presets(data, calc) is not None and C.scaling(cls["id"], sub["id"], 20, {})
-        assert len(calc["spells"]) >= (1 if cls["id"] in D.FULL_CASTERS else 0), (cls["id"], sub["id"], "без заклинаний")
-        total += 1
-ok(total == 118, f"118 подклассов прошли 1 → 20 через обработчик повышения ({time.time() - t0:.0f} с)")
-print("ALL OK")
+def main():
+    t0 = time.time()
+    total = 0
+    for cls in D.CLASSES:
+        for sub in cls["subclasses"]:
+            if is_hb(sub):              # архетипы homebrew проходят в tests/homebrew_util.py
+                continue
+            data = walk(cls["id"], sub["id"])
+            calc = D.compute(data)
+            assert calc["level"] == 20 and calc["subclass"]["id"] == sub["id"], (cls["id"], sub["id"])
+            assert D.resource_presets(data, calc) is not None and C.scaling(cls["id"], sub["id"], 20, {})
+            assert len(calc["spells"]) >= (1 if cls["id"] in D.FULL_CASTERS else 0), (cls["id"], sub["id"], "без заклинаний")
+            total += 1
+    ok(total == 118, f"118 подклассов прошли 1 → 20 через обработчик повышения ({time.time() - t0:.0f} с)")
+    print("ALL OK")
+
+
+if __name__ == "__main__":
+    main()

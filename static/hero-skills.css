@@ -54,7 +54,8 @@
   .hsk-foot { gap: var(--sp-2); padding: var(--sp-2); }
   .hsk-state { flex-basis: 100%; }
   .hsk-state:not(.is-bad) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }      /* на телефоне место дороже: видно только сбой */
-  .hsk-foot .btn { flex: 1 1 30%; justify-content: center; padding-inline: .5em; }
+  .hsk-foot .btn { flex: 1 1 auto; justify-content: center; padding-inline: .4em; font-size: var(--fs-sm); white-space: nowrap; }
+  .hsk-foot .btn-ghost > svg { display: none; }      /* без значков две кнопки помещаются в один ряд */
   .hsk-foot .btn:last-child { flex-basis: 100%; order: -1; }
 }
 @media (prefers-reduced-motion: reduce) { .hsk-new { animation: none; } }

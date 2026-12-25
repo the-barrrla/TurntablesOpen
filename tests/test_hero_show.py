@@ -126,7 +126,7 @@ cards, text = live("Ярослава")
 ok(cards and len(cards) == 1 and cards[0]["kind"] == "reveal" and cards[0]["hero"]["name"] == HERO["Доброгнев"], "у другого игрока — карточка раскрытого героя")
 h = cards[0]["hero"]
 ok(h["race"] and "Дварф" in h["race"] and h["cls"] == "Воин" and h["text"] == LOOK, "на карточке раса с подрасой, класс и описание внешности")
-ok(set(cards[0]) == {"key", "kind", "hero", "sign", "mine"} and set(h) == {"name", "race", "cls", "letter", "img", "text"},
+ok(set(cards[0]) == {"key", "kind", "hero", "sign", "back", "mine"} and set(h) == {"name", "race", "cls", "letter", "img", "text"},
    "на карточке нет ничего сверх портрета, имени, расы, класса и описания")
 ok("<svg" in cards[0]["sign"] and cards[0]["mine"] is False, "рубашка со знаком кампании; чужой герой — не «ваш»")
 ok(HERO["Светозар"] not in text and "Доброгнев" not in json.dumps(cards, ensure_ascii=False), "о нераскрытом герое и об игроке планшет не сообщает")

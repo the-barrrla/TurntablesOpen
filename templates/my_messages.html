@@ -12,7 +12,7 @@
     <button type="button" class="btn btn-small btn-ghost msg-replay" data-msg="{{ m|tojson|forceescape }}">Открыть как в первый раз</button>
   </header>
   <p class="pre">{{ m.body }}</p>
-  {% if m.sign %}<p class="msg-sign-line">{{ m.sign }}</p>{% endif %}
+  {% if m.sign %}<p class="msg-sign-line">{% if m.seal and m.style in ('letter', 'note') %}<img class="msg-by" src="{{ m.seal }}" alt="" width="100" height="116">{% endif %}{{ m.sign }}</p>{% endif %}
 </article>
 {% else %}
 <p class="empty-state">{{ icon('u-mail') }} <span>Посланий пока нет. Когда Мастер пришлёт вам тайное послание, оно откроется посреди экрана.</span></p>

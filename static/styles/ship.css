@@ -21,9 +21,6 @@
   clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); }
 :root[data-style="ship"] :is(.btn, .icon-btn)::before { content: ""; position: absolute; inset: 1.5px; z-index: -1; background: var(--b-fill); width: auto; transform: none !important; transition: none;
   clip-path: polygon(9.1px 0, 100% 0, 100% calc(100% - 9.1px), calc(100% - 9.1px) 100%, 0 100%, 0 9.1px); }
-/* срез углов обрезает всё, что выступает за кнопку: счётчик «ждут повышения» ставим внутрь */
-:root[data-style="ship"] .party-page .gm-tools > .btn:has(.gm-count) { padding-right: 2.3em; }
-:root[data-style="ship"] .party-page .gm-tools > .btn .gm-count { top: 50%; right: .75em; transform: translateY(-50%); box-shadow: none; }
 :root[data-style="ship"] .btn { text-transform: uppercase; letter-spacing: .08em; font-size: var(--fs-sm); color: var(--text); }
 :root[data-style="ship"] .btn:not(.btn-ghost):not(.btn-danger):not(.btn-danger-ghost):not(.btn-heal):not(.btn-warn) { --b-line: var(--accent); --b-fill: var(--accent); color: var(--on-accent); }
 :root[data-style="ship"] :is(.btn-ghost, .icon-btn) { --b-line: var(--frame); --b-fill: var(--panel); }

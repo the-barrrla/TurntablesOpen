@@ -14,6 +14,7 @@ import re
 import sys
 from datetime import datetime
 
+from turntables import boons
 from turntables import briefs
 from turntables import class_options as CO
 from turntables import classes_data as CD
@@ -143,6 +144,7 @@ def groups(ch, passport):
     texts = dict(hero_gifts.counters(calc))
     group("Дары Мастера", [row(None, hero_gifts.COUNTER + x["name"], texts[hero_gifts.COUNTER + x["name"]])
                            if hero_gifts.COUNTER + x["name"] in texts else row(None, x["text"][:1].upper() + x["text"][1:], "") for x in gifts])
+    group(boons.GROUP, [row(None, name, text) for name, text in boons.sheet_rows(ch)])
     _counters(ch, calc, out, row)
     for g in out:
         for r in g["rows"]:

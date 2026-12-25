@@ -1,0 +1,38 @@
+{# Карточка напарника для того, кто его ведёт: окно на «Отряде». v — sidekicks.view(row). #}
+{% macro pal_row(ic, name, text, href, word) %}
+<li class="pal-act">{{ icon(ic) }}<div><b>{{ name }}</b><span>{{ text }}</span></div>{% if href %}<a class="btn btn-ghost" href="{{ href }}">{{ word }}</a>{% endif %}</li>
+{% endmacro %}
+
+{% macro pal_nums(v) %}
+<dl class="pal-sum pal-nums">
+  <div><dt>Хиты</dt><dd{{ ' class="low"'|safe if v.tv.pct <= 30 }}>{{ v.tv.hp }}<small>/ {{ v.tv.hp_max }}{% if v.tv.temp %} +{{ v.tv.temp }}{% endif %}</small></dd></div>
+  <div><dt>КД</dt><dd>{{ v.ac }}</dd></div>
+  <div><dt>Скорость</dt><dd>{{ (v.speed|string).split(' фт')[0] }}</dd></div>
+  <div><dt>Инициатива</dt><dd>{{ '%+d'|format(v.pal.ini)|replace('-', '−') }}</dd></div>
+</dl>
+{% endmacro %}
+
+{% macro pal_state(v) %}
+{% if v.dead %}<p class="pal-note bad">{{ icon('u-skull') }} Погиб</p>
+{% elif v.tv.down %}<p class="pal-note bad">{{ icon('u-skull') }} Без сознания{% if v.tv.death.s >= 3 %}, стабилен{% else %}: успехов {{ v.tv.death.s }}, провалов {{ v.tv.death.f }}{% endif %}</p>{% endif %}
+{% endmacro %}
+
+{% macro pal_hd(v, next='') %}
+{% if v.rest and v.act %}
+<form class="pal-hd" method="post" action="{{ url_for('pal_hd', nid=v.id) }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+  <span class="pal-hd-t">{{ icon('u-rest-short') }}<span><b>Короткий отдых</b><small>Костей хитов: {{ v.hd_left }} из {{ v.pal.dice }}</small></span></span>
+  {% if v.hd_left and not v.dead %}<label>Выпало на к{{ v.pal.die }}<input name="value" type="number" min="1" max="{{ v.pal.die }}" inputmode="numeric" required></label><button class="btn">Потратить кость</button>{% endif %}
+</form>
+{% endif %}
+{% endmacro %}
+
+{% macro pal_acts(v, cid) %}
+{% set ln = url_for('party', cid=cid) %}{% set ak = 'npc:' ~ v.id %}{% set k = v.pal.features|map(attribute='k')|list %}
+<ul class="pal-acts">
+  {% if 'help' in k %}{{ pal_row('u-hand', 'Помощь', 'Бонусное действие' ~ (', враг может быть в 30 фт.' if v.pal.strike), url_for('action', cid=cid, actor=ak, ty='common', pick='src-common=help', econ='bonus', next=ln) if v.act, 'Помочь') }}{% endif %}
+  {% if 'cunning' in k %}{{ pal_row('u-run', 'Хитрое действие', 'Рывок, Отход или Засада бонусным действием', url_for('action', cid=cid, actor=ak, ty='common', pick='src-common=dash', econ='bonus', next=ln) if v.act, 'Выбрать') }}{% endif %}
+  {% for a in v.attacks %}{{ pal_row('u-combat', a.n, a.hit ~ ' к попаданию' ~ (' · ' ~ a.dmg if a.dmg), url_for('action', cid=cid, actor=ak, ty='attack', pick='src-monster=' ~ a.i, econ='action', next=ln) if v.act, 'Атака') }}{% endfor %}
+  {% if v.pal.magic and v.pal.magic.spells %}{{ pal_row('u-spell', 'Заклинания', 'Сл ' ~ v.pal.magic.dc ~ ' · ' ~ (v.pal.magic.spells|map(attribute='name')|join(', ')), url_for('action', cid=cid, actor=ak, ty='spell', next=ln) if v.act, 'Сотворить') }}{% endif %}
+</ul>
+{% endmacro %}

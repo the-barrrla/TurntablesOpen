@@ -11,13 +11,13 @@
 Подключение: install(app_module) из turntables/combat_plus.py.
 """
 import json
-import re
 
 from flask import abort, flash, redirect, request, url_for
 
 from turntables import chase_rules as CR
 from turntables import chase_tables as CT
 from turntables import rule_nums as RN
+from turntables import speeds as S
 from turntables import vtt_chase as VC
 
 SCHEMA = """
@@ -61,11 +61,13 @@ def install(a):
         rs = []
         for r in VC.gaps(d["runners"]) + [x for x in d["runners"] if x.get("out")]:
             item = {k: r.get(k) for k in ("id", "name", "side", "pos", "gap", "out", "result")}
+            if (r.get("mode") or "walk") != "walk":            # летит, плывёт — видно всем
+                item.update(by=S.SELF[r["mode"]], by_icon=S.ICONS[r["mode"]])
             if admin or r.get("owner") == uid:
-                item.update(speed=r["speed"], free=r["free"], dashes=r["dashes"], exh=r.get("exh", 0), mine=r.get("owner") == uid,
+                item.update(speed=CR.pace(r), free=r["free"], dashes=r["dashes"], exh=r.get("exh", 0), mine=r.get("owner") == uid,
                             con_wait=r.get("con_wait"), con_due=r.get("con_due"))
             if admin:
-                item.update(pp=r.get("pp"), key=r.get("key"))
+                item.update(pp=r.get("pp"), key=r.get("key"), modes=CR.modes(r))
             rs.append(item)
         lo = min([r["pos"] for r in d["runners"]] + [0])
         hi = max([r["pos"] for r in d["runners"]] + [lo + 1])
@@ -127,7 +129,7 @@ def install(a):
         """Погоня без поля: start, move, dash, exh, out, comp, trouble, hide, round, terrain, end."""
         a.get_campaign(cid)
         f = request.form
-        act, d = f.get("action"), load(cid)
+        act, d = "mode" if f.get("mode") else f.get("action"), load(cid)
         snap = a.Snapshot()
         back = redirect(url_for("party", cid=cid) + "#combat")
         if act == "start":
@@ -142,7 +144,7 @@ def install(a):
                 con = next((a.dnd_data.mod(x["score"]) for x in ch["calc"]["abilities"] if x["id"] == "con"), 0)
                 n += 1
                 runners.append({"id": n, "key": f"pc:{ch['id']}", "owner": ch["owner_id"], "name": ch["name"], "side": side,
-                                "pos": start_pos(f.get(f"pos_pc_{v}"), side, gap), "speed": int(ch["calc"].get("speed") or 30), "free": free_dashes(con, nums),
+                                "pos": start_pos(f.get(f"pos_pc_{v}"), side, gap), **CR.gait(S.as_dict(ch["calc"].get("speeds")) or {"walk": ch["calc"].get("speed")}), "free": free_dashes(con, nums),
                                 "dashes": 0, "exh": CR.tired_already(a, f"pc:{ch['id']}"), "out": False, "pp": int(ch["calc"].get("passive") or 10), "con": con})
             for i, name in enumerate(f.getlist("foe_name")):
                 name = " ".join(name.split())[:60]
@@ -155,10 +157,11 @@ def install(a):
                 for k in range(count):
                     n += 1
                     con = (int((mon or {}).get("ab", [10] * 6)[2]) - 10) // 2
-                    walk = int(re.search(r"(\d+)", (mon or {}).get("speed") or "30").group(1))
+                    walk, more = S.statblock((mon or {}).get("speed"))
+                    ways = {"walk": walk, **{g["k"]: g["ft"] for g in more}}
                     from turntables.monsters_plus import passive_perception
                     runners.append({"id": n, "key": "", "owner": None, "name": name + (f" {k + 1}" if count > 1 else ""), "side": side,
-                                    "pos": start_pos((f.getlist("foe_pos") + [""] * 99)[i], side, gap), "speed": walk, "free": free_dashes(con, nums),
+                                    "pos": start_pos((f.getlist("foe_pos") + [""] * 99)[i], side, gap), **CR.gait(ways), "free": free_dashes(con, nums),
                                     "dashes": 0, "exh": 0, "out": False, "pp": passive_perception(mon) if mon else 10, "con": con})
             if not any(r["side"] == "quarry" for r in runners) or not any(r["side"] == "pursuer" for r in runners):
                 flash("Для погони нужны хотя бы один беглец и один преследователь.", "error")
@@ -203,7 +206,7 @@ def install(a):
                 abort(404)
             dash_dc = nums["dash_dc"]
             if act in ("move", "dash"):
-                step = r["speed"] * (2 if act == "dash" else 1)
+                step = CR.pace(r) * (2 if act == "dash" else 1)          # истощение 2 и выше — шаг вдвое короче
                 r["pos"] += step
                 if act == "dash":
                     r["dashes"] += 1
@@ -218,6 +221,10 @@ def install(a):
                             r["con_due"] = True
                             flash(f"{r['name']}: рывок сверх бесплатных — впишите к20 проверки Телосложения в строке.", "ok")
                 CR.turn_done(d, r)             # конец хода бегущего — «Осложнение: попросить к20»
+            elif act == "mode":
+                if not CR.take_mode(r, f.get("mode")):
+                    flash(f"{r['name']}: такой скорости нет.", "error")
+                    return back
             elif act == "exh":
                 notes = []
                 add_exhaustion(d, r, notes)

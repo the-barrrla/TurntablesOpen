@@ -1,6 +1,12 @@
 /* Метки на картах (static/mappins.js). */
 .mp-layer { position: absolute; z-index: 5; }
 .mp-layer.adding { cursor: crosshair; outline: 2px dashed var(--accent); outline-offset: -2px; background: color-mix(in srgb, var(--accent) 8%, transparent); }
+/* на карте мира слой нажатий не ловит, а метки не растут вместе с картой */
+.mp-layer.world { pointer-events: none; z-index: 3; }
+.mp-layer.world.adding { outline: 0; background: none; }
+.mp-layer.world .mp-pin { pointer-events: auto; animation: none; transform: translate(-50%, -100%) scale(calc(1 / var(--pz-z))); }
+.mp-layer.world .mp-pin.ghost { pointer-events: none; }
+.fogging .mp-layer.world .mp-pin { pointer-events: none; }
 .mp-bar { position: absolute; z-index: 6; top: .6rem; right: .6rem; }
 .mp-add { display: inline-flex; align-items: center; gap: .4em; padding: .4em .8em; border-radius: var(--r-chip); border: 1px solid var(--border); background: color-mix(in srgb, var(--panel) 92%, transparent);
   color: var(--text); font: 600 var(--fs-sm) var(--font-ui, inherit); cursor: pointer; backdrop-filter: blur(6px); transition: background .2s, border-color .2s, transform .15s; }

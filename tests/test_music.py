@@ -293,4 +293,24 @@ m = gm.get("/music/state").get_json()
 ok(m["track"]["pl"] is None and m["track"]["playing"], "удалили играющий плейлист — музыка не обрывается")
 ok(gm.post(f"/music/track/{fire[0]['id']}/delete", data={"csrf_token": gm.t}).status_code == 302
    and os.path.isfile(os.path.join(A.BASE_DIR, "static", "campfire.ogg")), "встроенный звук убирается из медиатеки, файл сайта остаётся")
+
+# новая база: первые страницы просят музыку в одну секунду — строку состояния создаёт кто-то один, остальные не падают
+import threading
+
+team, codes = [client("gm", admin=True, create=False) for _ in range(5)], []
+for _ in range(6):
+    x("DELETE FROM music_state")
+    x("DELETE FROM music_playlists")
+    gate = threading.Barrier(len(team))
+
+    def first(c):
+        gate.wait()
+        codes.append(c.get("/live").status_code)
+
+    crowd = [threading.Thread(target=first, args=(c,)) for c in team]
+    [t.start() for t in crowd]
+    [t.join() for t in crowd]
+ok(codes == [200] * 30 and q("SELECT COUNT(*) n FROM music_state")[0]["n"] == 1, f"новая база, пятеро сразу: ошибок нет ({len(codes)} ответов)")
+names = [r["name"] for r in q("SELECT name FROM music_playlists")]
+ok(len(names) == len(set(names)) > 3, "подборки не задвоились")
 print("ALL OK")

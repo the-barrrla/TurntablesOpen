@@ -336,6 +336,117 @@
     }
   };
 
+  // Точки знака и линии своей части — общие для рисунков ниже: знак тонкий на чёрном или жирный на бумаге.
+  const pointsOf = (made, k, y) => { const on = p => ({x: p.x * k, y: y + (p.y + 2) * k}); return {on, stars: made.pts.map(p => on({x: p.sx, y: p.sy}))}; };
+  const mineOf = (made, on, seat, ink, paper, w = 9) => window.RitualGeo.fragments(made, on)[seat].map(run => `<path d="${open(run)}" fill="none" stroke="${paper}" stroke-width="${w * 2.1}" stroke-linecap="round" stroke-linejoin="round"/><path d="${open(run)}" fill="none" stroke="${ink}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
+  const rays = (x, y, r0, r1, many = 8, w = 4, from = 0) => Array.from({length: many}, (_, k) => { const a = k * Math.PI * 2 / many + from; return `<path d="M${n1(x + Math.cos(a) * r0)} ${n1(y + Math.sin(a) * r0)}L${n1(x + Math.cos(a) * r1)} ${n1(y + Math.sin(a) * r1)}" stroke="${INK}" stroke-width="${w}" stroke-linecap="round"/>`; }).join('');
+
+  // Звездочёт: кольца небесной сферы над куполом; своё кольцо жирное, на нём своя планета, в середине — часть знака.
+  scrolls.orrery = {
+    lead: 'Кольца небесной сферы пусты. Войди — и на своём загорится твоя планета.', caption: 'Твоя планета', label: 'Небесная сфера, планеты и часть знака',
+    draw(count, sign, seat) {
+      const made = S.layout(sign, count);
+      if (!made || !window.RitualGeo) return '';
+      const cy = -58, tilt = -14, ring = i => 168 + (count > 1 ? 122 * i / (count - 1) : 60), at = (i, a) => { const t = tilt * Math.PI / 180, x = Math.cos(a) * ring(i), y = Math.sin(a) * ring(i) * .56; return {x: x * Math.cos(t) - y * Math.sin(t), y: cy + x * Math.sin(t) + y * Math.cos(t)}; };
+      let h = '';
+      for (let i = 0; i < count; i++) h += `<ellipse cx="0" cy="${cy}" rx="${n1(ring(i))}" ry="${n1(ring(i) * .56)}" transform="rotate(${tilt} 0 ${cy})" fill="none" stroke="${i === seat ? INK : FADED}" stroke-width="${i === seat ? 7 : 2}"/>`;
+      const {on, stars} = pointsOf(made, .34, cy); h += mineOf(made, on, seat, INK, PAPER, 7); stars.forEach((p, j) => { h += `<circle cx="${n1(p.x)}" cy="${n1(p.y)}" r="${j === seat ? 9 : 5}" fill="${j === seat ? INK : PAPER}" stroke="${j === seat ? INK : FADED}" stroke-width="2.5"/>`; });
+      for (let i = 0; i < count; i++) { const p = at(i, i * 2.4 + .6), x = n1(p.x), y = n1(p.y); h += i === seat ? `<circle cx="${x}" cy="${y}" r="31" fill="${PAPER}"/><circle cx="${x}" cy="${y}" r="23" fill="${INK}"/><path d="M${n1(p.x - 39)} ${n1(p.y + 9)}Q${x} ${n1(p.y + 25)} ${n1(p.x + 39)} ${n1(p.y - 9)}" fill="none" stroke="${INK}" stroke-width="5" stroke-linecap="round"/><path d="M${n1(p.x - 13)} ${n1(p.y - 8)}Q${n1(p.x - 5)} ${n1(p.y - 17)} ${n1(p.x + 5)} ${n1(p.y - 15)}" fill="none" stroke="${PAPER}" stroke-width="4" stroke-linecap="round"/>` : `<circle cx="${x}" cy="${y}" r="10" fill="${PAPER}" stroke="${FADED}" stroke-width="3"/>`; }
+      // обсерватория на холме
+      return h + `<path d="M-300 292Q-120 214 0 214T300 292Z" fill="${INK}"/><path d="M-52 232V188A52 52 0 0 1 52 188V232Z" fill="${INK}" stroke="${PAPER}" stroke-width="4"/><path d="M-58 190H58" stroke="${PAPER}" stroke-width="4"/><path d="M6 150L44 96L64 110L26 164Z" fill="${INK}" stroke="${PAPER}" stroke-width="4"/><path d="M-9 230V212A9 9 0 0 1 9 212V230Z" fill="${PAPER}"/>`;
+    }
+  };
+
+  // Феникс: веер перьев над гнездом; своё перо залито, над ним — часть знака.
+  scrolls.phoenix = {
+    lead: 'Гнездо остыло, но угли ещё тлеют. Войди — и твоё перо загорится первым.', caption: 'Твоё перо', label: 'Перья феникса над гнездом и часть знака',
+    draw(count, sign, seat) {
+      const made = S.layout(sign, count);
+      if (!made || !window.RitualGeo) return '';
+      const feather = (i, mine) => {
+        const a = (count > 1 ? i / (count - 1) - .5 : 0) * 126, w = mine ? 27 : Math.min(24, 118 / count + 8); let v = '';
+        for (let k = 1; k < 9; k++) { const y = -92 - k * 21, q = w * .86 * Math.sin(Math.PI * (.12 + k / 11)); v += `M0 ${y}L${n1(-q)} ${n1(y - 17)}M0 ${y}L${n1(q)} ${n1(y - 17)}`; }
+        return `<g transform="translate(0 196) rotate(${n1(a)})"><path d="M0 -78C${-w * 1.5} -150 ${-w * 1.3} -262 0 -308C${w * 1.3} -262 ${w * 1.5} -150 0 -78Z" fill="${mine ? INK : PAPER}" stroke="${mine ? INK : FADED}" stroke-width="${mine ? 5 : 2.6}" stroke-linejoin="round"/><path d="${v}M0 -40V-286" fill="none" stroke="${mine ? PAPER : FADED}" stroke-width="${mine ? 3 : 1.6}" stroke-linecap="round"/>${mine ? `<circle cy="-262" r="10" fill="${PAPER}"/><circle cy="-262" r="4.5" fill="${INK}"/>` : ''}</g>`;
+      };
+      let h = ''; for (let i = 0; i < count; i++) if (i !== seat) h += feather(i, false); h += feather(seat, true);
+      const {on, stars} = pointsOf(made, .3, -216); h += `<circle cy="-216" r="98" fill="${PAPER}" stroke="${INK}" stroke-width="4"/>` + mineOf(made, on, seat, INK, PAPER, 6.5); stars.forEach((p, j) => { h += `<circle cx="${n1(p.x)}" cy="${n1(p.y)}" r="${j === seat ? 8 : 4.5}" fill="${j === seat ? INK : PAPER}" stroke="${j === seat ? INK : FADED}" stroke-width="2.4"/>`; });
+      // гнездо
+      const r = window.RitualGeo.rng(7); let t = ''; for (let k = 0; k < 44; k++) { const a = Math.PI * r(), q = 128 + r() * 44, x = -Math.cos(a) * q, y = 214 + Math.sin(a) * 40, d = (r() - .5) * 1.2, l = 30 + r() * 34; t += `M${n1(x - Math.cos(d) * l)} ${n1(y - Math.sin(d) * l * .6)}L${n1(x + Math.cos(d) * l)} ${n1(y + Math.sin(d) * l * .6)}`; }
+      return h + `<ellipse cy="216" rx="152" ry="34" fill="${INK}"/><path d="${t}" stroke="${INK}" stroke-width="7" stroke-linecap="round"/><path d="M-60 210h26M-14 218h30M44 208h22" stroke="${PAPER}" stroke-width="5" stroke-linecap="round"/>`;
+    }
+  };
+
+  // Часовая башня: циферблат, лампы по ободу, стрелка указывает на свою; в середине — часть знака.
+  scrolls.clock = {
+    lead: 'Часы башни стоят. Войди — и пробьёт твой час.', caption: 'Твой час', label: 'Циферблат, лампы игроков и часть знака',
+    draw(count, sign, seat) {
+      const made = S.layout(sign, count);
+      if (!made || !window.RitualGeo) return '';
+      const at = (i, r) => { const a = -Math.PI / 2 + (i + .5) / count * Math.PI * 2; return {x: Math.cos(a) * r, y: Math.sin(a) * r, a}; };
+      let h = `<circle r="272" fill="${PAPER}" stroke="${INK}" stroke-width="16"/><circle r="250" fill="none" stroke="${INK}" stroke-width="3"/><circle r="188" fill="none" stroke="${INK}" stroke-width="6"/>`, ticks = '';
+      for (let k = 0; k < 60; k++) { const a = k / 60 * Math.PI * 2, r = k % 5 ? 242 : 236; ticks += `M${n1(Math.cos(a) * 250)} ${n1(Math.sin(a) * 250)}L${n1(Math.cos(a) * r)} ${n1(Math.sin(a) * r)}`; }
+      h += `<path d="${ticks}" stroke="${INK}" stroke-width="3"/>`;
+      ['XII', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'].forEach((s, k) => { const a = k * 30; h += `<text transform="rotate(${a}) translate(0 -212)" text-anchor="middle" dominant-baseline="central" font-family="Georgia, serif" font-weight="700" font-size="34" fill="${INK}">${s}</text>`; });
+      const {on, stars} = pointsOf(made, .58, 0); stars.forEach((p, j) => { if (j !== seat) h += `<circle cx="${n1(p.x)}" cy="${n1(p.y)}" r="7" fill="${PAPER}" stroke="${FADED}" stroke-width="3"/>`; });
+      const me = at(seat, 272), d = n1(me.a * 180 / Math.PI); h += `<g transform="rotate(${d})"><path d="M-34 -5H132V-15L184 0L132 15V5H-34Z" fill="${FADED}" opacity=".45"/></g>`;
+      h += mineOf(made, on, seat, INK, PAPER, 9) + `<circle cx="${n1(stars[seat].x)}" cy="${n1(stars[seat].y)}" r="13" fill="${INK}"/><circle cx="${n1(stars[seat].x)}" cy="${n1(stars[seat].y)}" r="5" fill="${PAPER}"/>`;
+      for (let i = 0; i < count; i++) { const p = at(i, 272); h += i === seat ? `<circle cx="${n1(p.x)}" cy="${n1(p.y)}" r="29" fill="${INK}" stroke="${PAPER}" stroke-width="6"/><circle cx="${n1(p.x)}" cy="${n1(p.y)}" r="9" fill="${PAPER}"/>` : `<circle cx="${n1(p.x)}" cy="${n1(p.y)}" r="15" fill="${PAPER}" stroke="${INK}" stroke-width="5"/>`; }
+      return h;
+    }
+  };
+
+  // Разбитое зеркало: овальная рама, трещины; свой осколок залит, на нём — часть знака.
+  scrolls.mirror = {
+    lead: 'Зеркало разбито, рама пуста. Принеси свой осколок — без него отражение не сложится.', caption: 'Твой осколок', label: 'Осколок зеркала с частью знака',
+    draw(count, sign, seat) {
+      const made = S.layout(sign, count), G = window.RitualGeo;
+      if (!made || !G) return '';
+      const {on, stars} = pointsOf(made, .62, -26), oval = Array.from({length: 72}, (_, k) => { const a = k / 72 * Math.PI * 2; return {x: Math.cos(a) * 190, y: -26 + Math.sin(a) * 256}; }), cells = G.voronoi(stars, oval);
+      let rest = ''; cells.forEach((poly, i) => { if (i !== seat) rest += outline(poly); });
+      let h = `<ellipse cy="-26" rx="212" ry="278" fill="${PAPER}" stroke="${INK}" stroke-width="16"/><ellipse cy="-26" rx="234" ry="300" fill="none" stroke="${FADED}" stroke-width="2.5"/><path d="${rest}" fill="none" stroke="${FADED}" stroke-width="2.4" stroke-linejoin="round"/><path d="${outline(cells[seat])}" fill="${INK}" stroke="${PAPER}" stroke-width="5" stroke-linejoin="round"/>`;
+      stars.forEach((p, j) => { if (j !== seat) h += `<circle cx="${n1(p.x)}" cy="${n1(p.y)}" r="7" fill="${PAPER}" stroke="${FADED}" stroke-width="3"/>`; });
+      h += mineOf(made, on, seat, PAPER, INK, 8) + `<circle cx="${n1(stars[seat].x)}" cy="${n1(stars[seat].y)}" r="12" fill="${PAPER}"/><circle cx="${n1(stars[seat].x)}" cy="${n1(stars[seat].y)}" r="5" fill="${INK}"/>`;
+      return h + `<path d="M-120 296Q-76 292 -50 250H50Q76 292 120 296Z" fill="${INK}"/>`;
+    }
+  };
+
+  // Каменный страж: гора-великан с лесом на плечах; своя руна крупная на груди, под ней — часть знака, остальные руны — по плечам.
+  scrolls.giant = {
+    lead: 'Гора спит, и лес растёт у неё на плечах. Войди — и твоя руна разбудит стража.', caption: 'Твоя руна', label: 'Каменный страж, руны игроков и часть знака',
+    draw(count, sign, seat) {
+      const made = S.layout(sign, count), G = window.RitualGeo;
+      if (!made || !G) return '';
+      const rune = (i, x, y, s, w, color) => `<path d="${G.stoneRune(i).map(run => run.map(([a, b], q) => `${q ? 'L' : 'M'}${n1(x + a * s)} ${n1(y + b * s)}`).join('')).join('')}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+      let h = `<path d="M-306 300C-288 120 -238 -16 -132 -62Q-88 -78 -82 -106C-104 -196 -92 -286 0 -304C92 -286 104 -196 82 -106Q88 -78 132 -62C238 -16 288 120 306 300Z" fill="${INK}"/>`, t = '';
+      for (const [x, y] of [[-236, 22], [-206, -14], [-176, -40], [-146, -58], [146, -58], [176, -40], [206, -14], [236, 22], [-44, -296], [-16, -304], [14, -304], [42, -296]]) t += `M${x - 13} ${y + 10}L${x} ${y - 36}L${x + 13} ${y + 10}Z`;
+      h += `<path d="${t}" fill="${INK}"/><path d="M-70 -216Q-34 -198 -6 -208L-14 -160H14L6 -208Q34 -198 70 -216M-40 -126H40M-62 -186H-28M28 -186H62" fill="none" stroke="${PAPER}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`;
+      const list = Array.from({length: count}, (_, i) => i).filter(i => i !== seat); list.forEach((i, q) => { const left = q % 2 === 0, row = q >> 1; h += rune(i, (left ? -1 : 1) * (168 + row * 28), 20 + row * 66, 2.3, 5, FADED); });
+      const {on, stars} = pointsOf(made, .46, 178); h += `<circle cy="178" r="126" fill="${PAPER}"/>`; stars.forEach((p, j) => { if (j !== seat) h += `<circle cx="${n1(p.x)}" cy="${n1(p.y)}" r="6" fill="${PAPER}" stroke="${FADED}" stroke-width="3"/>`; });
+      h += mineOf(made, on, seat, INK, PAPER, 8) + `<circle cx="${n1(stars[seat].x)}" cy="${n1(stars[seat].y)}" r="11" fill="${INK}"/><circle cx="${n1(stars[seat].x)}" cy="${n1(stars[seat].y)}" r="4" fill="${PAPER}"/>`;
+      return h + rune(seat, 0, -6, 5.2, 11, PAPER);
+    }
+  };
+
+  // Храм в песках: ступенчатый храм с частью знака, по сторонам — обелиски; свой горит.
+  scrolls.sands = {
+    lead: 'Храм спит под песком. Войди — и твой обелиск укажет, где он.', caption: 'Твой обелиск', label: 'Храм в песках, обелиски игроков и часть знака',
+    draw(count, sign, seat) {
+      const made = S.layout(sign, count);
+      if (!made || !window.RitualGeo) return '';
+      let body = 'M-214 214', h = `<circle cy="-190" r="78" fill="${PAPER}" stroke="${INK}" stroke-width="6"/>${rays(0, -190, 94, 122, 16, 5, .196)}`; const steps = 7, at = k => 214 - k * 58;
+      for (let k = 0; k < steps; k++) { const x = -(214 - k * 26); body += `L${x} ${at(k)}V${at(k + 1)}`; } body += `H${214 - 6 * 26}`; for (let k = steps - 1; k >= 0; k--) { const x = 214 - k * 26; body += `L${x} ${at(k + 1)}V${at(k)}`; }
+      h += `<path d="${body}Z" fill="${INK}" stroke="${PAPER}" stroke-width="5" stroke-linejoin="round"/>`;
+      const {on, stars} = pointsOf(made, .4, 50); stars.forEach((p, j) => { if (j !== seat) h += `<circle cx="${n1(p.x)}" cy="${n1(p.y)}" r="5" fill="${INK}" stroke="${FADED}" stroke-width="3"/>`; });
+      h += mineOf(made, on, seat, PAPER, INK, 7) + `<circle cx="${n1(stars[seat].x)}" cy="${n1(stars[seat].y)}" r="10" fill="${PAPER}"/><circle cx="${n1(stars[seat].x)}" cy="${n1(stars[seat].y)}" r="4" fill="${INK}"/><path d="M-17 214V182H17V214Z" fill="${PAPER}"/><path d="M-314 240Q-160 200 0 222T314 236V300H-314Z" fill="${PAPER}"/><path d="M-314 240Q-160 200 0 222T314 236M-300 268Q-120 240 60 262T300 262" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>`;
+      // обелиски: свой ближний и большой, остальные мельче
+      const sides = [[], []]; for (let i = 0; i < count; i++) sides[i % 2].push(i);
+      sides.forEach((list, side) => list.forEach((i, row) => { const mine = i === seat, x = (side ? 1 : -1) * (288 - row * 34), y = 262 - row * 9, tall = mine ? 250 : 150 - row * 14, w = mine ? 19 : 11; if (mine) return; h += `<path d="M${x - w} ${y}L${n1(x - w * .64)} ${n1(y - tall + w * 1.3)}L${x} ${n1(y - tall)}L${n1(x + w * .64)} ${n1(y - tall + w * 1.3)}L${x + w} ${y}Z" fill="${PAPER}" stroke="${FADED}" stroke-width="3" stroke-linejoin="round"/>`; }));
+      { const row = seat >> 1, x = (seat % 2 ? 1 : -1) * (288 - row * 34), y = 270, w = 21, tall = 262; let g = ''; for (let k = 0; k < 6; k++) { const yy = y - 26 - k * 33; g += [`M${x - 8} ${yy}H${x + 8}`, `M${x - 8} ${yy + 5}L${x} ${yy - 6}L${x + 8} ${yy + 5}`, `M${x - 7} ${yy - 5}H${x + 7}M${x} ${yy - 5}V${yy + 7}`][(k + seat) % 3]; }
+        h += `<path d="M${x - w} ${y}L${n1(x - w * .64)} ${n1(y - tall + w * 1.3)}L${x} ${y - tall}L${n1(x + w * .64)} ${n1(y - tall + w * 1.3)}L${x + w} ${y}Z" fill="${INK}" stroke="${PAPER}" stroke-width="5" stroke-linejoin="round"/><path d="${g}" fill="none" stroke="${PAPER}" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>${rays(x, y - tall - 4, 14, 32, 8, 5, .39)}`; }
+      return h;
+    }
+  };
+
   const get = id => scrolls[id] || scrolls.stars;
   window.RitualScrolls = {
     INK, FADED, PAPER, n1,

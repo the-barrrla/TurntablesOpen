@@ -58,8 +58,10 @@ ok(j["ok"] and T(h1)["x"] == 5 * 70 + 35 and T(h1)["mv"]["left"] == 35, "игр�
 ok(P(pl, f"/map/{mid}/undo").status_code == 403, "чужое (Рывок — это не шаг) и более раннее игрок не отменяет")
 j = mv(gm, h1, (8, 2), free="1").get_json()
 ok(T(h1)["mv"]["used"] == 15 and "ft" in j["move"] and "left" not in j["move"], "Мастер переставляет «без счёта» — футы не списываются")
+x("UPDATE campaigns SET vtt = ? WHERE id = ?", (json.dumps({"aoo": False}), cid))          # остановка под удар вслед — в test_vtt_aoo.py
 r = mv(gm, h1, (18, 2))
-ok(r.status_code == 200 and r.get_json()["move"] == {"ft": 55, "left": 0, "over": 20, "aoo": ["Гоблин"]} and T(h1)["mv"]["left"] == 0,
+x("UPDATE campaigns SET vtt = '{}' WHERE id = ?", (cid,))
+ok(r.status_code == 200 and r.get_json()["move"] == {"ft": 55, "left": 0, "over": 20} and T(h1)["mv"]["left"] == 0,
    "Мастеру правила не мешают: 10 клеток + клетка гоблина как труднопроходимая = 55 фт., «сверх скорости +20 фт.»")
 ok(J(pl, f"/map/{mid}/token", action="disengage", ids=json.dumps([h1]))["ok"] and T(h1)["mv"]["dis"] is True, "Отход отмечен на этот ход")
 ok(P(pl, f"/map/{mid}/token", action="dash", ids=json.dumps([h2])).status_code == 403 and P(gm, f"/map/{mid}/token", action="dash", ids=json.dumps([h2])).status_code == 409,
@@ -143,7 +145,7 @@ e = T(imp)["mv"]
 ok(e["modes"] == ["walk", "fly"] and e["speed"] == 20, "бес: пешком 20, летая 40 — способы из статблока")
 J(gm, f"/map/{mid}/token", action="mode", ids=json.dumps([imp]), mode="fly")
 ok(T(imp)["mv"]["mode"] == "fly" and T(imp)["mv"]["speed"] == 40, "способ передвижения переключается")
-ok(P(gm, f"/map/{mid}/token", action="mode", ids=json.dumps([imp]), mode="swim").status_code == 400, "способа, которого нет в статблоке, выбрать нельзя")
+ok(P(gm, f"/map/{mid}/token", action="mode", ids=json.dumps([imp]), mode="burrow").status_code == 400, "копать умеют не все: такого способа у беса нет")
 ok("mv" not in tokens(pl, mid)[gob] and "mv" in tokens(pl, mid)[h2], "скорость и остаток врагов игроку не сообщаются; героев — да")
 
 # ---------- линейки ----------
@@ -168,8 +170,8 @@ h = gm.get(f"/campaign/{cid}/edit").get_data(as_text=True)
 ok('id="vtt-rules"' in h and 'name="vtt_diag"' in h and 'name="vtt_moves"' in h, "в настройках кампании есть раздел «Поле»")
 c = q("SELECT * FROM campaigns WHERE id = ?", (cid,))[0]
 gm.post(f"/campaign/{cid}/edit", data={"csrf_token": gm.t, "name": c["name"], "number": str(c["number"]), "status": c["status"], "vtt_rules": "1",
-                                       "vtt_diag": "5105", "vtt_dd": "+5", "vtt_moves": "request", "vtt_ruler_pl_share": "1", "vtt_doors_players": "1"})
+                                       "vtt_diag": "5105", "vtt_dd": "+5", "vtt_moves": "request", "vtt_aoo": "gm", "vtt_ruler_pl_share": "1", "vtt_doors_players": "1"})
 v = json.loads(q("SELECT vtt FROM campaigns WHERE id = ?", (cid,))[0]["vtt"])
 ok((v["diag"], v["dd"], v["player_moves"], v["ruler_pl_share"], v["ruler_gm_share"], v["tv_on_combat"]) == ("5105", "+5", "request", True, False, False), "раздел «Поле» сохраняется")
-ok(state(pl, mid).get_json()["field"]["rules"] == {"diag": "5105", "dd": "+5", "moves": "request", "ruler_gm": False, "ruler_pl": True, "doors": True, "aoe": "half", "draw": False}, "правила поля приходят клиенту")
+ok(state(pl, mid).get_json()["field"]["rules"] == {"diag": "5105", "dd": "+5", "moves": "request", "ruler_gm": False, "ruler_pl": True, "doors": True, "aoe": "half", "aoo": "gm", "draw": False, "reach": False}, "правила поля приходят клиенту")
 print("ALL OK")

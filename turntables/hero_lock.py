@@ -19,7 +19,7 @@ import json
 
 from flask import flash, redirect, request, url_for
 
-from turntables import inventory
+from turntables import food_rules, inventory
 
 FREE = {"notes"}                    # поля листа, которые игрок правит сам
 KINDS = ("edit", "portrait", "item")
@@ -197,10 +197,17 @@ def _times(name, n):
     return f"«{name}»" + (f" ×{n}" if n != 1 else "")
 
 
+def food_text(x):
+    """Сытость вещи словами: «сытость 6, хранится 5 дней»; не еда — ""."""
+    f = food_rules.food_of(x["name"], x.get("data"), inventory.GEAR)
+    return f"сытость {f['pts']}, " + (f"хранится {food_rules.days_text(f['days'])}" if f["days"] else "не портится") if f else ""
+
+
 def op_text(op):
     what = op["op"]
     if what == "add":
-        return "Просит вещь: " + _times(op["name"], op["qty"])
+        own = food_text(op) if isinstance((op.get("data") or {}).get("food"), dict) else ""       # своя сытость — Мастеру на глаза
+        return "Просит вещь: " + _times(op["name"], op["qty"]) + (f", {own}" if own else "")
     if what == "delete":
         return f"Убрать вещь: «{op['name']}»"
     if what == "qty":
@@ -210,9 +217,13 @@ def op_text(op):
     was, now = op["was"], op["now"]
     bits = [f"название «{was['name']}» → «{now['name']}»"] if was["name"] != now["name"] else []
     bits += [f"количество {was['qty']} → {now['qty']}"] if was["qty"] != now["qty"] else []
-    bits += [f"вес {was['weight']:g} → {now['weight']:g} фнт."] if was["weight"] != now["weight"] else []
+    bits += [f"вес {inventory.weight_text(was['weight'])} → {inventory.weight_text(now['weight'])} фнт."] if was["weight"] != now["weight"] else []
     a, b = (inventory.summary({"kind": x["kind"], "data": x["data"], "name": x["name"]}) or "—" for x in (was, now))
     bits += [f"свойства: {a} → {b}"] if a != b else []
+    a, b = food_text(was), food_text(now)
+    bits += [f"еда: {a or 'не еда'} → {b or 'не еда'}"] if a != b else []
+    if b and a == b and any(was["data"].get(k) != now["data"].get(k) for k in ("made", "made_d")):
+        bits.append("сколько дней прошло с приготовления")
     note = {k: (x["data"].get("notes") or "").strip() for k, x in (("was", was), ("now", now))}
     bits += [f"описание «{note['now'][:120]}»" if note["now"] else "описание убрано"] if note["was"] != note["now"] else []
     return f"Изменить «{was['name']}»: " + ("; ".join(bits) or "картинка или свойства")

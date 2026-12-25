@@ -211,6 +211,11 @@ with A.app.test_request_context():
 ok(plan["expertise_n"] == 2 and "tool:thieves-tools" in {s["id"] for s in plan["prof_skills"]}, "плут 5 → 6: среди вариантов компетентности — воровские инструменты")
 html = gm.get(f"/character/{hero}").get_data(as_text=True)
 ch, probs = put(**rogue, expertise=["stealth", "tool:thieves-tools"])
-ok("Компетентность: <b>Воровские инструменты</b>" in gm.get(f"/character/{hero}").get_data(as_text=True), "лист: компетентность в инструментах видна во владениях")
+chip = lambda: re.search(r'<button[^>]*data-tool="thieves-tools".*?</button>', gm.get(f"/character/{hero}").get_data(as_text=True), re.S)[0]
+paper = lambda: re.search(r"<b>Воровские инструменты.*?</div>", gm.get(f"/character/{hero}/print").get_data(as_text=True), re.S)[0]
+ok("<small>компетентность" in chip() and "★ +6</b>" in chip(), "лист: на кнопке инструмента словом видна компетентность и двойной бонус +6")
+ok("компетентность" in paper() and "ЛОВ +6" in paper(), "печать: компетентность в инструментах и двойной бонус")
+put(**rogue, expertise=["stealth", "acrobatics"])
+ok("компетентность" not in chip() and "+4</b>" in chip() and "компетентность" not in paper() and "ЛОВ +4" in paper(), "без компетентности — одинарный бонус +4, без пометки")
 print("ALL OK: черты и предыстории")
 print("ALL OK")

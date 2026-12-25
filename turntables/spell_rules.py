@@ -52,6 +52,7 @@ def _names(fx):
             for names in (one.get(key) or {}).values():
                 yield from names
         yield from one.get("cantrips") or []
+        yield from (one.get("instead") or {}).values()
 
 
 @lru_cache(maxsize=None)

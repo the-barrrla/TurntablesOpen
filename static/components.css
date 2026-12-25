@@ -56,6 +56,18 @@ ul.recent li { margin: .25em 0; }
 .toolbar { display: flex; flex-wrap: wrap; gap: .4em; margin-bottom: 1em; }
 .row { display: flex; gap: 1em; align-items: flex-end; flex-wrap: wrap; }
 .row .grow, .row label.grow { flex: 1; min-width: min(200px, 100%); }
+/* Ряд полей и кнопок (.ctl-row): всё одного роста, --touch, в любом стиле и при любом размере кнопки. Без подписей над полями
+   ровняются середины, с подписями (.has-lab) — нижний край. padding-block 0: у стилей с толстой рамкой кнопка иначе выше поля. */
+.ctl-row { align-items: center; }
+.ctl-row.has-lab { align-items: flex-end; }
+.ctl-row > label { margin-block: 0; }
+:root .ctl-row :is(.btn, .ps-btn, select, label.check, .icon-btn, .seg, input:not([type=checkbox], [type=radio], [type=range])) { min-height: var(--touch); margin-block: 0; }
+:root .ctl-row :is(.btn, .ps-btn, select, label.check, .icon-btn, input:not([type=checkbox], [type=radio], [type=range])) { padding-block: 0; }
+:root .ctl-row .seg button, :root .ctl-row .radio-seg span { min-height: 0; padding-block: 0; }
+:root .ctl-row .radio-seg span { display: grid; place-items: center; height: 100%; min-height: calc(var(--touch) - 10px); line-height: 1.2; }
+/* «⋯» и статус в ряду кнопок — ростом с соседнюю кнопку */
+.acts-even > .menu { align-self: stretch; }
+:root .acts-even > .menu > summary { box-sizing: border-box; height: 100%; min-height: 0; padding-block: 0; align-content: center; line-height: 1; }
 .section-head { display: flex; align-items: center; gap: .6em 1em; flex-wrap: wrap; margin-bottom: .5em; }
 .section-head h2 { margin: 0; }
 /* «?» — у правого края шапки секции, на одной линии с краем рамки */
@@ -112,3 +124,6 @@ textarea.has-mdbar { margin-top: 0; border-top-left-radius: 0; border-top-right-
 .camp-sign { display: block; width: 1.15em; height: 1.15em; flex: none; overflow: visible; }
 .camp-sign path { fill: none; stroke: currentColor; stroke-width: var(--sign-w, 36); stroke-linecap: round; stroke-linejoin: round; }
 .camp-sign circle { fill: currentColor; }
+details > .ctl-row.has-lab { margin-top: var(--sp-2); }
+/* слово, без которого на телефоне понятно: видно его только на широком экране, вслух читается всегда */
+@media (max-width: 700px) { .w-wide { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }

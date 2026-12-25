@@ -11,7 +11,7 @@ window.VTTTools = function (api) {
   var ZONE = {difficult: 'Трудная', water: 'Вода', deep: 'Глубоко', ice: 'Лёд', pit: 'Обрыв', portal: 'Переход', start: 'Старт'}, zkind = 'difficult';
   var ZNOTE = {difficult: 'клетка стоит вдвое', water: 'по колено: клетка стоит вдвое', deep: 'плавание: вдвое тем, кто не умеет плавать', ice: 'вдвое; Акробатика Сл 10, иначе ничком',
     pit: 'шаг в зону вызовет подсказку «падает?»', portal: 'ведёт на другое поле', start: 'игроки сами ставят сюда свои фишки'};
-  function drawing() { return tool === 'terrain' || tool === 'fog' || tool === 'walls' || tool === 'light' || tool === 'secret' || tool === 'aoe' || tool === 'draw'; }
+  function drawing() { return tool === 'terrain' || tool === 'fog' || tool === 'walls' || tool === 'light' || tool === 'sound' || tool === 'secret' || tool === 'aoe' || tool === 'draw'; }
   var free = false, erase = false, paint = null, goTo = null;          // «без счёта», ластик местности, мазок кисти, «идти сюда» (умный путь)
   var G = window.VTTGeom;
   var phone = matchMedia('(max-width: 820px)');
@@ -21,12 +21,13 @@ window.VTTTools = function (api) {
   function sure(text, yes) { return window.sure ? window.sure(text, yes) : Promise.resolve(confirm(text)); }
   function ids(list) { return JSON.stringify(list); }
   function busy(e) { return (e.target.closest && e.target.closest('input, textarea, select, [contenteditable]')) || document.querySelector('dialog[open]'); }
+  function turnForm(k) { return {action: k, seen: JSON.stringify({turn: S.combat && S.combat.seen || ''})}; }      // чей ход на экране: сменившийся второй раз не передаётся
   function raw(url, fields) {            // запрос к существующим страницам сайта (бой, трекер): ответ не нужен, поле обновится опросом
     var fd = new FormData(); fd.set('csrf_token', root.dataset.csrf);
     Object.keys(fields).forEach(function (k) { fd.set(k, fields[k] == null ? '' : fields[k]); });
     var sig = window.RK ? RK.put(url, fd) : null;      // номер запроса (static/live.js): повтор после обрыва не запишет урон дважды
     return fetch(url, {method: 'POST', body: fd, credentials: 'same-origin', redirect: 'manual', headers: {'X-Requested-With': 'fetch'}})
-      .then(function (r) { if (r.status >= 400) throw r.status; if (sig) RK.done(sig); api.poll(); return true; })
+      .then(function (r) { if (r.status >= 400) throw r.status; if (sig) RK.done(sig); api.poll(); if (r.status === 200) r.json().then(function (j) { if (j && j.note) toast('info', j.note); }).catch(function () {}); return true; })
       .catch(function (e) { if (sig && !(e >= 400 && e < 500)) RK.lost(sig, fd); toast('error', 'Не получилось. Проверьте связь.'); return false; });
   }
 
@@ -108,9 +109,11 @@ window.VTTTools = function (api) {
       clearTimeout(drag.long);
       if (api.offline()) { toast('error', 'Нет связи с сервером, фишки не двигаются.'); drag = null; return; }
       var t = S.tokens[drag.id];
-      if (t.locked) { toast('info', 'Фишка заперта. Снимите замок в её панели.'); drag = null; return; }
+      if (api.lead(t).locked) { toast('info', 'Фишка заперта. Снимите замок в её панели.'); drag = null; return; }
       var list = api.selected().indexOf(drag.id) >= 0 ? api.selected() : [drag.id];
       if (list.length === 1 && api.selected().indexOf(drag.id) < 0) api.select([drag.id]);
+      drag.id = api.lead(t).id;             // верхом: идёт скакун, всадник едет с ним
+      list = list.map(function (i) { return api.lead(S.tokens[i]).id; }).filter(function (i, k, a) { return a.indexOf(i) === k; });
       drag.group = list.filter(function (i) { return !S.tokens[i].locked; }).map(function (i) { return {id: i, el: api.els[i], x: S.tokens[i].x, y: S.tokens[i].y}; });
       drag.group.forEach(function (g) { g.el.classList.add('dragging'); });
       if (window.FX && FX.ui) FX.ui('ui-pickup'); 
@@ -119,7 +122,7 @@ window.VTTTools = function (api) {
     var main = S.tokens[drag.id], nx = main.x + dx / pz.z, ny = main.y + dy / pz.z;
     var p = e.shiftKey ? {x: nx, y: ny} : api.snap(nx, ny, main.size);
     drag.dx = p.x - main.x; drag.dy = p.y - main.y;
-    drag.group.forEach(function (g) { g.el.style.left = (g.x + drag.dx) + 'px'; g.el.style.top = (g.y + drag.dy) + 'px'; });
+    drag.group.forEach(function (g) { g.el.style.left = (g.x + drag.dx) + 'px'; g.el.style.top = (g.y + drag.dy) + 'px'; api.carry(g.id, g.x + drag.dx, g.y + drag.dy); });
     var gr = api.grid(), last = drag.pts[drag.pts.length - 1];
     if (gr.type !== 'none') {             // путь идёт по клеткам, через которые прошёл палец
       var c = G.cellOf(gr, nx, ny), lc = G.cellOf(gr, last[0], last[1]);
@@ -145,8 +148,13 @@ window.VTTTools = function (api) {
     d.group.forEach(function (g) { g.el.classList.remove('dragging'); });
     if (e.type === 'pointerup' && window.FX && FX.ui) FX.ui('ui-place');
     if (e.type !== 'pointerup' || (!d.dx && !d.dy)) { d.group.forEach(function (g) { api.draw(g.id); }); return; }
+    var t0 = S.tokens[d.id], end = [t0.x + d.dx, t0.y + d.dy], go = function () { drop(d); };
+    if (d.group.length === 1 && api.dropOn && api.dropOn(t0, d.pts, end, d.free, go)) { api.draw(d.id); return; }          // поставили на скакуна: «Сесть верхом?»
+    go();
+  }
+  function drop(d) {
     var to = {};
-    d.group.forEach(function (g) { var t = S.tokens[g.id]; t.x = g.x + d.dx; t.y = g.y + d.dy; to[g.id] = [t.x, t.y]; api.draw(g.id); });
+    d.group.forEach(function (g) { var t = S.tokens[g.id]; t.x = g.x + d.dx; t.y = g.y + d.dy; to[g.id] = [t.x, t.y]; api.draw(g.id); api.dragged[g.id] = Date.now(); });
     moveTokens({ids: ids(Object.keys(to).map(Number)), to: JSON.stringify(to), free: d.free ? '1' : '0',
       path: d.group.length === 1 ? JSON.stringify(d.pts.slice(1)) : null}).then(function (j) {
       if (j && j.ok) { moveNotes(j.move); return; }
@@ -180,6 +188,7 @@ window.VTTTools = function (api) {
   }
   function moveNotes(mv) {            // что Мастеру стоит знать о ходе: сверх скорости, сквозь стену, лёд, обрыв
     if (!mv) return;
+    if (mv.saddle && api.askThrown) api.askThrown(mv.saddle);
     if (mv.over) toast('info', 'Сверх скорости: +' + mv.over + ' фт. Фишка всё равно встала.');
     if (mv.wall) toast('info', 'Путь шёл сквозь ' + mv.wall + ', но фишка всё равно встала.');
     (mv.hints || []).forEach(function (h) { toast('info', 'На пути: ' + h + '.'); });
@@ -258,19 +267,17 @@ window.VTTTools = function (api) {
 
   /* ---------- умный путь Мастера: кратчайший в обход труднопроходимого и занятого ---------- */
   function smartGo(pt) {
-    var t = S.tokens[goTo], g = api.grid(); goTo = null; drawSub();
+    var t = S.tokens[goTo], g = api.grid(); if (t) t = api.lead(t); goTo = null; drawSub();
     if (!t || g.type === 'none') return;
-    var hard = {}, taken = {}, swim = t.mv && (t.mv.modes || []).indexOf('swim') >= 0;
-    ['difficult', 'water', 'ice'].concat(swim ? [] : ['deep']).forEach(function (k) { api.zoneCells(k).forEach(function (c) { hard[G.key(c)] = 1; }); });
+    var hard = api.slowZones(t), taken = api.spaces(t);
     var segs = api.wallSegs ? api.wallSegs() : [], offs = G.spaceOffs(g, t.x, t.y, t.size);
-    Object.keys(S.tokens).forEach(function (id) { var o = S.tokens[id]; if (+id !== t.id && !(o.live && o.live.dead)) G.spaceCells(g, o.x, o.y, o.size).forEach(function (c) { taken[G.key(c)] = 1; }); });
     var ft = g.ft || 5, start = G.cellOf(g, t.x, t.y), goal = G.cellOf(g, pt.x, pt.y);
     var path = G.astar(g, start, goal, function (a, b) { var k = G.key(b); if (segs.length && G.stepWall(g, a, b, segs, offs) >= 0) return null; return (taken[k] && k !== G.key(goal)) ? ft * 2 + 1 : hard[k] ? ft * 2 : ft; }, 20000);
     if (!path) { toast('info', 'Путь не нашёлся (стены или слишком далеко). Переставьте фишку вручную.'); return; }
     var pts = path.map(function (c) { return G.cellCenter(g, c); }), end = api.snap(pt.x, pt.y, t.size), to = {};
     to[t.id] = [end.x, end.y];
     moveTokens({ids: ids([t.id]), to: JSON.stringify(to), path: JSON.stringify(pts.slice(1, -1)), free: free ? '1' : '0'}).then(function (j) {
-      if (j && j.ok && j.move) { toast('info', t.name + ': ' + j.move.ft + ' фт.' + (j.move.over ? ' (сверх скорости +' + j.move.over + ')' : j.move.left != null ? ' (осталось ' + j.move.left + ')' : '')); (j.move.hints || []).forEach(function (h) { toast('info', 'На пути: ' + h + '.'); }); }
+      if (j && j.ok && j.move) { if (!j.move.wait) toast('info', t.name + ': ' + j.move.ft + ' фт.' + (j.move.over ? ' (сверх скорости +' + j.move.over + ')' : j.move.left != null ? ' (осталось ' + j.move.left + ')' : '')); (j.move.hints || []).forEach(function (h) { toast('info', 'На пути: ' + h + '.'); }); }
     });
   }
 
@@ -287,7 +294,7 @@ window.VTTTools = function (api) {
     if (busy(e)) return;
     var mod = e.ctrlKey || e.metaKey, sel = api.selected(), k = e.code;
     if (mod && k === 'KeyZ') { e.preventDefault(); undo(e.shiftKey); return; }
-    if (mod && k === 'Enter') { e.preventDefault(); if (S.combat && S.combat.map === S.field.id) raw(U.combat_form, {action: 'next'}); return; }
+    if (mod && k === 'Enter') { e.preventDefault(); if (S.combat && S.combat.map === S.field.id) raw(U.combat_form, turnForm('next')); return; }
     if (mod || e.altKey) return;
     if (k === 'Escape') { if (wiz) wizEnd(); else if (goTo) { goTo = null; drawSub(); } else if (api.rulerOn()) api.setRuler(false); else if (pending) setPending(null); else if (sel.length) api.select([]); else setTool('select'); }
     else if (k === 'KeyV') setTool('select'); else if (k === 'KeyP') setTool('ping'); else if (k === 'KeyN') openTab('tokens', true);
@@ -318,7 +325,7 @@ window.VTTTools = function (api) {
     });
   }
   function undo(redo) {
-    api.post(redo ? U.redo : U.undo, {}).then(function (j) { if (j && j.ok) { toast('info', (redo ? 'Повторено: ' : 'Отменено: ') + j.label); if (tab === 'history') loadHistory(); } });
+    api.post(redo ? U.redo : U.undo, {}).then(function (j) { if (j && j.ok) { toast(j.warn ? 'error' : 'info', j.warn || (redo ? 'Повторено: ' : 'Отменено: ') + j.label); if (tab === 'history') loadHistory(); } });
   }
   $('[data-vtt-undo]').onclick = function () { undo(false); };
   $('[data-vtt-redo]').onclick = function () { undo(true); };
@@ -326,7 +333,7 @@ window.VTTTools = function (api) {
     var v = String(value).trim().replace('−', '-');
     if (!/^[+-]?\d{1,5}$/.test(v)) { toast('error', 'Хиты: «-7» снимает, «+5» лечит, просто число ставит точное значение.'); return Promise.resolve(false); }
     if (t.kind === 'mon') return edit([t.id], {hp: v}).then(function (j) { return j && j.ok; });
-    if (t.cb && t.kind !== 'pc') { var f = {action: 'save'}; f['ini_' + t.cb] = t.ini; f['hpmax_' + t.cb] = t.cb_max; f['hp_' + t.cb] = v; return raw(U.combat_form, f); }
+    if (t.cb && t.kind !== 'pc') { var f = {action: 'save'}; f['hp_' + t.cb] = v; return raw(U.combat_form, f); }
     if (t.links && t.links.track) return raw(t.links.track, {op: v[0] === '-' ? 'damage' : v[0] === '+' ? 'heal' : 'set_hp', n: v.replace(/^[+-]/, '')});
     return Promise.resolve(false);
   }
@@ -348,9 +355,10 @@ window.VTTTools = function (api) {
   });
 
   /* ---------- инспектор ---------- */
-  function speedText(sp) { return Object.keys(sp || {}).map(function (k) { return (SPEED[k] || '') + sp[k] + ' фт.'; }).join(', '); }
+  function speedText(sp) { return Object.keys(SPEED).filter(function (k) { return sp && sp[k]; }).map(function (k) { return (SPEED[k] || '') + sp[k] + ' фт.'; }).join(', '); }
   function senseText(sn) { return Object.keys(sn || {}).map(function (k) { return k === 'devil' ? '«Дьявольское зрение»' : (SENSE[k] || k) + ' ' + sn[k] + ' фт.'; }).join(', '); }
   function face(t) { return '<span class="vi-face">' + (t.img ? '<img src="' + esc(t.img) + '" alt="">' : esc(((t.letter || t.name || '?')[0] || '?').toUpperCase())) + '</span>'; }
+  function inFight(t) { return S.combat.order.some(function (o) { return o.key === t.key; }); }
   function drawInspector() {
     var box = panes.inspector, sel = api.selected(), n = Object.keys(S.tokens).length, g = S.field.grid;
     if (!sel.length) {
@@ -361,10 +369,12 @@ window.VTTTools = function (api) {
       return;
     }
     if (sel.length > 1) {
-      box.innerHTML = '<h3>Выбрано: ' + sel.length + '</h3><p class="vtt-muted">' + esc(sel.slice(0, 6).map(function (i) { return S.tokens[i].name; }).join(', ')) + (sel.length > 6 ? '…' : '') + '</p>' +
+      var out = S.combat && S.combat.map === S.field.id ? sel.filter(function (i) { return !inFight(S.tokens[i]); }) : null;      // бой уже идёт: кто из выбранных не в нём
+      box.innerHTML = '<h3>Выбрано: ' + sel.length + '</h3>' + (api.manyBlock ? api.manyBlock(sel) : '') +
         '<div class="row"><button type="button" class="btn btn-small btn-ghost" data-vi="hide">' + ic('u-eye-off') + ' Спрятать</button><button type="button" class="btn btn-small btn-ghost" data-vi="show">' + ic('u-eye') + ' Показать</button></div>' +
         '<label>Сторона<div class="seg">' + Object.keys(meta.sides).map(function (k) { return '<button type="button" data-vi-side="' + k + '">' + meta.sides[k] + '</button>'; }).join('') + '</div></label>' +
-        '<div class="row"><button type="button" class="btn btn-small" data-vtt-fight="start">' + ic('u-combat') + ' Начать бой с ними</button><button type="button" class="btn btn-small btn-danger" data-vi="del">' + ic('u-trash') + ' Убрать</button></div>' +
+        '<div class="row">' + (S.combat ? out && out.length ? '<button type="button" class="btn btn-small" data-vtt-fight="join">' + ic('u-combat') + ' Добавить в бой' + (out.length < sel.length ? ': ' + out.length : '') + '</button>' : '' :
+          '<button type="button" class="btn btn-small" data-vtt-fight="start">' + ic('u-combat') + ' Начать бой с ними</button>') + '<button type="button" class="btn btn-small btn-danger" data-vi="del">' + ic('u-trash') + ' Убрать</button></div>' +
         '<p class="vtt-enc" data-vtt-enc hidden></p>';
       encounterLine(sel);
       return;
@@ -372,18 +382,19 @@ window.VTTTools = function (api) {
     var t = S.tokens[sel[0]], l = t.live || {}, own = t.kind === 'mon' || t.kind === 'en';
     var hp = l.max ? (l.hp + ' / ' + l.max + (l.temp ? ' (+' + l.temp + ' врем.)' : '')) : (l.hp != null ? l.hp : '—');
     var rows = [['Хиты', l.dead ? 'повержен' : hp]];
+    if (t.of) rows.push(['Хозяин', t.of]);
     if (t.ac != null) rows.push(['КД', t.ac]);
     if (t.ini != null) rows.push(['Инициатива', t.ini]);
-    if (speedText(t.speed)) rows.push(['Скорость', speedText(t.speed)]);
+    if (!t.mv && speedText(t.speed)) rows.push(['Скорость', speedText(t.speed)]);
     if (senseText(t.sense || t.senses)) rows.push(['Чувства', senseText(t.sense || t.senses)]);
     if (l.conds && l.conds.length) rows.push(['Состояния', l.conds.map(function (c) { return c.n; }).join(', ')]);
     if (l.exh) rows.push(['Истощение', l.exh]);
     if (l.conc) rows.push(['Концентрация', l.conc]);
     var lk = t.links || {};
-    box.innerHTML = '<div class="vi-head s-' + t.side + '">' + face(t) + '<div><b>' + esc(t.name) + '</b><small>' + KIND[t.kind] + ' · ' + meta.sizes[t.size] + (t.hidden ? ' · спрятан' : '') + (t.wait ? ' · номер при появлении' : '') + '</small></div></div>' +
+    box.innerHTML = '<div class="vi-head s-' + t.side + '">' + face(t) + '<div><b>' + esc(t.name) + '</b><small>' + KIND[t.kind] + ' · ' + meta.sizes[t.real || t.size] + (t.hidden ? ' · спрятан' : '') + (t.wait ? ' · номер при появлении' : '') + '</small></div></div>' +
       '<form class="vi-hp" data-vi-hp><input name="hp" placeholder="−7 урон · +5 лечение · 12" aria-label="Хиты: -7 снимает, +5 лечит, 12 ставит точное значение" autocomplete="off" inputmode="text"><button class="btn">Ок</button></form>' +
       '<dl class="vi-stats">' + rows.map(function (r) { return '<dt>' + r[0] + '</dt><dd>' + esc(r[1]) + '</dd>'; }).join('') + '</dl>' +
-      moveBlock(t) + (api.inspectExtra ? api.inspectExtra(t) : '') +
+      (api.inspectTop ? api.inspectTop(t) : '') + (api.mountBlock ? api.mountBlock(t) : '') + moveBlock(api.lead(t)) + (api.condBlock ? api.condBlock(t) : '') + (api.inspectExtra ? api.inspectExtra(t) : '') +
       (t.note ? '<p class="vtt-muted">' + ic('u-quill') + ' ' + esc(t.note) + '</p>' : '') +
       '<div class="row">' + (lk.action ? '<a class="btn btn-small" href="' + esc(lk.action) + '">' + ic('u-action') + ' Действие</a>' : '') +
       (lk.sheet ? '<a class="btn btn-small btn-ghost" href="' + esc(lk.sheet) + '">' + ic('u-scroll') + ' ' + (t.kind === 'pc' ? 'Лист' : 'Карточка') + '</a>' : '') +
@@ -393,26 +404,25 @@ window.VTTTools = function (api) {
       '<button type="button" class="btn btn-small btn-ghost" data-vi="notv" aria-pressed="' + !!t.tv_hide + '">' + ic('u-tv') + (t.tv_hide ? ' Вернуть на ТВ' : ' Не на ТВ') + '</button></div>' +
       '<details' + (drawInspector.more ? ' open' : '') + ' data-vi-more><summary class="vtt-muted" style="cursor: pointer; min-height: 2.4rem; display: flex; align-items: center">Ещё: сторона, размер, заметка, удалить</summary>' +
       '<label>Сторона<div class="seg">' + Object.keys(meta.sides).map(function (k) { return '<button type="button" data-vi-side="' + k + '" aria-pressed="' + (t.side === k) + '">' + meta.sides[k] + '</button>'; }).join('') + '</div></label>' +
-      '<label>Размер<select data-vi-size>' + Object.keys(meta.sizes).map(function (k) { return '<option value="' + k + '"' + (t.size === k ? ' selected' : '') + '>' + meta.sizes[k] + '</option>'; }).join('') + '</select></label>' +
+      (api.highBlock ? api.highBlock(t, true) : '') +
+      '<label>Размер<select data-vi-size>' + Object.keys(meta.sizes).map(function (k) { return '<option value="' + k + '"' + ((t.real || t.size) === k ? ' selected' : '') + '>' + meta.sizes[k] + '</option>'; }).join('') + '</select></label>' +
       (own ? '<div class="row"><label style="flex: 2 1 8rem">Имя<input type="text" data-vi-name maxlength="60" value="' + esc(t.letter || t.name) + '"></label><label style="flex: 1 1 4rem">Номер<input type="text" data-vi-label maxlength="4" value="' + esc(t.label || '') + '"></label></div>' : '') +
       '<label>Заметка Мастера <span class="vtt-muted">игроки её не видят</span><textarea data-vi-note rows="2" maxlength="500">' + esc(t.note || '') + '</textarea></label>' +
       '<div class="row"><button type="button" class="btn btn-small" data-vi="save">Сохранить</button><button type="button" class="btn btn-small btn-danger" data-vi="del">' + ic('u-trash') + ' Убрать с поля</button></div></details>';
   }
-  var MODE = {walk: 'пешком', fly: 'летая', swim: 'плавая', climb: 'лазая', burrow: 'копая'};
   function moveBlock(t) {
     var m = t.mv; if (!m) return '';
-    var turn = m.fight && m.turn, h = '<div class="vi-move"><b>' + ic('u-footprints') + ' ' + esc(api.moveText(t)) + '</b><div class="row">';
-    if (turn) h += '<button type="button" class="btn btn-small" data-mv="dash">' + ic('u-dash') + ' Рывок</button>' + (m.dis ? '<span class="chip on">Отход</span>' : '<button type="button" class="btn btn-small btn-ghost" data-mv="disengage">Отход</button>');
-    if (t.kind !== 'mon') h += m.prone ? '<button type="button" class="btn btn-small" data-mv="stand">Встать' + (turn ? ' (' + Math.floor(m.speed / 2) + ' фт.)' : '') + '</button>' : '<button type="button" class="btn btn-small btn-ghost" data-mv="prone">Упасть ничком</button>';
+    var turn = m.fight && m.turn, h = '<div class="vi-move"><b>' + ic(api.wayIcon(t)) + ' ' + esc(api.moveText(t)) + '</b>' + api.waysBlock(t) + '<div class="row">';
+    if (turn) h += '<button type="button" class="btn btn-small' + (m.prone ? ' btn-ghost' : '') + '" data-mv="dash">' + ic('u-dash') + ' Рывок</button>' + (m.dis ? '<span class="chip on">Отход</span>' : '<button type="button" class="btn btn-small btn-ghost" data-mv="disengage">Отход</button>');
+    if (t.kind !== 'mon') h += m.prone ? '<button type="button" class="btn btn-small' + (m.fall ? ' btn-ghost' : '') + '" data-mv="stand">Встать' + (turn && m.stand ? ' (' + m.stand + ' фт.)' : '') + '</button>' : '<button type="button" class="btn btn-small btn-ghost" data-mv="prone">Упасть ничком</button>';
     h += '<button type="button" class="btn btn-small btn-ghost" data-mv="goto" data-tip="Умный путь: кратчайший в обход труднопроходимого и занятого">' + ic('u-compass') + ' Идти сюда…</button>';
     if (m.fight && !m.turn && t.kind === 'pc') h += '<button type="button" class="btn btn-small btn-ghost" data-mv="allow" aria-pressed="' + !!m.allow + '">' + (m.allow ? 'Ход вне очереди разрешён' : 'Разрешить ход сейчас') + '</button>';
     h += '</div>';
-    if (m.modes && m.modes.length > 1) h += '<div class="row">' + m.modes.map(function (k) { return '<button type="button" class="chip' + (k === m.mode ? ' on' : '') + '" data-mv-mode="' + k + '">' + MODE[k] + '</button>'; }).join('') + '</div>';
     return h + '<div class="row vtt-muted">Дальность, фт.: ' + api.ringChips(t) + '</div></div>';
   }
   panes.inspector.addEventListener('click', function (e) {
     var b = e.target.closest('[data-mv], [data-mv-mode]'), sel = api.selected(); if (!b || sel.length !== 1) return;
-    var t = S.tokens[sel[0]];
+    var t = api.lead(S.tokens[sel[0]]); sel = [t.id];          // верхом: движение — скакуна
     if (b.dataset.mvMode) { api.post(U.token, {action: 'mode', ids: ids(sel), mode: b.dataset.mvMode}); return; }
     var k = b.dataset.mv;
     if (k === 'goto') { goTo = t.id; setPending(null); if (phone.matches) closeSide(); drawSub(); }
@@ -442,8 +452,9 @@ window.VTTTools = function (api) {
   });
   panes.inspector.addEventListener('change', function (e) { if (e.target.matches('[data-vi-size]')) edit(api.selected(), {size: e.target.value}); });
   api.on('select', function () { drawSub(); if (tab === 'inspector') drawInspector(); });
+  api.redrawInsp = function () { if (tab === 'inspector' && !panes.inspector.contains(document.activeElement)) drawInspector(); };
   api.on('state', function () {
-    if (tab === 'inspector' && !panes.inspector.contains(document.activeElement)) drawInspector();
+    api.redrawInsp();
     $('[data-vtt-undo]').disabled = !S.undo; $('[data-vtt-redo]').disabled = !S.redo;
     drawFrame();
   });
@@ -667,7 +678,7 @@ window.VTTTools = function (api) {
     else if (k === 'pause') pauseBtn.click();
     else if (k === 'keys') document.getElementById('vtt-keys').showModal();
     else if (k === 'check') checkField();
-    else if (k === 'rename') { var d = document.getElementById('vtt-rename'), fm = d.querySelector('form'); fm.title.value = f.title; fm.folder.value = f.folder || ''; d.showModal(); fm.title.focus(); }
+    else if (k === 'rename') { var d = document.getElementById('vtt-rename'), fm = d.querySelector('form'); fm.title.value = f.title; fm.folder.value = f.folder || ''; fm.hide.checked = f.veil != null; fm.alias.value = f.veil || ''; fm.hide.onchange = function () { fm.querySelector('[data-vtt-alias]').hidden = !fm.hide.checked; }; fm.hide.onchange(); d.showModal(); fm.title.focus(); }
     else if (k === 'grid') openGrid();
     else if (k === 'duplicate') sure('Сделать копию поля «' + f.title + '» с фишками существ? Герои и НПС останутся на этом поле.', 'Дублировать').then(function (ok) {
       if (ok) api.post(U.edit, {action: 'duplicate', tokens: '1'}).then(function (j) { if (j && j.url) location.href = j.url; }); });
@@ -678,7 +689,7 @@ window.VTTTools = function (api) {
   $('[data-vtt-rename-go]', document).addEventListener('click', function () {
     var d = document.getElementById('vtt-rename'), fm = d.querySelector('form');
     if (!fm.title.value.trim()) { fm.title.focus(); return; }
-    api.post(U.edit, {action: 'rename', title: fm.title.value}).then(function () { return api.post(U.edit, {action: 'folder', folder: fm.folder.value}); }).then(function () { d.close(); });
+    api.post(U.edit, {action: 'rename', title: fm.title.value, veil: 1, hide: fm.hide.checked ? 1 : 0, alias: fm.alias.value}).then(function () { return api.post(U.edit, {action: 'folder', folder: fm.folder.value}); }).then(function () { d.close(); });
   });
 
   /* ---------- сетка: окно «вручную» ---------- */
@@ -810,8 +821,17 @@ window.VTTTools = function (api) {
       return '<li><label class="switch" style="flex: 1"><input type="checkbox" value="' + t.id + '" checked><span class="slider"></span> <span class="nm"><b>' + esc(t.name) + '</b><small>' + KIND[t.kind] +
         (t.live && t.live.max ? ' · хиты ' + t.live.hp + ' / ' + t.live.max : '') + (t.hidden ? ' (спрятан: игроки не увидят его в порядке ходов)' : '') + '</small></span></label></li>';
     }).join('');
-    fightDlg.showModal();
+    fightDlg.showModal(); fightScale();
   }
+  // шкала сложности (static/combat-setup.js): отмеченные в окне враги против отмеченных героев
+  var fightAsk = 0;
+  function fightScale() {
+    var n = ++fightAsk, box = $('[data-vtt-fight-diff]', fightDlg), on = [].map.call(fightDlg.querySelectorAll('[data-vtt-fight-list] input:checked'), function (i) { return +i.value; });
+    fetch(U.encounter + '?fight=1&ids=' + encodeURIComponent(JSON.stringify(on)), {credentials: 'same-origin', cache: 'no-store'}).then(function (r) { return r.json(); }).then(function (j) {
+      if (n === fightAsk && window.fightScale) window.fightScale(box, j && j.scale);
+    }).catch(function () {});
+  }
+  $('[data-vtt-fight-list]', fightDlg).addEventListener('change', fightScale);
   $('[data-vtt-fight-go]', fightDlg).addEventListener('click', function () {
     var list = [].map.call(fightDlg.querySelectorAll('[data-vtt-fight-list] input:checked'), function (i) { return +i.value; });
     if (!list.length) { toast('error', 'Отметьте хотя бы одного участника.'); return; }
@@ -823,8 +843,9 @@ window.VTTTools = function (api) {
     var b = e.target.closest('[data-vtt-fight]'); if (!b) return;
     var k = b.dataset.vttFight;
     if (k === 'start') fightOpen();
+    else if (k === 'join') { b.disabled = true; api.post(U.combat, {action: 'join', ids: ids(api.selected())}).then(function (j) { b.disabled = false; if (j && j.ok) api.redrawInsp(); }); }           // окно «Инициатива» откроется само
     else if (k === 'place') { var v = api.viewRect(); api.post(U.combat, {action: 'place', x: v.cx.toFixed(1), y: v.cy.toFixed(1)}).then(function (j) { if (j && j.ok) toast('ok', 'Бой идёт на этом поле: участники получили фишки.'); }); }
-    else if (k === 'next' || k === 'prev') { b.disabled = true; raw(U.combat_form, {action: k}).then(function () { setTimeout(function () { b.disabled = false; }, 400); }); }
+    else if (k === 'next' || k === 'prev') { b.disabled = true; raw(U.combat_form, turnForm(k)).then(function () { setTimeout(function () { b.disabled = false; }, 400); }); }
   });
   api.on('combat', function (c) {
     var here = c && c.map === S.field.id;

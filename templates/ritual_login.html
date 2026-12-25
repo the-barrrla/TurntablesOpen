@@ -5,7 +5,7 @@ document.querySelector('form').addEventListener('submit',async event=>{
   // планшет или телефон — на весь экран, без адресной строки: «волшебная табличка» (на компьютере окно не трогаем)
   try{if(matchMedia('(pointer: coarse)').matches&&!document.fullscreenElement)document.documentElement.requestFullscreen({navigationUI:'hide'}).catch(()=>{})}catch{}
   const response=await fetch(location.href,{method:'POST',body:new FormData(event.target)});
-  if(new URL(response.url).pathname==='/login'){event.target.password.setCustomValidity('Неверный логин или пароль');event.target.password.reportValidity();event.target.password.setCustomValidity('');return}
+  if(new URL(response.url).pathname==='/login'){const why=response.status===429&&new DOMParser().parseFromString(await response.text(),'text/html').querySelector('form p');event.target.password.setCustomValidity(why?why.textContent:'Неверный логин или пароль');event.target.password.reportValidity();event.target.password.setCustomValidity('');return}
   if(new URL(response.url).pathname!=='/ritual'){location.replace(response.url);return}
   const page=new DOMParser().parseFromString(await response.text(),'text/html');
   // скрипты страницы сбора подключаются заново по порядку: вставленные разбором они бы не запустились

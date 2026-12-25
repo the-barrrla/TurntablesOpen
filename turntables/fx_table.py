@@ -42,7 +42,7 @@ def install(a):
 
     # ---------------- инициатива ----------------
     def seen_entries(cs, tv=False):
-        return [e for e in cs["entries"] if not (tv and e.get("hidden"))]      # Мастер в предпросмотре ТВ видит то же, что телевизор
+        return a.band_faces([e for e in cs["entries"] if not (tv and e.get("hidden"))])      # Мастер в предпросмотре ТВ видит то же, что телевизор
 
     def ini_rows(cs, tv=False):
         return [{"id": e["id"], "name": e["name"], "kind": e["kind"], "ini": e["initiative"], "av": photo(e["portrait"])} for e in seen_entries(cs, tv)]
@@ -154,7 +154,7 @@ def install(a):
             hp, dice = a.tracker.current_hp(st, ctx), [d["heal"] for d in json.loads(r["dice"] or "[]") if d.get("locked")]      # с прибавками черт (feat_dice.py)
             hp0 = r["hp0"] if r["hp0"] is not None else max(0, (hp or 0) - sum(dice))
             out.append({"id": chid, "owner": ch["owner_id"], "entry": r, "name": ch["name"], "av": photo(ch["portrait"]), "die": die, "con": con, "left": left, "pools": pools if len(pools) > 1 else None,
-                        "min": 2 * con if durable else 0, "hp0": hp0, "hp1": hp, "max": ctx.hp_max, "dice": dice, "done": bool(r["done"]), "food": a.rest_food(rid, json.loads(r["dice"] or "[]")),
+                        "min": 2 * con if durable else 0, "hp0": hp0, "hp1": hp, "max": a.tracker.max_hp(st, ctx), "dice": dice, "done": bool(r["done"]), "food": a.rest_food(rid, json.loads(r["dice"] or "[]")),
                         "rec": a.rest_recovery(rid, ch, st, ctx), "back": json.loads(r["back"] or "[]")})
         return out
 
@@ -165,8 +165,10 @@ def install(a):
             return out
         for r in get_db().execute("SELECT * FROM rests WHERE status = 'open' AND kind = 'short' AND campaign_id IN (%s)" % ",".join("?" * len(cids)), list(cids)):
             heroes = rest_heroes(r["id"])
+            first = next((h["id"] for h in heroes if h["owner"] == uid), None) if uid is not None and not admin else None
+            pals = a.pal_rest_scene(r, uid) if first is not None else []             # напарники — у первого своего героя
             out.append({"key": f"rest-{r['id']}", "id": r["id"], "gm": admin, "close": url_for("rest_close", rid=r["id"]) if admin else "",
-                        "heroes": [dict({k: h[k] for k in ("id", "name", "av", "done")}, **({k: h[k] for k in ("die", "con", "left", "min", "food", "rec", "pools")} | {"url": url_for("rest_dice", rid=r["id"], chid=h["id"]), "kits": a.medkit_need(r["campaign_id"], h["entry"])}
+                        "heroes": [dict({k: h[k] for k in ("id", "name", "av", "done")}, **({k: h[k] for k in ("die", "con", "left", "min", "food", "rec", "pools")} | ({"pals": pals} if pals and h["id"] == first else {}) | {"url": url_for("rest_dice", rid=r["id"], chid=h["id"]), "kits": a.medkit_need(r["campaign_id"], h["entry"])}
                                         if uid is not None and not admin and h["owner"] == uid else {})) for h in heroes]})
         return out
 
@@ -178,16 +180,22 @@ def install(a):
     a.rest_live, a.rest_done_event = rest_live, rest_done
 
     # ---------------- путь по карте мира ----------------
-    def travel_event(m, prev, label, x, y, start, trip):
+    def travel_event(m, prev, label, x, y, start, trip, road=False):
         """Отряд перешёл на новое место опубликованной карты. prev — прошлый шаг пути, trip — расчёт перехода
         (turntables/travel.py) или None. Без расчёта сцена идёт, только пока идёт сессия: иначе Мастер, который
-        расставляет путь заранее, смотрел бы её на каждый шаг."""
+        расставляет путь заранее, смотрел бы её на каждый шаг. road — день пути (turntables/journey.py): Мастер ведёт отряд
+        день за днём в своём окне, ему сцену не показываем (app.live)."""
         cid = m["campaign_id"]
         if not m["published"] or prev is None or not (trip or (label and a.running_session(cid))):
             return
-        a.fx_event(cid, "travel", map=m["id"], src=url_for("map_file", mid=m["id"], v="screen2048"), w=m["w"], h=m["h"],
+        a.fx_event(cid, "travel", map=m["id"], src=url_for("map_file", mid=m["id"], v="screen2048", r=a.world_file(m)[:8] if a.world_file else None, fog=a.fog_sig(m)), w=m["w"], h=m["h"],
                    a=[prev["x"], prev["y"]], b=[x, y], **{"from": prev["label"] or "", "to": label},
-                   days=trip["days"] if trip else 0, date=trip_days(start, trip["minutes"], trip["days"], a.cal_cfg(cid)) if trip else [])
+                   days=trip["days"] if trip else 0, date=trip_days(start, trip["minutes"], trip["days"], a.cal_cfg(cid)) if trip else [], **({"road": 1} if road else {}), **words(m))
+
+    def words(m):
+        """Надписи Мастера поверх карты — глазами отряда. Страница грузит их рисование, только когда они есть (static/fx-table.js, real)."""
+        w = a.labels_of(m)
+        return {"labels": {**w, "js": [a.asset("mapfonts.js"), a.asset("maplabels.js")]}} if w["rows"] else {}
 
     def travel_map_shown(cid, mid):
         """Телевизору можно отдать картинку карты: по ней только что прошёл отряд (сцена travel)."""

@@ -6,12 +6,13 @@
   {% for s in strips %}
   <form method="post" action="{{ s.pick_url or '' }}" class="aff-strip is-{{ s.icon }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <span class="aff-ic" aria-hidden="true">{{ icon({'psn': 'u-poison', 'ill': 'u-ill', 'mad': 'u-mad'}.get(s.icon, 'u-warning')) }}</span>
-    <span class="aff-strip-t"><b>{{ s.title }}</b>{% if s.text %}<small>{{ s.text }}</small>{% endif %}</span>
+    <span class="aff-ic" aria-hidden="true">{{ icon({'psn': 'u-poison', 'ill': 'u-ill', 'mad': 'u-mad', 'lyc': 'u-moon', 'food': 'u-food', 'boon': 'u-sun'}.get(s.icon, 'u-warning')) }}</span>
+    <span class="aff-strip-t"><b>{{ s.title }}</b>{% if s.text %}<small>{{ s.text }}</small>{% endif %}{% if s.lines %}<ul class="aff-lines">{% for l in s.lines %}<li><span>{{ l.b }}</span> <small>{{ l.small }}</small></li>{% endfor %}</ul>{% endif %}</span>
     <span class="aff-strip-a">
       {% if s.pick %}<label class="aff-pick"><span>{{ s.pick.label }}</span><select name="{{ s.pick.name }}">{% for v, n in s.pick['items'] %}<option value="{{ v }}">{{ n }}</option>{% endfor %}</select></label>{% endif %}
       {% for x in s.acts %}
-      {% if x.prompt %}<button type="button" class="btn btn-small" data-prompt="{{ x.prompt }}">{{ x.label }}</button>
+      {% if x.href %}<a class="btn btn-small{{ '' if x.main else ' btn-ghost' }}" href="{{ x.href }}">{{ x.label }}</a>
+      {% elif x.prompt %}<button type="button" class="btn btn-small" data-prompt="{{ x.prompt }}">{{ x.label }}</button>
       {% elif x.post %}<button type="button" class="btn btn-small{{ '' if x.main else ' btn-ghost' }}" data-aff-post="{{ x.post }}" data-fields="{{ (x.fields or {})|tojson|forceescape }}"{% if x.stay %} data-aff-stay{% endif %}>{{ x.label }}</button>
       {% elif x.msg %}<button type="button" class="btn btn-small{{ '' if x.main else ' btn-ghost' }}" data-aff-msg="{{ x.msg|tojson|forceescape }}">{{ icon('u-eye') }} {{ x.label }}</button>
       {% elif x.dialog %}<button type="button" class="btn btn-small{{ ' btn-ghost' if x.quiet or not x.main }}" {% if x.open %}data-aff-open="{{ x.open }}"{% else %}data-dialog="{{ x.dialog }}"{% endif %}>{{ x.label }}</button>

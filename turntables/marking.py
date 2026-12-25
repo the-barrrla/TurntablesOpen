@@ -52,7 +52,7 @@ def install(a):
             put(cid, akey, row["id"], subj[0])
             subj[2]()
 
-    a.mark_option, a.mark_put, a.mark_from_roll = option, put, from_roll
+    a.mark_option, a.mark_put, a.mark_from_roll, a.mark_pub = option, put, from_roll, pub_name
 
     # ---------------- удар вслед ----------------
     def econ_of(row):
@@ -92,7 +92,7 @@ def install(a):
         db = get_db()
         cb, row = a.combat_row_of(cid, akey)
         prompts = a.combat_prompts(cb)
-        if any(p["type"] == "markhit" and p["actor"] == akey and p["target"] == tkey for p in prompts):
+        if any(p["type"] == "markhit" and p["actor"] == akey and p["target"] == tkey and not p.get("aoo") for p in prompts):
             return
         prompts.append({"id": secrets.token_hex(4), "type": "markhit", "cb": row["id"], "actor": akey, "target": tkey,
                         "target_name": pub_name(cid, tkey), "turn": a.combat_turn_key(cb)})
@@ -108,7 +108,7 @@ def install(a):
             return False
         econ, prompts = econ_of(row), a.combat_prompts(cb)
         if (econ.get("mark") or {}).get("id") != mh and \
-                not any(p["id"] == mh and p["type"] == "markhit" and p["actor"] == akey for p in prompts):
+                not any(p["id"] == mh and p["type"] == "markhit" and p["actor"] == akey and not p.get("aoo") for p in prompts):
             return False
         db = get_db()
         econ["mark"] = {"t": a.combat_turn_key(cb), "id": "" if done else mh}
@@ -121,7 +121,7 @@ def install(a):
         cb, row = a.combat_row_of(cid, akey)
         if row is None or not mh:
             return ""
-        p = next((p for p in a.combat_prompts(cb) if p["id"] == mh and p["type"] == "markhit" and p["actor"] == akey), None)
+        p = next((p for p in a.combat_prompts(cb) if p["id"] == mh and p["type"] == "markhit" and p["actor"] == akey and not p.get("aoo")), None)
         return p["target"] if p else "-" if (econ_of(row).get("mark") or {}).get("id") == mh else ""
 
     def reasons(cid, akey, mh, melee):
@@ -140,11 +140,14 @@ def install(a):
     def live_item(cid, p):
         """Окно «Огр уходит!» (static/live.js, тип markhit). Мастеру чужое окно само не открывается: игрок ответит на своём телефоне."""
         hero = p["actor"].startswith("pc:")
-        return {"url": a.url_for("mark_answer", cid=cid), "target": p["target_name"], "hero": hero, "quiet": a.is_admin() and hero,
-                "go": a.url_for("action", cid=cid, actor=p["actor"], ty="attack", t=p["target"], econ="free", mh=p["id"],
-                                pick=pick(cid, p["actor"]) or None)}
+        return {"url": a.url_for("mark_answer", cid=cid), "target": p["target_name"], "hero": hero, "quiet": a.is_admin() and hero, "aoo": bool(p.get("aoo")), "map": p.get("map"), "go": go(cid, p)}
 
-    a.mark_live = live_item
+    def go(cid, p, **kw):
+        """«Ударить» — окно «Действие» с готовой целью. aoo — обычная атака по возможности с поля (turntables/vtt_aoo.py): тратит реакцию."""
+        how = {"econ": "reaction", "ao": p["id"]} if p.get("aoo") else {"econ": "free", "mh": p["id"]}
+        return a.url_for("action", cid=cid, actor=p["actor"], ty="attack", t=p["target"], pick=pick(cid, p["actor"]) or None, **how, **kw)
+
+    a.mark_live, a.mark_go = live_item, go
 
     @app.route("/campaign/<int:cid>/mark/answer", methods=["POST"])
     @a.login_required
@@ -163,6 +166,7 @@ def install(a):
         db.execute("UPDATE combats SET events = ? WHERE id = ?", (json.dumps([x for x in prompts if x is not p], ensure_ascii=False), cb["id"]))
         a.log_event(cid, f"{pub_name(cid, p['actor'])} не бьёт вслед", kind="combat")
         a.bump(cid)
+        a.vtt_aoo_after(cid)                 # фишка на поле ждала ответа — идёт дальше
         db.commit()
         return {"ok": True}
 

@@ -23,7 +23,7 @@ body {
   display: flex; flex-direction: column;
 }
 a { color: var(--lnk); text-decoration: none; transition: color .15s; }
-@media (hover: hover) { a:hover { text-decoration: underline; color: var(--accent2); } }
+@media (hover: hover) { a:where(:not(.btn)):hover { text-decoration: underline; color: var(--accent2); } }          /* у ссылки-кнопки свой цвет надписи: золото на золоте не видно */
 /* ссылки внутри текста — с пунктиром, чтобы их было видно и без синего */
 main p a:not([class]), main dd a:not([class]), main li > a:not([class]):not(:only-child), main .wiki a, main .small a:not([class]), main td > a:not([class]) {
   text-decoration: underline dotted color-mix(in srgb, var(--accent) 60%, transparent); text-underline-offset: .2em; text-decoration-thickness: 1px; }
@@ -35,7 +35,7 @@ a.ref-link { text-decoration: underline dotted color-mix(in srgb, var(--accent) 
 h1, h2, h3 { font-family: var(--font-head); color: var(--accent2); line-height: 1.25; hyphens: manual; overflow-wrap: break-word; text-wrap: balance; }
 h1 { font-size: var(--fs-3xl); margin: .3em 0 .5em; }
 img { max-width: 100%; }
-code, pre { font-family: var(--font-mono); font-size: .88em; background: var(--input); border-radius: var(--r-xs); }
+code, pre { font-family: var(--font-mono); font-size: .88em; background: var(--well); border-radius: var(--r-xs); }
 code { padding: .1em .35em; }
 pre { padding: .8em 1em; overflow-x: auto; border: 1px solid var(--border); }
 pre code { padding: 0; background: none; }
@@ -47,7 +47,7 @@ button, input, textarea, select { font-family: var(--font-ui); }
    На касании поле не ниже 44 px. Особенности стилей — static/styles.css. ---- */
 input, textarea, select {
   width: 100%; padding: var(--ctl-pad-y) .75em; background: var(--input); color: var(--text);
-  border: var(--border-w) solid var(--border); border-radius: var(--r-sm); font: inherit; font-family: var(--font-ui); font-size: var(--fs-md);
+  border: var(--border-w) solid var(--field-line); border-radius: var(--r-sm); font: inherit; font-family: var(--font-ui); font-size: var(--fs-md);
   line-height: var(--ctl-lh); transition: border-color var(--dur-1), box-shadow var(--dur-1);
 }
 select { width: auto; max-width: 100%; }
@@ -128,6 +128,7 @@ label.check input { margin: 0; }
 @media (pointer: coarse) { .btn, .icon-btn { min-height: var(--touch); } .icon-btn { min-width: var(--touch); } }
 form.inline { display: inline; }
 .muted { color: var(--muted); }
+.md-plain { overflow-wrap: anywhere; }      /* текст без разметки (turntables/md_budget.py): строка без пробелов не растягивает страницу */
 .small { font-size: var(--fs-sm); }
 .pre { white-space: pre-wrap; }
 .center { text-align: center; }
@@ -154,7 +155,8 @@ mark { background: color-mix(in srgb, var(--accent2) 38%, transparent); color: v
 .searchbox { flex: 1; min-width: 180px; max-width: 360px; }
 .topright { display: flex; align-items: center; gap: .5em; margin-left: auto; }
 .menu { position: relative; }
-.menu > summary { list-style: none; cursor: pointer; padding: .35em .7em; border: var(--border-w) solid var(--border); border-radius: var(--r-sm); color: var(--text); white-space: nowrap; }
+.menu > summary { list-style: none; cursor: pointer; white-space: nowrap; }
+.menu > summary:where(:not(.btn)) { padding: .35em .7em; border: var(--border-w) solid var(--border); border-radius: var(--r-sm); color: var(--text); }
 .menu > summary::-webkit-details-marker { display: none; }
 .menu > summary::before { content: none; }
 .menu[open] > summary { border-color: var(--accent); }

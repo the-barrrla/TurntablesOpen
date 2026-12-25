@@ -1,0 +1,14 @@
+{# «Фазы босса» (turntables/boss_phases.py): строка врага у Мастера, его меню «⋯» и поле окна «+ Враги» #}
+{% macro chip(it, cid) -%}
+{% if it.boss %}<span class="boss-chip{{ ' pend' if it.boss.pend }}"><a href="{{ url_for('boss_foe', cid=cid, cbid=it.id) }}" title="Фазы босса: изменить">Фаза {{ it.boss.k }} из {{ it.boss.n }}{% if it.boss.next and not it.boss.pend %} <small>{{ it.boss.next }}</small>{% endif %}</a>{% if it.boss.pend %}<button type="button" class="btn btn-small" data-boss-open="{{ it.id }}">Порог: решить</button>{% endif %}</span>{% endif %}
+{%- endmacro %}
+{% macro menu(it, cid) -%}
+{% if it.kind == 'enemy' and not it.lair and not it.owner_name and not it.fallen %}
+{% if it.boss and it.boss.more and not it.boss.pend %}<button type="button" class="linkbtn small" data-boss-next="{{ it.id }}" data-url="{{ url_for('boss_act', cid=cid) }}">{{ icon('u-swirl') }} Сменить фазу сейчас</button>{% endif %}
+<a class="linkbtn small" href="{{ url_for('boss_foe', cid=cid, cbid=it.id) }}">{{ icon('u-swirl') }} {{ 'Изменить фазы' if it.boss else 'Дать фазы босса' }}</a>
+{% if it.boss %}<div class="boss-bar-set"><span id="bbs-{{ it.id }}">Полоса на телевизоре</span><div class="seg" role="group" aria-labelledby="bbs-{{ it.id }}">{% for n in (0, 5, 10, 15) %}<button type="button" data-boss-bar="{{ it.id }}" data-step="{{ n }}" data-url="{{ url_for('boss_act', cid=cid) }}" aria-pressed="{{ 'true' if it.boss.bar == n else 'false' }}">{{ n ~ ' %' if n else 'Скрыта' }}</button>{% endfor %}</div></div>{% endif %}{% endif %}
+{%- endmacro %}
+{% macro pick() -%}
+{% set plans = boss_plans() %}
+{% if plans %}<label class="boss-pick"><span>Фазы босса</span><select name="enemy_boss"><option value="">По заготовке существа</option><option value="0">Без фаз</option>{% for p in plans %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}</select></label>{% endif %}
+{%- endmacro %}

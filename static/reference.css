@@ -29,7 +29,7 @@
 .ref-secnav .chip { flex: none; text-decoration: none; }
 
 /* ---- Две колонки ---- */
-.ref-layout { display: grid; grid-template-columns: minmax(280px, 400px) minmax(0, 1fr); gap: var(--sp-5); align-items: start; }
+.ref-layout { display: grid; grid-template-columns: minmax(280px, min(400px, 36%)) minmax(0, 1fr); gap: var(--sp-5); align-items: start; }
 .ref-list-col { position: sticky; top: calc(var(--topbar-h, 56px) + var(--sp-3)); display: flex; flex-direction: column;
   max-height: calc(100vh - var(--topbar-h, 56px) - var(--sp-6)); max-height: calc(100dvh - var(--topbar-h, 56px) - var(--sp-6)); min-width: 0; }
 .ref-rec-col { min-width: 0; background: var(--panel); border: var(--border-w) solid var(--hairline); border-radius: var(--r-lg);
@@ -149,6 +149,7 @@
 .ref-feat > .ref-text, .ref-sub > .ref-text, .ref-sub > .ref-traits { padding: 0 var(--sp-3) var(--sp-3); }
 .ref-sub > .ref-feat { margin: var(--sp-1) var(--sp-3); }
 .ref-sub > .ref-feat:last-child { margin-bottom: var(--sp-3); }
+.ref-sub > .ref-actions { margin: var(--sp-3); }
 .ref-ctable-wrap { margin: 0 0 var(--sp-2); }
 .ref-ctable { font-size: var(--fs-sm); }
 .ref-ctable th, .ref-ctable td { padding: var(--sp-1) var(--sp-2); vertical-align: top; }
@@ -186,6 +187,7 @@
 }
 /* таблица не встаёт в щель рядом с фото записи (.md-float), а идёт под ним во всю ширину */
 .ref-rec :is(.rt-table-wrap, .table-wrap, .ref-h:has(+ .table-wrap), .rt-h:has(+ .rt-table-wrap)) { clear: right; }
+@media (max-width: 1000px) { .ref-rec .ref-kv { clear: right; } }      /* планшет стоя: рядом с фото сведениям тесно */
 .ref-cards { display: grid; gap: var(--sp-2); grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); }
 .ref-card { padding: var(--sp-3); border: var(--border-w) solid var(--hairline); border-radius: var(--r-md); background: var(--bg2); }
 .ref-card-h { margin: 0 0 var(--sp-1); }

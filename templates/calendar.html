@@ -62,7 +62,9 @@
     <div class="cal-now-date"><b>{{ clock.day }} {{ clock.month_gen }}</b><span>{{ clock.era_year }} {{ clock.era }}{% if cfg.eras|length > 1 and clock.era_name and clock.era_name != clock.era %} ({{ clock.era_name }}){% endif %}</span></div>
     <div class="cal-now-time"><span class="cal-time">{{ clock.time }}</span><span class="cal-part">{{ clock.part.icon }} {{ clock.part.name }}</span>
       {% if clock.season_name %}<span class="cal-season sc-{{ clock.season_color }}">{{ clock.season_name }}</span>{% endif %}
-      {% if clock.weekday_name %}<span class="cal-wd">{{ clock.weekday_name }}</span>{% endif %}</div>
+      {% if clock.weekday_name %}<span class="cal-wd">{{ clock.weekday_name }}</span>{% endif %}
+      </div>
+    {% set moons = moons_now(c.id) %}{% if moons %}<ul class="moon-sky" aria-label="{{ 'Луны' if moons|length > 1 else 'Луна' }}">{% for q in moons %}<li class="moon-now{{ ' is-full' if q.full }}">{{ q.pic }}<span>{% if q.name %}<b>{{ q.name }}{% if q.m.gm %} {{ icon('u-lock') }}{% endif %}</b>: {% endif %}{{ q.text }}</span></li>{% endfor %}</ul>{% endif %}
   </div>
   {% if is_admin %}
   <div class="cal-now-ctl">
@@ -113,6 +115,7 @@
     <span class="muted small cal-mlen">{{ mon.days }} {{ mon.days|plural('день', 'дня', 'дней') }}</span>
     {% if clock and (clock.year != year or clock.month != month) %}<a class="small cal-today-link" href="{{ url_for('calendar_page', cid=c.id) }}">к сегодняшнему дню</a>{% endif %}
   </div>
+  {% set moon_cfg = moons_seen(c.id) %}
   <div class="cal-grid" style="--week: {{ cfg.week }}">
     {% for i in range(cfg.week) %}<div class="cal-wdh">{{ (cfg.weekdays[i] if i < cfg.weekdays|length else '') or (i + 1) ~ '-й' }}</div>{% endfor %}
     {% for week in grid %}{% for cell in week %}
@@ -120,6 +123,7 @@
       {% set evs = events.get(cell.absday, []) %}{% set ss = marks.get(cell.absday, []) %}
       <div class="cal-day{{ ' today' if cell.absday == today }}{{ ' past' if today is not none and cell.absday < today }}{{ ' has' if evs or ss }}"{% if is_admin %} data-cal-day="{{ cell.absday }}" data-cal-label="{{ cell.day }} {{ mon.name }} {{ year }}" tabindex="0" role="button" aria-label="{{ cell.day }} {{ mon.name }}: добавить событие"{% endif %}>
         <span class="cal-dn">{{ cell.day }}</span>
+        {% set mc = moon_cell(moon_cfg, cell.absday) %}{% if mc %}<span class="moon-cell" data-tip="{{ mc.tip }}" role="img" aria-label="{{ mc.tip }}">{% for q in mc.pics %}<i{% if q.full %} class="is-full"{% endif %}>{{ q.pic }}</i>{% endfor %}{% if mc.more %}<b>+{{ mc.more }}</b>{% endif %}</span>{% endif %}
         {% if cell.absday == today %}<span class="cal-today-tag">сегодня</span>{% endif %}
         {% for s in ss %}<span class="cal-ses" data-tip="{{ s.number|ses_name }}{{ ': ' ~ s.title if s.title }}|{{ 'начался' if s.number == 0 else 'началась' }} в этот день">{{ 'П' if s.number == 0 else 'С' ~ s.number }}</span>{% endfor %}
         {% for e in evs %}<span class="cal-ev{{ ' gm' if e.gm_only }}" data-tip="{{ e.title }}{% if e.note %}|{{ e.note }}{% endif %}">{% if e.gm_only %}{{ icon('u-lock') }}{% endif %}{{ e.title }}</span>{% endfor %}
@@ -129,6 +133,8 @@
   </div>
   {% if is_admin %}<p class="muted small cal-hint">Нажмите на день, чтобы отметить событие: праздник, срок, встречу. События с {{ icon('u-lock') }} видны только вам.</p>{% endif %}
 </section>
+
+{% if is_admin %}{% include "_moon_card.html" %}{% endif %}
 
 {# ---------- Хроника сессий ---------- #}
 {% if timeline %}

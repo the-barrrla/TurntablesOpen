@@ -1,14 +1,27 @@
 """Native player screens. Shared game handlers remain the source of rules and permissions."""
 import json
 import re
-from types import SimpleNamespace
 from flask import Blueprint, abort, request, session, make_response
 from werkzeug.exceptions import HTTPException
 from turntables.items_plus import public_data
 
 
+class Live:
+    """Функции сайта — такими, какие они в момент вызова. Модули, подключённые позже, заменяют часть из них своими (поле
+    убирает из combat_state спрятанных участников боя): снимок на момент подключения отдавал игроку прежние, без этих правок."""
+
+    def __init__(self, core):
+        self.__dict__["core"] = core
+
+    def __getattr__(self, name):
+        try:
+            return self.core[name]
+        except KeyError:
+            raise AttributeError(name) from None
+
+
 def register(app, core):
-    A = SimpleNamespace(**core)
+    A = Live(core)
     bp = Blueprint('native_player', __name__, url_prefix='/api/player')
 
     @bp.before_request
@@ -80,7 +93,7 @@ def register(app, core):
 
     @bp.get('/campaigns/<int:cid>/combat')
     def combat(cid):
-        campaign(cid)
+        campaign(cid, True)
         state = A.combat_state(cid)
         if not state:
             return {'combat': None}
@@ -113,7 +126,7 @@ def register(app, core):
 
     @bp.get('/campaigns/<int:cid>/handouts')
     def handouts(cid):
-        campaign(cid)
+        campaign(cid, True)
         return {'items': [{k: v for k, v in h.items() if k != 'row'}
                           for h in A.handout_items(cid, A.current_user()['id'], False)]}
 
@@ -158,30 +171,33 @@ def register(app, core):
 
     # Exact allowlist: never dispatch arbitrary URLs or admin handlers from a mobile command.
     commands = [
-        (r'/chat/api', A.chat_api),
+        (r'/chat/api', 'chat_api'),
         (r'/character/(\d+)/track', track),
-        (r'/campaign/(\d+)/action', A.action),
-        (r'/character/(\d+)/check', A.character_check),
-        (r'/character/(\d+)/items', A.item_add),
-        (r'/character/(\d+)/coins', A.coins_edit),
-        (r'/item/(\d+)', A.item_edit),
-        (r'/item/(\d+)/deposit', A.item_deposit),
-        (r'/campaign/(\d+)/journal/new', A.journal_new),
-        (r'/journal/(\d+)', A.journal_thread),
-        (r'/journal/(\d+)/note', A.journal_note_new),
-        (r'/journal/note/(\d+)', A.journal_note),
-        (r'/campaign/(\d+)/combat/initiative', A.combat_initiative),
-        (r'/campaign/(\d+)/combat/econ', A.combat_econ),
-        (r'/campaign/(\d+)/combat/prompt', A.combat_prompt),
-        (r'/roll/(\d+)/(\d+)', A.roll_answer),
-        (r'/message/(\d+)/read', A.message_read),
-        (r'/handout/(\d+)/view', A.handout_view),
-        (r'/handout/view/(\d+)/end', A.handout_view_end),
-        (r'/rest/(\d+)/(\d+)', A.rest_dice),
-        (r'/campaign/(\d+)/loot', A.loot_action),
-        (r'/campaign/(\d+)/loot/deal', A.loot_deal_action),
-        (r'/toast/(\d+)/dismiss', A.toast_dismiss),
+        (r'/campaign/(\d+)/action', 'action'),
+        (r'/character/(\d+)/check', 'character_check'),
+        (r'/character/(\d+)/items', 'item_add'),
+        (r'/character/(\d+)/coins', 'coins_edit'),
+        (r'/item/(\d+)', 'item_edit'),
+        (r'/item/(\d+)/deposit', 'item_deposit'),
+        (r'/campaign/(\d+)/journal/new', 'journal_new'),
+        (r'/journal/(\d+)', 'journal_thread'),
+        (r'/journal/(\d+)/note', 'journal_note_new'),
+        (r'/journal/note/(\d+)', 'journal_note'),
+        (r'/campaign/(\d+)/combat/initiative', 'combat_initiative'),
+        (r'/campaign/(\d+)/combat/econ', 'combat_econ'),
+        (r'/campaign/(\d+)/combat/prompt', 'combat_prompt'),
+        (r'/roll/(\d+)/(\d+)', 'roll_answer'),
+        (r'/message/(\d+)/read', 'message_read'),
+        (r'/handout/(\d+)/view', 'handout_view'),
+        (r'/handout/view/(\d+)/end', 'handout_view_end'),
+        (r'/rest/(\d+)/(\d+)', 'rest_dice'),
+        (r'/campaign/(\d+)/loot', 'loot_action'),
+        (r'/campaign/(\d+)/loot/deal', 'loot_deal_action'),
+        (r'/toast/(\d+)/dismiss', 'toast_dismiss'),
     ]
+    for _, handler in commands:         # имя с опечаткой должно всплыть при запуске сайта, а не в ответе игроку
+        if isinstance(handler, str):
+            getattr(A, handler)
 
     @bp.post('/command')
     def command():
@@ -190,6 +206,8 @@ def register(app, core):
             match = re.fullmatch(pattern, target)
             if match:
                 session.pop('_flashes', None)
+                if isinstance(handler, str):
+                    handler = getattr(A, handler)
                 response = make_response(handler(*(int(x) for x in match.groups())))
                 flashes = session.pop('_flashes', [])
                 errors = [text for category, text in flashes if category == 'error']

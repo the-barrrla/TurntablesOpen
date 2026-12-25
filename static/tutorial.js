@@ -25,6 +25,11 @@
       var all = document.querySelectorAll(list[i].trim());
       for (var k = 0; k < all.length; k++) if (seen(all[k])) return all[k];
     }
+    // инструмент Мастера спрятан в меню, вкладке или окне панели — подсвечиваем то, что его открывает (static/gm-tools.js)
+    for (i = 0; window.GmTools && i < list.length; i++) {
+      all = document.querySelectorAll(list[i].trim());
+      for (k = 0; k < all.length; k++) { var door = GmTools.door(all[k]); if (door && seen(door)) return door; }
+    }
     return null;
   }
   function build() {
@@ -198,4 +203,5 @@
   window.addEventListener('scroll', function () { if (st) place(); }, {passive: true, capture: true});      // и прокрутка внутри панелей
   ['resize', 'hashchange'].forEach(function (ev) { window.addEventListener(ev, function () { if (st) place(); }); });
   document.addEventListener('live:refreshed', function () { if (st) place(); });
+  document.addEventListener('toggle', function (e) { if (st && e.target.closest && e.target.closest('.gm-panel')) setTimeout(function () { if (st) place(); }, 200); }, true);      // раскрыли меню инструментов
 })();

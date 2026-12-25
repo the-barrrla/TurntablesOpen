@@ -106,7 +106,7 @@ def install(a):
                 cv = f.get("cover") or {}
                 if cv.get("level") and cv.get("ac") is None:
                     continue                       # полное укрытие
-                cover, item["ft"] = cv.get("ac") or 0, f["ft"]
+                cover, item["ft"] = a.auras.rest_cover(cid, key, cv.get("ac") or 0), f["ft"]
             item["_ac"] = cr["ac"] + cover if cr.get("ac") is not None else None
             if show_ac and item["_ac"] is not None:
                 item["ac"] = item["_ac"]

@@ -20,20 +20,36 @@ import uuid
 
 from flask import abort, g, redirect, render_template, request, url_for
 
+from . import boons
 from . import marks as M
+from . import speeds as SP
+from . import table_seen
 from . import vtt_fog
 from . import vtt_geom as G
 from . import vtt_aoe
+from . import vtt_zones
 from . import vtt_table as T
 from . import vtt_draw
 from . import vtt_prep
 from . import vtt_weather
 from . import vtt_floors
 from . import vtt_chase
+from . import plan_map
 from . import vtt_api
 from . import vtt_tiles
+from . import vtt_sound
+from . import vtt_video
 from . import vtt_play
 from . import vtt_secret
+from . import vtt_fx as VFX
+from . import vtt_high
+from . import vtt_many
+from . import vtt_mount
+from . import vtt_aoo
+from . import vtt_saves
+from . import vtt_strike
+from . import vtt_stunt
+from . import vtt_reach
 from . import vtt_tactic
 from . import vtt_vision
 from . import vtt_walls
@@ -112,6 +128,7 @@ PATTERNS = {"stone": ("Камень", (92, 90, 88)), "grass": ("Трава", (74
 MAX_BYTES, MAX_SIDE, MAX_PIXELS = 40 * 1024 * 1024, 16384, 100_000_000
 OPS_KEEP, DELTA_MAX, HISTORY = 2000, 500, 50
 UNDOABLE = ("add", "move", "edit", "del")
+MISS = "Хиты и состояния остались: после этого шага в журнале есть новые записи. Отмените сначала их."
 PING_TTL = 10
 TOKEN_COLS = ("id", "map_id", "actor", "monster", "name", "label", "side", "x", "y", "size", "w", "h", "elev", "rot", "hidden",
               "locked", "tv_hide", "img", "style", "hp", "hp_max", "data", "move", "rev", "created_at", "updated_at")
@@ -158,6 +175,10 @@ def upgrade(db):
     for col in ("dc_find", "hp", "hp_max", "ac"):
         if col not in have:
             db.execute(f"ALTER TABLE vtt_walls ADD COLUMN {col} INTEGER")
+    have = cols("vtt_lights")          # луч фонаря «бычий глаз»: ширина и направление
+    for col, ddl in (("cone", "INTEGER"), ("dir", "REAL")):
+        if col not in have:
+            db.execute(f"ALTER TABLE vtt_lights ADD COLUMN {col} {ddl} NOT NULL DEFAULT 0")
 
 
 # ---------------------------------------------------------------- разбор строк бестиария и геометрия
@@ -186,6 +207,11 @@ def parse_speed(text):
         key = "fly" if "лет" in p else "swim" if "плав" in p else "climb" if "лаз" in p else "burrow" if "коп" in p else "walk"
         out.setdefault(key, int(m.group(1)))
     return out
+
+
+def pal_name(name):
+    """«Дух зверя (спутник Лира)» → «Дух зверя»: на поле хозяин назван в карточке фишки, а не в подписи."""
+    return re.sub(r"^(Воин) Валгаллы (?=\d)", r"\1 ", re.sub(r" \(спутник [^()]*\)$", "", name or ""))          # отряд стоит вплотную: «Воин 3»
 
 
 def parse_senses(text):
@@ -354,11 +380,13 @@ def install(a):
             abort(404)
         c = a.get_campaign(m["campaign_id"])
         role = viewer()
+        if role == "pl" and not a.can_see_campaign(m["campaign_id"]):          # поле чужой кампании постороннему закрыто
+            abort(403)
         if role == "tv" and not a.current_user()["is_admin"] and not on_tv(mid):
             abort(403)
         if role == "pl" and not m["published"]:
             abort(404)
-        return m, c, role
+        return m if role == "gm" else dict(m, title=a.map_name(m)), c, role
 
     def gm_field(mid):
         m, c, role = get_field(mid)
@@ -367,7 +395,8 @@ def install(a):
         return m, c
 
     def vtt_rules(c):
-        return dict(VTT_DEFAULTS, **jload(c["vtt"] if "vtt" in c.keys() else ""))
+        r = dict(VTT_DEFAULTS, **jload(c["vtt"] if "vtt" in c.keys() else ""))
+        return dict(r, aoo=vtt_play.aoo_of(r["aoo"]))
 
     def portrait(name):
         return url_for("portrait_file", name=name) if name else ""
@@ -386,7 +415,10 @@ def install(a):
         # Загадка (hero_veil.py): Мастеру — все герои, кто бы ни запросил расчёт; игроку и ТВ — без чужих тайных,
         # поэтому их кэш у каждого свой: общий показал бы одному игроку тайного героя другого.
         me = (a.current_user() or {"id": 0})["id"] if role != "gm" else 0
-        hit = _cache.get((cid, role, me))
+        # И «глазами Мастера» считает не только Мастер (прицел игрока, атаки по возможности): без отметки, кто считал,
+        # Мастеру доставался бы расчёт игрока — без хитов и КД врагов.
+        ckey = (cid, role, me, a.is_admin())
+        hit = _cache.get(ckey)
         if hit and hit["lv"] == lv and time.time() - hit["at"] < 20:
             return hit
         gm, db, info = role == "gm", get_db(), {}
@@ -399,20 +431,34 @@ def install(a):
                 "name": ch["name"], "img": a.token_url("pc", ch["id"], ch["portrait"]), "owner": ch["owner_id"], "status": ch["status"],
                 "tok": a.token_info("pc", ch["id"], ch["portrait"], ch.get("portrait_crop") or "") if ch["portrait"] else None,
                 "size": size_key((calc.get("race") or {}).get("size")) or "medium",
-                "speed": {"walk": calc.get("speed") or 30}, "senses": {"darkvision": calc["darkvision"]} if calc.get("darkvision") else {},
-                "live": {"hp": hp, "max": ctx.hp_max, "temp": st["temp"], "conds": conds_of(a.condition_view(st, cid)), "exh": st["exhaustion"],
+                "speed": SP.as_dict(calc.get("speeds")) or {"walk": calc.get("speed") or 30}, "senses": dict({"darkvision": calc["darkvision"]} if calc.get("darkvision") else {}, **parse_senses(boons.senses(calc))),
+                "auras": a.auras.field(ch, st),
+                "live": {"hp": hp, "max": tracker.max_hp(st, ctx), "temp": st["temp"], "conds": conds_of(a.condition_view(st, cid)), "exh": st["exhaustion"],
                          "conc": (st["conc"] or {}).get("spell", ""), "down": hp == 0, "death": st["death"] if hp == 0 else None,
                          "dead": ch["status"] == "dead", "dodge": dodging(st, cid),
+                         "fx": VFX.line(hp, tracker.max_hp(st, ctx), st["temp"], conds_of(a.condition_view(st, cid)), st["conc"], st.get("conc_check"), st["death"] if hp == 0 else None,
+                                        "dead" if ch["status"] == "dead" else "", st["exhaustion"], st.get("roll"), st.get("hit")),
                          "spd": M.speed_mods(st.get("marks"))}}          # нет ноги — вдвое, хромота −5 (таблицы случайностей)
         for r in db.execute("SELECT * FROM npcs WHERE campaign_id = ?", (cid,)):
             n, st, ctx = a.npc_info(r), a.load_npc_state(r["id"]), a.npc_ctx(r)
             live = {"conds": conds_of(a.condition_view(st, cid)), "exh": st["exhaustion"], "dodge": dodging(st, cid)}
             if (gm or "hp" in n["revealed"]) and ctx.hp_max:      # хиты НПС игрокам — только если Мастер открыл поле «Хиты»
-                live.update(hp=tracker.current_hp(st, ctx), max=ctx.hp_max, temp=st["temp"])
+                live.update(hp=tracker.current_hp(st, ctx), max=tracker.max_hp(st, ctx), temp=st["temp"])
             if gm and st["conc"]:
                 live["conc"] = st["conc"].get("spell", "")
+            pal = a.pal_of(r)
+            if pal:                   # напарник: падает без сознания, как герой; ведущему — хиты и концентрация
+                hp = tracker.current_hp(st, ctx)
+                live.update(down=hp == 0, death=st["death"] if hp == 0 else None, dead=ctx.dead)
+                if a.pal_mine(r):
+                    live.update(hp=hp, max=tracker.max_hp(st, ctx), temp=st["temp"], conc=(st["conc"] or {}).get("spell", ""))
+            live["fx"] = VFX.line(live.get("hp"), live.get("max"), live.get("temp"), live["conds"], live.get("conc"), None, live.get("death"), "dead" if live.get("dead") else "",
+                                  st["exhaustion"], hit=st.get("hit"))
             info[f"npc:{r['id']}"] = {"name": n["name"] or "???", "img": a.token_url("npc", r["id"], r["portrait"]), "live": live,
                                       "tok": a.token_info("npc", r["id"], r["portrait"], r["portrait_crop"]) if gm and r["portrait"] else None}
+            if pal:
+                info[f"npc:{r['id']}"].update(owner=pal["lead"], pal=True, size=size_key(pal["sb"].get("size")) or "medium", speed=parse_speed(pal["sb"].get("speed")),
+                                              senses=parse_senses(pal["sb"].get("senses")))
         combat = None
         cs = a.combat_state(cid)
         if cs:
@@ -428,15 +474,26 @@ def install(a):
                         live.update(pct=it["hp_pct"], word=it.get("hp_word", ""))
                     if it.get("conc"):
                         live["conc"] = it["conc"].get("spell", "")
+                    live["fx"] = VFX.line(live.get("hp"), live.get("max"), live.get("temp"), live["conds"], live.get("conc"), exh=it["exhaustion"], roll=it.get("roll"), hit=it.get("hit"))
                     info[key] = {"name": it["name"], "img": "", "live": live}
+                    a.boss_token(info[key], it["id"], gm)          # босс сменил фазу: скорость, чувства, статблок, картинка
+                    if it.get("owner_name"):               # спутник героя: свой, ходит его хозяин
+                        info[key].update(name=pal_name(it["name"]), of=it["owner_name"], owner=it.get("owner_uid"), own_sb=it.get("own_sb"))
                 elif key in info and it.get("fallen"):
                     info[key]["live"]["dead"] = True
+                if key in info and it.get("final"):          # добит только что: финал — на фишке (static/vtt-fx.js)
+                    info[key]["live"]["fin"] = it["final"]
+                hold = next((x.get("vs") for x in it.get("marks") or [] if x.get("k") == "cling"), "") if key in info else ""
+                if hold:
+                    info[key]["cling"] = hold          # держится на другом участнике (turntables/vtt_stunt.py)
                 if key in info:
                     info[key]["cb"] = it["id"]
                     if gm:
                         info[key].update(ini=it["initiative"], ac=it.get("ac"), cb_max=it["hp_max"])
                 row = {"cb": it["id"], "key": key, "name": it["name"], "ini": it["initiative"], "img": portrait(it["portrait"]),
                        "kind": it["kind"], "fallen": bool(it.get("fallen"))}
+                if it["kind"] == "enemy" and it.get("owner_name"):
+                    row.update(name=pal_name(it["name"]), of=it["owner_name"])
                 if gm and it.get("hidden"):
                     row["hidden"] = True
                 order.append(row)
@@ -449,14 +506,21 @@ def install(a):
                     if not cand.get("fallen") and cand["initiative"] is not None:
                         nxt = cand["akey"]
                         break
-            tm = cs["timer"]
+            tm, order = cs["timer"], a.band_strip(order, cur)          # отряд — одна плашка (turntables/boon_band.py)
             combat = {"id": cs["row"]["id"], "map": cs["row"]["map_id"], "round": cs["round"], "order": order,
-                      "turn": cur["akey"] if cur and cur["initiative"] is not None else None, "next": nxt,
+                      "turn": cur["akey"] if cur and cur["initiative"] is not None and not cs.get("unseen") else None, "next": nxt,
                       "waiting": len(cs["waiting_ini"]),
                       "timer": dict(left=tm["left"], limit=tm["limit"], paused=tm["paused"], at=int(time.time() * 1000)) if tm else None}
+            if gm and cur:
+                combat["seen"] = table_seen.turn_key(cs["round"], cur["id"])          # чей ход видит Мастер, нажимая «Следующий ход»
+        for key in info if role != "tv" and hasattr(a, "speeds_now") else ():
+            if key[:3] in ("pc:", "en:") and (gm or key[:3] == "pc:" or info[key].get("owner") == me):
+                now_ = a.speeds_now(cid, key)
+                if now_ and (now_["go"] or now_["stop"]):
+                    info[key]["now"] = now_
         if len(_cache) > 400:
             _cache.clear()
-        hit = _cache[(cid, role, me)] = {"lv": lv, "at": time.time(), "info": info, "combat": combat}
+        hit = _cache[ckey] = {"lv": lv, "at": time.time(), "info": info, "combat": combat}
         return hit
 
     def hidden_combatants(cid):
@@ -503,7 +567,9 @@ def install(a):
                 cur = entries[j]
                 break
             j = (j - 1) % len(entries)
-        return dict(cs, entries=vis, turn=vis.index(cur) if cur else 0, current=cur,
+        if cur and j != cs["turn"]:            # ходит спрятанный: подсветка — на предыдущем видимом, но его ход уже закончен
+            cur["turn_done"] = True
+        return dict(cs, entries=vis, turn=vis.index(cur) if cur else 0, current=cur, unseen=bool(cur and j != cs["turn"]),
                     group=[it for it in cs.get("group") or [] if it["id"] not in hid],        # общий ход врагов: спрятанных не выдавать
                     acting=[it for it in cs.get("acting") or [] if it["id"] not in hid],
                     waiting_ini=[it for it in cs["waiting_ini"] if it["id"] not in hid],
@@ -518,10 +584,10 @@ def install(a):
         px, py, ox, oy = grid_of(m)
         show = st.get("grid_show") or {}
         v = files.get("thumb", "")[:8]
-        d = {"id": m["id"], "title": m["title"], "w": m["w"], "h": m["h"],
+        d = {"id": m["id"], "title": m["title"] if role == "gm" else a.map_name(m), "w": m["w"], "h": m["h"],
              "grid": {"type": m["grid_type"], "px": px, "py": py, "ox": ox, "oy": oy, "ft": m["grid_ft"],
                       "show": bool(show.get(role, True)), "opacity": st.get("grid_opacity", 25)},
-             "src": {"full": url_for("map_file", mid=m["id"]),
+             "src": {"full": url_for("map_file", mid=m["id"], h=v or None),
                      "s2048": url_for("map_file", mid=m["id"], v="screen2048", h=v) if files.get("s2048") else "",
                      "s4096": url_for("map_file", mid=m["id"], v="screen4096", h=v) if files.get("s4096") else "",
                      "thumb": url_for("map_file", mid=m["id"], v="thumb", h=v) if files.get("thumb") else ""},
@@ -533,9 +599,10 @@ def install(a):
         if chase:
             d["chase"] = chase
         K.tiles_view(m, camp, role, d)            # под туманом игроку и ТВ — плитки вместо картинки целиком (turntables/vtt_tiles.py)
+        K.video_view(m, role, d)                  # видео-карта (turntables/vtt_video.py)
         if role == "gm":
             d["chase_own"] = K.chase_own(m)       # свои таблицы «Для погони» — в выбор местности
-            d.update(published=bool(m["published"]), folder=m["folder"], prepared=bool(m["prepared"]),
+            d.update(veil=a.veil_of("map", m["id"]), published=bool(m["published"]), folder=m["folder"], prepared=bool(m["prepared"]),
                      aligned=bool(st.get("grid_aligned")), grid_auto=bool(st.get("grid_auto")),
                      grid_show={k: bool(show.get(k, True)) for k in ("gm", "pl", "tv")})
         return d
@@ -559,15 +626,25 @@ def install(a):
         data = jload(t["data"])
         d = {"id": t["id"], "x": round(t["x"], 2), "y": round(t["y"], 2), "size": t["size"], "cells": t["w"] or SIZES.get(t["size"], 1),
              "side": t["side"], "rot": t["rot"], "elev": t["elev"], "rev": t["rev"], "label": t["label"]}
+        if data.get("fell") and t["elev"] > 0:
+            d["drop"] = 1                       # падает: видно всем
         i = info.get(actor) if kind in ("pc", "npc", "en") else None
         if i is not None:
             d.update(kind=kind, key=actor, name=i["name"], img=i["img"], live=i["live"])
             if kind == "pc":
                 d.update(mine=i["owner"] == uid and role == "pl", char=int(ref))
+                if i.get("auras"):
+                    d["auras"] = i["auras"]
+            if kind == "npc" and role == "pl" and i.get("owner") is not None and i["owner"] == uid:          # напарник: двигает тот, кто ведёт
+                d["own"] = True
             if i.get("tok") and (role == "gm" or d.get("mine")):      # «Кадр фишки»: герой — владельцу и Мастеру, НПС — Мастеру
                 d["tok"] = i["tok"]
             elif kind == "en":
-                d["letter"] = t["name"] or i["name"]
+                d["letter"] = i.get("letter") or t["name"] or i["name"]
+                if i.get("of"):
+                    d["of"] = i["of"]
+                    if role == "pl" and i.get("owner") == uid:          # «own» — можно двигать; «mine» остаётся за самим героем
+                        d["own"] = True
         elif kind == "pc":                      # чужой тайный герой (загадка): безымянная фишка без портрета и хитов
             d.update(kind="mon", key=f"t:{t['id']}", name=a.hero_veil.NAME, img="", live={}, letter="?")
         else:                                   # существо вне боя (или участник, которого в бою уже нет): свои хиты
@@ -576,13 +653,13 @@ def install(a):
             mode = "numbers" if gm else rules["enemy_hp"]
             if t["hp_max"]:
                 if mode == "numbers":
-                    live.update(hp=t["hp"], max=t["hp_max"])
+                    live.update(hp=t["hp"], max=t["hp_max"], fx=VFX.line(t["hp"], t["hp_max"]))
                 elif mode == "bar":
                     pct, word = a.dnd_data.hp_state(t["hp"], t["hp_max"])
                     live.update(pct=pct, word=word)
             d.update(kind="mon", key=f"t:{t['id']}", name=token_name(t), img="", live=live, letter=t["name"])
         if t["monster"] and not d.get("img") and kind != "pc":      # фото существа «Фишка на поле» (turntables/media.py)
-            d["img"] = a.media_field_img(t["monster"], t["id"])
+            d["img"] = a.media_field_img((i or {}).get("art") or t["monster"], t["id"])
         if role == "gm":
             d.update(hidden=bool(t["hidden"]), locked=bool(t["locked"]), tv_hide=bool(t["tv_hide"]), actor=actor,
                      monster=t["monster"], note=data.get("note", ""), wait=bool(data.get("num_wait")),
@@ -595,9 +672,12 @@ def install(a):
                     links.update(sheet=url_for("character_view", cid=int(ref)), track=url_for("character_track", cid=int(ref)))
                 elif kind == "npc":
                     links.update(sheet=url_for("npc_view", nid=int(ref)), track=url_for("npc_track", nid=int(ref)))
-            if t["monster"]:
-                links["statblock"] = url_for("bestiary_view", ref=t["monster"])
+            if t["monster"] or (i or {}).get("own_sb"):
+                links["statblock"] = (i or {}).get("own_sb") or url_for("bestiary_view", ref=(i or {}).get("sheet") or t["monster"])
             d["links"] = links
+        way = K.way_of(t, m, role)
+        if way:
+            d["way"] = way
         if play is not None:
             K.token_extra(d, t, role, info, play)          # движение за ход: скорость, потрачено, осталось
         return d
@@ -627,7 +707,11 @@ def install(a):
 
     def state(m, c, role, since=None, lv=None, pg=None, args=None):
         """Состояние поля для зрителя: полное (since=None или слишком старое) или дельта с ревизии since."""
+        m = K.high_scan(m)                        # кто потерял полёт и падает
+        m = K.aoo_scan(m, c)                      # атака по возможности: все ответили — фишка идёт дальше
+        m = K.mount_scan(m, c)                    # всадник и скакун: связь, падение, спасбросок «Удержаться в седле»
         m = K.vision_refresh(m, c)                # туман «по зрению»: маски пересчитываются, если что-то изменилось
+        m = K.room_scan(m, c)                     # герой вошёл в комнату — туман с неё сошёл целиком
         m = K.secret_scan(m, c)                   # скрытое: кто из героев что заметил (пассивное Восприятие)
         m = K.aoe_scan(m, c)                      # зоны «пока концентрация»: исчезают вместе с ней
         K.vision_note(m)
@@ -691,7 +775,7 @@ def install(a):
         if kind in UNDOABLE:
             db.execute("UPDATE vtt_ops SET undone = 2 WHERE map_id = ? AND undone = 1", (mid,))
         rev = db.execute("INSERT INTO vtt_ops (map_id, user_id, kind, obj, before, after, label, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                         (mid, a.current_user()["id"], kind, json.dumps(sorted(ids)), json.dumps(before or {}, ensure_ascii=False),
+                         (mid, (a.current_user() or {"id": None})["id"], kind, json.dumps(sorted(ids)), json.dumps(before or {}, ensure_ascii=False),
                           json.dumps(after or {}, ensure_ascii=False), label[:200], now())).lastrowid
         db.execute("UPDATE campaign_maps SET rev = ?, updated_at = ? WHERE id = ?", (rev, now(), mid))
         if ids:
@@ -709,10 +793,16 @@ def install(a):
                 db.execute("UPDATE campaign_maps SET settings = ? WHERE id = ?", (json.dumps(st, ensure_ascii=False), mid))
         return rev
 
-    def restore_rows(m, rows):
+    def restore_rows(m, rows, way="undo"):
         """Возвращает фишки к сохранённому виду: None — удалить, словарь — вставить или заменить (номер тот же)."""
         db = get_db()
         for tid, row in rows.items():
+            if str(tid).startswith("g"):          # хиты и состояния: шаг записан в журнал кампании (vtt_many.py)
+                g.vtt_miss = not K.log_restore(m, str(tid), row)
+                continue
+            if str(tid).startswith("z"):          # просьба о спасброске от зоны: уходит и возвращается вместе с ходом
+                K.zone_restore(m, str(tid), way)
+                continue
             if str(tid).startswith("f"):          # операция тумана
                 K.fog_restore(m, str(tid), row)
                 continue
@@ -736,6 +826,14 @@ def install(a):
                            (row["actor"], row["id"], m["campaign_id"]))
             db.execute(f"INSERT OR REPLACE INTO vtt_tokens ({', '.join(TOKEN_COLS)}) VALUES ({', '.join('?' * len(TOKEN_COLS))})",
                        [row.get(k) for k in TOKEN_COLS])
+
+    def pal_gone(cid, key):
+        """Спутник исчез из боя (хиты или концентрация кончились) — его фишка уходит с поля; отмена поля её возвращает."""
+        for t in get_db().execute("SELECT t.* FROM vtt_tokens t JOIN campaign_maps m ON m.id = t.map_id WHERE t.actor = ? AND m.campaign_id = ?", (key, cid)).fetchall():
+            get_db().execute("DELETE FROM vtt_tokens WHERE id = ?", (t["id"],))
+            write_op(refresh(t["map_id"]), "del", [t["id"]], {t["id"]: dict(t)}, {t["id"]: None}, f"{pal_name(t['name'])} исчезает")
+
+    a.vtt_pal_gone = pal_gone
 
     def refresh(mid):
         return get_db().execute("SELECT * FROM campaign_maps WHERE id = ?", (mid,)).fetchone()
@@ -778,10 +876,10 @@ def install(a):
     def field_card(m, tv_arg, cb_map):
         files = jload(m["files"])
         n = get_db().execute("SELECT COUNT(*) FROM vtt_tokens WHERE map_id = ?", (m["id"],)).fetchone()[0]
-        return {"id": m["id"], "title": m["title"], "folder": m["folder"], "published": bool(m["published"]), "prepared": bool(m["prepared"]),
+        return {"id": m["id"], "title": a.eyes(m)["title"], "folder": m["folder"], "published": bool(m["published"]), "prepared": bool(m["prepared"]),
                 "w": m["w"], "h": m["h"], "tokens": n, "tv": tv_arg == str(m["id"]), "combat": cb_map == m["id"],
                 "thumb": url_for("map_file", mid=m["id"], v="thumb", h=files.get("thumb", "")[:8]) if (a.is_admin() or K.fog_mode(m) == "none") else "",
-                "fog": K.fog_mode(m) != "none", "url": url_for("campaign_map", cid=m["campaign_id"], f=m["id"])}
+                "video": bool(files.get("video")), "fog": K.fog_mode(m) != "none", "url": url_for("campaign_map", cid=m["campaign_id"], f=m["id"])}
 
     def library(cid):
         db, admin = get_db(), a.is_admin()
@@ -846,7 +944,7 @@ def install(a):
     @app.route("/campaign/<int:cid>/fields", methods=["GET", "POST"])
     @a.login_required
     def vtt_fields(cid):
-        a.get_campaign(cid)
+        a.my_campaign(cid)
         if request.method == "GET":
             return {"ok": True, "fields": library(cid)}
         if not a.is_admin():
@@ -888,16 +986,17 @@ def install(a):
         else:
             up = request.files.get("file")
             if not (up and up.filename):
-                up = a.picked_session_file(f, cid, ("image",)) or up      # «Из файлов сессий» (session_prep.py)
+                up = a.picked_session_file(f, cid, ("image", "video")) or up      # «Из файлов сессий» (session_prep.py)
             ext = up.filename.rsplit(".", 1)[-1].lower() if up and "." in up.filename else ""
-            if not up or ext not in a.ALLOWED_IMAGE_EXT:
-                return bad("Выберите картинку: " + ", ".join(sorted(a.ALLOWED_IMAGE_EXT)) + ".")
-            data = up.read(MAX_BYTES + 1)
-            err = check_image(data)
+            name = title or os.path.splitext(os.path.basename(up.filename))[0][:80] or "Поле"
+            if ext in K.video_ext:
+                mid, err = K.video_field(cid, name, up, ext)
+            else:
+                data, ext, err = a.picture_in(up)      # PSD, TIFF и BMP приходят уже картинкой для браузера (turntables/pic_import.py)
+                err = err or check_image(data)
+                mid = None if err else save_field(cid, name, data, ext, filename=up.filename, find_grid=True)
             if err:
                 return bad(err)
-            mid = save_field(cid, title or os.path.splitext(os.path.basename(up.filename))[0][:80] or "Поле", data, ext, filename=up.filename,
-                             find_grid=True)
         if f.get("folder"):
             db.execute("UPDATE campaign_maps SET folder = ? WHERE id = ?", (" ".join(f.get("folder").split())[:60], mid))
         db.commit()
@@ -915,15 +1014,17 @@ def install(a):
         st = jload(src["settings"])
         for k in ("ops_floor", "fog_seq", "fog_pub", "pause", "vis_key", "vis_rev"):
             st.pop(k, None)
+        a.veil_copy("map", src["id"], mid)
         K.copy_walls(src["id"], mid)
+        K.video_copy(src, mid)
         K.copy_lights(src["id"], mid)
         K.copy_secrets(src["id"], mid)
-        for r in db.execute("SELECT * FROM vtt_shapes WHERE map_id = ? AND layer = 'zone'", (src["id"],)).fetchall():      # местность — тоже
-            db.execute("INSERT INTO vtt_shapes (map_id, layer, shape, geom, props, vis, created_at, updated_at) VALUES (?, 'zone', ?, ?, ?, ?, ?, ?)",
-                       (mid, r["shape"], r["geom"], r["props"], r["vis"], now(), now()))
+        for r in db.execute("SELECT * FROM vtt_shapes WHERE map_id = ? AND layer IN ('zone', 'sound')", (src["id"],)).fetchall():      # местность и звук мест — тоже
+            db.execute("INSERT INTO vtt_shapes (map_id, layer, shape, geom, props, vis, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                       (mid, r["layer"], r["shape"], r["geom"], r["props"], r["vis"], now(), now()))
         for r in db.execute("SELECT * FROM vtt_shapes WHERE map_id = ? AND layer = 'room'", (src["id"],)).fetchall():      # комнаты тумана переходят в копию; сам туман — заново закрыт
             db.execute("INSERT INTO vtt_shapes (map_id, layer, shape, geom, props, vis, created_at, updated_at) VALUES (?, 'room', ?, ?, ?, 'gm', ?, ?)",
-                       (mid, r["shape"], r["geom"], r["props"], now(), now()))
+                       (mid, r["shape"], r["geom"], json.dumps({k: v for k, v in jload(r["props"]).items() if k != "seen"}, ensure_ascii=False), now(), now()))
         db.execute("UPDATE campaign_maps SET folder = ?, grid_type = ?, grid_px = ?, grid_px_y = ?, grid_ox = ?, grid_oy = ?, grid_ft = ?, settings = ?"
                    " WHERE id = ?", (src["folder"], src["grid_type"], src["grid_px"], src["grid_px_y"], src["grid_ox"], src["grid_oy"],
                                     src["grid_ft"], json.dumps(st, ensure_ascii=False), mid))
@@ -946,6 +1047,8 @@ def install(a):
         go = url_for("campaign_map", cid=cid, tab="fields") if f.get("back") == "lib" else url_for("campaign_map", cid=cid, f=mid)
         if act == "rename":
             db.execute("UPDATE campaign_maps SET title = ? WHERE id = ?", (" ".join((f.get("title") or "").split())[:80] or m["title"], mid))
+            if a.veil_map_form(m, f) and m["published"]:
+                a.log_event(cid, "🗺 Известно название поля: «" + db.execute("SELECT title FROM campaign_maps WHERE id = ?", (mid,)).fetchone()[0] + "»", kind="note")
         elif act == "folder":
             db.execute("UPDATE campaign_maps SET folder = ? WHERE id = ?", (" ".join((f.get("folder") or "").split())[:60], mid))
         elif act == "prepared":
@@ -958,7 +1061,7 @@ def install(a):
             on = 1 if f.get("on") == "1" else 0
             db.execute("UPDATE campaign_maps SET published = ? WHERE id = ?", (on, mid))
             if on and not m["published"]:
-                a.log_event(cid, f"🗺 Мастер открыл поле «{m['title']}»", kind="note")
+                a.log_event(cid, f"🗺 Мастер открыл поле «{a.map_name(m)}»", kind="note")
             a.bump(cid)                      # чип «Поле» на «Отряде» появляется и пропадает
         elif act == "tv":
             a.tv_screen_set(campaign_id=cid, page="map", arg=str(mid), scroll=0)
@@ -1022,6 +1125,7 @@ def install(a):
             if on_tv(mid):
                 a.tv_screen_set(page="party", arg="", scroll=0)
             db.execute("DELETE FROM campaign_maps WHERE id = ?", (mid,))
+            K.plan_orphans(cid)
             drop_files(m)
             a.bump(cid)
             db.commit()
@@ -1047,15 +1151,15 @@ def install(a):
         m, c, role = get_field(mid)
         if m["campaign_id"] != cid:
             abort(404)
-        urls = {k: url_for("vtt_" + k, mid=mid) for k in ("state", "token", "ping", "undo", "redo", "history", "combat", "tv", "palette", "request", "ruler", "shape", "fog", "wall", "uvtt", "light", "secret", "aim", "aoe", "draw", "check", "group", "encounter", "weather", "travel", "chase")}
+        urls = {k: url_for("vtt_" + k, mid=mid) for k in ("state", "token", "ping", "undo", "redo", "history", "combat", "tv", "palette", "request", "aoo", "ruler", "shape", "fog", "wall", "uvtt", "light", "secret", "aim", "aoe", "saves", "draw", "check", "group", "encounter", "weather", "sound", "travel", "chase", "video", "reach")}
         urls.update(edit=url_for("map_edit", mid=mid), fields=url_for("vtt_fields", cid=cid), library=url_for("campaign_map", cid=cid, tab="fields"),
                     party=url_for("party", cid=cid), combat_form=url_for("combat", cid=cid), page=url_for("campaign_map", cid=cid, f=mid),
-                    remote=url_for("tv_remote"), ground=url_for("ground_item", cid=cid))
+                    remote=url_for("tv_remote"), ground=url_for("ground_item", cid=cid), music_lib=url_for("music_lib"), music_upload=url_for("music_upload"))
         data = state(m, c, role)
         g.tv_view = False
         admin = a.is_admin()
-        return render_template("vtt_field.html", c=c, m=m, mode="gm" if role == "gm" else "player", data=data, urls=urls,
-                               fields=library(cid) if admin else [x for x in library(cid)], sizes=SIZE_NAMES, sides=SIDES,
+        return render_template("vtt_field.html", c=c, m=m, mode="gm" if role == "gm" else "player", data=data, urls=urls, plan=K.plan_bar(m) if role == "gm" else None, up=K.way_up(m),
+                               fields=library(cid) if admin else [x for x in library(cid)], sizes=SIZE_NAMES, sides=SIDES, many=vtt_many.META,
                                turn_limits=a.TURN_LIMITS, view_as=request.args.get("as") == "tv" and admin)
 
     a.vtt_map_page = map_page
@@ -1063,7 +1167,7 @@ def install(a):
     def tv_field(m):
         """Данные поля для экрана телевизора (_tv_body.html): начальное состояние и адрес опроса."""
         c = get_db().execute("SELECT * FROM campaigns WHERE id = ?", (m["campaign_id"],)).fetchone()
-        return {"data": state(m, c, "tv"), "urls": {"state": url_for("vtt_state", mid=m["id"])}}
+        return {"data": state(m, c, "tv"), "urls": {k: url_for("vtt_" + k, mid=m["id"]) for k in ("state", "reach")}}
 
     a.vtt_tv_field = tv_field
 
@@ -1111,17 +1215,25 @@ def install(a):
                 write_op(other, "del", [t["id"]], {t["id"]: dict(t)}, {t["id"]: None}, f"{t['name']}: переведён на поле «{m['title']}»")
         return before
 
-    def monster_token(m, ref, x, y, hidden, wait, name=None, actor=None, hp=None, hp_max=None, label=""):
-        mon = bestiary.get(ref, get_db()) if ref else None
-        size = (size_key(mon.get("size")) if mon else "") or "medium"
+    def monster_token(m, ref, x, y, hidden, wait, name=None, actor=None, hp=None, hp_max=None, label="", extra=None):
+        mon, ex = bestiary.get(ref, get_db()) if ref else None, extra or {}
+        sb = ex.get("sb") or {}                # спутник без записи в бестиарии: размер и скорость — из его статблока
+        size = size_key((mon or {}).get("size") or sb.get("meta")) or "medium"
         data = {"v": 1}
         if mon:
             data.update(speed=parse_speed(mon.get("speed")), senses=parse_senses(mon.get("senses")))
+        elif parse_speed(sb.get("speed")):
+            data["speed"] = parse_speed(sb["speed"])
+        if "парит" in str((mon or sb).get("speed") or "").lower():
+            data["hover"] = 1
+        pal = str(ex.get("owner") or "")
+        if pal.startswith("pc:"):
+            data["pal"] = pal                  # спутник героя: свой для отряда и виден ему под туманом, как сам герой
         if wait:
             data["num_wait"] = 1
         x, y = snap(m, *clamp_xy(m, x, y), size)
         return new_token(m, actor=actor if actor is not None else ("mon:" + ref if mon else ""), monster=ref if mon else "",
-                         name=name or (bestiary.table_name(mon) if mon else "Существо"), label=label, side="enemy", x=x, y=y, size=size,
+                         name=name or (bestiary.table_name(mon) if mon else "Существо"), label=label, side="ally" if data.get("pal") else "enemy", x=x, y=y, size=size,
                          hidden=1 if hidden else 0, hp=hp if hp is not None else (mon.get("hp") if mon else None),
                          hp_max=hp_max if hp_max is not None else (mon.get("hp") if mon else None), data=data)
 
@@ -1129,8 +1241,8 @@ def install(a):
         mm = re.fullmatch(r"(.*\S)\s+(\d{1,3})", name or "")
         return (mm.group(1), mm.group(2)) if mm else (name or "", "")
 
-    def add_tokens(m, c, items, x, y, hidden=False, wait=False):
-        """items: [("pc", id) | ("npc", id) | ("mon", ref, count) | ("cb", id участника)]. Ставит фишки строем у точки."""
+    def add_tokens(m, c, items, x, y, hidden=False, wait=False, at=None):
+        """items: [("pc", id) | ("npc", id) | ("mon", ref, count) | ("cb", id участника)]. Ставит фишки строем у точки; at — готовые места [(x, y)]."""
         db, cid = get_db(), m["campaign_id"]
         info = actors(cid, "gm")["info"]
         plan = []
@@ -1152,14 +1264,14 @@ def install(a):
         px, py, _, _ = grid_of(m)
         before, ids, names, extra = {}, [], [], []
         relabel = {}
-        for (kind, ref), (tx, ty) in zip(plan, formation(len(plan), x, y, px, py)):
+        for (kind, ref), (tx, ty) in zip(plan, at or formation(len(plan), x, y, px, py)):
             if kind in ("pc", "npc"):
                 actor = f"{kind}:{ref}"
                 i = info[actor]
                 before.update(take_actor(m, actor))
                 size = i.get("size", "medium")
                 sx, sy = snap(m, *clamp_xy(m, tx, ty), size)
-                tid = new_token(m, actor=actor, name=i["name"], side="ally" if kind == "pc" else "neutral", x=sx, y=sy, size=size,
+                tid = new_token(m, actor=actor, name=i["name"], side="ally" if kind == "pc" or i.get("pal") else "neutral", x=sx, y=sy, size=size,
                                 hidden=1 if hidden else 0, data={"v": 1})
                 names.append(i["name"])
             elif kind == "mon":
@@ -1181,9 +1293,9 @@ def install(a):
             else:                     # участник боя без фишки
                 r = ref
                 before.update(take_actor(m, f"en:{r['id']}"))       # фишка участника с другого поля переезжает сюда
-                nm, lb = split_label(r["name"])
-                tid = monster_token(m, r["monster"], tx, ty, hidden, False, name=nm, actor=f"en:{r['id']}", hp=r["hp"], hp_max=r["hp_max"], label=lb)
-                names.append(r["name"])
+                nm, lb = split_label(pal_name(r["name"]))
+                tid = monster_token(m, r["monster"], tx, ty, hidden, False, name=nm, actor=f"en:{r['id']}", hp=r["hp"], hp_max=r["hp_max"], label=lb, extra=jload(r["extra"]))
+                names.append(pal_name(r["name"]))
             ids.append(tid)
         after = token_rows(m["id"], ids + extra)
         for k in before:
@@ -1240,7 +1352,8 @@ def install(a):
         names = ", ".join(token_name(r) for r in list(rows.values())[:3]) + ("…" if len(rows) > 3 else "")
         if act == "del":
             db.execute(f"DELETE FROM vtt_tokens WHERE map_id = ? AND id IN ({','.join('?' * len(ids))})", (mid, *ids))
-            write_op(m, "del", ids, rows, {i: None for i in ids}, f"Убрано: {names}")
+            ride = K.aoe_riders(m, ids)          # области, которые ездили с ними
+            write_op(m, "del", ids, {**rows, **ride}, dict.fromkeys([*ids, *ride]), f"Убрано: {names}")
             a.bump(cid)
             return done(m, c, since)
         if act == "edit":
@@ -1283,6 +1396,8 @@ def install(a):
                     label = f"хиты {r['hp'] if r['hp'] is not None else '—'} → {v}"
                 if "hp_max" in f and (f.get("hp_max") or "").strip().isdigit():
                     one["hp_max"] = max(1, min(99999, int(f.get("hp_max"))))
+                if "size" in one and data.get("on"):          # верхом: размер — самого всадника, место он занимает скакуна
+                    data["on"].update(size=one.pop("size"), w=None)
                 if "size" in one:
                     one["x"], one["y"] = snap(m, r["x"], r["y"], one["size"])
                 if one.get("hidden") == 0 and data.pop("num_wait", None):       # «номер при появлении»: номер получает показавшийся
@@ -1361,7 +1476,7 @@ def install(a):
         if last is None:
             return fail("Отменять нечего.", 409, "empty")
         a.bump(m["campaign_id"])
-        return done(m, c, request.form.get("since", type=int), label=last["label"], count=n)
+        return done(m, c, request.form.get("since", type=int), label=last["label"], count=n, warn=MISS if g.get("vtt_miss") else "")
 
     @app.route("/map/<int:mid>/redo", methods=["POST"])
     @a.admin_required
@@ -1372,13 +1487,13 @@ def install(a):
         if o is None:
             return fail("Повторять нечего.", 409, "empty")
         rows = jload(o["after"])
-        restore_rows(m, rows)
+        restore_rows(m, rows, "redo")
         db.execute("UPDATE vtt_ops SET undone = 0 WHERE id = ?", (o["id"],))
         write_op(m, "redo", [int(k) for k in rows if str(k).isdigit()], {k: 0 for k in rows if str(k)[:1] in ("s", "w", "l")}, label="Повторено: " + o["label"])
         if any(str(k)[:1] in ("f", "l") for k in rows):
             K.fog_bump(m, True)
         a.bump(m["campaign_id"])
-        return done(m, c, request.form.get("since", type=int), label=o["label"])
+        return done(m, c, request.form.get("since", type=int), label=o["label"], warn=MISS if g.get("vtt_miss") else "")
 
     @app.route("/map/<int:mid>/history")
     @a.admin_required
@@ -1472,6 +1587,40 @@ def install(a):
         return {"ok": True, "tv": tv_block(refresh(mid), "gm")}
 
     # ---------------- бой на поле ----------------
+    def enlist(cid, cb_id, toks, first=0):
+        """Фишки становятся участниками боя, начиная с места first. → (герои и НПС, существа на виду, строки Мастеру, связанные фишки)."""
+        db, info = get_db(), actors(cid, "gm")["info"]
+        names, joins, gm_notes, linked = [], [], [], []
+        for pos, t in enumerate(toks, first):
+            kind, _, ref = t["actor"].partition(":")
+            if kind == "pc" and t["actor"] in info:
+                db.execute("INSERT INTO combatants (combat_id, kind, ref_id, name, position) VALUES (?, 'pc', ?, ?, ?)", (cb_id, int(ref), info[t["actor"]]["name"], pos))
+                names.append(info[t["actor"]]["name"])
+            elif kind == "npc" and t["actor"] in info:
+                n = db.execute("SELECT * FROM npcs WHERE id = ?", (int(ref),)).fetchone()
+                hp = jload(n["data"]).get("hp")
+                hp = int(hp) if str(hp or "").strip().isdigit() else None
+                db.execute("INSERT INTO combatants (combat_id, kind, ref_id, name, hp, hp_max, position) VALUES (?, 'npc', ?, ?, ?, ?, ?)",
+                           (cb_id, int(ref), n["name"], hp, hp, pos))
+                if t["hidden"] or a.npc_display(n) != n["name"]:        # спрятан или игроки не знают имени
+                    gm_notes.append(n["name"] + (" (спрятан)" if t["hidden"] else ""))
+                else:
+                    names.append(n["name"])
+            else:
+                mon = bestiary.get(t["monster"], db) if t["monster"] else None
+                nm = token_name(t)
+                eid = db.execute("INSERT INTO combatants (combat_id, kind, name, hp, hp_max, position, monster, ac) VALUES (?, 'enemy', ?, ?, ?, ?, ?, ?)",
+                                 (cb_id, nm, t["hp"], t["hp_max"], pos, t["monster"], mon["ac"] if mon else None)).lastrowid
+                db.execute("UPDATE vtt_tokens SET actor = ? WHERE id = ?", (f"en:{eid}", t["id"]))
+                linked.append(t["id"])
+                bossy = a.boss_attach(eid, "", t["monster"], [x["monster"] for x in toks].count(t["monster"]) == 1)
+                if bossy:
+                    gm_notes.append(bossy)
+                if not t["hidden"]:
+                    joins.append(nm)
+                gm_notes.append(f"{nm}: хиты {t['hp'] if t['hp'] is not None else '?'}" + (f", КД {mon['ac']}" if mon else "") + (" (спрятан)" if t["hidden"] else ""))
+        return names, joins, gm_notes, linked
+
     @app.route("/map/<int:mid>/combat", methods=["POST"])
     @a.admin_required
     def vtt_combat(mid):
@@ -1487,7 +1636,6 @@ def install(a):
             except (ValueError, TypeError):
                 ids = []
             toks = list(token_rows(mid, ids).values())
-            info = actors(cid, "gm")["info"]
             order = {"pc": 0, "npc": 1}
             toks.sort(key=lambda t: (order.get(t["actor"].split(":")[0], 2), t["id"]))
             if not toks:
@@ -1496,29 +1644,8 @@ def install(a):
             limit = f.get("turn_limit", type=int)
             cb_id = db.execute("INSERT INTO combats (campaign_id, updated_at, started_at, turn_limit, turn_started, map_id) VALUES (?, ?, ?, ?, ?, ?)",
                                (cid, now(), now(), limit if limit in a.TURN_LIMITS else 0, now(), mid)).lastrowid
-            names, joins, gm_notes, linked = [], [], [], []
-            for pos, t in enumerate(toks):
-                kind, _, ref = t["actor"].partition(":")
-                if kind == "pc" and t["actor"] in info:
-                    db.execute("INSERT INTO combatants (combat_id, kind, ref_id, name, position) VALUES (?, 'pc', ?, ?, ?)", (cb_id, int(ref), info[t["actor"]]["name"], pos))
-                    names.append(info[t["actor"]]["name"])
-                elif kind == "npc" and t["actor"] in info:
-                    n = db.execute("SELECT * FROM npcs WHERE id = ?", (int(ref),)).fetchone()
-                    hp = jload(n["data"]).get("hp")
-                    hp = int(hp) if str(hp or "").strip().isdigit() else None
-                    db.execute("INSERT INTO combatants (combat_id, kind, ref_id, name, hp, hp_max, position) VALUES (?, 'npc', ?, ?, ?, ?, ?)",
-                               (cb_id, int(ref), n["name"], hp, hp, pos))
-                    names.append(n["name"])
-                else:
-                    mon = bestiary.get(t["monster"], db) if t["monster"] else None
-                    nm = token_name(t)
-                    eid = db.execute("INSERT INTO combatants (combat_id, kind, name, hp, hp_max, position, monster, ac) VALUES (?, 'enemy', ?, ?, ?, ?, ?, ?)",
-                                     (cb_id, nm, t["hp"], t["hp_max"], pos, t["monster"], mon["ac"] if mon else None)).lastrowid
-                    db.execute("UPDATE vtt_tokens SET actor = ? WHERE id = ?", (f"en:{eid}", t["id"]))
-                    linked.append(t["id"])
-                    if not t["hidden"]:
-                        joins.append(nm)
-                    gm_notes.append(f"{nm}: хиты {t['hp'] if t['hp'] is not None else '?'}" + (f", КД {mon['ac']}" if mon else "") + (" (спрятан)" if t["hidden"] else ""))
+            names, joins, gm_notes, linked = enlist(cid, cb_id, toks)
+            a.band_join(cid)
             a.log_event(cid, ["⚔ Бой начат" + (": " + ", ".join(names) if names else "")] + (["В бой вступают: " + ", ".join(joins)] if joins else []),
                         kind="combat", undo=snap_.dump())
             if gm_notes:
@@ -1534,6 +1661,30 @@ def install(a):
                 a.tv_screen_set(campaign_id=cid, page="map", arg=str(mid), scroll=0, view=json.dumps({"camera": "auto"}))
             a.bump(cid)
             return done(m, c, f.get("since", type=int))
+        if act == "join":                          # выбранные фишки вступают в идущий бой: место в конце, инициативу впишут
+            if cb is None:
+                return fail("Бой не идёт.", 409, "none")
+            try:
+                ids = [int(i) for i in json.loads(f.get("ids") or "[]")][:60]
+            except (ValueError, TypeError):
+                ids = []
+            old = db.execute("SELECT * FROM combatants WHERE combat_id = ?", (cb["id"],)).fetchall()
+            inside = {f"pc:{r['ref_id']}" if r["kind"] == "pc" else f"npc:{r['ref_id']}" if r["kind"] == "npc" else f"en:{r['id']}" for r in old}
+            toks = [t for t in token_rows(mid, ids).values() if t["actor"] not in inside and not t["actor"].startswith("obj:")]
+            if not toks:
+                return fail("Все выбранные уже в бою.", 409, "state")
+            toks.sort(key=lambda t: t["id"])
+            snap_ = a.Snapshot().combat(cid)
+            names, joins, gm_notes, linked = enlist(cid, cb["id"], toks, max((r["position"] for r in old), default=-1) + 1)
+            undo = snap_.dump()
+            a.band_join(cid)
+            if names or joins:
+                a.log_event(cid, "В бой вступают: " + ", ".join(names + joins), kind="combat", undo=undo)
+            if gm_notes:
+                a.log_event(cid, gm_notes, kind="combat", gm_only=True, undo=None if names or joins else undo)
+            write_op(m, "link", linked, label="В бой: " + ", ".join(token_name(t) for t in toks))
+            a.bump(cid)
+            return done(m, c, f.get("since", type=int), joined=len(toks))
         if act == "place":
             if cb is None:
                 return fail("Бой не идёт.", 409, "none")
@@ -1580,21 +1731,46 @@ def install(a):
 
     a.finish_combat_report = finish_combat_report
 
+    K.sizes, K.enlist = SIZES, enlist
     K.get_field, K.gm_field, K.vtt_rules, K.actors, K.visible, K.token_name = get_field, gm_field, vtt_rules, actors, visible, token_name
     K.token_rows, K.write_op, K.done, K.fail, K.clamp_xy = token_rows, write_op, done, fail, clamp_xy
     K.save_field, K.check_image, K.add_tokens = save_field, check_image, add_tokens
+    a.vtt_place = add_tokens          # встреча в пути (turntables/journey.py): пустое поле нужного размера и фишки на нём
+    a.vtt_size = size_key             # размер существа словом: подмога босса (turntables/boss_more.py)
+
+    def drop_actor(actor):
+        """Убрать фишку участника с его поля: подмога босса после «Отменить»."""
+        for t in get_db().execute("SELECT * FROM vtt_tokens WHERE actor = ?", (actor,)).fetchall():
+            get_db().execute("DELETE FROM vtt_tokens WHERE id = ?", (t["id"],))
+            write_op(refresh(t["map_id"]), "del", [t["id"]], {t["id"]: dict(t)}, {t["id"]: None}, f"Убрано: {token_name(t)}")
+
+    a.vtt_drop_actor = drop_actor
+    a.vtt_blank_field = lambda cid, title, cols, rows, pattern: save_field(cid, title[:80], blank_image(cols, rows, pattern), "png", aligned=True, grid_px=70.0, fog="none")
     vtt_play.install(a, K)
     vtt_fog.install(a, K)
     vtt_walls.install(a, K)
     vtt_vision.install(a, K)         # после тумана и движения: зрение оборачивает их помощников
     vtt_secret.install(a, K)         # скрытое: ловушки, тайники, улики, рычаги
+    vtt_strike.install(a, K)         # чем ударить выбранную фишку — для прицела и карточки
+    vtt_high.install(a, K)           # высота фишек, расстояния с ней и падение
     vtt_tactic.install(a, K)         # тактика: укрытие, прицел, атаки по возможности
     vtt_aoe.install(a, K)            # области заклинаний и цели
+    vtt_zones.install(a, K)          # зоны: вход, начало и конец хода, срок
+    VFX.install(a, K)                # ролики и путь на фишках
+    vtt_many.install(a, K)           # урон, лечение и состояния сразу нескольким фишкам
+    vtt_aoo.install(a, K)            # атака по возможности: фишка ждёт ответа
+    vtt_mount.install(a, K)          # верхом: всадник и скакун ездят вместе
+    vtt_stunt.install(a, K)          # манёвры: сквозь врага, толчок сдвигает фишку, держится на большом существе
+    vtt_reach.install(a, K)          # куда дойдёт за ход: клетки для планшета и ТВ на столе
+    vtt_saves.install(a, K)          # спасброски от области — списком рядом с картой
     vtt_draw.install(a, K)           # рисунки, надписи и метки
     vtt_prep.install(a, K)           # подготовка: «Проверить поле»
     vtt_weather.install(a, K)        # атмосфера: погода, тонировка дня и ночи
     vtt_floors.install(a, K)         # этажи: перевод фишек через зону «Переход»
+    plan_map.install(a, K)           # подземелья, пещеры, дома, корабли: поле по плану
     vtt_chase.install(a, K)          # погоня: дорожка, рывки, осложнения
     vtt_tiles.install(a, K)          # защита картинки: игроку и ТВ — только открытые плитки
+    vtt_video.install(a, K)          # видео-карты: вода течёт, огонь горит
+    vtt_sound.install(a, K)          # звук мест: водопад шумит, когда отряд рядом
     vtt_api.install(a, K)            # запросы поля для приложения игрока: /api/player/…/field
     return a

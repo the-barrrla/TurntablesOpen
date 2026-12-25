@@ -56,12 +56,19 @@
 
   /* ---- обложка, миниатюра, рваный край ---- */
   B.img = function (k, small) { return k ? '/books/img/' + k + (small ? '-s' : '') + '.webp' : ''; };
+  B.named = function (t) { return t === 'Книга без названия' || t === 'Без названия' ? '' : t || ''; };      // названия нет или Мастер его скрыл: на обложке, полке и в шапке пусто
+  B.skin = function (c) {              // цвет обложки: один из готовых (класс tome-c-…) или свой «#rrggbb»; знак и название на своём — тёмные или светлые, чтобы читались
+    if (!/^#[0-9a-f]{6}$/.test(c || '')) return {cls: 'tome-c-' + (c || 'slate'), css: ''};
+    var v = [1, 3, 5].map(function (i) { return parseInt(c.substr(i, 2), 16); });
+    return {cls: 'tome-c-own', css: '--cv:' + c + ';--cink:' + (v[0] * .299 + v[1] * .587 + v[2] * .114 > 140 ? '#2a1b10' : '#fbeed3')};
+  };
   B.cover = function (b, cls) {        // та же разметка на сервере — cover_html (turntables/books.py)
-    var c = b.cover || {}, long = Math.max.apply(0, String(b.title || ' ').split(/\s+/).map(function (w) { return w.length || 1; }));
+    var c = b.cover || {}, name = B.named(b.title), long = Math.max.apply(0, String(name || ' ').split(/\s+/).map(function (w) { return w.length || 1; }));
     var face = c.img ? '<img class="tome-c-img" src="' + B.img(c.img, /mini/.test(cls || '')) + '" alt="">'
-      : '<span class="tome-c-frame"></span><span class="tome-c-sign">' + ic(c.ic || 'u-book') + '</span><span class="tome-c-title" style="font-size:' +
-        Math.max(6, Math.min(11, 112 / long)).toFixed(1) + 'cqw">' + esc(b.title) + '</span>';
-    return '<span class="tome-cover tome-c-' + (c.c || 'slate') + ' ' + (cls || '') + '" aria-hidden="true"><span class="tome-c-in">' + face + '</span></span>';
+      : '<span class="tome-c-frame"></span><span class="tome-c-sign">' + ic(c.ic || 'u-book') + '</span>' + (name ? '<span class="tome-c-title" style="font-size:' +
+        Math.max(6, Math.min(11, 112 / long)).toFixed(1) + 'cqw">' + esc(name) + '</span>' : '');
+    var skin = B.skin(c.c);
+    return '<span class="tome-cover ' + skin.cls + ' ' + (cls || '') + '"' + (skin.css ? ' style="' + skin.css + '"' : '') + ' aria-hidden="true"><span class="tome-c-in">' + face + '</span></span>';
   };
   B.thumb = function (p) {
     if (p.img) return '<span class="tome-th"><img src="' + B.img(p.img, true) + '" alt="" loading="lazy" draggable="false"></span>';
@@ -114,7 +121,7 @@
     pair: function (s) { return s === 0 ? [null, {cover: true}] : [this.list[2 * s - 2] || null, this.list[2 * s - 1] || null]; },
     count: function () { return Math.ceil(this.list.length / 2) + 1; },
     html: function (l) { return B.leafHTML(this.book, l, this.o); },
-    look: function (s) { this.el.className = 'tome-book tome-c-' + ((this.book.cover || {}).c || 'slate') + (s === 0 ? ' closed' : ''); },
+    look: function (s) { var k = B.skin((this.book.cover || {}).c); var st = this.el.style; ['--cv', '--cink'].forEach(function (n) { st.removeProperty(n); }); k.css.split(';').forEach(function (x) { if (x) st.setProperty(x.split(':')[0], x.split(':')[1]); }); this.el.className = 'tome-book ' + k.cls + (s === 0 ? ' closed' : ''); },
     draw: function (book, s) {
       this.book = book; this.list = book.leaves; this.i = Math.max(0, Math.min(s, this.count() - 1)); this.busy++;
       [].forEach.call(this.el.querySelectorAll('.tome-turn'), function (x) { x.remove(); });
@@ -286,7 +293,7 @@
   function chrome() {
     var D = R.D, v = shown(), one = v[0], on = {}, sub;
     sub = R.src.k === 'shown' ? (D.by ? 'Показывает ' + D.by : 'Показывают отряду') : R.preview ? 'Как видит игрок' : single() ? one.t : !one ? D.author : R.wide ? '' : one.torn ? 'Лист вырван' : one.t;
-    R.el.querySelector('.tome-ttl b').textContent = D.title; R.el.querySelector('.tome-ttl span').textContent = sub || '';
+    R.el.querySelector('.tome-ttl b').textContent = B.named(D.title); R.el.querySelector('.tome-ttl span').textContent = sub || '';
     var both = v.some(function (l) { return l && l.img && l.text; }), seg = R.el.querySelector('.tome-mode'); seg.classList.toggle('off', !both);
     [].forEach.call(seg.querySelectorAll('button'), function (x) { x.setAttribute('aria-pressed', String(x.getAttribute('data-mode-btn') === prefs.mode)); x.disabled = !both; });
     v.forEach(function (l) { on[l ? l.id : 'cover'] = 1; });
@@ -503,14 +510,14 @@
   function drawShelf() {
     var S = SH.S; SH.el.querySelector('.tome-ttl b').textContent = S.name;
     SH.el.querySelector('.tome-shelf-body').innerHTML = '<div class="tome-shelf-in">' + (S.place ? '<p class="tome-place">' + esc(S.place) + '</p>' : '') + (S.books.length ? '<ul class="tome-row-books">' + S.books.map(function (b) {
-      return '<li><button type="button" class="tome-stand" data-pick="' + b.id + '"><span class="tome-stand-c">' + B.cover(b) + B.who(b.who) + '</span><span class="tome-stand-t"><b>' + esc(b.title) + '</b><small>' + esc(b.author) + '</small></span></button></li>';
+      return '<li><button type="button" class="tome-stand" data-pick="' + b.id + '" aria-label="' + esc(b.title) + '"><span class="tome-stand-c">' + B.cover(b) + B.who(b.who) + '</span><span class="tome-stand-t"><b>' + esc(B.named(b.title)) + '</b><small>' + esc(b.author) + '</small></span></button></li>';
     }).join('') + '</ul>' : '<p class="tome-none">Книг здесь больше нет.</p>') + '</div>';
     if (SH.sel && !S.books.some(function (b) { return String(b.id) === String(SH.sel); })) hand(null);
   }
   function hand(id) {                  // книга в руках: читать или забрать
     var old = SH.el.querySelector('.tome-pop'), b, p; if (old) old.remove(); SH.sel = id; if (!id) { SH.el.focus({preventScroll: true}); return; }
     b = SH.S.books.filter(function (x) { return String(x.id) === String(id); })[0];
-    p = B.el('<div class="tome-pop hand" data-kind="hand"><div class="tome-pop-in"><div class="tome-hand">' + B.cover(b) + '<div><h3>' + esc(b.title) + '</h3>' + (b.author ? '<p class="muted">' + esc(b.author) + '</p>' : '') +
+    p = B.el('<div class="tome-pop hand" data-kind="hand"><div class="tome-pop-in"><div class="tome-hand">' + B.cover(b) + '<div>' + (B.named(b.title) ? '<h3>' + esc(b.title) + '</h3>' : '') + (b.author ? '<p class="muted">' + esc(b.author) + '</p>' : '') +
       (b.take ? '' : '<p class="tome-stay">' + ic('u-lock') + ' Остаётся на полке</p>') + '</div></div><div class="tome-hand-act">' +
       (b.take && SH.S.heroes.length ? '<button type="button" class="btn btn-ghost" data-s-take>' + ic('u-backpack') + ' Забрать</button>' : '') + '<button type="button" class="btn" data-s-read>' + ic('u-book') + ' Читать</button></div></div></div>');
     SH.el.appendChild(p); p.querySelector('[data-s-read]').focus({preventScroll: true});

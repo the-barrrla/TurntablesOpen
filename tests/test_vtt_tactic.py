@@ -144,10 +144,10 @@ def back():
 
 s0 = state(gm, mid).get_json()
 j = mv(pl, h1, (2, 8)).get_json()
-ok(j["ok"] and j["move"]["aoo"] == [gname], "Торин уходит от гоблина своим движением — «атака по возможности: Гоблин»")
-al = state(gm, mid, **poll(s0)).get_json().get("alerts", [])
-ok(any(f"уходит из досягаемости: {gname} — атака по возможности" in a_ for a_ in al), "Мастеру — предупреждение о ходе игрока")
-back()
+ok(j["ok"] and j["move"]["wait"] == [gname], "Торин уходит от гоблина своим движением — фишка ждёт «атаку по возможности» (дальше — test_vtt_aoo.py)")
+b = state(gm, mid).get_json()["aoo"]
+ok(b[0]["asks"][0]["n"] == gname, "Мастеру — кого ждём")
+J(gm, f"/map/{mid}/aoo", action="stop", id=str(b[0]["id"]))
 ok("aoo" not in mv(pl, h1, (4, 9)).get_json()["move"], "шаг в пределах досягаемости врага атаку не провоцирует")
 back()
 J(pl, TOK, action="disengage", ids=json.dumps([h1]))
@@ -163,7 +163,7 @@ gobt = next(t for t in tokens(gm, mid).values() if t["name"].startswith("Гоб�
 ok(J(gm, TOK, action="reach", ids=json.dumps([gobt["id"]]), reach="10")["ok"] and tokens(gm, mid)[gobt["id"]]["reach"] == 10, "гоблину дали глефу: досягаемость 10 футов")
 ok("aoo" not in mv(pl, h1, (3, 8)).get_json()["move"], "с 5 на 10 футов от врага с досягаемостью 10 — не провоцирует")
 back()
-ok(mv(pl, h1, (2, 8)).get_json()["move"].get("aoo") == [gname], "на 15 футов — провоцирует")
+ok(mv(pl, h1, (2, 8)).get_json()["move"].get("wait") == [gname], "на 15 футов — провоцирует")
 back()
 J(gm, TOK, action="reach", ids=json.dumps([gobt["id"]]), reach="5")
 J(gm, TOK, action="edit", ids=json.dumps([gobt["id"]]), hidden="1")

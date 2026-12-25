@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{# «Порвать карту» (turntables/torn_map.py → torn_new). Рвёт браузер: static/tear.js, форма — static/torn-gm.js #}
+{% block title %}Порвать карту{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('charwin.css') }}">{% endblock %}
+{% block live_cid %}{{ c.id }}{% endblock %}
+{% block content %}
+<section class="charwin cw2 turn-win trm trm-wide" id="trm-new" data-url="{{ url_for('torn_maps', cid=c.id) }}">
+  <header class="cw-head"><div class="cw-headline"><h1>Порвать карту {{ help_q('torn') }}</h1></div>
+    <div class="cw-head-acts"><a class="btn btn-ghost" href="{{ url_for('torn_maps', cid=c.id) }}">{{ icon('u-chev-l') }} Все карты</a></div></header>
+  <div class="trm-cols">
+    <div class="trm-prev">
+      <div class="trm-sheet" data-sheet><p class="muted" data-empty>{{ 'Выберите карту или загрузите свою картинку.' }}</p><canvas hidden></canvas><div class="trm-marks" data-marks></div></div>
+      <p class="muted trm-tip" data-hint hidden>Нажмите место на карте, чтобы поставить тайную метку. Она проступит, когда карта срастётся.</p>
+    </div>
+    <form class="trm-form">
+      <div class="trm-2">
+        <label class="trm-f"><span>Карта</span><select name="map"><option value="">Выберите карту</option>{% for m in maps %}<option value="{{ m.id }}" data-src="{{ m.src }}"{% if m.labels.rows %} data-labels='{{ m.labels|tojson }}'{% endif %}{% if m.plaque %} data-plaque="{{ url_for('campaign_map', cid=c.id, m=m.id) }}"{% endif %}{% if pick == m.id %} selected{% endif %}>{{ m.title }}</option>{% endfor %}<option value="own" hidden>Своя картинка</option></select></label>
+        <div class="trm-f"><span>Своя картинка</span><label class="btn btn-ghost trm-file">{{ icon('u-image') }} <span data-file>Загрузить</span><input type="file" accept="image/png,image/jpeg,image/webp" class="sr-only" data-native></label></div>
+      </div>
+      <p class="trm-warn" data-plaque hidden>{{ icon('u-warning') }} <span>Название написано и на самой картинке. Чтобы его там не было, <a href="#">откройте карту</a>: «⋯» → «Скрыть название от игроков».</span></p>
+      <label class="trm-f"><span>Название</span><input name="title" maxlength="80" autocomplete="off" placeholder="Карта контрабандистов"></label>
+      <div class="trm-checks plates"><label class="check"><input type="checkbox" name="hide" checked> <span>Скрыть название от игроков</span></label></div>
+      <label class="trm-f" data-alias><span>Что они увидят вместо него</span><input name="alias" maxlength="80" autocomplete="off" placeholder="Неизвестная карта"></label>
+      <div class="trm-2">
+        <label class="trm-f"><span>Сколько кусков</span><select name="n">{% for n in range(2, 13) %}<option value="{{ n }}"{% if n == 5 %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
+        <div class="trm-f"><span>Рисунок разрыва</span><button type="button" class="btn btn-ghost" data-again disabled>{{ icon('u-restart') }} Порвать иначе</button></div>
+      </div>
+      <div class="trm-f"><span id="trm-edge">Край</span><div class="seg" role="group" aria-labelledby="trm-edge">{% for k, n in edges.items() %}<button type="button" data-edge="{{ k }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ n }}</button>{% endfor %}</div></div>
+      <div class="trm-f"><span>Тайные метки</span><ol class="trm-mlist" data-mlist></ol><p class="muted" data-nomarks>Пока ни одной. Карту можно порвать и без меток.</p></div>
+      <p class="bad" role="alert" data-say></p>
+      <button class="btn trm-go" disabled>Порвать карту</button>
+    </form>
+  </div>
+</section>
+<script src="{{ asset('mapfonts.js') }}" defer></script><script src="{{ asset('maplabels.js') }}" defer></script><script src="{{ asset('tear.js') }}" defer></script><script src="{{ asset('torn-gm.js') }}" defer></script>
+{% endblock %}

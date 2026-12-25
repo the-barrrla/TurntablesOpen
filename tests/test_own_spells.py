@@ -33,7 +33,7 @@ def calc_spells(hid):
 
 
 # ---------------------------------------------------------------- пусто и доступ
-ok(len(D.SPELLS) == 514 and not any(s["id"].startswith("own-") for s in D.SPELLS), "без своих — 514 справочных заклинаний")
+ok(len(D.SPELLS) == 760 and not any(s["id"].startswith("own-") for s in D.SPELLS), "без своих — 760 справочных заклинаний")
 ok(gm.get("/spells/my").status_code == 200 and "Своих заклинаний пока нет" in text(gm.get("/spells/my")), "Мастеру — пустой список")
 ok(pl.get("/spells/my").status_code in (302, 403) and pl.get("/spells/my/new").status_code in (302, 403), "игроку окно создания закрыто")
 ok("Мои заклинания" in text(gm.get("/")), "пункт «Мои заклинания» в меню Мастера")
@@ -51,7 +51,7 @@ ok(not q("SELECT * FROM own_spells"), "с ошибками ничего не с�
 r = post("/spells/my/new", **FORM)
 ok(r.status_code == 302 and r.headers["Location"].endswith("/spell/own-1"), "сохранено — переход на страницу заклинания")
 sp = D.SPELLS_BY_ID["own-1"]
-ok(len(D.SPELLS) == 515 and sp in D.SPELLS and sp["book_id"] == "own" and sp["classes"] == ["wizard", "sorcerer"]
+ok(len(D.SPELLS) == 761 and sp in D.SPELLS and sp["book_id"] == "own" and sp["classes"] == ["wizard", "sorcerer"]
    and sp["components"] == "В, С" and sp["summary"].startswith("Шар холода"), "готовое — в общем списке, книга «Свои заклинания»")
 n = q("SELECT * FROM spell_numbers WHERE spell_id = 'own-1'")[0]
 nums = json.loads(n["data"])
@@ -66,7 +66,7 @@ ok("★ Своё заклинание" in page and "/spells/my/1/edit" in page a
 ok(pl.get("/ref/spells/own-1").status_code == 200 and "Ледяной шар" in text(pl.get("/ref/spells")), "в справочнике у игрока")
 ok("Свои заклинания" in text(gm.get("/ref/spells")), "в фильтре справочника — источник «Свои заклинания»")
 js = pl.get("/static/spells.json")
-ok(js.status_code == 200 and any(s["id"] == "own-1" for s in js.get_json()["spells"]) and len(js.get_json()["spells"]) == 515
+ok(js.status_code == 200 and any(s["id"] == "own-1" for s in js.get_json()["spells"]) and len(js.get_json()["spells"]) == 761
    and "no-cache" in js.headers.get("Cache-Control", ""), "spells.json конструктора героя — вместе со своими")
 js.close()
 ok("own=" in text(gm.get(f"/character/{elara}/edit")), "адрес spells.json меняется вместе со своими заклинаниями")
@@ -169,6 +169,6 @@ ok(home.index("fx-spells.js") < home.index("own-spells-fx.js"), "скрипт р
 OS._state["fp"] = None
 D.SPELLS, D.SPELLS_BY_ID = list(OS.BASE), {k: v for k, v in D.SPELLS_BY_ID.items() if not k.startswith("own-")}
 gm.get("/")
-ok({"own-1", "own-3", "own-4"} <= set(D.SPELLS_BY_ID) and len(D.SPELLS) == 517 and D.SPELLS_BY_ID["own-1"]["look"]["m"] == "explosion",
+ok({"own-1", "own-3", "own-4"} <= set(D.SPELLS_BY_ID) and len(D.SPELLS) == 763 and D.SPELLS_BY_ID["own-1"]["look"]["m"] == "explosion",
    "общий список собирается из базы заново")
 print("ALL OK")

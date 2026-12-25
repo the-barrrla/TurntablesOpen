@@ -19,6 +19,7 @@ import time
 from flask import abort, flash, g, has_request_context, redirect, render_template, request, url_for
 
 from turntables import bestiary
+from turntables import class_numbers as CN
 from turntables import multiclass as MC
 
 _GUARD = set()
@@ -26,14 +27,34 @@ _GUARD = set()
 
 def wild_limit(calc):
     """(наибольший ПО, без полёта, без плавания) для «Дикого облика» или None, если его нет."""
-    lvl = MC.lv(calc, "druid")
+    lvl = MC.lv(calc, "druid", "Дикий облик")
     if lvl < 2:
         return None
-    if MC.sub_of(calc, "druid") == "moon":
-        cr = 1.0 if lvl < 6 else float(lvl // 3)
-    else:
-        cr = 0.25 if lvl < 4 else 0.5 if lvl < 8 else 1.0
-    return cr, lvl < 8, lvl < 4
+    moon = MC.sub_lv(calc, "druid", "moon", "Облики круга")
+    cr = CN.cr(MC.num(calc, "druid", "Облики круга", "cr", "moon") if moon else MC.num(calc, "druid", "Дикий облик", "cr"))
+    return cr, lvl < MC.num(calc, "druid", "Дикий облик", "fly"), lvl < MC.num(calc, "druid", "Дикий облик", "swim")
+
+
+def extra(calc):
+    """Облики сверх зверей, которые дают умения (fx.shapes): [{"name", "types" — виды существ и "cr" — предел опасности или
+    "ids" — существа бестиария по именам, "n" — сколько применений «Дикого облика» (0 — ни одного), "res" — свой счётчик, "n_res" — сколько из него}]."""
+    return ((calc or {}).get("fx") or {}).get("shapes") or []
+
+
+def more_beasts(calc):
+    """Строки выбора для extra: подходящие существа с пометкой, от какого они умения и сколько стоят."""
+    out = []
+    for i, x in enumerate(extra(calc)):
+        n = x.get("n", 1)
+        tag = x["name"] + (f" · применений: {n}" if n > 1 else "")
+        for m in bestiary.SRD:
+            cr = bestiary.cr_value(m.get("cr"))
+            if m.get("summon") or m["id"] not in x["ids"] if x.get("ids") else \
+                    m.get("type_key") not in (x.get("types") or ()) or m.get("summon") or m.get("unique") or m.get("cr") == "—" or cr > x["cr"]:
+                continue
+            out.append({"ref": f"srd:{m['id']}", "name": m["name"], "cr": m.get("cr"), "cr_n": cr, "ok": True, "why": "", "tag": tag, "extra": i,
+                        "hp": m.get("hp"), "ac": m.get("ac"), "speed": m.get("speed")})
+    return sorted(out, key=lambda x: (x["extra"], -x["cr_n"], x["name"]))
 
 
 def cr_text(v):
@@ -89,6 +110,11 @@ def make_form(mon, kind, conc=None, ends=None):
     if ends is not None:
         f["ends"] = ends
     return f
+
+
+def quick(calc):
+    """«Дикий облик» бонусным действием: Круг Луны и умения с fx.quick_shape («Мутация облика»)."""
+    return bool(MC.sub_lv(calc, "druid", "moon", "Боевой дикий облик") or ((calc or {}).get("fx") or {}).get("quick_shape"))
 
 
 def install(a):
@@ -228,15 +254,18 @@ def install(a):
 
     def panel_items(ch, econ):
         """Панель хода друида (1.2): «Дикий облик» (действием, у Круга Луны — бонусным) или «Выйти из облика»."""
-        lim = wild_limit(ch["calc"])
-        if lim is None or not ch.get("campaign_id"):
+        lim, own = wild_limit(ch["calc"]), extra(ch["calc"])
+        if lim is None and not own or not ch.get("campaign_id"):
             return {}
         st = a.load_char_state(ch["id"])
-        moon = MC.sub_of(ch["calc"], "druid") == "moon"
+        moon = quick(ch["calc"])
         slot = "bonus" if moon else "action"
         if st.get("form"):
             return {"bonus": [{"name": f"Выйти из облика «{st['form']['name']}»", "sub": "бонусным действием, хиты друида вернутся", "ok": True, "why": "",
                                "post": {"url": url_for("shape_end", cid=ch["campaign_id"]), "who": f"pc:{ch['id']}"}}]}
+        if lim is None:                       # облик без друида: «Посланник кошек»
+            return {"action": [{"name": own[0]["name"], "sub": "принять облик", "ok": not econ.get("action"), "why": "действие уже потрачено" if econ.get("action") else "",
+                                "href": url_for("character_shape", chid=ch["id"])}]}
         r = next((x for x in st["resources"] if x.get("key") == "wildshape"), None)
         left = r["cur"] if r else 2
         ok, why = (False, "применения кончились — нужен короткий отдых") if left <= 0 else \
@@ -245,7 +274,7 @@ def install(a):
                         "href": url_for("character_shape", chid=ch["id"])}]}
 
     a.shape_panel_items = panel_items
-    app.jinja_env.globals["wild_shape_ok"] = lambda ch: wild_limit(ch["calc"]) is not None
+    app.jinja_env.globals["wild_shape_ok"] = lambda ch: wild_limit(ch["calc"]) is not None or bool(extra(ch["calc"]))
     app.jinja_env.globals["load_char_state"] = a.load_char_state
     app.jinja_env.globals["polymorph_ok"] = lambda ch: any(sp["id"] == "polymorph" and sp.get("castable") for sp in ch["calc"].get("spells") or [])
     app.jinja_env.globals["combat_running"] = lambda cid: bool(cid and get_db().execute("SELECT 1 FROM combats WHERE campaign_id = ?", (cid,)).fetchone())
@@ -270,11 +299,12 @@ def install(a):
             lim = (float(lvl), False, False)
         else:
             lim = wild_limit(calc)
-            if lim is None:
+            if lim is None and not extra(calc):
                 abort(404)
+        rows = (more_beasts(calc) if mode != "poly" else []) + (beasts(*lim) if lim else [])
         if request.method == "POST":
             mon = bestiary.get(request.form.get("ref", ""), get_db())
-            ok = next((b for b in beasts(*lim) if mon and b["ref"] == f"srd:{mon['id']}" and b["ok"]), None)
+            ok = next((b for b in rows if mon and b["ref"] == f"srd:{mon['id']}" and b["ok"] and str(b.get("extra", "")) == request.form.get("extra", "")), None)
             if not ok:
                 flash("Этот зверь не подходит.", "error")
                 return redirect(url_for("character_shape", chid=chid, mode=mode, target=request.values.get("target")))
@@ -283,18 +313,28 @@ def install(a):
             if mode == "wild":
                 st = a.load_char_state(chid)
                 snap.char(chid)
-                spent, err = a.spend_resource(st, a.char_ctx(ch), "wildshape", 1)
+                more = extra(calc)[ok["extra"]] if "extra" in ok else {}
+                spent, err = "", ""
+                for key, n in (("wildshape", more.get("n", 1)), (more.get("res"), more.get("n_res", 1))):          # облик умения: своя цена и свой счётчик
+                    if key and n and not err:
+                        one, err = a.spend_resource(st, a.char_ctx(ch), key, n)
+                        spent = "; ".join(x for x in (spent, one) if x)
                 if err:
                     flash(err, "error")
                     return redirect(url_for("character_view", cid=chid))
-                st["form"] = make_form(mon, "wild", ends=wt + 60 * max(1, MC.lv(calc, "druid") // 2) if wt is not None else None)
-                a.save_char_state(chid, st)
+                st["form"] = make_form(mon, "wild", ends=wt + 60 * MC.num(calc, "druid", "Дикий облик", "hours") if wt is not None and lim and not more.get("mins") else wt + int(more["mins"]) if wt is not None and more.get("mins") else None)
+                pts = (calc.get("fx") or {}).get("form_pts") or []          # «Вечная эволюция»: облик приходит уже с очками мутации
+                if pts:
+                    st["form"]["pts"] = sum(n for _, n in pts)
                 _, row = a.combat_row_of(cid, f"pc:{chid}")
+                notes = []
+                a.subclass_mech.together("wild", calc, st, a.char_ctx(ch), f"pc:{chid}", notes, row and row["id"])
+                a.save_char_state(chid, st)
                 if row:                   # в бою «Дикий облик» тратит действие, у Круга Луны — бонусное
                     econ = json.loads(row["econ"] or "{}")
-                    econ["bonus" if MC.sub_of(calc, "druid") == "moon" else "action"] = True
+                    econ["bonus" if quick(calc) else "action"] = True
                     get_db().execute("UPDATE combatants SET econ = ? WHERE id = ?", (json.dumps(econ), row["id"]))
-                a.log_event(cid, f"{ch['name']}: Дикий облик «{mon['name']}» ({spent}; хиты формы {st['form']['hp']}, КД {st['form']['ac']})",
+                a.log_event(cid, [f"{ch['name']}: {'Дикий облик' if lim else more['name']} «{mon['name']}» ({spent + '; ' if spent else ''}хиты формы {st['form']['hp']}, КД {st['form']['ac']})"] + notes,
                             kind="action", undo=snap.dump())
                 announce(f"pc:{chid}", "shape-enter", st["form"])
             else:
@@ -316,7 +356,7 @@ def install(a):
             get_db().commit()
             return redirect(url_for("party", cid=cid) + "#combat" if a.combat_state(cid) else url_for("character_view", cid=chid))
         parts = a.action_participants(a.get_campaign(cid)) if mode == "poly" else []
-        return render_template("shape.html", ch=ch, mode=mode, beasts=beasts(*lim), limit=lim, cr_text=cr_text, parts=parts,
+        return render_template("shape.html", ch=ch, mode=mode, beasts=rows, limit=lim, title=("Дикий облик" if lim else extra(calc)[0]["name"]) if mode != "poly" else "Превращение", cr_text=cr_text, parts=parts,
                                target=request.values.get("target", f"pc:{chid}"))
 
     @app.route("/campaign/<int:cid>/shape/end", methods=["POST"])

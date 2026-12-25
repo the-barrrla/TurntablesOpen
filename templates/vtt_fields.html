@@ -11,7 +11,7 @@
     <h1>{{ icon('u-map') }} Карта и поля</h1>
   </div>
   <div class="cm-head-act">
-    {% if is_admin %}<button type="button" class="btn btn-small" data-dialog="vtt-new">{{ icon('u-grid') }} Новое поле</button>{% endif %}
+    {% if is_admin %}<a class="btn btn-small" href="{{ url_for('plan_new', cid=c.id) }}">{{ icon('u-dice') }} Построить место</a><button type="button" class="btn btn-ghost btn-small" data-dialog="vtt-new">{{ icon('u-grid') }} Новое поле</button>{% endif %}
     <a class="btn btn-ghost btn-small" href="{{ url_for('party', cid=c.id) }}">{{ icon('u-shield') }} К отряду</a>
   </div>
 </div>
@@ -25,7 +25,7 @@
   {{ sc.magnifier() }}
   <h2 class="e2-title">{{ 'Полей пока нет' if is_admin else 'Мастер пока не показал поле' }}</h2>
   <p>{{ 'Поле — карта боя или подземелья в клетках по 5 футов. На ней стоят фишки героев и врагов: вы двигаете их с телефона, а телевизор показывает стол. Загрузите картинку карты или начните с пустого поля.' if is_admin else 'Когда Мастер покажет поле боя или подземелья, оно появится здесь.' }}</p>
-  {% if is_admin %}<div class="row" style="justify-content: center"><button type="button" class="btn" data-dialog="vtt-new">{{ icon('u-grid') }} Новое поле</button></div>{% endif %}
+  {% if is_admin %}<div class="row" style="justify-content: center"><a class="btn" href="{{ url_for('plan_new', cid=c.id) }}">{{ icon('u-dice') }} Построить место</a><button type="button" class="btn btn-ghost" data-dialog="vtt-new">{{ icon('u-grid') }} Новое поле</button></div>{% endif %}
 </div>
 {% else %}
 <div class="vtt-lib-head">
@@ -47,6 +47,7 @@
       {% if is_admin and x.published %}<span>{{ icon('u-eye') }} видят игроки</span>{% endif %}
       {% if is_admin and x.prepared %}<span>заготовка</span>{% endif %}
       {% if is_admin and x.fog %}<span>{{ icon('u-fog') }} туман</span>{% endif %}
+      {% if x.video %}<span>{{ icon('u-image') }} видео</span>{% endif %}
     </div>
     {% if is_admin %}
     <div class="act">
@@ -71,24 +72,24 @@
 <dialog class="modal" id="vtt-new" aria-labelledby="vtt-new-t">
   <h2 id="vtt-new-t">{{ icon('u-grid') }} Новое поле</h2>
   <div class="vtt-new">
-    <form method="post" action="{{ url_for('vtt_fields', cid=c.id) }}" enctype="multipart/form-data">
+    <form method="post" action="{{ url_for('vtt_fields', cid=c.id) }}" enctype="multipart/form-data" data-vtt-upload>
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="mode" value="image">
       <fieldset>
-        <legend>Из картинки</legend>
+        <legend>Из картинки или видео</legend>
         <label>Название <input name="title" maxlength="80" placeholder="Логово культа, 1 этаж"></label>
-        <input type="file" name="file" accept="image/png,image/jpeg,image/webp,image/gif" required data-drop-target="Карта боя или подземелья|png, jpg, webp, gif, до 40 МБ|u-map">
-        {{ sfile_pick(c.id, 'image') }}
+        <input type="file" name="file" accept="{{ PICTURE_ACCEPT }},video/mp4,video/webm,.m4v" data-hint="картинка, SVG, PSD или видео" data-svg="pic" required data-drop-target="Карта боя или подземелья|картинка до 40 МБ, PSD и видео до 150 МБ|u-map">
+        {{ sfile_pick(c.id, 'image,video') }}
         <p class="muted small">Если на карте нарисована сетка, сайт найдёт её сам — останется проверить. Нет сетки — выровняете на поле за три касания. Размер в клетках в названии файла («Склеп 30x20.png») тоже кладёт сетку сам.</p>
         <div><button class="btn">Загрузить</button></div>
       </fieldset>
     </form>
-    <form method="post" action="{{ url_for('vtt_fields', cid=c.id) }}" enctype="multipart/form-data">
+    <form method="post" action="{{ url_for('vtt_fields', cid=c.id) }}" enctype="multipart/form-data" data-vtt-upload>
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="mode" value="uvtt">
       <fieldset>
         <legend>Файл Universal VTT со стенами и дверями</legend>
         <label>Название <input name="title" maxlength="80" placeholder="Как в файле"></label>
         <input type="file" name="file" accept=".dd2vtt,.uvtt,.df2vtt" required>
-        <p class="muted small">Файлы <b>.dd2vtt</b>, <b>.uvtt</b>, <b>.df2vtt</b> из Dungeondraft, Dungeon Alchemist, DungeonFog: картинка, сетка, стены и двери встанут сами. До 80 МБ.</p>
+        <p class="muted small">Файлы <b>.dd2vtt</b>, <b>.uvtt</b>, <b>.df2vtt</b> из Dungeondraft, Dungeon Alchemist, DungeonFog: картинка, сетка, стены и двери встанут сами. До 80 МБ. Видео той же карты потом добавите на поле: ⋯ → «Видео поля».</p>
         <div><button class="btn">Импортировать</button></div>
       </fieldset>
     </form>
@@ -123,6 +124,7 @@
   </div>
   <div class="row" style="justify-content: flex-end; margin-top: .8em"><button type="button" class="btn btn-ghost" data-close-dialog>Закрыть</button></div>
 </dialog>
+<script src="{{ asset('vtt-upload.js') }}" defer></script><script src="{{ asset('mapimport.js') }}" defer></script>
 {% endif %}
 <script>
 (function () {

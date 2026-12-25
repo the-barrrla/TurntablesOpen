@@ -1,0 +1,39 @@
+{# Свой ликантроп: зверь, числа, атаки. #}
+{% macro picked(name, items, now) %}<select name="{{ name }}">{% for v, n in items %}<option value="{{ v }}"{{ ' selected' if v == now }}>{{ n }}</option>{% endfor %}</select>{% endmacro %}
+<form class="aff-form" data-aff-form action="{{ url_for('lyc_own', cid=c.id) }}">
+  {% if own %}<input type="hidden" name="own" value="{{ own }}">{% endif %}
+  <div class="aff-row2">
+    <label class="aff-f"><span>Название</span><input name="name" maxlength="40" autocomplete="off" value="{{ p.name or '' }}" placeholder="Лис-оборотень" required></label>
+    <label class="aff-f"><span>Зверь</span><input name="beast" maxlength="24" autocomplete="off" value="{{ p.beast or '' }}" placeholder="лис" required></label>
+  </div>
+  <div class="aff-row4">
+    <label class="aff-f"><span>Растёт</span>{{ picked('ab', abil, p.ab) }}</label>
+    <label class="aff-f"><span>До числа</span><input name="score" type="number" min="0" max="30" inputmode="numeric" value="{{ p.score }}"></label>
+    <label class="aff-f"><span>К КД в облике</span><input name="ac" type="number" min="0" max="5" inputmode="numeric" value="{{ p.ac }}"></label>
+    <label class="aff-f"><span>Сл укуса</span><input name="dc" type="number" min="1" max="40" inputmode="numeric" value="{{ p.dc }}" required></label>
+  </div>
+  <div class="aff-row4">
+    {% for k, n in [('walk', 'Зверем, фт.'), ('fly', 'Полёт, фт.'), ('swim', 'Плавание, фт.'), ('climb', 'Лазание, фт.')] %}
+    <label class="aff-f"><span>{{ n }}</span><input name="{{ k }}" type="number" min="0" max="120" step="5" inputmode="numeric" value="{{ ft[k] }}" placeholder="своя"></label>{% endfor %}
+  </div>
+  {% for i in [1, 2] %}{% set w = atk[i - 1] %}
+  <div class="aff-row4">
+    <label class="aff-f"><span>Атака {{ i }}</span><input name="atk{{ i }}" maxlength="40" autocomplete="off" value="{{ w[0] }}" placeholder="{{ 'Укус' if i == 1 else 'нет' }}"></label>
+    <label class="aff-f"><span>Урон</span><input name="dice{{ i }}" maxlength="8" autocomplete="off" value="{{ w[1] }}" placeholder="1к6"></label>
+    <label class="aff-f"><span>Вид урона</span><select name="dt{{ i }}">{% for d in dts %}<option{{ ' selected' if d == w[2] }}>{{ d }}</option>{% endfor %}</select></label>
+    <label class="aff-f"><span>В облике</span>{{ picked('in' ~ i, [('both', 'Зверь и гибрид'), ('beast', 'Только зверь'), ('hybrid', 'Только гибрид')], w[3]) }}</label>
+  </div>{% endfor %}
+  <div class="aff-row2">
+    <label class="aff-f"><span>Чутьё</span>{{ picked('keen', keen, p.keen) }}</label>
+    <label class="aff-f"><span>Тёмное зрение 60 фт.</span>{{ picked('dark', [('', 'Нет'), ('all', 'Всегда'), ('beast', 'Только зверем')], p.dark) }}</label>
+  </div>
+  {{ ap.toggle('immune', 'Не ранит оружие без магии и серебра', p.immune) }}
+  <div class="aff-row2">
+    <label class="aff-f"><span>Мировоззрение принявшего</span><input name="align" maxlength="40" autocomplete="off" value="{{ p.align or '' }}" placeholder="нейтральное"></label>
+    <label class="aff-f"><span>Что ещё умеет (сайт напомнит)</span><input name="own_text" maxlength="200" autocomplete="off" value="{{ note }}"></label>
+  </div>
+  <label class="aff-f"><span>Первые знаки словами (увидит игрок)</span><textarea name="feel" rows="2" maxlength="300">{{ p.feel or '' }}</textarea></label>
+  <div class="aff-foot"><button class="btn" name="do" value="save">Сохранить</button><button class="btn btn-ghost" name="do" value="curse">Сохранить и проклясть</button>
+    {% if own %}<button type="button" class="btn btn-ghost aff-drop" data-aff-post="{{ url_for('lyc_own', cid=c.id) }}" data-fields='{"do": "drop", "own": {{ own }}}'>{{ icon('u-trash') }} Удалить</button>{% endif %}
+    <button type="button" class="btn btn-ghost" data-aff-go="list:lyc">Отмена</button></div>
+</form>

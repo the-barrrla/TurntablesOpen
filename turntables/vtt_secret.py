@@ -223,6 +223,8 @@ def install(a, K):
                              " WHERE n.map_id = ? AND n.ok = 1 AND ch.owner_id = ?", (m["id"], uid))
         return {(r["kind"], r["obj_id"]) for r in q}
 
+    K.noticed_by = noticed_by
+
     def view(out, m, role, uid):
         """Скрытое в состоянии поля: Мастеру — всё и «кто заметил»; игроку — показанное всем и замеченное его героями;
         телевизору — только показанное всем. Под туманом показанное не уходит."""

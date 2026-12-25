@@ -30,12 +30,14 @@ from turntables import class_options as CO
 from turntables import combat_rules as CR
 from turntables import dnd_data as D
 from turntables import feat_edit as FE
+from turntables import food_rules
 from turntables import full_texts as FT
 from turntables import inventory as I
 from turntables import magic_items as MI
 from turntables import magic_templates as MT
 from turntables import proficiencies as P
 from turntables import race_copy
+from turntables import race_moves
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS ref_edits (           -- правки справочника и своё Мастера
@@ -82,9 +84,9 @@ ABIL_IDS = [a["id"] for a in D.ABILITIES]
 
 FIELDS = {
     "language": ["name", "group", "who", "script", "desc"],
-    "race": ["name", "desc", "size", "speed", "darkvision", "age", "languages", "rarity", "asi", "asi_choice", "traits",
+    "race": ["name", "desc", "size", "speed", "move", "darkvision", "age", "languages", "rarity", "asi", "asi_choice", "traits",
              "resist", "res", "innate", "grants", "subraces_label", "subraces", "like"],
-    "sub": ["id", "name", "desc", "asi", "speed", "darkvision", "traits", "resist", "res", "innate", "grants"],
+    "sub": ["id", "name", "desc", "asi", "speed", "move", "darkvision", "traits", "resist", "res", "innate", "grants"],
     "background": ["name", "desc", "feature", "tools", "languages", "equipment", "grants", "like"] + BE.FIELDS,
     "feat": ["name", "pre", "desc", "asi_from", "grants", "speed_add", "init_add", "passive_add", "hp_per_level", "resist", "res",
              "like"] + FE.FIELDS,
@@ -95,7 +97,7 @@ ITEM_FIELDS = {
     "armor": ["name", "en", "desc", "cost", "weight", "category", "ac", "dex", "dex_max", "str_min", "stealth_dis",
               "magic_bonus", "attune"],
     "gear": ["name", "en", "desc", "cost", "weight", "kind", "tool_group", "use", "use_dice", "use_dtype", "effect", "action",
-             "charges", "recharge", "charge_risk", "ac_bonus", "save_bonus", "attune"],
+             "charges", "recharge", "charge_risk", "ac_bonus", "save_bonus", "attune", "food"],
     # раздел «Магические предметы» (turntables/magic_items.py): база — оружие или доспех справочника либо группа («любой меч»)
     "magic": ["name", "en", "mtype", "rarity", "base", "weight", "desc", "magic_bonus", "extra_damage", "dtype", "quiet", "ac_bonus",
               "ac_condition", "save_bonus", "spell_atk", "spell_dc", "abil", "use", "use_dice", "use_dtype", "effect", "action", "single", "charges",
@@ -236,7 +238,7 @@ def _grants_view(g):
 
 def _sub_view(s, race):
     return {"id": s["id"], "name": s["name"], "desc": s.get("desc", ""), "asi": dict(s.get("asi") or {}),
-            "speed": int(s.get("speed") or 0), "darkvision": int(s.get("darkvision") or 0),
+            "speed": int(s.get("speed") or 0), "move": race_moves.view(s), "darkvision": int(s.get("darkvision") or 0),
             "traits": _traits_view(s.get("traits")), "resist": list(s.get("resist") or []), "res": _res_view(s.get("res")),
             "innate": _innate_view(s.get("innate")), "grants": _grants_view(P.grants_of("sub", s, race))}
 
@@ -255,6 +257,12 @@ def _with_like(kind, raw, v, rid=None):
     """Вид записи и, если это копия, id её основы."""
     like = like_of(kind, raw, rid)
     return dict(v, like=like) if like else v
+
+
+def _food_view(x):
+    x = x if isinstance(x, dict) else {}
+    f = food_rules.clean_food(x) or {"pts": 0, "days": 0, "q": 2}
+    return dict(f, drink=bool(f["pts"] and x.get("drink")))
 
 
 def view(kind, rec):
@@ -297,6 +305,8 @@ def view(kind, rec):
                 v = None if v in (None, "") else int(v)
             elif f == "kind":
                 v = v or "gear"
+            elif f == "food":               # сытость, срок хранения, качество (turntables/food_rules.py); 0 очков — не еда
+                v = _food_view(v)
             elif f == "tool_group":         # вид инструмента: у справочных — по спискам proficiencies
                 v = P.tool_group_of(rec) if rec.get("kind") == "tool" else ""
             else:
@@ -305,7 +315,7 @@ def view(kind, rec):
         return out
     if kind == "race":
         v = {"name": rec.get("name", ""), "desc": rec.get("desc", ""), "size": rec.get("size") or "Средний",
-                "speed": int(rec.get("speed") or 0), "darkvision": int(rec.get("darkvision") or 0),
+                "speed": int(rec.get("speed") or 0), "move": race_moves.view(rec), "darkvision": int(rec.get("darkvision") or 0),
                 "age": rec.get("age", ""), "languages": rec.get("languages", ""), "rarity": rec.get("rarity") or "rare",
                 "asi": dict(rec.get("asi") or {}), "asi_choice": _asi_choice_view(rec.get("asi_choice")),
                 "traits": _traits_view(rec.get("traits")), "resist": list(rec.get("resist") or []),
@@ -418,7 +428,7 @@ def _merge_subraces(rec, subs, base_race):
     for v in subs:
         s = copy.deepcopy(base_subs.get(v["id"])) if v["id"] in base_subs else {"id": v["id"]}
         for k in FIELDS["sub"]:
-            if k == "id":
+            if k in ("id", "move"):
                 continue
             if k in ("speed", "darkvision"):
                 if v.get(k):
@@ -429,6 +439,8 @@ def _merge_subraces(rec, subs, base_race):
             _apply_common(s, k, v[k])
         if not s.get("asi"):
             s["asi"] = {}
+        if isinstance(v.get("move"), dict):          # у правок до полей «Полёт», «Плавание» его нет: скорости — как у основы
+            race_moves.apply(s, v["move"])
         _derive_grants(s, base_subs.get(v["id"]), "sub", base_race)
         out.append(s)
     rec["subraces"] = out
@@ -445,6 +457,8 @@ def merge(kind, base, data, rid):
     for key, val in data.items():
         if kind == "race" and key == "subraces":
             _merge_subraces(rec, val, base)
+        elif kind == "race" and key == "move":
+            continue                                  # ниже: в строке стоит название расы, оно могло измениться
         elif kind == "background" and key == "feature":
             rec["feature"] = [val["name"], val["text"]]
         elif kind == "background" and key in BE.FIELDS:
@@ -465,6 +479,8 @@ def merge(kind, base, data, rid):
         _derive_grants(rec, base, "race" if kind == "race" else "bg")
     if kind == "background":
         BE.finish(rec, base, data)
+    if kind == "race" and isinstance(data.get("move"), dict):
+        race_moves.apply(rec, data["move"])
     if kind == "race" and base and rid != base["id"]:
         race_copy.finish(rec, base)
     if kind == "feat" and base and rid != base["id"]:
@@ -1391,7 +1407,8 @@ def clean(kind, raw, rid=None):
             kinds = [k for k, _ in GEAR_KINDS]
             v.update(kind=raw.get("kind") if raw.get("kind") in kinds else "gear", **_use_clean(raw, errs))
             v["tool_group"] = (raw.get("tool_group") if raw.get("tool_group") in P.TOOL_GROUPS else "kit") if v["kind"] == "tool" else ""
-            v.update(ac_bonus=_int(raw.get("ac_bonus"), 0, 5), save_bonus=_int(raw.get("save_bonus"), 0, 5), attune=bool(raw.get("attune")))
+            v.update(ac_bonus=_int(raw.get("ac_bonus"), 0, 5), save_bonus=_int(raw.get("save_bonus"), 0, 5), attune=bool(raw.get("attune")),
+                     food=_food_view(raw.get("food")))
         if rid in BASE["item"]:          # справочная вещь: в форме только её поля
             v = {k: v[k] for k in ["section"] + ITEM_FIELDS[sec] if k in v}
         return v, errs
@@ -1416,7 +1433,7 @@ def clean(kind, raw, rid=None):
         ac = raw.get("asi_choice") if isinstance(raw.get("asi_choice"), dict) else {}
         mode = ac.get("mode") if ac.get("mode") in ("none", "same", "tasha") else "none"
         v = {"name": name, "desc": _text(raw.get("desc"), 6000), "size": _line(raw.get("size"), 80) or "Средний",
-             "speed": _int(raw.get("speed"), 0, 120, 30), "darkvision": _int(raw.get("darkvision"), 0, 300),
+             "speed": _int(raw.get("speed"), 0, 120, 30), "move": race_moves.clean(raw.get("move"), errs), "darkvision": _int(raw.get("darkvision"), 0, 300),
              "age": _text(raw.get("age"), 1500), "languages": _line(raw.get("languages"), 1500),
              "rarity": raw.get("rarity") if raw.get("rarity") in D.RARITY else "rare", "asi": _asi(raw.get("asi")),
              "asi_choice": {"mode": mode, "count": _int(ac.get("count"), 1, 6, 2), "amount": _int(ac.get("amount"), 1, 2, 1),
@@ -1440,7 +1457,7 @@ def clean(kind, raw, rid=None):
                 and s["id"] not in ids else _slug(sname, ids, "sub")
             ids.add(sid)
             subs.append({"id": sid, "name": sname, "desc": _text(s.get("desc"), 4000), "asi": _asi(s.get("asi")),
-                         "speed": _int(s.get("speed"), 0, 120), "darkvision": _int(s.get("darkvision"), 0, 300),
+                         "speed": _int(s.get("speed"), 0, 120), "move": race_moves.clean(s.get("move"), errs, "subraces", f"{sname}: "), "darkvision": _int(s.get("darkvision"), 0, 300),
                          "traits": _traits(s.get("traits"), errs, "subraces", like), "resist": _resist(s.get("resist")),
                          "res": _res(s.get("res"), errs, "subraces", set(res_keys)),   # у подрас ключи могут совпадать
                          "innate": _innate(s.get("innate"), errs, "subraces"),
@@ -1456,7 +1473,7 @@ def clean(kind, raw, rid=None):
 # Страницы: правка, своё, сброс (справочник, у Мастера)
 # --------------------------------------------------------------------------------------------------------------
 FIELD_NAMES = {
-    "name": "название", "desc": "описание", "size": "размер", "speed": "скорость", "darkvision": "тёмное зрение",
+    "name": "название", "desc": "описание", "size": "размер", "speed": "скорость", "move": "другие скорости", "darkvision": "тёмное зрение",
     "age": "возраст", "languages": "языки (текст)", "rarity": "насколько часто встречается", "asi": "прибавки к характеристикам",
     "asi_choice": "прибавки на выбор", "traits": "особенности", "resist": "сопротивления", "res": "ресурсы",
     "innate": "расовые заклинания", "grants": "владения и языки", "subraces_label": "название подрас", "subraces": "подрасы",
@@ -1468,7 +1485,7 @@ FIELD_NAMES = {
     "passive_add": "прибавка к пассивному Восприятию", "hp_per_level": "хиты за уровень", "group": "вид", "who": "кто говорит", "script": "письменность", "en": "английское название", "cost": "цена", "weight": "вес",
     "category": "категория", "ranged": "дальнобойное", "damage": "урон", "dtype": "вид урона", "versatile": "универсальное",
     "props": "свойства", "range": "дистанция", "ac": "КД", "dex": "Ловкость к КД", "dex_max": "предел Ловкости",
-    "str_min": "Сила", "stealth_dis": "помеха Скрытности", "kind": "вид", "effect": "что делает (текст)", "tool_group": "вид инструмента",
+    "str_min": "Сила", "stealth_dis": "помеха Скрытности", "kind": "вид", "effect": "что делает (текст)", "tool_group": "вид инструмента", "food": "еда: сытость и срок хранения",
     "use": "что делает при использовании", "use_dice": "сколько при использовании", "use_dtype": "вид урона при использовании",
     "action": "чем тратится", "charges": "заряды", "recharge": "сколько зарядов возвращается", "charge_risk": "риск на последнем заряде",
     "ac_bonus": "прибавка к КД", "save_bonus": "прибавка к спасброскам", "attune": "настройка", "magic_bonus": "магическая прибавка",
@@ -1525,7 +1542,7 @@ def form_options(kind=""):
             "spells": [{"v": s["name"], "h": ("заговор" if s["level"] == 0 else f"{s['level']} круг") + " · " + s["school"].lower()}
                        for s in sorted(D.SPELLS, key=lambda s: (s["level"], s["name"])) if not s.get("own") or s.get("status") == "ready"],
             "damage": list(I.DAMAGE_TYPES), "abilities": [{"id": a["id"], "name": a["name"], "short": a["short"]} for a in D.ABILITIES],
-            "rarity": list(D.RARITY.items()), "sizes": SIZES, "langGroups": LANG_GROUPS, "gearKinds": GEAR_KINDS,
+            "rarity": list(D.RARITY.items()), "sizes": SIZES, "fly_armor": race_moves.ARMOR, "langGroups": LANG_GROUPS, "gearKinds": GEAR_KINDS, "foodQ": food_rules.QUALITY,
             "props": I.PROPS, "resMax": list(RES_MAX.items()), "resets": list(RESETS.items()), "toolGroups": list(P.TOOL_GROUPS.items()),
             "weaponCats": [("simple", "Простое"), ("martial", "Воинское"), ("firearm", "Огнестрельное")], "useKinds": USE_KINDS, "dtIn": _DT_IN,
             "actions": [(k, n[:1].upper() + n[1:]) for k, n in I.ACTIONS], "acWhen": AC_WHEN,

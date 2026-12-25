@@ -16,6 +16,7 @@ GRIDS = {
     "sq": {"type": "square", "px": 70.0, "py": 70.0, "ox": 0.0, "oy": 0.0, "ft": 5},
     "sq_off": {"type": "square", "px": 50.0, "py": 50.0, "ox": 13.0, "oy": 7.0, "ft": 5},
     "sq10": {"type": "square", "px": 64.0, "py": 64.0, "ox": 0.0, "oy": 0.0, "ft": 10},
+    "sq_frac": {"type": "square", "px": 47.333, "py": 47.333, "ox": 10.4, "oy": 8.2, "ft": 5},
     "hexp": {"type": "hex_pointy", "px": 70.0, "py": 70.0, "ox": 35.0, "oy": 40.0, "ft": 5},
     "hexf": {"type": "hex_flat", "px": 60.0, "py": 60.0, "ox": 30.0, "oy": 30.0, "ft": 5},
 }
@@ -53,6 +54,8 @@ def build():
             b = G.space_cells(GRIDS[name], *G.snap(GRIDS[name], x2, y2, s2), s2)
             for diag in ("555", "5105"):
                 add("gap", name, [list(c) for c in a], [list(c) for c in b], diag)
+                add("gap", name, [list(c) for c in a], [list(c) for c in b], diag, i % 5)
+            add("rise", name, i * 5, s1, (i * 35) % 60 - 20, s2)
         for i in range(8):
             track = [list(pts[(i * 3 + k) % len(pts)]) for k in range(rnd.randint(2, 5))]
             add("path_cells", name, track)
@@ -115,6 +118,8 @@ def build():
                     add("aoe_cells", name, {"t": "line", "x": sx, "y": sy, "size": 60, "w": 5, "a": ang}, rule)
                     add("aoe_cells", name, {"t": "cube", "x": sx, "y": sy, "size": 15, "a": ang}, rule)
         add("aoe_cells", name, {"t": "cylinder", "x": ox, "y": oy, "size": 10}, "half")
+        for pad in (2.5, 5):               # ездит с фишкой: радиус от края её пространства
+            add("aoe_cells", name, {"t": "sphere", "x": ox + gg["px"] * pad / 5, "y": oy + gg["px"] * pad / 5, "size": 15, "pad": pad}, "half")
         add("aoe_cells", name, {"t": "line", "x": ox, "y": oy + gg["px"] / 2, "size": 100, "w": 10, "a": 0}, "half")
     add("aoe_cells", "hexp", {"t": "sphere", "x": 300, "y": 300, "size": 20}, "half")
     return {"v": 1, "grids": GRIDS, "cases": cases}

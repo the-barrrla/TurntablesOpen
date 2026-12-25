@@ -196,7 +196,15 @@ def sheet(data, race, sub, cut):
             "off_res": sorted({k for x in gone for k in x["res"]} - left), "style_off": STYLE in cut}
 
 
-def nums(calc, sid, way=None):
+def nums(calc, sid, way=None, st=None):
+    """Числа _nums, к которым прибавлено умение подкласса: «Учёный по заговорам» (turntables/spell_adds.py)."""
+    out = _nums(calc, sid, way)
+    from turntables import spell_adds
+    plus = spell_adds.nums(calc, _D().SPELLS_BY_ID[sid], out or multiclass.spell_part(calc, sid).get("spell"), st) if spell_adds.rows(calc) and sid in _D().SPELLS_BY_ID else None
+    return {k: plus[k] for k in ("ability", "dc", "attack")} if plus else out
+
+
+def _nums(calc, sid, way=None):
     """Сл и атака данного Мастером или расового заклинания, если они не те, что у заклинаний класса: {"ability", "dc", "attack"}
     или None. way — выбранный способ: то же заклинание, наложенное ячейкой класса, идёт с числами класса."""
     x = next((x for x in (calc.get("gifts") or {}).get("given") or [] if x["kind"] == "spell" and x["ref"] == sid), None)

@@ -18,6 +18,7 @@ import re
 
 from flask import abort, request, url_for
 
+from turntables import auras
 from turntables import combat_rules as CR
 from turntables import marks as M
 from turntables import money
@@ -239,9 +240,14 @@ def install(a):
                 out["dis"] += [str(x) for x in chk.get("dis") or []]
                 if native:
                     out["adv"] += [n.split(":")[0] if ":" in n else n for n in chk.get("notes") or [] if VS_POISON.search(n)]
-        elif c.get("mon"):
+        elif c.get("pal") or c.get("sb"):          # НПС отряда и спутник — с аурами героев рядом
+            out["bonus"], aura = auras.creature_save((c.get("pal") or {}).get("cid"), c["key"], c.get("sb"), ab)
+            out["adv"] += aura["adv"]
+        ward = auras.ward(c.get("ch") or c.get("pal"), "poisoned") if native else None
+        if ward and ward["sure"]:
+            out["cond"], out["why"] = True, out["why"] or ward["name"]
+        if c.get("mon"):
             mon = c["mon"]
-            out["bonus"] = a.bestiary.save_bonus(mon, ab)
             if native and re.search(r"отравл", " ".join(map(str, mon.get("cimm") or [])), re.I):
                 out["cond"], out["why"] = True, out["why"] or "иммунитет к отравлению"
             if native:
@@ -652,7 +658,7 @@ def install(a):
         seen = {}
         for r in get_db().execute("SELECT * FROM combatants WHERE combat_id = ? AND kind = 'enemy'", (cb["id"],)).fetchall():
             mon = a.bestiary.get(r["monster"], get_db()) if r["monster"] else None
-            pid = P.HARVEST.get((r["monster"] or "").removeprefix("srd:")) or P.HARVEST_NAMES.get(((mon or {}).get("name") or r["name"]).lower().rstrip(" 0123456789"))
+            pid = P.HARVEST.get(str((mon or {}).get("id") or "")) or P.HARVEST_NAMES.get(((mon or {}).get("name") or r["name"]).lower().rstrip(" 0123456789"))
             if pid and (a.defeated_info(r) is not None or INCAP & set((a.combat_creature(f"en:{r['id']}", cid) or {}).get("conds") or [])):      # мёртвое или недееспособное
                 seen.setdefault(pid, (mon or {}).get("name") or r["name"])
         for pid, name in seen.items():

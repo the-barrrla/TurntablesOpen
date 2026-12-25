@@ -7,7 +7,7 @@
 .prep h2 { margin-top: 0; }
 .prep-drop { display: grid; gap: .3em; }
 .prep-files { list-style: none; padding: 0; margin: 1em 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
-.pf { position: relative; display: grid; gap: 4px; align-content: start; padding: 8px; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--input); min-width: 0; }
+.pf { position: relative; display: grid; gap: 4px; align-content: start; padding: 8px; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--bg2); min-width: 0; }
 .pf-thumb { aspect-ratio: 16 / 10; border-radius: var(--r-sm); overflow: hidden; background: var(--panel); display: grid; place-items: center; }
 .pf-thumb img, .pf-thumb video { width: 100%; height: 100%; object-fit: cover; display: block; }
 .pf-note { font-size: var(--fs-4xl); color: var(--accent2); }
@@ -15,7 +15,7 @@
 .pf-play { width: 100%; height: 32px; }
 .pf-del { position: absolute; top: 12px; right: 12px; background: var(--panel); }
 .prep-blocks { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; counter-reset: ibk; }
-.ib-block { border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--input); counter-increment: ibk; }
+.ib-block { border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--bg2); counter-increment: ibk; }
 .ib-block.off .ibk-body { display: none; }
 .ib-block.off .ibk-name { color: var(--muted); text-decoration: line-through; }
 .ibk-head { display: flex; flex-wrap: wrap; align-items: center; gap: .5em .8em; padding: .6em .8em; }

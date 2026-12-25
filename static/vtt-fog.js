@@ -141,6 +141,7 @@ window.VTTFog = function (api) {
     if (shape === 'rect' || shape === 'poly') h += '<label class="switch"><input type="checkbox" data-fog-room' + (asRoom ? ' checked' : '') + '><span class="slider"></span> Как комнату</label>';
     if (poly) h += '<button type="button" class="btn btn-small" data-fog="polydone">Готово (' + poly.length + ')</button><button type="button" class="btn btn-small btn-ghost" data-fog="polyno">Отмена</button>';
     h += '<button type="button" class="btn btn-small btn-ghost" data-fog="all">Открыть всё</button><button type="button" class="btn btn-small btn-ghost" data-fog="none">Закрыть всё</button>' +
+      ((f.rooms || []).length ? '<label class="switch" data-tip="Герой вошёл в обведённую комнату, и она открылась целиком. Закрытую рукой комнату сайт сам не откроет, пока герой в ней стоит"><input type="checkbox" data-fog-auto' + (f.auto ? ' checked' : '') + '><span class="slider"></span> Открывать, когда вошли</label>' : '') +
       '<label class="switch"><input type="checkbox" data-fog-instant' + (f.instant ? ' checked' : '') + '><span class="slider"></span> Открывать сразу</label>' + (f.mode === 'both' ? memory : '');
     if (shape === 'rooms') h += '<span class="btn btn-small btn-ghost" style="cursor: default">' + ((f.rooms || []).length ? 'Коснитесь комнаты, чтобы открыть или закрыть её' : 'Комнат пока нет: обведите «Прямоуг.» или «Многоуг.» с галочкой «Как комнату»') + '</span>';
     return h;
@@ -245,6 +246,7 @@ window.VTTFog = function (api) {
       var mode = e.target.value, go = function () { post({action: 'mode', mode: mode}).then(function (j) { if (j && j.ok) toast('ok', {none: 'Туман выключен: поле видно целиком.', manual: 'Ручной туман: открываете вы.', vision: 'Туман по зрению: открывается то, что видят герои.', both: 'Туман по зрению, и вы можете открывать вручную.'}[mode]); refresh(); }); };
       if (mode === 'none') sure('Выключить туман на этом поле? Игроки и телевизор увидят поле целиком. Открытое и закрытое запомнится.', 'Выключить').then(function (ok) { if (ok) go(); else refresh(); }); else go();
     }
+    else if (e.target.matches('[data-fog-auto]')) post({action: 'auto', on: e.target.checked ? '1' : '0'});
     else if (e.target.matches('[data-fog-instant]')) post({action: 'instant', on: e.target.checked ? '1' : '0'});
   });
   document.addEventListener('keydown', function (e) {

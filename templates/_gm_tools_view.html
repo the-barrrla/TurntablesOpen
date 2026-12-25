@@ -1,0 +1,15 @@
+{# Кнопка «Вид» в шапке панели Мастера: четыре вида с рисунком (turntables/gm_tools.py). Без скрипта — обычная форма. #}
+{% set pics = {
+  'shelves': '<path d="M3 5h8M15 5h8M27 5h8M39 5h6" class="on"/><path d="M3 11h7M15 11h7M27 11h7M39 11h6M3 17h5M15 17h7M27 17h5M39 17h5M3 23h7M15 23h5M27 23h6M39 23h6"/>',
+  'menus': '<path d="M4 7h5M13 7h5" class="on"/><path d="M24 7h5M33 7h5M42 7h3"/><rect x="22" y="12" width="18" height="15" rx="2"/><path d="M26 17h10M26 22h7"/>',
+  'tabs': '<path d="M4 6h8" class="on"/><path d="M16 6h7M27 6h7M38 6h6"/><rect x="3" y="12" width="12" height="14" rx="2"/><rect x="18" y="12" width="12" height="14" rx="2"/><rect x="33" y="12" width="12" height="14" rx="2"/>',
+  'own': '<path d="M4 8h5M13 8h5M22 8h5" class="on"/><rect x="32" y="4" width="13" height="8" rx="2"/><path d="M4 18h5M13 18h5M22 18h5M4 24h5M13 24h5M22 24h5M31 18h5M40 18h5M31 24h5M40 24h5"/>'} %}
+<details class="menu gmt-view" id="gmt-view">
+  <summary class="btn btn-ghost" aria-label="Вид панели" title="Вид панели">{{ icon('u-layout') }}<span class="gmt-vt">Вид</span><i class="camp-chev" aria-hidden="true"></i></summary>
+  <form class="dropdown gmt-views" method="post" action="{{ url_for('gm_tools_set', cid=c.id) }}" data-gmt-view aria-label="Вид панели">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% for id, name, desc in GMT.views %}
+    <button name="view" value="{{ id }}" class="gmt-vw" aria-pressed="{{ 'true' if gmt.view == id else 'false' }}"><svg viewBox="0 0 48 30" aria-hidden="true">{{ pics[id]|safe }}</svg><span class="gmt-t"><b>{{ name }}</b><small>{{ desc }}</small></span></button>
+    {% endfor %}
+  </form>
+</details>

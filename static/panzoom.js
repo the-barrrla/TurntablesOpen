@@ -5,34 +5,39 @@
      w, h,            — размер мира в его собственных пикселях (картинка карты)
      maxZ: 4,         — предел приближения
      minF: 1,         — насколько можно отдалить относительно «весь мир на экране» (0.5 — вдвое дальше)
-     loose: false,    — true: мир можно увести за край сцены (до половины экрана) — нужно полю, чтобы ставить камеру на крайние клетки
+     loose: false,    — true: мир можно увести за край сцены (до половины экрана) — нужно полю, чтобы ставить камеру на крайние клетки;
+                        число — какая доля сцены обязана остаться занятой с каждого края (0.1 — почти весь мир за край)
      ignore: '…',     — селектор: нажатия на таких элементах сцену не двигают
      canDrag(e),      — можно ли одним пальцем сдвигать (false — палец занят инструментом; два пальца двигают всегда)
      onApply(pz),     — после каждой смены вида
      onTap(e),        — короткое нажатие без сдвига
      onUser(),        — вид сменил человек (а не программа): колесо, палец, клавиши
+     onPast(f, x, y, held) — масштаб уже на пределе, а его тянут дальше: f > 1 — ближе, f < 1 — дальше; held — двумя пальцами
      keys: true       — false: клавиши + − и стрелки не слушать
    });
    pz.z, pz.tx, pz.ty — текущий вид; pz.apply(anim), pz.zoomAt(f, clientX, clientY, anim), pz.fit(anim),
    pz.flyTo(x, y, z) — центр сцены на точку мира; pz.set(z, tx, ty, anim); pz.toWorld(clientX, clientY) → {x, y} в пикселях мира;
-   pz.size(w, h) — мир сменил размер; pz.busy() — идёт жест. */
+   pz.size(w, h) — мир сменил размер; pz.busy() — идёт жест; pz.maxZ() — предел приближения; pz.zoomed — когда масштаб менялся последний раз. */
 (function () {
   'use strict';
   function reduced() { return matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('fx-reduced'); }
 
   window.PanZoom = function (stage, world, o) {
     o = o || {};
-    var pz = {z: 1, tx: 0, ty: 0}, W = o.w || 1, H = o.h || 1, maxZ = o.maxZ || 4;
+    var pz = {z: 1, tx: 0, ty: 0, zoomed: 0}, W = o.w || 1, H = o.h || 1, maxZ = o.maxZ || 4;
     var pts = {}, drag = null, pinch = null, moved = false, btn = 0, eatMenu = 0;
     function skip(e) { var t = e.target; if (t && t.nodeType !== 1) t = t.parentElement; return !!(t && o.ignore && t.closest(o.ignore)); }
 
     pz.minZ = function () { return Math.min(stage.clientWidth / W, stage.clientHeight / H) * (o.minF || 1); };
+    pz.maxZ = function () { return maxZ; };
     function clamp() {
       if (pz.locked) return;            // точный масштаб «ТВ на столе» (static/vtt-table.js): вид задаётся снаружи
+      if (pz.free) return;              // карту приподняли над панелью (static/maplabels-edit.js)
       var sw = stage.clientWidth, sh = stage.clientHeight, ww = W * pz.z, wh = H * pz.z;
       if (o.loose) {
-        pz.tx = Math.min(sw / 2, Math.max(sw / 2 - ww, pz.tx));
-        pz.ty = Math.min(sh / 2, Math.max(sh / 2 - wh, pz.ty));
+        var k = o.loose === true ? 0.5 : o.loose;
+        pz.tx = Math.min(sw * (1 - k), Math.max(sw * k - ww, pz.tx));
+        pz.ty = Math.min(sh * (1 - k), Math.max(sh * k - wh, pz.ty));
       } else {
         pz.tx = ww <= sw ? (sw - ww) / 2 : Math.min(0, Math.max(sw - ww, pz.tx));
         pz.ty = wh <= sh ? (sh - wh) / 2 : Math.min(0, Math.max(sh - wh, pz.ty));
@@ -47,7 +52,8 @@
       if (o.onApply) o.onApply(pz);
     };
     pz.zoomAt = function (f, cx, cy, anim) {
-      var nz = Math.max(pz.minZ(), Math.min(maxZ, pz.z * f)); if (nz === pz.z) return;
+      var nz = Math.max(pz.minZ(), Math.min(maxZ, pz.z * f)); if (Math.abs(nz / pz.z - 1) < 1e-9) { if (o.onPast && Math.abs(f - 1) > .001) o.onPast(f, cx, cy, !!pinch); return; }
+      pz.zoomed = performance.now();
       var r = stage.getBoundingClientRect(); cx = cx == null ? r.width / 2 : cx - r.left; cy = cy == null ? r.height / 2 : cy - r.top;
       pz.tx = cx - (cx - pz.tx) * nz / pz.z; pz.ty = cy - (cy - pz.ty) * nz / pz.z; pz.z = nz; pz.apply(anim);
     };
@@ -126,4 +132,22 @@
     return pz;
   };
   window.PanZoom.reduced = reduced;
+  /* Подписи меток не ложатся друг на друга: из двух соседних остаётся первая, у второй метки — класс mute.
+     Наложение зависит только от масштаба, поэтому пересчёт — после смены масштаба, а не при каждом сдвиге. */
+  window.PanZoom.thin = function (world, pin, label, icon, done) {
+    var t = 0, z = null;
+    function run() {
+      t = 0; if (world.getAnimations && world.getAnimations().length) { t = setTimeout(run, 120); return; }
+      var all = Array.prototype.slice.call(world.querySelectorAll(pin)).map(function (e) { return {e: e, b: e.querySelector(label), i: e.querySelector(icon)}; }).filter(function (q) { return q.b && q.i; });
+      all.forEach(function (q) { q.r = q.b.getBoundingClientRect(); q.c = q.i.getBoundingClientRect(); });
+      var kept = [], hit = function (a, b, d) { return a.left < b.right - d && a.right > b.left + d && a.top < b.bottom - d && a.bottom > b.top + d; };
+      all.forEach(function (q) { q.off = kept.some(function (k) { return hit(q.r, k.r, 1); }) || all.some(function (k) { return k !== q && hit(q.r, k.c, 4); }); if (!q.off) kept.push(q); });
+      all.forEach(function (q) { q.e.classList.toggle('mute', q.off); });
+      if (done) done();
+    }
+    return function (force) { var now = world.style.getPropertyValue('--pz-z'); if (!force && now === z) return; z = now; clearTimeout(t); t = setTimeout(run, 140); };
+  };
+  /* телевизор: карта города стоит на месте, подписи разводятся, когда она появилась (static/tv.js меняет разметку целиком) */
+  function tvMap() { var box = document.querySelector('.tv-map-box'); if (box && box.querySelector('.k-house')) window.PanZoom.thin(box, '.cm-pin.k-house', '.cm-pin-t', '.cm-pin-ic')(true); }
+  document.addEventListener('live:refreshed', tvMap); window.addEventListener('load', tvMap);
 })();

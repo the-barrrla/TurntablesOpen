@@ -34,8 +34,8 @@ ok(pl2.get(f"/character/{torin}/roll-extras").status_code == 403, "чужому 
 pl2.post(f"/campaign/{cid}/action", data={"csrf_token": pl2.t, "actor": f"pc:{elara}", "type": "feature", "src_sel": "src-feature=Вдохновение барда",
                                          "desc": "Вдохновение барда", "econ": "bonus", "effect": "none", "target": f"pc:{torin}"})
 e1 = ex(pl, "check")
-ok(len(e1["dice"]) == 1 and e1["dice"][0]["die"] == "к8" and "от Элара" in e1["dice"][0]["name"], "у Торина метка «к8 Вдохновения от Элара»")
-ok("Вдохновения от Элара" in pl.get(f"/campaign/{cid}/party").get_data(as_text=True), "метка видна в трекере героя на «Отряде»")
+ok(len(e1["dice"]) == 1 and e1["dice"][0]["die"] == "к8" and ", Элара" in e1["dice"][0]["name"], "у Торина метка «к8 Вдохновения, Элара»")
+ok("Вдохновения, Элара" in pl.get(f"/campaign/{cid}/party").get_data(as_text=True), "метка видна в трекере героя на «Отряде»")
 gp = gm.get(f"/campaign/{cid}/party").get_data(as_text=True)
 ok(f'data-who="pc:{torin}" data-url="/campaign/{cid}/mark/remove"' in gp and "data-mark-remove" not in pl.get(f"/campaign/{cid}/party").get_data(as_text=True),
    "в трекере на «Отряде» метку снимает «×» только Мастер (её нет в окне «Изменить состояния»)")
@@ -82,7 +82,7 @@ pl2.post(f"/campaign/{cid}/action", data={"csrf_token": pl2.t, "actor": f"pc:{el
                                          "desc": "Вдохновение барда", "econ": "bonus", "effect": "none", "target": f"pc:{torin}"})
 gm.post(f"/campaign/{cid}/combat", data={"csrf_token": gm.t, "action": "start", "pc": [torin, elara], "enemies": "[]"})
 html = pl.get(f"/campaign/{cid}/combat").get_data(as_text=True)
-ok("Вдохновения от Элара" in html and "data-mark-remove" not in html, "в таблице боя метка видна всем, снять — только Мастер")
+ok("Вдохновения, Элара" in html and "data-mark-remove" not in html, "в таблице боя метка видна всем, снять — только Мастер")
 mid = next(m["id"] for m in st(torin)["marks"] if "Вдохновения" in m["t"])
 ok(pl.post(f"/campaign/{cid}/mark/remove", data={"csrf_token": pl.t, "who": f"pc:{torin}", "mark": mid}).status_code in (302, 403), "игрок метку не снимает")
 gm.post(f"/campaign/{cid}/mark/remove", data={"csrf_token": gm.t, "who": f"pc:{torin}", "mark": mid}, headers={"X-Requested-With": "fetch"})

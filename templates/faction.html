@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{# Одна фракция глазами игрока: только то, что собрала pub() (turntables/factions.py) #}
+{% import "_factions.html" as F with context %}
+{% from "_macros.html" import avatar, npc_avatar with context %}
+{% block title %}{{ f.name }}{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('charwin.css') }}"><link rel="stylesheet" href="{{ asset('factions.css') }}">{% endblock %}
+{% block live_cid %}{{ c.id }}{% endblock %}
+{% block content %}
+<section class="charwin cw2 turn-win fcn fcn-wide" id="fcn-root" data-cid="{{ c.id }}" data-v="{{ c.live_version }}">
+  <header class="fcn-top">
+    <span class="fcn-top-crest">{{ F.crest(f.big, 'Герб', 'xl') }}</span>
+    <div class="fcn-top-tx"><h1>{{ f.name }}</h1>{% if f.motto %}<p class="fcn-motto">«{{ f.motto }}»</p>{% endif %}
+      <p class="fcn-top-rel">{{ F.word(f.t, f.word) }}{{ F.notches(f.t, f.word) }}</p>
+      {% for h in f.heroes %}<p class="fcn-top-face">{{ h.name }}: {{ F.word(h.t, h.word) }}</p>{% endfor %}</div>
+    <div class="cw-head-acts">{% if preview %}<a class="btn" href="{{ url_for('faction', fid=f.id) }}">{{ icon('u-chev-l') }} К Мастеру</a>{% else %}<a class="btn btn-ghost" href="{{ url_for('factions', cid=c.id) }}">{{ icon('u-chev-l') }} Фракции</a>{% endif %}</div>
+  </header>
+  <div class="fcn-cols">
+    <div class="fcn-col">
+      {% if f.perks %}<section><h2 class="stage-h">Что это даёт</h2><ul class="fcn-gives">{% for p in f.perks %}<li>{{ F.word(p.t, p.word) }}<span>{{ p.text }}</span></li>{% endfor %}</ul></section>{% endif %}
+      {% if f.ranks|selectattr('gives')|list %}<section><h2 class="stage-h">Что даёт звание</h2><ul class="fcn-gives">{% for r in f.ranks if r.gives %}<li><b>{{ r.rank }}</b><span>{{ r.gives }}{% if f.ranks|length > 1 %}<small>{{ r.name }}</small>{% endif %}</span></li>{% endfor %}</ul></section>{% endif %}
+      {% if f.debts %}<section><h2 class="stage-h">Долги и услуги {{ help_q('faction_debts') }}</h2>{{ F.debts_seen(f.debts, preview) }}</section>{% endif %}
+      {% if f.plans %}<section><h2 class="stage-h">Что затевают</h2>{{ F.plans_seen(f.plans) }}</section>{% endif %}
+      <section><h2 class="stage-h">Что было</h2>
+        <ul class="fcn-log pl">{% for n in f.news %}<li><span class="fcn-log-ic">{% if n.dir %}<i class="{{ 'up' if n.dir > 0 else 'down' }}" aria-hidden="true"></i>{% else %}{{ icon(n.icon or 'u-crest') }}{% endif %}</span><div class="fcn-what"><b>{{ n.why or n.text }}</b><small>{{ [n.text if n.why else '', n.when]|select|join(' · ') }}</small></div></li>{% else %}<li class="muted">Пока ничего.</li>{% endfor %}</ul></section>
+    </div>
+    <div class="fcn-col">
+      {% if f.goal or f.seat or f.article %}<section><h2 class="stage-h">Что известно</h2><dl class="fcn-facts pl">
+        {% if f.goal %}<div><dt>Чего хочет</dt><dd>{{ f.goal }}</dd></div>{% endif %}
+        {% if f.seat %}<div><dt>Штаб</dt><dd>{% if f.seat.href %}<a href="{{ f.seat.href }}">{{ f.seat.text }}</a>{% else %}{{ f.seat.text }}{% endif %}</dd></div>{% endif %}
+        {% if f.article %}<div><dt>В вики</dt><dd><a href="{{ f.article.href }}">{{ f.article.title }}</a></dd></div>{% endif %}</dl></section>{% endif %}
+      {% if f.members %}<section><h2 class="stage-h">Кто в ней</h2><ul class="fcn-members">{% for m in f.members %}<li><a class="fcn-lk" href="{{ m.url }}">{{ avatar(m.ch, 'fcn-ava') if m.kind == 'pc' else npc_avatar(m.npc, 'fcn-ava') }}<span class="fcn-what"><b>{{ m.name }}</b><small>{{ m.rank or ('Герой' if m.kind == 'pc' else '') }}{% if m.secret %}{{ ', ' if m.rank }}{{ icon('u-lock') }} тайна для остальных{% endif %}</small></span></a></li>{% endfor %}</ul></section>{% endif %}
+      {% if f.links %}<section><h2 class="stage-h">Связи</h2><ul class="fcn-members">{% for l in f.links %}<li><a class="fcn-lk" href="{{ l.url }}">{{ F.crest(l.crest) }}<span class="fcn-what"><b>{{ l.name }}</b><small>{{ l.word }}{% if l.note %}. {{ l.note }}{% endif %}</small></span></a></li>{% endfor %}</ul></section>{% endif %}
+    </div>
+  </div>
+</section>
+<dialog class="modal fcn" id="fcn-call" aria-labelledby="fcn-call-t">
+  <form data-fcn-form data-url="" autocomplete="off">
+    <h2 id="fcn-call-t" data-fcn-title>Вернуть долг</h2>
+    <div class="fcn-f"><label for="fcn-call-n">Зачем, увидит Мастер</label><input id="fcn-call-n" name="note" maxlength="160" placeholder="Нужен тихий выход из города"></div>
+    <p class="fcn-err" role="alert"></p>
+    <div class="fcn-foot"><button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button><button class="btn">Попросить</button></div>
+  </form>
+</dialog>
+<script src="{{ asset('factions.js') }}" defer></script>
+{% endblock %}

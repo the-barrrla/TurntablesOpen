@@ -613,7 +613,7 @@ def install(a):
                 if not ch:
                     continue
                 cand = [("skill", sk) if sk else ("ability", ab) for ab, sk in act["opts"]]
-                best = max(cand, key=lambda kr: (a.roll_spec(ch["calc"], *kr) or ("", -99))[1])
+                best = max(cand, key=lambda kr: (a.roll_spec(ch, *kr) or ("", -99))[1])
                 lab = CH.ask_roll(a, cid, ch, *best, act["dc"], f"{t['name']}: {r['text']}", {"table": t["key"]})
                 (asked.append(f"{ch['name']} — {lab}") if lab else alone.append(ch["name"]))
             if not asked and not alone:

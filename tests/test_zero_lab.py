@@ -44,9 +44,9 @@ files = re.findall(r'["\']/static/([^"\'?#]+)\?v=', screen)
 ok(len(files) > 20 and all((ROOT / "static" / f).is_file() for f in files) and "../static/" not in screen.replace("../static/icons.svg", ""),
    "файлы сайта на экране — с версией, как на сайте, и все существуют")
 order = [f for f in files if f.endswith(".js")]
-ok(all(f in order for f in ("fx.js", "zero-scene.js", "zero-tv.js", "hero-cards.js", "ritual.js", "ritual-room-masks.js", "zero-room.js")),
+ok(all(f in order for f in ("fx.js", "scene-kit.js", "zero-words.js", "zero-vessels.js", "zero-scene.js", "zero-tv.js", "hero-cards.js", "ritual.js", "ritual-room-masks.js", "zero-room.js")),
    "на экране работают настоящие сцены: записки, комната «Маски», карточки героев")
-ok(order.index("fx.js") < order.index("zero-scene.js") < order.index("zero-tv.js") and order.index("fx.js") < order.index("hero-cards.js")
+ok(order.index("scene-kit.js") < order.index("zero-vessels.js") < order.index("zero-scene.js") and order.index("fx.js") < order.index("zero-scene.js") < order.index("zero-tv.js") and order.index("fx.js") < order.index("hero-cards.js")
    and order.index("ritual.js") < order.index("zero-room.js") and screen.index("zero-room.js") < screen.index("zero-screen.js"), "порядок загрузки: общее раньше сцен, сцены раньше экрана")
 ok(all(f in files for f in ("tv.css", "zero-scene.css", "hero-cards.css", "ritual.css", "ritual-rooms.css", "fx.css")), "стили телевизора и сцен подключены")
 tv_html = read("templates/tv.html")
@@ -65,6 +65,8 @@ ok(code == 200 and all(f in tab for f in ("session-zero.css", "zero-player.js", 
    "планшет — настоящая страница игрока: её стили и скрипт, ответы вместо сервера подключены раньше")
 ok(all(f'id="{i}"' in tab and f'id="{i}"' in tpl for i in ("zp", "zp-stage", "zp-live")) and all(c in tab and c in tpl for c in ("zp-head", "zp-eyebrow", "zp-title", "zp-foot")),
    "разметка планшета — та же, что у страницы записок на сайте")
+need = set(re.findall(r"getElementById\('([\w-]+)'\)", read("static/zero-player.js")))
+ok(need and all(f'id="{i}"' in tab and f'id="{i}"' in tpl for i in need), "на планшете репетиции есть все места, которые заполняет страница игрока")
 tab_js = read("animation-lab/zero-tablet.js")
 ok("lab:state" in tab_js and "lab:slip" in tab_js and "now.tablet(" in tab_js and "XMLHttpRequest" not in tab_js,
    "записка с планшета уходит движку репетиции, а не на сервер")
@@ -117,7 +119,8 @@ ok(S["bowl"]["title"] and "<svg" in S["bowl"]["sign"], "у вымышленно�
 # ---------- настоящая нулевая сессия: форма ответов та же ----------
 x("DELETE FROM characters WHERE campaign_id = ?", (cid,))
 x("DELETE FROM campaign_members WHERE campaign_id = ?", (cid,))
-x("UPDATE campaigns SET zero = ? WHERE id = ?", (json.dumps({"prologue": True, "class_repeat": False, "race_repeat": False, "mystery": True, "room": "masks"}), cid))
+x("UPDATE campaigns SET zero = ? WHERE id = ?", (json.dumps({"prologue": True, "class_repeat": False, "race_repeat": False, "mystery": True, "room": "masks",
+                                                                 "vessel": "bowl", "back": "moons"}), cid))
 NAMES = ("Ярослава", "Доброгнев", "Светозар")
 PICK = {"Ярослава": ("fighter", "elf", "wood"), "Доброгнев": ("fighter", "dwarf", "hill"), "Светозар": ("rogue", "elf", "high")}
 P = {n: client(n) for n in NAMES}
@@ -152,6 +155,7 @@ post("Ярослава", URL + "/slip", value="fighter")
 same(S["playerBowl"], player("Ярослава"), "планшет: записка в чаше")
 same(S["playerBowl"]["me"], player("Ярослава")["me"], "планшет: своя записка в чаше")
 same(S["bowl"], state()["zero"], "чаша")
+ok(S["bowl"]["vessel"] == state()["zero"]["vessel"] == "bowl", "место для записок — то, что задано")
 same(S["bowl"]["event"], state()["zero"]["event"], "событие «записка упала»")
 for n in NAMES[1:]:
     post(n, URL + "/slip", value=PICK[n][0])
@@ -218,6 +222,7 @@ for n in NAMES:
 real = state()
 same(S["cardsRoom"], real["zero"], "финал комнаты")
 same(S["deck"], real["cards"], "колода")
+ok(S["deck"]["back"] == real["cards"]["back"] == "moons", "и рубашка карточек тоже")
 same(S["deck"]["list"][0], real["cards"]["list"][0], "карточка «?»")
 ok(all(c["kind"] == "join" and c["hero"] is None and c["cell"] is None for c in real["cards"]["list"]), "(у сервера при загадке карточки тоже без героя)")
 ok(real["zero"]["out_ms"] == REAL["roomOut"] == S["cardsRoom"]["out_ms"], "финал комнаты длится столько же")

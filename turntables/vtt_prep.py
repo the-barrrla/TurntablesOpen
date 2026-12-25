@@ -40,6 +40,8 @@ THRESHOLDS = {1: (25, 50, 75, 100), 2: (50, 100, 150, 200), 3: (75, 150, 225, 40
               18: (2100, 4200, 6300, 9500), 19: (2400, 4900, 7300, 10900), 20: (2800, 5700, 8500, 12700)}
 MULTS = (.5, 1, 1.5, 2, 2.5, 3, 4, 5)
 LEVELS = ("Пустяковый", "Лёгкий", "Средний", "Сложный", "Смертельный")
+MEANS = ("Отряд почти ничего не потратит.", "Отряд победит и потратит немного сил.", "Будет пара опасных моментов, пригодится лечение.",
+         "Слабые герои могут упасть, есть небольшой риск смерти.", "Кто-то из героев может погибнуть, отряд может проиграть.")      # Руководство Мастера, гл. 3
 CR_XP = {"0": 10, "1/8": 25, "1/4": 50, "1/2": 100, "1": 200, "2": 450, "3": 700, "4": 1100, "5": 1800, "6": 2300, "7": 2900, "8": 3900,
          "9": 5000, "10": 5900, "11": 7200, "12": 8400, "13": 10000, "14": 11500, "15": 13000, "16": 15000, "17": 18000, "18": 20000,
          "19": 22000, "20": 25000, "21": 33000, "22": 41000, "23": 50000, "24": 62000, "25": 75000, "26": 90000, "27": 105000,
@@ -63,6 +65,18 @@ def difficulty(xps, levels):
     th = [sum(THRESHOLDS[max(1, min(20, lv))][k] for lv in levels) for k in range(4)]
     rank = sum(1 for t in th if levels and adj >= t)
     return {"total": total, "mult": mult, "adjusted": adj, "thresholds": th, "rank": rank, "word": LEVELS[rank] if levels and xps else ""}
+
+
+def scale(d, levels, unknown=()):
+    """Расчёт difficulty() → данные шкалы в окнах начала боя (static/combat-setup.js): ступени с порогами, место отметки, чем посчитано.
+    unknown — враги без опасности: в расчёт не вошли, Мастер видит их по именам."""
+    th, rank = d["thresholds"], d["rank"]
+    low = th[rank - 1] if rank else 0
+    top = th[rank] if rank < 4 else 2 * th[3]                                   # у «Смертельного» верха нет: край шкалы — двойной порог
+    return {"steps": [{"word": w, "from": spaced(t)} for w, t in zip(LEVELS, [0] + th)], "rank": rank, "word": d["word"],
+            "mean": MEANS[rank] if d["word"] else "", "at": round(min(1, max(0, (d["adjusted"] - low) / (top - low))), 3) if top > low else 0,
+            "total": spaced(d["total"]), "mult": fmt_mult(d["mult"]), "adjusted": spaced(d["adjusted"]),
+            "levels": sorted(levels), "unknown": list(dict.fromkeys(unknown))}
 
 
 def spaced(n):
@@ -197,18 +211,20 @@ def install(a, K):
         except (TypeError, ValueError):
             return None
 
-    def encounter(m, c, ids=None):
-        """Враги — фишки существ стороны «враг» (выбранные или все на поле); герои — стоящие на поле, а если их нет — живые герои кампании."""
+    def encounter(m, c, ids=None, fight=False):
+        """Враги — фишки существ стороны «враг» (выбранные или все на поле); герои — стоящие на поле, а если их нет — живые герои кампании.
+        fight — окно «Начать бой на поле»: считаются только отмеченные в нём герои и напарники."""
         db, mid = get_db(), m["id"]
         toks = [dict(r) for r in db.execute("SELECT * FROM vtt_tokens WHERE map_id = ? ORDER BY id", (mid,))]
-        picked = [t for t in toks if t["id"] in ids] if ids else toks
-        foes, skipped, by = [], 0, {}
+        picked = [t for t in toks if t["id"] in ids] if ids or fight else toks
+        foes, skipped, by, unknown = [], 0, {}, []
         for t in picked:
             if t["side"] != "enemy" or t["actor"].startswith(("pc:", "npc:")):
                 continue
             xp = mon_xp(t["monster"])
             if xp is None:
                 skipped += 1
+                unknown.append(t["name"])
                 continue
             foes.append(xp)
             row = by.setdefault(t["name"], {"name": t["name"], "n": 0, "xp": xp})
@@ -216,8 +232,15 @@ def install(a, K):
         chars = {ch["id"]: ch for ch in a.load_characters("c.campaign_id = ?", (m["campaign_id"],)) if ch["status"] == "alive"}
         here = [int(t["actor"][3:]) for t in toks if t["actor"].startswith("pc:") and int(t["actor"][3:]) in chars]
         on_field = bool(here)
-        levels = [int(chars[i]["calc"].get("level") or 1) for i in (here if here else chars)]
+        if fight:
+            here = [int(t["actor"][3:]) for t in picked if t["actor"].startswith("pc:") and int(t["actor"][3:]) in chars]
+        levels = [int(chars[i]["calc"].get("level") or 1) for i in (here if here or fight else chars)]
+        if fight:                                                               # напарник считается за персонажа, как в окне на «Отряде»
+            pals = {t["actor"] for t in picked}
+            levels += [p["lv"] for r, p in a.party_pals(m["campaign_id"]) if f"npc:{r['id']}" in pals]
         d = difficulty(foes, levels)
+        if fight:
+            d["scale"] = scale(d, levels, unknown) if foes or unknown else None
         d.update(ok=True, enemies=list(by.values()), count=len(foes), heroes=len(levels), levels=sorted(levels), on_field=on_field, skipped=skipped)
         if not foes:
             d["text"] = "Врагов из бестиария на поле нет, считать нечего." if not ids else "Среди выбранных нет врагов из бестиария."
@@ -238,7 +261,8 @@ def install(a, K):
             ids = {int(i) for i in json.loads(request.args.get("ids") or "[]")}
         except (ValueError, TypeError):
             ids = set()
-        return encounter(m, c, ids or None)
+        fight = request.args.get("fight") == "1"
+        return encounter(m, c, ids if fight else ids or None, fight)
 
     K.encounter = encounter
 

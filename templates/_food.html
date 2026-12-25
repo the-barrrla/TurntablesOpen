@@ -1,0 +1,92 @@
+{# Еда и вода на «Отряде» (turntables/food.py): плашки у часов, карточка героя, строка ужина в «Отдыхе», окна.
+   Окна наполняет static/food.js из /campaign/<id>/food.json, поэтому они лежат вне #live-root. Стили — static/food.css. #}
+
+{% macro food_chips(cid, fc) %}{# у часов: «Ужин 27 из 40» всем, место и вода — Мастеру; игроку только «Воды рядом нет» #}
+{% if fc.on %}<button type="button" class="map-chip fd-chip{{ ' is-low' if fc.miss }}" data-food-open>{{ icon('u-food') }} Ужин <b>{{ fc.text }}</b></button>{% endif %}
+{% if is_admin %}
+<details class="menu fd-place">
+  <summary class="map-chip{{ ' is-low' if fc.wet and not fc.water }}" title="Где отряд и есть ли рядом вода">{{ icon('u-pin') }} {{ fc.place }}{% if fc.wet %}<span class="fd-wet">{{ icon('u-water') }} {{ 'вода есть' if fc.water else 'воды нет' }}{{ ', жарко' if fc.hot }}</span>{% endif %}</summary>
+  <div class="dropdown fd-menu">
+    <p class="fd-menu-h">Где отряд</p>
+    {% for p in food_places %}<button type="button" class="linkbtn" data-food-do="place" data-id="{{ p[0] }}">{{ icon(p[2]) }} {{ p[1] }}<small>{{ 'вода есть' if p[3] else 'воды нет' }}</small></button>{% endfor %}
+    <button type="button" class="linkbtn" data-food-do="place" data-id="">{{ icon('u-map') }} Как на карте</button>
+    {% if fc.wet %}
+    <button type="button" class="linkbtn fd-menu-sep" data-food-do="water">{{ icon('u-water') }} {{ 'Воды рядом нет' if fc.water else 'Вода рядом есть' }}</button>
+    <button type="button" class="linkbtn" data-food-do="hot">{{ icon('u-sun') }} {{ 'Не жарко' if fc.hot else 'Жарко' }}</button>
+    {% endif %}
+  </div>
+</details>
+{% elif fc.wet and not fc.water %}<span class="map-chip is-low">{{ icon('u-water') }} Воды рядом нет</span>{% endif %}
+{% endmacro %}
+
+{% macro tavern_window(cid) %}
+<dialog class="modal fd-dlg" id="tavern-dlg" aria-labelledby="tavern-dlg-t" data-tavern-url="{{ url_for('tavern_json', cid=cid) }}" data-csrf="{{ csrf_token() }}">
+  <div class="fd-h"><h2 id="tavern-dlg-t">{{ icon('u-home') }} <span data-tavern-title>Таверна</span></h2><span class="fd-purse" data-tavern-purse></span><button type="button" class="rq-dlg-x" data-close-dialog aria-label="Закрыть">×</button></div>
+  <div data-tavern></div>
+</dialog>
+<script src="{{ asset('tavern.js') }}" defer></script>
+{% endmacro %}
+
+{% macro food_rest(fc) %}{# «Отдых» → «Долгий»: что в котле #}
+{% if fc and fc.on %}
+<div class="fd-rest{{ ' is-low' if fc.miss }}">{{ icon('u-food') }}<span>Ужин <b>{{ fc.text }}</b></span><button type="button" class="btn btn-ghost" data-food-open>{{ 'Собрать' if fc.miss else 'Посмотреть' }}</button></div>
+{% endif %}
+{% endmacro %}
+
+{% macro ticks(list) %}<span class="fd-pips" aria-hidden="true">{% for t in list %}<i class="{{ 'on' if t == 1 else 'h' if t else '' }}"></i>{% endfor %}</span>{% endmacro %}
+
+{% macro lot_age(x) %}{% if x.fresh is not none %}<span class="fd-age{{ ' w' if x.fresh <= 1 }}" aria-hidden="true">{% for i in range(5) %}<i{% if i < x.fresh %} class="on"{% endif %}></i>{% endfor %}</span>{% endif %}<span class="{{ 'fd-bad' if x.bad }}">{{ x.left }}</span>{% endmacro %}
+
+{% macro food_hero(f, hero, can) %}{# вкладка «Герой»: видят игрок героя и Мастер #}
+<section class="card fd-card" id="hero-food">
+  <div class="fd-now">
+    <h2>{{ icon('u-food') }} {{ 'Еда и вода' if f.water else 'Еда' }}</h2>
+    {% if f.skip %}<p class="muted">Не ест и не пьёт{% if f.why and not f.why.startswith('не ест') %}: {{ f.why }}{% endif %}.</p>{% endif %}
+    {% if not f.skip %}<dl class="fd-stats">
+      {% if f.on %}
+      <div><dt>Сегодня съедено</dt><dd><b>{{ f.ate }}</b> из {{ f.norm }}</dd><dd class="fd-line" aria-hidden="true"><i class="day" style="width:{{ f.pct }}%"></i></dd></div>
+      <div{% if f.off >= f.lim %} class="is-low"{% endif %}><dt>Без еды</dt><dd>{% if f.off %}<b>{{ f.off_text.split(' ')[0] }}</b> {{ f.off_text.split(' ')[1:]|join(' ') }} из {{ f.lim }}{% else %}<b>0</b> дней из {{ f.lim }}{% endif %}</dd><dd>{{ ticks(f.ticks) }}</dd></div>
+      <div><dt>Еды в сумке</dt><dd><b>{{ f.pts }}</b>{{ ' ' ~ f.unit if f.unit }}</dd><dd class="fd-sub">{{ ('на ' ~ f.days) if f.days else 'и на полдня не хватит' if f.rows else 'пусто' }}</dd></div>
+      {% endif %}
+      {% if f.water %}<div><dt>Вода с собой</dt><dd><b>{{ f.water.have.split(' ')[0] }}</b> {{ f.water.have.split(' ')[1:]|join(' ') }}</dd><dd class="fd-line" aria-hidden="true"><i class="wet" style="width:{{ f.water.p }}%"></i></dd></div>{% endif %}
+    </dl>{% endif %}
+    {% if f.sick %}<p class="fd-sick">{{ icon('u-poison') }} Отравление едой до утра</p>{% endif %}
+  </div>
+  {% if f.on %}
+  <div class="fd-bag">
+    <h2>{{ icon('u-backpack') }} Еда в сумке</h2>
+    {% if f.rows %}
+    <ul class="fd-rows">
+      {% for r in f.rows %}{% set bad = r.lots|selectattr('bad')|list %}{% set all_bad = bad|length == r.lots|length %}
+      <li>
+        <span class="fd-ic">{% if r.lots[0].s %}<img src="{{ r.lots[0].s }}" alt="">{% elif r.lots[0].i %}<svg aria-hidden="true"><use href="{{ r.lots[0].i }}"/></svg>{% else %}{{ icon('u-food') }}{% endif %}</span>
+        <span class="fd-n"><b>{{ r.name }}{% if r.qty > 1 %} ×{{ r.qty }}{% endif %}</b>{% if r.lots|length == 1 %}<small>{{ lot_age(r.lots[0]) }}</small>{% endif %}{% if r.q >= 3 %}<small class="fd-q">{{ food_quality[r.q - 1][1] }}</small>{% endif %}</span>
+        {% if f.mode == 'rations' %}<span></span>{% else %}<span class="fd-sat"><small>сытость</small><span class="fd-pts">{{ r.pts }}</span></span>{% endif %}
+        {% if can %}<span class="fd-acts">
+          {% if not all_bad or f.bad != 'no' %}<button type="button" class="btn btn-small{{ ' btn-ghost' }}" data-food-do="eat" data-id="{{ r.eat }}" data-who="pc:{{ hero.id }}"{% if all_bad %} data-food-sure="Это испорчено. Съесть всё равно?" data-food-yes="Съесть"{% endif %}>Съесть</button>{% endif %}
+          {% if bad %}{% if f.clean %}<button type="button" class="btn btn-small btn-ghost" data-food-do="purify" data-id="{{ bad[0].id }}">Очистить</button>{% endif %}<button type="button" class="btn btn-small btn-ghost" data-food-do="drop" data-id="{{ bad[0].id }}">Выбросить</button>{% endif %}
+          {% if f.others and not all_bad %}<details class="menu fd-give"><summary class="btn btn-small btn-ghost">Отдать</summary><div class="dropdown fd-menu">{% for o in f.others %}<button type="button" class="linkbtn" data-food-do="give" data-id="{{ r.eat }}" data-to="{{ o.key }}" data-n="1">{{ icon('u-user') }} {{ o.name }}</button>{% endfor %}</div></details>{% endif %}
+        </span>{% endif %}
+        {% if r.lots|length > 1 %}<ul class="fd-lots">{% for x in r.lots %}<li><b>×{{ x.have }}</b>{{ lot_age(x) }}</li>{% endfor %}</ul>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="muted">Еды в сумке нет.</p>{% endif %}
+  </div>
+  {% endif %}
+</section>
+{% endmacro %}
+
+{% macro food_windows(cid) %}
+<dialog class="modal fd-dlg" id="food-dlg" aria-labelledby="food-dlg-t" data-food-url="{{ url_for('food_json', cid=cid) }}" data-food-post="{{ url_for('food_do', cid=cid) }}" data-csrf="{{ csrf_token() }}">
+  <div class="fd-h"><h2 id="food-dlg-t">{{ icon('u-food') }} <span data-food-title>Ужин отряда</span></h2><button type="button" class="rq-dlg-x" data-close-dialog aria-label="Закрыть">×</button></div>
+  <div data-food-body></div>
+</dialog>
+{% if is_admin %}
+<dialog class="modal fd-dlg fd-due" id="food-due-dlg" aria-labelledby="food-due-t">
+  <div class="fd-h"><h2 id="food-due-t">{{ icon('u-food') }} <span data-food-due-title>Отряд недоел</span></h2><button type="button" class="rq-dlg-x" data-close-dialog aria-label="Закрыть">×</button></div>
+  <div data-food-due></div>
+</dialog>
+{% endif %}
+<script src="{{ asset('food.js') }}" defer></script>
+{% endmacro %}

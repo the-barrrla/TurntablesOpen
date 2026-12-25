@@ -1,0 +1,22 @@
+{# Покровитель глазами отряда: только то, что собрала pub() (turntables/group_patron.py) #}
+{% import "_factions.html" as F with context %}
+{% macro mark(p, cls='') -%}
+{% if p.pic %}<img class="gpt-face{{ ' ' ~ cls if cls }}" src="{{ p.pic }}" alt="" width="100" height="100" loading="lazy">{% else %}{{ F.crest(p.crest, '', cls) }}{% endif %}
+{%- endmacro %}
+
+{% macro card(p, jobs=True) -%}
+<article class="gpt-card{{ ' offer' if p.offer }}">
+  <header class="gpt-top">{{ mark(p, 'big') }}
+    <div class="fcn-what">{% if p.offer %}<small class="gpt-tag">Предлагает службу</small>{% endif %}
+      <b class="gpt-name">{% if p.url %}<a href="{{ p.url }}">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}</b>
+      {% if p.word and not p.offer %}<span class="gpt-rel">{{ F.word(p.t, p.word) }}{{ F.notches(p.t, p.word) }}</span>{% endif %}</div></header>
+  {% if p.pay or p.contact %}<dl class="gpt-facts">
+    {% if p.pay %}<div><dt>{{ 'Взнос' if p.pay_we else 'Плата' }}</dt><dd><b>{{ p.pay }}</b>{% if p.pay_left %}<small>{{ p.pay_left }}</small>{% endif %}</dd></div>{% endif %}
+    {% if p.contact %}<div><dt>Связной</dt><dd><b>{% if p.contact.url %}<a href="{{ p.contact.url }}">{{ p.contact.name }}</a>{% else %}{{ p.contact.name }}{% endif %}</b>{% if p.contact.role %}<small>{{ p.contact.role }}</small>{% endif %}</dd></div>{% endif %}
+  </dl>{% endif %}
+  {% if p.tasks and jobs %}<h3 class="gpt-h">Поручено</h3><ul class="gpt-jobs">{% for t in p.tasks %}<li><a href="{{ t.url }}">{{ icon('u-scroll') }}<span class="fcn-what"><b>{{ t.title }}</b>{% if t.left or t.prize %}<small>{% if t.left %}<span{% if t.over %} class="gpt-late"{% endif %}>{{ t.left }}</span>{% endif %}{{ ' · ' if t.left and t.prize }}{{ t.prize }}</small>{% endif %}</span></a></li>{% endfor %}</ul>{% endif %}
+  {% if p.gives %}<h3 class="gpt-h">Что даёт</h3><ul class="gpt-gives">{% for x in p.gives %}<li>{{ icon(x.icon) }}<span>{{ x.t }}</span></li>{% endfor %}</ul>{% endif %}
+  {% if p.wants %}<h3 class="gpt-h">Чего ждёт</h3><p>{{ p.wants }}</p>{% endif %}
+  {% if p.secret %}<h3 class="gpt-h">Настоящая цель</h3><p class="gpt-secret">{{ p.secret }}</p>{% endif %}
+</article>
+{%- endmacro %}

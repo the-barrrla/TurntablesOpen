@@ -12,7 +12,7 @@ vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'static', 'vtt-geom.j
 const G = sandbox.VTTGeom;
 const data = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'vtt_geom.json'), 'utf8'));
 const FN = {cell_of: 'cellOf', cell_center: 'cellCenter', cells_dist: 'cellsDist', line_cells: 'lineCells', snap: 'snap', space_cells: 'spaceCells',
-  gap: 'gap', path_cells: 'pathCells', path_cost: 'pathCost', feet: 'feet', in_shape: 'inShape', fog_closed: 'fogClosed', shape_center: 'shapeCenter',
+  gap: 'gap', rise: 'rise', path_cells: 'pathCells', path_cost: 'pathCost', feet: 'feet', in_shape: 'inShape', fog_closed: 'fogClosed', shape_center: 'shapeCenter',
   seg_hit: 'segHit', seg_dist: 'segDist', space_offs: 'spaceOffs', step_wall: 'stepWall', path_wall: 'pathWall', aoe_cells: 'aoeCells'};
 const plain = v => JSON.parse(JSON.stringify(v));
 function close(a, b, where) {

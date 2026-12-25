@@ -23,7 +23,7 @@
 .wd-shock h2 { color: var(--accent2); }
 .wd-hit { display: block; }
 .wd-hit b { font-size: 1.7em; line-height: 1; color: var(--red); }
-.wd-half { position: relative; display: block; height: 10px; margin: .6em 0 .35em; border-radius: var(--r-pill); background: var(--input); box-shadow: inset 0 0 0 1px var(--border); overflow: hidden; }
+.wd-half { position: relative; display: block; height: 10px; margin: .6em 0 .35em; border-radius: var(--r-pill); background: var(--well); box-shadow: inset 0 0 0 1px var(--border); overflow: hidden; }
 .wd-half i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, color-mix(in srgb, var(--red) 55%, #000), var(--red)); }
 .wd-half u { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: var(--accent2); }
 .wd-queue { display: flex; justify-content: center; align-items: center; gap: .5em; margin: 0 0 .8em; font-size: var(--fs-xs); color: var(--muted); }
@@ -95,14 +95,14 @@
 .wd-dots { display: flex; flex-wrap: wrap; align-items: center; gap: .3em .6em; margin: .7em 0; font-size: var(--fs-xs); color: var(--muted); }
 .rq-form .wd-dots { justify-content: center; }
 .wd-dots-r { display: inline-flex; gap: .3em; }
-.wd-dots-r i { width: .9em; height: .9em; border-radius: 50%; border: 1px solid var(--border); background: var(--input); }
+.wd-dots-r i { width: .9em; height: .9em; border-radius: 50%; border: 1px solid var(--border); background: var(--well); }
 .wd-dots-r i.on { background: var(--green); border-color: var(--green); }
 .wd-sheet { border-color: color-mix(in srgb, var(--red) 40%, var(--border)); }
 .wd-sheet h2 .ic { color: var(--red); }
 .wd-list { list-style: none; margin: .8em 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(22em, 100%), 1fr)); gap: 1.2em; }
 .wd-w { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 1em; align-items: start; }
-.wd-w-fig { height: 172px; padding: 6px 0; border-radius: var(--r-md); background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--red) 24%, transparent), var(--input) 75%); display: grid; justify-content: center; overflow: hidden; }
-.wd-w.mild .wd-w-fig { background: var(--input); }
+.wd-w-fig { height: 172px; padding: 6px 0; border-radius: var(--r-md); background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--red) 24%, transparent), var(--well) 75%); display: grid; justify-content: center; overflow: hidden; }
+.wd-w.mild .wd-w-fig { background: var(--well); }
 .wd-w-n { display: block; font-family: var(--font-head); font-size: var(--fs-xl); line-height: 1.15; color: var(--accent2); }
 .wd-w-from { display: block; margin-top: .2em; color: var(--muted); }
 .wd-w ul { list-style: none; margin: .5em 0; padding: 0; display: grid; gap: .3em; line-height: 1.35; }

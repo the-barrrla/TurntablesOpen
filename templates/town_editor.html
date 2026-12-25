@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{# Редактор города и деревни: во весь экран, оболочка — как у карты мира (static/worldmap.css), своё — static/townmap.css.
+   Данные и геометрия — static/townmap/town.js, генератор — gen.js, рисование — draw.js, инструменты — editor.js, начало — start.js.
+   Сервер — turntables/town_map.py. #}
+{% block title %}{{ m.title if m else 'Новый город' }} · Редактор города{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('worldmap.css') }}"><link rel="stylesheet" href="{{ asset('townmap.css') }}"><link rel="stylesheet" href="{{ asset('maplabels.css') }}">
+{% for f in fonts %}<link rel="stylesheet" href="{{ asset('fonts/fam-' ~ f ~ '.css') }}">
+{% endfor %}{% endblock %}
+{% block content %}
+<div class="wm-page tm-page" data-tm>
+  <script type="application/json" data-tm-cfg>{{ cfg|tojson }}</script>
+  <h1 class="sr-only">Редактор города</h1>
+  <header class="wm-top">
+    <a class="icon-btn" href="{{ cfg.back }}" data-wm-back aria-label="К карте кампании" data-tip="К карте кампании">←</a>
+    <input class="wm-name" data-wm-name maxlength="80" value="{{ cfg.title }}" placeholder="Название города" aria-label="Название города" autocomplete="off">
+    <span class="wm-state" data-wm-state role="status"></span>
+    <button type="button" class="btn btn-small btn-ghost wm-style" data-wm-style aria-haspopup="dialog">{{ icon('u-palette') }} <span data-wm-style-t>Стиль</span></button>
+    <button type="button" class="icon-btn" data-wm-undo aria-label="Отменить" data-tip="Отменить (Ctrl+Z)" disabled>{{ icon('u-undo') }}</button>
+    <button type="button" class="icon-btn wm-redo" data-wm-redo aria-label="Вернуть" data-tip="Вернуть (Ctrl+Shift+Z)" disabled>{{ icon('u-undo') }}</button>
+    <button type="button" class="btn btn-small" data-wm-done>Готово</button>
+  </header>
+  <nav class="wm-rail" data-wm-rail role="tablist" aria-label="Инструменты"></nav>
+  <div class="wm-opts" data-wm-opts></div>
+  <div class="wm-stage" data-wm-stage tabindex="0" aria-label="Город: рисуйте мышью, пальцем или пером; масштаб колесом или двумя пальцами">
+    <div class="wm-world">
+      <canvas class="wm-map"></canvas>
+      <canvas class="wm-near" hidden></canvas>
+      <div class="tm-pins" aria-hidden="true"></div>
+    </div>
+    <canvas class="wm-over"></canvas>
+    <div class="wm-zoom">
+      <button type="button" class="icon-btn" data-wm-hand aria-pressed="false" aria-label="Двигать карту" data-tip="Двигать карту (пробел)">{{ icon('u-hand') }}</button>
+      <button type="button" class="icon-btn" data-wm-z="in" aria-label="Приблизить">+</button>
+      <button type="button" class="icon-btn" data-wm-z="out" aria-label="Отдалить">−</button>
+      <button type="button" class="icon-btn" data-wm-z="fit" aria-label="Весь город" data-tip="Весь город">⤢</button>
+    </div>
+    <p class="wm-hint" data-wm-hint role="status"></p>
+    <section class="wm-pop" data-wm-pop hidden aria-label="Свойства"></section>
+    <aside class="wm-side" data-wm-side hidden></aside>
+  </div>
+  <datalist id="wm-articles">{% for t in titles %}<option value="{{ t }}">{% endfor %}</datalist>
+  <datalist id="tm-streets"></datalist>
+  <dialog class="modal modal-lg wm-dlg" data-wm-styles aria-labelledby="wm-styles-t">
+    <h2 id="wm-styles-t">Стиль карты</h2>
+    <div class="wm-tiles wm-style-tiles" role="radiogroup" aria-labelledby="wm-styles-t">
+      {% for k, n in styles %}<button type="button" role="radio" class="wm-tile" data-ms="{{ k }}" aria-checked="false"><canvas width="400" height="250"></canvas><span>{{ n }}</span></button>{% endfor %}
+    </div>
+    <div class="row cm-dlg-foot"><button type="button" class="btn" data-close-dialog>Готово</button></div>
+  </dialog>
+  <dialog class="modal modal-lg wm-dlg tm-start" data-tm-start aria-labelledby="tm-start-t">
+    <h2 id="tm-start-t">Какой город построить</h2>
+    <div class="tm-set">
+      <div class="tm-f"><span>Размер</span><div class="wm-seg" role="group" aria-label="Размер" data-set="size"></div></div>
+      <div class="tm-f"><span>Вода</span><div class="wm-seg" role="group" aria-label="Вода" data-set="water"></div></div>
+      <div class="tm-f"><span>Укрепления</span><div class="wm-seg" role="group" aria-label="Укрепления" data-set="wall"></div></div>
+    </div>
+    <div class="wm-tiles tm-tiles" role="radiogroup" aria-labelledby="tm-start-t" data-tm-tiles></div>
+    <div class="wm-start-row">
+      <button type="button" class="btn btn-ghost" data-tm-again>{{ icon('u-dice') }} Другие варианты</button>
+      <button type="button" class="btn btn-ghost" data-tm-empty>Пустая карта</button>
+      <button type="button" class="btn btn-ghost" data-tm-file>{{ icon('u-folder') }} Из файла</button>
+    </div>
+    <div class="tm-set tm-last">
+      <label>Название <span class="tm-with"><input data-tm-title maxlength="80" autocomplete="off"><button type="button" class="icon-btn" data-tm-name aria-label="Придумать название" data-tip="Придумать название">{{ icon('u-dice') }}</button></span></label>
+      <label>Кто здесь живёт <select data-tm-folk>{% for k, n in cfg.races %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select></label>
+    </div>
+    <p class="wm-err" data-tm-err role="alert" hidden></p>
+    <div class="row cm-dlg-foot"><label class="switch tm-sw"><input type="checkbox" data-tm-names checked><span class="slider"></span> Сразу назвать таверны, лавки и храмы</label><button type="button" class="btn btn-ghost" data-tm-no>Отмена</button><button type="button" class="btn" data-tm-go>Построить</button></div>
+  </dialog>
+  <input type="file" data-tm-pick accept=".town,.json,.gz" hidden>
+  <div class="wm-wait" data-wm-wait hidden role="status"><div class="wm-wait-in"><b data-wm-wait-t></b><progress max="1" value="0" data-wm-wait-p></progress></div></div>
+</div>
+<script src="{{ asset('panzoom.js') }}"></script>
+<script src="{{ asset('mapfonts.js') }}"></script>
+<script src="{{ asset('mapfonts-pick.js') }}"></script>
+<script src="{{ asset('townmap/town.js') }}"></script>
+<script src="{{ asset('townmap/gen.js') }}"></script>
+<script src="{{ asset('townmap/draw.js') }}"></script>
+<script src="{{ asset('townmap/editor.js') }}"></script>
+<script src="{{ asset('townmap/start.js') }}"></script>
+{% endblock %}

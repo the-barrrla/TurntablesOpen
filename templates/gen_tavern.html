@@ -104,6 +104,19 @@
 </section>
 {% endif %}
 
+{% if res %}
+<section class="card gn-res" id="menu" aria-label="Меню для игроков">{# свои блюда, цены, качество и сытость: turntables/food_tavern.py #}
+  <h2>{{ icon('u-food') }} Меню для игроков</h2>
+  <form method="post" action="{{ url_for('taverns', cid=c.id) }}" class="fdt-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="title" value="{{ res.title }}"><input type="hidden" name="back" value="{{ request.full_path }}">
+    {% with rows = kitchen %}{% include "_tavern_rows.html" %}{% endwith %}
+    <div class="fd-foot"><a class="btn btn-ghost" href="{{ url_for('taverns', cid=c.id) }}">Все меню</a>
+      <span class="fdt-acts"><button class="btn btn-ghost">Сохранить меню</button><button class="btn" name="open" value="1">Открыть игрокам</button></span></div>
+  </form>
+</section>
+{% endif %}
+
 <details class="gn-tables">
   <summary>Таблицы таверны</summary>
   <p class="muted small">Все таблицы и цены — простые правила этого сайта, не из книг. Цены еды и питья — для выбранного заведения: харчевня вдвое дешевле таверны, гостиница втрое дороже.</p>

@@ -2,7 +2,7 @@
 выше и на 5/11/17 уровнях, область, накладываемое состояние и пометка — чего одной строкой чисел не сказать.
 
 Числа разбираются из русского текста карточки (static/spells.json), там, где разбор не понимает текст, их правит
-turntables/spell_numbers_data.py: все 514 сверены. Окно «Действие» они заполняют всегда; на карточке до отметки Мастера стоит «не проверено».
+turntables/spell_numbers_data.py: все 514 книжных сверены (у 246 homebrew числа заданы целиком). Окно «Действие» они заполняют всегда; на карточке до отметки Мастера стоит «не проверено».
 Проверенные и исправленные Мастером числа хранятся в базе (таблица spell_numbers) и заменяют разобранные.
 
 Подключение: install(app_module) — страница «Числа заклинаний» (/spells/numbers) и сохранение (/spell/<id>/numbers).
@@ -15,6 +15,7 @@ from flask import abort, flash, redirect, render_template, request, url_for
 from turntables import combat_rules as CR
 from turntables import dnd_data as D
 from turntables import spell_numbers_data as SD
+from turntables.spell_numbers_homebrew import HB, WITH_HIT
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS spell_numbers (       -- числа заклинаний, проверенные Мастером
@@ -189,17 +190,17 @@ def line(n, spell_level=0, dc=None, attack=None, slot=None, char_level=1):
     if n.get("save"):
         parts.append(f"Спасбросок {SHORT[n['save']]}" + (f" | Сл {dc}" if dc else ""))
     if d["dmg"]:
-        plus = "+мод" if n.get("mod") == "cast" else f"+{n['mod']}" if n.get("mod") else ""
+        dmg = d["dmg"] + "+мод" if n.get("mod") == "cast" else grow(d["dmg"], str(n["mod"])) if n.get("mod") else d["dmg"]
         many = f"стрел: {n['darts']}, каждая " if n.get("darts") else f"лучей: {n['rays']}, каждый " if (n.get("rays") or 0) > 1 else ""
-        parts.append(many + " + ".join(f"{spaced(x)} {CR.DTYPE_IN.get(t, 'урона')}" for x, t in [(d["dmg"] + plus, n.get("dt"))] + (n.get("parts") or [])))
+        parts.append(many + " + ".join(f"{spaced(x)} {CR.DTYPE_IN.get(t, 'урона')}" for x, t in [(dmg, n.get("dt"))] + (n.get("parts") or [])))
     if d["heal"]:
-        parts.append("лечение " + spaced(d["heal"] + (f"+{n['mod']}" if isinstance(n.get("mod"), int) and n["mod"] and not d["dmg"] else "")))
+        parts.append("лечение " + spaced(grow(d["heal"], str(n["mod"])) if isinstance(n.get("mod"), int) and n["mod"] and not d["dmg"] else d["heal"]))
     if n.get("half"):
         parts.append("половина при успехе")
     b = n.get("burst")
     if b:
         more = grow(b["dmg"], b["up"], slot - spell_level) if slot and spell_level and slot > spell_level else b["dmg"]
-        parts.append(f"взрыв {b['ft']} фт.: спасбросок {SHORT[b['save']]}" + (f", Сл {dc}" if dc else "") + f", {spaced(more)} {CR.DTYPE_IN[b['dt']]}")
+        parts.append(f"взрыв {b['ft']} фт.: спасбросок {SHORT[b['save']]}" + (f", Сл {dc}" if dc else "") + f", {spaced(more)} {CR.DTYPE_IN[b['dt']]}" + (", половина при успехе" if b.get("half") else ""))
         parts.append(f"+{spaced(b['up'])} к взрыву за круг выше")
     if n.get("shape"):
         parts.append(f"{SHAPES[n['shape']]} {n['ft']} фт." if n.get("ft") else SHAPES[n["shape"]])
@@ -225,6 +226,14 @@ def shown(n):
 AUTO = {sp["id"]: SD.fixed(sp["id"], parse(sp)) for sp in D.SPELLS}
 
 
+def aim_kind(sid, n):
+    """Кому достаётся заклинание по его числам n: self — цели нет, one — одна, many — сколько отметят, area — кто в области."""
+    sp = D.SPELLS_BY_ID.get(sid) or {}
+    nobody = (sp.get("range") or "").startswith("На себя") and not n.get("save") or n.get("when") == "hit" or sid in SD.NOBODY
+    area = n.get("save") and n.get("shape") and n.get("ft")
+    return n.get("aim") or ("many" if (n.get("rays") or 0) > 1 else "one" if n.get("atk") else "area" if area else "self" if nobody else "many")
+
+
 def burst_of(sid):
     """Взрыв сверх удара («Ледяной кинжал») или None. У своего заклинания на его основе кости взрыва — второй вид урона карточки."""
     sp = D.SPELLS_BY_ID.get(sid) or {}
@@ -235,7 +244,7 @@ def burst_of(sid):
 # урон наносит удар оружием («кары», «Громовой клинок», «Молниевая стрела»): крит удваивает и его. «Град шипов» — от спасброска
 HIT_RX = re.compile(r"\bвы[^.]{0,50}попад[аеё]\w*[^.]{0,60}атак|совершаете им рукопашную атаку|[Сс]овершите бросок атаки|"
                     r"следующей рукопашной атаки|совершаете бросок атаки")
-BY_HIT = {sp["id"] for sp in D.SPELLS if HIT_RX.search(sp.get("desc") or "") or parse(sp)["atk"]} - {"hail-of-thorns"}
+BY_HIT = {sp["id"] for sp in D.SPELLS if not sp.get("hb") and (HIT_RX.search(sp.get("desc") or "") or parse(sp)["atk"])} - {"hail-of-thorns"} | WITH_HIT
 
 
 def can_crit(sid, nums=None):
@@ -245,7 +254,8 @@ def can_crit(sid, nums=None):
 
 
 # урон наносит попадание или само заклинание, а спасбросок — только от отравления, ослепления, падения: при успехе урон весь
-KEEP = {"ray-of-sickness", "blinding-smite", "staggering-smite", "thunderous-smite", "wrathful-smite", "heat-metal", "feeblemind", "mental-prison"}
+KEEP = {"ray-of-sickness", "blinding-smite", "staggering-smite", "thunderous-smite", "wrathful-smite", "heat-metal", "feeblemind", "mental-prison"} | {
+    sid for sid, n in HB.items() if n.get("keep")}
 
 
 def save_keeps(sid, nums=None):
@@ -288,10 +298,9 @@ def install(a):
 
     def aim_of(sid):
         """Кому достаётся заклинание — окну «Действие»: {"aim": self | one | many | area, "side": "ally" у помощи своим, "area": «сфера 20 фт.»}."""
-        sp, n = D.SPELLS_BY_ID.get(sid) or {}, (numbers(sid) or {}).get("data") or {}
+        n = (numbers(sid) or {}).get("data") or {}
         shape = f"{SHAPES[n['shape']]} {n['ft']} фт." if n.get("shape") and n.get("ft") else ""
-        nobody = (sp.get("range") or "").startswith("На себя") and not n.get("save") or n.get("when") == "hit" or sid in SD.NOBODY
-        aim = n.get("aim") or ("many" if (n.get("rays") or 0) > 1 else "one" if n.get("atk") else "area" if n.get("save") and shape else "self" if nobody else "many")
+        aim = aim_kind(sid, n)
         return {"aim": aim, "side": n.get("side") or ("ally" if n.get("heal") else ""), "area": shape if aim == "area" else ""}
 
     a.spell_aim_of = aim_of

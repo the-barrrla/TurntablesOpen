@@ -153,8 +153,9 @@ def where(rows, multi):
 
 # ---------------------------------------------------------------- хиты
 def hit_dice(data):
-    """{уровень героя: кость хитов класса, который на нём рос}."""
-    return {lv: _D().CLASSES_BY_ID[cid]["hit_die"] for lv, cid in enumerate(multiclass.full_path(data), 1)}
+    """{уровень героя: кость хитов класса, который на нём рос}. Класса, которого сайт не знает (свой класс убрали), здесь нет."""
+    known = _D().CLASSES_BY_ID
+    return {lv: known[cid]["hit_die"] for lv, cid in enumerate(multiclass.full_path(data), 1) if cid in known}
 
 
 def no_roll(data):

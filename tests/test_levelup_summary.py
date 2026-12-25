@@ -3,7 +3,9 @@
 import json
 from common import *  # noqa: F401,F403
 import seed  # noqa: F401  (Мастер gm, игроки pl и pl2 с героями)
+from turntables import classes_data as C
 from turntables import dnd_data as D
+from turntables import subclasses_data
 
 gm = seed.gm
 cid = seed.cid
@@ -29,7 +31,7 @@ ok(rows["Максимум хитов"][0] == D.compute({"class": "monk", "level"
 ok(len(rows) == len(s["rows"]), "строки сводки не повторяются")
 
 s, rows = summary(**{"class": "wizard", "level": 2, "spell_ids": []})
-ok(rows["Ячейки 1 круга"] == (3, 4) and rows["Ячейки 2 круга"] == ("—", 2) and rows["Можно подготовить заклинаний"] == (4, 5),
+ok(rows["Ячейки 1 круга"] == (3, 4) and rows["Ячейки 2 круга"] == ("—", 2) and rows["Готовите заклинаний"] == (4, 5),
    "волшебник 2 → 3: ячейки и число подготовленных")
 ok(any(c.startswith("заклинания") for c in s["choose"]), "что нужно выбрать — в сводке")
 
@@ -39,8 +41,27 @@ s, rows = summary(**{"class": "fighter", "level": 2})
 ok(s["note"] and "воинский архетип" in " ".join(s["choose"]).lower(), "выбор подкласса на этом уровне назван, сводка — без его умений")
 s, rows = summary(**{"class": "warlock", "level": 2})
 ok(rows["Ячейки договора"] == ("2 × 1 круг", "2 × 2 круг"), "колдун 2 → 3: круг ячеек договора")
+s, rows = summary(**{"class": "monk", "level": 5, "race": "tabaxi"})
+ok(rows["Скорость"][1] == rows["Скорость"][0] + 5 and rows["Лазание"][1] == rows["Лазание"][0] + 5,
+   f"табакси-монах 5 → 6: ходьба и врождённое лазание +5: {rows['Скорость']}, {rows.get('Лазание')}")
+s, rows = summary(**{"class": "sorcerer", "subclass": "storm", "level": 17})
+ok(rows.get("Полёт") == ("—", 60) and "Скорость" not in rows, f"штормовой чародей 17 → 18: появился полёт: {rows.get('Полёт')}")
 s, rows = summary(**{"class": "barbarian", "level": 19})
 ok(rows["Ярость"] == (6, "∞"), "варвар 19 → 20: ярость без ограничений")
+
+# одно число — одна строка, и названа она так же, как в таблице класса
+s, rows = summary(**{"class": "wizard", "level": 2, "spell_ids": []})
+ok(rows["Заклинаний в книге (минимум)"] == (8, 10) and sum("подготовить" in n or "отовите" in n or "в книге" in n for n in rows) == 2,
+   f"волшебник: книга и подготовка — по одной строке: {list(rows)}")
+NAMES, wrong = {"Известных заговоров", "Известных заклинаний", "Заклинаний в книге (минимум)", "Готовите заклинаний"}, []
+for c in D.CLASSES:
+    for sub in [None] + [k for k in ("eldritch", "arcane_trickster") if (c["id"], k) in subclasses_data.SUBCLASSES_BY_KEY]:
+        for lv in range(3 if sub else 1, 20):
+            s, rows = summary(**dict({"class": c["id"], "level": lv}, **({"subclass": sub} if sub else {})))
+            table = {n: (b, a) for n, b, a in C.scaling_diff(c["id"], sub, lv + 1, {"str": 1, "dex": 3, "con": 2, "int": 2, "wis": 2, "cha": 2}) if n in NAMES}
+            mine = {n: tuple(map(str, v)) for n, v in rows.items() if n in NAMES or "известно" in n or n.startswith(("Можно", "Заклинаний"))}
+            wrong += [(c["id"], sub, lv, mine, table)] if mine != table else []
+ok(not wrong, f"все классы, уровни 2–20: заговоры, заклинания и подготовка — по строке, числа как в таблице класса: {wrong[:3]}")
 
 x("INSERT INTO levelups (campaign_id, character_id, from_level, created_at) VALUES (?, ?, 19, ?)", (cid, hero, A.now()))
 lid = q("SELECT id FROM levelups ORDER BY id DESC LIMIT 1")[0]["id"]

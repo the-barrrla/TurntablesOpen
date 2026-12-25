@@ -13,6 +13,8 @@
   <link rel="stylesheet" href="{{ asset('screens.css') }}">
   <link rel="stylesheet" href="{{ asset('fx.css') }}">
   <link rel="stylesheet" href="{{ asset('campmap.css') }}">
+  <link rel="stylesheet" href="{{ asset('woes.css') }}">
+  <link rel="stylesheet" href="{{ asset('townlife.css') }}">{# путь по городу #}
   <link rel="stylesheet" href="{{ asset('reference.css') }}">
   <link rel="stylesheet" href="{{ asset('media.css') }}">
   <link rel="stylesheet" href="{{ asset('vtt.css') }}">
@@ -23,25 +25,40 @@
   <link rel="stylesheet" href="{{ asset('fx-strike.css') }}">
   <link rel="stylesheet" href="{{ asset('fx-final.css') }}">
   <link rel="stylesheet" href="{{ asset('fx-moments.css') }}">
+  <link rel="stylesheet" href="{{ asset('valhalla.css') }}">
+  <link rel="stylesheet" href="{{ asset('lycanthropy.css') }}">
   <link rel="stylesheet" href="{{ asset('fx-deal.css') }}">
   <link rel="stylesheet" href="{{ asset('fx-scenes.css') }}">
   <link rel="stylesheet" href="{{ asset('fx-table.css') }}">
   <link rel="stylesheet" href="{{ asset('fx-cards.css') }}">
   <link rel="stylesheet" href="{{ asset('calm.css') }}">
+  <link rel="stylesheet" href="{{ asset('faction-note.css') }}">
   <link rel="stylesheet" href="{{ asset('break.css') }}">
   <link rel="stylesheet" href="{{ asset('books.css') }}">
+  <link rel="stylesheet" href="{{ asset('tavern-games-tv.css') }}">
+  <link rel="stylesheet" href="{{ asset('tavern-tv-more.css') }}">
   <link rel="stylesheet" href="{{ asset('vote.css') }}">
+  <link rel="stylesheet" href="{{ asset('boon-scene.css') }}"><link rel="stylesheet" href="{{ asset('contract-paper.css') }}"><link rel="stylesheet" href="{{ asset('contract-looks.css') }}"><link rel="stylesheet" href="{{ asset('contracts-tv.css') }}">
+  <link rel="stylesheet" href="{{ asset('boon-band.css') }}">
+  <link rel="stylesheet" href="{{ asset('torn-table.css') }}"><link rel="stylesheet" href="{{ asset('torn-tv.css') }}">
   <link rel="stylesheet" href="{{ asset('downtime-tv.css') }}">
   <link rel="stylesheet" href="{{ asset('shop-tv.css') }}">
+  <link rel="stylesheet" href="{{ asset('auction-tv.css') }}">
   <link rel="stylesheet" href="{{ asset('combat-plus.css') }}">
   <link rel="stylesheet" href="{{ asset('wounds.css') }}">
   <link rel="stylesheet" href="{{ asset('tv.css') }}">
   <link rel="stylesheet" href="{{ asset('tv-scenes.css') }}">
+  <link rel="stylesheet" href="{{ asset('tv-stage.css') }}">
+  <link rel="stylesheet" href="{{ asset('boss-tv.css') }}">{# фазы босса: сцена и полоса #}
+  <link rel="stylesheet" href="{{ asset('faction-tv.css') }}">{# новое звание героя во фракции #}
+  <link rel="stylesheet" href="{{ asset('group-patron-tv.css') }}">{# покровитель отряда: на службу и со службы #}
+  <link rel="stylesheet" href="{{ asset('breakables.css') }}">{# предметы: полоски, трещины, сцена #}
   <link rel="stylesheet" href="{{ asset('motion.css') }}">
   <link rel="stylesheet" href="{{ asset('intro.css') }}">
   <link rel="stylesheet" href="{{ asset('music.css') }}">
   <link rel="stylesheet" href="{{ asset('zero-scene.css') }}">
   <link rel="stylesheet" href="{{ asset('hero-cards.css') }}">
+  <link rel="stylesheet" href="{{ asset('tool-uses.css') }}">
   <link rel="stylesheet" id="tv-font-css" href="{{ asset('fonts/style-' ~ ui.style ~ '.css') }}">
   <link rel="stylesheet" id="tv-style-css" href="{{ asset('styles/' ~ ui.style ~ '.css') }}">
   <link rel="icon" type="image/png" href="{{ asset('icons/favicon.png') }}">
@@ -110,35 +127,59 @@ window.TV = {state: {{ url_for('tv_state')|tojson }}, frame: {{ url_for('tv_fram
 <script src="{{ asset('fx-finales-6.js') }}" defer></script>
 <script src="{{ asset('fx-final.js') }}" defer></script>
 <script src="{{ asset('fx-moments.js') }}" defer></script>
+<script src="{{ asset('valhalla.js') }}" defer></script>
+<script src="{{ asset('lycanthropy.js') }}" defer></script>
+<script src="{{ asset('fx-smash.js') }}" defer></script>
 <script src="{{ asset('fx-deal.js') }}" defer></script>
 <script src="{{ asset('fx-scenes.js') }}" defer></script>
 <script src="{{ asset('fx-table.js') }}" defer></script>
 <script src="{{ asset('fx-wounds.js') }}" defer></script>
 <script src="{{ asset('fx-picks.js') }}" defer></script>
+<script src="{{ asset('faction-note.js') }}" defer></script>
 <script src="{{ asset('calm.js') }}" defer></script>
 <script src="{{ asset('intro.js') }}" defer></script>
 <script>window.MUSIC = {tvOut: {{ 'false' if current_user.is_admin else 'true' }}, csrf: {{ csrf_token()|tojson }}, icons: {{ asset('icons.svg')|tojson }}};</script>
 <script src="{{ asset('music.js') }}" defer></script>
+<script src="{{ asset('scene-kit.js') }}" defer></script>
+<script src="{{ asset('scenes-savers.js') }}" defer></script>
+<script src="{{ asset('tv-weather.js') }}" defer></script>
 <script src="{{ asset('tv-scenes.js') }}" defer></script>
+{% for file in ('scenes-foe.js', 'foes-art.js', 'foes-art-2.js', 'foes-art-3.js', 'scenes-arrive.js', 'scenes-table.js', 'tv-stage.js', 'boss-tv.js', 'faction-tv.js', 'group-patron-tv.js') %}<script src="{{ asset(file) }}" defer></script>
+{% endfor %}
+<script src="{{ asset('zero-words.js') }}" defer></script>
+<script src="{{ asset('zero-vessels.js') }}" defer></script>
 <script src="{{ asset('zero-scene.js') }}" defer></script>
 <script src="{{ asset('zero-tv.js') }}" defer></script>
 <script src="{{ asset('hero-cards.js') }}" defer></script>
+<script src="{{ asset('mapfonts.js') }}" defer></script><script src="{{ asset('maplabels.js') }}" defer></script>
+<script src="{{ asset('worldmap/live.js') }}" defer></script><script src="{{ asset('townmap/tv.js') }}" defer></script>
 <script src="{{ asset('tv.js') }}" defer></script>
 <script src="{{ asset('break.js') }}" defer></script>
 <script src="{{ asset('books.js') }}" defer></script>
 <script src="{{ asset('books-tv.js') }}" defer></script>
+<script src="{{ asset('tavern-art.js') }}" defer></script>
+<script src="{{ asset('tavern-tv-more.js') }}" defer></script>
+<script src="{{ asset('tavern-games-tv.js') }}" defer></script>
 <script src="{{ asset('vote.js') }}" defer></script>
+<script src="{{ asset('boon-scene.js') }}" defer></script><script src="{{ asset('contract-looks.js') }}" defer></script><script src="{{ asset('contract-paper.js') }}" defer></script><script src="{{ asset('contracts-tv.js') }}" defer></script>
+<script src="{{ asset('torn-table.js') }}" defer></script><script src="{{ asset('torn-tv.js') }}" defer></script>
 <script src="{{ asset('downtime-tv.js') }}" defer></script>
 <script src="{{ asset('shop-tv.js') }}" defer></script>
+<script src="{{ asset('auction-tv.js') }}" defer></script>
 <script src="{{ asset('panzoom.js') }}" defer></script>
 <script src="{{ asset('board.js') }}" defer></script>
 <script src="{{ asset('sheet.js') }}" defer></script>
 <script src="{{ asset('mermaid.js') }}" data-lib="{{ asset('vendor/mermaid.min.js') }}" defer></script>
 <script src="{{ asset('vtt-geom.js') }}" defer></script>
 <script src="{{ asset('vtt-play.js') }}" defer></script>
+<script src="{{ asset('vtt-reach.js') }}" defer></script>
 <script src="{{ asset('vtt-fog.js') }}" defer></script>
+<script src="{{ asset('vtt-video.js') }}" defer></script>
+<script src="{{ asset('vtt-break.js') }}" defer></script>
 <script src="{{ asset('vtt-secret.js') }}" defer></script>
 <script src="{{ asset('vtt-aoe.js') }}" defer></script>
+<script src="{{ asset('vtt-aura.js') }}" defer></script>
+<script src="{{ asset('vtt-fx.js') }}" defer></script>
 <script src="{{ asset('sketch.js') }}" defer></script>
 <script src="{{ asset('vtt-draw.js') }}" defer></script>
 <script src="{{ asset('vtt-table.js') }}" defer></script>
@@ -151,6 +192,7 @@ window.TV = {state: {{ url_for('tv_state')|tojson }}, frame: {{ url_for('tv_fram
 <script src="{{ asset('ritual-signs.js') }}" defer></script>
 <script src="{{ asset('ritual-geo.js') }}" defer></script>
 <script src="{{ asset('ritual.js') }}" defer></script>
+<script src="{{ asset('ritual-paint.js') }}" defer></script>
 {% for file in ritual_scene_files() %}<script src="{{ asset(file) }}" defer></script>
 {% endfor %}
 <script src="{{ asset('ritual-tv.js') }}" defer></script>

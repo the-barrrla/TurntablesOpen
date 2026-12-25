@@ -7,7 +7,7 @@ from turntables import subclasses_data as S
 from turntables.reference_texts import feature_texts, _FEATURES
 
 assert sum(map(len,C.FEATURES.values())) == len(_FEATURES['classes']) == 140
-assert sum(len(s['features']) for subs in S.SUBCLASSES.values() for s in subs) == len(_FEATURES['subclasses']) == 626
+assert sum(len(s['features']) for subs in S.SUBCLASSES.values() for s in subs if not s.get('hb')) == len(_FEATURES['subclasses']) == 626
 frenzy = S.SUBCLASSES_BY_KEY['barbarian','berserker']['features'][0][2]
 assert 'после текущего' in frenzy and 'одну рукопашную атаку оружием' in frenzy
 stored = C.FEATURES['artificer'][8][2]

@@ -1,0 +1,14 @@
+{# Договоры героя на его листе (turntables/contracts.py → hero_view): видят владелец и Мастер. Владелец отсюда же предлагает свой #}
+{% with deals = contract_hero(ch.id), can = contract_can(ch) %}{% if deals or can %}
+<section class="card ctr-hero" id="contracts" aria-labelledby="contracts-t">
+  <div class="section-head"><h2 id="contracts-t">{{ icon('u-quill') }} Договоры</h2></div>
+  {% if deals %}<ul class="ctr-list">
+    {% for r in deals %}
+    <li><a href="{{ r.url }}"><i class="ctr-sw lk-{{ r.look }}" aria-hidden="true"></i><span><b>{{ r.title }}</b>{% if r.party or r.left %}<small>{{ [r.party, r.left]|select|join(' · ') }}</small>{% endif %}{% if r.reply %}<small class="ctr-need">Мастер: {{ r.reply }}</small>{% endif %}</span>
+      <em class="ctr-st st-{{ r.status }}">{% if r.wait %}ждёт подписи{% else %}{{ contract_names[r.status] }}{% endif %}</em></a></li>
+    {% endfor %}
+  </ul>{% endif %}
+  {% if can %}<form method="post" class="ctr-new" action="{{ url_for('contracts', cid=ch.campaign_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="wish" value="1"><input type="hidden" name="hero" value="{{ ch.id }}">
+    <button class="btn btn-ghost">{{ icon('u-plus') }} Предложить договор</button></form>{% endif %}
+</section>
+{% endif %}{% endwith %}

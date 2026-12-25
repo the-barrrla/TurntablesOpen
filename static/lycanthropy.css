@@ -1,0 +1,94 @@
+/* Ликантропия: сцены превращения (static/lycanthropy.js), окно выбора, луна в календаре. Подключён и на телевизоре. */
+
+/* ---------- сцены: ночь, луна, силуэт ---------- */
+.fxs-lyc { --moon: color-mix(in srgb, var(--accent2) 28%, #f3f6ff); --beast: color-mix(in srgb, var(--red) 45%, #ffb35c); --ink: color-mix(in srgb, var(--bg) 7%, #04060c);
+  background: color-mix(in srgb, color-mix(in srgb, var(--bg) 6%, #060a16) 97%, transparent); }
+.lyc-sky { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 65% 60% at 50% 42%, color-mix(in srgb, var(--moon) 24%, transparent), transparent 72%); animation: fx-fade 1.4s ease-out both; }
+.fxs-lyc .fxs-title { color: var(--moon); }
+.fxs-lyc .fxs-sub { color: color-mix(in srgb, var(--moon) 78%, var(--ink)); }
+.lyc-stage { position: relative; width: clamp(15rem, min(64vw, 62vh), 36rem); aspect-ratio: 1; margin-bottom: .6em; }
+.lyc-stage > * { position: absolute; pointer-events: none; }
+.lyc-moon { inset: 4%; border-radius: 50%; background: radial-gradient(circle at 42% 38%, #fff, var(--moon) 48%, color-mix(in srgb, var(--moon) 62%, var(--ink)) 100%);
+  box-shadow: 0 0 4em .6em color-mix(in srgb, var(--moon) 45%, transparent); animation: lyc-rise 1.5s cubic-bezier(.2, .7, .3, 1) both; }
+@keyframes lyc-rise { from { translate: 0 62%; opacity: .2; } to { translate: 0 0; opacity: 1; } }
+.lyc-paw { left: 21%; top: 7%; width: 58%; color: var(--beast); opacity: 0; animation: lyc-mark 1s cubic-bezier(.2, .7, .3, 1) 1.32s both; }
+.lyc-paw svg { display: block; width: 100%; fill: currentColor; filter: drop-shadow(0 0 .5em color-mix(in srgb, var(--beast) 70%, transparent)); }
+@keyframes lyc-mark { from { opacity: 0; scale: 1.5; } 35% { opacity: 1; scale: 1; } to { opacity: .92; scale: 1; } }
+.lyc-man { left: 36%; bottom: 3%; width: 28%; color: var(--ink); animation: lyc-hunch 2.6s cubic-bezier(.4, 0, .3, 1) .2s both; transform-origin: 50% 100%; }
+.lyc-man svg { display: block; width: 100%; fill: currentColor; -webkit-mask-image: linear-gradient(#000 72%, transparent 98%); mask-image: linear-gradient(#000 72%, transparent 98%); }
+@keyframes lyc-hunch { 0% { scale: 1; opacity: 0; } 12% { opacity: 1; } 40% { scale: 1; } 52% { scale: 1.08 .82; } 100% { scale: 1.16 .88; opacity: 1; } }
+.lyc-eyes { fill: var(--beast); opacity: 0; animation: lyc-eyes 1.9s ease-out 1s both; filter: drop-shadow(0 0 .12em var(--beast)); }
+@keyframes lyc-eyes { 0%, 8% { opacity: 0; } 14%, 100% { opacity: 1; } }
+.lyc-mist { left: -12%; right: -12%; bottom: -8%; height: 26%; background: radial-gradient(ellipse 50% 50% at 50% 50%, color-mix(in srgb, var(--ink) 80%, transparent), transparent); animation: fx-fade 2s ease-out .4s both; }
+.lyc-mote { position: absolute; width: var(--s); height: var(--s); border-radius: 50%; background: var(--moon); opacity: 0; animation: lyc-mote 2.4s ease-out var(--d) both; }
+@keyframes lyc-mote { 0% { opacity: 0; translate: 0 0; } 30% { opacity: .75; } 100% { opacity: 0; translate: 0 var(--dy); } }
+.is-back .lyc-moon { animation: lyc-set 2.6s ease-in .3s both; }
+@keyframes lyc-set { from { translate: 0 0; opacity: 1; } to { translate: 0 34%; opacity: .55; } }
+.is-back { --moon: color-mix(in srgb, var(--accent2) 60%, #fff0d4); }
+.is-back .lyc-paw { animation: lyc-melt 1.2s ease-out .7s both; }
+@keyframes lyc-melt { from { opacity: .92; filter: blur(0); } to { opacity: 0; filter: blur(.5em); translate: 0 -12%; } }
+.is-back .lyc-man { animation: lyc-stand 1.6s cubic-bezier(.2, .7, .3, 1) .9s both; }
+@keyframes lyc-stand { from { scale: 1.16 .8; } to { scale: 1; } }
+.is-back .lyc-eyes { animation: lyc-eyes 1.2s ease-out .2s reverse both; }
+/* хозяин героя смотрит изнутри: луна во весь экран, свет сжимается до зрачка */
+.lyc-in { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.lyc-in > * { position: absolute; left: 50%; top: 42%; translate: -50% -50%; border-radius: 50%; }
+.lyc-disc { width: 92vmin; aspect-ratio: 1; background: radial-gradient(circle, #fff, var(--moon) 40%, var(--beast) 74%, color-mix(in srgb, var(--beast) 45%, var(--ink)) 94%, var(--ink));
+  box-shadow: 0 0 9em 1em color-mix(in srgb, var(--beast) 40%, transparent); animation: lyc-near 1.9s cubic-bezier(.5, 0, .3, 1) both; }
+@keyframes lyc-near { from { scale: .14; opacity: .5; } 40% { opacity: 1; } to { scale: 1; opacity: 1; } }
+.lyc-pupil { width: 13vmin; height: 74vmin; background: var(--ink); box-shadow: 0 0 1.5em color-mix(in srgb, var(--ink) 70%, transparent); animation: lyc-pupil .7s cubic-bezier(.2, .8, .2, 1) 1.28s both; }
+@keyframes lyc-pupil { from { scale: 5 .95; opacity: 0; } 25% { opacity: 1; } to { scale: 1; opacity: 1; } }
+.lyc-claw { position: absolute; top: -10%; left: calc(34% + var(--i) * 11%); width: 1.3vmin; height: 92%; border-radius: 50%; rotate: 16deg; transform-origin: 50% 0;
+  background: linear-gradient(transparent, #fff 25%, var(--beast) 70%, transparent); animation: lyc-claw .8s cubic-bezier(.2, .8, .2, 1) calc(1.5s + var(--i) * .05s) both; }
+@keyframes lyc-claw { 0% { scale: 1 0; opacity: 1; } 45% { scale: 1; opacity: 1; } 100% { scale: 1; opacity: .25; } }
+.lyc-edge { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, transparent 35%, var(--ink) 92%); animation: fx-fade 1.6s ease-out .4s both; }
+.fxs-lyc .lyc-words { position: absolute; inset: auto 0 0; display: grid; justify-items: center; gap: .3em; padding: 3em 1em 10vh; text-align: center;
+  background: linear-gradient(transparent, color-mix(in srgb, var(--ink) 88%, transparent) 45%); }
+.lyc-words > * { padding: .1em .5em; text-shadow: 0 0 .5em var(--ink), 0 0 .25em var(--ink), 0 .06em .1em var(--ink); }
+.is-mine .fxs-sub { color: #fff; }
+.fx-reduced .lyc-mote, .fx-reduced .lyc-claw { display: none; }
+@media (prefers-reduced-motion: reduce) { .lyc-mote, .lyc-claw { display: none; } }
+
+/* ---------- окна ---------- */
+.aff-seg.lyc-four { display: grid; grid-template-columns: 1fr 1fr; }
+.aff-strip.is-lyc, .aff-note.is-lyc:not(.is-good) { --tone: var(--accent2); }
+.lyc-more { display: grid; gap: 1.05em; }
+.lyc-more[hidden] { display: none; }
+.lyc-ways { display: grid; gap: .6em; margin: 0 0 1em; text-align: left; }
+.lyc-way { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .8em; min-height: var(--touch); box-sizing: border-box; margin: 0; padding: .7em .95em; border: 1px solid; border-radius: var(--r-lg); color: var(--text); }
+.lyc-way small { display: block; margin-top: .15em; color: var(--muted); line-height: var(--lh-snug); }
+.lyc-shift { display: flex; flex-wrap: wrap; gap: .5em; margin-top: .7em; }
+.lyc-shift .btn { min-height: var(--touch); margin: 0; }
+
+/* ---------- луна в календаре ---------- */
+.moon-pic { width: 1.15em; height: 1.15em; flex: none; vertical-align: -.2em; overflow: visible; }
+.moon-dark { fill: var(--ms, color-mix(in srgb, currentColor 18%, transparent)); stroke: currentColor; stroke-width: 1; stroke-opacity: .55; }
+.moon-lit { fill: var(--mc, currentColor); }
+.moon-sky { list-style: none; display: flex; flex-wrap: wrap; gap: .35em 1.4em; margin: 0; padding: 0; font: var(--fs-md) var(--font-ui); }
+.moon-now { display: inline-flex; align-items: center; gap: .5em; margin: 0; }
+.moon-now .ic { width: .9em; height: .9em; vertical-align: -.1em; }
+.moon-now .moon-pic { width: 1.5em; height: 1.5em; }
+.moon-cell { order: 9; margin: auto 0 0 auto; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: .15em; color: var(--muted); line-height: 1; }
+.moon-cell i { display: flex; }
+.moon-cell .is-full { color: var(--gold); }
+.moon-cell .is-full .is-own { filter: drop-shadow(0 0 .25em var(--mc)); }
+.moon-cell b { font: 700 var(--fs-2xs) var(--font-ui); }
+@media (max-width: 40rem) { .moon-cell { font-size: var(--fs-xs); } .moon-segs > fieldset { grid-column: 1 / -1; } }
+.moon-by-shift, form:has([name=by][value=shift]:checked) .moon-by-left { display: none; }
+form:has([name=by][value=shift]:checked) .moon-by-shift { display: grid; }
+.moon-segs input[type=color] { min-height: var(--touch); padding: .3em; cursor: pointer; }
+.moon-one { border: 1px solid var(--border); border-radius: var(--r-lg); background: color-mix(in srgb, var(--bg) 50%, var(--panel)); }
+.moon-one > summary { display: flex; align-items: center; gap: .8em; min-height: var(--touch); padding: .6em 1em; cursor: pointer; list-style: none; }
+.moon-one > summary::-webkit-details-marker { display: none; }
+.moon-one > summary > .ic { width: 1.3em; height: 1.3em; color: var(--accent2); }
+.moon-one > form { padding: .4em 1em 1em; }
+.moon-one .moon-pic, .moon-li .moon-pic { width: 2em; height: 2em; }
+.moon-one .ic-lock, .moon-li h3 .ic { width: .9em; height: .9em; vertical-align: -.1em; color: var(--muted); }
+.moon-one-t { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.moon-one-t small { color: var(--muted); font-size: var(--fs-sm); }
+.moon-li { display: flex; align-items: center; gap: .9em; min-width: 0; }
+.moon-meets { margin: 0; }
+.moon-card { display: grid; gap: 1em; margin-bottom: 1.2em; }
+.moon-card h2 { display: flex; align-items: center; gap: .45em; margin: 0; }
+.moon-card form { display: grid; gap: 1em; margin: 0; }
+.moon-card .aff-foot { margin: 0; }

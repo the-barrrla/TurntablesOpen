@@ -1,0 +1,77 @@
+{# Мастерская классов: свои классы и подклассы Мастера (turntables/class_forge.py) и правки книжных (class_edits.py). #}
+{% extends "base.html" %}
+{% block title %}Мастерская классов · Справочник{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('homebrew.css') }}"><link rel="stylesheet" href="{{ asset('class-forge.css') }}">{% endblock %}
+{% block mainclass %}container forge-page forge-home{% endblock %}
+{% block content %}
+<header class="hb-head">
+  <a class="hb-back" href="{{ url_for('ref_section', sec='classes') }}">← Справочник: Классы</a>
+  <h1>Мастерская классов</h1>
+</header>
+
+<form class="card hb-card forge-start hb-tiles" method="get" action="{{ url_for('forge_new', kind='class') }}" data-forge-start>
+  <div class="hb-f hb-tile-solo"><div class="hb-lab"><span class="hb-lab-t">Что сделать</span></div>
+    <div class="seg hb-seg" role="group" aria-label="Что сделать"><button type="button" data-kind="class" aria-pressed="true">Свой класс</button><button type="button" data-kind="subclass" aria-pressed="false">Свой подкласс</button><button type="button" data-kind="book" aria-pressed="false">Изменить книжный</button></div></div>
+  <div class="hb-f hb-tile" data-for="class"><div class="hb-lab"><label for="forge-like-c">На основе</label></div>
+    <select id="forge-like-c" name="like" data-ps-fluid><option value="">С чистого листа</option>{% for c in books %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></div>
+  <div class="hb-f hb-tile" data-for="subclass" hidden><div class="hb-lab"><label for="forge-like-s">На основе</label></div>
+    <select id="forge-like-s" name="like" data-ps-fluid disabled><option value="">С чистого листа</option>{% for c in books %}<optgroup label="{{ c.name }}">{% for s in c.subclasses if not s.own %}<option value="{{ c.id }}/{{ s.id }}">{{ s.name }}</option>{% endfor %}</optgroup>{% endfor %}</select></div>
+  <div class="hb-f hb-tile" data-for="book" hidden><div class="hb-lab"><label for="forge-book">Класс или подкласс</label></div>
+    <select id="forge-book" name="book" data-ps-fluid disabled>{% for c in books %}<optgroup label="{{ c.name }}"><option value="{{ c.id }}">{{ c.name }}: весь класс</option>{% for s in c.subclasses if not s.own %}<option value="{{ c.id }}/{{ s.id }}">{{ s.name }}</option>{% endfor %}</optgroup>{% endfor %}</select></div>
+  <button class="btn" data-go="new">{{ icon('u-plus') }} Создать</button>
+  <button class="btn" data-go="book" hidden>{{ icon('u-edit') }} Изменить</button>
+</form>
+
+{% macro row(r) %}
+{% set v = r.v %}
+<article class="card forge-card">
+  <span class="forge-card-ic">{{ icon(v.icon if r.kind == 'class' else (r.cls.icon if r.cls and r.cls.icon else 'k-' ~ v.cls)) }}</span>
+  <div class="forge-card-t">
+    <h3><a href="{{ url_for('forge_edit', rid=r.rid) }}">{{ v.name }}</a></h3>
+    <p>{% if r.kind == 'class' %}к{{ v.hit_die }}, {% else %}{{ r.cls.name if r.cls else 'Класс удалён' }}, {% endif %}умений: {{ v.feats|length }}{% if r.kind == 'class' %}, подклассов: {{ r.subs }}{% endif %}{% if r.holders %} · {{ r.holders|map(attribute='name')|join(', ') }}{% endif %}</p>
+    {% if r.bad %}<p class="field-err">{{ icon('u-warning') }} {{ r.bad }}</p>{% endif %}
+    {% if r.kind == 'class' and not r.subs %}<p class="muted small forge-nosubs">{% if r.subs_wait %}Подклассы пока не в игре: с {{ v.sub_level }} уровня героям будет нечего выбрать, пока хотя бы один не «{{ statuses.ready }}».{% else %}Подклассов нет: с {{ v.sub_level }} уровня героям будет нечего выбрать. Сделайте свой подкласс или отметьте подходящие книжные.{% endif %}</p>{% endif %}
+  </div>
+  <span class="hb-tag{{ ' hb-tag-own' if r.status == 'ready' else ' hb-tag-hidden' if r.status == 'archived' }}">{{ statuses[r.status] }}</span>
+  <div class="forge-card-a">
+    <a class="btn btn-ghost btn-small" href="{{ url_for('forge_new', kind=r.kind, like=(r.rid if r.kind == 'class' else v.cls ~ '/' ~ r.rid)) }}">{{ icon('u-copy') }} Копия</a>
+    {% if not r.holders %}<form method="post" action="{{ url_for('forge_delete', rid=r.rid) }}" onsubmit="return confirm('Удалить эту запись насовсем?')">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-ghost btn-small">{{ icon('u-trash') }} Удалить</button></form>{% endif %}
+  </div>
+</article>
+{% endmacro %}
+{% if edits %}<h2 class="forge-h2">Изменённые книжные</h2>
+<div class="forge-list">{% for r in edits %}
+<article class="card forge-card">
+  <span class="forge-card-ic">{{ icon('k-' ~ r.cid) }}</span>
+  <div class="forge-card-t">
+    <h3><a href="{{ url_for('forge_book', cid=r.cid, sid=r.sid or None) }}">{{ r.book }}</a></h3>
+    <p>{{ r.what }}{% if r.holders %} · {{ r.holders|map(attribute='name')|join(', ') }}{% endif %}</p>
+    {% if r.bad %}<p class="field-err">{{ icon('u-warning') }} {{ r.bad }}</p>{% endif %}
+  </div>
+  <span class="hb-tag{{ ' hb-tag-own' if r.status == 'ready' else ' hb-tag-hidden' if r.status == 'archived' }}">{{ book_statuses[r.status] }}</span>
+  <div class="forge-card-a">
+    {% if r.status != 'ready' %}<form method="post" action="{{ url_for('forge_delete', rid=r.rid) }}" onsubmit="return confirm('Удалить эти правки насовсем?')">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-ghost btn-small">{{ icon('u-trash') }} Удалить правки</button></form>{% endif %}
+  </div>
+</article>{% endfor %}</div>{% endif %}
+{% for kind, title in [('class', 'Свои классы'), ('subclass', 'Свои подклассы')] %}
+{% set mine = recs|selectattr('kind', 'equalto', kind)|list %}
+{% if mine %}<h2 class="forge-h2">{{ title }}</h2>
+<div class="forge-list">{% for r in mine %}{{ row(r) }}{% endfor %}</div>{% endif %}
+{% endfor %}
+{% if not recs and not edits %}<p class="muted">Своих классов пока нет.</p>{% endif %}
+<script>
+(function () {
+  'use strict';
+  var f = document.querySelector('[data-forge-start]'), base = f.action.replace(/class$/, ''), book = {{ url_for('forge_book_pick')|tojson }};
+  f.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-kind]'); if (!b) return;
+    f.querySelectorAll('[data-kind]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+    f.querySelectorAll('[data-for]').forEach(function (x) { var on = x.dataset.for === b.dataset.kind; x.hidden = !on; x.querySelector('select').disabled = !on; });
+    f.querySelectorAll('[data-go]').forEach(function (x) { x.hidden = (x.dataset.go === 'book') !== (b.dataset.kind === 'book'); });
+    f.action = b.dataset.kind === 'book' ? book : base + b.dataset.kind;
+  });
+})();
+</script>
+{% endblock %}

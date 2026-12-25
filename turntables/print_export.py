@@ -28,6 +28,7 @@ from markupsafe import Markup, escape
 
 from turntables import dnd_data as D
 from turntables import lss_skills
+from turntables import speeds
 from turntables import lss_spells
 from turntables import multiclass as MC
 
@@ -112,7 +113,7 @@ def hero_sheet(ch, inv, ac):
         "saves": {s["id"]: bool(s["prof"]) for s in k["saves"]},
         "skills": {s["id"]: 2 if s.get("expert") else 1 if s.get("prof") else 0 for s in k["skills"]},
         "prof": _int(k.get("prof"), 2), "hp": _int(k.get("hp")), "ac": _int(ac.get("auto") if isinstance(ac, dict) else ac, 10),
-        "speed": _int(k.get("speed"), 30), "darkvision": _int(k.get("darkvision")),
+        "speed": _int(k.get("speed"), 30), "move": speeds.as_dict(k.get("speeds")), "hover": any(m["hover"] and not m["off"] for m in k.get("speeds") or []), "darkvision": _int(k.get("darkvision")),
         "spell_ability": ABIL_BY_RU.get(spell.get("ability") or "", ""), "spell_dc": spell.get("dc") or "", "spell_attack": spell.get("attack") or "",
         "spells": k.get("spells") or [], "items": inv["items"], "attacks": inv["attacks"],
         "coins": {key: _int(n) for key, _, n in inv["coins"]},
@@ -142,7 +143,7 @@ def foundry_actor(h):
         items.append({"name": h["subclass"], "type": "subclass", "system": {"classIdentifier": h["class_id"]}})
     if h["race"]:
         items.append({"name": h["race"], "type": "race",
-                      "system": {"movement": {"walk": h["speed"], "units": "ft"}, "senses": {"darkvision": h["darkvision"], "units": "ft"}}})
+                      "system": {"movement": {**h["move"], "walk": h["speed"], "hover": h["hover"], "units": "ft"}, "senses": {"darkvision": h["darkvision"], "units": "ft"}}})
     if h["background"]:
         items.append({"name": h["background"], "type": "background", "system": {}})
     for sp in h["spells"]:
@@ -173,7 +174,7 @@ def foundry_actor(h):
         "system": {
             "abilities": {a: {"value": v["score"], "proficient": 1 if h["saves"].get(a) else 0} for a, v in h["abilities"].items()},
             "attributes": {"hp": {"value": h["hp"], "max": h["hp"], "temp": 0}, "ac": {"calc": "flat", "flat": h["ac"]},
-                           "movement": {"walk": h["speed"], "units": "ft"}, "senses": {"darkvision": h["darkvision"], "units": "ft"},
+                           "movement": {**h["move"], "walk": h["speed"], "hover": h["hover"], "units": "ft"}, "senses": {"darkvision": h["darkvision"], "units": "ft"},
                            "spellcasting": h["spell_ability"], "init": {"ability": "", "bonus": ""}},
             "details": {"race": h["race"], "background": h["background"], "alignment": h["alignment"], "level": h["level"],
                         "biography": {"value": bio, "public": ""}, "age": h["age"],
@@ -243,7 +244,7 @@ def lss_pending(h):
         if not sp.get("id") or not sp.get("en") or sp.get("book_id") == "own":
             continue
         mode = sp.get("mode")
-        book = (sp.get("cls") if h.get("classes") else h.get("class_id")) == "wizard"
+        book = (sp.get("cls") if h.get("classes") else h.get("class_id")) in D.BOOK_CLASSES
         lists = ["book"] if book and mode == "book" else [] if mode == "book" else ["book", "prepared"] if book and mode == "prepared" else ["prepared"]
         out += [{"slug": lss_spells.lss_slug(sp["id"]), "list": x} for x in lists]
     return out

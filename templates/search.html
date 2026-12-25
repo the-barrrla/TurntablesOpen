@@ -7,7 +7,7 @@
   <input class="grow" type="search" name="q" value="{{ q }}" aria-label="Что искать" autofocus>
   <button class="btn">Искать</button>
 </form>
-{% if q and not characters and not npcs and not results %}
+{% if q and not characters and not npcs and not results and not factions %}
 <div class="empty2">
   {{ sc.magnifier() }}
   <h2 class="e2-title">По «{{ q }}» ничего не нашлось</h2>
@@ -31,6 +31,13 @@
   <h2>НПС <span class="muted">({{ npcs|length }})</span></h2>
   <ul class="results">
     {% for n in npcs %}<li><a href="{{ url_for('npc_view', nid=n.id) }}">{{ n.name|highlight(q) }}</a></li>{% endfor %}
+  </ul>
+  {% endif %}
+
+  {% if factions %}
+  <h2>Фракции <span class="muted">({{ factions|length }})</span></h2>
+  <ul class="results">
+    {% for f in factions %}<li><a href="{{ f.url }}">{{ f.name|highlight(q) }}</a></li>{% endfor %}
   </ul>
   {% endif %}
 

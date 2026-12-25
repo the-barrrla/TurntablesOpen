@@ -125,4 +125,33 @@ ok(fid not in {o_["id"] for o_ in s1["aoes"]} and any("концентрация 
 # ---------- отмена ----------
 k = J(gm, AOE, action="add", t="cube", x="700", y="735", size="15", a="0")["id"]
 ok(len(aoes(gm)[k]["cells"]) == 9 and J(gm, AOE, action="del", id=k)["ok"] and k not in aoes(gm) and J(gm, f"/map/{mid}/undo")["ok"] and k in aoes(gm), "куб 15 футов — 9 клеток; убрал, отменил — вернулся")
+
+# ---------- заклинание у области: числа из таблицы, зона держится концентрацией на нём ----------
+data = json.loads(q("SELECT data FROM characters WHERE id=?", (elara,))[0]["data"])
+SPL = ["fireball", "cloud-of-daggers", "burning-hands", "mage-armor", "fly"]
+data.update({"class": "wizard", "level": 7, "spell_ids": SPL, "prepared_ids": SPL})
+x("UPDATE characters SET data=? WHERE id=?", (json.dumps(data, ensure_ascii=False), elara))
+book = {s["id"]: s for s in gm.get(f"{AOE}/spells?actor=pc:{elara}").get_json()["spells"]}
+ok(set(book) == {"fireball", "cloud-of-daggers", "burning-hands"}, "у заклинателя — только заклинания с областью")
+ok((book["fireball"]["t"], book["fireball"]["size"], book["fireball"]["color"], book["fireball"]["lasts"]) == ("sphere", 20, "fire", False)
+   and "8к6 огнём" in book["fireball"]["line"] and "половина" in book["fireball"]["line"] and book["burning-hands"]["me"], "форма, размер, цвет и урон — из таблицы чисел")
+mine = pl2.get(f"{AOE}/spells?actor=pc:{torin}").get_json()
+ok(mine["actor"] == f"pc:{elara}" and len(mine["spells"]) == 3 and not gm.get(f"{AOE}/spells?actor=").get_json()["spells"], "игрок получает книгу своего героя, а не чужую")
+now_ = set(aoes(gm))
+J(gm, AOE, action="add", t="cube", x=700, y=700, size=5, sp="cloud-of-daggers", actor=f"pc:{elara}")
+(cid_,) = set(aoes(gm)) - now_
+o = aoes(gm)[cid_]
+ok(o["name"] == "Облако кинжалов" and o["zone"]["conc"] and "4к4" in o["zone"]["text"] and aoes(pl)[cid_]["zone"] == {}, "длящееся заклинание само остаётся зоной «пока концентрация»")
+ok(J(gm, AOE, action="edit", id=cid_, zone="1", text="режет")["ok"] and aoes(gm)[cid_]["zone"] == {"text": "режет", "conc": True}, "правка подсказки концентрацию не снимает")
+ok("pick=src-spell%3Dcloud-of-daggers" in J(gm, AOE, action="apply", id=cid_)["url"], "«Открыть действие» — сразу с этим заклинанием")
+conc = lambda sp: gm.post(f"/character/{elara}/track", data={"csrf_token": gm.t, "op": "conc_start", "spell": sp, "rounds": "10"})
+conc("Облако кинжалов")
+ok(cid_ in aoes(gm), "концентрация началась — зона на месте")
+conc("Полёт")
+ok(cid_ not in aoes(gm), "концентрация перешла на другое заклинание — зоны нет")
+J(gm, AOE, action="add", t="sphere", x=700, y=700, size=20, sp="fireball", actor=f"pc:{elara}")
+ok("zone" not in next(o for o in aoes(gm).values() if o.get("sp") == "fireball"), "мгновенное заклинание зоной не остаётся")
+r = J(pl2, AOE, action="add", t="cube", x=700, y=700, size=5, sp="cloud-of-daggers")
+o = aoes(gm)[r["id"]]
+ok(o["proposed"] and "zone" not in o and J(gm, AOE, action="edit", id=r["id"], accept="1")["ok"] and aoes(gm)[r["id"]]["zone"]["conc"], "предложение игрока становится зоной, когда Мастер его принял")
 print("ALL OK")

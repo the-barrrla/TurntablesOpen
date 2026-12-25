@@ -85,7 +85,7 @@ ok(tokens(gm, mid)[gob[4]]["live"]["hp"] == 4, "«-3» в поле хитов �
 J(gm, f"/map/{mid}/token", action="edit", ids=json.dumps([gob[4]]), hp="+100")
 ok(tokens(gm, mid)[gob[4]]["live"]["hp"] == 7, "«+100» — лечение не выше максимума")
 J(gm, f"/map/{mid}/token", action="edit", ids=json.dumps([gob[4]]), hp="0")
-ok(tokens(gm, mid)[gob[4]]["live"] == {"dead": True, "hp": 0, "max": 7}, "0 хитов — фишка становится телом")
+ok({k: v for k, v in tokens(gm, mid)[gob[4]]["live"].items() if k != "fx"} == {"dead": True, "hp": 0, "max": 7}, "0 хитов — фишка становится телом")
 ok(P(gm, f"/map/{mid}/token", action="edit", ids=json.dumps([gob[4]]), hp="abc").status_code == 400, "непонятная запись хитов отклоняется")
 J(gm, f"/map/{mid}/token", action="edit", ids=json.dumps([tid]), name="Не Торин")
 ok(tokens(gm, mid)[tid]["name"] == "Торин", "имя героя на фишке — всегда из листа")

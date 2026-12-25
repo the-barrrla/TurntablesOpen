@@ -1,0 +1,5 @@
+{# Какая луна поднимает зверя. #}
+<form class="aff-form" data-aff-form action="{{ url_for('lyc_moon', aid=x.id) }}">
+  <label class="aff-f aff-short"><span>Чьё полнолуние</span>{% include "_aff_lyc_moons.html" %}</label>
+  <div class="aff-foot"><button class="btn">Сохранить</button><button type="button" class="btn btn-ghost" data-aff-go="now">Отмена</button></div>
+</form>

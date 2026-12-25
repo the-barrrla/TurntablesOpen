@@ -50,7 +50,7 @@
 <form method="post" id="pub-list">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <input type="hidden" name="back" value="{{ request.full_path }}">
-  <div class="pub-bulk">
+  <div class="pub-bulk ctl-row">
     <label class="check"><input type="checkbox" id="pub-all"> выбрать все <span class="muted small pub-count"></span></label>
     <button class="btn btn-small" name="action" value="publish" data-sure="Опубликовать отмеченные статьи? Игроки сразу увидят их и ссылки на них (тайные куски внутри останутся скрыты)." data-sure-yes="Опубликовать">{{ icon('u-eye') }} Опубликовать</button>
     <button class="btn btn-small btn-ghost" name="action" value="hide">{{ icon('u-lock') }} Скрыть</button>

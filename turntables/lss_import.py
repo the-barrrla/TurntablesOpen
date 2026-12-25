@@ -289,18 +289,28 @@ ROMAN = {r: n for n, r in enumerate(("I", "II", "III", "IV", "V", "VI", "VII", "
 LEVEL_WORD = re.compile(r"(?:ур|уров[а-яё]*|й|го|lvl|lv|levels?|класс|мультикласс|multiclass)$", re.I)
 
 
+def _open():
+    """Классы, которые можно узнать в файле: свой класс из архива мастерской — нет."""
+    return [c for c in D.CLASSES if not c.get("off")]
+
+
+def _names(rec):
+    """Название и, если Мастер переименовал книжный класс, прежнее: в файлах он зовётся по книге."""
+    return [n for n in (rec["name"], rec.get("book_name")) if n]
+
+
 def class_word(raw):
     """Класс, названный одним словом: «Плут», «плута», «Wizard», «Чародейка»; «войны» — не воин."""
     low = raw.lower().replace("ё", "е")
     if low in CLASS_ALIAS:
         return D.CLASSES_BY_ID[CLASS_ALIAS[low]]
-    return next((c for c in D.CLASSES if low == c["id"] or _wm((low, False), (c["name"].lower().replace("ё", "е"), False))), None)
+    return next((c for c in _open() if low == c["id"] or any(_wm((low, False), (n.lower().replace("ё", "е"), False)) for n in _names(c))), None)
 
 
 def _subs_named():
     """[(слова полного названия, класс)] всех подклассов — русских и английских (id)."""
     if "subs" not in _IDX:
-        _IDX["subs"] = [(ws, c) for c in D.CLASSES for s in c.get("subclasses") or [] for ws in (_words(s["name"]), _words(s["id"].replace("_", " ")))]
+        _IDX["subs"] = [(ws, c) for c in _open() for s in c.get("subclasses") or [] if not s.get("off") for ws in [*map(_words, _names(s)), _words(s["id"].replace("_", " "))]]
     return _IDX["subs"]
 
 
@@ -422,7 +432,7 @@ def match_subclass(cls, text):
     if not cls or not _key(text):
         return None, False
     subs = cls.get("subclasses") or []
-    hit = _Index([(s["name"], s) for s in subs] + [(s["id"].replace("_", " "), s) for s in subs]).find(text)
+    hit = _Index([(n, s) for s in subs for n in _names(s)] + [(s["id"].replace("_", " "), s) for s in subs]).find(text)
     if hit:
         return hit, True
     ws = [w for w in _words(text) if w[0] not in SUB_GENERIC]

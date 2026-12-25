@@ -26,14 +26,17 @@
           <span class="stepper"><button type="button" data-mq-step="-1" aria-label="Меньше">−</button><input type="number" min="1" max="20" value="1" inputmode="numeric" aria-label="Сколько врагов" data-mq-n><button type="button" data-mq-step="1" aria-label="Больше">+</button></span></label>
         <a class="btn mq-go" data-mq-go href="{{ fight.party }}?{{ 'add_enemies' if fight.combat else 'enemies' }}={{ first|urlencode }}#combat">{{ icon('u-combat') }} {{ 'Добавить в бой' if fight.combat else 'Начать бой с ним' }}</a>
         <p class="muted small mq-where">{{ fight.name }}: {{ 'бой идёт, откроется окно «+ Враги»' if fight.combat else 'откроется окно начала боя, враг уже в очереди' }}</p>
+        <a class="btn btn-ghost mq-stage" href="{{ fight.stage }}">{{ icon('u-tv') }} Появление на ТВ</a>
       </div>
       {% endif %}
     </section>
     <div class="row sb-actions">
       {% if sb.my %}<a class="btn btn-small" href="{{ url_for('bestiary_edit', mid=sb.row_id) }}">✎ Изменить</a>{% endif %}
       <a class="btn btn-small btn-ghost" href="{{ url_for('bestiary_edit', **{'from': sb.ref}) }}">⧉ Сделать своего на основе</a>
+      {% if fight %}<a class="btn btn-small btn-ghost" href="{{ fight.boss }}">{{ icon('u-swirl') }} Фазы босса</a>{% endif %}
       {% for t in tpls or [] %}<a class="btn btn-small btn-ghost" href="{{ url_for('bestiary_edit', **{'from': sb.ref, 'tpl': t.id}) }}" data-tip="Шаблон «{{ t.name }}»|откроется форма своего врага, уже переделанного по правилам шаблона">{{ icon('u-skull') }} {{ t.button }}</a>{% endfor %}
       {% if example %}<a class="btn btn-small btn-ghost" href="{{ url_for('bestiary_template', tid=example.id) }}">{{ icon('u-book') }} Шаблон «{{ example.name }}»</a>{% endif %}
+      {% if pal_ok %}<button type="button" class="btn btn-small btn-ghost" data-pal-open="{{ url_for('pal_form', ref=sb.ref) }}">{{ icon('u-users') }} Взять в напарники</button>{% endif %}
       <a class="btn btn-small btn-ghost" href="{{ url_for('bestiary_print', ref=sb.ref, auto=1) }}" target="_blank" rel="noopener">{{ icon('u-scroll') }} Печать статблока</a>
       {% if sb.my %}
       <details class="menu sheet-more">

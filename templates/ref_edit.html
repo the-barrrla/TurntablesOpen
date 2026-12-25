@@ -47,5 +47,6 @@
 </form>
 <script type="application/json" id="hb-init">{{ {'kind': kind, 'section': v.section if kind == 'item' else '', 'v': v, 'base': base,
   'errors': errors, 'opts': opts, 'names': field_names, 'own': own, 'isNew': not rid, 'itemSec': item_sec, 'auto': (tpl or {}).get('auto', false)}|tojson }}</script>
+<script src="{{ asset('hb-tile.js') }}" defer></script>
 <script src="{{ asset('homebrew.js') }}" defer></script>
 {% endblock %}

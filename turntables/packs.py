@@ -58,11 +58,10 @@ def _icon(name, kind):
 def _mergeable(row, ident, name, kind):
     d = row["data"]
     return (d.get("srd") == ident and row["name"] == name and row["kind"] == kind and kind in MERGE_KINDS
-            and not d.get("unid") and not d.get("magic") and not d.get("mid") and not d.get("daily"))
+            and not d.get("unid") and not d.get("magic") and not d.get("mid") and not d.get("daily") and not d.get("made") and not d.get("made_d"))
 
 
-def _fmt(w):
-    return ("%g" % round(w, 2)).replace(".", ",")
+_fmt = I.weight_text
 
 
 def view(it, items=()):

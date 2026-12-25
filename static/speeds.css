@@ -1,0 +1,104 @@
+/* Скорости: ходьба, полёт, плавание, лазание, копание (turntables/speeds.py). Значок и число — на листе, в «Моём ходе» и в окне
+   «Действие»; раскрытое «Движение» — плитки скоростей, дорожка потраченного с делением на 5 футов и шаг кнопками. */
+.spd-n { display: inline-flex; align-items: center; gap: .22em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.spd-n .ic { flex: none; width: 1em; height: 1em; }
+.spd-row { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .1em .6em; }
+.spd-row > .spd-n + .spd-n { color: var(--muted); font-weight: 600; }
+.sh-stats .spd-row { justify-content: flex-start; }
+.spd-n.is-off { opacity: .55; }
+
+.spd { display: grid; grid-column: 1 / -1; gap: var(--sp-5); min-width: 0; font-family: var(--font-ui); }
+.spd p { margin: 0; }
+.spd { container-type: inline-size; }
+.spd-ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: var(--sp-3); }
+.spd-way { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; align-content: center; gap: 0 var(--sp-4); min-height: var(--touch); padding: var(--sp-3) var(--sp-4); border: var(--border-w) solid; border-radius: var(--r-md);
+  color: var(--text); font: 400 var(--fs-sm)/1.25 var(--font-ui); text-align: left; }
+.spd-way > .ic { grid-row: 1 / 3; width: 1.7rem; height: 1.7rem; color: var(--accent2); }
+.spd-way > b { font: 700 var(--fs-2xl)/1.05 var(--font-head); font-variant-numeric: tabular-nums; }
+.spd-way > b small { color: var(--muted); font: 400 var(--fs-xs) var(--font-ui); }
+.spd-way > span { color: var(--muted); overflow-wrap: anywhere; }
+:root .spd-way.is-off { border-style: dashed; background: none; cursor: default; }
+.spd-way.is-off > :is(.ic, b) { opacity: .55; }
+@container (max-width: 24rem) { .spd-ways { grid-template-columns: 1fr 1fr; } }
+
+.spd-used { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: end; gap: var(--sp-2) var(--sp-4); }
+.spd-used > p { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 1em; color: var(--muted); font-size: var(--fs-sm); }
+.spd-used > p b { color: var(--text); font-variant-numeric: tabular-nums; }
+.spd-step { display: grid; place-content: center; justify-items: center; box-sizing: border-box; min-width: 4.4rem; height: var(--touch); padding: 0 var(--sp-4); border: var(--border-w) solid var(--border); border-radius: var(--r-md); background: var(--bg2); color: var(--text);
+  font: 700 var(--fs-md)/1.1 var(--font-ui); text-align: center; cursor: pointer; }
+.spd-step small { color: var(--muted); font-weight: 400; font-size: var(--fs-2xs); }
+.spd-step.spd-go { border-color: var(--accent); background: var(--accent-soft); }
+.spd-step:disabled { opacity: .45; cursor: default; }
+@media (hover: hover) { .spd-step:not(:disabled):hover { border-color: var(--accent); } }
+.spd-step:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-off); }
+
+/* дорожка: залито — потрачено, штрих — уйдёт, чтобы встать; деления — по 5 футов */
+.spd-track { position: relative; display: flex; align-items: center; height: var(--touch); }
+.spd-track::before { content: ""; position: absolute; inset: calc(50% - .45rem) 0 auto; height: .9rem; border-radius: var(--r-xs); box-shadow: inset 0 0 0 var(--border-w) var(--border);
+  background: linear-gradient(90deg, transparent calc(100% - .1rem), var(--panel) 0) 0 0 / calc(100% / var(--cells)) 100%,
+    linear-gradient(90deg, var(--accent) var(--used), transparent 0),
+    linear-gradient(90deg, transparent calc(100% - var(--stand)), color-mix(in srgb, var(--red) 45%, var(--bg)) 0), var(--bg); }
+.spd-track input[type=range] { position: relative; box-sizing: border-box; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; background: none; cursor: pointer; appearance: none; -webkit-appearance: none; touch-action: pan-y; }
+.spd-track input::-webkit-slider-runnable-track { height: 1.7rem; background: none; }
+.spd-track input::-moz-range-track { height: 1.7rem; background: none; }
+.spd-track input::-webkit-slider-thumb { box-sizing: border-box; width: .8rem; height: 1.7rem; border: var(--border-w) solid var(--bg); border-radius: var(--r-xs); background: var(--accent2); -webkit-appearance: none; }
+.spd-track input::-moz-range-thumb { box-sizing: border-box; width: .8rem; height: 1.7rem; border: var(--border-w) solid var(--bg); border-radius: var(--r-xs); background: var(--accent2); }
+.spd-track input:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: 0; border-radius: var(--r-xs); }
+
+.spd-more { display: flex; flex-wrap: wrap; gap: var(--sp-3); }
+.spd-more > :is(label.check, .btn) { flex: 1 1 13rem; width: auto; min-height: var(--touch); margin: 0; }
+.spd-ride { display: flex; align-items: flex-start; gap: var(--sp-2); margin: 0; } .spd-ride .ic { flex: none; width: 1.2em; height: 1.2em; color: var(--accent2); }
+.spd-notes { display: grid; gap: var(--sp-2); margin: 0; padding: 0; list-style: none; color: var(--muted); font-size: var(--fs-sm); line-height: 1.4; }
+.spd-notes .is-bad { color: var(--red); font-weight: 600; }
+.spd-hand { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); min-height: var(--touch); padding-left: var(--sp-4); border-radius: var(--r-sm); background: var(--accent-soft); font-size: var(--fs-sm); }
+.spd-give > div { display: grid; gap: var(--sp-4); padding-top: var(--sp-3); }
+.spd-kinds { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--sp-2); }
+.spd-kinds > .plate { display: grid; justify-items: center; align-content: center; gap: var(--sp-1); min-width: 0; min-height: var(--touch); padding: var(--sp-3) 0; font: 400 var(--fs-2xs)/1.2 var(--font-ui); cursor: pointer; }
+.spd-give .plate { border-width: var(--border-w); border-radius: var(--r-sm); }
+@container (max-width: 20rem) { .spd-kinds { grid-template-columns: repeat(6, minmax(0, 1fr)); } .spd-kinds > .plate { grid-column: span 2; } .spd-kinds > .plate:nth-child(n+4) { grid-column: span 3; } }
+.spd-drop { display: grid; place-content: center; flex: none; width: var(--touch); height: var(--touch); padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--muted); cursor: pointer; }
+@media (hover: hover) { .spd-drop:hover { color: var(--red); } }
+.spd-drop:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: calc(-1 * var(--focus-w)); }
+.spd-kinds .ic { width: 1.3rem; height: 1.3rem; }
+.spd-ft, .spd-term { display: grid; gap: var(--sp-2); margin: 0; color: var(--muted); font-size: var(--fs-sm); }
+.spd-ft input { box-sizing: border-box; width: 100%; height: var(--touch); margin: 0; font-size: var(--fs-md); }
+.spd-ft > span { color: var(--muted); }
+.spd-terms { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--sp-2); }
+.spd-terms > .plate { min-width: 0; min-height: var(--touch); padding: 0; font: 400 var(--fs-sm)/1.2 var(--font-ui); white-space: nowrap; cursor: pointer; }
+.spd-give .btn { width: 100%; min-height: var(--touch); margin: 0; }
+:is(.spd-how, .spd-give) > summary { min-height: 2.2rem; align-content: center; color: var(--muted); font-size: var(--fs-sm); cursor: pointer; }
+@media (hover: hover) and (pointer: fine) { :is(.spd-how, .spd-give) > summary { min-height: 1.7rem; } }
+.spd-give:not([open]) + .spd-how { margin-top: calc(-1 * var(--sp-5)); }      /* две свёрнутые строки — одним списком, без просвета сетки */
+.spd-how dl { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-2) 1em; margin: 0; font-size: var(--fs-sm); }
+.spd-how dt { min-width: 0; overflow-wrap: anywhere; }
+.spd-how dd { margin: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.spd-how p { margin-top: var(--sp-3); color: var(--muted); font-size: var(--fs-sm); line-height: 1.45; }
+
+/* кнопка «Движение»: выбранная скорость крупно, остальные рядом; этой кнопке в сетке — больше места, а в совсем тесной третья скорость прячется */
+:is(.tp-res, .aw-tl button)[data-g=move] .spd-row { flex-wrap: nowrap; gap: .45em; }
+.aw-tl button[data-g=move] b { display: flex; }
+.aw-pan .aw-tl .spd-n:nth-child(n+3) { display: none; }      /* под кнопкой — плитки всех скоростей */
+.spd details { margin: 0; }
+:is(.tp-res, .aw-tl button)[data-g=move] .spd-n + .spd-n { font-size: .82em; }
+.aw-tl:has(.spd-row) { grid-template-columns: 1fr 1fr 1fr 1.9fr; }
+@container (max-width: 1100px) { .tp-row:has(.spd-row) { grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.6fr); } }
+@media (max-width: 640px) {
+  .tp-row:has(.spd-row) { grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.6fr); }
+  :is(.tp-res, .aw-tl button, .tp-strip) .spd-n:nth-child(n+3), :is(.tp-res, .aw-tl button) .spd-u { display: none; }
+}
+
+/* лист героя: плитка «Скорость» шире, когда скоростей несколько */
+.statstrip > .spd-stat { grid-column: span 2; }
+.statstrip > .spd-stat .spd-row { display: inline-flex; gap: .2em .7em; }
+.statstrip > .spd-stat .spd-row > .spd-n { display: inline-flex; gap: .25em; color: inherit; font-weight: inherit; }
+.statstrip > .spd-stat .is-off { opacity: .5; }
+.statstrip .spd-n .ic { width: .85em; height: .85em; color: var(--muted); }
+/* телефон: плитка скоростей добирает ряд до конца, сколько бы плиток ни было (6, 7, 8 или 9) */
+@media (max-width: 700px) {
+  .statstrip:has(> .spd-stat) { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-flow: dense; }
+  .statstrip > .spd-stat { grid-column: span 3; }
+  .statstrip:has(> :nth-child(7)) > .spd-stat { grid-column: span 2; }
+  .statstrip:has(> .spd-stat):has(> :nth-child(8)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .statstrip:has(> .spd-stat):has(> :nth-child(9)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .statstrip:has(> :nth-child(9)) > .spd-stat { grid-column: 1 / -1; }
+}

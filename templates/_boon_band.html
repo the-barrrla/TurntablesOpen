@@ -1,0 +1,34 @@
+{# «Воины Валгаллы» (turntables/boon_band.py): отряд одной строкой в списке боя и на листе героя. b — band_head: n, left, bars, ini, ac.
+   Деления-щиты общие для списка боя, листа и телевизора; кнопки оживляет static/boon-band.js #}
+{% from "_macros.html" import fx_attrs with context %}
+{% from "_hero_parts.html" import turn_art, ini_art %}
+{% macro pips(b) -%}
+<span class="bb-pips" role="img" aria-label="Целы {{ b.left }} из {{ b.n }}">{% for p in b.bars %}<i class="{{ 'gone' if not p else 'low' if p <= 30 }}" style="--p: {{ p }}%"></i>{% endfor %}</span>
+{%- endmacro %}
+
+{% macro row(b, gm=False, play=False) -%}
+<tr class="bb-row kind-enemy{{ ' current' if b.now }}{{ ' fallen' if not b.left }}" {{ fx_attrs('band-' ~ b.id, b.name, b.hp, b.hp_max, 0, [], none, false, false, none, '', '', b.mine, 0, none, b.hit) }}>
+  <td class="turn-mark">{% if b.now %}{{ turn_art(ui.turnmark) }}{% endif %}</td>
+  <td class="who" data-fx-anchor>{{ b.who }} <span class="kind-tag">{{ b.owner }}</span>
+    {% if b.ac %}<span class="ac-tag" title="Класс доспеха">{{ icon('u-shield') }} {{ b.ac }}</span>{% endif %}
+    <span class="bb-acts">
+      {% if b.can_act and b.left %}<button type="button" class="btn btn-small{{ ' btn-ghost' if not b.now }}" data-band-strike="{{ b.url }}">{{ icon('u-combat') }} Удар отряда</button>{% endif %}
+      <button type="button" class="btn btn-small btn-ghost" data-bb-more="{{ b.id }}" aria-expanded="false">По одному</button>
+      {% if play and b.can_act and b.now and not b.done %}<form method="post" action="{{ url_for('turn_end', cid=c.id) }}" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="cb" value="{{ b.cb }}">
+        <button class="btn btn-small btn-ghost" title="Передать ход дальше">Закончить ход</button></form>{% endif %}
+    </span></td>
+  <td class="cb-ini" data-label="Иниц.">{% if gm %}<input class="mini" name="ini_band_{{ b.id }}" value="{{ b.ini if b.ini is not none }}" inputmode="numeric" aria-label="Инициатива отряда"><input type="hidden" name="was_band_{{ b.id }}" value="{{ b.ini if b.ini is not none }}">{% elif b.ini is not none %}{{ ini_art(ui.ini, b.ini, b.now) }}{% else %}<span class="muted">—</span>{% endif %}</td>
+  <td class="{{ 'hp-cell' if gm else 'cb-hp' }} bb-hp" data-label="Целы"{% if gm %} colspan="2"{% endif %}>{{ pips(b) }} <span class="bb-left">целы {{ b.left }} из {{ b.n }}</span></td>
+  {% if gm %}<td class="row-tools"><button type="button" class="btn btn-small btn-ghost" data-bb-act="leave" data-url="{{ url_for('band_act', bid=b.id) }}">Отпустить</button></td>{% endif %}
+</tr>
+{%- endmacro %}
+
+{# на листе, в карточке дара: сколько целы, когда уйдут, «Вывести в бой» и «Отпустить» #}
+{% macro sheet(w) -%}
+<div class="bb-sheet">
+  <span class="bb-now">{{ pips(w) }} <b>Воины: целы {{ w.left }} из {{ w.n }}</b></span>
+  <span class="bb-when">{% if w.fight %}в бою{% elif w.can_join %}ждут рядом{% else %}вступят в бой вместе с героем{% endif %}{% if w.mins is not none %}, уйдут через {{ w.mins }} мин{% endif %}</span>
+  {% if w.may %}<span class="bb-acts">{% if w.can_join %}<button type="button" class="btn" data-bb-act="join" data-url="{{ w.url }}">Вывести в бой</button>{% endif %}
+    <button type="button" class="btn btn-ghost" data-bb-act="leave" data-url="{{ w.url }}">Отпустить</button></span>{% endif %}
+</div>
+{%- endmacro %}

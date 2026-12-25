@@ -1,0 +1,7 @@
+{# Homebrew-заклинание: кто его открывает (turntables/homebrew_spells.card). hb_rows — строки списка сведений, hb_closed — плашка «закрыто в кампании» #}
+{% macro hb_rows(hb, links=True) %}{% if hb %}
+    {% if hb.by %}<dt>{{ 'Открывает архетип' if hb.by|length == 1 else 'Открывают архетипы' }}</dt><dd>
+      {%- for g in hb.by %}{% if links %}<a href="{{ url_for('ref_section', sec='classes', rid=g.key.split('/')[0]) }}#sub-{{ g.key.split('/')[1] }}">{{ g.name }}</a>{% else %}{{ g.name }}{% endif %} ({{ g.cls|lower }}{% if g.off %}, выключен{% endif %}){{ ', ' if not loop.last }}{% endfor %}</dd>{% endif %}
+    {% if hb.open_to %}<dt>Классы в источнике</dt><dd>{{ hb.open_to|join(', ') }}</dd>{% endif %}
+{% endif %}{% endmacro %}
+{% macro hb_closed(hb) %}{% if hb and hb.closed %}<p class="ref-note ref-note-warn">{{ icon('u-blocked') }} В этой кампании заклинание закрыто: {{ 'архетип, который его открывает, выключен' if hb.by|length == 1 else 'архетипы, которые его открывают, выключены' }}.</p>{% endif %}{% endmacro %}

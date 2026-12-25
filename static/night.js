@@ -61,5 +61,11 @@
     plan(); lodge();
   });
   document.addEventListener('input', function (e) { if (e.target.name === 'aristo_gp') lodge(); });
+  if (location.hash === '#rest-long') window.addEventListener('load', function () {        // «Встать лагерем» в дороге (static/journey.js)
+    var b = document.querySelector('[data-dialog=rest-dialog]:not(:disabled)'), r = document.querySelector('#rest-dialog input[name=kind][value=long]');
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* ничего */ }
+    if (!b || !r) return;
+    r.checked = true; b.click(); r.dispatchEvent(new Event('change', {bubbles: true}));
+  });
   document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-dialog=rest-dialog]')) { plan(); lodge(); } });
 })();

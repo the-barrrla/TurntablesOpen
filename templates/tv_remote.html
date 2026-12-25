@@ -110,6 +110,19 @@
     </div>
   </section>
 
+  {# ---- «Сцены за столом»: своя страница (turntables/stage.py), здесь — вход и «Убрать с экрана» ---- #}
+  {% if scr.campaign_id and stage_kinds is defined %}
+  <section class="card tvr-card tvr-stage">
+    <h2>Сцены за столом</h2>
+    <form method="post" action="{{ url_for('stage', cid=scr.campaign_id) }}" id="tvr-stage-off"{{ ' hidden' if not stage_live(scr.campaign_id) }}><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ url_for('tv_remote') }}">
+      <span>Сцена сейчас на экране</span><button class="btn" name="action" value="off">Убрать с экрана</button></form>
+    <div class="tvr-sv-grid tvr-stage-grid">
+      {% for k, name, ic in stage_kinds %}<a class="tvr-sv" href="{{ url_for('stage', cid=scr.campaign_id, scene=k) }}"><img src="{{ asset('img/stage/' ~ k ~ '.webp') }}" width="320" height="180" alt="" loading="lazy"><span>{{ name }}</span></a>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
   {# ---- Звук и перерыв ---- #}
   <section class="card tvr-card">
     <h2>Звук и перерыв</h2>
@@ -214,12 +227,19 @@
       </form>
     </div>
     <div class="tvr-line">
-      <span class="tvr-k" id="tvr-k-saver">Заставка <span class="help-wrap"><button type="button" class="help-q" aria-label="Подробнее о заставке" aria-expanded="false">?</button><span class="help-pop" role="note" hidden>Что телевизор показывает на перерыве и когда 10 минут ничего не происходит. «Костёр» — как раньше. «Ночные сцены» — рыцарь у реки, деревня под луной и лодочник с фонарём сменяют друг друга; «Зимние» — те же сцены в снегу.</span></span></span>
-      <form method="post" class="seg tvr-seg" data-remote data-thumb role="group" aria-labelledby="tvr-k-saver">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="saver">
-        {% for sid, sname in savers %}<button name="saver" value="{{ sid }}" data-look-saver="{{ sid }}" aria-pressed="{{ 'true' if look.saver == sid else 'false' }}">{{ sname }}</button>
-        {% endfor %}
-      </form>
+      <span class="tvr-k" id="tvr-k-saver">Заставка <span class="help-wrap"><button type="button" class="help-q" aria-label="Подробнее о заставке" aria-expanded="false">?</button><span class="help-pop" role="note" hidden>Что телевизор показывает на перерыве и когда 10 минут ничего не происходит. «Сменяются сами» — восемь нарисованных сюжетов в случайном порядке, новый каждую минуту.</span></span></span>
+      <details class="tvr-fold tvr-savers">
+        <summary aria-describedby="tvr-k-saver">
+          <img class="tvr-sv-now" data-saver-img src="{{ asset('img/savers/' ~ look.saver ~ '.webp') }}" width="96" height="54" alt="">
+          <b class="tvr-fold-v" data-saver-name>{{ dict(savers)[look.saver] }}</b>
+          <span class="tvr-fold-more">Сменить</span>
+        </summary>
+        <form method="post" class="tvr-sv-grid" data-remote role="group" aria-labelledby="tvr-k-saver">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="saver">
+          {% for sid, sname in savers %}<button name="saver" value="{{ sid }}" class="tvr-sv" data-look-saver="{{ sid }}" aria-pressed="{{ 'true' if look.saver == sid else 'false' }}"><img src="{{ asset('img/savers/' ~ sid ~ '.webp') }}" width="320" height="180" loading="lazy" alt=""><span>{{ sname }}</span></button>
+          {% endfor %}
+        </form>
+      </details>
     </div>
   </section>
 </div>
@@ -264,14 +284,17 @@
     if (s.look) {
       document.querySelectorAll('[data-look-style]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.lookStyle === s.look.style ? 'true' : 'false'); });
       document.querySelectorAll('[data-look-theme]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.lookTheme === s.look.theme ? 'true' : 'false'); });
-      document.querySelectorAll('[data-look-saver]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.lookSaver === s.look.saver ? 'true' : 'false'); });
+      document.querySelectorAll('[data-look-saver]').forEach(function (b) {
+        var on = b.dataset.lookSaver === s.look.saver; b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        if (on) { document.querySelector('[data-saver-name]').textContent = b.textContent.trim(); document.querySelector('[data-saver-img]').src = b.querySelector('img').src; }
+      });
     }
   }
   function poll() {
     if (pending || document.hidden) return;
     fetch({{ url_for('tv_state')|tojson }}, {credentials: 'same-origin', cache: 'no-store'})
       .then(function (r) { if (!r.ok || r.redirected) throw new Error(); return r.json(); })
-      .then(function (j) { if (!pending && j.screen) show(j.screen); })
+      .then(function (j) { if (!pending && j.screen) show(j.screen); var off = document.getElementById('tvr-stage-off'); if (off) off.hidden = !j.stage; })
       .catch(function () { /* ошибка команды покажет подробности; опрос повторится */ });
   }
   setInterval(poll, 2000);

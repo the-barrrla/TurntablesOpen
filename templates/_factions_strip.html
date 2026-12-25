@@ -1,0 +1,8 @@
+{# Полоса гербов на «Отряде» у игрока: ступень и ссылка (turntables/factions.py). Пока отряд никого не знает, её нет #}
+{% set fcs = factions_strip(c.id) %}
+{% if fcs %}
+<section class="party-section" id="factions" data-tab="Фракции" data-tab-icon="u-crest">
+  <div class="section-head party-section-title"><h2>{{ icon('u-crest') }} Фракции</h2>{{ help_q('factions') }}<a class="btn btn-small btn-ghost" href="{{ url_for('factions', cid=c.id) }}">Подробно</a></div>
+  <ul class="fcn fcn-strip">{% for f in fcs %}<li><a href="{{ f.url }}"><img class="fcn-crest" src="{{ f.crest }}" alt="" width="100" height="116"><span><b>{{ f.name }}</b><b class="fcn-word t{{ f.t }}">{{ f.word }}</b></span></a></li>{% endfor %}</ul>
+</section>
+{% endif %}

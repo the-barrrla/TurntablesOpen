@@ -21,6 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from turntables import class_numbers as CN  # noqa: E402
 from turntables import classes_data as C  # noqa: E402
 from turntables import class_options as O  # noqa: E402
 from turntables import dnd_data as D  # noqa: E402
@@ -60,7 +61,7 @@ def model_row(cls, level, sub=None):
     if cls == "monk":
         row["martial_arts"] = "1" + sc.get("Кость боевых искусств", "")
         row["ki"] = res.get("ki", 0)
-        row["unarmored_movement"] = C.MONK_SPEED[level - 1]
+        row["unarmored_movement"] = CN.value(cls, sub, level, "monk", "Движение без доспехов", "speed_if") if level > 1 else 0
     if cls == "rogue":
         row["sneak_attack"] = sc.get("Скрытая атака")
     if cls == "sorcerer":
@@ -71,7 +72,7 @@ def model_row(cls, level, sub=None):
         row["known"] = C.SPELLS_KNOWN[cls][level - 1]
     if cls == "warlock":
         row["pact_slots"], row["pact_level"] = pact
-        row["invocations"] = C.INVOCATIONS[level - 1]
+        row["invocations"] = (calc["slots"].get("invocation") or {"n": 0})["n"]
     if cls == "artificer":
         row["infusions_known"] = num(sc.get("Известных инфузий", "0"))
         row["infused_items"] = num(sc.get("Предметов с инфузией", "0"))

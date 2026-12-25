@@ -1,0 +1,9 @@
+{# «Покровитель отряда» на «Отряде» у игрока (turntables/group_patron.py). Нет покровителя и предложений — нет и раздела #}
+{% set gps = patron_strip(c.id) %}
+{% if gps %}
+{% from "_patron_card.html" import card as patron_card with context %}
+<section class="party-section" id="patron" data-tab="Покровитель" data-tab-icon="u-flag">
+  <div class="section-head party-section-title"><h2>{{ icon('u-flag') }} Покровитель отряда</h2>{{ help_q('patron') }}</div>
+  <div class="fcn gpt gpt-cards">{% for p in gps %}{{ patron_card(p) }}{% endfor %}</div>
+</section>
+{% endif %}

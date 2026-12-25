@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{# Фракции у Мастера: список, подсказки, связи, слова из карточек НПС (turntables/factions.py → factions) #}
+{% import "_factions.html" as F with context %}
+{% block title %}Фракции{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('charwin.css') }}"><link rel="stylesheet" href="{{ asset('factions.css') }}">{% endblock %}
+{% block live_cid %}{{ c.id }}{% endblock %}
+{% block content %}
+<section class="charwin cw2 turn-win fcn" id="fcn-root" data-cid="{{ c.id }}" data-v="{{ c.live_version }}" data-url="{{ url }}">
+  <header class="cw-head"><div class="cw-headline"><h1>{{ icon('u-crest') }} Фракции {{ help_q('factions') }}</h1></div>
+    <div class="cw-head-acts acts-even">
+      {% if items %}<button type="button" class="btn" data-dialog="fcn-new">{{ icon('u-plus') }} Новая фракция</button>
+      <a class="btn btn-ghost" href="{{ url_for('factions', cid=c.id, as='player') }}">{{ icon('u-eye') }} Глазами игрока</a>{% endif %}
+      <a class="btn btn-ghost" href="{{ url_for('party', cid=c.id) }}">{{ icon('u-chev-l') }} Отряд</a></div></header>
+  <div class="cw-main">
+    {% set calls = debts|selectattr('asked')|list %}
+    {% if asks or calls %}
+    <section><h2 class="stage-h">Ждут ответа</h2>
+      <ul class="fcn-asks">{% for x in asks %}<li data-ask="{{ x.id }}" data-kind="{{ x.kind }}" data-title="{{ x.title }}" data-why="{{ x.why }}" data-show="{{ x.show }}" data-hint='{{ x.hint|tojson }}'>
+        <span class="fcn-log-ic">{{ icon(x.icon) }}</span><div class="fcn-what"><b>{{ x.title }}</b><small>{% if x.kind == 'week' %}Кто из фракций продвинулся?{% else %}Кому это важно?{% if x.about %} Похоже, {{ x.about }}{% endif %}{% endif %}</small></div>
+        <div class="fcn-btns"><button type="button" class="btn" data-fcn-ask>Ответить</button><button type="button" class="btn btn-ghost" data-fcn-nobody>Никому</button></div></li>{% endfor %}</ul>
+      {% if calls %}<ul class="fcn-debts">{% for d in calls %}{{ F.debt_row(d, d.f.edit, d.f) }}{% endfor %}</ul>{% endif %}</section>
+    {% endif %}
+    {% if hints %}
+    <section><h2 class="stage-h">Кому ещё это важно</h2>{{ F.hint_list(hints) }}</section>
+    {% endif %}
+
+    {% if items %}
+    <section>
+      <ul class="fcn-cards">
+        {% for f in items %}
+        <li class="fcn-card{{ ' off' if not f.known }}" data-faction="{{ f.id }}" data-name="{{ f.name }}" data-score="{{ f.score }}" data-edit="{{ f.edit }}" data-known="{{ 1 if f.known else '' }}">
+          <a class="fcn-card-a" href="{{ f.url }}">{{ F.crest(f.crest) }}
+            <span class="fcn-what"><b>{{ f.name }}</b>
+              <small>{% if not f.known %}{{ icon('u-lock') }} Отряд не знает{% elif f.masked %}{{ icon('u-eye-off') }} Известна как «{{ f.face }}»{% elif f.differs %}{{ icon('u-eye-off') }} Отряд думает: {{ f.seen_word }}{% else %}{{ icon('u-eye') }} Отряд знает{% endif %}</small></span></a>
+          <div class="fcn-card-rel">
+            <button type="button" class="btn btn-ghost fcn-pm" data-fcn-quick="-1" aria-label="{{ f.name }}: ухудшить отношение">{{ icon('u-minus') }}</button>
+            <span class="fcn-card-now">{{ F.word(f.t, f.word) }} <span class="fcn-num">{{ f.sign }}</span>{{ F.notches(f.t, f.word) }}</span>
+            <button type="button" class="btn btn-ghost fcn-pm" data-fcn-quick="1" aria-label="{{ f.name }}: улучшить отношение">{{ icon('u-plus') }}</button>
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% else %}
+    <section class="fcn-empty">
+      <div class="fcn-fan">{% for k in ('thieves', 'guard', 'mages') %}{{ F.crest(url_for('crest_file', spec=presets[k][1])) }}{% endfor %}</div>
+      <p>Стража, гильдия, храм, тайный культ. Кто помнит, что сделал отряд?</p>
+      <button type="button" class="btn" data-dialog="fcn-new">{{ icon('u-plus') }} Новая фракция</button>
+    </section>
+    {% endif %}
+
+    {% if plans %}
+    <section><h2 class="stage-h">Планы {{ help_q('faction_plans') }}</h2>
+      <ul class="fcn-plans">{% for p in plans %}{{ F.plan_row(p, p.f.edit, p.f) }}{% endfor %}</ul>
+      <button type="button" class="btn btn-ghost" data-fcn-fill="fcn-week" data-url="{{ url }}" data-title="Прошла неделя" data-fields="{}">{{ icon('u-hourglass') }} Прошла неделя</button></section>
+    {% endif %}
+
+    {% if debts|length > calls|length %}
+    <section><h2 class="stage-h">Долги и услуги {{ help_q('faction_debts') }}</h2>
+      <ul class="fcn-debts">{% for d in debts if not d.asked %}{{ F.debt_row(d, d.f.edit, d.f) }}{% endfor %}</ul></section>
+    {% endif %}
+
+    {% if found %}
+    <section>
+      <h2 class="stage-h">Уже есть в карточках НПС</h2>
+      <ul class="fcn-found">
+        {% for x in found %}
+        <li><form data-fcn-form data-url="{{ url }}" autocomplete="off"><input type="hidden" name="action" value="words"><input type="hidden" name="key" value="{{ x.key }}">
+          <div class="fcn-what"><b>{{ x.text }}</b><small>{{ x.npcs|join(', ') }}</small></div>
+          <div class="fcn-f"><label for="fcn-w{{ loop.index }}">Это фракция</label><select id="fcn-w{{ loop.index }}" name="to"><option value="new">Новая: {{ x.text }}</option>{% for f in items %}<option value="{{ f.id }}"{{ ' selected' if f.id == x.fid }}>{{ f.name }}</option>{% endfor %}</select></div>
+          <div class="fcn-btns"><button class="btn btn-ghost">Связать</button><button type="button" class="btn btn-ghost" data-fcn-skip>Не фракция</button></div>
+          <p class="fcn-err" role="alert"></p>
+        </form></li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+
+    {% if items|length > 1 %}
+    <section>
+      <h2 class="stage-h">Кто с кем {{ help_q('faction_links') }}</h2>
+      <p class="muted fcn-tip" data-fcn-nethint>Нажмите на два герба, чтобы связать их.</p>
+      {{ F.net_map(net, True, camp_sign(c)) }}
+      {{ F.legend() }}
+      {% if net.lines %}<ul class="fcn-lines">{% for l in net.lines %}<li><button type="button" data-fcn-link data-a="{{ l.a }}" data-b="{{ l.b }}" data-kind="{{ l.kind }}" data-note="{{ l.note }}" data-shown="{{ 1 if l.shown else '' }}">
+        <i class="{{ l.kind }}"></i><span class="fcn-what"><b>{{ l.an }}, {{ l.bn }}</b><small>{{ l.word }}{% if l.note %}. {{ l.note }}{% endif %}</small></span><span class="fcn-mark">{{ icon('u-eye' if l.shown else 'u-lock') }} <span>{{ 'Игроки знают' if l.shown else 'Знаете вы' }}</span></span>{{ icon('u-edit') }}</button></li>{% endfor %}</ul>{% endif %}
+    </section>
+    {% endif %}
+
+    {% if gone %}<p class="fcn-gone">Удалены: {% for r in gone %}<button type="button" class="linkbtn" data-fcn-back="{{ r.id }}">{{ icon('u-undo') }} {{ r.name }}</button>{% endfor %}</p>{% endif %}
+  </div>
+</section>
+
+<dialog class="modal modal-lg fcn" id="fcn-new" aria-labelledby="fcn-new-t">
+  <form data-fcn-form data-url="{{ url }}" autocomplete="off"><input type="hidden" name="action" value="new">
+    <h2 id="fcn-new-t">Новая фракция</h2>
+    <div class="fcn-f"><label for="fcn-new-n">Название</label><input id="fcn-new-n" name="name" maxlength="80" required placeholder="Стража Невервинтера"></div>
+    <fieldset class="fcn-presets"><legend>Заготовка: герб, девиз, звания, что доступно. Потом всё можно изменить</legend>
+      <label class="fcn-preset"><input type="radio" name="preset" value="" checked><span><span class="fcn-blank">{{ icon('u-plus') }}</span><small>С чистого листа</small></span></label>
+      {% for k, p in presets.items() %}<label class="fcn-preset"><input type="radio" name="preset" value="{{ k }}"><span>{{ F.crest(url_for('crest_file', spec=p[1])) }}<small>{{ p[0] }}</small></span></label>{% endfor %}
+    </fieldset>
+    <p class="fcn-err" role="alert"></p>
+    <div class="fcn-foot"><button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button><button class="btn">Создать</button></div>
+  </form>
+</dialog>
+
+<dialog class="modal fcn" id="fcn-ch" aria-labelledby="fcn-ch-t">
+  <h2 id="fcn-ch-t"></h2>
+  <p class="muted fcn-tip" data-fcn-unknown hidden>{{ icon('u-lock') }} Отряд ещё не знает эту фракцию: плашки не будет.</p>
+  {{ F.change_form(None, heroes, shows, tiers) }}
+  <button type="button" class="icon-btn fcn-x" data-close-dialog aria-label="Закрыть">{{ icon('u-close') }}</button>
+</dialog>
+
+<dialog class="modal modal-lg fcn" id="fcn-deed" aria-labelledby="fcn-deed-t">
+  <form data-fcn-form data-url="{{ url }}" autocomplete="off"><input type="hidden" name="action" value="deed"><input type="hidden" name="ask">
+    <h2 id="fcn-deed-t">Кому это важно?</h2>
+    <div class="fcn-f"><label for="fcn-deed-w">Почему</label><input id="fcn-deed-w" name="why" maxlength="200"></div>
+    <ul class="fcn-votes">{% for f in items %}<li data-vote="{{ f.id }}">{{ F.crest(f.crest) }}<div class="fcn-what"><b>{{ f.name }}</b><small>{{ F.word(f.t, f.word) }} <span class="fcn-num">{{ f.sign }}</span></small></div>
+      <div class="seg radio-seg" role="radiogroup" aria-label="{{ f.name }}: на сколько изменилось">{% for d in range(-3, 4) %}<label><input type="radio" name="d{{ f.id }}" value="{{ d }}"{{ ' checked' if d == 0 }}><span>{{ '−' if d < 0 else '+' if d > 0 }}{{ d|abs }}</span></label>{% endfor %}</div></li>{% endfor %}</ul>
+    <div class="fcn-f fcn-show"><span class="fcn-lab">Игроки увидят</span>
+      <div class="seg radio-seg" role="radiogroup" aria-label="Игроки увидят">{% for k, n in shows.items() %}<label><input type="radio" name="show" value="{{ k }}"{{ ' checked' if k == 'all' }}><span>{{ n }}</span></label>{% endfor %}</div></div>
+    <p class="fcn-err" role="alert"></p>
+    <div class="fcn-foot"><button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button><button class="btn">Записать</button></div>
+  </form>
+</dialog>
+
+{% if debts %}{{ F.debt_dialog(debt_sides) }}{% endif %}
+{% if plans %}{{ F.plan_dialog(plan_sizes) }}
+<dialog class="modal modal-lg fcn" id="fcn-week" aria-labelledby="fcn-week-t">
+  <form data-fcn-form data-url="{{ url }}" autocomplete="off"><input type="hidden" name="action" value="week"><input type="hidden" name="ask">
+    <h2 id="fcn-week-t" data-fcn-title>Прошла неделя</h2>
+    <ul class="fcn-votes">{% for p in plans %}<li>{{ F.ring(p) }}<div class="fcn-what"><b>{{ p.title }}</b><small>{{ p.f.name }}</small></div>
+      <div class="seg radio-seg" role="radiogroup" aria-label="{{ p.title }}: сколько делений прибавить">{% for d in range(0, 4) %}<label><input type="radio" name="p{{ p.id }}" value="{{ d }}"{{ ' checked' if d == 0 }}><span>{{ '+' ~ d if d else 0 }}</span></label>{% endfor %}</div></li>{% endfor %}</ul>
+    <p class="fcn-err" role="alert"></p>
+    <div class="fcn-foot"><button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button><button class="btn">Записать</button></div>
+  </form>
+</dialog>{% endif %}
+
+<dialog class="modal fcn" id="fcn-link" aria-labelledby="fcn-link-t">
+  <form data-fcn-form data-url="{{ url }}" autocomplete="off"><input type="hidden" name="action" value="link"><input type="hidden" name="a"><input type="hidden" name="b">
+    <h2 id="fcn-link-t">Кто они друг другу</h2>
+    <div class="fcn-pair"><span data-side="a"></span><span data-side="b"></span></div>
+    <div class="seg radio-seg" role="radiogroup" aria-label="Связь">{% for k, n in kinds.items() %}<label><input type="radio" name="kind" value="{{ k }}"><span>{{ n }}</span></label>{% endfor %}<label><input type="radio" name="kind" value="" checked><span>Ничего</span></label></div>
+    <div class="fcn-f"><label for="fcn-link-n">Почему</label><input id="fcn-link-n" name="note" maxlength="160" placeholder="Делят порт"></div>
+    <label class="switch"><input type="checkbox" name="shown" value="1"><span class="slider"></span> Игроки знают об этом</label>
+    <p class="fcn-err" role="alert"></p>
+    <div class="fcn-foot"><button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button><button class="btn">Сохранить</button></div>
+  </form>
+</dialog>
+<script src="{{ asset('factions.js') }}" defer></script>
+{% endblock %}

@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{# Меню таверн кампании (turntables/food_tavern.py): список, открыта — одна. Видит только Мастер. #}
+{% block title %}Меню таверн{% endblock %}
+{% block live_cid %}{{ c.id }}{% endblock %}
+{% block content %}
+<p class="small"><a href="{{ url_for('generators', cid=c.id) }}">← Генераторы</a>&emsp;<a href="{{ url_for('party', cid=c.id) }}">Отряд</a></p>
+<h1>{{ icon('u-home') }} Меню таверн</h1>
+{% if taverns %}
+<div class="card fdt-list"><ul class="fd-rows">
+  {% for t in taverns %}
+  <li><span class="fd-ic">{{ icon('u-home') }}</span><span class="fd-n"><b>{{ t.title }}</b><small>{{ t.n }} {{ t.n|plural('блюдо', 'блюда', 'блюд') }}{{ ', открыто игрокам' if t.open }}</small></span><span></span><a class="btn btn-ghost" href="{{ url_for('tavern_page', tid=t.id) }}">Меню</a></li>
+  {% endfor %}
+</ul></div>
+{% else %}<p class="empty-state">{{ icon('u-home') }} <span>Меню пока нет. Соберите таверну, и меню появится вместе с ней.</span></p>{% endif %}
+<p><a class="btn" href="{{ url_for('gen_tavern', cid=c.id) }}">{{ icon('u-dice') }} Собрать таверну</a></p>
+{% endblock %}

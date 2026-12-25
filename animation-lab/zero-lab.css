@@ -6,6 +6,8 @@
 .zl .zl-rule legend { margin-bottom: 8px; padding: 0; font: 600 var(--fs-sm) var(--font-ui); }
 .zl-rule .seg-radio { margin: 0; }
 .zl-rule .seg-radio label { flex: 1; }
+#look-vessel, #look-back { flex-wrap: wrap; }                              /* пять мест и семь рубашек в одну строку не входят */
+#look-vessel label, #look-back label { flex: 1 0 28%; }
 .zl-rule .seg-radio span { padding: .45em .4em; white-space: nowrap; }
 .zl .rl-side > .rl-hint { margin-top: 14px; }
 .zl .zl-sound { display: inline-flex; margin-top: 20px; }

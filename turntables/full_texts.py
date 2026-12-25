@@ -24,6 +24,7 @@ import threading
 from datetime import datetime
 
 from turntables import briefs
+from turntables import class_edits as CE
 from turntables import class_options as CO
 from turntables import classes_data as CD
 from turntables import dnd_data as D
@@ -91,7 +92,7 @@ def version():
 
 def changed(key):
     """Мастер поправил эту запись: пересказ, полный текст или данные заклинания — для пометки «Изменено Мастером»."""
-    return briefs.edited(key) or key in _state["ref"]
+    return briefs.edited(key) or key in _state["ref"] or CE.changed(key)
 
 
 def changed_fields(key):
@@ -99,12 +100,14 @@ def changed_fields(key):
     out = ["кратко"] if briefs.edited(key) else []
     if key in _state["ref"]:
         out += [("описание" if f == "full" else FIELDS[f][0].lower() + FIELDS[f][1:]) for f in FIELDS if (key, f) in _state["edits"]]
+    if CE.changed(key):
+        out.append("в мастерской классов")
     return ", ".join(out)
 
 
 def changed_class(cid):
     """Поправлено хоть одно умение класса или его подклассов."""
-    return any(k.startswith((f"c:{cid}:", f"s:{cid}/")) for k in [*_state["ref"], *briefs.edits()])
+    return CE.changed_inside(cid) or any(k.startswith((f"c:{cid}:", f"s:{cid}/")) for k in [*_state["ref"], *briefs.edits()])
 
 
 def changed_short(sec, rid):
@@ -117,7 +120,7 @@ def changed_short(sec, rid):
 
 
 def changed_sub(cid, sid):
-    return any(k.startswith(f"s:{cid}/{sid}:") for k in [*_state["ref"], *briefs.edits()])
+    return CE.changed_place(cid, sid) or any(k.startswith(f"s:{cid}/{sid}:") for k in [*_state["ref"], *briefs.edits()])
 
 
 # ---------- где лежит текст ----------
@@ -218,6 +221,8 @@ def default(key, field="full"):
         return _item_text(HB.base_view("item", key[2:]), field)
     if kind == "p" and key[2:].startswith("own-"):
         return None
+    if CE.changed(key):                         # класс изменён в мастерской: текст лежит в его записи
+        return CE.book_text(key)
     return _state["was"].get((key, field), get(key, field))
 
 
@@ -254,8 +259,8 @@ def title(key):
 def _signature(db):
     rev, n = db.execute("SELECT COALESCE(MAX(rev), 0), COUNT(*) FROM text_edits").fetchone()
     al = db.execute("SELECT COALESCE(MAX(rowid), 0), COUNT(*) FROM brief_alias").fetchone()
-    from turntables import homebrew, own_spells
-    return rev, n, tuple(al), homebrew.version(), own_spells.version()      # они подменяют списки целиком — правки кладутся заново
+    from turntables import class_forge, homebrew, own_spells
+    return rev, n, tuple(al), homebrew.version(), own_spells.version(), class_forge.version()      # они подменяют списки целиком — правки кладутся заново
 
 
 def sync(db):
@@ -310,6 +315,7 @@ def sync(db):
                 was = put(rec, "material", "")
                 old.setdefault((key, "material"), was)
         back.update(_race_originals())
+        back.update(CE.originals())
         RT.set_originals(back)
         _state.update(undo=undo, edits=edits, was=old, sig=sig, ver=_state["ver"] + 1, ref={k for k, _f in edits} | _ref_changed())
         from turntables import homebrew
@@ -376,6 +382,9 @@ def save(db, key, field, text, uid):
     if was is None or text == was or not text and field not in ("higher", "material"):
         return False
     kind = key[:1]
+    from turntables import class_forge
+    if kind in "cso" and class_forge.save_text(db, key, text):      # своё умение Мастера: правим саму запись мастерской
+        return True
     if kind == "t":
         _save_race(db, key, text, uid)
     elif kind in "fb":
@@ -409,6 +418,16 @@ def save(db, key, field, text, uid):
     own_spells.sync(db)
     sync(db)
     return True
+
+
+def take_place(db, cid, sid, uid):
+    """Правки класса ушли в игру вместе с текстами из формы: карандашные правки этих умений больше не нужны, их текст — в записи мастерской."""
+    head = CE.key_of(cid, sid, "", "")[:-1]
+    keys = [r["key"] for r in db.execute("SELECT key FROM text_edits WHERE text != '' AND substr(key, 1, ?) = ?", (len(head), head))]
+    for key in keys:
+        db.execute("UPDATE text_edits SET text = '', rev = (SELECT COALESCE(MAX(rev), 0) + 1 FROM text_edits), updated_by = ?, updated_at = ? WHERE key = ?",
+                   (uid, datetime.now().strftime("%Y-%m-%d %H:%M:%S"), key))
+    return len(keys)
 
 
 def install(a):
@@ -452,7 +471,7 @@ def spread_item(db, rid, was):
     now = item_texts(rid)
     if not was or not now or was == now:
         return
-    for table in ("items", "loot", "shop_goods"):
+    for table in ("items", "loot", "shop_goods", "auction_lots"):
         for r in db.execute(f"SELECT id, name, data FROM {table} WHERE data LIKE ?", (f'%"{rid}%',)).fetchall():
             try:
                 d = json.loads(r["data"] or "{}")

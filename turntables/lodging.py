@@ -28,7 +28,7 @@ LEVELS = [("wretched", "Нищенский", 0, "улица и подаяние"
           ("aristo", "Аристократический", 1000, "особняк и приёмы")]
 NAME = {k: n for k, n, _, _ in LEVELS}
 PRICE = {k: cp for k, _, cp, _ in LEVELS}
-SETTLED = {"city": True, "village": True, "camp": False, "dungeon": False, "danger": False, "treasure": False}   # остальные виды мест — неясно
+SETTLED = {"city": True, "village": True, "port": True, "camp": False, "dungeon": False, "ruins": False, "danger": False, "treasure": False}   # остальные виды мест — неясно
 NEAR = .04          # доля ширины карты: ближе — отряд в этом месте (то же число в static/campmap.js)
 
 
@@ -165,5 +165,5 @@ def install(a):
         where = place(cid)
         return {"level": level, "place": where["title"] if where else ""}, lines, ""
 
-    a.lodging_plan = plan
+    a.lodging_plan, a.lodging_place = plan, place
     a.app.jinja_env.globals.update(lodging_view=view, LODGING_NAME=NAME)

@@ -1,0 +1,61 @@
+{# Предметы, которые можно сломать (turntables/breakables.py): Мастеру — числа и управление, игроку — слово о прочности и «Ударить» #}
+{% from "_break_ask.html" import ask_card with context %}
+{% set things = break_list(c.id) %}
+{% if things %}
+<section class="party-section bkb" id="breakables" data-tab="Предметы" data-tab-icon="u-smash">
+  <div class="section-head party-section-title">
+    <h2>{{ icon('u-smash') }} Предметы</h2>
+    <span class="party-count">{{ things|length }}</span>{{ help_q('breakables') }}
+    {% if is_admin %}<button type="button" class="btn btn-small btn-ghost" data-bkb-new aria-label="Новый предмет" data-tip="Новый предмет">+</button>
+    {% if things|selectattr('broken')|list %}<button type="button" class="btn btn-small btn-ghost" data-bkb-do="sweep">Убрать сломанные</button>{% endif %}{% endif %}
+  </div>
+  <ul class="bkb-list{{ ' gm' if is_admin }}">
+    {% for t in things %}
+    <li class="bkb-card s{{ t.stage }}"{% if is_admin %} data-bkb='{{ break_raw(t)|tojson|forceescape }}'{% endif %}>
+      <div class="bkb-top">
+        <span class="bkb-ic">{{ icon(t.icon) }}</span>
+        <div class="bkb-who"><b class="bkb-name">{{ t.name }}</b><span class="bkb-word">{{ t.word }}</span></div>
+        {% set nums = t if is_admin else t.nums|default(none) %}
+        {% if nums %}<span class="bkb-hp"><b>{{ nums.hp }}</b> из {{ nums.hp_max }}</span>{% endif %}
+      </div>
+      <span class="bkb-bar" role="img" aria-label="Прочность: {{ t.word }}"><i style="--part: {% if nums %}{{ (nums.hp / nums.hp_max * 100)|round|int }}{% else %}{{ [100, 60, 25, 0][t.stage] }}{% endif %}%"></i></span>
+      {% if t.weak and not t.broken %}<p class="bkb-weak">{{ icon('u-ping') }} Слабое место: урон атаки ×2</p>{% endif %}
+      {% if t.braced %}<p class="bkb-weak">{{ icon('u-shield') }} {{ t.braced[:1]|upper }}{{ t.braced[1:] }}: {{ 'выбить труднее' if not is_admin else 'Сл уже с +5' if t.dc else 'к Сл прибавьте 5' }}</p>{% endif %}
+      {% if nums %}<p class="bkb-facts"><span>КД <b>{{ nums.ac }}</b></span>{% if nums.thr %}<span>Порог <b>{{ nums.thr }}</b></span>{% endif %}
+        {%- if is_admin %}{% if t.dc %}<span>Силой Сл <b>{{ t.dc }}</b></span>{% endif %}{% set d = break_defense(t) %}{% if d %}<span>{{ d }}</span>{% endif %}
+        {%- if not t.seen %}<span class="bkb-flag">{{ icon('u-eye-off') }} скрыт от игроков</span>{% endif %}
+        {%- if t.open %}<span class="bkb-flag">{{ icon('u-eye') }} числа открыты</span>{% endif %}
+        {%- if t.build %}<span class="bkb-flag">{{ icon('u-wall') }} постройка</span>{% endif %}
+        {%- if t.magic %}<span class="bkb-flag">{{ icon('u-magic') }} магический: любой урон ½</span>{% endif %}
+        {%- if t.weakno and not t.weak and not t.broken %}<span class="bkb-flag">{{ icon('u-ping') }} слабое место не нашли{% if t.weakno is string %}: {{ t.weakno }}{% endif %}</span>{% endif %}
+        {%- if t.area %}<span class="bkb-flag">{{ icon('u-aoe-sphere') }} область задевает</span>{% endif %}{% endif %}</p>{% endif %}
+      {% set tools = break_tools_link(c.id, t.key) %}
+      {% if is_admin %}{% for q in break_asks(c.id, t.key) %}{{ ask_card(q, url_for('party', cid=c.id) ~ '#breakables') }}{% endfor %}{% endif %}
+      {% if is_admin %}
+      <form class="bkb-acts" data-bkb-form>
+        {% if t.broken %}{% if tools %}<button type="button" class="btn btn-ghost" data-bkt-open="{{ tools }}">{{ icon('u-wrench') }} Инструмент</button>{% endif %}<button type="button" class="btn btn-ghost" data-bkb-do="mend">{{ icon('u-undo') }} Починить</button><button type="button" class="btn btn-ghost" data-bkb-do="del">Убрать</button>
+        {% else %}
+        <label class="bkb-f n"><span>Урон</span><input type="number" name="n" min="1" max="9999" inputmode="numeric" autocomplete="off"></label>
+        <label class="bkb-f"><span>Вид</span><select name="dt" data-ps-fluid><option value="">любой</option>{% for k, v in dtype_names.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+        <button class="btn">Ударить</button>
+        <details class="menu"><summary class="btn btn-ghost" aria-label="Ещё: {{ t.name }}">Ещё</summary><div class="dropdown">
+          <button type="button" class="linkbtn" data-bkb-edit>{{ icon('u-edit') }} Изменить</button>
+          {% if tools %}<button type="button" class="linkbtn" data-bkt-open="{{ tools }}">{{ icon('u-wrench') }} Инструмент героя</button>{% endif %}
+          <button type="button" class="linkbtn" data-bkb-do="weak">{{ icon('u-ping') }} {{ 'Снять слабое место' if t.weak else 'Разрешить искать слабое место снова' if t.weakno else 'Слабое место найдено' }}</button>
+          {% if t.stage %}<button type="button" class="linkbtn" data-bkb-do="mend">{{ icon('u-undo') }} Починить</button>{% endif %}
+          <button type="button" class="linkbtn" data-bkb-do="smash">{{ icon('u-smash') }} Сломать сразу</button>
+          <button type="button" class="linkbtn" data-bkb-do="seen">{{ icon('u-eye-off' if t.seen else 'u-eye') }} {{ 'Скрыть от игроков' if t.seen else 'Показать игрокам' }}</button>
+          <button type="button" class="linkbtn" data-bkb-do="open">{{ icon('u-lock' if t.open else 'u-eye') }} {{ 'Скрыть числа' if t.open else 'Открыть числа' }}</button>
+          <button type="button" class="linkbtn" data-bkb-do="area">{{ icon('u-aoe-sphere') }} {{ 'Область не задевает' if t.area else 'Область задевает' }}</button>
+          <button type="button" class="linkbtn danger" data-bkb-do="del">{{ icon('u-trash') }} Убрать</button>
+        </div></details>{% endif %}
+      </form>
+      {% elif hero and players_act and hero.status == 'alive' and (tools or not t.broken) %}
+      <div class="bkb-play">{% if not t.broken %}<a class="btn btn-ghost bkb-hit" href="{{ url_for('action', cid=c.id, actor='pc:' ~ hero.id, t=t.key, ty='attack', next=url_for('party', cid=c.id) ~ '#breakables') }}">{{ icon('u-smash') }} Ударить</a>{% endif %}
+        {% if tools %}<button type="button" class="btn btn-ghost bkb-hit" data-bkt-open="{{ tools }}">{{ icon('u-wrench') }} Инструмент</button>{% endif %}</div>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}

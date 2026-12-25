@@ -1,0 +1,27 @@
+{# Дары героя на его листе (turntables/boons.py → hero_view): видят владелец и Мастер #}
+{% import "_boon_band.html" as bb with context %}{# «Воины Валгаллы»: сколько целы и когда уйдут #}
+<div id="boons-live" data-live>{% with got = boons_hero(ch) if ch.campaign_id else [] %}{% if got %}
+<section class="card bn bn-sheet" id="boons" aria-labelledby="boons-t">
+  <div class="section-head"><h2 id="boons-t">{{ icon('u-sun') }} Дары {{ help_q('boons') }}</h2>{% if is_admin %}<a class="btn btn-ghost btn-small" href="{{ url_for('boons_page', cid=ch.campaign_id) }}">Дары отряда</a>{% endif %}</div>
+  <ul class="bn-cards">
+    {% for b in got %}
+    <li class="bn-gift k-{{ b.kind }}"><i class="bn-ic" aria-hidden="true">{{ icon(b.icon) }}</i>
+      <div class="bn-what"><small class="bn-kind">{{ b.kind_name }}{% if b.secret %} · знаете вы и Мастер{% endif %}</small><b>{{ b.name }}</b><span class="bn-line">{{ b.line }}</span>
+        {% if b.chosen %}<span class="bn-chosen">{{ b.chosen }}</span>{% endif %}</div>
+      {% if b.max or b.left %}<div class="bn-state">{% if b.max %}<span class="bn-num"><b>{{ b.cur }}</b> из {{ b.max }}</span>{% if b.back %}<span>{{ b.back }}</span>{% endif %}{% endif %}{% if b.left %}<span>{{ b.left }}</span>{% endif %}</div>{% endif %}
+      {% for w in boon_bands(ch) if w.boon == b.id %}{{ bb.sheet(w) }}{% endfor %}
+      {% if b.giver or b.why %}<p class="bn-from">{% if b.giver %}{{ icon(b.giver_icon) }} {{ b.giver }}{% endif %}{% if b.giver and b.why %}: {% endif %}{{ b.why }}</p>{% endif %}
+      {% if b.fields %}
+      <form class="bn-pick" data-bn-pick="{{ url_for('boon_pick', bid=b.id) }}" data-name="{{ b.name }}">
+        {% for f in b.fields %}<div class="bn-f"{% if f.by %} data-by='{{ f.by|tojson }}' hidden{% endif %}><label for="bnp-{{ b.id }}-{{ f.n }}">{{ f.t }}</label>
+          <select id="bnp-{{ b.id }}-{{ f.n }}" name="{{ f.n }}" data-ps-fluid><option value="">Выберите</option>{% for v, t in f.o %}<option value="{{ v }}">{{ t }}</option>{% endfor %}</select></div>{% endfor %}
+        <button class="btn">Выбрать</button>
+        {% if b.fields[0].o|length == 0 %}<p class="bn-err">Подходящего пока нет.</p>{% else %}<p class="bn-err" role="alert"></p>{% endif %}
+      </form>
+      {% elif not b.ready %}<p class="bn-need">Не выбрано: {{ b.pick_name|lower }}</p>{% endif %}
+      <details class="bn-rule"><summary>Правило</summary><p>{{ b.text }}</p>{% if b.hand %}<p class="muted">За столом: {{ b.hand }}.</p>{% endif %}</details>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}{% endwith %}</div>

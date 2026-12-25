@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+<!-- Силуэты соперников на аукционе (turntables/auction.py, LOOKS): бюст в квадрате 64×64, одним цветом -->
+<symbol id="af-hood" viewBox="0 0 64 64" fill="currentColor"><path fill-rule="evenodd" d="M32 5c-11 5-17 15-17 27 0 5 1 9 2 12C9 48 6 55 5 64h54c-1-9-4-16-12-20 1-3 2-7 2-12 0-12-6-22-17-27Zm0 14c7 4 9 9 9 16 0 7-4 12-9 14-5-2-9-7-9-14 0-7 2-12 9-16Z"/><circle cx="28" cy="34" r="1.6"/><circle cx="36" cy="34" r="1.6"/></symbol>
+<symbol id="af-hat" viewBox="0 0 64 64" fill="currentColor"><path d="M21 19c1-9 5-13 11-12 7-1 11 4 12 12 8 1 14 3 14 5 0 3-11 6-26 6S6 27 6 24c0-2 6-4 15-5Z"/><path d="M21 32c3 1 7 1 11 1s8 0 11-1c0 8-3 13-7 15v3c10 1 18 4 20 14H8c2-10 10-13 20-14v-3c-4-2-7-7-7-15Z"/></symbol>
+<symbol id="af-lady" viewBox="0 0 64 64" fill="currentColor"><path d="M32 6c3 0 5 2 5 5 7 2 11 8 11 15 0 9-2 15-6 19l-4-5c3-4 4-8 4-13-4-1-7-3-9-7-3 4-7 6-11 7 0 5 1 9 4 13l-4 5c-4-4-6-10-6-19 0-7 4-13 11-15 0-3 2-5 5-5Z"/><path d="M24 29c4-1 7-3 9-5 2 3 4 4 7 5 0 7-2 12-5 14v5c10 2 17 6 19 16H10c2-10 9-14 19-16v-5c-3-2-5-7-5-14Z"/></symbol>
+<symbol id="af-beard" viewBox="0 0 64 64" fill="currentColor"><path d="M32 7c9 0 14 6 14 15v7c3 4 2 12-2 18-3 6-8 11-12 13-4-2-9-7-12-13-4-6-5-14-2-18v-7c0-9 5-15 14-15Z"/><path d="M16 47c2 6 7 12 13 17H5c0-9 4-14 11-17Zm32 0c7 3 11 8 11 17H35c6-5 11-11 13-17Z"/></symbol>
+<symbol id="af-elf" viewBox="0 0 64 64" fill="currentColor"><path d="M32 7c9 0 13 6 13 15l10-7c0 7-4 13-10 15-1 7-4 12-8 14v5c10 1 17 5 19 15H8c2-10 9-14 19-15v-5c-4-2-7-7-8-14-6-2-10-8-10-15l10 7c0-9 4-15 13-15Z"/></symbol>
+<symbol id="af-mask" viewBox="0 0 64 64" fill="currentColor"><path fill-rule="evenodd" d="M32 7c9 0 14 6 14 16 0 11-4 18-9 21v5c10 1 17 5 19 15H8c2-10 9-14 19-15v-5c-5-3-9-10-9-21C18 13 23 7 32 7Zm-11 14c0 6 3 8 7 8 2 0 3-1 4-3 1 2 2 3 4 3 4 0 7-2 7-8-4-1-8-1-11 1-3-2-7-2-11-1Z"/></symbol>
+<symbol id="af-noble" viewBox="0 0 64 64" fill="currentColor"><path d="M20 15 17 5l8 5 7-7 7 7 8-5-3 10Z"/><path d="M20 18h24v6c0 9-3 15-7 18v4l9 2c6 3 10 8 11 16H7c1-8 5-13 11-16l9-2v-4c-4-3-7-9-7-18Z"/></symbol>
+<symbol id="af-bald" viewBox="0 0 64 64" fill="currentColor"><path d="M32 8c9 0 13 6 13 14 3 0 3 7-1 8-1 6-4 10-7 12v5c12 1 20 6 22 17H5c2-11 10-16 22-17v-5c-3-2-6-6-7-12-4-1-4-8-1-8 0-8 4-14 13-14Z"/></symbol>
+</svg>

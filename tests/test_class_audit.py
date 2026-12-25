@@ -16,13 +16,14 @@ import audit_classes as AC  # noqa: E402
 from turntables import subclasses_data as S  # noqa: E402
 
 assert len(AC.REF) == 13
-assert sum(len(v["subclasses"]) for v in AC.REF.values()) == sum(len(s) for s in S.SUBCLASSES.values()) == 118
+BOOK = {c: [s for s in subs if not s.get("hb")] for c, subs in S.SUBCLASSES.items()}       # архетипы homebrew — tests/homebrew_util.py
+assert sum(len(v["subclasses"]) for v in AC.REF.values()) == sum(len(s) for s in BOOK.values()) == 118
 
 problems = []
 for cls in AC.REF:
     problems += [f"{cls}: {x}" for x in AC.table_issues(cls)]
     problems += [f"{cls}: {x}" for x in AC.class_feature_issues(cls)]
-    for sub in S.SUBCLASSES[cls]:
+    for sub in BOOK[cls]:
         problems += [f"{cls}/{sub['id']}: {x}" for x in AC.subclass_issues(cls, sub)]
 problems += [f"нет в справочнике: {x}" for x in AC.missing_spell_refs()]
 assert not problems, "\n".join(problems)
@@ -32,7 +33,7 @@ assert not problems, "\n".join(problems)
 from turntables import classes_data as C  # noqa: E402
 hints = [f"{cls}: {h[2]} — {h[4]}" for cls in AC.REF
          for feats, dom, pre, sub in [(C.FEATURES[cls], "classes", cls, None)] +
-         [(s["features"], "subclasses", f"{cls}/{s['id']}", s) for s in S.SUBCLASSES[cls]]
+         [(s["features"], "subclasses", f"{cls}/{s['id']}", s) for s in BOOK[cls]]
          for h in AC.mechanics_hints(cls, feats, dom, pre, sub)]
 assert not hints and not AC.option_hints(), "\n".join(hints + AC.option_hints())
 

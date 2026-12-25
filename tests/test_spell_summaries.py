@@ -1,10 +1,10 @@
-"""Краткие эффекты заклинаний: у всех 514 есть своя строка — по-русски, без латиницы и без обрыва на «…»."""
+"""Краткие эффекты заклинаний: у всех 760 есть своя строка — по-русски, без латиницы и без обрыва на «…»."""
 import sys, pathlib, re
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
 from turntables import dnd_data as D
-assert len(D.SPELLS) == 514 and set(D.SPELL_SUMMARIES) == set(D.SPELLS_BY_ID)
+assert len(D.SPELLS) == 760 and set(D.SPELL_SUMMARIES) == set(D.SPELLS_BY_ID)
 for spell in D.SPELLS:
     text = spell['summary']
     assert 10 < len(text) < 220, (spell['id'], len(text))

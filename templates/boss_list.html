@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{# «Фазы босса»: заготовки и враги идущего боя (turntables/boss_phases.py) #}
+{% block title %}Фазы босса{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('stage.css') }}">{% endblock %}
+{% block live_cid %}{{ c.id }}{% endblock %}
+{% macro line(steps) %}<div class="bph-line" aria-hidden="true"><span></span>{% for s in steps if s.at %}<i style="left:{{ s.at }}%"></i>{% endfor %}</div>{% endmacro %}
+{% block content %}
+<p class="crumbs muted small"><a href="{{ url_for('party', cid=c.id) }}#combat">← Бой</a></p>
+<div class="section-head bph-head"><h1>{{ icon('u-swirl') }} Фазы босса</h1>{{ help_q('boss') }}
+  <a class="btn" href="{{ url_for('boss_plan', cid=c.id) }}">{{ icon('u-plus') }} Новая заготовка</a></div>
+
+{% if foes %}
+<section class="card bph-now"><h2>Сейчас в бою</h2>
+  <ul class="bph-rows">{% for f in foes %}
+    <li><span class="bph-t"><b>{{ f.name }}</b><small>{% if f.b %}Фаза {{ f.b.done|length + 1 }} из {{ f.b.phases|length + 1 - f.b.skip|length }}{% else %}Без фаз{% endif %}</small></span>
+      <a class="btn btn-ghost" href="{{ url_for('boss_foe', cid=c.id, cbid=f.id) }}">{{ 'Изменить' if f.b else 'Дать фазы' }}</a></li>{% endfor %}
+  </ul></section>
+{% endif %}
+
+{% if plans %}
+<div class="bph-plans">{% for p in plans %}
+  <a class="card bph-plan" href="{{ url_for('boss_plan', cid=c.id, pid=p.id) }}">
+    <b class="bph-plan-n">{{ p.name }}</b>
+    <small class="muted">{{ p.mon.name if p.mon else 'Для любого врага' }}{{ ', подключается сама' if p.attach }}</small>
+    {{ line(p.steps) }}
+    <span class="bph-steps">{% for s in p.steps %}<span><b>{{ s.when }}</b> {{ s.name or 'смена облика' }}{% if s.adds %}<small> + {{ s.adds }}</small>{% endif %}</span>{% endfor %}</span>
+  </a>{% endfor %}
+</div>
+{% else %}
+<section class="card bph-empty"><p>На пороге хитов враг останавливается, меняет облик, имя и числа. На телевизоре идёт сцена.</p>
+  <a class="btn" href="{{ url_for('boss_plan', cid=c.id) }}">{{ icon('u-plus') }} Подготовить босса</a></section>
+{% endif %}
+{% endblock %}

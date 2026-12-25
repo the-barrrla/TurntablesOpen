@@ -1,0 +1,34 @@
+{# Превращение: облик, кто ведёт героя, кто это видит. #}
+<form class="aff-form aff-two" data-aff-form action="{{ url_for('lyc_form', aid=x.id) }}">
+  <input type="hidden" name="do" value="turn">{% if moon %}<input type="hidden" name="by" value="moon">{% endif %}
+  <div>
+    <fieldset class="aff-f"><legend>Облик</legend>
+      <div class="aff-list">
+        <label class="aff-opt plate"><input type="radio" name="form" value="beast" checked><span><b>{{ p.beast|capitalize }}</b><small>{{ atk.beast or 'без своих атак' }}; речи нет, оружие держать нечем</small></span></label>
+        <label class="aff-opt plate"><input type="radio" name="form" value="hybrid"><span><b>Гибрид</b><small>{{ atk.hybrid or 'без своих атак' }}; оружие остаётся</small></span></label>
+      </div>
+    </fieldset>
+    <fieldset class="aff-f"><legend>Кто это видит</legend>
+      <div class="seg radio-seg aff-seg"><label><input type="radio" name="see" value="all" checked><span>Все за столом</span></label><label><input type="radio" name="see" value="night"><span>Ночь без памяти</span></label></div>
+    </fieldset>
+    <p class="aff-note-s" data-aff-if="see=night">Игроку, отряду и телевизору сайт не покажет ничего. Утром можно рассказать сон.</p>
+    <div class="lyc-more" data-aff-if="see=all">
+      <fieldset class="aff-f"><legend>Кто ведёт героя</legend>
+        <div class="seg radio-seg aff-seg"><label><input type="radio" name="lead" value="gm"{{ ' checked' if moon }}><span>Мастер</span></label><label><input type="radio" name="lead" value="goal"><span>Игрок с тайной целью</span></label><label><input type="radio" name="lead" value="self"{{ ' checked' if not moon }}><span>Игрок</span></label></div>
+      </fieldset>
+      <label class="aff-f" data-aff-if="lead=goal"><span>Тайная цель (увидит только этот игрок)</span><input name="goal" maxlength="200" autocomplete="off" list="lyc-goals" placeholder="{{ goals[0] }}"><datalist id="lyc-goals">{% for t in goals %}<option value="{{ t }}">{% endfor %}</datalist></label>
+      {% if eq %}<fieldset class="aff-f"><legend>Надето: {{ eq|join(', ') }}</legend>
+        <div class="seg radio-seg aff-seg"><label><input type="radio" name="gear" value="keep" checked><span>Остаётся на герое</span></label><label><input type="radio" name="gear" value="drop"><span>Спадает до утра</span></label></div>
+      </fieldset>{% endif %}
+      <label class="aff-f"><span>Слова игроку (по желанию)</span><textarea name="words" rows="2" maxlength="300" placeholder="Луна встаёт над крышами, и кости вспоминают чужую форму"></textarea></label>
+    </div>
+    {% if wild %}<p class="aff-note-s">Сейчас «Дикий облик»: {{ wild }}. Превращение его прервёт.</p>{% endif %}
+    <div class="aff-foot"><button class="btn"><span data-aff-text='see:{"all": "Превратить", "night": "Записать ночь"}'>Превратить</span></button>{% if moon %}<button type="button" class="btn btn-ghost" data-aff-post="{{ url_for('lyc_form', aid=x.id) }}" data-fields='{"do": "hold"}'>Удержался</button>{% endif %}<button type="button" class="btn btn-ghost" data-aff-go="now">Отмена</button></div>
+  </div>
+  <aside class="aff-prev">
+    <p>Что будет за столом</p>
+    <div class="aff-mini" data-aff-if="see=all"><b>Сцена превращения</b><span>На телевизоре и у всех игроков, у хозяина героя своя</span></div>
+    <div class="aff-mini" data-aff-if="see=night"><b>Ничего</b></div>
+    {% if secret %}<p class="aff-prev-n" data-aff-if="see=all">Облик увидят все, но название проклятия останется тайной.</p>{% endif %}
+  </aside>
+</form>

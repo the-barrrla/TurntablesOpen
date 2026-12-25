@@ -3,7 +3,7 @@
 {% block content %}
 {# Админка: разделы слева, на телефоне — строкой сверху; без скрипта видны все разделы подряд.
    Первый раздел, «Игра», — всё, что раньше лежало в меню под именем: вопросы «На решение», заметки игроков, послания, таблицы, пульт ТВ, картинки рас. #}
-{% set rul_n = rulings_count() %}
+{% set rul_n = rulings_count() %}{% set whole = backups|selectattr('ok')|list %}
 <h1>Админка</h1>
 <div class="adm">
 <nav class="adm-nav" aria-label="Разделы админки">
@@ -13,7 +13,7 @@
   <a href="#adm-camps">{{ icon('u-flag') }} Кампании <span class="adm-n">{{ campaigns|length }}</span></a>
   <a href="#adm-invite">{{ icon('u-user') }} Приглашения</a>
   <a href="#adm-tv">{{ icon('u-tv') }} Телевизор</a>
-  <a href="#adm-backup">{{ icon('u-download') }} Резервные копии <span class="adm-n">{{ backups|length }}</span></a>
+  <a href="#adm-backup">{{ icon('u-download') }} Резервные копии <span class="adm-n">{{ whole|length }}</span></a>
   <a href="#adm-world">{{ icon('u-map') }} Мир</a>
   <a href="#adm-system">{{ icon('u-gear') }} Система{% if not invite %} <span class="adm-n bad" aria-label="есть предупреждение">!</span>{% endif %}</a>
 </nav>
@@ -37,7 +37,7 @@
   <div class="adm-stats">
     <a class="adm-stat" href="#adm-users"><b>{{ players|length }}</b><span>игроков</span><small>{{ users|selectattr('is_admin')|list|length }} Мастер · {{ specs|length }} ТВ</small></a>
     <a class="adm-stat" href="#adm-users"><b>{{ console.online|length }}</b><span>сейчас на сайте</span><small>{% for u in users if u.id in console.online %}{{ u.username }}{{ ', ' if not loop.last }}{% else %}никого{% endfor %}</small></a>
-    <a class="adm-stat" href="#adm-backup"><b>{{ backups|length }}</b><span>копий базы</span><small>{{ 'последняя ' ~ backups[0].when if backups else 'копий ещё нет' }}</small></a>
+    <a class="adm-stat" href="#adm-backup"><b>{{ whole|length }}</b><span>копий базы</span><small>{{ 'последняя ' ~ whole[0].when if whole else 'копий ещё нет' }}</small></a>
     <a class="adm-stat" href="#adm-tv"><b>{{ icon('u-tv') }}</b><span>телевизор</span><small>{{ ('подключён · ' if console.tv_online else 'не подключён · ') ~ console.tv_page }}</small></a>
     <a class="adm-stat" href="#adm-camps"><b>{{ campaigns|length }}</b><span>кампаний</span><small>{{ campaigns|map(attribute='name')|join(', ') if campaigns else 'пока нет' }}</small></a>
   </div>
@@ -195,7 +195,7 @@
 <section class="adm-panel" id="adm-backup" aria-label="Резервные копии">
 <h2 id="backup">{{ icon('u-download') }} Резервные копии</h2>
 <div class="card backup-card">
-  <p class="muted small tip-line">Перед каждым началом сессии сайт сам сохраняет копию базы. <span class="help-wrap"><button type="button" class="help-q" aria-label="Подробнее" aria-expanded="false">?</button><span class="help-pop" role="note" hidden>Хранятся последние {{ backup_keep }} автоматических копий, ручные хранятся, пока вы их не удалите. Копии лежат в папке <code>data/backups</code>. Полный архив содержит базу вместе с картинками вики, портретами и раздаточными материалами. Его стоит иногда скачивать и хранить на другом диске или в облаке.</span></span></p>
+  <p class="muted small tip-line">Перед каждым началом сессии сайт сам сохраняет копию базы. <span class="help-wrap"><button type="button" class="help-q" aria-label="Подробнее" aria-expanded="false">?</button><span class="help-pop" role="note" hidden>Хранятся последние {{ backup_keep }} автоматических копий, ручные хранятся, пока вы их не удалите. Копии лежат в папке <code>data/backups</code>. Полный архив содержит базу и всё, что вы загрузили: картинки, музыку, книги, карты, 3D-модели. Его стоит иногда скачивать и хранить на другом диске или в облаке.</span></span></p>
   <div class="row">
     <a class="btn" href="{{ url_for('backup_zip') }}">{{ icon('u-download') }} Скачать полный архив (.zip)</a>
     <form method="post" action="{{ url_for('backup_action') }}" class="row inline-row">
@@ -208,15 +208,16 @@
   {# лента времени: свежие сверху; восстановление — удержанием, удаление — с подтверждением #}
   <ol class="bk-line">
     {% for b in backups %}
-    <li class="bk-item{{ ' auto' if b.auto }}">
+    <li class="bk-item{{ ' auto' if b.auto }}{{ ' bad' if not b.ok }}">
       <span class="bk-dot" aria-hidden="true"></span>
       <div class="bk-body">
-        <b>{{ b.when_text }}</b> <span class="muted small">{{ b.reason or ('перед началом сессии' if b.auto else 'вручную') }}, {{ b.size_text }}</span>
+        <b>{{ b.when_text }}</b> <span class="muted small">{{ b.reason or ('перед началом сессии' if b.auto else 'вручную') }}{% if b.ok %}, {{ b.size_text }}{% endif %}</span>
+        {% if not b.ok %}<span class="bk-bad small">Копия не записалась: восстановить из неё нельзя</span>{% endif %}
         <div class="bk-acts">
-          <a class="btn btn-small btn-ghost" href="{{ url_for('backup_download', name=b.name) }}" title="Скачать файл базы">{{ icon('u-download') }} Скачать</a>
+          {% if b.ok %}<a class="btn btn-small btn-ghost" href="{{ url_for('backup_download', name=b.name) }}" title="Скачать файл базы">{{ icon('u-download') }} Скачать</a>{% endif %}
           <form method="post" action="{{ url_for('backup_action') }}" class="inline">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="name" value="{{ b.name }}">
-            <button class="btn btn-small" name="action" value="restore" data-hold title="Удерживайте, чтобы вернуть базу к {{ b.when }}. Всё, что изменилось после (герои, лог, бой, вики), пропадёт. Перед этим сайт сам сохранит копию текущего состояния.">Восстановить (удерживайте)</button>
+            {% if b.ok %}<button class="btn btn-small" name="action" value="restore" data-hold title="Удерживайте, чтобы вернуть базу к {{ b.when }}. Всё, что изменилось после (герои, лог, бой, вики), пропадёт. Перед этим сайт сам сохранит копию текущего состояния.">Восстановить (удерживайте)</button>{% endif %}
             <button class="btn btn-small btn-ghost btn-danger" name="action" value="delete" data-sure="Удалить копию от {{ b.when }}?" data-sure-yes="Удалить копию" aria-label="Удалить копию от {{ b.when }}">{{ icon('u-trash') }}</button>
           </form>
         </div>

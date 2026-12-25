@@ -89,6 +89,20 @@ with sync_playwright() as p:
     pl.wait_for_function("document.querySelectorAll('.vtt-draws .vd, .vtt-draws .vd-text').length === 3")
     ok(pl.locator("[data-vtt-act=draw]").is_visible(), "игрок видит все три рисунка")
 
+    # ---------- шрифт надписи ----------
+    gm.click(".vd-words [data-mf-font]")
+    gm.wait_for_selector(".mf-dlg[open] [data-mf=kurale]")
+    gm.click(".mf-dlg [data-mf=kurale]")
+    ok("Kurale" in gm.inner_text(".vd-words [data-mf-font]") and gm.input_value("[data-dtext]") == "Обрыв 30 фт.", "шрифт выбран в том же окне, что и на картах; текст надписи цел")
+    shot(gm, "p6b-font")
+    tap(gm, (1000, 200))
+    pl.wait_for_function("[...document.querySelectorAll('.vtt-draws .vd-text')].some(function (t) { return getComputedStyle(t).fontFamily.indexOf('Kurale') >= 0 && document.fonts.check('26px Kurale', 'Обрыв'); })")
+    ok(pl.locator("[data-mf-font]").count() == 0, "игрок видит надпись этим шрифтом; выбирает шрифт только Мастер")
+    shot(pl, "p6b-font-pl")
+    gm.click("[data-dt=erase]")
+    tap(gm, (1000, 200))
+    pl.wait_for_function("document.querySelectorAll('.vtt-draws .vd-text').length === 1")
+
     # ---------- метка ----------
     gm.click("[data-dt=pin]")
     tap(gm, (600, 300))

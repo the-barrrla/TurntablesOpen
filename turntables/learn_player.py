@@ -626,7 +626,7 @@ TURN = dict(
         S("hit", "Удар с приёмом", "Выберите секиру и цель. В окне броска есть приёмы вроде <b>«Безрассудной атаки»</b>: отметьте, и сайт учтёт. Запишите действие.",
           "#turn-panel .tp-sheet, .hero .act-row a", check=lambda w: w.has("SELECT 1 FROM combat_events WHERE campaign_id = ? AND actor_side = 'party'", w.cid)
           or w.log("Секир", "action")),
-        S("move", "Движение", "Нажмите <b>«Движение»</b>: видно, сколько футов осталось и что их съедает. На поле сайт вычитает их сам.",
+        S("move", "Движение", "Нажмите <b>«Движение»</b>: у ходьбы, полёта, плавания и лазания свои числа. Выберите, чем двигаетесь, и отметьте пройденные футы. На поле сайт вычитает их сам.",
           "#turn-panel .tp-res[data-g='move'], #turn-panel .tp-strip", event="#turn-panel .tp-res[data-g='move']"),
         S("end", "Закончить ход", "Всё сделано? Нажмите <b>«Закончить ход»</b>. Если Мастер включил таймер, он тоже виден на панели.",
           "#turn-panel .tp-end, #combat form[action$='/turn/end'] button", check=lambda w: not w.turn_is("hero")),

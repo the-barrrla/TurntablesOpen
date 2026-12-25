@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{# Редактор нарисованных карт: во весь экран поверх шапки сайта. Мир — static/worldmap/world.js, рисование — draw.js и styles.js,
+   инструменты — editor.js, начало, обводка картинки, файлы и Azgaar — start.js и azgaar.js. Сервер — turntables/world_map.py. #}
+{% block title %}{{ m.title if m else 'Новая карта' }} · Редактор карт{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('worldmap.css') }}"><link rel="stylesheet" href="{{ asset('maplabels.css') }}">
+{% for f in fonts %}<link rel="stylesheet" href="{{ asset('fonts/fam-' ~ f ~ '.css') }}">
+{% endfor %}{% endblock %}
+{% block content %}
+<div class="wm-page" data-wm data-icons="{{ asset('icons.svg') }}">
+  <script type="application/json" data-wm-cfg>{{ cfg|tojson }}</script>
+  <h1 class="sr-only">Редактор карт</h1>
+  <header class="wm-top">
+    <a class="icon-btn" href="{{ cfg.back }}" data-wm-back aria-label="К карте кампании" data-tip="К карте кампании">←</a>
+    <input class="wm-name" data-wm-name maxlength="80" value="{{ cfg.title }}" placeholder="Название карты" aria-label="Название карты" autocomplete="off">
+    <span class="wm-state" data-wm-state role="status"></span>
+    <button type="button" class="btn btn-small btn-ghost wm-style" data-wm-style aria-haspopup="dialog">{{ icon('u-palette') }} <span data-wm-style-t>Стиль</span></button>
+    <button type="button" class="icon-btn" data-wm-undo aria-label="Отменить" data-tip="Отменить (Ctrl+Z)" disabled>{{ icon('u-undo') }}</button>
+    <button type="button" class="icon-btn wm-redo" data-wm-redo aria-label="Вернуть" data-tip="Вернуть (Ctrl+Shift+Z)" disabled>{{ icon('u-undo') }}</button>
+    <button type="button" class="btn btn-small" data-wm-done>Готово</button>
+  </header>
+  <nav class="wm-rail" data-wm-rail role="tablist" aria-label="Инструменты"></nav>
+  <div class="wm-opts" data-wm-opts></div>
+  <div class="wm-stage" data-wm-stage tabindex="0" aria-label="Карта: рисуйте мышью, пальцем или пером; масштаб колесом или двумя пальцами">
+    <div class="wm-world">
+      <canvas class="wm-map"></canvas>
+      <canvas class="wm-near" hidden></canvas>
+      <canvas class="wm-lay" width="1600" height="1000" hidden></canvas>
+      <img class="wm-trace" alt="" hidden draggable="false">
+    </div>
+    <canvas class="wm-over"></canvas>
+    <div class="wm-zoom">
+      <button type="button" class="icon-btn" data-wm-hand aria-pressed="false" aria-label="Двигать карту" data-tip="Двигать карту (пробел)">{{ icon('u-hand') }}</button>
+      <button type="button" class="icon-btn" data-wm-z="in" aria-label="Приблизить">+</button>
+      <button type="button" class="icon-btn" data-wm-z="out" aria-label="Отдалить">−</button>
+      <button type="button" class="icon-btn" data-wm-z="fit" aria-label="Вся карта" data-tip="Вся карта">⤢</button>
+    </div>
+    <div class="wm-draft" data-wm-draft role="group" aria-label="Случайный мир" hidden>
+      <b data-wm-draft-t></b>
+      <button type="button" class="btn btn-ghost" data-wm-reroll>{{ icon('u-dice') }} Другой</button>
+      <button type="button" class="btn btn-ghost" data-wm-kinds>Выбрать вид</button>
+      <button type="button" class="btn" data-wm-keep>Оставить этот</button>
+    </div>
+    <p class="wm-hint" data-wm-hint role="status"></p>
+    <section class="wm-pop" data-wm-pop hidden aria-label="Свойства"></section>
+    <aside class="wm-side" data-wm-side hidden></aside>
+  </div>
+  <datalist id="wm-articles">{% for t in titles %}<option value="{{ t }}">{% endfor %}</datalist>
+  <dialog class="modal modal-lg wm-dlg" data-wm-styles aria-labelledby="wm-styles-t">
+    <h2 id="wm-styles-t">Стиль карты</h2>
+    <div class="wm-tiles wm-style-tiles" role="radiogroup" aria-labelledby="wm-styles-t">
+      {% for k, n in styles %}<button type="button" role="radio" class="wm-tile" data-ms="{{ k }}" aria-checked="false"><canvas width="400" height="250"></canvas><span>{{ n }}</span></button>{% endfor %}
+    </div>
+    <div class="row cm-dlg-foot"><button type="button" class="btn" data-close-dialog>Готово</button></div>
+  </dialog>
+  <dialog class="modal modal-lg wm-dlg" data-wm-start aria-labelledby="wm-start-t">
+    <h2 id="wm-start-t">С чего начать карту</h2>
+    <div class="wm-start-row">
+      <button type="button" class="btn btn-ghost" data-wm-again>{{ icon('u-dice') }} Другие миры</button>
+      <button type="button" class="btn btn-ghost" data-wm-pick="file">{{ icon('u-folder') }} Из файла</button>
+      <span class="help-wrap"><button type="button" class="help-q" aria-label="Подробнее" aria-expanded="false">?</button><span class="help-pop" role="note" hidden>Картинку можно обвести кистью или превратить в сушу по цвету моря. Из файла: карта этого редактора (.tmap) или карта с azgaar.github.io. На том сайте откройте меню Save и сохраните .map на компьютер.</span></span>
+    </div>
+    <div class="wm-tiles" role="radiogroup" aria-labelledby="wm-start-t" data-wm-forms></div>
+    <div class="wm-start-fields">
+      <label>Название <input name="title" maxlength="80" autocomplete="off" data-wm-start-title></label>
+      <label>Ширина карты, миль <input name="miles" inputmode="decimal" maxlength="7" value="640" data-wm-start-miles></label>
+    </div>
+    <p class="wm-err" data-wm-start-err role="alert" hidden></p>
+    <div class="row cm-dlg-foot"><button type="button" class="btn btn-ghost" data-wm-start-no>Отмена</button><button type="button" class="btn" data-wm-start-go>Начать</button></div>
+  </dialog>
+  <dialog class="modal wm-dlg wm-ally" data-wm-ally aria-labelledby="wm-ally-t">
+    <h2 id="wm-ally-t"></h2>
+    <label>Фракция <select data-ps-fluid data-ally-who></select></label>
+    <section data-ally-near hidden><h3>Соседи</h3><ul class="wm-near-l"></ul></section>
+    <div class="row cm-dlg-foot"><a class="btn btn-ghost" data-ally-open target="_blank" rel="noopener" hidden>Открыть фракцию</a><button type="button" class="btn" data-close-dialog>Готово</button></div>
+  </dialog>
+  <input type="file" data-wm-img accept="{{ PICTURE_ACCEPT }}" hidden>
+  <input type="file" data-wm-file accept=".tmap,.map,.json,.gz" hidden>
+  <div class="wm-wait" data-wm-wait hidden role="status"><div class="wm-wait-in"><b data-wm-wait-t></b><progress max="1" value="0" data-wm-wait-p></progress></div></div>
+</div>
+<script src="{{ asset('panzoom.js') }}"></script>
+<script src="{{ asset('mapfonts.js') }}"></script>
+<script src="{{ asset('mapfonts-pick.js') }}"></script>
+<script src="{{ asset('worldmap/world.js') }}"></script>
+<script type="application/json" data-place-names>{{ place_names|safe }}</script>
+<script src="{{ asset('worldmap/names.js') }}"></script>
+<script src="{{ asset('worldmap/gen.js') }}"></script>
+<script src="{{ asset('worldmap/settle.js') }}"></script>
+<script src="{{ asset('worldmap/finds.js') }}"></script>
+<script src="{{ asset('worldmap/folks.js') }}"></script>
+<script src="{{ asset('worldmap/draw.js') }}"></script>
+<script src="{{ asset('worldmap/styles.js') }}"></script>
+<script src="{{ asset('worldmap/under.js') }}"></script>
+<script src="{{ asset('worldmap/azgaar.js') }}"></script>
+<script src="{{ asset('worldmap/editor.js') }}"></script>
+<script src="{{ asset('mapimport.js') }}"></script>
+<script src="{{ asset('worldmap/trace.js') }}"></script>
+<script src="{{ asset('worldmap/start.js') }}"></script>
+<script src="{{ asset('worldmap/allies.js') }}"></script>
+{% endblock %}

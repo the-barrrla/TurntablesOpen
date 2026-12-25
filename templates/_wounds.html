@@ -3,6 +3,10 @@
 <span class="mark-chip wd-chip {{ m.tone }}" tabindex="0" data-tip="{{ m.label }}">{{ icon(m.icon) }} {{ m.short }}{% if m.left %} <small>{{ m.left }}</small>{% endif %}{% if is_admin and not m.aff %} <button type="button" data-mark-remove="{{ m.id }}" data-who="{{ akey }}" data-url="{{ url_for('mark_remove', cid=c.id) }}" title="Снять метку" aria-label="Снять: {{ m.short }}">×</button>{% if m.by %}<button type="button" class="wd-leave" data-mark-leave="{{ m.by }}" data-who="{{ akey }}" data-url="{{ url_for('mark_leave', cid=c.id) }}" title="Помеченный уходит из досягаемости: удар вслед">Отходит</button>{% endif %}{% endif %}</span>
 {%- endmacro %}
 {# Внутренняя травма и сломанные рёбра: спасбросок перед действием. n — injury_act #}
+{# Поля боя нет — рядом ли хозяин ауры, говорят кнопкой (turntables/auras.py) #}
+{% macro aura_near(m, akey, cid) -%}
+{% for n in m.near or [] %}<button type="button" class="mark-near" data-aura-near="{{ n.id }}" data-on="{{ 0 if n.on else 1 }}" data-who="{{ akey }}" data-url="{{ url_for('aura_near', cid=cid) }}">{{ n.name }} {{ 'далеко' if n.on else 'рядом' }}</button>{% endfor %}
+{%- endmacro %}
 {% macro act_alert(n, can, bonus='') -%}
 <div class="cb-alert wd-alert" data-inj-box data-url="{{ n.url }}" data-key="{{ n.akey }}">
   <span class="wd-alert-t">{{ icon('u-skull') }} <b>{{ n.name }}</b>: перед действием спасбросок ТЕЛ <b>Сл {{ n.dc }}</b>{% if bonus %} (бонус {{ bonus }}){% endif %}</span>

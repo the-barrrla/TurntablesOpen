@@ -48,7 +48,7 @@ KINDS = {"wall": ("Стена", 15), "door": ("Дверь", 15), "secret": ("Т�
 DOORS = ("door", "secret")
 STATES = {"open": "открыта", "closed": "закрыта", "locked": "заперта", "broken": "сломана"}
 WALL_COLS = ("id", "map_id", "x1", "y1", "x2", "y2", "kind", "flags", "cover", "door", "dc_pick", "dc_break", "side", "obj_id", "src", "rev",
-             "dc_find", "hp", "hp_max", "ac")
+             "dc_find", "hp", "hp_max", "ac", "tough")          # tough — прочность (turntables/breakables.py)
 MAX_WALLS, MAX_ADD, MAX_UVTT = 6000, 800, 80 * 1024 * 1024
 UVTT_EXT = ("dd2vtt", "uvtt", "df2vtt")
 
@@ -161,7 +161,7 @@ def install(a, K):
             return set()
         return {tuple(cells[i]) for i in range(1, len(cells)) if G.step_wall(gd, cells[i - 1], cells[i], lows, offs) >= 0}
 
-    K.wall_block, K.wall_low = wall_block, wall_low
+    K.wall_block, K.wall_low, K.wall_rows, K.wall_seg = wall_block, wall_low, rows_of, seg
 
     def door_visible(w, m):
         """Видна ли дверь игрокам: обычная (не тайная) и хотя бы с одной стороны от неё туман открыт."""
@@ -185,6 +185,7 @@ def install(a, K):
             out["doors"] = [{"id": w["id"], "s": [round(v, 2) for v in seg(w)], "open": w["door"] in ("open", "broken")} for w in ws if door_visible(w, m)]
 
     K.wall_view = view
+    a.vtt_K, K.door_visible = K, door_visible          # для turntables/breakables.py: прочность преград и удары по ним
 
     # ---------------- запись ----------------
     def wkeys(mid, ids):
@@ -197,6 +198,8 @@ def install(a, K):
         return get_db().execute("INSERT INTO vtt_walls (map_id, x1, y1, x2, y2, kind, flags, door, dc_pick, dc_break, src) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                                 (mid, s[0], s[1], s[2], s[3], kind, KINDS[kind][1] if flags is None else flags,
                                  (door or "closed") if kind in DOORS else "", pick, brk, src)).lastrowid
+
+    K.wall_insert = insert
 
     def clean_seg(m, s):
         px = m["grid_px"] or 70.0
@@ -408,11 +411,15 @@ def install(a, K):
             dmg = f.get("dmg", type=int)
             if not w["hp_max"] or dmg is None or dmg <= 0:
                 return K.fail("У этой преграды не заданы хиты или не указан урон.", 409, "state")
+            dmg, why = a.break_soak(w, m["campaign_id"], dmg, f.get("dt", ""))          # порог урона и защита (turntables/breakables.py)
+            if not dmg:
+                return K.fail(why, 409, "soak")
             left = max(0, (w["hp"] or 0) - dmg)
             name = KINDS[w["kind"]][0]
             if left > 0:
                 db.execute("UPDATE vtt_walls SET hp = ? WHERE id = ?", (left, w["id"]))
                 return finish(m, c, before, wkeys(mid, ids), f"{name}: −{dmg} хитов (осталось {left} из {w['hp_max']})")
+            a.break_fallen(w, m["campaign_id"])
             if w["kind"] in DOORS:
                 db.execute("UPDATE vtt_walls SET hp = 0, door = 'broken', kind = 'door' WHERE id = ?", (w["id"],))
                 return finish(m, c, before, wkeys(mid, ids), f"{name} сломана, проход открыт")
@@ -432,6 +439,8 @@ def install(a, K):
             new = []
             for s, is_door in parts:
                 new.append(insert(mid, s, dkind if is_door else w["kind"], src=w["src"], flags=None if is_door else w["flags"]))
+                if not is_door and w["hp_max"]:          # остатки стены так же прочны
+                    db.execute("UPDATE vtt_walls SET hp = ?, hp_max = ?, ac = ?, tough = ? WHERE id = ?", (w["hp"], w["hp_max"], w["ac"], w["tough"], new[-1]))
             after = wkeys(mid, new)
             after[f"w{w['id']}"] = None
             before.update({k: None for k in after if k not in before})

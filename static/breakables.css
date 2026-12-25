@@ -1,0 +1,126 @@
+/* Разрушаемые предметы (turntables/breakables.py): карточки на «Отряде», окно Мастера, полоска на телевизоре, трещины на поле.
+   Цвет ступени один везде: цел — зелёный, задет — золото, почти сломан — красный, сломан — приглушён. */
+.bkb-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: var(--sp-4); }
+.bkb-list.gm { grid-template-columns: repeat(auto-fill, minmax(min(100%, 23rem), 1fr)); }
+.bkb-card { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; padding: var(--sp-5); border: var(--border-w) solid var(--border); border-radius: var(--r-lg); background: var(--panel); }
+.bkb-card, .tv-bkb li, .bkb-pre { --tone: var(--green); }
+:is(.bkb-card, .tv-bkb li).s1 { --tone: var(--gold, var(--accent)); }
+:is(.bkb-card, .tv-bkb li).s2 { --tone: var(--red); }
+:is(.bkb-card, .tv-bkb li).s3 { --tone: var(--muted); }
+.bkb-top { display: flex; align-items: center; gap: var(--sp-4); }
+.bkb-ic { flex: none; display: grid; place-items: center; width: 2.6em; height: 2.6em; border-radius: var(--r-md); background: var(--well); color: var(--accent-text); font-size: var(--fs-lg); }
+.bkb-card.s3 .bkb-ic { color: var(--muted); }
+.bkb-who { flex: 1; min-width: 0; display: grid; line-height: 1.25; }
+.bkb-name { font-size: var(--fs-lg); overflow-wrap: anywhere; }
+.bkb-word { color: color-mix(in srgb, var(--tone) 60%, var(--text)); font-family: var(--font-ui); font-size: var(--fs-md); }
+.bkb-hp { flex: none; color: var(--muted); font-family: var(--font-ui); font-size: var(--fs-md); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bkb-hp b { color: var(--text); font-size: var(--fs-2xl); }
+.bkb-bar { display: block; height: .55rem; border-radius: var(--r-xs); background: color-mix(in srgb, var(--text) 16%, var(--panel)); overflow: hidden; }
+.bkb-bar i { display: block; width: var(--part); height: 100%; background: var(--tone); transition: width .4s ease-out; }
+.bkb-facts { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-5); margin: 0; color: var(--muted); font-family: var(--font-ui); font-size: var(--fs-md); }
+.bkb-facts b { color: var(--text); }
+.bkb-flag { display: inline-flex; align-items: center; gap: var(--sp-2); }
+.bkb-f { display: flex; flex-direction: column; justify-content: flex-end; gap: .3em; min-width: 0; margin: 0; }
+.bkb-f > span:first-child { color: var(--muted); font-size: var(--fs-sm); font-weight: 600; line-height: 1.3; }
+.bkb-f :is(input:not([type=checkbox], [type=radio]), select, .ps, .ps-btn) { box-sizing: border-box; width: 100%; min-width: 0; height: var(--touch); min-height: 0; margin: 0; padding-block: 0; }
+.bkb-f .radio-seg { margin: 0; box-sizing: border-box; height: var(--touch); min-height: 0; }
+.bkb-acts { display: flex; align-items: flex-end; gap: var(--sp-3); margin: auto 0 0; }
+.bkb-acts > .bkb-f { flex: 1 1 6em; }
+.bkb-acts > .bkb-f.n { flex: 0 0 4.6em; }
+.bkb-acts :is(.btn, summary.btn) { box-sizing: border-box; height: var(--touch); min-height: 0; margin: 0; padding-block: 0; align-content: center; }
+.bkb-play { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: var(--sp-3); margin-top: auto; }
+.bkb-hit { justify-content: center; min-height: var(--touch); margin: 0; }
+.bkb-weak { display: flex; align-items: center; gap: var(--sp-2); margin: 0; color: var(--accent-text); font: 600 var(--fs-md)/1.3 var(--font-ui); }
+
+/* ---------- окно Мастера ---------- */
+.modal.bkb-dlg { width: min(52rem, calc(100vw - 20px)); }
+.bkb-dlg form { display: grid; gap: var(--sp-5); margin: 0; }
+.bkb-presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr)); gap: var(--sp-3); }
+.bkb-pre { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; align-content: center; gap: 0 var(--sp-3); min-height: var(--touch); margin: 0; padding: var(--sp-3) var(--sp-4); border: var(--border-w) solid var(--border); border-radius: var(--r-md);
+  background: var(--panel); color: var(--text); font: 500 var(--fs-md)/1.3 var(--font-ui); text-align: left; cursor: pointer; }
+.bkb-pre[hidden] { display: none; }
+.bkb-pre .ic { grid-row: span 2; font-size: var(--fs-xl); color: var(--accent-text); }
+.bkb-pre small { color: var(--muted); font-size: var(--fs-sm); }
+@media (hover: hover) { .bkb-pre:hover, .bkb-types button:hover { border-color: var(--accent); } }
+.bkb-own > summary { cursor: pointer; min-height: var(--touch); align-content: center; color: var(--accent-text); font-family: var(--font-ui); font-weight: 600; }
+.bkb-own[open] { display: grid; gap: var(--sp-5); }
+.bkb-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-4); margin-block: var(--sp-3) var(--sp-5); }
+.bkb-grid > .w2 { grid-column: span 2; }
+.bkb-grid > .w3 { grid-column: span 3; }
+.bkb-grid > [hidden] { display: none; }
+.bkb-types { display: flex; flex-wrap: wrap; gap: var(--sp-3); }
+.bkb-types button { display: inline-flex; align-items: center; gap: var(--sp-2); min-height: var(--touch); margin: 0; padding: 0 var(--sp-4); border: var(--border-w) solid var(--border); border-radius: var(--r-md); background: var(--panel); color: var(--text); font: 500 var(--fs-md)/1.2 var(--font-ui); cursor: pointer; }
+.bkb-types button:not([data-v=""]) { border-color: var(--accent); background: var(--accent-faint); }
+.bkb-flags { display: flex; flex-wrap: wrap; gap: var(--sp-3); }
+.bkb-foot { display: flex; flex-wrap: wrap; gap: var(--sp-3); }
+.bkb-foot .btn { min-height: var(--touch); margin: 0; }
+.bkb-foot .btn[hidden], .bkb-presets[hidden], .bkb-flags > [hidden] { display: none; }
+.bkb-foot [data-close-dialog] { margin-left: auto; }
+@media (max-width: 560px) {
+  .bkb-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bkb-grid > .w3 { grid-column: 1 / -1; }
+  .bkb-presets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bkb-pre { padding-inline: var(--sp-3); font-size: var(--fs-sm); }
+  .bkb-flags { display: grid; }
+  .bkb-acts { flex-wrap: wrap; }
+  .bkb-acts > .bkb-f { flex: 1 1 9em; }
+  .bkb-acts > :is(.btn, .menu) { flex: 1 1 6em; }
+  .bkb-acts > .menu > summary { width: 100%; text-align: center; }
+}
+
+/* ---------- поле: трещины поверх преграды и кнопка удара ---------- */
+.vtt-bkb { position: absolute; inset: 0; pointer-events: none; }
+.vtt-bkb svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.vtt-bkb path { fill: none; stroke: var(--gold, var(--accent)); stroke-width: 3; stroke-linejoin: round; }
+.vtt-bkb path.under { stroke: rgb(0 0 0 / .75); stroke-width: 7; }
+.vtt-bkb path.s2 { stroke: var(--red); stroke-width: 4; }
+/* кольцо вокруг значка двери: значок закрывает трещины */
+.vtt-bkb i { position: absolute; box-sizing: border-box; width: calc(clamp(1.25rem, var(--cs, 40px) * 1.3, 2.2rem) + 12px); height: calc(clamp(1.25rem, var(--cs, 40px) * 1.3, 2.2rem) + 12px); border: 4px dashed var(--gold, var(--accent)); border-radius: 50%; transform: translate(-50%, -50%) scale(calc(1 / var(--pz-z))); }
+.vtt-bkb i.s2 { border-color: var(--red); }
+.vtt-bkb button { position: absolute; display: grid; place-items: center; box-sizing: border-box; width: var(--touch); height: var(--touch); margin: 0; padding: 0; border: 2px solid var(--accent); border-radius: 50%; background: var(--panel); color: var(--accent-text);
+  font-size: var(--fs-xl); pointer-events: auto; cursor: pointer; transform: translate(-50%, -50%) scale(calc(1 / var(--pz-z))) translate(calc(var(--nx) * 120%), calc(var(--ny) * 120%)); }
+/* гаечный ключ — рядом с молотом вдоль преграды: от неё так же далеко и в том же размере при любом масштабе */
+.vtt-bkb button.tool:not(.solo) { transform: translate(-50%, -50%) scale(calc(1 / var(--pz-z))) translate(calc(var(--nx) * 120% - var(--ny) * 118%), calc(var(--ny) * 120% + var(--nx) * 118%)); }
+.vtt-bkb button b { position: absolute; right: -.5em; top: -.5em; padding: .1em .4em; border-radius: var(--r-md); background: var(--accent); color: var(--on-accent); font: 700 var(--fs-sm)/1.2 var(--font-ui); }
+@media (hover: hover) { .vtt-bkb button:hover { background: var(--accent); color: var(--on-accent); } }
+.vtt-bkb button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+
+/* ---------- телевизор ---------- */
+.tv-bkb { list-style: none; display: flex; flex-wrap: wrap; gap: .6em; margin: .8em 0 0; padding: 0; font-family: var(--font-ui); }
+.tv-bkb li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .15em .5em; min-width: 9em; padding: .5em .8em; border: var(--border-w) solid var(--border); border-radius: var(--r-md); background: var(--panel); }
+.tv-bkb li.s3 { opacity: .7; }
+.tv-bkb .ic { color: var(--accent-text); }
+.tv-bkb .bkb-bar, .tv-bkb em { grid-column: 1 / -1; }
+.tv-bkb em { color: color-mix(in srgb, var(--tone) 60%, var(--text)); font-style: normal; }
+@media (prefers-reduced-motion: reduce) { .bkb-bar i { transition: none; } }
+
+/* ---------- сцена «Предмет сломан» (static/fx-smash.js): силуэт, два удара светом трещин, третий разбивает на --hit ---------- */
+.fxs-smash { background: color-mix(in srgb, #07060a 88%, transparent); }
+.fxs-smash .fxs-bg { background: radial-gradient(ellipse 60% 55% at 50% 42%, color-mix(in srgb, var(--lit) 26%, transparent), transparent 70%); }
+.fxs-smash { --t: calc(var(--hit) + .2s); }
+.fxs-smash .fxs-title { color: #fff3d6; }
+.fxs-smash .fxs-sub { color: #f1e8d8; }
+.bks-stage { position: relative; width: min(80vw, 74vh); }
+.bks-art { display: block; width: 100%; overflow: visible; }
+.bks-in { animation: bks-in .7s ease-out both, bks-knock .22s linear .8s, bks-knock .22s linear 1.15s; }
+.bks-whole { animation: bks-gone .01s linear var(--hit) both; }
+.bks-sh { opacity: 0; transform-box: view-box; animation: bks-fly 1.5s cubic-bezier(.2, .5, .6, 1) var(--hit) both; }
+.bks-cr { fill: none; stroke: #fff6dc; stroke-width: 5; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; filter: drop-shadow(0 0 10px var(--lit)); animation: bks-crack .16s ease-out .8s forwards, bks-gone .12s linear var(--hit) forwards; }
+.bks-cr.b { animation-delay: 1.15s, var(--hit); }
+.bks-flash { position: absolute; inset: 0; background: radial-gradient(circle, #fff 0, color-mix(in srgb, var(--lit) 70%, transparent) 22%, transparent 58%); opacity: 0; animation: bks-flash .5s ease-out var(--hit); }
+.bks-dust { position: absolute; left: 50%; top: 50%; width: var(--s); height: var(--s); border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--lit) 70%, transparent), transparent 70%); opacity: 0; animation: bks-dust 1.6s ease-out calc(var(--hit) + var(--d)); }
+@keyframes bks-in { from { opacity: 0; transform: scale(.92); } }
+@keyframes bks-knock { 0%, 100% { transform: none; } 25% { transform: translate(-7px, 3px); } 60% { transform: translate(6px, -4px); } }
+@keyframes bks-gone { to { opacity: 0; } }
+@keyframes bks-crack { to { stroke-dashoffset: 0; } }
+@keyframes bks-fly { 0% { opacity: 1; } 55% { opacity: 1; } 100% { opacity: .32; transform: translate(var(--x), var(--y)) rotate(var(--r)); } }
+@keyframes bks-flash { 0% { opacity: .95; } 100% { opacity: 0; } }
+@keyframes bks-dust { 0% { opacity: .9; transform: translate(-50%, -50%); } 100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1.8); } }
+/* без движения: предмет в трещинах и слова */
+.fx-reduced .bkb-bar i { transition: none; }
+.fx-reduced :is(.bks-in, .bks-whole, .bks-sh, .bks-cr, .bks-flash, .bks-dust) { animation: none; }
+.fx-reduced .bks-cr { stroke-dashoffset: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .fxs-smash :is(.bks-in, .bks-whole, .bks-sh, .bks-cr, .bks-flash, .bks-dust) { animation: none; }
+  .fxs-smash .bks-cr { stroke-dashoffset: 0; }
+}

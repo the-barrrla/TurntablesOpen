@@ -6,6 +6,7 @@ import seed  # noqa: F401
 
 from turntables import bestiary
 from turntables import monsters_plus as MP
+from turntables import vtt_prep as VP
 
 drag = bestiary.SRD_BY_ID["adult-red-dragon"]
 lo = MP.legend_options(drag)
@@ -28,6 +29,20 @@ j = gm.get(f"/campaign/{cid}/encounter?enemies=" + json.dumps([{"enemy_pick": "�
 ok(j["text"].startswith("Сложный") or j["text"].startswith("Смертельный") or "×" in j["text"], f"подсказка сложности: {j['text']}")
 ok("Пороги отряда" in j["thresholds"] and "Начать бой" in gm.get(f"/campaign/{cid}/party").get_data(as_text=True), "пороги отряда")
 ok("setup-difficulty" in gm.get(f"/campaign/{cid}/party").get_data(as_text=True), "в окне «Начать бой» — место для сложности (режим опыта включён)")
+E = lambda foes, who: gm.get(f"/campaign/{cid}/encounter", query_string={"enemies": json.dumps(foes), "pc": ",".join(map(str, who))}).get_json()["scale"]
+s = E([{"enemy_pick": "Гоблин", "enemy_count": "4"}, {"enemy_pick": "Атаман", "enemy_name": "Рваный"}], [torin, elara])
+lv = s["levels"]
+ok([x_["word"] for x_ in s["steps"]] == list(VP.LEVELS) and s["word"] == VP.LEVELS[s["rank"]] and s["mean"] and 0 <= s["at"] <= 1 and len(lv) == 2, "шкала: пять ступеней, нынешняя, место отметки")
+ok(s["steps"][4]["from"] == VP.spaced(sum(VP.THRESHOLDS[x_][3] for x_ in lv)) and s["total"] == "200", "пороги шкалы — по уровням отмеченных героев")
+ok(s["unknown"] == ["Рваный"], "враг не из бестиария назван отдельно, а не пропал из расчёта молча")
+s = E([{"enemy_pick": "Атаман"}], [torin])
+ok(s["word"] == "" and s["total"] == "0" and s["unknown"] == ["Атаман"], "одни неизвестные враги: слова нет, имена есть")
+ok(E([{"enemy_pick": "Гоблин"}], [])["word"] == "" and E([], [torin]) is None, "без героев ступени нет, без врагов нет и шкалы")
+ok(pl.get(f"/campaign/{cid}/encounter").status_code in (302, 403) and "setup-difficulty" not in pl.get(f"/campaign/{cid}/party").get_data(as_text=True), "шкалу видит только Мастер")
+for raw, seen in (("", True), ('{"xp": "off"}', False), ('{"xp": "award"}', True)):
+    x("UPDATE campaigns SET combat_rules=? WHERE id=?", (raw, cid))
+    ok(("setup-difficulty" in gm.get(f"/campaign/{cid}/party").get_data(as_text=True)) is seen, f"настройка {raw or 'не тронута'}: шкала {'есть' if seen else 'выключена'}")
+x("UPDATE campaigns SET combat_rules=? WHERE id=?", (json.dumps({"xp": "award", "group_turns": False}), cid))
 
 # начало боя: Торин застигнут, Элара — Бдительная (галочка не действует), гоблины — по Скрытности отряда; логово
 r = gm.post(f"/campaign/{cid}/combat", data={"csrf_token": gm.t, "action": "start", "pc": [torin, elara], "surprised": [f"pc:{torin}", f"pc:{elara}"],

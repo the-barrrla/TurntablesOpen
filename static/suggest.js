@@ -89,6 +89,7 @@
       if (!(mp ? mp.q : q).trim()) { hide(); return; }
       fromSrc(input.dataset.suggestSrc).then(function (list) {
         if (input !== cur || input.value !== q) return;
+        if (!mp && input._chosen === q) { hide(); return; }      // только что выбрали это из списка — заново не открываем
         items = mp ? match(list, mp.q, false, MAX, taken(input, mp)) : match(list, q);
         render(input);
       });
@@ -152,7 +153,7 @@
       el.value = val + (tail.trim() ? tail : ', ');
       el.setSelectionRange(val.length + (tail.trim() ? 0 : 2), val.length + (tail.trim() ? 0 : 2));
     } else {
-      el.value = o.v;
+      el.value = el._chosen = o.v;
     }
     el.dispatchEvent(new Event('input', {bubbles: true}));
     if (f && form) Object.keys(f).forEach(function (k) {     // поля той же формы: количество, «когда восстанавливается»

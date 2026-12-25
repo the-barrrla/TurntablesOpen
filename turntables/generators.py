@@ -213,7 +213,7 @@ def hoard_tables(tier):
 
 def scroll_choices(level, classes):
     """Заклинания этого круга из справочника сайта: сначала те, что есть в списках классов отряда."""
-    names = sorted((sp for sp in D.SPELLS if sp["level"] == level), key=lambda sp: sp["name"])
+    names = sorted((sp for sp in D.SPELLS if sp["level"] == level), key=lambda sp: (bool(sp.get("hb")), sp["name"]))      # homebrew — в конце списка
     fit = [sp["name"] for sp in names if set(sp.get("classes") or ()) & set(classes)]
     return {"fit": fit, "rest": [sp["name"] for sp in names if sp["name"] not in fit]}
 
@@ -318,7 +318,7 @@ def shop_goods(kind, cap, magic_ok):
     gear = list(inventory.GEAR.values())
     src = {"general": [g for g in gear if g["kind"] in ("gear", "ammo")],
            "smith": list(inventory.WEAPONS.values()) + list(inventory.ARMOR.values()) + [g for g in gear if g["kind"] == "ammo"],
-           "alchemy": [g for g in gear if g["kind"] == "consumable"],
+           "alchemy": [g for g in gear if g["kind"] == "consumable" or g["id"] == "stuff-alchemy"],
            "tools": [g for g in gear if g["kind"] == "tool"],
            "curio": [g for g in gear if g["name"] in CURIO_GOODS]}[kind]
     out = []
@@ -847,10 +847,11 @@ def install(a):
     app = a.app
 
     def heroes_of(cid):
-        """Живые герои кампании: кто в отряде, какого класса и уровня."""
+        """Живые герои кампании: кто в отряде, какого класса и уровня. Погибших, пропавших и покинувших отряд тут нет —
+        как в окне «Начать бой на поле» (turntables/vtt_prep.py)."""
         return [{"id": ch["id"], "name": ch["name"], "cls": (ch["data"] or {}).get("class") or "", "cls_name": ch.get("class_name") or "",
                  "level": int(ch["calc"].get("level") or 1)}
-                for ch in a.load_characters("c.campaign_id = ?", (cid,)) if ch["status"] != "dead"]
+                for ch in a.load_characters("c.campaign_id = ?", (cid,)) if ch["status"] == "alive"]
 
     @app.route("/campaign/<int:cid>/generators")
     @a.admin_required
@@ -974,7 +975,8 @@ def install(a):
     def gen_encounter(cid):
         """Случайная встреча: таблица к20 из бестиария; бросок вписывает Мастер или выбирает строку сам. Только читает."""
         c, q, db = a.get_campaign(cid), request.args, a.get_db()
-        party = heroes_of(cid)
+        party = heroes_of(cid) + [{"id": 0, "name": r["name"], "cls": "", "cls_name": "Напарник", "level": p["lv"]}
+                                  for r, p in a.party_pals(cid) if not a.pal_dead(r["id"])]          # напарник — за персонажа
         terrain, diff, n, lvl, levels = encounter_params(q, party)
         table = encounter_table(terrain_monsters(terrain), levels, DIFF_BY[diff][1])
         errors, picked = [], None
@@ -1131,9 +1133,12 @@ def install(a):
             for r in tables["hall"]:
                 r["on"] = any(v == r["lo"] for v, _ in res["hall_rolls"])
         args = dict({k: v for k, v in raw.items() if v}, level=level, sex=sex)
+        from turntables import food_tavern           # меню для игроков: качество, цены, сытость
+        menu = food_tavern.kitchen(level, seed, TAVERN_DISHES[res["rolls"]["dish"][0] - 1], TAVERN_DRINKS[res["rolls"]["drink"][0] - 1]) if res else []
         tdefs = TAVERN_ROLLS[:6] + [("hall", "Кто в зале", 20)] + TAVERN_ROLLS[6:]
         return render_template("gen_tavern.html", c=c, levels=TAVERN_LEVELS, sexes=TAVERN_SEXES, races=NAME_RACES, tdefs=tdefs,
                                level=level, sex=sex, seed=seed, raw=raw, errors=errors, extra=extra, res=res, tables=tables,
+                               kitchen=[dict(x, price=price_text(x["cp"])) for x in menu],
                                level_name=TAVERN_LEVEL[level][0], level_text=TAVERN_LEVEL[level][2], hall_n=HALL_N, category=TAVERN_CATEGORY,
                                menu_base=[(w, price_text(adjust(cp, TAVERN_LEVEL[level][1])), poor) for w, cp, poor in TAVERN_MENU],
                                more=dict(args, seed=new_seed()), fresh={"level": level, "sex": sex, "seed": new_seed()})

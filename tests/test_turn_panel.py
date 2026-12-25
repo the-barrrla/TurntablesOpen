@@ -16,7 +16,8 @@ ok(mv["ft"] == 45 and "Рывок +30" in mv["lines"] and "встать −15" i
 ok(TP.movement(30, [], set(), 0, [], haste=True)["ft"] == 60, "«Ускорение» — ×2")
 ok(TP.movement(30, [], set(), 0, [], saddle=1)["ft"] == 15 and TP.movement(30, [], set(), 0, [], dashes=1, saddle=1)["ft"] == 45,
    "сесть верхом — минус половина скорости (1.33)")
-ok(TP.monster_speeds("40 фт., летая 80 фт., лазая 40 фт.") == (40, [("полёт", 80), ("лазание", 40)]), "скорости существа из статблока")
+walk, more = TP.S.statblock("40 фт., летая 80 фт., лазая 40 фт.")
+ok(walk == 40 and [(g["k"], g["ft"]) for g in more] == [("fly", 80), ("climb", 40)], "скорости существа из статблока")
 
 gm, pl, pl2 = client("gm", admin=True, create=False), client("pl", create=False), client("pl2", create=False)
 cid = q("SELECT id FROM campaigns WHERE status='current'")[0]["id"]
@@ -201,4 +202,12 @@ ok(RS.campaign_notes({"combat": {"group_turns": False}}, "combat") == [], "хо�
 act = pl.get(f"/campaign/{cid}/action?actor=pc:{torin}").get_data(as_text=True)
 ok(act.count('data-turn-slot="line"') == 2 and 'class="charwin-actions aw-bar"' in act, "«Действие»: место для строки хода — в нижней полосе и под карточкой записи")
 ok("data-turn-slot" not in pl.get(f"/character/{torin}/edit").get_data(as_text=True), "в редакторе героя полоса хода стоит сама")
+
+# счётчик умения ищется целым названием: «Божественный канал» не закрыт, когда потрачено «Божественное чувство»
+from turntables import dnd_data as D  # noqa: E402
+
+rows = [{"name": n} for n in ("Божественное чувство", "Божественный канал", "Удача плута", "Ци")]
+name = lambda n: (D.counter_for(rows, n) or {}).get("name")      # noqa: E731
+ok(name("Божественный канал") == "Божественный канал" and name("Божественный канал (паладин)") == "Божественный канал", "канал — свой запас, и у мультикласса")
+ok(name("Удача") == "Удача плута" and name("Божественная кара") is None and name("Циклон") is None, "«Удача» → «Удача плута», а у «Божественной кары» чужого запаса нет")
 print("ALL OK")

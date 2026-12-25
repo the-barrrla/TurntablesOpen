@@ -18,6 +18,7 @@
       {% if hero %}<p class="cw-meta shp-purse"><span>В кошельке <b>{{ cp|shop_money }}</b></span>{% if coins|length > 1 %}<span class="muted">{% for l, n in coins %}{{ n }} {{ l }}{{ ', ' if not loop.last }}{% endfor %}</span>{% endif %}</p>{% endif %}
     </div>
     <div class="cw-head-acts">{% if is_admin %}<a class="btn btn-ghost" href="{{ url_for('shop', sid=shop.id) }}">{{ icon('u-chev-l') }} К прилавку</a>{% else %}<a class="btn btn-ghost" href="{{ url_for('party', cid=c.id) }}">{{ icon('u-chev-l') }} К отряду</a>{% endif %}</div></header>
+  {% set own = faction_shop(shop) %}{% if own %}<a class="shp-own" href="{{ own.url }}"><img src="{{ own.crest }}" alt="" width="100" height="116"><p>{{ own.name }}: {{ own.word }}</p></a>{% endif %}
   {% if mine|length > 1 %}<nav class="seg shp-seg" aria-label="Кто торгует">{% for m in mine %}<a href="{{ url_for('shop', sid=shop.id, hero=m.id, tab='sell' if tab == 'sell' else none) }}"{% if hero and m.id == hero.id %} aria-current="true"{% endif %}>{{ m.name }}</a>{% endfor %}</nav>{% endif %}
   {% if hero %}
   <nav class="seg shp-seg" aria-label="Купить или продать">

@@ -8,35 +8,39 @@ window.VTTTactic = function (api) {
   var S = api.S, root = api.root, stage = api.stage, U = api.urls, ic = api.ic, esc = api.esc, toast = api.toast;
   var GM = api.mode === 'gm', VIEW = api.mode === 'tv' || root.dataset.as === 'tv', EDIT = GM && !VIEW;
   if (VIEW) return;
-  var NS = 'http://www.w3.org/2000/svg', from = null, to = null, data = null, weapon = 'melee';
-  var RANGES = [['melee', 'Рукопашная'], ['20/60', 'Метательное 20/60'], ['30/120', '30/120'], ['80/320', 'Короткий лук 80/320'], ['150/600', 'Длинный лук 150/600'], ['spell', 'Без дальности']];
+  var NS = 'http://www.w3.org/2000/svg', from = null, to = null, data = null;
   var layer = document.createElementNS(NS, 'g'); layer.setAttribute('class', 'vtt-aim'); stage.querySelector('.vtt-lines').appendChild(layer);
   var bar = document.createElement('div'); bar.className = 'vtt-ui vtt-aimbar'; bar.hidden = true; stage.appendChild(bar);
   function name(id) { return (S.tokens[id] || {}).name || 'фишка'; }
-  function notes(d) {                 // подсказки с учётом выбранного оружия
-    var out = [], cv = d.cover, melee = weapon === 'melee', r = weapon.split('/');
-    if (melee && d.ft > d.reach) out.push({sign: 'no', text: 'не достаёт: ' + d.ft + ' фт., досягаемость ' + d.reach});
-    if (r.length === 2) {
-      if (d.ft > +r[1]) out.push({sign: 'no', text: 'вне дальности: ' + d.ft + ' фт., предел ' + r[1]});
-      else if (d.ft > +r[0]) out.push({sign: 'dis', text: 'дальняя дистанция (дальше ' + r[0] + ' фт.): помеха'});
-    }
-    if (cv && cv.level) out.push({sign: cv.level === 3 ? 'no' : 'ac', text: 'укрытие ' + cv.name + (cv.ac ? ': +' + cv.ac + ' к КД и спасброскам Ловкости' : ': цель нельзя выбрать напрямую') + (cv.why ? ' (' + cv.why + ')' : '')});
-    (d.hints || []).forEach(function (h) { if ((h.ranged && melee) || (h.melee && !melee)) return; out.push(h); });
-    return out;
+  function notes(d) {                 // подсказки поля о паре; что с каждым оружием — в самом списке
+    var out = [], cv = d.cover;
+    if (cv && cv.level) out.push({sign: cv.level === 3 ? 'no' : 'ac', text: 'укрытие ' + cv.name + (cv.ac ? ': +' + cv.ac + ' к КД и спасброскам Ловкости' : ': цель нельзя выбрать напрямую') + (cv.why ? ' — ' + cv.why : '')});
+    return out.concat(d.hints || []);
   }
+  function noteList(d) {
+    var list = notes(d);
+    return list.length ? '<ul class="va-list">' + list.map(function (h) { return '<li class="s-' + h.sign + '">' + ({adv: '▲ ', dis: '▼ ', no: '✕ ', ac: '◆ '}[h.sign] || '') + esc(h.text) + '</li>'; }).join('') + '</ul>' : '';
+  }
+  /* чем ударить (turntables/vtt_strike.py): строка — оружие, числа и знак; нажатие открывает «⚡ Действие» с этой целью. Недостающее — бледнее, в конце */
+  var SIGN = {adv: '▲ преимущество', dis: '▼ помеха'};
+  function strikeList(d) {
+    var k = d.strike, man = k && k.stunts || []; if (!k || !k.rows.length && !man.length) return '';
+    return (k.spent ? '<p class="va-spent">' + (k.mode === 'reaction' ? 'Реакция уже потрачена' : 'Действие уже потрачено') + '</p>' : k.mode === 'reaction' ? '<p class="va-spent">Не свой ход: реакцией</p>' : '') +
+      '<div class="va-rows">' + k.rows.map(function (r) {
+        var nums = [r.hit, r.save, r.dmg ? r.dmg + (r.dt ? ' ' + r.dt : '') : '', r.lvl ? r.lvl + ' круг' : ''].filter(Boolean).join(' · ');
+        return '<a class="va-row s-' + r.st + '" href="' + esc(r.href) + '"><b>' + esc(r.name) + '</b><span>' + esc(nums) + '</span>' + (SIGN[r.st] || r.note ? '<small>' + esc([SIGN[r.st], r.note].filter(Boolean).join(': ')) + '</small>' : '') + '</a>';
+      }).join('') + '</div>' + (man.length ? '<div class="va-stunts">' + man.map(function (s) { return '<a class="btn btn-small btn-ghost" href="' + esc(s.href) + '">' + esc(s.name) + '</a>'; }).join('') + '</div>' : '');
+  }
+  function far(d) { return d.ft + ' фт.' + (d.up ? ', цель ' + (d.up > 0 ? 'выше' : 'ниже') + ' на ' + Math.abs(d.up) : ''); }
   function draw() {
     layer.innerHTML = '';
     if (!data) { bar.hidden = true; bar.innerHTML = ''; return; }
     ((data.cover || {}).lines || []).forEach(function (l) {
       var el = document.createElementNS(NS, 'line'); el.setAttribute('x1', l[0]); el.setAttribute('y1', l[1]); el.setAttribute('x2', l[2]); el.setAttribute('y2', l[3]); el.setAttribute('class', 'va-line' + (l[4] ? ' cut' : '')); layer.appendChild(el);
     });
-    var list = notes(data), adv = list.some(function (h) { return h.sign === 'adv'; }), dis = list.some(function (h) { return h.sign === 'dis'; });
-    var sum = list.some(function (h) { return h.sign === 'no'; }) ? 'Атака невозможна (Мастер может решить иначе)' : adv && dis ? 'Преимущество и помеха: обычный бросок' : adv ? 'Преимущество' : dis ? 'Помеха' : 'Обычный бросок';
     bar.hidden = false;
-    bar.innerHTML = '<div class="va-head"><b>' + esc(name(data.from)) + ' → ' + esc(name(data.to)) + '</b> · ' + data.ft + ' фт. от края до края<button type="button" class="icon-btn" data-aim="x" aria-label="Закрыть прицел">×</button></div>' +
-      '<div class="seg va-w">' + RANGES.map(function (r) { return '<button type="button" data-aim-w="' + r[0] + '" aria-pressed="' + (r[0] === weapon) + '">' + (r[0] === 'melee' ? 'Рукопашная · ' + data.reach + ' фт.' : r[1]) + '</button>'; }).join('') + '</div>' +
-      (list.length ? '<ul class="va-list">' + list.map(function (h) { return '<li class="s-' + h.sign + '">' + ({adv: '▲ ', dis: '▼ ', no: '✕ ', ac: '◆ '}[h.sign] || '') + esc(h.text) + '</li>'; }).join('') + '</ul>' : '<p class="vtt-muted">Ничего не мешает: укрытия нет, цель видна.</p>') +
-      '<p class="va-sum">' + sum + '</p>';
+    bar.innerHTML = '<div class="va-head"><b>' + esc(name(data.from)) + ' → ' + esc(name(data.to)) + '</b> <span>' + far(data) + '</span><button type="button" class="icon-btn" data-aim="x" aria-label="Закрыть прицел">×</button></div>' +
+      (noteList(data) || '<p class="vtt-muted va-clear">Ничего не мешает.</p>') + strikeList(data);
   }
   function fetchAim() {
     if (from == null || to == null) return;
@@ -50,13 +54,12 @@ window.VTTTactic = function (api) {
   function keyNow() { var a = S.tokens[from], t = S.tokens[to]; return a && t ? [a.x, a.y, t.x, t.y, S.sr, S.lv].join(',') : ''; }
   function clear(all) { to = null; data = null; if (all) from = null; draw(); }
   root.addEventListener('click', function (e) {
-    var b = e.target.closest('[data-aim], [data-aim-w]'); if (!b) return;
-    if (b.dataset.aimW) { weapon = b.dataset.aimW; draw(); return; }
+    var b = e.target.closest('[data-aim]'); if (!b) return;
     var k = b.dataset.aim;
     if (k === 'x') { clear(!EDIT); stopAim(); }
     else if (k === 'again') clear(false);
     else if (k === 'who') clear(true);
-    else if (k === 'start') { from = (api.mine() || {}).id || null; if (from != null) { aiming = true; api.closeCard(); toast('info', 'Прицел: коснитесь цели.'); root.classList.add('vtt-aiming'); } }
+    else if (k === 'start') { from = (api.cardToken() || api.mine() || {}).id || null; if (from != null) { aiming = true; api.closeCard(); toast('info', 'Прицел: коснитесь цели.'); root.classList.add('vtt-aiming'); } }
     if (EDIT && api.redrawSub) api.redrawSub();
   });
   api.on('state', function () {        // фишки сдвинулись — пересчитать; пропали — убрать
@@ -66,6 +69,26 @@ window.VTTTactic = function (api) {
     if (k !== lastK) { lastK = k; fetchAim(); }
   });
 
+  /* ---------- нажал на врага — чем его ударить: у игрока в карточке фишки, у Мастера в инспекторе (бьёт тот, чей ход) ---------- */
+  var known = {key: '', d: null, busy: ''};
+  function turnTok() { var k = (S.combat || {}).turn; return k ? Object.keys(S.tokens).map(function (i) { return S.tokens[i]; }).filter(function (t) { return t.key === k; })[0] || null : null; }
+  function striker(t) {
+    var now = turnTok(), who = GM ? now : now && now.own ? now : api.mine();
+    return who && who.id !== t.id && who.side !== t.side && !(t.live || {}).dead && ((S.combat || {}).order || []).some(function (o) { return o.key === t.key; }) ? who : null;
+  }
+  function strikeFor(t, redraw) {
+    var who = striker(t); if (!who) return '';
+    var key = [who.id, t.id, who.x, who.y, t.x, t.y, S.sr, S.lv, (S.combat || {}).turn].join(',');
+    if (known.key !== key && known.busy !== key) {
+      known.busy = key;
+      fetch(U.aim + (U.aim.indexOf('?') < 0 ? '?' : '&') + 'from=' + who.id + '&to=' + t.id, {credentials: 'same-origin', cache: 'no-store'}).then(function (r) { return r.json(); }).then(function (j) {
+        known = {key: key, d: j && j.ok ? j : null, busy: ''}; redraw(t);
+      }).catch(function () { known.busy = ''; });
+    }
+    var d = known.d && known.d.from === who.id && known.d.to === t.id ? known.d : null, list = d ? strikeList(d) : '';
+    return list ? '<div class="va-strike">' + (GM ? '<b>' + esc(who.name) + ' бьёт · ' + far(d) + '</b>' : '') + noteList(d) + list + '</div>' : '';
+  }
+
   /* ---------- игрок: «Прицел» в карточке своей фишки, затем касание цели ---------- */
   var aiming = false;
   function stopAim() { aiming = false; root.classList.remove('vtt-aiming'); }
@@ -73,7 +96,7 @@ window.VTTTactic = function (api) {
     var prevCard = api.cardExtra, prevTap = api.onTap;
     api.cardExtra = function (t) {
       var h = prevCard ? prevCard(t) : '';
-      return t.mine ? h + '<span class="vc-btns"><button type="button" class="btn btn-small btn-ghost" data-aim="start">' + ic('u-aoe-line') + ' Прицел: расстояние и укрытие</button></span>' : h;
+      return t.mine || t.own ? h + '<span class="vc-btns"><button type="button" class="btn btn-small btn-ghost" data-aim="start">' + ic('u-aoe-line') + ' Прицел: расстояние и укрытие</button></span>' : h + strikeFor(t, function () { if ((api.cardToken() || {}).id === t.id) api.openCard(S.tokens[t.id]); });
     };
     api.onTap = function (pt, e, dbl) {
       if (aiming) {
@@ -112,6 +135,7 @@ window.VTTTactic = function (api) {
     else clear(true);
   });
   /* инспектор: досягаемость существа (для атак по возможности и «не достаёт») */
+  api.inspectTop = function (t) { return on() ? '' : strikeFor(t, function () { api.redrawInsp(); }); };
   api.inspectExtra = function (t) {
     var h = prevIns ? prevIns(t) : '', low = U.ground && !(t.live || {}).dead ? t.ground || [] : [];
     if (low.length) h += '<div class="vi-move vi-ground"><b>На земле</b><div class="row">' + low.map(function (g) {      // выбитое из рук (turntables/disarm.py)

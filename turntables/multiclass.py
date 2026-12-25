@@ -15,6 +15,9 @@ calc["level"] — всегда уровень героя. У героя с од�
 """
 import json
 import re
+
+from turntables import class_links, class_numbers
+
 MAX_LEVEL = 20
 OFF, BOOK, FREE = "off", "book", "free"
 MODES = (OFF, BOOK, FREE)          # campaigns.multiclass: нельзя / по правилам книги / свободно (без проверки характеристик)
@@ -51,12 +54,18 @@ _GIVES = {"armor:light": "лёгкие доспехи", "armor:medium": "сре�
           "weapon:martial": "воинское оружие", "weapon:shortsword": "короткие мечи", "tool:thieves-tools": "воровские инструменты",
           "tool:tinkers-tools": "инструменты ремонтника"}
 _PICKS = {"skill:*": "один любой навык", "skill:class": "один навык из списка класса", "music": "один музыкальный инструмент"}
+_SKILLS_N = {2: "два навыка", 3: "три навыка", 4: "четыре навыка", 5: "пять навыков", 6: "шесть навыков"}
 
 
 def gives_text(cid):
-    """Владения, которые даёт класс, взятый не первым: «Лёгкие доспехи, воровские инструменты, один навык из списка класса»."""
+    """Владения, которые даёт класс, взятый не первым: «Лёгкие доспехи, воровские инструменты, один навык из списка класса».
+    У своего класса владения любые: названия, которых нет в _GIVES, — из общего списка владений."""
+    from turntables import proficiencies
     sure, picks = PROF.get(cid) or ([], [])
-    out = ", ".join([_GIVES[x] for x in sure] + [_PICKS[p[2]] for p in picks])
+    known = proficiencies.index()
+    low = lambda t: t[:1].lower() + t[1:]          # noqa: E731
+    out = ", ".join([_GIVES.get(x) or low(known[x]["name"]) for x in sure if x in _GIVES or x in known] +
+                    [_PICKS[p[2]].replace("один навык", _SKILLS_N.get(p[1], "один навык")) for p in picks])
     out = out.replace("лёгкие доспехи, средние", "лёгкие и средние").replace("простое оружие, воинское", "простое и воинское")
     return out[:1].upper() + out[1:]
 
@@ -132,7 +141,7 @@ def _ids(v):
 def can_learn(cid, sub, sp):
     """Есть ли заклинание в списке класса (или подкласса с магией волшебника)."""
     D = _D()
-    return cid in sp["classes"] or sub in D.THIRD_CASTER_SUBCLASSES and "wizard" in sp["classes"]
+    return cid in sp["classes"] or sub in D.SUB_MAGIC and D.SUB_MAGIC[sub][1] in sp["classes"]
 
 
 def owner_of(spell_id, cls):
@@ -162,7 +171,7 @@ def sync(data):
                 table[owner_of(i, cls)].append(i)
         data[by] = table
     for c in cls:
-        one = D.split_prepared({"class": c["id"], "spell_ids": data["spells_by"][c["id"]], "prepared_ids": data["prepared_by"][c["id"]]})
+        one = D.split_prepared({"class": c["id"], "subclass": c["sub"], "spell_ids": data["spells_by"][c["id"]], "prepared_ids": data["prepared_by"][c["id"]]})
         data["spells_by"][c["id"]], data["prepared_by"][c["id"]] = one["spell_ids"], one["prepared_ids"]
     for flat, by in (("spell_ids", "spells_by"), ("prepared_ids", "prepared_by")):
         data[by] = {c: v for c, v in data[by].items() if v}
@@ -360,16 +369,33 @@ def part(calc, cid):
     return next((p for p in parts(calc or {}) if (p.get("cls") or {}).get("id") == cid), None)
 
 
-def lv(calc, cid):
-    """Уровень класса у героя; нет такого класса — 0."""
-    p = part(calc, cid)
-    return (p.get("level") or 1) if p else 0
+def lv(calc, cid, feat=""):
+    """Уровень класса у героя; нет такого класса — 0. feat — умение этого класса, о котором речь: его может взять себе
+    и свой класс Мастера (turntables/class_links.py), тогда ответ — уровень своего класса."""
+    return sub_lv(calc, cid, "", feat)
 
 
-def sub_lv(calc, cid, sid):
-    """Уровень класса cid, если его подкласс — sid; иначе 0."""
-    p = part(calc, cid)
-    return (p.get("level") or 1) if p and (p.get("subclass") or {}).get("id") == sid else 0
+def sub_lv(calc, cid, sid, feat=""):
+    """Уровень класса cid, если его подкласс — sid; иначе 0. feat — как у lv."""
+    best = 0
+    for p in parts(calc or {}):
+        c, s = (p.get("cls") or {}).get("id"), (p.get("subclass") or {}).get("id") or ""
+        if c:
+            best = max(best, class_links.level(c, s, p.get("level") or 1, cid, feat, sid))
+    return best
+
+
+def num(calc, cid, feat, field, sid=""):
+    """Число книжного умения у героя (turntables/class_numbers.py): кость, сколько раз, урон. У мультикласса — от того класса, где умение сильнее."""
+    best, who = 0, None
+    for p in parts(calc or {}):
+        c, s = (p.get("cls") or {}).get("id"), (p.get("subclass") or {}).get("id") or ""
+        at = c and class_links.level(c, s, p.get("level") or 1, cid, feat, sid)
+        if at and at > best:
+            best, who = at, (c, s, p.get("level") or 1)
+    mods = {a["id"]: (a["score"] - 10) // 2 for a in (calc or {}).get("abilities") or []}
+    cid_, sid_, lvl = who or (cid, sid, 1)
+    return class_numbers.value(cid_, sid_, lvl, cid, feat, field, sid, class_numbers.numbers(lvl, mods, (calc or {}).get("prof_n")))
 
 
 def sub_of(calc, cid):
@@ -398,15 +424,18 @@ def label(cls):
 
 def casts(c):
     """Есть ли у класса на его уровне «Использование заклинаний» или «Магия договора»."""
-    return c["id"] == "warlock" or caster_level(c)[1]
+    return c["id"] in _D().PACT_CLASSES or caster_level(c)[1]
 
 
 def caster_level(c):
     """Вклад класса в общую таблицу ячеек: (уровень заклинателя, есть ли «Использование заклинаний»). Магия договора не входит."""
     D = _D()
     cid, n = c["id"], c["level"]
-    if cid == "warlock":
+    if cid in D.PACT_CLASSES:
         return 0, False
+    mine = D.own_slots(cid, c.get("sub"), n)
+    if mine is not None:                # своя таблица ячеек: вклад — по наибольшему кругу, как у полных, половинных и третьих
+        return n // table_step(cid, c.get("sub")), bool(mine)
     if cid in D.FULL_CASTERS:
         return n, True
     if cid in D.HALF_CASTERS:
@@ -418,11 +447,17 @@ def caster_level(c):
     return 0, False
 
 
+def table_step(cid, sub):
+    """На что делится уровень класса со своей таблицей ячеек: до 9 круга — 1, до 5 — 2, ниже — 3."""
+    top = _D().max_spell_level(cid, sub, MAX_LEVEL)
+    return 1 if top > 5 else 2 if top > 4 else 3
+
+
 def slots_for(cls):
     """Ячейки по списку классов: (ячейки по кругам, договор (сколько, круг) или None). «Использование заклинаний» есть только у
     одного класса — действует его собственная таблица; у двух и более — общая, по сумме уровней заклинателя."""
     D = _D()
-    pact = next((D.spell_slots("warlock", None, c["level"])[1] for c in cls if c["id"] == "warlock"), None)
+    pact = max((D.spell_slots(c["id"], None, c["level"])[1] for c in cls if c["id"] in D.PACT_CLASSES), key=lambda p: (p[1], p[0]), default=None)
     own = [c for c in cls if caster_level(c)[1]]
     if not own:
         return [], pact
@@ -439,7 +474,9 @@ def of_calc(calc):
 
 def slots(calc):
     """Ячейки героя: (по кругам, договор или None)."""
-    return slots_for(of_calc(calc))
+    from turntables import boons
+    own, pact = slots_for(of_calc(calc))
+    return boons.slot9(calc, own), pact
 
 
 def slots_why(cls):
@@ -448,21 +485,24 @@ def slots_why(cls):
     return own, sum(n for _, n in own)
 
 
-HALF = ("paladin", "ranger", "artificer")
-
-
 def slots_note(calc):
     """Откуда общие ячейки, словами: «Уровень заклинателя 5: следопыт 4 ÷ 2 = 2, волшебник 3 = 3.»"""
     why, total = slots_why(of_calc(calc))
     known = _D().CLASSES_BY_ID
-    tail = " Ячейки договора считаются отдельно." if lv(calc, "warlock") else ""
+    D = _D()
+    tail = " Ячейки договора считаются отдельно." if any(c["id"] in D.PACT_CLASSES for c in of_calc(calc)) else ""
+
+    def step(c):
+        if D.own_slots(c["id"], c["sub"], 1) is not None:
+            return table_step(c["id"], c["sub"])
+        return 2 if c["id"] in D.HALF_CASTERS + D.HALF_UP_CASTERS else 3 if c["id"] not in D.FULL_CASTERS else 1
     if not why:
         return tail.strip()
     if len(why) == 1:
         c = why[0][0]
         return f"Свои ячейки есть только у одного класса, они по его таблице: {known[c['id']]['name'].lower()} {c['level']}.{tail}"
     rows = [f"{known[c['id']]['name'].lower()} {c['level']}"
-            + ((" ÷ 2" if c["id"] in HALF else " ÷ 3" if c["id"] in ("fighter", "rogue") else "") + f" = {n}" if n != c["level"] or c["id"] in HALF else "")
+            + ((f" ÷ {step(c)}" if step(c) > 1 else "") + f" = {n}" if n != c["level"] or step(c) == 2 else "")
             for c, n in why]
     return f"Уровень заклинателя {total}: {', '.join(rows)}.{tail}"
 

@@ -87,9 +87,9 @@ def file_facts(h):
 
 
 def _off_limits(it):
-    """Неопознанное, книги и письма файл не меняет и убрать не предлагает."""
+    """Неопознанное, книги, письма и обрывки карты файл не меняет и убрать не предлагает."""
     d = it["data"]
-    return bool(d.get("unid") or d.get("book") or d.get("sheet"))
+    return bool(d.get("unid") or d.get("book") or d.get("sheet") or d.get("torn"))
 
 
 def match_items(mine, theirs):

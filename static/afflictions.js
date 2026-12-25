@@ -4,7 +4,7 @@
   'use strict';
   var W = window.Wounds; if (!W) return;
   function esc(s) { return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (m) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[m]; }); }
-  var ICONS = {psn: 'u-poison', ill: 'u-ill', mad: 'u-mad', fear: 'u-eye', heart: 'u-heart', hurt: 'u-heart'};
+  var ICONS = {psn: 'u-poison', ill: 'u-ill', mad: 'u-mad', lyc: 'u-moon', fear: 'u-eye', heart: 'u-heart', hurt: 'u-heart'};
 
   /* ---------- спасбросок от яда: за врага вписывает Мастер, за героя — игрок ---------- */
   W.win.poison = function (c, box, k) {

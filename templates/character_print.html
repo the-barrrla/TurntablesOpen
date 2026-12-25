@@ -101,6 +101,7 @@
         <span><small>Предыстория</small>{{ k.background.name if k.background else '—' }}</span>
         <span><small>Мировоззрение</small>{{ (k.alignment.name if k.alignment and k.alignment.name is defined else k.alignment) or '—' }}</span>
         <span><small>Игрок</small>{{ ch.owner or '—' }}</span>
+        {% for x in (factions_of('pc', ch.id, ch.campaign_id) if ch.campaign_id else [])[:2] if not x.secret %}<span><small>Фракция</small>{{ x.face }}{% if x.rank %}<em>{{ x.rank }}</em>{% endif %}</span>{% endfor %}
       </div>
     </div>
     <div class="medal" data-sec="portrait">
@@ -124,7 +125,7 @@
   <div class="cols">
     <div class="col col-a">
       {% call box('Спасброски') %}
-        <ul class="rows"{{ pe('num:prof') }}>{% for s in k.saves %}<li><i class="pr{{ ' on' if s.prof }}"></i><b>{{ s.bonus }}</b><span>{{ s.name }}</span></li>{% endfor %}</ul>
+        <ul class="rows"{{ pe('num:prof') }}>{% for s in saves %}<li><i class="pr{{ ' on' if s.prof }}"></i><b>{{ s.bonus }}</b><span>{{ s.name }}</span></li>{% endfor %}</ul>
       {% endcall %}
       {% call box('Навыки', 'grow') %}
         <ul class="rows skills"{{ pe('num:prof') }}>{% for s in k.skills %}<li><i class="pr{{ ' on' if s.prof }}{{ ' ex' if s.expert }}"></i><b>{{ s.bonus }}</b><span>{{ s.name }} <small>{{ s.ability }}</small></span></li>{% endfor %}</ul>
@@ -135,7 +136,7 @@
       <div class="trio"{{ pe('num:fight') }}>
         <div class="stat ac"><svg class="sh" viewBox="0 0 100 116" aria-hidden="true"><use href="#shield"/></svg><b>{{ ac.value if ac else '—' }}</b><small>КД</small></div>
         <div class="stat"><b>{{ k.initiative }}</b><small>Инициатива</small></div>
-        <div class="stat"><b>{{ k.speed }}</b><small>Скорость</small></div>
+        <div class="stat"><b>{{ k.speed }}</b><small>Скорость</small>{% set more = speeds_own(k.speeds)|rejectattr('k', 'eq', 'walk')|list %}{% if more %}<span class="spd-more">{% for m in more %}<span>{{ m.name|lower }} {{ m.ft }}{{ '*' if m.off }}</span>{% endfor %}</span>{% endif %}</div>
       </div>
       {% call box('Хиты', 'hp') %}
         <div class="hp-row"{{ pe('num:fight') }}><div><small>Максимум</small><b>{{ k.hp or '—' }}</b></div>
@@ -155,7 +156,7 @@
       {% endcall %}
       {% call box('Владения и языки', 'grow') %}
         <dl class="prof"{{ pe('num:prof') }}>{% for group in k.proficiencies.groups if group['items'] %}<dt>{{ group.name }}</dt><dd>{{ group['items']|map(attribute='name')|join(', ') }}</dd>{% endfor %}
-          {% if d.languages %}<dt>Ещё языки</dt><dd{{ pe('lang') }}>{{ d.languages }}</dd>{% endif %}{% if k.darkvision %}<dt>Чувства</dt><dd>Тёмное зрение {{ k.darkvision }} фт.</dd>{% endif %}</dl>
+          {% if d.languages %}<dt>Ещё языки</dt><dd{{ pe('lang') }}>{{ d.languages }}</dd>{% endif %}{% if k.darkvision %}<dt>Чувства</dt><dd>Тёмное зрение {{ k.darkvision }} фт.</dd>{% endif %}{% with curse = lyc_printed(ch) %}{% if curse %}<dt>Проклятие</dt><dd>{{ curse }}</dd>{% endif %}{% endwith %}</dl>
       {% endcall %}
     </div>
 
@@ -192,6 +193,8 @@
     <h4 class="sl-h">{{ g.title }}</h4>
     {% for r in g.rows %}<div class="sk{{ ' sub' if r.sub }}"{% if is_admin and r.key %}{{ pe_rule(r.key) }} data-pe-skip="{{ r.id }}"{% else %}{{ pe('skill:' ~ r.id) }}{% endif %}><b>{{ r.name }}</b>{% if r.say %} {{ r.say }}{% endif %}{% for c in r.counters %}{{ counter(c) }}{% endfor %}</div>
     {% endfor %}{% endfor %}
+    {% for t in tool_paper(ch) %}{% if loop.first %}<h4 class="sl-h">Инструменты и обычная Сл</h4>{% endif %}
+    <div class="sk"{{ pe('num:prof') }}><b>{{ t.name }}{{ ' ★' if t.x2 }}</b> {{ 'компетентность; ' if t.x2 }}{% for r in t.rows %}{{ r.ab }} {{ r.bonus }}: {{ r.text }}{{ '; ' if not loop.last }}{% endfor %}</div>{% endfor %}
     {% if skills[1] or (k.gifts and k.gifts.removed) %}
     <h4 class="sl-h">Ещё</h4>
     {% if k.gifts and k.gifts.removed %}<div class="sk"><b>Убрано</b> {{ k.gifts.removed|map(attribute='text')|join(', ') }}</div>{% endif %}
@@ -201,7 +204,9 @@
   {% set casters = mc_casters(k) %}{% set spn = casters[0].spell if casters else k.race_spell %}
   {% macro spell_row(s) %}<div class="sp"{{ pe_rule('p:' ~ s.id) }}><b>{{ s.name }}</b>{% if s.mode in ('prepared', 'always') %}<i class="tag">✓</i>{% endif %}{% if s.concentration %}<i class="tag">К</i>{% endif %}{% if s.ritual %}<i class="tag">Р</i>{% endif %}
       <small>{{ s.time.split(',')[0]|replace('1 бонусное действие', 'бонус')|replace('1 действие', 'действие')|replace('1 реакция', 'реакция') }} · {{ s.range.split('(')[0]|trim }}</small></div>{% endmacro %}
-  {% if k.spells and k.classes %}{# мультикласс: ячейки общие — одной строкой, заклинания — по классам, у каждого своя Сл #}
+  {# ячейки печатаются и тогда, когда заклинаний ещё нет или они не всех кругов: клетки нужны за столом сами по себе #}
+  {% set has_slots = passport and (passport.slots|select|list or passport.pact) %}
+  {% if (k.spells or has_slots) and k.classes %}{# мультикласс: ячейки общие — одной строкой, заклинания — по классам, у каждого своя Сл #}
   <div class="fl spell-head" data-sec="spells">{% for c in casters %}<span>{{ c.cls.name }}: {{ c.spell.ability|lower }}, Сл <b>{{ c.spell.dc }}</b>, атака <b>{{ c.spell.attack }}</b></span>{% endfor %}</div>
   <div class="fl spell-head" data-sec="spells">
     {% for n in passport.slots %}<span>{{ loop.index }} круг <span class="slots">{{ dots(n, 'sq') }}</span></span>{% endfor %}
@@ -214,22 +219,25 @@
     {% for s in group|sort(attribute='name') %}{{ spell_row(s) }}{% endfor %}
     {% endfor %}{% endfor %}
   </div>
-  {% elif k.spells and spn %}
+  {% elif (k.spells or has_slots) and spn %}
   <div class="fl spell-head" data-sec="spells"><span>Базовая характеристика <b>{{ spn.ability }}</b></span><span>Сл спасброска <b>{{ spn.dc }}</b></span><span>Бонус атаки <b>{{ spn.attack }}</b></span>
+    {% if passport and passport.pact %}<span>Договор, {{ passport.pact[1] }} круг <span class="slots">{{ dots(passport.pact[0], 'sq') }}</span></span>{% endif %}
     <span class="muted">К — концентрация, Р — ритуал{% if k.prep %}, ✓ — подготовлено{% endif %}</span></div>
   {% set by = {} %}{% for s in k.spells %}{% set _ = by.setdefault(s.level, []).append(s) %}{% endfor %}
+  {# круг с ячейками, но без заклинаний (чародей знает только 1 круг, паладин ещё ничего не подготовил) — заголовок с клетками и строка, куда вписать #}
+  {% if passport %}{% for n in passport.slots %}{% if n %}{% set _ = by.setdefault(loop.index, []) %}{% endif %}{% endfor %}{% endif %}
   <div class="fl-cols spells" data-sec="spells">
     {% for lvl in by|sort %}
     <h4 class="sl-h" data-head="{{ 'Заговоры' if lvl == 0 else lvl ~ ' круг' }}">{% if lvl == 0 %}Заговоры{% else %}{{ lvl }} круг{% endif %}
       {% if lvl > 0 and passport and passport.slots and passport.slots|length >= lvl and passport.slots[lvl - 1] %}<span class="slots">{{ dots(passport.slots[lvl - 1], 'sq') }}</span>{% endif %}</h4>
-    {% for s in by[lvl]|sort(attribute='name') %}{{ spell_row(s) }}{% endfor %}
+    {% for s in by[lvl]|sort(attribute='name') %}{{ spell_row(s) }}{% else %}<div class="sp sp-blank"></div>{% endfor %}
     {% endfor %}
   </div>
   {% endif %}
   <div class="fl cols two">
     <div data-sec="gear">
     {% call box('Снаряжение') %}
-      <ul class="gear">{% for it in inv['items'] %}<li{{ pe('item:' ~ it.id) }}><span>{{ it.name }}{% if it.qty and it.qty > 1 %} ×{{ it.qty }}{% endif %}</span><small>{{ (it.weight * (it.qty or 1))|round(1) if it.weight else '' }}</small></li>{% else %}<li class="muted"{{ pe('new') }}>—</li>{% endfor %}</ul>
+      <ul class="gear">{% for it in inv['items'] %}<li{{ pe('item:' ~ it.id) }}><span>{{ it.name }}{% if it.qty and it.qty > 1 %} ×{{ it.qty }}{% endif %}</span><small>{{ (it.weight * (it.qty or 1))|wt if it.weight else '' }}</small></li>{% else %}<li class="muted"{{ pe('new') }}>—</li>{% endfor %}</ul>
       <div class="coins"{{ pe('coins') }}>{% for c in inv.coins %}<span class="coin c-{{ c[0] }}"><b>{{ c[2] }}</b><small>{{ c[1] }}</small></span>{% endfor %}</div>
     {% endcall %}
     </div>

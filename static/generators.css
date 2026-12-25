@@ -20,7 +20,9 @@
 .gn-set legend small { font-weight: 400; }
 .gn-fields { display: flex; flex-wrap: wrap; gap: .7rem 1.2rem; align-items: flex-start; }
 .gn-f { display: grid; gap: .3rem; min-width: 0; }
-.gn-f > span { display: flex; align-items: center; gap: .4rem; font-weight: 600; }
+.gn-fields:not(:has(> .gn-f > small)) { align-items: flex-end; }      /* подпись в две строки не сдвигает поле */
+.gn-f > span { display: flex; align-items: center; gap: .4rem; min-height: 1.75rem; font-weight: 600; }
+.gn-f :is(input, select, .ps-btn) { min-height: var(--touch); margin-block: 0; padding-block: 0; }
 .gn-f input[type=number], .gn-f input[type=text] { width: 7.5rem; font-size: var(--fs-xl); font-weight: 700; text-align: center;
   font-variant-numeric: tabular-nums; }
 .gn-f select { max-width: 100%; }

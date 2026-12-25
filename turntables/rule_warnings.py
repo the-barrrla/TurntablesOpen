@@ -92,7 +92,7 @@ def install(a):
         kind = f.get("type", "")
         src = f.get("src_sel", "")
         cb0, row0 = a.combat_row_of(cid, akey)
-        if row0 is not None and json.loads(row0["extra"] or "{}").get("rider") and f.get("econ", "action") in ("action", "bonus", "attack")                 and not (kind == "common" and f.get("common") in ("dash", "disengage", "dodge")):       # управляемый скакун (1.33)
+        if row0 is not None and a.steered(json.loads(row0["extra"] or "{}")) and f.get("econ", "action") in ("action", "bonus", "attack")                 and not (kind == "common" and f.get("common") in ("dash", "disengage", "dodge")):       # управляемый скакун (1.33)
             out.append({"code": "mount", "level": "warn", "text": "Управляемый скакун в свой ход может только Рывок, Отход или Уклонение."})
         weapon = src if kind == "attack" else f.get("dis_src", "") if kind == "common" and f.get("common") == "disarm" else ""
         lost = a.disarm_warn(cid, akey, weapon)      # оружие выбито и лежит на земле (turntables/disarm.py)

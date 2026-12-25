@@ -120,8 +120,11 @@ with sync_playwright() as p:
     pl.wait_for_timeout(700)
     ok(tok(pl, h1, "x") == C(3, 3)[0] and tok(gm, h1, "x") == C(3, 3)[0], "сервер отказал — фишка вернулась на место")
     quiet(pl)
+    pl.wait_for_selector(".vtt-reach:not(.on) .re-out", state="attached")
+    ok(pl.locator(".vtt-reach .re-dash").count() == 0, "свой ход: тонкий обвод клеток, до которых хватит движения")
     drag(pl, (3, 3), (5, 3), hold=True)
     label = pl.inner_text(".vtt-pathlabel")
+    ok(pl.locator(".vtt-reach.on .re-out").count() == 1, "ведёт фишку — область ярче")
     pl.mouse.up()
     pl.wait_for_function(f"{API}.S.tokens[{h1}].mv.used === 10")
     ok("10 фт. (осталось 15)" in label and tok(pl, h1, "x") == C(5, 3)[0], f"игрок сходил своей фишкой в свой ход: «{label.strip()}»")
@@ -130,7 +133,7 @@ with sync_playwright() as p:
     # карточка своей фишки: Рывок и отмена шага
     x0, y0 = scr(pl, (5, 3)); pl.mouse.click(x0, y0)
     pl.wait_for_selector(".vtt-card [data-mv=dash]")
-    ok("Движение: 10 из 25 фт. (осталось 15)" in pl.inner_text(".vtt-card"), "в карточке своей фишки — потраченное и остаток")
+    ok("Осталось 15 из 25 фт." in pl.inner_text(".vtt-card"), "в карточке своей фишки — потраченное и остаток")
     pl.click(".vtt-card [data-mv=dash]"); pl.wait_for_function(f"{API}.S.tokens[{h1}].mv.max === 50")
     pl.click(".vtt-card [data-mv=undo]")
     pl.wait_for_timeout(500)
@@ -139,8 +142,10 @@ with sync_playwright() as p:
     # не свой ход: Элара (pl2) двигать нельзя — проверяем через свою фишку у другого игрока
     pl2 = page_for(b, "pl2", 1000, 760)
     pl2.wait_for_timeout(6500); quiet(pl2)
+    pl2.click("[data-vtt-act=me]"); pl2.wait_for_timeout(600)          # своя фишка — на середину: внизу её закрывают кнопки поля
     drag(pl2, (3, 7), (4, 7))
     pl2.wait_for_timeout(700)
+    ok(pl2.locator(".vtt-reach path").count() == 0, "не в свой ход клеток нет")
     ok(tok(pl2, h2, "x") == C(3, 7)[0] and "Сейчас ход: Торин" in pl2.inner_text(".toasts"), "не в свой ход фишка возвращается: «Сейчас ход: Торин»")
     quiet(pl2)
 
@@ -178,6 +183,7 @@ with sync_playwright() as p:
     x_, y_ = scr(gm, (5, 3)); gm.mouse.click(x_, y_); gm.wait_for_selector(".vi-move")
     shot(gm, "p2-gm-request")
     ok("Торин хочет сюда (10 фт.)" in gm.inner_text(".vg-label").replace("\n", " ") and tok(gm, h1, "y") == C(5, 3)[1], "по заявке: фишка на месте, у Мастера — «призрак» с ✓ и ✗")
+    pl2.wait_for_selector(".vtt-ghost")
     ok(pl2.locator(".vtt-ghost").count() == 1 and pl2.locator("[data-req-ok]").count() == 0, "призрак заявки видят и другие игроки — без кнопок")
     gm.click("[data-req-ok]")
     pl.wait_for_function(f"{API}.S.tokens[{h1}].y === {C(5, 5)[1]}")

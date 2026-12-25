@@ -10,7 +10,7 @@
   <h1>{{ entry.name }}</h1>
   <p>{{ summary }}</p>
   {% if entry.props %}<p><b>Свойства:</b> {% for key in entry.props %}{{ props.get(key, key) }}{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
-  <p><b>Вес:</b> {{ entry.weight or 0 }} фнт.</p>
+  <p><b>Вес:</b> {{ (entry.weight or 0)|wt }} фнт.</p>
   {% if entry.cost and (is_admin or not (entry.magic or entry.rarity)) %}<p><b>Стоимость:</b> {{ entry.cost }}</p>{% endif %}{# цены магии — только Мастеру #}
   {% for para in (entry.desc or '').split('\n') if para %}<p>{{ para }}</p>{% endfor %}
   {% set pk = pack_view({'data': {'srd': entry.id}, 'name': entry.name, 'qty': 1, 'weight': entry.weight}) %}

@@ -5,6 +5,7 @@
 {% set ACT = {'action': 'действие', 'bonus': 'бонусное действие', 'reaction': 'реакция'} %}
 {# карандаш Мастера у текста правил — templates/_brief_pen.html; brief_line — строка «Кратко: …» с карандашом #}
 {% from "_brief_pen.html" import brief_pen, changed_tag, changed_mark with context %}
+{% from "_hb_spell.html" import hb_rows, hb_closed with context %}
 {% from "_screen_pen.html" import scr_pen, scr_mark with context %}{# карандаш у текстов ширмы, подсказок и состояний: turntables/screen_edit.py #}
 {% macro brief_line(key, name) %}{% if is_admin and not tv and brief_text(key) %}<p class="brf-line"><b>Кратко:</b> <span data-brief="{{ key }}">{{ brief_text(key) }}</span> {{ brief_pen(key, name) }}</p>{% endif %}{% endmacro %}
 {% macro traits_dl(traits) %}<dl class="ref-traits" data-gloss>{% for t in traits %}<dt>{{ t[0] }}</dt><dd>{{ t[1]|reflinks }}{% if t[0] not in ('Возраст', 'Размер', 'Скорость', 'Языки', 'Язык', 'Мировоззрение', 'Подрасы') and not t[0].startswith('Увеличение характеристик') %}{{ brief_line(brief_key_trait(t[0], t[1]), t[0]) }}{% endif %}</dd>{% endfor %}</dl>{% endmacro %}
@@ -13,13 +14,22 @@
 {% if not tv %}<a class="ref-back" href="{{ url_for('ref_section', sec=sec) }}" data-ref-back>← {{ meta.title }}</a>{% endif %}
 {% set sec = rec.sec or sec %}{# раздел самой записи: прежние зелья и посохи — «Снаряжение», хотя открыты в «Магических предметах» #}
 {% if not tv %}{% set hb = hb_state(sec, rid) %}{% set rec_name = rec and record_title_of(sec, rid, rec) %}{% include "_hb_bar.html" %}{% endif %}
+{% if sec == 'classes' and rec and not tv and (rec.c.own or is_admin or forge_changed(rec.c.id)) %}{% set c = rec.c %}<div class="hb-bar{{ ' hb-bar-gm' if is_admin }}">{# свои классы — мастерская: turntables/class_forge.py #}
+  {% if c.own %}<p class="hb-state"><span class="hb-tag hb-tag-own">{{ icon('u-quill') }} Своё Мастера</span>{% if c.off %} <span class="hb-note">в архиве</span>{% endif %}</p>
+  {% elif forge_changed(c.id) %}<p class="hb-state"><span class="hb-tag hb-tag-own">{{ icon('u-quill') }} Изменено Мастером</span> <span class="hb-note">{{ forge_changed(c.id) }}</span></p>{% endif %}
+  {% if is_admin %}<div class="hb-acts">
+    <a class="btn btn-small" href="{{ url_for('forge_edit', rid=c.id) if c.own else url_for('forge_book', cid=c.id) }}">{{ icon('u-edit') }} Изменить</a>
+    <a class="btn btn-small btn-ghost" href="{{ url_for('forge_new', kind='class', like=c.id) }}">{{ icon('u-copy') }} Свой класс на основе</a>
+    <a class="btn btn-small btn-ghost" href="{{ url_for('forge_new', kind='subclass', like=c.id) }}">{{ icon('u-plus') }} Свой подкласс</a>
+  </div>{% endif %}
+</div>{% endif %}
 {{ media_box('ref:' ~ sec ~ ':' ~ rid, tv=tv, cls='md-float') }}{# фото справа сверху: turntables/media.py; нет фото — у игроков ничего, у Мастера рамка «+» #}
 
 {% if sec == 'spells' %}{% set sp = rec.sp %}
   {{ changed_tag('p:' ~ sp.id) }}
   <p class="ref-kicker">{{ sp|spell_book }}, {{ 'заговор' if sp.level == 0 else sp.level ~ ' круг' }}, {{ sp.school|lower }}{% if sp.ritual or sp.concentration %}; {{ ['ритуал' if sp.ritual, 'концентрация' if sp.concentration]|select|join(', ') }}{% endif %}</p>
   <h2 class="ref-title">{{ sp.name }}{% if sp.en %} <span class="ref-en">{{ sp.en }}</span>{% endif %}</h2>
-  {% if rec.banned %}<p class="ref-note ref-note-warn">{{ icon('u-blocked') }} Мастер выключил это заклинание в кампании.</p>{% endif %}
+  {% if rec.banned %}<p class="ref-note ref-note-warn">{{ icon('u-blocked') }} Мастер выключил это заклинание в кампании.</p>{% else %}{{ hb_closed(rec.hb) }}{% endif %}
   {% if sp.summary %}<p class="ref-lead">{{ sp.summary }}</p>{% endif %}
   <dl class="kv ref-kv">
     <dt>Время</dt><dd>{{ sp.time }}</dd><dt>Дистанция</dt><dd>{{ sp.range }}</dd>
@@ -27,6 +37,7 @@
     <dt>Длительность</dt><dd>{{ sp.duration }}</dd>
     {% if rec.classes %}<dt>Классы</dt><dd>{{ rec.classes|join(', ') }}{% if rec.optional %}; по выбору («Котёл Таши»): {{ rec.optional|join(', ') }}{% endif %}</dd>{% endif %}
     {% if sp.subclasses %}<dt>Подклассы</dt><dd>{% for s in sp.subclasses %}{{ s.name }}{{ ', ' if not loop.last }}{% endfor %}</dd>{% endif %}
+    {{- hb_rows(rec.hb, not tv) }}
   </dl>
   {% set ln = spell_nums_line(rec.nums, sp.level) %}{% if ln or rec.nums.note %}<p class="spell-nums-line ref-nums">{{ icon('u-dice') }} <span>{{ ln }}{% if not rec.checked %} <span class="badge sn-raw">не проверено</span>{% endif %}{% if rec.nums.note %}<span class="sn-note">{{ rec.nums.note }}</span>{% endif %}</span></p>{% endif %}
   <div class="en-desc pre ref-text" data-gloss>{{ sp.desc|spell_desc }}</div>
@@ -36,6 +47,7 @@
 {% elif sec == 'classes' %}{% set c = rec.c %}
   <p class="ref-kicker">Кость хитов к{{ c.hit_die }} · {{ c.primary }}</p>
   <h2 class="ref-title">{{ c.name }}</h2>
+  {% if rec.off %}<p class="ref-note ref-note-warn">{{ icon('u-blocked') }} Мастер выключил этот класс в кампании.</p>{% endif %}
   <p class="ref-lead">{{ c.desc }}</p>
   <dl class="kv ref-kv">
     <dt>Спасброски</dt><dd>{{ rec.saves|join(', ') }}</dd>
@@ -67,17 +79,23 @@
   <details class="ref-feat"><summary><span class="ref-lvl" aria-label="{{ f.lvl }} уровень">{{ f.lvl }}</span><span><b>{{ f.name }}{{ changed_mark(text_changed(f.key)) }}</b><small data-brief="{{ f.key }}">{{ f.brief }}</small></span>{{ brief_pen(f.key, f.name) }}</summary>
     <div class="rt ref-text" data-gloss>{{ f.html }}</div></details>
   {% endfor %}
-  {% if rec.subs %}<h3 class="ref-h">{{ c.subclass_label or 'Подклассы' }} <span class="muted small">{{ rec.subs|length }}</span></h3>
-  {% for s in rec.subs %}
-  <details class="ref-sub" id="sub-{{ s.id }}"><summary><b>{{ s.name }}</b> <small class="muted">{{ s.src }}</small>{% if s.off %} <small class="ref-off-tag">выключен в кампании</small>{% endif %}{{ changed_mark(s.changed) }}<span class="ref-sub-desc">{{ s.desc }}</span></summary>
+  {% for title, subs in [(c.subclass_label or 'Подклассы', rec.subs|rejectattr('hb')|list), ('Архетипы homebrew', rec.subs|selectattr('hb')|list)] if subs %}
+  <h3 class="ref-h">{{ title }} <span class="muted small">{{ subs|length }}</span></h3>
+  {% for s in subs %}
+  <details class="ref-sub" id="sub-{{ s.id }}"><summary><b>{{ s.name }}</b> <small class="muted">{{ 'своё Мастера' if s.own else s.src }}</small>{% if s.off %} <small class="ref-off-tag">выключен в кампании</small>{% endif %}{{ changed_mark(s.changed) }}<span class="ref-sub-desc">{{ s.desc }}</span></summary>
     {% for f in s.features %}<details class="ref-feat"><summary><span class="ref-lvl" aria-label="{{ f.lvl }} уровень">{{ f.lvl }}</span><span><b>{{ f.name }}{{ changed_mark(text_changed(f.key)) }}</b><small data-brief="{{ f.key }}">{{ f.brief }}</small></span>{{ brief_pen(f.key, f.name) }}</summary>
       <div class="rt ref-text" data-gloss>{{ f.html }}</div></details>{% endfor %}
+    {% if s.url %}<p class="ref-text muted small">Книга: {{ s.src }}. Пересказ сверен по <a href="{{ s.url }}" target="_blank" rel="noopener noreferrer">странице dnd.su</a>.</p>{% endif %}
+    {% if is_admin and not tv and (s.own or not c.own) %}<p class="ref-actions">
+      {%- if s.own %}<a class="btn btn-small btn-ghost" href="{{ url_for('forge_edit', rid=s.id) }}">{{ icon('u-edit') }} Изменить</a>
+      {%- else %}<a class="btn btn-small btn-ghost" href="{{ url_for('forge_book', cid=c.id, sid=s.id) }}">{{ icon('u-edit') }} Изменить</a>
+      <a class="btn btn-small btn-ghost" href="{{ url_for('forge_new', kind='subclass', like=c.id ~ '/' ~ s.id) }}">{{ icon('u-copy') }} Свой на основе</a>{% endif %}</p>{% endif %}
   </details>
-  {% endfor %}{% endif %}
+  {% endfor %}{% endfor %}
   {% if rec.spells_n and not tv %}<p class="ref-actions"><a class="btn btn-small btn-ghost" href="{{ url_for('ref_section', sec='spells', f='cls:' ~ c.id) }}">{{ icon('u-spell') }} Список заклинаний класса ({{ rec.spells_n }})</a></p>{% endif %}
 
 {% elif sec == 'races' %}{% set r = rec.r %}
-  <p class="ref-kicker">{{ r.size }} · скорость {{ r.speed }} фт.{% if r.darkvision %} · тёмное зрение {{ r.darkvision }} фт.{% endif %}</p>
+  <p class="ref-kicker">{{ r.size }} · скорость {{ race_speeds(r) }}{% if r.darkvision %} · тёмное зрение {{ r.darkvision }} фт.{% endif %}</p>
   <h2 class="ref-title">{{ r.name }}{% if r.en %} <span class="ref-en">{{ r.en }}</span>{% endif %}</h2>
   {% if rec.off %}<p class="ref-note ref-note-warn">{{ icon('u-blocked') }} Мастер выключил эту расу в кампании.</p>{% endif %}
   {% if r.desc %}<p class="ref-lead">{{ r.desc }}</p>{% endif %}
@@ -183,7 +201,7 @@
     {% if e.magic_bonus %}<dt>Магическое</dt><dd>+{{ e.magic_bonus }} к атаке и урону</dd>{% endif %}
     {% if e.extra_damage %}<dt>При попадании</dt><dd>ещё {{ e.extra_damage }}</dd>{% endif %}
     {% if e.attune %}<dt>Настройка</dt><dd>нужна</dd>{% endif %}
-    <dt>Вес</dt><dd>{{ ((e.weight|round(1)) ~ ' фнт.') if e.weight else '—' }}</dd><dt>Цена</dt><dd>{{ (e.cost or '—')|coins }}</dd>
+    <dt>Вес</dt><dd>{{ ((e.weight|wt) ~ ' фнт.') if e.weight else '—' }}</dd><dt>Цена</dt><dd>{{ (e.cost or '—')|coins }}</dd>
   </dl>
   {% if e.desc %}<p class="ref-text" data-gloss>{{ e.desc|coins|reflinks }}</p>{% endif %}
   {% if rec.props %}<h3 class="ref-h">Свойства</h3>
@@ -198,7 +216,7 @@
     {% if e.magic_bonus %}<dt>Магический</dt><dd>+{{ e.magic_bonus }} к КД</dd>{% endif %}
     {% if e.attune %}<dt>Настройка</dt><dd>нужна</dd>{% endif %}
     <dt>Скрытность</dt><dd>{{ 'помеха' if e.stealth_dis else 'без помехи' }}</dd>
-    <dt>Вес</dt><dd>{{ ((e.weight|round(1)) ~ ' фнт.') if e.weight else '—' }}</dd><dt>Цена</dt><dd>{{ (e.cost or '—')|coins }}</dd>
+    <dt>Вес</dt><dd>{{ ((e.weight|wt) ~ ' фнт.') if e.weight else '—' }}</dd><dt>Цена</dt><dd>{{ (e.cost or '—')|coins }}</dd>
   </dl>
   {% if e.desc %}<p class="ref-text" data-gloss>{{ e.desc|coins|reflinks }}</p>{% endif %}
 
@@ -207,11 +225,12 @@
   <h2 class="ref-title">{{ e.name }}{% if e.en %} <span class="ref-en">{{ e.en }}</span>{% endif %}</h2>
   <dl class="kv ref-kv">
     {% if e.effect %}<dt>Эффект</dt><dd>{{ e.effect }}</dd>{% endif %}
+    {% if rec.food %}<dt>Сытость</dt><dd>{{ rec.food.pts }}</dd><dt>Хранится</dt><dd>{{ rec.food.keep }}</dd><dt>Качество</dt><dd>{{ rec.food.grade }}</dd>{% endif %}
     {% if e.charges %}<dt>Заряды</dt><dd>{{ e.charges }}, на рассвете возвращается {{ e.recharge }}{% if e.charge_risk %}; после последнего заряда — к20{% if e.charge_risk is string %}: {{ e.charge_risk }}{% endif %}{% endif %}</dd>{% endif %}
     {% if e.damage %}<dt>Урон</dt><dd>{{ e.damage }} {{ e.dtype or '' }}</dd>{% endif %}
     {% if e.action and e.effect %}<dt>Применить</dt><dd>{{ ACT.get(e.action, e.action) }}</dd>{% endif %}
     {% if e.ac_bonus or e.save_bonus %}<dt>Пока надета</dt><dd>{{ [('+' ~ e.ac_bonus ~ ' к КД') if e.ac_bonus, ('+' ~ e.save_bonus ~ ' к спасброскам') if e.save_bonus]|select|join(', ') }}</dd>{% endif %}
-    <dt>Вес</dt><dd>{{ (e.weight|round(2)) if e.weight else '—' }}{{ ' фнт.' if e.weight }}</dd>
+    <dt>Вес</dt><dd>{{ ((e.weight|wt) ~ ' фнт.') if e.weight else '—' }}</dd>
     <dt>Цена</dt><dd>{{ (e.cost or '—')|coins }}</dd>
   </dl>
   {% for para in (e.desc or '').split('\n') if para %}<p class="ref-text" data-gloss>{{ para|coins|reflinks(scope=e.desc) }}</p>{% endfor %}{# абзацы — посохи #}
@@ -255,6 +274,12 @@
   {% endfor %}
   {% if is_admin and not tv %}<p class="ref-actions"><a class="btn btn-small btn-ghost" href="{{ url_for('hb_lang_table') }}">{{ icon('u-edit') }} Править таблицу</a></p>{% endif %}
   {% endif %}
+  {% if rec.tools %}{# инструменты со Сл и владельцами: turntables/tool_uses.py #}
+  <div class="table-wrap"><table class="table tlu-table">
+    <thead><tr><th scope="col">Инструмент</th><th scope="col">Дела и обычная Сл</th></tr></thead>
+    <tbody>{% for t in rec.tools if t.deeds %}<tr><td>{% if tv %}{{ t.name }}{% else %}<a href="{{ url_for('ref_section', sec='tools', rid=t.id) }}">{{ t.name }}</a>{% endif %}{% if t.who %}<span class="tlu-tw">{{ t.who|join(', ') }}</span>{% endif %}</td>
+      <td>{% for d in t.deeds %}<span class="tlu-td">{{ d.name }}{% if d.dc %} <b>{{ d.dc }}</b>{% endif %}</span>{% endfor %}</td></tr>{% endfor %}</tbody></table></div>
+  {% endif %}
   {% if rec.traps %}{% include "_screen_traps.html" %}{% endif %}
   {% if rec.chase and rec.pens and not tv %}{% set tcid = rec.camp.id if rec.camp else none %}{# таблицы осложнений: turntables/chase_tables.py #}
   {% if tcid %}<h3 class="ref-h">Таблицы осложнений</h3>
@@ -262,6 +287,8 @@
     {% for t in chase_own() %}<a class="btn btn-small btn-ghost" href="{{ url_for('rtable_view', cid=tcid, tkey=t.id) }}">{{ t.name }}</a> {% endfor %}
     <a class="btn btn-small btn-ghost" href="{{ url_for('rtable_edit', cid=tcid, chase=1) }}">{{ icon('u-plus') }} Своя таблица</a></p>{% endif %}
   {% endif %}
+
+{% elif sec == 'tools' %}{% set win = false %}{% include "_tool_card.html" %}
 
 {% elif sec == 'languages' %}{% set l = rec.l %}
   <p class="ref-kicker">Язык · {{ rec.group|lower }}</p>

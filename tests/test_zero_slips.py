@@ -314,7 +314,7 @@ ok(not q("SELECT 1 FROM zero_run WHERE cid = ?", (cid,)), "без пролога
 js = read("static/zero-player.js")
 ok(">Записка на столе</button>" in js and "Ваш выбор сохранён. Ждём остальных." in js and "Ваш выбор достался другому. Выберите заново." in js
    and "return ['table', picker(kind, me.need)]" in js, "когда записки на столе, у ждущего и у выбирающего заново один экран — сетка выбора")
-ok(js.count(">Сложить записку</button>") == 1 and "fold ? 'Сложить записку' : 'Бросить в чашу'" in js and "post({action: 'fold'})" in js,
+ok(js.count(">Сложить записку</button>") == 1 and "fold ? 'Сложить записку' : words().do" in js and "post({action: 'fold'})" in js,
    "пока складывают, у выбирающего заново и у того, чей выбор остался, одна и та же кнопка «Сложить записку»")
 ok("uid" not in read("static/zero-gm.js") and "'Принять всё равно'" in read("static/zero-gm.js") and "не только совпавшие" in read("static/zero-gm.js"),
    "пульт Мастера: три решения у совпадения, «Перебросить» предупреждает, что выбирают все")

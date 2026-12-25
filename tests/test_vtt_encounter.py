@@ -18,6 +18,8 @@ ok(VP.difficulty([10], [5] * 4)["word"] == "Пустяковый" and VP.difficu
    "от пустякового до смертельного")
 ok(VP.difficulty([], [3])["word"] == "" and VP.difficulty([100], [])["word"] == "" and VP.difficulty([100], [0, 99])["thresholds"] == [25 + 2800, 50 + 5700, 75 + 8500, 100 + 12700],
    "без врагов или героев слова нет; уровни вне 1–20 прижимаются")
+at = lambda xps: (lambda s: (s["rank"], s["at"]))(VP.scale(VP.difficulty(xps, [3] * 4), [3] * 4))
+ok(at([150]) == (0, .5) and at([300]) == (1, 0) and at([2400]) == (4, .5) and at([90000]) == (4, 1), "отметка на шкале: середина ступени, её начало, край «Смертельного»")
 
 # ---------- на поле ----------
 gm, pl = client("gm", admin=True, create=False), client("pl", create=False)
@@ -44,6 +46,11 @@ ok(j["adjusted"] == int(round(250 * VP.multiplier(5, alive))) and j["word"] in V
 j = enc(list(gobs))
 ok(j["count"] == 4 and j["total"] == 200 and j["heroes"] == 1 and j["on_field"] is True and j["mult"] == 2.5, "выбраны 4 гоблина; герой на поле один — множитель на ступень выше (×2,5)")
 ok("2,5" in j["text"], "дробный множитель — с запятой")
+fight = lambda ids: gm.get(E, query_string={"fight": "1", "ids": json.dumps(ids)}).get_json()["scale"]
+s = fight([hero, *gobs])
+ok(len(s["levels"]) == 1 and s["total"] == "200" and s["mult"] == "2,5" and s["word"], "окно «Начать бой на поле»: отмеченный герой против отмеченных врагов")
+ok(fight(gobs)["levels"] == [] and fight(gobs)["word"] == "" and fight([hero]) is None and fight([]) is None, "героя сняли — сравнивать не с кем; врагов сняли — шкалы нет")
+ok("data-vtt-fight-diff" in gm.get(f"/campaign/{cid}/map?f={mid}").get_data(as_text=True), "место для шкалы — в окне начала боя на поле")
 J(gm, f"/map/{mid}/token", action="edit", ids=json.dumps([wolf]), side="ally")
 ok(enc()["count"] == 4 and enc([hero, wolf])["count"] == 0 and "нет врагов" in enc([hero, wolf])["text"], "союзный волк и герой врагами не считаются")
 c = gm.get(f"/map/{mid}/check").get_json()

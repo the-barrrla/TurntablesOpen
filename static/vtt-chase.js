@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   window.VTTChase = function (api) {
-    var S = api.S, root = api.root, stage = api.stage, U = api.urls, esc = api.esc, toast = api.toast;
+    var S = api.S, root = api.root, stage = api.stage, U = api.urls, esc = api.esc, ic = api.ic, toast = api.toast;
     var GM = api.mode === 'gm' && root.dataset.as !== 'tv', TV = api.mode === 'tv';
     var bar = null, dlg = null, lastN = null, flash = null, flashTimer = 0, key = '';
     function chase() { return (S.field || {}).chase || null; }
@@ -74,9 +74,12 @@
       h += '<ul class="vtt-list vtt-chlist">' + order.concat(outs).map(function (r, i) {
         var over = r.dashes > r.free, gap = !r.out && i ? order[i - 1].pos - r.pos : null;
         return '<li class="' + (r.out ? 'out' : '') + '"><span class="nm"><b>' + esc(r.name) + ' <i class="vc-side s-' + r.side + '">' + (r.side === 'quarry' ? 'беглец' : 'преследует') + '</i></b>' +
-          '<small>' + (r.out ? 'выбыл' : r.pos + ' фт.' + (gap != null ? ' · до бегущего впереди ' + gap + ' фт.' : ' · впереди всех')) + ' · скорость ' + r.speed + ' · рывки <b class="' + (over ? 'vc-over' : '') + '">' + r.dashes + ' из ' + r.free + '</b>' + (r.exh ? ' · истощение ' + r.exh : '') + '</small></span>' +
+          '<small>' + (r.out ? 'выбыл' : r.pos + ' фт.' + (gap != null ? ' · до бегущего впереди ' + gap + ' фт.' : ' · впереди всех')) + ' · скорость ' + (r.pace != null ? r.pace : r.speed) + ' · рывки <b class="' + (over ? 'vc-over' : '') + '">' + r.dashes + ' из ' + r.free + '</b>' +
+          (r.exh ? ' · истощение ' + r.exh + (r.exh >= 2 ? ': скорость вдвое меньше' : '') : '') + '</small></span>' +
           (r.out ? '<button type="button" class="btn btn-small btn-ghost" data-ch="back" data-id="' + r.id + '">Вернуть</button>' :
-            '<span class="vc-acts"><button type="button" class="btn btn-small" data-ch="move" data-id="' + r.id + '" data-tip="Движение на скорость">Ход</button>' +
+            '<span class="vc-acts">' + ((r.modes || []).length ? '<span class="seg vc-ways" role="group" aria-label="Чем движется: ' + esc(r.name) + '">' + r.modes.map(function (m) {
+              return '<button type="button" data-ch="mode" data-id="' + r.id + '" data-mode="' + m.k + '" aria-pressed="' + !!m.on + '" aria-label="' + esc(m.name) + ', ' + m.ft + ' фт." data-tip="' + esc(m.name) + '|' + m.ft + ' фт. за ход">' + ic(m.icon) + ' ' + m.ft + '</button>';
+            }).join('') + '</span>' : '') + '<button type="button" class="btn btn-small" data-ch="move" data-id="' + r.id + '" data-tip="Движение на скорость">Ход</button>' +
             '<button type="button" class="btn btn-small" data-ch="dash" data-id="' + r.id + '" data-tip="Движение и Рывок: две скорости">Рывок</button>' +
             '<button type="button" class="btn btn-small btn-ghost" data-ch="exh" data-id="' + r.id + '" data-tip="Провалил проверку Телосложения: +1 уровень истощения">+ истощ.</button>' +
             '<button type="button" class="icon-btn" data-ch="out" data-id="' + r.id + '" aria-label="Выбыл: пойман, ушёл или сдался" data-tip="Выбыл: пойман, ушёл или сдался">×</button></span>') + '</li>';
@@ -103,6 +106,7 @@
         if (!inp.value) { toast('info', 'Впишите, что выпало на к' + (chase().die || 20) + '.'); inp.focus(); return; }
         post({action: 'comp', id: id || to, to: to, roll: inp.value});
       } else if (a === 'exh') post({action: 'exh', id: id, d: 1});
+      else if (a === 'mode') post({action: 'mode', id: id, mode: b.dataset.mode});
       else if (a === 'out') post({action: 'out', id: id, on: 1});
       else if (a === 'back') post({action: 'out', id: id, on: 0});
       else if (a === 'end') post({action: 'end'}).then(function () { dlg.close(); });

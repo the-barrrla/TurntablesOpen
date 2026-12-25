@@ -1,0 +1,14 @@
+{# Фракции НПС на его карточке: игроку — открытые, Мастеру — все и привязка (turntables/factions.py) #}
+{% set fcs = factions_of('npc', npc.id, c.id) %}
+{% if fcs or is_admin %}
+<div class="card fcn fcn-npc" id="npc-factions">
+  <h2 class="card-title">Фракции</h2>
+  {% if fcs %}<ul class="fcn-npc-list">{% for x in fcs %}<li><a class="fcn-chip" href="{{ x.url }}"><img class="fcn-crest" src="{{ x.crest }}" alt="" width="100" height="116"><span class="fcn-what"><b>{{ x.name }}</b>{% if x.rank or x.cover or x.secret %}<small>{{ [x.rank, 'для вида' if x.cover]|select|join(', ') }}{% if x.secret %} {{ icon('u-lock') }} знаете только вы{% endif %}</small>{% endif %}</span></a></li>{% endfor %}</ul>{% endif %}
+  {% if is_admin %}{% set more = factions_pick(c.id, 'npc', npc.id) %}
+  {% if more %}<form method="post" action="{{ url_for('faction_edit', fid=more[0].id) }}" class="row ctl-row has-lab" onsubmit="this.action=this.elements.fac.value">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="member"><input type="hidden" name="who" value="npc:{{ npc.id }}"><input type="hidden" name="shown" value="{{ 1 if npc.listed }}"><input type="hidden" name="next" value="{{ url_for('npc_view', nid=npc.id) }}">
+    <label class="fcn-f">Фракция<select name="fac">{% for f in more %}<option value="{{ url_for('faction_edit', fid=f.id) }}">{{ f.name }}</option>{% endfor %}</select></label>
+    <label class="fcn-f">Звание<input name="rank" maxlength="60"></label><button class="btn btn-ghost">Добавить</button></form>
+  {% elif not fcs %}<p class="muted">В кампании нет фракций. <a href="{{ url_for('factions', cid=c.id) }}">Завести</a></p>{% endif %}{% endif %}
+</div>
+{% endif %}

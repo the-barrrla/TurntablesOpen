@@ -1,5 +1,7 @@
 /* Нулевая сессия на телевизоре: сцена записок.
    Чаша → перемешивание → записки плитками → раскрытие по одной → красная нить у совпавших → печать, жребий, возврат.
+   Вместо чаши может быть мимик, колодец звёзд, костёр или вороны (state.vessel): их рисует static/zero-vessels.js,
+   а стол, печати и жребий остаются здесь. Слова для каждого места — static/zero-words.js.
    Сцена рисует состояние: update(state) сверяет новое с прежним и доигрывает разницу, поэтому пропущенный опрос
    ничего не ломает. Авторов записок сцена не знает: записка известна ей только по месту на столе. */
 (() => {
@@ -7,7 +9,9 @@
   const SLIP = {class: 'class', class_open: 'class', race: 'race', race_open: 'race'};
   const OPENED = {class_open: 1, race_open: 1};
   const HEAD = {class: ['Записка первая', 'Класс'], race: ['Записка вторая', 'Раса']};
-  const ASK = {class: 'Каждый пишет класс своего героя и бросает записку в чашу', race: 'Каждый пишет расу своего героя и бросает записку в чашу'};
+  const ASK = {class: 'Каждый пишет класс своего героя и ', race: 'Каждый пишет расу своего героя и '};
+  const WORDS = window.ZeroWords;
+  const DROP = {mimic: 'zero-gulp', well: 'zero-star', fire: 'zero-flame', ravens: 'zero-wings'}, MIX = {mimic: 'zero-chew', ravens: 'zero-flock', fire: 'zero-blaze'};
   const TILT = [-1.6, 1.3, -.7, 1.9, -1.2, .8, -2, 1.1, -.5, 1.6, -1.4, .6];
   const NOTES = [392, 440, 523.25, 587.33, 659.25, 784, 880, 1046.5];     // пентатоника: каждая следующая записка — нотой выше
   const BOWL = 'M20 78A250 50 0 0 0 520 78C512 190 420 262 300 272L300 286C340 290 372 296 380 306L160 306C168 296 200 290 240 286L240 272C120 262 28 190 20 78Z';
@@ -31,6 +35,15 @@
     const tn = FX.tone, nz = FX.nz, note = i => NOTES[(i || 0) % NOTES.length];
     Object.assign(FX.TUNES, {
       'zero-drop': (a, i) => { nz(a, 0, .1, .06, 1700, 700, 'bandpass', .8); tn(a, note(i % 5), .02, .55, 'triangle', .05); },
+      // мимик глотает и хрустит, звезда звенит в колодце, огонь подхватывает лист, ворон складывает крылья
+      'zero-gulp': (a, i) => { tn(a, 210, 0, .2, 'sine', .22, 92); [.14, .27, .42].forEach(t => nz(a, t, .07, .05, 900, 420, 'bandpass', 1.1)); tn(a, note(i % 5) / 2, .5, .5, 'triangle', .05); },
+      'zero-star': (a, i) => { tn(a, note(i % 5) * 2, 0, 1.5, 'sine', .045); tn(a, note(i % 5) * 3, .03, 1.1, 'sine', .014); tn(a, 420, .02, .3, 'sine', .06, 190); },
+      'zero-flame': (a, i) => { nz(a, 0, .55, .07, 320, 1300, 'lowpass', .8); tn(a, note(i % 5) / 2, .08, .9, 'triangle', .05); tn(a, note(i % 5), .16, .8, 'sine', .022); },
+      'zero-wings': (a, i) => { [0, .13, .27].forEach((t, k) => nz(a, t, .12, .05 - k * .01, 620, 260, 'lowpass', .8)); tn(a, note(i % 5) / 2, .3, .8, 'triangle', .05); },
+      'zero-chew': a => { for (let i = 0; i < 6; i++) { nz(a, i * .36, .09, .055, 800, 380, 'bandpass', 1.1); tn(a, 120 + (i % 2) * 22, i * .36, .16, 'sine', .16, 74); }
+        [196, 247, 294, 392, 494].forEach((f, i) => tn(a, f, 1.5 + i * .16, .5, 'triangle', .045)); },
+      'zero-flock': a => { for (let i = 0; i < 14; i++) nz(a, i * .15, .12, .035 + .012 * Math.sin(i), 640, 260, 'lowpass', .8); [294, 349, 440, 523, 587, 698].forEach((f, i) => tn(a, f, .7 + i * .2, .7, 'triangle', .04)); },
+      'zero-blaze': a => { nz(a, 0, 2.4, .08, 240, 1500, 'lowpass', .8); [262, 330, 392, 523, 659, 784].forEach((f, i) => tn(a, f, .8 + i * .22, 1, 'triangle', .04)); },
       'zero-take': a => { tn(a, 523.25, 0, .3, 'triangle', .04, 392); },
       'zero-shuffle': a => { for (let i = 0; i < 9; i++) nz(a, i * .17, .16, .045, 1100 + i * 140, 600, 'bandpass', .7);
         NOTES.slice(0, 6).forEach((f, i) => tn(a, f, .9 + i * .17, .55, 'triangle', .04)); },
@@ -61,6 +74,8 @@
       this.holes = [];
       this.threads = new Map();
       this.timers = new Set();
+      this.vessel = null;        // нарисованное место для записок; null — чаша
+      this.fell = 0;             // сколько записок уже долетело: счёт на экране не опережает полёт
       this.grid = null;
       this.revealed = this.lotBusy = this.returning = this.allDone = this.dead = false;
       this.calm = !!opts.calm || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -148,8 +163,35 @@
       if (wide > max) word.style.setProperty('--fit', (max / wide).toFixed(3));
     }
 
+    /** Куда бросают записки: чаша — своя, остальное рисует static/zero-vessels.js (слой под столом). */
+    setVessel(s) {
+      const id = window.ZeroVessels && ZeroVessels.has(s.vessel) ? s.vessel : '';
+      if (id !== (this.vessel ? this.vessel.id : '')) {
+        if (this.vessel) this.vessel.destroy();
+        this.vessel = id ? ZeroVessels.make(id, this.root, this.calm) : null;
+        this.root.classList.toggle('has-art', !!id);
+        this.root.classList.toggle('is-ghost', !!id && !!this.vessel.v.ghost);
+        if (this.vessel) this.vessel.reset(this.pile.length);
+        this.fell = this.pile.length;
+        this.pile.forEach((slip, i) => { slip.el.classList.toggle('is-held', !!id); this.move(slip, this.slot(i), 0); });
+      }
+      if (this.vessel) this.vessel.total(+s.total || 0);
+    }
+
+    /** Искры костра вместо листа: летят на место записки, а когда она откроется — складываются в её слово. */
+    spark(slip, from, ms) {
+      const p = this.grid && this.grid.pts[slip.pos];
+      if (this.vessel && this.vessel.sparks && p) this.vessel.sparks.fly(slip, from || [p.x, p.y], [p.x, p.y], ms, [this.tw, this.th]);
+    }
+
+    unspark(slip) { if (this.vessel && this.vessel.sparks) this.vessel.sparks.leave(slip); }
+
     /* ---------- чаша ---------- */
     slot(i) {
+      if (this.vessel) {
+        const m = this.vessel.mouth(i, Math.max(1, this.pile.length));
+        return {x: m.x, y: m.y, r: (rnd(i, 3) * 2 - 1) * 26, s: this.vessel.v.scale};
+      }
       const b = this.bowl;
       return {x: b.cx + (rnd(i, 1) * 2 - 1) * b.rx * .5, y: b.rimY + b.ry * (.1 + rnd(i, 2) * .5), r: (rnd(i, 3) * 2 - 1) * 26, s: 2.1 * this.u / this.tw};
     }
@@ -158,6 +200,13 @@
       const slip = this.make(''), to = this.slot(i);
       slip.el.classList.add('in-bowl');
       this.pile.push(slip);
+      if (this.vessel) {          // полёт рисует картина; сама записка ждёт невидимой там, откуда вылетит на стол
+        slip.el.classList.add('is-held');
+        const ms = this.vessel.drop(quiet);
+        if (quiet) this.fell++;
+        else this.later(this.calm ? 0 : ms, () => { this.fell++; this.count(); this.sound(DROP[this.vessel && this.vessel.id] || 'zero-drop', i); });
+        return;
+      }
       if (quiet || this.calm) { this.move(slip, to, 0); return; }
       this.move(slip, {x: to.x + (rnd(i, 4) - .5) * 2 * this.u, y: -this.th, r: to.r + (rnd(i, 5) - .5) * 260, s: to.s}, 0);
       slip.el.getBoundingClientRect();        // записка встала над экраном — теперь падает
@@ -169,6 +218,7 @@
       const slip = this.pile.pop();
       if (!slip) return;
       this.sound('zero-take');
+      if (this.vessel) { this.vessel.take(); this.fell = Math.max(0, this.fell - 1); slip.el.remove(); return; }
       this.move(slip, {x: slip.x, y: -this.th * 1.2, r: slip.r + 90, s: slip.s}, 800, 'cubic-bezier(.5, 0, .8, .4)');
       this.later(this.calm ? 0 : 820, () => slip.el.remove());
     }
@@ -185,7 +235,7 @@
       let wait = 0;
       for (let n = this.pile.length; n < s.thrown; n++) {
         if (quiet) this.drop(n, true);
-        else { const i = n; this.later(wait, () => { if (this.pile.length === i) this.drop(i, false); }); wait += 380; }
+        else { const i = n; this.later(wait, () => { if (this.pile.length === i) this.drop(i, false); }); wait += this.vessel ? 560 : 380; }
       }
       while (this.pile.length > s.thrown) this.takeOut();
     }
@@ -215,8 +265,9 @@
     toCell(slip, ms) {
       const p = this.grid.pts[slip.pos];
       slip.landing = true;
-      slip.el.classList.remove('in-bowl');
-      this.move(slip, {x: p.x, y: p.y, r: p.r, s: 1}, ms);
+      slip.el.classList.remove('in-bowl', 'is-held');
+      if (this.vessel && this.vessel.sparks) { this.spark(slip, [slip.x, slip.y], ms); if (slip.open) this.vessel.sparks.open(slip); ms = 0; }
+      this.move(slip, {x: p.x, y: p.y, r: p.r, s: 1}, this.vessel ? ms * 1.15 : ms, this.vessel ? 'cubic-bezier(.32, .12, .3, 1)' : '');      // из пасти, колодца и клюва полёт виден весь
     }
 
     open(slip, quiet, tone) {
@@ -229,6 +280,7 @@
         slip.el.classList.add('is-open');
         this.sound('zero-open', tone);
       }
+      if (this.vessel && this.vessel.sparks) this.vessel.sparks.open(slip);
     }
 
     seal(slip, quiet) {
@@ -253,6 +305,7 @@
       const live = s.slips.filter(i => i.state !== 'empty');
       while (this.pile.length > live.length) this.pile.pop().el.remove();
       while (this.pile.length < live.length) this.drop(this.pile.length, true);
+      if (this.vessel && this.vessel.d.notes.length !== live.length) this.vessel.reset(live.length);
       this.pile.forEach((slip, i) => this.move(slip, this.slot(i), 0));
       // какая записка из чаши куда ляжет — случай экрана: к авторам он отношения не имеет
       const stock = this.pile.splice(0).map(slip => [Math.random(), slip]).sort((a, b) => a[0] - b[0]).map(pair => pair[1]);
@@ -266,13 +319,16 @@
       if (!this.calm && k > 0 && since < s.shuffle_ms - 500) {
         const at = (ms, fn) => this.later(t0 + ms * k - performance.now(), fn);
         this.root.classList.add('is-shake');
-        this.sound('zero-shuffle');
-        at(900, () => this.whirl(stock, t0 + 900 * k));
+        this.sound((this.vessel && MIX[this.vessel.id]) || 'zero-shuffle');
+        if (this.vessel) at(350, () => { if (this.vessel) this.vessel.mix(2650 * k); });
+        else at(900, () => this.whirl(stock, t0 + 900 * k));
         at(2600, () => this.root.classList.add('is-table'));
         at(3000, () => { this.root.classList.remove('is-shake'); this.root.classList.add('bowl-away'); });
-        stock.forEach((slip, i) => at(3000 + i * 110, () => this.toCell(slip, 850 * k)));
+        stock.forEach((slip, i) => at(3000 + i * 110, () => { if (this.vessel) this.vessel.spit(); this.toCell(slip, 850 * k); }));
+        if (this.vessel) at(3200 + stock.length * 110, () => { if (this.vessel && this.grid) this.vessel.table(true); });
       } else {
         this.root.classList.add('is-table', 'bowl-away');
+        if (this.vessel) this.vessel.table(true);
         stock.forEach(slip => { this.toCell(slip, 0); if (slip.state === 'accepted') this.seal(slip, true); });
       }
       order.forEach((slip, i) => {
@@ -347,6 +403,7 @@
       this.later(delay || 0, () => {
         slip.el.classList.remove('is-open', 'is-clash');
         slip.el.classList.add('is-leaving');
+        this.unspark(slip);
         this.sound('zero-away');
         this.later(this.calm ? 0 : 520, () => {
           this.move(slip, {x: slip.x + (rnd(slip.pos || 0, 7) - .5) * 3 * this.u, y: this.H + this.th, r: slip.r + 40, s: .7}, 900, 'cubic-bezier(.5, 0, .9, .5)');
@@ -360,6 +417,11 @@
       const slip = this.make(info.label), p = this.grid.pts[info.pos];
       slip.pos = info.pos; slip.state = info.state;
       this.cells.set(info.pos, slip);
+      if (this.vessel && this.vessel.sparks) {        // новое слово поднимается искрами от костра
+        this.move(slip, {x: p.x, y: p.y, r: p.r, s: 1}, 0);
+        this.later(delay || 0, () => { this.spark(slip, [this.W / 2, this.H * .8], 950); this.later(1000, () => { this.open(slip, false, info.pos); if (slip.state === 'accepted') this.seal(slip, true); }); });
+        return;
+      }
       this.move(slip, {x: p.x + (rnd(info.pos, 8) - .5) * 4 * this.u, y: this.H + this.th, r: p.r - 50, s: .7}, 0);
       slip.el.getBoundingClientRect();
       this.later(this.calm ? 0 : delay || 0, () => {
@@ -371,6 +433,7 @@
     burn(slip, ms) {
       slip.el.classList.remove('is-lot', 'is-pick');
       slip.el.classList.add('is-burn');
+      this.unspark(slip);
       this.sound('zero-burn');
       for (let i = 0; i < 8; i++) {
         const e = document.createElement('s');
@@ -441,6 +504,7 @@
     }
 
     clearTable() {
+      if (this.vessel && this.vessel.sparks && !this.returning) this.vessel.sparks.clear();
       for (const slip of this.cells.values()) slip.el.remove();
       this.cells.clear();
       for (const g of this.threads.values()) g.remove();
@@ -455,8 +519,8 @@
     leaveTable(s, toStrip) {
       const slips = Array.from(this.cells.values()).sort((a, b) => a.pos - b.pos), n = slips.length;
       this.cells.clear();
-      this.clearTable();
       this.returning = true;
+      this.clearTable();
       // полоса «Классы отряда» встаёт сразу, плашки ждут: каждая загорается, когда в неё влетает её записка
       const chips = toStrip ? this.strip(s, true) : [];
       slips.forEach((slip, i) => {
@@ -466,6 +530,7 @@
         const to = chip ? {x: chip.x, y: chip.y, r: 0, s: chip.w / this.tw} : {x: this.W / 2 + (i - (n - 1) / 2) * 1.5 * this.u, y: this.H * .035, r: 0, s: .2};
         this.later(this.calm ? 0 : i * 110, () => {
           slip.el.classList.add('is-leaving');
+          this.unspark(slip);
           this.move(slip, to, 900, 'cubic-bezier(.4, 0, .3, 1)');
           this.later(this.calm ? 0 : 820, () => { if (chip) chip.el.classList.replace('is-wait', 'is-land'); slip.el.classList.add('is-merged'); });
           this.later(this.calm ? 0 : 1100, () => slip.el.remove());
@@ -475,6 +540,9 @@
       this.later(this.calm ? 0 : n * 120 + (toStrip ? 1000 : 1500), () => {
         this.returning = false;
         this.root.classList.remove('is-table', 'bowl-away');
+        if (this.vessel) this.vessel.table(false);
+        this.fell = 0;
+        this.count();
         this.head(this.state);
         if (SLIP[this.state.phase] && !OPENED[this.state.phase]) this.syncBowl(this.state);
       });
@@ -513,6 +581,7 @@
           const to = chip ? {x: chip.x, y: chip.y, r: 0, s: chip.w / this.tw} : {x: cx, y: this.H * .1, r: 0, s: .2};
           this.later(t0 + i * 110, () => {
             slip.el.classList.add('is-leaving');
+            this.unspark(slip);
             this.move(slip, to, 900, 'cubic-bezier(.4, 0, .3, 1)');
             this.later(820, () => { if (chip) chip.el.classList.replace('is-wait', 'is-land'); slip.el.classList.add('is-merged'); });
             this.later(1100, () => slip.el.remove());
@@ -599,10 +668,15 @@
         x: box.offsetLeft + el.offsetLeft + el.offsetWidth / 2, y: box.offsetTop + el.offsetTop + el.offsetHeight / 2}));
     }
 
+    count() {
+      const s = this.state, n = +s.thrown || 0;
+      this.el.count.innerHTML = WORDS.count(this.vessel ? Object.assign({}, s, {thrown: Math.min(n, this.fell)}) : s);
+    }
+
     note(s) {
       let text;
-      if (!OPENED[s.phase]) text = s.round > 1 ? 'Новый круг: все выбирают заново' : ASK[s.kind];
-      else if (!this.revealed) text = 'Чаша перемешана. Записки раскрываются';
+      if (!OPENED[s.phase]) text = s.round > 1 ? 'Новый круг: все выбирают заново' : ASK[s.kind] + WORDS.of(s).to;
+      else if (!this.revealed) text = WORDS.of(s).mixed;
       else {
         const empty = s.slips.filter(i => i.state === 'empty').length, left = s.slips.filter(i => i.state === 'thrown').length;
         const all = !empty && !left;
@@ -612,7 +686,7 @@
         if (all && !this.allDone && this.seen) this.sound('zero-done');
         this.allDone = all;
       }
-      this.el.count.innerHTML = 'В чаше <b>' + (+s.thrown || 0) + '</b> из <b>' + (+s.total || 0) + '</b>';
+      this.count();
       if (this.el.note.textContent === text) return;
       this.el.note.textContent = text;
       this.el.note.classList.remove('is-new');
@@ -627,6 +701,7 @@
       const ev = prev && s.event && s.event.n !== this.eventN ? s.event : null;       // при первом показе старое событие не доигрываем
       this.eventN = s.event ? s.event.n : null;
       this.state = s;
+      this.setVessel(s);
       if (!prev) {
         this.head(s);
         if (open) this.beginTable(s); else this.syncBowl(s, true);
@@ -661,11 +736,13 @@
 
     destroy() {
       this.dead = true;
+      if (this.vessel) this.vessel.destroy();
+      this.vessel = null;
       this.timers.forEach(clearTimeout);
       this.timers.clear();
       window.removeEventListener('resize', this.onResize);
       this.root.innerHTML = '';
-      this.root.classList.remove('zs', 'zs-calm', 'is-table', 'bowl-away', 'is-shake', 'has-strip', 'is-gone');
+      this.root.classList.remove('zs', 'zs-calm', 'is-table', 'bowl-away', 'is-shake', 'has-strip', 'is-gone', 'has-art', 'is-ghost');
     }
   }
 

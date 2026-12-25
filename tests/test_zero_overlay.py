@@ -142,7 +142,7 @@ hold(gm, False)
 
 print("== Экран и комната ==")
 music = read("static/music.js")
-ok(music.count("* hold(d, t) *") == 2, "громкость и музыки, и фоновых слоёв учитывает звук материала")
+ok(music.count("* hold(d, t) *") == 3, "громкость музыки, фоновых слоёв и звука мест на поле учитывает звук материала")
 ok("post('/music/hold'" in music and "role !== 'tv'" in music and "HOLD_BEAT" in music, "о звуке серверу сообщает экран и подтверждает, пока он идёт")
 ok("el.closest('.ho-overlay')" in music and "'media:hold'" in music, "следим только за материалом Мастера; комната узнаёт о звуке событием")
 ok("Math.min(holdK(d && d.hold, t), holdK(holdHere, t))" in music, "своё устройство стихает сразу, остальные — по состоянию с сервера")

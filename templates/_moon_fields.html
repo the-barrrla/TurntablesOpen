@@ -1,0 +1,20 @@
+{# Поля одной луны: окно «Недуги» и страница календаря (turntables/moon.py). mf = moon_form(c.id, номер или none) #}
+<input type="hidden" name="id" value="{{ mf.m.id }}">
+<div class="aff-row4 moon-row">
+  <label class="aff-f"><span>Название</span><input name="name" maxlength="40" autocomplete="off" value="{{ mf.m.name }}" placeholder="Луна"></label>
+  <label class="aff-f"><span>Круг, дней</span><input name="cycle" type="number" min="4" max="10000" step="any" inputmode="decimal" value="{{ mf.cycle }}" required></label>
+  <label class="aff-f moon-by-left"><span>До полнолуния, дней</span><input name="left" type="number" min="0" step="any" inputmode="decimal" value="{{ mf.left }}"></label>
+  <label class="aff-f moon-by-shift"><span>Сдвиг, дней</span><input name="shift" type="number" step="any" value="{{ mf.shift }}"></label>
+  <label class="aff-f"><span>Предупредить за, дней</span><input name="warn" type="number" min="0" max="30" inputmode="numeric" value="{{ mf.m.warn }}"></label>
+</div>
+<div class="aff-row2 moon-segs">
+  <fieldset class="aff-f"><legend>От чего считать</legend>
+    <div class="seg radio-seg aff-seg"><label><input type="radio" name="by" value="left"{{ ' checked' if mf.by == 'left' }}><span>До полнолуния</span></label><label data-tip="Сдвиг|Как Shift на fantasy-calendar.com: перепишите оттуда круг и сдвиг. Первый день календаря должен быть тем же"><input type="radio" name="by" value="shift"{{ ' checked' if mf.by == 'shift' }}><span>Сдвиг</span></label></div>
+  </fieldset>
+  <fieldset class="aff-f"><legend>Полнолуние длится</legend>
+    <div class="seg radio-seg aff-seg"><label><input type="radio" name="nights" value="1"{{ ' checked' if mf.m.nights != 3 }}><span>Одну ночь</span></label><label><input type="radio" name="nights" value="3"{{ ' checked' if mf.m.nights == 3 }}><span>Три ночи</span></label></div>
+  </fieldset>
+  <label class="aff-f"><span>Цвет луны</span><input type="color" name="color" value="{{ mf.m.color }}"></label>
+  <label class="aff-f"><span>Цвет тени</span><input type="color" name="shade" value="{{ mf.m.shade }}"></label>
+</div>
+<label class="switch sw-line aff-switch"><input type="checkbox" name="gm" value="1"{{ ' checked' if mf.m.gm }}><span class="slider"></span> Скрыть от игроков</label>

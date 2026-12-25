@@ -151,6 +151,8 @@ def _build():
     for cid, lst in SD.SUBCLASSES.items():
         for s in lst:
             subs[f"{cid}/{s['id']}"] = dict(s, cid=cid)
+    # архетипы homebrew по умолчанию выключены: их названия не отнимают ссылки у книжных и сами ссылками не становятся
+    book_subs = {key: s for key, s in subs.items() if not s.get("hb")}
     races = {r["id"]: r for r in D.RACES}
 
     # Все названия сайта и что они значат: совпадение с названием другого вида — повод не ссылаться без явного слова
@@ -164,7 +166,7 @@ def _build():
     for c in D.CLASSES:
         put(c["name"], "class")
         put(c.get("subclass_label"), "label")
-    for s in subs.values():
+    for s in book_subs.values():
         put(s["name"], "sub")
         for f in s.get("features") or []:
             put(f[1], "feature")
@@ -182,7 +184,9 @@ def _build():
         for part in ("traits", "actions", "reactions", "legendary"):
             for t in m.get(part) or []:
                 put(t.get("n"), "mtrait")
-    for spec in CO.OPTIONS.values():
+    for key, spec in CO.OPTIONS.items():
+        if key.startswith("hb_"):
+            continue
         for it in spec.get("items") or []:
             put(it.get("name"), "option")
     for lst in (I.WEAPONS, I.ARMOR, I.GEAR):
@@ -205,7 +209,7 @@ def _build():
         quoted.setdefault(n, []).append(("spell", sp["id"]))
     for c in D.CLASSES:
         quoted.setdefault(norm(c["name"]), []).append(("class", c["id"]))
-    for key, s in subs.items():
+    for key, s in book_subs.items():
         quoted.setdefault(norm(s["name"]), []).append(("sub", key))
     for r in D.RACES:
         quoted.setdefault(norm(r["name"]), []).append(("race", r["id"]))
@@ -226,7 +230,7 @@ def _build():
     class_more = re.compile(r"(?:\s*,\s*|\s+(?:и|или)\s+)(" + forms + r")(?![\w-])")
 
     sub_form = {}                           # «Пути тени» → подкласс (с заглавной, головное слово — с падежами)
-    for key, s in subs.items():
+    for key, s in book_subs.items():
         head, _, rest = s["name"].partition(" ")
         if rest and head in SUB_HEADS and not ambiguous(s["name"], "sub"):
             for h in SUB_HEADS[head]:

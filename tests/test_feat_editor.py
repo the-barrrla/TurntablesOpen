@@ -157,7 +157,8 @@ use = lambda n, **kw: pl.post(f"/campaign/{cid}/action", data=dict({"csrf_token"
                                                                  "mech_key": key(n), "econ": "action"}, **kw))
 use(1, effect="damage", amount="9", dtype="огонь", target=f"en:{gob}", gs_on="1", gs_ab="dex", gs_dc=str(b["dc"]), gs_half="1", cond="blinded", cond_dur="rounds",
     cond_rounds="10", cond_save_ab="dex", cond_save_dc=str(b["dc"]))
-gs_ = json.loads(q("SELECT data FROM group_saves WHERE status='open'")[0]["data"])
+ok([json.loads(r["data"])["label"] for r in q("SELECT data FROM group_saves WHERE status='open' ORDER BY id")][0] == "Искра (Торин)", "ответный урон реакции сразу стал карточкой Мастера")
+gs_ = json.loads(q("SELECT data FROM group_saves WHERE status='open' ORDER BY id DESC")[0]["data"])
 mast = int(D.compute(d)["prof"])
 ok(gs_["dc"] == b["dc"] and gs_["half"] and gs_["cond"] == "blinded" and left(1) == mast - 1, f"дыхание: спасбросок гоблина с Сл {gs_['dc']}, счётчик {left(1)} из {mast}")
 x("UPDATE character_state SET data=json_set(data, '$.hp', 5) WHERE character_id=?", (torin,))

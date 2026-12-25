@@ -17,6 +17,7 @@
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <input type="hidden" name="actor" value="{{ actor_key }}">
   <input type="hidden" name="next" value="{{ back }}">
+  {% if request.args.get('aoe', '')|int %}<input type="hidden" name="aoe" value="{{ request.args.get('aoe')|int }}">{% endif %}
   <input type="hidden" name="rk" value="">
   <input type="hidden" name="src_sel" id="src_sel">
   <input type="hidden" name="override" id="override" value="">
@@ -138,10 +139,12 @@
 
     <section class="aw-step act-src aw-list" data-for="common">
       {% set dis_on = in_combat and disarm_on is defined and disarm_on(c.id) %}{# «Выбить оружие»: правило кампании, только в бою #}
-      {% set cic = {'dash': 'u-run', 'disengage': 'u-footprints', 'dodge': 'u-shield', 'help': 'u-users', 'hide': 'u-eye-off', 'ready': 'u-hourglass', 'search': 'u-search', 'use': 'u-backpack', 'grapple': 'u-hand', 'shove': 'u-move', 'disarm': 'u-combat'} %}
-      <div class="aw-tiles" role="radiogroup" aria-label="Общее действие">{% for k, n, rule in common_actions if k != 'disarm' or dis_on %}{{ pick('src-common', k, n, ic=cic.get(k, 'u-action'), cls='aw-tile') }}{% endfor %}</div>
+      {% set acts = common_actions_for(c.id, actor_key, in_combat) %}{% set man_on = in_combat and (acts|map('first')|select('in', ['overrun', 'tumble', 'climb', 'throw'])|list or aside_on(c.id)) %}{# манёвры: правила кампании (turntables/stunts.py) #}
+      {% set cic = {'dash': 'u-run', 'disengage': 'u-footprints', 'dodge': 'u-shield', 'help': 'u-users', 'hide': 'u-eye-off', 'ready': 'u-hourglass', 'search': 'u-search', 'use': 'u-backpack', 'grapple': 'u-hand', 'shove': 'u-move', 'disarm': 'u-combat', 'overrun': 'u-run', 'tumble': 'u-swirl', 'climb': 'u-climb', 'throw': 'u-break'} %}
+      <div class="aw-tiles" role="radiogroup" aria-label="Общее действие">{% for k, n, rule in acts if k != 'disarm' or dis_on %}{{ pick('src-common', k, n, ic=cic.get(k, 'u-action'), cls='aw-tile') }}{% endfor %}</div>
       <div hidden><select id="src-common" name="common" data-native>
-        {% for k, n, rule in common_actions if k != 'disarm' or dis_on %}<option value="{{ k }}" data-rule="{{ rule }}" data-short="{{ aw_common.get(k, rule) }}">{{ n }}</option>{% endfor %}
+        {% set palb = pal_bonus(opts.pal) %}{# эксперт помогает и прячется бонусным действием #}
+        {% for k, n, rule in acts if k != 'disarm' or dis_on %}{% set spec = contest_ui(k) %}<option value="{{ k }}"{% if k in palb or spec and spec.econ == 'bonus' and not econ.get('bonus') %} data-econ="bonus"{% endif %}{% if spec %} data-a="{{ spec.a|join(' ') }}" data-t="{{ spec.t|join(' ') }}" data-foot="{{ spec.foot }}"{% endif %} data-rule="{{ rule }}" data-short="{{ palb.help if k == 'help' and palb.help else aw_common.get(k, rule) }}">{{ n }}</option>{% endfor %}
       </select></div>
       <p id="common-rule" hidden></p>
     </section>
@@ -168,9 +171,10 @@
     <fieldset class="aw-step row" id="targets-fs">
       <h2 class="aw-h" id="aw-th">По кому</h2>
       <div class="aw-tgs">
-        {% for group, items in parts|groupby('group') %}
+        {% set objs = break_targets(c.id, actor_key, request.args.get('t', '')) %}{# предметы и преграды: turntables/breakables.py #}
+        {% for group, items in (parts + objs)|groupby('group') %}
         <div class="aw-tg" data-g="{{ group }}"><span class="aw-sep">{{ {'Враги в бою': 'Враги', 'Отряд': 'Отряд'}.get(group, group) }}</span><div class="aw-chips">
-          {% for p in items %}<label class="plate aw-chip aw-t" data-k="{{ p.key }}"><input type="checkbox" name="target" value="{{ p.key }}"><span class="t-name">{{ p.name }}</span>{% if p.key == actor_key %}<small>сам</small>{% endif %}</label>{% endfor %}
+          {% for p in items %}<label class="plate aw-chip aw-t" data-k="{{ p.key }}"><input type="checkbox" name="target" value="{{ p.key }}"{% if p.x2 %} data-x2="{{ p.x2 }}"{% endif %}{% if p.x2s %} data-x2s="{{ p.x2s }}"{% endif %}><span class="t-name">{{ p.name }}</span>{% if p.key == actor_key %}<small>сам</small>{% endif %}</label>{% endfor %}
         </div></div>
         {% endfor %}
         {% if fallen %}<div class="aw-tg raise-targets" id="raise-targets" hidden>{# только при «Возрождении», «Оживлении», «Воскрешении» #}
@@ -184,7 +188,7 @@
     {% if opts.spells %}
     <section class="aw-step aw-spell" id="aw-spell" data-need="spell">
       <div class="aw-step row" id="aw-slot-row" hidden><h2 class="aw-h">Ячейка</h2><div class="aw-seg" id="aw-slot" role="radiogroup" aria-label="Ячейка"></div></div>
-      <div class="aw-step row" id="cast-way-field" hidden><h2 class="aw-h">Чем платит</h2><div><label class="aw-f"><span class="vh">Как накладывает</span><select name="cast_way" id="cast_way" data-ps-fluid></select></label>
+      <div class="aw-step row" id="cast-way-field" hidden><h2 class="aw-h">Чем платит</h2><div><label class="aw-f"><span class="vh">Как накладывает</span>{% if fired %}<input type="hidden" name="fired" id="fired" value="{{ fired.id }}" disabled>{% endif %}<select name="cast_way" id="cast_way" data-ps-fluid></select></label>
         <p class="aw-note" id="cast-way-hint" hidden></p></div></div>
       {% set mm = metamagic_view(opts.ch) if opts.is_pc else None %}
       {% if mm %}{# метамагия: только варианты, которые подходят заклинанию (turntables/metamagic.py, static/metamagic.js) #}
@@ -213,6 +217,7 @@
         <h2 class="aw-h">Что именно</h2>
         <div><div class="aw-g">
           <label class="aw-f" id="restore-field" hidden><span>Что снять</span><select name="restore" id="restore" data-ps-fluid></select></label>
+          <label class="aw-f" id="go-field" hidden><span>Что даёт</span><select name="go_opt" id="go_opt" data-ps-fluid disabled></select></label>
           <label class="aw-f" id="contagion-field" hidden><span>Болезнь</span><select name="contagion" id="contagion" data-ps-fluid disabled>{% for k, v in contagion_ills.items() %}<option value="{{ k }}" data-does="{{ v[1] }}">{{ v[0] }}</option>{% endfor %}</select></label>
           <label class="aw-f" id="pe-field" hidden><span>Вид урона</span><select name="pe_dt" id="pe_dt" data-ps-fluid><option value="">— выберите —</option>{% for k in ('acid', 'cold', 'fire', 'lightning', 'thunder') %}<option value="{{ k }}">{{ dtype_ru[k] }}</option>{% endfor %}</select></label>
         </div><p class="aw-note" id="contagion-does" hidden></p></div>
@@ -293,6 +298,10 @@
     {% endif %}
 
     {# ---------- предмет: сколько потратить ---------- #}
+    {% if bags %}<div class="aw-step" id="item-go-box" data-need="" hidden>
+      <p class="aw-does" id="item-go" hidden>{{ icon('u-feature') }}<span></span></p>
+      <label class="check" id="item-go-ask" hidden><input type="checkbox" name="item_go" value="1" disabled><span></span></label>
+    </div>{% endif %}
     <div class="aw-step row" id="aw-use-row" data-need="item" hidden><h2 class="aw-h" id="aw-use-h">Потратить</h2><div class="aw-seg" id="aw-use" role="radiogroup" aria-label="Сколько потратить"></div></div>
 
     {# ---------- общие действия: «Помощь», «Засада», «Подготовка», состязания ---------- #}
@@ -317,30 +326,30 @@
           <label class="aw-f" id="ready-slot-f" hidden><span>Ячейка</span><select name="ready_slot" id="ready_slot" data-ps-fluid>
             {% for x in opts.slots %}<option value="{{ x.level }}">{{ x.level }} круг (свободно {{ x.max - x.used }})</option>{% endfor %}
             {% if opts.pact and opts.pact.used < opts.pact.count %}<option value="pact" data-level="{{ opts.pact.level }}">договор, {{ opts.pact.level }} круг</option>{% endif %}</select></label></div>{% endif %}
-        <p class="aw-note">Условие наступило — нажмите «Сработало» на метке, потратится реакция. Подготовленное заклинание сразу тратит ячейку и держит концентрацию. Не сработает до начала вашего хода — пропадёт.</p></div>
-      <div class="ca" data-ca="grapple shove disarm" hidden>
+        <p class="aw-note">Условие наступило — нажмите «Сработало» на метке, потратится реакция. Подготовленное заклинание сразу тратит ячейку и держит концентрацию, а сработает — откроется здесь же, без второй ячейки. Не сработает до начала вашего хода — пропадёт.</p></div>
+      <div class="ca" data-ca="grapple shove disarm overrun tumble climb throw" hidden>
         <div class="aw-step row" id="ct-who"><h2 class="aw-h" id="ct-wh">Кого</h2><div class="aw-chips" role="radiogroup" aria-label="Кого" data-chips="ct_target"></div></div>
         <div class="aw-g ca-dis" hidden>{% if dis_on %}{% set dis_w = disarm_weapons(c.id, actor_key) %}{% if dis_w %}<label class="aw-f"><span>Чем</span><select name="dis_src" id="dis_src" data-ps-fluid>{% for w in dis_w %}<option value="{{ w.sel }}">{{ w.name }} ({{ w.bonus }})</option>{% endfor %}</select></label>
           {% else %}<label class="aw-f n"><span>Бонус атаки</span><input name="dis_bonus" id="dis_bonus" type="number" min="-5" max="30" inputmode="numeric" value="0"></label>{% endif %}
           {% if is_admin %}<label class="aw-f dis-hold" hidden><span>Что выбить</span><select name="dis_hold" id="dis_hold" data-ps-fluid></select></label>{% endif %}
           <label class="aw-f dis-item" hidden><span class="dis-item-l">Что выбить</span><input name="dis_item" maxlength="40" autocomplete="off" placeholder="меч"></label>{% endif %}</div>
         <select name="ct_target" id="ct_target" data-native hidden><option value="">— выберите —</option>{% for p in parts if p.key != actor_key %}<option value="{{ p.key }}" data-g="{{ p.group }}">{{ p.name }}</option>{% endfor %}</select>
-        <div class="ca-shove aw-seg" role="radiogroup" aria-label="Толчок" hidden><label><input type="radio" name="shove_mode" value="prone" checked><span>Сбить с ног</span></label><label><input type="radio" name="shove_mode" value="push"><span>Оттолкнуть на 5 фт.</span></label></div>
+        <div class="ca-shove aw-seg" role="radiogroup" aria-label="Толчок" hidden><label><input type="radio" name="shove_mode" value="prone" checked><span>Сбить с ног</span></label><label><input type="radio" name="shove_mode" value="push"><span>Оттолкнуть на 5 фт.</span></label>{% if aside_on(c.id) %}<label><input type="radio" name="shove_mode" value="left"><span>Влево ▼</span></label><label><input type="radio" name="shove_mode" value="right"><span>Вправо ▼</span></label>{% endif %}</div>
         {% if dis_on %}<div class="ca-dis atk-why dis-why" hidden><ul class="atk-reasons plain" aria-label="Причины преимущества и помехи"></ul>
           <label class="plate aw-tick dis-thrown" hidden><input type="checkbox" name="dis_thrown" id="dis_thrown" value="1"><span>Метнул (дальнобойная атака)</span></label>
           <input type="hidden" name="ct_r_set" value=""></div>{% endif %}
         <p class="ct-info"></p>
         <div class="contest-cols">
-          <div><div class="ct-h"><b>Вы</b> <span class="ct-a-name">Атлетика</span> <span class="ct-a">?</span></div>{% if dis_on %}<p class="ca-dis atk-mode aw-note" hidden></p>{% endif %}<div class="ct-dice aw-eq"><label class="aw-f n"><span class="ct-d1-l">Выпало на к20</span><input name="ct_d1" type="number" min="1" max="20" inputmode="numeric" autocomplete="off" placeholder="—"></label>{% if dis_on %}<label class="aw-f n ct-d2" hidden><span>Второй к20</span><input name="ct_d2" type="number" min="1" max="20" inputmode="numeric" autocomplete="off" placeholder="—"></label>{% endif %}<span class="op" id="ct-op" hidden></span><span class="op" id="ct-eq" hidden>= <b id="ct-tot">?</b></span></div></div>
+          <div><div class="ct-h"><b>Вы</b> <span class="ct-a-name">Атлетика</span> <span class="ct-a">?</span></div>{% if dis_on %}<p class="ca-dis atk-mode aw-note" hidden></p>{% endif %}{% if man_on %}<div class="aw-seg ct-askill" role="radiogroup" aria-label="Ваш навык" hidden><label><input type="radio" name="ct_askill" value="athletics"><span>Атлетика</span></label><label><input type="radio" name="ct_askill" value="acrobatics"><span>Акробатика</span></label></div><p class="aw-note ct-mode" hidden></p>{% endif %}<div class="ct-dice aw-eq"><label class="aw-f n"><span class="ct-d1-l">Выпало на к20</span><input name="ct_d1" type="number" min="1" max="20" inputmode="numeric" autocomplete="off" placeholder="—"></label>{% if dis_on or man_on %}<label class="aw-f n ct-d2" hidden><span>Второй к20</span><input name="ct_d2" type="number" min="1" max="20" inputmode="numeric" autocomplete="off" placeholder="—"></label>{% endif %}<span class="op" id="ct-op" hidden></span><span class="op" id="ct-eq" hidden>= <b id="ct-tot">?</b></span></div></div>
           <div><div class="ct-h"><b>Цель</b> <span class="ct-b">Атлетика или Акробатика{{ '' if is_admin else ' (выбирает Мастер)' }}</span></div>
-            {% if is_admin %}<div class="aw-seg" role="radiogroup" aria-label="Навык цели"><label><input type="radio" name="ct_tskill" value="athletics" checked><span>Атлетика</span></label><label><input type="radio" name="ct_tskill" value="acrobatics"><span>Акробатика</span></label></div>
+            {% if is_admin %}<div class="aw-seg ct-tskill" role="radiogroup" aria-label="Навык цели"><label><input type="radio" name="ct_tskill" value="athletics" checked><span>Атлетика</span></label><label><input type="radio" name="ct_tskill" value="acrobatics"><span>Акробатика</span></label></div>
             {% if dis_on %}<p class="aw-note ct-tmode" hidden></p>{% endif %}
             <div class="ct-dice aw-eq"><label class="aw-f n"><span>к20 цели</span><input name="ct_td" type="number" min="1" max="20" inputmode="numeric" autocomplete="off" placeholder="—"></label>{% if dis_on %}<label class="aw-f n ct-td2" hidden><span>Второй к20</span><input name="ct_td2" type="number" min="1" max="20" inputmode="numeric" autocomplete="off" placeholder="—"></label>{% endif %}</div>{% endif %}</div>
         </div>
         {% if actor_key.startswith('pc:') %}<div class="rq-extras ct-extras" data-hero="{{ actor_key[3:] }}"></div><input type="hidden" name="ct_extra" value="0">{% endif %}
-        <p class="aw-note ct-foot">{{ 'Успех сам поставит «Схвачен» или «Сбит с ног».' if is_admin else 'Бросок цели впишет Мастер. Успех сам поставит «Схвачен» или «Сбит с ног».' }}</p>
-        {% if dis_on %}<p class="aw-note ca-dis" hidden>{{ 'Урона нет. Успех кладёт предмет в список «На земле» в карточке боя.' if is_admin else 'Бросок цели впишет Мастер. Урона нет, при успехе предмет упадёт на землю.' }}</p>
-        <p class="flash flash-error ct-err" role="alert" hidden></p>{% endif %}
+        <p class="aw-note ct-foot" data-pre="{{ '' if is_admin else 'Бросок цели впишет Мастер. ' }}"></p>
+        {% if dis_on %}<p class="aw-note ca-dis" hidden>{{ 'Урона нет. Успех кладёт предмет в список «На земле» в карточке боя.' if is_admin else 'Бросок цели впишет Мастер. Урона нет, при успехе предмет упадёт на землю.' }}</p>{% endif %}
+        {% if dis_on or man_on %}<p class="flash flash-error ct-err" role="alert" hidden></p>{% endif %}
       </div>
     </section>
 
@@ -369,7 +378,7 @@
     <div class="aw-box" id="atk-box" data-actor="{{ actor_key }}"{% if mh %} data-mh="{{ mh }}"{% endif %} data-info="{{ url_for('attack_info', cid=c.id) }}" data-roll="{{ url_for('attack_roll', cid=c.id) }}" data-toggle="{{ url_for('attack_toggle', cid=c.id) }}">
       <div class="atk-in" id="atk-in">
         <select id="atk-target" data-native hidden aria-label="По кому"><option value="">— выберите цель —</option>
-          {% for p in parts if p.key != actor_key %}<option value="{{ p.key }}">{{ p.name }}</option>{% endfor %}</select>
+          {% for p in parts + objs if p.key != actor_key %}<option value="{{ p.key }}">{{ p.name }}</option>{% endfor %}</select>
         {# порядок — по ходу броска: переключатели → причины ▲/▼ → к20 и бонус → «Можно добавить» → вердикт → урон → «После попадания» #}
         <p class="atk-head aw-note"></p>
         <div class="atk-body" hidden>
@@ -415,9 +424,11 @@
               <input type="hidden" name="amount" id="amount" value="">
               <div class="dmg-parts"></div>
               <p class="crit-sum" id="crit-sum" aria-live="polite" hidden></p>
+              <div class="aw-chips" id="aw-one" hidden><span class="aw-sep" id="aw-oneh"></span><span class="aw-chips" id="aw-onet" role="radiogroup" aria-labelledby="aw-oneh"></span></div>
+              <input type="hidden" name="one_to" value="" disabled>
               <p class="aw-note" id="aw-each" hidden></p>
               <div class="aw-rows" id="aw-rows">
-                {% for p in parts + (fallen or []) %}<div class="target-row aw-row" data-k="{{ p.key }}" hidden><b>{{ p.name }}</b>
+                {% for p in parts + (fallen or []) + objs %}<div class="target-row aw-row" data-k="{{ p.key }}" hidden><b>{{ p.name }}</b>
                   <label class="plate aw-chip sm aw-half"><input type="checkbox" name="half_{{ p.key }}" value="1"><span>Спасся</span></label>
                   <span class="aw-stp" hidden><button type="button" data-a="dart" data-v="{{ p.key }}:-1" aria-label="Меньше: {{ p.name }}">−</button><output>0</output><button type="button" data-a="dart" data-v="{{ p.key }}:1" aria-label="Больше: {{ p.name }}">+</button></span>
                   <span class="aw-eq aw-per" hidden><label class="aw-f n"><span></span><input type="number" min="0" inputmode="numeric" autocomplete="off" placeholder="—" data-per="{{ p.key }}" aria-label="Выпало: {{ p.name }}"></label><span class="op"></span><span class="op">= <b>?</b></span></span>
@@ -431,6 +442,7 @@
                 <span class="plate aw-tog" id="ko-row" hidden><label class="aw-tick"><input type="checkbox" name="ko" value="1"><span>Оглушить, а не убить</span></label>{{ qq('ko', 'Оглушить, а не убить') }}</span>
                 {% set bomb = spell_bombard_of(c.id, actor_key) %}
                 {% if bomb %}<label class="plate aw-tick" data-only="spell"><input type="checkbox" name="bombard" value="1" id="bombard"{{ ' disabled' if bomb.used }}><span>Разрушительные заклинания: на кости урона выпал максимум — <span class="bombard-die">бросьте её ещё раз</span> и прибавьте <small>({{ 'уже было в этот ход' if bomb.used else 'раз в ход' }})</small></span></label>{% endif %}{# чародей дикой магии 18 уровня (turntables/resources_plus.py) #}
+                {% for x in spell_add_ticks(c.id, actor_key) %}<label class="plate aw-tick" data-spadd="{{ x.key }}"{% if x.pre %} data-pre="1"{% endif %} hidden><input type="checkbox" name="spadd" value="{{ x.key }}"{{ ' disabled' if x.off }}><span>{{ x.name }}: {{ x.text }}{% if x.off or x.cost %} <small>({{ x.off or x.cost }})</small>{% endif %}</span></label>{% endfor %}
                 {% set oc = opts.is_pc and ((opts.ch.calc.fx or {}).get('trigger') or [])|selectattr('do', 'equalto', 'overchannel')|list %}
                 {% if oc %}<label class="plate aw-tick" data-only="spell"><input type="checkbox" name="overchannel" value="1" id="overchannel"><span>Перегрузка: урон по максимуму костей <small>(1–5 круг; не в первый раз до долгого отдыха — урон себе)</small></span></label>{% endif %}{# волшебник воплощения 14 уровня (turntables/subclass_triggers.py) #}
               </div>
@@ -481,7 +493,7 @@
       {% endif %}
       <fieldset class="aw-x" data-x="def" data-show="attack spell item feature other" hidden>{{ xh('def', 'Защита цели') }}
         <div class="aw-xb"><div class="aw-seg wrap" role="radiogroup" aria-label="Защита цели">{% for v, n in [('', 'Сайт решит сам'), ('n', 'Без защит'), ('r', 'Сопротивление'), ('v', 'Уязвимость'), ('i', 'Иммунитет')] %}<label><input type="radio" name="hitmod" value="{{ v }}"{{ ' checked' if not v }}><span>{{ n }}</span></label>{% endfor %}</div></div></fieldset>
-      {% if (opts.is_pc or opts.mon_spells) and (opts.slots or opts.pact or opts.resources or bags) %}
+      {% if (opts.is_pc or opts.mon_spells or opts.pal) and (opts.slots or opts.pact or opts.resources or bags) %}
       <fieldset class="aw-x" data-x="res" data-show="attack spell item feature other" hidden>{{ xh('res', 'Трата') }}
         <div class="aw-xb"><div class="aw-g">
           {% if opts.slots or opts.pact %}
@@ -552,7 +564,7 @@
 <script>
 /* Данные страницы для static/action-form.js и static/action-win.js */
 window.AWD = {off: {{ 'true' if off_turn else 'false' }}, chain: {{ 'true' if chain else 'false' }}, mon: {{ 'true' if mon else 'false' }}, side: {{ side|tojson }}, raise: {{ raise_spells|tojson }},
-  auto: {{ spell_auto|tojson }}, conc: {{ (actor_conc or '')|lower|tojson }}, spa: {{ (opts.spell_attack or {})|tojson }}, chk: {{ cast_mod|tojson }}, clvl: {{ caster_level or 1 }}, pact: {{ (opts.pact.level if opts.pact else 0)|tojson }},
+  auto: {{ spell_auto|tojson }}, conc: {{ (actor_conc or '')|lower|tojson }}, conclv: {{ conc_level or 0 }}, fired: {{ {'n': fired.sp|lower, 'lv': fired.lv or 0}|tojson if fired else 'null' }}, spa: {{ (opts.spell_attack or {})|tojson }}, chk: {{ cast_mod|tojson }}, clvl: {{ caster_level or 1 }}, pact: {{ (opts.pact.level if opts.pact else 0)|tojson }},
   dt: {{ dtype_ru|tojson }}, dtin: {{ dtype_in|tojson }}, cast: {{ foe_cast|tojson }}, last: {{ (last.data if last else none)|tojson }}, aimUrl: {{ url_for('vtt_field_aim', cid=c.id)|tojson }}};
 AWD.SP = {{ spells_json|tojson }};
 </script>

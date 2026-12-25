@@ -55,6 +55,8 @@ def install(a):
     app, db = a.app, a.get_db
 
     def viewer():
+        if not a.has_request_context():          # расчёт вне запроса (запись состояния героя): смотрящего нет — тайное не знает никто
+            return None, False
         u = a.current_user()
         return (u["id"] if u else None), a.is_admin()
 

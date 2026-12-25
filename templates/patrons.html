@@ -1,0 +1,214 @@
+{% extends "base.html" %}
+{# Покровитель отряда (turntables/group_patron.py → patrons): страница Мастера; у игрока — его карточки. Окна и отправка — static/factions.js, своё — static/group-patron.js #}
+{% import "_factions.html" as F with context %}
+{% import "_patron_card.html" as P with context %}
+{% block title %}Покровитель отряда{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('charwin.css') }}"><link rel="stylesheet" href="{{ asset('factions.css') }}"><link rel="stylesheet" href="{{ asset('group-patron.css') }}">{% endblock %}
+{% block live_cid %}{{ c.id }}{% endblock %}
+
+{% macro fill(dlg, p, title, fields, text, ic='', cls='btn btn-ghost', extra={}) -%}
+<button type="button" class="{{ cls }}" data-fcn-fill="{{ dlg }}" data-url="{{ p.edit }}" data-title="{{ title }}" data-fields='{{ fields|tojson }}'{{ extra|xmlattr }}>{% if ic %}{{ icon(ic) }} {% endif %}{{ text }}</button>
+{%- endmacro %}
+{% macro do(fields, text, ic='', cls='btn btn-ghost', sure='', yes='') -%}
+<button type="button" class="{{ cls }}" data-fcn-do='{{ fields|tojson }}'{% if sure %} data-sure="{{ sure }}" data-sure-yes="{{ yes }}"{% endif %}>{% if ic %}{{ icon(ic) }} {% endif %}{{ text }}</button>
+{%- endmacro %}
+{% macro seg(name, title, options, on) -%}
+<div class="fcn-f fcn-all"><span class="fcn-lab">{{ title }}</span><div class="seg radio-seg" role="radiogroup" aria-label="{{ title }}">{% for k, n in options %}<label><input type="radio" name="{{ name }}" value="{{ k }}"{{ ' checked' if k == on }}><span>{{ n }}</span></label>{% endfor %}</div></div>
+{%- endmacro %}
+{% macro steps(name, title, zero=True) -%}{{ seg(name, title, [(-3, '−3'), (-2, '−2'), (-1, '−1')] + ([(0, '0')] if zero else []) + [(1, '+1'), (2, '+2'), (3, '+3')], 0 if zero else 1) }}{%- endmacro %}
+{% macro foot(yes) -%}<p class="fcn-err" role="alert"></p><div class="fcn-foot"><button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button><button class="btn">{{ yes }}</button></div>{%- endmacro %}
+
+{% macro foes(name, title, list) -%}
+<div class="fcn-f fcn-all" data-gpt-foes><span class="fcn-lab">{{ title }}</span><div class="gpt-heroes plates">{% for p in list if p.kind != 'self' %}<label class="check"><input type="checkbox" name="{{ name }}" value="{{ p.id }}"> {{ p.real.name }}</label>{% endfor %}</div></div>
+{%- endmacro %}
+
+{% macro patron(p) -%}
+{% set x, on = p.real, p.status == 'active' %}
+<article class="gpt-one" id="p{{ p.id }}" data-do-url="{{ p.edit }}">
+  <header class="gpt-head">{{ P.mark(x, 'big') }}
+    <div class="fcn-what"><h2>{% if x.url %}<a href="{{ x.url }}">{{ x.name }}</a>{% else %}{{ x.name }}{% endif %}</h2>
+      {% if x.word %}<span class="gpt-rel">{{ F.word(x.t, x.word) }} <span class="fcn-num">{{ x.sign }}</span>{{ F.notches(x.t, x.word) }}</span>{% endif %}
+      <small>{% if p.kind_name %}{{ p.kind_name }} · {% endif %}{% if not p.shown %}{{ icon('u-lock') }} Отряд не знает{% elif p.masked %}{{ icon('u-eye-off') }} Отряд знает как «{{ p.face.name }}»{% else %}{{ icon('u-eye') }} Отряд знает{% endif %}{% if x.seen %} · отряд думает: {{ x.seen }}{% endif %}{% if x.lost %} · карточка удалена{% endif %}</small></div>
+    <div class="gpt-acts">
+      {% if not on %}{{ fill('gpt-join', p, 'Принять на службу', {'shown': 1, 'tv': 1}, 'Принять на службу', 'u-flag', 'btn') }}{% elif x.word %}{{ fill('gpt-trust', p, x.name, {}, 'Доверие', 'u-heart') }}{% endif %}
+      <a class="btn btn-ghost" href="{{ p.letter }}">{{ icon('u-mail') }} Письмо</a>
+      {{ fill('gpt-card', p, 'Карточка', p.fill_card, 'Изменить', 'u-edit', 'btn btn-ghost', {'data-own': 1 if p.who == 'own' else none, 'data-foes': p.foe_card}) }}</div></header>
+
+  {% if p.due or p.asks or p.late %}
+  <section class="gpt-wait"><h3 class="stage-h">Ждут вас</h3><ul class="fcn-asks">
+    {% if p.due %}<li><span class="fcn-log-ic">{{ icon('u-coins') }}</span><div class="fcn-what"><b>{{ 'Пора платить взнос' if p.pay_side == 'we' else 'Пора раздать жалованье' }}</b><small>{{ p.pay_text }}{% if p.due > 1 %} · {{ p.pay_left }}{% endif %}</small></div>
+      <div class="fcn-btns">{{ fill('gpt-pay', p, 'Взнос' if p.pay_side == 'we' else 'Жалованье', p.fill_give, 'Заплатить' if p.pay_side == 'we' else 'Раздать', '', 'btn', {'data-each': 1 if p.pay_side == 'each' else none}) }}{{ do({'action': 'skip'}, 'Пропустить') }}</div></li>{% endif %}
+    {% for t in p.asks %}<li><span class="fcn-log-ic">{{ icon('u-scroll') }}</span><div class="fcn-what"><b>{{ t.title }}</b><small>Что ответит покровитель?{% if t.prize %} Награда: {{ t.prize }}{% endif %}</small></div>
+      <div class="fcn-btns">{{ fill('gpt-settle', p, t.title, t.fill, 'Ответить', '', 'btn', {'data-foe': t.foe, 'data-prize': t.reward_cp and t.prize or '', 'data-self': none if x.word else 1}) }}</div></li>{% endfor %}
+    {% for t in p.late %}<li><span class="fcn-log-ic">{{ icon('u-hourglass') }}</span><div class="fcn-what"><b>Срок вышел: {{ t.title }}</b><small>Отметьте исход в журнале</small></div><div class="fcn-btns"><a class="btn btn-ghost" href="{{ t.url }}">В журнал</a></div></li>{% endfor %}
+  </ul></section>{% endif %}
+
+  <div class="fcn-cols">
+    <div class="fcn-col">
+      {% if on %}<section><h3 class="stage-h">Поручения</h3>
+        {% if p.tasks %}<ul class="gpt-list">{% for t in p.tasks %}<li class="{{ 'off' if t.status != 'open' }}"><a class="fcn-what" href="{{ t.url }}"><b>{{ t.title }}</b><small>{{ t.word if t.status != 'open' else (t.left or 'Без срока') }}{% if t.prize %} · {{ t.prize }}{% endif %}</small>{% if t.foes and t.open_ %}<small>{{ icon('u-lock') }} Не понравится: {{ t.foes }}</small>{% endif %}</a>
+          {% if p.serving and t.open_ %}<button type="button" class="icon-btn" data-fcn-fill="gpt-foes" data-url="{{ p.edit }}" data-title="{{ t.title }}" data-fields='{{ {"task": t.id}|tojson }}' data-foes="{{ t.foe_pick }}" aria-label="Кому не понравится: {{ t.title }}" data-tip="Кому не понравится">{{ icon('u-users') }}</button>{% endif %}
+          {% if t.contract_id %}<a class="icon-btn" href="{{ url_for('contract', ct_id=t.contract_id) }}" aria-label="Договор: {{ t.title }}" data-tip="Договор">{{ icon('u-quill') }}</a>{% endif %}
+          <button type="button" class="icon-btn" data-fcn-do='{{ {"action": "task_drop", "task": t.id}|tojson }}' data-sure="Снять поручение? Задание в журнале останется." data-sure-yes="Снять" aria-label="Снять: {{ t.title }}" data-tip="Снять">{{ icon('u-close') }}</button></li>{% endfor %}</ul>{% endif %}
+        {{ fill('gpt-task', p, 'Новое поручение', {'unit': 'gp'}, 'Новое поручение', 'u-plus', 'btn btn-ghost', {'data-jobs': p.jobs, 'data-foes': p.foe_task}) }}</section>{% endif %}
+      <section><h3 class="stage-h">Что даёт</h3>
+        {% if p.rows %}<ul class="gpt-list">{% for r in p.rows %}<li class="{{ 'off' if not r.on }}"><span class="gpt-ic">{{ icon(r.icon) }}</span><span class="fcn-what">{{ r.t }}</span>
+          <button type="button" class="icon-btn" data-fcn-do='{{ {"action": "perk", "perk": r.id, "flip": 1}|tojson }}' aria-label="{{ 'Скрыть от отряда' if r.on else 'Показать отряду' }}" data-tip="{{ 'Отряд видит' if r.on else 'Видите только вы' }}">{{ icon('u-eye' if r.on else 'u-lock') }}</button>
+          <button type="button" class="icon-btn" data-fcn-fill="gpt-perk" data-url="{{ p.edit }}" data-title="Что даёт" data-fields='{{ r.fill|tojson }}' aria-label="Изменить: {{ r.t }}" data-tip="Изменить">{{ icon('u-edit') }}</button></li>{% endfor %}</ul>{% endif %}
+        {{ fill('gpt-perk', p, 'Что даёт', {'k': 'help', 'on': 1}, 'Добавить', 'u-plus') }}</section>
+    </div>
+    <div class="fcn-col">
+      <section><h3 class="stage-h">{{ 'Взнос' if p.pay_side == 'we' else 'Жалованье' }}</h3>
+        <p class="gpt-pay"><b>{{ p.pay_text or 'Не платит' }}</b>{% if p.pay_left %}<small>{{ p.pay_left }}</small>{% elif p.pay_text and on and not p.clock %}<small>Задайте <a href="{{ url_for('calendar_page', cid=c.id) }}">дату в мире</a>, чтобы шёл срок</small>{% endif %}</p>
+        <div class="fcn-btns">{{ fill('gpt-payset', p, 'Плата', p.fill_pay, 'Изменить', 'u-edit') }}{% if on and p.pay_cp and not p.due %}{{ fill('gpt-pay', p, 'Взнос' if p.pay_side == 'we' else 'Жалованье', p.fill_give, 'Раньше срока', 'u-coins', 'btn btn-ghost', {'data-each': 1 if p.pay_side == 'each' else none}) }}{% endif %}</div></section>
+      <section><h3 class="stage-h">Служба</h3><dl class="fcn-facts pl">
+        <div><dt>Чего ждёт</dt><dd>{{ p.wants or '—' }}</dd></div>
+        <div><dt>Связной</dt><dd>{% if p.contact %}{% if p.contact.url %}<a href="{{ p.contact.url }}">{{ p.contact.name }}</a>{% else %}{{ p.contact.name }}{% endif %}{% if p.contact_role %}<br><small>{{ p.contact_role }}</small>{% endif %}{% if p.contact.hidden %}<br><small>{{ icon('u-lock') }} НПС скрыт: отряд связного не видит</small>{% endif %}{% else %}—{% endif %}</dd></div>
+        {% if p.foes %}<div><dt>Враждует</dt><dd>{{ p.foes }}<br><small>{{ icon('u-lock') }} Знаете вы</small></dd></div>{% endif %}</dl></section>
+      {% if p.secret %}<section><h3 class="stage-h">Настоящая цель {{ help_q('patron_secret') }}</h3><p class="gpt-secret">{{ p.secret }}</p>
+        {% if p.secret_open %}<p class="fcn-mark">{{ icon('u-eye') }} Отряд знает</p>{% else %}<div class="fcn-btns">{{ do({'action': 'secret'}, 'Раскрыть отряду', 'u-eye', 'btn btn-ghost', 'Раскрыть отряду настоящую цель?', 'Раскрыть') }}</div>{% endif %}</section>{% endif %}
+    </div>
+  </div>
+  {% if p.history %}<details class="gpt-hist"><summary>Что было</summary><ul class="fcn-log">{% for e in p.history %}<li><span class="fcn-log-ic">{% if e.sign %}<b class="fcn-num t{{ e.t }}">{{ e.sign }}</b>{% else %}{{ icon(e.icon) }}{% endif %}</span><div class="fcn-what"><b>{{ e.text }}</b><small>{{ e.when }}{% if e.hidden %} · {{ icon('u-lock') }} знаете вы{% endif %}</small></div></li>{% endfor %}</ul></details>{% endif %}
+  <footer class="gpt-foot">
+    {% if p.shown %}{{ do({'action': 'shown', 'v': '0'}, 'Скрыть от отряда', 'u-eye-off') }}{% else %}{{ do({'action': 'shown', 'v': '1'}, 'Показать отряду', 'u-eye') }}{% endif %}
+    {% if p.alias %}{{ do({'action': 'name'}, 'Открыть имя', 'u-crest', 'btn btn-ghost', 'Отряд узнает настоящее имя: ' ~ x.name, 'Открыть') }}{% endif %}
+    {% if on %}{{ fill('gpt-end', p, 'Окончить службу', {'tv': 1}, 'Окончить службу', 'u-door', 'btn btn-ghost gpt-end', {'data-self': none if x.word else 1}) }}{% else %}{{ do({'action': 'gone'}, 'Убрать', 'u-trash', 'btn btn-ghost', 'Убрать предложение?', 'Убрать') }}{% endif %}
+  </footer>
+</article>
+{%- endmacro %}
+
+{% block content %}
+<section class="charwin cw2 turn-win fcn gpt fcn-wide" id="fcn-root" data-cid="{{ c.id }}" data-v="{{ c.live_version }}"{% if gm %} data-url="{{ url }}"{% endif %}>
+  <header class="cw-head"><div class="cw-headline"><h1>{{ icon('u-flag') }} Покровитель отряда {{ help_q('patron') }}</h1></div>
+    <div class="cw-head-acts acts-even">
+      {% if gm %}{% if items or offers %}<button type="button" class="btn" data-dialog="gpt-new">{{ icon('u-plus') }} Новый</button>
+      {% if undo %}<form method="post" action="{{ url_for('undo_last', cid=c.id) }}" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ url_for('patrons', cid=c.id) }}"><button class="btn btn-ghost" data-tip="Отменить|{{ undo.text|striptags }}">{{ icon('u-undo') }} Отменить</button></form>{% endif %}
+      <a class="btn btn-ghost" href="{{ url_for('patrons', cid=c.id, as='player') }}">{{ icon('u-eye') }} Глазами игрока</a>{% endif %}
+      <a class="btn btn-ghost" href="{{ url_for('party', cid=c.id) }}">{{ icon('u-chev-l') }} Отряд</a>
+      {% elif preview %}<a class="btn" href="{{ url_for('patrons', cid=c.id) }}">{{ icon('u-chev-l') }} К Мастеру</a>
+      {% else %}<a class="btn btn-ghost" href="{{ url_for('party', cid=c.id) }}">{{ icon('u-chev-l') }} Отряд</a>{% endif %}</div></header>
+  <div class="cw-main">
+  {% if not gm %}
+    {% if cards %}<div class="gpt-cards">{% for p in cards %}{{ P.card(p) }}{% endfor %}</div>
+    <p class="gpt-aid">{{ icon('u-hand') }} <span><b>Помощь группе.</b> {{ aid }}</span></p>
+    {% else %}<p class="empty-state">{{ icon('u-flag') }} <span>У отряда пока нет покровителя.</span></p>{% endif %}
+  {% else %}
+    {% for p in items %}{{ patron(p) }}{% endfor %}
+    {% if offers %}<section class="gpt-offers"><div class="gpt-offers-h"><h2 class="stage-h">Предлагают службу</h2>
+      {% if ballot|length > 1 %}<button type="button" class="btn btn-ghost" data-dialog="gpt-vote">{{ icon('u-users') }} Голосование отряда</button>{% endif %}</div>
+      {% for p in offers %}{{ patron(p) }}{% endfor %}</section>{% endif %}
+    {% if not items and not offers %}<section class="fcn-empty">
+      <div class="fcn-fan">{% for k in ('syndicate', 'ruler', 'ancient') %}{{ F.crest(url_for('crest_file', spec=kinds[k].crest)) }}{% endfor %}</div>
+      <p>Академия, правитель, древний дракон. На кого работает отряд?</p>
+      <button type="button" class="btn" data-dialog="gpt-new">{{ icon('u-plus') }} Новый покровитель</button></section>{% endif %}
+    {% if past %}<section><h2 class="stage-h">Прежние</h2><ul class="gpt-list">{% for p in past %}<li data-do-url="{{ p.edit }}">{{ F.crest(p.real.crest) }}<span class="fcn-what"><b>{{ p.real.name }}</b><small>{{ ends[p.ended][0] if p.ended in ends }}</small></span>
+      <button type="button" class="btn btn-ghost" data-fcn-do='{"action": "back"}'>{{ icon('u-undo') }} В предложения</button><button type="button" class="icon-btn" data-fcn-do='{"action": "gone"}' data-sure="Убрать из списка?" data-sure-yes="Убрать" aria-label="Убрать: {{ p.real.name }}" data-tip="Убрать">{{ icon('u-close') }}</button></li>{% endfor %}</ul></section>{% endif %}
+  {% endif %}
+  </div>
+</section>
+
+{% if gm %}
+<dialog class="modal modal-lg fcn gpt" id="gpt-new" aria-labelledby="gpt-new-t"><form data-fcn-form data-url="{{ url }}" autocomplete="off">
+  <h2 id="gpt-new-t">Новый покровитель</h2>
+  <fieldset class="fcn-presets"><legend>Заготовка: что даёт, чего ждёт, поручения. Потом всё можно изменить</legend>
+    {% for k, x in kinds.items() %}<label class="fcn-preset"><input type="radio" name="preset" value="{{ k }}"{{ ' checked' if loop.first }}><span>{{ F.crest(url_for('crest_file', spec=x.crest)) }}<small>{{ x.name }}</small></span></label>{% endfor %}
+    <label class="fcn-preset"><input type="radio" name="preset" value=""><span><span class="fcn-blank">{{ icon('u-plus') }}</span><small>С чистого листа</small></span></label></fieldset>
+  <div class="fcn-row gpt-who">
+    <div class="fcn-f"><label for="gpt-w">Кто это</label><select id="gpt-w" name="who" data-gpt-who><option value="">Новое имя</option>
+      {% if free_factions %}<optgroup label="Фракции">{% for f in free_factions %}<option value="faction:{{ f.id }}">{{ f.name }}</option>{% endfor %}</optgroup>{% endif %}
+      {% if free_npcs %}<optgroup label="НПС">{% for n in free_npcs %}<option value="npc:{{ n.id }}">{{ n.name }}</option>{% endfor %}</optgroup>{% endif %}</select></div>
+    <div class="fcn-f" data-gpt-name><label for="gpt-n">Имя</label><input id="gpt-n" name="name" maxlength="80" placeholder="Граф Ольдвин"></div></div>
+  {{ foot('Создать') }}</form></dialog>
+
+{% if items or offers %}
+<dialog class="modal fcn gpt" id="gpt-join" aria-labelledby="gpt-join-t"><form data-fcn-form data-url="" autocomplete="off"><input type="hidden" name="action" value="join">
+  <h2 id="gpt-join-t" data-fcn-title>Принять на службу</h2>
+  <div class="gpt-sw"><label class="switch"><input type="checkbox" name="shown" value="1" checked><span class="slider"></span> Отряд знает о покровителе</label>
+  <label class="switch"><input type="checkbox" name="tv" value="1" checked><span class="slider"></span> Сцена на телевизоре</label></div>{{ foot('Принять') }}</form></dialog>
+
+<dialog class="modal modal-lg fcn gpt" id="gpt-card" aria-labelledby="gpt-card-t"><form data-fcn-form data-url="" autocomplete="off"><input type="hidden" name="action" value="card"><input type="hidden" name="feuds">
+  <h2 id="gpt-card-t" data-fcn-title>Карточка</h2>
+  <div class="fcn-two">
+    <div class="fcn-f"><label for="gpc-n">Настоящее имя</label><input id="gpc-n" name="name" maxlength="80"></div>
+    <div class="fcn-f"><label for="gpc-a">Отряд знает под именем</label><input id="gpc-a" name="alias" maxlength="80" placeholder="Пусто: под настоящим"></div>
+    <div class="fcn-f fcn-all"><label for="gpc-w">Чего ждёт, видит отряд</label><textarea id="gpc-w" name="wants" rows="2" maxlength="400"></textarea></div>
+    <div class="fcn-f fcn-all"><label for="gpc-s">Настоящая цель, видите только вы</label><textarea id="gpc-s" name="secret" rows="2" maxlength="600"></textarea></div>
+    <div class="fcn-f"><label for="gpc-c">Связной</label><select id="gpc-c" name="contact_npc" data-gpt-npc><option value="">Вписать имя</option>{% for n in npcs %}<option value="{{ n.id }}">{{ n.name }}{% if not n.listed %} (скрыт){% endif %}</option>{% endfor %}</select></div>
+    <div class="fcn-f" data-gpt-cname><label for="gpc-cn">Имя связного</label><input id="gpc-cn" name="contact_name" maxlength="80"></div>
+    <div class="fcn-f fcn-all"><label for="gpc-r">Кто он</label><input id="gpc-r" name="contact_role" maxlength="80" list="gpt-voices" placeholder="Доверенный слуга"></div>
+    {{ foes('foe', 'С кем враждует, видите только вы', items + offers) }}
+    <p class="fcn-all gpt-note" data-gpt-fac>Вражду двух фракций отмечают в <a href="{{ url_for('factions', cid=c.id) }}">разделе фракций</a>.</p>
+  </div>{{ foot('Сохранить') }}</form></dialog>
+<datalist id="gpt-voices">{% for v in ((items + offers)|map(attribute='voices')|sum(start=[]))|unique %}<option value="{{ v }}">{% endfor %}</datalist>
+
+<dialog class="modal fcn gpt" id="gpt-perk" aria-labelledby="gpt-perk-t"><form data-fcn-form data-url="" autocomplete="off"><input type="hidden" name="action" value="perk"><input type="hidden" name="perk">
+  <h2 id="gpt-perk-t" data-fcn-title>Что даёт</h2>
+  <div class="fcn-two">
+    <div class="fcn-f fcn-all"><label for="gpp-k">Что это</label><select id="gpp-k" name="k">{% for k, x in perks.items() %}<option value="{{ k }}">{{ x[0] }}</option>{% endfor %}</select></div>
+    <div class="fcn-f fcn-all"><label for="gpp-t">Что даёт</label><input id="gpp-t" name="t" maxlength="200" required placeholder="Корабль ждёт в порту"></div>
+    <label class="switch fcn-all"><input type="checkbox" name="on" value="1" checked><span class="slider"></span> Отряд видит</label></div>
+  <p class="fcn-err" role="alert"></p><div class="fcn-foot"><button type="button" class="btn btn-ghost gpt-del" data-gpt-del hidden>{{ icon('u-trash') }} Убрать</button><button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button><button class="btn">Сохранить</button></div></form></dialog>
+
+<dialog class="modal fcn gpt" id="gpt-payset" aria-labelledby="gpt-payset-t"><form data-fcn-form data-url="" autocomplete="off"><input type="hidden" name="action" value="pay_set">
+  <h2 id="gpt-payset-t" data-fcn-title>Плата</h2>
+  <div class="gpt-three">
+    <div class="fcn-f"><label for="gps-s">Сумма за срок</label><input id="gps-s" type="number" name="sum" min="0" max="100000" inputmode="numeric" placeholder="0"></div>
+    <div class="fcn-f"><label for="gps-u">Монеты</label><select id="gps-u" name="unit">{% for k, x in units.items() %}<option value="{{ k }}">{{ x[0] }}</option>{% endfor %}</select></div>
+    <div class="fcn-f"><label for="gps-d">Раз в сколько дней</label><input id="gps-d" type="number" name="days" min="1" max="3650" inputmode="numeric" required></div>
+    <div class="fcn-f fcn-all"><label for="gps-w">Кто платит</label><select id="gps-w" name="side">{% for k, n in sides.items() %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select></div></div>{{ foot('Сохранить') }}</form></dialog>
+
+<dialog class="modal fcn gpt" id="gpt-pay" aria-labelledby="gpt-pay-t"><form data-fcn-form data-url="" autocomplete="off"><input type="hidden" name="action" value="pay">
+  <h2 id="gpt-pay-t" data-fcn-title>Жалованье</h2>
+  <div class="fcn-f"><label for="gpy-n">За сколько сроков</label><input id="gpy-n" type="number" name="n" min="1" max="60" inputmode="numeric" required></div>
+  <div class="gpt-heroes plates" data-gpt-heroes>{% for h in heroes %}<label class="check"><input type="checkbox" name="hero" value="{{ h.id }}" checked> {{ h.name }}</label>{% endfor %}</div>
+  {{ foot('Заплатить') }}</form></dialog>
+
+<dialog class="modal fcn gpt" id="gpt-trust" aria-labelledby="gpt-trust-t"><form data-fcn-form data-url="" autocomplete="off"><input type="hidden" name="action" value="trust">
+  <h2 id="gpt-trust-t" data-fcn-title>Доверие</h2>
+  <div class="fcn-two">{{ steps('delta', 'На сколько', False) }}
+    <div class="fcn-f fcn-all"><label for="gpr-w">Почему</label><input id="gpr-w" name="why" maxlength="200" placeholder="Сдержали слово"></div>
+    {{ seg('show', 'Игроки увидят', shows.items(), 'all') }}</div>{{ foot('Изменить') }}</form></dialog>
+
+<dialog class="modal modal-lg fcn gpt" id="gpt-task" aria-labelledby="gpt-task-t"><form data-fcn-form data-url="" autocomplete="off"><input type="hidden" name="action" value="task">
+  <h2 id="gpt-task-t" data-fcn-title>Новое поручение</h2>
+  <div class="gpt-ideas" data-gpt-ideas><span class="fcn-lab">Заготовки</span><div></div></div>
+  <div class="gpt-three">
+    <div class="fcn-f fcn-all"><label for="gpj-t">Что сделать</label><input id="gpj-t" name="title" maxlength="160" required></div>
+    <div class="fcn-f fcn-all"><label for="gpj-c">Что считать успехом</label><input id="gpj-c" name="cond" maxlength="300"></div>
+    <div class="fcn-f"><label for="gpj-d">Срок, дней</label><input id="gpj-d" type="number" name="days" min="0" max="3650" inputmode="numeric" placeholder="Без срока"></div>
+    <div class="fcn-f"><label for="gpj-s">Награда</label><input id="gpj-s" type="number" name="sum" min="0" max="100000" inputmode="numeric" placeholder="0"></div>
+    <div class="fcn-f"><label for="gpj-u">Монеты</label><select id="gpj-u" name="unit">{% for k, x in units.items() %}<option value="{{ k }}">{{ x[0] }}</option>{% endfor %}</select></div>
+    <div class="fcn-f fcn-all"><label for="gpj-r">Награда словами</label><input id="gpj-r" name="reward" maxlength="120" placeholder="Право на долю в шахте"></div>
+    {{ foes('against', 'Кому это не понравится, видите только вы', items) }}
+    <label class="switch fcn-all"><input type="checkbox" name="contract" value="1"><span class="slider"></span> Подготовить договор найма</label></div>
+  {{ foot('Поручить') }}</form></dialog>
+
+<dialog class="modal fcn gpt" id="gpt-foes" aria-labelledby="gpt-foes-t"><form data-fcn-form data-url="" autocomplete="off"><input type="hidden" name="action" value="task_foes"><input type="hidden" name="task">
+  <h2 id="gpt-foes-t" data-fcn-title>Кому не понравится</h2>
+  {{ foes('against', 'Кому это не понравится, видите только вы', items) }}{{ foot('Сохранить') }}</form></dialog>
+
+<dialog class="modal fcn gpt" id="gpt-settle" aria-labelledby="gpt-settle-t"><form data-fcn-form data-url="" autocomplete="off"><input type="hidden" name="action" value="settle"><input type="hidden" name="task">
+  <h2 id="gpt-settle-t" data-fcn-title>Что ответит покровитель</h2>
+  <div class="fcn-two"><label class="switch fcn-all" data-gpt-give><input type="checkbox" name="give" value="1"><span class="slider"></span> <span data-gpt-prize></span></label>
+    <div class="fcn-all" data-gpt-trust>{{ steps('delta', 'Доверие') }}</div>
+    {{ seg('show', 'Игроки увидят', shows.items(), 'all') }}
+    <div class="fcn-all gpt-foe" data-gpt-foe>{{ steps('delta2', 'Доверие другого покровителя') }}{{ seg('show2', 'Игроки увидят', shows.items(), 'none') }}</div>
+    <div class="fcn-f fcn-all"><label for="gpa-w">Почему</label><input id="gpa-w" name="why" maxlength="200"></div></div>{{ foot('Записать') }}</form></dialog>
+
+<dialog class="modal modal-lg fcn gpt" id="gpt-end" aria-labelledby="gpt-end-t"><form data-fcn-form data-url="" autocomplete="off"><input type="hidden" name="action" value="end">
+  <h2 id="gpt-end-t" data-fcn-title>Окончить службу</h2>
+  <div class="fcn-two"><div class="fcn-f fcn-all"><label for="gpe-h">Чем кончилось</label><select id="gpe-h" name="how">{% for k, x in ends.items() %}<option value="{{ k }}">{{ x[0] }}</option>{% endfor %}</select></div>
+    <div class="fcn-f fcn-all"><label for="gpe-w">Почему, увидит отряд</label><input id="gpe-w" name="why" maxlength="200"></div>
+    <div class="fcn-all" data-gpt-trust>{{ steps('delta', 'Доверие') }}</div>
+    <label class="switch fcn-all"><input type="checkbox" name="tv" value="1" checked><span class="slider"></span> Сцена на телевизоре</label></div>{{ foot('Окончить') }}</form></dialog>
+
+<dialog class="modal fcn gpt" id="gpt-vote" aria-labelledby="gpt-vote-t"><form data-fcn-form data-url="{{ url_for('party_vote', cid=c.id) }}" autocomplete="off"><input type="hidden" name="action" value="start">
+  <h2 id="gpt-vote-t">Голосование отряда</h2>
+  <div class="fcn-two"><div class="fcn-f fcn-all"><label for="gpv-q">Вопрос</label><input id="gpv-q" name="q" maxlength="120" required value="Кому служить?"></div>
+    {% for n in ballot %}<div class="fcn-f"><label for="gpv-{{ loop.index }}">Вариант {{ loop.index }}</label><input id="gpv-{{ loop.index }}" name="opt" maxlength="60" value="{{ n[:60] }}"></div>{% endfor %}
+    <div class="fcn-f"><label for="gpv-no">Вариант {{ ballot|length + 1 }}</label><input id="gpv-no" name="opt" maxlength="60" value="Никому"></div>
+    <label class="switch fcn-all"><input type="checkbox" name="names" value="1"><span class="slider"></span> Показывать, кто за что голосует</label></div>{{ foot('Начать') }}</form></dialog>
+{% endif %}{% endif %}
+<script src="{{ asset('factions.js') }}" defer></script>{% if gm %}<script src="{{ asset('group-patron.js') }}" defer></script>{% endif %}
+{% endblock %}

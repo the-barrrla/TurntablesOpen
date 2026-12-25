@@ -4,7 +4,7 @@
 <div class="card spell-nums-page">
   <h1>{{ icon('u-dice') }} Числа заклинаний</h1>
   <p class="muted tip-line"><span>Проверено: <b>{{ counts.ok }}</b> из {{ counts.all }}, ждут проверки: <b>{{ counts.todo }}</b>.</span> <span class="help-wrap"><button type="button" class="help-q" aria-label="Подробнее" aria-expanded="false">?</button><span class="help-pop" role="note" hidden>Сайт разобрал числа из текста карточек: атака или спасбросок, кости и вид урона, лечение, прибавка за круг выше, область, состояние. Сверьте их с текстом и нажмите «✓ Проверено». Форму «{{ icon('u-action') }} Действие» сами заполняют только проверенные числа.</span></span></p>
-  <form method="get" class="row spell-nums-filter">
+  <form method="get" class="row ctl-row has-lab spell-nums-filter">
     <div class="seg radio-seg">
       {% for k, n in [('todo', 'Числа не проверены'), ('ok', 'Проверены'), ('none', 'Без чисел'), ('all', 'Все')] %}<label><input type="radio" name="f" value="{{ k }}" {{ 'checked' if flt == k }} onchange="this.form.submit()"><span>{{ n }}</span></label>{% endfor %}
     </div>

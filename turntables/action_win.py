@@ -15,6 +15,7 @@ from flask import abort, request
 from turntables import combat_rules as CR
 from turntables import dnd_data as D
 from turntables import multiclass as MC
+from turntables import speed_effects
 
 DICE = r"\d+\s*к\s*\d+(?:\s*[+−-]\s*\d+)?|\d+"
 TEMP_RX = re.compile(rf"(?P<n>{DICE})\s+временн\w*\s+хит|временн\w*\s+хит\w*[^\d.;]{{0,12}}(?P<m>{DICE})", re.I)
@@ -106,7 +107,9 @@ COMMON = {"dash": "Ещё одна скорость движения до кон
           "dodge": "До начала следующего хода атаки по герою с помехой, спасброски ЛОВ с преимуществом.", "help": "Союзник делает следующую проверку или первую атаку по врагу с преимуществом.",
           "hide": "Проверка Скрытности. Пока не обнаружили, герой спрятан.", "ready": "Сработает реакцией, когда наступит условие.", "search": "Проверка Восприятия или Анализа.",
           "use": "Взаимодействие с предметом, на которое нужно действие.", "grapple": "Вместо одной из атак. Цель не больше чем на размер крупнее.",
-          "shove": "Вместо одной из атак. Сбить с ног или оттолкнуть на 5 фт.", "disarm": "Вместо одной из атак. Урона нет, предмет падает на землю."}
+          "shove": "Вместо одной из атак. Сбить с ног или оттолкнуть на 5 фт.", "disarm": "Вместо одной из атак. Урона нет, предмет падает на землю.",
+          "overrun": "Один раз за ход пройти через место врага. Против его Атлетики.", "tumble": "Один раз за ход пройти через место врага. Против его Акробатики.",
+          "climb": "На существо крупнее себя: держаться на нём и бить его с преимуществом.", "throw": "Скинуть того, кто на вас держится, на соседнюю клетку."}
 MON_GROUPS = [("", "Действия"), ("бонусное: ", "Бонусные"), ("реакция: ", "Реакции"), ("легендарное: ", "Легендарные")]
 ITEM_GROUPS = ["Лечат", "Расходники", "Магические", "Остальное"]
 
@@ -207,7 +210,8 @@ def install(a):
             meta = f"заряды {d.get('charges') or 0} из {d['charges_max']}" if spend == "charges" else f"×{it['qty']}" if it["qty"] > 1 or spend == "one" else ""
             if use["dice"]:
                 meta = " · ".join(x for x in (use["dice"], meta) if x)
-            rows.append(dict(it, group=g, use=use, spend=spend, meta=meta))
+            go = speed_effects.item_use(d)          # крылья, сапоги, зелье полёта: скорость на время
+            rows.append(dict(it, group=g, use=dict(use, go=go) if go else use, spend=spend, meta=meta))
         return [{"title": g, "rows": [r for r in rows if r["group"] == g]} for g in ITEM_GROUPS if any(r["group"] == g for r in rows)]
 
     def wand_spell(effect):
@@ -224,6 +228,13 @@ def install(a):
         """Умения группами: название, пересказ, полный текст, счётчик, «в броске атаки» (tog — ключ переключателя)."""
         if not opts.get("abilities"):
             return []
+        if opts.get("pal"):                    # напарник: умения его класса, счётчик — в той же строке
+            rows = []
+            for ab in opts["abilities"]:
+                r = D.counter_for(list(opts.get("res_all") or []), ab["name"])
+                rows.append(dict(ab, short=ab["desc"], left=r["cur"] if r else None, max=r["max"] if r else None, tog="", does=[],
+                                 meta=" · ".join(x for x in (f"{r['cur']} из {r['max']}" if r else "", {"bonus": "бонусное", "reaction": "реакция"}.get(ab["econ"], "")) if x)))
+            return [{"title": "Умения напарника", "rows": rows}] if rows else []
         from turntables import lss_skills
         ch, short = opts["ch"], {}
         try:
@@ -234,15 +245,14 @@ def install(a):
             short = {}                                  # пересказы — удобство: без них показываем начало текста
         res, out = list(opts.get("res_all") or []), []
         have = {r.get("key") for r in res}                # счётчик заводится при первой трате: до неё запас полный
-        res += [{"key": p[0], "name": p[1], "cur": p[2], "max": p[2]} for p in D.resource_presets(ch.get("data") or {}, ch["calc"]) if p[0] not in have]
+        res += [{"key": p[0], "name": p[1], "cur": D.filled(p), "max": p[2]} for p in D.resource_presets(ch.get("data") or {}, ch["calc"]) if p[0] not in have]
         tog = {v[0]: k for k, v in TOGGLES.items() if k != "rage"}
         for ab in opts["abilities"]:
-            name = ab["name"].lower()
-            r = next((x for x in res if x["name"].lower().startswith(name[:10]) or name.startswith(x["name"].lower())), None)
+            r = D.counter_for(res, ab["name"])
             row = dict(ab, short=short.get(ab["name"]) or first_words(ab["desc"]), left=r["cur"] if r else None, max=r["max"] if r else None,
                        tog=tog.get(ab["name"], ""), does=[])
             if ab["name"] == "Ярость" and r:
-                row["does"] = [f"+{CR.rage_damage(MC.lv(ch['calc'], 'barbarian'))} к урону в броске атаки", "сопротивления, когда герой получает урон", "счётчик ярости −1"]
+                row["does"] = [f"+{CR.rage_damage(ch['calc'])} к урону в броске атаки", "сопротивления, когда герой получает урон", "счётчик ярости −1"]
             row["meta"] = " · ".join(x for x in (f"{r['cur']} из {r['max']}" if r else "", "в броске атаки" if row["tog"] else
                                                  {"bonus": "бонусное", "reaction": "реакция"}.get(ab["econ"], "")) if x)
             g = next((x for x in out if x["title"] == ab["group"]), None)
@@ -263,15 +273,17 @@ def install(a):
     def cast_numbers(opts):
         """Дополняет opts["spell_attack"] модификатором; возвращает прибавку к проверке «Контрзаклинания»: модификатор, у мага
         ограждения с 10 уровня — и бонус мастерства, у барда со 2 — половина бонуса («Мастер на все руки»)."""
+        if opts.get("pal"):
+            return opts["pal"].get("mod") or 0
         if not opts.get("is_pc"):
-            return 0
+            return (opts.get("mon_spells") or {}).get("mod") or 0          # существо из бестиария: модификатор из статблока
         calc, sa = opts["ch"]["calc"], opts.get("spell_attack")
         if sa:
             opts["spell_attack"] = with_mod(opts, dict(sa))
         from turntables import hero_gifts
         own = with_mod(opts, hero_gifts.nums(calc, "counterspell", "slot")) or opts.get("spell_attack") or {}
         m, prof = own.get("mod") or 0, calc.get("prof_n", 2)
-        return m + (prof if MC.sub_lv(calc, "wizard", "abjuration") >= 10 else prof // 2 if MC.lv(calc, "bard") >= 2 else 0)
+        return m + (prof if MC.sub_lv(calc, "wizard", "abjuration", "Улучшенное ограждение") >= 10 else prof // 2 if MC.lv(calc, "bard", "Мастер на все руки") >= 2 else 0)
 
     def weapon_save(w):
         """«Сл 13 ЛОВ» вместо бонуса атаки («Оружие дыхания», «Кислотный плевок») → спасбросок целей; половину урона при успехе

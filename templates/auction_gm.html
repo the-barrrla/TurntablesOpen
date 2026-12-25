@@ -1,0 +1,206 @@
+{% extends "base.html" %}
+{# Пульт торгов у Мастера (turntables/auction.py → gm_page): лот на сцене, соперники, список лотов, новый лот #}
+{% from "_auction_ava.html" import ava, counter with context %}
+{% from "_item_pic_field.html" import pic_field with context %}
+{% block title %}{{ au.title }}{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('charwin.css') }}"><link rel="stylesheet" href="{{ asset('shop.css') }}"><link rel="stylesheet" href="{{ asset('auction.css') }}">{% endblock %}
+{% block live_cid %}{{ c.id }}{% endblock %}
+{% set open = au.status == 'open' %}
+{# цена, шаг, минимум, вид торгов — одинаковы у нового лота, вещи героя и правки #}
+{% macro money_fields(p, x=none, ph='половина цены') %}
+<div class="shp-f"><label for="{{ p }}-st">Начальная цена</label><input id="{{ p }}-st" name="start" maxlength="40" value="{{ x.start_t if x }}" placeholder="{{ ph }}"></div>
+<div class="shp-f"><label for="{{ p }}-sp">Шаг</label><input id="{{ p }}-sp" name="step" maxlength="40" value="{{ x.step_t if x }}" placeholder="сам"></div>
+<div class="shp-f"><label for="{{ p }}-fl">Тайный минимум</label><input id="{{ p }}-fl" name="floor" maxlength="40" value="{{ x.floor_t if x }}" placeholder="нет"></div>
+<div class="shp-f"><label for="{{ p }}-md">Торги</label><select data-ps-fluid id="{{ p }}-md" name="mode"><option value="open">Вслух</option><option value="sealed"{{ ' selected' if x and x.mode == 'sealed' }}>В конвертах</option></select></div>
+{% endmacro %}
+{% macro talk_fields(p, x=none) %}
+<div class="shp-f shp-all"><label for="{{ p }}-pi">Что говорит ведущий</label><input id="{{ p }}-pi" name="pitch" maxlength="300" value="{{ x.pitch if x }}" placeholder="Из личного собрания герцога!"></div>
+<div class="shp-f shp-all"><label for="{{ p }}-tr">Правда, видите только вы</label><input id="{{ p }}-tr" name="truth" maxlength="600" value="{{ x.truth if x }}" placeholder="Позолота, под ней латунь"></div>
+{% endmacro %}
+{% macro whisper(x, p) %}
+<form class="auc-line" id="{{ p }}-{{ x.id }}" data-auc-form="whisper" autocomplete="off"><input type="hidden" name="id" value="{{ x.id }}">
+  <div class="shp-f auc-w"><label for="{{ p }}-h-{{ x.id }}">Шепнуть герою</label><select data-ps-fluid id="{{ p }}-h-{{ x.id }}" name="hero">{% for h in heroes %}<option value="{{ h.id }}">{{ h.name }}</option>{% endfor %}</select></div>
+  <div class="shp-f"><label for="{{ p }}-t-{{ x.id }}">Что герой заметил</label><input id="{{ p }}-t-{{ x.id }}" name="text" maxlength="300" placeholder="Клеймо мастера сбито"></div>
+  <button class="btn btn-ghost">Шепнуть</button><p class="shp-err" role="alert"></p>
+</form>
+{% endmacro %}
+{% block content %}
+<section class="charwin cw2 turn-win shp auc auc-gm" id="auc-root" data-v="{{ v }}" data-state="{{ url_for('auction_state', aid=au.id) }}" data-url="{{ url_for('auction_edit', aid=au.id) }}"{% if desk %} data-lot="{{ desk.key }}"{% endif %}{% if desk and desk.live %} data-live="1"{% endif %}>
+  <header class="cw-head"><div class="cw-headline">
+      <h1>{{ icon('u-gavel') }} {{ au.title }} {{ help_q('auction') }}</h1>
+      <p class="cw-meta"><span class="shp-st{{ ' on' if open }}">{{ {'draft': 'Черновик, игроки не видят', 'open': 'Торги открыты', 'closed': 'Торги закрыты'}[au.status] }}</span></p>
+    </div>
+    <div class="cw-head-acts"><a class="btn btn-ghost" href="{{ url_for('auctions', cid=c.id) }}">{{ icon('u-chev-l') }} Аукционы</a></div></header>
+  <div class="cw-main">
+
+  {% if desk %}{% set d = desk %}{% set x = d.lot %}
+    <section class="auc-desk" aria-label="Лот на сцене">
+      <div class="auc-now">
+        <span class="auc-pic">{{ item_tile(x, x.pub.icon, 'lot', True) }}</span>
+        <div class="auc-name"><small>Лот {{ x.no }}{% if x.seller %}, продаёт {{ x.seller }}{% endif %}</small><h2>{{ x.name }}{% if x.qty > 1 %} ×{{ x.qty }}{% endif %}</h2><p class="muted">{{ x.tip }}</p></div>
+        <p class="auc-sum"><small>{% if d.sealed and d.live %}{{ 'Лучшая ставка' if d.bids else 'Начальная цена' }}{% elif x.status == 'sold' %}Продано{% elif d.lead %}Сейчас дают{% else %}Начальная цена{% endif %}</small><b>{{ d.price_t }}</b><span>{{ d.lead or 'ставок нет' }}</span></p>
+      </div>
+      {% if x.floor or x.truth or x.whispers %}<ul class="auc-secret">
+        {% if x.floor %}<li{% if not d.low %} class="good"{% endif %}>{{ icon('u-lock') }} Минимум {{ x.floor_t }}{{ ', ещё не дошли' if d.low else ', есть' }}</li>{% endif %}
+        {% if x.truth %}<li>{{ icon('u-eye') }} {{ x.truth }}</li>{% endif %}
+        {% for n, t in x.whispers %}<li>{{ icon('u-chat') }} {{ n }}: {{ t }}</li>{% endfor %}
+      </ul>{% endif %}
+      {% if au.problem %}<p class="shp-wait" role="alert">{{ icon('u-warning') }} {{ au.problem }}</p>{% endif %}
+      {% if pub.paused %}<p class="shp-wait">{{ icon('u-pause') }} {{ pub.paused }}</p>{% endif %}
+
+      {% if d.live %}
+      {% if not d.sealed or x.revealed %}{{ counter() }}{% endif %}
+      <div class="auc-btns">
+        {% if d.sealed and not x.revealed %}<button type="button" class="btn" data-auc='{"action": "reveal"}'{{ ' disabled' if not d.bids }}>{{ icon('u-mail') }} Вскрыть конверты</button>
+        {% elif au.count_at is not none %}<button type="button" class="btn" data-auc='{"action": "stop"}'>{{ icon('u-pause') }} Стоп</button>
+        {% else %}<button type="button" class="btn" data-auc='{"action": "count"}'{{ ' disabled' if pub.paused }}>Раз, два, три</button>{% endif %}
+        <button type="button" class="btn btn-ghost" data-auc='{"action": "hammer"}'{{ ' disabled' if (d.sealed and not x.revealed) or pub.paused }}>{{ icon('u-gavel') }} Молоток</button>
+        <button type="button" class="btn btn-ghost" data-auc='{"action": "unbid"}'{{ ' disabled' if not d.bids or pub.paused }}>Снять ставку</button>
+        <button type="button" class="btn btn-ghost" data-auc='{"action": "drop"}'{{ ' disabled' if pub.paused }}>Снять лот</button>
+      </div>
+      <p class="shp-err" role="alert"></p>
+      {% if foes %}
+      <ul class="auc-foes">
+        {% for f in foes %}{% set env = d.envelopes.get(('foe', f.id)) %}
+        <li class="{{ 'out' if f.passed }}{{ ' lead' if pub.lead and pub.lead.key == 'foe-' ~ f.id }}">{{ ava(f.face) }}
+          <div class="shp-what"><b>{{ f.name }}</b><small{% if f.over %} class="bad"{% endif %}>{{ 'сказал «пас»' if f.passed else f.tip }}</small></div>
+          {% if d.sealed %}{% if not x.revealed %}<form class="auc-env" id="auf-{{ d.key }}-{{ f.id }}" data-auc-form="foe_bid" autocomplete="off"><input type="hidden" name="foe" value="{{ f.id }}"><input id="auf-c-{{ d.key }}-{{ f.id }}" name="cp_t" value="{{ env or f.lim_t }}" placeholder="сумма" aria-label="В конверт: {{ f.name }}" required><button class="btn btn-ghost">{{ 'Заменить' if env else 'В конверт' }}</button></form>{% else %}<b class="auc-envs">{{ env or 'без конверта' }}</b>{% endif %}
+          {% else %}<button type="button" class="btn btn-ghost{{ ' auc-over' if f.over }}" data-auc='{{ {'action': 'foe_bid', 'foe': f.id, 'cp': d.next}|tojson }}'{{ ' disabled' if pub.paused or (pub.lead and pub.lead.key == 'foe-' ~ f.id) }}>{{ d.next_t }}</button>
+          <button type="button" class="btn btn-ghost" data-auc='{{ {'action': 'foe_pass', 'foe': f.id}|tojson }}' aria-pressed="{{ 'true' if f.passed else 'false' }}"{{ ' disabled' if pub.paused }}>Пас</button>{% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      {% for p in d.pools %}
+      <div class="auc-row auc-gmpool"><p>{{ icon('u-users') }} {{ 'Складчина' if p.status == 'ready' else 'Договариваются' }}: {% for r in p.rows %}{{ r.n }} до {{ r.t }}{{ ' (думает)' if not r.ok }}{{ ', ' if not loop.last }}{% endfor %}</p><button type="button" class="btn btn-ghost" data-auc='{{ {'action': 'pool_off', 'pool': p.id}|tojson }}'>Распустить</button></div>
+      {% endfor %}
+      <details class="auc-more" id="auc-tools"><summary>Ставка с голоса, слова ведущего, шёпот</summary>
+        <div class="auc-tools">
+        {% if not x.revealed %}<form class="auc-line" id="auv-{{ d.key }}" data-auc-form="voice" autocomplete="off">
+          <div class="shp-f auc-w"><label for="auv-w-{{ d.key }}">Кто ставит</label><select data-ps-fluid id="auv-w-{{ d.key }}" name="who">{% for h in heroes %}{% if h.id != x.seller_id %}<option value="pc-{{ h.id }}">{{ h.name }}, {{ h.purse }}</option>{% endif %}{% endfor %}{% for f in foes %}<option value="foe-{{ f.id }}">{{ f.name }}</option>{% endfor %}</select></div>
+          <div class="shp-f"><label for="auv-c-{{ d.key }}">Сколько</label><input id="auv-c-{{ d.key }}" name="cp_t" maxlength="40" placeholder="{{ d.next_t }}" required></div>
+          <button class="btn btn-ghost">Записать</button><p class="shp-err" role="alert"></p>
+        </form>{% endif %}
+        <form class="auc-line one" id="aul-{{ d.key }}" data-auc-form="line" autocomplete="off">
+          <div class="shp-f"><label for="aul-t-{{ d.key }}">Ведущий говорит на телевизоре</label><input id="aul-t-{{ d.key }}" name="text" maxlength="160" placeholder="Неужели никто не даст больше?"></div>
+          <button class="btn btn-ghost">Сказать</button><p class="shp-err" role="alert"></p>
+        </form>
+        {% if heroes %}{{ whisper(x, 'auw') }}{% endif %}
+        </div>
+      </details>
+      {% else %}
+      <p class="auc-say{{ ' good' if x.status == 'sold' }}" role="status">{% if x.status == 'sold' %}Продано: {{ x.won_t }}{% elif x.won.why == 'low' %}Не дошли до минимума{% elif x.won.why == 'none' %}Ставок не было{% else %}Лот снят{% endif %}</p>
+      {% set next = lots|selectattr('status', 'equalto', 'wait')|first %}
+      <div class="auc-btns">
+        {% if next %}<button type="button" class="btn" data-auc='{{ {'action': 'put', 'id': next.id}|tojson }}'>Дальше: {{ next.name }}</button>{% endif %}
+        {% if x.won.why == 'low' %}<button type="button" class="btn btn-ghost" data-auc='{{ {'action': 'sell', 'id': x.id}|tojson }}'>Продать за {{ d.price_t }}</button>{% endif %}
+        {% if x.status == 'passed' %}<button type="button" class="btn btn-ghost" data-auc='{{ {'action': 'put', 'id': x.id}|tojson }}'>Выставить снова</button>{% endif %}
+      </div>
+      <p class="shp-err" role="alert"></p>
+      {% endif %}
+    </section>
+  {% endif %}
+
+    <section>
+      <h2 class="stage-h">Лоты <small>{{ lots|length }}</small></h2>
+      <ul class="shp-rows auc-lots">
+        {% for x in lots %}
+        <li class="{{ 'now' if x.status == 'live' else 'out' if x.status == 'sold' }}">
+          <span class="shp-ic">{{ item_tile(x, x.pub.icon, 'lot', True) }}</span>
+          <div class="shp-what"><b>{{ x.name }}{% if x.qty > 1 %} ×{{ x.qty }}{% endif %}</b><small>{% if x.seller %}продаёт {{ x.seller }}, {% endif %}{{ x.tip }}</small></div>
+          <p class="auc-end"><small>{{ {'sold': 'продано', 'passed': 'не продан', 'live': 'на сцене'}.get(x.status, 'в конвертах' if x.mode == 'sealed' else 'начальная') }}</small><b>{{ x.won_t if x.status == 'sold' else x.start_t }}</b></p>
+          {% if x.status in ('wait', 'passed') %}<button type="button" class="btn btn-ghost" data-auc='{{ {'action': 'put', 'id': x.id}|tojson }}'{% if not open or (desk and desk.live) %} disabled{% endif %}>Выставить</button>
+          <details class="shp-more" id="aue-{{ x.id }}"><summary>Изменить</summary>
+            <form class="auc-edit" id="auef-{{ x.id }}" data-auc-form="lot_save" autocomplete="off"><input type="hidden" name="id" value="{{ x.id }}">
+              <div class="shp-fields">
+                {% if not x.seller %}<div class="shp-f shp-all"><label for="aue-{{ x.id }}-n">Игроки видят как</label><input id="aue-{{ x.id }}-n" name="name" maxlength="80" value="{{ x.name }}"></div>{% endif %}
+                {{ money_fields('aue-' ~ x.id, x, '') }}
+                {{ talk_fields('aue-' ~ x.id, x) }}
+                {% if x.kind == 'deed' %}<div class="shp-f shp-all"><label for="aue-{{ x.id }}-g">Что узнает победитель</label><textarea id="aue-{{ x.id }}-g" name="gift" maxlength="1000" rows="2">{{ x.gift }}</textarea></div>{% endif %}
+                {% for f in foes %}<div class="shp-f"><label for="aue-{{ x.id }}-l{{ f.id }}">Предел: {{ f.name }}</label><input id="aue-{{ x.id }}-l{{ f.id }}" name="lim_{{ f.id }}" maxlength="40" value="{{ x.lims.get(f.id, '') }}" placeholder="{{ f.purse_t or 'без предела' }}"></div>{% endfor %}
+              </div>
+              <div class="auc-btns"><button class="btn">Сохранить</button><button type="button" class="btn btn-ghost" data-auc='{{ {'action': 'lot_del', 'id': x.id}|tojson }}'>Убрать лот</button></div>
+              <p class="shp-err" role="alert"></p>
+            </form>
+            {% if heroes %}{{ whisper(x, 'auh') }}{% endif %}
+          </details>{% endif %}
+        </li>
+        {% else %}<li class="auc-none muted">Лотов пока нет.</li>{% endfor %}
+      </ul>
+    </section>
+
+    <section>
+      <h2 class="stage-h">Новый лот</h2>
+      <form class="auc-add" id="auc-add" data-auc-form="lot_add" data-reset="1" autocomplete="off">
+        <div class="shp-f auc-thing"><label for="aua-n">Что выставить</label><input id="aua-n" name="name" maxlength="80" placeholder="Кольцо защиты, карта или своё" data-suggest="goods" data-suggest-list="auc-goods" data-suggest-typed required></div>
+        <div class="shp-f"><label for="aua-q">Сколько</label><input id="aua-q" name="qty" inputmode="numeric" maxlength="4" placeholder="1"></div>
+        <div class="shp-fields shp-all">{{ money_fields('aua') }}</div>
+        <details class="shp-more" id="aua-more"><summary>Своя вещь, подделка, слова ведущего</summary>
+          <div class="shp-fields">
+            <div class="shp-f"><label for="aua-s">Игроки видят как</label><input id="aua-s" name="shown" maxlength="80" placeholder="Кольцо защиты"></div>
+            <div class="shp-f"><label for="aua-k">Вид своей вещи</label><select data-ps-fluid id="aua-k" name="kind">{% for k, n in kinds %}<option value="{{ k }}"{{ ' selected' if k == 'gear' }}>{{ n }}</option>{% endfor %}</select></div>
+            <div class="shp-f"><label for="aua-r">Редкость</label><select data-ps-fluid id="aua-r" name="rarity"><option value="">Не указана</option>{% for k, n in rarities %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select></div>
+            {{ pic_field('', 'aua-pic') }}
+            {{ talk_fields('aua') }}
+            <div class="shp-f shp-all"><label for="aua-d">Описание</label><textarea id="aua-d" name="notes" maxlength="1000" rows="2"></textarea></div>
+            <div class="shp-f shp-all"><label for="aua-g">Что узнает победитель, если это не вещь</label><textarea id="aua-g" name="gift" maxlength="1000" rows="2"></textarea></div>
+            <div class="shp-checks shp-all"><label class="check"><input type="checkbox" id="aua-m" name="magic" value="1"> Магическая</label><label class="check"><input type="checkbox" id="aua-c" name="cursed" value="1"> Проклята (знает только Мастер)</label></div>
+          </div>
+        </details>
+        <div class="auc-btns shp-all"><button class="btn btn-ghost">{{ icon('u-plus') }} Добавить лот</button></div>
+        <p class="shp-err shp-all" role="alert"></p>
+      </form>
+      {% if bags %}
+      <details class="auc-more" id="auc-bag"><summary>{{ icon('u-backpack') }} Вещь отряда</summary>
+        <form class="auc-add" id="auc-hero" data-auc-form="lot_hero" data-reset="1" autocomplete="off">
+          <div class="shp-f auc-thing"><label for="auh-i">Вещь из сумки</label><select data-ps-fluid id="auh-i" name="item">{% for n, items in bags %}<optgroup label="{{ n }}">{% for i in items %}<option value="{{ i.id }}">{{ i.name }}{% if i.qty > 1 %} ×{{ i.qty }}{% endif %}</option>{% endfor %}</optgroup>{% endfor %}</select></div>
+          <div class="shp-f"><label for="auh-q">Сколько</label><input id="auh-q" name="qty" inputmode="numeric" maxlength="4" placeholder="1"></div>
+          <div class="shp-fields shp-all">{{ money_fields('auh', none, '50 зм') }}</div>
+          <div class="auc-btns shp-all"><button class="btn btn-ghost">{{ icon('u-plus') }} Добавить лот</button></div>
+          <p class="shp-err shp-all" role="alert"></p>
+        </form>
+      </details>
+      {% endif %}
+    </section>
+
+    <section>
+      <h2 class="stage-h">Соперники <small>{{ foes|length }}</small></h2>
+      {% if foes %}<ul class="auc-foes auc-rivals">
+        {% for f in foes %}<li>{{ ava(f.face) }}<div class="shp-what"><b>{{ f.name }}</b><small>{% if f.npc_name %}{{ f.npc_name }}{{ ', ' if f.left }}{% endif %}{% if f.left %}осталось {{ f.left }}{% endif %}</small></div>
+          <div class="shp-f"><label for="aup-{{ f.id }}">Деньги на вечер</label><input id="aup-{{ f.id }}" data-auc-purse="{{ f.id }}" value="{{ f.purse_t }}" placeholder="без предела" autocomplete="off"></div>
+          <button type="button" class="icon-btn" data-auc='{{ {'action': 'foe_del', 'foe': f.id}|tojson }}' aria-label="Убрать: {{ f.name }}">{{ icon('u-close') }}</button></li>{% endfor %}
+      </ul>{% endif %}
+      <form class="auc-newfoe" id="auc-foe" data-auc-form="foe_add" data-reset="1" autocomplete="off">
+        <div class="shp-f"><label for="auo-n">Имя для игроков</label><input id="auo-n" name="name" maxlength="60" placeholder="Леди Морвен"></div>
+        {% if npcs %}<div class="shp-f"><label for="auo-c">Или НПС кампании</label><select data-ps-fluid id="auo-c" name="npc"><option value="">Не выбран</option>{% for n in npcs %}<option value="{{ n.id }}">{{ n.name }}</option>{% endfor %}</select></div>{% endif %}
+        <div class="shp-f"><label for="auo-l">Силуэт</label><select data-ps-fluid id="auo-l" name="look">{% for k, n in looks %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select></div>
+        <div class="shp-f"><label for="auo-p">Деньги на вечер</label><input id="auo-p" name="purse" maxlength="40" placeholder="без предела"></div>
+        <button class="btn btn-ghost">{{ icon('u-plus') }} Добавить</button>
+        <p class="shp-err shp-all" role="alert"></p>
+      </form>
+    </section>
+
+    <section>
+      <h2 class="stage-h">Настройки</h2>
+      <div class="auc-set">
+        <div class="shp-f"><label for="aut-t">Название</label><input id="aut-t" data-auc-set="title" value="{{ au.title }}" maxlength="120" autocomplete="off"></div>
+        <div class="shp-f"><label for="aut-h">Кто ведёт</label><input id="aut-h" data-auc-set="host" value="{{ au.host }}" maxlength="60" placeholder="Мастер Орвик" autocomplete="off"></div>
+        <div class="shp-f"><label for="aut-p">Между «Раз» и «Два»</label><select data-ps-fluid id="aut-p" data-auc-set="pace">{% for n in paces %}<option value="{{ n }}"{{ ' selected' if n == au.pace }}>{{ n }} с</option>{% endfor %}</select></div>
+        <div class="shp-f"><span class="shp-lab">Телевизор</span><label class="switch"><input type="checkbox" id="aut-v" data-auc-set="tv"{{ ' checked' if au.tv }}><span class="slider"></span> Показывать зал</label></div>
+        <div class="shp-f"><span class="shp-lab">Каталог</span><label class="switch"><input type="checkbox" id="aut-c" data-auc-set="catalog"{{ ' checked' if au.catalog }}><span class="slider"></span> Виден игрокам</label></div>
+      </div>
+      {% if tv_note %}<p class="muted shp-note">{{ icon('u-tv') }} {{ tv_note }}</p>{% endif %}
+    </section>
+  </div>
+
+  <div class="charwin-actions shp-foot">
+    {% if open %}<button type="button" class="btn btn-ghost" data-auc='{"action": "close"}'{% if desk and desk.live %} data-sure="Закрыть торги? «{{ desk.lot.name }}» вернётся в список." data-sure-yes="Закрыть"{% endif %}>Закрыть торги</button>
+    {% if heroes %}<a class="btn btn-ghost" href="{{ url_for('auction', aid=au.id, hero=heroes[0].id) }}">{{ icon('u-eye') }} Окно игрока</a>{% endif %}
+    {% else %}<button type="button" class="btn" data-auc='{"action": "open"}'>Открыть торги</button>
+    <button type="button" class="btn btn-ghost shp-right" data-auc='{"action": "remove"}' data-sure="Удалить аукцион «{{ au.title }}» вместе с лотами?" data-sure-yes="Удалить">Удалить</button>{% endif %}
+    <p class="shp-err" role="alert"></p>
+  </div>
+</section>
+<script type="application/json" id="auc-goods">{{ {'goods': suggest}|tojson }}</script>
+<script src="{{ asset('auction.js') }}" defer></script>
+{% endblock %}

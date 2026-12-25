@@ -59,6 +59,7 @@
     if (Math.round(n) % 2) return [g.ox + (Math.floor((x - g.ox) / px) + .5) * px, g.oy + (Math.floor((y - g.oy) / py) + .5) * py];
     return [g.ox + rnd((x - g.ox) / px) * px, g.oy + rnd((y - g.oy) / py) * py];
   }
+  var SLACK = .02;                      // место фишки приходит округлённым: на дробной клетке край не должен цеплять соседнюю
   function spaceCells(g, x, y, size) {
     var out = [];
     if (isHex(g)) {
@@ -70,12 +71,22 @@
       return out.length ? out : [c0];
     }
     var n = SIZES[size] || 1, px = g.px, py = gpy(g);
-    var x0 = Math.floor((x - n * px / 2 - g.ox) / px + EPS), x1 = Math.floor((x + n * px / 2 - g.ox) / px - EPS);
-    var y0 = Math.floor((y - n * py / 2 - g.oy) / py + EPS), y1 = Math.floor((y + n * py / 2 - g.oy) / py - EPS);
+    var x0 = Math.floor((x - n * px / 2 - g.ox) / px + SLACK), x1 = Math.floor((x + n * px / 2 - g.ox) / px - SLACK);
+    var y0 = Math.floor((y - n * py / 2 - g.oy) / py + SLACK), y1 = Math.floor((y + n * py / 2 - g.oy) / py - SLACK);
     for (var cy = y0; cy <= Math.max(y0, y1); cy++) for (var cx = x0; cx <= Math.max(x0, x1); cx++) out.push([cx, cy]);
     return out;
   }
-  function gap(g, a, b, diag) {
+  function rise(g, e1, s1, e2, s2) {          // разница высот двух существ в клетках «от края до края»: 0 — на одной высоте, 1 — одно прямо над другим
+    var ft = g.ft || 5, a = (e1 || 0) / ft, b = (e2 || 0) / ft;
+    return Math.max(0, b - a - Math.max(1, SIZES[s1] || 1) + 1, a - b - Math.max(1, SIZES[s2] || 1) + 1);
+  }
+  function lift(d, up, diag) {               // расстояние по земле вместе с высотой: она считается как ещё одна диагональ
+    if (!up) return d;
+    if (diag === '5105') return Math.max(d, up) + Math.floor(Math.min(d, up) / 2);
+    return diag === 'euclid' ? Math.sqrt(d * d + up * up) : Math.max(d, up);
+  }
+  function gap(g, a, b, diag, up) {
+    if (up) return lift(gap(g, a, b, diag), up, diag);
     if (isHex(g)) { var m = Infinity; a.forEach(function (p) { b.forEach(function (q) { m = Math.min(m, cellsDist(g, p, q)); }); }); return m; }
     function ext(l, i) { var v = l.map(function (c) { return c[i]; }); return [Math.min.apply(null, v), Math.max.apply(null, v)]; }
     var ax = ext(a, 0), ay = ext(a, 1), bx = ext(b, 0), by = ext(b, 1);
@@ -212,7 +223,7 @@
   function aoePx(g, s) {
     var k = g.px / (g.ft || 5), a = (s.a || 0) * Math.PI / 180, size = (s.size || 0) * k;
     var out = {t: s.t, x: s.x, y: s.y, dx: Math.round(Math.cos(a) * 1e12) / 1e12, dy: Math.round(Math.sin(a) * 1e12) / 1e12};
-    if (s.t === 'sphere' || s.t === 'cylinder') out.r = size;
+    if (s.t === 'sphere' || s.t === 'cylinder') out.r = size + (s.pad || 0) * k;          // pad — от края фишки, с которой область ездит
     else if (s.t === 'line') { out.l = size; out.hw = (s.w || 5) * k / 2; }
     else if (s.t === 'cube') { out.l = size; out.hw = size / 2; }
     else { out.l = size; out.hw = null; }
@@ -224,6 +235,25 @@
     var along = vx * p.dx + vy * p.dy, perp = Math.abs(vx * p.dy - vy * p.dx);
     if (along < -EPS || along > p.l + EPS) return false;
     return perp <= (p.hw == null ? along / 2 : p.hw) + EPS;
+  }
+  function auraCells(g, space, ft, diag) {          // клетки не дальше ft футов от пространства фишки — тем же счётом, что и расстояние между фишками
+    var xs = space.map(function (c) { return c[0]; }), ys = space.map(function (c) { return c[1]; }), n = Math.ceil(ft / (g.ft || 5)) + 1, out = [];
+    if (g.type !== 'square' || n > 60) return out;
+    for (var y = Math.min.apply(null, ys) - n; y <= Math.max.apply(null, ys) + n; y++) for (var x = Math.min.apply(null, xs) - n; x <= Math.max.apply(null, xs) + n; x++)
+      if (feet(g, gap(g, space, [[x, y]], diag)) <= ft) out.push([x, y]);
+    return out;
+  }
+  function edges(g, cells) {          // обвод набора клеток: только внешние стороны
+    var has = {}, w = g.px, h = gpy(g), d = '';
+    cells.forEach(function (c) { has[key(c)] = 1; });
+    cells.forEach(function (c) {
+      var x = g.ox + c[0] * w, y = g.oy + c[1] * h;
+      if (!has[(c[0]) + ',' + (c[1] - 1)]) d += 'M' + x + ' ' + y + 'h' + w;
+      if (!has[(c[0]) + ',' + (c[1] + 1)]) d += 'M' + x + ' ' + (y + h) + 'h' + w;
+      if (!has[(c[0] - 1) + ',' + c[1]]) d += 'M' + x + ' ' + y + 'v' + h;
+      if (!has[(c[0] + 1) + ',' + c[1]]) d += 'M' + (x + w) + ' ' + y + 'v' + h;
+    });
+    return d;
   }
   function aoeCells(g, s, rule, n) {
     if (g.type !== 'square') return [];
@@ -247,8 +277,8 @@
     return out;
   }
   root.VTTGeom = {EPS: EPS, SIZES: SIZES, isHex: isHex, key: key, cellOf: cellOf, cellCenter: cellCenter, neighbors: neighbors, metric: metric,
-    cellsDist: cellsDist, feet: feet, snap: snap, spaceCells: spaceCells, gap: gap, lineCells: lineCells, pathCells: pathCells, pathCost: pathCost, astar: astar,
+    cellsDist: cellsDist, feet: feet, snap: snap, spaceCells: spaceCells, gap: gap, rise: rise, lift: lift, lineCells: lineCells, pathCells: pathCells, pathCost: pathCost, astar: astar,
     inShape: inShape, fogClosed: fogClosed, shapeCenter: shapeCenter,
     segHit: segHit, spaceOffs: spaceOffs, stepWall: stepWall, pathWall: pathWall, segDist: segDist,
-    aoePx: aoePx, aoeHas: aoeHas, aoeCells: aoeCells};
+    aoePx: aoePx, aoeHas: aoeHas, aoeCells: aoeCells, auraCells: auraCells, edges: edges};
 })(typeof window !== 'undefined' ? window : globalThis);

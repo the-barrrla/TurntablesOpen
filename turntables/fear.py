@@ -11,6 +11,7 @@ import re
 
 from flask import abort, redirect, request, url_for
 
+from turntables import auras
 from turntables import tracker as T
 
 LEVELS = [("Жутко", 10), ("Страшно", 13), ("Невыносимо", 17)]
@@ -31,6 +32,9 @@ def install(a):
             for m in a.load_char_state(ch["id"]).get("marks") or []:
                 if "frightened" in (m.get("ci") or "").split(","):
                     immune = immune or (m.get("t") or "").split(":")[0]
+            ward = auras.ward(ch, "frightened")
+            if ward and ward["sure"]:                     # «Аура храбрости» паладина рядом
+                immune = immune or ward["name"]
             for line in ((ch["calc"].get("fx") or {}).get("immune")) or []:
                 if CANT.search(str(line)):
                     immune = immune or str(line)

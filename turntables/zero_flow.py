@@ -144,7 +144,7 @@ def options(rules=None):
     """Из чего игрок выбирает записку: классы и расы с подрасами (для страницы игрока). Выключенных в кампании рас нет."""
     return {
         "class": [{"id": c["id"], "name": c["name"], "desc": c["desc"], "meta": f"к{c['hit_die']} · {c['primary']}"}
-                  for c in dnd_data.CLASSES],
+                  for c in dnd_data.CLASSES if not c.get("off") and not (rules and book_rules.class_off(rules, c["id"]))],
         "race": [{"id": r["id"], "name": r["name"], "desc": r["desc"], "group": dnd_data.RARITY[r["rarity"]],
                   "sub_title": r.get("subraces_label") or "Подраса",
                   "subs": [{"id": s["id"], "name": s["name"], "short": sub_short(r, s), "desc": s.get("desc", "")}
@@ -465,7 +465,7 @@ def install(a):
                 out["sealed"][k] = {"value": s["value"], "sub": s["sub"], "label": label(k, s["value"], s["sub"])}
         if kind:
             who, rows = expected(r), slips(cid, kind)
-            out.update(total=len(who), turn=uid in who, round=(info(r).get("round") or {}).get(kind, 1),
+            out.update(total=len(who), turn=uid in who, vessel=vessel(c, r), round=(info(r).get("round") or {}).get(kind, 1),
                        thrown=sum(1 for s in rows if s["state"] in ON_TABLE))
             if out["turn"]:
                 s = slip_of(cid, kind, uid)
@@ -495,7 +495,7 @@ def install(a):
             if phase not in ("class", "class_open") else []
         if kind:
             rows = slips(cid, kind)
-            out.update(kind=kind, total=len(expected(r)), round=(info(r).get("round") or {}).get(kind, 1),
+            out.update(kind=kind, total=len(expected(r)), vessel=vessel(c, r), round=(info(r).get("round") or {}).get(kind, 1),
                        thrown=sum(1 for s in rows if s["state"] in ON_TABLE), forbid=not allowed(r, kind))
             if phase in OPEN:
                 table, groups = [s for s in rows if s["pos"] is not None], conflicts(rows) if out["forbid"] else {}
@@ -537,10 +537,15 @@ def install(a):
         return {"name": person["username"], "gender": ritual_live.seat_gender(known) if known is not None else people_names.gender(person["username"]),
                 "step": step, "icon": icon, "done": done, "ready": state == "approved"}
 
+    def vessel(c, r):
+        """Куда бросают записки на этом проведении: «Случайно» выбирает один раз и держится до следующего."""
+        return session_zero.pick(session_zero.settings(c)["vessel"], session_zero.VESSELS, "vessel", c["id"], r["started"])
+
     def room_state(c, r):
         """Комната создания героев для телевизора (static/zero-room.js): места игроков и общий знак."""
         cid, z, sign = c["id"], session_zero.settings(c), (c["sign"] if "sign" in c.keys() else "") or ""
-        out = {"phase": r["phase"], "rev": r["rev"], "title": a.campaign_title(c), "room": z["room"], "sign_id": sign,
+        out = {"phase": r["phase"], "rev": r["rev"], "title": a.campaign_title(c),
+               "room": session_zero.pick(z["room"], session_zero.hero_rooms(), "room", cid, r["started"]), "sign_id": sign,
                "sign_def": ritual_live.drawn_signs(db(), sign), "divisions": DIVISIONS,
                "players": [dict(seat(cid, p, z["mystery"]), id=f"s{n}") for n, p in enumerate(party(cid))]}
         if r["phase"] == "cards":
@@ -561,6 +566,7 @@ def install(a):
         cid, d, rows = c["id"], info(r), slips(c["id"], kind)
         out = {"phase": r["phase"], "rev": r["rev"], "kind": kind, "title": a.campaign_title(c),
                "sign": str(app.jinja_env.globals["camp_sign"](c)),       # знак кампании — картинкой, как в шаблонах
+               "vessel": vessel(c, r),
                "total": len(expected(r)), "thrown": sum(1 for s in rows if s["state"] in ON_TABLE),
                "round": (d.get("round") or {}).get(kind, 1), "level": level_of(cid),
                "strip": sorted(label("class", s["value"]) for s in slips(cid, "class") if s["state"] == "accepted") if kind == "race" else [],
@@ -657,7 +663,7 @@ def install(a):
         mine, opened = slip_of(cid, kind, uid), r["phase"] in OPEN
         if request.form.get("action") == "take":
             if opened or mine is None or mine["state"] != "thrown":
-                return refuse("Записку уже не достать: чашу перемешали.")
+                return refuse("Записку уже не достать: записки перемешали.")
             db().execute("UPDATE zero_slip SET state = 'draft' WHERE id = ?", (mine["id"],))
             write(r, event={"type": "take"})
             db().commit()
@@ -675,6 +681,8 @@ def install(a):
         value, sub = request.form.get("value", ""), request.form.get("sub", "")
         if not valid(kind, value, sub):
             return refuse("Такой записки не бывает: выберите " + ("класс" if kind == "class" else "расу и её разновидность") + ".", 400)
+        if kind == "class" and book_rules.class_off(a.campaign_rules(cid), value):
+            return refuse("Этот класс Мастер в кампании выключил: выберите другой.", 400)
         if kind == "race" and book_rules.race_off(a.campaign_rules(cid), value, sub):
             return refuse("Эту расу Мастер в кампании выключил: выберите другую.", 400)
         if opened and mine is not None and mine["state"] == "folded":
@@ -684,7 +692,7 @@ def install(a):
         if opened and not folding(r, kind):
             return refuse("Экран ещё тянет жребий.")
         if not opened and mine is not None and mine["state"] == "thrown":
-            return refuse("Ваша записка уже в чаше. Чтобы переписать, сначала достаньте её.")
+            return refuse("Вы уже бросили записку. Чтобы переписать, сначала достаньте её.")
         why = blocked(r, kind, uid).get(value)
         if why:
             return refuse("Это выбрать нельзя: " + why + ".")
@@ -741,7 +749,7 @@ def install(a):
                     return refuse("Чашу уже перемешали.")
                 thrown = [s for s in rows if s["state"] == "thrown"]
                 if not thrown:
-                    return refuse("В чаше пока нет ни одной записки.")
+                    return refuse("Пока не брошено ни одной записки.")
                 db().execute("DELETE FROM zero_slip WHERE cid = ? AND kind = ? AND state != 'thrown'", (cid, kind))
                 order = list(range(len(thrown)))
                 secrets.SystemRandom().shuffle(order)
@@ -753,7 +761,7 @@ def install(a):
                       opened=dict(d.get("opened") or {}, **{kind: time.time()}),
                       count=dict(d.get("count") or {}, **{kind: len(thrown)}))
             elif phase not in OPEN:
-                return refuse("Сначала перемешайте чашу.")
+                return refuse("Сначала перемешайте записки.")
             elif reveal_left(r) > 0:
                 return refuse("Записки ещё раскрываются на экране.")
             else:

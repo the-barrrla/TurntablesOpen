@@ -1,0 +1,137 @@
+/* Напарники (turntables/sidekicks.py): окно «Сделать напарником», карточка на «Отряде», лист напарника. */
+.modal.pal-dlg { width: min(50rem, calc(100vw - 24px)); }
+.pal-h { display: flex; flex-wrap: wrap; align-items: center; gap: .1em .7em; margin-bottom: var(--sp-5); padding-right: 3rem; position: relative; }
+.pal-h > .ic { width: 1.9rem; height: 1.9rem; color: var(--accent2); }
+.pal-h h2 { margin: 0; }
+.pal-h > span { color: var(--muted); font: var(--fs-lg) var(--font-ui); }
+.pal-h > .rq-dlg-x { position: absolute; right: 0; top: 0; }
+.pal-cls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-4); }
+.pal-card { position: relative; display: grid; align-content: start; gap: .35em; margin: 0; padding: var(--sp-5); border: var(--border-w) solid; border-radius: var(--r-lg); }
+.pal-card > .ic { width: 2rem; height: 2rem; color: var(--accent2); }
+.pal-card > b { font: 700 var(--fs-xl) var(--font-head); }
+.pal-card > span { color: var(--muted); font: var(--fs-md) / 1.4 var(--font-ui); }
+.pal-form .pal-card > input { position: absolute; top: var(--sp-4); right: var(--sp-4); margin: 0; }
+.pal-role { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: var(--sp-3); margin-top: var(--sp-4); }
+.pal-role > .plate, .pal-chips > .plate { display: flex; align-items: center; gap: var(--sp-3); margin: 0; min-height: var(--touch); padding: var(--sp-2) var(--sp-4); box-sizing: border-box; border: var(--border-w) solid; border-radius: var(--r-md); font-family: var(--font-ui); }
+.pal-role small { display: block; color: var(--muted); }
+.pal-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-4) var(--sp-5); margin-top: var(--sp-5); }
+.pal-2:not(:has(> *)) { display: none; }
+.pal-2.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.pal-2.three > .pal-f { grid-column: 1 / -1; }
+.pal-2 > label, .pal-pick { display: grid; gap: .35em; align-content: start; margin: 0; min-width: 0; color: var(--muted); font: var(--fs-md) var(--font-ui); }
+.pal-2 :is(input, select, .ps), .pal-pick input { width: 100%; box-sizing: border-box; min-height: var(--touch); margin: 0; }
+.pal-f { display: grid; grid-template-columns: minmax(0, 1fr); gap: .35em; align-content: start; min-width: 0; }
+.pal-lbl { color: var(--muted); font: var(--fs-md) var(--font-ui); }
+.pal-sel > summary { display: flex; align-items: center; gap: .6em; min-height: var(--touch); padding: 0 var(--sp-4); box-sizing: border-box; border: var(--border-w) solid var(--field-line); border-radius: var(--r-sm); background: var(--input);
+  color: var(--text); font: var(--fs-md) var(--font-ui); list-style: none; cursor: pointer; }
+.pal-sel > summary::-webkit-details-marker { display: none; }
+.pal-sel > summary::before { content: none; }
+.pal-sel > summary > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pal-sel > summary::after { content: ""; flex: none; width: .4em; height: .4em; margin-top: -.2em; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.pal-sel[open] > summary::after { margin-top: .25em; transform: rotate(-135deg); }
+/* плашки одной ширины: метки стоят столбцами, а не лесенкой */
+.pal-chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 11.5rem), 1fr)); gap: var(--sp-2) var(--sp-3); margin-top: var(--sp-4); }
+.pal-chips > :is(p, h3) { grid-column: 1 / -1; margin: 0; }
+.pal-chips > h3 { color: var(--muted); font: var(--fs-md) var(--font-ui); }
+.pal-chips > .plate + h3 { margin-top: var(--sp-3); }
+[data-pal-body] { display: none; }
+.pal-2:has(.pal-sel[open]) + [data-pal-body] { display: grid; }
+.pal-sum { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-4); margin: var(--sp-6) 0 var(--sp-5); }
+.pal-sum > div { min-width: 0; }
+.pal-sum dt { color: var(--muted); font: var(--fs-md) var(--font-ui); }
+.pal-sum dd { margin: .1em 0 0; font: 700 var(--fs-3xl) / 1.15 var(--font-head); font-variant-numeric: lining-nums; color: var(--accent2); white-space: nowrap; }
+.pal-sum dd.low { color: var(--red); }
+.pal-sum i { font-style: normal; font-size: .75em; color: var(--muted); }
+.pal-sum small { margin-left: .3em; color: var(--muted); font: var(--fs-md) var(--font-ui); }
+.pal-gear { margin: var(--sp-4) 0; }
+.pal-gear > summary { min-height: var(--touch); display: flex; align-items: center; font: 600 var(--fs-md) var(--font-ui); color: var(--accent2); cursor: pointer; }
+.pal-gear > .pal-2 { margin-top: 0; }
+.pal-foot { justify-content: flex-end; margin-top: var(--sp-5); }
+.pal-form > .pal-foot { position: sticky; bottom: calc(-1 * var(--sp-5)); z-index: 2; margin-bottom: calc(-1 * var(--sp-5)); padding: var(--sp-4) 0 var(--sp-5); border-top: var(--border-w) solid var(--hairline); background: var(--panel); }      /* раскрытый список оружия длинный, а «Взять в отряд» всегда под рукой */
+.pal-err { display: flex; align-items: center; gap: .5em; margin: var(--sp-4) 0 0; color: var(--red); font-family: var(--font-ui); }
+.pal-err[hidden] { display: none; }
+
+/* карточка и лист */
+.pal-acts { list-style: none; margin: 0; padding: 0; }
+.pal-act { display: grid; grid-template-columns: 1.6rem minmax(0, 1fr) auto; gap: .2rem var(--sp-5); align-items: center; padding: var(--sp-4) 0; border-top: var(--border-w) solid var(--hairline); }
+.pal-act:first-child { border-top: 0; }
+.pal-act > .ic { width: 1.5rem; height: 1.5rem; color: var(--accent2); }
+.pal-act > div { display: grid; gap: .15em; min-width: 0; }
+.pal-act b { font-size: var(--fs-lg); }
+.pal-act span { color: var(--muted); font: var(--fs-md) / 1.4 var(--font-ui); }
+.pal-act > .btn { min-width: 6.5rem; justify-content: center; }
+.pal-note { display: flex; align-items: center; gap: .5em; margin: var(--sp-3) 0; font: 600 var(--fs-md) var(--font-ui); }
+.pal-note.bad { color: var(--red); }
+.pal-hd { display: flex; flex-wrap: wrap; align-items: end; gap: var(--sp-3) var(--sp-4); margin: var(--sp-4) 0; padding: var(--sp-4) var(--sp-5); border: var(--border-w) solid var(--accent); border-radius: var(--r-lg); }
+.pal-hd-t { flex: 1 1 12rem; display: flex; align-items: center; gap: var(--sp-3); min-height: var(--touch); }
+.pal-hd-t .ic { width: 1.6rem; height: 1.6rem; color: var(--accent2); }
+.pal-hd-t small { display: block; color: var(--muted); font: var(--fs-md) var(--font-ui); }
+.pal-hd label { display: grid; gap: .35em; margin: 0; color: var(--muted); font: var(--fs-md) var(--font-ui); }
+.pal-hd input { width: 8rem; min-height: var(--touch); margin: 0; box-sizing: border-box; }
+.pal-turn { display: grid; gap: .35em; margin-top: var(--sp-4); }
+.pal-dlg-lead > .btn { margin: 0 0 var(--sp-4); }
+.pal-dlg-lead > .pal-sum { margin: var(--sp-4) 0; }
+.pal-dlg-lead > .pal-foot { margin-top: var(--sp-4); }
+.pal-dlg-lead .pal-foot { gap: var(--sp-3); }
+
+.pal-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4) var(--sp-6); margin: var(--sp-4) 0; }
+.pal-ava { flex: none; width: 7rem; height: 7rem; border-radius: 50%; object-fit: cover; border: 2px solid var(--accent); }
+.pal-who { flex: 1 1 16rem; min-width: 0; }
+.pal-who h1 { margin: 0; overflow-wrap: anywhere; }
+.pal-who p { margin: .2em 0 0; color: var(--muted); font: var(--fs-lg) var(--font-ui); }
+.pal-btns { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
+.pal-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-5); }
+.pal-page > *, .pal-page > .pal-live > *, .pal-grid > .card { margin-block: 0; }
+.pal-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-5); align-items: start; }
+.pal-ab :is(td, th:not(:first-child)) { text-align: center; }
+.pal-ab th:first-child { text-align: left; }
+.pal-ab td.own, .pal-skills .own b { color: var(--accent2); font-weight: 700; }
+.pal-kv { margin: var(--sp-4) 0 0; font-family: var(--font-ui); }
+.pal-kv > div { display: flex; gap: .6em; padding: .3em 0; border-top: var(--border-w) solid var(--hairline); }
+.pal-kv dt { flex: 0 0 9.5rem; color: var(--muted); }
+.pal-kv dd { margin: 0; min-width: 0; }
+.pal-skills { list-style: none; margin: 0; padding: 0; columns: 2 8.4rem; column-gap: var(--sp-6); font-family: var(--font-ui); }
+.pal-skills li { display: flex; justify-content: space-between; gap: .5em; padding: .3em 0; border-bottom: var(--border-w) solid var(--hairline); break-inside: avoid; color: var(--muted); }
+.pal-skills span { min-width: 0; overflow-wrap: anywhere; }
+.pal-skills .own { color: var(--text); }
+.pal-skills small { color: var(--accent2); }
+.pal-feats { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: var(--sp-4) var(--sp-6); }
+.pal-feats p { margin: .2em 0 0; color: var(--muted); font: var(--fs-md) / 1.45 var(--font-ui); }
+.pal-tag { margin-left: .4em; padding: .1em .6em; border-radius: var(--r-chip); background: var(--accent-soft); color: var(--accent2); font: 600 var(--fs-sm) var(--font-ui); white-space: nowrap; }
+.pal-spells { list-style: none; display: flex; flex-wrap: wrap; gap: .3em 1.2em; margin: 0; padding: 0; }
+.pal-h3 { margin: var(--sp-5) 0 var(--sp-2); color: var(--text); font: 600 var(--fs-lg) var(--font-ui); }
+.pal-n { margin-left: .4em; color: var(--muted); font-weight: 400; }
+.pal-n.ok { color: var(--accent2); }
+.pal-up { border-color: var(--accent); }
+.pal-lines { margin: 0 0 var(--sp-4); }
+.pal-gain { margin-bottom: var(--sp-4); }
+.pal-upf > .btn { margin-top: var(--sp-5); }
+.pal-circle > summary { min-height: var(--touch); display: flex; align-items: center; cursor: pointer; font: 600 var(--fs-md) var(--font-ui); }
+.pal-circle > .pal-chips { margin: 0 0 var(--sp-3); }
+.card-title small { color: var(--muted); font: var(--fs-md) var(--font-ui); }
+
+@media (max-width: 900px) { .pal-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 600px) {
+  .pal-cls, .pal-2, .pal-2.three { grid-template-columns: minmax(0, 1fr); }
+  .pal-h { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+  .pal-h > span { grid-column: 2; }
+  .pal-chips { grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.4rem), 1fr)); }
+  .pal-chips > .plate { gap: var(--sp-2); padding-inline: var(--sp-3); }
+  .pal-ab :is(th, td) { padding-inline: .3em; }                          /* четыре столбца влезают целиком, спасбросок не уезжает вбок */
+  .pal-ab th { font-size: var(--fs-xs); letter-spacing: 0; }
+  .pal-ab th[scope=row] { font-size: var(--fs-sm); }
+  .pal-skills { column-gap: var(--sp-5); font-size: var(--fs-md); }
+  .pal-card { grid-template-columns: 2rem minmax(0, 1fr); column-gap: .8em; padding: var(--sp-4); }
+  .pal-card > .ic { grid-row: 1 / 3; }
+  .pal-card > b { padding-right: 2rem; }
+  .pal-sum { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pal-act { gap: .4rem var(--sp-3); }
+  .pal-act > .btn { min-width: 0; }
+  .pal-ava { width: 5rem; height: 5rem; }
+  .pal-hd > .btn { flex: 1; }
+}
+@media (max-width: 360px) {        /* самый узкий телефон: имена характеристик и шапка таблицы — мельче, все четыре столбца видны */
+  .pal-ab :is(th, td) { padding-inline: .1em; }
+  .pal-ab th[scope=row] { font-size: var(--fs-xs); }
+  .pal-ab th:not([scope=row]) { hyphens: manual; overflow-wrap: anywhere; }
+}

@@ -32,7 +32,7 @@
   // бросок атаки: оружием, приёмом, действием существа или заклинанием с проверкой попадания (лучи — каждый своим к20, за столом)
   function rolls() { var n = nums(); return tab() === 'attack' ? !V.own && !saveAct() && !plain() : !!(n && n.atk && !(F.rays(spell()) > 1)); }
   function hitting() { return tab() === 'attack' ? !saveAct() && !plain() : rolls(); }
-  function contest() { return tab() === 'common' && /^(grapple|shove|disarm)$/.test(f.common.value); }
+  function contest() { return tab() === 'common' && /^(grapple|shove|disarm|overrun|tumble|climb|throw)$/.test(f.common.value); }
   function descOf() { var o = opt(); return o && o.dataset.desc || ''; }
   function kindItem() { var o = tab() === 'item' && opt(); return o ? JSON.parse(o.dataset.use) : null; }
   function mech() { var o = tab() === 'feature' && opt(); return o && o.dataset.mech ? JSON.parse(o.dataset.mech) : null; }
@@ -100,7 +100,7 @@
     var t = tab(), e = effect(), raw = '', add = 0, o = opt(), sv = saveAct();
     if (sv) raw = sv.dmg;
     else if (t === 'attack') { if (V.own) return parse(''); var A = alts(); raw = A.length ? (A[V.alt] || A[0]).dice : o && o.dataset.dmg || ''; }
-    else if (t === 'spell' && nums()) { var A2 = altsSp(); raw = e === 'heal' ? f.dataset.heal || f.dataset.spdice : e === 'damage' || nums().ask ? A2.length && V.alt ? A2[V.alt].dice : f.dataset.spdice : ''; add = +f.dataset.spmod || 0; }
+    else if (t === 'spell' && nums()) { var A2 = altsSp(); raw = e === 'heal' ? f.dataset.heal || f.dataset.spdice : e === 'damage' || nums().ask ? A2.length && V.alt ? A2[V.alt].dice : f.dataset.spdice : ''; add = (+f.dataset.spmod || 0) + (picked().length < 2 && !beams() && !darts() ? oneAdd() : 0); }
     else if (t === 'item' && o) { var u = kindItem(); raw = u && u.kind === e ? u.dice : ''; if (raw && u.up && !f.use_item.disabled) for (var k = 1; k < (V.useOk ? +f.use_n.value : 1); k++) raw += '+' + u.up; }        // жезл: каждый лишний заряд — круг выше
     else if (t === 'feature') raw = f.dataset.mechdice || '';
     var p = parse(raw); p.mod += add;
@@ -110,9 +110,13 @@
   var S = parse('');
   function setNum(v) { $('aw-n').value = v; amount(); }
   function amount() {                   // «Сколько» в форму: выпавшее + прибавка
-    var n = $('aw-n').value, v = n === '' ? '' : Math.max(0, +n + S.mod);
+    var n = $('aw-n').value, v = n === '' || darts() ? '' : Math.max(0, +n + S.mod);          // стрелы: здесь число одной, в форму — сумма у каждой цели (rows)
     if (f.amount.value !== String(v)) { f.amount.value = v; busy = true; f.amount.dispatchEvent(new Event('input', {bubbles: true})); busy = false; }
   }
+  // лучи («Мистический заряд», «Палящий луч»): сколько попало в каждого; «Удар стального ветра» — на каждую цель один
+  function beams() { var s = spell(), n = nums(), k = n ? F.rays(s) : 0; return k > 1 ? k : 0; }
+  // прибавка одной цели или одному лучу («Сияющая душа», «Родство со стихией»)
+  function oneAdd() { return tab() === 'spell' && nums() ? +f.dataset.spone || 0 : 0; }
   function darts() { var s = spell(), n = nums(); return n && n.darts ? n.darts + Math.max(0, F.slotLevel(s) - s.level) * (n.dartup || 1) : 0; }
 
   /* ---------- показать ---------- */
@@ -159,13 +163,15 @@
     $('atk-go').classList.toggle('btn-ghost', !!V.res);
     $('atk-manual').hidden = !rb || V.nf || !rolls() || V.multi || (!V.manual && !!V.res);
     text($('atk-manual'), V.manual ? 'Впишу к20' : 'Бросили без сайта: попал или промах');
-    var e = effect(), dn = darts();
+    var e = effect(), dn = darts() || beams();
     var ask = !!(nums() && nums().ask);           // «Усыпление»: бросок решает, скольких оно возьмёт
     var amt = rest && !direct && t !== 'common' && (e !== 'none' || ask) && (hit ? rb && (V.res === 'hit' || V.res === 'crit') : hasT && (P.length > 0 || !nT));
     show($('aw-res'), rb && (!!V.res || !!f.querySelector('.atk-result').textContent) || amt); $('aw-res').className = 'aw-res' + ($('aw-res').classList.contains('nt') ? ' nt' : '') + (rb && V.res ? ' is-' + V.res : '');
     show($('amount-fs'), amt);
     numbers(amt, e, dn, P);
     saves(rest && !direct && (!hit && t !== 'common' && (t !== 'attack' || !!plain()) || hit && t === 'spell' && (V.res === 'hit' || V.res === 'crit')) || rest && !!saveAct(), P, e);          // «Луч болезни»: сперва попасть, потом спасбросок от яда
+    oneTo(amt, P, e, dn);
+    all('.dmg-part[data-dice]').forEach(function (r) { if (r.dataset.dice) text(r.querySelector('label span'), 'Выпало на ' + (isCrit() && CRIT === 'dice' ? twice(r.dataset.dice) : r.dataset.dice) + r.dataset.more); });
     rows(amt || rest && V.gs && !V.ask && P.length > 0, P, e, dn);
     flags(amt, e);
     blast(rb, P);
@@ -197,6 +203,7 @@
     else if (t === 'feature' && o) meta = o.dataset.meta;
     else if (t === 'common') { meta = $('src-common').selectedOptions[0].dataset.short; var ti = tl && tl.querySelector('use'); if (ti) icon = ti.getAttribute('href').split('#')[1]; }
     else if (t === 'other' && !V.own) { meta = 'окружение или ловушка'; icon = 'u-trap'; }
+    var x2 = one && P.length === 1 && (t === 'attack' ? P[0].dataset.x2 : hitting() && P[0].dataset.x2s); if (x2) meta = (meta ? meta + ', ' : '') + x2 + ': сайт удвоит урон';          // снос или слабое место (turntables/break_tools.py)
     var pic = c.querySelector('.aw-pic'), own = t === 'item' && tl && tl.querySelector('.aw-ip');
     var html = own ? own.innerHTML : ic(icon); if (pic.dataset.h !== html) { pic.innerHTML = html; pic.dataset.h = html; }
     var tn = con ? (ctv && V.pick !== 't' ? nameOf(ctv) : '') : one && P.length === 1 && !tOpen ? nameOf(P[0].value) : '';
@@ -234,7 +241,8 @@
     counter(s);
   }
   /* «Контрзаклинание» и «Рассеивание магии»: круг чужого заклинания против своей ячейки. Последнее чужое заклинание этого боя
-     сайт знает сам (AWD.cast): этого раунда или прошлого. Удачное «Контрзаклинание» снимает то, что оно сделало. */
+     сайт знает сам (AWD.cast): этого раунда или прошлого. Удачное «Контрзаклинание» снимает то, что оно сделало.
+     Если это чужое «Контрзаклинание», c.then говорит, что выйдет: заклинание, которое оно прервало, сработает. */
   function counter(s) {
     var box = $('cs-level-field'), on = !!s && /^(counterspell|dispel-magic)$/.test(s.id), cs = s && s.id === 'counterspell'; box.hidden = !on; if (!on) return;
     var c = cs ? D.cast : null, last = $('cs-last'), lv = f.cs_level, slot = F.slotLevel(s), l = lv.value === '' ? null : +lv.value;
@@ -246,7 +254,7 @@
     var need = l !== null && l > slot, chk = $('cs-chk'); chk.hidden = !need; f.cs_d.disabled = !need;
     $('cs-op').textContent = (D.chk < 0 ? '− ' : '+ ') + Math.abs(D.chk || 0); var d = f.cs_d.value; $('cs-tot').textContent = d === '' ? '?' : +d + (D.chk || 0);
     V.cs = l === null ? '' : !need ? 'yes' : d === '' ? 'roll' : +d + (D.chk || 0) >= 10 + l ? 'yes' : 'no';
-    var say = l === null ? 'Не выше вашей ячейки — ' + (cs ? 'прервётся' : 'закончится') + ' само. Выше — понадобится проверка.' : V.cs === 'roll' ? 'Нужно ' + (10 + l) + ' или больше.' : V.cs === 'no' ? 'Не вышло: нужно ' + (10 + l) + '.' : !cs ? 'Закончится само, без броска.' : c ? 'Прервано. Сайт сам снимет урон и эффекты: «' + c.name + '».' : 'Прервано.';
+    var say = l === null ? 'Не выше вашей ячейки — ' + (cs ? 'прервётся' : 'закончится') + ' само. Выше — понадобится проверка.' : V.cs === 'roll' ? 'Нужно ' + (10 + l) + ' или больше.' : V.cs === 'no' ? 'Не вышло: нужно ' + (10 + l) + '.' : !cs ? 'Закончится само, без броска.' : c && c.then ? 'Прервано: ' + c.then + '.' : c ? 'Прервано. Сайт сам снимет урон и эффекты: «' + c.name + '».' : 'Прервано.';
     if (V.cs !== '' && V.cs !== 'roll' && !cs && need) say = V.cs === 'yes' ? 'Рассеяно.' : say;
     var n = $('cs-note'); n.className = 'aw-note' + (V.cs === 'yes' ? ' is-ok' : ''); text(n, say);
   }
@@ -290,10 +298,10 @@
 
   /* ---------- число ---------- */
   function numbers(on, e, dn, P) {
-    var was = S, t = tab(), A = t === 'spell' ? altsSp() : alts(), alt = $('aw-alt'); S = spec();
+    var was = S, t = tab(), ray = dn > 0 && beams() > 0, A = t === 'spell' ? altsSp() : alts(), alt = $('aw-alt'); S = spec();
     alt.hidden = !(on && !saveAct() && A.length > 1);
     if (!alt.hidden) { var h = A.map(function (a, i) { return '<button type="button" role="radio" data-a="alt" data-v="' + i + '" aria-checked="' + (i === V.alt) + '"><span>' + esc(a.n === a.dice ? a.dice : a.n) + (a.n === a.dice ? '' : '<small>' + esc(a.dice) + '</small>') + '</span></button>'; }).join(''); if (alt.dataset.h !== h) { alt.innerHTML = h; alt.dataset.h = h; } }
-    text($('aw-ah'), dn ? 'Стрелы' : {damage: 'Урон', heal: 'Лечение', temp: 'Временные хиты', none: 'Хиты'}[e]);
+    text($('aw-ah'), dn ? ray ? 'Попадания' : 'Каждая стрела' : {damage: 'Урон', heal: 'Лечение', temp: 'Временные хиты', none: 'Хиты'}[e]);
     var flat = !S.dice && S.mod > 0, inp = $('aw-n');
     if (on && flat && inp.value === '' && !V.flat) { V.flat = true; S.flat = S.mod; }
     if (flat) { var fl = S.mod; S = parse(''); if (on && V.flat && inp.value === '') inp.value = fl; }        // «урон 5»: бросать нечего, число уже стоит
@@ -304,7 +312,7 @@
     var bad = S.dice && inp.value !== '' && (+inp.value < S.lo || +inp.value > S.hi); $('aw-range').hidden = !bad;
     if (bad) text($('aw-range'), 'На ' + S.dice + ' выпадает от ' + S.lo + ' до ' + S.hi + '.' + (md ? ' ' + (S.mod < 0 ? '−' : '+') + Math.abs(S.mod) + ' сайт прибавит сам.' : ''));
     all('.dtype-field', $('amount-fs')).forEach(function (l) { l.hidden = e !== 'damage' || (dn > 0 || V.rowsOnly) && !!nums() && !!nums().dt; });
-    $('aw-nf').hidden = dn > 0 || V.rowsOnly; if (dn || V.rowsOnly) { $('aw-op').hidden = $('aw-eqs').hidden = $('aw-range').hidden = true; }
+    $('aw-nf').hidden = ray || V.rowsOnly; if (ray || V.rowsOnly) { $('aw-op').hidden = $('aw-eqs').hidden = $('aw-range').hidden = true; }
     var pre = f.querySelector('.dmg-parts'); show(pre, e === 'damage');
     if (on) amount(); else if (was.mod !== S.mod) amount();
   }
@@ -323,31 +331,46 @@
     $('gs-fields').hidden = !V.gsEdit && !!dc; text($('gs-edit'), V.gsEdit ? 'Готово' : 'Изменить'); $('gs-edit').hidden = !dc;
   }
 
-  /* ---------- строки целей: кто спасся, сколько каждому, стрелы ---------- */
+  /* ---------- прибавка одной из нескольких целей ---------- */
+  function oneTo(on, P, e, dn) {
+    var n = oneAdd(), box = $('aw-one'), keys = P.map(function (i) { return i.value; }); on = on && n > 0 && e === 'damage' && !dn && !V.diff && P.length > 1;
+    box.hidden = !on; f.one_to.disabled = !on; if (!on) return;
+    if (keys.indexOf(f.one_to.value) < 0) f.one_to.value = keys[0];
+    text($('aw-oneh'), 'Кому +' + n);
+    var L = $('aw-onet'), html = P.map(function (i) { return '<button type="button" role="radio" class="plate aw-chip" data-a="one" data-v="' + esc(i.value) + '" aria-checked="' + (i.value === f.one_to.value) + '">' + esc(nameOf(i.value)) + '</button>'; }).join('');
+    if (L.dataset.h !== html) { L.innerHTML = html; L.dataset.h = html; }
+  }
+  /* ---------- строки целей: кто спасся, сколько каждому, стрелы и лучи ----------
+     Лучу — свой бросок. Стрелы бьют разом, и бросок у них один на всех (Книга игрока, «Броски урона»): число стрелы × сколько их в цели. */
   function rows(on, P, e, dn) {
     var saved = V.gs && !V.ask, half = $('gs_half').value, base = f.amount.value === '' ? '' : +f.amount.value, keys = P.map(function (i) { return i.value; }), given = 0;
     keys.forEach(function (k) { given += V.dn[k] || 0; });
+    var ray = dn > 0 && beams() > 0, lone = keys.filter(function (k) { return V.dn[k]; })[0], share = !dn && +f.dataset.eachplus || 0, dart = dn > 0 && !ray, hit1 = $('aw-n').value === '' ? '' : Math.max(0, +$('aw-n').value + S.mod), more = f.one_to.disabled ? 0 : oneAdd();
     all('.aw-row', $('aw-rows')).forEach(function (r) {
       var k = r.dataset.k, yes = on && keys.indexOf(k) >= 0, calc = !!r.querySelector('.dmg-calc'), amt = r.querySelector('.t-amt'), hb = r.querySelector('.aw-half'), hi = hb.querySelector('input'), st = r.querySelector('.aw-stp'), per = r.querySelector('.aw-per'), got = r.querySelector('.aw-got');
       r.hidden = !(yes && (saved || V.diff || dn || calc || V.rowsOnly));
       hb.hidden = !saved; hi.disabled = !yes; if (!saved && !(V.keepHalf)) hi.checked = false;
-      var c = V.dn[k] || 0; st.hidden = !dn; per.hidden = !(dn && c);
-      if (dn) {
-        st.querySelector('output').textContent = c; var bt = st.querySelectorAll('button'); bt[0].disabled = !c; bt[1].disabled = given >= dn;
-        var d = parse(nums().dmg), pm = (+nums().mod || 0) * c, pi = per.querySelector('input');
-        text(per.querySelector('label span'), 'Выпало на ' + d.dice.replace(/^\d+/, function (n) { return n * c; })); text(per.children[1], '+ ' + pm);
+      var c = V.dn[k] || 0; st.hidden = !dn; per.hidden = !(ray ? c : share && yes);
+      if (dn) { st.querySelector('output').textContent = c; var bt = st.querySelectorAll('button'); bt[0].disabled = !c; bt[1].disabled = given >= dn || nums().rays === 5 && c > 0; }
+      if (dart) amt.value = !c ? (keys.length ? '0' : '') : hit1 === '' ? '' : hit1 * c + (k === lone ? oneAdd() : 0);
+      else if (ray || share && yes) {
+        var pi = per.querySelector('input'), d = ray ? F.times(parse(f.dataset.spdice).dice, c) : '', pm = ray ? (+f.dataset.spmod || 0) * c : share;
+        if (ray && k === lone) { pm += oneAdd(); if (f.dataset.spdie) d = F.plus(d, f.dataset.spdie); }          // прибавка одному лучу — первому, что попал
+        text(per.querySelector('label span'), ray ? 'Выпало на ' + d : 'Его доля'); text(per.children[1], '+ ' + pm);
         per.querySelector('b').textContent = pi.value === '' ? '?' : +pi.value + pm; per.children[1].hidden = per.children[2].hidden = !pm;
-        amt.value = !c ? (keys.length ? '0' : '') : pi.value === '' ? '' : +pi.value + pm;
+        amt.value = ray && !c ? (keys.length ? '0' : '') : pi.value === '' ? '' : +pi.value + pm;
       }
-      amt.hidden = !(V.diff || V.rowsOnly) || !!dn; amt.disabled = !yes; if (!yes) { amt.value = ''; }
-      var hurt = saved && hi.checked, val = amt.value !== '' ? +amt.value : base === '' ? '' : base;
+      amt.hidden = !(V.diff || V.rowsOnly) || !!dn || !!share; amt.disabled = !yes; if (!yes) { amt.value = ''; }
+      var hurt = saved && hi.checked, val = amt.value !== '' ? +amt.value : base === '' ? '' : base + (k === f.one_to.value ? more : 0);
       if (hurt && val !== '' && half !== 'all') val = half ? Math.floor(val / 2) : 0;
-      amt.placeholder = base === '' ? '—' : base; got.hidden = !!dn || e === 'none' || !(saved || calc) ; text(got, val === '' ? '—' : String(val));
+      amt.placeholder = base === '' ? '—' : base; got.hidden = dart ? !c : ray || e === 'none' || !(saved || calc); text(got, val === '' ? '—' : String(val));
     });
     var each = $('aw-each'), say = '', hv = base === '' ? '' : Math.floor(base / 2);
-    if (on && dn) say = given < dn ? 'Раздайте: осталось ' + (dn - given) + ' из ' + dn + '.' : dn > 1 ? 'Все ' + dn + ' розданы.' : '';
+    if (on && ray) say = given ? 'Попало: ' + given + ' из ' + dn + '.' : 'Сколько лучей попало в каждого — всего до ' + dn + '.';
+    else if (on && dn) say = given < dn ? 'Раздайте: осталось ' + (dn - given) + ' из ' + dn + '.' : dn > 1 ? 'Все ' + dn + ' розданы.' : '';
     else if (on && V.gs && V.ask && base !== '') say = 'Кто провалит: ' + base + '. Кто спасётся: ' + (half === 'all' ? base : half ? hv : 'ничего') + '.';
     else if (on && base !== '' && keys.length > 1 && !saved && !V.diff && e !== 'none') say = 'Каждому по ' + base + '.';
+    if (say && more && !dn) say += ' ' + nameOf(f.one_to.value) + ': ещё ' + more + '.';
     each.hidden = !say; text(each, say);
     $('aw-diff').hidden = !(on && !dn && !V.rowsOnly && keys.length > 1 && !(V.gs && V.ask) && e !== 'none'); text($('aw-diff'), V.diff ? 'Всем одинаково' : 'Кому-то другое число');
   }
@@ -401,7 +424,7 @@
     if ($('f-slot')) show($('f-slot'), t !== 'spell' || $('aw-slot-row').hidden);          // кнопки «Ячейка» уже есть — второго списка не нужно
     var spend = all('.aw-x[data-x=res] .aw-f').some(function (l) { return !l.hidden && !l.classList.contains('nt'); });
     var miss = V.res === 'miss', have = {eff: act && !miss && e === 'none' && !askEff() && t !== 'attack' && !fixed, aim: act && !needT() && !fixed && t !== 'attack', gs: act && !V.gs && !/heal|temp/.test(e) && t !== 'attack' && !hit && P.length > 0 && !fixed, cond: act && !miss && !fixed && !brief.cond, conc: !!c.conc && act && t !== 'attack' && !brief.conc && !fixed,
-      crit: hurt && !hit && !c.crit.disabled && !V.x.crit && !isCrit() && !V.gs, part: hurt && !darts(), def: hurt, res: act && t !== 'item' && spend && !brief.res, note: true};
+      crit: hurt && !hit && !c.crit.disabled && !V.x.crit && !isCrit() && !V.gs, part: hurt && !darts() && !beams(), def: hurt, res: act && t !== 'item' && spend && !brief.res, note: true};
     var some = [];
     all('#aw-addrow [data-a=add]').forEach(function (b) { var k = b.dataset.v, y = !!have[k] && !(V.x[k] && k !== 'part'); b.hidden = !y; if (y) some.push(k); });
     var row = $('aw-addrow'); show(row, some.length > 0); row.classList.toggle('open', !!V.more); row.querySelector('.aw-all').setAttribute('aria-expanded', String(!!V.more));
@@ -414,6 +437,8 @@
   function spends(auto) {               // что спишется: ячейка, счётчик, вещь
     var c = f.elements, L = [], t = tab();
     if (!auto || t !== 'spell') if (c.slot && !c.slot.disabled && c.slot.value) L.push(c.slot.value === 'pact' ? 'ячейка договора' : 'ячейка ' + c.slot.value + ' круга');
+    var hd = t === 'spell' && !auto && spell() && spell().name.toLowerCase() !== D.conc && (D.auto[spell().id] || {}).hd, lv = hd && c.slot ? (c.slot.value === 'pact' ? D.pact : +c.slot.value) || hd[2] : 0;
+    if (hd) lv = hd[0] + hd[1] * Math.max(0, lv - hd[2]), L.push(lv + ' ' + (lv === 1 ? 'кость' : lv < 5 ? 'кости' : 'костей') + ' хитов');          // магия крови
     if (c.res_idx && !c.res_idx.disabled && c.res_idx.value) L.push(c.res_idx.selectedOptions[0].dataset.name + ' −' + (c.res_n.value || 1));
     if (c.use_item && !c.use_item.disabled && c.use_item.value) L.push(c.use_item.selectedOptions[0].dataset.name + ' −' + (c.use_n.value || 1));
     return L.join(', ') + (auto && L.length ? '.' : '');
@@ -421,20 +446,21 @@
 
   /* ---------- «В лог», чего не хватает, главная кнопка ---------- */
   function todo(P, e, ctv) { return todoHit(P, e, ctv) || (boomed().length && f.boom_n.value === '' ? 'Впишите, сколько выпало на взрыв' : ''); }
+  function thrown() { var a = $('atk-d1'), b = $('atk-d2'); return a.value !== '' && (b.value !== '' || !b.offsetParent); }          // к20 уже вписан (или встал «Знамением»), осталось нажать кнопку
   function todoHit(P, e, ctv) {
     var t = tab();
     if (!V.src) return {attack: D.mon ? 'Выберите действие' : 'Выберите, чем бить', spell: 'Выберите заклинание', item: 'Выберите предмет', feature: 'Выберите умение', common: 'Выберите действие', other: 'Выберите, что происходит'}[t];
     if (V.pick) return V.pick === 't' ? 'Выберите цель' : 'Выберите заново или то же самое';
     if (f.classList.contains('feat-direct')) return '';
     if (V.own && !(t === 'attack' ? $('own-weapon') : $('own-any')).value.trim() && !f.desc.value.trim()) return t === 'attack' ? 'Впишите, чем бьёте' : 'Впишите, что это';
-    if (t === 'common') return contest() ? !ctv ? 'Выберите цель' : !f.ct_d1.value ? 'Впишите к20' : '' : f.common.value === 'help' && !f.help_ally.value ? 'Выберите, кому помогаете' : f.common.value === 'ready' && !f.ready_what.value ? 'Впишите, что сделаете' : '';
+    if (t === 'common') return contest() ? !ctv ? 'Выберите цель' : !f.ct_d1.value ? 'Впишите к20' : f.ct_d2 && !f.ct_d2.closest('label').hidden && !f.ct_d2.value ? 'Впишите второй к20' : '' : f.common.value === 'help' && !f.help_ally.value ? 'Выберите, кому помогаете' : f.common.value === 'ready' && !f.ready_what.value ? 'Впишите, что сделаете' : '';
     if (V.useAsk && !V.useOk) return 'Сколько зарядов потратить';
     var s = spell();
     if (s && s.id === 'counterspell') return V.cs === '' ? 'Впишите круг его заклинания' : V.cs === 'roll' ? 'Впишите к20' : '';
     if (wantT() && needT() && !P.length) return single() || t !== 'attack' && aim() !== 'area' && !V.gs ? 'Выберите цель' : 'Отметьте, кто в области';
-    if (hitting()) { if (!V.res) return V.manual || !rolls() || V.multi ? 'Отметьте, попали или нет' : 'Впишите к20'; if (V.res === 'miss') return ''; }
+    if (hitting()) { if (!V.res) return V.manual || !rolls() || V.multi ? 'Отметьте, попали или нет' : thrown() ? 'Нажмите «Бросить»' : 'Впишите к20'; if (V.res === 'miss') return ''; }
     if (e === 'none' && !(nums() && nums().ask) || nums() && nums().when && !P.length) return '';
-    if (darts()) { var g = 0, bad = false; P.forEach(function (i) { g += V.dn[i.value] || 0; if (V.dn[i.value] && !f.querySelector('[data-per="' + i.value + '"]').value) bad = true; }); return g < darts() ? 'Раздайте, сколько в кого' : bad ? 'Впишите, сколько выпало' : ''; }
+    if (darts() || beams()) { var g = 0, bad = false; P.forEach(function (i) { g += V.dn[i.value] || 0; if (V.dn[i.value] && !(darts() ? $('aw-n') : f.querySelector('[data-per="' + i.value + '"]')).value) bad = true; }); return beams() && !g ? 'Отметьте, сколько попало' : g < darts() ? 'Раздайте, сколько в кого' : bad ? 'Впишите, сколько выпало' : ''; }
     if (f.amount.value === '' && !P.every(function (i) { return (f.elements['amt_' + i.value] || {}).value; })) return S.dice ? 'Впишите, сколько выпало' : 'Впишите, сколько';
     return '';
   }
@@ -450,6 +476,7 @@
         if (darts() || V.diff || V.rowsOnly) { var dl = P.map(function (i) { var a = f.elements['amt_' + i.value]; return a && a.value !== '' && a.value !== '0' ? nameOf(i.value) + ': ' + a.value : ''; }).filter(Boolean); if (dl.length) { L.push(dl.join(', ') + ' ' + w); res = L[L.length - 1]; } }
         else if (f.amount.value !== '' || pt) { L.push((+f.amount.value + pt) + ' ' + w + (e === 'damage' && dt && !pt ? ' (' + dt + ')' : '')); res = (+f.amount.value + pt) + ' ' + (e === 'damage' ? (pt ? 'урона' : dt || 'урона') : 'хитов'); }
       }
+      if (!f.one_to.disabled && f.amount.value !== '' && V.res !== 'miss') L.push(nameOf(f.one_to.value) + ': ещё ' + oneAdd() + ' (' + f.dataset.sponame + ')');
       var bm = boomed(), bn = bm.length ? 'взрыв' + (f.boom_n.value === '' ? '' : ' ' + f.boom_n.value) : '';
       if (bn) L.push(bn + ' — ' + bm.map(function (i) { return nameOf(i.value); }).join(', ') + ', спасброски спросит сайт');
       if (f.ko.checked && !f.ko.disabled) L.push('оглушить, а не убить');
@@ -478,7 +505,7 @@
     all('.t-amt, [data-per]').forEach(function (i) { i.value = ''; }); all('[name^=half_]').forEach(function (i) { i.checked = false; });
     f.elements.crit.checked = f.ko.checked = false; $('atk-how').value = '';
     if (window.DamageParts && DamageParts.clear) DamageParts.clear();
-    V.res = ''; V.diff = false; V.dn = {};
+    V.res = ''; V.diff = false; V.dn = {}; F.retally();
   }
   function clearExtra() {               // необязательное прежнего выбора к новому не переходит
     ['cond', 'cond_rounds', 'cond_save_ab', 'cond_save_dc', 'conc_spell', 'conc_rounds', 'slot', 'res_idx', 'use_item', 'note', 'cs_level', 'cs_d'].forEach(function (n) { if (f.elements[n]) f.elements[n].value = ''; });
@@ -508,6 +535,8 @@
     V.pick = was === 'all' && (single() || contest()) && (P.length || f.ct_target.value) ? 't' : '';
     if (!V.keepT && !(single() && t === 'attack' && P.length === 1)) clearTargets();
     if (single() && picked().length > 1) clearTargets();
+    var so = $('src-feature') && F.type() === 'feature' ? $('src-feature').selectedOptions[0] : null, sm = so && so.dataset.mech ? JSON.parse(so.dataset.mech)[0] : null;
+    if (sm && sm.self && !picked().length) boxes().forEach(function (i) { if (i.value === $('atk-box').dataset.actor) i.checked = true; });          // дар «на себя» (turntables/boons.py)
     if (V.keepT && !single()) V.keepT = false;
     if (single() && picked().length === 1) aimAt(picked()[0].value);
     if (window.AttackBox) AttackBox.reload();
@@ -544,6 +573,7 @@
     man: function (v) { setRes(v, 'man'); },
     diff: function () { V.diff = !V.diff; all('.t-amt').forEach(function (i) { i.value = ''; }); },
     dart: function (v) { var i = v.lastIndexOf(':'), k = v.slice(0, i); V.dn[k] = Math.max(0, (V.dn[k] || 0) + +v.slice(i + 1)); f.querySelector('[data-per="' + k + '"]').value = ''; },
+    one: function (v) { f.one_to.value = v; if (window.DamageParts) DamageParts.crit(); },
     boomall: function () { V.bmAll = true; },
     gsedit: function () { V.gsEdit = !V.gsEdit; },
     more: function () { V.more = !V.more; },
@@ -675,7 +705,7 @@
     if (e.submitter && e.submitter.hasAttribute('formaction') || e.defaultPrevented || f.classList.contains('feat-direct')) return;
     if (V.todo && V.force !== V.todo) {
       e.preventDefault(); V.force = V.todo; sync();
-      var w = /к20/.test(V.todo) ? f.querySelector('#atk-d1, #cs-chk:not([hidden]) input') : /на взрыв/.test(V.todo) ? f.boom_n : /сколько/i.test(V.todo) ? $('aw-n') : null; if (contest() && /к20/.test(V.todo)) w = f.ct_d1;
+      var w = /Бросить/.test(V.todo) ? $('atk-go') : /к20/.test(V.todo) ? f.querySelector('#atk-d1, #cs-chk:not([hidden]) input') : /на взрыв/.test(V.todo) ? f.boom_n : /сколько/i.test(V.todo) ? $('aw-n') : null; if (contest() && /к20/.test(V.todo)) w = f.ct_d1.value ? f.ct_d2 : f.ct_d1;
       if (w && w.offsetParent) w.focus(); else { var b = f.querySelector('#targets-fs:not(.nt), #atk-man:not([hidden]), #aw-common:not(.nt)'); if (b) b.scrollIntoView({block: 'nearest'}); }
       return;
     }
@@ -698,7 +728,7 @@
     if (ty === 'heal') ty = 'other';
     var r = ty && f.querySelector('input[name=type][value="' + ty + '"]');
     if (r && !r.checked) { r.checked = true; F.fire(r); }
-    if (keys.length) { V.keepT = true; boxes().forEach(function (i) { if (keys.indexOf(i.value) >= 0) i.checked = true; }); $('atk-target').value = keys.length === 1 ? keys[0] : ''; }
+    if (keys.length) { V.keepT = true; boxes().forEach(function (i) { if (keys.indexOf(i.value) >= 0) i.checked = true; }); $('atk-target').value = keys.length === 1 ? keys[0] : ''; if (ty === 'common' && keys.length === 1) f.ct_target.value = keys[0]; }
     if (pick) {
       if (/^src-(monster|weapon)$/.test(pick[0].id) && F.type() === 'feature') { f.querySelector('input[name=type][value=attack]').checked = true; F.showType(); }
       pick[0].value = pick[1]; F.fire(pick[0]);

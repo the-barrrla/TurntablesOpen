@@ -83,6 +83,8 @@
     {% endif %}
     </section>
 
+    {% set tw = rest_work_view(ch, rest) if not entry.done else none %}
+    {% if tw %}<section class="card" data-tool-work><h3>{{ icon('u-wrench') }} Чем заняться на привале</h3><script type="application/json">{{ tw|tojson }}</script></section>{% endif %}
     {% for rl in recoveries(ch.calc) if rest.status == 'open' %}{% set used_slots = tv.slots|selectattr('used')|list %}
     <form method="post" action="{{ url_for('rest_recover', rid=rest.id, chid=ch.id) }}" class="card rest-recover" data-limit="{{ rl[2] }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="res" value="{{ rl[1] }}">

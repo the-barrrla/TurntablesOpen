@@ -141,6 +141,11 @@ files = set(re.findall(r'(?:src|poster)="/static/(updates/17/[^"?]+)"', full))
 ok("Версия 17" in full and 'id="multiclass"' in full and 'href="/updates?v=17"' in full and "Черновик" not in full, "патчноут 17 открывается, есть путь назад")
 ok(len(files) > 180 and all(os.path.exists(os.path.join(A.BASE_DIR, "static", f)) for f in files), f"все снимки и ролики патчноута 17 на месте: {len(files)}")
 ok("17 глав · 6 роликов · «было / стало»" in c.get("/updates?v=17").get_data(as_text=True), "кнопка патчноута 17 считает главы")
+full = c.get("/updates/18").get_data(as_text=True)
+files = set(re.findall(r'(?:src|poster)="/static/(updates/18/[^"?]+)"', full))
+ok("Версия 18" in full and 'id="forge"' in full and 'href="/updates?v=18"' in full and "Черновик патчноута" not in full, "патчноут 18 открывается, есть путь назад")
+ok(len(files) > 400 and all(os.path.exists(os.path.join(A.BASE_DIR, "static", f)) for f in files), f"все снимки и ролики патчноута 18 на месте: {len(files)}")
+ok("28 глав · 9 роликов · «было / стало»" in c.get("/updates?v=18").get_data(as_text=True), "кнопка патчноута 18 считает главы")
 
 # страница патчноута
 with A.app.test_request_context():

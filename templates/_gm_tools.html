@@ -1,0 +1,87 @@
+{# Инструменты «За ширмой Мастера» в выбранном виде (turntables/gm_tools.py, static/gm-tools.js, static/gm-tools.css). Включается из party.html.
+   T — все инструменты: n — название, i — значок, d — короткое пояснение, tip — подсказка там, где пояснения не видно,
+   href — ссылка или a — атрибуты кнопки, c — счётчик, cl — что он значит (вслух), off — сейчас нельзя.
+   Новый инструмент — строка здесь и ключ в GROUPS и MENUS в turntables/gm_tools.py. #}
+{% set tgp = tavern_party(c.id) %}{% set sick = aff_badge(c.id) %}{% set ctrp = contract_party(c.id) %}{% set gpn = patron_todo(c.id) %}
+{% set T = {
+  'roll': {'n': 'Бросок', 'i': 'u-dice', 'd': 'Сложность видите только вы', 'tip': 'Попросить бросок у героев|сложность скрыта, итоги видите только вы', 'a': {'data-dialog': 'roll-dialog'}},
+  'msg': {'n': 'Послание', 'i': 'u-mail', 'd': 'Тайно, только выбранным', 'tip': 'Тайное послание|отдельным игрокам, разным разный текст', 'a': {'data-dialog': 'msg-dialog'}},
+  'vote': {'n': 'Голосование', 'i': 'u-users', 'd': 'Вопрос игрокам, итог на ТВ', 'tip': 'Голосование отряда|вопрос и варианты: у игроков окно, на телевизоре столбики', 'a': {'data-vote-new': c.id}},
+  'table': {'n': 'Таблица', 'i': 'u-scroll', 'd': 'Сайт найдёт выпавшую строку', 'tip': 'Таблицы случайностей|впишите выпавшее, и сайт найдёт строку. Её можно применить или показать всем', 'a': {'data-rtable': '', 'data-cid': c.id}},
+  'thing': {'n': 'Предмет', 'i': 'u-smash', 'd': 'Дверь, сундук: можно сломать', 'tip': 'Предметы|дверь, сундук, верёвка: игроки бьют по ним из окна «Действие»', 'a': {'data-bkb-new': ''}},
+  'rest': {'n': 'Отдых', 'i': 'u-rest-short', 'd': 'Долгий отдых уже идёт' if night else 'Короткий или долгий', 'tip': 'Отдых|долгий отдых уже идёт' if night else '', 'a': {'data-dialog': 'rest-dialog'}, 'off': night},
+  'ill': {'n': 'Недуги', 'i': 'u-ill', 'd': 'Болезни, яды и безумие', 'tip': 'Недуги|болезни, яды и безумие. Здесь же «Вылечить» и «Раскрыть»', 'a': {'data-aff-open': 'now'}, 'c': sick, 'cl': 'сейчас'},
+  'levelup': {'n': 'Повышение', 'i': 'u-levelup', 'd': 'Новый уровень героям', 'a': {'data-dialog': 'lu-dialog'}, 'c': levelups|length, 'cl': 'ждут'},
+  'boons': {'n': 'Дары', 'i': 'u-sun', 'd': 'Чары и благословения', 'tip': 'Дары|чары, благословения и эпические дары: награда, которую нельзя продать или украсть', 'href': url_for('boons_page', cid=c.id)},
+  'downtime': {'n': 'Простой', 'i': 'u-hourglass', 'd': 'Идёт сейчас' if dtp.active else 'Дни на ремесло и учёбу', 'tip': 'Простой между приключениями|дни на ремесло, учёбу, заработок и отдых',
+               'href': url_for('downtime', cid=c.id) if dtp.active else '', 'a': {'data-dialog': 'downtime-dialog'}},
+  'auction': {'n': 'Аукцион', 'i': 'u-gavel', 'd': 'Лоты, соперники и молоток', 'tip': 'Аукцион|лоты, соперники и молоток. Игроки ставят со своих экранов', 'href': auc.url},
+  'tavern': {'n': 'Игры', 'i': 'u-clover', 'd': 'Кости, покер, ножи', 'tip': 'Игры в таверне|кости, покер, ножи, армрестлинг. Ставки и ходы — с планшетов, стол — на телевизоре', 'href': url_for('tavern_table', cid=c.id), 'c': tgp.wait if tgp else 0, 'cl': 'ждут ответа'},
+  'contract': {'n': 'Договор', 'i': 'u-quill', 'd': 'Сделка или клятва', 'tip': 'Договор|сделка, наём, клятва: игрок подписывает лист на своём экране', 'href': ctrp.url, 'c': ctrp.n, 'cl': 'ждут вас'},
+  'torn': {'n': 'Карта по кускам', 'i': 'u-map', 'd': 'Отряд сложит её сам', 'tip': 'Карта по кускам|порвите карту, раздайте обрывки, отряд сложит её на планшетах', 'href': torn_party(c.id).url},
+  'factions': {'n': 'Фракции', 'i': 'u-crest', 'd': 'Кто как относится к отряду', 'tip': 'Фракции|кто как относится к отряду и почему, гербы, члены, связи', 'href': url_for('factions', cid=c.id)},
+  'generators': {'n': 'Генераторы', 'i': 'u-chest', 'd': 'Клад, встреча, погода, имена', 'tip': 'Генераторы Мастера|клад, лавка, встреча, НПС, погода, имена, таверна и другие', 'href': url_for('generators', cid=c.id)},
+  'patron': {'n': 'Покровитель отряда', 'i': 'u-flag', 'd': 'Жалованье и поручения', 'tip': 'Покровитель отряда|кто нанял отряд: жалованье, поручения, связной', 'href': url_for('patrons', cid=c.id), 'c': gpn, 'cl': 'ждут вас'},
+} %}
+{% if shp %}{% set _ = T.update({'shop': {'n': 'Лавка', 'i': 'u-coins', 'd': 'Товары, которые купят игроки', 'tip': 'Лавка торговца|соберите товары и откройте отряду: игроки покупают со своих экранов', 'href': shp.url, 'c': shp.wait, 'cl': 'ждут ответа'}}) %}{% endif %}
+{% if book_item is defined %}{% set _ = T.update({'books': {'n': 'Книги', 'i': 'u-book', 'd': 'Что игроки читают сами', 'tip': 'Книги и полки|что игроки читают сами: страницы, вырванные листы, полки', 'href': url_for('books_page', cid=c.id)}}) %}{% endif %}
+
+{%- macro cnt(n, label='ждут') %}{% if n %}<span class="gm-count" data-n="{{ n }}" aria-label=", {{ label }}: {{ n }}">{{ n }}</span>{% endif %}{% endmacro %}
+{%- macro total(keys) %}{% set ns = namespace(n=0) %}{% for k in keys if k in T %}{% set ns.n = ns.n + (T[k].c or 0) %}{% endfor %}{{ cnt(ns.n) }}{% endmacro %}
+{#- один инструмент: item — строка раздела, desc — с пояснением; quick — кнопка ряда #}
+{%- macro tool(k, look='item', desc=false, hide=false) %}{% set t = T[k] %}{% set tag = 'a' if t.href else 'button' %}
+<{{ tag }} {% if t.href %}href="{{ t.href }}"{% else %}type="button"{% for n, v in t.a.items() %} {{ n }}="{{ v }}"{% endfor %}{% endif %} class="{{ 'btn btn-ghost gmt-q' if look == 'quick' else 'gmt-it' }}" data-gmt="{{ k }}"
+  {%- if t.off %} disabled{% endif %}{% if t.tip and not desc %} data-tip="{{ t.tip }}"{% endif %}{% if hide %} hidden{% endif %}>{{ icon(t.i) }}<span class="gmt-t"><b>{{ t.n }}</b>{% if desc %}<small>{{ t.d }}</small>{% endif %}</span>{{ cnt(t.c, t.cl) }}</{{ tag }}>
+{%- endmacro %}
+
+<div class="gm-tools" role="toolbar" aria-label="Инструменты Мастера">
+{% if gmt.view == 'shelves' %}
+  <div class="gmt-shelves">
+  {% for name, keys in GMT.groups %}
+    <section class="gmt-shelf{{ ' open' if gmt.part == loop.index0 }}" aria-label="{{ name }}">
+      <h3 class="gmt-h">{{ name }}</h3>
+      <button type="button" class="gmt-h gmt-hb" data-gmt-shelf="{{ loop.index0 }}" aria-expanded="{{ 'true' if gmt.part == loop.index0 else 'false' }}"><span>{{ name }}</span>{{ total(keys) }}<i class="camp-chev" aria-hidden="true"></i></button>
+      <div class="gmt-list">{% for k in keys if k in T %}{{ tool(k) }}{% endfor %}</div>
+    </section>
+  {% endfor %}
+  </div>
+{% elif gmt.view == 'tabs' %}{% set at = [gmt.part, 0]|max %}
+  <div class="seg gmt-tabs" role="group" aria-label="Раздел инструментов">
+    {% for name, keys in GMT.groups %}<button type="button" data-gmt-tab="{{ loop.index0 }}" aria-pressed="{{ 'true' if at == loop.index0 else 'false' }}"><span>{{ name }}</span>{{ total(keys) }}</button>{% endfor %}
+  </div>
+  {% for name, keys in GMT.groups %}
+  <div class="gmt-tiles" data-gmt-part="{{ loop.index0 }}" data-n="{{ keys|select('in', T)|list|length }}"{{ ' hidden' if at != loop.index0 }}>{% for k in keys if k in T %}{{ tool(k, desc=true) }}{% endfor %}</div>
+  {% endfor %}
+{% elif gmt.view == 'own' %}
+  <div class="gmt-quick gmt-own">{% for k in gmt.pins if k in T %}{{ tool(k, 'quick') }}{% endfor %}{% for k in GMT['keys'] if k in T and k not in gmt.pins %}{{ tool(k, 'quick', hide=true) }}{% endfor %}</div>
+  <button type="button" class="btn btn-ghost gmt-all" data-dialog="gmt-dlg">{{ icon('u-grid') }}<span class="gmt-t"><b>Все инструменты</b></span>{{ total(GMT['keys']|reject('in', gmt.pins)|list) }}</button>
+{% else %}
+  <div class="gmt-quick">{% for k in GMT.quick if k in T %}{{ tool(k, 'quick') }}{% endfor %}</div>
+  <div class="gmt-menus">
+  {% for name, keys in GMT.menus %}
+    <details class="menu gmt-menu" id="gmt-menu-{{ loop.index }}">
+      <summary class="btn btn-ghost"><span class="gmt-t"><b>{{ name }}</b></span>{{ total(keys) }}<i class="camp-chev" aria-hidden="true"></i></summary>
+      <div class="dropdown gmt-drop">{% for k in keys if k in T %}{{ tool(k, desc=true) }}{% endfor %}</div>
+    </details>
+  {% endfor %}
+  </div>
+{% endif %}
+</div>
+{% if gmt.view != 'shelves' %}{{ players_switch }}{% endif %}
+{% if gmt.view == 'own' %}
+<dialog class="modal gmt-dlg" id="gmt-dlg" aria-labelledby="gmt-dlg-t" data-url="{{ url_for('gm_tools_set', cid=c.id) }}">
+  <div class="gmt-dhead">
+    <div><h2 id="gmt-dlg-t" tabindex="-1">Инструменты</h2><small>Булавка держит кнопку в строке</small></div>
+    <label class="gmt-find">{{ icon('u-search') }}<input type="search" data-gmt-find placeholder="Найти: лавка, яд, отдых" aria-label="Найти инструмент" autocomplete="off"></label>
+    <button type="button" class="icon-btn" data-close-dialog aria-label="Закрыть">{{ icon('u-close') }}</button>
+  </div>
+  <div class="gmt-cols">
+  {% for name, keys in GMT.groups %}
+    <section><h3 class="gmt-h">{{ name }}</h3>
+    {% for k in keys if k in T %}<div class="gmt-row" data-find="{{ (T[k].n ~ ' ' ~ T[k].d)|lower }}">{{ tool(k, desc=true) }}<button type="button" class="gmt-pin" data-gmt-pin="{{ k }}" aria-pressed="{{ 'true' if k in gmt.pins else 'false' }}" aria-label="Держать в строке: {{ T[k].n }}" title="Держать в строке">{{ icon('u-pin') }}</button></div>{% endfor %}
+    </section>
+  {% endfor %}
+  </div>
+  <p class="muted gmt-none" role="status" hidden>Такого инструмента нет.</p>
+</dialog>
+{% endif %}

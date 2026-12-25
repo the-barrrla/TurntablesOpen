@@ -28,7 +28,9 @@ from turntables import class_options as CO
 from turntables import classes_data as CD
 from turntables import combat_rules as CR
 from turntables import dnd_data as D
+from turntables import food_rules
 from turntables import homebrew as HB
+from turntables import homebrew_spells
 from turntables import inventory
 from turntables import magic_items as MI
 from turntables import proficiencies as PROF
@@ -44,6 +46,7 @@ from turntables import rules_text
 from turntables import screen_traps
 from turntables import spell_numbers as SN
 from turntables import subclasses_data as SD
+from turntables import tool_uses as TU
 
 _STATIC = Path(__file__).resolve().parent.parent / "static"
 EQUIP = json.loads((_STATIC / "equipment.json").read_text(encoding="utf-8"))
@@ -80,6 +83,8 @@ SECTIONS = [
     {"id": "armor", "title": "Доспехи", "icon": "u-shield", "word": ("доспех", "доспеха", "доспехов")},
     {"id": "gear", "title": "Снаряжение", "icon": "u-backpack", "word": ("предмет", "предмета", "предметов"),
      "lead": "Снаряжение, инструменты, расходники и боеприпасы"},
+    {"id": "tools", "title": "Инструменты", "icon": "u-wrench", "word": ("инструмент", "инструмента", "инструментов"),
+     "lead": "Что ими делают, чем бросают и какая Сл"},
     {"id": "magic", "title": "Магические предметы", "icon": "u-magic", "word": ("предмет", "предмета", "предметов")},
     {"id": "conditions", "title": "Состояния", "icon": "u-concentration", "word": ("состояние", "состояния", "состояний")},
     {"id": "rules", "title": "Правила", "icon": "u-book", "word": ("раздел", "раздела", "разделов"),
@@ -174,8 +179,7 @@ def spell_facets(sp, nums):
 
 SPELL_GROUPS = [
     {"key": "lvl", "title": "Круг", "opts": [(str(i), "Заговор" if i == 0 else f"{i}") for i in range(10)]},
-    {"key": "cls", "title": "Класс", "opts": [(c["id"], c["name"]) for c in D.CLASSES if c.get("spellcasting") or c["id"] in
-                                                ("bard", "cleric", "druid", "sorcerer", "warlock", "wizard", "paladin", "ranger", "artificer")]},
+    {"key": "cls", "title": "Класс", "opts": [(c["id"], c["name"]) for c in D.CLASSES if c.get("spellcasting")]},
     {"key": "sch", "title": "Школа", "opts": [(s, s) for s in sorted({sp["school"] for sp in D.SPELLS})]},
     {"key": "flag", "title": "Особенности", "opts": [("rit", "Ритуал"), ("conc", "Концентрация"), ("atk", "Бросок атаки")]},
     {"key": "dt", "title": "Вид урона", "opts": list(CR.DTYPE_RU.items())},
@@ -210,9 +214,9 @@ def _short_val(v):
 # --------------------------------------------------------------------------------------------------------------
 # Сборка разделов: items(ctx) → записи списка, groups → группы фильтра, record(rid, ctx) → данные записи
 # --------------------------------------------------------------------------------------------------------------
-def _item(id_, name, f=(), en="", sub="", cols=(), grp="", off=False, aliases=(), kind=None, changed=False):
+def _item(id_, name, f=(), en="", sub="", cols=(), grp="", off=False, aliases=(), kind=None, changed=False, own=False):
     # своё Мастера, правка справочного, предложено игроком (turntables/homebrew.py); changed — поправлено карандашом (full_texts.py)
-    mark = kind and HB.mark(kind, id_) or ("edit" if changed else "")
+    mark = kind and HB.mark(kind, id_) or ("own" if own else "edit" if changed else "")
     if mark:
         f = list(f) + ["hb:" + ("own" if mark in ("own", "offer") else mark)]
     return {"id": id_, "name": name, "en": en or "", "sub": sub, "cols": list(cols), "f": " ".join(f), "grp": grp,
@@ -224,22 +228,24 @@ HB_GROUP = {"key": "hb", "title": "Своё и правки", "opts": [("own", "
 
 def spells_items(ctx):
     nums = ctx["spell_nums"]
-    banned = ctx["banned"]
+    banned = ctx["banned"] | homebrew_spells.closed(ctx.get("rules"))
     out = []
     for sp in sorted(D.SPELLS, key=lambda s: (s["level"], s["name"])):
         flags = [w for w, on in (("ритуал", sp.get("ritual")), ("концентрация", sp.get("concentration"))) if on]
         sub = sp["school"] + ("; " + ", ".join(flags) if flags else "")
         out.append(_item(sp["id"], sp["name"], spell_facets(sp, nums.get(sp["id"])), sp.get("en"), sub,
-                         [sp["book_id"].upper()], LEVEL_NAME[sp["level"]], sp["id"] in banned, sp.get("aliases") or (), changed=FT.changed("p:" + sp["id"])))
+                         [sp["book_id"].removeprefix("hb-").upper()], LEVEL_NAME[sp["level"]], sp["id"] in banned, sp.get("aliases") or (), changed=FT.changed("p:" + sp["id"])))
     return out
 
 
 def classes_items(ctx):
-    out = []
+    out, closed = [], (ctx.get("rules") or {}).get("classes_banned") or ()
     for c in D.CLASSES:
-        magic = "full" if c["id"] in D.FULL_CASTERS and c["id"] != "warlock" else "pact" if c["id"] == "warlock" else \
+        if c.get("off"):            # свой класс в архиве мастерской: открывается по прямой ссылке с листа, в списке его нет
+            continue
+        magic = "pact" if c["id"] in D.PACT_CLASSES else "full" if c["id"] in D.FULL_CASTERS else "own" if c["id"] in D.OWN_SLOTS else \
             "half" if c["id"] in D.HALF_CASTERS or c["id"] in D.HALF_UP_CASTERS else "none"
-        out.append(_item(c["id"], c["name"], ["hd:%d" % c["hit_die"], "magic:" + magic], "", c["primary"], ["к%d" % c["hit_die"]], changed=FT.changed_class(c["id"])))
+        out.append(_item(c["id"], c["name"], ["hd:%d" % c["hit_die"], "magic:" + magic], "", c["primary"], ["к%d" % c["hit_die"]], changed=FT.changed_class(c["id"]), own=bool(c.get("own")), off=c["id"] in closed))
     return out
 
 
@@ -409,7 +415,7 @@ def armor_items(ctx):
 ARMOR_GROUPS = [{"key": "cat", "title": "Вид", "opts": [(k, v) for k, v in ARMOR_CAT.items()]},
                 {"key": "stealth", "title": "Скрытность", "opts": [("ok", "Без помехи"), ("dis", "С помехой")]}]
 
-GEAR_KIND = {"gear": "Снаряжение", "tool": "Инструменты", "consumable": "Расходники", "ammo": "Боеприпасы",
+GEAR_KIND = {"gear": "Снаряжение", "food": "Еда и напитки", "tool": "Инструменты", "consumable": "Расходники", "ammo": "Боеприпасы",
              "magic": "Магические предметы"}
 GEAR_OPT = "Порох, взрывчатка и патроны, необязательное правило"
 
@@ -419,15 +425,22 @@ def in_gear(g):
     return bool(g.get("cost")) or not MI.is_magic(g)
 
 
+def food_line(f):
+    return f"сытость {f['pts']}, " + (f"хранится {food_rules.days_text(f['days'])}" if f["days"] else "не портится")
+
+
 def gear_items(ctx):
     order = list(GEAR_KIND)
     out = []
-    for g in sorted(filter(in_gear, EQUIP["gear"]), key=lambda g: (bool(g.get("opt")), 0 if g.get("opt") else order.index(g["kind"]) if g["kind"] in order else 9, g["name"])):
-        f = ["kind:" + ("opt" if g.get("opt") else g["kind"])]
+    what = lambda g: "food" if food_rules.clean_food(g.get("food")) else g["kind"]                # noqa: E731
+    for g in sorted(filter(in_gear, EQUIP["gear"]), key=lambda g: (bool(g.get("opt")), 0 if g.get("opt") else order.index(what(g)) if what(g) in order else 9, g["name"])):
+        food = food_rules.clean_food(g.get("food"))
+        f = ["kind:" + ("opt" if g.get("opt") else g["kind"])] + (["kind:food"] if food else [])
         w = g.get("weight")
         cost = (g.get("cost") or "—") if ctx.get("gm") or not MP.is_magic(g) else "—"   # цены магии — только Мастеру
-        out.append(_item(g["id"], g["name"], f, g.get("en"), g.get("effect") or "",
-                         [cost, f"{w:g} фнт." if w else "—"], GEAR_OPT if g.get("opt") else GEAR_KIND.get(g["kind"], "Другое"), kind="item"))
+        out.append(_item(g["id"], g["name"], f, g.get("en"), g.get("effect") or (food_line(food) if food else ""),
+                         [cost, f"{w:g} фнт." if w else "—"], GEAR_OPT if g.get("opt") else GEAR_KIND["food" if food else g["kind"]] if food or g["kind"] in GEAR_KIND else "Другое",
+                         kind="item"))
     return out
 
 
@@ -574,8 +587,21 @@ def glossary_items(ctx):
 
 GLOSS_GROUP_FILTER = [{"key": "grp", "title": "Группа", "opts": list(RS.GLOSS_GROUPS.items())}]
 
+def spell_groups():
+    """Фильтры заклинаний; классы — нынешние: свой класс-заклинатель Мастера среди них."""
+    return [dict(g, opts=[(c["id"], c["name"]) for c in D.CLASSES if c.get("spellcasting") and not c.get("off")]) if g["key"] == "cls" else g for g in SPELL_GROUPS]
+
+
+def tools_items(ctx):
+    return [_item(i, n, ["grp:" + g], "", sub, [], TOOL_GROUP_TITLE[g]) for i, n, g, sub in TU.API["items"](ctx)]
+
+
+TOOL_GROUP_TITLE = {**PROF.TOOL_GROUPS, "own": "Другие"}
+
+
 BUILDERS = {
-    "spells": (spells_items, lambda: SPELL_GROUPS), "classes": (classes_items, lambda: CLASS_GROUPS),
+    "tools": (tools_items, lambda: [{"key": "grp", "title": "Группа", "opts": list(TOOL_GROUP_TITLE.items())}]),
+    "spells": (spells_items, spell_groups), "classes": (classes_items, lambda: CLASS_GROUPS),
     "races": (races_items, lambda: RACE_GROUPS), "feats": (feats_items, feat_groups),
     "backgrounds": (backgrounds_items, lambda: BG_GROUPS), "options": (options_items, options_groups),
     "languages": (languages_items, lambda: LANG_GROUPS_FILTER),
@@ -620,7 +646,8 @@ def _features(domain, prefix, features, here=(), links=True):
     (turntables/briefs.py). В тексте — ссылки на справочник (turntables/ref_links.py); here — эта страница (класс,
     подкласс): на неё ссылок нет."""
     try:
-        full = reference_texts.feature_texts(domain, prefix, features)
+        from turntables import class_edits as CE
+        full = features if CE.changed_place(*prefix.split("/")) else reference_texts.feature_texts(domain, prefix, features)
     except (ValueError, KeyError):
         full = features
     out = []
@@ -642,12 +669,15 @@ def class_record(cid, ctx=None):
     multi = (ctx or {}).get("gm") or MC.mode_of(rules.get("multiclass")) != MC.OFF        # выключен в кампании — игрокам не показываем
     subs, closed = [], rules.get("subs_banned") or ()
     for s in SD.SUBCLASSES.get(cid, []):
+        if s.get("off"):
+            continue
         meta = next((x for x in c.get("subclasses") or [] if x["id"] == s["id"]), {})
         subs.append({"id": s["id"], "name": s["name"], "off": f"{cid}/{s['id']}" in closed, "src": CO.SOURCES.get(s.get("src") or "PHB", s.get("src") or "PHB"),
+                     "hb": bool(s.get("hb")), "own": bool(s.get("own")), "url": s.get("url", "") if on else "",
                      "desc": meta.get("desc") or s.get("desc", ""), "changed": FT.changed_sub(cid, s["id"]),
                      "features": _features("subclasses", f"{cid}/{s['id']}", s.get("features") or [],
                                            here={("class", cid), ("sub", f"{cid}/{s['id']}")}, links=on)})
-    return {"c": c, "saves": [ABIL[a] for a in c.get("saves") or []], "skills": [SKILL.get(s, s) for s in c.get("skill_list") or []],
+    return {"c": c, "off": cid in (rules.get("classes_banned") or ()) and not c.get("off"), "saves": [ABIL[a] for a in c.get("saves") or []], "skills": [SKILL.get(s, s) for s in c.get("skill_list") or []],
             "table": class_table(cid), "subs": subs, "multi": {"need": MC.need_text(cid), "gives": MC.gives_text(cid)} if multi else None,
             "features": _features("classes", cid, CD.FEATURES.get(cid, []), here={("class", cid)}, links=on),
             "spells_n": sum(1 for sp in D.SPELLS if cid in (sp.get("classes") or []))}
@@ -683,6 +713,15 @@ def grants_lines(kind, rec, race=None):
     return out
 
 
+def option_need(it):
+    """«Требование: 3 уровень, «Великая машина»» — у вариантов без статьи; в книжных оно стоит в самом тексте."""
+    req = it.get("req") or {}
+    subs = [s["name"] for c in D.CLASSES for s in c["subclasses"] if s["id"] == req.get("sub")]
+    pick = CO.OPTIONS[req["chosen"][0]]["by_id"][req["chosen"][1]]["name"] if req.get("chosen") else ""
+    out = ([f"{req['lvl']} уровень"] if req.get("lvl") else []) + [f"«{x}»" for x in (*subs[:1], pick) if x]
+    return f"Требование: {', '.join(out)}.\n" if out else ""
+
+
 def record(sec, rid, ctx):
     """Данные записи для templates/_ref_record.html; None — нет такой записи. ctx["tv"] — для телевизора и печати:
     тексты без ссылок на справочник."""
@@ -693,7 +732,8 @@ def record(sec, rid, ctx):
             return None
         return {"sp": sp, "classes": [CLASS[c] for c in sp.get("classes") or [] if c in CLASS],
                 "optional": [CLASS[c] for c in sp.get("optional_classes") or [] if c in CLASS],
-                "nums": ctx["spell_nums"].get(rid) or {}, "checked": rid in ctx["spell_checked"], "banned": rid in ctx["banned"]}
+                "nums": ctx["spell_nums"].get(rid) or {}, "checked": rid in ctx["spell_checked"], "banned": rid in ctx["banned"],
+                "hb": homebrew_spells.card(sp, ctx.get("rules"))}
     if sec == "classes":
         return class_record(rid, ctx)
     if sec == "races":
@@ -722,7 +762,7 @@ def record(sec, rid, ctx):
         full = (OPTION_TEXT.get(rid) or {}).get("text") or ""
         return {"it": it, "set": spec["name"], "src": CO.SOURCES.get(it.get("src") or "PHB", it.get("src")),
                 "classes": [CLASS[c] for c in SET_CLASS.get(set_id, ()) if c in CLASS],
-                "html": rules_text.render(full or it.get("desc", ""), links), "key": briefs.key_option(set_id, oid),
+                "html": rules_text.render(full or option_need(it) + it.get("desc", ""), links), "key": briefs.key_option(set_id, oid),
                 "brief": briefs.text(briefs.key_option(set_id, oid)) if full or briefs.edited(briefs.key_option(set_id, oid)) else ""}
     if sec == MI.SECTION:
         src, e = MI.entry(rid)
@@ -744,12 +784,18 @@ def record(sec, rid, ctx):
             out["cat"], out["ac"] = ARMOR_CAT.get(e["category"], ""), armor_ac(e)
         else:
             out["cat"] = GEAR_KIND.get(e["kind"], "") + (", необязательное правило" if e.get("opt") else "")
+            out["food"] = food_rules.clean_food(e.get("food"))       # сытость, срок хранения, качество (turntables/food_rules.py)
+            if out["food"]:
+                out["cat"] = GEAR_KIND["food"]
+                out["food"].update(keep=food_rules.days_text(out["food"]["days"]) if out["food"]["days"] else "не портится", grade=dict(food_rules.QUALITY)[out["food"]["q"]].lower())
             out["attune"] = inventory.attune_text(e)
             out["magic"] = MP.is_magic(e)
             out["price"] = MP.for_entry(e)          # шаблон показывает только Мастеру
             if MI.is_magic(e):                      # та же карточка, что в «Магических предметах»
                 out["mg"] = magic_card(sec, e, ctx)
         return out
+    if sec == "tools":
+        return TU.API["card"](rid, ctx)
     if sec == "languages":
         lang = HB.record("language", rid)
         if not lang or (lang.get("hidden") and not ctx.get("gm")):
@@ -778,6 +824,7 @@ def record(sec, rid, ctx):
                 "parts": [dict(p, html=show(p["md"])) for p in s["parts"]],
                 "lines": [dict(x, html=rules_text.line(x["text"], links)) for x in RS.own_lines(ctx["rules"], full, rid)],
                 "notes": RS.campaign_notes(ctx["rules"], rid, full), "langs": languages_table() if rid == "languages" else [],
+                "tools": TU.API["table"](ctx["camp"]["id"] if ctx.get("camp") else 0, bool(full and ctx.get("gm") and not ctx.get("tv"))) if rid == "tools" else [],
                 "camp": ctx["camp"], "traps": screen_traps.cards(ctx["rules"]) if rid == "traps" else None,
                 "chase": rid == "chase"}
     if sec == "glossary":
@@ -819,7 +866,7 @@ def record_title(sec, rid, rec):
             "weapons": lambda: rec["e"]["name"], "armor": lambda: rec["e"]["name"], "gear": lambda: rec["e"]["name"],
             "magic": lambda: rec["e"]["name"],
             "conditions": lambda: rec["cond"]["name"], "rules": lambda: rec["s"]["title"], "glossary": lambda: rec["t"]["term"],
-            "languages": lambda: rec["l"]["name"]}[sec]()
+            "languages": lambda: rec["l"]["name"], "tools": lambda: rec["e"]["name"]}[sec]()
 
 
 # --------------------------------------------------------------------------------------------------------------

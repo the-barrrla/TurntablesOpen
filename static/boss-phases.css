@@ -1,0 +1,114 @@
+/* «Фазы босса» у Мастера: форма, список заготовок, пометка в строке боя, карточка «Порог» (turntables/boss_phases.py).
+   Поля формы — классы страницы «Сцены за столом» (static/stage.css: .sgm-f, .sgm-2). */
+.bph-head { justify-content: flex-start; align-items: center; }
+.bph .bph-head > .help-wrap, .bph-head.section-head > .help-wrap { margin: 0; }
+.bph-head > .btn { margin-left: auto; }
+.bph [hidden] { display: none; }
+.bph-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, .7fr) minmax(0, 1.2fr) minmax(0, .8fr); gap: var(--sp-4); align-items: end; }
+.bph-grid.look { grid-template-columns: repeat(4, minmax(0, 1fr)) auto; }
+.bph-grid.ac { grid-template-columns: 6.5rem minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1.15fr); }
+.bph-grid.ac > label.check { height: var(--touch); padding-block: 0; line-height: 1.15; }
+.bph .ps-btn, .bph .sgm-f > input { height: var(--touch); padding-block: 0; }
+.bph-grid .btn { min-height: var(--touch); margin: 0; }
+.bph label.check { width: auto; min-height: var(--touch); margin: 0; }
+.bph-list { display: grid; gap: var(--sp-5); }
+.bph-list:empty { display: none; }
+.bph-card { display: grid; gap: var(--sp-4); }
+.bph-grid.fall { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(0, .9fr) minmax(0, 1.2fr); }
+.bph-pic { display: flex; align-items: end; gap: var(--sp-3); }
+.bph-pic > .sgm-f { flex: 0 1 20rem; }
+.bph-pic > img { width: var(--touch); height: var(--touch); border-radius: var(--r-sm); object-fit: cover; }
+.bph-pic > .btn, .bph-adds .btn { min-height: var(--touch); margin: 0; }
+.bph-adds { display: grid; gap: var(--sp-3); justify-items: start; }
+.bph-adds-rows { display: grid; gap: var(--sp-3); width: 100%; } .bph-adds-rows:empty { display: none; }
+.bph-foe { display: grid; grid-template-columns: minmax(0, 1fr) 6.5rem var(--touch); gap: var(--sp-3); align-items: end; }
+.bph-foe .icon-btn { width: var(--touch); height: var(--touch); margin: 0; }
+.bph-card.done { opacity: .75; }
+.bph-card-h { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
+.bph-card-h h2 { margin: 0; }
+.bph-card-a { display: flex; gap: var(--sp-2); }
+.bph-card-a .icon-btn { width: var(--touch); height: var(--touch); margin: 0; font-size: var(--fs-lg); }
+.bph-more > summary { display: flex; align-items: center; min-height: var(--touch); font: 600 var(--fs-md)/1.2 var(--font-ui); cursor: pointer; }
+.bph-more > * + * { margin-top: var(--sp-4); }
+.bph-add { justify-self: start; min-height: var(--touch); }
+.bph-checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: var(--sp-3); margin-top: var(--sp-4); }
+/* пять полей в ряд; на планшете стоя — три и два; без полосы шага нет, и поле полосы занимает его место */
+.bph-how-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--sp-4); align-items: end; }
+.bph-how-row > :has(+ [hidden]) { grid-column: span 2; }
+@media (max-width: 899px) { .bph-how-row { grid-template-columns: repeat(6, minmax(0, 1fr)); } .bph-how-row > * { grid-column: span 2; } .bph-how-row > :nth-child(n+4) { grid-column: span 3; } .bph-how-row > :has(+ [hidden]) { grid-column: 1 / -1; } }
+@media (max-width: 599px) { .bph-how-row { grid-template-columns: minmax(0, 1fr); } .bph-how-row > *, .bph-how-row > :nth-child(n+4) { grid-column: auto; } }
+.bph-save { display: grid; gap: var(--sp-3); }
+.bph-save .btn { min-height: var(--touch); margin: 0; }
+.bph-save .btn-danger { margin-left: auto; }
+
+/* полоса порогов */
+.bph-who { display: grid; gap: var(--sp-5); }
+.bph-bar { position: relative; height: 1.1rem; margin: 2.6rem var(--sp-3) 1.8rem; border-radius: var(--r-sm); background: var(--well); box-shadow: inset 0 0 0 1px var(--field-line); }
+.bph-bar > span { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: color-mix(in srgb, var(--red) 62%, transparent); }
+.bph-m { position: absolute; top: -.35rem; bottom: -.35rem; width: 3px; translate: -50% 0; background: var(--text); font-style: normal; }
+.bph-m b, .bph-m small { position: absolute; left: 50%; translate: -50% 0; font: 600 var(--fs-sm)/1 var(--font-ui); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bph-m b { bottom: calc(100% + .35rem); display: grid; place-items: center; min-width: 1.7em; height: 1.7em; border-radius: 50%; background: var(--accent); color: var(--on-accent); }
+.bph-m small { top: calc(100% + .4rem); color: var(--muted); }
+.bph-note { margin: 0; font-size: var(--fs-md); color: var(--muted); }
+.bph-note.warn { color: var(--text); font-weight: 600; }
+.bph-presets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-3); }
+.bph-preset { display: grid; gap: var(--sp-1); align-content: center; min-height: calc(var(--touch) * 1.35); margin: 0; padding: var(--sp-3) var(--sp-4); border: var(--border-w) solid var(--hairline); border-radius: var(--r-md); background: var(--panel); color: var(--text); font: 500 var(--fs-md)/1.3 var(--font-ui); text-align: left; cursor: pointer; }
+.bph-preset:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-off); }
+@media (hover: hover) { .bph-preset:hover { border-color: var(--accent); } }
+.bph-presets small { font-size: var(--fs-sm); line-height: 1.3; color: var(--muted); }
+.bph-look { width: min(60rem, calc(100vw - 2rem)); }
+.bph-look .row { margin-top: var(--sp-4); }
+
+/* список */
+.bph-rows { display: grid; gap: var(--sp-2); margin: 0; padding: 0; list-style: none; }
+.bph-rows li { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); }
+.bph-rows .btn { flex: none; min-width: 9rem; min-height: var(--touch); margin: 0; justify-content: center; }
+.bph-t { display: grid; min-width: 0; } .bph-t b { overflow-wrap: anywhere; } .bph-t small { color: var(--muted); font-size: var(--fs-sm); }
+.bph-now { margin-bottom: var(--sp-5); }
+.bph-plans { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: var(--sp-4); }
+.bph-plan { display: grid; gap: var(--sp-2); align-content: start; margin: 0; color: var(--text); text-decoration: none; }
+.bph-plan-n { font: var(--head-weight) var(--fs-xl)/1.2 var(--font-head); overflow-wrap: anywhere; }
+@media (hover: hover) { .bph-plan:hover { border-color: var(--accent); } }
+.bph-line { position: relative; height: .7rem; margin: var(--sp-2) 0; }
+.bph-line > span { position: absolute; inset: 0; border-radius: var(--r-sm); background: color-mix(in srgb, var(--red) 62%, transparent); }
+.bph-line > i { position: absolute; top: -.2rem; bottom: -.2rem; width: 3px; translate: -50% 0; background: var(--text); }
+.bph-steps { display: grid; gap: var(--sp-1); font-size: var(--fs-md); }
+.bph-steps b { display: inline-block; min-width: 5.5em; font-variant-numeric: tabular-nums; }
+.bph-empty { display: grid; gap: var(--sp-4); justify-items: start; } .bph-empty p { margin: 0; }
+
+.bph-at[hidden] + .sgm-f { grid-column: span 2; }
+.boss-pick { display: grid; gap: var(--sp-2); }
+.boss-pick > :last-child { width: 100%; }
+
+/* строка врага */
+.boss-chip { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-right: var(--sp-2); }
+.boss-chip > a { padding: .1em .6em; border: 1px solid var(--red); border-radius: var(--r-chip); color: var(--text); font: 600 var(--fs-sm)/1.5 var(--font-ui); text-decoration: none; white-space: nowrap; }
+.boss-chip small { font-weight: 500; color: var(--muted); font-size: inherit; }
+.boss-chip.pend > a { background: color-mix(in srgb, var(--red) 22%, transparent); }
+.boss-chip .btn { margin: 0; }
+.boss-bar-set { display: grid; gap: var(--sp-2); padding: var(--sp-2) 0; }
+.boss-bar-set > span { font: 500 var(--fs-sm)/1.3 var(--font-ui); color: var(--muted); }
+.boss-bar-set .seg button { min-height: var(--touch); white-space: nowrap; }
+
+/* карточка «Порог»: не закрывает страницу, поле и бой остаются под рукой */
+.boss-card { position: fixed; right: 16px; top: calc(var(--toast-top, 56px) + 8px); z-index: 858; display: grid; gap: var(--sp-3); width: min(23rem, calc(100vw - 32px)); max-height: calc(100dvh - 80px); margin: 0; overflow-y: auto; border: 2px solid var(--red); background: var(--panel); box-shadow: var(--elev-3); }
+.boss-card.in { animation: boss-in .3s var(--ease-out, ease-out) both; }
+@keyframes boss-in { from { opacity: 0; translate: 0 -12px; } }
+.boss-card p { margin: 0; }
+.boss-card header { display: flex; align-items: center; justify-content: space-between; }
+.boss-card header .icon-btn { width: var(--touch); height: var(--touch); margin: calc(var(--sp-2) * -1); }
+.boss-k { font: 600 var(--fs-md)/1.2 var(--font-ui); color: var(--red); }
+.boss-n { font: var(--head-weight) var(--fs-xl)/1.2 var(--font-head); overflow-wrap: anywhere; }
+.boss-say { font-style: italic; }
+.boss-adds { font-weight: 600; }
+.boss-wait { font-size: var(--fs-md); color: var(--muted); }
+.boss-over { display: grid; gap: var(--sp-2); }
+.boss-over .sgm-lab { font: 500 var(--fs-sm)/1.3 var(--font-ui); color: var(--muted); }
+.boss-over .seg { display: grid; grid-template-columns: 1fr 1fr; min-height: var(--touch); }
+.boss-acts { display: grid; gap: var(--sp-2); }
+.boss-acts .btn { min-height: var(--touch); margin: 0; justify-content: center; }
+.boss-err { color: var(--red); } .boss-err:empty { display: none; }
+
+@media (max-width: 899px) { .bph-grid.look { grid-template-columns: repeat(2, minmax(0, 1fr)); } .bph-grid.look .btn { grid-column: 1 / -1; justify-content: center; } .bph-grid.ac { grid-template-columns: repeat(2, minmax(0, 1fr)); } .bph-presets { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 599px) { .bph-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .bph-grid:not(.look, .ac) > :first-child { grid-column: 1 / -1; } .bph-grid.fall { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .bph-foe { grid-template-columns: minmax(0, 1fr) 4.5rem var(--touch); gap: var(--sp-2); } .bph-pic { flex-wrap: wrap; } .bph-pic > .sgm-f { flex: 1 1 100%; } .bph-grid.ac, .bph-presets { grid-template-columns: minmax(0, 1fr); } .bph-save .row { display: grid; } .bph-save .btn-danger { margin-left: 0; } .bph-save .btn { justify-content: center; } }
+@media (prefers-reduced-motion: reduce) { .boss-card.in { animation: none; } }

@@ -15,12 +15,16 @@
   <div class="cw-main">
 
     <div>
-      <div class="shp-bar">
+      {% set fs = faction_shop_gm(shop) %}
+      <div class="shp-bar{{ ' has-f' if fs.list }}">
         <div class="shp-f shp-wide"><label for="shp-title">Название</label><input id="shp-title" data-shp-set="title" value="{{ shop.title }}" maxlength="120" autocomplete="off"></div>
+        {% if fs.list %}<div class="shp-f shp-fac"><label for="shp-fac">Чья лавка</label><select id="shp-fac" data-shp-set="faction"><option value="">Ничья</option>{% for k, n in fs.list %}<option value="{{ k }}"{{ ' selected' if fs.own and k == fs.own.id }}>{{ n }}</option>{% endfor %}</select></div>{% endif %}
         <div class="shp-f shp-num"><label for="shp-mk">Наценка на всё, %</label>
           <span class="stepper shp-step"><button type="button" data-shp-step="-5" aria-label="Меньше">−</button><input id="shp-mk" data-shp-set="markup" type="number" min="{{ markup[0] }}" max="{{ markup[1] }}" value="{{ shop.markup }}"><button type="button" data-shp-step="5" aria-label="Больше">+</button></span></div>
         <div class="shp-f shp-tv"><span class="shp-lab">Телевизор</span><label class="switch"><input type="checkbox" id="shp-tv" data-shp-set="tv"{{ ' checked' if shop.tv }}><span class="slider"></span> Показывать</label></div>
       </div>
+      {% if fs.own %}<div class="shp-own"><img src="{{ fs.own.crest }}" alt="" width="100" height="116"><p><a href="{{ fs.own.url }}">{{ fs.own.name }}</a>: {{ fs.own.word }}. Совет: {{ fs.own.say }}{% if fs.own.fits %}, так и стоит{% endif %}</p>
+        {% if not fs.own.fits %}<button type="button" class="btn btn-ghost" data-shp-mark="{{ fs.own.markup }}">Поставить {{ '−' if fs.own.markup < 0 else '+' if fs.own.markup > 0 }}{{ fs.own.markup|abs }}%</button>{% endif %}</div>{% endif %}
       {% if tv_note %}<p class="muted shp-note">{{ icon('u-tv') }} {{ tv_note }}</p>{% endif %}
     </div>
 

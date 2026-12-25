@@ -119,6 +119,9 @@ with sync_playwright() as p:
     J(gmc, f"/map/{mid}/combat", action="start", ids=json.dumps([hero] + list(gob)))
     J(gmc, TVU, action="edges", n="2")          # у Мастера в этот момент открыто окно начала боя — действуем запросами
     tv.wait_for_function("document.querySelectorAll('.vtt-edge.far .vtt-tvstrip .vs-chip').length >= 2 && document.querySelectorAll('.vtt-edge.near .vtt-tvstrip .vs-chip').length >= 2")
+    gmc.post(f"/campaign/{cid}/combat/initiative", data=dict({f"ini_{r['id']}": "20" if r["kind"] == "pc" else "5" for r in q("SELECT id, kind FROM combatants")}, csrf_token=gmc.t))
+    tv.wait_for_selector(".vtt-reach.table.on .re-out", state="attached")
+    ok(tv.locator(".vtt-reach .re-dash").count() == 0, "на столе под миниатюрой того, кто ходит, — клетки, куда он дойдёт")
     ok(tv.locator(".tv-field > .vtt-tvstrip").is_hidden(), "в бою полоса ходов — у ближнего и у дальнего (перевёрнутая) края")
     z_before = tv.evaluate(f"{API}.pz.z")
     J(gmc, f"/map/{mid}/ping", x="700", y="500", kind="look")

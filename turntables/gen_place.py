@@ -248,6 +248,11 @@ def variants(kind, style, seed, n=DIE):
     return out
 
 
+def book():
+    """Языки и говорящие слова для редактора карт (static/worldmap/names.js): названия там складывает браузер."""
+    return {"tongues": TONGUES, "wordy": WORDY, "nouns": NOUNS, "ends": ENDS, "ruin": RUIN_ADJ, "of": OF_CHANCE}
+
+
 def install(a, K):
     app = a.app
 

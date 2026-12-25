@@ -1,0 +1,42 @@
+/* «Карта по кускам»: стол, куски, сборка (static/torn-table.js). Один вид на планшете, телевизоре и в лаборатории.
+   --u — точек экрана в одной единице стола (стол 1000×1000), её ставит скрипт. */
+.trm-table { --u: .7px; --glow-c: #ffd277; position: relative; width: 100%; aspect-ratio: 1; overflow: hidden; border: var(--border-w) solid var(--border); border-radius: var(--r-lg); contain: strict;
+  background: radial-gradient(120% 95% at 50% 30%, #6b4a2f, #4a3120 55%, #2e1d13); box-shadow: inset 0 0 calc(90 * var(--u)) rgb(0 0 0 / .45); }
+.trm-table::before { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, rgb(0 0 0 / .34) 0 1px, rgb(255 226 178 / .05) 1px 2px, transparent 2px calc(125 * var(--u))); }
+.trm-table.live { touch-action: none; user-select: none; -webkit-user-select: none; cursor: default; }
+.trm-none { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: #f0ddbd; font: 500 var(--fs-lg)/1.3 var(--font-ui); text-align: center; }
+.trm-none[hidden], .trm-p[hidden] { display: none; }
+.trm-p { position: absolute; left: 0; top: 0; width: calc(var(--w) * var(--u)); height: calc(var(--h) * var(--u)); min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; pointer-events: none; will-change: transform; }
+.trm-p img { display: block; width: 100%; height: 100%; filter: drop-shadow(0 calc(3 * var(--u)) calc(4 * var(--u)) rgb(0 0 0 / .5)); transition: filter .18s ease, opacity .4s ease; -webkit-user-drag: none; }
+.trm-p.hand img { filter: drop-shadow(0 calc(16 * var(--u)) calc(16 * var(--u)) rgb(0 0 0 / .5)); }
+.trm-p.sel:not(.hand) img { filter: drop-shadow(0 0 calc(3 * var(--u)) var(--glow-c)) drop-shadow(0 0 calc(9 * var(--u)) var(--glow-c)); }
+.trm-p.busy img { opacity: .8; }
+.trm-p:focus { outline: none; }
+.trm-p:focus-visible img { filter: drop-shadow(0 0 calc(2 * var(--u)) #fff) drop-shadow(0 0 calc(7 * var(--u)) var(--glow-c)); }
+.trm-p.new img { animation: trm-drop .55s cubic-bezier(.2, .8, .3, 1); }
+@keyframes trm-drop { from { opacity: 0; scale: 1.35; } }
+.trm-p.join img { animation: trm-join .7s ease-out; }
+@keyframes trm-join { 25% { filter: drop-shadow(0 0 calc(4 * var(--u)) #fff3cf) drop-shadow(0 0 calc(16 * var(--u)) var(--glow-c)); } }
+.trm-who { position: absolute; left: 0; top: 0; z-index: 9000; padding: .25em .7em; border-radius: var(--r-pill); background: rgb(22 14 8 / .86); color: #ffeccb; font: 600 var(--fs-sm)/1.3 var(--font-ui); white-space: nowrap; pointer-events: none; }
+
+/* сборка: швы загораются, карта целая, проступает метка */
+.trm-table.glow .trm-p img { filter: drop-shadow(0 0 calc(2 * var(--u)) #fff7de) drop-shadow(0 0 calc(9 * var(--u)) var(--glow-c)); transition-duration: .9s; }
+.trm-whole { position: relative; }
+.trm-whole > img { display: block; width: 100%; height: 100%; filter: drop-shadow(0 .4em .7em rgb(0 0 0 / .5)); }
+.trm-table > .trm-whole { position: absolute; left: 50%; top: 50%; translate: -50% -50%; z-index: 9100; }
+.trm-table.full > .trm-whole { scale: 1.42; transition: scale 1.1s cubic-bezier(.3, .7, .2, 1); }        /* собрали: карта во весь стол */
+.trm-whole.come > img { animation: trm-come 1.3s ease-out; }
+@keyframes trm-come { 0% { opacity: 0; filter: brightness(1.9) drop-shadow(0 0 calc(30 * var(--u)) var(--glow-c)); } 55% { opacity: 1; filter: brightness(1.25) drop-shadow(0 0 calc(40 * var(--u)) var(--glow-c)); } }
+.trm-whole { container-type: inline-size; }
+.trm-mark { position: absolute; width: 0; height: 0; color: #a3180f; }
+.trm-mark svg { position: absolute; width: clamp(20px, 7.5cqw, 88px); height: auto; translate: -50% -50%; overflow: visible; }
+.trm-mark path { fill: none; stroke: currentColor; stroke-width: 8; stroke-linecap: round; stroke-dasharray: 1; }
+.trm-mark span { position: absolute; left: clamp(14px, 4.6cqw, 54px); top: 0; width: max-content; max-width: 32cqw; translate: 0 -50%; font: italic 700 max(var(--fs-xs), 3.3cqw)/1.12 Georgia, "PT Serif", serif; color: #7c0f08; text-shadow: 0 0 .22em #f7ead0, 0 0 .22em #f7ead0, 0 0 .4em #f7ead0, 0 0 .4em #f7ead0; overflow-wrap: anywhere; }
+.trm-mark.left span { left: auto; right: clamp(14px, 4.6cqw, 54px); text-align: right; }
+.trm-mark.play path { animation: trm-ink .34s ease-in calc(1.35s + var(--d)) both; }
+.trm-mark.play path + path { animation-delay: calc(1.72s + var(--d)); }
+.trm-mark.play span { animation: trm-word .9s ease-out calc(2s + var(--d)) both; }
+@keyframes trm-ink { from { stroke-dashoffset: 1; opacity: 0; } 5% { opacity: 1; } to { stroke-dashoffset: 0; } }
+@keyframes trm-word { from { opacity: 0; filter: blur(.25em); } }
+@media (prefers-reduced-motion: reduce) { .trm-p img, .trm-p.new img, .trm-p.join img, .trm-table.full > .trm-whole { scale: 1.42; transition: scale 1.1s cubic-bezier(.3, .7, .2, 1); }        /* собрали: карта во весь стол */
+.trm-whole.come > img, .trm-mark.play :is(path, span), .trm-table.full > .trm-whole { animation: none; transition: none; } }

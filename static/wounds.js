@@ -68,7 +68,7 @@
 
   /* ---------- «Пометка» (turntables/marking.py): помеченный уходит, бьём вслед. Бросок — в окне «Действие», как у любой атаки ---------- */
   W.win.markhit = function (c, box) {
-    var hero = !!c.hero;
+    var hero = !!c.hero, back = document.querySelector('[data-vtt-json]') ? '&next=' + encodeURIComponent(location.pathname + location.search) : '';          // с поля — обратно на поле
     setTimeout(function () {
       var no = box.querySelector('[data-mh=no]'); if (!no) return;
       no.onclick = function () {
@@ -78,9 +78,9 @@
     }, 0);
     return {h: '<div class="check-card roll-card rq-card wd-behind-win"><div class="rq-eyebrow">' + (window.liveIc ? liveIc('u-flag') : '') + '<span>Атака по возможности</span></div>' +
       '<h2>' + esc(c.target) + ' уходит!</h2><p class="rq-hero"><b>' + esc(c.name) + '</b></p>' +
-      '<p class="rq-what">Цель помечена ' + (hero ? 'вами' : 'этим врагом') + ' и выходит из досягаемости.</p>' +
-      '<ul class="wd-why"><li><b class="wd-up">▲</b> <span>Преимущество: цель помечена</span></li><li>' + (window.liveIc ? liveIc('u-shield') : '') + ' <span>Реакция <b>не тратится</b></span></li></ul>' +
-      '<div class="row check-btns"><a class="btn" href="' + esc(c.go) + '">' + (window.liveIc ? liveIc('u-combat') : '') + ' Ударить</a>' +
+      '<p class="rq-what">' + (c.aoo ? 'Выходит из ' + (hero ? 'вашей ' : '') + 'досягаемости.' : 'Цель помечена ' + (hero ? 'вами' : 'этим врагом') + ' и выходит из досягаемости.') + '</p>' +
+      '<ul class="wd-why">' + (c.aoo ? '' : '<li><b class="wd-up">▲</b> <span>Преимущество: цель помечена</span></li>') + '<li>' + (window.liveIc ? liveIc('u-shield') : '') + ' <span>Реакция <b>' + (c.aoo ? 'тратится' : 'не тратится') + '</b></span></li></ul>' +
+      '<div class="row check-btns"><a class="btn" href="' + esc(c.go + back) + '">' + (window.liveIc ? liveIc('u-combat') : '') + ' Ударить</a>' +
       '<button type="button" class="btn btn-ghost" data-mh="no">Пропустить</button></div></div>', after: null};
   };
 

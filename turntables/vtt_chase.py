@@ -17,6 +17,7 @@ from flask import request
 
 from . import bestiary, chase_rules
 from . import rule_nums as RN
+from . import speeds as S
 
 TERRAINS = {"city": "Город", "wild": "Дикая местность"}
 # осложнения по к20: 1–10 — строка таблицы, 11–20 — без осложнений (своими словами по таблицам Руководства Мастера)
@@ -118,7 +119,8 @@ def install(a, K):
         rs = ch["runners"] if role == "gm" else [r for r in ch["runners"] if r.get("tok") not in hidden]
         out = {"on": True, "round": ch.get("round", 1), "terrain": ch.get("terrain", "city"), "terrain_name": CT.name(ch), "die": CT.die(ch)}
         if role == "gm":
-            out.update(runners=rs, order=[r["id"] for r in gaps(rs)], last=ch.get("last"), notes=notes(chase_rules.nums(ch), ch.get("table")),
+            out.update(runners=[dict(r, modes=chase_rules.modes(r), pace=chase_rules.pace(r)) for r in rs], order=[r["id"] for r in gaps(rs)], last=ch.get("last"),
+                       notes=notes(chase_rules.nums(ch), ch.get("table")),
                        ask=ch.get("ask"), next=chase_rules.next_id(ch, (ch.get("ask") or {}).get("id")))
         else:
             out["runners"] = [{"id": r["id"], "name": r["name"], "side": r["side"], "pos": r["pos"], "out": bool(r.get("out")), "tok": r.get("tok")} for r in rs]
@@ -150,9 +152,9 @@ def install(a, K):
             chars = {x["id"]: x for x in a.load_characters("c.campaign_id = ?", (m["campaign_id"],))}
             runners, nums = [], a.campaign_rules(m["campaign_id"])["nums"]
             for n, (tid, t) in enumerate(rows.items(), 1):
-                sp = (info.get(t["actor"]) or {}).get("speed") or jload(t["data"]).get("speed") or {"walk": 30}
+                sp = (info.get(t["actor"]) or {}).get("speed") or jload(t["data"]).get("speed")
                 runners.append({"id": n, "tok": tid, "name": K.token_name(t), "side": "quarry" if tid in quarry else "pursuer",
-                                "pos": gap if tid in quarry else 0, "speed": int(sp.get("walk") or 30), "free": chase_rules.free_dashes(con_mod(t, chars), nums),
+                                "pos": gap if tid in quarry else 0, **chase_rules.gait(sp, jload(t["move"]).get("mode")), "free": chase_rules.free_dashes(con_mod(t, chars), nums),
                                 "dashes": 0, "exh": chase_rules.tired_already(a, t["actor"]), "out": False, "key": t["actor"] or ""})
             where = CT.take(get_db(), f.get("terrain"))
             if where is None:
@@ -184,7 +186,7 @@ def install(a, K):
             if r.get("out"):
                 return K.fail(f"{r['name']} выбыл из погони.", 409, "out")
             ft = f.get("ft", type=int)
-            step = ft if ft is not None and -2000 <= ft <= 2000 else r["speed"] * (2 if act == "dash" else 1)
+            step = ft if ft is not None and -2000 <= ft <= 2000 else chase_rules.pace(r) * (2 if act == "dash" else 1)          # истощение 2 и выше — шаг вдвое короче
             r["pos"] = max(-100000, min(100000, r["pos"] + step))
             chase_rules.turn_done(ch, r)
             if act == "dash":
@@ -192,6 +194,10 @@ def install(a, K):
                 if r["dashes"] > r["free"]:
                     note = dash_note(chase_rules.nums(ch))
             label = f"Погоня: {r['name']} — " + ("рывок" if act == "dash" else "ход") + f", {step:+d} фт."
+        elif act == "mode":
+            if not chase_rules.take_mode(r, f.get("mode")):
+                return K.fail(f"{r['name']}: такой скорости нет.")
+            label = f"Погоня: {r['name']} движется {S.SELF[r['mode']]}, {chase_rules.pace(r)} фт."
         elif act == "exh":
             d = f.get("d", type=int)
             if d not in (-1, 1):
@@ -209,6 +215,8 @@ def install(a, K):
                 v = f.get(key, type=int)
                 if v is not None:
                     r[key] = max(lo, min(hi, v))
+                    if key == "speed" and r.get("ways"):
+                        r["ways"][r["mode"]] = r[key]
             if f.get("side") in ("quarry", "pursuer"):
                 r["side"] = f.get("side")
             label = f"Погоня: {r['name']}, правка"

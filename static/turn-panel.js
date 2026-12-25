@@ -1,5 +1,6 @@
 /* Панель «Мой ход» (turntables/turn_panel.py): в свой ход — закреплённая полоса «Действие 1 · Бонусное 1 · Реакция 1 · Движение 30 фт.».
    Нажатие показывает только то, что тратит этот ресурс; недоступное — серым с причиной; выбор открывает «⚡ Действие» уже заполненным.
+   «Движение» — значок и число у каждой скорости; раскрытое — плитки скоростей и дорожка потраченного (/turn/move, вид — speeds.css).
    «Закончить ход» — если игроки вносят данные. На телефоне панель сворачивается в полоску «Д Б Р 30».
    В окне «Действие» ([data-turn-slot="line"]) это тонкая строка из четырёх кнопок «Действие · Бонусное · Реакция · Перемещение»:
    потраченное и пустое заштриховано, список открывается сбоку, у правого края, и не закрывает бросок. На остальных страницах
@@ -39,6 +40,103 @@
   function setMin(v) { try { localStorage.setItem('tp:min', v ? '1' : '0'); } catch (e) { /* ничего */ } }
   function csrf() { var i = document.querySelector('input[name=csrf_token]'); return (window.LIVE && window.LIVE.csrf) || (i && i.value) || ''; }
 
+  // ---------- движение: значок и число у каждой скорости; потраченное отмечает сам игрок ----------
+  var give = {kind: 'fly', ft: 30, mins: 10}, giveOpen = false, KINDS = [['fly', 'Полёт'], ['swim', 'Плавание'], ['climb', 'Лазание'], ['burrow', 'Копание'], ['walk', 'Ходьба']],
+    TERMS = [[0, 'Ход'], [1, '1 мин'], [10, '10 мин'], [60, '1 час'], [480, '8 ч']];
+  // скорость, о которой сайт не знает (эликсир, решение Мастера): вид, футы, срок
+  function giveBody(mv) {
+    var pick = function (list, key, cls, draw) {
+      return '<div class="' + cls + '" role="radiogroup" aria-label="' + (key === 'kind' ? 'Какая скорость' : 'Сколько держится') + '">' + list.map(function (x) {
+        return '<button type="button" role="radio" class="plate" aria-checked="' + (give[key] === x[0]) + '" data-give="' + key + '" data-v="' + x[0] + '" data-f="give-' + key + '-' + x[0] + '">' + draw(x) + '</button>'; }).join('') + '</div>';
+    };
+    return (mv.hand || []).map(function (m) { return '<p class="spd-hand"><span>' + esc(m.t) + '</span><button type="button" class="spd-drop" data-drop="' + esc(m.sp) + '" data-f="drop-' + esc(m.sp) + '" aria-label="Убрать: ' + esc(m.t) + '">' + ic('u-close') + '</button></p>'; }).join('') +
+      '<details class="spd-give"' + (giveOpen ? ' open' : '') + '><summary>Добавить скорость на время</summary><div>' +
+      pick(KINDS, 'kind', 'spd-kinds', function (x) { return ic(x[0] === 'walk' ? 'u-footprints' : 'u-' + x[0]) + '<span>' + x[1] + '</span>'; }) +
+      '<label class="spd-ft"><span>' + (give.kind === 'walk' ? 'Прибавка, фт.' : 'Скорость, фт.') + '</span><input type="number" min="5" max="300" step="5" inputmode="numeric" value="' + esc(String(give.ft)) + '" data-give-ft data-f="give-ft"></label>' +
+      '<div class="spd-term"><span>Сколько держится</span>' + pick(TERMS, 'mins', 'spd-terms', function (x) { return x[1]; }) + '</div>' +
+      '<button type="button" class="btn btn-ghost" data-give-go data-f="give-go">Добавить</button></div></details>';
+  }
+  var hard = false, howOpen = false, drag = false, moveErr = '', queue = Promise.resolve();
+  var BY = {walk: 'пешком', fly: 'летая', swim: 'вплавь', climb: 'лазая', burrow: 'под землёй'};
+  var DEAR = {2: 'два', 3: 'три', 4: 'четыре', 5: 'пять'};
+  function num(m) { return '<span class="spd-n">' + ic(m.icon) + m.left + '</span>'; }
+  function waysNow() {      // свои действующие скорости, выбранная — первой
+    var mv = data.econ.move || {}, L = (mv.modes || []).filter(function (m) { return m.k === mv.mode || !m.off && m.cost === 1 && m.max; });
+    return L.sort(function (a, b) { return (b.k === mv.mode) - (a.k === mv.mode); });
+  }
+  function moveVal() {
+    var L = waysNow(), ride = (data.econ.move || {}).ride;
+    if (ride) return num({icon: 'u-mount', left: ride.left}).replace('</span>', '<span class="spd-u">фт.</span></span>');          // верхом — движение скакуна
+    return L.length > 1 ? '<span class="spd-row">' + L.map(num).join('') + '</span>' : L.length ? num(L[0]).replace('</span>', '<span class="spd-u">фт.</span></span>') : ((data.econ.move || {}).ft || 0) + ' фт.';
+  }
+  function moveSay() { return (data.econ.move || {}).ride ? 'верхом ' + data.econ.move.ride.left + ' футов' : waysNow().map(function (m) { return BY[m.k] + ' ' + m.left; }).join(', ') + ' футов'; }
+  function moveBody() {
+    var mv = data.econ.move || {}, M = mv.modes || [], cur = M.filter(function (m) { return m.k === mv.mode; })[0], live = !!mv.url;
+    if (!cur) return '<p class="muted">Скорость не указана.</p>';
+    var way = function (m) {
+      var on = m.k === mv.mode, dear = m.cost > 1, tag = m.off || !live ? 'span' : 'button';
+      return '<' + tag + (tag === 'button' ? ' type="button" role="radio" aria-checked="' + on + '" data-way="' + m.k + '" data-f="way-' + m.k + '"' : '') + ' class="plate spd-way' + (m.off ? ' is-off' : '') + (on ? ' on' : '') + '">' +
+        ic(m.icon) + '<b>' + (m.off ? m.ft : m.left) + (dear || m.off || m.left === m.max ? ' <small>фт.</small>' : ' <small>из ' + m.max + '</small>') + '</b><span>' + esc(m.name) + (m.hover ? ', парит' : '') + (m.off && m.why ? ': ' + esc(m.why) : dear ? ': фут за ' + (DEAR[m.cost] || m.cost) : '') + '</span></' + tag + '>';
+    };
+    var own = M.filter(function (m) { return m.cost === 1 && (m.max || m.k === mv.mode || m.off); }), dear = M.filter(function (m) { return m.cost > 1; });
+    var top = Math.max(cur.max, 5), pay = 5 * (cur.cost + (hard && !mv.easy ? 1 : 0) + (mv.stand ? 1 : 0)), room = Math.max(0, cur.max - mv.moved), p = function (n) { return Math.min(100, n / top * 100) + '%'; };
+    var h = '<div class="spd">' + (mv.ride ? '<p class="spd-ride">' + ic('u-mount') + ' <span>Верхом: ' + esc(mv.ride.name) + ', осталось <b>' + mv.ride.left + ' фт.</b> Ниже — ваши шаги: слезть стоит половину скорости.</span></p>' : '') + '<div class="spd-ways" role="radiogroup" aria-label="Чем двигаетесь">' + own.concat(dear).map(way).join('') + '</div>';
+    if (live && !mv.why) {
+      h += '<div class="spd-used"><p><span>Потрачено движения</span><b data-used>' + mv.moved + ' из ' + cur.max + ' фт.</b></p>' +
+        '<button type="button" class="spd-step" data-step="-5" data-f="back"' + (mv.moved ? '' : ' disabled') + ' aria-label="Вернуть 5 футов">−5</button>' +
+        '<div class="spd-track" style="--cells:' + top / 5 + ';--used:' + p(mv.moved) + ';--stand:' + p(mv.stand) + '"><input type="range" min="0" max="' + top + '" step="5" value="' + mv.moved + '" data-range data-f="range" aria-label="Потрачено движения, футов"></div>' +
+        '<button type="button" class="spd-step spd-go" data-step="' + pay + '" data-f="step"' + (room < pay ? ' disabled' : '') + ' aria-label="Пройти 5 футов">+5 фт.' + (pay > 5 ? '<small>тратит ' + pay + '</small>' : '') + '</button></div>' +
+        '<div class="spd-more">' + (mv.easy ? '' : '<label class="check"><input type="checkbox" data-hard data-f="hard"' + (hard ? ' checked' : '') + '> Труднопроходимая местность</label>') +
+        (mv.stand ? '<button type="button" class="btn btn-ghost" data-stand data-f="stand"' + (room < mv.stand ? ' disabled' : '') + '>Встать с земли: ' + mv.stand + ' фт.</button>' : '') + '</div>';
+    }
+    var notes = (moveErr ? ['<li class="is-bad" role="alert">' + esc(moveErr) + '</li>'] : []).concat(mv.why ? ['<li class="is-bad">Двигаться нельзя: ' + esc(mv.why.toLowerCase()) + '</li>'] : [],
+      mv.lost ? ['<li class="is-bad">Падаете: ' + esc(mv.lost) + '</li>'] : mv.fall ? ['<li class="is-bad">В воздухе вы сейчас падаете</li>'] : [], mv.stand && live && !mv.why ? ['<li>Сбиты с ног: ползком каждый фут стоит на фут дороже</li>'] : [],
+      cur.note ? ['<li>' + esc(cur.name) + ': ' + esc(cur.note) + '</li>'] : [], (mv.notes || []).map(function (n) { return '<li>' + esc(n) + '</li>'; }), mv.easy ? ['<li>' + esc(mv.easy === true ? 'Труднопроходимая местность не мешает' : mv.easy) + '</li>'] : [],
+      live ? [] : ['<li>Сейчас нет боя, движение не считается</li>']);
+    if (notes.length) h += '<ul class="spd-notes">' + notes.join('') + '</ul>';
+    if (mv.give) h += giveBody(mv);
+    return h + '<details class="spd-how"' + (howOpen ? ' open' : '') + '><summary>Как посчитано: ' + esc(cur.name.toLowerCase()) + '</summary><dl>' + cur.how.concat(mv.tail || []).map(function (x) { return '<dt>' + esc(x[0]) + '</dt><dd>' + esc(x[1]) + '</dd>'; }).join('') + '</dl>' +
+      (own.length > 1 ? '<p>Скорость можно менять по ходу: из новой вычитается всё, что уже потрачено.</p>' : '') + '</details></div>';
+  }
+  function moveOp(fields) {      // запросы идут по очереди: три быстрых нажатия — три шага
+    queue = queue.then(function () {
+      var to = data && (data.econ.move.url || (fields.op === 'give' || fields.op === 'drop') && data.econ.move.give);
+      if (!to) return null;
+      var fd = new FormData(); Object.keys(fields).forEach(function (k) { fd.set(k, fields[k]); });
+      fd.set('actor', data.actor || (last || {}).p_actor || ''); fd.set('csrf_token', csrf());
+      return fetch(to, {method: 'POST', body: fd, credentials: 'same-origin', headers: {'X-Requested-With': 'fetch'}})
+        .then(function (r) { return r.json(); }).then(function (j) { moveErr = j.ok ? '' : j.error || 'Не удалось записать.'; if (j.ok && data) data.econ.move = j.move; render(); if (j.ok && /stand|give|drop/.test(fields.op) && window.livePoll) window.livePoll(true); });
+    }).catch(function () { moveErr = 'Не удалось записать: нет связи.'; if (data) render(); });
+  }
+  function moveClick(b) {
+    if (b.dataset.way) moveOp({op: 'mode', mode: b.dataset.way});
+    else if (b.dataset.step) moveOp({op: 'add', ft: b.dataset.step});
+    else if (b.hasAttribute('data-stand')) moveOp({op: 'stand'});
+    else if (b.dataset.give) { give[b.dataset.give] = b.dataset.give === 'mins' ? Number(b.dataset.v) : b.dataset.v; render(); }
+    else if (b.dataset.drop) moveOp({op: 'drop', sp: b.dataset.drop});
+    else if (b.hasAttribute('data-give-go')) { giveOpen = false; moveOp({op: 'give', kind: give.kind, ft: give.ft, mins: give.mins}); }
+    else return false;
+    return true;
+  }
+  document.addEventListener('focusin', function (e) { if (e.target.hasAttribute && e.target.hasAttribute('data-give-ft')) drag = true; });      // пока вводят число, окно не перерисовывается
+  document.addEventListener('focusout', function (e) { if (e.target.hasAttribute && e.target.hasAttribute('data-give-ft')) drag = false; });
+  document.addEventListener('input', function (e) {
+    if (e.target.hasAttribute && e.target.hasAttribute('data-give-ft')) { give.ft = Number(e.target.value) || ''; return; }
+    var r = e.target; if (!r.hasAttribute || !r.hasAttribute('data-range')) return;
+    drag = true; r.parentNode.style.setProperty('--used', r.value / r.max * 100 + '%');
+    r.closest('.spd-used').querySelector('[data-used]').textContent = r.value + ' из ' + r.max + ' фт.';
+  });
+  document.addEventListener('change', function (e) {
+    var r = e.target; if (!r.hasAttribute) return;
+    if (r.hasAttribute('data-range')) { drag = false; if (data) moveOp({op: 'add', ft: r.value - data.econ.move.moved}); }
+    else if (r.hasAttribute('data-hard')) { hard = r.checked; render(); }
+  });
+  document.addEventListener('toggle', function (e) { if (e.target.classList && e.target.classList.contains('spd-how')) howOpen = e.target.open; else if (e.target.classList && e.target.classList.contains('spd-give')) giveOpen = e.target.open; }, true);
+  function keep(fn) {            // перерисовка не сбивает фокус: клавиатура остаётся на той же кнопке
+    var a = document.activeElement, f = a && a.dataset && a.dataset.f; fn();
+    var n = f && document.querySelector('.spd [data-f="' + f + '"]'); if (n && !n.disabled) n.focus({preventScroll: true});
+  }
+
   // ---------- окно «Действие»: строка вместо панели, список — сбоку ----------
   var LINE = [['action', 'Действие'], ['bonus', 'Бонусное'], ['reaction', 'Реакция'], ['move', 'Перемещение']];
   var TITLE = {action: 'Действие', bonus: 'Бонусное действие', reaction: 'Реакция', move: 'Перемещение'};
@@ -49,15 +147,17 @@
     return '<div class="aw-tl" role="group" aria-label="Что ещё можно в этот ход">' + LINE.map(function (x) {
       var g = x[0], n = left(g), off = !n || empty(g), e = data.econ[g] || {};
       return '<button type="button" data-g="' + g + '" class="' + (off ? 'off' : '') + '" aria-expanded="' + (open === g) + '"><small>' + x[1] + '</small><b>' +
-        (g === 'move' ? n + ' фт.' : !n ? '0' : empty(g) ? 'нет' : n + (e.total > 1 ? ' из ' + e.total : '')) + '</b></button>';
+        (g === 'move' ? moveVal() : !n ? '0' : empty(g) ? 'нет' : n + (e.total > 1 ? ' из ' + e.total : '')) + '</b></button>';
     }).join('') + '</div>';
   }
   function item(x) {
     var in_ = '<b>' + esc(x.name) + '</b>' + (x.ok ? x.sub ? '<small>' + esc(x.sub) + '</small>' : '' : '<small>' + esc(x.why) + '</small>');
     if (!x.ok) return '<span class="off">' + in_ + '</span>';
+    if (x.band) return '<button type="button" class="tp-post" data-band-strike="' + esc(x.band) + '">' + in_ + '</button>';          // «Удар отряда»: static/boon-band.js
     return x.post ? '<button type="button" class="tp-post" data-post="' + esc(JSON.stringify(x.post)) + '">' + in_ + '</button>' : '<a href="' + esc(x.href) + '">' + in_ + '</a>';
   }
-  function renderLine() {
+  function renderLine() { if (!drag) keep(drawLine); }
+  function drawLine() {
     var form = document.getElementById('action-form'), box = document.getElementById('aw-turnbox'), st = document.querySelector('[data-turn-state]');
     if (!data) { lines.forEach(function (l) { l.innerHTML = ''; }); if (box) box.hidden = true; if (side) { side.remove(); side = null; } return; }
     if (box) box.hidden = false;
@@ -67,10 +167,9 @@
     }
     var html = lineHtml(); lines.forEach(function (l) { if (l.dataset.h !== html) { l.innerHTML = html; l.dataset.h = html; } });
     if (!open) { if (side) { side.remove(); side = null; } tick(); return; }
-    var g = open, mv = data.econ.move || {}, L = data.groups[g] || [], n = left(g), top = side ? side.lastChild.scrollTop : 0, body;
+    var g = open, L = data.groups[g] || [], n = left(g), top = side ? side.lastChild.scrollTop : 0, body;
     if (g === 'move') {
-      body = '<p class="aw-text">Осталось пройти ' + n + ' фт.: ' + Math.floor(n / 5) + ' ' + cells(Math.floor(n / 5)) + ' поля.</p><ul>' + (mv.lines || []).map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>' +
-        (mv.other || []).map(function (o) { return '<p>' + esc(o[0]) + ': ' + o[1] + ' фт.</p>'; }).join('') + '<p class="aw-note">Без поля пройденные футы сайт не считает, следите за ними сами.</p>';
+      body = moveBody();
     } else {
       body = (!n ? '<p class="aw-note">Уже потрачено' + (g === 'reaction' ? ' в этом раунде' : ' в этот ход') + '.</p>' : '') +
         (g === 'action' && data.attacks && data.attacks.max > 1 ? '<p class="aw-note">Действием «Атака» — ' + data.attacks.max + ' атаки' + (data.attacks.n ? ', сделано ' + data.attacks.n : '') + '.</p>' : '') +
@@ -84,11 +183,10 @@
       lineHtml() + body + (data.can_end ? '<button type="button" class="btn btn-ghost tp-end">Закончить ход</button>' : '') + '</aside>';
     side.lastChild.scrollTop = top; tick();
   }
-  function cells(n) { var d = n % 10, h = n % 100; return d === 1 && h !== 11 ? 'клетка' : d > 1 && d < 5 && (h < 12 || h > 14) ? 'клетки' : 'клеток'; }
   lines.forEach(function (l) { l.addEventListener('click', click); });
 
-  function render() {
-    if (lines.length) { renderLine(); return; }
+  function render() { if (lines.length) renderLine(); else if (!drag) keep(draw); }
+  function draw() {
     if (!data) { if (el) el.hidden = true; return; }
     if (!el) {
       el = document.createElement('div'); el.id = 'turn-panel'; el.className = 'tp'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', 'Мой ход');
@@ -105,23 +203,23 @@
     var st = STATES[data.state] ? data.state : 'wait';
     var state = '<span class="tp-state s-' + st + '" role="status">' + STATES[st] + (st === 'turn' && data.timer ? ' <span class="tp-timer"></span>' : '') + '</span>';
     var bar = '<div class="tp-bar"><span class="tp-who">' + (window.ic ? window.ic('u-combat') : '') + '<span class="tp-name" title="' + esc(data.name) + '">' + esc(data.name) + '</span>' + state + '</span>' +
-      '<div class="tp-row">' + pill('action', e.action.left + (e.action.total > 1 ? '/' + e.action.total : ''), e.action.left) +
-      pill('bonus', e.bonus.left, e.bonus.left) + pill('reaction', e.reaction.left, e.reaction.left) +
-      pill('move', (mv.ft || 0) + ' фт.', mv.ft) + '</div>' +
-      (data.can_end ? '<button type="button" class="btn btn-small tp-end">Закончить ход</button>' : '') +
+      '<div class="tp-row">' + (data.band ? '' : pill('action', e.action.left + (e.action.total > 1 ? '/' + e.action.total : ''), e.action.left) +          // отряд бьёт весь разом
+      pill('bonus', e.bonus.left, e.bonus.left) + pill('reaction', e.reaction.left, e.reaction.left)) +
+      pill('move', moveVal(), mv.ft) + '</div>' +
+      (data.band && data.band.ready && data.can_end ? '<button type="button" class="btn btn-small" data-band-strike="' + esc(data.band.url) + '">Удар отряда</button>' : '') +          // «Воины Валгаллы»: static/boon-band.js
+      (data.can_end ? '<button type="button" class="btn btn-small tp-end' + (data.band && data.band.ready ? ' btn-ghost' : '') + '">Закончить ход</button>' : '') +
       '<button type="button" class="tp-min" aria-label="Свернуть панель хода" title="Свернуть">▾</button></div>' +
       '<button type="button" class="tp-strip" aria-label="Панель хода: действие ' + e.action.left + ', бонусное ' + e.bonus.left + ', реакция ' + e.reaction.left +
-      ', движение ' + (mv.ft || 0) + ' футов. Развернуть">' + strip('Д', e.action.left) + strip('Б', e.bonus.left) + strip('Р', e.reaction.left) +
-      (st === 'turn' ? '<span class="tp-l tp-now">Ваш ход!</span>' : '') + '<span class="tp-l">' + (mv.ft || 0) + ' фт.</span><span class="tp-up" aria-hidden="true">▴</span></button>';
+      ', движение: ' + moveSay() + '. Развернуть">' + (data.band ? '' : strip('Д', e.action.left) + strip('Б', e.bonus.left) + strip('Р', e.reaction.left)) +
+      (st === 'turn' ? '<span class="tp-l tp-now">Ваш ход!</span>' : '') + '<span class="tp-l">' + moveVal() + '</span><span class="tp-up" aria-hidden="true">▴</span></button>';
     var sheet = '';
     if (open === 'move') {
-      sheet = '<div class="tp-sheet"><b>Движение: ' + (mv.ft || 0) + ' фт.</b><ul>' + (mv.lines || []).map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>' +
-        (mv.other || []).map(function (o) { return '<p class="small">' + esc(o[0]) + ': ' + o[1] + ' фт.</p>'; }).join('') +
-        '<p class="muted small">Без поля потраченные футы не считаются, следите за ними сами.</p></div>';
+      sheet = '<div class="tp-sheet">' + moveBody() + '</div>';
     } else if (open) {
       var list = data.groups[open] || [];
       if (open === 'action' && data.attacks && data.attacks.max > 1) sheet += '<p class="small tp-note">Действие «Атака»: ' + data.attacks.max + ' атаки' + (data.attacks.n ? ' · сделано ' + data.attacks.n : '') + '</p>';
       sheet = '<div class="tp-sheet">' + sheet + (list.length ? list.map(function (x) {
+        if (x.ok && x.band) return '<button type="button" class="tp-item tp-post" data-band-strike="' + esc(x.band) + '"><b>' + esc(x.name) + '</b><small>' + esc(x.sub) + '</small></button>';
         if (x.ok && x.post) return '<button type="button" class="tp-item tp-post" data-post="' + esc(JSON.stringify(x.post)) + '"><b>' + esc(x.name) + '</b><small>' + esc(x.sub) + '</small></button>';
         return x.ok ? '<a class="tp-item" href="' + esc(x.href) + '"><b>' + esc(x.name) + '</b><small>' + esc(x.sub) + '</small></a>'
           : '<span class="tp-item off" title="' + esc(x.why) + '"><b>' + esc(x.name) + '</b><small>' + esc(x.why) + '</small></span>';
@@ -206,6 +304,7 @@
       var t = side && side.querySelector(from ? '[data-g="' + g + '"]' : '.aw-rm'); if (t) t.focus({preventScroll: true});
       return;
     }
+    if (moveClick(b)) return;
     if (b.dataset.post) { postItem(b); return; }
     if (b.dataset.g) {
       var cur = el.querySelector('.tp-sheet'), curH = cur ? cur.offsetHeight : 0;
@@ -254,6 +353,8 @@
     sync(t);
     if (Date.now() - lastFetch > (t.mine ? 5000 : 8000)) load(t);       // траты действий видны без перезагрузки страницы
   });
+  // герой прошёл по полю, встал, сделал Рывок (static/vtt-play.js) — число в панели меняется сразу
+  document.addEventListener('field-move', function () { if (last && data) { lastFetch = 0; load(last); } });
   function shut() { var g = open; open = ''; render(); if (lines.length) { var b = Array.prototype.filter.call(document.querySelectorAll('[data-turn-slot="line"] [data-g="' + g + '"]'), function (x) { return x.offsetParent; })[0]; if (b) b.focus({preventScroll: true}); } }
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && open) shut(); });
 })();

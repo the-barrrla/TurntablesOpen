@@ -7,10 +7,11 @@
 Волна дикой магии, всплеск дикости варвара и осложнения погони — те же таблицы, что в бою и погоне
 (resources_plus.SURGE и BARB_SURGE, vtt_chase.COMPLICATIONS).
 """
+from turntables import street_tables_data, woes_data
 from turntables.resources_plus import BARB_SURGE, SURGE, barb_row
 from turntables.vtt_chase import COMPLICATIONS
 
-CATS = ("Последствия", "Магия", "Погоня", "Встречи", "Сокровища", "Мелочи")
+CATS = ("Последствия", "Магия", "Погоня", "Встречи", "Улицы города", "Сокровища", "Мелочи")
 
 
 def _loot(*coins, items=()):
@@ -493,7 +494,7 @@ BUILTIN = [
 def tables():
     """Встроенные таблицы в общем виде: строки — словари {lo, hi, text, act}."""
     out = []
-    for t in BUILTIN:
+    for t in BUILTIN + woes_data.tables() + street_tables_data.tables():
         rows = [{"lo": r[0], "hi": r[1], "text": r[2], "act": r[3] if len(r) > 3 else None} for r in t["rows"]]
         out.append({"key": t["key"], "name": t["name"], "die": t["die"], "cat": t["cat"], "note": t["note"], "rows": rows,
                     "builtin": True, "dur": t.get("dur")})       # dur — срок безумия: Мастер вписывает выпавшее на 1к10

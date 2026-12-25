@@ -18,7 +18,7 @@ import random
 import time
 
 from flask import abort, flash, redirect, request, url_for
-from turntables import multiclass
+from turntables import multiclass, session_zero
 
 TTL = 90               # секунд событие ждёт экран, который ещё не открыл страницу
 REVEAL_TTL = 600       # раскрытого героя планшет покажет, даже если проснулся позже (один раз: static/hero-reveal.js)
@@ -58,6 +58,10 @@ def install(a):
         """Знак кампании для рубашки карточки; своего знака нет — скрещённые мечи, как на заставке экрана."""
         mark = app.jinja_env.globals["camp_sign"](c) if c is not None else ""
         return str(mark or a.icon("u-combat"))
+
+    def back(c):
+        """Рубашка карточек кампании (session_zero.BACKS); «Случайно» — одна и та же на всю кампанию."""
+        return session_zero.pick(session_zero.settings(c)["back"], session_zero.BACKS, "back", c["id"] if c is not None else 0)
 
     def card(key, kind, ch, veiled):
         """Карточка для экрана. veil — ключ ячейки «?», cell — ячейка героя в отряде (её нет, пока герой тайна)."""
@@ -102,7 +106,7 @@ def install(a):
             (cid, since, *kinds)).fetchall()
 
     def tv(c):
-        """Карточки для телевизора, в порядке вылета: {sign, list: [{key, kind, veil, cell, hero}]}; нечего показать — None."""
+        """Карточки для телевизора, в порядке вылета: {sign, back, list: [{key, kind, veil, cell, hero}]}; нечего показать — None."""
         if c is None:
             return None
         cid, r, now = c["id"], a.zero_run(c["id"]), time.time()
@@ -130,7 +134,7 @@ def install(a):
             out.append(item)
         if not out:
             return None
-        return {"sign": sign(c), "list": out}
+        return {"sign": sign(c), "back": back(c), "list": out}
 
     # ---------- планшеты ----------
     def live(cids, uid, admin):
@@ -151,9 +155,8 @@ def install(a):
                 continue
             if e["campaign_id"] not in signs:
                 c = db().execute("SELECT * FROM campaigns WHERE id = ?", (e["campaign_id"],)).fetchone()
-                signs[e["campaign_id"]] = sign(c)
-            out.append({"key": f"hs-{e['id']}", "kind": e["kind"], "hero": face(ch, full=True), "sign": signs[e["campaign_id"]],
-                        "mine": ch["owner_id"] == uid})
+                signs[e["campaign_id"]] = {"sign": sign(c), "back": back(c)}
+            out.append({"key": f"hs-{e['id']}", "kind": e["kind"], "hero": face(ch, full=True), "mine": ch["owner_id"] == uid, **signs[e["campaign_id"]]})
         return out or None
 
     # ---------- «Показать столу» ----------

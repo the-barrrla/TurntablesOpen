@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{# Один договор (turntables/contracts.py → contract). Мастеру и автору предложения — форма, лист и действия, остальным — лист.
+   Содержимое рисует static/contracts.js из sheet(): то, чего смотрящий знать не должен, на страницу не попадает. #}
+{% block title %}{{ ct.title }}{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('charwin.css') }}">{% endblock %}
+{% block live_cid %}{{ c.id }}{% endblock %}
+{% block content %}
+<section class="charwin cw2 turn-win ctr ctr-page{{ ' ctr-gm' if who in ('gm', 'author') }}" id="ctr-page" data-id="{{ ct.id }}" data-url="{{ url_for('contract_data', ct_id=ct.id) }}" data-act="{{ url_for('contract_act', ct_id=ct.id) }}">
+  <header class="cw-head"><div class="cw-headline"><h1><span id="ctr-h">{{ ct.title }}</span> {{ help_q('contract') }}</h1><p class="cw-meta" id="ctr-meta"></p></div>
+    <div class="cw-head-acts" id="ctr-head"><a class="btn btn-ghost" href="{{ url_for('contracts', cid=c.id) }}">{{ icon('u-chev-l') }} Все договоры</a><a class="btn btn-ghost" href="{{ url_for('contract_print', ct_id=ct.id) }}" target="_blank" rel="noopener">{{ icon('u-print') }} Печать</a></div></header>
+  <div id="ctr-body"></div>
+</section>
+<script type="application/json" id="ctr-data">{{ {'sheet': sheet, 'party': party, 'looks': looks, 'modes': modes, 'names': names}|tojson }}</script>
+{% if who == 'gm' %}<script type="application/json" id="ctr-sides">{{ {'party': faction_names(c.id)}|tojson }}</script>{% endif %}
+{% endblock %}

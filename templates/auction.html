@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{# Зал торгов у игрока (turntables/auction.py → hero_page). Мастер видит его же, когда торгует за героя.
+   pub — то, что видят все (public()), me — только своё: кошелёк, складчина, подсказка Мастера, покупки #}
+{% from "_auction_ava.html" import ava, counter with context %}
+{% block title %}{{ au.title if au else 'Аукцион' }}{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('charwin.css') }}"><link rel="stylesheet" href="{{ asset('shop.css') }}"><link rel="stylesheet" href="{{ asset('auction.css') }}">{% endblock %}
+{% block live_cid %}{{ c.id }}{% endblock %}
+{% macro pic(x) %}{% if x.pic and x.pic.v %}<img src="{{ x.pic.v }}" alt="">{% elif x.pic and x.pic.i %}<svg class="ic" aria-hidden="true"><use href="{{ x.pic.i }}"></use></svg>{% else %}{{ icon(x.icon) }}{% endif %}{% endmacro %}
+{% block content %}
+{% set lot = pub.lot if au else none %}{% set live = lot and lot.status == 'live' %}{% set sealed = lot and lot.mode == 'sealed' %}
+<section class="charwin cw2 turn-win shp auc auc-pl" id="auc-root" data-v="{{ v }}" data-state="{{ url_for('auction_state', aid=au.id if au else aid) }}"{% if au %} data-url="{{ url_for('auction_bid', aid=au.id) }}"{% endif %}{% if hero %} data-hero="{{ hero.id }}"{% endif %}{% if lot %} data-lot="{{ lot.key }}"{% endif %}{% if live %} data-live="1"{% endif %}{% if me and me.lead %} data-lead="1"{% endif %}{% if me and me.won_now %} data-won="1"{% endif %}>
+{% if not au %}
+  <header class="cw-head"><div class="cw-headline"><h1>{{ icon('u-gavel') }} {{ title or 'Аукцион' }}</h1></div></header>
+  <p class="muted">Торги закрыты.</p>
+  <p><a class="btn btn-ghost" href="{{ url_for('party', cid=c.id) }}">К отряду</a></p>
+{% else %}
+  <header class="cw-head"><div class="cw-headline"><h1>{{ icon('u-gavel') }} {{ au.title }}</h1>
+      {% if hero %}<p class="cw-meta shp-purse"><span>В кошельке <b>{{ me.cp|shop_money }}</b></span></p>{% endif %}</div>
+    <div class="cw-head-acts">{% if is_admin %}<a class="btn btn-ghost" href="{{ url_for('auction', aid=au.id) }}">{{ icon('u-chev-l') }} К пульту</a>{% else %}<a class="btn btn-ghost" href="{{ url_for('party', cid=c.id) }}">{{ icon('u-chev-l') }} К отряду</a>{% endif %}</div></header>
+  {% if mine|length > 1 %}<nav class="seg shp-seg" aria-label="Кто торгуется">{% for m in mine %}<a href="{{ url_for('auction', aid=au.id, hero=m.id) }}"{% if hero and m.id == hero.id %} aria-current="true"{% endif %}>{{ m.name }}</a>{% endfor %}</nav>{% endif %}
+  {% if not hero %}<p class="muted">Торговаться может живой герой, которого согласовал Мастер. Смотреть можно и так.</p>{% endif %}
+  <div class="cw-main">
+  {% if lot %}
+    <div class="auc-hall">
+      <div class="auc-lot">
+        <span class="auc-pic{{ ' magic' if lot.magic }}">{{ pic(lot) }}</span>
+        <div class="auc-name"><small>{% if lot.no and pub.total %}Лот {{ lot.no }} из {{ pub.total }}{% else %}Лот{% endif %}</small><h2>{{ lot.name }}{% if lot.qty > 1 %} ×{{ lot.qty }}{% endif %}</h2>{% if lot.sum %}<p class="muted">{{ lot.sum }}</p>{% endif %}</div>
+      </div>
+      <div class="auc-price{{ ' lead' if me.lead }}">
+        <p class="auc-sum"><small>{% if lot.status == 'sold' %}Продано{% elif pub.lead %}Сейчас дают{% else %}Начальная цена{% endif %}</small><b>{{ pub.price_t }}</b></p>
+        {% if pub.lead %}<p class="auc-lead">{{ ava(pub.lead) }}<b>{{ pub.lead.n }}</b></p>{% endif %}
+        {% if live and not sealed %}{{ counter() }}{% endif %}
+        {% if lot.status == 'sold' %}<p class="auc-say{{ ' good' if me.won_now }}" role="status">{{ 'Ваше!' if me.won_now else 'Лот ушёл' }}</p>
+        {% elif lot.status == 'passed' %}<p class="auc-say" role="status">{{ pub.line }}</p>
+        {% elif pub.paused %}<p class="auc-say" role="status">{{ pub.paused }}</p>
+        {% elif sealed and lot.revealed %}<p class="auc-say" role="status">Конверты вскрыты</p>
+        {% elif not hero %}
+        {% elif me.seller %}<p class="auc-say" role="status">Это ваш лот</p>
+        {% else %}
+          <p class="auc-say{{ ' good' if me.lead else ' bad' if me.beaten }}" role="status">{% if me.lead %}Ваша ставка первая{% elif me.beaten %}Вас перебили{% elif sealed and me.own %}В вашем конверте {{ me.own }}{% endif %}</p>
+          {% set act = 'pool_bid' if me.pool and me.pool.ready else 'bid' %}
+          {% if not sealed and not me.lead %}<button type="button" class="btn auc-go"{% if me.short %} disabled{% endif %} data-auc='{{ {'action': act, 'cp': pub.next, 'pool': me.pool.id if me.pool else ''}|tojson }}'>{% if me.short %}Не хватает денег{% else %}Поставить {{ pub.next_t }}{% endif %}</button>{% endif %}
+          {% if not me.short and not me.lead %}
+          <form class="auc-own" id="auc-own-{{ lot.key }}" data-auc-form="{{ act }}" autocomplete="off">
+            {% if me.pool %}<input type="hidden" name="pool" value="{{ me.pool.id }}">{% endif %}
+            <div class="shp-f"><label for="auc-cp-{{ lot.key }}">{{ 'Сумма в конверте' if sealed else 'Своя сумма' }}</label><input id="auc-cp-{{ lot.key }}" name="cp_t" maxlength="40" inputmode="decimal" placeholder="от {{ pub.next_t }}" required></div>
+            <button class="btn{{ '' if sealed else ' btn-ghost' }}">{{ ('Заменить' if me.own else 'Положить') if sealed else 'Поставить' }}</button>
+          </form>
+          {% endif %}
+          <p class="shp-err" role="alert"></p>
+        {% endif %}
+      </div>
+      <div class="auc-about">
+        {% if me.hint %}<p class="auc-hint">{{ icon('u-eye') }}<span><small>Знаете только вы</small>{{ me.hint }}</span></p>{% endif %}
+        {% if lot.pitch %}<p class="auc-pitch"><small>{{ au.host or 'Ведущий' }}</small>«{{ lot.pitch }}»</p>{% endif %}
+        {% if lot.notes %}<p class="auc-notes">{{ lot.notes }}</p>{% endif %}
+        {% if sealed and not lot.revealed %}
+          {% if pub.envelopes %}<p class="muted">Конверт уже положили: {{ pub.envelopes|map(attribute='n')|join(', ') }}</p>{% endif %}
+        {% elif pub.bids|length > 1 %}
+        <ul class="auc-bids" aria-label="Последние ставки">{% for b in (pub.bids|reverse|list)[1:5] %}<li><span>{{ b.who.n }}</span><b>{{ b.t }}</b></li>{% endfor %}</ul>
+        {% endif %}
+      </div>
+    </div>
+    {% if hero and live and not lot.revealed and me.pool %}
+    <section>
+      <h2 class="stage-h">Складчина</h2>
+      <ul class="auc-pool">{% for r in me.pool.rows %}<li><span>{{ r.n }}</span><b>до {{ r.t }}</b><em class="{{ 'good' if r.ok }}">{{ 'согласие есть' if r.ok else 'ждём ответа' }}</em></li>{% endfor %}</ul>
+      <div class="auc-row">
+        <p>Вместе до <b>{{ me.pool.sum }}</b>. Вещь возьмёт {{ 'ваш герой' if me.pool.rows and me.pool.starter == hero.name else me.pool.starter }}.</p>
+        {% if not me.pool.ok %}<button type="button" class="btn" data-auc='{{ {'action': 'pool_answer', 'pool': me.pool.id, 'v': 'yes'}|tojson }}'>Участвую</button>{% endif %}
+        {% if not (me.lead and me.pool.ready) %}<button type="button" class="btn btn-ghost" data-auc='{{ {'action': 'pool_answer', 'pool': me.pool.id, 'v': 'no'}|tojson }}'>{{ 'Выйти' if me.pool.ok else 'Отказаться' }}</button>{% endif %}
+      </div>
+    </section>
+    {% elif hero and live and not lot.revealed and me.mates and not pub.paused %}
+    <details class="auc-more" id="auc-pool"><summary>{{ icon('u-users') }} Скинуться</summary>
+      <form class="auc-share" id="auc-share-{{ lot.key }}" data-auc-form="pool" autocomplete="off">
+        <p class="muted">Кто сколько даёт самое большее {{ help_q('auction_pool') }}</p>
+        <div class="shp-f"><label for="aus-{{ lot.key }}-{{ hero.id }}">Вы</label><input id="aus-{{ lot.key }}-{{ hero.id }}" name="share_{{ hero.id }}" maxlength="40" placeholder="60 зм" required></div>
+        {% for m in me.mates %}<div class="shp-f"><label for="aus-{{ lot.key }}-{{ m.id }}">{{ m.n }}</label><input id="aus-{{ lot.key }}-{{ m.id }}" name="share_{{ m.id }}" maxlength="40" placeholder="не участвует"></div>{% endfor %}
+        <button class="btn btn-ghost">Предложить</button>
+        <p class="shp-err" role="alert"></p>
+      </form>
+    </details>
+    {% endif %}
+  {% else %}
+    <p class="auc-wait">{{ icon('u-hourglass') }} {{ pub.line }}</p>
+  {% endif %}
+
+  {% if me.won or me.sold %}
+    <section>
+      <h2 class="stage-h">Ваш вечер</h2>
+      <ul class="auc-rows">
+        {% for x in me.won %}<li><span class="shp-ic">{{ pic(x) }}</span><div class="shp-what"><b>{{ x.name }}{% if x.qty > 1 %} ×{{ x.qty }}{% endif %}</b><small>{{ 'Куплено' if x.taken else 'Куплено вскладчину' }}, заплачено {{ x.paid }}</small>{% if x.gift %}<p class="auc-gift">{{ x.gift }}</p>{% endif %}</div></li>{% endfor %}
+        {% for x in me.sold %}<li><span class="shp-ic">{{ pic(x) }}</span><div class="shp-what"><b>{{ x.name }}{% if x.qty > 1 %} ×{{ x.qty }}{% endif %}</b><small>Продано за {{ x.sold }}</small></div></li>{% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+  {% if pub.catalog %}
+    <section>
+      <h2 class="stage-h">Каталог <small>{{ pub.total }} {{ pub.total|plural('лот', 'лота', 'лотов') }}</small></h2>
+      <ul class="auc-rows">
+        {% for x in pub.catalog %}<li class="{{ 'now' if x.status == 'live' else 'out' if x.status in ('sold', 'passed') }}"><span class="shp-ic">{{ pic(x) }}</span><div class="shp-what"><b>{{ x.name }}{% if x.qty > 1 %} ×{{ x.qty }}{% endif %}</b>{% if x.sum %}<small>{{ x.sum }}</small>{% endif %}</div>
+          <p class="auc-end">{% if x.status == 'sold' %}<small>продано</small><b>{{ x.sold }}</b>{% elif x.status == 'passed' %}<small>не продан</small>{% elif x.status == 'live' %}<small>идёт сейчас</small>{% else %}<small>начальная</small><b>{{ x.start_t }}</b>{% endif %}</p></li>{% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+  </div>
+{% endif %}
+</section>
+<script src="{{ asset('auction.js') }}" defer></script>
+{% endblock %}

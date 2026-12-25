@@ -15,7 +15,10 @@ window.StartingEquipment = function (rules, catalog, st, owned) {
     const rule = rules[st.class];
     if (previousClass !== st.class) st.starting_equipment = [];
     previousClass = st.class;
-    if (!rule) { box.innerHTML = '<p>Выберите класс.</p>'; return; }
+    if (!rule) {      // свой класс из мастерской: готового набора у него нет
+      box.innerHTML = st.class ? '<p>У этого класса нет готового набора. При первом сохранении в инвентаре появится снаряжение предыстории, остальное впишите ниже.</p>' : '<p>Выберите класс.</p>';
+      return;
+    }
     const pick = xs => xs[random ? Math.floor(Math.random() * xs.length) : 0];
     st.starting_equipment = rule.choices.map((c, i) => {
       const old = (st.starting_equipment || [])[i];

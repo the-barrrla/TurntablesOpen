@@ -1,0 +1,54 @@
+{# Окно «Инструмент» у ломаемого предмета (turntables/break_tools.py): дела героя. Вид — от окна инструмента (static/tool-uses.css). Хитов и порога здесь нет #}
+<div class="tlu-card" data-bkt-card data-url="{{ url_for('break_tools', cid=cid, key=key) }}">
+  <header class="tlu-head">
+    <span class="tlu-ic">{{ icon(t.icon) }}</span>
+    <div><h2 id="tlu-t">{{ t.name }}</h2><p class="tlu-sub">{{ t.word }}</p></div>
+    <button type="button" class="icon-btn tlu-x" data-tlu-close aria-label="Закрыть">{{ icon('u-close') }}</button>
+  </header>
+  {% if heroes|length > 1 %}
+  <div class="seg radio-seg bkt-who" role="radiogroup" aria-label="Кто работает">{% for h in heroes %}<label><input type="radio" name="bkt-who" value="{{ h.id }}"{{ ' checked' if h.id == ch.id }}><span>{{ h.name }}</span></label>{% endfor %}</div>
+  {% endif %}
+  {% for j in jobs %}
+  {% if j.id == 'weak' %}
+  <ul class="tlu-deeds"><li>
+    <button type="button" class="tlu-deed" {% if j.row %}data-bkt-roll="{{ j.row.key }}"{% else %}data-bkt-do="{{ url_for('break_weak', cid=cid, key=key, who=ch.id) }}"{% endif %}>
+      <span class="tlu-n"><b>Найти слабое место</b><small>{{ j.tool.name }}{% if j.tool.bag is sameas false %}, в сумке нет{% endif %}. 1 минута, попытка одна</small></span>
+      {% if j.row %}<span class="tlu-b">{{ j.row.ab3 }} <b>{{ j.row.bonus }}</b></span>
+      <span class="tlu-dc">{% if j.row.dc %}<small>Сл</small> <b>{{ j.row.dc }}</b>{% else %}<small>Сл знает Мастер</small>{% endif %}</span>
+      {% else %}<span class="tlu-b"></span><span class="tlu-dc"><small>без броска</small></span>{% endif %}
+    </button>
+  </li></ul>
+  <p class="bkt-say">Найдёте, и любая атака отряда ударит сюда вдвое сильнее.</p>
+  {% elif j.wait %}
+  <div class="bkt-ask"><p class="bkt-who-asks">{{ icon('u-hourglass') }} <span>Ждёт Мастера: {{ j.wait.text }}</span></p>
+    <div class="row acts-even"><button type="button" class="btn btn-ghost" data-bkt-do="{{ url_for('ruling_withdraw', rid=j.wait.id) }}">Отозвать</button></div></div>
+  {% elif j.id == 'brace' %}
+  <ul class="tlu-deeds"><li>
+    <button type="button" class="tlu-deed" data-bkt-do="{{ url_for('break_job', cid=cid, key=key, who=ch.id, job='brace') }}">
+      <span class="tlu-n"><b>Укрепить</b><small>{{ j.tool.name }}{% if j.tool.bag is sameas false %}, в сумке нет{% endif %}. 1 минута, нужны материалы</small></span>
+      <span class="tlu-b">Сл <b>+5</b></span><span class="tlu-dc"><small>{{ 'без броска' if is_admin else 'решает Мастер' }}</small></span>
+    </button>
+  </li></ul>
+  <p class="bkt-say">Выбить силой станет труднее.</p>
+  {% else %}
+  {% set fast = j.fast %}
+  <form class="bkt-mend" data-bkt-form action="{{ url_for('break_job', cid=cid, key=key, who=ch.id) }}" novalidate{% if is_admin %} data-hp="{{ t.hp }}" data-top="{{ t.hp_max }}"{% endif %}{% if fast %} data-bonus="{{ fast.bonus_n }}" data-dc="{{ fast.dc or 0 }}"{% endif %}>
+    <input type="hidden" name="job" value="mend">
+    <h3 class="tlu-h">Починить</h3>
+    {% if j.tools|length > 1 %}<div class="seg radio-seg bkt-who" role="radiogroup" aria-label="Чем чинить">{% for x in j.tools %}<label><input type="radio" name="tool" value="{{ x.eid }}"{{ ' checked' if loop.first }}><span>{{ x.name }}</span></label>{% endfor %}</div>
+    {% else %}<input type="hidden" name="tool" value="{{ j.tool.eid }}">{% endif %}
+    <p class="bkt-say bkt-need">{% for x in j.tools %}<span data-bkt-for="{{ x.eid }}"{{ ' hidden' if not loop.first }}>{% if j.tools|length == 1 %}{{ x.name }}{% if x.bag is sameas false %}, в сумке нет{% endif %}. {% endif %}10 хитов за час работы. {{ 'Нужны материалы и жаркий огонь' if x.eid == 'tinkers-tools' and j.fire else 'Нужны материалы' if x.eid == 'tinkers-tools' else 'Нужен жаркий огонь' }}</span>{% endfor %}</p>
+    {% if is_admin %}<p class="bkt-hp"><b>{{ t.hp }}</b> → <b data-bkt-to></b> из {{ t.hp_max }}{% if t.magic and t.broken %}. Магия не вернётся{% endif %}</p>{% endif %}
+    <div class="row ctl-row has-lab bkt-line">
+      <div class="bkt-f"><span id="bkt-h">Сколько часов</span><div class="seg radio-seg" role="radiogroup" aria-labelledby="bkt-h">{% for h in j.hours %}<label><input type="radio" name="hours" value="{{ h }}"{{ ' checked' if loop.first }}><span>{{ h }}</span></label>{% endfor %}</div></div>
+      {% if fast %}<label class="bkt-f bkt-d" data-bkt-for="tinkers-tools"><span>Выпало на к20</span><input type="number" name="d1" min="1" max="20" inputmode="numeric" autocomplete="off" placeholder="—"></label>{% endif %}
+      {% if clock %}<label class="check"><input type="checkbox" name="clock" value="1" checked> <span>Часы мира: +<span data-bkt-h>1</span> ч</span></label>{% endif %}
+      <button class="btn">{{ 'Починить' if is_admin else 'Попросить Мастера' }}</button>
+    </div>
+    {% if fast %}<p class="bkt-say" data-bkt-for="tinkers-tools">{{ fast.ab3 }} {{ fast.bonus }}{% if fast.dc %}, Сл {{ fast.dc }}{% endif %}: вдвое быстрее. Бросать не обязательно</p>{% endif %}
+  </form>
+  {% endif %}
+  {% endfor %}
+  <p class="tlu-err" role="alert" hidden></p>
+  <script type="application/json" data-bkt-chk="{{ ch.id }}">{{ chk|tojson }}</script>
+</div>

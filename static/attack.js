@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   var box = document.getElementById('atk-box'); if (!box) return;
-  var f = document.getElementById('action-form'), cfg = box.dataset, info = null, busy = 0, extra = 0;
+  var f = document.getElementById('action-form'), cfg = box.dataset, info = null, busy = 0, extra = 0, sure = 0, fixed = 0, sent = false;          // fixed — «Знамение»: число вместо к20, живёт до броска
   var $ = function (s) { return box.querySelector(s); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); };
   var markOn = null;        // «Пометить цель»: что выбрал человек, пока окно открыто (null — как по умолчанию)
@@ -44,8 +44,8 @@
     if (!info) return 'normal';
     var on = picked(), adv = false, dis = false, a = [], d = [];
     info.reasons.forEach(function (r) { if (on.indexOf(r.id) >= 0) { if (r.side === 'adv') { adv = true; a.push(r.text); } else { dis = true; d.push(r.text); } } });
-    var m = adv && dis ? 'normal' : adv ? 'adv' : dis ? 'dis' : 'normal';
-    $('.atk-mode').innerHTML = adv && dis ? 'Обычный бросок: преимущество и помеха отменяют друг друга.'
+    var m = fixed || adv && dis ? 'normal' : adv ? 'adv' : dis ? 'dis' : 'normal';
+    $('.atk-mode').innerHTML = fixed ? '' : adv && dis ? 'Обычный бросок: преимущество и помеха отменяют друг друга.'
       : m === 'adv' ? '<b class="atk-side adv">▲ Преимущество</b>: бросьте два к20, берётся больший.' : m === 'dis' ? '<b class="atk-side dis">▼ Помеха</b>: бросьте два к20, берётся меньший.' : '';
     if (m === 'adv' && info.feat_adv) $('.atk-mode').innerHTML += '<span class="feat-tip">' + window.ic('u-feature') + ' <span>' + esc(info.feat_adv) + '</span></span>';      // «Эльфийская точность» (turntables/feat_hints.py)
     $('.atk-d2').hidden = m === 'normal';
@@ -54,8 +54,11 @@
     return m;
   }
 
+  function fix(v) { fixed = v; $('#atk-d1').value = v; clearResult(); mode(); if (window.ActionWin) ActionWin.sync(); }
+
   function load() {
     var sel = srcSel(), t = target();
+    if (sent) { fixed = 0; sent = false; }
     clearResult(); info = null; document.dispatchEvent(new CustomEvent('atk-info', {detail: null}));
     $('.atk-body').hidden = !(sel && t);
     if (!sel || !t) {
@@ -63,7 +66,7 @@
       return;
     }
     var my = ++busy;
-    if (sel !== lastSel) { thrown = false; lastSel = sel; }
+    if (sel !== lastSel) { thrown = !lastSel && /[?&]thrown=1/.test(location.search); lastSel = sel; }          // «Метнуть» с поля — уже включено
     tick('thrown', thrown);
     var q = '?actor=' + encodeURIComponent(cfg.actor) + '&target=' + encodeURIComponent(t) + '&src=' + encodeURIComponent(sel) + (thrown ? '&thrown=1' : '') + (cfg.mh ? '&mh=' + encodeURIComponent(cfg.mh) : '') + cast();
     fetch(cfg.info + q, {credentials: 'same-origin'}).then(function (r) { return r.json(); }).then(function (j) {
@@ -97,10 +100,13 @@
         return tog('atk-tgl', 'data-k="' + t.key + '"', t.on, !t.ok, nm, badge, t.ok ? '' : t.why, t.key);
       }).join('') + (j.thrown_ok ? tog('', 'id="atk-thrown"', thrown, false, 'Метнуть', '', '', 'thrown') : '') +
         (j.mark ? tog('atk-mark', 'name="mark" value="1"', markOn === null ? j.mark.on : markOn, false, 'Пометить цель', '', '', 'mark') : '');        // «Пометка» (turntables/marking.py)
-      var ex = $('.atk-extras'); ex.innerHTML = ''; extra = 0;
+      var ex = $('.atk-extras'); ex.innerHTML = ''; extra = sure = 0;
       if (/^pc:/.test(cfg.actor) && window.RollExtras) {        // «Везунчик», «Благословение», чужие кубики — к этой атаке
-        RollExtras.mount(ex, {hero: cfg.actor.slice(3), kind: 'atk', label: 'атака: ' + j.name, d1: function () { return $('#atk-d1'); }, d2: function () { return $('#atk-d2'); },
-          onSum: function (s) { extra = s; clearResult(); }, onD1: function (v) { $('#atk-d1').value = v; clearResult(); }});
+        RollExtras.mount(ex, {hero: cfg.actor.slice(3), kind: 'atk', key: j.ranged ? 'atk:ranged' : j.melee ? 'atk:melee' : '', label: 'атака: ' + j.name, d1: function () { return $('#atk-d1'); }, d2: function () { return $('#atk-d2'); }, target: target,
+          onHit: function () { sure = 1; clearResult(); },          // «Боевая удаль»: промах станет попаданием (turntables/boons.py)
+          onSum: function (s) { extra = s; clearResult(); }, onD1: function (v) { $('#atk-d1').value = v; clearResult(); }, onFix: fix, fixed: fixed});
+      } else if (window.RollExtras) {        // враг или НПС: только «Знамение» прорицателя (turntables/portents.py)
+        RollExtras.mount(ex, {who: cfg.actor, camp: (/campaign\/(\d+)/.exec(cfg.info) || [])[1], kind: 'atk', d1: function () { return $('#atk-d1'); }, onD1: function (v) { $('#atk-d1').value = v; clearResult(); }, onFix: fix, fixed: fixed});
       }
       var cnt = j.attacks || {};
       $('.atk-count').textContent = cnt.max > 1 ? 'Действие «Атака»: ' + cnt.max + ' атаки за ход' + (cnt.n ? ' · сделано ' + cnt.n : '') + '.' : '';
@@ -120,9 +126,9 @@
     if (m !== 'normal' && !(d2 >= 1 && d2 <= 20)) { bad('Впишите второй к20.'); $('#atk-d2').focus(); return; }
     var fd = new FormData();
     fd.set('csrf_token', f.querySelector('input[name=csrf_token]').value);
-    fd.set('actor', cfg.actor); fd.set('target', target()); fd.set('src', srcSel()); fd.set('d1', d1); if (m !== 'normal') fd.set('d2', d2);
+    fd.set('actor', cfg.actor); fd.set('target', target()); fd.set('src', srcSel()); fd.set('d1', d1); if (m !== 'normal') fd.set('d2', d2); if (fixed) fd.set('fixed', '1');
     fd.set('picked', '1'); picked().forEach(function (id) { fd.append('on', id); });
-    if (extra) fd.set('extra_bonus', extra);
+    if (extra) fd.set('extra_bonus', extra); if (sure) fd.set('sure', '1');
     var mk = $('.atk-mark'); if (mk && mk.checked) fd.set('mark', '1'); if (cfg.mh) fd.set('mh', cfg.mh);
     var ac = $('#atk-autocrit'); fd.set('autocrit', ac && ac.checked && !$('.atk-auto').hidden ? '1' : '0');
     if (thrown) fd.set('thrown', '1');
@@ -133,7 +139,7 @@
       .then(function (r) { return r.json(); }).then(function (j) {
         $('#atk-go').disabled = false;
         if (!j.ok) { bad(j.error || 'Не удалось записать бросок.'); return; }
-        document.getElementById('atk_id').value = j.id;
+        document.getElementById('atk_id').value = j.id; sent = true;
         res.className = 'atk-result ' + (j.crit ? 'atk-crit' : j.hit ? 'atk-hit' : 'atk-miss');
         res.innerHTML = '<b class="atk-verdict">' + (j.crit ? 'Критическое попадание!' : j.hit ? '✓ Попадание' : '✗ Промах') + '</b>' +
           (j.nat1 ? '<span class="small">натуральная 1</span>' : '') +
@@ -236,6 +242,7 @@
   function addons(list, crit) {
     var box = $('.atk-addons'); box.innerHTML = '';
     box.hidden = true;
+    box.dataset.twice = crit && (f.dataset.crit || 'dice') === 'dice' ? '1' : '';
     if (window.DamageParts) DamageParts.crit();
     if (!list.length) return;
     box.innerHTML = '<div class="atk-ad-h"><b>После попадания можно добавить</b><span>выпало</span></div>' + list.map(function (x) {
@@ -243,7 +250,7 @@
       return '<div class="atk-ad' + (x.ok ? '' : ' is-off') + (x.psn ? ' is-psn' : '') + (x.sv ? ' is-sv' : '') + (dice ? '' : ' no-dice') + (pick ? ' is-pick' : '') + '">' +
         (pick ? '<div class="atk-ad-card">' : '<label class="atk-ad-card">') + '<input type="checkbox" class="atk-addon" value="' + esc(x.id) + '" data-dice="' + esc(dice) +
         '" data-dt="' + esc(x.dtype) + '" data-name="' + esc(x.name) + '"' + (x.psn ? ' data-psn="1"' : '') + (x.sv ? ' data-sv="1"' : '') + (x.back ? ' data-back="1"' : '') + (x.only ? ' data-only="1"' : '') + (x.ok ? '' : ' disabled') + '><span class="atk-add-t">' +
-        (x.psn ? window.ic('u-poison') : '') + '<span>' + esc(x.name) + (dice ? ' <b>' + (pick ? '' : esc(dice)) + '</b>' : '') + '<small>' + esc(x.cost) + (x.why ? ' — ' + esc(x.why) : '') + '</small></span></span>' +
+        (x.psn ? window.ic('u-poison') : '') + '<span>' + esc(x.name) + (dice ? ' <b>' + (pick ? '' : esc(/^\d+$/.test(dice) ? '+' + dice : dice)) + '</b>' : '') + '<small>' + esc(x.cost) + (x.why ? ' — ' + esc(x.why) : '') + '</small></span></span>' +
         (pick ? '<span class="seg atk-ad-seg" role="group" aria-label="' + esc(x.name) + ': сколько потратить" data-one="' + esc(dice) + '">' + Array.from({length: x.of + 1}, function (_, k) {
           return '<button type="button" data-k="' + k + '" aria-pressed="' + !k + '"' + (k > x.n ? ' disabled' : '') + '>' + k + '</button>'; }).join('') + '</span></div>' : '</label>') +
         (dice ? '<input type="number" class="atk-ad-n" min="0" max="999" inputmode="numeric" autocomplete="off" placeholder="—" aria-label="Выпало: ' + esc(x.name + ' ' + dice) + '"' + (x.ok ? '' : ' disabled') + '>' +
@@ -251,11 +258,34 @@
           (x.psn || x.sv || x.only ? '' : '<input type="hidden" class="atk-ad-dt" value="' + esc(x.dtype) + '"><input type="hidden" class="atk-ad-cm" value="' + (window.DamageParts && !x.one ? DamageParts.max(dice) : 0) + '">') : '') + '</div>';
     }).join('');
     box.hidden = false;
-    list.forEach(function (x, i) { if (x.on && x.ok) { var c = box.querySelectorAll('.atk-addon')[i]; c.checked = true; adSync(c); } });
+    list.forEach(function (x, i) {
+      var c = box.querySelectorAll('.atk-addon')[i];
+      if (x.less) c.dataset.less = x.less;
+      if (x.on && x.ok) { c.checked = true; adSync(c); }
+    });
+  }
+  // «Зловещее проклятие»: умение забирает кости «Скрытой атаки» — у её строки остаётся меньше костей, а сама она отмечается
+  function trade(x) {
+    var box = $('.atk-addons'), sn = box.querySelector('.atk-addon[value=sneak]'), less = 0;
+    if (!sn) return;
+    var off = function (c) { c.checked = false; adSync(c); }, taken = function () { return [].slice.call(box.querySelectorAll('.atk-addon[data-less]:checked')); };
+    if (x === sn && !x.checked) taken().forEach(off);             // без «Скрытой атаки» отдавать нечего
+    if (x !== sn && x.checked && !sn.checked) { sn.checked = true; adSync(sn); }
+    sn.dataset.full = sn.dataset.full || sn.dataset.dice;
+    var sum = function () { return taken().reduce(function (n, c) { return n + +c.dataset.less; }, 0) * (box.dataset.twice ? 2 : 1); };
+    if (x !== sn && x.checked && sum() > parseInt(sn.dataset.full, 10)) off(x);       // костей на второе такое умение не хватает
+    less = sum();
+    var row = sn.closest('.atk-ad'), n = row.querySelector('.atk-ad-n'), cm = row.querySelector('.atk-ad-cm'), k = /^(\d+)к(\d+)$/.exec(sn.dataset.full);
+    if (!k) return;
+    var left = Math.max(0, +k[1] - less), dice = left ? left + 'к' + k[2] : '0';
+    sn.dataset.dice = dice; row.querySelector('.atk-add-t b').textContent = dice;
+    n.setAttribute('aria-label', 'Выпало: Скрытая атака ' + dice);
+    if (!left) n.value = 0; else if (n.value === '0') n.value = '';
+    if (cm && window.DamageParts) { cm.value = left ? DamageParts.max(dice) : 0; DamageParts.crit(); }
   }
   // «сколько»: 0 — не тратить; иначе строка отмечена, а кости, их максимум для крита и подпись поля — на столько зарядов
   function pickN(seg, k) {
-    var row = seg.closest('.atk-ad'), c = row.querySelector('.atk-addon'), n = row.querySelector('.atk-ad-n'), cm = row.querySelector('.atk-ad-cm'), dice = times(seg.dataset.one, k || 1);
+    var row = seg.closest('.atk-ad'), c = row.querySelector('.atk-addon'), n = row.querySelector('.atk-ad-n'), cm = row.querySelector('.atk-ad-cm'), one = seg.dataset.one, dice = /^\d+$/.test(one) ? String(one * (k || 1)) : times(one, k || 1);          // «1» — за каждый временный хит столько же урона
     seg.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(+b.dataset.k === k)); });
     c.checked = k > 0; c.value = c.value.replace(/\d+$/, k || 1); c.dataset.dice = dice;
     row.querySelector('.atk-add-t b').textContent = k ? dice : '';
@@ -291,6 +321,7 @@
   f.addEventListener('change', function (e) {
     if (e.target.classList.contains('atk-addon')) {
       adSync(e.target);
+      if (e.target.dataset.less || e.target.value === 'sneak') trade(e.target);
       var num = e.target.checked && e.target.closest('.atk-ad').querySelector('.atk-ad-n');
       if (num) num.focus();
     }

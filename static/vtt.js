@@ -40,7 +40,7 @@
     if ('combat' in j) S.combat = j.combat;
     if (j.field) S.field = j.field;
     if (j.tv) S.tv = j.tv;
-    ['rev', 'lv', 'pg', 'sr', 'rl', 'fg', 'terrain', 'rulers', 'requests', 'fog', 'walls', 'doors', 'secrets', 'wseen', 'aoes', 'draws', 'pins', 'mats'].forEach(function (k) { if (j[k] != null) S[k] = j[k]; });
+    ['rev', 'lv', 'pg', 'sr', 'rl', 'fg', 'terrain', 'rulers', 'requests', 'aoo', 'fog', 'walls', 'doors', 'secrets', 'wseen', 'aoes', 'draws', 'pins', 'mats', 'sounds', 'brks'].forEach(function (k) { if (j[k] != null) S[k] = j[k]; });
     if ('undo' in j) { S.undo = j.undo; S.redo = j.redo; }
     return out;
   }
@@ -91,9 +91,9 @@
       on: function (ev, fn) { (listeners[ev] = listeners[ev] || []).push(fn); }, emit: emit, ic: ic, esc: esc, toast: toast, reduced: reduced};
 
     /* ---------- поле: размеры, картинка, сетка ---------- */
-    var pz = api.pz = PanZoom(stage, world, {w: 1, h: 1, loose: true, minF: .5, maxZ: 8, keys: false, ignore: GM ? '.vtt-ui, .vt, .vtt-over button' : '.vtt-ui, .vt.mine, .vtt-over button',
+    var pz = api.pz = PanZoom(stage, world, {w: 1, h: 1, loose: true, minF: .5, maxZ: 8, keys: false, ignore: GM ? '.vtt-ui, .vt, .vtt-over button' : '.vtt-ui, .vt.mine, .vt.own, .vtt-over button',
       canDrag: function (e) { return !api.canPan || api.canPan(e); },
-      onApply: function () { onView(); }, onTap: function (e) { tap(e); }, onUser: function () { userMoved(); }});
+      onApply: function () { onView(); }, onTap: function (e) { tap(e); }, onUser: function () { userMoved(); }, onPast: function (z, x, y, held) { if (api.past) api.past(z, x, y, held); }});
     var localGrid = null, gridHidden = false;
     function grid() { return localGrid || S.field.grid; }
     api.grid = grid;
@@ -136,9 +136,11 @@
       pat.querySelector('.g-dark').setAttribute('d', d); pat.querySelector('.g-light').setAttribute('d', d);
       gridSvg.style.opacity = localGrid ? 1 : Math.min(1, (g.opacity || 25) / 25);
     }
-    var curSrc = '', curW = 0, tilesBox = null, tilesOn = {};
+    var curSrc = '', curW = 0, srcOf = '', tilesBox = null, tilesOn = {}, tilesV = '';
     function drawTiles() {            // под туманом игроку и ТВ картинка приходит плитками — только открытыми (turntables/vtt_tiles.py)
       var t = f.tiles;
+      if (tilesBox && t && t.v !== tilesV) { tilesBox.remove(); tilesBox = null; tilesOn = {}; }      // картинку поля заменили (план поправили)
+      tilesV = t ? t.v : '';
       if (!t) { if (tilesBox) { tilesBox.remove(); tilesBox = null; tilesOn = {}; } return false; }
       if (!tilesBox) { tilesBox = document.createElement('div'); tilesBox.className = 'vtt-tiles'; img.removeAttribute('src'); curSrc = ''; curW = 0; map.insertBefore(tilesBox, img.nextSibling); }
       var kx = f.w / t.w, ky = f.h / t.h;
@@ -157,6 +159,7 @@
     }
     function pickImage() {            // экранная копия по нужному числу пикселей; только в сторону улучшения
       if (drawTiles()) return;
+      if (srcOf !== f.src.full) { srcOf = f.src.full; curSrc = ''; curW = 0; }          // картинка другая: прежняя уже не «лучше»
       var need = f.w * pz.z * (window.devicePixelRatio || 1), opts = [];
       var scale = Math.max(f.w, f.h);
       if (f.src.s2048) opts.push([f.src.s2048, 2048 * f.w / scale]);
@@ -197,16 +200,18 @@
       return d;
     }
     var TEETH = teeth();
+    var AIR = {fly: 'Летит', swim: 'Плывёт', climb: 'Лезет', burrow: 'Под землёй'};       // чем держится не на земле: видно всем
+    function airText(t) { return [t.drop ? 'Падает' : AIR[t.air], !t.elev ? '' : t.elev > 0 ? 'высота ' + t.elev + ' фт.' : 'глубина ' + -t.elev + ' фт.'].filter(Boolean).join(', '); }
     function build(t) {
       var l = t.live || {}, pct = hpPct(l), conds = l.conds || [], turn = S.combat && S.combat.map === f.id ? S.combat : null;
       var prone = conds.some(function (c) { return c.k === 'prone'; });
-      var cls = 'vt k-' + t.kind + ' s-' + t.side + (t.mine ? ' mine' : '') + (t.hidden ? ' hid' : '') + (l.dead ? ' dead' : '') + (l.down && !l.dead ? ' down' : '') +
+      var cls = 'vt k-' + t.kind + ' s-' + t.side + (t.mine ? ' mine' : '') + (t.own ? ' own' : '') + (t.hidden ? ' hid' : '') + (l.dead ? ' dead' : '') + (l.down && !l.dead ? ' down' : '') +
         (prone && !l.dead ? ' prone' : '') + (sel[t.id] ? ' sel' : '') + (turn && turn.turn === t.key ? ' turn' : '') + (turn && turn.next === t.key && turn.turn !== t.key ? ' next' : '') +
-        (t.locked ? ' locked' : '') + (t.tv_hide ? ' notv' : '') + (l.conc ? ' conc' : '') + (l.dodge && !l.dead ? ' dodge' : '');
+        (t.locked ? ' locked' : '') + (t.tv_hide ? ' notv' : '') + (l.conc ? ' conc' : '') + (l.dodge && !l.dead ? ' dodge' : '') + (AIR[t.air] ? ' air-' + t.air : '') + (t.drop ? ' drop' : '') + (t.on && S.tokens[t.on] ? ' riding' : '') + (t.rider && S.tokens[t.rider] ? ' ridden' : '');
       var h = '<svg class="vt-ring" viewBox="-10 -10 120 120" aria-hidden="true">' +
         '<circle class="vt-turnring" cx="50" cy="50" r="54"/><circle class="vt-nextring" cx="50" cy="50" r="55"/>' +
         '<circle class="vt-halo" cx="50" cy="50" r="46"/>' + (t.side === 'enemy' ? '<path class="vt-teeth" d="' + TEETH + '"/>' : '') +
-        '<circle class="vt-side" cx="50" cy="50" r="45"/>' + (t.mine ? '<circle class="vt-mine" cx="50" cy="50" r="51"/>' : '') +
+        '<circle class="vt-side" cx="50" cy="50" r="45"/>' + (t.mine || t.own ? '<circle class="vt-mine" cx="50" cy="50" r="51"/>' : '') +
         (pct != null && !l.dead ? '<circle class="vt-hpbg" cx="50" cy="50" r="38.5"/><circle class="vt-hp' + (pct <= 25 ? ' low' : pct <= 50 ? ' mid' : '') + '" cx="50" cy="50" r="38.5" pathLength="100" stroke-dasharray="' + pct + ' 100" transform="rotate(-90 50 50)"/>' : '') +
         (l.temp ? '<circle class="vt-temp" cx="50" cy="50" r="42" pathLength="100" stroke-dasharray="' + Math.min(100, Math.round(100 * l.temp / (l.max || l.temp))) + ' 100" transform="rotate(-90 50 50)"/>' : '') +
         (l.conc ? '<circle class="vt-concring" cx="50" cy="50" r="51"/>' : '') + '</svg>' +
@@ -216,6 +221,7 @@
         (l.down && !l.dead && l.death ? '<span class="vt-death">' + dots(l.death.s, 'ok') + dots(l.death.f, 'bad') + '</span>' : '') +
         (turn && turn.turn === t.key ? '<span class="vt-flag">' + ic('u-flag') + '</span>' : '') +
         (l.dodge && !l.dead ? '<span class="vt-dodge" title="Уклоняется: атаки по нему с помехой">' + ic('u-shield') + '</span>' : '') +
+        (AIR[t.air] || t.elev ? '<span class="vt-air' + (t.elev ? ' high' : '') + '" title="' + esc(airText(t)) + '">' + (AIR[t.air] && !t.drop ? ic('u-' + t.air) : t.elev > 0 && !t.drop ? '↑' : '↓') + (t.elev ? '<b>' + Math.abs(t.elev) + '</b>' : '') + '</span>' : '') +
         '<span class="vt-marks">' + (t.hidden ? ic('u-eye-off') : '') + (t.locked ? ic('u-lock') : '') + (t.tv_hide ? ic('u-tv') : '') + '</span>';
       if (conds.length || l.exh || l.conc) {
         h += '<span class="vt-conds">' + conds.slice(0, 3).map(function (c) { return '<i title="' + esc(c.n) + '">' + ic('c-' + c.k) + '</i>'; }).join('') +
@@ -228,13 +234,16 @@
     function dots(n, cls) { var s = ''; for (var i = 0; i < 3; i++) s += '<u class="' + (i < n ? cls : '') + '"></u>'; return s; }
     function label(t) {
       var l = t.live || {}, side = {ally: 'союзник', enemy: 'враг', neutral: 'нейтральный'}[t.side] || '';
-      return t.name + ', ' + side + (l.dead ? ', повержен' : l.word ? ', ' + l.word : l.max ? ', хиты ' + l.hp + ' из ' + l.max : '') + (t.hidden ? ', спрятан' : '');
+      return t.name + ', ' + side + (t.of ? ', хозяин: ' + t.of : '') + (l.dead ? ', повержен' : l.word ? ', ' + l.word : l.max ? ', хиты ' + l.hp + ' из ' + l.max : '') + (airText(t) ? ', ' + airText(t).toLowerCase() : '') + (t.hidden ? ', спрятан' : '');
     }
     function place(el, t) {
       if (!el || !t) return;
       var g = S.field.grid, d = (t.cells || 1) * g.px * .88;
       el.style.left = t.x + 'px'; el.style.top = t.y + 'px'; el.style.width = d + 'px'; el.style.height = d + 'px'; el.style.fontSize = (d * .3) + 'px';
-      el.style.zIndex = (t.live && t.live.dead ? 1 : 10) + (5 - Math.min(4, Math.round(t.cells || 1))) + (sel[t.id] ? 20 : 0);
+      el.style.zIndex = (t.live && t.live.dead ? 1 : 10) + (5 - Math.min(4, Math.round(t.cells || 1))) + (sel[t.id] || t.on && sel[t.on] ? 20 : 0) + (t.elev > 0 ? 6 : 0);
+      var on = t.on && S.tokens[t.on];                 // верхом: кружок всадника приподнят над скакуном, чтобы были видны оба
+      var held = on && on.clings || [], row = held.length > 1 && t.foe ? (held.indexOf(t.id) - (held.length - 1) / 2) * .45 * (on.cells || 1) * g.px : 0;          // на одном враге держатся двое — рядом, а не друг на друге
+      el.style.translate = on ? row.toFixed(1) + 'px ' + (-.3 * (on.cells || 1) * g.px).toFixed(1) + 'px' : '';
     }
     function draw(id, fresh) {
       var t = S.tokens[id], el = els[id];
@@ -250,9 +259,14 @@
       if (el._html !== b.html) { el.innerHTML = b.html; el._html = b.html; }
       el.className = b.cls + keep;
       el.setAttribute('aria-label', label(t));
-      if (!el.classList.contains('dragging')) place(el, t);
+      if (!el.classList.contains('dragging')) { place(el, t); delete carried[id]; }
+      emit('carry', +id);
     }
-    api.draw = draw;
+    /* где фишка на экране прямо сейчас: её ещё тянут — под пальцем. Вслед за ней ходят ауры и области (static/vtt-aura.js, vtt-aoe.js) */
+    var carried = {};
+    api.carry = function (id, x, y) { carried[id] = [x, y]; emit('carry', +id, true); };
+    api.spot = function (id) { var t = S.tokens[id]; return carried[id] || (t ? [t.x, t.y] : null); };
+    api.draw = draw; api.dragged = {};          // что двигали на этом экране: свою фишку вторично по пути не ведём (static/vtt-fx.js)
     api.redrawAll = function () { Object.keys(S.tokens).forEach(function (id) { draw(id); }); };
     api.select = function (ids, add) {
       var old = Object.keys(sel);
@@ -277,10 +291,13 @@
       if (JSON.stringify(S.tv || {}) !== oldTv || turnChanged) applyTv(turnChanged);
       (j.pings || []).forEach(showPing);
       emit('state', ch, j);
-      if (cardId != null && !api.hold) { if (S.tokens[cardId]) openCard(S.tokens[cardId]); else closeCard(); }       // карточка показывает свежие хиты и движение
+      if (cardId != null && !api.hold && !(card && S.tokens[cardId] && card.contains(document.activeElement) && document.activeElement.matches('input'))) { if (S.tokens[cardId]) openCard(S.tokens[cardId]); else closeCard(); }       // карточка показывает свежие хиты и движение
       if (ch.removed.length) emit('select', api.selected());
     }
     api.apply = apply;
+    api.farFt = function (a, b) {          // от края до края, с высотой и правилом диагоналей — как считает сервер
+      var g = grid(), G = VTTGeom; return G.feet(g, G.gap(g, G.spaceCells(g, a.x, a.y, a.size), G.spaceCells(g, b.x, b.y, b.size), (S.field.rules || {}).diag, G.rise(g, a.elev, a.size, b.elev, b.size)));
+    };
 
     /* ---------- камера: телевизор и «Как на ТВ» у игрока ---------- */
     function camTarget() {
@@ -376,6 +393,7 @@
         }).catch(function () { setOffline(true); return {ok: false, offline: true}; });
     }
     api.post = post;
+    api.take = function (j) { if (j && j.data) apply(j.data); };              // ответ, пришедший не через api.post (загрузка файла)
     function setOffline(on) {
       if (on === offline) return;
       offline = on; root.classList.toggle('vtt-offline', on);
@@ -418,9 +436,10 @@
     /* ---------- полоса ходов ---------- */
     function chip(o) {
       var cur = S.combat.turn === o.key, nxt = S.combat.next === o.key && !cur;
-      return '<button type="button" class="vs-chip k-' + o.kind + (cur ? ' cur' : '') + (nxt ? ' next' : '') + (o.fallen ? ' fallen' : '') + (o.hidden ? ' hid' : '') + '" data-key="' + esc(o.key) + '"' +
-        ' title="' + esc(o.name) + '">' + '<span class="vs-face">' + (o.img ? '<img src="' + esc(o.img) + '" alt="">' : '<b>' + esc((o.name || '?')[0].toUpperCase()) + (/(\d+)$/.test(o.name) ? '<sub>' + RegExp.$1 + '</sub>' : '') + '</b>') + '</span>' +
-        '<span class="vs-name">' + esc(o.name) + '</span><span class="vs-ini">' + (o.ini == null ? '—' : o.ini) + '</span>' + (o.hidden ? ic('u-eye-off') : '') + '</button>';
+      var tk = Object.keys(S.tokens).filter(function (i) { return S.tokens[i].key === o.key; })[0], ally = tk && S.tokens[tk].side === 'ally';          // свой по фишке: конь героя — не враг
+      return '<button type="button" class="vs-chip k-' + o.kind + (o.of || o.kind === 'enemy' && ally ? ' pal' : '') + (cur ? ' cur' : '') + (nxt ? ' next' : '') + (o.fallen ? ' fallen' : '') + (o.hidden ? ' hid' : '') + '" data-key="' + esc(o.key) + '"' +
+        ' title="' + esc(o.name + (o.of ? ', хозяин: ' + o.of : '')) + '">' + '<span class="vs-face">' + (o.img ? '<img src="' + esc(o.img) + '" alt="">' : '<b>' + esc((o.name || '?')[0].toUpperCase()) + (/(\d+)$/.test(o.name) ? '<sub>' + RegExp.$1 + '</sub>' : '') + '</b>') + '</span>' +
+        '<span class="vs-name">' + esc(o.name) + (o.many ? ' ×' + o.many : '') + '</span><span class="vs-ini">' + (o.ini == null ? '—' : o.ini) + '</span>' + (o.hidden ? ic('u-eye-off') : '') + '</button>';
     }
     var tick = null;
     function timerText() {
@@ -458,7 +477,7 @@
     /* ---------- игрок: карточка фишки, «Как на ТВ», «К моей фишке» ---------- */
     var card = null;
     var cardId = null;
-    function closeCard() { if (card) { card.remove(); card = null; } cardId = null; }
+    function closeCard() { if (card) { card.remove(); card = null; } var was = cardId; cardId = null; if (was != null) emit('card', null); }
     function mine() { var id = Object.keys(S.tokens).filter(function (k) { return S.tokens[k].mine; })[0]; return id ? S.tokens[id] : null; }
     /* «Кадр фишки» (static/token-edit.js, turntables/tokens.py): у выбранной фишки, если её можно править — t.tok */
     api.tokBtn = function (t) {
@@ -470,10 +489,12 @@
     function openCard(t) {
       closeCard();
       var l = t.live || {}, me = mine(), lines = [];
+      if (t.of) lines.push(t.own ? 'Ваш спутник' : 'Хозяин: ' + t.of);
       if (l.dead) lines.push('Повержен'); else if (l.max) lines.push('Хиты ' + l.hp + ' / ' + l.max + (l.temp ? ' (+' + l.temp + ' врем.)' : '')); else if (l.word) lines.push(l.word[0].toUpperCase() + l.word.slice(1));
       if (l.conds && l.conds.length) lines.push(l.conds.map(function (c) { return c.n; }).join(', '));
       if (l.conc) lines.push('Концентрация: ' + l.conc);
-      if (me && me.id !== t.id && grid().type !== 'none') lines.push(distFt(grid(), me, t) + ' фт. от вас');
+      if (airText(t) && !t.mine && !t.own) lines.push(airText(t));
+      if (me && me.id !== t.id && grid().type !== 'none') lines.push((window.VTTGeom ? api.farFt(me, t) : distFt(grid(), me, t)) + ' фт. от вас');
       cardId = t.id;
       card = document.createElement('div'); card.className = 'vtt-card vtt-ui s-' + t.side;
       card.innerHTML = '<b>' + esc(t.name) + (t.mine ? ' (вы)' : '') + '</b>' + lines.map(function (s) { return '<span>' + esc(s) + '</span>'; }).join('') +
@@ -481,6 +502,22 @@
         (t.char && t.mine ? '<span class="vc-btns"><a class="btn btn-small" href="/character/' + t.char + '">Лист героя</a>' + api.tokBtn(t) + '</span>' : '') + '<button type="button" class="vtt-card-x" aria-label="Закрыть">×</button>';
       stage.appendChild(card);
       card.querySelector('.vtt-card-x').onclick = closeCard;
+      placeCard(t, me);
+      emit('card', t.id);
+    }
+    /* карточка не закрывает того, о ком она, и вашу фишку: мешает — уходит вбок (на узком экране наверх) и там остаётся */
+    var cardAt = '';
+    function placeCard(t, me) {
+      var box = [t, me].filter(Boolean).map(function (k) { var el = layer.querySelector('.vt[data-id="' + k.id + '"]'); return el && el.getBoundingClientRect(); }).filter(Boolean);
+      var over = function () { var c = card.getBoundingClientRect(); return box.reduce(function (n, r, i) { return n + (r.right > c.left && r.left < c.right && r.bottom > c.top && r.top < c.bottom ? 2 - i : 0); }, 0); };
+      var at = [cardAt].concat(stage.clientWidth > 700 ? ['', 'at-l', 'at-r', 'at-t'] : ['', 'at-t']), best = null;
+      at.forEach(function (k) {
+        if (best && !best.n) return;
+        card.classList.remove('at-l', 'at-r', 'at-t'); if (k) card.classList.add(k);
+        var n = over(); if (!best || n < best.n) best = {k: k, n: n};
+      });
+      card.classList.remove('at-l', 'at-r', 'at-t'); if (best.k) card.classList.add(best.k);
+      cardAt = best.k;
     }
     root.addEventListener('click', function (e) {
       var b = e.target.closest('[data-vtt-act]'); if (!b) return;
@@ -504,19 +541,31 @@
     if (!pz._placed) { var me0 = mine(); if (me0 && !GM && pz.minZ() * grid().px < 18) api.flyTo(me0.x, me0.y, 40 / grid().px, false); pz._placed = true; }
     window.addEventListener('resize', function () { if (TV) applyTv(false, true); });
     root.classList.add('vtt-ready');
-    api.mine = mine; api.openCard = openCard; api.closeCard = closeCard;
+    api.mine = mine; api.cardToken = function () { return cardId == null ? null : S.tokens[cardId] || null; }; api.openCard = openCard; api.closeCard = closeCard;
     if (GM && window.VTTTools) { window.VTTTools(api); api.fit(false); }      // панель справа открылась — поле вписываем в оставшееся место
+    if (window.VTTHigh) window.VTTHigh(api);
+    if (window.VTTMany) window.VTTMany(api);                             // урон и состояния нескольким сразу (static/vtt-many.js)
     if (window.VTTPlay && window.VTTGeom) window.VTTPlay(api);          // движение, линейки, местность (static/vtt-play.js) — после инструментов Мастера
+    if (window.VTTMount && window.VTTGeom) window.VTTMount(api);        // верхом: пара ездит вместе (static/vtt-mount.js)
     if (window.VTTFog && window.VTTGeom) window.VTTFog(api);
+    if (window.VTTVideo) window.VTTVideo(api);                           // видео-карта — после тумана (static/vtt-video.js)
     if (window.VTTWalls && window.VTTGeom) window.VTTWalls(api);
+    if (window.VTTBreak && window.VTTGeom) window.VTTBreak(api);        // прочность дверей и преград (static/vtt-break.js)
+    if (window.VTTSound && window.VTTGeom) window.VTTSound(api);        // звук мест (static/vtt-sound.js)
     if (window.VTTLight && window.VTTGeom) window.VTTLight(api);        // свет и зрение (static/vtt-light.js)
     if (window.VTTSecret && window.VTTGeom) window.VTTSecret(api);      // скрытое: ловушки, тайники, улики, рычаги (static/vtt-secret.js)
     if (window.VTTAoe && window.VTTGeom) window.VTTAoe(api);            // области заклинаний (static/vtt-aoe.js)
+    if (window.VTTAura && window.VTTGeom) window.VTTAura(api);          // ауры вокруг героев (static/vtt-aura.js)
+    if (window.VTTFx) window.VTTFx(api);                                 // удары, гибель и путь на фишках (static/vtt-fx.js)
+    if (window.VTTSaves) window.VTTSaves(api);                           // спасброски от области списком (static/vtt-saves.js)
     if (window.VTTDraw && window.Sketch) window.VTTDraw(api);            // рисунки, надписи, метки (static/vtt-draw.js, sketch.js)
     if (window.VTTWeather) window.VTTWeather(api);                       // погода и тонировка дня и ночи (static/vtt-weather.js)
     if (window.VTTChase) window.VTTChase(api);                           // погоня: дорожка и окно Мастера (static/vtt-chase.js)
+    if (window.VTTPlan) window.VTTPlan(api);                             // поле по плану: этажи и бродячие чудовища (static/vtt-plan.js)
+    if (window.MapUp) MapUp.field(api);                                  // место на карте мира: отдалить за край — выйти в мир (static/mapup.js)
     if (window.VTTFloors) window.VTTFloors(api);                         // этажи: «Перевести на поле» из зоны «Переход» (static/vtt-floors.js)
     if (window.VTTTable) window.VTTTable(api);                           // ТВ на столе: точный масштаб, подставки, калибровка (static/vtt-table.js)
+    if (window.VTTReach && window.VTTGeom) window.VTTReach(api);        // куда дойдёт за ход — после режима «на столе» (static/vtt-reach.js)
     if (window.VTTTactic && window.VTTGeom) window.VTTTactic(api);      // тактика: прицел — расстояние, укрытие, подсказки атаки (static/vtt-tactic.js)        // стены и двери (static/vtt-walls.js) — после тумана: подпанели идут цепочкой            // ручной туман (static/vtt-fog.js): ложится раньше, чем проявится картинка
     pollTimer = setTimeout(poll, 500);
     root._vttApi = api;

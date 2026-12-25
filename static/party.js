@@ -258,7 +258,7 @@
       html += '<div class="la-pop-h">' + LA_GROUPS[grp][0] + '</div>';
       part.forEach(function (o) {
         html += '<div class="la-pop-i" role="option" data-k="' + (k++) + '" data-n="' + esc(o.n) + '"><span class="la-pop-dot g-' + grp + '"></span><span class="la-pop-n">' + laHi(o.n, q) + '</span>' +
-          '<span class="la-pop-m">' + esc(o.i || '') + (o.w ? (o.i ? ', ' : '') + o.w + ' фнт.' : '') + '</span></div>';
+          '<span class="la-pop-m">' + esc(o.i || '') + (o.w ? (o.i ? ', ' : '') + String(o.w).replace('.', ',') + ' фнт.' : '') + '</span></div>';
       });
     });
     laPop.innerHTML = html;
@@ -343,10 +343,31 @@
   // заметка в лог: «Всем / Только мне»
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-note-who]'); if (!b) return;
-    var f = b.closest('form'), inp = f && f.querySelector('input[name=gm_only]'); if (!inp) return;
-    inp.value = b.dataset.noteWho;
-    b.parentElement.querySelectorAll('[data-note-who]').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+    var f = b.closest('form'); if (!f || !f.elements.gm_only) return;
+    noteWho(f, b.dataset.noteWho); noteKeep(f);
   });
+  function noteWho(f, v) {
+    f.elements.gm_only.value = v;
+    f.querySelectorAll('[data-note-who]').forEach(function (x) { x.setAttribute('aria-pressed', x.dataset.noteWho === v ? 'true' : 'false'); });
+  }
+  // Начатая заметка живёт до отправки: её не стирают ни живое обновление, ни загрузка страницы после другой кнопки. Текст хранится
+  // вместе с «Всем / Только мне», иначе личная заметка вернулась бы как общая. Помнит эта вкладка браузера
+  var NOTE = 'note:' + location.pathname, note = null;
+  try { note = JSON.parse(sessionStorage.getItem(NOTE)); } catch (er) { /* с пустой */ }
+  function notePut(v) {
+    note = v;
+    try { if (v) sessionStorage.setItem(NOTE, JSON.stringify(v)); else sessionStorage.removeItem(NOTE); } catch (er) { /* до закрытия страницы помнит note */ }
+  }
+  function noteKeep(f) { var t = f.elements.text.value, w = f.elements.gm_only.value; notePut(t || w ? {text: t, who: w} : null); }
+  function noteBack() {
+    var f = note && document.querySelector('.note-form'); if (!f) return;
+    if (!f.elements.text.value) f.elements.text.value = note.text;
+    noteWho(f, note.who);
+  }
+  document.addEventListener('input', function (e) { if (e.target.name === 'text' && e.target.closest('.note-form')) noteKeep(e.target.form); });
+  document.addEventListener('submit', function (e) { if (e.target.matches('.note-form')) notePut(null); });
+  document.addEventListener('live:refreshed', noteBack);
+  noteBack();
   // Журнал: «… закрепил «…» — Закрепить и мне». Скрытое крестиком больше не показывается на этом устройстве.
   function nudgeKey(n) { return 'jnudge:' + n.dataset.nudgeKey; }
   function hideNudges() {

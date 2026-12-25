@@ -115,9 +115,19 @@
   padding: .2em .7em; font: inherit; font-size: var(--fs-md); cursor: pointer; }
 @media (hover: hover) { .rx-btn:hover:not(:disabled) { border-color: var(--accent); } }
 .rx-btn:disabled { opacity: .5; cursor: default; }
+.rx-omens { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: .35em; }      /* «Знамение»: числа прорицателя вместо к20 */
+.rx-omen, .gs-omen, .vg-omens .rx-btn { min-width: var(--touch); min-height: var(--touch); text-align: center; font-weight: 700; }
+.vg-omens { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: .35em; margin: .2rem 0 .3rem; } .vg-omens small { color: var(--muted); }
+input.rx-fixed { border-color: var(--accent); }
+.rq-form .rx-omens, .chk-card .rx-omens { justify-content: center; }      /* окна бросков собраны по середине */
 .rx-input, .rx-halfling { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: .4em; margin: .2em 0; }
 .rx-input label, .rx-halfling label { flex-direction: row; align-items: center; gap: .35em; margin: 0; }
 .rx-input input, .rx-halfling input { width: 4.5em; }
+.rx-input:has(> label) { align-items: flex-end; gap: .6em; }      /* подпись над полем, поле и кнопка одного роста */
+.rx-input > label { display: flex; flex-direction: column; align-items: flex-start; gap: .25em; }
+.rx-input > label input { width: 6.5em; margin: 0; } .rx-input > label input, .rx-input .btn, .rx-input .rx-no { min-height: var(--touch); }
+.rq-form .rx-input, .chk-card .rx-input { justify-content: center; }
+.rx-tip { flex-basis: 100%; order: -1; color: var(--accent); }      /* «Частица потенциала»: что ещё даёт эта кость */
 .feat-tip { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: .4em; margin: .3em 0; color: var(--accent); }      /* подсказка черты к броску или заклинанию */
 .feat-tip > span { flex: 1 1 12em; min-width: 0; }
 .feat-tip[hidden] { display: none; }
@@ -131,8 +141,15 @@
 .mark-chip { display: inline-flex; align-items: center; gap: .25em; font-size: var(--fs-xs); padding: .05em .55em; border-radius: var(--r-chip);
   border: 1px solid color-mix(in srgb, var(--accent) 50%, var(--border)); background: color-mix(in srgb, var(--accent) 10%, transparent); }
 .mark-chip button { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 0 .1em; font: inherit; }
+.mark-chip a { font-weight: 700; }
 .mark-chip[data-tip] { cursor: help; }
 .mark-chip small { color: var(--muted); font-size: .9em; }
+/* «Торин рядом» у меток аур: ответ за столом, когда поля боя нет */
+.mark-near { min-height: 1.9rem; padding: 0 .8em; border: 1px solid var(--accent); border-radius: var(--r-pill); background: none; color: var(--accent-text); font: 700 var(--fs-xs) var(--font-ui); cursor: pointer; }
+@media (hover: hover) { .mark-near:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); } }
+.mark-near:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mark-near:disabled { opacity: .5; }
+@media (pointer: coarse) { .mark-near { min-height: var(--touch); padding: 0 1em; } }
 .mark-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 /* ---------- спасброски по области (1.9) ----------
@@ -157,6 +174,7 @@
 .gs-actions:has(.gs-need) :is(input, .btn, .linkbtn) { min-height: var(--touch); box-sizing: border-box; }
 form.gs-roll { display: inline-flex; gap: .3em; align-items: center; flex-wrap: nowrap; }
 .gs-roll .mini { width: 4.5em; }
+.gs-roll .btn { min-height: var(--touch); }
 .gs-set { display: inline-flex; margin-left: .2em; border: 1px solid var(--border); border-radius: var(--r-md); overflow: hidden; vertical-align: middle; }
 .gs-set button { min-width: 2.2em; min-height: 2.1em; border: 0; background: none; font: inherit; font-weight: 700; cursor: pointer; }
 .gs-set .gs-ok { color: var(--green); border-right: 1px solid var(--border); }
@@ -445,7 +463,7 @@ label.rq-bonus { width: auto; margin: 0; cursor: text; }
 .turn-state.died { color: var(--red); }
 /* «Начать бой»: карточка героя во всю ширину, «застигнут» — пилюлей внутри неё справа, на узком окне — под строкой с хитами
    (столбцы карточки общие с её строкой — subgrid, поэтому пилюля встаёт ровно под имя); у «Бдительного» вместо пилюли — зелёный щит.
-   Сложность — плашкой с цветом ступени; внезапность и логово — тремя блоками */
+   Сложность — шкалой из пяти ступеней; внезапность и логово — тремя блоками */
 .combat-setup .pick-list:has(.pick-card) { container: pick-list / inline-size; }
 .combat-setup .pick-card { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: .35em .7em;
   padding: .4em .6em; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--bg2); }
@@ -466,12 +484,36 @@ label.rq-bonus { width: auto; margin: 0; cursor: text; }
   color: var(--text); font-weight: 600; cursor: default; }
 .surprise-alert .ic { color: var(--green); }
 @container pick-list (max-width: 25rem) { .surprise-pick { grid-column: 3; grid-row: 2; justify-self: start; } }
-.setup-difficulty { margin: .5em 0; padding: .55em .8em; border-radius: var(--r-lg); border: 1px solid var(--border); border-left-width: 5px; background: var(--bg2); line-height: 1.45; }
-.setup-difficulty b { font-size: var(--fs-lg); }
-.setup-difficulty.diff-easy { border-left-color: var(--green); }
-.setup-difficulty.diff-medium { border-left-color: var(--accent); }
-.setup-difficulty.diff-hard { border-left-color: var(--warn); background: var(--warn-soft); }
-.setup-difficulty.diff-deadly { border-left-color: var(--red); background: color-mix(in srgb, var(--red) 12%, transparent); }
+/* Шкала сложности (static/combat-setup.js): у каждой ступени свой цвет --c, пройденные залиты, на нынешней — отметка по --at */
+.setup-difficulty { --d1: color-mix(in srgb, var(--green) 45%, var(--muted)); --d2: var(--green); --d3: var(--gold); --d4: color-mix(in srgb, var(--red) 60%, var(--gold)); --d5: var(--red);
+  container: fight-scale / inline-size; margin: .7em 0; padding: .7em .9em .75em; border-radius: var(--r-lg); border: 1px solid var(--border); background: var(--bg2); font-size: var(--fs-sm); line-height: 1.4; }
+.setup-difficulty.diff-hard { border-color: color-mix(in srgb, var(--d4) 55%, var(--border)); }
+.setup-difficulty.diff-deadly { border-color: color-mix(in srgb, var(--d5) 65%, var(--border)); background: color-mix(in srgb, var(--red) 9%, var(--bg2)); }
+.setup-difficulty p { margin: 0; }
+.dfc-head { display: grid; }
+.dfc-cap, .dfc-mean, .dfc-calc, .dfc-miss { color: var(--muted); }
+.dfc-word { font-family: var(--font-head); font-size: var(--fs-2xl); line-height: 1.2; }
+.dfc-scale { list-style: none; display: grid; grid-template-columns: repeat(5, minmax(max-content, 1fr)); gap: .3em; margin: .8em 0 .7em; padding: 0; }
+.dfc-scale li { display: grid; align-content: start; min-width: 0; margin: 0; color: var(--muted); font-size: var(--fs-xs); line-height: 1.3; }
+.dfc-scale li:nth-child(1) { --c: var(--d1); } .dfc-scale li:nth-child(2) { --c: var(--d2); } .dfc-scale li:nth-child(3) { --c: var(--d3); }
+.dfc-scale li:nth-child(4) { --c: var(--d4); } .dfc-scale li:nth-child(5) { --c: var(--d5); }
+.dfc-scale i { position: relative; height: .6em; margin-bottom: .45em; border-radius: var(--r-xs); background: color-mix(in srgb, var(--c) 24%, var(--panel)); }
+.dfc-scale .past i { background: var(--c); }
+.dfc-scale .on i { background: linear-gradient(90deg, var(--c) calc(var(--at) * 100%), color-mix(in srgb, var(--c) 24%, var(--panel)) 0); }
+.dfc-scale .on i::after { content: ''; position: absolute; top: -.3em; bottom: -.3em; left: calc(var(--at) * (100% - .25em)); width: .25em; border-radius: var(--r-xs); background: var(--text); }
+.dfc-scale b { font-weight: 500; }
+.dfc-scale .on, .dfc-scale .on b { color: var(--text); font-weight: 700; }
+.dfc-calc { display: flex; flex-wrap: wrap; gap: .1em 1.4em; }
+.dfc-calc b, .dfc-miss b { color: var(--text); font-weight: 600; }
+.dfc-calc [data-tip] { border-bottom: 1px dotted currentColor; cursor: help; }
+.dfc-miss { margin-top: .35em; }
+/* узко: пять подписей не помещаются — подписаны нынешняя ступень и пороги */
+@container fight-scale (max-width: 21rem) {
+  .dfc-scale { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .dfc-scale li { grid-template-columns: minmax(0, 1fr); justify-items: start; } .dfc-scale li:last-child { justify-items: end; }
+  .dfc-scale i { justify-self: stretch; } .dfc-scale :is(b, small) { white-space: nowrap; }
+  .dfc-scale li:not(.on) b { visibility: hidden; max-width: 100%; overflow: hidden; }
+}
 .setup-surprise { margin: .6em 0; }
 .setup-boxes { display: grid; grid-template-columns: repeat(auto-fit, minmax(15em, 1fr)); gap: .5em; margin-top: .4em; }
 .setup-box { display: flex; flex-direction: column; gap: .3em; padding: .5em .7em; border: 1px solid var(--border); border-radius: var(--r-lg); }
@@ -568,6 +610,21 @@ label.rq-bonus { width: auto; margin: 0; cursor: text; }
   .combat-table .row-more > summary { min-width: 44px; min-height: 40px; }
   .combat-table .row-more[open] { flex-basis: 100%; }
 }
+/* «Действие» и «Закончить ход» — одной парой: не помещаются рядом с именем, значит, вместе уходят под него */
+.who-acts { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); vertical-align: middle; }
+.who-acts:empty { display: none; }
+@media (min-width: 641px) {
+  .combat-table td.cb-hp { white-space: nowrap; }
+}
+/* планшет стоя: таблица Мастера целиком на экране, кнопки строки в одну линию, «Эффекты» — значком, как «Действие» */
+@media (min-width: 641px) and (max-width: 1000px) {
+  .party-page .combat-table:not(.cb-pub) :is(td, th) { padding-inline: .45em; }
+  .party-page .combat-table:not(.cb-pub) td.who { min-width: 9em; }
+  .party-page .combat-table:not(.cb-pub) td.row-tools { min-width: 0; white-space: nowrap; }
+  .combat-table .fx-btn .fx-w { display: none; }
+  .party-page .combat-table:not(.cb-pub) .row-more { position: relative; }
+  .party-page .combat-table:not(.cb-pub) .row-more-menu { position: absolute; top: 100%; right: 0; z-index: 5; width: max-content; max-width: min(24rem, 90vw); white-space: normal; }      /* поверх таблицы, от края экрана его держит menu-float.js */
+}
 /* «Иниц. · Хиты · Макс.» у Мастера: заголовок, поле и число — на одной оси, по центру столбца (на телефоне — подпись над полем).
    Временные хиты — значком на углу поля «Хиты»: рядом с полем они сдвигали бы его с оси. */
 .combat-table:not(.cb-pub) :is(th.cb-num, td.cb-ini, td.hp-cell, td.cb-max) { text-align: center; }
@@ -584,6 +641,38 @@ label.rq-bonus { width: auto; margin: 0; cursor: text; }
   .combat-table:not(.cb-pub) td.cb-max > .muted { min-height: var(--touch); }
 }
 .deploy-form { gap: .5em; align-items: flex-end; }
+.deploy-form > label { display: grid; gap: .25em; }
+
+/* Низ карточки боя у Мастера: полоса хода (.cb-bar), под чертой — подкрепление и настройки боя (.cb-extra).
+   Всё в полосах одного роста (--touch), подпись стоит над каждым полем, яркая кнопка одна — «Следующий ход». */
+.cb-bar, .cb-go, .cb-end, .cb-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); min-width: 0; }
+.cb-bar { justify-content: space-between; margin: var(--sp-5) 0; }
+.cb-end { margin-left: auto; }
+.cb-next { min-width: 15em; }
+.cb-extra, .cb-opts { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-5) var(--sp-7); min-width: 0; }
+.cb-extra { padding: var(--sp-5) 0 var(--sp-2); border-top: var(--border-w) dashed var(--border); }
+.cb-set { display: grid; gap: var(--sp-2); min-width: 0; }
+.cb-add { margin-right: auto; }
+.cb-lbl { color: var(--muted); font: var(--fs-sm)/var(--lh-snug) var(--font-ui); }
+.cb-line > select { flex: 0 1 auto; min-width: 6.5em; margin: 0; }
+.cb-add .cb-line > select { flex: 0 1 16em; max-width: 22em; }
+#combat .cb-set > label.check { width: auto; margin: 0; }
+/* рост задаёт только --touch: у стилей с толстой рамкой отступы сверху и снизу раздували бы кнопки по-разному */
+.party-page #combat :is(.cb-bar, .cb-extra) :is(.btn, .ps-btn, select, label.check) { min-height: var(--touch); margin-block: 0; padding-block: 0; }
+.party-page #combat .cb-again { min-width: var(--touch); padding-inline: 0; }
+@media (max-width: 900px) { .cb-go { flex: 1 1 100%; } .cb-next { flex: 1 1 auto; } }   /* планшет стоя: полоса хода во всю ширину */
+@media (max-width: 640px) {
+  /* телефон: «Следующий ход» — во всю ширину и первым, остальное парами */
+  .cb-go { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: stretch; width: 100%; }
+  .cb-next { grid-column: 1 / -1; order: -1; }
+  .cb-end { width: 100%; }
+  .cb-word { display: none; }
+  .cb-opts, .cb-set, .cb-add { flex: 1 1 100%; margin: 0; }
+  .cb-line > select { flex: 1 1 6.5em; }
+  .cb-add .cb-line > select { flex: 1 1 100%; max-width: none; }
+  :is(.cb-end, .cb-add .cb-line) > .btn { flex: 1 1 auto; }
+  .party-page #combat .cb-bar .btn { padding-inline: .6em; font-size: var(--fs-sm); }
+}
 
 /* ---------- предметы (1.13, 1.23, 1.36) ---------- */
 .tag-on.charges { background: color-mix(in srgb, var(--blue, var(--accent)) 18%, transparent); }
@@ -619,6 +708,8 @@ label.rq-bonus { width: auto; margin: 0; cursor: text; }
 .chase-dash.none { color: var(--red); }
 form.chase-ctl { display: flex; flex-wrap: wrap; gap: .3em; align-items: flex-start; margin: 0; }
 form.chase-ctl .btn { min-height: 2.3em; }
+.chase-ways { flex: none; } .chase-ways button { display: inline-flex; align-items: center; gap: .3em; min-height: 2.1em; padding: 0 .6em; white-space: nowrap; }
+.chase-by { color: var(--accent-text); white-space: nowrap; }
 .chase-opt { display: flex; flex-wrap: wrap; align-items: center; gap: .3em; }
 .chase-opt .mini { width: 4.6em; padding: .3em .4em; margin: 0; }
 .chase-opt label.check { margin: 0; }

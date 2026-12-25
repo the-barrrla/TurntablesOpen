@@ -1,0 +1,146 @@
+/* Аукцион (turntables/auction.py): пульт Мастера и окно игрока. Поля, строки и шапка — из лавки (static/shop.css). Зал на телевизоре — static/auction-tv.css */
+.auc p { margin: 0; }
+.auc .btn { min-height: var(--touch); margin: 0; }
+.auc .good { color: var(--green); }
+.auc-ava { flex: none; position: relative; width: 2.8rem; height: 2.8rem; display: block; }
+.auc-ava > * { box-sizing: border-box; display: grid; place-items: center; width: 100%; height: 100%; object-fit: cover; object-position: center top; background: var(--bg2); color: var(--accent2); font: 700 var(--fs-lg) var(--font-head);
+  -webkit-mask: var(--pmask) center / 100% 100% no-repeat; mask: var(--pmask) center / 100% 100% no-repeat; }
+.auc-ava .ic { width: 78%; height: 78%; }
+
+/* картинка лота */
+.auc-pic { flex: none; display: grid; place-items: center; width: 6.5rem; height: 6.5rem; overflow: hidden; border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border)); border-radius: var(--r-lg); background: radial-gradient(circle at 50% 35%, var(--accent-soft), transparent 72%), var(--bg2); color: var(--accent2); }
+.auc-pic.magic { border-color: color-mix(in srgb, var(--accent2) 80%, var(--border)); }
+.auc-pic :is(.ic, .ip-svg) { width: 3.4rem; height: 3.4rem; }
+.auc-pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.auc-name { min-width: 0; }
+.auc-name h2 { margin: .1em 0; font-size: var(--fs-2xl); line-height: 1.15; overflow-wrap: anywhere; }
+
+/* цена */
+.auc-sum { display: grid; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.auc-sum b { font-size: var(--fs-3xl); line-height: 1.1; }
+.auc-say { min-height: 1.5em; font-size: var(--fs-lg); font-weight: 600; }
+.auc-say.bad { color: var(--red); }
+
+/* «Раз, два, три» */
+.auc-count { display: grid; grid-template-columns: repeat(3, 1fr); gap: .4em; margin: 0; padding: 0; list-style: none; }
+.auc-count li { padding: .3em 0; border-top: 3px solid var(--border); text-align: center; color: var(--muted); font-weight: 600; transition: color .15s, border-color .15s; }
+.auc-count li.on { border-color: var(--accent); color: var(--text); }
+.auc-count li.now { color: var(--accent-text); }
+
+/* ---------- игрок ---------- */
+.auc-hall { display: grid; grid-template-columns: minmax(0, 1fr) 21rem; grid-template-areas: "lot price" "about price"; grid-template-rows: auto 1fr; gap: 1.2em 1.6em; align-items: start; }
+.auc-lot { grid-area: lot; display: flex; align-items: center; gap: 1em; }
+.auc-about { grid-area: about; display: grid; gap: .9em; }
+.auc-price { grid-area: price; display: grid; gap: .8em; padding: 1.1em; border: 1px solid var(--border); border-radius: var(--r-xl); background: var(--panel); }
+.auc-price.lead { border-color: var(--green); }
+.auc-lead { display: flex; align-items: center; gap: .7em; min-width: 0; font-size: var(--fs-lg); overflow-wrap: anywhere; }
+.auc .auc-go { width: 100%; min-height: 3.8rem; font-size: var(--fs-xl); }
+.auc-own { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: .6em; margin: 0; }
+.auc-price > .auc-say:empty { display: none; }
+.auc-pitch { font-size: var(--fs-lg); line-height: 1.45; }
+.auc-pitch small { display: block; }
+.auc-notes { color: var(--muted); white-space: pre-line; }
+.auc-hint { display: flex; gap: .7em; padding: .8em 1em; border: 1px solid var(--accent); border-radius: var(--r-lg); background: var(--accent-faint); }
+.auc-hint small { display: block; }
+.auc-hint > .ic { flex: none; width: 1.4rem; height: 1.4rem; color: var(--accent-text); }
+.auc-bids, .auc-pool, .auc-rows, .auc-foes, .auc-secret { margin: 0; padding: 0; list-style: none; }
+.auc-bids li, .auc-pool li { display: flex; align-items: baseline; gap: 1em; padding: .4em 0; border-bottom: 1px solid var(--hairline); }
+.auc-bids li { justify-content: space-between; color: var(--muted); }
+.auc-bids b, .auc-pool b { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.auc-pool span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.auc-pool em { min-width: 7.5em; white-space: nowrap; text-align: right; font-style: normal; color: var(--muted); }
+.auc-pool em.good { color: var(--green); }
+.auc-row { display: flex; flex-wrap: wrap; align-items: center; gap: .6em; margin-top: .8em; }
+.auc-row > p { flex: 1 1 14em; }
+.auc-more > summary { display: flex; align-items: center; gap: .5em; min-height: var(--touch); color: var(--accent-text); cursor: pointer; }
+.auc-share { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: .9em; margin: 0; padding: .3em 0 .6em; }
+.auc-share > :is(p, .shp-err) { grid-column: 1 / -1; }
+.auc-wait { display: grid; justify-items: center; gap: .6em; padding: 2.4em 1em; color: var(--muted); font-size: var(--fs-xl); text-align: center; }
+.auc-wait .ic { width: 2.6rem; height: 2.6rem; color: var(--accent2); }
+.auc-rows > li { display: grid; grid-template-columns: 2.8rem minmax(0, 1fr) auto; align-items: center; gap: .9em; min-height: 3.8rem; padding: .5em 0; border-bottom: 1px solid var(--hairline); }
+.auc-rows > li.out, .auc-lots > li.out { color: var(--muted); }
+.auc-rows > li.now, .auc-lots > li.now { background: linear-gradient(90deg, transparent, var(--accent-faint) 20%); }
+.auc .auc-gift { margin-top: .6em; padding: .7em .9em; border-left: 3px solid var(--accent); background: var(--accent-faint); white-space: pre-line; }
+.auc-end { display: grid; justify-items: end; text-align: right; line-height: 1.3; font-variant-numeric: tabular-nums; }
+
+/* ---------- Мастер ---------- */
+.auc-desk { display: grid; gap: 1em; padding: 1.1em; border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--border)); border-radius: var(--r-xl); background: var(--panel); }
+.auc-desk > .shp-wait { margin: 0; }
+.auc-now { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 1em; }
+.auc-now .auc-sum { justify-items: end; text-align: right; }
+.auc-now .auc-sum span { font-size: var(--fs-lg); font-weight: 600; overflow-wrap: anywhere; }
+.auc-secret { display: grid; gap: .3em; }
+.auc-secret .ic { width: 1.1em; height: 1.1em; vertical-align: -.15em; color: var(--accent2); }
+.auc-btns { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .6em; }
+.auc-btns > .btn { padding-inline: .5em; }
+.auc-foes > li { display: grid; grid-template-columns: 2.8rem minmax(0, 1fr) 10rem 5rem; align-items: center; gap: .6em .9em; padding: .55em 0; border-bottom: 1px solid var(--hairline); }
+.auc-foes > li.out { color: var(--muted); }
+.auc-foes > li.lead .shp-what b { color: var(--green); }
+.auc-foes > li > .btn { padding-inline: .4em; white-space: nowrap; }
+.auc-foes .auc-over { color: var(--red); }
+.auc-foes [aria-pressed=true] { border-color: var(--accent); background: var(--accent-soft); }
+.auc-env { grid-column: 3 / -1; display: grid; grid-template-columns: minmax(0, 1fr) 7rem; gap: .5em; margin: 0; }
+.auc-env .btn { padding-inline: .4em; }
+.auc-env input { box-sizing: border-box; width: 100%; min-width: 0; min-height: var(--touch); margin: 0; }
+.auc-envs { grid-column: 3 / -1; text-align: right; }
+.auc-rivals > li { grid-template-columns: 2.8rem minmax(0, 1fr) 10rem var(--touch); align-items: end; }
+.auc-rivals > li > :is(.auc-ava, .shp-what) { align-self: center; }
+.auc-rivals .icon-btn { width: var(--touch); }
+.auc-gmpool { margin: 0; }
+.auc-tools { display: grid; gap: 1em; padding-top: .3em; }
+.auc-line { display: grid; grid-template-columns: 14rem minmax(0, 1fr) 8rem; align-items: end; gap: .7em; margin: 0; }
+.auc-line.one { grid-template-columns: minmax(0, 1fr) 8rem; }
+.auc-line > .btn { padding-inline: .4em; }
+.auc-line > .shp-err { grid-column: 1 / -1; }
+.shp-rows.auc-lots > li { grid-template-columns: 2.8rem minmax(0, 1fr) auto 9rem; align-items: center; }
+.auc-lots > li > .shp-more { margin-top: -.4em; }
+.auc-lots .shp-more[open] { padding-bottom: .8em; }
+.auc-lots > .auc-none { display: block; padding-top: 1.1em; }
+/* поле, список и кнопка одного ряда — одного роста в любом стиле, какой бы толщины ни была рамка */
+.auc :is(.auc-line, .auc-own, .auc-share, .auc-env, .auc-rivals, .auc-newfoe, .auc-set, .auc-add, .auc-edit) :is(input:not([type=checkbox]), .ps-btn, .btn, .icon-btn, .ipf-b) { box-sizing: border-box; height: var(--touch); min-height: 0; margin-block: 0; padding-block: 0; }
+.auc .ps { width: 100%; }
+.auc .shp-checks { gap: .5em 1.6em; }
+.auc .shp-fields .ipf { align-self: end; gap: .3em; }
+.auc .shp-fields .ipf + .shp-all { grid-column: 1 / -1; }
+.auc .shp-fields .ipf-b { width: 100%; }
+.auc-edit { display: grid; gap: .9em; margin: 0 0 1em; }
+.auc-edit .auc-btns { grid-template-columns: repeat(2, minmax(0, 12rem)); }
+.auc-add { display: grid; grid-template-columns: minmax(0, 1fr) 7rem; align-items: end; gap: .9em; margin: 0; }
+.auc-add > .shp-fields { padding: 0; }
+.auc-add > .auc-btns { grid-template-columns: minmax(0, 14rem); }
+.auc-newfoe { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) auto; align-items: end; gap: .9em; margin: .9em 0 0; }
+.auc-set { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); align-items: end; gap: .9em; }
+.auc-set > .shp-f { grid-column: span 2; }
+.auc-set > .shp-f:nth-child(n + 4) { grid-column: span 3; }
+
+@media (max-width: 860px) {
+  .auc-hall { grid-template-columns: minmax(0, 1fr) 18rem; }
+  .auc-newfoe { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .auc-newfoe > .btn { grid-column: 1 / -1; }
+}
+@media (max-width: 720px) {
+  .auc-hall { grid-template-columns: minmax(0, 1fr); grid-template-areas: "lot" "price" "about"; grid-template-rows: none; gap: 1em; }
+  .auc-pic { width: 4.6rem; height: 4.6rem; }
+  .auc-pic :is(.ic, .ip-svg) { width: 2.5rem; height: 2.5rem; }
+  .auc-name h2 { font-size: var(--fs-xl); }
+  .auc-share { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .auc-share > .btn { grid-column: 1 / -1; }
+  .auc-desk { padding: .8em; }
+  .auc-now { grid-template-columns: auto minmax(0, 1fr); }
+  .auc-now .auc-sum { grid-column: 1 / -1; justify-items: start; text-align: left; }
+  .auc-btns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .auc-foes > li { grid-template-columns: 2.8rem minmax(0, 1fr) 4.4rem; }
+  .auc-foes > li > .shp-what { grid-column: 2 / -1; }
+  .auc-foes:not(.auc-rivals) > li > .btn:first-of-type { grid-column: 1 / 3; }
+  .auc-env, .auc-envs { grid-column: 1 / -1; }
+  .auc-rivals > li > .shp-f { grid-column: 1 / 3; }
+  .auc-line { grid-template-columns: minmax(0, 1fr); }
+  .auc-line.one { grid-template-columns: minmax(0, 1fr); }
+  .shp-rows.auc-lots > li { grid-template-columns: 2.4rem minmax(0, 1fr) auto; }
+  .auc-lots > li > .btn { grid-column: 1 / -1; }
+  .auc-add > .auc-btns { grid-template-columns: minmax(0, 1fr); }
+  .auc-set { grid-template-columns: minmax(0, 1fr); }
+  .auc-set > .shp-f:nth-child(n) { grid-column: 1; }
+  .auc-edit .auc-btns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) { .auc-count li { transition: none; } }

@@ -2107,7 +2107,13 @@
       "kind": "gear",
       "weight": 2.0,
       "cost": "5 см",
-      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/",
+      "icon": "ration",
+      "food": {
+        "pts": 10,
+        "days": 0,
+        "q": 1
+      }
     },
     {
       "id": "torch",
@@ -2761,7 +2767,8 @@
       "kind": "gear",
       "weight": 5.0,
       "cost": "2 см",
-      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/"
+      "source_url": "https://5e14.dnd.su/articles/inventory/147-armor-arms-equipment-tools/",
+      "icon": "waterskin"
     },
     {
       "id": "whetstone",
@@ -3718,6 +3725,541 @@
       "opt": true,
       "source_url": "https://5e14.dnd.su/articles/inventory/155-firearms-and-explosives/",
       "desc": "Гранату из него можно выпустить на расстояние до 120 футов вместо 60. Цены в книге нет."
+    },
+    {
+      "id": "food-hardtack",
+      "name": "Сухари",
+      "kind": "gear",
+      "weight": 0.5,
+      "cost": "2 мм",
+      "icon": "cookie",
+      "food": {
+        "pts": 3,
+        "days": 180,
+        "q": 1
+      },
+      "desc": "Лёгкие и дешёвые, но на дневную норму их нужно много."
+    },
+    {
+      "id": "food-jerky",
+      "name": "Вяленое мясо",
+      "kind": "gear",
+      "weight": 0.5,
+      "cost": "5 см",
+      "icon": "meat",
+      "food": {
+        "pts": 10,
+        "days": 60,
+        "q": 2
+      },
+      "desc": "Самая лёгкая сытная еда в дорогу: полфунта на день."
+    },
+    {
+      "id": "food-salt-pork",
+      "name": "Солонина",
+      "kind": "gear",
+      "weight": 1.0,
+      "cost": "5 см",
+      "icon": "meat",
+      "food": {
+        "pts": 15,
+        "days": 90,
+        "q": 1
+      }
+    },
+    {
+      "id": "food-smoked-sausage",
+      "name": "Копчёная колбаса",
+      "kind": "gear",
+      "weight": 0.5,
+      "cost": "2 см",
+      "icon": "sausage",
+      "food": {
+        "pts": 8,
+        "days": 30,
+        "q": 2
+      }
+    },
+    {
+      "id": "food-smoked-fish",
+      "name": "Копчёная рыба",
+      "kind": "gear",
+      "weight": 0.5,
+      "cost": "1 см",
+      "icon": "fish",
+      "food": {
+        "pts": 7,
+        "days": 14,
+        "q": 2
+      }
+    },
+    {
+      "id": "food-cheese",
+      "name": "Сыр, кусок",
+      "kind": "gear",
+      "weight": 0.25,
+      "cost": "1 см",
+      "icon": "cheese",
+      "food": {
+        "pts": 4,
+        "days": 30,
+        "q": 2
+      }
+    },
+    {
+      "id": "food-nuts",
+      "name": "Орехи, мешочек",
+      "kind": "gear",
+      "weight": 0.5,
+      "cost": "4 см",
+      "icon": "acorn",
+      "food": {
+        "pts": 8,
+        "days": 120,
+        "q": 2
+      }
+    },
+    {
+      "id": "food-dried-fruit",
+      "name": "Сушёные фрукты",
+      "kind": "gear",
+      "weight": 0.5,
+      "cost": "3 см",
+      "icon": "berries",
+      "food": {
+        "pts": 5,
+        "days": 90,
+        "q": 2
+      }
+    },
+    {
+      "id": "food-honey",
+      "name": "Мёд, горшочек",
+      "kind": "gear",
+      "weight": 0.5,
+      "cost": "5 см",
+      "icon": "honey",
+      "food": {
+        "pts": 5,
+        "days": 0,
+        "q": 3
+      }
+    },
+    {
+      "id": "food-grain",
+      "name": "Крупа и бобы",
+      "kind": "gear",
+      "weight": 1.0,
+      "cost": "2 мм",
+      "icon": "grain",
+      "food": {
+        "pts": 7,
+        "days": 365,
+        "q": 1
+      },
+      "desc": "Нужно варить: котелок, огонь и вода."
+    },
+    {
+      "id": "food-elven-bread",
+      "name": "Эльфийский дорожный хлеб",
+      "kind": "gear",
+      "weight": 0.25,
+      "cost": "5 зм",
+      "icon": "bread",
+      "food": {
+        "pts": 10,
+        "days": 365,
+        "q": 3
+      },
+      "desc": "Одного ломтя хватает на день."
+    },
+    {
+      "id": "food-dwarven-bread",
+      "name": "Дварфийский каменный хлеб",
+      "kind": "gear",
+      "weight": 1.0,
+      "cost": "2 см",
+      "icon": "bread",
+      "food": {
+        "pts": 8,
+        "days": 0,
+        "q": 1
+      },
+      "desc": "Не портится никогда. Перед едой размочить."
+    },
+    {
+      "id": "food-bread",
+      "name": "Хлеб, буханка",
+      "kind": "gear",
+      "weight": 1.0,
+      "cost": "2 мм",
+      "icon": "bread",
+      "food": {
+        "pts": 6,
+        "days": 5,
+        "q": 2
+      }
+    },
+    {
+      "id": "food-meat",
+      "name": "Мясо, кусок",
+      "kind": "gear",
+      "weight": 1.0,
+      "cost": "3 см",
+      "icon": "meat",
+      "food": {
+        "pts": 12,
+        "days": 2,
+        "q": 2
+      }
+    },
+    {
+      "id": "food-fish",
+      "name": "Рыба",
+      "kind": "gear",
+      "weight": 1.0,
+      "cost": "1 см",
+      "icon": "fish",
+      "food": {
+        "pts": 8,
+        "days": 1,
+        "q": 2
+      }
+    },
+    {
+      "id": "food-forage",
+      "name": "Дичь и коренья",
+      "kind": "gear",
+      "weight": 1.0,
+      "icon": "meat",
+      "food": {
+        "pts": 10,
+        "days": 2,
+        "q": 2
+      },
+      "desc": "Находка из поиска еды в пути: фунт кормит одного на день."
+    },
+    {
+      "id": "food-chicken",
+      "name": "Жареная курица",
+      "kind": "gear",
+      "weight": 2.0,
+      "cost": "4 см",
+      "icon": "meat",
+      "food": {
+        "pts": 20,
+        "days": 2,
+        "q": 3
+      }
+    },
+    {
+      "id": "food-eggs",
+      "name": "Яйца, десяток",
+      "kind": "gear",
+      "weight": 1.0,
+      "cost": "5 мм",
+      "icon": "egg",
+      "food": {
+        "pts": 8,
+        "days": 14,
+        "q": 2
+      }
+    },
+    {
+      "id": "food-meat-pie",
+      "name": "Мясной пирог",
+      "kind": "gear",
+      "weight": 1.0,
+      "cost": "2 см",
+      "icon": "pie",
+      "food": {
+        "pts": 10,
+        "days": 3,
+        "q": 3
+      }
+    },
+    {
+      "id": "food-sweet-pie",
+      "name": "Сладкий пирог",
+      "kind": "gear",
+      "weight": 1.0,
+      "cost": "15 мм",
+      "icon": "pie",
+      "food": {
+        "pts": 8,
+        "days": 4,
+        "q": 3
+      }
+    },
+    {
+      "id": "food-gingerbread",
+      "name": "Пряники",
+      "kind": "gear",
+      "weight": 0.5,
+      "cost": "1 см",
+      "icon": "cookie",
+      "food": {
+        "pts": 4,
+        "days": 30,
+        "q": 3
+      }
+    },
+    {
+      "id": "food-butter",
+      "name": "Масло, брусок",
+      "kind": "gear",
+      "weight": 0.5,
+      "cost": "1 см",
+      "icon": "cheese",
+      "food": {
+        "pts": 8,
+        "days": 14,
+        "q": 2
+      }
+    },
+    {
+      "id": "food-apples",
+      "name": "Яблоки, 3 штуки",
+      "kind": "gear",
+      "weight": 1.0,
+      "cost": "2 мм",
+      "icon": "apple",
+      "food": {
+        "pts": 3,
+        "days": 21,
+        "q": 2
+      }
+    },
+    {
+      "id": "food-pears",
+      "name": "Груши, 3 штуки",
+      "kind": "gear",
+      "weight": 1.0,
+      "cost": "3 мм",
+      "icon": "pear",
+      "food": {
+        "pts": 3,
+        "days": 7,
+        "q": 2
+      }
+    },
+    {
+      "id": "food-grapes",
+      "name": "Виноград",
+      "kind": "gear",
+      "weight": 1.0,
+      "cost": "1 см",
+      "icon": "berries",
+      "food": {
+        "pts": 3,
+        "days": 4,
+        "q": 3
+      }
+    },
+    {
+      "id": "food-berries",
+      "name": "Лесные ягоды",
+      "kind": "gear",
+      "weight": 0.5,
+      "cost": "2 мм",
+      "icon": "cherry",
+      "food": {
+        "pts": 2,
+        "days": 2,
+        "q": 2
+      }
+    },
+    {
+      "id": "food-mushrooms",
+      "name": "Грибы",
+      "kind": "gear",
+      "weight": 0.5,
+      "cost": "2 мм",
+      "icon": "mushroom",
+      "food": {
+        "pts": 2,
+        "days": 2,
+        "q": 2
+      }
+    },
+    {
+      "id": "food-roots",
+      "name": "Морковь и репа",
+      "kind": "gear",
+      "weight": 1.0,
+      "cost": "1 мм",
+      "icon": "carrot",
+      "food": {
+        "pts": 3,
+        "days": 30,
+        "q": 1
+      }
+    },
+    {
+      "id": "food-onions",
+      "name": "Лук и капуста",
+      "kind": "gear",
+      "weight": 1.0,
+      "cost": "1 мм",
+      "icon": "onion",
+      "food": {
+        "pts": 2,
+        "days": 30,
+        "q": 1
+      }
+    },
+    {
+      "id": "food-pumpkin",
+      "name": "Тыква",
+      "kind": "gear",
+      "weight": 4.0,
+      "cost": "5 мм",
+      "icon": "pumpkin",
+      "food": {
+        "pts": 8,
+        "days": 60,
+        "q": 2
+      }
+    },
+    {
+      "id": "food-ale-mug",
+      "name": "Эль, кружка",
+      "kind": "gear",
+      "weight": 1.0,
+      "cost": "4 мм",
+      "icon": "mug",
+      "food": {
+        "pts": 1,
+        "days": 1,
+        "q": 2,
+        "drink": 1
+      },
+      "desc": "Воду не заменяет."
+    },
+    {
+      "id": "food-ale",
+      "name": "Эль, галлон",
+      "kind": "gear",
+      "weight": 8.0,
+      "cost": "2 см",
+      "icon": "jug",
+      "food": {
+        "pts": 8,
+        "days": 14,
+        "q": 2,
+        "drink": 1
+      },
+      "desc": "Воду не заменяет."
+    },
+    {
+      "id": "food-wine",
+      "name": "Вино столовое, кувшин",
+      "kind": "gear",
+      "weight": 8.0,
+      "cost": "2 см",
+      "icon": "jug",
+      "food": {
+        "pts": 4,
+        "days": 7,
+        "q": 2,
+        "drink": 1
+      },
+      "desc": "Воду не заменяет."
+    },
+    {
+      "id": "food-fine-wine",
+      "name": "Вино отличное, бутылка",
+      "kind": "gear",
+      "weight": 3.0,
+      "cost": "10 зм",
+      "icon": "wine",
+      "food": {
+        "pts": 1,
+        "days": 0,
+        "q": 4,
+        "drink": 1
+      },
+      "desc": "Воду не заменяет."
+    },
+    {
+      "id": "food-milk",
+      "name": "Молоко, кувшин",
+      "kind": "gear",
+      "weight": 8.0,
+      "cost": "1 см",
+      "icon": "jug",
+      "food": {
+        "pts": 8,
+        "days": 2,
+        "q": 2,
+        "drink": 1
+      }
+    },
+    {
+      "id": "food-goodberry",
+      "name": "Чудо-ягода",
+      "kind": "gear",
+      "weight": 0.0,
+      "icon": "cherry",
+      "food": {
+        "pts": 10,
+        "days": 1,
+        "q": 2
+      },
+      "desc": "Заклинание «Чудо-ягоды»: одной ягоды хватает на день, через сутки они теряют силу."
+    },
+    {
+      "id": "food-conjured",
+      "name": "Созданная пища",
+      "kind": "gear",
+      "weight": 1.0,
+      "icon": "bread",
+      "food": {
+        "pts": 10,
+        "days": 1,
+        "q": 1
+      },
+      "desc": "Заклинание «Сотворение пищи и воды»: 45 фунтов, безвкусная, но сытная. Через сутки портится."
+    },
+    {
+      "id": "food-feast",
+      "name": "Порция «Пира героев»",
+      "kind": "gear",
+      "weight": 0.0,
+      "icon": "cake",
+      "food": {
+        "pts": 10,
+        "days": 1,
+        "q": 3
+      },
+      "desc": "Заклинание «Пир героев»: 12 порций."
+    },
+    {
+      "id": "stuff-alchemy",
+      "name": "Алхимическое сырьё",
+      "kind": "gear",
+      "weight": 0.02,
+      "cost": "1 зм",
+      "icon": "herb",
+      "desc": "Одна штука — сырьё на 1 зм, 50 штук весят 1 фунт. На долгом отдыхе из него варят инструментами алхимика: уходит половина цены вещи."
+    },
+    {
+      "id": "stuff-wood",
+      "name": "Древесина для стрел",
+      "kind": "gear",
+      "weight": 0.05,
+      "cost": "2 см за 12",
+      "icon": "wood",
+      "desc": "Одна штука — на одну стрелу. Стрелы делают на отдыхе инструментами резчика по дереву."
+    },
+    {
+      "id": "stuff-cloth",
+      "name": "Ткань и нитки",
+      "kind": "gear",
+      "weight": 4.0,
+      "cost": "2 см",
+      "icon": "cloth",
+      "desc": "Хватает на один наряд. Его шьют на долгом отдыхе инструментами ткача."
     }
   ]
 }

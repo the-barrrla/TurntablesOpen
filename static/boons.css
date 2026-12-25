@@ -1,0 +1,115 @@
+/* Дары (turntables/boons.py): страница Мастера, окна выдачи и своего дара, раздел на листе. Сцена — static/boon-scene.css. */
+.bn { font-family: var(--font-ui); --k: var(--gold-text); }
+.bn .k-charm, .bn.k-charm { --k: color-mix(in srgb, #7aa8ff 62%, var(--text)); }
+.bn .k-blessing, .bn.k-blessing { --k: var(--gold-text); }
+.bn .k-epic, .bn.k-epic { --k: color-mix(in srgb, #ff7a4a 62%, var(--text)); }
+.cw2.bn { max-width: 74rem; margin-inline: auto; }
+.bn [hidden][hidden] { display: none; }
+.bn :is(p, ul) { margin: 0; }
+.bn ul { list-style: none; padding: 0; }
+.bn small { font-size: var(--fs-sm); color: var(--muted); }
+.bn small .ic { width: 1.05em; height: 1.05em; vertical-align: -.18em; }
+.bn h1 > .ic { width: .9em; height: .9em; vertical-align: -.1em; }
+.bn-ic { display: grid; place-items: center; flex: none; width: 2.9rem; height: 2.9rem; border-radius: 50%; color: var(--k); background: radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--k) 26%, transparent), color-mix(in srgb, var(--k) 7%, transparent) 72%); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--k) 45%, transparent); }
+.bn-ic .ic { width: 1.5rem; height: 1.5rem; margin: 0; }
+.bn-what { display: grid; min-width: 0; line-height: 1.38; overflow-wrap: anywhere; }
+.bn-need.bn-need { color: var(--gold-text); font-weight: 600; }
+.bn-sec { color: var(--muted); font-weight: 500; font-size: var(--fs-sm); white-space: nowrap; }
+.bn-sec .ic { width: 1.1em; height: 1.1em; vertical-align: -.2em; }
+.bn-num b { font-size: var(--fs-xl); font-variant-numeric: tabular-nums; color: var(--text); }
+.bn-state { display: grid; justify-items: end; text-align: right; color: var(--muted); font-size: var(--fs-sm); line-height: 1.35; }
+.bn-err { color: var(--red); font-weight: 600; }
+.bn-err:empty { display: none; }
+
+/* ---------- строки ---------- */
+.bn-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: var(--sp-3) var(--sp-4); min-height: 4.2rem; padding: var(--sp-3) 0; border-bottom: 1px solid var(--hairline); }
+.bn-row.off { opacity: .66; }
+.bn-row > .bn-acts:nth-child(3) { grid-column: 3 / -1; }
+.bn-acts { display: flex; justify-content: flex-end; gap: var(--sp-2); }
+.bn-acts .btn { height: auto; min-height: var(--touch); margin: 0; }
+.bn-acts .icon-btn { width: var(--touch); padding: 0; justify-content: center; }
+.bn-acts .icon-btn .ic { margin: 0; }
+.bn-hero { margin: var(--sp-4) 0 0; font-size: var(--fs-lg); }
+.bn-hero a { color: var(--text); text-decoration: none; }
+@media (max-width: 760px) {
+  .bn-row { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .bn-row > .bn-acts, .bn-row > .bn-acts:nth-child(3) { grid-column: 1 / -1; }
+  .bn-acts .btn:not(.icon-btn) { flex: 1 1 0; justify-content: center; }
+}
+
+/* ---------- справочник ---------- */
+.bn-tabs { margin-bottom: var(--sp-4); }
+.bn .seg.radio-seg { box-sizing: border-box; min-height: var(--touch); margin: 0; flex-wrap: nowrap; }
+.bn .seg.radio-seg label { flex: 1 1 auto; }
+.bn .seg.radio-seg span { box-sizing: border-box; display: grid; place-items: center; height: 100%; min-height: calc(var(--touch) - 10px); padding-block: 0; line-height: 1.15; text-align: center; }
+.bn-tab > .muted { margin-bottom: var(--sp-3); }
+.bn-book { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: var(--sp-3); }
+.bn-card { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--sp-4); width: 100%; min-height: 5rem; box-sizing: border-box; padding: var(--sp-3) var(--sp-4); border: var(--border-w) solid var(--border); border-radius: var(--r-lg); background: var(--panel); color: var(--text); font: 400 var(--fs-md)/1.35 var(--font-ui); text-align: left; cursor: pointer; }
+.bn-card > span { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.bn-card .bn-uses { color: var(--k); }
+.bn-card.bn-new { border-style: dashed; background: none; }
+@media (hover: hover) { .bn-card:hover { border-color: var(--accent); background: var(--accent-faint); } }
+.bn-card:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-off); }
+.bn-own { display: grid; grid-template-columns: minmax(0, 1fr) var(--touch); gap: var(--sp-2); }
+.bn-own > .icon-btn { width: 100%; height: auto; margin: 0; padding: 0; justify-content: center; }
+.bn-own > .icon-btn .ic { margin: 0; }
+
+/* ---------- окна ---------- */
+.modal.bn-dlg { width: min(46rem, calc(100vw - 20px)); overflow: hidden; }
+.modal.bn-dlg[open] { display: flex; flex-direction: column; }
+.bn-dlg > form { display: flex; flex-direction: column; min-height: 0; margin: 0; gap: var(--sp-4); }
+.bn-dlg-head { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--sp-4); }
+.bn-dlg-head h2 { margin: 0; overflow-wrap: anywhere; }
+.bn-dlg-b { display: grid; gap: var(--sp-5); min-height: 0; overflow-y: auto; scrollbar-width: thin; padding: 2px; }
+.bn-dlg-b > * { min-width: 0; }
+.bn-dlg-b > .bn-err { order: 9; }
+.bn-f { display: flex; flex-direction: column; justify-content: flex-end; gap: .3em; min-width: 0; }
+.bn-f > label:not(.check, .plate), .bn-lab { margin: 0; color: var(--muted); font-size: var(--fs-sm); font-weight: 600; line-height: 1.3; }
+.bn-f :is(input:not([type=checkbox], [type=radio]), select, textarea, .ps, .ps-btn) { box-sizing: border-box; width: 100%; min-width: 0; margin: 0; }
+.bn-f > :is(input, select, .ps), .bn-f .ps-btn { min-height: var(--touch); }
+.bn-f textarea { resize: vertical; }
+.bn-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: var(--sp-4); align-items: end; }
+.bn-plates { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 11.5rem), 1fr)); gap: var(--sp-2); }
+.bn-plates > label.check { width: auto; min-height: var(--touch); margin: 0; }
+.bn-foot { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: var(--sp-3); padding-top: var(--sp-3); border-top: 1px solid var(--hairline); }
+.bn-foot .btn { min-height: var(--touch); margin: 0; }
+.bn-foot > .bn-left { margin-right: auto; }
+.bn-icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--touch), 1fr)); gap: var(--sp-1); }
+.bn-icons label { position: relative; display: grid; place-items: center; min-height: var(--touch); margin: 0; border: var(--border-w) solid transparent; border-radius: var(--r-md); color: var(--muted); cursor: pointer; }
+.bn-icons input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.bn-icons .ic { width: 1.5rem; height: 1.5rem; margin: 0; }
+.bn-icons label:has(:checked) { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
+.bn-icons label:has(:focus-visible) { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-off); }
+.bn-parts { display: grid; gap: var(--sp-3); }
+.bn-part { display: grid; grid-template-columns: minmax(0, 1fr) var(--touch); gap: var(--sp-2) var(--sp-3); align-items: end; padding-bottom: var(--sp-3); border-bottom: 1px solid var(--hairline); }
+.bn-part > b { grid-column: 1 / -1; }
+.bn-part-f { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); gap: var(--sp-3); align-items: end; }
+.bn-part > .icon-btn { width: var(--touch); height: var(--touch); margin: 0; padding: 0; justify-content: center; }
+.bn-part > .icon-btn .ic { margin: 0; }
+
+/* ---------- лист героя ---------- */
+.bn-sheet .section-head { align-items: center; }
+.bn-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 25rem), 1fr)); gap: var(--sp-4); }
+.bn-gift { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-content: start; align-items: center; gap: var(--sp-2) var(--sp-4); padding: var(--sp-4); border: var(--border-w) solid color-mix(in srgb, var(--k) 34%, var(--border)); border-radius: var(--r-lg); background: radial-gradient(ellipse 80% 90% at 0 0, color-mix(in srgb, var(--k) 10%, transparent), transparent 70%); }
+.bn-gift > :not(.bn-ic, .bn-what, .bn-state) { grid-column: 1 / -1; }
+.bn-gift .bn-what > b { font-size: var(--fs-lg); line-height: 1.25; }
+.bn-gift .bn-kind { color: var(--k); font-weight: 600; }
+.bn-chosen { font-weight: 600; }
+.bn-from { color: var(--muted); font-size: var(--fs-md); overflow-wrap: anywhere; }
+.bn-from .ic { width: 1.1em; height: 1.1em; vertical-align: -.2em; }
+.bn-pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: var(--sp-3); align-items: end; margin: var(--sp-1) 0; }
+.bn .bn-pick.bn-pick :is(.btn, .ps, .ps-btn, select) { box-sizing: border-box; height: 3.1rem; min-height: 0; margin: 0; }
+.bn-pick .btn { justify-content: center; }
+.bn-pick .bn-err { grid-column: 1 / -1; }
+.bn-rule { margin: 0; }
+.bn-rule summary { color: var(--muted); font-size: var(--fs-sm); cursor: pointer; }
+@media (pointer: coarse) { .bn-rule summary { display: flex; align-items: center; min-height: var(--touch); } }
+.bn-rule p { margin-top: var(--sp-2); font-size: var(--fs-md); line-height: 1.45; }
+/* телефон: счётчик и срок строкой ниже, название дара не рвётся по слогам */
+@media (max-width: 560px) { .bn-gift > .bn-state { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .6rem; text-align: left; } }
+
+/* ширма Мастера: дары, о которых надо помнить всё время (turntables/boon_duty.py, templates/_aff_strips.html) */
+.aff-strip.is-boon { --tone: var(--gold-text); }
+.aff-strip .aff-lines { display: grid; gap: .3em; margin: .35em 0 0; padding: 0; list-style: none; }
+.aff-strip .aff-lines small { display: inline; margin: 0 0 0 .35em; }
+.aff-strip a.btn { display: inline-flex; align-items: center; justify-content: center; }

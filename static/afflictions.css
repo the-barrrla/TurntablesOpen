@@ -138,7 +138,7 @@ dialog.aff-dialog:focus { outline: none; }          /* фокус стоит н�
 .aff-win { display: grid; gap: 1.05em; padding: .3em 1.4em 1.4em; }
 .aff-win > *, .aff-form > * { min-width: 0; margin: 0; }
 .aff-tabs { flex-wrap: wrap; }
-.aff-tabs button { flex: 1 1 7rem; min-height: 2.6rem; }
+.aff-tabs button { flex: 1 1 auto; min-height: 2.6rem; padding-inline: .7em; }
 .aff-lead, .aff-note-s { color: var(--muted); }
 .aff-note-s { margin: 0; font-size: var(--fs-sm); }
 .aff-err { padding: .6em .85em; border-radius: var(--r-md); border: 1px solid color-mix(in srgb, var(--red) 55%, var(--border)); background: color-mix(in srgb, var(--red) 10%, transparent); }
@@ -320,9 +320,7 @@ dialog.aff-dialog:focus { outline: none; }          /* фокус стоит н�
 .aff-lines { margin: 0; padding-left: 1.15em; }
 .aff-lines li { margin: .15em 0; }
 
-/* кнопка в панели Мастера и прошлое в карточке героя */
-.gm-tools .aff-on { border-color: color-mix(in srgb, var(--secret) 60%, var(--border)); }
-.gm-tools .aff-n { background: var(--secret); color: var(--bg); }
+/* прошлое в карточке героя */
 .aff-note.is-heart { --tone: var(--green); }
 @media (max-width: 700px) {
   .aff-win { padding: .2em 1em 1.1em; }
@@ -332,7 +330,7 @@ dialog.aff-dialog:focus { outline: none; }          /* фокус стоит н�
   .aff-span-m { grid-column: 1 / -1; }
   .aff-items li { grid-template-columns: minmax(0, 1fr); }
   .aff-drop { margin-left: 0; }
-  .aff-tabs button { flex-basis: 40%; }
+  .aff-tabs button { flex-basis: 30%; }
   .aff-acts .btn, .aff-foot .btn { min-height: var(--touch); }
   .aff-facts { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .aff-facts dd { margin-bottom: .55em; }

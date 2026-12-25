@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{# Фракции глазами игрока: только то, что собрала pub() (turntables/factions.py) #}
+{% import "_factions.html" as F with context %}
+{% block title %}Фракции{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('charwin.css') }}"><link rel="stylesheet" href="{{ asset('factions.css') }}">{% endblock %}
+{% block live_cid %}{{ c.id }}{% endblock %}
+{% block content %}
+<section class="charwin cw2 turn-win fcn" id="fcn-root" data-cid="{{ c.id }}" data-v="{{ c.live_version }}">
+  <header class="cw-head"><div class="cw-headline"><h1>{{ icon('u-crest') }} Фракции {{ help_q('factions') }}</h1></div>
+    <div class="cw-head-acts">{% if preview %}<a class="btn" href="{{ url_for('factions', cid=c.id) }}">{{ icon('u-chev-l') }} К Мастеру</a>{% else %}<a class="btn btn-ghost" href="{{ url_for('party', cid=c.id) }}">{{ icon('u-chev-l') }} Отряд</a>{% endif %}</div></header>
+  <div class="cw-main">
+    {% if items %}
+    <ul class="fcn-cards">
+      {% for f in items %}
+      <li class="fcn-card pl"><a class="fcn-card-a" href="{{ f.url }}">{{ F.crest(f.crest) }}
+        <span class="fcn-what"><b>{{ f.name }}</b>{{ F.word(f.t, f.word) }}{{ F.notches(f.t, f.word) }}</span></a>
+        {% for h in f.heroes %}<p class="fcn-card-hero">{{ h.name }}: {{ F.word(h.t, h.word) }}</p>{% endfor %}
+        {% if f.news %}{% set n = f.news[0] %}<p class="fcn-card-news">{% if n.dir %}<i class="{{ 'up' if n.dir > 0 else 'down' }}" aria-hidden="true"></i>{% endif %}<span>{{ n.why or n.text }}{% if n.when %}<small>{{ n.when }}</small>{% endif %}</span></p>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% if items|selectattr('plans')|list %}<section><h2 class="stage-h">Что затевают</h2><ul class="fcn-plans">{% for f in items %}{% for p in f.plans if not p.full %}<li class="fcn-plan">{{ F.ring(p) }}<a class="fcn-what" href="{{ f.url }}"><b>{{ p.title }}</b><small>{{ f.name }}</small></a></li>{% endfor %}{% endfor %}</ul></section>{% endif %}
+    {% if net.lines %}<section><h2 class="stage-h">Кто с кем</h2>{{ F.net_map(net, False, camp_sign(c)) }}{{ F.legend() }}</section>{% endif %}
+    {% else %}
+    <p class="empty-state">{{ icon('u-crest') }} <span>Отряд пока не знаком ни с одной фракцией.</span></p>
+    {% endif %}
+  </div>
+</section>
+<script src="{{ asset('factions.js') }}" defer></script>
+{% endblock %}

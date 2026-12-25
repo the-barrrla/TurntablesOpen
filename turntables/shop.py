@@ -19,6 +19,7 @@ shop_offers — что игроки предлагают торговцу.
 import json
 import re
 from datetime import datetime
+from types import SimpleNamespace
 
 from flask import abort, flash, g, redirect, render_template, request, url_for
 from werkzeug.datastructures import MultiDict
@@ -427,6 +428,8 @@ def install(a):
             return "надето"
         if d.get("attuned"):
             return "настроено"
+        if d.get("torn"):
+            return "обрывок карты нужен отряду"
         return "книги отдают Мастеру" if a.book_locked(d) else ""
 
     def offer(shop, f):
@@ -509,6 +512,8 @@ def install(a):
             if v is None or not MARKUP[0] <= v <= MARKUP[1]:
                 raise Stop(f"Наценка: от −{-MARKUP[0]} до {MARKUP[1]}%.")
             db.execute("UPDATE shops SET markup = ? WHERE id = ?", (v, sid))
+        elif act == "faction":
+            a.faction_shop_set(shop, f)              # чья лавка: turntables/faction_trade.py
         elif act == "open":
             db.execute("UPDATE shops SET status = 'open', opened_at = ? WHERE id = ?", (a.now(), sid))
             if shop["tv"]:
@@ -806,6 +811,7 @@ def install(a):
                 "deals": [{"key": d["key"], "kind": d["kind"], "items": d["items"], "goods": d["goods"], "who": face(d["who"]), "sum": G.price_text(d["cp"]) if d["cp"] else ""} for d in list(deals.values())[-5:]]}
 
     a.shop_tv = tv
+    a.shop_kit = SimpleNamespace(make_good=make_good, gm_good=gm_good, suggest=suggest, add_item=add_item, tell=tell, face=face, icon_of=icon_of, why_not=why_not, heroes_of=heroes_of)      # тем же торгует аукцион (turntables/auction.py)
     app.jinja_env.globals.update(shop_party=party_view)
     app.jinja_env.filters["shop_money"] = G.price_text
     a.HELP["shop"] = {

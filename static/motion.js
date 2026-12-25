@@ -513,8 +513,12 @@
       put();
     }
     function scan() { document.querySelectorAll(SEL).forEach(init); }
-    var t = 0;
-    new MutationObserver(function () { clearTimeout(t); t = setTimeout(scan, 60); }).observe(document.documentElement, {childList: true, subtree: true});
+    // сразу, до первого кадра: с задержкой окно броска успевало мигнуть сплошной заливкой, а при быстром нажатии золотыми были две кнопки
+    function fresh(r) {
+      if (r.target.closest && r.target.closest(SEL)) return true;
+      return [].some.call(r.addedNodes, function (n) { return n.nodeType === 1 && (n.matches(SEL) || n.querySelector(SEL)); });
+    }
+    new MutationObserver(function (list) { if (list.some(fresh)) scan(); }).observe(document.documentElement, {childList: true, subtree: true});
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', scan); else scan();
   })();
 

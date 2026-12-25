@@ -49,9 +49,13 @@
       return my.length ? ['u-coins', 'Ваша доля', my.length > 1 ? names(my, function (h) { return h.n + ': ' + share(h); }) : share(my[0]), 10]
         : ['u-coins', 'Добыча поделена', d.heroes ? (d.heroes.map(function (h) { return h.n + ': ' + share(h); }).join('; ')) : d.sub || '', 10];
     },
+    smash: function (d) { return ['u-smash', d.name || 'Предмет', d.word || '']; },
     'journal-done': function (d) { return ['u-flag', d.title || 'Запись в журнале', (d.kind || 'Задание') + ': выполнено']; },
     'shape-enter': shape,
     'shape-revert': function (d) { return ['u-shape', d.who || 'Герой', 'снова в своём облике']; },
+    valhalla: function (d) { return ['u-users', 'Воины Валгаллы', (d.who || 'Герой') + ': ' + d.n + ' ' + plural(+d.n, 'воин', 'воина', 'воинов')]; },
+    'lyc-turn': function (d) { return ['u-moon', d.who || 'Герой', 'Облик: ' + (d.beast || 'зверь') + (d.form === 'hybrid' ? ', гибрид' : '')]; },
+    'lyc-back': function (d) { return ['u-moon', d.who || 'Герой', 'снова в своём облике']; },
     travel: function (d) { var n = Math.round(+d.days || 0); return ['u-compass', d.to || 'Новое место', n ? n + ' ' + plural(n, 'день', 'дня', 'дней') + ' пути' : 'Отряд на новом месте']; },
     'hero-cards': function (d) {
       var c = d.cards || [], who = names(c, function (x) { return x.hero && x.hero.name; });

@@ -50,7 +50,8 @@ for key in ("lvl", "cls", "sch", "flag", "dt", "heal", "save", "time", "rng", "d
     ok(f'value="{key}:' in L, f"в панели фильтра есть группа {key}")
 
 # ---------- «Только разрешённое в кампании» ----------
-ok("data-ref-only" not in L, "без запретов переключателя нет")
+shut = set(re.findall(r'data-off>\s*<a href="/ref/spells/([\w-]+)"', L))
+ok(shut and all(A.dnd_data.SPELLS_BY_ID[i].get("hb") for i in shut), "без запретов закрыты только homebrew-заклинания: их архетипы Мастер не включал")
 x("UPDATE campaigns SET spell_books_off='xge' WHERE id=?", (cid,))
 L = pl.get("/ref/spells").get_data(as_text=True)
 xge = [s["id"] for s in A.dnd_data.SPELLS if s["book_id"] == "xge"]

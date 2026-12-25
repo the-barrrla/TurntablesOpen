@@ -3,7 +3,9 @@ import sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from turntables import inventory as I
-assert len([w for w in I.WEAPONS.values() if not w.get('opt') and not w.get('book')])==37 and len([a for a in I.ARMOR.values() if not a.get('book')])==13 and len([g for g in I.GEAR.values() if not g.get('opt') and not g.get('book')])==221
+assert len([w for w in I.WEAPONS.values() if not w.get('opt') and not w.get('book')])==37 and len([a for a in I.ARMOR.values() if not a.get('book')])==13 and len([g for g in I.GEAR.values() if not g.get('opt') and not g.get('book') and not g['id'].startswith(('food-','stuff-'))])==221
+assert {g['id']:(g['cost'],g['weight'],g['kind']) for g in I.GEAR.values() if g['id'].startswith('stuff-')}=={'stuff-alchemy':('1 зм',.02,'gear'),'stuff-wood':('2 см за 12',.05,'gear'),'stuff-cloth':('2 см',4,'gear')}      # сырьё для работ на привале (turntables/tool_works.py)
+assert len([g for g in I.GEAR.values() if g['id'].startswith('food-') and g.get('food')])==38      # еда — свой список сайта (turntables/food_rules.py)
 # наборы: у каждого — состав из вещей справочника, и вместе они весят ровно столько, сколько набор
 packs=[g for g in I.GEAR.values() if g['id'].startswith('pack-')]
 assert len(packs)==7 and all(g.get('contents') for g in packs)

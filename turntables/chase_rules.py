@@ -13,6 +13,7 @@ import json
 import re
 
 from . import rule_nums as RN
+from . import speeds as S
 
 AB_RX = re.compile(r"(спасбросок|проверк\w*)\s+(Силы|Ловкости|Телосложения|Интеллекта|Мудрости|Харизмы)[^С]*?Сл\s*(\d+)")
 AB = {"Силы": "str", "Ловкости": "dex", "Телосложения": "con", "Интеллекта": "int", "Мудрости": "wis", "Харизмы": "cha"}
@@ -34,6 +35,38 @@ def nums(ch):
 def free_dashes(con_mod, n=RN.BOOK):
     """Рывков без усталости."""
     return max(0, n["dash_free"] + con_mod)
+
+
+def gait(ft, mode=""):
+    """Чем участник может бежать: {"walk": 30, "fly": 60} → его скорости и та, что сейчас. Не ходит вовсе — самой быстрой."""
+    ways = {k: int(ft[k]) for k in S.ORDER if (ft or {}).get(k)} or {"walk": 30}
+    mode = mode if mode in ways else "walk" if "walk" in ways else max(ways, key=ways.get)
+    return {"ways": ways, "mode": mode, "speed": ways[mode]}
+
+
+def tired(ft, exh):
+    """Скорость уставшего: с истощением 2 — вдвое меньше, с 5 — ноль (Книга игрока, с. 291). Делится так же, как в бою (speeds.reckon)."""
+    exh = int(exh or 0)
+    return 0 if exh >= 5 else int(ft) // 2 if exh >= 2 else int(ft)
+
+
+def pace(r):
+    """Сколько футов участник проходит за ход сейчас: его скорость с поправкой на истощение. «Рывок» — два таких шага."""
+    return tired(r["speed"], r.get("exh"))
+
+
+def take_mode(r, mode):
+    """Сменить вид движения; нет такой скорости — False."""
+    if mode not in (r.get("ways") or {}):
+        return False
+    r.update(gait(r["ways"], mode))
+    return True
+
+
+def modes(r):
+    """Плитки скоростей участника; одна скорость (или погоня начата раньше) — выбирать не из чего."""
+    ways = r.get("ways") or {}
+    return [{"k": k, "name": S.NAMES[k], "icon": S.ICONS[k], "ft": tired(ways[k], r.get("exh")), "on": k == r.get("mode")} for k in S.ORDER if k in ways] if len(ways) > 1 else []
 
 
 def _order(ch):
@@ -105,7 +138,7 @@ def check_options(text):
 def ask_roll(a, cid, ch, kind, ref, dc, note, meta, plus=0):
     """Окно «Мастер просит бросок» у игрока героя (проверка навыка или характеристики) — Сл ему не видна.
     plus — прибавка к бонусу листа (владение инструментом вместо навыка)."""
-    spec = a.roll_spec(ch["calc"], kind, ref)
+    spec = a.roll_spec(ch, kind, ref)
     if not spec or not ch.get("owner_id"):
         return None
     db = a.get_db()
@@ -120,7 +153,7 @@ def best_check(a, ch, opts):
     """Из вариантов «Сила (Атлетика) или Ловкость (Акробатика)» — тот, где у героя больше бонус: (вид, ссылка)."""
     skills = {s["name"].lower(): s["id"] for s in a.dnd_data.SKILLS}
     cand = [("skill", skills[sk.lower()]) if sk and sk.lower() in skills else ("ability", ab) for ab, sk in opts]
-    return max(cand, key=lambda kr: (a.roll_spec(ch["calc"], *kr) or ("", -99))[1])
+    return max(cand, key=lambda kr: (a.roll_spec(ch, *kr) or ("", -99))[1])
 
 
 def open_for_player(a, cid, key, name, text, meta, label="Погоня", act=None):

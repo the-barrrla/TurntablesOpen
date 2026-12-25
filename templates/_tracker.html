@@ -1,6 +1,6 @@
 {% from "_macros.html" import cond_chips, cond_view, cond_fields, conc_pick, fx_attrs with context %}
 {% from "_hero_parts.html" import hp_meter, insp_art, slot_art, hd_view, hd_back_view, death_view, conc_view, res_row, exh_view %}
-{% from "_wounds.html" import shock_alert with context %}
+{% from "_wounds.html" import shock_alert, aura_near with context %}
 {% from "_injuries.html" import inj_btn with context %}
 {% set url = tv.url %}
 <section class="card tracker{{ ' npc-tracker' if tv.is_npc }}" id="trk-{{ tv.uid }}" data-url="{{ url }}"
@@ -46,13 +46,18 @@
         {% if tv.temp %}<span class="temp-hp" title="Временные хиты: тратятся первыми">+{{ tv.temp }} врем.</span>{% endif %}</div>
       {{ hp_meter(ui.hpbar, tv.pct, 'low' if tv.pct <= 30 else ('mid' if tv.pct <= 60 else ''), tv.hp == 0) }}
       {% if tv.editable %}
-      <form class="trk-hp-form" method="post" action="{{ url }}">
+      <form class="trk-hp-form ctl-row" method="post" action="{{ url }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="number" name="n" min="0" max="999" inputmode="numeric" placeholder="0" aria-label="Количество хитов" required>
         <select name="dsrc" class="trk-dsrc" aria-label="Вид урона (для анимации)" title="Необязательно: от вида урона зависит анимация на карточках">
           <option value="">вид урона</option>
           {% for group, lst in fx_damage_options %}<optgroup label="{{ group }}">{% for v, n in lst %}<option value="{{ v }}">{{ n }}</option>{% endfor %}</optgroup>{% endfor %}
         </select>
+        {# выбрано «Падение»: высота → сколько костей; показывает и считает live.js #}
+        {% set fall = fall_nums(tv.cid) %}<div class="trk-fall" data-ft="{{ fall.ft }}" data-max="{{ fall.max }}" hidden>
+          <label><span>Высота, фт.</span><input type="number" min="0" max="50000" step="any" inputmode="numeric" autocomplete="off" data-fall disabled></label>
+          <output aria-live="polite"><b></b><small></small></output>
+        </div>
         <span class="trk-hp-br" aria-hidden="true"></span>{# перенос перед кнопками — на телефоне и в узкой колонке окна героя #}
         <button class="btn btn-small btn-danger" name="op" value="damage" title="Сначала тратятся временные хиты. Если герой концентрируется, появится напоминание о проверке">− Урон</button>
         <button class="btn btn-small btn-heal" name="op" value="heal"{% if tv.status == 'dead' %} disabled title="Погибшего не лечат: вернуть может только воскрешение («Возрождение» в окне «Действие» или статус «Жив» на листе героя)"{% endif %}>+ Лечение</button>
@@ -106,7 +111,7 @@
   </div>
 
   {# Новая версия «Отряда»: пустые концентрация, состояния и ресурсы (когда править нельзя) — одной строкой тихих пилюль #}
-  {% set quiet_status = not tv.editable and not tv.conc and not tv.conditions and not tv.exhaustion %}
+  {% set quiet_status = not tv.editable and not tv.conc and not tv.conditions and not tv.exhaustion and not tv.marks and not (tv.ac_effects or [])|selectattr('rounds')|list %}
   {% set quiet_res = not tv.editable and not tv.resources %}
   {% if quiet_status or quiet_res %}
   <div class="trk-quiet">{% if quiet_status %}<span>{{ icon('u-concentration') }} Концентрации нет</span><span>{{ icon('u-warning') }} Состояний нет</span>{% endif %}{% if quiet_res %}<span>{{ icon('u-potion') }} Ресурсов нет</span>{% endif %}</div>
@@ -138,7 +143,7 @@
         {#- метки (эффекты из таблиц случайностей, заклинаний, «Помощь»…) — не состояния: окно «Изменить состояния» их не знает,
             Мастер снимает «×» (static/roll-extras.js → mark_remove, как в таблице боя) -#}
         {%- set ac_timed = tv.ac_effects|selectattr('rounds')|list if tv.ac_effects else [] %}
-        {% if tv.marks or ac_timed %}<div class="mark-list">{% for e in ac_timed %}<span class="mark-chip mark-ac" data-tip="Бонус КД|{{ e.label }} — ещё {{ e.rounds|time_left }}">{{ icon('u-shield') }} {{ e.label }} <small>{{ e.rounds|time_left }}</small></span>{% endfor %}{% for m in tv.marks %}<span class="mark-chip{{ ' wd-chip mark' if m.by else ' wd-bad' if m.short }}"{% if m.by or m.inj %} tabindex="0" data-tip="{{ m.label }}"{% endif %}>{% if m.short %}{{ icon(m.icon) }} {% endif %}{% if m.by or m.inj %}{{ m.short }}{% if m.left %} <small>{{ m.left }}</small>{% endif %}{% else %}{{ m.label }}{% endif %}{% if tv.editable and is_admin and not m.aff %}<button type="button" class="chip-x" data-mark-remove="{{ m.id }}" data-who="{{ tv.uid|replace('-', ':') }}" data-url="{{ url_for('mark_remove', cid=tv.cid) }}" title="Снять" aria-label="Снять: {{ m.label }}">×</button>{% endif %}</span>{% endfor %}</div>{% endif %}
+        {% if tv.marks or ac_timed %}<div class="mark-list">{% for e in ac_timed %}<span class="mark-chip mark-ac" data-tip="Бонус КД|{{ e.label }} — ещё {{ e.rounds|time_left }}">{{ icon('u-shield') }} {{ e.label }} <small>{{ e.rounds|time_left }}</small></span>{% endfor %}{% for m in tv.marks %}<span class="mark-chip{{ ' wd-chip mark' if m.by else ' wd-bad' if m.short }}"{% if m.by or m.inj %} tabindex="0" data-tip="{{ m.label }}"{% endif %}>{% if m.short %}{{ icon(m.icon) }} {% endif %}{% if m.by or m.inj %}{{ m.short }}{% if m.left %} <small>{{ m.left }}</small>{% endif %}{% else %}{{ m.label }}{% endif %}{% if tv.editable and is_admin and not m.aff and m.k != 'aura' %}<button type="button" class="chip-x" data-mark-remove="{{ m.id }}" data-who="{{ tv.uid|replace('-', ':') }}" data-url="{{ url_for('mark_remove', cid=tv.cid) }}" title="Снять" aria-label="Снять: {{ m.label }}">×</button>{% endif %}</span>{% if tv.editable %}{{ aura_near(m, tv.uid|replace('-', ':'), tv.cid) }}{% endif %}{% endfor %}</div>{% endif %}
         {% if tv.editable %}<button type="button" class="btn btn-small btn-ghost" data-dialog="cond-dialog-{{ tv.uid }}">Изменить состояния</button>{% endif %}
         {% if is_admin and combat_rules_of(tv.cid).inj %}{{ inj_btn(tv.uid|replace('-', ':'), tv.name, tv.wounds, tv.cid, 'btn btn-small btn-ghost') }}{% endif %}
       </div>
@@ -197,7 +202,7 @@
       {% if tv.presets_missing %}<button type="button" class="btn btn-small btn-ghost" data-op="res_presets" title="{{ tv.presets_missing|join(', ') }}">+ Ресурсы класса: {{ tv.presets_missing|join(', ') }}</button>{% endif %}
       <details class="trk-more">
         <summary class="btn btn-small btn-ghost">+ Свой ресурс</summary>
-        <form method="post" action="{{ url }}" class="row res-form">
+        <form method="post" action="{{ url }}" class="row ctl-row res-form">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <input type="hidden" name="op" value="res_add">
           <input name="name" placeholder="Название, напр. Зелье лечения" maxlength="60" required class="grow" aria-label="Название ресурса"
@@ -271,6 +276,7 @@
     <form method="post" action="{{ url }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="op" value="effects">
+      <input type="hidden" name="was" value="{{ {'conds': tv.active, 'exhaustion': tv.exhaustion}|tojson|forceescape }}">
       <h2 id="cond-dialog-{{ tv.uid }}-t">Состояния: {{ tv.name }}</h2>
       {{ cond_fields(conditions, tv.active, tv.exhaustion, exhaustion_levels) }}
       <div class="row">

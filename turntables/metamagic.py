@@ -14,14 +14,18 @@ from werkzeug.datastructures import MultiDict
 from turntables import class_options
 from turntables import combat_rules as CR
 from turntables import dnd_data as D
+from turntables import spell_numbers as SN
+from turntables import spell_numbers_data as SD
 
 POOLS = ("metamagic_adept", "sorcery")
 COST = {"heightened": 3, "quickened": 2, "seeking": 2}       # остальные — 1, «Удвоенное» — круг заклинания
 BESIDE = {"empowered", "seeking"}                            # совмещаются с другой метамагией
 ELEMENTS = ("acid", "cold", "fire", "lightning", "poison", "thunder")
 DAY = 14400                                                  # раундов в сутках: дольше «Продлённое» не держит
-MANY = re.compile(r"радиус|конус|кажд\w+ существ|линия|куб с|(до|любое число|любых) (дв\w+|тр\w+|четыр\w+|пят\w+|шест\w+|дес\w+|любо\w+|нескольк\w+)[^.]{0,25}(существ|цел)"
-                  r"|(два|три|четыре|пять|нескольк\w+) \w*\s?(луч|дротик|существ)|кажд\w+ (луч|дротик)|выбранны\w+ существ|существа по вашему выбору", re.I)
+# своё заклинание, написанное с нуля: целей больше одной, если в тексте область или счёт существ
+MANY = re.compile(r"радиус|конус|кажд\w+ существ|кажд\w+ из \w+ (существ|цел)|линия|куб\w* с|(до|не более|любое число|любое количество|любых) (дв\w+|тр\w+|четыр\w+|пят\w+|шест\w+|дес\w+"
+                  r"|любо\w+|нескольк\w+)[^.]{0,25}(существ|цел)|любое (число|количество) (существ|цел)|(два|три|четыре|пять|нескольк\w+) \w*\s?(луч|дротик|существ)|кажд\w+ (луч|дротик)"
+                  r"|выбранны\w+ (вами )?существ|существа по вашему выбору|перепрыгива|на (други\w+|нескольк\w+) (цел|существ)", re.I)
 ASKS = re.compile(r"спасброс(ок|ка|ке) (Сил|Ловк|Телос|Интел|Мудр|Харизм)")          # заставляет спасаться, а не помогает со спасбросками
 DOES = {                                                      # строка под плашками: {n} — модификатор Харизмы, не меньше 1
     "careful": "До {n} своих среди целей сами проходят спасбросок.", "distant": "Дальность вдвое больше, касание — на 30 фт.",
@@ -44,6 +48,20 @@ def rounds_of(sp):
     return D.concentration_rounds(sp.get("duration")) or 0
 
 
+def one_creature(sp, n=None):
+    """Нацелено ли заклинание только на одно существо и не «на себя» — условие «Удвоенного» (Книга игрока, с. 102).
+
+    Книжные и homebrew — по сверенной таблице целей окна «Действие»: одна цель, кроме вещей, созданий и «одно или два» (spell_numbers_data.TWIN_NO).
+    Своё заклинание — по основе, а написанное с нуля — по тексту описания."""
+    if (sp.get("range") or "").lower().startswith("на себя") or (n or {}).get("burst") or SN.burst_of(sp.get("id") or ""):          # взрыв заденет и соседей
+        return False
+    sid = (sp.get("base") if sp.get("own") else sp.get("id")) or ""
+    if sid in SN.AUTO and not sid.startswith("own-"):
+        return sid in SD.TWIN_YES or sid not in SD.TWIN_NO and SN.aim_kind(sid, SN.AUTO[sid]) == "one"
+    text = sp.get("desc") or ""
+    return bool(re.search("существ|цел", text, re.I)) and not MANY.search(text)
+
+
 def fits(sp, nums=None):
     """Какие варианты подходят заклинанию: по его времени, дальности, длительности и тексту."""
     n, text, reach = nums or {}, sp.get("desc") or "", (sp.get("range") or "").lower()
@@ -58,7 +76,7 @@ def fits(sp, nums=None):
     out |= {"empowered"} if n.get("dmg") or re.search(r"\dк\d", text) and "урон" in text else set()
     out |= {"extended"} if rounds_of(sp) >= 10 else set()
     out |= {"quickened"} if (sp.get("time") or "").lower().startswith("1 действ") else set()
-    out |= {"twinned"} if not self_ and re.search("существ|цел", text) and not MANY.search(text) and not n.get("burst") else set()
+    out |= {"twinned"} if one_creature(sp, n) else set()
     out |= {"seeking"} if atk else set()
     out |= {"transmuted"} if dts & set(ELEMENTS) else set()
     return [k for k in ITEMS if k in out]

@@ -103,10 +103,44 @@ feature("Божественный канал", mech_key="sacred_weapon", econ="a
 ok(info()["bonus"] == b0 + 3 and any("Священное оружие" in n for n in info()["notes"]), f"Священное оружие: {b0} → {info()['bonus']}")
 ok(res("channel")["cur"] == res("channel")["max"] - 1, "потрачен Божественный канал")
 
+# Скорость от облика (go, turntables/speeds.py): метка со скоростью, «Мой ход» её видит; вариант — своя; «до конца этого хода»; второй счётчик
+fly = lambda: next((m_ for m_ in pl.get(f"/campaign/{cid}/turn/panel?actor={ME}").get_json()["econ"]["move"]["modes"] if m_["k"] == "fly"), None)
+become("druid", "stars", 10)
+if res("wildshape")["cur"] < 2:
+    x("UPDATE character_state SET data=? WHERE character_id=?", (json.dumps(dict(st(), resources=[r_ for r_ in st()["resources"] if r_["key"] != "wildshape"]), ensure_ascii=False), torin))
+ok(fly()["off"] and "Звёздный облик: Дракон" in fly()["why"], "до облика полёт виден, но не действует")
+feature("Звёздный облик", mech_opt="archer")
+ok(not mark("starry_form").get("go") and fly()["off"], "Лучник не летает")
+feature("Звёздный облик", mech_opt="dragon")
+ok(mark("starry_form")["go"] == "fly:20h" and fly()["ft"] == 20 and fly()["hover"] and not fly()["off"], "Дракон с 10 уровня: полёт 20 фт., парит")
+become("fighter", "psi_warrior", 7)
+ok(SM.public(calc("fighter", "psi_warrior", 7))["Адепт-телекинетик"][0]["does"][0] == "метка «Псионический прыжок» до конца этого хода", "срок — словами")
+feature("Адепт-телекинетик", mech_key="psi_leap")
+m = mark("psi_leap")
+ok(m["go"] == "fly:2w" and m["until"]["when"] == "end" and not m["until"]["skip"], f"прыжок — до конца этого хода: {m}")
+ok(fly()["ft"] == 2 * pl.get(f"/campaign/{cid}/turn/panel?actor={ME}").get_json()["econ"]["move"]["modes"][0]["ft"], "полёт — вдвое быстрее ходьбы")
+gm.post(f"/campaign/{cid}/combat", data={"csrf_token": gm.t, "action": "next"})
+ok(not mark("psi_leap"), "ход кончился — прыжок тоже")
+become("fighter", "psi_warrior", 7)
+feature("Адепт-телекинетик", mech_key="psi_leap")
+ok(mark("psi_leap") and res("psi_energy")["cur"] == res("psi_energy")["max"] - 1, "второй раз до отдыха — за кость псионики")
+become("rogue", "phantom", 13)
+feature("Призрачная походка")
+ok(mark("ghost_walk")["go"] == "fly:10h" and M.roll_flags([mark("ghost_walk")], "atk:melee")[0] == [], "Призрачная походка: полёт 10 фт., парит")
+become("fighter", "psi_warrior", 7)
+feature("Адепт-телекинетик", mech_key="psi_leap")
+become("paladin", "devotion", 3)
+
 # Непобедимый покоритель: крит с 19 и сопротивление всему
 become("paladin", "conquest", 20)
 feature("Непобедимый покоритель", econ="action")
 ok(info()["crit_from"] == 19, "Непобедимый покоритель — крит на 19–20")
+# только рукопашным атакам оружием («Руководство Занатара», с. 49): из лука — как обычно, на 20
+bow = x("INSERT INTO items (owner_kind, owner_id, name, kind, qty, weight, data, sort, created_at) VALUES ('pc', ?, 'Длинный лук', 'weapon', 1, 2, ?, 0, ?)",
+        (torin, json.dumps({"equipped": True, "srd": "longbow", "damage": "1к8", "dtype": "колющий", "proficient": True, "ranged": True}, ensure_ascii=False), A.now()))
+shot = pl.get(f"/campaign/{cid}/attack/info?actor={ME}&target=en:{g1}&src=src-weapon={bow}").get_json()
+ok(shot["ranged"] and shot["crit_from"] == 20, f"из лука в том же облике — крит только на 20: {shot['crit_from']}")
+x("DELETE FROM items WHERE id = ?", (bow,))
 dfn = CR.mark_defenses({"res": {"all": set(), "nonmagic": set()}, "imm": {"all": set(), "nonmagic": set()}, "why": {}}, st()["marks"])
 ok({"fire", "slash", "force", "radiant"} <= dfn["res"]["all"], "сопротивление всем видам урона")
 

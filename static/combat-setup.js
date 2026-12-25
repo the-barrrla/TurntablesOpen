@@ -1,4 +1,4 @@
-/* Монстры и опыт в бою (turntables/monsters_plus.py): подсказка сложности в окне «Начать бой», «Сравнить Скрытность»,
+/* Монстры и опыт в бою (turntables/monsters_plus.py): шкала сложности в окнах «Начать бой», «Сравнить Скрытность»,
    счётчики «ЛД/ЛС», легендарные действия и действия логова в таблице боя у Мастера. */
 (function () {
   'use strict';
@@ -34,26 +34,41 @@
         credentials: 'same-origin'}).then(function (r) { location.href = r.url; });
     }
   });
-  // сложность встречи: враги из очереди окна «Начать бой» и отмеченные герои
-  var timer = 0;
+  /* Шкала сложности: пять ступеней с порогами этого отряда, отметка — где стоит этот бой. Данные — VP.scale (turntables/vtt_prep.py);
+     рисует окно «Начать бой» на «Отряде» и на поле (static/vtt-tools.js) */
+  var RANKS = ['trivial', 'easy', 'medium', 'hard', 'deadly'];
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); }
+  window.fightScale = function (box, s) {
+    if (!box) return;
+    if (!s) { box.hidden = true; box.innerHTML = ''; return; }
+    var known = s.total !== '0', h = '<p class="dfc-head"><span class="dfc-cap">Сложность боя</span>';
+    box.className = 'setup-difficulty' + (s.word ? ' diff-' + RANKS[s.rank] : '');
+    if (s.word) {
+      h += '<b class="dfc-word">' + esc(s.word) + '</b><span class="dfc-mean">' + esc(s.mean) + '</span></p><ol class="dfc-scale">' + s.steps.map(function (st, i) {
+        var on = i === s.rank;
+        return '<li class="' + (on ? 'on' : i < s.rank ? 'past' : '') + '"' + (on ? ' aria-current="true"' : '') + '><i' + (on ? ' style="--at: ' + s.at + '"' : '') + '></i>' +
+          '<b>' + esc(st.word) + '</b>' + (i ? '<small>от ' + esc(st.from) + '</small>' : '') + '</li>';
+      }).join('') + '</ol>';
+    } else h += '<span class="dfc-mean">' + (known ? 'Отметьте героев, и сайт сравнит с ними врагов.' : 'Посчитать нечего: опасность врагов неизвестна.') + '</span></p>';
+    if (known) h += '<p class="dfc-calc"><span>Опыт врагов: ' + (s.mult === '1' ? '<b>' + esc(s.total) + '</b>' : esc(s.total) +
+      ' <span data-tip="Множитель|За число врагов: чем их больше, тем опаснее бой. Опыт за победу считается без него.">× ' + esc(s.mult) + '</span> = <b>' + esc(s.adjusted) + '</b>') + '</span>' +
+      (s.levels.length ? '<span>Уровни отряда: <b>' + s.levels.join(', ') + '</b></span>' : '') + '</p>';
+    if (s.unknown.length) h += '<p class="dfc-miss">Не посчитаны, опасность неизвестна: <b>' + s.unknown.map(esc).join(', ') + '</b></p>';
+    box.innerHTML = h; box.hidden = false;
+  };
+  // враги из очереди окна «Начать бой» и отмеченные герои
+  var timer = 0, asked = 0;
   function difficulty() {
-    var p = document.querySelector('.setup-difficulty'); if (!p) return;
+    var p = document.querySelector('#combat-setup .setup-difficulty'); if (!p) return;
     var dlg = p.closest('form'), enemies = dlg.querySelector('input[name=enemies]').value || '[]';
     var pcs = Array.prototype.map.call(dlg.querySelectorAll('input[name=pc]:checked'), function (i) { return i.value; }).join(',');
-    fetch(p.dataset.url + '?enemies=' + encodeURIComponent(enemies) + '&pc=' + pcs, {credentials: 'same-origin'})
-      .then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
-        if (!j || !j.text) { p.hidden = true; return; }
-        // плашка сложности: цвет по ступени (не только цвет — первое слово крупно)
-        var lvl = /^Смерт/.test(j.text) ? 'deadly' : /^Сложн/.test(j.text) ? 'hard' : /^Средн/.test(j.text) ? 'medium' : 'easy';
-        p.className = 'setup-difficulty small diff-' + lvl;
-        p.innerHTML = '<b>' + j.text.replace(/[&<>]/g, '') + '</b>' + (j.thresholds ? '<br><span class="muted">' + j.thresholds.replace(/[&<>]/g, '') + '</span>' : '');
-        p.hidden = false;
-      }).catch(function () {});
+    var npcs = Array.prototype.map.call(dlg.querySelectorAll('input[name=npc]:checked'), function (i) { return i.value; }).join(',');      // напарник считается за персонажа
+    var n = ++asked;                                       // ответы приходят не по порядку — нужен только последний
+    fetch(p.dataset.url + '?enemies=' + encodeURIComponent(enemies) + '&pc=' + pcs + '&npc=' + npcs, {credentials: 'same-origin'})
+      .then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (n === asked) window.fightScale(p, j && j.scale); }).catch(function () {});
   }
   function later() { clearTimeout(timer); timer = setTimeout(difficulty, 300); }
   document.addEventListener('change', function (e) { if (e.target.closest && e.target.closest('#combat-setup')) later(); });
-  document.addEventListener('DOMContentLoaded', function () {
-    var list = document.querySelector('#combat-setup .setup-enemies');
-    if (list && window.MutationObserver) new MutationObserver(later).observe(list, {childList: true});
-  });
+  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#combat-setup [data-pick-all], [data-dialog="combat-setup"]')) later(); });
+  document.addEventListener('setup-enemies', later);       // очередь врагов изменилась (static/live.js), в том числе пришла по ссылке из бестиария
 })();

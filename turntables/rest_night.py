@@ -89,7 +89,10 @@ def install(a):
         hp0 = {}
         for ch in chars:
             hp0[str(ch["id"])] = a.tracker.current_hp(a.load_char_state(ch["id"]), a.char_ctx(ch))
-        data = {"chars": [ch["id"] for ch in chars], "hp0": hp0, "passed": 0, "watch": watch_from(cid, form), "t0": world_time(cid)}
+        data = {"chars": [ch["id"] for ch in chars], "hp0": hp0, "passed": 0, "watch": watch_from(cid, form), "t0": world_time(cid), "pal_hp0": a.pal_hits(cid)}
+        picked = a.pal_picked(form)          # кого из напарников отметили в окне отдыха; None — всех
+        if picked is not None:
+            data["pal_ids"] = sorted(picked)
         snap = a.Snapshot()
         data["lodging"], paid, error = a.lodging_plan(cid, chars, form, snap)
         if error:
@@ -134,9 +137,10 @@ def install(a):
         return [ch for ch in a.load_characters("c.campaign_id = ?", (cid,)) if ch["id"] in ids]
 
     # ------------------------------------------------------------------ завершить
-    def finish(row, snap=None, paid=()):
+    def finish(row, snap=None, paid=(), quiet=False):
         """Ночь прошла: хиты, ячейки, заряды, часы до утра и сцена «Долгий отдых».
-        snap и paid — отмена и строки о ночлеге, если отдых начат этим же нажатием."""
+        snap и paid — отмена и строки о ночлеге, если отдых начат этим же нажатием. quiet — ночь внутри другого действия (день пути):
+        без своей записи в логе, сцены и сообщения; возвращает строки для чужой записи."""
         db, cid, d = get_db(), row["campaign_id"], rest_data(row)
         chars, left = sleepers(cid, d), max(0, NIGHT - d["passed"])
         snap, notes, nights = (snap or a.Snapshot()).row("rests", row["id"]), list(paid), []
@@ -146,29 +150,48 @@ def install(a):
             a.tracker.long_rest(st, a.char_ctx(ch), notes, minutes=left, hp0=hp0)
             a.save_char_state(ch["id"], st)
             nights.append((ch, old, st, hp0))
+        pals = a.pal_rest(cid, "long", snap, d.get("pal_ids"), left, d.get("pal_hp0"))          # напарники спят вместе с отрядом
         for fn in a.AFF_REST:           # болезни: утренний спасбросок (turntables/diseases.py)
             fn(cid, [ch for ch in chars if ch["status"] != "dead"], snap)
         wt = world_time(cid)
+        notes += a.food_supper(cid, nights, snap, d["t0"] if d.get("t0") is not None else wt, d.get("lodging"), pals, d.get("pal_hp0"))      # ужин из котла (turntables/food.py)
         g.clock_snap = snap             # окна зарядов и сроки остальных — в ту же отмену
         # «на рассвете» — только если за остаток ночи рассвело (рассвет до этого посчитали часы); без календаря рассвет — утро после отдыха
         a.items_recharge_prompts(cid, [ch for ch in chars if ch["status"] != "dead"], ("long", *(("dawn", "dusk") if wt is None else day_turns(wt, wt + left))))
         if wt is not None and left:
             snap.wtime(cid)
             db.execute("UPDATE campaigns SET world_time = ? WHERE id = ?", (wt + left, cid))
-            g.clock_skip = {ch["id"] for ch in chars}      # отдыхавшие этот срок уже прожили в самом отдыхе (tracker.long_rest)
+            g.clock_skip = {ch["id"] for ch in chars} | {f"npc:{i}" for i in pals}      # отдыхавшие этот срок уже прожили в самом отдыхе (tracker.long_rest)
             g.clock_notes = []
             a.clock_passed(cid, wt, wt + left)
             a.shapes_expire(cid, wt + left)
-            notes += [clock_line(cid, wt, left)] + g.pop("clock_notes", [])
+            notes += ([] if quiet else [clock_line(cid, wt, left)]) + g.pop("clock_notes", [])
         g.pop("clock_snap", None)
         t0 = d.get("t0") if d.get("t0") is not None else (wt or 0) - d["passed"]
         span = (wcal.time_text(t0), wcal.time_text(wt + left)) if wt is not None else None
         a.rest_day_open(row, nights, span, snap)          # «Что дал отдых»: своё окно у каждого игрока (turntables/rest_day.py)
         save(row["id"], d, status="closed", closed_at=a.now())
+        if quiet:
+            a.pal_rest_tell(cid)
+            a.food_rest_tell(cid)
+            return notes
         a.log_event(cid, ["🌙 Долгий отдых: " + ", ".join(ch["name"] for ch in chars)] + notes, kind="rest", undo=snap.dump())
+        a.pal_rest_tell(cid)
+        a.food_rest_tell(cid)
         a.fx_event(cid, "long-rest")
         db.commit()
         flash("🌙 Долгий отдых завершён.", "ok")
+
+    def quiet_night(cid, chars, snap):
+        """Спокойный долгий отдых посреди другого действия (ночёвка в пути, turntables/journey.py): всё как у обычного, но запись,
+        отмена и сцена — у того, кто позвал. → строки для лога."""
+        db = get_db()
+        data = {"chars": [ch["id"] for ch in chars], "passed": 0, "watch": [], "t0": world_time(cid), "lodging": None, "pal_hp0": a.pal_hits(cid),
+                "hp0": {str(ch["id"]): a.tracker.current_hp(a.load_char_state(ch["id"]), a.char_ctx(ch)) for ch in chars}}
+        rid = db.execute("INSERT INTO rests (campaign_id, kind, created_at, data) VALUES (?, 'long', ?, ?)",
+                         (cid, a.now(), json.dumps(data, ensure_ascii=False))).lastrowid
+        snap._add(f"row:rests:{rid}", None)
+        return finish(db.execute("SELECT * FROM rests WHERE id = ?", (rid,)).fetchone(), snap, quiet=True)
 
     # ------------------------------------------------------------------ прерван
     @app.route("/rest/<int:rid>/stop", methods=["POST"])
@@ -248,5 +271,5 @@ def install(a):
         row = night_open(cid)
         return row is not None and (chid is None or chid in rest_data(row)["chars"])
 
-    a.night_start, a.night_finish, a.night_view, a.night_open = start, finish, view, night_open
+    a.night_start, a.night_finish, a.night_view, a.night_open, a.night_quiet = start, finish, view, night_open, quiet_night
     app.jinja_env.globals.update(night_hint=night_hint, night_people=people, night_resting=resting)

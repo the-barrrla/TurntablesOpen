@@ -1,0 +1,178 @@
+/* Редактор нарисованных карт (templates/world_editor.html, static/worldmap/editor.js, start.js). Во весь экран, как поле:
+   сверху строка карты, слева разделы инструментов, над картой инструменты раздела. Цвета самой карты от темы не зависят. */
+.wm-page { position: fixed; inset: 0; z-index: 600; display: grid; height: 100dvh; background: var(--bg); color: var(--text); font-family: var(--font-ui);
+  grid-template: "top top" auto "rail opts" auto "rail stage" minmax(0, 1fr) / auto minmax(0, 1fr); }
+.wm-page [hidden] { display: none; }
+body:has(.wm-page) { overflow: hidden; }
+body:has(.wm-page) :is(.chat-fab, .mu-fab, .tabbar, .ly-dock) { visibility: hidden; }
+
+.wm-top { grid-area: top; position: relative; z-index: 8; display: flex; align-items: center; gap: var(--sp-3); min-height: 3.2rem; padding: .35rem .6rem; background: var(--panel); border-bottom: var(--border-w) solid var(--border); }
+.wm-top .icon-btn { flex: none; min-width: var(--touch); min-height: var(--touch); }
+.wm-top .btn { flex: none; display: inline-flex; align-items: center; gap: .45em; min-height: var(--touch); padding-block: 0; }
+.wm-top .wm-name { flex: 0 1 19rem; width: auto; min-width: 5rem; min-height: var(--touch); margin: 0; padding: 0 .6em; font: 700 var(--fs-lg) var(--font-head); color: var(--accent2); background: transparent; border-color: transparent; text-overflow: ellipsis; }
+.wm-top .wm-name:focus { background: var(--input); border-color: var(--accent); }
+.wm-state { flex: 1; min-width: 6.5rem; overflow: hidden; color: var(--muted); font-size: var(--fs-sm); text-overflow: ellipsis; white-space: nowrap; }
+.wm-state.bad { color: var(--red); font-weight: 600; }
+.wm-redo .ic { transform: scaleX(-1); }
+
+.wm-rail { grid-area: rail; z-index: 6; display: flex; flex-direction: column; gap: .15rem; padding: .35rem; overflow-y: auto; scrollbar-width: none; background: var(--panel); border-right: var(--border-w) solid var(--border); }
+.wm-rail button { flex: 1 0 auto; display: grid; place-content: center; justify-items: center; gap: .1rem; width: 4.5rem; min-height: 3.05rem; max-height: 4.6rem; padding: .2rem; border: var(--border-w) solid transparent; border-radius: var(--r-md); background: none; color: var(--muted); font: 600 var(--fs-xs) var(--font-ui); cursor: pointer; }
+.wm-rail svg { width: 1.45rem; height: 1.45rem; }
+.wm-rail button[aria-selected=true] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent2); }
+
+.wm-opts { grid-area: opts; z-index: 5; display: flex; align-items: center; gap: var(--sp-3) var(--sp-5); min-height: 3.4rem; padding: .3rem .6rem; background: var(--bg2); border-bottom: var(--border-w) solid var(--border); }
+.wm-tools { flex: 0 1 auto; display: flex; gap: .3rem; min-width: 0; margin: 0; padding: .1rem; overflow-x: auto; scrollbar-width: none; }
+.wm-tools button { flex: none; display: inline-flex; align-items: center; gap: .4em; min-height: var(--touch); padding: 0 .8em; border: var(--border-w) solid var(--hairline); border-radius: var(--r-md); background: transparent; color: var(--text); font: 500 var(--fs-sm) var(--font-ui); white-space: nowrap; cursor: pointer; }
+.wm-tools button[aria-checked=true] { background: var(--accent-strong); border-color: var(--accent); font-weight: 600; }
+.wm-tools button:disabled { opacity: .45; cursor: not-allowed; }
+.wm-tools canvas { width: 34px; height: 34px; margin-left: -.35em; }
+.wm-tools i { width: 1rem; height: 1rem; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .35); }
+.wm-sl { flex: none; display: flex; gap: var(--sp-5); margin-left: auto; }
+.wm-sl label { display: flex; align-items: center; gap: .55em; margin: 0; color: var(--muted); font-size: var(--fs-sm); }
+.wm-sl input { width: clamp(6rem, 12vw, 11rem); min-height: var(--touch); margin: 0; }
+
+.wm-stage { grid-area: stage; position: relative; z-index: 1; min-height: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; background: color-mix(in srgb, var(--bg) 82%, #000); outline: none; cursor: crosshair; }
+.wm-stage.hand { cursor: grab; }
+.wm-stage.dragging { cursor: grabbing; }
+.wm-world { position: absolute; left: 0; top: 0; width: 1600px; height: 1000px; transform-origin: 0 0; box-shadow: 0 10px 40px rgb(0 0 0 / .5); }
+.wm-world > * { position: absolute; display: block; pointer-events: none; }
+.wm-map, .wm-trace, .wm-lay { inset: 0; width: 1600px; height: 1000px; }
+.wm-lay[hidden] { display: none; }
+.wm-lane { margin: 0; }
+.wm-trace { object-fit: fill; }
+.wm-over { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.wm-zoom { position: absolute; right: .7rem; bottom: .7rem; z-index: 4; display: grid; gap: .3rem; }
+.wm-zoom .icon-btn { width: var(--touch); height: var(--touch); font-size: var(--fs-xl); background: color-mix(in srgb, var(--panel) 92%, transparent); }
+.wm-zoom .icon-btn[aria-pressed=true] { background: var(--accent); color: var(--on-accent); }
+.wm-stage:has(.wm-side:not([hidden])) .wm-zoom { right: calc(min(20rem, 100% - 1.4rem) + 1.4rem); grid-auto-flow: column; }
+.wm-hint { position: absolute; left: .7rem; bottom: .7rem; z-index: 3; margin: 0; max-width: min(34rem, calc(100% - 5rem)); padding: .5em .9em; border-radius: var(--r-md); background: color-mix(in srgb, var(--panel) 93%, transparent); color: var(--text); font-size: var(--fs-sm); line-height: var(--lh-snug); pointer-events: none; }
+.wm-hint:empty { display: none; }
+/* случайный мир, с которого начинается новая карта: оставить, другой или выбрать вид */
+.wm-draft { position: absolute; left: .7rem; bottom: .7rem; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); max-width: calc(100% - 5rem); padding: var(--sp-3) var(--sp-3) var(--sp-3) var(--sp-5); border-radius: var(--r-lg); background: var(--panel); box-shadow: var(--elev-3); cursor: auto; }
+.wm-draft[hidden], .wm-draft:not([hidden]) + .wm-hint { display: none; }
+.wm-draft b { margin-right: var(--sp-3); }
+.wm-draft .btn { min-height: var(--touch); }
+
+/* карточка выбранного: места, подписи, реки, дороги, штампа */
+.wm-pop { position: absolute; z-index: 7; display: grid; gap: var(--sp-4); width: min(21rem, calc(100% - 16px)); max-height: calc(100% - 16px); padding: var(--sp-5); overflow-y: auto; overscroll-behavior: contain; border: var(--border-w) solid color-mix(in srgb, var(--accent) 45%, var(--border)); border-radius: var(--r-lg); background: var(--panel); box-shadow: var(--elev-3); cursor: auto; touch-action: pan-y; }
+.wm-pop h2, .wm-side h2 { margin: 0; font-size: var(--fs-lg); }
+.wm-side h3 { margin: 0; font-size: var(--fs-md); }
+.wm-pop label, .wm-side label { margin: 0; font-size: var(--fs-sm); }
+.wm-pop :is(input:not([type=range], [type=checkbox], [type=color]), select, textarea), .wm-side :is(input:not([type=range], [type=checkbox], [type=color]), select[data-grid]) { width: 100%; min-height: var(--touch); margin: .25em 0 0; }
+.wm-pop input[type=range], .wm-side input[type=range] { display: block; width: 100%; min-height: 2rem; margin: 0; }
+.wm-pop-f { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-3); }
+.wm-pop-f .wm-kill { margin-right: auto; color: var(--red); }
+.wm-pop-f :is(.btn, .linkbtn) { min-height: var(--touch); }
+.wm-settle { display: flex; align-items: end; gap: var(--sp-4); }
+.wm-settle label { flex: 1; min-width: 0; }
+.wm-settle .btn, .wm-finds .btn { flex: none; min-height: var(--touch); }
+.wm-finds { display: flex; align-items: center; gap: var(--sp-4); }
+.wm-finds p { flex: 1; min-width: 0; margin: 0; color: var(--muted); font-size: var(--fs-sm); }
+/* название и кость «Другое название» рядом с ним */
+.wm-named { display: flex; align-items: end; gap: .4rem; }
+.wm-named label { flex: 1; min-width: 0; }
+.wm-named .icon-btn { flex: none; width: var(--touch); height: var(--touch); }
+.wm-named .icon-btn .ic { width: 1.4rem; height: 1.4rem; }
+.wm-lands .wm-named { flex: 1 0 100%; }
+.wm-lands .wm-named :is(.ps, select) { flex: 1; min-width: 0; min-height: var(--touch); margin: 0; }
+.wm-two { display: flex; flex-wrap: wrap; gap: 0 var(--sp-5); }
+.wm-two .switch, .wm-side .switch { display: flex; align-items: center; gap: .5em; min-height: var(--touch); margin: 0; }
+.wm-seg { display: flex; flex-wrap: wrap; gap: .3rem; }
+.wm-seg button { flex: 1 0 auto; min-height: var(--touch); padding: 0 .7em; border: var(--border-w) solid var(--hairline); border-radius: var(--r-md); background: transparent; color: var(--text); font: 500 var(--fs-sm) var(--font-ui); cursor: pointer; }
+.wm-seg button[aria-pressed=true] { background: var(--accent-strong); border-color: var(--accent); font-weight: 600; }
+.wm-trace-k { display: grid; gap: var(--sp-2); font-size: var(--fs-sm); }
+.wm-trace-k > span { color: var(--muted); }
+.wm-stage:has(.wm-trace-side:not([hidden])) .wm-hint { max-width: min(34rem, calc(100% - 34rem)); }
+
+/* боковая панель: страны и настройки мира */
+.wm-side { position: absolute; right: .7rem; top: .7rem; bottom: .7rem; z-index: 5; display: grid; align-content: start; gap: var(--sp-4); width: min(20rem, calc(100% - 1.4rem)); max-height: max-content; padding: var(--sp-5); overflow-y: auto; overscroll-behavior: contain; border: var(--border-w) solid var(--border); border-radius: var(--r-lg); background: var(--panel); box-shadow: var(--elev-2); cursor: auto; touch-action: pan-y; }
+.wm-side .btn { min-height: var(--touch); }
+.wm-acts { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3); }
+.wm-acts .btn { padding-inline: .5em; }
+.wm-acts .wide { grid-column: 1 / -1; }
+.wm-num { margin: 0; } .wm-num b { font-size: var(--fs-2xl); font-variant-numeric: tabular-nums; }
+.wm-tools button[aria-pressed=true] { background: var(--accent-strong); border-color: var(--accent); font-weight: 600; }
+.wm-lands { display: grid; gap: .35rem; margin: 0; padding: 0; list-style: none; }
+.wm-lands li { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; padding: .25rem .3rem; border: var(--border-w) solid var(--hairline); border-radius: var(--r-md); }
+.wm-lands li.on { border-color: var(--accent); background: var(--accent-soft); }
+.wm-side .wm-lands input[type=color] { flex: none; width: var(--touch); height: var(--touch); padding: 4px; border: 0; border-radius: var(--r-sm); background: none; cursor: pointer; }
+.wm-side .wm-lands input[type=text] { flex: 1; min-width: 0; margin: 0; }
+.wm-lands .icon-btn { flex: none; min-width: var(--touch); min-height: var(--touch); }
+.wm-crest img { width: 1.9rem; height: 2.2rem; object-fit: contain; }
+.wm-crest .ic { width: 1.5rem; height: 1.5rem; }
+/* страна и фракция (allies.js): чья страна и как она ладит с соседями */
+.wm-ally h3 { margin: 0 0 var(--sp-3); font-size: var(--fs-md); }
+.wm-ally label { display: grid; gap: .25em; margin: 0; }
+.wm-ally :is(label, li) > select { width: 100%; min-height: var(--touch); margin: 0; }
+.wm-near-l { display: grid; gap: var(--sp-3); margin: 0; padding: 0; list-style: none; }
+.wm-near-l li { display: grid; grid-template-columns: 2rem minmax(0, 1fr) minmax(0, 11rem); align-items: center; gap: var(--sp-3); min-height: var(--touch); }
+.wm-near-l img { width: 2rem; height: 2.3rem; object-fit: contain; }
+.wm-near-l i { width: 1.4rem; height: 1.4rem; margin-inline: auto; border-radius: var(--r-sm); }
+.wm-near-l em { color: var(--muted); font-style: normal; font-size: var(--fs-sm); }
+
+.wm-dlg { display: none; }
+.wm-dlg[open] { display: grid; align-content: start; gap: var(--sp-5); }
+.wm-dlg h2 { margin: 0; }
+.wm-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr)); gap: var(--sp-4); }
+.wm-tile { display: grid; gap: .3rem; padding: .35rem; border: 2px solid var(--hairline); border-radius: var(--r-lg); background: var(--bg2); color: var(--text); font: 600 var(--fs-sm) var(--font-ui); text-align: center; cursor: pointer; }
+.wm-tile canvas { display: block; width: 100%; height: auto; aspect-ratio: 8 / 5; border-radius: var(--r-sm); background: var(--well); }
+.wm-tiles h3 { grid-column: 1 / -1; margin: 0; font-size: var(--fs-md); }
+.wm-tiles h3:not(:first-child) { margin-top: var(--sp-3); }
+.wm-style-tiles { grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); }
+.wm-tile-own i { display: grid; place-items: center; aspect-ratio: 8 / 5; border: var(--border-w) dashed var(--border); border-radius: var(--r-sm); }
+.wm-tile-own .ic { width: 2.4rem; height: 2.4rem; color: var(--accent2); }
+.wm-tile[aria-checked=true] { border-color: var(--accent); background: var(--accent-soft); }
+[data-wm-forms] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+[data-wm-forms] .wm-tile { align-content: start; }
+[data-wm-start] .cm-dlg-foot { position: sticky; bottom: calc(-1 * var(--sp-5)); z-index: 1; padding-block: var(--sp-4); background: var(--panel); }
+.wm-start-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
+.wm-start-row .btn, .wm-dlg .cm-dlg-foot .btn { min-height: var(--touch); }
+.wm-start-fields { display: grid; grid-template-columns: minmax(0, 2fr) minmax(9rem, 1fr); gap: var(--sp-5); }
+.wm-start-fields label { margin: 0; }
+.wm-start-fields input { width: 100%; min-height: var(--touch); }
+.wm-dlg .cm-dlg-foot { display: flex; justify-content: flex-end; gap: var(--sp-3); margin: 0; }
+.wm-err { margin: 0; color: var(--red); font-weight: 600; }
+
+.wm-wait { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; background: var(--dim); }
+.wm-wait-in { display: grid; gap: var(--sp-4); width: min(22rem, calc(100% - 32px)); padding: var(--sp-6); border-radius: var(--r-xl); background: var(--panel); text-align: center; }
+.wm-wait progress { width: 100%; }
+
+/* планшет стоя: панель ложится под карту во всю ширину */
+@media (max-width: 60rem) and (orientation: portrait) {
+  .wm-side { top: auto; left: .7rem; width: auto; max-height: 48%; }
+  .wm-side { grid-template-columns: minmax(0, 1fr); }
+  .wm-sws, .wm-lands { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .35rem var(--sp-6); }
+  .wm-side .wm-acts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .wm-side .wm-acts .wide { grid-column: auto; }
+  .wm-stage:has(.wm-side:not([hidden])) .wm-zoom { right: .7rem; bottom: auto; top: .7rem; }
+  .wm-stage:has(.wm-side:not([hidden])) .wm-draft { bottom: auto; top: .7rem; }
+  .wm-stage:has(.wm-side:not([hidden])) .wm-hint { bottom: auto; top: .7rem; max-width: calc(100% - 15rem); }
+}
+@media (hover: hover) {
+  .wm-rail button:hover:not([aria-selected=true]), .wm-tools button:hover:not([aria-checked=true], :disabled), .wm-seg button:hover:not([aria-pressed=true]) { background: var(--hover); color: var(--text); }
+  .wm-tile:not([aria-checked=true]):hover { border-color: var(--border); }
+}
+@media (max-width: 60rem) {
+  .wm-opts { flex-wrap: wrap; row-gap: 0; }
+  .wm-tools { flex-basis: 100%; }
+  .wm-sl { margin-left: 0; }
+}
+@media (max-width: 40rem) {
+  .wm-page { grid-template: "top" auto "opts" auto "stage" minmax(0, 1fr) "rail" auto / minmax(0, 1fr); }
+  .wm-rail { flex-direction: row; overflow-x: auto; border-right: 0; border-top: var(--border-w) solid var(--border); padding-bottom: calc(.35rem + env(safe-area-inset-bottom)); }
+  .wm-rail button { width: 4rem; }
+  .wm-top { gap: .3rem; padding-inline: .4rem; }
+  .wm-top .wm-name { flex: 1 1 0; min-width: 0; padding: 0 .3em; }
+  .wm-state, .wm-style span { display: none; }
+  .wm-state.bad { display: block; position: absolute; left: .4rem; right: .4rem; top: 100%; z-index: 1; padding: .5em .8em; background: var(--panel); white-space: normal; }
+  .wm-sl { width: 100%; }
+  .wm-sl label { flex: 1; }
+  .wm-sl input { flex: 1; width: 0; }
+  .wm-side { left: .5rem; right: .5rem; bottom: .5rem; max-height: 55%; padding: var(--sp-4); }
+  .wm-sws, .wm-lands, .wm-side .wm-acts { grid-template-columns: minmax(0, 1fr); }
+  .wm-stage:has(.wm-side:not([hidden])) .wm-zoom { display: none; }
+  .wm-pop { left: 8px; right: 8px; top: auto; bottom: 8px; width: auto; }
+  .wm-hint { max-width: calc(100% - 4.8rem); }
+  .wm-tiles { grid-template-columns: 1fr 1fr; }
+  .wm-start-fields { grid-template-columns: 1fr; }
+}

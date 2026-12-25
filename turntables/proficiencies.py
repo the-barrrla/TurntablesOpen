@@ -233,6 +233,9 @@ def ids(kind, names):
     return [f'{kind}:{x}' for x in names]
 
 
+OWN_CLASS = {}          # {свой класс: {"fixed": [владения], "choices": [(ключ, сколько, [из чего], подпись)]}}
+
+
 @lru_cache(maxsize=1)
 def rules():
     """Декларативные источники; тот же набор получает браузер."""
@@ -254,6 +257,12 @@ def rules():
         s['choices'].append(dict(key=key, n=n, pool=list(pool), label=label, optional=optional))
 
     for c in D.CLASSES:
+        if c['id'] in OWN_CLASS:            # свой класс: владения и выборы задал Мастер (turntables/class_forge.py)
+            s = source('class:' + c['id'], c['name'], ids('save', c['saves']) + OWN_CLASS[c['id']]['fixed'])
+            choice(s, 'skills', c['skill_count'], ids('skill', c['skill_list']), 'Навыки класса')
+            for key, n, pool, label in OWN_CLASS[c['id']]['choices']:
+                choice(s, key, n, [x for x in pool if x in known], label)
+            continue
         simple, martial, weapons = inventory.CLASS_WEAPONS[c['id']]
         fixed = ids('weapon', weapons) + ids('save', c['saves'])
         if simple: fixed.append('weapon:simple')

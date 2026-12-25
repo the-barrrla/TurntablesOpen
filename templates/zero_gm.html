@@ -10,7 +10,7 @@
   <header class="zg-head">
     <div>
       <h1>Нулевая сессия</h1>
-      <p class="muted">{{ campaign_title(c) }}</p>
+      <p class="muted">{{ campaign_title(c) }} · <a href="{{ url_for('patrons', cid=c.id) }}">Покровитель отряда</a></p>
     </div>
     <ol class="zg-steps" id="zg-steps" aria-label="Ход нулевой сессии">
       <li data-step="class">Классы</li><li data-step="race">Расы</li><li data-step="room">Герои</li><li data-step="cards">Отряд</li>
@@ -32,5 +32,6 @@
   </form>
 </dialog>
 <script>window.ZERO_GM = {state: {{ state|tojson }}, rules: {{ {'class': zero.class_repeat, 'race': zero.race_repeat}|tojson }}, prologue: {{ zero.prologue|tojson }}};</script>
+<script src="{{ asset('zero-words.js') }}"></script>
 <script src="{{ asset('zero-gm.js') }}"></script>
 {% endblock %}

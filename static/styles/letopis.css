@@ -29,7 +29,7 @@
 /* Минимализм: «чернильная» главная, вторичная — линия 1 px, опасная и «лечить» — бледная подложка без рамки */
 
 /* Летопись: главная — киноварь, остальные — двойная обводка */
-:root[data-style="letopis"] :is(.btn, .icon-btn) { border-radius: var(--r-md); }
+:root[data-style="letopis"] :is(.btn, .icon-btn) { border-radius: var(--r-md); border-width: 3px; }      /* двойная рамка — 3px: главная кнопка с рамкой в 1px была ниже соседней на 4px */
 :root[data-style="letopis"] :is(.btn-ghost, .icon-btn) { border: 3px double var(--border); }
 :root[data-style="letopis"] :is(.btn-danger, .btn-danger-ghost) { border: 3px double var(--red); }
 :root[data-style="letopis"] .btn-heal { border: 3px double var(--green); }

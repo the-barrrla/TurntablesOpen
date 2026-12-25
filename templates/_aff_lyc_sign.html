@@ -1,0 +1,16 @@
+{# Знаки: что герой замечает за собой. Три последних включают числа. #}
+<form class="aff-form aff-two" data-aff-form action="{{ url_for('lyc_signs', aid=x.id) }}">
+  <div>
+    <fieldset class="aff-f"><legend>Что герой замечает</legend>
+      <div class="aff-list">{% for r in rows %}{{ ap.opt('sign', r.t, r.s ~ (' На листе: ' ~ r.num ~ '.' if r.num), r.on, r.id) }}{% endfor %}</div>
+    </fieldset>
+    <label class="aff-f"><span>Своими словами (по желанию)</span><textarea name="words" rows="3" maxlength="400" data-aff-mirror="words" placeholder="Что герой чувствует этим утром">{{ feel }}</textarea></label>
+    {% if steel %}<div class="aff-die"><label><span>Вернуть хитов</span><input name="back" type="number" min="0" max="999" inputmode="numeric" placeholder="0"></label><p>По книге удар без магии и серебра урона не наносит.</p></div>{% endif %}
+    <div class="aff-foot"><button class="btn">Показать игроку</button><button type="button" class="btn btn-ghost" data-aff-go="now">Отмена</button></div>
+  </div>
+  <aside class="aff-prev">
+    <p>Так увидит игрок</p>
+    <div class="aff-mini"><b>С вами творится странное</b><em data-aff-mirror-to="words">{{ feel }}</em><span>И то, что отмечено слева</span></div>
+    <p class="aff-prev-n">Названия нет нигде. Другие игроки и телевизор не узнают ничего.</p>
+  </aside>
+</form>

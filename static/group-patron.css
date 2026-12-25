@@ -1,0 +1,86 @@
+/* Покровитель отряда (turntables/group_patron.py): страница Мастера и карточка у игроков. Поля, кнопки, гербы и ступени — из factions.css. */
+.gpt :is(h2, h3) { margin: 0; }
+.gpt-face { box-sizing: border-box; flex: none; width: 3.1rem; height: 3.6rem; object-fit: cover; object-position: center top; border-radius: var(--r-md); }
+.gpt :is(.gpt-face, .fcn-crest).big { width: 4.6rem; height: 5.35rem; }
+.gpt-rel { display: flex; flex-wrap: wrap; align-items: center; gap: .2em .8em; margin: .25em 0; }
+.gpt-rel .fcn-notches { flex: 0 1 11rem; }
+.gpt-late { color: var(--red); font-weight: 700; }
+.gpt-secret { padding-left: .9em; border-left: 3px solid var(--accent); white-space: pre-line; overflow-wrap: anywhere; line-height: 1.45; }
+
+/* ---------- у игроков ---------- */
+.gpt-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); align-items: start; gap: 1em; }
+.gpt-card { display: grid; gap: .9em; box-sizing: border-box; min-width: 0; padding: 1.1em; border: var(--border-w) solid var(--hairline); border-radius: var(--r-lg); background: var(--panel); line-height: 1.45; overflow-wrap: anywhere; }
+.gpt-card.offer { border-style: dashed; border-color: var(--border); }
+.gpt-top { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 1em; }
+.fcn-what > .gpt-name { font: 700 var(--fs-xl) / 1.2 var(--font-head); }
+.gpt-card a { color: inherit; }
+.gpt .gpt-h { margin: .2em 0 -.5em; font: 600 var(--fs-sm) var(--font-ui); color: var(--muted); }
+.gpt-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .6em 1.2em; padding-block: .8em; border-block: 1px solid var(--hairline); }
+.gpt-facts dt { color: var(--muted); font-size: var(--fs-sm); }
+.gpt-facts :is(b, small) { display: block; }
+.gpt-jobs a { display: grid; grid-template-columns: 1.3rem minmax(0, 1fr); align-items: center; gap: .7em; min-height: var(--touch); padding: .3em 0; text-decoration: none; }
+.gpt-jobs li + li { border-top: 1px solid var(--hairline); }
+.gpt-gives { display: grid; gap: .5em; }
+.gpt-gives li { display: grid; grid-template-columns: 1.3rem minmax(0, 1fr); gap: .7em; }
+:is(.gpt-jobs, .gpt-gives, .gpt-ic, .gpt-aid) .ic { width: 1.2rem; height: 1.2rem; margin-top: .12em; color: var(--accent-text); }
+.gpt .gpt-aid { display: grid; grid-template-columns: 1.3rem minmax(0, 1fr); gap: .7em; margin-top: 1.4em; max-width: 46rem; line-height: 1.45; }
+
+/* ---------- у Мастера ---------- */
+.gpt-one { scroll-margin-top: 5rem; padding-bottom: 1.6em; }
+.gpt-one + .gpt-one { padding-top: 1.6em; border-top: var(--border-w) solid var(--hairline); }
+.gpt-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 1em 1.3em; margin-bottom: 1.5em; }
+.gpt-head h2 { font-size: var(--fs-2xl); line-height: 1.15; overflow-wrap: anywhere; }
+.gpt-head h2 a { color: inherit; }
+.gpt-acts, .gpt-foot { display: flex; flex-wrap: wrap; gap: .5em; }
+.gpt-acts { justify-content: flex-end; }
+.gpt :is(.gpt-acts, .gpt-foot, .gpt-offers-h, .gpt-list, .gpt-col, .fcn-col) .btn { min-height: var(--touch); margin: 0; }
+.gpt-wait { margin-bottom: 1.6em; padding: .9em 1.1em .2em; border: var(--border-w) solid var(--accent); border-radius: var(--r-lg); background: var(--accent-faint); }
+.gpt-wait li:last-child { border-bottom: 0; }
+.gpt .fcn-cols { margin-bottom: 1.2em; }
+.gpt-list li { display: flex; align-items: center; gap: .3em .8em; min-height: 3.2rem; padding: .3em 0; box-sizing: border-box; border-bottom: 1px solid var(--hairline); }
+.gpt-list li > .fcn-what { flex: 1; color: var(--text); text-decoration: none; }
+.gpt-list li > .icon-btn { flex: none; }
+.gpt-list li.off > :is(.fcn-what, .gpt-ic) { opacity: .62; }
+.gpt-list .fcn-crest { width: 2.4rem; height: 2.8rem; }
+.gpt-ic { display: grid; flex: none; }
+.gpt .fcn-col .gpt-list + .btn { margin-top: .9em; }
+.gpt .gpt-pay { margin-bottom: .8em; line-height: 1.4; }
+.gpt-pay > :is(b, small) { display: block; }
+.gpt .gpt-secret + :is(.fcn-btns, .fcn-mark) { margin-top: .8em; }
+.gpt-hist { margin-bottom: 1.2em; }
+.gpt-hist summary { min-height: var(--touch); display: flex; align-items: center; cursor: pointer; font-weight: 600; }
+.gpt-foot { padding-top: 1em; border-top: 1px solid var(--hairline); }
+.gpt .gpt-foot .gpt-end { margin-left: auto; }
+.gpt-offers { margin-top: 1em; }
+.gpt-offers-h > h2 { flex: 1 1 14rem; }
+.gpt .cw-main { padding-top: .6em; }
+.gpt-offers-h { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .6em; margin-bottom: 1em; }
+
+/* ---------- окна ---------- */
+.gpt form > .fcn-f { margin-top: 1em; }
+.gpt .fcn-f > :is(input:not([type=checkbox], [type=radio]), select), .gpt .fcn-f .ps-btn { height: var(--touch); padding-block: 0; }          /* в Firefox поле и список с крупным шрифтом стиля разной высоты */
+.gpt-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: .9em 1em; }
+.gpt :is(.fcn-two, .gpt-three, .gpt-who, .gpt-sw, .gpt-ideas) { margin-top: 1em; }
+.gpt-sw { display: grid; }
+.gpt-foe { display: grid; gap: .9em; padding-top: 1em; border-top: 1px solid var(--hairline); }
+.gpt-note { margin: 0; color: var(--muted); font-size: var(--fs-sm); }
+.gpt .gpt-del { margin-right: auto; }
+.gpt-ideas .fcn-lab { display: block; margin-bottom: .4em; }
+.gpt-ideas > div { display: flex; flex-wrap: wrap; gap: .5em; }
+.gpt-ideas .btn { min-height: var(--touch); margin: 0; font-weight: 500; }
+.gpt-heroes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr)); gap: 0 1em; margin-top: .9em; }
+.gpt .fcn-f > .gpt-heroes label.check { margin-block: 0; }
+.fcn-f > .gpt-heroes { margin-top: 0; row-gap: .6em; }
+
+@media (max-width: 1000px) {
+  .gpt-head { grid-template-columns: auto minmax(0, 1fr); }
+  .gpt-acts { grid-column: 1 / -1; justify-content: flex-start; }
+}
+@media (max-width: 640px) {
+  .gpt-three { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .gpt-acts .btn, .gpt-foot .btn { flex: 1 1 auto; }
+  .gpt .gpt-foot .gpt-end { margin-left: 0; }
+  .gpt .cw-head-acts .btn { min-height: var(--touch); }
+  .gpt-list li:has(> .btn) { flex-wrap: wrap; }
+  .gpt-list li:has(> .btn) > .fcn-what { flex-basis: 60%; }
+}

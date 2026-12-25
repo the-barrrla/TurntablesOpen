@@ -17,7 +17,9 @@ from flask import abort, flash, redirect, request, url_for
 from turntables import bestiary
 from turntables import companions as CP
 from turntables import marks as M
+from turntables import subclass_triggers
 
+SADDLE = "Удержаться в седле"
 FOLLOW = ("steel-defender", "homunculus", "drake", "wildfire-spirit", "dancing-item")
 
 
@@ -28,11 +30,17 @@ def follows(key):
 def order_rows(rows):
     """Порядок ходов: по инициативе, а спутник, идущий «сразу после хозяина», и управляемый скакун — за хозяином."""
     base = sorted(rows, key=lambda r: (r["initiative"] is None, -(r["initiative"] or 0), r["position"], r["id"]))
-    after = {}
+    after, bands = {}, {}
     for r in base:
         ex = json.loads(r["extra"] or "{}") if "extra" in r.keys() and r["extra"] else {}
+        if ex.get("band"):          # отряд ходит подряд, одним ходом (turntables/boon_band.py)
+            bands.setdefault(ex["band"], []).append(r)
         if ex.get("after"):
-            after.setdefault(ex["after"], []).append(r)
+            after.setdefault(ex["after"], []).insert(0 if ex.get("rider") == ex["after"] else 99, r)          # скакун — сразу за всадником, раньше спутников
+    for first, *mates in bands.values():
+        base = [r for r in base if r not in mates]
+        at = base.index(first) + 1
+        base[at:at] = mates
     if not after:
         return base
     moved = {r["id"] for lst in after.values() for r in lst}
@@ -86,15 +94,18 @@ def install(a):
         ref = request.form.get("ref", "")
         snap = a.Snapshot().combat(cid).char(ch["id"])
         owner_row = db.execute("SELECT * FROM combatants WHERE combat_id = ? AND kind = 'pc' AND ref_id = ?", (cb["id"], ch["id"])).fetchone()
-        ex = {"owner": f"pc:{ch['id']}", "owner_name": ch["name"], "comp": key}
+        ex = {"owner": f"pc:{ch['id']}", "owner_name": ch["name"], "comp": key, **({"rage": 1} if item.get("rage") else {})}
         if ref and ref in {f["ref"] for f in item["forms"]}:
             mon = bestiary.SRD_BY_ID[ref]          # облики фамильяра и поднятая нежить — существа справочника
             name, hp, ac, monster = mon["name"], mon.get("hp"), mon.get("ac"), f"srd:{ref}"
+            if item.get("plus"):          # числа этого зверя больше справочных: в бой идёт свой статблок
+                ex["sb"] = CP.boosted(ref, item["plus"])
+                hp, ac = ex["sb"]["hp"], ex["sb"]["ac"]
         elif item.get("sb"):
             sb = item["sb"]
             name, hp, ac, monster = sb["name"], sb.get("hp"), sb.get("ac"), ""
-            ex["sb"] = {"name": sb["name"], "ac": sb.get("ac"), "hp": sb.get("hp"), "speed": sb.get("speed"), "res": sb.get("res") or "",
-                        "imm": sb.get("imm") or "", "ab": sb.get("ab") or [10] * 6,
+            ex["sb"] = {"name": sb["name"], "ac": sb.get("ac"), "hp": sb.get("hp"), "speed": sb.get("speed"), "meta": sb.get("meta") or "", "res": sb.get("res") or "",
+                        "imm": sb.get("imm") or "", "ab": sb.get("ab") or [10] * 6, "cimm": sb.get("cimm") or "", "saves": sb.get("saves") or [],
                         "actions": [{"n": x.get("n"), "l": x.get("l")} for x in (sb.get("actions") or []) + (sb.get("bonus") or [])],
                         "reactions": [{"n": x.get("n"), "l": x.get("l")} for x in sb.get("reactions") or []]}
         else:
@@ -119,14 +130,23 @@ def install(a):
                 hp += boost
             conc_notes.append("Могущественный призыватель: " + (f"+{boost} хитов, " if boost else "")
                               + "урон природного оружия — магический")
+        firm = next((t for t in subclass_triggers.triggers(ch["calc"], "summon") if t["school"] == (a.dnd_data.SPELLS_BY_ID.get(key) or {}).get("school")), None)
+        if firm:                         # «Надёжный призыв» школы Вызова
+            conc_notes.append(f"{firm['name']}: временные хиты {firm['temp']}")
+        if item.get("magic"):            # зверь следопыта с 7 уровня
+            ex["magic"] = True
+            conc_notes.append(f"{item['magic']}: атаки зверя — магические")
         ini = None
-        if follows(key) and owner_row:
+        if (follows(key) or item.get("after")) and owner_row:
             ex["after"] = owner_row["id"]
             ini = owner_row["initiative"]
         pos = (db.execute("SELECT MAX(position) FROM combatants WHERE combat_id = ?", (cb["id"],)).fetchone()[0] or 0) + 1
-        label = f"{name} (спутник {ch['name']})"
-        db.execute("INSERT INTO combatants (combat_id, kind, name, initiative, hp, hp_max, position, monster, ac, extra) VALUES (?, 'enemy', ?, ?, ?, ?, ?, ?, ?, ?)",
-                   (cb["id"], label, ini, hp, hp, pos, monster, ac, json.dumps(ex, ensure_ascii=False)))
+        many = max(1, min(item.get("many") or 1, request.form.get("many", 1, type=int) or 1))          # «Призыв паразитов»: сразу несколько роёв
+        for i in range(many):
+            label = f"{name}{f' {i + 1}' if many > 1 else ''} (спутник {ch['name']})"
+            db.execute("INSERT INTO combatants (combat_id, kind, name, initiative, hp, hp_max, position, monster, ac, extra, state) VALUES (?, 'enemy', ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                       (cb["id"], label, ini, hp, hp, pos + i, monster, ac, json.dumps(ex, ensure_ascii=False), json.dumps({"temp": firm["temp"]} if firm else {})))
+        label = f"{name} (спутник {ch['name']})" + (f" ×{many}" if many > 1 else "")
         a.log_event(cid, [f"{label} вступает в бой" + (" и ходит сразу после хозяина" if ex.get("after") else "")] + conc_notes,
                     kind="combat", undo=snap.dump())
         db.commit()
@@ -137,7 +157,7 @@ def install(a):
         db = get_db()
         for r in db.execute("SELECT * FROM combatants WHERE combat_id = ? AND kind = 'enemy'", (cb["id"],)).fetchall():
             ex = extra_of(r)
-            if not ex.get("owner"):
+            if not ex.get("owner") or ex.get("band"):          # отряд — turntables/boon_band.py
                 continue
             why = ""
             c = ex.get("conc")
@@ -149,6 +169,7 @@ def install(a):
                 why = "хиты упали до 0"
             if why:
                 db.execute("DELETE FROM combatants WHERE id = ?", (r["id"],))
+                a.vtt_pal_gone(cid, f"en:{r['id']}")
                 notes.append(f"{r['name'].split(' (')[0]} исчез: {why}")
         return notes
 
@@ -160,11 +181,15 @@ def install(a):
             item["owner_name"] = ex.get("owner_name", "")
             ch = owner_char(cid, row)
             if ch:
+                item["owner_uid"] = ch["owner_id"]           # чья это фишка на поле (turntables/vtt.py)
                 item["mine"] = ch["owner_id"] == a.current_user()["id"]
+                if ex.get("sb"):
+                    item["own_sb"] = url_for("character_view", cid=ch["id"]) + "#companions"          # числа — у хозяина на листе, а не в бестиарии
                 item["can_act"] = a.is_admin() or (item["mine"] and a.players_can_act(a.get_campaign(cid)))
         if ex.get("rider"):
             item["rider_name"] = ex.get("rider_name", "")
             item.setdefault("hints_start", [])
+        if a.steered(ex):
             item["hints_start"] = [f"Управляемый скакун ({item['rider_name']}): только Рывок, Отход или Уклонение."] + item["hints_start"]
         if ex.get("mount"):
             item["mount_name"] = ex.get("mount_name", "")
@@ -172,6 +197,93 @@ def install(a):
     a.companion_entry_hook = entry
 
     # ---------------- скакун (1.33) ----------------
+    a.steered = lambda ex: bool(ex.get("rider")) and not ex.get("self")          # скакуном правит всадник: общий ход, только Рывок, Отход, Уклонение
+
+    def same_turn(cb_id, work):
+        """Порядок ходов поменялся местами (скакун встал за всадником) — ход остаётся у того, у кого был."""
+        db = get_db()
+        turn, order = db.execute("SELECT turn FROM combats WHERE id = ?", (cb_id,)).fetchone()["turn"], a.combat_order(cb_id)
+        cur = order[min(turn, len(order) - 1)]["id"] if order else None
+        work()
+        at = next((i for i, r in enumerate(a.combat_order(cb_id)) if r["id"] == cur), turn)
+        if at != turn:
+            db.execute("UPDATE combats SET turn = ? WHERE id = ?", (at, cb_id))
+
+    def write_extra(row, ex, **kw):
+        get_db().execute(f"UPDATE combatants SET extra = ?{''.join(f', {k} = ?' for k in kw)} WHERE id = ?", (json.dumps(ex, ensure_ascii=False), *kw.values(), row["id"]))
+
+    def key_name(row, cid):
+        key = f"pc:{row['ref_id']}" if row["kind"] == "pc" else f"npc:{row['ref_id']}" if row["kind"] == "npc" else f"en:{row['id']}"
+        return key, a.combat_creature(key, cid)["name"]
+
+    def saddle_on(cid, rider, mount, snap):
+        """Участник rider садится на участника mount: скакун ходит вместе с ним. → (имя всадника, имя скакуна)."""
+        (rkey, rname), (mkey, mname) = key_name(rider, cid), key_name(mount, cid)
+        rex, mex = extra_of(rider), extra_of(mount)
+        if mex.get("after") and "after0" not in mex:          # и так ходил за хозяином: слезут — вернётся к нему
+            mex["after0"] = mex["after"]
+        mex.pop("self", None)
+        mex.update(rider=rider["id"], rider_name=rname, after=rider["id"])
+        rex.update(mount=mount["id"], mount_name=mname)
+
+        def work():
+            write_extra(mount, mex, initiative=rider["initiative"])
+            write_extra(rider, rex)
+        same_turn(rider["combat_id"], work)
+        subj = a.subject_by_key(rkey, cid, snap)
+        if subj:
+            subj[0]["marks"] = [m for m in subj[0].get("marks") or [] if m["k"] != "mount"]
+            M.add(subj[0], "mount", f"Верхом на: {mname}", src=rkey)
+            subj[2]()
+        return rname, mname
+
+    def saddle_off(cid, rider, snap):
+        """Всадник больше не верхом: связь снята с обоих."""
+        rkey, rname = key_name(rider, cid)
+        rex = extra_of(rider)
+        mid = rex.pop("mount", None)
+        rex.pop("mount_name", None)
+        mount = mid and get_db().execute("SELECT * FROM combatants WHERE id = ?", (mid,)).fetchone()
+
+        def work():
+            if mount:
+                mex = extra_of(mount)
+                for k in ("rider", "rider_name", "after", "self"):
+                    mex.pop(k, None)
+                if mex.get("after0"):
+                    mex["after"] = mex.pop("after0")
+                write_extra(mount, mex)
+            write_extra(rider, rex)
+        same_turn(rider["combat_id"], work)
+        subj = a.subject_by_key(rkey, cid, snap)
+        if subj:
+            subj[0]["marks"] = [m for m in subj[0].get("marks") or [] if m["k"] != "mount"]
+            subj[2]()
+        return rname
+
+    def saddle_self(mount, on):
+        """Скакун ходит сам: свой ход и любые действия (разумный или перепуганный). Выключить — снова слушается всадника."""
+        def work():
+            mex = extra_of(get_db().execute("SELECT * FROM combatants WHERE id = ?", (mount["id"],)).fetchone())
+            mex.pop("self", None)
+            mex.pop("after", None)
+            mex.update({"self": 1} if on else {"after": mex["rider"]} if mex.get("rider") else {})
+            write_extra(mount, mex)
+        same_turn(mount["combat_id"], work)
+
+    def saddle_pay(rider_id):
+        """«Сесть» и «Слезть» отнимают половину скорости в этот ход (1.33)."""
+        db = get_db()
+        econ = json.loads(db.execute("SELECT econ FROM combatants WHERE id = ?", (rider_id,)).fetchone()["econ"] or "{}")
+        econ["saddle"] = int(econ.get("saddle", 0)) + 1
+        db.execute("UPDATE combatants SET econ = ? WHERE id = ?", (json.dumps(econ), rider_id))
+
+    def saddle_save(cid, key):
+        """Скакуна сдвинули или всадника сбили с ног: спасбросок ЛОВ Сл 10, провал — падает ничком."""
+        return a.group_save_create(cid, "", "", SADDLE, "dex", 10, False, [], "", "prone", [key], False)
+
+    a.saddle_on, a.saddle_off, a.saddle_self, a.saddle_pay, a.saddle_save = saddle_on, saddle_off, saddle_self, saddle_pay, saddle_save
+
     @app.route("/campaign/<int:cid>/combat/mount", methods=["POST"])
     @a.login_required
     def combat_mount(cid):
@@ -187,47 +299,18 @@ def install(a):
             abort(403)
         snap = a.Snapshot().combat(cid)
         act = request.form.get("action", "mount")
-        rex = extra_of(rider)
-        rname = a.combat_creature(akey, cid)["name"]
         if act == "mount":
             mount = db.execute("SELECT * FROM combatants WHERE id = ? AND combat_id = ?", (request.form.get("mount", type=int), cb["id"])).fetchone()
             if mount is None or mount["id"] == rider["id"]:
                 abort(400)
-            mkey = f"pc:{mount['ref_id']}" if mount["kind"] == "pc" else f"npc:{mount['ref_id']}" if mount["kind"] == "npc" else f"en:{mount['id']}"
-            mname = a.combat_creature(mkey, cid)["name"]
-            mex = extra_of(mount)
-            mex.update(rider=rider["id"], rider_name=rname, after=rider["id"])
-            rex.update(mount=mount["id"], mount_name=mname)
-            db.execute("UPDATE combatants SET extra = ?, initiative = ? WHERE id = ?", (json.dumps(mex, ensure_ascii=False), rider["initiative"], mount["id"]))
-            db.execute("UPDATE combatants SET extra = ? WHERE id = ?", (json.dumps(rex, ensure_ascii=False), rider["id"]))
-            subj = a.subject_by_key(akey, cid, snap)
-            if subj:
-                M.add(subj[0], "mount", f"Верхом на: {mname}", src=akey)
-                subj[2]()
-            text = f"{rname} садится верхом на: {mname} (половина скорости)"
+            text = "{} садится верхом на: {} (половина скорости)".format(*saddle_on(cid, rider, mount, snap))
         elif act == "dismount":
-            mid = rex.pop("mount", None)
-            rex.pop("mount_name", None)
-            if mid:
-                m = db.execute("SELECT * FROM combatants WHERE id = ?", (mid,)).fetchone()
-                if m:
-                    mex = extra_of(m)
-                    for k in ("rider", "rider_name", "after"):
-                        mex.pop(k, None)
-                    db.execute("UPDATE combatants SET extra = ? WHERE id = ?", (json.dumps(mex, ensure_ascii=False), mid))
-            db.execute("UPDATE combatants SET extra = ? WHERE id = ?", (json.dumps(rex, ensure_ascii=False), rider["id"]))
-            subj = a.subject_by_key(akey, cid, snap)
-            if subj:
-                subj[0]["marks"] = [m for m in subj[0].get("marks") or [] if m["k"] != "mount"]
-                subj[2]()
-            text = f"{rname} слезает (половина скорости)"
+            text = f"{saddle_off(cid, rider, snap)} слезает (половина скорости)"
         else:      # скакуна сдвинули или всадника сбили — спасбросок ЛОВ Сл 10, провал — падает ничком
-            a.group_save_create(cid, "", "", "Удержаться в седле", "dex", 10, False, [], "", "prone", [akey], False)
-            text = f"{rname}: скакуна сдвинули или всадника сбили. Спасбросок ЛОВ Сл 10, при провале падает ничком"
-        if act in ("mount", "dismount"):          # «Сесть» и «Слезть» отнимают половину скорости в этот ход (1.33)
-            econ = json.loads(db.execute("SELECT econ FROM combatants WHERE id = ?", (rider["id"],)).fetchone()["econ"] or "{}")
-            econ["saddle"] = int(econ.get("saddle", 0)) + 1
-            db.execute("UPDATE combatants SET econ = ? WHERE id = ?", (json.dumps(econ), rider["id"]))
+            saddle_save(cid, akey)
+            text = f"{key_name(rider, cid)[1]}: скакуна сдвинули или всадника сбили. Спасбросок ЛОВ Сл 10, при провале падает ничком"
+        if act in ("mount", "dismount"):
+            saddle_pay(rider["id"])
         a.log_event(cid, text, kind="combat", undo=snap.dump())
         db.commit()
         return a.combat_back(cid)

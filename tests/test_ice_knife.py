@@ -9,7 +9,10 @@ from turntables import metamagic as M, own_spell_rules as R, own_spells as OS, s
 D, ik = N.D, N.AUTO["ice-knife"]
 ok(N.line(ik, 1, 15) == "Дальнобойная атака заклинанием | 1к10 колющего | взрыв 5 фт.: спасбросок ЛОВ, Сл 15, 2к6 холодом | +1к6 к взрыву за круг выше", "строка чисел: удар и взрыв отдельно")
 ok(N.dice_at(ik, 1, 3)["dmg"] == "1к10" and B.dice("ice-knife", 3) == "4к6" and B.dice("ice-knife") == "2к6", "ячейка 3 круга усиливает взрыв, а не удар")
-ok([i for i in N.AUTO if N.burst_of(i)] == ["ice-knife"], "взрыв сверх удара — только у «Ледяного кинжала»")
+ok({i for i in N.AUTO if N.burst_of(i)} == {"ice-knife", "explosive-seed"}, "взрыв сверх удара — у «Ледяного кинжала» и homebrew «Взрывного семени»")
+seed_ = N.AUTO["explosive-seed"]
+ok(N.dice_at(seed_, 2, 3)["dmg"] == "5к4" and B.dice("explosive-seed", 3) == "4к4", "«Взрывное семя»: ячейка усиливает и удар, и взрыв")
+ok("половина при успехе" in N.line(seed_, 2) and "половина" not in N.line(ik, 1), "взрыв семени: спасся — половина, у кинжала — ничего")
 mm = M.fits(D.SPELLS_BY_ID["ice-knife"], ik)
 ok({"careful", "heightened", "seeking", "transmuted"} <= set(mm) and "twinned" not in mm, "метамагия: спасбросок взрыва учтён, «Удвоенное» не подходит — взрыв задевает нескольких")
 
@@ -74,8 +77,10 @@ with A.app.test_request_context():
     f = MultiDict([("boom", "1"), ("boom_t", A1), ("boom_t", T), ("boom_t", "en:99999"), ("boom_n", "9"), ("gs_dc", "14"), ("mm_dt", "fire")])
     meta = {"keys": ["careful", "transmuted"], "spare": [T], "dis": ""}
     out = A.spell_burst_ask(cid, f, {}, f"pc:{elara}", "Элара", "Ледяной кинжал", "ice-knife", 1, {A1: "Гоблин 1", T: "Торин"}, meta)
+    A.spell_burst_ask(cid, f, {}, f"pc:{elara}", "Элара", "Взрывное семя", "explosive-seed", 2, {A1: "Гоблин 1"})
     A.group_save_create = real
 a, k = seen[0]
+ok(seen[1][0][6] is True and a[6] is False, "спасся — половина: только у взрыва семени")
 ok(out == (1, "взрыв, ЛОВ") and a[10] == [A1, T], "незнакомых участников взрыв не задевает")
 ok(a[7] == [{"n": 9, "dt": "fire"}] and k["tweak"][T]["ok"], "метамагия: взрыв огнём, свой проходит спасбросок сам")
 

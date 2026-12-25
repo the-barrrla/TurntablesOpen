@@ -73,7 +73,9 @@ MODES = ("a", "b")
 MODE_NAMES = {"a": "уже в листе, на рассмотрении", "b": "ждёт Мастера, ещё не в листе", "": ""}
 KIND_NAMES = {"sheet": "Лист героя", "levelup": "Повышение уровня", "prepare": "Подготовка заклинаний",
               "ask": "Вопрос из листа", "action": "Запись в бою", "ref": "Ошибка в справочнике",
-              "edit": "Правка листа", "portrait": "Портрет", "item": "Вещи и деньги"}      # последние три — turntables/hero_lock.py
+              "edit": "Правка листа", "portrait": "Портрет", "item": "Вещи и деньги",      # последние три — turntables/hero_lock.py
+              "pal": "Напарник",                          # выборы уровня — turntables/sidekicks.py
+              "tool": "Инструмент"}                       # ремонт предмета — turntables/break_tools.py
 STATUS_NAMES = {"pending": "ждёт Мастера", "accepted": "принято", "returned": "возвращено на исправление",
                 "rejected": "отклонено", "withdrawn": "отозвано игроком"}
 ROLLBACK_KINDS = ("sheet", "prepare")          # где «Отклонить и откатить» возвращает изменённое
@@ -269,6 +271,11 @@ def submit(ch, items, kind, place, mode, before=None, after=None, name_before=No
         who = ch.get("name", "") + (f" ({ch['owner']})" if ch.get("owner") else "")
         said = "; ".join(head_of(rid))
         _A.log_event(cid, f"✎ {who}: {KIND_NAMES[kind].lower()} ждёт решения Мастера: {said[:300]}", kind="info", gm_only=True)
+    elif cid and kind == "pal":
+        _A.log_event(cid, f"✎ Напарник {ch.get('name', '')}" + (f" ({ch['owner']})" if ch.get("owner") else "") + ": ждёт решения Мастера: "
+                     + "; ".join(p["text"] for p in items)[:300], kind="info", gm_only=True)
+    elif cid and kind == "tool":
+        _A.log_event(cid, f"✎ {ch.get('name', '')}: ждёт решения Мастера: " + "; ".join(p["text"] for p in items)[:300], kind="info", gm_only=True)
     elif cid and kind != "action":        # запись в бою уже оставила такую строку в логе (app.action)
         who = ch.get("name", "") + (f" ({ch['owner']})" if ch.get("owner") else "")
         _A.log_event(cid, f"⚠ Не по правилам — на решение Мастеру: {who}: " + "; ".join(p["text"] for p in items)
@@ -456,7 +463,7 @@ def view(r, chars=None, users=None):
              mode_name=MODE_NAMES.get(r["mode"], ""), status_name=STATUS_NAMES.get(r["status"], r["status"]),
              changes=changes(before, after) if before is not None and after is not None else [],
              can_rollback=r["kind"] in ROLLBACK_KINDS and r["mode"] == "a" and before is not None,
-             held=r["mode"] == "b", allows=r["kind"] in ALLOW_KINDS and bool(items), lock=r["kind"] in hero_lock.KINDS)
+             held=r["mode"] == "b" or r["kind"] == "pal", allows=r["kind"] in ALLOW_KINDS and bool(items), lock=r["kind"] in hero_lock.KINDS)
     d["head"] = d["texts"]
     if d["lock"]:
         return hero_lock.describe(r, d)
@@ -475,7 +482,7 @@ def head_of(rid):
 def safe_next(default):
     """Куда вернуться после решения: только свой адрес (не чужой сайт)."""
     n = request.form.get("next") or ""
-    return n if n.startswith("/") and not n.startswith("//") else default
+    return n if _A.own_path(n) else default
 
 
 def install(a):
@@ -554,7 +561,11 @@ def install(a):
             if r["campaign_id"]:
                 a.log_event(r["campaign_id"], f"{ch['name']}: игрок отозвал вопрос Мастеру: " + "; ".join(head_of(rid))[:300], kind="info", gm_only=True)
             hero_lock.drop(r)
+            if r["kind"] == "tool":
+                a.break_refuse(r)
             db.commit()
+            if request.headers.get("X-Requested-With") == "fetch":
+                return {"ok": True, "text": "Просьба отозвана."}
             flash("Вопрос отозван." + (" Отложенные изменения не применены." if r["mode"] == "b" else ""), "ok")
         return redirect(url_for("character_view", cid=ch["id"]) + "#rulings")
 
@@ -575,9 +586,10 @@ def install(a):
                 if r["campaign_id"] not in camps:
                     continue
                 ch = chars.get(r["character_id"])
-                key = (r["campaign_id"], r["character_id"] or -(r["user_id"] or 0))
+                pal = r["name_after"] if r["kind"] == "pal" else ""          # напарник: своя группа под его именем
+                key = (r["campaign_id"], r["character_id"] or -(r["user_id"] or 0), pal)
                 grp = groups.setdefault(key, {"campaign": camps[r["campaign_id"]], "hero": ch,
-                                              "hero_name": ch["name"] if ch else "Без героя",
+                                              "hero_name": ch["name"] if ch else pal or "Без героя",
                                               "player": (ch["owner"] if ch else users.get(r["user_id"])) or "—",
                                               "player_id": ch["owner_id"] if ch else r["user_id"], "qs": []})
                 grp["qs"].append(view(r))
@@ -610,8 +622,14 @@ def install(a):
         if r["kind"] == "ref" and rv["pts"] and "/" in (rv["pts"][0].get("sec") or ""):     # ошибка в справочнике — к карточке
             sec, _, rid_ = rv["pts"][0]["sec"].partition("/")
             url = url_for("ref_section", sec=sec, rid=rid_)
+        if r["kind"] == "pal":
+            hero, url = r["name_after"] or "", url_for("pal_sheet", nid=jload(r["after"], {}).get("npc") or 0)
+        elif r["kind"] == "tool":
+            url = url_for("party", cid=r["campaign_id"]) + "#breakables"
         tail = f" Комментарий Мастера: {comment}" if comment else ""
         extra = ""
+        if r["kind"] == "tool" and action != "accept":          # чинить или нет — «вернуть на исправление» тут нечего
+            action = "reject"
         if action == "accept":
             if rv["allows"] and ch:
                 for t in rv["texts"]:
@@ -619,6 +637,10 @@ def install(a):
                                " VALUES (?, ?, ?, ?, ?, ?, ?)", (ch["id"], ch["campaign_id"], t, r["id"], a.now(), a.current_user()["id"], int(once)))
             if r["kind"] in ("portrait", "item"):
                 extra = hero_lock.accept(r, ch)
+            elif r["kind"] == "pal":
+                extra = a.pal_decide(r, True)
+            elif r["kind"] == "tool":
+                extra = a.break_allow(r)
             elif r["mode"] == "b" and ch:
                 done, skipped = _move(ch["id"], jload(r["before"], {}), jload(r["after"], {}), r["name_before"], r["name_after"],
                                       note="Принято Мастером: " + texts)
@@ -634,6 +656,10 @@ def install(a):
             if r["kind"] == "ref":
                 word = "принял сообщение об ошибке и поправит"
         elif action == "reject" and (rv["can_rollback"] or rv["held"]):
+            if r["kind"] == "pal":
+                a.pal_decide(r, False)
+            elif r["kind"] == "tool":
+                a.break_refuse(r)
             if rv["can_rollback"] and ch:
                 done, skipped = _move(ch["id"], jload(r["after"], {}), jload(r["before"], {}), r["name_after"], r["name_before"],
                                       note="Откат по решению Мастера: " + texts)
@@ -641,7 +667,7 @@ def install(a):
                 if skipped and done:
                     extra += " Не тронуто (лист с тех пор менялся): " + ", ".join(skipped) + "."
             else:
-                extra = "" if rv["lock"] else " Изменение не применено."
+                extra = "" if rv["lock"] or r["kind"] == "tool" else " Изменение не применено."
                 hero_lock.drop(r)
             status, word = "rejected", "отклонил"
         elif r["kind"] == "ref":

@@ -11,16 +11,24 @@
 Подраса из другой книги, чем сама раса (морской эльф из Mordenkainen), — отдельная строка с ключом «раса/подраса» среди рас.
 Раса под запретом, когда запрещены все её подрасы. Раса, напечатанная в нескольких книгах (also), доступна, пока включена
 хотя бы одна из них. Черту, которую даёт предыстория героя, запрет черт не трогает: её выключают вместе с предысторией.
+
+Архетипы homebrew (turntables/homebrew_archetypes) — наоборот: по умолчанию выключены все, и хранится включённое (ключ hb):
+id книги, если она включена целиком, иначе «класс/подкласс». Книга, включённая целиком, открывает и архетипы, которые в ней появятся.
 """
 import json
 import re
 
 from turntables import class_options
+from turntables import classes_data
 from turntables import dnd_data
 from turntables import homebrew
+from turntables import homebrew_archetypes as archetypes
 from turntables import multiclass
 
+archetypes.casters(dnd_data, classes_data)
+
 RACE_PROBLEM = "Не по правилам кампании — раса выключена Мастером"
+CLASS_PROBLEM = "Не по правилам кампании — класс выключен Мастером"
 SUB_PROBLEM = "Не по правилам кампании — подкласс выключен Мастером"
 BG_PROBLEM = "Не по правилам кампании — предыстория выключена Мастером"
 FEAT_PROBLEM = "Не по правилам кампании — черта выключена Мастером"
@@ -95,8 +103,11 @@ def _guest_subs(race):
 
 
 def sub_book(sub):
+    """Книга подкласса; "" — свой подкласс Мастера."""
+    if sub.get("own"):
+        return ""
     src = sub.get("src") or "PHB"
-    return _BY_SUB_SRC.get(src) or _slug(src)
+    return archetypes.BOOK_IDS.get(src) or _BY_SUB_SRC.get(src) or _slug(src)
 
 
 def sub_key(class_id, sub_id):
@@ -117,9 +128,38 @@ def feat_book(feat):
 
 
 def _all_subs():
+    """Подклассы для настроек: у архетипов homebrew свои переключатели, архивных своих в списке нет."""
     for cls in dnd_data.CLASSES:
         for sub in cls["subclasses"]:
-            yield cls, sub
+            if not is_hb(sub) and not sub.get("off") and not cls.get("off"):
+                yield cls, sub
+
+
+def _archived():
+    """Свои классы и подклассы в архиве мастерской: новым героям их не предлагают нигде."""
+    return ({c["id"] for c in dnd_data.CLASSES if c.get("off")},
+            {sub_key(c["id"], s["id"]) for c in dnd_data.CLASSES for s in c["subclasses"] if s.get("off")})
+
+
+def is_hb(sub):
+    return sub.get("src") in archetypes.BOOK_IDS
+
+
+def _hb_books():
+    """Архетипы homebrew по книгам: {id книги: [(класс, подкласс)]} в порядке книг."""
+    out = {bid: [] for bid in archetypes.BOOK_NAMES}
+    for cls in dnd_data.CLASSES:
+        for sub in cls["subclasses"]:
+            if is_hb(sub):
+                out[sub_book(sub)].append((cls, sub))
+    return {bid: rows for bid, rows in out.items() if rows}
+
+
+def hb_page():
+    """Для настроек кампании: книги homebrew и их архетипы."""
+    return [{"id": bid, "name": archetypes.BOOK_NAMES[bid],
+             "subs": [{"id": sub_key(c["id"], s["id"]), "name": s["name"], "cls_name": c["name"], "desc": s["desc"]}
+                      for c, s in sorted(rows, key=lambda x: (x[0]["name"], x[1]["name"]))]} for bid, rows in _hb_books().items()]
 
 
 def page():
@@ -140,10 +180,12 @@ def page():
         for s, bid in _guest_subs(r):
             items.append({"kind": "race", "id": subrace_key(r["id"], s["id"]), "name": f"{r['name']}: {s['name'][0].lower() + s['name'][1:]}", "en": "",
                           "book": bid, "book_name": book(bid, s["src"], "races"), "cls": "", "cls_name": ""})
+    for c in sorted((c for c in dnd_data.CLASSES if not c.get("off")), key=lambda c: c["name"]):       # класс к книге не привязан: выключается только сам
+        items.append({"kind": "class", "id": c["id"], "name": c["name"], "en": "", "book": "", "book_name": "свой" if c.get("own") else "", "cls": "", "cls_name": ""})
     for cls, s in sorted(_all_subs(), key=lambda x: (x[0]["name"], x[1]["name"])):
         bid = sub_book(s)
         items.append({"kind": "sub", "id": sub_key(cls["id"], s["id"]), "name": s["name"], "en": "", "book": bid,
-                      "book_name": book(bid, s.get("src"), "subs"), "cls": cls["id"], "cls_name": cls["name"]})
+                      "book_name": book(bid, s.get("src"), "subs") if bid else "свой", "cls": cls["id"], "cls_name": cls["name"]})
     for b in sorted(dnd_data.BACKGROUNDS, key=lambda b: b["name"]):
         bid = bg_book(b)
         items.append({"kind": "bg", "id": b["id"], "name": b["name"], "en": b.get("en") or "", "book": bid,
@@ -153,11 +195,11 @@ def page():
         items.append({"kind": "feat", "id": f["id"], "name": f["name"], "en": f.get("en") or "", "book": bid,
                       "book_name": book(bid, f.get("src"), "feats") if bid else "своя", "cls": "", "cls_name": ""})
     rows = sorted(books.values(), key=lambda b: (b["fan"], _ORDER.get(b["id"], 99), b["name"]))
-    return {"rb_books": [b for b in rows if not b["fan"]], "rb_fan": [b for b in rows if b["fan"]], "rb_items": items}
+    return {"rb_books": [b for b in rows if not b["fan"]], "rb_fan": [b for b in rows if b["fan"]], "rb_items": items, "rb_hb": hb_page()}
 
 
 # ---------------------------------------------------------------- хранение
-KEYS = ("books", "races", "subs", "bgs", "feats")
+KEYS = ("books", "races", "classes", "subs", "bgs", "feats")
 VERSION = 2         # в настройке есть варианты расы (of) и подрасы из других книг
 
 
@@ -166,20 +208,20 @@ def _strings(v):
 
 
 def parse(text):
-    """Строка из базы → {"books", "races", "subs", "bgs", "feats"} — множества выключенного."""
+    """Строка из базы → {"books", "races", "classes", "subs", "bgs", "feats"} — множества выключенного."""
     try:
         d = json.loads(text) if text else {}
     except (TypeError, ValueError):
         d = {}
     d = d if isinstance(d, dict) else {}
-    out = {k: _strings(d.get(k)) for k in KEYS}
+    out = {**{k: _strings(d.get(k)) for k in KEYS}, "hb": _strings(d.get("hb"))}
     if d.get("v") != VERSION:       # настройка сохранена до появления вариантов расы: выключенная раса выключает и их
         out["races"] |= {r["id"] for r in dnd_data.RACES if r.get("of") in out["races"]}
     return out
 
 
 def text_of(off):
-    return json.dumps({**{k: sorted(off.get(k) or ()) for k in KEYS}, "v": VERSION}, ensure_ascii=False) if any(off.values()) else ""
+    return json.dumps({**{k: sorted(off.get(k) or ()) for k in KEYS}, **({"hb": sorted(off["hb"])} if off.get("hb") else {}), "v": VERSION}, ensure_ascii=False) if any(off.values()) else ""
 
 
 def from_form(form, old_text):
@@ -189,10 +231,28 @@ def from_form(form, old_text):
     if not form.get("book_rules"):
         return text_of(old)
     out = {}
-    for key, name in (("books", "rb_book"), ("races", "rb_race"), ("subs", "rb_sub"), ("bgs", "rb_bg"), ("feats", "rb_feat")):
+    for key, name in (("books", "rb_book"), ("races", "rb_race"), ("classes", "rb_class"), ("subs", "rb_sub"), ("bgs", "rb_bg"), ("feats", "rb_feat")):
         shown = set(form.get(name + "_shown", "").split())
         out[key] = (old[key] - shown) | (shown - set(form.getlist(name)))
+    out["subs"] -= hb_subs(archetypes.BOOK_NAMES)               # у архетипов homebrew хранится включённое
+    shown = set(form.get("rb_hb_shown", "").split())
+    out["hb"] = _hb_pack((hb_subs(old["hb"]) - shown) | (shown & set(form.getlist("rb_hb"))), old["hb"], shown)
     return text_of(out)
+
+
+def hb_subs(on):
+    """Включённое из базы → ключи «класс/подкласс»."""
+    return {sub_key(c["id"], s["id"]) for bid, rows in _hb_books().items() for c, s in rows if bid in on or sub_key(c["id"], s["id"]) in on}
+
+
+def _hb_pack(keys, was, shown):
+    """Книга, где включено всё, хранится одной записью; книги, которых на сайте сейчас нет, остаются как были."""
+    books, out = _hb_books(), set()
+    for bid, rows in books.items():
+        own = {sub_key(c["id"], s["id"]) for c, s in rows}
+        out |= {bid} if own <= keys and (bid in was or own <= shown) else own & keys
+    known = set(books) | {sub_key(c["id"], s["id"]) for rows in books.values() for c, s in rows}
+    return out | {x for x in was if x not in known}
 
 
 def bans(text):
@@ -214,8 +274,12 @@ def bans(text):
                 if sub_key(c["id"], s["id"]) in off["subs"] or sub_book(s) in off["books"]}
         bgs = {b["id"] for b in dnd_data.BACKGROUNDS if b["id"] in off["bgs"] or bg_book(b) in off["books"]}
         feats = {f["id"] for f in dnd_data.FEATS if f["id"] in off["feats"] or feat_book(f) in off["books"]}
-    return {"books_off": off["books"], "races_off": off["races"], "subs_off": off["subs"], "bgs_off": off["bgs"], "feats_one_off": off["feats"],
-            "races_banned": races, "subs_banned": subs, "bgs_banned": bgs, "feats_banned": feats}
+    hb_on = hb_subs(off["hb"])
+    old_cls, old_subs = _archived()
+    hb_off = hb_subs(archetypes.BOOK_NAMES) - hb_on             # выключены по умолчанию: числом «под запретом» их не считаем
+    return {"hb_on": hb_on, "hb_books": off["hb"] & set(archetypes.BOOK_NAMES), "subs_closed": subs, "classes_off": off["classes"] & set(dnd_data.CLASSES_BY_ID), "classes_banned": off["classes"] | old_cls,
+            "books_off": off["books"], "races_off": off["races"], "subs_off": off["subs"], "bgs_off": off["bgs"], "feats_one_off": off["feats"],
+            "races_banned": races, "subs_banned": subs | hb_off | old_subs, "bgs_banned": bgs, "feats_banned": feats}
 
 
 # ---------------------------------------------------------------- проверки
@@ -227,6 +291,10 @@ def race_off(rules, race_id, sub_id=""):
 def _race_name(race_id, sub_id=""):
     race = dnd_data.RACES_BY_ID[race_id]
     return next((s["name"] for s in race.get("subraces") or [] if s["id"] == sub_id), "") or race["name"]
+
+
+def class_off(rules, class_id):
+    return bool(class_id) and class_id in (rules.get("classes_banned") or ())
 
 
 def sub_off(rules, class_id, sub_id):
@@ -255,7 +323,9 @@ def problems(rules, race, cls, sub, subrace=None, bg=None, data=None):
         out.append((f"{RACE_PROBLEM}: {race['name']}", "race"))
     elif race and subrace and race_off(rules, race["id"], subrace["id"]):
         out.append((f"{RACE_PROBLEM}: {subrace['name']}", "race"))
-    if cls and sub and sub_off(rules, cls["id"], sub["id"]):
+    if cls and class_off(rules, cls["id"]) and not cls.get("off"):          # архив мастерской — не запрет: такой герой в порядке
+        out.append((f"{CLASS_PROBLEM}: {cls['name']}", "class"))
+    if cls and sub and sub_off(rules, cls["id"], sub["id"]) and not sub.get("off"):
         out.append((f"{SUB_PROBLEM}: {sub['name']}", "class"))
     if bg and bg_off(rules, bg["id"]):
         out.append((f"{BG_PROBLEM}: {bg['name']}", "background"))
@@ -273,7 +343,11 @@ def refusal(rules, data, old=None, moved=False, held=None):
     if race_off(rules, race, folk) and not race_off(rules, race) and all((race, folk) != (x.get("race"), x.get("subrace")) for x in (old, held or {})):
         return f"Мастер выключил эту подрасу в кампании: {_race_name(race, folk)}. Выберите другую."
     had = {(c["id"], c["sub"]) for c in multiclass.classes(old)} | {(old.get("class"), old.get("subclass"))}
+    known = {c["id"] for c in multiclass.classes(old)} | {old.get("class"), (held or {}).get("class")}
     for c in multiclass.classes(data):
+        if class_off(rules, c["id"]) and c["id"] not in known:
+            name, gone = dnd_data.CLASSES_BY_ID[c["id"]]["name"], dnd_data.CLASSES_BY_ID[c["id"]].get("off")
+            return f"Мастер убрал этот класс в архив: {name}. Выберите другой." if gone else f"Мастер выключил этот класс в кампании: {name}. Выберите другой."
         if sub_off(rules, c["id"], c["sub"]) and (c["id"], c["sub"]) not in had:
             name = next(s["name"] for s in dnd_data.CLASSES_BY_ID[c["id"]]["subclasses"] if s["id"] == c["sub"])
             return f"Мастер выключил этот подкласс в кампании: {name}. Выберите другой."
@@ -287,8 +361,22 @@ def refusal(rules, data, old=None, moved=False, held=None):
 
 
 def notes(rules):
-    """Строка для раздела ширмы «в этой кампании»: что выключено; "" — ничего."""
-    if not (rules.get("races_banned") or rules.get("subs_banned") or rules.get("bgs_banned") or rules.get("feats_banned")):
+    """Строка для раздела ширмы «в этой кампании»: что выключено и какие архетипы homebrew включены; "" — ничего."""
+    return " ".join(x for x in (_off_note(rules), _hb_note(rules)) if x)
+
+
+def _hb_note(rules):
+    on = rules.get("hb_on") or set()
+    if not on:
+        return ""
+    whole = [archetypes.BOOK_NAMES[b] for b in archetypes.BOOK_NAMES if b in rules["hb_books"]]
+    rest = sorted(f"{c['name']}: {s['name']}" for bid, rows in _hb_books().items() if bid not in rules["hb_books"]
+                  for c, s in rows if sub_key(c["id"], s["id"]) in on)
+    return "Включены архетипы homebrew: " + "; ".join((["книги целиком: " + ", ".join(whole)] if whole else []) + (["отдельно: " + ", ".join(rest)] if rest else [])) + "."
+
+
+def _off_note(rules):
+    if not (rules.get("races_banned") or rules.get("classes_off") or rules.get("subs_closed") or rules.get("bgs_banned") or rules.get("feats_banned")):
         return ""
     parts, names = [], {b["id"]: b["name"] for b in sum((page()[k] for k in ("rb_books", "rb_fan")), [])}
     books = [names[b] for b in sorted(rules["books_off"], key=lambda b: _ORDER.get(b, 99)) if b in names]
@@ -296,10 +384,12 @@ def notes(rules):
         parts.append("книги: " + ", ".join(books))
     if rules["races_off"]:
         parts.append("отдельные расы: " + ", ".join(sorted(it["name"] for it in page()["rb_items"] if it["kind"] == "race" and it["id"] in rules["races_off"])))
+    if rules.get("classes_off"):
+        parts.append("отдельные классы: " + ", ".join(sorted(dnd_data.CLASSES_BY_ID[c]["name"] for c in rules["classes_off"])))
     if rules["subs_off"]:
         parts.append(f"отдельные подклассы: {len(rules['subs_off'])}")
     if rules["bgs_off"]:
         parts.append("отдельные предыстории: " + ", ".join(sorted(it["name"] for it in page()["rb_items"] if it["kind"] == "bg" and it["id"] in rules["bgs_off"])))
     if rules["feats_one_off"]:
         parts.append("отдельные черты: " + ", ".join(sorted(it["name"] for it in page()["rb_items"] if it["kind"] == "feat" and it["id"] in rules["feats_one_off"])))
-    return "Для рас, подклассов, предысторий и черт выключены " + "; ".join(parts) + "."
+    return "Для рас, классов, подклассов, предысторий и черт выключены " + "; ".join(parts) + "."

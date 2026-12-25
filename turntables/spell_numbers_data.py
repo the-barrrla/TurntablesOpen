@@ -1,4 +1,5 @@
-"""Числа заклинаний, сверенные с текстом (23.12.2026): все 514 карточек прочитаны, ошибки разбора исправлены здесь.
+"""Числа заклинаний, сверенные с текстом (23.12.2026): все 514 книжных карточек прочитаны, ошибки разбора исправлены здесь.
+244 заклинания homebrew не разбираются вовсе: их числа заданы целиком в turntables/spell_numbers_homebrew.py.
 
 Разбор по словам (spell_numbers.parse) ловит «невидимый барьер» у «Щита» как состояние «невидимый», не видит трёх стрел
 «Волшебной стрелы» и половины урона, если она сказана другими словами. Состояния по словам не угадываются вовсе:
@@ -18,6 +19,7 @@
   burst   взрыв сверх удара: {save, dmg, dt, up, ft} — цели и всем рядом, попали или нет («Ледяной кинжал», turntables/spell_burst.py);
   each    каждой цели своё число («Множественное полное исцеление» делит 700 хитов).
 """
+from turntables.spell_numbers_homebrew import HB
 
 # состояние, которое заклинание накладывает: (состояние, повторный спасбросок, срок)
 C10 = {"crounds": 10}
@@ -58,10 +60,11 @@ NOBODY = frozenset((
     "skywrite soul-cage speak-with-dead spirit-of-death stone-shape summon-aberration summon-beast summon-celestial summon-construct summon-draconic-spirit summon-elemental summon-fey "
     "summon-fiend summon-greater-demon summon-lesser-demons summon-shadowspawn summon-undead swift-quiver teleportation-circle temple-of-the-gods thaumaturgy tiny-servant "
     "transport-via-plants tree-stride unseen-servant wall-of-force wall-of-sand wall-of-stone wall-of-water "
-).split())
+).split()) | {sid for sid, n in HB.items() if n.get("nobody")}
 
 NO = {"save": "", "half": False, "dmg": "", "dt": "", "up": ""}          # чисел в момент накладывания нет
 LATER, HIT = {"when": "later"}, {"when": "hit"}
+FIRST_ONLY = frozenset({"witch-bolt"})          # круг ячейки усиливает только первый урон: на следующих ходах — обычные кости
 HALF = {"half": True}
 FIX = {
     # ---------- заговоры ----------
@@ -178,6 +181,12 @@ MANY = "bane enthrall jims-glowing-coin incite-greed compulsion mass-suggestion 
 # сколько отметят: свои
 ALLIES = """bless feather-fall aid prayer-of-healing catnap water-breathing water-walk beacon-of-hope mass-healing-word motivational-speech mass-cure-wounds seeming heroes-feast wind-walk animal-shapes holy-aura
 mass-heal telepathic-bond air-bubble""".split()
+# «Удвоенное заклинание» (Книга игрока, с. 102): заклинание нацелено только на одно существо. Окно отмечает одну цель и у этих, но по тексту они
+# не про одно существо: «одно или два», вещь или труп, создание или область, которые потом бьют кого угодно, молния с перескоком, лучи по уровню
+TWIN_NO = frozenset("""acid-splash catapult heat-metal light magic-stone goodberry gentle-repose ceremony chaos-bolt dragons-breath eldritch-blast arcane-hand arcane-sword faithful-hound
+grasping-vine guardian-of-faith spiritual-weapon maximilians-earthen-grasp watery-sphere healing-spirit gaeas-hand blazing-chariot grim-siphon ringstrike stellar-bodies machine-sacrifice""".split())
+# а эти на базовом круге — про одно существо, хотя окно даёт отметить нескольких (цели прибавляет ячейка выше) или числа у них пустые
+TWIN_YES = frozenset("air-bubble arcanists-magic-aura beast-bond beast-sense telepathy true-strike".split())
 
 
 def fixed(sid, n):
@@ -185,6 +194,9 @@ def fixed(sid, n):
     n = dict(n)
     if sid.startswith("own-"):
         return n
+    if sid in HB:
+        blank = {"atk": "", "save": "", "half": False, "dmg": "", "dt": "", "heal": "", "up": "", "cantrip": False, "shape": "", "ft": 0, "cond": ""}
+        return dict(blank, **{k: v for k, v in HB[sid].items() if k != "nobody"})
     n["cond"] = ""
     n.update(FIX.get(sid) or {})
     if sid in COND:

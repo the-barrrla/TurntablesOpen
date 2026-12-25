@@ -13,7 +13,7 @@
 Эффекты fx (все необязательны; значение может быть функцией от контекста c — c.lvl, c.prof, c.str … c.cha):
   skills/expert — владение и компетентность в навыках; saves — владение спасбросками;
   save_or — владение первым из списка, которого ещё нет; all_saves — владение всеми спасбросками;
-  init — добавка к инициативе (характеристика или число); speed, hp_lvl, ac_armor, ac_heavy — числа;
+  init — добавка к инициативе (характеристика или число); speed, hp_lvl (хиты за каждый уровень класса), ac_armor, ac_heavy — числа;
   speed_if — (прибавка к скорости, условие): "no_armor_shield" — без доспеха и щита, "no_heavy" — без тяжёлого доспеха;
   ac_unarmored — (база, [характеристики], можно ли щит); darkvision; dv_plus (+N, если тёмное зрение уже есть, иначе 60);
   senses, move, resist, immune, prof, spell_notes — строки для листа;
@@ -32,7 +32,7 @@
 """
 from types import SimpleNamespace
 
-from turntables import feats_data, multiclass, rest_sets
+from turntables import class_links, feats_data, multiclass, rest_sets
 
 SOURCES = {
     "PHB": "Книга игрока", "DMG": "Руководство Мастера", "SCAG": "Sword Coast Adventurer's Guide",
@@ -168,7 +168,8 @@ PACTS = [
 EB = "Eldritch Blast"
 INVOCATIONS = [
     O("agonizing_blast", "Мучительный взрыв", "+ХАР к урону мистического заряда.", req={"spell": EB},
-      fx={"spell_notes": [lambda c: f"Мистический заряд: +{c.cha} к урону каждого луча (Мучительный взрыв)"]}),
+      fx={"spell_notes": [lambda c: f"Мистический заряд: +{c.cha} к урону каждого луча (Мучительный взрыв)"],
+          "spell_add": [{"key": "agonizing_blast", "name": "Мучительный взрыв", "n": lambda c: max(0, c.cha), "en": [EB]}]}),
     O("armor_of_shadows", "Доспех теней", "«Доспехи мага» на себя неограниченно, без ячейки и компонентов.",
       fx={"notes": {"ac": "Доспехи мага: включите временный эффект после сотворения"}}),
     O("ascendant_step", "Восходящий шаг", "«Левитация» на себя неограниченно, без ячейки.", req={"lvl": 9}),
@@ -359,15 +360,24 @@ TOTEM_ATTUNE = [
     O("elk", "Лось", "В ярости бонусным действием пробегаете сквозь существо: спасбросок СИЛ или ничком и 1к12 + СИЛ дробящего.", "SCAG"),
     O("tiger", "Тигр", "В ярости после 20 фт. по прямой — бонусная атака оружием ближнего боя.", "SCAG"),
 ]
+_storm_dc = lambda c: 8 + c.prof + c.con          # Сл «Ауры бури»      # noqa: E731
 STORM_ENV = [
     O("desert", "Пустыня", "3: аура — огонь 2 (растёт с уровнем) всем в 10 фт. 6: сопротивление огню, поджигаете касанием. "
       "14: реакцией огонь атакующему (половина ЛОВ, растёт).", "XGtE",
-      fx=[{"lvl": 6, "resist": ["огонь (Душа бури)"]}]),
+      fx=[{"lvl": 6, "resist": ["огонь (Душа бури)"]},
+          {"lvl": 14, "react": [dict(key="storm_desert", name="Неистовство бури", need="rage", effect="back", dice=lambda c: str(c.lvl // 2), dt="огнём", save="dex", dc=_storm_dc,
+                                     note="он в вашей ауре, 10 фт.")]}]),
     O("sea", "Море", "3: аура — 1к6 электричеством одной цели (растёт). 6: сопротивление электричеству, плавание и "
       "дыхание под водой. 14: реакцией сбиваете атакующего ничком (СИЛ).", "XGtE",
-      fx=[{"lvl": 6, "resist": ["электричество (Душа бури)"], "move": ["Плавание 30 фт., дышит под водой (Душа бури)"]}]),
+      fx=[{"lvl": 6, "resist": ["электричество (Душа бури)"], "move": ["Плавание 30 фт., дышит под водой (Душа бури)"]},
+          {"lvl": 14, "on_hit": [dict(key="storm_sea", name="Неистовство бури", dice="", when="any", need="rage", need_why="только в ярости", econ="reaction",
+                                      cost=lambda c: f"реакция, цель в 10 фт.: СИЛ Сл {_storm_dc(c)}, провал — сбита с ног",
+                                      save={"ab": "str", "dc": _storm_dc, "cond": "prone", "fail": "сбита с ног"})]}]),
     O("tundra", "Тундра", "3: аура — временные хиты союзникам. 6: сопротивление холоду, замораживаете воду. "
-      "14: реакцией скорость цели 0 (СИЛ).", "XGtE", fx=[{"lvl": 6, "resist": ["холод (Душа бури)"]}]),
+      "14: аура ещё и останавливает одну цель, скорость 0 (СИЛ).", "XGtE",
+      fx=[{"lvl": 6, "resist": ["холод (Душа бури)"]},
+          {"lvl": 14, "act": [dict(key="storm_tundra", name="Неистовство бури", econ="free", effect="none", need="rage", save="str", dc=_storm_dc,
+                                   tmark={"t": "Магический мороз: скорость 0", "rounds": 1, "spd": "-999"}, area="существо в 10 фт.", note="когда включается аура бури")]}]),
 ]
 
 # --------------------------------------------------------------------------
@@ -380,12 +390,15 @@ FAVORED_ENEMIES = [O(i, n, "Преимущество на выслеживани
     ("fiends", "Исчадия"), ("constructs", "Конструкты"), ("monstrosities", "Монстры"), ("celestials", "Небожители"),
     ("undead", "Нежить"), ("plants", "Растения"), ("oozes", "Слизи"), ("fey", "Феи"), ("elementals", "Элементали"),
     ("humanoids", "Две гуманоидные расы"), ("humanoids2", "Ещё две гуманоидные расы"))]
+FAVORED_ENEMIES += [O(i, n, "Преимущество на выслеживание и знания о них; язык одного из них. Архетип «Истребитель вампиров».", src="MHH", fx=_fe_note, req={"lvl": 3, "sub": "vampire_slayer"})
+                    for i, n in (("hags", "Карги"), ("lycanthropes", "Ликантропы"))]
 _ft_note = {"notes": {"ab:int": "в избранной местности — двойной бонус мастерства, если владеете навыком",
                       "ab:wis": "в избранной местности — двойной бонус мастерства, если владеете навыком"}}
 FAVORED_TERRAINS = [O(i, n, "Двойной бонус мастерства к проверкам ИНТ и МДР с навыком, связанным с местностью; "
                       "в путешествии не замедляетесь, не теряетесь, начеку, лучше ищете еду и следы.", fx=_ft_note)
                     for i, n in (("arctic", "Арктика"), ("swamp", "Болота"), ("mountain", "Горы"), ("forest", "Леса"),
                                  ("grassland", "Луга"), ("coast", "Побережье"), ("underdark", "Подземье"), ("desert", "Пустыня"))]
+FAVORED_TERRAINS.append(O("city", "Город", "Двойной бонус мастерства к проверкам ИНТ и МДР с навыком, связанным с городом. Архетип «Скаут Зобека».", src="MHH", fx=_ft_note, req={"sub": "zobeck_scout"}))
 
 HUNTER_PREY = [
     O("colossus", "Убийца колоссов", "Раз в ход +1к8 урона оружием, если у цели не полные хиты.",
@@ -413,7 +426,8 @@ PRIMAL_COMPANION = [
     O("sea", "Зверь моря", "Амфибия, плавание 60 фт.; укус захватывает цель.", "TCoE"),
     O("sky", "Зверь неба", "Полёт 60 фт., хиты 4 + 4 × уровень; облёт без атак по возможности.", "TCoE"),
 ]
-DRAKE_TYPES = [O(i, n, f"Урон дрейка и сопротивление — {d}; выбирается при призыве, можно сменить.", "FToD")
+DRAKE_TYPES = [O(i, n, f"Урон дрейка и сопротивление — {d}; выбирается при призыве, можно сменить.", "FToD",
+                 fx=[{"lvl": 7, "resist": [f"{d} (Единство клыков и чешуи, пока дрейк призван)"]}])
                for i, n, d in (("acid", "Кислота", "кислота"), ("cold", "Холод", "холод"), ("fire", "Огонь", "огонь"),
                                ("lightning", "Электричество", "электричество"), ("poison", "Яд", "яд"))]
 
@@ -425,7 +439,8 @@ DRAGON_COLORS = [("black", "Чёрный", "кислота"), ("blue", "Сини
                  ("green", "Зелёный", "яд"), ("red", "Красный", "огонь"), ("silver", "Серебряный", "холод"),
                  ("white", "Белый", "холод")]
 DRAGON_ANCESTORS = [O(i, n, f"Вид урона — {d}. С 6 ур. +ХАР к урону этого вида и сопротивление ему за 1 единицу.",
-                      fx=[{"lvl": 6, "spell_notes": [lambda c, d=d: f"Урон ({d}): +{c.cha} к одному броску урона заклинания (Родство со стихией)"]}])
+                      fx=[{"lvl": 6, "spell_notes": [lambda c, d=d: f"Урон ({d}): +{c.cha} к одному броску урона заклинания (Родство со стихией)"],
+                           "spell_add": [{"key": "elemental_affinity", "name": "Родство со стихией", "n": lambda c: max(0, c.cha), "dts": [d], "one": "roll"}]}])
                     for i, n, d in DRAGON_COLORS]
 
 DIVINE_AFFINITY = [
@@ -437,9 +452,15 @@ DIVINE_AFFINITY = [
       fx={"always": {1: ["Protection from Evil and Good"]}}),
 ]
 LUNAR_PHASE = [
-    O("full", "Полнолуние", "Свет и исцеление: дары полной луны (меняется после долгого отдыха).", "SotDQ"),
-    O("new", "Новолуние", "Тьма и скрытность: дары новой луны (меняется после долгого отдыха).", "SotDQ"),
-    O("crescent", "Полумесяц", "Перемены и превращения: дары полумесяца (меняется после долгого отдыха).", "SotDQ"),
+    O("full", "Полнолуние", "Свет и исцеление: дары полной луны (меняется после долгого отдыха).", "SotDQ",
+      fx=[{"lvl": 14, "stance": [dict(key="lunar_light", name="Лунный свет", feat="Лунное усиление", econ="bonus",
+                                      note="яркий свет 10 фт. и тусклый ещё 10; в ярком вам и выбранным существам — преимущество на Расследование и Восприятие")]}]),
+    O("new", "Новолуние", "Тьма и скрытность: дары новой луны (меняется после долгого отдыха).", "SotDQ",
+      fx=[{"lvl": 14, "adv": {"sk:stealth": "Лунное усиление"},
+           "stance": [dict(key="lunar_dark", name="Во тьме новолуния", feat="Лунное усиление", econ="free", rf="hitdis:all",
+                           note="пока вы во тьме: атаки по вам — с помехой")]}]),
+    O("crescent", "Полумесяц", "Перемены и превращения: дары полумесяца (меняется после долгого отдыха).", "SotDQ",
+      fx=[{"lvl": 14, "resist": ["некротический, излучение (Лунное усиление)"]}]),
 ]
 GENIE_KINDS = [
     O("dao", "Дао", "Земля: урон «Гнева гения» дробящий, сопротивление дробящему.", "TCoE",
@@ -488,8 +509,8 @@ TRANSMUTER_STONE = [
 ]
 ARMOR_MODEL = [
     O("guardian", "Страж", "Громовые перчатки: 1к8 звуком, у цели помеха на атаки не по вам. Защитное поле: "
-      "бонусным действием временные хиты = уровень, ИНТ раз за долгий отдых. Модель меняется на коротком или долгом отдыхе.",
-      "TCoE", fx={"res": [("armorer_field", "Защитное поле", lambda c: _m1(c.int), "long")],
+      "бонусным действием временные хиты = уровень, столько раз за долгий отдых, каков бонус мастерства. Модель меняется на коротком или долгом отдыхе.",
+      "TCoE", fx={"res": [("armorer_field", "Защитное поле", lambda c: c.prof, "long")],          # по бонусу мастерства, не по Интеллекту («Котёл Таши», с. 16)
                   "attacks": [{"name": "Громовые перчатки", "damage": "1к8", "dtype": "звук", "ability": "int",
                                "note": "попадание — помеха цели на атаки не по вам"}]}),
     O("infiltrator", "Лазутчик", "Метатель молний: 1к6 электричеством, 90/300 фт., раз в ход +1к6. Заряженные шаги: "
@@ -596,7 +617,7 @@ VARIANTS = {
 DWARF_TOOLS = [O(i, n, f"Владение: {n.lower()}.", fx={"prof": [n]}) for i, n in (
     ("smith", "Инструменты кузнеца"), ("brewer", "Инструменты пивовара"), ("mason", "Инструменты каменщика"))]
 ELEMENTS = [O(i, n, f"Ваши заклинания игнорируют сопротивление урону ({d}), единицы на костях этого урона считаются двойками.",
-              fx={"spell_notes": [f"Урон ({d}): сопротивление не действует, «1» на кости — «2» (Стихийный адепт)"]})
+              fx={"spell_notes": [f"Урон ({d}): сопротивление не действует, «1» на кости — «2» (Стихийный адепт)"], "pierce": [{"when": "spell", "dt": d}]})
             for i, n, d in (("acid", "Кислота", "кислота"), ("cold", "Холод", "холод"), ("fire", "Огонь", "огонь"),
                             ("lightning", "Электричество", "электричество"), ("thunder", "Звук", "звук"))]
 SIX_CLASSES = ["bard", "cleric", "druid", "sorcerer", "warlock", "wizard"]
@@ -882,10 +903,12 @@ for _k, _s in OPTIONS.items():
 # ==========================================================================
 # Сбор выборов и эффектов
 # ==========================================================================
-def context(level, mods, hero=None):
+def context(level, mods, hero=None, cid="", sid="", got=None):
     """Числа для эффектов умения: level — уровень класса, hero — уровень героя (от него бонус мастерства), если он другой."""
     m = dict(mods or {})
-    return SimpleNamespace(lvl=level, prof=2 + ((hero or level) - 1) // 4, **{a: m.get(a, 0) for a in ("str", "dex", "con", "int", "wis", "cha")})
+    got = got if isinstance(got, dict) else {}
+    pick = lambda k: next((x for x in got.get(k) or () if isinstance(x, str)), "")          # что выбрано в наборе: c.pick("hb_element")      # noqa: E731
+    return SimpleNamespace(pick=pick, lvl=level, cid=cid or "", sid=sid or "", prof=2 + ((hero or level) - 1) // 4, **{a: m.get(a, 0) for a in ("str", "dex", "con", "int", "wis", "cha")})
 
 
 def _ev(v, c):
@@ -899,12 +922,13 @@ def _ev(v, c):
     return v
 
 
-NUM_KEYS = {"init", "speed", "hp_lvl", "ac_armor", "ac_heavy", "ac_dual", "ac_twin", "ac_light", "darkvision", "dv_plus"}   # [(источник, значение)]
-LIST_KEYS = {"skills", "expert", "saves", "save_or", "senses", "move", "resist", "immune", "prof", "spell_notes",
-             "ac_unarmored", "res", "cantrips", "weapons", "attacks", "spell_list"}
+NUM_KEYS = {"init", "speed", "hp_lvl", "ac_armor", "ac_heavy", "ac_dual", "ac_twin", "ac_light", "ac_noshield", "ac_in_light", "ac_min", "inf_plus", "form_pts", "quick_shape", "darkvision", "dv_plus"}   # [(источник, значение)]
+LIST_KEYS = {"sneak_dt", "half_any", "steady", "up_skills", "light", "skills", "expert", "saves", "save_or", "senses", "move", "resist", "immune", "prof", "spell_notes",
+             "ac_unarmored", "res", "cantrips", "weapons", "attacks", "spell_list", "mate", "quiet_armor", "own_die"}
 DICT_KEYS = {"notes", "adv", "always", "innate", "expanded", "check_add"}
 # механика умений: список описаний, у каждого — откуда оно (src)
-MECH_KEYS = {"on_hit", "stance", "react", "act", "pool", "trigger", "hd"}       # hd — кости хитов в чертах (feat_dice.py)
+MECH_KEYS = {"on_hit", "stance", "react", "act", "pool", "trigger", "hd", "aura", "crits", "spell_add", "tags", "shapes", "pierce", "rest",
+             "sneak_if", "healed", "evasion", "tool2", "die_up"}       # hd — кости хитов в чертах (feat_dice.py), aura — auras.py
 
 
 def empty_fx():
@@ -925,6 +949,8 @@ def merge_fx(acc, fx, c, label):
                 acc.setdefault("spells_cast", {}).setdefault(n.lower(), []).extend(ways)
         elif k == "cast_always":
             acc.setdefault("cast_always", []).extend(v)
+        elif k == "instead":            # «вместо «Порчи» — «Мрачное поглощение»»: какое всегда подготовленное заклинание чем заменено
+            acc.setdefault("instead", {}).update({old.lower(): new for old, new in v.items()})
         elif k == "speed_if":
             acc.setdefault("speed_if", []).append((label, v[0], v[1]))
         elif k == "spells":
@@ -976,10 +1002,29 @@ def merge_fx(acc, fx, c, label):
             acc[k] = v
 
 
+def _instead(acc):
+    """Выбранные замены доменных заклинаний: новое встаёт на место прежнего, на том же уровне и с той же подписью."""
+    new = acc.get("instead")
+    if new:
+        acc["always"] = {lv: [new.get(str(n).lower(), n) for n in names] for lv, names in (acc.get("always") or {}).items()}
+        src = acc.setdefault("always_src", {})
+        src.update({to.lower(): src[old] for old, to in new.items() if old in src})
+
+
 def _fx_list(fx):
     if not fx:
         return []
     return fx if isinstance(fx, list) else [fx]
+
+
+def hp_web(fx, at=0):
+    """«Хиты за каждый уровень» для конструктора: [[с какого уровня, число или запись формулы]] (запись — forge_rules.PerLevel)."""
+    out = []
+    for one in _fx_list(fx):
+        v = one.get("hp_lvl")
+        if v:
+            out.append([max(at, one.get("lvl") or 0), v if isinstance(v, int) else getattr(v, "web", None) or {"by": [v(context(n, {})) for n in range(1, 21)]}])
+    return out
 
 
 def item_req_ok(item, ctx_info):
@@ -991,9 +1036,11 @@ def item_req_ok(item, ctx_info):
         return False
     if req.get("spell") and req["spell"] not in ctx_info["spells_en"]:
         return False
-    if req.get("hex") and not ("Hex" in ctx_info["spells_en"] or ctx_info["sub"] == "hexblade"):
+    if req.get("hex") and not ("Hex" in ctx_info["spells_en"] or class_links.kin(ctx_info["sub"]) == "hexblade"):
         return False
-    if req.get("sub") and ctx_info["sub"] != req["sub"]:
+    if req.get("chosen") and req["chosen"][1] not in ctx_info["choices"].get(req["chosen"][0], []):          # только к своему типу стрелка
+        return False
+    if req.get("sub") and class_links.kin(ctx_info["sub"]) != req["sub"]:
         return False
     return True
 
@@ -1022,7 +1069,7 @@ def gather(data, cls_id, sub_id, level, mods, features, spells_en=(), groups=Non
     raw = data.get("choices") if isinstance(data.get("choices"), dict) else {}
 
     def one_who(cid, sid, lvl, key=""):
-        return SimpleNamespace(cid=cid, level=lvl, key=key, c=context(lvl, mods, level),
+        return SimpleNamespace(cid=cid, level=lvl, key=key, c=context(lvl, mods, level, cid, sid, raw),
                                info={"level": lvl, "choices": raw, "spells_en": set(spells_en), "sub": sid}, replaced=set())
     hero = one_who(cls_id, sub_id, level)
     whos = [(one_who(c_, s_, l_, c_), rows) for c_, s_, l_, rows in groups or []]
@@ -1058,10 +1105,12 @@ def gather(data, cls_id, sub_id, level, mods, features, spells_en=(), groups=Non
         cls_id, key = w.cid, multiclass.choice_key(p["set"], w.cid, first) if w.key else p["set"]
         owner.setdefault(key, w)
         s = slots.setdefault(key, {"n": 0, "only": None, "from": []})
-        if p["n"] is None or s["n"] is None:
+        by_ab = (OPTIONS.get(p["set"]) or {}).get("n_ab")          # столько, каков модификатор характеристики: «Улучшение оболочки»
+        n = max(1, (mods or {}).get(by_ab, 0)) if by_ab else p["n"]
+        if n is None or s["n"] is None:
             s["n"] = None
         else:
-            s["n"] += p["n"]
+            s["n"] += n
         if p.get("only") and p.get("free_for") != cls_id:
             s["only"] = (s["only"] or set()) | set(p["only"])
         if src not in s["from"]:
@@ -1121,12 +1170,14 @@ def gather(data, cls_id, sub_id, level, mods, features, spells_en=(), groups=Non
                     if not one.get("lvl") or w.level >= one["lvl"]:
                         put(one, w, it["name"])
         elif spec["type"] == "skill":
-            key = "expert" if spec.get("mode") == "expert" else "skills"
+            key = {"expert": "expert", "up": "up_skills"}.get(spec.get("mode"), "skills")          # up — владение, а если уже есть — удвоенный бонус
             put({key: vals}, w, spec["name"])
         elif spec["type"] == "weapon":
             put({"weapons": vals}, w, spec["name"])
             if set_id == "kensei_weapon":
                 fx.setdefault("kensei", []).extend(vals)
+    for acc in [fx] + [one["fx"] for one in by.values()]:
+        _instead(acc)
     out = {"slots": slots, "fx": fx, "chosen": chosen, "replaced": replaced}
     if by:
         out.update(by=by, lvl_of=lvl_of, set_of={k: w.key for k, w in owner.items()})
@@ -1150,7 +1201,7 @@ def client_options(spell_info=None):
     for k, s in OPTIONS.items():
         d = {"name": s["name"], "type": s["type"]}
         for key in ("mode", "from", "level", "classes", "school", "ritual", "book", "names", "filter", "optional", "swap",
-                    "class_from", "rest"):
+                    "class_from", "class_all", "rest", "n_ab"):
             if key in s:
                 d[key] = s[key]
         if s["type"] == "opt":
@@ -1161,7 +1212,7 @@ def client_options(spell_info=None):
                     for p in one.get("picks", []):
                         picks.append(dict(p, lvl=max(p.get("lvl") or 0, one.get("lvl") or 0) or None))
                 d["items"].append({"id": it["id"], "name": it["name"], "desc": it["desc"], "src": it["src"],
-                                   "req": it.get("req") or {}, "picks": picks, "replaces": it.get("replaces", []),
+                                   "req": it.get("req") or {}, "picks": picks, "replaces": it.get("replaces", []), "hp": hp_web(it.get("fx")),
                                    "spells": spell_info(it.get("fx")) if spell_info else {}})
         out[k] = d
     return out

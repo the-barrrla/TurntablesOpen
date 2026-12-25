@@ -1,0 +1,27 @@
+/* Печать карты мира (templates/map_print.html): шапка с настройками на экране, на бумагу уходят только листы. Страница не берёт
+   темы сайта: бумага белая всегда. */
+* { box-sizing: border-box; }
+body { margin: 0; background: #5b5750; font: 16px/1.4 system-ui, sans-serif; color: #1c1813; }
+.mpr-top { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; padding: 12px 20px; background: #f4efe4; box-shadow: 0 2px 12px rgba(0, 0, 0, .35); }
+.mpr-top label { display: grid; gap: 4px; font-size: 14px; font-weight: 600; }
+.mpr-top select, .mpr-go, .mpr-back { min-height: 44px; padding: 0 14px; border: 1px solid #b9ad97; border-radius: 8px; background: #fff; color: inherit; font: inherit; }
+.mpr-back { display: inline-flex; align-items: center; text-decoration: none; }
+.mpr-go { border-color: transparent; background: #7a3b1c; color: #fff; font-weight: 700; cursor: pointer; }
+.mpr-go:disabled { opacity: .5; cursor: default; }
+.mpr-top :focus-visible { outline: 3px solid #2f6fb5; outline-offset: 2px; }
+.mpr-state { align-self: center; font-size: 14px; }
+main { display: grid; grid-template-columns: repeat(var(--n, 1), max-content); justify-content: center; gap: 16px; padding: 24px; }
+.mpr-sheet { position: relative; flex: none; background: #fff; box-shadow: 0 6px 24px rgba(0, 0, 0, .4); }
+.mpr-win { position: absolute; overflow: hidden; }
+.mpr-win img { position: absolute; max-width: none; }
+.mpr-n { position: absolute; left: 8mm; bottom: 2mm; font-size: 9px; color: #6b6255; }
+.mpr-spot { position: absolute; transform: translate(-50%, 1.4mm); padding: 0 1mm; border-radius: 1mm; background: rgba(255, 255, 255, .82); font: 600 9pt system-ui, sans-serif; white-space: nowrap; }
+.mpr-spot::before { content: ""; position: absolute; left: 50%; top: -1.9mm; width: 2mm; height: 2mm; border: .4mm solid #fff; border-radius: 50%; background: #a3352a; transform: translateX(-50%); }
+@media screen { .mpr-sheet { zoom: var(--z, 1); } }
+@media print {
+  body { background: none; }
+  .mpr-top { display: none; }
+  main { display: block; padding: 0; }
+  .mpr-sheet { box-shadow: none; break-after: page; break-inside: avoid; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .mpr-sheet:last-child { break-after: auto; }
+}

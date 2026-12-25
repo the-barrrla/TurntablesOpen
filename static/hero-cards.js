@@ -42,7 +42,12 @@
   }
 
   /* ---------- стороны карточки ---------- */
-  const back = sign => '<div class="hc-back"><i class="hc-rim"></i><i class="hc-rings"></i><span class="hc-sign">' + (sign || '') + '</span></div>';
+  // Рубашка кампании (id — turntables/session_zero.py, BACKS): «Решётка» нарисована стилями, остальные — картинкой static/backs/<id>.svg,
+  // и знак кампании лежит на них в двух медальонах, сверху и снизу.
+  const HERE = document.currentScript ? document.currentScript.src : '';
+  const back = (sign, id) => /^[a-z]+$/.test(id || '') && id !== 'lattice' && HERE
+    ? '<div class="hc-back is-art"><img src="' + esc(new URL('backs/' + id + '.svg', HERE).href) + '" alt=""><span class="hc-sign">' + (sign || '') + '</span><span class="hc-sign is-low">' + (sign || '') + '</span></div>'
+    : '<div class="hc-back"><i class="hc-rim"></i><i class="hc-rings"></i><span class="hc-sign">' + (sign || '') + '</span></div>';
   const unknown = () => '<div class="hc-face hc-unknown"><i class="hc-rim"></i><div class="hc-art"><b>?</b></div>' +
     '<div class="hc-text"><b class="hc-name">???</b><span class="hc-race">Неизвестный герой</span></div></div>';
   function hero(h) {
@@ -61,11 +66,11 @@
     return 'translate(' + (b.left + b.width / 2 - a.left - a.width / 2).toFixed(1) + 'px,' + (b.top + b.height / 2 - a.top - a.height / 2).toFixed(1) + 'px) scale(' + s.toFixed(3) + ')';
   }
 
-  async function play(stage, dim, c, sign) {
+  async function play(stage, dim, c, sign, look) {
     const reveal = c.kind !== 'join', quiet = H.reduced(), ms = H.ms;
     const card = document.createElement('div');
     card.className = 'hc-card' + (reveal ? ' is-reveal' : '') + (c.hero ? '' : ' is-veiled');
-    card.innerHTML = '<div class="hc-flip"><div class="hc-side hc-a">' + (reveal ? unknown() : back(sign)) + '</div>' +
+    card.innerHTML = '<div class="hc-flip"><div class="hc-side hc-a">' + (reveal ? unknown() : back(sign, look)) + '</div>' +
       '<div class="hc-side hc-b">' + (c.hero ? hero(c.hero) : unknown()) + '</div></div>';
     stage.append(card);
     const flip = card.firstChild;
@@ -102,7 +107,7 @@
     const stage = el.querySelector('.hc-stage'), dim = el.querySelector('.hc-dim');
     for (const c of d.cards) {
       if (!el.isConnected) break;
-      await play(stage, dim, c, d.sign);
+      await play(stage, dim, c, d.sign, d.back);
     }
     d.cards.forEach(landed);        // сцену оборвали — ячейки всё равно открываются
   }
@@ -132,7 +137,7 @@
           some.forEach(landed);
         }
       }
-      if (shown.length) FX.scene('hero-cards', {cards: shown, sign: pack.sign, force: calm});
+      if (shown.length) FX.scene('hero-cards', {cards: shown, sign: pack.sign, back: pack.back, force: calm});
       return true;
     },
     dress

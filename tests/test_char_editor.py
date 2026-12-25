@@ -38,7 +38,7 @@ block = lambda name: re.search(rf'^  function {name}\(\) {{.*?^  }}$', page, re.
 js = '\n'.join([one('D'), 'const SPELLS = [], SPI = {}, st = {spell_ids: [], prepared_ids: []}; let now;',
                 'const cls = () => now, subcls = () => null, mod = v => Math.floor((v - 10) / 2), spellExtras = () => ({always: []}), givenSpells = () => new Set();',
                 'const scores = () => ({str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10});',
-                *map(one, ('PREP', 'prepList', 'spellShort', 'spellLater')), *map(block, ('prepLimit', 'maxSpellLevel', 'spellStatus')),
+                *map(one, ('PREP', 'isWizard', 'prepId', 'prepList', 'spellShort', 'spellLater')), *map(block, ('prepLimit', 'maxSpellLevel', 'spellStatus')),
                 'const out = {later: [], need: []};',
                 'for (const c of D.classes) for (st.level = 1; st.level <= 20; st.level++) { now = c; const sp = spellStatus();',
                 '  if (spellLater(sp)) out.later.push(c.id + st.level); else if (sp && !spellShort(sp)) out.need.push(c.id + st.level); }',

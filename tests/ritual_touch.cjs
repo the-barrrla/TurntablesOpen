@@ -6,7 +6,8 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
 const read = name => fs.readFileSync(path.join(__dirname, '../static', name), 'utf8');
-const INTROS = ['stars', 'glass', 'map', 'circle', 'tavern', 'beacons', 'loom', 'gate', 'lake', 'forest', 'forge', 'cauldron', 'dragon', 'ship'];
+const INTROS = ['stars', 'glass', 'map', 'circle', 'tavern', 'beacons', 'loom', 'gate', 'lake', 'forest', 'forge', 'cauldron', 'dragon', 'ship',
+  'orrery', 'phoenix', 'clock', 'mirror', 'giant', 'sands'];
 
 // холст: любые вызовы проходят, градиенты принимают остановки цвета
 const paint = () => new Proxy({}, {get: (target, key) => {

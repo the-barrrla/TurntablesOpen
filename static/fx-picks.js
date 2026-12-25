@@ -38,6 +38,24 @@
     // сцены ран на телевизоре (static/fx-wounds.js), ElevenLabs, 22.12.2026: удар в записи — на 1,3 с, когда вспыхивает рана на силуэте.
     // Выбраны по замерам, другие записи — в лаборатории, «Что нового»
     shock: ['blow', -9.5, 0, true], 'shock-daze': ['dazed', -12.2, 0, true], wound: ['scar', -11.8, 0, true],
+    // «Сцены за столом» на телевизоре (static/tv-stage.js), ElevenLabs, 24.12.2026. Появление врага: удары на 0,45 и 1,25 с, главный — на 2,7 с,
+    // вместе с голосом существа; прибытие раскрывается на 2,1 с; часы беды бьют второй раз на 2,6 с, полный круг — на 3,4 с.
+    // Собраны из слоёв — docs/proposals/sounds-ai/tools/eleven_stage.py
+    'stage-foe-dragon': ['stage-foe-dragon', -11.3, 0, true], 'stage-foe-beast': ['stage-foe-beast', -10.7, 0, true], 'stage-foe-crawl': ['stage-foe-crawl', -12.3, 0, true],
+    'stage-foe-mind': ['stage-foe-mind', -11.4, 0, true], 'stage-foe-deep': ['stage-foe-deep', -12.1, 0, true], 'stage-foe-giant': ['stage-foe-giant', -12.2, 0, true],
+    'stage-foe-fiend': ['stage-foe-fiend', -9.6, 0, true], 'stage-foe-dead': ['stage-foe-dead', -10.8, 0, true], 'stage-foe-holy': ['stage-foe-holy', -13.7, 0, true],
+    'stage-foe-fey': ['stage-foe-fey', -12.7, 0, true], 'stage-foe-iron': ['stage-foe-iron', -11.1, 0, true], 'stage-foe-storm': ['stage-foe-storm', -9.6, 0, true],
+    'stage-foe-folk': ['stage-foe-folk', -10.9, 0, true],
+    'stage-arrive': ['stage-arrive', -16.9, 0, true], 'stage-doom': ['stage-doom', -13.8, 0, true], 'stage-doom-full': ['stage-doom-full', -12.8, 0, true],
+    // предмет сломан (static/fx-smash.js): готовые записи добиваний, удар в каждой — на 1,5 с сцены
+    'stage-smash-wood': ['fin-stool', -10.2, 1.18, true], 'stage-smash-stone': ['fin-rubble', -10.6, 1.28, true], 'stage-smash-glass': ['shatter-1', -16.3, 1.5, true],
+    'stage-smash-metal': ['fin-bash', -14.6, 1.48, true], 'stage-smash-cloth': ['fin-cut', -14, 1.42, true],
+    'stage-timer': ['stage-timer', -20.3], 'stage-tick': ['stage-tick', -18.4],
+    'stage-over-candle': ['stage-over-candle', -16.7, 0, true], 'stage-over-glass': ['stage-over-glass', -15.2, 0, true], 'stage-over-fuse': ['stage-over-fuse', -10.8, 0, true],
+    'stage-over-flood': ['stage-over-flood', -15.2, 0, true], 'stage-over-dawn': ['stage-over-dawn', -16.1, 0, true],
+    'stage-voice-ghost': ['stage-voice-ghost', -19.3, 0, true], 'stage-voice-hell': ['stage-voice-hell', -19.1, 0, true], 'stage-voice-holy': ['stage-voice-holy', -19.0, 0, true],
+    'stage-voice-wild': ['stage-voice-wild', -18.7, 0, true], 'stage-voice-deep': ['stage-voice-deep', -18.9, 0, true],
+    'stage-fallen': ['stage-fallen', -14.8, 0, true], 'stage-credits': ['stage-credits', -17.0, 0, true],
     // простой на телевизоре (static/downtime-tv.js), ElevenLabs, 22.12.2026: город, огонёк в окне, ячейка броска, итоги, полёт дней и утро.
     // Полёт дней собран из нот «огонька» и кончается там, где вступает утро. Выбраны по замерам, другие записи — в лаборатории, «Что нового»
     downtime: ['downtime', -17.8], 'downtime-fly': ['downtime-fly', -19.3, 0, true], 'downtime-end': ['downtime-end', -18, 0, true],
@@ -88,6 +106,7 @@
     'fin-breath-lightning': ['fin-breath-lightning', -14.5, 0, true], 'fin-breath-thunder': ['fin-breath-thunder', -13.5, 0, true], 'fin-breath-necrotic': ['fin-breath-necrotic', -12.9, 0, true], 'fin-breath-radiant': ['fin-breath-radiant', -13.5, 0, true],
     'fin-breath-force': ['fin-breath-force', -11.9, 0, true], 'fin-breath-psychic': ['fin-breath-psychic', -12.8, 0, true], 'fin-grapple': ['fin-grapple', -10.6, 0, true], 'fin-dart': ['fin-dart', -9.1, 0, true],
     // </финалы ElevenLabs>
+    valhalla: ['valhalla', -14.1, 0, true],      // рог и ответ рога, «Воины Валгаллы» (static/valhalla.js): волны на 1,3, 2,0 и 2,7 с
     'quest-seal': ['sealed', -16.3], 'dmg-sp-divine-smite': ['smite', -7.1],
     'card-flip-legendary': ['legend', -12],
     session: ['reveal', -15.3], 'session-end': ['finale', -17.6], 'rest-long': ['nocturne', -15.2],
@@ -359,9 +378,9 @@
   // заранее скачать файлы нового набора (браузер их кэширует; раскладываются в звук только при первом проигрывании)
   function prefetch() {
     if (FX.soundSet() !== 'new' || (navigator.connection && navigator.connection.saveData)) return;
-    // звуки финалов нужны только там, где бьют врагов: на странице боя и на телевизоре, звуки простоя — только на телевизоре. Остальным — по требованию
+    // звуки финалов нужны только там, где бьют врагов: на странице боя и на телевизоре, звуки простоя и сцен за столом — только на телевизоре. Остальным — по требованию
     var fight = window.TV || doc.querySelector('.combat-table');
-    var names = {}; Object.keys(FILES).forEach(function (k) { if (!fight && /^fin-/.test(k) || !window.TV && /^downtime/.test(k)) return; (typeof FILES[k][0] === 'string' ? [FILES[k]] : FILES[k]).forEach(function (f) { names[f[0]] = 1; }); });
+    var names = {}; Object.keys(FILES).forEach(function (k) { if (!fight && /^fin-/.test(k) || !window.TV && /^(downtime|stage-)/.test(k)) return; (typeof FILES[k][0] === 'string' ? [FILES[k]] : FILES[k]).forEach(function (f) { names[f[0]] = 1; }); });
     // удары нужны там, где карточки героев: оружие и виды урона — всем, заклинания, дыхание и ловушки заранее — бою и телевизору, остальным по требованию
     if (fight || doc.querySelector('[data-fx-key]')) Object.keys(HITS).forEach(function (k) { if (fight || !/^dmg-(sp|breath|env|trap)/.test(k)) HITS[k][0].forEach(function (f) { names[f[0]] = 1; }); });
     Object.keys(names).forEach(function (n, i) { setTimeout(function () { load(n).catch(function () { delete bytes[n]; }); }, 300 * i); });

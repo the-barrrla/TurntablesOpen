@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{# «Карта по кускам»: порванные карты кампании (turntables/torn_map.py → torn_maps). Игроку — только те, от которых у отряда что-то есть #}
+{% block title %}Карта по кускам{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('charwin.css') }}">{% endblock %}
+{% block live_cid %}{{ c.id }}{% endblock %}
+{% block content %}
+<section class="charwin cw2 turn-win trm" id="trm-list" data-live data-cid="{{ c.id }}">
+  <header class="cw-head"><div class="cw-headline"><h1>{{ icon('u-map') }} Карта по кускам {{ help_q('torn') }}</h1></div>
+    <div class="cw-head-acts"><a class="btn btn-ghost" href="{{ url_for('party', cid=c.id) }}">{{ icon('u-chev-l') }} К отряду</a>
+      {% if is_admin %}<a class="btn" href="{{ url_for('torn_new', cid=c.id) }}">{{ icon('u-plus') }} Порвать карту</a>{% endif %}</div></header>
+  <div class="cw-main">
+    {% if rows %}
+    <ul class="trm-cards">
+      {% for r in rows %}
+      <li><a href="{{ r.url }}"><span class="trm-card-pic">{% if r.img %}<img src="{{ r.img }}" alt="" loading="lazy">{% else %}{{ icon('u-map') }}{% endif %}</span>
+        <b>{{ r.title }}{% if r.hid %} <span class="trm-hid" title="Название скрыто от игроков">{{ icon('u-eye-off') }}</span>{% endif %}</b><small{% if r.done or r.ready %} class="ok"{% endif %}>{{ r.text[0]|upper }}{{ r.text[1:] }}{% if r.ready %}, можно складывать{% endif %}</small></a></li>
+      {% endfor %}
+    </ul>
+    {% elif is_admin %}
+    <p class="muted">Порванных карт пока нет. Возьмите любую карту кампании или свою картинку, порвите её и раздайте обрывки по одному.</p>
+    {% else %}<p class="muted">Обрывков карты у отряда пока нет.</p>{% endif %}
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,333 @@
+/* Фракции (turntables/factions.py): список, страница фракции, мастерская герба, полоса на «Отряде», строки на листе и у НПС.
+   Плашка об изменении — static/faction-note.css: её грузит и телевизор. */
+.fcn { font-family: var(--font-ui); --t-3: var(--red); --t-2: color-mix(in srgb, var(--red) 62%, var(--gold)); --t-1: var(--gold); --t0: var(--muted);
+  --t1: color-mix(in srgb, var(--green) 55%, var(--gold)); --t2: var(--green); --t3: color-mix(in srgb, var(--green) 72%, var(--text)); }
+.cw2.fcn { max-width: 68rem; margin-inline: auto; }
+.cw2.fcn-wide { max-width: 78rem; }
+.fcn :is(p, ul, dl, dd) { margin: 0; }
+.fcn ul { list-style: none; padding: 0; }
+.fcn small { font-size: var(--fs-sm); color: var(--muted); }
+.fcn [hidden] { display: none; }
+.fcn h1 > .ic { width: .9em; height: .9em; vertical-align: -.1em; }
+.fcn .t-3 { --t: var(--t-3); } .fcn .t-2 { --t: var(--t-2); } .fcn .t-1 { --t: var(--t-1); } .fcn .t0 { --t: var(--t0); }
+.fcn .t1 { --t: var(--t1); } .fcn .t2 { --t: var(--t2); } .fcn .t3 { --t: var(--t3); }
+.fcn-err { color: var(--red); font-weight: 600; }
+.fcn-err:empty { display: none; }
+.fcn-crest { display: block; flex: none; width: 3.1rem; height: 3.6rem; object-fit: contain; border-radius: var(--r-sm); }
+.fcn-crest.xl { width: 7.4rem; height: 8.6rem; }
+.fcn-crest.xs { width: 1.5rem; height: 1.75rem; }
+.fcn-what { min-width: 0; line-height: 1.35; overflow-wrap: anywhere; }
+.fcn-what > :is(b, small, a) { display: block; }
+.fcn-what small .ic { width: 1.05em; height: 1.05em; vertical-align: -.18em; }
+.fcn-word { color: color-mix(in srgb, var(--t) 72%, var(--text)); font-weight: 700; }
+.fcn-num { font-variant-numeric: tabular-nums; font-weight: 700; }
+.fcn-num[class*=" t"] { color: color-mix(in srgb, var(--t) 78%, var(--text)); }
+.fcn-tip { font-size: var(--fs-md); }
+.fcn-mark { display: inline-flex; align-items: center; gap: .4em; color: var(--muted); font-size: var(--fs-sm); }
+
+/* поле: подпись сверху, поля и кнопки ряда одного роста */
+.fcn-f { display: flex; flex-direction: column; justify-content: flex-end; gap: .3em; min-width: 0; }
+.fcn-f > label:not(.btn, .switch), .fcn-lab { margin: 0; color: var(--muted); font-size: var(--fs-sm); font-weight: 600; line-height: 1.3; }
+.fcn-f :is(input:not([type=checkbox], [type=radio]), select, textarea, .ps, .ps-btn) { box-sizing: border-box; width: 100%; min-width: 0; margin: 0; }
+.fcn-f > :is(input, select, .ps, .btn), .fcn-f .ps-btn { min-height: var(--touch); }
+.fcn-f textarea { resize: vertical; }
+.fcn .seg.radio-seg { margin: 0; flex-wrap: nowrap; min-height: var(--touch); box-sizing: border-box; }
+.fcn .seg.radio-seg label { flex: 1 1 auto; }
+.fcn .seg.radio-seg span { display: grid; place-items: center; height: 100%; min-height: calc(var(--touch) - 10px); box-sizing: border-box; padding-block: 0; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.fcn .switch { min-height: var(--touch); }
+.fcn :is(.fcn-btns, .fcn-foot, .fcn-send, .fcn-add-end) .btn { min-height: var(--touch); margin: 0; }
+.fcn-btns { display: flex; gap: .5em; }
+.fcn-foot { display: flex; justify-content: flex-end; align-items: center; gap: .6em 1em; flex-wrap: wrap; margin-top: 1.1em; }
+.fcn-foot > small { flex: 1 1 18rem; line-height: 1.4; }
+
+/* ---------- список ---------- */
+.fcn-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: .9em; }
+.fcn-card { display: flex; flex-direction: column; gap: .8em; box-sizing: border-box; padding: 1em; border: var(--border-w) solid var(--hairline); border-radius: var(--r-lg); background: var(--panel); }
+.fcn-card.off { border-style: dashed; border-color: var(--border); background: none; }
+.fcn-card.off .fcn-crest { opacity: .62; }
+.fcn-card-a { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .9em; flex: 1; color: var(--text); text-decoration: none; }
+.fcn-card-a .fcn-what > b { font-size: var(--fs-lg); }
+.fcn-card-a .fcn-what > .fcn-word { font-size: var(--fs-md); margin: .1em 0 .35em; }
+@media (hover: hover) { .fcn-card-a:hover .fcn-what > b:first-child { text-decoration: underline; text-underline-offset: .2em; } }
+.fcn-card-rel { display: grid; grid-template-columns: var(--touch) minmax(0, 1fr) var(--touch); align-items: center; gap: .7em; }
+.fcn-card-now { display: grid; grid-template-columns: 1fr auto; gap: .3em .6em; line-height: 1.2; }
+.fcn-card-now .fcn-notches { grid-column: 1 / -1; }
+.fcn .fcn-pm { display: grid; place-items: center; width: var(--touch); height: var(--touch); min-height: 0; margin: 0; padding: 0; }
+.fcn-pm .ic { margin: 0; }
+.fcn-card-hero { font-size: var(--fs-md); }
+.fcn-card-news { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .6em; align-items: baseline; padding-top: .7em; border-top: 1px solid var(--hairline); line-height: 1.4; font-size: var(--fs-md); overflow-wrap: anywhere; }
+.fcn-card-news > span:only-child { grid-column: 1 / -1; }
+.fcn-card-news small { display: block; }
+.fcn-empty { display: grid; justify-items: center; gap: 1.1em; padding: 2.4em 1em; text-align: center; }
+.fcn-empty .btn { min-height: var(--touch); }
+.fcn-fan { display: flex; align-items: center; }
+.fcn-fan .fcn-crest { width: 4.6rem; height: 5.35rem; }
+.fcn-fan .fcn-crest:nth-child(2) { width: 6.2rem; height: 7.2rem; margin-inline: -.7rem; z-index: 1; }
+.fcn-gone { display: flex; flex-wrap: wrap; align-items: center; gap: .2em 1em; color: var(--muted); font-size: var(--fs-md); }
+.fcn-gone .linkbtn { width: auto; min-height: var(--touch); }
+
+/* деления: семь ступеней */
+.fcn-notches { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; max-width: 13rem; }
+.fcn-card-now .fcn-notches { max-width: none; }
+.fcn-notches i { height: 6px; border-radius: var(--r-xs); background: color-mix(in srgb, var(--t) 26%, var(--well, var(--bg2))); }
+.fcn-notches i.on { background: var(--t); box-shadow: 0 0 0 2px color-mix(in srgb, var(--t) 35%, transparent); }
+.up, .down { display: inline-block; width: 0; height: 0; border: .36em solid transparent; }
+.up { border-bottom: .58em solid var(--green); border-top: 0; }
+.down { border-top: .58em solid var(--red); border-bottom: 0; }
+
+/* ---------- шкала и форма изменения ---------- */
+.fcn-change { display: grid; gap: 1em; margin: 0; container-type: inline-size; }
+.fcn-scale { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.fcn-tier { display: grid; gap: .3em; text-align: center; min-width: 0; }
+.fcn-tier small { font-size: var(--fs-xs); line-height: 1.2; overflow: hidden; text-overflow: ellipsis; }
+.fcn-tier:has(.on) small { color: color-mix(in srgb, var(--t) 72%, var(--text)); font-weight: 700; }
+@container (max-width: 40rem) {          /* узко: подписаны края и нынешняя ступень */
+  .fcn-tier:not(:first-child, :last-child, :has(.on)) small { visibility: hidden; }
+  .fcn-tier small { overflow: visible; white-space: nowrap; justify-self: center; }
+}
+.fcn-pips { display: grid; grid-template-columns: repeat(3, 1fr); }
+.fcn-pips button { position: relative; height: var(--touch); min-width: 0; margin: 0; padding: 0; border: 0; background: none; cursor: pointer; border-radius: var(--r-xs); }
+.fcn-pips button::before { content: ""; position: absolute; inset: 50% 1px auto; height: 12px; translate: 0 -50%; border-radius: var(--r-xs); background: color-mix(in srgb, var(--t) 28%, var(--well, var(--bg2))); transition: height var(--dur-1), background var(--dur-1); }
+.fcn-pips button.way::before { background: color-mix(in srgb, var(--t) 55%, var(--well, var(--bg2))); }
+.fcn-pips button.on::before { height: 34px; background: var(--t); }
+.fcn-pips button.next::before { height: 34px; box-sizing: border-box; background: color-mix(in srgb, var(--t) 30%, var(--panel)); border: 2px dashed var(--t); }
+.fcn-pips button:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: -2px; }
+@media (hover: hover) { .fcn-pips button:hover:not(.on)::before { height: 22px; background: color-mix(in srgb, var(--t) 70%, var(--panel)); } }
+.fcn-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: end; gap: 1em; }
+.fcn-row > :only-child { grid-column: 1 / -1; }
+.fcn-send { grid-template-columns: minmax(0, 1fr) auto; }
+.fcn-send .btn { min-width: 8.5rem; }
+.fcn-will { min-height: 1.4em; color: var(--muted); font-size: var(--fs-md); font-variant-numeric: tabular-nums; }
+#fcn-ch { position: fixed; }
+#fcn-ch h2 { padding-right: 2.4em; overflow-wrap: anywhere; }
+#fcn-ch .fcn-tip { margin: -.4em 0 1em; }
+.fcn-x { position: absolute; top: .7em; right: .7em; width: var(--touch); height: var(--touch); }
+
+/* подсказки, слова из карточек НПС */
+.fcn-hints li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: .5em 1em; padding: .7em 0; border-bottom: 1px solid var(--hairline); }
+.fcn-hints .fcn-num { font-size: var(--fs-xl); }
+.fcn-found form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 17rem) auto; align-items: end; gap: .5em 1em; margin: 0; padding: .7em 0; border-bottom: 1px solid var(--hairline); }
+.fcn-found .fcn-what { align-self: center; }
+.fcn-found .fcn-err { grid-column: 1 / -1; }
+
+.fcn-hints + details { margin-top: .4em; }
+/* планы: круг с делениями */
+.fcn-ring { width: 3.6rem; height: 3.6rem; flex: none; }
+.fcn-ring circle { fill: none; stroke: var(--hairline); stroke-width: 12; transform: rotate(-90deg); transform-origin: 50% 50%; }
+.fcn-ring .on { stroke: var(--accent); }
+.fcn-ring.full .on { stroke: var(--red); }
+.fcn-ring text { font-weight: 700; font-family: var(--font-ui); text-anchor: middle; fill: var(--text); }
+.fcn-plans { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 2.4em; }
+.fcn-plans + .btn { margin-top: 1em; }
+.fcn-plans.one { grid-template-columns: minmax(0, 1fr); }
+.fcn-plan { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .5em 1em; padding: .7em 0; border-bottom: 1px solid var(--hairline); }
+.fcn-plan .fcn-log-acts { align-items: center; }
+.fcn-members [data-member] > .fcn-log-acts { justify-content: flex-end; min-width: calc(var(--touch) * 3 + .8em); }          /* у героя кнопок три, у НПС две: поля стоят ровно */
+/* долги и услуги */
+.fcn-debts { display: grid; }
+.fcn-debts + .btn { margin-top: 1em; }
+.fcn-debt { display: grid; grid-template-columns: 2.4rem minmax(0, 1fr) auto; align-items: center; gap: .5em 1em; min-height: 3.4rem; padding: .6em 0; box-sizing: border-box; border-bottom: 1px solid var(--hairline); }
+.fcn-debt .fcn-crest { width: 2.4rem; height: 2.8rem; }
+.fcn-what > .fcn-ask { color: var(--accent); }
+/* «Кому это важно?»: вопросы и окно с ответом */
+.fcn-asks li { display: grid; grid-template-columns: 2.4rem minmax(0, 1fr) auto; align-items: center; gap: .5em 1em; min-height: 3.4rem; padding: .7em 0; box-sizing: border-box; border-bottom: 1px solid var(--hairline); }
+.fcn-votes { display: grid; max-height: min(46vh, 28rem); overflow: auto; margin: 1em 0; scrollbar-width: thin; }
+.fcn-votes li { display: grid; grid-template-columns: auto minmax(0, 1fr) 21rem; align-items: center; gap: .5em 1em; padding: .6em .4em .6em 0; border-bottom: 1px solid var(--hairline); }
+.fcn-votes + .fcn-f { margin-top: 0; padding-top: 1em; border-top: 1px solid var(--hairline); }
+.fcn-votes .hinted { order: -1; }
+#fcn-week .fcn-votes li { grid-template-columns: auto minmax(0, 1fr) 15rem; }
+.fcn-votes .fcn-crest { width: 2.4rem; height: 2.8rem; }
+.fcn-votes .seg.radio-seg label { flex: 1 1 0; min-width: 0; }
+.fcn-votes .seg.radio-seg span { padding-inline: 0; }
+
+/* ---------- схема ---------- */
+.fcn-net { position: relative; width: min(100%, 46rem); aspect-ratio: 5 / 4; margin: .4em auto 0; }
+.fcn-net > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.fcn-net line { vector-effect: non-scaling-stroke; stroke-linecap: round; fill: none; }
+.fcn-net .party { stroke: color-mix(in srgb, var(--t) 60%, transparent); stroke-width: 2px; stroke-dasharray: 1 7; }
+.fcn-net .bond { stroke-width: 4px; }
+.fcn-net .ally { stroke: var(--green); }
+.fcn-net .rival { stroke: var(--gold); stroke-dasharray: 9 8; }
+.fcn-net .war { stroke: var(--red); stroke-dasharray: 18 7 2 7; }
+.fcn-net .secret { opacity: .55; }
+.fcn-node { position: absolute; translate: -50% -2.2rem; display: grid; justify-items: center; gap: .15em; width: 8.4rem; margin: 0; padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-decoration: none; }
+.fcn-node small { max-width: 100%; box-sizing: border-box; padding: .1em .5em; border-radius: var(--r-chip); background: color-mix(in srgb, var(--bg) 82%, transparent); color: var(--text); line-height: 1.25; text-align: center; overflow-wrap: anywhere; }
+button.fcn-node { cursor: pointer; }
+.fcn-node .fcn-crest { width: 3.6rem; height: 4.2rem; transition: scale var(--dur-2) var(--ease-out); }
+.fcn-net.s-s .fcn-node { width: 6rem; translate: -50% -1.6rem; }
+.fcn-net.s-s .fcn-node .fcn-crest { width: 2.6rem; height: 3rem; }
+.fcn-node[aria-pressed=true] .fcn-crest { scale: 1.18; }
+.fcn-node[aria-pressed=true] small { background: var(--accent); color: var(--on-accent); }
+@media (hover: hover) { .fcn-node:is(a, button):hover .fcn-crest { scale: 1.1; } }
+.fcn-node.fcn-party > span { display: grid; place-items: center; width: 4.2rem; height: 4.2rem; box-sizing: border-box; border: 2px solid var(--accent); border-radius: 50%; background: var(--panel); color: var(--accent-text); }
+.fcn-party .ic { width: 2.1rem; height: 2.1rem; }
+.fcn-party .camp-sign { width: 3.1rem; height: 3.1rem; }
+.fcn-legend { display: flex; justify-content: center; flex-wrap: wrap; gap: .3em 1.6em; color: var(--muted); font-size: var(--fs-sm); }
+.fcn-legend span { display: inline-flex; align-items: center; gap: .6em; }
+.fcn-legend i, .fcn-lines i { display: block; width: 2.2rem; height: 4px; border-radius: 2px; }
+i.ally { background: var(--green); }
+i.rival { background: repeating-linear-gradient(90deg, var(--gold) 0 7px, transparent 7px 13px); }
+i.war { background: repeating-linear-gradient(90deg, var(--red) 0 14px, transparent 14px 18px, var(--red) 18px 21px, transparent 21px 25px); }
+.fcn-lines { margin-top: 1em; }
+.fcn-lines button { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 1em; width: 100%; min-height: 3.4rem; margin: 0; padding: .4em .3em; border: 0; border-bottom: 1px solid var(--hairline); border-radius: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+@media (hover: hover) { .fcn-lines button:hover { background: var(--accent-faint); } }
+.fcn-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 1em; margin-bottom: 1.1em; }
+.fcn-pair span { display: grid; justify-items: center; gap: .4em; text-align: center; overflow-wrap: anywhere; }
+.fcn-pair .fcn-crest { width: 4.6rem; height: 5.35rem; }
+#fcn-link .fcn-f { margin: 1em 0 .4em; }
+
+/* ---------- новая фракция ---------- */
+.fcn-presets { margin: 1.2em 0 0; padding: 0; border: 0; min-width: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(7.2rem, 1fr)); gap: .6em; }
+.fcn-presets legend { padding: 0 0 .5em; color: var(--muted); font-size: var(--fs-sm); font-weight: 600; }
+.fcn-preset { display: block; margin: 0; cursor: pointer; }
+.fcn-preset input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.fcn-preset > span { display: grid; justify-items: center; align-content: start; gap: .5em; box-sizing: border-box; height: 100%; min-height: 7.6rem; padding: .8em .4em .6em; border: 1px solid var(--field-line, var(--border)); border-radius: var(--r-md); text-align: center; }
+.fcn-preset small { color: var(--text); line-height: 1.25; }
+.fcn-preset input:checked + span { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent); }
+.fcn-preset input:focus-visible + span { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-off); }
+@media (hover: hover) { .fcn-preset:hover > span { border-color: var(--accent); } }
+.fcn-blank { display: grid; place-items: center; width: 3.1rem; height: 3.6rem; box-sizing: border-box; border: 2px dashed var(--border); border-radius: var(--r-md); color: var(--muted); }
+
+/* ---------- страница фракции ---------- */
+.fcn-top { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 1em 1.4em; margin-bottom: 1.6em; }
+.fcn-top h1 { margin: 0; font-size: var(--fs-3xl); line-height: 1.12; overflow-wrap: anywhere; }
+.fcn-top-crest { position: relative; display: block; margin: 0; padding: 0; border: 0; background: none; }
+button.fcn-top-crest { cursor: pointer; }
+.fcn-pen { position: absolute; right: -.2rem; bottom: .2rem; display: grid; place-items: center; width: 2.1rem; height: 2.1rem; border: 1px solid var(--border); border-radius: 50%; background: var(--panel); color: var(--text); }
+.fcn-pen .ic { width: 1.05rem; height: 1.05rem; }
+.fcn-top .fcn-top-rel { display: flex; flex-wrap: wrap; align-items: center; gap: .3em .8em; margin-top: .5em; font-size: var(--fs-xl); }
+.fcn-top-rel .fcn-notches { flex: 0 1 13rem; }
+.fcn-top .fcn-top-face { display: flex; align-items: center; gap: .5em; margin-top: .4em; color: var(--muted); font-size: var(--fs-md); }
+.fcn-top-face .fcn-crest { width: 1.6rem; height: 1.85rem; }
+.fcn-top .fcn-motto { margin-top: .35em; color: var(--muted); font: italic var(--fs-lg) var(--font-head); }
+.fcn-top .cw-head-acts { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: .5em; align-self: start; }
+.fcn-cols { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 2em 2.4em; align-items: start; margin-bottom: 2em; }
+.fcn-col { display: grid; gap: 1.8em; min-width: 0; }
+.fcn-col > section { min-width: 0; }
+.fcn-own { display: flex; flex-wrap: wrap; gap: .3em 1.4em; margin-top: .4em; color: var(--muted); }
+.fcn-own b { color: var(--text); }
+.fcn-log li, .fcn-members li { display: grid; align-items: center; gap: .3em .9em; min-height: 3.4rem; padding: .45em 0; box-sizing: border-box; border-bottom: 1px solid var(--hairline); }
+.fcn-log li { grid-template-columns: 2.4rem minmax(0, 1fr) auto; }
+.fcn-log li.muted { display: block; border: 0; }
+.fcn-log .fcn-num, .fcn-log-ic { justify-self: center; font-size: var(--fs-lg); }
+.fcn-log-ic { color: var(--muted); display: grid; }
+.fcn-log-ic .ic { width: 1.3rem; height: 1.3rem; }
+.fcn-log .void .fcn-what > b, .fcn-log .void .fcn-num { text-decoration: line-through; color: var(--muted); }
+.fcn-log-acts { display: flex; align-items: center; gap: .3em; }
+.fcn .icon-btn { box-sizing: border-box; width: var(--touch); height: var(--touch); min-height: 0; }
+.fcn-members li { grid-template-columns: 3rem minmax(0, 1fr) minmax(0, 8rem) auto; }
+.fcn-members li:has(> .fcn-lk) { grid-template-columns: minmax(0, 1fr) auto; }
+.fcn-members .fcn-log-acts { align-self: end; }
+.fcn-ava { box-sizing: border-box; width: 3rem; height: 3rem; display: grid; place-items: center; object-fit: cover; object-position: center top; background: var(--bg2); font: 700 var(--fs-xl) var(--font-head); overflow: hidden;
+  -webkit-mask: var(--pmask) center / 100% 100% no-repeat; mask: var(--pmask) center / 100% 100% no-repeat; }
+.fcn-ava.silhouette > span { display: none; }
+.fcn-ava.silhouette svg { width: 100%; height: 100%; }
+.fcn-lk { display: grid; grid-template-columns: 3rem minmax(0, 1fr); align-items: center; gap: .9em; color: var(--text); text-decoration: none; }
+.fcn-lk .fcn-crest { justify-self: center; width: 2.4rem; height: 2.8rem; }
+.fcn-add { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: end; gap: .8em 1em; margin: 1em 0 0; }
+.fcn-add-end { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 1em; }
+.fcn-add > .fcn-err { grid-column: 1 / -1; }
+.fcn-facts > div { display: grid; grid-template-columns: 7.4rem minmax(0, 1fr) auto; align-items: center; gap: .2em .9em; min-height: var(--touch); padding: .3em 0; border-bottom: 1px solid var(--hairline); }
+.fcn-facts.pl > div { grid-template-columns: 7.4rem minmax(0, 1fr); }
+.fcn-facts dt { color: var(--muted); font-size: var(--fs-sm); font-weight: 600; }
+.fcn-facts dd { overflow-wrap: anywhere; line-height: 1.4; }
+.fcn-facts + .btn { min-height: var(--touch); margin-top: .9em; }
+.fcn-eye { display: inline-flex; align-items: center; gap: .4em; min-height: var(--touch); margin: 0; padding: 0 .3em; border: 0; background: none; color: var(--muted); font: var(--fs-sm) var(--font-ui); cursor: pointer; }
+.fcn-eye.on { color: var(--green); }
+.fcn-eye .ic { width: 1.2em; height: 1.2em; }
+.fcn .fcn-notes { margin-top: 1em; padding-left: .9em; border-left: 3px solid var(--accent); white-space: pre-line; color: var(--muted); overflow-wrap: anywhere; }
+.fcn-perks { margin: 0; }
+.fcn-perk { display: grid; grid-template-columns: 11rem minmax(0, 1fr); align-items: center; gap: .2em 1em; padding: .35em .6em; border-radius: var(--r-md); }
+.fcn-perk.on { background: var(--accent-faint); }
+.fcn-perk label { display: grid; margin: 0; line-height: 1.25; }
+.fcn-perk textarea { box-sizing: border-box; width: 100%; min-height: var(--touch); margin: 0; resize: none; overflow: hidden; }
+.fcn-gives li { display: grid; grid-template-columns: 8.6rem minmax(0, 1fr); gap: .2em 1em; padding: .6em 0; border-bottom: 1px solid var(--hairline); line-height: 1.4; }
+.fcn-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .9em 1em; }
+.fcn-all { grid-column: 1 / -1; }
+.fcn-checks { display: flex; flex-wrap: wrap; gap: 0 1.6em; }
+.fcn-checks .check { min-height: var(--touch); margin: 0; }
+.fcn-mask-btn { display: flex; align-items: center; justify-content: center; gap: .6em; }
+.fcn-mask-btn .fcn-crest { width: 1.6rem; height: 1.85rem; }
+
+/* ---------- мастерская герба ---------- */
+.fcn-forge-in { display: grid; grid-template-columns: 10.5rem minmax(0, 1fr); gap: 1.6em; }
+.fcn-forge aside { display: grid; grid-template-columns: 1fr 1fr; justify-items: center; align-items: center; align-content: start; gap: .8em; }
+.fcn-forge aside > :is(.xl, .btn) { grid-column: 1 / -1; }
+.fcn-forge aside .btn { box-sizing: border-box; width: 100%; min-height: var(--touch); margin: 0; display: flex; align-items: center; justify-content: center; gap: .4em; padding-inline: .4em; }
+.fcn-forge aside .xl { width: 9rem; height: 10.4rem; }
+.fcn-forge-opts { max-height: min(56vh, 34rem); overflow: auto; padding: 3px; scrollbar-width: thin; }
+.fcn-forge h3 { margin: 1em 0 .4em; font: 600 var(--fs-sm) var(--font-ui); color: var(--muted); }
+.fcn-forge h3:first-child { margin-top: 0; }
+.fcn-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(3rem, 1fr)); gap: .4em; }
+.fcn-tiles button { display: grid; place-items: center; height: 3.3rem; margin: 0; padding: .25em; border: 1px solid var(--field-line, var(--border)); border-radius: var(--r-md); background: none; color: var(--text); cursor: pointer; }
+.fcn-tiles img { width: 2.2rem; height: 2.55rem; object-fit: contain; }
+.fcn-tiles svg { width: 2rem; height: 2rem; }
+.fcn-charges { margin-top: .6em; }
+.fcn-colors { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--touch), 1fr)); gap: .4em; }
+.fcn-colors button { height: var(--touch); margin: 0; padding: 0; border: 1px solid color-mix(in srgb, var(--text) 35%, transparent); border-radius: var(--r-md); background: var(--c); cursor: pointer; }
+.fcn :is(.fcn-tiles, .fcn-colors) button[aria-pressed=true] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--accent); }
+.fcn-tiles button[aria-pressed=true] { background: var(--accent-soft); }
+
+/* ---------- на «Отряде», на листе героя, у НПС ---------- */
+.fcn-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: .3em 1.2em; margin: 0; padding: 0; list-style: none; }
+.fcn-strip a, .fcn-chip { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .7em; min-height: 3.4rem; color: var(--text); text-decoration: none; line-height: 1.3; }
+.fcn-strip .fcn-crest, .fcn-chip .fcn-crest { width: 2.4rem; height: 2.8rem; }
+.fcn-strip .fcn-word { display: block; font-size: var(--fs-md); }
+.fcn-chips { display: flex; flex-wrap: wrap; gap: .2em 1.4em; }
+.fcn-chip { min-height: 0; gap: .5em; }
+.fcn-chip .fcn-crest { width: 1.5rem; height: 1.75rem; }
+.fcn .fcn-npc-list { margin-bottom: 1em; }
+.fcn-npc-list li { padding: .3em 0; }
+.fcn-npc form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: .6em 1em; margin: 0; }
+.fcn-npc form .btn { min-height: var(--touch); margin: 0; }
+
+@media (max-width: 1000px) {
+  .fcn-cols { grid-template-columns: minmax(0, 1fr); }
+  .fcn-top { grid-template-columns: auto minmax(0, 1fr); }
+  .fcn-top .cw-head-acts { grid-column: 1 / -1; justify-content: flex-start; }
+}
+@media (max-width: 640px) {
+  .fcn-crest.xl { width: 5.2rem; height: 6rem; }
+  .fcn-row, .fcn-send, .fcn-add, .fcn-two, .fcn-npc form { grid-template-columns: minmax(0, 1fr); }
+  .fcn-send .btn { width: 100%; }
+  .fcn-top h1 { font-size: var(--fs-2xl); }
+  .fcn-top .cw-head-acts { flex-wrap: nowrap; }
+  .fcn-top .cw-head-acts .btn { padding-inline: .6em; white-space: nowrap; }
+  .fcn-hints li { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .fcn-hints .fcn-btns { grid-column: 1 / -1; }
+  .fcn-btns .btn { flex: 1; }
+  .fcn-asks li { grid-template-columns: 2.4rem minmax(0, 1fr); }
+  .fcn-asks .fcn-btns { grid-column: 1 / -1; }
+  .fcn-votes li, #fcn-week .fcn-votes li { grid-template-columns: auto minmax(0, 1fr); }
+  .fcn-votes .seg { grid-column: 1 / -1; }
+  .fcn-plans { grid-template-columns: minmax(0, 1fr); }
+  .fcn-debt.asks { grid-template-columns: 2.4rem minmax(0, 1fr); }
+  .fcn-debt.asks .fcn-log-acts { grid-column: 1 / -1; justify-content: flex-end; }
+  .fcn-found form { grid-template-columns: minmax(0, 1fr); }
+  .fcn-members li:has(> .fcn-rank) { grid-template-columns: 3rem minmax(0, 1fr) auto; }
+  .fcn-members .fcn-rank { grid-column: 2; grid-row: 2; }
+  .fcn-members .fcn-log-acts { grid-column: 3; grid-row: 2; }
+  .fcn-members li > .fcn-what { grid-column: 2 / -1; }
+  .fcn-perk { grid-template-columns: minmax(0, 1fr); padding-block: .6em; }
+  .fcn-perk label { display: flex; align-items: baseline; gap: .6em; }
+  .fcn-facts > div { grid-template-columns: minmax(0, 1fr) auto; }
+  .fcn-facts dt { grid-column: 1 / -1; }
+  .fcn-facts.pl > div { grid-template-columns: minmax(0, 1fr); }
+  .fcn-gives li { grid-template-columns: minmax(0, 1fr); }
+  .fcn-lines button { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .fcn-lines i { display: none; }
+  .fcn-lines .fcn-mark > span { display: none; }
+  .fcn-net { aspect-ratio: 1; margin-bottom: 2.6rem; }
+  .fcn-net .fcn-node { width: 5.4rem; translate: -50% -1.6rem; }
+  .fcn-net .fcn-node .fcn-crest { width: 2.6rem; height: 3rem; }
+  .fcn-node small { font-size: var(--fs-xs); }
+  .fcn-node.fcn-party > span { width: 3rem; height: 3rem; }
+  .fcn-party .camp-sign { width: 2.2rem; height: 2.2rem; }
+  .fcn-forge-in { grid-template-columns: minmax(0, 1fr); }
+  .fcn-forge aside { grid-template-columns: auto auto 1fr; }
+  .fcn-forge aside > .xl { grid-column: 1; grid-row: 1 / 3; width: 5.6rem; height: 6.5rem; }
+  .fcn-forge aside > .fcn-crest:not(.xl) { display: none; }
+  .fcn-forge aside > .btn { grid-column: 2 / -1; }
+  .fcn-forge-opts { max-height: 46vh; }
+}
+@media (prefers-reduced-motion: reduce) { .fcn-node .fcn-crest, .fcn-pips button::before { transition: none; } }

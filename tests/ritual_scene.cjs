@@ -26,13 +26,18 @@ const sandbox = {
   window: {}, document: {hidden: false, createElement: () => new Element(), createElementNS: () => new Element()},
   matchMedia: () => ({matches: false}), devicePixelRatio: 1,
   ResizeObserver: class { observe() {} disconnect() {} },
-  requestAnimationFrame: () => 1, cancelAnimationFrame() {}
+  requestAnimationFrame: () => 1, cancelAnimationFrame() {},
+  Path2D: class { constructor() { return new Proxy({}, {get: () => () => {}}); } }
 };
+// node ritual_scene.cjs 2/6 — the second of six independent shares of the long list at the end; without it — everything in turn.
+const [share, shares] = (process.argv[2] || '1/1').split('/').map(Number);
+assert.ok(share >= 1 && share <= shares, 'a share is written as 2/6');
+const mine = i => i % shares === share - 1;
 // The other intros and rooms register themselves in the same sandbox; the first checks below run on the built-in pair.
 const extra = fs.readdirSync(path.join(__dirname, '../static')).filter(f => /^ritual-(intro|room)-[a-z]+\.js$/.test(f)).sort();
 vm.createContext(sandbox);
 sandbox.window.RitualSigns = undefined;
-for (const file of ['ritual-signs.js', 'ritual-geo.js', 'ritual.js', ...extra]) vm.runInContext(fs.readFileSync(path.join(__dirname, '../static', file), 'utf8'), sandbox, {filename: file});
+for (const file of ['ritual-signs.js', 'ritual-geo.js', 'scene-kit.js', 'ritual.js', 'ritual-paint.js', ...extra]) vm.runInContext(fs.readFileSync(path.join(__dirname, '../static', file), 'utf8'), sandbox, {filename: file});
 const Scene = sandbox.window.RitualScene;
 const {arrivalGap: gap, finaleDelay, finale, departing} = Scene.timing;
 assert.deepEqual(Object.keys(Scene.skies), ['3', '4', '5', '6', '7', '8'], 'every party size has its own sky');
@@ -271,7 +276,7 @@ const fork6 = Signs.layout(Signs.DEFAULT, 6);
 const same = (a, b, message) => assert.equal(JSON.stringify(a), JSON.stringify(b), message);
 same(fork6.edges.map(e => [e.a, e.b, e.extra]), [[0, 1, false], [1, 2, false], [0, 3, false], [3, 4, false], [0, 5, false], [4, 5, true]], 'and keeps its hand-made skies');
 same([fork6.pts[2].sx, fork6.pts[2].sy, fork6.pts[5].sx, fork6.pts[5].sy], [-236, -224, 0, 220]);
-for (const {id} of Signs.list) for (let count = 3; count <= 8; count++) {
+for (const {id} of Signs.list.filter((_, i) => mine(i))) for (let count = 3; count <= 8; count++) {
   const made = Signs.layout(id, count), where = `${id}/${count}`;
   assert.equal(made.pts.length, count, `${where}: a star for everyone`);
   assert.ok(made.pts.every(p => [p.x, p.y, p.z, p.mag, p.sx, p.sy, p.frac, p.depth].every(Number.isFinite)), `${where}: every star has its places`);
@@ -309,13 +314,14 @@ for (const {id} of Signs.list) for (let count = 3; count <= 8; count++) {
 // However long the party gathers, the sky only sways around the way the sign will stand.
 const patient = make(5);
 patient.join(patient.players[0].id);
-for (let i = 0; i < 1200; i++) {      // twenty minutes, a second at a time
+if (share === 1) for (let i = 0; i < 1200; i++) {      // twenty minutes, a second at a time
   patient.step(1000);
   assert.ok(Math.abs(patient.rollNow - patient.roll) <= 7.01 * Math.PI / 180, 'the gathering sky does not spin away');
 }
 patient.destroy();
 // A whole ceremony with every sign, each at one party size.
 Signs.list.forEach(({id}, index) => {
+  if (!mine(index)) return;
   const count = 3 + index % 6;
   const scene = make(count, {sign: id});
   assert.equal(scene.sign, id);
@@ -362,7 +368,7 @@ assert.equal(Signs.layout('u7', 5).sign, Signs.DEFAULT);
 // --- Until the whole party is here the map, the window and the loom do not tell of the sign: the marks of the players
 // lie aside from their places in it (in a narrow piece there may be no room for that, but never in most of them). ---
 const Geo = sandbox.window.RitualGeo;
-for (const {id} of Signs.list) for (let count = 3; count <= 8; count++) {
+for (const {id} of Signs.list.filter((_, i) => mine(i))) for (let count = 3; count <= 8; count++) {
   const made = Signs.layout(id, count), torn = Geo.torn(made, 318, 246, .9), glass = Geo.glass(made, 300, .88, true);
   const seals = Geo.marks(torn.pieces.map(piece => Geo.spots(piece.poly, 34)), torn.stars, torn.lines, count);
   for (const [where, marks, stars] of [['map', seals, torn.stars], ['glass', glass.marks, glass.stars]]) {
@@ -384,7 +390,7 @@ let pairing = 0;
 for (const intro of introIds) for (const room of roomIds) {
   // every intro (with the first room) and every room (with the first intro) also plays for a party of three
   const trio = intro === introIds[0] || room === roomIds[0], count = trio ? 3 : 4 + pairing % 5, where = `${intro} + ${room} / ${count}`;
-  pairing++;
+  if (!mine(pairing++)) continue;
   let completed = 0;
   const scene = make(count, {intro, room, segments: 8, sign: Signs.list[pairing % Signs.list.length].id, onComplete: () => completed++});
   assert.deepEqual([scene.introId, scene.roomId, scene.root.dataset.intro, scene.root.dataset.room], [intro, room, intro, room], where);
@@ -438,7 +444,7 @@ for (const intro of introIds) for (const room of roomIds) {
   scene.destroy(); reloaded.destroy();
 }
 // Every intro: a reload mid-gathering, the host's clock in the finale, a narrow screen, reduced motion.
-for (const intro of introIds) {
+for (const intro of introIds.filter((_, i) => mine(i))) {
   const half = make(7, {intro});
   half.join('3'); half.join('6');
   advance(half, 600);

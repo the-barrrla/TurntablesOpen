@@ -3,6 +3,7 @@
 {% from "_macros.html" import npc_avatar, val with context %}
 {% from "_model3d.html" import model_embed with context %}
 {% block title %}{{ npc.name or 'НПС' }}{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('factions.css') }}">{% endblock %}
 {% block live_cid %}{{ c.id }}{% endblock %}
 {% block content %}
 <div id="live-root">
@@ -21,6 +22,8 @@
   {% if is_admin %}
   <div class="actions">
     <a class="btn btn-small" href="{{ url_for('npc_edit', nid=npc.id) }}">✎ Редактировать / что показывать</a>
+    {% if npc.pal %}<a class="btn btn-small btn-ghost" href="{{ url_for('pal_sheet', nid=npc.id) }}">{{ icon('u-users') }} Лист напарника</a>
+    {% elif pals_on(npc.campaign_id) %}<button type="button" class="btn btn-small btn-ghost" data-pal-open="{{ url_for('pal_form', npc=npc.id) }}">{{ icon('u-users') }} Сделать напарником</button>{% endif %}
     <form method="post" action="{{ url_for('npc_delete', nid=npc.id) }}" class="inline" data-sure="Удалить НПС?">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button class="btn btn-small btn-danger">Удалить</button>
@@ -37,7 +40,7 @@
     {% for who, wname in attitude_targets(c.id) %}
     {% set cur = npc_attitude_of(nd, who if who != 'all' else none) %}
     <tr><td class="npc-att-who">{{ wname }}</td><td class="npc-att-now">{{ attitude_names.get(cur, '—') }}{% if who != 'all' and not nd.get('attitudes', {}).get(who) %} <span class="muted small">(как к отряду)</span>{% endif %}</td>
-      <td><form method="post" action="{{ url_for('npc_attitude', nid=npc.id) }}" class="row">
+      <td><form method="post" action="{{ url_for('npc_attitude', nid=npc.id) }}" class="row ctl-row">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="who" value="{{ who }}">
         <select name="to" aria-label="{{ wname }}: новое отношение">{% for k, n in attitude_names.items() %}<option value="{{ k }}" {{ 'selected' if k == cur }}>{{ n }}</option>{% endfor %}</select>
         <input name="why" maxlength="160" placeholder="почему (в историю)" aria-label="{{ wname }}: почему"><button class="btn btn-small">OK</button></form></td></tr>
@@ -61,6 +64,7 @@
       {% endfor %}
     </dl>
   </div>
+  {% include "_npc_factions.html" %}
   {% if is_admin %}
     {% set npp = npc_pp(nd) %}
     <section class="card npc-perception" id="perception">

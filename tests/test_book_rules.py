@@ -13,7 +13,7 @@ gm, cid = seed.gm, seed.cid
 pl = client("pl", create=False)
 hero = q("SELECT id FROM characters WHERE name = 'Торин'")[0]["id"]
 RACES = [r["id"] for r in D.RACES]
-SUBS = [B.sub_key(c["id"], s["id"]) for c in D.CLASSES for s in c["subclasses"]]
+SUBS = [B.sub_key(c["id"], s["id"]) for c in D.CLASSES for s in c["subclasses"] if not B.is_hb(s)]        # архетипы homebrew — test_homebrew_rules.py
 BOOKS = [b["id"] for k in ("rb_books", "rb_fan") for b in B.page()[k]]
 BASE = {"str": 15, "dex": 14, "con": 13, "int": 12, "wis": 10, "cha": 8}
 stored = lambda: q("SELECT books_off FROM campaigns WHERE id = ?", (cid,))[0]["books_off"]      # noqa: E731
@@ -41,7 +41,10 @@ BGS = [b["id"] for b in D.BACKGROUNDS]
 FEATS = [f["id"] for f in D.FEATS]
 
 
-def save(books=(), races=(), subs=(), bgs=(), feats=(), marker=True, shown_races=None, camp=None):
+CLASSES = [c["id"] for c in D.CLASSES]
+
+
+def save(books=(), races=(), subs=(), bgs=(), feats=(), marker=True, shown_races=None, camp=None, classes=()):
     """books, races, subs, bgs — что выключить."""
     form = {"csrf_token": gm.t, "name": "Тест", "status": "current", "number": "1", "method": ["standard", "manual"], "feat_on": ["1", "4"], "tce_optional": "1"}
     if marker:
@@ -49,7 +52,8 @@ def save(books=(), races=(), subs=(), bgs=(), feats=(), marker=True, shown_races
         form.update(book_rules="1", rb_book_shown=" ".join(BOOKS), rb_race_shown=" ".join(shown), rb_sub_shown=" ".join(SUBS), rb_bg_shown=" ".join(BGS),
                     rb_book=[b for b in BOOKS if b not in books], rb_race=[r for r in shown if r not in races],
                     rb_sub=[s for s in SUBS if s not in subs], rb_bg=[b for b in BGS if b not in bgs],
-                    rb_feat_shown=" ".join(FEATS), rb_feat=[f for f in FEATS if f not in feats])
+                    rb_feat_shown=" ".join(FEATS), rb_feat=[f for f in FEATS if f not in feats],
+                    rb_class_shown=" ".join(CLASSES), rb_class=[c for c in CLASSES if c not in classes])
     r = gm.post(f"/campaign/{camp or cid}/edit", data=form)
     assert r.status_code == 302, r.status_code
     A._PROBLEM_CACHE.clear()
@@ -66,7 +70,7 @@ ok(sum(b["races"] for k in ("rb_books", "rb_fan") for b in p[k]) == len(D.RACES)
 ok(p["rb_books"][0]["id"] == "phb" and p["rb_books"][0]["races"] == 9 and p["rb_books"][0]["subs"] == 40 and len(p["rb_fan"]) == 8,
    "Книга игрока — первая: 9 рас и 40 подклассов; сторонние материалы отдельно")
 c = q("SELECT * FROM campaigns WHERE id = ?", (cid,))[0]
-ok(stored() == "" and not A.rules_of(c)["races_banned"] and not A.rules_of(c)["subs_banned"] and "под запретом" not in text(gm.get("/")), "по умолчанию разрешено всё")
+ok(stored() == "" and not A.rules_of(c)["races_banned"] and not A.rules_of(c)["subs_closed"] and "под запретом" not in text(gm.get("/")), "по умолчанию разрешено всё")
 save()
 ok(stored() == "", "сохранили настройки, ничего не меняя, — запретов не появилось")
 save(books=["tce"], races=["kenku"], subs=["wizard/evocation"])
@@ -90,7 +94,7 @@ ok("my-1" in D.RACES_BY_ID, "своя раса на основе справоч�
 save(books=BOOKS, races=RACES, shown_races=RACES)
 with A.app.test_request_context():
     rules = A.campaign_rules(cid)
-    ok("my-1" not in rules["races_banned"] and set(RACES) <= rules["races_banned"] and set(SUBS) == rules["subs_banned"],
+    ok("my-1" not in rules["races_banned"] and set(RACES) <= rules["races_banned"] and set(SUBS) == rules["subs_closed"],
        "выключены все книги и все показанные расы — своя раса осталась")
 save(races=["my-1"], shown_races=RACES + ["my-1"])
 with A.app.test_request_context():
@@ -265,4 +269,31 @@ ok(re.search(r'data-off>\s*<a href="/ref/feats/lucky"', text(pl.get("/ref/feats"
 
 save()
 ok(stored() == "", "всё снова включено — следов нет")
+# ---------------------------------------------------------------- класс целиком
+save(classes=["fighter", "bard"])
+with A.app.test_request_context():
+    rules = A.campaign_rules(cid)
+    ok(rules["classes_banned"] == {"fighter", "bard"} and "отдельные классы: Бард, Воин" in B.notes(rules) and not rules["subs_closed"], "класс выключается сам, подклассы ни при чём")
+ok("Классов под запретом: 2" in text(gm.get("/")), "панель Мастера: сколько классов под запретом")
+html = text(gm.get(f"/campaign/{cid}/edit"))
+ok(not on("rb_class", "fighter") and on("rb_class", "rogue"), "настройки: снятый класс без галочки")
+put(**dict(fighter, level=3), feats=[])
+ok([t["level"] for t in view()[0] if t["text"] == f"{B.CLASS_PROBLEM}: Воин"] == ["warn"] and RL.is_rule(B.CLASS_PROBLEM + ": x"), "чек: взятый раньше класс помечен, решает Мастер")
+r = post(f"/character/{hero}/edit", dict(data_of(hero), backstory="Прежний воин"))
+ok(data_of(hero).get("backstory") == "Прежний воин", "лист с прежним классом сохраняется")
+r = post(f"/character/{hero}/edit", dict(data_of(hero), **{"class": "bard", "subclass": "", "choices": {}}))
+ok("Мастер выключил этот класс в кампании: Бард" in text(r) and data_of(hero)["class"] == "fighter", "игрок: выключенный класс не взять и прямым запросом")
+page = text(pl.get("/character/new"))
+ok('"classes_banned": ["bard", "fighter"]' in page and "classOff(c.id)" in page, "конструктор получает выключенные классы")
+from turntables import levelup_view, zero_flow
+with A.app.test_request_context():
+    rules = A.campaign_rules(cid)
+    cards = levelup_view.class_cards(A.get_character(hero), "free", "bard", rules["classes_banned"])
+    ok(cards["cid"] == "fighter" and "bard" not in json.dumps(cards["rest"] if "rest" in cards else cards, ensure_ascii=False, default=str), "повышение: выключенный класс вторым не взять, свой растёт дальше")
+    names = [c["id"] for c in zero_flow.options(rules)["class"]]
+    ok("bard" not in names and "rogue" in names, "записки нулевой сессии: выключенных классов нет")
+page = text(gm.get(f"/ref/classes?c={cid}"))
+ok(re.search(r"data-off[^>]*>(?:(?!</li>).)*Бард", page, re.S), "справочник: выключенный класс с отметкой")
+save()
+ok(not json.loads(stored() or "{}").get("classes"), "включили обратно")
 print("ALL OK")

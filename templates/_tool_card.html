@@ -1,0 +1,85 @@
+{# Окно инструмента (turntables/tool_uses.py): с листа героя — с его числами и броском, в справочнике — просто запись.
+   rec = card(...); win — в окне (шапка с крестиком), иначе — внутри страницы справочника; tv — телевизор. #}
+{% set e, ch, pens = rec.e, rec.ch, rec.pens and not tv %}
+{% macro pen(key, name, was) %}{% if pens %}<button type="button" class="brf-pen{{ ' is-changed' if was }}" data-tlu-pen="{{ key }}" aria-expanded="false" aria-label="Править: {{ name }}{{ ' (изменено Мастером)' if was }}">{{ icon('u-edit') }}</button>{% endif %}{% endmacro %}
+{% macro form(key, x, deed) %}{% if pens %}
+<form class="tlu-form" data-tlu-form="{{ key }}" action="{{ url_for('tool_edit', eid=e.id) }}" hidden novalidate>
+  <input type="hidden" name="key" value="{{ key }}"><input type="hidden" name="c" value="{{ rec.cid or '' }}">
+  {% if deed %}
+  <div class="row ctl-row has-lab tlu-line">
+    <label class="tlu-grow">Что делают<input name="name" maxlength="80" value="{{ x.name or '' }}" autocomplete="off"></label>
+    <label>Характеристика<select name="ab">{% for id, n in rec.abilities %}<option value="{{ id }}"{{ ' selected' if id == x.ab }}>{{ n }}</option>{% endfor %}</select></label>
+    <label class="tlu-num">Сл<input name="dc" type="number" min="1" max="40" inputmode="numeric" value="{{ x.dc or '' }}" placeholder="—"></label>
+  </div>
+  <div class="tlu-marks"><label class="check"><input type="checkbox" name="secret" value="1"{{ ' checked' if x.secret }}> Сл вижу только я</label>
+    <label class="check"><input type="checkbox" name="off" value="1"{{ ' checked' if x.off }}> Скрыть от игроков</label>
+    {% if rec.cid %}<label class="check"><input type="checkbox" name="all" value="1"{{ ' checked' if x.scope == 'all' }}> Для всех кампаний</label>{% endif %}</div>
+  {% else %}
+  <label>{{ x.label }}<textarea name="text" rows="2" maxlength="400">{{ x.text }}</textarea></label>
+  {% if rec.cid %}<div class="tlu-marks"><label class="check"><input type="checkbox" name="all" value="1"{{ ' checked' if x.scope == 'all' }}> Для всех кампаний</label></div>{% endif %}
+  {% endif %}
+  <p class="tlu-err" role="alert" hidden></p>
+  <div class="row ctl-row"><button class="btn">Сохранить</button>
+    {% if x.scope %}<button type="button" class="btn btn-ghost" data-tlu-do="{{ 'drop' if x.own else 'reset' }}">{{ 'Убрать' if x.own else 'Как в книге' }}</button>{% endif %}
+    <button type="button" class="btn btn-ghost" data-tlu-cancel>Отмена</button></div>
+</form>{% endif %}{% endmacro %}
+<div class="tlu-card" data-tlu-card data-url="{{ url_for('tool_window', eid=rec.tool, ch=ch.id if ch else none, c=rec.cid if rec.gm and not ch and rec.cid else none, ref=none if win else 1) }}">
+  <header class="tlu-head">
+    <span class="tlu-ic">{{ icon(e.icon) }}</span>
+    <div><h2 id="tlu-t"{% if not win %} class="ref-title"{% endif %}>{{ rec.name or e.name }}</h2>
+      {% if ch %}<p class="tlu-sub">{% if not rec.got %}Владения нет{% elif rec.got.x2 %}★ Компетентность, +{{ ch.calc.prof_n * 2 }}{% else %}Владение, +{{ ch.calc.prof_n }}{% endif %}{% if rec.got and rec.got.bag is sameas false %} · <span class="tlu-nobag">в сумке нет</span>{% endif %}</p>
+      {% elif rec.members %}<p class="tlu-sub">{{ rec.members|join(', ') }}</p>{% endif %}</div>
+    {% if win %}<button type="button" class="icon-btn tlu-x" data-tlu-close aria-label="Закрыть">{{ icon('u-close') }}</button>{% endif %}
+  </header>
+  {% if rec.gm and not ch and not tv %}<p class="tlu-who">{% if rec.party %}<span>Владеют:</span> {% for p in rec.party %}<b>{{ p.name }}</b> {{ p.short }} {{ p.bonus }}{{ ' ★' if p.x2 }}{% if p.bag is sameas false %} <small>нет в сумке</small>{% endif %}{{ ', ' if not loop.last }}{% endfor %}{% else %}В отряде никто не владеет{% endif %}</p>{% endif %}
+
+  {% if e.deeds or pens %}
+  <h3 class="tlu-h">Что можно сделать</h3>
+  <ul class="tlu-deeds">
+    {% for d in e.deeds %}{% set key = 'tl:' ~ rec.tool ~ ':' ~ d.ab ~ ':' ~ d.key %}{% set r = rec.rows.get(key) %}
+    <li{{ ' class="is-off"'|safe if d.off }}>
+      <{{ 'button type=button data-tlu-roll=' ~ key if r else 'div' }} class="tlu-deed">
+        <span class="tlu-n"><b>{{ d.name }}</b>{% if r and r.both %}<small class="tlu-adv">▲ с навыком: {{ r.both|join(', ') }}</small>{% elif not r and d.sk %}<small>▲ с навыком: {% for s in d.sk %}{{ rec.skills[s] }}{{ ', ' if not loop.last }}{% endfor %}</small>{% endif %}{% if d.off %}<small>{{ icon('u-eye-off') }} игроки не видят</small>{% endif %}</span>
+        <span class="tlu-b">{{ d.short if r else d.ab_name }}{% if r %} <b>{{ r.bonus }}</b>{% endif %}</span>
+        <span class="tlu-dc">{% if d.dc %}<small>обычно Сл</small> <b>{{ d.dc }}</b>{% if d.secret %} {{ icon('u-eye-off') }}{% endif %}{% elif d.secret %}<small>Сл знает Мастер</small>{% else %}<small>Сл от цели</small>{% endif %}</span>
+      </{{ 'button' if r else 'div' }}>{{ pen(('d:' ~ d.key) if not d.own else d.key|replace('-', ':'), d.name, d.scope and not d.own) }}
+      {{ form(('d:' ~ d.key) if not d.own else d.key|replace('-', ':'), d, true) }}
+    </li>
+    {% endfor %}
+  </ul>
+  {% if pens %}<button type="button" class="btn btn-small btn-ghost tlu-add" data-tlu-pen="own" aria-expanded="false">{{ icon('u-plus') }} Своё применение</button>{{ form('own', {'ab': e.ab}, true) }}{% endif %}
+  {% endif %}
+
+  {% if ch %}
+  <h3 class="tlu-h">Другое дело</h3>
+  <div class="tlu-abs">{% for id, n in rec.abilities %}{% set r = rec.rows['tl:' ~ rec.tool ~ ':' ~ id] %}<button type="button" class="tlu-ab" data-tlu-roll="{{ r.key }}" aria-label="{{ n }}, бонус {{ r.bonus }}"><small>{{ r.ab3 }}</small><b>{{ r.bonus }}</b></button>{% endfor %}</div>
+  {% endif %}
+
+  {% if e.helps %}
+  <h3 class="tlu-h">Помогает навыкам</h3>
+  <ul class="tlu-list">
+    {% for h in e.helps %}{% set r = rec.rows.get('ts:' ~ rec.tool ~ ':' ~ h.key) %}
+    <li><div class="tlu-item">{% if r %}<button type="button" class="tlu-sk{{ ' has-adv' if r.adv }}" data-tlu-roll="{{ r.key }}">{{ h.name }} <b>{{ '▲ ' if r.adv }}{{ r.bonus }}</b></button>{% else %}<b class="tlu-sn">{{ h.name }}</b>{% endif %}<span>{{ h.text }}</span>{{ pen('h:' ~ h.key, h.name, h.scope) }}</div>
+      {{ form('h:' ~ h.key, {'label': h.name, 'text': h.text, 'scope': h.scope}, false) }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+
+  {% if e.special %}
+  <h3 class="tlu-h">Особые применения</h3>
+  <ul class="tlu-list">
+    {% for s in e.special %}
+    <li><div class="tlu-item"><b class="tlu-sn">{{ s.name }}{% if s.when_ru %}<small>{{ s.when_ru }}</small>{% endif %}</b><span>{{ s.text }}</span>{{ pen('s:' ~ s.key, s.name, s.scope) }}</div>
+      {{ form('s:' ~ s.key, {'label': s.name, 'text': s.text, 'scope': s.scope}, false) }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+
+  {% if e.kit.text or pens %}
+  <details class="tlu-kit"{{ ' open' if tv }}><summary>Что в наборе</summary>
+    <div class="tlu-item"><span>{{ e.kit.text or '—' }}</span>{{ pen('kit', 'Что в наборе', e.kit.scope) }}</div>
+    {{ form('kit', {'label': 'Что в наборе', 'text': e.kit.text, 'scope': e.kit.scope}, false) }}
+  </details>
+  {% endif %}
+  {% if ch %}<script type="application/json" data-tlu-chk="{{ ch.id }}">{{ rec.chk|tojson }}</script>{% endif %}
+</div>

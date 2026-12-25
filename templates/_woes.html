@@ -1,0 +1,25 @@
+{# Беда на карте мира (turntables/woes.py, static/woes.js): штриховки для карты и телевизора, окно и список у Мастера #}
+{% macro woe_defs(w) %}<svg class="woe-defs" aria-hidden="true"><defs>
+  <pattern id="woe-war" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="scale({{ (w / 1600)|round(3) }}) rotate(45)"><rect width="5" height="16" fill="#a3211a" fill-opacity=".5"/></pattern>
+  <pattern id="woe-plague" width="20" height="20" patternUnits="userSpaceOnUse" patternTransform="scale({{ (w / 1600)|round(3) }})"><g fill="#55700f" fill-opacity=".6"><circle cx="5" cy="5" r="3.4"/><circle cx="15" cy="15" r="3.4"/></g></pattern>
+  <pattern id="woe-famine" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="scale({{ (w / 1600)|round(3) }}) rotate(-45)"><rect width="4" height="9" fill="#95590c" fill-opacity=".65"/></pattern>
+  <pattern id="woe-revolt" width="18" height="18" patternUnits="userSpaceOnUse" patternTransform="scale({{ (w / 1600)|round(3) }}) rotate(45)"><path d="M0 9h18M9 0v18" stroke="#6d3a8c" stroke-opacity=".5" stroke-width="3"/></pattern>
+  <pattern id="woe-flood" width="28" height="14" patternUnits="userSpaceOnUse" patternTransform="scale({{ (w / 1600)|round(3) }})"><path d="M0 7q7-7 14 0t14 0" fill="none" stroke="#1c5f94" stroke-opacity=".65" stroke-width="3.4"/></pattern>
+</defs></svg>{% endmacro %}
+
+{% macro woe_dialog(url) %}<dialog class="modal cm-dlg" id="woe-dlg" aria-labelledby="woe-dlg-t">
+  <form data-url="{{ url }}">
+    <h2 id="woe-dlg-t">Что случилось</h2>
+    <div class="cm-kinds" role="radiogroup" aria-label="Что случилось">
+      {% for k, v in WOE_KINDS.items() %}<label class="cm-kind"><input type="radio" name="k" value="{{ k }}"{{ ' checked' if loop.first }}><span>{{ icon(v[1]) }} {{ v[0] }}</span></label>{% endfor %}
+    </div>
+    <label>Название <span class="muted small">(необязательно)</span><input name="n" maxlength="60" placeholder="Северный предел, долина Белой…" autocomplete="off"></label>
+    <label class="switch sw-line"><input type="checkbox" name="show" value="1"><span class="slider"></span> Видно игрокам и на ТВ</label>
+    <div class="row cm-dlg-foot"><button type="button" class="linkbtn cm-danger" data-woe-del hidden>{{ icon('u-trash') }} Убрать</button>
+      <button type="button" class="btn btn-ghost" data-woe-re hidden>{{ icon('u-undo') }} Обвести заново</button>
+      <button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button><button class="btn">Сохранить</button></div>
+  </form>
+</dialog>{% endmacro %}
+
+{% macro woe_tv(cmap) %}{{ woe_defs(cmap.w) }}<svg class="woe-svg" viewBox="0 0 {{ cmap.w }} {{ cmap.h }}" preserveAspectRatio="none" aria-hidden="true">{% for w in cmap.woes_all %}{% set d %}M{% for q in w.p %}{{ '%.1f'|format(q[0] * cmap.w) }} {{ '%.1f'|format(q[1] * cmap.h) }}{{ 'L' if not loop.last }}{% endfor %}Z{% endset %}<g class="woe-{{ w.k }}"><path class="woe-f" d="{{ d }}"/><path class="woe-h" fill="url(#woe-{{ w.k }})" d="{{ d }}"/></g>{% endfor %}</svg>
+<div class="woe-tags">{% for w in cmap.woes_all %}{% set xs = w.p|map(attribute=0)|list %}<span class="woe-t woe-{{ w.k }}" style="left: {{ w.x * 100 }}%; top: {{ w.y * 100 }}%; --w: {{ ((xs|max - xs|min) * 100)|round(1) }}">{{ icon(w.ic) }}<b>{{ w.t }}</b>{% if w.n %}<small>{{ w.n }}</small>{% endif %}</span>{% endfor %}</div>{% endmacro %}

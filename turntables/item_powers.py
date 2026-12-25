@@ -20,11 +20,10 @@ def install(a):
 
     def fire_turn_event(who_row, when, rows, chars, npc_names, snap, pc_notes, gm_notes):
         prev_fire(who_row, when, rows, chars, npc_names, snap, pc_notes, gm_notes)
-        if when == "start":
-            turn_damage(who_row, chars, npc_names, snap, gm_notes)
+        turn_damage(who_row, when, chars, npc_names, snap, gm_notes)
 
-    def turn_damage(who_row, chars, npc_names, snap, gm_notes):
-        """Урон в начале хода от меток с dot: каждой — своя карточка у Мастера."""
+    def turn_damage(who_row, when, chars, npc_names, snap, gm_notes):
+        """Урон в начале (или в конце — «2к6 necrotic end») хода от меток с dot: каждой — своя карточка у Мастера."""
         row = get_db().execute("SELECT * FROM combatants WHERE id = ?", (who_row["id"],)).fetchone()          # состояние врага прежний шаг мог уже записать
         subj = a.combatant_subject(row, chars, npc_names, snap) if row else None
         if not subj or a.tracker.current_hp(subj[0], subj[1]) == 0:
@@ -32,11 +31,11 @@ def install(a):
         cid = get_db().execute("SELECT campaign_id FROM combats WHERE id = ?", (row["combat_id"],)).fetchone()["campaign_id"]
         key = f"en:{row['id']}" if row["kind"] == "enemy" else f"{row['kind']}:{row['ref_id']}"
         for m in subj[0]["marks"]:
-            if not m.get("dot"):
+            dice, dt, at = ((m.get("dot") or "").split() + ["", "", ""])[:3]
+            if not dice or (at or "start") != when:
                 continue
-            dice, _, dt = m["dot"].partition(" ")
             label = m["t"].partition(":")[0]
-            gid, _ = a.group_save_create(cid, m.get("src", ""), m.get("src_name", ""), f"{label}: начало хода", "con", 0, False, [], "", "", [key], True,
+            gid, _ = a.group_save_create(cid, m.get("src", ""), m.get("src_name", ""), f"{label}: {'конец' if when == 'end' else 'начало'} хода", "con", 0, False, [], "", "", [key], True,
                                          nosave=True, need=[{"dice": dice, "dt": dt}])
             snap._add(f"row:group_saves:{gid}", None)
             gm_notes.append(f"{subj[1].name}: {label.lower()} — {dice} урона ({CR.DTYPE_RU[dt]}), впишите выпавшее.")

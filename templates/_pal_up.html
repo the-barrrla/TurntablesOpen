@@ -1,0 +1,40 @@
+{# Выборы уровня напарника. st — sidekicks.step(): что спросить; игрок отправляет Мастеру, Мастер записывает сразу. #}
+{% set st = v.step %}{% set s = st.s %}
+<h2 class="card-title">{{ icon('u-levelup') }} {{ st.lv ~ ' уровень' if st.new else 'Осталось выбрать' }}</h2>
+{% if st.gain %}<ul class="pal-feats pal-gain">{% for f in st.gain %}<li><b>{{ f.n }}</b><p>{{ f.l }}</p></li>{% endfor %}</ul>{% endif %}
+<form method="post" action="{{ url_for('pal_up', nid=v.id) }}" class="pal-upf plates" data-pal-up>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="pal-2">
+  {% if st.new %}<label>Кость хитов к{{ st.die }}<input type="number" name="hd_{{ st.lv }}" min="1" max="{{ st.die }}" inputmode="numeric" placeholder="среднее: {{ st.avg }}"></label>{% endif %}
+  {% for a in st.asks if a.k == 'asi' %}{% for j in (1, 2) %}
+    <label>{{ '+1 к характеристике' }}{% if not st.new %} ({{ a.lv }} уровень){% endif %}<select name="asi_{{ a.lv }}_{{ j }}" required><option value="">Выберите</option>{% for k in R.AB %}<option value="{{ k }}">{{ R.AB_NAME[k] }}, сейчас {{ pal.ab[loop.index0] }}</option>{% endfor %}</select></label>
+  {% endfor %}{% endfor %}
+  {% if st.asks|selectattr('k', 'eq', 'save2')|list %}<label>Ещё один спасбросок<select name="save2" required><option value="">Выберите</option>{% for k in R.CLASSES.expert.saves if k != s.save %}<option value="{{ k }}">{{ R.AB_NAME[k] }}</option>{% endfor %}</select></label>{% endif %}
+  {% if st.asks|selectattr('k', 'eq', 'school')|list %}<label>Школа усиленных заклинаний<select name="school" required><option value="">Выберите</option>{% for k in R.SCHOOLS %}<option>{{ k }}</option>{% endfor %}</select></label>{% endif %}
+  </div>
+  {% if st.need.expert %}
+  <h3 class="pal-h3">Двойное мастерство <span class="pal-n" data-pal-count="expert">0 из {{ st.need.expert }}</span></h3>
+  <input type="hidden" name="has_expert" value="1">
+  <div class="pal-chips on" data-pal-max="{{ st.need.expert }}" data-pal-name="expert">{% for k in pal.skills if k not in s.expert %}<label class="plate"><input type="checkbox" name="expert" value="{{ k }}"><span>{{ R.SKILLS[k].name }}</span></label>{% endfor %}</div>
+  {% endif %}
+  {% if st.need.cantrips %}
+  <h3 class="pal-h3">Заговоры <span class="pal-n" data-pal-count="cantrips">0 из {{ st.need.cantrips }}</span></h3>
+  <input type="hidden" name="has_cantrips" value="1">
+  <div class="pal-chips on" data-pal-max="{{ st.need.cantrips }}" data-pal-name="cantrips">{% for x in R.spell_list(s.role, 0)|sort(attribute='name') if x.id not in s.cantrips %}<label class="plate"><input type="checkbox" name="cantrips" value="{{ x.id }}"><span>{{ x.name }}</span></label>{% endfor %}</div>
+  {% endif %}
+  {% set top = R.circles(st.lv) %}
+  {% if st.need.spells %}
+  <h3 class="pal-h3">Заклинания <span class="pal-n" data-pal-count="spells">0 из {{ st.need.spells }}</span></h3>
+  <input type="hidden" name="has_spells" value="1">
+  <div data-pal-max="{{ st.need.spells }}" data-pal-name="spells">{% for lv in range(1, top + 1) %}<details class="pal-circle"{{ ' open' if loop.last }}><summary>{{ lv }} круг</summary>
+    <div class="pal-chips on">{% for x in R.spell_list(s.role, lv)|sort(attribute='name') if x.id not in s.spells %}<label class="plate"><input type="checkbox" name="spells" value="{{ x.id }}"><span>{{ x.name }}</span></label>{% endfor %}</div></details>{% endfor %}</div>
+  {% endif %}
+  {% if st.swap %}
+  <h3 class="pal-h3">Заменить одно заклинание, если хочется</h3>
+  <div class="pal-2">
+    <label>Забыть<select name="drop"><option value="">Ничего</option>{% for i in s.spells %}<option value="{{ i }}">{{ spells_by_id[i].name }}</option>{% endfor %}</select></label>
+    <label>Вместо него<select name="take"><option value="">Ничего</option>{% for lv in range(1, top + 1) %}<optgroup label="{{ lv }} круг">{% for x in R.spell_list(s.role, lv)|sort(attribute='name') if x.id not in s.spells %}<option value="{{ x.id }}">{{ x.name }}</option>{% endfor %}</optgroup>{% endfor %}</select></label>
+  </div>
+  {% endif %}
+  <button class="btn">{{ 'Записать' if is_admin else 'Отправить Мастеру' }}</button>
+</form>

@@ -78,7 +78,7 @@
     var many = t.opts.length > 4;
     return '<div class="rsm-opts' + (many ? ' many' : '') + '" style="--n:' + t.opts.length + '" role="group" aria-label="' + esc(t.n) + '">' + t.opts.map(function (o) {
       return '<button type="button" class="rsm-opt' + (o.id === t.on ? ' on' : !t.on && o.id === t.was ? ' was' : '') + '" data-set data-v="' + esc(o.id) + '" data-f="v-' + esc(o.id) + '" aria-pressed="' + (o.id === t.on) + '">' +
-        (ART[o.id] ? art(o.id) : ic('u-feature')) + '<b>' + soft(o.n) + '</b></button>';
+        (ART[o.art || o.id] ? art(o.art || o.id) : ic(o.icon || 'u-feature')) + '<b>' + soft(o.n) + '</b></button>';
     }).join('') + '</div>' + (t.note ? '<p class="rsm-note">' + esc(t.note) + '</p>' : '');
   }
 
@@ -158,12 +158,12 @@
     if (t.none) return {sub: t.none, body: ''};
     if (t.k === 'dice') body = t.ok && !open ? thrown(t) : dice(t);
     else if (fold || t.k === 'many' && t.ok) body = '';
-    else body = t.k === 'pick' ? pick(t) : t.k === 'form' ? form(t, ui) : many(t, ui);
+    else body = t.k === 'pick' ? pick(t) : t.k === 'form' ? form(t, ui) : t.k === 'work' ? (t.final || !window.ToolWork ? '' : window.ToolWork.html(t.work, 'day')) : many(t, ui);
     if (t.k === 'dice' && t.ok && !open && t.v.length && !t.wait) sub = t.names['1'] || t.die === 20 ? '' : t.s;
     if (fold && t.k === 'form') sub = said(t) || t.s;
     if (fold && t.more && t.k === 'pick') sub = (t.opts.filter(function (o) { return o.id === (t.on || t.was); })[0] || {}).n || t.s;
     return {sub: sub, body: body, face: fold || t.ok && small(t) ? face(t) : '',
-      btn: (t.more || t.ok && small(t)) && can(t) ? {t: open ? 'Свернуть' : t.more && !t.ok ? 'Сменить' : 'Изменить', open: !!open} : null};
+      btn: (t.more || t.ok && small(t)) && can(t) ? {t: open ? 'Свернуть' : t.k === 'work' ? 'Выбрать' : t.more && !t.ok ? 'Сменить' : 'Изменить', open: !!open} : null};
   }
-  window.RestPicks = {row: row, soft: soft, lines: lines, elixir: elixir, has: function (t) { return /^(pick|dice|form|many)$/.test(t.k); }, art: art, ART: ART};
+  window.RestPicks = {row: row, soft: soft, lines: lines, elixir: elixir, has: function (t) { return /^(pick|dice|form|many|work)$/.test(t.k); }, art: art, ART: ART};
 })();

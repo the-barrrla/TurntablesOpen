@@ -130,7 +130,7 @@ BARB_AC = "wild-lights"                 # ключ эффекта КД «Защ�
 
 def is_wild_barb(calc):
     """Варвар Пути дикой магии с «Всплеском дикости» (3 уровень)."""
-    return MC.sub_lv(calc, "barbarian", "wild_magic") >= 3
+    return MC.sub_lv(calc, "barbarian", "wild_magic", "Всплеск дикости") >= 3
 
 
 def barb_row(n, dc=None):
@@ -155,10 +155,11 @@ def surge_row(d100):
 def recoveries(calc):
     """[(«Магическое» | «Естественное» восстановление, ключ ресурса, сумма кругов)] — у мультикласса могут быть оба."""
     out = []
-    if MC.lv(calc, "wizard"):
-        out.append(("Магическое восстановление", "arcane_recovery", math.ceil(MC.lv(calc, "wizard") / 2)))
-    if MC.sub_lv(calc, "druid", "land") >= 2:
-        out.append(("Естественное восстановление", "natural_recovery", math.ceil(MC.lv(calc, "druid") / 2)))
+    wizard, land = MC.lv(calc, "wizard", "Магическое восстановление"), MC.sub_lv(calc, "druid", "land", "Естественное восстановление")
+    if wizard:
+        out.append(("Магическое восстановление", "arcane_recovery", MC.num(calc, "wizard", "Магическое восстановление", "sum")))
+    if land >= 2:
+        out.append(("Естественное восстановление", "natural_recovery", MC.num(calc, "druid", "Естественное восстановление", "sum", "land")))
     return out
 
 
@@ -250,7 +251,7 @@ def install(a):
     def sorcery_font(chid):
         """«Источник магии»: ячейка за единицы чародейства или единицы из ячейки (бонусным действием в бою)."""
         ch = a.get_character(chid)
-        if not a.can_act_char(ch) or MC.lv(ch["calc"], "sorcerer") < 2:
+        if not a.can_act_char(ch) or MC.lv(ch["calc"], "sorcerer", "Источник магии") < 2:
             abort(403)
         fail = form_fail(chid)
         snap = a.Snapshot().char(chid)
@@ -324,7 +325,7 @@ def install(a):
         """Данные для полей «Источника магии», «Потока хаоса» и «Подчинения удачи» в окне «Действие» (вкладка «Умение»):
         их выполняют прямо оттуда. None — не чародей 2+ уровня."""
         calc = ch["calc"] if ch else {}
-        if MC.lv(calc, "sorcerer") < 2:
+        if MC.lv(calc, "sorcerer", "Источник магии") < 2:
             return None
         st = a.load_char_state(ch["id"])
         presets = a.char_ctx(ch).presets
@@ -345,17 +346,17 @@ def install(a):
                 "brk": [(x["level"], x["max"] - x["used"], pts + x["level"] <= pts_max)          # не выше максимума единиц
                         for x in slots if x["level"] <= 5 and x["max"] > x["used"]],
                 "wild": wild, "tides_left": res("tides_chaos")[0] if wild else 0,
-                "bend_ok": wild and MC.lv(calc, "sorcerer") >= 6}
+                "bend_ok": MC.sub_lv(calc, "sorcerer", "wild", "Подчинение удачи") >= 6}
 
     app.jinja_env.globals["sorc_direct"] = sorc_direct
 
     # ---------------- волна дикой магии ----------------
     def is_wild(ch):
-        return MC.sub_lv(ch["calc"], "sorcerer", "wild") > 0
+        return MC.sub_lv(ch["calc"], "sorcerer", "wild", "Волна дикой магии") > 0
 
     def two_d100(ch):
         """«Контролируемый хаос» (14 уровень): по таблице волн бросают дважды и берут любую строку."""
-        return bool(ch) and is_wild(ch) and MC.lv(ch["calc"], "sorcerer") >= 14
+        return bool(ch) and MC.sub_lv(ch["calc"], "sorcerer", "wild", "Контролируемый хаос") >= 14
 
     def on_spell(cid, ch, spell_level, sid=None):
         """После заклинания 1+ круга у чародея дикой магии: подсказка Мастеру или (после «Потока хаоса») сразу к100.
@@ -363,7 +364,7 @@ def install(a):
         if not is_wild(ch) or not spell_level:
             return
         sp = next((s for s in ch["calc"].get("spells") or [] if s["id"] == sid), None) if ch["calc"].get("classes") else None
-        if sp and "sorcerer" not in sp["by"]:
+        if sp and not any(MC.sub_lv(MC.part(ch["calc"], c) or {}, "sorcerer", "wild", "Волна дикой магии") for c in sp["by"] if c):
             return
         st = a.load_char_state(ch["id"])
         forced = bool(st.get("surge_next"))
@@ -385,7 +386,7 @@ def install(a):
         if not akey.startswith("pc:") or not akey[3:].isdigit():
             return None
         ch = a.get_character(int(akey[3:]))
-        if not ch or not is_wild(ch) or MC.lv(ch["calc"], "sorcerer") < 18:
+        if not ch or MC.sub_lv(ch["calc"], "sorcerer", "wild", "Разрушительные заклинания") < 18:
             return None
         cb, row = a.combat_row_of(cid, akey)
         return {"used": bool(cb and row and json.loads(row["econ"] or "{}").get("bombard") == a.combat_turn_key(cb))}
@@ -509,7 +510,7 @@ def install(a):
         if not is_wild_barb(ch["calc"]):
             return None
         barb_cancel(ch["id"])
-        data = {"kind": "barb", "name": ch["name"], "why": why, "two": MC.lv(ch["calc"], "barbarian") >= 14}
+        data = {"kind": "barb", "name": ch["name"], "why": why, "two": MC.sub_lv(ch["calc"], "barbarian", "wild_magic", "Контролируемый всплеск") >= 14}
         sid = get_db().execute("INSERT INTO wild_surges (campaign_id, character_id, stage, data, created_at) VALUES (?, ?, 'd8', ?, ?)",
                                (cid, ch["id"], json.dumps(data, ensure_ascii=False), a.now())).lastrowid
         a.bump(cid)
@@ -675,7 +676,7 @@ def install(a):
         """«Подчинение удачи» из листа: ±1к4 к чужому броску (спасбросок, проверка, атака союзника) — реакция и
         2 единицы чародейства; итог броска Мастер поправляет сам, в логе видно, на сколько."""
         ch = a.get_character(chid)
-        if not a.can_act_char(ch) or not is_wild(ch) or MC.lv(ch["calc"], "sorcerer") < 6:
+        if not a.can_act_char(ch) or MC.sub_lv(ch["calc"], "sorcerer", "wild", "Подчинение удачи") < 6:
             abort(403)
         fetch = request.headers.get("X-Requested-With") == "fetch"
 

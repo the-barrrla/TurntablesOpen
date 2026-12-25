@@ -1,0 +1,54 @@
+{# Мастерская классов: форма своего класса или подкласса (turntables/class_forge.py). Поля рисует static/class-forge.js по записи v,
+   уходит одно поле data (JSON) и status: draft — черновик, ready — в игру, archived — в архив. Справа — «Как увидит игрок». #}
+{% extends "base.html" %}
+{% block title %}{{ (book.name ~ ': правка') if book else v.name or ('Свой ' ~ kind_name) }} · Мастерская классов{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('homebrew.css') }}"><link rel="stylesheet" href="{{ asset('class-forge.css') }}">{% endblock %}
+{% block mainclass %}container forge-page{% endblock %}
+{% block content %}
+<header class="hb-head">
+  <a class="hb-back" href="{{ url_for('forge_home') }}">← Мастерская классов</a>
+  <div class="hb-titlerow">
+    <h1>{{ book.name if book else v.name if rid else 'Свой ' ~ kind_name }}</h1>
+    {% if rid or book %}<span class="hb-tag{{ ' hb-tag-own' if status == 'ready' else ' hb-tag-hidden' if status == 'archived' }}">{{ statuses[status] }}</span>{% endif %}
+  </div>
+  {% if holders %}<p class="hb-lead">У героев: {{ holders|map(attribute='name')|join(', ') }}</p>{% endif %}
+  {% if book %}<p class="hb-lead">Правки действуют у всех героев этого {{ 'подкласса' if book.sid else 'класса' }} во всех кампаниях.{% if status == 'archived' %} Сейчас они сняты.{% endif %}</p>{% endif %}
+</header>
+
+{% if errors %}
+<div class="hb-errs" role="alert" tabindex="-1" data-forge-errs>
+  <p class="hb-errs-h">{{ icon('u-warning') }} Не сохранено: исправьте или сохраните черновиком</p>
+  <ul>{% for at, msg in errors %}<li><a href="#forge-at-{{ at }}" data-forge-goto="{{ at }}">{{ msg }}</a></li>{% endfor %}</ul>
+</div>
+{% endif %}
+
+<form method="post" class="forge-layout" id="forge-form" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="data" id="forge-data">
+  <div class="hb-root hb-tiles" id="forge-root"><p class="muted">Загружаю форму…</p></div>
+  <aside class="card forge-look hb-tiles" id="forge-look" aria-label="Как увидит игрок">
+    <h2 class="card-title">Как увидит игрок</h2>
+    <div data-look></div>
+  </aside>
+  <div class="hb-foot forge-foot">
+    <a class="btn btn-ghost" href="{{ url_for('forge_home') }}">Отмена</a>
+    {% if book and status == 'ready' %}
+    <button class="btn btn-ghost" name="status" value="archived">{{ icon('u-undo') }} Вернуть как в книге</button>
+    <button class="btn" name="status" value="ready">Сохранить</button>
+    {% elif status == 'draft' or book %}
+    <button class="btn btn-ghost" name="status" value="draft">Сохранить черновик</button>
+    <button class="btn" name="status" value="ready">В игру</button>
+    {% elif status == 'ready' %}
+    <button class="btn btn-ghost" name="status" value="archived">В архив</button>
+    <button class="btn" name="status" value="ready">Сохранить</button>
+    {% else %}
+    <button class="btn btn-ghost" name="status" value="archived">Сохранить в архиве</button>
+    <button class="btn" name="status" value="ready">Вернуть в игру</button>
+    {% endif %}
+  </div>
+</form>
+<script type="application/json" id="forge-init">{{ {'kind': kind, 'v': v, 'rid': rid, 'errors': errors, 'opts': opts, 'heroes': heroes|map('list')|list, 'book': book, 'owner': owner, 'nums': nums,
+  'urls': {'look': url_for('forge_look'), 'take': url_for('forge_take'), 'parse': url_for('forge_parse')}}|tojson }}</script>
+<script src="{{ asset('hb-tile.js') }}" defer></script>
+<script src="{{ asset('class-forge.js') }}" defer></script>
+{% endblock %}

@@ -35,7 +35,9 @@ CREATE TABLE IF NOT EXISTS vtt_lights (       -- источники света, 
     color  TEXT NOT NULL DEFAULT '',
     lit    INTEGER NOT NULL DEFAULT 1,
     src    TEXT NOT NULL DEFAULT '',
-    rev    INTEGER NOT NULL DEFAULT 0
+    rev    INTEGER NOT NULL DEFAULT 0,
+    cone   INTEGER NOT NULL DEFAULT 0,        -- ширина луча, градусы (0 — светит во все стороны)
+    dir    REAL NOT NULL DEFAULT 0            -- куда светит луч: градусы, 0 — вправо, 90 — вниз
 );
 CREATE INDEX IF NOT EXISTS idx_vtt_lights_map ON vtt_lights(map_id);
 CREATE TABLE IF NOT EXISTS vtt_masks (        -- маски видимости поля (PNG, оттенки серого): party | explored | light | h<фишка>
@@ -48,14 +50,18 @@ CREATE TABLE IF NOT EXISTS vtt_masks (        -- маски видимости �
 
 # готовые источники (SRD 5.1): название, яркий, тусклый «ещё», сколько горит (минуты мира; 0 — пока не погасят), магическая тьма
 PRESETS = {"candle": ("Свеча", 5, 5, 60, False), "torch": ("Факел", 20, 20, 60, False), "lamp": ("Лампа", 15, 30, 360, False),
-           "lantern": ("Фонарь с заслонкой", 30, 30, 360, False), "light": ("«Свет» (заговор)", 20, 20, 60, False),
+           "lantern": ("Фонарь с заслонкой", 30, 30, 360, False), "shut": ("Фонарь прикрыт", 0, 5, 360, False),
+           "bullseye": ("Фонарь «бычий глаз»", 60, 60, 360, False), "light": ("«Свет» (заговор)", 20, 20, 60, False),
            "flame": ("«Сотворение пламени»", 10, 10, 10, False), "dancing": ("«Пляшущие огоньки»", 0, 10, 1, False),
            "daylight": ("«Дневной свет»", 60, 60, 60, False), "eternal": ("«Вечный огонь»", 20, 20, 0, False),
            "darkness": ("«Тьма»", 15, 0, 10, True)}
-REAL = {"candle": "candle", "torch": "torch", "lamp": "lamp", "lantern": "hooded"}      # обычный огонь: радиусы и срок — числа правил кампании
+REAL = {"candle": "candle", "torch": "torch", "lamp": "lamp", "lantern": "hooded", "bullseye": "bullseye"}      # обычный огонь: радиусы и срок — числа правил кампании
+CONE = 53                                 # конус по книге: ширина на любом расстоянии равна этому расстоянию
+CONES = {"bullseye": CONE}
+LID = {"lantern": "open", "shut": "shut"}  # заслонка фонаря: открыта или прикрыта
 AMBIENT = {"bright": "Ярко", "dim": "Сумрак", "dark": "Темно", "calendar": "По календарю"}
 VMODES = ("vision", "both")
-LIGHT_COLS = ("id", "map_id", "x", "y", "bright", "dim", "kind", "name", "color", "lit", "src", "rev")
+LIGHT_COLS = ("id", "map_id", "x", "y", "bright", "dim", "kind", "name", "color", "lit", "src", "rev", "cone", "dir")
 MASK_PX, MASK_MAX, MAX_LIGHTS, SECTORS = 8, 2048, 300, 90
 MEM_ALPHA, DIM_ALPHA = 172, 96           # непрозрачность тумана: исследованное, но сейчас не видно; сумрак и «серое» тёмное зрение
 DV_LUT = [128] * 128 + [255] * 128        # тёмное зрение: темнота → как тусклый, тусклый → как яркий
@@ -156,12 +162,13 @@ def install(a, K):
         return [dict(r) for r in get_db().execute("SELECT * FROM vtt_lights WHERE map_id = ? ORDER BY id", (mid,))]
 
     def sources(m, tokens):
-        """Все горящие источники поля: [(x, y, яркий фт., тусклый «ещё» фт., магическая тьма)]."""
-        out = [(r["x"], r["y"], r["bright"], r["dim"], r["kind"] == "dark") for r in light_rows(m["id"]) if r["lit"]]
+        """Все горящие источники поля: [(x, y, яркий фт., тусклый «ещё» фт., магическая тьма, ширина луча, куда, своё место фт.)]."""
+        out = [(r["x"], r["y"], r["bright"], r["dim"], r["kind"] == "dark", r["cone"], r["dir"], 0) for r in light_rows(m["id"]) if r["lit"]]
         for t in tokens:
             lt = jload(t["data"]).get("light")
             if lt:
-                out.append((t["x"], t["y"], lt.get("b", 0), lt.get("d", 0), bool(lt.get("dark"))))
+                out.append((t["x"], t["y"], lt.get("b", 0), lt.get("d", 0), bool(lt.get("dark")), lt.get("cone", 0), lt.get("dir", 0),
+                            G.SIZES.get(t["size"], 1) * (m["grid_ft"] or 5) / 2))
         return out
 
     def fingerprint(m, c, tokens, info):
@@ -173,9 +180,9 @@ def install(a, K):
                 continue
             out, blind = live_flags(t, info) if eye else (False, False)
             toks.append([t["id"], round(t["x"], 1), round(t["y"], 1), t["size"], senses_of(t, info) if eye else None,
-                         [lt.get("b"), lt.get("d"), lt.get("dark")] if lt else None, eye, out, blind])
-        lights = [[r["id"], r["x"], r["y"], r["bright"], r["dim"], r["kind"], r["lit"]] for r in light_rows(m["id"])]
-        raw = json.dumps([3, K.fog_mode(m), ambient(m, c), st.get("explore", True), st.get("vision_limit", 0), toks, lights,
+                         [lt.get("b"), lt.get("d"), lt.get("dark"), lt.get("cone"), lt.get("dir")] if lt else None, eye, out, blind])
+        lights = [[r["id"], r["x"], r["y"], r["bright"], r["dim"], r["kind"], r["lit"], r["cone"], r["dir"]] for r in light_rows(m["id"])]
+        raw = json.dumps([4, K.fog_mode(m), ambient(m, c), st.get("explore", True), st.get("vision_limit", 0), toks, lights,
                           K.wall_stamp(m["id"]), m["w"], m["h"], m["grid_px"], m["grid_ft"]], sort_keys=True)
         return hashlib.md5(raw.encode()).hexdigest()
 
@@ -228,6 +235,14 @@ def install(a, K):
                 ImageDraw.Draw(img).ellipse([(x - r) * mp, (y - r) * mp, (x + r) * mp, (y + r) * mp], fill=fill)
             return img
 
+        def beam(x, y, r, wide, to, fill=255, img=None):
+            """Луч фонаря: сектор шириной wide градусов в сторону to; wide = 0 — круг."""
+            if not wide or r <= 0:
+                return circle(x, y, r, fill, img)
+            img = img or Image.new("L", size, 0)
+            ImageDraw.Draw(img).pieslice([(x - r) * mp, (y - r) * mp, (x + r) * mp, (y + r) * mp], to - wide / 2, to + wide / 2, fill=fill)
+            return img
+
         def poly_mask(x, y, segs, radius):
             img = Image.new("L", size, 0)
             pts = [(px * mp, py * mp) for px, py in vis_polygon(x, y, segs, radius)]
@@ -238,7 +253,7 @@ def install(a, K):
         black, white = Image.new("L", size, 0), Image.new("L", size, 255)
         lum = Image.new("L", size, {"bright": 255, "dim": 128, "dark": 0}[ambient(m, c)])
         murk, has_murk = Image.new("L", size, 0), False
-        for x, y, b, d, dark in sources(m, tokens)[:MAX_LIGHTS]:
+        for x, y, b, d, dark, wide, to, own in sources(m, tokens)[:MAX_LIGHTS]:
             if dark:
                 circle(x, y, ft_px(m, b), img=murk)
                 has_murk = True
@@ -246,8 +261,10 @@ def install(a, K):
             rb, rd = ft_px(m, b), ft_px(m, b + d)
             if rd <= 0:
                 continue
-            ring = circle(x, y, rd, 128)
-            circle(x, y, rb, 255, ring)
+            ring = beam(x, y, rd, wide, to, 128)
+            beam(x, y, rb, wide, to, 255, ring)
+            if wide and own:               # сам фонарщик стоит в отсвете, а не в луче
+                circle(x, y, ft_px(m, own), 128, ring)
             lum = ImageChops.lighter(lum, ImageChops.darker(poly_mask(x, y, shade, rd + 4), ring))
         if has_murk:                       # магическая тьма: внутри неё свет не светит
             lum = Image.composite(black, lum, murk)
@@ -361,7 +378,7 @@ def install(a, K):
         mode = K.fog_mode(m)
         if mode not in VMODES:
             return base_hides(t, m)
-        if t["actor"].startswith("pc:"):
+        if t["actor"].startswith("pc:") or jload(t["data"]).get("pal"):          # герои и их спутники: хозяин знает, где они
             return False
         if mode == "both" and not base_hides(t, m):       # Мастер открыл это место вручную
             return False
@@ -397,7 +414,7 @@ def install(a, K):
             c = get_db().execute("SELECT * FROM campaigns WHERE id = ?", (m["campaign_id"],)).fetchone()
             d["light"] = {"ambient": st.get("light", "bright"), "now": ambient(m, c), "limit": st.get("vision_limit", 0), "explore": bool(st.get("explore", True))}
             d["lights"] = [{"id": r["id"], "x": r["x"], "y": r["y"], "b": r["bright"], "d": r["dim"], "dark": r["kind"] == "dark", "name": r["name"],
-                            "lit": bool(r["lit"])} for r in light_rows(m["id"])]
+                            "lit": bool(r["lit"]), "cone": r["cone"], "dir": r["dir"]} for r in light_rows(m["id"])]
         return d
 
     def token_extra(d, t, role, info, ctx):
@@ -405,7 +422,7 @@ def install(a, K):
         data = jload(t["data"])
         lt = data.get("light")
         if lt and (role == "gm" or d.get("kind") == "pc"):
-            d["light"] = {"name": lt.get("name", ""), "b": lt.get("b", 0), "d": lt.get("d", 0), "dark": bool(lt.get("dark"))}
+            d["light"] = {"name": lt.get("name", ""), "b": lt.get("b", 0), "d": lt.get("d", 0), "dark": bool(lt.get("dark")), **{k: lt[k] for k in ("cone", "dir", "lid") if lt.get(k)}}
         if role == "gm":
             d["sense"] = senses_of(t, info)
             d["eyes"] = is_eye(t, data)
@@ -502,7 +519,8 @@ def install(a, K):
         if row is None:
             db.execute("DELETE FROM vtt_lights WHERE id = ? AND map_id = ?", (int(key[1:]), m["id"]))
         else:
-            db.execute(f"INSERT OR REPLACE INTO vtt_lights ({', '.join(LIGHT_COLS)}) VALUES ({', '.join('?' * len(LIGHT_COLS))})", [row.get(k) for k in LIGHT_COLS])
+            db.execute(f"INSERT OR REPLACE INTO vtt_lights ({', '.join(LIGHT_COLS)}) VALUES ({', '.join('?' * len(LIGHT_COLS))})",
+                       [row.get(k, 0) for k in LIGHT_COLS])
 
     K.light_restore = restore
 
@@ -514,10 +532,10 @@ def install(a, K):
     a.app.jinja_env.globals["light_radii"] = lambda cid: {k: [v[1], v[2]] for k, v in presets(cid).items()}
 
     def read_light(f, cid):
-        """Источник из формы: готовый (preset) или свои радиусы. → (название, яркий, тусклый, минут горит, тьма) или None."""
+        """Источник из формы: готовый (preset) или свои радиусы. → (название, яркий, тусклый, минут горит, тьма, ширина луча) или None."""
         p = presets(cid).get(f.get("preset") or "")
         if p:
-            return p
+            return (*p, CONES.get(f.get("preset"), 0))
         b, d = f.get("b", type=int), f.get("d", type=int)
         if b is None and d is None:
             return None
@@ -525,11 +543,42 @@ def install(a, K):
         if not (b or d):
             return None
         dark = f.get("dark") == "1"
-        return (" ".join((f.get("name") or "").split())[:40] or ("Магическая тьма" if dark else "Свет"), b, 0 if dark else d, 0, dark)
+        return (" ".join((f.get("name") or "").split())[:40] or ("Магическая тьма" if dark else "Свет"), b, 0 if dark else d, 0, dark, 0 if dark else wide(f) or 0)
 
-    def add_light(mid, x, y, name, b, d, dark, src=""):
-        return get_db().execute("INSERT INTO vtt_lights (map_id, x, y, bright, dim, kind, name, src) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                                (mid, x, y, b, d, "dark" if dark else "light", name, src)).lastrowid
+    def wide(f):
+        """Ширина луча из формы: 0 — круг, иначе 10–350 градусов; None — не прислали."""
+        v = f.get("cone", type=int)
+        return None if v is None else 0 if v <= 0 else max(10, min(350, v))
+
+    def turn(f):
+        """Куда светит луч, из формы: градусы 0–359; None — не прислали."""
+        v = f.get("dir", type=float)
+        return None if v is None or not math.isfinite(v) else round(v) % 360
+
+    def add_light(mid, x, y, name, b, d, dark, src="", cone=0):
+        return get_db().execute("INSERT INTO vtt_lights (map_id, x, y, bright, dim, kind, name, src, cone) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                                (mid, x, y, b, d, "dark" if dark else "light", name, src, cone)).lastrowid
+
+    K.add_light = add_light
+
+    def light_turn(t, pts):
+        """Фишка с фонарём идёт — луч смотрит туда, куда она шагнула последней. pts — точки пути; вызывается до записи хода."""
+        data = jload(get_db().execute("SELECT data FROM vtt_tokens WHERE id = ?", (t["id"],)).fetchone()[0])
+        lt = data.get("light") or {}
+        to = heading(pts)
+        if not lt.get("cone") or to is None:
+            return
+        data["light"] = dict(lt, dir=to)
+        get_db().execute("UPDATE vtt_tokens SET data = ? WHERE id = ?", (json.dumps(data, ensure_ascii=False), t["id"]))
+
+    def heading(pts):
+        """Направление последнего шага пути, градусы (0 — вправо, 90 — вниз); None — с места не сошли."""
+        for (x1, y1), (x2, y2) in zip(reversed(pts[:-1]), reversed(pts[1:])):
+            if math.hypot(x2 - x1, y2 - y1) > 1:
+                return round(math.degrees(math.atan2(y2 - y1, x2 - x1))) % 360
+        return None
+
+    K.light_turn = light_turn
 
     def import_lights(mid, lights, ambient_hex):
         """Свет из файла Universal VTT: радиус в клетках одним числом — половина яркий, половина тусклый («ещё столько же»)."""
@@ -555,8 +604,8 @@ def install(a, K):
 
     def copy_lights(src_mid, dst_mid):
         for r in light_rows(src_mid):
-            get_db().execute("INSERT INTO vtt_lights (map_id, x, y, bright, dim, kind, name, color, lit, src) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                             (dst_mid, r["x"], r["y"], r["bright"], r["dim"], r["kind"], r["name"], r["color"], r["lit"], r["src"]))
+            get_db().execute("INSERT INTO vtt_lights (map_id, x, y, bright, dim, kind, name, color, lit, src, cone, dir) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                             (dst_mid, r["x"], r["y"], r["bright"], r["dim"], r["kind"], r["name"], r["color"], r["lit"], r["src"], r["cone"], r["dir"]))
 
     K.copy_lights, K.light_rows = copy_lights, light_rows
 
@@ -572,9 +621,9 @@ def install(a, K):
         m, c, role = K.get_field(mid)
         db, f, uid = get_db(), request.form, a.current_user()["id"]
         act, since = f.get("action", ""), f.get("since", type=int)
-        if role == "tv" or (role != "gm" and act != "token"):
+        if role == "tv" or (role != "gm" and act not in ("token", "aim")):
             abort(403)
-        if act == "token":                  # свет на фишке: Мастер — любой, игрок — своей (зажёг факел, погасил)
+        if act in ("token", "aim"):                  # свет на фишке: Мастер — любой, игрок — своей (зажёг факел, погасил)
             try:
                 ids = [int(i) for i in json.loads(f.get("ids") or "[]")][:100]
             except (ValueError, TypeError):
@@ -588,6 +637,17 @@ def install(a, K):
                     return K.fail("Свет можно зажечь только на своей фишке.", 403, "foreign")
                 if not a.players_can_act(c):
                     return K.fail("Сессия не идёт или Мастер не включил «Игроки сами вносят данные», поэтому свет зажигает Мастер.", 403, "frozen")
+            if act == "aim":                # повернуть луч фонаря
+                to = turn(f)
+                rows = {i: t for i, t in rows.items() if (jload(t["data"]).get("light") or {}).get("cone")}
+                if to is None or not rows:
+                    return K.fail("Повернуть можно только фонарь с лучом.", 409, "gone")
+                for t in rows.values():
+                    data = jload(t["data"])
+                    data["light"] = dict(data["light"], dir=to)
+                    db.execute("UPDATE vtt_tokens SET data = ? WHERE id = ?", (json.dumps(data, ensure_ascii=False), t["id"]))
+                K.write_op(m, "edit", list(rows), rows, K.token_rows(mid, list(rows)), f"{K.token_name(next(iter(rows.values())))}: луч повёрнут")
+                return K.done(m, c, since)
             lt = None if f.get("off") == "1" else read_light(f, m["campaign_id"])
             if lt is None and f.get("off") != "1":
                 return K.fail("Выберите источник света.")
@@ -597,7 +657,16 @@ def install(a, K):
                 if lt is None:
                     data.pop("light", None)
                 else:
+                    was, lid = data.get("light") or {}, LID.get(f.get("preset"))
                     data["light"] = {"name": lt[0], "b": lt[1], "d": lt[2], "dark": lt[4], "until": wt + lt[3] if wt is not None and lt[3] else None}
+                    if lid:
+                        data["light"]["lid"] = lid
+                        if was.get("lid"):          # заслонкой фонарь не разжигают заново: масло то же
+                            data["light"]["until"] = was.get("until")
+                    if lt[5]:
+                        to = turn(f)
+                        way = K.way_of(t, m, "gm") if to is None and was.get("dir") is None else None
+                        data["light"].update(cone=lt[5], dir=to if to is not None else was.get("dir") if was.get("dir") is not None else heading(way or []) or 0)
                 db.execute("UPDATE vtt_tokens SET data = ? WHERE id = ?", (json.dumps(data, ensure_ascii=False), t["id"]))
             names = ", ".join(K.token_name(t) for t in list(rows.values())[:3])
             K.write_op(m, "edit", list(rows), rows, K.token_rows(mid, list(rows)), f"{names}: " + (f"{lt[0]}, свет {lt[1]} + {lt[2]} фт." if lt else "свет погашен"))
@@ -656,7 +725,7 @@ def install(a, K):
                 return K.fail("Не удалось прочитать источник света.")
             if len(light_rows(mid)) >= MAX_LIGHTS:
                 return K.fail(f"На поле слишком много источников света (больше {MAX_LIGHTS}).", 409, "many")
-            lid = add_light(mid, round(x, 1), round(y, 1), lt[0], lt[1], lt[2], lt[4])
+            lid = add_light(mid, round(x, 1), round(y, 1), lt[0], lt[1], lt[2], lt[4], cone=lt[5])
             K.write_op(m, "edit", [], {f"l{lid}": None}, lkeys(mid, [lid]), f"{lt[0]}: источник поставлен")
             K.fog_bump(m, False)
             return K.done(m, c, since, id=lid)
@@ -679,8 +748,14 @@ def install(a, K):
                 args += [round(x, 1), round(y, 1)]
             lt = read_light(f, m["campaign_id"])
             if lt is not None:
-                sets += ["name = ?", "bright = ?", "dim = ?", "kind = ?"]
-                args += [lt[0], lt[1], lt[2], "dark" if lt[4] else "light"]
+                sets += ["name = ?", "bright = ?", "dim = ?", "kind = ?", "cone = ?"]
+                args += [lt[0], lt[1], lt[2], "dark" if lt[4] else "light", lt[5]]
+            elif wide(f) is not None and row["kind"] != "dark":
+                sets.append("cone = ?")
+                args.append(wide(f))
+            if turn(f) is not None:
+                sets.append("dir = ?")
+                args.append(turn(f))
             if not sets:
                 return K.fail("Нечего менять.")
             db.execute(f"UPDATE vtt_lights SET {', '.join(sets)} WHERE id = ?", (*args, lid))

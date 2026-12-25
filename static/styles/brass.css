@@ -34,6 +34,8 @@
 
 /* Латунь и заклёпки: латунные клавиши с нижним бортиком; нажатие — клавиша уходит вглубь */
 :root[data-style="brass"] :is(.btn, .icon-btn) { border: 1px solid var(--brass-lo); box-shadow: inset 0 1px 0 rgb(255 255 255 / .25), 0 var(--key-depth) 0 var(--brass-lo); margin-bottom: var(--key-depth); }
+:root[data-style="brass"] .acts-even > .menu { margin-bottom: var(--key-depth); }
+:root[data-style="brass"] .acts-even > .menu > summary { margin-bottom: 0; }
 :root[data-style="brass"] :is(.btn-ghost, .btn-danger, .btn-danger-ghost, .btn-heal, .icon-btn) { background: linear-gradient(180deg, color-mix(in srgb, var(--text) 14%, var(--panel)), var(--panel)); }
 :root[data-style="brass"] .btn:not(.btn-ghost):not(.btn-danger):not(.btn-danger-ghost):not(.btn-heal) { background: linear-gradient(180deg, var(--brass-hi), var(--accent) 60%, var(--brass-lo)); color: var(--on-accent); text-shadow: 0 1px 0 rgb(255 255 255 / .3); }
 :root[data-style="brass"] :is(.btn, .icon-btn):not(:disabled):active { transform: translateY(var(--key-depth)); box-shadow: inset 0 2px 3px rgb(0 0 0 / .4), 0 0 0 var(--brass-lo); }

@@ -1,10 +1,10 @@
 {% extends "base.html" %}
-{% block title %}{{ 'Дикий облик' if mode == 'wild' else 'Превращение' }}: {{ ch.name }}{% endblock %}
+{% block title %}{{ title }}: {{ ch.name }}{% endblock %}
 {% block head_extra %}<link rel="stylesheet" href="{{ asset('charwin.css') }}">{% endblock %}
 {% block content %}
 <div class="charwin cw2 turn-win shape-page">
   <header class="cw-head"><div class="cw-headline">
-    <h1>{{ icon('u-leaf') }} {{ 'Дикий облик' if mode == 'wild' else 'Превращение' }}: {{ ch.name }}</h1>
+    <h1>{{ icon('u-leaf') }} {{ title }}: {{ ch.name }}</h1>
   </div></header>
   <div class="cw-layout">
     <aside class="cw-side" aria-label="Правила облика">
@@ -14,10 +14,11 @@
           <div class="cw-num">
             {% if mode != 'wild' %}<form method="get"><input type="hidden" name="mode" value="poly">
               <label><span class="sr-only">Кого превращаете</span><select name="target" onchange="this.form.submit()">{% for p in parts %}<option value="{{ p.key }}" {{ 'selected' if p.key == target }}>{{ p.name }}</option>{% endfor %}</select></label></form>{% endif %}
-            <p class="cw-big"><small>ПО до</small> {{ cr_text(limit[0]) }}</p>
-            <p class="cw-why">{% if mode == 'wild' %}{{ 'Без полёта и плавания' if limit[1] and limit[2] else 'Без полёта' if limit[1] else 'Летать и плавать можно' }}{% else %}Не выше уровня или ПО цели{% endif %}</p>
+            {% if limit %}<p class="cw-big"><small>ПО до</small> {{ cr_text(limit[0]) }}</p>
+            <p class="cw-why">{% if mode == 'wild' %}{{ 'Без полёта и плавания' if limit[1] and limit[2] else 'Без полёта' if limit[1] else 'Летать и плавать можно' }}{% else %}Не выше уровня или ПО цели{% endif %}</p>{% else %}<p class="cw-big"><small>Облик от умения</small></p>{% endif %}
           </div>
           <ul class="cw-notes">
+            {% for t in beasts|map(attribute='tag')|select|unique %}<li>{{ icon('u-feature') }}<span><b>{{ t }}</b>В начале списка.</span></li>{% endfor %}
             {% if mode == 'wild' %}
             <li>{{ icon('u-leaf') }}<span><b>От зверя</b>Хиты, КД, скорости и атаки. Интеллект, Мудрость и Харизма остаются свои.</span></li>
             <li>{{ icon('u-heart') }}<span><b>Урон сначала снимает хиты формы</b>Излишек переходит на друида.</span></li>
@@ -34,8 +35,8 @@
       <ul class="shape-list">
         {% for b in beasts %}
         <li data-n="{{ b.name|lower }}" class="{{ 'off' if not b.ok }}">
-          {% if b.ok %}<form method="post" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="ref" value="{{ b.ref }}"><input type="hidden" name="mode" value="{{ mode }}"><input type="hidden" name="target" value="{{ target }}">
-            <button class="shape-pick"><b>{{ b.name }}</b> <span class="muted small">ПО {{ b.cr }} · хиты {{ b.hp }} · КД {{ b.ac }} · {{ b.speed }}</span></button></form>
+          {% if b.ok %}<form method="post" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="ref" value="{{ b.ref }}">{% if b.tag %}<input type="hidden" name="extra" value="{{ b.extra }}">{% endif %}<input type="hidden" name="mode" value="{{ mode }}"><input type="hidden" name="target" value="{{ target }}">
+            <button class="shape-pick"><b>{{ b.name }}</b> <span class="muted small">ПО {{ b.cr }} · хиты {{ b.hp }} · КД {{ b.ac }} · {{ b.speed }}{% if b.tag %} · {{ b.tag }}{% endif %}</span></button></form>
           {% else %}<span class="shape-pick off" title="{{ b.why }}"><b>{{ b.name }}</b> <span class="muted small">{{ b.why }}</span></span>{% endif %}
         </li>
         {% endfor %}

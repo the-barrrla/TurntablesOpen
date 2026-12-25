@@ -1,0 +1,30 @@
+{# «Инструмент» в окне «Мастер просит бросок» (turntables/tool_uses.py, ask_form): дело, Сл, кому. Живое — static/tool-uses.js #}
+{% from "_macros.html" import avatar %}
+{% set tf = tool_ask_form(c.id) %}
+<form method="post" action="{{ url_for('tool_ask', cid=c.id) }}" class="fear-ask tla" data-ask-for="tool" data-tla hidden>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label class="fear-f"><span>Найти дело</span><input type="search" data-tla-q autocomplete="off" placeholder="замок, подделка, яд, следы"></label>
+  <div class="tla-found" data-tla-found hidden></div>
+  <div class="row ctl-row has-lab tla-row">
+    <label class="tla-grow">Инструмент<select name="tool">{% for t in tf.tools|sort(attribute='n') %}<option value="{{ t.id }}"{{ ' selected' if t.id == 'thieves-tools' }}>{{ t.n }}</option>{% endfor %}</select></label>
+    <label class="tla-grow">Дело<select name="deed"></select></label>
+  </div>
+  <div class="row ctl-row has-lab tla-row">
+    <label class="tla-grow">Характеристика<select name="ab">{% for id, n in tool_abilities %}<option value="{{ id }}">{{ n }}</option>{% endfor %}</select></label>
+    <label class="tla-grow">Как бросают<select name="adv"><option value="">Обычный</option><option value="adv">▲ Преимущество</option><option value="dis">▼ Помеха</option></select></label>
+  </div>
+  <div class="row ctl-row has-lab tla-row">
+    <label class="tla-dc">Сл<input type="number" name="dc" min="1" max="40" inputmode="numeric" placeholder="—"></label>
+    <div class="tla-hard" role="group" aria-label="Насколько трудно">{% for n in ('Легче', 'Как обычно', 'Труднее') %}<button type="button" data-tla-hard="{{ (loop.index0 - 1) * 5 }}" aria-pressed="false">{{ n }} <b></b></button>{% endfor %}</div>
+  </div>
+  <fieldset class="fear-f fear-who"><legend>Кому</legend>
+    {% for h in tf.heroes %}<label class="fear-hero plate" data-tla-hero="{{ h.id }}"><input type="checkbox" name="hero" value="{{ h.id }}">{{ avatar(h.ch, 'mini-avatar') }}
+      <span><b>{{ h.name }}</b><small></small></span></label>
+    {% else %}<p class="muted">В кампании нет героев с игроками.</p>{% endfor %}
+  </fieldset>
+  <label class="fear-f"><span>Подсказка игроку</span><input name="note" maxlength="200" autocomplete="off"></label>
+  <div class="tlu-marks"><label class="check" data-tla-both hidden><input type="checkbox" name="both" value="1" checked> Навык вместе с инструментом даёт преимущество</label>
+    <label class="check"><input type="checkbox" name="hide" value="1"> Тайный бросок</label></div>
+  <button class="btn rq-ask-btn">{{ icon('u-dice') }} Попросить бросок</button>
+  <script type="application/json" data-tla-data>{{ {'tools': tf.tools, 'skills': tf.skills, 'heroes': tf.heroes|map('tool_hero')|list}|tojson }}</script>
+</form>

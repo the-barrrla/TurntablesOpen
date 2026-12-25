@@ -2,14 +2,14 @@
 {% from "_macros.html" import rules_block %}
 {% block title %}Новый уровень: {{ ch.name }}{% endblock %}
 {% macro pick_block(pk) %}
-  <section class="lu-block slot-pick" data-pick="{{ pk.set }}"{% if pk.class_from %} data-class-from="{{ pk.class_from }}"{% endif %}{% if pk.need %} data-debt="count" data-debt-name="{{ pk.name }}" data-need="{{ pk.need }}"{{ ' data-debt-optional' if pk.optional }}{% endif %}>
+  <section class="lu-block slot-pick" data-pick="{{ pk.set }}"{% if pk.class_from %} data-class-from="{{ pk.class_from }}"{% endif %}{% if pk.class_all is not none and pk.class_all is defined %} data-all="{{ pk.class_all }}"{% endif %}{% if pk.need %} data-debt="count" data-debt-name="{{ pk.name }}" data-need="{{ pk.need }}"{{ ' data-debt-optional' if pk.optional }}{% endif %}>
     <h3 class="stage-h">✦ {{ pk.name }}{% if pk.need %} — выберите {{ pk.need }}{% elif pk.optional %} — по желанию{% endif %}{% if pk.need %}<span class="lu-pill" data-pill>0 из {{ pk.need }}</span>{% endif %}</h3>
     <p class="muted small">{{ pk.from|join(', ') }}{% if pk.known %}; уже выбрано: {{ pk.known|map(attribute='name')|join(', ') }}{% endif %}{% if pk.optional and pk.need %} (можно пропустить){% endif %}</p>
     {% if pk.need or pk.optional %}
     {% if pk.options|length > 10 %}<input type="search" class="lu-search lu-pick-q" placeholder="Поиск">{% endif %}
     <div class="lu-pick-list" data-max="{{ pk.need if pk.need else 0 }}">
       {% for o in pk.options %}{% if o.group and (loop.first or o.group != pk.options[loop.index0 - 1].group) %}<div class="trk-label" style="grid-column: 1 / -1">{{ o.group }}</div>{% endif %}
-      <label class="check" data-name="{{ (o.name ~ ' ' ~ o.desc)|lower }}"{% if o.classes %} data-classes="{{ o.classes|join(' ') }}"{% endif %}{% if o.needs %} data-needs="{{ o.needs }}" hidden{% endif %}><input type="checkbox" name="pick:{{ pk.set }}" value="{{ o.id }}" {{ 'checked' if o.id in form.getlist('pick:' ~ pk.set) }}>
+      <label class="check" data-name="{{ (o.name ~ ' ' ~ o.desc)|lower }}"{% if o.classes %} data-classes="{{ o.classes|join(' ') }}"{% endif %}{% if o.needs %} data-needs="{{ o.needs }}"{% if o.needs_set %} data-needs-set="{{ o.needs_set }}"{% endif %} hidden{% endif %}><input type="checkbox" name="pick:{{ pk.set }}" value="{{ o.id }}" {{ 'checked' if o.id in form.getlist('pick:' ~ pk.set) }}>
         <span><b>{{ o.name }}</b>{% if o.src and o.src != 'PHB' %} <span class="src-tag" title="{{ sources[o.src] }}">{{ o.src }}</span>{% endif %}{% if o.req %} <span class="muted small">({{ o.req }})</span>{% endif %}<span class="opt-desc">{{ o.desc }}</span></span></label>
       {% else %}<p class="muted small">Подходящих вариантов нет.</p>{% endfor %}
     </div>
@@ -43,7 +43,7 @@
 {% macro hp_block(debt) %}
   <section class="lu-block"{% if debt %} data-debt="hp" data-debt-name="Хиты" data-die="{{ plan.die }}"{% endif %}>
     <h3 class="stage-h">{{ icon('u-heart') }} Хиты{% if debt %}<span class="lu-pill" data-pill></span>{% endif %}</h3>
-    <p>Кость хитов <b>к{{ plan.die }}</b> + модификатор Телосложения <b>{{ '%+d'|format(plan.con) }}</b>{% if plan.per_level %} + {{ plan.per_level }} (раса, черты, подкласс){% endif %}.</p>
+    <p>Кость хитов <b>к{{ plan.die }}</b> + модификатор Телосложения <b>{{ '%+d'|format(plan.con) }}</b>{% if plan.per_level %} + {{ plan.per_level }} (раса, черты, умения){% endif %}.</p>
     <div class="row lu-hp">
       {% if plan.hp_policy == 'roll' %}
       <input type="hidden" name="hp_mode" value="roll"><span>Бросьте к{{ plan.die }} и впишите, что выпало:</span>
@@ -224,7 +224,7 @@
         {% if not hp_auto %}{{ hp_block(true) }}{% endif %}
         {% for pk in plan.prof_picks %}{{ pick_block(pk) }}{% endfor %}
 
-        {% if plan.no_subs %}<p class="muted small">{{ plan.sub_label }}: Мастер выключил в кампании все варианты этого класса, поэтому выбора нет. Уровень можно применить без него.</p>{% endif %}
+        {% if plan.no_subs %}<p class="muted small">{{ plan.sub_label }}: {{ 'у этого класса вариантов пока нет' if plan.subs_none else 'Мастер выключил в кампании все варианты этого класса' }}, поэтому выбора нет. Уровень можно применить без него.</p>{% endif %}
         {% if plan.needs_sub %}
         <section class="lu-block" data-debt="sub" data-debt-name="{{ plan.sub_label }}">
           <h3 class="stage-h">{{ icon('u-magic') }} {{ plan.sub_label }}<span class="lu-pill" data-pill></span></h3>
@@ -243,7 +243,7 @@
         {% for x in plan.sub_options if x.picks or x.magic.new_cantrips or x.magic.new_spells %}
         <div class="lu-sub-picks" data-sub="{{ x.id }}" {{ 'hidden' if form.get('subclass') != x.id }}>
           {% for pk in x.picks %}{{ pick_block(pk) }}{% endfor %}
-          {% if x.magic.new_cantrips or x.magic.new_spells %}{{ spell_block(x.magic, ch.calc.cls.id == 'wizard') }}{% endif %}
+          {% if x.magic.new_cantrips or x.magic.new_spells %}{{ spell_block(x.magic, plan.book) }}{% endif %}
         </div>
         {% endfor %}
         {% endif %}
@@ -303,7 +303,7 @@
         </section>
         {% endif %}
 
-        {% if not plan.needs_sub and (plan.new_cantrips or plan.new_spells) %}{{ spell_block(plan, ch.calc.cls.id == 'wizard') }}{% endif %}
+        {% if not plan.needs_sub and (plan.new_cantrips or plan.new_spells) %}{{ spell_block(plan, plan.book) }}{% endif %}
 
         {% if plan.text_choices %}
         <section class="lu-block" data-debt="text" data-debt-name="Ваш выбор" data-debt-optional>
@@ -357,7 +357,7 @@
             <span>на</span>
             <select name="swap_sub_to" id="lu-sub-to"><option value="">—</option>{% for s in plan.sub_swap_to %}<option value="{{ s.id }}" title="{{ s.en }} ({{ spell_book_names.get(s.book_id, '') }})" data-level="{{ s.level }}" {{ 'selected' if form.get('swap_sub_to') == s.id }}>{{ s.name }} ({{ (s.book_id or '')|upper }}, {{ s.level }} круг, {{ s.school|lower }})</option>{% endfor %}</select>
           </div>
-          <p class="muted small">Заклинание подкласса можно заменить другим того же круга из школ {{ plan.sub_swap_schools|join(', ')|lower }} (из списков чародея, колдуна или волшебника).</p>
+          <p class="muted small">Заклинание подкласса можно заменить другим того же круга{% if plan.sub_swap_schools %} из школ {{ plan.sub_swap_schools|join(', ')|lower }} (из списков чародея, колдуна или волшебника){% else %} из списка чародея или друида{% endif %}.</p>
         </section>
         {% endif %}
         {% endif %}
@@ -419,7 +419,8 @@
     if (t.name && t.name.indexOf('pick:') === 0) {   // класс черты («Посвящённый в магию»): её заклинания — из его списка
       var setId = t.name.slice(5), box = t.closest('.lu-nested') || document;
       box.querySelectorAll('[data-class-from="' + setId + '"] label[data-classes]').forEach(function (l) {
-        var cls = t.checked ? t.value : '', off = cls && (' ' + l.dataset.classes + ' ').indexOf(' ' + cls + ' ') < 0;
+        var all = l.closest('.slot-pick').dataset.all, cls = (all || '').split(' ').concat(t.checked ? t.value : []).filter(Boolean);
+        var off = cls.length && !cls.some(function (c) { return (' ' + l.dataset.classes + ' ').indexOf(' ' + c + ' ') >= 0; });
         l.hidden = !!off;
         if (off) l.querySelector('input').checked = false;
       });
@@ -452,8 +453,8 @@
         l.dataset.shown = got ? '1' : '';
       });
     });
-    document.querySelectorAll('.lu-checks label[data-needs]').forEach(function (l) {   // компетентность в навыке нового класса
-      l.hidden = !document.querySelector('input[value="' + l.dataset.needs + '"]:checked');
+    document.querySelectorAll('.lu-checks label[data-needs], label[data-needs-set]').forEach(function (l) {   // компетентность в навыке нового класса; искусство своей стихии
+      l.hidden = !document.querySelector('input' + (l.dataset.needsSet ? '[name="pick:' + l.dataset.needsSet + '"]' : '') + '[value="' + l.dataset.needs + '"]:checked');
       if (l.hidden) l.querySelector('input').checked = false;
     });
   }

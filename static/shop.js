@@ -157,6 +157,7 @@
     var b = e.target.closest('button');
     if (!b) return;
     var d = b.dataset, li = b.closest('li'), hero = root.dataset.hero;
+    if (d.shpMark) { send({action: 'markup', v: d.shpMark}); return; }          // наценка по отношению фракции
     if (d.shpStep) {
       var i = b.parentNode.querySelector('input'), v = clamp((parseInt(i.value, 10) || 0) + (+d.shpStep), +i.min, +i.max);
       if (String(v) === i.value) return;

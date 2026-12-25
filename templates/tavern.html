@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{# Меню одной таверны: правит и открывает Мастер (turntables/food_tavern.py → tavern_page). #}
+{% block title %}{{ t.title }} · меню{% endblock %}
+{% block live_cid %}{{ c.id }}{% endblock %}
+{% block content %}
+<p class="small"><a href="{{ url_for('taverns', cid=c.id) }}">← Меню таверн</a>&emsp;<a href="{{ url_for('party', cid=c.id) }}">Отряд</a></p>
+<h1>{{ icon('u-home') }} {{ t.title }}</h1>
+<p class="muted">{{ 'Меню открыто: игроки видят его на «Отряде» и заказывают сами.' if t.open else 'Меню закрыто, игроки его не видят.' }}</p>
+<form method="post" class="card fdt-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label class="fdt-title">Название <input name="title" value="{{ t.title }}" maxlength="120"></label>
+  {% include "_tavern_rows.html" %}
+  <div class="fd-foot">
+    <button class="btn btn-ghost btn-danger" name="act" value="delete" formnovalidate data-sure="Удалить меню «{{ t.title }}»?" data-sure-yes="Удалить">Удалить</button>
+    <span class="fdt-acts">
+      {% if t.open %}<button class="btn btn-ghost" name="act" value="close">Закрыть меню</button><button class="btn" name="act" value="save">Сохранить</button>
+      {% else %}<button class="btn btn-ghost" name="act" value="save">Сохранить</button><button class="btn" name="act" value="open">Открыть игрокам</button>{% endif %}
+    </span>
+  </div>
+</form>
+{% endblock %}

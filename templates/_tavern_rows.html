@@ -1,0 +1,17 @@
+{# Строки меню таверны: правит Мастер (gen_tavern.html и tavern.html). rows — [{n, i, q, price, pts, days, drink, tag}]. Добавляет и убирает строки static/tavern-edit.js. #}
+{% macro line(k, x) %}
+<li class="fdt-row" data-fdt-row>
+  <input type="hidden" name="row" value="{{ k }}"><input type="hidden" name="i{{ k }}" value="{{ x.i or '' }}"><input type="hidden" name="t{{ k }}" value="{{ x.tag or '' }}">
+  <label class="fdt-n"><span>Блюдо</span>{% if x.tag %} <small>{{ x.tag|lower }}</small>{% endif %} <input name="n{{ k }}" value="{{ x.n or '' }}" maxlength="120" autocomplete="off"></label>
+  <label><span>Качество</span> <select name="q{{ k }}">{% for v, n in tavern_quality %}<option value="{{ v }}"{{ ' selected' if v == (x.q or 2) }}>{{ n }}</option>{% endfor %}</select></label>
+  <label><span>Цена</span> <input name="cp{{ k }}" value="{{ x.price or '' }}" maxlength="40" placeholder="3 см" autocomplete="off"></label>
+  <label><span>Сытость</span> <input name="p{{ k }}" type="number" min="0" max="99" inputmode="numeric" value="{{ x.pts if x.pts is defined else 5 }}"></label>
+  <label><span>С собой, дней</span> <input name="d{{ k }}" type="number" min="0" max="999" inputmode="numeric" value="{{ x.days or '' }}" placeholder="нет"></label>
+  <button type="button" class="icon-btn" data-fdt-del aria-label="Убрать строку">{{ icon('u-trash') }}</button>
+  {% if x.drink %}<input type="hidden" name="w{{ k }}" value="1">{% endif %}
+</li>
+{% endmacro %}
+<ul class="fdt-rows" data-fdt-rows>{% for x in rows %}{{ line(loop.index0, x) }}{% endfor %}</ul>
+<template data-fdt-new>{{ line('NEW', {}) }}</template>
+<p><button type="button" class="btn btn-ghost" data-fdt-add>{{ icon('u-plus') }} Блюдо</button></p>
+<script src="{{ asset('tavern-edit.js') }}" defer></script>

@@ -38,7 +38,7 @@
     el.className = 'hr-overlay';
     el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', head + ': ' + h.name);
     el.innerHTML = '<div class="hr-stage"><p class="hr-kicker">' + esc(head) + '</p>' +
-      '<div class="hr-cardbox"><div class="hc-card"><div class="hc-flip"><div class="hc-side hc-a">' + F.back(it.sign) + '</div>' +
+      '<div class="hr-cardbox"><div class="hc-card"><div class="hc-flip"><div class="hc-side hc-a">' + F.back(it.sign, it.back) + '</div>' +
       '<div class="hc-side hc-b">' + F.hero(h) + '</div></div></div></div>' +
       (h.text ? '<div class="hr-text" tabindex="0">' + esc(h.text).split(/\n{2,}/).map(p => '<p>' + p.replace(/\n/g, '<br>') + '</p>').join('') + '</div>' : '') +
       '<div class="hr-foot"><button type="button" class="btn hr-close">Закрыть</button></div></div>';
