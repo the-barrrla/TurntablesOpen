@@ -13630,7 +13630,7 @@ def combat(cid):
                 elif spell and (not st["conc"] or st["conc"]["spell"] != spell):
                     tracker.start_concentration(st, ctx, spell, conc_rounds, notes)
                 elif spell and st["conc"]:
-                    st["conc"]["rounds"] = to_int(f.get("conc_rounds"))
+                    st["conc"]["rounds"] = conc_rounds
                     if st["conc"]["rounds"] and st["conc"]["rounds"] > (st["conc"].get("of") or 0):
                         st["conc"]["of"] = st["conc"]["rounds"]
                 elif not spell and st["conc"]:
