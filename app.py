@@ -15372,7 +15372,7 @@ random_tables.install(sys.modules[__name__])  # таблицы случайно�
 from turntables import updates as updates_mod
 updates_mod.install(sys.modules[__name__])   # обновления: /updates и окно «Что нового» после обновления
 from turntables import site_update
-site_update.install(sys.modules[__name__])   # обновление с сайта: проверка раз в час, «!» на кнопке перезапуска, /admin/update/*
+site_update.install(sys.modules[__name__])   # обновление с сайта: проверка раз в 3,5 минуты, «!» на кнопке перезапуска, /admin/update/*
 from turntables import combat_plus
 combat_plus.install(sys.modules[__name__])   # бой и правила: окно броска атаки, крит, причины ▲/▼
 from turntables import subclass_mech

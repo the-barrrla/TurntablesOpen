@@ -6,6 +6,8 @@ import pathlib
 import shutil
 import tempfile
 import time
+import urllib.error
+import urllib.request
 
 from common import *  # noqa: F401,F403
 from turntables import site_update as SU
@@ -61,6 +63,35 @@ u._get_json = lambda url: (_ for _ in ()).throw(OSError("нет сети"))
 u.check()
 ok(u.info is None, "без интернета проверка молчит")
 ok(SU.Updater(tempfile.mkdtemp(), tempfile.mkdtemp(), 75).kind is None, "без своего Python и без git — проверять нечего")
+
+# ---------- как часто: раз в 3,5 минуты, а когда лимит GitHub кончился — пауза до срока из его ответа ----------
+ok(SU.CHECK_EVERY == 210, "проверка раз в 3,5 минуты")
+
+
+def limited(code, **headers):
+    v = SU.Updater(str(fake_root()), tempfile.mkdtemp(), 75)
+    asked = []
+
+    def answer(req, timeout=0):
+        asked.append(req.full_url)
+        raise urllib.error.HTTPError(req.full_url, code, "нет", {k.replace("_", "-"): x for k, x in headers.items()}, None)
+    real, urllib.request.urlopen = urllib.request.urlopen, answer
+    try:
+        v.check()
+        v.check()
+    finally:
+        urllib.request.urlopen = real
+    return len(asked), v._quiet_until - time.time()
+
+
+n, pause = limited(403, X_RateLimit_Remaining="0", X_RateLimit_Reset=str(int(time.time()) + 900))
+ok(n == 1 and 850 < pause <= 900, "лимит кончился — до срока сброса GitHub не спрашивают")
+n, pause = limited(429, Retry_After="5")
+ok(n == 1 and 50 < pause <= 60, "пауза не короче минуты")
+n, pause = limited(403, X_RateLimit_Remaining="0", X_RateLimit_Reset=str(int(time.time()) + 999999))
+ok(n == 1 and 3500 < pause <= 3600, "и не дольше часа, даже если часы компьютера врут")
+n, pause = limited(500)
+ok(n == 2 and pause < 0, "обычная ошибка паузы не ставит: следующая проверка по расписанию")
 
 # ---------- скачивание: архив, размер, контрольная сумма, ready.json, выход с кодом перезапуска ----------
 payload = b"PK" + bytes(range(256)) * 40

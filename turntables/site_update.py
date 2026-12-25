@@ -1,6 +1,6 @@
 """Обновление сайта прямо с сайта (только Мастеру и только когда сайт запущен окном запуска: Turntables.exe или «Запустить.bat»).
 
-Сайт сам раз в час смотрит, не вышла ли новая версия: архив — последний выпуск на GitHub (файл UPDATE_REPO рядом с app.py),
+Сайт сам раз в 3,5 минуты смотрит, не вышла ли новая версия: архив — последний выпуск на GitHub (файл UPDATE_REPO рядом с app.py),
 копия из git — git fetch. Если вышла, на кнопке «Перезапустить сайт» загорается зелёный «!», а Мастеру всплывает окошко
 «Обновление доступно» (static/site-update.js). «Обновить»: сайт скачивает новую версию сам, пока работает (видно, сколько
 скачано), и выходит с кодом перезапуска. Окно запуска (tools/start.ps1) находит .update/ready.json, без вопросов меняет файлы
@@ -27,7 +27,7 @@ import urllib.request
 import zipfile
 import zlib
 
-CHECK_EVERY = 3600        # раз в час
+CHECK_EVERY = 210         # раз в 3,5 минуты: 17 запросов из 60, которые GitHub разрешает в час с одного адреса
 FIRST_CHECK_AFTER = 10    # первая проверка — через несколько секунд после запуска, чтобы не задерживать его
 READY_FILE = "ready.json"
 RESULT_FILE = "update_result.json"
@@ -250,6 +250,7 @@ class Updater:
         self.failed = None        # окно запуска не смогло заменить файлы: {"version", "why", "at"}
         self._etag = None
         self._cached = None
+        self._quiet_until = 0     # лимит запросов GitHub кончился: до этого времени не спрашивать
         self.plan = None          # что качать по файлам для info["version"] (plan_delta) или None — тогда архив целиком
         self.range_fetch = http_range
         repo_file = os.path.join(root, "UPDATE_REPO")
@@ -284,7 +285,24 @@ class Updater:
         except urllib.error.HTTPError as e:
             if e.code == 304 and self._cached is not None:
                 return self._cached
+            self._rate_limited(e)
             raise
+
+    def _rate_limited(self, e):
+        """Лимит GitHub общий на все компьютеры за одним адресом: кончился — ждём срока из ответа, но не дольше часа."""
+        if e.code not in (403, 429):
+            return
+        h = e.headers or {}
+        try:
+            if h.get("Retry-After"):
+                wait = int(h["Retry-After"])
+            elif h.get("X-RateLimit-Remaining") == "0":
+                wait = int(h["X-RateLimit-Reset"]) - time.time()
+            else:
+                return
+        except (KeyError, ValueError, TypeError):
+            wait = 3600
+        self._quiet_until = time.time() + max(60, min(wait, 3600))
 
     def _check_portable(self):
         rel = self._get_json(self.api)
@@ -330,11 +348,11 @@ class Updater:
                 "behind": int(behind), "size": 0}
 
     def check(self):
-        if not self.kind:
+        if not self.kind or time.time() < self._quiet_until:
             return
         try:
             info = self._check_portable() if self.kind == "portable" else self._check_git()
-        except Exception:      # нет интернета, GitHub не отвечает, лимит запросов — молча, проверим через час
+        except Exception:      # нет интернета, GitHub не отвечает, лимит запросов — молча, проверим в следующий раз
             return
         plan = self.plan if info and self.plan and self.plan.get("version") == info.get("version") else None
         if info and info["kind"] == "portable" and plan is None:
