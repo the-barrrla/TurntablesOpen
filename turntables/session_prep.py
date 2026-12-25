@@ -215,22 +215,40 @@ def install(a):
     a.session_preview_tv = preview_tv
 
     # ---------------- страница подготовки ----------------
-    @app.route("/campaign/<int:cid>/prep")
+    def prep_row(cid):
+        """Сессия, которую сейчас готовят: ближайшая запланированная с подготовкой — или None."""
+        return get_db().execute("SELECT * FROM sessions WHERE campaign_id = ? AND status = 'planned' AND number >= ?"
+                                " AND prep NOT IN ('', '{}') ORDER BY number, id LIMIT 1", (cid, played_next(cid))).fetchone()
+
+    def prep_number(cid):
+        """Номер новой подготовки: после всех записей о сессиях (среди них бывают рекапы без игры)."""
+        top = get_db().execute("SELECT MAX(number) FROM sessions WHERE campaign_id = ?", (cid,)).fetchone()[0] or 0
+        return max(played_next(cid), top + 1)
+
+    def prep_open(cid):
+        """Строка сессии, которую готовят; нет такой — заводит новую. Меняет базу: зовут только из отправленной формы (POST)."""
+        s = prep_row(cid)
+        if s is not None:
+            return s["id"]
+        sid = get_db().execute("INSERT INTO sessions (campaign_id, number, updated_at, status, prep) VALUES (?, ?, ?, 'planned', ?)",
+                               (cid, prep_number(cid), now(), json.dumps(I.clean({}), ensure_ascii=False))).lastrowid
+        get_db().commit()
+        return sid
+
+    a.session_prep_open = prep_open
+
+    @app.route("/campaign/<int:cid>/prep", methods=["GET", "POST"])
     @a.admin_required
     def session_prep_next(cid):
-        """«Подготовка сессии»: ближайшая запланированная или новая со следующим номером."""
-        a.get_campaign(cid)
-        db, n = get_db(), played_next(cid)
-        s = db.execute("SELECT * FROM sessions WHERE campaign_id = ? AND status = 'planned' AND number >= ?"
-                       " AND prep NOT IN ('', '{}') ORDER BY number, id LIMIT 1", (cid, n)).fetchone()
-        if s is None:          # новая — после всех записей о сессиях (среди них бывают рекапы без игры)
-            top = db.execute("SELECT MAX(number) FROM sessions WHERE campaign_id = ?", (cid,)).fetchone()[0] or 0
-            sid = db.execute("INSERT INTO sessions (campaign_id, number, updated_at, status, prep) VALUES (?, ?, ?, 'planned', ?)",
-                             (cid, max(n, top + 1), now(), json.dumps(I.clean({}), ensure_ascii=False))).lastrowid
-            db.commit()
-        else:
-            sid = s["id"]
-        if request.args.get("ritual"):      # «С ритуалом сбора»: блок ритуала сразу раскрыт
+        """«Подготовка сессии»: ближайшая запланированная. Новую, со следующим номером, заводит только кнопка (POST):
+        простое открытие адреса ничего не создаёт — его запросит и картинка в чужой записи журнала."""
+        c = a.get_campaign(cid)
+        ritual = bool(request.values.get("ritual"))
+        s = prep_row(cid)
+        if s is None and request.method != "POST":
+            return render_template("session_prep_start.html", c=c, number=prep_number(cid), ritual=ritual)
+        sid = s["id"] if s is not None else prep_open(cid)
+        if ritual:      # «С ритуалом сбора»: блок ритуала сразу раскрыт
             return redirect(url_for("session_prep", cid=cid, sid=sid, ritual=1) + "#ritual")
         return redirect(url_for("session_prep", cid=cid, sid=sid))
 

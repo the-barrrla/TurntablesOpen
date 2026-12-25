@@ -113,12 +113,13 @@ x("UPDATE characters SET status = ? WHERE id = ?", (was, hero["id"]))
 # ---- титры
 x("INSERT INTO sessions (campaign_id, number, title, date, status, updated_at) VALUES (?, 55, 'Гробница', '', 'finished', '2026-01-01T00:00:00')", (cid,))
 x("INSERT INTO combat_reports (campaign_id, combat_id, session_number, rounds, parts) VALUES (?, 7755, 55, 6, ?)",
-  (cid, json.dumps([{"key": f"e{i}", "name": f"Адская гончая {i}", "side": "enemy", "hp_max": 9} for i in (1, 2)], ensure_ascii=False)))
+  (cid, json.dumps([{"key": f"e{i}", "name": f"Адская гончая {i}", "side": "enemy", "hp_max": 9} for i in (1, 2)]
+                   + [{"key": "e3", "name": "Скрытень-Убийца", "side": "enemy", "hp_max": 30, "veiled": True}], ensure_ascii=False)))
 s, j = post(action="show", kind="credits", session="55")
 d = tv()["data"]
 heads = {b["h"]: b["rows"] for b in d["blocks"]}
 ok(d["title"] == "Гробница" and hero["name"] in [r[0] for r in heads["Герои"]], "титры: название и герои")
-ok(heads["Враги"] == [["Адская гончая × 2", ""]], "враги без номеров, вместе")
+ok(heads["Враги"] == [["Адская гончая × 2", ""]], "враги без номеров, вместе; кто весь бой простоял спрятанным, в титры не попал (NS-07)")
 ok(d["secs"] > d["roll"] > 10, "титры висят, пока не проедут")
 ok(post(action="show", kind="credits", session="999")[0] == 400, "несыгранную сессию в титры не взять")
 

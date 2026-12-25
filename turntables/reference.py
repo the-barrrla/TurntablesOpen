@@ -939,6 +939,13 @@ def install(a):
             return {"f": None}
         return {"f": MI.form_of(*hit) if hit[0]["id"] in inventory.MAGIC else inventory.catalog_form(hit[0]["name"])}
 
+    def seen(sec, rid, ctx):
+        """Запись для того, кто спрашивает: чужое предложение «ждёт Мастера» и черновик своего заклинания Мастера — None, как
+        если бы записи не было. Карточка, печать, закладки и «Сообщить об ошибке» берут запись только здесь."""
+        if (HB.SECTION_KIND.get(sec), rid) in HB.unseen() or sec == "spells" and a.own_spell_hidden(rid):
+            return None
+        return record(sec, rid, ctx)
+
     def give(ctx, rec):
         """Герои кампании для «Выдать герою» — только Мастеру."""
         camp = ctx["camp"]
@@ -957,7 +964,7 @@ def install(a):
         ctx = context(sec)
         hide = HB.unseen()          # предложения игроков «ждёт Мастера»: видят Мастер и тот, кто загрузил
         kind = HB.SECTION_KIND.get(sec)
-        rec = record(sec, rid, ctx) if rid and (kind, rid) not in hide else None
+        rec = seen(sec, rid, ctx) if rid else None
         if rid and rec is None:
             abort(404)
         changes = a.screen_changes(ctx["rules"]) if sec == "rules" and pens(ctx) else None       # «Что изменено» на ширме
@@ -999,9 +1006,9 @@ def install(a):
     app.jinja_env.globals["ref_sections"] = visible_sections
     app.jinja_env.filters["coins"] = MP.coins
     app.jinja_env.globals["magic_sell"] = MP.for_loot        # «можно продать за ~» в добыче — шаблон зовёт только для Мастера
-    a.ref_record = record
+    a.ref_record = seen           # печать записи (turntables/print_export.py)
     a.ref_record_title = record_title
-    ref_marks.install(a, SECTIONS_BY_ID, record, record_title)   # закладки, заметки и «Сообщить Мастеру об ошибке»
+    ref_marks.install(a, SECTIONS_BY_ID, seen, record_title)   # закладки, заметки и «Сообщить Мастеру об ошибке»
     ref_links.install(a)        # ссылки в текстах на справочник: заклинания, классы, подклассы, расы, существа (Мастеру)
 
     def tv_card(arg, cid=None):

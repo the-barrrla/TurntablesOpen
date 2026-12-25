@@ -132,7 +132,11 @@
         {% endif %}
         {% if not gm.ses %}<a class="gp-tile" href="{{ url_for('party', cid=c.row.id) }}"><span class="gp-ic">{{ icon('u-shield') }}</span><span class="gp-tx"><b>Отряд и бой</b><small>герои, НПС, инициатива</small></span></a>{% endif %}
         <a class="gp-tile" href="{{ url_for('party', cid=c.row.id) }}#loot"><span class="gp-ic">{{ icon('u-chest') }}</span><span class="gp-tx"><b>Добыча</b><small>сундук, раздача, выдать герою</small></span></a>
-        <a class="gp-tile" href="{{ url_for('session_prep_next', cid=c.row.id) }}"><span class="gp-ic">{{ icon('u-scroll') }}</span><span class="gp-tx"><b>Подготовка сессии</b><small>файлы, хайлайт, песня, порядок вступления</small></span></a>
+        {% if prepd is not defined %}{% set prepd = session_prepared(c.row.id) %}{% endif %}
+        {% if prepd %}<a class="gp-tile" href="{{ prepd.url }}"><span class="gp-ic">{{ icon('u-scroll') }}</span><span class="gp-tx"><b>Подготовка сессии</b><small>файлы, хайлайт, песня, порядок вступления</small></span></a>
+        {% else %}<form method="post" action="{{ url_for('session_prep_next', cid=c.row.id) }}" class="gp-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="gp-tile"><span class="gp-ic">{{ icon('u-scroll') }}</span><span class="gp-tx"><b>Подготовка сессии</b><small>файлы, хайлайт, песня, порядок вступления</small></span></button>
+        </form>{% endif %}
         <a class="gp-tile" href="{{ url_for('rtables', cid=c.row.id) }}"><span class="gp-ic">{{ icon('u-dice') }}</span><span class="gp-tx"><b>Таблицы случайностей</b><small>встречи, сокровища, безумие, травмы, свои таблицы</small></span></a>
         <a class="gp-tile" href="{{ url_for('generators', cid=c.row.id) }}"><span class="gp-ic">{{ icon('u-chest') }}</span><span class="gp-tx"><b>Генераторы</b><small>клад, встреча, НПС, погода, названия и другие</small></span></a>
         <a class="gp-tile" href="{{ url_for('journal', cid=c.row.id) }}"><span class="gp-ic">{{ icon('u-flag') }}</span><span class="gp-tx"><b>Журнал отряда</b><small>задания и зацепки</small></span></a>

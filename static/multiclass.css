@@ -79,7 +79,7 @@ span.mcl-tab { border-style: dashed; }
 .mcl-ed { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); container: mcl-ed / inline-size; }
 .mcl-ed p { margin: 0; }
 .mcl-ed-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-2) var(--sp-4); }
-.mcl-ed-top b { color: var(--accent2); font-size: var(--fs-2xl); font-variant-numeric: tabular-nums; }
+.mcl-ed-top b { color: var(--accent2); font-size: var(--fs-2xl); font-variant-numeric: lining-nums tabular-nums; }
 .mcl-ed-row { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(10rem, 16rem) auto var(--touch); align-items: center; gap: var(--sp-3) var(--sp-4); padding: var(--sp-4) 0; border-top: var(--border-w) solid var(--border); }
 .mcl-ed-name { min-width: 0; }
 .mcl-ed-name b, .mcl-ed-name small { display: block; }

@@ -90,7 +90,7 @@ body:has(.wm-page) :is(.chat-fab, .mu-fab, .tabbar, .ly-dock) { visibility: hidd
 .wm-acts { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3); }
 .wm-acts .btn { padding-inline: .5em; }
 .wm-acts .wide { grid-column: 1 / -1; }
-.wm-num { margin: 0; } .wm-num b { font-size: var(--fs-2xl); font-variant-numeric: tabular-nums; }
+.wm-num { margin: 0; } .wm-num b { font-size: var(--fs-2xl); font-variant-numeric: lining-nums tabular-nums; }
 .wm-tools button[aria-pressed=true] { background: var(--accent-strong); border-color: var(--accent); font-weight: 600; }
 .wm-lands { display: grid; gap: .35rem; margin: 0; padding: 0; list-style: none; }
 .wm-lands li { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; padding: .25rem .3rem; border: var(--border-w) solid var(--hairline); border-radius: var(--r-md); }

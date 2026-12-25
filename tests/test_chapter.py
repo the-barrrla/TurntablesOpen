@@ -110,7 +110,7 @@ ok(fx(pl, "session-end") == [{"number": 3, "title": "Башня", "chapter": 9}]
 x("DELETE FROM fx_events")
 
 # ---------- страница подготовки и вступление ----------
-gm.get(f"/campaign/{cid}/prep")
+gm.post(f"/campaign/{cid}/prep", data={"csrf_token": gm.t})
 s4 = q("SELECT * FROM sessions WHERE campaign_id = ? AND status = 'planned' ORDER BY id DESC", (cid,))[0]
 page = gm.get(f"/campaign/{cid}/session/{s4['id']}/prep").get_data(as_text=True)
 ok('name="chapter"' in page and 'name="world_date"' in page and f'placeholder="{today}"' in page, "на странице подготовки — глава и дата в мире для заставки")
@@ -132,7 +132,7 @@ ok(not fx(pl, "session-start") and sp["type"] == "splash" and (sp["title"], sp["
 ok(pl.get("/live").get_json()["intro"]["steps"][0]["title"] == "Огни гавани", "игрокам эти данные приходят вместе со вступлением")
 
 # день следующей встречи подставляется из «Даты игры» запланированной сессии
-gm.get(f"/campaign/{cid}/prep")
+gm.post(f"/campaign/{cid}/prep", data={"csrf_token": gm.t})
 s5 = q("SELECT * FROM sessions WHERE campaign_id = ? AND status = 'planned' ORDER BY id DESC", (cid,))[0]
 x("UPDATE sessions SET date = '26.12.2026' WHERE id = ?", (s5["id"],))
 stop = gm.get(f"/campaign/{cid}/party").get_data(as_text=True).split('id="stop-dialog"', 1)[1].split("</dialog>", 1)[0]

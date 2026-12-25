@@ -1,5 +1,6 @@
 """Карта кампании: загрузка, видимость для игроков, места (в том числе скрытые), путь отряда с датой календаря, показ на ТВ."""
 import io
+import json
 
 from PIL import Image
 
@@ -70,6 +71,28 @@ tvc.post("/login", data={"csrf_token": tok(tvc.get("/login").get_data(as_text=Tr
 ok(tvc.get(f"/map/{mid}/file").status_code == 200, "телевизор-наблюдатель загружает картинку показанной карты")
 x("UPDATE tv_screen SET page = 'party', arg = ''")
 ok(tvc.get(f"/map/{mid}/file").status_code == 403, "когда карту убрали с ТВ, телевизор её не получает")
+# место привязано к тайной статье: игрокам и телевизору не уходит ни ссылка, ни выдержка, ни само название статьи (LK-09)
+for title, secret in (("Культ Пепла", 1), ("Порт Ривервью", 0)):
+    x("INSERT INTO articles (title, title_key, category, content, is_secret, created_at, updated_at, kind) VALUES (?,?,?,?,?,?,?,?)",
+      (title, title.lower(), "", "Что знают в городе.", secret, A.now(), A.now(), "article"))
+
+
+def place(c, article):
+    gm.post(f"/map/{mid}/place", data={"csrf_token": gm.t, "action": "edit", "id": str(pid), "title": "Ривервью", "kind": "city", "note": "порт", "article": article})
+    return next(p for p in c.get(f"/map/{mid}/data").get_json()["places"] if p["id"] == pid)
+
+
+x("UPDATE tv_screen SET page = 'map', arg = ?", (str(mid),))
+p = place(pl, "Культ Пепла")
+ok((p["article"], p["href"], p["excerpt"]) == ("", "", ""), f"место с тайной статьёй: игроку не уходит ни ссылка, ни название статьи: {p['article']!r}")
+ok("Культ Пепла" not in json.dumps(pl.get(f"/map/{mid}/data").get_json(), ensure_ascii=False)
+   and "Культ Пепла" not in json.dumps(tvc.get(f"/map/{mid}/data").get_json(), ensure_ascii=False), "ни игроку, ни телевизору в данных карты названия нет")
+ok(place(gm, "Культ Пепла")["article"] == "Культ Пепла", "Мастер привязку видит")
+p = place(pl, "Порт Ривервью")
+ok(p["article"] == "Порт Ривервью" and p["href"] and p["excerpt"], "открытая статья у места видна игроку как раньше")
+ok(place(pl, "Статья, которой нет")["article"] == "" and place(gm, "Статья, которой нет")["article"] == "Статья, которой нет",
+   "название статьи, которой ещё нет, знает только Мастер")
+x("UPDATE tv_screen SET page = 'party', arg = ''")
 gm.post(f"/map/{mid}/edit", data={"csrf_token": gm.t, "action": "delete"})
 ok(not q("SELECT * FROM campaign_maps") and not q("SELECT * FROM map_places") and not q("SELECT * FROM map_path"), "карта удаляется вместе с местами и путём")
 print("ALL OK")

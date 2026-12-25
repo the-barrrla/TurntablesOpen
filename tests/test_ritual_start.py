@@ -19,7 +19,7 @@ PARTY = f"/campaign/{cid}/party"
 page = gm.get(PARTY).text
 ok("Начать с ритуала сбора" not in page, "без подготовленного ритуала отметки нет")
 
-r = gm.get(f"/campaign/{cid}/prep?ritual=1")
+r = gm.post(f"/campaign/{cid}/prep", data={"csrf_token": gm.t, "ritual": "1"})
 sid = int(re.search(r"/session/(\d+)/prep", r.location).group(1))
 r = gm.post("/admin/ritual", data=dict(action="prepare", csrf_token=gm.t, cid=cid, sid=sid, back="/", setup_form="1",
                                        player=[str(u) for u in uids.values()]))
@@ -61,7 +61,7 @@ ok(players["Анна"].get("/ritual/state").json["go"] == PARTY, "игроки �
 
 # --- без отметки: сессия начинается сразу, подготовленный ритуал ждёт
 gm.post(f"/campaign/{cid}/session/live", data=dict(csrf_token=gm.t, action="stop"))
-r = gm.get(f"/campaign/{cid}/prep?ritual=1")
+r = gm.post(f"/campaign/{cid}/prep", data={"csrf_token": gm.t, "ritual": "1"})
 sid3 = int(re.search(r"/session/(\d+)/prep", r.location).group(1))
 gm.post("/admin/ritual", data=dict(action="prepare", csrf_token=gm.t, cid=cid, sid=sid3, back="/", setup_form="1",
                                    player=[str(u) for u in uids.values()]))

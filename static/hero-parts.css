@@ -86,7 +86,7 @@
 .hdk-face .b-body { fill: color-mix(in srgb, var(--accent) 22%, var(--panel)); }
 .hdk-face .b-rim { fill: none; stroke: var(--accent); stroke-width: 3.2; stroke-linejoin: round; }
 .hdk-face .b-line { fill: none; stroke: color-mix(in srgb, var(--accent2) 45%, transparent); stroke-width: 1.2; }
-.hdk-face b { font-family: var(--font-ui); font-size: var(--fs-2xl); color: var(--accent2); line-height: 1; margin-top: .55rem; font-variant-numeric: tabular-nums; }
+.hdk-face b { font-family: var(--font-ui); font-size: var(--fs-2xl); color: var(--accent2); line-height: 1; margin-top: .55rem; font-variant-numeric: lining-nums tabular-nums; }
 .hdk-face small { position: absolute; top: .45rem; font-family: var(--font-ui); font-size: var(--fs-2xs); color: var(--muted); }
 .hdk-of { margin-top: .1rem; }
 .hero.compact .hdk-face { width: 2.7rem; height: 2.9rem; }

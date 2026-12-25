@@ -7,6 +7,7 @@
   <a href="#acc-name">{{ icon('u-user') }} Имя</a>
   <a href="#acc-login">{{ icon('u-door') }} Логин</a>
   <a href="#acc-pass">{{ icon('u-lock') }} Пароль</a>
+  <a href="#acc-devices">{{ icon('u-phone') }} Устройства</a>
   {% if https or ca_ready %}<a href="#acc-https">{{ icon('u-lock') }} Подключение</a>{% endif %}
   <a href="{{ url_for('appearance') }}">{{ icon('u-palette') }} Оформление</a>
 </nav>
@@ -37,7 +38,17 @@
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label>Текущий пароль <input type="password" name="old" required autocomplete="current-password"></label>
     <label>Новый пароль <input type="password" name="new" required minlength="6" autocomplete="new-password"></label>
+    <p class="muted small">После смены пароля на других устройствах нужно будет войти заново.</p>
     <button class="btn">Сохранить</button>
+  </form>
+</section>
+<section class="card" id="acc-devices" aria-labelledby="acc-devices-t">
+  <h2 id="acc-devices-t">Другие устройства</h2>
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="signout">
+    <p class="muted small">Входили на чужом телефоне или общем планшете и не вышли? Закройте все остальные входы разом. На этом устройстве вы останетесь в аккаунте, пароль не изменится.</p>
+    <button class="btn btn-ghost">{{ icon('u-phone') }} Выйти на других устройствах</button>
   </form>
 </section>
 {% if https or ca_ready %}

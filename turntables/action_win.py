@@ -320,7 +320,7 @@ def install(a):
         kind, key = request.args.get("kind", ""), request.args.get("id", "")
         if kind == "spell":
             sp = D.SPELLS_BY_ID.get(key)
-            if sp is None:
+            if sp is None or a.own_spell_hidden(key):          # черновик Мастера — как если бы такого заклинания не было
                 abort(404)
             meta = [f"{sp['level']} круг" if sp["level"] else "заговор", sp["time"].split(",")[0], sp["range"], sp["duration"], sp["components"] + (f" ({sp['material']})" if sp.get("material") else "")]
             full = sp["desc"] + (f"\n\nНа более высоких кругах. {sp['higher']}" if sp.get("higher") else "")

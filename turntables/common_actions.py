@@ -250,7 +250,9 @@ def install(a):
             what = " ".join((f.get("ready_what") or "").split())[:80]
             when = " ".join((f.get("ready_when") or "").split())[:80]
             u, r = until_for(a_cb, "start")
-            sp = a.dnd_data.SPELLS_BY_ID.get(f.get("ready_spell") or "") if actor_key.startswith("pc:") else None
+            sid = (f.get("ready_spell") or "") if actor_key.startswith("pc:") else ""
+            mine = sid and any(s["id"] == sid and not s.get("ritual_only") for s in a.actor_options(actor_key, cid)["spells"])
+            sp = a.dnd_data.SPELLS_BY_ID.get(sid) if mine else None          # готовят своё заклинание: чужой номер из формы — не заклинание
             if sp:          # подготовленное заклинание (1.5): ячейка тратится сразу, держится концентрация
                 spent, lvl = spend_ready_slot(actor_key, a_st, sp, f.get("ready_slot", ""), gm_notes)
                 a.tracker.start_concentration(a_st, a_ctx, sp["name"], None, pub_notes)

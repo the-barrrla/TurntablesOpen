@@ -28,11 +28,11 @@ h1 .rt-die, h3 .rt-die { font-size: .55em; vertical-align: middle; }
 .rt-top { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 14px; }
 .rt-top p { margin: 0 0 .4em; }
 .rt-in-l { display: grid; gap: 4px; font-weight: 600; }
-.rt-in { width: 7.5em; font-size: var(--fs-2xl); font-weight: bold; text-align: center; padding: .15em .3em; font-variant-numeric: tabular-nums; }
+.rt-in { width: 7.5em; font-size: var(--fs-2xl); font-weight: bold; text-align: center; padding: .15em .3em; font-variant-numeric: lining-nums tabular-nums; }
 .rt-res { border: 1px solid var(--accent); border-radius: var(--radius, 8px); padding: 12px 14px; background: var(--accent-faint, var(--bg2)); display: grid; gap: 10px; }
 .rt-res[hidden] { display: none; }
 .rt-res-head { display: flex; gap: 12px; align-items: center; }
-.rt-res-n { flex: 0 0 auto; min-width: 2.2em; font: bold var(--fs-3xl)/1 var(--font-head); color: var(--accent2); text-align: center; font-variant-numeric: tabular-nums; }
+.rt-res-n { flex: 0 0 auto; min-width: 2.2em; font: bold var(--fs-3xl)/1 var(--font-head); color: var(--accent2); text-align: center; font-variant-numeric: lining-nums tabular-nums; }
 .rt-res-text { display: grid; gap: 2px; }
 .rt-res-text b { font-size: var(--fs-lg); line-height: 1.35; }
 /* Действие строки (static/rtables.js, result()): заголовок → кому (чипы) → поля и главная кнопка одной высоты → пояснение.

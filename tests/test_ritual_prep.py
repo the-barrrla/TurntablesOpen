@@ -15,7 +15,7 @@ cid = q("SELECT id FROM campaigns")[0]["id"]
 x("INSERT INTO sessions (campaign_id, number, title, updated_at, status) VALUES (?, 1, 'Начало', ?, 'finished')", (cid, A.now()))
 x("INSERT OR IGNORE INTO campaign_members(campaign_id, user_id) VALUES (?, ?)", (cid, ANNA))
 
-r = gm.get(f"/campaign/{cid}/prep?ritual=1")
+r = gm.post(f"/campaign/{cid}/prep", data={"csrf_token": gm.t, "ritual": "1"})
 ok(r.status_code == 302 and "ritual=1" in r.location and r.location.endswith("#ritual"), "«С ритуалом» ведёт на подготовку с раскрытым блоком")
 sid = int(re.search(r"/session/(\d+)/prep", r.location).group(1))
 PREP = f"/campaign/{cid}/session/{sid}/prep"
@@ -68,7 +68,7 @@ ok("от 3 до 8 мест" in html.unescape(gm.get(PREP).text), "мест ма�
 
 # --- один ритуал на сайте: в другой кампании — объяснение и ссылка на пульт
 other = x("INSERT INTO campaigns(name, number, created_at) VALUES ('Вторая', 2, '')")
-r = gm.get(f"/campaign/{other}/prep")
+r = gm.post(f"/campaign/{other}/prep", data={"csrf_token": gm.t})
 page = html.unescape(gm.get(r.location).text)
 ok("уже подготовлен ритуал кампании" in page and 'id="ritual-on"' not in page, "пока подготовлен другой ритуал, второй не готовится")
 r = gm.post("/admin/ritual", data=dict(action="prepare", csrf_token=gm.t, cid=other, sid=0, back="/", names="А1\nБ2\nВ3\nГ4"))
@@ -82,7 +82,7 @@ ok('id="ritual-on"' in gm.get(PREP).text, "блок снова выключен"
 ok(f"/campaign/{cid}/prep?ritual=1" in gm.get("/admin/ritual").text, "на странице «Ритуал сбора» — ссылки на подготовку сессий")
 
 # --- новая кампания: на выбор любые игроки сайта, никто не отмечен заранее
-r = gm.get(f"/campaign/{other}/prep")
+r = gm.post(f"/campaign/{other}/prep", data={"csrf_token": gm.t})
 page = gm.get(r.location).text
 ok(f'name="player" value="{BORIS}"' in page and f'name="player" value="{ANNA}"' in page and 'name="player" value="%d" checked' % ANNA not in page,
    "в новой кампании — любые игроки сайта, без отметок")

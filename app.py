@@ -37,6 +37,7 @@ from turntables import login_guard  # предел попыток входа: п
 from turntables import md_budget    # предел времени на разбор разметки одного текста
 from turntables import bestiary
 from turntables import dragon_templates   # шаблоны драколича и теневого дракона: кнопка у дракона в бестиарии
+from turntables import md_images    # картинка из текста человека: свой адрес — только файл
 from turntables import site_addr    # адрес сайта для ТВ и телефонов: вместо 127.0.0.1 — адрес компьютера в сети
 from turntables import spell_adds as combat_spell_adds    # что держат концентрацией и каким кругом
 from turntables import spell_effects    # заклинания, которые сайт применяет сам (окно «Действие», начало хода)
@@ -1091,7 +1092,22 @@ def current_user():
                 "SELECT * FROM users WHERE id = ?", (uid,)).fetchone()
             if g.user is None:
                 session.clear()
+            elif (session.get("ep") or 0) != g.user["session_epoch"] or accounts.session_closed(get_db(), session.get("sid")):
+                # пароль сменили или сбросили, нажали «Выйти на других устройствах» — либо из этого самого входа уже вышли
+                for key in ("uid", "ep", "sid"):
+                    session.pop(key, None)
+                g.user = None
+            elif not session.get("sid"):
+                session["sid"] = secrets.token_hex(8)        # вход старше этой проверки: номер выдаётся на ходу
     return g.user
+
+
+def start_session(uid, epoch=0):
+    """Новый вход. В куке — номер аккаунта, номер входов (сменят пароль — вход закроется) и свой номер этого входа («Выйти» закрывает его)."""
+    session.clear()
+    session["uid"] = uid
+    session["ep"] = epoch
+    session["sid"] = secrets.token_hex(8)
 
 
 def login_required(view):
@@ -1131,6 +1147,20 @@ def csrf_token():
     if "csrf" not in session:
         session["csrf"] = secrets.token_hex(16)
     return session["csrf"]
+
+
+@app.before_request
+def own_host_seen():
+    """Имя, под которым сайт открыл вошедший человек: картинка с таким полным адресом — своя (turntables/md_images.py)."""
+    if session.get("uid"):
+        md_images.seen(request.host)
+
+
+@app.before_request
+def closed_session():
+    """Вход, закрытый сменой пароля, перестаёт действовать до любого обработчика: часть кода читает номер аккаунта прямо из куки."""
+    if session.get("uid") and request.endpoint != "static":
+        current_user()
 
 
 @app.before_request
@@ -1661,8 +1691,7 @@ def register():
                            " VALUES (?, ?, 0, 'spectator', ?)",
                            (TV_DEFAULT_USER, generate_password_hash(TV_DEFAULT_PASSWORD), now()))
             db.commit()
-            session.clear()
-            session["uid"] = cur.lastrowid
+            start_session(cur.lastrowid)
             if first_user:
                 return redirect(url_for("world_setup"))
             flash("Добро пожаловать в отряд!", "ok")
@@ -1703,8 +1732,7 @@ def login():
             if ritual_live.too_early(get_db(), user["id"]):
                 flash("Сбор ещё не начался. Приглашение заработает, когда Мастер начнёт ритуал.", "error")
                 return render_template("login.html")
-            session.clear()
-            session["uid"] = user["id"]
+            start_session(user["id"], user["session_epoch"])
             ritual_login_arrival()
             # участник ритуала остаётся в аккаунте, даже если браузер на планшете закроют: вход по свитку — один раз
             session.permanent = bool(request.form.get("remember")) or bool(ritual_seat())
@@ -1717,6 +1745,8 @@ def login():
 
 @app.route("/logout", methods=["POST"])
 def logout():
+    accounts.close_session(get_db(), session.get("uid"), session.get("sid"), now())       # копия куки этого входа больше не действует
+    get_db().commit()
     session.clear()
     return redirect(url_for("login"))
 
@@ -1759,6 +1789,11 @@ def account():
             get_db().commit()
             flash(f"Логин изменён. Теперь входите на сайт как {login_name}.", "ok")
             return redirect(url_for("account"))
+    elif request.method == "POST" and request.form.get("action") == "signout":
+        session["ep"] = accounts.close_sessions(get_db(), current_user()["id"])       # этот вход остаётся
+        get_db().commit()
+        flash("Готово: на других устройствах нужно войти заново.", "ok")
+        return redirect(url_for("account"))
     elif request.method == "POST":
         user = current_user()
         old = request.form.get("old", "")
@@ -1769,10 +1804,9 @@ def account():
             flash_field("Новый пароль должен быть не короче 6 символов.", "new")
         else:
             db = get_db()
-            db.execute("UPDATE users SET password_hash = ? WHERE id = ?",
-                       (generate_password_hash(new), user["id"]))
+            session["ep"] = accounts.new_password(db, user["id"], generate_password_hash(new))      # этот вход остаётся, остальные закрыты
             db.commit()
-            flash("Пароль изменён.", "ok")
+            flash("Пароль изменён. На других устройствах нужно войти заново.", "ok")
             return redirect(url_for("account"))
     return render_template("account.html", https=HTTPS, ca_ready=os.path.isfile(os.path.join(TLS_DIR, "ca.crt")))
 
@@ -1797,13 +1831,23 @@ MD_LINK_JUNK_RE = re.compile("[\x00-\x20\x7f-\xa0\xad\u1680\u2000-\u200f\u2028-\
 MD_LINK_ESC_RE = re.compile("\x02(\\d{1,3})\x03")           # так Markdown хранит «\_» и подобные до конца разбора
 
 
+def link_as_read(url):
+    """Адрес из текста человека так, как его прочтёт браузер: «&#106;» и «&colon;» раскрыты, пробелы и невидимые знаки выброшены."""
+    url = MD_LINK_ESC_RE.sub(lambda m: chr(int(m.group(1))), (url or "").replace(markdown.util.AMP_SUBSTITUTE, "&"))
+    return MD_LINK_JUNK_RE.sub("", html_unescape(url))
+
+
 def safe_link(url):
     """Годится ли адрес из текста человека в href и src. Свой адрес без схемы, http, https и mailto — да; javascript:,
-    data:, vbscript: и любая другая схема — нет. Адрес читается так, как его прочтёт браузер: «&#106;» и «&colon;»
-    раскрыты, пробелы и невидимые знаки выброшены, регистр букв не важен."""
-    url = MD_LINK_ESC_RE.sub(lambda m: chr(int(m.group(1))), (url or "").replace(markdown.util.AMP_SUBSTITUTE, "&"))
-    scheme = re.match(r"([a-z][a-z0-9+.\-]*):", MD_LINK_JUNK_RE.sub("", html_unescape(url)).lower())
+    data:, vbscript: и любая другая схема — нет. Адрес читается так, как его прочтёт браузер (link_as_read), регистр букв не важен."""
+    scheme = re.match(r"([a-z][a-z0-9+.\-]*):", link_as_read(url).lower())
     return not scheme or scheme.group(1) in MD_LINK_SCHEMES
+
+
+def safe_image(url):
+    """Годится ли адрес из текста человека картинке: чужой сайт — да, свой адрес — только файл (turntables/md_images.py).
+    Картинку браузер читателя запрашивает сам и с его входом: любой другой свой адрес открылся бы от имени читателя."""
+    return safe_link(url) and md_images.allowed(app.url_map, link_as_read(url), request.host if has_request_context() else "")
 
 
 class _SafeLinks(markdown.treeprocessors.Treeprocessor):
@@ -1815,7 +1859,7 @@ class _SafeLinks(markdown.treeprocessors.Treeprocessor):
             if el.tag == "a" and not safe_link(el.get("href")):
                 el.tag = "span"
                 el.attrib.clear()
-            elif el.tag == "img" and not safe_link(el.get("src")):
+            elif el.tag == "img" and not safe_image(el.get("src")):
                 el.tag, el.text = "span", el.get("alt") or ""
                 el.attrib.clear()
 
@@ -3018,7 +3062,7 @@ def search():
         needle = q.casefold()
         for ch in load_characters():
             hay = " ".join([ch["name"], ch["race_name"], ch["class_name"], ch["owner"] or "",
-                            ch["data"].get("backstory", "")]).casefold()
+                            ch["data"].get("backstory", "") if sees_all(ch) else ""]).casefold()      # чужую предысторию поиск не выдаёт и по слову
             if needle in hay:
                 characters.append(ch)
         if request.args.get("go") and not results and len(characters) == 1:
@@ -3679,7 +3723,7 @@ def campaign_edit(cid):
                           + ". Настройка у них осталась, лишнее отмечено в снаряжении.", "info")
             if not c and f.get("ritual"):
                 # «С ритуалом сбора»: подготовка первой сессии с раскрытым блоком ритуала (turntables/ritual_live.py)
-                return redirect(url_for("session_prep_next", cid=new, ritual=1))
+                return redirect(url_for("session_prep", cid=new, sid=session_prep_open(new), ritual=1) + "#ritual")
             return redirect(url_for("index"))
     next_num = (db.execute("SELECT MAX(number) FROM campaigns WHERE sandbox_user IS NULL").fetchone()[0] or 0) + 1
     n_chars = db.execute("SELECT COUNT(*) FROM characters WHERE campaign_id = ?", (cid,)).fetchone()[0] if c else 0
@@ -3889,7 +3933,11 @@ def session_edit(cid, sid):
         return redirect(url_for("index"))
     top = db.execute("SELECT MAX(number) FROM sessions WHERE campaign_id = ?", (cid,)).fetchone()[0]
     next_num = session_zero.first_number(c) if top is None else top + 1
-    draft = recap_draft(cid, s["number"]) if (s and request.args.get("draft")) else ""
+    want = request.args.get("number", type=int)          # «Черновик рекапа сессии N» из лога, записи о которой ещё нет (log_recap)
+    want = want if s is None and want is not None and 0 <= want <= 9999 else None
+    if want is not None:
+        next_num = want
+    draft = recap_draft(cid, s["number"] if s else want) if request.args.get("draft") and (s or want is not None) else ""
     taken = {r["number"]: r["title"] for r in db.execute(          # для подсказки «запись допишется в сессию N»
         "SELECT number, title FROM sessions WHERE campaign_id = ? AND id != ? ORDER BY id DESC", (cid, s["id"] if s else 0))}
     return render_template("session_edit.html", c=c, s=s, next_num=next_num, draft=draft, taken=taken,
@@ -3964,7 +4012,7 @@ def clean_character_data(raw):
     inf = raw.get("infusions") if isinstance(raw.get("infusions"), list) else []
     out["infusions"] = list(dict.fromkeys(x for x in inf if classes_data.infusion_info(x)))[:12]
     rolls = raw.get("hp_rolls") if isinstance(raw.get("hp_rolls"), dict) else {}
-    out["hp_rolls"] = {str(k): max(1, min(12, int(v))) for k, v in rolls.items()
+    out["hp_rolls"] = {str(k): max(1, min(20, int(v))) for k, v in rolls.items()          # к20 — самая большая кость своего класса; по кости класса режет passed_levels.clean
                        if str(k).isdigit() and 2 <= int(k) <= 20 and str(v).isdigit()}
     out["spell_ids"] = id_list("spell_ids", dnd_data.SPELLS_BY_ID, 200)
     # R24: подготовленные на день хранятся отдельно от книги волшебника и от известных заклинаний
@@ -5698,6 +5746,44 @@ def hidden_combatants(cid):
     return set()
 
 
+VEILED = "Кто-то"          # так в общих строках назван участник боя, чья фишка спрятана на поле
+
+
+def veiled(cid, key, hid=None):
+    """Не называть ли участника боя игрокам: враг или НПС, чья фишка спрятана на поле. Отряд не прячется, как и в
+    action_participants: герои, их спутники и НПС-спутники из списка отряда названы всегда. hid — готовый hidden_combatants."""
+    kind, _, ref = (key or "").partition(":")
+    if kind not in ("en", "npc") or not ref.isdigit():
+        return False
+    hid = hidden_combatants(cid) if hid is None else hid
+    if not hid:
+        return False
+    db = get_db()
+    if kind == "en":
+        row = db.execute("SELECT id, extra FROM combatants WHERE id = ?", (int(ref),)).fetchone()
+        return row is not None and row["id"] in hid and '"owner"' not in (row["extra"] or "")
+    row = db.execute("SELECT m.id, n.companion, n.listed FROM combatants m JOIN combats b ON b.id = m.combat_id JOIN npcs n ON n.id = m.ref_id"
+                     " WHERE b.campaign_id = ? AND m.kind = 'npc' AND m.ref_id = ?", (cid, int(ref))).fetchone()
+    return row is not None and row["id"] in hid and not (row["companion"] and row["listed"])
+
+
+def veiled_name(cid, key, name, hid=None):
+    """Имя участника для общих строк лога: спрятанный на поле — «Кто-то», НПС — как его знают игроки, остальные — как есть."""
+    if veiled(cid, key, hid):
+        return VEILED
+    if key.startswith("npc:") and key[4:].isdigit():
+        row = get_db().execute("SELECT * FROM npcs WHERE id = ?", (int(key[4:]),)).fetchone()
+        return npc_display(row) if row else name
+    return name
+
+
+def veil_note(names):
+    """Строка Мастеру: кого в общей записи назвали «Кто-то»."""
+    many = len(names) > 1
+    return (f"«{VEILED}» здесь — {', '.join(names)}. " + ("Фишки спрятаны" if many else "Фишка спрятана") + " на поле: игрокам "
+            + ("имена не показаны." if many else "имя не показано."))
+
+
 vtt_map_page = vtt_field_edit = vtt_tv_field = vtt_area_done = None      # страницы и правки поля — подставляет turntables/vtt.py
 fog_payload = fog_file = fog_drop = None                    # туман на карте мира — подставляет turntables/map_fog.py
 world_payload = world_file = world_drop = None           # нарисованная карта: данные, картинка, уборка — подставляет turntables/world_map.py
@@ -5737,7 +5823,8 @@ def map_payload(m):
             art = None
         kind = r["kind"] if r["kind"] in MAP_KINDS else "poi"
         places.append({"id": r["id"], "x": r["x"], "y": r["y"], "title": r["title"], "kind": kind, "kind_name": MAP_KINDS[kind][0],
-                       "icon": MAP_KINDS[kind][1], "note": r["note"], "hidden": bool(r["hidden"]), "article": r["article"],
+                       "icon": MAP_KINDS[kind][1], "note": r["note"], "hidden": bool(r["hidden"]),
+                       "article": r["article"] if admin or art else "",          # название тайной статьи — тоже тайна
                        "href": url_for("article", title=art["title"]) if art else "",
                        "excerpt": plain_excerpt(art["content"], 220) if art else ""})
     path = []
@@ -6827,11 +6914,11 @@ def last_undoable(cid):
 @app.route("/campaign/<int:cid>/undo", methods=["POST"])
 @login_required
 def undo_last(cid):
-    get_campaign(cid)
+    c = get_campaign(cid)
     e = last_undoable(cid)
     if e is None:
         flash("Отменять нечего.", "error")
-    elif not is_admin() and e["user_id"] != current_user()["id"]:
+    elif not is_admin() and (e["user_id"] != current_user()["id"] or not players_can_act(c)):       # как кнопка на «Отряде»: своё и пока игроки сами вносят данные
         abort(403)
     else:
         if not e["gm_only"]:
@@ -6858,11 +6945,11 @@ def last_redoable(cid):
 @app.route("/campaign/<int:cid>/redo", methods=["POST"])
 @login_required
 def redo_last(cid):
-    get_campaign(cid)
+    c = get_campaign(cid)
     e = last_redoable(cid)
     if e is None:
         flash("Повторять нечего.", "error")
-    elif not is_admin() and e["user_id"] != current_user()["id"]:
+    elif not is_admin() and (e["user_id"] != current_user()["id"] or not players_can_act(c)):
         abort(403)
     else:
         if not e["gm_only"]:
@@ -7056,17 +7143,14 @@ def log_archive(aid):
 @app.route("/campaign/<int:cid>/log/recap/<int:number>")
 @admin_required
 def log_recap(cid, number):
-    """Открывает редактор сессии с черновиком рекапа из лога."""
-    db = get_db()
-    row = db.execute("SELECT id FROM sessions WHERE campaign_id = ? AND number = ? ORDER BY id LIMIT 1",
-                     (cid, number)).fetchone()
+    """Открывает редактор сессии с черновиком рекапа из лога. Записи о сессии, если её ещё нет, здесь не появляется:
+    её создаёт «Сохранить» в редакторе. Простое открытие адреса ничего не меняет — его запросит и картинка в чужой записи."""
+    get_campaign(cid)
+    row = get_db().execute("SELECT id FROM sessions WHERE campaign_id = ? AND number = ? ORDER BY id LIMIT 1",
+                           (cid, number)).fetchone()
     if row is None:
-        row_id = db.execute("INSERT INTO sessions (campaign_id, number, updated_at, status) VALUES (?, ?, ?, 'finished')",
-                            (cid, number, now())).lastrowid
-        db.commit()
-    else:
-        row_id = row["id"]
-    return redirect(url_for("session_edit", cid=cid, sid=row_id, draft=1))
+        return redirect(url_for("session_edit", cid=cid, number=number, draft=1))
+    return redirect(url_for("session_edit", cid=cid, sid=row["id"], draft=1))
 
 
 def recap_draft(cid, number):
@@ -7210,8 +7294,16 @@ def inventory_view(ch, editable):
     }
 
 
-def item_log(ch, text, snap):
-    log_event(ch["campaign_id"], f"{ch['name']}: {text}", kind="item", undo=snap.dump())
+def hero_only(ch):
+    """Кому видна строка лога о скрытом у героя (вещи, деньги): владельцу и Мастеру; у героя без игрока — одному Мастеру.
+    Подставляется в log_event: log_event(..., **hero_only(ch))."""
+    return {"private_to": ch["owner_id"], "gm_only": not ch["owner_id"]}
+
+
+def item_log(ch, text, snap, public=False):
+    """Строка о вещах и деньгах героя. Чужое снаряжение — тайна: строку видят владелец
+    и Мастер. public — то, что и так происходит при всех: вещь легла в общую добычу."""
+    log_event(ch["campaign_id"], f"{ch['name']}: {text}", kind="item", undo=snap.dump(), **({} if public else hero_only(ch)))
 
 
 def item_back(ch, error=None, ok=None):
@@ -7418,7 +7510,7 @@ def item_deposit(iid):
     else:
         db.execute("UPDATE items SET qty = qty - ? WHERE id = ?", (qty, iid))
     text = f"в общую добычу положено «{row['name']}» ×{qty}"
-    item_log(ch, text, snap)
+    item_log(ch, text, snap, public=True)
     fx_event(ch["campaign_id"], "loot", sub=f"{row['name']} ×{qty}", **loot_card_one([(row["name"], row["kind"], qty, 0, data)]))
     notify_owner(ch, f"{ch['name']}: {text}", url_for("character_view", cid=ch["id"]) + "#inventory")
     if db.execute("SELECT 1 FROM loot_deals WHERE campaign_id=?", (ch["campaign_id"],)).fetchone():
@@ -7580,13 +7672,13 @@ def subject_by_key(key, cid, snap):
             return None
         snap.npc(ref)
         st = load_npc_state(ref)
-        return st, npc_ctx(row), (lambda: save_npc_state(ref, st)), True, npc_display(row), cbid("npc", ref)
+        return st, npc_ctx(row), (lambda: save_npc_state(ref, st)), True, VEILED if veiled(cid, key) else npc_display(row), cbid("npc", ref)
     if kind == "en" and cb:
         row = db.execute("SELECT * FROM combatants WHERE id = ? AND combat_id = ?", (ref, cb["id"])).fetchone()
         if not row:
             return None
         st, ctx, save, gm = combatant_subject(row, {}, {}, snap)
-        return st, ctx, save, True, row["name"], row["id"]
+        return st, ctx, save, True, VEILED if veiled(cid, key) else row["name"], row["id"]
     return None
 
 
@@ -7849,7 +7941,7 @@ def action(cid):
         return render_template("action.html", c=c, mh=mh, mh_name=names.get(request.args.get("t", ""), "") if mh else "", actor_key=actor_key, actor_name=actor_name, parts=parts,
                                fallen=fallen, raise_spells=list(RAISE_SPELLS) + list(spell_fallen_only), spell_auto=spell_hints, contagion_ills=contagion.ILLS,
                                actor_conc=conc_name, fired=fired, conc_level=combat_spell_adds.held_level(me_st, conc_sp),
-                               last={"label": last["label"], "data": json.loads(last["data"])} if last else None,
+                               last={"label": last["label"], "data": last_action_data(last["data"], names)} if last else None,
                                opts=opts, econ=econ, in_combat=bool(cb), off_turn=off_turn, back=back, paid=request.args.get("paid") == "1" and bool(econ.get("reaction")), effects=EFFECTS, ko_hp=ko_hp,
                                chain=request.args.get("chain", "") if re.fullmatch(r"\d/\d", request.args.get("chain", "")) else "",
                                damage_types=inventory.DAMAGE_TYPES, conditions=dnd_data.CONDITIONS, env_sources=fx_hits.ENV, melee_moves=fx_hits.MELEE,
@@ -7869,7 +7961,7 @@ def action(cid):
                                                               "mm": metamagic_fits(sp, spell_numbers_cast(sp["id"])) if opts.get("is_pc") else []}
                                                              for sp in opts["spells"]],
                                caster_level=opts["ch"]["calc"]["level"] if opts.get("is_pc") else (opts.get("mon_spells") or {}).get("level") or 1,
-                               cast_mod=cast_mod, foe_cast=cast_offer(cid, actor_key) if cb else None, side=next((p["group"] for p in parts if p["key"] == actor_key), ""))
+                               cast_mod=cast_mod, foe_cast=cast_offer(cid, actor_key) if cb and any(sp["id"] == "counterspell" for sp in opts["spells"]) else None, side=next((p["group"] for p in parts if p["key"] == actor_key), ""))
     f = request.form
     db = get_db()
     snap = Snapshot().combat(cid)
@@ -7877,6 +7969,9 @@ def action(cid):
     if not actor:
         abort(404)
     a_st, a_ctx, a_save, a_gm, a_pub, a_cb = actor
+    hid = hidden_combatants(cid)
+    veils = {k: v for k, v in names.items() if veiled(cid, k, hid)} if hid else {}      # кого в этой записи игрокам не называют: ключ → имя для Мастера
+    names = {k: VEILED if k in veils else v for k, v in names.items()}
     if opts.get("pal"):
         tracker.sync_resources(a_st, a_ctx)          # счётчики напарника — в том же порядке, что в окне
     # чем цели отличались до заклинания: «Контрзаклинание» вернёт разницу (turntables/counterspell.py)
@@ -8429,13 +8524,16 @@ def action(cid):
     note = " ".join(f.get("note", "").split())[:200]
     if note:
         line += f" — {note}"
-    if kind == "spell" and actor_key.split(":")[0] in ("en", "npc") and not opts.get("pal") and cb is not None:      # враг колдует — «Контрзаклинание?»
+    if kind == "spell" and actor_key.split(":")[0] in ("en", "npc") and not opts.get("pal") and cb is not None and actor_key not in veils:      # враг колдует — «Контрзаклинание?»; спрятанного не видно, а прервать можно только того, кого видишь
         for r_ in combat_order(cb["id"]):
             if r_["kind"] == "pc":
                 reaction_ask(cid, f"pc:{r_['ref_id']}", None, None, a_pub, spell_name=label or "—")
     if kind == "spell" and src_spell == "counterspell" and a_cb:         # последним: заклинатель и сам мог быть целью, его состояние уже записано
         line += " → " + cast_counter(cid, actor_key, f, cast_lvl, action_cast_numbers(opts), snap, pub_notes, gm_notes)
     pass_turn_if_defeated(cid, snap, pub_notes, gm_notes)       # добили того, чей сейчас ход, — ход переходит дальше
+    veil_say = [veils[k] + (" (действует)" if k == actor_key else "") for k in dict.fromkeys([actor_key] + f.getlist("target") + ([atk["target"]] if atk else [])) if k in veils]
+    if veil_say:          # в общих строках спрятанный назван «Кто-то» — Мастеру сказано, кто это
+        gm_notes.insert(0, veil_note(veil_say))
     log_id = log_event(cid, [line] + pub_notes, kind="action", undo=snap.dump())
     break_after(cid, log_id)                     # удар по преграде — шаг истории поля
     stunt_after(cid, log_id)                     # удачный толчок сдвигает фишку на поле (turntables/vtt_stunt.py)
@@ -8455,7 +8553,7 @@ def action(cid):
         log_event(cid, gm_notes, kind="info", gm_only=True)
     instead = {"grapple": "Захват", "shove": "Толчок", "disarm": "«Выбить оружие»"}.get(f.get("common")) if kind == "common" else None   # вместо одной из атак (1.17)
     told = f.getlist("target") if not instead else [f.get("ct_target")]      # состязание: кого, а не чем кончился прошлый бросок
-    remember_action(cid, actor_key, metamagic_plain(f, meta), instead.strip("«»") if instead else what, [p["name"] for p in parts if p["key"] in told])
+    remember_action(cid, actor_key, metamagic_plain(f, meta), instead.strip("«»") if instead else what, [names.get(p["key"], p["name"]) for p in parts if p["key"] in told])
     chain = chain_attack(cid, actor_key, econ_slot, opts) if (kind == "attack" or instead) and a_cb else None
     db.commit()
     if chain and chain[0] < chain[1]:        # действие «Атака» с несколькими атаками: окно не закрывается
@@ -8479,6 +8577,14 @@ REPEAT_FIELDS = ("type", "src_sel", "desc", "econ", "cast_way", "slot", "res_idx
                  "cond", "cond_dur", "cond_rounds", "cond_save_ab", "cond_save_dc", "cond_save_when",
                  "conc", "conc_spell", "conc_rounds",
                  "help_ally", "help_vs", "ct_target", "shove_mode", "ct_askill", "dis_src", "dis_bonus", "dis_item")        # «Помощь» и состязания
+
+
+def last_action_data(raw, names):
+    """Прошлое действие для «Как в прошлый раз». Игроку — без целей, которых в его окне нет (спрятаны на поле)."""
+    data = json.loads(raw)
+    if not is_admin():
+        data["target"] = [k for k in data.get("target") or [] if k in names]
+    return data
 
 
 def remember_action(cid, actor_key, form, what, target_names):
@@ -10656,8 +10762,8 @@ def campaign_players(cid):
     out = []
     for u in db.execute("SELECT id, username, is_admin, role FROM users ORDER BY username COLLATE NOCASE"):
         if u["id"] in ids and (not u["is_admin"] or u["id"] == own) and u["role"] != "spectator":
-            chars = [r[0] for r in db.execute("SELECT name FROM characters ch WHERE campaign_id = ? AND owner_id = ?"
-                                              " AND status != 'dead' AND " + hero_known_sql("ch") + " ORDER BY id", (cid, u["id"]))]
+            chars = [r[0] for r in db.execute("SELECT name FROM characters ch WHERE campaign_id = ? AND owner_id = ?"          # погибший и ушедший из отряда — не подпись игрока
+                                              " AND status NOT IN ('dead', 'left') AND " + hero_known_sql("ch") + " ORDER BY id", (cid, u["id"]))]
             out.append({"id": u["id"], "username": u["username"], "chars": chars})
     return out
 
@@ -11469,11 +11575,11 @@ def keep_message_item(mid, uid):
     m = db.execute("SELECT * FROM gm_messages WHERE id = ?", (mid,)).fetchone()
     if m is None or m["style"] not in KEPT_STYLES or m["vanish"]:
         return None
-    ch = db.execute("SELECT id FROM characters WHERE campaign_id = ? AND owner_id = ? AND status != 'dead' ORDER BY id LIMIT 1",
-                    (m["campaign_id"], uid)).fetchone()
+    ch = db.execute("SELECT id FROM characters WHERE campaign_id = ? AND owner_id = ? AND status != 'dead'"          # сначала — тот, кто сейчас в отряде и согласован, а не черновик
+                    " ORDER BY status = 'alive' DESC, approval = 'approved' DESC, id LIMIT 1", (m["campaign_id"], uid)).fetchone()
     if ch is None:
         return None
-    name = KEPT_STYLES[m["style"]] + (f"{':' if m['faction_id'] else ''} {m['sign'].lstrip('— ').strip()}" if m["sign"] and m["sign"] != "Мастер" else "")
+    name = KEPT_STYLES[m["style"]] + (f": {m['sign'].lstrip('— ').strip()}" if m["sign"] and m["sign"] != "Мастер" else "")
     data = {"notes": m["body"], "message_id": m["id"]}
     sort = (db.execute("SELECT MAX(sort) FROM items WHERE owner_kind = 'pc' AND owner_id = ?", (ch["id"],)).fetchone()[0] or 0) + 1
     return db.execute("INSERT INTO items (owner_kind, owner_id, name, kind, qty, weight, data, sort, created_at) VALUES ('pc', ?, ?, 'other', 1, 0, ?, ?, ?)",
@@ -12315,7 +12421,7 @@ def loot_action(cid):
         flash("Идёт совместный раздел добычи. Откройте ведомость, чтобы получить свою долю.", "error")
         return loot_back(cid)
     snap = Snapshot()
-    lines = []
+    lines, whose = [], {}                # whose — кому видна запись: выданное герою мимо сундука видят он и Мастер
     chars = {ch["id"]: ch for ch in load_characters("c.campaign_id = ?", (cid,))}
     if action == "gift" and admin:
         # Мастер выдаёт предметы и деньги сразу одному герою, минуя общий сундук.
@@ -12345,6 +12451,7 @@ def loot_action(cid):
             flash("Укажите, что выдать: хотя бы один предмет или деньги.", "error")
             return loot_back(cid)
         lines.append(f"Мастер выдаёт {ch['name']}: " + ", ".join(given))
+        whose = hero_only(ch)
         notify_owner(ch, "выдано: " + ", ".join(given) + packs_mod.hint(given), url_for("character_view", cid=ch["id"]) + "#inventory")
         flash(f"{ch['name']} получает: " + ", ".join(given), "ok")
     elif action == "add" and admin:
@@ -12454,7 +12561,7 @@ def loot_action(cid):
     if lines:
         if db.execute("SELECT 1 FROM loot_deals WHERE campaign_id=?", (cid,)).fetchone():
             deal_open(cid)
-        log_event(cid, lines, kind="item", undo=snap.dump())
+        log_event(cid, lines, kind="item", undo=snap.dump(), **whose)
         db.commit()
     return loot_back(cid)
 
@@ -12792,6 +12899,7 @@ def combat_stat(cid, cb, turn_cb, actor_name, actor_key, tkey, t_name, st, ctx, 
         t_hp = tracker.current_hp(st, ctx)
         t_max = getattr(ctx, "hp_max", None)
         turn_name, turn_side, _k = combatant_info(db, db.execute("SELECT * FROM combatants WHERE id = ?", (turn_cb,)).fetchone()) if turn_cb else ("", "", "")
+        turn_name = VEILED if _k and veiled(cid, _k) else turn_name          # чей ход — тоже без имени, пока фишка спрятана
         return db.execute("INSERT INTO combat_events (campaign_id, combat_id, round, turn_name, turn_side, actor, actor_side, target, target_key,"
                    " target_side, effect, amount, crit, defeated, dtype, label, hp_after, hp_max, created_at)"
                    " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -12806,10 +12914,12 @@ def finish_combat_report(cid, cb):
     """Вызывается перед удалением боя: запоминает участников и длительность."""
     try:
         db = get_db()
-        parts = []
+        parts, hid = [], hidden_combatants(cid)
         for r in db.execute("SELECT * FROM combatants WHERE combat_id = ?", (cb["id"],)).fetchall():
             name, side, key = combatant_info(db, r)
             parts.append({"key": key, "name": name, "side": side, "hp_max": r["hp_max"] if r["kind"] == "enemy" else None})
+            if veiled(cid, key, hid):          # так и остался спрятан на поле: игрокам в итогах не назван
+                parts[-1]["veiled"] = True
         ses = running_session(cid)
         db.execute("INSERT INTO combat_reports (campaign_id, combat_id, session_number, started_at, ended_at, rounds, parts)"
                    " VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(combat_id) DO UPDATE SET ended_at = excluded.ended_at,"
@@ -12837,7 +12947,8 @@ def combat_report_data(rid):
         return None
     cid = rep["campaign_id"]
     hide = (not is_admin()) and campaign_rules(cid)["enemy_hp"] != "numbers"
-    parts = json.loads(rep["parts"] or "[]")
+    blind = hide and campaign_rules(cid)["enemy_hp"] == "hidden"          # «никак»: у удара по врагу нет и шкалы — урон игрок знает, процент выдал бы хиты
+    parts = [p for p in json.loads(rep["parts"] or "[]") if is_admin() or not p.get("veiled")]
     evs = db.execute("SELECT e.* FROM combat_events e LEFT JOIN log_entries l ON l.id = e.log_id"       # отменённые (log_id) — не в счёт
                      " WHERE e.combat_id = ? AND COALESCE(l.undone, 0) = 0 ORDER BY e.id", (rep["combat_id"],)).fetchall()
     rounds_n = max([rep["rounds"]] + [e["round"] for e in evs])
@@ -12872,7 +12983,7 @@ def combat_report_data(rid):
             turns[order.index(tk)]["events"].append({
                 "actor": e["actor"], "target": e["target"], "effect": e["effect"], "crit": bool(e["crit"]), "defeated": bool(e["defeated"]),
                 "label": e["label"], "dtype": e["dtype"], "amount": None if secret else e["amount"], "secret": secret,
-                "after": round(100.0 * e["hp_after"] / e["hp_max"]) if (e["hp_after"] is not None and e["hp_max"]) else None,
+                "after": round(100.0 * e["hp_after"] / e["hp_max"]) if (e["hp_after"] is not None and e["hp_max"]) and not (blind and e["target_side"] == "enemy") else None,
                 "side": e["target_side"]})
         party_p = [v for k, v in pct.items() if side_of.get(k, "party") == "party"]
         enemy_p = [v for k, v in pct.items() if side_of.get(k) == "enemy"]
@@ -13364,8 +13475,11 @@ def combat_econ(cid):
     econ[slot] = not econ.get(slot)
     db.execute("UPDATE combatants SET econ = ? WHERE id = ?", (json.dumps(econ), row["id"]))
     if slot == "reaction" and econ[slot]:
-        name = db.execute("SELECT name FROM characters WHERE id = ?", (row["ref_id"],)).fetchone()["name"] if owner else row["name"]
-        log_event(cid, f"{name} тратит реакцию", kind="combat")
+        if veiled(cid, row_key(row)):          # спрятан на поле: о его реакции знает только Мастер
+            log_event(cid, f"{row['name']} тратит реакцию", kind="combat", gm_only=True)
+        else:          # НПС — под тем именем, под которым его знают игроки
+            name = db.execute("SELECT name FROM characters WHERE id = ?", (row["ref_id"],)).fetchone()["name"] if owner else veiled_name(cid, row_key(row), row["name"])
+            log_event(cid, f"{name} тратит реакцию", kind="combat")
     else:
         bump(cid)
     db.commit()
@@ -13525,7 +13639,10 @@ def combat(cid):
             pub_notes.append(pub)
             if gm:
                 gm_notes.append(gm)
-        names = [ch["name"] for ch in pcs] + [n["name"] for n in npcs]
+        nameless = [n["name"] for n in npcs if npc_display(n) != n["name"]]      # игроки не знают имени: в общую строку не идёт, как при бое с поля
+        names = [ch["name"] for ch in pcs] + [n["name"] for n in npcs if n["name"] not in nameless]
+        if nameless:
+            gm_notes.append("В бою с начала: " + ", ".join(nameless) + (" — игроки этого имени не знают" if len(nameless) == 1 else " — игроки этих имён не знают"))
         surprised = combat_start_hook(cid, cb_id, request.form, enemies)       # застигнутые врасплох, логово
         pal_join(cid, cb_id, request.form.get("pals_turn"))                    # напарники «сразу после своего игрока»
         if surprised:
@@ -14210,6 +14327,7 @@ TV_LOG_LINES = 14
 # что наблюдателю можно открыть; остальное — перенаправление на экран телевизора (POST — 403)
 TV_OPEN_ENDPOINTS = {"static", "login", "logout", "manifest", "service_worker", "offline", "vtt_tile",
                      "portrait_file", "uploaded", "tv", "tv_frame", "tv_state", "tv_theme", "tv_handout_file", "tv_key", "map_file",
+                     "map_alive",          # вода и туман «живой карты»: обработчик сам сверяет, что эта карта сейчас на экране
                      "vtt_state", "vtt_vision", "vtt_video", "vtt_reach"}
 
 
@@ -14257,15 +14375,14 @@ def tv_key(code):
     if not code:
         return render_template("tv_key.html", code="")
     db = get_db()
-    row = db.execute("SELECT k.user_id FROM tv_keys k JOIN users u ON u.id = k.user_id WHERE k.code = ? AND k.expires_at >= ?"
+    row = db.execute("SELECT k.user_id, u.session_epoch FROM tv_keys k JOIN users u ON u.id = k.user_id WHERE k.code = ? AND k.expires_at >= ?"
                      " AND u.role = 'spectator' AND u.is_admin = 0", (code, now())).fetchone()
     db.execute("DELETE FROM tv_keys WHERE code = ? OR expires_at < ?", (code, now()))
     db.commit()
     if row is None:
         flash("Код не подошёл или устарел. Мастер может выдать новый: «Участники» → «Код для ТВ».", "error")
         return render_template("tv_key.html", code=code), 400
-    session.clear()
-    session["uid"] = row["user_id"]
+    start_session(row["user_id"], row["session_epoch"])
     session.permanent = True
     return redirect(url_for("tv"))
 
@@ -14996,8 +15113,7 @@ def admin():
                 flash("Пользователь удалён (его статьи остались).", "ok")
         elif action == "reset_password":
             new_pw = secrets.token_urlsafe(6)
-            db.execute("UPDATE users SET password_hash = ? WHERE id = ?",
-                       (generate_password_hash(new_pw), uid))
+            accounts.new_password(db, uid, generate_password_hash(new_pw))        # заодно закрывает все его входы
             flash(f"Новый временный пароль: {new_pw} — для «{target['username']}», логин: {target['login']}.", "ok")
         db.commit()
         return redirect(url_for("admin"))
@@ -15182,8 +15298,11 @@ def admin_users():
 
 
 @app.errorhandler(403)
-def forbidden(_e):
-    return render_template("error.html", code=403, message="Сюда вам нельзя."), 403
+def forbidden(e):
+    why = getattr(e, "description", None)          # отказ с пояснением: abort(403, "Персонаж без сознания и не может действовать.")
+    stock = "You don't have the permission to access the requested resource"
+    own_words = isinstance(why, str) and why and not why.startswith(stock)
+    return render_template("error.html", code=403, message=why if own_words else "Сюда вам нельзя."), 403
 
 
 @app.errorhandler(404)
@@ -15214,8 +15333,7 @@ def player_api_session():
             return {"error": "Это приложение предназначено для аккаунта игрока."}, 403
         if ritual_live.in_open_run(get_db(), user["id"]):       # сбор проходит на сайте: звезда зажигается там
             return {"error": ritual_live.NATIVE_NOTE, "ritual": True}, 409
-        session.clear()
-        session["uid"] = user["id"]
+        start_session(user["id"], user["session_epoch"])
         session.permanent = True
         g.user = user
     user = current_user()

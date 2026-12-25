@@ -6,6 +6,8 @@
   сам: кончилась концентрация, хиты упали до 0 («Дух зверя исчез — концентрация сорвана»).
 - «Верхом на…»: управляемый скакун ходит на инициативе всадника и может только Рывок, Отход, Уклонение; «скакуна
   сдвинули / всадника сбили» — спасбросок ЛОВ Сл 10 у всадника; «Сесть» и «Слезть» — половина скорости.
+  У скакуна со своей головой (герой, НПС, чужой спутник — saddle_free) свой ход и своё место в порядке ходов; игрок сам
+  садится только на своё, остальных сажает Мастер. Слез — управляемый скакун возвращается на свою инициативу.
 
 Подключение: install(app_module) из turntables/combat_plus.py.
 """
@@ -187,12 +189,12 @@ def install(a):
                     item["own_sb"] = url_for("character_view", cid=ch["id"]) + "#companions"          # числа — у хозяина на листе, а не в бестиарии
                 item["can_act"] = a.is_admin() or (item["mine"] and a.players_can_act(a.get_campaign(cid)))
         if ex.get("rider"):
-            item["rider_name"] = ex.get("rider_name", "")
+            item["rider_name"] = pub_of(cid, ex["rider"], ex.get("rider_name", ""))
             item.setdefault("hints_start", [])
         if a.steered(ex):
             item["hints_start"] = [f"Управляемый скакун ({item['rider_name']}): только Рывок, Отход или Уклонение."] + item["hints_start"]
         if ex.get("mount"):
-            item["mount_name"] = ex.get("mount_name", "")
+            item["mount_name"] = pub_of(cid, ex["mount"], ex.get("mount_name", ""))
 
     a.companion_entry_hook = entry
 
@@ -212,28 +214,80 @@ def install(a):
     def write_extra(row, ex, **kw):
         get_db().execute(f"UPDATE combatants SET extra = ?{''.join(f', {k} = ?' for k in kw)} WHERE id = ?", (json.dumps(ex, ensure_ascii=False), *kw.values(), row["id"]))
 
+    def key_of(row):
+        return f"pc:{row['ref_id']}" if row["kind"] == "pc" else f"npc:{row['ref_id']}" if row["kind"] == "npc" else f"en:{row['id']}"
+
     def key_name(row, cid):
-        key = f"pc:{row['ref_id']}" if row["kind"] == "pc" else f"npc:{row['ref_id']}" if row["kind"] == "npc" else f"en:{row['id']}"
+        key = key_of(row)
         return key, a.combat_creature(key, cid)["name"]
 
-    def saddle_on(cid, rider, mount, snap):
-        """Участник rider садится на участника mount: скакун ходит вместе с ним. → (имя всадника, имя скакуна)."""
+    def pub_of(cid, cb_id, name):
+        """Имя всадника или скакуна для того, кто смотрит: Мастеру — как есть; игрокам спрятанный на поле — «Кто-то»,
+        НПС — как они его знают."""
+        if a.is_admin():
+            return name
+        r = get_db().execute("SELECT * FROM combatants WHERE id = ?", (cb_id,)).fetchone()
+        return a.veiled_name(cid, key_of(r), name) if r is not None else name
+
+    def master_of(cid, row):
+        """Кто решает за участника боя: (своя ли у него голова, игрок). Герой — его игрок, напарник — кто его ведёт, спутник —
+        игрок хозяина; у НПС Мастера и героя без игрока — (True, None); простое существо из бестиария — (False, None)."""
+        db = get_db()
+        if row["kind"] == "pc":
+            ch = db.execute("SELECT owner_id FROM characters WHERE id = ?", (row["ref_id"],)).fetchone()
+            return True, ch["owner_id"] if ch else None
+        if row["kind"] == "npc":
+            n = db.execute("SELECT * FROM npcs WHERE id = ?", (row["ref_id"],)).fetchone()
+            return True, a.pal_lead(n) if n is not None else None
+        ch = owner_char(cid, row)
+        return (True, ch["owner_id"]) if ch else (bool(extra_of(row).get("owner")), None)
+
+    def saddle_free(cid, rider, mount):
+        """У скакуна своя голова и не тот же игрок, что у всадника: чужой герой, НПС Мастера, чужой спутник. Такой ходит сам —
+        по книге разумное существо действует независимо (Книга игрока, «Сражение верхом»)."""
+        mind, who = master_of(cid, mount)
+        return mind and (who is None or who != master_of(cid, rider)[1])
+
+    def steer(mex, row, rider):
+        """Скакун слушается всадника: ходит сразу за ним и на его инициативе, «пока вы скачете на нём». Своё место запомнено.
+        → что записать участнику."""
+        if mex.get("after") and mex["after"] != rider["id"] and "after0" not in mex:          # и так ходил за хозяином: слезут — вернётся к нему
+            mex["after0"] = mex["after"]
+        mex.setdefault("ini0", row["initiative"])
+        mex.pop("self", None)
+        mex["after"] = rider["id"]
+        return {"initiative": rider["initiative"]}
+
+    def release(mex):
+        """Скакун сам по себе (ходит сам или всадник слез): возвращается на своё место в порядке ходов. → что записать участнику."""
+        if mex.get("after") == mex.get("rider"):
+            mex.pop("after", None)
+        if mex.get("after0"):
+            mex["after"] = mex.pop("after0")
+        ini0 = mex.pop("ini0", None)
+        return {"initiative": ini0} if ini0 is not None else {}          # своей инициативы не было (вступил в бой уже под седлом) — остаётся, где ходил
+
+    def saddle_on(cid, rider, mount, snap, free=False):
+        """Участник rider садится на участника mount: скакун ходит вместе с ним, на его инициативе. free — у скакуна своя
+        голова (saddle_free): ходит сам, на своём месте в порядке ходов. → (имя всадника, имя скакуна)."""
         (rkey, rname), (mkey, mname) = key_name(rider, cid), key_name(mount, cid)
         rex, mex = extra_of(rider), extra_of(mount)
-        if mex.get("after") and "after0" not in mex:          # и так ходил за хозяином: слезут — вернётся к нему
-            mex["after0"] = mex["after"]
-        mex.pop("self", None)
-        mex.update(rider=rider["id"], rider_name=rname, after=rider["id"])
+        mex.update(rider=rider["id"], rider_name=rname)
+        ini = {}
+        if free:
+            mex["self"] = 1
+        else:
+            ini = steer(mex, mount, rider)
         rex.update(mount=mount["id"], mount_name=mname)
 
         def work():
-            write_extra(mount, mex, initiative=rider["initiative"])
+            write_extra(mount, mex, **ini)
             write_extra(rider, rex)
         same_turn(rider["combat_id"], work)
         subj = a.subject_by_key(rkey, cid, snap)
         if subj:
             subj[0]["marks"] = [m for m in subj[0].get("marks") or [] if m["k"] != "mount"]
-            M.add(subj[0], "mount", f"Верхом на: {mname}", src=rkey)
+            M.add(subj[0], "mount", f"Верхом на: {a.veiled_name(cid, mkey, mname)}", src=rkey)          # метку видят игроки: спрятанный скакун в ней не назван
             subj[2]()
         return rname, mname
 
@@ -248,11 +302,10 @@ def install(a):
         def work():
             if mount:
                 mex = extra_of(mount)
-                for k in ("rider", "rider_name", "after", "self"):
+                back = release(mex)
+                for k in ("rider", "rider_name", "self"):
                     mex.pop(k, None)
-                if mex.get("after0"):
-                    mex["after"] = mex.pop("after0")
-                write_extra(mount, mex)
+                write_extra(mount, mex, **back)
             write_extra(rider, rex)
         same_turn(rider["combat_id"], work)
         subj = a.subject_by_key(rkey, cid, snap)
@@ -262,13 +315,22 @@ def install(a):
         return rname
 
     def saddle_self(mount, on):
-        """Скакун ходит сам: свой ход и любые действия (разумный или перепуганный). Выключить — снова слушается всадника."""
+        """Скакун ходит сам: свой ход, своё место в порядке ходов и любые действия (разумный или перепуганный).
+        Выключить — снова слушается всадника."""
         def work():
-            mex = extra_of(get_db().execute("SELECT * FROM combatants WHERE id = ?", (mount["id"],)).fetchone())
-            mex.pop("self", None)
-            mex.pop("after", None)
-            mex.update({"self": 1} if on else {"after": mex["rider"]} if mex.get("rider") else {})
-            write_extra(mount, mex)
+            db = get_db()
+            row = db.execute("SELECT * FROM combatants WHERE id = ?", (mount["id"],)).fetchone()
+            mex = extra_of(row)
+            rider = db.execute("SELECT * FROM combatants WHERE id = ?", (mex.get("rider") or 0,)).fetchone()
+            if on:
+                kw = release(mex)
+                mex["self"] = 1
+            elif rider is not None:
+                kw = steer(mex, row, rider)
+            else:
+                mex.pop("self", None)
+                kw = {}
+            write_extra(mount, mex, **kw)
         same_turn(mount["combat_id"], work)
 
     def saddle_pay(rider_id):
@@ -283,6 +345,7 @@ def install(a):
         return a.group_save_create(cid, "", "", SADDLE, "dex", 10, False, [], "", "prone", [key], False)
 
     a.saddle_on, a.saddle_off, a.saddle_self, a.saddle_pay, a.saddle_save = saddle_on, saddle_off, saddle_self, saddle_pay, saddle_save
+    a.saddle_free = saddle_free
 
     @app.route("/campaign/<int:cid>/combat/mount", methods=["POST"])
     @a.login_required
@@ -299,18 +362,32 @@ def install(a):
             abort(403)
         snap = a.Snapshot().combat(cid)
         act = request.form.get("action", "mount")
+        hid = a.hidden_combatants(cid)
+        secret = rider["id"] in hid
+        pub = lambda row: key_name(row, cid)[1] if secret else a.veiled_name(cid, *key_name(row, cid), hid)  # noqa: E731  — НПС в общей строке: как его знают игроки
         if act == "mount":
             mount = db.execute("SELECT * FROM combatants WHERE id = ? AND combat_id = ?", (request.form.get("mount", type=int), cb["id"])).fetchone()
-            if mount is None or mount["id"] == rider["id"]:
-                abort(400)
-            text = "{} садится верхом на: {} (половина скорости)".format(*saddle_on(cid, rider, mount, snap))
+            unseen = mount is None or (not a.is_admin() and mount["id"] in hid)          # спрятанного участника для игрока нет
+            if unseen or mount["id"] == rider["id"]:
+                abort(404 if unseen else 400)
+            if not a.is_admin() and not a.can_act_key(key_of(mount), c):
+                abort(403)          # сам игрок садится только на своё: спутник героя, напарник, которого ведёт. Остальных сажает Мастер
+            if any(extra_of(r).get(k) for r in (rider, mount) for k in ("mount", "rider")):
+                if not a.is_admin():
+                    abort(409)
+                flash("Один из них уже верхом или под седлом. Сначала «Слезть».", "error")
+                return a.combat_back(cid)
+            secret = secret or mount["id"] in hid
+            saddle_on(cid, rider, mount, snap, free=saddle_free(cid, rider, mount))
+            text = f"{pub(rider)} садится верхом на: {pub(mount)} (половина скорости)"
         elif act == "dismount":
-            text = f"{saddle_off(cid, rider, snap)} слезает (половина скорости)"
+            saddle_off(cid, rider, snap)
+            text = f"{pub(rider)} слезает (половина скорости)"
         else:      # скакуна сдвинули или всадника сбили — спасбросок ЛОВ Сл 10, провал — падает ничком
             saddle_save(cid, akey)
-            text = f"{key_name(rider, cid)[1]}: скакуна сдвинули или всадника сбили. Спасбросок ЛОВ Сл 10, при провале падает ничком"
+            text = f"{pub(rider)}: скакуна сдвинули или всадника сбили. Спасбросок ЛОВ Сл 10, при провале падает ничком"
         if act in ("mount", "dismount"):
             saddle_pay(rider["id"])
-        a.log_event(cid, text, kind="combat", undo=snap.dump())
+        a.log_event(cid, text, kind="combat", gm_only=secret, undo=snap.dump())
         db.commit()
         return a.combat_back(cid)

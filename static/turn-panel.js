@@ -197,11 +197,11 @@
     // ресурс: подпись мелко, число крупно; потраченный — блёклый и зачёркнутый, выбранный — подсвечен
     var pill = function (k, val, left) {
       return '<button type="button" class="tp-res' + (left === 0 ? ' spent' : '') + (open === k ? ' on' : '') + '" data-g="' + k + '" aria-expanded="' + (open === k) + '"' +
-        (left === 0 ? ' title="' + NAMES[k] + ': потрачено"' : '') + '><small>' + NAMES[k] + '</small> <b>' + val + '</b></button>';
+        (left === 0 ? ' title="' + NAMES[k] + (data.down ? ': без сознания"' : ': потрачено"') : '') + '><small>' + NAMES[k] + '</small> <b>' + val + '</b></button>';
     };
     var strip = function (letter, left) { return '<span class="tp-l' + (left === 0 ? ' spent' : '') + '">' + letter + left + '</span>'; };
     var st = STATES[data.state] ? data.state : 'wait';
-    var state = '<span class="tp-state s-' + st + '" role="status">' + STATES[st] + (st === 'turn' && data.timer ? ' <span class="tp-timer"></span>' : '') + '</span>';
+    var state = '<span class="tp-state s-' + st + '" role="status">' + (data.down ? (st === 'turn' ? 'Ваш ход: без сознания' : 'Без сознания') : STATES[st]) + (st === 'turn' && data.timer ? ' <span class="tp-timer"></span>' : '') + '</span>';          // на нуле хитов: действий нет, остаётся спасбросок от смерти
     var bar = '<div class="tp-bar"><span class="tp-who">' + (window.ic ? window.ic('u-combat') : '') + '<span class="tp-name" title="' + esc(data.name) + '">' + esc(data.name) + '</span>' + state + '</span>' +
       '<div class="tp-row">' + (data.band ? '' : pill('action', e.action.left + (e.action.total > 1 ? '/' + e.action.total : ''), e.action.left) +          // отряд бьёт весь разом
       pill('bonus', e.bonus.left, e.bonus.left) + pill('reaction', e.reaction.left, e.reaction.left)) +

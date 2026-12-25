@@ -18,9 +18,8 @@ ok(r.status_code == 302 and r.location.endswith("/"), "без отметки —
 
 r = gm.post("/campaign/new", data={"csrf_token": gm.t, "name": "Острова", "number": "6", "ritual": "1"})
 new = q("SELECT id FROM campaigns WHERE name='Острова'")[0]["id"]
-ok(r.status_code == 302 and f"/campaign/{new}/prep" in r.location and "ritual=1" in r.location, "с отметкой — подготовка первой сессии новой кампании")
-r = gm.get(r.location)
-ok(r.status_code == 302 and r.location.endswith("#ritual") and "ritual=1" in r.location, "блок ритуала раскрыт")
+ok(r.status_code == 302 and re.search(rf"/campaign/{new}/session/\d+/prep\?ritual=1#ritual$", r.location),
+   "с отметкой — подготовка первой сессии новой кампании, блок ритуала раскрыт")
 page = gm.get(r.location).text
 ok('id="ritual-on" checked' in page, "ритуал включён сразу")
 ok(re.search(rf'name="player" value="{ANNA}"(?! checked)', page), "в новой кампании на выбор любые игроки сайта, без отметок заранее")

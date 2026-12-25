@@ -194,6 +194,14 @@ def install(a, K):
     def feet(m, x, y):
         return G.feet(K.gdict(m), K.gap(m, x, y))
 
+    def foreign(mt, info, uid):
+        """Скакун со своей головой и не игрока uid: герой другого игрока, НПС Мастера, чужой спутник. Простое существо
+        с поля (лошадь из бестиария) — ничьё: им правит всадник."""
+        kind, i = mt["actor"].partition(":")[0], info.get(mt["actor"]) or {}
+        if kind not in ("pc", "npc") and not (kind == "en" and i.get("of")):
+            return False
+        return uid is None or (i.get("owner") != uid and uid not in (jload(mt["data"]).get("controllers") or []))
+
     def seat(m, c, role, t):
         f, uid = request.form, a.current_user()["id"]
         mt = token(m["id"], f.get("on", type=int) or 0)
@@ -211,6 +219,8 @@ def install(a, K):
             why = K.cannot_move(t, m, c, ctx, info, uid)
             if why:
                 return K.fail(why[1], 403, why[0])
+            if foreign(mt, info, uid):          # согласен ли чужой герой или НПС, решает не севший: по книге скакун — «согласное существо»
+                return K.fail("Верхом на чужого героя, спутника или НПС сажает Мастер.", 403, "ask_gm")
             if mt["side"] != t["side"] and "neutral" not in (mt["side"], t["side"]):
                 return K.fail("Это враг, верхом он не пустит.", 409, "foe")
             if K.size_rank.get(mt["size"], 2) <= K.size_rank.get(t["size"], 2):
@@ -223,15 +233,17 @@ def install(a, K):
         cb, cid = fight(m), m["campaign_id"]
         before, log = {t["id"]: t, mt["id"]: mt}, None
         rc, mc = member(cb, t), member(cb, mt)
+        gi = K.actors(cid, "gm")["info"]
+        free = foreign(mt, gi, (gi.get(t["actor"]) or {}).get("owner"))          # у скакуна своя голова и свой хозяин — ходит сам
         words = f"{name_of(t, m)}: верхом, {name_of(mt, m)}" + (f" ({half} фт. движения)" if mine else "")
         if rc is not None:
             snap = a.Snapshot().combat(cid)
             mc = mc or enter(m, cb, mt)
-            a.saddle_on(cid, rc, mc, snap)
+            a.saddle_on(cid, rc, mc, snap, free=free)
             if mine:
                 a.saddle_pay(rc["id"])
             log = a.log_event(cid, words, kind="combat", gm_only=bool(t["hidden"] or mt["hidden"]), undo=snap.dump())
-        sit(t, token(m["id"], mt["id"]), cb["id"] if rc is not None else 0)
+        sit(t, token(m["id"], mt["id"]), cb["id"] if rc is not None else 0, **({"self": 1} if free else {}))
         a.bump(cid)
         K.many_step(m, list(before), before, log, words)
         return K.done(m, c, f.get("since", type=int))
@@ -414,13 +426,12 @@ def install(a, K):
         """Одно расхождение. Возвращает строку Мастеру («⚠ …») или пусто."""
         cid, cb, on, name = m["campaign_id"], fight(m), on_of(t), name_of(t, m)
         if what == "sit":
-            sit(t, rest[0], cb["id"])
+            mc = member(cb, rest[0])
+            sit(t, rest[0], cb["id"], **({"self": 1} if mc is not None and jload(mc["extra"]).get("self") else {}))
         elif what == "adopt":                    # бой начался, а он уже верхом: связь — и участникам
             snap = a.Snapshot().combat(cid)
             rc, mc = member(cb, t), member(cb, rest[0]) or enter(m, cb, rest[0])
-            a.saddle_on(cid, rc, mc, snap)
-            if on.get("self"):
-                a.saddle_self(mc, True)
+            a.saddle_on(cid, rc, mc, snap, free=bool(on.get("self")))
             put(t, data=dump(t, dict(on, cb=cb["id"])))
             a.bump(cid)
         elif what == "alone":

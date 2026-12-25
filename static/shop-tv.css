@@ -71,7 +71,7 @@
 .shv-deal p { margin: 0; min-width: 0; }
 .shv-deal small { display: block; font-size: 30px; color: #e9d5b2; }
 .shv-deal p b { display: block; max-width: 1180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 44px; line-height: 1.2; }
-.shv-deal .shv-sum { flex: none; margin-left: 20px; font: 700 52px/1 var(--font-ui); color: var(--shv-gold); font-variant-numeric: tabular-nums; }
+.shv-deal .shv-sum { flex: none; margin-left: 20px; font: 700 52px/1 var(--font-ui); color: var(--shv-gold); font-variant-numeric: lining-nums tabular-nums; }
 .shv-deal .shv-sum .ic { vertical-align: -.12em; }
 .shv-deal.live { animation: shv-deal .8s var(--shv-ease) both; }
 .shv-deal.live .shv-sum { animation: shv-sum .9s var(--shv-ease) .35s backwards; }

@@ -1446,6 +1446,7 @@
 
   /* ---------- тайные послания Мастера: окно посреди экрана с анимацией по виду послания ---------- */
   var msg = null;      // {key, el, info, timer}
+  var msgDone = {};    // послания, которые игрок уже закрыл: прошлый ответ сервера о них ещё не знает и показал бы окно заново
   var MSG_INTRO = {letter: 1900, note: 1300, whisper: 700, vision: 900, voice: 500};   // мс до появления текста
   var MSG_SCENE = {
     letter: '<div class="msg-env"><div class="msg-env-back"></div><div class="msg-env-flap"></div><div class="msg-seal"><i></i><i></i></div></div>',
@@ -1467,10 +1468,12 @@
     if (!msg) return;
     var m = msg; msg = null;
     clearInterval(m.timer); clearTimeout(m.intro);
+    if (markRead && !m.opts.preview && !m.opts.replay) msgDone[m.key] = 1;
     if (markRead && m.info.read_url && !m.opts.preview && !m.info.read_at) {
       var fd = new FormData(); fd.set('csrf_token', CFG.csrf);
       fetch(m.info.read_url, {method: 'POST', body: fd, credentials: 'same-origin', headers: {'X-Requested-With': 'fetch'}})
-        .catch(function () {}).then(function () { poll(true); });
+        .catch(function () { delete msgDone[m.key]; })          // отметка не дошла (нет связи): послание покажется снова
+        .then(function () { poll(true); });
     }
     m.el.classList.add('out');
     setTimeout(function () { m.el.remove(); }, 600);
@@ -1505,6 +1508,7 @@
     opts = opts || {};
     if (!info) return;
     if (msg && msg.key === info.key) return;
+    if (!opts.preview && !opts.replay && msgDone[info.key]) return;
     if (!opts.preview && !opts.replay) {
       // не перебиваем: заставку, бросок, своё окно и набор текста; материал и уведомление уступят место сами
       var box = $('#check-modal'), a = document.activeElement;
@@ -1551,7 +1555,7 @@
       if (to && body) good++;
       else if (to || body) { problems.push('Группа ' + (+g.dataset.group + 1) + ': ' + (to ? 'напишите текст' : 'отметьте, кому')); g.classList.add('msg-bad'); }
     });
-    if (!good && !problems.length) problems.push('Отметьте получателей и напишите текст.');
+    if (!good && !problems.length) problems.push('Отметьте получателей и напишите текст');
     var box = f.querySelector('.msg-error');
     if (!problems.length) { if (box) box.remove(); return; }
     e.preventDefault();

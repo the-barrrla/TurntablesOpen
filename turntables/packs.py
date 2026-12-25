@@ -118,6 +118,22 @@ def unpack_rows(db, a, owner_id, pack_row, snap):
     return fresh, merged
 
 
+UNPACK = "unpack"      # пометка в снимке записи лога: это распаковка набора, её отменяет «Вернуть набор»
+
+
+def mark_unpack(raw):
+    """Снимок распаковки с пометкой (в первой строке снимка: остальным читателям снимка она не мешает)."""
+    rows = json.loads(raw or "[]")
+    if not rows:
+        return raw
+    rows[0]["why"] = UNPACK
+    return json.dumps(rows, ensure_ascii=False)
+
+
+def is_unpack(raw):
+    return any(row.get("why") == UNPACK for row in json.loads(raw or "[]"))
+
+
 def install(a):
     app, get_db = a.app, a.get_db
 
@@ -146,7 +162,7 @@ def install(a):
         fresh, merged = unpack_rows(db, a, ch["id"], row, snap)
         n = len(fresh) + len(merged)
         text = f"«{row['name']}» разложен: {things(n)} в сумке"
-        eid = a.log_event(ch["campaign_id"], f"{ch['name']}: {text}", kind="item", undo=snap.dump())
+        eid = a.log_event(ch["campaign_id"], f"{ch['name']}: {text}", kind="item", undo=mark_unpack(snap.dump()), **a.hero_only(ch))
         db.commit()
         return reply(ch, text[0].upper() + text[1:] + ".", fresh, merged,
                      url_for("pack_unpack_undo", eid=eid) if eid else "")
@@ -157,7 +173,7 @@ def install(a):
         """«Вернуть набор»: отменяет одну распаковку, если с тех пор никто не трогал её вещи."""
         db = get_db()
         e = db.execute("SELECT * FROM log_entries WHERE id = ?", (eid,)).fetchone()
-        if e is None or not e["undo"]:
+        if e is None or not is_unpack(e["undo"]):          # только распаковка: любую другую запись так не отменить
             abort(404)
         a.get_campaign(e["campaign_id"])
         if not a.is_admin() and e["user_id"] != a.current_user()["id"]:
@@ -176,7 +192,7 @@ def install(a):
         after = a.capture_like(e["undo"])
         a.restore_snapshot(e["undo"])
         db.execute("UPDATE log_entries SET undone = 1, redo = ? WHERE id = ?", (after, e["id"]))
-        a.log_event(e["campaign_id"], f"↶ Отменено: {e['text']}", kind="undo", gm_only=bool(e["gm_only"]))
+        a.log_event(e["campaign_id"], f"↶ Отменено: {e['text']}", kind="undo", gm_only=bool(e["gm_only"]), private_to=e["private_to"])
         db.commit()
         if request.headers.get("X-Requested-With") == "fetch":
             return jsonify(ok=True, message="Набор снова целый и лежит в сумке.")

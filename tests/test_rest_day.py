@@ -164,7 +164,7 @@ ok(do(pl2, e, "set", row="lunar_phase", v="нет").status_code == 400 and do(pl
 e = do(pl2, e, "set", row="lunar_phase", v="full").get_json()["day"]
 ok(phase() == ["full"] and todo(e)["pick"]["on"] == "full" and e["left"] == 0, "выбор записан в лист")
 ok(not [r for r in q("SELECT text FROM log_entries WHERE private_to IS NULL ORDER BY id DESC LIMIT 3") if "Полнолуние" in r["text"]], "запись о выборе — только хозяину и Мастеру")
-post(pl2, f"/campaign/{cid}/undo")
+post(gm, f"/campaign/{cid}/undo")          # вне сессии «Отменить» есть только у Мастера
 ok(phase() == ["new"] and days(pl2)[0]["left"] == 1, "отменили выбор — снова ждёт")
 x("UPDATE characters SET data=? WHERE id=?", (keep, elara))
 
@@ -200,7 +200,7 @@ ok("не больше 3" in send(pl2, slots="1,3").get_json()["error"] and send(
 ok(send(pl2, slots="1,2").get_json() == {"ok": True, "back": ["ячейка 1 круга", "ячейка 2 круга"]}, "ячейки вернулись")
 ok(st(elara)["slots_used"] == {"1": 2, "2": 1, "3": 1} and hero(pl2, elara)["rec"] is None, "раз в день: больше не предлагается")
 ok(not send(pl2, slots="1").get_json()["ok"], "второй раз — нет")
-post(pl2, f"/campaign/{cid}/undo")
+post(gm, f"/campaign/{cid}/undo")          # вне сессии «Отменить» есть только у Мастера
 ok(hero(pl2, elara)["rec"] and st(elara)["slots_used"]["1"] == 3, "отмена возвращает выбор")
 send(pl2, slots="1,1")
 rid = live(pl2)["rest"][0]["id"]

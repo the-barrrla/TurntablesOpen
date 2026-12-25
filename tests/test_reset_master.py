@@ -38,6 +38,9 @@ ok(code == 0 and "Пароль не изменён" in out and hashes() == befor
 code, out = run("\n")
 ok(code == 0 and can("Мастер", temp(out)) and not can("Мастер", "secret12"), "временный пароль подходит, старый — нет")
 ok(hashes()["Игрок"] == before["Игрок"] and "Игрок" not in out, "аккаунты игроков не тронуты и не показаны")
+r = gm.get("/account")
+ok(r.status_code == 302 and "/login" in r.headers["Location"], "прежние входы Мастера закрыты: забытый пароль мог узнать кто-то ещё")
+gm = client("Мастер", password=temp(out), create=False)
 r = gm.post("/account", data={"csrf_token": gm.t, "old": temp(out), "new": "новый-пароль"})
 ok(r.status_code == 302 and can("Мастер", "новый-пароль"), "в «Аккаунте» временный пароль меняется на свой")
 

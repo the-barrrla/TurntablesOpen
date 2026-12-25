@@ -74,7 +74,7 @@
 .fxl-medal::after { content: ''; position: absolute; inset: 8%; border-radius: 50%; border: 1px dashed color-mix(in srgb, var(--accent) 70%, transparent); animation: fx-spin 30s linear infinite reverse; }
 @keyframes fxl-medal { from { transform: scale(.2) rotate(-40deg); opacity: 0; } to { transform: none; opacity: 1; } }
 .fxl-num { grid-area: 1 / 1; font-family: var(--font-head); font-weight: bold; font-size: clamp(3.4rem, 15vw, 6.5rem); line-height: 1; color: var(--accent2);
-  text-shadow: 0 0 24px color-mix(in srgb, var(--accent2) 80%, transparent); }
+  text-shadow: 0 0 24px color-mix(in srgb, var(--accent2) 80%, transparent); font-variant-numeric: lining-nums; }
 .fxl-num.old { animation: fxl-old .5s ease-in .7s both; color: var(--muted); text-shadow: none; }
 .fxl-num.new { animation: fxl-new .6s cubic-bezier(.2, .9, .3, 1.5) 1.05s both; }
 @keyframes fxl-old { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-40%) scale(.6); } }
@@ -333,7 +333,7 @@
 @keyframes fxst-sand-bot { from { transform: scaleY(.15); } to { transform: none; } }
 @keyframes fxst-run { to { stroke-dashoffset: -3; } }
 .fxst-hours { font-family: var(--font-head); font-size: clamp(2.8rem, 12vw, 4.2rem); line-height: 1; color: #ffe2a3; text-shadow: 0 0 24px rgba(255, 200, 110, .5);
-  animation: fx-rise .6s cubic-bezier(.2, .9, .3, 1.5) .35s both; }
+  animation: fx-rise .6s cubic-bezier(.2, .9, .3, 1.5) .35s both; font-variant-numeric: lining-nums; }
 .fxst-hours small { margin-left: .2em; font-size: .42em; color: #f4dfb5; }
 .fxst-res { margin: 12px 0 4px; font-size: clamp(1.05rem, 4vw, 1.25rem); line-height: 1.45; color: #eef6ff; animation: fx-rise .5s ease-out .65s both; }
 .fxst-res b { color: #a6e6a9; }
@@ -372,7 +372,8 @@
 .fxc-label.own { background: rgba(23, 19, 15, .92); }   /* свой цвет вместо цвета темы: тёмная плашка, чтобы читался и на светлой */
 @keyframes fxc-label { 0% { opacity: 0; transform: translate(-50%, 8px); } 12%, 80% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; } }
 .fxc-num { right: 10%; top: 26%; z-index: 3; font: bold var(--fs-2xl)/1 var(--font-head); color: var(--nc, var(--red));
-  text-shadow: 0 0 10px color-mix(in srgb, var(--nc, var(--red)) 70%, transparent), 0 2px 0 var(--bg); animation: fxc-num 1.5s cubic-bezier(.2, .8, .3, 1) both; }
+  text-shadow: 0 0 10px color-mix(in srgb, var(--nc, var(--red)) 70%, transparent), 0 2px 0 var(--bg); animation: fxc-num 1.5s cubic-bezier(.2, .8, .3, 1) both;
+  font-variant-numeric: lining-nums; }
 .fxc-num.big { font-size: var(--fs-3xl); }
 @keyframes fxc-num { 0% { opacity: 0; transform: translateY(10px) scale(.5); } 18% { opacity: 1; transform: scale(1.25); } 30% { transform: none; } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-22px); } }
 .fxc-tint { inset: 0; background: var(--tint); opacity: 0; animation: fxc-tint var(--td, 1.4s) ease-out both; }
@@ -514,7 +515,7 @@
 /* ---------- натуральные 20 и 1 ---------- */
 .fxc-d20 { left: 50%; top: 50%; width: 60px; height: 60px; margin: -34px 0 0 -30px; z-index: 2; }
 .fxc-d20 polygon, .fxc-d20 path { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
-.fxc-d20 text { fill: currentColor; stroke: none; font: bold var(--fs-2xl) var(--font-head); text-anchor: middle; dominant-baseline: central; }
+.fxc-d20 text { fill: currentColor; stroke: none; font: bold var(--fs-2xl) var(--font-head); text-anchor: middle; dominant-baseline: central; font-variant-numeric: lining-nums; }
 .fxc-d20.crit { color: var(--accent2); filter: drop-shadow(0 0 8px var(--accent2)); animation: fxc-crit 2s cubic-bezier(.2, .9, .3, 1.4) both; }
 @keyframes fxc-crit { 0% { opacity: 0; transform: scale(.2) rotate(-200deg); } 30% { opacity: 1; transform: scale(1.25) rotate(0); } 42% { transform: none; } 82% { opacity: 1; } 100% { opacity: 0; transform: scale(1.1); } }
 .fxc-d20.fumble { color: var(--muted); animation: fxc-fumble 2s ease-out both; }

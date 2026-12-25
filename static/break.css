@@ -10,7 +10,7 @@
 .brk-win h2 { margin: 0; font-size: var(--fs-2xl); }
 .brk-note { margin: 0; color: var(--accent-text); font-weight: 600; }
 .brk-clock { display: grid; gap: .1em; margin: .2em 0; }
-.brk-left { font: 700 var(--fs-4xl)/1 var(--font-ui); font-variant-numeric: tabular-nums; }
+.brk-left { font: 700 var(--fs-4xl)/1 var(--font-ui); font-variant-numeric: lining-nums tabular-nums; }
 .brk-clock span { color: var(--muted); font-size: var(--fs-sm); }
 .brk-win.soon .brk-left { color: var(--accent-text); }
 /* цифры отсчёта «как на счётчике» (break.js clockPaint): при скачке времени катятся вверх (+) или вниз (−) */
@@ -49,7 +49,7 @@
 .brk-tv-text { position: relative; z-index: 2; text-align: center; display: grid; gap: .2em; margin-top: -18vh; }
 .brk-tv-eyebrow { margin: 0; font: 600 clamp(1.2rem, 2.4vw, 2.2rem) var(--font-ui); color: var(--accent-text); letter-spacing: .06em; }
 .brk-tv-title { margin: 0; font-size: clamp(2.4rem, 6vw, 5.5rem); }
-.brk-tv-left { margin: 0; font: 700 clamp(2rem, 5vw, 4.5rem)/1 var(--font-ui); font-variant-numeric: tabular-nums; color: var(--muted); }
+.brk-tv-left { margin: 0; font: 700 clamp(2rem, 5vw, 4.5rem)/1 var(--font-ui); font-variant-numeric: lining-nums tabular-nums; color: var(--muted); }
 .brk-tv-note { margin: .2em 0 0; font-size: clamp(1.2rem, 2.4vw, 2rem); color: var(--accent-text); }
 .brk-tv.soon .brk-tv-left { color: var(--accent-text); }
 .brk-tv.brk-back .brk-tv-left, .brk-tv.brk-back .brk-tv-note, .brk-tv.brk-back .brk-tv-eyebrow { visibility: hidden; }

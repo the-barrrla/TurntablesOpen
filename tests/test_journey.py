@@ -285,6 +285,16 @@ ok(r.status_code == 200, "игрок сам выбирает дело своег
 ok(J_("job", c=pl, key=f"pc:{HERO['Элара']}", job="map").status_code == 403, "чужому герою дело не выбрать")
 crew = {p["name"]: p for p in r.get_json()["data"]["road"]["crew"]}
 ok(crew["Торин"]["job"] == "track" and crew["Торин"]["row"] == "front" and crew["Торин"]["mine"] and not crew["Элара"]["mine"] and "pp" not in crew["Элара"], "дела видны всем, менять можно своё")
+# НПС отряда в «Делах в пути»: игрокам и телевизору — как на «Отряде»: кого Мастер не показал, того нет; имя не открыто — «???» (NS-03)
+NPCS = [x("INSERT INTO npcs (campaign_id, name, data, revealed, listed, companion, created_at, updated_at) VALUES (?, ?, '{}', ?, ?, 1, ?, ?)", (cid, n_, rev, lst, A.now(), A.now()))
+        for n_, lst, rev in (("Зорг-Тайный", 0, "[]"), ("Мара-Безымянная", 1, "[]"), ("Рагнар", 1, '["name"]'))]
+seen = [p["name"] for p in pl.get(f"/map/{mid}/data").get_json()["road"]["crew"]]
+ok(seen.count("???") == 1 and "Рагнар" in seen and not {"Зорг-Тайный", "Мара-Безымянная"} & set(seen), f"НПС отряда в делах пути игроку: открытый по имени, без имени — «???», не показанного нет: {seen}")
+gm.post("/tv/remote", data={"csrf_token": gm.t, "action": "page", "page": "map", "arg": str(mid)}, headers=FETCH)
+onair = json.dumps([tv.get("/tv/state").get_json(), tv.get("/tv/frame").get_json(), tv.get(f"/map/{mid}/data").get_json()], ensure_ascii=False)
+ok("Зорг-Тайный" not in onair and "Мара-Безымянная" not in onair, "телевизору имён неназванных НПС тоже нет")
+ok({"Зорг-Тайный", "Мара-Безымянная", "Рагнар"} <= {p["name"] for p in road()["crew"]}, "Мастер видит всех по именам")
+x("DELETE FROM npcs WHERE id IN (%s)" % ",".join(str(i) for i in NPCS))
 do("scout", key=f"pc:{HERO['Элара']}")
 do("meet", n="20")
 nt = road()["rows"]["meet"]["notice"]

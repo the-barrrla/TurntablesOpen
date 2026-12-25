@@ -28,10 +28,10 @@
 .cal-arc .arc-moon-cut { fill: #1d1d42; }
 .sky-morning .cal-arc .arc-moon-cut, .sky-evening .cal-arc .arc-moon-cut { fill: #6a3a68; }
 .cal-now-main { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: .5em; min-width: 0; flex: 1 1 16rem; }
-.cal-now-date b { display: block; font: 700 clamp(2rem, 6vw, 3.1rem)/1.05 var(--font-head); text-shadow: 0 2px 18px rgba(0, 0, 0, .35); }
+.cal-now-date b { display: block; font: 700 clamp(2rem, 6vw, 3.1rem)/1.05 var(--font-head); text-shadow: 0 2px 18px rgba(0, 0, 0, .35); font-variant-numeric: lining-nums; }
 .cal-now-date span { font: 600 var(--fs-base) var(--font-ui); opacity: .85; letter-spacing: .04em; }
 .cal-now-time { display: flex; align-items: center; gap: .55em; flex-wrap: wrap; font-family: var(--font-ui); }
-.cal-time { font: 700 var(--fs-2xl) var(--font-ui); font-variant-numeric: tabular-nums; }
+.cal-time { font: 700 var(--fs-2xl) var(--font-ui); font-variant-numeric: lining-nums tabular-nums; }
 .cal-part, .cal-wd { padding: .2em .7em; border-radius: var(--r-chip); background: rgba(255, 255, 255, .16); font-size: var(--fs-md); }
 .cal-season { display: inline-flex; align-items: center; gap: .4em; padding: .2em .7em; border-radius: var(--r-chip); font: 600 var(--fs-sm) var(--font-ui);
   background: color-mix(in srgb, var(--sc) 24%, transparent); color: color-mix(in srgb, var(--sc) 55%, #fff); border: 1px solid color-mix(in srgb, var(--sc) 50%, transparent); }

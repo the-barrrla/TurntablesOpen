@@ -49,8 +49,10 @@ def main():
             print("\nПароль не изменён.")
             return 0
         password = "".join(secrets.choice(LETTERS) for _ in range(10))
+        # заодно закрываются все прежние входы Мастера (у базы прежней версии сайта номера входов ещё нет)
+        epoch = ", session_epoch = session_epoch + 1" if "session_epoch" in {row[1] for row in db.execute("PRAGMA table_info(users)")} else ""
         with db:
-            db.execute("UPDATE users SET password_hash = ? WHERE id = ?", (generate_password_hash(password), who[0]))
+            db.execute(f"UPDATE users SET password_hash = ?{epoch} WHERE id = ?", (generate_password_hash(password), who[0]))
         print(f"\nГотово. Старый пароль больше не подходит.\n\n  Логин:            {who[1]}\n  Временный пароль: {password}\n")
         print("Войдите на сайт и задайте свой пароль: «Аккаунт» → «Сменить пароль».")
         return 0

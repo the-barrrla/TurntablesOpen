@@ -4,7 +4,7 @@
 .lvs-nums { display: flex; flex-wrap: wrap; gap: var(--sp-3) var(--sp-6); margin: 0; }
 .lvs-nums > div { display: grid; gap: var(--sp-1); }
 .lvs-nums dt { color: var(--muted); font: 600 var(--fs-sm)/1.2 var(--font-ui); }
-.lvs-nums dd { margin: 0; font: 700 var(--fs-3xl)/1 var(--font-head); color: var(--accent2); font-variant-numeric: tabular-nums; }
+.lvs-nums dd { margin: 0; font: 700 var(--fs-3xl)/1 var(--font-head); color: var(--accent2); font-variant-numeric: lining-nums tabular-nums; }
 .lvs-act { flex: 1 1 18rem; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3) var(--sp-5); }
 .lvs-act form, .lvs-act p { margin: 0; }
 .lvs-act .btn { display: inline-flex; align-items: center; gap: var(--sp-3); min-height: var(--touch); }

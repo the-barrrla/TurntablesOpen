@@ -625,6 +625,8 @@ def find_spell(frag):
     """Заклинание сайта по «Метка охотника [Hunter's Mark]», «Метка охотника» или «Hunter's Mark»."""
     for en in re.findall(r"\[([^\]]+)\]", frag):
         sp = D.spell_by_en(en.strip()) or D.SPELLS_BY_ID.get(_slug(en))
+        if sp and sp.get("own") and sp.get("status") != "ready":      # черновик своего заклинания файл по номеру не подставит
+            sp = None
         if sp:
             return sp
     ru = re.sub(r"\[[^\]]*\]", " ", frag)

@@ -195,7 +195,8 @@
     <button type="button" class="btn btn-danger" data-dialog="stop-dialog"><span>■ Завершить<span class="w-wide"> {{ ses.number|ses_name('acc', true) }}</span></span></button>
     {% else %}
     {% set prepd0 = session_prepared(c.id) %}<button type="button" class="btn gm-start" data-dialog="ses-dialog">▶ Начать {{ (prepd0.row.number if prepd0 else next_number)|ses_name('acc', true) }}</button>
-    <a class="btn btn-ghost" href="{{ prepd0.url if prepd0 else url_for('session_prep_next', cid=c.id) }}">{{ icon('u-scroll') }} Подготовка</a>
+    {% if prepd0 %}<a class="btn btn-ghost" href="{{ prepd0.url }}">{{ icon('u-scroll') }} Подготовка</a>
+    {% else %}<form method="post" action="{{ url_for('session_prep_next', cid=c.id) }}" id="prep-go" hidden><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"></form><button class="btn btn-ghost" form="prep-go">{{ icon('u-scroll') }} Подготовка</button>{% endif %}
     {% endif %}
     {{ undo_redo(undo, redo) }}
     </div>
@@ -452,7 +453,8 @@
   {% endif %}
   {% if tvs[hero.id].editable or (not is_admin and (undo or redo)) %}
   <div class="act-row hero-acts">
-    {% if tvs[hero.id].editable %}<a class="btn" href="{{ url_for('action', cid=c.id, actor='pc:' ~ hero.id) }}">{{ icon('u-action') }} Действие<span class="act-more">: атака, заклинание, предмет…</span></a>{% endif %}
+    {% if tvs[hero.id].editable and tvs[hero.id].down and not is_admin %}<button type="button" class="btn" disabled>{{ icon('u-action') }} Действие</button><span class="muted small">Без сознания: действий нет</span>
+    {% elif tvs[hero.id].editable %}<a class="btn" href="{{ url_for('action', cid=c.id, actor='pc:' ~ hero.id) }}">{{ icon('u-action') }} Действие<span class="act-more">: атака, заклинание, предмет…</span></a>{% endif %}
     {% if not is_admin %}{{ undo_redo(undo, redo) }}{% endif %}
   </div>
   {% endif %}
@@ -520,7 +522,8 @@
     </div>
     {% with tv = tvs[ch.id] %}{% include "_tracker.html" if full[ch.id] else "_tracker_public.html" %}{% endwith %}
     {# внизу закреплено: действие и переход на лист #}
-    <div class="md-foot">{% if tvs[ch.id].editable %}<a class="btn" href="{{ url_for('action', cid=c.id, actor='pc:' ~ ch.id) }}">{{ icon('u-action') }} Действие</a>{% endif %}
+    <div class="md-foot">{% if tvs[ch.id].editable and tvs[ch.id].down and not is_admin %}<button type="button" class="btn" disabled title="Без сознания: действий нет">{{ icon('u-action') }} Действие</button>
+      {% elif tvs[ch.id].editable %}<a class="btn" href="{{ url_for('action', cid=c.id, actor='pc:' ~ ch.id) }}">{{ icon('u-action') }} Действие</a>{% endif %}
       {% if ch.id in hidden_ids %}<form method="post" action="{{ url_for('hero_show_table', chid=ch.id) }}" class="inline" data-sure="Показать «{{ ch.name }}» столу? Спрятать героя обратно не получится." data-sure-yes="Показать столу">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ url_for('party', cid=c.id) }}#members">
         <button class="btn btn-ghost" data-tip="Показать столу|карточка героя на экране и у игроков">{{ icon('u-eye') }} Показать столу</button></form>{% endif %}
@@ -594,7 +597,7 @@
         {% if is_admin %}{% set ex = exs[ch.id] %}
         {% from "_speeds.html" import speed_row with context %}<td>{{ speed_row(k, ex) }}</td>
         {% for a in k.abilities %}<td class="abil-cell"><b>{{ xv(a.score, ex['ab:' ~ a.id]) }}</b><br><span class="muted small">{{ xv(a.mod, ex['mod:' ~ a.id]) }}</span></td>{% endfor %}
-        <td><b>{{ xv(ch.data.ac or '—', ex.ac) }}</b></td><td>{{ xv(k.initiative, ex.init) }}</td>
+        <td><b>{% if tv.ac_result %}{{ xv(tv.ac_result.value, tv.ac_x) }}{% else %}—{% endif %}</b></td><td>{{ xv(k.initiative, ex.init) }}</td>
         
         {% endif %}
       </tr>

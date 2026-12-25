@@ -92,13 +92,15 @@ def install(a):
 
     # ------------------------------------------------------------------ кто идёт
     def members(cid):
-        """Живые герои и НПС отряда: [{"key", "name", "pp", "owner", "id"}]. pp — пассивное Восприятие (у НПС может не быть)."""
+        """Живые герои и НПС отряда: [{"key", "name", "pp", "owner", "id"}]. pp — пассивное Восприятие (у НПС может не быть).
+        У НПС ещё pub — имя для игроков, которые его не ведут: «???», пока Мастер имя не открыл; None — НПС игрокам не показан."""
         out = [{"key": f"pc:{ch['id']}", "id": ch["id"], "name": ch["name"], "pp": ch["calc"]["passive"], "owner": ch["owner_id"], "ch": ch}
                for ch in a.load_characters("c.campaign_id = ?", (cid,), everyone=True) if ch["status"] == "alive"]
         npc_pp = app.jinja_env.globals["npc_pp"]
         for r in get_db().execute("SELECT * FROM npcs WHERE campaign_id = ? AND companion = 1 ORDER BY name COLLATE NOCASE", (cid,)):
             if not a.pal_dead(r["id"]):
-                out.append({"key": f"npc:{r['id']}", "id": r["id"], "name": r["name"], "pp": npc_pp(json.loads(r["data"] or "{}"))[0], "owner": a.pal_lead(r), "ch": None})
+                out.append({"key": f"npc:{r['id']}", "id": r["id"], "name": r["name"], "pp": npc_pp(json.loads(r["data"] or "{}"))[0], "owner": a.pal_lead(r), "ch": None,
+                            "pub": a.npc_display(r) if r["listed"] else None})
         return out
 
     def job_of(d, key):
@@ -613,7 +615,12 @@ def install(a):
         for p in people:
             if uid is not None and p["ch"] is not None and p["ch"].get("unknown") and p["owner"] != uid:
                 continue
-            out.append(dict(job_of(d, p["key"]), key=p["key"], name=p["name"], mine=uid is None or p["owner"] == uid, hunt=bool(d.get("food_on") and p["ch"])))
+            name = p["name"]
+            if uid is not None and p["ch"] is None and p["owner"] != uid:      # НПС глазами тех, кто его не ведёт: как на «Отряде»
+                if p["pub"] is None:
+                    continue
+                name = p["pub"]
+            out.append(dict(job_of(d, p["key"]), key=p["key"], name=name, mine=uid is None or p["owner"] == uid, hunt=bool(d.get("food_on") and p["ch"])))
         return out
 
     def pl_view(m, c, row, uid=None):

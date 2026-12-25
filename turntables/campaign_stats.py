@@ -155,7 +155,7 @@ def read_log(rows, heroes, bucket, party=None):
                         b["atk_hit"] += m.group(1) != "промах"
                     break
             continue
-        if r["gm_only"] or r["private_to"] is not None:
+        if (r["gm_only"] or r["private_to"] is not None) and not text.startswith("Мастер выдаёт "):      # выданное герою — строка личная, а в счёт добычи идёт
             continue
         if text.startswith(("В общую добычу: ", "Деньги в общей добыче: ")):      # нашли: предметы и прибавленные монеты
             p = party(ses)

@@ -6,7 +6,7 @@
 .pas-top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3) var(--sp-5); margin: 0 0 var(--sp-4); }
 .pas-top h4 { margin: 0; font-size: var(--fs-lg); }
 .pas-num { display: inline-flex; align-items: baseline; gap: var(--sp-3); }
-.pas-num b { font: 700 var(--fs-3xl)/1 var(--font-head); color: var(--accent2); font-variant-numeric: tabular-nums; }
+.pas-num b { font: 700 var(--fs-3xl)/1 var(--font-head); color: var(--accent2); font-variant-numeric: lining-nums tabular-nums; }
 .pas-num b.is-wait { color: var(--muted); }
 .pas-num small { color: var(--muted); font: var(--fs-sm) var(--font-ui); }
 .pas-num small.is-need { color: var(--text); font-weight: 600; }

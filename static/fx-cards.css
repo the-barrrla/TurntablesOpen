@@ -212,7 +212,7 @@
 .nxi-body { display: grid; min-width: 0; line-height: 1.25; text-align: left; }
 .nxi-body b { font-family: var(--font-head); font-size: var(--fs-lg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nxi-body span { color: var(--muted); font-size: var(--fs-md); }
-.nxi-num { font: bold calc(var(--fs-2xl) * 1.13)/1 var(--font-head); color: var(--ic); font-variant-numeric: tabular-nums; animation: nxi-num .5s cubic-bezier(.3, 1.6, .5, 1) .35s both; }
+.nxi-num { font: bold calc(var(--fs-2xl) * 1.13)/1 var(--font-head); color: var(--ic); font-variant-numeric: lining-nums tabular-nums; animation: nxi-num .5s cubic-bezier(.3, 1.6, .5, 1) .35s both; }
 @keyframes nxi-num { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: none; } }
 .nxi-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--ic); box-shadow: 0 0 0 4px color-mix(in srgb, var(--ic) 25%, transparent); }
 .fx-reduced .nxi, .fx-reduced .nxi *, .fx-reduced .nxi::before { animation: none; }

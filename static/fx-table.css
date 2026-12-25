@@ -42,7 +42,7 @@
 .nxo-av { width: clamp(34px, 8vw, 54px); aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; font: bold clamp(var(--fs-base), 3.4vw, var(--fs-2xl)) var(--font-head); color: var(--on-accent);
   background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--kc) 65%, #fff), var(--kc)); box-shadow: 0 0 0 2px var(--panel), 0 0 0 3px color-mix(in srgb, var(--kc) 60%, transparent); }
 .nxo-name { max-width: 100%; box-sizing: border-box; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--fs-sm) var(--font-ui); color: var(--text); }
-.nxo-ini { font: bold clamp(var(--fs-xl), 4vw, var(--fs-2xl))/1.15 var(--font-head); height: 1.15em; color: color-mix(in srgb, var(--kc) 82%, var(--text)); animation: nxo-pop .4s cubic-bezier(.3, 1.5, .5, 1) calc(1.3s + var(--i) * .11s) both; }
+.nxo-ini { font: bold clamp(var(--fs-xl), 4vw, var(--fs-2xl))/1.15 var(--font-head); height: 1.15em; color: color-mix(in srgb, var(--kc) 82%, var(--text)); animation: nxo-pop .4s cubic-bezier(.3, 1.5, .5, 1) calc(1.3s + var(--i) * .11s) both; font-variant-numeric: lining-nums; }
 @keyframes nxo-pop { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: none; } }
 .nxo-card.first { animation: nxo-deal .5s cubic-bezier(.2, .9, .3, 1.15) .55s both, nxo-lift .5s cubic-bezier(.3, 1.3, .5, 1) 2.3s forwards; }
 @keyframes nxo-lift { to { transform: translateY(-8px) scale(1.07); } }
@@ -87,7 +87,7 @@
 .nxe-ic svg { width: 1.25rem; height: 1.25rem; }
 .nxe-k { display: grid; font: var(--fs-base)/1.25 var(--font-ui); color: var(--text); }
 .nxe-k small { color: var(--muted); font-size: var(--fs-xs); }
-.nxe-v { min-width: 1.6em; text-align: right; font: bold var(--fs-2xl) var(--font-head); color: var(--accent2); font-variant-numeric: tabular-nums; counter-reset: nxn var(--nxn);
+.nxe-v { min-width: 1.6em; text-align: right; font: bold var(--fs-2xl) var(--font-head); color: var(--accent2); font-variant-numeric: lining-nums tabular-nums; counter-reset: nxn var(--nxn);
   animation: nxe-count .9s cubic-bezier(.2, .7, .3, 1) calc(1.65s + var(--i) * .26s) both; }
 .nxe-v::after { content: counter(nxn); }
 @keyframes nxe-count { from { --nxn: 0; } }
@@ -158,7 +158,7 @@
 @keyframes nxr-hh { from { transform: rotate(var(--h0)); } to { transform: rotate(calc(var(--h0) + 30deg)); } }
 @keyframes nxr-mh { from { transform: none; } to { transform: rotate(360deg); } }
 .nxr-watch .pin { fill: #8a1e1e; }
-.nxr-time { font: bold clamp(var(--fs-md), 3.2vw, var(--fs-xl)) var(--font-ui); letter-spacing: .08em; color: #fff3d6; text-shadow: 0 1px 8px rgba(20, 14, 50, .9); font-variant-numeric: tabular-nums; animation: fx-rise .5s ease-out .6s both; }
+.nxr-time { font: bold clamp(var(--fs-md), 3.2vw, var(--fs-xl)) var(--font-ui); letter-spacing: .08em; color: #fff3d6; text-shadow: 0 1px 8px rgba(20, 14, 50, .9); font-variant-numeric: lining-nums tabular-nums; animation: fx-rise .5s ease-out .6s both; }
 .nxr-time b { display: inline-block; animation: nxr-to .5s cubic-bezier(.3, 1.5, .5, 1) 3.8s both; }
 .nxr-time i { font-style: normal; opacity: .75; padding: 0 .35em; animation: fx-fade .4s ease-out 3.7s both; }
 @keyframes nxr-to { from { opacity: 0; transform: translateX(-8px) scale(.8); } to { opacity: 1; transform: none; } }
@@ -297,13 +297,13 @@
 .nxc-entry input { box-sizing: border-box; width: 4.4em; min-height: 48px; padding: 0 .3em; text-align: center; font: 600 var(--fs-2xl) var(--font-ui); color: #fff; background: rgba(0, 0, 0, .38);
   border: 1.5px solid rgba(255, 190, 130, .55); border-radius: var(--r-md); }
 .nxc-entry input:focus { outline: 2px solid #ffd27a; outline-offset: 2px; }
-.nxc-bonus { font: bold var(--fs-xl) var(--font-head); color: #ffcf9a; }
-.nxc-total { min-width: 3em; text-align: left; font: bold var(--fs-2xl) var(--font-head); color: #fff3c8; font-variant-numeric: tabular-nums; }
+.nxc-bonus { font: bold var(--fs-xl) var(--font-head); color: #ffcf9a; font-variant-numeric: lining-nums; }
+.nxc-total { min-width: 3em; text-align: left; font: bold var(--fs-2xl) var(--font-head); color: #fff3c8; font-variant-numeric: lining-nums tabular-nums; }
 .nxc-go { min-height: 48px; padding: 0 1.2em; border: 0; border-radius: var(--r-lg); cursor: pointer; font: 600 var(--fs-base) var(--font-ui); color: #2a0e04; background: linear-gradient(#ffd27a, #f0a03c); }
 .nxc-go:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .nxc-err { min-height: 1.2em; margin: 6px 0 0; font-size: var(--fs-md); color: #ffb0a0; }
 .nxc-mine { margin: 0 0 4px; font: var(--fs-base) var(--font-ui); color: #ffe6cf; animation: fx-rise .4s ease-out both; }
-.nxc-mine b:not(.nm) { font: bold var(--fs-2xl) var(--font-head); color: #ffd27a; }
+.nxc-mine b:not(.nm) { font: bold var(--fs-2xl) var(--font-head); color: #ffd27a; font-variant-numeric: lining-nums; }
 .nxc-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 10px; }
 .nxc-chip { --kc: #ffd27a; display: inline-flex; align-items: center; gap: .45em; padding: 4px 10px 4px 4px; border-radius: var(--r-pill); border: 1px solid color-mix(in srgb, var(--kc) 40%, transparent);
   background: rgba(0, 0, 0, .32); color: #f3dcc8; font: var(--fs-md) var(--font-ui); opacity: .7; transition: opacity .3s, border-color .3s, background .3s; }
@@ -401,7 +401,7 @@
 .nxq-v::after { content: counter(nxn); }
 @keyframes nxq-count { from { --nxn: var(--n0); } }
 .nxq-plus { grid-area: plus; justify-self: end; font: bold var(--fs-xl) var(--font-head); color: #b8f29c; text-shadow: 0 0 12px rgba(140, 240, 120, .5);
-  animation: nxq-plus .45s cubic-bezier(.3, 1.7, .5, 1) calc(2.35s + var(--i) * .3s) both; }
+  animation: nxq-plus .45s cubic-bezier(.3, 1.7, .5, 1) calc(2.35s + var(--i) * .3s) both; font-variant-numeric: lining-nums; }
 @keyframes nxq-plus { from { opacity: 0; transform: scale(.3) translateY(8px); } to { opacity: 1; transform: none; } }
 /* своя строка: рамка и что вернулось, кроме хитов, — этого не видит никто другой */
 .nxq-row.mine { border-color: rgba(255, 210, 122, .75); background: rgba(28, 22, 60, .9); grid-template-areas: "av name bar plus" "av dice hp plus" "res res res res"; }
@@ -499,7 +499,7 @@
 .nxw-die { display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px 2px 4px; border-radius: var(--r-pill); background: rgba(140, 240, 120, .14); border: 1px solid rgba(160, 240, 140, .4);
   animation: nxc-chip .4s cubic-bezier(.3, 1.6, .5, 1); }
 .nxw-die svg { width: 15px; height: 15px; fill: #ffd27a; }
-.nxw-die b { font: bold var(--fs-md) var(--font-head); color: #c6f5a8; }
+.nxw-die b { font: bold var(--fs-md) var(--font-head); color: #c6f5a8; font-variant-numeric: lining-nums; }
 .nxw-done, .nxw-end { min-height: 44px; margin-top: 4px; }
 .nxw-done { padding: 0 1em; border: 1px solid rgba(255, 214, 160, .45); border-radius: var(--r-lg); background: rgba(255, 255, 255, .06); cursor: pointer; font: 600 var(--fs-md) var(--font-ui); color: #fff3d6; }
 .nxw-done:focus-visible { background: rgba(255, 255, 255, .14); }

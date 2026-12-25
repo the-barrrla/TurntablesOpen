@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Подготовка сессии {{ number }}{% endblock %}
+{% block live_cid %}{{ c.id }}{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('session-prep.css') }}">{% endblock %}
+{% block content %}
+<div class="prep-head">
+  <h1>{{ campaign_title(c) }} — подготовка сессии {{ number }}</h1>
+  <span class="prep-status">не начата</span>
+</div>
+<section class="card">
+  <p>Подготовки сессии {{ number }} пока нет. Здесь собирают вступление к игре: заставку, хайлайт из картинок и песню. Здесь же готовят ритуал сбора.</p>
+  <form method="post" class="actions">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% if ritual %}<input type="hidden" name="ritual" value="1">{% endif %}
+    <button class="btn">Начать подготовку</button>
+    <a class="btn btn-ghost" href="{{ url_for('party', cid=c.id) }}">К отряду</a>
+  </form>
+</section>
+{% endblock %}

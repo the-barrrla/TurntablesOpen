@@ -79,8 +79,9 @@ def install(a):
         names = {bare(p["name"]): re.sub(r"\s*\d+$", "", p["name"]).strip() for p in parts if bare(p["name"])}
         if not names:
             return
-        fallen = {bare(x[0]) for x in db.execute("SELECT e.target FROM combat_events e LEFT JOIN log_entries l ON l.id = e.log_id WHERE e.combat_id = ? AND e.defeated = 1"
-                                                 " AND e.target_side = 'enemy' AND COALESCE(l.undone, 0) = 0", (combat_id,))}
+        down = {x[0] for x in db.execute("SELECT e.target_key FROM combat_events e LEFT JOIN log_entries l ON l.id = e.log_id WHERE e.combat_id = ? AND e.defeated = 1"
+                                         " AND e.target_side = 'enemy' AND COALESCE(l.undone, 0) = 0", (combat_id,))}
+        fallen = {bare(p["name"]) for p in parts if p["key"] in down}          # по ключу: спрятанный на поле в итогах боя записан без имени
         hint, met = {}, set()
         for f in fac.book(cid).values():
             own = {bare(x) for x in f.ranks} | {bare(x[0]) for x in db.execute("SELECT n.name FROM faction_members m JOIN npcs n ON n.id = m.ref_id WHERE m.faction_id = ? AND m.kind = 'npc'", (f.id,))}

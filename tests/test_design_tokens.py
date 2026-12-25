@@ -76,5 +76,14 @@ for name in sorted(os.listdir(os.path.join(ROOT, "static"))):
         bad = [v for v in re.findall(r"var\((--[\w-]+),\s*(?:#|rgb)", s) if v in GLOBAL]
         ok(not bad, f"{name}: нет запасных цветов у токенов темы ({', '.join(sorted(set(bad))[:5])})")
 
+# Число шрифтом заголовков — ровными цифрами: у Playfair Display, Alegreya, Cormorant и Georgia 3, 4, 5, 7 и 9 иначе
+# свисают под строку, а 0, 1 и 2 ростом со строчную букву (так съехали числа сцены «Бой окончен»).
+for name in sorted(os.listdir(os.path.join(ROOT, "static"))):
+    if name.endswith(".css"):
+        css = re.sub(r"/\*.*?\*/", "", open(os.path.join(ROOT, "static", name), encoding="utf-8").read(), flags=re.S)
+        bad = [" ".join(sel.split()) for sel, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css)
+               if "--font-head" in body and "tabular-nums" in body and "lining-nums" not in body]
+        ok(not bad, f"{name}: числа шрифтом заголовков — с lining-nums ({', '.join(bad[:5])})")
+
 print("ALL OK" if not errors else f"FAILED: {len(errors)}")
 sys.exit(1 if errors else 0)

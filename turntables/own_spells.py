@@ -291,6 +291,14 @@ def install(a):
         r = get_db().execute("SELECT data FROM spell_numbers WHERE spell_id = ?", (sid,)).fetchone()
         return (json.loads(r["data"] or "{}").get("dt") or "") if r else ""
 
+    def hidden(sid):
+        """Черновик своего заклинания — и предложение игрока, пока Мастер его не принял, — видит только Мастер. Спрашивать
+        здесь всем, кто отдаёт заклинание по номеру из запроса: справочник и печать, «?» в окне «Действие», область на поле."""
+        sp = D.SPELLS_BY_ID.get(sid or "")
+        return bool(sp and sp.get("own") and sp["status"] == "draft" and not a.is_admin())
+
+    a.own_spell_hidden = hidden
+
     @app.before_request
     def own_spells_fresh():
         """Свои заклинания всегда свежие (в том числе после восстановления копии базы); черновик — только Мастеру."""
@@ -312,8 +320,7 @@ def install(a):
             r.headers["Cache-Control"] = "no-cache"
             return r
         sid = args.get("sid") if ep == "spell_view" else args.get("rid") if ep == "ref_section" and args.get("sec") == "spells" else None
-        sp = D.SPELLS_BY_ID.get(sid) if sid else None
-        if sp and sp.get("own") and sp["status"] == "draft" and not a.is_admin():
+        if sid and hidden(sid):
             abort(404)
         return None
 
@@ -613,14 +620,28 @@ def install(a):
 
     # дары Мастера в листе героя (gift_spells): сохраняются вместе с листом, но игрок их не меняет
     base_clean = a.clean_character_data
+    SHEET_FORMS = ("character_edit", "rules_check")          # куда игрок присылает лист целиком; cid в адресе — герой
+
+    def without(obj, bad):
+        """Тот же лист без номеров bad: из списков, из ключей и значений словарей."""
+        if isinstance(obj, list):
+            return [without(v, bad) for v in obj if not (isinstance(v, str) and v in bad)]
+        if isinstance(obj, dict):
+            return {k: without(v, bad) for k, v in obj.items() if k not in bad and not (isinstance(v, str) and v in bad)}
+        return obj
 
     def clean_with_gifts(raw):
         out = base_clean(raw)
         gifts = raw.get("gift_spells") if isinstance(raw.get("gift_spells"), list) else []
-        if has_request_context() and request.endpoint == "character_edit" and not a.is_admin():
+        if has_request_context() and request.endpoint in SHEET_FORMS and not a.is_admin():
             hid = (request.view_args or {}).get("cid") or 0
             row = get_db().execute("SELECT data FROM characters WHERE id = ?", (hid,)).fetchone()
-            gifts = (json.loads(row["data"] or "{}").get("gift_spells") or []) if row else []
+            was = (row["data"] or "{}") if row else "{}"
+            gifts = json.loads(was).get("gift_spells") or []
+            # черновик Мастера и чужое предложение игрок себе по номеру не впишет; что у героя уже было — остаётся
+            new = {sid for sid in re.findall(PREFIX + r"\d+", json.dumps(out)) if hidden(sid)} - set(re.findall(PREFIX + r"\d+", was))
+            if new:
+                out = without(out, new)
         gifts = [g for g in dict.fromkeys(x for x in gifts if isinstance(x, str)) if own_id(g) and g in D.SPELLS_BY_ID][:40]
         if gifts:
             out["gift_spells"] = gifts

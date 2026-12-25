@@ -449,8 +449,10 @@ def install(a):
         own = get_db().execute("SELECT sandbox_user FROM campaigns WHERE id = ?", (cid,)).fetchone()["sandbox_user"]
         toast([own] if own else [r[0] for r in get_db().execute("SELECT id FROM users WHERE is_admin = 1")], text, url or url_for("books_page", cid=cid))
 
-    def log(cid, text, snap=None, gm_only=False):
-        a.log_event(cid, text, kind="item", gm_only=gm_only, undo=snap.dump() if snap else None)
+    def log(cid, text, snap=None, gm_only=False, own=None):
+        """own — (книга, герой): строку о книге, которую читает один хозяин, видят он и Мастер."""
+        whose = a.hero_only(own[1]) if own and own[0]["access"] != "party" else {}
+        a.log_event(cid, text, kind="item", undo=snap.dump() if snap else None, **{"gm_only": gm_only, **whose})
 
     # ---------- отмена: состояние страницы и место на полке ----------
     def keep_page(snap, p):
@@ -912,7 +914,7 @@ def install(a):
         put(cid, "book", b["id"], veiled(b)["title"], to, snap)
         found_toast(cid, to, f"Вам: книга {tail(b)}", f"{home(cid)}#tome-read-{b['id']}")
         if to["k"] == "hero":
-            log(cid, f"{to['row']['name']}: получена книга {tail(b)}", snap)
+            log(cid, f"{to['row']['name']}: получена книга {tail(b)}", snap, own=(b, to["row"]))
         elif to["k"] == "loot":
             log(cid, f"В общую добычу: книга {tail(b)}", snap)
         else:
@@ -1123,7 +1125,7 @@ def install(a):
         db.execute("UPDATE book_pages SET st = 'on' WHERE id = ?", (p["id"],))
         db.executemany("INSERT OR IGNORE INTO book_fresh (page_id, user_id) VALUES (?, ?)", [(p["id"], u) for u in readers(b, bw) if u != me()])
         tell_gm(cid, f"{hero['name']}: лист вложен в «{b['title']}»", f"{url_for('books_page', cid=cid)}#tome-book-{b['id']}-{p['uid']}")
-        log(cid, f"{hero['name']}: лист вложен в книгу {tail(b)}", snap)
+        log(cid, f"{hero['name']}: лист вложен в книгу {tail(b)}", snap, own=(b, hero))
         touch(cid)
         return {}
 
@@ -1140,7 +1142,7 @@ def install(a):
         put(cid, "sheet", p["uid"], SHEET, {"k": "hero", "id": w["id"]}, snap)
         tell_gm(cid, f"{hero['name']}: вырван лист" + (f" «{p['title']}»" if p["title"] else "") + f" из «{b['title']}»",
                 f"{url_for('books_page', cid=cid)}#tome-book-{b['id']}-{p['uid']}")
-        log(cid, f"{hero['name']}: вырван лист из книги {tail(b)}", snap)
+        log(cid, f"{hero['name']}: вырван лист из книги {tail(b)}", snap, own=(b, hero))
         touch(cid)
         return {"say": "Лист теперь в вашей сумке"}
 

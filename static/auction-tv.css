@@ -43,7 +43,7 @@
 /* цена */
 .aut-bid { position: absolute; left: 1060px; top: 206px; width: 600px; }
 .aut-cap { font-size: 34px; color: #ecd6bd; }
-.aut-price { font: 700 132px/1.1 var(--font-ui); color: var(--aut-gold); white-space: nowrap; font-variant-numeric: tabular-nums; text-shadow: 0 6px 24px rgb(0 0 0 / .6); }
+.aut-price { font: 700 132px/1.1 var(--font-ui); color: var(--aut-gold); white-space: nowrap; font-variant-numeric: lining-nums tabular-nums; text-shadow: 0 6px 24px rgb(0 0 0 / .6); }
 .aut-step { margin-top: 20px; font-size: 36px; }
 .aut-lead { display: flex; align-items: center; gap: 26px; margin-top: 18px; }
 .aut-lead > b { font-size: 56px; line-height: 1.12; min-width: 0; overflow-wrap: break-word; }

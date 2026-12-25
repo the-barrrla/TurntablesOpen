@@ -70,6 +70,12 @@ ok(im.getpixel((380, 20))[:2] == (0, 0) and im.getpixel((40, 125))[1] > 200, "п
 gm.post(f"/map/{mid}/edit", data={"csrf_token": gm.t, "action": "tv"})
 page = gm.get("/tv").get_data(as_text=True)
 ok("data-live=" in page and "worldmap/live.js" in page, "телевизор получает живую карту")
+tvc = tv_client(gm, "tvalive")                     # сам файл — учёткой телевизора (NS-01): раньше сторож отвечал переходом на /tv
+with tvc.get(f"/map/{mid}/alive.png") as r:
+    ok(r.status_code == 200 and r.mimetype == "image/png" and Image.open(io.BytesIO(r.data)).size[0] > 0, f"учётка телевизора получает картинку воды и тумана: {r.status_code} {r.mimetype}")
+x("UPDATE tv_screen SET page = 'party', arg = ''")
+ok(tvc.get(f"/map/{mid}/alive.png").status_code == 403, "карту убрали с экрана — телевизор её воду не получает")
+x("UPDATE tv_screen SET page = 'map', arg = ?", (str(mid),))
 ok(pl.get("/map/99999/alive.png").status_code == 404, "нет карты — 404")
 
 print("— копия —")

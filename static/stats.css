@@ -3,7 +3,7 @@
 .st-scope { display: flex; flex-wrap: wrap; gap: .4rem; margin: .8rem 0 1rem; }
 .st-kpi { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: .6rem; margin: 1rem 0; }
 .st-kpi > div { padding: .7em .9em; border: 1px solid var(--border); border-radius: var(--r-xl); background: var(--panel); min-width: 0; }
-.st-kpi b { display: block; font: 700 var(--fs-3xl) var(--font-head, inherit); color: var(--text); line-height: 1.1; font-variant-numeric: tabular-nums; }
+.st-kpi b { display: block; font: 700 var(--fs-3xl) var(--font-head, inherit); color: var(--text); line-height: 1.1; font-variant-numeric: lining-nums tabular-nums; }
 .st-kpi b.st-hid { color: var(--muted); }
 .st-kpi span { color: var(--muted); font-size: var(--fs-sm); }
 .st-note { padding: .6em .9em; border: 1px dashed var(--border); border-radius: var(--r-lg); color: var(--muted); font-size: var(--fs-md); }
@@ -46,7 +46,7 @@
 
 .st-spells { list-style: none; margin: .6rem 0 1.2rem; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: .5rem .9rem; }
 .st-spells li { display: grid; grid-template-columns: 2.2rem 1fr; column-gap: .6rem; align-items: center; min-width: 0; }
-.st-sp-n { font: 700 var(--fs-xl) var(--font-head, inherit); text-align: right; font-variant-numeric: tabular-nums; }
+.st-sp-n { font: 700 var(--fs-xl) var(--font-head, inherit); text-align: right; font-variant-numeric: lining-nums tabular-nums; }
 .st-sp-main { display: flex; flex-direction: column; min-width: 0; }
 .st-sp-main small { font-size: var(--fs-xs); overflow-wrap: anywhere; }
 .st-spells .st-bar { grid-column: 2; }

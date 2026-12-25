@@ -270,7 +270,8 @@ def install(a):
         react(cid, gid, data)
         store(gid, data)
         a.bump(cid)
-        text = ("без спасброска: " if nosave else f"спасбросок {AB_SHORT[ab]} Сл {dc}: ") + ", ".join(r["name"] for r in rows)
+        hid = a.hidden_combatants(cid)          # в общей строке спрятанные на поле не названы; в окне Мастера — как есть
+        text = ("без спасброска: " if nosave else f"спасбросок {AB_SHORT[ab]} Сл {dc}: ") + ", ".join(a.veiled_name(cid, r["key"], r["name"], hid) for r in rows)
         return gid, text
 
     a.group_save_create = create
@@ -575,6 +576,10 @@ def install(a):
         if gs.get("area"):
             a.vtt_area_done(cid, gs["area"])
         a.pass_turn_if_defeated(cid, snap, pub, gm)
+        hid = a.hidden_combatants(cid)
+        unseen = [r["name"] for r in gs["rows"] if a.veiled(cid, r["key"], hid)] if hid else []
+        if unseen:          # в общей строке они — «Кто-то»
+            gm.insert(0, a.veil_note(unseen))
         line = gs["label"] + (": " if gs.get("nosave") else f" — спасбросок {AB_SHORT[gs['ab']]} Сл {gs['dc']}: ") + "; ".join(pieces) + \
             (" урона" + (f" ({gs['dtype']})" if gs.get("dtype") else "") if gs.get("parts") else "")
         log_id = a.log_event(cid, [line] + pub, kind="action", undo=snap.dump())

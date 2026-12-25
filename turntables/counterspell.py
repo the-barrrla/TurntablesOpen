@@ -129,6 +129,8 @@ def install(a):
     def remember(cid, cb, actor, who, name, sid, level, before, log_id, gs):
         """Заклинание записано: запомнить, что оно изменило. gs — спасброски по области, которые ещё впереди."""
         data = {"who": who, "name": name, "sid": sid, "level": level, "log": log_id, "gs": gs, "diff": changes(cid, before)}
+        if a.veiled(cid, actor):          # колдовал спрятанный на поле: героям его не видно — прервать такое заклинание может только Мастер
+            data["unseen"] = True
         cut = g.pop("cast_cut", None) if has_request_context() else None
         if sid == "counterspell" and cut:        # что оно прервало: если прервут его само, это заклинание вернётся
             data["cut"] = cut
@@ -176,7 +178,7 @@ def install(a):
                 break
             d = json.loads(r["data"])
             e = db.execute("SELECT undone FROM log_entries WHERE id = ?", (d.get("log"),)).fetchone()
-            if r["actor"] == akey or side(cid, r["actor"]) == mine or e is None or e["undone"]:
+            if r["actor"] == akey or side(cid, r["actor"]) == mine or e is None or e["undone"] or d.get("unseen") and not a.is_admin():
                 continue
             return r, dict(d, late=cb["round"] - r["round"])
         return None, None

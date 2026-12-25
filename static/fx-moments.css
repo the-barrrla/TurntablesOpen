@@ -65,7 +65,7 @@
 .fxnd-shadow { align-self: end; width: 90%; height: 20%; margin-bottom: -8%; border-radius: 50%; background: radial-gradient(ellipse, rgba(0, 0, 0, .7), transparent 68%);
   animation: fxnd-shadow 1.1s linear both; }
 @keyframes fxnd-shadow { 0% { transform: scale(.25); opacity: 0; } 52% { transform: scale(1.05); opacity: .75; } 70% { transform: scale(.62); opacity: .35; } 86%, 100% { transform: none; opacity: .7; } }
-.fxnd-num { font-family: var(--font-head); font-weight: bold; text-anchor: middle; fill: #3a2410; }
+.fxnd-num { font-family: var(--font-head); font-weight: bold; text-anchor: middle; fill: #3a2410; font-variant-numeric: lining-nums; }
 .fxs-nat1 .fxnd-num { fill: #9a1414; }
 .fxnd-num.blip { opacity: 0; animation: fxnd-blip .98s linear calc(var(--i) * .07s + .04s) forwards; }
 @keyframes fxnd-blip { 0%, 7% { opacity: 1; } 7.1%, 100% { opacity: 0; } }

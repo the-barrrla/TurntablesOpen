@@ -1116,7 +1116,7 @@ class Run:
         if not name:
             return None
         if re.match(r"(?i)^https?://[^\s<>\"]+$", name):
-            return name
+            return name if A.safe_image(name) else None        # полный адрес нашего же сайта — только файл (turntables/md_images.py)
         if name.startswith("/uploads/"):
             name = name[len("/uploads/"):]
         name = name.split("/")[-1].split("#")[0]

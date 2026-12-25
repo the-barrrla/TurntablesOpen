@@ -98,7 +98,7 @@
 .nxl-flag .f { fill: var(--lc); }
 .nxl-flag .fold { fill: rgba(0, 0, 0, .2); }
 .nxl-flag .trim { fill: none; stroke: #f0cf7e; stroke-width: 1.6; vector-effect: non-scaling-stroke; }
-.nxl-num { grid-area: 1 / 1; position: relative; margin-top: -24%; font: bold clamp(calc(var(--fs-3xl) * 1.6), 15vw, 6rem)/1 var(--font-head); color: #fff4d0; font-variant-numeric: tabular-nums;
+.nxl-num { grid-area: 1 / 1; position: relative; margin-top: -24%; font: bold clamp(calc(var(--fs-3xl) * 1.6), 15vw, 6rem)/1 var(--font-head); color: #fff4d0; font-variant-numeric: lining-nums tabular-nums;
   text-shadow: 0 2px 0 rgba(0, 0, 0, .4), 0 0 24px rgba(255, 214, 130, .6); }
 .nxl-num.old { animation: nxl-old 1s ease-in .95s both; }
 @keyframes nxl-old { 0% { opacity: 0; } 25%, 62% { opacity: 1; transform: none; filter: none; } 100% { opacity: 0; transform: translateY(-70%) scale(.7); filter: blur(4px); } }

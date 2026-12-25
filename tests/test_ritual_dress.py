@@ -12,7 +12,7 @@ ANNA = q("SELECT id FROM users WHERE username='Анна'")[0]["id"]
 cid = q("SELECT id FROM campaigns")[0]["id"]
 x("INSERT INTO sessions (campaign_id, number, title, updated_at, status) VALUES (?, 1, 'Начало', ?, 'finished')", (cid, A.now()))
 x("INSERT OR IGNORE INTO campaign_members(campaign_id, user_id) VALUES (?, ?)", (cid, ANNA))
-r = gm.get(f"/campaign/{cid}/prep?ritual=1")
+r = gm.post(f"/campaign/{cid}/prep", data={"csrf_token": gm.t, "ritual": "1"})
 sid = int(re.search(r"/session/(\d+)/prep", r.location).group(1))
 PREP = f"/campaign/{cid}/session/{sid}/prep"
 gm.post(PREP, data={"csrf_token": gm.t, "number": str(q("SELECT number FROM sessions WHERE id=?", (sid,))[0]["number"]), "title": "Тропа",

@@ -437,7 +437,7 @@ def install(a, K):
                 return K.fail("На поле слишком много областей, уберите лишние.", 409, "many")
             props = {"v": 1, "name": " ".join((f.get("name") or "").split())[:40], "color": f.get("color") if f.get("color") in COLORS else "fire",
                      "wrap": f.get("wrap") == "1", "rule": rule_of(c)}
-            sp = spell_of(f.get("sp") or "")
+            sp = None if a.own_spell_hidden(f.get("sp") or "") else spell_of(f.get("sp") or "")          # черновик Мастера игрок по номеру не поставит
             if sp:
                 props.update(sp=sp["id"], name=props["name"] or sp["name"])
                 if gm and sp["lasts"]:

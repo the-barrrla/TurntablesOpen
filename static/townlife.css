@@ -22,7 +22,7 @@
 .tw-end b { overflow: hidden; font: 600 var(--fs-sm) var(--font-ui); text-overflow: ellipsis; white-space: nowrap; }
 .tw-end[aria-pressed=true] { border-color: var(--accent); background: var(--accent-soft); }
 .tw-num { color: var(--muted); }
-.tw-num b { margin-right: .35em; color: var(--text); font: 700 var(--fs-2xl) var(--font-head); }
+.tw-num b { margin-right: .35em; color: var(--text); font: 700 var(--fs-2xl) var(--font-head); font-variant-numeric: lining-nums; }
 .tw-by { color: var(--muted); font-size: var(--fs-sm); }
 .tw-pace { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .tw-pace button { min-height: var(--touch); padding: .2em .3em; font-size: var(--fs-sm); white-space: nowrap; }
@@ -37,7 +37,7 @@
 .tw-card p { margin: 0; }
 .tw-now { display: flex; align-items: center; gap: .55rem; }
 .tw-now .ic { width: 1.7rem; height: 1.7rem; color: var(--accent); }
-.tw-now b { font: 700 var(--fs-2xl) var(--font-head); }
+.tw-now b { font: 700 var(--fs-2xl) var(--font-head); font-variant-numeric: lining-nums; }
 .tw-now span { color: var(--muted); }
 .tw-gate { display: flex; align-items: center; gap: .45rem; color: var(--muted); font-size: var(--fs-sm); }
 .tw-gate .ic { flex: none; width: 1.05rem; height: 1.05rem; }
@@ -137,7 +137,7 @@
 /* слухи жильцов и связи между домами (static/townmap/talk.js) */
 .tk-nums { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
 .tk-nums button { display: grid; grid-template-columns: auto 1fr; column-gap: .4rem; align-items: baseline; min-height: var(--touch); padding: .5rem .7rem; border: var(--border-w) solid var(--hairline); border-radius: var(--r-md); background: none; color: var(--text); text-align: left; cursor: pointer; }
-.tk-nums b { font: 700 var(--fs-2xl) var(--font-head); }
+.tk-nums b { font: 700 var(--fs-2xl) var(--font-head); font-variant-numeric: lining-nums; }
 .tk-nums span { font: var(--fs-md) var(--font-ui); }
 .tk-nums small { grid-column: 1 / -1; color: var(--muted); font: var(--fs-xs) var(--font-ui); }
 @media (hover: hover) { .tk-nums button:hover, .tk-tie > button:first-child:hover, .tk-who:hover { background: var(--hover); } }

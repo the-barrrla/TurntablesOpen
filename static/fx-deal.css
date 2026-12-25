@@ -67,7 +67,7 @@
 
 /* итог: строка «Итого» и под ней поле для штампа — место оставлено заранее, штамп не закрывает строк */
 .fxld-total { display: flex; justify-content: space-between; align-items: baseline; gap: 1em; margin-top: .45em; padding-top: .35em; border-top: .2em double rgba(110, 60, 20, .4);
-  font-family: var(--font-head); color: #5c2e0e; visibility: hidden; }
+  font-family: var(--font-head); color: #5c2e0e; visibility: hidden; font-variant-numeric: lining-nums; }
 .fxld-total b { font-size: 1.08em; text-align: right; }
 .fxld-sign { display: flex; justify-content: center; align-items: center; min-height: 3.3em; padding-top: .35em; }
 .fxld-stamp { position: relative; z-index: 4; padding: .22em .7em; border: .2em double #c8251c; border-radius: .2em; color: #c8251c; white-space: nowrap;

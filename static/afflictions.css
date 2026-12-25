@@ -58,7 +58,7 @@ dialog.psn-dlg { width: min(32rem, calc(100vw - 20px)); }
 .psn-dmg { display: grid; grid-template-columns: minmax(0, 1fr) 6rem; align-items: center; gap: .8em; margin: 0 0 1em; padding: .6em .85em; border: 1px solid var(--border); border-radius: var(--r-lg);
   background: color-mix(in srgb, var(--bg) 45%, var(--panel)); text-align: left; line-height: var(--lh-snug); }
 .psn-dmg small { display: block; color: var(--muted); }
-.psn-dmg input { width: 100%; margin: 0; text-align: center; font-family: var(--font-head); font-weight: 700; font-size: var(--fs-xl); }
+.psn-dmg input { width: 100%; margin: 0; text-align: center; font-family: var(--font-head); font-weight: 700; font-size: var(--fs-xl); font-variant-numeric: lining-nums; }
 
 /* ---------- карточка героя: яд подействовал, болезнь прошла ---------- */
 .check-card.aff-note { --tone: var(--mystery); border-color: color-mix(in srgb, var(--tone) 65%, var(--border)); }
@@ -93,7 +93,7 @@ dialog.psn-dlg { width: min(32rem, calc(100vw - 20px)); }
 .fear-f textarea { width: 100%; margin: 0; box-sizing: border-box; }
 .fear-f small { color: var(--muted); font-size: var(--fs-sm); }
 .fear-dc { display: flex; flex-wrap: wrap; gap: .5em; align-items: stretch; }
-.fear-dc input { width: 5rem; min-height: var(--touch); margin: 0; text-align: center; font-family: var(--font-head); font-size: var(--fs-lg); font-weight: 700; }
+.fear-dc input { width: 5rem; min-height: var(--touch); margin: 0; text-align: center; font-family: var(--font-head); font-size: var(--fs-lg); font-weight: 700; font-variant-numeric: lining-nums; }
 .fear-dc .btn { min-height: var(--touch); margin: 0; }
 .fear-dc .btn[aria-pressed=true] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent2); }
 @media (max-width: 520px) {
@@ -238,7 +238,7 @@ dialog.aff-dialog:focus { outline: none; }          /* фокус стоит н�
 .aff-res li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto minmax(6.5rem, auto); align-items: center; gap: .5em .9em; margin: 0; padding: .7em 0; border-bottom: 1px solid var(--hairline); }
 .aff-res li:last-child { border-bottom: 0; }
 .aff-res small { display: block; color: var(--muted); }
-.aff-num { display: grid; place-items: center; min-width: 2.9rem; height: 2.7rem; box-sizing: border-box; padding: 0 .5em; border: 1px solid var(--border); border-radius: var(--r-md); font: 700 var(--fs-xl) / 1 var(--font-head); }
+.aff-num { display: grid; place-items: center; min-width: 2.9rem; height: 2.7rem; box-sizing: border-box; padding: 0 .5em; border: 1px solid var(--border); border-radius: var(--r-md); font: 700 var(--fs-xl) / 1 var(--font-head); font-variant-numeric: lining-nums; }
 .aff-num.wait { grid-column: 3 / -1; justify-self: end; border-style: dashed; color: var(--muted); font: 500 var(--fs-sm) / 1 var(--font-ui); }
 :is(.aff-num, .aff-say).bad { color: color-mix(in srgb, var(--red) 80%, var(--text)); }
 :is(.aff-num, .aff-say).ok { color: color-mix(in srgb, var(--green) 80%, var(--text)); }
@@ -254,14 +254,14 @@ dialog.aff-dialog:focus { outline: none; }          /* фокус стоит н�
 .aff-res li:has(.aff-roll:not([hidden])) .aff-num.wait { display: none; }
 .aff-die { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); align-items: end; gap: .4em 1em; padding: .9em 1em; border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border)); border-radius: var(--r-lg); background: var(--accent-soft); }
 .aff-die > label { display: grid; gap: .35em; margin: 0; color: var(--muted); font-size: var(--fs-sm); }
-.aff-die input { width: 100%; min-height: var(--touch); box-sizing: border-box; margin: 0; text-align: center; font: 700 var(--fs-xl) / 1 var(--font-head); }
+.aff-die input { width: 100%; min-height: var(--touch); box-sizing: border-box; margin: 0; text-align: center; font: 700 var(--fs-xl) / 1 var(--font-head); font-variant-numeric: lining-nums; }
 .aff-die p { display: flex; flex-wrap: wrap; align-items: center; align-content: center; gap: 0 .35em; min-height: var(--touch); margin: 0; color: var(--muted); }
 
 /* урон яда: одно число на всех и доля каждого */
 .aff-hit { display: grid; gap: .9em; padding: 1em; border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border)); border-radius: var(--r-lg); background: color-mix(in srgb, var(--accent) 6%, transparent); }
 .aff-hit-top { display: flex; flex-wrap: wrap; gap: .8em; }
 .aff-hit-top .aff-f { flex: 0 1 10rem; }
-.aff-hit input { text-align: center; font: 700 var(--fs-xl) / 1 var(--font-head); }
+.aff-hit input { text-align: center; font: 700 var(--fs-xl) / 1 var(--font-head); font-variant-numeric: lining-nums; }
 .aff-hit-rows { list-style: none; display: grid; gap: .5em; margin: 0; padding: 0; }
 .aff-hit-rows li { display: grid; grid-template-columns: minmax(0, 1fr) 6rem; align-items: center; gap: .9em; min-height: var(--touch); margin: 0; }
 .aff-hit-rows small { display: block; color: var(--muted); }
@@ -295,7 +295,7 @@ dialog.aff-dialog:focus { outline: none; }          /* фокус стоит н�
 .mad-alt p { margin: 0; }
 .mad-die { display: grid; gap: .35em; margin: 0; }
 .mad-die > span { color: var(--muted); font-size: var(--fs-sm); font-family: var(--font-ui); }
-.mad-die input { width: 100%; min-height: 4rem; box-sizing: border-box; margin: 0; text-align: center; font: 700 var(--fs-2xl) / 1 var(--font-head); }
+.mad-die input { width: 100%; min-height: 4rem; box-sizing: border-box; margin: 0; text-align: center; font: 700 var(--fs-2xl) / 1 var(--font-head); font-variant-numeric: lining-nums; }
 .aff-now.is-list { padding-left: 2em; list-style: disc; }
 .aff-now.is-list span { color: var(--text); }
 .aff-now .aff-now-h { margin-left: -1.05em; list-style: none; }

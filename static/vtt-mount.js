@@ -25,9 +25,10 @@ window.VTTMount = function (api) {
   }
 
   /* ---------- кто годится в скакуны ---------- */
+  function minded(o) { return o.kind === 'pc' || o.kind === 'npc' || (o.kind === 'en' && o.of); }          // своя голова: герой, НПС, спутник героя
   function fits(t, o) {
     return o.id !== t.id && o.kind !== 'obj' && !o.rider && !o.on && !(o.live && (o.live.dead || o.live.down)) && RANK[o.size] > RANK[t.size] &&
-      (o.side === t.side || o.side === 'neutral' || t.side === 'neutral');
+      (o.side === t.side || o.side === 'neutral' || t.side === 'neutral') && (GM || !minded(o) || o.mine || o.own);          // на чужого сажает Мастер
   }
   function can(t) { return !VIEW && !t.on && !t.rider && t.kind !== 'obj' && !(t.live && (t.live.dead || t.live.down)) && (GM || t.mine || t.own); }
   function near(t) { return can(t) ? Object.keys(S.tokens).map(function (k) { return S.tokens[k]; }).filter(function (o) { return fits(t, o) && api.farFt(t, o) <= 5; }) : []; }

@@ -579,7 +579,7 @@ html.fx-reduced .hash-flash { animation: none; background: color-mix(in srgb, va
   background: conic-gradient(var(--blue) calc(var(--hp-t) * 1%), transparent 0);
   -webkit-mask: radial-gradient(closest-side, transparent 92%, #000 93%); mask: radial-gradient(closest-side, transparent 92%, #000 93%); }
 .party-page .hero-dlg .trk-hp > .hp-big .hp-n { font-size: var(--fs-4xl); line-height: 1; color: var(--text);
-  text-shadow: 0 0 .6em color-mix(in srgb, var(--hp-col) 45%, transparent); font-variant-numeric: tabular-nums; }
+  text-shadow: 0 0 .6em color-mix(in srgb, var(--hp-col) 45%, transparent); font-variant-numeric: lining-nums tabular-nums; }
 /* пока число катится, свечение обрезалось бы окошками цифр в прямоугольник — вспыхивает только цвет */
 .party-page .hero-dlg .trk-hp > .hp-big .hp-n.odo { text-shadow: none; }
 .party-page .hero-dlg .trk-hp > .hp-big .hp-n.odo-down { animation-name: hp-n-hurt; }

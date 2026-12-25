@@ -157,7 +157,7 @@ button.zp-about:active { background: var(--hover); }
 .zp-fall { transform: translateY(84px) rotate(9deg); transform-box: fill-box; transform-origin: center; animation: zp-drop 1.2s var(--ease-out) both; }
 .zp-mine { padding: .4em 1.2em; transform: rotate(-1.2deg); }
 .zp-count { margin: .2rem 0 0; color: var(--muted); }
-.zp-count b { color: var(--text); font-family: var(--font-num); }
+.zp-count b { color: var(--text); font-family: var(--font-num); font-variant-numeric: lining-nums; }
 .zp-take { color: var(--muted); font-size: var(--fs-sm); }
 .zp-links { display: flex; flex-wrap: wrap; justify-content: center; gap: .3rem 1.6rem; margin: .2rem 0 0; }
 .zp-read-open { margin-top: .4rem; }
@@ -206,7 +206,7 @@ button.zp-about:active { background: var(--hover); }
 .zg-eyebrow { font: 600 var(--fs-xs)/1.2 var(--font-ui); letter-spacing: .22em; text-transform: uppercase; color: var(--accent-text); }
 .zg-lead { font-size: var(--fs-md); max-width: 46rem; }
 .zg-count { display: flex; align-items: baseline; gap: .55rem; }
-.zg-count b { color: var(--accent); font: 700 var(--fs-4xl)/1 var(--font-num); }
+.zg-count b { color: var(--accent); font: 700 var(--fs-4xl)/1 var(--font-num); font-variant-numeric: lining-nums; }
 .zg-count span { color: var(--muted); font-size: var(--fs-lg); }
 .zg-actions:empty { display: none; }
 .zg-table { display: grid; gap: .8rem; padding: .7rem 0 .4rem; }

@@ -242,7 +242,7 @@ def install(a):
         foes = {}
         for r in db.execute("SELECT parts FROM combat_reports WHERE campaign_id = ? AND session_number = ? ORDER BY id", (cid, number)):
             for p in json.loads(r["parts"] or "[]"):
-                if p.get("side") == "enemy" and bare(p["name"]):
+                if p.get("side") == "enemy" and not p.get("veiled") and bare(p["name"]):          # кто так и остался спрятан на поле — не в титрах
                     foes[bare(p["name"])] = foes.get(bare(p["name"]), 0) + 1
         if foes:
             blocks.append({"h": "Враги", "rows": [[name + (f" × {n}" if n > 1 else ""), ""] for name, n in list(foes.items())[:16]]})

@@ -164,7 +164,7 @@
 .cw2 .ab-top b { font: 700 var(--fs-base) var(--font-head); }
 .cw2 .ab-top span { font: 700 var(--fs-2xs) var(--font-ui); letter-spacing: .14em; color: var(--muted); }
 .cw2 .ab-total { display: flex; align-items: center; gap: .55em; }
-.cw2 .ab-total b { font: 700 var(--fs-4xl)/1 var(--font-head); color: var(--accent2); min-width: 1.2em; }
+.cw2 .ab-total b { font: 700 var(--fs-4xl)/1 var(--font-head); color: var(--accent2); min-width: 1.2em; font-variant-numeric: lining-nums; }
 .cw2 .ab-mod { font: 700 var(--fs-lg) var(--font-ui); padding: .12em .6em; border-radius: var(--r-chip); background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); }
 .cw2 .ab-ctl { display: flex; align-items: center; justify-content: space-between; gap: .5em; }
 .cw2 .ab-lab { font: 600 var(--fs-2xs) var(--font-ui); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
@@ -304,7 +304,7 @@
 .cw2 .sh-abs { display: grid; grid-template-columns: repeat(3, 1fr); gap: .35em; }
 .cw2 .sh-ab { display: flex; flex-direction: column; align-items: center; padding: .3em 0 .35em; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--bg); line-height: 1.15; }
 .cw2 .sh-ab small { font: 700 var(--fs-2xs) var(--font-ui); letter-spacing: .14em; color: var(--muted); }
-.cw2 .sh-ab b { font: 700 var(--fs-xl) var(--font-head); }
+.cw2 .sh-ab b { font: 700 var(--fs-xl) var(--font-head); font-variant-numeric: lining-nums; }
 .cw2 .sh-ab span { font: 700 var(--fs-xs) var(--font-ui); color: var(--accent2); }
 .cw2 .sh-stats { display: grid; grid-template-columns: 1fr 1fr; gap: .45em .8em; margin: .8em 0 0; }
 .cw2 .sh-stats > div { min-width: 0; }
@@ -357,7 +357,7 @@
 .cw-duo > .cw-num { flex: 1 1 11rem; min-width: 0; }
 .cw-duo > .cw-notes { flex: 3 1 17rem; }
 .cw-num > p { margin: 0; }
-.cw-big { font: 700 var(--fs-3xl)/1.1 var(--font-ui); color: var(--accent2); font-variant-numeric: tabular-nums; }
+.cw-big { font: 700 var(--fs-3xl)/1.1 var(--font-ui); color: var(--accent2); font-variant-numeric: lining-nums tabular-nums; }
 .cw-big small { font-size: var(--fs-lg); font-weight: 500; color: var(--text); }
 .cw-num .cw-why { margin-top: var(--sp-2); font-size: var(--fs-sm); line-height: 1.4; color: var(--muted); }
 .cw-pips { display: flex; gap: var(--sp-1); margin-top: var(--sp-3); }

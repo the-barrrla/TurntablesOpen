@@ -277,7 +277,7 @@ def install(a):
         else:
             done |= {r["id"] for r in group if row_extra(r).get("rider") == row["id"]}
         chars = {x["id"]: x for x in a.load_characters("c.campaign_id = ?", (cid,))}
-        name = chars[row["ref_id"]]["name"] if row["kind"] == "pc" and row["ref_id"] in chars else a.combat_public_name(cid, dict(row, key=f"npc:{row['ref_id']}")) if row["kind"] == "npc" else row["name"]
+        name = chars[row["ref_id"]]["name"] if row["kind"] == "pc" and row["ref_id"] in chars else a.veiled_name(cid, a.row_key(row), row["name"])      # спрятанный на поле — «Кто-то»
         name = boon_band.name_of(row) or name
         if not {r["id"] for r in group if not row_extra(r).get("surprised")} <= done:      # застигнутый пропускает ход — его не ждём
             ex["done"] = sorted(done)
@@ -331,13 +331,19 @@ def install(a):
         marks, acs = a.live_marks(st, cid), {e.get("key") for e in a.live_ac(st, cid)}          # чужая концентрация кончилась — «Полёта» уже нет
         haste = "haste" in acs
         slow = "slow" in acs or any(m.get("k") == "other" and "Замедление" in (m.get("t") or "") for m in marks)
-        mv = movement(0, [], c["conds"], st["exhaustion"], marks, int(econ.get("dash", 0)) + on_map.get("dash", 0), haste, slow, int(econ.get("saddle", 0)),
+        conds = set(c["conds"]) | ({"unconscious"} if out_cold(cid, key) else set())          # на нуле хитов не ходят, даже без отметки состояния
+        mv = movement(0, [], conds, st["exhaustion"], marks, int(econ.get("dash", 0)) + on_map.get("dash", 0), haste, slow, int(econ.get("saddle", 0)),
                       int(econ.get("moved", 0)) + on_map.get("used", 0), bool((st.get("toggles") or {}).get("rage")),
                       on_map.get("mode") or econ.get("mode") or "", speed_profile(c))
         return dict(mv, url=url_for("turn_move", cid=cid) if row is not None else "", give=url_for("turn_move", cid=cid),
                     hand=[{"sp": m["sp"], "t": M.label(m)} for m in marks if str(m.get("sp") or "").startswith("hand:") and m.get("go")])
 
     a.movement_of = move_of
+
+    def out_cold(cid, key):
+        """Без сознания: хиты на нуле. То же условие, с которым игроку отказывает окно «Действие»."""
+        who = a.subject_by_key(key, cid, a.Snapshot())
+        return bool(who and a.tracker.current_hp(who[0], who[1]) == 0)
 
     def field_move(cid, key):
         return a.field_move(cid, key) if getattr(a, "field_move", None) else {}         # turntables/vtt_play.py
@@ -494,12 +500,15 @@ def install(a):
         no_react = M.no_reaction((me["st"] or {}).get("marks"))          # массивный урон: реакций нет до конца хода
         for x in groups["reaction"] if no_react else ():
             x.update(ok=False, why=f"реакций нет ({no_react.lower()})")
+        down = not a.is_admin() and out_cold(cid, akey)          # без сознания: ни действий, ни реакций — только спасбросок от смерти в трекере
         for g in groups.values():
+            for x in g if down else ():
+                x.update(ok=False, why="без сознания")
             g.sort(key=lambda x: (not x["ok"], x.get("common", False)))
-        return {"ok": True, "actor": akey, "name": me["name"],
-                "econ": {"action": {"left": max(0, actions_total - actions_used), "total": actions_total},
-                         "bonus": {"left": 0 if econ.get("bonus") else 1, "total": 1},
-                         "reaction": {"left": 0 if econ.get("reaction") or no_react else 1, "total": 1, "why": no_react},
+        return {"ok": True, "actor": akey, "name": me["name"], "down": down,
+                "econ": {"action": {"left": 0 if down else max(0, actions_total - actions_used), "total": actions_total},
+                         "bonus": {"left": 0 if down or econ.get("bonus") else 1, "total": 1},
+                         "reaction": {"left": 0 if down or econ.get("reaction") or no_react else 1, "total": 1, "why": no_react or ("Без сознания" if down else "")},
                          "move": mv},
                 "attacks": {"n": int(econ.get("atk", 0)), "max": n_atk}, "groups": groups,
                 "end_url": url_for("turn_end", cid=cid), "cb": row["id"] if row else None, "action_url": href()}

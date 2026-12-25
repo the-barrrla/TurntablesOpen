@@ -14,7 +14,7 @@
 .spd-way { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; align-content: center; gap: 0 var(--sp-4); min-height: var(--touch); padding: var(--sp-3) var(--sp-4); border: var(--border-w) solid; border-radius: var(--r-md);
   color: var(--text); font: 400 var(--fs-sm)/1.25 var(--font-ui); text-align: left; }
 .spd-way > .ic { grid-row: 1 / 3; width: 1.7rem; height: 1.7rem; color: var(--accent2); }
-.spd-way > b { font: 700 var(--fs-2xl)/1.05 var(--font-head); font-variant-numeric: tabular-nums; }
+.spd-way > b { font: 700 var(--fs-2xl)/1.05 var(--font-head); font-variant-numeric: lining-nums tabular-nums; }
 .spd-way > b small { color: var(--muted); font: 400 var(--fs-xs) var(--font-ui); }
 .spd-way > span { color: var(--muted); overflow-wrap: anywhere; }
 :root .spd-way.is-off { border-style: dashed; background: none; cursor: default; }

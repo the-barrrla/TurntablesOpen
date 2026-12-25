@@ -25,6 +25,34 @@ def upgrade(db):
                " BEGIN UPDATE users SET login = NEW.username || CASE WHEN EXISTS"
                " (SELECT 1 FROM users WHERE login = NEW.username COLLATE NOCASE) THEN ' ' || NEW.id ELSE '' END WHERE id = NEW.id; END")
     db.execute("CREATE UNIQUE INDEX IF NOT EXISTS users_login_once ON users(login COLLATE NOCASE) WHERE login != ''")
+    if "session_epoch" not in {row[1] for row in db.execute("PRAGMA table_info(users)")}:
+        db.execute("ALTER TABLE users ADD COLUMN session_epoch INTEGER NOT NULL DEFAULT 0")      # номер входов: см. close_sessions
+    # входы, из которых вышли кнопкой «Выйти»: копия их куки больше не действует
+    db.execute("CREATE TABLE IF NOT EXISTS closed_sessions (sid TEXT PRIMARY KEY, user_id INTEGER NOT NULL, closed_at TEXT NOT NULL)")
+
+
+def close_session(db, uid, sid, when):
+    """«Выйти»: именно этот вход больше не действует, даже если его куку успели скопировать."""
+    if uid and sid:
+        db.execute("INSERT OR IGNORE INTO closed_sessions (sid, user_id, closed_at) VALUES (?, ?, ?)", (sid, uid, when))
+
+
+def session_closed(db, sid):
+    return bool(sid) and db.execute("SELECT 1 FROM closed_sessions WHERE sid = ?", (sid,)).fetchone() is not None
+
+
+def close_sessions(db, uid):
+    """Закрывает все входы аккаунта: в куке у них остаётся старый номер входов. Возвращает новый номер — для входа,
+    который должен остаться (человек сам нажал «Выйти на других устройствах» или сменил пароль на этом устройстве)."""
+    db.execute("UPDATE users SET session_epoch = session_epoch + 1 WHERE id = ?", (uid,))
+    db.execute("DELETE FROM closed_sessions WHERE user_id = ?", (uid,))       # эти входы теперь закрыты номером
+    return db.execute("SELECT session_epoch FROM users WHERE id = ?", (uid,)).fetchone()[0]
+
+
+def new_password(db, uid, password_hash):
+    """Смена или сброс пароля: заодно закрываются все прежние входы аккаунта. Возвращает новый номер входов."""
+    db.execute("UPDATE users SET password_hash = ? WHERE id = ?", (password_hash, uid))
+    return close_sessions(db, uid)
 
 
 def holders(db, login):

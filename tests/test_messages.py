@@ -56,7 +56,7 @@ gm.post(f"/campaign/{cid}/messages", data={"csrf_token": gm.t, "to_0": [uid["pl"
 letter = q("SELECT id FROM gm_messages ORDER BY id DESC LIMIT 1")[0]["id"]
 pl.post(f"/message/{letter}/read", data={"csrf_token": pl.t})
 it = q("SELECT * FROM items WHERE owner_id = ? AND name LIKE 'Письмо%'", (torin_id,))
-ok(len(it) == 1 and it[0]["name"] == "Письмо Барон" and "у мельницы" in it[0]["data"], "прочитанное письмо легло в инвентарь Торина с текстом")
+ok(len(it) == 1 and it[0]["name"] == "Письмо: Барон" and "у мельницы" in it[0]["data"], "прочитанное письмо легло в инвентарь Торина с текстом")
 pl.post(f"/message/{letter}/read", data={"csrf_token": pl.t})
 ok(len(q("SELECT * FROM items WHERE owner_id = ? AND name LIKE 'Письмо%'", (torin_id,))) == 1, "повторное «Прочитано» не дублирует")
 gm.post(f"/campaign/{cid}/messages", data={"csrf_token": gm.t, "to_0": [uid["pl"]], "body_0": "Сгорит.", "style": "note",
@@ -101,4 +101,26 @@ ok(pl2.post(f"/message/{last}/delete", data={"csrf_token": pl2.t}).status_code i
 gm.post(f"/message/{last}/delete", data={"csrf_token": gm.t})
 ok(not q("SELECT id FROM gm_messages WHERE id = ?", (last,)) and pl2.get("/live").get_json()["message"] is None, "Мастер удалил — у игрока пропало")
 ok(gm.get("/messages").status_code == 302, "«Тайные послания» в меню Мастера ведут в его архив")
+
+# у игрока несколько героев (F-050, F-039): письмо ложится тому, кто сейчас в отряде и согласован, а не первому по счёту;
+# ушедший из отряда в подписи игрока не значится
+draft = seed.char("Борин", uid["pl"], {"class": "fighter"})
+finn = seed.char("Финн", uid["pl"], {"class": "rogue"})
+x("UPDATE characters SET status = 'left' WHERE id = ?", (torin_id,))
+x("UPDATE characters SET approval = 'draft' WHERE id = ?", (draft,))
+h = gm.get(f"/campaign/{cid}/messages").get_data(as_text=True)
+form = h[h.index('class="msg-to"'):h.index('class="msg-to"') + 1500]          # подписи получателей в форме: герои игрока через « / »
+ok("Финн" in form and "Борин" in form and "Торин" not in form, "ушедший герой в подписи получателя не значится")
+gm.post(f"/campaign/{cid}/messages", data={"csrf_token": gm.t, "to_0": [uid["pl"]], "body_0": "Финн, ждём у ворот.", "style": "note",
+                                           "sign_mode": "npc", "sign": "— Стражник"})
+note = q("SELECT id FROM gm_messages ORDER BY id DESC LIMIT 1")[0]["id"]
+pl.post(f"/message/{note}/read", data={"csrf_token": pl.t})
+got = q("SELECT c.name, i.name AS item FROM items i JOIN characters c ON c.id = i.owner_id WHERE i.owner_kind = 'pc' AND i.name LIKE 'Записка%'")
+ok(got == [{"name": "Финн", "item": "Записка: Стражник"}], f"записка легла герою в отряде, а не ушедшему и не черновику: {got}")
+x("UPDATE characters SET status = 'left' WHERE id = ?", (finn,))
+gm.post(f"/campaign/{cid}/messages", data={"csrf_token": gm.t, "to_0": [uid["pl"]], "body_0": "Всем, кто остался.", "style": "letter", "sign_mode": "none"})
+last = q("SELECT id FROM gm_messages ORDER BY id DESC LIMIT 1")[0]["id"]
+pl.post(f"/message/{last}/read", data={"csrf_token": pl.t})
+got = q("SELECT c.name FROM items i JOIN characters c ON c.id = i.owner_id WHERE i.owner_kind = 'pc' AND i.data LIKE '%Всем, кто остался%'")
+ok(got == [{"name": "Борин"}], f"в отряде остался только черновик — письмо у него: {got}")
 print("ALL OK")

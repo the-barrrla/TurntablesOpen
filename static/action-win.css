@@ -151,7 +151,7 @@
 .aw-f { display: grid; gap: var(--sp-2); min-width: 0; margin: 0; color: var(--muted); font-size: var(--fs-sm); }
 .aw-f > span:first-child { display: flex; align-items: flex-end; gap: .35em; min-height: 1.5em; line-height: 1.2; white-space: nowrap; }
 .aw .aw-f :is(input, select), .aw-find input, .aw-row > .t-amt { box-sizing: border-box; width: 100%; height: 3rem; min-height: 0; margin: 0; padding: 0 .8em; border: var(--border-w) solid var(--field-line); border-radius: var(--r-md); background: var(--input); color: var(--text); font: 500 max(16px, var(--fs-base)) var(--font-ui); }
-.aw .aw-f.die input, .aw .aw-f.n input { font: 700 var(--fs-2xl) var(--font-head); color: var(--accent2); text-align: center; font-variant-numeric: tabular-nums; }
+.aw .aw-f.die input, .aw .aw-f.n input { font: 700 var(--fs-2xl) var(--font-head); color: var(--accent2); text-align: center; font-variant-numeric: lining-nums tabular-nums; }
 .aw input[type=number] { appearance: textfield; -moz-appearance: textfield; }
 .aw input::-webkit-inner-spin-button, .aw input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .aw-f .ps { display: block; width: 100%; }
@@ -166,7 +166,7 @@
 .aw-eq { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-3) var(--sp-4); }
 .aw-eq > .aw-f.n { flex: 0 0 7.6rem; }
 .aw-eq > .aw-f:not(.n) { flex: 1 1 9rem; max-width: 13rem; }
-.aw-eq .op { display: inline-flex; align-items: center; gap: .35em; height: 3rem; color: var(--muted); font: 700 var(--fs-xl) var(--font-head); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.aw-eq .op { display: inline-flex; align-items: center; gap: .35em; height: 3rem; color: var(--muted); font: 700 var(--fs-xl) var(--font-head); font-variant-numeric: lining-nums tabular-nums; white-space: nowrap; }
 .aw-eq .op b { min-width: 1.1em; color: var(--accent2); font-size: var(--fs-2xl); }
 .aw .aw-hint { color: var(--gold-text); font-size: var(--fs-sm); line-height: 1.4; }
 .aw-in { display: grid; gap: var(--sp-4); min-width: 0; }
@@ -174,7 +174,7 @@
 .aw-stp { display: inline-flex; align-items: center; border: var(--border-w) solid var(--border); border-radius: var(--r-md); background: var(--bg2); }
 .aw-stp button { width: var(--touch); height: var(--touch); border: 0; background: none; color: var(--accent-text); font-size: var(--fs-xl); cursor: pointer; }
 .aw-stp button:disabled { opacity: .35; cursor: default; }
-.aw-stp output { min-width: 1.6em; text-align: center; font: 700 var(--fs-xl) var(--font-head); color: var(--accent2); }
+.aw-stp output { min-width: 1.6em; text-align: center; font: 700 var(--fs-xl) var(--font-head); color: var(--accent2); font-variant-numeric: lining-nums; }
 .aw-res { display: contents; }
 .is-roll .aw-res:not(.nt) { display: grid; gap: var(--sp-4); }
 .is-roll .aw-res:is(.is-hit, .is-crit, .is-miss) { padding: var(--sp-4) var(--sp-5) var(--sp-5); border: var(--border-w) solid color-mix(in srgb, var(--green) 50%, var(--border)); border-radius: var(--r-md); background: color-mix(in srgb, var(--green) 12%, transparent); }
@@ -201,7 +201,7 @@
 .aw-rows:not(:has(> :not([hidden]))) { display: none; }
 .aw-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3) var(--sp-4); padding: var(--sp-2) 0; border-top: var(--border-w) solid var(--hairline); }
 .aw-row > b { flex: 1 1 6rem; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
-.aw-row .aw-got { flex: none; min-width: 3.5rem; text-align: center; font: 700 var(--fs-xl) var(--font-head); color: var(--accent2); }
+.aw-row .aw-got { flex: none; min-width: 3.5rem; text-align: center; font: 700 var(--fs-xl) var(--font-head); color: var(--accent2); font-variant-numeric: lining-nums; }
 .aw .aw-row > .t-amt { flex: none; width: 6rem; height: var(--touch); text-align: center; }
 .aw-row .aw-per { flex: 0 1 auto; }
 .aw-row .aw-stp:not([hidden]) + .aw-per { flex-basis: 100%; }          /* стрелы и лучи: поле под именем у всех, с прибавкой и без */

@@ -106,7 +106,7 @@
 .atk-add-t { min-width: 0; overflow-wrap: anywhere; display: flex; align-items: center; gap: var(--sp-3); }      /* длинная цена добавки переносится строкой */
 .atk-add-t small { display: block; color: var(--muted); font-size: var(--fs-xs); }
 .atk-ad.is-psn .atk-add-t .ic { flex: none; width: 1.35em; height: 1.35em; color: var(--green); }
-.atk-ad .atk-ad-n { width: 100%; box-sizing: border-box; margin: 0; min-height: 3.5rem; text-align: center; font-family: var(--font-head, inherit); font-weight: 700; font-size: var(--fs-xl); }
+.atk-ad .atk-ad-n { width: 100%; box-sizing: border-box; margin: 0; min-height: 3.5rem; text-align: center; font-family: var(--font-head, inherit); font-weight: 700; font-size: var(--fs-xl); font-variant-numeric: lining-nums; }
 .atk-ad:not(.on) .atk-ad-n { opacity: .55; }
 
 /* ---------- «Можно добавить»: «Везунчик», чужие кубики (1.35, 1.16) ---------- */
@@ -335,7 +335,7 @@ button.tp-item:disabled { opacity: .6; cursor: progress; }
 .wg-dice { display: inline-flex; align-items: center; gap: .35em; }
 .wg-dice small { margin-right: .1em; color: var(--muted); font-family: var(--font-ui); font-size: var(--fs-2xs); font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
 .wg-dice b { min-width: 2.1em; padding: .05em .45em; border-radius: var(--r-md); background: var(--accent); color: var(--on-accent); text-align: center;
-  font-family: var(--font-head); font-size: var(--fs-lg); line-height: 1.45; }
+  font-family: var(--font-head); font-size: var(--fs-lg); line-height: 1.45; font-variant-numeric: lining-nums; }
 .wg-row { margin: .75em 0 0; padding: .55em .95em; border-left: 3px solid var(--accent); border-radius: 0 var(--r-md) var(--r-md) 0; background: var(--accent-faint); }
 .wg-row b { color: var(--accent2); }
 .wg-applied { margin: .5em 0 0; display: flex; align-items: center; gap: .4em; color: var(--green); font-size: var(--fs-sm); }
@@ -348,7 +348,7 @@ button.tp-item:disabled { opacity: .6; cursor: progress; }
 .wg-for { flex: 0 0 100%; color: var(--muted); font-family: var(--font-ui); font-size: var(--fs-2xs); font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
 .wg-die { margin: 0; display: grid; gap: .25em; }
 .wg-die > span { color: var(--muted); font-size: var(--fs-xs); }
-.wg-die input { width: 5.2em; height: 44px; margin: 0; padding: 0; text-align: center; font-family: var(--font-head); font-size: var(--fs-xl); font-weight: 700; color: var(--accent2); }
+.wg-die input { width: 5.2em; height: 44px; margin: 0; padding: 0; text-align: center; font-family: var(--font-head); font-size: var(--fs-xl); font-weight: 700; color: var(--accent2); font-variant-numeric: lining-nums; }
 .wg-die input::placeholder { color: color-mix(in srgb, var(--muted) 45%, transparent); }
 .wg-skip { margin-left: auto; }
 .wg-opts { flex: 1 1 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16em), 1fr)); gap: .6em; }
@@ -356,7 +356,7 @@ button.tp-item:disabled { opacity: .6; cursor: progress; }
   border: 1px solid var(--accent); border-radius: var(--r-lg); background: var(--accent-soft); color: var(--text); font: inherit; text-align: left; cursor: pointer;
   transition: border-color .15s, background-color .15s; }
 .wg-opt .wg-n { grid-row: span 2; display: grid; place-items: center; width: 2em; height: 2em; border-radius: var(--r-md); background: var(--accent); color: var(--on-accent);
-  font-family: var(--font-head); font-size: var(--fs-lg); font-weight: 700; }
+  font-family: var(--font-head); font-size: var(--fs-lg); font-weight: 700; font-variant-numeric: lining-nums; }
 .wg-opt b { font-family: var(--font-head); color: var(--accent2); }
 .wg-opt small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--muted); font-size: var(--fs-xs); line-height: 1.35; }
 /* строка волны чародея («Контролируемый хаос») — без названия: текст и есть суть, показываем целиком */
@@ -384,7 +384,7 @@ body.has-turn-panel { padding-bottom: var(--tp-pad, 90px); }
 label.rq-bonus { width: auto; margin: 0; cursor: text; }
 .rq-bonus input { box-sizing: content-box; width: 2em; height: 1.2em; min-height: 0; margin: 0; padding: 0 .1em; border: 0; border-bottom: 1px dashed color-mix(in srgb, var(--accent) 75%, transparent);
   border-radius: 0; background: transparent; color: var(--accent2); text-align: center; box-shadow: none;
-  font-family: var(--font-head); font-size: var(--fs-xl); font-weight: 700; line-height: 1.2em; -moz-appearance: textfield; appearance: textfield; }
+  font-family: var(--font-head); font-size: var(--fs-xl); font-weight: 700; line-height: 1.2em; -moz-appearance: textfield; appearance: textfield; font-variant-numeric: lining-nums; }
 .rq-bonus input::-webkit-inner-spin-button, .rq-bonus input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .rq-bonus input::placeholder { color: color-mix(in srgb, var(--muted) 60%, transparent); }
 .rq-bonus input:focus { outline: 0; box-shadow: none; }

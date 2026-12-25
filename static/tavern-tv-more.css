@@ -14,7 +14,7 @@
 .tgv-ante { display: grid; justify-items: center; gap: 20px; }
 .tgv-ante .pot { display: grid; gap: 4px; }
 .tgv-ante .pot small { font-size: 32px; color: #f0d9b4; }
-.tgv-ante .pot b { font: 700 110px/1 var(--font-num, var(--font-head)); color: var(--tgv-gold); }
+.tgv-ante .pot b { font: 700 110px/1 var(--font-num, var(--font-head)); color: var(--tgv-gold); font-variant-numeric: lining-nums; }
 .tgv-hand { display: flex; gap: 14px; }
 .tgv-hand > .tgv-card { width: 92px; }
 .tgv[data-game=ante]:not([data-phase=lobby]) .tgv-mid { top: 520px; height: 330px; }
@@ -55,7 +55,7 @@
 .tgv-track .go .tgv-rat { animation: tgv-hop .24s ease-in-out infinite alternate; }
 .tgv-track .go .leg { animation: tgv-leg .16s linear infinite alternate; transform-origin: 50% 0; transform-box: fill-box; }
 .tgv-track .go .leg:is(.f, .b2) { animation-direction: alternate-reverse; }
-.tgv-track .ft { font: 700 58px/1 var(--font-num, var(--font-head)); text-align: right; font-variant-numeric: tabular-nums; }
+.tgv-track .ft { font: 700 58px/1 var(--font-num, var(--font-head)); text-align: right; font-variant-numeric: lining-nums tabular-nums; }
 .tgv-track .turn .who b, .tgv-track .luck .who b { color: var(--tgv-gold); }
 .tgv-track .luck .lane { outline: 5px solid var(--tgv-gold); }
 .tgv-track .out { opacity: .4; }
@@ -88,7 +88,7 @@
 .tgv-fight .burst path { fill: #a8431f; }
 .tgv-fight .burst.hard { left: 110px; top: -90px; width: 540px; height: 540px; }
 .tgv-fight .burst.hard path { fill: #d8401f; }
-.tgv-fight .sums { position: relative; display: flex; align-items: center; gap: 28px; font: 700 150px/1 var(--font-num, var(--font-head)); color: #fff3dc; }
+.tgv-fight .sums { position: relative; display: flex; align-items: center; gap: 28px; font: 700 150px/1 var(--font-num, var(--font-head)); color: #fff3dc; font-variant-numeric: lining-nums; }
 .tgv-fight .sums i { font-style: normal; font-size: 90px; }
 .tgv-fight .sums .best { color: #ffe27a; }
 .tgv-fight p { position: relative; font-size: 46px; font-weight: 700; }

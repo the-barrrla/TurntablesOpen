@@ -724,7 +724,7 @@ dialog.vtt-chasedlg { width: min(48rem, 96vw); max-width: min(48rem, 96vw); } .v
 .vtt-way { display: grid; grid-template-columns: auto auto; align-items: center; justify-content: center; gap: 0 .35em; min-width: 0; min-height: var(--touch); margin: 0; padding: .2em .3em; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--bg2);
   color: var(--text); font: 400 var(--fs-xs)/1.15 var(--font-ui); cursor: pointer; }
 .vtt-way .ic { width: 1.25rem; height: 1.25rem; color: var(--accent2); }
-.vtt-way b { font: 700 var(--fs-lg)/1.1 var(--font-head); color: var(--text); font-variant-numeric: tabular-nums; }
+.vtt-way b { font: 700 var(--fs-lg)/1.1 var(--font-head); color: var(--text); font-variant-numeric: lining-nums tabular-nums; }
 .vtt-way small { grid-column: 1 / -1; color: var(--muted); font-size: var(--fs-2xs); }
 .vtt-way.on { border-color: var(--accent); background: var(--accent-soft); }
 .vtt-way.dear:not(.on) { border-style: dashed; background: none; } .vtt-way.dear:not(.on) :is(.ic, b) { color: var(--muted); }
@@ -795,7 +795,7 @@ body:has(.vtt-page.mode-player) .toasts:not(.ly-all) > .ly-more { order: 1; flex
 .vtt-planbar { position: absolute; left: 50%; top: .6rem; transform: translateX(-50%); z-index: 22; display: flex; flex-wrap: wrap; justify-content: center; gap: .25rem; max-width: calc(100% - 8rem); padding: .25rem; border: var(--border-w) solid var(--border); border-radius: var(--r-lg); background: color-mix(in srgb, var(--panel) 92%, transparent); }
 .vtt-planbar > * { display: inline-flex; align-items: center; min-height: var(--touch); padding: 0 .9em; border-radius: var(--r-md); color: var(--text); font: 500 var(--fs-sm) var(--font-ui); text-decoration: none; }
 .vtt-planbar b { background: var(--accent-strong); font-weight: 600; }
-.vtt-roam b { font-size: var(--fs-2xl); font-variant-numeric: tabular-nums; }
+.vtt-roam b { font-size: var(--fs-2xl); font-variant-numeric: lining-nums tabular-nums; }
 @media (hover: hover) { .vtt-planbar a:hover { background: var(--hover); } }
 /* поле видно целиком — значки дверей, тайников и света мельче, но палец попадает по-прежнему */
 :is(.vdoor, .vsec, .vlight)::after { content: ""; position: absolute; inset: calc((2.4rem - 100%) / -2); min-width: 100%; }

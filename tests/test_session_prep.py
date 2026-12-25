@@ -47,7 +47,7 @@ ok(run_u["steps"][0]["aend"] == 3, "«Без музыки» гасит песн�
 gm, pl = client("gm", admin=True, create=False), client("pl", create=False)
 stranger = client("stranger")
 cid = q("SELECT id FROM campaigns WHERE status='current'")[0]["id"]
-r = gm.get(f"/campaign/{cid}/prep")
+r = gm.post(f"/campaign/{cid}/prep", data={"csrf_token": gm.t})
 ses = q("SELECT * FROM sessions WHERE campaign_id = ? AND status = 'planned'", (cid,))
 ok(r.status_code == 302 and len(ses) == 1 and ses[0]["number"] == 1, "«Подготовка сессии» создаёт следующую сессию")
 sid = ses[0]["id"]
@@ -171,7 +171,7 @@ ok("Песни кампании" in home_pl and "Песнь маяка" in home_
 
 # без вступления и без подготовки — прежняя заставка
 gm.post(f"/campaign/{cid}/session/live", data={"csrf_token": gm.t, "action": "stop"})
-gm.get(f"/campaign/{cid}/prep")
+gm.post(f"/campaign/{cid}/prep", data={"csrf_token": gm.t})
 sid2 = q("SELECT id FROM sessions WHERE campaign_id = ? AND number = 2", (cid,))[0]["id"]
 gm.post(f"/campaign/{cid}/session/{sid2}/prep", data={"csrf_token": gm.t, "number": "2", "order": "splash,song,highlight",
                                                       "on_splash": "1", "ready": "1", "frames": "[]"})

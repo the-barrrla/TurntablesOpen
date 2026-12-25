@@ -58,7 +58,7 @@ def install(a, K):
         else:
             a.restore_snapshot(e["redo"])
             db.execute("UPDATE log_entries SET undone = 0, redo = NULL WHERE id = ?", (lid,))
-        a.log_event(cid, f"{'↶ Отменено' if way == 'undo' else '↷ Повторено'}: {e['text']}", kind="undo", gm_only=bool(e["gm_only"]))
+        a.log_event(cid, f"{'↶ Отменено' if way == 'undo' else '↷ Повторено'}: {e['text']}", kind="undo", gm_only=bool(e["gm_only"]), private_to=e["private_to"])
         return True
 
     K.tracked, K.log_restore = tracked, log_restore

@@ -15,7 +15,8 @@
     <h3 class="sb-h">Умения класса</h3>
     {% for f in pal.features %}<div class="sb-feat"><b class="sb-fn">{{ f.n }}{% if f.econ %} <span class="sb-use">({{ {'bonus': 'бонусное действие', 'reaction': 'реакция', 'action': 'действие'}[f.econ] }})</span>{% endif %}.</b> <span class="sb-line">{{ f.l }}</span></div>{% endfor %}
     <div class="sb-feat"><b class="sb-fn">Кости хитов.</b> <span class="sb-line">{{ pal.dice }}к{{ pal.die }}</span></div>
-    {% if pal.presets %}{% for r in pal.presets %}<div class="sb-feat"><b class="sb-fn">{{ r.name }}.</b> <span class="sb-line">{{ '○ ' * r.max }}</span></div>{% endfor %}{% endif %}
+    {# счётчики бойца — кортежи (ключ, название, максимум, когда вернётся): sidekick_rules.counters #}
+    {% for _key, name, n, _back in pal.presets %}<div class="sb-feat"><b class="sb-fn">{{ name }}.</b> <span class="sb-line">{{ '○ ' * n }}</span></div>{% endfor %}
     {% if spells %}
     <h3 class="sb-h">Заклинания: Сл {{ pal.magic.dc }}, атака {{ pal.magic.attack|replace('-', '−') }}</h3>
     {% for lv, list in spells %}<div class="sb-feat"><b class="sb-fn">{{ 'Заговоры' if not lv else lv ~ ' круг' }}{% if lv and pal.slots|length >= lv %} <span class="sb-use">{{ '○ ' * pal.slots[lv - 1] }}</span>{% endif %}.</b> <span class="sb-line">{{ list|map(attribute='name')|join(', ') }}</span></div>{% endfor %}
